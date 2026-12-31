@@ -116,10 +116,13 @@ func TestHandoffKeepsTheCodePG(t *testing.T) {
 			t.Fatalf("declared codes = %s then %s, want one", code, currentCode)
 		}
 		stored(`UPDATE sessions SET ended_at = NULL, end_reason = NULL WHERE id = $1 RETURNING id`, former)
+		witness := post("/api/v3/sessions", map[string]any{"name": "witness", "agent_type": "claude-code", "repo": "agora"},
+			map[string]string{"X-Odea-Token": bench.token}, http.StatusOK)
+		invited := "witness@workstation-golden#" + witness["code"].(string)
 		for secret, want := range map[apiv3.SessionSecret]int64{formerSecret: former, currentSecret: current} {
 			headers := named(code, secret)
 			thread := post("/api/v3/threads", map[string]any{
-				"subject": fmt.Sprintf("signed by %d", want), "participants": []string{},
+				"subject": fmt.Sprintf("signed by %d", want), "participants": []string{invited},
 			}, headers, http.StatusCreated)
 			message := post(fmt.Sprintf("/api/v3/threads/%d/messages", int64(thread["id"].(float64))),
 				map[string]any{"content": "signed"}, headers, http.StatusCreated)
