@@ -10,7 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// InventoryChoice records an owner or installer decision on a machine inventory item.
 type InventoryChoice struct {
 	ID        int64
 	MachineID int64
@@ -21,7 +20,6 @@ type InventoryChoice struct {
 	DecidedBy string
 }
 
-// SessionMetricRecord holds durable context, token, and capability readings for a session.
 type SessionMetricRecord struct {
 	SessionID             int64
 	ContextUsed           *int
@@ -52,10 +50,8 @@ type SessionMetricRecord struct {
 	ToolAccountID         *int64
 }
 
-// SessionTokenBaseline holds the previous cumulative token counters for a session
-// (or its prior conversation relaunch) used to compute per-minute deltas.
-// CacheWrite, CacheWrite5m, CacheWrite1h, PromptTokens, PromptTokensPerCall,
-// and Requests are nil when the tool does not report them.
+// CacheWrite, CacheWrite5m, CacheWrite1h, PromptTokens, PromptTokensPerCall and Requests
+// are nil when the tool does not report them, which is not the same as zero.
 type SessionTokenBaseline struct {
 	Input               int64
 	Output              int64
@@ -68,9 +64,8 @@ type SessionTokenBaseline struct {
 	Requests            *int
 }
 
-// ActivityMinuteRecord tracks per-minute working seconds and token consumption for a session.
-// CacheWriteTokens, CacheWrite5mTokens, CacheWrite1hTokens, PromptTokens,
-// PromptTokensPerCall, and Requests are nil when unreported rather than zero.
+// CacheWriteTokens, CacheWrite5mTokens, CacheWrite1hTokens, PromptTokens, PromptTokensPerCall and Requests
+// are nil when unreported, which is not the same as zero.
 type ActivityMinuteRecord struct {
 	SessionID           int64
 	Minute              time.Time
@@ -177,12 +172,10 @@ type DeliverySessionState struct {
 	Code         string
 	WakeMode     WakeMode
 	Deliverer    string
-	HeldAt       *time.Time // delivery stopped: the session is being switched to another subscription
-	Suspended    bool       // delivery stopped: the session draws on a suspended subscription
-	CreditPaused bool       // delivery stopped: the session draws on an exhausted subscription (>= 100%)
-	// CreditPausedUntil: the reset of the window that exhausts it, when the
-	// reading carries one. The session answers again at that time, whether or
-	// not the sweeper has run.
+	HeldAt       *time.Time
+	Suspended    bool
+	CreditPaused bool
+	// The session answers again at that time, whether or not the sweeper has run.
 	CreditPausedUntil     *time.Time
 	EndedAt               *time.Time
 	InboxMsgCursor        int64
@@ -192,10 +185,7 @@ type DeliverySessionState struct {
 	TurnFailureKind       string
 }
 
-// DeliveryHeld reports whether delivery to the session is stopped on purpose:
-// it is being switched to another subscription, or the subscription it draws
-// on is suspended or exhausted. A held session receiving nothing is not a
-// delivery fault (#1039).
+// A held session receiving nothing is not a delivery fault (#1039).
 func (s DeliverySessionState) DeliveryHeld() bool {
 	return s.HeldAt != nil || s.Suspended || s.CreditPaused
 }
@@ -215,8 +205,8 @@ func (s DeliverySessionState) ManualHandoffNoNoteCause(now time.Time) Unavailabl
 }
 
 type DeliveryItem struct {
-	Kind                   string // "message" or "breadcrumb"
-	Cursor                 string // "<msg_id>.<bc_id>"
+	Kind                   string
+	Cursor                 string
 	MessageID              int64
 	BreadcrumbID           int64
 	ThreadID               int64
@@ -245,21 +235,17 @@ type DeliveryItem struct {
 	AnswerProgress         *apiv3.DeliveryAnswerProgress
 	CarriesAnswer          bool
 	BreadcrumbKind         string
-	// Quiet items wait for another one before they are delivered (IsQuietSystemEvent).
-	Quiet bool
+	Quiet                  bool
 
-	// Files are the files of a message, archived ones left out.
 	Files []MessageFile
 
-	// Secret is set when the message is a secret the viewing session was
-	// entrusted with. It is consumed by the application layer and never
-	// serialized.
+	// The application layer consumes it and it is never serialized.
 	Secret *DeliverySecret
 }
 
 type AuditLogEntry struct {
 	At               time.Time
-	ActorKind        string // "user", "agent", "service", or "system"
+	ActorKind        string
 	ActorUserID      *int64
 	ActorAgentID     *int64
 	ActorSessionID   *int64
@@ -270,7 +256,6 @@ type AuditLogEntry struct {
 	Details          []byte
 }
 
-// Machine token rotation audit markers.
 const (
 	RotationRevokedBy     = "rotation"
 	RotationReasonPrefix  = "rotation:"
@@ -278,12 +263,10 @@ const (
 	MaxReconnectURLLength = 4096
 )
 
-// RotationReason formats the revoked_reason value linking a rotated token to its successor.
 func RotationReason(successorID int64) string {
 	return fmt.Sprintf("%s%d", RotationReasonPrefix, successorID)
 }
 
-// ParseRotationSuccessorID extracts the successor token ID from a rotation-revoked token.
 func ParseRotationSuccessorID(revokedBy, revokedReason string) (int64, bool) {
 	if revokedBy != RotationRevokedBy || !strings.HasPrefix(revokedReason, RotationReasonPrefix) {
 		return 0, false
@@ -303,9 +286,6 @@ func IsReconnectableTool(tool string) bool {
 	return len(ActiveModelCatalog().AllowedReconnectHosts(tool)) > 0
 }
 
-// AllowedReconnectURL reports whether rawURL is a valid https:// login URL
-// without userinfo whose lowercase host matches the tool's reconnect allowlist
-// (exact host or subdomain).
 func AllowedReconnectURL(tool, rawURL string) bool {
 	if rawURL == "" || len(rawURL) > MaxReconnectURLLength || !strings.HasPrefix(rawURL, "https://") {
 		return false
@@ -335,8 +315,6 @@ func AllowedReconnectURL(tool, rawURL string) bool {
 
 const MaxReconnectCodeLength = 512
 
-// ValidateReconnectCode trims and validates an operator-pasted OAuth code.
-// It accepts non-empty printable ASCII without whitespace up to MaxReconnectCodeLength.
 func ValidateReconnectCode(raw string) (string, bool) {
 	c := strings.TrimSpace(raw)
 	if len(c) == 0 || len(c) > MaxReconnectCodeLength {
@@ -358,7 +336,6 @@ type ToolOutage struct {
 	Text      string
 }
 
-// ToolDisplayName returns the human-readable name for a canonical tool identifier.
 func ToolDisplayName(tool string) string {
 	return ActiveModelCatalog().ToolDisplayName(tool)
 }
@@ -380,9 +357,6 @@ func FormatToolOutageText(tool, machine string, since *time.Time, now time.Time)
 	return fmt.Sprintf("%s since %s", base, hm)
 }
 
-// MaskCrossOwnerDeliveryItem strips cross-owner metadata (@machine handle, repo,
-// session_code, raw folder-derived name) and marks AuthorExternal when the
-// item's author belongs to a different owner than viewerOwnerUserID.
 func MaskCrossOwnerDeliveryItem(it DeliveryItem, viewerOwnerUserID int64) DeliveryItem {
 	if viewerOwnerUserID <= 0 || it.AuthorOwnerUserID <= 0 || it.AuthorOwnerUserID == viewerOwnerUserID {
 		return it
@@ -459,7 +433,5 @@ type AnnouncementTake struct {
 	TakenAt     time.Time
 	ReleasedAt  *time.Time
 
-	// LiaisonThreadID is the hidden 1-1 thread opened between the announcer
-	// and the volunteer when the announcement was taken.
 	LiaisonThreadID *int64
 }

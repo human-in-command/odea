@@ -6,27 +6,19 @@ import (
 	"time"
 )
 
-// QuotaReading is one measure of a quota window: the share already used, in percent.
 type QuotaReading struct {
 	At          time.Time
 	Utilization float64
 	ResetsAt    *time.Time
 }
 
-// The verdicts of a quota forecast, from the most to the least pressing.
 const (
-	// QuotaFull: the last reading already says 100 %.
-	QuotaFull = "full"
-	// QuotaRunsOut: full before its reset, even in the slow case.
-	QuotaRunsOut = "runs_out"
-	// QuotaLikelyRunsOut: full before its reset at the expected pace, not in the slow case.
+	QuotaFull          = "full"
+	QuotaRunsOut       = "runs_out"
 	QuotaLikelyRunsOut = "likely_runs_out"
-	// QuotaLikelyHolds: holds at the expected pace, not in the fast case.
-	QuotaLikelyHolds = "likely_holds"
-	// QuotaHolds: lasts until its reset, even in the fast case.
-	QuotaHolds = "holds"
-	// QuotaUnknown: the history is too short to say; only the paces are known.
-	QuotaUnknown = "unknown"
+	QuotaLikelyHolds   = "likely_holds"
+	QuotaHolds         = "holds"
+	QuotaUnknown       = "unknown"
 )
 
 type QuotaForecastPoint struct {
@@ -36,21 +28,16 @@ type QuotaForecastPoint struct {
 	High float64
 }
 
-// QuotaForecast says where a quota window is heading before its next reset.
 type QuotaForecast struct {
-	Verdict string
-	// When the quota reaches 100 %: expected, at the earliest, at the latest. Nil when
-	// the matching course does not reach it before the reset.
+	Verdict      string
 	FullAt       *time.Time
 	FullEarliest *time.Time
 	FullLatest   *time.Time
-	// Paces in points per hour: the last two hours, and the usual one.
-	RecentPace float64
-	UsualPace  float64
-	Points     []QuotaForecastPoint
+	RecentPace   float64
+	UsualPace    float64
+	Points       []QuotaForecastPoint
 }
 
-// QuotaStaleAfter: past this delay without a measure, nothing is known of a quota.
 const QuotaStaleAfter = 3 * time.Hour
 
 const (
@@ -83,7 +70,6 @@ func newQuotaBurn(readings []QuotaReading) quotaBurn {
 			case r.Utilization >= prev:
 				sum += r.Utilization - prev
 			case prev-r.Utilization > 1 && r.Utilization < prev/2:
-				// A fixed window was reset: the new one counts what it burned from zero.
 				sum += r.Utilization
 			}
 		}
@@ -93,7 +79,6 @@ func newQuotaBurn(readings []QuotaReading) quotaBurn {
 	return b
 }
 
-// until returns the points burned up to t, interpolated between two readings.
 func (b quotaBurn) until(t time.Time) float64 {
 	n := len(b.at)
 	if n == 0 || !t.After(b.at[0]) {
@@ -110,7 +95,6 @@ func (b quotaBurn) until(t time.Time) float64 {
 	return b.total[i-1] + (b.total[i]-b.total[i-1])*float64(t.Sub(b.at[i-1]))/float64(span)
 }
 
-// paces returns the recent and the usual pace at t, in points per hour.
 func (b quotaBurn) paces(t time.Time) (recent, usual float64) {
 	recent = (b.until(t) - b.until(t.Add(-quotaRecentSpan))) / quotaRecentSpan.Hours()
 	from := t.Add(-quotaUsualSpan)
@@ -123,7 +107,6 @@ func (b quotaBurn) paces(t time.Time) (recent, usual float64) {
 	return recent, usual
 }
 
-// expectedBurn: the recent pace, drifting back to the usual one within a few hours.
 func expectedBurn(recent, usual, hours float64) float64 {
 	burn := usual*hours + (recent-usual)*quotaRevertHours*(1-math.Exp(-hours/quotaRevertHours))
 	return math.Max(0, burn)
@@ -134,8 +117,7 @@ func (b quotaBurn) atRest(t time.Time) bool {
 	return !from.Before(b.at[0]) && b.until(from) == b.until(t)
 }
 
-// expected is the burn foreseen at t over the hours that follow. A quota at rest goes on
-// resting: what it burned earlier in the week announces nothing.
+// A quota at rest goes on resting: what it burned earlier in the week announces nothing.
 func (b quotaBurn) expected(t time.Time, hours float64) float64 {
 	recent, usual := b.paces(t)
 	if b.atRest(t) {
@@ -144,16 +126,10 @@ func (b quotaBurn) expected(t time.Time, hours float64) float64 {
 	return expectedBurn(recent, usual, hours)
 }
 
-// burnScale: the faster a quota burns, the wider a forecast misses.
 func burnScale(burn float64) float64 { return math.Sqrt(1 + burn) }
 
-// ForecastQuota projects a quota window to its next reset. The expected course is the pace
-// of the last two hours drifting back to the usual one, or to none after a day without
-// use; its margin is drawn from the
-// misses this very method would have made earlier on the same quota (8 out of 10 fall
-// inside). It goes no further ahead than a third of the known history: when that is not
-// enough to conclude, the verdict is unknown rather than invented. Nil without a fresh
-// reading of a window that resets. `readings` are sorted from oldest to newest.
+// Its margin is drawn from the misses this method would have made earlier on the same quota (8 out of 10 fall inside).
+// It goes no further ahead than a third of the known history: when that is not enough to conclude, the verdict is unknown rather than invented.
 func ForecastQuota(readings []QuotaReading, now time.Time) *QuotaForecast {
 	last, done := lastReading(readings, now)
 	if done || last == nil {
@@ -210,8 +186,6 @@ func ForecastQuota(readings []QuotaReading, now time.Time) *QuotaForecast {
 	return f
 }
 
-// lastReading returns the reading a forecast starts from, nil when it is too old or its
-// window never resets; `full` when it already says 100 %.
 func lastReading(readings []QuotaReading, now time.Time) (last *QuotaReading, full bool) {
 	if len(readings) == 0 {
 		return nil, false
@@ -223,7 +197,6 @@ func lastReading(readings []QuotaReading, now time.Time) (last *QuotaReading, fu
 	return last, last.Utilization >= 100
 }
 
-// fullForecast is the forecast of a quota already full, nil without a reading.
 func fullForecast(last *QuotaReading) *QuotaForecast {
 	if last == nil {
 		return nil
@@ -261,9 +234,7 @@ func (f *QuotaForecast) conclude(covered bool) {
 	}
 }
 
-// pastMisses replays the method from every past hour whose outcome `ahead` is known, and
-// returns what it missed by, scaled, in ascending order. A quota at rest and one in use miss
-// differently: only the hours like the present one count, when there are enough of them.
+// A quota at rest and one in use miss differently: only the hours like the present one count, when there are enough of them.
 func pastMisses(b quotaBurn, end time.Time, ahead time.Duration) []float64 {
 	var all, alike []float64
 	rest := b.atRest(end)
@@ -282,7 +253,6 @@ func pastMisses(b quotaBurn, end time.Time, ahead time.Duration) []float64 {
 	return all
 }
 
-// quantile reads a share of a sorted, non-empty list, between its two nearest values.
 func quantile(sorted []float64, share float64) float64 {
 	pos := share * float64(len(sorted)-1)
 	low := int(pos)
@@ -292,7 +262,6 @@ func quantile(sorted []float64, share float64) float64 {
 	return sorted[low] + (sorted[low+1]-sorted[low])*(pos-float64(low))
 }
 
-// crossing returns when a course reaches 100 %, nil when it does not.
 func crossing(points []QuotaForecastPoint, value func(QuotaForecastPoint) float64) *time.Time {
 	for i, p := range points {
 		v := value(p)

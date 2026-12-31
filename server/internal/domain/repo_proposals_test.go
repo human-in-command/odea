@@ -112,7 +112,6 @@ func TestValidateProposedRepoPath_RootContainment(t *testing.T) {
 		}
 	}
 
-	// Ancestor of a confirmed root must be rejected even if another higher root covers it.
 	overlapping := []string{"/srv", "/srv/work/nested"}
 	for _, p := range []string{"/srv/work", "/srv/work/nested"} {
 		if canon, ref := ValidateProposedRepoPath(p, overlapping); ref == nil || ref.Status != 409 || ref.Code != apiv3.CodeRepositoryOutsideRoots {
@@ -120,7 +119,6 @@ func TestValidateProposedRepoPath_RootContainment(t *testing.T) {
 		}
 	}
 
-	// No confirmed roots at all -> 409 repository_outside_roots.
 	if _, ref := ValidateProposedRepoPath("/srv/work/app", nil); ref == nil || ref.Status != 409 || ref.Code != apiv3.CodeRepositoryOutsideRoots {
 		t.Fatalf("empty roots: got %+v, want 409 repository_outside_roots", ref)
 	}

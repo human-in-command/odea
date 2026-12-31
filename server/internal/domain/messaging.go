@@ -10,41 +10,33 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Messaging domain: threads, participants, messages, requests and receipts.
-
-// Thread lifecycle states.
 const (
 	ThreadStateOpen     = "open"
 	ThreadStateClosed   = "closed"
 	ThreadStateArchived = "archived"
 )
 
-// Thread tenant scopes.
 const (
 	ThreadScopePersonal = "personal"
 	ThreadScopeTeam     = "team"
 )
 
-// Thread access policies.
 const (
 	ThreadAccessInvitation = "invitation"
 	ThreadAccessFree       = "free"
 )
 
-// Thread participant roles.
 const (
 	ParticipantRoleCreator = apiv3.ParticipantRoleCreator
 	ParticipantRoleMember  = apiv3.ParticipantRoleMember
 )
 
-// Message kinds.
 const (
 	MessageKindMessage = "message"
 	MessageKindRequest = "request"
 	MessageKindSystem  = "system"
 )
 
-// Request status states.
 const (
 	RequestStatePending             = "pending"
 	RequestStateInProgress          = "in_progress"
@@ -52,7 +44,6 @@ const (
 	RequestStateClosedWithoutAnswer = "closed_without_answer"
 )
 
-// Wakeup lifecycle states.
 const (
 	WakeupStateActive    = apiv3.WakeupStateActive
 	WakeupStateDone      = apiv3.WakeupStateDone
@@ -60,7 +51,6 @@ const (
 	WakeupStateStopped   = apiv3.WakeupStateStopped
 )
 
-// Breadcrumb kinds.
 const (
 	BreadcrumbKindInvitation = "invitation"
 	BreadcrumbKindSignal     = "signal"
@@ -69,11 +59,8 @@ const (
 	BreadcrumbKindReaction   = "reaction"
 )
 
-// PendingInviteState is the closed list of states of a pending team agent
-// invite (pending_agent_invites.state).
 type PendingInviteState string
 
-// Pending team agent invite lifecycle states.
 const (
 	PendingInviteStatePending        PendingInviteState = "pending"
 	PendingInviteStateApprovedThread PendingInviteState = "approved_thread"
@@ -100,10 +87,6 @@ const (
 	minWakeupIntervalSec = 60
 )
 
-// Thread lifecycle states.
-// PendingAgentInvite represents a team thread invitation waiting for the
-// target agent's human owner to approve (for one thread or the whole team)
-// or refuse.
 type PendingAgentInvite struct {
 	ID                 int64
 	ThreadID           int64
@@ -120,7 +103,6 @@ type PendingAgentInvite struct {
 	DecidedAt          *time.Time
 	DecidedBy          *int64
 
-	// Enriched display fields populated by repository queries.
 	ThreadSubject     string
 	TeamName          string
 	TargetAgentName   string
@@ -162,9 +144,7 @@ type Thread struct {
 	CreatorAbsent  bool
 }
 
-// PublishesToTeamChannel reports whether events for this thread may fan out
-// to the shared team channel. Participant-restricted threads stay scoped to
-// their participants.
+// Participant-restricted threads stay scoped to their participants.
 func (t Thread) PublishesToTeamChannel() bool {
 	return t.TeamID != nil && *t.TeamID > 0 && (t.TeamVisibility == "" || t.TeamVisibility == "team")
 }
@@ -208,8 +188,6 @@ func (p ThreadParticipant) Ref() string {
 	return h
 }
 
-// DisplayRef returns the handle qualified with the session role when set,
-// falling back to the session-qualified or base handle.
 func (p ThreadParticipant) DisplayRef() string {
 	h := p.Handle()
 	if h == "" {
@@ -221,10 +199,6 @@ func (p ThreadParticipant) DisplayRef() string {
 	return p.Ref()
 }
 
-// ChooseSuccessor selects the participant who inherits the creator role when
-// the current creator leaves a thread: the earliest-joined human participant if
-// one remains, otherwise the earliest-joined remaining participant. Ties break
-// by smallest agent ID, then smallest session ID (0 for an agent-level row).
 func ChooseSuccessor(remaining []ThreadParticipant) (ThreadParticipant, bool) {
 	if len(remaining) == 0 {
 		return ThreadParticipant{}, false
@@ -312,7 +286,7 @@ type Message struct {
 	Summary           string
 	ReplyTo           *int64
 	ReplyToDefaulted  bool
-	// ReplyToFile is the file of ReplyTo this message answers; written only, reads go through SeenReplyFile.
+	// Written only: reads go through SeenReplyFile.
 	ReplyToFile          *int64
 	Event                string
 	EventData            []byte
@@ -344,18 +318,13 @@ type Message struct {
 	PendingDelivery      []string
 	SessionRedirects     []SessionRedirect
 	PendingDeliveryTotal int
-	// UnwokenNote: whom an agent message left asleep (see UnwokenNotice).
-	UnwokenNote string
-	// ForAgent, ForSession and ViewingDoc are write-only addressing fields of a
-	// human interface post: set at creation, never scanned back by GetMessage or
-	// the message lists.
+	UnwokenNote          string
+	// Write-only: set at creation, never scanned back by GetMessage or the message lists.
 	ForAgent   *int64
 	ForSession *int64
 	ViewingDoc *int64
 }
 
-// SessionLiveness holds the live delivery state of a session used for
-// blind-write enforcement and read-receipt acknowledgement decisions.
 type SessionLiveness struct {
 	WakeMode        WakeMode
 	StartedAt       time.Time
@@ -370,8 +339,6 @@ type SessionLiveness struct {
 
 const sessionListeningWindow = 90 * time.Second
 
-// IsPushDelivered reports whether an active deliverer is currently serving this
-// session in push mode at the given timestamp.
 func (l SessionLiveness) IsPushDelivered(now time.Time) bool {
 	if l.EndedAt != nil || strings.TrimSpace(l.DeliveryBlocked) != "" {
 		return false
@@ -392,7 +359,6 @@ func (l SessionLiveness) IsPushDelivered(now time.Time) bool {
 	return false
 }
 
-// UnreceivedMessage summarizes a thread message that has not yet reached a session.
 type UnreceivedMessage struct {
 	ID                int64
 	Kind              string
@@ -409,9 +375,7 @@ func (u UnreceivedMessage) FormatLine() string {
 	return u.FormatLineForViewer(0)
 }
 
-// FormatLineForViewer formats an unreceived message as a compact single-line
-// summary, masking foreign non-human authors with their public name so raw
-// folder names and machine names never leak in 409 not_received or pending_delivery.
+// Foreign non-human authors show their public name, so raw folder and machine names never leak in 409 not_received or pending_delivery.
 func (u UnreceivedMessage) FormatLineForViewer(viewerUserID int64) string {
 	text := strings.Join(strings.Fields(u.Content), " ")
 	const maxChars = 80
@@ -441,8 +405,6 @@ func (u UnreceivedMessage) FormatLineForViewer(viewerUserID int64) string {
 	return fmt.Sprintf("#%d %s%s: %s", u.ID, who, kindSuffix, text)
 }
 
-// RecipientTarget identifies an agent (and optional session) whose reachability
-// state should be computed on message write.
 type RecipientTarget struct {
 	AgentID   int64
 	SessionID *int64
@@ -536,8 +498,6 @@ func (rs RequestStatus) RecipientHandle() string {
 
 var wakeupClockRE = regexp.MustCompile(`^(\d{1,2})\s*(?::\s*(\d{2})|[hH]\s*(\d{2})?)$`)
 
-// TruncateRunes truncates s to at most maxRunes Unicode code points without
-// splitting multi-byte UTF-8 sequences.
 func TruncateRunes(s string, maxRunes int) string {
 	if maxRunes <= 0 {
 		return ""

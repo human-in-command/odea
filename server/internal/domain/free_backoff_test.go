@@ -28,13 +28,11 @@ func TestAdvanceAccountBackoffScheduleAndReset(t *testing.T) {
 		t.Fatalf("b4 = %+v, want n=4 +1h cap", b4)
 	}
 
-	// After AccountBackoffResetWindow without failure, counter resets to 1.
 	bReset := AdvanceAccountBackoff(&b4, "HTTP 503", b4.Until.Add(AccountBackoffResetWindow+time.Minute), nil)
 	if bReset.N != 1 {
 		t.Fatalf("expected counter reset after quiet window, got %+v", bReset)
 	}
 
-	// Official resets_at later than delay wins.
 	midnight := now.Add(6 * time.Hour)
 	bOfficial := AdvanceAccountBackoff(nil, "daily limit", now, &midnight)
 	if !bOfficial.Until.Equal(midnight) {
@@ -62,7 +60,6 @@ func TestAccountBackoffCapabilitiesRoundTripAndActiveCheck(t *testing.T) {
 	if active := ActiveAccountBackoff(updated, nil, now.Add(15*time.Minute)); active != nil {
 		t.Fatalf("expected expired backoff at +15m, got %+v", active)
 	}
-	// Integrates seamlessly with existing QuotaPausedProviders.
 	paused := QuotaPausedProviders([]ToolAccount{
 		{ID: 1, Provider: "opencode", BillingTier: BillingTierFree, Capabilities: updated},
 	}, now.Add(5*time.Minute))
@@ -76,12 +73,10 @@ func TestAccountBackoffCapabilitiesRoundTripAndActiveCheck(t *testing.T) {
 	}
 }
 
-// The pause between two meter readings lives in its own capabilities key: no
-// account reader mistakes it for a refusal (#942).
+// The pause between two meter readings lives in its own capabilities key, so no account reader mistakes it for a refusal (#942).
 func TestReadBackoffStaysOutOfTheAccountPause(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
-	// What the app layer writes after a 429 on the usage endpoint.
 	caps := []byte(`{"plan":"pro","read_backoff":{"n":1,"until":"2026-12-14T10:10:00Z"}}`)
 
 	if st := ReadAccountBackoff(caps, ""); st != nil {
@@ -101,7 +96,6 @@ func TestReadBackoffStaysOutOfTheAccountPause(t *testing.T) {
 		t.Fatalf("a refused reading must not read as an exhausted window, got %+v", windows)
 	}
 
-	// A refusal to write the account pause leaves the reading pause alone.
 	refused := AdvanceAccountBackoff(nil, "usage limit reached", now, nil)
 	written := WriteAccountBackoff(caps, "", &refused)
 	if !bytes.Contains(written, []byte(`"read_backoff"`)) {
@@ -149,12 +143,10 @@ func TestUsageLimitBackoffUsesTheLongCurve(t *testing.T) {
 		}
 		prev, at = &b, b.Until.Add(time.Minute)
 	}
-	// The tool's own reset time wins over the curve, later or earlier.
 	reset := now.Add(3 * time.Hour)
 	if b := AdvanceAccountBackoff(nil, "usage limit reached", now, &reset); !b.Until.Equal(reset) {
 		t.Fatalf("stated reset ignored: %+v", b)
 	}
-	// A success-free quiet window longer than the curve's own resets the counter.
 	if b := AdvanceAccountBackoff(prev, "usage limit reached", prev.Until.Add(UsageLimitBackoffResetWindow+time.Minute), nil); b.N != 1 {
 		t.Fatalf("counter not reset: %+v", b)
 	}
@@ -178,16 +170,13 @@ func TestStatedResetReplacesTheUsageLimitCurveBothWays(t *testing.T) {
 	if !b.Until.Equal(soon) || !b.Stated {
 		t.Fatalf("a reset 5 minutes away must win over the 1 h curve: %+v", b)
 	}
-	// A past or absent statement is no statement: the curve applies.
 	past := now.Add(-time.Minute)
 	if b := AdvanceAccountBackoff(nil, "usage limit reached", now, &past); b.Until.Sub(now) != time.Hour || b.Stated {
 		t.Fatalf("a past reset must be ignored: %+v", b)
 	}
-	// After another kind of failure it only lengthens the wait.
 	if b := AdvanceAccountBackoff(nil, "HTTP 503", now, &soon); b.Until.Sub(now) != AccountBackoffBase || b.Stated {
 		t.Fatalf("a reset must not shorten a transient pause: %+v", b)
 	}
-	// It survives the capabilities round trip.
 	caps := WriteAccountBackoff(nil, "", &AccountBackoff{N: 1, Until: soon, Reason: "usage limit", Stated: true})
 	if got := ReadAccountBackoff(caps, ""); got == nil || !got.Stated {
 		t.Fatalf("stated flag lost: %+v", got)

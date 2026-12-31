@@ -8,8 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// buildUsageFilterOptions extracts deduplicated, sorted account, project, and
-// tool options from the full pre-facet window inputs visible to the caller.
 func buildUsageFilterOptions(inputs []UsageScreenSessionInput) apiv3.UsageFilterOptions {
 	accountsMap := make(map[int64]string)
 	projectsSet := make(map[string]struct{})

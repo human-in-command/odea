@@ -7,7 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// What a guest reads in place of a system line: its English content.
 const (
 	GuestLineJoined   = "A participant joined the thread."
 	GuestLineLeft     = "A participant left the thread."
@@ -20,9 +19,7 @@ type GuestLine struct {
 	Event   GuestThreadEvent
 }
 
-// GuestThreadLine tells what the guest of a gateway reads of a thread message.
-// System lines follow a list of what is allowed: one that is not listed here,
-// such as a new event, stays hidden.
+// System lines follow an allow-list: one not listed here, such as a new event, stays hidden from the guest.
 func GuestThreadLine(kind, event, content string, data json.RawMessage, gw GatewayRecord, otherNames map[string]struct{}) (GuestLine, bool) {
 	if kind == MessageKindMessage || kind == MessageKindRequest {
 		return GuestLine{Content: content}, true
@@ -37,7 +34,6 @@ func GuestThreadLine(kind, event, content string, data json.RawMessage, gw Gatew
 		return GuestLine{}, false
 	}
 	var line guestLineData
-	// A line without an object says nothing of itself.
 	apiv3.DecodeObject(data, &line)
 	if line.isGatewayLine() {
 		// The guest's own access; never another guest's.
@@ -70,8 +66,7 @@ func GuestThreadLine(kind, event, content string, data json.RawMessage, gw Gatew
 	}
 }
 
-// GuestAgentName is the name a guest reads for an agent: the role of its session,
-// or its tool. The agent's own name comes from a folder and is never shown.
+// The agent's own name comes from a folder and is never shown to a guest.
 func GuestAgentName(role, agentType string) string {
 	if role = strings.TrimSpace(role); role != "" {
 		return role
@@ -95,9 +90,7 @@ func GuestAuthorName(author ActorIdentity, gw GatewayRecord) string {
 	}
 }
 
-// guestLineData is what the guest view reads of a system line, under the keys
-// written today and those of older lines. A value stays raw: whether a key is
-// there counts as much as what it says.
+// A value stays raw: whether a key is there counts as much as what it says.
 type guestLineData struct {
 	LegacyBy          json.RawMessage `json:"par"`
 	By                json.RawMessage `json:"by"`
@@ -131,7 +124,6 @@ type lineGateway struct {
 
 func lineText(raw json.RawMessage) string {
 	var text string
-	// A value of another type reads as no text.
 	_ = json.Unmarshal(raw, &text)
 	return text
 }
@@ -161,7 +153,6 @@ func (l guestLineData) isOwnGatewayLine(gw GatewayRecord, otherNames map[string]
 			return id == gw.ID
 		}
 	}
-	// Older lines only name the guest.
 	for _, raw := range []json.RawMessage{l.LegacyWho, l.Who, l.Name, l.Invitee, l.Participant, l.Removed} {
 		if who := lineText(raw); who != "" {
 			_, shared := otherNames[who]

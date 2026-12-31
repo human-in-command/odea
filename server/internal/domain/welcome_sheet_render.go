@@ -6,10 +6,6 @@ import (
 	"time"
 )
 
-// Welcome sheet text rendering.
-
-// RenderWelcomeSheet renders WelcomeData as plain text in full without
-// truncating sections or lists to a character budget.
 func RenderWelcomeSheet(d WelcomeData, now time.Time) string {
 	return renderWelcomeSheetBounded(d, now, -1)
 }
@@ -40,8 +36,6 @@ func renderWelcomeInvitations(d WelcomeData, cmd bool, bound int) []string {
 	return lines
 }
 
-// renderWelcomeThreads renders fresh and other open threads with the hidden
-// count (§13).
 func renderWelcomeThreads(th WelcomeThreads, cmd bool, bound int) []string {
 	var lines []string
 	fresh := welcomeSliceBound(th.Items, bound)
@@ -195,8 +189,6 @@ func renderWelcomeBreadcrumbs(bc WelcomeBreadcrumbs, cmd bool) []string {
 	return []string{fmt.Sprintf("Ariane thread (%d): %s%s", bc.Total, strings.Join(parts, " · "), more)}
 }
 
-// renderWelcomeNaming renders the origin line, or the provisional-name notice
-// with its rename command (§2).
 func renderWelcomeNaming(d WelcomeData, role string, cmd bool, sid int64, tok, header string) []string {
 	if birthLine := renderWelcomeBirth(d.Birth, role, cmd, sid); birthLine != "" {
 		return []string{birthLine}
@@ -227,8 +219,6 @@ const welcomeAskFigures = "Figures, when you know them: --confidence \"96|3\" gi
 	"and --stakes <value> what answering commits: none, access, publication, spending, deletion, max_level, " +
 	"other (a card granting a lasting permission is other). Give both or neither; without them the card is as before."
 
-// renderWelcomeAskHuman renders the "Ask <human>" block, command or API form
-// (§11).
 func renderWelcomeAskHuman(d WelcomeData, cmd, ps bool, humanName, humanHandle, tok, header, psPath string) []string {
 	if cmd {
 		lines := []string{fmt.Sprintf(
@@ -296,8 +286,6 @@ func renderWelcomeCommandsPtrBlock(d WelcomeData, cmd bool, sid int64) []string 
 	return []string{WelcomeAPIPointer}
 }
 
-// renderWelcomeWritesAndFinish closes the sheet with the write examples and the
-// finishing line, command or API form (§19).
 func renderWelcomeWritesAndFinish(lines []string, d WelcomeData, cmd, ps bool, sid int64, code, tok, psPath, finish string) string {
 	if cmd {
 		if ps {
@@ -340,8 +328,6 @@ func welcomeSessionStr(p *string) string {
 	return *p
 }
 
-// renderWelcomeSessionLines renders the session rename/whoami line (§5) and the
-// declared presence (§6).
 func renderWelcomeSessionLines(d WelcomeData, cmd bool, role string, sid int64, now time.Time) []string {
 	var lines []string
 	if cmd {
@@ -394,7 +380,6 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 
 	var lines []string
 
-	// 1. Identity header line
 	lines = append(lines, fmt.Sprintf("Odea — you are %s (%s, repository %s), %s (#%d).",
 		d.Identity.Handle, WelcomeToolLabel(d.Identity.AgentType), d.Identity.Repo,
 		welcomeWho(d.Session.Code, role), sid))
@@ -404,30 +389,23 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 		lines = append(lines, fmt.Sprintf("You keep the code of the session you succeed: what is addressed to #%s reaches you.", code))
 	}
 
-	// 3. [socle] authority hierarchy
 	if len(d.BaseRules) > 0 {
 		lines = append(lines, WelcomeBaseLine(d.BaseRules))
 	}
 
-	// Announcements this session has not received yet (#44)
 	lines = append(lines, renderWelcomeNews(d.News)...)
 
-	// 4. Tool capability gaps (_gaps)
 	lines = append(lines, renderWelcomeGaps(d.Gaps)...)
 
 	lines = append(lines, renderWelcomeSessionLines(d, cmd, role, sid, now)...)
 
-	// 7. Repository summary + prioritized question (full sheet only)
 	lines = append(lines, renderWelcomeRepository(d.Repository, d.Short)...)
 
-	// 8. External-thread confidentiality notice
 	lines = append(lines, renderWelcomeSharedExternal(d.SharedExternalThreads)...)
 	lines = append(lines, renderWelcomeClientZDR(d.ClientZDRThreads)...)
 
-	// 10. Outdated guides/skills (_stale)
 	lines = append(lines, renderWelcomeStale(d.Stale, bound)...)
 
-	// 11. Ask <human> block (full profile only)
 	humanHandle := "<human>"
 	if d.QuestionHuman.Handle != nil && *d.QuestionHuman.Handle != "" {
 		humanHandle = *d.QuestionHuman.Handle
@@ -450,7 +428,6 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 
 	lines = append(lines, renderWelcomeBreadcrumbs(d.Breadcrumbs, cmd)...)
 
-	// 17. Conduct rules ([fiche]) + PowerShell reminder
 	lines = append(lines, "Odea rules:")
 	for _, r := range d.Rules {
 		lines = append(lines, "  - "+r)
@@ -461,7 +438,6 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 
 	lines = append(lines, renderWelcomeCommandsPtrBlock(d, cmd, sid)...)
 
-	// 19. Write examples & Finishing line
 	finish := ""
 	if d.TaskContract != nil {
 		finish = renderWelcomeTaskContractFinish(d.Birth, d.TaskContract, cmd, tok, header, d.BaseURL, d.SecretProtected)

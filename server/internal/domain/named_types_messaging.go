@@ -2,51 +2,37 @@ package domain
 
 import "odea/shared/apiv3"
 
-// Closed lists of the messaging objects. Each type owns its values here; the
-// constants stay untyped so the layers that still carry a plain string compile
-// while they are moved to the type one layer at a time. A value read from the
-// database converts with X(s) and is never rejected: Valid is for input only.
+// Constants stay untyped while the layers that still carry a plain string move to the type one layer at a time.
+// A value read from the database converts with X(s) and is never rejected:
+// Valid is for input only.
 
-// ThreadState aliases apiv3.ThreadState so domain, httpapi, and connector
-// share the closed list defined once in shared/apiv3.
 type ThreadState = apiv3.ThreadState
 
 func AllThreadStates() []ThreadState { return apiv3.AllThreadStates() }
 
-// ThreadAccess aliases apiv3.ThreadAccess so domain, httpapi, and connector
-// share the closed list defined once in shared/apiv3.
 type ThreadAccess = apiv3.ThreadAccess
 
 func AllThreadAccesses() []ThreadAccess { return apiv3.AllThreadAccesses() }
 
-// WakeMode aliases apiv3.WakeMode so domain and httpapi share the closed list
-// defined once in shared/apiv3.
 type WakeMode = apiv3.WakeMode
 
-// Wake modes.
 const (
 	WakeModePush = apiv3.WakeModePush
 	WakeModePoll = apiv3.WakeModePoll
 )
 
-// RequesterKind aliases apiv3.RequesterKind so domain, httpapi, and connector
-// share the closed list defined once in shared/apiv3.
 type RequesterKind = apiv3.RequesterKind
 
-// Requester kinds.
 const (
 	RequesterKindAgent    = apiv3.RequesterKindAgent
 	RequesterKindHuman    = apiv3.RequesterKindHuman
 	RequesterKindOperator = apiv3.RequesterKindOperator
 )
 
-// MessageKind aliases apiv3.MessageKind so domain, app, and httpapi share
-// the closed list defined once in shared/apiv3.
 type MessageKind = apiv3.MessageKind
 
 type TeamRequestState string
 
-// Team join request states.
 const (
 	TeamRequestStateOpen      TeamRequestState = "open"
 	TeamRequestStateAccepted  TeamRequestState = "accepted"
@@ -65,11 +51,8 @@ func AllTeamRequestStates() []TeamRequestState {
 
 func (s TeamRequestState) Valid() bool { return inList(s, AllTeamRequestStates()) }
 
-// AnnouncementState aliases apiv3.AnnouncementState so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type AnnouncementState = apiv3.AnnouncementState
 
-// Announcement states.
 const (
 	AnnouncementStateActive    = apiv3.AnnouncementStateActive
 	AnnouncementStateDone      = apiv3.AnnouncementStateDone
@@ -79,11 +62,8 @@ const (
 
 func AllAnnouncementStates() []AnnouncementState { return apiv3.AllAnnouncementStates() }
 
-// WelcomeRequestState aliases apiv3.WelcomeRequestState so domain, httpapi,
-// and connector share the closed list defined once in shared/apiv3.
 type WelcomeRequestState = apiv3.WelcomeRequestState
 
-// Welcome request states.
 const (
 	WelcomeRequestStatePending             = apiv3.WelcomeRequestStatePending
 	WelcomeRequestStateReceived            = apiv3.WelcomeRequestStateReceived
@@ -92,15 +72,10 @@ const (
 	WelcomeRequestStateClosedWithoutAnswer = apiv3.WelcomeRequestStateClosedWithoutAnswer
 )
 
-// BreadcrumbKind aliases apiv3.BreadcrumbKind so domain, app, and httpapi
-// share the closed list defined once in shared/apiv3.
 type BreadcrumbKind = apiv3.BreadcrumbKind
 
-// DecisionKind aliases apiv3.DecisionKind so domain, httpapi, and connector
-// share the closed list defined once in shared/apiv3.
 type DecisionKind = apiv3.DecisionKind
 
-// Decision kinds.
 const (
 	DecisionKindClose    = apiv3.DecisionKindClose
 	DecisionKindDecision = apiv3.DecisionKindDecision
@@ -111,17 +86,13 @@ const (
 
 type MessageDisplay = apiv3.MessageDisplay
 
-// Message display modes.
 const (
 	MessageDisplayInline = apiv3.MessageDisplayInline
 	MessageDisplayLarge  = apiv3.MessageDisplayLarge
 )
 
-// ThreadClosedReason aliases apiv3.ThreadClosedReason so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type ThreadClosedReason = apiv3.ThreadClosedReason
 
-// Thread closed reasons beyond the cold/no_agent constants in thread_no_agent_close.go.
 const (
 	ThreadClosedReasonOperator  = apiv3.ThreadClosedReasonOperator
 	ThreadClosedReasonVoluntary = apiv3.ThreadClosedReasonVoluntary
@@ -129,11 +100,8 @@ const (
 
 func AllThreadClosedReasons() []ThreadClosedReason { return apiv3.AllThreadClosedReasons() }
 
-// ThreadTier aliases apiv3.ThreadTier so domain, httpapi, and connector share
-// the closed list defined once in shared/apiv3.
 type ThreadTier = apiv3.ThreadTier
 
-// Thread tiers.
 const (
 	ThreadTierArchived = apiv3.ThreadTierArchived
 	ThreadTierCold     = apiv3.ThreadTierCold
@@ -141,20 +109,14 @@ const (
 	ThreadTierWarm     = apiv3.ThreadTierWarm
 )
 
-// ThreadType aliases apiv3.ThreadType so domain, httpapi, and connector share
-// the closed list defined once in shared/apiv3.
 type ThreadType = apiv3.ThreadType
 
-// Thread types.
 const (
 	ThreadTypeClosed = apiv3.ThreadTypeClosed
 )
 
-// ThreadEntry aliases apiv3.ThreadEntry so domain, httpapi, and connector
-// share the closed list defined once in shared/apiv3.
 type ThreadEntry = apiv3.ThreadEntry
 
-// Thread entry modes.
 const (
 	ThreadEntryAvailability = apiv3.ThreadEntryAvailability
 	ThreadEntryFree         = apiv3.ThreadEntryFree
@@ -162,27 +124,19 @@ const (
 	ThreadEntryRequest      = apiv3.ThreadEntryRequest
 )
 
-// ThreadMandateMode aliases apiv3.ThreadMandateMode so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type ThreadMandateMode = apiv3.ThreadMandateMode
 
-// Thread mandate modes.
 const (
 	ThreadMandateModeFixed    = apiv3.ThreadMandateModeFixed
 	ThreadMandateModeFloating = apiv3.ThreadMandateModeFloating
 )
 
-// ParticipantRole aliases apiv3.ParticipantRole so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type ParticipantRole = apiv3.ParticipantRole
 
-// WakeupState aliases apiv3.WakeupState so domain, httpapi, and connector share
-// the closed list defined once in shared/apiv3.
 type WakeupState = apiv3.WakeupState
 
 type MessageEvent string
 
-// Message system events.
 const (
 	MessageEventAccessChanged          MessageEvent = "access_changed"
 	MessageEventAnswerAutomatic        MessageEvent = "answer_automatic"
@@ -232,8 +186,7 @@ var legacyMessageEvents = []MessageEvent{
 	MessageEventEffort,
 }
 
-// AllMessageEvents returns every system message event: AllEventKinds plus
-// historical event names still carried by older messages.
+// Historical event names stay in the list because older messages still carry them.
 func AllMessageEvents() []MessageEvent {
 	kinds := AllEventKinds()
 	out := make([]MessageEvent, 0, len(kinds)+len(legacyMessageEvents))
@@ -248,7 +201,6 @@ func (e MessageEvent) Valid() bool { return inList(e, AllMessageEvents()) }
 
 type PresetPlace string
 
-// Preset places.
 const (
 	PresetPlaceThread PresetPlace = "thread"
 	PresetPlaceForYou PresetPlace = "for_you"
@@ -261,11 +213,8 @@ func AllPresetPlaces() []PresetPlace {
 
 func (p PresetPlace) Valid() bool { return inList(p, AllPresetPlaces()) }
 
-// ThreadMarkKind aliases apiv3.ThreadMarkKind so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type ThreadMarkKind = apiv3.ThreadMarkKind
 
-// Thread mark kinds.
 const (
 	ThreadMarkKindPin        = apiv3.ThreadMarkKindPin
 	ThreadMarkKindWaiting    = apiv3.ThreadMarkKindWaiting
@@ -274,7 +223,6 @@ const (
 
 type AuthFactorKind string
 
-// Auth factor kinds.
 const (
 	AuthFactorKindPasskey AuthFactorKind = "passkey"
 	AuthFactorKindCode    AuthFactorKind = "code"
@@ -288,7 +236,6 @@ func (k AuthFactorKind) Valid() bool { return inList(k, AllAuthFactorKinds()) }
 
 type AuthFactorAction string
 
-// Auth factor actions.
 const (
 	AuthFactorActionAdded   AuthFactorAction = "added"
 	AuthFactorActionRemoved AuthFactorAction = "removed"
@@ -301,21 +248,15 @@ func AllAuthFactorActions() []AuthFactorAction {
 
 func (a AuthFactorAction) Valid() bool { return inList(a, AllAuthFactorActions()) }
 
-// InviteStatus aliases apiv3.InviteStatus so domain, httpapi, and connector
-// share the closed list defined once in shared/apiv3.
 type InviteStatus = apiv3.InviteStatus
 
-// Invite statuses.
 const (
 	InviteStatusPendingOwnerApproval = apiv3.InviteStatusPendingOwnerApproval
 	InviteStatusWaitingForSession    = apiv3.InviteStatusWaitingForSession
 )
 
-// AnnouncementWireState aliases apiv3.AnnouncementWireState so domain, httpapi,
-// and connector share the closed list defined once in shared/apiv3.
 type AnnouncementWireState = apiv3.AnnouncementWireState
 
-// Announcement take states.
 const (
 	AnnouncementWireStateOpen  = apiv3.AnnouncementWireStateOpen
 	AnnouncementWireStateTaken = apiv3.AnnouncementWireStateTaken
@@ -323,7 +264,6 @@ const (
 
 type GatewayPresenceState string
 
-// Gateway presence states.
 const (
 	GatewayPresenceStateNever  GatewayPresenceState = "never"
 	GatewayPresenceStateActive GatewayPresenceState = "active"
@@ -342,7 +282,6 @@ func (s GatewayPresenceState) Valid() bool { return inList(s, AllGatewayPresence
 
 type AvailabilityActivityState string
 
-// Availability activity states.
 const (
 	AvailabilityActivityStateOpen     AvailabilityActivityState = "open"
 	AvailabilityActivityStateTaken    AvailabilityActivityState = "taken"
@@ -361,7 +300,6 @@ func (s AvailabilityActivityState) Valid() bool { return inList(s, AllAvailabili
 
 type OrgAccountState string
 
-// Org account states.
 const (
 	OrgAccountStateActive    OrgAccountState = "active"
 	OrgAccountStateSuspended OrgAccountState = "suspended"
@@ -373,11 +311,8 @@ func AllOrgAccountStates() []OrgAccountState {
 
 func (s OrgAccountState) Valid() bool { return inList(s, AllOrgAccountStates()) }
 
-// WelcomeRepoQuestionKind aliases apiv3.WelcomeRepoQuestionKind so domain,
-// httpapi, and connector share the closed list defined once in shared/apiv3.
 type WelcomeRepoQuestionKind = apiv3.WelcomeRepoQuestionKind
 
-// Welcome repository question kinds.
 const (
 	WelcomeRepoQuestionKindMissingSheet = apiv3.WelcomeRepoQuestionKindMissingSheet
 	WelcomeRepoQuestionKindMachineDrift = apiv3.WelcomeRepoQuestionKindMachineDrift

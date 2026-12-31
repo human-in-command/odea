@@ -1,11 +1,8 @@
 package domain
 
-// ActivityState is the measured activity of a session, as a connector reports
-// it and NormalizeActivityState canonicalizes it. An unknown value a connector
-// already sent is kept as-is when read; Valid is for input only.
+// An unknown value a connector already sent is kept as-is when read; Valid is for input only.
 type ActivityState string
 
-// Activity states.
 const (
 	ActivityStateWorking ActivityState = "working"
 	ActivityStateWaiting ActivityState = "waiting"
@@ -22,18 +19,15 @@ func AllActivityStates() []ActivityState {
 
 func (s ActivityState) Valid() bool { return inList(s, AllActivityStates()) }
 
-// HumanPresenceState is the self-declared presence of a signed-in human in the
-// interface. It is not PresenceState, which is a running session's presence.
+// Not PresenceState, which is the presence of a running session.
 type HumanPresenceState string
 
-// Human presence states.
 const (
 	HumanPresenceStateOnline  HumanPresenceState = "online"
 	HumanPresenceStateRecent  HumanPresenceState = "recent"
 	HumanPresenceStateOffline HumanPresenceState = "offline"
 )
 
-// AllHumanPresenceStates returns every human presence state.
 func AllHumanPresenceStates() []HumanPresenceState {
 	return []HumanPresenceState{
 		HumanPresenceStateOnline, HumanPresenceStateRecent, HumanPresenceStateOffline,

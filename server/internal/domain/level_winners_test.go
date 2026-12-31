@@ -244,7 +244,6 @@ func TestOpusSublimitFullSonnetServes(t *testing.T) {
 		}
 	}
 
-	// Whole account full: slot still keeps the grid winner (saturated) instead of dropping everything.
 	allFull := map[string]QuotaAccount{
 		SubscriptionKey(1, "anthropic"): {
 			Provider: "anthropic",
@@ -353,7 +352,6 @@ func TestArbitrationIsIndependentOfInputOrder(t *testing.T) {
 		{Provider: "google", AccountID: 10, Model: "gemini-4-neon-xhigh", At: now.Add(-5 * time.Minute)},
 	})
 
-	// Never launched: openai account 10 and google account 10 claude-gpt; same ID (10), "claude-gpt" vs "": "" < "claude-gpt" (or openai < google).
 	wantChoice := arb.Choose(base, accounts, ExpertRank, nil)
 	if wantChoice == nil {
 		t.Fatal("expected a winner")

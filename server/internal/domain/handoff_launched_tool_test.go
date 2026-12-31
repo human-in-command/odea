@@ -25,8 +25,6 @@ func TestLaunchedToolChange(t *testing.T) {
 	}
 }
 
-// A successor launched on another tool is accepted on the same machine and
-// project, and still refused elsewhere.
 func TestCheckHandoffAttachmentLaunchedOnAnotherTool(t *testing.T) {
 	tool := LaunchedToolChange([]byte(`{"tool":"opencode"}`), "claude")
 	if r := CheckHandoffAttachment(1, 2, 7, 7, "r", "r", tool); r != "" {

@@ -9,12 +9,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Odea spreads launches by how full each subscription is: one whose filling it does not
-// know is not picked by itself while it knows that of another. It runs when someone names
-// its tool or its model. A reading that gives a reset and no share used leaves it unknown.
-
-// FillingKnown reports whether Odea knows how to read how full an account is. A window
-// read as full says nothing once it was reset: some tools only report the wall.
+// A window read as full says nothing once it was reset:
+// some tools only report the wall.
 func FillingKnown(acc ToolAccount, windows []QuotaWindow, now time.Time) bool {
 	return PropertiesOf(acc, windows, now).Remainder == RemainderIsReadable
 }
@@ -24,8 +20,6 @@ func declaresQuotaReading(capabilities []byte) bool {
 	return present
 }
 
-// AccountFillingUnknown keeps out of automatic choice an unread subscription its
-// owner opted out; on a machine, free places decide instead.
 func AccountFillingUnknown(acc ToolAccount, quotas []QuotaWindow, now time.Time) bool {
 	if acc.AutoPick {
 		return false
@@ -56,7 +50,6 @@ func AccountsOn(insts []Installation, accounts []ToolAccount) []ToolAccount {
 	})
 }
 
-// UnknownFillings marks each subscription whose filling is unknown.
 func UnknownFillings(accounts []ToolAccount, quotas []QuotaWindow, now time.Time) map[string]bool {
 	out := make(map[string]bool)
 	if !slices.ContainsFunc(accounts, func(acc ToolAccount) bool { return countsAsKnown(acc, quotas, now) }) {
@@ -93,9 +86,6 @@ func UnknownFillings(accounts []ToolAccount, quotas []QuotaWindow, now time.Time
 	return out
 }
 
-// FirstPickable is the installation taken when no model of the level can be: the first one
-// Odea may pick by itself; -1 for none. keptOut lists the subscriptions (keyed by
-// SubscriptionKey or provider) only a named tool takes.
 func FirstPickable(insts []Installation, accounts []ToolAccount, keptOut map[string]bool) int {
 	byID := indexToolAccounts(accounts)
 	accountKeptOut := func(id int64, prov string) bool {
@@ -134,7 +124,6 @@ func FirstPickable(insts []Installation, accounts []ToolAccount, keptOut map[str
 	return -1
 }
 
-// NothingPickable refuses a launch that names no tool, where Odea may pick none.
 func NothingPickable(machine string) *Refusal {
 	return InvalidInput(
 		apiv3.CodeInvalidField,

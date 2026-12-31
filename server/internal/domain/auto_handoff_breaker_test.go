@@ -132,9 +132,6 @@ func TestBuildAutoHandoffBreakerIncident(t *testing.T) {
 	}
 }
 
-// TestHandoffAlertThreads verifies the suspension alert goes to the origin
-// thread and falls back to the whole list of open threads when the origin
-// cannot be resolved to an open thread.
 func TestHandoffAlertThreads(t *testing.T) {
 	cases := []struct {
 		name           string

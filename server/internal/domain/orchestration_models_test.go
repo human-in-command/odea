@@ -89,7 +89,6 @@ func TestCatalogDrivenProviderAndToolPoliciesWithOverrides(t *testing.T) {
 		t.Errorf("DefaultToolOrder() = %v", order)
 	}
 
-	// Custom provider fail-closed max guard policy.
 	if got := GuardModelRank("acmetool", "acme-ultra-1", "", MaxRank, nil, nil); got != MaxRank {
 		t.Errorf("GuardModelRank(acme-ultra-1) = %d, want %d", got, MaxRank)
 	}
@@ -103,7 +102,6 @@ func TestCatalogDrivenProviderAndToolPoliciesWithOverrides(t *testing.T) {
 		t.Errorf("GuardModelRank(unrelated-model) = %d, want 0", got)
 	}
 
-	// UnknownFillings picks up instance-added provider from catalog tools.
 	unknown := UnknownFillings([]ToolAccount{{ID: 1, Provider: "anthropic", Type: "subscription", Capabilities: []byte(`{"present":{"odea/account.quota.read":{}}}`)}, {ID: 2, Provider: "acme", Type: "subscription"}}, nil, time.Now())
 	if !unknown["acme"] {
 		t.Errorf("expected instance-added acme provider in UnknownFillings, got %+v", unknown)

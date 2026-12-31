@@ -10,9 +10,6 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// The arbiter: candidate comparison, choice, fallback and compatibility.
-
-// Arbitration engine tuning constants.
 const (
 	SaturationThreshold = 100.0
 	ActiveBirthWindow   = 3 * time.Minute
@@ -134,10 +131,6 @@ func (a Arbiter) tierOf(m AvailableModel) BillingTier {
 	return BillingTierPaid
 }
 
-// compareCandidates orders two eligible candidates: non-saturated first, billing
-// tier (local -> free -> paid), unread free by turn (#970), room before nearly
-// full, native provider within a family, notch/pace/rank, then last launch per
-// quota, subscription ID, declared quota order, and model identity.
 func (a Arbiter) compareCandidates(mi, mj AvailableModel, pi, pj LaunchPlace, rank int, checkNotch bool) int {
 	satI, satJ := boolToInt(pi.tier == tierFull), boolToInt(pj.tier == tierFull)
 	if satI != satJ {
@@ -148,9 +141,7 @@ func (a Arbiter) compareCandidates(mi, mj AvailableModel, pi, pj LaunchPlace, ra
 		return ri - rj
 	}
 	if ti == BillingTierFree {
-		// Within free: the ones without a reading first, each in turn — the one
-		// launched least recently comes first, a never-launched one first of all
-		// (#970); the ones with a reading follow, as before by the room left.
+		// Free candidates without a reading take turns (#970): the least recently launched comes first.
 		ui, uj := boolToInt(pi.tier == tierUnread), boolToInt(pj.tier == tierUnread)
 		if ui != uj {
 			return uj - ui
@@ -164,7 +155,6 @@ func (a Arbiter) compareCandidates(mi, mj AvailableModel, pi, pj LaunchPlace, ra
 	if pi.tier != pj.tier {
 		return pi.tier - pj.tier
 	}
-	// Within a family: native provider first.
 	nati, natj := boolToInt(!IsNativeProvider(mi.Tool, mi.Account)), boolToInt(!IsNativeProvider(mj.Tool, mj.Account))
 	if nati != natj {
 		return nati - natj
@@ -206,8 +196,6 @@ func (a Arbiter) compareCandidates(mi, mj AvailableModel, pi, pj LaunchPlace, ra
 	)
 }
 
-// turnsBefore orders two free candidates without a reading by their turn: the one
-// launched least recently comes first, a never-launched one first of all.
 func turnsBefore(i, j time.Time) int {
 	switch {
 	case i.Equal(j):
@@ -251,8 +239,6 @@ func (a Arbiter) eligible(models []AvailableModel, requiredCaps map[string]bool)
 	return out
 }
 
-// Category returns the candidate models serving the requested rank, but those of the
-// providers kept out.
 func (a Arbiter) Category(models []AvailableModel, accounts map[string]QuotaAccount, rank int, requiredCaps map[string]bool) []AvailableModel {
 	bottom := rank - a.RankTolerance
 	top := rank + a.RankTolerance
@@ -275,8 +261,6 @@ func (a Arbiter) Category(models []AvailableModel, accounts map[string]QuotaAcco
 	return out
 }
 
-// Choose selects the best candidate model for the requested rank, ordering by: room left
-// in the subscription, exact rank before sub-level notch, highest pace, closest rank.
 func (a Arbiter) Choose(
 	models []AvailableModel,
 	accounts map[string]QuotaAccount,
@@ -300,9 +284,7 @@ func (a Arbiter) Choose(
 	}
 }
 
-// Fallback selects the best candidate outside the requested level when the level
-// is saturated. The reserved level (rank 50) never falls back and is never used
-// as a fallback for another level.
+// The reserved level (rank 50) never falls back, and is never a fallback for another level.
 func (a Arbiter) Fallback(
 	models []AvailableModel,
 	accounts map[string]QuotaAccount,
@@ -339,10 +321,6 @@ func (a Arbiter) Fallback(
 	}
 }
 
-// ResolveOfferModel maps a catalog key to a concrete model ID offered by a host,
-// falling back by decreasing effort suffix when an exact match is absent.
-// offeredEffortFallback tries, from the key's own effort suffix downward, a
-// same-base offered model at a lower effort, then the bare base.
 func offeredEffortFallback(keyN string, offeredIDs []string, norm func(string) string) string {
 	tailOf := func(id string) string {
 		tail := id
@@ -421,8 +399,6 @@ func ResolveOfferModel(catalogKey string, offeredIDs []string) string {
 	return ""
 }
 
-// EvaluateCompatStatus evaluates an observed CLI tool version against its
-// declared tested SemVer range and maps the result to the schema enum.
 func EvaluateCompatStatus(version, testedMin, testedMax string) string {
 	status := toolcompat.Evaluate(version, toolcompat.VersionRange{
 		Min: testedMin,
@@ -444,9 +420,6 @@ func (a Arbiter) IsSaturatedModel(m AvailableModel, accounts map[string]QuotaAcc
 	return a.isSaturatedModel(m, accounts)
 }
 
-// NoticeTrail reports whether recent activity on a threadless session falls
-// within the post-warning wake-up window (or has no newer activity timestamp),
-// meaning it should not reset the grace clock.
 func NoticeTrail(lastActivity *time.Time, warnedAt time.Time, activeWindow time.Duration) bool {
 	if activeWindow <= 0 {
 		activeWindow = EndWithoutThreadActiveWindow
@@ -457,8 +430,6 @@ func NoticeTrail(lastActivity *time.Time, warnedAt time.Time, activeWindow time.
 	return !lastActivity.After(warnedAt.Add(activeWindow))
 }
 
-// ArbitrationAuditEntry captures one automatic model arbitration decision
-// persisted to arbitration_audit_log.
 type ArbitrationAuditEntry struct {
 	OwnerUserID     int64
 	Kind            string

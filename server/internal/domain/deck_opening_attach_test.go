@@ -2,17 +2,12 @@ package domain
 
 import "testing"
 
-// TestCanAttachDeck_OpeningForOthers pins the one right of a thread opened for
-// others: its creator attaches documents in the opening transaction without being
-// in the thread yet. Origin rights are judged as usual, and no later attachment
-// gets the right.
 func TestCanAttachDeck_OpeningForOthers(t *testing.T) {
 	t.Parallel()
 	ownerID := int64(10)
 	creator := Actor{Kind: ActorSession, UserID: ownerID, AgentID: 100, SessionID: 1000}
 	freeOrigin := ThreadDeckPolicy{ID: 1, State: ThreadStateOpen, Scope: ThreadScopePersonal, Access: ThreadAccessFree, OwnerUserID: int64Ptr(ownerID), CreatedBy: 99}
 	closedOrigin := ThreadDeckPolicy{ID: 2, State: ThreadStateOpen, Scope: ThreadScopePersonal, Access: ThreadAccessInvitation, OwnerUserID: int64Ptr(ownerID), CreatedBy: 99}
-	// The thread being opened: created by the creator, who is not in it.
 	target := ThreadDeckPolicy{ID: 10, State: ThreadStateOpen, Scope: ThreadScopePersonal, Access: ThreadAccessInvitation, OwnerUserID: int64Ptr(ownerID), CreatedBy: 100}
 
 	opening := AttachDeckInput{

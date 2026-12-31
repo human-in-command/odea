@@ -38,7 +38,6 @@ func TestSecretKeyRingAEADRoundTripAndRotation(t *testing.T) {
 		t.Fatal("ciphertext must not contain plaintext bytes")
 	}
 
-	// Rotate to v2 while retaining v1 for decryption.
 	if err := ring.AddKey("k-2026-02", keyV2, true); err != nil {
 		t.Fatalf("AddKey v2: %v", err)
 	}
@@ -46,7 +45,6 @@ func TestSecretKeyRingAEADRoundTripAndRotation(t *testing.T) {
 		t.Fatalf("ActiveKeyID = %q, want k-2026-02", ring.ActiveKeyID)
 	}
 
-	// Old envelope still decrypts after rotation.
 	gotV1, err := OpenSecret(ring, aad, envV1)
 	if err != nil {
 		t.Fatalf("OpenSecret v1 after rotation: %v", err)
@@ -55,7 +53,6 @@ func TestSecretKeyRingAEADRoundTripAndRotation(t *testing.T) {
 		t.Fatalf("decrypted v1 = %q, want %q", gotV1, plaintext)
 	}
 
-	// New encryptions use v2.
 	envV2, err := SealSecret(ring, aad, plaintext)
 	if err != nil {
 		t.Fatalf("SealSecret v2: %v", err)
@@ -71,12 +68,10 @@ func TestSecretKeyRingAEADRoundTripAndRotation(t *testing.T) {
 		t.Fatalf("decrypted v2 = %q, want %q", gotV2, plaintext)
 	}
 
-	// Wrong AAD fails authentication.
 	if _, err := OpenSecret(ring, []byte("thread:99"), envV2); err == nil {
 		t.Fatal("expected authentication error for mismatched AAD")
 	}
 
-	// Tampered ciphertext fails authentication.
 	tampered := envV2
 	tampered.Ciphertext = append([]byte(nil), envV2.Ciphertext...)
 	tampered.Ciphertext[0] ^= 0xff

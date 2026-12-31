@@ -95,7 +95,6 @@ func TestWave3Lot3B_UnreceivedMessageFormatLine(t *testing.T) {
 }
 
 func TestWave3Lot3B_ResolveInitialThreadAccess(t *testing.T) {
-	// Personal thread defaults to free.
 	if acc, ref := ResolveInitialThreadAccess("", ThreadScopePersonal); ref != nil || acc != ThreadAccessFree {
 		t.Fatalf("personal default = (%q, %v), want (%q, nil)", acc, ref, ThreadAccessFree)
 	}
@@ -103,7 +102,6 @@ func TestWave3Lot3B_ResolveInitialThreadAccess(t *testing.T) {
 		t.Fatalf("personal invitation = (%q, %v), want (%q, nil)", acc, ref, ThreadAccessInvitation)
 	}
 
-	// Team thread defaults to invitation and forbids free.
 	if acc, ref := ResolveInitialThreadAccess("", ThreadScopeTeam); ref != nil || acc != ThreadAccessInvitation {
 		t.Fatalf("team default = (%q, %v), want (%q, nil)", acc, ref, ThreadAccessInvitation)
 	}
@@ -111,7 +109,6 @@ func TestWave3Lot3B_ResolveInitialThreadAccess(t *testing.T) {
 		t.Fatalf("team free refusal = %v, want 409 %s", ref, apiv3.CodeTeamAccess)
 	}
 
-	// Invalid access value rejected with 422.
 	if _, ref := ResolveInitialThreadAccess("public", ThreadScopePersonal); ref == nil || ref.Status != 422 {
 		t.Fatalf("invalid access refusal = %v, want 422", ref)
 	}

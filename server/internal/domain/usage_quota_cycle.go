@@ -6,9 +6,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UsageQuotaCycle is the period of a paid quota window whose consumed volume
-// the screen shows: the running cycle, or the previous completed one right after
-// a reset (until a reading of the new cycle arrives).
 type UsageQuotaCycle struct {
 	AccountID   int64
 	Scope       string
@@ -18,9 +15,7 @@ type UsageQuotaCycle struct {
 	ConsumedPct *float64
 }
 
-// UsageCycleVolume is what an account consumed over one cycle. Requests is only
-// meaningful when RequestsReported; Sessions counts the sessions that left
-// activity in the cycle.
+// Requests is only meaningful when RequestsReported is set.
 type UsageCycleVolume struct {
 	Tokens           int64
 	Requests         int64
@@ -28,13 +23,9 @@ type UsageCycleVolume struct {
 	Sessions         int64
 }
 
-// accountWideQuotaScope tells whether a quota window covers the whole account
-// (no scope, or the general one) rather than one model family.
 func accountWideQuotaScope(scope string) bool { return scope == "" || scope == "general" }
 
-// PlanUsageQuotaCycles lists the cycle of every paid quota window whose volume
-// can be read. A window scoped to one model family is skipped: the volume of an
-// account cannot be bounded to it, so its reserve stays unknown.
+// A window scoped to one model family is skipped: the volume of an account cannot be bounded to it, so its reserve stays unknown.
 func PlanUsageQuotaCycles(accounts []UsageAccountInput, history []QuotaHistorySample, now time.Time) []UsageQuotaCycle {
 	byID := make(map[int64]UsageAccountInput, len(accounts))
 	for _, a := range accounts {
@@ -53,9 +44,6 @@ func PlanUsageQuotaCycles(accounts []UsageAccountInput, history []QuotaHistorySa
 	return out
 }
 
-// quotaCycleOf places the running cycle of a window, or the previous one when
-// the last reading awaits a reset that already happened. The start is the last
-// reset seen in the readings, else one window length before the next reset.
 func quotaCycleOf(id quotaSeriesID, readings []QuotaReading, now time.Time) (UsageQuotaCycle, bool) {
 	if len(readings) == 0 {
 		return UsageQuotaCycle{}, false
@@ -96,18 +84,13 @@ func quotaCycleOf(id quotaSeriesID, readings []QuotaReading, now time.Time) (Usa
 	return c, true
 }
 
-// CycleMinuteSignal describes one session-minute's request-reporting state
-// inside a quota cycle.
 type CycleMinuteSignal struct {
 	HasSessionMetrics       bool
 	MetricsRequestsReported bool
 	MinuteRequestsReported  bool
 }
 
-// CycleRequestsReported decides whether a quota cycle's request sum is
-// reported, matching the session_metrics-first rule of ListUsageSessions:
-// when a session has token metrics, tokens_request_count decides; otherwise
-// the activity_minutes request column decides.
+// Matches the session_metrics-first rule of ListUsageSessions: tokens_request_count decides when a session has token metrics, else the activity_minutes request column.
 func CycleRequestsReported(signals []CycleMinuteSignal) bool {
 	for _, s := range signals {
 		if s.HasSessionMetrics {

@@ -8,14 +8,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MaxGlobalMCPNameLen bounds a global MCP server name accepted by the server;
-// the rule itself lives in apiv3.ValidateGlobalMCPName.
 const MaxGlobalMCPNameLen = apiv3.MaxGlobalMCPNameLen
 
-// NormalizeGlobalMCPName validates and trims a global MCP server name with the
-// shared rule (apiv3.ValidateGlobalMCPName). The server stores names only:
-// URLs, control characters, empty names, and oversized strings are rejected
-// with 422 invalid_field.
 func NormalizeGlobalMCPName(raw string) (string, *Refusal) {
 	name, problem := apiv3.ValidateGlobalMCPName(raw)
 	switch problem {
@@ -44,8 +38,6 @@ func NormalizeGlobalMCPName(raw string) (string, *Refusal) {
 	return name, nil
 }
 
-// NormalizeGlobalMCPNameList validates, sorts, and deduplicates a list of
-// global MCP server names (returning a non-nil empty slice when input is empty).
 func NormalizeGlobalMCPNameList(raw []string) ([]string, *Refusal) {
 	out := make([]string, 0, len(raw))
 	seen := make(map[string]bool, len(raw))
@@ -83,8 +75,6 @@ func sortedSetKeys(set map[string]bool) []string {
 	return out
 }
 
-// willBeRefusedOnAuditEnable returns the sorted detected server names that will
-// be refused once the first server-side global_mcp decision is saved.
 func willBeRefusedOnAuditEnable(key, state string, detectedNames, localAllowed []string) []string {
 	allowed := stringSet(localAllowed)
 	if state == "confirmed" {
@@ -104,26 +94,9 @@ func willBeRefusedOnAuditEnable(key, state string, detectedNames, localAllowed [
 	return refused
 }
 
-// GlobalMCPChoiceRemoved is the internal state that deletes a decision instead
-// of recording one (DELETE route). It is never stored and never on the wire.
+// It is never stored and never on the wire.
 const GlobalMCPChoiceRemoved = "removed"
 
-// CheckGlobalMCPChoice enforces the pure domain rules for a global_mcp choice:
-//   - Key must be a valid server name (names only).
-//   - Removing a decision (state "removed") needs no detection, even if the
-//     server vanished, and no confirmation, except when it deletes the last
-//     decision of a machine whose file does not keep the audit on: that turns
-//     the audit off and opens every detected server, so it answers 409 listing
-//     them until confirm=true.
-//   - A new decision (or any allow) is accepted only for a server currently
-//     reported in the machine's detected_global_mcps; excluding an existing
-//     decision remains allowed even if the server vanished.
-//   - When no audit runs yet on the machine (no global_mcp choice and no
-//     config.json allowlist), the first decision (allow or exclude) requires
-//     explicit confirm=true and lists in 409 `why` the detected servers that
-//     will be refused.
-//   - Once an audit runs (server decisions or the machine file), allowing
-//     always requires confirm=true (409), while excluding needs none.
 func CheckGlobalMCPChoice(
 	key, state string,
 	confirm bool,
@@ -178,9 +151,6 @@ func CheckGlobalMCPChoice(
 	return name, nil
 }
 
-// globalMCPRemovalRefusal returns the 409 owed when removing key would delete
-// the machine's last server-side decision while no config.json allowlist keeps
-// the audit on. Every other removal is free (nil).
 func globalMCPRemovalRefusal(key string, confirm bool, existingChoices map[string]string, detectedNames []string, fileAuditOn bool) *Refusal {
 	if _, ok := existingChoices[key]; !ok || len(existingChoices) != 1 || fileAuditOn || confirm {
 		return nil
@@ -235,9 +205,6 @@ func firstGlobalMCPAuditRefusal(name, state string, refused []string) *Refusal {
 	).WithDetail("refused_global_mcps", refused)
 }
 
-// BuildMachineGlobalMCPView computes the per-machine global MCP inventory and
-// auditing policy from detected installation names, persisted inventory
-// choices, and any local config.json allowed_global_mcps list.
 func BuildMachineGlobalMCPView(
 	detectedByTool map[string][]string,
 	choices map[string]string,

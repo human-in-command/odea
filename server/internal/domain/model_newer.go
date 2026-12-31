@@ -5,22 +5,17 @@ import (
 	"strings"
 )
 
-// A newer model of a family the grid already ranks (#1742). A family is one {version}
-// line of the grid: the grid names no model of it that no machine declares yet, and a
-// line naming a model outright keeps a newer one out until the owner chooses it.
+// Newer models of a family the grid ranks (#1742).
+// A line naming a model outright keeps a newer one out until the owner chooses it.
 
 type NewerModel struct {
-	Tool     string
-	Provider string
-	Rank     int
-	QuotaKey string
-	// Model is the newer model as a machine declares it, Used the one serving the level.
-	Model string
-	Used  string
-	// ChoiceID is the model_id of the per-level choice that adopts it.
-	ChoiceID string
-	// Machines declare the newer model, out of MachinesTotal that declare either one.
-	// The others have no model of this subscription left at this level once it is chosen.
+	Tool          string
+	Provider      string
+	Rank          int
+	QuotaKey      string
+	Model         string
+	Used          string
+	ChoiceID      string
 	Machines      int
 	MachinesTotal int
 	// Price is nil when the catalog entry of the newer model lacks a price or a context
@@ -45,7 +40,6 @@ func catalogPrice(modelID string) *NewerModelPrice {
 	}
 }
 
-// HiddenNewerModel is an offer the owner turned down: that model at that level only.
 type HiddenNewerModel struct {
 	Tool     string
 	Provider string
@@ -53,11 +47,8 @@ type HiddenNewerModel struct {
 	Model    string
 }
 
-// NewerModels lists the offers: for each {version} line below the max level, the newest
-// model declared for its (tool, provider) when it is newer than the one serving that
-// level. serving is what the machines give under the owner's choices, in the order a
-// launch reads it: the first model of a level is the one compared, so a level the owner
-// emptied or gave to another family offers nothing.
+// The first model of a level is the one compared: a level the owner emptied
+// or gave to another family offers nothing.
 func NewerModels(serving []AvailableModel, insts []Installation, accounts []ToolAccount, hidden []HiddenNewerModel) []NewerModel {
 	declared := declaredByMachine(insts, accounts)
 	var out []NewerModel
@@ -95,15 +86,12 @@ func (o NewerModel) hiddenBy(h HiddenNewerModel) bool {
 		normalizeModelID(h.Model) == normalizeModelID(o.Model)
 }
 
-// servingVersion is the model of the line's family serving its level, and its version:
-// ok is false when the first model serving that level is of another family or effort.
 func (l modelLine) servingVersion(serving []AvailableModel) (string, []int, bool) {
 	level := LevelOfRank(l.model.Rank)
 	for _, m := range serving {
 		if NormalizeToolAlias(m.Tool) != l.model.Tool || !strings.EqualFold(m.Account, l.model.Account) || !m.ServesRank(level) {
 			continue
 		}
-		// Another effort of a model belongs to the line of that effort.
 		if m.Effort != l.model.Effort {
 			continue
 		}
@@ -150,8 +138,6 @@ func (m machineModel) of(l modelLine) bool {
 	return m.tool == l.model.Tool && (m.provider == "" || strings.EqualFold(m.provider, l.model.Account))
 }
 
-// newestDeclared is the newest declared model of the line's family above version, and
-// the normalized ids of that very version. "" when none is newer.
 func (l modelLine) newestDeclared(declared []machineModel, version []int) (string, map[string]bool) {
 	newest, best := "", version
 	ids := make(map[string]bool)
@@ -197,9 +183,6 @@ func (l modelLine) machines(declared []machineModel, used string, newer map[stri
 	return len(has), len(either)
 }
 
-// chosenLineModel is the model a choice missing from the catalog stands for when a
-// {version} line of its level covers it: it starts with that line's effort and settings,
-// as the models the grid lists do. ok is false for any other choice.
 func chosenLineModel(c LevelModelChoice, tool, provider string) (AvailableModel, bool) {
 	chosen := strings.TrimSpace(c.ModelID)
 	for _, l := range modelGrid {

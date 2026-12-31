@@ -7,8 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The machines that can take the launch come first, then by name: the load never
-// ranks them.
 func TestSortLaunchOffers(t *testing.T) {
 	low, high := 1.0, 90.0
 	load := func(cpu *float64) *apiv3.MachineLoad {

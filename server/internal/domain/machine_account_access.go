@@ -33,7 +33,6 @@ func CredentialFailure(state CredentialState) (failure AccessState, reason Acces
 	}
 }
 
-// Odea answers for the credentials it manages, the machine's connector for the others.
 func EffectiveMachineAccountAccess(facts MachineAccessFacts) MachineAccountAccess {
 	acc := WithSubscriptionAccess(facts.Account)
 	access := MachineAccountAccess{ToolAccountID: acc.ID, Source: externalAccessSource(acc)}

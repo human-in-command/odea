@@ -11,20 +11,7 @@ import (
 
 const minEmpiricalMarginMeasures = 3
 
-// EmpiricalRatioSpreadMargin computes the error margin (in +/- quota percentage
-// points) purely from observed data:
-//
-//  1. Gauge step resolution: when every reading in the series is an integer
-//     percentage, each endpoint reading carries +/-1 point resolution, so a
-//     delta across two readings carries 2 * gaugeStepPerReading points.
-//  2. Empirical ratio dispersion: across M >= 3 non-reset intervals between
-//     consecutive gauge readings that have positive session activity
-//     (ratio_j = gauge_delta_j / sum_weights_j), the 80% interquantile half-spread
-//     ((p90 - p10) / 2) multiplied by totalWeight bounds how widely the
-//     gauge-to-weight conversion varied across observed intervals.
-//
-// No guessed constant weights are added; unpriced and unsplit portions are
-// counted and exposed separately.
+// No guessed constant weights are added; unpriced and unsplit portions are counted and exposed separately.
 func EmpiricalRatioSpreadMargin(ratios []float64, totalWeight, gaugeStepPerReading float64) float64 {
 	gaugeStepDelta := 2 * math.Max(0, gaugeStepPerReading)
 	if len(ratios) < minEmpiricalMarginMeasures || totalWeight <= 0 {
@@ -53,10 +40,6 @@ type paidAccountSessionAcc struct {
 	minutes   []accountMinuteWeight
 }
 
-// BuildPaidQuotaEstimatesAndShares evaluates each paid subscription against its
-// primary quota_history gauge, computes the empirical error margin and measure
-// counts, and distributes the observed gauge delta proportionally across
-// sessions (returning per-session shares and per-session margins).
 func BuildPaidQuotaEstimatesAndShares(
 	accounts []PaidQuotaAccountInput,
 	samples []QuotaHistorySample,

@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// SessionMeasure is what is stored about one session when a connector tick is
-// pushed to the screens.
 type SessionMeasure struct {
 	SessionID           int64
 	AgentType           string
@@ -20,8 +18,7 @@ type SessionMeasure struct {
 	MeasuredAt          *time.Time
 	MeasuredFor         *time.Time
 	CompactionRequested *int64
-	// DeclaredByTool is the JSON object of the machine's declared models, keyed by tool.
-	DeclaredByTool []byte
+	DeclaredByTool      []byte
 }
 
 func declaredModelsFor(byTool []byte, agentType string) []DeclaredModelWindow {

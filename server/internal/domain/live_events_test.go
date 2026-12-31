@@ -11,9 +11,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// liveEventSamples gives each line of testdata/live_events.golden its payload.
-// The file was written from the free maps published before the payloads were
-// typed: a line that no longer matches is a change of the wire.
+// A line of testdata/live_events.golden that no longer matches is a change of the wire.
 func liveEventSamples() map[string]LiveEvent {
 	i64 := func(v int64) *int64 { return &v }
 	high, name, at := "high", "d", "2026-01-02T03:04:05Z"
@@ -137,7 +135,6 @@ func TestLiveEventsKeepTheirWireShape(t *testing.T) {
 	}
 }
 
-// The catalog is the closed list the screens are typed from.
 func TestLiveEventCatalogIsComplete(t *testing.T) {
 	sampled := map[LiveEventType]bool{}
 	for _, ev := range liveEventSamples() {

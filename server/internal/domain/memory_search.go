@@ -12,28 +12,17 @@ import (
 )
 
 const (
-	// MemorySearchTimeout is the time a search has before it is too broad.
-	MemorySearchTimeout = 2 * time.Second
-	// MemoryExcerptMaxRunes caps the excerpt of a result.
-	MemoryExcerptMaxRunes = 200
-	// memoryExcerptLeadRunes is the text kept before the first word found.
-	memoryExcerptLeadRunes = 60
-	// memoryExcerptTitleRunes caps the title that opens a document's excerpt.
-	memoryExcerptTitleRunes = 80
-	// MemoryDecisionQuestionMaxRunes caps the question of a decision result.
-	MemoryDecisionQuestionMaxRunes = 500
-	// MemoryDecisionAnswerMaxRunes caps the answer of a decision result.
-	MemoryDecisionAnswerMaxRunes = 1000
-	// MemoryDecisionAnswerTextMaxRunes caps the written words of a decision
-	// result.
+	MemorySearchTimeout              = 2 * time.Second
+	MemoryExcerptMaxRunes            = 200
+	memoryExcerptLeadRunes           = 60
+	memoryExcerptTitleRunes          = 80
+	MemoryDecisionQuestionMaxRunes   = 500
+	MemoryDecisionAnswerMaxRunes     = 1000
 	MemoryDecisionAnswerTextMaxRunes = 1000
 )
 
-// MemoryDecisionFields are the separate fields of a decision result, each cut
-// to its cap. Empty when the result is not a decision. Automatic is set for
-// every reader of the result: AutomaticField is deliberately not used here,
-// because it shows the mark to the human only, and an agent reading a search
-// must not take an automatic answer for one the person typed.
+// AutomaticField shows the automatic mark to the human only, so it is not used here:
+// an agent reading a search must not take an automatic answer for one the person typed.
 type MemoryDecisionFields struct {
 	Question   string
 	Answer     string
@@ -41,32 +30,27 @@ type MemoryDecisionFields struct {
 	Automatic  bool
 }
 
-// MemoryMatch is one object a search found, before access is checked again.
 type MemoryMatch struct {
-	Kind          MemoryResultKind
-	ID            int64
-	ThreadID      int64 // the thread through which the actor reaches it
-	ThreadSubject string
-	At            time.Time
-	AuthorAgentID int64  // 0: unknown
-	Title         string // a document's title
-	Text          string
-	DeckState     DeckState            // a document's state
-	Decision      MemoryDecisionSource // where a decision is read from
-	// DecisionFields holds a decision's separate fields; empty otherwise.
+	Kind           MemoryResultKind
+	ID             int64
+	ThreadID       int64
+	ThreadSubject  string
+	At             time.Time
+	AuthorAgentID  int64
+	Title          string
+	Text           string
+	DeckState      DeckState
+	Decision       MemoryDecisionSource
 	DecisionFields MemoryDecisionFields
 }
 
-// MemoryJoinable is a thread the actor may join where the search found
-// matches: how many, never which ones.
+// It says how many matches a thread holds, never which ones.
 type MemoryJoinable struct {
 	ThreadID int64
 	Subject  string
 	Matches  int
 }
 
-// MemorySearchPage is one page of a search. Terms are what it looked for; Next
-// is nil on the last page.
 type MemorySearchPage struct {
 	Terms    []MemorySearchTerm
 	Matches  []MemoryMatch
@@ -74,8 +58,6 @@ type MemorySearchPage struct {
 	Next     *MemoryCursor
 }
 
-// CheckMemorySearchActor refuses the callers that own no reading: a machine
-// without a session, and a guest.
 func CheckMemorySearchActor(actor Actor) *Refusal {
 	switch actor.Kind {
 	case ActorSession, ActorOperator:
@@ -91,8 +73,6 @@ func CheckMemorySearchActor(actor Actor) *Refusal {
 	}
 }
 
-// MemoryMatchFromDecision presents a decision as a search result. Text, and so
-// the excerpt, is unchanged; the separate fields are capped here.
 func MemoryMatchFromDecision(d MemoryDecision) MemoryMatch {
 	text := d.Answer
 	if d.Question != "" {
@@ -114,10 +94,8 @@ func MemoryMatchFromDecision(d MemoryDecision) MemoryMatch {
 	}
 }
 
-// ReadableBy reports whether the actor, whose access to the match's thread is
-// access, may read the match. The search reads a document as it stands: a draft
-// of any round holds text not delivered yet, so only sessions find it. A
-// decision is never asked: its source already answered.
+// A draft of any round holds text not delivered yet, so only sessions find it.
+// A decision is never asked: its source already answered.
 func (m MemoryMatch) ReadableBy(actor Actor, access ThreadReadAccess) bool {
 	switch m.Kind {
 	case MemoryResultKindThread:
@@ -134,13 +112,10 @@ func (m MemoryMatch) ReadableBy(actor Actor, access ThreadReadAccess) bool {
 	}
 }
 
-// Cursor returns the cursor that starts the page after m.
 func (m MemoryMatch) Cursor() MemoryCursor {
 	return MemoryCursor{At: m.At.Truncate(time.Millisecond), Kind: m.Kind, ID: m.ID}
 }
 
-// SortMemoryMatches orders matches as MemoryCursor does: by time to the
-// millisecond, then kind, then id, descending.
 func SortMemoryMatches(ms []MemoryMatch) {
 	slices.SortStableFunc(ms, func(a, b MemoryMatch) int {
 		return cmp.Or(
@@ -171,8 +146,6 @@ func (j MemoryJoinable) JoinCommand() string {
 	return fmt.Sprintf(`odea join %d "<why>"`, j.ThreadID)
 }
 
-// Excerpt returns at most MemoryExcerptMaxRunes runes of the match around the
-// first term found. A document's excerpt opens with its title.
 func (m MemoryMatch) Excerpt(terms []MemorySearchTerm) string {
 	if m.Title == "" {
 		return memoryExcerpt(m.Text, terms, MemoryExcerptMaxRunes)
@@ -186,8 +159,6 @@ func (m MemoryMatch) Excerpt(terms []MemorySearchTerm) string {
 	return title + separator + body
 }
 
-// memoryExcerpt returns at most maxRunes runes of text on one line, starting
-// shortly before the first term found, or at its beginning when none is.
 func memoryExcerpt(text string, terms []MemorySearchTerm, maxRunes int) string {
 	runes := []rune(strings.Join(strings.Fields(text), " "))
 	if len(runes) <= maxRunes {
@@ -208,8 +179,6 @@ func memoryExcerpt(text string, terms []MemorySearchTerm, maxRunes int) string {
 	return "…" + out
 }
 
-// findMemoryTerm returns the position in text of the first term found, at the
-// start of a word and whatever the case and accents, or -1.
 func findMemoryTerm(text []rune, terms []MemorySearchTerm) int {
 	folded, origin := foldMemoryRunes(text)
 	first := -1
@@ -240,8 +209,6 @@ func indexMemoryWord(folded []rune, needle string) int {
 	return -1
 }
 
-// foldMemoryRunes lowers text and drops its accents; origin gives, for each
-// folded rune, the position it comes from.
 func foldMemoryRunes(text []rune) (folded []rune, origin []int) {
 	folded, origin = make([]rune, 0, len(text)), make([]int, 0, len(text))
 	for i, r := range text {

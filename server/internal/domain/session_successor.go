@@ -1,19 +1,12 @@
 package domain
 
-// MaxHandoffSuccessorHops bounds how many completed handoff hops target
-// resolution will follow before treating the chain as broken.
 const MaxHandoffSuccessorHops = 32
 
-// SessionRedirect records that a targeted ended session code was resolved
-// through a completed handoff chain to a live successor session.
 type SessionRedirect struct {
 	FromCode string
 	ToCode   string
 }
 
-// ResolveLiveHandoffSuccessor walks completed handoff successors starting from
-// initial until it reaches a live (or hibernated) session, or stops on a
-// dead-end, cycle, or hop limit.
 func ResolveLiveHandoffSuccessor(
 	initial SessionDetail,
 	next func(sessionID int64) (SessionDetail, bool, error),

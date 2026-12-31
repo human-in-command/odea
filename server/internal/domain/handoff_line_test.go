@@ -87,7 +87,6 @@ func TestSharedHandoffLineKeepsOnlyTheSessions(t *testing.T) {
 	if content != "handoff: a@m#abcde handed over to a@m#fghij" {
 		t.Errorf("content = %q", content)
 	}
-	// The required keys are served: a screen reads the line as an invited event.
 	if _, ok := served["actor"]; !ok || served["cause"] != "handoff" {
 		t.Errorf("required keys missing: %v", served)
 	}
