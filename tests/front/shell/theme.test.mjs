@@ -984,6 +984,10 @@ cas('for-you-frieze.css keeps the Remind me menu on screen under 760px', () => {
   assert.match(CSS_SOURCES['css/for-you-frieze.css'], /@media \(max-width: 760px\) \{ \.pt-p2 \.p2-card \.pt-remind-menu \{ left: 0; transform: none; \} \}/);
 });
 
+cas('sessions-board.css keeps the phone state filters within the screen, scrolling inside their own row', () => {
+  assert.match(CSS_SOURCES['css/sessions-board.css'], /\.sb-states \.fb-seg \{[^}]*max-width: 100%;[^}]*overflow-x: auto;/);
+});
+
 cas('selected deck choice tinted fills keep WCAG AA contrast (>= 4.5:1) for --text across all palettes', () => {
   const blend = (fg, a, bg) => {
     const f = hex6(fg.includes(',') ? fg.split(',').map((v) => Number(v).toString(16).padStart(2, '0')).join('') : fg), b = hex6(bg);

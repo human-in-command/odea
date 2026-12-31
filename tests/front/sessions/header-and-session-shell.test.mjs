@@ -341,7 +341,10 @@ test('sessions keep the action strip across rereads and paginate ended rows', as
   const slot = findAll(viewSessions, (n) => n.classList.contains('sb-strip'))[0];
   const stripBefore = slot.children[0];
   assert.ok(stripBefore, 'action strip must be mounted in the side panel');
+  const stateRow = () => findAll(viewSessions, (n) => n.classList.contains('sb-states'))[0].children[0];
+  stateRow().scrollLeft = 18;
   await loadSessions(true);
+  assert.equal(stateRow().scrollLeft, 18, 'a redraw keeps the state filters where they were scrolled');
   const slotAfter = findAll(viewSessions, (n) => n.classList.contains('sb-strip'))[0];
   assert.equal(slotAfter, slot, 'the strip slot is reused on reload');
   assert.equal(slotAfter.children[0], stripBefore, 'the open strip node is preserved across reload');
