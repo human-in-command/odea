@@ -66,6 +66,12 @@ type PendingHandoffEnd struct {
 	ImmediateEnd       bool
 	LaunchedByAgora    bool
 	OriginThreadID     *int64
+	RequesterKind      string
+	RequesterAgentID   *int64
+	RequesterSessionID *int64
+	RequesterHandle    string
+	InstallationID     *int64
+	SuccessorLabel     string
 }
 
 // PendingInvitation holds a due pending invitation.

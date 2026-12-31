@@ -269,7 +269,7 @@ func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.Pe
 			return err
 		}
 		done = true
-		line := fmt.Sprintf("Session handed off (handoff #%d completed).", pe.ID)
+		line := domain.HandoffLineRelayed(successorLabel(pe))
 		_, err = s.stores.ThreadOutputs.InsertBreadcrumb(txCtx, pe.AgentID, &pe.SessionID, nil, domain.BreadcrumbKindSignal, line, nil, now)
 		return err
 	})
@@ -277,6 +277,13 @@ func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.Pe
 		return false, domain.Action{}, err
 	}
 	return done, act, nil
+}
+
+func successorLabel(pe workerports.PendingHandoffEnd) string {
+	if pe.SuccessorLabel != "" {
+		return pe.SuccessorLabel
+	}
+	return "successor"
 }
 
 func (s *Service) launchPendingHandoffEnd(txCtx context.Context, pe workerports.PendingHandoffEnd, now time.Time, act *domain.Action, done *bool) error {
@@ -302,6 +309,7 @@ func (s *Service) launchPendingHandoffEnd(txCtx context.Context, pe workerports.
 		Code:       pe.Code,
 		PID:        pe.PID,
 		CWD:        pe.CWD,
+		Reason:     fmt.Sprintf("handed off to %s", successorLabel(pe)),
 		EndReason:  apiv3.SessionEndHandoff,
 		HandoffID:  pe.ID,
 		SpawnAct:   spawnActPtr,
@@ -311,16 +319,19 @@ func (s *Service) launchPendingHandoffEnd(txCtx context.Context, pe workerports.
 	}
 	var txErr error
 	*act, txErr = s.stores.Actions.CreateWorkerAction(txCtx, domain.Action{
-		Type:            domain.ActionTypeSessionTerminate,
-		TargetSessionID: &pe.SessionID,
-		RequesterKind:   "operator",
-		RequesterHandle: "Odea",
-		OriginThreadID:  pe.OriginThreadID,
-		ParentActionID:  parentActionID,
-		Depth:           1,
-		State:           domain.ActionStateRequested,
-		Parameters:      params,
-		RequestedAt:     now,
+		Type:                 domain.ActionTypeSessionTerminate,
+		TargetSessionID:      &pe.SessionID,
+		TargetInstallationID: pe.InstallationID,
+		RequesterKind:        domain.RequesterKind(pe.RequesterKind),
+		RequesterAgentID:     pe.RequesterAgentID,
+		RequesterSessionID:   pe.RequesterSessionID,
+		RequesterHandle:      pe.RequesterHandle,
+		OriginThreadID:       pe.OriginThreadID,
+		ParentActionID:       parentActionID,
+		Depth:                1,
+		State:                domain.ActionStateRequested,
+		Parameters:           params,
+		RequestedAt:          now,
 	})
 	if txErr != nil {
 		return txErr

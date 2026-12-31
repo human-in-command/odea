@@ -394,6 +394,7 @@ func (s *Service) finishOldSession(
 			actErr = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 				sid := oldSess.ID
 				var txErr error
+				spawnID := end.spawnAct.ID
 				termAct, txErr = s.stores.Launches.CreateAction(txCtx, domain.Action{
 					Type:                 domain.ActionTypeSessionTerminate,
 					TargetSessionID:      &sid,
@@ -402,6 +403,8 @@ func (s *Service) finishOldSession(
 					RequesterAgentID:     handoff.RequesterAgentID,
 					RequesterSessionID:   handoff.RequesterSessionID,
 					RequesterHandle:      handoff.RequesterHandle,
+					OriginThreadID:       end.spawnAct.OriginThreadID,
+					ParentActionID:       &spawnID,
 					Depth:                1,
 					State:                domain.ActionStateRequested,
 					Parameters:           paramsJSON,
