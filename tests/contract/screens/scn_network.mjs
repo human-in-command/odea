@@ -11,7 +11,7 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
     for (const event of request.postDataJSON()?.events || []) {
       if (event.kind !== 'network_redraw') continue;
       const read = (key) => Number(new RegExp(`${key}=([0-9.]+)`).exec(event.detail || '')?.[1] || 0);
-      redraws.push({ step: event.step, moved: read('moved'), placed: read('placed'), travel: read('max_travel') });
+      redraws.push({ step: event.step, moved: read('moved'), placed: read('placed'), travel: read('max_travel'), detail: event.detail });
     }
   });
   const flush = () => page.waitForTimeout(12000);

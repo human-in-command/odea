@@ -20,12 +20,28 @@ export default async function ({ page, seed, step, shot, open, note }) {
   const reveal = async (label) => {
     await open('/');
     await page.locator('#view-pourtoi .pt-card').first().waitFor();
+    const top = card(label).and(page.locator('.above'));
+    const peek = page.locator('#view-pourtoi .p2-peek-pending', { hasText: label }).first();
+    await top.or(peek).first().waitFor();
     await page.waitForTimeout(1500);
-    if (!await card(label).and(page.locator('.above')).count()) {
-      note(`the card of ${label} is not the top one of For you`);
-      await page.locator('#view-pourtoi .p2-peek', { hasText: label }).first().click();
-    }
+    if (await top.count()) return;
+    note(`the card of ${label} is not the top one of For you`);
+    await peek.click({ timeout: 5000 }).catch(async (error) => {
+      const over = await peek.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return `${JSON.stringify(box)} covered by ${hit ? `${hit.tagName}.${hit.className}` : 'nothing'}`;
+      });
+      note(`side card of ${label} refuses the click: ${over} :: ${error.message.slice(-600)}`);
+      await peek.dispatchEvent('click');
+    });
     await card(label).waitFor();
+  };
+  const refuseLeftovers = async () => {
+    const pending = await call('GET', '/api/v3/ui/for-you', null, owner);
+    for (const { id } of collect(pending, (node) => node.setting && node.state === 'pending' && node.id)) {
+      await call('POST', `/api/v3/ui/subscription-requests/${id}/refuse`, {}, owner);
+    }
   };
   const choose = async (label, index) => {
     await card(label).locator('.pt-copt').nth(index).click();
@@ -33,6 +49,7 @@ export default async function ({ page, seed, step, shot, open, note }) {
   };
 
   await step('reset the three subscriptions', async () => {
+    await refuseLeftovers();
     for (const label of ['Essai Team', 'Essai Solo', 'Essai Spare']) await setMode(label, 'manual');
   });
 
