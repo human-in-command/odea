@@ -8,5 +8,6 @@ import (
 var _ contract.AccessCapabilities = (*Agent)(nil)
 
 func (*Agent) AcceptedAccess() []apiv3.AcceptedAccess {
-	return contract.ToolManaged("xai", apiv3.AccessModeLogin, apiv3.AccessModeAPIKey)
+	managed := contract.ToolManaged("xai", apiv3.AccessModeLogin, apiv3.AccessModeAPIKey)
+	return append(managed, contract.KeyInEnvironment([]string{"xai"})...)
 }

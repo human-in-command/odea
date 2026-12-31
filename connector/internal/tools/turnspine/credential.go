@@ -10,14 +10,12 @@ import (
 )
 
 const (
-	hiddenTurnText = "[hidden: the key of this turn is no longer known]"
+	HiddenTurnText = "[hidden: the key of this turn is no longer known]"
 	apiKeySuffix   = "_API_KEY"
 )
 
 func (c *Core[C]) WireTurnCredentials(resolve contract.TurnCredentialResolver) {
-	c.Mu.Lock()
-	c.ResolveCredential = resolve
-	c.Mu.Unlock()
+	c.credentials.WireTurnCredentials(resolve)
 }
 
 func (c *Core[C]) MaskHeldCredentials(text string) string { return c.credentials.mask(text) }
@@ -49,23 +47,7 @@ func wakeLease[C BaseConv](core *Core[C], conv C) (contract.LeasedCredential, er
 }
 
 func leaseFor[C BaseConv](core *Core[C], access contract.AccountAccess, request contract.CredentialRequest) (contract.LeasedCredential, error) {
-	if !access.OdeaManaged() {
-		return contract.LeasedCredential{}, nil
-	}
-	core.Mu.Lock()
-	resolve := core.ResolveCredential
-	core.Mu.Unlock()
-	if resolve == nil {
-		return contract.LeasedCredential{}, &contract.CredentialRefusal{Reason: "API key unavailable: this connector cannot ask Odea for it"}
-	}
-	lease, err := resolve(request)
-	if err != nil {
-		return contract.LeasedCredential{}, err
-	}
-	if lease.Secret.Empty() {
-		return contract.LeasedCredential{}, &contract.CredentialRefusal{Reason: "API key unavailable: Odea returned none"}
-	}
-	return lease, nil
+	return core.credentials.Lease(access, request)
 }
 
 func KeepCredential[C BaseConv](core *Core[C], conv C, lease contract.LeasedCredential) {
@@ -76,7 +58,7 @@ func KeepCredential[C BaseConv](core *Core[C], conv C, lease contract.LeasedCred
 	key := conv.SpineKey()
 	conv.SetSpineCredentialFingerprint(lease.Fingerprint)
 	core.Mu.Unlock()
-	core.credentials.keep(key, lease)
+	core.credentials.Keep(key, lease)
 	core.SpinePersist()
 }
 
@@ -89,13 +71,20 @@ func CredentialLaunchError(err error) error {
 }
 
 func TurnCredentialRefused[C BaseConv](core *Core[C], key string, err error) int {
-	var refusal *contract.CredentialRefusal
-	if !errors.As(err, &refusal) {
+	if !AbandonRefusedTurn(core.SpineJournal, core.ReportFailure, key, err) {
 		return TurnRefused(core, key, err)
 	}
-	core.SpineJournal("conversation %s: turn given up, %v", key, err)
-	core.ReportFailure(contract.TurnResult{Key: key, Cause: err.Error(), GaveUp: true, CredentialRefused: true})
 	return TurnGaveUp
+}
+
+func AbandonRefusedTurn(journal func(string, ...any), report func(contract.TurnResult), key string, err error) bool {
+	var refusal *contract.CredentialRefusal
+	if !errors.As(err, &refusal) {
+		return false
+	}
+	journal("conversation %s: turn given up, %v", key, err)
+	report(contract.TurnResult{Key: key, Cause: err.Error(), GaveUp: true, CredentialRefused: true})
+	return true
 }
 
 func WithLeasedKey(env []string, goos string, known []string, variable string, secret contract.AccountSecret) []string {
@@ -122,23 +111,21 @@ func maskTurn[C BaseConv](core *Core[C], conv C, output, errs string) (string, s
 	if !access.OdeaManaged() {
 		return output, errs, true
 	}
-	lease := core.credentials.held(key)
-	if lease.Secret.Empty() {
-		found, err := wakeLease(core, conv)
-		if err != nil || found.Fingerprint != fingerprint {
-			return output, hiddenTurnText, false
-		}
-		lease = found
+	secret, known := core.credentials.Unseal(key, fingerprint, func() (contract.LeasedCredential, error) {
+		return wakeLease(core, conv)
+	})
+	if !known {
+		return output, HiddenTurnText, false
 	}
-	return MaskSecret(output, lease.Secret.Reveal()), MaskSecret(errs, lease.Secret.Reveal()), true
+	return MaskSecret(output, secret.Reveal()), MaskSecret(errs, secret.Reveal()), true
 }
 
 func withoutTurnText(facts Facts) Facts {
 	facts.ErrMessage = contract.PublicCause(facts.ErrMessage)
-	facts.Stderr = hiddenTurnText
+	facts.Stderr = HiddenTurnText
 	facts.LastTool = ""
 	if facts.Text != "" {
-		facts.Text = hiddenTurnText
+		facts.Text = HiddenTurnText
 	}
 	return facts
 }
@@ -150,7 +137,11 @@ func judgeCredential[C BaseConv](core *Core[C], conv C, facts Facts, cause strin
 	if !managed {
 		return contract.CredentialVerdict{}, ""
 	}
-	verdict := contract.JudgeCredential(facts.ErrStatus, cause)
+	return JudgeLeasedTurn(fingerprint, facts.ErrStatus, cause)
+}
+
+func JudgeLeasedTurn(fingerprint string, status int, cause string) (contract.CredentialVerdict, string) {
+	verdict := contract.JudgeCredential(status, cause)
 	if !verdict.Certain {
 		fingerprint = ""
 	}

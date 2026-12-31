@@ -295,6 +295,10 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if model == "" {
 		model = a.defaultModel()
 	}
+	lease, err := a.launchCredential(l, launchEnv)
+	if err != nil {
+		return nil, turnspine.CredentialLaunchError(err)
+	}
 	a.Mu.Lock()
 	declare := a.Declare
 	a.Number++
@@ -343,9 +347,10 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if len(env) == 0 {
 		env = a.confEnv()
 	}
+	turnspine.KeepCredential(&a.Core, c, lease)
 	// the prompt file goes to LaunchTurn, which records it on the persisted
 	// turn before the first turn can end (and deletes it if the start fails)
-	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, a.turnEnv(env, l.Role, sup...), promptFile); err != nil {
+	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, a.accessEnv(env, l.Role, lease, sup...), promptFile); err != nil {
 		return nil, err
 	}
 	a.journal("spawn %s: turn started in %s (session %d, model %s, uuid %s)",
