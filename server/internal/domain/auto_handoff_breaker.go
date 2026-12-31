@@ -58,6 +58,7 @@ func BuildAutoHandoffBreakerIncident(
 		Machine:     strings.TrimSpace(machine),
 		OwnerUserID: ownerUserID,
 		Agent:       strings.TrimSpace(agent),
+		SessionID:   &sessionID,
 		SessionCode: strings.TrimSpace(sessionCode),
 		Tool:        strings.TrimSpace(tool),
 		Message:     msg,

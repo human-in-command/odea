@@ -279,15 +279,15 @@ export function orderSubscriptionAccounts(accounts: SubscriptionAccount[]|null|u
     .map(({ account }) => account);
 }
 
-function isUnmeasuredFree(account: SubscriptionAccount|null|undefined): boolean {
-  return !!account && !isLocalAccount(account) && subscriptionTier(account) === 'free' && account.type !== 'api'
+function isUnmeasured(account: SubscriptionAccount|null|undefined): boolean {
+  return !!account && !isLocalAccount(account)
     && account.filling_known === false && (account.quotas || []).length === 0;
 }
 
 export function accountArbitrationMode(account: SubscriptionAccount|null|undefined): string {
   if (!account || account.suspended === true) return !account ? 'manual' : 'suspended';
   if (account.manual_only === true) return 'manual';
-  if (isUnmeasuredFree(account) && account.auto_pick !== true) return 'manual';
+  if (isUnmeasured(account) && account.auto_pick !== true) return 'manual';
   return 'auto';
 }
 
@@ -299,15 +299,13 @@ export function arbitrationModeSteps(account: SubscriptionAccount|null|undefined
   if (targetMode === 'suspended') return [{ kind: 'suspended', body: { suspended: true } }];
   if (account.suspended === true) steps.push({ kind: 'suspended', body: { suspended: false } });
   if (targetMode === 'manual') {
-    if (isUnmeasuredFree(account)) {
-      if (account.auto_pick === true) steps.push({ kind: 'auto_pick', body: { auto_pick: false } });
-    } else if (account.manual_only !== true) {
+    if (account.manual_only !== true) {
       steps.push({ kind: 'manual_only', body: { manual_only: true } });
     }
     return steps;
   }
   if (account.manual_only === true) steps.push({ kind: 'manual_only', body: { manual_only: false } });
-  if (isUnmeasuredFree(account) && account.auto_pick !== true) {
+  if (isUnmeasured(account) && account.auto_pick !== true) {
     steps.push({ kind: 'auto_pick', body: { auto_pick: true } });
   }
   return steps;

@@ -23,8 +23,8 @@ test('an API account moves between manual, auto and suspended like any other', (
   assert.equal(isManualOnlyProvider([autoKey]), false);
 });
 
-test('a free unmeasured API account follows its manual mark, not the free opt-in', () => {
-  const free = { ...autoKey, billing_tier: 'free', filling_known: false, quotas: [] };
+test('an unmeasured API account that has not opted out follows its manual mark', () => {
+  const free = { ...autoKey, billing_tier: 'free', filling_known: false, quotas: [], auto_pick: true };
   assert.equal(accountArbitrationMode(free), 'auto');
   assert.deepEqual(arbitrationModeSteps(free, 'manual'), [{ kind: 'manual_only', body: { manual_only: true } }]);
 });

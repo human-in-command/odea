@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -9,35 +10,13 @@ import (
 )
 
 // Odea spreads launches by how full each subscription is: one whose filling it does not
-// know how to read is never picked by itself. It runs when someone names its tool or its
-// model. A reading that is only missing for now (new installation, connector restarted,
-// expired login) takes nothing out: a read failure must not stop the launches. A
-// reading that gives a reset and no share used leaves the filling unknown.
+// know is not picked by itself while it knows that of another. It runs when someone names
+// its tool or its model. A reading that gives a reset and no share used leaves it unknown.
 
-var readProviders = map[string]bool{
-	"anthropic":  true,
-	"google":     true,
-	"zai":        true,
-	"cursor":     true,
-	"openrouter": true,
-}
-
-// FillingKnown reports whether Odea knows how to read how full an account is: its
-// provider is read, its connector declares that it reads it, or a reading came. A window
+// FillingKnown reports whether Odea knows how to read how full an account is. A window
 // read as full says nothing once it was reset: some tools only report the wall.
 func FillingKnown(acc ToolAccount, windows []QuotaWindow, now time.Time) bool {
-	shareRead, shareless := false, false
-	for _, w := range windows {
-		if w.ToolAccountID != acc.ID {
-			continue
-		}
-		if w.Utilization == nil {
-			shareless = shareless || w.ResetsAt != nil
-		} else if *w.Utilization < 100 || w.ResetsAt == nil || now.Before(*w.ResetsAt) {
-			shareRead = true
-		}
-	}
-	return RemainderReadable(acc, shareRead, shareless)
+	return PropertiesOf(acc, windows, now).Remainder == RemainderIsReadable
 }
 
 func declaresQuotaReading(capabilities []byte) bool {
@@ -45,41 +24,54 @@ func declaresQuotaReading(capabilities []byte) bool {
 	return present
 }
 
-// AccountFillingUnknown keeps unmeasured paid subscriptions out of automatic
-// choice; an API-key account follows its Manual or Auto mode alone (#2323).
-func AccountFillingUnknown(acc ToolAccount, totalAccounts int, quotas []QuotaWindow, now time.Time) bool {
-	tier := EffectiveAccountBillingTier(acc)
-	if tier == BillingTierLocal || IsAPIAccount(acc) {
+// AccountFillingUnknown keeps out of automatic choice an unread subscription its
+// owner opted out; on a machine, free places decide instead.
+func AccountFillingUnknown(acc ToolAccount, quotas []QuotaWindow, now time.Time) bool {
+	if acc.AutoPick {
 		return false
 	}
-	if tier == BillingTierFree && acc.AutoPick {
+	props := PropertiesOf(acc, quotas, now)
+	return props.RunsOn == RunsOnProvider && props.Remainder == RemainderIsNotReadable
+}
+
+func countsAsKnown(acc ToolAccount, quotas []QuotaWindow, now time.Time) bool {
+	if acc.ManualOnly || acc.Suspended || acc.EndedAt != nil {
 		return false
 	}
-	if FillingKnown(acc, quotas, now) {
+	if _, _, failed := CredentialFailure(acc.CredentialState); failed && acc.CredentialCustody == CredentialCustodyOdeaManaged {
 		return false
 	}
-	if totalAccounts == 1 {
-		return false
-	}
-	return true
+	return FillingKnown(acc, quotas, now)
+}
+
+func AccountsOn(insts []Installation, accounts []ToolAccount) []ToolAccount {
+	return slices.DeleteFunc(slices.Clone(accounts), func(acc ToolAccount) bool {
+		return !slices.ContainsFunc(insts, func(inst Installation) bool {
+			if len(inst.Accounts) == 0 && inst.ToolAccountID == nil {
+				return InstallationProvider(inst, nil) == canonicalProvider(acc.Provider)
+			}
+			return inst.ToolAccountID != nil && *inst.ToolAccountID == acc.ID ||
+				slices.ContainsFunc(inst.Accounts, func(linked InstallationAccount) bool { return linked.ToolAccountID == acc.ID })
+		})
+	})
 }
 
 // UnknownFillings marks each subscription whose filling is unknown.
 func UnknownFillings(accounts []ToolAccount, quotas []QuotaWindow, now time.Time) map[string]bool {
 	out := make(map[string]bool)
-	if len(accounts) == 0 {
+	if !slices.ContainsFunc(accounts, func(acc ToolAccount) bool { return countsAsKnown(acc, quotas, now) }) {
 		return out
 	}
 	for _, t := range ActiveModelCatalog().Tools {
 		if prov := strings.ToLower(strings.TrimSpace(t.NativeProvider)); prov != "" {
-			out[prov] = !readProviders[prov]
+			out[prov] = true
 		}
 	}
 	unknownByProv := make(map[string]bool)
 	knownByProv := make(map[string]bool)
 	for _, acc := range accounts {
 		prov := canonicalProvider(acc.Provider)
-		if AccountFillingUnknown(acc, len(accounts), quotas, now) {
+		if AccountFillingUnknown(acc, quotas, now) {
 			out[SubscriptionKey(acc.ID, acc.Provider)] = true
 			if prov != "" {
 				unknownByProv[prov] = true

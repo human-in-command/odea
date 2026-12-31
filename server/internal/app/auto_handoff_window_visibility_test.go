@@ -232,7 +232,7 @@ func TestAutoHandoffBreakerCreatesVisibleIncidentPostgres(t *testing.T) {
 	suffix := randomAuditSuffix(t)
 	now := time.Now().UTC().Truncate(time.Second)
 
-	userID, _, _, agentAID, _, _, sessBID := seedO4UserAndAgents(t, ctx, pool, suffix)
+	userID, _, _, agentAID, sessAID, _, sessBID := seedO4UserAndAgents(t, ctx, pool, suffix)
 
 	clk := &p2aFakeClock{now: now}
 	orchRepo := postgres.NewOrchestrationRepo(pool)
@@ -242,6 +242,11 @@ func TestAutoHandoffBreakerCreatesVisibleIncidentPostgres(t *testing.T) {
 	var sessCode string
 	if err := pool.QueryRow(ctx, `SELECT code FROM sessions WHERE id = $1`, sessBID).Scan(&sessCode); err != nil {
 		t.Fatalf("read session code: %v", err)
+	}
+
+	if _, err := pool.Exec(ctx, `INSERT INTO connector_incidents (kind, message, session_code, session_id) VALUES ($1, 'namesake', $2, $3)`,
+		domain.IncidentKindAutoHandoffSuspended, sessCode, sessAID); err != nil {
+		t.Fatalf("seed the suspension of a namesake: %v", err)
 	}
 
 	due := now.Add(5 * time.Minute)

@@ -449,13 +449,13 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 }
 
-// TestToolAccountAutoPickDefaultByEffectiveTier verifies #504:
-// - absent auto_pick row defaults to true when effective_billing_tier == 'free', false otherwise;
-// - explicit 'excluded' opts out free accounts;
+// TestToolAccountAutoPickDefaultsOnUnlessExcluded verifies #504:
+// - absent auto_pick row defaults to true, whatever the billing tier;
+// - explicit 'excluded' opts an account out;
 // - explicit 'confirmed' remains true;
-// - billing_tier_override changes effective_billing_tier and therefore the absent-row default;
+// - billing_tier_override changes nothing to that default;
 // - ListToolAccountsByOwner, GetToolAccountByOwnerAndProvider, and WorkerRepo.ListOwnerToolAccounts agree.
-func TestToolAccountAutoPickDefaultByEffectiveTier(t *testing.T) {
+func TestToolAccountAutoPickDefaultsOnUnlessExcluded(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
 
@@ -518,9 +518,9 @@ func TestToolAccountAutoPickDefaultByEffectiveTier(t *testing.T) {
 	want := map[int64]bool{
 		freeDefaultID:        true,
 		freeExcludedID:       false,
-		paidDefaultID:        false,
+		paidDefaultID:        true,
 		paidOverriddenFreeID: true,
-		freeOverriddenPaidID: false,
+		freeOverriddenPaidID: true,
 	}
 
 	orch := postgres.NewOrchestrationRepo(pool)
@@ -544,9 +544,9 @@ func TestToolAccountAutoPickDefaultByEffectiveTier(t *testing.T) {
 	}{
 		{"opencode", true},
 		{"openrouter", false},
-		{"anthropic", false},
+		{"anthropic", true},
 		{"cursor", true},
-		{"mistral", false},
+		{"mistral", true},
 	} {
 		got, err := orch.GetToolAccountByOwnerAndProvider(ctx, userID, tc.provider)
 		if err != nil {

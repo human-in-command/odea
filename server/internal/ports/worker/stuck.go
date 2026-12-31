@@ -55,7 +55,7 @@ type StuckSessionRepository interface {
 // IncidentStore is the worker-owned incident persistence contract used by StuckSessionDetector.
 type IncidentStore interface {
 	CountRecentSessionIncidents(ctx context.Context, since time.Time, kinds []string) ([]domain.SessionIncidentCount, error)
-	HasRecentStuckAlert(ctx context.Context, sessionCode, reason string, since time.Time) (bool, error)
+	HasRecentStuckAlert(ctx context.Context, sessionID int64, reason string, since time.Time) (bool, error)
 	InsertIncidents(ctx context.Context, incidents []domain.ConnectorIncident) ([]domain.ConnectorIncident, error)
 }
 

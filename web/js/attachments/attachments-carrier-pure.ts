@@ -7,7 +7,7 @@ import type { Apiv3MessagePageFile, MessagingMessageItemResponse } from '../../.
 
 export type ServerMessage = MessagingMessageItemResponse;
 export type PageFile = Apiv3MessagePageFile;
-export type FileEntry = Partial<PageFile> & Partial<Attachment> & { message_id?: number | null };
+export type FileEntry = Partial<PageFile> & Partial<Attachment> & { message_id?: number | null, expanded?: boolean };
 export type ThreadMessage = Partial<Omit<ServerMessage, 'attachment' | 'author'>> & {
   attachment?: Attachment & { display?: string };
   author?: (Partial<NonNullable<ServerMessage['author']>> & { type?: string }) | null;
@@ -89,7 +89,8 @@ export const CARRIER_MERGE_WINDOW_MS = 90 * 1000;
 
 // Keep source message_id across merges so replies target the originating message.
 export function filesHeldBy(m: ThreadMessage) {
-  return messageFiles(m).map((f) => ({ message_id: m.id, ...f }));
+  const expanded = expandedByPerson(m) ? { expanded: true } : {};
+  return messageFiles(m).map((f) => ({ message_id: m.id, ...f, ...expanded }));
 }
 
 function authorKey(m: ThreadMessage | null | undefined) {
@@ -108,6 +109,7 @@ export function normalizeMessageFile(f: FileEntry | null | undefined) {
     in_deck: !!f.in_deck,
     deck_id: f.deck_id != null ? f.deck_id : null,
     ...(f.message_id ? { message_id: f.message_id } : {}),
+    ...(f.expanded ? { expanded: true } : {}),
   };
 }
 
@@ -132,6 +134,14 @@ export function messageFiles(m: ThreadMessage | null | undefined) {
 export function isHumanAuthor(m: ThreadMessage | null | undefined) {
   const t = m && m.author && (m.author.agent_type || m.author.type);
   return t === 'human' || t === 'operator';
+}
+
+export function expandedByPerson(m: ThreadMessage | null | undefined) {
+  return isHumanAuthor(m) && displayOf(m) === 'large';
+}
+
+export function isExpandedFile(m: ThreadMessage, f: FileEntry) {
+  return m._mergedFiles ? !!f.expanded : expandedByPerson(m);
 }
 
 export function isCarrierMessage(m: ThreadMessage | null | undefined) {
@@ -205,7 +215,7 @@ export function groupHumanCarriers(items: ThreadMessage[] | null | undefined, wi
 }
 
 export function isStandaloneCarrier(m: ThreadMessage | null | undefined) {
-  return isCarrierMessage(m) && !isDeckCarrierBubble(m);
+  return isCarrierMessage(m) && !isDeckCarrierBubble(m) && !expandedByPerson(m);
 }
 
 export function continuationOf(a: ThreadMessage, b: ThreadMessage) {

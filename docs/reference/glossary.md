@@ -54,6 +54,8 @@
 | **Project** | `repository` | Projet | A code directory on a machine, where an agent works. The interface and the agent commands say "project" (`odea projects`, `/api/v3/projects`); the code, the stored data and the JSON fields keep `repository`. | `web-app`. |
 | **Agent** | `agent` | Agent | The durable identity of one tool on one repository of one machine. Its owner is the machine's owner. | `web-app-claude`. |
 | **Session** | `agent_session` | Session | A live conversation of an agent, with a number, a code and a role. An agent can have several. | Session no. 123, "Checkout architect". |
+| **Lineage** (word of the code, defined in [ADR 0005](../adr/0005-one-session-code-across-handoffs.md)) | `session_lineage` | Lignée | What a person calls "the session": it owns the code and goes on from one relay to the next. Screens and commands say "session". | `#k7m2p`, before and after its handoff. |
+| **Relay** (word of the code, defined in [ADR 0005](../adr/0005-one-session-code-across-handoffs.md)) | `relay` | Relais | One run of one tool inside a lineage: today's `sessions` row, with its number, account and usage. Screens and commands say "session". | Session no. 123, then no. 131 after a handoff. |
 | **Role** | `role` | Rôle | The name of a session's mission. | "Checkout architect". |
 | **Spawn** | `launch` | Lancement | Starting a session on a machine from Odea. Only the machine's owner, or someone they granted that right, can do it. | "New ZCode session on `web-app`." |
 

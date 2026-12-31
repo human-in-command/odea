@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"odea/connector/internal/contract"
 	"odea/shared/apiv3"
@@ -359,6 +360,35 @@ func pickByGateProcess(pid int, tool, key string, opened []SessionEntry,
 	return newerEntry(cands), fmt.Sprintf("process %s %d", tool, pid), link, true, nil
 }
 
+// provenSession picks among sessions sharing a designation by proof, never by age (#3109).
+func provenSession(cands []SessionEntry, tools []contract.Tool, indices map[string]string) (SessionEntry, error) {
+	if len(cands) == 1 {
+		return cands[0], nil
+	}
+	declared := stripPy(indices["ODEA_SESSION_ID"])
+	for _, s := range cands {
+		if strconv.FormatInt(s.SessionID, 10) == declared {
+			return s, nil
+		}
+	}
+	for _, tool := range tools {
+		key := toolVariable(tool.Name(), tools, indices)
+		found := filterSessions(cands, func(s SessionEntry) bool {
+			return s.AgentType == tool.Name() && s.HasKey && s.SessionKey == key
+		})
+		if key != "" && len(found) == 1 {
+			return found[0], nil
+		}
+	}
+	numbers := make([]string, 0, len(cands))
+	for _, s := range cands {
+		numbers = append(numbers, strconv.FormatInt(s.SessionID, 10))
+	}
+	return SessionEntry{}, &LocalRefusal{string(apiv3.CodeSessionAmbiguous),
+		"several open sessions of this machine answer to this designation and nothing proves which one is calling",
+		"odea -s <number> <command>, with your own number among: " + strings.Join(numbers, ", ")}
+}
+
 func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
 	type trial struct {
 		source, value string
@@ -394,7 +424,10 @@ func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[stri
 			continue
 		}
 		if cands := filterSessions(opened, e.test); len(cands) > 0 {
-			sess := newerEntry(cands)
+			sess, err := provenSession(cands, tools, indices)
+			if err != nil {
+				return nil, err
+			}
 			link := e.link
 			if link == LinkDesignation && sess.HasKey && sess.SessionKey != "" && toolVariable(sess.AgentType, tools, indices) == sess.SessionKey {
 				link = LinkToolVariable

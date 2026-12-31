@@ -49,9 +49,9 @@ func (r *IncidentRepo) InsertIncidents(ctx context.Context, incidents []domain.C
 		err := q.QueryRow(ctx, `
 			INSERT INTO connector_incidents (
 				kind, severity, machine, owner_user_id, agent, session_code, tool,
-				message, details, occurred_at, created_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)
-			RETURNING id, kind, severity, machine, owner_user_id, agent, session_code, tool,
+				message, details, occurred_at, created_at, session_id
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12)
+			RETURNING id, kind, severity, machine, owner_user_id, agent, session_id, session_code, tool,
 			          message, details, occurred_at, created_at
 		`,
 			inc.Kind,
@@ -65,6 +65,7 @@ func (r *IncidentRepo) InsertIncidents(ctx context.Context, incidents []domain.C
 			string(details),
 			inc.OccurredAt,
 			inc.CreatedAt,
+			inc.SessionID,
 		).Scan(
 			&saved.ID,
 			&saved.Kind,
@@ -72,6 +73,7 @@ func (r *IncidentRepo) InsertIncidents(ctx context.Context, incidents []domain.C
 			&saved.Machine,
 			&saved.OwnerUserID,
 			&saved.Agent,
+			&saved.SessionID,
 			&saved.SessionCode,
 			&saved.Tool,
 			&saved.Message,
@@ -124,7 +126,7 @@ func (r *IncidentRepo) ListIncidents(ctx context.Context, filter domain.Incident
 
 	limit := domain.NormalizeIncidentLimit(filter.Limit)
 	query := `
-		SELECT id, kind, severity, machine, owner_user_id, agent, session_code, tool,
+		SELECT id, kind, severity, machine, owner_user_id, agent, session_id, session_code, tool,
 		       message, details, occurred_at, created_at
 		FROM connector_incidents
 	`
@@ -151,6 +153,7 @@ func (r *IncidentRepo) ListIncidents(ctx context.Context, filter domain.Incident
 			&inc.Machine,
 			&inc.OwnerUserID,
 			&inc.Agent,
+			&inc.SessionID,
 			&inc.SessionCode,
 			&inc.Tool,
 			&inc.Message,
@@ -173,7 +176,7 @@ func (r *IncidentRepo) ListIncidents(ctx context.Context, filter domain.Incident
 	return out, nil
 }
 
-// CountRecentSessionIncidents aggregates recent failure incidents per session_code
+// CountRecentSessionIncidents aggregates recent failure incidents per session number
 // for the given incident kinds since the cutoff timestamp.
 func (r *IncidentRepo) CountRecentSessionIncidents(ctx context.Context, since time.Time, kinds []string) ([]domain.SessionIncidentCount, error) {
 	if len(kinds) == 0 {
@@ -181,7 +184,8 @@ func (r *IncidentRepo) CountRecentSessionIncidents(ctx context.Context, since ti
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT session_code,
+		SELECT session_id,
+		       COALESCE(MAX(session_code), '') AS session_code,
 		       COALESCE(MAX(agent), '') AS agent,
 		       COALESCE(MAX(machine), '') AS machine,
 		       COALESCE(MAX(tool), '') AS tool,
@@ -189,9 +193,9 @@ func (r *IncidentRepo) CountRecentSessionIncidents(ctx context.Context, since ti
 		       MAX(occurred_at) AS last_occurred_at
 		FROM connector_incidents
 		WHERE created_at >= $1
-		  AND session_code <> ''
+		  AND session_id IS NOT NULL
 		  AND kind = ANY($2::text[])
-		GROUP BY session_code
+		GROUP BY session_id
 	`, since.UTC(), kinds)
 	if err != nil {
 		return nil, fmt.Errorf("count recent session incidents: %w", err)
@@ -202,6 +206,7 @@ func (r *IncidentRepo) CountRecentSessionIncidents(ctx context.Context, since ti
 	for rows.Next() {
 		var row domain.SessionIncidentCount
 		if err := rows.Scan(
+			&row.SessionID,
 			&row.SessionCode,
 			&row.Agent,
 			&row.Machine,
@@ -220,20 +225,20 @@ func (r *IncidentRepo) CountRecentSessionIncidents(ctx context.Context, since ti
 }
 
 // HasRecentStuckAlert reports whether a session_stuck alert with the same reason
-// was already recorded for sessionCode at or after since.
-func (r *IncidentRepo) HasRecentStuckAlert(ctx context.Context, sessionCode, reason string, since time.Time) (bool, error) {
+// was already recorded for sessionID at or after since.
+func (r *IncidentRepo) HasRecentStuckAlert(ctx context.Context, sessionID int64, reason string, since time.Time) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var exists bool
 	err := q.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1
 			FROM connector_incidents
-			WHERE session_code = $1
+			WHERE session_id = $1
 			  AND kind = $2
 			  AND COALESCE(details->>'reason', '') = $3
 			  AND created_at >= $4
 		)
-	`, sessionCode, domain.IncidentKindSessionStuck, reason, since.UTC()).Scan(&exists)
+	`, sessionID, domain.IncidentKindSessionStuck, reason, since.UTC()).Scan(&exists)
 	if err != nil {
 		return false, fmt.Errorf("check recent stuck alert: %w", err)
 	}
@@ -241,7 +246,7 @@ func (r *IncidentRepo) HasRecentStuckAlert(ctx context.Context, sessionCode, rea
 }
 
 // InsertIncidentIfAbsentForSession atomically inserts inc only when no incident
-// with the same (session_code, kind) already exists. It returns (saved, true, nil)
+// with the same (session_id, kind) already exists. It returns (saved, true, nil)
 // when inserted, or (nil, false, nil) when one already exists.
 func (r *IncidentRepo) InsertIncidentIfAbsentForSession(ctx context.Context, inc domain.ConnectorIncident) (*domain.ConnectorIncident, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
@@ -254,17 +259,17 @@ func (r *IncidentRepo) InsertIncidentIfAbsentForSession(ctx context.Context, inc
 	err := q.QueryRow(ctx, `
 		INSERT INTO connector_incidents (
 			kind, severity, machine, owner_user_id, agent, session_code, tool,
-			message, details, occurred_at, created_at
+			message, details, occurred_at, created_at, session_id
 		)
 		SELECT $1::text, $2::text, $3::text, $4::bigint, $5::text, $6::text, $7::text,
-		       $8::text, $9::jsonb, $10::timestamptz, $11::timestamptz
+		       $8::text, $9::jsonb, $10::timestamptz, $11::timestamptz, $12::bigint
 		WHERE NOT EXISTS (
 			SELECT 1
 			FROM connector_incidents
-			WHERE session_code = $6::text
+			WHERE session_id = $12::bigint
 			  AND kind = $1::text
 		)
-		RETURNING id, kind, severity, machine, owner_user_id, agent, session_code, tool,
+		RETURNING id, kind, severity, machine, owner_user_id, agent, session_id, session_code, tool,
 		          message, details, occurred_at, created_at
 	`,
 		inc.Kind,
@@ -278,6 +283,7 @@ func (r *IncidentRepo) InsertIncidentIfAbsentForSession(ctx context.Context, inc
 		string(details),
 		inc.OccurredAt,
 		inc.CreatedAt,
+		inc.SessionID,
 	).Scan(
 		&saved.ID,
 		&saved.Kind,
@@ -285,6 +291,7 @@ func (r *IncidentRepo) InsertIncidentIfAbsentForSession(ctx context.Context, inc
 		&saved.Machine,
 		&saved.OwnerUserID,
 		&saved.Agent,
+		&saved.SessionID,
 		&saved.SessionCode,
 		&saved.Tool,
 		&saved.Message,
@@ -300,4 +307,27 @@ func (r *IncidentRepo) InsertIncidentIfAbsentForSession(ctx context.Context, inc
 	}
 	saved.Details = json.RawMessage(rawDetails)
 	return &saved, true, nil
+}
+
+func (r *IncidentRepo) FindReportedSession(ctx context.Context, machineID, number int64, reference string) (*domain.IncidentSession, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT s.id, COALESCE(s.code, ''), COALESCE(s.session_key, '')
+		FROM sessions s
+		JOIN agents a ON a.id = s.agent_id
+		WHERE a.machine_id = $1
+		  AND CASE WHEN $2::bigint > 0 THEN s.id = $2
+		           ELSE s.ended_at IS NULL AND (s.session_key = $3 OR s.code = $3) END
+		LIMIT 2
+	`, machineID, number, reference)
+	if err != nil {
+		return nil, fmt.Errorf("find reported session: %w", err)
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[domain.IncidentSession])
+	if err != nil {
+		return nil, fmt.Errorf("read reported session: %w", err)
+	}
+	if len(found) != 1 {
+		return nil, nil
+	}
+	return &found[0], nil
 }

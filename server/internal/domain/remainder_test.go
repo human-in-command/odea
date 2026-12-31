@@ -63,7 +63,8 @@ func TestRemainderReadable(t *testing.T) {
 		shareRead, shareless bool
 		want                 bool
 	}{
-		"login of a read provider":   {ToolAccount{Provider: "anthropic"}, false, false, true},
+		"a login never declared":     {ToolAccount{Provider: "anthropic"}, false, false, false},
+		"a declared login":           {ToolAccount{Provider: "anthropic", Capabilities: declared}, false, false, true},
 		"key nobody reads":           {ToolAccount{Provider: "anthropic", Type: "api"}, false, false, false},
 		"declared reading":           {ToolAccount{Provider: "openrouter", Type: "api", Capabilities: declared}, false, false, true},
 		"a share was read":           {ToolAccount{Provider: "anthropic", Type: "api"}, true, false, true},

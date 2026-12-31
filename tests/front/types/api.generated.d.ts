@@ -6558,6 +6558,7 @@ export interface DomainConnectorIncident {
   severity: string;
   machine: string;
   agent: string;
+  session_id?: number;
   session_code: string;
   tool: string;
   message: string;

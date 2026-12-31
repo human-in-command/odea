@@ -88,9 +88,9 @@ func (r ProjectIndexRepo) Marks() ProjectMarks {
 }
 
 // accountZDR reports whether one subscription guarantees zero data retention:
-// explicitly marked ZDR and not free-tier (free gateways never guarantee ZDR).
+// its owner marked it so.
 func accountZDR(acc ToolAccount) bool {
-	return EffectiveAccountBillingTier(acc) != BillingTierFree && acc.ZDR == ZDRMarkYes
+	return acc.ZDR == ZDRMarkYes
 }
 
 func providerZDR(provider string, accounts []ToolAccount) bool {

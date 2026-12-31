@@ -52,7 +52,11 @@ func (s *Service) Ingest(ctx context.Context, actor domain.Actor, inputs []domai
 	now := s.clock.Now().UTC()
 	normalized := make([]domain.ConnectorIncident, 0, len(inputs))
 	for _, in := range inputs {
-		normalized = append(normalized, normalizeIncident(actor, in, now))
+		inc := normalizeIncident(actor, in, now)
+		if err := s.attachReportedSession(ctx, actor.MachineID, in, &inc); err != nil {
+			return nil, err
+		}
+		normalized = append(normalized, inc)
 	}
 
 	saved, err := s.repo.InsertIncidents(ctx, normalized)
@@ -66,13 +70,26 @@ func (s *Service) Ingest(ctx context.Context, actor domain.Actor, inputs []domai
 	return saved, nil
 }
 
+func (s *Service) attachReportedSession(ctx context.Context, machineID int64, reported domain.ConnectorIncident, inc *domain.ConnectorIncident) error {
+	number, reference := reported.SessionClaim()
+	var found *domain.IncidentSession
+	if machineID > 0 && (number > 0 || reference != "") {
+		var err error
+		if found, err = s.repo.FindReportedSession(ctx, machineID, number, reference); err != nil {
+			return err
+		}
+	}
+	inc.AttachSession(found)
+	return nil
+}
+
 // RecordOnceForSession records an incident only if no incident of the same kind
-// already exists for in.SessionCode. It returns (saved, true, nil) when a new
+// already exists for in.SessionID. It returns (saved, true, nil) when a new
 // incident was inserted, or (nil, false, nil) when one already exists.
 func (s *Service) RecordOnceForSession(ctx context.Context, actor domain.Actor, in domain.ConnectorIncident) (*domain.ConnectorIncident, bool, error) {
 	now := s.clock.Now().UTC()
 	inc := normalizeIncident(actor, in, now)
-	if inc.SessionCode == "" {
+	if inc.SessionID == nil {
 		return nil, false, nil
 	}
 
@@ -110,6 +127,7 @@ func normalizeIncident(actor domain.Actor, in domain.ConnectorIncident, now time
 		Machine:     machine,
 		OwnerUserID: ownerID,
 		Agent:       strings.TrimSpace(in.Agent),
+		SessionID:   in.SessionID,
 		SessionCode: strings.TrimSpace(in.SessionCode),
 		Tool:        strings.TrimSpace(in.Tool),
 		Message:     msg,

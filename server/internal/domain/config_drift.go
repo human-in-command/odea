@@ -195,6 +195,7 @@ func BuildConfigDriftIncident(sess SessionDetail, drift LaunchConfigDrift, tool 
 		Machine:     strings.TrimSpace(sess.MachineName),
 		OwnerUserID: ownerID,
 		Agent:       strings.TrimSpace(sess.AgentName),
+		SessionID:   &sess.ID,
 		SessionCode: sessionCode,
 		Tool:        tool,
 		Message:     drift.Message,

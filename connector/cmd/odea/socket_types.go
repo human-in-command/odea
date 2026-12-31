@@ -38,6 +38,7 @@ type shimIncidentSignal struct {
 	Severity    string          `json:"severity"`
 	Tool        string          `json:"tool"`
 	Message     string          `json:"message"`
+	SessionID   int64           `json:"session_id,omitempty"`
 	SessionCode string          `json:"session_code,omitempty"`
 	Agent       string          `json:"agent,omitempty"`
 	Details     json.RawMessage `json:"details,omitempty"`

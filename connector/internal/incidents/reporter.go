@@ -41,6 +41,7 @@ const (
 type Incident struct {
 	Kind        string          `json:"kind"`
 	Severity    string          `json:"severity,omitempty"`
+	SessionID   int64           `json:"session_id,omitempty"`
 	SessionCode string          `json:"session_code,omitempty"`
 	Agent       string          `json:"agent,omitempty"`
 	Machine     string          `json:"machine,omitempty"`

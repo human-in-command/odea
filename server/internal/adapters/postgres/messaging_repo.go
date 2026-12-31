@@ -504,7 +504,7 @@ const messageSelect = `
 	       COALESCE(msg.event, ''), msg.event_data, COALESCE(msg.display, ''),
 	       msg.options, msg.recommended, msg.answer_mode, msg.carrier,
 	       msg.created_at, msg.deleted_at, COALESCE(msg.deleted_by, ''), msg.deleted_reason,
-	       msg.archived_at, COALESCE(msg.archived_by, ''), msg.withdrawn_at, msg.withdrawn_reason,
+	       msg.archived_at, COALESCE(msg.archived_by, ''), msg.withdrawn_at, msg.withdrawn_reason, msg.answered_at,
 	       msg.content_key_id
 	FROM messages msg
 	LEFT JOIN agents a ON a.id = msg.author_agent
@@ -532,7 +532,7 @@ func scanMessage(row rowScanner, enc contentCrypto) (domain.Message, error) {
 		&msg.Event, &msg.EventData, &msg.Display,
 		&msg.Options, &msg.Recommended, &answerMode, &msg.Carrier,
 		&msg.CreatedAt, &msg.DeletedAt, &msg.DeletedBy, &deletedReason,
-		&msg.ArchivedAt, &msg.ArchivedBy, &msg.WithdrawnAt, &withdrawnReason,
+		&msg.ArchivedAt, &msg.ArchivedBy, &msg.WithdrawnAt, &withdrawnReason, &msg.AnsweredAt,
 		&contentKeyID,
 	)
 	if err != nil {

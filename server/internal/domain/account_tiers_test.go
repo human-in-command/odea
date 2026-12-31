@@ -217,7 +217,7 @@ func TestUnknownFillingsRespectsLocalAndFreeAutoPick(t *testing.T) {
 		{ID: 1, Provider: "local", Type: AccountTypeLocal, BillingTier: BillingTierLocal},
 		{ID: 2, Provider: "opencode", Type: AccountTypeSubscription, BillingTier: BillingTierFree, AutoPick: true},
 		{ID: 3, Provider: "mistral", Type: AccountTypeSubscription, BillingTier: BillingTierFree, AutoPick: false},
-		{ID: 4, Provider: "anthropic", Type: AccountTypeSubscription, BillingTier: BillingTierPaid},
+		{ID: 4, Provider: "anthropic", Type: AccountTypeSubscription, BillingTier: BillingTierPaid, Capabilities: []byte(`{"present":{"odea/account.quota.read":{}}}`)},
 	}
 	unknown := UnknownFillings(accounts, nil, now)
 	if unknown["local"] {
@@ -330,27 +330,9 @@ func TestBillingTiersOfRespectsOverride(t *testing.T) {
 }
 
 func TestEffectiveAutoPick(t *testing.T) {
-	cases := []struct {
-		name        string
-		choiceState string
-		tier        BillingTier
-		want        bool
-	}{
-		{"free_absent_defaults_true", "", BillingTierFree, true},
-		{"free_confirmed_true", "confirmed", BillingTierFree, true},
-		{"free_excluded_false", "excluded", BillingTierFree, false},
-		{"paid_absent_defaults_false", "", BillingTierPaid, false},
-		{"paid_confirmed_true", "confirmed", BillingTierPaid, true},
-		{"paid_excluded_false", "excluded", BillingTierPaid, false},
-		{"local_absent_defaults_false", "", BillingTierLocal, false},
-		{"local_confirmed_true", "confirmed", BillingTierLocal, true},
-		{"local_excluded_false", "excluded", BillingTierLocal, false},
-		{"case_and_whitespace_confirmed", " CONFIRMED ", BillingTierPaid, true},
-		{"case_and_whitespace_excluded", " Excluded ", BillingTierFree, false},
-	}
-	for _, tc := range cases {
-		if got := EffectiveAutoPick(tc.choiceState, tc.tier); got != tc.want {
-			t.Errorf("%s: EffectiveAutoPick(%q, %q) = %v, want %v", tc.name, tc.choiceState, tc.tier, got, tc.want)
+	for state, want := range map[string]bool{"": true, "confirmed": true, " CONFIRMED ": true, "excluded": false, " Excluded ": false} {
+		if got := EffectiveAutoPick(state); got != want {
+			t.Errorf("EffectiveAutoPick(%q) = %v, want %v", state, got, want)
 		}
 	}
 }

@@ -308,7 +308,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 	for i := range out {
 		out[i].Allowances = allowancesByID[out[i].ID]
 		out[i] = readingsByID[out[i].ID].mark(out[i])
-		out[i].AutoPick = domain.EffectiveAutoPick(autoPickByID[out[i].ID], domain.EffectiveAccountBillingTier(out[i]))
+		out[i].AutoPick = domain.EffectiveAutoPick(autoPickByID[out[i].ID])
 	}
 	return out, nil
 }
@@ -374,7 +374,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 	}
 	ta.BillingTier = domain.NormalizeBillingTier(billingTier, ta.Type)
 	ta.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(billingTierOverride))))
-	ta.AutoPick = domain.EffectiveAutoPick(autoPickState, domain.EffectiveAccountBillingTier(ta))
+	ta.AutoPick = domain.EffectiveAutoPick(autoPickState)
 	return readings.mark(domain.WithSubscriptionAccess(ta)), nil
 }
 

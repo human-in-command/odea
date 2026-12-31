@@ -88,6 +88,9 @@ func (s *Service) WithdrawRequest(ctx context.Context, actor domain.Actor, messa
 			return err
 		}
 		if _, err := s.stores.Requests.WithdrawRequest(txCtx, messageID, ident.agentID, reason, now); err != nil {
+			if errors.Is(err, domain.ErrAlreadyAnswered) {
+				return answeredRequestConflict(messageID)
+			}
 			if errors.Is(err, domain.ErrConflict) {
 				return domain.Conflict(
 					apiv3.CodeAlreadyWithdrawn,
@@ -442,4 +445,12 @@ func (s *Service) ReleaseAnnouncement(ctx context.Context, actor domain.Actor, m
 		return txErr
 	})
 	return released, err
+}
+
+func answeredRequestConflict(messageID int64) error {
+	return domain.Conflict(
+		apiv3.CodeAlreadyResolved,
+		fmt.Sprintf("Question #%d was already answered by the person and can no longer be withdrawn or replaced.", messageID),
+		"Do not withdraw or replace it: read the thread, where the answer is recorded, and continue from that answer.",
+	).WithDetail("request_id", messageID)
 }

@@ -374,7 +374,7 @@ func (r *UIRepo) CloseUIQuestionTx(ctx context.Context, params uiports.CloseUIQu
 }
 
 func withdrawForEveryoneInTx(ctx context.Context, tx pgx.Tx, params uiports.CloseUIQuestionTxParams, enc contentCrypto) error {
-	if _, err := enc.markMessageWithdrawn(ctx, tx, params.RequestID, params.HumanAgentID, params.Reason, params.Now, true); err != nil {
+	if _, err := enc.markMessageWithdrawn(ctx, tx, params.RequestID, params.HumanAgentID, params.Reason, params.Now); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM question_reminders WHERE message_id = $1`, params.RequestID); err != nil {
