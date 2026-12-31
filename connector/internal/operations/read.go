@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- read --
-
 func (g *Operations) threads(a A, _ *string) (Output, error) {
 	currentState := "open"
 	if a.Bool("all") {

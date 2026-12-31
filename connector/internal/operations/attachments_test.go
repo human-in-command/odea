@@ -120,7 +120,6 @@ func TestArchivedAttachment(t *testing.T) {
 
 func TestAttachmentToFileOrFolder(t *testing.T) {
 	d := t.TempDir()
-	// An existing folder: the attachment's name is added to it.
 	s, err := attachmentOperation(t, fakeFilePath("rapport.pdf", "application/pdf", "%PDF-1.4"),
 		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "to": grammar.Str(d)})
 	if err != nil {
@@ -132,7 +131,6 @@ func TestAttachmentToFileOrFolder(t *testing.T) {
 	if !strings.Contains(s.Text, "PDF") {
 		t.Errorf("conseil PDF : %q", s.Text)
 	}
-	// A file path: written as is.
 	f := filepath.Join(d, "copie.pdf")
 	if _, err := attachmentOperation(t, fakeFilePath("rapport.pdf", "application/pdf", "%PDF-1.4"),
 		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "to": grammar.Str(f)}); err != nil {

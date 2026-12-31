@@ -2,37 +2,14 @@ package update
 
 // Taking over from an older instance (Windows).
 //
-// The finding (on a Windows machine, from one release to the next): on
-// Windows, the restart of the hourly update (restartOn) starts a child
-// process and exits; this child lives outside the scheduled task, which
-// `schtasks /End` therefore no longer reaches. The next update restarts the
-// task, the new instance finds the lock held by the old one and stops; each
-// stop was counted as a failed start, up to the rollback.
-//
-// The choice: the NEW instance takes over (the code that does the update is
-// the old one, which this fix does not change). It identifies the holder of
-// the lock — the pid written in the lock — and its version: the one its
-// socket says, failing that the one the installation replaced
-// (etat/maj.json), if the holder started BEFORE the replacement. Older: it
-// asks it to stop through its socket if it knows how ("arreter" signal, from
-// this version on), otherwise it terminates THAT process, on condition that
-// its executable is an agora from ~/.odea/bin. Same version, newer, or
-// unknown: the refusal as before.
-//
-// This file is the decision, pure; the operations (reading the lock, opening
-// the process, terminating it) live in cmd/odea (relais_windows.go).
-//
-// What happened next (observed on a Windows machine, 0.1.36 → 0.1.39): the
-// "connector" field of the ping is the version of the local socket ("1",
-// the same in all versions), not that of the binary. 0.1.39 read "1" there,
-// judged it unreadable and stopped; 0.1.36 exited on its own right after,
-// and there was no connector left. So: only a semver version read on the
-// socket counts (the "version" field, from 0.1.40: PingVersion); otherwise
-// the version is unknown and the replaced version noted in maj.json gives
-// it, with the same safeguards. And the new instance no longer stops at the
-// first decision: it retries the lock during LockRetakeTimeout (HandOver),
-// long enough for a holder that is exiting on its own, or whose pid no
-// longer exists, to release it.
+// On Windows the hourly restart starts a child process outside the scheduled
+// task, which `schtasks /End` no longer reaches: the new instance finds the
+// lock held and stops, and each stop counts as a failed start.
+// The "connector" field of the ping is the socket version ("1"), never the
+// binary's: only a semver "version" field counts (PingVersion, from 0.1.40).
+// The new instance retries the lock during LockRetakeTimeout, long enough for
+// a holder that exits on its own.
+// This file is the pure decision; the operations live in cmd/odea.
 
 import (
 	"encoding/json"

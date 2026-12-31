@@ -35,7 +35,6 @@ func readProcComm(procRoot string, pid int) string {
 	return comm
 }
 
-// parentProcessInfo resolves the parent PID and parent command name for a peer process.
 func parentProcessInfo(m contract.Machine, pid int, aPID bool) (ppid int, comm string, ok bool) {
 	if !aPID || pid <= 0 || m == nil {
 		return 0, "", false
@@ -47,7 +46,6 @@ func parentProcessInfo(m contract.Machine, pid int, aPID bool) (ppid int, comm s
 	return p, readParentComm(p), true
 }
 
-// formatParentDiagnostic formats parent process metadata for unknown_session log entries.
 func formatParentDiagnostic(ppid int, comm string, ok bool) string {
 	if !ok || ppid <= 0 {
 		return ""

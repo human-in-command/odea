@@ -119,21 +119,18 @@ func (*Agent) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "1.0.0", Max: "1.99.99"}
 }
 
-// WireTrust: contract.TrustByConnector.
 func (a *Agent) WireTrust(judge func(folder string) bool) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	a.Trust = judge
 }
 
-// WireApproval: contract.RepositoryApproval.
 func (a *Agent) WireApproval(checked func(repo string) bool) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	a.Checked = checked
 }
 
-// ApprovalJudge: contract.ApprovalJudge.
 func (a *Agent) ApprovalJudge() func(string) bool {
 	return func(path string) bool { return a.approved(path) == nil }
 }
@@ -143,10 +140,8 @@ func (a *Agent) approved(repo string) error {
 	return turnspine.Approved(&a.Core, repo)
 }
 
-// AddFields: contract.DeclarationFields.
 func (a *Agent) AddFields(contract.Signal) contract.ToolFields { return contract.ToolFields{} }
 
-// WireDeclaration: contract.DeclaredByConnector.
 func (a *Agent) WireDeclaration(f func(sig contract.Signal) (contract.Declared, error)) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -176,12 +171,10 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	return inst, nil
 }
 
-// LocalSession: contract.Tool — the shared base, under the grok name.
 func (a *Agent) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	return turnspine.LocalSession(&a.Core, ref)
 }
 
-// Version: that of the installation.
 func (a *Agent) Version(*contract.LocalSession) string {
 	if i, _ := a.DetectInstallation(); i != nil {
 		return i.Version
@@ -193,7 +186,6 @@ func (*Agent) Listening() bool   { return true }
 func (*Agent) AckOnInput() bool  { return true }
 func (*Agent) ReplyFooter() bool { return true }
 
-// AllMeans: contract.AllMeans.
 func (*Agent) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{
 		"odea/host.session.spawn": {Via: "grok --output-format streaming-json --always-approve --no-subagents " +
@@ -213,7 +205,6 @@ func (*Agent) AllMeans() map[string]contract.Means {
 	}
 }
 
-// WhyNot: contract.WhyNot.
 func (*Agent) WhyNot() map[string]string {
 	return map[string]string{
 		"odea/session.compact.trigger": "no on-demand compaction in headless grok mode",
@@ -221,7 +212,6 @@ func (*Agent) WhyNot() map[string]string {
 	}
 }
 
-// LaunchCondition: contract.Launches.
 func (a *Agent) LaunchCondition(inst *contract.Installation) string {
 	if inst == nil || inst.Binary == "" {
 		return "grok not found on this machine"
@@ -232,12 +222,10 @@ func (a *Agent) LaunchCondition(inst *contract.Installation) string {
 	return ""
 }
 
-// TerminateCondition: contract.Terminates.
 func (a *Agent) TerminateCondition(inst *contract.Installation) string {
 	return a.LaunchCondition(inst)
 }
 
-// DeliverCondition: contract.Delivers.
 func (a *Agent) DeliverCondition(s *contract.LocalSession) string {
 	if a.Queues.De(s) != nil {
 		return ""
@@ -245,7 +233,6 @@ func (a *Agent) DeliverCondition(s *contract.LocalSession) string {
 	return "no deliverer: conversation is handed over to the connector at spawn"
 }
 
-// journal: the service log, under the grok name.
 func (a *Agent) journal(format string, x ...any) { a.SpineJournal(format, x...) }
 
 // Used by the model-catalog reads: the machine configuration and the turn env.
@@ -262,12 +249,9 @@ func (a *Agent) turnEnv(extra map[string]string, role string, sup ...[2]string) 
 	return turnspine.TurnEnv(&a.Core, extra, role, allSup...)
 }
 
-// -- spawn --------------------------------------------------------------------
-
-// Launch: contract.Launches — the grok-only prelude (privacy check, model
-// default, the prompt, the command validation, the job, the `-s` UUID); the
-// declare, launch, follow, fold and termination run in the shared base
-// (tools/turnspine).
+// The grok-only prelude of a spawn (privacy check, model default, the prompt,
+// the command validation, the job, the `-s` UUID). The declare, launch, follow,
+// fold and termination steps run in the shared base (tools/turnspine).
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -358,12 +342,10 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	return &contract.LaunchedSession{Job: job, Name: l.Name, Via: "grok -p", SessionKey: job}, nil
 }
 
-// Terminate: contract.Terminates — the shared base, under the grok name.
 func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	return turnspine.Terminate(&a.Core, target)
 }
 
-// attach: the Grok session of the conversation, persisted.
 func (a *Agent) attach(c *conversation, conv, source string) {
 	if !SessionRe.MatchString(conv) {
 		return

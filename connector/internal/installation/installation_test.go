@@ -78,8 +78,6 @@ func TestExclusions(t *testing.T) {
 	}
 }
 
-// -- the page: its checks, without a server -------------------------------
-
 type response struct {
 	h      http.Header
 	status int

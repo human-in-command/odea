@@ -17,7 +17,6 @@ var ErrUnsupported = errors.New("operation unsupported by backend")
 // ErrPresignEncrypted is returned when PresignGet targets an encrypted object (#1838).
 var ErrPresignEncrypted = domain.ErrPresignEncrypted
 
-// ObjectMeta describes a stored binary object.
 type ObjectMeta struct {
 	Key         string
 	ContentType string

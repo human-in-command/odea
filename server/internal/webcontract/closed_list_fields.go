@@ -10,8 +10,6 @@ import (
 	"strings"
 )
 
-// closedListFieldNames lists JSON field names that normally carry a closed-list
-// domain enum rather than free-form text.
 var closedListFieldNames = map[string]bool{
 	"state":                  true,
 	"kind":                   true,
@@ -43,15 +41,10 @@ type ClosedListStringField struct {
 	Field string
 }
 
-// String formats a ClosedListStringField for test output.
 func (f ClosedListStringField) String() string {
 	return fmt.Sprintf("%s:%d %s (%s %s)", f.File, f.Line, f.Field, f.Route, f.Path)
 }
 
-// ClosedListStringFields walks every JSON response type of every route of pkg
-// under prefix (including routes with several response types) and reports each
-// field whose JSON name is in closedListFieldNames, whose leaf type is plain
-// string, and that lacks a written `// exception: <reason>` comment.
 func ClosedListStringFields(pkg *Package, prefix string) ([]ClosedListStringField, error) {
 	routes, err := Routes(pkg, prefix)
 	if err != nil {
@@ -243,9 +236,6 @@ func hasExceptionReason(comment string) bool {
 	return false
 }
 
-// declaringTypeName names the struct type that declares the field obj: typeName itself,
-// or the embedded type the field is promoted from, whose comments hold its exception.
-// A field found nowhere falls back to typeName.
 func declaringTypeName(st *types.Struct, typeName string, obj types.Object) string {
 	if name, ok := findDeclaringType(st, typeName, obj); ok {
 		return name
@@ -253,8 +243,6 @@ func declaringTypeName(st *types.Struct, typeName string, obj types.Object) stri
 	return typeName
 }
 
-// findDeclaringType searches st, then the structs it embeds at any depth, for the field
-// obj, and reports the name of the struct that declares it.
 func findDeclaringType(st *types.Struct, typeName string, obj types.Object) (string, bool) {
 	for i := 0; i < st.NumFields(); i++ {
 		if st.Field(i) == obj {

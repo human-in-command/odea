@@ -13,8 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- doc edit --
-
 type blockEditRequest struct {
 	Version     int64        `json:"version"`
 	Content     *string      `json:"content,omitempty"`

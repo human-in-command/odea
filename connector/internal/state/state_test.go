@@ -32,18 +32,15 @@ func TestExistingTokenFallback(t *testing.T) {
 	if err := os.MkdirAll(c.Folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// Neither exists -> canonical ~/.odea/token.
 	if got := c.ExistingToken(); got != c.Token || filepath.Base(got) != "token" {
 		t.Fatalf("neither exists: got %q, want %q", got, c.Token)
 	}
-	// Only legacy ~/.odea/jeton exists -> falls back transparently.
 	if err := os.WriteFile(c.LegacyToken, []byte("agora2-legacy\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := c.ExistingToken(); got != c.LegacyToken {
 		t.Fatalf("legacy only: got %q, want %q", got, c.LegacyToken)
 	}
-	// Both exist -> canonical ~/.odea/token wins.
 	if err := os.WriteFile(c.Token, []byte("agora2-new\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +56,6 @@ func TestLegacyDirFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Fresh install -> canonical English directory names.
 	fresh := For(home, "linux")
 	if fresh.State != filepath.Join(base, "state") ||
 		fresh.Deliveries != filepath.Join(base, "state", "livraisons.json") ||
@@ -72,7 +68,6 @@ func TestLegacyDirFallback(t *testing.T) {
 		t.Fatalf("fresh paths = %+v", fresh)
 	}
 
-	// Existing host with legacy French directories -> transparent fallback.
 	for _, legacy := range []string{"etat", "journal", "sauvegardes"} {
 		if err := os.MkdirAll(filepath.Join(base, legacy), 0o700); err != nil {
 			t.Fatal(err)
@@ -90,7 +85,6 @@ func TestLegacyDirFallback(t *testing.T) {
 		t.Fatalf("legacy fallback paths = %+v", migrated)
 	}
 
-	// Once canonical directories exist, they take precedence over legacy ones.
 	for _, canonical := range []string{"state", "logs", "backups"} {
 		if err := os.MkdirAll(filepath.Join(base, canonical), 0o700); err != nil {
 			t.Fatal(err)
@@ -118,7 +112,6 @@ func TestHereGuardUnderTesting(t *testing.T) {
 		t.Fatalf("Here().Folder = %q, want under temp dir %q", got.Folder, os.TempDir())
 	}
 
-	// Explicit temporary HOME set by a test must be respected.
 	tmpHome := t.TempDir()
 	testhome.Set(t, tmpHome)
 	gotTmp, err := Here()

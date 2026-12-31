@@ -1,7 +1,5 @@
 package grammar
 
-// EnglishAliases: the English synonyms accepted besides the canonical names of
-// the files of `connector/grammar/`.
 var EnglishAliases = map[string]string{
 	"send":         "write",
 	"me":           "whoami",
@@ -79,8 +77,6 @@ var FormerNames = map[string]string{
 	"depots": "projects",
 }
 
-// ResolveName returns the canonical name of a command of the embedded grammar
-// (or `name` as is).
 func ResolveName(name string) string {
 	g, err := Embedded()
 	if err != nil {

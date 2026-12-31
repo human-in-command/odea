@@ -27,8 +27,6 @@ func closedValues(pkg *Package, n *types.Named) ([]string, error) {
 	return values, nil
 }
 
-// closedStringValues returns the unquoted, deduplicated, sorted string values
-// for a named string type n using the same All...() / constants rules as closedValues.
 func closedStringValues(pkg *Package, n *types.Named) ([]string, error) {
 	typePkg := n.Obj().Pkg()
 	if typePkg == nil {

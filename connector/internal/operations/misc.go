@@ -12,8 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- the others --
-
 // stateLabels: the plain label of a raw state from `domain/pulse.py`
 // (`listening`, `busy`, `unreachable`, `inactive`, `ended`) — same
 // words as the front's `ETAT_SESSION` (`static/js/noyau.js`), `inactive`

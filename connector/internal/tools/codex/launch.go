@@ -34,7 +34,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// The methods spawning and ending a session depend on.
 const (
 	ThreadStartMethod   = "thread/start"
 	TurnStartMethod     = "turn/start"
@@ -55,7 +54,6 @@ var effortRe = regexp.MustCompile(`^[a-z]{2,10}$`)
 // accepted — the status (401), alone or with its reason, or the word.
 var authRefusedRe = regexp.MustCompile(`(?i)\b401\b|\bunauthorized\b`)
 
-// authRefused: the daemon's answer says it does not accept the login it runs with.
 func authRefused(rpc *RPCError) bool { return authRefusedRe.MatchString(rpc.Message) }
 
 // launchRecord: what the SessionStart hook needs to declare a spawned session,
@@ -100,7 +98,6 @@ func readLaunchRecord(root, thread string) (launchRecord, bool) {
 	return r, true
 }
 
-// LaunchCondition: contract.Launches.
 func (c *Codex) LaunchCondition(inst *contract.Installation) string {
 	if inst == nil || inst.Binary == "" {
 		return "codex not found on this machine"
@@ -108,7 +105,6 @@ func (c *Codex) LaunchCondition(inst *contract.Installation) string {
 	return ""
 }
 
-// TerminateCondition: contract.Terminates.
 func (c *Codex) TerminateCondition(inst *contract.Installation) string {
 	return c.LaunchCondition(inst)
 }
@@ -187,7 +183,6 @@ func (c *Codex) ensureDaemon() error {
 	return nil
 }
 
-// Launch: contract.Launches.
 func (c *Codex) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if c.Binary() == "" {
 		return nil, contract.NewRefusal("codex not found on this machine")
@@ -330,8 +325,7 @@ func (c *Codex) archiveQuietly(d *Daemon, thread string) {
 	}{ThreadID: thread}, requestTimeout)
 }
 
-// Terminate: contract.Terminates — archives the thread. Idempotent for a
-// thread the daemon no longer knows.
+// Archives the thread. Idempotent for a thread the daemon no longer knows.
 func (c *Codex) Terminate(target contract.TerminateTarget) (string, error) {
 	thread := target.SessionKey
 	if thread == "" {

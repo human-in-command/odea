@@ -56,7 +56,6 @@ func TaskStatus(output string) string {
 	return strings.TrimSpace(l[2])
 }
 
-// XMLEscape: the text of an XML element.
 func XMLEscape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;").Replace(s)
 }

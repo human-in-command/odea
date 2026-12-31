@@ -157,7 +157,6 @@ func TestPanelDepositRefusals(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	// several contents make one panel, with choices or without.
 	path := filepath.Join(t.TempDir(), "a.png")
 	if err := os.WriteFile(path, []byte("A"), 0o600); err != nil {
 		t.Fatal(err)
@@ -250,13 +249,11 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 		t.Errorf("text panel: %+v", (*seen)[1].Body)
 	}
 
-	// --each: the same choices on each file
 	run(nil, "doc", "add", "42", "7", "--file", a, "--file", b, "--each", "--choices", "Keep|Redo*")
 	if choicesOf((*seen)[0]) != wire || choicesOf((*seen)[1]) != wire {
 		t.Errorf("--each: %q / %q", (*seen)[0].Query, (*seen)[1].Query)
 	}
 
-	// --beside: one panel beside the previous one; with --each, the files side by side
 	besideOf := func(rec recordedHTTP) string {
 		q, _ := url.ParseQuery(rec.Query)
 		return q.Get("beside")
@@ -279,7 +276,6 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 			t.Errorf("content of the panel: %q", rec.Query)
 		}
 	}
-	// two files without text: the first one opens the panel
 	run(nil, "doc", "add", "42", "7", "--file", a, "--file", b, "--choices", "Keep|Redo*")
 	if q, _ := url.ParseQuery((*seen)[1].Query); choicesOf((*seen)[0]) != wire || q.Get("panel") != strconv.Itoa(70+position-1) || q.Get("choices") != "" {
 		t.Errorf("two files: %q / %q", (*seen)[0].Query, (*seen)[1].Query)
@@ -299,7 +295,6 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 		t.Errorf("first panel beside: %s", r.Get("output"))
 	}
 
-	// edit: new choices, or none
 	run(nil, "doc", "edit", "42", "7.1", "--choices", "Yes|No")
 	if l, _ := (*seen)[1].Body["choices"].([]any); len(l) != 2 {
 		t.Errorf("edit: %+v", (*seen)[1].Body)
@@ -309,7 +304,6 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 		t.Errorf("edit none: %+v", (*seen)[1].Body)
 	}
 
-	// --ready delivers after the panels
 	run(&text, "doc", "new", "42", "Winter", "--ready")
 	paths := []string{}
 	for _, rec := range *seen {

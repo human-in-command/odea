@@ -7,8 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- wake-ups --
-
 // wakeup: set a wake-up. The words (durations, times, Paris dates) leave as
 // they are: the server parses them (a single rule, its refusals name the
 // field) — the connector reads none of them. Checked here before sending: one first due time and only one, and
@@ -74,7 +72,6 @@ func (g *Operations) wakeup(a A, _ *string) (Output, error) {
 	return Output{Text: "ok " + r.Line, Raw: raw}, nil
 }
 
-// WakeupLine: a wake-up in one line (`odea wakes`).
 func WakeupLine(r apiv3.Wakeup) string {
 	l := "#" + strconv.Itoa(r.Number)
 	if r.State == apiv3.WakeupStateActive {

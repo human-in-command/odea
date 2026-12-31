@@ -108,7 +108,6 @@ func trimPySpace(s string) string {
 	})
 }
 
-// orderedKV holds a key-value pair decoded from a JSON object in wire order.
 type orderedKV[T any] struct {
 	Key string
 	Val T
@@ -165,8 +164,6 @@ func (m *orderedMap[T]) UnmarshalJSON(data []byte) error {
 	}
 	return nil
 }
-
-// -- machines, spawn, terminate, handoff --
 
 type launchRequestBody struct {
 	Machine          string          `json:"machine"`

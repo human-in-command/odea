@@ -29,7 +29,6 @@ const maxMessage = 32 << 20
 
 const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
-// The opcodes used.
 const (
 	opContinuation = 0x0
 	opText         = 0x1
@@ -50,7 +49,6 @@ type wsConn struct {
 	mu sync.Mutex
 }
 
-// wsKey: the expected Sec-WebSocket-Accept value for `cle`.
 func wsKey(key string) string {
 	h := sha1.Sum([]byte(key + wsGUID))
 	return base64.StdEncoding.EncodeToString(h[:])
@@ -120,10 +118,8 @@ func (w *wsConn) writeFrame(op byte, payload []byte) error {
 	return err
 }
 
-// Send: a text message.
 func (w *wsConn) Send(text []byte) error { return w.writeFrame(opText, text) }
 
-// readFrame: a frame (fin, op, unmasked payload).
 func (w *wsConn) readFrame() (bool, byte, []byte, error) {
 	var t [2]byte
 	if _, err := io.ReadFull(w.r, t[:]); err != nil {

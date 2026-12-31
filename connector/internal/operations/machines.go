@@ -13,8 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- machines --
-
 func rawJSONObjects(arr json.RawMessage) []json.RawMessage {
 	elems := rawArrayElements(arr)
 	out := make([]json.RawMessage, 0, len(elems))
@@ -503,8 +501,6 @@ func (g *Operations) askHumanToEnd(args A) (Output, error) {
 	return Output{Text: "ok request to end session " + session + " sent to its owner (request " + id +
 		", pending): the owner answers in Odea", Raw: raw}, nil
 }
-
-// -- handing off --
 
 // HandoffLine: the output of `odea handoff` — the number of the handoff and
 // the server's sentence (who must write the handoff note, before what time).

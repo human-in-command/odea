@@ -10,8 +10,6 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-// openAPISchemaBuilder translates Go response types and their doc comments into
-// OpenAPI 3.1 YAML schema nodes and named component schemas.
 type openAPISchemaBuilder struct {
 	pkg            *Package
 	declared       func(fn *types.Func) (string, bool)
@@ -55,7 +53,6 @@ func (b *openAPISchemaBuilder) err() error {
 	return fmt.Errorf("unsupported response types:\n  %s", strings.Join(lines, "\n  "))
 }
 
-// responseSchema builds the OpenAPI 3.1 schema for one 2xx status response.
 func (b *openAPISchemaBuilder) responseSchema(ts []types.Type) *yaml.Node {
 	if len(ts) == 1 {
 		node, nullable := b.typeSchema(ts[0])
@@ -389,7 +386,6 @@ func basicSchemaNode(b *types.Basic, errSink *openAPISchemaBuilder) *yaml.Node {
 	return errSink.fail("%s: no JSON encoding", b)
 }
 
-// applyNull marks an OpenAPI 3.1 schema node as accepting JSON null.
 func applyNull(node *yaml.Node) *yaml.Node {
 	if node == nil || len(node.Content) == 0 {
 		return node

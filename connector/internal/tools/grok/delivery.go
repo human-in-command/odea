@@ -8,7 +8,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// OpenDelivery: contract.Delivers — the shared base, under the grok name.
 func (a *Agent) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	return turnspine.OpenDelivery(&a.Core, a, s, sig)
 }

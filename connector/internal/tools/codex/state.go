@@ -13,10 +13,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// ReadTurnStateCondition: contract.ReadsTurnState.
 func (c *Codex) ReadTurnStateCondition(*contract.LocalSession) string { return c.daemonCondition() }
 
-// ReadActivityCondition: contract.ReadsActivity.
 func (c *Codex) ReadActivityCondition(*contract.LocalSession) string { return c.daemonCondition() }
 
 // daemonCondition: "" when the daemon is joined (or not tried yet: the read will
@@ -32,7 +30,7 @@ func (c *Codex) daemonCondition() string {
 	return ""
 }
 
-// status: the thread's status in the daemon; known is false without a daemon.
+// known is false without a daemon.
 func (c *Codex) status(s *contract.LocalSession) (ThreadStatus, time.Time, bool) {
 	if s == nil {
 		return ThreadStatus{}, time.Time{}, false
@@ -48,7 +46,6 @@ func (c *Codex) status(s *contract.LocalSession) (ThreadStatus, time.Time, bool)
 	return st, since, true
 }
 
-// ReadTurnState: contract.ReadsTurnState.
 func (c *Codex) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	st, _, ok := c.status(s)
 	if !ok {
@@ -63,7 +60,6 @@ func (c *Codex) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	return false, false, nil
 }
 
-// ReadActivity: contract.ReadsActivity.
 func (c *Codex) ReadActivity(s *contract.LocalSession) (contract.Activity, bool, error) {
 	st, since, ok := c.status(s)
 	if !ok {

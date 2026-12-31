@@ -30,7 +30,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// Provider: the account a Codex session is served by.
 const Provider = "openai"
 
 // RateLimitFreshness is the maximum age of a rate limits reading (notification
@@ -186,14 +185,13 @@ func tokensOf(u usageCounts) contract.Tokens {
 	return contract.Tokens{Input: out, Output: u.OutputTokens, CacheRead: u.CachedInputTokens, CacheWrite: cw, WithCacheWrite: withCW}
 }
 
-// OnPlanExhausted: contract.ReportsExhaustedPlan.
 func (c *Codex) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {
 	c.usage.mu.Lock()
 	c.usage.onPlan = fn
 	c.usage.mu.Unlock()
 }
 
-// Handle: reads one daemon message (brief, never blocks on the network).
+// Brief, and never blocks on the network.
 func (u *usageTracker) Handle(m Message) {
 	switch m.Method {
 	case "thread/tokenUsage/updated":
@@ -367,7 +365,6 @@ func (c *Codex) readRateLimits() {
 	}
 }
 
-// limitKind: the refusals that say the plan is spent or throttled.
 func limitKind(k string) bool {
 	switch k {
 	case "usageLimitExceeded", "rateLimitExceeded", "sessionBudgetExceeded",
@@ -461,10 +458,9 @@ func RateLimitWindows(windows []rateWindow, measuredAt, now time.Time) []contrac
 	return out
 }
 
-// planTypeFree: the value of the daemon's coded `planType` for a free account.
 const planTypeFree = "free"
 
-// ReadSessionQuotas: contract.SessionQuotas — the OpenAI plan's rolling
+// The OpenAI plan's rolling
 // windows from the last recent `account/rateLimits/updated` notification, or
 // asked of the daemon when that is too old. Without a recent measurement: nil,
 // or no window and why the request gave none.
@@ -492,7 +488,7 @@ func (c *Codex) ReadSessionQuotas() *contract.Quotas {
 	}
 }
 
-// ReadContext: contract.ReadsContext — the fill of the last model request;
+// The fill of the last model request;
 // nil while the daemon has said nothing about this thread.
 func (c *Codex) ReadContext(s *contract.LocalSession) (*contract.Context, error) {
 	c.usage.mu.Lock()
@@ -504,11 +500,9 @@ func (c *Codex) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 	return &contract.Context{Used: f.used, Max: f.max, At: f.at, Nature: contract.NatureFill}, nil
 }
 
-// ReadContextCondition: contract.ReadsContext.
 func (c *Codex) ReadContextCondition(*contract.LocalSession) string { return "" }
 
-// ReadTokens: contract.ReadsTokens — the counters the daemon reports for the
-// thread (`thread/tokenUsage/updated`, its cumulated `total`; `last` is added
+// The counters the daemon reports for the thread (`thread/tokenUsage/updated`, its cumulated `total`; `last` is added
 // up when a daemon states no total). Each notification whose total moved
 // counts as one model request (`WithRequests: true`); a repeated total is not
 // counted again. Nil while the daemon has said nothing about this thread.
@@ -529,7 +523,6 @@ func (c *Codex) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	return &t, nil
 }
 
-// ReadTokensCondition: contract.ReadsTokens.
 func (c *Codex) ReadTokensCondition(*contract.LocalSession) string { return "" }
 
 var _ contract.ReadsContext = (*Codex)(nil)

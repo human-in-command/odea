@@ -123,7 +123,6 @@ func negative(t string) bool {
 	return true
 }
 
-// isNegative says whether an integer returned by pyInt is < 0.
 func isNegative(v any) bool {
 	switch x := v.(type) {
 	case int64:
@@ -134,10 +133,8 @@ func isNegative(v any) bool {
 	return false
 }
 
-// pyLen is Python's `len(s)`: code points.
 func pyLen(s string) int { return utf8.RuneCountInString(s) }
 
-// pyPrefix is Python's `s[:n]`, in code points.
 func pyPrefix(s string, n int) string {
 	i := 0
 	for j := range s {

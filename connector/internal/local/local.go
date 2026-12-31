@@ -35,14 +35,11 @@ type Unreachable struct{ Reason string }
 
 func (e *Unreachable) Error() string { return e.Reason }
 
-// Limits of the protocol (agora_commandes.py).
 type Limits struct {
 	MaxReply int
 	Timeout  time.Duration
 }
 
-// pyErrorName returns the `type(e).__name__` of the exception Python would
-// raise.
 func pyErrorName(m contract.Machine, err error) string {
 	var errno syscall.Errno
 	if errors.As(err, &errno) {
@@ -164,7 +161,7 @@ func writeFrame(w io.Writer, body []byte) error {
 	var head []byte
 	if len(body) > 0x7fffffff {
 		head = make([]byte, 12)
-		binary.BigEndian.PutUint32(head, 0xffffffff) // -1
+		binary.BigEndian.PutUint32(head, 0xffffffff)
 		binary.BigEndian.PutUint64(head[4:], uint64(len(body)))
 	} else {
 		head = make([]byte, 4)
@@ -198,7 +195,7 @@ func readFrame(r io.Reader, max int, afterHead func()) ([]byte, error) {
 		afterHead()
 	}
 	if size < 0 || (max > 0 && size > int64(max)) {
-		return nil, &frameError{"OSError"} // "bad message length"
+		return nil, &frameError{"OSError"}
 	}
 	body := make([]byte, size)
 	if err := readAll(r, body); err != nil {
@@ -224,8 +221,6 @@ func readAll(r io.Reader, b []byte) error {
 
 func validUTF8(b []byte) bool { return utf8.Valid(b) }
 
-// PyErrorName: the `type(e).__name__` of the exception Python would raise
-// for this system error.
 func PyErrorName(m contract.Machine, err error) string { return pyErrorName(m, err) }
 
 // Hold: sends a long request (the `wait` watch) and returns the
@@ -288,5 +283,4 @@ func CommandAddress(m contract.Machine, socket, home string) string {
 	return ServiceAddress(m, home)
 }
 
-// Exists: os.path.exists.
 func Exists(p string) bool { _, err := os.Stat(p); return err == nil }

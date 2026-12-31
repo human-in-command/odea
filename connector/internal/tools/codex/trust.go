@@ -37,7 +37,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// ListedHook: a hook from hooks/list (the part that is used).
 type ListedHook struct {
 	Key         string `json:"key"`
 	EventName   string `json:"eventName"`
@@ -73,7 +72,6 @@ func (d *Daemon) ListHooks(cwd string) ([]ListedHook, error) {
 	return out, nil
 }
 
-// ourHooks: Odea's hooks from the user's hooks.json.
 func ourHooks(l []ListedHook, file string) []ListedHook {
 	var out []ListedHook
 	for _, h := range l {
@@ -209,7 +207,6 @@ func (c *Codex) approveOnJunction() {
 	}
 }
 
-// junctionNotice: a failure of the approval on join, logged once.
 func (c *Codex) junctionNotice(m string) {
 	c.amu.Lock()
 	said := c.lastNotice == m

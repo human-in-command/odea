@@ -57,7 +57,6 @@ var ThreadRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$`)
 // versionRe: `codex-cli 0.167.2`.
 var versionRe = regexp.MustCompile(`^[0-9]+\.[0-9]+(\.[0-9A-Za-z.+~-]+)?$`)
 
-// Codex: the adapter.
 type Codex struct {
 	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
 
@@ -150,10 +149,8 @@ func (*Codex) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "0.160.0", Max: "0.199.99"}
 }
 
-// ExecutableName: contract.ExecutableName.
 func (*Codex) ExecutableName() string { return "codex" }
 
-// IdentificationVariables: contract.IdentificationHints.
 func (*Codex) IdentificationVariables() []string { return []string{ThreadVariable} }
 
 // MultipleSessionsPerProcess: the daemon carries all the sessions.
@@ -186,7 +183,6 @@ func IsCodex(argv []string) bool {
 	return b == "codex"
 }
 
-// IsProcess: contract.ChecksProcess.
 func (*Codex) IsProcess(argv []string) bool { return IsCodex(argv) }
 
 // Binary: `binaire` from the configuration, otherwise `codex` in the PATH
@@ -231,7 +227,6 @@ func (c *Codex) versionOf(b string) string {
 	return c.version
 }
 
-// ReadVersion: `<binary> --version`, the version alone ("" otherwise).
 func ReadVersion(b string) string {
 	cmd, end := machine.CommandWithTimeout(20*time.Second, b, "--version")
 	defer end()
@@ -242,7 +237,6 @@ func ReadVersion(b string) string {
 	return VersionOf(string(out))
 }
 
-// VersionOf: the version in the output of `codex --version`.
 func VersionOf(output string) string {
 	for _, l := range strings.Split(output, "\n") {
 		for _, x := range strings.Fields(l) {
@@ -254,7 +248,6 @@ func VersionOf(output string) string {
 	return ""
 }
 
-// Version: that of the installation.
 func (c *Codex) Version(*contract.LocalSession) string {
 	if inst, _ := c.DetectInstallation(); inst != nil {
 		return inst.Version
@@ -277,8 +270,7 @@ func (c *Codex) Daemon() *Daemon {
 	return c.daemon
 }
 
-// daemonIfStarted: the client if it already exists (nil otherwise), without
-// starting it.
+// daemonIfStarted returns nil rather than starting the client.
 func (c *Codex) daemonIfStarted() *Daemon {
 	c.dmu.Lock()
 	defer c.dmu.Unlock()
@@ -309,7 +301,6 @@ func (c *Codex) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *
 	return s, nil
 }
 
-// AllMeans: contract.AllMeans.
 func (*Codex) AllMeans() map[string]contract.Means {
 	o := contract.Observed
 	return map[string]contract.Means{
@@ -325,7 +316,6 @@ func (*Codex) AllMeans() map[string]contract.Means {
 	}
 }
 
-// WhyNot: contract.WhyNot.
 func (*Codex) WhyNot() map[string]string {
 	step := "not yet implemented in the Codex adapter ("
 	return map[string]string{
@@ -334,7 +324,7 @@ func (*Codex) WhyNot() map[string]string {
 	}
 }
 
-// Detail: contract.Details (an open delivery only).
+// Only an open delivery has a detail.
 func (c *Codex) Detail(id string, ctx any) string {
 	s, _ := ctx.(*contract.LocalSession)
 	if id != "odea/session.wake.push" || s == nil {
@@ -361,8 +351,8 @@ func (c *Codex) IdleWakeup(string) string {
 		"a message does not wake you)"
 }
 
-// Gaps: contract.ToolGaps — what Codex shows differently from Odea: a
-// delivered message enters as a message from the user.
+// What Codex shows differently from Odea: a delivered message enters as a
+// message from the user.
 func (*Codex) Gaps() []contract.Gap {
 	return []contract.Gap{
 		{When: contract.GapLaunched,

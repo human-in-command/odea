@@ -70,7 +70,6 @@ func TestOldStateFileReadContinuedAndRollbackSafe(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The new adapter reads the old file and continues the conversation.
 	dir := t.TempDir()
 	a := newTestAgent()
 	a.FileState = filepath.Join(dir, "grok.json")

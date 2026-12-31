@@ -37,7 +37,6 @@ import (
 // startTimeout: declaration, welcome sheet and delivery take-up, service side.
 const startTimeout = 45 * time.Second
 
-// Events: contract.Shim.
 func (*Codex) Events() []string {
 	return []string{"start", "stop", "end", "permission", "demarrer", "fin"}
 }
@@ -66,7 +65,6 @@ type codexStopOutput struct {
 	Reason   string `json:"reason"`
 }
 
-// Run: contract.Shim.
 func (c *Codex) Run(evt string, stdin []byte, environ []string, svc contract.ShimService, output, errs io.Writer) (code int) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -99,7 +97,6 @@ func (c *Codex) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 	return 0
 }
 
-// threadOf: the input's `session_id`, if readable.
 func threadOf(data codexShimInput) string {
 	f := strings.TrimSpace(data.SessionID)
 	if !ThreadRe.MatchString(f) {
@@ -210,7 +207,6 @@ func (c *Codex) shimStart(hasKeys bool, data codexShimInput, env map[string]stri
 	sayContext(output, resp.Output())
 }
 
-// shimStop: the fallback box, collected at the end of a turn.
 func (c *Codex) shimStop(data codexShimInput, env map[string]string, svc contract.ShimService) string {
 	if data.StopHookActive {
 		return "{}"

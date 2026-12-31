@@ -51,7 +51,6 @@ func TestHandoffNoteLineAbandoned(t *testing.T) {
 	}
 }
 
-// note: a handoff deposit response as the server sends it.
 func note(r *pyjson.Object) *apiv3.HandoffDepositResponse {
 	raw := v3fake.Reply(nil, "POST /api/v3/sessions/61/handoff-note", r)
 	var resp apiv3.HandoffDepositResponse

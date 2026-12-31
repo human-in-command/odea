@@ -1,12 +1,8 @@
 package local
 
-// Everything that knows the first version of the local protocol, whose
-// envelope, signal names and payloads were French. Two situations mix the two:
-//   - a newer binary reaches an older service still running (between the swap
-//     of the binary and the restart, or to ask it to stop): the request is
-//     translated and sent again, the response is translated back;
-//   - an older process still in memory (the updater verifying the restarted
-//     service, an idle watch) reaches a newer service.
+// Translation for the first local protocol version (French envelope, signal
+// names and payloads), both ways: a newer binary reaching an older service still
+// running, and an older process still in memory reaching a newer service.
 
 import (
 	"bytes"
@@ -21,7 +17,6 @@ import (
 
 const legacyVersion = 1
 
-// legacySignals: older name → name now.
 var legacySignals = map[string]string{
 	"demarrer": contract.SignalStart, "attendre": contract.SignalWait, "arreter": contract.SignalStop,
 	"tours_en_vol": contract.SignalTurnsInFlight, "suspendre_livraison": contract.SignalSuspendDelivery,
@@ -29,19 +24,16 @@ var legacySignals = map[string]string{
 	"zcode_depot": contract.SignalZCodeRepository, "gemini_cale": contract.SignalGeminiShim,
 }
 
-// legacyMoments: older moment of the gemini shim → now.
 var legacyMoments = map[string]string{
 	"avant-outil": contract.GeminiBeforeTool, "avant-invocation": contract.GeminiBeforeInvocation, "apres-invocation": contract.GeminiAfterInvocation,
 }
 
-// legacyPayload: keys of the signal payloads, older → now.
 var legacyPayload = merge(contract.LegacySignalKeys, map[string]string{
 	"demande_id": "request_id", "nom_outil": "tool_name", "entree": "input",
 	"entree_coupee": "input_truncated", "entree_sha256": "input_sha256", "depuis": "since",
 	"expire_le": "expires_on", "indices": "hints", "maj": "update", "raison": "reason", "pour": "for",
 })
 
-// legacyResponse: keys of the responses, older → now.
 var legacyResponse = map[string]string{
 	"sortie": "output", "connecteur": "connector", "signaux": "signals", "tours": "turns",
 	"refus": "refusal", "servie": "served", "livraison": "delivery", "detachement": "detachment",
@@ -49,7 +41,6 @@ var legacyResponse = map[string]string{
 	"sous_agent": "subagent", "entree_sha256": "input_sha256", "etat": "state",
 }
 
-// legacyViews: keys inside the views of the tools and of the stale files.
 var legacyViews = map[string]string{
 	"outil": "tool", "etat": "state", "installe": "installed", "binaire": "binary",
 	"binaire_configure": "configured_binary", "lancer": "launch", "terminer": "terminate",
@@ -57,7 +48,6 @@ var legacyViews = map[string]string{
 	"motifs": "reasons", "outils": "tools",
 }
 
-// legacyValues: by key (name now), older value → now.
 var legacyValues = map[string]map[string]string{
 	"decision": {"autoriser": "allow", "refuser": "deny"},
 	"state": {"detecte": "detected", "confirme": "confirmed", "exclu": "excluded", "ouverte": "open",
@@ -265,8 +255,6 @@ func renameViewBytes(raw json.RawMessage) json.RawMessage {
 	return raw
 }
 
-// olderVersion: is the response the version refusal of a service speaking an
-// older protocol than `current`, and which one?
 func olderVersion(rep *Response, current int64) (int64, bool) {
 	v, ok := rep.Int64("v")
 	if !ok || rep.Code(0) == 0 || !strings.HasPrefix(rep.Output(), "refus version") {
@@ -302,7 +290,6 @@ func jsonInt64Value(raw json.RawMessage) (int64, bool) {
 	return v, err == nil
 }
 
-// askAgainBytes: SendCompat over any byte-level exchange.
 func askAgainBytes(raw []byte, exchange func([]byte) (*Response, error)) (*Response, error) {
 	rep, err := exchange(raw)
 	if err != nil {
@@ -409,8 +396,6 @@ func encodeOrderedObject(fields []jsonField) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// toOlderResponseBytes translates a JSON object response to an older caller's
-// French keys, preserving key order.
 func toOlderResponseBytes(raw []byte) []byte {
 	fields, err := decodeOrderedObject(raw)
 	if err != nil {

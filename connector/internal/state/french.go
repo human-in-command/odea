@@ -10,9 +10,7 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// FrenchUse is the count of the French command words typed on this machine
-// while they remain accepted as aliases: they can be removed once it stops
-// moving.
+// FrenchUse is kept while the French command words remain accepted as aliases.
 type FrenchUse struct {
 	Total int            `json:"total"`
 	Words map[string]int `json:"words"`
@@ -22,7 +20,6 @@ type FrenchUse struct {
 
 var frenchLock sync.Mutex
 
-// ReadFrenchUse reads the counter; empty if absent or unreadable.
 func ReadFrenchUse(file string) FrenchUse {
 	var u FrenchUse
 	if raw, err := os.ReadFile(file); err == nil && json.Unmarshal(raw, &u) != nil {
@@ -31,10 +28,9 @@ func ReadFrenchUse(file string) FrenchUse {
 	return u
 }
 
-// CountFrench adds the words of one call to the counter. Best effort: it never
-// creates the folder of the machine and never fails a command. Two processes
-// writing at once may lose a count, which does not change what is looked for:
-// whether the counter still moves.
+// CountFrench is best effort: it never creates the machine folder and never
+// fails a command. Two processes writing at once may lose a count, which does
+// not change whether the counter still moves.
 func CountFrench(file string, words []string) {
 	if len(words) == 0 || file == "" {
 		return

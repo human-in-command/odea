@@ -229,7 +229,6 @@ func (linux) AllMeans() map[string]contract.Means {
 		Via: "subfolders of allowed machine roots, symlinks resolved, never outside roots", Reliability: contract.Observed}}
 }
 
-// Browse: odea/host.fs.browse.
 func (linux) Browse(path string, r *contract.Rules, approved func(string) bool) (*contract.Tree, error) {
 	return ListDir(path, r, approved)
 }

@@ -9,8 +9,6 @@ import (
 // behind it: the data of an event the server does not know, kept as stored.
 const unknownEventData = "UnknownEventData"
 
-// sealedImplementers lists the types of n's package that implement the sealed
-// interface iface, sorted by name.
 func sealedImplementers(n *types.Named, iface *types.Interface) []*types.Named {
 	pkg := n.Obj().Pkg()
 	if pkg == nil {
@@ -30,8 +28,6 @@ func sealedImplementers(n *types.Named, iface *types.Interface) []*types.Named {
 	return out
 }
 
-// asUnion reads the union a WebContractAs type stands for: the sealed interface
-// its method returns and the events that implement it.
 func asUnion(t types.Type) ([]*types.Named, bool) {
 	named, ok := types.Unalias(t).(*types.Named)
 	if !ok {

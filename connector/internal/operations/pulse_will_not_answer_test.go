@@ -9,8 +9,6 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// TestPulseWillNotAnswer: one state, its reason beside it (#895) — the pulse
-// says why the session will not answer, and when it will again.
 func TestPulseWillNotAnswer(t *testing.T) {
 	before := Now
 	Now = func() time.Time { return time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC) }

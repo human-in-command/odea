@@ -20,8 +20,6 @@ type deckOpenRequest struct {
 	Pinned   bool    `json:"pinned,omitempty"`
 }
 
-// -- review deck --
-
 func (g *Operations) work(a A, _ *string) (Output, error) {
 	thread := a.String("thread")
 	switch a.String("operation") {

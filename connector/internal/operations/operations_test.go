@@ -257,7 +257,6 @@ func TestGrammarOperationsAgreement(t *testing.T) {
 	}
 }
 
-// names: the commands that have an operation, sorted (the agreement test).
 func names() []string {
 	var out []string
 	for k := range Table {

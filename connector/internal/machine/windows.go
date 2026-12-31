@@ -47,7 +47,6 @@ func (machineWindows) AllMeans() map[string]contract.Means {
 			"never outside roots", Reliability: contract.Observed}}
 }
 
-// Browse: odea/host.fs.browse (ListWindowsDir on this machine).
 func (machineWindows) Browse(path string, r *contract.Rules, approved func(string) bool) (*contract.Tree, error) {
 	return ListWindowsDir(path, r, PersonalFolder(),
 		WindowsDisk{Read: readWindowsDir, Stat: windowsStat}, approved)
@@ -134,7 +133,6 @@ func (m machineWindows) ProcessAlive(pid int, expectedStart string) (bool, error
 	return expectedStart == "" || expectedStart == d, nil
 }
 
-// toolhelpParent: the parent declared by the Toolhelp32 snapshot.
 func toolhelpParent(pid int) (int, error) {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
@@ -307,7 +305,6 @@ func (machineWindows) Peer(c net.Conn) (int, int, error) {
 	return int(pid), os.Getuid(), nil
 }
 
-// sameUser: does the process token carry our SID?
 func sameUser(pid int) (bool, error) {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
 	if err != nil {

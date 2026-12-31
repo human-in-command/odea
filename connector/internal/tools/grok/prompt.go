@@ -10,7 +10,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// WireWelcomeSheet: contract.WelcomeSheetByConnector.
 func (a *Agent) WireWelcomeSheet(read func(sid int64, short bool) (string, error)) {
 	a.Mu.Lock()
 	a.sheet = read

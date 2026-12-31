@@ -50,7 +50,6 @@ func (a *Agent) noteResult(c *conversation, r Result, output string) {
 	a.Persist()
 }
 
-// ReadTurnState: contract.ReadsTurnState.
 func (a *Agent) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	a.Mu.Lock()
 	c := a.Convs[s.Key]
@@ -68,7 +67,6 @@ func (a *Agent) ReadTurnStateCondition(s *contract.LocalSession) string {
 	return a.followedCondition(s)
 }
 
-// ReadActivity: contract.ReadsActivity.
 func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -84,7 +82,6 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 
 func (a *Agent) ReadActivityCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadTokens: contract.ReadsTokens.
 func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -106,7 +103,6 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 
 func (a *Agent) ReadTokensCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadContext: contract.ReadsContext — fill level of the last `usage` event.
 func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error) {
 	a.Mu.Lock()
 	c := a.Convs[s.Key]
@@ -130,7 +126,6 @@ func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 
 func (a *Agent) ReadContextCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadModel: contract.ReadsModel.
 func (a *Agent) ReadModel(s *contract.LocalSession) (string, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()

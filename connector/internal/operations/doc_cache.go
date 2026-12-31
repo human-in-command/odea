@@ -86,7 +86,6 @@ func (c *BlockVersionCache) sessionLocked(sessionID int64) *sessionBlockCache {
 	return sc
 }
 
-// RememberBlock stores the last-read version and content for blockID.
 func (c *BlockVersionCache) RememberBlock(sessionID int64, blockID string, version int64, content string) {
 	if c == nil || blockID == "" || version <= 0 {
 		return
@@ -98,7 +97,6 @@ func (c *BlockVersionCache) RememberBlock(sessionID int64, blockID string, versi
 	c.saveLocked()
 }
 
-// LookupBlock returns the last-read version and content for blockID, if cached.
 func (c *BlockVersionCache) LookupBlock(sessionID int64, blockID string) (BlockVersionEntry, bool) {
 	if c == nil || blockID == "" {
 		return BlockVersionEntry{}, false

@@ -93,7 +93,6 @@ func (windowsLink) Install(binary string) (string, error) {
 	return fmt.Sprintf("link: %s added to user Path (for terminals opened after install)", folder), nil
 }
 
-// Remove: the binary's folder removed from the user Path.
 func (windowsLink) Remove(binary string) (string, error) {
 	folder := filepath.Dir(binary)
 	value, typ, err := readPath()

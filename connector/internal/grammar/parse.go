@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Request is the result of parsing the arguments.
 type Request struct {
 	Command string
 	Args    Args

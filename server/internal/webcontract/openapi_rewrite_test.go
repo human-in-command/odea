@@ -201,7 +201,6 @@ func TestRewriteOpenAPIRewrites2xxAndPreservesHandWrittenSections(t *testing.T) 
 	if err != nil {
 		t.Fatalf("RewriteOpenAPI: %v", err)
 	}
-	// Must be idempotent on second pass.
 	second, err := RewriteOpenAPI(pkg, "/api/v3", out)
 	if err != nil {
 		t.Fatalf("second RewriteOpenAPI: %v", err)
@@ -218,8 +217,6 @@ func TestRewriteOpenAPIRewrites2xxAndPreservesHandWrittenSections(t *testing.T) 
 		t.Errorf("x-odea-custom lost: %v", doc["x-odea-custom"])
 	}
 
-	// Verify existing path order preserved (/api/v3/zeta stays before /api/v3/alpha)
-	// and /api/v3/alpha/added inserted right after its neighbor /api/v3/alpha.
 	text := string(out)
 	zetaIdx := strings.Index(text, "/api/v3/zeta:")
 	alphaIdx := strings.Index(text, "/api/v3/alpha:")
@@ -229,7 +226,6 @@ func TestRewriteOpenAPIRewrites2xxAndPreservesHandWrittenSections(t *testing.T) 
 		t.Fatalf("unexpected path order (zeta=%d, alpha=%d, added=%d, file=%d):\n%s", zetaIdx, alphaIdx, addedIdx, fileIdx, text)
 	}
 
-	// Verify inserted operation got path parameters (integer + string) and neighbor security.
 	addedOp := doc["paths"].(map[string]any)["/api/v3/alpha/{id}/{slug}"].(map[string]any)["post"].(map[string]any)
 	params, _ := addedOp["parameters"].([]any)
 	if len(params) != 2 {
@@ -253,7 +249,6 @@ func TestRewriteOpenAPIRewrites2xxAndPreservesHandWrittenSections(t *testing.T) 
 		t.Errorf("added 4XX = %v, want the ErrorResponse refusal block", refusal)
 	}
 
-	// Verify StaleResponse pruned while ErrorResponse and ZetaInput remain.
 	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
 	if _, ok := schemas["StaleResponse"]; ok {
 		t.Error("StaleResponse should be pruned")
@@ -264,7 +259,6 @@ func TestRewriteOpenAPIRewrites2xxAndPreservesHandWrittenSections(t *testing.T) 
 		}
 	}
 
-	// Verify descriptions migrated from Go comments and internal markers stripped.
 	itemChild := schemas["ItemChild"].(map[string]any)
 	if itemChild["description"] != "itemChild is a nested child object." {
 		t.Errorf("ItemChild description = %v", itemChild["description"])
@@ -278,7 +272,6 @@ func TestRewriteOpenAPIRewrites2xxAndPreservesHandWrittenSections(t *testing.T) 
 		t.Error("directive marker line leaked into OpenAPI description")
 	}
 
-	// Verify zeta got 201 (replacing 200), kept requestBody, parameters, summary, description, 4XX.
 	zetaPost := doc["paths"].(map[string]any)["/api/v3/zeta"].(map[string]any)["post"].(map[string]any)
 	if zetaPost["summary"] != "Create zeta" || zetaPost["description"] != "Hand-written zeta description" {
 		t.Errorf("zeta summary/description altered: %v / %v", zetaPost["summary"], zetaPost["description"])
@@ -381,7 +374,6 @@ paths:
 			t.Errorf("missing component schema %s", want)
 		}
 	}
-	// /api/v3/multi writes cardA and *cardA -> collapsed into anyOf [$ref CardA, null] without duplicate branches.
 	multiSchema := doc["paths"].(map[string]any)["/api/v3/multi"].(map[string]any)["get"].(map[string]any)["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
 	branches, _ := multiSchema["anyOf"].([]any)
 	if len(branches) != 2 {
@@ -390,7 +382,6 @@ paths:
 }
 
 func TestRewriteOpenAPIFailsOnMissingParamTypeAmbiguousSecurityAndDuplicateOperationID(t *testing.T) {
-	// 1. Path parameter unread by handler fails naming the route.
 	missingParamGo := `package api
 import "net/http"
 type Router struct{ mux *http.ServeMux }
@@ -416,7 +407,6 @@ paths:
 		t.Fatalf("missing param err = %v, want error naming GET /api/v3/items/{item_id}", err)
 	}
 
-	// 2. Tied / missing neighbor security fails naming the route.
 	simpleGo := `package api
 import "net/http"
 type Router struct{ mux *http.ServeMux }
@@ -444,7 +434,6 @@ paths:
 		t.Fatalf("tied security err = %v, want error naming GET /api/v3/items/new", err)
 	}
 
-	// 3. Disagreement among 3 + 1 neighboring routes fails naming the route.
 	split31Spec := `openapi: 3.1.0
 paths:
   /api/v3/items/a:
@@ -479,7 +468,6 @@ paths:
 		t.Fatalf("3+1 split security err = %v, want error naming GET /api/v3/items/new", err)
 	}
 
-	// 4. Duplicate operationId fails naming the route and operationId.
 	dupIDSpec := `openapi: 3.1.0
 paths:
   /api/v3/items/existing:
@@ -641,7 +629,6 @@ func (rt *Router) handle(w http.ResponseWriter, _ *http.Request) { WriteJSON(w, 
 		t.Fatal(err)
 	}
 
-	// Verify the two fields share the exact same raw token.Pos across FileSets.
 	if gotDepPos, gotApiPos := depPkg.Types.Scope().Lookup("Info").Type().Underlying().(*types.Struct).Field(0).Pos(),
 		apiFset.File(apiFile.Pos()).Pos(plainOffset); gotDepPos != gotApiPos {
 		t.Fatalf("expected colliding token.Pos, got dep=%d api=%d", gotDepPos, gotApiPos)

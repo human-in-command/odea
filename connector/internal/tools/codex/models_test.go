@@ -149,8 +149,6 @@ func joinRecording(t *testing.T, c *Codex, calls *callLog, answer func(m Message
 	return d
 }
 
-// -- the catalog parsers (pure) --------------------------------------------------
-
 // The local cache: the entries the tool lists (`visibility == "list"`), the
 // announced default kept, duplicates and hidden entries dropped; without an
 // announced default, the first listed.
@@ -224,8 +222,6 @@ func TestDaemonModelsPage(t *testing.T) {
 		t.Fatalf("string entries: %+v next=%q", list, next)
 	}
 }
-
-// -- the catalog (daemon, fallback, configuration) -------------------------------
 
 // Without a joined daemon, the local cache serves; the machine configuration
 // (`modeles`) replaces everything.
@@ -371,8 +367,6 @@ func TestCatalogRetryBackoff(t *testing.T) {
 	}
 }
 
-// -- the current model -----------------------------------------------------------
-
 // The daemon's `thread/read` first; without a daemon, the model asked at
 // spawn (the launch record); unknown: "".
 func TestReadModel(t *testing.T) {
@@ -407,8 +401,6 @@ func TestReadModel(t *testing.T) {
 		t.Fatalf("unknown thread: %q err=%v", got, err)
 	}
 }
-
-// -- the effort on every turn ----------------------------------------------------
 
 // The spawn's model and reasoning effort: on the thread (`reasoningEffort` at
 // thread/start, the first turn's `effort`), in the launch record, and on the

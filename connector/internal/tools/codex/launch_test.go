@@ -24,10 +24,8 @@ func newMovedClock() *movedClock {
 	return &movedClock{at: now, real: now}
 }
 
-// Now: the clock of readyDaemon.
 func (k *movedClock) Now() time.Time { return k.at.Add(time.Since(k.real)) }
 
-// Skip: moves the clock forward by `d`.
 func (k *movedClock) Skip(d time.Duration) { k.at = k.at.Add(d) }
 
 // socketFile: the daemon's socket, as a plain file (the client only checks that

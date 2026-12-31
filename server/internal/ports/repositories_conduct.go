@@ -7,9 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ConductRepository persists content-free conduct events and write refusals,
-// resolves follow-up outcomes against prior reminders, and aggregates admin
-// telemetry windows.
 type ConductRepository interface {
 	RecordConductEvent(ctx context.Context, ev domain.ConductEventRecord) error
 	ResolveLatestSessionReminder(ctx context.Context, sessionID int64, rules []domain.ConductRule, threadID *int64, since time.Time, followed domain.ConductEventRecord) error

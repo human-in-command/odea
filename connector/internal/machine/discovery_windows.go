@@ -28,7 +28,6 @@ import (
 // machine).
 const gitTimeout = 10 * time.Second
 
-// DiscoveryConf: WindowsDiscoveryConf on this machine.
 func DiscoveryConf(conf *config.MachineConfig) *contract.Rules {
 	return WindowsDiscoveryConf(conf, WindowsEnv{Profile: PersonalFolder(), Drive: os.Getenv("SystemDrive"),
 		Exists: IsDir, Cloud: onCloudVolume, Env: os.Getenv})

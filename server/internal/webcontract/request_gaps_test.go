@@ -66,8 +66,6 @@ func TestRequestGapsOfTheRepository(t *testing.T) {
 	}
 }
 
-// TestDeclaredShapesMatchTheTypesTheyMirror keeps the shapes that only document
-// a type of another package on its keys.
 func TestDeclaredShapesMatchTheTypesTheyMirror(t *testing.T) {
 	cases := []struct{ area, declared, path, mirrored string }{
 		{"content", "choiceBody", "/internal/domain", "DeckChoice"},

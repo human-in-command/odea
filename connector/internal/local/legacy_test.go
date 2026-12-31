@@ -76,7 +76,6 @@ func TestFallbackToOlderServiceForPingAndStop(t *testing.T) {
 		t.Errorf("views: %s", got)
 	}
 
-	// An agent command has no translation: the refusal is returned.
 	rep, err = askAgainBytes([]byte(`{"v":2,"command":"read","args":{}}`), service)
 	if err != nil || rep.Code(0) != 1 {
 		t.Fatalf("command: %v %v", rep, err)
@@ -237,7 +236,6 @@ func TestOlderCallerOfNewService(t *testing.T) {
 	if rep.Sortie != "refus non_servie" {
 		t.Errorf("refused watch: %+v", rep)
 	}
-	// An older agent command is refused for its version, readably.
 	rep = ask(t, s, `{"v":1,"commande":"lire","args":{}}`)
 	if rep.Sortie != "refus version : x" {
 		t.Errorf("command: %+v", rep)

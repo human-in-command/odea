@@ -7,15 +7,11 @@ import (
 	"strings"
 )
 
-// RoutePathParam is one {name} segment of a route pattern and the OpenAPI
-// scalar type ("integer", "string", or "" when unread/unknown) inferred from
-// how the handler parses r.PathValue(name).
 type RoutePathParam struct {
 	Name string
 	Type string
 }
 
-// patternParamNames extracts the {name} segments of path in order.
 func patternParamNames(path string) []string {
 	var out []string
 	for i := 0; i < len(path); i++ {
@@ -201,9 +197,6 @@ func unwrapPathValueCall(e ast.Expr) *ast.CallExpr {
 	return nil
 }
 
-// collectVarPathValueUsage inspects how local variables holding a PathValue are
-// used: if every non-emptiness-check use is an integer parser, the variable is
-// "integer"; otherwise "string".
 func collectVarPathValueUsage(pkg *Package, body *ast.BlockStmt) map[types.Object]string {
 	assigned := collectAssignedPathVars(pkg, body)
 	usage := map[types.Object]string{}
@@ -274,9 +267,6 @@ func isEmptyComparison(n ast.Node) bool {
 	return false
 }
 
-// classifyIdentUse returns "integer" when the identifier is passed directly (or
-// via strings.TrimSpace) to an integer parser, "" when it is only compared with
-// "" (carrying no type signal), and "string" for all other uses.
 func classifyIdentUse(parent, grand ast.Node) string {
 	if isEmptyComparison(parent) {
 		return ""

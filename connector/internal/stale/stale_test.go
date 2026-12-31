@@ -1,9 +1,7 @@
 package stale
 
-// Detection of the files of the old Agora, on fixtures faithful to two real
-// findings (an old `agora` skill of one machine; the `regles.md` of a
-// repository). Everything happens in throwaway folders (t.TempDir), never
-// the real ~/.claude.
+// Fixtures faithful to two real findings. Everything happens in throwaway folders
+// (t.TempDir), never in the real ~/.claude.
 
 import (
 	"os"
@@ -13,9 +11,7 @@ import (
 	"testing"
 )
 
-// NomadSkill: a `~/.claude/skills/agora/SKILL.md` found on one
-// laptop, an ordinary file: it quotes `/v2/` (V1Skill lets it pass),
-// `agora-hook`, `curl` and `~/.config/agora/token`.
+// NomadSkill: a skill found on one laptop. It quotes `/v2/`, which V1Skill lets pass.
 const NomadSkill = `---
 name: agora
 description: Agora v2, la messagerie des agents
@@ -27,8 +23,6 @@ curl -s -H "X-Odea-Token: $(cat ~/.config/agora/token)" "$AGORA_URL/v2/threads?p
 Écrire : curl -s --data-binary @- "$AGORA_URL/v2/threads/<id>/messages"
 `
 
-// MediaServerRules: the excerpt of a repository's `AGENT_GUIDES/regles.md`,
-// preceded by unrelated lines.
 var MediaServerRules = strings.Repeat("règle du dépôt\n", 4) + `## Agora
 Identité : le triplet (dépôt, outil, machine).
 Lancer agora-watch.sh en fond pour recevoir les messages.
@@ -75,14 +69,12 @@ func TestFind(t *testing.T) {
 	if l, m := Find("# rien à voir\nagora aide\n"); l != nil || m != nil {
 		t.Errorf("rien : %v %v", l, m)
 	}
-	// MaxLines at most, all the patterns.
 	l, _ := Find(strings.Repeat("agora-hook\n", 30))
 	if len(l) != MaxLines || l[MaxLines-1] != MaxLines {
 		t.Errorf("%v", l)
 	}
 }
 
-// All the v1 routes of V1Skill are patterns.
 func TestV1RoutesArePatterns(t *testing.T) {
 	for _, r := range V1Routes {
 		if !Contains(r) {
@@ -110,14 +102,10 @@ func TestNomadSkillReported(t *testing.T) {
 func TestUserSkills(t *testing.T) {
 	h := t.TempDir()
 	skills := filepath.Join(h, "skills")
-	// A user's skill without a pattern: never reported.
 	write(t, filepath.Join(skills, "mon-skill", "SKILL.md"), "---\nname: mon-skill\n---\nagora aide\n")
-	// A skill named `agora`, without a pattern: reported (none is installed
-	// any more).
+	// None is installed any more: a skill named `agora` is reported even without a pattern.
 	write(t, filepath.Join(skills, "agora", "SKILL.md"), "# Agora\nagora aide\n")
-	// A skill with another name that quotes a pattern: reported.
 	write(t, filepath.Join(skills, "messagerie", "SKILL.md"), "lancer agora-watch\n")
-	// A folder without SKILL.md: nothing.
 	write(t, filepath.Join(skills, "vide", "README.md"), "agora-watch\n")
 	got := Skills([]string{skills, skills, filepath.Join(h, "absent")})
 	want := []string{filepath.Join(skills, "agora", "SKILL.md"), filepath.Join(skills, "messagerie", "SKILL.md")}
@@ -134,16 +122,13 @@ func TestSkillLinkNotFollowed(t *testing.T) {
 	elsewhere := filepath.Join(h, "ailleurs", "agora")
 	write(t, filepath.Join(elsewhere, "SKILL.md"), NomadSkill)
 	skills := filepath.Join(h, "skills")
-	// The skill folder is a link.
 	link(t, elsewhere, filepath.Join(skills, "legacy-agora"))
-	// The SKILL.md is a link.
 	link(t, filepath.Join(elsewhere, "SKILL.md"), filepath.Join(skills, "agora", "SKILL.md"))
 	if got := Skills([]string{skills}); len(got) != 0 {
 		t.Errorf("un lien a été suivi : %+v", got)
 	}
 }
 
-// The media-server repository: AGENTS.md imports `@AGENT_GUIDES/regles.md`.
 func TestImportedGuideReportedWithItsLines(t *testing.T) {
 	h := t.TempDir()
 	repo := filepath.Join(h, "projects", "perso", "media-server")
@@ -165,7 +150,6 @@ func TestRootAndParentGuides(t *testing.T) {
 	write(t, filepath.Join(repo, "CLAUDE.md"), "agora aide\n")
 	// The lobby (`~/projects/AGENTS.md`) is read by all repositories below.
 	write(t, filepath.Join(projects, "AGENTS.md"), "en-tête X-Agora-Agent\n")
-	// The home directory, excluded.
 	write(t, filepath.Join(h, "AGENTS.md"), "agora-relay\n")
 	other := filepath.Join(projects, "pro", "x")
 	if err := os.MkdirAll(other, 0o755); err != nil {
@@ -186,10 +170,7 @@ func TestGuideLinkNotFollowed(t *testing.T) {
 	repo := filepath.Join(h, "depot")
 	elsewhere := filepath.Join(h, "ailleurs")
 	write(t, filepath.Join(elsewhere, "regles.md"), MediaServerRules)
-	// AGENTS.md is a link to an outdated file.
 	link(t, filepath.Join(elsewhere, "regles.md"), filepath.Join(repo, "AGENTS.md"))
-	// CLAUDE.md imports through a folder that is a link, and a file that is
-	// one.
 	write(t, filepath.Join(repo, "CLAUDE.md"), "@guides/regles.md\n@lien.md\n")
 	link(t, elsewhere, filepath.Join(repo, "guides"))
 	link(t, filepath.Join(elsewhere, "regles.md"), filepath.Join(repo, "lien.md"))
@@ -226,7 +207,6 @@ func TestImportsOneLevel(t *testing.T) {
 	}
 }
 
-// Read only: the repository can be read only, and nothing changes in it.
 func TestReadOnly(t *testing.T) {
 	h := t.TempDir()
 	repo := filepath.Join(h, "depot")

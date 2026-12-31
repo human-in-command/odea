@@ -25,7 +25,6 @@ func TestUndeclaredRefusalReachableRemedy(t *testing.T) {
 	if strings.Contains(l, "resume the conversation") {
 		t.Errorf("remède hors de portée d'un agent : %s", l)
 	}
-	// A tool without an identification variable: the key to give is named.
 	_, err = Pick([]int{4242, 3000}, map[int][2]string{3000: {"cursor", "c"}}, testSessions(t), testTools, nil, "")
 	if !errors.As(err, &rl) || !strings.Contains(rl.Line(), "odea shim cursor demarrer") ||
 		!strings.Contains(rl.Line(), "<session key>") {

@@ -1,12 +1,8 @@
 package stale
 
-// No live pattern. The patterns only survive in Agora's code in the places
-// that detect or remove the old installation; a pattern that becomes live
-// again (a route, a header, an environment variable served again) would get
-// a guide that tells the truth reported as outdated: it must leave the list.
-// The test walks `connector/`, `server/`, and `web/`, tests excluded, and reads
-// the code and its strings, not the comments ("formerly `agora-hook`" tells
-// history, not an instruction).
+// No live pattern: a pattern that Agora serves again would make a guide that
+// tells the truth look outdated, so it must leave patterns.go. Code and strings
+// are read, not comments: "formerly `agora-hook`" is history.
 
 import (
 	"go/scanner"
@@ -18,10 +14,9 @@ import (
 	"testing"
 )
 
-// places: the files that carry the patterns in order to detect or remove the
-// old installation, relative to the repository root.
+// places: the files allowed to carry a pattern, those that detect or remove the old installation.
 var places = map[string]bool{
-	"connector/internal/stale/patterns.go":           true, // the list itself
+	"connector/internal/stale/patterns.go":           true,
 	"connector/internal/installation/legacy.go":      true,
 	"connector/internal/installation/agora_skill.go": true,
 	"connector/internal/hooks/old.go":                true,
@@ -30,7 +25,6 @@ var places = map[string]bool{
 	"connector/cmd/odea/installation.go": true,
 }
 
-// goCode: the tokens of a Go file, without its comments.
 func goCode(src []byte) string {
 	var s scanner.Scanner
 	fset := token.NewFileSet()
@@ -46,9 +40,7 @@ func goCode(src []byte) string {
 	}
 }
 
-// pythonCode: the lines of a Python file, without comments or docstrings (a
-// triple string that opens a line). An assigned triple string (`X = """…`)
-// is code, kept.
+// A docstring is a triple string that opens a line. An assigned one (`X = """…`) is code, kept.
 func pythonCode(src []byte) string {
 	var b strings.Builder
 	doc := ""
@@ -79,7 +71,6 @@ func pythonCode(src []byte) string {
 	return b.String()
 }
 
-// webCode: the lines of an interface file, without line comments.
 func webCode(src []byte) string {
 	var b strings.Builder
 	for _, l := range strings.Split(string(src), "\n") {
@@ -168,8 +159,7 @@ func TestNoLivePatternReadsTypeScript(t *testing.T) {
 	}
 }
 
-// The test can see: a pattern in code is found, not in a comment or a
-// docstring.
+// The helpers must see a pattern in code, and not in a comment or a docstring.
 func TestNoLivePatternCanSee(t *testing.T) {
 	if _, m := Find(goCode([]byte("package x\n// ex agora-hook\nvar s = \"agora-hook\"\n"))); len(m) != 1 {
 		t.Error("Go : la chaîne est du code")

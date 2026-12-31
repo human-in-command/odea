@@ -14,7 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MaxAncestry: levels walked up from the command's process.
 const MaxAncestry = 15
 
 // LocalRefusal: a refusal from the connector itself. WhatToDo: "" for a
@@ -31,7 +30,6 @@ func (e *LocalRefusal) Line() string {
 	return "refusal " + e.Code + ": " + e.Why + " → " + e.WhatToDo
 }
 
-// Identification: the session on whose behalf the command acts.
 type Identification struct {
 	SessionID int64
 	Code      string // "": None
@@ -83,11 +81,9 @@ func ToolProcesses(tools []contract.Tool) map[int][2]string {
 	return out
 }
 
-// UndeclaredRemedy: what an agent can do on its own to declare its session
-// — replay the startup hook from its shell; "resume the conversation", the
-// only remedy said before, is out of its reach. The session key is the
-// tool's identification variable (contract.IdentificationHints), otherwise
-// named to be filled in.
+// UndeclaredRemedy: what an agent does on its own to declare its session: replay
+// the startup hook from its shell ("resume the conversation" is out of its reach).
+// The key is the tool's identification variable, otherwise named to be filled in.
 func UndeclaredRemedy(tool string, tools []contract.Tool) string {
 	short, key := tool, "<session key>"
 	if short == "" {
@@ -110,7 +106,6 @@ func UndeclaredRemedy(tool string, tools []contract.Tool) string {
 		`in ~/.odea/logs/odea.log ("hook ignored: …")`
 }
 
-// NoSession: what to do, without a recognized session.
 const NoSession = "odea -s <code> <command> (the code of your session is at the head of its " +
 	"welcome sheet); without an Odea session, nothing to do"
 
@@ -147,7 +142,6 @@ func toolVariable(tool string, tools []contract.Tool, indices map[string]string)
 	return ""
 }
 
-// SessionEntry represents an open session returned by the Odea connector API.
 type SessionEntry struct {
 	SessionID  int64  `json:"session_id"`
 	Code       string `json:"code"`
@@ -159,8 +153,6 @@ type SessionEntry struct {
 	HasPID     bool   `json:"-"`
 }
 
-// SessionEntryFromAPIV3 converts a canonical apiv3.Session into a local
-// SessionEntry.
 func SessionEntryFromAPIV3(sess apiv3.Session) SessionEntry {
 	out := SessionEntry{
 		SessionID: sess.SessionID,
@@ -277,12 +269,9 @@ func (s SessionEntry) ident(source, detail string, link CallerLink, notes []stri
 	}
 }
 
-// Pick follows `choisir` (pure): ancestry is authoritative; otherwise
-// `-s`, the tool's key, then ODEA_SESSION_ID and ODEA_SESSION_CODE;
-// otherwise refusal. `explicit`: "" for None. `tools`: for the variables
-// specific to each tool (contract.IdentificationHints —
-// CLAUDE_CODE_SESSION_ID, ZCODE_SESSION_ID…), tried in registry order,
-// between `-s` and ODEA_SESSION_ID/CODE.
+// Pick follows `choisir` (pure): ancestry is authoritative; otherwise `-s`, the
+// tool's identification variables (contract.IdentificationHints, in registry
+// order), then ODEA_SESSION_ID and ODEA_SESSION_CODE; otherwise refusal.
 func Pick(asc []int, process map[int][2]string, sessions []SessionEntry,
 	tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
 	found, detail, link, ok, err := pickByAncestry(asc, process, sessions, tools, indices)
@@ -339,12 +328,9 @@ func pickByGateProcess(pid int, tool, key string, opened []SessionEntry,
 	tools []contract.Tool, indices map[string]string) (SessionEntry, string, CallerLink, bool, error) {
 	multi := multiSessionTool(tool, tools)
 	link := LinkProcess
-	// A multi-session process (zcode app-server) sets the exact
-	// session key in the environment of each child shell
-	// (ZCODE_SESSION_ID). When it is present, it prevails over the
-	// key guessed by the shared engine (this prevents a sister
-	// session in an autonomous wake-up, or an internal sub-agent,
-	// from borrowing an identity).
+	// The zcode app-server sets the exact key in each child shell (ZCODE_SESSION_ID):
+	// it prevails over the key guessed by the shared engine, so that a sister or an
+	// internal sub-agent cannot borrow an identity.
 	if multi {
 		link = LinkDesignation
 		if v := toolVariable(tool, tools, indices); v != "" {
@@ -435,16 +421,9 @@ func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[stri
 // single family; WhatToDo stays "" for these refusals).
 type DeliveryRefusal = LocalRefusal
 
-// VerifyAncestry follows `verifier_ascendance`: does the signal come
-// from the session? For a session with a process, its PID is REQUIRED
-// (`aPID`) and must be in the ancestry of the socket peer (`peerPID`, 0:
-// unknown); otherwise any local process of the user could hand over a
-// session that is not its own. There is no "without pid" path.
-//
-// ZCode is no longer exempt: its hook shim passes the PID of the ZCode
-// process of its ancestry (`zcode-cli`, or the `zcode.cjs` CLI), checked
-// here as for Claude Code. A ZCode process carries several sessions: the PID
-// bounds the process, the key designates the session.
+// VerifyAncestry follows `verifier_ascendance`: for a session with a process, the
+// PID is required and must be in the socket peer's ancestry, so that no other local
+// process hands over a session that is not its own (ZCode: the PID bounds the process).
 func VerifyAncestry(tool string, pid int, aPID bool, peerPID int, m contract.Machine) error {
 	if !aPID {
 		return &DeliveryRefusal{Code: "outside_session", Why: "the signal does not carry the session's " +

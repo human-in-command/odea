@@ -16,8 +16,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- threads --
-
 func legacyOpenReminders(raw json.RawMessage) []apiv3.ConductReminder {
 	rawRems := rawArrayObjects(raw, "reminders")
 	if len(rawRems) == 0 {

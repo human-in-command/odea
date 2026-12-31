@@ -31,7 +31,6 @@ import (
 	"time"
 )
 
-// The client's delays.
 const (
 	connectTimeout = 3 * time.Second
 	requestTimeout = 10 * time.Second
@@ -45,7 +44,6 @@ const (
 // ErrDaemonMissing: no connection to the daemon (socket absent, refusal, cut).
 var ErrDaemonMissing = errors.New("Codex daemon unreachable")
 
-// DaemonSocket: the daemon's control socket for `codexHome`.
 func DaemonSocket(codexHome string) string {
 	return filepath.Join(codexHome, "app-server-control", "app-server-control.sock")
 }
@@ -55,7 +53,7 @@ type threadState struct {
 	since  time.Time
 }
 
-// Daemon: the client. Zero value: unusable, build it with NewDaemon.
+// Zero value is unusable: build the client with NewDaemon.
 type Daemon struct {
 	socket  string
 	compose func() (net.Conn, error)
@@ -111,7 +109,6 @@ func (d *Daemon) say(m string) {
 	}
 }
 
-// Start: starts the connection loop (once).
 func (d *Daemon) Start() {
 	d.mu.Lock()
 	if d.started {
@@ -123,7 +120,6 @@ func (d *Daemon) Start() {
 	go d.loop()
 }
 
-// Stop: cuts the connection and the loop.
 func (d *Daemon) Stop() {
 	d.mu.Lock()
 	select {
@@ -233,7 +229,6 @@ func (d *Daemon) connect() (*wsConn, error) {
 	return c, nil
 }
 
-// initialize: initialize + initialized, then the probe of the methods.
 func (d *Daemon) initialize(c *wsConn) error {
 	params := struct {
 		ClientInfo struct {
@@ -287,7 +282,6 @@ func (d *Daemon) initialize(c *wsConn) error {
 	return nil
 }
 
-// read: dispatches messages until the cut.
 func (d *Daemon) read(c *wsConn) {
 	for {
 		raw, err := c.Read()
@@ -388,7 +382,6 @@ func (d *Daemon) notifyOn(c *wsConn, method string, params any) error {
 	return c.Send(b)
 }
 
-// callOn: a request on `c`, its response (result) or its error.
 func (d *Daemon) callOn(c *wsConn, method string, params any, timeout time.Duration) (json.RawMessage, error) {
 	d.mu.Lock()
 	d.next++
@@ -423,7 +416,6 @@ func (d *Daemon) callOn(c *wsConn, method string, params any, timeout time.Durat
 	}
 }
 
-// Do: a request to the ready daemon.
 func (d *Daemon) Do(method string, params any, timeout time.Duration) (json.RawMessage, error) {
 	d.mu.Lock()
 	c, ready := d.conn, d.ready
@@ -442,7 +434,6 @@ func (d *Daemon) State() (bool, bool, string) {
 	return d.ready, d.complete, d.reason
 }
 
-// KnownStatus: the cached status, without a request.
 func (d *Daemon) KnownStatus(thread string) (ThreadStatus, time.Time, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -469,7 +460,7 @@ func (d *Daemon) Status(thread string) (ThreadStatus, time.Time, error) {
 	return e.status, e.since, nil
 }
 
-// ReadThread: thread/read (without the turns).
+// Reads with thread/read, without the turns.
 func (d *Daemon) ReadThread(thread string) (*Thread, error) {
 	r, err := d.Do(ReadMethod, struct {
 		ThreadID string `json:"threadId"`

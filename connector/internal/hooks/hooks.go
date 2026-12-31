@@ -19,7 +19,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// Hook: a wanted entry.
 type Hook struct {
 	Event   string
 	Matcher string // "": none
@@ -29,7 +28,6 @@ type Hook struct {
 
 var reOurs = regexp.MustCompile(`(?:\.odea[/\\]bin[/\\]odea|\.agora[/\\]bin[/\\]agora)(\.exe)?['"]? (cale|shim) `)
 
-// IsOurs: does the command call the Go binary's hook shim?
 func IsOurs(cmd string) bool { return reOurs.MatchString(cmd) }
 
 var reShellSafe = regexp.MustCompile(`^[A-Za-z0-9/._+:@%=-]+$`)
@@ -241,7 +239,7 @@ func mergeHookEntry(hv *Node, g *Object, v *Hook, evt string, alone bool, place 
 		setGroupMatcher(g, v.Matcher)
 	}
 	n := build(*v)
-	for _, k := range h.Keys() { // our extra settings (async…) kept
+	for _, k := range h.Keys() {
 		if !n.Has(k) && k != "timeout" {
 			val, _ := h.Get(k)
 			n.Set(k, val)
@@ -315,7 +313,6 @@ func SubObject(r *Object, key string, create bool, init func(*Object)) (*Object,
 	return o, nil
 }
 
-// ErrUnreadable: a settings file that is not a JSON object.
 var ErrUnreadable = errors.New("unreadable settings")
 
 func readSettings(path string) (*Object, bool, error) {

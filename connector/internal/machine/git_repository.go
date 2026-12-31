@@ -48,7 +48,6 @@ func WorkRoot(cwd string) string {
 	return workRoot(cwd, 5*time.Second)
 }
 
-// workRoot: WorkRoot, with an explicit timeout (gitRoot).
 func workRoot(cwd string, timeout time.Duration) string {
 	cmd, end := CommandWithTimeout(timeout, "git", "-C", cwd, "rev-parse", "--show-toplevel")
 	defer end()
@@ -70,7 +69,6 @@ func WorktreeOf(folder string) string {
 	return worktreeOf(folder, 5*time.Second)
 }
 
-// worktreeOf: WorktreeOf, with an explicit timeout (gitRoot).
 func worktreeOf(folder string, timeout time.Duration) string {
 	if info, err := os.Lstat(filepath.Join(folder, ".git")); err != nil || !info.Mode().IsRegular() {
 		return ""

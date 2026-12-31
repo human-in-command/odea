@@ -81,10 +81,8 @@ func (c *Command) ShortSynopsis() string {
 	return strings.Join(parts, " ")
 }
 
-// WhoLabel opens the `qui` line of `odea help <command>`.
 const WhoLabel = "Who can use it: "
 
-// GettingStarted and TopicsLabel head the two lists of the general help.
 const (
 	GettingStarted = "Getting started:"
 	TopicsLabel    = "Topics:"
@@ -173,14 +171,10 @@ func (g *Grammar) Help(name string) (string, error) {
 		}
 		return strings.Join(lines, "\n") + "\n", nil
 	}
-	// The list opens with the main commands, in short form, like the welcome
-	// sheet; each appears again, complete, in its family.
 	lines := []string{GettingStarted}
 	for _, c := range g.MainCommands() {
 		lines = append(lines, "  "+c.ShortSynopsis()+" — "+c.Summary)
 	}
-	// The help topics, under the main commands (findable without reading the
-	// whole list).
 	if len(g.Topics) > 0 {
 		lines = append(lines, TopicsLabel)
 		for _, su := range g.Topics {
@@ -200,8 +194,6 @@ func (g *Grammar) Help(name string) (string, error) {
 	return strings.Join(lines, "\n") + "\n", nil
 }
 
-// topic: the help topic of this name, under its English or its French name,
-// otherwise nil.
 func (g *Grammar) topic(name string) *Topic {
 	for i := range g.Topics {
 		if name != "" && (g.Topics[i].Name == name || g.Topics[i].French == name) {

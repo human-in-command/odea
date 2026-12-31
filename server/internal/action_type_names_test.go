@@ -19,8 +19,6 @@ var (
 	writtenTypeFilterRe = regexp.MustCompile(`(?i)\btype\s*(=|<>|!=|(NOT\s+)?IN\s*\()\s*'`)
 )
 
-// writesActionType reports whether a query names an action type in its text
-// instead of receiving it as a parameter.
 func writesActionType(query string) bool {
 	for _, typ := range domain.AllActionTypes() {
 		if strings.Contains(query, "'"+typ+"'") {

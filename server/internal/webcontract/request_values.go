@@ -7,8 +7,6 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-// value is the schema of a property's value with its constraints, null aside,
-// and whether the type itself declares that null is accepted.
 func (b *requestBuilder) value(field string, t types.Type, tag requestTag) (*yaml.Node, bool) {
 	var node *yaml.Node
 	nullable := false
@@ -21,8 +19,6 @@ func (b *requestBuilder) value(field string, t types.Type, tag requestTag) (*yam
 	return node, nullable
 }
 
-// expression is the schema a `type=` or `items=` word spells: alternatives of
-// "string", "integer", "number", "boolean", "object", "any" or "@GoType".
 func (b *requestBuilder) expression(field, expr string) *yaml.Node {
 	var branches []*yaml.Node
 	for _, part := range strings.Split(expr, "|") {
@@ -51,7 +47,6 @@ func (b *requestBuilder) expression(field, expr string) *yaml.Node {
 	return mappingNode("anyOf", sequenceNode(branches...))
 }
 
-// lookupType finds a type by name in the packages under the one being read.
 func (b *requestBuilder) lookupType(name string) *types.TypeName {
 	subs, err := b.pkg.subpackages()
 	if err != nil {
@@ -96,8 +91,6 @@ func (b *requestBuilder) typeValue(field string, t types.Type, tag requestTag) (
 	return b.fail("%s: say what %s accepts with type=", field, t), false
 }
 
-// namedValue describes the named types that are not their underlying type: the
-// ones that decode themselves, closed lists and structs.
 func (b *requestBuilder) namedValue(field string, named *types.Named) (*yaml.Node, bool, bool) {
 	if pkg := named.Obj().Pkg(); pkg != nil {
 		switch pkg.Path() + "." + named.Obj().Name() {
@@ -126,7 +119,6 @@ func (b *requestBuilder) namedValue(field string, named *types.Named) (*yaml.Nod
 	}
 	switch u := named.Underlying().(type) {
 	case *types.Struct:
-		// A body written in place holds what it nests in place too.
 		if b.inline {
 			return b.object(u, b.marker(u)), false, true
 		}
@@ -160,13 +152,11 @@ func (b *requestBuilder) basicValue(field string, x *types.Basic) *yaml.Node {
 	return b.fail("%s: no JSON encoding for %s", field, x)
 }
 
-// elements is items, its gaps named as those of an element.
 func (b *requestBuilder) elements(mark, field string, elem types.Type, tag requestTag) (node *yaml.Node) {
 	b.within(mark, func() { node = b.items(field, elem, tag) })
 	return node
 }
 
-// items is the schema of an element of a list or a map.
 func (b *requestBuilder) items(field string, elem types.Type, tag requestTag) *yaml.Node {
 	var node *yaml.Node
 	nullable := false
@@ -195,7 +185,6 @@ func (b *requestBuilder) items(field string, elem types.Type, tag requestTag) *y
 	return node
 }
 
-// boundWords names max and min after the kind of value they limit.
 var boundWords = map[string][2]string{
 	"string": {"maxLength", "minLength"}, "integer": {"maximum", "minimum"}, "number": {"maximum", "minimum"},
 	"array": {"maxItems", "minItems"}, "object": {"maxProperties", "minProperties"},

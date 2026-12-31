@@ -59,7 +59,7 @@ func TestStepsAreCountedWhileTheTurnRuns(t *testing.T) {
 	if c.Tokens == nil || c.Tokens.Requests != 1 || c.Tokens.Input != 10 || c.Tokens.Turns != 1 {
 		t.Fatalf("one step mid-turn: %+v", c.Tokens)
 	}
-	a.countProgress(c, ev) // nothing new: nothing added
+	a.countProgress(c, ev)
 	appendTo(t, out, stepUsage)
 	a.countProgress(c, ev)
 	if c.Tokens.Requests != 2 || c.Tokens.Turns != 1 {

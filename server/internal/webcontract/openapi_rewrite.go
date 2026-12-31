@@ -10,11 +10,6 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-// RewriteOpenAPI updates the 2xx response schemas and missing Go routes of an
-// OpenAPI 3.1 document from pkg's Go routes and response types, leaving
-// summaries, descriptions, parameters, non-2xx responses, untypable routes, and
-// custom x-* extensions intact. In the repository, the request bodies are
-// rewritten from the types their handlers decode.
 func RewriteOpenAPI(pkg *Package, prefix string, raw []byte) ([]byte, error) {
 	// The repository scope lists routes of the repository: another tree, such as
 	// a test fixture, has none of them.
@@ -101,10 +96,6 @@ func buildRouteNodes(routes []Route, builder *openAPISchemaBuilder) []builtRoute
 	return out
 }
 
-// applyRoutes updates existing operations in place and inserts missing Go routes
-// next to their longest-prefix neighbors without re-sorting existing paths.
-// It returns the set of normalized operation keys whose 2xx responses were
-// written from Go types.
 func applyRoutes(pathsNode *yaml.Node, routes []Route, built []builtRoute) (map[string]bool, error) {
 	existingOps, pathNodes, opIDs, neighborSecs := indexExistingPaths(pathsNode)
 	overwritten := map[string]bool{}
@@ -268,15 +259,11 @@ func buildNewOperation(br builtRoute, samePathItem *yaml.Node, neighborSecs []ro
 	return mappingNode(pairs...), nil
 }
 
-// refusalResponseNode is the 4XX block every route carries: a domain or
-// validation refusal in the ErrorResponse shape.
 func refusalResponseNode() *yaml.Node {
 	return responseObjectNode("Domain or validation refusal",
 		mappingNode("$ref", strNode("#/components/schemas/ErrorResponse")))
 }
 
-// refusesNeverInJSON lists the routes whose handler serves a static asset and
-// never answers a refusal in JSON.
 func refusesNeverInJSON(path string) bool {
 	return path == "/api/v3/ui/sw.js"
 }
@@ -397,9 +384,6 @@ func insertOperationInMethodOrder(pathItem *yaml.Node, method string, op *yaml.N
 	insertMappingPairAt(pathItem, insertAt, strNode(method), op)
 }
 
-// insertPathNearNeighbors inserts newPath in pathsNode right inside the
-// existing block sharing the longest common segment prefix, ordered alphabetically
-// within that block.
 func insertPathNearNeighbors(pathsNode *yaml.Node, newPath string, item *yaml.Node) {
 	bestDepth := -1
 	for i := 0; i+1 < len(pathsNode.Content); i += 2 {

@@ -98,7 +98,6 @@ func TestNonV1SkillNotProposed(t *testing.T) {
 			t.Errorf("%s : jamais proposé : %+v", name, l)
 		}
 	}
-	// No skill at all: nothing.
 	if a := DetectLegacyInstall(skillEnv(t.TempDir())); len(a.Items) != 0 || len(a.Notes) != 0 {
 		t.Errorf("poste propre : %+v", a)
 	}
@@ -123,7 +122,6 @@ func TestSkillSymlinkNotFollowed(t *testing.T) {
 	if !strings.Contains(strings.Join(a.Notes, "\n"), "symlink") {
 		t.Errorf("note attendue : %v", a.Notes)
 	}
-	// A SKILL.md that is a link: not read, not proposed.
 	h2 := t.TempDir()
 	if err := os.MkdirAll(skillDir(h2), 0o700); err != nil {
 		t.Fatal(err)
@@ -196,8 +194,6 @@ func TestSkillAppearedFileKept(t *testing.T) {
 	}
 }
 
-// -- the minimal skill ----------------------------------------------------
-
 func TestMinimalSkillContents(t *testing.T) {
 	s := MinimalSkill("http://host.local:7820/")
 	for _, expected := range []string{"name: agora", "GET http://host.local:7820/api/v3/capabilities.md", "agora help", MinimalSkillMark} {
@@ -245,7 +241,6 @@ func TestFormerMinimalSkillStillRemoved(t *testing.T) {
 			}
 		}
 	}
-	// Modified since it was set: kept.
 	for _, modified := range []string{
 		strings.Replace(former, "# Agora", "# Agora, avec mes notes", 1),
 		strings.Replace(MinimalSkill("http://a:7820"), "# Agora", "# Agora, my notes", 1),
@@ -302,7 +297,6 @@ func TestRemoveMinimalSkill(t *testing.T) {
 	if _, err := os.Lstat(d); !os.IsNotExist(err) {
 		t.Error("le dossier du skill minimal part")
 	}
-	// Not ours (v1, the user's, ours modified): never touched.
 	modified := MinimalSkill("http://a:7820") + "\nMa note.\n"
 	for name, contents := range map[string]string{"v1": v1Skill, "utilisateur": "# à moi\n", "modifié": modified} {
 		h := t.TempDir()
@@ -319,7 +313,6 @@ func TestRemoveMinimalSkill(t *testing.T) {
 			t.Errorf("%s : jamais touché", name)
 		}
 	}
-	// A user's file next to ours: only SKILL.md leaves.
 	h = t.TempDir()
 	d = skillDir(h)
 	write(t, filepath.Join(d, "SKILL.md"), MinimalSkill("http://a:7820"))
@@ -330,7 +323,6 @@ func TestRemoveMinimalSkill(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(d, "notes.md")); err != nil || string(b) != "à moi" {
 		t.Error("le fichier voisin reste")
 	}
-	// A symbolic link: never followed.
 	h = t.TempDir()
 	elsewhere := filepath.Join(h, "ailleurs")
 	write(t, filepath.Join(elsewhere, "SKILL.md"), MinimalSkill("http://a:7820"))
@@ -347,8 +339,6 @@ func TestRemoveMinimalSkill(t *testing.T) {
 		t.Error("rien n'est retiré à travers un lien")
 	}
 }
-
-// -- legacy skills across tools -------------------------------------------
 
 // v1SkillIdentity: Cursor's old v1 `agora` skill (139 lines on a
 // Windows machine): the identity in the body of the message.
@@ -468,7 +458,6 @@ func TestLegacyV2SkillProposed(t *testing.T) {
 	if V1Skill(realisticV2Skill) || V1Skill(oldV2Skill) {
 		t.Error("SkillV1 garde sa règle stricte")
 	}
-	// Minimal skill is never proposed.
 	h2 := t.TempDir()
 	write(t, filepath.Join(folderOf(h2, ".cursor", "agora"), "SKILL.md"), MinimalSkill("http://a:7820"))
 	if a2 := DetectLegacyInstall(skillsEnv(h2, LegacySkills(h2)...)); len(skillItems(a2)) != 0 || len(a2.Notes) != 0 {
@@ -540,7 +529,6 @@ curl -s -H "X-Odea-Token: $(cat ~/.config/agora/token)" "$AGORA_URL/v2/threads?p
 func TestNomadSkillProposed(t *testing.T) {
 	h := t.TempDir()
 	write(t, filepath.Join(folderOf(h, ".claude", "agora"), "SKILL.md"), nomadSkill)
-	// A user's skill without a pattern, even named `agora`: never proposed.
 	write(t, filepath.Join(folderOf(h, ".cursor", "agora"), "SKILL.md"), "# mon skill agora à moi\nagora aide\n")
 	a := DetectLegacyInstall(skillsEnv(h, allSkills(h)...))
 	l := skillItems(a)

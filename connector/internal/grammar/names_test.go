@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// sample is a valid value of an argument or option, in its English or French
-// form.
 func sample(typ string, choices []string) string {
 	switch typ {
 	case TypeInt:
@@ -18,8 +16,6 @@ func sample(typ string, choices []string) string {
 	return "x"
 }
 
-// call builds a complete call of a command, with every option, in English or in
-// French.
 func call(c *Command, french bool) []string {
 	name := c.Name
 	if french {
@@ -46,8 +42,6 @@ func call(c *Command, french bool) []string {
 	return argv
 }
 
-// Every command and option works under its English name, its French name stays
-// accepted with the same result, and only the French call is counted.
 func TestEveryEnglishNameAndFrenchAlias(t *testing.T) {
 	g := testGrammar(t)
 	for i := range g.Commands {
@@ -68,7 +62,6 @@ func TestEveryEnglishNameAndFrenchAlias(t *testing.T) {
 		if english.Command != c.Name || french.Command != c.Name || !reflect.DeepEqual(english.Args, french.Args) {
 			t.Errorf("%s: %s %v / %s %v", c.Name, english.Command, english.Args, french.Command, french.Args)
 		}
-		// A word is French only when its English form differs.
 		differs := c.French != c.Name
 		for _, a := range c.Args {
 			differs = differs || (a.Type == TypeChoice && a.Choices[0] != a.FrenchChoices[0])
@@ -83,7 +76,6 @@ func TestEveryEnglishNameAndFrenchAlias(t *testing.T) {
 		if differs != (len(french.French) > 0) {
 			t.Errorf("%s: French words %v", c.Name, french.French)
 		}
-		// The service accepts what the command sends.
 		rawArgs, err := json.Marshal(english.Args)
 		if err != nil {
 			t.Fatalf("%s: marshal args: %v", c.Name, err)
@@ -149,7 +141,6 @@ func TestEnglishCommandNames(t *testing.T) {
 	if err != nil || !r.Args.Bool("all") {
 		t.Errorf("requests: %+v %v", r, err)
 	}
-	// Old French values, including the ones that already had an alias.
 	for _, value := range []string{"done", "fini", "fait"} {
 		r, err = g.Parse([]string{"status", "12", value})
 		if err != nil || r.Args.String("state") != "done" || (len(r.French) == 0) != (value == "done") {
