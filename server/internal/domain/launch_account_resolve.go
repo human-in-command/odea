@@ -109,6 +109,9 @@ func selectLaunchCandidate(
 	}
 	if in.PreferredAccountID == nil || *in.PreferredAccountID <= 0 {
 		autoPickable := filterAutoPickableCandidates(active)
+		if ref := firstUnusableKey(active); len(autoPickable) == 0 && ref != nil {
+			return LaunchAccountResult{Suspended: ref}
+		}
 		if len(autoPickable) == 0 {
 			return LaunchAccountResult{
 				OutOfCatalog: ExplicitAccountRequiredRefusal(in.Installation.MachineName, in.Installation.Tool, modelID),
@@ -129,7 +132,7 @@ func selectLaunchCandidate(
 func filterAutoPickableCandidates(candidates []accountCandidate) []accountCandidate {
 	out := make([]accountCandidate, 0, len(candidates))
 	for _, c := range candidates {
-		if IsAutoPickableAccount(c.acc) {
+		if IsAutoPickableAccount(c.acc) && !KeyUnusable(c.acc) {
 			out = append(out, c)
 		}
 	}

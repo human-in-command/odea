@@ -35,8 +35,8 @@ func (s briefStores) BuildSessionThreadInventory(context.Context, int64, int64, 
 	}}, s.err("threads")
 }
 
-func (s briefStores) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
-	return []domain.HandoffLaunchedSession{{ActionID: 5, Role: "Reviewer"}}, s.err("launched")
+func (s briefStores) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, int, error) {
+	return []domain.HandoffLaunchedSession{{ActionID: 5, Role: "Reviewer"}}, 0, s.err("launched")
 }
 
 func (s briefStores) ResolveHandoffOriginalContext(context.Context, int64) (string, string, error) {
@@ -120,10 +120,10 @@ func (f fakeLaunchedInventory) BuildSessionThreadInventory(context.Context, int6
 	return nil, nil
 }
 
-func (f fakeLaunchedInventory) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
+func (f fakeLaunchedInventory) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, int, error) {
 	out := make([]domain.HandoffLaunchedSession, len(f.launched))
 	copy(out, f.launched)
-	return out, nil
+	return out, 0, nil
 }
 
 type fakePresenceStore struct {

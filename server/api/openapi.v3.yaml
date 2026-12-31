@@ -38201,6 +38201,7 @@ components:
           enum:
             - busy
             - full
+            - key_unusable
             - nearly_full
             - offline
             - paused
@@ -55998,6 +55999,7 @@ components:
           enum:
             - busy
             - full
+            - key_unusable
             - nearly_full
             - offline
             - paused

@@ -585,22 +585,36 @@ func TestTruncateBreadcrumbLineMultiByteBoundaries(t *testing.T) {
 
 func TestHandoffLineLaunchedLiveDetails(t *testing.T) {
 	legacy := []HandoffLaunchedSession{{ActionID: 77, Role: "sub-worker"}}
-	got := HandoffLineLaunched(legacy)
+	got := HandoffLineLaunched(legacy, 0)
 	if !strings.HasSuffix(got, `#77 "sub-worker".`) {
 		t.Fatalf("legacy launched line must stay unchanged: %q", got)
 	}
 
 	tid := int64(4885)
 	full := []HandoffLaunchedSession{{ActionID: 12726, Role: "Worker", Code: "abcde", State: "working", PrimaryThreadID: &tid}}
-	got = HandoffLineLaunched(full)
+	got = HandoffLineLaunched(full, 0)
 	if !strings.Contains(got, `#12726 "Worker" (abcde, working, #4885)`) {
 		t.Fatalf("enriched launched line wrong: %q", got)
 	}
 
 	partial := []HandoffLaunchedSession{{ActionID: 42, Role: "Worker", Code: "abcde", State: "idle"}}
-	got = HandoffLineLaunched(partial)
+	got = HandoffLineLaunched(partial, 0)
 	if !strings.Contains(got, `#42 "Worker" (abcde, idle)`) {
 		t.Fatalf("partial launched line wrong: %q", got)
+	}
+}
+
+func TestHandoffLineLaunchedCountsTheSessionsLeftOut(t *testing.T) {
+	var launched []HandoffLaunchedSession
+	for id := int64(1); id <= HandoffLaunchedListMax; id++ {
+		launched = append(launched, HandoffLaunchedSession{ActionID: id, Role: "Worker"})
+	}
+	got := HandoffLineLaunched(launched, 5)
+	if !strings.HasSuffix(got, "… and 17 more.") {
+		t.Fatalf("the sessions not shown must be counted: %q", got)
+	}
+	if got := HandoffLineLaunched(launched[:3], 0); strings.Contains(got, "more") {
+		t.Fatalf("nothing left out, nothing to count: %q", got)
 	}
 }
 

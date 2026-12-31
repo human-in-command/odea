@@ -177,14 +177,7 @@ func listInventoryThreadSeeds(ctx context.Context, q Querier, crypto contentCryp
 func collectInventoryLineage(ctx context.Context, q Querier, sessionID int64) map[int64]bool {
 	lineage := map[int64]bool{sessionID: true}
 	lRows, lErr := q.Query(ctx, `
-		WITH RECURSIVE lin(sid, depth) AS (
-			SELECT id, 0 FROM sessions WHERE id = $1
-			UNION
-			SELECT s.relaunch_of, l.depth + 1
-			FROM lin l
-			JOIN sessions s ON s.id = l.sid
-			WHERE s.relaunch_of IS NOT NULL AND l.depth < 20
-		)
+		WITH RECURSIVE `+relaunchAncestorsCTE("lin", "SELECT $1::bigint")+`
 		SELECT sid FROM lin
 	`, sessionID)
 	if lErr != nil {

@@ -124,6 +124,7 @@ const EXCLUDED_META = {
   disabled: { badge: 'levels.badge_disabled', detail: 'levels.why_detail_disabled', tone: 'muted' },
   out_of_catalog: { badge: 'levels.badge_catalog', detail: 'levels.why_detail_catalog', tone: 'muted' },
   suspended: { badge: 'levels.badge_suspended', detail: 'levels.why_detail_suspended', tone: 'muted' },
+  key_unusable: { badge: 'levels.badge_key', detail: 'levels.why_detail_key', tone: 'bad' },
 };
 
 function normTier(raw: unknown): string {

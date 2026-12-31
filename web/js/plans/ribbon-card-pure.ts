@@ -113,6 +113,8 @@ export function ribbonCardModel(item: RibbonEntry|null|undefined, nowMs: number 
   let whenText = null;
   if (verdict.reason === 'suspended') {
     state = 'suspended'; tone = 'stale'; stateText = tp('forfaits.suspended_tag');
+  } else if (verdict.reason === 'key_unusable') {
+    state = 'key_unusable'; tone = 'stale'; stateText = tp('forfaits.key_unusable_tag');
   } else if (verdict.reason === 'unconnected') {
     state = 'unconnected'; tone = 'stale'; stateText = tp('forfaits.unconnected_tag');
   } else if (verdict.reason === 'tool_unconfirmed') {

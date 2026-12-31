@@ -170,8 +170,8 @@ func (r *handoffHTTPStubOrchRepo) BuildSessionThreadInventory(context.Context, i
 	return nil, nil
 }
 
-func (r *handoffHTTPStubOrchRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
-	return nil, nil
+func (r *handoffHTTPStubOrchRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, int, error) {
+	return nil, 0, nil
 }
 
 func (r *handoffHTTPStubOrchRepo) TakesPartInTeamThread(context.Context, int64) (bool, error) {

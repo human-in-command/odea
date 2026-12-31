@@ -146,7 +146,7 @@ func TestHandoffContextEnrichmentPG17(t *testing.T) {
 		}
 	}
 
-	launched, err := orchRepo.ListAliveSpawnedSessions(ctx, parentID)
+	launched, _, err := orchRepo.ListAliveSpawnedSessions(ctx, parentID)
 	if err != nil {
 		t.Fatalf("ListAliveSpawnedSessions: %v", err)
 	}

@@ -316,6 +316,7 @@ type Arbiter struct {
 	// Decision maps below are keyed by SubscriptionKey (#2323).
 	ManualOnly       map[string]bool
 	Suspended        map[string]bool
+	UnusableKey      map[string]bool
 	Unknown          map[string]bool
 	Supervised       map[string]bool
 	ZDROnly          bool

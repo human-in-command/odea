@@ -4,6 +4,7 @@ type AvailabilityReason string
 
 const (
 	AvailabilitySuspended       AvailabilityReason = "suspended"
+	AvailabilityKeyUnusable     AvailabilityReason = "key_unusable"
 	AvailabilityOffline         AvailabilityReason = "offline"
 	AvailabilityBusy            AvailabilityReason = "busy"
 	AvailabilityUnconnected     AvailabilityReason = "unconnected"
@@ -20,6 +21,6 @@ func (r AvailabilityReason) Available() bool {
 }
 
 func (r AvailabilityReason) Excluded() bool {
-	return r == AvailabilitySuspended || r == AvailabilityOffline || r == AvailabilityUnconnected ||
+	return r == AvailabilitySuspended || r == AvailabilityKeyUnusable || r == AvailabilityOffline || r == AvailabilityUnconnected ||
 		r == AvailabilityToolUnconfirmed
 }

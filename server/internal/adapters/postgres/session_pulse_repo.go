@@ -377,14 +377,7 @@ const pulseOpenSessionsOrder = `
 
 func pulseSessionAncestorsQuery() string {
 	return `
-		WITH RECURSIVE anc(sid, depth) AS (
-			SELECT id, 0 FROM sessions WHERE id = ANY($1::bigint[])
-			UNION
-			SELECT s.relaunch_of, a.depth + 1
-			FROM anc a
-			JOIN sessions s ON s.id = a.sid
-			WHERE s.relaunch_of IS NOT NULL AND a.depth < 20
-		)
+		WITH RECURSIVE ` + relaunchAncestorsCTE("anc", "SELECT id FROM sessions WHERE id = ANY($1::bigint[])") + `
 		SELECT DISTINCT s.id, s.code, s.agent_id, ag.name, ag.agent_type,
 		       m.name AS machine_name,
 		       COALESCE(m.owner_user_id, 0),

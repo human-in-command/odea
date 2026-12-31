@@ -118,6 +118,7 @@ const EXCLUSION_TIP_KEY: Record<string, string> = {
   suspended: 'forfaits.suspended_tag',
   unconnected: 'forfaits.unconnected_tag',
   offline: 'abonnements.local_offline',
+  key_unusable: 'forfaits.key_unusable_tag',
   tool_unconfirmed: 'forfaits.tool_unconfirmed_tag',
 };
 

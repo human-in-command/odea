@@ -235,8 +235,8 @@ func (r *stubWorkerRepo) BuildSessionThreadInventory(context.Context, int64, int
 	return nil, nil
 }
 
-func (r *stubWorkerRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
-	return nil, nil
+func (r *stubWorkerRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, int, error) {
+	return nil, 0, nil
 }
 
 func (r *stubWorkerRepo) TakesPartInTeamThread(context.Context, int64) (bool, error) {
