@@ -30,6 +30,7 @@ export type ForYouCallbacks = {
   refreshForYou: typeof import('./for-you.ts').refreshForYou;
   ptWithdrawnHere: (rid: number, doneKey?: number | string, settlement?: QuestionSettlement | null) => void;
   forgetCard: (rid: number) => void;
+  applyBadge: (count: number) => void;
   ptUpdateOnPlace: () => void;
   redrawThreads: (force: boolean) => void;
   ptQuestion: typeof import('./for-you-questions.ts').ptQuestion;

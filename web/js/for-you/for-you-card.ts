@@ -13,6 +13,7 @@ import {
   PHONE, ptState, forYouCorner, doIcon, shortAge, authorSmall,
   doQuestionAuthor, questionAuthor, goalOf, threadBut,
 } from './for-you-shared.ts';
+import { createForYouGestures } from './for-you-gestures-pure.ts';
 import { sendLabel } from './for-you-send-pure.ts';
 import { armSwipe } from './for-you-swipe.ts';
 import { canSwipeRight } from './for-you-swipe-pure.ts';
@@ -298,21 +299,23 @@ function remindAction(q: Question, zone: HTMLElement) {
     } }, h('span', { class: 'pt-circle' }, doIcon('rappel')), h('span', { text: t('pt.remind_me') }));
   const menu = h('div', { class: 'pt-remind-menu', role: 'group', 'aria-label': t('pt.remind_me') },
     ...REMIND_DELAYS.map((d) => h('button', { class: 'btn', type: 'button', text: t(`pt.remind_${d}`),
-      onclick: async () => {
+      onclick: () => {
         err.textContent = '';
-        try {
-          await api('POST', '/api/v3/ui/remind', { request_id: q.request_id, delay: d });
-        } catch (e) {
-          const { status, message } = errorInfo(e);
-          if (status !== 401) err.textContent = message || t('pt.remind_failed');
-          return;
-        }
-        const rid = q.request_id;
-        const next = ptState.callbacks.followingRow?.(rid);
-        ptState.callbacks.forgetCard?.(rid);
-        if (next) ptState.callbacks.leaveFor(next);
-        else { ptState.callbacks.redrawOpen?.(zone); ptState.callbacks.showCurrent?.(); }
+        return later({ type: 'remind_pressed', rid: q.request_id, delay: d });
       } })));
+  const later = createForYouGestures(ptState, {
+    post: (path, body) => api('POST', path, body),
+    following: (rid) => ptState.callbacks.followingRow?.(rid) ?? null,
+    show: (effect) => {
+      if (effect.type === 'remind_error') {
+        const { status, message } = errorInfo(effect.refusal);
+        if (status !== 401) err.textContent = message || t('pt.remind_failed');
+      }
+      if (effect.type === 'badge') ptState.callbacks.applyBadge(effect.count);
+      if (effect.type === 'leave') ptState.callbacks.leaveFor(effect.next);
+      if (effect.type === 'redraw_pile') { ptState.callbacks.redrawOpen?.(zone); ptState.callbacks.showCurrent?.(); }
+    },
+  });
   wrap.append(main, menu, err);
   return wrap;
 }
