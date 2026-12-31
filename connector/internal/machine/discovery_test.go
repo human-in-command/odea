@@ -169,7 +169,7 @@ func mustDecodeConfig(t *testing.T, s string) *config.MachineConfig {
 }
 
 func TestExclusiveLock(t *testing.T) {
-	if runtime.GOOS != "linux" {
+	if runtime.GOOS == "windows" {
 		t.Skip()
 	}
 	m := LocalePath()

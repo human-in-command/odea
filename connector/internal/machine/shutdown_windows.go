@@ -11,4 +11,4 @@ func signalTarget(pid int) int { return pid }
 
 func signalProcess(int, bool) error { return nil }
 
-func zombie(int) bool { return false }
+func Zombie(int) bool { return false }

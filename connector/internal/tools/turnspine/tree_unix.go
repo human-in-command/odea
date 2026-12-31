@@ -152,7 +152,7 @@ func LeaderState(line string) string {
 func LeaderExited(pid int) bool {
 	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 	if err != nil {
-		return false
+		return machine.Zombie(pid)
 	}
 	return LeaderState(string(b)) == "Z"
 }

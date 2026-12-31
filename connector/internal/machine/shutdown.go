@@ -35,9 +35,7 @@ func (a Shutdown) String() string {
 
 // ShutdownSupported: can this system stop a process (Stop)? False on Windows
 // (clean refusal: no group nor SIGTERM, only a brutal TerminateProcess,
-// without the children). On macOS the signal is ported, but identity
-// (ProcessStart) is not yet: Stop returns ErrNotSupported there, through
-// the machine.
+// without the children).
 func ShutdownSupported() bool { return shutdownSupported }
 
 const step = 100 * time.Millisecond
@@ -70,7 +68,7 @@ func Stop(m contract.Machine, pid int, start string, timeout time.Duration) (Shu
 	if err != nil {
 		return ShutdownAlreadyDone, err
 	}
-	if d == "" || zombie(pid) {
+	if d == "" || Zombie(pid) {
 		return ShutdownAlreadyDone, nil
 	}
 	if d != start {
@@ -97,7 +95,7 @@ func Stop(m contract.Machine, pid int, start string, timeout time.Duration) (Shu
 // stillSame: process (pid, debut) is still alive (a zombie is finished).
 func stillSame(m contract.Machine, pid int, start string) bool {
 	d, err := m.ProcessStart(pid)
-	return err == nil && d != "" && d == start && !zombie(pid)
+	return err == nil && d != "" && d == start && !Zombie(pid)
 }
 
 // awaitExit: true as soon as (pid, debut) no longer lives, false at the
