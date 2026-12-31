@@ -301,7 +301,7 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 		if p, ok := o.(contract.GlobalMCPPolicy); ok {
 			p.WireAllowedGlobalMCPs(MachineAllowedGlobalMCPs(conf, c.choices))
 		}
-		if p, ok := o.(contract.ProjectCommandPolicy); ok {
+		if p, ok := o.(commandGated); ok {
 			p.WireCommandGate(c.ProjectCommandGate)
 		}
 		if p, ok := o.(contract.StoredLoginQuotaPolicy); ok {

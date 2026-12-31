@@ -91,14 +91,6 @@ func ObserveProjectCommands(known []ProjectCommandSet, seen ProjectCommandSet) (
 	return &seen, 0
 }
 
-type ProjectCommandDecision struct {
-	Folder      string
-	Fingerprint string
-	Approve     bool
-	DecidedBy   string
-	DecidedAt   time.Time
-}
-
 func DecideProjectCommands(known []ProjectCommandSet, decision ProjectCommandDecision) ([]ProjectCommandSet, *Refusal) {
 	project := ""
 	for _, set := range known {

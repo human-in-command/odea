@@ -7,8 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-type CommandGate func(folder string, commands []apiv3.ProjectCommand) error
-
 type ApprovedServers struct{ servers []Server }
 
 func Approve(folder string, servers []Server, gate CommandGate) (ApprovedServers, error) {

@@ -26,38 +26,38 @@ type projectCommandsDecidedJSON struct {
 	OK bool `json:"ok"`
 }
 
-func (h *Handler) handleReportProjectCommands(w http.ResponseWriter, r *http.Request) {
-	actor, ok := httpx.RequireConnectorMachine(w, r, h.deps.Logger)
+func (h *Handler) handleReportProjectCommands(writer http.ResponseWriter, request *http.Request) {
+	actor, ok := httpx.RequireConnectorMachine(writer, request, h.deps.Logger)
 	if !ok {
 		return
 	}
 	var report apiv3.ProjectCommandsReport
-	if err := httpx.DecodeJSON(w, r, &report, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	if err := httpx.DecodeJSON(writer, request, &report, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	verdicts, err := h.deps.Machines.ReportProjectCommands(r.Context(), actor, report, h.deps.Clock.Now())
+	verdicts, err := h.deps.Machines.ReportProjectCommands(request.Context(), actor, report, h.deps.Clock.Now())
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, apiv3.ProjectCommandsVerdicts{Verdicts: verdicts})
+	httpx.WriteJSON(writer, http.StatusOK, apiv3.ProjectCommandsVerdicts{Verdicts: verdicts})
 }
 
-func (h *Handler) handleListProjectCommands(w http.ResponseWriter, r *http.Request) {
-	actor, err := httpx.RequireUIOperator(r)
+func (h *Handler) handleListProjectCommands(writer http.ResponseWriter, request *http.Request) {
+	actor, err := httpx.RequireUIOperator(request)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	machineID, err := httpx.ParsePositiveID(r.PathValue("id"), "id")
+	machineID, err := httpx.ParsePositiveID(request.PathValue("id"), "id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	sets, err := h.deps.Machines.ListProjectCommands(r.Context(), actor, machineID)
+	sets, err := h.deps.Machines.ListProjectCommands(request.Context(), actor, machineID)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
 	out := projectCommandsJSON{Projects: []projectCommandSetJSON{}}
@@ -69,34 +69,34 @@ func (h *Handler) handleListProjectCommands(w http.ResponseWriter, r *http.Reque
 		}
 		out.Projects = append(out.Projects, row)
 	}
-	httpx.WriteJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(writer, http.StatusOK, out)
 }
 
-func (h *Handler) handleApproveProjectCommands(w http.ResponseWriter, r *http.Request) {
-	h.decideProjectCommands(w, r, true)
+func (h *Handler) handleApproveProjectCommands(writer http.ResponseWriter, request *http.Request) {
+	h.decideProjectCommands(writer, request, true)
 }
 
-func (h *Handler) handleWithdrawProjectCommands(w http.ResponseWriter, r *http.Request) {
-	h.decideProjectCommands(w, r, false)
+func (h *Handler) handleWithdrawProjectCommands(writer http.ResponseWriter, request *http.Request) {
+	h.decideProjectCommands(writer, request, false)
 }
 
-func (h *Handler) decideProjectCommands(w http.ResponseWriter, r *http.Request, approve bool) {
-	actor, err := httpx.RequireUIOperator(r)
+func (h *Handler) decideProjectCommands(writer http.ResponseWriter, request *http.Request, approve bool) {
+	actor, err := httpx.RequireUIOperator(request)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
 	var body projectCommandsDecisionBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	err = h.deps.Machines.DecideProjectCommands(r.Context(), actor, body.MachineID, domain.ProjectCommandDecision{
+	err = h.deps.Machines.DecideProjectCommands(request.Context(), actor, body.MachineID, domain.ProjectCommandDecision{
 		Folder: body.Folder, Fingerprint: body.Fingerprint, Approve: approve, DecidedAt: h.deps.Clock.Now().UTC(),
 	})
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, projectCommandsDecidedJSON{OK: true})
+	httpx.WriteJSON(writer, http.StatusOK, projectCommandsDecidedJSON{OK: true})
 }

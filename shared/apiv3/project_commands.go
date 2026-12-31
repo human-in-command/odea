@@ -33,31 +33,3 @@ func ProjectCommandsFingerprint(commands []ProjectCommand) string {
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }
-
-type ProjectCommandsEntry struct {
-	Project  string           `json:"project"`
-	Folder   string           `json:"folder"`
-	Commands []ProjectCommand `json:"commands"`
-}
-
-type ProjectCommandsReport struct {
-	Projects []ProjectCommandsEntry `json:"projects"`
-}
-
-type ProjectCommandState string
-
-const (
-	ProjectCommandsPending  ProjectCommandState = "pending"
-	ProjectCommandsChanged  ProjectCommandState = "changed"
-	ProjectCommandsApproved ProjectCommandState = "approved"
-)
-
-type ProjectCommandsVerdict struct {
-	Folder      string              `json:"folder"`
-	Fingerprint string              `json:"fingerprint"`
-	State       ProjectCommandState `json:"state"`
-}
-
-type ProjectCommandsVerdicts struct {
-	Verdicts []ProjectCommandsVerdict `json:"verdicts"`
-}

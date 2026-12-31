@@ -16,6 +16,10 @@ const (
 	maxReportedProjects  = 500
 )
 
+type commandGated interface {
+	WireCommandGate(gate mcpconf.CommandGate)
+}
+
 func (c *Connector) ProjectCommandGate(folder string, commands []apiv3.ProjectCommand) error {
 	entry := apiv3.ProjectCommandsEntry{Project: c.commandProject(folder), Folder: folder, Commands: commands}
 	verdicts, err := c.sendProjectCommands([]apiv3.ProjectCommandsEntry{entry})

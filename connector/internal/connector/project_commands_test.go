@@ -4,7 +4,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
-		"os"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -58,8 +58,8 @@ func TestProjectCommandGateRunsOnlyWhatTheServerApproved(t *testing.T) {
 		"server in a failure": {http.StatusInternalServerError, `{}`, false},
 	}
 	for name, tc := range cases {
-		c, _, _ := commandsConnector(t, tc.status, tc.body)
-		err := c.ProjectCommandGate(t.TempDir(), helperCommands())
+		connector, _, _ := commandsConnector(t, tc.status, tc.body)
+		err := connector.ProjectCommandGate(t.TempDir(), helperCommands())
 		if tc.allowed {
 			if err != nil {
 				t.Errorf("%s: %v", name, err)
@@ -76,8 +76,8 @@ func TestProjectCommandGateRunsOnlyWhatTheServerApproved(t *testing.T) {
 
 func TestDeclaredProjectCommandsStayOutOfTheJournal(t *testing.T) {
 	folder := machine.RealPath(t.TempDir())
-	c, journal, calls := commandsConnector(t, http.StatusInternalServerError, `{}`)
-	c.choices = Choices{"repositories": {folder: "confirmed"}}
+	connector, journal, calls := commandsConnector(t, http.StatusInternalServerError, `{}`)
+	connector.choices = Choices{"repositories": {folder: "confirmed"}}
 	file := filepath.Join(folder, ".mcp.json")
 	write := func(raw string) {
 		if err := os.WriteFile(file, []byte(raw), 0o600); err != nil {
@@ -85,12 +85,12 @@ func TestDeclaredProjectCommandsStayOutOfTheJournal(t *testing.T) {
 		}
 	}
 	write(`{"mcpServers":{"plain":{"type":"http","url":"https://one.example/mcp"}}}`)
-	c.declareProjectCommands()
+	connector.declareProjectCommands()
 	if *calls != 0 {
 		t.Fatalf("a file without helper made %d calls", *calls)
 	}
 	write(`{"mcpServers":{"tracker":{"type":"http","url":"https://one.example/mcp","headersHelper":"` + helperText + `"}}}`)
-	c.declareProjectCommands()
+	connector.declareProjectCommands()
 	if *calls != 1 || len(*journal) != 1 {
 		t.Fatalf("calls = %d, journal = %v", *calls, *journal)
 	}

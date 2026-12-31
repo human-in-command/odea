@@ -20,34 +20,34 @@ func TestUnapprovedHelperCommandsKeepTheCursorSessionWaiting(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repo, ".mcp.json"), []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	a := NewAgent(&fakeMachine{name: "linux"}, nil, nil)
-	a.cursorFolder = filepath.Join(home, ".cursor")
-	a.FileState = filepath.Join(home, "state.json")
-	a.Candidates = func() []string { return []string{bin} }
-	a.GitRoot = func(string) string { return repo }
-	a.WorkRoot = func(string) string { return repo }
-	a.Trust = func(string) bool { return true }
-	a.Checked = func(string) bool { return true }
-	a.Convs = map[string]*conversation{"cursor-1-1": {
+	agent := NewAgent(&fakeMachine{name: "linux"}, nil, nil)
+	agent.cursorFolder = filepath.Join(home, ".cursor")
+	agent.FileState = filepath.Join(home, "state.json")
+	agent.Candidates = func() []string { return []string{bin} }
+	agent.GitRoot = func(string) string { return repo }
+	agent.WorkRoot = func(string) string { return repo }
+	agent.Trust = func(string) bool { return true }
+	agent.Checked = func(string) bool { return true }
+	agent.Convs = map[string]*conversation{"cursor-1-1": {
 		Record:       turnspine.Record{Key: "cursor-1-1", Folder: repo, SID: 42},
 		Conversation: "621d925a-aec2-4cfe-89d7-0eb286c7fa16",
 	}}
 	ran := 0
-	a.mcpHelper = func(string, string) (map[string]string, error) {
+	agent.mcpHelper = func(string, string) (map[string]string, error) {
 		ran++
 		return map[string]string{"X-Key": "v"}, nil
 	}
-	a.WireCommandGate(func(string, []apiv3.ProjectCommand) error {
+	agent.WireCommandGate(func(string, []apiv3.ProjectCommand) error {
 		return contract.NewProjectCommandsRefusal("not approved")
 	})
 
 	batch := []turnspine.Entry{{ID: "m1", Text: "hi"}}
-	_, outcome, ok := a.prepareTurn("cursor-1-1", batch)
+	_, outcome, ok := agent.prepareTurn("cursor-1-1", batch)
 	if ok || outcome != turnspine.TurnFailed || ran != 0 {
 		t.Fatalf("ok=%v outcome=%d runs=%d", ok, outcome, ran)
 	}
-	a.WireCommandGate(allowCommands)
-	if _, outcome, ok := a.prepareTurn("cursor-1-1", batch); !ok || ran != 1 {
+	agent.WireCommandGate(allowCommands)
+	if _, outcome, ok := agent.prepareTurn("cursor-1-1", batch); !ok || ran != 1 {
 		t.Fatalf("approved commands run: outcome=%d runs=%d", outcome, ran)
 	}
 }
