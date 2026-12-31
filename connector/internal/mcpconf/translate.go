@@ -6,7 +6,6 @@ import (
 	"slices"
 )
 
-// ACPEntry is a typed ACP 1.0 `mcpServers` entry.
 type ACPEntry struct {
 	Type    string      `json:"type,omitempty"`
 	Name    string      `json:"name"`
@@ -17,11 +16,6 @@ type ACPEntry struct {
 	Env     []ACPHeader `json:"env,omitzero"`
 }
 
-// ToACP converts parsed project servers and resolved helper headers into the
-// typed ACP 1.0 `mcpServers` slice accepted by `agy acp` `session/new` and
-// `session/resume`. Returns a deterministic error if any server failed its
-// headersHelper, uses an unsupported transport (`sse`), or carries a hardcoded
-// secret in a stdio `env` block. Pure boundary adapter.
 func ToACP(servers []Server, resolved map[string]map[string]string, failures map[string]string) ([]ACPEntry, error) {
 	if len(failures) > 0 {
 		return nil, errors.New(FormatHelperFailures(failures))

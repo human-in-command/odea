@@ -9,7 +9,6 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// postedAsk runs ask and returns the JSON body the connector posted.
 func postedAsk(t *testing.T, a A) string {
 	t.Helper()
 	var posted []byte

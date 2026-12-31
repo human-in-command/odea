@@ -106,7 +106,6 @@ func (skeleton) ReliableHomeVariable() bool     { return true }
 func (skeleton) SystemErrorName(uintptr) string { return "" }
 func (skeleton) DetachedLaunchProven() bool     { return false }
 
-// ErrUnreadableStat: /proc/<pid>/stat malformed.
 var ErrUnreadableStat = errors.New("unreadable stat")
 
 // StatFields cuts a line of /proc/<pid>/stat. The name (field 2) is between

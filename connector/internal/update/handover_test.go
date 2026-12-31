@@ -15,13 +15,13 @@ func TestCompareVersions(t *testing.T) {
 		{"0.1.36", "0.1.39", -1},
 		{"0.1.39", "0.1.36", 1},
 		{"0.1.39", "0.1.39", 0},
-		{"0.1.9", "0.1.10", -1}, // numeric, not lexical
+		{"0.1.9", "0.1.10", -1},
 		{"0.2.0", "0.1.99", 1},
 		{"1.0.0", "0.9.9", 1},
-		{"0.1.39-essai.1", "0.1.39", -1}, // a pre-release precedes the version
+		{"0.1.39-essai.1", "0.1.39", -1},
 		{"0.1.39", "0.1.39-essai.1", 1},
 		{"0.1.39-a", "0.1.39-b", -1},
-		{"0.5.0-rc.2", "0.5.0-rc.10", -1}, // numeric identifiers, not lexical
+		{"0.5.0-rc.2", "0.5.0-rc.10", -1},
 		{"0.5.0-rc.10", "0.5.0-rc.2", 1},
 		{"0.5.0-rc.2", "0.5.0", -1},
 		{"0.5.0-rc.1", "0.5.0-rc.1.1", -1},
@@ -46,7 +46,7 @@ func TestAgoraImage(t *testing.T) {
 	bin := `C:\Users\emma\.odea\bin`
 	for _, p := range []string{
 		`C:\Users\emma\.odea\bin\odea.exe`,
-		`c:\users\EMMA\.odea\bin\AGORA.EXE`, // Windows : casse indifférente
+		`c:\users\EMMA\.odea\bin\AGORA.EXE`,
 		`C:\Users\emma\.odea\bin\odea.exe.precedent`,
 		`C:\Users\emma\.odea\bin\odea.exe.ancien-ab12`,
 		`C:/Users/emma/.odea/bin/odea.exe`,
@@ -60,11 +60,11 @@ func TestAgoraImage(t *testing.T) {
 		`C:\Windows\System32\conhost.exe`,
 		`C:\Users\emma\.odea\bin\autre.exe`,
 		`C:\Users\emma\.odea\bin\agoraX.exe`,
-		`C:\Users\emma\.odea\odea.exe`,             // pas dans bin
-		`C:\Users\emma\.odea\bin\sous\odea.exe`,    // plus profond
-		`C:\Users\emma\.odea\bin-autre\odea.exe`,   // dossier voisin
-		`D:\essai\odea.exe`,                        // une compilation
-		`C:\Users\emma\.odea\bin\..\bin2\odea.exe`, // détour
+		`C:\Users\emma\.odea\odea.exe`,
+		`C:\Users\emma\.odea\bin\sous\odea.exe`,
+		`C:\Users\emma\.odea\bin-autre\odea.exe`,
+		`D:\essai\odea.exe`,
+		`C:\Users\emma\.odea\bin\..\bin2\odea.exe`,
 	} {
 		if AgoraImage(p, bin) {
 			t.Errorf("%s : accepté", p)

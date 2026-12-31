@@ -103,7 +103,6 @@ func (unixLink) Install(binary string) (string, error) {
 	return line, nil
 }
 
-// Remove: removes the link if it targets the binary.
 func (unixLink) Remove(binary string) (string, error) {
 	l := readAgoraLink()
 	if l.Exists && l.Target != binary {

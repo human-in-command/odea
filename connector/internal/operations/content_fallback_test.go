@@ -47,7 +47,6 @@ func TestGatewayProposalDispatchAndToSendFallback(t *testing.T) {
 		t.Errorf("expected fallback to full doc when to_send is absent, got:\n%s", out.Text)
 	}
 
-	// Gateway proposal dispatch by action without pending_approval state.
 	prop := v3fake.GatewayProposal(9, apiv3.GatewayProposalActionRearm, "Guest", apiv3.GatewayProposalWireApproved, "Awaiting operator.")
 	prop.DurationH = 24
 	gProp, _ := fakeOperations(prop, nil)
@@ -76,7 +75,6 @@ func TestAttachmentUploadTopLevelIDFallback(t *testing.T) {
 		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
-	// attach / joinPath fallback
 	resAttach := runCLI(t, sv, []string{"attach", "42", filePath}, nil)
 	if code, _ := pyjson.Int(resAttach.Get("code")); code != grammar.OK {
 		t.Fatalf("attach failed: %s", resAttach.Get("output"))
@@ -85,7 +83,6 @@ func TestAttachmentUploadTopLevelIDFallback(t *testing.T) {
 		t.Errorf("expected top-level id #77 in attach output: %s", resAttach.Get("output"))
 	}
 
-	// doc edit --file fallback (uploadEditFile)
 	resEdit := runCLI(t, sv, []string{"doc", "edit", "42", "7.1", "--file", filePath}, nil)
 	if code, _ := pyjson.Int(resEdit.Get("code")); code != grammar.OK {
 		t.Fatalf("doc edit --file failed: %s", resEdit.Get("output"))
@@ -94,7 +91,6 @@ func TestAttachmentUploadTopLevelIDFallback(t *testing.T) {
 		t.Errorf("unexpected doc edit output: %s", resEdit.Get("output"))
 	}
 
-	// write --file fallback
 	msg := "With file"
 	resWrite := runCLI(t, sv, []string{"write", "42", "--file", filePath}, &msg)
 	if code, _ := pyjson.Int(resWrite.Get("code")); code != grammar.OK {

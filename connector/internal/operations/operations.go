@@ -23,7 +23,6 @@ const (
 	BreadcrumbsShown = 15
 )
 
-// Operations: the operations of an identified session.
 type Operations struct {
 	raw   RawCall
 	ident *local.Identification
@@ -62,15 +61,12 @@ func (g *Operations) hm(iso string) string { return HM(iso, g.tzLocation()) }
 
 func (g *Operations) humanTime(value string) string { return HumanTime(value, g.tzLocation()) }
 
-// NewOnes: the operations on behalf of `ident`.
 func NewOnes(raw RawCall, ident *local.Identification, g *grammar.Grammar) *Operations {
 	return &Operations{raw: raw, ident: ident, sid: ident.SessionID, g: g, startProgram: execProgram}
 }
 
-// A: the arguments validated by the grammar.
 type A = grammar.Args
 
-// action: one method per command.
 type action func(g *Operations, a A, text *string) (Output, error)
 
 // Table: the operations, by canonical command name. `help` is served by the connector without a
@@ -117,7 +113,6 @@ var Table = map[string]action{
 	"usage": (*Operations).usageCmd,
 }
 
-// OperationError: an internal error of an operation (its Python type).
 type OperationError struct{ Type string }
 
 func (e *OperationError) Error() string { return e.Type }

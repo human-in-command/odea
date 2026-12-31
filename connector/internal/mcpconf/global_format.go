@@ -1,7 +1,5 @@
 package mcpconf
 
-// GlobalFormat is the closed list of ways a tool's global configuration file
-// says whether a server entry is active.
 type GlobalFormat int
 
 const (

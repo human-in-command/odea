@@ -88,7 +88,6 @@ func TestCLIPermission(t *testing.T) {
 		t.Fatal("la sauvegarde n'est pas l'original")
 	}
 
-	// Idempotence: already present, not a byte rewritten.
 	after := readRaw(t, path)
 	st, _ := os.Stat(path)
 	l2, err := MergeCLIPermission(path, saved)
@@ -108,7 +107,6 @@ func TestCLIPermission(t *testing.T) {
 		t.Fatalf("sauvegarde en trop : %d", n)
 	}
 
-	// Already present, even badly formatted: we do not rewrite.
 	already := []byte("{\"authInfo\":{\"accessToken\":\"" + fakeSecret + "\"},\"permissions\":{\"allow\":[\"Shell(odea)\"]}}")
 	if err := os.WriteFile(path, already, 0o640); err != nil {
 		t.Fatal(err)
@@ -120,7 +118,6 @@ func TestCLIPermission(t *testing.T) {
 		t.Fatal("entrée déjà là : fichier réécrit")
 	}
 
-	// Removal: the other entries and the other fields remain.
 	if err := os.WriteFile(path, []byte(before), 0o640); err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +153,6 @@ func TestCLIPermission(t *testing.T) {
 		t.Fatal("retrait idempotent : fichier réécrit")
 	}
 
-	// Duplicates removed at once; the other entries remain.
 	double := []byte(`{"authInfo":{"accessToken":"` + fakeSecret + `"},"permissions":{"allow":["Shell(odea)","Shell(ls)","Shell(odea)"]}}`)
 	if err := os.WriteFile(path, double, 0o600); err != nil {
 		t.Fatal(err)
@@ -205,7 +201,6 @@ func TestCLIPermissionCreationAndRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Only our entry: the removal leaves the list empty, not the field.
 	if _, err := RemoveCLIPermission(path, saved); err != nil {
 		t.Fatal(err)
 	}

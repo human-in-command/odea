@@ -46,7 +46,6 @@ func TestFrameErrors(t *testing.T) {
 			t.Errorf("%s : %v, attendu %s", name, err, c.name)
 		}
 	}
-	// -1 then 8 bytes: the long form
 	long := []byte{0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0, 0, 0, 2, 'o', 'k'}
 	if c, err := readFrame(bytes.NewReader(long), 0, nil); err != nil || string(c) != "ok" {
 		t.Errorf("forme longue : %q %v", c, err)

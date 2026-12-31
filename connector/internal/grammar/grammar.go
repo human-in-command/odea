@@ -85,7 +85,6 @@ type Opt struct {
 	Truncates bool `json:"truncates"`
 }
 
-// Command is an entry of the table.
 type Command struct {
 	French   string `json:"former"`
 	Name     string `json:"name"`
@@ -186,10 +185,6 @@ type family struct {
 	Commands []Command `json:"commands"`
 }
 
-// Load assembles the grammar from its files, in the order given, and checks
-// it. The first file is the shared one (everything but the commands); each
-// other file adds its commands. A command declared twice is refused, naming
-// both files.
 func Load(files []grammardata.File) (*Grammar, error) {
 	if len(files) == 0 {
 		return nil, fmt.Errorf("grammar without a file")
@@ -213,8 +208,6 @@ func Load(files []grammardata.File) (*Grammar, error) {
 	return &g, nil
 }
 
-// gather appends the commands of every file, refusing a command declared in
-// two files.
 func (g *Grammar) gather(files []grammardata.File) error {
 	declared := map[string]string{}
 	for _, f := range files {
@@ -236,7 +229,6 @@ func (g *Grammar) gather(files []grammardata.File) error {
 	return nil
 }
 
-// index canonicalizes the commands and builds the lookup tables.
 func (g *Grammar) index() error {
 	g.byName = make(map[string]*Command, len(g.Commands))
 	g.byFrench = make(map[string]*Command, len(g.Commands))
@@ -262,7 +254,6 @@ func (g *Grammar) index() error {
 	return nil
 }
 
-// checkTopicsAndGlobals canonicalizes the help topics and the common options.
 func (g *Grammar) checkTopicsAndGlobals() error {
 	for i := range g.Topics {
 		su := &g.Topics[i]
@@ -280,8 +271,6 @@ func (g *Grammar) checkTopicsAndGlobals() error {
 	return nil
 }
 
-// formerOr returns the former value, or the current one when the file gives
-// no former (the name did not change).
 func formerOr(former, current string) string {
 	if former != "" {
 		return former
@@ -326,7 +315,6 @@ var (
 	errDeft  error
 )
 
-// Embedded returns the grammar embedded in the binary.
 func Embedded() (*Grammar, error) {
 	one.Do(func() {
 		files, err := grammardata.Files()
@@ -348,7 +336,6 @@ func (g *Grammar) Constant(name string) int {
 	return map[string]int{"read_default": 10, "read_next": 50}[name]
 }
 
-// MainCommands returns the main commands, by rank.
 func (g *Grammar) MainCommands() []*Command {
 	var ps []*Command
 	for i := range g.Commands {
@@ -360,12 +347,8 @@ func (g *Grammar) MainCommands() []*Command {
 	return ps
 }
 
-// Command returns the definition of a command (canonical name, French name or
-// synonym), or nil.
 func (g *Grammar) Command(name string) *Command { return g.byName[g.Resolve(name)] }
 
-// Resolve returns the canonical name of a command (or `name` as is): its French
-// name, an English synonym or a former name leads there too.
 func (g *Grammar) Resolve(name string) string {
 	if g.byName[name] != nil {
 		return name
@@ -382,11 +365,6 @@ func (g *Grammar) Resolve(name string) string {
 	return name
 }
 
-// Writing says whether the call `argv` (the words after `odea`, command
-// `name` included) writes to Odea: the command is marked `writes`, unless its
-// operation, read through the full parsing of the arguments (never from the
-// first word found), is one of its `read_operations`. An unreadable call is
-// judged like the command (fail closed).
 func (g *Grammar) Writing(name string, argv []string) bool {
 	canon := g.Resolve(name)
 	c := g.byName[canon]
@@ -420,8 +398,6 @@ func (g *Grammar) Writing(name string, argv []string) bool {
 	return true
 }
 
-// Method is the name of the operation's method (`withdraw-request` →
-// `withdraw_request`).
 func (c *Command) Method() string {
 	b := []byte(c.Name)
 	for i, x := range b {
@@ -443,7 +419,6 @@ func (o *Opt) valueOrName() string {
 	return o.Name
 }
 
-// UsageError is a usage error: one line, and what to do.
 type UsageError struct {
 	Reason  string
 	Command string // "": general help
@@ -457,7 +432,6 @@ type UsageError struct {
 
 func (e *UsageError) Error() string { return e.Reason }
 
-// Line is the printed line: `usage: <reason> → odea help [<command>]`.
 func (e *UsageError) Line() string {
 	tail := "odea help"
 	if e.Command != "" {

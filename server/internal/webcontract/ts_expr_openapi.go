@@ -8,8 +8,6 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-// parseTSExpr parses the small subset of TypeScript expressions used by
-// WebContractType() methods into an OpenAPI 3.1 schema node and nullability flag.
 func (b *openAPISchemaBuilder) parseTSExpr(expr string) (*yaml.Node, bool) {
 	return b.parseTSExprWithInnerForPkg(expr, nil, nil)
 }

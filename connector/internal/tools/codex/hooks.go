@@ -26,7 +26,7 @@ import (
 // default 2,500: beyond it, only a preview reaches the model).
 const contextLimit = 5000
 
-// CodexHooks: Codex's hooks. SessionEnd: 3 s at most (Codex).
+// SessionEnd runs for 3 s at most, Codex's limit.
 func CodexHooks(bin string) []hooks.Hook {
 	b := hooks.Quote(bin) + " shim codex "
 	return []hooks.Hook{
@@ -50,7 +50,6 @@ func codexEntry(h hooks.Hook) *hooks.Object {
 	return o
 }
 
-// CodexFile: `<directory>/hooks.json`, `hooks`.
 func CodexFile(folder string) hooks.ToolFile {
 	return hooks.ToolFile{Name: "codex", Path: filepath.Join(folder, "hooks.json"), Factory: codexEntry,
 		Events: func(r *hooks.Object, create bool) (*hooks.Object, error) {
@@ -58,11 +57,10 @@ func CodexFile(folder string) hooks.ToolFile {
 		}}
 }
 
-// approvalNote: what installation could not do.
 const approvalNote = " — approve in Codex (/hooks)"
 
-// Install: contrat.Hooks. Once the hooks are installed, Odea approves its own
-// (trust.go); a failed approval does not fail the installation.
+// Once the hooks are installed, Odea approves its own (trust.go); a failed
+// approval does not fail the installation.
 func (c *Codex) Install(binary string) (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -79,8 +77,8 @@ func (c *Codex) Install(binary string) (string, error) {
 	return l + " — " + strings.TrimPrefix(a, "hooks codex : "), nil
 }
 
-// Verify: contrat.Hooks. Read-only: neither a daemon connection, nor a write
-// (`odea etat` calls it on all tools).
+// Read-only: neither a daemon connection nor a write, since `odea etat` calls
+// it on all tools.
 func (c *Codex) Verify() (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -89,13 +87,13 @@ func (c *Codex) Verify() (string, error) {
 	return hooks.State(CodexFile(c.home), CodexHooks(ch.Binary)), nil
 }
 
-// Join: contract.Joins — when the connector starts (RepairHooks), the
-// daemon client is started in the background, without waiting: the connector thus
+// When the connector starts (RepairHooks), the daemon client is started in the
+// background, without waiting: the connector thus
 // joins the daemon even without a Codex session, and on that join our hooks still
 // unapproved are approved (trust.go).
 func (c *Codex) Join() { c.Daemon() }
 
-// Remove: contrat.Hooks — our entries only.
+// Only our entries are removed.
 func (c *Codex) Remove() (string, error) {
 	ch, err := state.Here()
 	if err != nil {

@@ -8,8 +8,7 @@ import (
 
 var _ contract.RunsSharedService = (*Codex)(nil)
 
-// IsSharedService: contract.RunsSharedService — the daemon that carries all
-// the user's Codex sessions (`codex app-server …`).
+// The daemon that carries all the user's Codex sessions is `codex app-server …`.
 func (*Codex) IsSharedService(argv []string) bool {
 	return IsCodex(argv) && slices.Contains(argv[1:], "app-server")
 }

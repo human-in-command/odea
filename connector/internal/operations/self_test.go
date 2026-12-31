@@ -119,7 +119,6 @@ func TestQuotaLine(t *testing.T) {
 	}
 }
 
-// served: one block of the capability sheet, as the server sends it.
 func served(t *testing.T, key, j string) *pyjson.Object {
 	t.Helper()
 	v := pyjson.Obj(v3fake.Reply(t, sheet, pyjson.O(key, object(t, j))))

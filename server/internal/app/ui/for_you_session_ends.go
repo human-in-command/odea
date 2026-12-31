@@ -17,14 +17,19 @@ type ForYouSessionEnd struct {
 	ThreadSubject string
 }
 
-func (s *Service) ListForYouSessionEnds(ctx context.Context, userID int64) ([]ForYouSessionEnd, error) {
-	if s.stores.ForYouSessionEnds == nil {
-		return []ForYouSessionEnd{}, nil
+func (s *Service) ListForYouOwnerCards(ctx context.Context, userID int64) ([]ForYouSessionEnd, []ForYouSecretApproval, error) {
+	if s.stores.ForYouOwnerCards == nil {
+		return []ForYouSessionEnd{}, []ForYouSecretApproval{}, nil
 	}
-	rows, err := s.stores.ForYouSessionEnds.ListForYouSessionEnds(ctx, userID)
+	rows, approvalRows, err := s.stores.ForYouOwnerCards.ListForYouOwnerCards(ctx, userID, s.clock.Now().UTC())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	sessionEnds, err := s.forYouSessionEndCards(ctx, userID, rows)
+	return sessionEnds, forYouSecretApprovalCards(userID, approvalRows), err
+}
+
+func (s *Service) forYouSessionEndCards(ctx context.Context, userID int64, rows []uiports.UIForYouSessionEndRow) ([]ForYouSessionEnd, error) {
 	if len(rows) == 0 {
 		return []ForYouSessionEnd{}, nil
 	}

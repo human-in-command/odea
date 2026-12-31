@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- doc list --
-
 func docMultiThreadMark(d *apiv3.DeckResponse, isOriginSet bool) string {
 	if d == nil {
 		return ""
@@ -78,8 +76,6 @@ func (g *Operations) docList(thread string) (Output, error) {
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
-
-// -- doc read --
 
 func blockNumber(b *apiv3.BlockResponse, index int) string {
 	if b != nil && b.Position > 0 {

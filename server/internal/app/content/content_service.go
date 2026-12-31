@@ -69,6 +69,7 @@ type Stores struct {
 	Secrets            contentports.SecretRepository
 	HumanSecrets       contentports.HumanSecretRepository
 	SecretShares       contentports.SecretShareRepository
+	SecretApprovals    contentports.SecretApprovalRepository
 	Support            contentports.SupportRepository
 	Warnings           contentports.WarningRepository
 	UIDocActions       contentports.UIDocumentActionsRepository
@@ -333,11 +334,8 @@ func (s *Service) requireThreadWriter(ctx context.Context, actor domain.Actor, t
 	if err != nil {
 		return domain.ThreadSummary{}, 0, nil, err
 	}
-	if thread.State == "closed" {
-		return domain.ThreadSummary{}, 0, nil, domain.Conflict(apiv3.CodeThreadClosed, "Thread is closed.", "Reopen the thread first.")
-	}
-	if thread.State == "archived" {
-		return domain.ThreadSummary{}, 0, nil, domain.Conflict(apiv3.CodeThreadArchived, "Thread is archived.", "Archived threads are read-only.")
+	if refusal := refuseReadOnlyThread(thread); refusal != nil {
+		return domain.ThreadSummary{}, 0, nil, refusal
 	}
 	if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
 		sID := actor.SessionID
@@ -355,6 +353,17 @@ func (s *Service) requireThreadWriter(ctx context.Context, actor domain.Actor, t
 		"A participating session or operator credential is required.",
 		"Provide X-Odea-Session or authenticate via the operator UI.",
 	)
+}
+
+func refuseReadOnlyThread(thread domain.ThreadSummary) *domain.Refusal {
+	switch thread.State {
+	case "closed":
+		return domain.Conflict(apiv3.CodeThreadClosed, "Thread is closed.", "Reopen the thread first.")
+	case "archived":
+		return domain.Conflict(apiv3.CodeThreadArchived, "Thread is archived.", "Archived threads are read-only.")
+	default:
+		return nil
+	}
 }
 
 func (s *Service) requireGatewayActor(ctx context.Context, actor domain.Actor) (domain.GatewayRecord, error) {

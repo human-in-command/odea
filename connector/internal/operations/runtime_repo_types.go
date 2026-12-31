@@ -8,8 +8,6 @@ import (
 	"strings"
 )
 
-// -- repositories / projects --
-
 func extractProjectSheetRaw(raw json.RawMessage) *orderedMap[json.RawMessage] {
 	var wrapper struct {
 		Sheet json.RawMessage `json:"sheet"`

@@ -27,8 +27,6 @@ type displayRequest struct {
 	Display string `json:"display"`
 }
 
-// -- documents --
-
 func (g *Operations) documents(a A, _ *string) (Output, error) {
 	filter, err := audienceFilter(a, "odea documents")
 	if err != nil {
@@ -190,8 +188,6 @@ func versionMarkVal(v int, since int) string {
 	return " · v" + strconv.Itoa(v)
 }
 
-// -- display --
-
 // large: "· large" when the send is displayed large in the thread;
 // nothing for inline, the ordinary display.
 func large(v string) string {
@@ -289,7 +285,6 @@ func archivePath(a A) string {
 	return "/api/v3/threads/" + a.String("thread") + "/" + kind + "/" + a.String("n")
 }
 
-// routeAction: the path segment of each archive and pin action.
 var routeAction = map[string]string{"archiver": "archive", "restaurer": "restore",
 	"epingler": "pin", "desepingler": "unpin"}
 

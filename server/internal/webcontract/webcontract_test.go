@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// fakeStd stands in for the standard-library packages the fixtures import: the
-// renderer only reads their paths, names and method sets.
 var fakeStd = map[string]string{
 	"io": `package io
 type Reader interface{ Read([]byte) (int, error) }
@@ -73,7 +71,6 @@ func (f *fakeImporter) Import(path string) (*types.Package, error) {
 	return pkg, nil
 }
 
-// fixture type-checks one source file as package odea/fixture/api.
 func fixture(t *testing.T, src string) *Package {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -165,7 +162,6 @@ func (rt *Router) routes(p string) { rt.mux.HandleFunc("GET "+p, nil) }
 	}
 }
 
-// generate renders the fixture route GET /api/v3/x, which writes reply{}.
 func generate(t *testing.T, decls string) (string, error) {
 	t.Helper()
 	src := `package api

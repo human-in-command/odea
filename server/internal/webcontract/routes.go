@@ -18,40 +18,28 @@ type Route struct {
 	Responses  []RouteResponse
 	PathParams []RoutePathParam
 
-	// area and handler name the package and function that serve the route; body
-	// is what they read of the request body.
 	area    string
 	handler string
 	body    bodyRead
 }
 
-// RouteResponse is one 2xx HTTP status code and the Go payload types a handler
-// writes with it (deduplicated, sorted by their Go spelling).
 type RouteResponse struct {
 	Status int
 	Types  []types.Type
 }
 
-// writerFunc names the function that encodes a response body: WriteJSON(w, status, payload).
-// errorFunc names the function that writes an error envelope; it is not a reply type.
 const (
 	writerFunc = "WriteJSON"
 	errorFunc  = "WriteError"
 )
 
-// routeFinder follows route registrations across the root httpapi package and
-// its imported sub-packages to their WriteJSON calls.
 type routeFinder struct {
-	root      *Package
-	httpxPath string
-	bodies    map[funcKey]funcBodyEntry
-	// defs maps a variable to the single expression it was defined with.
-	defs map[types.Object]exprEntry
-	// assigns records every RHS expression assigned to a variable, for status tracking.
-	assigns map[types.Object][]exprEntry
-	// ranges maps a range variable to its range statement and whether it is the key.
-	ranges map[types.Object]rangeBinding
-	// fieldFuncs lists what is stored in each struct field of function type.
+	root       *Package
+	httpxPath  string
+	bodies     map[funcKey]funcBodyEntry
+	defs       map[types.Object]exprEntry
+	assigns    map[types.Object][]exprEntry
+	ranges     map[types.Object]rangeBinding
 	fieldFuncs map[types.Object][]types.Object
 }
 
@@ -179,7 +167,6 @@ func Routes(pkg *Package, prefix string) ([]Route, error) {
 	return routes, nil
 }
 
-// routePath is the path of a "METHOD /path" pattern.
 func routePath(pattern string) string {
 	if _, path, ok := strings.Cut(pattern, " "); ok {
 		return path
@@ -187,9 +174,6 @@ func routePath(pattern string) string {
 	return pattern
 }
 
-// indexAll records every function body, every variable defined by a single
-// expression and every range variable across all scanned packages, so a pattern
-// built from variables expands to each constant value they can hold.
 func (f *routeFinder) indexAll(pkgs []*Package) {
 	for _, p := range pkgs {
 		for _, file := range p.Files {
@@ -250,7 +234,6 @@ func (f *routeFinder) bindRange(p *Package, v, over ast.Expr, isKey bool) {
 	}
 }
 
-// values lists the constant strings a variable can hold, nil when unknown.
 func (f *routeFinder) values(obj types.Object) []string {
 	if def, ok := f.defs[obj]; ok {
 		return f.patterns(def.pkg, def.expr)
@@ -281,7 +264,6 @@ func (f *routeFinder) values(obj types.Object) []string {
 	return values
 }
 
-// literal is the composite literal an expression is, or a variable was defined with.
 func (f *routeFinder) literal(p *Package, e ast.Expr) (*Package, *ast.CompositeLit) {
 	switch x := e.(type) {
 	case *ast.CompositeLit:
@@ -294,7 +276,6 @@ func (f *routeFinder) literal(p *Package, e ast.Expr) (*Package, *ast.CompositeL
 	return nil, nil
 }
 
-// isRegistration reports a call to (*http.ServeMux).Handle or HandleFunc.
 func (f *routeFinder) isRegistration(p *Package, call *ast.CallExpr) bool {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok || len(call.Args) != 2 || (sel.Sel.Name != "Handle" && sel.Sel.Name != "HandleFunc") {
@@ -304,8 +285,6 @@ func (f *routeFinder) isRegistration(p *Package, call *ast.CallExpr) bool {
 	return t != nil && t.String() == "*net/http.ServeMux"
 }
 
-// patterns evaluates a pattern expression: constants, concatenations and range
-// variables over constant lists. nil when the expression is not computable.
 func (f *routeFinder) patterns(p *Package, e ast.Expr) []string {
 	if tv := p.Info.Types[e]; tv.Value != nil && tv.Value.Kind() == constant.String {
 		return []string{constant.StringVal(tv.Value)}
@@ -331,7 +310,6 @@ func (f *routeFinder) patterns(p *Package, e ast.Expr) []string {
 	return nil
 }
 
-// handlerResponses lists the deduplicated types and per-status responses the handler writes.
 func (f *routeFinder) handlerResponses(callerPkg *Package, route string, handler ast.Expr) ([]types.Type, []RouteResponse, string) {
 	byStatus := map[int]map[string]types.Type{}
 	var statusErr string
@@ -518,8 +496,6 @@ func (f *routeFinder) calleeStatusSubst(callerPkg, calleePkg *Package, decl *ast
 	return next
 }
 
-// argTypes is the static type of an argument, or what its callers passed when it
-// is an interface-typed parameter of the current helper.
 func (f *routeFinder) argTypes(curPkg *Package, arg ast.Expr, subst map[types.Object][]types.Type) []types.Type {
 	if id, ok := arg.(*ast.Ident); ok {
 		if ts, ok := subst[curPkg.Info.Uses[id]]; ok {

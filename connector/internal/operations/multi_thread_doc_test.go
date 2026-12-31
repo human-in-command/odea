@@ -26,7 +26,6 @@ func TestDocAttachAndDetachCLI(t *testing.T) {
 		}
 	})
 
-	// 2-arg attach with --readonly
 	r := runCLI(t, sv, []string{"doc", "attach", "42", "12", "--readonly"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("doc attach failed: %s", r.Get("output"))
@@ -39,7 +38,6 @@ func TestDocAttachAndDetachCLI(t *testing.T) {
 		t.Fatalf("expected readonly=true in body, got %+v", *seen)
 	}
 
-	// 3-arg attach (source doc target) returning already=true
 	r = runCLI(t, sv, []string{"doc", "attach", "10", "12", "42"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("doc attach 3-arg failed: %s", r.Get("output"))
@@ -51,7 +49,6 @@ func TestDocAttachAndDetachCLI(t *testing.T) {
 		t.Fatalf("expected target_thread_id=42, got %+v", (*seen)[1].Body)
 	}
 
-	// 2-arg detach
 	r = runCLI(t, sv, []string{"doc", "detach", "42", "12"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("doc detach failed: %s", r.Get("output"))
@@ -60,7 +57,6 @@ func TestDocAttachAndDetachCLI(t *testing.T) {
 		t.Fatalf("unexpected detach output: %s", r.Get("output"))
 	}
 
-	// 3-arg detach (origin doc target)
 	r = runCLI(t, sv, []string{"doc", "detach", "10", "12", "42"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("doc detach 3-arg failed: %s", r.Get("output"))
@@ -87,7 +83,6 @@ func TestDocAttachConfirmAndForHumanCLI(t *testing.T) {
 		}
 	})
 
-	// --confirm sends confirm=true without audience
 	r := runCLI(t, sv, []string{"doc", "attach", "42", "12", "--confirm"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("doc attach --confirm failed: %s", r.Get("output"))
@@ -102,7 +97,6 @@ func TestDocAttachConfirmAndForHumanCLI(t *testing.T) {
 		t.Fatalf("did not expect audience in --confirm body, got %+v", (*seen)[0].Body)
 	}
 
-	// --for human sends audience="human" without confirm
 	r = runCLI(t, sv, []string{"doc", "attach", "42", "12", "--for", "human"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("doc attach --for human failed: %s", r.Get("output"))
@@ -117,7 +111,6 @@ func TestDocAttachConfirmAndForHumanCLI(t *testing.T) {
 		t.Fatalf("did not expect confirm in --for human body, got %+v", (*seen)[1].Body)
 	}
 
-	// 3-arg attach with --for human and --readonly
 	r = runCLI(t, sv, []string{"doc", "attach", "10", "12", "42", "--for", "human", "--readonly"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("doc attach 3-arg --for human --readonly failed: %s", r.Get("output"))
@@ -129,7 +122,6 @@ func TestDocAttachConfirmAndForHumanCLI(t *testing.T) {
 		t.Fatalf("unexpected 3-arg body: %+v", (*seen)[2].Body)
 	}
 
-	// --for agents is rejected locally with exit code 2 (no HTTP call)
 	r = runCLI(t, sv, []string{"doc", "attach", "42", "12", "--for", "agents"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.USAGE {
 		t.Fatalf("expected USAGE (%d) for --for agents on attach, got %d: %s", grammar.USAGE, code, r.Get("output"))
@@ -141,7 +133,6 @@ func TestDocAttachConfirmAndForHumanCLI(t *testing.T) {
 		t.Errorf("expected actionable usage mentioning --for human and --confirm, got: %s", out)
 	}
 
-	// --for invalid is rejected at grammar parse time with *grammar.UsageError
 	if _, err := sv.Grammar.Parse([]string{"doc", "attach", "42", "12", "--for", "invalid"}); err == nil {
 		t.Fatalf("expected parse error for --for invalid")
 	}
@@ -159,7 +150,6 @@ func TestDocAttachConfirmAndForHumanCLI(t *testing.T) {
 		}
 	}
 
-	// odea help doc documents --confirm and --for human on doc attach
 	helpText, err := sv.Grammar.Help("doc")
 	if err != nil {
 		t.Fatalf("Help(doc): %v", err)
@@ -217,7 +207,6 @@ func TestOpenAndSpawnWithDocOptions(t *testing.T) {
 		}
 	})
 
-	// open with repeatable --doc and --readonly
 	r := runCLI(t, sv, []string{"open", "Work with docs", "--with", "peer@host", "--doc", "12", "--doc", "15", "--readonly"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("open --doc failed: %s", r.Get("output"))
@@ -233,13 +222,11 @@ func TestOpenAndSpawnWithDocOptions(t *testing.T) {
 		t.Fatalf("expected doc_readonly=true, got %+v", (*seen)[0].Body)
 	}
 
-	// open --readonly without --doc must fail with usage error
 	r = runCLI(t, sv, []string{"open", "Invalid", "--with", "peer@host", "--readonly"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code == grammar.OK {
 		t.Fatalf("expected usage error for open --readonly without --doc, got OK")
 	}
 
-	// spawn --new-thread with --doc and --readonly
 	r = runCLI(t, sv, []string{"spawn", "--new-thread", "Sub-task", "--machine", "host-a", "--project", "agora", "--role", "Worker", "--doc", "12", "--readonly"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("spawn --doc failed: %s", r.Get("output"))

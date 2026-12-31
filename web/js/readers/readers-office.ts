@@ -5,7 +5,7 @@ import {
   nameExtension, filterAndSortTable, normalizeSpreadsheetSheet,
 } from './readers-pure.ts';
 import {
-  buildDomClean, loadMammoth, loadPdfJs, loadXlsx,
+  buildDomClean, loadMammoth, loadPdfJs, loadXlsx, toolButton,
 } from './readers-shared.ts';
 
 import type {
@@ -180,10 +180,10 @@ export async function mountPdf(buffer: ArrayBuffer, ctx: ReaderContext): Promise
 
   const lblPage = h('span', { class: 'lct-counter', text: `1 / ${total}` });
   const lblZoom = h('span', { class: 'lct-counter', text: `${Math.round(scale * 100)} %` });
-  const btnPrec = h('button', { class: 'btn small', type: 'button', text: '◀', title: tp('lect.prev_page') });
-  const nextBtn = h('button', { class: 'btn small', type: 'button', text: '▶', title: tp('lect.next_page') });
-  const lessBtn = h('button', { class: 'btn small', type: 'button', text: '−', title: tp('lect.zoom_out') });
-  const moreBtn = h('button', { class: 'btn small', type: 'button', text: '+', title: tp('lect.zoom_in') });
+  const btnPrec = toolButton('◀', 'lect.prev_page');
+  const nextBtn = toolButton('▶', 'lect.next_page');
+  const lessBtn = toolButton('−', 'lect.zoom_out');
+  const moreBtn = toolButton('+', 'lect.zoom_in');
   const rech = h('input', { class: 'lct-rech', type: 'search', placeholder: tp('lect.search_ph'),
     'aria-label': tp('lect.search_pdf_aria') });
   const rechInfo = h('span', { class: 'lct-counter' });

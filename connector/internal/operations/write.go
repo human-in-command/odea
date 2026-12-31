@@ -11,8 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- write --
-
 type writeRequest struct {
 	Content *string           `json:"content"`
 	Files   []json.RawMessage `json:"files,omitempty"`

@@ -83,7 +83,6 @@ func matchCount(n int) string {
 	return strconv.Itoa(n) + " results"
 }
 
-// recall (recall): the recall text of a thread as the server serves it.
 func (g *Operations) recall(a A, _ *string) (Output, error) {
 	r, raw, err := answered[apiv3.MemoryRecallResponse](g, "GET", "/api/v3/threads/"+a.String("thread")+"/recall", nil)
 	if err != nil {

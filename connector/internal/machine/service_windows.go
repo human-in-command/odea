@@ -109,7 +109,6 @@ func (t taskService) Remove(backups string) (string, error) {
 	return line, nil
 }
 
-// Start: `schtasks /Run /TN Odea`.
 func (taskService) Start() error {
 	if out, err := Schtasks("/Run", "/TN", TaskName); err != nil {
 		return fmt.Errorf("schtasks /Run /TN %s: %v (%s)", TaskName, err, out)
@@ -117,7 +116,6 @@ func (taskService) Start() error {
 	return nil
 }
 
-// Restart: /End then /Run.
 func (s taskService) Restart() error {
 	_, _ = Schtasks("/End", "/TN", TaskName)
 	return s.Start()

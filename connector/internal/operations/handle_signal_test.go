@@ -165,7 +165,6 @@ func TestContextWindowOfUsesCatalogReader(t *testing.T) {
 	if got := contextWindowOf(tool, "gemini-4-preview", 0, snap); got != 1_048_576 {
 		t.Fatalf("family window = %d, want 1048576", got)
 	}
-	// contextMetricWithCatalog populates ContextMax and Percent from CatalogReader.
 	tool.model = "claude-opus-4-5-20251101[1m]"
 	view := contextMetricWithCatalog(tool, &contract.Context{Used: 250_000, Nature: contract.NatureFill}, &contract.LocalSession{}, math.MaxInt, snap)
 	m, ok := view.(apiv3.SessionMetricsMeasured)

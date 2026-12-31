@@ -18,9 +18,9 @@ import (
 )
 
 const (
-	KindTool        = "outil"         // plug in a tool (Claude Code, ZCode)
-	KindRoot        = "racine"        // a folder where to look for repositories
-	KindAccount     = "compte"        // a provider account
+	KindTool        = "outil"  // plug in a tool (Claude Code, ZCode)
+	KindRoot        = "racine" // a folder where to look for repositories
+	KindAccount     = "compte"
 	KindEnvironment = "environnement" // an environment to exclude (Docker…): ticked = excluded
 	// KindLegacy: a recognized leftover of the old installation of Odea:
 	// ticked = deleted; never ticked by default.
@@ -113,7 +113,7 @@ func (d *Detection) nameTaken(name string) string {
 
 type Decisions struct {
 	MachineName string
-	Checked     map[string]bool // id → ticked
+	Checked     map[string]bool
 }
 
 // DefaultDecisions: everything as detected (`--oui`).
@@ -222,8 +222,6 @@ func ChoicesBody(d *Detection, dc Decisions) map[string]map[string]string {
 	}
 	return out
 }
-
-// -- text mode ------------------------------------------------------------
 
 var titles = map[string]string{
 	KindTool:   "Tools to connect",

@@ -14,7 +14,7 @@ import (
 // systemFolder holds Grok Build's machine-wide files on Unix.
 const systemFolder = "/etc/grok"
 
-// MCPModes: contract.MCPDeclarer. Odea does not pass `.mcp.json` to Grok.
+// Odea does not pass `.mcp.json` to Grok.
 // checkGlobalMCP reads the `[mcp_servers]` of its `config.toml` layers and the
 // user files of Claude Code and Cursor it imports; servers brought by plugins,
 // agent definitions or the account are not in those files.
@@ -114,8 +114,8 @@ func compatOn(env string, file *bool) bool {
 	return file == nil || *file
 }
 
-// GlobalMCPFiles: contract.MCPDeclarer, the sources checkGlobalMCP reads for a
-// turn with the machine configuration's environment.
+// The sources checkGlobalMCP reads for a turn with the machine configuration's
+// environment.
 func (a *Agent) GlobalMCPFiles() []contract.GlobalMCPFile {
 	return a.globalMCPFiles(a.turnEnv(a.confEnv(), ""))
 }

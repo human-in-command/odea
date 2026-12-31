@@ -38,16 +38,15 @@ const (
 
 var _ contract.CatalogConsumer = (*Agent)(nil)
 
-// WireCatalog implements contract.CatalogConsumer.
 func (a *Agent) WireCatalog(r contract.CatalogReader) {
 	a.mmu.Lock()
 	a.catalog = r
 	a.mmu.Unlock()
 }
 
-// modelRe: a valid Grok Build model identifier (matches Odea's model regex).
 var reAnsi = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)?`)
 
+// modelRe: a valid Grok Build model identifier (matches Odea's model regex).
 var modelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$`)
 
 // ModelAllowed (pure): nil if `model` is a well-formed Grok Build model ID.
@@ -496,8 +495,7 @@ func (a *Agent) homeStamp() catalogStamp {
 	return stampCatalog(os.Stat, a.grokHome(), a.configPath())
 }
 
-// CatalogModels: contract.ModelCatalog. Machine configuration first, then CLI
-// models merged with `config.toml` (cached), falling back to catalog / safe default.
+// Machine configuration first, then CLI models merged with `config.toml` (cached), falling back to catalog / safe default.
 func (a *Agent) CatalogModels() []contract.CatalogModel {
 	a.mmu.Lock()
 	cat := a.catalog
@@ -560,7 +558,6 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	return fallbackModelsWithCatalog(cat)
 }
 
-// defaultModel: the model of a spawn that asks for none.
 func (a *Agent) defaultModel() string {
 	l := a.CatalogModels()
 	for _, m := range l {

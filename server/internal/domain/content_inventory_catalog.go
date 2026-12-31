@@ -395,6 +395,7 @@ var storedTextInventory = []StoredTextColumn{
 	contentText("request_statuses", "result"),
 	clearText("schema_migrations", "version", "applied SQL migration filename"),
 	clearText("secret_plaintexts", "key_id", "active encryption key identifier for one-time secret envelope"),
+	clearText("secret_share_approvals", "state", "closed secret share approval state enum"),
 	clearText("secrets", "content_key_id", "active encryption key identifier for encrypted secret note"),
 	clearText("secrets", "erased_reason", "closed secret erasure reason enum"),
 	contentText("secrets", "note"),

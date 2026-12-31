@@ -172,7 +172,7 @@ func (r *MessagingRepo) ListThreadSecretMeta(ctx context.Context, threadID int64
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT message_id, recipient_count, received_count, erased_at, erased_reason, expires_at
 		FROM secrets
-		WHERE thread_id = $1
+		WHERE thread_id = $1 AND message_id IS NOT NULL
 	`, threadID)
 	if err != nil {
 		return nil, err

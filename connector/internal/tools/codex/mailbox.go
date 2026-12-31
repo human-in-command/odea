@@ -25,7 +25,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// purgeReadOnes: collected letters are erased beyond it.
 const purgeReadOnes = 24 * time.Hour
 
 type letter struct {
@@ -126,13 +125,11 @@ func collectLetters(b string) []letter {
 	return out
 }
 
-// pending: are letters waiting?
 func pending(b string) bool {
 	u, _, _ := mailboxFolders(b)
 	return len(lettersOf(u)) > 0
 }
 
-// markEnd: the session is over (SessionEnd hook).
 func markEnd(root, thread string) error {
 	b := mailboxOf(root, thread)
 	if err := os.MkdirAll(b, 0o700); err != nil {
@@ -141,7 +138,6 @@ func markEnd(root, thread string) error {
 	return os.WriteFile(filepath.Join(b, "fin"), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600)
 }
 
-// finishedOne: the SessionEnd hook has marked the session.
 func finishedOne(root, thread string) bool {
 	_, err := os.Stat(filepath.Join(mailboxOf(root, thread), "fin"))
 	return err == nil
@@ -152,7 +148,6 @@ func eraseEnd(root, thread string) {
 	_ = os.Remove(filepath.Join(mailboxOf(root, thread), "fin"))
 }
 
-// Permission: what the PermissionRequest hook saw of the request.
 type Permission struct {
 	Tool        string `json:"tool"`
 	Description string `json:"description"`

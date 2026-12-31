@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- doc reply --
-
 type docReplyRequest struct {
 	Body    string `json:"body"`
 	ReplyTo *int64 `json:"reply_to,omitempty"`
@@ -63,7 +61,6 @@ func (g *Operations) docReply(a A, rest []string, text *string) (Output, error) 
 		}
 	}
 
-	// Find latest open remark on this block, if any.
 	var latestOpenID *int64
 	for _, rm := range b.Remarks {
 		if derefStr(rm.ResolvedAt) == "" && rm.ID > 0 {
@@ -88,8 +85,6 @@ func (g *Operations) docReply(a A, rest []string, text *string) (Output, error) 
 	line += " · thread " + thread
 	return Output{Text: line, Raw: raw}, nil
 }
-
-// -- doc ready --
 
 func (g *Operations) docReady(a A, rest []string) (Output, error) {
 	if len(rest) != 2 || !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {

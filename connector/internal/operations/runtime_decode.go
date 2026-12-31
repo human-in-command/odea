@@ -264,8 +264,6 @@ func structJSONFieldTypes(t reflect.Type) map[string]reflect.Type {
 	return out
 }
 
-// -- tiny raw JSON helpers for legacy server fallbacks & wire key order --
-
 func rawObjectField(raw json.RawMessage, keys ...string) (json.RawMessage, bool) {
 	cur := bytes.TrimSpace(raw)
 	for _, key := range keys {

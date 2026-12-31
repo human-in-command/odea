@@ -20,16 +20,15 @@ type blockMoveRequest struct {
 }
 
 type blockAddRequest struct {
-	Type       string      `json:"type"`
-	Content    string      `json:"content,omitempty"`
-	Attachment *int64      `json:"attachment,omitempty"`
-	Caption    *string     `json:"caption,omitempty"`
-	Choices    []docChoice `json:"choices,omitempty"`
-	// Recommended is the 1-based choice the author recommends; nil when none.
-	Recommended *int64 `json:"recommended,omitempty"`
-	Beside      bool   `json:"beside,omitempty"`
-	After       *int64 `json:"after,omitempty"`
-	Confirm     bool   `json:"confirm,omitempty"`
+	Type        string      `json:"type"`
+	Content     string      `json:"content,omitempty"`
+	Attachment  *int64      `json:"attachment,omitempty"`
+	Caption     *string     `json:"caption,omitempty"`
+	Choices     []docChoice `json:"choices,omitempty"`
+	Recommended *int64      `json:"recommended,omitempty"`
+	Beside      bool        `json:"beside,omitempty"`
+	After       *int64      `json:"after,omitempty"`
+	Confirm     bool        `json:"confirm,omitempty"`
 }
 
 type blockRemarkAnchor struct {
@@ -41,8 +40,6 @@ type blockRemarkRequest struct {
 	Anchor   *blockRemarkAnchor `json:"anchor,omitempty"`
 	ReplyRef *int64             `json:"reply_ref,omitempty"`
 }
-
-// -- block --
 
 func (g *Operations) block(a A, text *string) (Output, error) {
 	thread, n, action := a.String("thread"), a.String("n"), a.String("operation")

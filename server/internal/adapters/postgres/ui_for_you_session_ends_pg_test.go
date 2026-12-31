@@ -40,7 +40,7 @@ func TestForYouSessionEndsPG(t *testing.T) {
 		t.Fatalf("request pending: %v", err)
 	}
 
-	rows, err := repo.ListForYouSessionEnds(ctx, seed.userID)
+	rows, _, err := repo.ListForYouOwnerCards(ctx, seed.userID, now)
 	if err != nil {
 		t.Fatalf("list session ends: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestForYouSessionEndsPG(t *testing.T) {
 	if _, _, err := svc.ApproveSessionTermination(ctx, seed.owner, approvedReq.ID); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	rows, err = repo.ListForYouSessionEnds(ctx, seed.userID)
+	rows, _, err = repo.ListForYouOwnerCards(ctx, seed.userID, now)
 	if err != nil {
 		t.Fatalf("list after approve: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestForYouSessionEndsPG(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE actions SET state = 'failed' WHERE target_session_id = $1`, approvedSession); err != nil {
 		t.Fatalf("fail action: %v", err)
 	}
-	rows, err = repo.ListForYouSessionEnds(ctx, seed.userID)
+	rows, _, err = repo.ListForYouOwnerCards(ctx, seed.userID, now)
 	if err != nil {
 		t.Fatalf("list after failure: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestForYouSessionEndsPG(t *testing.T) {
 	`, staleReq.ID, now, seed.userID); err != nil {
 		t.Fatalf("approve by hand: %v", err)
 	}
-	rows, err = repo.ListForYouSessionEnds(ctx, seed.userID)
+	rows, _, err = repo.ListForYouOwnerCards(ctx, seed.userID, now)
 	if err != nil {
 		t.Fatalf("list stale: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestForYouSessionEndsPG(t *testing.T) {
 		t.Fatalf("refuse: %v", err)
 	}
 
-	rows, err = repo.ListForYouSessionEnds(ctx, seed.userID)
+	rows, _, err = repo.ListForYouOwnerCards(ctx, seed.userID, now)
 	if err != nil {
 		t.Fatalf("list final: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestForYouSessionEndsPG(t *testing.T) {
 		t.Fatalf("pending request %d disappeared: %+v", pendingReq.ID, rows)
 	}
 
-	others, err := repo.ListForYouSessionEnds(ctx, seed.userID+1000)
+	others, _, err := repo.ListForYouOwnerCards(ctx, seed.userID+1000, now)
 	if err != nil {
 		t.Fatalf("list other owner: %v", err)
 	}

@@ -36,7 +36,6 @@ type Project struct {
 	Kind ProjectKind
 }
 
-// ProjectRules: what ResolveProject reads from the machine.
 type ProjectRules struct {
 	Home     string
 	Goos     string

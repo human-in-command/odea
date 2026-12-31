@@ -42,7 +42,6 @@ const (
 // RequiredMethods: without one of them, no wake-up through the daemon.
 var RequiredMethods = []string{QueueAddMethod, SteerMethod, ReadMethod, TurnsListMethod}
 
-// probeMethod: a method no daemon knows.
 const probeMethod = "agora/sonde-des-methodes"
 
 // The statuses of a thread (ThreadStatus.type).
@@ -72,7 +71,6 @@ type Notification struct {
 	Params any    `json:"params,omitempty"`
 }
 
-// RPCError: the error of a response.
 type RPCError struct {
 	Code    int64  `json:"code"`
 	Message string `json:"message"`
@@ -80,7 +78,6 @@ type RPCError struct {
 
 func (e *RPCError) Error() string { return e.Message }
 
-// Message: everything that comes from the daemon (response or notification).
 type Message struct {
 	ID     *int64          `json:"id,omitempty"`
 	Method string          `json:"method,omitempty"`
@@ -89,7 +86,6 @@ type Message struct {
 	Error  *RPCError       `json:"error,omitempty"`
 }
 
-// ThreadStatus: ThreadStatus.
 type ThreadStatus struct {
 	Type        string   `json:"type"`
 	ActiveFlags []string `json:"activeFlags,omitempty"`
@@ -108,18 +104,16 @@ func (s ThreadStatus) Waits() (bool, string) {
 	return false, ""
 }
 
-// StatusChanged: the thread/status/changed notification.
 type StatusChanged struct {
 	ThreadID string       `json:"threadId"`
 	Status   ThreadStatus `json:"status"`
 }
 
-// ThreadClosed: thread/closed.
 type ThreadClosed struct {
 	ThreadID string `json:"threadId"`
 }
 
-// Thread: what is used of Thread (thread/read).
+// Only the fields the adapter uses, from thread/read.
 type Thread struct {
 	ID         string       `json:"id"`
 	Cwd        string       `json:"cwd"`
@@ -129,13 +123,11 @@ type Thread struct {
 	Path       string       `json:"path"`
 }
 
-// Turn: what is used of Turn.
 type Turn struct {
 	ID     string `json:"id"`
 	Status string `json:"status"` // inProgress, completed, interrupted, failed
 }
 
-// Input: a text UserInput.
 type Input struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
@@ -168,7 +160,6 @@ func ProbeMethods(e *RPCError) map[string]bool {
 	return out
 }
 
-// MissingOnes: the required methods absent from `connues`.
 func MissingOnes(knownOnes map[string]bool) []string {
 	var out []string
 	for _, m := range RequiredMethods {

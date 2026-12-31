@@ -1,7 +1,5 @@
 package operations
 
-// -- session --
-
 type sessionMetricRaw struct {
 	State       string `json:"state,omitempty"`
 	Reason      string `json:"reason,omitempty"`

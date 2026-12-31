@@ -1,11 +1,8 @@
 package stale
 
-// Detection: the skills the tool reads, and the guides of the repositories
-// it serves. Read only, with the same safeguards as the other readings of
-// the user's files: a link is never followed (neither the file, nor a folder
-// on its path), a file is only ever opened for reading, on MaxRead bytes
-// at most. Of the file, only its path, the numbers of the matching lines and
-// the patterns are kept: the content is neither sent nor retained.
+// Read only, like every reading of the user's files: a link is never followed
+// (neither the file nor a folder on its path). Only the path, the numbers of the
+// matching lines and the patterns are kept: the content is neither sent nor retained.
 
 import (
 	"io"
@@ -15,32 +12,26 @@ import (
 	"strings"
 )
 
-// The kinds of an outdated file.
 const (
 	KindSkill = "skill"
 	KindGuide = "guide"
 )
 
-// Max: the outdated files declared per installation.
 const Max = 50
 
-// MaxRead: a bigger file is only read on its first bytes.
 const MaxRead = 1 << 20
 
-// InstructionFiles: the guides looked for at the root of a repository
-// and in its parent folders, in reporting order.
 var InstructionFiles = []string{"AGENTS.md", "CLAUDE.md", "AGENT.local.md", filepath.Join(".claude", "CLAUDE.md"), "GEMINI.md"}
 
-// SkillNames: the names of the Agora skills. None is installed any more: a
-// skill that bears one of them is outdated, whatever its content.
+// None of them is installed any more: a skill bearing one of these names is
+// outdated, whatever its content.
 var SkillNames = []string{"agora"}
 
-// Finding: a file that describes the old Agora.
 type Finding struct {
-	Kind       string // KindSkill or KindGuide
-	Path       string // absolute
-	Repository string // the root of the repository through which the guide was found ("": a skill)
-	Lines      []int  // MaxLines at most
+	Kind       string
+	Path       string
+	Repository string // the root of the repository that found the guide; "" for a skill
+	Lines      []int
 	Patterns   []string
 }
 
@@ -72,10 +63,7 @@ func agoraName(name string) bool {
 	return false
 }
 
-// Skills: in each folder of `folders`, the outdated
-// `<folder>/<name>/SKILL.md` skills — named `agora`, or
-// containing a pattern. A skill folder or a SKILL.md that is a link is not
-// read.
+// Skills: the outdated `<folder>/<name>/SKILL.md` files of `folders`. A link is never read.
 func Skills(folders []string) []Finding {
 	var out []Finding
 	seenSet := map[string]bool{}
@@ -107,11 +95,6 @@ func Skills(folders []string) []Finding {
 	return out
 }
 
-// Guides: for each repository of `depots` (its root), the outdated guides —
-// the InstructionFiles of the root, the files they import by `@path`
-// (one level, under the root only), and the same names in the parent folders
-// up to the home directory `home`, excluded. A file found by two
-// repositories is only reported once, with the first.
 func Guides(repos []string, home string) []Finding {
 	var out []Finding
 	seenSet := map[string]bool{}
@@ -166,8 +149,7 @@ var (
 	reInlineCode = regexp.MustCompile("`[^`]*`")
 )
 
-// Imports: the paths imported by `@path` in a guide (Claude Code's syntax),
-// outside code blocks and snippets; an address (`a@b`) is not one.
+// Imports: the `@path` imports of a guide (Claude Code's syntax). An address (`a@b`) is not one.
 func Imports(content string) []string {
 	var out []string
 	inBlock := false
@@ -188,9 +170,8 @@ func Imports(content string) []string {
 	return out
 }
 
-// importedUnder: the imported path `imp`, relative to `base`, if it stays under
-// `racine` without crossing a link (no folder of its path is one). `~` is
-// not expanded: the home directory is not under a repository.
+// importedUnder: the imported path, if it stays under root without crossing a link.
+// `~` is not expanded: the home directory is not under a repository.
 func importedUnder(root, base, imp string) (string, bool) {
 	if strings.HasPrefix(imp, "~") {
 		return "", false

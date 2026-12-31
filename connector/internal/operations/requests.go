@@ -11,8 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- requests --
-
 type requestCreatePayload struct {
 	Question     bool     `json:"question,omitempty"`
 	Announcement bool     `json:"announcement,omitempty"`
@@ -384,7 +382,6 @@ func announcementLineFromRawOrState(raw json.RawMessage, state, takenBy string) 
 	return state
 }
 
-// take: volunteer for an announcement.
 func (g *Operations) take(a A, _ *string) (Output, error) {
 	r, raw, err := answered[apiv3.TakeAnnouncementResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/take", struct{}{})
 	if err != nil {
@@ -408,7 +405,6 @@ func TakenLine(m string, r apiv3.TakeAnnouncementResponse, announcementLine stri
 	return line
 }
 
-// release: give back a taken announcement; it becomes available again.
 func (g *Operations) release(a A, _ *string) (Output, error) {
 	r, raw, err := answered[apiv3.ReleaseAnnouncementResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/release", struct{}{})
 	if err != nil {

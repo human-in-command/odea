@@ -49,7 +49,6 @@ type codexDelivery struct {
 	heldUntil  time.Time // when it is reported again
 }
 
-// DeliverCondition: contract.Delivers.
 func (c *Codex) DeliverCondition(s *contract.LocalSession) string {
 	if s != nil && c.deliveries.De(s) != nil {
 		return ""
@@ -57,7 +56,6 @@ func (c *Codex) DeliverCondition(s *contract.LocalSession) string {
 	return "no deliverer: session is handed over to the connector on its first turn (SessionStart hook)"
 }
 
-// OpenDelivery: contract.Delivers.
 func (c *Codex) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	if s == nil || !ThreadRe.MatchString(s.Key) {
 		return nil, contract.NewRefusal("invalid Codex session: expected thread identifier")
@@ -95,7 +93,6 @@ func clientIdent(text, id string) string {
 	return fmt.Sprintf("agora-avis-%s-%d", hex.EncodeToString(h[:])[:12], time.Now().UnixMilli())
 }
 
-// Deliver: contract.Delivery.
 func (l *codexDelivery) Deliver(text string, msg *contract.DeliveryMessage) error {
 	var id string
 	if msg != nil {
@@ -133,7 +130,6 @@ func (l *codexDelivery) Deliver(text string, msg *contract.DeliveryMessage) erro
 	return nil
 }
 
-// watchOver: pours the fallback box into the returned daemon.
 func (l *codexDelivery) watchOver() {
 	t := time.NewTicker(watchPeriod)
 	defer t.Stop()
@@ -207,7 +203,6 @@ func depositLetterForced(b string, x letter) error {
 	return depositLetter(b, x.ID, x.Text)
 }
 
-// Pulse: contract.Delivery.
 func (l *codexDelivery) Pulse() (bool, string, bool) {
 	if finishedOne(l.tool.mailboxes, l.key) {
 		return false, "Codex session ended (SessionEnd hook)", false
@@ -230,7 +225,6 @@ func (l *codexDelivery) Refresh(sig contract.Signal) {
 	}
 }
 
-// Detail: contract.Delivery.
 func (l *codexDelivery) Detail() string {
 	d := l.tool.daemonIfStarted()
 	if d == nil {
@@ -243,14 +237,12 @@ func (l *codexDelivery) Detail() string {
 	return "at turn end only (Stop hook): " + contract.Truncate(reason, 120)
 }
 
-// SessionID: contract.Delivery.
 func (l *codexDelivery) SessionID() int64 {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.sid
 }
 
-// Close: contract.Delivery.
 func (l *codexDelivery) Close() error {
 	l.mu.Lock()
 	if l.stoppedOne {

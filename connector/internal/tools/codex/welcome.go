@@ -21,9 +21,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// WelcomeCap: contract.WelcomeCap — the SessionStart hook carries
-// additionalContextLimit = 5,000 tokens (hooks.go): beyond it, Codex only gives
-// the model a preview. 16,000 characters stay below.
+// The SessionStart hook carries additionalContextLimit = 5,000 tokens
+// (hooks.go): beyond it, Codex only gives the model a preview. 16,000 characters
+// stay below.
 func (*Codex) WelcomeCap() (int, int) { return 16000, 0 }
 
 // readyWait: a daemon just started has this long to be joined before the
@@ -127,7 +127,6 @@ func decodeWelcomeText(b []byte) string {
 	return ""
 }
 
-// StartWelcome: contract.CustomWelcome.
 func (c *Codex) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerPID int, aPID bool, _ bool) contract.RenderedWelcome {
 	quietTime := func(l string) contract.RenderedWelcome {
 		return contract.RenderedWelcome{Output: "Odea — " + l + " The session continues without Odea."}

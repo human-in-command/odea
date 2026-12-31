@@ -36,7 +36,6 @@ func TestSpawnOutputSchemaInlineAndFile(t *testing.T) {
 		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
-	// 1. Inline JSON Schema on existing thread
 	inlineSchema := `{"type":"object","required":["summary"],"properties":{"summary":{"type":"string"}}}`
 	r := runCLI(t, sv, []string{
 		"spawn", "42",
@@ -66,7 +65,6 @@ func TestSpawnOutputSchemaInlineAndFile(t *testing.T) {
 		t.Fatalf("expected ephemeral task worker hint in spawn output, got: %s", r.Get("output"))
 	}
 
-	// 2. @file JSON Schema with UTF-8 BOM (Windows PowerShell safe) and --new-thread
 	schemaPath := filepath.Join(t.TempDir(), "contract.json")
 	fileContent := append([]byte{0xEF, 0xBB, 0xBF}, []byte(`{"type":"object","required":["ok"],"properties":{"ok":{"type":"boolean"}}}`)...)
 	if err := os.WriteFile(schemaPath, fileContent, 0o600); err != nil {
@@ -152,7 +150,6 @@ func TestDeliverJSONStdinAndBlocked(t *testing.T) {
 		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
-	// 1. --json inline payload
 	r := runCLI(t, sv, []string{"deliver", "--json", `{"summary":"all good","count":3}`}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("deliver --json failed (code %d): %s", code, r.Get("output"))
@@ -169,7 +166,6 @@ func TestDeliverJSONStdinAndBlocked(t *testing.T) {
 		t.Fatalf("expected output object in deliver body, got %#v", (*seen)[0].Body["output"])
 	}
 
-	// 2. JSON payload from stdin
 	stdinBody := "{\"summary\":\"from stdin\"}\n"
 	r = runCLI(t, sv, []string{"deliver", "--summary", "Short summary"}, &stdinBody)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
@@ -186,7 +182,6 @@ func TestDeliverJSONStdinAndBlocked(t *testing.T) {
 		t.Fatalf("expected summary in deliver body, got %#v", (*seen)[1].Body["summary"])
 	}
 
-	// 3. --blocked explicit blockage
 	r = runCLI(t, sv, []string{"deliver", "--blocked", "Missing staging API key"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
 		t.Fatalf("deliver --blocked failed (code %d): %s", code, r.Get("output"))

@@ -21,7 +21,6 @@ type Scopes struct {
 	Stop func(names []string) (stopped, left []string, err error)
 }
 
-// Prune: `names` without the scopes known to be gone.
 func (s Scopes) Prune(names []string) []string {
 	if s.Live == nil || len(names) == 0 {
 		return names

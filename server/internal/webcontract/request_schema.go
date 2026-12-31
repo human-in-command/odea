@@ -15,11 +15,8 @@ import (
 // is accepted.
 const requestTypeMethod = "OpenAPIRequestType"
 
-// requestExamplesMethod gives the examples of a body.
 const requestExamplesMethod = "OpenAPIExamples"
 
-// requestBuilder translates the Go types handlers decode into OpenAPI request
-// schemas.
 type requestBuilder struct {
 	pkg      *Package
 	declared func(fn *types.Func) (string, bool)
@@ -27,10 +24,8 @@ type requestBuilder struct {
 	comments *commentIndex
 	schemas  map[string]*yaml.Node
 	gaps     []string
-	// at is the path of the object being described, from the body down.
-	at string
+	at       string
 
-	// The route being described.
 	route   string
 	pattern string
 	ui      bool
@@ -64,7 +59,6 @@ func (b *requestBuilder) tag(raw string) requestTag {
 	return tag
 }
 
-// marker is the tag of the `_ struct{}` field that describes st as a whole.
 func (b *requestBuilder) marker(st *types.Struct) requestTag {
 	for i := 0; i < st.NumFields(); i++ {
 		if isMarker(st.Field(i)) {
@@ -79,8 +73,6 @@ func isMarker(v *types.Var) bool {
 	return v.Name() == "_" && ok && st.NumFields() == 0
 }
 
-// body is the requestBody of one route whose handler decodes into t: whether it
-// is required and the schema of its JSON form.
 func (b *requestBuilder) body(route, path string, t types.Type) (required bool, schema *yaml.Node) {
 	b.route, b.ui = route, strings.HasPrefix(path, "/api/v3/ui/")
 	pattern, _, _ := strings.Cut(route, " (")
@@ -107,7 +99,6 @@ func (b *requestBuilder) body(route, path string, t types.Type) (required bool, 
 	return !marker.has("optional"), schema
 }
 
-// component records the named schema of st and returns a reference to it.
 func (b *requestBuilder) component(n *types.Named, st *types.Struct) *yaml.Node {
 	marker := b.marker(st)
 	name := marker.values["name"]
@@ -136,7 +127,6 @@ func (b *requestBuilder) component(n *types.Named, st *types.Struct) *yaml.Node 
 	return refNode(name)
 }
 
-// object is the schema of a struct, without a title.
 func (b *requestBuilder) object(st *types.Struct, marker requestTag) *yaml.Node {
 	var props, required []*yaml.Node
 	b.properties(st, &props, &required)
@@ -195,7 +185,6 @@ func (b *requestBuilder) properties(st *types.Struct, props, required *[]*yaml.N
 	}
 }
 
-// gap records a field on which the document and the server differ.
 func (b *requestBuilder) gap(field, mark string) {
 	b.gaps = append(b.gaps, b.pattern+" | "+strings.TrimPrefix(b.at+"."+field, ".")+" | "+mark)
 }
@@ -249,7 +238,6 @@ func (b *requestBuilder) property(v *types.Var, name string, tag requestTag) *ya
 	return node
 }
 
-// literalNode is a default or constant value, typed after the schema it belongs to.
 func literalNode(text string, schema *yaml.Node) *yaml.Node {
 	kind, _ := mapLookup(schema, "type")
 	if kind == nil || kind.Value == "string" {
@@ -268,7 +256,6 @@ func appendPair(node *yaml.Node, key string, value *yaml.Node) {
 	node.Content = append(node.Content, strNode(key), value)
 }
 
-// addExamples writes the examples a body gives of itself, as a JSON array.
 func (b *requestBuilder) addExamples(node *yaml.Node, n *types.Named) {
 	for i := 0; i < n.NumMethods(); i++ {
 		if n.Method(i).Name() != requestExamplesMethod {
@@ -285,7 +272,6 @@ func (b *requestBuilder) addExamples(node *yaml.Node, n *types.Named) {
 	}
 }
 
-// blockStyle drops the JSON style of a parsed node.
 func blockStyle(node *yaml.Node) {
 	node.Style = 0
 	for _, child := range node.Content {

@@ -29,6 +29,7 @@ func New(
 		Wakeups:            repo,
 		Gateways:           repo,
 		Secrets:            repo,
+		SecretApprovals:    repo,
 		Actions:            repo,
 		CreditRead:         repo,
 		CreditOwnerConfig:  repo,

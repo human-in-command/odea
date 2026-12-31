@@ -172,7 +172,7 @@ func askBilling(p agentProcess, timeout time.Duration) (*contract.Quotas, error)
 	}
 }
 
-// PlanQuotasCondition: contract.PlanQuotas — why the plan cannot be asked now.
+// Why the plan cannot be asked now; empty when it can.
 func (a *Agent) PlanQuotasCondition() string {
 	if a.binary("") == "" {
 		return billingNoTool
@@ -183,10 +183,8 @@ func (a *Agent) PlanQuotasCondition() string {
 	return ""
 }
 
-// PlanQuotasEnv: contract.PlanQuotas — the environment `grok` is asked in.
 func (a *Agent) PlanQuotasEnv() []string { return a.turnEnv(a.confEnv(), "") }
 
-// ReadPlanQuotas: contract.PlanQuotas — the current period of the plan.
 func (a *Agent) ReadPlanQuotas() (*contract.Quotas, error) {
 	if reason := a.PlanQuotasCondition(); reason != "" {
 		return nil, readFailure(reason)

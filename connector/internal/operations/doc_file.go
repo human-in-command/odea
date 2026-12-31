@@ -5,8 +5,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- file command (`odea file` / `agora fichier`) --
-
 func numberWord(word string) string {
 	if len(word) > 1 && word[0] == '#' && word[1] >= '0' && word[1] <= '9' && isPositiveInt(word[1:]) {
 		return word[1:]

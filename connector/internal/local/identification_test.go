@@ -184,7 +184,6 @@ func TestAncestryAndPIDGuard(t *testing.T) {
 	if err := VerifyAncestry("claude-code", 1000, true, 4242, m); err != nil {
 		t.Errorf("la session est un ancêtre : %v", err)
 	}
-	// the pid is required: no "without pid" path
 	for name, e := range map[string]error{
 		"sans pid":        VerifyAncestry("claude-code", 0, false, 4242, m),
 		"pair inconnu":    VerifyAncestry("claude-code", 1000, true, 0, m),
@@ -195,7 +194,6 @@ func TestAncestryAndPIDGuard(t *testing.T) {
 			t.Errorf("%s : %v", name, e)
 		}
 	}
-	// ZCode is no longer exempt; its PID (the ZCode process) is checked.
 	var rl *DeliveryRefusal
 	if err := VerifyAncestry("zcode", 0, false, 4242, m); !errors.As(err, &rl) || rl.Code != "outside_session" {
 		t.Errorf("zcode sans pid : refus attendu, %v", err)

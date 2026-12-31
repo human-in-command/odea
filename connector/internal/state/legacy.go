@@ -11,7 +11,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// legacyKeys: former key → key now, across the state files.
 var legacyKeys = map[string]string{
 	"a_accuser": "to_acknowledge", "abandonnee": "abandoned", "binaire": "binary", "bloque_depuis": "blocked_since",
 	"bloque_par": "blocked_by", "cache_ecrit": "cache_write", "cache_lu": "cache_read", "cle": "key",
@@ -30,7 +29,6 @@ var legacyKeys = map[string]string{
 // userMaps: keys whose value is a map of the user's own names, never renamed.
 var userMaps = map[string]bool{"env": true}
 
-// Unmarshal is json.Unmarshal for a state file, former keys included.
 func Unmarshal(data []byte, v any) error {
 	var raw json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {

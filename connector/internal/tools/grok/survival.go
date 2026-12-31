@@ -14,7 +14,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// The shared types, under the grok names.
 type persistedTurn = turnspine.Persisted
 
 var errProcessExited = turnspine.ErrProcessExited
@@ -23,7 +22,7 @@ func (a *Agent) turnBusy(c *conversation) bool { return turnspine.TurnBusy(&a.Co
 
 func (a *Agent) reconcileTurn(c *conversation) { turnspine.ReconcileTurn(&a.Core, c) }
 
-// renderFirstTurn: folds the first turn in — the shared base, under the name.
+// renderFirstTurn folds the first turn in.
 func (a *Agent) renderFirstTurn(c *conversation, output string, errTurn error, errs string, startedAt time.Time) {
 	turnspine.RenderFirstTurn(&a.Core, c, output, errTurn, errs, startedAt)
 }

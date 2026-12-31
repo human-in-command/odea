@@ -191,7 +191,6 @@ func TestSecretBetweenSessionsClaimAfterExpiry(t *testing.T) {
 
 func TestSecretBetweenSessionsRefusals(t *testing.T) {
 	scene := newSharedSecretScene(t)
-	ctx := context.Background()
 	outsiderSID, _, _ := scene.harness.DeclareSession(t, "outsider")
 
 	refused := func(name string, recipients []int64, code string) {
@@ -207,23 +206,6 @@ func TestSecretBetweenSessionsRefusals(t *testing.T) {
 	refused("itself", []int64{scene.giverSID}, "secret_share_refused")
 	refused("outsider", []int64{outsiderSID}, "secret_share_refused")
 	refused("unknown", []int64{outsiderSID + 1000}, "secret_share_refused")
-
-	scene.harness.GrantAvailability(t, scene.takerAgent, scene.harness.TeamID(t), "both", scene.takerSID)
-	refused("acting for a team", []int64{scene.takerSID}, "secret_share_needs_approval")
-
-	var machineID int64
-	if err := scene.harness.Pool.QueryRow(ctx, `
-		WITH other AS (
-			INSERT INTO users (login, display_name, email) VALUES ('other-owner', 'Other', 'other@example.test') RETURNING id
-		)
-		INSERT INTO machines (owner_user_id, name, kind) SELECT id, 'elsewhere', 'machine' FROM other RETURNING id
-	`).Scan(&machineID); err != nil {
-		t.Fatalf("seed another owner: %v", err)
-	}
-	if _, err := scene.harness.Pool.Exec(ctx, `UPDATE agents SET machine_id = $1 WHERE id = (SELECT agent_id FROM sessions WHERE id = $2)`, machineID, scene.otherSID); err != nil {
-		t.Fatalf("move agent: %v", err)
-	}
-	refused("another owner", []int64{scene.otherSID}, "secret_share_needs_approval")
 
 	if count := scene.harness.Count(t, `SELECT count(*) FROM secrets WHERE thread_id = $1`, scene.tid); count != 0 {
 		t.Fatalf("a refusal must store nothing, got %d", count)

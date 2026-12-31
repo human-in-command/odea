@@ -165,7 +165,6 @@ func TestDocLifecycleDraftAddFileReady(t *testing.T) {
 		}
 	})
 
-	// 1. doc new (defaults to draft)
 	r1 := runCLI(t, sv, []string{"doc", "new", "42", "Design review"}, nil)
 	if code, _ := pyjson.Int(r1.Get("code")); code != grammar.OK {
 		t.Fatalf("doc new failed: %s", r1.Get("output"))
@@ -177,7 +176,6 @@ func TestDocLifecycleDraftAddFileReady(t *testing.T) {
 		t.Errorf("unexpected POST /decks body: %+v", (*seen)[0].Body)
 	}
 
-	// 2. doc add --file
 	r2 := runCLI(t, sv, []string{"doc", "add", "42", "7", "--file", imgPath, "--caption", "Before"}, nil)
 	if code, _ := pyjson.Int(r2.Get("code")); code != grammar.OK {
 		t.Fatalf("doc add failed: %s", r2.Get("output"))
@@ -187,7 +185,6 @@ func TestDocLifecycleDraftAddFileReady(t *testing.T) {
 		t.Errorf("unexpected file upload call: %+v", (*seen)[2])
 	}
 
-	// 3. doc ready
 	r3 := runCLI(t, sv, []string{"doc", "ready", "42", "7"}, nil)
 	if code, _ := pyjson.Int(r3.Get("code")); code != grammar.OK {
 		t.Fatalf("doc ready failed: %s", r3.Get("output"))
@@ -226,7 +223,6 @@ func TestDocEditCachedVersionAndForceOnStale(t *testing.T) {
 		}
 	})
 
-	// 1. Read document -> caches block 901 at v2
 	rRead := runCLI(t, sv, []string{"doc", "42", "9"}, nil)
 	if code, _ := pyjson.Int(rRead.Get("code")); code != grammar.OK {
 		t.Fatalf("doc read failed: %s", rRead.Get("output"))
@@ -235,7 +231,6 @@ func TestDocEditCachedVersionAndForceOnStale(t *testing.T) {
 		t.Errorf("expected block numbered 9.1, got:\n%s", rRead.Get("output"))
 	}
 
-	// 2. Edit resolves panel number on server, then uses cached version
 	beforeCount := len(*seen)
 	updated := "line one\nline two updated\nline three"
 	rEdit := runCLI(t, sv, []string{"doc", "edit", "42", "9.1"}, &updated)
@@ -251,7 +246,6 @@ func TestDocEditCachedVersionAndForceOnStale(t *testing.T) {
 		t.Errorf("expected cached version 2, got %v", (*seen)[beforeCount+1].Body["version"])
 	}
 
-	// 3. Simulate concurrent edit on server (now v4)
 	blockVersion = 4
 	blockContent = "server line one\nline two updated\nline three"
 
@@ -266,7 +260,6 @@ func TestDocEditCachedVersionAndForceOnStale(t *testing.T) {
 		t.Errorf("expected 2 diff lines and --force hint, got:\n%s", out)
 	}
 
-	// 4. Retry with --force -> re-reads v4 and retries PATCH -> v5
 	rForce := runCLI(t, sv, []string{"doc", "edit", "42", "9.1", "--force"}, &mine)
 	if code, _ := pyjson.Int(rForce.Get("code")); code != grammar.OK {
 		t.Fatalf("doc edit --force failed: %s", rForce.Get("output"))

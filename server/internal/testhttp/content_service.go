@@ -57,6 +57,7 @@ func NewTestContentService(tx ports.TxManager, repo *postgres.ContentRepo, objec
 			Secrets:            repo,
 			HumanSecrets:       repo,
 			SecretShares:       repo,
+			SecretApprovals:    repo,
 			Support:            repo,
 			Warnings:           repo,
 			UIDocActions:       repo,

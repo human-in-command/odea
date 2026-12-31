@@ -24,7 +24,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// Server settings (agora_local.py).
 const (
 	Concurrency  = 8
 	RequestWaitS = 10 * time.Second
@@ -38,7 +37,6 @@ type RawHandler func(raw []byte, pid int, aPID bool) []byte
 // the Concurrency limit, returning the encoded JSON response bytes (nil: nothing).
 type RawLongCommand func(raw []byte, pid int, aPID bool, c net.Conn) []byte
 
-// Server: the connector's local socket.
 type Server struct {
 	Address    string
 	Machine    contract.Machine
@@ -86,8 +84,6 @@ func PrepareDir(address string, m contract.Machine) string {
 	return ""
 }
 
-// Start: prepares the folder, removes a socket left by a stopped
-// connector, listens, sets 0600, and serves in a goroutine.
 func (s *Server) Start() error {
 	if s.Address == "" {
 		return errors.New("local socket not supported on " + Platform())
@@ -115,7 +111,6 @@ func (s *Server) Start() error {
 	return nil
 }
 
-// Stop: closes the listener.
 func (s *Server) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -210,7 +205,7 @@ func (s *Server) serve(c net.Conn) {
 	if err != nil {
 		var ne net.Error
 		if errors.As(err, &ne) && ne.Timeout() {
-			return // `conn.poll(ATTENTE_REQUETE_S)` false: nothing
+			return
 		}
 		var ec *frameError
 		name := pyErrorName(s.Machine, err)
@@ -265,10 +260,8 @@ func (s *Server) serve(c net.Conn) {
 	}
 }
 
-// StripPy follows `str.strip()`.
 func StripPy(s string) string { return stripPy(s) }
 
-// stripPy follows `str.strip()`.
 func stripPy(s string) string {
 	return strings.TrimFunc(s, func(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) })
 }

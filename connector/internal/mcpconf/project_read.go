@@ -9,7 +9,6 @@ import (
 	"slices"
 )
 
-// ProjectRead is the result of reading a folder's `.mcp.json`.
 type ProjectRead struct {
 	Path      string
 	Present   bool
@@ -73,8 +72,6 @@ func (p *projectFileJSON) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// activeEntryNames returns the sorted names of all entries in doc.MCPServers
-// that are not explicitly disabled (`"disabled": true`).
 func activeEntryNames(doc projectFileJSON) []string {
 	if len(doc.MCPServers) == 0 {
 		return nil

@@ -31,7 +31,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// ModelListMethod: the daemon method that lists the models.
 const ModelListMethod = "model/list"
 
 // Rates of the catalog cache (the other adapters'; the daemon list and the
@@ -189,8 +188,8 @@ func daemonModelsPage(raw json.RawMessage) ([]modelEntry, string) {
 	return modelListEntries(raw), env.NextCursor
 }
 
-// CatalogModels: contract.ModelCatalog. The machine configuration first,
-// then the daemon's list (cached), the local cache, nothing last.
+// The machine configuration first, then the daemon's list (cached), the local
+// cache, nothing last.
 func (c *Codex) CatalogModels() []contract.CatalogModel {
 	if l := contract.ConfModels(c.conf); l != nil {
 		return l
@@ -209,8 +208,7 @@ func (c *Codex) CatalogModels() []contract.CatalogModel {
 	return append([]contract.CatalogModel(nil), c.modelsRead...)
 }
 
-// RefreshModels: contract.ModelsRefresher. The list is read again at the next
-// declaration (the connection came back: a list read while it was cut is only
+// The list is read again at the next declaration (the connection came back: a list read while it was cut is only
 // the fallback).
 func (c *Codex) RefreshModels() {
 	c.mmu.Lock()
@@ -218,7 +216,6 @@ func (c *Codex) RefreshModels() {
 	c.modelsRead, c.modelsTriedAt = nil, time.Time{}
 }
 
-// readCatalog: the daemon's `model/list`, else the tool's local cache.
 func (c *Codex) readCatalog() ([]contract.CatalogModel, error) {
 	l, daemonErr := c.readDaemonModels()
 	if len(l) > 0 {
@@ -272,7 +269,7 @@ func (c *Codex) readDaemonModels() ([]contract.CatalogModel, error) {
 	return catalogFromEntries(entries), nil
 }
 
-// ReadModel: contract.ReadsModel — the model the thread serves, read from the
+// The model the thread serves, read from the
 // daemon (`thread/read`); without a joined daemon, the model asked at spawn
 // (the launch record); "": not known.
 func (c *Codex) ReadModel(s *contract.LocalSession) (string, error) {
@@ -294,7 +291,6 @@ func (c *Codex) ReadModel(s *contract.LocalSession) (string, error) {
 	return "", nil
 }
 
-// ReadModelCondition: contract.ReadsModel.
 func (*Codex) ReadModelCondition(*contract.LocalSession) string { return "" }
 
 // spawnModelEffort: the model and the reasoning effort asked at the spawn of

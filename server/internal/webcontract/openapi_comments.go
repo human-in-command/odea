@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// commentIndex lazily indexes Go doc comments on types and struct fields.
 type commentIndex struct {
 	root      *Package
 	indexed   map[*Package]bool
@@ -147,8 +146,6 @@ func (ci *commentIndex) fieldDoc(obj types.Object) string {
 	return ci.fieldDocs[obj]
 }
 
-// cleanDocComment turns Go comment groups into a single OpenAPI description,
-// stripping attached directive lines (//word...) and repo-specific markers.
 func cleanDocComment(groups ...*ast.CommentGroup) string {
 	var parts []string
 	for _, cg := range groups {

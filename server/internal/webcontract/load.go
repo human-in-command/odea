@@ -21,7 +21,6 @@ import (
 	"strings"
 )
 
-// Package is one type-checked Go package: its syntax and the types of every expression.
 type Package struct {
 	Fset   *token.FileSet
 	Files  []*ast.File
@@ -31,7 +30,6 @@ type Package struct {
 	deps   map[string]*Package
 }
 
-// listedPackage is the part of `go list -json` output the loader reads.
 type listedPackage struct {
 	ImportPath string
 	Dir        string
@@ -79,7 +77,6 @@ func newSourceImporter(target string, listed map[string]listedPackage) *sourceIm
 	return imp
 }
 
-// Import implements types.Importer.
 func (s *sourceImporter) Import(path string) (*types.Package, error) {
 	lp, ok := s.listed[path]
 	if !ok || !strings.HasPrefix(path, s.prefix) {
@@ -119,8 +116,6 @@ func loadListed(target listedPackage, fset *token.FileSet, imp types.Importer) (
 	return Check(target.ImportPath, fset, files, imp)
 }
 
-// packageFor returns the parsed and type-checked Package for target, loading it
-// lazily from the go list metadata when target is an imported dependency.
 func (p *Package) packageFor(target *types.Package) (*Package, error) {
 	if target == p.Types {
 		return p, nil
@@ -144,8 +139,6 @@ func (p *Package) packageFor(target *types.Package) (*Package, error) {
 	return dep, nil
 }
 
-// subpackages returns p followed by every imported package whose import path
-// lies under p's import path (loaded via packageFor), sorted by path.
 func (p *Package) subpackages() ([]*Package, error) {
 	out := []*Package{p}
 	if p == nil || p.Types == nil {
@@ -183,8 +176,6 @@ func (p *Package) subpackages() ([]*Package, error) {
 	return append(out, subs...), nil
 }
 
-// positionFor resolves pos using the FileSet of obj's owning package when
-// loaded via packageFor, falling back to p.Fset.
 func (p *Package) positionFor(obj types.Object, pos token.Pos) token.Position {
 	if p == nil {
 		return token.Position{}
@@ -200,7 +191,6 @@ func (p *Package) positionFor(obj types.Object, pos token.Pos) token.Position {
 	return p.Fset.Position(pos)
 }
 
-// Check type-checks already parsed files as the package path.
 func Check(path string, fset *token.FileSet, files []*ast.File, imp types.Importer) (*Package, error) {
 	info := &types.Info{
 		Types:      map[ast.Expr]types.TypeAndValue{},
@@ -217,7 +207,6 @@ func Check(path string, fset *token.FileSet, files []*ast.File, imp types.Import
 	return &Package{Fset: fset, Files: files, Info: info, Types: pkg}, nil
 }
 
-// goList lists the package in dir and its dependencies, the package itself last.
 func goList(dir string) ([]listedPackage, error) {
 	cmd := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Dir,Export,GoFiles", ".")
 	cmd.Dir = dir

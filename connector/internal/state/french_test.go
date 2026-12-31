@@ -9,7 +9,6 @@ import (
 func TestCountFrench(t *testing.T) {
 	home := t.TempDir()
 	paths := For(home, "linux")
-	// Never creates the folder of the machine.
 	CountFrench(paths.French, []string{"ecrire"})
 	if _, err := os.Stat(paths.Folder); !os.IsNotExist(err) {
 		t.Fatalf("folder created: %v", err)

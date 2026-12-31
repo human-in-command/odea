@@ -56,7 +56,6 @@ type LegacyEnv struct {
 	Identifier     func(token string) (machine string, currentState TokenState)
 	Revoke         func(token string) error // by the token itself
 
-	// Skills: the `agora` skill of each tool.
 	Skills []NamedSkill
 }
 
@@ -380,8 +379,6 @@ func eraseToken(env *LegacyEnv, x Legacy) string {
 	}
 	return name + " deleted"
 }
-
-// -- the real environment -------------------------------------------------
 
 func userSystemctl(args ...string) error {
 	if WithoutActivation() {

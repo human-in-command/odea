@@ -18,7 +18,7 @@ import (
 	"odea/connector/internal/hooks"
 )
 
-// The capabilities the adapter must hold (first three work items).
+// The interfaces the adapter satisfies.
 var (
 	_ contract.Tool                       = (*Codex)(nil)
 	_ contract.Delivers                   = (*Codex)(nil)
@@ -44,8 +44,6 @@ var (
 )
 
 const trialThread = "01a1cf93-dcf7-7912-a67b-fbf35430e270" // that of the bench (testdata)
-
-// -- fake machine and service ----------------------------------------------------
 
 type trialLock struct{ released *bool }
 
@@ -124,8 +122,6 @@ func readFixture(t *testing.T, name string) []byte {
 	}
 	return b
 }
-
-// -- protocol --------------------------------------------------------------------
 
 // The probe of the real daemon lists all its methods, including those of
 // delivery; an error of another shape allows no conclusion.
@@ -211,8 +207,6 @@ func TestVersionAndProcess(t *testing.T) {
 		t.Fatal("le démon porte plusieurs sessions")
 	}
 }
-
-// -- the daemon ------------------------------------------------------------------
 
 // Alone, the loop waits twice as long after each failure, up to maxWait. A wake
 // cuts the longest of these waits, and the backoff starts over: a daemon back
@@ -311,8 +305,6 @@ func TestAwaitReadyWakesClientHeldInBackoff(t *testing.T) {
 	}
 }
 
-// -- delivery --------------------------------------------------------------------
-
 // Daemon absent: the letter goes into the box; the Stop hook collects it once
 // (decision: block), never twice in a row.
 func TestTurnEndFallback(t *testing.T) {
@@ -356,8 +348,6 @@ func TestTurnEndFallback(t *testing.T) {
 	}
 }
 
-// -- the hook shim ---------------------------------------------------------------
-
 // Without a daemon: activity and turn are unknown.
 func TestActivityWithoutDaemon(t *testing.T) {
 	c := trialCodex(t, nil)
@@ -369,8 +359,6 @@ func TestActivityWithoutDaemon(t *testing.T) {
 		t.Fatal("tour connu sans démon")
 	}
 }
-
-// -- hooks and trust -------------------------------------------------------------
 
 // Our hooks merged into the user's hooks.json, never the rest; removal only
 // takes them out.

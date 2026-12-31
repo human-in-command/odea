@@ -30,7 +30,6 @@ type SessionPresence struct {
 	LastBusyAt *time.Time
 }
 
-// RateLimitState tracks login/auth throttling for a single key.
 type RateLimitState struct {
 	Failures  int
 	Locks     int
@@ -43,7 +42,6 @@ type Lease interface {
 	Release(ctx context.Context) error
 }
 
-// PresenceStore manages volatile, TTL-scoped session presence and live activity.
 type PresenceStore interface {
 	UpsertPresence(ctx context.Context, p SessionPresence, ttl time.Duration) error
 	GetPresence(ctx context.Context, sessionID int64) (*SessionPresence, error)
@@ -51,15 +49,12 @@ type PresenceStore interface {
 	DeletePresence(ctx context.Context, sessionID int64) error
 }
 
-// RateLimitStore manages volatile, TTL-scoped login and auth throttling state.
 type RateLimitStore interface {
 	GetRateLimit(ctx context.Context, key string) (*RateLimitState, error)
 	SetRateLimit(ctx context.Context, key string, state RateLimitState, ttl time.Duration) error
 	DeleteRateLimit(ctx context.Context, key string) error
 }
 
-// KVStore manages volatile, short-lived key-value entries such as WebAuthn
-// challenges and one-time nonces.
 type KVStore interface {
 	SetKV(ctx context.Context, key string, value []byte, ttl time.Duration) error
 	GetKV(ctx context.Context, key string) ([]byte, bool, error)
@@ -72,7 +67,6 @@ type ExpiryPurger interface {
 	SweepExpired(ctx context.Context) (int64, error)
 }
 
-// LockStore manages volatile distributed mutual exclusion leases.
 type LockStore interface {
 	TryLock(ctx context.Context, name string, ttl time.Duration) (Lease, bool, error)
 }

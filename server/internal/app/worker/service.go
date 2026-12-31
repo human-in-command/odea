@@ -195,6 +195,7 @@ type Stores struct {
 	Wakeups            workerports.WakeupRepository
 	Gateways           workerports.GatewayRepository
 	Secrets            workerports.SecretRepository
+	SecretApprovals    workerports.SecretApprovalRepository
 	Actions            workerports.ActionRepository
 	CreditRead         workerports.CreditFailoverReadRepository
 	CreditOwnerConfig  workerports.CreditOwnerConfigRepository

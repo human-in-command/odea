@@ -9,7 +9,6 @@ package machine
 
 import "path/filepath"
 
-// RealPath: absolute path, links resolved (os.path.realpath).
 func RealPath(path string) string {
 	abs, err := filepath.Abs(path)
 	if err != nil {

@@ -14,8 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- my session --
-
 func optStrPtr(v string) *string {
 	if v == "" {
 		return nil

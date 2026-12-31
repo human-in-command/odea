@@ -310,6 +310,7 @@ export function screenData(data: Payload & {code_to_set?: string}, questions: Qu
     gateway_proposals: data.gateway_proposals || [],
     unapproved_repositories: data.unapproved_repositories || [],
     session_ends: data.session_ends || [],
+    secret_approvals: data.secret_approvals || [],
     guide: data.guide || null,
     code_to_set: data.code_to_set || '',
     tints: data.tints || null };
@@ -321,5 +322,6 @@ export function waitingCounts(d: ForYouData, decisions: number) {
     notAvailable: plainDecks(d).length, np: (d.permissions || []).length, deco, nd: deco.length,
     npa: (d.project_alerts || []).length, npi: (d.pending_agent_invites || []).length,
     ngp: (d.gateway_proposals || []).length, nur: (d.unapproved_repositories || []).length,
-    nlc: (d.launch_consents || []).length, nse: (d.session_ends || []).length };
+    nlc: (d.launch_consents || []).length, nse: (d.session_ends || []).length,
+    nsa: (d.secret_approvals || []).length };
 }

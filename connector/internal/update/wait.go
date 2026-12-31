@@ -1,27 +1,9 @@
 package update
 
-// Redeploying the connector without cutting the turns in flight.
-//
-// The finding: the `odea.service` unit is in KillMode=control-group — any
-// restart of the service (`odea mettre-a-jour` by hand, which does
-// `systemctl --user restart`) kills the `zcode app-server` engines being
-// held; the in-place restart of the hourly update (exec, same PID) cuts
-// their pipes. Resumption is automatic (conversation resumed, message
-// returned to the mailbox), but the turn in flight is lost.
-//
-// The choice: the update WAITS until no turn is in flight before restarting
-// the service, at most MaxTurnsWait; beyond that it restarts anyway, and
-// logs it. Simpler and safer than taking the engines out of the control
-// group (they would then survive a deliberate stop, orphans nobody knows any
-// more).
-//
-// The wait comes AFTER downloading and trying the new binary, and BEFORE
-// replacing it (Install, parameter `attendre`): the trial noted in
-// etat/maj.json (Since) starts at the replacement, and the rollback guard
-// (ReadyTimeout, counted from Since) must not see the wait for turns as a
-// failed start. Between the end of the wait and the restart only the
-// replacement remains (two renames): a turn starting within that window of a
-// few milliseconds would be lost, and resumed as today.
+// The update waits until no turn is in flight before restarting the service,
+// at most MaxTurnsWait: the unit's KillMode=control-group would cut the
+// engines' pipes otherwise. The wait comes after the trial and before the
+// replacement, so the rollback guard does not count it as a failed start.
 
 import (
 	"fmt"
@@ -29,15 +11,8 @@ import (
 	"time"
 )
 
-// Bounds of the wait for turns in flight: 60 seconds — the time when a
-// redeployment had to wait for the end of turns (10 min, measured: 2 min 30
-// on one release) is ending: having the engines survive the restart is the
-// next piece of work, and until then a turn cut at 60 s is lost and resumed
-// as today (the conversation resumes on its own, its message returned to the
-// mailbox). The deadline of the drain's suspension
-// (delivery.suspensionDeadline, 90 s) covers it by far: a healthy install —
-// trial, wait, replacement — fits under it, the guard only fires for a
-// command that disappeared.
+// A turn cut at the bound is lost and resumed as before (the conversation
+// resumes on its own); the suspension deadline of the drain (90 s) covers it.
 const (
 	MaxTurnsWait  = 60 * time.Second
 	TurnsWaitStep = 10 * time.Second

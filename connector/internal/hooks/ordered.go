@@ -35,10 +35,8 @@ type Node struct {
 	obj  *Object
 }
 
-// NewObject returns an empty ordered JSON object.
 func NewObject() *Object { return &Object{} }
 
-// Keys returns the object's keys in insertion order.
 func (o *Object) Keys() []string {
 	if o == nil {
 		return nil
@@ -69,7 +67,6 @@ func (o *Object) Has(k string) bool {
 	return false
 }
 
-// Get returns the node stored under key k and whether it was found.
 func (o *Object) Get(k string) (*Node, bool) {
 	if o == nil {
 		return nil, false
@@ -95,7 +92,6 @@ func (o *Object) Set(k string, v *Node) {
 	o.fields = append(o.fields, jsonField{Key: k, Value: v})
 }
 
-// Del removes key k from the object while keeping the remaining keys' order.
 func (o *Object) Del(k string) {
 	if o == nil {
 		return
@@ -122,19 +118,16 @@ func rawNode(b []byte) *Node {
 	return &Node{kind: nodeRaw, raw: append(json.RawMessage(nil), bytes.TrimSpace(b)...)}
 }
 
-// StringNode returns a JSON string node.
 func StringNode(s string) *Node {
 	var b strings.Builder
 	writeJSONString(&b, s)
 	return &Node{kind: nodeRaw, raw: json.RawMessage(b.String())}
 }
 
-// IntNode returns a JSON integer node.
 func IntNode(v int) *Node {
 	return &Node{kind: nodeRaw, raw: json.RawMessage(fmt.Sprintf("%d", v))}
 }
 
-// BoolNode returns a JSON boolean node.
 func BoolNode(v bool) *Node {
 	if v {
 		return rawNode([]byte("true"))
@@ -142,7 +135,6 @@ func BoolNode(v bool) *Node {
 	return rawNode([]byte("false"))
 }
 
-// ArrayNode returns a JSON array node.
 func ArrayNode(items []*Node) *Node {
 	if items == nil {
 		items = []*Node{}
@@ -158,12 +150,10 @@ func ObjectNode(o *Object) *Node {
 	return &Node{kind: nodeObject, obj: o}
 }
 
-// IsNull reports whether the node is nil or JSON null.
 func (n *Node) IsNull() bool {
 	return n == nil || (n.kind == nodeRaw && bytes.Equal(bytes.TrimSpace(n.raw), []byte("null")))
 }
 
-// AsString returns the string value if the node is a JSON string.
 func (n *Node) AsString() (string, bool) {
 	if n == nil || n.kind != nodeRaw {
 		return "", false
@@ -175,7 +165,6 @@ func (n *Node) AsString() (string, bool) {
 	return s, true
 }
 
-// AsBool returns the boolean value if the node is a JSON boolean.
 func (n *Node) AsBool() (bool, bool) {
 	if n == nil || n.kind != nodeRaw {
 		return false, false
@@ -187,7 +176,6 @@ func (n *Node) AsBool() (bool, bool) {
 	return b, true
 }
 
-// AsObject returns the underlying Object if the node is a JSON object.
 func (n *Node) AsObject() *Object {
 	if n == nil || n.kind != nodeObject {
 		return nil
@@ -195,7 +183,6 @@ func (n *Node) AsObject() *Object {
 	return n.obj
 }
 
-// AsArray returns the elements if the node is a JSON array.
 func (n *Node) AsArray() ([]*Node, bool) {
 	if n == nil || n.kind != nodeArray {
 		return nil, false

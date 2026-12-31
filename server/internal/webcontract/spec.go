@@ -8,16 +8,11 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-// Spec is the part of the hand-written OpenAPI file the comparison reads: the
-// operations with the JSON schema of their success response, and the schemas
-// their references point to.
 type Spec struct {
 	ops     map[string]*specOp
 	schemas map[string]any
 }
 
-// specOp is one operation. key is "METHOD /path" with every path parameter
-// written {}, the form a Go pattern is reduced to as well.
 type specOp struct {
 	label  string
 	schema any // nil when the operation has no JSON success response
@@ -71,7 +66,6 @@ func opKey(method, path string) string {
 	return method + " " + b.String()
 }
 
-// successSchema is the JSON schema of the lowest 2xx response, nil when there is none.
 func successSchema(op map[string]any) any {
 	responses, _ := op["responses"].(map[string]any)
 	codes := make([]string, 0, len(responses))
@@ -93,7 +87,6 @@ func successSchema(op map[string]any) any {
 	return nil
 }
 
-// specShape is a schema reduced to what the comparison reads.
 type specShape struct {
 	nullable   bool
 	hasEnum    bool
@@ -104,8 +97,6 @@ type specShape struct {
 	additional any
 }
 
-// shape resolves references, merges allOf and reads nullability from
-// `nullable`, a type list with null, or an anyOf/oneOf with a null branch.
 func (s *Spec) shape(node any) specShape {
 	out := specShape{props: map[string]any{}, required: map[string]bool{}}
 	s.merge(node, &out, 0)
@@ -154,8 +145,6 @@ func (s *Spec) merge(node any, out *specShape, depth int) {
 	mergeMembers(m, out)
 }
 
-// mergeBranches reads anyOf and oneOf: a null branch makes the value nullable,
-// and a single remaining branch is the schema.
 func (s *Spec) mergeBranches(m map[string]any, out *specShape, depth int) {
 	for _, key := range []string{"anyOf", "oneOf"} {
 		branches, _ := m[key].([]any)
@@ -173,8 +162,6 @@ func (s *Spec) mergeBranches(m map[string]any, out *specShape, depth int) {
 	}
 }
 
-// mergeMembers reads the keys of an object, its required list, and the element
-// schemas of an array or a map.
 func mergeMembers(m map[string]any, out *specShape) {
 	if props, ok := m["properties"].(map[string]any); ok {
 		for name, p := range props {

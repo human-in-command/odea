@@ -223,7 +223,6 @@ func checkOverwriteTarget(path string) error {
 	return nil
 }
 
-// advice: what to do with the file next.
 func advice(typ string) string {
 	if typ == "application/octet-stream" {
 		// a file Odea does not recognize by its content (text, Markdown,
@@ -285,8 +284,6 @@ func (g *Operations) attachment(a A, _ *string) (Output, error) {
 	return Output{Text: "ok attachment #" + n + " · " + name + " · " + readableSize(len(f.Bytes)) + " · " +
 		f.Type + " → " + path + "\n" + advice(f.Type), Raw: raw}, nil
 }
-
-// -- attach ------------------------------------------------------------
 
 // RepositoryType: the Content-Type of a deposit. Odea reads the type from the
 // first bytes, never from this header or from the name.

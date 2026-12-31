@@ -10,9 +10,6 @@ import (
 	"strings"
 )
 
-// bodyRead is what a handler reads of the request body: the types it decodes
-// JSON into, whether it reads a form, takes it as text or streams the bytes as
-// they come, and what the generator could not follow.
 type bodyRead struct {
 	types []types.Type
 	form  bool
@@ -24,8 +21,6 @@ type bodyRead struct {
 // rawBodyDirective on a function declares that it streams the body as it comes.
 const rawBodyDirective = "//webcontract:raw-body"
 
-// bodyWalker follows the request and its body from a handler to the calls that
-// decode it.
 type bodyWalker struct {
 	f     *routeFinder
 	found map[string]types.Type
@@ -36,9 +31,6 @@ type bodyWalker struct {
 	raw   bool
 }
 
-// bodyScope is the state of one function body: the variables that hold the
-// request body or something read from it, what callers passed to interface
-// parameters, and the decoders already used.
 type bodyScope struct {
 	pkg     *Package
 	tainted map[types.Object]bool
@@ -47,26 +39,21 @@ type bodyScope struct {
 	raw     bool // the function declares rawBodyDirective
 }
 
-// readerFuncs return their first request-body argument in another form.
 var readerFuncs = map[string]bool{
 	"io.LimitReader": true, "io.NopCloser": true, "io.ReadAll": true, "bufio.NewReader": true,
 	"bytes.NewReader": true, "bytes.TrimSpace": true, "encoding/json.NewDecoder": true,
 	"net/http.MaxBytesReader": true,
 }
 
-// inspectFuncs look at bytes already read without decoding them.
 var inspectFuncs = map[string]bool{
 	"bytes.Equal": true, "bytes.HasPrefix": true, "bytes.Contains": true, "encoding/json.Valid": true,
 }
 
-// formMethods are the methods of a request that parse its body as a form.
 var formMethods = map[string]bool{
 	"FormFile": true, "FormValue": true, "PostFormValue": true,
 	"ParseForm": true, "ParseMultipartForm": true, "MultipartReader": true,
 }
 
-// requestBodyRead lists what the functions named by a registered handler
-// expression decode from the request body.
 func (f *routeFinder) requestBodyRead(p *Package, handler ast.Expr) bodyRead {
 	w := &bodyWalker{f: f, found: map[string]types.Type{}, errs: map[string]bool{}, stack: map[funcKey]bool{}}
 	walked := false
@@ -169,7 +156,6 @@ func (w *bodyWalker) taintAssigned(s *bodyScope, left, right []ast.Expr) {
 	}
 }
 
-// isBody reports an expression that is the request body or is read from it.
 func (w *bodyWalker) isBody(s *bodyScope, e ast.Expr) bool {
 	switch x := ast.Unparen(e).(type) {
 	case *ast.Ident:
@@ -191,8 +177,6 @@ func (w *bodyWalker) isBody(s *bodyScope, e ast.Expr) bool {
 	return false
 }
 
-// use checks where the body or the request goes: parents ends with the node
-// that holds e.
 func (w *bodyWalker) use(s *bodyScope, e ast.Expr, parents []ast.Node) {
 	if _, ok := e.(*ast.ParenExpr); ok || len(parents) == 0 {
 		return
@@ -245,8 +229,6 @@ func (w *bodyWalker) knownUse(s *bodyScope, e ast.Expr, parent ast.Node, body bo
 	return false
 }
 
-// keptInVariables reports an assignment that writes e itself, or whose targets
-// are plain variables or the request body.
 func (w *bodyWalker) keptInVariables(s *bodyScope, left []ast.Expr, e ast.Expr) bool {
 	if slices.Contains(left, e) {
 		return true
@@ -257,7 +239,6 @@ func (w *bodyWalker) keptInVariables(s *bodyScope, left []ast.Expr, e ast.Expr) 
 	})
 }
 
-// keepType reports that the variable receiving the request e is one of requests.
 func keepType(s *bodyScope, left, right []ast.Expr, e ast.Expr) bool {
 	i := slices.Index(right, e)
 	if i < 0 || len(left) != len(right) {
@@ -274,7 +255,6 @@ func keepType(s *bodyScope, left, right []ast.Expr, e ast.Expr) bool {
 	return id.Name == "_" || obj != nil && isRequest(obj.Type())
 }
 
-// knownCall reports a call that may receive the body or the request.
 func (w *bodyWalker) knownCall(s *bodyScope, call *ast.CallExpr, body bool) bool {
 	if tv := s.pkg.Info.Types[call.Fun]; tv.IsType() {
 		text := body && tv.Type.String() == "string"
@@ -299,7 +279,6 @@ func isRequest(t types.Type) bool {
 	return t != nil && t.String() == "*net/http.Request"
 }
 
-// qualified is "package/path.Name" for a call of a package function.
 func (w *bodyWalker) qualified(s *bodyScope, call *ast.CallExpr) string {
 	fn, ok := w.f.object(s.pkg, call.Fun).(*types.Func)
 	if !ok || fn.Pkg() == nil || fn.Type().(*types.Signature).Recv() != nil {
@@ -322,8 +301,6 @@ type callTarget struct {
 	entry funcBodyEntry
 }
 
-// targets lists the functions a call can reach: the callee itself, or every
-// function the loaded packages store in the field being called.
 func (f *routeFinder) targets(callee types.Object) []callTarget {
 	if key, ok := funcKeyOf(callee); ok {
 		if entry, known := f.bodies[key]; known {
@@ -345,7 +322,6 @@ func (f *routeFinder) targets(callee types.Object) []callTarget {
 	return out
 }
 
-// bindField records a function stored in a struct field.
 func (f *routeFinder) bindField(p *Package, field, value ast.Expr) {
 	obj, ok := f.object(p, field).(*types.Var)
 	if !ok || !obj.IsField() {
@@ -394,7 +370,6 @@ func (w *bodyWalker) decode(s *bodyScope, call *ast.CallExpr) bool {
 	return true
 }
 
-// follow walks a callee that receives the request or its body.
 func (w *bodyWalker) follow(s *bodyScope, entry funcBodyEntry, callee types.Object, call *ast.CallExpr) {
 	key, _ := funcKeyOf(callee)
 	params := calleeParamObjects(entry.pkg, entry.decl)

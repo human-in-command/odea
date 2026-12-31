@@ -112,7 +112,6 @@ func TestParseLikePython(t *testing.T) {
 func TestHelpLikePython(t *testing.T) {
 	g := testGrammar(t)
 	tm := readWitnesses(t)
-	// One witness per command, the general help and each topic.
 	if len(tm.Help) != len(g.Commands)+1+len(g.Topics) {
 		t.Fatalf("help: %d witnesses for %d commands", len(tm.Help), len(g.Commands))
 	}
@@ -172,7 +171,6 @@ func TestLoadRefuses(t *testing.T) {
 	}
 }
 
-// A command declared in two files fails the load, and the message names both.
 func TestLoadNamesBothFilesOfADuplicate(t *testing.T) {
 	_, err := Load([]grammardata.File{
 		{Name: "shared.json", Data: []byte(`{"format": 1}`)},
@@ -379,7 +377,6 @@ func TestArchiveFileAndHide(t *testing.T) {
 			t.Errorf("missing from the general help: %q", row)
 		}
 	}
-	// Legacy file/doc aliases remain hidden from general help.
 	for _, old := range []string{"supprimer-depot", "archiver-depot", "restaurer-depot", "supprimer"} {
 		if !g.Command(old).Hidden || strings.Contains(list, "  odea "+g.Command(old).Name+" ") {
 			t.Errorf("%s must remain a hidden alias", old)
@@ -398,7 +395,6 @@ func TestArchiveDocument(t *testing.T) {
 	if n, ok := r.Args.Int64("n"); r.Args.String("kind") != "deck" || !ok || n != 7 {
 		t.Errorf("%+v", r.Args)
 	}
-	// The old kind `travail` is still understood.
 	if r, err := g.Parse([]string{"restaurer-document", "88", "travail", "7"}); err != nil || r.Args.String("kind") != "deck" {
 		t.Errorf("travail, ancien genre : %+v / %v", r, err)
 	}

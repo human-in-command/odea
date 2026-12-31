@@ -1,9 +1,11 @@
 
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { installDom } from '../for-you/for-you-fake-dom.mjs';
+import { tp } from '../../../web/js/i18n/i18n-pure.ts';
+import { toolButton } from '../../../web/js/readers/readers-shared.ts';
 
 const dir = '../../../web/js/readers/';
-const L = await import(fileURLToPath(new URL(dir + 'readers-pure.ts', import.meta.url)));
+const L = await import(new URL(dir + 'readers-pure.ts', import.meta.url));
 
 let n = 0; let failures = 0;
 function cas(name, f) {
@@ -126,6 +128,25 @@ cas('OpenDocument (.odt and .odp): extracting headings, paragraphs, lists, and s
   assert.equal(odp.type, 'slides');
   assert.equal(odp.pages[0].titre, 'Intro');
 });
+
+const { restore } = installDom();
+try {
+  for (const [icon, key] of [
+    ['◀', 'lect.prev_page'], ['▶', 'lect.next_page'],
+    ['−', 'lect.zoom_out'], ['+', 'lect.zoom_in'],
+  ]) {
+    cas(`toolbar button ${icon} has a translated tooltip and accessible label`, () => {
+      const button = toolButton(icon, key);
+      const label = tp(key);
+      assert.equal(button.tagName, 'BUTTON');
+      assert.equal(button.textContent, icon);
+      assert.equal(button.getAttribute('title'), label);
+      assert.equal(button.getAttribute('aria-label'), label);
+    });
+  }
+} finally {
+  restore();
+}
 
 console.log(`${n - failures}/${n} cases`);
 if (failures) throw new Error(`${failures} failure(s)`);

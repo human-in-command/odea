@@ -33,7 +33,6 @@ var ErrNoSystemctl = errors.New("systemctl not called (ODEA_NO_SYSTEMCTL=1)")
 // NoSystemctl: do the trials ask never to call systemctl?
 func NoSystemctl() bool { return WithoutActivation() }
 
-// Systemctl: `systemctl --user <args>`, combined output.
 func Systemctl(args ...string) (string, error) { return systemctl(args...) }
 
 func systemctl(args ...string) (string, error) {
@@ -57,7 +56,6 @@ func systemctl(args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// Start: `systemctl --user start odea.service`.
 func (systemdService) Start() error {
 	out, err := systemctl("start", SystemdUnit)
 	if err != nil {
@@ -66,7 +64,6 @@ func (systemdService) Start() error {
 	return nil
 }
 
-// Restart: `systemctl --user restart odea.service`.
 func (systemdService) Restart() error {
 	out, err := systemctl("restart", SystemdUnit)
 	if err != nil {

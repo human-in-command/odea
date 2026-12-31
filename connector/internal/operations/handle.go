@@ -19,7 +19,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Version: the version of the local socket (`agora_local.VERSION`).
 const Version = "1"
 
 // Settings (agora_local.py).

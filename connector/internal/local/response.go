@@ -17,7 +17,6 @@ type Response struct {
 	fields map[string]json.RawMessage
 }
 
-// NewResponse constructs a Response from a JSON-serializable value.
 func NewResponse(v any) (*Response, error) {
 	b, err := encode(v)
 	if err != nil {
@@ -30,7 +29,6 @@ func NewResponse(v any) (*Response, error) {
 	return &r, nil
 }
 
-// Raw returns the raw JSON object bytes of the response.
 func (r *Response) Raw() json.RawMessage {
 	if r == nil {
 		return nil
@@ -48,7 +46,6 @@ func (r *Response) Raw() json.RawMessage {
 	return b
 }
 
-// MarshalJSON implements json.Marshaler, preserving the original JSON object.
 func (r *Response) MarshalJSON() ([]byte, error) {
 	if r == nil {
 		return []byte("null"), nil
@@ -60,7 +57,6 @@ func (r *Response) MarshalJSON() ([]byte, error) {
 	return raw, nil
 }
 
-// UnmarshalJSON implements json.Unmarshaler.
 func (r *Response) UnmarshalJSON(data []byte) error {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
@@ -80,7 +76,6 @@ func (r *Response) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Field returns the raw JSON value for key, if present.
 func (r *Response) Field(key string) (json.RawMessage, bool) {
 	if r == nil || r.fields == nil {
 		return nil, false
@@ -89,7 +84,6 @@ func (r *Response) Field(key string) (json.RawMessage, bool) {
 	return v, ok
 }
 
-// Decode unmarshals the response JSON object into dst.
 func (r *Response) Decode(dst any) error {
 	raw := r.Raw()
 	if len(raw) == 0 {
@@ -98,7 +92,6 @@ func (r *Response) Decode(dst any) error {
 	return json.Unmarshal(raw, dst)
 }
 
-// Output is the text to print.
 func (r *Response) Output() string {
 	return r.String("output")
 }
@@ -110,7 +103,6 @@ func unmarshalJSONString(raw json.RawMessage, dst *string) bool {
 	return len(t) > 0 && t[0] == '"' && json.Unmarshal(t, dst) == nil
 }
 
-// String returns a string field, or "" if missing or not a JSON string.
 func (r *Response) String(key string) string {
 	raw, ok := r.Field(key)
 	if !ok {
@@ -123,7 +115,6 @@ func (r *Response) String(key string) string {
 	return s
 }
 
-// Strings returns a string-slice field, keeping only string elements.
 func (r *Response) Strings(key string) []string {
 	raw, ok := r.Field(key)
 	if !ok {
@@ -143,7 +134,6 @@ func (r *Response) Strings(key string) []string {
 	return out
 }
 
-// Int64 returns an integer field, or (0, false) if missing or not an integer.
 func (r *Response) Int64(key string) (int64, bool) {
 	raw, ok := r.Field(key)
 	if !ok {
@@ -152,7 +142,6 @@ func (r *Response) Int64(key string) (int64, bool) {
 	return jsonInt64Value(raw)
 }
 
-// Notes returns the connector's notes (on error output).
 func (r *Response) Notes() []string {
 	raw, ok := r.Field("notes")
 	if !ok {

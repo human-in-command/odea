@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- choice parsing --
-
 // parseDocChoices reads `--choices "A|B*|C"` into labels: the server makes the keys.
 func parseDocChoices(raw string) ([]docChoice, error) {
 	parts := strings.Split(raw, "|")
@@ -34,8 +32,6 @@ func parseDocChoices(raw string) ([]docChoice, error) {
 	}
 	return out, nil
 }
-
-// -- doc new --
 
 type preReadFile struct {
 	name    string
@@ -142,8 +138,6 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 	line += " · thread " + thread
 	return Output{Text: g.seenWith(line, thread, docID, false, warnings), Raw: raw}, nil
 }
-
-// -- doc add --
 
 func (g *Operations) docAdd(a A, rest []string, text *string) (Output, error) {
 	if len(rest) != 2 || !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {

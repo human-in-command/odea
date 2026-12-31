@@ -191,7 +191,6 @@ func apiScope(undocumented ...string) requestScope {
 	return scope
 }
 
-// canonical is the document as the rewrite prints it with no body generated.
 func canonical(t *testing.T, src, spec string) []byte {
 	t.Helper()
 	out, err := rewriteRequests(t, src, spec, requestScope{})

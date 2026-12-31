@@ -95,11 +95,10 @@ func agentCandidates(goos, home string) []string {
 	}
 }
 
-// Providers: contract.PlanQuotas.
 func (*Agent) Providers() []string { return []string{Provider} }
 
-// Gaps: contract.ToolGaps — explains to a spawned Grok Build session how Odea
-// reaches it and how to reply when no human watches the terminal.
+// Explains to a spawned Grok Build session how Odea reaches it and how to reply
+// when no human watches the terminal.
 func (*Agent) Gaps() []contract.Gap {
 	return []contract.Gap{
 		{When: contract.GapLaunched,
@@ -109,7 +108,7 @@ func (*Agent) Gaps() []contract.Gap {
 	}
 }
 
-// OnPlanExhausted: contract.ReportsExhaustedPlan — plugs in the callback
+// Plugs in the callback
 // invoked on an xAI 429 or exhausted quota refusal (the shared base reports
 // through its QuotaReport hook, the grok quotaReportHook in base.go).
 func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {

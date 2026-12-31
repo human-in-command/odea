@@ -23,7 +23,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Paris: the user's time zone.
 var Paris = func() *time.Location {
 	l, err := time.LoadLocation("Europe/Paris")
 	if err != nil {
@@ -356,7 +355,6 @@ func formatReminders(items []apiv3.ConductReminder) []string {
 	return out
 }
 
-// Output: the text, the raw response (for --json) and the code.
 type Output struct {
 	Text string
 	Raw  any
@@ -371,7 +369,6 @@ func (s Output) Output(jsonOut bool) string {
 	return s.Text
 }
 
-// Param: a query parameter (in order).
 type Param struct {
 	Key string
 	Val string

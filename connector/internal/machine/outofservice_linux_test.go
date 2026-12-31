@@ -47,7 +47,6 @@ func trialProbe(t *testing.T, answers []scopeSupport) (*probeTrial, string) {
 	return tr, fmt.Sprintf("/run/user/%d", os.Getuid())
 }
 
-// containsEnv: does the environment carry the exact k=v entry?
 func containsEnv(env []string, kv string) bool {
 	for _, e := range env {
 		if e == kv {

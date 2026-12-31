@@ -130,6 +130,21 @@ func TestSecretToSessionEntrustsOneSessionNotTheHuman(t *testing.T) {
 	}
 }
 
+func TestSecretToAnotherOwnerSaysItWaitsForApproval(t *testing.T) {
+	ops := testOps(t, func(string, string, any) (any, error) {
+		return pyjson.O("approval", "pending", "thread_id", int64(35), "recipient_session_id", int64(61)), nil
+	})
+	val := "held-value-31"
+	out, err := Table["secret"](ops, A{"thread": grammar.Int64(35), "label": grammar.Str("Staging API key"), "to": grammar.Int64(61)}, &val)
+	if err != nil {
+		t.Fatalf("secret --to failed: %v", err)
+	}
+	want := "ok secret held for your owner's approval in For you · session 61 gets nothing until then · thread 35 · destroyed without an answer in 15 min · do not send it again, you are told the outcome"
+	if out.Text != want {
+		t.Fatalf("output text = %q, want %q", out.Text, want)
+	}
+}
+
 func TestSecretGrammarAcceptsStdinAndFileOnly(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {

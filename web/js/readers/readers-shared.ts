@@ -1,7 +1,7 @@
 // Leaf module: never import readers.ts, readers-office.ts, or readers-text-archives.ts (avoids cycles).
 import { innerPath } from '../core/paths-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { h } from '../core/core.ts';
+import { h } from '../core/core-dom.ts';
 import { nameExtension } from './readers-pure.ts';
 
 const VENDOR_BASE = '/static/vendor/lecteurs/';
@@ -82,6 +82,11 @@ export type HighlightLib = {
 export type JsZipLib = {
   loadAsync: (data: ArrayBuffer) => Promise<JsZipArchive>;
 };
+
+export function toolButton(text: string, key: string): HTMLButtonElement {
+  const label = tp(key);
+  return h('button', { class: 'btn small', type: 'button', text, title: label, 'aria-label': label });
+}
 
 export function wireMarkdownReader(fn: unknown) {
   renderMarkdownFn = typeof fn === 'function' ? (fn as (text: string) => unknown) : null;

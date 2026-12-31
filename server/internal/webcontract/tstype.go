@@ -33,7 +33,6 @@ var stdShapes = map[string]tsType{
 	"encoding/json.Number":         {text: "number"},
 }
 
-// tsType is a rendered TypeScript type; null says the Go value may encode as null.
 type tsType struct {
 	text string
 	null bool
@@ -46,7 +45,6 @@ func (t tsType) String() string {
 	return t.text
 }
 
-// elem renders t as an array element or union member, in parentheses when needed.
 func (t tsType) elem() string {
 	s := t.String()
 	if strings.Contains(s, "|") {
@@ -55,7 +53,6 @@ func (t tsType) elem() string {
 	return s
 }
 
-// Renderer turns Go types into TypeScript declarations.
 type Renderer struct {
 	pkg            *Package
 	target         *types.Package
@@ -66,13 +63,10 @@ type Renderer struct {
 	errs           []string
 }
 
-// NewRenderer renders types for the target package. declared returns the
-// constant a WebContractType method returns, when its body is readable.
 func NewRenderer(pkg *Package, declared func(fn *types.Func) (string, bool)) *Renderer {
 	return &Renderer{pkg: pkg, target: pkg.Types, declared: declared, decls: map[string]string{}, owners: map[string]string{}}
 }
 
-// union renders the types a route may write, null last when one of them is nullable.
 func (r *Renderer) union(ts []types.Type) string {
 	u := tsType{}
 	members := make([]string, 0, len(ts))
@@ -89,7 +83,6 @@ func (r *Renderer) union(ts []types.Type) string {
 	return u.String()
 }
 
-// Err reports every type the renderer could not translate.
 func (r *Renderer) Err() error {
 	if len(r.errs) == 0 {
 		return nil
@@ -175,8 +168,6 @@ func (r *Renderer) mapType(m *types.Map) tsType {
 	return tsType{text: "Record<string, " + r.expr(m.Elem()).String() + ">", null: true}
 }
 
-// ownShape handles a type that marshals itself: a standard-library type with a
-// known shape, a declared WebContractType, or a text marshaler (a JSON string).
 func (r *Renderer) ownShape(t types.Type) (tsType, bool) {
 	named, ok := t.(*types.Named)
 	if !ok {
@@ -221,7 +212,6 @@ func (r *Renderer) ownShape(t types.Type) (tsType, bool) {
 	return tsType{}, false
 }
 
-// method finds a method of T or *T by name.
 func method(t types.Type, name string) *types.Func {
 	obj, _, _ := types.LookupFieldOrMethod(types.NewPointer(t), true, nil, name)
 	fn, _ := obj.(*types.Func)
@@ -263,8 +253,6 @@ func (r *Renderer) named(n *types.Named) tsType {
 	return r.expr(n.Underlying())
 }
 
-// claim returns the TypeScript name of a named Go type: its name with an upper
-// first letter, prefixed by its package name outside the target package.
 func (r *Renderer) claim(n *types.Named) string {
 	name, err := claimTypeName(r.target, n, r.owners)
 	if err != nil {
@@ -273,8 +261,6 @@ func (r *Renderer) claim(n *types.Named) string {
 	return name
 }
 
-// claimTypeName derives the deterministic public schema/interface name of n
-// relative to target, recording ownership in owners to detect collisions.
 func claimTypeName(target *types.Package, n *types.Named, owners map[string]string) (string, error) {
 	obj := n.Obj()
 	name := upperFirst(obj.Name())

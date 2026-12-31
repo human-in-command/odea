@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// systemFolder holds Codex's machine-wide files on Unix.
 const systemFolder = "/etc/codex"
 
 // MCPModes: contract.MCPDeclarer. Odea does not pass `.mcp.json` to Codex. The
@@ -20,7 +19,7 @@ func (*Codex) MCPModes() (apiv3.ProjectMCPMode, apiv3.GlobalMCPScope) {
 	return apiv3.ProjectMCPUnsupported, apiv3.GlobalMCPAuditable
 }
 
-// globalMCPFiles: the files the daemon reads, its CODEX_HOME being c.home.
+// The daemon reads these files, its CODEX_HOME being c.home.
 func (c *Codex) globalMCPFiles(goos string, env []string) []contract.GlobalMCPFile {
 	paths := []string{filepath.Join(c.home, "config.toml")}
 	if goos == "windows" {
@@ -39,7 +38,6 @@ func (c *Codex) globalMCPFiles(goos string, env []string) []contract.GlobalMCPFi
 	return files
 }
 
-// GlobalMCPFiles: contract.MCPDeclarer, the files checkGlobalMCP reads.
 func (c *Codex) GlobalMCPFiles() []contract.GlobalMCPFile {
 	return c.globalMCPFiles(c.machine.Name(), os.Environ())
 }
