@@ -86,7 +86,8 @@ export function columnTracks(sessions: SessionLine[], columns: string[], nameOf:
 }
 
 export function parseSort(stored: string | null): BoardSort {
-  return BOARD_SORTS.find((s) => s === stored) || 'activity';
+  const wanted = stored === 'contexte' ? 'context' : stored;
+  return BOARD_SORTS.find((s) => s === wanted) || 'activity';
 }
 
 export function parseView(stored: string | null): BoardView {

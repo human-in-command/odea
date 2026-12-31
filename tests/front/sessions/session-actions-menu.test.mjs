@@ -190,11 +190,14 @@ test('hibernated session: "End" stays active in menu, disabled on ended session'
 
 test('hibernated session: cause says "hibernée", never "terminée"', () => {
   const veille = P.sessionItems(session({ ended_at: '2026-12-17T09:00:00Z',
-    handoff: { id: 3, state: 'hibernated' } }), tous);
+    handoff: { id: 3, state: 'hibernated' }, threads: { open: [{ id: 1, participating: true }] } }), tous);
   assert.match(item(veille, 'Ouvrir').aide, /hibernée, réveillée par un message/);
   assert.doesNotMatch(item(veille, 'Ouvrir').aide, /session terminée/);
   const finie = P.sessionItems(session({ ended_at: '2026-12-17T09:00:00Z' }), tous);
   assert.match(item(finie, 'Ouvrir').aide, /session terminée/);
+  const alone = P.sessionItems(session({ ended_at: '2026-12-17T09:00:00Z',
+    handoff: { id: 3, state: 'hibernated' } }), tous);
+  assert.match(item(alone, 'Ouvrir').aide, /aucun message ne la réveille/);
 });
 
 test('ended session: nothing ends it, server cause is stated', () => {

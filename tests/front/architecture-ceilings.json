@@ -224,7 +224,7 @@
     "js/sessions/sessions-pure.ts": 31,
     "js/sessions/sessions-shared.ts": 23,
     "js/sessions/sessions-tables.ts": 15,
-    "js/sessions/sessions.ts": 20,
+    "js/sessions/sessions.ts": 16,
     "js/sessions/warm-hibernate-pure.ts": 4,
     "js/shell/app-auth.ts": 1,
     "js/shell/screens.ts": 4,

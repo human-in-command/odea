@@ -60,6 +60,8 @@ export type ViewContext = {
   afterEnd: (results: StripResult | undefined) => void;
 };
 
+export type BoardContext = Pick<ViewContext, 'selected' | 'checkable' | 'endRequested' | 'render' | 'getSetView'>;
+
 export type SelectionState = { etat: string, cochables: number, cochees: number };
 
 export const V2_STATE: Record<string, string> = {
@@ -191,7 +193,7 @@ export function linksThreads(fo: SessionOpenThread[], max: number): Array<HTMLEl
     h('span', { text: f.subject || tp('ss.thread_n', { id: f.id }) }))), remainder ? h('span', { class: 'ss-threads-more', text: `+${remainder}` }) : null];
 }
 
-export function allSlot(lines: SessionRow[], label: string, ctx: ViewContext): { box: HTMLInputElement, e: SelectionState } {
+export function allSlot(lines: SessionRow[], label: string, ctx: BoardContext): { box: HTMLInputElement, e: SelectionState } {
   const e: SelectionState = selectionState(lines, ctx.selected, ctx.checkable);
   const box: HTMLInputElement = h('input', { type: 'checkbox', class: 'ss-slot', checked: e.etat === 'toutes',
     disabled: !e.cochables, 'aria-label': label,
@@ -208,7 +210,7 @@ export function allSlot(lines: SessionRow[], label: string, ctx: ViewContext): {
   return { box, e };
 }
 
-export function sessionSlot(s: SessionRow, ctx: ViewContext): HTMLInputElement {
+export function sessionSlot(s: SessionRow, ctx: BoardContext): HTMLInputElement {
   const e = endEffect(s);
   const ok = ctx.checkable(s);
   const box: HTMLInputElement = h('input', { type: 'checkbox', class: 'ss-slot', checked: ctx.selected.has(s.id),

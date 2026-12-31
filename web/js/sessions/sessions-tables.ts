@@ -147,7 +147,9 @@ function hibernatedLine(ctx: ViewContext, s: SessionRow): HTMLElement {
     h('span', { class: 'ss-c-menu' }, menuButton(doSessionName(s), () => ctx.actionsList(s))));
 }
 
-function terminatedTable(ctx: ViewContext, lines: SessionRow[]): HTMLElement {
+export type EndedContext = Pick<ViewContext, 'narrowed' | 'nothing' | 'endedPageSize' | 'getEndedPage' | 'onMoreEnded' | 'actionsList'>;
+
+export function terminatedTable(ctx: EndedContext, lines: SessionRow[]): HTMLElement {
   if (!lines.length) return ctx.nothing(tp(ctx.narrowed() ? 'ss.empty_ended_search' : 'ss.empty_ended'));
   const visible = lines.slice(0, ctx.getEndedPage() * ctx.endedPageSize);
   const remainder = lines.length - visible.length;
@@ -158,7 +160,7 @@ function terminatedTable(ctx: ViewContext, lines: SessionRow[]): HTMLElement {
       onclick: () => ctx.onMoreEnded() }) : null);
 }
 
-function terminatedLine(ctx: ViewContext, s: SessionRow): HTMLElement {
+function terminatedLine(ctx: EndedContext, s: SessionRow): HTMLElement {
   const txtEnd = endLabel(s.end_reason);
   const usageText = sessionUsageText(s);
   return h('div', { class: 'ss-l terminee st-terminee', role: 'row', dataset: { id: String(s.id) } },

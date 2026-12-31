@@ -1,11 +1,11 @@
-import type { SessionRow, ViewContext } from './sessions-shared.ts';
+import type { SessionRow, BoardContext } from './sessions-shared.ts';
 import type { BoardRow, BoardSort, BoardView } from './sessions-board-pure.ts';
 
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { ageS, h, doSessionName } from '../core/core.ts';
 import { duration } from '../activity/activity-pure.ts';
 import { openThreads } from './session-actions.ts';
-import { flattenByThread, groupByThread, sessionUsageTitle } from './sessions-pure.ts';
+import { groupByThread, sessionUsageTitle } from './sessions-pure.ts';
 import { isHibernatedSession } from './warm-hibernate-pure.ts';
 import { chipValue, columnOf, columnTracks } from './sessions-board-pure.ts';
 import { allSlot, contextMarker, repo, sessionSlot } from './sessions-shared.ts';
@@ -35,6 +35,7 @@ export function columnLabel(column: string): string {
     case 'will_not_answer': return tp('core.st_sans_reponse');
     case 'unreachable': return tp('core.st_injoignable');
     case 'ended': return tp('ss.fin_ended');
+    case 'inactive': return tp('sb.col_inactive');
     default: return tp('sb.col_other');
   }
 }
@@ -48,11 +49,12 @@ export function restText(s: SessionRow): string | null {
   return age == null ? null : duration(age);
 }
 
-export function subjectOf(ctx: ViewContext, s: SessionRow): string {
+export function subjectOf(ctx: BoardContext, s: SessionRow): string {
   const view = ctx.getSetView();
-  const chosen = flattenByThread(groupByThread([s], view && view.window ? view.window.threads : null))[0]?.fil;
-  if (!chosen) return tp('ss.no_open_thread');
-  return chosen.subject || tp('ss.thread_n', { id: chosen.id });
+  const [group] = groupByThread([s], view && view.window ? view.window.threads : null);
+  const { fil } = group;
+  if (!fil) return tp('ss.no_open_thread');
+  return fil.subject || tp('ss.thread_n', { id: fil.id });
 }
 
 export function rowTitle(key: string, view: BoardView): string {
@@ -60,7 +62,7 @@ export function rowTitle(key: string, view: BoardView): string {
   return view === 'machine' ? tp('ss.no_host') : tp('ss.no_repo');
 }
 
-function chip(ctx: ViewContext, input: BoardInput, gestures: BoardGestures, s: SessionRow): HTMLElement {
+function chip(ctx: BoardContext, input: BoardInput, gestures: BoardGestures, s: SessionRow): HTMLElement {
   const value = chipValue(s, input.sort, restText(s));
   const column = columnOf(s);
   const marked = ctx.selected.has(s.id) || input.focused === s.id;
@@ -86,7 +88,7 @@ export function counts(sessions: SessionRow[], columns: string[]): Array<{ colum
   return columns.map((column) => ({ column, n: sessions.filter((s) => columnOf(s) === column).length }));
 }
 
-export function board(ctx: ViewContext, input: BoardInput, gestures: BoardGestures): HTMLElement {
+export function board(ctx: BoardContext, input: BoardInput, gestures: BoardGestures): HTMLElement {
   const tracks = columnTracks(input.sessions, input.columns, (s) => doSessionName(s));
   const template = `--sb-tracks:${tracks.join(' ')}`;
   const axis = input.view === 'machine' ? tp('ss.machine') : tp('usage.repo');
@@ -95,13 +97,13 @@ export function board(ctx: ViewContext, input: BoardInput, gestures: BoardGestur
     counts(input.sessions, input.columns).map(({ column, n }) => {
       const label = columnLabel(column);
       const all = input.sessions.filter((s) => columnOf(s) === column);
-      return h('div', { class: 'sb-col-h' }, allSlot(all, tp('ss.select_group', { titre: label }), ctx).box,
+      return h('div', { class: 'sb-col-h' }, allSlot(all, tp('sb.select_group', { name: label }), ctx).box,
         glyph(column), h('b', { text: label }), h('span', { class: 'sb-n', text: String(n) }));
     }));
   const rows = input.rows.filter((row) => !input.searching || row.sessions.length).map((row) => {
     const title = rowTitle(row.key, input.view);
     return h('div', { class: `sb-row${input.linkedRow === row.key ? ' is-linked' : ''}`, style: template, dataset: { row: row.key } },
-      h('div', { class: 'sb-row-h' }, allSlot(row.sessions, tp('ss.select_group', { titre: title }), ctx).box,
+      h('div', { class: 'sb-row-h' }, allSlot(row.sessions, tp('sb.select_group', { name: title }), ctx).box,
         h('b', { text: title }), h('span', { class: 'sb-n', text: String(row.sessions.length) }),
         h('span', { class: 'sb-row-counts' }, counts(row.sessions, input.columns).filter((c) => c.n)
           .map(({ column, n }) => h('span', {}, glyph(column), String(n))))),
@@ -112,7 +114,7 @@ export function board(ctx: ViewContext, input: BoardInput, gestures: BoardGestur
     input.searching ? h('p', { class: 'sb-found', text: tn('ss.n_sessions', input.sessions.length) }) : null);
 }
 
-export function createTip(ctx: ViewContext, find: (id: number) => SessionRow | undefined): { el: HTMLElement, watch: (root: HTMLElement) => void } {
+export function createTip(ctx: BoardContext, find: (id: number) => SessionRow | undefined): { el: HTMLElement, watch: (root: HTMLElement) => void } {
   const el: HTMLElement = h('div', { class: 'sb-tip', role: 'tooltip', hidden: true });
   const hide = () => { el.hidden = true; };
   const show = (event: Event) => {
