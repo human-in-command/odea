@@ -330,6 +330,18 @@ func TestE2ECodeBench(t *testing.T) {
 			}
 			return "none in the connector log"
 		})
+		check(label+": a command of the old session is refused", replaced, func(t *testing.T) string {
+			command := exec.Command(connBin, "whoami")
+			command.Env = []string{
+				"HOME=" + home, "PATH=" + binDir + ":/usr/bin:/bin", "ODEA_SOCKET=" + filepath.Join(home, "s.sock"),
+				fmt.Sprintf("ODEA_SESSION_ID=%d", from.id), "ODEA_SESSION_CODE=" + code,
+			}
+			out, err := command.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), "no longer open") {
+				t.Fatalf("whoami of session %d: %v: %s", from.id, err, out)
+			}
+			return strings.TrimSpace(string(out))
+		})
 		check(label+": odea whoami in the successor shows the code", replaced, func(t *testing.T) string {
 			found := regexp.MustCompile(fmt.Sprintf(`whoami sid=%d: .*`, next.id)).FindString(turns())
 			if !strings.Contains(found, code) {
