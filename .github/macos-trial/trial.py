@@ -21,7 +21,6 @@ LOG = HOME / ".odea" / "logs" / "odea.log"
 ODEA = HOME / ".odea" / "bin" / "odea"
 MACHINE = "mac-trial"
 ROLE = "trial-developer"
-MODEL = "trial-model"
 REPO = HOME / "projects" / "demo"
 AGENT = f"gui/{os.getuid()}/org.odea.poste"
 results = []
@@ -60,7 +59,7 @@ while IFS=: read -r _ thread word; do
 done < <(grep -oE 'E2E-DO:write:[0-9]+:[a-z0-9-]+' <<<"${prompt}" | sed 's/E2E-DO://')
 if [[ -n "${out}" ]]; then
     mkdir -p "${out}"
-    printf '{"outcome":"finished","session_id":"%s","steps":1,"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15},"config":{"active_model":"trial-model"}}\n' "${session}" >"${out}/export.json"
+    printf '{"outcome":"finished","session_id":"%s","steps":1,"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15},"config":{"active_model":"mistral-5-0-nano"}}\n' "${session}" >"${out}/export.json"
 fi
 printf '{"role":"assistant","content":"done","message_id":"%s-%s"}\n' "${session}" "$$"
 '''
@@ -292,11 +291,6 @@ def fake_turns():
 
 @step("4a. Session launched from Odea with a fake agent starts", needs=["1. Server on the Mac (Homebrew PostgreSQL, compiled odea-server, no Docker)"])
 def launch():
-    config = HOME / ".odea" / "config.json"
-    data = json.loads(config.read_text())
-    data.setdefault("tools", {}).setdefault("vibe", {})["models"] = [MODEL]
-    config.write_text(json.dumps(data))
-    run("launchctl", "kickstart", "-k", AGENT, check=True)
     view = wait("the connector to declare the fake tool", lambda: (lambda m: m if m and any(i.get("tool") == "vibe" and not i.get("credential_missing") for i in m.get("installations", [])) else None)(machine_view()), 120)
     print("installations:", json.dumps(view["installations"]))
     for kind, key in (("tool", "vibe"), ("root", str(REPO.parent.resolve())), ("repository", str(REPO.resolve()))):
@@ -306,7 +300,6 @@ def launch():
         "new_thread": {"subject": "macOS trial"},
         "machine": MACHINE,
         "tool": "vibe",
-        "model": MODEL,
         "folder": str(REPO.resolve()),
         "role": ROLE,
         "brief": "Wait for the instructions written in this thread.",
