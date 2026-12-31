@@ -26,7 +26,8 @@ test('every case has its frozen sentences', () => {
 
 for (const c of cases) {
   for (const locale of ['fr', 'en']) {
-    test(`${c.name} [${locale}]`, () => {
+    test(`${c.name} [${locale}]`, (ctx) => {
+      ctx.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T12:00:00Z') });
       assert.equal(render(c.row, locale), expected[c.name][locale]);
     });
   }
