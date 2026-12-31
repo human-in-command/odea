@@ -134,6 +134,43 @@ func TestEvaluateAndTriggerWarmHibernate_SkipsOnPresenceError(t *testing.T) {
 	}
 }
 
+func TestEvaluateAndTriggerWarmHibernate_InTurnWithDifferentCasing(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	eph := &failingPresenceEphemeral{
+		failoverStubEphemeral: &failoverStubEphemeral{
+			presences: map[int64]ports.SessionPresence{
+				101: {SessionID: 101, ActivityState: "Working"},
+			},
+		},
+	}
+	repo := &stubWorkerRepo{}
+	svc := newTestService(stubTxManager{}, repo.stores(), &recordingEventBus{}, eph, &stubClock{now: now}, logger, DefaultConfig())
+	orch := &recordingWarmHibernateOrch{}
+	svc.SetWarmHibernateOrchestrator(orch, orch, orch)
+
+	reqCount := 1000000
+	row := workerports.WarmHibernateCandidateRow{
+		SessionID:              101,
+		OwnerUserID:            1,
+		OwnerLogin:             "owner",
+		LaunchedByAgora:        true,
+		StartedAt:              now.Add(-2 * time.Hour),
+		HasOpenThread:          true,
+		TokensRequestCount:     &reqCount,
+		ActivityCumulativeToks: 1 << 40,
+		Settings:               domain.DefaultWarmHibernateSettings(),
+	}
+	if svc.evaluateAndTriggerWarmHibernate(ctx, row, "", now) {
+		t.Fatal("expected evaluateAndTriggerWarmHibernate to skip when session is in turn")
+	}
+	if orch.requests != 0 {
+		t.Fatalf("expected 0 handoff requests when session is in turn, got %d", orch.requests)
+	}
+}
+
 // #2903: a presence read error in threadlessCandidatePresences must leave candidates alone.
 func TestRunEndWithoutThreadTick_SkipsOnPresenceError(t *testing.T) {
 	ctx := context.Background()
