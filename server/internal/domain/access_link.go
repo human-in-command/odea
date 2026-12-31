@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strconv"
 	"time"
 
 	"odea/shared/apiv3"
@@ -113,4 +114,36 @@ func PlanAccessLinkUse(link AccessLink, account, creator AccountStanding, now ti
 		)
 	}
 	return nil
+}
+
+func (link AccessLink) FromServer() bool { return link.CreatedByUserID == link.UserID }
+
+func UnknownRecoveryLogin(login string) *Refusal {
+	return NotFound(
+		apiv3.CodeUnknownAccount,
+		"No account has the login "+strconv.Quote(login)+".",
+		"Check the login and run the command again.",
+	)
+}
+
+func PlanAccessLinkRecovery(account AccountStanding, open *AccessLink, now time.Time) (AuditAction, error) {
+	switch {
+	case account.State != OrgAccountStateActive:
+		return "", Conflict(
+			apiv3.CodeAccountDisabled,
+			"A suspended account cannot get an access link.",
+			"Recover another platform administrator, who can then reactivate it.",
+		)
+	case !account.PlatformAdmin:
+		return "", Conflict(
+			apiv3.CodeNotPlatformAdmin,
+			"This account is not a platform administrator.",
+			"Recover a platform administrator, who can then create a link for this account on the administration screen.",
+		)
+	case open == nil:
+		return "", nil
+	case open.State(now) == AccessLinkPending:
+		return AuditActionAccessLinkRevoke, nil
+	}
+	return AuditActionAccessLinkExpire, nil
 }
