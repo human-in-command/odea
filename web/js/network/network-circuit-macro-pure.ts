@@ -187,11 +187,25 @@ function widestOpening(grounds: Ground[]) {
   return wanted;
 }
 
-export function placeBeside(R: number, grounds: Ground[], partners: string[], { air = PLAN_AIR, wanted }: {air?: number, wanted?: number} = {}): {x: number, z: number} {
+const INSIDE = { turns: 48, step: 10, outside: 20 };
+
+function spotWithin(limit: number, facing: number, wide: number, placed: Pick<Ground, 'x'|'z'|'R'>[], air: number) {
+  let best: { x: number; z: number } | null = null, least = Infinity;
+  for (let k = 0; k < INSIDE.turns; k++) for (let far = 0; far < 2 * limit; far += INSIDE.step) {
+    const angle = facing + k / INSIDE.turns * TAU, x = Math.cos(angle) * far, z = Math.sin(angle) * far;
+    const cost = INSIDE.outside * Math.max(0, far + wide - limit) + far + wide * (1 - Math.cos(angle - facing));
+    if (cost < least - GAIN && placed.every((g) => Math.hypot(g.x - x, g.z - z) >= g.R + wide + air)) { least = cost; best = { x, z }; }
+  }
+  return best;
+}
+
+export function placeBeside(R: number, grounds: Ground[], partners: string[], { air = PLAN_AIR, limit }: {air?: number, limit?: number} = {}): {x: number, z: number} {
   const tied = grounds.filter((g) => partners.includes(g.repo));
   const mean = { x: tied.reduce((sum, g) => sum + g.x, 0), z: tied.reduce((sum, g) => sum + g.z, 0) };
-  const facing = wanted ?? (Math.hypot(mean.x, mean.z) > 1 ? Math.atan2(mean.z, mean.x) : widestOpening(grounds));
+  const facing = Math.hypot(mean.x, mean.z) > 1 ? Math.atan2(mean.z, mean.x) : widestOpening(grounds);
   const sight = grounds.length < FEW ? FEW_SIGHT_COST : SIGHT_COST;
+  const inside = limit ? spotWithin(limit, facing, R, [...aroundHuman(air), ...grounds], air) : null;
+  if (inside) return inside;
   return nearestSpot(facing, Math.max(R, CIRCUIT_GROUNDS.plate), [...aroundHuman(air), ...grounds], grounds, air, TILTS, sight, NEARNESS);
 }
 

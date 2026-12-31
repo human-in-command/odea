@@ -242,3 +242,38 @@ test('during a glide no tower of a project across the ring jumps', () => {
   }
   assert.equal(d.gliding, false);
 });
+
+const packed = () => {
+  const sessions = [['alpha', 9], ['beta', 7], ['gamma', 6], ['delta', 5], ['omega', 4], ['sigma', 3]].flatMap(([repo, n], r) => Array.from({ length: n }, (_, i) => ({
+    id: `s:${repo}${i}`, code: `${repo}${i}`, chain: `${repo}${i}`, launcher: i ? `${repo}0` : null, started: r * 100 + i + 1, repo, isMine: true, pct: 20,
+    liaisonTeams: i === n - 1 && r < 4 ? [2] : [] })));
+  return { ...crowd(), sessions };
+};
+const reposIn = (from, to) => [...new Set(movedIn(from, to).map((id) => id.slice(2).replace(/\d+$/, '')))];
+
+test('when a loan ends in a full ring, only its project moves, by a step, and the ring stays', () => {
+  const first = layoutG5(packed(), { nets: [] }), over = layoutG5(without(packed(), 's:delta4'), kept(first));
+  assert.deepEqual(reposIn(first, over), ['delta']);
+  const [a, b] = [first, over].map((d) => d.sessions.get('s:delta0'));
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 40);
+  assert.equal(over.b2.myCircleR, first.b2.myCircleR);
+});
+
+test('a new project takes a free place inside the ring rather than behind those across it', () => {
+  const first = layoutG5(packed(), { nets: [] }), d = layoutG5(joined(packed(), 's:new', 'novel'), kept(first));
+  assert.deepEqual(movedIn(first, d), []);
+  assert.equal(d.b2.myCircleR, first.b2.myCircleR);
+});
+
+test('a project pushed aside by one across the ring starts again from where it is drawn', () => {
+  const first = layoutG5(packed(), { nets: [] });
+  const aside = (d) => [...d.seats].filter(([, ground]) => ground.aside).map(([repo]) => repo);
+  assert.ok(aside(first).length, 'one at least is pushed');
+  const again = layoutG5(packed(), kept(first));
+  assert.deepEqual(movedIn(first, again), []);
+  assert.deepEqual(aside(again), aside(first));
+  const [repo] = aside(first), ground = first.seats.get(repo), island = first.islands.find((i) => i.repo === repo);
+  const turned = new Map(first.seats).set(repo, { ...ground, aside: { x: ground.aside.x * 1.5, z: ground.aside.z * 1.5 } });
+  const next = layoutG5(packed(), { ...kept(first), seats: turned }).islands.find((i) => i.repo === repo);
+  assert.ok(Math.hypot(next.x - island.x, next.z - island.z) <= Math.hypot(ground.aside.x, ground.aside.z) / 2 + 1e-6);
+});
