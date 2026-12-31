@@ -386,8 +386,7 @@ func aliveSpawnedSessionsQuery() string {
 		leaves(origin, sid) AS (
 			SELECT c.origin, s.id
 			FROM chain c JOIN sessions s ON s.id = c.sid
-			WHERE NOT EXISTS (SELECT 1 FROM sessions k WHERE k.relaunch_of = s.id)
-			  AND (s.ended_at IS NULL OR EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'))
+			WHERE (s.ended_at IS NULL OR EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'))
 			  AND s.id NOT IN (SELECT sid FROM lineage)
 		)
 		SELECT a.id, COALESCE(s.id, 0) AS session_id,

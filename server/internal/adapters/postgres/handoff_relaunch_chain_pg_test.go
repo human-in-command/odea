@@ -162,6 +162,45 @@ func TestHandoffRelaunchChainPG17(t *testing.T) {
 		t.Fatalf("bulk list = %d shown, %d omitted; want %d and 5", len(bulk), omitted, domain.HandoffLaunchedListMax)
 	}
 
+	failedSource := session(nil, nil)
+	session(&failedSource, ended())
+	failedAction := spawn(launcher, failedSource, "successor ended, source alive")
+	occurrences := 0
+	failedSessions, _, err := orchRepo.ListAliveSpawnedSessions(ctx, launcher)
+	if err != nil {
+		t.Fatalf("ListAliveSpawnedSessions(failed successor): %v", err)
+	}
+	for _, item := range failedSessions {
+		if item.ActionID == failedAction {
+			occurrences++
+			if item.SessionID != failedSource {
+				t.Fatalf("a live source with an ended successor must be listed under the source %d, got %d", failedSource, item.SessionID)
+			}
+		}
+	}
+	if occurrences != 1 {
+		t.Fatalf("a live source with an ended successor must be listed once, got %d", occurrences)
+	}
+
+	wokenSource := session(nil, ended())
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,
+			owner_user_id, handoff_note, reason, requested_at, deposited_at, trigger_kind)
+		VALUES ($1, $2, 'hibernated', 'operator', 'chain@odea', $3, 'Preserved state.', 'warm hibernate', $4, $4, 'hibernate')
+	`, wokenSource, agentID, ownerID, now.Add(-30*time.Minute)); err != nil {
+		t.Fatalf("seed woken handoff: %v", err)
+	}
+	wokenAction := spawn(launcher, wokenSource, "woken then ended")
+	if _, ok := listed(launcher)[wokenAction]; !ok {
+		t.Fatalf("a sleeping source must be listed before it wakes")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE handoffs SET state = 'done' WHERE session_id = $1`, wokenSource); err != nil {
+		t.Fatalf("simulate wake and end: %v", err)
+	}
+	if _, ok := listed(launcher)[wokenAction]; ok {
+		t.Fatalf("a source woken then ended must not be listed")
+	}
+
 	loopA := session(nil, nil)
 	loopB := session(&loopA, nil)
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET relaunch_of = $1 WHERE id = $2`, loopB, loopA); err != nil {
