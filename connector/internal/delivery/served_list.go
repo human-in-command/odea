@@ -24,11 +24,10 @@ type Served struct {
 	seenThreads map[string]bool
 	toAck       string
 	entries     map[string]string
-	// acking: the ids whose entry was read (CollectEntries) and whose
-	// acknowledgement Odea has not confirmed yet — Odea serves them again
-	// until then, and they must not be written a second time (agora#23).
+	// acking: the ids whose entry was read (CollectEntries) and whose acknowledgement Odea has not confirmed yet — Odea
+	// serves them again until then, and they must not be written a second time.
 	acking map[string]bool
-	// A poll's page may still carry a message acked after that poll left (agora#23): it is not written again.
+	// A poll's page may still carry a message acked after that poll left: it is not written again.
 	acked         map[string]int64
 	pollSeq       int64
 	failingSince  float64
@@ -356,8 +355,7 @@ func (l *Deliverer) commitServed(already *Served, delivered contract.Delivers, s
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if already != nil && already.closed {
-		// Closed during the claim (the pulse of the old process said it
-		// dead): its lock is released, we take it back.
+		// Closed during the claim (the pulse of the old process said it dead): its lock is released, we take it back.
 		n, err := open(delivered, session, sig)
 		if err != nil {
 			return nil, err

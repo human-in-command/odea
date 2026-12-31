@@ -63,16 +63,14 @@ func (l *Deliverer) Request(s *Served) StreamSessionRequest {
 		State:     currentState,
 	}
 	if b, ok := s.Delivery.(contract.BlockableDelivery); ok {
-		// said at each call, "" included — the block is thus lifted even
-		// after a restart of the connector or an outage.
+		// said at each call, "" included — the block is thus lifted even after a restart of the connector or an outage.
 		blk := boundBlockage(b.Blockage())
 		d.Blocked = &blk
 	}
 	return d
 }
 
-// maxBlockage: the server's bound on `blocked`; beyond it, the
-// whole call of the stream would be refused.
+// maxBlockage: the server's bound on `blocked`; beyond it, the whole call of the stream would be refused.
 const maxBlockage = 200
 
 func boundBlockage(reason string) string {
@@ -111,9 +109,8 @@ func (l *Deliverer) OneTurn() bool {
 		return false
 	}
 	l.SendAcks()
-	// What Odea had taken when this poll leaves: those receipts exist, it
-	// will not serve them again; only the ones taken while the poll is in
-	// flight stay aside from its page (pendingAck).
+	// What Odea had taken when this poll leaves: those receipts exist, it will not serve them again; only the ones taken
+	// while the poll is in flight stay aside from its page (pendingAck).
 	l.mu.Lock()
 	for _, s := range readyList {
 		s.pollSeq = l.ackSeq
@@ -151,9 +148,8 @@ func (l *Deliverer) OneTurn() bool {
 		s := l.servedList[page.sessionID]
 		l.mu.Unlock()
 		if s != nil && !s.closed && !l.Suspended() {
-			// the suspension fell during the long poll — the page is not
-			// dropped off (no new turn starts), and nothing is lost: the
-			// cursor does not advance, it will come back at resumption.
+			// the suspension fell during the long poll — the page is not dropped off (no new turn starts), and nothing is lost:
+			// the cursor does not advance, it will come back at resumption.
 			l.depositNormalized(s, page.items)
 		}
 	}
@@ -327,7 +323,7 @@ func (l *Deliverer) applyWaitRejection(rej decodedWaitRejection) {
 	l.shut(s, fmt.Sprintf("refused by Odea: %s (%s)", rej.code, rej.cause), false)
 }
 
-// Cut short to the next retry of a session left out of the poll (a refused deposit, a page awaiting its acknowledgement), not to the end of a poll that never asks for it (agora#23).
+// Cut short to the next retry of a session left out of the poll (a refused deposit, a page awaiting its acknowledgement), not to the end of a poll that never asks for it.
 // Whole seconds, at least 1, at most WaitS.
 func PollWait(now float64, later []float64) int {
 	wait := WaitS
@@ -404,8 +400,7 @@ func (l *Deliverer) StreamLoop() {
 				}
 			}()
 			if l.Suspended() {
-				// nothing leaves while delivery is suspended (neither
-				// drop-off, nor resumption); lifting it sets the wake-up,
+				// nothing leaves while delivery is suspended (neither drop-off, nor resumption); lifting it sets the wake-up,
 				// pushed back from here.
 				l.Wakeup.Clear()
 				l.Wakeup.Wait(time.Second)

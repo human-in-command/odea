@@ -66,7 +66,7 @@ func NewProjectNotApprovedRefusal(reason string) error {
 	return &Refusal{Reason: reason, Kind: "project_not_approved"}
 }
 
-// Matched by Kind "session_ended". Nothing is lost: the message was not taken and stays to deliver; say 'session ended', not a delivery failure (agora#23).
+// Matched by Kind "session_ended". Nothing is lost: the message was not taken and stays to deliver; say 'session ended', not a delivery failure.
 var SessionEndedRefusal = &Refusal{Kind: "session_ended"}
 
 func NewSessionEndedRefusal(reason string) error {

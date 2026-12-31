@@ -1,6 +1,6 @@
 package delivery
 
-// agora#23: Odea serves a message again until its acknowledgement is recorded, so a message already written is never written twice.
+// Odea serves a message again until its acknowledgement is recorded, so a message already written is never written twice.
 // A session left out of a long poll is asked again at its retry, not at the end of the poll.
 
 import (
@@ -191,9 +191,8 @@ func TestPollWait(t *testing.T) {
 	}
 }
 
-// The entries loop acknowledges the message while the stream's next poll is
-// in flight; Odea answered that poll before the receipt existed, so its page
-// still carries the message: it is not written again.
+// The entries loop acknowledges the message while the stream's next poll is in flight; Odea answered that poll before
+// the receipt existed, so its page still carries the message: it is not written again.
 func TestPageOfAPollOlderThanTheAcknowledgementIsNotWrittenAgain(t *testing.T) {
 	c := &v3Call{ackTaken: true}
 	l := NewDeliverer(rawCall(c.call), []contract.Tool{&ackTool{fakeTool{name: "claude-code"}}}, fakeMachine{})

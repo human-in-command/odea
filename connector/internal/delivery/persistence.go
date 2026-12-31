@@ -289,9 +289,8 @@ func (l *Deliverer) ResumePending() []int64 {
 			if code == "agora_injoignable" || strings.HasPrefix(code, "http_5") {
 				continue
 			}
-			// a dead but wakeable Claude session (the connector knows its
-			// conversation: it will restart it) is not abandoned — its line
-			// remains, resumed at the next try.
+			// a dead but wakeable Claude session (the connector knows its conversation: it will restart it) is not abandoned —
+			// its line remains, resumed at the next try.
 			if code == "session_introuvable" {
 				if o := l.Tools[entry.Tool]; o != nil {
 					if rc, ok := o.(contract.ConnectorWakeup); ok && rc.WokenByConnector(entry.Key) {

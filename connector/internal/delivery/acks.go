@@ -136,9 +136,8 @@ func (l *Deliverer) SendAcks() {
 				s.toAck = ""
 				updated = true
 			}
-			// answered: a refused one may be served again and must go; a
-			// taken one stays aside from the pages of the polls that left
-			// before this answer (pendingAck).
+			// answered: a refused one may be served again and must go; a taken one stays aside from the pages of the polls that
+			// left before this answer (pendingAck).
 			if taken && len(idsOf[sid]) > 0 {
 				l.ackSeq++
 				if s.acked == nil {

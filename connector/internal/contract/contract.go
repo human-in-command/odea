@@ -2,8 +2,7 @@
 // An adapter that does not implement a capability's interface does not have that capability.
 package contract
 
-// CONTRACT: the version of the contract, carried by every declaration to
-// Odea (`agora_contrat.CONTRAT`).
+// CONTRACT: the version of the contract, carried by every declaration to Odea (`agora_contrat.CONTRAT`).
 const CONTRACT = 1
 
 const MaxReason = 200

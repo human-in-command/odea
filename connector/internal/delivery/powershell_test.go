@@ -7,8 +7,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// Under PowerShell, the suggested reply goes through --fichier; a pipe turns
-// accents into "?" there.
+// Under PowerShell, the suggested reply goes through --fichier; a pipe turns accents into "?" there.
 func TestUnderPowerShell(t *testing.T) {
 	for _, x := range []struct {
 		goos, shell string
@@ -24,8 +23,7 @@ func TestUnderPowerShell(t *testing.T) {
 	}
 }
 
-// A shell without pid (cursor-agent on Windows): the shell leaves, not a
-// zero pid.
+// A shell without pid (cursor-agent on Windows): the shell leaves, not a zero pid.
 func TestDeclarationShellWithoutPID(t *testing.T) {
 	o := &fakeTool{name: "cursor-agent", fields: func(contract.Signal) contract.ToolFields {
 		return contract.ToolFields{Shell: "powershell"}
