@@ -8,6 +8,7 @@ export const TEXTS: Record<string, string> = {
   'ra.why_unknown': 'session unknown to the Sessions view',
   'ra.why_ended': 'session ended',
   'ra.why_hibernated': 'hibernated session, woken by a message in one of its threads',
+  'ra.why_hibernated_no_thread': 'hibernated session in no open thread: no message wakes it',
   'ra.tag': 'auto handoff',
   'ra.requested_tip': 'Automatic handoff requested: context {contexte} above the {seuil} threshold.',
   'ra.from_tip': 'Automatic handoff from {nom}.',

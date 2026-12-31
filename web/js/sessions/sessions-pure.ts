@@ -301,12 +301,14 @@ export function countMachines(lines: SessionLine[]|null|undefined): Array<{machi
 
 const flat = (t: unknown): string => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-export function searchSessions(lines: SessionLine[]|null|undefined, q: string|null|undefined): SessionLine[] {
+export function searchSessions(lines: SessionLine[]|null|undefined, q: string|null|undefined,
+  labels?: (s: SessionLine) => Array<string|null|undefined>): SessionLine[] {
   const words = flat(q).split(/\s+/).filter(Boolean);
   const l = [...(lines || [])];
   if (!words.length) return l;
   return l.filter((s) => {
     const text = flat([displayName(s.role, s.code, s.repo), s.display_name, s.code, s.repo, s.machine, s.model,
+      s.tool, s.agent_type, s.account_label, s.provider, ...(labels ? labels(s) : []),
       ...threadsOf(s).map((f) => f.subject)].filter(Boolean).join(' '));
     return words.every((m) => text.includes(m));
   });

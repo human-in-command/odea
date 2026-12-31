@@ -8,6 +8,7 @@ export const TEXTS: Record<string, string> = {
   'ra.why_unknown': 'session inconnue de la vue Sessions',
   'ra.why_ended': 'session terminée',
   'ra.why_hibernated': 'session hibernée, réveillée par un message dans un de ses fils',
+  'ra.why_hibernated_no_thread': 'session hibernée et dans aucun fil ouvert : aucun message ne la réveille',
   'ra.tag': 'relais auto',
   'ra.requested_tip': 'Relais automatique demandée : contexte {contexte} au-dessus du seuil de {seuil}.',
   'ra.from_tip': 'Relais automatique de {nom}.',

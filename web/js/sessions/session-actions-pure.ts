@@ -45,6 +45,7 @@ export type SessionActionContext = {
   bienvenue?: (() => void)|null,
   retirer?: (() => void)|null,
   retirerAide?: string|null,
+  noThreadPlace?: boolean,
   terminer?: (() => void)|null,
   agent?: unknown,
   code?: string|null
@@ -129,7 +130,8 @@ export function sessionItems(s: SessionLine|null|undefined, ctx: SessionActionCo
   const terminated = !!(s && s.ended_at);
   // Hibernated sessions also set ended_at; show wake-on-message reason instead of "ended".
   const sleeping = isHibernatedSession(s);
-  const closedCause = sleeping ? tp('ra.why_hibernated') : tp('ra.why_ended');
+  const asleepCause = openThreads(s).length ? tp('ra.why_hibernated') : tp('ra.why_hibernated_no_thread');
+  const closedCause = sleeping ? asleepCause : tp('ra.why_ended');
   const unknownOne = !s && !agent ? tp('ra.why_unknown') : null;
   const cause = (extra?: string|null): string|null => (agent ? fullAgent() : terminated ? closedCause : extra || null);
   const items: Array<MenuItem|'-'> = [];
@@ -154,7 +156,7 @@ export function sessionItems(s: SessionLine|null|undefined, ctx: SessionActionCo
   if (handoffNote) items.push(item(handoffNote.label, ctx.passation, handoffNote.aide, null));
   items.push(item(tp('gs.welcome_read'), ctx.bienvenue, tp('gs.welcome_read_tip'),
     agent ? fullAgent() : unknownOne));
-  items.push(agent
+  if (!ctx.noThreadPlace) items.push(agent
     ? item(tp('gs.remove_from_thread'), ctx.retirer, tp('gs.remove_agent_tip'), null)
     : item(tp('gs.remove_from_thread'), ctx.retirer,
       ctx.retirerAide || tp('gs.remove_tip'),
