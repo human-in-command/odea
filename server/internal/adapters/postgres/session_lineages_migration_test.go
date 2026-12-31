@@ -88,6 +88,11 @@ func (seed *lineageSeed) session(agent int64, key string, relaunchOf *int64) int
 		VALUES ($1, $2, NULLIF($3, ''), 'claude-code', 'push', $4, $4, $5) RETURNING id`, agent, string(code), key, seed.now, relaunchOf)
 }
 
+func (seed *lineageSeed) end(session int64, reason string) {
+	seed.t.Helper()
+	seed.id(`UPDATE sessions SET ended_at = $2, end_reason = $3 WHERE id = $1 RETURNING id`, session, seed.now, reason)
+}
+
 func (seed *lineageSeed) handoff(pred, succ int64, state string) {
 	seed.t.Helper()
 	seed.handoffs++
@@ -169,6 +174,7 @@ func TestSessionLineagesMigration000154(t *testing.T) {
 	seed.handoff(claude, gemini, "done")
 
 	asleep := seed.session(seed.claude, "key-sleep", nil)
+	seed.end(asleep, "hibernated")
 	woken := seed.session(seed.claude, "key-sleep", &asleep)
 	seed.handoff(asleep, woken, "done")
 
@@ -179,6 +185,7 @@ func TestSessionLineagesMigration000154(t *testing.T) {
 	seed.handoff(forked, trailing, "done")
 
 	closed := seed.session(seed.claude, "key-resume", nil)
+	seed.end(closed, "session_left")
 	resumed := seed.session(seed.claude, "key-resume", &closed)
 
 	abandoned := seed.session(seed.claude, "", nil)
@@ -331,7 +338,10 @@ func TestSessionLineagesFollowContinuationsPG(t *testing.T) {
 	}
 
 	second := declare("ddddd")
-	if !attach(request(pred), pred, second) {
+	again := seed.id(`INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,
+			owner_user_id, handoff_note, requested_at, due_at)
+		VALUES ($1, $2, 'launch', 'human', 'alice', $3, 'note', $4, $4) RETURNING id`, pred, seed.claude, seed.user, seed.now)
+	if !attach(again, pred, second) {
 		t.Fatal("second handoff of the same predecessor did not complete")
 	}
 	assertLineages(t, lineagesBySession(t, ctx, pool), []int64{pred, winner}, []int64{loser}, []int64{second})
