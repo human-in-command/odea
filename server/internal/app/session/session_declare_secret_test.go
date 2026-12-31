@@ -86,7 +86,10 @@ func (f *declareFakeStore) UpdateSessionAttachment(ctx context.Context, id int64
 	return f.GetSessionByID(ctx, id)
 }
 
-func (f *declareFakeStore) AcceptPendingInvitations(_ context.Context, _, sessionID int64, _ time.Time) (int, error) {
+func (f *declareFakeStore) AcceptPendingInvitations(ctx context.Context, _, sessionID int64, _ time.Time) (int, error) {
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
 	f.writes++
 	f.accepted = append(f.accepted, f.row(sessionID).Code)
 	return 0, nil
@@ -174,6 +177,20 @@ func TestInvitationsAreAcceptedUnderTheCodeTheLaunchGives(t *testing.T) {
 	}
 	if res.Session.Code != "shared" || !slices.Equal(store.accepted, []string{"shared"}) {
 		t.Fatalf("code = %q, invitations accepted under %v", res.Session.Code, store.accepted)
+	}
+}
+
+func TestInvitationsAreAcceptedWhenTheMachineHangsUpDuringTheAttachment(t *testing.T) {
+	t.Parallel()
+	svc, store, attacher := newDeclareService(nil)
+	ctx, hangUp := context.WithCancel(context.Background())
+	attacher.onCall = func(int64) { hangUp() }
+	actor := domain.Actor{Kind: domain.ActorMachine, UserID: 7, MachineID: 3, MachineName: "box"}
+	if _, err := svc.DeclareSession(ctx, actor, DeclareSessionInput{AgentType: "claude-code", Repo: "example/repo", SessionKey: declareKey}); err != nil {
+		t.Fatalf("declare: %v", err)
+	}
+	if len(store.accepted) != 1 {
+		t.Fatalf("invitations accepted %d times, want once", len(store.accepted))
 	}
 }
 

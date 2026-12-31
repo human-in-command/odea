@@ -154,7 +154,9 @@ func (s *Service) acceptInvitationsAfterLaunch(ctx context.Context, res DeclareS
 	if res.Outcome == "attached" {
 		return
 	}
-	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := s.tx.WithinTx(bounded, func(txCtx context.Context) error {
 		_, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, res.Session.AgentID, res.Session.ID, now)
 		return err
 	}); err != nil {
