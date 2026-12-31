@@ -9,8 +9,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIForYouSecretApprovalRepository = (*UIRepo)(nil)
-
 const forYouSecretApprovalsSQL = `
 	SELECT ap.secret_id, sec.thread_id, t.subject, t.content_key_id, sec.note, sec.content_key_id,
 	       sa.name || COALESCE('@' || sm.name, ''), sender.code, sender.role,

@@ -18,10 +18,10 @@ type ForYouSessionEnd struct {
 }
 
 func (s *Service) ListForYouSessionEnds(ctx context.Context, userID int64) ([]ForYouSessionEnd, error) {
-	if s.stores.ForYouSessionEnds == nil {
+	if s.stores.ForYouOwnerCards == nil {
 		return []ForYouSessionEnd{}, nil
 	}
-	rows, err := s.stores.ForYouSessionEnds.ListForYouSessionEnds(ctx, userID)
+	rows, err := s.stores.ForYouOwnerCards.ListForYouSessionEnds(ctx, userID)
 	if err != nil {
 		return nil, err
 	}

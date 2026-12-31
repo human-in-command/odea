@@ -8,7 +8,7 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIForYouSessionEndRepository = (*UIRepo)(nil)
+var _ uiports.UIForYouOwnerCardRepository = (*UIRepo)(nil)
 
 const forYouSessionEndsSQL = `
 	SELECT tr.id, tr.state, tr.reason, tr.content_key_id, tr.created_at,

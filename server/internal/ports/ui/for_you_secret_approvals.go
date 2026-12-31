@@ -1,9 +1,6 @@
 package ui
 
-import (
-	"context"
-	"time"
-)
+import "time"
 
 type UIForYouSecretApprovalRow struct {
 	SecretID           int64
@@ -22,8 +19,4 @@ type UIForYouSecretApprovalRow struct {
 	RecipientTeams     []string
 	RequestedAt        time.Time
 	ExpiresAt          time.Time
-}
-
-type UIForYouSecretApprovalRepository interface {
-	ListForYouSecretApprovals(ctx context.Context, ownerUserID int64, now time.Time) ([]UIForYouSecretApprovalRow, error)
 }

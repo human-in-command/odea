@@ -22,6 +22,7 @@ type UIForYouSessionEndRow struct {
 	ConnectorStep   string
 }
 
-type UIForYouSessionEndRepository interface {
+type UIForYouOwnerCardRepository interface {
 	ListForYouSessionEnds(ctx context.Context, ownerUserID int64) ([]UIForYouSessionEndRow, error)
+	ListForYouSecretApprovals(ctx context.Context, ownerUserID int64, now time.Time) ([]UIForYouSecretApprovalRow, error)
 }

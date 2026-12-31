@@ -71,8 +71,7 @@ type Stores struct {
 	PresenceActivity         uiports.UIPresenceActivityRepository
 	ForYouSections           uiports.UIForYouSectionsRepository
 	ForYouThreads            uiports.UIForYouThreadsRepository
-	ForYouSessionEnds        uiports.UIForYouSessionEndRepository
-	ForYouSecretApprovals    uiports.UIForYouSecretApprovalRepository
+	ForYouOwnerCards         uiports.UIForYouOwnerCardRepository
 	ForYouHistory            uiports.UIForYouHistoryRepository
 	OverviewSessions         uiports.UIOverviewSessionsRepository
 	OverviewActors           uiports.UIOverviewActorsRepository

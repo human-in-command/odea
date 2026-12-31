@@ -13,10 +13,10 @@ type ForYouSecretApproval struct {
 }
 
 func (s *Service) ListForYouSecretApprovals(ctx context.Context, userID int64) ([]ForYouSecretApproval, error) {
-	if s.stores.ForYouSecretApprovals == nil {
+	if s.stores.ForYouOwnerCards == nil {
 		return []ForYouSecretApproval{}, nil
 	}
-	rows, err := s.stores.ForYouSecretApprovals.ListForYouSecretApprovals(ctx, userID, s.clock.Now().UTC())
+	rows, err := s.stores.ForYouOwnerCards.ListForYouSecretApprovals(ctx, userID, s.clock.Now().UTC())
 	if err != nil {
 		return nil, err
 	}
