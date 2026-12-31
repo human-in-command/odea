@@ -5,7 +5,6 @@ package machine
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"odea/connector/internal/config"
@@ -169,9 +168,6 @@ func mustDecodeConfig(t *testing.T, s string) *config.MachineConfig {
 }
 
 func TestExclusiveLock(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip()
-	}
 	m := LocalePath()
 	p := filepath.Join(t.TempDir(), "x", "v.lock")
 	v1, err := m.Lock(p)
