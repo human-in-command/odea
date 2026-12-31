@@ -27,11 +27,19 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
     await step('a new session is placed without moving the others', async () => {
       await flush();
       const mark = redraws.length;
-      await call('POST', '/api/v3/sessions', {
+      const towers = () => page.locator('#view-reseau .fb-chip, #view-reseau button', { hasText: /^(Tout|All)/ })
+        .first().innerText();
+      const before = await towers();
+      const token = { 'X-Odea-Token': seed.base.token };
+      const newcomer = await call('POST', '/api/v3/sessions', {
         agent_type: 'codex', adapter: 'codex', name: 'demo-newcomer', repo: 'demo-shop', role: 'Newcomer',
         session_key: 'bench-demo-newcomer',
-      }, { 'X-Odea-Token': seed.base.token });
+      }, token);
+      await call('POST', '/api/v3/threads', { subject: 'Welcome aboard', goal: 'Meet the newcomer',
+        participants: ['admin@odea'] }, { ...token, 'X-Odea-Session': String(newcomer.session_id) });
       await flush();
+      note(`towers: ${before} then ${await towers()}`);
+      assert.notEqual(await towers(), before, 'the new session does not show without a reload');
       note(`arrival: ${JSON.stringify(redraws.slice(mark))}`);
       await shot('arrival');
       assert.ok(redraws.slice(mark).some((event) => event.placed > 0), 'no arrival was drawn');

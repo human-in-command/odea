@@ -20,9 +20,10 @@ export default async function ({ page, seed, step, shot, open, note }) {
   const reveal = async (label) => {
     await open('/');
     await page.locator('#view-pourtoi .pt-card').first().waitFor();
-    for (let i = 0; i < 20 && !await card(label).and(page.locator('.above')).count(); i += 1) {
-      await page.keyboard.press('ArrowRight');
-      await page.waitForTimeout(400);
+    await page.waitForTimeout(1500);
+    if (!await card(label).and(page.locator('.above')).count()) {
+      note(`the card of ${label} is not the top one of For you`);
+      await page.locator('#view-pourtoi .p2-peek', { hasText: label }).first().click();
     }
     await card(label).waitFor();
   };

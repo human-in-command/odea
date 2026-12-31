@@ -16,7 +16,7 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
   };
   const ask = (role, timing = {}) => call('POST', `/api/v3/threads/${data[role].thread}/messages`, {
     content: questions[role],
-    request: { recipients: ['admin@odea'], question: true, options: [{ label: 'Yes' }, { label: 'No' }], ...timing },
+    request: { recipients: ['admin@odea'], question: true, confirm: true, options: [{ label: 'Yes' }, { label: 'No' }], ...timing },
   }, data[role].headers);
   const topShows = (text, timeout = 20000) => page.waitForFunction(([selector, wanted]) =>
     document.querySelector(selector)?.textContent.includes(wanted), [TOP, text], { timeout });
