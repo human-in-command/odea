@@ -1,0 +1,55 @@
+name: macOS connector trial
+
+on:
+  push:
+    branches: [test/macos-real-run]
+    paths: [.github/workflows/macos-trial.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Connector on macOS (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    env:
+      VERSION: 1.4.0-rc.9
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: trial
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: v1.4.0-rc.9
+          path: src
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: src/server/go.mod
+          cache: false
+
+      - name: PostgreSQL and OpenSSL by Homebrew
+        run: brew install postgresql@17 openssl@3
+
+      - name: Compile the server
+        working-directory: src/server
+        run: go build -trimpath -ldflags "-X main.ServerVersion=${VERSION}" -o "$RUNNER_TEMP/odea-server" ./cmd/odea-server
+
+      - name: Download the public release binaries
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          cd "$RUNNER_TEMP/dist"
+          for target in darwin-arm64 darwin-amd64; do
+            curl -fsSLO "https://github.com/human-in-command/odea/releases/download/v${VERSION}/odea-${target}"
+          done
+          curl -fsSLO "https://github.com/human-in-command/odea/releases/download/v${VERSION}/SHA256SUMS"
+          grep darwin SHA256SUMS | shasum -a 256 -c -
+
+      - name: Try the connector
+        run: python3 -u trial/.github/macos-trial/trial.py
