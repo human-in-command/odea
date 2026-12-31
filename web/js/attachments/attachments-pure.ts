@@ -238,7 +238,7 @@ export function attachmentAuthor(attachment: { author?: unknown; auteur?: unknow
 }
 
 export {
-  SEEN_FILES, readCarrier, isAgentSketchLine, noCarrierText, displayOf, lineKind, lineHead, lineLabel, singleAttachment, isDeckCarrierBubble, GROUP_GAP_MS, CARRIER_MERGE_WINDOW_MS, normalizeMessageFile, messageFiles, filesHeldBy, isHumanAuthor, isCarrierMessage, canMergeCarrierIntoText, groupHumanCarriers, isStandaloneCarrier, continuationOf, readDisplay, carrierSummary, pendingAttachments,
+  SEEN_FILES, readCarrier, isAgentSketchLine, noCarrierText, displayOf, lineKind, lineHead, lineLabel, singleAttachment, isDeckCarrierBubble, GROUP_GAP_MS, CARRIER_MERGE_WINDOW_MS, normalizeMessageFile, messageFiles, filesHeldBy, isHumanAuthor, expandedByPerson, isExpandedFile, isCarrierMessage, canMergeCarrierIntoText, groupHumanCarriers, isStandaloneCarrier, continuationOf, readDisplay, carrierSummary, pendingAttachments,
 } from './attachments-carrier-pure.ts';
 
 export { GENERIC, TYPES, rendered } from './attachments-types-pure.ts';
