@@ -189,7 +189,6 @@ function holdSpots(
   }
 }
 
-// Small projects line up in front of large grounds so their names stay separate.
 // Inter-ground clearance prevents trees and towers from overlapping neighboring grounds.
 const PLAN_AIR = 56;
 const HELD_AIR = 40, HELD_ROUNDS = 400;

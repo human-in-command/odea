@@ -38,16 +38,6 @@ export {
 } from './network-g5-perimeter-pure.ts';
 
 export {
-  placeOrder,
-  placeProjects,
-  projectAngle,
-  projectRadius,
-  seatProject,
-  sessionSpacing,
-  slot
-} from './network-places-pure.ts';
-
-export {
   setGuests
 } from './network-g5-islands-pure.ts';
 
