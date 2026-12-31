@@ -2325,7 +2325,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationConnectorWaitResponseJSON'
+                $ref: '#/components/schemas/RuntimeConnectorWaitResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12038,7 +12038,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationDecidePermissionResponseJSON'
+                $ref: '#/components/schemas/RuntimeDecidePermissionResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -44920,82 +44920,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3QuotaWindow'
-    OrchestrationConnectorWaitResponseJSON:
-      type: object
-      required:
-        - actions
-        - rejected
-        - server_time
-        - sessions
-        - to_reread
-        - woken
-      properties:
-        actions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3Action'
-        rejected:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3ConnectorWaitRejected'
-        served_version:
-          type: string
-        server_time:
-          type: string
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3ConnectorWaitSessionPage'
-        to_reread:
-          type: boolean
-        woken:
-          type: boolean
-    OrchestrationDecidePermissionResponseJSON:
-      type: object
-      required:
-        - decided_at
-        - decision
-        - id
-        - reason
-        - request_id
-        - state
-      properties:
-        decided_at:
-          type:
-            - string
-            - 'null'
-        decision:
-          type:
-            - string
-            - 'null'
-          enum:
-            - allow
-            - deny
-            - null
-        id:
-          type: integer
-        reason:
-          type:
-            - string
-            - 'null'
-        request_id:
-          type: string
-        state:
-          type: string
-          enum:
-            - allowed
-            - answered_elsewhere
-            - cancelled
-            - denied
-            - expired
-            - open
-            - withdrawn
     OrchestrationLevelsPanelAccountJSON:
       type: object
       required:
@@ -46510,6 +46434,82 @@ components:
           type: string
         count:
           type: integer
+    RuntimeConnectorWaitResponseJSON:
+      type: object
+      required:
+        - actions
+        - rejected
+        - server_time
+        - sessions
+        - to_reread
+        - woken
+      properties:
+        actions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Action'
+        rejected:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ConnectorWaitRejected'
+        served_version:
+          type: string
+        server_time:
+          type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ConnectorWaitSessionPage'
+        to_reread:
+          type: boolean
+        woken:
+          type: boolean
+    RuntimeDecidePermissionResponseJSON:
+      type: object
+      required:
+        - decided_at
+        - decision
+        - id
+        - reason
+        - request_id
+        - state
+      properties:
+        decided_at:
+          type:
+            - string
+            - 'null'
+        decision:
+          type:
+            - string
+            - 'null'
+          enum:
+            - allow
+            - deny
+            - null
+        id:
+          type: integer
+        reason:
+          type:
+            - string
+            - 'null'
+        request_id:
+          type: string
+        state:
+          type: string
+          enum:
+            - allowed
+            - answered_elsewhere
+            - cancelled
+            - denied
+            - expired
+            - open
+            - withdrawn
     ServicesPayload:
       description: ServicesPayload is the wire DTO for GET /api/v3/services and /ui/services.
       type: object
