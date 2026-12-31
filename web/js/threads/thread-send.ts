@@ -61,7 +61,7 @@ export function reclaimUnsent(tid: number, zone: HTMLElement) {
   input.value = texts.reduceRight((field, text) => givenBack(text, field), input.value);
   keepThread(tid, input.value);
   input.dispatchEvent(new Event('input'));
-  showRefusal($('.cmp-stat', zone), tp('fil.send_failed'));
+  showRefusal($('.cmp-stat', zone), tp('fil.send_unconfirmed'));
 }
 
 function showRefusal(status: HTMLElement, text: string) {

@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { sendStep } from '../../../web/js/threads/thread-send-gestures-pure.ts';
 import { sendStory } from './send-story.mjs';
 
 test('#3338: a send that fails after the thread was rebuilt gives the text back to the field now shown', async () => {
@@ -89,7 +88,7 @@ test('#3338: a failed message comes back to the field once the thread is opened 
   story.leave();
   story.rebuild();
   assert.equal(story.field.value, 'hello');
-  assert.equal(story.field.status, 'not sent');
+  assert.equal(story.field.status, 'unconfirmed');
   assert.deepEqual(story.bubbles(), []);
   story.rebuild();
   assert.equal(story.field.value, 'hello');
@@ -134,12 +133,6 @@ test('#3338: a failed message taken back or sent again is not put back a second 
   await second.retry();
   story.rebuild();
   assert.equal(story.field.value, '');
-});
-
-test('#3338: the quick reply of a "For You" card keeps what was typed while it was sending', () => {
-  const returned = (field) => sendStep({ type: 'direct_returned', response: true, keepDraft: false, typed: 'ok', field }, null);
-  assert.deepEqual(returned('ok'), [{ type: 'write_field', text: '' }]);
-  assert.deepEqual(returned('ok for tomorrow'), []);
 });
 
 test('#3338: a message being sent again is not put back into a rebuilt thread', async () => {

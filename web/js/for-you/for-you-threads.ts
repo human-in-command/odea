@@ -21,7 +21,6 @@ import { ptPost } from './for-you-post.ts';
 import { FRIEZE_QUERY, shownThreads } from './for-you-frieze-pure.ts';
 import { correctionBox } from './auto-answers.ts';
 import { automaticExcerpt } from './auto-answers-pure.ts';
-import { sendStep } from '../threads/thread-send-gestures-pure.ts';
 
 export type ForYouData = import('./for-you-sections-pure.ts').ForYouData;
 export type ForYouThread = import('./for-you-sections-pure.ts').ForYouThread;
@@ -72,9 +71,7 @@ function threadComposer(ctx: CardContext) {
     const content = ta.value.trim();
     if (!content) { ta.focus(); return; }
     send.disabled = true;
-    const response = await postFromCard(ctx, content, tp('pt.sent'), forWhom.sel.value);
-    const field = ta.isConnected ? ta.value : threadDraft(f.thread_id);
-    if (sendStep({ type: 'direct_returned', response, keepDraft: false, typed: content, field }, null).length) {
+    if (await postFromCard(ctx, content, tp('pt.sent'), forWhom.sel.value)) {
       ta.value = '';
       keepThread(f.thread_id, '');
       warning.refresh();

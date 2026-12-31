@@ -15,7 +15,7 @@ export function sendStory({ typed = '', tracked = true } = {}) {
     const texts = outbox.reclaim(7);
     field.value = texts.reduceRight((rest, text) => givenBack(text, rest), drafts.get(7) ?? '');
     drafts.set(7, field.value);
-    if (texts.length) field.status = 'not sent';
+    if (texts.length) field.status = 'unconfirmed';
   };
   const server = simulatedServer();
   const field = { value: typed, status: '' };
