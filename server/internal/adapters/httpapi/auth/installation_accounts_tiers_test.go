@@ -79,7 +79,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.ToolAccounts().SetEphemeralStore(eph)
-	uiSvc := testui.New(uiRepo, clk, "test-tiers")
+	uiSvc := testui.New(uiRepo, clk, "test-tiers", testui.Modes(orchRepo, tx))
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{

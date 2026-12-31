@@ -26,6 +26,7 @@ type Stores struct {
 	ToolAccountPrefs         uiports.ToolAccountPreferencesRepository
 	ToolAccountCacheTTL      uiports.ToolAccountCacheTTLRepository
 	ToolAccountModes         uiports.ToolAccountModeRepository
+	Tx                       ports.TxManager
 	ToolAccountCredentials   uiports.ToolAccountCredentialRepository
 	MachineActions           uiports.MachineActionsRepository
 	MachineInventory         uiports.MachineInventoryRepository

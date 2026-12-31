@@ -83,7 +83,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
-	uiSvc := testui.New(uiRepo, clk, "test-2d")
+	uiSvc := testui.New(uiRepo, clk, "test-2d", testui.Modes(orchRepo, tx))
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{

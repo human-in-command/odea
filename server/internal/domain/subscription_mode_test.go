@@ -10,14 +10,18 @@ import (
 
 func TestSubscriptionModeAndItsWrites(t *testing.T) {
 	now := time.Date(2026, 12, 14, 5, 0, 0, 0, time.UTC)
-	later, earlier := now.Add(time.Hour), now.Add(-time.Hour)
+	later, used := now.Add(time.Hour), 40.0
 	free := ToolAccount{ID: 1, Provider: "openai", Type: AccountTypeSubscription, BillingTier: BillingTierFree, RemainderUnreadable: true}
 	optedOut, optedIn := free, free
 	optedIn.AutoPick = true
-	paid := ToolAccount{ID: 1, Provider: "openai", Type: AccountTypeSubscription, BillingTier: BillingTierPaid}
+	paid := ToolAccount{ID: 1, Provider: "openai", Type: AccountTypeSubscription, BillingTier: BillingTierPaid, AutoPick: true}
 	suspendedManual := paid
 	suspendedManual.Suspended, suspendedManual.ManualOnly = true, true
+	unread := paid
+	unread.RemainderUnreadable, unread.AutoPick = true, false
 	apiKey := ToolAccount{ID: 1, Provider: "google", Type: AccountTypeAPI, BillingTier: BillingTierFree, ManualOnly: true, RemainderUnreadable: true}
+	unmeasuredKey := apiKey
+	unmeasuredKey.ManualOnly = false
 	set := func(kind string) ToolAccountChoiceWrite { return ToolAccountChoiceWrite{Kind: kind, Enabled: true} }
 	lift := func(kind string) ToolAccountChoiceWrite { return ToolAccountChoiceWrite{Kind: kind} }
 
@@ -34,11 +38,13 @@ func TestSubscriptionModeAndItsWrites(t *testing.T) {
 		{"suspend", paid, nil, "auto", "suspended", []ToolAccountChoiceWrite{set(ChoiceSuspended)}},
 		{"resume to auto", suspendedManual, nil, "suspended", "auto", []ToolAccountChoiceWrite{lift(ChoiceSuspended), lift(ChoiceManualOnly)}},
 		{"resume to manual", suspendedManual, nil, "suspended", "manual", []ToolAccountChoiceWrite{lift(ChoiceSuspended)}},
-		{"unmeasured free opts in", optedOut, nil, "manual", "auto", []ToolAccountChoiceWrite{set(ChoiceAutoPick)}},
-		{"unmeasured free opts out", optedIn, nil, "auto", "manual", []ToolAccountChoiceWrite{lift(ChoiceAutoPick)}},
-		{"open window measures it", optedOut, []QuotaWindow{{ToolAccountID: 1, ResetsAt: &later}}, "auto", "manual", []ToolAccountChoiceWrite{set(ChoiceManualOnly)}},
-		{"elapsed window does not", optedOut, []QuotaWindow{{ToolAccountID: 1, ResetsAt: &earlier}}, "manual", "manual", nil},
-		{"api key follows its manual mark", apiKey, nil, "manual", "auto", []ToolAccountChoiceWrite{lift(ChoiceManualOnly)}},
+		{"unread free opts in", optedOut, nil, "manual", "auto", []ToolAccountChoiceWrite{set(ChoiceAutoPick)}},
+		{"unread free marked manual", optedIn, nil, "auto", "manual", []ToolAccountChoiceWrite{set(ChoiceManualOnly)}},
+		{"unread free opted out marked manual", optedOut, nil, "manual", "manual", []ToolAccountChoiceWrite{set(ChoiceManualOnly)}},
+		{"unread paid opts in", unread, nil, "manual", "auto", []ToolAccountChoiceWrite{set(ChoiceAutoPick)}},
+		{"reading measures it", optedOut, []QuotaWindow{{ToolAccountID: 1, Utilization: &used, ResetsAt: &later}}, "auto", "auto", nil},
+		{"api key follows its manual mark", apiKey, nil, "manual", "auto", []ToolAccountChoiceWrite{lift(ChoiceManualOnly), set(ChoiceAutoPick)}},
+		{"unmeasured api account", unmeasuredKey, nil, "manual", "auto", []ToolAccountChoiceWrite{set(ChoiceAutoPick)}},
 	}
 	for _, tc := range cases {
 		facts := SubscriptionModeFacts{Account: tc.account, Quotas: tc.quotas, Now: now}

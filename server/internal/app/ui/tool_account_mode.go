@@ -17,6 +17,12 @@ func (s *Service) SetToolAccountMode(ctx context.Context, actor domain.Actor, ac
 	if !mode.Valid() {
 		return domain.InvalidInput(apiv3.CodeInvalidField, "mode is not valid.", "Send auto, manual or suspended.")
 	}
+	return s.stores.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		return s.applyToolAccountMode(ctx, actor, userID, accountID, mode)
+	})
+}
+
+func (s *Service) applyToolAccountMode(ctx context.Context, actor domain.Actor, userID, accountID int64, mode apiv3.SubscriptionMode) error {
 	accounts, err := s.stores.ToolAccountModes.ListToolAccountsByOwner(ctx, userID)
 	if err != nil {
 		return err

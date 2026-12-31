@@ -8,15 +8,14 @@ import (
 )
 
 // New wires the UI service with every store served by repo, as the server does.
-func New(repo *postgres.UIRepo, clk ports.Clock, version string) *uiapp.Service {
-	return uiapp.NewService(uiapp.Stores{
+func New(repo *postgres.UIRepo, clk ports.Clock, version string, extras ...func(*uiapp.Stores)) *uiapp.Service {
+	stores := uiapp.Stores{
 		Views:                    repo,
 		OverviewViews:            repo,
 		TeamContexts:             repo,
 		ToolAccountActions:       repo,
 		ToolAccountPrefs:         repo,
 		ToolAccountCacheTTL:      repo,
-		ToolAccountModes:         repo.Orchestration(),
 		ToolAccountCredentials:   repo,
 		MachineActions:           repo,
 		MachineInventory:         repo,
@@ -77,5 +76,16 @@ func New(repo *postgres.UIRepo, clk ports.Clock, version string) *uiapp.Service 
 		Visibility:               repo,
 		ProjectIndex:             repo,
 		ThreadContext:            repo,
-	}, clk, version)
+	}
+	for _, extra := range extras {
+		extra(&stores)
+	}
+	return uiapp.NewService(stores, clk, version)
+}
+
+func Modes(repo *postgres.OrchestrationRepo, tx ports.TxManager) func(*uiapp.Stores) {
+	return func(stores *uiapp.Stores) {
+		stores.ToolAccountModes = repo
+		stores.Tx = tx
+	}
 }

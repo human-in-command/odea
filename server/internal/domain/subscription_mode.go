@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"slices"
 	"time"
 
 	"odea/shared/apiv3"
@@ -17,7 +16,7 @@ func (f SubscriptionModeFacts) Mode() apiv3.SubscriptionMode {
 	switch {
 	case f.Account.Suspended:
 		return apiv3.SubscriptionModeSuspended
-	case f.Account.ManualOnly, f.unmeasuredFree() && !f.Account.AutoPick:
+	case f.Account.ManualOnly, AccountFillingUnknown(f.Account, f.Quotas, f.Now):
 		return apiv3.SubscriptionModeManual
 	default:
 		return apiv3.SubscriptionModeAuto
@@ -25,41 +24,30 @@ func (f SubscriptionModeFacts) Mode() apiv3.SubscriptionMode {
 }
 
 func (f SubscriptionModeFacts) ChoiceWrites(target apiv3.SubscriptionMode) []ToolAccountChoiceWrite {
-	if f.Mode() == target {
-		return nil
+	var writes []ToolAccountChoiceWrite
+	set := func(kind string, enabled bool) {
+		writes = append(writes, ToolAccountChoiceWrite{Kind: kind, Enabled: enabled})
 	}
 	if target == apiv3.SubscriptionModeSuspended {
-		return []ToolAccountChoiceWrite{{Kind: ChoiceSuspended, Enabled: true}}
+		if !f.Account.Suspended {
+			set(ChoiceSuspended, true)
+		}
+		return writes
 	}
-	var writes []ToolAccountChoiceWrite
 	if f.Account.Suspended {
-		writes = append(writes, ToolAccountChoiceWrite{Kind: ChoiceSuspended})
+		set(ChoiceSuspended, false)
 	}
-	free := f.unmeasuredFree()
 	if target == apiv3.SubscriptionModeManual {
-		switch {
-		case free && f.Account.AutoPick:
-			writes = append(writes, ToolAccountChoiceWrite{Kind: ChoiceAutoPick})
-		case !free && !f.Account.ManualOnly:
-			writes = append(writes, ToolAccountChoiceWrite{Kind: ChoiceManualOnly, Enabled: true})
+		if !f.Account.ManualOnly {
+			set(ChoiceManualOnly, true)
 		}
 		return writes
 	}
 	if f.Account.ManualOnly {
-		writes = append(writes, ToolAccountChoiceWrite{Kind: ChoiceManualOnly})
+		set(ChoiceManualOnly, false)
 	}
-	if free && !f.Account.AutoPick {
-		writes = append(writes, ToolAccountChoiceWrite{Kind: ChoiceAutoPick, Enabled: true})
+	if AccountFillingUnknown(f.Account, f.Quotas, f.Now) {
+		set(ChoiceAutoPick, true)
 	}
 	return writes
-}
-
-func (f SubscriptionModeFacts) unmeasuredFree() bool {
-	if EffectiveAccountBillingTier(f.Account) != BillingTierFree || IsAPIAccount(f.Account) {
-		return false
-	}
-	open := slices.ContainsFunc(f.Quotas, func(window QuotaWindow) bool {
-		return window.ToolAccountID == f.Account.ID && (window.ResetsAt == nil || window.ResetsAt.After(f.Now))
-	})
-	return !open && !FillingKnown(f.Account, f.Quotas, f.Now)
 }

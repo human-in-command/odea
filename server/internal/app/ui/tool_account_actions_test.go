@@ -79,6 +79,14 @@ func (s *stubToolAccountUIRepo) ListToolAccountsByOwner(_ context.Context, owner
 	return owned, nil
 }
 
+func (s *stubToolAccountUIRepo) WithinTx(ctx context.Context, run func(context.Context) error) error {
+	return run(ctx)
+}
+
+func (s *stubToolAccountUIRepo) WithinTxOptions(ctx context.Context, _ ports.TxOptions, run func(context.Context) error) error {
+	return run(ctx)
+}
+
 func (s *stubToolAccountUIRepo) ListQuotasByOwner(context.Context, int64) ([]domain.QuotaWindow, error) {
 	return nil, nil
 }
@@ -205,7 +213,7 @@ func TestUIServiceToolAccountChoicesAndPreferredTool(t *testing.T) {
 			10: {ID: 10, OwnerUserID: 7, Provider: "anthropic", Label: "work", Key: "k10"},
 		},
 	}
-	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo, ToolAccountModes: repo, Launch: &stubUILaunchRepo{}}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo, ToolAccountModes: repo, Tx: repo, Launch: &stubUILaunchRepo{}}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 
 	assertRefusalStatus(t, svc.SetToolAccountMode(context.Background(), actor, 10, "off"), http.StatusUnprocessableEntity)
@@ -337,7 +345,7 @@ func TestUIServiceSuspendingTargetsOneSubscription(t *testing.T) {
 			11: {ID: 11, OwnerUserID: 7, Provider: "anthropic", Label: "Anthropic API", Key: "k11", Suspended: true},
 		},
 	}
-	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo, ToolAccountModes: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo, ToolAccountModes: repo, Tx: repo}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "alice"}
 
 	if err := svc.SetToolAccountMode(context.Background(), actor, 10, apiv3.SubscriptionModeSuspended); err != nil {
