@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Thread lifecycle validations and agent target parsing.
-
 type Decision struct {
 	ID          int64
 	ThreadID    int64
@@ -56,8 +54,6 @@ func AdvanceReceiptUpto(existingUpto, entryMaxMsgID int64) int64 {
 	return existingUpto
 }
 
-// AgentTarget is a parsed participant or recipient reference such as
-// "agent@machine#code", "agent@machine", or "#code".
 type AgentTarget struct {
 	Raw         string
 	AgentName   string
@@ -111,9 +107,6 @@ func ValidateThreadAccess(raw string) (string, *Refusal) {
 	return access, nil
 }
 
-// ResolveInitialThreadAccess resolves the initial access mode for a newly
-// created thread according to its scope: personal defaults to "free", team
-// defaults to "invitation" and forbids "free".
 func ResolveInitialThreadAccess(raw, scope string) (string, *Refusal) {
 	access := strings.ToLower(strings.TrimSpace(raw))
 	if access != "" && access != ThreadAccessInvitation && access != ThreadAccessFree {
@@ -170,13 +163,6 @@ func ValidateMessageSummary(raw string) (string, *Refusal) {
 	return summary, nil
 }
 
-// ValidateRequestTransition validates a state transition on a recipient's request status.
-// Allowed transitions:
-//   - pending -> in_progress
-//   - pending -> done (with non-empty result)
-//   - in_progress -> in_progress (updates ETA)
-//   - in_progress -> done (with non-empty result)
-//   - done -> anything is rejected with CodeAlreadyDone (409).
 func ValidateRequestTransition(current RequestStatus, targetState, result string, etaMinutes *int) (string, string, *Refusal) {
 	state := strings.ToLower(strings.TrimSpace(targetState))
 	if state != RequestStateInProgress && state != RequestStateDone {
@@ -239,16 +225,11 @@ func AutoCloseRequestResult(replyContent string, replyMessageID int64) string {
 	return excerpt
 }
 
-// RefuseLostThreadTransition returns the 409 refusal for a guarded thread
-// state transition whose UPDATE matched no row because another writer changed
-// the state after it was validated: current is the state re-read from storage
-// once the update missed, target the state the transition tried to apply. The
-// refusals mirror the pre-flight validators so a transition lost to a
-// concurrent writer surfaces the same why and what_to_do instead of silently
-// overwriting the newer state.
+// A transition lost to a concurrent writer must not silently overwrite the newer state:
+// the refusal mirrors the pre-flight validators, with the same why and what_to_do.
 func RefuseLostThreadTransition(current, target string) *Refusal {
 	switch target {
-	case ThreadStateClosed: // a close that no longer applies
+	case ThreadStateClosed:
 		if current == ThreadStateClosed {
 			return Conflict(
 				apiv3.CodeAlreadyClosed,
@@ -261,7 +242,7 @@ func RefuseLostThreadTransition(current, target string) *Refusal {
 			"This thread is archived and cannot be closed.",
 			"Archived threads are read-only.",
 		)
-	case ThreadStateOpen: // a reopen that no longer applies
+	case ThreadStateOpen:
 		if current == ThreadStateOpen {
 			return Conflict(
 				apiv3.CodeAlreadyOpen,
@@ -283,9 +264,6 @@ func RefuseLostThreadTransition(current, target string) *Refusal {
 	}
 }
 
-// validateSessionCodeSuffix returns a refusal when the text after '#' is not a
-// 5-character session code. Purely numeric suffixes (thread or message numbers)
-// get a dedicated explanation.
 func validateSessionCodeSuffix(code, example string) *Refusal {
 	if len(code) == 5 {
 		return nil
@@ -311,11 +289,6 @@ func validateSessionCodeSuffix(code, example string) *Refusal {
 	)
 }
 
-// ParseAgentTarget parses a participant or recipient reference.
-// Accepted forms:
-//   - "agent@machine#code"
-//   - "agent@machine"
-//   - "#code"
 func ParseAgentTarget(raw string) (AgentTarget, *Refusal) {
 	s := strings.TrimSpace(raw)
 	if s == "" {

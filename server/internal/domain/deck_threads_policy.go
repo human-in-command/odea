@@ -7,8 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// DetachDeckInput holds the pure authorization inputs for detaching a deck from
-// a target thread.
 type DetachDeckInput struct {
 	Actor                Actor
 	OriginThread         ThreadDeckPolicy
@@ -21,16 +19,6 @@ type DetachDeckInput struct {
 	ActorIsOriginCreator bool
 }
 
-// CanDetachDeck evaluates whether Actor may detach a deck from TargetThread.
-//
-// Rules:
-//   - External guests can never detach documents.
-//   - The origin thread can never be detached (archive the document instead).
-//   - Human operators in scope may detach any attached thread.
-//   - Any participant of TargetThread may detach the document from their own thread.
-//   - On a free origin thread, any participant of OriginThread may revoke any attachment.
-//   - On a closed origin thread, the origin creator may revoke any attachment.
-//   - Participants of another unrelated attached thread cannot detach TargetThread.
 func CanDetachDeck(in DetachDeckInput) *Refusal {
 	if !in.Actor.IsAuthenticated() {
 		return Unauthorized(
@@ -76,11 +64,9 @@ func CanDetachDeck(in DetachDeckInput) *Refusal {
 		}
 		return nil
 	}
-	// Attached thread can always detach itself.
 	if in.ActorInTarget {
 		return nil
 	}
-	// Origin thread governs revocation of any attached thread.
 	if in.OriginThread.IsClosed() {
 		if in.ActorIsOriginCreator {
 			return nil
@@ -92,8 +78,6 @@ func CanDetachDeck(in DetachDeckInput) *Refusal {
 		NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID."))
 }
 
-// reachesDetachTarget reports whether the actor may be told what the target
-// thread carries.
 func reachesDetachTarget(actor Actor, target ThreadDeckPolicy, inScope, inTarget bool) bool {
 	if actor.Kind == ActorOperator || inTarget {
 		return inScope
@@ -105,8 +89,6 @@ func detachThreadNotFound() *Refusal {
 	return NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
 }
 
-// RefuseNotAttached is the answer to a detach of a document the target thread
-// does not carry.
 func RefuseNotAttached(actor Actor, target ThreadDeckPolicy, inScope, inTarget bool) *Refusal {
 	if !reachesDetachTarget(actor, target, inScope, inTarget) {
 		return detachThreadNotFound()
@@ -114,8 +96,6 @@ func RefuseNotAttached(actor Actor, target ThreadDeckPolicy, inScope, inTarget b
 	return NotFound(apiv3.CodeNotFound, "Document is not attached to this thread.", "Verify the thread and document IDs.")
 }
 
-// EditAttachedDeckInput holds the pure authorization inputs for mutating a
-// deck's content/structure through a given thread link.
 type EditAttachedDeckInput struct {
 	IsOrigin               bool
 	AccessMode             string
@@ -123,9 +103,7 @@ type EditAttachedDeckInput struct {
 	OriginHasActiveGateway bool
 }
 
-// CanEditAttachedDeck enforces read-only and guest-origin edit restrictions on
-// attached threads. Callers still enforce CanEditDeck (same-account ownership)
-// in addition to this check.
+// Callers still enforce CanEditDeck (same-account ownership) in addition to this check.
 func CanEditAttachedDeck(in EditAttachedDeckInput) *Refusal {
 	if in.IsOrigin {
 		return nil
@@ -147,9 +125,6 @@ func CanEditAttachedDeck(in EditAttachedDeckInput) *Refusal {
 	return nil
 }
 
-// CanArchiveDeckInThread enforces that archiving or restoring a document is
-// reserved to its origin thread. Attached threads receive 409 Conflict pointing
-// to detach instead.
 func CanArchiveDeckInThread(isOrigin bool, originThreadID int64) *Refusal {
 	if isOrigin {
 		return nil
@@ -161,16 +136,11 @@ func CanArchiveDeckInThread(isOrigin bool, originThreadID int64) *Refusal {
 	)
 }
 
-// IsDeckRemarkVisibleToGateway reports whether a remark may be shown to an
-// external guest gateway on gatewayThreadID. Remarks authored in any other
-// (internal) thread are strictly hidden from external guests.
 func IsDeckRemarkVisibleToGateway(remarkThreadID, gatewayThreadID int64) bool {
 	return gatewayThreadID > 0 && remarkThreadID == gatewayThreadID
 }
 
-// FilterDeckRemarksForGateway returns only remarks authored directly in
-// gatewayThreadID, ensuring internal remarks from attached threads never leak
-// to an external guest.
+// Keeps internal remarks from attached threads from leaking to an external guest.
 func FilterDeckRemarksForGateway(remarks []BlockRemark, gatewayThreadID int64) []BlockRemark {
 	if len(remarks) == 0 || gatewayThreadID <= 0 {
 		return nil
@@ -184,8 +154,7 @@ func FilterDeckRemarksForGateway(remarks []BlockRemark, gatewayThreadID int64) [
 	return out
 }
 
-// IsThreadInSessionScope reports whether thread lies inside an agent session's
-// tenant/owner/team scope. Threads outside scope must return 404 (not 403).
+// Threads outside scope must return 404 (not 403).
 func IsThreadInSessionScope(actor Actor, thread ThreadSummary, hasTeamScope bool) bool {
 	if actor.Kind != ActorSession {
 		return false
@@ -200,8 +169,6 @@ func IsThreadInSessionScope(actor Actor, thread ThreadSummary, hasTeamScope bool
 	}
 }
 
-// ChangeDeckAccessModeInput holds the pure inputs for changing an existing
-// attached thread's access_mode ("edit" <-> "read").
 type ChangeDeckAccessModeInput struct {
 	Actor                        Actor
 	OriginThread                 ThreadDeckPolicy
@@ -215,11 +182,7 @@ type ChangeDeckAccessModeInput struct {
 	ActorCanEditDeck             bool
 }
 
-// CanChangeDeckAttachmentAccessMode enforces that changing the access mode of
-// an existing attachment is reserved to actors who can edit from the origin
-// thread (human operators in scope, or origin editors; on closed origins, only
-// the origin creator or human owner). Switching an attachment to "edit" on a
-// thread with an active guest gateway is strictly reserved to the human owner.
+// Switching an attachment to "edit" on a thread with an active guest gateway is reserved to the human owner.
 func CanChangeDeckAttachmentAccessMode(in ChangeDeckAccessModeInput) *Refusal {
 	if !in.Actor.IsAuthenticated() {
 		return Unauthorized(
@@ -290,8 +253,6 @@ func CanChangeDeckAttachmentAccessMode(in ChangeDeckAccessModeInput) *Refusal {
 	return nil
 }
 
-// FilterDeckRemarksByReadableThreads returns only remarks authored in threads
-// contained in readableThreadIDs.
 func FilterDeckRemarksByReadableThreads(remarks []BlockRemark, readableThreadIDs map[int64]bool) []BlockRemark {
 	if len(remarks) == 0 || len(readableThreadIDs) == 0 {
 		return nil
@@ -305,8 +266,6 @@ func FilterDeckRemarksByReadableThreads(remarks []BlockRemark, readableThreadIDs
 	return out
 }
 
-// FilterBlockProposalsByReadableThreads returns only proposals authored in
-// threads contained in readableThreadIDs.
 func FilterBlockProposalsByReadableThreads(proposals []BlockProposal, readableThreadIDs map[int64]bool) []BlockProposal {
 	if len(proposals) == 0 || len(readableThreadIDs) == 0 {
 		return nil
@@ -320,9 +279,6 @@ func FilterBlockProposalsByReadableThreads(proposals []BlockProposal, readableTh
 	return out
 }
 
-// AppendAttachedDocsToInstruction appends a concise summary of pre-attached
-// documents to a spawn instruction so the spawned session knows immediately
-// which documents are available in its thread.
 func AppendAttachedDocsToInstruction(instruction string, threadID int64, docs []AttachedDocSummary) string {
 	if len(docs) == 0 || threadID <= 0 {
 		return instruction

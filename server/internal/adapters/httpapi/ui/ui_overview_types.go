@@ -8,13 +8,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Typed payload of GET /api/v3/ui/overview (the Network view). It replaces the
-// former map[string]any tree one object at a time; every struct below pins the
-// exact wire keys of the map literals it replaces. Nullable values are pointer
-// fields: a nil pointer encodes to null on a key that is always present, and
-// with omitempty to an absent key when the old map added it only conditionally
-// (omitempty on a pointer omits only nil, so a set-but-empty value still
-// serializes, exactly like the old conditional map insert).
+// Typed payload of GET /api/v3/ui/overview. Pointers encode null on a key that is always
+// present; omitempty omits only nil, so a set-but-empty value still serializes, like the former
+// conditional map insert.
 
 // OverviewResponse is the top-level answer.
 type OverviewResponse struct {
@@ -149,8 +145,6 @@ type OverviewSession struct {
 	AllSpaces bool     `json:"all_spaces"`
 }
 
-// applyQuadruplet attaches machine / subscription account / provider / label /
-// model only when the viewer owns the session and the value is present.
 func (s *OverviewSession) applyQuadruplet(isOwned bool, machine string, toolAccountID *int64, provider, accountLabel string, model *string) {
 	if !isOwned {
 		return

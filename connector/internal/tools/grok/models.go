@@ -1,16 +1,8 @@
 package grok
 
-// Model catalog discovery for Grok Build (`grok`).
-//
-// Resolution order:
-//  1. Explicit machine configuration (`outils.grok.modeles`), when set.
-//  2. Models reported by `grok models` (cached up to 6 hours; retried after
-//     5 minutes on failure, and read again as soon as the `grok` binary or one
-//     of the login, model cache or configuration files changes), enriched with
-//     any `[model."..."]` blocks from `~/.grok/config.toml` (or
-//     `$GROK_HOME/config.toml`).
-//  3. Built-in defaults (`grok-build`, `grok-4.7`) when the CLI has not
-//     answered yet (for instance before the user logs in).
+// The catalog comes from `grok models` (cached 6 hours; retried after 5 minutes on failure, and
+// read again when the binary or a login, model cache or config file changes), with the machine
+// configuration first and built-in defaults (`grok-build`, `grok-4.7`) before the CLI answers.
 
 import (
 	"encoding/json"
@@ -28,7 +20,6 @@ import (
 )
 
 const (
-	// DefaultModel: Grok Build's recommended coding default.
 	DefaultModel       = "grok-build"
 	defaultModelWindow = 500_000
 
@@ -49,7 +40,6 @@ var reAnsi = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x
 // modelRe: a valid Grok Build model identifier (matches Odea's model regex).
 var modelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$`)
 
-// ModelAllowed (pure): nil if `model` is a well-formed Grok Build model ID.
 func ModelAllowed(model string) error {
 	if !modelRe.MatchString(model) || len(model) > 100 {
 		return fmt.Errorf("unreadable model %q for grok", model)
@@ -57,7 +47,6 @@ func ModelAllowed(model string) error {
 	return nil
 }
 
-// ModelWindow (pure): minimal pre-fetch fallback window for DefaultModel, 0 otherwise.
 func ModelWindow(id string) int {
 	key := strings.ToLower(strings.TrimSpace(id))
 	if key == DefaultModel || strings.HasPrefix(key, DefaultModel+"-") {
@@ -75,7 +64,6 @@ func resolveModelWindow(id string, cat contract.CatalogReader) int {
 	return ModelWindow(id)
 }
 
-// fallbackModels: minimal safe catalog offered before the CLI and server catalog answer.
 func fallbackModels() []contract.CatalogModel {
 	return []contract.CatalogModel{
 		{ID: DefaultModel, Label: "Grok Build", Default: true, Window: defaultModelWindow},
@@ -91,9 +79,8 @@ func fallbackModelsWithCatalog(cat contract.CatalogReader) []contract.CatalogMod
 	return fallbackModels()
 }
 
-// ParseCLIModels (pure): parses `grok models` output in either JSON format
-// (array of strings/objects, or `{"models":[…]}`) or line format (`id\tlabel`,
-// bulleted list, or bare model identifiers).
+// Accepts the formats `grok models` prints: JSON (array of strings or objects, or `{"models":[…]}`)
+// or lines (`id\tlabel`, bulleted, or bare identifiers).
 func ParseCLIModels(output string) []contract.CatalogModel {
 	trimmed := strings.TrimSpace(reAnsi.ReplaceAllString(output, ""))
 	if trimmed == "" {
@@ -161,9 +148,7 @@ func ParseCLIModels(output string) []contract.CatalogModel {
 // the label of the selected model.
 var reDefaultMark = regexp.MustCompile(`(?i)[\[(]default[\])]`)
 
-// modelLabel (pure): the label of a `grok models` line without its default
-// marker, with single spaces. The marker is removed before truncating, so a
-// cut can never leave half of it.
+// The marker is removed before the label is cut, so a cut never leaves half of it.
 func modelLabel(label string) string {
 	return strings.TrimSpace(contract.Truncate(strings.Join(strings.Fields(reDefaultMark.ReplaceAllString(label, " ")), " "), contract.MaxModelLabel))
 }
@@ -173,7 +158,6 @@ func looksLikeModelID(id string) bool {
 		return false
 	}
 	lower := strings.ToLower(id)
-	// Reject obvious header words such as "model", "models", "available", "name".
 	switch lower {
 	case "model", "models", "name", "id", "available", "default", "provider", "active":
 		return false
@@ -262,8 +246,6 @@ func parseJSONModels(raw string) []contract.CatalogModel {
 	return nil
 }
 
-// ParseConfigModels (pure): reads `[models] default = "..."` and `[model."..."]`
-// sections from Grok Build's `config.toml`.
 func ParseConfigModels(tomlText string) []contract.CatalogModel {
 	var out []contract.CatalogModel
 	seen := map[string]bool{}
@@ -422,7 +404,6 @@ func mergeCatalogs(primary, secondary []contract.CatalogModel) []contract.Catalo
 	return finalizeCatalog(out, "")
 }
 
-// readCLIModels runs `<binary> models` with hardened environment and timeout.
 func readCLIModels(bin string) (string, error) {
 	cmd, end := machine.CommandWithTimeout(30*time.Second, bin, "models")
 	defer end()
@@ -444,9 +425,8 @@ func (a *Agent) configModels() []contract.CatalogModel {
 	return ParseConfigModels(string(b))
 }
 
-// fileStamp: what the catalog cache remembers of a file the catalog depends
-// on: presence, size and modification time. Contents are never read for it
-// (`auth.json` holds credentials).
+// Presence, size and modification time only: contents are never read (`auth.json` holds
+// credentials).
 type fileStamp struct {
 	present bool
 	size    int64
@@ -457,8 +437,6 @@ func (s fileStamp) same(o fileStamp) bool {
 	return s.present == o.present && s.size == o.size && s.modTime.Equal(o.modTime)
 }
 
-// catalogStamp: the files a catalog read depends on besides the `grok` binary:
-// the login, the model cache the CLI keeps, and the configuration.
 type catalogStamp struct {
 	auth, models, config fileStamp
 }
@@ -467,9 +445,6 @@ func (s catalogStamp) same(o catalogStamp) bool {
 	return s.auth.same(o.auth) && s.models.same(o.models) && s.config.same(o.config)
 }
 
-// stampCatalog: the stamp of `auth.json` and `models_cache.json` in `home` and
-// of the `config` file, through the injected `stat`. A missing file, a
-// directory or a failed stat has the zero stamp.
 func stampCatalog(stat func(string) (os.FileInfo, error), home, config string) catalogStamp {
 	one := func(path string) fileStamp {
 		st, err := stat(path)
@@ -489,13 +464,10 @@ func stampCatalog(stat func(string) (os.FileInfo, error), home, config string) c
 	return s
 }
 
-// homeStamp: the stamp of the files the catalog depends on, in the Grok Build
-// home and at the configured `config.toml`.
 func (a *Agent) homeStamp() catalogStamp {
 	return stampCatalog(os.Stat, a.grokHome(), a.configPath())
 }
 
-// Machine configuration first, then CLI models merged with `config.toml` (cached), falling back to catalog / safe default.
 func (a *Agent) CatalogModels() []contract.CatalogModel {
 	a.mmu.Lock()
 	cat := a.catalog
@@ -571,7 +543,6 @@ func (a *Agent) defaultModel() string {
 	return DefaultModel
 }
 
-// windowOf: the context window for a model from the catalog or minimal safe fallback.
 func (a *Agent) windowOf(model string) int {
 	if model == "" {
 		return 0

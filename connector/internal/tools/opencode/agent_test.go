@@ -11,27 +11,21 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// fakeMachine: the machine of the tests.
 type fakeMachine struct{ contract.Machine }
 
 func (fakeMachine) Name() string { return "linux" }
 
-// newTestAgent: an agent over the shared core, the opencode hooks wired, the
-// wrap identity (a native binary) and the test clock behind the base's Sleep.
 func newTestAgent() *Agent {
 	a := &Agent{Core: turnspine.NewCore[*conversation](Tool, fakeMachine{}, nil, nil)}
 	a.KeyRe = KeyRe
 	a.Wrap = func(argv []string, _ *[]string) []string { return argv }
 	a.Sleep = a.wait
-	a.LaunchFile = nil // the tests replace Start with a fake turn
+	a.LaunchFile = nil
 	a.wire()
 	return a
 }
 
-// TestLaunchBriefNotDeliveredTwiceWhenStreamRacesDeclareAndEntries:
-// reproduces #1155 — OpenDelivery opens inside Declare (before LaunchTurn),
-// then Entered() drains q.entered before the stream delivers the brief, and
-// the first turn completes immediately; the brief must never run a second turn.
+// Regression of #1155: the brief must never run a second turn.
 func TestLaunchBriefNotDeliveredTwiceWhenStreamRacesDeclareAndEntries(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -58,14 +52,12 @@ func TestLaunchBriefNotDeliveredTwiceWhenStreamRacesDeclareAndEntries(t *testing
 
 	var q *turnspine.Queue[*conversation]
 	a.Declare = func(sig contract.Signal) (contract.Declared, error) {
-		// Declare opens delivery before returning, as Welcome.DeclareLaunched does.
 		deliv, err := a.OpenDelivery(&contract.LocalSession{Key: sig.Key, SessionID: 42, WithSessionID: true}, sig)
 		if err != nil {
 			return contract.Declared{}, err
 		}
 		q = deliv.(*turnspine.Queue[*conversation])
 		q.SetAfterFunc(func(time.Duration, func()) *time.Timer { return nil })
-		// Deliverer's Entries loop ticks before the stream delivers the brief.
 		q.Entered()
 		return contract.Declared{SessionID: 42, Code: "fast", Welcome: "welcome"}, nil
 	}
@@ -93,9 +85,7 @@ func TestLaunchBriefNotDeliveredTwiceWhenStreamRacesDeclareAndEntries(t *testing
 	if q == nil {
 		t.Fatal("queue not opened during Declare")
 	}
-	// Entries loop ticks after Launch (draining q.entered) before the stream delivers the brief.
 	q.Entered()
-	// Stream delivers the brief after Declare and Entries tick.
 	if err := q.Deliver("brief text", &contract.DeliveryMessage{ID: "197746", Thread: "5224"}); err != nil {
 		t.Fatal(err)
 	}

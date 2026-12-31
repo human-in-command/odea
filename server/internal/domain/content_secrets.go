@@ -15,16 +15,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Encrypted secrets: key ring, AEAD sealing and record metadata.
-
-// SecretEnvelope holds an AES-256-GCM encrypted payload and its key identifier.
 type SecretEnvelope struct {
 	Ciphertext []byte
 	Nonce      []byte
 	KeyID      string
 }
 
-// SecretRecord holds durable metadata for an entrusted secret.
 type SecretRecord struct {
 	ID             int64
 	MessageID      int64
@@ -47,7 +43,6 @@ type SecretRecord struct {
 	FromSession    bool
 }
 
-// HumanSecretMeta holds non-sensitive metadata for an Agent-to-Human secret.
 type HumanSecretMeta struct {
 	ID           int64
 	ThreadID     int64
@@ -61,7 +56,6 @@ type HumanSecretMeta struct {
 	DestroyedAt  *time.Time
 }
 
-// HumanSecretStatus computes the lifecycle status of an Agent-to-Human secret.
 func HumanSecretStatus(consumedAt, destroyedAt, erasedAt *time.Time, erasedReason *string, expiresAt, now time.Time) string {
 	if destroyedAt != nil {
 		return "destroyed"
@@ -84,13 +78,11 @@ func HumanSecretStatus(consumedAt, destroyedAt, erasedAt *time.Time, erasedReaso
 	return "available"
 }
 
-// SecretKeyRing manages rotatable 256-bit AEAD keys for encrypting secrets at rest.
 type SecretKeyRing struct {
 	ActiveKeyID string
 	Keys        map[string][]byte
 }
 
-// NewSecretKeyRing builds a SecretKeyRing from an active key ID and raw 32-byte key.
 func NewSecretKeyRing(keyID string, key []byte) (SecretKeyRing, error) {
 	keyID = strings.TrimSpace(keyID)
 	if len(keyID) == 0 || len(keyID) > 64 {
@@ -109,7 +101,6 @@ func NewSecretKeyRing(keyID string, key []byte) (SecretKeyRing, error) {
 	}, nil
 }
 
-// NewSecretKeyRingFromHex parses a hex-encoded 32-byte key into a SecretKeyRing.
 func NewSecretKeyRingFromHex(keyID, hexKey string) (SecretKeyRing, error) {
 	raw, err := hex.DecodeString(strings.TrimSpace(hexKey))
 	if err != nil {
@@ -131,14 +122,11 @@ func NewEphemeralSecretKeyRing(keyID string) (SecretKeyRing, error) {
 
 type ContentKeyState string
 
-// Content key states. The list is closed.
 const (
 	ContentKeyLasting   ContentKeyState = "lasting"
 	ContentKeyEphemeral ContentKeyState = "ephemeral"
 )
 
-// ContentKeyStateOf derives the state from the configured key. Without one, the
-// server draws a key that dies with the process.
 func ContentKeyStateOf(configuredKey string) ContentKeyState {
 	if strings.TrimSpace(configuredKey) == "" {
 		return ContentKeyEphemeral
@@ -146,10 +134,7 @@ func ContentKeyStateOf(configuredKey string) ContentKeyState {
 	return ContentKeyLasting
 }
 
-// AddFormerKeys registers replaced keys, for decryption only, from a
-// comma-separated list of "id:64 hex characters" entries. An error names the
-// position of the entry and never quotes it: a mistyped entry may carry key
-// material anywhere, its id part included.
+// An error names the position of an entry but never quotes it: a mistyped entry may carry key material, its id part included.
 func (r *SecretKeyRing) AddFormerKeys(list string) error {
 	position := 0
 	for _, entry := range strings.Split(list, ",") {
@@ -180,8 +165,6 @@ func (r *SecretKeyRing) AddFormerKeys(list string) error {
 	return nil
 }
 
-// AddKey registers an additional key for decryption (supporting key rotation)
-// and optionally promotes it as the active encryption key.
 func (r *SecretKeyRing) AddKey(keyID string, key []byte, makeActive bool) error {
 	keyID = strings.TrimSpace(keyID)
 	if len(keyID) == 0 || len(keyID) > 64 {
@@ -214,13 +197,10 @@ func (r SecretKeyRing) FormerKeyIDs() []string {
 	return out
 }
 
-// SecretAAD returns the AES-GCM additional authenticated data binding a secret to its thread.
 func SecretAAD(threadID int64) []byte {
 	return []byte(fmt.Sprintf("odea:secret:thread:%d", threadID))
 }
 
-// SealSecret encrypts plaintext with AES-256-GCM using the ring's active key
-// and binds the ciphertext to the provided additional authenticated data (aad).
 func SealSecret(ring SecretKeyRing, aad, plaintext []byte) (SecretEnvelope, error) {
 	if len(plaintext) == 0 {
 		return SecretEnvelope{}, InvalidInput(
@@ -258,8 +238,6 @@ func sealAEAD(ring SecretKeyRing, aad, plaintext []byte) (SecretEnvelope, error)
 	}, nil
 }
 
-// OpenSecret decrypts and authenticates an AES-256-GCM SecretEnvelope using the
-// key identified by env.KeyID and the expected aad.
 func OpenSecret(ring SecretKeyRing, aad []byte, env SecretEnvelope) ([]byte, error) {
 	key, ok := ring.Keys[env.KeyID]
 	if !ok || len(key) != SecretKeySizeBytes {
@@ -294,19 +272,13 @@ type StoredSecretEnvelope struct {
 
 type ReencryptOutcome string
 
-// Re-encryption outcomes. The list is closed.
 const (
-	// ReencryptCurrent: already opens with the active key, nothing to write.
-	ReencryptCurrent ReencryptOutcome = "current"
-	// ReencryptResealed: opened with a former key, to be replaced.
-	ReencryptResealed ReencryptOutcome = "resealed"
-	// ReencryptUnreadable: no configured key opens it, to be left as it is.
+	ReencryptCurrent    ReencryptOutcome = "current"
+	ReencryptResealed   ReencryptOutcome = "resealed"
 	ReencryptUnreadable ReencryptOutcome = "unreadable"
 )
 
-// ReencryptSecret seals env again under the ring's active key. The returned
-// envelope is set only for ReencryptResealed. Every payload is opened, the
-// active ones too: a key changed under the same id must not count as done.
+// Every payload is opened, the active ones too: a key changed under the same id must not count as done.
 func ReencryptSecret(ring SecretKeyRing, aad []byte, env SecretEnvelope) (SecretEnvelope, ReencryptOutcome, error) {
 	plain, err := OpenSecret(ring, aad, env)
 	if err != nil {

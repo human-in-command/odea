@@ -159,7 +159,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		return resp, out
 	}
 
-	// 1. Setup admin user via /api/v3/ui/setup and extract interface cookie.
 	setupResp, setupOut := doReq(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
@@ -184,7 +183,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		t.Fatalf("lookup operator user id: %v", err)
 	}
 
-	// 2. Enroll a machine and declare a live agent session.
 	var machID int64
 	machToken := "test-machine-token-receipts-tabs"
 	if err := pool.QueryRow(ctx, `
@@ -213,7 +211,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 	}
 	machHeaders := map[string]string{"X-Odea-Token": machToken}
 
-	// Declare agent session.
 	resp, decl := doReq(http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":       "worker",
 		"agent_type": "claude-code",
@@ -231,7 +228,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		"X-Odea-Session": sessCode,
 	}
 
-	// Set model and reasoning on the session, plus working presence.
 	if _, err := pool.Exec(ctx, `
 		UPDATE sessions SET model = 'claude-opus-5-5', reasoning = 'max' WHERE id = $1
 	`, sessID); err != nil {
@@ -245,7 +241,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		t.Fatalf("upsert presence: %v", err)
 	}
 
-	// 3. Test Bug 1: Read receipts (remis -> lu) + SSE notification.
 	resp, thOut := doReq(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Receipts check",
 		"participants": []string{"worker@workstation"},
@@ -273,7 +268,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 	}
 	msgIDKey := fmt.Sprintf("%d", msgID)
 
-	// Before connector claims delivery: recipient is not deliverable yet -> remis=false, lu=false, busy=false.
 	resp, listBefore := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), nil, opCookie, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("list messages before claim status=%d body=%v", resp.StatusCode, listBefore)
@@ -303,7 +297,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		t.Fatalf("expected busy=true while the recipient is working, got %v", entryClaimed)
 	}
 
-	// Agent reads the thread, then connector acknowledges delivery (mode=push) -> updates thread_receipts and publishes receipt.updated SSE.
 	resp, agentRead := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), nil, nil, sessHeaders)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("agent read status=%d body=%v", resp.StatusCode, agentRead)
@@ -318,7 +311,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		t.Fatalf("expected taken=true from connector ack, got %v", ackOut)
 	}
 
-	// Operator re-reads thread (including empty incremental ?after= poll) -> delivery flips to remis=true, lu=true!
 	resp, listAfter := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=%d", threadID, msgID), nil, opCookie, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("list messages after read status=%d body=%v", resp.StatusCode, listAfter)
@@ -332,8 +324,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		t.Fatalf("expected busy=false once read, got %v", entryAfter)
 	}
 
-	// Bonus: reactions on message must appear both on item["reactions"] AND in top-level reactions
-	// even on an empty incremental poll (?after=<msgID>).
 	resp, rxOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions", threadID, msgID), map[string]any{
 		"emoji": "👍",
 	}, opCookie, nil)
@@ -367,7 +357,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		t.Fatalf("expected full-thread reactions preserved on empty incremental poll, got %v", pollEmpty["reactions"])
 	}
 
-	// 4. Test Bug 2 (Usage / Consos): real tokens, model, repo_colors, launcher, thread_id.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO activity_minutes (session_id, minute, working_seconds, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, requests)
 		VALUES ($1, date_trunc('minute', now()), 45, 12000, 3000, 500000, 15000, 7)
@@ -403,7 +392,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		t.Fatalf("unexpected usage repositories: %v", uRepos)
 	}
 
-	// 5. Test Bug 3 (Sessions tab): busy state, structured effort, batched threads.
 	resp, sessOut := doReq(http.MethodGet, "/api/v3/ui/sessions", nil, opCookie, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get ui/sessions status=%d body=%v", resp.StatusCode, sessOut)
@@ -426,7 +414,6 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		t.Fatalf("expected 1 open thread on session, got %v", openThs)
 	}
 
-	// 6. Test Bug 4 & 5 (Machines & Subscriptions): confirmed repos + full tool_accounts with quotas.
 	var taID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, capabilities, created_at)
@@ -527,6 +514,5 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 	if len(mTAIDs) != 1 || int64(mTAIDs[0].(float64)) != taID {
 		t.Fatalf("expected machine.tool_accounts=[%d], got %v", taID, mTAIDs)
 	}
-	// Verify unused import guard.
 	_ = domain.ActorOperator
 }

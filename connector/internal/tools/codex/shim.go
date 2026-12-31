@@ -1,25 +1,7 @@
 package codex
 
-// `odea cale codex <event>`: Codex's hooks (hooks.go).
-//
-//   - demarrer (SessionStart, at the first turn of a session — not when the TUI
-//     opens, measured): the session is handed to the service, which declares it,
-//     reads its welcome sheet and delivers it; the answer goes out as
-//     `hookSpecificOutput.additionalContext` (Codex adds it as a developer
-//     message, measured);
-//   - stop (Stop): the fallback box collected (daemon unreachable) as
-//     `decision: block` — Codex continues with this text as a new prompt; never
-//     twice in a row (`stop_hook_active`); otherwise `{}` (Codex requires JSON);
-//   - fin (SessionEnd): the session marked as over, nothing else (3 s at most);
-//   - permission (PermissionRequest): the requested tool and command noted for
-//     the "Pour toi" card. No decision is returned: the human approves or
-//     refuses, in Codex.
-//
-// Identity comes only from the input's `session_id` (the Codex thread): the
-// daemon passes its own environment on to its hooks (measured: the
-// ODEA_SESSION_* of the session that started it were there), so no inherited
-// ODEA_* is read, neither ODEA_ROLE nor ODEA_REPO. Always exit code 0: a hook
-// never blocks Codex on an Odea error.
+// Identity comes only from the input's session_id: the daemon passes its environment on to its hooks, so no inherited ODEA_* is read.
+// Always exit 0: a hook never blocks Codex on an Odea error.
 
 import (
 	"encoding/json"
@@ -34,7 +16,6 @@ import (
 	"odea/connector/internal/shim"
 )
 
-// startTimeout: declaration, welcome sheet and delivery take-up, service side.
 const startTimeout = 45 * time.Second
 
 func (*Codex) Events() []string {
@@ -105,7 +86,7 @@ func threadOf(data codexShimInput) string {
 	return f
 }
 
-// sayContext: the only output of SessionStart, in JSON.
+// The only output of SessionStart, as JSON.
 func sayContext(w io.Writer, text string) {
 	t := strings.TrimSpace(text)
 	if t == "" {
@@ -118,8 +99,6 @@ func sayContext(w io.Writer, text string) {
 	shim.Say(w, string(b))
 }
 
-// pidCodex: the Codex process in the hook shim's ancestry (the daemon, or the
-// TUI with --no-daemon); 0: none.
 func pidCodex(m contract.Machine, start int) int {
 	pid := start
 	for i := 0; i < shim.MaxAncestors && pid > 1; i++ {
@@ -135,9 +114,7 @@ func pidCodex(m contract.Machine, start int) int {
 	return 0
 }
 
-// sourceOf: the source of the SessionStart hook (startup, resume, clear,
-// compact, fork) in the welcome vocabulary: fork counts as a start (a new
-// thread).
+// Fork counts as a start: it is a new thread.
 func sourceOf(data codexShimInput) string {
 	switch s := strings.TrimSpace(data.Source); s {
 	case "resume", "clear", "compact":
@@ -182,12 +159,10 @@ func (c *Codex) shimStart(hasKeys bool, data codexShimInput, env map[string]stri
 	if source == "resume" {
 		eraseEnd(c.mailboxes, thread)
 	}
-	// Outside git the repository stays empty: the connector resolves the approved project. It comes from the directory alone:
-	// ODEA_REPO would be the daemon's, not the session's.
+	// Outside git the repository stays empty and comes from the directory alone: ODEA_REPO would be the daemon's, not the session's.
 	repo := machine.EffectiveRepository(cwd, "", machine.GitRoot)
 	sig := contract.Signal{Tool: Tool, Key: thread, PID: pid, WithPID: true, Cwd: cwd, Source: source, Repository: repo}
-	// A thread this connector spawned: the role, repository and action asked at
-	// spawn (the daemon's environment cannot carry them).
+	// A spawned thread's role, repository and action come from its launch record: the daemon's environment cannot carry them.
 	if rec, ok := readLaunchRecord(c.mailboxes, thread); ok {
 		sig.Role, sig.Action = rec.Role, rec.Action
 		if rec.Repository != "" {

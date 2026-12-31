@@ -117,7 +117,6 @@ func TestFilterOverviewByContext(t *testing.T) {
 	if !reflect.DeepEqual(gotLiaisons, []any{"w1"}) {
 		t.Errorf("liaisons = %v", gotLiaisons)
 	}
-	// Team 1's only activity was the hidden session: it leaves; team 3 had none: it stays.
 	teamIDs := []any{}
 	for _, team := range p.Teams {
 		teamIDs = append(teamIDs, team.ID)
@@ -137,14 +136,12 @@ func TestFilterOverviewByContext(t *testing.T) {
 	}
 }
 
-// The `member` flag of a human line (`threads[].humans[]`, `humans[].threads[]`) is a fact
-// about the line: the context filter drops whole threads and copies the rest as is, so both
-// lists keep saying the same thing about a line that stays.
+// The member flag of a human line is a fact about the line, so both lists keep saying the same
+// about a kept line.
 func TestFilterOverviewByContextKeepsHumanMemberFlags(t *testing.T) {
 	p := overviewFixture()
 	filterOverviewByContext(p, "work", nil)
 	w := &p.Window
-	// The human left thread 10 (kept) and still takes part in thread 20 (hidden).
 	t10 := w.Threads[0]
 	if got := t10.Humans[0].Member; got != false {
 		t.Errorf("thread 10 humans[0].member = %v, want false (kept as is)", got)
@@ -156,8 +153,6 @@ func TestFilterOverviewByContextKeepsHumanMemberFlags(t *testing.T) {
 	}
 }
 
-// A user alone: no liaison, no team, threads without a team (a nil pointer, as the
-// overview builds it). Under a filter, sharing stays inactive.
 func TestFilterOverviewByContextSharingAloneStaysInactive(t *testing.T) {
 	p := &OverviewResponse{
 		Window: overviewWindow{
@@ -177,7 +172,6 @@ func TestFilterOverviewByContextSharingAloneStaysInactive(t *testing.T) {
 	}
 }
 
-// A team the transitive rule hides leaves with its liaisons, even with visible activity.
 func TestFilterOverviewByContextHiddenTeam(t *testing.T) {
 	p := overviewFixture()
 	filterOverviewByContext(p, "work", map[int64]bool{1: true, 2: false, 3: true})
@@ -185,7 +179,6 @@ func TestFilterOverviewByContextHiddenTeam(t *testing.T) {
 	for _, team := range p.Teams {
 		ids = append(ids, team.ID)
 	}
-	// The team rule decides: 1 stays although its activity left, 2 is hidden.
 	if !reflect.DeepEqual(ids, []any{int64(1), int64(3)}) {
 		t.Errorf("teams = %v, want [1 3]", ids)
 	}
@@ -222,11 +215,9 @@ func TestFilterPeopleByContext(t *testing.T) {
 	for _, team := range o.Teams {
 		teamIDs = append(teamIDs, team.ID)
 	}
-	// The hidden team's card leaves; the default team, which holds everyone, never does.
 	if !reflect.DeepEqual(teamIDs, []any{int64(1), int64(4)}) {
 		t.Errorf("teams = %v, want [1 4]", teamIDs)
 	}
-	// Members and invitations are access management: never filtered.
 	if got := len(o.Members); got != 5 {
 		t.Errorf("members = %d, want 5", got)
 	}
@@ -351,16 +342,12 @@ func TestSessionChainSpaceSetUnmatchedNonNilSpaces(t *testing.T) {
 	}
 }
 
-// TestSessionSlotStableWithoutPersistedColor pins the fix for a repository
-// color drifting between Network displays: when a repo has no persisted slot,
-// the fallback is derived from its island key, so it never depends on which
-// unregistered repositories the current display happens to show, and two
-// unregistered repositories do not collapse onto the same tint.
+// Pins the fix for a repo colour drifting between Network displays: without a persisted slot,
+// the fallback derives from its island key, never from the other repos shown.
 func TestSessionSlotStableWithoutPersistedColor(t *testing.T) {
 	persisted := map[string]int{"perso": 3, "feat-1459": 7}
 	first := &overviewSessionBuild{repoSlots: maps.Clone(persisted)}
 	second := &overviewSessionBuild{repoSlots: maps.Clone(persisted)}
-	// Another unregistered repo shown before must not shift the answer.
 	if got := first.sessionSlot(overviewSessRow{repo: "alpha"}, true); got != domain.RepoColorSlotFromKey("alpha") {
 		t.Fatalf("fallback slot of unregistered repo alpha = %d, want %d", got, domain.RepoColorSlotFromKey("alpha"))
 	}
@@ -374,11 +361,9 @@ func TestSessionSlotStableWithoutPersistedColor(t *testing.T) {
 	if alpha := domain.RepoColorSlotFromKey("alpha"); alpha == want {
 		t.Fatalf("unregistered repos alpha and odea share the same derived slot %d", want)
 	}
-	// A repo absent from the palette key ("aucun") keeps the neutral slot.
 	if got := first.sessionSlot(overviewSessRow{repo: "aucun"}, true); got != 0 {
 		t.Fatalf("slot of repo-less session = %d, want 0", got)
 	}
-	// A persisted slot is returned as is, never reallocated.
 	if got := first.sessionSlot(overviewSessRow{repo: "perso"}, true); got != 3 {
 		t.Fatalf("slot of persisted repo perso = %d, want 3", got)
 	}

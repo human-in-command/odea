@@ -12,17 +12,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Document, section and attachment validation, with content-type detection.
-
 type DeckChoice struct {
 	Key    string `json:"key"`
 	Label  string `json:"label"`
 	Resume bool   `json:"resume,omitempty"`
 }
 
-// UnmarshalJSON accepts canonical English objects ({key, label, resume}),
-// legacy migrated objects ({cle, libelle, reprise}), and bare label strings
-// (`"Yes"`).
 func (c *DeckChoice) UnmarshalJSON(data []byte) error {
 	trimmed := strings.TrimSpace(string(data))
 	if len(trimmed) > 0 && trimmed[0] == '"' {
@@ -65,7 +60,6 @@ func (c *DeckChoice) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// NormalizeDeckChoiceKey maps legacy French verdict keys to canonical English keys.
 func NormalizeDeckChoiceKey(key string) string {
 	return normalizeLegacyChoiceKey(strings.TrimSpace(key))
 }
@@ -112,8 +106,6 @@ type BlockAttachment struct {
 	Deleted      bool
 }
 
-// SplitSectionContent splits a section block's content into its heading title
-// (first line) and optional description (remaining lines).
 func SplitSectionContent(content string) (string, *string) {
 	trimmed := strings.TrimSpace(content)
 	if trimmed == "" {
@@ -178,8 +170,6 @@ func sectionContainsMarkdownTable(content string) bool {
 	return false
 }
 
-// ValidateSectionContent enforces that a section block stays a short chapter
-// heading with an optional brief intro and no Markdown tables.
 func ValidateSectionContent(raw string) (string, *Refusal) {
 	normalized := strings.ReplaceAll(strings.ReplaceAll(raw, "\r\n", "\n"), "\r", "\n")
 	trimmed := strings.TrimSpace(normalized)
@@ -237,8 +227,7 @@ func ValidateAttachmentName(raw string) (string, *Refusal) {
 	return name, nil
 }
 
-// NormalizeAttachmentContentType strips parameters and normalizes unknown MIME
-// types to application/octet-stream so schema constraints always hold.
+// Unknown types map to application/octet-stream so that the schema constraints always hold.
 func NormalizeAttachmentContentType(raw string) string {
 	ct := strings.ToLower(strings.TrimSpace(raw))
 	if idx := strings.IndexByte(ct, ';'); idx >= 0 {
@@ -308,10 +297,7 @@ func looksLikeUTF8Text(b []byte, truncated bool) bool {
 	return true
 }
 
-// DetectAttachmentContentType determines an attachment's canonical MIME type
-// strictly from its leading magic bytes (or valid UTF-8 text), never from
-// client-supplied Content-Type headers or filename extensions.
-// Unrecognized binary payloads fall back to application/octet-stream.
+// Decided from the magic bytes (or valid UTF-8 text) only, never from client-supplied Content-Type headers or filename extensions.
 func DetectAttachmentContentType(data []byte) string {
 	truncated := len(data) > attachmentMagicHeaderBytes
 	b := data
@@ -348,8 +334,6 @@ func DetectAttachmentContentType(data []byte) string {
 	return "application/octet-stream"
 }
 
-// detectAudioVideoContentType matches the audio and video magic headers (mp4
-// brands, WebM, Ogg, FLAC, WAV, MPEG audio); "" when none matches.
 func detectAudioVideoContentType(b []byte) string {
 	if len(b) >= 12 && string(b[4:8]) == "ftyp" {
 		if _, ok := mp4FtypBrands[string(b[8:12])]; ok {
@@ -382,10 +366,7 @@ func detectAudioVideoContentType(b []byte) string {
 	return ""
 }
 
-// AttachmentDownloadPolicy returns the safe Content-Type header value and
-// Content-Disposition mode ("inline" or "attachment") for serving a stored
-// attachment. Active or legacy unsafe MIME types (such as image/svg+xml or
-// text/html) are neutralized and never served as executable inline content.
+// Active or legacy unsafe types such as image/svg+xml or text/html are neutralized and never served as executable inline content.
 func AttachmentDownloadPolicy(storedCT string) (servedCT string, disposition string) {
 	ct := strings.ToLower(strings.TrimSpace(storedCT))
 	if idx := strings.IndexByte(ct, ';'); idx >= 0 {

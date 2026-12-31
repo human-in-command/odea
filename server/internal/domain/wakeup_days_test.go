@@ -6,7 +6,7 @@ import (
 )
 
 func TestWakeupDayAliases(t *testing.T) {
-	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC) // a Thursday
+	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	times := 3
 	for every, want := range map[string]string{
 		"weekdays":     "1,2,3,4,5",

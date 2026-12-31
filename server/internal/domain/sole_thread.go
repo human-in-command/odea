@@ -16,8 +16,6 @@ type SoleThreadParticipant struct {
 	SessionEndedAt *time.Time
 }
 
-// SessionAloneInThread reports whether every participant row in the thread belongs
-// exclusively to (agentID, sessionID). An empty participant list returns false.
 func SessionAloneInThread(participants []SoleThreadParticipant, agentID, sessionID int64) bool {
 	if len(participants) == 0 {
 		return false
@@ -30,9 +28,6 @@ func SessionAloneInThread(participants []SoleThreadParticipant, agentID, session
 	return true
 }
 
-// RemainingAloneParticipant returns the sole remaining open non-human agent session
-// after a departure, or nil if multiple participants remain, the sole participant is
-// human, has no session, or its session has already ended.
 func RemainingAloneParticipant(participants []SoleThreadParticipant) *SoleThreadParticipant {
 	if len(participants) != 1 {
 		return nil
@@ -45,9 +40,6 @@ func RemainingAloneParticipant(participants []SoleThreadParticipant) *SoleThread
 	return &cp
 }
 
-// FormatThreadBreadcrumbLine builds a bounded breadcrumb line referencing threadID
-// and subject, truncating only the subject with an ellipsis if needed to fit within
-// BreadcrumbLineMax runes.
 func FormatThreadBreadcrumbLine(before string, threadID int64, subject, after string) string {
 	head := before + " \""
 	tail := fmt.Sprintf("\" (thread #%d)%s", threadID, after)
@@ -70,8 +62,6 @@ func FormatThreadBreadcrumbLine(before string, threadID int64, subject, after st
 	return out
 }
 
-// SoleThreadLine formats the reminder breadcrumb sent to an agent session left alone
-// in an open thread after another session departs.
 func SoleThreadLine(threadID int64, subject string) string {
 	return FormatThreadBreadcrumbLine(
 		"Only you left in thread",

@@ -8,9 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Project sheet diffs, staleness, edit alerts and merge target choice.
-
-// PreflightRefusal builds a 422 Refusal listing all pre-flight violations.
 func PreflightRefusal(issues []PreflightIssue) *Refusal {
 	if len(issues) == 0 {
 		return nil
@@ -25,8 +22,6 @@ func PreflightRefusal(issues []PreflightIssue) *Refusal {
 		"Reformulate the flagged fields so the sheet does not name other projects, agents, machines, hosts, IPs, ports, paths, or domains.",
 	)
 }
-
-// -- Freshness, activity, ZDR & ranking --------------------------------------
 
 func IsSheetStale(modifiedAt, verifiedAt *time.Time, now time.Time, currentVersion int) bool {
 	if currentVersion <= 0 {
@@ -52,8 +47,6 @@ func IsSheetStale(modifiedAt, verifiedAt *time.Time, now time.Time, currentVersi
 func IsShowableOutside(currentVersion int, preflightOK bool, title, mark string) bool {
 	return currentVersion > 0 && preflightOK && strings.TrimSpace(title) != "" && mark != "to_review"
 }
-
-// -- Sheet diff, edit alerts & merge target selection ------------------------
 
 func ComputeSheetDiff(before, after *RepositorySheetVersion) []SheetDiffEntry {
 	if before == nil || after == nil {
@@ -123,8 +116,6 @@ func refKeys(in []diffReference) []string {
 	return out
 }
 
-// IsDisputeOverdue reports whether a disputed sheet has had no follow-up for at least
-// ProjectDisputeEscalationDays.
 func IsDisputeOverdue(mark string, markAt *time.Time, now time.Time) bool {
 	if mark != "disputed" || markAt == nil {
 		return false
@@ -144,7 +135,6 @@ func equalStringSlices(a, b []string) bool {
 	return true
 }
 
-// DetectEditAlert checks whether a new sheet version should raise an owner review alert.
 func DetectEditAlert(prev *RepositorySheetVersion, next RepositorySheetVersion, now time.Time) *RepositoryAlert {
 	if prev == nil || next.AuthorKind == "human" {
 		return nil
@@ -186,9 +176,6 @@ func DetectEditAlert(prev *RepositorySheetVersion, next RepositorySheetVersion, 
 	return nil
 }
 
-// ChooseMergeTarget picks (target, source) when merging two repositories.
-// A repository with a sheet beats one without; ties break on latest sheet timestamp,
-// then updated_at, then lower repository ID.
 func ChooseMergeTarget(a Repository, verA *RepositorySheetVersion, b Repository, verB *RepositorySheetVersion) (Repository, Repository) {
 	aHas := a.CurrentVersion > 0 && verA != nil
 	bHas := b.CurrentVersion > 0 && verB != nil

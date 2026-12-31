@@ -27,12 +27,6 @@ type UsageHandoffEventInput struct {
 	TargetSessionID *int64
 }
 
-// BuildUsageSessionMinutes builds the minute-by-minute detail of one session
-// over [from, to): its activity minutes with the five measures, the cache hit
-// rate and the pause since the previous recorded minute, plus the events that
-// happened on each minute (cold reloads and cache losses from the same cache
-// analysis as the efficiency summary; handoffs, sleep and wake as recorded).
-// Idle minutes with no event are not listed. The totals sum the listed minutes.
 func BuildUsageSessionMinutes(
 	startedAt, from, to time.Time,
 	minutes []UsageMinuteInput,

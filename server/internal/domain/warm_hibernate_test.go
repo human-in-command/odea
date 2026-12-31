@@ -41,7 +41,6 @@ func TestEvaluateWarmHibernate_FillGaugeAndIdleDelay(t *testing.T) {
 		ContextUsed:     intPtr(50000),
 	}
 
-	// Exact boundary: idle == 45m and context == 50000 -> eligible.
 	dec := EvaluateWarmHibernate(settings, base, now)
 	if !dec.Eligible || dec.FloorKind != "fill" {
 		t.Fatalf("expected eligible fill decision, got %+v", dec)
@@ -50,14 +49,12 @@ func TestEvaluateWarmHibernate_FillGaugeAndIdleDelay(t *testing.T) {
 		t.Fatalf("unexpected trigger values: %+v", dec)
 	}
 
-	// Below idle delay (44m59s) -> skipped.
 	notIdle := base
 	notIdle.LastActivityAt = now.Add(-44*time.Minute - 59*time.Second)
 	if got := EvaluateWarmHibernate(settings, notIdle, now); got.Eligible || got.SkipReason != "not_idle_enough" {
 		t.Fatalf("expected not_idle_enough, got %+v", got)
 	}
 
-	// Reliable fill gauge below floor must NOT fall back to requests or cumulative tokens.
 	belowFill := base
 	belowFill.ContextUsed = intPtr(49999)
 	belowFill.TokensRequestCount = intPtr(500)
@@ -81,10 +78,9 @@ func TestEvaluateWarmHibernate_FallbackWithoutReliableFillGauge(t *testing.T) {
 		LaunchedByAgora: true,
 		HasOpenThread:   true,
 		LastActivityAt:  now.Add(-35 * time.Minute),
-		MetricNature:    "cumulative", // not a reliable fill gauge (e.g. ZDR tool)
+		MetricNature:    "cumulative",
 	}
 
-	// Below both fallback floors -> skip.
 	below := base
 	below.TokensRequestCount = intPtr(11)
 	below.ActivityCumulativeToks = 119999
@@ -92,14 +88,12 @@ func TestEvaluateWarmHibernate_FallbackWithoutReliableFillGauge(t *testing.T) {
 		t.Fatalf("expected below_floor, got %+v", got)
 	}
 
-	// Meets fallback_requests floor -> eligible.
 	byReqs := base
 	byReqs.TokensRequestCount = intPtr(12)
 	if got := EvaluateWarmHibernate(settings, byReqs, now); !got.Eligible || got.FloorKind != "fallback_requests" {
 		t.Fatalf("expected fallback_requests eligible, got %+v", got)
 	}
 
-	// Meets fallback_tokens floor (input + output + cache_write in activity_minutes) -> eligible.
 	byToks := base
 	byToks.MetricNature = ""
 	byToks.ActivityCumulativeToks = 120000
@@ -196,7 +190,6 @@ func TestEvaluateWarmHibernate_AbandonCooldownAndBreaker(t *testing.T) {
 		ContextUsed:     intPtr(80000),
 	}
 
-	// Single abandoned hibernate handoff 59m ago -> skipped by 1h cooldown.
 	recent := now.Add(-59 * time.Minute)
 	inCooldown := base
 	inCooldown.AbandonedHibernateCount = 1
@@ -205,7 +198,6 @@ func TestEvaluateWarmHibernate_AbandonCooldownAndBreaker(t *testing.T) {
 		t.Fatalf("expected hibernate_abandon_cooldown at +59m, got %+v", got)
 	}
 
-	// Single abandoned hibernate handoff exactly 1h ago -> eligible again.
 	expired := now.Add(-WarmHibernateAbandonCooldown)
 	afterCooldown := base
 	afterCooldown.AbandonedHibernateCount = 1
@@ -214,7 +206,6 @@ func TestEvaluateWarmHibernate_AbandonCooldownAndBreaker(t *testing.T) {
 		t.Fatalf("expected eligible after 1h cooldown, got %+v", got)
 	}
 
-	// Two abandoned hibernate handoffs even long ago -> circuit breaker tripped.
 	longAgo := now.Add(-6 * time.Hour)
 	tripped := base
 	tripped.AbandonedHibernateCount = WarmHibernateMaxAbandons
@@ -231,8 +222,6 @@ func TestEvaluateWarmHibernate_WokenSessionHasNoLifetimeImmunity(t *testing.T) {
 		IdleMinutes: 45,
 		ContextMin:  50000,
 	}
-	// A session born from a wake of a hibernation 30 minutes earlier: it used
-	// to be immune for life; only the normal idle threshold now decides.
 	base := WarmHibernateCandidate{
 		SessionID:       50,
 		LaunchedByAgora: true,
@@ -245,14 +234,12 @@ func TestEvaluateWarmHibernate_WokenSessionHasNoLifetimeImmunity(t *testing.T) {
 		t.Fatalf("idle woken session must be eligible again, got %+v", got)
 	}
 
-	// Still actively working (last activity 5 minutes ago): not idle enough.
 	active := base
 	active.LastActivityAt = now.Add(-5 * time.Minute)
 	if got := EvaluateWarmHibernate(settings, active, now); got.Eligible || got.SkipReason != "not_idle_enough" {
 		t.Fatalf("active woken session must stay awake, got %+v", got)
 	}
 
-	// In turn: never hibernated either.
 	inTurn := base
 	inTurn.InTurn = true
 	if got := EvaluateWarmHibernate(settings, inTurn, now); got.Eligible || got.SkipReason != "in_turn" {

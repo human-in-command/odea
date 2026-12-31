@@ -8,14 +8,9 @@ import (
 	"testing"
 )
 
-// What an entry or departure line reads for its reader (#943): the role of the
-// session the line speaks of, for the reader who may read the agent, and the
-// public name for every other. The name is resolved here, when the line is read,
-// never stored. An agent is not a session: a line that names no session reads no
-// role at all.
-//
-// Pure: the agent identities and the session roles are handed to the pass, no
-// database is involved.
+// The role an entry or departure line reads (#943), resolved when read, never stored: the
+// reader who may read the agent sees the role, others the public name. An agent is not a
+// session: each line reads its own session's role.
 
 const (
 	lineHandle = "api-claude@workstation"
@@ -36,7 +31,6 @@ func lineIdent(ownerUserID int64) httpx.AgentIdentityRow {
 	}
 }
 
-// sessionRows builds what the pass reads: the role of each session by its id.
 func sessionRows(roles map[int64]string) map[int64]httpx.SessionRuntimeRow {
 	out := make(map[int64]httpx.SessionRuntimeRow, len(roles))
 	for id, role := range roles {
@@ -96,8 +90,6 @@ func TestEntryLineReadsTheRoleOfTheSession(t *testing.T) {
 }
 
 func TestEntryLineOfOneAgentWithTwoSessions(t *testing.T) {
-	// An agent is not a session: each line reads the role of the session it names,
-	// never the latest one of the agent.
 	roles := map[int64]string{41: "Billing Liaison", 42: "Dev — #912"}
 
 	first, _ := readLine(t, joinedLine(t, 41), 42, roles, lineIdent(42))
@@ -125,14 +117,10 @@ func TestEntryLineWithoutASessionKeepsThePlainHandle(t *testing.T) {
 }
 
 func TestEntryLineOfASessionRenamedSince(t *testing.T) {
-	// The role is read from the session at read time: a session that renamed
-	// itself is read with its new name, and the old one is replaced.
 	raw := map[string]any{"by": "agent", "who": lineHandle + "#Old Liaison", "agent_id": 7, "session_id": lineSess}
 	m := lineMessage(t, "joined", raw, "Old Liaison came on its own.")
 	roles := map[int64]string{lineSess: "New Liaison"}
 
-	// The line kept the role alone, no handle: its owner reads the role the
-	// session has now, and nothing is invented.
 	own, ownData := readLine(t, m, 42, roles, lineIdent(42))
 	if want := "New Liaison came on its own."; own != want {
 		t.Fatalf("own line = %q, want %q", own, want)
@@ -148,8 +136,6 @@ func TestEntryLineOfASessionRenamedSince(t *testing.T) {
 }
 
 func TestEntryLineOfASessionEndedSince(t *testing.T) {
-	// A session that ended still gives its role to the line it wrote: ending does
-	// not rename anything.
 	raw := map[string]any{"who": lineHandle, "agent_id": 7, "session_id": lineSess, "reason": "done"}
 	m := lineMessage(t, "left", raw, lineHandle+" left the thread — reason: done.")
 	own, _ := readLine(t, m, 42, map[int64]string{lineSess: lineRole}, lineIdent(42))
@@ -166,8 +152,6 @@ func TestEntryLineOfASessionEndedSince(t *testing.T) {
 }
 
 func TestInviteLineNamesBothSides(t *testing.T) {
-	// The line of an arrival by invitation names two agents, each with the session
-	// it speaks of: the one that came in and the one that brought it in.
 	const (
 		inviteeSess = int64(51)
 		inviterSess = int64(52)
@@ -214,9 +198,8 @@ func TestInviteLineNamesBothSides(t *testing.T) {
 }
 
 func TestOneAgentInvitingItselfReadsEachFieldFromItsOwnSession(t *testing.T) {
-	// The same agent, two sessions: one invites the other. Each field reads the
-	// role of its own session, and the text of the line — where the same handle
-	// stands twice — keeps the plain handle rather than guess the order (#943).
+	// Same handle twice in one line: the text keeps the plain handle rather than guess the order
+	// (#943).
 	const (
 		entrantSess = int64(61)
 		inviterSess = int64(62)
@@ -263,8 +246,8 @@ func TestOneAgentInvitingItselfReadsEachFieldFromItsOwnSession(t *testing.T) {
 }
 
 func TestOtherLinesReusingInvitedKeepTheirWords(t *testing.T) {
-	// A handoff or a quota line also uses the `invited` event: it names no session,
-	// so it keeps the words it was written with, for its owner.
+	// A handoff or quota line uses the invited event but names no session: it keeps the words it
+	// was written with.
 	raw := map[string]any{"event": "invited", "invited": lineHandle + "#Old Liaison", "active": 3}
 	m := lineMessage(t, "invited", raw, "Sessions suspended: "+lineHandle+"#Old Liaison waits for a seat.")
 	roles := map[int64]string{lineSess: "Billing Liaison"}
@@ -276,8 +259,6 @@ func TestOtherLinesReusingInvitedKeepTheirWords(t *testing.T) {
 }
 
 func TestOtherSystemLinesKeepTheirPublicName(t *testing.T) {
-	// Only the entry and departure lines resolve a role: the other lines of a
-	// thread keep the words they were written with.
 	raw := map[string]any{"agent_id": 7, "session_id": lineSess}
 	m := lineMessage(t, "removed", raw, lineHandle+" was removed from the thread.")
 	content, data := readLine(t, m, 99, map[int64]string{lineSess: lineRole}, lineIdent(42))

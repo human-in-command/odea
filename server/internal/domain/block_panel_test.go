@@ -11,7 +11,7 @@ func TestAwaitedDecisionsCountPanels(t *testing.T) {
 		{ID: 1, Choices: choices},
 		{ID: 2, PanelID: &first},
 		{ID: 3, Choices: choices},
-		{ID: 4, PanelID: &third, Remarks: human}, // answers its whole panel
+		{ID: 4, PanelID: &third, Remarks: human},
 		{ID: 5, Choices: choices, Status: &kept},
 		{ID: 6},
 	}

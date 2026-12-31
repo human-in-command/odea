@@ -45,12 +45,9 @@ type Handler struct {
 	deps Deps
 }
 
-// Register mounts the machine enrollment, installation enrollment, connector
-// self-revocation, and machine inventory routes on mux and returns the Handler.
 func Register(mux *http.ServeMux, deps Deps) *Handler {
 	h := &Handler{deps: deps}
 
-	// Machine enrollment device flow
 	mux.HandleFunc("POST /api/v3/enroll", h.handleEnroll)
 	mux.HandleFunc("GET /api/v3/enroll/{code}", h.handleGetEnrollment)
 	mux.HandleFunc("POST /api/v3/enroll/token", h.handleEnrollToken)
@@ -58,12 +55,10 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 	mux.HandleFunc("POST /api/v3/admin/enrollments/{user_code}/deny", h.handleDenyEnrollment)
 	mux.HandleFunc("POST /api/v3/ui/enroll/{user_code}/approve", h.handleApproveEnrollment)
 
-	// Enrollment installation code verification, exchange, and connector self-revocation
 	mux.HandleFunc("POST /api/v3/enroll/installation", h.handleEnrollInstallation)
 	mux.HandleFunc("POST /api/v3/enroll/installation/verify", h.handleVerifyEnrollInstallation)
 	mux.HandleFunc("POST /api/v3/connector/revoke", h.handleConnectorRevoke)
 
-	// Machines views and repository proposals
 	mux.HandleFunc("GET /api/v3/machines", h.handleMachinesParity)
 	if h.deps.MachineLoad != nil {
 		mux.HandleFunc("PUT /api/v3/connector/machine-load", h.handlePutMachineLoad)

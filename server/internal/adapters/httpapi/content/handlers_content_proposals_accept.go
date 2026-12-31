@@ -51,8 +51,6 @@ func (h *Handler) handleAcceptProposal(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// acceptProposal applies an open proposal to its block through the content
-// service and returns the block ID and woken names.
 func (h *Handler) acceptProposal(ctx context.Context, actor domain.Actor, threadID, proposalID int64) (int64, []string, error) {
 	actorAgentID, actorSessionID, _, err := h.LookupDeckActor(ctx, actor)
 	if err != nil {

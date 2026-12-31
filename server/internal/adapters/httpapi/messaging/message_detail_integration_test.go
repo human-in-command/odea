@@ -30,7 +30,6 @@ func TestGetSingleMessageIntegration(t *testing.T) {
 		"msg-reader@workstation#"+bCode,
 	)
 
-	// Post a message and a request addressed to B, then react to the message.
 	resp, raw := testhttp.RtJSON(t, harness.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Initial message body",
 	}, harness.SessionHeaders(aCode))
@@ -97,7 +96,6 @@ func TestGetSingleMessageIntegration(t *testing.T) {
 		t.Fatal("expected request_statuses.received_at to remain NULL after GET /api/v3/messages/{id}")
 	}
 
-	// 2. B reacts to A's first message after zero-receipt checks, then reads it.
 	resp, raw = testhttp.RtJSON(t, harness.Srv, http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions/%%F0%%9F%%91%%8D", tid, msgID), nil, harness.SessionHeaders(bCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 
@@ -111,7 +109,6 @@ func TestGetSingleMessageIntegration(t *testing.T) {
 		t.Fatalf("reactions = %+v, want 1 group", msgDetail.Reactions)
 	}
 
-	// 3. Anti-oracle 404 matrix & actor restrictions.
 	resp, raw = testhttp.RtJSON(t, harness.Srv, http.MethodGet, fmt.Sprintf("/api/v3/messages/%d", msgID), nil, harness.SessionHeaders(cCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusNotFound)
 	if testhttp.ErrCode(raw) != string(apiv3.CodeNotFound) {

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 )
 
-// UnescapedJSON encodes a value as WriteJSON would, HTML left as it is, so a
-// raw value placed in a response reads as the decoded value it replaces.
+// Encodes as WriteJSON would, HTML left as is, so a raw value reads as the decoded value it
+// replaces.
 func UnescapedJSON(v any) json.RawMessage {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -17,9 +17,6 @@ func UnescapedJSON(v any) json.RawMessage {
 	return bytes.TrimRight(buf.Bytes(), "\n")
 }
 
-// CanonicalRawMap returns a decoded JSON object whose values read on the wire as
-// the decoded values they replace: keys sorted, numbers as floats, HTML
-// unescaped. A nil map stays nil (null).
 func CanonicalRawMap(m map[string]json.RawMessage) map[string]json.RawMessage {
 	if m == nil {
 		return nil

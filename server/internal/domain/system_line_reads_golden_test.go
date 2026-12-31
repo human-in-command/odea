@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/testgolden"
 )
 
-// Stored system lines, well formed or not: what each reader takes from them.
 var goldenLines = []string{
 	``, `null`, `{}`, `[1]`,
 	`{"who": "dev@m#abcde", "agent_id": 4, "session_id": 5, "by": "lead@m#reviewer", "by_agent_id": 6, "by_session_id": 7}`,

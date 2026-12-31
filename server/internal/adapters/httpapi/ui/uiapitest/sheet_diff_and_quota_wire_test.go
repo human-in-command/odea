@@ -28,8 +28,8 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", got, want)
 		}
 
-		// Stored JSONB references with Postgres key order (shortest key first) and
-		// numbers must canonicalize identically to the former `any` decode+re-encode path.
+		// Stored JSONB references canonicalize like the former decode and re-encode, whatever the
+		// Postgres key order.
 		rawStored := []byte(`[
 			{"field":"references","before":[{"note":"n1","topic":"auth","target_display_name":"Core"}],"after":[{"note":"n2","topic":"auth","target_display_name":"Core"}]},
 			{"field":"legacy","before":42.5,"after":null}

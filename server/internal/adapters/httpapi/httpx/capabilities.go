@@ -29,23 +29,18 @@ type EffectiveCapabilitiesInput struct {
 	Deliverer        *string
 }
 
-// PresentCapabilityEntry is a declared capability: reason null, at its level.
 func PresentCapabilityEntry(level string) CapabilityEntryJSON {
 	return CapabilityEntryJSON{State: domain.CapabilityAnswerYes, Kind: domain.CapabilityEntryKindYes, Level: domain.CapabilityLevel(level)}
 }
 
-// AbsentCapabilityEntry is an absent capability with its reason as text.
 func AbsentCapabilityEntry(kind, reason, level string) CapabilityEntryJSON {
 	return MissingCapabilityEntry(kind, UnescapedJSON(reason), level)
 }
 
-// CodedAbsentCapabilityEntry is an absent capability the server decided: the code travels
-// alone and reason is null.
 func CodedAbsentCapabilityEntry(kind apiv3.CapabilityAbsenceKind, level string, code domain.NoticeCode) CapabilityEntryJSON {
 	return CapabilityEntryJSON{State: domain.CapabilityAnswerNo, Kind: domain.CapabilityEntryKind(kind), ReasonCode: PtrOf(string(code)), Level: domain.CapabilityLevel(level)}
 }
 
-// BuildPresentCapabilityEntryFromRaw parses a present capability entry from raw declaration JSON.
 func BuildPresentCapabilityEntryFromRaw(key string, rawVal json.RawMessage) CapabilityEntryJSON {
 	entry := PresentCapabilityEntry(CapabilityLevel(key))
 	var vm apiv3.StoredCapability
@@ -68,9 +63,8 @@ func BuildPresentCapabilityEntryFromRaw(key string, rawVal json.RawMessage) Capa
 	return entry
 }
 
-// MissingCapabilityEntry is the entry of an absent capability: when the connector's reason
-// is a tool decision code, the code travels alone and reason is null; otherwise reason is the
-// connector's free text.
+// A tool decision code travels alone with reason null; otherwise reason is the connector's free
+// text.
 func MissingCapabilityEntry(kind string, whyRaw json.RawMessage, level string) CapabilityEntryJSON {
 	reason := DecodeJSONStringPtr(whyRaw)
 	entry := CapabilityEntryJSON{State: domain.CapabilityAnswerNo, Kind: domain.CapabilityEntryKind(kind), Reason: reason, Level: domain.CapabilityLevel(level)}
@@ -83,8 +77,6 @@ func MissingCapabilityEntry(kind string, whyRaw json.RawMessage, level string) C
 	return entry
 }
 
-// DeclaredAbsentEntry is the entry of a capability a stored document says is
-// absent.
 func DeclaredAbsentEntry(caps apiv3.Capabilities, key, level string) CapabilityEntryJSON {
 	kind := absenceKind(caps.MissingText(key), string(caps.MissingKinds[key]), string(caps.MissingCodes[key]))
 	return MissingCapabilityEntry(string(kind), caps.Missing[key], level)
@@ -103,7 +95,6 @@ func absenceKind(reason, kind, code string) apiv3.CapabilityAbsenceKind {
 	return InferMissingCapabilityKind(reason)
 }
 
-// CapsToRawMap serializes resolved capability entries to raw JSON messages.
 func CapsToRawMap(caps map[string]CapabilityEntryJSON) map[string]json.RawMessage {
 	if caps == nil {
 		return nil
@@ -117,7 +108,6 @@ func CapsToRawMap(caps map[string]CapabilityEntryJSON) map[string]json.RawMessag
 	return out
 }
 
-// RewriteCapabilityReasonNotDeclared rewrites no_active_connector codes to not_declared.
 func RewriteCapabilityReasonNotDeclared(caps map[string]CapabilityEntryJSON) map[string]json.RawMessage {
 	if caps == nil {
 		return nil
@@ -143,8 +133,6 @@ func RewriteCapabilityReasonNotDeclared(caps map[string]CapabilityEntryJSON) map
 	return out
 }
 
-// DefaultSessionCapabilities is the capability table of a session before any
-// declaration: every known capability absent, at its own level.
 func DefaultSessionCapabilities() map[string]CapabilityEntryJSON {
 	out := make(map[string]CapabilityEntryJSON, len(DefaultSessionCapabilityKeys))
 	for _, k := range DefaultSessionCapabilityKeys {
@@ -153,8 +141,6 @@ func DefaultSessionCapabilities() map[string]CapabilityEntryJSON {
 	return out
 }
 
-// declarationBlock reads a column's declaration: its nested host block when
-// there is one.
 func declarationBlock(raw []byte) apiv3.Capabilities {
 	caps := domain.ReadCapabilities(raw)
 	if caps.Host != nil {
@@ -163,13 +149,11 @@ func declarationBlock(raw []byte) apiv3.Capabilities {
 	return caps
 }
 
-// ExtractDeclarationMaps extracts the present and missing maps from raw declaration JSON.
 func ExtractDeclarationMaps(raw []byte) (present map[string]json.RawMessage, missing map[string]string) {
 	block := declarationBlock(raw)
 	return block.Present, block.MissingReasons()
 }
 
-// InferMissingCapabilityKind classifies a free-text absence reason.
 func InferMissingCapabilityKind(reason string) apiv3.CapabilityAbsenceKind {
 	return domain.InferMissingCapabilityKind(reason)
 }
@@ -195,7 +179,6 @@ func applyCapabilityScopeDeclaration(caps map[string]CapabilityEntryJSON, scope 
 	return declaredKeys
 }
 
-// ExtractCapabilitiesDeclarationMeta extracts connector declaration metadata from session capabilities JSON.
 func ExtractCapabilitiesDeclarationMeta(sessionCaps []byte) (*CapabilityDeclarationJSON, *string) {
 	block := declarationBlock(sessionCaps)
 	declaredAt := ""
@@ -213,13 +196,10 @@ func ExtractCapabilitiesDeclarationMeta(sessionCaps []byte) (*CapabilityDeclarat
 	}, PtrOf("connector")
 }
 
-// BuildSessionEffectiveCapabilitiesFull resolves effective capabilities across
-// installation, machine, tool_account, and session scopes.
 func BuildSessionEffectiveCapabilitiesFull(in EffectiveCapabilitiesInput) (map[string]CapabilityEntryJSON, *CapabilityDeclarationJSON, *string) {
 	caps := DefaultSessionCapabilities()
 	declObj, sourceVal := ExtractCapabilitiesDeclarationMeta(in.SessionCaps)
 
-	// Ended sessions have zero effective capabilities.
 	if in.EndedAt != nil {
 		for k := range caps {
 			caps[k] = CodedAbsentCapabilityEntry(apiv3.CapabilityUnavailable, "session", domain.NoticeSessionEnded)
@@ -227,7 +207,6 @@ func BuildSessionEffectiveCapabilitiesFull(in EffectiveCapabilitiesInput) (map[s
 		return caps, declObj, sourceVal
 	}
 
-	// Apply the 3 parent scopes first: installation, machine, tool_account.
 	applyCapabilityScopeDeclaration(caps, "installation", in.InstallationCaps, false)
 	applyCapabilityScopeDeclaration(caps, "machine", in.MachineCaps, false)
 	if !in.HasAccount {
@@ -240,19 +219,16 @@ func BuildSessionEffectiveCapabilitiesFull(in EffectiveCapabilitiesInput) (map[s
 		applyCapabilityScopeDeclaration(caps, "tool_account", in.AccountCaps, false)
 	}
 
-	// Apply session-level declaration (also honors any keys explicitly declared on the session row).
 	sessionDeclared := applyCapabilityScopeDeclaration(caps, "session", in.SessionCaps, true)
 
-	// Only fall back to connector-inferred push wake when the connector's session
-	// declaration did not already settle odea/session.wake.push (preserving
-	// explicit wake refusals such as IDE_TURN "receives on the next IDE turn").
+	// Connector-inferred push wake applies only when the declaration did not settle
+	// odea/session.wake.push, so explicit refusals such as IDE_TURN stay.
 	if !sessionDeclared["odea/session.wake.push"] && in.Deliverer != nil && *in.Deliverer == "connector" {
 		caps["odea/session.wake.push"] = PresentCapabilityEntry("session")
 	}
 	return caps, declObj, sourceVal
 }
 
-// CapabilityLevel returns the owning scope level of a capability key.
 func CapabilityLevel(key string) string {
 	switch key {
 	case "odea/host.session.spawn", "odea/session.terminate", "odea/session.effort.set", "odea/host.sessions.list", "odea/host.models.list",
@@ -267,7 +243,6 @@ func CapabilityLevel(key string) string {
 	}
 }
 
-// DerefInt64Ptr returns the dereferenced value of p or 0 when nil.
 func DerefInt64Ptr(p *int64) int64 {
 	if p == nil {
 		return 0

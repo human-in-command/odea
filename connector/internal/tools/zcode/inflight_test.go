@@ -1,8 +1,5 @@
 package zcode
 
-// the turns in flight (which the update waits for), the welcome instruction never
-// lost, the persisted plan suspension. FAKE engine — never the real binary.
-
 import (
 	"os"
 	"strings"
@@ -14,9 +11,6 @@ import (
 
 var _ contract.TurnsInFlight = (*ZCode)(nil)
 
-// The plan suspension survives a restart of the connector — no attempt before the
-// resume time. Negative proofs: an expired suspension is not re-read; without a
-// file, nothing.
 func TestPlanPersisted(t *testing.T) {
 	fake := newFakeEngine()
 	z, _, _ := holdBench(t, fake)
@@ -24,7 +18,6 @@ func TestPlanPersisted(t *testing.T) {
 	if !z.observePlan(planError(resumed)) {
 		t.Fatal("forfait constaté")
 	}
-	// "restart": a new ZCode on the same state directory
 	fake2 := newFakeEngine()
 	z2, l2, _ := holdBench(t, fake2)
 	z2.stateDir = z.stateDir

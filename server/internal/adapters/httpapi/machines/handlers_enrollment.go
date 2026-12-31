@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Enrollment rate-limit settings for device-flow endpoints.
 const (
 	EnrollRequestIPRateLimit  = 60
 	enrollRequestIPRateWindow = time.Minute

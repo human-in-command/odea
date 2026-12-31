@@ -7,13 +7,8 @@ import (
 	"time"
 )
 
-// Pure usage-window sizing, provider attribution, and estimated quota-share
-// calculation from quota_history deltas and weighted token consumption.
-
 const (
-	// MaxCustomUsageSpan caps arbitrary from/to queries to one year.
 	MaxCustomUsageSpan = 365 * 24 * time.Hour
-	// MinCustomUsageSpan keeps custom windows at least 15 minutes wide.
 	MinCustomUsageSpan = 15 * time.Minute
 	maxCustomUsageBars = 96
 )
@@ -36,8 +31,6 @@ var customUsageSteps = []time.Duration{
 	7 * 24 * time.Hour,
 }
 
-// BuildCustomUsageWindow returns a UsageWindow sized for an explicit [from, to]
-// range with a clean step keeping the bar count bounded (<= 96).
 func BuildCustomUsageWindow(name string, from, to time.Time) UsageWindow {
 	if strings.TrimSpace(name) == "" {
 		name = "custom"
@@ -67,8 +60,6 @@ func BuildCustomUsageWindow(name string, from, to time.Time) UsageWindow {
 	}
 }
 
-// BuildAllUsageWindow constructs the "all" window spanning from the oldest
-// recorded activity minute up to now (falling back to 7d when no history exists).
 func BuildAllUsageWindow(oldest *time.Time, now time.Time) (time.Time, UsageWindow) {
 	nowUTC := now.UTC().Truncate(time.Minute).Add(time.Minute)
 	if oldest == nil || oldest.IsZero() || !oldest.Before(nowUTC) {
@@ -94,8 +85,6 @@ type QuotaHistorySample struct {
 	MeasuredAt    time.Time
 }
 
-// AccountQuotaDelta summarizes the positive observed quota increase for one
-// measured account over a usage query window.
 type AccountQuotaDelta struct {
 	AccountID      int64   `json:"account_id"`
 	Provider       string  `json:"provider"`
@@ -106,8 +95,6 @@ type AccountQuotaDelta struct {
 	WeightedTotal  float64 `json:"weighted_total,omitempty"`
 }
 
-// SessionWeightInput provides the counters needed to weight a session's share
-// of its account's observed quota delta.
 type SessionWeightInput struct {
 	SessionID           int64
 	ToolAccountID       *int64
@@ -127,17 +114,12 @@ type SessionWeightInput struct {
 	Minutes             []UsageCostMinute
 }
 
-// PaidQuotaAccountInput identifies one paid subscription account evaluated
-// against quota_history readings and session weights.
 type PaidQuotaAccountInput struct {
 	AccountID int64
 	Label     string
 	Provider  string
 }
 
-// PrimaryQuotaWindowForProvider returns the primary stable quota window, optional
-// primary scope filter, and honest uncertainty estimate (%) for a provider.
-// Unmeasured providers return measurable=false.
 func PrimaryQuotaWindowForProvider(provider string) (window, primaryScope string, uncertaintyPct int, measurable bool) {
 	qw, ok := ActiveModelCatalog().PrimaryQuotaWindow(provider)
 	if !ok {
@@ -146,9 +128,6 @@ func PrimaryQuotaWindowForProvider(provider string) (window, primaryScope string
 	return qw.Window, qw.Scope, qw.DefaultUncertaintyPct, true
 }
 
-// ComputePositiveQuotaDelta accumulates positive utilization increments across
-// chronologically ordered samples of a single (account, scope, window) series,
-// ignoring downward resets while preserving consumption after a window rollover.
 func ComputePositiveQuotaDelta(samples []QuotaHistorySample) float64 {
 	if len(samples) < 2 {
 		return 0
@@ -180,9 +159,6 @@ func ComputePositiveQuotaDelta(samples []QuotaHistorySample) float64 {
 	return Round2(delta)
 }
 
-// ComputeAccountQuotaDeltas filters raw quota_history samples to each measured
-// provider's primary window (excluding secondary pools like Google Claude/GPT)
-// and computes positive cumulative quota deltas keyed by tool_account_id.
 func ComputeAccountQuotaDeltas(samples []QuotaHistorySample) map[int64]AccountQuotaDelta {
 	type seriesKey struct {
 		accountID int64
@@ -222,7 +198,6 @@ func ComputeAccountQuotaDeltas(samples []QuotaHistorySample) map[int64]AccountQu
 	for k, series := range grouped {
 		d := ComputePositiveQuotaDelta(series)
 		entry := meta[k.accountID]
-		// Prefer the scope with the largest observed delta (or exact primary scope).
 		prev, exists := out[k.accountID]
 		if !exists || d > prev.DeltaPct {
 			entry.Scope = k.scope
@@ -233,16 +208,10 @@ func ComputeAccountQuotaDeltas(samples []QuotaHistorySample) map[int64]AccountQu
 	return out
 }
 
-// SessionQuotaWeight estimates a session's relative quota consumption weight
-// using the catalog's single pricing and cache-ratio table when priced, or the
-// closed cognitive-level fallback profile when unpriced.
 func SessionQuotaWeight(in SessionWeightInput) float64 {
 	return ActiveModelCatalog().ComputeSessionQuotaWeight(in)
 }
 
-// AttributeSessionQuotaShares distributes each account's observed positive quota
-// delta proportionally across sessions weighted by SessionQuotaWeight.
-// Returns per-session estimated quota share (%) and provider-keyed delta metadata.
 func AttributeSessionQuotaShares(
 	deltas map[int64]AccountQuotaDelta,
 	sessions []SessionWeightInput,
@@ -323,9 +292,6 @@ func groupDeltasByProvider(deltas map[int64]AccountQuotaDelta, sumByAcc map[int6
 	return byProvider
 }
 
-// ResolveUsageSessionProvider determines which provider a usage session draws on,
-// preferring the bound tool account provider before falling back to the tool's
-// native catalog provider.
 func ResolveUsageSessionProvider(accountProvider, agentType, adapter string) string {
 	if p := strings.ToLower(strings.TrimSpace(accountProvider)); p != "" {
 		return p

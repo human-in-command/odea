@@ -15,8 +15,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// movedClock: the clock of readyDaemon in tests. It runs like the real one; the
-// test also moves it forward without waiting.
 type movedClock struct{ at, real time.Time }
 
 func newMovedClock() *movedClock {
@@ -28,8 +26,7 @@ func (k *movedClock) Now() time.Time { return k.at.Add(time.Since(k.real)) }
 
 func (k *movedClock) Skip(d time.Duration) { k.at = k.at.Add(d) }
 
-// socketFile: the daemon's socket, as a plain file (the client only checks that
-// it is there).
+// The daemon's socket, as a plain file: the client only checks that it is there.
 func socketFile(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -40,8 +37,6 @@ func socketFile(t *testing.T, path string) {
 	}
 }
 
-// heldClient: the adapter's client over held timers — its loop never tries again
-// by itself — in place of the one `Daemon()` would build and start.
 func heldClient(t *testing.T, c *Codex, compose func() (net.Conn, error)) (*Daemon, *heldTimers) {
 	t.Helper()
 	held := newHeldTimers()
@@ -54,7 +49,6 @@ func heldClient(t *testing.T, c *Codex, compose func() (net.Conn, error)) (*Daem
 	return d, held
 }
 
-// joinedComplete: the client is joined, with all the methods delivery needs.
 func joinedComplete(t *testing.T, d *Daemon) {
 	t.Helper()
 	if ready, complete, reason := d.State(); !ready || !complete {
@@ -77,8 +71,6 @@ func TestLaunchRecordRoundTrip(t *testing.T) {
 	}
 }
 
-// A project unticked in Odea is refused before anything starts; ticked, the spawn goes
-// on to the daemon.
 func TestLaunchFollowsProjectApproval(t *testing.T) {
 	c := trialCodex(t, nil)
 	exe := filepath.Join(t.TempDir(), "codex")
@@ -110,8 +102,6 @@ func TestLaunchFollowsProjectApproval(t *testing.T) {
 	}
 }
 
-// The SessionStart hook declares a spawned thread with the role, repository
-// and action written at spawn; a thread nobody spawned carries none.
 func TestStartHookCarriesLaunchRecord(t *testing.T) {
 	m := &trialMachine{argv: map[int][]string{os.Getppid(): {"/home/u/.local/bin/codex", "app-server"}}}
 	c := trialCodex(t, m)
@@ -142,7 +132,7 @@ func TestLaunchRefusals(t *testing.T) {
 	if err := os.WriteFile(exe, []byte("not run"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c.conf = &config.ToolConfig{Binary: exe} // any regular file: the folder checks come next
+	c.conf = &config.ToolConfig{Binary: exe}
 	for name, l := range map[string]contract.Launch{
 		"relative folder": {Folder: "rel", Instruction: "x"},
 		"missing folder":  {Folder: "/nonexistent-dir-for-test", Instruction: "x"},
@@ -178,10 +168,6 @@ func TestSandboxPolicyKeepsNetwork(t *testing.T) {
 	}
 }
 
-// The daemon hands its environment to every session it carries: nothing of a
-// session reaches it (the connector's own identity, a role, a repository, a
-// pause, the identity variable of a tool), the rest of the environment does,
-// and CODEX_HOME is that of the adapter, alone.
 func TestDaemonEnv(t *testing.T) {
 	kept := []string{"PATH=/usr/bin:/bin", "HOME=/home/u", "HTTPS_PROXY=http://proxy.example:3128", "LANG=C.UTF-8"}
 	for name, inherited := range map[string][]string{
@@ -200,10 +186,6 @@ func TestDaemonEnv(t *testing.T) {
 	}
 }
 
-// The daemon refuses a spawn because it does not accept the login it runs
-// with: the refusal says what the machine owner has to do, without repeating
-// the daemon's text. Any other refusal keeps that text, and a daemon that
-// cannot be reached is a failure.
 func TestLaunchErrorOnRefusedLogin(t *testing.T) {
 	for name, answer := range map[string]string{
 		"status and word":      "401 Unauthorized",
@@ -245,8 +227,6 @@ func TestLaunchErrorOnRefusedLogin(t *testing.T) {
 	}
 }
 
-// The text of a refused login goes to the machine log, and only there; the
-// text of any other refusal goes to Odea, and is not logged.
 func TestSpawnRefusedKeepsLoginTextInMachineLog(t *testing.T) {
 	c := trialCodex(t, nil)
 	var lines []string
@@ -264,17 +244,14 @@ func TestSpawnRefusedKeepsLoginTextInMachineLog(t *testing.T) {
 	}
 }
 
-// `daemon start` returns long after the spawn asked for the daemon (a cold start
-// unpacks the managed daemon first): the delay to be joined runs from its
-// return, so the start eats none of it.
 func TestReadyDaemonWaitRunsFromDaemonStart(t *testing.T) {
 	c := trialCodex(t, nil)
-	c.home = t.TempDir() // no socket there: the daemon has to be started
+	c.home = t.TempDir()
 	k := newMovedClock()
 	c.now = k.Now
 	c.startDaemon = func() error { k.Skip(time.Hour); return nil }
 	polls := 0
-	c.pause = func(wait time.Duration) { polls++; k.Skip(wait) } // the daemon never joins
+	c.pause = func(wait time.Duration) { polls++; k.Skip(wait) }
 	_, err := c.readyDaemon()
 	var r *contract.Refusal
 	if !errors.As(err, &r) || polls < int(joinWait/pollEvery) {
@@ -282,18 +259,16 @@ func TestReadyDaemonWaitRunsFromDaemonStart(t *testing.T) {
 	}
 }
 
-// The same cold start, and the daemon joins right after it: the spawn gets its
-// daemon instead of a refusal on a deadline that expired during the start.
 func TestReadyDaemonJoinsAfterSlowDaemonStart(t *testing.T) {
 	c := trialCodex(t, nil)
-	c.home = t.TempDir() // no socket there: the daemon has to be started
+	c.home = t.TempDir()
 	d := c.Daemon()
 	k := newMovedClock()
 	c.now = k.Now
 	c.startDaemon = func() error { k.Skip(time.Hour); return nil }
 	c.pause = func(time.Duration) {
 		d.mu.Lock()
-		d.ready = true // joined during the first look after `daemon start`
+		d.ready = true
 		d.mu.Unlock()
 	}
 	got, err := c.readyDaemon()
@@ -302,18 +277,15 @@ func TestReadyDaemonJoinsAfterSlowDaemonStart(t *testing.T) {
 	}
 }
 
-// Cold start, end to end: the client gave up on the missing socket and is held
-// in its backoff; `daemon start` returns long after the spawn arrived, with the
-// socket. The whole delay is granted from there, and the client is woken.
 func TestReadyDaemonJoinsAfterColdStart(t *testing.T) {
 	c := trialCodex(t, nil)
 	k := newMovedClock()
 	c.now = k.Now
 	fake := fakeDaemon(t)
 	d, held := heldClient(t, c, fake)
-	held.next(t) // socket missing: the client failed once and is held in its backoff
+	held.next(t)
 	joined := onJoined(d)
-	c.pause = func(time.Duration) { await(t, joined) } // a look lasts until the client is joined
+	c.pause = func(time.Duration) { await(t, joined) }
 	c.startDaemon = func() error {
 		k.Skip(time.Hour)
 		socketFile(t, d.socket)
@@ -326,9 +298,6 @@ func TestReadyDaemonJoinsAfterColdStart(t *testing.T) {
 	joinedComplete(t, d)
 }
 
-// The daemon was started by someone else and refused the client's first try:
-// its socket is there, so readyDaemon wakes the client instead of letting its
-// backoff run, and does not ask to start the daemon.
 func TestReadyDaemonWakesClientHeldInBackoff(t *testing.T) {
 	c := trialCodex(t, nil)
 	c.startDaemon = func() error {
@@ -341,13 +310,13 @@ func TestReadyDaemonWakesClientHeldInBackoff(t *testing.T) {
 	d, held := heldClient(t, c, func() (net.Conn, error) {
 		tries++
 		if tries == 1 {
-			return nil, errors.New("refused") // the daemon was still starting
+			return nil, errors.New("refused")
 		}
 		return fake()
 	})
-	held.next(t) // refused: the client is held in its backoff
+	held.next(t)
 	joined := onJoined(d)
-	c.pause = func(time.Duration) { await(t, joined) } // a look lasts until the client is joined
+	c.pause = func(time.Duration) { await(t, joined) }
 	got, err := c.readyDaemon()
 	if err != nil || got != d {
 		t.Fatalf("err=%v", err)

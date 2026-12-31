@@ -6,10 +6,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// InferMissingCapabilityKind says whether an absent capability is absent for good (the
-// adapter does not implement it: "unsupported") or for now (the adapter could, but a state
-// such as a tool awaiting its owner's approval, an excluded tool or an unreachable
-// connector stands in the way: "unavailable"), from the reason the connector gave.
 func InferMissingCapabilityKind(reason string) apiv3.CapabilityAbsenceKind {
 	r := strings.ToLower(strings.TrimSpace(reason))
 	if r == "" {

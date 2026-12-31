@@ -1,10 +1,5 @@
 package codex
 
-// The model catalog (daemon `model/list`, local cache fallback), the current
-// model read, and the reasoning effort repeated on every turn. The fake
-// daemon below records the requests it receives and answers like the real
-// one (the probe error of testdata/sonde-0.167.2.json).
-
 import (
 	"bufio"
 	"encoding/json"
@@ -31,13 +26,11 @@ type recordedParams struct {
 	Effort          string `json:"effort"`
 }
 
-// recordedCall: one request the recording fake daemon received.
 type recordedCall struct {
 	Method string
 	Params recordedParams
 }
 
-// callLog: thread-safe log of requests received by the recording fake daemon.
 type callLog struct {
 	mu    sync.Mutex
 	calls []recordedCall
@@ -78,9 +71,7 @@ func (l *callLog) count(method string) int {
 	return n
 }
 
-// recordingCompose: a fake daemon behind `Daemon.compose` which records every
-// request in `calls` and answers by `answer` (nil results become `{}`); the
-// probe is answered with the real daemon's error, like `fakeDaemon`.
+// Nil results become {}. The probe is answered with the real daemon's error, like fakeDaemon.
 func recordingCompose(t *testing.T, calls *callLog, answer func(m Message) (json.RawMessage, *RPCError)) func() (net.Conn, error) {
 	t.Helper()
 	probe := realProbe(t)
@@ -103,7 +94,7 @@ func recordingCompose(t *testing.T, calls *callLog, answer func(m Message) (json
 				}
 				var m Message
 				if json.Unmarshal(raw, &m) != nil || m.ID == nil {
-					continue // a notification gets no answer
+					continue
 				}
 				var params recordedParams
 				_ = json.Unmarshal(m.Params, &params)
@@ -127,14 +118,13 @@ func recordingCompose(t *testing.T, calls *callLog, answer func(m Message) (json
 	}
 }
 
-// joinRecording: `c`'s daemon client over the recording fake, joined.
 func joinRecording(t *testing.T, c *Codex, calls *callLog, answer func(m Message) (json.RawMessage, *RPCError)) *Daemon {
 	t.Helper()
 	sock := DaemonSocket(c.home)
 	if err := os.MkdirAll(filepath.Dir(sock), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(sock, nil, 0o600); err != nil { // the socket is there: any file does
+	if err := os.WriteFile(sock, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	d := NewDaemon(sock, nil)
@@ -149,9 +139,6 @@ func joinRecording(t *testing.T, c *Codex, calls *callLog, answer func(m Message
 	return d
 }
 
-// The local cache: the entries the tool lists (`visibility == "list"`), the
-// announced default kept, duplicates and hidden entries dropped; without an
-// announced default, the first listed.
 func TestCacheModels(t *testing.T) {
 	got := cacheModels([]byte(`{"models":[
 		{"slug":"gpt-6-luna","visibility":"list"},
@@ -166,22 +153,18 @@ func TestCacheModels(t *testing.T) {
 		t.Fatalf("cache models:\n got %+v\nwant %+v", got, want)
 	}
 
-	// A bare array, the other spellings of the identifier; no default
-	// announced: the first listed carries it.
 	got = cacheModels([]byte(`[{"id":"m-one"},{"model":"m-two"}]`))
 	want = []contract.CatalogModel{{ID: "m-one", Default: true}, {ID: "m-two"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("bare array:\n got %+v\nwant %+v", got, want)
 	}
 
-	// Label and window spellings of the daemon's source.
 	got = cacheModels([]byte(`{"data":[{"slug":"m-win","display_name":"Model Win","context_window":258400,"is_default":true}]}`))
 	want = []contract.CatalogModel{{ID: "m-win", Label: "Model Win", Default: true, Window: 258400}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("label/window:\n got %+v\nwant %+v", got, want)
 	}
 
-	// An unreadable identifier is dropped.
 	got = cacheModels([]byte(`{"models":[{"slug":"not valid"},{"slug":"valid-1"}]}`))
 	want = []contract.CatalogModel{{ID: "valid-1", Default: true}}
 	if !reflect.DeepEqual(got, want) {
@@ -209,9 +192,7 @@ func TestCacheModelsBound(t *testing.T) {
 	}
 }
 
-// One `model/list` answer: its raw entries (a bare string is an identifier
-// alone, without synthesizing a default per page) and the cursor of the next
-// page.
+// A bare string is an identifier alone, with no default synthesized per page.
 func TestDaemonModelsPage(t *testing.T) {
 	list, next := daemonModelsPage(json.RawMessage(`{"data":[{"slug":"m1"}],"nextCursor":"cur-2"}`))
 	if next != "cur-2" || len(list) != 1 || list[0].Slug != "m1" || list[0].Default != nil {
@@ -223,10 +204,8 @@ func TestDaemonModelsPage(t *testing.T) {
 	}
 }
 
-// Without a joined daemon, the local cache serves; the machine configuration
-// (`modeles`) replaces everything.
 func TestCatalogFallsBackToLocalCache(t *testing.T) {
-	c := trialCodex(t, nil) // home <d>/h, daemon never started
+	c := trialCodex(t, nil)
 	if err := os.MkdirAll(c.home, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -248,11 +227,9 @@ func TestCatalogFallsBackToLocalCache(t *testing.T) {
 	}
 }
 
-// With a joined daemon, `model/list` serves (hidden entries dropped, the
-// announced default kept); RefreshModels forgets the read.
 func TestCatalogFromDaemon(t *testing.T) {
 	var calls callLog
-	var list atomic.Value // string: the fake daemon's current `model/list` answer
+	var list atomic.Value
 	list.Store(`{"data":[{"slug":"gpt-6-luna","visibility":"list"},{"slug":"gpt-6.2-sol","visibility":"list","default":true},{"slug":"draft","visibility":"hide"}]}`)
 	answer := func(m Message) (json.RawMessage, *RPCError) {
 		if m.Method == ModelListMethod {
@@ -284,9 +261,6 @@ func TestCatalogFromDaemon(t *testing.T) {
 	}
 }
 
-// Multi-page `model/list`: page 1 announces no default, page 2 carries
-// `default: true`; only page 2's model is marked Default in the combined
-// catalog.
 func TestCatalogFromDaemonPaginated(t *testing.T) {
 	var calls callLog
 	answer := func(m Message) (json.RawMessage, *RPCError) {
@@ -316,9 +290,6 @@ func TestCatalogFromDaemonPaginated(t *testing.T) {
 	}
 }
 
-// After a failed catalog read (daemon fails and no local cache), an immediate
-// second call respects the modelsRetry backoff and queries neither the daemon
-// nor the disk.
 func TestCatalogRetryBackoff(t *testing.T) {
 	var calls callLog
 	answer := func(m Message) (json.RawMessage, *RPCError) {
@@ -337,8 +308,6 @@ func TestCatalogRetryBackoff(t *testing.T) {
 		t.Fatalf("after first failure: %d model/list calls, want 1", n)
 	}
 
-	// Place a local cache file while inside the backoff window: an immediate
-	// second call must not touch the daemon or the disk.
 	if err := os.MkdirAll(c.home, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +322,6 @@ func TestCatalogRetryBackoff(t *testing.T) {
 		t.Fatalf("during backoff: %d model/list calls, want 1", n)
 	}
 
-	// Once modelsRetry has elapsed, the next call retries and picks up the cache.
 	c.mmu.Lock()
 	c.modelsTriedAt = time.Now().Add(-modelsRetry - time.Second)
 	c.mmu.Unlock()
@@ -367,8 +335,6 @@ func TestCatalogRetryBackoff(t *testing.T) {
 	}
 }
 
-// The daemon's `thread/read` first; without a daemon, the model asked at
-// spawn (the launch record); unknown: "".
 func TestReadModel(t *testing.T) {
 	var calls callLog
 	answer := func(m Message) (json.RawMessage, *RPCError) {
@@ -388,7 +354,7 @@ func TestReadModel(t *testing.T) {
 		t.Fatal("the model read holds")
 	}
 
-	c2 := trialCodex(t, nil) // no daemon: the launch record serves
+	c2 := trialCodex(t, nil)
 	if err := writeLaunchRecord(c2.mailboxes, trialThread, launchRecord{Model: "gpt-5.6-luna"}); err != nil {
 		t.Fatal(err)
 	}
@@ -402,9 +368,6 @@ func TestReadModel(t *testing.T) {
 	}
 }
 
-// The spawn's model and reasoning effort: on the thread (`reasoningEffort` at
-// thread/start, the first turn's `effort`), in the launch record, and on the
-// queued turn that follows (`thread/queue/add`).
 func TestEffortOnEveryTurn(t *testing.T) {
 	var calls callLog
 	answer := func(m Message) (json.RawMessage, *RPCError) {
@@ -440,7 +403,6 @@ func TestEffortOnEveryTurn(t *testing.T) {
 		t.Fatalf("launch record: %+v ok=%v", r, ok)
 	}
 
-	// The following turn, at rest: queued with the spawn's choice.
 	model, effort := c.spawnModelEffort(trialThread)
 	lane, err := d.Deposit(trialThread, "agora-9", "suite", model, effort)
 	if err != nil || lane != QueueLane {
@@ -452,8 +414,6 @@ func TestEffortOnEveryTurn(t *testing.T) {
 	}
 }
 
-// A daemon that refuses the overrides on the queued turn still receives the
-// message, without them (the thread's own settings serve the turn).
 func TestDepositRetriesWithoutOverrides(t *testing.T) {
 	var calls callLog
 	answer := func(m Message) (json.RawMessage, *RPCError) {

@@ -8,7 +8,6 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 )
 
-// GenerateInstallationCode generates a formatted one-time installation code.
 func GenerateInstallationCode() (displayCode, normalizedCode string, err error) {
 	maxIdx := big.NewInt(int64(len(httpx.InstallCodeAlphabet)))
 	buf := make([]byte, httpx.InstallCodeLength)
@@ -23,7 +22,6 @@ func GenerateInstallationCode() (displayCode, normalizedCode string, err error) 
 	return normalized[:4] + "-" + normalized[4:], normalized, nil
 }
 
-// PublishedPublicKey returns the signing public key from the published connector manifest.
 func (h *Handler) PublishedPublicKey() string {
 	if h.deps.ReadOnboardingManifest == nil {
 		return ""
@@ -35,7 +33,6 @@ func (h *Handler) PublishedPublicKey() string {
 	return strings.TrimSpace(m.PublicKey)
 }
 
-// ServedVersionForMachine returns the connector version advertised for machineName.
 func (h *Handler) ServedVersionForMachine(machineName string) string {
 	if h.deps.ReadOnboardingManifest != nil {
 		m, err := h.deps.ReadOnboardingManifest(h.deps.BinariesDir)

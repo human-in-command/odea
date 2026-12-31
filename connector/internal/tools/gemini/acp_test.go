@@ -36,9 +36,7 @@ func (m *trialRelayMachine) ProcessStart(pid int) (string, error) {
 	return m.starts[pid], nil
 }
 
-// memoryACPServer: a fake `agy acp` server entirely in memory over `io.Pipe`
-// (no process, no socket, no timer: compliant with guard_test.go), which speaks
-// the real JSON-RPC 2.0 protocol of Antigravity 1.5.14.
+// In-memory fake `agy acp` over `io.Pipe`, with no process, socket or timer (compliant with guard_test.go).
 type memoryACPServer struct {
 	mu             sync.Mutex
 	createdSession string
@@ -46,11 +44,9 @@ type memoryACPServer struct {
 	placedModels   []string
 	prompts        []string
 	unknownOnes    map[string]bool
-	blockTurn      chan struct{} // non nil: holds the next session/prompt until it is closed
-	// waitBackground: non nil — reproduces `agy acp` 1.5.15 during a `run_command`
-	// background task (`WaitForConversationFullyIdle`): the `session/prompt` emits its
-	// chunks but only returns `end_turn` when the task ends OR a new `session/prompt`
-	// arrives (ACP steering: `YieldTurn`).
+	blockTurn      chan struct{}
+	// `waitBackground` (agy acp 1.5.15): during a `run_command` background task, `session/prompt` returns `end_turn`
+	// only when the task ends or a new `session/prompt` arrives (ACP steering).
 	waitBackground   chan struct{}
 	onPromptReceived func(n int, txt string)
 	promptError      func(n int, txt string) *acpRPCError
@@ -380,8 +376,6 @@ func TestACPCommand(t *testing.T) {
 func TestACPClientServerCallbackAndBufferedAdoption(t *testing.T) {
 	c2sR, c2sW := io.Pipe()
 	var buffer bytes.Buffer
-	// Simulate a buffer replayed by the relay containing an unknown callback, a
-	// usage_update and the end of the adopted prompt id=777.
 	buffer.WriteString(`{"jsonrpc":"2.0","id":9,"method":"client/inconnu","params":{}}` + "\n")
 	buffer.WriteString(`{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"usage_update","used":42123}}}` + "\n")
 	buffer.WriteString(`{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"fini après relance"}}}}` + "\n")
@@ -394,7 +388,6 @@ func TestACPClientServerCallbackAndBufferedAdoption(t *testing.T) {
 		OnUsage: func(u int64) { readUsage = u },
 	}, true, "", nil, false)
 
-	// Drain what the client writes in reply to the server callback id=9.
 	readC2S := make(chan string, 1)
 	go func() {
 		l, _ := bufio.NewReader(c2sR).ReadString('\n')
@@ -446,9 +439,6 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 	})
 	a.buildACP = srv.plug
 
-	// 1. Spawn: goes through ACP ("Via: agy acp"), creates the session, sets the
-	// default model, runs the first turn and keeps the server alive (as when a
-	// background task `task.py` runs in the background).
 	sl, err := a.Launch(contract.Launch{
 		Folder:      repo,
 		Role:        "Les Veilleurs",
@@ -459,7 +449,6 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 	}
 	a.jobs.Wait()
 
-	// The environment of the ACP engine does carry the session's Odea identity.
 	if !slices.Contains(srv.receivedEnv, "ODEA_SESSION_ID=3581") ||
 		!slices.Contains(srv.receivedEnv, "ODEA_SESSION_CODE=jopor") ||
 		!slices.Contains(srv.receivedEnv, "ODEA_GEMINI_JOB="+sl.Job) {
@@ -472,14 +461,10 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 		t.Fatalf("SessionLocale : %+v", no)
 	}
 
-	// Turn 1 is over (even if a background task runs in agy acp): ReadTurnState is
-	// false, the ACP server stays alive.
 	if occ, ok, err := a.ReadTurnState(loc); err != nil || !ok || occ {
 		t.Fatalf("LireEtatDuTour après tour 1 : occ=%v ok=%v err=%v", occ, ok, err)
 	}
 
-	// 2. A message arrives while the background task runs: it is delivered at once on
-	// the warm ACP server, without restarting or blocking!
 	liv, err := a.OpenDelivery(loc, contract.Signal{Tool: Tool, Key: sl.SessionKey, SessionID: sid, WithSessionID: true})
 	if err != nil {
 		t.Fatal(err)
@@ -502,8 +487,6 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 		t.Fatalf("serveur chaud non réutilisé : prompts=%d reprises=%d", promptCount, resumeCount)
 	}
 
-	// Check the token totals (2 turns * 2000 = 4000 in, 2 * 100 = 200 out,
-	// OutputTokens already includes ThoughtTokens) and the direct context.
 	tok, err := a.ReadTokens(loc)
 	if err != nil || tok == nil || tok.Input != 4000 || tok.Output != 200 || tok.CacheRead != 16000 {
 		t.Fatalf("jetons cumulés ACP : %+v %v", tok, err)
@@ -513,12 +496,7 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 		t.Fatalf("contexte direct ACP : %+v %v", cx, err)
 	}
 
-	// 3. During a long ACP turn:
-	//    - without hooks installed (degraded mode), CurrentTurn is true;
-	//    - as soon as the hooks (`PostInvocation`) are in place, ReadTurnState stays
-	//      true but CurrentTurn is false (no false "⏳ … lui sera remis à la fin du
-	//      tour" line on a long generation step), and PostInvocation delivers the
-	//      message in the middle of the turn.
+	// Without hooks, CurrentTurn is true during a long turn; with `PostInvocation` in place it is false, so no false "handed over at the end of the turn" notice appears.
 	unblock := make(chan struct{})
 	srv.mu.Lock()
 	srv.blockTurn = unblock
@@ -527,7 +505,6 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 	if err := liv.Deliver("[msg 301] Tour long", &contract.DeliveryMessage{ID: "301", Thread: "10"}); err != nil {
 		t.Fatal(err)
 	}
-	// Wait until prompt 301 has entered the in-memory server.
 	for {
 		srv.mu.Lock()
 		n := len(srv.prompts)
@@ -567,7 +544,6 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 		t.Fatalf("messages 301/302 non accusés : %v", ent2)
 	}
 
-	// 4. Finish cuts the ACP server and forbids any resume.
 	resTerm, err := a.Terminate(contract.TerminateTarget{Job: sl.Job})
 	if err != nil || !strings.Contains(resTerm, "agy acp server stopped") {
 		t.Fatalf("Terminer : %q %v", resTerm, err)
@@ -606,7 +582,6 @@ func TestResumeOldPrintSessionInACPAndPurgedSession(t *testing.T) {
 	a.WireApproval(func(d string) bool { return d == repo })
 	a.buildACP = srv.plug
 
-	// Pre-existing conversation (from the agy -p era), without an open ACP engine.
 	c := &conversation{
 		Key:          job,
 		Job:          job,
@@ -642,8 +617,6 @@ func TestResumeOldPrintSessionInACPAndPurgedSession(t *testing.T) {
 		t.Fatalf("session/resume ou session/set_model non appelés : reprises=%v modeles=%v", resumedList, models)
 	}
 
-	// If the server dies and the session has been purged on disk, the resume cleanly
-	// switches to `session/new` and attaches `newConv`.
 	a.mu.Lock()
 	c.acp.Close()
 	c.acp = nil
@@ -703,10 +676,7 @@ func TestActivityInternalWakeACPTranscript(t *testing.T) {
 		}
 	}
 
-	// 1. Initial turn finished (PLANNER_RESPONSE without tool_calls), then an internal
-	// wake-up from the end of a background task (SYSTEM_MESSAGE) followed by a tool
-	// call: even without a session/prompt from the connector (`inACPTurn == false`),
-	// ReadActivity and ReadTurnState do see "travaille".
+	// An internal wake-up (a SYSTEM_MESSAGE after a background task) counts as work even without a connector `session/prompt`.
 	writeTranscript(
 		`fragment_coupe_par_lireQueue}`,
 		`{"step_index":521,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-21T21:55:50Z","tool_calls":[]}`,
@@ -721,8 +691,6 @@ func TestActivityInternalWakeACPTranscript(t *testing.T) {
 		t.Fatalf("LireActivite pendant réveil interne : %+v ok=%v err=%v", act, ok, err)
 	}
 
-	// 2. End of the internal turn (PLANNER_RESPONSE without tool_calls): immediate
-	// return to inactive.
 	writeTranscript(
 		`{"step_index":522,"source":"SYSTEM","type":"SYSTEM_MESSAGE","created_at":"2026-11-21T21:56:08Z"}`,
 		`{"step_index":599,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-21T22:01:08Z"}`,
@@ -735,8 +703,6 @@ func TestActivityInternalWakeACPTranscript(t *testing.T) {
 		t.Fatalf("LireActivite après fin du tour interne : %+v ok=%v err=%v", act, ok, err)
 	}
 
-	// 3. If the ACP process died in the middle of an internal turn, we never stay
-	// stuck on "travaille".
 	writeTranscript(
 		`{"step_index":600,"source":"SYSTEM","type":"SYSTEM_MESSAGE","created_at":"2026-11-21T22:02:00Z"}`,
 	)
@@ -746,23 +712,8 @@ func TestActivityInternalWakeACPTranscript(t *testing.T) {
 	}
 }
 
-// reproduces a real scenario seen on two sessions under `agy acp` 1.5.15:
-//   - a turn starts a `run_command` moved to a background task
-//     (`IsDaemon: false`), then ends its step with `Terminé.`
-//     (`PLANNER_RESPONSE` without `tool_calls`), but `agy acp` keeps the JSON-RPC
-//     `session/prompt` request open while waiting for
-//     `WaitForConversationFullyIdle`;
-//   - `ReadTurnState` returns false as soon as `Terminé.` (so ACP steering
-//     delivers without waiting), while `ReadActivity` reports `working`
-//     (`Detail: "background"`) until the background task finishes;
-//   - a new message delivered while waiting for the background task no longer
-//     waits for the end of `task.py`: the connector immediately sends a new
-//     `session/prompt` (ACP steering) which makes the old one yield
-//     (`stopReason: "end_turn"`, tokens counted without lowering `inACPTurn` of
-//     the new one) and acknowledges the message right away;
-//   - while the new turn runs an active tool step (`travaille == true` in the
-//     transcript), a following message does not interrupt the running tool and
-//     stays served by `PostInvocation`.
+// Reproduces agy acp 1.5.15: a `run_command` moved to a background task keeps `session/prompt` open after `Terminé.`,
+// so ReadTurnState is false (steering allowed) while ReadActivity stays working. A new message then steers at once, and a message during an active tool step is served by PostInvocation.
 func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 	a := trialAgent(t)
 	repo := filepath.Join(a.home, "tactique")
@@ -803,8 +754,6 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 	srv.onPromptReceived = func(n int, _ string) {
 		switch n {
 		case 1:
-			// The first turn starts `task.py` as a background task then writes `Terminé.`,
-			// while `agy acp` keeps session/prompt #1 open on `bgTaskEnd`.
 			writeTranscript(
 				`{"step_index":1,"source":"USER_EXPLICIT","type":"USER_INPUT","created_at":"2026-11-23T22:58:51Z"}`,
 				`{"step_index":2,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-23T23:00:27Z","tool_calls":[{"name":"run_command"}]}`,
@@ -813,7 +762,6 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 			)
 			close(prompt1Seen)
 		case 2:
-			// Steering prompt #2 enters and starts an active synchronous tool call.
 			srv.mu.Lock()
 			srv.blockTurn = unblockPrompt2
 			srv.mu.Unlock()
@@ -839,8 +787,6 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 1. Spawn: the first turn starts a background task and ends its step with
-	// `Terminé.`, but session/prompt #1 stays held by `bgTaskEnd`.
 	sl, err := a.Launch(contract.Launch{
 		Folder:      repo,
 		Role:        "Tests — Curateur (Neon)",
@@ -857,9 +803,6 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 		t.Fatalf("SessionLocale : %+v", no)
 	}
 
-	// ACP prompt #1 is still in flight on the JSON-RPC side, while the transcript
-	// says `Terminé.`: ReadTurnState is false (steering is allowed), and
-	// ReadActivity reports working because the non-daemon background task is active.
 	if occ, ok, err := a.ReadTurnState(loc); err != nil || !ok || occ {
 		t.Fatalf("ReadTurnState during background task wait: occ=%v ok=%v err=%v", occ, ok, err)
 	}
@@ -868,8 +811,6 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 		t.Fatalf("ReadActivity during background task wait: %+v ok=%v err=%v", act, ok, err)
 	}
 
-	// 2. The user writes a message while `task.py` is still running: the connector
-	// does NOT wait for `bgTaskEnd`, it sends prompt #2 right away!
 	liv, err := a.OpenDelivery(loc, contract.Signal{Tool: Tool, Key: sl.SessionKey, SessionID: sid, WithSessionID: true})
 	if err != nil {
 		t.Fatal(err)
@@ -881,9 +822,6 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 	}
 	<-prompt2Seen
 
-	// 3. While prompt #2 runs an active tool step (`step 6` with `tool_calls`),
-	// `ReadTurnState` is true and a new message does NOT send a 3rd concurrent
-	// prompt: it is served by `PostInvocation`.
 	if occ, ok, err := a.ReadTurnState(loc); err != nil || !ok || !occ {
 		t.Fatalf("LireEtatDuTour pendant pas actif du prompt n°2 : occ=%v ok=%v err=%v", occ, ok, err)
 	}
@@ -904,9 +842,6 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 		t.Fatalf("un 3e prompt a été envoyé pendant un pas actif : %d", promptsDuringStep)
 	}
 
-	// 4. The step of prompt #2 then the background task finish: both prompts return
-	// their tokens without loss (2 * 2000 = 4000 in), everything is acknowledged,
-	// and ReadActivity returns to idle.
 	writeTranscript(
 		`{"step_index":6,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-23T23:05:40Z","tool_calls":[{"name":"run_command"}]}`,
 		`{"step_index":7,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-23T23:05:50Z","tool_calls":[],"content":"Done."}`,
@@ -975,22 +910,16 @@ func TestDoubleACPSteeringDuringBackgroundTask(t *testing.T) {
 	srv.onPromptReceived = func(n int, _ string) {
 		switch n {
 		case 1:
-			// Turn 1: starts sleep 90 in the background and ends with Terminé. (step 4).
 			writeTranscript(
 				`{"step_index":4,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-23T23:56:59Z","tool_calls":[]}`,
 			)
 			close(prompt1Seen)
 		case 2:
-			// 1st steering (PING-1): answers PONG-1 and ends with Terminé. (step 14), BUT
-			// stays held on the agy acp side through waitBackground since sleep 90 is still
-			// running!
 			writeTranscript(
 				`{"step_index":14,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-23T23:57:22Z","tool_calls":[]}`,
 			)
 			close(prompt2Seen)
 		case 3:
-			// 2nd steering (PING-2A) while sleep 90 is STILL running: starts an active step
-			// (step 15).
 			writeTranscript(
 				`{"step_index":15,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-23T23:57:40Z","tool_calls":[{"name":"run_command"}]}`,
 			)
@@ -1024,18 +953,11 @@ func TestDoubleACPSteeringDuringBackgroundTask(t *testing.T) {
 	}
 	<-prompt2Seen
 
-	// Prompt #2 has NOT returned yet (sleep 90 is still running), but PING-2A must
-	// trigger the 2nd steering at once!
 	if err := liv.Deliver("PING-2A", &contract.DeliveryMessage{ID: "62", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	<-prompt3Seen
 
-	// PING-2B arrives during active step 15: PostInvocation injects it
-	// (`force_continue`) and `noteACPInjection` moves `acpStepBefore` to 15+1 = 16.
-	// Even when step 16 (`PLANNER_RESPONSE` without tool_calls) appears on disk just
-	// before the injected step, `16 <= 16` keeps `busyForDelivery` true: PING-2C
-	// does NOT send a 4th concurrent session/prompt and goes through PostInvocation!
 	if err := liv.Deliver("PING-2B", &contract.DeliveryMessage{ID: "63", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
@@ -1059,15 +981,12 @@ func TestDoubleACPSteeringDuringBackgroundTask(t *testing.T) {
 	if err := liv.Deliver("PING-2C", &contract.DeliveryMessage{ID: "64", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
-	// The next PostInvocation during the continued step consumes PING-2C cleanly.
 	out.Reset()
 	a.Run("apres-invocation", []byte(`{"conversationId":"`+convID+`"}`),
 		[]string{"ODEA_GEMINI_JOB=" + sl.Job}, svc, &out, &errB)
 	if !strings.Contains(out.String(), "PING-2C") {
 		t.Fatalf("PostInvocation PING-2C non injecté : %q", out.String())
 	}
-	// Once the continued step is done (step 18 > 16), the session becomes immediately
-	// available again for a 3rd steering while sleep 90 is still running.
 	writeTranscript(
 		`{"step_index":18,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-23T23:57:45Z","tool_calls":[]}`,
 	)
@@ -1097,22 +1016,7 @@ func TestDoubleACPSteeringDuringBackgroundTask(t *testing.T) {
 	}
 }
 
-// (from a review):
-//   - an asynchronous JSON-RPC failure of `session/prompt` (e.g. 429
-//     RESOURCE_EXHAUSTED) before any `session/update` must NEVER wrongly
-//     acknowledge the message, must report the plan, really put the batch back in
-//     the queue (`remettreEnFile`), ignore a duplicate received in flight, then
-//     deliver and acknowledge only once on resume;
-//   - a prompt yielded by steering that would return a cancellation error rather
-//     than `end_turn` keeps its messages acknowledged without stacking them again
-//     nor penalizing the queue;
-//   - `nextPromptID` stays strictly increasing over > 2000 consecutive calls;
-//   - an internal wake-up active in `transcript.jsonl` (`inACPTurn == false`)
-//     holds `busyForDelivery` as long as `agy acp` lives;
-//   - a socket eviction by an in-place restart (relay + engine still alive) does
-//     not purge `ACPRelay` in `gemini_agy.json`.
 func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
-	// 1. Strict monotonicity of JSON-RPC IDs beyond 1000 calls in the same ms.
 	prevID := nextPromptID()
 	for range 2500 {
 		id := nextPromptID()
@@ -1177,8 +1081,6 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 	prompt5EvictionSeen := make(chan struct{})
 	blockPrompt5 := make(chan struct{})
 
-	// If a prompt yielded by steering returns a cancellation error rather than
-	// `end_turn`, its messages stay acknowledged and nothing is stacked again.
 	srv := &memoryACPServer{
 		createdSession: convID,
 		waitBackground: bgTaskEnd,
@@ -1186,9 +1088,6 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 	}
 	srv.promptError = func(n int, _ string) *acpRPCError {
 		if n == 2 {
-			// Briefly suspend the failure of prompt 2 to check:
-			// (a) that no premature acknowledgement is emitted during the flight,
-			// (b) that a duplicate Deliver(901) in flight is ignored.
 			close(prompt2FailureSeen)
 			<-unblockFailure2
 			return &acpRPCError{Code: -32603, Message: "HTTP 429 RESOURCE_EXHAUSTED: quota exceeded"}
@@ -1203,19 +1102,16 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 			)
 			close(prompt1Seen)
 		case 3:
-			// The automatic requeue of message 901 ends in prompt #3!
 			writeTranscript(
 				`{"step_index":10,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-24T00:00:05Z","tool_calls":[]}`,
 			)
 			close(prompt3ResumeSeen)
 		case 4:
-			// Steering #4 (902) which makes prompt #3 yield with `errorOnSteer`!
 			writeTranscript(
 				`{"step_index":14,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-24T00:00:08Z","tool_calls":[]}`,
 			)
 			close(prompt4SteerSeen)
 		case 5:
-			// Steering #5 (903) held to test the eviction of the relay on disk.
 			writeTranscript(
 				`{"step_index":18,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-24T00:00:10Z","tool_calls":[{"name":"run_command"}]}`,
 			)
@@ -1241,8 +1137,6 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 	}
 	defer liv.Close()
 
-	// 2. Sending 901: while it is in flight before any session/update, Entrees() MUST
-	//    be empty, and a duplicate Deliver(901) must be ignored.
 	if err := liv.Deliver("MSG-901", &contract.DeliveryMessage{ID: "901", Thread: "43"}); err != nil {
 		t.Fatal(err)
 	}
@@ -1253,8 +1147,6 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 	if err := liv.Deliver("MSG-901", &contract.DeliveryMessage{ID: "901", Thread: "43"}); err != nil {
 		t.Fatal(err)
 	}
-	// Trigger the 429 error on prompt 2: remettreEnFile puts 901 back at the head and
-	// the 1 ms timer restarts automatically -> prompt 3 succeeds!
 	close(unblockFailure2)
 	<-prompt3ResumeSeen
 
@@ -1265,28 +1157,18 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 		t.Fatalf("forfait 429 non remonté : %d", planCount)
 	}
 
-	// 3. Send 902 as steering of prompt 3: prompt 3 yields with `errorOnSteer`
-	//    (-32800 cancelled), but 901 must NEVER be stacked again nor duplicated!
 	if err := liv.Deliver("MSG-902", &contract.DeliveryMessage{ID: "902", Thread: "43"}); err != nil {
 		t.Fatal(err)
 	}
 	<-prompt4SteerSeen
 
-	// Wait until the entry confirmation of prompt 4 has run, then check that 901 and
-	// 902 are each acknowledged exactly once and that the queue is empty.
 	for len(liv.(contract.Entered).Entered()) < 2 {
-		// drain in two calls at most: count cleanly
 		break
 	}
-	// Let us check directly through alreadyEntered and enFile after synchronizing on a 5th
-	// prompt.
 	srv.mu.Lock()
 	srv.blockTurn = blockPrompt5
 	srv.mu.Unlock()
 
-	// 4. Set a simulated live ACPRelay before the 5th steering to check that a socket
-	//    eviction (!Alive() with a live relay) does NOT purge ACPRelay in
-	//    gemini_agy.json!
 	mach.mu.Lock()
 	mach.starts[4242] = "debut-relais"
 	mach.starts[4343] = "debut-moteur"
@@ -1314,8 +1196,6 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 	sentPrompts := append([]string(nil), srv.prompts...)
 	closePipe := srv.closeS2CStream
 	srv.mu.Unlock()
-	// Check that 901 was sent twice (429 failure + resume), 902 only once (no
-	// duplicate despite errorOnSteer), 903 once.
 	nb901 := 0
 	for _, p := range sentPrompts {
 		if strings.Contains(p, "MSG-901") {
@@ -1326,17 +1206,12 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 		t.Fatalf("historique prompts inattendu (attendu 5 dont 2x 901) : nb901=%d total=%d", nb901, len(sentPrompts))
 	}
 
-	// Simulate the eviction of the socket by a new connector while the relay (4242)
-	// and agy acp (4343) are still alive: first close the server->client stream while
-	// prompt 5 is held by blockPrompt5!
 	closePipe()
 	close(blockPrompt5)
 	close(bgTaskEnd)
 	_ = liv.Close()
 	a.jobs.Wait()
 
-	// Re-read gemini_agy.json on disk: ACPRelay and its InFlightTurn must have stayed
-	// intact for the new connector!
 	rawState, err := os.ReadFile(a.fileState)
 	if err != nil {
 		t.Fatal(err)
@@ -1350,8 +1225,6 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 		t.Fatalf("RelaisACP écrasé à tort sur disque lors d'une éviction : %+v", diskRel)
 	}
 
-	// 5. Internal wake-up active in transcript.jsonl (`inACPTurn == false`) with a
-	//    live ACP server: `busyForDelivery` must be true.
 	srv2 := &memoryACPServer{createdSession: convID}
 	m2, err := srv2.plug(acpConfig{Key: sl.SessionKey})
 	if err != nil {
@@ -1377,13 +1250,8 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 	}
 }
 
-// when `agy acp` closes `session/prompt` after an upstream API error
-// (`⚠ NOT_FOUND (code 404): Requested entity was not found.`) without writing a
-// final `PLANNER_RESPONSE` nor an `ERROR_MESSAGE` in `transcript.jsonl` (last step
-// left on `SYSTEM_MESSAGE`), the session must never stay locked on "travaille" nor
-// refuse the following messages — including when re-adopting an earlier state
-// without `step_fin_tour`, or if a real internal wake-up itself aborts silently
-// beyond `maxTranscriptWakeTimeout`.
+// When `agy acp` closes `session/prompt` after an upstream error (`⚠ NOT_FOUND (code 404)`) with no final `PLANNER_RESPONSE` nor `ERROR_MESSAGE`,
+// the session must not stay locked on "travaille", even when re-adopting a state without `step_fin_tour`.
 func TestCutACPTurnWithoutTranscriptClosureDoesNotLockSession(t *testing.T) {
 	a := trialAgent(t)
 	var muClock sync.Mutex
@@ -1430,9 +1298,6 @@ func TestCutACPTurnWithoutTranscriptClosureDoesNotLockSession(t *testing.T) {
 	srv.onPromptReceived = func(n int, _ string) {
 		switch n {
 		case 1:
-			// Exactly the observed case: step 99 (tool) and step 100 (SYSTEM_MESSAGE) are
-			// written, then the model call fails with 404 and `agy acp` closes the turn
-			// without a final `PLANNER_RESPONSE` nor an `ERROR_MESSAGE`.
 			writeTranscript(
 				`{"step_index":99,"source":"USER","type":"GENERIC","created_at":"2026-11-25T15:03:03Z"}`,
 				`{"step_index":100,"source":"SYSTEM","type":"SYSTEM_MESSAGE","created_at":"2026-11-25T15:03:06Z"}`,
@@ -1456,8 +1321,6 @@ func TestCutACPTurnWithoutTranscriptClosureDoesNotLockSession(t *testing.T) {
 	}
 	<-prompt1Seen
 
-	// During the first turn in flight, if ACPRelay is present,
-	// `followFirstACPTurn` did persist `InFlightTurn = true` and `First = true`.
 	a.mu.Lock()
 	c := a.convs[sl.SessionKey]
 	c.ACPRelay = &persistedACPRelay{Socket: filepath.Join(a.home, "fghij.sock"), PID: 10, EnginePID: 11, ACPSession: convID}
@@ -1477,9 +1340,6 @@ func TestCutACPTurnWithoutTranscriptClosureDoesNotLockSession(t *testing.T) {
 	close(unblockPrompt1)
 	a.jobs.Wait()
 
-	// 1. As soon as the first turn is closed despite `step_index: 100`
-	//    (`SYSTEM_MESSAGE`), the session is free (`TurnEndStep == 100`) and reported
-	//    inactive.
 	sid := int64(1235)
 	loc, no := a.LocalSession(contract.SessionRef{SessionKey: sl.SessionKey, SessionID: &sid})
 	if no != nil {
@@ -1497,8 +1357,6 @@ func TestCutACPTurnWithoutTranscriptClosureDoesNotLockSession(t *testing.T) {
 		t.Fatalf("LireActivite attendu inactif, reçu %+v (%v, %v)", act, knownAct, err)
 	}
 
-	// 2. Re-adopted state from before this fix (`TurnEndStep == nil`,
-	//    `ModTime <= TurnEnd`): also stays inactive and deliverable at once.
 	a.mu.Lock()
 	if c.TurnEndStep == nil || *c.TurnEndStep != 100 {
 		a.mu.Unlock()
@@ -1510,7 +1368,6 @@ func TestCutACPTurnWithoutTranscriptClosureDoesNotLockSession(t *testing.T) {
 		t.Fatal("état réadopté sans StepFinTour (ModTime <= FinTour) verrouillé à tort")
 	}
 
-	// 3. An incoming message immediately triggers a new `session/prompt`!
 	liv, err := a.OpenDelivery(loc, contract.Signal{Tool: Tool, Key: sl.SessionKey, SessionID: sid, WithSessionID: true})
 	if err != nil {
 		t.Fatal(err)
@@ -1529,9 +1386,6 @@ func TestCutACPTurnWithoutTranscriptClosureDoesNotLockSession(t *testing.T) {
 		t.Fatalf("message 21 non accusé après reprise : %v", ent)
 	}
 
-	// 4. A real autonomous internal wake-up after the turn
-	//    (`step 103 > TurnEndStep=102`): holds delivery as long as it is fresh, then
-	//    expires beyond `maxTranscriptWakeTimeout`.
 	writeTranscript(
 		`{"step_index":102,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-25T15:05:15Z","tool_calls":[]}`,
 		`{"step_index":103,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-11-25T15:06:00Z","tool_calls":[{"name":"run_command"}]}`,
@@ -1567,19 +1421,14 @@ func TestACPHandleUpdateConfirmsEntryOnThoughtChunk(t *testing.T) {
 	if called != 1 {
 		t.Fatalf("expected onInput to fire once on agent_thought_chunk, got %d", called)
 	}
-	// Subsequent updates for the same prompt must not fire onInput a second time.
 	client.handleUpdate([]byte(`{"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Done."}}}`))
 	if called != 1 {
 		t.Fatalf("expected onInput to stay at 1 after agent_message_chunk, got %d", called)
 	}
 }
 
-// Incremental token reading from transcript.jsonl (issue #441): during a turn
-// (in particular while a background task holds session/prompt), ReadTokens
-// reports confirmed + in-flight step counters (step_index > lastConfirmedStep).
-// At the return of session/prompt, the usage confirms the steps already
-// reported and adds only thoughtTokens / cache_write: total is monotone, each
-// token counted once, no derivation from usage_update.
+// Incremental token reading from `transcript.jsonl` (issue #441): during a turn, `ReadTokens` reports confirmed totals plus in-flight steps.
+// At the `session/prompt` return, the usage confirms those steps and adds only thoughtTokens / cache_write, so each token counts once.
 func TestIncrementalTokensDuringBackgroundTaskAndReconciliation(t *testing.T) {
 	a := trialAgent(t)
 	const (
@@ -1613,12 +1462,9 @@ func TestIncrementalTokensDuringBackgroundTaskAndReconciliation(t *testing.T) {
 		t.Fatal(no)
 	}
 
-	// Step 10 was confirmed by the previous turn (lastConfirmedStep = 10).
 	last := 10
 	c.LastConfirmedStep = &last
 
-	// 1. During the turn: steps 11 and 12 have counters in the transcript, but
-	//    session/prompt has not returned (background task in flight).
 	writeTranscript(
 		`{"step_index":10,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-13T10:00:00Z","tool_calls":[],"input_tokens":1000,"cache_read_tokens":5000,"output_tokens":200}`,
 		`{"step_index":11,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-13T10:00:10Z","tool_calls":[{"name":"run_command"}],"input_tokens":1200,"cache_read_tokens":5200,"output_tokens":30}`,
@@ -1628,24 +1474,15 @@ func TestIncrementalTokensDuringBackgroundTaskAndReconciliation(t *testing.T) {
 	if err != nil || tok == nil {
 		t.Fatalf("ReadTokens during background task: %+v %v", tok, err)
 	}
-	// confirmed (turn 1: 1000/200/5000/10) + steps 11+12 (2500/70/10600).
 	if tok.Input != 3500 || tok.Output != 270 || tok.CacheRead != 15600 || tok.CacheWrite != 10 {
 		t.Fatalf("in-flight tokens during background task: %+v", tok)
 	}
 
-	// 2. Monotonicity: a second read with the same transcript yields the same
-	//    totals (no decrease, no accumulation on re-read).
 	tok2, _ := a.ReadTokens(loc)
 	if tok2.Input != tok.Input || tok2.Output != tok.Output || tok2.CacheRead != tok.CacheRead {
 		t.Fatalf("non-monotone / re-accumulation: %+v then %+v", tok, tok2)
 	}
 
-	// 3. Reconciliation at the return of session/prompt: resp.Usage is the
-	//    turn's delta (input 2500 = steps 11+12 input, output 70 = steps output
-	//    already including thoughtTokens 15, cache_read 10600, plus cache_write 5
-	//    that the transcript does not carry). After noteACPTokens: confirmed
-	//    includes resp.Usage, lastConfirmedStep = 12, and ReadTokens returns
-	//    exactly confirmed (no double count of steps 11/12).
 	a.noteACPTokens(c, &acpPromptUsage{
 		InputTokens:       2500,
 		OutputTokens:      70,
@@ -1670,14 +1507,10 @@ func TestIncrementalTokensDuringBackgroundTaskAndReconciliation(t *testing.T) {
 		t.Fatalf("confirmed after return: input=%d output=%d cacheRead=%d cacheWrite=%d", confirmedInput, confirmedOutput, confirmedCacheRead, confirmedCacheWrite)
 	}
 	tok3, _ := a.ReadTokens(loc)
-	// Output = 200 (turn 1) + 70 (steps, already includes 15 thought) = 270; CacheWrite = 10 + 5 = 15.
-	// No double count: input still 3500, cacheRead still 15600.
 	if tok3.Input != 3500 || tok3.Output != 270 || tok3.CacheRead != 15600 || tok3.CacheWrite != 15 || !tok3.WithRequests || tok3.Requests != 3 {
 		t.Fatalf("after reconciliation (double counting?): %+v", tok3)
 	}
 
-	// 4. A following turn starts at step 13: its counters are added live on top
-	//    of the confirmed totals.
 	writeTranscript(
 		`{"step_index":12,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-13T10:00:20Z","tool_calls":[],"input_tokens":1300,"cache_read_tokens":5400,"output_tokens":40}`,
 		`{"step_index":13,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-13T10:01:00Z","tool_calls":[{"name":"run_command"}],"input_tokens":1400,"cache_read_tokens":5600,"output_tokens":50}`,
@@ -1700,7 +1533,6 @@ func TestTranscriptStepTokensPure(t *testing.T) {
 	if !known || len(steps) != 2 {
 		t.Fatalf("steps=%v known=%v", steps, known)
 	}
-	// Last PLANNER_RESPONSE per step wins.
 	if steps[1].Input != 100 || steps[1].CacheRead != 500 || steps[1].Output != 20 {
 		t.Fatalf("step 1: %+v", steps[1])
 	}
@@ -1712,10 +1544,8 @@ func TestTranscriptStepTokensPure(t *testing.T) {
 	}
 }
 
-// Pre-upgrade sessions (confirmed turns persisted, no confirmed step floor):
-// the historical transcript must not be re-counted as in flight. ReadTokens
-// falls back to the end of the last turn / last observed step, and
-// beginACPTurn persists stepBefore as the baseline floor for the next turn.
+// Pre-upgrade sessions (confirmed turns, no step floor): the historical transcript must not count as in flight.
+// ReadTokens falls back to the end of the last turn, and beginACPTurn persists stepBefore as the floor.
 func TestPreUpgradeBaselineNotRecounted(t *testing.T) {
 	a := trialAgent(t)
 	const (
@@ -1745,8 +1575,6 @@ func TestPreUpgradeBaselineNotRecounted(t *testing.T) {
 		SID:          sid,
 		Code:         "lat441b",
 		Tokens:       &geminiTokens{Input: 1000, Output: 200, CacheRead: 5000, CacheWrite: 10, Turns: 2},
-		// LastConfirmedStep == nil and TurnEndStep == nil: persisted before
-		// incremental reading existed.
 	}
 	a.retain(c)
 	loc, no := a.LocalSession(contract.SessionRef{SessionKey: job, SessionID: &sid})
@@ -1763,7 +1591,6 @@ func TestPreUpgradeBaselineNotRecounted(t *testing.T) {
 		t.Fatalf("historical transcript re-counted: %+v", tok)
 	}
 
-	// The next turn baselines the floor at stepBefore (11) and persists it.
 	a.beginACPTurn(c, 1, false, nil, 11)
 	a.mu.Lock()
 	lcs := -1
@@ -1783,7 +1610,6 @@ func TestPreUpgradeBaselineNotRecounted(t *testing.T) {
 		t.Fatalf("baseline not persisted: err=%v state=%s", err, raw)
 	}
 
-	// Only the new step counts live on top of the confirmed totals.
 	writeTranscript(append(historical,
 		`{"step_index":12,"source":"MODEL","type":"PLANNER_RESPONSE","input_tokens":300,"cache_read_tokens":600,"output_tokens":30}`)...)
 	tok, _ = a.ReadTokens(loc)
@@ -1791,7 +1617,6 @@ func TestPreUpgradeBaselineNotRecounted(t *testing.T) {
 		t.Fatalf("new step after baseline: %+v", tok)
 	}
 
-	// A fresh conversation (no confirmed turn) gets no baseline.
 	fresh := &conversation{Key: "fresh441", Job: "fresh441", Conversation: conv}
 	a.beginACPTurn(fresh, 2, true, nil, 11)
 	a.mu.Lock()
@@ -1802,10 +1627,6 @@ func TestPreUpgradeBaselineNotRecounted(t *testing.T) {
 	}
 }
 
-// ReadTokens is monotone across re-reads and loses nothing when a step falls
-// out of the 128 KiB read tail: steps are accumulated across reads, and
-// reportedFloor holds the totals if the transcript shrinks or a step is
-// rewritten with lower counters.
 func TestReadTokensMonotoneAcrossTruncatedTranscript(t *testing.T) {
 	a := trialAgent(t)
 	const (
@@ -1848,27 +1669,23 @@ func TestReadTokensMonotoneAcrossTruncatedTranscript(t *testing.T) {
 	if tok.Input != 1100 || tok.Output != 210 || tok.CacheRead != 5500 {
 		t.Fatalf("step 11 in flight: %+v", tok)
 	}
-	// Re-reading the same transcript must not accumulate twice.
 	tok, _ = a.ReadTokens(loc)
 	if tok.Input != 1100 || tok.Output != 210 || tok.CacheRead != 5500 {
 		t.Fatalf("re-read accumulated twice: %+v", tok)
 	}
 
-	// Step 11 falls out of the read tail: the accumulator keeps it.
 	writeTranscript(step12)
 	tok, _ = a.ReadTokens(loc)
 	if tok.Input != 1300 || tok.Output != 230 || tok.CacheRead != 6200 {
 		t.Fatalf("step 11 lost when tail moved: %+v", tok)
 	}
 
-	// Truncated transcript: totals never decrease.
 	writeTranscript()
 	tok, _ = a.ReadTokens(loc)
 	if tok.Input != 1300 || tok.Output != 230 || tok.CacheRead != 6200 {
 		t.Fatalf("totals decreased after truncation: %+v", tok)
 	}
 
-	// A step rewritten with lower counters: reportedFloor holds.
 	writeTranscript(`{"step_index":12,"source":"MODEL","type":"PLANNER_RESPONSE","input_tokens":50,"cache_read_tokens":100,"output_tokens":5}`)
 	tok, _ = a.ReadTokens(loc)
 	if tok.Input != 1300 || tok.Output != 230 || tok.CacheRead != 6200 {
@@ -1876,14 +1693,6 @@ func TestReadTokensMonotoneAcrossTruncatedTranscript(t *testing.T) {
 	}
 }
 
-// TestGeminiUsageAndRequests (issue #1332):
-//   - output is OutputTokens alone (ThoughtTokens is already included);
-//   - one request per unique step_index PLANNER_RESPONSE (a step seen twice
-//     counts once);
-//   - an interrupted turn reports in-flight steps, then reconciles on return;
-//   - a state file persisted without a request counter starts from the
-//     transcript, not from zero;
-//   - a long turn (> 128 KiB transcript) does not lose early steps.
 func TestGeminiUsageAndRequests(t *testing.T) {
 	a := trialAgent(t)
 	const (
@@ -1901,8 +1710,6 @@ func TestGeminiUsageAndRequests(t *testing.T) {
 		}
 	}
 
-	// 1. State file without the request counter (pre-upgrade): starts from the
-	//    transcript (2 historical PLANNER_RESPONSE steps, one seen twice), not 0.
 	sid := int64(4413)
 	c := &conversation{
 		Key:          job,
@@ -1932,8 +1739,6 @@ func TestGeminiUsageAndRequests(t *testing.T) {
 		t.Fatalf("pre-upgrade requests: %+v, want 2 with WithRequests=true", tok)
 	}
 
-	// 2. Interrupted turn: step 3 is in flight, plus a >128 KiB padding line
-	//    before step 4 so the transcript exceeds 128 KiB.
 	bigPad := strings.Repeat("x", 140<<10)
 	writeTranscript(
 		`{"step_index":0,"type":"USER_MESSAGE"}`,
@@ -1952,7 +1757,6 @@ func TestGeminiUsageAndRequests(t *testing.T) {
 		t.Fatalf("in-flight >128KB turn: %+v", tok)
 	}
 
-	// 3. Reconcile on return: OutputTokens (85) already includes ThoughtTokens (30).
 	a.noteACPTokens(c, &acpPromptUsage{
 		InputTokens:      310,
 		OutputTokens:     85,
@@ -1967,8 +1771,6 @@ func TestGeminiUsageAndRequests(t *testing.T) {
 		t.Fatalf("after reconcile: %+v", tok)
 	}
 
-	// 4. Pre-upgrade state without persisted request counter and missing
-	//    transcript: WithRequests must stay false (unknown, never zero).
 	cMissing := &conversation{
 		Key:          "gemini-1795000014-1",
 		Job:          "gemini-1795000014-1",
@@ -2015,13 +1817,11 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 		t.Fatal(no)
 	}
 
-	// Transcript-only in-flight step: no cache_write_tokens in transcript.jsonl -> WithCacheWrite: false.
 	tokInFlight, err := a.ReadTokens(loc)
 	if err != nil || tokInFlight == nil || tokInFlight.WithCacheWrite || tokInFlight.CacheWrite != 0 {
 		t.Fatalf("in-flight transcript must leave WithCacheWrite=false, got %+v err=%v", tokInFlight, err)
 	}
 
-	// Confirmed ACP usage with CachedWriteTokens=0 -> WithCacheWrite: true.
 	a.noteACPTokens(c, &acpPromptUsage{InputTokens: 100, OutputTokens: 20, CachedReadTokens: 500, CachedWriteTokens: 0})
 	tokConfirmed, err := a.ReadTokens(loc)
 	if err != nil || tokConfirmed == nil || !tokConfirmed.WithCacheWrite || tokConfirmed.CacheWrite != 0 {
@@ -2116,7 +1916,6 @@ func TestACPFeedLatestPromptSteeringAndUsage(t *testing.T) {
 		t.Fatalf("user_message_chunk must confirm P2 once, got %d", p2Calls)
 	}
 
-	// Single prompt case: usage_update still does not confirm, agent_message_chunk does.
 	p3Calls := 0
 	single := &acpClient{
 		prompts: map[int64]*acpPromptWait{
@@ -2189,7 +1988,6 @@ func TestACPSteeringFailureRequeuesWhenOnlyResidualUpdates(t *testing.T) {
 	a.deliveries.Keep(c.Key, l)
 	defer l.Close()
 
-	// P1 open on client, waiting on background task.
 	ch1 := cli.WatchAdoptedPrompt(100, func() {})
 	go func() {
 		r := bufio.NewReader(c2sR)
@@ -2202,7 +2000,6 @@ func TestACPSteeringFailureRequeuesWhenOnlyResidualUpdates(t *testing.T) {
 				ID int64 `json:"id"`
 			}
 			if json.Unmarshal(line, &req) == nil && req.ID > 100 {
-				// Emit P1 residual updates while P1 is still open, then fail P2 with 429.
 				_, _ = s2cW.Write([]byte(`{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"usage_update","used":25000}}}` + "\n"))
 				_, _ = s2cW.Write([]byte(`{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"residual"}}}}` + "\n"))
 				b, _ := json.Marshal(testRPCMsg{

@@ -1,24 +1,6 @@
 package codex
 
-// The Codex daemon client: a persistent WebSocket connection on its Unix socket
-// (`$CODEX_HOME/app-server-control/app-server-control.sock`), held by the
-// connector alone (never by a hook shim: a hook must stay brief). The daemon
-// updates itself (`pid-update-loop`, `daemon update` "may interrupt running
-// work"): the connection is remade by itself, with a growing delay (1 s, then up
-// to 30 s), and the status cache is emptied on each cut (it is re-read on demand).
-// A wait ends at once when Wake is called (the daemon's socket is there and
-// someone waits for the client): the delay then starts over from 1 s.
-//
-// After `initialize` (experimentalApi capability: thread/queue/* only exists with
-// it), a probe checks that the methods delivery depends on exist
-// (RequiredMethods); if one is missing, or the probe says nothing: the daemon is
-// "incomplete", delivery falls back to end of turn only.
-//
-// The thread/status/changed notifications arrive for all the daemon's threads
-// without subscription (measured): they maintain the status cache. No
-// subscription (thread/resume) is taken: it would keep the thread loaded and
-// prevent the end of a session at rest (SessionEnd after 30 min with no client
-// open, hooks documentation).
+// Held by the connector alone: a hook shim must stay brief. No thread/resume subscription: it would keep the thread loaded and block the end of a session at rest (SessionEnd after 30 min with no client open).
 
 import (
 	"encoding/json"
@@ -41,7 +23,6 @@ const (
 	maxCacheSize   = 4096
 )
 
-// ErrDaemonMissing: no connection to the daemon (socket absent, refusal, cut).
 var ErrDaemonMissing = errors.New("Codex daemon unreachable")
 
 func DaemonSocket(codexHome string) string {
@@ -59,36 +40,31 @@ type Daemon struct {
 	compose func() (net.Conn, error)
 	journal func(string)
 
-	// timer: a timer of the given wait, and what stops it, between two tries;
-	// tests hold them to drive the loop without waiting.
 	timer func(wait time.Duration) (timeout <-chan time.Time, stop func())
-	wake  chan struct{} // Wake: one token is enough
+	wake  chan struct{}
 
 	mu          sync.Mutex
 	conn        *wsConn
 	ready       bool
 	complete    bool
 	missingOnes []string
-	reason      string // why not ready or not complete (one line)
+	reason      string
 	statuses    map[string]threadState
 	waits       map[int64]chan Message
 	next        int64
 	started     bool
 	shutdown    chan struct{}
 	listeners   []func(Message)
-	junction    func() // on each join (initialize done), in the background
+	junction    func()
 }
 
-// OnJunction: `f` is called, in the background, each time the daemon is joined
-// (first connection and reconnections), once initialize is done.
+// f runs in the background at each join, once initialize is done.
 func (d *Daemon) OnJunction(f func()) {
 	d.mu.Lock()
 	d.junction = f
 	d.mu.Unlock()
 }
 
-// NewDaemon: the client of the daemon whose socket is `socket`. `journal`: a
-// line in the machine log (nil: silent).
 func NewDaemon(socket string, journal func(string)) *Daemon {
 	d := &Daemon{socket: socket, journal: journal, statuses: map[string]threadState{},
 		waits: map[int64]chan Message{}, shutdown: make(chan struct{}), wake: make(chan struct{}, 1),
@@ -166,13 +142,12 @@ func (d *Daemon) loop() {
 					_ = c.Close()
 				}
 			}()
-			d.read(c) // until the cut
+			d.read(c)
 		}
 		woken, stopped := d.pause(waiting)
 		if stopped {
 			return
 		}
-		// A wake says the daemon is back: the backoff starts over.
 		if woken {
 			waiting = minWait
 		} else if waiting *= 2; waiting > maxWait {
@@ -181,8 +156,7 @@ func (d *Daemon) loop() {
 	}
 }
 
-// pause: the wait between two tries. It ends by itself, or at once when the
-// client is woken or stopped; the timer is stopped in every case.
+// It ends early on a wake or a stop; the timer is stopped in every case.
 func (d *Daemon) pause(wait time.Duration) (woken, stopped bool) {
 	timeout, stop := d.timer(wait)
 	defer stop()
@@ -196,10 +170,7 @@ func (d *Daemon) pause(wait time.Duration) (woken, stopped bool) {
 	}
 }
 
-// Wake: asks the loop to try again at once, instead of at the end of the wait
-// it is in — the daemon's socket is there and someone waits for the client,
-// while the backoff may hold it for up to maxWait. Never blocks, and calls
-// closer together than one try count for one.
+// Asks the loop to try again at once, instead of at the end of its wait: the socket is there and someone waits for the client. Never blocks; calls closer together than one try count for one.
 func (d *Daemon) Wake() {
 	select {
 	case d.wake <- struct{}{}:
@@ -207,8 +178,6 @@ func (d *Daemon) Wake() {
 	}
 }
 
-// connect: the connection and the WebSocket handshake; initialize and the
-// probe follow (initialiser), while `lire` receives their responses.
 func (d *Daemon) connect() (*wsConn, error) {
 	if _, err := os.Stat(d.socket); err != nil {
 		return nil, fmt.Errorf("daemon socket missing (%s): daemon stopped, or Codex started with --no-daemon", d.socket)
@@ -366,8 +335,7 @@ func sameFlags(a, b []string) bool {
 	return true
 }
 
-// Listen: a listener of all received messages (tests, context work item);
-// called in the reading goroutine: brief, without blocking.
+// Called in the reading goroutine: it must stay brief and never block.
 func (d *Daemon) Listen(f func(Message)) {
 	d.mu.Lock()
 	d.listeners = append(d.listeners, f)
@@ -426,8 +394,6 @@ func (d *Daemon) Do(method string, params any, timeout time.Duration) (json.RawM
 	return d.callOn(c, method, params, timeout)
 }
 
-// State: (ready, complete, reason). Ready: connected and initialized; complete:
-// the delivery methods are all there. Reason: "" if complete.
 func (d *Daemon) State() (bool, bool, string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -441,8 +407,6 @@ func (d *Daemon) KnownStatus(thread string) (ThreadStatus, time.Time, bool) {
 	return e.status, e.since, ok
 }
 
-// Status: the thread's status, read from the cache, otherwise through
-// thread/read (then kept: the notifications keep it up to date).
 func (d *Daemon) Status(thread string) (ThreadStatus, time.Time, error) {
 	if s, since, ok := d.KnownStatus(thread); ok {
 		return s, since, nil
@@ -460,7 +424,6 @@ func (d *Daemon) Status(thread string) (ThreadStatus, time.Time, error) {
 	return e.status, e.since, nil
 }
 
-// Reads with thread/read, without the turns.
 func (d *Daemon) ReadThread(thread string) (*Thread, error) {
 	r, err := d.Do(ReadMethod, struct {
 		ThreadID string `json:"threadId"`
@@ -477,7 +440,6 @@ func (d *Daemon) ReadThread(thread string) (*Thread, error) {
 	return &resp.Thread, nil
 }
 
-// currentTurn: the id of the thread's turn in progress, "" if there is none.
 func (d *Daemon) currentTurn(thread string) (string, error) {
 	r, err := d.Do(TurnsListMethod, struct {
 		ThreadID string `json:"threadId"`
@@ -498,24 +460,12 @@ func (d *Daemon) currentTurn(thread string) (string, error) {
 	return "", nil
 }
 
-// The two paths of a drop.
 const (
-	QueueLane = "file"  // thread/queue/add
-	SteerLane = "steer" // turn/steer
+	QueueLane = "file"
+	SteerLane = "steer"
 )
 
-// Deposit: delivers `texte` to thread `fil`, under the client identifier
-// `client` (the daemon returns it in the userMessage item, `clientId`). In the
-// middle of a turn: turn/steer on the current turn (the message enters at the next
-// model request); at rest, or if steering fails (the turn has just ended):
-// thread/queue/add (at rest, a turn starts at once; during a turn, the message
-// waits for its end). Returns the path taken.
-//
-// `model`/`effort`: the model and reasoning effort asked at the spawn of the
-// thread (its launch record, models.go `spawnModelEffort`); when known, the
-// queued turn that follows carries them, so each turn of the session serves
-// the spawn's choice — a daemon that refuses them (an older protocol) gets
-// the message again without them: the thread's own settings serve the turn.
+// Mid-turn: turn/steer on the current turn; at rest, or when steering fails (the turn just ended): thread/queue/add. A daemon refusing the spawn's model and effort overrides gets the message without them.
 func (d *Daemon) Deposit(thread, client, text, model, effort string) (string, error) {
 	ready, complete, reason := d.State()
 	if !ready {
@@ -550,7 +500,6 @@ func (d *Daemon) Deposit(thread, client, text, model, effort string) (string, er
 			if errors.Is(err, ErrDaemonMissing) {
 				return "", err
 			}
-			// the turn ended in the meantime: the queue
 		}
 	}
 	type queueAddParams struct {
@@ -568,7 +517,6 @@ func (d *Daemon) Deposit(thread, client, text, model, effort string) (string, er
 		Effort:              effort,
 	}, requestTimeout)
 	if err != nil && (model != "" || effort != "") && !errors.Is(err, ErrDaemonMissing) {
-		// The overrides refused: the message still goes, without them.
 		_, err = d.Do(QueueAddMethod, queueAddParams{
 			ThreadID:            thread,
 			ClientUserMessageID: client,

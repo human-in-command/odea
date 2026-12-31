@@ -12,9 +12,7 @@ var (
 	_ contract.RunsSharedService = (*Claude)(nil)
 )
 
-// HeldScopes: contract.HoldsScopes — Claude Code records no scope name: its
-// sessions are matched by their processes, those of its registry and the turns
-// of the conversations spawned here.
+// Claude Code records no scope name: its sessions are matched by their processes, its registry and the turns of conversations spawned here.
 func (c *Claude) HeldScopes() (names []string, pids []int) {
 	for _, e := range c.Registry() {
 		if pid, ok := pidOf(e.PID); ok {

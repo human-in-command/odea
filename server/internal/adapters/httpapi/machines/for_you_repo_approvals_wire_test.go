@@ -27,9 +27,6 @@ func assertSameMarshalBytes(t *testing.T, name string, before, after any) {
 	}
 }
 
-// The tests of this file prove that the typed repo approval responses and
-// event payloads write the exact same bytes as the maps they replaced.
-
 func TestForYouUnapprovedRepoWireUnchanged(t *testing.T) {
 	t.Parallel()
 	reqAt := time.Date(2026, 12, 10, 9, 0, 0, 42, time.UTC)

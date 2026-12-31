@@ -13,10 +13,8 @@ func TestThreadRefLineNamesTheThread(t *testing.T) {
 	}
 }
 
-// A subject as long as the line may be loses its own end, never the closing
-// quote nor the code: the reader must keep the name and where to open it.
 func TestThreadRefLineShortensTheSubjectNotTheLine(t *testing.T) {
-	subject := strings.Repeat("a very long thread subject ", 10) // 280 runes
+	subject := strings.Repeat("a very long thread subject ", 10)
 	for _, tc := range []struct {
 		name   string
 		before string
@@ -42,7 +40,6 @@ func TestThreadRefLineShortensTheSubjectNotTheLine(t *testing.T) {
 	}
 }
 
-// Exactly at the limit, the subject is kept whole and the line fits.
 func TestThreadRefLineKeepsASubjectThatFits(t *testing.T) {
 	before, after := "Invited to ", ""
 	fixed := utf8.RuneCountInString(before+`"`) + utf8.RuneCountInString(`" (thread #42)`+after)

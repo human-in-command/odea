@@ -8,7 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Inventory choice states used for repository approval checks.
 const (
 	ChoiceStateConfirmed = "confirmed"
 	ChoiceStateExcluded  = "excluded"
@@ -20,15 +19,12 @@ type DeclaredRepo struct {
 	ToApprove bool
 }
 
-// UnapprovedRepository identifies a declared repository that has not been
-// approved on the target machine.
 type UnapprovedRepository struct {
 	Repo string
 	Key  string
 	Path string
 }
 
-// ZDRAllowedProviders returns subscriptions explicitly marked ZDR.
 func ZDRAllowedProviders(accounts []ToolAccount) map[string]bool {
 	out := make(map[string]bool)
 	for _, acc := range accounts {
@@ -43,7 +39,6 @@ func ZDRAllowedProviders(accounts []ToolAccount) map[string]bool {
 	return out
 }
 
-// SupervisedProviders returns company-supervised subscriptions.
 func SupervisedProviders(accounts []ToolAccount) map[string]bool {
 	out := make(map[string]bool)
 	supByProv := make(map[string]bool)
@@ -96,7 +91,6 @@ func cleanWindowsPath(v string) string {
 				return ""
 			}
 		}
-		// Reject empty segments such as double separators or trailing separators.
 		if strings.Contains(rest, "//") || strings.Contains(rest, `\\`) ||
 			strings.Contains(rest, `/\`) || strings.Contains(rest, `\/`) ||
 			strings.HasSuffix(rest, "/") || strings.HasSuffix(rest, `\`) {
@@ -122,9 +116,6 @@ func cleanHostPath(v string) string {
 	return v
 }
 
-// CanonicalRepoPathKey returns the canonical inventory key for a repository or
-// folder path, tolerating a trailing separator on non-root paths. Returns ""
-// for missing, relative, non-canonical, or root paths.
 func CanonicalRepoPathKey(rawPath string) string {
 	s := strings.TrimSpace(rawPath)
 	if s == "" {
@@ -152,9 +143,7 @@ func CanonicalRepoPathKey(rawPath string) string {
 	return RepoPathKey(clean)
 }
 
-// UnderRootPath reports whether child lies at or below root by path components,
-// both compared through RepoPathKey (Windows paths without case and with either
-// separator); Windows and POSIX paths never match each other.
+// Windows and POSIX paths never match each other.
 func UnderRootPath(child, root string) bool {
 	c, r := RepoPathKey(child), RepoPathKey(root)
 	if c == "" || r == "" {
@@ -201,8 +190,6 @@ func normalizeRepoNameKey(name string) string {
 	return b.String()
 }
 
-// ExtractDeclaredRepos parses declared repositories from installation
-// capabilities JSON (supporting both English and legacy key names).
 func ExtractDeclaredRepos(rawCaps []byte) []DeclaredRepo {
 	if len(rawCaps) == 0 {
 		return nil
@@ -238,8 +225,6 @@ func ExtractDeclaredRepos(rawCaps []byte) []DeclaredRepo {
 	return out
 }
 
-// DeclaredRepositoryPaths returns all distinct canonical path keys declared for
-// repo across the given installations.
 func DeclaredRepositoryPaths(installations []Installation, repo string) []string {
 	targetKey := normalizeRepoNameKey(repo)
 	if targetKey == "" {
@@ -276,11 +261,8 @@ func lexicalPath(raw string) string {
 	return path.Clean(s)
 }
 
-// RepositoryToApprove returns the project a launch or a handoff aims at when
-// the owner has not approved it on the machine, whatever the tool. The folder
-// designates the project when both are given, as it does on the machine: it
-// belongs to the deepest known project that contains it. A project neither
-// declared nor decided on is unknown here (nil): the machine judges it.
+// The folder designates the project when both are given, as it does on the machine.
+// A project neither declared nor decided on is unknown here (nil): the machine judges it.
 func RepositoryToApprove(tool string, installations []Installation, repo, folder string, choices []InventoryChoice) *UnapprovedRepository {
 	aimed, repoKey := aimedRepository(tool, installations, repo, folder, choices)
 	if aimed == nil {
@@ -296,10 +278,8 @@ func RepositoryToApprove(tool string, installations []Installation, repo, folder
 	}
 }
 
-// repositoryApproved tells whether the owner approved the project aimed at on
-// its machine: the one decision the launch refusal and the launch offer share.
-// A project the connector declares to approve is lifted only by the owner's
-// confirmation of that project, not by a trusted root covering it.
+// The one decision the launch refusal and the launch offer share.
+// A project the connector declares to approve is lifted only by the owner's confirmation of that project, not by a trusted root covering it.
 func repositoryApproved(aimed *DeclaredRepo, repoKey string, choices []InventoryChoice) bool {
 	if aimed.ToApprove {
 		return inventoryChoiceState(cleanRepoPathKey(repoKey), choices) == ChoiceStateConfirmed
@@ -308,8 +288,6 @@ func repositoryApproved(aimed *DeclaredRepo, repoKey string, choices []Inventory
 	return approved
 }
 
-// aimedRepository is the project a launch names by repo or folder among those
-// Odea knows on the machine, with its path key; nil when it knows none.
 func aimedRepository(tool string, installations []Installation, repo, folder string, choices []InventoryChoice) (*DeclaredRepo, string) {
 	// The launched tool's own names come first: they resolve the project on the machine.
 	normTool := strings.ToLower(NormalizeToolAlias(tool))

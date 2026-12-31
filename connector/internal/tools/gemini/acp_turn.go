@@ -10,8 +10,6 @@ import (
 	"odea/connector/internal/mcpconf"
 )
 
-// noteACPContext: updates the context fill live on each `usage_update`
-// notification of agy acp.
 func (a *Agent) noteACPContext(c *conversation, used int64) {
 	if used <= 0 {
 		return
@@ -25,9 +23,8 @@ func (a *Agent) noteACPContext(c *conversation, used int64) {
 	a.mu.Unlock()
 }
 
-// noteACPTokens: adds the tokens consumed by a finished `session/prompt`
-// (already a per-turn delta in `agy acp`) and persists the state. The
-// transcript is read outside a.mu (snapshot, disk I/O, reconcile).
+// `session/prompt` usage is already a per-turn delta in agy acp.
+// The transcript is read outside a.mu (snapshot, disk I/O, reconcile).
 func (a *Agent) noteACPTokens(c *conversation, u *acpPromptUsage) {
 	a.mu.Lock()
 	conv := c.Conversation
@@ -52,10 +49,7 @@ func (a *Agent) noteACPTokens(c *conversation, u *acpPromptUsage) {
 		c.Tokens.WithCacheWrite = true
 		c.Tokens.Turns++
 	}
-	// Reconcile: the per-turn usage confirms all steps of the turn already
-	// reported live through transcript.jsonl; accumulated steps at or below
-	// the confirmed floor leave the accumulator (each token and request
-	// counted once).
+	// The per-turn usage confirms the steps already reported live from transcript.jsonl; accumulated steps at or below the floor leave the accumulator, so each token and request counts once.
 	if c.Conversation == conv && lastStep >= 0 {
 		oldFloor := -1
 		if c.LastConfirmedStep != nil {
@@ -152,10 +146,8 @@ func (a *Agent) beginACPTurn(c *conversation, promptID int64, first bool, ids []
 	}
 	c.acpStepBefore = stepBefore
 	c.turnStepBefore = stepBefore
-	// Pre-upgrade baseline: a session that already has confirmed turns but no
-	// confirmed step floor must not re-count its historical transcript as in
-	// flight; stepBefore (observed just before this prompt) becomes that
-	// floor (persisted below with the turn state).
+	// a session with confirmed turns but no step floor must not count its old transcript as in flight.
+	// stepBefore, observed just before this prompt, becomes that floor.
 	if c.LastConfirmedStep == nil && c.Tokens != nil && c.Tokens.Turns > 0 && stepBefore >= 0 {
 		sb := stepBefore
 		c.LastConfirmedStep = &sb
@@ -188,10 +180,7 @@ func (a *Agent) finishACPTurn(c *conversation, promptID int64) {
 
 	a.mu.Lock()
 	modified := false
-	// if a new session/prompt (ACP steering) has already replaced `promptID` while it
-	// was waiting for a background task, closing the old `promptID` never lowers the
-	// state of the new one (and if the new one has already finished too, does not
-	// rewrite `TurnEnd`).
+	// if a steering prompt has replaced promptID, closing the old one never lowers the new one's state nor rewrites its TurnEnd.
 	if promptID == 0 || c.promptIDACP == promptID {
 		c.inACPTurn = false
 		c.promptIDACP = 0
@@ -234,10 +223,7 @@ func (a *Agent) finishEvictedACPTurn(c *conversation, promptID int64) {
 	a.mu.Unlock()
 }
 
-// noteACPInjection: called when `PostInvocation` injects messages
-// (`force_continue`) into an active ACP turn. Moves `acpStepBefore` forward so
-// that a following message arriving a few milliseconds later does not take the
-// `PLANNER_RESPONSE` preceding the hook for the end of a turn at rest.
+// Moves acpStepBefore forward, so a message arriving just after an injection does not take the PLANNER_RESPONSE that precedes the hook for the end of a turn at rest.
 func (a *Agent) noteACPInjection(c *conversation) {
 	if c == nil {
 		return
@@ -278,17 +264,8 @@ func (a *Agent) noteACPInjection(c *conversation) {
 	}
 }
 
-// acpTurn: delivers a batch of messages through `session/prompt` on the
-// conversation's ACP server (started and resumed by `session/resume` if it was not
-// running yet; or sent as steering if the previous prompt was waiting for a
-// background task).
-//
-// Double steering fix: once the `session/prompt` is sent, waiting for the
-// JSON-RPC response (`<-ch`) runs in the background (`a.inBackground`) rather than
-// blocking `agentDelivery.push` (`l.inProgress = true`). While the model runs its
-// active step, `busyForDelivery` is true and protects the current turn; as soon
-// as the model writes `Done.` while a background task holds `<-ch`, a 2nd, 3rd…
-// Nth steering goes out at once.
+// The wait for the `session/prompt` response runs in the background (`a.inBackground`), so a 2nd, 3rd... steering goes out at once when the model writes `Done.` while a background task holds the response.
+// While the model runs an active step, busyForDelivery is true and protects the turn.
 func (l *agentDelivery) acpTurn(c *conversation, bin, folder, role, text string, ids []string, batch []entry) int {
 	a := l.tool
 	m, sessionID, err := a.ensureACPEngine(c, bin, folder, role, a.confArgs(), a.confEnv(), nil)
@@ -311,7 +288,6 @@ func (l *agentDelivery) acpTurn(c *conversation, bin, folder, role, text string,
 	return turnInFlight
 }
 
-// acpStartFailed: the ACP server could not be started or resumed.
 func (l *agentDelivery) acpStartFailed(c *conversation, err error) int {
 	a := l.tool
 	a.mu.Lock()
@@ -329,7 +305,6 @@ func (l *agentDelivery) acpStartFailed(c *conversation, err error) int {
 	return turnFailed
 }
 
-// acpSendFailed: `session/prompt` could not be sent.
 func (l *agentDelivery) acpSendFailed(c *conversation, m acpEngine, sessionID string, promptID int64, count int, err error) int {
 	a := l.tool
 	a.finishACPTurn(c, promptID)
@@ -345,7 +320,6 @@ func (l *agentDelivery) acpSendFailed(c *conversation, m acpEngine, sessionID st
 	return turnFailed
 }
 
-// acpTurnRun: one prompt sent on an ACP server, from its sending to its settlement.
 type acpTurnRun struct {
 	l          *agentDelivery
 	c          *conversation
@@ -360,14 +334,12 @@ type acpTurnRun struct {
 	evicted    bool
 }
 
-// confirm: the messages entered the model (once).
 func (r *acpTurnRun) confirm() {
 	if r.seenEntry.CompareAndSwap(false, true) {
 		r.l.confirmACPEntry(r.ids)
 	}
 }
 
-// settle: waits for the response of the prompt and settles the turn.
 func (r *acpTurnRun) settle(ch <-chan acpPromptResponse) {
 	a := r.l.tool
 	defer func() {

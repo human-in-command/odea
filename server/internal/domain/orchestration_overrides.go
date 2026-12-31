@@ -6,18 +6,10 @@ import (
 	"time"
 )
 
-// Legacy per-user level overrides and level candidate evaluation.
-//
-// #838 replaced the old per-model rank overrides (user_level_overrides, one
-// rank per model) with per-level model choices (user_level_model_choices, see
-// level_choices.go). The old table is still read for its rank-0 rows only
-// ("not used automatically"), which are never written again; positive ranks
-// were backfilled into the choices by migration 000057 and are no longer
-// read here.
+// Only the rank-0 rows of the legacy table are still read: they mark a model as not used automatically.
+// Positive ranks were backfilled into the level choices by migration 000057 and are no longer read.
 
-// UserLevelOverride is a legacy row of user_level_overrides. Only Rank == 0
-// is still read (the model is not used automatically, until a choice names
-// it); positive ranks were backfilled into user_level_model_choices (#838).
+// Only Rank == 0 is still read: the model is not used automatically until a choice names it (#838).
 type UserLevelOverride struct {
 	OwnerUserID int64
 	Tool        string
@@ -27,8 +19,6 @@ type UserLevelOverride struct {
 	UpdatedAt   time.Time
 }
 
-// LevelCandidate describes a (tool, model) candidate evaluated for one
-// cognitive tier in the model-selection overview.
 type LevelCandidate struct {
 	Tool          string
 	ModelID       string
@@ -36,30 +26,22 @@ type LevelCandidate struct {
 	ToolAccountID int64
 	Rank          int
 	DefaultRank   int
-	// ServesRanks are the cognitive tier ranks the model serves under the
-	// owner's per-level choices (the catalog range plus chosen levels, minus
-	// levels taken by another chosen model or emptied).
-	ServesRanks []int
-	// Filling is how full its subscription is, nil without a reading.
-	Filling *float64
-	// Pace is the pace of its subscription's longest window, nil without a reading.
-	Pace       *float64
-	Saturated  bool
-	Selected   bool
-	Eligible   bool
-	Overridden bool
-	Reason     string
+	ServesRanks   []int
+	Filling       *float64
+	Pace          *float64
+	Saturated     bool
+	Selected      bool
+	Eligible      bool
+	Overridden    bool
+	Reason        string
 }
 
-// IsValidLevelRank reports whether rank is one of the 5 canonical cognitive
-// tier ranks (10..50) a per-level model choice may address.
 func IsValidLevelRank(rank int) bool {
 	_, ok := LevelRoles[rank]
 	return ok
 }
 
-// LegacyOverrideMatches reports whether a legacy override row addresses the
-// same tool, provider and model, including legacy provider-less and bare IDs.
+// Legacy rows may carry no provider or a bare model ID, and must still match.
 func LegacyOverrideMatches(ov UserLevelOverride, tool, provider, modelID string) bool {
 	return overrideMatchesModelForProvider(ov, tool, provider, modelID)
 }
@@ -83,13 +65,7 @@ func overrideMatchesModelForProvider(ov UserLevelOverride, tool, provider, model
 	return ovBare != "" && ovBare == mBare
 }
 
-// EvaluateLevelCandidates evaluates the catalog under the owner's per-level
-// choices for a given cognitive tier rank, annotating each candidate with its
-// eligibility, winner status, and structured reason (best_quota, runner_up,
-// saturated, backup_provider, suspended, manual_only, unknown_filling,
-// disabled, zdr_excluded, out_of_catalog). catalog is the raw catalog; the
-// choices and legacy rank-0 rows are applied here, so every reader gets the
-// same served set (#838).
+// The choices and legacy rank-0 rows are applied here, so every reader gets the same served set (#838).
 func (a Arbiter) EvaluateLevelCandidates(
 	catalog []AvailableModel,
 	choices []LevelModelChoice,
@@ -106,9 +82,7 @@ func (a Arbiter) EvaluateLevelCandidates(
 	return a.EvaluateLevelCandidatesWithCatalog(catalog, choices, legacy, accounts, rank, choice, inModel)
 }
 
-// EvaluateLevelCandidatesWithCatalog evaluates level candidates using a
-// candidate-aware catalog check so sibling subscriptions of one provider are
-// judged independently for out_of_catalog.
+// Sibling subscriptions of one provider are judged independently for out_of_catalog.
 func (a Arbiter) EvaluateLevelCandidatesWithCatalog(
 	catalog []AvailableModel,
 	choices []LevelModelChoice,
@@ -129,8 +103,6 @@ func (a Arbiter) EvaluateLevelCandidatesWithCatalog(
 	for _, m := range effective {
 		named := choiceNamesModel(choices, m)
 		disabled := legacyDisabled(legacy, m) && !named
-		// A legacy-disabled model still shows, with reason "disabled", when its
-		// catalog default would have served the rank.
 		shown := m.ServesRank(rank) || (disabled && LevelsServedOf(m.Rank, m.UpToRank).Has(rank))
 		if !shown {
 			continue
@@ -174,8 +146,6 @@ func (a Arbiter) EvaluateLevelCandidatesWithCatalog(
 	return list
 }
 
-// levelEvalItem is one model considered for a tier, with its default rank and
-// choice state.
 type levelEvalItem struct {
 	model       AvailableModel
 	defaultRank int

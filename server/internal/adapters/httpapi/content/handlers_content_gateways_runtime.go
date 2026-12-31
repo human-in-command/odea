@@ -16,8 +16,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// --- Gateways runtime: activation, me/thread/wait/message/ask/document ---
-
 const (
 	gatewayActivateRateLimitMax    = 10
 	gatewayActivateRateLimitWindow = 1 * time.Minute
@@ -100,8 +98,6 @@ func (h *Handler) checkGatewayActivateRateLimit(ctx context.Context, r *http.Req
 	return nil
 }
 
-// pruneGatewayActivateFallbackLocked drops expired entries when the in-memory
-// fallback limiter map grows past its cap. Callers hold the limiter lock.
 func pruneGatewayActivateFallbackLocked(limits map[string]ports.RateLimitState, now time.Time) {
 	if len(limits) <= 512 {
 		return
@@ -124,7 +120,6 @@ type gatewayLoopState struct {
 	started time.Time
 }
 
-// EnterGuestListening marks gwID as actively waiting on a long-poll and returns a cleanup callback.
 func (h *Handler) EnterGuestListening(gwID int64) func() {
 	if gwID <= 0 {
 		return func() {}
@@ -146,7 +141,6 @@ func (h *Handler) EnterGuestListening(gwID int64) func() {
 	}
 }
 
-// IsGuestListening reports whether gwID currently has an active long-poll listener.
 func (h *Handler) IsGuestListening(gwID int64) bool {
 	if gwID <= 0 {
 		return false
@@ -156,7 +150,6 @@ func (h *Handler) IsGuestListening(gwID int64) bool {
 	return h.guestListening[gwID] > 0
 }
 
-// CheckGatewayWaitLoop detects stale-after tight polling loops for a gateway.
 func (h *Handler) CheckGatewayWaitLoop(gwID, afterID, lastVisibleID int64, now time.Time) error {
 	if gwID <= 0 {
 		return nil
@@ -307,7 +300,6 @@ func (h *Handler) handleWaitGateway(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Mark the guest as actively listening for the duration of the long-poll.
 	leaveListening := h.EnterGuestListening(actor.GatewayID)
 	defer leaveListening()
 
@@ -350,8 +342,6 @@ func (h *Handler) handleWaitGateway(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// parseGatewayWaitSec reads the long-poll `wait_s` query parameter, clamped
-// to [0, 50] seconds (default 50).
 func parseGatewayWaitSec(r *http.Request) float64 {
 	waitSec := 50.0
 	if raw := strings.TrimSpace(r.URL.Query().Get("wait_s")); raw != "" {
@@ -365,7 +355,6 @@ func parseGatewayWaitSec(r *http.Request) float64 {
 	return waitSec
 }
 
-// maxGatewayMessageID returns the highest message id in the slice, 0 if empty.
 func maxGatewayMessageID(msgs []domain.GatewayMessage) int64 {
 	var maxID int64
 	for _, m := range msgs {
@@ -376,9 +365,6 @@ func maxGatewayMessageID(msgs []domain.GatewayMessage) int64 {
 	return maxID
 }
 
-// pollGatewayWaitOnce re-reads the guest view once during a long-poll tick and
-// writes it when fresh messages are visible (or always, on deadline expiry).
-// It reports whether the response was written.
 func (h *Handler) pollGatewayWaitOnce(w http.ResponseWriter, r *http.Request, actor domain.Actor, afterID int64, writeIfEmpty bool) bool {
 	view, err := h.deps.Content.GetGatewayThread(r.Context(), actor, afterID)
 	if err != nil {

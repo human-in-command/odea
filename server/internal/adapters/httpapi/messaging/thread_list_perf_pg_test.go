@@ -26,7 +26,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestListThreadsEndpointQueryCeilingPG17 verifies GET /api/v3/threads payload parity and query ceilings (#2655).
 func TestListThreadsEndpointQueryCeilingPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()

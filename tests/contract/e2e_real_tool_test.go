@@ -190,7 +190,7 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 	applied := regexp.MustCompile(`owner choices applied .*: 1 tool\(s\), 1 root\(s\), \d+ account\(s\), 1 project\(s\)`)
 	waitFor(t, "the connector to apply the owner's choices", func() bool { return applied.MatchString(journal()) })
 
-	launched := c.do(t, http.MethodPost, "/api/v3/ui/sessions/launch", c.authOperator(t),
+	launched := c.do(t, http.MethodPost, "/api/v3/sessions/launch", c.authOperator(t),
 		withJSON(t, map[string]any{
 			"new_thread": map[string]any{"subject": uniqueName("End-to-end tool thread")},
 			"machine":    machine,
@@ -269,7 +269,7 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 	expectReply("answered", first)
 
 	c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/handoffs", first.id), c.authOperator(t),
-		withJSON(t, map[string]any{"reason": "end-to-end scenario", "tool": "vibe", "model": e2eModel}),
+		withJSON(t, map[string]any{"tool": "vibe", "model": e2eModel}),
 	).RequireStatus(t, http.StatusCreated)
 	waitFor(t, "the successor to replace the session", func() bool {
 		return readMachine() && len(sessions) == 1 && sessions[0].id != first.id && firstTurns() == 2

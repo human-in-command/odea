@@ -25,7 +25,6 @@ type BlockResponse = apiv3.BlockResponse
 // DeckThreadLinkResponse aliases apiv3.DeckThreadLinkResponse.
 type DeckThreadLinkResponse = apiv3.DeckThreadLinkResponse
 
-// DeckThreadLinkToJSON converts a deck thread link to its wire DTO.
 func DeckThreadLinkToJSON(l domain.DeckThreadLink) DeckThreadLinkResponse {
 	mode, _ := domain.NormalizeDeckAccessMode(l.AccessMode)
 	if mode == "" {
@@ -44,7 +43,6 @@ func DeckThreadLinkToJSON(l domain.DeckThreadLink) DeckThreadLinkResponse {
 	}
 }
 
-// DeckThreadLinksToJSON converts non-origin deck thread links to wire DTOs.
 func DeckThreadLinksToJSON(links []domain.DeckThreadLink) ([]DeckThreadLinkResponse, int) {
 	out := make([]DeckThreadLinkResponse, 0)
 	for _, l := range links {

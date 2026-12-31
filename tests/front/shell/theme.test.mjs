@@ -862,6 +862,10 @@ cas('every session list stacks on a phone, so no "⋯" falls outside the screen'
   }
 });
 
+cas('the copy button of a strip stays in its action row, never over the close button', () => {
+  assert.match(CSS_SOURCES['css/copy.css'], /\.gs-strip-act > \.copy-b \{ position: static;/);
+});
+
 cas('usage-explore.css never uses --warn gold (reserved for humans)', () => {
   const css = readFileSync(STATIC + 'css/usage-explore.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.equal(/var\(--warn/.test(css), false, 'gold (--warn) is reserved for humans, never usage-explore.css');

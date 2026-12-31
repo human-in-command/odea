@@ -2,14 +2,6 @@ package ui
 
 import "odea/server/internal/adapters/httpapi/httpx"
 
-// The Work / Personal filter on the Network view (agora#111). Under a filter, the payloads of
-// GET /api/v3/ui/overview, /api/v3/ui/recent and /api/v3/pulse lose the other context's
-// sessions and threads, and every cross-reference, count and series follows, so the scene,
-// its counters, panels and timeline need no client-side filtering. A session or thread with
-// no tag (no project, or an untagged one) or both tags always stays.
-
-// filterOverviewSharing: liaisons of hidden sessions leave, so do team agents of hidden
-// sessions and shared threads that left; a team whose whole activity left goes too.
 func filterOverviewSharing(payload *OverviewResponse, sessions []OverviewSession, threads []overviewThread, hiddenThreadIDs map[int64]bool, hiddenCodes map[string]bool, teamVisible map[int64]bool) {
 	teamHidden := func(id int64) bool {
 		v, known := teamVisible[id]
@@ -44,7 +36,6 @@ func filterOverviewSharing(payload *OverviewResponse, sessions []OverviewSession
 	payload.Sharing = sh
 }
 
-// filterOverviewLiaisons drops the liaisons of hidden teams and of hidden sessions.
 func filterOverviewLiaisons(list []overviewLiaison, hiddenCodes map[string]bool, teamHidden func(int64) bool) []overviewLiaison {
 	keptLiaisons := make([]overviewLiaison, 0, len(list))
 	for _, l := range list {
@@ -59,9 +50,8 @@ func filterOverviewLiaisons(list []overviewLiaison, hiddenCodes map[string]bool,
 	return keptLiaisons
 }
 
-// filterOverviewTeams drops hidden teams and, within kept teams, the agents of hidden
-// sessions and the shared threads that left. The team rule (`teamVisible`, shared with the
-// Teams tab) decides when it is known; only without it does a team whose whole activity left go.
+// teamVisible (shared with the Teams tab) decides when known; only without it does a team whose
+// whole activity left go.
 func filterOverviewTeams(list []overviewTeam, hiddenThreadIDs map[int64]bool, hiddenCodes map[string]bool, teamVisible map[int64]bool) []overviewTeam {
 	teamHidden := func(id int64) bool {
 		v, known := teamVisible[id]
@@ -92,7 +82,6 @@ func filterOverviewTeams(list []overviewTeam, hiddenThreadIDs map[int64]bool, hi
 	return out
 }
 
-// filterOverviewTeamAgents keeps the agents whose session code is not hidden.
 func filterOverviewTeamAgents(agents []overviewTeamAgent, hiddenCodes map[string]bool) []overviewTeamAgent {
 	keptAgents := make([]overviewTeamAgent, 0, len(agents))
 	for _, a := range agents {
@@ -103,7 +92,6 @@ func filterOverviewTeamAgents(agents []overviewTeamAgent, hiddenCodes map[string
 	return keptAgents
 }
 
-// filterOverviewSharedThreads keeps the shared threads that did not leave.
 func filterOverviewSharedThreads(shared []overviewSharedThread, hiddenThreadIDs map[int64]bool) []overviewSharedThread {
 	keptShared := make([]overviewSharedThread, 0, len(shared))
 	for _, th := range shared {
@@ -114,7 +102,6 @@ func filterOverviewSharedThreads(shared []overviewSharedThread, hiddenThreadIDs 
 	return keptShared
 }
 
-// overviewKeptOrgIDs collects the organization ids still referenced by kept teams and liaisons.
 func overviewKeptOrgIDs(teams []overviewTeam, liaisons []overviewLiaison) map[int64]bool {
 	keptOrgIDs := make(map[int64]bool)
 	for _, t := range teams {
@@ -126,8 +113,6 @@ func overviewKeptOrgIDs(teams []overviewTeam, liaisons []overviewLiaison) map[in
 	return keptOrgIDs
 }
 
-// filterOverviewOrgs keeps the organizations still referenced; when nothing is referenced,
-// the list empties, and with no reference at all the list stays as is.
 func filterOverviewOrgs(list []overviewOrg, teams []overviewTeam, liaisons []overviewLiaison, keptOrgIDs map[int64]bool) []overviewOrg {
 	if len(teams) == 0 && len(liaisons) == 0 {
 		return []overviewOrg{}
@@ -144,7 +129,6 @@ func filterOverviewOrgs(list []overviewOrg, teams []overviewTeam, liaisons []ove
 	return out
 }
 
-// overviewSharingActive: whether any liaison, team activity or open shared/team thread stays.
 func overviewSharingActive(liaisons []overviewLiaison, teams []overviewTeam, threads []overviewThread) bool {
 	active := len(liaisons) > 0
 	for _, t := range teams {

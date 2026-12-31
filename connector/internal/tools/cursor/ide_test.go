@@ -12,10 +12,8 @@ import (
 	"odea/connector/internal/hooks"
 )
 
-// The real inputs of the hooks, measured on a Windows machine (specification
-// §3): the IDE prefixes its JSON with a BOM and gives workspace_roots as a URI
-// (`/c:/…`); the interactive CLI, without BOM, as a Windows path and with a dated
-// version.
+// Real hook inputs, measured on a Windows machine: the IDE prefixes its JSON with a BOM and gives
+// `workspace_roots` as a URI; the interactive CLI has no BOM and a dated version.
 const (
 	ideConv = "6f1c2a1e-0d3b-4c55-9a52-3f0b7d1e8a10"
 
@@ -40,7 +38,6 @@ const (
 		`"user_email":"x@example.com","transcript_path":null}`
 )
 
-// environment inherited from a Claude Code session (spec §3, "Héritage").
 var inheritedEnv = []string{
 	"ODEA_SESSION_ID=42", "ODEA_SESSION_CODE=demo-ops-claude", "ODEA_REPO=demo-ops",
 	"ODEA_ROLE=chef", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=abc", "CURSOR_PROJECT_DIR=C:\\ailleurs",
@@ -132,8 +129,6 @@ func TestMainCursorPID(t *testing.T) {
 		t.Fatalf("pid %d sans Cursor dans l'ascendance", p)
 	}
 }
-
-// -- hooks.json ---------------------------------------------------------------------------
 
 const windowsBin = `C:\Users\emma\.odea\bin\odea.exe`
 
@@ -235,11 +230,9 @@ func TestHooksJSONMergedNeverOverwritten(t *testing.T) {
 	if s := f.VerifyHooks(CursorHooks(windowsBin, "windows")); s != "" {
 		t.Fatalf("vérification : %q", s)
 	}
-	// Setting again: nothing changes.
 	if l, err := f.InstallHooks(CursorHooks(windowsBin, "windows"), backup); err != nil || !strings.Contains(l, "already in place") {
 		t.Fatalf("repose : %q, %v", l, err)
 	}
-	// Another binary: replaced in place, no duplicate.
 	other := `D:\outils\.odea\bin\odea.exe`
 	if _, err := f.InstallHooks(CursorHooks(other, "windows"), backup); err != nil {
 		t.Fatal(err)
@@ -248,7 +241,6 @@ func TestHooksJSONMergedNeverOverwritten(t *testing.T) {
 	if stop := commands(t, r, "stop"); len(stop) != 2 || !strings.Contains(stop[1], `D:\outils`) {
 		t.Fatalf("stop après changement de binaire : %q", stop)
 	}
-	// Removal: only our entries go.
 	if l, err := f.InstallHooks(nil, backup); err != nil || !strings.Contains(l, "removed") {
 		t.Fatalf("retrait : %q, %v", l, err)
 	}
@@ -307,7 +299,6 @@ func TestEmptyHooksJSONDeletedOnRemoval(t *testing.T) {
 	if _, err := os.Stat(f.Path); !os.IsNotExist(err) {
 		t.Fatalf("hooks.json doit disparaître : %v", err)
 	}
-	// A file that carries another hook stays.
 	other := filepath.Join(d, "hooks.json")
 	before := `{"version": 1, "hooks": {"stop": [{"command": "notifier"}]}}`
 	if err := os.WriteFile(other, []byte(before), 0o600); err != nil {
@@ -355,8 +346,6 @@ func TestHooksJSONUnexpectedShapeNothingWritten(t *testing.T) {
 	}
 }
 
-// -- the IDE hook shim ---------------------------------------------------------------------
-
 func TestShimStartDeclaresByConversationID(t *testing.T) {
 	i, _ := newTrialIDE(t)
 	svc := &fakeService{response: contract.NewShimReply(struct {
@@ -380,7 +369,6 @@ func TestShimStartDeclaresByConversationID(t *testing.T) {
 	if s.Repository != "" || s.Role != "" || s.SessionID != 0 || s.WithSessionID {
 		t.Fatalf("rien d'hérité de la session Claude : %+v", s)
 	}
-	// The welcome sheet waits for the first turn: it goes as additional_context.
 	v, _ := execute(t, i, "invite", idePromptInput, inheritedEnv, svc)
 	if !strings.Contains(v.AdditionalContext, "controlwindows-cursor-ide") {
 		t.Fatalf("invite : %+v", v)
@@ -414,7 +402,6 @@ func TestShimStartWithoutIdentityIgnored(t *testing.T) {
 	for name, e := range cases {
 		i, _ := newTrialIDE(t)
 		svc := &fakeService{}
-		// Inherited ODEA_SESSION_*: never an identity.
 		execute(t, i, "demarrer", e, []string{"ODEA_SESSION_ID=42", "ODEA_SESSION_CODE=c"}, svc)
 		if len(svc.sentOnes) != 0 || len(svc.journal) != 1 || !strings.HasPrefix(svc.journal[0], "hook ignored: ") {
 			t.Errorf("%s : envoyés %d, journal %q", name, len(svc.sentOnes), svc.journal)
@@ -441,8 +428,6 @@ func TestShimTurnWithoutMailboxReturnsEmptyObject(t *testing.T) {
 	}
 }
 
-// -- IDE delivery ------------------------------------------------------------------------
-
 func openIDEDelivery(t *testing.T, i *IDE) *ideDelivery {
 	t.Helper()
 	s, no := i.LocalSession(contract.SessionRef{SessionKey: ideConv, PID: func() *int { p := 100; return &p }()})
@@ -468,7 +453,6 @@ func TestIDEDeliveryByStopAndPostToolUse(t *testing.T) {
 	if err := l.Deliver("[fil 12] emma : merci", &contract.DeliveryMessage{ID: "m-82"}); err != nil {
 		t.Fatal(err)
 	}
-	// Dropped again (same id): never duplicated.
 	l.Deliver("[fil 12] emma : tu peux relire ?", &contract.DeliveryMessage{ID: "m-81"})
 	v, _ := execute(t, i, "stop", ideStopInput, nil, &fakeService{})
 	f := v.FollowupMessage
@@ -493,7 +477,6 @@ func TestIDEDeliveryByStopAndPostToolUse(t *testing.T) {
 			t.Fatalf("postToolUse missing %q: %+v", want, v)
 		}
 	}
-	// Polling: the Cursor window.
 	if ok, _, _ := l.Pulse(); !ok {
 		t.Fatal("Cursor vivant")
 	}

@@ -11,8 +11,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// TestUIMessageHistoryRightsPG17 checks that GET /api/v3/ui/message-history lists only the
-// threads the viewer sees: nothing of another user's thread, message or time.
 func TestUIMessageHistoryRightsPG17(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()

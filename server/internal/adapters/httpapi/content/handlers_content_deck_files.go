@@ -22,8 +22,6 @@ func deckFileToJSON(block BlockResponse, round int, msgID int64, grouped bool) d
 	return resp
 }
 
-// loadDeckForFileDeposit loads the thread and the deck a file is deposited in,
-// and checks the deck can take it.
 func (h *Handler) loadDeckForFileDeposit(ctx context.Context, actor domain.Actor, threadID, deckID int64) (domain.ThreadSummary, domain.Deck, error) {
 	th, err := h.LoadThreadForDeckAction(ctx, actor, threadID, true)
 	if err != nil {
@@ -59,8 +57,8 @@ type deckFileDeposit struct {
 	req            deckFileRequest
 }
 
-// settleDeckFileDeposit checks the panel request. Each route calls it before reading
-// its upload, so a refused request never reads (or stores) the file.
+// Each route calls it before reading its upload, so a refused request never reads or stores the
+// file.
 func (h *Handler) settleDeckFileDeposit(writer http.ResponseWriter, request *http.Request) (deckFileDeposit, bool) {
 	actor, _ := httpx.ActorFromContext(request.Context())
 	if h.deps.Content == nil {

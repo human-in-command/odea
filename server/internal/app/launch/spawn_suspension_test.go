@@ -59,6 +59,24 @@ func unknownAccountMarks(accounts []domain.ToolAccount) []domain.ToolAccount {
 	return out
 }
 
+func TestSuspendedSpawnRejectionKeepsItsReason(t *testing.T) {
+	ref := &domain.Refusal{Why: "The account is suspended.", WhatToDo: "Resume the account, then spawn again."}
+	in := suspendedSpawnRejection(ref)
+	if in.State != domain.ActionStateRejected || in.Detail != ref.Why+" "+ref.WhatToDo {
+		t.Fatalf("rejection = %+v, want rejected with the refusal text as detail", in)
+	}
+	payload, _, err := buildActionResultPayload(in)
+	if err != nil {
+		t.Fatalf("buildActionResultPayload: %v", err)
+	}
+	if _, has := payload["error"]; has {
+		t.Errorf("payload carries an error key: %s", payload["error"])
+	}
+	if reason := extractActionFailureReason(in, payload); reason != ref.Why+" "+ref.WhatToDo {
+		t.Errorf("displayed reason = %q, want %q", reason, ref.Why+" "+ref.WhatToDo)
+	}
+}
+
 // A launch that names its account is judged on it: the failover sends a session from a
 // suspended account to another one of the same provider.
 func TestQueuedSpawnIsJudgedOnItsAccount(t *testing.T) {

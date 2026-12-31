@@ -8,15 +8,12 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The Work / Personal filter on the Network view (agora#111). Under a filter, the payloads of
-// GET /api/v3/ui/overview, /api/v3/ui/recent and /api/v3/pulse lose the other context's
-// sessions and threads, and every cross-reference, count and series follows, so the scene,
-// its counters, panels and timeline need no client-side filtering. A session or thread with
-// no tag (no project, or an untagged one) or both tags always stays.
+// Work/Personal filter on the Network view: the payloads lose the other context's sessions and
+// threads, so the scene needs no client-side filtering. Untagged or dual-tagged sessions and
+// threads always stay.
 
-// filterOverviewByContext filters a built overview payload in place. No-op without a filter.
-// `teamVisible`: each team's visibility (`teamsVisibleUnder`); a team it marks hidden leaves
-// with its liaisons, whatever its activity. Nil: teams are judged on their activity only.
+// teamVisible decides for each team when known; a team it marks hidden leaves with its
+// liaisons, whatever its activity.
 func filterOverviewByContext(payload *OverviewResponse, mode string, teamVisible map[int64]bool) {
 	if mode == "" || mode == domain.SpaceKeyAll || payload == nil {
 		return
@@ -30,8 +27,6 @@ func filterOverviewByContext(payload *OverviewResponse, mode string, teamVisible
 	filterOverviewSharing(payload, sessions, threads, hiddenThreadIDs, hiddenCodes, teamVisible)
 }
 
-// filterOverviewThreads keeps the threads of the selected context and reports the kept and
-// hidden thread ids.
 func filterOverviewThreads(rawThreads []overviewThread, mode string) (keptThreadIDs, hiddenThreadIDs map[int64]bool, threads []overviewThread) {
 	keptThreadIDs = make(map[int64]bool, len(rawThreads))
 	hiddenThreadIDs = make(map[int64]bool)
@@ -47,9 +42,7 @@ func filterOverviewThreads(rawThreads []overviewThread, mode string) (keptThread
 	return keptThreadIDs, hiddenThreadIDs, threads
 }
 
-// filterOverviewSessions keeps the sessions of the selected context — a foreign session also
-// leaves when every thread it takes part in left — and reports the kept and hidden session
-// codes. `rawThreads` feeds the code-to-threads index.
+// A foreign session also leaves when every thread it takes part in has left.
 func filterOverviewSessions(rawSessions []OverviewSession, rawThreads []overviewThread, mode string, keptThreadIDs map[int64]bool) (sessions []OverviewSession, keptCodes, hiddenCodes map[string]bool) {
 	threadsOfCode := overviewThreadsOfCode(rawThreads)
 	sessions = make([]OverviewSession, 0, len(rawSessions))
@@ -87,8 +80,6 @@ func filterOverviewSessions(rawSessions []OverviewSession, rawThreads []overview
 	return sessions, keptCodes, hiddenCodes
 }
 
-// sessionInKeptThreads reports whether a session actively participates in at least one
-// thread already kept by the context filter.
 func sessionInKeptThreads(s *OverviewSession, threadsOfCode map[string][]int64, keptThreadIDs map[int64]bool) bool {
 	for _, p := range s.Threads {
 		if keptThreadIDs[p.ThreadID] {
@@ -115,7 +106,6 @@ func sessionInKeptThreads(s *OverviewSession, threadsOfCode map[string][]int64, 
 	return false
 }
 
-// overviewThreadsOfCode indexes each thread by the codes of its session lines and members.
 func overviewThreadsOfCode(rawThreads []overviewThread) map[string][]int64 {
 	threadsOfCode := make(map[string][]int64)
 	for _, t := range rawThreads {
@@ -133,8 +123,6 @@ func overviewThreadsOfCode(rawThreads []overviewThread) map[string][]int64 {
 	return threadsOfCode
 }
 
-// filterOverviewCrossRefs: a kept session lists only kept threads, a kept thread only kept
-// sessions and members.
 func filterOverviewCrossRefs(sessions []OverviewSession, threads []overviewThread, keptThreadIDs map[int64]bool, hiddenCodes map[string]bool) {
 	for i := range sessions {
 		ths := sessions[i].Threads
@@ -156,8 +144,6 @@ func filterOverviewCrossRefs(sessions []OverviewSession, threads []overviewThrea
 	}
 }
 
-// filterOverviewThreadCrossRefs keeps in one thread only the sessions and members whose
-// code is not hidden.
 func filterOverviewThreadCrossRefs(t *overviewThread, hiddenCodes map[string]bool) {
 	if len(t.Sessions) > 0 {
 		kept := make([]overviewThreadSession, 0, len(t.Sessions))
@@ -187,8 +173,6 @@ func filterOverviewThreadCrossRefs(t *overviewThread, hiddenCodes map[string]boo
 	}
 }
 
-// filterOverviewHumansGuests filters the human lines (only their messages in kept threads,
-// with recomputed counts) and keeps the guests of kept threads only.
 func filterOverviewHumansGuests(win *overviewWindow, threads []overviewThread, keptThreadIDs map[int64]bool) (humans []overviewHuman, guests []overviewGuest) {
 	recentByHandle := make(map[string]int)
 	for _, t := range threads {
@@ -213,7 +197,6 @@ func filterOverviewHumansGuests(win *overviewWindow, threads []overviewThread, k
 	return humans, guests
 }
 
-// filterOverviewHuman filters one human line's threads and recomputes its counts.
 func filterOverviewHuman(x overviewHuman, recentByHandle map[string]int, keptThreadIDs map[int64]bool) overviewHuman {
 	ths := x.Threads
 	if ths == nil {
@@ -247,8 +230,6 @@ func filterOverviewHuman(x overviewHuman, recentByHandle map[string]int, keptThr
 	return c
 }
 
-// filterOverviewCountsSeries recomputes the counts and the series from what stays, and
-// stores the filtered lists back into the window.
 func filterOverviewCountsSeries(win *overviewWindow, sessions []OverviewSession, threads []overviewThread, humans []overviewHuman, guests []overviewGuest) {
 	listening, busy, silent, messages := 0, 0, 0, 0
 	for _, s := range sessions {
@@ -293,8 +274,6 @@ func filterOverviewCountsSeries(win *overviewWindow, sessions []OverviewSession,
 	win.Counts = counts
 }
 
-// foreignSessionStays: a foreign session with no thread and no team liaison stays; otherwise
-// it stays while it has a liaison or one of its threads stays.
 func foreignSessionStays(s *OverviewSession, threadsOfCode map[string][]int64, keptThreadIDs map[int64]bool) bool {
 	if len(s.Liaisons) > 0 {
 		return true
@@ -322,8 +301,6 @@ func foreignSessionStays(s *OverviewSession, threadsOfCode map[string][]int64, k
 	return false
 }
 
-// filterRecentByContext drops from a GET /api/v3/ui/recent payload the messages and
-// deliveries of threads of the other context. No-op without a filter.
 func (h *Handler) filterRecentByContext(ctx context.Context, userID int64, payload *recentResponse, mode string) {
 	if mode == "" || mode == domain.SpaceKeyAll || payload == nil {
 		return
@@ -374,8 +351,6 @@ func openThreadState(s string) bool {
 	return s == "" || s == "open" || s == "ouvert"
 }
 
-// PulseForeignSessionsVisible reports, for the open sessions of other users among sessionIDs,
-// whether each stays under mode.
 func (h *Handler) PulseForeignSessionsVisible(ctx context.Context, userID int64, sessionIDs []int64, mode string) map[int64]bool {
 	out := make(map[int64]bool, len(sessionIDs))
 	for _, sid := range sessionIDs {

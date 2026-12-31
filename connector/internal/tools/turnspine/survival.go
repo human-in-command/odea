@@ -1,17 +1,7 @@
 package turnspine
 
-// Turn survival across connector restarts and re-adoption of in-flight
-// turns.
-//
-// On Linux, each turn runs in its own systemd scope (machine.OutsideService),
-// writing stdout/stderr to files under the connector's state (and, for tools
-// that export, an extra per-turn output directory). PID, start time and output
-// files are persisted, so the restarted connector re-adopts a still-running
-// turn and reads its result without losing anything.
-//
-// The persisted record is on-disk state: same file names, same JSON fields for
-// every tool — a turn started by an older connector is re-adopted by the new
-// one.
+// Each turn runs in its own systemd scope on Linux, with its output in files: a restarted connector re-adopts a running turn.
+// The persisted record is on-disk state: same file names and JSON fields for every tool.
 
 import (
 	"fmt"
@@ -31,30 +21,23 @@ type Persisted struct {
 	Output     string   `json:"output,omitempty"`
 	Errors     string   `json:"errors,omitempty"`
 	OutputDir  string   `json:"output_dir,omitempty"`
-	PromptFile string   `json:"prompt_file,omitempty"` // the turn's prompt file, deleted with the outputs
+	PromptFile string   `json:"prompt_file,omitempty"`
 	StartedAt  string   `json:"started_at,omitempty"`
-	Socket     string   `json:"socket,omitempty"` // a relay's socket: the turn's input channel, plugged again after a restart
+	Socket     string   `json:"socket,omitempty"`
 	Detached   bool     `json:"detached,omitempty"`
-	Scope      string   `json:"scope,omitempty"` // the systemd scope of the turn ("": none, or started by an older connector)
+	Scope      string   `json:"scope,omitempty"`
 	First      bool     `json:"first,omitempty"`
 	Messages   []string `json:"messages,omitempty"`
-	// Steered: messages handed to the running turn (hand → Odea message ids) and not yet
-	// seen entering; kept so a restarted connector never hands them over again.
+	// Handed to the running turn, not yet seen entering: a restarted connector never hands them over again.
 	Steered map[string][]string `json:"steered,omitempty"`
-	// Entered: the hands already seen entering (hand → Odea message ids), kept until the
-	// turn ends: what the connector itself recorded as entered, so a restarted connector
-	// still knows them and never hands those messages over again.
 	Entered map[string][]string `json:"entered,omitempty"`
 }
 
 type Tail int
 
 const (
-	// TurnMissing: no persisted turn.
 	TurnMissing Tail = iota
-	// FollowTurn: the process is still alive — follow it to its end.
 	FollowTurn
-	// ReadTurn: the process is gone — read its output files.
 	ReadTurn
 )
 
@@ -101,9 +84,6 @@ func Alive(m interface {
 	return start != "" && seen != "" && start == seen
 }
 
-// TurnBusy: the conversation has a turn in flight.
-// The Conv methods are nil-safe (a nil conversation answers zero values), so
-// no nil guard is needed here — `any(c) == nil` would not catch a typed nil.
 func TurnBusy[C Conv](s Spine[C], c C) bool {
 	if c.SpineTerminated() {
 		return false
@@ -140,8 +120,6 @@ func TurnsInFlight[C Conv](s Spine[C], tool string) []string {
 	return out
 }
 
-// ResumeTurns: at the connector's startup, take back the turns that
-// survived it.
 func ResumeTurns[C Conv](s Spine[C]) {
 	s.SpineLock()
 	var list []C
@@ -224,8 +202,6 @@ func StillOutput(path string) bool {
 	return err != nil || time.Since(st.ModTime()) >= OutputStillness
 }
 
-// ReconcileTurn: a persisted turn with neither a live process nor a changing
-// output is finished — read it.
 func ReconcileTurn[C Conv](s Spine[C], c C) {
 	s.SpineLock()
 	ev := c.SpinePersisted()
@@ -265,12 +241,9 @@ func WaitQuietOutput(path string) {
 	}
 }
 
-// TurnSettling: optional, the adapter told which persisted turn is folded in next
-// (its record is already cleared when the fold runs).
+// Its record is already cleared when the fold runs.
 type TurnSettling[C Conv] interface{ SpineSettling(c C, ev *Persisted) }
 
-// ConcludeTurn: a persisted turn is over — read its output files, fold the
-// result in through the adapter's hooks, delete the files.
 func ConcludeTurn[C Conv](s Spine[C], c C) {
 	s.SpineLock()
 	ev := c.SpinePersisted()
@@ -290,7 +263,7 @@ func ConcludeTurn[C Conv](s Spine[C], c C) {
 	defer DeleteOutputs(ev)
 	if !finished {
 		if k, ok := any(s).(TurnSettling[C]); ok {
-			k.SpineSettling(c, ev) // the turn about to be folded in, for the adapter's own bookkeeping
+			k.SpineSettling(c, ev)
 		}
 		WaitQuietOutput(ev.Output)
 		output := ReadQueue(ev.Output, 1<<20)
@@ -299,15 +272,15 @@ func ConcludeTurn[C Conv](s Spine[C], c C) {
 		if ev.First {
 			s.SpineRenderFirst(c, output, errs, startedAt, ev.OutputDir)
 		} else {
-			s.SpineRenderReadopted(c, ev, output, errs, startedAt) // ends with SpineAfterTurn
+			s.SpineRenderReadopted(c, ev, output, errs, startedAt)
 		}
 	}
 	if ev.First {
-		// same order as FollowFirstTurn: no lock held around the hooks
+		// No lock held around the hooks, as in FollowFirstTurn.
 		s.SpineLock()
 		c.SetSpineAwaitsFirst(false)
 		if bc, ok := any(c).(BaseConv); ok {
-			bc.SignalFirstDone() // bookkeeping: under the lock
+			bc.SignalFirstDone()
 		}
 		s.SpineUnlock()
 		s.SpineAfterFirst(c) // the hook alone, no lock held
@@ -318,8 +291,6 @@ func ConcludeTurn[C Conv](s Spine[C], c C) {
 	}
 }
 
-// CommandOutsideGroup: wraps the command in the machine's outside service
-// (systemd scope on Linux) when there is one.
 func CommandOutsideGroup(offService func(cmd []string, unit string) []string, argv []string, unit string) (cmd []string, detached bool) {
 	if offService == nil || len(argv) == 0 {
 		return argv, false
@@ -331,9 +302,6 @@ func CommandOutsideGroup(offService func(cmd []string, unit string) []string, ar
 	return cmd, true
 }
 
-// LaunchProcess: starts a turn, detached in its own scope on Linux when
-// possible, with its output on files so a restarted connector reads it again.
-// Returns the name of that scope ("": the turn is not detached).
 func LaunchProcess[C Conv](s Spine[C], argv []string, folder string, env []string, unit string) (Turn, string, error) {
 	argv = s.SpineWrap()(argv, &env)
 	cmd, detached := CommandOutsideGroup(s.SpineOffService(), argv, unit)
@@ -368,8 +336,6 @@ func OutputPaths(turnsRoot, unit string) (string, string, error) {
 	return base + ".out", base + ".err", nil
 }
 
-// Memorize: persist a started turn on the conversation. `scope`: the one
-// LaunchProcess returned.
 func Memorize[C Conv](s Spine[C], c C, t Turn, scope string, first bool, messages []string, outputDir, promptFile string, startedAt time.Time) {
 	ev := &Persisted{
 		Detached:   scope != "",

@@ -87,10 +87,7 @@ type turnCompletedPayload struct {
 	TokenCount *float64        `json:"tokenCount"`
 }
 
-// emptyTurn: does a turn.completed payload describe a turn that produced nothing?
-// Only an explicit empty "response" with a zero or missing "tokenCount" counts; a
-// payload without a "response" field says nothing and is never judged empty, and a
-// turn that consumed tokens (tool calls only, for instance) did work.
+// Only an explicit empty `response` with a zero or missing `tokenCount` counts: a payload without `response` is never judged empty.
 func emptyTurn(raw json.RawMessage) bool {
 	if len(raw) == 0 {
 		return false
@@ -108,13 +105,9 @@ func emptyTurn(raw json.RawMessage) bool {
 	return p.TokenCount == nil || *p.TokenCount == 0
 }
 
-// send: a turn through the live engine, its end awaited by event. The watcher is
-// set BEFORE the send (a short turn may end before the send returns — its end would
-// be lost). We wait AS LONG AS THE ENGINE LIVES: a real turn lasts 10 to 40 minutes
-// (from an expert review) — a fixed delay would recreate duplicate turns. The error
-// of a failed turn carries the payload of turn.failed and what the engine's standard
-// error gained during the turn (the plan's 429 — never an old error left in the
-// buffer).
+// The watcher is set BEFORE the send: a short turn may end before the send returns. The wait lasts as long as the engine lives
+// (a turn takes 10 to 40 min): a fixed delay would recreate duplicate turns. The error carries what the standard error gained
+// during the turn, never an old line.
 func (mt *heldEngine) send(session, text string) error {
 	wait, err := mt.setTurn(session, text)
 	if err != nil {
@@ -128,10 +121,7 @@ type sessionSendParams struct {
 	Content   string `json:"content"`
 }
 
-// setTurn: the turn set in the engine (watcher then session/send); returns what is
-// needed to wait for its end. The spawn only waits for the send to be accepted — the
-// end of the first turn (10 to 40 min) is awaited in the background, the action is
-// reported as soon as the conversation is created.
+// The spawn only waits for the send to be accepted: the end of the first turn is awaited in the background.
 func (mt *heldEngine) setTurn(session, text string) (func() error, error) {
 	before := mt.m.LastError()
 	ch := make(chan string, 1)
@@ -167,12 +157,8 @@ func (mt *heldEngine) setTurn(session, text string) (func() error, error) {
 	}, nil
 }
 
-// closeIfUseless: cut the engine of a directory when no active conversation uses it
-// any more ("zero orphan" criterion). Test `!r.Terminated && !r.Abandoned` and not
-// `r.Hold` alone, since `holdFailure` and `waitTurnEnd` temporarily set
-// `r.Hold = false` during the pause before retrying a conversation that is still
-// alive. The detached engine cuts through its relay, and its entry leaves the
-// registry.
+// Test `!r.Terminated && !r.Abandoned`, not `r.Hold` alone: holdFailure and waitTurnEnd set `r.Hold = false` during the pause
+// before a retry, for a conversation still alive.
 func (z *ZCode) closeIfUseless(folder string) {
 	z.lmu.Lock()
 	stillThere := false

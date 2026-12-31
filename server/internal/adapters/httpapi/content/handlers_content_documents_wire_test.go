@@ -12,10 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The tests in this file prove that the typed responses, system events and
-// helpers of the documents batch write the exact same JSON bytes and outputs as
-// the untyped maps they replaced.
-
 func TestDeckVisitAndDocumentWireUnchanged(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 19, 10, 0, 0, 123, time.UTC)

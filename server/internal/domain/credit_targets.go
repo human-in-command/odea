@@ -5,29 +5,19 @@ import (
 	"time"
 )
 
-// Where a session of the failover may go, account by account. Another account of
-// the provider the session leaves is a subscription like any other: it is judged on
-// its own credit and takes its own place in the choice.
+// Another account of the provider the session leaves is a subscription like any other:
+// it is judged on its own credit and takes its own place in the choice.
 
-// CreditTargets holds the accounts and installations of one machine a session may
-// be switched to.
 type CreditTargets struct {
-	// Accounts are the accounts the choice is made on.
 	Accounts []ToolAccount
-	// Installations are the machine's, without the links to the accounts left out.
-	// The ones Serves refuses stay: which models the others declare is read among all.
+	// Installations that Serves refuses stay: which models the others declare is read among all.
 	Installations []Installation
 
-	// out are the providers no account of which can take the session.
-	out map[string]bool
-	// partial are the providers that keep some accounts and lose others.
-	partial map[string]bool
-	// excluded are the accounts that cannot take the session.
-	excluded map[int64]bool
-	// excludedQuotas are the quotas one account refuses, each with its provider.
+	out            map[string]bool
+	partial        map[string]bool
+	excluded       map[int64]bool
 	excludedQuotas map[quotaPoolKey]string
-	// failing are the installations every launch of which fails.
-	failing map[int64]bool
+	failing        map[int64]bool
 }
 
 type quotaPoolKey struct {
@@ -36,7 +26,6 @@ type quotaPoolKey struct {
 	sublimit  string
 }
 
-// NewCreditTargets keeps, on one machine, what can take a session judged on source.
 func NewCreditTargets(accounts []ToolAccount, machine []Installation, source SessionCreditAccount, sourceScopes []string, cause UnavailableCause, tried []TriedAttempt, board CreditBoard, now time.Time) CreditTargets {
 	machine = WithoutEndedInstallations(machine, accounts)
 	accounts = WithoutEndedAccounts(accounts)
@@ -54,7 +43,6 @@ func NewCreditTargets(accounts []ToolAccount, machine []Installation, source Ses
 	left := targets.applyTriedAttempts(accounts, tried)
 	total, failing := targets.excludeUnavailableAccounts(accounts, source, nonEmptyScopes(sourceScopes), cause, left, board, now)
 	for prov, state := range board.byProvider {
-		// Failures no account explains: any of them may be the one that fails.
 		if state.Failing && !failing[prov] {
 			targets.out[prov] = true
 		}
@@ -131,8 +119,6 @@ func (t *CreditTargets) excludeUnavailableAccounts(
 	return total, failing
 }
 
-// keepReachable sorts the providers that lose an account: the accounts they keep
-// must be linked on this machine, and a provider that keeps none is out.
 func (t *CreditTargets) keepReachable(accounts []ToolAccount, machine []Installation, total map[string]int) {
 	linked := make(map[int64]bool)
 	for _, inst := range machine {
@@ -168,8 +154,6 @@ func (t *CreditTargets) keepReachable(accounts []ToolAccount, machine []Installa
 	}
 }
 
-// onlyFailingAccounts reports whether launches fail on everything an installation
-// draws on.
 func (t *CreditTargets) onlyFailingAccounts(inst Installation, accounts []ToolAccount, board CreditBoard) bool {
 	byID := indexToolAccounts(accounts)
 	checked := false
@@ -188,8 +172,7 @@ func (t *CreditTargets) onlyFailingAccounts(inst Installation, accounts []ToolAc
 	return checked || board.byProvider[InstallationProvider(inst, accounts)].Failing
 }
 
-// withoutExcluded drops the links of an installation to the accounts its provider
-// loses. An installation with no other link keeps them: Serves answers for it.
+// An installation with no other link keeps them: Serves answers for it.
 func (t *CreditTargets) withoutExcluded(inst Installation) Installation {
 	if len(inst.Accounts) == 0 || len(t.partial) == 0 {
 		return inst
@@ -211,8 +194,6 @@ func (t *CreditTargets) withoutExcluded(inst Installation) Installation {
 	return inst
 }
 
-// Serves reports whether an installation can serve a model on an account that may
-// take the session.
 func (t *CreditTargets) Serves(inst Installation, m AvailableModel) bool {
 	prov := canonicalProvider(m.Account)
 	if t.out[prov] || t.failing[inst.ID] {
@@ -268,9 +249,8 @@ func (t *CreditTargets) Serves(inst Installation, m AvailableModel) bool {
 	return false
 }
 
-// AccountsFor are the accounts a launch of this installation may resolve to. An
-// installation that lists no account runs on its own one, not on another account of
-// the same provider linked elsewhere.
+// An installation that lists no account runs on its own one, not on another account
+// of the same provider linked elsewhere.
 func (t *CreditTargets) AccountsFor(inst Installation, provider string) []ToolAccount {
 	prov := canonicalProvider(provider)
 	if !t.partial[prov] || len(inst.Accounts) > 0 || inst.ToolAccountID == nil {

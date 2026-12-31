@@ -31,18 +31,14 @@ func (e *errTurn) Error() string {
 	return fmt.Sprintf("turn failed: %s %s", b, e.stderr)
 }
 
-// noResumeWords: a failure carrying one of these words is not resumed —
-// authentication and configuration are not repaired by restarting the same engine.
-// Judged on the error text (the engine payload, the standard error, the sentinel's
-// messages).
+// Auth and configuration failures are not resumed: restarting the same engine does not repair them.
+// Judged on the error text (engine payload, standard error, sentinel messages).
 var noResumeWords = []string{
 	"unauthorized", "forbidden", "invalid api key", "invalid_api_key",
 	"authentication unavailable", "key unavailable", "key reader not wired",
 	"unknown model", "model not found", "invalid request",
 }
 
-// noResumeCodes: the HTTP statuses of an access refusal, read in the same text as
-// noResumeWords but only as whole numbers.
 var noResumeCodes = []string{"401", "403"}
 
 // statusCodeIn: code stands in s as a number of its own — the digits of a path, of
@@ -69,9 +65,7 @@ func joins(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune(`/\_-~`, r)
 }
 
-// retryableIn: the engine's "retryable", searched in the payload of turn.failed —
-// at the first level or nested (under "error" and others; the exact form varies with
-// the failure). Returns the value and whether it found it.
+// The engine's `retryable` may sit at the first level or nested; its form varies with the failure.
 func retryableIn(raw json.RawMessage) (value, found bool) {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal(raw, &obj) != nil {
@@ -91,9 +85,8 @@ func retryableIn(raw json.RawMessage) (value, found bool) {
 	return false, false
 }
 
-// resumePossible: does this failure deserve a resume? The engine's `retryable` is
-// authoritative when present; without it, the auth and configuration words say no —
-// and the doubt favors the resume (bounded anyway: maxResumeAttempts).
+// The engine's `retryable` is authoritative when present; without it, the auth and configuration words say no,
+// and doubt favors the resume (bounded by maxResumeAttempts).
 func resumePossible(why error) bool {
 	if why == nil {
 		return false
@@ -118,16 +111,9 @@ func resumePossible(why error) bool {
 	return true
 }
 
-// holdFailure: holding failed (engine that does not start, send refused, engine dead
-// in the middle of a turn) — it shows in the log, and it is retried on the holding,
-// never elsewhere. On a resumable failure, the session is NEITHER closed (it would be
-// archived in the ZCode database and the polling would detach the session — the
-// promised retry would die with the watch that carries it), NOR the engine cut (the
-// resume needs it, dead or alive) — the conversation stays spawned, resume scheduled
-// with backoff (15 s, 1 min, 5 min); abandonment, on the other hand, closes and cuts,
-// and states its reason in the thread. The messages stay in the box (the caller put
-// them back there). An ENDED conversation has no more pause to set nor abandonment to
-// say — its failure (the watcher reused by its closing) is logged and nothing more.
+// A failed hold is retried on the holding, never elsewhere. On a resumable failure the session is neither closed (it would be
+// archived and detached, killing the retry's watch) nor the engine cut (the resume needs it). An ENDED conversation has nothing
+// more to set: its failure is logged only.
 func (z *ZCode) holdFailure(r *launchedConversation, orElse string, why error) {
 	z.lmu.Lock()
 	finished := r.Terminated
@@ -178,10 +164,8 @@ func (z *ZCode) holdFailure(r *launchedConversation, orElse string, why error) {
 		r.Key, orElse, contract.JournalCause(why.Error()), pause, r.resumeAttempts, maxResumeAttempts)
 }
 
-// holdRefused: the global MCP audit refuses the resume. The conversation and its
-// mailbox stay, no resume attempt is spent, and each try reads the files and the
-// allowlist again. Every try is reported so that Odea hears of it; the journal
-// says each reason once.
+// The global MCP audit refused the resume: the conversation and its mailbox stay, no attempt is spent, and each try
+// re-reads the files and allowlist. Every try is reported to Odea; the journal logs each reason once.
 func (z *ZCode) holdRefused(r *launchedConversation, why error) {
 	reason := why.Error()
 	z.lmu.Lock()
@@ -200,11 +184,8 @@ func (z *ZCode) holdRefused(r *launchedConversation, why error) {
 	z.TurnFailed(r.Key, false, reason)
 }
 
-// waitTurnEnd: a "prompt already running" is not a turn failure — the
-// conversation stays spawned, engine and session intact, messages in the box (the
-// caller put them back there), and the resume comes back after busyPause WITHOUT
-// using up resumeAttempts. The wait is bounded: at maxBusyWait since the first
-// refusal, abandonment with a reason like the others.
+// 'A prompt is already running' is not a turn failure: the conversation stays spawned and the resume comes back after busyPause,
+// without using up resumeAttempts. The wait is bounded by maxBusyWait.
 func (z *ZCode) waitTurnEnd(r *launchedConversation, orElse string, why error) {
 	z.lmu.Lock()
 	if r.busySince.IsZero() {
@@ -227,16 +208,10 @@ func (z *ZCode) waitTurnEnd(r *launchedConversation, orElse string, why error) {
 		r.Key, orElse, busyPause, since.Round(time.Second), maxBusyWait)
 }
 
-// abandonHold: no more automatic resume — the conversation is left to the
-// operator: session closed in its engine if it lives, engine cut if it no longer
-// serves, reason kept in the table of spawned ones (persisted); the polling returns
-// it to the deliverer, which detaches the session WITH it — Odea says so in the
-// threads the session leaves. The messages stay in the box. The watcher of a turn in
-// flight is REUSED — the engine says nothing about a session closed in mid-flight,
-// and the silent wait counted the conversation dead "in flight" forever (the
-// observed zombie).
+// No more automatic resume: the conversation is left to the operator (session closed, engine cut if it no longer serves,
+// reason kept in the table). The watcher of a turn in flight is reused: the engine says nothing about a session closed mid-flight,
+// and a silent wait counted it dead forever.
 func (z *ZCode) abandonHold(r *launchedConversation, what string, why error) {
-	// Summed up here, whole in the failed turn sent to Odea.
 	pattern := what + ": " + contract.JournalCause(why.Error())
 	key, folder := r.Key, r.Folder
 	z.lmu.Lock()

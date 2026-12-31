@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-// Welcome repository building, staleness and gap/stale filtering.
-
 func FilterWelcomeGaps(raw []WelcomeGapItem, birthKind string) []WelcomeGapItem {
 	launched := birthKind == "launched" || birthKind == "successor"
 	out := make([]WelcomeGapItem, 0, len(raw))
@@ -55,7 +53,6 @@ func welcomePathUnder(path, dir string) bool {
 	return d != "" && (c == d || strings.HasPrefix(c, d+"/"))
 }
 
-// FilterWelcomeStale normalizes and filters installation stale files for a session folder.
 func FilterWelcomeStale(raw []WelcomeStaleItem, folder string) []WelcomeStaleItem {
 	seen := make(map[string]struct{}, len(raw))
 	normalized := make([]WelcomeStaleItem, 0, len(raw))
@@ -72,8 +69,6 @@ func FilterWelcomeStale(raw []WelcomeStaleItem, folder string) []WelcomeStaleIte
 	return filterWelcomeStaleByFolder(normalized, folder)
 }
 
-// normalizeWelcomeStaleItem validates and bounds one stale entry, recording its
-// path in the dedup set; ok is false when the entry is dropped.
 func normalizeWelcomeStaleItem(item WelcomeStaleItem, seen map[string]struct{}) (WelcomeStaleItem, bool) {
 	if item.Kind != "skill" && item.Kind != "guide" {
 		return WelcomeStaleItem{}, false
@@ -116,8 +111,6 @@ func normalizeWelcomeStaleItem(item WelcomeStaleItem, seen map[string]struct{}) 
 	}, true
 }
 
-// filterWelcomeStaleByFolder keeps skills as-is and guides only when they live
-// under the session folder's repository or parent directory.
 func filterWelcomeStaleByFolder(normalized []WelcomeStaleItem, folder string) []WelcomeStaleItem {
 	out := make([]WelcomeStaleItem, 0, len(normalized))
 	for _, p := range normalized {
@@ -164,8 +157,6 @@ type WelcomeRepoDriftInput struct {
 	DetectedAt time.Time
 }
 
-// welcomeLeadDrift orders the repository's drifts (session machine first, then
-// recency) and returns the lead drift with its bounded summary.
 func welcomeLeadDrift(in *WelcomeRepoInput) (*WelcomeRepoDriftInput, string) {
 	if len(in.Drifts) == 0 {
 		return nil, ""
@@ -197,8 +188,6 @@ func welcomeLeadDrift(in *WelcomeRepoInput) (*WelcomeRepoDriftInput, string) {
 	return &lead, driftSummary
 }
 
-// welcomeRepoQuestion builds the prioritized repository question: missing
-// sheet, machine drift, review mark, dispute or staleness.
 func welcomeRepoQuestion(in *WelcomeRepoInput, displayName, title string, commandAccess bool, leadDrift *WelcomeRepoDriftInput, driftSummary string, stale bool) *WelcomeRepoQuestion {
 	switch {
 	case in.CurrentVersion <= 0:
@@ -263,8 +252,6 @@ func welcomeRepoQuestion(in *WelcomeRepoInput, displayName, title string, comman
 	return nil
 }
 
-// welcomeDisputeReasonPart renders the bounded "(by whom, when: reason)" suffix
-// of a dispute question.
 func welcomeDisputeReasonPart(in *WelcomeRepoInput) string {
 	reasonClean := strings.Join(strings.Fields(in.MarkReason), " ")
 	markBy := strings.TrimSpace(in.MarkBy)
@@ -296,9 +283,6 @@ func welcomeDisputeReasonPart(in *WelcomeRepoInput) string {
 	return ""
 }
 
-// BuildWelcomeRepository builds the compact "Your repository" block with up to one
-// highest-priority actionable question across the 5 priority tiers:
-// 1. missing_sheet, 2. machine_drift, 3. to_review, 4. disputed, 5. stale.
 func BuildWelcomeRepository(in *WelcomeRepoInput, isLiaison bool, now time.Time, commandAccess bool) *WelcomeRepository {
 	if isLiaison || in == nil {
 		return nil

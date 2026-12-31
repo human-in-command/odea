@@ -51,9 +51,7 @@ func TestMarkerRoundTrip(t *testing.T) {
 	}
 }
 
-// A message has entered the conversation only when a USER message of the turn's
-// events carries its marker — not when the command was accepted (a response), not
-// in an assistant message that quotes it.
+// A message has entered only when a user message of the turn's events carries its marker: not on the command's response, not in a quoting assistant message.
 func TestEnteredOnlyFromUserMessages(t *testing.T) {
 	marker := turnspine.HandMarker("h1", []string{"42"})
 	book := turnspine.NewHandBook()
@@ -71,8 +69,7 @@ func TestEnteredOnlyFromUserMessages(t *testing.T) {
 	}
 }
 
-// Only a hand the connector recorded counts, and its message ids come from the record,
-// never from the text.
+// Only a hand the connector recorded counts; its message ids come from the record, never the text.
 func TestUnrecordedHandCreditsNothing(t *testing.T) {
 	book := turnspine.NewHandBook()
 	book.Add("real-1", &turnspine.Steered{Key: "k", IDs: []string{"7"}})
@@ -80,7 +77,6 @@ func TestUnrecordedHandCreditsNothing(t *testing.T) {
 	if h, ids := book.Credit(markersIn(unknown)); len(h) != 0 || len(ids) != 0 {
 		t.Fatalf("an unknown hand credits nothing: %v %v", h, ids)
 	}
-	// the recorded hand's name with other numbers: the numbers are the recorded ones
 	other := userEvent("message_start", turnspine.HandMarker("real-1", []string{"501", "502"})+"\n\nhi")
 	h, ids := book.Credit(markersIn(other))
 	if !h["real-1"] || ids["501"] || ids["502"] || !ids["7"] {
@@ -100,7 +96,6 @@ func TestMarkerInMessageTextIsNeutralized(t *testing.T) {
 	}
 }
 
-// A hand seen entering stays known after a restart (its ids too), without its line.
 func TestEnteredHandSurvivesARestart(t *testing.T) {
 	book := turnspine.NewHandBook()
 	book.Restore("k", turnspine.Hands{Entered: map[string][]string{"e-1": {"5"}}, Steered: map[string][]string{"p-1": {"6"}}})
@@ -169,8 +164,7 @@ func TestWatcherIsWired(t *testing.T) {
 	}
 }
 
-// A steered message not yet seen is persisted with the turn; a restarted connector
-// plugging back into the relay holds it as pending and never hands it over again.
+// A steered message not yet seen is persisted with the turn: after a restart it is held as pending, never handed over again.
 func TestSteeredStateSurvivesARestart(t *testing.T) {
 	a, srv, turn, q, _ := steerBench(t, "")
 	defer func() { srv.hangUp(); <-turn.Finished() }()

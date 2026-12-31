@@ -76,8 +76,6 @@ func installationDeclaredModels(inst Installation) []declaredModel {
 	return out
 }
 
-// instDeclaresNonZDRModels reports whether a tool offers models it declares as not ZDR:
-// its own pick ("auto", or none named) may then be one of them.
 func instDeclaresNonZDRModels(inst Installation) bool {
 	for _, m := range installationDeclaredModels(inst) {
 		if m.notZDR() {
@@ -87,8 +85,6 @@ func instDeclaresNonZDRModels(inst Installation) bool {
 	return false
 }
 
-// IsToolOwnPick reports whether a model argument leaves the choice to the tool: none, "auto"
-// or "default". Odea never lets such a choice through; it picks the model itself.
 func IsToolOwnPick(modelID string) bool { return isToolOwnPick(modelID) }
 
 func isToolOwnPick(modelID string) bool {
@@ -96,8 +92,6 @@ func isToolOwnPick(modelID string) bool {
 	return m == "" || m == "auto" || m == "default"
 }
 
-// NeedsZDRModel reports whether a client project must name the model it starts on this
-// tool, whose own pick may not be ZDR.
 func NeedsZDRModel(p ProjectMarks, tool, modelID string, insts []Installation, accounts []ToolAccount) bool {
 	if !p.ClientZDR || !isToolOwnPick(modelID) {
 		return false
@@ -356,9 +350,7 @@ func scanModelProviderInstallations(normTool, modelID string, insts []Installati
 }
 
 func modelProviderFromPrefix(trimmed string, boundProvs map[string]bool, accounts []ToolAccount) []string {
-	// Check explicit provider prefix (e.g. "openrouter/...") against bound accounts
-	// and all known owner account providers (for installations whose Accounts slice
-	// is not hydrated or for explicit out-of-grid models).
+	// Also checks every known owner account provider: installations whose Accounts slice is not hydrated, or out-of-grid models, need it.
 	if prefix, _, ok := strings.Cut(trimmed, "/"); ok {
 		if p := strings.ToLower(strings.TrimSpace(prefix)); p != "" {
 			if boundProvs[p] {
@@ -375,8 +367,6 @@ func modelProviderFromPrefix(trimmed string, boundProvs map[string]bool, account
 }
 
 func modelProvidersFromGrid(normTool, modelID string, matchingInsts []Installation, seen map[string]bool) ([]string, map[string]bool) {
-	// Fall back to the model grid for multi-account installations or tools that
-	// span multiple providers in the grid.
 	want := BareModelID(modelID)
 	trimmed := strings.TrimSpace(modelID)
 	gridProvs := make(map[string]bool)
@@ -397,9 +387,7 @@ func modelProvidersFromGrid(normTool, modelID string, matchingInsts []Installati
 	return fromGrid, gridProvs
 }
 
-// modelNotZDR reports whether a tool declares a model as not ZDR. A name that is not in
-// its catalog but starts declared names counts as the worst of them: the machine
-// completes it.
+// A name missing from the tool's catalog counts as the worst declared model, since the machine completes it.
 func modelNotZDR(capabilities []byte, modelID string) bool {
 	return declaredModelsNotZDR(declaredModels(capabilities), modelID)
 }
@@ -430,10 +418,6 @@ func declaredModelsNotZDR(list []declaredModel, modelID string) bool {
 	return prefixNotZDR
 }
 
-// ModelsOffered keeps the models of base whose tool is among insts (already reduced by
-// InstallationsForProject) and whose subscription (or provider when unbound) is accepted
-// by p. zdrOnly also leaves out those their tool declares as not ZDR: a client project,
-// or a folder that requires ZDR.
 func ModelsOffered(base []AvailableModel, insts []Installation, accounts []ToolAccount, p ProjectMarks, zdrOnly bool) []AvailableModel {
 	byTool := make(map[string][]Installation)
 	for _, inst := range insts {
@@ -476,8 +460,6 @@ func ModelsOffered(base []AvailableModel, insts []Installation, accounts []ToolA
 	return out
 }
 
-// ToolNamed lifts what keeps subscriptions out of the automatic choice: someone named the
-// tool. A suspended one stays out.
 func (a Arbiter) ToolNamed() Arbiter {
 	a.ManualOnly = map[string]bool{}
 	a.Unknown = map[string]bool{}

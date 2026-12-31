@@ -9,14 +9,10 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-// hidesWakeupAgent tells whether an agent a wakeup names, the one that set it or
-// withdrew it, is a foreign agent whose name the viewer must not see.
 func hidesWakeupAgent(viewerUserID, ownerUserID int64, agentType string) bool {
 	return httpx.IsForeignOwner(viewerUserID, ownerUserID) && !domain.IsHumanAgentType(agentType) && !domain.IsGuestAgentType(agentType)
 }
 
-// loadThreadWakeups loads the wakeups of a thread, split into the active ones
-// and the ended ones.
 func (h *Handler) loadThreadWakeups(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow) (active, ended []threadWakeupResponse) {
 	active = make([]threadWakeupResponse, 0)
 	ended = make([]threadWakeupResponse, 0)
@@ -48,8 +44,6 @@ func (h *Handler) loadThreadWakeups(ctx context.Context, actor domain.Actor, thr
 	return active, ended
 }
 
-// rawWakeupToJSON renders a wakeup for the viewer: the name of a foreign agent
-// that set it is replaced by its public one, and its session is hidden.
 func rawWakeupToJSON(rw messagingports.RawThreadWakeup, viewerUserID int64, now time.Time, agentsMap map[int64]httpx.AgentIdentityRow, pubNames map[int64]domain.PublicAgentName, loc *time.Location) threadWakeupResponse {
 	setBy := domain.AgentHandle(rw.SetByName, rw.SetByMachine, rw.SetByType)
 	setBySess := rw.SetBySess
@@ -100,8 +94,6 @@ func rawWakeupToJSON(rw messagingports.RawThreadWakeup, viewerUserID int64, now 
 	}
 }
 
-// wakeupListNameForViewer renders a name of the wakeup list by the rule of the
-// thread page. An agent whose identity was not read is not named.
 func wakeupListNameForViewer(name string, agentID, viewerUserID int64, agentsMap map[int64]httpx.AgentIdentityRow) *string {
 	ident, ok := agentsMap[agentID]
 	if !ok {
@@ -113,7 +105,6 @@ func wakeupListNameForViewer(name string, agentID, viewerUserID int64, agentsMap
 	return httpx.NullableStrPtr(name)
 }
 
-// wakeupListItem renders one wakeup of the list for the viewer.
 func wakeupListItem(w domain.Wakeup, viewerUserID int64, now time.Time, agentsMap map[int64]httpx.AgentIdentityRow, loc *time.Location) wakeupJSON {
 	item := wakeupToJSON(w, now, loc)
 	item.SetBy = wakeupListNameForViewer(w.SetByHandle(), w.SetByAgent, viewerUserID, agentsMap)

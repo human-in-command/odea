@@ -8,18 +8,14 @@ import (
 	"odea/shared/apiv3"
 )
 
-// In characters.
 const HandoffReasonMax = 120
 
-// Handoff lifecycle stages emitted as passive thread system lines.
-// A completed takeover omits "stage" for backward compatibility with older rows.
+// A completed takeover omits the stage field, for backward compatibility with older rows.
 const (
 	HandoffLineStageNoteDeposited   = "note_deposited"
 	HandoffLineStageLaunchRequested = "launch_requested"
 )
 
-// CheckHandoffReason refuses a handoff asked by a session without a reason.
-// The refusal carries the command to run, with the options already given.
 func CheckHandoffReason(actor Actor, session, tool, model, effort, level string, approvedBy int64, reason string) error {
 	if actor.Kind != ActorSession || strings.TrimSpace(reason) != "" {
 		return nil
@@ -46,9 +42,6 @@ type HandoffSetup struct {
 	Effort string
 }
 
-// HandoffEventData builds the detail of the handoff line of a thread: what
-// started the handoff, what changes, and the reason. What is not known is
-// left out. The caller adds the stage, the predecessor and the successor.
 func HandoffEventData(h Handoff, requester string, before, after HandoffSetup, creditSwitch bool) HandoffDetail {
 	out := HandoffDetail{
 		HandoffID:            h.ID,
@@ -67,7 +60,6 @@ func HandoffEventData(h Handoff, requester string, before, after HandoffSetup, c
 	default:
 		if h.RequesterKind == RequesterKindAgent || h.RequesterKind == RequesterKindHuman {
 			out.RequestedBy = string(h.RequesterKind)
-			// The session that asked for its own handoff needs no name.
 			if requester != "" && (h.RequesterSessionID == nil || *h.RequesterSessionID != h.SessionID) {
 				out.Requester = requester
 			}
@@ -97,8 +89,6 @@ type handoffLine struct {
 	Handoff json.RawMessage `json:"handoff"`
 }
 
-// readHandoffLine reads a line's data field by field: a field of another type
-// is left empty.
 func readHandoffLine(data []byte) handoffLine {
 	var l handoffLine
 	_ = json.Unmarshal(data, &l)
@@ -109,7 +99,6 @@ func IsHandoffLine(data []byte) bool {
 	return readHandoffLine(data).Cause == InviteCauseHandoff
 }
 
-// HandoffLineID is the handoff a line is about, 0 when the line does not say.
 func HandoffLineID(data []byte) int64 {
 	var nested struct {
 		HandoffID float64 `json:"handoff_id"`
@@ -118,9 +107,7 @@ func HandoffLineID(data []byte) int64 {
 	return int64(nested.HandoffID)
 }
 
-// SharedHandoffLine is the handoff line anyone in the thread reads: which session
-// handed off, its lifecycle stage and which session took over. It is an invited
-// event whose actor is Odea without a name, so nothing else of the line leaves.
+// It is an invited event whose actor is Odea without a name, so nothing else of the line leaves.
 func SharedHandoffLine(data []byte) (content string, shared InvitedEvent) {
 	var detail HandoffDetail
 	_ = json.Unmarshal(readHandoffLine(data).Handoff, &detail)

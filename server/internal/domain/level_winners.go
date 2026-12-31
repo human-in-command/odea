@@ -10,8 +10,7 @@ type levelSlotKey struct {
 	quotaKey     string
 }
 
-// LevelWinners keeps at each level one offer per (subscription, quota) (#2740);
-// call it after the filters, so that the next tool or grid line can take over.
+// Call it after the filters, so that the next tool or grid line can take over (#2740).
 func (a Arbiter) LevelWinners(models []AvailableModel, accounts map[string]QuotaAccount) []AvailableModel {
 	out := append([]AvailableModel(nil), models...)
 	for _, level := range AllLevelRanks {

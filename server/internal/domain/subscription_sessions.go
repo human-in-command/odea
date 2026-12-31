@@ -2,10 +2,6 @@ package domain
 
 import "strings"
 
-// SessionSubscriptionKey resolves the subscription key an open session counts
-// against: its explicit tool_account_id first, then an unambiguous installation
-// binding on its machine, then a single matching account for its provider.
-// Ambiguous legacy sessions with multiple sibling accounts return "".
 func SessionSubscriptionKey(sess ArbitrationSession, installations []Installation, accounts []ToolAccount) string {
 	if sess.ToolAccountID != nil && *sess.ToolAccountID > 0 {
 		return SubscriptionKey(*sess.ToolAccountID, "")
@@ -95,16 +91,11 @@ func uniqueProviderAccountKey(prov string, accounts []ToolAccount) string {
 	return SubscriptionKey(matched.ID, matched.Provider)
 }
 
-// ExpandCatalogForAccounts duplicates provider-only catalog entries onto each
-// matching subscription in accounts so level candidate evaluation reasons per
-// subscription rather than per provider.
+// Level candidates reason per subscription, not per provider.
 func ExpandCatalogForAccounts(catalog []AvailableModel, accounts []ToolAccount) []AvailableModel {
 	return ExpandCatalogForInstallations(catalog, nil, accounts)
 }
 
-// ExpandCatalogForInstallations expands provider-only catalog entries onto the
-// subscriptions bound to each (tool, provider) pair on installations, or all
-// matching owner subscriptions when no explicit binding exists for that pair.
 func ExpandCatalogForInstallations(catalog []AvailableModel, installations []Installation, accounts []ToolAccount) []AvailableModel {
 	if len(accounts) == 0 {
 		return catalog

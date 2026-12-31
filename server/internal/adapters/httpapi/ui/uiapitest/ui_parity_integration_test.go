@@ -175,7 +175,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		return resp, parsed
 	}
 
-	// 1. Setup admin user & extract session cookie.
 	const adminCode = "parity-admin-secret-2026"
 	setupResp, _ := doReq("POST", "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
@@ -197,7 +196,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("expected __Host-odea_interface cookie from setup")
 	}
 
-	// 2. Display preference persistence (GET/PUT /api/v3/ui/me/display).
 	resp, data := doReq("GET", "/api/v3/ui/me/display", nil, cookie, nil)
 	if resp.StatusCode != http.StatusOK || data["display"] != "inline" {
 		t.Fatalf("initial display = %d %v", resp.StatusCode, data)
@@ -211,7 +209,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("persisted display = %d %v", resp.StatusCode, data)
 	}
 
-	// 3. Auto-handoff settings persistence (GET/PUT /api/v3/ui/settings/auto-handoff).
 	resp, data = doReq("PUT", "/api/v3/ui/settings/auto-handoff", map[string]any{
 		"active":         true,
 		"threshold":      450000,
@@ -225,7 +222,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("get auto-handoff = %d %v", resp.StatusCode, data)
 	}
 
-	// 4. Presets CRUD (GET/POST/PATCH/DELETE /api/v3/admin/presets).
 	resp, data = doReq("POST", "/api/v3/admin/presets", map[string]any{
 		"title":   "Status check",
 		"content": "Where does this stand?",
@@ -251,7 +247,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("delete preset = %d %v", resp.StatusCode, data)
 	}
 
-	// 5. Seed a peer agent, create a thread, post UI message, answer a question, and exercise admin thread routes.
 	var peerHandle string
 	{
 		var machID int64
@@ -280,7 +275,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 	}
 	threadID := int64(thData["id"].(float64))
 
-	// POST /api/v3/ui/message
 	resp, msgData := doReq("POST", "/api/v3/ui/message", map[string]any{
 		"thread_id": threadID,
 		"content":   "Hello from human UI",
@@ -289,7 +283,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("ui message = %d %v", resp.StatusCode, msgData)
 	}
 
-	// Verify GET /api/v3/ui/recent returns the posted message from PG.
 	resp, recData := doReq("GET", "/api/v3/ui/recent?after=0", nil, cookie, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("ui recent = %d %v", resp.StatusCode, recData)
@@ -298,7 +291,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("expected positive last_id in ui recent, got %v", recData)
 	}
 
-	// Insert an open question request into PG addressed to the signed-in human and answer it via POST /api/v3/ui/answer.
 	var reqMsgID int64
 	err = pool.QueryRow(context.Background(), `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, options)
@@ -330,7 +322,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 	if msgObj, ok := ansData["message"].(map[string]any); !ok || !strings.HasPrefix(fmt.Sprint(msgObj["content"]), "No — Proceed now") {
 		t.Fatalf("expected 0-based option 1 to select 'No', got %v", ansData["message"])
 	}
-	// Answering the same question a second time must return 409 Conflict.
 	resp, _ = doReq("POST", "/api/v3/ui/answer", map[string]any{
 		"request_id": reqMsgID,
 		"body":       "Duplicate answer",
@@ -339,7 +330,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("duplicate ui answer = %d, want 409", resp.StatusCode)
 	}
 
-	// PUT /api/v3/ui/threads/{id}/pin with kind="waiting" must report pinned=false.
 	resp, pinData := doReq("PUT", fmt.Sprintf("/api/v3/ui/threads/%d/pin", threadID), map[string]any{
 		"kind": "waiting",
 		"note": strings.Repeat("é", 100),
@@ -348,7 +338,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("waiting pin = %d %v, want 200 pinned=false", resp.StatusCode, pinData)
 	}
 
-	// Admin thread rename, goal, close, reopen.
 	resp, data = doReq("POST", fmt.Sprintf("/api/v3/admin/threads/%d/rename", threadID), map[string]any{
 		"subject": "Renamed Parity Thread",
 	}, cookie, nil)
@@ -374,7 +363,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("admin reopen = %d %v", resp.StatusCode, data)
 	}
 
-	// 6. Attachments: upload PNG, then GET /token, /preview, /thumbnail.
 	resp, attData := doReq("POST", fmt.Sprintf("/api/v3/threads/%d/attachments", threadID), map[string]any{
 		"name":         "pixel.png",
 		"content_type": "image/png",
@@ -399,7 +387,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("attachment thumbnail = %d ct=%s", resp.StatusCode, resp.Header.Get("Content-Type"))
 	}
 
-	// 7. Gateways: create, extend, rearm.
 	resp, gwData := doReq("POST", fmt.Sprintf("/api/v3/threads/%d/gateways", threadID), map[string]any{
 		"name":       "External Guest",
 		"duration_h": 12,
@@ -424,7 +411,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("rearm gateway = %d %v", resp.StatusCode, rearmData)
 	}
 
-	// 8. Passkeys: options, full ES256 registration, rename, login options + verify, withdraw.
 	resp, pkOpts := doReq("POST", "/api/v3/ui/passkeys/options", map[string]any{
 		"code":  adminCode,
 		"label": "Test Key",
@@ -436,7 +422,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 	optsMap := pkOpts["options"].(map[string]any)
 	challengeB64 := optsMap["challenge"].(string)
 
-	// Synthesize a real ES256 WebAuthn registration response.
 	privKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("generate P256 key: %v", err)
@@ -448,9 +433,9 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 	rpHash := sha256.Sum256([]byte("localhost"))
 	var regAuthData bytes.Buffer
 	regAuthData.Write(rpHash[:])
-	regAuthData.WriteByte(0x45) // UP | UV | AT
+	regAuthData.WriteByte(0x45)
 	_ = binary.Write(&regAuthData, binary.BigEndian, uint32(1))
-	regAuthData.Write(make([]byte, 16)) // AAGUID
+	regAuthData.Write(make([]byte, 16))
 	_ = binary.Write(&regAuthData, binary.BigEndian, uint16(len(credIDBytes)))
 	regAuthData.Write(credIDBytes)
 	regAuthData.Write(coseKey)
@@ -479,7 +464,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 	}
 	factorID := int64(regResp["id"].(float64))
 
-	// Passkey login flow (public).
 	resp, loginOpts := doReq("POST", "/api/v3/ui/login/passkey/options", nil, "", nil)
 	if resp.StatusCode != http.StatusOK || loginOpts["ceremony"] == "" {
 		t.Fatalf("login/passkey/options = %d %v", resp.StatusCode, loginOpts)
@@ -489,7 +473,7 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 
 	var assertAuthData bytes.Buffer
 	assertAuthData.Write(rpHash[:])
-	assertAuthData.WriteByte(0x05) // UP | UV
+	assertAuthData.WriteByte(0x05)
 	_ = binary.Write(&assertAuthData, binary.BigEndian, uint32(2))
 	assertClientData, _ := json.Marshal(map[string]any{
 		"type":      "webauthn.get",
@@ -521,7 +505,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("login/passkey/verify = %d %v", resp.StatusCode, loginVerify)
 	}
 
-	// Rename & withdraw passkey.
 	resp, data = doReq("PATCH", fmt.Sprintf("/api/v3/ui/passkeys/%d", factorID), map[string]any{
 		"label": "Hardware Key",
 	}, cookie, nil)
@@ -535,7 +518,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		t.Fatalf("withdraw passkey = %d %v", resp.StatusCode, data)
 	}
 
-	// 8b. Live presence, activity, capabilities, push deliverer badge, human handle, and session spawn parity.
 	{
 		var (
 			workerMachineID int64
@@ -556,7 +538,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		}
 		machHdr := map[string]string{"X-Odea-Token": rawMachTok}
 
-		// Declare a live session on worker-host.
 		resp, decl := doReq("POST", "/api/v3/sessions", map[string]any{
 			"name":        "peer-codex",
 			"agent_type":  "codex",
@@ -573,7 +554,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		liveSessID := int64(decl["session_id"].(float64))
 		liveSessCode := decl["code"].(string)
 
-		// Add the live session to a thread alongside the human operator.
 		resp, liveTh := doReq("POST", "/api/v3/ui/threads", map[string]any{
 			"subject":      "Live Presence Thread",
 			"participants": []string{"peer-codex@worker-host#" + liveSessCode},
@@ -583,7 +563,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		}
 		liveThreadID := int64(liveTh["id"].(float64))
 
-		// Claim connector delivery, push capabilities/metrics, push working activity, and set presence.
 		resp, claim := doReq("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", liveSessID), map[string]any{
 			"deliverer": "connector",
 		}, "", machHdr)
@@ -646,7 +625,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("patch session presence = %d %v", resp.StatusCode, patchResp)
 		}
 
-		// Verify GET /api/v3/activity exposes real working state, tokens, and last_hour.
 		resp, actView := doReq("GET", "/api/v3/activity", nil, cookie, nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("get /api/v3/activity = %d %v", resp.StatusCode, actView)
@@ -672,7 +650,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("did not find live session %d in GET /api/v3/activity: %v", liveSessID, actView)
 		}
 
-		// Verify GET /api/v3/connector/sessions exposes session_key, agent_type, deliverer, and machine.
 		resp, connSessions := doReq("GET", "/api/v3/connector/sessions", nil, "", machHdr)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("get /api/v3/connector/sessions = %d %v", resp.StatusCode, connSessions)
@@ -697,8 +674,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("did not find live session %d in /api/v3/connector/sessions: %v", liveSessID, connSessions)
 		}
 
-		// Subsequent PUT /api/v3/connector/sessions/metrics without context_max must resolve catalog window
-		// and preserve activity_state/detail and tokens pushed by PUT /api/v3/connector/activity.
 		resp, met2 := doReq("PUT", "/api/v3/connector/sessions/metrics", map[string]any{
 			"sessions": []map[string]any{{
 				"session_id": liveSessID,
@@ -738,7 +713,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("did not find live session %d in /api/v3/activity after metrics update", liveSessID)
 		}
 
-		// Verify GET /api/v3/ui/sessions exposes resolved context_max, percent, and context_max_source.
 		resp, sessListView := doReq("GET", "/api/v3/ui/sessions", nil, cookie, nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("get /api/v3/ui/sessions = %d %v", resp.StatusCode, sessListView)
@@ -758,7 +732,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("did not find live session %d in /api/v3/ui/sessions", liveSessID)
 		}
 
-		// Restore model to codex-5 for downstream thread assertions.
 		resp, _ = doReq("PUT", "/api/v3/connector/sessions/metrics", map[string]any{
 			"sessions": []map[string]any{{
 				"session_id": liveSessID,
@@ -777,7 +750,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("restore connector metrics = %d", resp.StatusCode)
 		}
 
-		// Verify GET /api/v3/ui/recent activity_rev reflects live working state.
 		resp, recView := doReq("GET", "/api/v3/ui/recent", nil, cookie, nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("get /api/v3/ui/recent = %d %v", resp.StatusCode, recView)
@@ -788,7 +760,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("expected activity_rev %q to contain %q", actRev, wantFragment)
 		}
 
-		// Verify GET /api/v3/ui/threads/{id} shows live presence, capabilities, no deliverer warning, and operator@odea.
 		resp, thView := doReq("GET", fmt.Sprintf("/api/v3/ui/threads/%d", liveThreadID), nil, cookie, nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("get /api/v3/ui/threads/%d = %d %v", liveThreadID, resp.StatusCode, thView)
@@ -824,7 +795,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("expected both session and human participants in thread detail: %v", thView["participants"])
 		}
 
-		// Verify GET /api/v3/ui/overview shows working session without warning and operator@odea human handle.
 		resp, ovView := doReq("GET", "/api/v3/ui/overview?window_h=3", nil, cookie, nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("get /api/v3/ui/overview = %d %v", resp.StatusCode, ovView)
@@ -850,7 +820,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			}
 		}
 
-		// Verify POST /api/v3/sessions/spawn populates repository/folder/reasoning/isolation and returns thread_id in action & top-level.
 		resp, spawnResp := doReq("POST", "/api/v3/sessions/spawn", map[string]any{
 			"machine":    "worker-host",
 			"tool":       "claude-code",
@@ -881,7 +850,6 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		_ = ownerUserID
 	}
 
-	// 9. Logout revocation: POST /api/v3/ui/logout then verify cookie is rejected with 401.
 	resp, data = doReq("POST", "/api/v3/ui/logout", nil, cookie, nil)
 	if resp.StatusCode != http.StatusOK || data["ok"] != true {
 		t.Fatalf("logout = %d %v", resp.StatusCode, data)
@@ -918,21 +886,19 @@ func encodeTestES256COSEKey(pub *ecdsa.PublicKey) []byte {
 	y := make([]byte, 32)
 	pub.X.FillBytes(x)
 	pub.Y.FillBytes(y)
-	// CBOR map of 5 entries: {1: 2, 3: -7, -1: 1, -2: x, -3: y}
 	var buf bytes.Buffer
 	buf.WriteByte(0xa5)
-	buf.Write([]byte{0x01, 0x02}) // 1: 2 (EC2)
-	buf.Write([]byte{0x03, 0x26}) // 3: -7 (ES256)
-	buf.Write([]byte{0x20, 0x01}) // -1: 1 (P-256)
-	buf.WriteByte(0x21)           // -2: x
+	buf.Write([]byte{0x01, 0x02})
+	buf.Write([]byte{0x03, 0x26})
+	buf.Write([]byte{0x20, 0x01})
+	buf.WriteByte(0x21)
 	buf.Write(cborBytes(x))
-	buf.WriteByte(0x22) // -3: y
+	buf.WriteByte(0x22)
 	buf.Write(cborBytes(y))
 	return buf.Bytes()
 }
 
 func encodeTestAttestationObject(authData []byte) []byte {
-	// CBOR map of 2 entries: {"fmt": "none", "authData": authData}
 	var buf bytes.Buffer
 	buf.WriteByte(0xa2)
 	buf.Write(cborText("fmt"))

@@ -16,7 +16,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// cleanupStack runs the registered cleanups in reverse order of registration.
 type cleanupStack []func()
 
 func (c *cleanupStack) add(fn func()) {
@@ -29,7 +28,6 @@ func (c *cleanupStack) runAll() {
 	}
 }
 
-// logStartup records the effective startup configuration.
 func logStartup(logger *slog.Logger, cfg config, buildVersion, buildCommit string) {
 	logger.Info("starting odea-server",
 		slog.String("mode", string(cfg.Mode)),
@@ -40,8 +38,6 @@ func logStartup(logger *slog.Logger, cfg config, buildVersion, buildCommit strin
 	)
 }
 
-// loadInstanceCatalogAndModels loads the instance's own catalog and model grid
-// files and logs the outcome.
 func loadInstanceCatalogAndModels(logger *slog.Logger, modelsDir string) {
 	if modelsDir == "" {
 		return
@@ -56,9 +52,6 @@ func loadInstanceCatalogAndModels(logger *slog.Logger, modelsDir string) {
 	}
 }
 
-// run starts the configured server components and blocks until ctx is cancelled
-// or a component fails. If ln is non-nil, it is used instead of binding
-// cfg.ListenAddr (useful for tests).
 func run(ctx context.Context, cfg config, clk ports.Clock, logger *slog.Logger, ln net.Listener) error {
 	if cfg.Profile == "" {
 		cfg.Profile = profileSolo
@@ -112,8 +105,6 @@ func run(ctx context.Context, cfg config, clk ports.Clock, logger *slog.Logger, 
 	return nil
 }
 
-// startHTTPServer binds the listener, serves handler on it and arranges its
-// graceful shutdown when runCtx ends.
 func startHTTPServer(runCtx context.Context, cancelFn context.CancelFunc, cfg config, logger *slog.Logger, ln net.Listener, handler http.Handler, wg *sync.WaitGroup, errCh chan error) error {
 	listener := ln
 	if listener == nil {
@@ -156,8 +147,6 @@ func startHTTPServer(runCtx context.Context, cancelFn context.CancelFunc, cfg co
 	return nil
 }
 
-// startWorkerLoop runs the background worker until runCtx ends; without a
-// worker service (no database) it only waits for the shutdown.
 func startWorkerLoop(runCtx context.Context, logger *slog.Logger, workerSvc *workerapp.Service, wg *sync.WaitGroup) {
 	wg.Add(1)
 	go func() {

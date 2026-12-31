@@ -101,7 +101,6 @@ func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
 	sessionSeenAbandID = seedSession("ab002")
 
 	var doneHandoffID, unseenAbandID, seenAbandID int64
-	// 1. Completed handoff (state='done', seen_at IS NULL) -> MUST be excluded.
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,
@@ -112,7 +111,6 @@ func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
 		t.Fatalf("seed done handoff: %v", err)
 	}
 
-	// 2. Unseen abandoned handoff (state='abandoned', abandoned_at IS NOT NULL, seen_at IS NULL) -> MUST be included.
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,
@@ -123,7 +121,6 @@ func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
 		t.Fatalf("seed unseen abandoned handoff: %v", err)
 	}
 
-	// 3. Seen abandoned handoff (state='abandoned', abandoned_at IS NOT NULL, seen_at IS NOT NULL) -> MUST be excluded.
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,

@@ -121,8 +121,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		UI:         uiSvc,
 	})
 
-	// Seed two accounts (userA, userB) sharing a team so we can test both
-	// same-account collaborative editing and cross-account refusal.
 	var userAID, userBID, orgID, teamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, created_at)
@@ -271,7 +269,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		t.Fatalf("decode sample png: %v", err)
 	}
 
-	// 1. Draft -> 4 add file (0 thread pills) -> ready (1 thread pill) + empty_round check.
 	t.Run("DraftToReadyAndWithdraw", func(t *testing.T) {
 		beforeMsgs := countThreadMessages()
 
@@ -287,13 +284,11 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("unexpected draft deck state/round: %v", body)
 		}
 
-		// Empty draft cannot be marked ready -> 422 empty_round.
 		code, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/ready", threadID, deckID), nil, hdrA1)
 		if code != http.StatusUnprocessableEntity || body["error"] != string(apiv3.CodeEmptyRound) {
 			t.Fatalf("ready on empty draft: status=%d body=%v, want 422 %s", code, body, apiv3.CodeEmptyRound)
 		}
 
-		// Add 4 files while draft -> 0 thread pills!
 		for i := 1; i <= 4; i++ {
 			req := httptest.NewRequest(
 				http.MethodPost,
@@ -319,7 +314,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("expected 0 thread messages while draft, got %d new messages", got-beforeMsgs)
 		}
 
-		// Mark ready -> exactly 1 system pill in thread!
 		code, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/ready", threadID, deckID), nil, hdrA1)
 		if code != http.StatusOK {
 			t.Fatalf("mark ready: status=%d body=%v", code, body)
@@ -343,7 +337,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("unexpected ready event_data: event=%s data=%v", ev, evData)
 		}
 
-		// Withdraw before human opens -> succeeds (back to draft).
 		code, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/ready", threadID, deckID), map[string]any{
 			"withdraw": true,
 		}, hdrA1)
@@ -355,7 +348,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("expected state=draft after withdraw, got %v", deckObj["state"])
 		}
 
-		// Mark ready again, then human opens the deck -> withdraw blocked with 409 review_started!
 		code, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/ready", threadID, deckID), nil, hdrA1)
 		if code != http.StatusOK {
 			t.Fatalf("re-ready status=%d", code)
@@ -376,7 +368,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		}
 	})
 
-	// 2. Rounds, block_decided, stale_version details, reply_to remarks, GET ?round=N.
 	t.Run("RoundsBlockDecidedAndStaleVersion", func(t *testing.T) {
 		code, deckBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadID), map[string]any{
 			"title": "Round Lifecycle Doc",
@@ -397,13 +388,11 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		}
 		blockID := int64(blkBody["id"].(float64))
 
-		// Mark ready.
 		code, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/ready", threadID, deckID), nil, hdrA1)
 		if code != http.StatusOK {
 			t.Fatalf("mark ready: status=%d", code)
 		}
 
-		// Operator gives verdict to_redo on block.
 		code, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/status", threadID, blockID), map[string]any{
 			"status":  "to_redo",
 			"version": 1,
@@ -412,7 +401,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("set verdict: status=%d", code)
 		}
 
-		// Stale version on PATCH includes current_version, current_by, current_at.
 		code, staleBody := doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadID, blockID), map[string]any{
 			"version": 1,
 			"content": "Stale attempt",
@@ -425,8 +413,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("stale_version missing expected details: %v", staleBody)
 		}
 
-		// Editing decided block while deck is still ready -> allowed in place, resets status to to_review,
-		// and exposes previous_verdict + previous_content.
 		code, decidedBody := doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadID, blockID), map[string]any{
 			"version": 2,
 			"content": "In-place update during round 1",
@@ -438,7 +424,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("decided block in-place edit missing previous_verdict=to_redo: %v", decidedBody)
 		}
 
-		// Remark + reply_to in round 1.
 		code, rem1Body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/remarks", threadID, blockID), map[string]any{
 			"body": "Initial remark",
 		}, hdrA1)
@@ -458,7 +443,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("expected reply_to=%d, got %v", rem1ID, rem2Body["remark"])
 		}
 
-		// Operator sends feedback -> state becomes reviewed.
 		code, fbBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/feedback", threadID, deckID), map[string]any{
 			"action": "send",
 		}, uiHdr)
@@ -466,7 +450,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("send feedback: status=%d body=%v", code, fbBody)
 		}
 
-		// Editing block after review opens Round 2 in draft and resets status to to_review.
 		code, editBody := doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadID, blockID), map[string]any{
 			"version": 3,
 			"content": "Round 2 revised content",
@@ -478,7 +461,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("expected status reset to to_review, got %v", editBody["status"])
 		}
 
-		// Add a second block in Round 2 (stays in draft, round=2).
 		code, blk2Body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckID), map[string]any{
 			"type":    "text",
 			"content": "Round 2 new block",
@@ -487,7 +469,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("add round 2 block: status=%d body=%v", code, blk2Body)
 		}
 
-		// GET ?round=1 returns only Round 1 block with its Round 1 content & verdict.
 		code, r1Deck := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d?round=1", threadID, deckID), nil, hdrA1)
 		if code != http.StatusOK {
 			t.Fatalf("GET round 1: status=%d body=%v", code, r1Deck)
@@ -504,7 +485,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("expected 2 rounds in summary, got %d", len(roundsList))
 		}
 
-		// GET current round (round 2) returns both blocks and state=draft.
 		code, r2Deck := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d", threadID, deckID), nil, hdrA1)
 		if code != http.StatusOK {
 			t.Fatalf("GET round 2: status=%d body=%v", code, r2Deck)
@@ -517,7 +497,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		}
 	})
 
-	// 3. D4 Permissions: same-account agent edits OK, cross-account agent gets 403 not_same_account.
 	t.Run("D4SameAccountVsCrossAccount", func(t *testing.T) {
 		code, deckBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadID), map[string]any{
 			"title": "Team Collab Deck",
@@ -528,7 +507,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		}
 		deckID := int64(deckBody["id"].(float64))
 
-		// Same-account agentA2 can add and edit blocks.
 		code, blkBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckID), map[string]any{
 			"type":    "text",
 			"content": "Written by beta",
@@ -538,7 +516,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		}
 		blockID := int64(blkBody["id"].(float64))
 
-		// Cross-account agentB gets 403 not_same_account on add block, edit block, ready.
 		code, errBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckID), map[string]any{
 			"type":    "text",
 			"content": "Cross-account hijack",
@@ -560,7 +537,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("cross-account ready: status=%d body=%v, want 403 %s", code, errBody, apiv3.CodeNotSameAccount)
 		}
 
-		// Cross-account agentB CAN still leave a remark.
 		code, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/remarks", threadID, blockID), map[string]any{
 			"body": "Constructive feedback from partner account",
 		}, hdrB)
@@ -569,7 +545,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		}
 	})
 
-	// 4. Files on Messages: carrier=false + POST /messages files:[a,b] + 422 file_not_attachable.
 	t.Run("FilesOnMessagesAndValidation", func(t *testing.T) {
 		beforeMsgs := countThreadMessages()
 
@@ -604,7 +579,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("expected 0 carrier messages, got %d new messages", got-beforeMsgs)
 		}
 
-		// Post message with empty text + files:[att1, att2] -> 1 message, 0 carrier!
 		code, msgBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
 			"content": "",
 			"files":   []int64{att1, att2},
@@ -617,7 +591,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		}
 		msgID := int64(msgBody["message"].(map[string]any)["id"].(float64))
 
-		// GET /messages returns files array & carrier: false.
 		code, listBody := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), nil, hdrA1)
 		if code != http.StatusOK {
 			t.Fatalf("GET messages: status=%d body=%v", code, listBody)
@@ -640,7 +613,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("posted message %d not found in GET /messages", msgID)
 		}
 
-		// Re-attaching already-carried attachment -> 422 file_not_attachable.
 		code, errBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
 			"content": "reuse attempt",
 			"files":   []int64{att1},
@@ -649,7 +621,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("re-attach file: status=%d body=%v, want 422 %s", code, errBody, apiv3.CodeFileNotAttachable)
 		}
 
-		// Another agent catches up, then tries to attach att3 uploaded by agentA1 -> 422 file_not_attachable.
 		att3 := uploadNoCarrier("c.png", hdrA1)
 		doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), nil, hdrA2)
 		code, errBody = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
@@ -661,7 +632,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		}
 	})
 
-	// 5. Choices validation (422 invalid_choices) and agents audience forced ready.
 	t.Run("InvalidChoicesAndAgentsAudience", func(t *testing.T) {
 		badCases := []struct {
 			name    string
@@ -702,7 +672,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			}
 		}
 
-		// audience=agents with state=draft must be forced to state=ready.
 		code, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadID), map[string]any{
 			"title":    "Agent Note",
 			"audience": "agents",
@@ -719,7 +688,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		}
 	})
 
-	// 6. Alias telemetry header X-Odea-Alias and unattached attachment sweeper.
 	t.Run("AliasTelemetryAndAttachmentSweeper", func(t *testing.T) {
 		logBuf.Reset()
 		hdrWithAlias := map[string]string{
@@ -736,7 +704,6 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("expected alias telemetry log, got: %s", logged)
 		}
 
-		// Seed an unattached carrier=false attachment older than 24h and verify sweeper archives it.
 		var orphanAttID int64
 		oldTime := clk.Now().UTC().Add(-25 * time.Hour)
 		if err := pool.QueryRow(ctx, `

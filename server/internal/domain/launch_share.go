@@ -6,19 +6,12 @@ import (
 	"time"
 )
 
-// How launches are shared between subscriptions: the one with the most credit to spend
-// before its reset (highest pace) is picked.
-
-// NearlyFull is the filling from which a subscription comes after the others, whatever
-// its pace.
 const NearlyFull = 90.0
 
 // minPaceTimeLeft is the floor on remaining time before a reset so pace stays finite
 // in the last hour of a window.
 const minPaceTimeLeft = time.Hour
 
-// ProviderLastLaunch is the date of the last launch on one subscription (or
-// provider when AccountID is 0) and model, read from the launches already recorded.
 type ProviderLastLaunch struct {
 	Provider  string
 	AccountID int64
@@ -26,8 +19,6 @@ type ProviderLastLaunch struct {
 	At        time.Time
 }
 
-// LastLaunchByProvider maps each subscription and independent quota to the date
-// of its last launch, breaking ties between equal candidates (#2740).
 func LastLaunchByProvider(launches []ProviderLastLaunch) map[string]time.Time {
 	out := make(map[string]time.Time, len(launches))
 	record := func(key string, at time.Time) {
@@ -54,8 +45,7 @@ func LastLaunchByProvider(launches []ProviderLastLaunch) map[string]time.Time {
 	return out
 }
 
-// Filling is how full an account is: its fullest window that was not reset since it was
-// read. A reading holds until then, however old. The second result is false without one.
+// A reading holds until the window resets, however old it is.
 func (a QuotaAccount) Filling() (float64, bool) {
 	best, known := 0.0, false
 	keep := func(f float64) {
@@ -90,8 +80,6 @@ func (a QuotaAccount) FillingFor(applicable []string) (float64, bool) {
 	return best, known
 }
 
-// windowPaceRank orders quota windows from shortest to longest so a subscription's
-// pace comes from its longest applicable window (month/cycle > week > day > 5h).
 func windowPaceRank(name string) int {
 	switch strings.ToLower(name) {
 	case "cycle", "month", "credit_month", "credit":
@@ -122,8 +110,6 @@ func QuotaWindowStart(window string, resetsAt *time.Time) *time.Time {
 	return &start
 }
 
-// windowLength returns the duration of a quota window ending at resetsAt, or 0 when
-// the window name has no known length or needs resetsAt.
 func windowLength(name string, resetsAt *time.Time) time.Duration {
 	switch strings.ToLower(name) {
 	case "5h":
@@ -142,8 +128,6 @@ func windowLength(name string, resetsAt *time.Time) time.Duration {
 	}
 }
 
-// calendarMonthLength is the duration between resetsAt and the same day of the previous
-// month (clamped to the previous month's last day when shorter).
 func calendarMonthLength(resetsAt time.Time) time.Duration {
 	y, m, d := resetsAt.Date()
 	pm := m - 1
@@ -160,9 +144,6 @@ func calendarMonthLength(resetsAt time.Time) time.Duration {
 	return resetsAt.Sub(prev)
 }
 
-// windowPace computes how much credit a single valid window has left to spend relative
-// to the fraction of its window still ahead: 1 is on pace, >1 has credit to spend
-// before reset, <1 is going too fast.
 func windowPace(name string, used float64, startsAt, resetsAt *time.Time, now time.Time) float64 {
 	left := (100.0 - math.Min(used, 100.0)) / 100.0
 	if left < 0 {
@@ -185,9 +166,7 @@ func windowPace(name string, used float64, startsAt, resetsAt *time.Time, now ti
 	return left / timeLeft
 }
 
-// longestWindowPace returns the pace of the longest valid window in a (the smallest
-// pace if several valid windows share the same longest length), together with that
-// window's rank.
+// When several valid windows share the longest length, the smallest pace is kept.
 func (a QuotaAccount) longestWindowPace() (pace float64, rank int, known bool) {
 	keep := func(p float64, r int) {
 		if !known || r > rank || (r == rank && p < pace) {
@@ -212,8 +191,6 @@ func (a QuotaAccount) longestWindowPace() (pace float64, rank int, known bool) {
 	return pace, rank, known
 }
 
-// Pace is the pace of an account's longest valid window. The second result is false
-// without a valid reading.
 func (a QuotaAccount) Pace() (float64, bool) {
 	p, _, ok := a.longestWindowPace()
 	return p, ok
@@ -260,7 +237,6 @@ func placedTier(tier int, paidPerUse, creditLost bool) int {
 	return tier + tierPaidPerUseRoom - tierRoom
 }
 
-// Compare is negative when p is picked before o.
 func (p LaunchPlace) Compare(o LaunchPlace) int {
 	switch {
 	case p.tier != o.tier:
@@ -313,7 +289,6 @@ func (a Arbiter) flagOfSubscription(flags map[string]bool, m AvailableModel) boo
 	return m.ToolAccountID == 0 && flags[canonicalProvider(m.Account)]
 }
 
-// fillingOfModel is nil without a reading.
 func (a Arbiter) fillingOfModel(m AvailableModel, accounts map[string]QuotaAccount) *float64 {
 	acc, ok := a.quotaAccountOf(m, accounts)
 	if !ok {
@@ -326,7 +301,6 @@ func (a Arbiter) fillingOfModel(m AvailableModel, accounts map[string]QuotaAccou
 	return &f
 }
 
-// paceOfModel is nil without a reading.
 func (a Arbiter) paceOfModel(m AvailableModel, accounts map[string]QuotaAccount) *float64 {
 	acc, ok := a.quotaAccountOf(m, accounts)
 	if !ok {

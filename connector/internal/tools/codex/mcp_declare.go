@@ -11,10 +11,8 @@ import (
 
 const systemFolder = "/etc/codex"
 
-// MCPModes: contract.MCPDeclarer. Odea does not pass `.mcp.json` to Codex. The
-// `[mcp_servers]` of the user and machine files are read by checkGlobalMCP;
-// servers brought by plugins, the account or macOS managed preferences are not
-// in those files.
+// Odea does not pass `.mcp.json` to Codex: checkGlobalMCP reads the `[mcp_servers]` of the user and machine files only.
+// Servers from plugins, the account or macOS managed preferences are not in those files.
 func (*Codex) MCPModes() (apiv3.ProjectMCPMode, apiv3.GlobalMCPScope) {
 	return apiv3.ProjectMCPUnsupported, apiv3.GlobalMCPAuditable
 }

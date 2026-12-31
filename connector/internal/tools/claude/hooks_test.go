@@ -18,9 +18,6 @@ func load(t *testing.T, s string) *hooks.Object {
 	return o
 }
 
-// A settings.json with other hooks (another startup hook, another matcher) and
-// other settings, and an old hook shim hook to set again (moved from
-// `installation`).
 const settingsSentinel = `{
   "cleanupPeriodDays": 7,
   "hooks": {
@@ -76,16 +73,13 @@ func TestClaudeMergeRoundTrip(t *testing.T) {
 	if r.Keys()[0] != "cleanupPeriodDays" || model != "opus" || len(ptu) != 2 {
 		t.Fatal("les autres réglages doivent rester tels quels")
 	}
-	// The former PreCompact hook goes away.
 	if _, has := ev.Get("PreCompact"); has {
 		t.Fatalf("PreCompact : %s", ev.Dumps(-1))
 	}
-	// Idempotent: a second pass changes nothing.
 	after := r.Dumps(2)
 	if err := hooks.Merge(ev, ClaudeHooks(bin), claudeEntry); err != nil || r.Dumps(2) != after {
 		t.Fatal("seconde passe : rien ne doit changer")
 	}
-	// Removal: only our hooks go, the others stay.
 	if err := hooks.Merge(ev, nil, claudeEntry); err != nil {
 		t.Fatal(err)
 	}

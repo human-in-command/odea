@@ -81,7 +81,6 @@ type ActionResultInput struct {
 	// Result is free by nature: each action type and connector version reports its own keys.
 	Result map[string]json.RawMessage
 	Detail string
-	Error  string
 
 	ReasonCode string
 }

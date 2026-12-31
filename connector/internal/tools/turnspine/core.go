@@ -1,11 +1,6 @@
 package turnspine
 
-// Core: the agent core of a turn-based adapter, EMBEDDED by each adapter's
-// Agent (pi, dsh). It holds the shared fields — lock, maps, number, machine,
-// configuration, folders, declare / trust / checked / onPlan, the queue
-// registry, the turn reporter, the launch plumbing, the journal — and
-// implements the Spine and queue hooks over them. What differs per tool
-// stays as the four hook fields.
+// Shared by every turn-based adapter through embedding; what differs per tool stays in the four hook fields.
 
 import (
 	"fmt"
@@ -36,7 +31,7 @@ type Core[C BaseConv] struct {
 	TurnsFolder string
 	FileState   string
 	FollowStep  time.Duration
-	Discarded   []string // env prefixes dropped from every turn
+	Discarded   []string
 
 	Declare      func(contract.Signal) (contract.Declared, error)
 	SessionProof func(tool, key string, sid int64) string
@@ -62,23 +57,18 @@ type Core[C BaseConv] struct {
 	Scopes     machine.Scopes
 	Wrap       func(argv []string, env *[]string) []string
 
-	// The tool's own hooks (the only ones that differ).
 	NewConv      func(job, root string, l contract.Launch, model, thinking string) C
 	CollectFacts func(c C, output, errs string) Facts
 	Resumable    func(c C) bool
 	PrepareTurn  func(key string, batch []Entry) (TurnPrep[C], int, bool)
 
-	// Declared options, nil by default: a watcher on a started turn (the
-	// watcher itself lives in the adapter), a retry of a transient first
-	// turn (a cold endpoint warming up), a custom quota window for the
-	// report, and the clock's wait (tests replace it).
 	Watch       func(c C, ev *Persisted)
-	Settling    func(c C, ev *Persisted) // told which persisted turn a readopted fold is about to count (no lock held)
+	Settling    func(c C, ev *Persisted)
 	FirstRetry  func(c C, output, errs string, attempt int, startedAt time.Time) time.Duration
 	QuotaReport func(c C, f Facts) (provider, window string, resumed time.Time, detail string, ok bool)
 	Sleep       func(time.Duration)
-	AfterFirst  func(c C) // once the first turn is folded in (no lock held)
-	AfterTurn   func(c C) // after every turn is folded in (no lock held)
+	AfterFirst  func(c C)
+	AfterTurn   func(c C)
 }
 
 func NewCore[C BaseConv](tool string, m contract.Machine, conf *config.ToolConfig, journal func(string)) Core[C] {
@@ -164,9 +154,7 @@ func (c *Core[C]) SpineRestartDelivery(key string) {
 	}
 }
 
-// SpineAfterFirst: the end-of-first-turn hook — no lock held (it may touch
-// files). The first-done signal is bookkeeping, not a hook: the call sites run
-// it under the lock, then unlock, then call this.
+// No lock held: the hook may touch files. The first-done signal runs under the lock, before this call.
 func (c *Core[C]) SpineAfterFirst(cv C) {
 	if c.AfterFirst != nil {
 		c.AfterFirst(cv)
@@ -179,8 +167,6 @@ func (c *Core[C]) SpineAfterTurn(cv C) {
 	}
 }
 
-// SpineSettling: the adapter's bookkeeping before a persisted turn is folded in,
-// when it declared one.
 func (c *Core[C]) SpineSettling(cv C, ev *Persisted) {
 	c.Mu.Lock()
 	f := c.Settling

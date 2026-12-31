@@ -13,9 +13,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The history of the Network view (GET /api/v3/ui/message-history): when each message was
-// written, in which thread, by which session and received by which, so a screen can replay
-// the period. It carries no content and no title.
+// The Network view's history: when each message was written, where, by which session, received
+// by which; no content, no title.
 
 const (
 	messageHistoryMaxHours = 24
@@ -126,7 +125,6 @@ func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request)
 	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
-// historyUntil reads the optional until parameter: the end of the period, now by default.
 func (h *Handler) historyUntil(r *http.Request) (time.Time, error) {
 	raw := r.URL.Query().Get("until")
 	if raw == "" {
@@ -146,7 +144,6 @@ func (h *Handler) historyUntil(r *http.Request) (time.Time, error) {
 
 func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, windowH int, until time.Time, contextMode string, unread *uiapp.UnreadParts) (MessageHistoryResponse, error) {
 	since := until.Add(-time.Duration(windowH) * time.Hour)
-	// One row past the limit tells whether the period holds more.
 	messages, err := h.deps.UI.ListMessageHistory(ctx, actor.UserID, since, until, messageHistoryLimit+1)
 	if err != nil {
 		return MessageHistoryResponse{}, err
@@ -156,7 +153,6 @@ func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, w
 		return MessageHistoryResponse{}, err
 	}
 	truncated := len(messages) > messageHistoryLimit || len(spans) > messageHistorySpans
-	// Taken before the context filter, which may drop every message of the slice.
 	var nextUntil *string
 	if len(messages) > messageHistoryLimit {
 		messages = messages[:messageHistoryLimit]
@@ -172,8 +168,6 @@ func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, w
 	return out, nil
 }
 
-// buildHistoryContext reads the context of the period. The grid starts on a whole step, so
-// that slices of the period share it.
 func (h *Handler) buildHistoryContext(ctx context.Context, userID int64, since, until time.Time, contextMode string, unread *uiapp.UnreadParts) (*historyContext, error) {
 	from := since.Truncate(messageHistoryStep)
 	points, err := h.deps.UI.ListContextPoints(ctx, userID, from, until, messageHistoryStep)
@@ -194,7 +188,6 @@ func (h *Handler) buildHistoryContext(ctx context.Context, userID int64, since, 
 	return historyContextOf(from, points), nil
 }
 
-// historyContextOf groups the points, ordered by session then step, by session.
 func historyContextOf(from time.Time, points []uiports.UIContextPointRow) *historyContext {
 	out := &historyContext{
 		Since:    from.Format(time.RFC3339),
@@ -211,9 +204,7 @@ func historyContextOf(from time.Time, points []uiports.UIContextPointRow) *histo
 	return out
 }
 
-// filterHistoryByContext drops the messages and threads of the other context. The
-// contexts' unread parts are named: a thread that could not be read leaves with its
-// messages, and the answer says so.
+// A thread that could not be read leaves with its messages, and the answer says so.
 func (h *Handler) filterHistoryByContext(ctx context.Context, userID int64, messages []uiports.UIHistoryMessageRow, spans []uiports.UIThreadSpanRow, mode string, unread *uiapp.UnreadParts) ([]uiports.UIHistoryMessageRow, []uiports.UIThreadSpanRow) {
 	ids := make([]int64, 0, len(spans))
 	for _, s := range spans {

@@ -5,16 +5,15 @@ import (
 	"testing"
 )
 
-// Requesty is a free-tier account only: a `requesty/…` identifier must be on
-// the zero-cost whitelist, at spawn and in the catalog, whatever a model's
-// name or announced cost says. A `:free` form is not whitelisted.
+// Requesty is a free-tier account: a `requesty/…` identifier must be on the
+// zero-cost whitelist, whatever its name or announced cost says. A `:free` form
+// is not whitelisted.
 func TestModelAllowedRequestyWhitelistOnly(t *testing.T) {
 	for _, ok := range []string{
 		"requesty/google/gemma-4-31b-it",
 		"requesty/nvidia/nemotron-3-ultra-550b-a55b",
 		"requesty/nvidia/nemotron-3.5-lightning-30b-a3b",
 		"requesty/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-		// The other providers' rules are unchanged.
 		"kilo/z-ai/glm-5.3:free",
 		KiloFreeRouter,
 		"openrouter/google/gemma-4-31b-it:free",
@@ -40,11 +39,8 @@ func TestModelAllowedRequestyWhitelistOnly(t *testing.T) {
 	}
 }
 
-// The Requesty catalog as `opencode models requesty --verbose` measures it:
-// whitelisted models at zero cost, anomalies on both sides (a whitelisted
-// name at a paid cost, a non-whitelisted name at zero cost, a `:free` form
-// of a whitelisted model). Only zero-cost whitelisted models able to call
-// tools are offered.
+// Fixture: `opencode models requesty --verbose` as measured, anomalies included (a
+// whitelisted name at a paid cost, a `:free` form of a whitelisted model).
 const requestyVerbose = `requesty/google/gemma-4-31b-it
 {
   "id": "google/gemma-4-31b-it",
@@ -117,9 +113,6 @@ func TestVerboseModelsForRequestyWhitelistOnly(t *testing.T) {
 	if l[1].Default || l[2].Default {
 		t.Fatalf("only the first model is the default: %+v", l)
 	}
-	// No whitelisted Requesty model slips in through another provider's
-	// reading either: the same listing under Kilo or OpenRouter offers
-	// nothing.
 	for _, provider := range []string{KiloProvider, FreeProvider} {
 		if l, err := VerboseModelsFor(provider, requestyVerbose, true); err != nil || len(l) != 0 {
 			t.Fatalf("%s reading of the requesty listing = (%+v, %v), want none", provider, l, err)

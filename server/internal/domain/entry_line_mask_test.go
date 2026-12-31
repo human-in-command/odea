@@ -1,11 +1,5 @@
 package domain
 
-// An entry or departure line names the agent it brings in or takes out, and the
-// role is resolved when the line is read (#943): a reader who may read the agent
-// reads its role, as in the participant list; every other reader reads that same
-// role, or the public name when the session never named itself. The handle and
-// the folder name never reach a reader who may not read them.
-
 import (
 	"strings"
 	"testing"
@@ -43,8 +37,7 @@ func TestEntryLineHandleIsFoundAndMasked(t *testing.T) {
 }
 
 func TestEntryLineReadsTheRoleForItsOwnerOnly(t *testing.T) {
-	// The reader who owns the agent reads the handle with its role; another owner
-	// reads the public name — a role is free text, and #877 keeps it away too.
+	// Another owner reads the public name: a role is free text, and #877 keeps it away from other owners too.
 	content := "api-claude@workstation came on its own: the picture in msg 42."
 
 	own := SanitizeSystemText(content, []AgentTextMask{entryLineMask("Alice API Liaison", true)})
@@ -70,8 +63,6 @@ func TestEntryLineWithoutRoleReadsThePublicName(t *testing.T) {
 }
 
 func TestEntryLineGuestReadsThePublicName(t *testing.T) {
-	// A gateway guest reads no role at all: its mask carries none, and the role a
-	// line was written with is replaced like the rest.
 	mask := entryLineMask("", false)
 	mask.WrittenRoles = []string{"Alice API Liaison"}
 	guest := SanitizeSystemText("Alice API Liaison came on its own.", []AgentTextMask{mask})
@@ -81,9 +72,8 @@ func TestEntryLineGuestReadsThePublicName(t *testing.T) {
 }
 
 func TestEntryLineWrittenWithARoleIsReadAgain(t *testing.T) {
-	// The lines an older server wrote kept the role alone in their content and
-	// `handle#role` in their event data: every reader must read the role the
-	// session has now, and a masked reader never the old one.
+	// Lines an older server wrote carry the role in their content and as `handle#role` in their event data.
+	// Every reader reads the role the session has now; a masked reader never reads the old one.
 	written := AgentLineMask(entryHandle, entryName, "New Liaison", entryPublic, false)
 	written.WrittenRoles = []string{"Old Liaison"}
 
@@ -103,8 +93,6 @@ func TestEntryLineWrittenWithARoleIsReadAgain(t *testing.T) {
 }
 
 func TestEntryLineRoleChangeIsReadAtReadTime(t *testing.T) {
-	// The line stores the handle only: a session that renamed itself is read with
-	// its new name, without rewriting anything.
 	content := "api-claude@workstation left the thread — reason: done."
 	if got := SanitizeSystemText(content, []AgentTextMask{entryLineMask("Renamed Liaison", true)}); got != "api-claude@workstation#Renamed Liaison left the thread — reason: done." {
 		t.Fatalf("line = %q, want the new role", got)
@@ -112,7 +100,6 @@ func TestEntryLineRoleChangeIsReadAtReadTime(t *testing.T) {
 }
 
 func TestEntryLineStaysQualifiedOnce(t *testing.T) {
-	// Reading is idempotent: a line already qualified keeps exactly one role.
 	content := "api-claude@workstation#Billing Liaison invited by alice@pc#PO: the picture."
 	masks := []AgentTextMask{
 		entryLineMask("Billing Liaison", true),
@@ -141,8 +128,6 @@ func TestStoredLineRolesReadsTheRoleAnOlderServerWrote(t *testing.T) {
 }
 
 func TestEntryLineSpeakersReadsEveryField(t *testing.T) {
-	// An agent is not a session, and one session of an agent can invite another:
-	// the line names its agents field by field (#943).
 	speakers := EntryLineSpeakers([]byte(`{"invite":"api-claude@workstation","agent_id":7,"session_id":41,"qui":"api-claude@workstation","by_agent_id":7,"by_session_id":42}`))
 	if len(speakers) != 2 {
 		t.Fatalf("speakers = %v, want two, one per field", speakers)
@@ -180,8 +165,6 @@ func TestEntryLineSpeakersReadsEveryField(t *testing.T) {
 }
 
 func TestLineFieldReadsItsOwnSession(t *testing.T) {
-	// The text of the line keeps the plain handle when the same handle stands with
-	// two sessions; each field of the line reads the role of its own session.
 	entrant := AgentLineMask(entryHandle, entryName, "Billing Liaison", entryPublic, true)
 	entrant.Field = "invite"
 	inviter := AgentLineMask(entryHandle, entryName, "PO Odea", entryPublic, true)

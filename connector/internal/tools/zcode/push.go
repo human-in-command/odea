@@ -1,21 +1,8 @@
 package zcode
 
-// Pushing the account to the engine — BUILT, never replayed (expert opinion: the
-// application's log is frozen and depends on the desktop). On each start of the
-// sentinel:
-//
-//   - the providers come from the LOADED built-in file (that of the pair of
-//     variables) — a provider absent from the base does not exist;
-//   - `entitled` (and the state) comes from the PRESENCE of the vault key for THIS
-//     provider — a string test, not a decryption: the key only lives at the headers
-//     callback;
-//   - the revision is the composite of the real path: `zcode-builtin:<file
-//     revision>:<sha256 of the absolute path>` (formula read in the engine — the
-//     hash carries the PATH, not the content).
-//
-// `provider/updateAccountConfig` expects: {revision, basedOnZCodeBuiltinRevision,
-// providers: {pid: {config: {access: {type, entitled}}}}, states: {pid:
-// {availability, entitled, current}}}.
+// Built, never replayed: the application's log is frozen and depends on the desktop.
+// entitled is a presence test on the vault key names (the key only lives at the
+// headers callback); the revision hashes the real path, not the content.
 
 import (
 	"crypto/sha256"
@@ -49,9 +36,6 @@ type builtinRule struct {
 	} `json:"config"`
 }
 
-// modelRule: a `config.modelConfigRules.modelRules[]` rule of the same file —
-// `modelMatch` (a regular expression) and the window
-// `config.properties.contextWindow` it sets (0: the rule says nothing about it).
 type modelRule struct {
 	ModelMatch string `json:"modelMatch"`
 	Config     struct {
@@ -96,16 +80,13 @@ type pushProviderState struct {
 	Current      bool   `json:"current"`
 }
 
-// BuildPush: reads the built-in and the vault, returns the push. A provider
-// is `entitled` when its key (`account-provider:…:<pid>:…:api-key`) exists in the
-// vault; it is `current` if it is the first entitled one in sorted order (stable
-// from one start to the next).
+// current is the first entitled provider in sorted order, so it stays the same
+// from one start to the next.
 func BuildPush(builtinFile string, vault VaultPath) (*AccountPush, error) {
 	if vault == nil {
 		vault = defaultVault
 	}
-	// An empty path must never be read: `filepath.Abs("")` would point to the current
-	// directory (seen in acceptance testing).
+	// An empty path must never be read: filepath.Abs("") is the current directory.
 	if builtinFile == "" {
 		return nil, errors.New("ZCode built-in not found: empty path (ZCODE_BUILTIN_PROVIDER_CONFIG_FILE " +
 			"missing, no file under ~/.zcode/v2/runtime)")
@@ -132,7 +113,7 @@ func BuildPush(builtinFile string, vault VaultPath) (*AccountPush, error) {
 			for k := range vaultMap {
 				keys[k] = true
 			}
-		} // unreadable vault: nobody is entitled, the sentinel will state its trouble
+		}
 	}
 	composite := fmt.Sprintf("zcode-builtin:%d:%x", f.Revision, sha256.Sum256([]byte(abs)))
 	p := &AccountPush{Revision: composite, BasedOnZCodeBuiltinRevision: composite,
@@ -167,8 +148,6 @@ func BuildPush(builtinFile string, vault VaultPath) (*AccountPush, error) {
 	return p, nil
 }
 
-// barePID: the repository name of the provider without its account prefix —
-// "account:zai-individual-coding-plan" → "zai-individual-coding-plan".
 func barePID(pid string) string {
 	for i := 0; i < len(pid); i++ {
 		if pid[i] == ':' {
@@ -178,14 +157,9 @@ func barePID(pid string) string {
 	return pid
 }
 
-// planProviderID: the providerId of the individual coding plan account provider,
-// read in the built-in file — THE source of the pid, since the engine only reads
-// `account-provider:<providerId of the catalog>:identity` (acceptance testing:
-// `oauth:active_provider` carries the FAMILY "zai", not the pid; an earlier
-// completion had therefore written a key nothing reads). Preference: a zhipu-account
-// rule in individual-coding-plan mode of the zai family, then any
-// individual-coding-plan, then the first zhipu-account rule. "": the built-in says
-// nothing about it (completion falls back to the measured form).
+// The pid is read from the built-in: the engine only reads
+// account-provider:<catalog providerId>:identity. oauth:active_provider carries
+// the family 'zai', not the pid.
 func planProviderID(builtinFile string) string {
 	b, err := os.ReadFile(builtinFile)
 	if err != nil {
@@ -219,21 +193,15 @@ func planProviderID(builtinFile string) string {
 	return ""
 }
 
-// entitleProvider: a provider is entitled when its key exists in the vault — by
-// its exact name or by the account prefix (the push and the model catalog decide
-// alike). With OAuth (0.17.0): its account identity AND the access_token of its
-// family.
+// Push and model catalog decide alike, by exact name or by account prefix.
 func entitleProvider(keys map[string]bool, pid string) bool {
 	return keys["account-provider:coding-plan:account:"+barePID(pid)+":api-key"] ||
 		vaultKeysContain(keys, pid) ||
 		entitleOAuth(keys, pid)
 }
 
-// entitleOAuth: the exact semantics of 0.17.0 for an OAuth account (measured in
-// zcode.cjs on a Windows machine, `njn`): `entitled:true` if and only if the
-// provider's identity key exists AND the access_token of its family too (absent
-// `auth-source` means OAuth; `manual` goes through the former form, already covered
-// above). A test of NAMES, never of values.
+// OAuth, as the engine does (measured on Windows): entitled iff the identity key
+// AND the family's access_token exist. Names are tested, never values.
 func entitleOAuth(keys map[string]bool, pid string) bool {
 	if !keys[familyOf(pid).accessTokenEntry()] {
 		return false
@@ -246,8 +214,8 @@ func entitleOAuth(keys map[string]bool, pid string) bool {
 	return false
 }
 
-// vaultKeysContain: a provider key carries an account between the pid and
-// ":api-key" — its uuid is unknown, we look at the prefix.
+// The key holds an account uuid between the pid and ':api-key', unknown here:
+// match the prefix.
 func vaultKeysContain(keys map[string]bool, pid string) bool {
 	prefix := "account-provider:coding-plan:" + pid + ":account:"
 	for k := range keys {

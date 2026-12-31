@@ -145,7 +145,6 @@ func TestMergeToolAccountDeclarationDeferredKeepsErrorAndNonDeferredClearsIt(t *
 		MissingCodes: map[string]string{"odea/account.quota.read": "rate_limited"},
 	}, t1)
 
-	// Deferred push without error or plan preserves both.
 	afterDeferred := MergeToolAccountDeclaration(first, ToolAccountDeclaration{
 		Machine:  "host-a",
 		Key:      "xai:acc1",
@@ -173,7 +172,6 @@ func TestMergeToolAccountDeclarationDeferredKeepsErrorAndNonDeferredClearsIt(t *
 		t.Fatalf("missing_codes = %v, want rate_limited", mc)
 	}
 
-	// Non-deferred push without error clears previous error and error_code.
 	afterRead := MergeToolAccountDeclaration(afterDeferred, ToolAccountDeclaration{
 		Machine:  "host-a",
 		Key:      "xai:acc1",

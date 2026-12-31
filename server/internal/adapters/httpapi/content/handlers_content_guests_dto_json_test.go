@@ -8,10 +8,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestGuestViewJSONWireShape pins the guest view on the wire: the plain view, the
-// view enriched with message metadata, the activation view carrying the token,
-// and a view with no message. The expected strings were produced by the
-// map-based encoder before the guest view became a typed struct.
+// Pins the guest view on the wire. Expected strings come from the former map-based encoder.
 func TestGuestViewJSONWireShape(t *testing.T) {
 	enriched := guestViewToJSON(guestViewFixture())
 	applyGuestMessageMeta(&enriched, guestMetaFixture())

@@ -11,54 +11,41 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Additional non-message conduct rule slugs recorded in conduct_events.
 const (
 	ConductRuleVolatileGoal           ConductRule = "volatile_goal"
 	ConductRuleHandoffMissingSections ConductRule = "handoff_missing_sections"
 )
 
-// Conduct event outcomes stored in conduct_events.outcome.
 const (
 	ConductOutcomeReminded = "reminded"
 	ConductOutcomeBlocked  = "blocked"
 	ConductOutcomeFollowed = "followed"
 )
 
-// Follow-up lookback windows for resolving a prior unfollowed reminder.
 const (
 	ConductFollowWindowMessage   = 24 * time.Hour
 	ConductFollowWindowGoalStale = 7 * 24 * time.Hour
 	ConductFollowWindowHandoff   = 30 * 24 * time.Hour
 )
 
-// VolatileGoalMinTickets and VolatileGoalMinDates define the minimum ticket
-// and date counts that flag a thread goal as a running changelog rather than
-// a targeted batch or dated event.
 const (
 	VolatileGoalMinTickets = 4
 	VolatileGoalMinDates   = 3
 )
 
-// VolatileGoalHintMessage is the non-blocking guidance returned when a thread
-// goal looks like a volatile status log rather than a stable compass.
 const VolatileGoalHintMessage = "The thread goal is meant to be a stable compass (why the thread exists), not a running status log. Consider keeping ticket lists, commit hashes, dates, or progress updates in messages or documents instead."
 
-// A free-text thread goal has no structured field to read: these patterns only judge its
-// format (identifiers, hashes, dates, status markers) and answer with closed slugs.
+// A free-text thread goal has no structured field to read, so these patterns judge only its format
+// and answer with closed slugs.
 var (
-	// Matches issue/ticket identifiers such as ABC-12 or PROJ-456.
 	reVolatileGoalTicketID = regexp.MustCompile(`\b[A-Z]{2,12}-\d{1,6}\b`)
 
-	// Matches lowercase hexadecimal tokens of 7..40 characters (potential commit SHAs).
 	reVolatileGoalHexToken = regexp.MustCompile(`\b[0-9a-f]{7,40}\b`)
 
-	// Matches explicit commit/hash context words near a hex SHA.
 	reVolatileGoalCommitContext = regexp.MustCompile(`(?i)\b(commit|commits|sha|hash|rev|merged|deployed|deploy|merge)\b`)
 
-	// Matches ISO dates (2026-12-01) or numeric day/month dates (01/12, 01/12/2026).
 	reVolatileGoalDate = regexp.MustCompile(`\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{2}(?:/\d{2,4})?)\b`)
 
-	// Matches status-log / changelog markers in English or French.
 	reVolatileGoalStatusLog = regexp.MustCompile(`(?i)(?:` +
 		`\bin\s+progress\b|` +
 		`\bcurrently\s+working\s+on\b|` +
@@ -71,8 +58,6 @@ var (
 		`)`)
 )
 
-// DetectVolatileGoalTriggers inspects a thread goal and returns the content-free
-// trigger slugs that matched (empty slice when the goal looks stable).
 func DetectVolatileGoalTriggers(goal string) []string {
 	trimmed := strings.TrimSpace(goal)
 	if trimmed == "" {
@@ -80,14 +65,10 @@ func DetectVolatileGoalTriggers(goal string) []string {
 	}
 	var triggers []string
 
-	// 1. Multiple ticket identifiers (4+ tickets look like a backlog/changelog;
-	// 1..3 tickets are normal for a targeted batch).
 	if len(reVolatileGoalTicketID.FindAllString(trimmed, -1)) >= VolatileGoalMinTickets {
 		triggers = append(triggers, "multiple_tickets")
 	}
 
-	// 2. Commit SHA sequences (2+ hex SHAs with both digits and hex letters,
-	// or 1 such SHA combined with commit/merge/deploy context).
 	hexMatches := reVolatileGoalHexToken.FindAllString(trimmed, -1)
 	shaCount := 0
 	for _, tok := range hexMatches {
@@ -99,18 +80,14 @@ func DetectVolatileGoalTriggers(goal string) []string {
 		triggers = append(triggers, "commit_sha")
 	}
 
-	// 3. Explicit status-log markers ("in progress", "en cours", "next:", etc.).
 	if reVolatileGoalStatusLog.MatchString(trimmed) {
 		triggers = append(triggers, "status_log")
 	}
 
-	// 4. Multiple milestone/calendar dates (3+ dates look like a changelog;
-	// 1..2 dates are normal for a dated event/demo).
 	if len(reVolatileGoalDate.FindAllString(trimmed, -1)) >= VolatileGoalMinDates {
 		triggers = append(triggers, "multiple_dates")
 	}
 
-	// 5. Status-checklist emojis used as a running progress log.
 	if strings.ContainsAny(trimmed, "✅⏳🚧🔄") {
 		triggers = append(triggers, "status_emoji")
 	}
@@ -118,9 +95,6 @@ func DetectVolatileGoalTriggers(goal string) []string {
 	return triggers
 }
 
-// DetectVolatileGoalHint inspects a thread goal and returns a non-blocking hint
-// when the text looks like a volatile status log, ticket list, or commit list
-// rather than a stable compass.
 func DetectVolatileGoalHint(goal string) string {
 	if len(DetectVolatileGoalTriggers(goal)) > 0 {
 		return VolatileGoalHintMessage
@@ -145,10 +119,8 @@ func hasDigitAndHexLetter(s string) bool {
 	return false
 }
 
-// IsConductGuardrailCode reports whether an API refusal code represents a
-// conduct or pre-flight guardrail block tracked in conduct_events (distinct
-// from generic write errors such as thread_closed or not_participant, which
-// remain recorded in write_refusals).
+// Generic write errors such as thread_closed or not_participant are not conduct guardrails:
+// they stay recorded in write_refusals.
 func IsConductGuardrailCode(code apiv3.RefusalCode) bool {
 	switch code {
 	case apiv3.CodeNotReceived,
@@ -167,9 +139,6 @@ func IsConductGuardrailCode(code apiv3.RefusalCode) bool {
 	}
 }
 
-// AlsoTriggeredConductRules returns the rule slugs of non-nil reminder
-// candidates that were masked by the winning selected rule, sorted by
-// conductPriority.
 func AlsoTriggeredConductRules(selected ConductRule, candidates ...*ConductReminder) []ConductRule {
 	var masked []ConductRule
 	seen := make(map[ConductRule]struct{}, len(candidates))
@@ -200,9 +169,6 @@ func AlsoTriggeredConductRules(selected ConductRule, candidates ...*ConductRemin
 	return masked
 }
 
-// SecondsSinceAuthorLastMessage returns the whole seconds elapsed since the
-// author's previous speech message in recent (newest-first), or nil when the
-// immediately preceding speech message was from another participant (or none).
 func SecondsSinceAuthorLastMessage(recent []ConductRecentMessage, author ConductAuthor, now time.Time) *int {
 	for _, m := range recent {
 		if !IsSpeechMessage(m) && sameConductAuthor(authorOfRecent(m), author) {
@@ -220,9 +186,6 @@ func SecondsSinceAuthorLastMessage(recent []ConductRecentMessage, author Conduct
 	return nil
 }
 
-// PrevAuthorMessageChars returns the rune length of the immediately preceding
-// speech message by the same author in recent (newest-first), or nil when
-// another participant spoke last (or no message exists).
 func PrevAuthorMessageChars(recent []ConductRecentMessage, author ConductAuthor) *int {
 	for _, m := range recent {
 		if !IsSpeechMessage(m) && sameConductAuthor(authorOfRecent(m), author) {
@@ -250,7 +213,6 @@ type ConductEventRecord struct {
 	Meta        ConductMeta
 }
 
-// WriteRefusalRecord describes a single 4xx write refusal persisted in write_refusals.
 type WriteRefusalRecord struct {
 	At        time.Time
 	SessionID *int64
@@ -308,7 +270,6 @@ type ConductTotals struct {
 	FollowRate *float64 `json:"follow_rate"`
 }
 
-// ConductRuleStats holds per-rule counts and follow rate for a window.
 type ConductRuleStats struct {
 	Rule       string   `json:"rule"`
 	Reminded   int64    `json:"reminded"`
@@ -336,15 +297,11 @@ type ConductWindowReport struct {
 	ByAgent []ConductAgentStats `json:"by_agent"`
 }
 
-// ConductTelemetryReport is the conduct block returned by
-// GET /api/v3/admin/telemetry/functional.
 type ConductTelemetryReport struct {
 	Window7d  ConductWindowReport `json:"window_7d"`
 	Window30d ConductWindowReport `json:"window_30d"`
 }
 
-// ComputeConductRate derives ignored count and follow rate (rounded to 4
-// decimal places, or nil when reminded == 0), clamping followed to [0, reminded].
 func ComputeConductRate(reminded, followed int64) (ignored int64, rate *float64) {
 	if reminded <= 0 {
 		return 0, nil
@@ -360,7 +317,6 @@ func ComputeConductRate(reminded, followed int64) (ignored int64, rate *float64)
 	return ignored, &r
 }
 
-// EmptyConductWindowReport returns a zero-valued window report with non-nil slices.
 func EmptyConductWindowReport(days int) ConductWindowReport {
 	return ConductWindowReport{
 		Days:    days,
@@ -370,8 +326,6 @@ func EmptyConductWindowReport(days int) ConductWindowReport {
 	}
 }
 
-// BuildConductWindowReport computes derived ignored counts, follow rates,
-// window totals, and deterministic sort order from raw rule and agent counters.
 func BuildConductWindowReport(days int, rawRules []ConductRuleStats, rawAgents []ConductAgentStats) ConductWindowReport {
 	rules := make([]ConductRuleStats, 0, len(rawRules))
 	var totalReminded, totalFollowed, totalBlocked int64

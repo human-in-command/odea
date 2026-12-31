@@ -1,34 +1,26 @@
 package opencode
 
-// The turn state, activity, tokens and context of an OpenCode conversation. The
-// connector starts each turn itself: it knows whether it is running. The tokens
-// are the `step_finish` usage of each turn, summed over the conversation; the
-// context is the total of the last step, which is a real fill level: each step
-// is one model call that sends the whole conversation (measured: a resumed turn
-// reads the previous turn back from the cache).
+// Tokens: the step_finish usage of each turn, summed. Context: the total of the
+// last step, a real fill level: each step sends the whole conversation (measured:
+// a resumed turn reads the previous one from the cache).
 
 import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
 )
 
-// tokens: the persisted total of a conversation.
 type tokens struct {
-	Input          int64 `json:"input"`
-	Output         int64 `json:"output"`
-	CacheRead      int64 `json:"cache_read"`
-	CacheWrite     int64 `json:"cache_write"`
-	Requests       int64 `json:"requests"`
-	Turns          int64 `json:"turns"`
-	WithCacheWrite bool  `json:"with_cache_write,omitempty"`
-	// Context: the size of the context after the last step, and ContextAt the
-	// moment it was read.
-	Context   int64  `json:"context,omitempty"`
-	ContextAt string `json:"context_at,omitempty"`
+	Input          int64  `json:"input"`
+	Output         int64  `json:"output"`
+	CacheRead      int64  `json:"cache_read"`
+	CacheWrite     int64  `json:"cache_write"`
+	Requests       int64  `json:"requests"`
+	Turns          int64  `json:"turns"`
+	WithCacheWrite bool   `json:"with_cache_write,omitempty"`
+	Context        int64  `json:"context,omitempty"`
+	ContextAt      string `json:"context_at,omitempty"`
 }
 
-// noteResult: the session of a finished turn, and the last of its steps (the
-// others were counted while it ran: stepcount.go), persisted.
 func (a *Agent) noteResult(c *conversation, r Result, output string) {
 	if r.Session != "" {
 		a.attach(c, r.Session, "turn output")
@@ -59,9 +51,7 @@ func (a *Agent) noteResult(c *conversation, r Result, output string) {
 	a.persist()
 }
 
-// ReadTurnState: contract.ReadsTurnState — a turn started by the connector is
-// still running. Each reading first reconciles a re-adopted turn whose end would
-// have been lost.
+// Each reading first reconciles a re-adopted turn whose end may have been lost.
 func (a *Agent) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	a.Mu.Lock()
 	c := a.Convs[s.Key]
@@ -79,8 +69,7 @@ func (a *Agent) ReadTurnStateCondition(s *contract.LocalSession) string {
 	return a.followedCondition(s)
 }
 
-// ReadActivity: contract.ReadsActivity — working during a turn, idle between
-// two. No permission wait: `--auto` answers them.
+// No permission wait: `--auto` answers them.
 func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -96,8 +85,6 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 
 func (a *Agent) ReadActivityCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadTokens: contract.ReadsTokens — the total of the finished turns, model
-// calls included (one per step).
 func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -112,9 +99,7 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 
 func (a *Agent) ReadTokensCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadContext: contract.ReadsContext — the fill level after the last step,
-// against the window the catalog gives for the served model (0: unknown, the
-// gauge takes the one Odea declares).
+// 0 when unknown: the gauge then takes the window Odea declares.
 func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error) {
 	a.Mu.Lock()
 	c := a.Convs[s.Key]
@@ -129,7 +114,6 @@ func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 
 func (a *Agent) ReadContextCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadModel: contract.ReadsModel — the model of the spawn, served on each turn.
 func (a *Agent) ReadModel(s *contract.LocalSession) (string, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -145,7 +129,6 @@ func (a *Agent) ReadModel(s *contract.LocalSession) (string, error) {
 
 func (a *Agent) ReadModelCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// followedCondition: the session is a conversation spawned by this connector.
 func (a *Agent) followedCondition(s *contract.LocalSession) string {
 	if s == nil {
 		return "unreadable session"

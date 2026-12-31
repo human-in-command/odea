@@ -73,8 +73,6 @@ func isFunctionalMetricsExcluded(path string) bool {
 		strings.HasPrefix(path, "/static/")
 }
 
-// normalizeFunctionalRoute strips any leading HTTP method prefix from Go 1.22+
-// ServeMux patterns (e.g. "GET /api/v3/threads/{id}" -> "/api/v3/threads/{id}").
 func normalizeFunctionalRoute(pattern, path string) string {
 	p := strings.TrimSpace(pattern)
 	if p != "" {
@@ -99,7 +97,6 @@ func sanitizeRefusalCode(code string) string {
 	return c
 }
 
-// extractRefusalCodeFromBody inspects a small JSON error body for "error" or "code".
 func extractRefusalCodeFromBody(body []byte) string {
 	if len(body) == 0 {
 		return ""
@@ -117,7 +114,6 @@ func extractRefusalCodeFromBody(body []byte) string {
 	return sanitizeRefusalCode(payload.Code)
 }
 
-// Observe records one completed HTTP request in memory.
 func (t *FunctionalMetricsTracker) Observe(method, pattern, path string, status int, refusalCode string, dur time.Duration) {
 	if t == nil || isFunctionalMetricsExcluded(path) {
 		return
@@ -184,7 +180,6 @@ func (t *FunctionalMetricsTracker) Observe(method, pattern, path string, status 
 	}
 }
 
-// Snapshot returns all tracked endpoints sorted by request count descending.
 func (t *FunctionalMetricsTracker) Snapshot() []FunctionalEndpointStat {
 	if t == nil {
 		return []FunctionalEndpointStat{}

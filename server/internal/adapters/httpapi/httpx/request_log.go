@@ -18,9 +18,8 @@ type requestOutcome struct {
 	timer   *StageTimer
 }
 
-// logRequest writes the one line of a request, probes excepted: error for a
-// server failure, warn when slow, info for a refusal, debug otherwise. A server
-// failure keeps the "http request" message even when slow: audits read it.
+// Levels: error for a server failure, warn when slow, info for a refusal. A server failure
+// keeps the 'http request' message even when slow: audits read it.
 func logRequest(logger *slog.Logger, r *http.Request, o requestOutcome) {
 	if logger == nil || r.URL.Path == "/healthz" || r.URL.Path == "/metrics" {
 		return

@@ -2,8 +2,6 @@ package domain
 
 import "testing"
 
-// Two accounts of one provider and one of another, as an owner with two
-// subscriptions has them.
 const (
 	accountA     = int64(10)
 	accountB     = int64(11)
@@ -24,9 +22,7 @@ func link(id int64, models string) InstallationAccount {
 	return InstallationAccount{ToolAccountID: id, Models: []byte(models)}
 }
 
-// Three states of one account next to a suspended one: its own suspension, no mark at
-// all (never born suspended — each subscription carries its own decision), and resumed
-// by the human.
+// A new subscription is never born suspended: each one carries its own decision.
 func TestSuspensionIsReadByAccount(t *testing.T) {
 	const other = int64(12)
 	for _, tc := range []struct {
@@ -47,7 +43,6 @@ func TestSuspensionIsReadByAccount(t *testing.T) {
 			if got := SuspendedProviders(accounts)["openrouter"]; got != tc.wantAll {
 				t.Fatalf("whole provider suspended = %v, want %v", got, tc.wantAll)
 			}
-			// A use whose account is unknown is suspended by either.
 			if !s.Provider("openrouter") || s.Provider("zai") {
 				t.Fatal("unknown account: one suspended account must count for its provider alone")
 			}
@@ -64,7 +59,6 @@ func TestSuspensionIsReadByAccount(t *testing.T) {
 	}
 }
 
-// Suspending A leaves the launches B can serve: the installation stays, on B.
 func TestLaunchKeepsTheAccountInPlay(t *testing.T) {
 	accounts := []ToolAccount{{ID: accountA, Provider: "openrouter", Suspended: true}, {ID: accountB, Provider: "openrouter", Resumed: true}}
 	insts := []Installation{

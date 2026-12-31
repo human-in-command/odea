@@ -1,8 +1,6 @@
 package cursor
 
-// The adapter of the CLI (`cursor-agent`). The connector starts it (`-p`,
-// `--output-format json`), declares the session to Odea before its first
-// turn, and resumes the conversation on each message batch (`--resume`).
+// The session is declared before its first turn, and resumed on each message batch (`--resume`).
 
 import (
 	"fmt"
@@ -27,30 +25,23 @@ import (
 var discardedEnv = []string{"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
 	"ODEA_CURSOR_TURN", "ODEA_CURSOR_JOB"}
 
-// conversation: a conversation spawned by the connector (persisted). Key is
-// the spawn job; Conversation is Cursor's own session_id, read from a turn's
-// result or its sessionStart attachment. The shared state is the embedded
-// turnspine.Record (same JSON tags as every tool, so a state file written by
-// an older connector is read and continued); cursor adds its own fields.
+// The embedded turnspine.Record keeps the same JSON tags as every tool, so a state file written
+// by an older connector is read and continued.
 type conversation struct {
 	turnspine.Record
-	Conversation string        `json:"conversation,omitempty"` // Cursor's session_id
+	Conversation string        `json:"conversation,omitempty"`
 	Tokens       *cursorTokens `json:"tokens,omitempty"`
 }
 
-// Agent: the cursor-agent adapter — the embedded turnspine.Core is the shared
-// agent core; cursor adds its own (login state, model catalog, MCP, attachments).
 type Agent struct {
 	turnspine.Core[*conversation]
 
-	// Replaceable by tests: the login state (connection.go), the reading of
-	// `status` (nil: the CLI) and the login in progress.
 	cxmu   sync.Mutex
 	cx     cxState
 	status func() ([]byte, error)
-	proof  func() ([]byte, error) // `models`, asked when `status` cannot say (nil: the CLI)
+	proof  func() ([]byte, error)
 	guard  loginpilot.Guard
-	sheet  func(sid int64, short bool) (string, error) // the short welcome sheet (prompt.go)
+	sheet  func(sid int64, short bool) (string, error)
 
 	cursorFolder string
 	attachments  string
@@ -58,7 +49,6 @@ type Agent struct {
 	vmu     sync.Mutex
 	version versionCache
 
-	// The model catalog (models.go): its reader (replaceable by tests) and its cache.
 	readModels    func(bin string) (string, error)
 	mmu           sync.Mutex
 	modelsRead    []contract.CatalogModel
@@ -66,17 +56,12 @@ type Agent struct {
 	modelsModTime time.Time
 	modelsTriedAt time.Time
 
-	// allowedGlobals: machine-wide MCP servers allowed in `~/.cursor/mcp.json`
-	// (wired via contract.GlobalMCPPolicy).
 	allowedGlobals []string
-	// mcpHelper: a headersHelper (nil: mcpconf.RunHelper). Replaceable by tests.
 	// Its output must never be logged.
 	mcpHelper mcpconf.HelperFunc
 	gate      mcpconf.CommandGate
 }
 
-// NewAgent: the adapter of the CLI. `conf`: its section of the machine
-// configuration (nil: defaults).
 func NewAgent(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
 	a := &Agent{
 		Core:         turnspine.NewCore[*conversation](AgentTool, m, conf, journal),
@@ -90,9 +75,7 @@ func NewAgent(m contract.Machine, conf *config.ToolConfig, journal func(string))
 	a.FileState = filepath.Join(machine.Expand(st), "cursor_agent.json")
 	a.KeyRe = ConversationRe
 	a.Discarded = discardedEnv
-	// AgentCommand already builds the fixed powershell call on Windows: no
-	// further wrapping. GitRoot, WorkRoot, Start, LaunchFile, OffService and
-	// FollowStep come from NewCore.
+	// Already builds the fixed powershell call on Windows: no further wrapping.
 	a.Wrap = func(argv []string, _ *[]string) []string { return argv }
 	a.Candidates = func() []string {
 		c := agentCandidates(a.Goos, os.Getenv("LOCALAPPDATA"), a.Home)
@@ -106,14 +89,13 @@ func NewAgent(m contract.Machine, conf *config.ToolConfig, journal func(string))
 	return a
 }
 
-// wire: the cursor hooks of the shared base (the only parts that differ).
 func (a *Agent) wire() {
 	a.NewConv = a.newConv
 	a.CollectFacts = a.collectFacts
 	a.Resumable = a.resumable
 	a.PrepareTurn = a.prepareTurn
 	a.QuotaReport = a.quotaReportHook
-	a.AfterTurn = func(c *conversation) { a.tightenCursor() } // end of every turn
+	a.AfterTurn = func(c *conversation) { a.tightenCursor() }
 	a.AfterFirst = func(c *conversation) {
 		forgetAttachment(a.attachments, c.SpineJob())
 	}
@@ -123,43 +105,34 @@ func (*Agent) Name() string      { return AgentTool }
 func (*Agent) ShortName() string { return AgentTool }
 func (*Agent) Label() string     { return "Cursor (cursor-agent)" }
 
-// TestedRange declares the inclusive calendar-SemVer range of cursor-agent CLI
-// versions tested with this adapter.
 func (*Agent) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "2026.5.0", Max: "2026.12.31"}
 }
 
-// WireTrust: contract.TrustByConnector.
 func (a *Agent) WireTrust(judge func(folder string) bool) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	a.Trust = judge
 }
 
-// WireApproval: contract.RepositoryApproval.
 func (a *Agent) WireApproval(checked func(repo string) bool) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	a.Checked = checked
 }
 
-// ApprovalJudge: contract.ApprovalJudge — discovery says "to approve" for a
-// repository outside a confirmed root or not ticked; without a judge, no
-// repository is considered approved.
+// Without a judge, no repository is considered approved.
 func (a *Agent) ApprovalJudge() func(string) bool {
 	return func(path string) bool { return a.approved(path) == nil }
 }
 
-// approved: the repository has the human's trust (confirmed root, and box
-// ticked in Odea), otherwise the refusal, before any spawn or resume.
+// The refusal comes before any spawn or resume.
 func (a *Agent) approved(repo string) error {
 	return turnspine.Approved(&a.Core, repo)
 }
 
-// AddFields: contract.DeclarationFields — the shell where the CLI runs its
-// commands: PowerShell on Windows (measured on a Windows machine), where the
-// welcome sheet only gives the `--fichier` form. No pid: the turn has not started
-// yet when the session declares itself.
+// The shell where the CLI runs its commands: PowerShell on Windows (measured), where the welcome
+// sheet only gives the `--fichier` form. No pid: the turn has not started when the session declares itself.
 func (a *Agent) AddFields(contract.Signal) contract.ToolFields {
 	if a.Goos == "windows" {
 		return contract.ToolFields{Shell: "powershell"}
@@ -167,15 +140,13 @@ func (a *Agent) AddFields(contract.Signal) contract.ToolFields {
 	return contract.ToolFields{}
 }
 
-// WireDeclaration: contract.DeclaredByConnector.
 func (a *Agent) WireDeclaration(f func(sig contract.Signal) (contract.Declared, error)) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	a.Declare = f
 }
 
-// agentCandidates: where to look for the CLI — its launcher, never
-// `versions\\<v>\\…` (spec §2). Outside Windows: assumed.
+// Its launcher, never `versions\\<v>\\…` (the automatic update changes it).
 func agentCandidates(goos, localAppData, home string) []string {
 	if goos == "windows" {
 		if localAppData == "" {
@@ -189,14 +160,10 @@ func agentCandidates(goos, localAppData, home string) []string {
 	return []string{filepath.Join(home, ".local", "bin", "cursor-agent")}
 }
 
-// binary: the CLI, resolved each time (`binaire` configuration, otherwise the
-// known locations).
 func (a *Agent) binary(conf string) string {
 	return turnspine.Binary(&a.Core, conf)
 }
 
-// DetectInstallation: the CLI and its version (`--version`); absent: nil,
-// without error.
 func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	b := a.binary("")
 	if b == "" {
@@ -212,13 +179,10 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	return inst, nil
 }
 
-// LocalSession: a conversation this connector spawned, not ended — the shared
-// base, under the cursor name.
 func (a *Agent) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	return turnspine.LocalSession(&a.Core, ref)
 }
 
-// Version: that of the installation.
 func (a *Agent) Version(*contract.LocalSession) string {
 	if i, _ := a.DetectInstallation(); i != nil {
 		return i.Version
@@ -226,14 +190,11 @@ func (a *Agent) Version(*contract.LocalSession) string {
 	return ""
 }
 
-// Listening, AckOnInput, ReplyFooter: the connector resumes it itself (it is
-// listening); a message has only entered on the success of the turn that carries
-// it; each message carries the reply instruction.
+// A message has only entered once the turn that carries it succeeds.
 func (*Agent) Listening() bool   { return true }
 func (*Agent) AckOnInput() bool  { return true }
 func (*Agent) ReplyFooter() bool { return true }
 
-// AllMeans: contract.AllMeans.
 func (*Agent) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{
 		"odea/host.session.spawn": {Via: "cursor-agent -p --output-format json --workspace <repo>, declared by the " +
@@ -254,7 +215,6 @@ func (*Agent) AllMeans() map[string]contract.Means {
 	}
 }
 
-// WhyNot: contract.WhyNot.
 func (*Agent) WhyNot() map[string]string {
 	return map[string]string{
 		"odea/session.compact.trigger": "no on-demand compaction known",
@@ -262,7 +222,6 @@ func (*Agent) WhyNot() map[string]string {
 	}
 }
 
-// LaunchCondition: contract.Launches.
 func (a *Agent) LaunchCondition(inst *contract.Installation) string {
 	if inst == nil || inst.Binary == "" {
 		return "cursor-agent not found on this machine"
@@ -270,12 +229,10 @@ func (a *Agent) LaunchCondition(inst *contract.Installation) string {
 	return ""
 }
 
-// TerminateCondition: contract.Terminates.
 func (a *Agent) TerminateCondition(inst *contract.Installation) string {
 	return a.LaunchCondition(inst)
 }
 
-// DeliverCondition: contract.Delivers.
 func (a *Agent) DeliverCondition(s *contract.LocalSession) string {
 	if a.Queues.De(s) != nil {
 		return ""
@@ -283,31 +240,19 @@ func (a *Agent) DeliverCondition(s *contract.LocalSession) string {
 	return "no deliverer: conversation is handed over to the connector at spawn"
 }
 
-// journal: the service log, under the cursor name.
 func (a *Agent) journal(format string, x ...any) { a.SpineJournal(format, x...) }
 
-// OnPlanExhausted: contract.ReportsExhaustedPlan — callback invoked when a turn
-// fails on an exhausted Cursor plan, quota, or HTTP 429 (wired as the base's
-// OnPlan; the QuotaReport hook decides).
 func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {
 	a.Mu.Lock()
 	a.OnPlan = fn
 	a.Mu.Unlock()
 }
 
-// -- persisted state (the shared base) ------------------------------------------------------
-
 func (a *Agent) persist() { a.Persist() }
 
-// Used by the model-catalog reads and the turn environment.
 func (a *Agent) confEnv() map[string]string { return turnspine.ConfEnv(&a.Core) }
 func (a *Agent) confArgs() []string         { return turnspine.ConfArgs(&a.Core) }
 
-// -- spawn -------------------------------------------------------------------------------
-
-// Launch: contract.Launches — the cursor-only prelude (the prompt within the
-// limit, the command checked, the MCP, the job); the declare, launch, follow,
-// fold and termination run in the shared base (tools/turnspine).
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -330,8 +275,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if declare == nil {
 		return nil, contract.NewRefusal("connector cannot declare this session (no hook fires in -p mode)")
 	}
-	// The command is checked before declaring anything (the instruction already
-	// within the limit).
+	// The command is checked before anything is declared.
 	resend := resendBrief(l.Thread, l.BriefMsg)
 	instruction, _ := firstPrompt("", nil, l.Instruction, resend, a.Goos)
 	turn := Turn{Invite: instruction, Folder: root, Args: l.Args, Trust: true, Model: strings.TrimSpace(l.Model)}
@@ -349,8 +293,6 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if err != nil {
 		return nil, contract.NewFailure("session not declared to Odea, cursor-agent not started: %v", err)
 	}
-	// the welcome and the instruction within the limit — the short welcome sheet,
-	// then the brief cut with its pointer, if needed (logged).
 	prompt, note := firstPrompt(d.Welcome, func() string { return a.shortSheet(c.SpineSID()) }, l.Instruction, resend, a.Goos)
 	if note != "" {
 		a.journal("launch %s: %s (session %d)", job, note, c.SpineSID())
@@ -360,7 +302,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	sup = append(sup, turnspine.Identity(&a.Core, c)...)
 	sup = append(sup, [2]string{"ODEA_CURSOR_JOB", job}, [2]string{turnKeyVar, job})
 	sup = append(sup, mcpEnv...)
-	a.tightenCursor() // at spawn, before the turn
+	a.tightenCursor()
 	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, a.turnEnv(l.Env, l.Role, sup), ""); err != nil {
 		return nil, err
 	}
@@ -368,7 +310,6 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	return &contract.LaunchedSession{Job: job, Name: l.Name, Via: "cursor-agent -p", SessionKey: job}, nil
 }
 
-// turnEnv: that of a turn.
 func (a *Agent) turnEnv(extra map[string]string, role string, sup [][2]string) []string {
 	if len(extra) == 0 {
 		extra = a.confEnv()
@@ -376,7 +317,6 @@ func (a *Agent) turnEnv(extra map[string]string, role string, sup [][2]string) [
 	return turnspine.TurnEnv(&a.Core, extra, role, sup...)
 }
 
-// launchChoice: the requested model, for the log.
 func launchChoice(t Turn) string {
 	if t.Model != "" {
 		return ", model " + t.Model
@@ -384,12 +324,10 @@ func launchChoice(t Turn) string {
 	return ""
 }
 
-// Terminate: contract.Terminates — the shared base, under the cursor name.
 func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	return turnspine.Terminate(&a.Core, target)
 }
 
-// attach: Cursor's session_id of the conversation, persisted.
 func (a *Agent) attach(c *conversation, conv, source string) {
 	a.Mu.Lock()
 	already := c.Conversation == conv
@@ -403,9 +341,6 @@ func (a *Agent) attach(c *conversation, conv, source string) {
 	a.journal("spawn %s: Cursor conversation %s attached (%s)", c.SpineJob(), conv, source)
 }
 
-// conversationOf: Cursor's session_id to resume ("": not known yet) — the
-// attached one, the key itself for older sessions, otherwise the one the turn's
-// sessionStart noted (attachment).
 func (a *Agent) conversationOf(c *conversation) string {
 	if c == nil {
 		return ""

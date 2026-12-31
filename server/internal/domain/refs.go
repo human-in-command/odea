@@ -9,35 +9,24 @@ import (
 
 const maxExtractedRefsPerKind = 200
 
-// TextRefIDs holds the deduplicated, sorted candidate Odea object IDs extracted
-// from rendered texts (messages, cards, documents, remarks) for batched server-side
-// title resolution.
 type TextRefIDs struct {
 	ThreadIDs   []int64
 	MessageIDs  []int64
 	DocumentIDs []int64
 }
 
-// Empty reports whether no candidate reference IDs were found.
 func (r TextRefIDs) Empty() bool {
 	return len(r.ThreadIDs) == 0 && len(r.MessageIDs) == 0 && len(r.DocumentIDs) == 0
 }
 
 var (
-	// Explicit forms: [[thread:T]], [[msg:T/M]], [[msg:M]], [[doc:T/D]], [[doc:D]],
-	// [[card:T/M]], [[card:M]], with optional |label.
 	explicitRefRe = regexp.MustCompile(`(?i)\[\[(thread|msg|doc|card):(\d{1,12})(?:/(\d{1,12}))?(?:\|[^\]\[\n]{1,80})?\]\]`)
 
-	// Plain forms matching refs-pure.js: msg N, message #N, fil N, thread #N,
-	// thread NNN (3+ digits), doc #N.
+	// Plain forms must match refs-pure.js.
 	plainRefRe = regexp.MustCompile(`(?i)(?:^|[^0-9A-Za-z_#/@.\-])(?:(msg|message|fil|thread)(?:\s+(#?)|(#))|(doc)\s?(#))(\d{1,12})`)
 )
 
-// ExtractTextRefs scans one or more texts and returns deduplicated candidate IDs
-// for threads, messages (including cards), and documents. For thread-scoped explicit
-// forms like [[msg:T/M]] or [[doc:T/D]], only the item ID (M or D) is collected:
-// resolving the item checks visibility on the item's real thread and returns its
-// thread_id so the client can verify that it matches T.
+// Resolving the item checks visibility on its real thread and returns its thread_id, so the client can verify it matches T.
 func ExtractTextRefs(texts ...string) TextRefIDs {
 	threads := make(map[int64]struct{})
 	messages := make(map[int64]struct{})

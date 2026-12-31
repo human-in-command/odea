@@ -6,7 +6,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AttachmentTooLargeRefusal refuses an upload past the size ceiling.
 func AttachmentTooLargeRefusal() *Refusal {
 	return NewRefusal(
 		413,
@@ -16,8 +15,6 @@ func AttachmentTooLargeRefusal() *Refusal {
 	)
 }
 
-// AttachmentPayloadRefusal refuses an empty upload, then one declared too large.
-// headerBytes is how much of the content could be read.
 func AttachmentPayloadRefusal(headerBytes int, declared int64) *Refusal {
 	if headerBytes == 0 {
 		return InvalidInput(

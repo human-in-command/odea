@@ -208,7 +208,6 @@ func TestNormalizeSystemEventLifecycleAndParticipants(t *testing.T) {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 
-		// The reason is optional: without one the line still names who reopened.
 		ev2, d2 := httpx.NormalizeSystemEvent("reopened", nil, "Thread reopened.", "operator@odea")
 		if ev2 != "reopened" || actorName(d2) != "operator@odea" || d2["reason"] != nil {
 			t.Fatalf("expected a line without reason, got (%q, %#v)", ev2, d2)
@@ -408,14 +407,12 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 	})
 }
 
-// actorName is the name of the actor an event's data carries.
 func actorName(d map[string]any) string {
 	a, _ := d["actor"].(map[string]any)
 	n, _ := a["name"].(string)
 	return n
 }
 
-// gw is the gateway detail of an event's data.
 func gw(d map[string]any) map[string]any {
 	g, _ := d["gateway"].(map[string]any)
 	return g

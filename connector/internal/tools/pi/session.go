@@ -6,18 +6,14 @@ import (
 	"strings"
 )
 
-// -- the session file ----------------------------------------------------------------------
-
-// SessionInfo: what the session file (JSONL) says, parsed.
 type SessionInfo struct {
 	ID       string
 	Cwd      string
-	Tokens   usage // cumulative: assistant messages + usage entries
+	Tokens   usage
 	Requests int64
-	// Context: the last valid assistant usage's context size (the fill level
-	// at the last LLM call) — provider-reported, never estimated.
+	// Provider-reported, never estimated.
 	Context  int64
-	Model    string // `provider/modelId` (model_change, else last assistant)
+	Model    string
 	Provider string
 	Thinking string
 }
@@ -33,7 +29,6 @@ type sessionEntry struct {
 	ThinkingLevel string         `json:"thinkingLevel"`
 }
 
-// ParseSessionFile (pure): parses a Pi session file (one JSON entry per line).
 func ParseSessionFile(raw []byte) SessionInfo {
 	var info SessionInfo
 	for _, line := range strings.Split(string(raw), "\n") {
@@ -50,7 +45,6 @@ func ParseSessionFile(raw []byte) SessionInfo {
 	return info
 }
 
-// applySessionEntry: folds one session-file entry into info.
 func applySessionEntry(info *SessionInfo, e *sessionEntry) {
 	switch e.Type {
 	case "session":
@@ -72,8 +66,6 @@ func applySessionEntry(info *SessionInfo, e *sessionEntry) {
 	}
 }
 
-// applySessionMessage: an assistant message contributes its usage, its
-// request count, the context fill and the model in use.
 func applySessionMessage(info *SessionInfo, m *streamMessage) {
 	if m == nil || m.Role != "assistant" || m.Usage == nil {
 		return
@@ -95,7 +87,7 @@ func applySessionMessage(info *SessionInfo, m *streamMessage) {
 	}
 }
 
-// addUsage: accumulates one usage entry (cacheRead stays out of input).
+// cacheRead stays out of input: Pi reports cached tokens apart.
 func addUsage(t *usage, u *usage) {
 	if u == nil {
 		return
@@ -113,7 +105,7 @@ func addUsage(t *usage, u *usage) {
 	t.Total += contextTokens(*u)
 }
 
-// sessionFileFor: the session file of `id` in `dir` (`<timestamp>_<id>.jsonl`).
+// Pi names session files `<timestamp>_<id>.jsonl`.
 func sessionFileFor(dir, id string) string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

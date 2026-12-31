@@ -8,30 +8,18 @@ import (
 )
 
 type UsageHandoffInput struct {
-	Trigger     HandoffTrigger
-	State       HandoffState
-	EndMode     string
-	RequestedAt time.Time
-	DoneAt      *time.Time
-	// DepositedAt is set once a sleep's note was deposited: the session slept.
-	DepositedAt *time.Time
-	// WakeAttempted is set once a launch action carried the wake: a wake was
-	// really tried, whatever its outcome.
+	Trigger       HandoffTrigger
+	State         HandoffState
+	EndMode       string
+	RequestedAt   time.Time
+	DoneAt        *time.Time
+	DepositedAt   *time.Time
 	WakeAttempted bool
 }
 
-// BuildUsageHandoffs counts handoffs over [since, until) by cause, with sleep
-// and wake counted separately.
-//
-// Causes: an automatic handoff is a context handoff, a manual one is manual. A
-// quota cause is not recorded anywhere, so it never gets a row: absent means
-// not measured, never 0. A handoff succeeded when done, failed when abandoned;
-// open ones are not counted yet. Its duration is request to done. Warm
-// hibernations (trigger hibernate) are not handoffs: hibernated counts every
-// one requested in the span, woken the ones that completed, wake_failed the
-// wakes that were tried and abandoned, closed the ones ended in closed mode or
-// ended while asleep. A sleep abandoned before its note was deposited never
-// slept and no wake was tried: it counts as hibernated only.
+// A quota cause is not recorded anywhere, so it never gets a row: absent means not measured, never 0.
+// Warm hibernations (trigger hibernate) are not handoffs: hibernated counts every one requested in the span.
+// A sleep abandoned before its note was deposited never slept and no wake was tried: it counts as hibernated only.
 func BuildUsageHandoffs(rows []UsageHandoffInput, since, until time.Time) apiv3.UsageHandoffsSummary {
 	type acc struct {
 		succeeded, failed int
@@ -89,9 +77,7 @@ func BuildUsageHandoffs(rows []UsageHandoffInput, since, until time.Time) apiv3.
 	return out
 }
 
-// countSleep classifies one sleep by what happened to it, on fields only. A
-// sleep ended without a wake (the session was terminated while asleep) is not
-// a failed wake: it is closed.
+// A sleep ended without a wake, the session terminated while asleep, is closed, not a failed wake.
 func countSleep(s *apiv3.UsageSleepSummary, r UsageHandoffInput) {
 	s.Hibernated++
 	closed := r.EndMode == "closed"

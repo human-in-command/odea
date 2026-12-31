@@ -19,7 +19,6 @@ func entry(t *testing.T, j string) *RegistryEntry {
 	return &e
 }
 
-// shell is a turn, waiting is not one.
 func TestRegistryInTurnShellAndWaiting(t *testing.T) {
 	cases := []struct {
 		status      string

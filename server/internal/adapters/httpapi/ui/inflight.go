@@ -187,7 +187,6 @@ func writeInflightResponse(writer http.ResponseWriter, res inflightResponse, log
 	}
 }
 
-// serveCoalesced authenticates the UI operator before coalescing identical concurrent GETs.
 func (h *Handler) serveCoalesced(
 	writer http.ResponseWriter,
 	req *http.Request,

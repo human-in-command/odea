@@ -6,9 +6,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// NewUsageMeasureTotals builds a UsageMeasureTotals from raw counters and
-// reporting flags. Unreported measures remain nil (never 0); total_input is
-// computed only when both input and cache_write are reported.
+// Unreported measures remain nil (never 0).
 func NewUsageMeasureTotals(in, out, cr, cw int64, cwReported bool, calls int64, callsReported bool) apiv3.UsageMeasureTotals {
 	inVal := in
 	outVal := out
@@ -60,10 +58,6 @@ func (a measureAcc) result() (*int64, bool) {
 	return &v, a.anyPartial || a.unknownCount > 0
 }
 
-// SumUsageMeasures sums a slice of UsageMeasureTotals while preserving partial
-// knowledge: a measure is nil only when zero sources report it, and when
-// reported and unreported sources are mixed, the known sum is kept with its
-// matching *_partial flag set to true.
 func SumUsageMeasures(items []apiv3.UsageMeasureTotals) apiv3.UsageMeasureTotals {
 	if len(items) == 0 {
 		return apiv3.UsageMeasureTotals{}
@@ -87,8 +81,6 @@ func SumUsageMeasures(items []apiv3.UsageMeasureTotals) apiv3.UsageMeasureTotals
 	return res
 }
 
-// UsageMeasureValue returns the pointer and partiality flag for one canonical
-// metric in m.
 func UsageMeasureValue(m apiv3.UsageMeasureTotals, metric apiv3.UsageMetric) (*int64, bool) {
 	switch metric {
 	case apiv3.UsageMetricCalls:
@@ -106,8 +98,6 @@ func UsageMeasureValue(m apiv3.UsageMeasureTotals, metric apiv3.UsageMetric) (*i
 	}
 }
 
-// usageBarActive reports whether an interval counts as active: it has at least
-// one call, or, when its calls are not reported, another measure above zero.
 func usageBarActive(m apiv3.UsageMeasureTotals) bool {
 	if m.Calls != nil {
 		return *m.Calls >= 1
@@ -120,12 +110,7 @@ func usageBarActive(m apiv3.UsageMeasureTotals) bool {
 	return false
 }
 
-// ComputeUsageBarMedians computes, for each of the five canonical measures, the
-// median over intervals that have at least one call, among those where the
-// measure is known. Idle intervals are skipped (nights must not pull the median
-// to zero); an active interval with a measured 0 counts as 0; an active
-// interval whose measure is unknown (nil) is ignored. When no interval is
-// retained, the median is nil.
+// Idle intervals are skipped: nights must not pull the median to zero.
 func ComputeUsageBarMedians(bars []apiv3.UsageRhythmBar) apiv3.UsageMeasureMedians {
 	var calls, in, cw, cr, out []int64
 	for _, b := range bars {
@@ -172,13 +157,8 @@ func medianInt64(vals []int64) *float64 {
 	return &med
 }
 
-// UsageSessionVisibleToActor enforces space visibility for usage reads.
-// Operators see every session visible under contextMode. Agent sessions are
-// additionally bounded to their own space set when pinned to specific spaces,
-// so an agent never sees sessions belonging exclusively to another space.
-// callerKnown tells a caller whose spaces were resolved (possibly none) from
-// one whose spaces are unknown (lookup failed or absent): an agent session
-// with unknown spaces sees nothing, so a transient error never widens access.
+// An agent session with unknown spaces sees nothing, so a transient lookup error never widens access.
+// An agent pinned to specific spaces never sees a session that belongs exclusively to another space.
 func UsageSessionVisibleToActor(actor Actor, callerSpaces SpaceSet, callerKnown bool, targetSpaces SpaceSet, contextMode string) bool {
 	if !SpaceSetVisible(targetSpaces, contextMode) {
 		return false

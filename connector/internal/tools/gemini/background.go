@@ -1,15 +1,8 @@
 package gemini
 
-// Detection of live non-daemon background tasks (such as backgrounded
-// `run_command` processes or subagents) owned by an `agy acp` engine.
-//
-// Antigravity CLI keeps the JSON-RPC `session/prompt` request open after the
-// model finishes its turn while waiting for non-daemon background tasks. For
-// message delivery (`ReadTurnState`), the session is steerable as soon as the
-// model turn ends; for liveness/activity reporting (`ReadActivity`), a session
-// executing a live non-daemon background task is still working (`busy`), while
-// standing daemons (`IsDaemon: true`), MCP servers, and idle timers (`schedule`)
-// leave the session idle (`listening`).
+// Antigravity CLI keeps the `session/prompt` request open after the model rests while non-daemon background tasks run:
+// delivery (ReadTurnState) may steer at once, but activity (ReadActivity) counts a live non-daemon task as busy.
+// Standing daemons (`IsDaemon: true`), MCP servers and schedule timers are not work.
 
 import (
 	"bytes"
@@ -41,9 +34,7 @@ type runCommandArguments struct {
 	IsDaemon bool `json:"IsDaemon"`
 }
 
-// parseProcStat extracts state, parent PID, and controlling TTY number from a
-// Linux `/proc/<pid>/stat` line. The process name in parentheses may contain
-// spaces or parentheses, so fields are parsed after the last `)`.
+// The process name may contain spaces or parentheses: fields are parsed after the last `)`.
 func parseProcStat(line string) (state string, ppid int, ttyNr int, ok bool) {
 	idx := strings.LastIndexByte(line, ')')
 	if idx < 0 || idx+1 >= len(line) {
@@ -64,8 +55,6 @@ func parseProcStat(line string) (state string, ppid int, ttyNr int, ok bool) {
 	return fields[0], p, tty, true
 }
 
-// parseProcEnviron parses a NUL-delimited Linux `/proc/<pid>/environ` payload
-// and returns the Antigravity variables relevant to background task detection.
 func parseProcEnviron(raw []byte) (convID, sourceMeta string) {
 	for _, entry := range bytes.Split(raw, []byte{0}) {
 		if len(entry) == 0 {
@@ -85,15 +74,8 @@ func parseProcEnviron(raw []byte) (convID, sourceMeta string) {
 	return convID, sourceMeta
 }
 
-// hasLiveBackgroundChild inspects `procRoot` (normally `/proc` on Linux) for a
-// live, non-zombie direct child of `enginePID` representing a non-daemon
-// background `run_command` task for `convID`.
-//
-// MCP servers (no `ANTIGRAVITY_*` env, `tty_nr == 0`) and standing daemons
-// (`IsDaemon: true` in `ANTIGRAVITY_SOURCE_METADATA`) are excluded.
-// When `allowPTYFallback` is true and a child lacks `ANTIGRAVITY_*` metadata,
-// a controlling PTY (`tty_nr != 0`) is accepted as a fallback signal because
-// Antigravity CLI runs `run_command` in a PTY and MCP servers over stdio pipes.
+// MCP servers (no `ANTIGRAVITY_*` env, no PTY) and standing daemons (`IsDaemon: true`) are excluded.
+// `run_command` runs in a PTY and MCP servers over stdio pipes, so with `allowPTYFallback` a child lacking `ANTIGRAVITY_*` metadata counts when it has a controlling PTY.
 func hasLiveBackgroundChild(procRoot string, enginePID int, convID string, allowPTYFallback bool) bool {
 	if procRoot == "" || enginePID <= 0 {
 		return false
@@ -156,8 +138,6 @@ func hasLiveBackgroundChild(procRoot string, enginePID int, convID string, allow
 	return false
 }
 
-// transcriptBackgroundKind inspects `transcript.jsonl` to classify what
-// background task was launched in the latest turn.
 func transcriptBackgroundKind(queue string) string {
 	ts, _ := parseTranscriptString(queue)
 	return ts.bgKind
@@ -191,9 +171,6 @@ func (a *Agent) checkBackgroundChild(enginePID int, convID string, allowPTYFallb
 	return hasLiveBackgroundChild("/proc", enginePID, convID, allowPTYFallback)
 }
 
-// hasActiveBackgroundWorkWith reports whether `c` is currently executing a
-// live non-daemon background task (command or subagent), excluding standing
-// daemons, MCP servers, and idle schedule timers.
 func (a *Agent) hasActiveBackgroundWorkWith(c *conversation, waitsBackground bool, ts transcriptState) bool {
 	if c == nil {
 		return false

@@ -5,10 +5,8 @@ import (
 	"testing"
 )
 
-// The auth-factors answer keeps the exact JSON of the former maps: the
-// no-database item is {"kind":"code"} alone; a code factor has neither
-// label nor synced; a passkey always has both (label "" when the stored label
-// is null); last_used_at is present and null when never used.
+// The auth-factors answer keeps the exact JSON of the former maps: a code factor has neither
+// label nor synced; a passkey always has both.
 func TestAuthFactorsJSONContract(t *testing.T) {
 	raw, err := json.Marshal(authFactorFallback{Kind: "code"})
 	if err != nil {
@@ -54,7 +52,6 @@ func TestAuthFactorsJSONContract(t *testing.T) {
 	}
 }
 
-// backed_up must be read as a boolean: anything else is false, never an error.
 func TestPasskeyBackedUpNonBooleanIsFalse(t *testing.T) {
 	if passkeyBackedUp([]byte(`{"backed_up":true}`)) != true {
 		t.Fatal("backed_up true must give true")

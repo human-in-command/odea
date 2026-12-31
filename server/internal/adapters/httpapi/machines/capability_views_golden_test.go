@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/testgolden"
 )
 
-// What the machines screen reads of stored capability documents, well formed or
-// not, must not move when the server changes how it reads them.
-
 var goldenNow = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 
 const goldenMachineCaps = `{

@@ -18,15 +18,7 @@ var conductPriority = map[ConductRule]int{
 	ConductRulePinnedDocStale:  6,
 }
 
-// JournalRunMessages computes the effective consecutive message run length for
-// an author writing a new message into a thread at timestamp now.
-//
-// recent must be ordered newest-first (descending ID). System lines from the
-// same author are ignored, gaps of at least ConductJournalHeartbeatGap (8 min)
-// break the monologue run (so periodic signs of life are exempted), a single
-// initial short acknowledgement followed by the real answer is exempted, and
-// all human question cards in a batch (--additional, standalone or paired with
-// an explanatory message) are exempted.
+// Gaps of at least ConductJournalHeartbeatGap (8 min) break the run, so periodic signs of life are exempted.
 func JournalRunMessages(recent []ConductRecentMessage, author ConductAuthor, now time.Time, limit int, isQuestion bool) int {
 	speeches := make([]ConductRecentMessage, 0, len(recent))
 	for _, m := range recent {
@@ -71,7 +63,6 @@ func JournalRunMessages(recent []ConductRecentMessage, author ConductAuthor, now
 	}
 	nonQuestionCount := n - questionCount
 	if nonQuestionCount <= 0 {
-		// Pure batch of human question cards (--additional): counts as one turn.
 		return 1
 	}
 
@@ -96,14 +87,11 @@ func JournalReminder(run, threshold int) *ConductReminder {
 	return nil
 }
 
-// JournalRefused reports whether the run length hits the refusal threshold.
 func JournalRefused(run, refuseAt int) bool {
 	return refuseAt > 0 && run >= refuseAt
 }
 
-// LongReminder returns a brevity reminder when a plain message exceeds longOver
-// runes without a one-line summary. Requests (such as human question cards,
-// whose opening line already serves as the hook) are excluded.
+// Requests are excluded: a human question card's opening line already serves as the hook.
 func LongReminder(kind string, length int, hasSummary bool, longOver int) *ConductReminder {
 	if kind == MessageKindRequest {
 		return nil
@@ -121,9 +109,6 @@ func LongReminder(kind string, length int, hasSummary bool, longOver int) *Condu
 	return nil
 }
 
-// GoalOldReminder asks the thread's pilot to review an aging goal. number
-// counts this reminder since the last review of the goal; from
-// GoalFirmReminderFrom on it is firm.
 func GoalOldReminder(threadID int64, stale bool, goalDate string, number int) *ConductReminder {
 	if !stale {
 		return nil
@@ -153,8 +138,6 @@ func GoalOldReminder(threadID int64, stale bool, goalDate string, number int) *C
 	}
 }
 
-// PoorQuestionReminder returns a reminder when an agent addresses a question
-// to a human without enough self-contained context or options.
 func PoorQuestionReminder(humanHandle string, options []string, content string, openQuestion bool) *ConductReminder {
 	trimmed := strings.TrimSpace(content)
 	charLen := utf8.RuneCountInString(trimmed)
@@ -188,8 +171,6 @@ func PoorQuestionReminder(humanHandle string, options []string, content string, 
 	}
 }
 
-// SelectConductReminder returns at most one reminder: a firm candidate first,
-// otherwise the highest priority one.
 func SelectConductReminder(candidates ...*ConductReminder) []ConductReminder {
 	var best *ConductReminder
 	bestRank := len(conductPriority) + 1
@@ -266,9 +247,6 @@ func IsSilentSystemMessage(kind, event string, eventData []byte) bool {
 	return kind == MessageKindSystem && IsSilentSystemEvent(event, eventData)
 }
 
-// IsSilentSystemEvent reports whether a system message event + event_data pair
-// belongs to the non-delivered system trace set (kept in thread history, never
-// pushed to connector inboxes).
 func IsSilentSystemEvent(event string, eventData []byte) bool {
 	if event == "" {
 		return false
@@ -276,7 +254,6 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	if event == "waiting_turn" || event == string(EventKindAccessChanged) {
 		return true
 	}
-	// Each event reads its own keys: the values stay undecoded until one is asked.
 	var data map[string]json.RawMessage
 	if len(eventData) > 0 {
 		_ = json.Unmarshal(eventData, &data)

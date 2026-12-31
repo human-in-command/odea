@@ -1,8 +1,6 @@
 package zcode
 
-// The model of a spawn goes with its reasoning level — without it, the engine
-// refuses the creation ("Reasoning level is required for account:…/GLM-5.3",
-// observed). Pure functions, on the settings returned by session/create.
+// Without a level the engine refuses the creation ("Reasoning level is required").
 
 import (
 	"reflect"
@@ -84,8 +82,6 @@ func TestSelectionDefaultLastLevel(t *testing.T) {
 	}
 }
 
-// An unlisted requested effort must never escalate to max: resolve on the ordered
-// scale to the highest allowed level <= requested, or the lowest allowed level.
 func TestSelectionNonEscalatingFallback(t *testing.T) {
 	cases := []struct {
 		requested string
@@ -112,8 +108,6 @@ func TestSelectionNonEscalatingFallback(t *testing.T) {
 	}
 }
 
-// Binary models (["disabled", "enabled"]): disabled/none -> disabled, any other
-// effort -> enabled. Exact matches produce no fallback; mapped values report one.
 func TestSelectionBinaryModelFallback(t *testing.T) {
 	cases := []struct {
 		requested    string
@@ -247,8 +241,7 @@ func TestSelectionModelWithoutReasoning(t *testing.T) {
 	}
 }
 
-// An identifier without a provider: only one engine model may bear that name; two
-// (two plans): refusal, never a random choice.
+// Two plans may serve one name: refused, never a random pick.
 func TestSelectionWithoutProvider(t *testing.T) {
 	s, _, err := modelSelection(fakeSettings(), "GLM-5.3", "")
 	if err != nil || s.ProviderID != "account:zai-individual-coding-plan" {
@@ -259,9 +252,6 @@ func TestSelectionWithoutProvider(t *testing.T) {
 	}
 }
 
-// Spawn requests arrive in many spellings (case, dot vs dash, whitespace): they
-// resolve to the engine's canonical ref. Best-match wins; a name served by two
-// providers stays ambiguous, an unknown name stays refused.
 func TestSelectionModelIDVariants(t *testing.T) {
 	resolved := []struct {
 		requested string
@@ -325,8 +315,7 @@ func TestLevelOnly(t *testing.T) {
 	if n, fb := levelOnly(r, "xhigh"); n != "high" || fb == nil {
 		t.Fatalf("unlisted xhigh on [low, high, max]: expected (high, fallback), got (%q, %+v)", n, fb)
 	}
-	// When the fallback resolves to the current level, no setThoughtLevel is needed
-	// but the fallback is still reported so the connector can log it.
+	// Reported even when it resolves to the current level, so it can be logged.
 	r.ThoughtLevel.Current = "high"
 	if n, fb := levelOnly(r, "xhigh"); n != "" || fb == nil || fb.Chosen != "high" {
 		t.Fatalf("fallback matching current level: expected (\"\", fallback->high), got (%q, %+v)", n, fb)

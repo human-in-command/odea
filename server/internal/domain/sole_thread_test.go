@@ -33,7 +33,6 @@ func TestRemainingAloneParticipant(t *testing.T) {
 	s2 := int64(20)
 	ended := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 
-	// Open agent session alone -> returned.
 	got := RemainingAloneParticipant([]SoleThreadParticipant{
 		{AgentID: 1, AgentType: "gemini", SessionID: &s1},
 	})
@@ -41,7 +40,6 @@ func TestRemainingAloneParticipant(t *testing.T) {
 		t.Fatalf("expected sole open agent session, got %+v", got)
 	}
 
-	// Multiple participants -> nil.
 	if RemainingAloneParticipant([]SoleThreadParticipant{
 		{AgentID: 1, AgentType: "gemini", SessionID: &s1},
 		{AgentID: 2, AgentType: "claude-code", SessionID: &s2},
@@ -49,7 +47,6 @@ func TestRemainingAloneParticipant(t *testing.T) {
 		t.Fatal("multiple remaining participants must return nil")
 	}
 
-	// Human participant -> nil (both English and legacy French spellings).
 	for _, ht := range []string{"human", " Human "} {
 		if RemainingAloneParticipant([]SoleThreadParticipant{
 			{AgentID: 1, AgentType: ht, SessionID: &s1},
@@ -58,7 +55,6 @@ func TestRemainingAloneParticipant(t *testing.T) {
 		}
 	}
 
-	// Nil session or ended session -> nil.
 	if RemainingAloneParticipant([]SoleThreadParticipant{
 		{AgentID: 1, AgentType: "gemini", SessionID: nil},
 	}) != nil {

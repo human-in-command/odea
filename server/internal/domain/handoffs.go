@@ -61,7 +61,6 @@ func HandoffRequiresImmediateEnd(handoffNote string, fallbackCredit, creditSwitc
 	return fallbackCredit || creditSwitch || handoffNote == ExpiredHandoffRescueNote
 }
 
-// Handoff domain bounds and timing constants.
 const (
 	HandoffBreadcrumbMax          = 2000
 	HandoffInstructionReserve     = 8000
@@ -81,35 +80,26 @@ const (
 	HandoffSoftEndMax             = 5 * time.Minute
 	HandoffDefaultDelayMinutes    = 5
 	HandoffDefaultReturnDelayMins = 10.0
-	// HandoffUnreadRescueMax: how long past its deadline a handoff is kept
-	// while its rescue cannot read.
-	HandoffUnreadRescueMax = time.Hour
+	HandoffUnreadRescueMax        = time.Hour
 )
 
-// KeepsUnreadHandoff reports whether an expired handoff whose rescue could not
-// read is kept for another pass. The bound is the age since the deadline, not
-// how long the reads have been failing.
+// The bound is the age since the deadline, not how long the reads have been failing.
 func KeepsUnreadHandoff(dueAt, now time.Time) bool {
 	return now.Sub(dueAt) <= HandoffUnreadRescueMax
 }
 
-// Continuity headings expected at the top of a handoff note (advisory only).
 const (
 	HandoffHeadingRoleAndPosture      = "## My role and posture"
 	HandoffHeadingWhenIDelegate       = "## When and how I delegate"
 	HandoffHeadingDurableInstructions = "## Durable instructions from the human"
 )
 
-// HandoffContinuitySections lists the three canonical English continuity
-// headings reported when missing on deposit.
 var HandoffContinuitySections = []string{
 	HandoffHeadingRoleAndPosture,
 	HandoffHeadingWhenIDelegate,
 	HandoffHeadingDurableInstructions,
 }
 
-// handoffContinuitySectionVariants pairs each canonical English heading with
-// its accepted French equivalents (accented, ASCII, and curly apostrophe).
 var handoffContinuitySectionVariants = [][]string{
 	{
 		HandoffHeadingRoleAndPosture,
@@ -128,14 +118,12 @@ var handoffContinuitySectionVariants = [][]string{
 	},
 }
 
-// Handoff end modes recorded on completed handoffs.
 const (
 	HandoffEndTerminated = "terminated"
 	HandoffEndClosed     = "closed"
 	HandoffEndMarked     = "marked"
 )
 
-// Handoff successor return states.
 const (
 	HandoffReturnReturned = "returned"
 	HandoffReturnExpected = "expected"
@@ -156,14 +144,12 @@ type HandoffWakeupSummary struct {
 
 type HandoffDocSummary struct {
 	ID        int64
-	Kind      string // "doc", "note", or "deck"
+	Kind      string
 	Title     string
 	Version   int
-	DateLabel string // deposit or last-update date, "02/01 15:04" UTC; "" when unknown
+	DateLabel string
 }
 
-// HandoffAttachment describes an unarchived file attached to a message or thread,
-// rendered verbatim in emergency handoff briefs.
 type HandoffAttachment struct {
 	ID           int64
 	Name         string
@@ -173,39 +159,32 @@ type HandoffAttachment struct {
 	ContentKeyID *string
 }
 
-// HandoffThreadInventory holds the structured state of an open thread for
-// outgoing memory-aid breadcrumbs and successor instructions.
 type HandoffThreadInventory struct {
-	ID             int64
-	Subject        string
-	LastActivityAt *time.Time
-	ActivityLabel  string
-	Goal           string
-	GoalStale      bool
-	GoalDate       string
-	Alone          bool
-	// Outside: a guest, a team or another human than the owner reads the thread.
-	Outside           bool
-	Participants      []string
-	RequestsForMe     []OpenRequestResume
-	RequestsFromMe    []HandoffRequestSummary
-	Wakeups           []HandoffWakeupSummary
-	StalePinnedDocIDs []int64
-	ActiveDocs        []HandoffDocSummary
-	Attachments       []HandoffAttachment
-	OpenCards         []HandoffCardSummary
-	// CorrectedCards are the cards whose answer the human corrected.
-	CorrectedCards []HandoffCardSummary
-	Steps          []ThreadStep
-	StepsUnread    bool
-	RequestsUnread bool
-	// OpenCardsUnread and CorrectedCardsUnread: the read of those cards failed.
+	ID                   int64
+	Subject              string
+	LastActivityAt       *time.Time
+	ActivityLabel        string
+	Goal                 string
+	GoalStale            bool
+	GoalDate             string
+	Alone                bool
+	Outside              bool
+	Participants         []string
+	RequestsForMe        []OpenRequestResume
+	RequestsFromMe       []HandoffRequestSummary
+	Wakeups              []HandoffWakeupSummary
+	StalePinnedDocIDs    []int64
+	ActiveDocs           []HandoffDocSummary
+	Attachments          []HandoffAttachment
+	OpenCards            []HandoffCardSummary
+	CorrectedCards       []HandoffCardSummary
+	Steps                []ThreadStep
+	StepsUnread          bool
+	RequestsUnread       bool
 	OpenCardsUnread      bool
 	CorrectedCardsUnread bool
 }
 
-// HandoffCardSummary is one open decision card (ask) still waiting for a
-// human answer on a taken-over thread.
 type HandoffCardSummary struct {
 	MessageID     int64
 	To            string
@@ -213,9 +192,7 @@ type HandoffCardSummary struct {
 	PromptExcerpt string
 }
 
-// HandoffLaunchedSession describes a live child session spawned by the predecessor lineage.
-// The optional Code, State and PrimaryThreadID details appear in the successor
-// line only when at least one of them is known (legacy rows render as before).
+// Legacy rows render as before: the optional details appear only when at least one of them is known.
 type HandoffLaunchedSession struct {
 	ActionID        int64
 	SessionID       int64
@@ -225,15 +202,13 @@ type HandoffLaunchedSession struct {
 	PrimaryThreadID *int64
 }
 
-// HandoffChoice captures explicit tool/model/reasoning/level choices made at handoff.
-// Pointer fields distinguish omitted (nil) from explicit empty string ("" = tool default).
+// Pointer fields distinguish omitted (nil) from an explicit empty string, which means the tool default.
 type HandoffChoice struct {
 	Tool      string
 	Model     *string
 	Reasoning *string
 	Level     string
-	// Fallback states that Level could not be served; nil when it was.
-	Fallback *LevelFallback
+	Fallback  *LevelFallback
 }
 
 type HandoffInstructionInput struct {
@@ -250,16 +225,15 @@ type HandoffInstructionInput struct {
 	Launched        []HandoffLaunchedSession
 	LaunchedOmitted int
 	FallbackCredit  bool
-	Automatic       bool // a warm hibernation woken by a message: the brief names no requester
+	Automatic       bool
 	Unread          HandoffUnread
 }
 
-// HandoffUnread says which parts of the brief could not be read, so that the
-// brief names them instead of passing them off as absent.
+// The brief names the parts it could not read, instead of passing them off as absent.
 type HandoffUnread struct {
 	Threads  bool
 	Launched bool
-	Original bool // the original role and brief
+	Original bool
 }
 
 type HandoffReturnStatus struct {
@@ -282,8 +256,6 @@ func truncateRunes(s string, max int) string {
 	return string(r[:max-1]) + "…"
 }
 
-// TruncateBreadcrumbLine bounds a breadcrumb line to HandoffBreadcrumbMax
-// runes, ellipsis included, without splitting a multi-byte UTF-8 sequence.
 func TruncateBreadcrumbLine(line string) string {
 	if utf8.RuneCountInString(line) <= HandoffBreadcrumbMax {
 		return line
@@ -324,8 +296,7 @@ func HandoffEndReason(successor string) string {
 	return "handed off to " + handoffSuccessorName(successor)
 }
 
-// HandoffLineRelayed builds the final breadcrumb sent to a predecessor session
-// that Odea cannot terminate directly.
+// Sent to a predecessor session that Odea cannot terminate directly.
 func HandoffLineRelayed(successor string) string {
 	start := "Handoff done: "
 	end := " took over your threads and requests. You are handed off: stop, do not write in Odea anymore; close the session."
@@ -336,8 +307,6 @@ func HandoffLineRelayed(successor string) string {
 	return truncateRunes(start+handoffName(handoffSuccessorName(successor), budget)+end, HandoffBreadcrumbMax)
 }
 
-// HandoffLineAbandoned builds the breadcrumb notifying a predecessor that its
-// handoff was abandoned and it remains in place.
 func HandoffLineAbandoned(handoffID int64, reason string) string {
 	start := fmt.Sprintf("Handoff #%d abandoned: ", handoffID)
 	end := ". You stay in place: continue your work."
@@ -348,8 +317,6 @@ func HandoffLineAbandoned(handoffID int64, reason string) string {
 	return truncateRunes(start+handoffName(reason, budget)+end, HandoffBreadcrumbMax)
 }
 
-// HandoffLineLateSuccessor builds the breadcrumb sent to a successor that
-// declared itself after its handoff was already abandoned.
 func HandoffLineLateSuccessor(oldSession string, predecessorEnded bool) string {
 	start := "Handoff abandoned before you declared: "
 	end := " stays in place, you have nothing to take over: stop."
@@ -363,8 +330,6 @@ func HandoffLineLateSuccessor(oldSession string, predecessorEnded bool) string {
 	return truncateRunes(start+handoffName(oldSession, budget)+end, HandoffBreadcrumbMax)
 }
 
-// HandoffLineLaunched formats the predecessor's still-alive spawned sessions
-// for the successor's prompt header. Returns "" when none are active.
 func HandoffLineLaunched(launched []HandoffLaunchedSession, omitted int) string {
 	if len(launched) == 0 {
 		return ""
@@ -390,8 +355,7 @@ func HandoffLineLaunched(launched []HandoffLaunchedSession, omitted int) string 
 		strings.Join(cites, ", ") + "."
 }
 
-// launchedSessionDetail renders the live details of a spawned session, empty
-// when none is known so the line stays strictly identical to the legacy one.
+// Empty when no detail is known, so that the line stays strictly identical to the legacy one.
 func launchedSessionDetail(l HandoffLaunchedSession) string {
 	var parts []string
 	if code := strings.TrimSpace(l.Code); code != "" {
@@ -406,7 +370,6 @@ func launchedSessionDetail(l HandoffLaunchedSession) string {
 	return strings.Join(parts, ", ")
 }
 
-// ClassifyChildSessionState refines a spawned child's base state with live presence.
 func ClassifyChildSessionState(baseState string, inTurn bool) string {
 	switch baseState {
 	case "", "pending", HandoffStateHibernated:
@@ -437,8 +400,6 @@ func handoffContainsAnySection(text string, variants []string) bool {
 	return false
 }
 
-// HandoffMissingSectionCount returns how many of the three required continuity
-// headings (accepted in English or French) are missing from handoffNote.
 func HandoffMissingSectionCount(handoffNote string) int {
 	missing := 0
 	for _, variants := range handoffContinuitySectionVariants {

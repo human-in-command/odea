@@ -1,10 +1,5 @@
 package vibe
 
-// The vibe delivery: the batch queue itself lives in the shared spine
-// (tools/turnspine); this file holds what is vibe-only — opening the queue,
-// running one batch as a `vibe --resume` turn, the prompt-size batching, and
-// the liveness pulse.
-
 import (
 	"fmt"
 	"os"
@@ -16,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// OpenDelivery: contract.Delivers.
 func (a *Agent) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	a.mu.Lock()
 	c := a.convs[s.Key]
@@ -37,7 +31,6 @@ func (a *Agent) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (con
 	return g, nil
 }
 
-// entry: one queued message, in the vibe prompt batching's terms.
 type entry struct {
 	id     string
 	thread string
@@ -60,13 +53,11 @@ func fromEntries(batch []entry) []turnspine.Entry {
 	return out
 }
 
-// FitBatch: the vibe prompt-size batching (prompt.go).
 func (a *Agent) FitBatch(file []turnspine.Entry) ([]turnspine.Entry, []turnspine.Entry, string) {
 	b, w, note := batchThatFits(toEntries(file), batchBudget(a.goos), a.goos)
 	return fromEntries(b), fromEntries(w), note
 }
 
-// batchPlan: everything decided before the turn process starts.
 type batchPlan struct {
 	c         *conversation
 	id        conversation
@@ -80,8 +71,6 @@ type batchPlan struct {
 	lease     contract.LeasedCredential
 }
 
-// planBatch: the pre-flight of a batch. ok=false with the outcome to return
-// when the turn must not start.
 func (a *Agent) planBatch(key string, file []entry) (plan batchPlan, outcome int, ok bool) {
 	a.mu.Lock()
 	c := a.convs[key]
@@ -171,21 +160,17 @@ func (a *Agent) planBatch(key string, file []entry) (plan batchPlan, outcome int
 		sup: sup, env: a.accessEnv(env, lease), lease: lease}, 0, true
 }
 
-// refused: journals and reports a pre-flight refusal.
 func (a *Agent) refused(key string, err error) int {
 	a.journal("conversation %s : %v", key, err)
 	a.TurnFailed(key, false, err.Error())
 	return turnspine.TurnFailed
 }
 
-// RunBatch: one batch as a `vibe --resume` turn, for the shared queue — the
-// outcome in a BatchResult (vibe reads no retry facts from its output yet).
+// Vibe's output carries no retry facts yet.
 func (a *Agent) RunBatch(key string, batch []turnspine.Entry) turnspine.BatchResult {
 	return turnspine.BatchResult{Outcome: a.runBatch(key, batch)}
 }
 
-// runBatch: one batch as a `vibe --resume` turn. Returns a turnspine.Turn*
-// outcome.
 func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 	file := toEntries(batch)
 	plan, outcome, ok := a.planBatch(key, file)
@@ -263,7 +248,6 @@ func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 	return turnspine.TurnEntered
 }
 
-// deliveriesSid: the session number the open queue holds for this key.
 func (a *Agent) deliveriesSid(key string) int64 {
 	if q, ok := a.deliveries.ByKey(key).(*turnspine.Queue[*conversation]); ok {
 		return q.SessionID()
@@ -271,7 +255,6 @@ func (a *Agent) deliveriesSid(key string) int64 {
 	return 0
 }
 
-// Pulse: the queue's liveness, vibe's terms.
 func (a *Agent) Pulse(key string) (bool, string, bool) {
 	a.mu.Lock()
 	c := a.convs[key]
@@ -290,7 +273,6 @@ func (a *Agent) Pulse(key string) (bool, string, bool) {
 	return false, "launch " + key + ": first turn ended without a Vibe session to resume", false
 }
 
-// DetailText: how vibe delivers, one line without secret.
 func (a *Agent) DetailText() string {
 	return "by the machine connector: each message batch resumes the conversation (vibe --resume)"
 }

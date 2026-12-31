@@ -10,8 +10,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// The context estimate, on two measured turns (turn 1 without a tool; turn 2
-// with a file read = two calls, prefix read twice from cache).
 func TestContextAfterTurn(t *testing.T) {
 	t1 := cursorTokens{Input: 4, Output: 4, CacheRead: 8033, CacheWrite: 8715}
 	t2 := cursorTokens{Input: 6, Output: 83, CacheRead: 33667, CacheWrite: 260}
@@ -79,7 +77,6 @@ func TestReadTokensTranscriptRequests(t *testing.T) {
 	}
 	transcriptPath := filepath.Join(transcriptDir, chatID+".jsonl")
 
-	// Turn 1 with tool calls (3 assistant steps, including a >100 KiB line).
 	bigPad := strings.Repeat("x", 110*1024)
 	turn1Transcript := strings.Join([]string{
 		`{"role":"user","message":{"content":[{"type":"text","text":"step 1"}]}}`,
@@ -104,7 +101,6 @@ func TestReadTokensTranscriptRequests(t *testing.T) {
 		t.Fatalf("turn 1 tokens = %+v, want %+v", *got, want)
 	}
 
-	// Turn 2 adds 2 more assistant steps (total 5).
 	turn2Transcript := turn1Transcript + strings.Join([]string{
 		`{"role":"user","message":{"content":[{"type":"text","text":"step 2"}]}}`,
 		`{"role":"assistant","message":{"content":[{"type":"tool_use","name":"edit"}]}}`,
@@ -186,7 +182,6 @@ func TestReadTokensLegacyKeyAsConversation(t *testing.T) {
 func TestReadTokensWithCacheWrite(t *testing.T) {
 	a, _ := testCursorAgent(t)
 
-	// Explicit cacheWriteTokens=0 -> WithCacheWrite: true.
 	c1 := &conversation{Record: turnspine.NewRecord("cursor-cw-1", "cursor-cw-1", "/repo", "demo", "worker", "")}
 	a.Convs[c1.SpineKey()] = c1
 	a.collectFacts(c1, `{"type":"result","subtype":"success","result":"ok","session_id":"d4e5f6a7-b8c9-0123-def0-123456789012","usage":{"inputTokens":40,"outputTokens":15,"cacheReadTokens":500,"cacheWriteTokens":0}}`, "")
@@ -195,7 +190,6 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v err=%v", got1, err)
 	}
 
-	// Omitted cacheWriteTokens -> WithCacheWrite: false.
 	c2 := &conversation{Record: turnspine.NewRecord("cursor-cw-2", "cursor-cw-2", "/repo", "demo", "worker", "")}
 	a.Convs[c2.SpineKey()] = c2
 	a.collectFacts(c2, `{"type":"result","subtype":"success","result":"ok","session_id":"e5f6a7b8-c9d0-1234-ef01-234567890123","usage":{"inputTokens":40,"outputTokens":15,"cacheReadTokens":500}}`, "")

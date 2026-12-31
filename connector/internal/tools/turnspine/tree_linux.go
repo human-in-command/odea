@@ -2,11 +2,7 @@
 
 package turnspine
 
-// Linux extras for StopTree and StopPid: in addition to the leader's process
-// group (-pid), capture the turn's dedicated systemd scope cgroup (when
-// OutsideService isolated it under an odea-*.scope unit) and any live /proc
-// descendants (which may have moved to another PGID via setsid/setpgid, e.g.
-// OpenCode's bash tool) before signaling the leader, so nothing survives.
+// Also captured before the leader is signaled: the turn's systemd scope, and descendants that left the process group (setsid, setpgid, e.g. OpenCode's bash tool).
 
 import (
 	"io/fs"
@@ -83,7 +79,6 @@ func (t turnTargets) anyAlive(leaderPID int) bool {
 	return false
 }
 
-// parseCgroupV2Path extracts the unified cgroup v2 path from /proc/<pid>/cgroup.
 func parseCgroupV2Path(content string) string {
 	for _, line := range strings.Split(content, "\n") {
 		if strings.HasPrefix(line, "0::") {
@@ -93,9 +88,7 @@ func parseCgroupV2Path(content string) string {
 	return ""
 }
 
-// isDedicatedTurnScope reports whether targetPath is a transient Odea scope
-// cgroup distinct from the connector's own cgroup (never killing odea.service
-// or the caller's session cgroup).
+// Never odea.service or the caller's session cgroup.
 func isDedicatedTurnScope(targetPath, selfPath string) bool {
 	if targetPath == "" || targetPath == "/" || targetPath == selfPath {
 		return false
@@ -156,8 +149,6 @@ func listProcPIDs() []int {
 	return out
 }
 
-// collectDescendantPIDs walks /proc stats and returns all descendant PIDs of
-// rootPID along with their process group IDs.
 func collectDescendantPIDs(rootPID int, statOf func(int) (string, error), allPIDs func() []int) (pids []int, pgids []int) {
 	if rootPID <= 1 {
 		return nil, nil

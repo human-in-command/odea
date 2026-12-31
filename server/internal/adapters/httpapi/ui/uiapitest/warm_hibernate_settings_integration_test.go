@@ -85,7 +85,6 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// 1. Defaults on GET /api/v3/ui/settings/auto-handoff and GET /api/v3/ui/me.
 	getResp, getBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/settings/auto-handoff", nil, opHeaders)
 	if getResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET settings status=%d body=%s", getResp.StatusCode, string(getBody))
@@ -104,7 +103,6 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 		t.Fatalf("default warm_hibernate_context_min = %v, want 50000", settings["warm_hibernate_context_min"])
 	}
 
-	// 2. Out-of-range values rejected with 422.
 	badIdleResp, _ := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
 		"warm_hibernate_idle_minutes": 9,
 	}, opHeaders)
@@ -118,7 +116,6 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 		t.Fatalf("PUT context_min=500001 status=%d, want 422", badCtxResp.StatusCode)
 	}
 
-	// 3. Valid update persists across both endpoints without altering active auto-handoff threshold.
 	putResp, putBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
 		"warm_hibernate_enabled":           true,
 		"warm_hibernate_idle_minutes":      30,

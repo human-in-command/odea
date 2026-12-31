@@ -1,25 +1,7 @@
 package cursor
 
-// A cursor-agent turn: `-p <prompt> --output-format json --workspace
-// <repository> [--resume <session_id>] [--model <id>]`, which returns a JSON
-// object `{"type":"result","subtype":"success","result":…,"session_id":…}`
-// (measured).
-//
-// On Windows, the CLI is a `cursor-agent.cmd` (not in the PATH, resolved each
-// time — never `versions\<v>\…`, which the automatic update changes) that passes
-// to `powershell -File cursor-agent.ps1`, then to `node`. The text of a turn comes
-// from Odea: it must never go through `cmd.exe` (the command line of a .cmd is
-// interpreted there: `%VAR%`, `&`, quotes). The turn therefore goes through the
-// neighboring `cursor-agent.ps1`, called by a FIXED powershell command that reads
-// each argument from an environment variable: no Odea text enters an interpreted
-// command line. What remains are the straight quotes, which powershell 5.1 passes
-// badly to `node` (the argument would be cut, its pieces read as options): they
-// are replaced by typographic quotes. No option is added beyond these and those of
-// the machine configuration. Each turn carries `--force` and `--approve-mcps`
-// (full bypass, like Claude Code and ZCode). `--trust` only comes from the
-// connector, for a repository under a confirmed root and ticked in Odea
-// (Tour.Trust), and stays refused in the configuration. Never `--mode`: every
-// spawned session works as a full agent.
+// Windows: the CLI is a `cursor-agent.cmd` resolved each time, never `versions\\<v>\\…` (the update changes it). A turn's text never goes through `cmd.exe`: a fixed powershell call reads it from an environment variable, and its straight quotes become typographic ones (powershell 5.1 cuts them before `node`).
+// Each turn carries `--force` and `--approve-mcps`; `--trust` only comes from the connector.
 
 import (
 	"encoding/json"
@@ -33,29 +15,20 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// Turn: what a turn asks of the CLI.
 type Turn struct {
 	Invite     string
 	Folder     string
-	Resumption string   // the session_id to resume; "": a new conversation
-	Args       []string // those of the machine configuration (outils.cursor-agent.args)
-	// Trust: the repository is under a confirmed root and ticked in Odea: `--trust`.
-	Trust bool
-	// Model: that of the spawn, on each turn of the conversation (`--model`);
-	// empty: the CLI default.
-	Model string
+	Resumption string
+	Args       []string
+	Trust      bool
+	Model      string
 }
 
-// forbiddenOptions: never in the machine configuration. `--trust` only comes
-// from the connector's judgement.
 var forbiddenOptions = []string{"--trust"}
 
-// placedOptions: the bypass of each turn. The connector sets them itself;
-// finding them, or their aliases, in the configuration does not pass them a second
-// time.
+// Finding them, or their aliases, in the configuration does not pass them a second time.
 var placedOptions = []string{"--approve-mcps", "--yolo", "--force", "-f"}
 
-// forbiddenOption: the first forbidden option of `args` ("": none).
 func forbiddenOption(args []string) string {
 	for _, a := range args {
 		name, _, _ := strings.Cut(a, "=")
@@ -68,10 +41,8 @@ func forbiddenOption(args []string) string {
 	return ""
 }
 
-// cleanPrompt: the prompt as it goes out. Never a leading `-` (the CLI would
-// read it as an option); on Windows, neither a straight quote nor a trailing
-// backslash (see the header). It cuts nothing (the limit is enforced before,
-// prompt.go).
+// Never a leading `-`: the CLI would read it as an option. Neither a straight quote nor a trailing backslash
+// on Windows. It cuts nothing: the limit is enforced in prompt.go.
 func cleanPrompt(text, goos string) string {
 	t := strings.ReplaceAll(text, "\x00", "")
 	if strings.TrimSpace(t) == "" {
@@ -89,9 +60,6 @@ func cleanPrompt(text, goos string) string {
 	return t
 }
 
-// argsWithoutBypass: the configuration, without the options the connector already
-// sets, nor `--mode` and its value (no more modes, even from the machine
-// configuration).
 func argsWithoutBypass(args []string) []string {
 	var out []string
 	for n := 0; n < len(args); n++ {
@@ -127,8 +95,6 @@ func turnArgs(t Turn, goos string) []string {
 	return append(a, argsWithoutBypass(t.Args)...)
 }
 
-// AgentCommand: the command line of a turn, and the variables it reads
-// (Windows only: arguments go through the environment there).
 func AgentCommand(goos, bin string, t Turn) ([]string, [][2]string, error) {
 	if x := forbiddenOption(t.Args); x != "" {
 		return nil, nil, fmt.Errorf("option %s refused in tools.cursor-agent.args "+
@@ -161,7 +127,6 @@ func AgentCommand(goos, bin string, t Turn) ([]string, [][2]string, error) {
 	return argv, env, nil
 }
 
-// extension: `.cmd` of a Windows or POSIX path ("": none).
 func extension(p string) string {
 	b := anyBase(p)
 	if i := strings.LastIndexByte(b, '.'); i > 0 {
@@ -170,10 +135,7 @@ func extension(p string) string {
 	return ""
 }
 
-// readResult: the session_id and the text returned by a turn; error if the CLI
-// did not return a success (with what it said).
-// ErrNoJSONResult: the turn's output carried no result event — the cause, when
-// there is one, is on stderr.
+// No result event in the output: the cause, when there is one, is on stderr.
 var ErrNoJSONResult = errors.New("no JSON result")
 
 func readResult(output string) (key, text string, err error) {
@@ -208,9 +170,8 @@ func readResult(output string) (key, text string, err error) {
 	return "", "", fmt.Errorf("%w (%s)", ErrNoJSONResult, turnspine.Summary(output, "empty output"))
 }
 
-// trimModelList (pure): the stderr of an unknown model ends with the list of
-// the provider's available models; keep the sentence itself ("Cannot use this
-// model: …") and drop the list — it fills the whole message.
+// The stderr of an unknown model ends with the list of available models: keep the sentence only,
+// the list fills the whole message.
 func trimModelList(errs string) string {
 	if !contract.HasFailureSign(AgentTool, contract.MarkModelGone, errs) {
 		return errs
@@ -224,8 +185,6 @@ func trimModelList(errs string) string {
 	return strings.Join(lines, "\n")
 }
 
-// OutOfCreditSign (pure): does a cursor-agent error or output carry a sign of
-// an exhausted Cursor plan, quota, or rate limit?
 func OutOfCreditSign(s string) bool {
 	return contract.HasFailureSign(AgentTool, contract.MarkRefusal, s)
 }

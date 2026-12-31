@@ -1,9 +1,6 @@
-// The consent Claude Code asks for before it can be launched without permission
-// prompts (contract.AsksLaunchConsent): `claude --bg --permission-mode
-// bypassPermissions` refuses until `skipDangerousModePermissionPrompt` is true
-// in the user settings, in an administrator's settings, or in the folder's
-// `.claude/settings.local.json`. The project's shared `.claude/settings.json`
-// and `--settings` do not count (measured on 2.1.356).
+// `claude --bg --permission-mode bypassPermissions` refuses until `skipDangerousModePermissionPrompt` is true
+// in the user settings, an administrator's settings or the folder's `.claude/settings.local.json` (measured on
+// 2.1.356: the project's shared settings and `--settings` do not count).
 package claude
 
 import (
@@ -22,8 +19,7 @@ import (
 )
 
 const (
-	consentKey = "skipDangerousModePermissionPrompt"
-	// formerConsentKey: where earlier versions recorded it, in the global file.
+	consentKey       = "skipDangerousModePermissionPrompt"
 	formerConsentKey = "bypassPermissionsModeAccepted"
 	bypassMode       = "bypassPermissions"
 )
@@ -33,9 +29,9 @@ const (
 type keyReading int
 
 const (
-	keyAbsent keyReading = iota // no file, or a readable one without the key
+	keyAbsent keyReading = iota
 	keyTrue
-	keyDoubt // unreadable, not a JSON object, or another value
+	keyDoubt
 )
 
 func readConsentKey(file, key string) keyReading {
@@ -84,11 +80,8 @@ func (c *Claude) managedFiles() (files []string, doubt bool) {
 	return files, err != nil && !errors.Is(err, fs.ErrNotExist)
 }
 
-// consentEnv: the environment of a launched session, which decides the files
-// read.
 func consentEnv(extra map[string]string) []string { return BgLaunchEnv(os.Environ(), extra) }
 
-// LaunchConsent: contract.AsksLaunchConsent.
 func (c *Claude) LaunchConsent(permission string, extra map[string]string, folder string) *apiv3.LaunchConsent {
 	if permission != bypassMode {
 		return nil
@@ -120,9 +113,7 @@ func (c *Claude) LaunchConsent(permission string, extra map[string]string, folde
 	return consent(apiv3.LaunchConsentRequired)
 }
 
-// GrantLaunchConsent: contract.AsksLaunchConsent. Adds the only key to the user
-// settings, keeping the others in their order, after a backup; an invalid file
-// is never touched.
+// Keeps the other keys in their order, after a backup; an invalid file is never touched.
 func (c *Claude) GrantLaunchConsent(permission string, extra map[string]string) (string, error) {
 	if permission != bypassMode {
 		return "", contract.NewRefusal("launches in %s mode need no consent", permission)

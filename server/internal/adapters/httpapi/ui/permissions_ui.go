@@ -46,10 +46,8 @@ type PermissionRow struct {
 	Machine        string
 }
 
-// normalizePermissionInput converts a stored JSONB permission input into a plain
-// text string suitable for frontend parsing and command extraction. Connectors
-// send tool input as a JSON-encoded string (stored as a JSONB string), whereas
-// direct callers may store a JSONB object directly.
+// Connectors send tool input as a JSON-encoded string, while direct callers store a JSONB
+// object.
 func normalizePermissionInput(raw []byte) string {
 	trimmed := strings.TrimSpace(string(raw))
 	if trimmed == "" || trimmed == "null" {
@@ -126,8 +124,6 @@ func extractPermissionCommand(tool, inputStr string) (string, bool) {
 	return truncatePermissionRunes(cleanPermissionText(text), permissionCommandMaxRunes)
 }
 
-// extractPermissionDescription returns the optional description field from a
-// JSON object tool input, cleaned and bounded for secondary display.
 func extractPermissionDescription(inputStr string) string {
 	var obj map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(inputStr), &obj); err != nil || obj == nil {
@@ -156,8 +152,6 @@ func normalizePermissionOptions(raw []byte) []string {
 	return opts
 }
 
-// BuildUIPermissionCard formats a permission_requests row into the shared UI
-// card consumed by both For You and the thread permission banner.
 func BuildUIPermissionCard(row PermissionRow) *httpx.PermissionRequestCard {
 	inputStr := normalizePermissionInput(row.InputRaw)
 	cmd, cmdTrunc := extractPermissionCommand(row.Tool, inputStr)

@@ -6,12 +6,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// A panel is the block that opens it, followed by the blocks filed in it (PanelID).
-// Remarks target one of these blocks; the choices, the verdict and the place of the
-// panel are those of the block that opens it.
+// A panel is the block that opens it, plus the blocks filed in it (PanelID).
+// The opening block owns the choices, the verdict and the place of the whole panel.
 
-// PanelOf returns the block that opens the panel of a block: itself, unless it is
-// filed in the panel of another.
 func PanelOf(b Block) int64 {
 	if b.PanelID != nil {
 		return *b.PanelID
@@ -19,7 +16,6 @@ func PanelOf(b Block) int64 {
 	return b.ID
 }
 
-// CheckPanelContent refuses to a content what belongs to its whole panel.
 func CheckPanelContent(blockType string, choices, beside, after bool) *Refusal {
 	switch {
 	case blockType == "section":
@@ -54,8 +50,6 @@ func CheckPanelContent(blockType string, choices, beside, after bool) *Refusal {
 	return nil
 }
 
-// CheckPanelOpen refuses to file a block in something else than a panel waiting for
-// its verdict. `blocks` are those of the deck.
 func CheckPanelOpen(blocks []Block, panelID int64) *Refusal {
 	refuse := func(why, whatToDo string) *Refusal {
 		return InvalidInput(apiv3.CodeInvalidField, why, whatToDo,
@@ -82,8 +76,6 @@ func CheckPanelOpen(blocks []Block, panelID int64) *Refusal {
 	return refuse(fmt.Sprintf("There is no panel #%d in this deck.", panelID), "Read the deck again.")
 }
 
-// CheckMoveInPanel refuses to move a content out of its panel. `panelID` is the panel of
-// the moved block, `target` the one of the block it would follow (0: none).
 func CheckMoveInPanel(panelID, target int64) *Refusal {
 	if panelID == target {
 		return nil
@@ -106,8 +98,6 @@ func PanelEnd(blocks []Block, block Block) int {
 	return end
 }
 
-// AwaitedDecisions counts the panels that still wait for the human: they offer choices,
-// none is taken, and no human remark on any of their contents answers them.
 func AwaitedDecisions(blocks []Block) int {
 	commented := panelsCommentedByHuman(blocks)
 	n := 0
@@ -119,8 +109,6 @@ func AwaitedDecisions(blocks []Block) int {
 	return n
 }
 
-// panelsCommentedByHuman are the panels a human left a remark in, by the block that
-// opens them.
 func panelsCommentedByHuman(blocks []Block) map[int64]bool {
 	out := map[int64]bool{}
 	for _, b := range blocks {

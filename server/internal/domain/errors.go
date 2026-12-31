@@ -1,11 +1,6 @@
-// Package domain contains pure Odea business types, invariants, and error
-// definitions. It depends only on the Go standard library and shared wire
-// constants (no I/O, no context.Context, no net/http, no wall clock).
-//
-// Error handling follows the Single Handling Rule: domain and application
-// layers return typed Refusal errors or wrap errors with context using
-// fmt.Errorf("...: %w", err) without logging. Transport boundaries translate
-// errors once via ToErrorResponse and emit a single structured log entry.
+// It depends only on the Go standard library and shared wire constants (no I/O, no context.Context, no net/http, no wall clock).
+// Errors are not logged here: domain and application layers return Refusal errors or wrap them with %w.
+// Transport boundaries translate each error once via ToErrorResponse and emit a single structured log entry.
 package domain
 
 import (
@@ -16,9 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Domain sentinel errors representing abstract failure classes.
-// Transport adapters map these to HTTP status codes when no explicit Refusal
-// is attached.
 var (
 	ErrUnauthorized      = errors.New("unauthorized")
 	ErrForbidden         = errors.New("forbidden")
@@ -53,13 +45,8 @@ const (
 	statusServiceUnavailable  = 503
 )
 
-// openDetails is the structured data of a refusal. Each refusal code has its own
-// keys and "details" is open on the wire; the launch refusals write theirs from
-// apiv3.LaunchRefusalDetails.
 type openDetails = map[string]any
 
-// Refusal is a structured domain error that carries everything a client needs
-// to understand and act on a rejected operation.
 type Refusal struct {
 	Status      int
 	Code        apiv3.RefusalCode
@@ -74,8 +61,6 @@ type Refusal struct {
 	Cause       error
 }
 
-// Error implements the error interface. It includes the canonical refusal code
-// and human-readable explanation for internal diagnostics.
 func (r *Refusal) Error() string {
 	if r == nil {
 		return "<nil refusal>"
@@ -86,8 +71,6 @@ func (r *Refusal) Error() string {
 	return fmt.Sprintf("%s: %s", r.Code, r.Why)
 }
 
-// Unwrap exposes both the domain sentinel Kind and any wrapped internal Cause
-// so errors.Is and errors.As work across wrapping layers.
 func (r *Refusal) Unwrap() []error {
 	if r == nil {
 		return nil
@@ -102,7 +85,6 @@ func (r *Refusal) Unwrap() []error {
 	return errs
 }
 
-// HTTPStatus returns the HTTP status code associated with this refusal.
 func (r *Refusal) HTTPStatus() int {
 	if r == nil {
 		return statusInternalServerError
@@ -116,7 +98,6 @@ func (r *Refusal) HTTPStatus() int {
 	return statusInternalServerError
 }
 
-// ToResponse converts the refusal into the canonical API v3 ErrorResponse.
 // Internal Cause details are intentionally excluded from wire responses.
 func (r *Refusal) ToResponse() apiv3.ErrorResponse {
 	if r == nil {
@@ -142,8 +123,6 @@ func (r *Refusal) ToResponse() apiv3.ErrorResponse {
 	return resp
 }
 
-// WithResource returns a shallow copy of the refusal annotated with a resource
-// kind and identifier.
 func (r *Refusal) WithResource(resource string, id any) *Refusal {
 	cp := *r
 	cp.Resource = resource
@@ -151,8 +130,6 @@ func (r *Refusal) WithResource(resource string, id any) *Refusal {
 	return &cp
 }
 
-// WithFields returns a shallow copy of the refusal with field validation
-// problems attached.
 func (r *Refusal) WithFields(fields ...apiv3.FieldProblem) *Refusal {
 	cp := *r
 	if len(fields) > 0 {
@@ -162,24 +139,18 @@ func (r *Refusal) WithFields(fields ...apiv3.FieldProblem) *Refusal {
 	return &cp
 }
 
-// WithCause returns a shallow copy of the refusal wrapping an underlying cause
-// for internal logging while keeping wire responses clean.
 func (r *Refusal) WithCause(cause error) *Refusal {
 	cp := *r
 	cp.Cause = cause
 	return &cp
 }
 
-// WithRetryAfter returns a shallow copy of the refusal annotated with a retry
-// delay in seconds (used for 429 rate-limit responses).
 func (r *Refusal) WithRetryAfter(seconds int) *Refusal {
 	cp := *r
 	cp.RetryAfterS = seconds
 	return &cp
 }
 
-// WithDetails returns a shallow copy of the refusal annotated with structured
-// key-value details for wire error responses.
 func (r *Refusal) WithDetails(details openDetails) *Refusal {
 	cp := *r
 	if len(details) > 0 {
@@ -191,7 +162,6 @@ func (r *Refusal) WithDetails(details openDetails) *Refusal {
 	return &cp
 }
 
-// WithDetail returns a shallow copy of the refusal with one structured detail entry.
 func (r *Refusal) WithDetail(key string, value any) *Refusal {
 	cp := *r
 	cp.Details = make(openDetails, len(r.Details)+1)
@@ -202,7 +172,6 @@ func (r *Refusal) WithDetail(key string, value any) *Refusal {
 	return &cp
 }
 
-// NewRefusal constructs a typed Refusal with an explicit HTTP status code.
 func NewRefusal(status int, code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	return &Refusal{
 		Status:   status,
@@ -212,7 +181,6 @@ func NewRefusal(status int, code apiv3.RefusalCode, why, whatToDo string) *Refus
 	}
 }
 
-// Unauthorized builds a 401 Refusal linked to ErrUnauthorized.
 func Unauthorized(code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	return &Refusal{
 		Status:   statusUnauthorized,
@@ -223,7 +191,6 @@ func Unauthorized(code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	}
 }
 
-// Forbidden builds a 403 Refusal linked to ErrForbidden.
 func Forbidden(code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	return &Refusal{
 		Status:   statusForbidden,
@@ -234,7 +201,6 @@ func Forbidden(code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	}
 }
 
-// NotFound builds a 404 Refusal linked to ErrNotFound.
 func NotFound(code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	if code == "" {
 		code = apiv3.CodeNotFound
@@ -248,7 +214,6 @@ func NotFound(code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	}
 }
 
-// Conflict builds a 409 Refusal linked to ErrConflict.
 func Conflict(code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	return &Refusal{
 		Status:   statusConflict,
@@ -259,7 +224,6 @@ func Conflict(code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	}
 }
 
-// PreFlightRequired builds a 409 Refusal linked to ErrPreFlightRequired.
 func PreFlightRequired(code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	return &Refusal{
 		Status:   statusConflict,
@@ -270,7 +234,6 @@ func PreFlightRequired(code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	}
 }
 
-// InvalidInput builds a 422 Refusal linked to ErrInvalidInput.
 func InvalidInput(code apiv3.RefusalCode, why, whatToDo string, fields ...apiv3.FieldProblem) *Refusal {
 	if code == "" {
 		code = apiv3.CodeInvalidField
@@ -288,7 +251,6 @@ func InvalidInput(code apiv3.RefusalCode, why, whatToDo string, fields ...apiv3.
 	return r
 }
 
-// RateLimited builds a 429 Refusal linked to ErrRateLimited.
 func RateLimited(why, whatToDo string) *Refusal {
 	return &Refusal{
 		Status:   statusTooManyRequests,
@@ -299,9 +261,6 @@ func RateLimited(why, whatToDo string) *Refusal {
 	}
 }
 
-// HTTPStatusOf maps any error to its HTTP status code by inspecting Refusal
-// values first and falling back to domain sentinel errors. Unknown errors map
-// to 500.
 func HTTPStatusOf(err error) int {
 	if err == nil {
 		return 200
@@ -313,9 +272,7 @@ func HTTPStatusOf(err error) int {
 	return sentinelHTTPStatus(err)
 }
 
-// ToErrorResponse translates any error at a transport boundary into an HTTP
-// status code and canonical API v3 ErrorResponse without leaking internal
-// details for unexpected 5xx failures.
+// Unexpected 5xx failures never leak their internal details to the client.
 func ToErrorResponse(err error) (int, apiv3.ErrorResponse) {
 	if err == nil {
 		return statusInternalServerError, genericInternalError()
@@ -416,8 +373,6 @@ func genericInternalError() apiv3.ErrorResponse {
 	)
 }
 
-// StaleBlockVersion returns the 409 Conflict refusal for an optimistic-lock
-// version mismatch on a block edit, with the current version metadata.
 func StaleBlockVersion(currentVersion int, currentBy string, updatedAt time.Time) *Refusal {
 	return Conflict(
 		apiv3.CodeStaleVersion,

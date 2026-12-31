@@ -40,8 +40,6 @@ func TestParseCgroupV2PathAndIsDedicatedTurnScope(t *testing.T) {
 
 func TestCollectDescendantPIDs(t *testing.T) {
 	t.Parallel()
-	// Tree: 100 (leader, pgid 100) -> 101 (child, pgid 100) -> 102 (detached bash tool, pgid 102)
-	// Unrelated: 200 (parent 1, pgid 200)
 	stats := map[int]string{
 		100: "100 (opencode) S 50 100 100 0 -1 0 0 0 0 0 0 0 0 20 0 1 0 1000",
 		101: "101 (sh (x)) S 100 100 100 0 -1 0 0 0 0 0 0 0 0 20 0 1 0 1001",

@@ -1,12 +1,8 @@
 package zcode
 
-// MCP servers and ZCode (GH #19):
-//   - ZCode 0.18.0 ignores `.mcp.json`: a session of a project that declares MCP
-//     servers starts without them, and its first turn says which ones (GH #193).
-//   - ZCode also merges global user MCP configs (`~/.zcode/cli/config.json`
-//     under `mcp.servers`, and `~/.agents/mcp.json` under `mcpServers`). Any
-//     active global server outside `allowed_global_mcps` causes a
-//     refusal naming the server and the file; a resume waits instead.
+// ZCode 0.18.0 ignores `.mcp.json`: a project's MCP servers are missing from its sessions, and the first turn names them (GH #193).
+// ZCode also merges global MCP configs (`~/.zcode/cli/config.json`, `~/.agents/mcp.json`): an active global server outside
+// `allowed_global_mcps` refuses the launch, and a resume waits.
 
 import (
 	"fmt"
@@ -52,9 +48,7 @@ func (z *ZCode) checkGlobalMCP() error {
 	)
 }
 
-// projectMCPNotice: the sentence that opens the first turn of a session whose
-// project declares MCP servers ZCode does not read, "" without any. It names
-// the servers and says nothing else of their configuration.
+// It names the servers and nothing else of their configuration.
 func projectMCPNotice(folder, repoRoot string) string {
 	dirs := []string{folder}
 	if repoRoot != "" && filepath.Clean(repoRoot) != filepath.Clean(folder) {

@@ -2,7 +2,6 @@ package domain
 
 import "time"
 
-// AutoHandoffNotice records a one-time pre-compaction in-turn notice (#2412).
 type AutoHandoffNotice struct {
 	SessionID          int64
 	OwnerUserID        int64
@@ -11,7 +10,6 @@ type AutoHandoffNotice struct {
 	NoticedAt          time.Time
 }
 
-// AutoHandoffNoticeAction is the closed set of notice state transitions (#2412).
 type AutoHandoffNoticeAction string
 
 const (
@@ -20,7 +18,6 @@ const (
 	AutoHandoffNoticeClear AutoHandoffNoticeAction = "clear"
 )
 
-// DecideAutoHandoffNotice evaluates the notice state transition on a metric push (#2412).
 func DecideAutoHandoffNotice(
 	eval AutoHandoffTriggerEval,
 	guard AutoHandoffGuard,

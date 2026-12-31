@@ -51,7 +51,6 @@ func TestMatchInstallationModelRespectsProviderPrefix(t *testing.T) {
 	if got, ok := MatchInstallationModel(inst, "localbox/qwen-35b"); !ok || got != "localbox/qwen-35b" {
 		t.Fatalf("MatchInstallationModel(localbox/qwen-35b) = (%q, %v), want exact match", got, ok)
 	}
-	// A different provider prefix must never silently match another provider's bare name.
 	if got, ok := MatchInstallationModel(inst, "otherprov/qwen-35b"); ok {
 		t.Fatalf("MatchInstallationModel(otherprov/qwen-35b) = %q, want no match", got)
 	}
@@ -70,7 +69,7 @@ func TestResolveLaunchAccountFromInstallationModelsAndMargin(t *testing.T) {
 		ID:            5,
 		MachineName:   "devbox",
 		Tool:          "opencode",
-		ToolAccountID: &zenID, // default account of the installation
+		ToolAccountID: &zenID,
 		Accounts: []InstallationAccount{
 			{InstallationID: 5, ToolAccountID: zenID, Models: []byte(`["opencode/zen-free"]`)},
 			{InstallationID: 5, ToolAccountID: localID, Models: []byte(`["localbox/qwen-35b"]`)},
@@ -79,7 +78,6 @@ func TestResolveLaunchAccountFromInstallationModelsAndMargin(t *testing.T) {
 		},
 	}
 
-	// 1. Model on secondary local account resolves to localID, never zenID.
 	res := ResolveLaunchAccount(LaunchAccountInput{
 		Installation: inst,
 		ModelID:      "localbox/qwen-35b",
@@ -90,7 +88,6 @@ func TestResolveLaunchAccountFromInstallationModelsAndMargin(t *testing.T) {
 		t.Fatalf("localbox model resolved to (%v, %q), want (%d, localbox)", res.AccountID, res.Provider, localID)
 	}
 
-	// 2. Two accounts of the same provider: the one with more remaining margin wins.
 	high, low := 82.0, 15.0
 	res2 := ResolveLaunchAccount(LaunchAccountInput{
 		Installation: inst,
@@ -106,7 +103,6 @@ func TestResolveLaunchAccountFromInstallationModelsAndMargin(t *testing.T) {
 		t.Fatalf("same-provider tie-break resolved to %v, want %d (15%% used vs 82%%)", res2.AccountID, or2ID)
 	}
 
-	// 3. Model outside all account lists is refused with the available models list.
 	res3 := ResolveLaunchAccount(LaunchAccountInput{
 		Installation: inst,
 		ModelID:      "unknown/model-x",
@@ -120,7 +116,6 @@ func TestResolveLaunchAccountFromInstallationModelsAndMargin(t *testing.T) {
 		t.Fatalf("OutOfCatalog refusal missing available models: %q", res3.OutOfCatalog.Why)
 	}
 
-	// 4. Model whose only serving account is suspended returns 409 account_suspended, never zenID.
 	suspendedAccounts := append([]ToolAccount(nil), accounts...)
 	suspendedAccounts[1].Suspended = true
 	res4 := ResolveLaunchAccount(LaunchAccountInput{
@@ -177,8 +172,6 @@ func TestResolveLaunchAccountRequestyAndKiloNotDefaultZen(t *testing.T) {
 		t.Fatalf("kilo resolution = %+v, want account %d (kilo)", resKilo, kiloID)
 	}
 
-	// Partially migrated installation: requesty/ model in capabilities.models
-	// with owner requesty account, while installation_accounts only lists Zen.
 	partialInst := inst
 	partialInst.Accounts = inst.Accounts[:1]
 	resPartial := ResolveLaunchAccount(LaunchAccountInput{
@@ -197,8 +190,6 @@ func TestResolveLaunchAccountModelOfferedButNotServedByAnyOwnerAccount(t *testin
 		ID: 3, MachineName: "devbox", Tool: "claude-code",
 		Accounts: []InstallationAccount{{InstallationID: 3, ToolAccountID: 1, Models: []byte(`["claude-haiku-5-5"]`)}},
 	}
-	// The owner holds no account: the model is in the tool's catalog, so the refusal must
-	// not say it is missing from it.
 	res := ResolveLaunchAccount(LaunchAccountInput{Installation: inst, ModelID: "claude-haiku-5-5"})
 	if res.OutOfCatalog == nil {
 		t.Fatal("no refusal for a model no owner account serves")
@@ -206,7 +197,6 @@ func TestResolveLaunchAccountModelOfferedButNotServedByAnyOwnerAccount(t *testin
 	if strings.Contains(res.OutOfCatalog.Why, "catalog") || !strings.Contains(res.OutOfCatalog.Why, "none of your accounts") {
 		t.Fatalf("refusal says %q", res.OutOfCatalog.Why)
 	}
-	// A model the tool does not offer keeps the catalog refusal.
 	res = ResolveLaunchAccount(LaunchAccountInput{Installation: inst, ModelID: "claude-unknown-9"})
 	if res.OutOfCatalog == nil || !strings.Contains(res.OutOfCatalog.Why, "catalog") {
 		t.Fatalf("unknown model refusal = %+v", res.OutOfCatalog)

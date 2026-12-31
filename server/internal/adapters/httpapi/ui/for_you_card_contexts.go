@@ -8,8 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// applyForYouCardContexts gives every card its work/personal spaces, origin thread and
-// project, reading the threads and sessions of all the cards in one batch each.
 func (h *Handler) applyForYouCardContexts(ctx context.Context, userID int64, sections *forYouSections) {
 	slots := forYouItemSlots(sections)
 	itemSessionIDs, actionIDs, ownThreadIDs := forYouItemRefIDs(slots)

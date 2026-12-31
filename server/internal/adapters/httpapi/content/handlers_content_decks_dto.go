@@ -145,8 +145,6 @@ type deckVisitResponse struct {
 	News   *httpx.DeckNewsJSON `json:"news"`
 }
 
-// applyDeckListPreview copies the deck preview onto a list row, keeping an empty
-// attachment list rather than a null one.
 func applyDeckListPreview(item *deckListItemResponse, p DeckPreview) {
 	ids := p.PreviewAttachmentIDs
 	if ids == nil {
@@ -169,7 +167,6 @@ type deckThreadsResponse = apiv3.DeckThreadsResponse
 
 type deckAccessModeResponse = apiv3.DeckAccessModeResponse
 
-// deckResponse is the deck wire shape with its computed turn, as the caller reads it.
 func (h *Handler) deckResponse(ctx context.Context, actor domain.Actor, threadID int64, d domain.Deck, includeBlocks bool) (DeckResponse, error) {
 	h.maskDeckForViewer(ctx, actor.UserID, &d)
 	out := DeckToJSON(d, includeBlocks)

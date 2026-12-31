@@ -1,18 +1,6 @@
-// Attestation of the permission mode of a Claude Code session served by the
-// connector. Claude Code only injects a peer message into a conversation that
-// bypasses permission prompts (bypassPermissions) if the sender attests its mode
-// class in the envelope (`from-mode`); without it, it holds the message for
-// approval (`crossSessionInbound`) — a background session will never see it, and
-// nothing says so on the messaging socket.
-//
-// The hook shim does not always see the mode: `permission_mode` is missing from
-// the SessionStart hook input of a `--bg` session born from a spare process of
-// the daemon, and the `claude --bg --permission-mode …` CLI is not in its
-// ancestry (spare → pty host → daemon → systemd). The connector therefore also
-// attests from what it knows about the conversation: the mode Claude Code writes
-// itself into the transcript (`permission-mode`, on each turn), and the one of
-// the spawn when the connector made it (`mode_vu`: a measured fact, never the
-// resume default).
+// Claude Code delivers a peer message into a bypassPermissions session only if the sender attests its mode class (`from-mode`);
+// otherwise it is held and a background session never sees it. The hook shim may not see the mode (a --bg session from a daemon spare),
+// so the connector attests the transcript's permission-mode, else its spawn's mode (`mode_vu`, never the resume default).
 package claude
 
 import (
@@ -26,16 +14,13 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// errUnknownMode: delivering without attestation means counting as "dropped" a
-// message that Claude Code will hold for approval without ever showing it to a
-// background session (observed on a real session).
+// Without attestation, a message is held by Claude Code for approval and never shown to a background
+// session (observed): it must not be counted as dropped.
 var errUnknownMode = contract.NewFailure("unknown permission mode: without attestation, " +
 	"Claude Code holds the message for approval instead of delivering it — deposit refused")
 
-// confirmationError: the channel took the write but the conversation did not
-// show the message — held for approval, refused. Like errUnknownMode, the failure
-// propagates without going through the resume wait: the session is alive and its
-// channel works, no turn will take the message.
+// The channel took the write but the conversation never showed the message: it is held for approval.
+// Like errUnknownMode, no resume wait: the session is alive, and no turn will take the message.
 type confirmationError struct{ marker string }
 
 func (e *confirmationError) Error() string {
@@ -43,9 +28,7 @@ func (e *confirmationError) Error() string {
 		"(held or refused by session)", e.marker)
 }
 
-// modeClass: the attestable class of a permission mode (`bypassPermissions`
-// → bypass, any other known mode → prompting), or "" — local mirror of
-// delivery.ModeClass (the core does not import the tools).
+// Local mirror of delivery.ModeClass: the core does not import the tools.
 func modeClass(mode string) string {
 	if mode == "bypassPermissions" {
 		return "bypass"
@@ -58,9 +41,7 @@ func modeClass(mode string) string {
 	return ""
 }
 
-// TranscriptMode: the last permission mode a transcript records (one
-// `permission-mode` line per turn, written by Claude Code itself: it is the
-// freshest source, resumes included); ok is false if it says nothing.
+// Freshest source: Claude Code writes a `permission-mode` line on each turn, resumes included.
 func TranscriptMode(text string) (string, bool) {
 	lines := strings.Split(text, "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
@@ -82,8 +63,6 @@ func TranscriptMode(text string) (string, bool) {
 	return "", false
 }
 
-// transcriptPath: the transcript of a conversation by its key (the same glob
-// as transcript(), without the session cache).
 func (c *Claude) transcriptPath(key string) string {
 	if foundSet := c.transcriptPaths(key); len(foundSet) > 0 {
 		return foundSet[0]
@@ -91,9 +70,8 @@ func (c *Claude) transcriptPath(key string) string {
 	return ""
 }
 
-// transcriptPaths: every transcript file of a conversation, sorted — the same
-// key may live under more than one project folder (a conversation resumed
-// from another directory), and the delivery proof may land in any of them.
+// The same key may live under several project folders (a conversation resumed from another directory),
+// and the delivery proof may land in any of them.
 func (c *Claude) transcriptPaths(key string) []string {
 	if key == "" {
 		return nil
@@ -104,10 +82,6 @@ func (c *Claude) transcriptPaths(key string) []string {
 	return foundSet
 }
 
-// knownMode: the mode class that the connector can truthfully attest for this
-// conversation when the hook shim says nothing: the last one written to the
-// transcript (Claude Code keeps it up to date, resumes included), otherwise the
-// one of the spawn if the connector made it itself (`mode_vu`). "" otherwise.
 func (c *Claude) knownMode(key string) string {
 	if path := c.transcriptPath(key); path != "" {
 		for _, end := range endTranscript {

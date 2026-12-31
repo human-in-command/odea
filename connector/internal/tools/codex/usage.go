@@ -1,21 +1,7 @@
 package codex
 
-// What the daemon's notifications say about a spawned or delivered session,
-// read without any request (they arrive for every thread of the daemon):
-//
-//   - thread/tokenUsage/updated {threadId, tokenUsage{last, total, modelContextWindow}}:
-//     the fill of the context window, as of the last model request, and the
-//     cumulated token counters of the thread (`total`: input outside cache,
-//     output, cache read, cache written);
-//   - account/rateLimits/updated {rateLimits{primary, secondary}}: the rolling
-//     windows of the plan (`usedPercent`, `windowDurationMins`, `resetsAt`),
-//     kept to date a refusal and to report the OpenAI plan quotas;
-//   - error {threadId, error{codexErrorInfo}, willRetry:false}: a turn that
-//     ended on a usage or rate limit is reported at once to Odea.
-//
-// The one request: without a recent notification (no running session), the
-// windows are asked for with account/rateLimits/read, to a daemon already
-// joined; same shape of answer as the notification.
+// Read from the daemon's notifications, which arrive for every thread, with no request. account/rateLimits/read is sent only when no recent
+// notification exists, and only to a daemon already joined.
 
 import (
 	"encoding/json"
@@ -32,23 +18,16 @@ import (
 
 const Provider = "openai"
 
-// RateLimitFreshness is the maximum age of a rate limits reading (notification
-// or answer of the read) still reported as a live quota reading. It exceeds the
-// 15 min shared server cadence plus the 5 min connector loop so every session
-// measurement reaches Odea, while stopping re-reports once Codex is idle so
-// the server keeps the real measurement time instead of refreshing it with
-// stale figures.
+// Exceeds the 15 min server cadence plus the 5 min connector loop, so every measurement reaches Odea. An idle Codex stops re-reporting,
+// so the server keeps the real measurement time.
 const RateLimitFreshness = 30 * time.Minute
 
 const (
 	rateLimitsReadMethod = "account/rateLimits/read"
-	// rateLimitsReadEvery: at most one request per default quota reading
-	// interval of the connector.
-	rateLimitsReadEvery = 5 * time.Minute
+	rateLimitsReadEvery  = 5 * time.Minute
 )
 
-// Why a request for the plan's windows gave none. Fixed texts: the daemon's
-// own errors can hold local paths.
+// Why a request for the plan's windows gave none. Fixed texts: the daemon's own errors can hold local paths.
 const (
 	readUnanswered = "the Codex daemon did not answer the rate limits read"
 	readRefused    = "the Codex daemon refused the rate limits read"
@@ -70,15 +49,15 @@ type rateWindow struct {
 type usageTracker struct {
 	mu        sync.Mutex
 	fills     map[string]contextFill
-	tokens    map[string]contract.Tokens // cumulated counters per thread (ReadTokens)
-	dir       func() string              // optional state directory for token persistence across restarts
+	tokens    map[string]contract.Tokens
+	dir       func() string
 	windows   []rateWindow
 	windowsAt time.Time
 	plan      string
 	onPlan    func(provider, window string, resume time.Time, detail string)
 	now       func() time.Time
-	askedAt   time.Time // last account/rateLimits/read sent
-	unread    string    // why that request gave no window, "" otherwise
+	askedAt   time.Time
+	unread    string
 }
 
 type persistedTokens struct {
@@ -158,8 +137,6 @@ func newUsageTracker() *usageTracker {
 	return &usageTracker{fills: map[string]contextFill{}, tokens: map[string]contract.Tokens{}, now: time.Now}
 }
 
-// usageCounts: one `tokenUsage` counters object of the notification (`total`,
-// cumulated, or `last`, the last model request).
 type usageCounts struct {
 	TotalTokens           int64  `json:"totalTokens"`
 	InputTokens           int64  `json:"inputTokens"`
@@ -168,9 +145,7 @@ type usageCounts struct {
 	OutputTokens          int64  `json:"outputTokens"`
 }
 
-// tokensOf (pure): a counters object in contract terms — `inputTokens` counts
-// every input token, cached included, so the input outside cache is what
-// remains; a cached part larger than the input read clamps it at zero.
+// inputTokens counts cached tokens too: the input outside the cache is what remains, clamped at zero.
 func tokensOf(u usageCounts) contract.Tokens {
 	out := u.InputTokens - u.CachedInputTokens
 	if out < 0 {
@@ -191,7 +166,7 @@ func (c *Codex) OnPlanExhausted(fn func(provider, window string, resumed time.Ti
 	c.usage.mu.Unlock()
 }
 
-// Brief, and never blocks on the network.
+// Brief: it never blocks on the network.
 func (u *usageTracker) Handle(m Message) {
 	switch m.Method {
 	case "thread/tokenUsage/updated":
@@ -214,9 +189,7 @@ func (u *usageTracker) Handle(m Message) {
 				u.tokens[p.ThreadID] = prev
 			}
 		}
-		// The counters count even when the daemon states no window (the fill
-		// below is the only reading that needs one). A notification whose
-		// total moved counts as one model request; a repeated total does not.
+		// The counters count even when the daemon states no window. A notification whose total moved counts as one model request; a repeated total does not.
 		if t := tokensOf(p.TokenUsage.Total); t.Input+t.Output+t.CacheRead+t.CacheWrite > 0 {
 			if prev.WithCacheWrite {
 				t.WithCacheWrite = true
@@ -278,9 +251,7 @@ func (u *usageTracker) Handle(m Message) {
 	}
 }
 
-// keepRateLimits: keeps the plan windows of a `{rateLimits}` object, the
-// params of the notification as well as the answer of the read; false when it
-// states no window, and then nothing held is changed.
+// False when it states no window: then nothing held is changed.
 func (u *usageTracker) keepRateLimits(body json.RawMessage) bool {
 	var p struct {
 		RateLimits struct {
@@ -316,8 +287,7 @@ func (u *usageTracker) keepRateLimits(body json.RawMessage) bool {
 	return true
 }
 
-// readDue: true when the held windows are too old and no request was sent in
-// the interval; the slot is then taken.
+// Takes the request slot when it returns true.
 func (u *usageTracker) readDue() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -338,8 +308,7 @@ func (u *usageTracker) noteUnread(why string) {
 	u.mu.Unlock()
 }
 
-// readRateLimits: asks an already joined daemon for the plan windows when the
-// held ones are too old. Neither the client nor the daemon is started for it.
+// Never starts the client or the daemon.
 func (c *Codex) readRateLimits() {
 	d := c.daemonIfStarted()
 	if d == nil {
@@ -352,7 +321,6 @@ func (c *Codex) readRateLimits() {
 	var refused *RPCError
 	switch {
 	case errors.As(err, &refused):
-		// A daemon too old for this method: nothing more to say than before.
 		if known := ProbeMethods(refused); known != nil && !known[rateLimitsReadMethod] {
 			c.usage.noteUnread("")
 			return
@@ -374,9 +342,7 @@ func limitKind(k string) bool {
 	return false
 }
 
-// QuotaWindow (pure): the Odea window and the time it comes back, for a
-// limit refusal. The spent rolling window (>= 100 %) wins; a short one is the
-// `5h`, a longer one the `week`. Without a measure: `5h`, retried in 5 min.
+// A spent window (>= 100 %) wins; a short one is `5h`, a longer one `week`. Without a measure: `5h`, retried in 5 min.
 func QuotaWindow(kind string, windows []rateWindow, now time.Time) (string, time.Time) {
 	for _, w := range windows {
 		if w.UsedPercent < 100 || w.ResetsAt == nil {
@@ -391,10 +357,6 @@ func QuotaWindow(kind string, windows []rateWindow, now time.Time) (string, time
 	return "5h", now.Add(5 * time.Minute)
 }
 
-// WindowNameFromDuration (pure): maps a rolling window duration in minutes
-// to an Odea quota window name (`5h`, `day`, `week`, `month`, or `<N>h` /
-// `<N>d` / `<N>m`). Falls back to `fallback` (`"5h"` if empty) when the
-// duration is absent or non-positive.
 func WindowNameFromDuration(durationMin *int64, fallback string) string {
 	if durationMin == nil || *durationMin <= 0 {
 		if fallback != "" {
@@ -419,9 +381,6 @@ func WindowNameFromDuration(durationMin *int64, fallback string) string {
 	}
 }
 
-// RateLimitWindows (pure): converts the latest rate limits into Odea quota
-// windows. Returns nil when no measurement was recorded, when it is older than
-// RateLimitFreshness, or when every window has already reset or is invalid.
 func RateLimitWindows(windows []rateWindow, measuredAt, now time.Time) []contract.Window {
 	if len(windows) == 0 || measuredAt.IsZero() || now.Sub(measuredAt) > RateLimitFreshness {
 		return nil
@@ -460,10 +419,6 @@ func RateLimitWindows(windows []rateWindow, measuredAt, now time.Time) []contrac
 
 const planTypeFree = "free"
 
-// The OpenAI plan's rolling
-// windows from the last recent `account/rateLimits/updated` notification, or
-// asked of the daemon when that is too old. Without a recent measurement: nil,
-// or no window and why the request gave none.
 func (c *Codex) ReadSessionQuotas() *contract.Quotas {
 	c.readRateLimits()
 	c.usage.mu.Lock()
@@ -488,8 +443,6 @@ func (c *Codex) ReadSessionQuotas() *contract.Quotas {
 	}
 }
 
-// The fill of the last model request;
-// nil while the daemon has said nothing about this thread.
 func (c *Codex) ReadContext(s *contract.LocalSession) (*contract.Context, error) {
 	c.usage.mu.Lock()
 	f, ok := c.usage.fills[s.Key]
@@ -502,10 +455,6 @@ func (c *Codex) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 
 func (c *Codex) ReadContextCondition(*contract.LocalSession) string { return "" }
 
-// The counters the daemon reports for the thread (`thread/tokenUsage/updated`, its cumulated `total`; `last` is added
-// up when a daemon states no total). Each notification whose total moved
-// counts as one model request (`WithRequests: true`); a repeated total is not
-// counted again. Nil while the daemon has said nothing about this thread.
 func (c *Codex) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	if s == nil || s.Key == "" {
 		return nil, nil

@@ -10,18 +10,10 @@ import (
 )
 
 const (
-	// DefaultQuotaReadInterval is the polling cadence used when a provider is
-	// unknown to the catalog or does not declare a custom cadence.
-	DefaultQuotaReadInterval = 15 * time.Minute
-	// DefaultQuotaFastReadInterval is the accelerated polling cadence used for
-	// unknown providers once their 5h usage crosses QuotaReadFastThreshold5h.
+	DefaultQuotaReadInterval     = 15 * time.Minute
 	DefaultQuotaFastReadInterval = 5 * time.Minute
-	// QuotaReadFastThreshold5h is the 5h utilization percentage at which
-	// providers with a declared fast interval switch to it.
-	QuotaReadFastThreshold5h = 60.0
+	QuotaReadFastThreshold5h     = 60.0
 )
-
-// Pure lookup methods over an immutable ModelCatalog snapshot.
 
 func (c *ModelCatalog) Provider(name string) (ProviderSpec, bool) {
 	if c == nil {
@@ -36,8 +28,6 @@ func (c *ModelCatalog) KnownProvider(name string) bool {
 	return ok
 }
 
-// ProviderDisplayName returns the catalog display name for provider, falling back
-// to title-casing the first rune for unknown providers.
 func (c *ModelCatalog) ProviderDisplayName(provider string) string {
 	trimmed := strings.TrimSpace(provider)
 	if trimmed == "" {
@@ -50,16 +40,10 @@ func (c *ModelCatalog) ProviderDisplayName(provider string) string {
 	return strings.ToUpper(string(first)) + trimmed[size:]
 }
 
-// ProviderDisplayName returns the catalog display name for provider using the
-// active catalog snapshot.
 func ProviderDisplayName(provider string) string {
 	return ActiveModelCatalog().ProviderDisplayName(provider)
 }
 
-// QuotaReadInterval returns the polling cadence for provider given its latest
-// 5h utilization percentage, using the provider's declared catalog intervals.
-// Absent quota_read_fast_interval_s disables acceleration; an unknown provider
-// falls back to 15m (5m at >= 60% 5h usage).
 func (c *ModelCatalog) QuotaReadInterval(provider string, usage5h *float64) time.Duration {
 	spec, ok := c.Provider(provider)
 	if !ok || spec.QuotaReadIntervalS == 0 {
@@ -78,8 +62,6 @@ func QuotaReadInterval(provider string, usage5h *float64) time.Duration {
 	return ActiveModelCatalog().QuotaReadInterval(provider, usage5h)
 }
 
-// CautionFactor returns the quota caution multiplier configured for provider,
-// defaulting to DefaultCaution when unset.
 func (c *ModelCatalog) CautionFactor(provider string) float64 {
 	if p, ok := c.Provider(provider); ok && p.CautionFactor > 0 {
 		return p.CautionFactor
@@ -87,8 +69,6 @@ func (c *ModelCatalog) CautionFactor(provider string) float64 {
 	return DefaultCaution
 }
 
-// PrimaryQuotaWindow returns the primary quota window metadata for provider,
-// or false when the provider has no measurable primary quota window.
 func (c *ModelCatalog) PrimaryQuotaWindow(provider string) (CatalogQuotaWindow, bool) {
 	p, ok := c.Provider(provider)
 	if !ok || p.PrimaryQuotaWindow == nil {
@@ -117,8 +97,6 @@ func (c *ModelCatalog) Tool(name string) (ToolSpec, bool) {
 	return spec, ok
 }
 
-// ToolAliases returns the canonical tool key and every declared alias in
-// deterministic lowercase order, always starting with the normalized input.
 func (c *ModelCatalog) ToolAliases(tool string) []string {
 	t := strings.ToLower(strings.TrimSpace(tool))
 	if t == "" {
@@ -150,8 +128,6 @@ func ToolAliases(tool string) []string {
 	return ActiveModelCatalog().ToolAliases(tool)
 }
 
-// ToolEngine returns the usage-screen engine slug for tool, returning "?" for
-// blank input and the lowercased input when the tool is unknown.
 func (c *ModelCatalog) ToolEngine(tool string) string {
 	t := strings.ToLower(strings.TrimSpace(tool))
 	if t == "" {
@@ -167,8 +143,6 @@ func ToolEngine(tool string) string {
 	return ActiveModelCatalog().ToolEngine(tool)
 }
 
-// ToolFamily returns the family slug for tool, falling back to the lowercased
-// input when the tool is unknown.
 func (c *ModelCatalog) ToolFamily(tool string) string {
 	t := strings.ToLower(strings.TrimSpace(tool))
 	if t == "" {
@@ -184,8 +158,6 @@ func ToolFamily(tool string) string {
 	return ActiveModelCatalog().ToolFamily(tool)
 }
 
-// ToolAgentSlug returns the declared derived-agent slug for tool, falling back
-// to the lowercased trimmed input when absent or unknown.
 func (c *ModelCatalog) ToolAgentSlug(tool string) string {
 	trimmed := strings.ToLower(strings.TrimSpace(tool))
 	if trimmed == "" {
@@ -201,8 +173,6 @@ func ToolAgentSlug(tool string) string {
 	return ActiveModelCatalog().ToolAgentSlug(tool)
 }
 
-// ToolMetricNature returns the default context metric nature declared for tool,
-// defaulting to MetricNatureFill when unknown.
 func (c *ModelCatalog) ToolMetricNature(tool string) MetricNature {
 	if spec, ok := c.Tool(tool); ok && spec.DefaultMetricNature.Valid() {
 		return spec.DefaultMetricNature
@@ -210,8 +180,6 @@ func (c *ModelCatalog) ToolMetricNature(tool string) MetricNature {
 	return MetricNatureFill
 }
 
-// NormalizeMetricNature maps a raw metric nature string or falls back to the
-// tool's declared default_metric_nature from the active catalog.
 func NormalizeMetricNature(raw, agentType string) MetricNature {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "fill":
@@ -230,8 +198,6 @@ func (c *ModelCatalog) ProviderOfTool(tool string) string {
 	return ""
 }
 
-// ToolDisplayName returns the human-readable name for tool, falling back to
-// the trimmed input or "the tool" when blank.
 func (c *ModelCatalog) ToolDisplayName(tool string) string {
 	if t, ok := c.Tool(tool); ok && t.DisplayName != "" {
 		return t.DisplayName
@@ -280,8 +246,6 @@ func isValidReasoningToken(r string) bool {
 	return true
 }
 
-// AllowedReconnectHosts returns a copy of the allowed HTTPS reconnect hostnames
-// for tool, or nil if the tool does not support interactive reconnect.
 func (c *ModelCatalog) AllowedReconnectHosts(tool string) []string {
 	t, ok := c.Tool(tool)
 	if !ok || len(t.ReconnectHosts) == 0 {
@@ -290,8 +254,6 @@ func (c *ModelCatalog) AllowedReconnectHosts(tool string) []string {
 	return append([]string(nil), t.ReconnectHosts...)
 }
 
-// DefaultToolOrder returns the ordered list of multi-provider tools from
-// lightest to heaviest when a subscription has no preferred tool.
 func (c *ModelCatalog) DefaultToolOrder() []string {
 	if c == nil || len(c.defaultToolOrder) == 0 {
 		return nil
@@ -378,9 +340,6 @@ func RefusalScopeForModel(tool, modelID, provider string) string {
 	return ActiveModelCatalog().RefusalScopeForModel(tool, modelID, provider)
 }
 
-// GuardModelRank returns the rank the max-tier guardrail assumes for a launch's
-// final model at the requested level, using the active catalog's provider
-// fail-closed policy when the model is not ranked by choices or the grid.
 func (c *ModelCatalog) GuardModelRank(tool, modelID, effort string, requestedRank int, choices []LevelModelChoice, legacy []UserLevelOverride) int {
 	if strings.TrimSpace(modelID) == "" {
 		return 0

@@ -60,7 +60,6 @@ func TestTrialHeldAccountIsPausedForOtherLaunches(t *testing.T) {
 	if QuotaPausedProviders([]ToolAccount{acc}, now)["grok"] {
 		t.Fatal("an account whose pause ended and nobody tries is free to be tried")
 	}
-	// An explicit launch aimed at the account under trial is refused with account_exhausted.
 	acc.Capabilities = caps
 	if ref := CheckAccountNotExhausted(acc, "opencode", "x", nil, now); ref == nil || ref.Code != CodeAccountExhausted {
 		t.Fatalf("want account_exhausted, got %v", ref)

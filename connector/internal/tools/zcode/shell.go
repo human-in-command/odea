@@ -1,9 +1,5 @@
 package zcode
 
-// The commands displayed at welcome and watch (`odea attendre …`), shell
-// formatted, ported from `delivery`: nothing but ZCode used them (the idle watch
-// command and its restart are specific to this tool).
-
 import (
 	"regexp"
 	"strings"
@@ -11,7 +7,7 @@ import (
 
 var unsafeRe = regexp.MustCompile(`[^\w@%+=:,./-]`)
 
-// quote follows `shlex.quote`.
+// Quoting follows Python's shlex.quote: the shell commands must match it.
 func quote(s string) string {
 	if s == "" {
 		return "''"
@@ -22,7 +18,6 @@ func quote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'"
 }
 
-// joinPath follows `shlex.join`.
 func joinPath(words []string) string {
 	q := make([]string, len(words))
 	for i, m := range words {

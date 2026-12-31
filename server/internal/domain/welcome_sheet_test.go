@@ -154,7 +154,6 @@ func TestWelcomeSheetAllBlocksCommandMode(t *testing.T) {
 		More:  true,
 	}
 
-	// Render the full sheet with all 17 blocks present simultaneously.
 	out := RenderWelcomeSheet(d, now)
 
 	expectedSnippets := []string{
@@ -198,7 +197,6 @@ func TestWelcomeSheetAllBlocksCommandMode(t *testing.T) {
 	}
 }
 
-// codeBeforeSubject catches the old shape "\#77 \"Release checklist\"".
 var codeBeforeSubject = regexp.MustCompile(`#\d+ "`)
 
 func TestWelcomeSheetProvisionalNameAndPowerShell(t *testing.T) {
@@ -279,7 +277,6 @@ func TestWelcomeSheetRendersFullListsWithoutBudgetTruncation(t *testing.T) {
 		},
 	}
 
-	// Add many threads, unread entries, invitations, and stale files well past the former 5500/8000 bounds.
 	for i := 1; i <= 25; i++ {
 		subj := fmt.Sprintf("Long discussion thread number %d about architecture and migrations", i)
 		goal := fmt.Sprintf("Deliver milestone %d with complete verification and documentation", i)
@@ -343,7 +340,6 @@ func TestWelcomeRepositoryQuestionPriorityOrder(t *testing.T) {
 	now := time.Date(2026, 12, 7, 14, 30, 0, 0, time.UTC)
 	oldTime := now.Add(-45 * 24 * time.Hour)
 
-	// 1. missing_sheet beats everything
 	r1 := BuildWelcomeRepository(&WelcomeRepoInput{
 		ID: 1, DisplayName: "repo1", Status: "active", CurrentVersion: 0,
 		Mark: "disputed", MarkReason: "wrong",
@@ -353,7 +349,6 @@ func TestWelcomeRepositoryQuestionPriorityOrder(t *testing.T) {
 		t.Fatalf("priority 1: got %+v, want missing_sheet", r1.Question)
 	}
 
-	// 2. machine_drift beats to_review, disputed, stale
 	r2 := BuildWelcomeRepository(&WelcomeRepoInput{
 		ID: 1, DisplayName: "repo1", Status: "active", CurrentVersion: 1,
 		ModifiedAt: &oldTime, Mark: "to_review",
@@ -363,7 +358,6 @@ func TestWelcomeRepositoryQuestionPriorityOrder(t *testing.T) {
 		t.Fatalf("priority 2: got %+v, want machine_drift", r2.Question)
 	}
 
-	// 3. to_review beats stale
 	r3 := BuildWelcomeRepository(&WelcomeRepoInput{
 		ID: 1, DisplayName: "repo1", Status: "active", CurrentVersion: 1,
 		ModifiedAt: &oldTime, Mark: "to_review", PreflightIssues: []string{"contains internal IP"},
@@ -372,7 +366,6 @@ func TestWelcomeRepositoryQuestionPriorityOrder(t *testing.T) {
 		t.Fatalf("priority 3: got %+v, want to_review", r3.Question)
 	}
 
-	// 4. disputed beats stale
 	r4 := BuildWelcomeRepository(&WelcomeRepoInput{
 		ID: 1, DisplayName: "repo1", Status: "active", CurrentVersion: 1,
 		ModifiedAt: &oldTime, Mark: "disputed", MarkReason: "mission outdated", MarkBy: "peer@host", MarkAt: &now,
@@ -381,7 +374,6 @@ func TestWelcomeRepositoryQuestionPriorityOrder(t *testing.T) {
 		t.Fatalf("priority 4: got %+v, want disputed", r4.Question)
 	}
 
-	// 5. stale when no higher-priority issue exists
 	r5 := BuildWelcomeRepository(&WelcomeRepoInput{
 		ID: 1, DisplayName: "repo1", Status: "active", CurrentVersion: 1,
 		ModifiedAt: &oldTime,
@@ -390,7 +382,6 @@ func TestWelcomeRepositoryQuestionPriorityOrder(t *testing.T) {
 		t.Fatalf("priority 5: got %+v, want stale", r5.Question)
 	}
 
-	// Liaison returns nil
 	if got := BuildWelcomeRepository(&WelcomeRepoInput{ID: 1, DisplayName: "repo1"}, true, now, true); got != nil {
 		t.Fatalf("liaison should get nil repository block, got %+v", got)
 	}
@@ -422,7 +413,6 @@ func TestWelcomeFiltersGapsAndStale(t *testing.T) {
 	}
 }
 
-// #123: after the human's feedback, agents revise the same deck instead of opening a new one.
 func TestWelcomeSheetRulesReviseSameDeckAfterFeedback(t *testing.T) {
 	rules := strings.Join(WelcomeSheetRules(), "\n")
 	if !strings.Contains(rules, "After feedback: revise the same deck.") {

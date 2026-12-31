@@ -1,7 +1,5 @@
 package turnspine
 
-// Acknowledge: persist entered message IDs so a restarted connector never
-// drops or re-delivers them.
 func Acknowledge[C Conv](h AckHooks[C], key string, ids []string) {
 	clean := make([]string, 0, len(ids))
 	seen := map[string]bool{}
@@ -25,8 +23,6 @@ func Acknowledge[C Conv](h AckHooks[C], key string, ids []string) {
 	}
 }
 
-// AlreadyAcked: the message id is in the conversation's persisted
-// acknowledgements.
 func AlreadyAcked[C Conv](h AckHooks[C], key, id string) bool {
 	if id == "" {
 		return false

@@ -12,7 +12,6 @@ import (
 )
 
 func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, windowStart, recentCutoff time.Time, reqCache *overviewReadCache) (humansOut []overviewHuman) {
-	// Load humans.
 	if h.deps.UI != nil {
 		rows, err := h.deps.UI.ListOverviewHumans(ctx, actor.UserID, windowStart, recentCutoff)
 		reqCache.fail(err)
@@ -27,7 +26,6 @@ func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, wi
 }
 
 func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Actor, now, windowStart, recentCutoff time.Time, availData overviewSharingData, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, sessionsOut []OverviewSession, threadsOut []overviewThread, unread *uiapp.UnreadParts, reqCache *overviewReadCache) (guestsOut []overviewGuest, sharingSummary overviewSharing, orgsOut []overviewOrg, teamsOut []overviewTeam) {
-	// Load active guests.
 	if h.deps.UI != nil {
 		rows, err := h.deps.UI.ListOverviewActiveGuests(ctx, actor.UserID, windowStart, recentCutoff)
 		reqCache.fail(err)
@@ -139,7 +137,6 @@ func newOverviewThreadAcc(ot overviewThreadRow, actor domain.Actor, now, recentC
 	}
 }
 
-// accumulate folds one message into the thread's window statistics.
 func (a *overviewThreadAcc) accumulate(mr overviewThMsgRow) {
 	a.thMsgs++
 	isRecent := !mr.ts.Before(a.recentCutoff)
@@ -168,7 +165,6 @@ func (a *overviewThreadAcc) accumulate(mr overviewThMsgRow) {
 	}
 }
 
-// accumulateExtAuthor counts a foreign author of a team thread.
 func (a *overviewThreadAcc) accumulateExtAuthor(mr overviewThMsgRow) {
 	ea, ok := a.extAuthors[*mr.aID]
 	if !ok {
@@ -204,7 +200,6 @@ func (a *overviewThreadAcc) accumulateExtAuthor(mr overviewThMsgRow) {
 	ea.messages++
 }
 
-// accumulateSessionMessage folds a session-authored message into the session lines.
 func (a *overviewThreadAcc) accumulateSessionMessage(mr overviewThMsgRow, isRecent bool, idx int) {
 	foldedCode := a.resolveChainCode(mr.sCode)
 	if _, ok := a.sessMap[foldedCode]; !ok {
@@ -219,7 +214,6 @@ func (a *overviewThreadAcc) accumulateSessionMessage(mr overviewThMsgRow, isRece
 	a.sessSeries[foldedCode][idx]++
 }
 
-// accumulateHumanMessage folds a human-authored message into the human lines.
 func (a *overviewThreadAcc) accumulateHumanMessage(mr overviewThMsgRow, isRecent bool, idx int) {
 	entry, ok := a.humMap[*mr.aID]
 	if !ok {
@@ -246,8 +240,6 @@ func (a *overviewThreadAcc) accumulateHumanMessage(mr overviewThMsgRow, isRecent
 	entry.Series[idx]++
 }
 
-// buildOverviewThreadEntry assembles one `window.threads` line from the accumulated stats
-// and the batch data.
 func (h *Handler) buildOverviewThreadEntry(ot overviewThreadRow, acc *overviewThreadAcc, batch overviewThreadBatch, ovTeamTags map[int64][]string, allHPPresence map[int64]*httpx.UiUserPresence, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary) overviewThread {
 	for _, raw := range batch.sessMembersByThread[ot.id] {
 		folded := acc.resolveChainCode(raw)
@@ -294,8 +286,6 @@ func (h *Handler) buildOverviewThreadEntry(ot overviewThreadRow, acc *overviewTh
 	}
 }
 
-// threadSessionLines builds `threads[].sessions`: the current live session participants
-// (folded to handoff chain heads) flag the member lines.
 func threadSessionLines(acc *overviewThreadAcc, participants []string) []overviewThreadSession {
 	currentMembers := make(map[string]struct{}, len(participants))
 	for _, sc := range participants {
@@ -316,8 +306,6 @@ func threadSessionLines(acc *overviewThreadAcc, participants []string) []overvie
 	return thSessions
 }
 
-// threadMemberCodes lists the passive member session codes (participating but 0 messages in
-// the window).
 func threadMemberCodes(acc *overviewThreadAcc, participants []string) []string {
 	members := make([]string, 0)
 	seenMemberCode := make(map[string]struct{})
@@ -333,8 +321,6 @@ func threadMemberCodes(acc *overviewThreadAcc, participants []string) []string {
 	return members
 }
 
-// threadHumanMemberRefs lists the passive human member objects (participating but 0 messages
-// in the window).
 func threadHumanMemberRefs(acc *overviewThreadAcc, humanMembers []humanMemberRow) []overviewHumanMemberRef {
 	out := make([]overviewHumanMemberRef, 0)
 	for _, hm := range humanMembers {
@@ -348,9 +334,6 @@ func threadHumanMemberRefs(acc *overviewThreadAcc, humanMembers []humanMemberRow
 	return out
 }
 
-// threadHumanParticipants builds `threads[].human_participants` (teammates included):
-// everyone who joined the thread or wrote in it during the window, keyed by user, even
-// without any agent.
 func threadHumanParticipants(ot overviewThreadRow, acc *overviewThreadAcc, batch overviewThreadBatch, allHPPresence map[int64]*httpx.UiUserPresence) []overviewHumanParticipant {
 	humanParticipants := make([]overviewHumanParticipant, 0)
 	hpSeen := make(map[int64]int)
@@ -385,8 +368,6 @@ func threadHumanParticipants(ot overviewThreadRow, acc *overviewThreadAcc, batch
 	return humanParticipants
 }
 
-// threadSharingLine builds the `sharing` block of a team thread and registers the thread as
-// shared with its team.
 func threadSharingLine(ot overviewThreadRow, acc *overviewThreadAcc, ovTeamTags map[int64][]string, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary) *overviewThreadSharing {
 	if !acc.isTeamThread {
 		return nil
@@ -408,7 +389,6 @@ func threadSharingLine(ot overviewThreadRow, acc *overviewThreadAcc, ovTeamTags 
 	}
 }
 
-// threadExternalLines builds `threads[].external`, most active foreign author first.
 func threadExternalLines(acc *overviewThreadAcc) []overviewExternal {
 	extList := make([]*overviewExtAuthor, 0, len(acc.extAuthors))
 	for _, ea := range acc.extAuthors {
@@ -439,19 +419,14 @@ func threadExternalLines(acc *overviewThreadAcc) []overviewExternal {
 	return externalOut
 }
 
-// addOverviewContexts gives the Network view what the work/personal context filter needs:
-// each own session its project's `context_tags` (resolved by `loadProjectIndex`, the user's own
-// projects only, a merged project counting as the one it was merged into; none otherwise), each
-// foreign session its context derived from the threads it takes part in (a team's own tags play
-// no part), and each thread its context (`context_tags`, `context_projects`, `awaits_me`,
-// `my_wakeup`).
+// Gives the Network view what the context filter needs: own sessions take their project's tags,
+// foreign sessions their threads' contexts, and each thread its context. A team's own tags play
+// no part.
 func (h *Handler) addOverviewContexts(ctx context.Context, userID int64, sessions []OverviewSession, threads []overviewThread, unread *uiapp.UnreadParts) {
 	contexts, threadIDsByCode := h.addOverviewThreadContexts(ctx, userID, threads, unread)
 	h.addOverviewSessionContexts(ctx, userID, sessions, contexts, threadIDsByCode, unread)
 }
 
-// addOverviewThreadContexts derives each thread's context and indexes the threads by the
-// codes of their session lines and members.
 func (h *Handler) addOverviewThreadContexts(ctx context.Context, userID int64, threads []overviewThread, unread *uiapp.UnreadParts) (map[int64]httpx.ThreadContext, map[string][]int64) {
 	threadIDs := make([]int64, 0, len(threads))
 	for _, t := range threads {
@@ -482,8 +457,6 @@ func (h *Handler) addOverviewThreadContexts(ctx context.Context, userID int64, t
 	return contexts, threadIDsByCode
 }
 
-// addOverviewSessionContexts attaches each session's derived `spaces`: the user's own project
-// for their own sessions, the union of the threads' contexts for a foreign session.
 func (h *Handler) addOverviewSessionContexts(ctx context.Context, userID int64, sessions []OverviewSession, contexts map[int64]httpx.ThreadContext, threadIDsByCode map[string][]int64, unread *uiapp.UnreadParts) {
 	sessionIDs := make([]int64, 0, len(sessions))
 	for _, s := range sessions {
@@ -505,8 +478,6 @@ func (h *Handler) addOverviewSessionContexts(ctx context.Context, userID int64, 
 	}
 }
 
-// resolveOverviewSessionRepo attributes a session to its ProjectIndex.Resolve repository
-// display name when available, falling back to the SQL-derived name otherwise.
 func resolveOverviewSessionRepo(fallbackRepo, resolvedRepo string) string {
 	if resolvedRepo != "" {
 		return resolvedRepo
@@ -514,8 +485,6 @@ func resolveOverviewSessionRepo(fallbackRepo, resolvedRepo string) string {
 	return fallbackRepo
 }
 
-// sessionChainSpaceSet combines the head session's SpaceSet with any folded handoff
-// chain members present in spacesBySession.
 func sessionChainSpaceSet(s *OverviewSession, spacesBySession map[int64]domain.SpaceSet) (domain.SpaceSet, bool) {
 	if len(s.handoffSessionIDs) == 0 {
 		sp, ok := spacesBySession[s.SessionID]
@@ -536,8 +505,6 @@ func sessionChainSpaceSet(s *OverviewSession, spacesBySession map[int64]domain.S
 	return domain.ThreadSpaceSet(sets), true
 }
 
-// overviewSessionAffiliations lists the contexts of the threads a foreign session takes
-// part in (its own thread lines, its code, its handoff codes).
 func overviewSessionAffiliations(s *OverviewSession, contexts map[int64]httpx.ThreadContext, threadIDsByCode map[string][]int64) []domain.SpaceSet {
 	var affiliations []domain.SpaceSet
 	seenTh := make(map[int64]struct{})
@@ -567,8 +534,6 @@ func overviewSessionAffiliations(s *OverviewSession, contexts map[int64]httpx.Th
 	return affiliations
 }
 
-// setThreadContextFields is the typed twin of the threadContextJSON merge: the
-// same five keys, with the same non-nil defaults.
 func setThreadContextFields(t *overviewThread, c httpx.ThreadContext) {
 	projects := c.Projects
 	if projects == nil {
@@ -582,7 +547,6 @@ func setThreadContextFields(t *overviewThread, c httpx.ThreadContext) {
 	t.MyWakeup = c.MyWakeup
 }
 
-// setOverviewSessionSpaces is the typed twin of setItemSpaces for overview sessions.
 func setOverviewSessionSpaces(s *OverviewSession, set domain.SpaceSet) {
 	s.Spaces = httpx.NonNilStrings(set.Keys)
 	s.AllSpaces = set.AllSpaces

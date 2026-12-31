@@ -7,12 +7,10 @@ import (
 	"odea/shared/apiv3"
 )
 
-// DefaultPulseActivityWindow is the default lookback window for pulse activity rates.
 const DefaultPulseActivityWindow = time.Hour
 
 const minPulseActivityRateDuration = time.Minute
 
-// PulseSessionActivityInput holds raw per-session activity counts.
 type PulseSessionActivityInput struct {
 	SessionID              int64
 	StartedAt              time.Time
@@ -25,7 +23,6 @@ type PulseSessionActivityInput struct {
 	WindowMessagesReceived int
 }
 
-// ComputePulseSessionActivity computes the PulseSessionActivity summary and rate.
 func ComputePulseSessionActivity(now time.Time, window time.Duration, in PulseSessionActivityInput) apiv3.PulseSessionActivity {
 	if window <= 0 {
 		window = DefaultPulseActivityWindow

@@ -2,8 +2,6 @@
 
 package gemini
 
-// The process tree on Windows: `taskkill /T /F` on the pid (kills the children).
-
 import (
 	"os"
 	"os/exec"
@@ -21,8 +19,6 @@ func hideWindow(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 }
 
-// stopPid: the tree of a re-adopted engine. taskkill /T kills the children,
-// like stopTree.
 func stopPid(pid int) error {
 	if pid <= 0 {
 		return nil

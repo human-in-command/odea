@@ -92,10 +92,7 @@ func feedbackSummaryCases() map[string]feedbackSummaryCase {
 	}
 }
 
-// TestBuildFeedbackSummaries pins the short and the detailed feedback summary for
-// decision tallies, remark lists and their mix. The expected strings were
-// produced before buildFeedbackSummaries was split into steps. Statuses that no
-// choice names are covered by TestDecisionTallySummaryUnknownStatusesSorted.
+// Expected strings come from before buildFeedbackSummaries was split into steps.
 func TestBuildFeedbackSummaries(t *testing.T) {
 	want := map[string][2]string{
 		"decide_and_remarks": {"1 oui, 1 non · 2 remarks", "- **Decisions**: 1 oui, 1 non\n  - `#1` \"Alpha\": Oui\n  - `#2` \"Beta\": Non\n- **Remarks (2)**:\n  - On `#1` · Alpha (`odea block read 20 1`): Une\n  - Global: Deux"},
@@ -116,10 +113,6 @@ func TestBuildFeedbackSummaries(t *testing.T) {
 	}
 }
 
-// TestDecisionTallySummaryUnknownStatusesSorted pins the order of statuses that
-// no choice names: sorted by key, after the known statuses in their choice
-// order. They were previously appended in map iteration order, which changed
-// from one run to the next.
 func TestDecisionTallySummaryUnknownStatusesSorted(t *testing.T) {
 	choices := []domain.DeckChoice{{Key: "yes", Label: "Oui"}, {Key: "no", Label: "Non"}}
 	status := func(s string) *string { return &s }
@@ -152,9 +145,6 @@ func TestDecisionTallySummaryUnknownStatusesSorted(t *testing.T) {
 	}
 }
 
-// A decision deck sent with panels left empty tells the author which ones, and what to
-// do with each. A remarked panel stays listed; a panel with a choice, a panel without
-// choices and a content of a panel are not listed.
 func TestFeedbackSummaryNamesThePanelsLeftEmpty(t *testing.T) {
 	choices := []domain.DeckChoice{{Key: "keep", Label: "Keep"}, {Key: "drop", Label: "Drop"}}
 	str := func(s string) *string { return &s }

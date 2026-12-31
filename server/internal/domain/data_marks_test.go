@@ -50,7 +50,6 @@ func TestClientProjectOnlyAcceptsSubscriptionsMarkedZDR(t *testing.T) {
 	if len(kept) != 1 || kept[0].Tool != "cursor-agent" {
 		t.Fatalf("kept %+v, want cursor-agent only", kept)
 	}
-	// Not said and no are both refused, an alias or an uninstalled tool included.
 	for _, tool := range []string{"claude-code", "claude", "codex", "unknown-tool"} {
 		ref := CheckProjectTool(clientProject, tool, markInsts, markAccounts)
 		if ref == nil || ref.Code != CodeClientZDRRequired || ref.HTTPStatus() != 409 {
@@ -60,12 +59,10 @@ func TestClientProjectOnlyAcceptsSubscriptionsMarkedZDR(t *testing.T) {
 	if ref := CheckProjectTool(clientProject, "cursor", markInsts, markAccounts); ref != nil {
 		t.Fatalf("cursor refused: %s", ref.Why)
 	}
-	// Two accounts of one provider: both must be marked.
 	two := append([]ToolAccount{{ID: 3, Provider: "Cursor"}}, markAccounts...)
 	if ref := CheckProjectTool(clientProject, "cursor-agent", markInsts, two); ref == nil {
 		t.Fatal("an unmarked account of the provider must refuse it")
 	}
-	// The mark overrides the list of providers known to keep data.
 	xai := []ToolAccount{{ID: 4, Provider: "xai", ZDR: ZDRMarkYes}}
 	if ref := CheckProjectTool(clientProject, "grok", nil, xai); ref != nil {
 		t.Fatalf("grok marked ZDR refused: %s", ref.Why)
@@ -73,7 +70,6 @@ func TestClientProjectOnlyAcceptsSubscriptionsMarkedZDR(t *testing.T) {
 }
 
 func TestProjectWithoutSupervisedSubscriptions(t *testing.T) {
-	// The spaces of a project play no part.
 	for _, spaces := range [][]string{nil, {"personal"}, {"work"}} {
 		p := ProjectIndexRepo{DisplayName: "Home", Spaces: spaces}.Marks()
 		if ref := CheckProjectTool(p, "cursor-agent", markInsts, markAccounts); ref != nil {
@@ -97,7 +93,6 @@ func TestProjectWithoutSupervisedSubscriptions(t *testing.T) {
 		t.Fatalf("got %+v, want supervised_refused", ref)
 	}
 
-	// Both marks at once: the only ZDR subscription is supervised.
 	both := ProjectMarks{Name: "Both", ClientZDR: true, NoSupervised: true}
 	if kept := InstallationsForProject(markInsts, markAccounts, both); len(kept) != 0 {
 		t.Fatalf("kept %+v, want none", kept)
@@ -113,8 +108,8 @@ func TestClientProjectRefusesModelsDeclaredNotZDR(t *testing.T) {
 		"claude-sonnet-5-5-medium": false,
 		"claude-sonnet-5-5-high":   true,
 		"claude-fable-5-2-high":    true,
-		"claude-fable-5-2":         true, // the machine completes it
-		"auto":                     true, // the tool may pick one
+		"claude-fable-5-2":         true,
+		"auto":                     true,
 		"":                         true,
 	} {
 		ref := CheckProjectModel(clientProject, "cursor-agent", model, markInsts, markAccounts)
@@ -149,7 +144,6 @@ func TestClientProjectLevelsComeFromDeclaredModels(t *testing.T) {
 			t.Fatalf("rank %d: spurious fallback %q", rank, f.Line())
 		}
 	}
-	// The only model of the max level is declared as not ZDR.
 	if choice := arb.Choose(models, nil, MaxRank, nil); choice != nil {
 		t.Fatalf("max level picked %+v, want none", choice)
 	}
@@ -180,7 +174,6 @@ func TestMultiAccountInstallationFiltering(t *testing.T) {
 		},
 	}
 
-	// InstallationsForProject filters inst.Accounts for ClientZDR, NoSupervised, and both.
 	keptZDR := InstallationsForProject(insts, accounts, clientProject)
 	if len(keptZDR) != 1 || len(keptZDR[0].Accounts) != 2 {
 		t.Fatalf("ClientZDR kept %+v, want 1 installation with 2 ZDR accounts", keptZDR)
@@ -208,7 +201,6 @@ func TestMultiAccountInstallationFiltering(t *testing.T) {
 		t.Fatalf("ClientZDR+NoSupervised kept %+v, want only primary account 10", keptBoth)
 	}
 
-	// An installation whose bound accounts are all non-ZDR is dropped even if ToolAccountID points elsewhere.
 	onlyNonZDR := []Installation{{
 		ID:            101,
 		MachineID:     10,
@@ -223,8 +215,6 @@ func TestMultiAccountInstallationFiltering(t *testing.T) {
 		t.Fatalf("CheckProjectTool(onlyNonZDR) = %+v, want 409 client_zdr_required", ref)
 	}
 
-	// ModelsOffered enforces p.accepts(m.Account, accounts) and capabilities.models[].zdr == false
-	// even when the primary account of the installation is ZDR.
 	offeredZDR := ModelsOffered(ModelsFor(keptZDR), keptZDR, accounts, clientProject, true)
 	for _, m := range offeredZDR {
 		if m.Account == "openrouter" {
@@ -235,7 +225,6 @@ func TestMultiAccountInstallationFiltering(t *testing.T) {
 		}
 	}
 
-	// Supervised secondary account model must be excluded from ModelsOffered under NoSupervised.
 	baseWithSupervised := append(ModelsFor(keptUnsup), AvailableModel{
 		ID: "openai/gpt-5.3", Rank: StandardRank, Account: "openai", Tool: "opencode",
 	})
@@ -245,7 +234,6 @@ func TestMultiAccountInstallationFiltering(t *testing.T) {
 		}
 	}
 
-	// CheckProjectTool / CheckProjectModel coherence on multi-account installations.
 	if ref := CheckProjectTool(clientProject, "opencode", insts, accounts); ref != nil {
 		t.Fatalf("CheckProjectTool(ClientZDR, opencode) refused tool with ZDR primary: %+v", ref)
 	}
@@ -258,7 +246,6 @@ func TestMultiAccountInstallationFiltering(t *testing.T) {
 	if ref := CheckProjectModel(clientProject, "opencode", OpenRouterFreeRouter, insts, accounts); ref == nil || ref.Code != CodeClientZDRRequired {
 		t.Fatalf("CheckProjectModel(ClientZDR, %s) = %+v, want 409 client_zdr_required", OpenRouterFreeRouter, ref)
 	}
-	// Explicit provider-prefixed out-of-grid model on an installation without hydrated Accounts.
 	unhydrated := []Installation{{ID: 102, MachineID: 10, Tool: "opencode", ToolAccountID: &primaryID}}
 	if ref := CheckProjectModel(clientProject, "opencode", "openrouter/meta/muse-ember-1.1:free", unhydrated, accounts); ref == nil || ref.Code != CodeClientZDRRequired {
 		t.Fatalf("CheckProjectModel(ClientZDR, unhydrated prefixed model) = %+v, want 409 client_zdr_required", ref)

@@ -24,7 +24,6 @@ type DBPoolStats struct {
 	TotalConns    int32
 }
 
-// defaultDurationBuckets defines Prometheus histogram latency upper bounds in seconds.
 var defaultDurationBuckets = []float64{
 	0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
 }
@@ -51,7 +50,6 @@ type durationHistogram struct {
 	sum     float64
 }
 
-// observe adds one duration, in seconds, to the histogram.
 func (h *durationHistogram) observe(secs float64) {
 	for i, bound := range defaultDurationBuckets {
 		if secs <= bound {
@@ -84,7 +82,6 @@ type Metrics struct {
 	poolStatsFn      func() DBPoolStats
 }
 
-// NewMetrics creates a new Metrics registry. poolStatsFn is optional.
 func NewMetrics(poolStatsFn func() DBPoolStats) *Metrics {
 	return &Metrics{
 		version:            "dev",
@@ -100,7 +97,6 @@ func NewMetrics(poolStatsFn func() DBPoolStats) *Metrics {
 	}
 }
 
-// SetBuildInfo sets the version and commit exposed via odea_build_info.
 func (m *Metrics) SetBuildInfo(version, commit string) {
 	if m == nil {
 		return
@@ -119,7 +115,6 @@ func (m *Metrics) SetBuildInfo(version, commit string) {
 	m.mu.Unlock()
 }
 
-// IncSSEStreams increments the active SSE stream gauge.
 func (m *Metrics) IncSSEStreams() {
 	if m == nil {
 		return
@@ -127,7 +122,6 @@ func (m *Metrics) IncSSEStreams() {
 	m.SseActiveStreams.Add(1)
 }
 
-// DecSSEStreams decrements the active SSE stream gauge.
 func (m *Metrics) DecSSEStreams() {
 	if m == nil {
 		return
@@ -135,7 +129,6 @@ func (m *Metrics) DecSSEStreams() {
 	m.SseActiveStreams.Add(-1)
 }
 
-// ActiveSSEStreams returns the current number of open SSE streams.
 func (m *Metrics) ActiveSSEStreams() int64 {
 	if m == nil {
 		return 0
@@ -143,7 +136,6 @@ func (m *Metrics) ActiveSSEStreams() int64 {
 	return m.SseActiveStreams.Load()
 }
 
-// IncUIJSError increments the bounded client JS error counter by error kind.
 func (m *Metrics) IncUIJSError(kind string) {
 	if m == nil {
 		return
@@ -165,7 +157,6 @@ func normalizeJSErrorKind(kind string) string {
 	}
 }
 
-// IncConnectorIncident increments the bounded connector incident counter by kind and severity.
 func (m *Metrics) IncConnectorIncident(kind, severity string) {
 	if m == nil {
 		return
@@ -179,7 +170,6 @@ func (m *Metrics) IncConnectorIncident(kind, severity string) {
 	m.mu.Unlock()
 }
 
-// IncStuckSession increments the bounded stuck-session counter by trigger reason.
 func (m *Metrics) IncStuckSession(reason string) {
 	if m == nil {
 		return
@@ -190,14 +180,12 @@ func (m *Metrics) IncStuckSession(reason string) {
 	m.mu.Unlock()
 }
 
-// RouteFamily maps an HTTP request path to a strictly bounded Prometheus label
-// value so dynamic IDs never cause label cardinality explosion.
+// A bounded label value, so dynamic IDs never explode label cardinality.
 func RouteFamily(path string) string {
 	p := strings.TrimSpace(path)
 	if idx := strings.IndexByte(p, '?'); idx >= 0 {
 		p = p[:idx]
 	}
-	// Strip optional Go ServeMux method prefix (e.g., "GET /api/v3/threads/{id}").
 	if sp := strings.IndexByte(p, ' '); sp >= 0 {
 		p = strings.TrimSpace(p[sp+1:])
 	}
@@ -244,7 +232,6 @@ func statusClassLabel(status int) string {
 	}
 }
 
-// Observe records one completed HTTP request.
 func (m *Metrics) Observe(method, route, path string, status int, d time.Duration) {
 	if m == nil {
 		return
@@ -293,7 +280,6 @@ func (m *Metrics) ObserveWorkerTick(loop string, d time.Duration) {
 	m.mu.Unlock()
 }
 
-// ServeHTTP renders collected metrics in Prometheus text exposition format.
 func (m *Metrics) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	var b strings.Builder
 	m.writeRegistry(&b)
@@ -303,11 +289,9 @@ func (m *Metrics) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	// Best-effort write on the HTTP response stream.
 	_, _ = w.Write([]byte(b.String()))
 }
 
-// writeRegistry renders every family guarded by m.mu, as one snapshot.
 func (m *Metrics) writeRegistry(b *strings.Builder) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -327,7 +311,6 @@ func writeBuildInfo(b *strings.Builder, version, commit string) {
 	fmt.Fprintf(b, "odea_build_info{version=%q,commit=%q,go_version=%q} 1\n", version, commit, runtime.Version())
 }
 
-// writeRequestCounters renders the request counter, ordered by route, method and status.
 func writeRequestCounters(b *strings.Builder, requests map[reqMetricKey]uint64) {
 	keys := slices.SortedFunc(maps.Keys(requests), func(a, c reqMetricKey) int {
 		return cmp.Or(cmp.Compare(a.route, c.route), cmp.Compare(a.method, c.method), cmp.Compare(a.statusClass, c.statusClass))
@@ -352,7 +335,6 @@ func writeRequestDurations(b *strings.Builder, durations map[histogramKey]*durat
 	}
 }
 
-// writeHistogramSeries renders the buckets, sum and count of one labelled histogram.
 func writeHistogramSeries(b *strings.Builder, name, labels string, h *durationHistogram) {
 	for i, bound := range defaultDurationBuckets {
 		le := strconv.FormatFloat(bound, 'f', -1, 64)
@@ -397,7 +379,6 @@ func (m *Metrics) writeSSEStreams(b *strings.Builder) {
 	fmt.Fprintf(b, "odea_sse_active_streams %d\n", m.SseActiveStreams.Load())
 }
 
-// writeRuntimeStats renders the Go runtime figures.
 func writeRuntimeStats(b *strings.Builder) {
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
@@ -418,7 +399,6 @@ func writeRuntimeStats(b *strings.Builder) {
 	fmt.Fprintf(b, "go_gc_completed_cycles_total %d\n", ms.NumGC)
 }
 
-// writePoolStats renders the PostgreSQL pool gauges when the server reports a pool.
 func (m *Metrics) writePoolStats(b *strings.Builder) {
 	if m.poolStatsFn == nil {
 		return
@@ -435,8 +415,7 @@ func (m *Metrics) writePoolStats(b *strings.Builder) {
 	fmt.Fprintf(b, "odea_db_pool_total_conns %d\n", st.TotalConns)
 }
 
-// writeWorkerTickHistogram renders odea_worker_tick_duration_seconds, one series per loop.
-// The caller holds m.mu. The family is always listed, even before the first tick.
+// Caller holds m.mu. The family is listed even before the first tick.
 func writeWorkerTickHistogram(b *strings.Builder, ticks map[string]*durationHistogram) {
 	b.WriteString("# HELP odea_worker_tick_duration_seconds Duration of one worker loop tick, by loop.\n")
 	b.WriteString("# TYPE odea_worker_tick_duration_seconds histogram\n")

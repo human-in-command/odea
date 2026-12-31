@@ -176,15 +176,12 @@ func TestCatalogEndpointsAuthBoundaries(t *testing.T) {
 	t.Parallel()
 	router := newCatalogWireRouter(t)
 
-	// Unauthenticated requests are rejected with 401 on both endpoints.
 	assertRefusalStatus(t, doCatalogReq(router, "/api/v3/ui/catalog", nil, nil), http.StatusUnauthorized, apiv3.CodeMissingToken)
 	assertRefusalStatus(t, doCatalogReq(router, "/api/v3/connector/catalog", nil, nil), http.StatusUnauthorized, apiv3.CodeMissingToken)
 
-	// Cross-auth requests are rejected with 403.
 	assertRefusalStatus(t, doCatalogReq(router, "/api/v3/ui/catalog", withMachineToken, nil), http.StatusForbidden, apiv3.CodeNotOperator)
 	assertRefusalStatus(t, doCatalogReq(router, "/api/v3/connector/catalog", withUICookie, nil), http.StatusForbidden, apiv3.CodeAccessDenied)
 
-	// Gateway tokens are restricted to /api/v3/gateway/* routes.
 	assertRefusalStatus(t, doCatalogReq(router, "/api/v3/ui/catalog", withGatewayToken, nil), http.StatusUnauthorized, apiv3.CodeAccessDenied)
 	assertRefusalStatus(t, doCatalogReq(router, "/api/v3/connector/catalog", withGatewayToken, nil), http.StatusUnauthorized, apiv3.CodeAccessDenied)
 }
@@ -209,7 +206,6 @@ func TestCatalogEndpointsETagAndConditionalRequests(t *testing.T) {
 		t.Run(ep.name, func(t *testing.T) {
 			t.Parallel()
 
-			// 1. Unconditional 200 OK.
 			rec := doCatalogReq(router, ep.path, ep.auth, nil)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
@@ -229,7 +225,6 @@ func TestCatalogEndpointsETagAndConditionalRequests(t *testing.T) {
 					body.Version, len(body.WindowSuffixes), len(body.Providers), len(body.Tools), len(body.Families), len(body.Models))
 			}
 
-			// 2. Accept-Encoding: gzip compresses UI (weak ETag W/"...") while connector keeps exact bytes (strong ETag).
 			gzRec := doCatalogReq(router, ep.path, ep.auth, map[string]string{"Accept-Encoding": "gzip"})
 			if gzRec.Code != http.StatusOK {
 				t.Fatalf("gzip status = %d, want 200", gzRec.Code)
@@ -263,7 +258,6 @@ func TestCatalogEndpointsETagAndConditionalRequests(t *testing.T) {
 				t.Fatalf("Accept-Encoding body version = %q, want %q", gzBody.Version, cat.Version)
 			}
 
-			// 3. Conditional strong If-None-Match -> 304 Not Modified with ETag + Cache-Control.
 			strong304 := doCatalogReq(router, ep.path, ep.auth, map[string]string{"If-None-Match": wantETag})
 			if strong304.Code != http.StatusNotModified {
 				t.Fatalf("strong If-None-Match status = %d, want 304", strong304.Code)
@@ -278,7 +272,6 @@ func TestCatalogEndpointsETagAndConditionalRequests(t *testing.T) {
 				t.Fatalf("304 Cache-Control = %q, want %q", got, "private, no-cache")
 			}
 
-			// 4. Conditional weak If-None-Match -> 304 Not Modified with ETag + Cache-Control.
 			weak304 := doCatalogReq(router, ep.path, ep.auth, map[string]string{"If-None-Match": "W/" + wantETag})
 			if weak304.Code != http.StatusNotModified {
 				t.Fatalf("weak If-None-Match status = %d, want 304", weak304.Code)
@@ -293,7 +286,6 @@ func TestCatalogEndpointsETagAndConditionalRequests(t *testing.T) {
 				t.Fatalf("weak 304 Cache-Control = %q, want %q", got, "private, no-cache")
 			}
 
-			// 5. Mismatched If-None-Match -> 200 OK.
 			mismatch := doCatalogReq(router, ep.path, ep.auth, map[string]string{"If-None-Match": `"stale-version"`})
 			if mismatch.Code != http.StatusOK {
 				t.Fatalf("mismatched If-None-Match status = %d, want 200", mismatch.Code)
@@ -328,7 +320,6 @@ func TestCatalogEndpointsReflectActiveCatalogReload(t *testing.T) {
 		t.Fatal("expected ActiveModelCatalog().Version to change after override")
 	}
 
-	// Old shipped ETag must now miss (200) and return the new ETag + provider.
 	rec := doCatalogReq(router, "/api/v3/connector/catalog", withMachineToken, map[string]string{"If-None-Match": shippedETag})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("reloaded catalog status = %d, want 200", rec.Code)

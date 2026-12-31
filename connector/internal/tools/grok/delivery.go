@@ -1,8 +1,5 @@
 package grok
 
-// The delivery: the queue and its skeleton live in the shared base
-// (tools/turnspine); what is tool-only stays here under its names.
-
 import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
@@ -12,8 +9,6 @@ func (a *Agent) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (con
 	return turnspine.OpenDelivery(&a.Core, a, s, sig)
 }
 
-// Pulse: ended by Odea (end decided), or without a session to resume after its
-// first turn.
 func (a *Agent) Pulse(key string) (bool, string, bool) {
 	a.Mu.Lock()
 	c := a.Convs[key]
@@ -32,7 +27,6 @@ func (a *Agent) Pulse(key string) (bool, string, bool) {
 	return false, "launch " + key + ": first turn ended without a Grok session to resume", false
 }
 
-// DetailText: how grok delivers, one line without secret.
 func (a *Agent) DetailText() string {
 	return "by the machine connector: each message batch resumes the conversation (grok --resume)"
 }

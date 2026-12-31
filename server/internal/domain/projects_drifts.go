@@ -10,10 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Measured presence, drift items and the end-of-session repository decision.
-
-// -- Collector measured presence & drifts ------------------------------------
-
 func normalizeMeasuredList(items []string, field string, lowercase bool) ([]string, *Refusal) {
 	seen := make(map[string]struct{}, len(items))
 	out := make([]string, 0, len(items))
@@ -51,7 +47,6 @@ func normalizeMeasuredList(items []string, field string, lowercase bool) ([]stri
 	return out, nil
 }
 
-// NormalizeMeasuredPresence validates and deduplicates collector-measured presence fields.
 func NormalizeMeasuredPresence(in MeasuredPresence) (MeasuredPresence, *Refusal) {
 	units, err := normalizeMeasuredList(in.SystemdUnits, "systemd_units", false)
 	if err != nil {
@@ -169,15 +164,11 @@ type EndOfSessionDecision struct {
 	DisplayName    string
 	CurrentVersion int
 	Question       string
-	// Describe, Edit and Verify are the ready-to-use actions suggested to the session.
-	Describe string
-	Edit     string
-	Verify   string
+	Describe       string
+	Edit           string
+	Verify         string
 }
 
-// EndOfSessionDecide decides whether to ask the end-of-session repository question.
-// It only fires for a non-liaison session that merged work onto the main branch of an
-// active, tracked repository whose sheet the session has not already touched.
 func EndOfSessionDecide(in EndOfSessionInput) EndOfSessionDecision {
 	switch {
 	case in.AlreadyAsked:
@@ -233,13 +224,10 @@ func EndOfSessionDecide(in EndOfSessionInput) EndOfSessionDecision {
 	return dec
 }
 
-// RepositoryEndContext holds the persisted facts about a session needed to decide the
-// end-of-session repository question.
 type RepositoryEndContext struct {
 	IsLiaison bool
 	Repo      *EndOfSessionRepoView
-	// Touched is true when the session already wrote a sheet version or verified the sheet.
-	Touched bool
+	Touched   bool
 }
 
 var validDriftKinds = map[string]bool{
@@ -250,5 +238,3 @@ var validDriftKinds = map[string]bool{
 	"domain":        true,
 	"other":         true,
 }
-
-// NormalizeDriftItem validates and normalizes a collector drift entry.

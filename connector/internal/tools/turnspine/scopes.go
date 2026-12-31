@@ -1,8 +1,6 @@
 package turnspine
 
-// What a finished turn left running. Its scope outlives it as long as one
-// process lives in it (a server, a watcher the next turns still use): the
-// conversation remembers the scope, and only its end stops it.
+// A scope outlives its turn while a process lives in it: only the end of the conversation stops it.
 
 import (
 	"slices"
@@ -10,8 +8,7 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// pruneScopes: forgets, in the background, the scopes that emptied. The end of a
-// turn never waits for systemd.
+// Runs in the background: the end of a turn never waits for systemd.
 func pruneScopes[C Conv](s Spine[C], c C) {
 	s.SpineLock()
 	asked := slices.Clone(c.SpineScopes())
@@ -33,9 +30,6 @@ func settleScopes[C Conv](s Spine[C], c C, asked, kept []string) {
 	s.SpinePersist()
 }
 
-// EndScopes: the conversation is over. `stop`: nobody takes over, the scopes it
-// recorded are stopped. Otherwise they stay, and stay recorded. Returns what to
-// add to the detail of the end.
 func EndScopes[C Conv](s Spine[C], c C, stop bool) string {
 	if !stop {
 		return ""

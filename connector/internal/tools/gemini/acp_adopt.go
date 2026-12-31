@@ -9,8 +9,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// -- re-adoption of ACP relays when the connector starts ----------------------------------
-
 func (a *Agent) resumeACPRelay() {
 	a.mu.Lock()
 	var list []*conversation
@@ -86,7 +84,6 @@ func (a *Agent) adoptACPRelay(c *conversation) {
 	}
 }
 
-// dropACPRelay: cuts a relay that cannot be re-adopted and forgets it.
 func (a *Agent) dropACPRelay(conv *conversation, rel *persistedACPRelay) {
 	a.cutACPRelay(rel)
 	a.mu.Lock()
@@ -95,8 +92,6 @@ func (a *Agent) dropACPRelay(conv *conversation, rel *persistedACPRelay) {
 	a.persist()
 }
 
-// readACPRelayBanner: reads the banner the relay sends on connection and checks it
-// designates the relay and the engine recorded for the conversation.
 func readACPRelayBanner(conn net.Conn, rel *persistedACPRelay) (*bufio.Reader, bool) {
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	reader := bufio.NewReader(conn)
@@ -111,8 +106,7 @@ func readACPRelayBanner(conn net.Conn, rel *persistedACPRelay) (*bufio.Reader, b
 	return reader, true
 }
 
-// adoptedTurn: the turn a re-adopted relay was running when the connector restarted
-// (ch is nil when there was none).
+// ch is nil when the relay had no turn.
 type adoptedTurn struct {
 	ch       <-chan acpPromptResponse
 	promptID int64
@@ -121,8 +115,6 @@ type adoptedTurn struct {
 	msgs     []string
 }
 
-// restoreACPTurn: puts the conversation back in the turn the relay recorded, and
-// watches for its end.
 func (a *Agent) restoreACPTurn(c *conversation, cli *acpClient, rel *persistedACPRelay) adoptedTurn {
 	t := adoptedTurn{
 		promptID: rel.PromptID,
@@ -159,7 +151,6 @@ func (a *Agent) restoreACPTurn(c *conversation, cli *acpClient, rel *persistedAC
 	return t
 }
 
-// finishAdoptedTurn: waits for the end of a re-adopted turn and settles it.
 func (a *Agent) finishAdoptedTurn(c *conversation, cli *acpClient, t adoptedTurn) {
 	resp := <-t.ch
 	evicted := resp.Err != nil && !cli.Alive() && a.isEvictedACPTurn(c, cli, t.promptID)

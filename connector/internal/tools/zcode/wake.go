@@ -1,6 +1,3 @@
-// The wake-up: driven by the delivery watch. The held conversation (hold.go) is the
-// only mode — one turn through session/send on the live engine, its end awaited by
-// event.
 package zcode
 
 import (
@@ -38,9 +35,7 @@ func agoraMessages(unread string) []string {
 	return out
 }
 
-// drive: called by the delivery watch (every 500 ms), for a conversation spawned
-// by the connector: the holding serves it (handleHold). Exhausted GLM plan: no turn
-// before the resume, the messages wait in the box.
+// Exhausted GLM plan: no turn before the resume; the messages wait in the box.
 func (z *ZCode) drive(l *zcodeDelivery) {
 	z.lmu.Lock()
 	r := z.byKey(l.key)
@@ -48,9 +43,8 @@ func (z *ZCode) drive(l *zcodeDelivery) {
 		z.lmu.Unlock()
 		return
 	}
-	// the held conversation lives in its engine — its turn goes through session/send,
-	// its end arrives by event. The lock is released BEFORE: handleHold takes z.lmu
-	// again (a sync.Mutex is not reentrant — from an expert review).
+	// The lock is released BEFORE: handleHold takes z.lmu again, and a sync.Mutex is not
+	// reentrant.
 	z.lmu.Unlock()
 	z.handleHold(r, l)
 }

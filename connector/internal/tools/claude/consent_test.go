@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// consentHome: a throwaway personal folder, configuration folder and
-// administrator folder.
 func consentHome(t *testing.T) (c *Claude, settings, managed string) {
 	t.Helper()
 	home := t.TempDir()
@@ -42,9 +40,7 @@ func TestLaunchConsent(t *testing.T) {
 	const given, required, untold = apiv3.LaunchConsentGiven, apiv3.LaunchConsentRequired, apiv3.LaunchConsentState("")
 	yes := `{"skipDangerousModePermissionPrompt":true}`
 	for _, tc := range []struct {
-		name string
-		// Relative to: the user settings folder, the administrator folder, the
-		// launch folder, the personal folder.
+		name                                         string
 		user, managed, dropIn, local, shared, global string
 		want                                         apiv3.LaunchConsentState
 	}{
@@ -92,7 +88,6 @@ func TestLaunchConsent(t *testing.T) {
 
 func TestLaunchConsentUnreadableSettings(t *testing.T) {
 	c, settings, _ := consentHome(t)
-	// A directory in place of the file: a read error that is not "missing".
 	if err := os.MkdirAll(settings, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +133,6 @@ func TestGrantLaunchConsent(t *testing.T) {
 	if s := stateOf(c.LaunchConsent(bypassMode, nil, "")); s != apiv3.LaunchConsentGiven {
 		t.Errorf("after grant: %q", s)
 	}
-	// Twice: nothing more to write.
 	if _, err := c.GrantLaunchConsent(bypassMode, nil); err != nil {
 		t.Fatal(err)
 	}

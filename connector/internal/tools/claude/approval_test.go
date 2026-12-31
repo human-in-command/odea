@@ -13,8 +13,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// Approval of a directory at spawn time. Throwaway HOME and configuration
-// directory, never the real ~/.claude.json, no claude is spawned.
+// Throwaway HOME and configuration directory: never the real ~/.claude.json, no claude is spawned.
 
 // configBefore: the form Claude Code writes (JSON.stringify, 2 spaces, no final
 // newline), with what a naive re-encoding would damage: floats (1e-7,
@@ -91,7 +90,6 @@ func TestApprovalWrittenStaysIdentical(t *testing.T) {
 	if err != nil || !written || key != folder {
 		t.Fatalf("%q %v %v", key, written, err)
 	}
-	// only the new entry is added, at the end of `projects`
 	expected := strings.Replace(configBefore, `        "a.go"
       ]
     }
@@ -115,7 +113,6 @@ func TestApprovalWrittenStaysIdentical(t *testing.T) {
 		t.Error("relu : pas approuvé")
 	}
 
-	// an entry at false becomes true in place, its other keys intact
 	refused := "/home/x/projects/refuse"
 	before := read(t, f)
 	if _, written, err := ApproveFolder(f, refused); err != nil || !written {
@@ -143,9 +140,8 @@ func TestApprovalAlreadyDoneNotRewritten(t *testing.T) {
 	}
 }
 
-// The guard compares the CONTENT, no longer the bytes. A file with the same
-// content but another form (4-space indentation) can be approved: the result is
-// in Claude Code's format, with only the added key on top.
+// The guard compares the CONTENT, not the bytes: the same content in another form (4-space
+// indentation) is approved, and rewritten in Claude Code's format.
 func TestApprovalOtherIndentationAccepted(t *testing.T) {
 	four := strings.ReplaceAll(configBefore, "  ", "    ")
 	d, f := writeConfig(t, four)
@@ -171,8 +167,6 @@ func TestApprovalOtherIndentationAccepted(t *testing.T) {
 	}
 }
 
-// A third party rewrote the file with escaped accents (\uXXXX, including a
-// surrogate pair): same content, different bytes.
 func TestApprovalEscapedAccents(t *testing.T) {
 	escaped := `{
   "numStartups": 3,
@@ -219,15 +213,12 @@ func TestApprovalEscapedAccents(t *testing.T) {
 	if !IsApproved(folder, Projects(f)) {
 		t.Error("relu : pas approuvé")
 	}
-	// already approved (other form included): nothing is rewritten
 	before := read(t, f)
 	if _, written, err := ApproveFolder(f, folder); err != nil || written || read(t, f) != before {
 		t.Errorf("deuxième appel : %v %v", written, err)
 	}
 }
 
-// Negative proof: what cannot be rewritten without losing something, or is not
-// an object, stays refused, with the file intact.
 func TestApprovalRefusedLossyOrUnreadable(t *testing.T) {
 	cases := map[string]string{
 		"tableau":              `[1, 2]`,
@@ -323,8 +314,6 @@ func newLauncher(t *testing.T) *Claude {
 	return c
 }
 
-// trialCheckedRepo: each test directory is its own git repository, ticked in
-// Odea (checked_repo_test.go tests the refusal).
 func trialCheckedRepo(c *Claude) *Claude {
 	c.gitRoot = func(d string) string { return d }
 	c.checked = func(string) bool { return true }
@@ -336,8 +325,8 @@ func launching(folder string) contract.Launch {
 		Binary: "/nulle/part/claude"}
 }
 
-// The spawn approves BEFORE `claude --bg` (the missing binary then fails: the
-// approval is already set, and no claude runs).
+// The approval is written before `claude --bg`: a missing binary then fails with the approval
+// already set.
 func TestLaunchApprovesFirst(t *testing.T) {
 	d, f := writeConfig(t, configBefore)
 	folder := filepath.Join(d, "depot")
@@ -359,7 +348,6 @@ func TestLaunchApprovesFirst(t *testing.T) {
 	if len(journal) != 1 || !strings.Contains(journal[0], "folder approved for Claude Code: "+folder) {
 		t.Errorf("journal : %v", journal)
 	}
-	// the new trust gives the daemon time to re-read it.
 	if len(pauses) != 1 || pauses[0] != trustRereadDelay {
 		t.Errorf("pause après l'écriture : %v", pauses)
 	}
@@ -371,7 +359,6 @@ func TestLaunchApprovesFirst(t *testing.T) {
 	}
 }
 
-// Write failure → spawn failure, with the cause; the binary is not reached.
 func TestLaunchWriteFailure(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("dossier en lecture seule : Unix, non root")
@@ -392,7 +379,6 @@ func TestLaunchWriteFailure(t *testing.T) {
 	if read(t, f) != configBefore {
 		t.Error("fichier modifié")
 	}
-	// file absent: clear failure, nothing created
 	_ = os.Chmod(d, 0o700)
 	_ = os.Remove(f)
 	if _, err := newLauncher(t).Launch(launching(folder)); err == nil || !strings.Contains(err.Error(), "missing") {

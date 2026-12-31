@@ -16,14 +16,8 @@ type blockVersionSnapshot struct {
 	Content *string
 }
 
-// derivePreviousVerdictAndContent inspects historical versions of a block
-// (sorted newest-first) and returns:
-//   - prevVerdict: {"status": ..., "version": ...} when the block's current
-//     status is undecided (nil / "" / "to_review" / "a_voir") and an earlier
-//     version had a recorded verdict.
-//   - prevContent: the content of that previously decided version (or the most
-//     recent earlier version whose content differs from currentContent) so the
-//     UI can render an inline diff.
+// Reads older versions for the verdict and content a superseded block had, so the UI can render
+// an inline diff.
 func derivePreviousVerdictAndContent(
 	currentVersion int,
 	currentStatus string,
@@ -61,8 +55,6 @@ func derivePreviousVerdictAndContent(
 	return prevVerdict, prevContent
 }
 
-// EnrichBlocksWithPreviousVerdicts attaches previous_verdict and
-// previous_content to serialized blocks in a batch query.
 func EnrichBlocksWithPreviousVerdicts(ctx context.Context, svc *contentapp.Service, blocks []BlockResponse) {
 	if svc == nil || len(blocks) == 0 {
 		return

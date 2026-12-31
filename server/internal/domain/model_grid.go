@@ -14,38 +14,28 @@ import (
 	"odea/server/models"
 )
 
-// versionMark stands for a version number in a model of the grid, and for nothing else:
-// neither "-fast", nor "-thinking", nor an effort.
+// Stands for a version number and for nothing else: neither '-fast', nor '-thinking', nor an effort.
 const versionMark = "{version}"
 
 const versionPattern = `(\d+(?:-\d+)*)`
 
-// modelLine is one line of the grid: a model and the level it serves. Model ids are matched
-// against data files (an id pattern per line), never by a rule written for one model name.
+// Model ids are matched against data files, never by a rule written for one model name.
 type modelLine struct {
-	model AvailableModel // Rank, Account, Tool, Effort, SettingsID; ID as written in the file
-	// versioned says that ID holds {version}.
-	versioned bool
-	// full matches a whole normalized model ID, prefix one that starts with it.
+	model        AvailableModel
+	versioned    bool
 	full, prefix *regexp.Regexp
 }
 
-// shippedFiles are the files of the binary; modelGrid holds the lines in force, in the
-// order of the files: the shipped ones, until LoadInstanceModels adds the instance's.
 var (
 	shippedFiles = mustReadModelFiles(models.FS)
 	modelGrid    = gridOf(shippedFiles, nil)
 )
 
-// ModelFile is the grid of one (tool, provider) pair
-// (server/models/<tool>.json or server/models/<tool>__<provider>.json).
 type ModelFile struct {
 	Provider string          `json:"provider"`
 	Models   []ModelFileLine `json:"models"`
 }
 
-// ModelFileLine gives a model, started at an effort when there is one, its level
-// and optional upper level bound (up_to).
 type ModelFileLine struct {
 	Model  string `json:"model"`
 	Effort string `json:"effort,omitempty"`
@@ -62,8 +52,6 @@ func (f toolModels) gridKey() string {
 	return f.tool + "|" + f.file.Provider
 }
 
-// splitModelFileStem parses a grid filename stem into (tool, providerSuffix, hasSuffix).
-// Multi-provider grid files use the "<tool>__<provider>" convention.
 func splitModelFileStem(stem string) (tool, providerSuffix string, hasSuffix bool) {
 	if t, p, ok := strings.Cut(stem, "__"); ok {
 		return t, p, true
@@ -79,8 +67,6 @@ func mustReadModelFiles(fsys fs.FS) []toolModels {
 	return files
 }
 
-// readModelFiles reads the files of a directory; one that cannot be used is left out and
-// said in the problems.
 func readModelFiles(fsys fs.FS) (files []toolModels, problems []error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
@@ -108,10 +94,7 @@ func readModelFiles(fsys fs.FS) (files []toolModels, problems []error) {
 	return files, problems
 }
 
-// LoadInstanceModels puts the instance's own files over the shipped ones, line by line: a
-// line for the same model and effort replaces the shipped one, any other comes before
-// them. It returns the tools read and what was left out; a file that cannot be used changes
-// nothing. Called at start-up, before anything reads the grid.
+// Called at start-up, before anything reads the grid.
 func LoadInstanceModels(fsys fs.FS) (tools []string, problems []error) {
 	files, problems := readModelFiles(fsys)
 	for _, f := range files {
@@ -148,8 +131,7 @@ func gridOf(shipped, instance []toolModels) []modelLine {
 					f.file.Models = append(f.file.Models, l)
 				}
 			}
-			// The instance's lines come after while the settings ids are given, so that
-			// those of the shipped lines do not change; then they go first.
+			// While settings ids are given, the instance's lines come after, so that the shipped ids do not change.
 			all := f.lines()
 			out = append(append(out, all[merged:]...), all[:merged]...)
 			continue
@@ -179,7 +161,6 @@ func (f toolModels) lines() []modelLine {
 			prefix:    regexp.MustCompile(`^(` + expr + `)(?:-.*)?$`),
 		}
 		if first[id] {
-			// The same model at another effort has settings of its own.
 			line.model.SettingsID = l.Model + "-" + l.Effort
 		}
 		first[id] = true
@@ -197,14 +178,10 @@ func rankOfLevel(level string) (int, bool) {
 	return 0, false
 }
 
-// knownGridProvider reports whether prov is a provider a tool draws on
-// — the providers a grid line's account may name.
 func knownGridProvider(prov string) bool {
 	return ActiveModelCatalog().KnownProvider(prov)
 }
 
-// parseModelFile reads the grid of one (tool, provider) pair, and refuses what it does not understand.
-// stem is either "<tool>" or "<tool>__<provider>" (in which case suffix must match file.Provider).
 func parseModelFile(stem string, raw []byte) (ModelFile, error) {
 	var file ModelFile
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -216,9 +193,6 @@ func parseModelFile(stem string, raw []byte) (ModelFile, error) {
 		return ModelFile{}, fmt.Errorf("something follows the file's object")
 	}
 	tool, suffix, hasSuffix := splitModelFileStem(stem)
-	// A grid file names a (tool, provider) pair: the provider is the account the
-	// lines draw on, which need not be the tool's native provider — a tool can
-	// be served by another provider's account. Both sides must be known.
 	cat := ActiveModelCatalog()
 	if cat.ProviderOfTool(tool) == "" || cat.NormalizeToolAlias(tool) != tool {
 		return ModelFile{}, fmt.Errorf("unknown tool %q", tool)
@@ -259,14 +233,10 @@ func parseModelFile(stem string, raw []byte) (ModelFile, error) {
 	return file, nil
 }
 
-// normalizeModelID is how models are compared: without path, vendor prefix nor case, and
-// with dashes for dots.
 func normalizeModelID(modelID string) string {
 	return strings.ReplaceAll(CanonicalModelID(modelID), ".", "-")
 }
 
-// ShippedModels lists the models the grid names outright: a line with {version} names none
-// before a machine declares it (ModelsFor).
 func ShippedModels() []AvailableModel {
 	out := make([]AvailableModel, 0, len(modelGrid))
 	for _, l := range modelGrid {
@@ -277,9 +247,6 @@ func ShippedModels() []AvailableModel {
 	return out
 }
 
-// ModelsFor lists the models Odea may pick: those the grid names outright and, for a line
-// with {version}, the newest one these installations declare. Such a line gives nothing
-// when one named outright serves the same level and is declared too.
 func ModelsFor(insts []Installation) []AvailableModel {
 	declared := make(map[string]map[string]string)
 	for _, inst := range insts {
@@ -339,8 +306,6 @@ func (l modelLine) declaredAs(ids map[string]string) (AvailableModel, bool) {
 	return m, true
 }
 
-// namedOutright reports whether a line of the same tool, level and effort names a model of
-// this family outright, among the declared ones (which may carry an effort).
 func (l modelLine) namedOutright(declared map[string]string) bool {
 	for _, o := range modelGrid {
 		if o.versioned || o.model.Tool != l.model.Tool || o.model.Account != l.model.Account || o.model.Rank != l.model.Rank || o.model.Effort != l.model.Effort {
@@ -379,19 +344,11 @@ func compareVersions(a, b []int) int {
 	return len(a) - len(b)
 }
 
-// gridLine is the one rule that says which line of the grid a model falls under, whatever
-// it is asked for: the tool's own lines first, else those of the other tools. A line named
-// outright wins over one with {version}, a longer one over a shorter one. A model listed at
-// several efforts follows the heaviest one its effort reaches; the effort may be the suffix
-// of the model ID. A blank tool matches any.
 func gridLine(tool, modelID, effort string) (AvailableModel, bool) {
 	return gridLineForAccount(tool, "", modelID, effort)
 }
 
-// gridLineForProvider resolves a named model of one (tool, provider) strictly
-// within that provider's own lines of the tool: a name shared by two providers
-// of the same tool ("free" on opencode) never leaks the other provider's line,
-// and a name no line of this provider carries resolves to nothing.
+// A name shared by two providers of the same tool ('free' on opencode) never leaks the other provider's line.
 func gridLineForProvider(tool, provider, modelID, effort string) (AvailableModel, bool) {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if provider == "" {
@@ -428,7 +385,7 @@ func gridLineForAccount(tool, account, modelID, effort string) (AvailableModel, 
 
 func bestGridLineForAccount(tool, account, name, effort string) (AvailableModel, bool) {
 	var best *modelLine
-	base := "" // what the line matched, without what follows it in name
+	base := ""
 	for i := range modelGrid {
 		l := &modelGrid[i]
 		if tool != "" && !strings.EqualFold(l.model.Tool, tool) {
@@ -506,10 +463,6 @@ func gridOrder(model AvailableModel) int {
 	return bestIdx
 }
 
-// ExpandLocalGridModels duplicates every grid line whose Account is "local" onto
-// each distinct provider in accounts whose effective billing tier is BillingTierLocal.
-// When accounts is empty, catalog is returned unchanged; when accounts is non-empty
-// and contains no local account, "local" lines are filtered out.
 func ExpandLocalGridModels(catalog []AvailableModel, accounts []ToolAccount) []AvailableModel {
 	if len(accounts) == 0 {
 		return catalog

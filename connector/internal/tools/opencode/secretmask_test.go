@@ -15,8 +15,8 @@ import (
 	"time"
 )
 
-// The password of the turn never reaches what Odea reads, even cut across two writes
-// or at the end of a stream without a newline.
+// The turn's password never reaches what Odea reads, even split across two writes
+// or at a stream's end without a newline.
 func TestSecretMaskerHidesThePassword(t *testing.T) {
 	t.Parallel()
 	const pw = "0123456789abcdef0123456789abcdef"
@@ -44,13 +44,13 @@ func TestSecretMaskerPassesWithoutSecret(t *testing.T) {
 	}
 }
 
-// A message posted after a step read the session but before its assistant was created has
-// an id below that assistant's, yet the step did not see it: not entered.
+// A message posted after a step read the session has an id below that step's
+// assistant, yet the step did not see it: not entered.
 func TestEnteredNeedsTheStepToHaveSeenIt(t *testing.T) {
 	t.Parallel()
 	msgs := []sessionMessage{
 		{ID: id1, Role: "user", Text: "[odea-hand:" + h1 + " msgs:1]"},
-		{ID: id2, Role: "user", Text: "[odea-hand:" + h2 + " msgs:2]"}, // posted after the step read
+		{ID: id2, Role: "user", Text: "[odea-hand:" + h2 + " msgs:2]"},
 		{ID: "msg_z3", Role: "assistant", ParentID: id1, Done: true},
 	}
 	h := handsSeen(answeredUsers(msgs))
@@ -65,7 +65,7 @@ func TestSettledIgnoresOlderMessages(t *testing.T) {
 	t.Parallel()
 	msgs := []sessionMessage{
 		{ID: "msg_01", Role: "user", Text: "old, never answered"},
-		{ID: "msg_02", Role: "assistant", ParentID: "msg_01"}, // no completed time
+		{ID: "msg_02", Role: "assistant", ParentID: "msg_01"},
 		{ID: id1, Role: "user", Text: "[odea-hand:" + h1 + " msgs:1]"},
 		{ID: "msg_z4", Role: "assistant", ParentID: id1, Done: true},
 	}
@@ -102,8 +102,8 @@ func TestSendGuard(t *testing.T) {
 	}
 }
 
-// What the helper relays lands in three places Odea reads — the output file, the error
-// file and the server's log (itself written to the error file): none holds the password.
+// What the helper relays lands in the output file, the error file and the
+// server's log: none holds the password.
 func TestRelayedFilesHoldNoPassword(t *testing.T) {
 	t.Parallel()
 	const pw = "feedfacefeedfacefeedfacefeedface"
@@ -143,8 +143,6 @@ func TestRemoveSendMarkers(t *testing.T) {
 	}
 }
 
-// No message posted: no trace, the helper reads nothing. A send leaves its trace
-// (in flight, then done) and the markers go with the turn.
 func TestSendLeavesATrace(t *testing.T) {
 	t.Parallel()
 	errs := t.TempDir() + "/t.err"
@@ -182,8 +180,6 @@ type testSessionEntry struct {
 	Parts []promptPart    `json:"parts"`
 }
 
-// finishFixture: a helper whose output holds a session, with `sent` traces; the fake server
-// lists the last `limit` of `listing` and counts its calls.
 func finishFixture(t *testing.T, sent string, listing []testSessionEntry) (helperOptions, *int, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -237,7 +233,6 @@ func longSession(n int) []testSessionEntry {
 	return l
 }
 
-// A message handed far back (beyond the last 200) is still read and entered.
 func TestFinishReadsBackToTheFirstHandedMessage(t *testing.T) {
 	t.Parallel()
 	o, calls, _ := finishFixture(t, idLow, longSession(450))
@@ -264,11 +259,9 @@ func TestFinishNeverTreatsTruncationAsNotSeen(t *testing.T) {
 	}
 }
 
-// The window stops as soon as its oldest message is the floor (or older).
 func TestFetchSinceStopsAtTheFloor(t *testing.T) {
 	t.Parallel()
 	o, calls, _ := finishFixture(t, "", longSession(450))
-	// 450 messages: the 200 last start at msg_00250 — exactly the floor.
 	if msgs, err := fetchSince(o.hc, "http://127.0.0.1:1", "pw", "ses", "msg_00250"); err != nil || len(msgs) != 200 || *calls != 1 {
 		t.Fatalf("%d %v calls %d", len(msgs), err, *calls)
 	}
@@ -293,7 +286,6 @@ func TestFirstSentTakesTheSmallestWellNamed(t *testing.T) {
 	}
 }
 
-// A launch clears what a dead turn of the same files left.
 func TestLaunchClearsStaleTraces(t *testing.T) {
 	t.Parallel()
 	errs := t.TempDir() + "/t.err"
@@ -312,7 +304,6 @@ func TestLaunchClearsStaleTraces(t *testing.T) {
 	}
 }
 
-// Nothing posted and text already in output: no pause (the pause given is an hour), no reading, the record complete.
 func TestFinishWithoutSendNeitherPausesNorReads(t *testing.T) {
 	t.Parallel()
 	o, calls, _ := finishFixture(t, "", longSession(50))

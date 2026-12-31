@@ -1,21 +1,7 @@
 package vibe
 
-// A Mistral Vibe turn:
-//
-//	vibe --prompt <text> --output streaming --auto-approve --trust --workdir <repo>
-//	     [--resume <uuid> | --model <alias> [--thinking <level>]]
-//	     [--output-dir <dir>] [--max-price <dollars>] [extra args...]
-//
-// In Vibe 3.1.x, `--output streaming` writes one LLMMessage JSON object per
-// line on stdout, and `--output-dir <dir>` writes `<dir>/export.json` (outcome,
-// stop_reason, error, session_id, usage, cost_usd, steps, config) plus a copy
-// of the session journal in `<dir>/session/` (`meta.json` with
-// `stats.context_tokens`, the fill level after the last LLM call).
-//
-// When running against Vibe 2.22.x (where `--output-dir`, `--model`, and
-// `--thinking` are absent), the adapter omits those flags, passes the model via
-// `VIBE_ACTIVE_MODEL`, and reads session metadata from
-// `$VIBE_HOME/logs/session/*/meta.json`.
+// Vibe 3.1.x: `--output streaming` prints one LLMMessage per stdout line; `--output-dir` writes export.json and session/meta.json (stats.context_tokens = fill after the last call).
+// Vibe 2.22.x lacks these flags: the model goes through VIBE_ACTIVE_MODEL.
 
 import (
 	"encoding/json"
@@ -31,30 +17,27 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// Turn: what a turn asks of the `vibe` CLI.
 type Turn struct {
 	Invite               string
 	Folder               string
-	Resumption           string // Vibe session UUID to resume; "": new session
+	Resumption           string
 	Args                 []string
 	Model                string
-	Thinking             string // reasoning/thinking level (`low`, `medium`, `high`, ...)
+	Thinking             string
 	OutputDir            string // per-turn export directory (Vibe 3.x `--output-dir`)
-	MaxPrice             string // optional `--max-price` cap from machine config
+	MaxPrice             string
 	SupportsModelFlag    bool
 	SupportsOutputDir    bool
 	SupportsThinkingFlag bool
 }
 
-// placedOptions: options set by the connector on each turn; stripped if also
-// present in machine `args`.
+// Options set by the connector on each turn; stripped if also present in machine `args`.
 var placedOptions = []string{
 	"--prompt", "-p", "--prompt-file", "--output", "--output-dir",
 	"--auto-approve", "--yolo", "--trust", "--workdir",
 	"--resume", "-c", "--continue", "--model", "--thinking", "--worktree",
 }
 
-// thinkingRe: valid thinking level token (`off`, `low`, `medium`, `high`, `xhigh`, `max`).
 var thinkingRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,19}$`)
 
 func argsWithoutPlaced(args []string) []string {
@@ -88,7 +71,6 @@ func hasArg(args []string, flag string) bool {
 	return false
 }
 
-// turnArgs: builds CLI arguments for a Vibe headless turn.
 func turnArgs(t Turn) []string {
 	a := []string{
 		"--prompt", cleanPrompt(t.Invite),
@@ -117,7 +99,6 @@ func turnArgs(t Turn) []string {
 	return append(a, extra...)
 }
 
-// VibeCommand (pure): validates and constructs the CLI argv for a turn.
 func VibeCommand(goos, bin string, t Turn) ([]string, error) {
 	if t.Model != "" {
 		if err := ModelAllowed(t.Model); err != nil {
@@ -137,11 +118,8 @@ func VibeCommand(goos, bin string, t Turn) ([]string, error) {
 	return append([]string{bin}, turnArgs(t)...), nil
 }
 
-// FindSessionInDir (pure filesystem scan): locates the Vibe session directory
-// under `sessionsDir` (`$VIBE_HOME/logs/session`) created or updated by a turn
-// in `folder` at or after `since`. Prefers an exact `message_id` match in
-// `messages.jsonl` (collision-free across concurrent sessions in the same
-// repository), falling back to the newest unclaimed matching session directory.
+// Prefers an exact message_id match in messages.jsonl: collision-free across concurrent sessions in one repository.
+// Falls back to the newest unclaimed matching directory.
 func FindSessionInDir(sessionsDir, folder string, since time.Time, messageIDs []string, claimed map[string]bool) Result {
 	entries, err := os.ReadDir(sessionsDir)
 	if err != nil {
@@ -224,8 +202,6 @@ func messagesFileContainsAny(path string, ids []string) bool {
 	}
 	return false
 }
-
-// -- the turn process and the small error helpers live in the shared spine ---
 
 type currentTurn = turnspine.Turn
 

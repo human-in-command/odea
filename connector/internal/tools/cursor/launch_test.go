@@ -1,10 +1,5 @@
 package cursor
 
-// cursor-agent spawned by the connector — the session declared BEFORE its first
-// turn under a provisional key (the job), the turn started with its Odea
-// identity, Cursor's session_id attached afterwards (turn result, or the CLI's
-// sessionStart), the resume and the end.
-
 import (
 	"errors"
 	"odea/connector/internal/tools/turnspine"
@@ -14,8 +9,6 @@ import (
 	"testing"
 )
 
-// cliSessionStart: the input of the sessionStart hook that cursor-agent
-// 2026.10.01 fires in -p.
 const cliSessionStart = `{"conversation_id":"` + agentKey + `","generation_id":"g","model":"auto",` +
 	`"hook_event_name":"sessionStart","cursor_version":"2026.10.01-e373342","workspace_roots":["/home/emma/ws"]}`
 

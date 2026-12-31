@@ -8,9 +8,6 @@ import (
 	"unicode/utf8"
 )
 
-// SortHandoffThreads returns a copy of threads sorted from most recently active
-// to oldest (LastActivityAt descending, then ID descending). If no thread has
-// LastActivityAt set, the received order is preserved.
 func SortHandoffThreads(threads []HandoffThreadInventory) []HandoffThreadInventory {
 	out := make([]HandoffThreadInventory, len(threads))
 	copy(out, threads)
@@ -79,13 +76,8 @@ func handoffStalePinnedLine(threads []HandoffThreadInventory) string {
 	return truncateRunes(head, HandoffMemoryAidMax-utf8.RuneCountInString(gestures)) + gestures
 }
 
-// HandoffLineThreadsUnread stands for the memory aid when the outgoing
-// session's threads could not be read.
 const HandoffLineThreadsUnread = "Your threads could not be listed here: `odea threads` shows them, `odea requests` what awaits you."
 
-// HandoffMemoryAidLines builds up to 3 breadcrumb lines (each <= HandoffMemoryAidMax characters)
-// reminding the outgoing session of its open threads that Odea hands over
-// automatically. Returns nil when there are no open threads.
 func HandoffMemoryAidLines(threads []HandoffThreadInventory) []string {
 	items := SortHandoffThreads(threads)
 	if len(items) == 0 {
@@ -138,10 +130,7 @@ func HandoffMemoryAidLines(threads []HandoffThreadInventory) []string {
 	return lines
 }
 
-// LaunchedToolChange returns the tool a successor was really launched with when
-// it differs from the predecessor's tool, "" otherwise. The launch action is the
-// single source of truth: the wake-up, the note timeout rescue and the retry on
-// another subscription all write the tool they launch with there.
+// The launch action is the single source of truth for the tool a successor was launched with: the wake-up, the note timeout rescue and the retry on another subscription all write it there.
 func LaunchedToolChange(launchParams []byte, predecessorTool string) string {
 	var p struct {
 		Tool string `json:"tool"`
@@ -156,9 +145,6 @@ func LaunchedToolChange(launchParams []byte, predecessorTool string) string {
 	return launched
 }
 
-// CheckHandoffAttachment validates whether a declaring successor may take over
-// the predecessor's threads and state. Returns "" if valid, or the abandonment
-// reason if the successor declared under a mismatched agent/machine/project.
 func CheckHandoffAttachment(
 	oldAgentID, newAgentID int64,
 	oldMachineID, newMachineID int64,

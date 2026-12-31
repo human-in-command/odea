@@ -15,7 +15,6 @@ type DeclaredModelWindow = domain.DeclaredModelWindow
 // ResolvedWindow aliases domain.ResolvedWindow.
 type ResolvedWindow = domain.ResolvedWindow
 
-// ResolveContextWindow resolves a model context window via domain.ResolveContextWindow.
 func ResolveContextWindow(model string, explicitMax *int, declared []DeclaredModelWindow) ResolvedWindow {
 	return domain.ResolveContextWindow(model, explicitMax, declared)
 }
@@ -30,7 +29,6 @@ type SessionMetricsView = apiv3.SessionMetricsView
 // SessionMetricsMeasured aliases apiv3.SessionMetricsMeasured.
 type SessionMetricsMeasured = apiv3.SessionMetricsMeasured
 
-// BuildSessionMetricsView builds the metrics object via domain.BuildSessionMetricsView.
 func BuildSessionMetricsView(now time.Time, in SessionMetricsInput) SessionMetricsView {
 	return domain.BuildSessionMetricsView(now, in)
 }
@@ -40,7 +38,6 @@ type MachineToolKey struct {
 	Tool      string
 }
 
-// ParseDeclaredModelsJSON reads declared models via domain.ParseDeclaredModelsJSON.
 func ParseDeclaredModelsJSON(raw []byte) []DeclaredModelWindow {
 	return domain.ParseDeclaredModelsJSON(raw)
 }

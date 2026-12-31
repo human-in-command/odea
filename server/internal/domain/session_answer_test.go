@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// at: a reading n minutes before now, to keep the table readable.
 func at(now time.Time, minutes int) *time.Time {
 	t := now.Add(-time.Duration(minutes) * time.Minute)
 	return &t
@@ -20,9 +19,8 @@ func TestDecideSessionAnswer(t *testing.T) {
 		wantWhy   string
 	}{
 		{"a listening session answers", SessionAnswerInput{Now: now, State: "listening"}, "listening", ""},
-		// A turn is never "will not answer" on its own: no capability says whether
-		// a tool counts its usage during the turn or only at its end (#895), so a
-		// long turn that measured nothing stays a turn.
+		// A turn is never 'will not answer' on its own: no capability says whether a tool counts its usage during the turn or only at its end (#895).
+		// So a long turn that measured nothing stays a turn.
 		{"a long turn stays a turn",
 			SessionAnswerInput{Now: now, State: "busy"}, "busy", ""},
 		{"a suspended subscription wins over a running turn",

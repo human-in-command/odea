@@ -14,8 +14,6 @@ type EnrollmentRequest struct {
 	Kind    string
 }
 
-// NewEnrollmentRequest validates what an enrolling machine asks for: its name,
-// then the target account, then the kind.
 func NewEnrollmentRequest(machine, account, kind string) (EnrollmentRequest, *Refusal) {
 	name, refusal := ValidateMachineName(machine)
 	if refusal != nil {
@@ -45,7 +43,6 @@ func NewEnrollmentRequest(machine, account, kind string) (EnrollmentRequest, *Re
 	return EnrollmentRequest{Machine: name, Account: account, Kind: kind}, nil
 }
 
-// EnrollmentApprovalRefusal refuses to decide an expired or already decided enrollment.
 func EnrollmentApprovalRefusal(enr Enrollment, now time.Time) *Refusal {
 	if !enr.ExpiresAt.After(now) {
 		return NewRefusal(410, apiv3.CodeExpired,
@@ -89,8 +86,6 @@ func UnknownEnrollmentRefusal() *Refusal {
 	)
 }
 
-// EnrollmentApprovalMachineRefusal refuses an approval onto a known machine that
-// cannot take this enrollment.
 func EnrollmentApprovalMachineRefusal(existing Machine, target, kind string) *Refusal {
 	if existing.IsOperator {
 		return OperatorEntryNotEnrollable()
@@ -105,8 +100,6 @@ func EnrollmentApprovalMachineRefusal(existing Machine, target, kind string) *Re
 	return nil
 }
 
-// EnrollmentExchangeRefusal refuses a token exchange unless the enrollment is
-// approved and still valid.
 func EnrollmentExchangeRefusal(enr Enrollment, now time.Time) *Refusal {
 	if !enr.ExpiresAt.After(now) {
 		return NewRefusal(410, apiv3.CodeExpired,
@@ -139,7 +132,6 @@ func EnrollmentExchangeRefusal(enr Enrollment, now time.Time) *Refusal {
 	}
 }
 
-// EnrollmentDeliveredRefusal refuses a second delivery of the same enrollment.
 func EnrollmentDeliveredRefusal() *Refusal {
 	return Conflict(
 		apiv3.CodeCodeUsed,
@@ -148,8 +140,6 @@ func EnrollmentDeliveredRefusal() *Refusal {
 	)
 }
 
-// EnrollmentExchangeMachineRefusal refuses to deliver a token to a known machine
-// that cannot take this enrollment.
 func EnrollmentExchangeMachineRefusal(existing Machine, kind string) *Refusal {
 	if existing.IsOperator {
 		return OperatorEntryNotEnrollable()

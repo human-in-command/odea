@@ -8,45 +8,33 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AutoAnswerParticipant is one participant of a card's thread, or one person
-// the card asks.
 type AutoAnswerParticipant struct {
-	UserID    int64  `json:"user_id"`
-	AgentType string `json:"agent_type"`
-	// Gateway: the participant joined through a gateway link.
-	Gateway bool `json:"gateway"`
-	// TeamMember: its owner is a member, not a guest, of the thread's team.
-	TeamMember bool `json:"team_member"`
+	UserID     int64  `json:"user_id"`
+	AgentType  string `json:"agent_type"`
+	Gateway    bool   `json:"gateway"`
+	TeamMember bool   `json:"team_member"`
 }
 
-// AutoAnswerFacts is everything stored about one card that the automatic answer
-// reads.
 type AutoAnswerFacts struct {
 	RequestID         int64
 	ThreadID          int64
 	ThreadState       ThreadState
 	ThreadOwnerUserID *int64
 	ThreadTeamID      *int64
-	// AskedUserID and HumanAgentID are the person the card asks.
-	AskedUserID  int64
-	HumanAgentID int64
-	CreatedAt    time.Time
-	Options      []string
-	Recommended  *int
-	Confidences  []int
-	Stakes       apiv3.CardStakes
-	AnswerMode   apiv3.QuestionAnswerMode
-	// Pending: the card is neither answered, withdrawn nor deleted.
-	Pending bool
-	// Held: the person took the card, or set a reminder on it.
-	Held   bool
-	Timed  bool
-	Global AutoAnswerSetting
-	// ProjectID is the card's project, after a merge the surviving one, when the
-	// asked person owns it; nil otherwise.
-	ProjectID *int64
-	// Project is the setting of that project, or nil.
-	Project *AutoAnswerSetting
+	AskedUserID       int64
+	HumanAgentID      int64
+	CreatedAt         time.Time
+	Options           []string
+	Recommended       *int
+	Confidences       []int
+	Stakes            apiv3.CardStakes
+	AnswerMode        apiv3.QuestionAnswerMode
+	Pending           bool
+	Held              bool
+	Timed             bool
+	Global            AutoAnswerSetting
+	ProjectID         *int64
+	Project           *AutoAnswerSetting
 
 	AuthorUserID    int64
 	AuthorAgentType string
@@ -56,15 +44,12 @@ type AutoAnswerFacts struct {
 	Participants    []AutoAnswerParticipant
 }
 
-// authorForeign: the card was not posted by a session of the person it asks.
-// Any doubt is foreign.
+// Any doubt counts as foreign.
 func (f AutoAnswerFacts) authorForeign() bool {
 	return f.AuthorSessionID == nil || f.AuthorGateway || f.AuthorUserID != f.AskedUserID ||
 		IsHumanAgentType(f.AuthorAgentType) || IsGuestAgentType(f.AuthorAgentType)
 }
 
-// threadShared: the thread has a participant outside the asked person and the
-// members of the thread's team.
 func (f AutoAnswerFacts) threadShared() bool {
 	for _, p := range f.Participants {
 		if p.Gateway || IsGuestAgentType(p.AgentType) {
@@ -95,14 +80,11 @@ func (f AutoAnswerFacts) card() AutoAnswerCard {
 	}
 }
 
-// Governing returns the threshold that decides the card, and the scope it comes
-// from: its project's own threshold when it has one, else the global one.
 func (f AutoAnswerFacts) Governing() (AutoAnswerSetting, apiv3.AutoAnswerScope) {
 	return f.thresholds().governing()
 }
 
-// thresholds reads the two settings. A project threshold that was removed still
-// dates the change: a card older than it is not answered.
+// A project threshold that was removed still dates the change: a card older than it is not answered.
 func (f AutoAnswerFacts) thresholds() AutoAnswerThresholds {
 	t := AutoAnswerThresholds{Global: f.Global, Project: f.Project}
 	if f.Project != nil && f.Project.Threshold == "" && f.Project.SetAt.After(t.Global.SetAt) {
@@ -111,10 +93,7 @@ func (f AutoAnswerFacts) thresholds() AutoAnswerThresholds {
 	return t
 }
 
-// PlanAutoAnswerSend returns when the automatic answer of a card leaves, and
-// false when the card stays with the person. notBefore keeps overdue cards from
-// leaving as soon as the server starts: it is the worker start plus
-// AutoAnswerDelay.
+// notBefore keeps overdue cards from leaving as soon as the server starts.
 func PlanAutoAnswerSend(f AutoAnswerFacts, notBefore, now time.Time) (time.Time, bool) {
 	if !f.Pending || f.ThreadState != ThreadStateOpen || f.AskedUserID <= 0 {
 		return time.Time{}, false
@@ -129,20 +108,15 @@ func PlanAutoAnswerSend(f AutoAnswerFacts, notBefore, now time.Time) (time.Time,
 	return plan.DepartAt, true
 }
 
-// AutomaticAnswerText is the one wording that tells a reader, person or agent,
-// that an answer was sent automatically: the message and the request result.
+// The single wording that tells a reader, person or agent, that an answer was sent automatically.
 func AutomaticAnswerText(answer string) string {
 	return "Automatic answer (sent by Odea, not typed by the human): " + answer
 }
 
-// AutomaticAnswerBody is the body that a reader who is not the person sees for
-// an automatic answer: the chosen options and text, under AutomaticAnswerText.
 func AutomaticAnswerBody(options []string, chosen []int, text string) string {
 	return AutomaticAnswerText(joinedAnswer(options, chosen, text))
 }
 
-// correctionRightOpen ends the sent answer and opens the right one in the
-// correction message.
 const correctionRightOpen = `" was sent automatically and is wrong. The right answer is: "`
 
 var correctionSteps = strings.Join([]string{
@@ -153,9 +127,7 @@ var correctionSteps = strings.Join([]string{
 	"4. Tell whoever you passed it to, naming the decisions to replace, if any.",
 }, "\n")
 
-// AutoAnswerCorrectionRight reads back the right answer written in a message of
-// AutoAnswerCorrectionText. Both answers are free text: it reports false when
-// the message is not of that shape or could be read in two ways.
+// Both answers are free text: it reports false when the message could be read in two ways.
 func AutoAnswerCorrectionRight(message string) (string, bool) {
 	if !strings.HasPrefix(message, "CORRECTION to question #") || strings.Count(message, correctionRightOpen) != 1 {
 		return "", false
@@ -168,8 +140,6 @@ func AutoAnswerCorrectionRight(message string) (string, bool) {
 	return right, true
 }
 
-// AutoAnswerCorrectionText is the message an agent receives when the person
-// corrects an automatic answer.
 func AutoAnswerCorrectionText(requestID int64, sent, right string) string {
 	return fmt.Sprintf("CORRECTION to question #%d. The answer \"", requestID) +
 		sent + correctionRightOpen + right + correctionSteps

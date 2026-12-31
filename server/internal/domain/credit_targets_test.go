@@ -22,7 +22,7 @@ func TestCreditTargets(t *testing.T) {
 		tried    []TriedAttempt
 		mutate   func([]ToolAccount, []Installation)
 		outcomes []ProviderLaunchOutcome
-		want     bool // the other account of the provider can take the session
+		want     bool
 	}{
 		{name: "the other account", source: fromA, want: true},
 		{name: "unknown account: its whole provider is out", source: SessionCreditAccount{0, "openrouter", CreditBasisProvider}},
@@ -58,7 +58,6 @@ func TestCreditTargets(t *testing.T) {
 	}
 }
 
-// An installation that lists no account runs on its own one only.
 func TestCreditTargetsOfAnInstallationWithoutLinks(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 	accounts := twoAccountsOfOneProvider()

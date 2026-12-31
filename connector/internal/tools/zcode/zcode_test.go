@@ -2,7 +2,7 @@ package zcode
 
 import "testing"
 
-// Expected values recorded once with agora_outil_zcode.zcode_verdict.
+// Expected values were recorded once from the Python zcode_verdict.
 func TestVerdict(t *testing.T) {
 	if v, p := Verdict(10000, 1000, 3600, false, false, 9000*1000); !v || p != "sign of life 16 min ago" {
 		t.Errorf("%v %q", v, p)
@@ -22,8 +22,7 @@ func TestVerdict(t *testing.T) {
 	}
 }
 
-// the date of the value — a database timestamp (ms, or s before 2001) in ISO 8601,
-// the form Odea reads back.
+// Database timestamps (ms, or s before 2001) are read as ISO 8601, as Odea reads them.
 func TestISODateFromBase(t *testing.T) {
 	if s := ISODate(intToInstant(1791075932225)); s != "2026-10-04T01:05:32.225000Z" {
 		t.Errorf("ms : %s", s)

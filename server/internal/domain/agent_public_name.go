@@ -7,18 +7,13 @@ import (
 	"strings"
 )
 
-// Public name sources identify how an agent's public display label was derived
-// for viewers who do not own the agent.
 const (
 	PublicNameSourceSheet    = "sheet"
 	PublicNameSourceFallback = "fallback"
 
-	// PublicAgentRefPrefix is the opaque, thread-scoped reference prefix used
-	// when addressing another owner's agent without an active team availability.
 	PublicAgentRefPrefix = "agent:"
 )
 
-// IsHumanAgentType reports whether t identifies a human participant agent.
 func IsHumanAgentType(t string) bool {
 	return AgentTypeNature(t) == AgentNatureHuman
 }
@@ -53,8 +48,6 @@ func ParsePublicAgentRef(raw string) (int64, bool) {
 	return id, true
 }
 
-// PublicAgentToolLabel returns the human-readable tool suffix for a non-human,
-// non-guest coding agent, or empty when no tool suffix applies.
 func PublicAgentToolLabel(agentType string) string {
 	t := strings.ToLower(strings.TrimSpace(agentType))
 	if t == "" || AgentTypeNature(t) != AgentNatureTool {
@@ -63,31 +56,21 @@ func PublicAgentToolLabel(agentType string) string {
 	return ToolDisplayName(t)
 }
 
-// PublicAgentNameInput holds the non-private inputs allowed when deriving an
-// agent's public display name for another user. It deliberately never accepts
-// raw agents.name or repositories.display_name (both are folder-derived).
+// It never takes raw agents.name or repositories.display_name: both are derived from local folder names.
 type PublicAgentNameInput struct {
-	SheetTitle       string // Title of the project's current sheet version (after following merged_into_id).
-	OwnerDisplayName string // Display name (or login) of the agent's owner.
-	AgentType        string // Canonical tool identifier (e.g. "claude-code", "gemini").
+	SheetTitle       string
+	OwnerDisplayName string
+	AgentType        string
 }
 
-// PublicAgentName is the resolved public display identity shown to users other
-// than the agent's owner.
 type PublicAgentName struct {
-	Name   string // Formatted public display name.
-	Source string // PublicNameSourceSheet or PublicNameSourceFallback.
-	Tool   string // Human-readable tool label, if any.
-	Owner  string // Owner display name, if known.
+	Name   string
+	Source string
+	Tool   string
+	Owner  string
 }
 
-// ResolvePublicAgentName derives the public name of a non-human agent for
-// viewers other than its owner:
-//  1. Current project sheet title followed by " · <Tool>" (or title alone when no tool applies).
-//  2. Neutral fallback "agent of <owner> · <Tool>" (or "external agent · <Tool>" without an owner).
-//
-// Raw local folder names (agents.name, agents.repo, repositories.display_name)
-// are never used.
+// Raw local folder names (agents.name, agents.repo, repositories.display_name) are never used.
 func ResolvePublicAgentName(in PublicAgentNameInput) PublicAgentName {
 	title := strings.TrimSpace(in.SheetTitle)
 	owner := strings.TrimSpace(in.OwnerDisplayName)
@@ -122,18 +105,13 @@ func ResolvePublicAgentName(in PublicAgentNameInput) PublicAgentName {
 	}
 }
 
-// SystemEventAgentRefs holds agent identifiers extracted from a system
-// message's event_data JSON and text content.
 type SystemEventAgentRefs struct {
 	AgentIDs  []int64
 	Handles   []string
 	BareNames []string
 }
 
-// ExtractSystemEventAgentRefs extracts referenced agent IDs, raw name@machine
-// handles, and legacy bare agent names (such as historical availability
-// withdrawal lines without @ or agent_id) from a system message's event_data
-// JSON and text content.
+// Legacy bare agent names, such as historical availability withdrawal lines without @ or agent_id, are read too.
 func ExtractSystemEventAgentRefs(eventData []byte, content string) SystemEventAgentRefs {
 	var (
 		idSeen     map[int64]struct{}
