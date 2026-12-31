@@ -1,0 +1,62 @@
+name: macOS connector trial
+
+on:
+  push:
+    branches: [test/macos-replay-3416-full]
+    paths: [.github/workflows/macos-trial.yml, .github/macos-trial/trial.py]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Connector on macOS (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    env:
+      VERSION: 1.4.0-rc.9
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: src
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: src/server/go.mod
+          cache: false
+
+      - name: PostgreSQL and OpenSSL by Homebrew
+        run: brew install postgresql@17 openssl@3
+
+      - name: Compile the server
+        working-directory: src/server
+        run: go build -trimpath -ldflags "-X main.ServerVersion=${VERSION}" -o "$RUNNER_TEMP/odea-server" ./cmd/odea-server
+
+      - name: Compile the connector from this commit
+        working-directory: src/connector
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          for arch in arm64 amd64; do
+            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath -ldflags "-s -w -X odea/connector/internal/version.Version=${VERSION}" -o "$RUNNER_TEMP/dist/odea-darwin-$arch" ./cmd/odea
+          done
+
+      - name: Try the connector
+        run: python3 -u src/.github/macos-trial/trial.py
+
+      - name: Connector tests on the Mac
+        if: always()
+        working-directory: src/connector
+        run: go test -count=1 -v ./internal/machine/ ./internal/reaper/ ./internal/tools/turnspine/
+
+      - name: What a real Claude Code writes in its registry
+        if: always()
+        run: |
+          npm install -g @anthropic-ai/claude-code >/dev/null
+          claude --version
+          python3 -u src/.github/macos-trial/claude_registry.py
