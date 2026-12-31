@@ -241,8 +241,18 @@ const (
 	tierRoom = iota
 	tierUnread
 	tierNearlyFull
+	tierPaidPerUseRoom
+	tierPaidPerUseUnread
+	tierPaidPerUseNearlyFull
 	tierFull
 )
+
+func placedTier(tier int, paidPerUse bool) int {
+	if !paidPerUse || tier == tierFull {
+		return tier
+	}
+	return tier + tierPaidPerUseRoom - tierRoom
+}
 
 // Compare is negative when p is picked before o.
 func (p LaunchPlace) Compare(o LaunchPlace) int {
@@ -258,41 +268,39 @@ func (p LaunchPlace) Compare(o LaunchPlace) int {
 }
 
 func (a Arbiter) PlaceOf(provider string, scopes []string, accounts map[string]QuotaAccount) LaunchPlace {
-	acc := accounts[provider]
-	filling, known := acc.FillingFor(scopes)
-	if !known {
-		return LaunchPlace{tier: tierUnread}
-	}
-	pace, _ := acc.PaceFor(scopes)
-	place := LaunchPlace{tier: tierRoom, score: pace}
-	switch {
-	case filling >= SaturationThreshold:
-		place.tier = tierFull
-	case filling >= NearlyFull:
-		place.tier = tierNearlyFull
-	}
-	return place
+	return placeIn(accounts[provider], scopes, a.PaidPerUse[provider])
 }
 
 func (a Arbiter) placeOfModel(m AvailableModel, accounts map[string]QuotaAccount) LaunchPlace {
+	paidPerUse := a.paidPerUseOf(m)
 	acc, ok := a.quotaAccountOf(m, accounts)
 	if !ok {
-		return LaunchPlace{tier: tierUnread}
+		return LaunchPlace{tier: placedTier(tierUnread, paidPerUse)}
 	}
-	scopes := a.scopesOf(m)
+	return placeIn(acc, a.scopesOf(m), paidPerUse)
+}
+
+func placeIn(acc QuotaAccount, scopes []string, paidPerUse bool) LaunchPlace {
 	filling, known := acc.FillingFor(scopes)
 	if !known {
-		return LaunchPlace{tier: tierUnread}
+		return LaunchPlace{tier: placedTier(tierUnread, paidPerUse)}
 	}
 	pace, _ := acc.PaceFor(scopes)
-	place := LaunchPlace{tier: tierRoom, score: pace}
+	tier := tierRoom
 	switch {
 	case filling >= SaturationThreshold:
-		place.tier = tierFull
+		tier = tierFull
 	case filling >= NearlyFull:
-		place.tier = tierNearlyFull
+		tier = tierNearlyFull
 	}
-	return place
+	return LaunchPlace{tier: placedTier(tier, paidPerUse), score: pace}
+}
+
+func (a Arbiter) paidPerUseOf(m AvailableModel) bool {
+	if paid, ok := a.PaidPerUse[m.DecisionKey()]; ok {
+		return paid
+	}
+	return m.ToolAccountID == 0 && a.PaidPerUse[canonicalProvider(m.Account)]
 }
 
 // fillingOfModel is nil without a reading.

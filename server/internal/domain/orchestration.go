@@ -324,6 +324,7 @@ type Arbiter struct {
 	PreferredTools   map[string]string
 	LastLaunch       map[string]time.Time
 	AccountTiers     map[string]BillingTier
+	PaidPerUse       map[string]bool
 	LocalUnavailable map[string]string
 	QuotaPaused      map[string]bool
 	Unreadable       map[string]bool

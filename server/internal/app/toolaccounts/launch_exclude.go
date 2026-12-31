@@ -85,6 +85,7 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 		return nil, err
 	}
 	b.arb.AccountTiers = domain.BillingTiersOf(accounts)
+	b.arb.PaidPerUse = domain.PaidPerUseOf(accounts)
 	b.arb.QuotaPaused = domain.QuotaPausedProviders(accounts, b.now)
 	var activeByAccount map[int64]int
 	hasLocal := false

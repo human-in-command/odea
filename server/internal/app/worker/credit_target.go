@@ -65,6 +65,7 @@ func creditArbiter(arbiterCtx creditFailoverArbiterContext, inputs *creditFailov
 	arbiter.PreferredTools = domain.PreferredToolsOf(accounts)
 	arbiter.LastLaunch = arbiterCtx.lastLaunch
 	arbiter.AccountTiers = domain.BillingTiersOf(accounts)
+	arbiter.PaidPerUse = domain.PaidPerUseOf(accounts)
 	arbiter.QuotaPaused = domain.QuotaPausedProviders(accounts, now)
 	arbiter.Unreadable = domain.UnreadableRemainders(accounts)
 	arbiter.LocalUnavailable = domain.LocalUnavailableOf(inputs.installations, accounts, arbiterCtx.activeByAccount)
