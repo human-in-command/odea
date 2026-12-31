@@ -2,7 +2,7 @@ import type { At, Laid, Tower } from './network-circuit-routing-pure.ts';
 
 // Crossing penalty in grid steps: visible vs hidden under a tower.
 const CROSSED = { seen: 14, hidden: 3 };
-const KEPT_GAIN = 12, LEAST_GAIN = 0.01;
+const KEPT_GAIN = 2, LEAST_GAIN = 0.01;
 const ROUNDS = 3;
 
 export interface Run { x0: number; x1: number; z0: number; z1: number; points: At[] }
