@@ -88,3 +88,19 @@ func TestSuccessorSharingACodeIsNotTakenForItsPredecessor(t *testing.T) {
 		t.Fatalf("identified session %d, want the successor 3", got.SessionID)
 	}
 }
+
+func TestEndedPredecessorIsNotTakenForItsSuccessor(t *testing.T) {
+	listed := []any{pyjson.O("session_id", int64(3), "code", "ab234", "handle", "h@m", "agent_type", "vibe")}
+	sv := &Service{API: rawAPI(func(string, string, any, int64) (any, error) {
+		return pyjson.O("sessions", listed), nil
+	})}
+	stale := map[string]string{"ODEA_SESSION_ID": "2", "ODEA_SESSION_CODE": "ab234"}
+
+	got, err := sv.pick(nil, stale, "")
+	if err == nil || !strings.Contains(err.Error(), "session 2 of this shell is no longer open") {
+		t.Fatalf("got %+v, %v, want a refusal naming the ended session", got, err)
+	}
+	if got, err = sv.pick(nil, stale, "ab234"); err != nil || got.SessionID != 3 {
+		t.Fatalf("-s by code: got %+v, %v, want session 3", got, err)
+	}
+}
