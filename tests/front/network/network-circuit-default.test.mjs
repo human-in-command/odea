@@ -21,20 +21,20 @@ const { PLATE_MIN_PX } = await load('network/network-g5-facts.ts');
 const phone = () => env.setMedia((q) => q === '(max-width: 899px)');
 const bundles = () => env.doc.head.childNodes.filter((n) => String(n.src).includes('agora-3d'));
 
-test('the Circuit is offered first to everyone, and the former City keeps its own name', () => {
+test('the Circuit is offered first to everyone', () => {
   assert.deepEqual(OFFERED_RENDERS, ['circuit', 'partition']);
-  assert.ok(rendered().circuit);
+  assert.ok(!rendered().partition);
   localStorage.setItem('odea-network-rendering', 'unknown');
   assert.equal(keptRendering(OFFERED_RENDERS), 'circuit');
-  for (const [language, city] of [['fr', 'Ville'], ['en', 'City']]) {
+  for (const language of ['fr', 'en']) {
     setAppLanguage(language);
-    assert.deepEqual([RENDERS.city.nom, RENDERS.circuit.nom], [city, 'Circuit'], language);
+    assert.equal(RENDERS.circuit.nom, 'Circuit', language);
   }
 });
 
-test('a phone asks for the bundle for the Circuit, not for the former City', () => {
+test('a phone asks for the bundle for the Circuit, not for the Partition', () => {
   phone();
-  selectRendered('city');
+  selectRendered('partition');
   loadBundle3d();
   assert.equal(bundles().length, 0);
   selectRendered('circuit');
@@ -42,7 +42,7 @@ test('a phone asks for the bundle for the Circuit, not for the former City', () 
   assert.equal(bundles().length, 1);
 });
 
-test('a phone draws the scene of the Circuit, not that of the former City', () => {
+test('a phone draws the scene of the Circuit', () => {
   phone();
   setCurrent('reseau');
   setOverviewData({
@@ -55,9 +55,6 @@ test('a phone draws the scene of the Circuit, not that of the former City', () =
     },
   });
   const drawn = () => Boolean(env.doc.querySelector('#graph-wrap .no-webgl'));
-  selectRendered('city');
-  renderNetwork();
-  assert.equal(drawn(), false);
   selectRendered('circuit');
   renderNetwork();
   assert.equal(drawn(), true);

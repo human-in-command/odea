@@ -3,9 +3,6 @@ import type { Net } from './network-city-seating-pure.ts';
 
 export type Measures = typeof G5;
 export type Settings = Measures & {
-  city?: boolean;
-  plan?: boolean;
-  circuit?: boolean;
   replay?: boolean;
   memory?: Memory | null;
   now?: number | null;

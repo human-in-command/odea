@@ -29,7 +29,7 @@ test('with reduced motion the towers are simply at their new places', () => {
   const n = { id: 's:0', sess: {}, x: 0, y: 9, z: 0 };
   const sessions = [{ id: 's:0', repo: 'atlas' }];
   Object.assign(graph, {
-    nodes: new Map([[n.id, n]]), aviz: new Map(), seats: { circuit: new Map() }, g5Memory: null, cityBoard: null,
+    nodes: new Map([[n.id, n]]), aviz: new Map(), seats: new Map(), g5Memory: null, cityBoard: null,
     cityAsk: { towers: [], plots: [], nets: [], how: {} }, cityArgs: null,
   });
   noteTidy(sessions, [], null, () => ({ sessions: new Map([[n.id, { x: 100, z: 0 }]]), islands: [] }));

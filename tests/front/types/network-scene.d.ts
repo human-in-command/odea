@@ -554,8 +554,8 @@ export interface NetworkGraph {
   humans?: Array<{ threads?: Array<{ thread_id?: number | null }> }>;
   humains?: Array<UiOverviewHuman & { teamThreadIds?: number[] }>;
   circuitTallest?: number;
-  seats?: Partial<Record<'city' | 'circuit', SceneG5Layout['seats']>>;
-  pastSeats?: { from?: SceneG5Layout['seats']; city?: SceneG5Layout['seats']; circuit?: SceneG5Layout['seats'] };
+  seats?: SceneG5Layout['seats'];
+  pastSeats?: { from?: SceneG5Layout['seats']; seats?: SceneG5Layout['seats'] };
   layersChanged?: boolean;
   away?: { read: boolean } | null;
   donneesNeuves?: boolean;

@@ -39,12 +39,12 @@ test('each session is on its island, its height reflects its context', () => {
   assert.ok(d.sessions.get('agora-0').h < d.sessions.get('nexus-0').h);
 });
 
-test('human at the center of the crown, at guest height', () => {
+test('human at the center of the crown, at the height of the Circuit', () => {
   const d = layoutG5(donnees(), { format: 16 / 9 });
   for (const f of d.threads.values()) assert.ok(Object.values(d.floors).includes(f.y));
   const h = d.humans.get('h');
   assert.deepEqual([h.x, h.z], [0, 0]);
-  assert.equal(h.y, d.floors.human + G5.guestLift);
+  assert.equal(h.y, CIRCUIT_HUMAN);
   assert.ok(d.islands.some((il) => il.z > 0) && d.islands.some((il) => il.z < 0));
   assert.ok(d.islands.some((il) => il.x > 0) && d.islands.some((il) => il.x < 0));
   for (const f of d.threads.values()) assert.ok(Number.isFinite(f.x) && Number.isFinite(f.z));
@@ -109,7 +109,7 @@ test('a guest orbits near their thread, one tier above', async () => {
 test('in the city, a ground once placed stays where it is as sessions arrive', () => {
   const session = (repo, k) => ({ id: `s:${repo}-${k}`, code: `${repo}-${k}`, chain: `${repo}-${k}`, repo, started: k + 1 });
   const some = (repo, n) => Array.from({ length: n }, (_, k) => session(repo, k));
-  const lay = (sessions, seats) => layoutG5({ sessions, threads: [], humans: [] }, { ...G5, city: true, seats });
+  const lay = (sessions, seats) => layoutG5({ sessions, threads: [], humans: [] }, { ...G5, seats });
   const list = [...some('a', 30), ...some('b', 20), ...some('c', 8), ...some('lone', 2)];
   let now = lay(list);
   const at = (d) => new Map(d.islands.map((i) => [i.repo, [i.x, i.z]]));
@@ -122,23 +122,6 @@ test('in the city, a ground once placed stays where it is as sessions arrive', (
     const [x, z] = first.get(repo), [nx, nz] = at(now).get(repo);
     assert.ok(Math.hypot(nx - x, nz - z) < 1, `${repo} moved by ${Math.hypot(nx - x, nz - z)}`);
   }
-});
-
-test('the city, which leaves the ended sessions, seats everyone where the full layout does', () => {
-  const session = (repo, k, ended) => ({ id: `s:${repo}-${k}`, code: `${repo}-${k}`, chain: `${repo}-${k}`, repo, started: k + 1,
-    launcher: k % 9 ? `${repo}-${k - (k % 9)}` : null, ended });
-  const all = [['a', 40], ['b', 20], ['gone', 6], ['lone', 2]].flatMap(([repo, n]) =>
-    Array.from({ length: n }, (_, k) => session(repo, k, repo === 'gone' || k % 3 === 1)));
-  const lay = (sessions, unseen, seats) => layoutG5({ sessions, unseen, threads: [], humans: [] }, { ...G5, city: true, seats });
-  const full = lay(all, []);
-  const city = lay(all.filter((s) => !s.ended), all.filter((s) => s.ended));
-  const after = lay(all, [], city.seats);
-  const where = (d) => new Map(d.islands.map((i) => [i.repo, [i.x, i.z, i.R]]));
-  assert.ok(!where(city).has('gone'), 'a project with nothing to draw is not drawn');
-  for (const [repo, at] of where(city)) assert.deepEqual(at, where(full).get(repo), repo);
-  assert.deepEqual(where(after), where(full));
-  for (const [id, p] of city.sessions) assert.deepEqual([p.x, p.z], [full.sessions.get(id).x, full.sessions.get(id).z], id);
-  for (const [id, p] of after.sessions) assert.deepEqual([p.x, p.z], [full.sessions.get(id).x, full.sessions.get(id).z], id);
 });
 
 test('in Circuit mode, teammates and external guests stand on the ground at y = CIRCUIT_HUMAN', () => {
@@ -157,7 +140,7 @@ test('in Circuit mode, teammates and external guests stand on the ground at y = 
     },
   };
   for (const e of [entry, { ...entry, sharing: undefined }]) {
-    const d = layoutG5(e, { ...G5, city: true, plan: true, circuit: true });
+    const d = layoutG5(e, { ...G5 });
     for (const id of ['h:me', 'h:peer', 'h:guest']) {
       assert.equal(d.humans.get(id).y, CIRCUIT_HUMAN, id);
     }
@@ -177,9 +160,9 @@ test('g5Model forwards handoffCodes so layoutG5 keeps handed-off families togeth
     threads: [],
     humans: [],
   };
-  const model = g5Model(entry, { ...G5, city: true, plan: true, circuit: true });
+  const model = g5Model(entry, { ...G5 });
   assert.deepEqual(model.sessions.find((s) => s.id === 's:lead').handoffCodes, ['lead-1']);
-  const laid = layoutG5(entry, { ...G5, city: true, plan: true, circuit: true });
+  const laid = layoutG5(entry, { ...G5 });
   const leadAt = laid.sessions.get('s:lead');
   const otherAt = laid.sessions.get('s:other');
   const childAt = laid.sessions.get('s:child');

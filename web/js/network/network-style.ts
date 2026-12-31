@@ -2,9 +2,9 @@
 import { icosaSign } from './network-icons.ts';
 import { BANDS } from './network-bands-pure.ts';
 import { normalizeFloor, normalizeStyle3d, DEFAULT_FLOOR, DEFAULT_STYLE_3D } from '../shell/theme-pure.ts';
-import { buildIsland, buildUnite, vaultRotation } from './network-style-3d.ts';
+import { buildUnite, vaultRotation } from './network-style-3d.ts';
 
-import type { IslandPlace, Lib3d, UnitTextures } from './network-style-3d.ts';
+import type { Lib3d, UnitTextures } from './network-style-3d.ts';
 
 export { vaultRotation };
 
@@ -388,36 +388,6 @@ export function drawEngraving(g: Ctx2d, S: number) {
   g.globalAlpha = 1;
 }
 
-export function drawFramePlate(g: Ctx2d, W: number, H: number, px: number, col: string, background: string, light: boolean) {
-  const p = currentTrack();
-  if (p === 'i' || p === 'j') {
-    const e = px / 24, k = px * 0.3;
-    const cut = (q: number) => { g.beginPath(); g.moveTo(e + q, e); g.lineTo(W - e, e); g.lineTo(W - e, H - e - q); g.lineTo(W - e - q, H - e); g.lineTo(e, H - e); g.lineTo(e, e + q); g.closePath(); };
-    if (p === 'j') {
-      cut(k); g.globalAlpha = 0.94; g.fillStyle = background; g.fill();
-      g.save(); cut(k); g.clip(); g.globalAlpha = 0.22; g.fillStyle = col; g.fillRect(0, H * 0.55, W, H); g.restore();
-      g.globalAlpha = 1; g.lineWidth = e * 2.6; g.strokeStyle = col; g.lineJoin = 'miter'; cut(k); g.stroke();
-    } else {
-      g.globalAlpha = light ? 0.85 : 0.5; g.fillStyle = background; g.fillRect(e, e, W - 2 * e, H - 2 * e);
-      g.globalAlpha = 0.28; g.fillStyle = col; g.fillRect(e, H * 0.4, W - 2 * e, H * 0.6 - e);
-      g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = e * 1.8;
-      for (const [x, y, sx, sy] of [[e, e, 1, 1], [W - e, e, -1, 1], [e, H - e, 1, -1], [W - e, H - e, -1, -1]]) {
-        g.beginPath(); g.moveTo(x + sx * k, y); g.lineTo(x, y); g.lineTo(x, y + sy * k); g.stroke();
-      }
-      g.lineWidth = e * 2.4; g.beginPath(); g.moveTo(e + k, H - e); g.lineTo(W - e - k, H - e); g.stroke();
-    }
-    g.globalAlpha = 1;
-    return;
-  }
-  const r = px * 0.2, b = px / 24;
-  const filePath = (e: number) => { g.beginPath(); if (g.roundRect) g.roundRect(e, e, W - 2 * e, H - 2 * e, r); else g.rect(e, e, W - 2 * e, H - 2 * e); };
-  filePath(b); g.globalAlpha = light ? 0.9 : 0.86; g.fillStyle = background; g.fill();
-  g.save(); filePath(b); g.clip(); g.globalAlpha = 0.14; g.fillStyle = col; g.fillRect(0, H * 0.35, W, H);
-  g.globalCompositeOperation = 'source-over'; g.restore();
-  g.globalAlpha = 0.9; g.lineWidth = b * 1.5; g.strokeStyle = col; filePath(b); g.stroke();
-  g.globalAlpha = 1;
-}
-
 export function drawSky(g: Ctx2d, W: number, H: number, tint: string) {
   const p = currentTrack();
   let s = 20261;
@@ -456,10 +426,6 @@ export function vault() { return DA.voute || 0; }
 
 export function makeUnite(T: Lib3d, r: number, col: string, tex: UnitTextures, additive = true) {
   return buildUnite(T, r, col, tex, DA.unite, additive);
-}
-
-export function makeIsland(T: Lib3d, island: IslandPlace, col: string, tex: (what: string) => Lib3d, additive = true) {
-  return buildIsland(T, island, col, tex, DA, additive);
 }
 
 export function drawSlice(g: Ctx2d, W: number, H: number) {

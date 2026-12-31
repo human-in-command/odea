@@ -4,7 +4,7 @@ import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.ts';
 import { chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, heatTier, HEAT_TIERS, ringAcrossProfile, ringPerpProfile, tierFinish, tierPadOpacity, tierTrackOpacity, trackHeat, trackOpacity, CIRCUIT_HUMAN, CIRCUIT_ROUTING, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.ts';
 import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.ts';
-import { planCity } from '../../../web/js/network/network-city-plan-pure.ts';
+
 import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.ts';
 
 test('a track is as wide as those who take part, capped below diagonal step', () => {
@@ -160,25 +160,6 @@ test('the ring of a track of two reaches the one free stretch, beyond where the 
   const wide = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 360 }, { id: 'b', repo: 'p', x: 400, z: 0, r: 12 }];
   const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet]]), wide, 'me'));
   assert.ok(at.x >= 360 + ROUND && at.x <= 400 - 12 - ROUND, `${at.x}`);
-});
-
-test('a project of sixty where nobody launched anybody crosses no more than in the city', () => {
-  let seed = 3; const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
-  const members = Array.from({ length: 60 }, (_, i) => ({ id: `s${i}`, started: 1000 + i, repo: 'p', code: `c${i}`, launcher: null, isMine: true }));
-  const threads = Array.from({ length: 30 }, (_, k) => { const who = new Set(); while (who.size < (k % 4 ? 2 : 4)) who.add(`s${rnd(60)}`); return { id: `t${k}`, ends: [...who] }; });
-  const crossings = (circuit) => {
-    const at = circuit ? layoutProjectRadial(members, threads).seats
-      : new Map(planCity(members.map((m) => ({ ...m })), { ...G5, nets: threads }).m.map((n) => [n.id, { x: n.lx, z: n.lz }]));
-    const lines = threads.flatMap(({ ends }, k) => {
-      const p = ends.map((e) => at.get(e)), mid = { x: p.reduce((s, q) => s + q.x, 0) / p.length, z: p.reduce((s, q) => s + q.z, 0) / p.length };
-      return p.length === 2 ? [[p[0], p[1], k]] : p.map((q) => [q, mid, k]);
-    });
-    const side = (a, b, c) => Math.sign((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x));
-    return lines.reduce((sum, [a, b, k], i) => sum + lines.slice(i + 1).filter(([c, d, o]) => o !== k
-      && side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0).length, 0);
-  };
-  const circuit = crossings(true), city = crossings(false);
-  assert.ok(circuit <= city, `${circuit} against ${city}`);
 });
 
 test('a ring rather touches another ring than go under a tower', () => {

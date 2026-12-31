@@ -158,10 +158,6 @@ test('finishG5 ignores liveCircuit n.fy in Circuit so the 4s reheat loop stops',
   assert.equal(reheats, 1);
   assert.deepEqual([graph.nodes.get('s:1').fx, graph.nodes.get('s:1').fy, graph.nodes.get('s:1').fz], [10, 85, 20]);
 
-  selectRendered('city');
-  assert.equal(finishG5(), true);
-  assert.equal(graph.nodes.get('s:1').fy, 5);
-  selectRendered('circuit');
 });
 
 test('layoutG5 does not trigger an idle 2s glide when lentShares exist and nothing moved', () => {
@@ -180,7 +176,7 @@ test('layoutG5 does not trigger an idle 2s glide when lentShares exist and nothi
   assert.equal(second.gliding, false);
 });
 
-test('syncLabels omits .entree in Circuit, removes it after entry in City, and preserves teammate DOM', () => {
+test('syncLabels omits .entree in Circuit and preserves teammate DOM', () => {
   resetScene();
   selectRendered('circuit');
   const peer = { handle: 'peer@h', name: 'peer', display_name: 'Peer', presence: { state: 'online', online: true } };
@@ -199,13 +195,8 @@ test('syncLabels omits .entree in Circuit, removes it after entry in City, and p
   syncLabels(R, M);
   assert.equal(peerEl.querySelector('.gl-tm-name')?.textContent, 'Peer', 'humans pass does not overwrite teammate DOM');
 
-  selectRendered('city');
   syncLabels({ sessions: [], threadList: [], humans: [{ handle: 'me@h', name: 'Me' }], guests: [] }, emptyTeammates());
-  const meEl = graph.labels.get('h:me@h');
-  assert.equal(meEl.classList.contains('entree'), true);
-  meEl.dispatchEvent({ type: 'animationend' });
-  assert.equal(meEl.classList.contains('entree'), false);
-  selectRendered('circuit');
+  assert.equal(graph.labels.get('h:me@h').classList.contains('entree'), false);
 });
 
 test('sessionTag skips clear(el) in non-hovered Circuit on hidden field updates and refreshes on hover', () => {
@@ -318,20 +309,11 @@ test('setG5 ignores vertical dy in Circuit and does not schedule d3ReheatSimulat
   setG5();
   assert.equal(graph.g5T, null, 'vertical fy delta in Circuit must not reheat simulation');
 
-  selectRendered('city');
-  clearTimeout(graph.g5T);
-  graph.g5T = null;
-  n.fy += 60;
-  graph.donneesNeuves = false;
-  setG5();
-  assert.notEqual(graph.g5T, null, 'vertical fy delta outside Circuit still triggers reheat');
-  clearTimeout(graph.g5T);
-  selectRendered('circuit');
 });
 
 test('threadNets canonicalizes thread and endpoint order regardless of g.links insertion order', () => {
   resetScene();
-  selectRendered('city');
+  selectRendered('circuit');
   const s1 = { id: 's:1', sess: { session_id: 1, code: 'c1' } };
   const s2 = { id: 's:2', sess: { session_id: 2, code: 'c2' } };
   const t1 = { id: 't:1', fil: { id: 1, sessions: [{ code: 'c1' }, { code: 'c2' }], humans: [] } };

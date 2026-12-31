@@ -17,7 +17,7 @@ import { extrasScale } from './network-viz.ts';
 import { followIslands } from './network-follow.ts';
 import { graph } from './network-graph.ts';
 import { highlight } from './network-pointer.ts';
-import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.ts';
+import { labelSet, resolveTags, viewTag } from './network-tags.ts';
 import { presenceHaloOpacity } from '../participants/human-presence-pure.ts';
 import { shownOf } from './network-sieve.ts';
 import { rendered } from './network-renders.ts';
@@ -55,8 +55,8 @@ function stepAgents(
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxPerUnit = hPx / (dN * tanH);
     const R = rendered();
-    // Clamp screen radius >=5 px (and <=24 px in city) so nodes stay legible at any zoom.
-    const kS = headScale(v.base * pxPerUnit, R.city ? HEAD_PX.max : Infinity);
+    // Clamp screen radius >=5 px (and <=24 px on the Circuit) so nodes stay legible at any zoom.
+    const kS = headScale(v.base * pxPerUnit, HEAD_PX.max);
     v.sph.scale.setScalar(v.base * kS);
     const headPx = v.base * kS * pxPerUnit;
     rest(v.grp, null);
@@ -93,7 +93,7 @@ function stepHumans(
     pv.set(v.n.x as number, v.n.y as number, v.n.z as number);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxPerUnit = hPx / (dN * tanH);
-    const main = rendered().city && !v.n.invite && !v.n.teammate;
+    const main = !v.n.invite && !v.n.teammate;
     const kS = Math.max(main ? HUMAN_LARGER : 1, 5 / (v.base * pxPerUnit));
     v.sph.scale.setScalar(v.base * kS);
     v.ring.scale.setScalar(v.base * kS);
@@ -211,8 +211,7 @@ export function startSceneLoop(): void {
 
     // Resolve label collisions globally only after all labels have been projected.
     updateEnvelopes(cam, camDir, hPx, wL);
-    if (rendered().circuit) resolveCircuitNames(pending, wL, hPx * 2, hover, followIslands(cam as unknown as Parameters<typeof followIslands>[0], hPx, wL).obstacles);
-    else if (rendered().g5) resolveTagsG5(pending, wL, hPx * 2, hover, followIslands(cam as unknown as Parameters<typeof followIslands>[0], hPx, wL));
+    if (!rendered().partition) resolveCircuitNames(pending, wL, hPx * 2, hover, followIslands(cam as unknown as Parameters<typeof followIslands>[0], hPx, wL).obstacles);
     else resolveTags(pending, wL, hPx * 2, hover);
 
     drawElectrons();

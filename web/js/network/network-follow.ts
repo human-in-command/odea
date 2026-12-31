@@ -146,7 +146,7 @@ function placePlates(
   const plates: Array<{ o: FollowIsland; h: number; compact: boolean; rect: Rect }> = [];
   const projectCount = (sceneGraph() as unknown as FollowGraph).iles.filter((o) => o.il && o.grp.visible).length;
   (sceneGraph() as unknown as FollowGraph).visibleProjects = projectCount;
-  const isCircuit = !!rendered().circuit;
+  const isCircuit = !rendered().partition;
   const zoomed = viewZoomedIn();
   const hoverRepo = (sceneGraph() as unknown as FollowGraph).hoverRepo || null;
   const hoverNodeRepo = (sceneGraph() as unknown as FollowGraph).hoverNode ? repoG5((sceneGraph() as unknown as FollowGraph).hoverNode!) : null;

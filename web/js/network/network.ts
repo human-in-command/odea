@@ -12,9 +12,9 @@ import {
 } from './network-scene.ts';
 import { recentMin, relayedText } from './network-facts.ts';
 import { humLabel } from './network-names.ts';
-import { clearReturnVeil, noteRead, resumeScene, sceneHidden } from './network-bundle.ts';
-import { beginNetworkOpen, leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.ts';
-import { consumeNetworkTabReturn, enterNetworkRedraw, leaveNetworkRedraw, noteNetworkTabReturn } from './network-redraw-telemetry.ts';
+import { clearReturnVeil, noteRead, resumeScene } from './network-bundle.ts';
+import { beginNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.ts';
+import { consumeNetworkTabReturn, enterNetworkRedraw, noteNetworkTabReturn } from './network-redraw-telemetry.ts';
 import { hoverHighlight, onNodeHover } from './network-pointer.ts';
 import { keepHead } from './network-city-heads.ts';
 import { oneProposeForOne } from './network-one-to-one.ts';
@@ -123,7 +123,7 @@ function setNetworkLayer(key: string, value: boolean) {
   if (!setNetworkLayerState(key, value)) return;
   const ov = filteredOverview();
   if (ov && current === 'reseau') {
-    if (!sceneHidden()) updateGraph(ov);
+    updateGraph(ov);
     renderSharingDock(ov, panelsCtx);
   }
 }
@@ -232,7 +232,7 @@ document.addEventListener('visibilitychange', () => {
 
 export async function loadNetwork(opts?: ReadOptions) {
   if (planNetworkLoad(hiddenState, networkBackground(), Date.now()) === 'defer') { clearReturnVeil('no_refresh'); return; }
-  if (current === 'reseau' && !sceneHidden()) beginNetworkOpen();
+  if (current === 'reseau') beginNetworkOpen();
   const seq = ++seqClean;
   initOvPeriods();
   const mode = contextMode(currentContextFilter());
@@ -254,7 +254,7 @@ export async function loadNetwork(opts?: ReadOptions) {
   setOverviewData(ov);
   noteOverviewMode(ov, mode);
   noteOvFresh(null);
-  if (current === 'reseau') { if (!sceneHidden()) markNetworkOpenStep('data_received'); noteRead(); renderNetwork(); }
+  if (current === 'reseau') { markNetworkOpenStep('data_received'); noteRead(); renderNetwork(); }
   readTokens(ov, opts);
 }
 
@@ -304,13 +304,11 @@ export function renderNetwork() {
   syncDrawer();
   if (PHONE.matches) {
     graph.thr = w.thresholds || {};
-    if (graph.G && sceneHidden()) graph.G.pauseAnimation();
     renderMonitor(w, monitorCtx);
   }
-  $('#ov-grid').classList.toggle('phone-scene', !sceneHidden());
+  $('#ov-grid').classList.add('phone-scene');
   if (current === 'reseau' && !document.hidden) enterNetworkRedraw();
-  if (sceneHidden()) { leaveNetworkOpen(); leaveNetworkRedraw(); clearReturnVeil('blocked'); }
-  if (!sceneHidden()) { try { updateGraph(ov); } finally { consumeNetworkTabReturn(); } }
+  try { updateGraph(ov); } finally { consumeNetworkTabReturn(); }
   if (!$('#ov-drawer').hidden) loadSessionsPane(notePulseClock);
 }
 
@@ -578,7 +576,7 @@ PHONE.addEventListener('change', () => {
     stopReading(timelineCtx);
     resetReplay();
   }
-  if (!sceneHidden() && current === 'reseau') resumeScene();
+  if (current === 'reseau') resumeScene();
   if (current === 'reseau' && filteredOverview()) renderNetwork();
 });
 

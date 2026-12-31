@@ -1,4 +1,4 @@
-export const FRAMING = { vise: 0.88, city: 0.97, passes: 10 };
+export const FRAMING = { vise: 0.88, circuit: 0.97, passes: 10 };
 
 export type FramingElement = { x: number; y: number; r?: number; w?: number; h?: number; etiquette?: boolean; prioritaire?: boolean; d?: number };
 export type FramingName = { x: number; y: number; w: number; h: number };
@@ -85,8 +85,8 @@ export function nextHostResize(prevSize: { w: number, h: number } | null | undef
 
 export const MOBILE_FRAME_PX = 600;
 
-export function mobileB2NodeIncluded(item: {x: number, z: number, peer: boolean, hasSession: boolean, mineSession: boolean, isThread: boolean, inHome: boolean}, b2: {myCircleR: number}|null|undefined, width: number, city: boolean): boolean {
-  if (!b2 || !city || width >= MOBILE_FRAME_PX) return true;
+export function mobileB2NodeIncluded(item: {x: number, z: number, peer: boolean, hasSession: boolean, mineSession: boolean, isThread: boolean, inHome: boolean}, b2: {myCircleR: number}|null|undefined, width: number): boolean {
+  if (!b2 || width >= MOBILE_FRAME_PX) return true;
   if (item.peer) return false;
   if (item.hasSession) return item.mineSession && item.inHome;
   if (item.isThread) return Math.hypot(item.x, item.z) <= b2.myCircleR + 2;

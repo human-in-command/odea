@@ -14,7 +14,7 @@ const { setCurrent } = await load('shell/state.ts');
 const { graph } = await load('network/network-graph.ts');
 const { stepCircuitCamera } = await load('network/network-circuit-camera.ts');
 const { resolveCircuitNames } = await load('network/network-circuit-names.ts');
-const { CITY, CIRCUIT } = await load('network/network-render-views.ts');
+const { CIRCUIT } = await load('network/network-render-views.ts');
 const { buildGeometries } = await load('network/network-geometries.ts');
 const { forgetPalette } = await load('network/network-palette.ts');
 const { PALETTES } = await load('shell/theme-pure.ts');
@@ -131,10 +131,6 @@ test('no name is written on the ground of the human', () => {
   const human = label('h:me', { hum: true, y: 210 });
   resolveCircuitNames([thread, human], 800, 500, null, []);
   assert.equal(thread.el.style.opacity, '0', 'the name of the thread leaves the human alone');
-});
-
-test('the human of a Circuit is the orb and ring of City', () => {
-  assert.equal(CIRCUIT.humain, CITY.humain);
 });
 
 test('the human marker records its depth across all six palettes, including guests, teammates and dimmed state', () => {
@@ -359,16 +355,6 @@ test('two fingers slide what is looked at, as they zoom', () => {
   finger('pointermove', 1, 300, 300);
   finger('pointermove', 2, 500, 300);
   assert.ok(Math.hypot(controls.target.x, controls.target.z) > 1);
-});
-
-test('a phone keeps the scene, except in the former City', async () => {
-  const { sceneHidden } = await load('network/network-bundle.ts');
-  const { selectRendered } = await load('network/network-renders.ts');
-  env.setMedia((q) => q === '(max-width: 899px)');
-  assert.equal(sceneHidden(), false);
-  selectRendered('city');
-  assert.equal(sceneHidden(), true);
-  selectRendered('circuit');
 });
 
 test('names are chosen at a pace, and a label is measured when what it says changes', () => {

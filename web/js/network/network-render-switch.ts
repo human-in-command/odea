@@ -5,7 +5,7 @@ import { rendered, selectRendered } from './network-renders.ts';
 import { resumeScene } from './network-bundle.ts';
 import { sessionSceneState } from './network-session-state.ts';
 import { frameLayout, setColumn, setG5 } from './network-g5.ts';
-import { backToNow, setCityTexts } from './network-timeline.ts';
+import { backToNow } from './network-timeline.ts';
 import { closePartition } from './network-partition.ts';
 import { hideTip } from './network-tips.ts';
 import { syncEditorialPbr } from './network-metal.ts';
@@ -41,7 +41,7 @@ export interface RenderConf {
 }
 
 export function applyRendered(name: string, reread?: () => void, { keep = true } = {}) {
-  const round = !!rendered().circuit, flat = !!rendered().partition;
+  const flat = !!rendered().partition;
   if (!selectRendered(name, { keep })) return;
   if (rendered().partition) {
     if (flat) return;
@@ -52,7 +52,6 @@ export function applyRendered(name: string, reread?: () => void, { keep = true }
     return;
   }
   if (flat) closePartition();
-  setCityTexts(true);
   if (!graph.G) {
     if (flat) getSceneCtx().renderNetwork();
     return;
@@ -72,7 +71,7 @@ export function applyRendered(name: string, reread?: () => void, { keep = true }
     if (v.n && v.n.sess) R.peindreSession(v, sessionSceneState(v.n), now);
     setColumn(v);
   }
-  if (round !== !!rendered().circuit) withRedrawCause('filter_or_period', () => frameLayout(400));
+  if (flat) withRedrawCause('filter_or_period', () => frameLayout(400));
   resumeScene();
   if (flat) void getSceneCtx().loadNetwork();
 }
@@ -80,10 +79,10 @@ export function applyRendered(name: string, reread?: () => void, { keep = true }
 export function setScene(G: SwitchG, V: { THREE: Three3d } & Record<string, unknown>): RenderConf {
   const panel = document.getElementById('graph-wrap');
   if (panel) panel.classList.add('rendered-plain');
-  panel?.classList.toggle('rendered-circuit', !!rendered().circuit);
+  panel?.classList.toggle('rendered-circuit', !rendered().partition);
   for (const o of view.decor || []) { G.scene().remove(o); }
   const conf = (rendered().scene(G as unknown as Parameters<ReturnType<typeof rendered>['scene']>[0], V as unknown as Parameters<ReturnType<typeof rendered>['scene']>[1]) || { bloom: null, decor: [] }) as RenderConf;
-  syncEditorialPbr(G as unknown as Parameters<typeof syncEditorialPbr>[0], V as unknown as Parameters<typeof syncEditorialPbr>[1], !!rendered().circuit);
+  syncEditorialPbr(G as unknown as Parameters<typeof syncEditorialPbr>[0], V as unknown as Parameters<typeof syncEditorialPbr>[1], !rendered().partition);
   view.decor = conf.decor || [];
   for (const o of view.decor) G.scene().add(o);
   return conf;

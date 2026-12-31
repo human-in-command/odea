@@ -7,11 +7,6 @@ export type StripThread = Series & { sessions?: Series[] | null; humans?: Series
 export type StripWindow = { since?: string | null; bucket_min: number; buckets: number };
 export type TokensHistory = { step_min: number; sessions?: { slices?: { output?: number; start: string }[] | null }[] | null };
 
-export function replayByStroke(threadList: StripThread[]|null|undefined) {
-  return (threadList || []).some((t) => (t.sessions || []).some((p) => Array.isArray(p.series))
-    || (t.humans || []).some((p) => Array.isArray(p.series)));
-}
-
 export function histogram(threadList: StripThread[]|null|undefined, buckets: number) {
   const out = new Array(Math.max(0, buckets | 0)).fill(0);
   for (const t of threadList || []) {

@@ -86,12 +86,11 @@ function signOf(v: { n: LifeNode }, then: number | null) {
 export function liveCircuit(
   g: LifeGraph,
   columns: { v: LifeVisual; shaft: LifeShaft | null | undefined }[],
-  { then, still, light, V, unborn, colorOf }: {
+  { then, still, light, V, colorOf }: {
     then: number | null;
     still: boolean;
     light: boolean;
     V: { THREE: { Color: new (c: unknown) => LifeColor } };
-    unborn: { has: (id: string) => boolean };
     colorOf: (v: LifeVisual, shaft: LifeShaft) => LifeColor;
   },
 ) {
@@ -121,7 +120,7 @@ export function liveCircuit(
       step(m, dt, { rate: outputRate(g.courbes?.get(s.session_id)), block: BLOCK_HEIGHT });
     }
     motions.set(v.n.id, m);
-    const born = unborn.has(v.n.id) ? 0 : life.opening === null ? 1 : opened(life.opening, from(v.n) / farthest);
+    const born = life.opening === null ? 1 : opened(life.opening, from(v.n) / farthest);
     const h = m.at * born;
     v.n.y = v.n.fy = v.grp.position.y = h + lift;
     const color = colorOf(v, shaft), r = G5.columnRadius * shaft.w;

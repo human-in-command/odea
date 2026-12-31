@@ -1,14 +1,12 @@
 
 import { replayCut } from './network-timeline.ts';
-import { TIE_PX, airOf, boxesMeet, cityNamed, citySlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.ts';
-import { viewZoomedIn } from './network-city-heads.ts';
+import { TIE_PX, airOf, boxesMeet, citySlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.ts';
 import { towerBoxes } from './network-city-pick.ts';
-import { rendered } from './network-renders.ts';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.ts';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.ts';
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.ts';
 import { activitySession } from '../activity/activity.ts';
-import { sessionWorks, backgroundJob } from './network-session-state.ts';
+import { backgroundJob } from './network-session-state.ts';
 import { contextText, contextTitle, measureState } from '../sessions/sessions-pure.ts';
 import { cumulativeContextLabel } from './network-texts-pure.ts';
 import { currentZone } from './network-zone.ts';
@@ -81,24 +79,19 @@ export function viewTag(id: string, hover: string | null | undefined) {
     || !!(graph.nbrs && graph.nbrs.has(id));
 }
 
-function namedInView(key: string, el: TagElement, radius: number) {
+function markLook(key: string, el: TagElement) {
   const g = graph, n = g.nodes.get(key);
-  if (!n) return true;
+  if (!n) return;
   const rank = n.__rank || 0;
-  const lead = rank > 0 && replayCut() === null, afar = !!rendered().circuit || !viewZoomedIn();
-  const golden = !!(g.cityRings?.has(key) || g.cityGoldIds?.has(key)), look = `${lead}|${afar}|${golden}`;
+  const lead = rank > 0 && replayCut() === null;
+  const golden = !!(g.cityRings?.has(key) || g.cityGoldIds?.has(key)), look = `${lead}|${golden}`;
   // Touch classes only on state change across hundreds of labels per frame.
   if (el.__look !== look) {
     el.__look = look;
     el.classList.toggle('lead', lead);
-    el.classList.toggle('afar', afar);
+    el.classList.add('afar');
     el.classList.toggle('golden', golden);
   }
-  if (rendered().circuit) return true;
-  // Initial framing never counts as zoomed-in so a small day does not label everything.
-  return cityNamed({ radius: viewZoomedIn() ? radius : 0, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: !!n.__head && rank > 0, busy: rank > 0 || !!n.__busy,
-    talking: !!g.cityTalking?.has(key),
-    picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
 }
 
 export function labelSet(
@@ -118,10 +111,11 @@ export function labelSet(
   if (!el) return;
   const at = cam.position;
   const front = (pv.x - at.x) * camDir.x + (pv.y - at.y) * camDir.y + (pv.z - at.z) * camDir.z > 0;
-  if (!front || !seen || !passes(key) || (!hum && !namedInView(key, el, pxRadius))) {
+  if (!front || !seen || !passes(key)) {
     if (!el.__off) { el.__off = true; el.classList.add('off'); }
     return;
   }
+  if (!hum) markLook(key, el);
   pv.project(cam);
   const x = ((pv.x + 1) / 2) * wL;
   const y = ((1 - pv.y) / 2) * (hPx * 2) - pxRadius - 6;
@@ -398,7 +392,7 @@ export function sessionTag(el: HTMLElement, s: NodeSession) {
     if (em === 'cumul') el.dataset.ctxNature = 'cumulative'; else delete el.dataset.ctxNature;
     el.style.setProperty('--compte', paletteScene().comptes[account] || paletteScene().comptes.autre);
   };
-  if (rendered().circuit && !el.classList.contains('hovered') && el.dataset.sig && el.dataset.circuitSig === circuitSig) {
+  if (!el.classList.contains('hovered') && el.dataset.sig && el.dataset.circuitSig === circuitSig) {
     applyBase();
     return;
   }

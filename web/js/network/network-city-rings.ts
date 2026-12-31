@@ -1,11 +1,8 @@
 import { groundRing } from './network-city-threads-pure.ts';
-import { CITY_HEIGHT } from './network-city-places-pure.ts';
 import { BLOCK_HEIGHT } from './network-circuit-size-pure.ts';
-import { rendered } from './network-renders.ts';
 import { RING, archOf, crossedRibbon, placeRings, riseOf } from './network-city-rings-pure.ts';
 import type { Point, Ring } from './network-city-rings-pure.ts';
 import { trackWidth } from './network-city-tracks-pure.ts';
-import { G5 } from './network-g5-measures-pure.ts';
 import { graph } from './network-graph.ts';
 import { colorsHuman, paletteScene } from './network-palette.ts';
 import { releaseLater } from './network-release.ts';
@@ -49,8 +46,8 @@ interface RingsGraph {
   cityCarried?: Set<string>;
 }
 
-const towerTop = () => rendered().circuit ? (graph as unknown as RingsGraph).circuitTallest || BLOCK_HEIGHT : G5.base + CITY_HEIGHT;
-export const sunHeight = () => towerTop() + 150, ringHeight = () => towerTop() + 45;
+const towerTop = () => (graph as unknown as RingsGraph).circuitTallest || BLOCK_HEIGHT;
+export const ringHeight = () => towerTop() + 45;
 const PART = { arch: 0.6, wire: 0.34 }, DROP_LEAST = 2.6;
 const LOOKS = { live: { dark: 0.95, light: 0.95 }, quiet: { dark: 0.45, light: 0.7 }, silent: { dark: 0.22, light: 0.4 } };
 

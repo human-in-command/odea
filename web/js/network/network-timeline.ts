@@ -6,7 +6,7 @@ import { ageS, appendAll, clear, fmtHM, h, now, parse } from '../core/core.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import {
   cutBound, cutOfPoint, sliceStart, sinceWindow, sinceRecent, barLevel, readingStep,
-  replayByStroke, timelineSeries, tokensTitle, tokensBySlice, heatAt, liveHeat,
+  timelineSeries, tokensTitle, tokensBySlice, heatAt, liveHeat,
   recency, recencyAt, liveliness,
 } from './network-pure.ts';
 import { kTokens } from '../activity/activity-pure.ts';
@@ -40,10 +40,6 @@ let reading: number | null = null;
 const timeline = {} as TimelineParts;
 
 let shownCtx: TimelineCtx | null = null;
-
-let cityTexts = false;
-
-export function setCityTexts(city: boolean) { cityTexts = city; }
 
 export function replayCut() { return replayRun; }
 export function replayPlaying() { return reading !== null; }
@@ -152,9 +148,7 @@ export function renderTimeline(
   const start = startLabel(w);
   const tokensLine = tokensTitle(tmax ? kTokens(tokens.reduce((a, b) => a + b, 0)) : '', !!(read && read.truncated));
   const title = tp('net.timeline_tip', { periode: periodLabel(), tranche: sliceText(w) })
-    + (cityTexts ? tp('net.timeline_tip_city') : replayByStroke(w.threads)
-      ? tp('net.timeline_tip_edges')
-      : tp('net.timeline_tip_threads'))
+    + tp('net.timeline_tip_circuit')
     + (tokensLine ? `\n${tokensLine}` : '');
   const { barresSig, tokensSig, metaSig } = timelineRenderSigs({
     series: seriesEntry,
@@ -192,8 +186,7 @@ function updateTimeline(w: UiWindow | null | undefined, barsSig = '') {
   const here = replayRun === null ? end : replayRun;
   const part = w.buckets ? (here + 1) / w.buckets : 1;
   const label = replayRun === null ? tp('net.now') : sliceLabel(w, replayRun);
-  const byStroke = replayByStroke(w.threads);
-  const updSig = `${currentAppLanguage()}|${replayRun}|${w.buckets}|${label}|${reading !== null}|${cityTexts}|${byStroke}|${barsSig}`;
+  const updSig = `${currentAppLanguage()}|${replayRun}|${w.buckets}|${label}|${reading !== null}|${barsSig}`;
   if (timeline.el.dataset && timeline.el.dataset.updSig === updSig) return;
   if (timeline.el.dataset) timeline.el.dataset.updSig = updSig;
   timeline.el.classList.toggle('replay', replayRun !== null);
@@ -208,9 +201,7 @@ function updateTimeline(w: UiWindow | null | undefined, barsSig = '') {
   if (replayRun !== null) {
     timeline.note.textContent = label;
     timeline.note.style.left = `${part * 100}%`;
-    timeline.note.title = cityTexts ? tp('net.replay_note_city') : byStroke
-      ? tp('net.replay_note_edges')
-      : tp('net.replay_note_threads');
+    timeline.note.title = tp('net.replay_note_circuit');
   }
   timeline.btn.classList.toggle('on', reading !== null);
   timeline.btn.setAttribute('aria-label', reading !== null ? tp('net.pause_replay') : tp('net.replay_period'));

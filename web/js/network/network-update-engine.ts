@@ -49,7 +49,7 @@ export function applyReplayVolumes(R: { cut?: number | null }, B: { nodes: unkno
 export function forgetDeparted(B: Build) {
   const { nodes, lkeys } = B;
   const seenOnes = new Set(nodes.map((n) => n.id));
-  if (rendered().city && g.G) g.aviz.forEach((v, key) => {
+  if (g.G) g.aviz.forEach((v, key) => {
     if (!seenOnes.has(key)) fadeInPlace(g.G.scene(), v.grp);
   });
   for (const key of Array.from(g.nodes.keys())) if (!seenOnes.has(key)) g.nodes.delete(key);
@@ -99,10 +99,9 @@ export function restartEngine(R: { ov: NetworkOverview }, B: Build, C: ContextNo
         g.cadrageProvisoire = true;
       }, 3200);
     }
-    // City camera stays anchored; only period changes reframe automatically.
-    if (d.recadrer && !discreet && !contextChanged && (d.period || !rendered().city)) {
-      if (d.period) withRedrawCause('filter_or_period', () => frameView(false, 400));
-      else frameView(false, 400);
+    // The Circuit camera stays anchored; only period changes reframe automatically.
+    if (d.recadrer && !discreet && !contextChanged && d.period) {
+      withRedrawCause('filter_or_period', () => frameView(false, 400));
     }
   }
   return d;

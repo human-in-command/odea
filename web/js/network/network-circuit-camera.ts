@@ -1,11 +1,9 @@
 import { CIRCUIT_EL_MAX, CIRCUIT_EL_MIN, framedOn, heldControls, orbitOf, pinchZoom, seenFrom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from './network-circuit-camera-pure.ts';
 import { rayToTower } from './network-circuit-size-pure.ts';
-import { G5_CAMERA } from './network-g5-facts.ts';
 import { G5, columnHead } from './network-g5-measures-pure.ts';
 import { graph } from './network-graph.ts';
 import { REDUCED } from './network-palette.ts';
 import { activateNode } from './network-pointer.ts';
-import { rendered } from './network-renders.ts';
 import { verifyNew } from './network-arrival.ts';
 import { current } from '../shell/state.ts';
 
@@ -122,14 +120,12 @@ function install(g: CircuitCamGraph) {
     return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   };
   host.addEventListener('wheel', (ev: WheelEvent) => {
-    if (!rendered().circuit) return;
     ev.preventDefault();
     halt(g);
     zoom(ev.clientX, ev.clientY, (left) => wheelZoom(left, ev));
   }, { capture: true, passive: false });
-  host.addEventListener('contextmenu', (ev: Event) => { if (rendered().circuit) ev.preventDefault(); });
+  host.addEventListener('contextmenu', (ev: Event) => { ev.preventDefault(); });
   host.addEventListener('pointerdown', (ev: PointerEvent) => {
-    if (!rendered().circuit) return;
     state.left = 0;
     halt(g);
     if (!fingers.size) { start = { x: ev.clientX, y: ev.clientY }; dragged = false; }
@@ -138,7 +134,7 @@ function install(g: CircuitCamGraph) {
   }, true);
   host.addEventListener('pointermove', (ev: PointerEvent) => {
     const last = fingers.get(ev.pointerId);
-    if (!last || !rendered().circuit) return;
+    if (!last) return;
     const dx = ev.clientX - last.x, dy = ev.clientY - last.y;
     if (!dragged && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < DRAG_PX) return;
     if (!dragged) host.setPointerCapture(ev.pointerId);
@@ -168,7 +164,7 @@ function install(g: CircuitCamGraph) {
   addEventListener('pointerup', lift, true);
   addEventListener('pointercancel', lift, true);
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !ev.defaultPrevented && current === 'reseau' && rendered().circuit && g.circuitChoice) activateNode(null, false, null);
+    if (ev.key === 'Escape' && !ev.defaultPrevented && current === 'reseau' && g.circuitChoice) activateNode(null, false, null);
   });
   return state;
 }
@@ -176,13 +172,11 @@ function install(g: CircuitCamGraph) {
 // dt in ms.
 export function stepCircuitCamera(dt: number) {
   const g = graph as unknown as CircuitCamGraph, controls = g.G.controls();
-  const on = !!rendered().circuit;
-  if (controls.enableRotate === on) {
-    heldControls(controls as unknown as Parameters<typeof heldControls>[0], on);
-    controls.minPolarAngle = on ? (90 - CIRCUIT_EL_MAX) * Math.PI / 180 : G5_CAMERA.polarMin;
-    controls.maxPolarAngle = on ? (90 - CIRCUIT_EL_MIN) * Math.PI / 180 : G5_CAMERA.polarMax;
+  if (controls.enableRotate === true) {
+    heldControls(controls as unknown as Parameters<typeof heldControls>[0], true);
+    controls.minPolarAngle = (90 - CIRCUIT_EL_MAX) * Math.PI / 180;
+    controls.maxPolarAngle = (90 - CIRCUIT_EL_MIN) * Math.PI / 180;
   }
-  if (!on) return;
   const state = g.circuitCamera || install(g), chosen = g.circuitChoice?.id ?? null;
   if (chosen !== state.chosen) {
     state.chosen = chosen;

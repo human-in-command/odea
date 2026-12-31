@@ -4,7 +4,6 @@ import { contextMode } from '../core/context-filter-pure.ts';
 import { blockOf, callsOf, lastCall, pastRead, readStillCurrent } from './network-city-past-pure.ts';
 import type { Block } from './network-city-past-pure.ts';
 import { cacheLifetimeMinutes } from './network-signs-pure.ts';
-import { cacheWarmth } from './network-city-rise-pure.ts';
 import { retryDelay } from './network-temporal-history-pure.ts';
 import type { Apiv3SessionCacheLifetime, Reply } from '../../../tests/front/types/api.generated.js';
 
@@ -40,9 +39,4 @@ export function pastLastCall(sess: PastSession, at: number) {
   const calls = blocks.get(blockOf(at))?.calls;
   const last = calls ? lastCall(calls, [sess.code, ...(sess.handoff_codes || [])], at) : null;
   return last === null ? null : new Date(last).toISOString();
-}
-
-export function pastWarmth(sess: PastSession, at: number) {
-  const last = pastLastCall(sess, at), lifetime = cacheLifetimeMinutes(sess);
-  return lifetime && last === null ? 0 : cacheWarmth(last, lifetime, at);
 }

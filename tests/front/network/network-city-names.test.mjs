@@ -1,30 +1,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEAM_SPOTS, CITY_CLOSE_PX, HEAD_PX, NAME_AIR, airOf, boxesMeet, stemBox, towerBox, cityNamed, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.ts';
+import { TEAM_SPOTS, CITY_CLOSE_PX, HEAD_PX, airOf, boxesMeet, stemBox, towerBox, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.ts';
 
 const far = CITY_CLOSE_PX - 1;
-
-test('from afar only the leads and those at work most of the hour are named, and no thread', () => {
-  assert.equal(cityNamed({ radius: far }), false);
-  assert.equal(cityNamed({ radius: far, working: true }), false);
-  assert.equal(cityNamed({ radius: far, working: true, busy: true }), true);
-  assert.equal(cityNamed({ radius: far, busy: true }), false);
-  assert.equal(cityNamed({ radius: far, leads: true }), true);
-  assert.equal(cityNamed({ radius: far, thread: true }), false);
-  assert.equal(cityNamed({ radius: far, thread: true, talking: true }), true);
-});
-
-test('from close every session and every thread is named', () => {
-  assert.equal(cityNamed({ radius: CITY_CLOSE_PX }), true);
-  assert.equal(cityNamed({ radius: CITY_CLOSE_PX, thread: true }), true);
-});
-
-test('what the pointer picks is named from anywhere, and a lead comes before a worker', () => {
-  assert.equal(cityNamed({ radius: far, thread: true, picked: true }), true);
-  assert.ok(labelRankG5({ leads: true }) < labelRankG5({ working: true }));
-  assert.ok(labelRankG5({ guard: true }) < labelRankG5({ leads: true }));
-});
 
 test('a name keeps its place while a rule allows it, and takes a looser rule before none', () => {
   const free = (...places) => (i) => places.includes(i);
@@ -99,16 +78,6 @@ test('a label on a taken place steps under or over it', () => {
   assert.equal(stepAside(box, (q) => q.h2 < 100).h2, 78);
   assert.equal(stepAside(box, () => false), box);
   assert.equal(stepAside(box, (q) => q.g !== 0).g, 14);
-});
-
-test('names keep their distance: an ordinary one asks for room, a lead for none', () => {
-  const a = { g: 0, d: 100, h2: 0, b: 20 }, beside = { g: 100 + NAME_AIR.x / 2 + 2, d: 220, h2: 0, b: 20 };
-  assert.equal(boxesMeet(a, beside), false);
-  assert.equal(boxesMeet(a, beside, airOf({ first: false, shown: false })), true);
-  // one already written holds with less, so that it does not blink at the edge
-  assert.equal(boxesMeet(a, beside, airOf({ first: false, shown: true })), false);
-  assert.equal(boxesMeet(a, { ...beside, h2: 21, b: 41, g: 0 }, airOf({ first: true, shown: false })), false);
-  assert.equal(boxesMeet(a, { g: 50, d: 60, h2: 10, b: 12 }), true);
 });
 
 test('the stem of a name runs from its side to its column, and is as real as the name', () => {

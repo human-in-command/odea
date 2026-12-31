@@ -1,33 +1,20 @@
-import { placeGrounds, planCity } from './network-city-plan-pure.ts';
 import { estimateProjectRadius, externalAnchorsOf, holdSeats, layoutProjectRadial } from './network-circuit-layout-pure.ts';
 import { placeCircuitMacro } from './network-circuit-macro-pure.ts';
 import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.ts';
-import { seatCity } from './network-city-places-pure.ts';
 import type { Ground } from './network-city-places-pure.ts';
 import { circularMeanAngle, g5PointAngle, g5ThreadAngle, resolveCompassSlots } from './network-g5-angles-pure.ts';
 import { GLIDE, applyGlide, membership, placesOf, planGlide } from './network-g5-glide-pure.ts';
 import { g5CircleOf, g5SessionPositions, setGuests } from './network-g5-islands-pure.ts';
 import { G5, cmp, extentOf, floorHeights, straddle, threadFloor } from './network-g5-measures-pure.ts';
-import type { Entry, EntrySession, Glide, Island, Measures, PlacedThread, SeatedSession, Session, Settings } from './network-g5-measures-pure.ts';
-import { normKey, lentTeamOf } from './network-g5-perimeter-pure.ts';
+import type { Entry, Glide, Island, Measures, PlacedThread, SeatedSession, Session, Settings } from './network-g5-measures-pure.ts';
+import { normKey } from './network-g5-perimeter-pure.ts';
 import { g5Perimeter } from './network-g5-sharing-pure.ts';
 import { g5Model } from './network-g5-window-pure.ts';
 import type { Model } from './network-g5-window-pure.ts';
-import { apart, placeProjects, seatProject } from './network-places-pure.ts';
+import { apart } from './network-places-pure.ts';
 
 export type Perimeter = ReturnType<typeof g5Perimeter>;
 export type ThreadPlaces = Map<string, { x: number; y: number; z: number; r?: number }>;
-
-function seatIn(
-  r: Settings,
-  repo: string,
-  members: Session[],
-): { m: SeatedSession[]; R: number; usual?: number; groves?: Island['groves']; kept?: Ground } {
-  const kept = r.seats?.get(repo);
-  return (r.plan ? planCity(members, r, kept) : r.city ? seatCity(members, r, kept) : seatProject(members, r)) as {
-    m: SeatedSession[]; R: number; usual?: number; groves?: Island['groves']; kept?: Ground;
-  };
-}
 
 function circuitTies(m: Model): { repoOf: Map<string, string>; humans: Set<string>; nets: { id: string; ends: string[] }[] } {
   const humans = (m.entry.humans || []).filter((h) => !h.invite && !h.teammate).map((h) => h.id);
@@ -182,35 +169,6 @@ function circuitTargets(m: Model) {
   return { O, seats };
 }
 
-// Unseen sessions still take seats so every view assigns identical repository placements.
-function g5Targets(m: Model, unseen: EntrySession[]) {
-  const { r, byRepository, lentShares } = m;
-  if (r.circuit && r.plan) return circuitTargets(m);
-  const O: Island[] = [];
-  const seats: Map<string, Ground> = new Map(r.seats);
-  const repos = new Set([...byRepository.keys(), ...(r.city && !r.plan ? unseen.map((n) => String(n.repo)) : [])]);
-  const sizes: Map<string, number> = new Map();
-  for (const repo of repos) {
-    const drawn = byRepository.get(repo) || [];
-    const members = r.city && !r.plan ? [...drawn, ...(unseen.filter((n) => n.repo === repo) as Session[])] : drawn;
-    const { m: seated, R, usual, groves, kept } = seatIn(r, repo, members);
-    if (kept) seats.set(repo, { ...kept, at: r.seats?.get(repo)?.at });
-    sizes.set(repo, seated.length);
-    const shown = new Set(drawn.map((n) => n.id));
-    const here = seated.filter((n) => shown.has(n.id));
-    O.push({ repo, m: here, R, ...(usual && { usual }), x: 0, z: 0, working: here.filter((n) => n.working).length, groves });
-  }
-  O.sort((a, b) => cmp(a.repo, b.repo));
-  // City plan places every ground itself except those lent to a team.
-  if (!r.plan || lentShares.size) placeProjects(O, r.city ? { ...r, islandGap: r.plan ? PLAN_AIR : CITY_AIR } : r, lentShares);
-  if (r.city) {
-    if (r.plan) placeGrounds(O.filter((i) => !lentShares.has(i.repo)), PLAN_AIR, groundsHeld(seats));
-    else frontRow(O, sizes, lentShares);
-    holdSpots(O, seats, lentShares);
-  }
-  return { O: O.filter((i) => i.m.length), seats };
-}
-
 // Keep grounds anchored while the page is open; push apart only if clearance is lost.
 function holdSpots(
   O: Island[],
@@ -231,25 +189,11 @@ function holdSpots(
   }
 }
 
-function groundsHeld(seats: Map<string, Ground>) {
-  return new Map([...seats].flatMap(([repo, g]) => (g.at ? [[repo, g.at] as const] : [])));
-}
-
 // Small projects line up in front of large grounds so their names stay separate.
-function frontRow(O: Island[], sizes: Map<string, number>, lentShares: Map<string, number>) {
-  const home = O.filter((i) => !lentShares.has(i.repo)), size = (i: Island) => sizes.get(i.repo) || 0;
-  const small = home.filter((i) => size(i) <= ROW_MOST), large = home.filter((i) => size(i) > ROW_MOST);
-  if (!small.length || !large.length) return;
-  const z = Math.max(...large.map((i) => i.z + i.R)) + ROW_AHEAD;
-  small.forEach((i, k) => { i.x = (k - (small.length - 1) / 2) * ROW_STEP; i.z = z; });
-}
-
 // Inter-ground clearance prevents trees and towers from overlapping neighboring grounds.
-const CITY_AIR = 260;
 const PLAN_AIR = 56;
 const HELD_AIR = 40, HELD_ROUNDS = 400;
 const PLANS_KEPT = 4;
-const ROW_MOST = 3, ROW_AHEAD = 180, ROW_STEP = 330;
 
 const sameRecords = (a: Map<string, object>, b: Map<string, object>) =>
   a.size === b.size && [...b].every(([k, v]) => {
@@ -357,7 +301,7 @@ function g5Guests(
   islandByRepo: Map<string, Island>,
 ) {
   const { r } = m;
-  const humanY = r.circuit ? CIRCUIT_HUMAN : r.humanHeight;
+  const humanY = CIRCUIT_HUMAN;
   const threads = m.threads as PlacedThread[];
   const entry = m.entry;
   const hums = entry.humans || [];
@@ -444,8 +388,7 @@ export function layoutG5(entry: Entry, settings: Partial<Settings> = G5) {
   const { r, threads, lentShares } = m;
   const sessions = m.sessions as SeatedSession[];
   const circleOf = (islands: Island[]) => g5CircleOf(islands, lentShares, r);
-  const { O: targets, seats } = g5Targets(m, (entry.unseen || []).filter((s) => !entry.sharing
-    || (s.isMine !== false && lentTeamOf(s, entry.sharing, true) === null)));
+  const { O: targets, seats } = circuitTargets(m);
   const { O, glide, glided, tightens } = g5Glided(m, targets, circleOf);
   const posS = g5SessionPositions(O, r);
   const islandByRepo = new Map(O.map((island) => [island.repo, island]));
@@ -467,7 +410,7 @@ export function layoutG5(entry: Entry, settings: Partial<Settings> = G5) {
     sessions: posS, threads: posFrom, humans: posH, rule: rule, floor: r.floor, floors: floors, memory: memory,
     islands: displayIslands.map(({ island, x, z }) => ({ repo: island.repo, x, z, R: island.R, n: island.m.length, working: island.working,
       members: island.m.map((n: SeatedSession) => n.id), ...(island.groves ? { groves: island.groves } : {}), ...(island.ghost ? { fade: island.fade } : {}) })),
-    gliding: !!glide, tightens, ...(r.city ? { seats } : {}),
+    gliding: !!glide, tightens, seats,
     ...(b2 ? { b2 } : {}),
   };
 }

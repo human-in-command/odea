@@ -1,4 +1,3 @@
-import { rendered } from './network-renders.ts';
 import { cityWidth } from './network-city-places-pure.ts';
 import { wiresOf } from './network-city-rings.ts';
 import { RING } from './network-city-rings-pure.ts';
@@ -153,8 +152,8 @@ export function cityPick(cx: number, cy: number, finger: boolean): { node?: Scen
   if (!rect.width || !rect.height) return null;
   const on = projector(g, rect), margin = finger ? 22 : 4;
   const cam = g.G!.camera();
-  const ray = rendered().circuit ? { from: cam.position, aim: (new g.V.THREE.Vector3((cx - rect.left) / rect.width * 2 - 1,
-    1 - (cy - rect.top) / rect.height * 2, 0.5) as SceneVector3 & { unproject(c: SceneCamera): SceneVector3 }).unproject(cam).sub(cam.position).normalize() } : null;
+  const ray = { from: cam.position, aim: (new g.V.THREE.Vector3((cx - rect.left) / rect.width * 2 - 1,
+    1 - (cy - rect.top) / rect.height * 2, 0.5) as SceneVector3 & { unproject(c: SceneCamera): SceneVector3 }).unproject(cam).sub(cam.position).normalize() };
   return firstHit([...nodeHits(g, on, cx, cy, margin, ray), ...nameHits(g, cx, cy),
     ...trackHits(g, on, cx, cy, finger ? 14 : 5)]);
 }

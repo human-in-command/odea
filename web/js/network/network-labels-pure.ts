@@ -31,13 +31,6 @@ export function headLevel(level: number, target: number, dt: number) {
   return target > level ? Math.min(target, level + step) : Math.max(target, level - step);
 }
 
-export function cityNamed({ picked = false, thread = false, working = false, leads = false,
-  talking = false, busy = false, radius = 0 } = {}) {
-  if (picked) return true;
-  const close = radius >= CITY_CLOSE_PX;
-  return thread ? close || talking : close || (working && busy) || leads;
-}
-
 export function platesLift(plates: {g: number, d: number, h2: number, b: number}[], gap: number = 8, skip = null as boolean[]|null): number[] {
   const lifts = plates.map(() => 0);
   const placed: {g: number, d: number, h2: number, b: number}[] = [];

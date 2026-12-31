@@ -47,10 +47,7 @@ if (typeof document !== 'undefined') {
 }
 
 export function currentNetworkRedrawView(): NetworkRedrawView {
-  const r = rendered();
-  if (r.partition) return 'partition';
-  if (r.circuit) return 'circuit';
-  return 'city';
+  return rendered().partition ? 'partition' : 'circuit';
 }
 
 export function enterNetworkRedraw(): void {

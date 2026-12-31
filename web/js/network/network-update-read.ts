@@ -3,12 +3,11 @@ import { activeLayers } from './network-links.ts';
 import { longPeriod, replaySlice, sizeScale } from './network-pure.ts';
 import { collectB2SharingModel, nodeVisibleUnderLayers } from '../threads/share-pure.ts';
 import { getWindowHours, keepPlaces, sceneWindow, threadLiveliness } from './network-view-state.ts';
-import { replayCut, setCityTexts, temperature } from './network-timeline.ts';
+import { replayCut, temperature } from './network-timeline.ts';
 import { markThen } from './network-city-places-pure.ts';
 import { graph } from './network-graph.ts';
 import { humKey, sessKey } from './network-facts.ts';
 import { humanThreadIdsByUser } from '../participants/human-presence-pure.ts';
-import { rendered } from './network-renders.ts';
 import { updateCaption } from './network-caption.ts';
 import type { UiOverviewGuest, UiOverviewHuman, UiOverviewSession, UiOverviewThread, UiUserPresence } from '../../../tests/front/types/api.generated.js';
 import type { NetworkLayers, NetworkOverview } from './network-view-state.ts';
@@ -145,11 +144,10 @@ export function noteContext(rawOv: NetworkOverview | null | undefined): ContextN
 export function readOverview(rawOv: NetworkOverview): OverviewRead {
   g.rawOv = rawOv;
   const ov = rawOv;
-  keepPlaces(!!rendered().city);
+  keepPlaces(true);
   const w = sceneWindow(ov.window) as unknown as Record<string, unknown> | null | undefined;
   const slice = replaySlice(ov.window, replayCut(), Date.now());
-  markThen((w && w.sessions as UiOverviewSession[]) || [], rendered().city && slice ? slice.finMs : null, Date.now());
-  setCityTexts(!!rendered().city);
+  markThen((w && w.sessions as UiOverviewSession[]) || [], slice ? slice.finMs : null, Date.now());
   const layers = activeLayers(ov);
   const sessions: UiOverviewSession[] = [];
   const shadeOf = ov.shades || {};
@@ -241,7 +239,7 @@ export function collectTeammates(R: OverviewRead): TeammatesRead {
 }
 
 export function scaleAndTags(R: OverviewRead, telling: TellingLike[]) {
-  const { ov, w, sessions, threadList } = R;
+  const { w, sessions, threadList } = R;
   // Cap human and aggregate ball scale so 7-day volumes do not crush smaller nodes.
   g.thr = (w && w.thresholds) || {};
   for (const t of threadList) { t.__temp = temperature(t, w); t.__viv = threadLiveliness(t, w); }
@@ -252,5 +250,5 @@ export function scaleAndTags(R: OverviewRead, telling: TellingLike[]) {
     ...telling.map((x) => humKey(x)),
     ...threadList.map((t) => 't:' + t.id),
   ]);
-  updateCaption(sessions, ov);
+  updateCaption(sessions);
 }

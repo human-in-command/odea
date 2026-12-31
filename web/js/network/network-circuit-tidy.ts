@@ -12,7 +12,6 @@ import { boardSignature } from './network-city-tracks-pure.ts';
 import { graph } from './network-graph.ts';
 import { updateIslands } from './network-islands.ts';
 import { REDUCED } from './network-palette.ts';
-import { rendered } from './network-renders.ts';
 import { replayCut } from './network-timeline.ts';
 import { recordNetworkRedraw, redrawNowMs } from './network-redraw-telemetry.ts';
 
@@ -75,7 +74,7 @@ interface TidyGraph {
   tidyGlide?: boolean | null;
   circuitGlide?: { parts: unknown; k: number } | null;
   cityBoardAsked?: string;
-  seats?: { circuit: Map<string, Ground> };
+  seats?: Map<string, Ground>;
   nodes: Map<string, { x: number; y: number; z: number; fx?: number; fz?: number; sess?: { repo?: string } | null; __g5?: { x: number; z: number } }>;
   aviz: Map<string, { grp: { position: { set(x: number, y: number, z: number): void } } }>;
   g5?: { islands: Array<{ repo: string; x: number; z: number; R: number }> } & Record<string, unknown>;
@@ -202,7 +201,7 @@ function commit(
 
 function arrival(t: TidyState, answer: Pick<TidyAnswer, 'moves' | 'sizes' | 'centers'>) {
   const g = graph as unknown as TidyGraph;
-  const seats = new Map([...g.seats!.circuit].map(([repo, ground]) => [repo,
+  const seats = new Map([...g.seats!].map(([repo, ground]) => [repo,
     { ...ground, seats: new Map([...ground.seats].map(([name, at]) => [name, { ...at }])) }]));
   commit(t, seats, answer.moves, answer.sizes, answer.centers);
   return t.ahead!(seats);
@@ -241,7 +240,7 @@ export function settleTidy(seats: Map<string, Ground>): boolean {
 }
 
 function ask(t: TidyState) {
-  const g = graph as unknown as TidyGraph, seats = g.seats?.circuit;
+  const g = graph as unknown as TidyGraph, seats = g.seats;
   if (!seats || !g.cityAsk) return;
   t.pending.since = null;
   if (!t.worker) {
@@ -260,7 +259,7 @@ function ask(t: TidyState) {
 
 function outdated(t: TidyState) {
   const g = graph as unknown as TidyGraph, hidden = !shown();
-  if (!hidden && g.seats?.circuit && t.members === membersOf(t.sessions)) return false;
+  if (!hidden && g.seats && t.members === membersOf(t.sessions)) return false;
   if (hidden) t.pending.since = t.pending.last = performance.now();
   for (const repo of t.askedRepos || []) t.dirtyRepos.add(repo);
   t.asked = 0;
@@ -304,7 +303,7 @@ function routed(t: TidyState, asked: string, board: unknown) {
   });
 }
 
-const shown = () => !!rendered().circuit && replayCut() === null && !(graph as unknown as TidyGraph).away;
+const shown = () => replayCut() === null && !(graph as unknown as TidyGraph).away;
 
 function looked(t: TidyState) {
   const g = graph as unknown as TidyGraph;
@@ -356,7 +355,7 @@ export function holdTidy() {
   const g = graph as unknown as TidyGraph, t = stateOf(), glide = t.glide;
   if (!glide) return;
   let k = glide.k;
-  if (t.ahead && g.seats?.circuit) {
+  if (t.ahead && g.seats) {
     const t0 = redrawNowMs();
     const end = arrival(t, glide);
     const repoOf = (id: string) => g.nodes.get(id)?.sess?.repo;
@@ -410,7 +409,7 @@ export function stepTidy(replace: () => void) {
   place(t, k);
   if (k < 1) return;
   const { moves, sizes, centers, now: board, boardSig } = glide;
-  commit(t, g.seats!.circuit, moves, sizes, centers);
+  commit(t, g.seats!, moves, sizes, centers);
   endGlide(t, boardSig);
   showBoard(board as Parameters<typeof showBoard>[0]);
   g.g5Memory = null;

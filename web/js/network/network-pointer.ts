@@ -8,7 +8,6 @@ import { plateUnder } from './network-repo-colors.ts';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.ts';
 import { hoverNeighborhood } from '../threads/neighborhood-pure.ts';
 import { oneProposeForOne } from './network-one-to-one.ts';
-import { rendered } from './network-renders.ts';
 import type {
   AgentViz, HumanViz, NetworkGraph, SceneLink, SceneNode, ThreadViz,
 } from '../../../tests/front/types/network-scene.ts';
@@ -25,7 +24,7 @@ function restedOn(cx: number, cy: number): SceneNode | null {
 const graph: NetworkGraph = sharedGraph;
 
 export function hoverHighlight(node: SceneNode | null | undefined): void {
-  if (!rendered().circuit || !graph.circuitChoice) highlight(node || null);
+  if (!graph.circuitChoice) highlight(node || null);
 }
 
 export function onNodeHover(node: SceneNode | null | undefined): void {
@@ -63,7 +62,7 @@ export function cityHover(cx: number | null, cy: number | null): void {
   const hit = cx === null || cy === null ? null : cityTarget(cx, cy, false);
   const node = hit?.node || null, link = hit?.link || null;
   let hoverRepo = cx !== null && cy !== null ? plateUnder(cx, cy) : null;
-  if (!hoverRepo && !node && !link && rendered().circuit && cx !== null && cy !== null && g.lastEllipses?.length) {
+  if (!hoverRepo && !node && !link && cx !== null && cy !== null && g.lastEllipses?.length) {
     const frame = g.host.getBoundingClientRect();
     const hitEllipse = g.lastEllipses.find((e) => insideEllipse(e, cx - frame.left, cy - frame.top));
     if (hitEllipse && hitEllipse.repo !== NO_REPOSITORY) hoverRepo = hitEllipse.repo;
@@ -124,7 +123,7 @@ export function activateNode(n: SceneNode | null | undefined, double: boolean, e
     if (double) oneProposeForOne(n.sess);
     else getSceneCtx().openOvSessionSheet(n.sess.session_id);
   }
-  graph.circuitChoice = rendered().circuit ? n : null;
+  graph.circuitChoice = n;
   highlight(n);
   getSceneCtx().hlRow(n);
   if (finger && ev) { showTipNode(n, true); placeTip(ev.clientX, ev.clientY); }

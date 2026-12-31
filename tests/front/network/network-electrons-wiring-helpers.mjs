@@ -13,7 +13,7 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
   const { createQueue, createWaiter, createReread } = await import(`${js}network-pure.ts`);
   const noop = () => {};
   scene.setSceneCtx(new Proxy({}, { get: () => () => Promise.resolve() }));
-  renders.selectRendered('city');
+  renders.selectRendered('circuit');
 
   class Mesh {
     constructor(geometry, material) { this.geometry = geometry; this.material = material; }
@@ -70,7 +70,7 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
       cityBoard: new Map([['t:88', { pad: false, sig: 's:a@0', tracks: [{ end: 's:a',
         points: [{ x: 0, z: 0 }, { x: 100, z: 0 }] }] }]]) });
     drawCityThreads();
-    renders.selectRendered('city');
+    renders.selectRendered('circuit');
     return graph.ringColors;
   }
   return { graph, electrons, layTracks, timeline, reset, seat, message, receipt, read, frame };

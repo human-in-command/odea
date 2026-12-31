@@ -21,8 +21,8 @@ export function stepHeights<S>(
   }
 }
 
-export function canStep({ built, ov, cut, city, dragging }: {built: unknown, ov: unknown, cut: number|null, city: boolean, dragging: boolean}) {
-  return !!ov && built === ov && cut !== null && city && !dragging;
+export function canStep({ built, ov, cut, dragging }: {built: unknown, ov: unknown, cut: number|null, dragging: boolean}) {
+  return !!ov && built === ov && cut !== null && !dragging;
 }
 
 export function stepValues<

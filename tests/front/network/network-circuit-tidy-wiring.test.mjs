@@ -45,7 +45,11 @@ const { startSceneLoop } = await load('network/network-loop.ts');
 const { drawColumnLots } = await load('network/network-city-batches.ts');
 const { resolveCircuitNames } = await load('network/network-circuit-names.ts');
 const { moveCircuitTowers } = await load('network/network-circuit-towers.ts');
-const { planCity } = await load('network/network-city-plan-pure.ts');
+const { layoutG5 } = await load('network/network-g5-pure.ts');
+const circuitKept = (sessions, rule, kept) => {
+  const repo = sessions[0].repo;
+  return layoutG5({ sessions: sessions.map((x) => ({ ...x })), humans: [], threads: [] }, { ...rule, seats: new Map(kept ? [[repo, kept]] : []) }).seats.get(repo);
+};
 const { layoutProjectRadial } = await load('network/network-circuit-layout-pure.ts');
 const { G5 } = await load('network/network-g5-measures-pure.ts');
 const V = createFakeVendor3D();
@@ -85,7 +89,7 @@ host.contains = () => true;
 function scene() {
   forgetTidy();
   if (graph.tidy) Object.assign(graph.tidy, { stamp: 0, at: null });
-  const kept = aimed(members().reduce((k, _, i) => planCity(members(i + 1), RULE, k).kept, undefined), members(), NETS);
+  const kept = aimed(members().reduce((k, _, i) => circuitKept(members(i + 1), RULE, k), undefined), members(), NETS);
   const nodes = new Map(), aviz = new Map(), towers = [], links = new Map();
   for (const s of members()) {
     const seat = kept.seats.get(s.chain), n = { id: s.id, sess: { repo: 'atlas' }, x: seat.x, y: 9, z: seat.z, fx: seat.x, fz: seat.z };
@@ -98,7 +102,7 @@ function scene() {
     for (const end of net.ends) links.set(`${end}>${net.id}`, { source: nodes.get(end), target: nodes.get(net.id) });
   }
   Object.assign(graph, {
-    V, host, nodes, aviz, links, hviz: new Map(), tviz: new Map(), labels: new Map(), seats: { circuit: new Map([['atlas', kept]]) }, g5Memory: null,
+    V, host, nodes, aviz, links, hviz: new Map(), tviz: new Map(), labels: new Map(), seats: new Map([['atlas', kept]]), g5Memory: null,
     G: { camera: () => camera, controls: () => controls, scene: () => ({ add: (m) => drawn.push(m), remove: (m) => drawn.splice(drawn.indexOf(m), 1) }), graphData: () => ({ nodes: [], links: [] }), pauseAnimation() {} },
     filterBar: { update() {} }, sceneThreads: [], cityBoard: null, cityBoardRound: true, cityBoardAsked: '', cityRings: null, cityWorker: undefined, cityLaying: false, cityWaiting: null, cityRouter: null, cityLines: null, cityLinesSig: '', netEnds: null,
     circuitChoice: null, hoverNode: null, hoverAt: null, hlNode: null, sheetSession: null, circuitNear: false, framedDistance: 0,
@@ -148,7 +152,7 @@ const answerPlans = () => {
   if (answered) setG5();
 };
 const places = (nodes) => [...nodes.values()].filter((n) => n.sess).map((n) => [n.x, n.z]);
-const seat = (id) => graph.seats.circuit.get('atlas').seats.get(id.slice(2));
+const seat = (id) => graph.seats.get('atlas').seats.get(id.slice(2));
 const settled = (nodes) => [...nodes.values()].filter((n) => n.sess).every((n) => Math.hypot(n.x - seat(n.id).x, n.z - seat(n.id).z) < 1e-6);
 
 test('5 seconds after a change the towers glide, once their tracks are laid', () => {
@@ -200,7 +204,7 @@ test('a session arrived during a glide keeps its seat, and the glide ends', () =
   graph.circuitChoice = { sess: {} };
   frames(1000);
   noteTidy(members(25), NETS);
-  graph.seats.circuit.get('atlas').seats.set('24', { x: 7, z: 7, team: '24', tree: '24' });
+  graph.seats.get('atlas').seats.set('24', { x: 7, z: 7, team: '24', tree: '24' });
   assert.ok(graph.tidyGlide, 'the arrival does not cut the movement');
   graph.circuitChoice = null;
   frames(9000);
@@ -343,7 +347,7 @@ test('a layout or a late board during the glide lays nothing; at k=1 cityBoardAs
   assert.equal(posted().length, was, 'unchanged board after glide reuses glide.now via cityBoardAsked');
 
   const at = towers.map((t) => ({ ...t, x: nodes.get(t.id).x, z: nodes.get(t.id).z }));
-  const { islands } = laidFrom(graph.seats.circuit);
+  const { islands } = laidFrom(graph.seats);
   askBoard(at, islands);
   assert.equal(posted().length, was, 'the layout that follows the glide asks for the same tracks');
   askBoard(at.map((t, i) => (i === 0 ? { ...t, r: 22 } : t)), islands);
@@ -358,11 +362,11 @@ test('a layout or a late board during the glide lays nothing; at k=1 cityBoardAs
 
 test('tidy only asks for repos whose topology changed, and writes sizes and seats at the end of the glide only', () => {
   const { nodes } = scene();
-  const borealKept = planCity([
+  const borealKept = circuitKept([
     { id: 'b:0', code: 'b0', chain: 'b0', launcher: null, started: 1, repo: 'boreal' },
     { id: 'b:1', code: 'b1', chain: 'b1', launcher: 'b0', started: 2, repo: 'boreal' },
-  ], { ...G5, nets: [], circuit: true }).kept;
-  graph.seats.circuit.set('boreal', aimed(borealKept, BOREAL, []));
+  ], { ...G5, nets: [], circuit: true });
+  graph.seats.set('boreal', aimed(borealKept, BOREAL, []));
   const baseSessions = [...members(), { id: 'b:0', repo: 'boreal' }, { id: 'b:1', repo: 'boreal' }];
   forgetTidy();
   noteTidy(baseSessions, NETS);
@@ -372,8 +376,8 @@ test('tidy only asks for repos whose topology changed, and writes sizes and seat
   assert.deepEqual(sent.projects.map((p) => p.repo), ['boreal']);
 
   const { nodes: n2 } = scene();
-  const initSize = graph.seats.circuit.get('atlas').size;
-  const fromSeats = structuredClone(graph.seats.circuit.get('atlas').seats);
+  const initSize = graph.seats.get('atlas').size;
+  const fromSeats = structuredClone(graph.seats.get('atlas').seats);
   frames(5200);
   const [w, d] = asked();
   const reply = answerTidy(d);
@@ -381,12 +385,12 @@ test('tidy only asks for repos whose topology changed, and writes sizes and seat
   w.on.message({ data: reply });
   route(w);
   frames(2000);
-  assert.equal(graph.seats.circuit.get('atlas').size, initSize, 'kept.size unchanged mid-glide');
+  assert.equal(graph.seats.get('atlas').size, initSize, 'kept.size unchanged mid-glide');
   for (const [k, v] of fromSeats) assert.deepEqual([seat(`s:${k}`).x, seat(`s:${k}`).z], [v.x, v.z], `seat ${k} not written mid-glide`);
   noteTidy(members(25), NETS);
   assert.ok(graph.tidyGlide, 'an arrival lets the glide go on');
   frames(9000);
-  assert.equal(graph.seats.circuit.get('atlas').size, initSize * 0.7);
+  assert.equal(graph.seats.get('atlas').size, initSize * 0.7);
   assert.equal(settled(n2), true);
   assert.ok(nodes.size > 0);
 });
@@ -406,9 +410,8 @@ test('a ring hung over a tower follows it', () => {
 test('outside the Circuit or in a replay nothing is asked, and a glide is dropped', () => {
   const count = () => workers.flatMap((w) => w.asked.filter((d) => d.tidy)).length;
   glidingFor(1500);
-  selectRendered('city');
+  selectRendered('partition');
   step();
-  assert.equal(graph.circuitGlide, null);
   selectRendered('circuit');
 
   scene();
@@ -522,21 +525,21 @@ test('setG5 passes only island sessions to noteTidy when B2 sharing is active', 
 test('tidied re-adds askedRepos to dirtyRepos when seats are missing or members changed', () => {
   scene();
   graph.G.d3ReheatSimulation = () => {};
-  const borealKept = planCity([
+  const borealKept = circuitKept([
     { id: 'b:0', code: 'b0', chain: 'b0', launcher: null, started: 1, repo: 'boreal' },
     { id: 'b:1', code: 'b1', chain: 'b1', launcher: 'b0', started: 2, repo: 'boreal' },
-  ], { ...G5, nets: [], circuit: true }).kept;
-  graph.seats.circuit.set('boreal', aimed(borealKept, BOREAL, []));
+  ], { ...G5, nets: [], circuit: true });
+  graph.seats.set('boreal', aimed(borealKept, BOREAL, []));
   graph.tidy.dirtyRepos = new Set(['atlas', 'boreal']);
   graph.tidy.sessions = [...members(), { id: 'b:0', code: 'b0', chain: 'b0', launcher: null, started: 1, repo: 'boreal' }];
   frames(5200);
   const [worker, sent] = asked();
   assert.equal(graph.tidy.dirtyRepos.size, 0);
-  const savedSeats = graph.seats.circuit;
-  graph.seats.circuit = null;
+  const savedSeats = graph.seats;
+  graph.seats = null;
   worker.on.message({ data: answerTidy(sent) });
   assert.deepEqual([...graph.tidy.dirtyRepos].sort(), ['atlas', 'boreal']);
-  graph.seats.circuit = savedSeats;
+  graph.seats = savedSeats;
   graph.tidy.pending.since = graph.tidy.pending.last = clock;
   frames(5200);
   const [w2, sent2] = asked();
@@ -569,16 +572,16 @@ test('setG5 forwards handoff_codes and launcher_code fallback from entryOf so ha
   setG5();
   answerPlans();
   clearTimeout(graph.g5T);
-  const leadSeat = graph.seats.circuit.get('atlas').seats.get('lead-2');
-  const otherSeat = graph.seats.circuit.get('atlas').seats.get('other');
-  const childSeat = graph.seats.circuit.get('atlas').seats.get('child');
+  const leadSeat = graph.seats.get('atlas').seats.get('lead-2');
+  const otherSeat = graph.seats.get('atlas').seats.get('other');
+  const childSeat = graph.seats.get('atlas').seats.get('child');
   assert.ok(Math.hypot(childSeat.x - leadSeat.x, childSeat.z - leadSeat.z) < Math.hypot(childSeat.x - otherSeat.x, childSeat.z - otherSeat.z));
 });
 
 const drifting = () => {
   const { nodes } = scene();
   forgetTidy();
-  const ground = graph.seats.circuit.get('atlas');
+  const ground = graph.seats.get('atlas');
   ground.at = { x: 0, z: 0 };
   ground.aim = { x: 300, z: 0, R: ground.size, seats: new Map([...ground.seats].map(([name, p]) => [name, { x: p.x, z: p.z }])) };
   graph.g5 = { rule: { x: 0, z: 0 }, floor: 0, sessions: new Map(), threads: new Map(), humans: new Map(),
@@ -586,8 +589,8 @@ const drifting = () => {
   graph.g5Memory = { islands: new Map([['atlas', { x: 0, z: 0, R: ground.size }]]), sessions: new Map() };
   const before = places(nodes);
   noteTidy(members(), NETS, null, laidFrom);
-  noteAim(graph.seats.circuit);
-  noteAim(graph.seats.circuit);
+  noteAim(graph.seats);
+  noteAim(graph.seats);
   frames(5200);
   answer();
   frames(3500);
@@ -616,13 +619,3 @@ test('under a paused glide a data refresh leaves the ground with its towers', ()
   assert.equal(graph.g5.islands[0].x, paused);
 });
 
-test('a glide cut by leaving the view is taken up again', () => {
-  drifting();
-  selectRendered('city');
-  frames(100);
-  selectRendered('circuit');
-  assert.equal(graph.tidyGlide, null);
-  const was = asks();
-  frames(6000);
-  assert.ok(asks() > was);
-});

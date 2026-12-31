@@ -193,3 +193,61 @@ function stateOf(s: CircuitTower) {
   const bandAlpha = s.bandAlpha ?? (s.band > -9 ? 1 : 0);
   return [s.flash, s.cumulative ? 1 : 0, s.dimmed ? 1 : 0, bandAlpha];
 }
+
+interface ColorLike { r: number; g: number; b: number; lerp(c: ColorLike, a: number): ColorLike }
+interface ThreeLike {
+  Color: new (c: unknown) => ColorLike;
+  InstancedBufferGeometry: new () => {
+    setAttribute(name: string, attr: unknown): void;
+    setIndex(idx: number[]): void;
+    instanceCount: number;
+  };
+  Float32BufferAttribute: new (arr: number[], size: number) => unknown;
+  InstancedBufferAttribute: new (arr: Float32Array, size: number) => unknown;
+  ShaderMaterial: new (opts: unknown) => unknown;
+  Mesh: new (g: unknown, m: unknown) => {
+    renderOrder: number;
+    frustumCulled: boolean;
+    raycast: () => void;
+  };
+  FrontSide: unknown;
+  DoubleSide: unknown;
+  AdditiveBlending: unknown;
+  NormalBlending: unknown;
+}
+
+const glowAttr = (T: ThreeLike, g: ReturnType<ThreeLike['InstancedBufferGeometry']['prototype']['constructor']>, name: string, values: number[], size: number) =>
+  g.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(values), size));
+
+function still(mesh: { renderOrder: number; frustumCulled: boolean; raycast: () => void }) {
+  mesh.frustumCulled = false;
+  mesh.raycast = () => {};
+  return mesh;
+}
+
+// `add`: whether lights add up
+export function glows(
+  T: ThreeLike,
+  items: { x: number; y: number; z: number; size: number; flat: boolean; color: { r: number; g: number; b: number }; opacity: number }[],
+  add: boolean,
+) {
+  const g = new T.InstancedBufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  glowAttr(T, g, 'iPlace', items.flatMap((s) => [s.x, s.y, s.z, s.flat ? -s.size : s.size]), 4);
+  glowAttr(T, g, 'iColor', items.flatMap((s) => [s.color.r, s.color.g, s.color.b, s.opacity]), 4);
+  g.instanceCount = items.length;
+  const mesh = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide,
+    blending: add ? T.AdditiveBlending : T.NormalBlending,
+    vertexShader: `attribute vec4 iPlace, iColor; varying vec2 vP; varying vec4 vC;
+      void main(){ vP=position.xy; vC=iColor; float s=abs(iPlace.w); vec4 p;
+        if(iPlace.w<0.0) p=viewMatrix*vec4(iPlace.xyz+vec3(position.x*s,0.0,position.y*s),1.0);
+        else { p=viewMatrix*vec4(iPlace.xyz,1.0); p.xy+=position.xy*s; }
+        gl_Position=projectionMatrix*p; }`,
+    fragmentShader: `varying vec2 vP; varying vec4 vC;
+      void main(){ float d=length(vP); if(d>1.0) discard; gl_FragColor=vec4(vC.rgb,vC.a*pow(1.0-d,2.0));
+        #include <colorspace_fragment>
+      }` }));
+  mesh.renderOrder = 1;
+  return still(mesh);
+}

@@ -39,18 +39,18 @@ const useTheme = (name) => { theme.dataset.theme = name; forgetPalette(); };
 
 test('dark Circuit: a tower takes its agent shade, and its project color without one', () => {
   useTheme('sombre');
-  const project = towerColor(V, { color_slot: 1, shade: null }, '#123456', true, false).hex;
+  const project = towerColor(V, { color_slot: 1, shade: null }, '#123456', false).hex;
   assert.equal(project, '#123456');
-  const shaded = towerColor(V, { color_slot: 1, shade: 3 }, '#123456', true, false).hex;
+  const shaded = towerColor(V, { color_slot: 1, shade: 3 }, '#123456', false).hex;
   assert.notEqual(shaded, project);
-  assert.equal(towerColor(V, { color_slot: 1, shade: 3 }, '#123456', true, false).hex, shaded);
+  assert.equal(towerColor(V, { color_slot: 1, shade: 3 }, '#123456', false).hex, shaded);
 });
 
 test('light Circuit: a tower takes its agent shade, and its project color without one', () => {
   useTheme('clair');
-  const project = towerColor(V, { color_slot: 1, shade: null }, '#123456', true, true).hex;
+  const project = towerColor(V, { color_slot: 1, shade: null }, '#123456', true).hex;
   assert.equal(project, SLOT_COLORS_LIGHT[1]);
-  const shaded = towerColor(V, { color_slot: 1, shade: 3 }, '#123456', true, true).hex;
+  const shaded = towerColor(V, { color_slot: 1, shade: 3 }, '#123456', true).hex;
   assert.notEqual(shaded, project);
 });
 
