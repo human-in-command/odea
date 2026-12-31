@@ -79,6 +79,19 @@ test('nothing is preselected: a card starts with no answer chosen', () => {
   assert.deepEqual(noChoiceHeld(), { id: null, reason: '' });
 });
 
+test('the header keeps only the deadline; the destruction phrase is the last body line', () => {
+  for (const lang of ['en', 'fr']) {
+    setAppLanguage(lang);
+    const [view] = viewsOf({ secret_approvals: [secret()] });
+    assert.ok(view.until, 'header has a deadline');
+    assert.ok(!view.until.includes('détruit') && !view.until.includes('destroyed'), 'header holds only the deadline');
+    const last = view.lines[view.lines.length - 1];
+    assert.ok(last, 'there is a last body line');
+    assert.ok(last.includes('détruit') || last.includes('destroyed'), 'last body line is the destruction phrase');
+  }
+  setAppLanguage('en');
+});
+
 test('the secret and session-end texts exist in both languages', () => {
   for (const lang of ['en', 'fr']) {
     setAppLanguage(lang);

@@ -122,7 +122,8 @@ function secretApprovalView(card: SecretApproval, names: Names): SystemView {
     title: tp('sa.title'),
     lines: [card.label || tp('sa.no_label'),
       tp('sa.from', { who: names.agent(card.sender), code: card.sender_session_code, when: formatShortDayTime(new Date(card.requested_at)) }),
-      recipientLine],
+      recipientLine,
+      tp('sa.destroyed')],
     choices: [
       { id: 'approve', label: tp('sa.accept'), detail: tp('sa.accept_detail'), path: `${path}/approve`, body: {} },
       { id: 'refuse', label: tp('sa.refuse'), detail: tp('sa.refuse_detail'), path: `${path}/refuse`, body: {} },
