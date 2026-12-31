@@ -423,7 +423,7 @@ func (s *Service) GetUsageLineage(ctx context.Context, ownerUserID int64, sessio
 	for _, r := range raw.Sessions {
 		out.Sessions = append(out.Sessions, domain.UsageLineageSession{
 			ID: r.ID, Code: r.Code, Role: r.Role, Tool: r.Tool, Model: r.Model,
-			BillingTier: r.BillingTier, AccountLabel: r.AccountLabel, StartedAt: r.StartedAt, EndedAt: r.EndedAt,
+			BillingTier: r.BillingTier, AccountLabel: r.AccountLabel, StartedAt: r.StartedAt, EndedAt: r.EndedAt, Relay: r.Relay,
 		})
 	}
 	return out, nil
@@ -447,7 +447,7 @@ func (s *Service) GetUsageSessionMinutes(ctx context.Context, ownerUserID, sessi
 	r := raw.Session
 	out := UsageSessionMinutes{Found: true, Session: domain.UsageLineageSession{
 		ID: r.ID, Code: r.Code, Role: r.Role, Tool: r.Tool, Model: r.Model,
-		BillingTier: r.BillingTier, AccountLabel: r.AccountLabel, StartedAt: r.StartedAt, EndedAt: r.EndedAt,
+		BillingTier: r.BillingTier, AccountLabel: r.AccountLabel, StartedAt: r.StartedAt, EndedAt: r.EndedAt, Relay: r.Relay,
 	}}
 	for _, m := range raw.Minutes {
 		in := domain.UsageMinuteInput{

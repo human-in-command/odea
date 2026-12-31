@@ -15,8 +15,8 @@ func forYouMainQuery() string {
 
 const forYouMainSelectHead = `
 		SELECT section, ord, id1, id2, id3, id4, opt1, i1, i2, i3,
-		       b1, b2, b3, b4, ts1, ts2, ts3, ts4, ts5,
-		       s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14,
+		       b1, b2, b3, b4, ts1, ts2, ts3, ts4, ts5, ts6,
+		       s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15,
 		       j1, j2, arr1, tk1`
 
 const forYouMainGuideRepliedSQL = `
@@ -32,10 +32,10 @@ const forYouMainGuideRepliedSQL = `
 			           WHERE m.kind IN ('message', 'request')
 			       ) AS b1, FALSE AS b2, FALSE AS b3, FALSE AS b4,
 			       NULL::timestamptz AS ts1, NULL::timestamptz AS ts2, NULL::timestamptz AS ts3,
-			       NULL::timestamptz AS ts4, NULL::timestamptz AS ts5,
+			       NULL::timestamptz AS ts4, NULL::timestamptz AS ts5, NULL::timestamptz AS ts6,
 			       NULL::text AS s1, NULL::text AS s2, NULL::text AS s3, NULL::text AS s4,
 			       NULL::text AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8,
-			       NULL::text AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14,
+			       NULL::text AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14, NULL::text AS s15,
 			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, NULL::text AS tk1`
 
 var forYouMainRequestsCTESQL = `
@@ -61,7 +61,7 @@ var forYouMainRequestsCTESQL = `
 			       m.summary, m.options, m.recommended, m.created_at,
 			       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
 			       ps.display_name AS project_name, rc.slot, rc.color,
-			       m.content_key_id, (m.answer_mode = 'each') AS is_each, m.answered_at
+			       m.content_key_id, (m.answer_mode = 'each') AS is_each, m.answered_at, m.expires_at, m.urgency
 			` + forYouQuestionJoinsSQL + `
 			WHERE m.kind = 'request'
 			  AND m.deleted_at IS NULL
@@ -82,12 +82,12 @@ const forYouMainRequestSQL = `
 		       req_src.eta_minutes AS i1, req_src.recommended AS i2, req_src.slot AS i3,
 		       req_src.is_guest AS b1, req_src.machine_hidden AS b2, req_src.is_each AS b3, FALSE AS b4,
 		       req_src.created_at AS ts1, req_src.received_at AS ts2, req_src.started_at AS ts3,
-		       req_src.remind_at AS ts4, req_src.answered_at AS ts5,
+		       req_src.remind_at AS ts4, req_src.answered_at AS ts5, req_src.expires_at AS ts6,
 		       req_src.subject AS s1, req_src.aa_type AS s2, req_src.owner_name AS s3,
 		       req_src.author_name AS s4, req_src.code AS s5, req_src.role AS s6,
 		       req_src.repo AS s7, req_src.content AS s8, req_src.summary AS s9,
 		       req_src.machine AS s10, req_src.stakes AS s11, req_src.project_name AS s12, req_src.color AS s13,
-		       req_src.content_key_id AS s14,
+		       req_src.content_key_id AS s14, req_src.urgency AS s15,
 		       req_src.options AS j1, req_src.confidences AS j2, NULL::text[] AS arr1, req_src.thread_key_id AS tk1
 		FROM for_you_requests AS req_src`
 
@@ -99,11 +99,11 @@ const forYouMainRequestRecipientSQL = `
 		       NULL::integer AS i1, NULL::integer AS i2, NULL::integer AS i3,
 		       FALSE AS b1, FALSE AS b2, FALSE AS b3, FALSE AS b4,
 		       rs.done_at AS ts1, rs.answered_at AS ts2, rs.left_at AS ts3,
-		       NULL::timestamptz AS ts4, NULL::timestamptz AS ts5,
+		       NULL::timestamptz AS ts4, NULL::timestamptz AS ts5, NULL::timestamptz AS ts6,
 		       a.name AS s1, COALESCE(NULLIF(u.display_name, ''), u.login, a.name) AS s2,
 		       a.agent_type AS s3, rs.result AS s4, rs.answer_text AS s5,
 		       NULL::text AS s6, NULL::text AS s7, NULL::text AS s8, NULL::text AS s9,
-		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14,
+		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14, NULL::text AS s15,
 		       rs.answer_options AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, rs.content_key_id AS tk1
 		FROM for_you_requests req_src
 		JOIN request_statuses rs ON rs.message_id = req_src.mid
@@ -119,11 +119,11 @@ const forYouMainEnrollmentSQL = `
 		       enr_src.interval_seconds AS i1, enr_src.polls_count AS i2, NULL::integer AS i3,
 		       enr_src.replace_active AS b1, FALSE AS b2, FALSE AS b3, FALSE AS b4,
 		       enr_src.requested_at AS ts1, enr_src.expires_at AS ts2, enr_src.last_poll_at AS ts3,
-		       enr_src.decided_at AS ts4, enr_src.delivered_at AS ts5,
+		       enr_src.decided_at AS ts4, enr_src.delivered_at AS ts5, NULL::timestamptz AS ts6,
 		       enr_src.device_code_hash AS s1, enr_src.user_code AS s2, enr_src.machine_name AS s3,
 		       enr_src.account AS s4, enr_src.kind AS s5, enr_src.state AS s6,
 		       enr_src.requested_ip AS s7, enr_src.decided_by AS s8, enr_src.decision_note AS s9,
-		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14,
+		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14, NULL::text AS s15,
 		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, NULL::text AS tk1
 		FROM (
 			SELECT id, owner_user_id, device_code_hash, user_code, machine_name,
@@ -145,10 +145,10 @@ const forYouMainHandoffSQL = `
 		       ho_src.session_ended AS b1, ho_src.later_handoff_succeeded AS b2,
 		       ho_src.successor_ended AS b3, ho_src.successor_worked AS b4,
 		       ho_src.requested_at AS ts1, ho_src.abandoned_at AS ts2, ho_src.done_at AS ts3,
-		       ho_src.seen_at AS ts4, NULL::timestamptz AS ts5,
+		       ho_src.seen_at AS ts4, NULL::timestamptz AS ts5, NULL::timestamptz AS ts6,
 		       ho_src.code AS s1, ho_src.state AS s2, ho_src.trigger_kind AS s3, ho_src.reason AS s4,
 		       ho_src.abandon_cause AS s5, ho_src.requester AS s6, ho_src.previous_name AS s7,
-		       ho_src.successor_code AS s8, ho_src.successor_name AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14,
+		       ho_src.successor_code AS s8, ho_src.successor_name AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14, NULL::text AS s15,
 		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, ho_src.content_key_id AS tk1
 		FROM (
 			` + forYouUnseenHandoffsQuery + `
@@ -162,11 +162,11 @@ const forYouMainAlertAndDriftSQL = `
 		       alert_src.base_version AS i1, alert_src.new_version AS i2, NULL::integer AS i3,
 		       alert_src.all_spaces AS b1, FALSE AS b2, FALSE AS b3, FALSE AS b4,
 		       alert_src.created_at AS ts1, NULL::timestamptz AS ts2, NULL::timestamptz AS ts3,
-		       NULL::timestamptz AS ts4, NULL::timestamptz AS ts5,
+		       NULL::timestamptz AS ts4, NULL::timestamptz AS ts5, NULL::timestamptz AS ts6,
 		       alert_src.canonical_key AS s1, alert_src.display_name AS s2, alert_src.kind AS s3,
 		       alert_src.actor_label AS s4, alert_src.reason AS s5,
 		       NULL::text AS s6, NULL::text AS s7, NULL::text AS s8, NULL::text AS s9,
-		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14,
+		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14, NULL::text AS s15,
 		       NULL::jsonb AS j1, NULL::jsonb AS j2, alert_src.spaces AS arr1, NULL::text AS tk1
 		FROM (
 			SELECT a.id, a.repository_id, r.canonical_key, r.display_name,
@@ -187,11 +187,11 @@ const forYouMainAlertAndDriftSQL = `
 		       NULL::integer AS i1, NULL::integer AS i2, NULL::integer AS i3,
 		       drift_src.all_spaces AS b1, FALSE AS b2, FALSE AS b3, FALSE AS b4,
 		       drift_src.detected_at AS ts1, NULL::timestamptz AS ts2, NULL::timestamptz AS ts3,
-		       NULL::timestamptz AS ts4, NULL::timestamptz AS ts5,
+		       NULL::timestamptz AS ts4, NULL::timestamptz AS ts5, NULL::timestamptz AS ts6,
 		       drift_src.canonical_key AS s1, drift_src.display_name AS s2, drift_src.machine_name AS s3,
 		       drift_src.kind AS s4, drift_src.subject AS s5, drift_src.summary AS s6,
 		       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, NULL::text AS s10,
-		       NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14,
+		       NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14, NULL::text AS s15,
 		       NULL::jsonb AS j1, NULL::jsonb AS j2, drift_src.spaces AS arr1, NULL::text AS tk1
 		FROM (
 			SELECT d.id, d.repository_id, r.canonical_key, r.display_name,

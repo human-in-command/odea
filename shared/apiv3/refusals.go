@@ -179,6 +179,7 @@ const (
 	CodeAlreadyDone              RefusalCode = "already_done"
 	CodeAlreadyTaken             RefusalCode = "already_taken"
 	CodeAlreadyWithdrawn         RefusalCode = "already_withdrawn"
+	CodeAlreadyExpired           RefusalCode = "already_expired"
 	CodeAlreadyRemoved           RefusalCode = "already_removed"
 	CodeAlreadyRevoked           RefusalCode = "already_revoked"
 	CodeAlreadyResolved          RefusalCode = "already_resolved"
@@ -203,6 +204,7 @@ const (
 	// CodeSessionWaking answers a gesture aimed at a sleeping session that a
 	// wake-up has already claimed: it is not "already ended", it is coming back.
 	CodeSessionWaking           RefusalCode = "session_waking"
+	CodeSessionNotHibernated    RefusalCode = "session_not_hibernated"
 	CodeForeignSession          RefusalCode = "foreign_session"
 	CodeTerminationAllowed      RefusalCode = "termination_allowed"
 	CodeOtherSession            RefusalCode = "other_session"

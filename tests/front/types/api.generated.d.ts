@@ -3268,6 +3268,9 @@ export interface Apiv3QuestionRecipientAnswer {
   automatic?: boolean;
 }
 
+/** Go: odea/shared/apiv3.QuestionTier */
+export type Apiv3QuestionTier = 'background' | 'blocking' | 'normal' | 'timed';
+
 /** Go: odea/shared/apiv3.QuestionUrgency */
 export type Apiv3QuestionUrgency = 'background' | 'blocking' | 'normal';
 
@@ -4680,6 +4683,7 @@ export interface Apiv3UsageLineageStep {
   ended_at: string | null;
   handoff_cause: Apiv3UsageHandoffCause | null;
   handoff_duration_s: number | null;
+  relay?: number;
 }
 
 /** Go: odea/shared/apiv3.UsageMeasureMedians */
@@ -6902,6 +6906,7 @@ export interface DomainHandoffDetail {
   reason?: string;
   reasoning?: string;
   reasoning_set?: boolean;
+  relay?: number;
   requested_by?: string;
   requester?: string;
   stage?: string;
@@ -7241,6 +7246,7 @@ export interface DomainLiveEvents {
   'deck.filed': DomainLiveDeckFiled;
   'invitation.expired': DomainLiveInvitationExpired;
   'availability.expired': DomainLiveAvailabilityExpired;
+  'question.expired': DomainLiveQuestionExpired;
   'gateway.expired': DomainLiveGatewayExpired;
   'gateway.expiring_soon': DomainLiveGatewayExpiringSoon;
   'secret.entrusted': DomainLiveSecretEntrusted;
@@ -7394,6 +7400,12 @@ export interface DomainLivePermissionWaitChanged {
 export interface DomainLiveProjectColorChanged {
   repo: string;
   slot: number;
+}
+
+/** Go: odea/server/internal/domain.LiveQuestionExpired */
+export interface DomainLiveQuestionExpired {
+  request_id: number;
+  thread_id: number;
 }
 
 /** Go: odea/server/internal/domain.LiveReactionChanged */
@@ -7659,6 +7671,8 @@ export interface DomainQuestionClosedEvent {
 /** Go: odea/server/internal/domain.QuestionExpiredEvent */
 export interface DomainQuestionExpiredEvent {
   request_id?: number;
+  answers?: number;
+  recipients?: DomainFeedbackRecipient[];
 }
 
 /** Go: odea/server/internal/domain.QuestionReminderEvent */
@@ -10098,6 +10112,8 @@ export interface UiForYouHistoryItemJSON {
   confidences?: number[];
   content: string;
   created_at: string;
+  expired_at?: string;
+  expires_at?: string;
   late: string | null;
   message_id: number;
   options: Untyped;
@@ -10109,6 +10125,8 @@ export interface UiForYouHistoryItemJSON {
   summary: string;
   thread_id: number;
   thread_subject: string;
+  tier: Apiv3QuestionTier;
+  urgency: Apiv3QuestionUrgency;
   answer_options?: number[];
   answer_text?: string;
   answered_at?: string;
@@ -10225,6 +10243,8 @@ export interface UiForYouQuestionJSON {
   confidences?: number[];
   content: string;
   created_at: string;
+  expired_at?: string;
+  expires_at?: string;
   late: string | null;
   message_id: number;
   options: Untyped;
@@ -10236,6 +10256,8 @@ export interface UiForYouQuestionJSON {
   summary: string;
   thread_id: number;
   thread_subject: string;
+  tier: Apiv3QuestionTier;
+  urgency: Apiv3QuestionUrgency;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouSecretApprovalJSON */

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,31 +22,35 @@ type ForYouQuestionJSON struct {
 	// stays with the person.
 	AutoDepartsAt *string `json:"auto_departs_at,omitempty"`
 	httpx.ForYouSpaces
-	AuthorAgentType        string           `json:"author_agent_type,omitempty"`
-	AuthorExternal         bool             `json:"author_external,omitempty"`
-	AuthorHandle           string           `json:"author_handle"`
-	AuthorOwnerDisplayName string           `json:"author_owner_display_name,omitempty"`
-	AuthorPublicNameSource string           `json:"author_public_name_source,omitempty"`
-	AuthorRef              string           `json:"author_ref,omitempty"`
-	AuthorRepo             *string          `json:"author_repo"`
-	AuthorSessionCode      *string          `json:"author_session_code"`
-	AuthorSessionRole      *string          `json:"author_session_role"`
-	ColorHex               string           `json:"color_hex,omitempty"`
-	ColorSlot              *int             `json:"color_slot,omitempty"`
-	Confidences            []int            `json:"confidences,omitempty"`
-	Content                string           `json:"content"`
-	CreatedAt              string           `json:"created_at"`
-	Late                   *string          `json:"late"`
-	MessageID              int64            `json:"message_id"`
-	Options                json.RawMessage  `json:"options"`
-	ProjectName            string           `json:"project_name,omitempty"`
-	Recommended            *int             `json:"recommended"`
-	RemindBack             bool             `json:"remind_back,omitempty"`
-	RequestID              int64            `json:"request_id"`
-	Stakes                 apiv3.CardStakes `json:"stakes,omitempty"`
-	Summary                string           `json:"summary"`
-	ThreadID               int64            `json:"thread_id"`
-	ThreadSubject          string           `json:"thread_subject"`
+	AuthorAgentType        string                `json:"author_agent_type,omitempty"`
+	AuthorExternal         bool                  `json:"author_external,omitempty"`
+	AuthorHandle           string                `json:"author_handle"`
+	AuthorOwnerDisplayName string                `json:"author_owner_display_name,omitempty"`
+	AuthorPublicNameSource string                `json:"author_public_name_source,omitempty"`
+	AuthorRef              string                `json:"author_ref,omitempty"`
+	AuthorRepo             *string               `json:"author_repo"`
+	AuthorSessionCode      *string               `json:"author_session_code"`
+	AuthorSessionRole      *string               `json:"author_session_role"`
+	ColorHex               string                `json:"color_hex,omitempty"`
+	ColorSlot              *int                  `json:"color_slot,omitempty"`
+	Confidences            []int                 `json:"confidences,omitempty"`
+	Content                string                `json:"content"`
+	CreatedAt              string                `json:"created_at"`
+	ExpiredAt              *string               `json:"expired_at,omitempty"`
+	ExpiresAt              *string               `json:"expires_at,omitempty"`
+	Late                   *string               `json:"late"`
+	MessageID              int64                 `json:"message_id"`
+	Options                json.RawMessage       `json:"options"`
+	ProjectName            string                `json:"project_name,omitempty"`
+	Recommended            *int                  `json:"recommended"`
+	RemindBack             bool                  `json:"remind_back,omitempty"`
+	RequestID              int64                 `json:"request_id"`
+	Stakes                 apiv3.CardStakes      `json:"stakes,omitempty"`
+	Summary                string                `json:"summary"`
+	ThreadID               int64                 `json:"thread_id"`
+	ThreadSubject          string                `json:"thread_subject"`
+	Tier                   apiv3.QuestionTier    `json:"tier"`
+	Urgency                apiv3.QuestionUrgency `json:"urgency"`
 }
 
 func (q *ForYouQuestionJSON) SpacedThreadID() int64 { return q.ThreadID }
@@ -53,10 +58,22 @@ func (q *ForYouQuestionJSON) SpacedThreadID() int64 { return q.ThreadID }
 // forYouQuestions lists the pending requests as For You questions.
 func forYouQuestions(pending []uiports.UIPendingRequest, now time.Time) []ForYouQuestionJSON {
 	out := make([]ForYouQuestionJSON, 0, len(pending))
-	for _, q := range pending {
+	ordered := slices.Clone(pending)
+	slices.SortStableFunc(ordered, func(left, right uiports.UIPendingRequest) int {
+		return domain.CompareForYouQuestions(forYouRankOf(left, now), forYouRankOf(right, now))
+	})
+	for _, q := range ordered {
 		out = append(out, ForYouQuestionOf(q, now))
 	}
 	return out
+}
+
+func forYouRankOf(q uiports.UIPendingRequest, now time.Time) domain.ForYouRank {
+	return domain.ForYouRank{
+		Urgency:    q.Urgency,
+		ExpiresAt:  q.ExpiresAt,
+		RemindBack: domain.ReminderRankAt(q.RemindAt, now) == domain.ReminderRankTop,
+	}
 }
 
 func ForYouQuestionOf(q uiports.UIPendingRequest, now time.Time) ForYouQuestionJSON {
@@ -78,7 +95,7 @@ func ForYouQuestionOf(q uiports.UIPendingRequest, now time.Time) ForYouQuestionJ
 		MessageID:         q.MessageID,
 		Options:           opts,
 		Recommended:       q.Recommended,
-		RemindBack:        domain.ReminderRankAt(q.RemindAt, now) == domain.ReminderRankTop,
+		RemindBack:        forYouRankOf(q, now).RemindBack,
 		RequestID:         q.MessageID,
 		Summary:           q.Summary,
 		ThreadID:          q.ThreadID,
@@ -91,6 +108,8 @@ func ForYouQuestionOf(q uiports.UIPendingRequest, now time.Time) ForYouQuestionJ
 		}
 		out.ColorSlot, out.ColorHex = &slot, q.ColorHex
 	}
+	out.Urgency, out.Tier = q.Urgency, forYouRankOf(q, now).Tier()
+	out.ExpiresAt, out.ExpiredAt = httpx.OptionalTimeJSON(q.ExpiresAt), httpx.OptionalTimeJSON(q.ExpiredAt)
 	out.Confidences = q.Confidences
 	out.ProjectName = q.ProjectName
 	if s := apiv3.CardStakes(q.Stakes); s.Valid() {

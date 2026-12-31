@@ -22,6 +22,8 @@ import {
   originLabel,
   sessionPrimaryTitle,
   hasSessionDetail,
+  lineageSharedCode,
+  lineageStepRef,
 } from './usage-explore-pure.ts';
 import {
   EXPLORE_SESSIONS_PAGE_SIZE,
@@ -66,8 +68,9 @@ function renderSessionModelBadge(s: UiUsageSessionItem): HTMLElement | null {
 
 function renderLineageBlock(steps: Apiv3UsageLineageStep[]): HTMLElement | null {
   if (!Array.isArray(steps) || steps.length === 0) return null;
+  const code = lineageSharedCode(steps);
   return h('div', { class: 'ue-lineage', dataset: { ueLineage: '1' } },
-    h('h3', { class: 'ue-detail-title', text: tr('usage_explore.lineage_title') }),
+    h('h3', { class: 'ue-detail-title', text: [tr('usage_explore.lineage_title'), code ? `#${code}` : ''].filter(Boolean).join(' · ') }),
     h('ol', { class: 'ue-lineage-list' },
       steps.map((step) => {
         const who = (step.role || '').trim() || toolDisplayName(step.tool) || `#${step.session_id}`;
@@ -75,7 +78,7 @@ function renderLineageBlock(steps: Apiv3UsageLineageStep[]): HTMLElement | null 
         const dur = step.handoff_duration_s != null ? formatPauseSeconds(step.handoff_duration_s) : '';
         const started = step.started_at ? formatShortDayTime(new Date(step.started_at)) : '';
         const metaParts = [
-          step.code ? `#${step.code}` : `#${step.session_id}`,
+          lineageStepRef(step, steps),
           toolDisplayName(step.tool),
           step.billing_tier ? originLabel(step.billing_tier) : '',
           step.account_label || '',

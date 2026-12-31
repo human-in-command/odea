@@ -94,6 +94,7 @@ func liveEventSamples() map[string]LiveEvent {
 		"launch.silent":                 LiveLaunchSilent{ThreadID: 1, ActionID: 2},
 		"deck.filed":                    LiveDeckFiled{ThreadID: 1},
 		"invitation.expired":            LiveInvitationExpired{ThreadID: 1, InvitationID: 2},
+		"question.expired":              LiveQuestionExpired{ThreadID: 1, RequestID: 2},
 		"availability.expired":          LiveAvailabilityExpired{ThreadID: 1, AvailabilityID: 2},
 		"gateway.expired":               LiveGatewayExpired{ThreadID: 1, GatewayID: 2, MessageID: 3, State: "expired"},
 		"gateway.expiring_soon":         LiveGatewayExpiringSoon{ThreadID: 1, GatewayID: 2, MessageID: 3},

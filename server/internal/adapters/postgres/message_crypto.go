@@ -431,7 +431,8 @@ func (c contentCrypto) markMessageAnswered(
 func (c contentCrypto) markMessageWithdrawn(
 	ctx context.Context,
 	querier Querier,
-	messageID, byAgentID int64,
+	messageID int64,
+	byAgentID *int64,
 	reason string,
 	now time.Time,
 ) (bool, error) {

@@ -2,69 +2,66 @@ import type { Reply } from '../../../tests/front/types/api.generated.js';
 import type { ReadOptions } from '../core/core-pure.ts';
 import type { MenuItemSpec } from '../core/menu-pure.ts';
 import type { StripResult, TerminateLine } from './session-actions-core.ts';
-import type { SessionRow, ViewContext, StripElement, SilentOnes } from './sessions-shared.ts';
-import type { SessionLine } from './session-row-pure.ts';
+import type { SessionActionContext } from './session-actions-pure.ts';
+import type { BoardContext, SessionRow, StripElement, SilentOnes } from './sessions-shared.ts';
+import type { BoardOrder, BoardSort, BoardView } from './sessions-board-pure.ts';
+import type { BoardGestures } from './sessions-board.ts';
+import type { DetailGestures } from './sessions-detail.ts';
+import type { EndedContext } from './sessions-tables.ts';
 
 import { unreadSentence } from '../core/unread-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.ts';
+import { tp } from '../i18n/i18n-pure.ts';
 import { $, api, afterAction, appendAll, modelLabel, clear, errorBox, h, navigate, doSessionName,
   toolName } from '../core/core.ts';
-import { choiceChips, createFilterBar } from '../core/filter-bar.ts';
-import { applyFilters, hasFilters, pruneFilters, withValues } from '../core/filter-bar-pure.ts';
-import { baseModel } from '../participants/model-pure.ts';
+import { choiceChips } from '../core/filter-bar.ts';
 import { threadAAddStrip, handoffNoteStrip, handoffStrip, batchHandoffStrip, renameStrip, terminateStrip,
   endEffect, sessionItems, readSessions, readScreenSessions, menuIsOpen, forgetSessions, openThreadWith,
-  welcomeStrip } from './session-actions.ts';
-import { noHandoffCause, handoffBatch } from './handoff-pure.ts';
+  welcomeStrip, doOpenMenu } from './session-actions.ts';
+import { noHandoffCause } from './handoff-pure.ts';
 import { counter as autoCounter } from './auto-handoff-pure.ts';
 import { isHibernatedSession, splitSessionTabs } from './warm-hibernate-pure.ts';
 import { sessionsSilent } from '../for-you/for-you.ts';
 import { openNewThread } from '../participants/participants.ts';
 import { missedTick } from '../core/core-pure.ts';
-import { knownStates, readActivity, workingOnes } from '../activity/activity.ts';
-import { withFold, repoSlots, repoColors, searchSessions, filedCounts, countMachines,
-  selectionEffect, sessionDims, machineFilter, machineFromPath, writtenFolds, readFolds,
-  arrangeSessions, openSummary, sortSessions } from './sessions-pure.ts';
-import { endLabel, setSessionPalette, setTints } from './sessions-shared.ts';
-import { createSessionCards } from './sessions-cards.ts';
-import { createSessionTables } from './sessions-tables.ts';
+import { repoSlots, repoColors, searchSessions, machineFromPath } from './sessions-pure.ts';
+import { BOARD_SORTS, boardColumns, boardRows, boardSessions, columnOf, orderBoard, parseSort,
+  parseView } from './sessions-board-pure.ts';
+import { board, columnLabel, counts, createTip, glyph } from './sessions-board.ts';
+import { selectionPanel, sessionPanel, summaryPanel } from './sessions-detail.ts';
+import { terminatedTable } from './sessions-tables.ts';
+import { setSessionPalette, setTints } from './sessions-shared.ts';
 
 export type SessionsReply = Reply<'GET /api/v3/ui/sessions'>;
 export type OverviewReply = Reply<'GET /api/v3/ui/overview'>;
 const isTerminateLine = (r: unknown): r is TerminateLine => !!r && typeof r === 'object' && 'session_id' in r;
 export type ScreenRead = { at: number, data: SessionsReply, parId: Map<number, SessionRow> };
 
-// Filter bar keeps its DOM node across rereads so typed input survives.
-export type Zones = { bar: ReturnType<typeof createFilterBar<SessionLine>>, head: HTMLElement, sort: HTMLElement, alert: HTMLElement, body: HTMLElement, dock: HTMLElement, page: HTMLElement };
+export type Zones = { page: HTMLElement, search: HTMLInputElement, tools: HTMLElement, states: HTMLElement,
+  alert: HTMLElement, body: HTMLElement, side: HTMLElement, strip: HTMLElement, content: HTMLElement };
 
-const SORTS = [['activite', 'ss.sort_activity'], ['contexte', 'ss.sort_ctx'], ['tokens', 'ss.sort_tokens'], ['cost', 'ss.sort_cost']];
-const VIEWS = [['colonnes', 'ss.view_cols'], ['liste', 'ss.view_list']];
-const STATES = [['', 'ss.all'], ['travail', 'ss.col_work'], ['veille', 'ss.col_idle'], ['nettoyer', 'ss.col_end']];
-const FOLDS_STORE = 'odea.sessions.plies';
 const SORT_STORE = 'odea.sessions.tri';
 const VIEW_STORE = 'odea.sessions.vue';
-const columnMax = () => (window.matchMedia('(max-width: 640px)').matches ? 5 : 8);
-
-let tab = 'ouvertes';
+const SORT_LABELS: Record<BoardSort, string> = { activity: 'ss.sort_activity', context: 'ss.sort_ctx', cost: 'ss.sort_cost' };
 const ENDED_PAGE = 50;
+
+let ended = false;
 let endedPage = 1;
-let openView = readStore(VIEW_STORE) === 'liste' ? 'liste' : 'colonnes';
-const SORT_MODES = new Set(SORTS.map(([id]) => id));
-const storedSort = readStore(SORT_STORE);
-let sortBy = storedSort !== null && SORT_MODES.has(storedSort) ? storedSort : 'activite';
-let filters: Record<string, string[]> = {};
+let view: BoardView = parseView(readStore(VIEW_STORE));
+let sortBy: BoardSort = parseSort(readStore(SORT_STORE));
 let search = '';
-let oneColumn = '';
+let stateShown = '';
+let focused: number | null = null;
+let order: BoardOrder | null = null;
 let pathMachine: string | null = null;
-let manyMachines = false;
+let scrollToRow = false;
 const selected: Set<number> = new Set();
-const expanded: Set<string> = new Set();
 const requested: Set<number> = new Set();
+const sleepWhenSelected: Map<number, boolean> = new Map();
 let stripEl: StripElement | null = null;
 let last: ScreenRead | null = null;
 let setView: OverviewReply | null = null;
 let silentOnes: SilentOnes | null = null;
-let folded: Set<string> = readFolds(readStore(FOLDS_STORE));
+let zones: Zones | null = null;
 
 function readStore(key: string): string | null { try { return localStorage.getItem(key); } catch (e) { return null; } }
 function writeStore(key: string, v: string) {
@@ -73,22 +70,29 @@ function writeStore(key: string, v: string) {
 
 try { window.matchMedia('(max-width: 640px)').addEventListener('change', () => render()); } catch (e) {}
 
-function view(): HTMLElement | null { return $('#view-sessions'); }
+function host(): HTMLElement | null { return $('#view-sessions'); }
 addEventListener('odea:context-filter', async () => {
-  if (!last || !view()) return;
+  if (!last || !host()) return;
+  order = null;
+  focused = null;
   await loadSessions(true);
-  const dimsTyped = dims();
-  const kept = pruneFilters(last.data.sessions || [], dimsTyped, filters);
-  if (kept !== filters) { filters = kept; render(); }
+});
+
+addEventListener('keydown', (ev: KeyboardEvent) => {
+  if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey || !zones || !location.pathname.startsWith('/sessions')) return;
+  const at = ev.target as HTMLElement | null;
+  if (at && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) return;
+  ev.preventDefault();
+  zones.search.focus();
 });
 
 // full=false skips redraw while a menu is open during background 20s heartbeats.
 export async function loadSessions(full: boolean, opts?: ReadOptions) {
-  const el = view();
+  const el = host();
   if (!el) return;
   if (!full && menuIsOpen()) return;
   const [rs, ov] = await Promise.allSettled([readScreenSessions(opts),
-    api('GET', '/api/v3/ui/overview?window_h=3', undefined, opts), readActivity(opts)]);
+    api('GET', '/api/v3/ui/overview?window_h=3', undefined, opts)]);
   if (ov.status === 'fulfilled') {
     setView = ov.value;
     setSessionPalette(
@@ -101,7 +105,7 @@ export async function loadSessions(full: boolean, opts?: ReadOptions) {
   else {
     const e = rs.reason;
     if (e && e.status === 401) return;
-    if (!last && !missedTick(e)) { clear(el).appendChild(errorBox(e)); return; }
+    if (!last && !missedTick(e)) { clear(el).appendChild(errorBox(e)); zones = null; return; }
     r = (last as ScreenRead);
   }
   last = r;
@@ -122,22 +126,35 @@ let linkedShown = '';
 function showLinkedSession() {
   const m = /^#s(\d+)$/.exec(location.hash);
   if (!m) { linkedShown = ''; return; }
-  let line = $(`[data-id="${m[1]}"]`, view() || undefined);
-  if (!line) {
-    const s = last && last.parId.get(Number(m[1]));
-    if (!s || linkedShown === m[0]) return;
-    tab = isHibernatedSession(s) ? 'hibernees' : s.ended_at ? 'terminees' : 'ouvertes';
-    for (const id of ['nettoyer', 'veille']) expanded.add(id);
-    eraseFilters();
-    line = $(`[data-id="${m[1]}"]`, view() || undefined);
-    if (!line) return;
+  const s = last && last.parId.get(Number(m[1]));
+  if (!s) return;
+  const first = linkedShown !== m[0];
+  if (first) {
+    linkedShown = m[0];
+    ended = !!s.ended_at && !isHibernatedSession(s);
+    focused = ended ? null : s.id;
+    search = '';
+    stateShown = '';
+    render();
   }
+  const line = $(`[data-id="${m[1]}"]`, host() || undefined);
+  if (!line) return;
   line.classList.add('ss-linked');
-  if (linkedShown === m[0]) return;
-  linkedShown = m[0];
-  const group = line.closest('details');
-  if (group) group.open = true;
-  line.scrollIntoView({ block: 'center' });
+  if (first) line.scrollIntoView({ block: 'center' });
+}
+
+// Every check redraws at once, so the first draw of a selected row holds what was checked.
+function noteSelection(parId: Map<number, SessionRow>) {
+  for (const id of [...sleepWhenSelected.keys()]) if (!selected.has(id)) sleepWhenSelected.delete(id);
+  for (const id of selected) {
+    if (!sleepWhenSelected.has(id)) sleepWhenSelected.set(id, isHibernatedSession(parId.get(id)));
+  }
+}
+
+function endStrip(lines: SessionRow[]) {
+  const asleep = new Set(lines.filter((s) => sleepWhenSelected.get(s.id) ?? isHibernatedSession(s))
+    .map((s) => s.id));
+  openStrip(terminateStrip(lines, { fermer: closeStrip, apres: afterEnd, asleep }));
 }
 
 function checkable(s: SessionRow): boolean {
@@ -147,98 +164,182 @@ function checkable(s: SessionRow): boolean {
 
 function endRequested(s: SessionRow): boolean { return !!s.requested_end || requested.has(s.id); }
 
-function dims() {
-  const dimensions = sessionDims(tab === 'terminees', { tool: toolName, model: modelLabel, baseModel: (m: string | null) => baseModel(m || ''), end: endLabel }, Date.now());
-  return tab === 'hibernees' ? dimensions.filter((d) => d.key !== 'context' && d.key !== 'end') : dimensions;
-}
+const boardCtx: BoardContext = {
+  selected,
+  checkable,
+  endRequested,
+  render,
+  getSetView: () => setView,
+};
+
+const endedCtx: EndedContext = {
+  narrowed: () => !!search.trim(),
+  nothing: (text: string) => h('div', { class: 'ss-nothing', text }),
+  endedPageSize: ENDED_PAGE,
+  getEndedPage: () => endedPage,
+  onMoreEnded: () => { endedPage += 1; render(); },
+  actionsList,
+};
 
 function followPath() {
   const now = machineFromPath(location.pathname);
   if (now === pathMachine) return;
-  filters = withValues(filters, 'machine', machineFilter(filters.machine, pathMachine, now));
   pathMachine = now;
+  view = now ? 'machine' : parseView(readStore(VIEW_STORE));
+  scrollToRow = !!now;
+  order = null;
 }
 
-function pruneTabFilters(rows: SessionRow[]) {
-  const dimsTyped = dims();
-  filters = pruneFilters(rows, dimsTyped, filters);
-  const valid = new Set(dimsTyped.map((dimension) => dimension.key));
-  for (const key of Object.keys(filters)) if (!valid.has(key)) filters = withValues(filters, key, []);
-}
-
-function choose(next: Record<string, string[]>) {
-  filters = next;
-  endedPage = 1;
-  if (pathMachine && String(filters.machine || '') !== pathMachine) {
+function chooseView(next: BoardView) {
+  view = next;
+  order = null;
+  writeStore(VIEW_STORE, next);
+  if (pathMachine) {
     pathMachine = null;
     navigate(`/sessions${location.hash}`, true);
   }
   render();
 }
 
-function eraseFilters() {
-  search = '';
-  oneColumn = '';
-  choose({});
+function chooseSort(next: BoardSort) {
+  sortBy = next;
+  order = null;
+  writeStore(SORT_STORE, next);
+  render();
 }
 
-function narrowed(): boolean {
-  return hasFilters(filters) || !!search.trim() || (tab === 'ouvertes' && !!oneColumn);
+const matching = (lines: SessionRow[]): SessionRow[] =>
+  searchSessions(lines, search, (s) => [toolName(s.tool || s.agent_type), modelLabel(s.model)]);
+
+function focusSession(id: number | null) {
+  focused = id;
+  render();
 }
 
-function nothing(text: string): HTMLElement { return h('div', { class: 'ss-nothing', text }); }
+function onSearchKey(ev: KeyboardEvent) {
+  if (ev.key === 'Escape' && search) { ev.preventDefault(); typeSearch(''); }
+  if (ev.key !== 'Enter' || ended || !last) return;
+  const found = matching(boardSessions(last.data.sessions));
+  if (found.length === 1) focusSession(found[0].id);
+}
 
-const viewCtx: ViewContext = {
-  selected,
-  expanded,
-  checkable,
-  endRequested,
-  columnMax,
-  narrowed,
-  nothing,
-  endedPageSize: ENDED_PAGE,
-  getOneColumn: () => oneColumn,
-  getManyMachines: () => manyMachines,
-  getSortBy: () => sortBy,
-  getSetView: () => setView,
-  getSilentOnes: () => (silentOnes as SilentOnes),
-  getStripEl: () => stripEl,
-  getFolded: () => folded,
-  getEndedPage: () => endedPage,
-  onToggleFold: (key, open) => {
-    folded = withFold(folded, key, open);
-    writeStore(FOLDS_STORE, writtenFolds(folded));
-  },
-  onMoreEnded: () => { endedPage += 1; render(); },
-  render,
-  actionsList,
-  openStrip,
-  closeStrip,
-  reread,
-  afterEnd,
+function typeSearch(text: string) {
+  search = text;
+  endedPage = 1;
+  if (zones && zones.search.value !== text) zones.search.value = text;
+  render();
+}
+
+const boardGestures: BoardGestures = {
+  focus: (id) => focusSession(id),
+  thread: (s) => openThreadWith(s),
+  end: (s) => endStrip([s]),
 };
 
-const cards = createSessionCards(viewCtx);
-const tables = createSessionTables(viewCtx);
+function itemGestures(s: SessionRow): SessionActionContext {
+  return {
+    openThread: () => openThreadWith(s),
+    addToThread: () => openStrip(threadAAddStrip(s, { fermer: closeStrip, apres: reread })),
+    relayer: () => openStrip(handoffStrip(s, { fermer: closeStrip, apres: reread })),
+    passation: s.handoff ? () => openStrip(handoffNoteStrip(s, { fermer: closeStrip })) : null,
+    bienvenue: () => openStrip(welcomeStrip(s, { fermer: closeStrip })),
+    apres: reread,
+    renommer: s.code ? () => openStrip(renameStrip(s, { fermer: closeStrip, apres: reread })) : null,
+    terminer: () => endStrip([s]),
+  };
+}
 
-let zones: Zones | null = null;
+const detailGestures: DetailGestures = {
+  close: () => { selected.clear(); focusSession(null); },
+  deselect: () => { selected.clear(); render(); },
+  relayBatch: (lines) => openStrip(batchHandoffStrip(lines, { fermer: closeStrip, apres: afterHandoff })),
+  end: (lines) => endStrip(lines),
+  items: itemGestures,
+};
+
+let tip: ReturnType<typeof createTip> | null = null;
 
 function mountPage(): Zones {
   const zone = (cls: string) => h('div', { class: cls });
-  const bar = createFilterBar<SessionLine>({ onChange: choose, onFind: (q: string) => { search = q; endedPage = 1; render(); }, onClear: eraseFilters });
   if (!silentOnes) silentOnes = sessionsSilent();
-  const head = zone('ss-top');
-  const sort = zone('ss-sort');
+  const input: HTMLInputElement = h('input', { type: 'search', class: 'sb-search', dataset: { fb: 'search' },
+    placeholder: tp('sb.search'), 'aria-label': tp('sb.search'), value: search });
+  input.addEventListener('input', () => typeSearch(input.value));
+  input.addEventListener('keydown', onSearchKey);
+  const tools = zone('sb-tools');
+  const states = zone('sb-states');
   const alert = zone('ss-off');
-  const body = zone('ss-body');
-  const dock = zone('');
-  const page = h('div', { class: 'ss-page' }, head, silentOnes.panel, bar.el, sort, alert, body, dock);
-  zones = { bar, head, sort, alert, body, dock, page };
+  const body = zone('sb-body');
+  const strip = zone('sb-strip');
+  const content = zone('sb-content');
+  const side = h('aside', { class: 'sb-side' }, strip, content);
+  tip = createTip(boardCtx, (id) => last?.parId.get(id));
+  tip.watch(body);
+  const page = h('div', { class: 'sb-page' },
+    h('div', { class: 'sb-top' }, h('h1', { text: tp('nav.sessions') }),
+      h('label', { class: 'sb-search-box' }, input, h('kbd', { 'aria-hidden': 'true', text: '/' })), tools),
+    silentOnes.panel, states, alert, h('div', { class: 'sb-main' }, body, side), tip.el);
+  zones = { page, search: input, tools, states, alert, body, side, strip, content };
   return zones;
 }
 
+// On a phone the sort and the silent ones share one small button, so no row is added.
+function moreButton(): HTMLElement {
+  const sorts: MenuItemSpec[] = ended ? [] : BOARD_SORTS.map((id) => ({
+    label: `${id === sortBy ? '✓ ' : ''}${tp(SORT_LABELS[id])}`,
+    role: 'menuitemradio', checked: id === sortBy, action: () => chooseSort(id) }));
+  const silent = { label: tp('pt.silent_btn'), action: () => (silentOnes as SilentOnes).button.click() };
+  const button: HTMLButtonElement = h('button', { class: 'btn small sb-more', type: 'button', dataset: { fb: 'more' },
+    'aria-haspopup': 'menu', 'aria-label': tp('sb.more_aria'), title: tp('sb.more_aria'), text: '⋯' });
+  button.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    void doOpenMenu(button, () => Promise.resolve({ title: tp('sb.more_aria'),
+      items: sorts.length ? [...sorts, '-' as const, silent] : [silent] }));
+  });
+  return button;
+}
+
+function drawTools(z: Zones) {
+  const small = phone();
+  appendAll(clear(z.tools), [
+    choiceChips([['project', tp('sb.by_project')], ['machine', tp('sb.by_machine')]], view,
+      (v: string) => chooseView(parseView(v)), tp('sb.view_aria')),
+    ended || small ? null : choiceChips(BOARD_SORTS.map((id): [string, string] => [id, tp(SORT_LABELS[id])]), sortBy,
+      (id: string) => chooseSort(parseSort(id)), tp('ss.sort_aria')),
+    small ? null : h('span', { class: 'pt-fill' }),
+    small ? null : (silentOnes as SilentOnes).button,
+    h('button', { class: `btn small sb-ended${ended ? ' on' : ''}`, type: 'button', dataset: { fb: 'ended' },
+      'aria-pressed': ended ? 'true' : 'false', text: tp(small ? 'sb.ended_short' : 'sb.ended'),
+      onclick: () => { ended = !ended; endedPage = 1; focused = null; selected.clear(); render(); } }),
+    small ? moreButton() : null,
+    h('button', {
+      class: 'btn primary small nf-button ss-nf-btn', type: 'button',
+      text: tp(small ? 'sb.new_thread_short' : 'ss.new_thread_btn'), title: tp('ss.new_thread_tip'),
+      onclick: () => openNewThread({ initialMachine: pathMachine || '' }),
+    }),
+  ]);
+}
+
+function shortLabel(column: string): string {
+  if (!phone()) return columnLabel(column);
+  const short: Record<string, string> = { busy: 'sb.col_busy_short', listening: 'sb.col_listening_short',
+    hibernated: 'sb.col_hibernated_short' };
+  return short[column] ? tp(short[column]) : columnLabel(column);
+}
+
+function drawStates(z: Zones, sessions: SessionRow[], columns: string[]) {
+  const chip = (id: string, label: string, n: number) => h('button', { class: `fb-chip${stateShown === id ? ' on' : ''}`,
+    type: 'button', dataset: { fb: `state:${id}` }, 'aria-pressed': stateShown === id ? 'true' : 'false',
+    onclick: () => { stateShown = id; render(); } }, id ? glyph(id) : null, label, h('span', { class: 'fb-n', text: String(n) }));
+  appendAll(clear(z.states), ended ? [] : [
+    h('div', { class: 'fb-seg', role: 'group', 'aria-label': tp('sb.states_aria') },
+      chip('', tp('sb.all'), sessions.length),
+      counts(sessions, columns).map(({ column, n }) => chip(column, shortLabel(column), n))),
+  ]);
+}
+
 function render() {
-  const el = view();
+  const el = host();
   if (!el || !last) return;
   const z = zones || mountPage();
   if (!z.page.isConnected) clear(el).appendChild(z.page);
@@ -247,93 +348,65 @@ function render() {
   followPath();
   const everyOne = last.data.sessions || [];
   setTints(last.data.takeovers, last.data.shades);
-  const { open: openOnes, hibernated: hibernatedOnes, ended: endedOnes } = splitSessionTabs(everyOne);
-  const inTerminated = tab === 'terminees';
-  const inHibernated = tab === 'hibernees';
-  const inOpen = !inTerminated && !inHibernated;
-  const inTab = inHibernated ? hibernatedOnes : inTerminated ? endedOnes : openOnes;
-  manyMachines = countMachines(openOnes).length > 1;
-  const now = Date.now();
-  const file = (l: SessionRow[]) => arrangeSessions(l, now, workingOnes(), knownStates());
-  const only = (l: SessionRow[]) => {
-    if (!inOpen || !oneColumn) return l;
-    const ids = new Set(file(l)[(oneColumn as 'nettoyer' | 'travail' | 'veille')].map((x) => ('s' in x ? x.s : x).id));
-    return l.filter((s) => ids.has(s.id));
-  };
-  const found = searchSessions(inTab, search);
-  // applyFilters returns the same row objects typed as object[].
-  const filtered: SessionRow[] = (applyFilters(found, dims(), filters) as SessionRow[]);
-  const lines = !inOpen
-    ? filtered.sort((a, b) => Date.parse(String(b.ended_at || b.last_seen_at || 0)) - Date.parse(String(a.ended_at || a.last_seen_at || 0)))
-    : only(sortSessions(filtered, sortBy));
+  noteSelection(last.parId);
+  const open = boardSessions(everyOne);
+  const columns = boardColumns(open);
+  if (stateShown && !columns.includes(stateShown)) stateShown = '';
+  if (focused != null && !open.some((s) => s.id === focused)) focused = null;
+  drawTools(z);
+  drawStates(z, open, columns);
 
-  appendAll(clear(z.head), [
-    h('div', { class: 'ss-title' }, h('h1', { text: tp('nav.sessions') }), h('span', { class: 'pt-fill' }),
-      h('button', {
-        class: 'btn primary small nf-button ss-nf-btn', type: 'button',
-        text: tp('ss.new_thread_btn'),
-        title: tp('ss.new_thread_tip'),
-        onclick: () => openNewThread({ initialMachine: (filters.machine || []).length === 1 ? filters.machine[0] : '' }),
-      })),
-    h('div', { class: 'ss-controls' }, choiceChips([
-      ['ouvertes', tp('ss.tab_open'), String(openOnes.length)],
-      ['hibernees', tp('wh.tab'), String(hibernatedOnes.length)],
-      ['terminees', tp('ss.tab_ended'), String(endedOnes.length)],
-    ], tab, (v: string) => {
-      const groups = splitSessionTabs((last && last.data.sessions) || []);
-      tab = v; endedPage = 1;
-      pruneTabFilters(v === 'hibernees' ? groups.hibernated : v === 'terminees' ? groups.ended : groups.open);
-      render();
-    }, tp('ss.tab_aria')),
-    ...(inOpen ? [h('div', { class: 'ss-layout' },
-      choiceChips(SORTS.map(([id, k]) => [id, tp(k)]), sortBy, (id: string) => { sortBy = id; writeStore(SORT_STORE, id); render(); }, tp('ss.sort_aria')),
-      choiceChips(VIEWS.map(([id, k]) => [id, tp(k)]), openView, (v: string) => { openView = v; if (v === 'colonnes') oneColumn = ''; writeStore(VIEW_STORE, v); render(); }, tp('ss.view_aria')))] : [])),
-  ]);
-
-  const counts: Record<string, number> | null = inOpen ? filedCounts(file(filtered)) : null;
-  z.bar.update({
-    find: search,
-    // State chips duplicate the three columns, so show them only in list view.
-    lead: counts && openView === 'liste' ? choiceChips(STATES.map(([id, k]) => [id, tp(k), String(counts[id])]), oneColumn,
-      (id: string) => { oneColumn = id; render(); }, tp('ss.states_aria')) : null,
-    dims: dims(), every: inTab, rows: only(found), state: filters,
-    narrowed: !!search.trim() || (inOpen && !!oneColumn),
-  });
-
-  drawSort(z, lines, !inOpen);
+  const auto = last.data.auto_handoff ? autoCounter(last.data.auto_handoff.today) : null;
   const unread = unreadSentence(last.data.unread);
-  appendAll(clear(z.alert), [...(last.data.active === false ? [tp('ss.actions_off')] : []), ...(unread ? [unread] : [])].map((text) => h('div', { text })));
-  appendAll(clear(z.body), [
-    inHibernated ? tables.hibernatedTable(lines)
-      : inTerminated ? tables.terminatedTable(lines)
-        : !lines.length ? nothing(tp(narrowed() ? 'ss.empty_open_filtered' : 'ss.empty_open'))
-          : openView === 'colonnes' ? cards.columns(file(lines)) : tables.openList(lines),
-  ]);
-  const sb = selectionBar();
-  const hasDock = !!(stripEl || sb);
-  z.page.classList.toggle('with-dock', hasDock);
-  const existingDock = z.dock.firstElementChild;
-  if (stripEl && existingDock && existingDock.contains(stripEl)) {
-    const oldSelection = existingDock.querySelector('.ss-selbar');
-    if (oldSelection) oldSelection.remove();
-    if (sb) existingDock.appendChild(sb);
+  appendAll(clear(z.alert), [auto, last.data.active === false ? tp('ss.actions_off') : null, unread]
+    .map((text) => (text ? h('div', { class: text === auto ? 'sb-auto' : null, text }) : null)));
+
+  if (ended) {
+    const lines = matching(splitSessionTabs(everyOne).ended)
+      .sort((a, b) => Date.parse(String(b.ended_at || 0)) - Date.parse(String(a.ended_at || 0)));
+    appendAll(clear(z.body), [terminatedTable(endedCtx, lines)]);
   } else {
-    const nextDock = hasDock ? h('div', { class: 'ss-dock' }, stripEl, sb) : null;
-    appendAll(clear(z.dock), [nextDock]);
+    order = orderBoard(order, open, view, sortBy);
+    const phoneState = phone() ? stateShown : '';
+    const shown = matching(open).filter((s) => !phoneState || columnOf(s) === phoneState);
+    const searching = !!search.trim();
+    const rows = boardRows(order, shown, view).filter((row) => !phoneState || row.sessions.length);
+    appendAll(clear(z.body), [
+      !open.length ? endedCtx.nothing(tp('ss.empty_open'))
+        : !shown.length ? endedCtx.nothing(tp('sb.found_none'))
+          : board(boardCtx, { rows, columns, sessions: shown, view, sort: sortBy, focused, searching,
+            linkedRow: pathMachine }, boardGestures),
+    ]);
+    if (scrollToRow) {
+      const row = $('.sb-row.is-linked', z.body);
+      if (row) { row.scrollIntoView({ block: 'center' }); scrollToRow = false; }
+    }
   }
+  drawSide(z, open, columns);
   if (focus && !z.page.contains(document.activeElement)) {
     ([...z.page.querySelectorAll('[data-fb]')] as HTMLElement[]).find((n) => n.dataset.fb === focus)?.focus({ preventScroll: true });
   }
 }
 
-function drawSort(z: Zones, lines: SessionRow[], inTerminated: boolean) {
-  const top = inTerminated ? null : openSummary(lines).plusHaut;
-  const auto = !inTerminated && last && last.data.auto_handoff ? autoCounter(last.data.auto_handoff.today) : null;
-  appendAll(clear(z.sort), [
-    h('p', { class: `ss-count${narrowed() ? ' is-narrowed' : ''}` }, h('b', { text: tn('ss.n_sessions', lines.length) }),
-      top ? h('span', { text: tp('ss.highest_ctx', { n: top.pourcentage, nom: top.nom }) }) : null,
-      auto ? h('span', { text: auto }) : null),
-  ]);
+// The strip node stays put across rereads so what is typed in it survives.
+function drawSide(z: Zones, open: SessionRow[], columns: string[]) {
+  const parId = (last as ScreenRead).parId;
+  const chosen = [...selected].flatMap((id) => {
+    const s = parId.get(id);
+    return s ? [s] : [];
+  });
+  if (!stripEl) clear(z.strip);
+  else if (z.strip.firstElementChild !== stripEl) clear(z.strip).appendChild(stripEl);
+  const single = chosen.length === 1 && !phone() ? chosen[0] : null;
+  const one = single || (chosen.length || focused == null ? null : parId.get(focused) || null);
+  const panel = stripEl || ended ? null
+    : one ? sessionPanel(boardCtx, one, detailGestures)
+      : chosen.length ? selectionPanel(chosen, !!stripEl, detailGestures)
+        : summaryPanel(open, columns, view);
+  appendAll(clear(z.content), [panel]);
+  z.side.hidden = !panel && !stripEl;
+  z.side.classList.toggle('is-open', !!(stripEl || one || chosen.length));
+  z.side.classList.toggle('is-detail', !!(one && !stripEl));
 }
 
 // Reread row on open since cached rows can be up to 20s old.
@@ -343,42 +416,8 @@ async function actionsList(s0: SessionRow): Promise<{ title: string, items: Arra
   return {
     title: isHibernatedSession(s) ? tp('wh.menu_title', { nom: doSessionName(s) })
       : s.ended_at ? tp('ss.menu_ended', { nom: doSessionName(s) }) : tp('ss.menu_open', { nom: doSessionName(s) }),
-    items: sessionItems(s, {
-      openThread: () => openThreadWith(s),
-      addToThread: () => openStrip(threadAAddStrip(s, { fermer: closeStrip, apres: reread })),
-      relayer: () => openStrip(handoffStrip(s, { fermer: closeStrip, apres: reread })),
-      passation: s.handoff ? () => openStrip(handoffNoteStrip(s, { fermer: closeStrip })) : null,
-      bienvenue: () => openStrip(welcomeStrip(s, { fermer: closeStrip })),
-      apres: reread,
-      renommer: s.code ? () => openStrip(renameStrip(s, { fermer: closeStrip, apres: reread })) : null,
-      terminer: () => openStrip(terminateStrip([s], { fermer: closeStrip, apres: afterEnd })),
-    }),
+    items: sessionItems(s, itemGestures(s)),
   };
-}
-
-function selectionBar(): HTMLElement | null {
-  if (!selected.size || !last || tab !== 'ouvertes') return null;
-  const parId = last.parId;
-  const chosenOnes = [...selected].flatMap((id) => {
-    const s = parId.get(id);
-    return s ? [s] : [];
-  });
-  if (!chosenOnes.length) return null;
-  const batch = handoffBatch(chosenOnes);
-  const terminable = chosenOnes.filter((s) => endEffect(s).actif).length;
-  return h('div', { class: 'ss-selbar surface', role: 'region', 'aria-label': tp('ss.selection_aria') },
-    h('b', { text: tn('ss.n_selected', chosenOnes.length) }),
-    h('span', { class: 'ss-recap', text: tp('ss.end_colon', { long: selectionEffect(chosenOnes.map((s) => endEffect(s).mode)) }) }),
-    h('span', { class: 'pt-fill' }),
-    h('button', { class: 'btn', type: 'button', text: tp('ss.deselect_all'),
-      onclick: () => { selected.clear(); render(); } }),
-    h('button', { class: 'btn ss-handoff-batch', type: 'button', text: batch.libelle, title: batch.titre,
-      disabled: !!stripEl || batch.desactive,
-      onclick: () => openStrip(batchHandoffStrip(chosenOnes, { fermer: closeStrip, apres: afterHandoff })) }),
-    h('button', { class: 'btn danger ss-terminate', type: 'button', text: tp('ss.end_selection'),
-      disabled: !!stripEl || !terminable,
-      title: terminable ? null : tp('ss.sel_none_endable'),
-      onclick: () => openStrip(terminateStrip(chosenOnes, { fermer: closeStrip, apres: afterEnd })) }));
 }
 
 function openStrip(el: StripElement) {
@@ -412,3 +451,4 @@ function afterEnd(results: StripResult | undefined) {
   }
   reread();
 }
+

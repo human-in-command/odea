@@ -251,7 +251,7 @@ export function seriesInlineLabel(series: QuietSeries): string | null {
       return tp('ev.quiet_goal_updated');
     }
     if (entry.iconKind === 'handoff_relais') {
-      return who ? tp('ev.quiet_handoff_relay', { qui: who }) : null;
+      return renderingField(entry.rendering, 'short') || (who ? tp('ev.quiet_handoff_relay', { qui: who }) : null);
     }
     if (SESSION_LABEL_ICONS.has(entry.iconKind) && who) {
       return who;
@@ -265,7 +265,8 @@ export function seriesInlineLabel(series: QuietSeries): string | null {
   );
   if (!sameSession) return null;
   if (series.entries.every((e) => e.iconKind === 'handoff_relais')) {
-    return tp('ev.quiet_handoff_relay', { qui: firstWho });
+    return renderingField(series.entries[series.entries.length - 1].rendering, 'short')
+      || tp('ev.quiet_handoff_relay', { qui: firstWho });
   }
   return firstWho;
 }

@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 const js = (nom) => fileURLToPath(new URL(`../../../web/js/${nom}`, import.meta.url));
 const A = await import(js('activity/activity-pure.ts'));
-const P = await import(js('sessions/sessions-pure.ts'));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -148,7 +147,6 @@ cas('top bar: waiting part omitted at zero; stale or unknown only, bar stays sil
   assert.equal(A.topSummary(null, NOW).known, false);
 });
 
-
 cas('session name: its role, else repo · code; plain tool name', () => {
   assert.equal(A.activityName(S(1)), 'Session 1');
   assert.equal(A.activityName(S(2, { role: null })), 'depot · c2');
@@ -157,38 +155,6 @@ cas('session name: its role, else repo · code; plain tool name', () => {
   assert.equal(A.shortTool('claude-code'), 'Claude Code');
   assert.equal(A.shortTool('nouvel-outil'), 'nouvel-outil');
   assert.equal(A.shortTool(null), null);
-});
-
-const L = (id, o = {}) => ({ id, code: `c${id}`, role: `Session ${id}`, repo: 'depot-a', machine: 'host',
-  state: 'listening', ended_at: null, no_open_thread: false,
-  fils: { ouverts: [{ id: 1, sujet: 'fil 1', participe: true }], fermes: [] },
-  last_activity: { at: new Date(NOW - 60 * 60000).toISOString() }, metrics: { pourcentage: 20, in_turn: false }, ...o });
-
-// the column follows the ids that are working (the header's rule), not the
-// connector state nor the Sessions line.
-cas('Sessions: working ids -> Working; the rest in idle', () => {
-  const recente = { last_activity: { at: new Date(NOW - 60000).toISOString(), source: 'message' } };
-  const etats = new Map([[1, 'working'], [3, 'idle']]);
-  const r = P.arrangeSessions([L(1), L(2), L(3), L(4, recente)], NOW, new Set([2, 3]), etats);
-  assert.deepEqual(r.travail.map((s) => s.id), [2, 3]);
-  assert.deepEqual(r.veille.map((s) => s.id), [1, 4]);
-  assert.equal(r.nettoyer.length, 0);
-});
-
-cas('Sessions: working or waiting is never marked for cleanup, even without thread', () => {
-  const etats = new Map([[4, 'waiting'], [5, 'idle']]);
-  const r = P.arrangeSessions([L(1, { no_open_thread: true }), L(2), L(3, { state: 'injoignable' }),
-    L(4, { no_open_thread: true }), L(5, { no_open_thread: true })], NOW, new Set([1]), etats);
-  assert.deepEqual(r.travail.map((s) => s.id), [1]);
-  assert.deepEqual(r.nettoyer.map((x) => [x.s.id, x.raison]), [[3, 'injoignable'], [5, 'sans_fil']]);
-  assert.deepEqual(r.veille.map((s) => s.id), [2, 4]);
-});
-
-cas('Sessions: Working as one card per session, in thread order, each with its thread', () => {
-  const groupes = [{ fil: { id: 7, sujet: 'chaud' }, recents: 5, sessions: [L(1), L(2)] },
-    { fil: null, recents: 0, sessions: [L(3)] }];
-  assert.deepEqual(P.flattenByThread(groupes).map(({ s, fil }) => [s.id, fil && fil.id]), [[1, 7], [2, 7], [3, null]]);
-  assert.deepEqual(P.flattenByThread(null), []);
 });
 
 console.log(`${n - echecs}/${n} cas`);

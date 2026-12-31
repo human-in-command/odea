@@ -123,7 +123,7 @@ func welcomeSecretAccess(protected bool) string {
 	return ", and X-Odea-Session-Secret: the secret you sent when you declared the session (in $ODEA_SESSION_SECRET)"
 }
 
-func renderWelcomeTaskContractFinish(b WelcomeBirth, contract *TaskContract, cmd bool, tok, code, baseURL string, protected bool) string {
+func renderWelcomeTaskContractFinish(b WelcomeBirth, contract *TaskContract, cmd bool, tok, header, baseURL string, protected bool) string {
 	var threadID *int64
 	if b.Kind == "launched" && b.Thread != nil {
 		id := b.Thread.ID
@@ -154,7 +154,7 @@ func renderWelcomeTaskContractFinish(b WelcomeBirth, contract *TaskContract, cmd
 			"Deliver (validated against the schema; 409 lets you fix and resubmit):\n"+
 				"curl -s -X POST -H \"X-Odea-Token: %s\" -H \"X-Odea-Session: %s\"%s -H 'Content-Type: application/json' \\\n"+
 				"     -d '{\"output\": {...}}' %s/api/v3/sessions/me/deliver",
-			tok, code, welcomeSecretHeader(protected), baseURL,
+			tok, header, welcomeSecretHeader(protected), baseURL,
 		))
 		parts = append(parts, "If blocked (also terminates this session): POST /api/v3/sessions/me/deliver with {\"blocked\": \"<reason or question>\"}.")
 	}

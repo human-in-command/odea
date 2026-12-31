@@ -188,8 +188,9 @@ type terminateBody struct {
 }
 
 type uiTerminateBody struct {
-	_       struct{} `api:"name=UiTerminateBody"`
-	Comment string   `json:"comment" api:"null"`
+	_                struct{} `api:"name=UiTerminateBody"`
+	Comment          string   `json:"comment" api:"null"`
+	ExpectHibernated bool     `json:"expect_hibernated"`
 }
 
 type actionResultBody struct {
@@ -207,7 +208,7 @@ type actionResultBody struct {
 type outOfCreditBody struct {
 	_         struct{} `api:"name=CreditEpuiseIn,open"`
 	Provider  string   `json:"provider" api:"required,max=40,min=1"`
-	Tool      string   `json:"tool" api:"hidden"`
+	Tool      string   `json:"tool" api:"null"`
 	Scope     string   `json:"scope" api:"null,max=40"`
 	Window    string   `json:"window" api:"max=30,min=1,default=5h"`
 	SessionID *int64   `json:"session_id" api:"min=1.0"`
@@ -220,7 +221,7 @@ type turnFailureBody struct {
 	_          struct{} `api:"name=TurnFailureIn,open"`
 	SessionKey string   `json:"session_key" api:"required,min=1"`
 	Cause      string   `json:"cause"`
-	Kind       string   `json:"kind" api:"hidden"`
+	Kind       string   `json:"kind" api:"null"`
 	SignIn     bool     `json:"sign_in" api:"default=false"`
 	FirstTurn  bool     `json:"first_turn" api:"default=false"`
 	GaveUp     bool     `json:"gave_up" api:"default=false"`

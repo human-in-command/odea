@@ -51,6 +51,7 @@ func (s *Service) GetWelcomeWithOptions(ctx context.Context, actor domain.Actor,
 		return WelcomeSheet{}, err
 	}
 	data.Birth = BuildWelcomeBirth(launchAct, extras, detail.RelaunchState)
+	data.KeptCode = extras.RelaunchOfCode != nil && *extras.RelaunchOfCode != "" && *extras.RelaunchOfCode == detail.Code
 	s.applyWelcomeBirthTaskContract(launchAct, &data)
 	if err := s.applyWelcomeInstallationCapabilities(ctx, detail, extras, &data); err != nil {
 		return WelcomeSheet{}, err

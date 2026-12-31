@@ -48,7 +48,7 @@ var forYouHistoryRowsSQL = `
 	       COALESCE(NULLIF(hu.display_name, ''), hu.login, ''),
 	       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.done_at, rs.left_at,
 	       COALESCE(NULLIF(ru.display_name, ''), ru.login, ''),
-	       m.withdrawn_at, m.expired_at IS NOT NULL,
+	       m.withdrawn_at,
 	       COALESCE(m.withdrawn_by, 0), ta.id, COALESCE(m.author_agent, 0), t.closed_at,
 	       COALESCE(auto.status, ''), auto.option, auto.sent_at, auto.corrected_at,
 	       correction.content, correction.content_key_id` + forYouQuestionJoinsSQL + `
@@ -108,13 +108,12 @@ func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, reques
 			rowAnsweredByName           string
 			corrContent, corrKeyID      *string
 			withdrawnBy, reader, author int64
-			expired                     bool
 		)
 		question, msgKeyID, foreign, err := r.scanForYouQuestion(rows, userID,
 			&row.Waiting, &answerMode,
 			&options, &answerText, &row.AnsweredAt, &row.AnsweredByName,
 			&rowOptions, &rowAnswerText, &rowStatusKeyID, &rowAnsweredAt, &rowDoneAt, &rowLeftAt, &rowAnsweredByName,
-			&row.WithdrawnAt, &expired,
+			&row.WithdrawnAt,
 			&withdrawnBy, &reader, &author, &row.ThreadClosedAt,
 			&row.AutoStatus, &row.AutoOption, &row.AutoSentAt, &row.AutoCorrectedAt, &corrContent, &corrKeyID)
 		if err != nil {
@@ -123,7 +122,7 @@ func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, reques
 		effMode := apiv3.QuestionAnswerMode(answerMode).Effective()
 		question.AnswerMode = effMode
 		row.WithdrawnBy = string(domain.QuestionCloserOf(withdrawnBy, reader, author))
-		if expired {
+		if question.ExpiredAt != nil {
 			row.WithdrawnBy = string(apiv3.QuestionCloserExpired)
 		}
 		if effMode == apiv3.QuestionAnswerModeEach {
@@ -195,7 +194,7 @@ const forYouQuestionColumnsSQL = `
 		       m.content,
 		       m.summary, m.options, m.content_key_id, m.recommended, m.created_at,
 		       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
-		       ps.display_name, rc.slot, rc.color`
+		       ps.display_name, rc.slot, rc.color, m.urgency, m.expires_at, m.expired_at`
 
 func (r *UIRepo) scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPendingRequest, *string, *forYouPendingReqMeta, error) {
 	var (
@@ -224,7 +223,7 @@ func (r *UIRepo) scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (u
 		&item.Content, &summary, &item.Options, &contentKeyID,
 		&item.Recommended, &item.CreatedAt,
 		&item.ReceivedAt, &item.StartedAt, &item.ETAMinutes, &item.RemindAt,
-		&confidences, &stakes, &projectName, &item.ColorSlot, &colorHex,
+		&confidences, &stakes, &projectName, &item.ColorSlot, &colorHex, &item.Urgency, &item.ExpiresAt, &item.ExpiredAt,
 	}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return item, nil, nil, fmt.Errorf("scan pending request: %w", err)

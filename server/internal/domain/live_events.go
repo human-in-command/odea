@@ -57,6 +57,7 @@ const (
 	LiveTypeDeckFiled                   LiveEventType = "deck.filed"
 	LiveTypeInvitationExpired           LiveEventType = "invitation.expired"
 	LiveTypeAvailabilityExpired         LiveEventType = "availability.expired"
+	LiveTypeQuestionExpired             LiveEventType = "question.expired"
 	LiveTypeGatewayExpired              LiveEventType = "gateway.expired"
 	LiveTypeGatewayExpiringSoon         LiveEventType = "gateway.expiring_soon"
 	LiveTypeSecretEntrusted             LiveEventType = "secret.entrusted"
@@ -122,6 +123,7 @@ type LiveEvents struct {
 	DeckFiled                   LiveDeckFiled                   `json:"deck.filed"`
 	InvitationExpired           LiveInvitationExpired           `json:"invitation.expired"`
 	AvailabilityExpired         LiveAvailabilityExpired         `json:"availability.expired"`
+	QuestionExpired             LiveQuestionExpired             `json:"question.expired"`
 	GatewayExpired              LiveGatewayExpired              `json:"gateway.expired"`
 	GatewayExpiringSoon         LiveGatewayExpiringSoon         `json:"gateway.expiring_soon"`
 	SecretEntrusted             LiveSecretEntrusted             `json:"secret.entrusted"`
@@ -233,6 +235,8 @@ func (LiveDeckFiled) LiveEventType() LiveEventType { return LiveTypeDeckFiled }
 func (LiveInvitationExpired) LiveEventType() LiveEventType { return LiveTypeInvitationExpired }
 
 func (LiveAvailabilityExpired) LiveEventType() LiveEventType { return LiveTypeAvailabilityExpired }
+
+func (LiveQuestionExpired) LiveEventType() LiveEventType { return LiveTypeQuestionExpired }
 
 func (LiveGatewayExpired) LiveEventType() LiveEventType { return LiveTypeGatewayExpired }
 

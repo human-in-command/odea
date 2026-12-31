@@ -173,6 +173,7 @@ export const TEXTS: Record<string, string> = {
   'usage_explore.quota_cell_label': 'Quota share',
   'usage_explore.quota_cell_tip': 'Estimated share of the subscription quota gauge, with its error margin',
   'usage_explore.lineage_title': 'Lineage history',
+  'usage_explore.lineage_relay': 'relay {n}',
   'usage_explore.lineage_cause_context': 'context limit',
   'usage_explore.lineage_cause_quota': 'quota exhausted',
   'usage_explore.lineage_cause_manual': 'manual handoff',

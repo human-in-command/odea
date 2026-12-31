@@ -191,7 +191,7 @@
           ],
           "type": "string",
           "value": "duration",
-          "help": "a time limit for the answer (whole minutes from 2m to 60m, such as 5m or 30m): state in the question the fallback you take. At most 1 timed question open per session and 2 per thread; not with --urgency background"
+          "help": "a time limit: without answer, the question closes after it (whole minutes from 2m to 60m, such as 5m or 30m), and you state the fallback you take. At most 1 timed question open per session and 2 per thread; not with --urgency background"
         },
         {
           "name": "to",

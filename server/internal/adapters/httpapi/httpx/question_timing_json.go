@@ -11,10 +11,10 @@ func QuestionTimingJSON(urgency apiv3.QuestionUrgency, expiresAt, expiredAt *tim
 	if urgency != "" && urgency != apiv3.QuestionUrgencyNormal {
 		shown = urgency
 	}
-	return shown, formatOptionalTime(expiresAt), formatOptionalTime(expiredAt)
+	return shown, OptionalTimeJSON(expiresAt), OptionalTimeJSON(expiredAt)
 }
 
-func formatOptionalTime(when *time.Time) *string {
+func OptionalTimeJSON(when *time.Time) *string {
 	if when == nil {
 		return nil
 	}
