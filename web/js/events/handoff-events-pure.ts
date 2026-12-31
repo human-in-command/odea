@@ -85,9 +85,9 @@ export function renderHandoffEvent(d: HandoffEventData, readableName: (name: str
   if (d.relay) {
     const who = readableName(String(d.successor || ''));
     const tool = d.changes?.tool;
-    const outils = tool ? `, ${toolDisplayName(tool[0])} → ${toolDisplayName(tool[1])}` : '';
+    const tools = tool ? `, ${toolDisplayName(tool[0])} → ${toolDisplayName(tool[1])}` : '';
     const changes = Object.fromEntries(Object.entries(d.changes || {}).filter(([what]) => what !== 'tool'));
-    const bref = tp('ev.handoff_relay', { qui: who, n: d.relay, outils });
+    const bref = tp('ev.handoff_relay', { qui: who, n: d.relay, tools });
     return {
       famille: 'arrivee',
       ton: 'live',
