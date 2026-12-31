@@ -110,7 +110,7 @@ func TestUIMessageHistoryLivesPG17(t *testing.T) {
 		testhttp.MustStatus(t, resp, raw, http.StatusOK)
 		var out struct {
 			Messages []struct {
-				ID          int64    `json:"id"`
+				ID               int64    `json:"id"`
 				ReaderCodes      []string `json:"reader_codes"`
 				ReaderSessionIDs []int64  `json:"reader_session_ids"`
 			} `json:"messages"`
