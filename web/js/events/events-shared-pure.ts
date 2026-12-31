@@ -24,7 +24,7 @@ export interface EventRendering {
   quiRetire?: string | null;
   raison?: string | null;
   mergedData?: EventPayload;
-  bref?: string;
+  short?: string;
 }
 
 export interface CreditLine {
