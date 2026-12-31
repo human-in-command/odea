@@ -233,11 +233,15 @@ func (c contentCrypto) updateDeckPreservingRow(ctx context.Context, querier Quer
 	if err != nil {
 		return fmt.Errorf("seal deck %d: %w", deckID, err)
 	}
+	marks, err := c.deckSearchMarks(ctx, querier, threadID, plainTitle)
+	if err != nil {
+		return fmt.Errorf("mark deck %d title: %w", deckID, err)
+	}
 	if _, err := querier.Exec(ctx, `
 		UPDATE decks
-		SET title = $1, question = $2, choice = $3, choice_legacy = $4, content_key_id = $5
-		WHERE id = $6
-	`, sealed.title, sealed.question, sealed.choice, sealed.choiceLegacy, sealed.keyID, deckID); err != nil {
+		SET title = $1, question = $2, choice = $3, choice_legacy = $4, content_key_id = $5, search_marks = $6
+		WHERE id = $7
+	`, sealed.title, sealed.question, sealed.choice, sealed.choiceLegacy, sealed.keyID, marks, deckID); err != nil {
 		return fmt.Errorf("update deck %d: %w", deckID, err)
 	}
 	return nil
@@ -272,6 +276,20 @@ func (c contentCrypto) blockSearchMarks(ctx context.Context, querier Querier, th
 	marks, err := domain.SearchMarks(c.ring, domScope, texts...)
 	if err != nil {
 		return nil, fmt.Errorf("compute block search marks for thread %d: %w", threadID, err)
+	}
+	return marks, nil
+}
+
+func (c contentCrypto) deckSearchMarks(ctx context.Context, querier Querier, threadID int64, title string) ([]int64, error) {
+	if c.mode != domain.ContentEncryptionOn {
+		return nil, nil
+	}
+	marks, err := c.blockSearchMarks(ctx, querier, threadID, &title, nil)
+	if err != nil {
+		return nil, err
+	}
+	if marks == nil {
+		return []int64{}, nil
 	}
 	return marks, nil
 }

@@ -51,6 +51,29 @@ func assertDocumentHits(ctx context.Context, t *testing.T, fix docEncFixture, ri
 	}
 }
 
+func assertTitleCountedOnce(ctx context.Context, t *testing.T, fix docEncFixture, ring domain.SecretKeyRing, deckID int64) {
+	t.Helper()
+	var open int64
+	if err := fix.pool.QueryRow(ctx, `
+		INSERT INTO threads (subject, owner_user_id, created_by, scope, access, last_activity_at)
+		VALUES ('Open Thread', $1, $2, 'personal', 'free', $3) RETURNING id
+	`, fix.userID, fix.agentID, fix.now).Scan(&open); err != nil {
+		t.Fatalf("create open thread: %v", err)
+	}
+	if _, err := fix.pool.Exec(ctx, `INSERT INTO deck_threads (deck_id, thread_id, is_origin) VALUES ($1, $2, FALSE)`, deckID, open); err != nil {
+		t.Fatalf("link deck %d: %v", deckID, err)
+	}
+	counted, err := postgres.NewMemorySearchRepo(fix.pool, ring).CountJoinable(ctx,
+		memoryports.SearchScope{ThreadIDs: []int64{open}, AgentID: fix.agentID, SessionID: fix.sessionID},
+		mustQuery(t, domain.MemorySearchInput{Text: "tamarind", Scope: "documents", Limit: 10}))
+	if err != nil {
+		t.Fatalf("CountJoinable: %v", err)
+	}
+	if len(counted) != 1 || counted[0].Matches != 1 {
+		t.Errorf("joinable title and panel matches = %+v, want one thread with one match", counted)
+	}
+}
+
 func runTitleBackground(ctx context.Context, t *testing.T, fix docEncFixture, ring domain.SecretKeyRing) {
 	t.Helper()
 	repo := titleSearchRepo(domain.ContentEncryptionOn, fix, ring)
@@ -105,6 +128,8 @@ func TestMemorySearchFindsEncryptedDocumentTitles(t *testing.T) {
 		t.Fatalf("CreateDeck: %v", err)
 	}
 	assertDocumentHits(ctx, t, fix, ringV1, fix.threadA, "marigold", panelled.ID)
+
+	assertTitleCountedOnce(ctx, t, fix, ringV1, *both.DeckID)
 
 	plain := titleDocument(ctx, t, titleSearchRepo(domain.ContentEncryptionOff, fix, ringV1), fix, "Saffron ledger", "Plain body.")
 	runTitleBackground(ctx, t, fix, ringV1)
