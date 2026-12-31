@@ -1,8 +1,5 @@
 package postgres
 
-// Session repository creation: local-key upgrades, auto-creation on
-// arrival and presence upserts.
-
 import (
 	"context"
 	"errors"
@@ -129,8 +126,8 @@ func autoCreateRepositoryOnArrival(
 			return 0, false, fmt.Errorf("auto-create repository %q: %w", canonicalKey, err)
 		}
 
-		// Conflict occurred: either a concurrent arrival created the same canonical key
-		// or another repository claimed the chosen display name.
+		// After a conflict, a concurrent arrival may have created the same canonical key,
+		// or another repository took the display name.
 		existingID, _, found, findErr := findRepositoryByKey(ctx, q, ownerUserID, canonicalKey)
 		if findErr != nil {
 			return 0, false, findErr

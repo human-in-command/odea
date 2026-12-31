@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// Only a disconnected tool that is still on its machine is an outage, for every reader:
-// "unknown" neither raises nor clears one, and a tool removed or turned off stops being
-// one without losing its row.
 func TestToolOutageOnlyForADisconnectedToolStillOnItsMachine(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -52,7 +49,6 @@ func TestToolOutageOnlyForADisconnectedToolStillOnItsMachine(t *testing.T) {
 			t.Fatalf("report %s: %v", state, err)
 		}
 	}
-	// declare sets the inventory of the machine's last declaration.
 	declare := func(tools string) {
 		t.Helper()
 		exec(`UPDATE machines SET capabilities = jsonb_build_object('inventory', jsonb_build_object('tools', $2::jsonb)) WHERE id = $1`, machine, tools)

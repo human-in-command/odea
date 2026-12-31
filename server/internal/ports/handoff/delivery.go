@@ -6,7 +6,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// DeliveryRepository reads the delivery state of one session.
 type DeliveryRepository interface {
 	GetDeliverySessionState(ctx context.Context, sessionID int64) (domain.DeliverySessionState, error)
 }

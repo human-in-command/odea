@@ -143,8 +143,7 @@ function renderTop() {
   if (!wrap) return;
   const now = doNow();
   const r = topSummary(lastTop, now);
-  // Keep wrap visible so phones can open "Activite maintenant" at 0; desktop hides
-  // .inconnue via web/css/header-widgets.css.
+  // Keep wrap visible so phones can open "Activite maintenant" at 0; desktop hides .inconnue via web/css/header-widgets.css.
   wrap.hidden = false;
   wrap.classList.toggle('inconnue', !r.known);
   const btn = ($('#activite-btn') as HTMLElement);
@@ -376,8 +375,7 @@ export function startActivity() {
     window.addEventListener('odea:change', (ev) => {
       const d = ev && (ev as CustomEvent).detail;
       if (!d || (!d.sessions && !d.thread)) return;
-      // The stream's signals are coalesced (agora#94); a user's action still rereads twice
-      // (at once, then after the server settled).
+      // The stream's signals are coalesced; a user's action still rereads twice: at once, then after the server settled.
       activityGate.request(d);
       if (!d.stream) setTimeout(() => { if (!document.hidden) readActivity(); }, 1500);
     });

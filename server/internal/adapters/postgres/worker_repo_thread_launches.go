@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// CountLaterThreadLaunches counts the spawn/launch actions of one owner in a
-// thread under a role, requested strictly after a moment, excluding one action.
 // Emergency-switch launches count too: the requester's own relaunch is the point.
 func (r *WorkerRepo) CountLaterThreadLaunches(
 	ctx context.Context,

@@ -75,7 +75,6 @@ func TestWorkerRepoMultiAccountHydrationAndCooldownPG17(t *testing.T) {
 		t.Fatalf("insert installation_accounts: %v", err)
 	}
 
-	// 1. ListOwnerInstallations must hydrate installation_accounts.
 	insts, err := workerRepo.ListOwnerInstallations(ctx, user.ID)
 	if err != nil {
 		t.Fatalf("ListOwnerInstallations: %v", err)
@@ -94,8 +93,6 @@ func TestWorkerRepoMultiAccountHydrationAndCooldownPG17(t *testing.T) {
 		t.Fatalf("hydrated account IDs = %+v, want %d and %d", seenAccs, primaryAccountID, secondaryAccountID)
 	}
 
-	// 2. CreateWorkerAction persists TargetToolAccountID and ListRecentCreditSwitches
-	// attributes cooldown via COALESCE(act.target_tool_account_id, inst.tool_account_id).
 	agent, err := sessionRepo.GetOrCreateAgent(ctx, mach.ID, "opencode", "worker-opencode", "agora", now)
 	if err != nil {
 		t.Fatalf("create agent: %v", err)
@@ -114,7 +111,6 @@ func TestWorkerRepoMultiAccountHydrationAndCooldownPG17(t *testing.T) {
 		t.Fatalf("set session tool_account_id: %v", err)
 	}
 
-	// ListOpenSessionsForArbitration exposes the open session's tool_account_id for LocalUnavailableOf.
 	arbSessions, err := workerRepo.ListOpenSessionsForArbitration(ctx, user.ID)
 	if err != nil {
 		t.Fatalf("ListOpenSessionsForArbitration: %v", err)
@@ -177,7 +173,6 @@ func TestWorkerRepoMultiAccountHydrationAndCooldownPG17(t *testing.T) {
 		t.Fatalf("ListRecentCreditSwitches = %+v, want 1 switch targeting openrouter (not primary opencode)", recent)
 	}
 
-	// 3. When act.target_tool_account_id is NULL, COALESCE falls back to inst.tool_account_id.
 	sess2, err := sessionRepo.CreateSession(ctx, domain.Session{
 		AgentID:   agent.ID,
 		Code:      "mc002",

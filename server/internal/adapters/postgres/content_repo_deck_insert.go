@@ -43,7 +43,6 @@ func (r *ContentRepo) GetDeckMaxBlockPosition(ctx context.Context, deckID int64)
 func (r *ContentRepo) GetDeckPanelMaxPositionAfter(ctx context.Context, deckID, afterBlockID int64) (int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var afterPos int
-	// after the whole panel that holds this block
 	err := q.QueryRow(ctx, `
 		SELECT (SELECT MAX(p.position) FROM blocks p
 			WHERE p.deck_id = b.deck_id AND COALESCE(p.panel_id, p.id) = COALESCE(b.panel_id, b.id))
@@ -111,7 +110,7 @@ func (r *ContentRepo) InsertSectionBlockVersion(ctx context.Context, blockID int
 func (r *ContentRepo) LockDeckAttachmentForFile(ctx context.Context, deckID, threadID int64) (contentports.LockedBlockDeck, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	out := contentports.LockedBlockDeck{DeckID: deckID}
-	// Lock deck_threads first (canonical lock order: deck_threads -> decks).
+	// Lock deck_threads first: the canonical lock order is deck_threads, then decks.
 	err := q.QueryRow(ctx, `
 		SELECT d.thread_id, dt.is_origin, dt.access_mode, d.owner_agent
 		FROM deck_threads dt

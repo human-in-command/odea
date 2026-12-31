@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// PermissionWaitCard is an open permission wait card with the identity of its
-// session, for the owner-facing views.
 type PermissionWaitCard struct {
 	ID          int64
 	SessionID   int64
@@ -25,13 +23,11 @@ type PermissionWaitCard struct {
 	SessionRole string
 }
 
-// UIActionCloseTarget holds the action type and current state needed to close or acknowledge a UI action.
 type UIActionCloseTarget struct {
 	Type  string
 	State domain.ActionState
 }
 
-// UIActionsRepository persists UI action closures and permission-wait projections.
 type UIActionsRepository interface {
 	GetUIActionForClose(ctx context.Context, actionID, ownerUserID int64) (UIActionCloseTarget, error)
 	MarkPermissionWaitActionSeen(ctx context.Context, actionID int64, closedBy string, seenAt time.Time) (bool, error)

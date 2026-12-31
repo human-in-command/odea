@@ -261,9 +261,7 @@ func TestPurgeAtNinetyDays(t *testing.T) {
 	_ = s.Confirm("t", "edge", 2)
 	_ = s.Confirm("t", "open", 3)
 	_ = s.Confirm("t", "young", 4)
-	// "pending" stays prepared, never confirmed.
 
-	// Refresh "young" 89 days later; the others age.
 	clk.t = start.Add(89 * 24 * time.Hour)
 	if err := s.Touch(4); err != nil {
 		t.Fatal(err)

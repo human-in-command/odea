@@ -5,10 +5,7 @@ import (
 	"fmt"
 )
 
-// AttachSessionToSpawnAction links a freshly started session to the spawn
-// action that created it and records the canonical spawn_action_id (and
-// target tool_account_id) on the session row. Read paths join through
-// sessions.spawn_action_id instead of scanning actions.result JSONB.
+// Read paths join through sessions.spawn_action_id instead of scanning actions.result JSONB.
 func (r *OrchestrationRepo) AttachSessionToSpawnAction(ctx context.Context, actionID, sessionID int64) (bool, error) {
 	var attached bool
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {

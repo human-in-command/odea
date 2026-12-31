@@ -9,7 +9,6 @@ import (
 
 var _ ports.TeamContextRepository = (*UIRepo)(nil)
 
-// TeamContextTagsByIDs batch-loads explicit work/personal context tags for the given team IDs.
 func (r *UIRepo) TeamContextTagsByIDs(ctx context.Context, teamIDs []int64) (map[int64][]string, error) {
 	uniqueIDs := dedupePositiveIDs(teamIDs)
 	out := make(map[int64][]string, len(uniqueIDs))

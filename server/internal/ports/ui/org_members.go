@@ -9,18 +9,15 @@ import (
 )
 
 var (
-	// ErrLastActiveOrgAdmin is returned when suspending the last active owner/admin of an organization.
 	ErrLastActiveOrgAdmin = errors.New("last active organization admin")
 )
 
-// UIOrgMemberRow holds the resolved identity and role of an organization member.
 type UIOrgMemberRow struct {
 	UserID int64
 	Login  string
 	Role   string
 }
 
-// UIOrgAccountStateRow holds the target user's organization-scoped account state metadata.
 type UIOrgAccountStateRow struct {
 	UserID         int64
 	Login          string
@@ -30,7 +27,6 @@ type UIOrgAccountStateRow struct {
 	OtherOrgsCount int
 }
 
-// RemoveTeamMemberTxParams carries inputs for removing a member from a team.
 type RemoveTeamMemberTxParams struct {
 	ActorUserID  int64
 	TeamID       int64
@@ -39,7 +35,6 @@ type RemoveTeamMemberTxParams struct {
 	Now          time.Time
 }
 
-// OrgDepartureTxParams carries inputs for a member leaving or being removed from an organization.
 type OrgDepartureTxParams struct {
 	ActorUserID  int64
 	OrgID        int64
@@ -49,7 +44,6 @@ type OrgDepartureTxParams struct {
 	Now          time.Time
 }
 
-// ChangeOrgMemberRoleTxParams carries inputs for changing the role of an organization member.
 type ChangeOrgMemberRoleTxParams struct {
 	ActorUserID        int64
 	ActorPlatformAdmin bool
@@ -60,7 +54,6 @@ type ChangeOrgMemberRoleTxParams struct {
 	Now                time.Time
 }
 
-// SetOrgAccountStateTxParams carries inputs for enabling or suspending an organization account.
 type SetOrgAccountStateTxParams struct {
 	ActorUserID  int64
 	OrgID        int64
@@ -71,7 +64,6 @@ type SetOrgAccountStateTxParams struct {
 	Now          time.Time
 }
 
-// UIOrgMembersRepository handles team membership and organization departure persistence.
 type UIOrgMembersRepository interface {
 	GetOrgMemberByLogin(ctx context.Context, orgID int64, normLogin string) (UIOrgMemberRow, error)
 	GetUserLoginByID(ctx context.Context, userID int64) (string, error)
@@ -81,7 +73,6 @@ type UIOrgMembersRepository interface {
 	ChangeOrgMemberRoleTx(ctx context.Context, p ChangeOrgMemberRoleTxParams) error
 }
 
-// UIOrgAccountStateRepository handles organization-scoped account state mutations.
 type UIOrgAccountStateRepository interface {
 	GetOrgAccountStateTarget(ctx context.Context, orgID int64, normLogin string) (UIOrgAccountStateRow, error)
 	SetOrgAccountStateTx(ctx context.Context, p SetOrgAccountStateTxParams) error

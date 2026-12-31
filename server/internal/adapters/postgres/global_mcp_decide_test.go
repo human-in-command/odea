@@ -61,7 +61,6 @@ func TestDecideGlobalMCP(t *testing.T) {
 			})
 	}
 
-	// First decision sees no existing row; the second sees the first.
 	var seen int
 	write("alpha", "confirmed", &seen)
 	if seen != 0 {
@@ -72,7 +71,6 @@ func TestDecideGlobalMCP(t *testing.T) {
 		t.Fatalf("second decision saw %d existing rows, count=%d; want 1 and 2", seen, count())
 	}
 
-	// A decider refusal rolls back and writes nothing.
 	refusal := errors.New("refused")
 	if err := repo.DecideGlobalMCP(ctx, machineID, "confirmed", now, "mcpuser",
 		func(map[string]string, []string, *[]string) (string, bool, error) {
@@ -90,7 +88,6 @@ func TestDecideGlobalMCP(t *testing.T) {
 		t.Fatalf("refused key stored: count=%d err=%v, want 0", refused, err)
 	}
 
-	// Remove one of several rows, then the last one, then an unknown name.
 	if err := remove("beta"); err != nil || count() != 1 {
 		t.Fatalf("remove one of several: err=%v count=%d, want nil and 1", err, count())
 	}

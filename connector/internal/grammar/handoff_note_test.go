@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// A handoff copies no thread content to the successor: the help of the note says
-// what the successor gets and where it reads the rest.
 func TestHandoffNoteHelpSaysWhatTheSuccessorGets(t *testing.T) {
 	example := testGrammar(t).Command("handoff-note").Example
 	for _, want := range []string{

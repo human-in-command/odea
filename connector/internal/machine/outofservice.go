@@ -1,9 +1,7 @@
 package machine
 
-// Spawn a process outside odea.service's control group (KillMode=control-group).
-// On Linux with user systemd, systemd-run places it in a transient scope under
-// odea-sessions.slice (with ManagedOOMMemoryPressure=kill when supported) so
-// systemd-oomd kills only the offending scope. Elsewhere: command as is.
+// Outside odea.service's control group (KillMode=control-group), in a transient scope under odea-sessions.slice, so systemd-oomd kills only the offending scope.
+// The scope carries ManagedOOMMemoryPressure=kill when systemd supports it; elsewhere the command runs as is.
 
 import (
 	"strings"
@@ -11,7 +9,6 @@ import (
 
 const SessionSlice = "odea-sessions.slice"
 
-// OutOfServiceCommand (pure): `cmd` wrapped in a transient scope in SessionSlice.
 func OutOfServiceCommand(systemdRun string, cmd []string, unit string) []string {
 	return outOfServiceCommand(systemdRun, cmd, unit, false)
 }

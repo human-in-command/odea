@@ -15,10 +15,8 @@ import (
 
 var _ uiports.UIForYouHistoryRepository = (*UIRepo)(nil)
 
-// forYouHistoryWhereSQL selects, among the requests m of a thread t, those ever
-// addressed to the person $1 (through the agent ta) that they may still see. A
-// human agent always has a user_id (check on agents), so the branch of For You
-// for an unowned one is left out and ix_agents_user serves the person.
+// A human agent always has a user_id (check on agents), so the unowned branch
+// is left out and ix_agents_user serves the person.
 const forYouHistoryWhereSQL = `
 	m.kind = 'request'
 	AND m.deleted_at IS NULL
@@ -39,7 +37,6 @@ const (
 	forYouHistoryNewerKeysSQL = forYouHistoryKeysSelectSQL + ` AND m.id > $2 ORDER BY m.id ASC LIMIT $3`
 )
 
-// forYouHistoryRowsSQL adds to the For You columns what became of the question.
 var forYouHistoryRowsSQL = `
 	SELECT DISTINCT ON (m.id) ` + forYouQuestionColumnsSQL + `,
 	       ` + openRequestRowSQL("m", "rs") + ` AND m.withdrawn_at IS NULL AND t.state = 'open',
@@ -67,7 +64,6 @@ var forYouHistoryRowsSQL = `
 	WHERE m.id = ANY($2::bigint[]) AND ` + forYouHistoryWhereSQL + `
 	ORDER BY m.id DESC, (rs.done_at IS NULL AND rs.closed_at IS NULL) DESC, ta.id ASC`
 
-// ListForYouHistoryKeys implements uiports.UIForYouHistoryRepository.
 func (r *UIRepo) ListForYouHistoryKeys(ctx context.Context, userID, from int64, newer bool, limit int) ([]uiports.UIForYouHistoryKey, error) {
 	query := forYouHistoryOlderKeysSQL
 	if newer {
@@ -84,7 +80,6 @@ func (r *UIRepo) ListForYouHistoryKeys(ctx context.Context, userID, from int64, 
 	return keys, nil
 }
 
-// ListForYouHistoryRows implements uiports.UIForYouHistoryRepository.
 func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, requestIDs []int64, now time.Time) ([]uiports.UIForYouHistoryRow, error) {
 	rows, err := r.q(ctx).Query(ctx, forYouHistoryRowsSQL, userID, requestIDs)
 	if err != nil {

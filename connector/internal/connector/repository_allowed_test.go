@@ -2,7 +2,6 @@ package connector
 
 import "testing"
 
-// The list of ZCode repositories, carried by the connector.
 func TestRepositoryAllowed(t *testing.T) {
 	d := t.TempDir()
 	c := &Connector{states: map[string]string{}, repos: map[string]repos{}}

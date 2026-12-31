@@ -13,9 +13,7 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// objectOf reads a value of a recorded body as a JSON object: the value is
-// re-encoded and decoded, so the check is on the wire shape, not on the Go
-// type the decoder happened to pick.
+// Re-encoded and decoded: the check reads the wire shape, not the Go type the decoder happened to pick.
 func objectOf(v any) (wireBody, bool) {
 	b, err := json.Marshal(v)
 	if err != nil {

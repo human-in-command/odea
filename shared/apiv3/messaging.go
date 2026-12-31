@@ -2,8 +2,6 @@ package apiv3
 
 import "encoding/json"
 
-// Shared messaging, reaction, breadcrumb, message page, and task delivery wire DTOs.
-
 func (*AgentIdentity) isMessageAuthor() {}
 
 // MessageAuthor is the author of a Message: either *AgentIdentity or

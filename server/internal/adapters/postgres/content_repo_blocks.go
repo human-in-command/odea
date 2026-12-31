@@ -1,8 +1,5 @@
 package postgres
 
-// ContentRepo blocks: creation, detail reads, status updates, remarks and
-// proposals.
-
 import (
 	"context"
 	"errors"
@@ -93,8 +90,6 @@ func (r *ContentRepo) CreateBlock(ctx context.Context, block domain.Block, now t
 	return r.GetBlock(ctx, block.ThreadID, id)
 }
 
-// GetBlockDetail returns a block hydrated like the deck listing: author, enclosing
-// section, remarks and open proposals.
 func (r *ContentRepo) GetBlockDetail(ctx context.Context, threadID, blockID int64) (domain.Block, error) {
 	b, err := r.GetBlock(ctx, threadID, blockID)
 	if err != nil {
@@ -417,5 +412,3 @@ func (r *ContentRepo) decryptProposal(p *domain.BlockProposal, keyID *string) er
 	}
 	return nil
 }
-
-// --- Gateways ---

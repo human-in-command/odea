@@ -1,14 +1,8 @@
 package machine
 
-// The folder browser on Windows (`odea/host.fs.browse`): ListDir on
-// Windows paths, the disk injected (WindowsDisk) — compiled everywhere,
-// and tested on Linux. windows.go plugs it into the real disk.
-//
-// Same guarantees as on Linux, with the paths, roots and pruning of
-// discovery: only under the allowed roots; drive letters, without case, `\`
-// like `/`; UNC and `\\?\` refused (WindowsPath), like the server.
-// Stricter than Linux about links: a reparse point (symbolic link, junction,
-// mount point) is never followed — neither listed, nor crossed.
+// Compiled on every platform, so the Windows path rules are tested on Linux; windows.go plugs in the real disk.
+// Same guarantees as Linux: only under the allowed roots, with UNC and `\\?\` paths refused as on the server.
+// Stricter than Linux about links: a reparse point (symlink, junction, mount point) is never followed, neither listed nor crossed.
 
 import (
 	"sort"
@@ -17,14 +11,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// WindowsBrowsablePath: the on-disk spelling of `chemin`, and the
-// allowed root that contains it, if it is a folder that can be browsed. The
-// path is walked down again from its root, component by component, in what
-// the disk lists (`Read`): each component must appear there under this name
-// (without case), be a folder, not a reparse point, nor excluded. A name
-// Windows would accept without it being listed — 8.3 short name
-// (`APPDAT~1`), trailing dot or space (`AppData.`), stream (`a:b`) — is
-// therefore refused: it would get around the pruning.
+// The path is walked down from its root through what the disk lists: each component must appear under this name, be a folder, not a reparse point, nor pruned.
+// A name Windows accepts without listing it (8.3 short name, trailing dot or space, stream) is refused: it would get around the pruning.
 func WindowsBrowsablePath(path string, r *contract.Rules, profile string, d WindowsDisk) (string, string, bool) {
 	c := WindowsPath(path)
 	if c == "" {
@@ -54,16 +42,8 @@ func WindowsBrowsablePath(path string, r *contract.Rules, profile string, d Wind
 	return current, root, true
 }
 
-// WindowsAllowedPath: AllowedPath on Windows — the folder where a session
-// starts (spawn, successor) or that Cursor trust judges. The browser's rule
-// (WindowsBrowsablePath): walked down again from its root in what the
-// disk lists, without a reparse point (junction, symbolic link, mount point,
-// cloud folder), without an 8.3 short name, trailing dot or space, or
-// stream. Before, the path went through filepath.EvalSymlinks, which no
-// longer resolves junctions since Go 1.23: `C:\Sources\x\j`, a junction to a
-// folder outside the roots, was allowed, and the session started in the
-// target. Returns the on-disk spelling (case of the listed names).
-// `isDir`: the root itself exists.
+// Same rule as the browser (WindowsBrowsablePath): no reparse point, 8.3 name, trailing dot or space, or stream on the way down.
+// filepath.EvalSymlinks no longer resolves junctions since Go 1.23: a junction to a folder outside the roots was once allowed, and a session started in its target.
 func WindowsAllowedPath(path string, r *contract.Rules, profile string, d WindowsDisk,
 	isDir func(string) bool) (string, bool) {
 	if r == nil {
@@ -76,8 +56,7 @@ func WindowsAllowedPath(path string, r *contract.Rules, profile string, d Window
 	return c, true
 }
 
-// namedEntry: the entry of this name, exact first (a folder where case
-// matters can have two), otherwise without case.
+// A folder where case matters can hold two names differing only by case: the exact one wins, then the case-insensitive one.
 func namedEntry(readList []WindowsEntry, name string) (WindowsEntry, bool) {
 	for _, e := range readList {
 		if e.Name == name {
@@ -92,7 +71,6 @@ func namedEntry(readList []WindowsEntry, name string) (WindowsEntry, bool) {
 	return WindowsEntry{}, false
 }
 
-// browsedRepository: does `chemin` have a `.git` folder (GitNature "depot")?
 func browsedRepository(path string, d WindowsDisk) bool {
 	if d.Stat == nil {
 		return false
@@ -101,11 +79,6 @@ func browsedRepository(path string, d WindowsDisk) bool {
 	return err == nil && e.Folder && !e.Reparse
 }
 
-// ListWindowsDir follows ListDir: the subfolders of `chemin`
-// (empty: the roots), never outside the roots, without reparse points or
-// pruned folders. Error: *contract.Refusal. Same shape of response; `approuve`
-// is the judge the connector has already aligned on the server
-// (BrowserApproved).
 func ListWindowsDir(path string, r *contract.Rules, profile string, d WindowsDisk,
 	approved func(string) bool) (*contract.Tree, error) {
 	var entries []contract.DirEntry

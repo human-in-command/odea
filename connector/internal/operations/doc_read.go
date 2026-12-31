@@ -152,8 +152,6 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
-// docOriginLines: where the document comes from (attached from another thread) or
-// the threads it is shared in.
 func docOriginLines(d *apiv3.DeckResponse, isOriginSet bool) []string {
 	if isOriginSet && !d.IsOrigin {
 		if d.OriginThreadID <= 0 {
@@ -219,7 +217,6 @@ func formatDocBlock(deckID, pos string, b *apiv3.BlockResponse, loc *time.Locati
 }
 
 func matchDeckBlock(blocks []apiv3.BlockResponse, blockRef string) (*apiv3.BlockResponse, string) {
-	// First match by position / 1-based index (matches <n>.<pos> printed by doc read).
 	for i := range blocks {
 		b := &blocks[i]
 		pos := blockNumber(b, i)
@@ -227,7 +224,6 @@ func matchDeckBlock(blocks []apiv3.BlockResponse, blockRef string) (*apiv3.Block
 			return b, pos
 		}
 	}
-	// Fallback: match by raw block ID.
 	for i := range blocks {
 		b := &blocks[i]
 		if strconv.FormatInt(b.ID, 10) == blockRef {

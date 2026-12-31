@@ -16,7 +16,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Closed allowlist of legacy plain-text search repos (#1839), excluded from #1840 guard.
+// Legacy plain-text search repos (#1839), excluded from the #1840 guard.
 var contentSQLGuardAllowlist = map[string]string{
 	"memory_search_repo.go":    "legacy plain-text search guarded by content_key_id IS NULL (#1839)",
 	"memory_decisions_repo.go": "legacy plain-text decision search guarded by content_key_id IS NULL (#1839)",

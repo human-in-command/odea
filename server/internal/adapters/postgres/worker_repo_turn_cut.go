@@ -1,8 +1,5 @@
 package postgres
 
-// The persistent facts of a session whose turn a usage limit cut, and the
-// accounts a session's lineage was moved away from.
-
 import (
 	"context"
 	"fmt"
@@ -11,8 +8,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ListLineageLeftAccounts lists the accounts the session, and the sessions it
-// succeeds, were moved away from by an automatic credit switch since a moment.
 func (r *WorkerRepo) ListLineageLeftAccounts(ctx context.Context, sessionID int64, since time.Time) ([]domain.LeftAccount, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -55,7 +50,6 @@ func (r *WorkerRepo) ListLineageLeftAccounts(ctx context.Context, sessionID int6
 	return out, rows.Err()
 }
 
-// SetSessionTurnWait dates the wait of a session whose turn a limit cut.
 func (r *WorkerRepo) SetSessionTurnWait(ctx context.Context, sessionID int64, until time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `UPDATE sessions SET turn_wait_until = $2 WHERE id = $1 AND ended_at IS NULL`, sessionID, until.UTC()); err != nil {

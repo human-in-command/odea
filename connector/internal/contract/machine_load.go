@@ -2,28 +2,20 @@ package contract
 
 import "context"
 
-// The machine load is read by a LoadReader, one implementation per system,
-// behind build tags. Clock and files are injected by the caller; a reader does
-// no sleep and keeps no goroutine of its own.
+// A reader never sleeps and keeps no goroutine of its own: the caller injects the clock and the files.
 
-// CPUCounters are the cumulative processor ticks since boot, and the number of
-// processors. The percent of a minute is the busy share of the ticks between
-// two readings, so a single reading gives no percent.
 type CPUCounters struct {
-	Busy  uint64 // ticks spent busy (every state but idle and iowait)
-	Total uint64 // all ticks
-	Count int    // logical processors
+	Busy  uint64
+	Total uint64
+	Count int
 }
 
-// MemoryCounters are the memory of the machine at the moment of the read.
 type MemoryCounters struct {
-	UsedBytes  *int64 // nil when the system does not tell it
+	UsedBytes  *int64
 	TotalBytes int64
 }
 
-// GPUCounter is one GPU read at one moment. A nil field is a value that could
-// not be read, never 0. Name is not sanitized here: the caller checks it with
-// apiv3.ValidMachineLoadGPUName before sending it.
+// A nil field is a value that could not be read, never 0. Name is not sanitized here: the caller checks it with apiv3.ValidMachineLoadGPUName before sending.
 type GPUCounter struct {
 	Index            int
 	Name             string
@@ -32,16 +24,9 @@ type GPUCounter struct {
 	MemoryTotalBytes *int64
 }
 
-// LoadReader reads the counters of one machine. An error means the value is
-// unknown for this read: the caller leaves it absent in the minute, and logs a
-// failure once, not every minute. A reader never blocks the deliveries or the
-// launches of sessions.
+// An error means the value is unknown for this read. A reader never blocks the deliveries or the launches of sessions.
 type LoadReader interface {
-	// CPU returns the cumulative processor counters.
 	CPU() (CPUCounters, error)
-	// Memory returns the memory in use and the memory installed.
 	Memory() (MemoryCounters, error)
-	// GPUs returns one entry per GPU the reader knows. It returns no entry and
-	// no error when the machine has no GPU or no supported maker.
 	GPUs(ctx context.Context) ([]GPUCounter, error)
 }

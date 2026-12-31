@@ -11,8 +11,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// The case table of test_commande_agora.py (Identification), ported as is:
-// an error here makes a session speak in another's name.
+// An error in this table makes a session speak in another's name.
 
 func decodeTestSessions(t *testing.T, raw string) []SessionEntry {
 	t.Helper()
@@ -32,9 +31,6 @@ func testSessions(t *testing.T) []SessionEntry {
 	 {"session_id": 9, "code": "zorai", "agent_type": "zcode", "session_key": "sess_abc", "pid": null}]`)
 }
 
-// hintTool: a minimal contract.Tool, only contract.IdentificationHints
-// (Pick no longer hardcodes CLAUDE_CODE_SESSION_ID/ZCODE_SESSION_ID, it
-// reads them from the tool registry).
 type hintTool struct {
 	name  string
 	vars  []string
@@ -52,8 +48,6 @@ func (o hintTool) Version(*contract.LocalSession) string { return "" }
 func (o hintTool) IdentificationVariables() []string     { return o.vars }
 func (o hintTool) MultipleSessionsPerProcess() bool      { return o.multi }
 
-// testTools: the registry in the order of `outils.All` (Claude Code, then
-// ZCode).
 var testTools = []contract.Tool{
 	hintTool{"claude-code", []string{"CLAUDE_CODE_SESSION_ID"}, false},
 	hintTool{"zcode", []string{"ZCODE_SESSION_ID"}, true},
@@ -76,8 +70,6 @@ func TestPickAncestry(t *testing.T) {
 		i.Notes[1] != "variable ODEA_SESSION_ID=52 stale, ignored" {
 		t.Errorf("%+v", i)
 	}
-	// proof by the negative: an undeclared session does not borrow the
-	// inherited variable
 	_, err = Pick([]int{4242, 3000, 1000}, map[int][2]string{3000: {"claude-code", "cle-off"}, 1000: {"claude-code", "cle-61"}},
 		s, testTools, map[string]string{"ODEA_SESSION_ID": "61", "CLAUDE_CODE_SESSION_ID": "cle-61"}, "")
 	var rl *LocalRefusal
@@ -125,11 +117,8 @@ func TestPickVariables(t *testing.T) {
 	}
 }
 
-// The Codex daemon carries every session and sets CODEX_THREAD_ID in the
-// environment of the commands of each, while the ODEA_SESSION_* it was
-// started with reach all of them: the thread is tried first, so a shell speaks
-// for its own session. -s <code> still designates a session explicitly, and a
-// thread nobody declared is refused.
+// The Codex daemon sets CODEX_THREAD_ID for the commands of each session, while the ODEA_SESSION_* it started with reach them all:
+// the thread is tried first, so a shell speaks for its own session. -s <code> still designates a session explicitly.
 func TestPickCodexThreadPrevailsOverInheritedSession(t *testing.T) {
 	const one, two = "0199c1d2-7c30-7a41-9f0e-2f4a6b8c0d11", "0199c1d2-8d41-7b52-8a1f-3a5b6c7d0e22"
 	extra := decodeTestSessions(t, `[
@@ -137,7 +126,6 @@ func TestPickCodexThreadPrevailsOverInheritedSession(t *testing.T) {
 		{"session_id": 32, "code": "pruve", "agent_type": "codex", "session_key": "`+two+`", "pid": null}
 	]`)
 	s := append(testSessions(t), extra...)
-	// the registry order of outils.All: Claude Code, ZCode, then Codex
 	registry := append(append([]contract.Tool{}, testTools...), hintTool{"codex", []string{"CODEX_THREAD_ID"}, true})
 
 	i, err := Pick([]int{4242, 4241}, nil, s, registry, map[string]string{"CODEX_THREAD_ID": one, "ODEA_SESSION_ID": "32"}, "")
@@ -203,33 +191,22 @@ func TestAncestryAndPIDGuard(t *testing.T) {
 	}
 }
 
-// In a multi-session engine (zcode app-server), ZCODE_SESSION_ID set in the
-// child shell prevails over the key guessed by the shared process: a sister
-// session in an autonomous wake-up keeps its identity (and -s <code> is not
-// rejected), an undeclared internal sub-agent is refused, and a sub-shell
-// without the variable keeps the previous fallback.
 func TestPickProcessMultiSession(t *testing.T) {
 	sibling := decodeTestSessions(t, `[{"session_id": 10, "code": "hagol", "agent_type": "zcode", "session_key": "sess_def", "pid": null}]`)
 	s := append(testSessions(t), sibling...)
 	proc := map[int][2]string{935083: {"zcode", "sess_def"}}
 
-	// Sister "zorai" (sess_abc) woken by a background task while "hagol"
-	// (sess_def) is in flight.
 	i, err := Pick([]int{99999, 935083}, proc, s, testTools, map[string]string{"ZCODE_SESSION_ID": "sess_abc"}, "zorai")
 	if err != nil || i.SessionID != 9 || i.Code != "zorai" || len(i.Notes) != 0 {
 		t.Fatalf("sœur en réveil autonome : attendu session 9 « zorai » sans note, obtenu %+v (%v)", i, err)
 	}
 
-	// Internal ZCode sub-agent (sess_subagent_42, ignored at declaration):
-	// must not borrow "hagol".
 	_, err = Pick([]int{99999, 935083}, proc, s, testTools, map[string]string{"ZCODE_SESSION_ID": "sess_subagent_42"}, "")
 	var rl *LocalRefusal
 	if !errors.As(err, &rl) || rl.Code != "undeclared_session" {
 		t.Fatalf("internal sub-agent not declared: undeclared_session expected, got %v", err)
 	}
 
-	// Sub-shell with a purged environment (empty ZCODE_SESSION_ID): the
-	// previous fallback holds.
 	i, err = Pick([]int{99999, 935083}, proc, s, testTools, nil, "")
 	if err != nil || i.SessionID != 10 || i.Code != "hagol" {
 		t.Fatalf("sous-shell sans env : attendu repli sur 10 « hagol », obtenu %+v (%v)", i, err)

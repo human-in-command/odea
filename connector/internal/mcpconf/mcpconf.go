@@ -1,8 +1,3 @@
-// Package mcpconf parses project `.mcp.json` files (Claude Code format), runs
-// local `headersHelper` commands safely without leaking secrets to logs or disk,
-// audits tool-global MCP configs against the connector's `allowed_global_mcps`
-// allowlist, and translates resolved servers into tool-specific representations
-// (ACP `mcpServers` for Gemini `agy acp`, `.cursor/mcp.json` for cursor-agent).
 package mcpconf
 
 import (
@@ -27,7 +22,7 @@ const (
 
 type Server struct {
 	Name    string
-	Kind    string // "http", "sse", "stdio"
+	Kind    string
 	URL     string
 	Headers map[string]string
 	Helper  string
@@ -37,10 +32,7 @@ type Server struct {
 	Cwd     string
 }
 
-// Opt-in semantics:
-//   - Key absent (nil pointer) -> returns nil (global MCP auditing disabled).
-//   - Key present, including empty `[]` -> returns a non-nil slice (global MCP
-//     auditing enabled; empty `[]` refuses every active global MCP server).
+// Opt-in: an absent key (nil) disables the global MCP audit; a present empty list refuses every global server.
 func ReadAllowedGlobals(allowed *[]string) []string {
 	if allowed == nil {
 		return nil
@@ -48,12 +40,9 @@ func ReadAllowedGlobals(allowed *[]string) []string {
 	return MergeAllowedGlobals(*allowed, []string{})
 }
 
-// MaxDeclaredGlobalName bounds a global MCP server name Odea accepts; the rule
-// itself lives in apiv3.ValidateGlobalMCPName.
 const MaxDeclaredGlobalName = apiv3.MaxGlobalMCPNameLen
 
-// CloneAllowedGlobals copies an allowlist while preserving nil (opt-in
-// disabled) versus non-nil empty `[]string{}` (opt-in enabled, allow none).
+// Keeps nil (audit off) distinct from an empty non-nil list (audit on, allow none).
 func CloneAllowedGlobals(allowed []string) []string {
 	if allowed == nil {
 		return nil
@@ -63,8 +52,7 @@ func CloneAllowedGlobals(allowed []string) []string {
 	return out
 }
 
-// When both inputs are nil, returns nil (audit disabled). When either input is
-// non-nil (including an empty slice), returns a non-nil slice (audit enabled).
+// Nil only when both inputs are nil: one opt-in is enough to enable the audit.
 func MergeAllowedGlobals(first, second []string) []string {
 	if first == nil && second == nil {
 		return nil

@@ -1,8 +1,5 @@
 package postgres
 
-// MessagingRepo wakeups: creation, listing, withdrawal, claiming and
-// thread-wide stop.
-
 import (
 	"context"
 	"errors"
@@ -16,8 +13,7 @@ import (
 func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (domain.Wakeup, error) {
 	q := QuerierFromContext(ctx, r.pool)
 
-	// Lock the parent thread row inside the active transaction so per-thread
-	// wakeup numbering is strictly monotonic without race conditions.
+	// Per-thread wakeup numbers must stay strictly monotonic, so the parent thread row is locked first.
 	var lockedID int64
 	if err := q.QueryRow(ctx, `SELECT id FROM threads WHERE id = $1 FOR UPDATE`, w.ThreadID).Scan(&lockedID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -88,10 +84,8 @@ func (r *MessagingRepo) ListWakeups(ctx context.Context, threadID int64, include
 	return out, nil
 }
 
-// fillWakeupWithdrawnBy names, for the withdrawn wakeups of the list, who
-// withdrew them. The withdrawal system line of the thread is the one place
-// that records it: event 'wake', reason 'withdrawn', the wakeup's number in
-// its data, and the causer on the message. One query for the whole list.
+// Withdrawers are read from the thread's withdrawal system line (event 'wake', reason 'withdrawn'),
+// the only place that records them.
 func (r *MessagingRepo) fillWakeupWithdrawnBy(ctx context.Context, threadID int64, items []domain.Wakeup) error {
 	if len(items) == 0 {
 		return nil
@@ -200,9 +194,8 @@ func (r *MessagingRepo) WithdrawWakeup(ctx context.Context, threadID int64, numb
 	return r.scanWakeup(querier.QueryRow(ctx, wakeupSelect+` WHERE wk.id = $1`, id))
 }
 
-// ClaimDueWakeups locks and returns active wakeups due at or before now using
-// FOR UPDATE SKIP LOCKED so multiple worker instances never fire the same
-// reminder concurrently. Call inside TxManager.WithinTx.
+// FOR UPDATE SKIP LOCKED: several worker instances never fire the same reminder.
+// Call inside TxManager.WithinTx.
 func (r *MessagingRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit int) ([]domain.Wakeup, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
@@ -234,9 +227,6 @@ func (r *MessagingRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limi
 	return out, nil
 }
 
-// StopActiveWakeupsForThread transitions all active wakeups on a thread to
-// 'stopped' with the given end reason and returns their numbers in ascending
-// order.
 func (r *MessagingRepo) StopActiveWakeupsForThread(ctx context.Context, threadID int64, reason string, at time.Time) ([]int, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	locked, err := r.crypto.loadActiveThreadWakeupsForUpdate(ctx, querier, threadID)

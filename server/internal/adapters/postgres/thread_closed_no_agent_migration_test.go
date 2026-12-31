@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestThreadClosedNoAgentMigration000063 upgrades a database holding a cold
-// closed thread: it keeps its reason, the new reason and event are accepted,
-// an unknown one is still refused, and re-running the migration keeps the data.
 func TestThreadClosedNoAgentMigration000063(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

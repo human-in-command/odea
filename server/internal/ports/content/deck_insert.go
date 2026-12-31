@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// InsertAttachmentBlockParams carries the column values for a newly
-// deposited attachment block.
 type InsertAttachmentBlockParams struct {
 	DeckID         int64
 	OriginThreadID int64
@@ -23,8 +21,6 @@ type InsertAttachmentBlockParams struct {
 	PanelID        *int64
 }
 
-// InsertAttachmentBlockVersionParams carries the column values for the initial
-// block_versions row of a deposited attachment block.
 type InsertAttachmentBlockVersionParams struct {
 	BlockID      int64
 	Round        int
@@ -37,8 +33,7 @@ type InsertAttachmentBlockVersionParams struct {
 	Now          time.Time
 }
 
-// DeckSectionInsertRepository persists deck section block insertions within a
-// caller transaction.
+// Runs inside the caller's transaction.
 type DeckSectionInsertRepository interface {
 	LockDeckAttachmentForSection(ctx context.Context, deckID, threadID int64) (LockedBlockDeck, error)
 	GetDeckMaxBlockPosition(ctx context.Context, deckID int64) (int, error)
@@ -48,8 +43,7 @@ type DeckSectionInsertRepository interface {
 	InsertSectionBlockVersion(ctx context.Context, blockID int64, content string, pos int, humanAgentID int64, now time.Time) error
 }
 
-// DeckFileInsertRepository persists deposited file block insertions within a
-// caller transaction.
+// Runs inside the caller's transaction.
 type DeckFileInsertRepository interface {
 	LockDeckAttachmentForFile(ctx context.Context, deckID, threadID int64) (LockedBlockDeck, error)
 	LockDeckForFile(ctx context.Context, deckID int64) (string, int, error)

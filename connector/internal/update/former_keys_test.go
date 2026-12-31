@@ -7,8 +7,7 @@ import (
 	"time"
 )
 
-// Legacy French keys in maj.json remain readable, while newly encoded files
-// emit only the deduplicated canonical English keys.
+// Legacy French keys in maj.json remain readable: newly written files carry only the English keys.
 func TestStateFileOfPreviousVersions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "maj.json")
 	former := `{"essai":"0.2.0","precedente":"0.1.9","depuis":"2026-10-01T10:00:00Z","prete":true,` +
@@ -36,7 +35,6 @@ func TestStateFileOfPreviousVersions(t *testing.T) {
 	if string(b) != want {
 		t.Errorf("got:\n%s\nwant:\n%s", b, want)
 	}
-	// The canonical English key wins over a legacy French key when both appear.
 	if err := os.WriteFile(path, []byte(`{"trial":"new","essai":"old"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}

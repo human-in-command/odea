@@ -7,52 +7,34 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The words and codes by which each tool states a failure. A new message of a
-// provider is added here, with its sample in testdata/failure_samples.json: the
-// adapters hold no such list. A failure that matches nothing stays unknown and
-// no decision is taken on it.
+// A new provider message is added here, with its sample in testdata/failure_samples.json: the adapters hold no such list.
+// A failure that matches no sign stays unknown: no decision is taken on it.
 
-// SignMark: what a sign tells the adapter that reads it, a closed list.
 type SignMark string
 
 const (
-	// MarkRefusal: the provider refuses the turn for quota, credit or rate.
-	MarkRefusal SignMark = "refusal"
-	// MarkLasting: such a refusal lasts: the plan is spent, not one model busy.
-	MarkLasting SignMark = "lasting"
-	// MarkBusy: such a refusal passes by itself: a busy model or a short burst.
-	MarkBusy SignMark = "busy"
-	// MarkUnavailable: the endpoint cannot serve for now.
+	MarkRefusal     SignMark = "refusal"
+	MarkLasting     SignMark = "lasting"
+	MarkBusy        SignMark = "busy"
 	MarkUnavailable SignMark = "unavailable"
-	// MarkModelGone: the model does not exist, in words of that tool alone.
-	MarkModelGone SignMark = "modelGone"
-	// MarkSignedOut: the tool must be signed in again.
-	MarkSignedOut SignMark = "signedOut"
-	// MarkNames429: free text that stands for a missing status 429.
-	MarkNames429 SignMark = "names429"
-	// MarkWindowHours: the spent window is the five-hour one.
+	MarkModelGone   SignMark = "modelGone"
+	MarkSignedOut   SignMark = "signedOut"
+	MarkNames429    SignMark = "names429"
 	MarkWindowHours SignMark = "windowHours"
-	// MarkWindowDay: the spent window is the day's.
-	MarkWindowDay SignMark = "windowDay"
-	// MarkWindowCycle: the spent window is the billing cycle's.
+	MarkWindowDay   SignMark = "windowDay"
 	MarkWindowCycle SignMark = "windowCycle"
 )
 
-// FailureSign: one line of the table, a text or a code.
 type FailureSign struct {
-	// Text is looked for in the message, whatever its case unless ExactCase.
-	Text string
-	// Code is a structured status or error code, compared as a whole.
-	Code string
-	Kind apiv3.TurnFailureKind
-	Mark SignMark
-	// Sample is the id of the message in testdata/failure_samples.json.
+	Text      string
+	Code      string
+	Kind      apiv3.TurnFailureKind
+	Mark      SignMark
 	Sample    string
 	ExactCase bool
 	AtEnd     bool
 }
 
-// anyTool: the signs read for no tool in particular.
 const anyTool = ""
 
 var failureSigns = map[string][]FailureSign{
@@ -268,7 +250,6 @@ var failureSigns = map[string][]FailureSign{
 		windowDay("per day", "per-day"),
 		windowDay("daily", "daily"),
 	},
-	// the shared reading of the quota window, for a tool without its own.
 	anyTool: {
 		windowDay("per-day", "free-per-day"),
 		windowDay("per day", "per-day"),
@@ -282,8 +263,7 @@ var failureSigns = map[string][]FailureSign{
 	},
 }
 
-// ReadFailureSign (pure): the sign of this mark that a failure of this tool
-// carries. A matching code is answered first; otherwise the text is read.
+// A matching code is answered first; the text is read only without one.
 func ReadFailureSign(tool string, mark SignMark, text string, codes ...string) (FailureSign, bool) {
 	signs := failureSigns[tool]
 	for _, s := range signs {
@@ -300,14 +280,11 @@ func ReadFailureSign(tool string, mark SignMark, text string, codes ...string) (
 	return FailureSign{}, false
 }
 
-// HasFailureSign (pure): ReadFailureSign, when only the answer matters.
 func HasFailureSign(tool string, mark SignMark, text string, codes ...string) bool {
 	_, found := ReadFailureSign(tool, mark, text, codes...)
 	return found
 }
 
-// HasSharedFailureSign (pure): HasFailureSign, for the signs of no tool in
-// particular.
 func HasSharedFailureSign(mark SignMark, text string) bool {
 	return HasFailureSign(anyTool, mark, text)
 }

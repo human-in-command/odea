@@ -10,8 +10,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// strictInt decodes a strict JSON integer (no floats, booleans, or quoted
-// strings) without failing the enclosing struct on null or mismatched types.
+// Lax on purpose: a null or mismatched field never fails the enclosing struct, so a malformed sibling never fails a read.
 type strictInt struct {
 	val int64
 	ok  bool
@@ -39,8 +38,7 @@ func (n strictInt) String() string {
 	return strconv.FormatInt(n.val, 10)
 }
 
-// laxString decodes JSON strings and numbers into a string, ignoring null or
-// unexpected types so a malformed sibling field never fails a read.
+// Lax on purpose: a null or unexpected value never fails a read.
 type laxString string
 
 func (l *laxString) UnmarshalJSON(data []byte) error {
@@ -57,7 +55,7 @@ func (l *laxString) UnmarshalJSON(data []byte) error {
 
 func (l laxString) String() string { return string(l) }
 
-// laxBool decodes a JSON boolean without failing on null or unexpected types.
+// Lax on purpose: a null or unexpected value never fails the enclosing struct.
 type laxBool bool
 
 func (b *laxBool) UnmarshalJSON(data []byte) error {
@@ -65,8 +63,7 @@ func (b *laxBool) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// laxSlice decodes a JSON array element-by-element, skipping null or malformed
-// entries so one bad sibling never fails the whole list.
+// Lax on purpose: a null or malformed entry is skipped, never failing the whole list.
 type laxSlice[T any] []T
 
 func (s *laxSlice[T]) UnmarshalJSON(data []byte) error {
@@ -375,8 +372,7 @@ type remarkAnchor struct {
 	Quote string `json:"quote"`
 }
 
-// legacyRemarkExtras captures fields emitted only by older servers on remark
-// creation responses (scalar woken string or reminder object).
+// Fields only older servers send on remark creation: a scalar woken string or a reminder object.
 type legacyRemarkExtras struct {
 	woken    string
 	reminder string

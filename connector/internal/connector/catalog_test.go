@@ -87,7 +87,6 @@ func TestConnectorRefreshCatalogWiresToolsAndPersists(t *testing.T) {
 		t.Fatalf("expected catalog.json in temp state dir: %v", err)
 	}
 
-	// Second call sends If-None-Match and receives 304.
 	changed, err = c.RefreshCatalog()
 	if err != nil || changed {
 		t.Fatalf("304 RefreshCatalog: changed=%v err=%v", changed, err)

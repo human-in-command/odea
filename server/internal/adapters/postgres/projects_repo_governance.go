@@ -1,7 +1,5 @@
 package postgres
 
-// ProjectsRepo governance: alerts and repository merge/unmerge.
-
 import (
 	"context"
 	"encoding/json"
@@ -130,8 +128,6 @@ func (r *ProjectsRepo) ResolveAlert(ctx context.Context, alertID int64, resolved
 	return a, nil
 }
 
-// -- Reversible merges -------------------------------------------------------
-
 func (r *ProjectsRepo) ResolveOpenAlertsForRepo(ctx context.Context, repoID int64, resolvedBy, resolution string, kinds []string, now time.Time) (int, error) {
 	tag, err := r.q(ctx).Exec(ctx, `
 		UPDATE repository_alerts
@@ -145,8 +141,6 @@ func (r *ProjectsRepo) ResolveOpenAlertsForRepo(ctx context.Context, repoID int6
 	return int(tag.RowsAffected()), nil
 }
 
-// transferMergeAliases moves the source's key aliases to the target and registers the
-// source's canonical key as a target alias.
 func (r *ProjectsRepo) transferMergeAliases(ctx context.Context, ownerUserID, targetID, sourceID int64, canonicalKey string, now time.Time) error {
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE repository_key_aliases SET repository_id = $1 WHERE repository_id = $2`,
@@ -165,8 +159,6 @@ func (r *ProjectsRepo) transferMergeAliases(ctx context.Context, ownerUserID, ta
 	return nil
 }
 
-// copyMergePresences copies the source's presences onto the machines the target does
-// not already cover, returning the copied machine ids.
 func (r *ProjectsRepo) copyMergePresences(ctx context.Context, targetID, sourceID int64, mergedBy string, now time.Time) ([]int64, error) {
 	srcPresences, err := r.ListPresencesForRepo(ctx, sourceID)
 	if err != nil {
@@ -198,8 +190,6 @@ func (r *ProjectsRepo) copyMergePresences(ctx context.Context, targetID, sourceI
 	return copied, nil
 }
 
-// mergeRepositorySpacesAndMarks merges the source's spaces, all_spaces flag and project
-// marks onto the surviving target.
 func (r *ProjectsRepo) mergeRepositorySpacesAndMarks(ctx context.Context, target, src domain.Repository, targetID, sourceID int64, mergedSpaces domain.SpaceSet, now time.Time) error {
 	if _, err := r.q(ctx).Exec(ctx, `
 		INSERT INTO repository_spaces (repository_id, space_id)
@@ -219,7 +209,6 @@ func (r *ProjectsRepo) mergeRepositorySpacesAndMarks(ctx context.Context, target
 			return fmt.Errorf("merge repository all_spaces: %w", err)
 		}
 	}
-	// The target keeps the marks of both projects.
 	if (src.ClientZDR && !target.ClientZDR) || (src.NoSupervised && !target.NoSupervised) {
 		if _, err := r.q(ctx).Exec(ctx, `
 			UPDATE repositories
@@ -243,7 +232,6 @@ func (r *ProjectsRepo) MergeRepositories(ctx context.Context, ownerUserID, targe
 		return domain.RepositoryMerge{}, err
 	}
 
-	// Collect source aliases + canonical key to transfer to target.
 	srcAliases, err := r.ListKeyAliasesForRepo(ctx, sourceID)
 	if err != nil {
 		return domain.RepositoryMerge{}, err
@@ -256,7 +244,6 @@ func (r *ProjectsRepo) MergeRepositories(ctx context.Context, ownerUserID, targe
 		return domain.RepositoryMerge{}, err
 	}
 
-	// Copy presences from source to target where target lacks that machine.
 	copied, err := r.copyMergePresences(ctx, targetID, sourceID, mergedBy, now)
 	if err != nil {
 		return domain.RepositoryMerge{}, err
@@ -272,7 +259,6 @@ func (r *ProjectsRepo) MergeRepositories(ctx context.Context, ownerUserID, targe
 		return domain.RepositoryMerge{}, err
 	}
 
-	// Mark source repository as merged into target.
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE repositories
 		SET merged_into_id = $1, merged_at = $2, merged_by = $3, updated_at = $2
@@ -301,8 +287,6 @@ func (r *ProjectsRepo) MergeRepositories(ctx context.Context, ownerUserID, targe
 	return merge, nil
 }
 
-// checkUnmergeConflicts refuses an unmerge when another repository occupies the
-// canonical key or display name released by the merge.
 func (r *ProjectsRepo) checkUnmergeConflicts(ctx context.Context, ownerUserID, sourceID int64, restoredKey, restoredName string, keyReleased, nameReleased bool) error {
 	if keyReleased {
 		var conflictID int64
@@ -337,8 +321,6 @@ func (r *ProjectsRepo) checkUnmergeConflicts(ctx context.Context, ownerUserID, s
 	return nil
 }
 
-// restoreMergeAliases moves the transferred aliases back to the source, deleting the
-// one that mirrors the restored canonical key.
 func (r *ProjectsRepo) restoreMergeAliases(ctx context.Context, sourceID, targetID int64, aliases []string, restoredKey string) error {
 	for _, a := range aliases {
 		if strings.EqualFold(a, restoredKey) {
@@ -397,18 +379,15 @@ func (r *ProjectsRepo) UnmergeRepository(ctx context.Context, ownerUserID, sourc
 	restoredKey, keyReleased := domain.RestoreReleasedCanonicalKey(sourceID, src.CanonicalKey, merge.TransferredAliases)
 	restoredName, nameReleased := domain.RestoreReleasedDisplayName(sourceID, src.DisplayName)
 
-	// Refuse before mutating anything if the target (or another repository) still occupies
-	// the original canonical key or display name that was released during the merge.
+	// Refuse before mutating anything.
 	if err := r.checkUnmergeConflicts(ctx, ownerUserID, sourceID, restoredKey, restoredName, keyReleased, nameReleased); err != nil {
 		return domain.RepositoryMerge{}, err
 	}
 
-	// Remove source's canonical key alias from target and move remaining transferred aliases back.
 	if err := r.restoreMergeAliases(ctx, sourceID, merge.TargetRepositoryID, merge.TransferredAliases, restoredKey); err != nil {
 		return domain.RepositoryMerge{}, err
 	}
 
-	// Remove copied presences from target.
 	for _, mid := range merge.CopiedPresences {
 		if _, err := r.q(ctx).Exec(ctx, `
 			DELETE FROM repository_presences
@@ -419,7 +398,6 @@ func (r *ProjectsRepo) UnmergeRepository(ctx context.Context, ownerUserID, sourc
 		}
 	}
 
-	// Restore source repository (including its original canonical key and display name if released).
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE repositories
 		SET canonical_key = $1, display_name = $2,
@@ -445,5 +423,3 @@ func (r *ProjectsRepo) UnmergeRepository(ctx context.Context, ownerUserID, sourc
 	merge.RevertedBy = revertedBy
 	return merge, nil
 }
-
-// -- Collector drifts --------------------------------------------------------

@@ -1,5 +1,3 @@
-// Proposals on another's block are retired: `block propose` and `proposal *`
-// return a soft retired refusal guiding callers to `odea doc reply`.
 package operations
 
 import (

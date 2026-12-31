@@ -1,7 +1,6 @@
 package connector
 
-// No more spawn mode. The `mode` parameter of an old server is ignored
-// (never passed on to the tool), and said in the log.
+// An old server may still send `mode`: it is ignored, never passed to the tool, and logged.
 
 import (
 	"encoding/json"
@@ -50,7 +49,6 @@ func TestIgnoredMode(t *testing.T) {
 	}
 }
 
-// launcherTool: a tool that spawns, and keeps what it was asked.
 type launcherTool struct{ received *contract.Launch }
 
 func (*launcherTool) Name() string                                        { return "cursor-agent" }
@@ -67,8 +65,6 @@ func (o *launcherTool) Launch(l contract.Launch) (*contract.LaunchedSession, err
 	return &contract.LaunchedSession{Job: "j1", SessionKey: "j1"}, nil
 }
 
-// A spawn from an old server that carries `mode: "ask"` leaves anyway,
-// without mode (the field no longer exists), and the log says so.
 func TestLaunchWithModeIgnoredAndLogged(t *testing.T) {
 	root := machine.RealPath(t.TempDir())
 	folder := filepath.Join(root, "ws")
@@ -88,8 +84,6 @@ func TestLaunchWithModeIgnoredAndLogged(t *testing.T) {
 	if err != nil || res.Status != "done" || o.received == nil {
 		t.Fatalf("lancement : %+v %v", res, err)
 	}
-	// the thread and the message of the brief, for the pointer of a cut
-	// brief.
 	if o.received.Thread != 474 || o.received.BriefMsg != 17 {
 		t.Fatalf("fil %d, brief_msg %d", o.received.Thread, o.received.BriefMsg)
 	}

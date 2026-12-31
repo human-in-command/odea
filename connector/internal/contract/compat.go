@@ -1,4 +1,3 @@
-// SemVer compatibility contracts for CLI tool adapters.
 package contract
 
 import (
@@ -8,31 +7,20 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// TestedRange is an optional interface implemented by tool adapters that
-// declare the inclusive SemVer range of versions against which they have been
-// tested. The connector evaluates an installed version against this range to
-// surface non-blocking warnings in status output and future API payloads.
 type TestedRange interface {
 	TestedRange() toolcompat.VersionRange
 }
 
-// TestedRangePayload is the wire-ready representation of a tool adapter's
-// tested SemVer bounds for local diagnostics and future /api/v3/ payloads.
 type TestedRangePayload struct {
 	Min string `json:"min,omitempty"`
 	Max string `json:"max,omitempty"`
 }
 
-// Compatibility captures the SemVer compatibility evaluation of an observed
-// tool version against an adapter's declared tested range.
 type Compatibility struct {
 	Status      toolcompat.Status  `json:"status"`
 	TestedRange TestedRangePayload `json:"tested_range"`
 }
 
-// View returns the compatibility evaluation for local diagnostics and future
-// /api/v3/ installation payloads, or nil when no compatibility evaluation was
-// performed.
 func (c Compatibility) View() *Compatibility {
 	if c.Status == "" {
 		return nil
@@ -42,11 +30,7 @@ func (c Compatibility) View() *Compatibility {
 
 var calVerRe = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
 
-// NormalizeVersionForCompat converts calendar-dated version strings with
-// zero-padded numeric components (such as "2026.05.20-2b5dd59" or
-// "2026.12.01-2cce722") into canonical SemVer 2.0.0 form so toolcompat can
-// evaluate them. Already-valid SemVer strings and unparseable values are
-// returned unchanged.
+// Calendar versions of a tool with zero-padded parts (e.g. 2026.05.20-2b5dd59) are rewritten as SemVer 2.0.0 so toolcompat can evaluate them.
 func NormalizeVersionForCompat(raw string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -73,9 +57,6 @@ func stripLeadingZeros(digits string) string {
 	return trimmed
 }
 
-// EvaluateCompatibility evaluates an observed tool version against the
-// adapter's declared TestedRange. When the adapter does not implement
-// TestedRange, the zero Compatibility value is returned.
 func EvaluateCompatibility(tool Tool, version string) Compatibility {
 	tr, ok := tool.(TestedRange)
 	if !ok {

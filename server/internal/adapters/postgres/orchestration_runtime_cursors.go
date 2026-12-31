@@ -1,8 +1,5 @@
 package postgres
 
-// Orchestration runtime cursors: delivery cursor advance, turn waits and
-// repository end context.
-
 import (
 	"context"
 	"errors"
@@ -16,14 +13,10 @@ import (
 	runtimeports "odea/server/internal/ports/runtime"
 )
 
-// upsertDeliveryThreadReceipts advances the session's thread receipts, using the
-// incremental out-of-order window after the first acknowledgement.
 func (r *OrchestrationRepo) upsertDeliveryThreadReceipts(ctx context.Context, q Querier, sessionID, agentID, prevMsg, newMsg int64, mode domain.WakeMode, now time.Time) error {
 	var err error
 	if prevMsg > 0 {
-		// Incremental window matches the out-of-order commit lookback in
-		// FetchUndeliveredItems, avoiding a full-history messages scan on
-		// every acknowledgement.
+		// Same window as the out-of-order commit lookback in FetchUndeliveredItems: no full messages scan on every acknowledgement.
 		_, err = q.Exec(ctx, `
 			INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode)
 			SELECT $1, m.thread_id, MAX(m.id), $5, $6
@@ -47,8 +40,7 @@ func (r *OrchestrationRepo) upsertDeliveryThreadReceipts(ctx context.Context, q 
 			WHERE thread_receipts.received_upto < EXCLUDED.received_upto
 		`, sessionID, agentID, prevMsg, newMsg, now, mode)
 	} else {
-		// First acknowledgement for a session: use a per-thread backward
-		// index lookup instead of scanning the entire messages table.
+		// The first acknowledgement uses a per-thread backward index lookup, not a scan of the whole messages table.
 		_, err = q.Exec(ctx, `
 			INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode)
 			SELECT $1, tp.thread_id, MAX(m.id), $4, $5
@@ -80,7 +72,6 @@ func (r *OrchestrationRepo) upsertDeliveryThreadReceipts(ctx context.Context, q 
 	return nil
 }
 
-// markRequestsReceivedOnCursor marks the acknowledged request statuses received.
 func markRequestsReceivedOnCursor(ctx context.Context, q Querier, sessionID, agentID, prevMsg, newMsg int64, mode domain.WakeMode, now time.Time) error {
 	_, err := q.Exec(ctx, `
 		UPDATE request_statuses rs
@@ -116,7 +107,6 @@ func markRequestsReceivedOnCursor(ctx context.Context, q Querier, sessionID, age
 	return nil
 }
 
-// markBreadcrumbsReceivedOnCursor marks the acknowledged breadcrumbs received.
 func markBreadcrumbsReceivedOnCursor(ctx context.Context, q Querier, sessionID, agentID, prevBC, newBC int64, mode domain.WakeMode, now time.Time) error {
 	_, err := q.Exec(ctx, `
 		UPDATE breadcrumbs b
@@ -323,7 +313,6 @@ func (r *OrchestrationRepo) MarkTurnWaitDelivered(ctx context.Context, sessionID
 	return tag.RowsAffected() > 0, nil
 }
 
-// resolveEndContextInput carries the session's repository resolution hints.
 type resolveEndContextInput struct {
 	ownerID      int64
 	machineID    int64
@@ -333,8 +322,7 @@ type resolveEndContextInput struct {
 	root, wd     string
 }
 
-// resolveEndContextRepository resolves the session's repository from its linked id,
-// normalized remote and machine presences, in the same order as the end context rules.
+// Sources are tried in the order of the end context rules, which the result depends on.
 func resolveEndContextRepository(ctx context.Context, q Querier, in resolveEndContextInput) (int64, bool, error) {
 	var repoID int64
 	var err error
@@ -361,8 +349,6 @@ func resolveEndContextRepository(ctx context.Context, q Querier, in resolveEndCo
 	return repoID, found, nil
 }
 
-// lookupRepositoryByKey looks up a repository by canonical or alias key for an
-// owner, returning found=false (and no error) when no row matches.
 func lookupRepositoryByKey(ctx context.Context, q Querier, ownerID int64, key string) (int64, bool, error) {
 	if key == "" {
 		return 0, false, nil
@@ -382,8 +368,6 @@ func lookupRepositoryByKey(ctx context.Context, q Querier, ownerID int64, key st
 	return 0, false, err
 }
 
-// resolveByRemoteKey resolves the repository from the normalized remote, applying the
-// owner's forge aliases.
 func resolveByRemoteKey(ctx context.Context, q Querier, ownerID int64, remote string) (int64, bool, error) {
 	aliases := map[string]string{}
 	arows, err := q.Query(ctx, `SELECT alias_host, canonical_host FROM forge_aliases WHERE owner_user_id = $1`, ownerID)
@@ -402,8 +386,6 @@ func resolveByRemoteKey(ctx context.Context, q Querier, ownerID int64, remote st
 	return lookupRepositoryByKey(ctx, q, ownerID, domain.NormalizeRemote(remote, aliases))
 }
 
-// resolveByPresencePaths resolves the repository from the session's machine presence
-// paths, falling back to derived repository keys.
 func resolveByPresencePaths(ctx context.Context, q Querier, in resolveEndContextInput, repoID int64, found bool) (int64, bool, error) {
 	for _, path := range []string{in.root, in.wd} {
 		if found || path == "" {
@@ -433,7 +415,6 @@ func resolveByPresencePaths(ctx context.Context, q Querier, in resolveEndContext
 	return repoID, found, nil
 }
 
-// followRepositoryMerges walks reversible merges up to the active repository.
 func followRepositoryMerges(ctx context.Context, q Querier, repoID int64) (int64, error) {
 	for depth := 0; depth < 16; depth++ {
 		var into *int64
@@ -448,9 +429,7 @@ func followRepositoryMerges(ctx context.Context, q Querier, repoID int64) (int64
 	return repoID, nil
 }
 
-// GetRepositoryEndContext resolves the tracked repository of a session (following merges)
-// and whether the session already touched its sheet. It returns a nil repository when the
-// session's repository is ignored on its machine, belongs to another owner, or is untracked.
+// A nil repository means the session's repository is ignored on its machine, belongs to another owner, or is untracked.
 func (r *OrchestrationRepo) GetRepositoryEndContext(ctx context.Context, sessionID int64, authorLabel string) (domain.RepositoryEndContext, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (

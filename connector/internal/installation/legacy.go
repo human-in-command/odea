@@ -1,16 +1,8 @@
 package installation
 
-// The old installation of Agora (Python client, v1), left active after a
-// re-enrollment — in a beta test, each session of one machine declared
-// itself twice (`agora-hook` hooks, `agora-relay.py` relay, token of the old
-// machine).
-//
-// Safeguards:
-//   - only what is recognized ONE BY ONE as belonging to Agora is proposed: the hook entries whose command contains "agora" (outside the Go binary's hook shim), the relay (processes and unit whose command names `agora-relay`), the listed files of `~/.local/share/agora/` and `~/.cache/agora-relay/`, and in `~/.config/agora/` only the `token` and `token.v1-*` tokens;
-//   - never `~/.config/agora` as a whole (it may hold the files of other tools), never the `identity*.txt` keys — removed from machines, nothing reads them any more; the cleanup does not propose them, it only reports them;
-//   - nothing is ticked by default: the list is shown, the human ticks; `--oui` cleans nothing;
-//   - a still valid token is revoked by itself on the server side BEFORE being erased; if it cannot be, it is kept. The token of the current installation, and that of this same machine, are never proposed; a token Agora cannot judge (unreachable) neither;
-//   - outright deletion (the owner's decision), never silent: each operation has its line; a file that appeared after the list is not touched; a symbolic link is removed, never followed.
+// Leftovers of the Agora v1 client, recognized one by one: never `~/.config/agora` as a whole
+// (other tools may use it), nothing ticked by default (`--oui` cleans nothing), a still valid
+// token revoked on the server before it is erased, a symbolic link removed, never followed.
 
 import (
 	"fmt"
@@ -27,9 +19,9 @@ import (
 type TokenState int
 
 const (
-	TokenUnverifiable TokenState = iota // Agora unreachable, or unexpected response
-	TokenValid                          // accepted: it will be revoked before being erased
-	TokenRejected                       // refused (401/403): already without effect
+	TokenUnverifiable TokenState = iota
+	TokenValid
+	TokenRejected
 )
 
 type Process struct {
@@ -42,35 +34,31 @@ type NamedHooks struct {
 	Hooks contract.OldHooksCleaner
 }
 
-// LegacyEnv: what detection and cleanup touch, injected (the tests pass a
-// dummy home directory and dummy functions).
 type LegacyEnv struct {
 	Home           string
 	Hooks          []NamedHooks
-	CurrentToken   string // that of the current installation ("": to be enrolled)
-	CurrentMachine string // the enrolled name, or the one to enroll
+	CurrentToken   string
+	CurrentMachine string
 	Process        func() []Process
 	CommandOf      func(pid int) string // read again right before stopping
 	Kill           func(pid int) error
 	Systemctl      func(args ...string) error
 	Identifier     func(token string) (machine string, currentState TokenState)
-	Revoke         func(token string) error // by the token itself
+	Revoke         func(token string) error
 
 	Skills []NamedSkill
 }
 
-// Legacy: a recognized element, to be ticked to delete it.
 type Legacy struct {
-	Kind    string // hooks, relais, dossier, jeton, skill
+	Kind    string
 	Label   string
 	Detail  string
-	Checked bool     // always false: the human ticks
-	Paths   []string // files to remove (folder, unit, token, skill)
-	Root    string   // the recognized folder the files come from (folder, skill)
+	Checked bool // always false: the human ticks
+	Paths   []string
+	Root    string
 	PIDs    []int
 	hooks   contract.OldHooksCleaner
-	token   string // never shown
-	// Revoke: still valid token, to be revoked before erasing it.
+	token   string
 	Revoke  bool
 	Machine string
 }
@@ -165,7 +153,6 @@ func truncate(s string, n int) string {
 	return string([]rune(s)[:n]) + "…"
 }
 
-// detectFolder: the files (and links) under ~/<rel>, listed one by one.
 func detectFolder(home, rel string) *Legacy {
 	root := filepath.Join(home, rel)
 	st, err := os.Lstat(root)
@@ -252,8 +239,6 @@ func detectTokens(env *LegacyEnv, a *LegacyInstall) {
 	}
 }
 
-// CleanLegacyInstall: applies the ticked elements (`coche(i)`, i: index in
-// a.Items); one line per operation.
 func CleanLegacyInstall(env *LegacyEnv, a *LegacyInstall, checked func(int) bool) []string {
 	var out []string
 	if a == nil {
@@ -321,9 +306,8 @@ func stopRelays(env *LegacyEnv, x Legacy) []string {
 	return out
 }
 
-// deleteLists: the listed files, then the folders that became empty
-// under `racine` (from the deepest to the highest, `racine` included); what
-// remains is said.
+// Deletes the listed files, then only the folders left empty under the root, deepest first.
+// A folder that still holds something is kept and reported.
 func deleteLists(root string, files []string) []string {
 	var out []string
 	n := 0
@@ -345,11 +329,11 @@ func deleteLists(root string, files []string) []string {
 		}
 	}
 	if root != "" && !folders[root] {
-		l = append(l, root) // a recognized empty folder, listed without a file
+		l = append(l, root)
 	}
 	sort.Slice(l, func(i, j int) bool { return len(l[i]) > len(l[j]) })
 	for _, d := range l {
-		_ = os.Remove(d) // only if it is empty
+		_ = os.Remove(d)
 	}
 	out = append(out, fmt.Sprintf("%d file(s) deleted under %s", n, root))
 	if root != "" {
@@ -386,7 +370,7 @@ func userSystemctl(args ...string) error {
 	}
 	exe, err := exec.LookPath("systemctl")
 	if err != nil {
-		return nil // no systemd: the units do not exist
+		return nil
 	}
 	if out, err := exec.Command(exe, args...).CombinedOutput(); err != nil {
 		return fmt.Errorf("%v : %s", err, strings.TrimSpace(string(out)))

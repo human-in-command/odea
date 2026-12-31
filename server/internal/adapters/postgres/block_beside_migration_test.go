@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestBlockBesideMigration000034 upgrades a populated database: a deck deposited
-// before agent-made layouts keeps the arrangement of the interface, also when a panel
-// joins it, until the agent places one beside another.
 func TestBlockBesideMigration000034(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

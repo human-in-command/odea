@@ -12,12 +12,10 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ConductRepo implements ports.ConductRepository against PostgreSQL.
 type ConductRepo struct {
 	pool *pgxpool.Pool
 }
 
-// NewConductRepo creates a PostgreSQL ConductRepository.
 func NewConductRepo(pool *pgxpool.Pool) *ConductRepo {
 	return &ConductRepo{pool: pool}
 }
@@ -56,7 +54,6 @@ func positiveInt64Ptr(v *int64) *int64 {
 	return &cp
 }
 
-// RecordConductEvent persists a single content-free conduct event row.
 func (r *ConductRepo) RecordConductEvent(ctx context.Context, ev domain.ConductEventRecord) error {
 	if r == nil || r.pool == nil {
 		return nil
@@ -92,9 +89,6 @@ func (r *ConductRepo) RecordConductEvent(ctx context.Context, ev domain.ConductE
 	return nil
 }
 
-// ResolveLatestSessionReminder marks the latest unfollowed reminder per
-// matching rule for sessionID (optionally scoped to threadID) since cutoff as
-// followed in a single query.
 func (r *ConductRepo) ResolveLatestSessionReminder(
 	ctx context.Context,
 	sessionID int64,
@@ -150,8 +144,6 @@ func (r *ConductRepo) ResolveLatestSessionReminder(
 	return nil
 }
 
-// ResolveThreadReminders marks all unfollowed reminders for (threadID, rule)
-// since cutoff as followed.
 func (r *ConductRepo) ResolveThreadReminders(
 	ctx context.Context,
 	threadID int64,
@@ -199,8 +191,6 @@ func (r *ConductRepo) ResolveThreadReminders(
 	return nil
 }
 
-// ResolveLatestAgentReminder marks the latest unfollowed reminder for
-// (agentID, rule) since cutoff as followed.
 func (r *ConductRepo) ResolveLatestAgentReminder(
 	ctx context.Context,
 	agentID int64,
@@ -254,7 +244,6 @@ func (r *ConductRepo) ResolveLatestAgentReminder(
 	return nil
 }
 
-// RecordWriteRefusal persists a 4xx write refusal into write_refusals.
 func (r *ConductRepo) RecordWriteRefusal(ctx context.Context, rec domain.WriteRefusalRecord) error {
 	if r == nil || r.pool == nil {
 		return nil
@@ -282,8 +271,6 @@ func (r *ConductRepo) RecordWriteRefusal(ctx context.Context, rec domain.WriteRe
 	return nil
 }
 
-// QueryConductWindow aggregates installation-wide conduct events since cutoff
-// into per-rule totals and names only the agents owned by viewerUserID.
 func (r *ConductRepo) QueryConductWindow(
 	ctx context.Context,
 	days int,

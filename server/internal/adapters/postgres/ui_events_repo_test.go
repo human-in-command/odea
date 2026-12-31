@@ -11,9 +11,7 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// legacyAncestorTeamsSQL is the query publishSessionTeamUIEvent used before agora#79
-// (recursion keyed by (session_id, depth), one OR branch), kept to prove the new one
-// notifies the same teams.
+// Kept to prove the query that replaced it notifies the same teams.
 const legacyAncestorTeamsSQL = `
 	WITH RECURSIVE ancestor_sessions(session_id, depth) AS (
 		SELECT UNNEST($1::bigint[]), 0
@@ -93,17 +91,13 @@ func TestSessionAncestorTeamsMatchLegacyWalk(t *testing.T) {
 		s[i] = one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at) VALUES ($1, $2, 'acp', 'poll', $3, $3) RETURNING id`, ag, codes[i], now)
 	}
 
-	// Lineage: s4 (idx 3) <- relaunch of s3 (idx 2) <- spawned by s2 (idx 1), recorded in the
-	// action result <- spawned by s1 (idx 0), recorded by target_session_id.
 	exec(`UPDATE sessions SET relaunch_of = $2 WHERE id = $1`, s[3], s[2])
 	exec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state)
 	      VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'a@m', 1, 'done')`, s[1], s[0])
 	exec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state, result, result_session_id)
 	      VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'a@m', 1, 'done', jsonb_build_object('session_id', $3::bigint), $3)`, s[0], s[1], s[2])
-	// A result without a numeric session id must be ignored, not raise.
 	exec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state, result)
 	      VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'a@m', 1, 'done', '{"session_id": "not-a-number"}'::jsonb)`, s[0], s[1])
-	// A cycle: s5 (idx 4) and s6 (idx 5) are relaunches of each other.
 	exec(`UPDATE sessions SET relaunch_of = $2 WHERE id = $1`, s[4], s[5])
 	exec(`UPDATE sessions SET relaunch_of = $2 WHERE id = $1`, s[5], s[4])
 
@@ -111,8 +105,6 @@ func TestSessionAncestorTeamsMatchLegacyWalk(t *testing.T) {
 		return one(`INSERT INTO threads (subject, created_by, state, scope, team_id, created_at, last_activity_at)
 		            VALUES ($1, $2, $3, 'team', $4, $5, $5) RETURNING id`, subject, agentA, state, teamID, now)
 	}
-	// t1: the root session participates. t2: agent A participates without a session.
-	// t3: agent B without a session. t4: closed thread of the root session (never notified).
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`, thread("thread one", t1, "open"), agentA, s[0])
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, NULL, 'member')`, thread("thread two", t2, "open"), agentA)
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, NULL, 'member')`, thread("thread three", t3, "open"), agentB)
@@ -164,7 +156,6 @@ func TestSessionAncestorTeamsMatchLegacyWalk(t *testing.T) {
 		})
 	}
 
-	// With sequential scans disabled the planner must be able to use both new indexes.
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		t.Fatalf("begin: %v", err)

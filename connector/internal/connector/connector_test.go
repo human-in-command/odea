@@ -16,7 +16,6 @@ func s(v string) *string { return &v }
 func i(v int64) *int64   { return &v }
 func b(v bool) *bool     { return &v }
 
-// The sobriety of sends (`mesure_a_envoyer`, `a_redire`), case by case.
 func TestRestraint(t *testing.T) {
 	base := &Metrics{Model: s("opus"), ContextUsed: i(100000), InTurn: b(false)}
 	cases := []struct {
@@ -92,8 +91,6 @@ func TestChoicesAndRules(t *testing.T) {
 	}
 }
 
-// The date of the value leaves with it in the send, and a date alone does
-// not make a send.
 func TestMeasuredAtInSend(t *testing.T) {
 	m := &Metrics{ContextUsed: i(870000), MeasuredAt: s("2026-10-03T23:42:53.765Z")}
 	v := m.View()
@@ -111,8 +108,6 @@ func TestMeasuredAtInSend(t *testing.T) {
 	}
 }
 
-// The measured reasoning level leaves with the measurement, and its change
-// makes a send.
 func TestReasoningInSend(t *testing.T) {
 	m := &Metrics{Model: s("GLM-5.3"), Reasoning: s("max")}
 	v := m.View()
@@ -133,8 +128,6 @@ func TestReasoningInSend(t *testing.T) {
 	}
 }
 
-// The level requested at spawn, read from the action's parameters — a short
-// word; everything else counts as "the tool's default".
 func TestRequestedReasoning(t *testing.T) {
 	cases := map[any]string{"max": "max", " high ": "high", "x-high_2": "x-high_2", nil: "", "": "",
 		"a b": "", "--model": "", 3: "", strings.Repeat("a", 41): ""}
@@ -150,8 +143,6 @@ func TestRequestedReasoning(t *testing.T) {
 	}
 }
 
-// The isolation requested at spawn — "worktree" only; everything else
-// (absent, none, malformed) counts as the default: on the repository.
 func TestRequestedIsolation(t *testing.T) {
 	cases := map[any]string{"worktree": "worktree", " worktree ": "worktree", "aucune": "", "": "", nil: "",
 		"autre": "", 3: ""}

@@ -1,7 +1,5 @@
 package providers
 
-// The readings of OpenCode's configuration and auth.json, by provider id.
-
 import (
 	"encoding/json"
 	"strings"
@@ -17,7 +15,6 @@ type openCodeConfigDoc struct {
 	} `json:"provider"`
 }
 
-// parseOpenCodeConfig: nil if unreadable; `//` lines (JSONC) are ignored.
 func parseOpenCodeConfig(config string) *openCodeConfigDoc {
 	var lines []string
 	for _, l := range strings.Split(config, "\n") {
@@ -32,7 +29,6 @@ func parseOpenCodeConfig(config string) *openCodeConfigDoc {
 	return &doc
 }
 
-// openCodeConfigKeyFile (pure): the `{file:<path>}` of the provider's apiKey.
 func openCodeConfigKeyFile(config, provider string) string {
 	doc := parseOpenCodeConfig(config)
 	if doc == nil {
@@ -45,8 +41,6 @@ func openCodeConfigKeyFile(config, provider string) string {
 	return strings.TrimSpace(m[1])
 }
 
-// openCodeConfigNames (pure): the config mentions the provider, or a default
-// model of it.
 func openCodeConfigNames(config, provider string) bool {
 	doc := parseOpenCodeConfig(config)
 	if doc == nil {
@@ -58,7 +52,6 @@ func openCodeConfigNames(config, provider string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(doc.Model)), provider+"/")
 }
 
-// openCodeAuthHas (pure): auth.json holds an entry for the provider.
 func openCodeAuthHas(raw []byte, provider string) bool {
 	var doc map[string]json.RawMessage
 	if json.Unmarshal(raw, &doc) != nil {

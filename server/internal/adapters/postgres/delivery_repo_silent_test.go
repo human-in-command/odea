@@ -11,10 +11,6 @@ import (
 	runtimeports "odea/server/internal/ports/runtime"
 )
 
-// The stored messages.silent flag and the delivery/pending queries must agree
-// with domain.IsSilentSystemEvent across every event shape, including the three
-// formerly divergent cases (invited by credit_moved, invited requested without
-// by/pending, and JSON null-valued keys).
 func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -161,8 +157,6 @@ func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 		t.Errorf("CountInboxPending = %d, want %d", pending, wantDeliveredCount)
 	}
 
-	// After advancing past all delivered rows, posting a silent system message
-	// must keep ListSessionsMaybePending and CountInboxPending empty.
 	maxID := ids[len(ids)-1]
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO thread_receipts (session_id, thread_id, received_upto, mode)

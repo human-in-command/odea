@@ -1,11 +1,8 @@
 package apiv3
 
-// Closed lists and shapes of the automatic answer to a card.
-
 // CardStakes is what a card commits when it is answered (messages.stakes).
 type CardStakes string
 
-// Card stakes.
 const (
 	CardStakesNone        CardStakes = "none"
 	CardStakesAccess      CardStakes = "access"
@@ -16,7 +13,6 @@ const (
 	CardStakesOther       CardStakes = "other"
 )
 
-// AllCardStakes returns every card stakes value.
 func AllCardStakes() []CardStakes {
 	return []CardStakes{
 		CardStakesNone, CardStakesAccess, CardStakesPublication, CardStakesSpending,
@@ -24,7 +20,6 @@ func AllCardStakes() []CardStakes {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s CardStakes) Valid() bool {
 	for _, v := range AllCardStakes() {
 		if s == v {
@@ -38,7 +33,6 @@ func (s CardStakes) Valid() bool {
 // automatically (users and repositories columns).
 type AutoAnswerThreshold string
 
-// Auto-answer thresholds.
 const (
 	AutoAnswerThresholdNever  AutoAnswerThreshold = "never"
 	AutoAnswerThresholdFrom95 AutoAnswerThreshold = "from_95"
@@ -54,7 +48,6 @@ func AllAutoAnswerThresholds() []AutoAnswerThreshold {
 	}
 }
 
-// Valid reports whether t is one of the closed list.
 func (t AutoAnswerThreshold) Valid() bool {
 	for _, v := range AllAutoAnswerThresholds() {
 		if t == v {
@@ -67,19 +60,16 @@ func (t AutoAnswerThreshold) Valid() bool {
 // AutoAnswerStatus is the state of an auto answer (auto_answers.status).
 type AutoAnswerStatus string
 
-// Auto-answer statuses.
 const (
 	AutoAnswerStatusHeld      AutoAnswerStatus = "held"
 	AutoAnswerStatusSent      AutoAnswerStatus = "sent"
 	AutoAnswerStatusCorrected AutoAnswerStatus = "corrected"
 )
 
-// AllAutoAnswerStatuses returns every status.
 func AllAutoAnswerStatuses() []AutoAnswerStatus {
 	return []AutoAnswerStatus{AutoAnswerStatusHeld, AutoAnswerStatusSent, AutoAnswerStatusCorrected}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s AutoAnswerStatus) Valid() bool {
 	for _, v := range AllAutoAnswerStatuses() {
 		if s == v {
@@ -109,7 +99,6 @@ const (
 	AutoAnswerReasonBelowThreshold   AutoAnswerReason = "below_threshold"
 )
 
-// AllAutoAnswerReasons returns every reason, in the order the rule checks them.
 func AllAutoAnswerReasons() []AutoAnswerReason {
 	return []AutoAnswerReason{
 		AutoAnswerReasonNoOptions, AutoAnswerReasonNoRecommendation, AutoAnswerReasonNoConfidence,
@@ -119,7 +108,6 @@ func AllAutoAnswerReasons() []AutoAnswerReason {
 	}
 }
 
-// Valid reports whether r is one of the closed list.
 func (r AutoAnswerReason) Valid() bool {
 	for _, v := range AllAutoAnswerReasons() {
 		if r == v {
@@ -133,18 +121,15 @@ func (r AutoAnswerReason) Valid() bool {
 // global one.
 type AutoAnswerScope string
 
-// Auto-answer scopes.
 const (
 	AutoAnswerScopeProject AutoAnswerScope = "project"
 	AutoAnswerScopeGlobal  AutoAnswerScope = "global"
 )
 
-// AllAutoAnswerScopes returns every scope.
 func AllAutoAnswerScopes() []AutoAnswerScope {
 	return []AutoAnswerScope{AutoAnswerScopeProject, AutoAnswerScopeGlobal}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s AutoAnswerScope) Valid() bool {
 	for _, v := range AllAutoAnswerScopes() {
 		if s == v {

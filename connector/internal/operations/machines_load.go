@@ -1,4 +1,3 @@
-// The load line of `odea machines`.
 package operations
 
 import (
@@ -11,9 +10,7 @@ import (
 
 const gibibyte = 1 << 30
 
-// loadLine: what a machine goes through, from the `load` of GET
-// /api/v3/machines. Each value the machine could not read is left out, and a
-// stale load shows no figure.
+// A value the machine could not read is left out, and a stale load shows no figure.
 func loadLine(load apiv3.MachineLoad, now time.Time) string {
 	if load.State != apiv3.MachineLoadFresh || load.Last == nil {
 		at, err := time.Parse(time.RFC3339, load.Minute)
@@ -71,7 +68,6 @@ func bracketed(details []string) string {
 	return " (" + strings.Join(details, ", ") + ")"
 }
 
-// memoryText: "used/total GiB", or the one that is known.
 func memoryText(used, total *int64) string {
 	gib := func(v *int64) string { return fmt.Sprintf("%.1f", float64(*v)/gibibyte) }
 	switch {

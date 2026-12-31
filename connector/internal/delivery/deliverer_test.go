@@ -16,7 +16,7 @@ type fakeDelivery struct {
 	depositedList []string
 	msgs          []*contract.DeliveryMessage
 	alive         bool
-	endDecided    bool // termination already decided by an action (not an observed death)
+	endDecided    bool
 	closed        bool
 	sid           int64
 	failing       bool
@@ -45,15 +45,11 @@ func (f *fakeDelivery) SessionID() int64 { return f.sid }
 func (f *fakeDelivery) Close() error     { f.closed = true; return nil }
 
 type fakeTool struct {
-	name   string
-	label  string
-	opened []*fakeDelivery
-	multi  bool
-	// fields: contract.DeclarationFields, nil: the tool adds nothing (trials
-	// of the welcome: TestWelcomeWitnesses).
-	fields func(sig contract.Signal) contract.ToolFields
-	// wokenKeys: contract.ConnectorWakeup (ZCode: a conversation the
-	// connector spawned itself); nil or absent: no.
+	name      string
+	label     string
+	opened    []*fakeDelivery
+	multi     bool
+	fields    func(sig contract.Signal) contract.ToolFields
 	wokenKeys map[string]bool
 }
 
@@ -140,8 +136,6 @@ func TestDelivererServeDepositAck(t *testing.T) {
 	if len(liv.depositedList) != 2 || !strings.Contains(liv.depositedList[0], "\"S\"") || strings.Contains(liv.depositedList[1], "\"S\"") {
 		t.Errorf("dépôts : %q", liv.depositedList)
 	}
-	// each message leaves with its number and its thread (the pointer of a
-	// message the tool would cut).
 	if len(liv.msgs) != 2 || liv.msgs[1] == nil || liv.msgs[1].ID != "12" || liv.msgs[1].Thread != "35" {
 		t.Errorf("msg : %v", liv.msgs)
 	}
@@ -158,12 +152,10 @@ func TestDelivererServeDepositAck(t *testing.T) {
 		ackBody.Accuses[0].SessionID != 61 || ackBody.Accuses[0].Jusqua != "12.0" {
 		t.Errorf("accusé : %s", last)
 	}
-	// another key of the same process replaces the session (Claude) ...
 	l.Serve(map[string]any{"outil": "claude-code", "session_id": int64(63), "cle": "k3", "pid": 4242}, 999, true)
 	if !liv.closed || l.ServedOf(61) != nil {
 		t.Error("même processus : l'ancienne session est remplacée")
 	}
-	// ... not for ZCode (one process, several sessions)
 	z := &fakeTool{name: "zcode", multi: true}
 	l.Tools["zcode"] = z
 	l.Serve(map[string]any{"outil": "zcode", "session_id": int64(70), "cle": "sess_a", "pid": 4242}, 999, true)
@@ -182,10 +174,8 @@ func TestDelivererServeDepositAck(t *testing.T) {
 	}
 }
 
-// TestDropByKeyWithoutDetaching: a clean detachment, the original
-// race being between two concurrent detachments for the same end (one
-// through the reported action, the other through the pulse) — a "a quitté le
-// fil" that arrived before the "terminée" of the action's report.
+// Race: two detachments for the same end, one from the reported action and one from the pulse.
+// The pulse's 'left the thread' can arrive before the action's 'terminated' report.
 func TestDropByKeyWithoutDetaching(t *testing.T) {
 	var calls []string
 	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, session int64) (any, error) {
@@ -210,8 +200,6 @@ func TestDropByKeyWithoutDetaching(t *testing.T) {
 			t.Errorf("détachement en double : %q (le rendu de l'action le fait déjà côté serveur)", a)
 		}
 	}
-	// Idempotent: a pulse that would see the same end afterwards does not
-	// detach a second time (session already closed).
 	calls = nil
 	l.OnePulse()
 	for _, a := range calls {
@@ -224,12 +212,8 @@ func TestDropByKeyWithoutDetaching(t *testing.T) {
 	}
 }
 
-// TestPulseDecidedEndDoesNotDetach: the pulse itself applies the
-// rule, not only DropByKey — it reproduces the real race (the pulse
-// passes DURING Finish(), before the action is reported, so before any
-// call to DropByKey). Pulse() returning endDecided=true (3rd value) must
-// never cause a DELETE; only a death observed on its own (endDecided false)
-// is detached.
+// The pulse can pass during Finish(), before the action is reported: an end the pulse decided itself must never cause a DELETE.
+// Only a death observed on its own (endDecided false) detaches.
 func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 	var calls []string
 	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, session int64) (any, error) {
@@ -240,7 +224,6 @@ func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 	m := fakeMachine{parents: map[int]int{999: 4242}}
 	l := NewDeliverer(call, []contract.Tool{o}, m)
 
-	// Terminated by Odea (an action being reported): no DELETE.
 	l.Serve(map[string]any{"outil": "zcode", "session_id": int64(84), "cle": "sess_a", "pid": 4242}, 999, true)
 	o.opened[0].alive = false
 	o.opened[0].endDecided = true
@@ -255,7 +238,6 @@ func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 		}
 	}
 
-	// Died on its own (process gone, no action): still detached.
 	l.Serve(map[string]any{"outil": "zcode", "session_id": int64(85), "cle": "sess_b", "pid": 4242}, 999, true)
 	o.opened[1].alive = false
 	o.opened[1].endDecided = false
@@ -266,10 +248,6 @@ func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 	}
 }
 
-// TestConnectorWakeupListenRequest: the session of a tool with
-// contract.ConnectorWakeup (ZCode: a conversation spawned by the
-// connector, restarted by it — no watch, it listens) is "ecoute": true in
-// Request, without an idle watch held (WatchUp nil here).
 func TestConnectorWakeupListenRequest(t *testing.T) {
 	o := &fakeTool{name: "zcode", multi: true, wokenKeys: map[string]bool{"sess_lancee": true}}
 	m := fakeMachine{parents: map[int]int{999: 4242}}
@@ -290,8 +268,6 @@ func TestConnectorWakeupListenRequest(t *testing.T) {
 	}
 }
 
-// refusingTool: a fakeTool whose LocalSession refuses (a Claude session
-// absent from the registry of the living, for example).
 type refusingTool struct {
 	*fakeTool
 }
@@ -300,10 +276,8 @@ func (o *refusingTool) LocalSession(r contract.SessionRef) (*contract.LocalSessi
 	return nil, &contract.No{Reason: "session absente du registre local ~/.claude/sessions (processus introuvable)"}
 }
 
-// TestResumePendingStaysWakeable: a resumption line
-// refused "session_introuvable" is not thrown away when the tool says the
-// conversation can be woken by the connector (dead Claude Code, the
-// connector will restart it); unknown to it, it is thrown away as before.
+// A resumption refused as session_introuvable is kept when the tool says the connector can wake it (a dead Claude Code it restarts).
+// Otherwise it is dropped, as before.
 func TestResumePendingStaysWakeable(t *testing.T) {
 	call := v3TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return map[string]any{}, nil })
 	o := &refusingTool{&fakeTool{name: "claude-code", wokenKeys: map[string]bool{"cse_morte": true}}}
@@ -330,8 +304,6 @@ func TestResumePendingStaysWakeable(t *testing.T) {
 	}
 }
 
-// TestExcludedToolSessionsComeBack: excluding a tool stops serving its open sessions
-// without detaching them; allowing it again serves them, a restart in between included.
 func TestExcludedToolSessionsComeBack(t *testing.T) {
 	var calls []string
 	call := v3TimedCall(t, func(m, ch string, _ any, _ time.Duration, _ int64) (any, error) {

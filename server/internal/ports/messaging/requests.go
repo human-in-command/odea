@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// RequestRepository manages request status tracking and withdrawal.
 type RequestRepository interface {
 	CreateRequestStatus(ctx context.Context, rs domain.RequestStatus) (domain.RequestStatus, error)
 	ListRequestStatusesByMessages(ctx context.Context, messageIDs []int64) (map[int64][]domain.RequestStatus, error)

@@ -9,11 +9,6 @@ import (
 	"odea/connector/internal/grammar"
 )
 
-// odea deposer --remplace <d> — a new version of the document, which keeps
-// its number. The body goes to POST …/documents/<d>/version; the output says
-// the number, the version and who will see it as modified; nothing sent if
-// the command contradicts itself.
-
 func version(n int64, audience, human string, unchanged bool) any {
 	r := v3fake.JSON(apiv3.DocumentReplaceResponse{
 		DocumentResponse: v3fake.Document(396, n, "Plan", apiv3.DocumentAudience(audience)), Unchanged: unchanged})

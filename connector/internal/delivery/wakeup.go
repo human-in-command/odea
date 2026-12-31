@@ -10,14 +10,8 @@ type saidMode struct {
 	fromLaunch bool
 }
 
-// SessionModeOf: the permission mode of the session's tool, if known — the
-// one the hook shim saw (`permission_mode` of the hook, otherwise the
-// command line of the ancestors), otherwise, for a session born from an
-// action of the connector (`sig.Action`), that of the spawn: the machine's
-// `tools.<outil>.permission` configuration, which the connector passed to
-// the tool (connector/actions.go) as the tool receives it
-// (contract.LaunchMode), with `fromLaunch` true. "" otherwise: never a
-// guessed mode.
+// The mode the session's hook saw (permission_mode, else the ancestors' command line); for a session born from a connector action, the spawn's configured mode (fromLaunch).
+// "" otherwise: never a guessed mode.
 func (a *Welcome) SessionModeOf(sig contract.Signal) (mode string, fromLaunch bool) {
 	if sig.Mode != "" {
 		return sig.Mode, false
@@ -31,10 +25,6 @@ func (a *Welcome) SessionModeOf(sig contract.Signal) (mode string, fromLaunch bo
 	return "", false
 }
 
-// WakeupLines: contract.WelcomeContext — the "Réveil" line of session `sid`
-// (delivered: according to what the tool receives at rest, PartialWakeup;
-// not: `raison`), then that of its permissions if the mode is known. The
-// mode is kept for `agora fiche` (WakeupOf).
 func (a *Welcome) WakeupLines(sig contract.Signal, sid int64, wasDelivered bool, reason string) []string {
 	mode, launched := a.SessionModeOf(sig)
 	a.mu.Lock()
@@ -57,9 +47,6 @@ func (a *Welcome) wakeupLines(tool, key string, wasDelivered bool, reason string
 	return []string{l}
 }
 
-// WakeupOf: the "Réveil" (and permissions) lines of session `sid` as the
-// connector would say them now — `agora fiche` adds them to the welcome
-// sheet, like the hook. Delivered: served by the deliverer at this instant.
 func (a *Welcome) WakeupOf(sid int64) []string {
 	a.mu.Lock()
 	m := a.modes[sid]
@@ -74,6 +61,4 @@ func (a *Welcome) WakeupOf(sid int64) []string {
 	return a.wakeupLines(s.Tool, s.Key, true, "", m)
 }
 
-// CutDeliveryReason: "livraison": false in the connector's
-// configuration.
 const CutDeliveryReason = "delivery disabled on this machine (\"livraison\": false in the connector configuration)"

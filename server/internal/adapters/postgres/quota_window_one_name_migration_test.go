@@ -31,8 +31,6 @@ func TestQuotaWindowOneNameMigration000088(t *testing.T) {
 		t.Fatalf("seed tool account: %v", err)
 	}
 	base := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	// In scope "" the English name is the newer one, in scope "old-english" the
-	// former one is.
 	for _, row := range []struct {
 		scope, window string
 		used          float64
@@ -82,7 +80,6 @@ func TestQuotaWindowOneNameMigration000088(t *testing.T) {
 		t.Fatalf("migrate 000088: %v", err)
 	}
 	check()
-	// A second run of the very same file changes nothing.
 	body, err := fs.ReadFile(migrations.FS, "000088_quota_window_one_name.sql")
 	if err != nil {
 		t.Fatalf("read 000088: %v", err)

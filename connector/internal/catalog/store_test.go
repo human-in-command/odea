@@ -44,7 +44,7 @@ func TestStoreLifecycle200_304_404_OfflineAndDisk0600(t *testing.T) {
 	dir := t.TempDir()
 	cachePath := filepath.Join(dir, "state", "catalog.json")
 
-	var mode atomic.Int32 // 0: 200 v1, 1: 304, 2: 404, 3: offline error
+	var mode atomic.Int32
 	var seenIfNoneMatch []string
 
 	cl := api.New("http://odea.invalid", "tok-secret")
@@ -80,7 +80,6 @@ func TestStoreLifecycle200_304_404_OfflineAndDisk0600(t *testing.T) {
 		return cl.GetConditional(Path, etag)
 	}
 
-	// Initial 200 OK populates memory and persists 0600 cache on disk.
 	updated, err := store.Refresh(fetch)
 	if err != nil || !updated {
 		t.Fatalf("initial refresh: updated=%v err=%v", updated, err)
@@ -98,7 +97,6 @@ func TestStoreLifecycle200_304_404_OfflineAndDisk0600(t *testing.T) {
 		}
 	}
 
-	// Subsequent 304 Not Modified sends If-None-Match and retains snapshot.
 	mode.Store(1)
 	updated, err = store.Refresh(fetch)
 	if err != nil || updated {
@@ -111,7 +109,6 @@ func TestStoreLifecycle200_304_404_OfflineAndDisk0600(t *testing.T) {
 		t.Fatal("304 wiped cached snapshot")
 	}
 
-	// NeedsRefresh respects 1h cadence after success.
 	if store.NeedsRefresh() {
 		t.Fatal("should not refresh immediately after 304")
 	}
@@ -120,7 +117,6 @@ func TestStoreLifecycle200_304_404_OfflineAndDisk0600(t *testing.T) {
 		t.Fatal("expected NeedsRefresh=true after DefaultRefreshInterval")
 	}
 
-	// 404 (legacy server) keeps cached snapshot and sets retry backoff.
 	mode.Store(2)
 	updated, err = store.Refresh(fetch)
 	var ref *api.Refusal
@@ -138,13 +134,11 @@ func TestStoreLifecycle200_304_404_OfflineAndDisk0600(t *testing.T) {
 		t.Fatal("expected NeedsRefresh=true after DefaultRetryInterval")
 	}
 
-	// Reloading from disk into a fresh Store restores snapshot & ETag offline.
 	reloaded := NewStore(cachePath, nil)
 	if reloaded.ETag() != `"cat-v1"` || reloaded.ContextWindow("claude-opus-5-5") != 1_000_000 {
 		t.Fatalf("reloaded store = etag:%q win:%d", reloaded.ETag(), reloaded.ContextWindow("claude-opus-5-5"))
 	}
 
-	// Offline / unreachable server preserves reloaded snapshot safely.
 	mode.Store(3)
 	if _, err := reloaded.Refresh(fetch); err == nil {
 		t.Fatal("expected error against offline transport")
@@ -172,7 +166,6 @@ func TestStoreIgnoresCorruptAndMissingDiskCache(t *testing.T) {
 		t.Fatalf("expected corrupt cache ignored with log: snap=%v logged=%v", sCorrupt.Snapshot(), logged)
 	}
 
-	// 404 before any fetch leaves Store safely empty without panics.
 	cl := api.New("http://odea.invalid", "tok")
 	cl.Http = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return jsonHTTPResponse(http.StatusNotFound, "", map[string]string{"error": "not_found"})

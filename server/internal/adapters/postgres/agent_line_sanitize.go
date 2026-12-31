@@ -1,9 +1,6 @@
 package postgres
 
-// The read-time sanitizing of system lines: #877 hides another owner's agent
-// behind its public name, and an entry or departure line reads the role of the
-// session it names (#943). An agent is not a session, so the role is resolved by
-// the session id the line stored, never by the agent's latest session.
+// #877 hides another owner's agent behind its public name. The role of an entry or departure line comes from the session id the line stored (#943), never from the agent's latest session: an agent is not a session.
 
 import (
 	"context"
@@ -46,7 +43,6 @@ func sanitizeSystemMessagesBatch(
 		return out
 	}
 
-	// The roles of the sessions these lines speak of, in one read (#943).
 	sessionRoles := loadSanitizeSessionRoles(ctx, q, sanitizeLineSessionIDs(parsed))
 
 	perMsgForeign := make([][]int64, len(msgs))
@@ -87,7 +83,6 @@ func sanitizeSystemMessagesBatch(
 	return out
 }
 
-// sanitizeLineSessionIDs lists the sessions these lines speak of, once.
 func sanitizeLineSessionIDs(parsed []systemMsgParsed) []int64 {
 	seen := make(map[int64]struct{}, len(parsed))
 	ids := make([]int64, 0, len(parsed))
@@ -106,8 +101,7 @@ func sanitizeLineSessionIDs(parsed []systemMsgParsed) []int64 {
 	return ids
 }
 
-// loadSanitizeSessionRoles reads the role of each session named by a line, ended
-// or not: the role a line reads is that one's (#943).
+// Ended sessions count too: a line reads the role of the session it names (#943).
 func loadSanitizeSessionRoles(ctx context.Context, q Querier, sessionIDs []int64) map[int64]string {
 	roles := make(map[int64]string, len(sessionIDs))
 	if q == nil || len(sessionIDs) == 0 {
@@ -132,8 +126,6 @@ func loadSanitizeSessionRoles(ctx context.Context, q Querier, sessionIDs []int64
 	return roles
 }
 
-// readableSanitizeIDs are the agents an entry or departure line names and this
-// reader may read: they stay unmasked, so the line reads their role (#943).
 func readableSanitizeIDs(pm systemMsgParsed, foreignIDs []int64, metaByID map[int64]systemMsgAgentMeta, sessionRoles map[int64]string) []int64 {
 	masked := make(map[int64]struct{}, len(foreignIDs))
 	for _, id := range foreignIDs {
@@ -158,7 +150,6 @@ func readableSanitizeIDs(pm systemMsgParsed, foreignIDs []int64, metaByID map[in
 	return out
 }
 
-// buildReadableMasks builds the masks of the agents the reader may read.
 func buildReadableMasks(pm systemMsgParsed, ids []int64, metaByID map[int64]systemMsgAgentMeta, sessionRoles map[int64]string) []domain.AgentTextMask {
 	masks := make([]domain.AgentTextMask, 0, len(ids))
 	for _, id := range ids {
@@ -182,14 +173,11 @@ type systemMsgParsed struct {
 	explicitIDs  []int64
 	handles      []string
 	bareNames    []string
-	speakers     []domain.EntryLineSpeaker // the agents the line names, per field
+	speakers     []domain.EntryLineSpeaker
 	writtenRoles map[string]string
 }
 
-// agentRole is the role every field that names this agent agrees on. A line that
-// names no session reads no role, and a handle standing twice through two
-// sessions of one agent has none: the text of the line then keeps the plain
-// handle rather than guess which session stands where (#943).
+// A line reads no role when two sessions of one agent stand on it: the text keeps the plain handle rather than guess which session stands where (#943).
 func (pm systemMsgParsed) agentRole(agentID int64, roles map[int64]string) string {
 	role := ""
 	named := false
@@ -387,10 +375,7 @@ func bareNameSanitizeForeignIDs(pm systemMsgParsed, candIDs []int64, matchedBare
 	return msgForeign
 }
 
-// buildSanitizeMasks builds the masks of the agents this reader may not read.
-// roleVisible says whether the reader may read a role at all: a gateway guest
-// reads neither a role nor a reason (#943), so its masks carry none and its lines
-// keep the public name.
+// A gateway guest reads neither a role nor a reason (#943): with roleVisible false its masks carry none and its lines keep the public name.
 func buildSanitizeMasks(pm systemMsgParsed, foreignIDs []int64, metaByID map[int64]systemMsgAgentMeta, pubNames map[int64]domain.PublicAgentName, sessionRoles map[int64]string, roleVisible bool) []domain.AgentTextMask {
 	masks := make([]domain.AgentTextMask, 0, len(foreignIDs))
 	for _, id := range foreignIDs {

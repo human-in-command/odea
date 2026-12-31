@@ -79,7 +79,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		Kind: domain.ActorOperator, UserID: user.ID, UserLogin: user.Login, PlatformAdmin: true,
 	}
 
-	// 1. Upsert installations with SemVer compatibility columns.
 	insts, err := orchSvc.ToolAccounts().DeclareInstallations(ctx, machineActor, []toolaccountsapp.InstallationItemInput{
 		{
 			Tool:             "gemini",
@@ -122,7 +121,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("zcode compat = %s, want %s", insts[2].CompatStatus, domain.CompatStatusUnsupportedOlder)
 	}
 
-	// 2. Upsert per-scope quotas (google gemini vs claude-gpt) and verify quota_history append.
 	u20, u95, u40 := 20.0, 95.0, 40.0
 	resets := now.Add(4 * time.Hour)
 	quotas, err := orchSvc.ToolAccounts().UpsertConnectorQuotas(ctx, machineActor, []toolaccountsapp.QuotaItemInput{
@@ -137,7 +135,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("got %d quotas, want 3", len(quotas))
 	}
 
-	// 3. Top-tier level max (rank 50) needs a cited human approval for an agent.
 	_, err = orchSvc.LaunchSession(ctx, agentActor, launchapp.LaunchSessionInput{
 		Machine: mach.Name,
 		Level:   "max",
@@ -151,8 +148,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("expected agent requesting max without approval to get 409 %s, got %v", domain.CodeHumanApprovalRequired, err)
 	}
 
-	// 3b. --approved-by: the cited message must come from the human, in a
-	// thread where the launching session participates.
 	approvalPeer, err := sessionRepo.GetOrCreateAgent(ctx, mach.ID, "codex", "approval-peer", "agora", now)
 	if err != nil {
 		t.Fatalf("create approval peer agent: %v", err)
@@ -191,7 +186,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	if !errors.As(err, &maxRef) || maxRef.Status != 404 || maxRef.Code != domain.CodeApprovalNotFound {
 		t.Fatalf("expected an unknown approval to be refused with 404 %s, got %v", domain.CodeApprovalNotFound, err)
 	}
-	// The human answers after the launcher joined the thread.
 	approvalAt := clk.Advance(time.Minute)
 	humanMsg, err := msgSvc.PostMessage(ctx, humanActor, messagingapp.PostMessageInput{
 		ThreadID: approvalThread.ID,
@@ -214,7 +208,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	if ref := domain.CheckLevelPermission(agentActor, domain.MaxRank, &approval, approvalAt); ref != nil {
 		t.Fatalf("a fresh human approval must pass, got %v", ref)
 	}
-	// One message approves one max launch.
 	agentID, sessionID := agent.ID, sess.ID
 	spent, err := orchRepo.ConsumeLaunchApproval(ctx, humanMsg.ID, "spawn", nil, nil, &agentID, &sessionID, now)
 	if err != nil || !spent {
@@ -232,7 +225,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("a spent approval must be refused with %s, got %v", domain.CodeApprovalAlreadyUsed, ref)
 	}
 
-	// 4. Event-driven WaitConnectorActions woken immediately via LISTEN/NOTIFY when LaunchSession commits.
 	waitCtx, waitCancel := context.WithTimeout(ctx, 5*time.Second)
 	defer waitCancel()
 	waitCh := make(chan []domain.Action, 1)
@@ -246,7 +238,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		waitCh <- res.Actions
 	}()
 
-	// Give subscriber a brief moment to attach before publishing.
+	// Let the subscriber attach before publishing.
 	time.Sleep(150 * time.Millisecond)
 
 	launchRes, err := orchSvc.LaunchSession(ctx, humanActor, launchapp.LaunchSessionInput{
@@ -278,7 +270,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("timed out waiting for event-driven connector action delivery")
 	}
 
-	// Report action result and verify idempotency refusal on second completion.
 	doneAct, err := orchSvc.ReportActionResult(ctx, machineActor, launchRes.Action.ID, launchapp.ActionResultInput{
 		State:  domain.ActionStateDone,
 		Result: map[string]json.RawMessage{"pid": json.RawMessage("4242")},
@@ -295,7 +286,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("expected 409 on double completion, got %v", err)
 	}
 
-	// 5. TerminateSession queues a terminate action.
 	termAct, err := orchSvc.TerminateSession(ctx, humanActor, sess.ID, "completed batch")
 	if err != nil {
 		t.Fatalf("TerminateSession: %v", err)
@@ -304,7 +294,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected terminate action: %+v", termAct)
 	}
 
-	// 6. Handoffs: create, enforce unique active handoff (409), list, and mark seen.
 	ho, err := handoffSvc.RequestHandoff(ctx, agentActor, sess.ID, handoffapp.RequestHandoffInput{
 		Reason:       "context full",
 		DelayMinutes: 5,
@@ -327,7 +316,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("MarkHandoffSeen = %+v, err = %v", seenHo, err)
 	}
 
-	// 7. Out-of-credit with optional session_id: auto_switch_on_unavailable must be OFF by default.
 	sid := sess.ID
 	ooc, err := orchSvc.ReportOutOfCredit(ctx, machineActor, launchapp.OutOfCreditInput{
 		Provider:  "google",
@@ -342,7 +330,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("expected recorded=true, auto_switch=false, failover_eligible=false; got %+v", ooc)
 	}
 
-	// 8. UI model selection & tool accounts views.
 	msView, err := orchSvc.ToolAccounts().GetUIModelSelection(ctx, humanActor)
 	if err != nil {
 		t.Fatalf("GetUIModelSelection: %v", err)
@@ -359,7 +346,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		}
 	}
 
-	// 9. Batched GetDeliverySessionStates and incremental AdvanceDeliveryCursor.
 	states, err := orchRepo.GetDeliverySessionStates(ctx, []int64{sess.ID, 999999999})
 	if err != nil {
 		t.Fatalf("GetDeliverySessionStates: %v", err)
@@ -409,7 +395,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected initial ack results: %+v", acks1)
 	}
 
-	// Incremental ack advancing from prevMsg > 0 to msg2.ID.
 	acks2, err := runtimeSvc.AckConnectorDelivery(ctx, machineActor, []runtimeapp.ConnectorAckInput{
 		{SessionID: sess.ID, UpTo: fmt.Sprintf("%d.0", msg2.ID)},
 	})
@@ -430,7 +415,6 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("thread_receipts.received_upto = %d, want %d", receivedUpto, msg2.ID)
 	}
 
-	// 10. Batched ListUserLevelOverridesByOwners via port and service.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO user_level_overrides (owner_user_id, tool, model_id, rank, updated_at)
 		VALUES ($1, 'claude-code', 'claude-opus-5-5', 0, $2)
@@ -449,12 +433,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 }
 
-// TestToolAccountAutoPickDefaultsOnUnlessExcluded verifies #504:
-// - absent auto_pick row defaults to true, whatever the billing tier;
-// - explicit 'excluded' opts an account out;
-// - explicit 'confirmed' remains true;
-// - billing_tier_override changes nothing to that default;
-// - ListToolAccountsByOwner, GetToolAccountByOwnerAndProvider, and WorkerRepo.ListOwnerToolAccounts agree.
+// Guards #504: the auto-pick default is on unless an account is explicitly excluded.
 func TestToolAccountAutoPickDefaultsOnUnlessExcluded(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -537,7 +516,6 @@ func TestToolAccountAutoPickDefaultsOnUnlessExcluded(t *testing.T) {
 		}
 	}
 
-	// Verify GetToolAccountByOwnerAndProvider matches for each provider.
 	for _, tc := range []struct {
 		provider string
 		want     bool
@@ -557,7 +535,6 @@ func TestToolAccountAutoPickDefaultsOnUnlessExcluded(t *testing.T) {
 		}
 	}
 
-	// Verify WorkerRepo.ListOwnerToolAccounts matches.
 	worker := postgres.NewWorkerRepo(pool)
 	wAccs, err := worker.ListOwnerToolAccounts(ctx, userID)
 	if err != nil {
@@ -620,7 +597,6 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 		t.Fatalf("retire mRetired: %v", err)
 	}
 
-	// 1. xai: older unbound orphan + newer active account bound on m1.
 	xaiOrphan, err := orchRepo.UpsertToolAccount(ctx, domain.ToolAccount{
 		OwnerUserID: user.ID, Provider: "xai", Label: "Grok Legacy", Type: "subscription", Key: "xai:legacy",
 	})
@@ -662,7 +638,6 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 		t.Fatalf("ReportOutOfCredit(m1, xai): %v", err)
 	}
 
-	// Even when m2 (which has no xai installation) reports xai OOC, tier 2 picks xaiActive.
 	if _, err := orchSvc.ReportOutOfCredit(ctx, m2Actor, launchapp.OutOfCreditInput{
 		Provider: "xai", Window: "week",
 	}); err != nil {
@@ -686,7 +661,7 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 		t.Fatalf("expected 2 out_of_credit quotas on xaiActive (%d), got %d", xaiActive.ID, xaiActiveWindows)
 	}
 
-	// Ensure orphan row is preserved in DB (Rule 5: no silent history destruction).
+	// Keep the orphan row in the DB: no silent history destruction (Rule 5).
 	allAccs, err := orchRepo.ListToolAccountsByOwner(ctx, user.ID)
 	if err != nil {
 		t.Fatalf("ListToolAccountsByOwner: %v", err)
@@ -701,8 +676,6 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 		t.Fatalf("expected legacy orphan account %d to remain in database", xaiOrphan.ID)
 	}
 
-	// 2. anthropic: m1 bound to older account, m2 bound to newer account via installation_accounts.
-	//    Reporting from m2 must target m2's account (tier 1), not m1's older account.
 	anth1, err := orchRepo.UpsertToolAccount(ctx, domain.ToolAccount{
 		OwnerUserID: user.ID, Provider: "anthropic", Label: "Claude M1", Type: "subscription", Key: "anthropic:m1",
 	})
@@ -761,7 +734,6 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 		t.Fatalf("expected out_of_credit quota on m2-bound account %d", anth2.ID)
 	}
 
-	// 3. openai: older account bound only to retired machine, newer account bound to active machine.
 	oaiRetired, err := orchRepo.UpsertToolAccount(ctx, domain.ToolAccount{
 		OwnerUserID: user.ID, Provider: "openai", Label: "OpenAI Retired", Type: "subscription", Key: "openai:retired",
 	})
@@ -804,7 +776,6 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 		t.Fatalf("GetToolAccountByOwnerAndProvider(openai) = id %d, want active id %d (retired id %d)", gotOAI.ID, oaiActive.ID, oaiRetired.ID)
 	}
 
-	// 4. mistral: only an unbound orphan exists -> tier 3 fallback returns it.
 	mistralOrphan, err := orchRepo.UpsertToolAccount(ctx, domain.ToolAccount{
 		OwnerUserID: user.ID, Provider: "mistral", Label: "Mistral Orphan", Type: "subscription", Key: "mistral:orphan",
 	})

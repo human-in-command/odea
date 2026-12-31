@@ -15,8 +15,6 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// Subscribe returns only once the channel is really listened to, even to a
-// second subscriber whose channel the first one is still opening.
 func TestEventBusSubscribeWaitsForListen(t *testing.T) {
 	_, dsn := testpg.NewDatabaseWithDSN(t)
 	ctx := context.Background()
@@ -24,7 +22,6 @@ func TestEventBusSubscribeWaitsForListen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The connections of this bus open only once the gate does.
 	dialing, gate := make(chan struct{}, 16), make(chan struct{})
 	cfg.ConnConfig.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		select {
@@ -55,7 +52,7 @@ func TestEventBusSubscribeWaitsForListen(t *testing.T) {
 		sub, err := bus.Subscribe(ctx, "thread_1")
 		first <- subscribed{sub, err}
 	}()
-	<-dialing // the first subscriber has registered the channel
+	<-dialing
 
 	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()
@@ -72,7 +69,6 @@ func TestEventBusSubscribeWaitsForListen(t *testing.T) {
 		t.Fatalf("first subscriber: %v", got.err)
 	}
 	defer func() { _ = got.sub.Close() }()
-	// The second one giving up must not have taken the channel away.
 	if err := bus.Publish(ctx, "thread_1", ports.Event{Type: "ping"}); err != nil {
 		t.Fatal(err)
 	}
@@ -86,8 +82,6 @@ func TestEventBusSubscribeWaitsForListen(t *testing.T) {
 	}
 }
 
-// A subscription that closes while another opens on the same channel never
-// leaves the second one deaf.
 func TestEventBusCloseDoesNotDeafenNextSubscriber(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx := context.Background()

@@ -8,9 +8,8 @@ import (
 	"slices"
 )
 
-// configVersion holds the opaque JSON configuration version returned by
-// /api/v3/connector/config and /api/v3/connector/actions while preserving
-// Python-compatible truthiness, string formatting, and equality semantics.
+// Opaque JSON configuration version, kept Python-compatible: truthiness, string formatting
+// and equality.
 type configVersion struct {
 	raw json.RawMessage
 }

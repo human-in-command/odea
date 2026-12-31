@@ -9,11 +9,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestHandoffNoteReminderMigration000056 seeds a handoff_note handoff before
-// the upgrade, then checks that 000056 adds the three nullable reminder
-// columns (defaulting to NULL on existing rows), that values written after
-// the upgrade survive a forced idempotent rerun, and that the Solo ephemeral
-// presence table gains last_busy_at.
 func TestHandoffNoteReminderMigration000056(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -76,11 +71,9 @@ func TestHandoffNoteReminderMigration000056(t *testing.T) {
 			}
 		}
 	}
-	// Existing rows gain NULL columns: no reminder can fire for them until a
-	// signal breadcrumb id and acknowledgement are recorded.
+	// Existing rows keep NULL columns: no reminder fires until a breadcrumb id and an acknowledgement are recorded.
 	checkColumns(preID, nil, nil, nil)
 
-	// Post-upgrade writes land in the new columns.
 	var bcID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO breadcrumbs (to_agent, to_session, kind, line, created_at)
@@ -99,8 +92,6 @@ func TestHandoffNoteReminderMigration000056(t *testing.T) {
 	}
 	checkColumns(preID, &bcID, &ackedAt, &remindedAt)
 
-	// The Solo ephemeral presence table gains last_busy_at and keeps rows
-	// written with it.
 	var presenceExists bool
 	if err := pool.QueryRow(ctx, `
 		SELECT EXISTS (
@@ -119,8 +110,7 @@ func TestHandoffNoteReminderMigration000056(t *testing.T) {
 		}
 	}
 
-	// Idempotent rerun: forget the applied version so the migrator executes
-	// 000056 again. Written values must survive untouched.
+	// Forgetting the applied version makes the migrator run 000056 again.
 	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000056_handoff_note_reminder.sql'`); err != nil {
 		t.Fatalf("forget migration 000056: %v", err)
 	}

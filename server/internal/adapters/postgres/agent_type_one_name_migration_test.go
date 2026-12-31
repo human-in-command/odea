@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestAgentTypeOneNameMigration000081 verifies that 000081 renames the former
-// agent types, leaves a user-less "humain" row without a user, changes nothing
-// on a second run and refuses the former names afterwards.
 func TestAgentTypeOneNameMigration000081(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

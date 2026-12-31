@@ -1,8 +1,5 @@
 package postgres
 
-// Orchestration runtime delivery: claim and release, credit-paused handling,
-// session delivery states, heartbeats and compactions.
-
 import (
 	"context"
 	"encoding/json"
@@ -54,10 +51,9 @@ func (r *OrchestrationRepo) ReleaseSessionDelivery(ctx context.Context, sessionI
 	return nil
 }
 
-// deliveryHeldSQL is when the delivery to session s stopped because it is being
-// switched to another subscription. Waking it then would put two sessions at
-// work in the same files; what it does not get goes to its successor, or to it
-// again if the switch is abandoned.
+// Delivery is held while the session is switched to another subscription: waking it
+// then would put two sessions at work in the same files. Held messages go to the successor,
+// or back to it if the switch is abandoned.
 const deliveryHeldSQL = `(
 		           SELECT hs.requested_at FROM handoffs hs
 		           WHERE hs.session_id = s.id
@@ -195,11 +191,9 @@ func (r *OrchestrationRepo) GetDeliverySessionStates(ctx context.Context, sessio
 	return out, nil
 }
 
-// UpdateDeliveryHeartbeat: the heartbeat writes delivery_blocked only with
-// author 'delivery', and clears only its own state — an empty blocked never
-// erases a 'turn' failure, a non-empty one never overwrites it.
-// last_seen_at is always refreshed; only the three blocked columns depend on
-// the author (that part is UpdateDeliveryBlockageOnly's, already written).
+// Writes delivery_blocked only with author 'delivery' and clears only its own state:
+// an empty blocked never erases a 'turn' failure, a non-empty one never overwrites it.
+// last_seen_at is always refreshed.
 func (r *OrchestrationRepo) UpdateDeliveryHeartbeat(ctx context.Context, sessionID int64, blocked *string, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `UPDATE sessions SET last_seen_at = $2 WHERE id = $1`, sessionID, now); err != nil {
@@ -216,8 +210,7 @@ func (r *OrchestrationRepo) UpdateDeliveryHeartbeat(ctx context.Context, session
 	return nil
 }
 
-// HasOtherDeliveryClaimSince implements ports.ConnectorDeliveryParityRepository.
-// renewed_at moves at every claim, including one that renews an older claim.
+// renewed_at moves at every claim, including a claim that renews an older one.
 func (r *OrchestrationRepo) HasOtherDeliveryClaimSince(ctx context.Context, machineID int64, since time.Time, known []int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var found bool
@@ -237,7 +230,6 @@ func (r *OrchestrationRepo) HasOtherDeliveryClaimSince(ctx context.Context, mach
 	return found, nil
 }
 
-// GetMaxDeliveryIDs returns the current highest message ID and breadcrumb ID.
 func (r *OrchestrationRepo) GetMaxDeliveryIDs(ctx context.Context) (int64, int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var maxMsg, maxBC int64
@@ -250,7 +242,6 @@ func (r *OrchestrationRepo) GetMaxDeliveryIDs(ctx context.Context) (int64, int64
 	return maxMsg, maxBC, nil
 }
 
-// GetSessionSuccessorID returns the most recent successor session ID for an ended session, if any.
 func (r *OrchestrationRepo) GetSessionSuccessorID(ctx context.Context, sessionID int64) (*int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var succID int64
@@ -284,7 +275,6 @@ func (r *OrchestrationRepo) GetSessionSuccessorID(ctx context.Context, sessionID
 	return nil, fmt.Errorf("query session successor by handoff for %d: %w", sessionID, err)
 }
 
-// GetSessionContextUsed returns the previously recorded context_used for a session, if any.
 func (r *OrchestrationRepo) GetSessionContextUsed(ctx context.Context, sessionID int64) (*int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var ctxUsed *int
@@ -302,8 +292,6 @@ func (r *OrchestrationRepo) GetSessionContextUsed(ctx context.Context, sessionID
 	return ctxUsed, nil
 }
 
-// CompleteOpenCompactionsForSession closes all open manual compaction actions
-// for a session as 'done' when a metrics update observes context dropping by >50%.
 func (r *OrchestrationRepo) CompleteOpenCompactionsForSession(
 	ctx context.Context,
 	sessionID int64,

@@ -13,10 +13,7 @@ import (
 	"odea/connector/internal/v3fake"
 )
 
-// Through the service: `odea attachment` receives the temporary folder of
-// the command that called it (its own TMPDIR, never the service's). Handle
-// passes it under the canonical name of the command — the comparison read
-// "attachment" once the names went English, and the folder was never passed.
+// Use the caller's TMPDIR, never the service's: Handle passes the temporary folder under the command's canonical name.
 func TestAttachmentReceivesTheCommandTempFolder(t *testing.T) {
 	b, err := os.ReadFile("testdata/temoins_python.json")
 	if err != nil {

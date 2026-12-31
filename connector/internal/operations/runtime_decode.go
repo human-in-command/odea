@@ -19,10 +19,8 @@ var (
 	metricsStruct  = reflect.TypeOf(apiv3.SessionMetricsMeasured{})
 )
 
-// decodeRuntimeJSON decodes a server response into a canonical apiv3 struct.
-// The fast path runs standard json.Unmarshal directly; when an older server
-// returns a wrong-typed or null sibling field, it falls back to sanitizing the
-// JSON against dst's reflected schema without duplicating response structs.
+// Older servers may send a wrong-typed or null sibling field: the fallback sanitizes the JSON against dst's schema,
+// so the response structs need no duplicate.
 func decodeRuntimeJSON(raw json.RawMessage, dst any) error {
 	if dst == nil {
 		return nil

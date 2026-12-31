@@ -22,8 +22,7 @@ func (r *UIRepo) GetForYouWithoutAlerts(ctx context.Context, userID int64, now t
 	return r.getForYou(ctx, userID, now, false)
 }
 
-// ListForYouProjectAlerts loads only the open project alerts, for the fallback
-// used when ProjectsService cannot supply them.
+// Fallback used when ProjectsService cannot supply the alerts.
 func (r *UIRepo) ListForYouProjectAlerts(ctx context.Context, userID int64) ([]uiports.UIProjectAlert, error) {
 	return r.loadForYouProjectAlerts(ctx, userID)
 }
@@ -64,7 +63,6 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, now time.Time, inc
 	}
 	rows.Close()
 
-	// The newcomer guide stays until an agent has replied to the user.
 	if !agentReplied {
 		guide, err := r.loadNewcomerGuide(ctx, userID)
 		if err != nil {
@@ -368,8 +366,6 @@ func forYouAuthorHandle(authorID int64, isGuest bool, name, agentType, machine s
 	}
 }
 
-// decodeCardInts reads a JSON array of integers of a card, such as its
-// confidences or its answer options; nil when the column is NULL.
 func decodeCardInts(raw []byte) ([]int, error) {
 	if len(raw) == 0 {
 		return nil, nil

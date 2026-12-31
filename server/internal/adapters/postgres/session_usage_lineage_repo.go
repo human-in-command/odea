@@ -8,8 +8,6 @@ import (
 	sessionports "odea/server/internal/ports/session"
 )
 
-// ListSessionLineage loads every completed handoff chain that touches one of
-// sessionIDs, walking predecessors and successors, with the sessions on it.
 // Warm hibernations are not handoffs and never extend a chain.
 func (r *SessionRepo) ListSessionLineage(
 	ctx context.Context,

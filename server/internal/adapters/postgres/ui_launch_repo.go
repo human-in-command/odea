@@ -10,8 +10,6 @@ import (
 
 var _ uiports.UILaunchRepository = (*UIRepo)(nil)
 
-// ListLaunchInventoryChoices returns tool and repository inventory choices on
-// active machines owned by userID.
 func launchInventoryChoicesSQL(ownerParam string) string {
 	return `
 		SELECT ic.machine_id, ic.kind, ic.key, ic.state
@@ -43,8 +41,6 @@ func (r *UIRepo) ListLaunchInventoryChoices(ctx context.Context, userID int64) (
 	return choices, nil
 }
 
-// ListSuspensionMarks returns the accounts of userID with the suspension the human
-// decided for each, and nothing else of them.
 func (r *UIRepo) ListSuspensionMarks(ctx context.Context, userID int64) ([]domain.ToolAccount, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT ta.id, ta.provider,
@@ -73,8 +69,6 @@ func (r *UIRepo) ListSuspensionMarks(ctx context.Context, userID int64) ([]domai
 	return accounts, nil
 }
 
-// UserHasAnyThread reports whether the user owns a thread or participates
-// in one through one of their agents, open or closed (#1039).
 func (r *UIRepo) UserHasAnyThread(ctx context.Context, userID int64) (bool, error) {
 	var has bool
 	err := r.q(ctx).QueryRow(ctx, `
@@ -92,9 +86,6 @@ func (r *UIRepo) UserHasAnyThread(ctx context.Context, userID int64) (bool, erro
 	return has, nil
 }
 
-// ListLaunchMachines returns the user's active machines with their latest
-// connector activity (installations measured_at, tokens last_used_at) and
-// declared installation count (#1039).
 func (r *UIRepo) ListLaunchMachines(ctx context.Context, userID int64) ([]uiports.LaunchMachineRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id, m.name, m.kind,
@@ -123,9 +114,6 @@ func (r *UIRepo) ListLaunchMachines(ctx context.Context, userID int64) ([]uiport
 	return out, nil
 }
 
-// ListLaunchInstallations returns active-machine installations and their
-// linked tool-account providers (including multi-account installation_accounts)
-// for userID.
 func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]uiports.LaunchInstallationRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id, m.name, i.id, i.tool, i.version, prim.tool_account_id,

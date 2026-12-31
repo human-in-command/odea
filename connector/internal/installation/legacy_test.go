@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// Everything happens in a dummy home directory (t.TempDir) — never the real
-// ~/.claude, ~/.config/agora or ~/.agora.
+// Temporary home only: the real ~/.claude, ~/.config/agora and ~/.agora are never touched.
 
 func write(t *testing.T, path, contents string) {
 	t.Helper()

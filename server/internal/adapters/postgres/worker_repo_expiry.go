@@ -12,9 +12,6 @@ import (
 
 var _ workerports.SessionExpiryRepository = (*WorkerRepo)(nil)
 
-// Session expiry repository: idle-session expiration and thread removal.
-
-// --- 9. Sweeper: Idle Sessions ---
 func (r *WorkerRepo) ExpireIdleSessions(
 	ctx context.Context,
 	defaultCutoff time.Time,
@@ -23,9 +20,6 @@ func (r *WorkerRepo) ExpireIdleSessions(
 ) ([]workerports.ExpiredSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
 
-	// Load candidate open sessions whose last_seen_at is older than the most
-	// recent possible cutoff (default or any per-adapter override), then apply
-	// exact per-adapter cutoff comparison in Go before updating.
 	maxCutoff := defaultCutoff
 	for _, c := range byAdapter {
 		if c.After(maxCutoff) {
@@ -108,8 +102,7 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess w
 		return nil, fmt.Errorf("check hibernated handoff for expired session %d: %w", sess.SessionID, err)
 	}
 	if hibernated {
-		// Keep open threads, creator role, and mandates intact while the
-		// session sleeps in a hibernated handoff awaiting wake-up.
+		// A session sleeping in a hibernated handoff keeps its open threads, creator role and mandates.
 		return nil, nil
 	}
 	if err := closeEndedSessionRequests(ctx, q, sess.SessionID, sess.AgentID, apiv3.SessionEndExpired, now); err != nil {
@@ -137,7 +130,6 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess w
 		return nil, err
 	}
 
-	// Lift any fixed mandate held by this expired session.
 	if _, err := q.Exec(ctx, `
 		UPDATE threads
 		SET mandate_mode = 'floating',
@@ -149,7 +141,6 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess w
 		return nil, fmt.Errorf("lift mandate for expired session %d: %w", sess.SessionID, err)
 	}
 
-	// Post a system line in each open thread the session left.
 	label := fmt.Sprintf("%s@%s#%s", sess.AgentName, sess.MachineName, sess.Code)
 	if sess.Role != "" {
 		label = fmt.Sprintf("%s (%s)", label, sess.Role)

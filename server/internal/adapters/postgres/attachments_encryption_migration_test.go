@@ -89,7 +89,6 @@ func TestAttachmentEncryptionMigration000099(t *testing.T) {
 		t.Fatalf("DecryptAttachmentName = (%q, %v), want %q", opened, err, longPlainName)
 	}
 
-	// Plain row with >120 chars must still be rejected.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO attachments (thread_id, name, content_type, size_bytes, sha256, object_key, created_by)
 		VALUES ($1, $2, 'text/plain', 10, repeat('c', 64), 'threads/1/too-long.txt', $3)

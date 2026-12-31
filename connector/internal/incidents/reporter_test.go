@@ -71,7 +71,6 @@ func TestReporterSyncSuccessAndTruncation(t *testing.T) {
 		t.Errorf("expected marshaled details in payload, got %s", gotRaw)
 	}
 
-	// Empty Details must be omitted from the JSON payload.
 	if err := r.ReportSync(context.Background(), Incident{
 		Kind:    KindOther,
 		Message: "no details",
@@ -94,13 +93,11 @@ func TestReporterBestEffortNeverBlocksOrPanicsOnFailure(t *testing.T) {
 		}),
 	}
 
-	// ReportSync surfaces the transport error to direct callers.
 	if err := r.ReportSync(context.Background(), Incident{Kind: KindWakeFailure, Message: "failed"}); err == nil {
 		t.Fatal("expected ReportSync to return network error")
 	}
 	<-done
 
-	// Report (async best-effort) returns immediately and swallows the network error.
 	r.Report(Incident{Kind: KindWakeFailure, Message: "failed async"})
 	select {
 	case <-done:
@@ -132,7 +129,6 @@ func TestReporterDropsWhenConcurrencyFull(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("first report did not start")
 	}
-	// Second report must return immediately without blocking while slot is busy.
 	r.Report(Incident{Kind: KindOther, Message: "dropped"})
 	close(gate)
 }

@@ -6,7 +6,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ReactionRepository manages message reactions.
 type ReactionRepository interface {
 	AddReaction(ctx context.Context, r domain.Reaction) (domain.Reaction, bool, error)
 	RemoveReaction(ctx context.Context, messageID int64, userID *int64, sessionID *int64, emoji string) (bool, error)

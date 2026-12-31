@@ -60,8 +60,7 @@ func (r *ContentRepo) ListDeckPreparationBlocks(ctx context.Context, deckIDs []i
 	return out, rows.Err()
 }
 
-// ListDeckTurnFacts reads the live blocks (choices resolved as the deck shows them) and the
-// open remarks of many decks. A deck with neither still gets an entry.
+// Every requested deck gets an entry, even with no live block or open remark.
 func (r *ContentRepo) ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (map[int64]domain.Deck, error) {
 	out := make(map[int64]domain.Deck, len(deckIDs))
 	if len(deckIDs) == 0 {
@@ -92,8 +91,6 @@ func (r *ContentRepo) ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (m
 	return out, remarkRows.Err()
 }
 
-// scanDeckTurnBlocks appends each live block to its deck in out and returns the position of
-// every block by its ID, so its remarks can be attached.
 func (r *ContentRepo) scanDeckTurnBlocks(rows deckRowSource, out map[int64]domain.Deck) (map[int64]int, error) {
 	index := map[int64]int{}
 	for rows.Next() {
@@ -117,8 +114,7 @@ func (r *ContentRepo) scanDeckTurnBlocks(rows deckRowSource, out map[int64]domai
 	return index, rows.Err()
 }
 
-// attachTurnRemark files an open remark on its block, or on its deck when it has none. A
-// remark on a block that is not live (archived) is not read.
+// A remark on an archived block is not read.
 func attachTurnRemark(out map[int64]domain.Deck, blockIndex map[int64]int, rm domain.BlockRemark) {
 	dk := out[rm.DeckID]
 	dk.ID = rm.DeckID

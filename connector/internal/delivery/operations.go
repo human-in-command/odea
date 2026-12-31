@@ -124,8 +124,6 @@ func (a *Welcome) receive(raw any, peerPID int, aPID bool) (*contract.Signal, *s
 		}
 		err = local.VerifyAncestry(sig.Tool, pid, true, pair, a.Machine)
 		if err == nil {
-			// The passed PID must be plausible for the tool, if it can say
-			// so (contract.ChecksProcess — ZCode: its CLI).
 			if vp, ok := a.tool(sig.Tool).(contract.ChecksProcess); ok {
 				if argv, e := a.Machine.CommandLine(pid); e == nil && !vp.IsProcess(argv) {
 					err = refusal("outside_session", fmt.Sprintf("process %d is not a process %s",
@@ -218,18 +216,13 @@ func (a *Welcome) startTyped(raw any, peerPID int, aPID bool) startReply {
 	sid, code, role := dec.sid, dec.code, dec.role
 	text, err := a.readSheet(sid, sig.Source != "startup")
 	sheet := sheetText(sid, text, err)
-	// a single identity line, that of the welcome sheet (the server puts the
-	// session number and the tool there); the connector's one only precedes
-	// what is not a sheet (refused, unreachable).
+	// The connector's identity line precedes only what is not a welcome sheet (refused, unreachable): the server's sheet carries the session number itself.
 	identity := a.IdentityLine(dec.ident, sid, code, role)
 	var before []string
 	if err != nil || text == "" {
 		before = []string{identity}
 	}
 	served, wakeup := a.Deliver(*sig, sid, dec.name, repo, dec.wake, peerPID, aPID, false)
-	// bounded to the tool's cap (short welcome sheet, then a line), then
-	// pushed to Odea without waiting. The "Réveil" line, and that of
-	// permissions if the mode is known.
 	output, short := a.BoundWelcome(sig.Tool, sig.Source, sid, identity, before, sheet, wakeup)
 	a.pushServed(sig.Tool, sig.Source, sid, output, short)
 	return startReply{
@@ -413,8 +406,7 @@ func (a *Welcome) Deliver(sig contract.Signal, sid int64, name, repo string, wak
 	return true, a.WakeupLines(sig, sid, true, "")
 }
 
-// DeclareLaunched declares a session the connector spawned itself (`cursor-agent -p`), which no hook declares.
-// No ancestry check: the signal comes from the adapter, within the connector's process, not from a hook shim (contract.DeclaredByConnector).
+// No ancestry check: the signal comes from the adapter, inside the connector's process, not from a hook shim.
 func (a *Welcome) DeclareLaunched(sig contract.Signal) (contract.Declared, error) {
 	var d contract.Declared
 	repo := machine.EffectiveRepository(sig.Cwd, sig.Repository, a.projectRoot)
@@ -429,8 +421,7 @@ func (a *Welcome) DeclareLaunched(sig contract.Signal) (contract.Declared, error
 	sid, code, role := dec.sid, dec.code, dec.role
 	d.SessionID, d.Code = sid, code
 	sheet, err := a.readSheet(sid, false)
-	// the connector's identity line only without a welcome sheet — the
-	// server's one opens the sheet.
+	// The connector's identity line appears only without a welcome sheet: the server's one opens the sheet.
 	identity := a.IdentityLine(dec.ident, sid, code, role)
 	var before []string
 	if err != nil || sheet == "" {
@@ -439,17 +430,11 @@ func (a *Welcome) DeclareLaunched(sig contract.Signal) (contract.Declared, error
 	if err != nil {
 		sheet = fmt.Sprintf("Odea — session %d declared, but welcome sheet unreachable (%s).", sid, err)
 	}
-	// The session is served BEFORE composing its welcome, which ends with
-	// the "Réveil" and permissions lines (WakeupLines), like that of a
-	// session that starts on its own (Start). Before, a spawned
-	// cursor-agent did not receive them: they only went to the log
-	// (d.Wakeup), and the agent did not know whether it would be woken
-	// (found in an onboarding trial).
+	// Served before its welcome is composed, so the welcome ends with the Réveil and permissions lines, as for a session that starts on its own.
+	// Before, a spawned cursor-agent got those lines only in the log and did not know whether it would be woken.
 	served, reason := a.serveLaunched(sig, sid, dec.name, repo)
 	wakeup := a.WakeupLines(sig, sid, served, reason)
 	d.Served, d.Wakeup = served, wakeup[0]
-	// bounded to the tool's cap if it has one (cursor-agent: not here), and
-	// pushed to Odea without waiting.
 	var short bool
 	d.Welcome, short = a.BoundWelcome(sig.Tool, "startup", sid, identity, before, sheet, wakeup)
 	a.pushServed(sig.Tool, "startup", sid, d.Welcome, short)

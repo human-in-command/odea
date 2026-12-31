@@ -124,7 +124,6 @@ func TestOpenCodeZenOptionalQuotaAndBackoffDistinction(t *testing.T) {
 		t.Fatalf("expected empty ReadQuotasCondition when quota_url is set, got %q", cond)
 	}
 
-	// 1. Healthy quota read.
 	q, err := p.ReadQuotas(acc)
 	if err != nil {
 		t.Fatalf("ReadQuotas: %v", err)
@@ -133,7 +132,6 @@ func TestOpenCodeZenOptionalQuotaAndBackoffDistinction(t *testing.T) {
 		t.Fatalf("unexpected quotas: %+v", q)
 	}
 
-	// 2. Advance past cache TTL, simulate 503 with Retry-After: 10 (short backoff, NOT 429).
 	now = now.Add(gatewayCacheTTL + time.Second)
 	statusCode = http.StatusServiceUnavailable
 	retryAfterHdr = "10"
@@ -149,7 +147,6 @@ func TestOpenCodeZenOptionalQuotaAndBackoffDistinction(t *testing.T) {
 		t.Fatalf("transient backoff = %v, want 10s", p.transient.Waiting(now))
 	}
 
-	// 3. After 10s, server recovers (200) -> cache refreshed.
 	now = now.Add(11 * time.Second)
 	statusCode = http.StatusOK
 	retryAfterHdr = ""
@@ -159,7 +156,6 @@ func TestOpenCodeZenOptionalQuotaAndBackoffDistinction(t *testing.T) {
 		t.Fatalf("expected recovery after short 503 backoff, got (%+v, %v)", q, err)
 	}
 
-	// 4. Advance past cache TTL, simulate 429 -> triggers long 429 backoff (>= 10 min).
 	now = now.Add(gatewayCacheTTL + time.Second)
 	statusCode = http.StatusTooManyRequests
 	_, err = p.ReadQuotas(acc)
@@ -220,14 +216,12 @@ func TestOpenCodeZenZeroConfigCLIAutoDetection(t *testing.T) {
 			t.Fatalf("cliCalls = %d, want 1", cliCalls)
 		}
 
-		// Cached within TTL: second call does not re-run CLI.
 		now = now.Add(2 * time.Minute)
 		accs, err = p.MachineAccounts()
 		if err != nil || len(accs) != 1 || cliCalls != 1 {
 			t.Fatalf("expected cached detection (len=%d, err=%v, calls=%d)", len(accs), err, cliCalls)
 		}
 
-		// Expired past TTL: refreshes probe.
 		now = now.Add(4 * time.Minute)
 		accs, err = p.MachineAccounts()
 		if err != nil || len(accs) != 1 || cliCalls != 2 {

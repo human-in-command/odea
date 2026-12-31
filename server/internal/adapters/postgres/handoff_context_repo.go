@@ -13,8 +13,7 @@ import (
 
 var _ handoffports.HandoffContextRepository = (*OrchestrationRepo)(nil)
 
-// handoffDocDateLabel formats a document/deck date for the successor inventory
-// ("02/01 15:04" UTC, like message time labels). Empty when unknown.
+// Times are UTC, like message time labels.
 func handoffDocDateLabel(t *time.Time) string {
 	if t == nil || t.IsZero() {
 		return ""
@@ -22,14 +21,11 @@ func handoffDocDateLabel(t *time.Time) string {
 	return t.UTC().Format("02/01 15:04")
 }
 
-// spawnContext is what a spawn action says of the lineage: the original role and
-// brief, or else the handoff that leads to the predecessor.
 type spawnContext struct {
 	role, brief string
 	handoffID   int
 }
 
-// decodeSpawnContext ignores a parameter of an unexpected type.
 func decodeSpawnContext(raw []byte) (spawnContext, error) {
 	var params struct {
 		Brief         json.RawMessage `json:"brief"`
@@ -75,7 +71,6 @@ func decodeSpawnHandoffID(raw []byte) (int, error) {
 	return jsonHandoffID(params.HandoffID), nil
 }
 
-// ResolveHandoffOriginalContext walks predecessor sessions to the first non-handoff spawn.
 func (r *OrchestrationRepo) ResolveHandoffOriginalContext(ctx context.Context, sessionID int64) (string, string, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	for depth := 0; sessionID > 0 && depth < 100; depth++ {
@@ -160,7 +155,6 @@ func (r *WorkerRepo) ResolveHandoffLastKnownNote(ctx context.Context, sessionID 
 	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).ResolveHandoffLastKnownNote(ctx, sessionID)
 }
 
-// ResolveHandoffOriginalContext delegates lineage lookup for rescue instructions.
 func (r *WorkerRepo) ResolveHandoffOriginalContext(ctx context.Context, sessionID int64) (string, string, error) {
 	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).ResolveHandoffOriginalContext(ctx, sessionID)
 }

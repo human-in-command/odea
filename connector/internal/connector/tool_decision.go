@@ -2,10 +2,7 @@ package connector
 
 import "fmt"
 
-// rejectedByOwner: the result of an action the owner's decision refuses. The
-// decision code lets the interface write its own sentence (#971); the detail
-// says the tool, the gesture and who can do it for any reader that only has
-// the text.
+// The decision code lets the interface write its own sentence (#971); the detail names the tool, the gesture and who can do it, for a reader with only the text.
 func rejectedByOwner(tool string) *ActionResult {
 	return &ActionResult{
 		Status:     "rejected",

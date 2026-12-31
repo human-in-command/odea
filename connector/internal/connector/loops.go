@@ -1,10 +1,5 @@
 package connector
 
-// The background loops (extracted from loops.go, which mixed actions,
-// loops and detection): the main loop (choices, detection, declaration,
-// actions) and its neighbours (sessions, accounts, restart if the binary
-// changes on disk).
-
 import (
 	"errors"
 	"fmt"
@@ -24,13 +19,10 @@ func isAgora(err error) (bool, int) {
 	return errors.As(err, &i), 0
 }
 
-// TimeoutsBeforeClose: after that many timeouts in a row, Loop closes the
-// idle connections of the transport, as a reinforcement of the HTTP/2 health
-// check of api.Transport (a dead connection that would still be reused).
+// After this many timeouts in a row the idle connections are closed: a dead connection would
+// otherwise be reused, despite the HTTP/2 health check of api.Transport.
 const TimeoutsBeforeClose = 3
 
-// consecutiveTimeouts: the count of timeouts in a row after `err` (a timeout
-// increases it, a success or another error resets it).
 func consecutiveTimeouts(n int, err error) int {
 	if errors.Is(err, api.ErrTimeout) {
 		return n + 1
@@ -38,7 +30,6 @@ func consecutiveTimeouts(n int, err error) int {
 	return 0
 }
 
-// Loop follows `boucle`: choices, detection, declaration, actions.
 func (c *Connector) Loop() {
 	c.runLoop(nil)
 }
@@ -129,8 +120,6 @@ func (c *Connector) loopStep(state *loopState, watchdog *loopWatchdog) error {
 		c.configToReread = true
 		c.mu.Unlock()
 	}
-	// the served version said by Odea wakes the update loop (once
-	// per version — said_update.go).
 	c.SayServedVersion(servedVersion)
 	state.pause = time.Second
 	for _, action := range actions {
@@ -215,10 +204,9 @@ func (c *Connector) handleLoopError(state *loopState, err error) {
 }
 
 func (c *Connector) resetStaleConnections(state *loopState) {
-	// After the pause, not before: the expired stream of the last call
-	// is only freed a moment after its return, and a connection that
-	// still carries it is not idle — CloseIdleConnections would leave
-	// it.
+	// After the pause, not before: the expired stream of the last call is freed only a moment after
+	// its return, and a connection still carrying it is not idle, so CloseIdleConnections would leave
+	// it open.
 	if state.timeouts >= TimeoutsBeforeClose {
 		api.Transport.CloseIdleConnections()
 		c.Journal(fmt.Sprintf("%d consecutive timeouts: closing Odea connections, next one will be fresh", state.timeouts))
@@ -226,7 +214,6 @@ func (c *Connector) resetStaleConnections(state *loopState) {
 	}
 }
 
-// SessionsLoop follows `boucle_sessions`.
 func (c *Connector) SessionsLoop() {
 	var sessions []ServedSession
 	var readAt time.Time
@@ -287,10 +274,8 @@ func (c *Connector) SessionsLoop() {
 	}
 }
 
-// AccountsLoop follows `boucle_comptes`: every QuotasS, earlier after a
-// choice of the owner, never more than one reading every MinQuotasS. Each
-// push first asks Odea for the slot of the accounts to read again
-// (PushAccounts); the reading follows, for those it gives.
+// Reads every QuotasS (earlier after an owner's choice), never more often than MinQuotasS. Each push
+// first asks Odea for the reading slots (PushAccounts); only those accounts are read.
 func (c *Connector) AccountsLoop() {
 	for {
 		start := time.Now()
@@ -303,7 +288,6 @@ func (c *Connector) AccountsLoop() {
 		}
 		select {
 		case <-c.wakeup:
-		// earlier if Odea allows reading an account again before then.
 		case <-time.After(c.accountsWait(time.Now())):
 		}
 		if rest := time.Duration(MinQuotasS*float64(time.Second)) - time.Since(start); rest > 0 {
@@ -312,8 +296,6 @@ func (c *Connector) AccountsLoop() {
 	}
 }
 
-// RestartLoop follows `boucle_relance`: the binary changed on disk
-// (update): we stop, the service manager restarts.
 func (c *Connector) RestartLoop() {
 	for {
 		time.Sleep(RestartS)

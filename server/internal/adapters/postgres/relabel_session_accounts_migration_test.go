@@ -9,10 +9,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestRelabelSessionAccountsMigration000055 seeds misattributed and ambiguous
-// sessions before the upgrade, verifies that 000055 relabels only unambiguous
-// cases (and syncs their linked spawn actions), leaves ambiguous or model-less
-// sessions untouched, and is idempotent on rerun.
 func TestRelabelSessionAccountsMigration000055(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -127,42 +123,34 @@ func TestRelabelSessionAccountsMigration000055(t *testing.T) {
 		return sid, actID
 	}
 
-	// 1. Misattributed local model on opencode (tagged Zen instead of localbox) -> relabeled to localAccID.
 	sessLocal, actLocal := seedSessionWithAction(
 		opencodeAgentID, "rl001", "opencode", &opencodeInstID, &zenAccID,
 		"localbox/qwen-35b", `{"tool":"opencode","model":"localbox/qwen-35b"}`,
 	)
-	// 2. Object-format ia.models (kilo) with NULL session.model, model only in spawn_action -> relabeled to kiloAccID.
 	sessKilo, actKilo := seedSessionWithAction(
 		opencodeAgentID, "rl002", "opencode", nil, &zenAccID,
 		"", `{"tool":"opencode","model":"kilo/z-ai/glm-5.3:free"}`,
 	)
-	// 2b. Misattributed requesty model on opencode (tagged Zen instead of Requesty) -> relabeled to reqAccID.
 	sessRequesty, actRequesty := seedSessionWithAction(
 		opencodeAgentID, "rl02b", "opencode", &opencodeInstID, &zenAccID,
 		"requesty/coding/gemini-2.5-pro", `{"tool":"opencode","model":"requesty/coding/gemini-2.5-pro"}`,
 	)
-	// 3. Historical withdrawn model with unambiguous provider prefix (localbox/old-v1) -> relabeled to localAccID.
 	sessHist, _ := seedSessionWithAction(
 		opencodeAgentID, "rl003", "opencode", nil, &zenAccID,
 		"localbox/old-v1", "",
 	)
-	// 4. Ambiguous model shared by two openrouter accounts -> must stay zenAccID (untouched).
 	sessAmbig, actAmbig := seedSessionWithAction(
 		opencodeAgentID, "rl004", "opencode", &opencodeInstID, &zenAccID,
 		"openrouter/openrouter/free", `{"tool":"opencode","model":"openrouter/openrouter/free"}`,
 	)
-	// 5. Ambiguous historical prefix (openrouter/old:free, 2 owner accounts) -> untouched.
 	sessAmbigPrefix, _ := seedSessionWithAction(
 		opencodeAgentID, "rl005", "opencode", &opencodeInstID, &zenAccID,
 		"openrouter/old:free", "",
 	)
-	// 6. Model-less / auto session -> untouched.
 	sessAuto, _ := seedSessionWithAction(
 		opencodeAgentID, "rl006", "opencode", &opencodeInstID, &zenAccID,
 		"auto", "",
 	)
-	// 7. Already-correct session -> untouched.
 	sessCorrect, _ := seedSessionWithAction(
 		claudeAgentID, "rl007", "claude", &claudeInstID, &anthAccID,
 		"claude-sonnet-5-5", "",
@@ -201,7 +189,6 @@ func TestRelabelSessionAccountsMigration000055(t *testing.T) {
 	assertAccount("auto untouched", sessAuto, nil, zenAccID)
 	assertAccount("already correct untouched", sessCorrect, nil, anthAccID)
 
-	// Idempotent rerun: forget 000055 and run MigrateFromFS again.
 	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000055_relabel_session_accounts.sql'`); err != nil {
 		t.Fatalf("forget migration 000055: %v", err)
 	}

@@ -78,30 +78,22 @@ func TestSnapshotContextWindowResolution(t *testing.T) {
 		model string
 		want  int
 	}{
-		// window_suffixes
 		{"claude-opus-4-5-20251101[1m]", 1_000_000},
 		{"anthropic/claude-opus-4-5-20251101[1M]", 1_000_000},
 		{"custom-model[2m]", 2_000_000},
-		// Exact model takes priority over stripped date suffix
 		{"claude-opus-4-5-20251101", 200_000},
-		// Uncatalogued dated model strips date suffix to match base model
 		{"claude-opus-4-5-20260101", 300_000},
-		// Alias match & provider prefix strip
 		{"claude-opus-5.5", 1_000_000},
 		{"anthropic/opus-5.5", 1_000_000},
-		// Closed effort suffix stripping (all 5 levels)
 		{"gemini-4-neon-low", 1_048_576},
 		{"gemini-4-neon-medium", 1_048_576},
 		{"gemini-4-neon-high", 1_048_576},
 		{"gemini-4-neon-xhigh", 1_048_576},
 		{"gemini-4-neon-max", 1_048_576},
-		// Model linked to family without explicit ContextWindow
 		{"family-backed-model", 1_000_000},
-		// Family prefix match + exclude_substrings
 		{"gemini-4-preview", 1_048_576},
 		{"gemini-4-preview-legacy", 0},
 		{"claude-opus-5-9-high", 1_000_000},
-		// Unknown / empty
 		{"unknown-model", 0},
 		{"", 0},
 	}
@@ -120,7 +112,6 @@ func TestSnapshotContextWindowResolution(t *testing.T) {
 func TestSnapshotIsRetiredAndFallbacks(t *testing.T) {
 	snap := NewSnapshot(sampleCatalogResponse())
 
-	// Exact, alias, and effort-stripped retired check scoped per tool.
 	if !snap.IsRetired("gemini", "gemini-4-argon") {
 		t.Fatal("expected gemini-4-argon retired in gemini")
 	}
@@ -134,7 +125,6 @@ func TestSnapshotIsRetiredAndFallbacks(t *testing.T) {
 		t.Fatal("gemini-4-argon must not be retired in claude-code")
 	}
 
-	// FallbackModels excludes retired models and enriches DisplayName + Window + Default.
 	gemFB := snap.FallbackModels("gemini")
 	if len(gemFB) != 1 || gemFB[0].ID != "gemini-4-neon-medium" || !gemFB[0].Default || gemFB[0].Window != 1_048_576 || gemFB[0].Label != "Gemini 4 Neon" {
 		t.Fatalf("gemini fallback = %+v", gemFB)

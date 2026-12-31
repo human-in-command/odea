@@ -1,4 +1,3 @@
-// Unified document and file operations: `odea doc` and `odea file`.
 package operations
 
 import (

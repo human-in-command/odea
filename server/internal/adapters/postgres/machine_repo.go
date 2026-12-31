@@ -17,7 +17,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MachineRepo implements the machine domain port interfaces backed by PostgreSQL.
 type MachineRepo struct {
 	pool   *pgxpool.Pool
 	crypto contentCrypto
@@ -34,7 +33,6 @@ var (
 	_ launchports.MachineLookup         = (*MachineRepo)(nil)
 )
 
-// NewMachineRepo creates a MachineRepo bound to pool.
 func NewMachineRepo(pool *pgxpool.Pool) *MachineRepo {
 	return &MachineRepo{pool: pool}
 }
@@ -144,8 +142,7 @@ func (r *MachineRepo) GetMachineByOwnerAndName(ctx context.Context, ownerUserID 
 	return m, nil
 }
 
-// CreateMachine adds a machine. The first one of its owner may launch elsewhere; the owner
-// decides for the next ones.
+// The first machine of an owner may launch elsewhere; the owner decides for the next ones.
 func (r *MachineRepo) CreateMachine(ctx context.Context, m domain.Machine) (domain.Machine, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	kind := m.Kind
@@ -367,12 +364,10 @@ func (r *MachineRepo) EndMachineSessions(ctx context.Context, machineID int64, r
 	return tag.RowsAffected(), nil
 }
 
-// LockMachineReturn locks the machine and reads what decides its return.
 func (r *MachineRepo) LockMachineReturn(ctx context.Context, machineID int64) (domain.MachineReturn, error) {
 	return lockMachineReturn(ctx, QuerierFromContext(ctx, r.pool), machineID)
 }
 
-// BringMachineBack makes a retired machine active again.
 func (r *MachineRepo) BringMachineBack(ctx context.Context, machineID int64, now time.Time) error {
 	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		return bringMachineBack(txCtx, QuerierFromContext(txCtx, r.pool), r.crypto, machineID, now)
@@ -395,8 +390,7 @@ func (r *MachineRepo) DenyEnrollment(ctx context.Context, id int64, decidedBy, n
 	`, id, now, decidedBy, note))
 }
 
-// MarkEnrollmentDelivered claims the delivery of an approved enrollment. It
-// returns domain.ErrNotFound when the enrollment is no longer approved.
+// Returns domain.ErrNotFound when the enrollment is no longer approved.
 func (r *MachineRepo) MarkEnrollmentDelivered(ctx context.Context, id int64, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	tag, err := q.Exec(ctx, `

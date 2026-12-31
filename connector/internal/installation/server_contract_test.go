@@ -6,7 +6,6 @@ import (
 	"odea/connector/internal/v3fake"
 )
 
-// The choices sent to the server: a listed route, and the server's codes.
 func TestChoicesFollowServerContract(t *testing.T) {
 	v3fake.Route(t, "PUT", "/api/v3/connector/choices")
 	d := &Detection{Items: []Item{{ID: "tool", Kind: KindTool, Key: "claude-code"},

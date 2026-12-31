@@ -24,10 +24,6 @@ var (
 	_ workerports.CreditHandoffContextRepository = (*WorkerRepo)(nil)
 )
 
-// Credit anti-cascade repository: tool accounts, quotas, arbitration inputs,
-// held messages, rescue handoffs and worker actions.
-
-// --- 4. Credit Failover ---
 func (r *WorkerRepo) ListToolAccountOwners(ctx context.Context) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `SELECT DISTINCT owner_user_id FROM tool_accounts WHERE ended_at IS NULL ORDER BY owner_user_id ASC`)
@@ -100,10 +96,8 @@ func (r *WorkerRepo) ListUserLevelModelChoices(ctx context.Context, ownerUserID 
 	return NewOrchestrationRepo(r.pool).ListUserLevelModelChoices(ctx, ownerUserID)
 }
 
-// ListRecentProviderLaunchOutcomes returns finished launch actions for an owner
-// since a timestamp so the domain can detect providers suffering repeated launch
-// failures. Emergency-switch launches are excluded so they cannot feed back into
-// the repeated-failure trigger or the relay circuit breaker (#342).
+// Emergency-switch launches are excluded so they cannot feed back into the repeated-failure trigger
+// or the relay circuit breaker (#342).
 func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 	ctx context.Context,
 	ownerUserID int64,
@@ -178,8 +172,6 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 	return out, rows.Err()
 }
 
-// ListRecentCreditSwitches returns non-abandoned automatic credit switches for
-// ownerUserID requested after since, with each switch's resolved target provider.
 func (r *WorkerRepo) ListRecentCreditSwitches(ctx context.Context, ownerUserID int64, since time.Time) ([]domain.RecentCreditSwitch, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -234,8 +226,6 @@ func (r *WorkerRepo) ListRecentCreditSwitches(ctx context.Context, ownerUserID i
 	return out, rows.Err()
 }
 
-// CreditPauseNoticeAlreadyPosted reports whether a credit-pause system message
-// for (threadID, provider, resetCycle) has already been inserted in messages.
 func (r *WorkerRepo) CreditPauseNoticeAlreadyPosted(ctx context.Context, threadID int64, provider, resetCycle string) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var exists bool
@@ -317,8 +307,6 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 	return out, rows.Err()
 }
 
-// ListHeldMessages dates, per open session of an owner, the latest message or wake-up
-// since a date that was not delivered to it, with the threads it is in where one is held.
 func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, since time.Time) (map[int64]workerports.HeldMessages, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `

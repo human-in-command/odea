@@ -10,8 +10,7 @@ import (
 
 var _ sessionports.SessionPulseActivityRepository = (*SessionRepo)(nil)
 
-// ListPulseSessionActivity returns per-session activity and topology counts
-// scoped strictly to threads visible to userID (no platformAdmin bypass).
+// No platformAdmin bypass: only threads visible to userID count.
 func (r *SessionRepo) ListPulseSessionActivity(
 	ctx context.Context,
 	userID int64,

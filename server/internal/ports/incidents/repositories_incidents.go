@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// IncidentRepository persists and queries connector/hook telemetry incidents.
 type IncidentRepository interface {
 	SessionScopedIncidentRepository
 	InsertIncidents(ctx context.Context, incidents []domain.ConnectorIncident) ([]domain.ConnectorIncident, error)
@@ -17,13 +16,11 @@ type IncidentRepository interface {
 	FindReportedSession(ctx context.Context, machineID, number int64, reference string) (*domain.IncidentSession, error)
 }
 
-// SessionScopedIncidentRepository is an optional extension of IncidentRepository
-// that atomically enforces at-most-one incident per (session_id, kind).
+// Optional: implementations enforce at most one incident per (session_id, kind), atomically.
 type SessionScopedIncidentRepository interface {
 	InsertIncidentIfAbsentForSession(ctx context.Context, inc domain.ConnectorIncident) (*domain.ConnectorIncident, bool, error)
 }
 
-// IncidentMetrics records Prometheus counters for connector incidents and stuck sessions.
 type IncidentMetrics interface {
 	IncConnectorIncident(kind, severity string)
 	IncStuckSession(reason string)

@@ -14,8 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestAutomaticAnswerSending sends, holds and corrects automatic answers against
-// the real schema, including the race with the person's own answer.
 func TestAutomaticAnswerSending(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
@@ -87,13 +85,11 @@ func TestAutomaticAnswerSending(t *testing.T) {
 		}
 	}
 
-	// Never set: nothing is even a candidate.
 	first, _ := card()
 	if candidates()[first] || send(first) {
 		t.Fatal("no threshold: nothing may leave")
 	}
 
-	// A card older than the threshold change stays.
 	threshold(apiv3.AutoAnswerThresholdFrom90, now.Add(time.Minute))
 	if send(first) {
 		t.Fatal("a card older than the change must stay")
@@ -149,8 +145,7 @@ func TestAutomaticAnswerSending(t *testing.T) {
 	if err != nil || facts.Received || facts.NobodyWillRead || facts.LaunchedSessions != 0 {
 		t.Fatalf("facts = %+v, %v", facts, err)
 	}
-	// Launches are recorded under the connector's real spawn type; an
-	// unrelated action of the requester must not count.
+	// Launches are recorded under the connector's real spawn type.
 	for _, actionType := range []string{"odea/host.session.spawn", "odea/session.terminate"} {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO actions (type, requester_kind, requester_session_id, requester_handle, depth, state, parameters, requested_at)
@@ -164,7 +159,6 @@ func TestAutomaticAnswerSending(t *testing.T) {
 		t.Fatalf("launched sessions = %+v, %v; want 1 (spawn only)", facts, err)
 	}
 
-	// The memory decision source reads the card as automatic.
 	decisionStatus := func() apiv3.AutoAnswerStatus {
 		t.Helper()
 		records, err := postgres.NewMemoryDecisionsRepo(pool, domain.SecretKeyRing{}).ListDecisionRecords(ctx, memoryports.DecisionFilter{ViewerUserID: userID, ViewerAgentID: agentID, Limit: 100})
@@ -205,7 +199,6 @@ func TestAutomaticAnswerSending(t *testing.T) {
 		t.Fatalf("decision source after correction = %q", got)
 	}
 
-	// The person and the worker answer together: exactly one answer.
 	for range 10 {
 		raced, threadID := card()
 		var wg sync.WaitGroup

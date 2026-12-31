@@ -12,10 +12,7 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// TestBatchedUIReadsMatchPerItemReads (#1435) checks, on PostgreSQL, that the
-// consolidated model-selection read, the batched inventory choices and the
-// batched handoff returns give what the per-item reads give, in fewer queries,
-// and that a handoff launch is told by its handoffs row, not by its parameters.
+// Batched UI reads (#1435) must return what the per-item reads return.
 func TestBatchedUIReadsMatchPerItemReads(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -73,9 +70,7 @@ func TestBatchedUIReadsMatchPerItemReads(t *testing.T) {
 		t.Fatalf("create successor session: %v", err)
 	}
 
-	// Three done spawn actions: a fresh launch, a handoff launch tied to its
-	// handoffs row and carrying handoff_id, and an older handoff launch whose
-	// parameters carry no handoff_id but which has its handoffs row.
+	// An older handoff launch has no handoff_id in its parameters: its handoffs row tells it apart.
 	seedSpawn := func(params string, at time.Time) int64 {
 		t.Helper()
 		var id int64
@@ -116,7 +111,6 @@ func TestBatchedUIReadsMatchPerItemReads(t *testing.T) {
 		t.Fatalf("last launches = %+v, want only the fresh launch of claude-opus-5-6 at %v (handoff launches excluded by their handoffs row)", launches, freshAt)
 	}
 
-	// Consolidated model-selection read: one query, same data as the separate reads.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO user_level_overrides (owner_user_id, tool, provider, model_id, rank, updated_at)
 		VALUES ($1, 'claude-code', 'anthropic', 'claude-opus-5-5', 0, $2)
@@ -173,7 +167,6 @@ func TestBatchedUIReadsMatchPerItemReads(t *testing.T) {
 		t.Fatalf("tool account data differs:\n got:  %+v\n want: %+v", data.OwnerToolAccountData, wantAccounts)
 	}
 
-	// Batched inventory choices: same rows per machine, one query.
 	for _, c := range []domain.InventoryChoice{
 		{MachineID: machA.ID, Kind: "tool", Key: "claude-code", State: "confirmed", DecidedAt: now, DecidedBy: "perf"},
 		{MachineID: machA.ID, Kind: "tool", Key: "opencode", State: "excluded", DecidedAt: now, DecidedBy: "perf"},
@@ -201,7 +194,6 @@ func TestBatchedUIReadsMatchPerItemReads(t *testing.T) {
 		}
 	}
 
-	// Batched handoff returns: h1 returned (successor message after done_at), h2 not.
 	th, err := postgres.NewMessagingRepo(pool).CreateThread(ctx, domain.Thread{
 		Subject: "batch returns", CreatedBy: agent.ID, CreatedSession: &succSess.ID, CreatedAt: now,
 		Scope: domain.ThreadScopePersonal, OwnerUserID: &user.ID,

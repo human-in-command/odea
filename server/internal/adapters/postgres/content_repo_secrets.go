@@ -1,8 +1,5 @@
 package postgres
 
-// ContentRepo secrets: agent and human secret lifecycle, from creation to
-// consumption and erasure.
-
 import (
 	"context"
 	"errors"
@@ -350,5 +347,3 @@ func (r *ContentRepo) EraseSecret(ctx context.Context, secretID int64, reason st
 	}
 	return nil
 }
-
-// --- Gateway proposals ---

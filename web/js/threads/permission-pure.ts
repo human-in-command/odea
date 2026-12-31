@@ -83,10 +83,7 @@ export function isOver(code: unknown) {
   return OVER.has(String(code));
 }
 
-/**
- * The reason only leaves with a denial; never another field (neither a permanent rule nor a
- * mode change).
- */
+/** The reason only leaves with a denial; never another field (neither a permanent rule nor a mode change). */
 export function answerBody(card: PermissionCard, decision: string, reason?: string|null): PermissionAnswerBody {
   if (decision !== 'allow' && decision !== 'deny') throw new Error(`décision inconnue : ${decision}`);
   const body: PermissionAnswerBody = { decision, input_sha256: card.input_sha256 };

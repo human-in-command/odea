@@ -1,5 +1,3 @@
-// Introspection: the vocabulary of capabilities, and their computation by
-// reflection on an adapter (CapabilitiesOf).
 package contract
 
 import (
@@ -10,7 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Levels and scopes (v2/capacites.yaml).
 const (
 	LevelMachine  = "machine"
 	LevelTool     = "outil"
@@ -22,7 +19,6 @@ const (
 	ScopeAccount      = "compte"
 )
 
-// Capability: one line of the vocabulary.
 type Capability struct {
 	ID        string
 	Level     string
@@ -114,7 +110,6 @@ func takesKeyPerProcess(adapter any) bool {
 	})
 }
 
-// methodName: the part after the dot (`lire_contexte`).
 func (c Capability) methodName() string {
 	if i := strings.LastIndexByte(c.Method, '.'); i >= 0 {
 		return c.Method[i+1:]
@@ -122,18 +117,13 @@ func (c Capability) methodName() string {
 	return c.Method
 }
 
-// Naming: the name of an adapter for the "non" reasons.
 type Naming interface{ Name() string }
 
-// CapabilitiesOf follows `agora_contrat.capacites_de`: for each capability of
-// the level (and of the scope, if given), Yes or No. A precondition that
-// panics says "non", with the type of the error, never its message.
+// A precondition that panics says 'non' with the error's type only, never its message.
 func CapabilitiesOf(a any, level, scope string, ctx any) map[string]State {
 	return capabilitiesOf(a, level, scope, ctx, true)
 }
 
-// StaticCapabilitiesOf introspects which capabilities of the level (and scope,
-// if given) an adapter implements without evaluating live preconditions.
 func StaticCapabilitiesOf(a any, level, scope string) map[string]State {
 	return capabilitiesOf(a, level, scope, nil, false)
 }
@@ -160,9 +150,7 @@ func extractAdapterMeta(a, ctx any, checkConditions bool) adapterMeta {
 	if m, ok := a.(AllMeans); ok {
 		meta.means = m.AllMeans()
 	}
-	// An unrecognized session (`No`): each precondition of session scope
-	// says it first (`if isinstance(session, C.Non): return session.raison`,
-	// in each Python adapter).
+	// An unrecognized session answers 'non' first, with its reason: each session-scope precondition does so, as in each Python adapter.
 	if checkConditions {
 		switch x := ctx.(type) {
 		case No:
@@ -285,8 +273,5 @@ func quotaConditionCode(a ReadsQuotasWithCode, acc LocalAccount) (code apiv3.Quo
 	return apiv3.NormalizeQuotaReadCode(string(a.ReadQuotasConditionCode(acc)))
 }
 
-// MultipleSessionsPerProcess: optional, one process of the tool carries
-// several sessions (ZCode: one `zcode-cli` per workspace). The deliverer
-// then does not replace a served session with another of the same process,
-// and the PID does not designate a session.
+// Optional: one process can carry several sessions (ZCode runs one zcode-cli per workspace), so the PID does not designate a session.
 type MultipleSessionsPerProcess interface{ MultipleSessionsPerProcess() bool }

@@ -1,8 +1,5 @@
 package operations
 
-// The share of context of the calling session in `odea moi` — the line, and
-// the bounded wait for the measurement.
-
 import (
 	"encoding/json"
 	"strings"
@@ -56,8 +53,6 @@ func TestContextLine(t *testing.T) {
 	}
 }
 
-// The identity does not say it twice: without a measurement, the `mesures`
-// field of --json stays null and the line stays a single one.
 func TestMeWithoutMetric(t *testing.T) {
 	g := NewOnes(rawOf(v3fake.Call(t, func(meth, path string, body any) (any, error) {
 		return object(t, `{"metrics": null}`), nil
@@ -74,8 +69,6 @@ func TestMeWithoutMetric(t *testing.T) {
 	}
 }
 
-// The spawned sessions still alive, under the context, with the command to
-// terminate them; one not yet declared says so.
 func TestMeLaunched(t *testing.T) {
 	g := NewOnes(rawOf(v3fake.Call(t, func(meth, path string, body any) (any, error) {
 		return object(t, `{"metrics": null, "launched": [
@@ -109,11 +102,8 @@ func TestAgo(t *testing.T) {
 	}
 }
 
-// A silent Odea is not waited for: the measurement hands back control at
-// the end of the delay, the identity line is still served. Proven by
-// ordering, without a stopwatch: the fake call stays blocked until the test
-// releases it, after selfOf returns — if selfOf waited for the call, the test
-// would not finish.
+// Timing is proven by ordering, not by a stopwatch: the fake call stays blocked until the test releases it.
+// If selfOf waited for that call, the test would never finish.
 func TestTimingMeasure(t *testing.T) {
 	before := timingMeasure
 	timingMeasure = time.Millisecond
@@ -198,10 +188,6 @@ func (o trialContextTool) CatalogModels() []contract.CatalogModel {
 	return []contract.CatalogModel{{ID: o.model, Window: o.window}}
 }
 
-// At the very start of a session, before the connector's first periodic loop
-// (`mesures: null` on Odea), `odea moi` reads the context directly from
-// the local adapter if it already has it, or says "pas encore mesuré" rather
-// than "l'outil ne la donne pas".
 func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 	gr, err := grammar.Embedded()
 	if err != nil {
@@ -215,7 +201,6 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		return object(t, `{"metrics": null}`), nil
 	})
 
-	// 1. The local adapter already has the fill of the first model call (for example agy acp): `odea moi` immediately displays the real percentage and the tokens.
 	svDirect := &Service{
 		API:     rawAPI(apiWithoutMetric),
 		Machine: fakeMachine{},
@@ -232,7 +217,6 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		t.Fatalf("lecture locale directe :\nreçu : %q\nattendu : %q", got, want1)
 	}
 
-	// 2. The tool can measure the context, but no step has written any usage yet: `odea moi` says "pas encore mesuré (premier relevé en attente)".
 	svWait := &Service{
 		API:     rawAPI(apiWithoutMetric),
 		Machine: fakeMachine{},
@@ -249,7 +233,6 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		t.Fatalf("attente premier relevé :\nreçu : %q\nattendu : %q", got, want2)
 	}
 
-	// 3. Even without a local tool, if the Odea server already declares the capability as "yes" but `mesures` is still null, the message also says "pas encore mesuré".
 	gCap := NewOnes(rawOf(v3fake.Call(t, func(meth, path string, body any) (any, error) {
 		return object(t, `{"metrics": null, "capabilities": {"odea/session.context.read": {"state": "yes"}}}`), nil
 	})), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "zcode", Source: "variable", Detail: "ODEA_SESSION_ID"}, nil)

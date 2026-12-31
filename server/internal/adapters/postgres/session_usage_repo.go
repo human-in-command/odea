@@ -14,7 +14,6 @@ var _ sessionports.SessionLaunchUsageRepository = (*SessionRepo)(nil)
 var _ sessionports.AccountUsageRepository = (*SessionRepo)(nil)
 var _ sessionports.SessionUsageLegacyRepository = (*SessionRepo)(nil)
 
-// ListOwnerRepoColors returns the repository color slot assignments for ownerUserID.
 func (r *SessionRepo) ListOwnerRepoColors(ctx context.Context, ownerUserID int64) (map[string]int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -40,8 +39,6 @@ func (r *SessionRepo) ListOwnerRepoColors(ctx context.Context, ownerUserID int64
 	return out, nil
 }
 
-// ListUsageSessions returns non-human sessions owned by ownerUserID that are
-// either still open before until or have activity minutes in [since, until).
 func (r *SessionRepo) ListUsageSessions(ctx context.Context, ownerUserID int64, since, until time.Time) ([]sessionports.UsageSessionRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -97,9 +94,7 @@ func (r *SessionRepo) ListUsageSessions(ctx context.Context, ownerUserID int64, 
 	return out, nil
 }
 
-// ListSessionSpawnActions returns spawn action metadata for sessionIDs by
-// joining through sessions.spawn_action_id (with a target_session_id fallback
-// for legacy sessions whose spawn_action_id is NULL).
+// Falls back to target_session_id for legacy sessions whose spawn_action_id is NULL.
 func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []int64) ([]sessionports.SessionSpawnActionRow, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
@@ -147,7 +142,6 @@ func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []
 	return out, nil
 }
 
-// ListThreadSubjectsByIDs returns a map from thread ID to subject for threadIDs.
 func (r *SessionRepo) ListThreadSubjectsByIDs(ctx context.Context, threadIDs []int64) (map[int64]string, error) {
 	out := make(map[int64]string, len(threadIDs))
 	if len(threadIDs) == 0 {
@@ -182,7 +176,6 @@ func (r *SessionRepo) ListThreadSubjectsByIDs(ctx context.Context, threadIDs []i
 	return out, nil
 }
 
-// GetOldestActivityMinute returns the oldest minute retained in activity_minutes.
 func (r *SessionRepo) GetOldestActivityMinute(ctx context.Context) (*time.Time, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var oldest *time.Time
@@ -192,8 +185,6 @@ func (r *SessionRepo) GetOldestActivityMinute(ctx context.Context) (*time.Time, 
 	return oldest, nil
 }
 
-// ListUsageMinuteSamples aggregates token and request counters per (session, bar, reasoning)
-// bucket inside [since, until).
 func (r *SessionRepo) ListUsageMinuteSamples(
 	ctx context.Context,
 	sessionIDs []int64,
@@ -242,8 +233,6 @@ func (r *SessionRepo) ListUsageMinuteSamples(
 	return out, nil
 }
 
-// ListSessionMessageCounts returns non-system message counts per session within
-// [since, until) and over the session's lifetime.
 func (r *SessionRepo) ListSessionMessageCounts(
 	ctx context.Context,
 	sessionIDs []int64,
@@ -283,8 +272,6 @@ func (r *SessionRepo) ListSessionMessageCounts(
 	return out, nil
 }
 
-// ListOwnerQuotaHistoryInRange returns chronological quota_history readings for
-// ownerUserID within [since, until].
 func (r *SessionRepo) ListOwnerQuotaHistoryInRange(
 	ctx context.Context,
 	ownerUserID int64,
@@ -321,9 +308,6 @@ func (r *SessionRepo) ListOwnerQuotaHistoryInRange(
 	return out, nil
 }
 
-// ListOwnerAccountUsageSummary aggregates real observed token/request/session
-// consumption over the trailing 24h and 7d (plus 7 daily buckets) per account
-// and per resolved provider.
 func (r *SessionRepo) ListOwnerAccountUsageSummary(
 	ctx context.Context,
 	ownerUserID int64,
@@ -493,9 +477,6 @@ func markSessionSetStr(m map[string]map[int64]struct{}, key string, sid int64) {
 	s[sid] = struct{}{}
 }
 
-// ListUsageCacheMinutes returns the per-minute token counters of the given
-// sessions from since minus the cold-reload lookback until until, keeping only
-// minutes with a positive token total.
 func (r *SessionRepo) ListUsageCacheMinutes(
 	ctx context.Context,
 	sessionIDs []int64,
@@ -534,10 +515,7 @@ func (r *SessionRepo) ListUsageCacheMinutes(
 	return out, nil
 }
 
-// ListOwnerAccountCycleVolumes sums what each queried account consumed over its
-// cycle, one entry per query in the same order. An account without activity in
-// the cycle has zero tokens and zero sessions; requests are reported only when
-// at least one active session in the cycle reports them (matching ListUsageSessions).
+// One entry per query, in the same order. Requests are reported only when an active session in the cycle reports them, as in ListUsageSessions.
 func (r *SessionRepo) ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []sessionports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
 	if len(cycles) == 0 {
 		return nil, nil

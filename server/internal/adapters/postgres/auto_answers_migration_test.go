@@ -52,7 +52,6 @@ func TestAutoAnswersMigration000076(t *testing.T) {
 		t.Fatalf("migrate 000076: %v", err)
 	}
 
-	// Old rows keep NULL: nothing is guessed.
 	var confidences, stakes *string
 	var project *int64
 	if err := pool.QueryRow(ctx, `
@@ -74,7 +73,6 @@ func TestAutoAnswersMigration000076(t *testing.T) {
 		}
 	}
 
-	// New card columns and thresholds accept the closed lists.
 	if _, err := pool.Exec(ctx, `
 		UPDATE messages SET confidences = '[90, 10]', stakes = 'none', project_id = $2 WHERE id = $1
 	`, messageID, repoID); err != nil {
@@ -86,7 +84,6 @@ func TestAutoAnswersMigration000076(t *testing.T) {
 		}
 	}
 
-	// Values outside the closed lists are refused.
 	for name, stmt := range map[string]string{
 		"stakes":            `UPDATE messages SET stakes = 'unknown' WHERE id = $1`,
 		"confidences shape": `UPDATE messages SET confidences = '{"a":1}' WHERE id = $1`,
@@ -105,7 +102,6 @@ func TestAutoAnswersMigration000076(t *testing.T) {
 		}
 	}
 
-	// auto_answers: one row per card, closed status list.
 	insert := `INSERT INTO auto_answers (message_id, status, planned_at) VALUES ($1, $2, $3)`
 	if _, err := pool.Exec(ctx, insert, messageID, "held", now); err != nil {
 		t.Fatalf("insert auto answer: %v", err)
@@ -120,7 +116,6 @@ func TestAutoAnswersMigration000076(t *testing.T) {
 		t.Fatal("expected CHECK violation for an unknown status")
 	}
 
-	// The answer message stays NULL until a later lot sets it, and must exist.
 	var answerRef *int64
 	if err := pool.QueryRow(ctx, `SELECT answer_message_id FROM auto_answers WHERE message_id = $1`, messageID).Scan(&answerRef); err != nil || answerRef != nil {
 		t.Fatalf("answer_message_id = %v, %v; want NULL", answerRef, err)
@@ -137,7 +132,6 @@ func TestAutoAnswersMigration000076(t *testing.T) {
 		t.Fatal("expected foreign key violation for an unknown answer message")
 	}
 
-	// Idempotent rerun of the SQL body (single-transaction safe).
 	body, err := fs.ReadFile(migrations.FS, "000076_auto_answers.sql")
 	if err != nil {
 		t.Fatalf("read 000076: %v", err)

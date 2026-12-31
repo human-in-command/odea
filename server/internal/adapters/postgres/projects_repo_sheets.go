@@ -1,7 +1,5 @@
 package postgres
 
-// ProjectsRepo sheets: version creation and listing, and thread sheet visibility.
-
 import (
 	"context"
 	"encoding/json"
@@ -157,8 +155,6 @@ func (r *ProjectsRepo) ListLatestSheetVersionsForOwner(ctx context.Context, owne
 	return out, rows.Err()
 }
 
-// -- Presences, machines, ZDR & activity -------------------------------------
-
 func (r *ProjectsRepo) ListThreadSheetVisibility(ctx context.Context, threadID int64) (map[int64]domain.ThreadSheetVisibility, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, thread_id, repository_id, owner_user_id, state, decided_at, decided_by
@@ -192,5 +188,3 @@ func (r *ProjectsRepo) UpsertThreadSheetVisibility(ctx context.Context, v domain
 	).Scan(&out.ID, &out.ThreadID, &out.RepositoryID, &out.OwnerUserID, &out.State, &out.DecidedAt, &out.DecidedBy)
 	return out, err
 }
-
-// -- Published services ------------------------------------------------------

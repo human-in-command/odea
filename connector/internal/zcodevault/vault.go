@@ -1,8 +1,7 @@
 package zcodevault
 
-// Ported from the Python quota reader so the machine answers the engine's
-// requestProviderRuntimeHeaders callback without Python. The key is never
-// written or logged; it is derived again at each callback.
+// Answers the engine's requestProviderRuntimeHeaders callback without Python.
+// The key is never written or logged; it is derived again at each callback.
 
 import (
 	"crypto/aes"
@@ -20,7 +19,6 @@ import (
 	"strings"
 )
 
-// ErrNoPlanKey tells an OAuth vault (the normal state) from a decryption failure.
 var ErrNoPlanKey = errors.New("no Z.ai plan key in vault")
 
 // AccountKey decrypts the plan key in memory only; OAuth vaults give ErrNoPlanKey.
@@ -67,7 +65,6 @@ func Entry(path, name string) (string, error) {
 
 var ErrNoEntry = errors.New("entry not found in vault")
 
-// Names reads no values: presence tests decrypt nothing.
 func Names(path string) ([]string, error) {
 	vault, err := readVault(path)
 	if err != nil {
