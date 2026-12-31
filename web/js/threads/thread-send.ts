@@ -6,7 +6,7 @@ import { ptPost } from '../for-you/for-you-post.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { shouldRebuildMessage } from '../messages/message-diff-pure.ts';
 import { messageEl, msgsById, renderMermaid } from '../messages/messages.ts';
-import { getHumanHandle, keepThread } from './thread-prefs.ts';
+import { getHumanHandle, keepThread, threadDraft } from './thread-prefs.ts';
 import { createSendGestures, type Outgoing } from './thread-send-gestures-pure.ts';
 
 export type ThreadDetail = import('./thread-prefs.ts').ThreadDetail;
@@ -36,9 +36,20 @@ function localHumanAuthor(t: ThreadDetail) {
   return { agent_type: HUMAN_TYPE, handle: hdl, name: hdl.split('@')[0] };
 }
 
+function shownComposer(ctx: SendContext): {input: HTMLTextAreaElement, status: HTMLElement} | null {
+  if (ctx.ta.isConnected) return { input: ctx.ta, status: ctx.status };
+  const zone = $(`.composer[data-fil="${ctx.t.id}"]`);
+  return zone ? { input: $('.cmp-text', zone), status: $('.cmp-stat', zone) } : null;
+}
+
+const fieldText = (ctx: SendContext) => shownComposer(ctx)?.input.value ?? threadDraft(ctx.t.id);
+
 function writeField(ctx: SendContext, text: string) {
-  ctx.ta.value = text;
   keepThread(ctx.t.id, text);
+  const input = shownComposer(ctx)?.input;
+  if (!input) return;
+  input.value = text;
+  if (input !== ctx.ta) input.dispatchEvent(new Event('input'));
 }
 
 function showRefusal(status: HTMLElement, text: string) {
@@ -83,7 +94,7 @@ function markFailed(ctx: SendContext, f: SendThread, el: HTMLElement, content: s
     btnRetry,
     resumeBtn);
   btnRetry.addEventListener('click', () => { gesture({ type: 'retry_pressed' }); });
-  resumeBtn.addEventListener('click', () => { gesture({ type: 'resume_pressed', content, typed: ctx.ta.value }); });
+  resumeBtn.addEventListener('click', () => { gesture({ type: 'resume_pressed', content, field: fieldText(ctx) }); });
   el.appendChild(errBar);
   if (f.stream.__stuck) ctx.goAtBottom(f.stream);
 }
@@ -115,7 +126,7 @@ function showRetrying(el: HTMLElement) {
   el.appendChild(h('div', { class: 'msg-dlv msg-dlv-local', text: tp('fil.retrying') }));
 }
 
-export async function postFromComposer(ctx: SendContext, content: string, { btn, keepDraft, replyTo = null, keepPosition = false }: {btn: HTMLButtonElement|null, keepDraft: boolean, replyTo?: number|null, keepPosition?: boolean}): Promise<boolean> {
+export async function postFromComposer(ctx: SendContext, content: string, { btn, keepDraft, replyTo = null, keepPosition = false, typed = fieldText(ctx) }: {btn: HTMLButtonElement|null, keepDraft: boolean, replyTo?: number|null, keepPosition?: boolean, typed?: string}): Promise<boolean> {
   const { t, status, warning, target } = ctx;
   const tooLong = messageTooLong(content);
   const trackedThread = ctx.getTrackingThread();
@@ -136,9 +147,14 @@ export async function postFromComposer(ctx: SendContext, content: string, { btn,
       return ok;
     },
     shown: () => !!el && el.isConnected,
+    field: () => fieldText(ctx),
     show: (effect) => {
+      if (effect.type === 'say_not_sent') {
+        const shown = shownComposer(ctx);
+        if (shown) showRefusal(shown.status, tp('fil.send_failed'));
+      }
       if (effect.type === 'refused') {
-        showRefusal(status, effect.text);
+        showRefusal(shownComposer(ctx)?.status ?? status, effect.text);
         if (tooLong.tooLong) warning.textContent = '';
       }
       if (effect.type === 'show_local') el = showLocal(ctx, f!, effect.out);
@@ -161,5 +177,5 @@ export async function postFromComposer(ctx: SendContext, content: string, { btn,
   });
 
   return gesture({ type: 'send_pressed', content, forTarget: shortcutFor(target.value), replyTo,
-    tooLong: tooLong.tooLong ? tooLong.text : null, tracked: !!f, keepDraft, keepPosition });
+    tooLong: tooLong.tooLong ? tooLong.text : null, tracked: !!f, typed, field: fieldText(ctx), keepDraft, keepPosition });
 }
