@@ -3,9 +3,13 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
+import os
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pr_title  # noqa: E402
@@ -90,7 +94,7 @@ class ValidatePrTests(unittest.TestCase):
         self.assertEqual(
             pr_title.validate_pr(
                 title,
-                "## What changes\nStuff.\n\n## Breaking\n\nRename `--old` to `--new`.\n\n## Checklist\n",
+                "## What changes\nStuff.\n\n## Breaking\n\nRename `--old` to `--new`.\n\n## Not in the issue\n\nNone\n\n## Checklist\n",
             ),
             [],
         )
@@ -149,6 +153,42 @@ class ValidatePrTests(unittest.TestCase):
             changed_files=["docs/reference/architecture.md"],
         )
         self.assertEqual(errs, [])
+
+    def test_feat_requires_the_not_in_the_issue_section(self) -> None:
+        title = "feat: add a filter (#12)"
+        for body in (
+            "",
+            "## Not in the issue\n\n## Checklist\n",
+            "## Not in the issue\n\n<!-- left as in the template -->\n\n## Checklist\n",
+        ):
+            errs = pr_title.validate_pr(title, body)
+            self.assertEqual(len(errs), 1, body)
+            self.assertIn("None", errs[0])
+
+    def test_feat_accepts_none_or_a_filled_section(self) -> None:
+        for text in ("None", "Added: a counter.\nRemoved or changed: the old badge."):
+            body = f"## Not in the issue\n\n{text}\n\n## Checklist\n"
+            self.assertEqual(pr_title.validate_pr("feat: add a filter (#12)", body), [])
+
+    def test_breaking_feat_requires_both_sections(self) -> None:
+        errs = pr_title.validate_pr("feat!: rename a flag (#12)", "## Breaking\n\nRename it.\n")
+        self.assertEqual(len(errs), 1)
+        self.assertIn("## Not in the issue", errs[0])
+
+    def test_other_types_do_not_require_the_section(self) -> None:
+        errs = pr_title.validate_pr("fix: guard a list (#12)", "", changed_files=["tools/pr_title_test.py"])
+        self.assertEqual(errs, [])
+
+    def test_feat_from_a_fork_is_not_blocked(self) -> None:
+        self.assertEqual(pr_title.validate_pr("feat: add a filter (#12)", "", from_fork=True), [])
+
+    def test_command_reads_the_fork_flag_from_the_environment(self) -> None:
+        argv = ["check", "--title", "feat: add a filter (#12)", "--body", ""]
+        for value, code in (("true", 0), ("false", 1), ("", 1)):
+            with mock.patch.dict(os.environ, {"PR_FROM_FORK": value}), contextlib.redirect_stdout(
+                io.StringIO()
+            ), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(pr_title.main(argv), code, value)
 
 
 if __name__ == "__main__":
