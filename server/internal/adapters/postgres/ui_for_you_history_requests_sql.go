@@ -71,7 +71,7 @@ var forYouHistorySessionEndsBranchSQL = `
 	       COALESCE(rm.owner_user_id <> $1, FALSE) AS actor_hidden,
 	       COALESCE(ra.id, 0)::bigint AS actor_id,
 	       COALESCE(ra.agent_type, '') AS actor_type,
-	       COALESCE(ra.user_id, rm.owner_user_id, str.owner_user_id)::bigint AS actor_owner_id,
+	       str.owner_user_id::bigint AS actor_owner_id,
 	       ''::text AS actor_owner_name,
 	       FALSE AS actor_is_guest,
 	       rs.code AS actor_session_code,
@@ -102,7 +102,7 @@ var forYouHistorySessionEndsBranchSQL = `
 	       str.created_at AS created_at,
 	       COALESCE(str.closed_at, str.created_at) AS decided_at,
 	       NULL::jsonb AS result_json,
-	       NULL::text AS result_key_id
+	       str.content_key_id AS result_key_id
 	FROM session_termination_requests str
 	JOIN sessions ts ON ts.id = str.target_session_id
 	LEFT JOIN agents ta ON ta.id = ts.agent_id

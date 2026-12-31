@@ -171,6 +171,10 @@ func (r *UIRepo) openForYouHistoryEntryContent(
 		if row.Summary, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("gateway_proposals", "reason", *row.ThreadID), keyID, summaryPtr); err != nil {
 			return fmt.Errorf("open gateway proposal %d reason: %w", row.ID, err)
 		}
+	case apiv3.ForYouHistoryKindSessionEnd:
+		if row.Detail, err = r.crypto.readOptionalContentText(domain.OwnerContentScope("session_termination_requests", "reason", actorOwnerID), keyID, detailPtr); err != nil {
+			return fmt.Errorf("open session end %d reason: %w", row.ID, err)
+		}
 	}
 	return nil
 }
