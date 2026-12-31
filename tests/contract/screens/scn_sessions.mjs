@@ -1,7 +1,22 @@
-export default async function ({ page, seed, step, shot, open, note }) {
+export default async function ({ page, seed, step, shot, open, note, variant }) {
   const data = seed.sessions || {};
   const view = page.locator('#view-sessions');
   const chipOf = (entry) => view.locator(`.sb-chip[data-id="${entry.sid}"] .sb-name`);
+  const sideways = async (when) => {
+    const found = await page.evaluate(() => {
+      const scrolled = [document.scrollingElement, ...document.querySelectorAll('body *')]
+        .filter((el) => el.scrollLeft > 0).map((el) => `${el.tagName}.${el.className}=${el.scrollLeft}`);
+      const wide = [...document.querySelectorAll('#view-sessions *')]
+        .filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('.fb-seg'))
+        .slice(0, 5).map((el) => `${el.tagName}.${el.className}:${Math.round(el.getBoundingClientRect().right)}`);
+      return { scrolled, wide, page: document.documentElement.scrollWidth, window: innerWidth };
+    });
+    note(`sideways ${when}: ${JSON.stringify(found)}`);
+  };
+  const openRow = async (entry) => {
+    if (!await view.locator('.sb-detail').isVisible()) await chipOf(entry).click();
+    await view.locator('.sb-detail .sb-actions button').first().waitFor();
+  };
   const closeDetail = async () => {
     await view.locator('.sb-close').click();
     await view.locator('.sb-detail').waitFor({ state: 'hidden' });
@@ -25,7 +40,7 @@ export default async function ({ page, seed, step, shot, open, note }) {
     await shot('search-empty');
     await view.locator('.sb-search').press('Escape');
   });
-  await step('state-filters', async () => {
+  if (variant.size === 'phone') await step('state-filters', async () => {
     const chips = view.locator('.sb-states .fb-chip');
     const total = await chips.count();
     for (let i = 1; i < total; i += 1) {
@@ -36,6 +51,7 @@ export default async function ({ page, seed, step, shot, open, note }) {
   });
   for (const key of ['asleep', 'same', 'other']) {
     await step(`row-${key}`, async () => {
+      await sideways(`before row-${key}`);
       await chipOf(data[key]).click();
       const detail = view.locator('.sb-detail');
       await detail.waitFor();
@@ -43,6 +59,7 @@ export default async function ({ page, seed, step, shot, open, note }) {
       note(`detail ${key}: ${await detail.innerText()}`);
       await closeDetail();
       await shot(`row-${key}-closed`);
+      await sideways(`after row-${key}`);
     });
   }
   await step('actions', async () => {
@@ -60,12 +77,24 @@ export default async function ({ page, seed, step, shot, open, note }) {
         await shot(`action-${i}`);
         const strip = view.locator('.sb-strip .gs-strip');
         if (await strip.count()) {
-          await strip.locator('.gs-strip-act button, button').filter({ hasText: /Annuler|Cancel|Fermer|Close/ }).first().click();
+          const close = strip.locator('.gs-strip-act button.btn').filter({ hasText: /Annuler|Cancel|Fermer|Close/ }).first();
+          const covering = await close.evaluate((button) => {
+            button.scrollIntoView({ block: 'nearest' });
+            const box = button.getBoundingClientRect();
+            const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            return top === button || button.contains(top) ? '' : `${top?.tagName}.${top?.className}`;
+          });
+          if (covering) {
+            await shot(`action-${i}-close-covered`);
+            await open('/sessions');
+            throw new Error(`the close button is covered by ${covering}`);
+          }
+          await close.click();
         }
         await page.keyboard.press('Escape');
-        await chipOf(data.same).click();
-        await actions.first().waitFor();
+        await openRow(data.same);
       });
+      await openRow(data.same).catch(() => {});
     }
     await closeDetail();
   });

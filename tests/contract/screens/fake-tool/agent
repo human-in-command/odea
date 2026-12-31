@@ -61,7 +61,7 @@ hold() {
     while [[ -e "${state}/gate-$1" ]] && ((n++ < 600)); do sleep 0.2; done
 }
 
-if ((resumed)) && [[ "${prompt}" == *"Handoff requested by"* ]] && once "handoff-${sid}"; then
+if ((resumed)) && [[ "${prompt}" == *"Handoff requested by"* || "${prompt}" == *"Automatic warm hibernation"* ]] && once "handoff-${sid}"; then
     hold before-note
     odea handoff-note >>"${log}" 2>&1 <<'NOTE'
 ## My role and posture

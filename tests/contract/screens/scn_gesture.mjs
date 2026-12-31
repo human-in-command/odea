@@ -30,7 +30,7 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
   });
   await step('write-and-attach', async () => {
     await main.locator('.composer .cmp-text').fill(text);
-    await main.locator('.composer input[type="file"]').first().setInputFiles([
+    await main.locator('.composer input[type="file"][multiple]').first().setInputFiles([
       { name: 'mock-up.png', mimeType: 'image/png', buffer: png(320, 200) },
       { name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Delivery note\nTwo lines.\n') },
     ]);
