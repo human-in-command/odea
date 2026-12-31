@@ -86,6 +86,29 @@ func (s *Service) spawnReliefRetry(
 	return retry, nil
 }
 
+func (s *Service) relaunchRejectedRelief(txCtx context.Context, actor domain.Actor, rejected domain.Action, cause string, now time.Time) (*domain.Action, error) {
+	handoff, err := s.stores.Relief.GetHandoffByActionID(txCtx, rejected.ID)
+	if errors.Is(err, domain.ErrNotFound) || (err == nil && handoff.State != domain.HandoffStateLaunch) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	params, values := apiv3.DecodeActionParameters[apiv3.SpawnParameters](rejected.Parameters)
+	if values == nil {
+		return nil, nil
+	}
+	rejected.Parameters, err = s.withLeftAccountTried(txCtx, params)
+	if err != nil {
+		return nil, err
+	}
+	retry, err := s.spawnChainRetry(txCtx, actor, rejected, apiv3.TurnFailureCredential, cause, now, nil)
+	if err != nil || retry == nil {
+		return nil, err
+	}
+	return retry, s.stores.Relief.RepointHandoffLaunch(txCtx, handoff.ID, retry.ID, now)
+}
+
 func (s *Service) withLeftAccountTried(txCtx context.Context, params apiv3.SpawnParameters) ([]byte, error) {
 	if params.PredecessorID != nil {
 		left, err := s.sessions.GetSessionByID(txCtx, *params.PredecessorID)

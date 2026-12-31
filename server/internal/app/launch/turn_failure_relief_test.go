@@ -116,3 +116,54 @@ func TestRefusedReliefSuccessorWithOnlyTheLeftAccountIsSaidOnce(t *testing.T) {
 		t.Errorf("actions %+v, handoffs %+v, lines %+v", repo.createdActions, repo.relays, repo.sysMsgs)
 	}
 }
+
+func rejectReliefLaunch(t *testing.T, svc *Service, repo *turnFailureRepo, rejected domain.Action) {
+	t.Helper()
+	rejected.FinishedAt = nil
+	repo.spawn = rejected
+	repo.actions[rejected.ID] = rejected
+	_, _, retried, err := svc.completeActionResultTx(context.Background(),
+		domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "workstation"},
+		rejected, domain.ActionStateRejected, []byte(`{}`), ActionResultInput{Error: "the key does not open"}, nil, svc.clock.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retried != nil && retried.ID == rejected.ID {
+		t.Fatalf("the rejected launch came back: %+v", retried)
+	}
+}
+
+func TestReliefLaunchRejectedForAnUnusableKeyIsRelaunchedUntilNothingIsLeft(t *testing.T) {
+	broken := func(id int64, provider string) domain.ToolAccount {
+		return domain.ToolAccount{ID: id, OwnerUserID: 1, Provider: provider, Type: domain.AccountTypeSubscription,
+			BillingTier: domain.BillingTierFree, CredentialState: domain.CredentialStateExhausted,
+			CredentialCustody: domain.CredentialCustodyOdeaManaged}
+	}
+	accounts := []domain.ToolAccount{broken(8, "opencode"),
+		{ID: 9, OwnerUserID: 1, Provider: "google", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierFree}}
+	svc, repo, _ := reliefEnv(t, reliefParams, accounts)
+	account, handoff := int64(8), int64(6055)
+	first := repo.spawn
+	first.TargetToolAccountID, first.State = &account, domain.ActionStateRequested
+	repo.relays = []domain.Handoff{{ID: handoff, SessionID: 4, State: domain.HandoffStateLaunch, ActionID: &first.ID}}
+
+	rejectReliefLaunch(t, svc, repo, first)
+	next := chainSpawnOf(repo)
+	if next == nil || next.TargetToolAccountID == nil || *next.TargetToolAccountID != 9 {
+		t.Fatalf("want a new launch on account 9, got %+v", repo.createdActions)
+	}
+	if relay := repo.relays[0]; len(repo.relays) != 1 || relay.ActionID == nil || *relay.ActionID != next.ID || len(repo.sysMsgs) != 0 {
+		t.Errorf("handoffs %+v, lines %+v", repo.relays, repo.sysMsgs)
+	}
+	params, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](next.Parameters)
+	if params.HandoffID == nil || *params.HandoffID != handoff || !params.CreditSwitch || params.Role == nil || *params.Role != "Builder" {
+		t.Errorf("new launch parameters = %s", next.Parameters)
+	}
+
+	accounts[0].CredentialState = ""
+	accounts[1] = broken(9, "google")
+	rejectReliefLaunch(t, svc, repo, *next)
+	if len(repo.createdActions) != 1 || len(repo.sysMsgs) != 1 {
+		t.Errorf("actions %+v, lines %+v", repo.createdActions, repo.sysMsgs)
+	}
+}
