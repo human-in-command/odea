@@ -58,22 +58,22 @@ docker compose up -d --no-build
 
 ## Step 3 — Verify Startup
 
-Wait for `postgres`, `minio`, and `odea` to reach a healthy or running state (typically 15 to 30 seconds on first boot while images pull and migrations apply):
+The first start downloads the images, so `docker compose up` in Step 2 can take several minutes: let it finish. Then wait for `postgres`, `minio`, and `odea` to be healthy, however long that takes:
 
 ```bash
 docker compose ps
 ```
 
-Verify that the server health endpoint responds on loopback (replace `7820` if you configured `ODEA_PORT`):
+Verify that the server health endpoint responds on loopback (replace `7820` if you configured `ODEA_PORT`). The command retries for about five minutes while the server starts:
 
 ```bash
-curl -fsS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:7820/healthz
+curl -fsS --retry 60 --retry-delay 5 --retry-all-errors -o /dev/null -w "%{http_code}\n" http://127.0.0.1:7820/healthz
 ```
 
 On Windows PowerShell, `curl` names another command: write `curl.exe`.
 
 ```powershell
-curl.exe -fsS -o NUL -w "%{http_code}\n" http://127.0.0.1:7820/healthz
+curl.exe -fsS --retry 60 --retry-delay 5 --retry-all-errors -o NUL -w "%{http_code}\n" http://127.0.0.1:7820/healthz
 ```
 
 Expected result: HTTP `200`. If a container exits or stays unhealthy, inspect `docker compose logs --tail=50 odea` and report the exact error to the user without guessing.

@@ -19,6 +19,8 @@ Tried on GitHub macOS runners (macOS 26.7.3 on Apple silicon, macOS 15.8.3 on In
 - Ending a session from Odea stops the agent and its child processes, including one that had left the process group.
 - A real Claude Code (2.1.358, no account) records its start time in the form the connector reads.
 
+The server installed with Docker was tried on an Intel Mac only (macOS 15.8.3, Colima, published `1.4.0-rc.12` image): account, message, data kept after `down` then `up`, connector of the same Mac, backup and restore. Docker Desktop and Apple silicon were not tried.
+
 Not tried: sleep, signing out, restarting the Mac, updating from an earlier version, uninstalling, a real coding agent at work, macOS 14 and earlier.
 
 Not available on macOS:
