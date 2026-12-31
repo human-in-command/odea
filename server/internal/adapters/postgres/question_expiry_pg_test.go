@@ -64,7 +64,7 @@ func TestTimedQuestionExpiresUnanswered(t *testing.T) {
 		t.Fatalf("due expiries = %+v, want only question %d", cands, dueID)
 	}
 
-	counts, err := messaging.CountOpenQuestionTiming(ctx, thread, session, now.Add(-time.Hour), now, nil)
+	counts, err := messaging.CountOpenQuestionTiming(ctx, thread, session, now, now.Add(-time.Hour), nil)
 	if err != nil {
 		t.Fatalf("count before expiry: %v", err)
 	}
@@ -109,21 +109,21 @@ func TestTimedQuestionExpiresUnanswered(t *testing.T) {
 		t.Fatalf("due expiries after expiry = %+v (%v), want none", cands, err)
 	}
 
-	counts, err = messaging.CountOpenQuestionTiming(ctx, thread, session, now.Add(-time.Hour), now, nil)
+	counts, err = messaging.CountOpenQuestionTiming(ctx, thread, session, now, now.Add(-time.Hour), nil)
 	if err != nil {
 		t.Fatalf("count after expiry: %v", err)
 	}
 	if counts.TimedInSession != 1 || counts.TimedInThread != 1 || counts.FirstTimedInSession != laterID || counts.ExpiredInWindow != 1 {
 		t.Fatalf("counts after expiry = %+v", counts)
 	}
-	replaced, err := messaging.CountOpenQuestionTiming(ctx, thread, session, now.Add(-time.Hour), now, []int64{laterID})
+	replaced, err := messaging.CountOpenQuestionTiming(ctx, thread, session, now, now.Add(-time.Hour), []int64{laterID})
 	if err != nil {
 		t.Fatalf("count with replaces: %v", err)
 	}
 	if replaced.TimedInSession != 0 || replaced.TimedInThread != 0 || replaced.FirstTimedInSession != 0 || replaced.ExpiredInWindow != 1 {
 		t.Fatalf("counts when the open timed question is replaced = %+v", replaced)
 	}
-	outside, err := messaging.CountOpenQuestionTiming(ctx, thread, session, now.Add(time.Minute), now, nil)
+	outside, err := messaging.CountOpenQuestionTiming(ctx, thread, session, now, now.Add(time.Minute), nil)
 	if err != nil {
 		t.Fatalf("count with later window: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestTimedQuestionExpiresUnanswered(t *testing.T) {
 		t.Fatalf("expired outside the window counted: %+v", outside)
 	}
 	successor := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, relaunch_of) VALUES ($1, 'alx02', 'claude', 'push', $2) RETURNING id`, author, session)
-	inherited, err := messaging.CountOpenQuestionTiming(ctx, thread, successor, now.Add(-time.Hour), now, nil)
+	inherited, err := messaging.CountOpenQuestionTiming(ctx, thread, successor, now, now.Add(-time.Hour), nil)
 	if err != nil {
 		t.Fatalf("count for the successor: %v", err)
 	}
