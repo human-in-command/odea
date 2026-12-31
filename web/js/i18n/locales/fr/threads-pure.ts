@@ -93,6 +93,7 @@ export const TEXTS: Record<string, string> = {
   'fil.retry': 'Réessayer',
   'fil.resume_in_composer': 'Reprendre dans la saisie',
   'fil.send_failed': 'Échec de l’envoi.',
+  'fil.send_unconfirmed': 'Envoi non confirmé : regarde si le message est dans le fil avant de le renvoyer.',
   'fil.retrying': 'nouvel essai…',
   'fil.shortcuts': 'Raccourcis',
   'fil.presets_aria': 'Créer ou gérer les presets',

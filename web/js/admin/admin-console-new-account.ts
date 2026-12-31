@@ -1,4 +1,4 @@
-import { api, clear, h } from '../core/core.ts';
+import { $, api, clear, h } from '../core/core.ts';
 import { errorStatus } from '../core/core-pure.ts';
 import { admT } from './admin-console-pure.ts';
 import { createdStrip, loadAccessLinks, refusalLine } from './admin-console-access.ts';
@@ -9,10 +9,17 @@ function field(type: string, label: string, autocomplete: string): HTMLInputElem
     required: true, placeholder: label, 'aria-label': label }) as HTMLInputElement;
 }
 
+let openAsked = false;
+
+export function openAdministrationForm(page: HTMLElement): void {
+  if ($('.adm-new-account', page)) $('.adm-new-open', page)?.click();
+  else openAsked = true;
+}
+
 export function administrationAccountZone(onCreated: () => void): HTMLElement {
   const zone = h('div', { class: 'adm-new-account' });
   const closed = () => {
-    clear(zone).appendChild(h('button', { class: 'btn small', type: 'button', 'data-adm-new-account': '',
+    clear(zone).appendChild(h('button', { class: 'btn small adm-new-open', type: 'button',
       text: admT('adm.new_admin'), onclick: () => open() }));
   };
   const open = () => {
@@ -48,5 +55,9 @@ export function administrationAccountZone(onCreated: () => void): HTMLElement {
     }
   };
   closed();
+  if (openAsked) {
+    openAsked = false;
+    queueMicrotask(open);
+  }
   return zone;
 }

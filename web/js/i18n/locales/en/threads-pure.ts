@@ -93,6 +93,7 @@ export const TEXTS: Record<string, string> = {
   'fil.retry': 'Retry',
   'fil.resume_in_composer': 'Take back into the composer',
   'fil.send_failed': 'Sending failed.',
+  'fil.send_unconfirmed': 'Not confirmed as sent: check whether the message is in the thread before sending it again.',
   'fil.retrying': 'retrying…',
   'fil.shortcuts': 'Shortcuts',
   'fil.presets_aria': 'Create or manage presets',
