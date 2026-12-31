@@ -289,3 +289,46 @@ func TestPickProcessMultiSessionLink(t *testing.T) {
 		}
 	}
 }
+
+func TestPickSharedCode(t *testing.T) {
+	shared := decodeTestSessions(t, `[
+		{"session_id": 41, "code": "nalvo", "agent_type": "claude-code", "session_key": "key-41", "pid": 1000},
+		{"session_id": 42, "code": "nalvo", "agent_type": "claude-code", "session_key": "key-42", "pid": 2000}
+	]`)
+	cases := []struct {
+		name     string
+		asc      []int
+		env      map[string]string
+		explicit string
+		want     int64
+		link     CallerLink
+	}{
+		{"its processes", []int{4242, 1000}, map[string]string{"ODEA_SESSION_ID": "42"}, "nalvo", 41, LinkProcess},
+		{"ODEA_SESSION_ID", nil, map[string]string{"ODEA_SESSION_ID": "41"}, "nalvo", 41, LinkDesignation},
+		{"ODEA_SESSION_ID before the tool key", nil,
+			map[string]string{"ODEA_SESSION_ID": "41", "CLAUDE_CODE_SESSION_ID": "key-42"}, "nalvo", 41, LinkDesignation},
+		{"tool key", nil, map[string]string{"CLAUDE_CODE_SESSION_ID": "key-41"}, "nalvo", 41, LinkToolVariable},
+		{"tool key, foreign ODEA_SESSION_ID", nil,
+			map[string]string{"ODEA_SESSION_ID": "999", "CLAUDE_CODE_SESSION_ID": "key-41"}, "nalvo", 41, LinkToolVariable},
+		{"session code and ODEA_SESSION_ID", nil,
+			map[string]string{"ODEA_SESSION_CODE": "nalvo", "ODEA_SESSION_ID": "41"}, "", 41, LinkDesignation},
+		{"number", nil, nil, "41", 41, LinkDesignation},
+		{"-s, nothing", nil, nil, "nalvo", 0, ""},
+		{"-s, foreign proofs", nil,
+			map[string]string{"ODEA_SESSION_ID": "999", "CLAUDE_CODE_SESSION_ID": "key-999"}, "nalvo", 0, ""},
+		{"session code, nothing", nil, map[string]string{"ODEA_SESSION_CODE": "nalvo"}, "", 0, ""},
+	}
+	for _, tc := range cases {
+		found, err := Pick(tc.asc, nil, shared, testTools, tc.env, tc.explicit)
+		if tc.want == 0 {
+			var refusal *LocalRefusal
+			if !errors.As(err, &refusal) || refusal.Code != "session_ambiguous" || !strings.HasSuffix(refusal.WhatToDo, ": 41, 42") {
+				t.Errorf("%s: session_ambiguous with both numbers expected, got %+v (%v)", tc.name, found, err)
+			}
+			continue
+		}
+		if err != nil || found.SessionID != tc.want || found.Link != tc.link {
+			t.Errorf("%s: session %d by %q expected, got %+v (%v)", tc.name, tc.want, tc.link, found, err)
+		}
+	}
+}
