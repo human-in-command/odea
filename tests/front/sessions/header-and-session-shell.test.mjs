@@ -306,8 +306,13 @@ test('sessions keep the action strip across rereads and paginate ended rows', as
   }));
   const allSessions = [openSession, hibSession, ...endedSessions];
 
-  globalThis.fetch = async (url) => {
+  const sentEnds = [];
+  globalThis.fetch = async (url, init) => {
     const path = String(url);
+    if (init?.method === 'POST' && path.endsWith('/terminate')) {
+      sentEnds.push({ path, body: JSON.parse(init.body) });
+      return jsonRes({ results: [] });
+    }
     if (path.startsWith('/api/v3/ui/sessions')) return jsonRes({ sessions: allSessions, machines: [], threads: [] });
     if (path.startsWith('/api/v3/ui/overview')) return jsonRes({ window: { sessions: allSessions }, machines: [], threads: [], handoffs: [] });
     if (path.startsWith('/api/v3/activity')) return jsonRes({ sessions: [], threads: [], machines: [] });
@@ -327,6 +332,9 @@ test('sessions keep the action strip across rereads and paginate ended rows', as
     box.checked = true;
     box.listeners.change[0]();
   }
+  Object.assign(openSession, { end: { mode: 'process' } });
+  Object.assign(hibSession, { state: 'listening', ended_at: null, handoff: null, end: { mode: 'process' } });
+  await loadSessions(true);
   const termBtn = findAll(viewSessions, (n) => n.classList.contains('ss-terminate'))[0];
   assert.ok(termBtn, 'terminate button must be rendered for several checked sessions');
   termBtn.listeners.click[0]({ stopPropagation() {} });
@@ -337,6 +345,11 @@ test('sessions keep the action strip across rereads and paginate ended rows', as
   const slotAfter = findAll(viewSessions, (n) => n.classList.contains('sb-strip'))[0];
   assert.equal(slotAfter, slot, 'the strip slot is reused on reload');
   assert.equal(slotAfter.children[0], stripBefore, 'the open strip node is preserved across reload');
+
+  const actions = findAll(stripBefore, (n) => n.classList.contains('gs-strip-act'))[0];
+  await actions.children.at(-1).listeners.click[0]({ stopPropagation() {} });
+  assert.deepEqual(sentEnds.at(-1).body.expect_hibernated, [2],
+    'a row hibernated when checked is still announced as such after it woke up');
 
   const endedToggle = findAll(viewSessions, (n) => n.classList.contains('sb-ended'))[0];
   endedToggle.listeners.click[0]({ stopPropagation() {} });

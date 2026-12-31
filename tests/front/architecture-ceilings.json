@@ -222,7 +222,7 @@
     "js/sessions/sessions-gauges-pure.ts": 1,
     "js/sessions/sessions-pure.ts": 6,
     "js/sessions/sessions-shared.ts": 16,
-    "js/sessions/sessions.ts": 16,
+    "js/sessions/sessions.ts": 14,
     "js/sessions/warm-hibernate-pure.ts": 4,
     "js/shell/app-auth.ts": 1,
     "js/shell/screens.ts": 4,

@@ -56,6 +56,7 @@ let pathMachine: string | null = null;
 let scrollToRow = false;
 const selected: Set<number> = new Set();
 const requested: Set<number> = new Set();
+const sleepWhenSelected: Map<number, boolean> = new Map();
 let stripEl: StripElement | null = null;
 let last: ScreenRead | null = null;
 let setView: OverviewReply | null = null;
@@ -142,6 +143,20 @@ function showLinkedSession() {
   if (first) line.scrollIntoView({ block: 'center' });
 }
 
+// Every check redraws at once, so the first draw of a selected row holds what was checked.
+function noteSelection(parId: Map<number, SessionRow>) {
+  for (const id of [...sleepWhenSelected.keys()]) if (!selected.has(id)) sleepWhenSelected.delete(id);
+  for (const id of selected) {
+    if (!sleepWhenSelected.has(id)) sleepWhenSelected.set(id, isHibernatedSession(parId.get(id)));
+  }
+}
+
+function endStrip(lines: SessionRow[]) {
+  const asleep = new Set(lines.filter((s) => sleepWhenSelected.get(s.id) ?? isHibernatedSession(s))
+    .map((s) => s.id));
+  openStrip(terminateStrip(lines, { fermer: closeStrip, apres: afterEnd, asleep }));
+}
+
 function checkable(s: SessionRow): boolean {
   if (requested.has(s.id)) return false;
   return endEffect(s).actif || (!s.ended_at && !noHandoffCause(s));
@@ -218,7 +233,7 @@ function typeSearch(text: string) {
 const boardGestures: BoardGestures = {
   focus: (id) => focusSession(id),
   thread: (s) => openThreadWith(s),
-  end: (s) => openStrip(terminateStrip([s], { fermer: closeStrip, apres: afterEnd })),
+  end: (s) => endStrip([s]),
 };
 
 function itemGestures(s: SessionRow): SessionActionContext {
@@ -230,7 +245,7 @@ function itemGestures(s: SessionRow): SessionActionContext {
     bienvenue: () => openStrip(welcomeStrip(s, { fermer: closeStrip })),
     apres: reread,
     renommer: s.code ? () => openStrip(renameStrip(s, { fermer: closeStrip, apres: reread })) : null,
-    terminer: () => openStrip(terminateStrip([s], { fermer: closeStrip, apres: afterEnd })),
+    terminer: () => endStrip([s]),
   };
 }
 
@@ -238,7 +253,7 @@ const detailGestures: DetailGestures = {
   close: () => { selected.clear(); focusSession(null); },
   deselect: () => { selected.clear(); render(); },
   relayBatch: (lines) => openStrip(batchHandoffStrip(lines, { fermer: closeStrip, apres: afterHandoff })),
-  end: (lines) => openStrip(terminateStrip(lines, { fermer: closeStrip, apres: afterEnd })),
+  end: (lines) => endStrip(lines),
   items: itemGestures,
 };
 
@@ -307,6 +322,7 @@ function render() {
   followPath();
   const everyOne = last.data.sessions || [];
   setTints(last.data.takeovers, last.data.shades);
+  noteSelection(last.parId);
   const open = boardSessions(everyOne);
   const columns = boardColumns(open);
   if (stateShown && !columns.includes(stateShown)) stateShown = '';
