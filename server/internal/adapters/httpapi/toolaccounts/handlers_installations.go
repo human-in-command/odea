@@ -16,11 +16,8 @@ type rawInstallationAccount struct {
 	_              struct{}          `api:"name=InstallationAccountIn"`
 	Provider       string            `json:"provider"`
 	AccountKey     string            `json:"account_key"`
-	Key            string            `json:"key" api:"hidden"`
 	AccountLabel   string            `json:"account_label"`
-	Label          string            `json:"label" api:"hidden"`
 	AccountType    string            `json:"account_type"`
-	Type           string            `json:"type" api:"hidden"`
 	BillingTier    string            `json:"billing_tier"`
 	Models         []json.RawMessage `json:"models" api:"items=string|@modelShape"`
 	MaxSlots       *int              `json:"max_slots"`
@@ -33,18 +30,6 @@ type rawInstallationAccount struct {
 func installationAccountInputs(accounts []rawInstallationAccount) []toolaccountsapp.InstallationAccountInput {
 	var accountsIn []toolaccountsapp.InstallationAccountInput
 	for _, a := range accounts {
-		accKey := strings.TrimSpace(a.AccountKey)
-		if accKey == "" {
-			accKey = strings.TrimSpace(a.Key)
-		}
-		accLabel := strings.TrimSpace(a.AccountLabel)
-		if accLabel == "" {
-			accLabel = strings.TrimSpace(a.Label)
-		}
-		accType := strings.TrimSpace(a.AccountType)
-		if accType == "" {
-			accType = strings.TrimSpace(a.Type)
-		}
 		var models []any
 		if a.Models != nil {
 			models = make([]any, 0, len(a.Models))
@@ -57,9 +42,9 @@ func installationAccountInputs(accounts []rawInstallationAccount) []toolaccounts
 		}
 		accountsIn = append(accountsIn, toolaccountsapp.InstallationAccountInput{
 			Provider:       a.Provider,
-			AccountKey:     accKey,
-			AccountLabel:   accLabel,
-			AccountType:    accType,
+			AccountKey:     strings.TrimSpace(a.AccountKey),
+			AccountLabel:   strings.TrimSpace(a.AccountLabel),
+			AccountType:    strings.TrimSpace(a.AccountType),
 			BillingTier:    domain.BillingTier(a.BillingTier),
 			Models:         models,
 			MaxSlots:       a.MaxSlots,

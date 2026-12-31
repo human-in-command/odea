@@ -275,9 +275,6 @@ POST /api/v3/ui/threads/{thread_id}/sessions | output_schema | hidden
 PUT /api/v3/connector/installations | installations[].account_key | hidden
 PUT /api/v3/connector/installations | installations[].account_label | hidden
 PUT /api/v3/connector/installations | installations[].account_type | hidden
-PUT /api/v3/connector/installations | installations[].accounts[].key | hidden
-PUT /api/v3/connector/installations | installations[].accounts[].label | hidden
-PUT /api/v3/connector/installations | installations[].accounts[].type | hidden
 PUT /api/v3/connector/installations | installations[].capabilities | hidden
 PUT /api/v3/connector/installations | tools | hidden
 PUT /api/v3/connector/quotas | quotas | hidden
