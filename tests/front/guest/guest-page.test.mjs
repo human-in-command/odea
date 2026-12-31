@@ -47,7 +47,7 @@ test('a file is a call of its own, opened by the right to read', () => {
 
 test('a message with three files shows all three, the image included', async () => {
   const result = await runCase({ name: 'three files', mode: 'read_only', closed: false, sends: [],
-    messages: [{ id: 1, author: 'Louis', kind: 'human', at: '2026-12-01T10:00:00Z', content: 'Bonjour',
+    messages: [{ id: 1, author: 'Owner', kind: 'human', at: '2026-12-01T10:00:00Z', content: 'Bonjour',
       attachments: [
         { id: 11, name: 'plan.pdf', content_type: 'application/pdf', image: false },
         { id: 12, name: 'notes.txt', content_type: 'text/plain; charset=utf-8', image: false },
