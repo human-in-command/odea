@@ -49,7 +49,7 @@ type incidentPayload struct {
 	Machine     string          `json:"machine"`
 	Tool        string          `json:"tool"`
 	Message     string          `json:"message"`
-	Details     json.RawMessage `json:"details"`
+	Details     json.RawMessage `json:"details" api:"type=any"`
 	OccurredAt  string          `json:"occurred_at"`
 }
 

@@ -1492,6 +1492,12 @@ paths:
         - clients
       security:
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentPayload'
       responses:
         '201':
           description: Successful response
@@ -5742,7 +5748,7 @@ paths:
             type: integer
             title: Block Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -6037,7 +6043,7 @@ paths:
             type: integer
             title: Block Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -6176,7 +6182,7 @@ paths:
             type: integer
             title: Thread Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -7565,7 +7571,7 @@ paths:
             type: integer
             title: Pid
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -8019,6 +8025,55 @@ paths:
           application/json:
             schema:
               type: object
+              properties:
+                content:
+                  type: string
+                summary:
+                  type: string
+                reply_to:
+                  type: integer
+                  nullable: true
+                files:
+                  items:
+                    type: integer
+                  type: array
+                request:
+                  properties:
+                    recipients:
+                      items:
+                        type: string
+                      type: array
+                    question:
+                      type: boolean
+                    announcement:
+                      type: boolean
+                    answer_mode:
+                      type: string
+                    options:
+                      items:
+                        anyOf:
+                          - type: string
+                          - type: object
+                      type: array
+                    recommended:
+                      type: integer
+                      nullable: true
+                    confidence:
+                      type: string
+                      nullable: true
+                    stakes:
+                      type: string
+                      nullable: true
+                    replaces:
+                      items:
+                        type: integer
+                      type: array
+                    additional:
+                      type: boolean
+                    confirm:
+                      type: boolean
+                  type: object
+                  nullable: true
       responses:
         '201':
           description: Successful response
@@ -8605,7 +8660,7 @@ paths:
             type: integer
             title: Thread Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -8728,7 +8783,7 @@ paths:
             type: integer
             title: Thread Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -14090,6 +14145,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameBody'
       responses:
         '200':
           description: Successful response
@@ -14208,6 +14269,13 @@ paths:
                 maxLength: 10
               - type: 'null'
             title: Display
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
       responses:
         '201':
           description: Successful response
@@ -14551,6 +14619,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockEditBody'
       responses:
         '200':
           description: Successful response
@@ -14584,6 +14658,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveBody'
       responses:
         '200':
           description: Successful response
@@ -14751,6 +14831,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveBody'
       responses:
         '200':
           description: Successful response
@@ -14941,6 +15027,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseBody'
       responses:
         '200':
           description: Successful response
@@ -14992,6 +15084,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionBody'
       responses:
         '201':
           description: Successful response
@@ -16142,6 +16240,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateIn'
       responses:
         '201':
           description: Successful response
@@ -16222,6 +16326,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RearmIn'
       responses:
         '200':
           description: Successful response
@@ -16291,6 +16401,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalBody'
       responses:
         '200':
           description: Successful response
@@ -16396,6 +16512,15 @@ paths:
           schema:
             type: integer
             title: Thread Id
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: '#/components/schemas/JoinBody'
+                - type: 'null'
+              title: Body
       responses:
         '200':
           description: Successful response
@@ -16422,6 +16547,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinRequestBody'
       responses:
         '201':
           description: Successful response
@@ -16552,6 +16683,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MandateBody'
       responses:
         '200':
           description: Successful response
@@ -16607,6 +16744,61 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                content:
+                  type: string
+                summary:
+                  type: string
+                reply_to:
+                  type: integer
+                  nullable: true
+                files:
+                  items:
+                    type: integer
+                  type: array
+                request:
+                  properties:
+                    recipients:
+                      items:
+                        type: string
+                      type: array
+                    question:
+                      type: boolean
+                    announcement:
+                      type: boolean
+                    answer_mode:
+                      type: string
+                    options:
+                      items:
+                        anyOf:
+                          - type: string
+                          - type: object
+                      type: array
+                    recommended:
+                      type: integer
+                      nullable: true
+                    confidence:
+                      type: string
+                      nullable: true
+                    stakes:
+                      type: string
+                      nullable: true
+                    replaces:
+                      items:
+                        type: integer
+                      type: array
+                    additional:
+                      type: boolean
+                    confirm:
+                      type: boolean
+                  type: object
+                  nullable: true
+              type: object
       responses:
         '201':
           description: Successful response
@@ -17125,6 +17317,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectJoinBody'
       responses:
         '200':
           description: Successful response
@@ -17241,6 +17439,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReopenBody'
       responses:
         '200':
           description: Successful response
@@ -22775,6 +22979,17 @@ components:
           type: boolean
           title: Keep
           default: false
+        attachment:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Attachment
+        recommended:
+          description: Recommended is the 1-based index of the recommended choice; null removes it, absent leaves it.
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Recommended
       additionalProperties: false
       type: object
       required:
@@ -23779,6 +23994,80 @@ components:
       additionalProperties: false
       type: object
       title: ExtendIn
+    BlockEditBody:
+      properties:
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+        content:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Content
+        caption:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Caption
+        attachment:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Attachment
+        choices:
+          anyOf:
+            - items:
+                $ref: '#/components/schemas/ChoiceBody'
+              type: array
+            - type: 'null'
+          title: Choices
+        beside:
+          anyOf:
+            - type: boolean
+            - type: 'null'
+          title: Beside
+        recommended:
+          description: Recommended is the 1-based index of the recommended choice; null removes it, absent leaves it.
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Recommended
+      additionalProperties: false
+      type: object
+      required:
+        - version
+      title: EditBody
+    IncidentPayload:
+      properties:
+        kind:
+          type: string
+          title: Kind
+        severity:
+          type: string
+          title: Severity
+        session_code:
+          type: string
+          title: Session Code
+        agent:
+          type: string
+          title: Agent
+        machine:
+          type: string
+          title: Machine
+        tool:
+          type: string
+          title: Tool
+        message:
+          type: string
+          title: Message
+        details: {title: Details}
+        occurred_at:
+          type: string
+          title: Occurred At
+      additionalProperties: false
+      type: object
+      title: IncidentPayload
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
