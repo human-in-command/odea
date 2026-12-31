@@ -77,7 +77,7 @@ printf '{"role":"assistant","content":"done","message_id":"%s-%s"}\n' "${session
 
 
 def run(*args, check=False, **kw):
-    done = subprocess.run(args, capture_output=True, text=True, timeout=180, **kw)
+    done = subprocess.run(args, capture_output=True, text=True, timeout=kw.pop("timeout", 180), **kw)
     print(f"$ {' '.join(map(str, args))}\n{done.stdout}{done.stderr}[exit {done.returncode}]")
     if check and done.returncode:
         raise RuntimeError(f"{args[0]} failed: {done.stderr.strip()[-400:]}")
@@ -160,7 +160,7 @@ AGAIN = "7. Data kept after docker compose down then up"
 
 
 def guide(command, cwd=None, check=True, env=None):
-    return run("/bin/bash", "-c", command, cwd=cwd or str(APP if APP.exists() else HOME), check=check, env=env)
+    return run("/bin/bash", "-c", command, cwd=cwd or str(APP if APP.exists() else HOME), check=check, env=env, timeout=900)
 
 
 def healthy():
@@ -172,12 +172,13 @@ def healthy():
 
 @step(SERVER)
 def colima():
-    out = run("colima", "start", "--vm-type", "vz", "--cpu", "3", "--memory", "8", "--disk", "40")
+    out = run("colima", "start", "--vm-type", "vz", "--cpu", "3", "--memory", "8", "--disk", "40", timeout=1200)
     if out.returncode:
         log = HOME / ".colima" / "_lima" / "colima" / "ha.stderr.log"
         detail = log.read_text(errors="replace")[-1500:] if log.exists() else ""
         print(detail)
-        cause = [l for l in (detail + out.stderr).splitlines() if re.search("virtuali|HV_|not supported|nested", l, re.I)]
+        run("/bin/bash", "-c", "sysctl kern.hv_support; grep -hiE 'fatal|error|VZ|virtuali' ~/.colima/_lima/colima/*.log | tail -30")
+        cause = [l for l in (out.stdout + detail + out.stderr + subprocess.run("grep -hiE 'VZErrorDomain|not available|not supported' ~/.colima/_lima/colima/*.log", shell=True, capture_output=True, text=True).stdout).splitlines() if re.search("VZErrorDomain|not available|not supported", l, re.I)]
         raise RuntimeError("colima start failed: " + (cause[-1] if cause else out.stderr.strip())[-300:])
     return run("colima", "version", check=True).stdout.splitlines()[0]
 
