@@ -247,7 +247,8 @@ func (s *Service) followSessionToWrite(ctx context.Context, actor domain.Actor, 
 	if !moved {
 		relay = named
 	}
-	relay, _, live, err := domain.ResolveLiveHandoffSuccessor(relay, func(sessionID int64) (domain.SessionDetail, bool, error) {
+	current := relay
+	relay, _, live, err := domain.ResolveLiveHandoffSuccessor(current, func(sessionID int64) (domain.SessionDetail, bool, error) {
 		return s.stores.AgentResolution.ResolveHandoffSuccessor(ctx, actor.UserID, sessionID)
 	})
 	if err != nil {
@@ -261,9 +262,13 @@ func (s *Service) followSessionToWrite(ctx context.Context, actor domain.Actor, 
 		if others, lErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, named.AgentID); lErr == nil && len(others) > 0 { // best effort: only the hint of the refusal is poorer
 			hint = "Live sessions of this agent: " + formatSessionList(others) + "."
 		}
+		why := fmt.Sprintf("Session %s#%s has ended.", named.Handle(), named.Code)
+		if current.ID != named.ID && named.EndedAt == nil {
+			why = fmt.Sprintf("Session %s#%s has ended: %s#%s handed over to it.", current.Handle(), current.Code, named.Handle(), named.Code)
+		}
 		return domain.SessionDetail{}, nil, domain.Conflict(
 			apiv3.CodeSessionEnded,
-			fmt.Sprintf("Session %s#%s has ended.", named.Handle(), named.Code),
+			why,
 			hint,
 		)
 	}

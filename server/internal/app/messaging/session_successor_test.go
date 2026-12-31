@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -172,5 +173,12 @@ func TestResolveTargetBySessionCodeReachesTheCurrentRelay(t *testing.T) {
 	repo.hadAddress = true
 	if _, err := svc.resolveTarget(context.Background(), actor, "earlier@box-a#old1a"); err != nil {
 		t.Fatalf("an earlier relay of the lineage: %v", err)
+	}
+	endedAt := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	repo.relay.EndedAt = &endedAt
+	_, err = svc.resolveTarget(context.Background(), actor, "#old1a")
+	if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeSessionEnded ||
+		!strings.Contains(refusal.Error(), "worker-gemini@box-a#new2b has ended: worker@box-a#old1a handed over to it") {
+		t.Fatalf("open named session, ended current relay: %v", err)
 	}
 }
