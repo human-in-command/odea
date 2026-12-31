@@ -81,7 +81,7 @@ export function columnTracks(sessions: SessionLine[], columns: string[], nameOf:
     const lengths = sessions.filter((s) => columnOf(s) === column).map((s) => nameOf(s).length);
     const longest = Math.min(34, Math.max(12, ...lengths));
     const weight = Math.max(1, lengths.reduce((sum, n) => sum + n, 0));
-    return `minmax(min(${longest + 8}ch, ${Math.floor(100 / columns.length) - 4}%), ${weight}fr)`;
+    return `minmax(min(${longest + 8}ch, calc((100% - var(--sb-axis-w)) * ${(0.9 / columns.length).toFixed(3)})), ${weight}fr)`;
   });
 }
 
