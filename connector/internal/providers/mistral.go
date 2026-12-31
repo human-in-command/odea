@@ -18,8 +18,6 @@ package providers
 //      in `$VIBE_HOME/config.toml`, defaulting to `MISTRAL_API_KEY`).
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -34,6 +32,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/shared/apiv3"
+	"odea/shared/keyfingerprint"
 )
 
 const (
@@ -138,7 +137,7 @@ func (m *Mistral) MachineAccounts() ([]contract.LocalAccount, error) {
 	if k == "" {
 		return m.unreadableKeyAccount(), nil
 	}
-	sum := sha256.Sum256([]byte(k))
+	identity, _ := keyfingerprint.Identity("mistral", k)
 	label := "Mistral (Vibe)"
 	if m.conf != nil && !m.conf.Disabled && m.conf.Label != "" {
 		label = contract.Truncate(m.conf.Label, 100)
@@ -148,7 +147,7 @@ func (m *Mistral) MachineAccounts() ([]contract.LocalAccount, error) {
 		Label:      label,
 		Type:       "subscription",
 		AccessMode: apiv3.AccessModeAPIKey,
-		Conf:       contract.AccountConf{IdentityKey: "mistral:key:" + hex.EncodeToString(sum[:8])},
+		Conf:       contract.AccountConf{IdentityKey: identity},
 	}}, nil
 }
 

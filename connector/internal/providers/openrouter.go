@@ -11,8 +11,6 @@ package providers
 // and its identifier in Odea is a digest of it (neither the key nor its start).
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +24,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/shared/apiv3"
+	"odea/shared/keyfingerprint"
 )
 
 const (
@@ -91,11 +90,11 @@ func (o *OpenRouter) MachineAccounts() ([]contract.LocalAccount, error) {
 	if k == "" {
 		return nil, nil
 	}
-	sum := sha256.Sum256([]byte(k))
+	identity, _ := keyfingerprint.Identity("openrouter", k)
 	return []contract.LocalAccount{{
 		Provider: "openrouter", Label: "OpenRouter (OpenCode)", Type: "subscription", BillingTier: "free",
 		AccessMode: apiv3.AccessModeAPIKey,
-		Conf:       contract.AccountConf{IdentityKey: "openrouter:key:" + hex.EncodeToString(sum[:8])},
+		Conf:       contract.AccountConf{IdentityKey: identity},
 	}}, nil
 }
 

@@ -21,7 +21,7 @@ type credentialAuditDetails struct {
 	Fingerprint     string                   `json:"fingerprint,omitempty"`
 }
 
-func (r *UIRepo) CreateManagedToolAccount(ctx context.Context, acc domain.ToolAccount, write uiports.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
+func (r *UIRepo) CreateManagedToolAccount(ctx context.Context, acc domain.ToolAccount, write domain.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
 	var status domain.ManagedCredentialStatus
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		querier := r.q(txCtx)
@@ -46,7 +46,7 @@ func (r *UIRepo) CreateManagedToolAccount(ctx context.Context, acc domain.ToolAc
 	return status, err
 }
 
-func (r *UIRepo) StoreToolAccountCredential(ctx context.Context, accountID int64, write uiports.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
+func (r *UIRepo) StoreToolAccountCredential(ctx context.Context, accountID int64, write domain.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
 	var status domain.ManagedCredentialStatus
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		acc, err := lockOwnedToolAccount(txCtx, r.q(txCtx), accountID, write.OwnerUserID)
@@ -62,7 +62,7 @@ func (r *UIRepo) StoreToolAccountCredential(ctx context.Context, accountID int64
 	return status, err
 }
 
-func (r *UIRepo) RemoveToolAccountCredential(ctx context.Context, accountID int64, write uiports.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
+func (r *UIRepo) RemoveToolAccountCredential(ctx context.Context, accountID int64, write domain.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
 	var status domain.ManagedCredentialStatus
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		querier := r.q(txCtx)
@@ -103,7 +103,7 @@ func lockOwnedToolAccount(ctx context.Context, querier Querier, accountID, owner
 	return domain.WithSubscriptionAccess(acc), nil
 }
 
-func (r *UIRepo) storeSealedCredential(ctx context.Context, acc domain.ToolAccount, write uiports.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
+func (r *UIRepo) storeSealedCredential(ctx context.Context, acc domain.ToolAccount, write domain.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
 	sealed, err := write.Seal(acc)
 	if err != nil {
 		return domain.ManagedCredentialStatus{}, fmt.Errorf("seal credential of account %d: %w", acc.ID, err)
@@ -123,7 +123,7 @@ func (r *UIRepo) storeSealedCredential(ctx context.Context, acc domain.ToolAccou
 	return status, r.recordCredentialChange(ctx, acc, status, write, "tool_account.credential_stored")
 }
 
-func (r *UIRepo) recordCredentialChange(ctx context.Context, acc domain.ToolAccount, status domain.ManagedCredentialStatus, write uiports.ToolAccountCredentialWrite, action string) error {
+func (r *UIRepo) recordCredentialChange(ctx context.Context, acc domain.ToolAccount, status domain.ManagedCredentialStatus, write domain.ToolAccountCredentialWrite, action string) error {
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE tool_accounts
 		SET access_mode = $2, credential_custody = $3, credential_state = $4, credential_fingerprint = $5, credential_updated_at = $6

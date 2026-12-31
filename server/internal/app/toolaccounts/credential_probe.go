@@ -121,5 +121,8 @@ func (s *Service) ApplyCredentialProbeInTx(txCtx context.Context, updated domain
 	if !said {
 		return nil
 	}
-	return s.stores.ManagedCredentials.RecordCredentialState(txCtx, *updated.TargetToolAccountID, result.Fingerprint, state)
+	if err := s.stores.ManagedCredentials.RecordCredentialState(txCtx, *updated.TargetToolAccountID, result.Fingerprint, state); err != nil {
+		return err
+	}
+	return s.sayProviderAnswer(txCtx, *updated.TargetToolAccountID, state)
 }

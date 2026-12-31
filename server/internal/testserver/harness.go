@@ -41,6 +41,7 @@ type W3Harness struct {
 	MachHeaders map[string]string
 	OwnerUserID int64
 	MachineID   int64
+	Logs        *LogSink
 	SecretKeys  domain.SecretKeyRing
 	Orch        *launchapp.Service
 	Runtime     *runtimeapp.Service
@@ -414,7 +415,10 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc, runtimeSvc := testorchestration.NewHandoffAndRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	shareSessionState(orchSvc, handoffSvc, runtimeSvc, eph, ring)
-	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	orchSvc.ToolAccounts().SetCredentialVault(postgres.NewUIRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring))
+	orchSvc.ToolAccounts().SetContentKeyState(domain.ContentKeyLasting)
+	logs := &LogSink{}
+	logger := slog.New(slog.NewJSONHandler(logs, nil))
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerapp.DefaultConfig())
 
 	memorySvc := memoryapp.NewService(msgSvc, memoryapp.NewDecisions(msgSvc, postgres.NewMemoryDecisionsRepo(pool, ring)))
@@ -455,6 +459,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		MachHeaders: machHeaders,
 		OwnerUserID: ownerUserID, MachineID: machineID,
 		SecretKeys: ring,
+		Logs:       logs,
 		Orch:       orchSvc, Runtime: runtimeSvc, Worker: workerSvc, eph: eph, Bus: bus,
 	}
 }

@@ -575,7 +575,7 @@ func TestHelpWho(t *testing.T) {
 	g := testGrammar(t)
 	with := map[string]bool{}
 	for _, n := range []string{"inviter", "retirer", "fermer", "rouvrir", "renommer", "acces", "passerelle",
-		"decider", "mandat", "lancer", "terminer", "livrer", "relais", "usage", "search", "accept-tool"} {
+		"decider", "mandat", "lancer", "terminer", "livrer", "relais", "usage", "search", "accept-tool", "entrust-key"} {
 		with[g.Resolve(n)] = true
 	}
 	for i := range g.Commands {

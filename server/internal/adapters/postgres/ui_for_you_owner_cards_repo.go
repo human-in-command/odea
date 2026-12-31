@@ -70,7 +70,22 @@ const forYouOwnerCardsSQL = `
 				  AND recipient.ended_at IS NULL
 				ORDER BY sec.expires_at, ap.secret_id
 				LIMIT 50
-		) approval)
+		) approval),
+		(SELECT COALESCE(jsonb_agg(to_jsonb(entrustment) ORDER BY entrustment."RequestID"), '[]') FROM (
+				SELECT e.id AS "RequestID", e.state AS "RequestState", ta.label AS "Label", ta.provider AS "Provider",
+				       m.name AS "Machine", e.stops_tools AS "StopsTools",
+				       COALESCE(ra.name || '@' || rm.name, '') AS "RequesterHandle", e.thread_id AS "ThreadID",
+				       e.expires_at AS "ExpiresAt"
+				FROM credential_entrustments e
+				JOIN tool_accounts ta ON ta.id = e.tool_account_id
+				JOIN machines m ON m.id = e.machine_id
+				LEFT JOIN sessions rs ON rs.id = e.requester_session_id
+				LEFT JOIN agents ra ON ra.id = rs.agent_id
+				LEFT JOIN machines rm ON rm.id = ra.machine_id
+				WHERE e.owner_user_id = $1 AND e.state IN ('pending', 'approved') AND e.expires_at > $2
+				ORDER BY e.id
+				LIMIT 50
+		) entrustment)
 `
 
 type storedForYouSessionEnd struct {
@@ -85,21 +100,25 @@ type storedForYouSecretApproval struct {
 	LabelKeyID   *string
 }
 
-func (u *UIRepo) ListForYouOwnerCards(ctx context.Context, ownerUserID int64, now time.Time) ([]uiports.UIForYouSessionEndRow, []uiports.UIForYouSecretApprovalRow, error) {
-	var endsJSON, approvalsJSON []byte
+func (u *UIRepo) ListForYouOwnerCards(ctx context.Context, ownerUserID int64, now time.Time) ([]uiports.UIForYouSessionEndRow, []uiports.UIForYouSecretApprovalRow, []uiports.UIForYouKeyEntrustmentRow, error) {
+	var endsJSON, approvalsJSON, entrustmentsJSON []byte
 	if err := QuerierFromContext(ctx, u.pool).QueryRow(ctx, forYouOwnerCardsSQL, ownerUserID, now, domain.ActionTypeSessionTerminate).
-		Scan(&endsJSON, &approvalsJSON); err != nil {
-		return nil, nil, fmt.Errorf("list for you owner cards: %w", err)
+		Scan(&endsJSON, &approvalsJSON, &entrustmentsJSON); err != nil {
+		return nil, nil, nil, fmt.Errorf("list for you owner cards: %w", err)
 	}
 	sessionEnds, err := u.openForYouSessionEnds(ownerUserID, endsJSON)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	approvals, err := u.openForYouSecretApprovals(approvalsJSON)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return sessionEnds, approvals, nil
+	var entrustments []uiports.UIForYouKeyEntrustmentRow
+	if err := json.Unmarshal(entrustmentsJSON, &entrustments); err != nil {
+		return nil, nil, nil, fmt.Errorf("decode for you key entrustments: %w", err)
+	}
+	return sessionEnds, approvals, entrustments, nil
 }
 
 func (u *UIRepo) openForYouSessionEnds(ownerUserID int64, encoded []byte) ([]uiports.UIForYouSessionEndRow, error) {

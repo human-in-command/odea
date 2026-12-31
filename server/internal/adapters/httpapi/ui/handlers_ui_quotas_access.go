@@ -30,6 +30,7 @@ func enrichQuotaAccess(entry *quotaAccountItem, acc quotaAccount, machines []dom
 	if entry.EntrustStopsTools == nil {
 		entry.EntrustStopsTools = []string{}
 	}
+	entry.EntrustFromMachines = append([]string{}, domain.KeyEntrustMachines(acc.subscription, acc.caps.Machines, machines)...)
 	entry.MachineAccess = make([]quotaMachineAccess, 0, len(accesses))
 	for _, a := range accesses {
 		item := quotaMachineAccess{

@@ -239,6 +239,9 @@ func (c *Connector) runDecodedAction(d decodedAction) (*ActionResult, error) {
 	if typ == apiv3.ActionAccountCredentialProbe {
 		return c.runCredentialProbe(idNum, raw), nil
 	}
+	if typ == apiv3.ActionAccountCredentialEntrust {
+		return c.runKeyEntrust(idNum, raw), nil
+	}
 	// Every action names its tool; the rest is read once the type is known.
 	_, values := apiv3.DecodeActionParameters[apiv3.ConsentParameters](raw)
 	name, _ := rawString(values["tool"])

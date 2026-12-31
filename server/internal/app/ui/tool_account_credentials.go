@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"odea/server/internal/domain"
-	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
@@ -65,21 +64,21 @@ func (s *Service) RemoveToolAccountCredential(ctx context.Context, actor domain.
 	if err != nil {
 		return domain.ManagedCredentialStatus{}, err
 	}
-	status, err := s.stores.ToolAccountCredentials.RemoveToolAccountCredential(ctx, accountID, uiports.ToolAccountCredentialWrite{
+	status, err := s.stores.ToolAccountCredentials.RemoveToolAccountCredential(ctx, accountID, domain.ToolAccountCredentialWrite{
 		OwnerUserID: userID, DecidedAt: s.clock.Now().UTC(),
 	})
 	return status, unknownToolAccount(err)
 }
 
-func (s *Service) credentialWrite(actor domain.Actor, key domain.APIKey) (uiports.ToolAccountCredentialWrite, error) {
+func (s *Service) credentialWrite(actor domain.Actor, key domain.APIKey) (domain.ToolAccountCredentialWrite, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
-		return uiports.ToolAccountCredentialWrite{}, err
+		return domain.ToolAccountCredentialWrite{}, err
 	}
 	if ref := domain.CheckCredentialKeyLasts(s.contentKeyState); ref != nil {
-		return uiports.ToolAccountCredentialWrite{}, ref
+		return domain.ToolAccountCredentialWrite{}, ref
 	}
-	return uiports.ToolAccountCredentialWrite{
+	return domain.ToolAccountCredentialWrite{
 		OwnerUserID: userID,
 		DecidedAt:   s.clock.Now().UTC(),
 		Seal: func(acc domain.ToolAccount) (domain.SealedToolAccountCredential, error) {

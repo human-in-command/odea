@@ -37,6 +37,7 @@ func MachineActionTypes() []string {
 		ActionLaunchConsentGive,
 		ActionHostToolUpdate,
 		ActionAccountCredentialProbe,
+		ActionAccountCredentialEntrust,
 	}
 }
 

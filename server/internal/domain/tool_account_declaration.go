@@ -24,15 +24,17 @@ type ToolAccountDeclaration struct {
 	Present       map[string]json.RawMessage
 	Missing       map[string]json.RawMessage
 	MissingCodes  map[string]string
+	EntrustsKey   bool
 }
 
 type storedDeclaringMachine struct {
-	Key       string   `json:"key"`
-	Tools     []string `json:"tools"`
-	State     string   `json:"state"`
-	SeenAt    string   `json:"seen_at"`
-	Error     string   `json:"error,omitempty"`
-	ErrorCode string   `json:"error_code,omitempty"`
+	Key         string   `json:"key"`
+	Tools       []string `json:"tools"`
+	State       string   `json:"state"`
+	SeenAt      string   `json:"seen_at"`
+	Error       string   `json:"error,omitempty"`
+	ErrorCode   string   `json:"error_code,omitempty"`
+	EntrustsKey bool     `json:"entrusts_key,omitempty"`
 }
 
 // storedValue encodes a value of a declaration. Text, maps of raw values and
@@ -124,10 +126,11 @@ func MergeToolAccountDeclaration(existing []byte, decl ToolAccountDeclaration, n
 		}
 
 		entry := storedDeclaringMachine{
-			Key:    strings.TrimSpace(decl.Key),
-			Tools:  tools,
-			State:  normalizeAccountDeclarationState(decl.State),
-			SeenAt: now.UTC().Format(time.RFC3339Nano),
+			EntrustsKey: decl.EntrustsKey,
+			Key:         strings.TrimSpace(decl.Key),
+			Tools:       tools,
+			State:       normalizeAccountDeclarationState(decl.State),
+			SeenAt:      now.UTC().Format(time.RFC3339Nano),
 		}
 		entry.Error = strings.TrimSpace(decl.Error)
 		if entry.Error == "" && decl.Deferred {

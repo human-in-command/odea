@@ -364,6 +364,8 @@ export const TEXTS: Record<string, string> = {
   'abonnements.key_entrust': 'Entrust the key to Odea',
   'abonnements.key_entrust_notice': 'Type the key once and Odea keeps it encrypted for your machines. The copies on your machines are not touched, and the history stays on this subscription.',
   'abonnements.key_entrust_stops': 'Entrusting the key to Odea stops {tools} on this subscription: each uses the key it keeps itself and cannot receive the one Odea holds.',
+  'abonnements.key_use_found': 'Use the key found on {machine}',
+  'abonnements.key_use_found_notice': 'Odea takes the key a tool keeps on {machine}, without you copying it, and keeps it for all your machines. This is one way; the copy on that machine stays.',
   'abonnements.key_problem_empty': 'Paste the key first.',
   'abonnements.key_problem_length': 'This key is too short or too long.',
   'abonnements.key_problem_characters': 'A key holds no space nor special character: copy it again.',

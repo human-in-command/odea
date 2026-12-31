@@ -108,6 +108,7 @@ var Table = map[string]action{
 	"machines": (*Operations).machines, "spawn": (*Operations).launch, "terminate": (*Operations).finish,
 	"deliver":     (*Operations).deliver,
 	"accept-tool": (*Operations).acceptTool,
+	"entrust-key": (*Operations).entrustKey,
 	"handoff":     (*Operations).handoff, "handoff-note": (*Operations).handoffNote,
 	"projects": (*Operations).projects, "who-handles": (*Operations).whoHandles,
 	"usage": (*Operations).usageCmd,

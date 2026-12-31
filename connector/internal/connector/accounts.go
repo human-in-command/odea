@@ -48,6 +48,7 @@ type AccountItem struct {
 	ErrorCode    *string              `json:"error_code"`
 	MissingCodes *AccountMissingCodes `json:"missing_codes,omitempty"`
 	Reliability  string               `json:"reliability,omitempty"`
+	EntrustsKey  bool                 `json:"entrusts_key,omitempty"`
 }
 
 type putToolAccountsBody struct {
@@ -158,6 +159,7 @@ func (c *Connector) itemsAndKeys(read, probe bool) (out []AccountItem, keys []st
 			BillingTier:         resolveBillingTier(x.c, false),
 			Quotas:              []AccountQuotaWindow{},
 		}
+		item.EntrustsKey = entrustsKey(x.f, x.c, key)
 		populateAccountItemQuotas(c, x, key, states, read, probe, &item, &requests)
 		out = append(out, item)
 		keys = append(keys, key)

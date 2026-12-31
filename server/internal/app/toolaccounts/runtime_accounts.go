@@ -45,6 +45,7 @@ type ConnectorToolAccountInput struct {
 	Missing       map[string]json.RawMessage
 	MissingCodes  map[string]string
 	Quotas        []ConnectorToolAccountQuotaInput
+	EntrustsKey   bool
 }
 
 type ConnectorToolAccountResult struct {
@@ -284,6 +285,7 @@ func (s *Service) upsertConnectorToolAccountInTx(txCtx context.Context, actor do
 		Present:       it.Present,
 		Missing:       it.Missing,
 		MissingCodes:  it.MissingCodes,
+		EntrustsKey:   it.EntrustsKey,
 	}, now)
 	if !it.Deferred && norm.errMsg == "" {
 		caps, unpaused := liftPause(updatedCaps, it.Quotas, now)

@@ -24,13 +24,13 @@ const (
 	credentialMoved = "test-key-9876543210"
 )
 
-func credentialWrite(t *testing.T, ring domain.SecretKeyRing, ownerID int64, raw string) uiports.ToolAccountCredentialWrite {
+func credentialWrite(t *testing.T, ring domain.SecretKeyRing, ownerID int64, raw string) domain.ToolAccountCredentialWrite {
 	t.Helper()
 	key, ref := domain.NewAPIKey(raw)
 	if ref != nil {
 		t.Fatal(ref)
 	}
-	return uiports.ToolAccountCredentialWrite{
+	return domain.ToolAccountCredentialWrite{
 		OwnerUserID: ownerID, DecidedAt: time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC),
 		Seal: func(acc domain.ToolAccount) (domain.SealedToolAccountCredential, error) {
 			return domain.SealToolAccountCredential(ring, ownerID, acc.ID, key)
@@ -173,12 +173,12 @@ func TestManagedCredentialLifecycle(t *testing.T) {
 	if plain, _ := storedKey(t, ctx, pool, ring, seed.ownerID, created.AccountID); plain != credentialMoved {
 		t.Fatal("the former key is still stored")
 	}
-	for name, write := range map[string]func(uiports.ToolAccountCredentialWrite) error{
-		"store": func(write uiports.ToolAccountCredentialWrite) error {
+	for name, write := range map[string]func(domain.ToolAccountCredentialWrite) error{
+		"store": func(write domain.ToolAccountCredentialWrite) error {
 			_, err := repo.StoreToolAccountCredential(ctx, created.AccountID, write)
 			return err
 		},
-		"remove": func(write uiports.ToolAccountCredentialWrite) error {
+		"remove": func(write domain.ToolAccountCredentialWrite) error {
 			_, err := repo.RemoveToolAccountCredential(ctx, created.AccountID, write)
 			return err
 		},

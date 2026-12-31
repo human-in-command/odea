@@ -2,7 +2,7 @@ import { api, clear, h, when } from '../core/core.ts';
 import { apiKeyProviders, toolDisplayName } from '../core/tools.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { action } from '../machines/machines.ts';
-import { entrustStops, keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem } from './managed-key-pure.ts';
+import { entrustMachines, entrustStops, keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem } from './managed-key-pure.ts';
 import type { KeyView } from './managed-key-pure.ts';
 import type { AccessAccount, AccessRow } from './machine-access-pure.ts';
 
@@ -81,6 +81,27 @@ function managedSection(c: KeyAccount, view: KeyView, onReload: () => Promise<vo
     msg);
 }
 
+function foundKeyRow(c: KeyAccount, machine: string, msg: HTMLElement, onReload: () => Promise<void>): HTMLElement {
+  const row = h('div', { class: 'cp-end-row' });
+  const showIdle = () => {
+    clear(row).appendChild(h('button', {
+      class: 'btn small', type: 'button', text: tp('abonnements.key_use_found', { machine }), onclick: showConfirm,
+    }));
+  };
+  const showConfirm = () => {
+    const yes = h('button', { class: 'btn small primary', type: 'button', text: tp('abonnements.key_entrust') });
+    const no = h('button', { class: 'btn small', type: 'button', text: tp('common.cancel'), onclick: showIdle });
+    yes.addEventListener('click', () => action([yes, no], msg, async () => {
+      await (api('POST', '/api/v3/ui/key-entrustments', { account_id: c.id, machine, confirm: true }) as
+        Promise<Reply<'POST /api/v3/ui/key-entrustments'>>);
+      drawerBlock = null;
+    }, onReload));
+    clear(row).append(h('p', { class: 'faint', text: tp('abonnements.key_use_found_notice', { machine }) }), yes, ' ', no);
+  };
+  showIdle();
+  return row;
+}
+
 function entrustSection(c: KeyAccount, view: KeyView, onReload: () => Promise<void>): HTMLElement {
   const msg = h('div', { class: 'inv-msg', role: 'status' });
   const stops = entrustStops(c);
@@ -88,6 +109,7 @@ function entrustSection(c: KeyAccount, view: KeyView, onReload: () => Promise<vo
     h('summary', { class: 'wh-fallback-sum', text: tp('abonnements.key_entrust') }),
     h('p', { class: 'faint', text: tp('abonnements.key_entrust_notice') }),
     stops.length ? h('p', { class: 'warn-line', text: tp('abonnements.key_entrust_stops', { tools: stops.map(toolDisplayName).join(', ') }) }) : null,
+    entrustMachines(c).map((machine) => foundKeyRow(c, machine, msg, onReload)),
     keyForm(c, view, msg, onReload),
     msg);
 }

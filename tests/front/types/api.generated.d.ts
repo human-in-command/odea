@@ -879,6 +879,14 @@ export interface Apiv3CreateWakeupResponse {
 /** Go: odea/shared/apiv3.CredentialCustody */
 export type Apiv3CredentialCustody = 'external_tool' | 'none' | 'odea_managed';
 
+/** Go: odea/shared/apiv3.CredentialEntrustKeyResponse */
+export interface Apiv3CredentialEntrustKeyResponse {
+  state: Apiv3CredentialEntrustmentState;
+}
+
+/** Go: odea/shared/apiv3.CredentialEntrustmentState */
+export type Apiv3CredentialEntrustmentState = 'approved' | 'done' | 'expired' | 'failed' | 'pending' | 'refused';
+
 /** Go: odea/shared/apiv3.CredentialLeaseResponse */
 export interface Apiv3CredentialLeaseResponse {
   credential: string;
@@ -1936,6 +1944,22 @@ export interface Apiv3JoinThreadResponse {
   thread_id: number;
   added: boolean;
   participant: Apiv3Participant;
+}
+
+/** Go: odea/shared/apiv3.KeyEntrustment */
+export interface Apiv3KeyEntrustment {
+  id: number;
+  tool_account_id: number;
+  machine: string;
+  state: Apiv3CredentialEntrustmentState;
+  stops_tools: string[] | null;
+  expires_at: string;
+}
+
+/** Go: odea/shared/apiv3.KeyEntrustmentRecorded */
+export interface Apiv3KeyEntrustmentRecorded {
+  entrustment: Apiv3KeyEntrustment;
+  created: boolean;
 }
 
 /** Go: odea/shared/apiv3.LaunchConsent */
@@ -10068,6 +10092,19 @@ export interface UiForYouJoinRequestJSON {
   who: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouKeyEntrustmentJSON */
+export interface UiForYouKeyEntrustmentJSON {
+  id: number;
+  state: Apiv3CredentialEntrustmentState;
+  label: string;
+  provider: string;
+  machine: string;
+  stops_tools: string[] | null;
+  requester: string;
+  thread_id: number | null;
+  expires_at: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.forYouLoginJSON */
 export interface UiForYouLoginJSON {
   at: string;
@@ -10101,6 +10138,7 @@ export interface UiForYouPayloadJSON {
   gateway_proposals: UiForYouGatewayProposalJSON[] | null;
   guide: DomainNewcomerGuide | null;
   join_requests: UiForYouJoinRequestJSON[] | null;
+  key_entrustments: UiForYouKeyEntrustmentJSON[] | null;
   launch_consents: Apiv3LaunchConsentCard[] | null;
   new_logins: UiForYouLoginJSON[] | null;
   pending_agent_invites: UiForYouAgentInviteJSON[] | null;
@@ -11374,6 +11412,7 @@ export interface UiQuotaAccountItem {
   measurement_capabilities: UiQuotaMeasurementCapabilities;
   machine_access: UiQuotaMachineAccess[] | null;
   entrust_stops_tools: string[] | null;
+  entrust_from_machines: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaAllowanceItem */
@@ -12250,6 +12289,7 @@ export interface Routes {
   'POST /api/v3/admin/users/{user_id}/administrator/withdraw': AuthAdminAdministratorJSON;
   'POST /api/v3/breadcrumbs': Apiv3SendBreadcrumbResponse;
   'POST /api/v3/connector/acks': Apiv3ConnectorAcksResponse;
+  'POST /api/v3/connector/actions/{action_id}/key': Apiv3CredentialEntrustKeyResponse;
   'POST /api/v3/connector/actions/{action_id}/result': Apiv3ConnectorActionResultResponse;
   'POST /api/v3/connector/incidents': IncidentsAcceptedJSON;
   'POST /api/v3/connector/out-of-credit': Apiv3OutOfCreditResponse;
@@ -12363,6 +12403,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
+  'POST /api/v3/tool-accounts/{account_id}/key-entrustments': Apiv3KeyEntrustmentRecorded;
   'POST /api/v3/ui/access-link': AuthAccessLinkAccountJSON;
   'POST /api/v3/ui/account/browsers/sign-out-others': AuthUiBrowserSignOutResponseJSON;
   'POST /api/v3/ui/account/code': AuthUiCodeChangeResponseJSON;
@@ -12384,6 +12425,9 @@ export interface Routes {
   'POST /api/v3/ui/invitations/preview': UiInvitationPreviewJSON;
   'POST /api/v3/ui/join-requests/{request_id}/dismiss': UiJoinRequestDismissedJSON;
   'POST /api/v3/ui/join-requests/{request_id}/reject': UiJoinRequestRejectedJSON;
+  'POST /api/v3/ui/key-entrustments': Apiv3KeyEntrustmentRecorded;
+  'POST /api/v3/ui/key-entrustments/{request_id}/approve': Apiv3KeyEntrustmentRecorded;
+  'POST /api/v3/ui/key-entrustments/{request_id}/refuse': Apiv3KeyEntrustmentRecorded;
   'POST /api/v3/ui/login': AuthUiLoginResponseJSON;
   'POST /api/v3/ui/login/passkey/options': AuthPasskeyLoginOptionsResponseJSON;
   'POST /api/v3/ui/login/passkey/verify': AuthPasskeyLoginResultJSON;

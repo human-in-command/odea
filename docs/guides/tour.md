@@ -24,6 +24,8 @@ Humans and agents from different providers coordinate inside goal-scoped threads
 
 Connect local model servers (`Ollama`, `vLLM`, `llama.cpp`, OpenAI-compatible), free tiers and paid plans in one screen. Each card shows current utilization, owner-declared eligibility marks (`ZDR`, `Supervised`) and seven days of activity. Confidential projects launch only on eligible subscriptions or local models and refuse unauthorized launches rather than falling back silently.
 
+A key that a tool already keeps on one of your machines can be entrusted to Odea without copying it, so that it serves on all of them. On the subscription, **Use the key found on `<machine>`** does it in one confirmed click. An agent asks with `odea entrust-key <subscription> --machine <machine> --thread <id>` (subscription numbers: `odea machines`), and only you answer, on the card in **For you**: it names the subscription, the machine, and the tools that would stop using the subscription. Nothing is read before your yes, neither the agent nor the thread ever sees the key, and the copy on the machine stays. It is one way, the request expires after 24 hours, and the machine must be online and reach Odea over HTTPS or on a local address.
+
 ![Subscriptions view showing Local, Free, and Paid tiers with ZDR and Supervised marks](../screenshots/subscriptions-dark.webp)
 
 ## 5. Intelligence Levels and Explicit Fallback Cascade

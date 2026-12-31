@@ -29,6 +29,7 @@ type ForYouPayloadJSON struct {
 	GatewayProposals       []forYouGatewayProposalJSON      `json:"gateway_proposals"`
 	Guide                  *domain.NewcomerGuide            `json:"guide"`
 	JoinRequests           []ForYouJoinRequestJSON          `json:"join_requests"`
+	KeyEntrustments        []ForYouKeyEntrustmentJSON       `json:"key_entrustments"`
 	LaunchConsents         []apiv3.LaunchConsentCard        `json:"launch_consents"`
 	NewLogins              []forYouLoginJSON                `json:"new_logins"`
 	PendingAgentInvites    []forYouAgentInviteJSON          `json:"pending_agent_invites"`
@@ -66,6 +67,7 @@ type forYouSections struct {
 	launchConsents   []apiv3.LaunchConsentCard
 	sessionEnds      []ForYouSessionEndJSON
 	secretApprovals  []ForYouSecretApprovalJSON
+	keyEntrustments  []ForYouKeyEntrustmentJSON
 	presenceErr      error
 	// unread names the parts of the context reads that could not be read.
 	unread *uiapp.UnreadParts
@@ -94,6 +96,7 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 		launchConsents:   make([]apiv3.LaunchConsentCard, 0),
 		sessionEnds:      make([]ForYouSessionEndJSON, 0),
 		secretApprovals:  make([]ForYouSecretApprovalJSON, 0),
+		keyEntrustments:  make([]ForYouKeyEntrustmentJSON, 0),
 	}
 	for _, e := range data.PendingEnrollments {
 		s.enrollments = append(s.enrollments, httpx.EnrollmentToJSON(e, now))
@@ -119,7 +122,7 @@ func (h *Handler) loadForYouDatabaseSections(ctx context.Context, actor domain.A
 	extras := h.loadForYouSections(ctx, actor.UserID, now, s)
 	s.compactions, s.contextSessions = h.ForYouSessionCards(ctx, actor.UserID, now)
 	s.launchConsents = h.forYouSectionConsents(ctx, actor.UserID, extras)
-	s.sessionEnds, s.secretApprovals = h.forYouOwnerCards(ctx, actor.UserID)
+	s.sessionEnds, s.secretApprovals, s.keyEntrustments = h.forYouOwnerCards(ctx, actor.UserID)
 	timer.Mark("sections")
 }
 
@@ -197,6 +200,7 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 		ProjectAlerts:          s.alerts,
 		Questions:              s.questions,
 		SecretApprovals:        s.secretApprovals,
+		KeyEntrustments:        s.keyEntrustments,
 		SessionEnds:            s.sessionEnds,
 		ShortCode:              false,
 		Threads:                s.threads,

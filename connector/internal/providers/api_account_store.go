@@ -1,8 +1,6 @@
 package providers
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
@@ -15,6 +13,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/shared/apiv3"
+	"odea/shared/keyfingerprint"
 )
 
 const maxAPIKeyLen = 256
@@ -67,12 +66,8 @@ func (s apiAccountStore) fingerprint(rawKey string) string {
 }
 
 func apiKeyFingerprint(provider, rawKey string) string {
-	clean := cleanSecret(rawKey, maxAPIKeyLen)
-	if clean == "" {
-		return ""
-	}
-	sum := sha256.Sum256([]byte("odea:" + provider + ":api:v1:" + clean))
-	return provider + ":api:" + hex.EncodeToString(sum[:8])
+	identity, _ := keyfingerprint.Identity(provider, cleanSecret(rawKey, maxAPIKeyLen))
+	return identity
 }
 
 func looksLikeRawAPIKey(raw string) bool {

@@ -11,7 +11,6 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
@@ -23,7 +22,7 @@ type credentialRepo struct {
 	last   domain.ToolAccount
 }
 
-func (r *credentialRepo) seal(acc domain.ToolAccount, write uiports.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
+func (r *credentialRepo) seal(acc domain.ToolAccount, write domain.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
 	sealed, err := write.Seal(acc)
 	if err != nil {
 		return domain.ManagedCredentialStatus{}, err
@@ -32,19 +31,19 @@ func (r *credentialRepo) seal(acc domain.ToolAccount, write uiports.ToolAccountC
 	return domain.ManagedCredentialStatus{AccountID: acc.ID, Fingerprint: sealed.Fingerprint}, nil
 }
 
-func (r *credentialRepo) CreateManagedToolAccount(_ context.Context, acc domain.ToolAccount, write uiports.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
+func (r *credentialRepo) CreateManagedToolAccount(_ context.Context, acc domain.ToolAccount, write domain.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
 	acc.ID = 50
 	return r.seal(acc, write)
 }
 
-func (r *credentialRepo) StoreToolAccountCredential(_ context.Context, accountID int64, write uiports.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
+func (r *credentialRepo) StoreToolAccountCredential(_ context.Context, accountID int64, write domain.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
 	if r.owned[accountID] != write.OwnerUserID {
 		return domain.ManagedCredentialStatus{}, domain.ErrNotFound
 	}
 	return r.seal(domain.ToolAccount{ID: accountID}, write)
 }
 
-func (r *credentialRepo) RemoveToolAccountCredential(_ context.Context, accountID int64, write uiports.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
+func (r *credentialRepo) RemoveToolAccountCredential(_ context.Context, accountID int64, write domain.ToolAccountCredentialWrite) (domain.ManagedCredentialStatus, error) {
 	if r.owned[accountID] != write.OwnerUserID {
 		return domain.ManagedCredentialStatus{}, domain.ErrNotFound
 	}

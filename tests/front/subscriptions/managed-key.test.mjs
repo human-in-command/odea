@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import {
-  entrustStops, keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem,
+  entrustMachines, entrustStops, keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem,
 } from '../../../web/js/subscriptions/managed-key-pure.ts';
 import { machineAccessRows } from '../../../web/js/subscriptions/machine-access-pure.ts';
 import { shownAccounts } from '../../../web/js/machines/machines-pure.ts';
@@ -52,6 +52,14 @@ test('the entrust section is redrawn when the tools it would stop change', () =>
   const before = keySectionId({ ...base, entrust_stops_tools: [] }, 'en');
   assert.notEqual(before, keySectionId({ ...base, entrust_stops_tools: ['opencode'] }, 'en'));
   assert.equal(before, keySectionId({ ...base, entrust_stops_tools: [] }, 'en'));
+});
+
+test('the machines that can send the key are offered, and redraw the section', () => {
+  const base = managed('unverified', { credential_custody: 'external_tool' });
+  assert.deepEqual(entrustMachines(base), []);
+  assert.deepEqual(entrustMachines({ ...base, entrust_from_machines: ['box'] }), ['box']);
+  assert.notEqual(keySectionId(base, 'en'), keySectionId({ ...base, entrust_from_machines: ['box'] }, 'en'));
+  assert.match(tp('abonnements.key_use_found', { machine: 'box' }), /box/);
 });
 
 test('a login, a local or a keyless account has no key to entrust', () => {

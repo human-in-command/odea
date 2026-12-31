@@ -148,12 +148,13 @@ func (i StoredInventory) AccountEntries() []json.RawMessage {
 // AccountMachine is what one machine declared of a tool account. The raw
 // fields are forwarded to the screens as they were stored.
 type AccountMachine struct {
-	Key       string          `json:"key"`
-	Tools     json.RawMessage `json:"tools"`
-	State     string          `json:"state"`
-	SeenAt    json.RawMessage `json:"seen_at"`
-	Error     json.RawMessage `json:"error"`
-	ErrorCode string          `json:"error_code"`
+	Key         string          `json:"key"`
+	Tools       json.RawMessage `json:"tools"`
+	State       string          `json:"state"`
+	SeenAt      json.RawMessage `json:"seen_at"`
+	Error       json.RawMessage `json:"error"`
+	ErrorCode   string          `json:"error_code"`
+	EntrustsKey bool            `json:"entrusts_key,omitempty"`
 }
 
 // StoredBackoff is a pause the server keeps on a tool account.

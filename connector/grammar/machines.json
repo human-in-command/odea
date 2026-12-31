@@ -588,6 +588,42 @@
       "writes": true
     },
     {
+      "name": "entrust-key",
+      "family": "Machines",
+      "summary": "ask the owner to entrust to Odea an API key found on a machine; the human decides",
+      "who": "a session, for a subscription and a machine of its owner, in a thread it takes part in; only the owner answers, by clicking in the web interface",
+      "args": [
+        {
+          "name": "subscription",
+          "type": "int",
+          "help": "the subscription ID (odea machines)"
+        }
+      ],
+      "opts": [
+        {
+          "name": "machine",
+          "flags": [
+            "--machine"
+          ],
+          "type": "string",
+          "value": "machine",
+          "help": "the machine where a tool keeps the key"
+        },
+        {
+          "name": "thread",
+          "flags": [
+            "--thread"
+          ],
+          "type": "int",
+          "value": "id",
+          "help": "the thread that tells the owner and receives the result"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea entrust-key 12 --machine my-machine --thread 88"
+    },
+    {
       "name": "accept-tool",
       "family": "Machines",
       "summary": "accept a free tool detected on a machine, under the owner's delegation",

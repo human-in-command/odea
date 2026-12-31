@@ -1,6 +1,7 @@
 package launch
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -199,6 +200,13 @@ func (s *Service) ReportActionResult(ctx context.Context, actor domain.Actor, ac
 			return domain.Action{}, err
 		}
 	}
+	if existing.Type == apiv3.ActionAccountCredentialEntrust {
+		state, payload, rawResult, err = s.settleKeyEntrust(ctx, existing, state, payload)
+		if err != nil {
+			return domain.Action{}, err
+		}
+		in = ActionResultInput{State: state}
+	}
 	targetMachineID, err := s.reportedMachineID(ctx, actor, existing)
 	if err != nil {
 		return domain.Action{}, err
@@ -289,6 +297,17 @@ func buildActionResultPayload(in ActionResultInput) (toolaccounts.ActionResultPa
 type postedActionFailure struct {
 	threadID int64
 	msgID    int64
+	event    string
+}
+
+func (s *Service) settleKeyEntrust(ctx context.Context, action domain.Action, state string, payload toolaccounts.ActionResultPayload) (string, toolaccounts.ActionResultPayload, []byte, error) {
+	var raw []byte
+	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		var txErr error
+		state, payload, raw, txErr = s.accounts.SettleKeyEntrustResult(txCtx, action, state, payload)
+		return txErr
+	})
+	return state, payload, raw, err
 }
 
 func (s *Service) completeActionResultTx(ctx context.Context, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload toolaccounts.ActionResultPayload, now time.Time) (domain.Action, []postedActionFailure, error) {
@@ -334,6 +353,13 @@ func (s *Service) completeActionResultInTx(txCtx context.Context, existing domai
 	postedFailures, txErr := s.postSpawnFailureMessagesInTx(txCtx, updated, in, payload, now)
 	if txErr != nil {
 		return domain.Action{}, nil, txErr
+	}
+	threadID, messageID, txErr := s.accounts.ApplyKeyEntrustInTx(txCtx, updated, payload)
+	if txErr != nil {
+		return domain.Action{}, nil, txErr
+	}
+	if messageID > 0 {
+		postedFailures = append(postedFailures, postedActionFailure{threadID: threadID, msgID: messageID, event: "key_entrustment"})
 	}
 	return updated, postedFailures, nil
 }
@@ -396,7 +422,7 @@ func (s *Service) publishPostedActionFailures(ctx context.Context, updated domai
 			ThreadID:  pf.threadID,
 			MessageID: pf.msgID,
 			ActionID:  updated.ID,
-			Event:     "launch_failed",
+			Event:     cmp.Or(pf.event, "launch_failed"),
 			State:     updated.State,
 		}
 		if s.messaging != nil {

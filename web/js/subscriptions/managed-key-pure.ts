@@ -55,6 +55,10 @@ export function entrustStops(c: AccessAccount): string[] {
   return c.entrust_stops_tools ?? [];
 }
 
+export function entrustMachines(c: AccessAccount): string[] {
+  return c.entrust_from_machines ?? [];
+}
+
 export function keySectionId(c: AccessAccount & {id: number}, lang: string): string {
-  return [c.id, c.credential_custody, c.credential_state, c.credential_updated_at, entrustStops(c).join(','), lang].join('|');
+  return [c.id, c.credential_custody, c.credential_state, c.credential_updated_at, entrustStops(c).join(','), entrustMachines(c).join(','), lang].join('|');
 }

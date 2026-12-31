@@ -273,6 +273,7 @@ type Service struct {
 	deliveryStates      deliveryStateSide
 	handoffRescuer      handoffapp.ExpiredHandoffRescuer
 	handoffNoteReminder handoffapp.HandoffNoteReminderSweeper
+	keyEntrustments     keyEntrustmentExpirer
 	autoHandoffDrainer  AutoHandoffQueueDrainer
 	contentEncryption   ContentEncryptionRunner
 	updateCheck         *UpdateChecker
@@ -319,6 +320,17 @@ func (s *Service) SetHandoffNoteReminderSweeper(r handoffapp.HandoffNoteReminder
 		return
 	}
 	s.handoffNoteReminder = r
+}
+
+type keyEntrustmentExpirer interface {
+	ExpireKeyEntrustments(ctx context.Context, now time.Time) (int, error)
+}
+
+func (s *Service) SetKeyEntrustmentExpirer(e keyEntrustmentExpirer) {
+	if s == nil {
+		return
+	}
+	s.keyEntrustments = e
 }
 
 func (s *Service) SetAutoHandoffQueueDrainer(d AutoHandoffQueueDrainer) {

@@ -339,6 +339,7 @@ type connectorToolAccountBody struct {
 	Missing       json.RawMessage   `json:"missing" api:"type=@stringMap"`
 	MissingCodes  map[string]string `json:"missing_codes" api:"items=@quotaReadCode"`
 	Quotas        []quotaWindowBody `json:"quotas" api:"max=20"`
+	EntrustsKey   bool              `json:"entrusts_key" api:"default=false"`
 }
 
 func decodeConnectorToolAccount(ta connectorToolAccountBody) (toolaccountsapp.ConnectorToolAccountInput, error) {
@@ -358,6 +359,7 @@ func decodeConnectorToolAccount(ta connectorToolAccountBody) (toolaccountsapp.Co
 		Deferred:      ta.Deferred,
 		Request:       ta.Request,
 		MissingCodes:  ta.MissingCodes,
+		EntrustsKey:   ta.EntrustsKey,
 	}
 	for _, pair := range []struct {
 		raw json.RawMessage

@@ -17,6 +17,10 @@ type Stores struct {
 	InstallAccounts    toolaccountsports.InstallationAccountsRepository
 	MachineAccess      toolaccountsports.MachineAccountAccessRepository
 	ManagedCredentials toolaccountsports.ManagedCredentialRepository
+	Entrustments       toolaccountsports.CredentialEntrustmentRepository
+	Requesters         toolaccountsports.EntrustmentRequesters
+	CredentialVault    toolaccountsports.CredentialVault
+	ThreadLines        toolaccountsports.ThreadLines
 	Launches           toolaccountsports.LaunchRepository
 	Actions            toolaccountsports.ActionRepository
 	ConnectorConfig    toolaccountsports.ConnectorConfigRepository
@@ -48,15 +52,25 @@ type Service struct {
 	clock      ports.Clock
 	quotaSlots *quotaReadSlots
 	secretKeys *domain.SecretKeyRing
-	logger     *slog.Logger
+
+	contentKeyState domain.ContentKeyState
+	logger          *slog.Logger
 }
 
 func (s *Service) SetEphemeralStore(ephemeral livenessStore) {
 	s.ephemeral = ephemeral
 }
 
+func (s *Service) SetCredentialVault(vault toolaccountsports.CredentialVault) {
+	s.stores.CredentialVault = vault
+}
+
 func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {
 	s.secretKeys = &ring
+}
+
+func (s *Service) SetContentKeyState(state domain.ContentKeyState) {
+	s.contentKeyState = state
 }
 
 func (s *Service) SetLogger(logger *slog.Logger) {
