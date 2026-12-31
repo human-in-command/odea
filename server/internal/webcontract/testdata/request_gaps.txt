@@ -186,10 +186,6 @@ POST /api/v3/ui/enroll/{user_code}/approve | replace | hidden
 POST /api/v3/ui/gateway-proposals/{id}/reject | reason | hidden
 POST /api/v3/ui/invitations/accept | email | hidden
 POST /api/v3/ui/machines/browse | wait_ms | hidden
-POST /api/v3/ui/model-selection/hidden-newer-models | model | hidden
-POST /api/v3/ui/model-selection/hidden-newer-models | provider | hidden
-POST /api/v3/ui/model-selection/hidden-newer-models | rank | hidden
-POST /api/v3/ui/model-selection/hidden-newer-models | tool | hidden
 POST /api/v3/ui/reconnect | id | hidden
 POST /api/v3/ui/reconnect | machine_id | hidden
 POST /api/v3/ui/reconnect | tool | hidden

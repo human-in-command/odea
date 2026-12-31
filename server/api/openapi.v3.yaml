@@ -11670,6 +11670,12 @@ paths:
       security:
         - InterfaceCookie: []
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HiddenNewerModelBody'
       responses:
         '204':
           description: The offer is hidden
@@ -24919,6 +24925,33 @@ components:
       required:
         - display_name
       title: UiRepositoryCreateIn
+    HiddenNewerModelBody:
+      properties:
+        tool:
+          type: string
+          title: Tool
+        provider:
+          type: string
+          title: Provider
+        rank:
+          type: integer
+          enum:
+            - 10
+            - 20
+            - 30
+            - 40
+          title: Rank
+        model:
+          type: string
+          title: Model
+      additionalProperties: false
+      type: object
+      required:
+        - tool
+        - provider
+        - rank
+        - model
+      title: HiddenNewerModelBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
