@@ -91,7 +91,7 @@ func (s *Service) ApproveSessionTermination(ctx context.Context, actor domain.Ac
 	req, err := s.answerTerminationRequest(ctx, actor, requestID, domain.SessionTerminationRequestApproved,
 		func(txCtx context.Context, req domain.SessionTerminationRequest) error {
 			var txErr error
-			action, wake, txErr = s.recordTermination(txCtx, actor, req.TargetSessionID, req.Reason, apiv3.SessionEndStopRequested)
+			action, wake, txErr = s.recordTermination(txCtx, actor, req.TargetSessionID, req.Reason, apiv3.SessionEndStopRequested, false)
 			return txErr
 		})
 	if err != nil {

@@ -344,14 +344,14 @@ type terminateSessionResponseJSON = apiv3.TerminateSessionResponse
 // closing comment, and no other field.
 func (h *Handler) handleTerminateSession(w http.ResponseWriter, r *http.Request) {
 	var body terminateBody
-	h.serveTerminate(w, r, &body, func() string { return body.Reason })
+	h.serveTerminate(w, r, &body, func() string { return body.Reason }, func() bool { return false })
 }
 
 // handleUITerminateSession is the screens' terminate route: its body carries `comment`, the
 // closing comment the human types, and no other field.
 func (h *Handler) handleUITerminateSession(w http.ResponseWriter, r *http.Request) {
 	var body uiTerminateBody
-	h.serveTerminate(w, r, &body, func() string { return body.Comment })
+	h.serveTerminate(w, r, &body, func() string { return body.Comment }, func() bool { return body.ExpectHibernated })
 }
 
 // endSession ends the session: the orchestration service, unless a test replaces it.
@@ -364,7 +364,7 @@ func (h *Handler) endSession(ctx context.Context, actor domain.Actor, sessionID 
 
 // serveTerminate decodes the route's body into body and ends the session with the reason that
 // reason returns from it.
-func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, body any, reason func() string) {
+func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, body any, reason func() string, expectHibernated func() bool) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	sessionID, err := h.ResolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
 	if err != nil {
@@ -375,7 +375,11 @@ func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, body an
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	act, err := h.endSession(r.Context(), actor, sessionID, reason())
+	end := h.endSession
+	if expectHibernated() {
+		end = h.deps.Launches.TerminateHibernatedSession
+	}
+	act, err := end(r.Context(), actor, sessionID, reason())
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

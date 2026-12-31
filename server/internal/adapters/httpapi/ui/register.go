@@ -211,6 +211,7 @@ type Deps struct {
 	PasteReconnectCode              func(ctx context.Context, actor domain.Actor, streamID, code string) (domain.ReconnectStream, error)
 	CancelReconnectStream           func(ctx context.Context, actor domain.Actor, streamID string) (domain.ReconnectStream, error)
 	TerminateSession                func(ctx context.Context, actor domain.Actor, sessionID int64, comment string) (domain.Action, error)
+	TerminateHibernatedSession      func(ctx context.Context, actor domain.Actor, sessionID int64, comment string) (domain.Action, error)
 	RequestHandoff                  func(ctx context.Context, actor domain.Actor, sessionID int64) (domain.Handoff, error)
 	SetSessionEffort                func(ctx context.Context, actor domain.Actor, sessionID int64, reasoning string) (domain.Action, error)
 	LookupDeckActor                 func(ctx context.Context, actor domain.Actor) (int64, *int64, string, error)
