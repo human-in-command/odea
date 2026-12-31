@@ -11,6 +11,7 @@ import { mendProjects, reorderMoves } from './network-circuit-project-tidy-pure.
 import type { TidyMove } from './network-circuit-project-tidy-pure.ts';
 import { boardSignature } from './network-circuit-routing-pure.ts';
 import type { Net } from './network-circuit-routing-pure.ts';
+import { travelsOf } from './network-g5-glide-pure.ts';
 import { graph } from './network-graph.ts';
 import { updateIslands } from './network-islands.ts';
 import { REDUCED } from './network-palette.ts';
@@ -312,7 +313,7 @@ function routed(t: TidyState, asked: string, board: unknown) {
   const { items, grounds } = waysTo(end);
   const moves = new Map(items.map((i) => [i.id, { x: i.to.x - i.from.x, z: i.to.z - i.from.z }]));
   const plan = glidePlan((g.circuitBoard || new Map()) as unknown as Parameters<typeof glidePlan>[0], board as unknown as Parameters<typeof glidePlan>[1], (id) => moves.get(id) || STILL);
-  const moved = items.filter((i) => distance(i.from, i.to) > LEAST_MOVE).length;
+  const { moved, maxTravel } = travelsOf(items.map((i) => distance(i.from, i.to)));
   const still = !moved && [...grounds.values()].every(({ from, to }) => distance(from, to) + Math.abs(from.R - to.R) <= LEAST_MOVE);
   if (still && plan.every((part) => part.phase === 'kept')) { led(t); return; }
   const clock = requested ? askedClock() : still ? fadeClock() : glideClock();
@@ -327,6 +328,7 @@ function routed(t: TidyState, asked: string, board: unknown) {
     cause: 'tidy_timer',
     view: 'circuit',
     moved,
+    maxTravel,
     nodes: g.nodes.size,
     durationMs: redrawNowMs() - t0,
   });

@@ -10,7 +10,7 @@ import { CIRCUIT_HEIGHT, circuitWorkShare, writtenCounts } from './network-circu
 import { circuitHeight, circuitRadius, tallestHeight } from './network-circuit-size-pure.ts';
 import { isHibernatedSession, liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.ts';
-import { newlyMoved } from './network-g5-glide-pure.ts';
+import { newlyMoved, travelsOf } from './network-g5-glide-pure.ts';
 import type { EntryHuman, EntrySession, EntryThread, Rim, Settings, Sharing } from './network-g5-measures-pure.ts';
 import { REDUCED } from './network-palette.ts';
 import { replayCut } from './network-timeline.ts';
@@ -225,7 +225,8 @@ function holdPlaces(d: Layout, nodes: GNode[], spoken: Map<string, number>) {
 }
 
 function placeNodes(d: Layout, nodes: GNode[], spoken: Map<string, number>, back: boolean) {
-  let placed = 0, underWay = 0;
+  let placed = 0;
+  const underWay: number[] = [];
   for (const n of nodes) {
     const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
     if (!p) continue;
@@ -238,9 +239,9 @@ function placeNodes(d: Layout, nodes: GNode[], spoken: Map<string, number>, back
         const v = graph.aviz.get(n.id) || graph.tviz.get(n.id) || graph.hviz.get(n.id);
         if (v) (v as { ne?: number | null }).ne = null;
       }
-    } else if (Math.abs((n.fx ?? 0) - p.x) + Math.abs((n.fz ?? 0) - p.z) > 0.05) underWay += 1;
+    } else underWay.push(Math.hypot((n.fx ?? 0) - p.x, (n.fz ?? 0) - p.z));
   }
-  return { placed, underWay };
+  return { placed, underWay: travelsOf(underWay) };
 }
 
 function settled(d: Layout, again: () => Layout) {
@@ -339,7 +340,7 @@ export function setG5() {
     for (const n of nodes) { delete n.fx; delete n.fy; delete n.fz; }
   }
   const { placed, underWay } = placeNodes(d, nodes, spoken, back);
-  const moves = placed + (memory ? newlyMoved(memory, d.memory) : underWay);
+  const { moved, maxTravel } = memory ? newlyMoved(memory, d.memory) : underWay;
   graph.g5 = d;
   if (graph.host) graph.host.style.visibility = '';
   if (graph.labelLayer) graph.labelLayer.style.visibility = '';
@@ -347,18 +348,20 @@ export function setG5() {
   updateIslands();
   holdTidy();
   drawGround(entry.sessions, d, graph.g5End, spoken, back);
-  if (moves > 0) {
+  if (placed + moved > 0) {
     recordNetworkRedraw({
       step: 'layout_recompute',
       cause: activeRedrawCause(back ? 'tab_return' : 'live_overview'),
       view: 'circuit',
-      moved: moves,
+      moved,
+      placed,
+      maxTravel,
       nodes: nodes.length,
       durationMs: redrawNowMs() - t0,
     });
   }
   // Fresh data already reheats the engine; otherwise delay so 3D library finishes simulation setup.
-  if (placed + underWay > 0 && !graph.donneesNeuves) {
+  if (placed + underWay.moved > 0 && !graph.donneesNeuves) {
     clearTimeout(graph.g5T);
     graph.g5T = setTimeout(() => { if (graph.G) graph.G.d3ReheatSimulation(); }, 30);
   }

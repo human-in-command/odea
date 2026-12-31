@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -32,6 +33,20 @@ func (r *OrchestrationRepo) FindReliefSuccessorByKey(ctx context.Context, machin
 		return 0, fmt.Errorf("find relief successor of machine %d: %w", machineID, err)
 	}
 	return sessionID, nil
+}
+
+func (r *OrchestrationRepo) RepointHandoffLaunch(ctx context.Context, handoffID, actionID int64, now time.Time) error {
+	tag, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+		UPDATE handoffs SET action_id = $2, due_at = $3
+		WHERE id = $1 AND state = 'launch'
+	`, handoffID, actionID, now.Add(15*time.Minute))
+	if err != nil {
+		return fmt.Errorf("repoint handoff %d to action %d: %w", handoffID, actionID, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrConflict
+	}
+	return nil
 }
 
 func isRefusedReliefBeingReplaced(ctx context.Context, q Querier, sessionID int64) (bool, error) {

@@ -98,7 +98,6 @@ func (r *SessionRepo) GetOrCreateAgent(ctx context.Context, machineID int64, age
 }
 
 func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (domain.Session, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	var (
 		roleParam     any
 		keyParam      any
@@ -129,7 +128,7 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 	var contractKeyID *string
 	if len(s.TaskContract) > 0 {
 		if r.crypto.mode == domain.ContentEncryptionOn {
-			ownerUserID, err := loadAgentOwnerUserID(ctx, q, s.AgentID)
+			ownerUserID, err := loadAgentOwnerUserID(ctx, QuerierFromContext(ctx, r.pool), s.AgentID)
 			if err != nil {
 				return domain.Session{}, fmt.Errorf("create session: %w", err)
 			}
@@ -157,7 +156,9 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 		remote   *string
 		repoRoot *string
 	)
-	err := q.QueryRow(ctx, `
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		if err := q.QueryRow(txCtx, `
 		INSERT INTO sessions (
 			agent_id, code, role, session_key, adapter, wake_mode,
 			started_at, last_seen_at, inbox_msg_cursor, inbox_bc_cursor,
@@ -175,13 +176,18 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 		          pid, cwd, repo_remote, repo_root,
 		          installation_id, tool_account_id
 	`, s.AgentID, s.Code, roleParam, keyParam, s.Adapter, wakeMode,
-		s.StartedAt, s.PID, cwdParam, remoteParam, rootParam, s.NewsThrough, contractParam,
-		s.InstallationID, s.ToolAccountID, hashParam, contractKeyID).Scan(
-		&out.ID, &out.AgentID, &out.Code, &role, &sessKey, &out.Adapter, &out.WakeMode,
-		&out.StartedAt, &out.LastSeenAt, &out.EndedAt, &endRsn, &out.RelaunchState,
-		&out.PID, &cwd, &remote, &repoRoot,
-		&out.InstallationID, &out.ToolAccountID,
-	)
+			s.StartedAt, s.PID, cwdParam, remoteParam, rootParam, s.NewsThrough, contractParam,
+			s.InstallationID, s.ToolAccountID, hashParam, contractKeyID).Scan(
+			&out.ID, &out.AgentID, &out.Code, &role, &sessKey, &out.Adapter, &out.WakeMode,
+			&out.StartedAt, &out.LastSeenAt, &out.EndedAt, &endRsn, &out.RelaunchState,
+			&out.PID, &cwd, &remote, &repoRoot,
+			&out.InstallationID, &out.ToolAccountID,
+		); err != nil {
+			return err
+		}
+		_, err := startSessionLineage(txCtx, q, out.ID)
+		return err
+	})
 	if err != nil {
 		if isUniqueViolation(err) {
 			return domain.Session{}, fmt.Errorf("create session: %w", domain.ErrConflict)
@@ -309,7 +315,15 @@ func (r *SessionRepo) FindResumableSession(ctx context.Context, agentID int64, s
 }
 
 func (r *SessionRepo) LinkResumedSession(ctx context.Context, closedID, newSessionID int64, now time.Time) error {
-	q := QuerierFromContext(ctx, r.pool)
+	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		return linkResumedSession(txCtx, QuerierFromContext(txCtx, r.pool), closedID, newSessionID, now)
+	})
+}
+
+func linkResumedSession(ctx context.Context, q Querier, closedID, newSessionID int64, now time.Time) error {
+	if err := continueSessionLineage(ctx, q, domain.LineageCauseResumption, closedID, newSessionID); err != nil {
+		return err
+	}
 	tag, err := q.Exec(ctx, `
 		UPDATE sessions AS resumed
 		SET relaunch_of = closed.id, relaunch_state = 'restarted',
