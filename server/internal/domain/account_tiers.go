@@ -436,6 +436,25 @@ func BillingTiersOf(accounts []ToolAccount) map[string]BillingTier {
 	return out
 }
 
+func IsPaidPerUse(acc ToolAccount) bool {
+	return IsAPIAccount(acc) && EffectiveAccountBillingTier(acc) == BillingTierPaid
+}
+
+func PaidPerUseOf(accounts []ToolAccount) map[string]bool {
+	out := make(map[string]bool, len(accounts)*2)
+	for _, acc := range accounts {
+		prov := canonicalProvider(acc.Provider)
+		paid := IsPaidPerUse(acc)
+		if acc.ID > 0 {
+			out[SubscriptionKey(acc.ID, prov)] = paid
+		}
+		if previous, ok := out[prov]; prov != "" && (!ok || previous) {
+			out[prov] = paid
+		}
+	}
+	return out
+}
+
 // LocalUnavailableOf returns the refusal reason for each local subscription
 // with no usable capacity.
 func LocalUnavailableOf(installations []Installation, accounts []ToolAccount, activeByAccount map[int64]int) map[string]string {

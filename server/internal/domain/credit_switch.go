@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -455,6 +456,7 @@ func (a Arbiter) ChooseCreditSwitchTarget(
 	inCooldown := make(map[int]bool)
 	readyOfTier := make(map[BillingTier]bool)
 	tierOfCandidate := make(map[int]BillingTier)
+	var notYetFull []AvailableModel
 	for _, m := range available {
 		scopes := a.scopesOf(m)
 		key := m.DecisionKey()
@@ -469,6 +471,9 @@ func (a Arbiter) ChooseCreditSwitchTarget(
 		unmeasured := (tier == BillingTierLocal || tier == BillingTierFree || a.hasFlag(a.Unreadable, m)) &&
 			!hasLiveWindow(windows, scopes, now)
 		if !unmeasured && !CreditHasRoomForCause(windows, scopes, cause, now) {
+			if tier == BillingTierPaid && !a.paidPerUseOf(m) && creditNotYetFull(windows, scopes, now) {
+				notYetFull = append(notYetFull, m)
+			}
 			continue
 		}
 		lastSwitch := lastSwitchByProvider[key]
@@ -479,6 +484,9 @@ func (a Arbiter) ChooseCreditSwitchTarget(
 		}
 		ready := CreditTargetReady(windows, scopes, lastSwitch, now)
 		if tier == BillingTierPaid && !ready {
+			if !a.paidPerUseOf(m) && creditNotYetFull(windows, scopes, now) {
+				notYetFull = append(notYetFull, m)
+			}
 			continue // the paid tier keeps today's cooldown
 		}
 		idx := len(withRoom)
@@ -501,7 +509,30 @@ func (a Arbiter) ChooseCreditSwitchTarget(
 		kept = append(kept, m)
 	}
 	withRoom = kept
+	if slices.ContainsFunc(withRoom, a.paidPerUseOf) {
+		withRoom = append(withRoom, notYetFull...)
+	}
 	return a.Choose(withRoom, accounts, level, nil)
+}
+
+func creditNotYetFull(windows []QuotaWindow, scopes []string, now time.Time) bool {
+	groups := splitWindowsByAccount(windows)
+	if len(groups) == 0 {
+		groups = append(groups, windows)
+	}
+	return slices.ContainsFunc(groups, func(group []QuotaWindow) bool {
+		measured := false
+		for _, window := range filterWindowsByScopes(group, scopes) {
+			if window.Utilization == nil || window.ResetsAt != nil && !window.ResetsAt.After(now) {
+				continue
+			}
+			if !creditMeasureFresh(window, now) || *window.Utilization >= SaturationThreshold {
+				return false
+			}
+			measured = true
+		}
+		return measured
+	})
 }
 
 // hasLiveWindow reports whether a subscription has a measured window, still running,
