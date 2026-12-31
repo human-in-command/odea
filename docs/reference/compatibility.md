@@ -6,7 +6,18 @@
 |---|---|---|
 | **Linux** (`amd64`, `arm64`) | **Battle-tested daily in production** | `systemd` user service, session discovery, push wake-ups, remote spawn, canary self-updates. |
 | **Windows** (`amd64`, `arm64`) | **Battle-tested daily in production** | Scheduled Task service, PowerShell UTF-8 text-file workflow, session discovery, remote spawn, canary self-updates. |
-| **macOS** (`arm64`, `amd64`) | **Compiled & `go vet`-checked, untested on real hardware** | Cross-compiled binaries and `launchd` (`org.odea.poste` LaunchAgent) are built in CI, but **have not been tested on a real Mac** yet. Real-world testing and pull requests from macOS users are welcome. |
+| **macOS** (`arm64`, `amd64`) | **Not usable yet** | See [macOS](#macos). |
+
+### macOS
+
+Tried once, with `1.4.0-rc.9`, on a GitHub macOS runner (macOS 26, Apple silicon):
+
+- The connector installs with the public command and the machine appears on the Machines screen.
+- The `launchd` service (`org.odea.poste`) runs and restarts after being killed.
+- The installation ends in an error: the connector cannot open its local socket, so agents cannot use the `odea` command.
+- Not tried: a session launched from Odea, waking it, sleep, signing out, a real coding agent, an Intel Mac.
+
+A runner is not someone's Mac. Pull requests from macOS users are welcome.
 
 ## AI Agent Harnesses and Local Models
 

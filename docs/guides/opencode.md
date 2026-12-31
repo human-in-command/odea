@@ -89,7 +89,7 @@ With `--level basic` in place of `--tool` and `--because`, Odea picks the tool a
 
 - **Permissions**: a session launched by Odea has nobody in front of its screen, so OpenCode runs with `--auto`: it approves what your OpenCode configuration does not deny. Write what an agent must never do as `deny` rules there.
 - **Conversations you start yourself** in a terminal stay outside Odea. Only the sessions Odea launches are followed.
-- **Messages during a turn**: on Linux and macOS, a message reaches the agent between two steps of its work. On Windows, it arrives at the next turn.
+- **Messages during a turn**: on Linux, a message reaches the agent between two steps of its work. On Windows, it arrives at the next turn.
 - **MCP servers**: OpenCode keeps its own global servers. Odea does not pass it the `.mcp.json` of a project.
 - **Long work**: automatic handoff, off by default, gives the role and the threads to a fresh session before the context is full.
 
