@@ -100,6 +100,7 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 		entry.CredentialState = subscription.CredentialState
 		entry.CredentialFingerprint = httpx.NullableStrPtr(s.CredentialFingerprint)
 		entry.CredentialUpdatedAt = httpx.NullableTimeStr(s.CredentialUpdatedAt)
+		entry.KeyEntrustment = quotaKeyEntrustmentJSON(s.KeyEntrustment)
 		accounts = append(accounts, quotaAccount{
 			entry:               entry,
 			subscription:        subscription,

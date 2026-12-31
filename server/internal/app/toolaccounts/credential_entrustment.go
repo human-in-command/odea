@@ -138,6 +138,7 @@ func (s *Service) ApproveKeyEntrustment(ctx context.Context, actor domain.Actor,
 	now := s.clock.Now().UTC()
 	var request toolaccountsports.KeyEntrustment
 	var line entrustmentLine
+	var outdated *domain.Refusal
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		locked, txErr := s.lockPendingEntrustment(txCtx, actor, requestID, now)
 		if txErr != nil {
@@ -151,14 +152,18 @@ func (s *Service) ApproveKeyEntrustment(ctx context.Context, actor domain.Actor,
 			return domain.Conflict(apiv3.CodeInvalidAccount,
 				"The key on this machine changed since the request.", "Refuse this request, then ask again.")
 		}
-		if refusal := domain.CheckEntrustmentStops(locked.StopsTools, found.stops); refusal != nil {
-			return refusal
+		if outdated = domain.CheckEntrustmentStops(locked.StopsTools, found.stops); outdated != nil {
+			locked.StopsTools = found.stops
+			return s.stores.Entrustments.SaveEntrustment(txCtx, locked.CredentialEntrustment)
 		}
 		request, line, txErr = s.approveEntrustment(txCtx, actor, locked, found, now)
 		return txErr
 	})
 	if err != nil {
 		return none, err
+	}
+	if outdated != nil {
+		return none, outdated
 	}
 	s.announceEntrustmentAction(ctx, request, line, now)
 	return request, nil

@@ -205,3 +205,42 @@ func TestExpiredEntrustmentStoresNothing(t *testing.T) {
 		t.Fatal("stored after the approval expired")
 	}
 }
+
+func TestChangedToolListIsShownAgainThenAccepted(t *testing.T) {
+	bench := newEntrustBench(t)
+	requestID := bench.ask(bench.account("Work", plantedEntrustKey))
+	answer := fmt.Sprintf("/api/v3/ui/key-entrustments/%d/approve", requestID)
+	bench.exec(`INSERT INTO installations (machine_id, tool, capabilities) VALUES ($1, 'opencode',
+		'{"accepted_access":[{"provider":"anthropic","access_mode":"api_key","delivery":"tool_managed"}]}')`, bench.MachineID)
+
+	bench.call(http.MethodPost, answer, nil, bench.OpHeaders, http.StatusConflict)
+	card := bench.call(http.MethodGet, "/api/v3/ui/for-you", nil, bench.OpHeaders, http.StatusOK)
+	if !strings.Contains(string(card), `"stops_tools":["opencode"]`) {
+		t.Fatalf("the reloaded card does not name the tool that would stop: %s", card)
+	}
+	bench.call(http.MethodPost, answer, nil, bench.OpHeaders, http.StatusOK)
+}
+
+func TestMachineDoesNotReceiveTheActionOfAnExpiredApproval(t *testing.T) {
+	bench := newEntrustBench(t)
+	requestID := bench.ask(bench.account("Work", plantedEntrustKey))
+	bench.call(http.MethodPost, fmt.Sprintf("/api/v3/ui/key-entrustments/%d/approve", requestID), nil, bench.OpHeaders, http.StatusOK)
+	bench.Clk.Current = bench.Clk.Current.Add(6 * time.Minute)
+	if closed, err := bench.Orch.ToolAccounts().ExpireKeyEntrustments(context.Background(), bench.Clk.Now()); err != nil || closed != 1 {
+		t.Fatalf("expired = %d, %v", closed, err)
+	}
+	raw := bench.call(http.MethodGet, "/api/v3/connector/actions?wait=0", nil, bench.MachHeaders, http.StatusOK)
+	var claimed apiv3.ConnectorActionsResponse
+	if err := json.Unmarshal(raw, &claimed); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range claimed.Actions {
+		if action.Type == apiv3.ActionAccountCredentialEntrust {
+			t.Fatal("the machine still receives the action of an expired approval")
+		}
+	}
+	quotas := bench.call(http.MethodGet, "/api/v3/ui/quotas", nil, bench.OpHeaders, http.StatusOK)
+	if !strings.Contains(string(quotas), `"key_entrustment":{"state":"expired"`) {
+		t.Error("the subscription does not say the request expired")
+	}
+}

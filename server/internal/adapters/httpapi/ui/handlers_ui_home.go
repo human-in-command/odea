@@ -154,10 +154,16 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 			sessionEnds++
 		}
 	}
+	keyEntrustments := 0
+	for _, card := range payload.KeyEntrustments {
+		if card.State == apiv3.CredentialEntrustmentPending {
+			keyEntrustments++
+		}
+	}
 	return domain.ForYouBadgeCounts{
 		SessionEnds:            sessionEnds,
 		SecretApprovals:        len(payload.SecretApprovals),
-		KeyEntrustments:        len(payload.KeyEntrustments),
+		KeyEntrustments:        keyEntrustments,
 		Questions:              len(payload.Questions),
 		AutoDepartingQuestions: autoDeparting,
 		Decks:                  len(payload.Decks),

@@ -884,6 +884,9 @@ export interface Apiv3CredentialEntrustKeyResponse {
   state: Apiv3CredentialEntrustmentState;
 }
 
+/** Go: odea/shared/apiv3.CredentialEntrustmentFailure */
+export type Apiv3CredentialEntrustmentFailure = 'connector_failed' | 'fingerprint_mismatch' | 'insecure_address' | 'key_unreadable' | 'subscription_changed';
+
 /** Go: odea/shared/apiv3.CredentialEntrustmentState */
 export type Apiv3CredentialEntrustmentState = 'approved' | 'done' | 'expired' | 'failed' | 'pending' | 'refused';
 
@@ -11413,6 +11416,7 @@ export interface UiQuotaAccountItem {
   machine_access: UiQuotaMachineAccess[] | null;
   entrust_stops_tools: string[] | null;
   entrust_from_machines: string[] | null;
+  key_entrustment: UiQuotaKeyEntrustment | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaAllowanceItem */
@@ -11476,6 +11480,14 @@ export interface UiQuotaHistoryResponse {
   now: string;
   since_min: number;
   measurements: UiQuotaHistoryPoint[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaKeyEntrustment */
+export interface UiQuotaKeyEntrustment {
+  state: Apiv3CredentialEntrustmentState;
+  failure: Apiv3CredentialEntrustmentFailure | null;
+  machine: string;
+  expires_at: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaMachineAccess */

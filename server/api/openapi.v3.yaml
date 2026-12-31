@@ -55690,6 +55690,7 @@ components:
         - entrust_stops_tools
         - id
         - key
+        - key_entrustment
         - label
         - machine_access
         - machines
@@ -55799,6 +55800,10 @@ components:
           type: integer
         key:
           type: string
+        key_entrustment:
+          anyOf:
+            - $ref: '#/components/schemas/UiQuotaKeyEntrustment'
+            - type: 'null'
         label:
           type: string
         machine_access:
@@ -56099,6 +56104,38 @@ components:
           type: string
         since_min:
           type: integer
+    UiQuotaKeyEntrustment:
+      type: object
+      required:
+        - expires_at
+        - failure
+        - machine
+        - state
+      properties:
+        expires_at:
+          type: string
+        failure:
+          type:
+            - string
+            - 'null'
+          enum:
+            - connector_failed
+            - fingerprint_mismatch
+            - insecure_address
+            - key_unreadable
+            - subscription_changed
+            - null
+        machine:
+          type: string
+        state:
+          type: string
+          enum:
+            - approved
+            - done
+            - expired
+            - failed
+            - pending
+            - refused
     UiQuotaMachineAccess:
       type: object
       required:

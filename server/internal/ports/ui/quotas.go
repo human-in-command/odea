@@ -31,6 +31,7 @@ type UIQuotaAccountRow struct {
 	CredentialState       domain.CredentialState
 	CredentialFingerprint string
 	CredentialUpdatedAt   *time.Time
+	KeyEntrustment        *UIQuotaKeyEntrustment
 }
 
 type UIQuotaMachineRow struct {

@@ -50,8 +50,13 @@ func (r *OrchestrationRepo) RecordEntrustment(ctx context.Context, request domai
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
 		if _, err := querier.Exec(txCtx, `
-			UPDATE credential_entrustments SET state = 'expired', closed_at = $2
-			WHERE tool_account_id = $1 AND state IN ('pending', 'approved') AND expires_at <= $2
+			WITH closed AS (
+				UPDATE credential_entrustments SET state = 'expired', closed_at = $2
+				WHERE tool_account_id = $1 AND state IN ('pending', 'approved') AND expires_at <= $2
+				RETURNING action_id
+			)
+			UPDATE actions SET state = 'cancelled', finished_at = $2
+			WHERE id IN (SELECT action_id FROM closed) AND state IN ('requested', 'in_progress')
 		`, request.ToolAccountID, request.CreatedAt); err != nil {
 			return fmt.Errorf("expire key entrustments of account %d: %w", request.ToolAccountID, err)
 		}
@@ -91,12 +96,16 @@ func (r *OrchestrationRepo) LockEntrustmentByAction(ctx context.Context, actionI
 }
 
 func (r *OrchestrationRepo) SaveEntrustment(ctx context.Context, request domain.CredentialEntrustment) error {
+	stops := request.StopsTools
+	if stops == nil {
+		stops = []string{}
+	}
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		UPDATE credential_entrustments
-		SET state = $2, failure = NULLIF($3, ''), action_id = $4, expires_at = $5, closed_at = $6, answered_by = $7
+		SET state = $2, failure = NULLIF($3, ''), action_id = $4, expires_at = $5, closed_at = $6, answered_by = $7, stops_tools = $8
 		WHERE id = $1
 	`, request.ID, string(request.State), string(request.Failure), request.ActionID,
-		request.ExpiresAt, request.ClosedAt, request.AnsweredBy); err != nil {
+		request.ExpiresAt, request.ClosedAt, request.AnsweredBy, stops); err != nil {
 		return fmt.Errorf("save key entrustment %d: %w", request.ID, err)
 	}
 	return nil
@@ -108,6 +117,9 @@ func (r *OrchestrationRepo) ExpireEntrustments(ctx context.Context, now time.Tim
 			UPDATE credential_entrustments SET state = 'expired', closed_at = $1
 			WHERE state IN ('pending', 'approved') AND expires_at <= $1
 			RETURNING *
+		), dropped AS (
+			UPDATE actions SET state = 'cancelled', finished_at = $1
+			WHERE id IN (SELECT action_id FROM closed) AND state IN ('requested', 'in_progress')
 		)
 		SELECT e.id, e.owner_user_id, e.tool_account_id, e.machine_id, e.account_key, e.stops_tools,
 		       e.requester_session_id, e.thread_id, e.action_id, e.state, COALESCE(e.failure, ''),

@@ -2,7 +2,7 @@ import { api, clear, h, when } from '../core/core.ts';
 import { apiKeyProviders, toolDisplayName } from '../core/tools.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { action } from '../machines/machines.ts';
-import { entrustMachines, entrustStops, keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem } from './managed-key-pure.ts';
+import { entrustMachines, entrustProgress, entrustStops, keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem } from './managed-key-pure.ts';
 import type { KeyView } from './managed-key-pure.ts';
 import type { AccessAccount, AccessRow } from './machine-access-pure.ts';
 
@@ -105,11 +105,13 @@ function foundKeyRow(c: KeyAccount, machine: string, msg: HTMLElement, onReload:
 function entrustSection(c: KeyAccount, view: KeyView, onReload: () => Promise<void>): HTMLElement {
   const msg = h('div', { class: 'inv-msg', role: 'status' });
   const stops = entrustStops(c);
-  return h('details', { class: 'sp-dr-sec wh-fallback' },
+  const progress = entrustProgress(c);
+  return h('details', { class: 'sp-dr-sec wh-fallback', open: !!progress },
     h('summary', { class: 'wh-fallback-sum', text: tp('abonnements.key_entrust') }),
     h('p', { class: 'faint', text: tp('abonnements.key_entrust_notice') }),
     stops.length ? h('p', { class: 'warn-line', text: tp('abonnements.key_entrust_stops', { tools: stops.map(toolDisplayName).join(', ') }) }) : null,
-    entrustMachines(c).map((machine) => foundKeyRow(c, machine, msg, onReload)),
+    progress ? h('p', { class: progress.underWay ? 'faint' : 'warn-line', text: progress.text }) : null,
+    progress?.underWay ? null : entrustMachines(c).map((machine) => foundKeyRow(c, machine, msg, onReload)),
     keyForm(c, view, msg, onReload),
     msg);
 }

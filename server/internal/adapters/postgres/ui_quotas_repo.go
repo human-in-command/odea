@@ -40,7 +40,13 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		       ), '[]'::json) AS allowances,
 		       (SELECT choices FROM user_tool_choices) AS tool_choices,
 		       COALESCE(ta.access_mode, ''), COALESCE(ta.credential_custody, ''), COALESCE(ta.credential_state, ''),
-		       COALESCE(ta.credential_fingerprint, ''), ta.credential_updated_at
+		       COALESCE(ta.credential_fingerprint, ''), ta.credential_updated_at,
+		       (SELECT json_build_object('State', e.state, 'Failure', COALESCE(e.failure, ''),
+		               'Machine', em.name, 'ExpiresAt', e.expires_at)
+		        FROM credential_entrustments e
+		        JOIN machines em ON em.id = e.machine_id
+		        WHERE e.tool_account_id = ta.id
+		        ORDER BY e.id DESC LIMIT 1) AS key_entrustment
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -68,13 +74,14 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 			zdrState, supervisedState  string
 			allowancesJSON             []byte
 			toolChoicesJSON            []byte
+			entrustmentJSON            []byte
 		)
 		if err := rows.Scan(
 			&row.ID, &row.Provider, &row.Label, &typ, &tier, &tierOverrideStr, &row.BillingTierOverrideAt,
 			&row.PreferredTool, &row.PromptCacheTTL, &row.Key, &row.CapabilitiesRaw, &row.ManualOnly, &row.Suspended, &row.AutoPickState,
 			&zdrState, &supervisedState, &allowancesJSON, &toolChoicesJSON,
 			&row.AccessMode, &row.CredentialCustody, &row.CredentialState,
-			&row.CredentialFingerprint, &row.CredentialUpdatedAt,
+			&row.CredentialFingerprint, &row.CredentialUpdatedAt, &entrustmentJSON,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
@@ -83,6 +90,11 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		}
 		if row.ToolChoices, err = decodeAccountToolChoices(toolChoicesJSON); err != nil {
 			return nil, fmt.Errorf("tool account %d: %w", row.ID, err)
+		}
+		if entrustmentJSON != nil {
+			if err := json.Unmarshal(entrustmentJSON, &row.KeyEntrustment); err != nil {
+				return nil, fmt.Errorf("tool account %d: decode key entrustment: %w", row.ID, err)
+			}
 		}
 		applyAccountMark(&row.Marks, "zdr", zdrState)
 		applyAccountMark(&row.Marks, "supervised", supervisedState)

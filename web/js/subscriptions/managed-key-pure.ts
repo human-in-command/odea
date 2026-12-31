@@ -59,6 +59,30 @@ export function entrustMachines(c: AccessAccount): string[] {
   return c.entrust_from_machines ?? [];
 }
 
+export type EntrustProgress = {text: string, underWay: boolean};
+
+export function entrustProgress(c: AccessAccount): EntrustProgress|null {
+  const request = c.key_entrustment;
+  if (!request) return null;
+  const values = { machine: request.machine };
+  switch (request.state) {
+    case 'pending':
+      return { text: tp('abonnements.key_found_pending', values), underWay: true };
+    case 'approved':
+      return { text: tp('abonnements.key_found_approved', values), underWay: true };
+    case 'expired':
+      return { text: tp('abonnements.key_found_expired', values), underWay: false };
+    case 'failed':
+      return {
+        text: tp('abonnements.key_found_failed', { ...values, reason: tp(`abonnements.key_found_${request.failure || 'connector_failed'}`) }),
+        underWay: false,
+      };
+    default:
+      return null;
+  }
+}
+
 export function keySectionId(c: AccessAccount & {id: number}, lang: string): string {
-  return [c.id, c.credential_custody, c.credential_state, c.credential_updated_at, entrustStops(c).join(','), entrustMachines(c).join(','), lang].join('|');
+  return [c.id, c.credential_custody, c.credential_state, c.credential_updated_at, entrustStops(c).join(','), entrustMachines(c).join(','),
+    c.key_entrustment?.state, c.key_entrustment?.failure, c.key_entrustment?.machine, lang].join('|');
 }

@@ -1,4 +1,5 @@
 import { api, clear, errorBox, h } from '../core/core.ts';
+import { toolDisplayName } from '../core/tools.ts';
 import { formatShortDayTime } from '../core/formats-pure.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { keyEntrustmentAwaitsAnswer, keyEntrustmentLines, keyEntrustmentsSignature } from './for-you-key-entrustment-pure.ts';
@@ -29,7 +30,7 @@ function keyEntrustmentCard(card: KeyEntrustmentCard, reload: () => void): HTMLE
       h('h3', { class: 'se-session', text: card.label }),
       h('span', { class: 'se-role', text: card.provider })),
     card.requester ? h('p', { class: 'se-who', text: tp('ke.from', { who: card.requester }) }) : null,
-    keyEntrustmentLines(card).map((line) => h('p', { class: 'se-status', text: tp(line.key, line.values) })),
+    keyEntrustmentLines({ ...card, stops_tools: (card.stops_tools || []).map(toolDisplayName) }).map((line) => h('p', { class: 'se-status', text: tp(line.key, line.values) })),
     card.thread_id ? h('p', { class: 'se-thread' },
       h('a', { class: 'link', href: `/threads/${card.thread_id}`, text: tp('ke.thread', { id: String(card.thread_id) }) })) : null,
     h('p', { class: 'se-activity', text: pending
