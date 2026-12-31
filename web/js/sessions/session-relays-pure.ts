@@ -20,8 +20,6 @@ export function formerCodes(session: OverviewSession): string[] {
   return [...new Set(session.handoff_codes || [])].filter((code) => code !== session.code);
 }
 
-const isOpen = (session: OverviewSession) => !session.ended_at && session.state !== 'ended';
-
 export const refKey = (number: number | null | undefined, code: string): string => number ? `#${number}` : code;
 
 export const lineKey = (line: { session_id?: number | null, code: string }): string => refKey(line.session_id, line.code);
