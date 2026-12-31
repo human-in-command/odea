@@ -2,6 +2,7 @@
 import { $, $$, clear, h } from '../core/core.ts';
 import { ptDone, ptState } from '../for-you/for-you-shared.ts';
 import { ptQuestion } from '../for-you/for-you-questions.ts';
+import { announceQuestionLeft, typedIn } from '../messages/question-hold.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { bubbleLabel, questionBubbles } from './question-bubble-pure.ts';
 import { threadQuestionsPlan } from './thread-questions-pure.ts';
@@ -23,11 +24,14 @@ function setQuestionsThread(f: TrackedThread) {
   const plan = threadQuestionsPlan<Question>({
     threadId: f.id, done: ptDone,
     questions: (data && (data.all_questions || data.questions)) || [],
-    zones: [...zones].map(([rid, zone]) => ({ rid, sending: zone.classList.contains('envoi'), focused: zone.contains(document.activeElement) })),
+    zones: [...zones].map(([rid, zone]) => ({ rid, sending: zone.classList.contains('envoi'), focused: zone.contains(document.activeElement), typed: typedIn(zone) })),
     waiting: [...marked.keys()], requests: [...asked.keys()],
   });
   for (const rid of plan.calm) (marked.get(rid) || zones.get(rid)?.closest('.msg'))?.classList.remove('attend');
-  for (const rid of plan.drop) zones.get(rid)?.remove();
+  for (const rid of plan.drop) {
+    zones.get(rid)?.remove();
+    announceQuestionLeft(rid);
+  }
   for (const q of plan.add) {
     const card = (asked.get(q.request_id) as HTMLElement);
     card.classList.add('attend');

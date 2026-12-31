@@ -189,3 +189,18 @@ test('the thread view drops marks of questions no longer open, but not a card be
     assert.ok(open.querySelector('.pt-q-thread'));
   } finally { await restore(); }
 });
+
+test('under the veil no relaunch chip stays, and the typed answer does', async () => {
+  const env = setup();
+  const { ptState, ptQuestion } = await modules();
+  ptState.callbacks.forgetCard = () => {};
+  const zone = ptQuestion(question, { inThread: true, rows: '2' });
+  zone.querySelector('.pt-text').value = 'long answer';
+  assert.equal(zone.querySelectorAll('.pt-relance').length, 2);
+  fakeServer({ 'POST /api/v3/ui/answer': [409, { error: 'already_resolved' }] });
+  press(zone.querySelector('.pt-reply .btn'));
+  await settle();
+  assert.equal(zone.querySelectorAll('.pt-relance').length, 0);
+  assert.equal(zone.querySelector('.pt-text').value, 'long answer');
+  await env.restore();
+});

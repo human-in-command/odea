@@ -1,4 +1,4 @@
-export type QuestionZone = { rid: number, sending: boolean, focused: boolean };
+export type QuestionZone = { rid: number, sending: boolean, focused: boolean, typed: boolean };
 
 export type ThreadQuestionsSeen<Q> = {
   threadId: number, questions: Q[], done: { has: (rid: number) => boolean },
@@ -14,7 +14,7 @@ export function threadQuestionsPlan<Q extends { thread_id?: number | null, reque
   const calm = new Set([...gone.map((zone) => zone.rid), ...seen.waiting.filter((rid) => !listed.has(rid) && !sending.has(rid))]);
   return {
     calm: [...calm],
-    drop: gone.filter((zone) => !zone.focused).map((zone) => zone.rid),
+    drop: gone.filter((zone) => !zone.focused && !(zone.typed && !seen.done.has(zone.rid))).map((zone) => zone.rid),
     add: open.filter((q) => seen.requests.includes(q.request_id) && !held.has(q.request_id)),
   };
 }
