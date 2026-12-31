@@ -116,7 +116,7 @@
   #view-sessions .sb-tools .sb-ended { order: 4; flex: 1 1 0; min-height: 44px; margin: 0; padding: 0 4px; }
   #view-sessions .sb-tools .sb-more { order: 5; flex: none; min-width: 44px; min-height: 44px; margin: 0; }
   #view-sessions .sb-states { display: block; }
-  #view-sessions .sb-states .fb-seg { flex-wrap: nowrap; overflow-x: auto; margin: 0; }
+  #view-sessions .sb-states .fb-seg { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; margin: 0; }
   #view-sessions .sb-states .fb-chip { flex: 1 0 auto; justify-content: center; gap: 5px; min-height: 34px; padding: 0 7px; font-size: 12.5px; white-space: nowrap; }
   #view-sessions .sb-main { display: block; }
   #view-sessions .sb-row.sb-head, #view-sessions .sb-cell:empty { display: none; }
