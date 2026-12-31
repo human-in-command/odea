@@ -40,6 +40,7 @@ export type SystemView = {
   yields?: boolean;
   asks: boolean;
   item: any;
+  permission?: import('./for-you-system-pure.ts').Permission;
   at: string;
   until?: string;
   who: string;

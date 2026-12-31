@@ -109,7 +109,7 @@ function detailsNode(view: SystemView) {
 }
 
 function systemCard(view: SystemView, hooks: SystemHooks) {
-  const permission = view.kind === 'permission' ? (view.item as Parameters<typeof permissionParts>[0]) : null;
+  const permission = view.permission ?? null;
   const parts = permission && !view.seen ? permissionParts(permission, hooks)
     : view.kind === 'disconnection' ? { ...seenParts(view, hooks), side: reconnectZone(view.item, () => { hooks.onSent(); hooks.onRefresh(); }) }
       : view.choices.length ? choiceParts(view, hooks) : seenParts(view, hooks);
@@ -248,7 +248,7 @@ export function systemPane(list: PaneHooks) {
       }
       const age = $('.pt-cage', card);
       if (age && view.at) age.textContent = ago(view.at);
-      if (view.kind === 'permission') timeLeft(card, (view.item as Parameters<typeof timeLeft>[1]));
+      if (view.permission) timeLeft(card, view.permission);
       if (over?.key === wanted) markOver(card, view);
       return true;
     },

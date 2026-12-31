@@ -28,7 +28,7 @@ export function permissionView(p: Permission, names: Names): SystemView {
     : tp('sys.perm_line_plain', { who });
   const what = p.description && p.description !== p.command ? p.description : '';
   return makeView('permission', p.id, p, {
-    urgent: true, asks: answerable(p), at: p.since || '', who, project: p.project_name || p.repo || '', title,
+    urgent: true, permission: p, asks: answerable(p), at: p.since || '', who, project: p.project_name || p.repo || '', title,
     lines: [line, what, request ? '' : p.instruction || ''].filter(Boolean),
     seen: request ? null : { path: `/api/v3/ui/actions/${p.id}/close`, body: { state: 'cancelled' } },
   });
