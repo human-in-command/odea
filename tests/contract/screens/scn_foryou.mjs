@@ -14,10 +14,17 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
     timed: `Short window: publish the hotfix tonight? (${variant.name})`,
     urgent: `Short window: roll back the last build? (${variant.name})`,
   };
-  const ask = (role, timing = {}) => call('POST', `/api/v3/threads/${data[role].thread}/messages`, {
-    content: questions[role],
-    request: { recipients: ['admin@odea'], question: true, confirm: true, options: [{ label: 'Yes' }, { label: 'No' }], ...timing },
-  }, data[role].headers);
+  const threads = new Set();
+  const ask = async (role, timing = {}) => {
+    const { headers } = data[role];
+    const thread = await call('POST', '/api/v3/threads', {
+      subject: `Demo ${role} (${variant.name})`, goal: 'Try For you', participants: ['admin@odea'],
+    }, headers);
+    threads.add(thread.id);
+    await call('POST', `/api/v3/threads/${thread.id}/messages`, { content: questions[role], request: {
+      recipients: ['admin@odea'], question: true, confirm: true, options: [{ label: 'Yes' }, { label: 'No' }],
+      ...timing } }, headers);
+  };
   const topShows = (text, timeout = 20000) => page.waitForFunction(([selector, wanted]) =>
     document.querySelector(selector)?.textContent.includes(wanted), [TOP, text], { timeout });
   const level = (name) => page.locator(`${RIBBON} .level-${name}`);
@@ -83,9 +90,8 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
   }
 
   await step('clear the questions of this variant', async () => {
-    const mine = new Set(Object.values(data).map((entry) => entry.thread));
     const pending = await call('GET', '/api/v3/ui/for-you', null, owner);
-    const ids = new Set(collect(pending, (node) => node.request_id && mine.has(node.thread_id))
+    const ids = new Set(collect(pending, (node) => node.request_id && threads.has(node.thread_id))
       .map((node) => node.request_id));
     for (const id of ids) {
       await call('POST', '/api/v3/ui/answer', { request_id: id, options: [0] }, owner)
