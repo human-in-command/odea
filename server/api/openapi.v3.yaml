@@ -2286,6 +2286,12 @@ paths:
         - clients
       security:
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandUsageBody'
       responses:
         '200':
           description: Successful response
@@ -2468,6 +2474,12 @@ paths:
           SessionHeader: []
         - InterfaceCookie: []
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFeedbackRequest'
       responses:
         '201':
           description: Successful response
@@ -12492,6 +12504,12 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectSpacesBody'
       responses:
         '200':
           description: Successful response
@@ -12520,6 +12538,12 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectStatusBody'
       responses:
         '200':
           description: Successful response
@@ -13692,6 +13716,12 @@ paths:
       tags:
         - interface
       security: *id005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpaceLabelBody'
       responses:
         '201':
           description: Successful response
@@ -13743,6 +13773,12 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpaceLabelBody'
       responses:
         '200':
           description: Successful response
@@ -23610,6 +23646,90 @@ components:
           title: Credential Fingerprint
       type: object
       title: TurnSuccessIn
+    CommandUsageBody:
+      properties:
+        totals:
+          items:
+            $ref: '#/components/schemas/CommandUsagePayload'
+          type: array
+          title: Totals
+      additionalProperties: false
+      type: object
+      title: CommandUsageBody
+    CommandUsagePayload:
+      properties:
+        session_id:
+          type: integer
+          title: Session Id
+        command:
+          type: string
+          title: Command
+        outcome:
+          type: string
+          title: Outcome
+        error:
+          type: string
+          title: Error
+        le_ms:
+          type: integer
+          title: Le Ms
+        uses:
+          type: integer
+          title: Uses
+      additionalProperties: false
+      type: object
+      title: CommandUsagePayload
+    CreateFeedbackRequest:
+      properties:
+        category:
+          type: string
+          title: Category
+        title:
+          type: string
+          title: Title
+        detail:
+          type: string
+          title: Detail
+        command:
+          type: string
+          title: Command
+        thread_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Thread Id
+      additionalProperties: false
+      type: object
+      title: CreateFeedbackRequest
+    ProjectSpacesBody:
+      properties:
+        spaces:
+          items:
+            type: string
+          type: array
+          title: Spaces
+        all_spaces:
+          type: boolean
+          title: All Spaces
+      additionalProperties: false
+      type: object
+      title: ProjectSpacesBody
+    ProjectStatusBody:
+      properties:
+        status:
+          type: string
+          title: Status
+      additionalProperties: false
+      type: object
+      title: ProjectStatusBody
+    SpaceLabelBody:
+      properties:
+        label:
+          type: string
+          title: Label
+      additionalProperties: false
+      type: object
+      title: SpaceLabelBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object

@@ -7,7 +7,6 @@ PATCH /api/v3/threads/{thread_id}/decks/{document_id} | * | hidden
 PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | access_mode | hidden
 PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | readonly | hidden
 PATCH /api/v3/threads/{thread_id}/goal | goal | hidden
-PATCH /api/v3/ui/spaces/{key} | label | hidden
 PATCH /api/v3/ui/threads/{thread_id} | subject | hidden
 PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id} | attachment | hidden
 PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id} | beside | hidden
@@ -37,13 +36,7 @@ POST /api/v3/connector/out-of-credit | resets_at | hidden
 POST /api/v3/connector/out-of-credit | tool | hidden
 POST /api/v3/connector/rotation | force | hidden
 POST /api/v3/connector/turn-failures | kind | hidden
-POST /api/v3/connector/usage | totals | hidden
 POST /api/v3/connector/wait | timeout_s | hidden
-POST /api/v3/feedback | category | hidden
-POST /api/v3/feedback | command | hidden
-POST /api/v3/feedback | detail | hidden
-POST /api/v3/feedback | thread_id | hidden
-POST /api/v3/feedback | title | hidden
 POST /api/v3/projects | all_spaces | hidden
 POST /api/v3/projects | spaces | hidden
 POST /api/v3/services | description | hidden
@@ -271,7 +264,6 @@ POST /api/v3/ui/sessions/{session_id}/handoffs | handoff_note | hidden
 POST /api/v3/ui/sessions/{session_id}/handoffs | level | hidden
 POST /api/v3/ui/sessions/{session_id}/handoffs | reason | hidden
 POST /api/v3/ui/sessions/{session_id}/handoffs | trigger_kind | hidden
-POST /api/v3/ui/spaces | label | hidden
 POST /api/v3/ui/threads | doc_ids | hidden
 POST /api/v3/ui/threads | doc_readonly | hidden
 POST /api/v3/ui/threads | human_quote | hidden
@@ -373,7 +365,4 @@ PUT /api/v3/connector/sessions/metrics | sessions[].missing_kinds | hidden
 PUT /api/v3/connector/tool-accounts | tool_accounts[].billing_tier | hidden
 PUT /api/v3/connector/tool-accounts | tool_accounts[].quotas[].starts_at | hidden
 PUT /api/v3/connector/tool-accounts | tool_accounts[].quotas[].window_name | hidden
-PUT /api/v3/ui/projects/{repo_id}/spaces | all_spaces | hidden
-PUT /api/v3/ui/projects/{repo_id}/spaces | spaces | hidden
-PUT /api/v3/ui/projects/{repo_id}/status | status | hidden
 PUT /api/v3/ui/threads/{thread_id}/goal | goal | hidden
