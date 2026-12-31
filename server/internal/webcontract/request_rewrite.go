@@ -21,8 +21,6 @@ type requestScope struct {
 	// restated routes decode into a map and re-encode it into the type named,
 	// which refuses what it does not hold: a test of the handler package checks it.
 	restated map[string]string
-	// silent lists, per route, the forms the handler reads and the document
-	// leaves out, as silenceBody reads them. Each one is a gap.
 	silent map[string]string
 }
 

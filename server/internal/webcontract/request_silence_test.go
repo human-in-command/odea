@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// namedBody is a decoded struct type with the name and the field given, as a
-// handler declares it.
 func namedBody(name, field string) types.Type {
 	obj := types.NewTypeName(0, nil, name, nil)
 	pkg := types.NewPackage("odea/server/internal/adapters/httpapi", "httpapi")

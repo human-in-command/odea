@@ -65,8 +65,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen":    "emptyBody",
 		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve":   "emptyBody",
 	},
-	// silent: the forms a handler reads and the document leaves out, as
-	// silenceBody names them. Read, never sent: each one is a gap.
 	silent: map[string]string{
 		"POST /api/v3/connector/incidents":                "keep=incidentPayload",
 		"POST /api/v3/ui/threads/{thread_id}/attachments": "multipart,json",
