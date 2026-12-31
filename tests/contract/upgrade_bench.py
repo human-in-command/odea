@@ -465,24 +465,38 @@ def main():
     check("message to its code", answers(relayed, "f-second", second["sid"]) if second else None, bool(second))
 
     ctx["phase"] = "G. return to 1.4 by the backup"
+    highest = int(sql("SELECT max(id) FROM sessions"))
     restored = check("deploy/restore.sh --force", lambda: (
         sh("deploy/restore.sh", "--force", str(archive)), ready(), f"running {running_version()}")[2])
     check("image and connector served are 1.4", lambda: start_check(), bool(restored))
+    def old_cookie():
+        status, _ = call("GET", "/api/v3/ui/threads", ok=False)
+        assert status == 401, f"a sign-in made after the backup answers {status}"
+        return "a browser signed in after the backup is signed out"
+    check("sign-in made after the backup", old_cookie, bool(restored))
+    check("sign-in with the same code", lambda: call("POST", "/api/v3/ui/login",
+          {"login": "admin", "code": ADMIN["personal_code"]}, anonymous=True) and "ok", bool(restored))
     check("data identical to the backup", compare(data, before), bool(restored))
     def lost():
         status, _ = call("GET", f"/api/v3/ui/threads/{written}", ok=False)
         assert status == 404, f"the thread written after the backup answers {status}"
         return "the thread written after the backup is gone"
     check("what was written after the backup is gone", lost, bool(restored))
-    check("sign-in with the same code", lambda: call("POST", "/api/v3/ui/login",
-          {"login": "admin", "code": ADMIN["personal_code"]}, anonymous=True) and "ok", bool(restored))
     for marker in (STATE / "done").glob("handoff-*"):
         marker.unlink()
     down = check("connector goes back to 1.4 by itself", lambda: auto_update(OLD_VERSION), bool(restored))
-    check("session launched before the backup answers", answers(kept, "g-kept") if down else None, bool(down))
-    check("message to the code replaced before the backup", answers(source, "g-old", successor["sid"]) if down else None, bool(down))
+    check("session launched before the backup, replaced after it, answers", answers(kept, "g-kept") if down else None, bool(down))
+    check("session launched before the backup and untouched since answers (through the code it replaced)", answers(source, "g-old", successor["sid"]) if down else None, bool(down))
     last = check("new launch (ids are reused after a restore)", lambda: launch("e2e-g"), bool(down))
     check("new session answers", answers(last, "g-new") if last else None, bool(last))
+    def past():
+        count = 1
+        while declare() < highest:
+            count += 1
+        return f"{count} sessions declared, past session {highest}"
+    passed = check("use up the session numbers given after the backup", past, bool(down))
+    later = check("launch once past those numbers", lambda: launch("e2e-h"), bool(passed))
+    check("that session answers", answers(later, "h-new") if later else None, bool(later))
     server_log("after the restore")
 
 
