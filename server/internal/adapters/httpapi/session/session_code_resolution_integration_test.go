@@ -80,22 +80,23 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	contentSvc := testhttp.NewTestContentService(tx, postgres.NewContentRepo(pool), nil, clk, domain.SecretKeyRing{})
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     eph,
-		Version:       "test-codes",
-		Clock:         clk,
-		Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Messaging:     msgSvc,
-		Content:       contentSvc,
-		Orchestration: orchSvc,
-		EventBus:      bus,
+		Ephemeral:  eph,
+		Version:    "test-codes",
+		Clock:      clk,
+		Logger:     slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Messaging:  msgSvc,
+		Content:    contentSvc,
+		Launches:   orchSvc,
+		EventBus:   bus,
 	})
 	srv := httptest.NewServer(handler)
 	t.Cleanup(func() {

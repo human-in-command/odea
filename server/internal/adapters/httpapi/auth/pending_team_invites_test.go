@@ -93,6 +93,7 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessionRepo, messagingSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	handoffSvc.SetEphemeralStore(ephemeral)
 	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessionRepo, messagingSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(ephemeral)
@@ -112,7 +113,7 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 		Sessions:      sessionSvc,
 		Messaging:     messagingSvc,
 		Content:       contentSvc,
-		Orchestration: orchSvc,
+		Launches:      orchSvc,
 		Handoffs:      handoffSvc,
 		Runtime:       runtimeSvc,
 		Projects:      projectsSvc,

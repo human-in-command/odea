@@ -122,10 +122,10 @@ func AnswerInputFor(base SessionLiveStateInput, subscription domain.DeliverySess
 // LoadAnswerReadings reads, for a whole screen at once, the subscription each
 // session draws on: one grouped read, never one query per session (#895).
 func (rd *ReadModel) LoadAnswerReadings(ctx context.Context, sessionIDs []int64) map[int64]domain.DeliverySessionState {
-	if rd.Orchestration == nil || len(sessionIDs) == 0 {
+	if rd.ToolAccounts == nil || len(sessionIDs) == 0 {
 		return nil
 	}
-	states, err := rd.Orchestration.GetDeliverySessionStates(ctx, sessionIDs)
+	states, err := rd.ToolAccounts.GetDeliverySessionStates(ctx, sessionIDs)
 	if err != nil {
 		return nil
 	}
@@ -326,10 +326,10 @@ func SessionWorkState(now time.Time, endedAt *time.Time, pres *ports.SessionPres
 }
 
 func (rd *ReadModel) LoadUserLevelOverridesByOwners(ctx context.Context, ownerUserIDs []int64) map[int64][]domain.UserLevelOverride {
-	if rd.Orchestration == nil || len(ownerUserIDs) == 0 {
+	if rd.ToolAccounts == nil || len(ownerUserIDs) == 0 {
 		return nil
 	}
-	out, err := rd.Orchestration.ListUserLevelOverridesByOwners(ctx, ownerUserIDs)
+	out, err := rd.ToolAccounts.ListUserLevelOverridesByOwners(ctx, ownerUserIDs)
 	if err != nil {
 		return nil
 	}
@@ -337,10 +337,10 @@ func (rd *ReadModel) LoadUserLevelOverridesByOwners(ctx context.Context, ownerUs
 }
 
 func (rd *ReadModel) LoadUserLevelModelChoicesByOwners(ctx context.Context, ownerUserIDs []int64) map[int64][]domain.LevelModelChoice {
-	if rd.Orchestration == nil || len(ownerUserIDs) == 0 {
+	if rd.ToolAccounts == nil || len(ownerUserIDs) == 0 {
 		return nil
 	}
-	out, err := rd.Orchestration.ListUserLevelModelChoicesByOwners(ctx, ownerUserIDs)
+	out, err := rd.ToolAccounts.ListUserLevelModelChoicesByOwners(ctx, ownerUserIDs)
 	if err != nil {
 		return nil
 	}

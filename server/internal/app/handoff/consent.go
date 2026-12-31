@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 )
 
@@ -27,11 +27,11 @@ func (s *Service) handoffConsentRefusal(ctx context.Context, actorKind domain.Ac
 	if err != nil {
 		return nil, domain.ReadFailed(fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, err))
 	}
-	declared, available, _ := orchestrationapp.FilterAvailableInstallations(installations, choices)
-	if orchestrationapp.MatchInstalledTool(tool, domain.NormalizeToolAlias(tool), available) != nil {
+	declared, available, _ := toolaccountsapp.FilterAvailableInstallations(installations, choices)
+	if toolaccountsapp.MatchInstalledTool(tool, domain.NormalizeToolAlias(tool), available) != nil {
 		return nil, nil
 	}
-	if inst := orchestrationapp.ConsentBlockedInstallation(tool, declared, choices); inst != nil {
+	if inst := toolaccountsapp.ConsentBlockedInstallation(tool, declared, choices); inst != nil {
 		return domain.ConsentRequiredRefusal(actorKind, sess.MachineName, inst.Tool), nil
 	}
 	return nil, nil

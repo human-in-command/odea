@@ -143,6 +143,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	handoffSvc.SetEphemeralStore(ephemeral)
 	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(ephemeral)
@@ -215,21 +216,22 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	var logBuf bytes.Buffer
 	rt := &Router{
 		deps: Dependencies{
-			DBReady:       true,
-			Messaging:     msgSvc,
-			Content:       contentSvc,
-			Orchestration: orchSvc,
-			Handoffs:      handoffSvc,
-			Ephemeral:     ephemeral,
-			EventBus:      bus,
-			Clock:         clk,
-			Logger:        slog.New(slog.NewTextHandler(&logBuf, nil)),
+			DBReady:   true,
+			Messaging: msgSvc,
+			Content:   contentSvc,
+			Launches:  orchSvc,
+			Handoffs:  handoffSvc,
+			Ephemeral: ephemeral,
+			EventBus:  bus,
+			Clock:     clk,
+			Logger:    slog.New(slog.NewTextHandler(&logBuf, nil)),
 		},
 		mux: http.NewServeMux(),
 	}
 	rt.registerMessagingRoutes()
 	rt.registerTestContentRoutes()
-	rt.registerTestOrchestrationRoutes()
+	rt.registerLaunchRoutes()
+	rt.registerToolAccountRoutes()
 	t.Cleanup(func() {
 		if t.Failed() && logBuf.Len() > 0 {
 			t.Logf("server logs:\n%s", logBuf.String())

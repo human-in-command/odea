@@ -1414,7 +1414,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationConnectorChoicesResponseJSON'
+                $ref: '#/components/schemas/ToolaccountsConnectorChoicesResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1573,7 +1573,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationConnectorQuotasResponseJSON'
+                $ref: '#/components/schemas/ToolaccountsConnectorQuotasResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2158,7 +2158,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationPutToolConnectionsResponseJSON'
+                $ref: '#/components/schemas/ToolaccountsPutToolConnectionsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11245,7 +11245,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationModelSelectionViewJSON'
+                $ref: '#/components/schemas/ToolaccountsModelSelectionViewJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11323,7 +11323,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationModelSelectionViewJSON'
+                $ref: '#/components/schemas/ToolaccountsModelSelectionViewJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11366,7 +11366,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationLevelsPanelJSON'
+                $ref: '#/components/schemas/ToolaccountsLevelsPanelJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -17726,7 +17726,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationListUIToolAccountsResponseJSON'
+                $ref: '#/components/schemas/ToolaccountsListUIToolAccountsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -44885,1118 +44885,6 @@ components:
           type:
             - string
             - 'null'
-    OrchestrationConnectorChoicesResponseJSON:
-      type: object
-      required:
-        - ok
-        - repositories
-        - roots
-        - tool_accounts
-        - tools
-        - trusted_roots
-        - version
-      properties:
-        ok:
-          type: boolean
-        repositories:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        roots:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        tool_accounts:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        tools:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        trusted_roots:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        version:
-          type: string
-    OrchestrationConnectorQuotasResponseJSON:
-      type: object
-      required:
-        - items
-        - quotas
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3QuotaWindow'
-        quotas:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3QuotaWindow'
-    OrchestrationLevelsPanelAccountJSON:
-      type: object
-      required:
-        - billing_tier
-        - filling
-        - history
-        - id
-        - label
-        - order
-        - pace
-        - provider
-        - resets_at
-        - retry_at
-        - retry_attempt
-        - retry_reason
-        - state
-        - trend_24h
-        - used
-      properties:
-        billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        filling:
-          description: How full its fullest window is, 0 to 100; null without a reading.
-          type:
-            - number
-            - 'null'
-        history:
-          description: Filling over the last 7 days, oldest first; null where nothing was measured.
-          type:
-            - array
-            - 'null'
-          items:
-            type:
-              - number
-              - 'null'
-        id:
-          description: The subscription's tool account ID.
-          type: integer
-        label:
-          type: string
-        order:
-          type:
-            - integer
-            - 'null'
-        pace:
-          description: Credit left to spend relative to time left before reset on its longest window (1 = on pace, >1 = room to spend, <1 = going too fast); null without a reading.
-          type:
-            - number
-            - 'null'
-        provider:
-          type: string
-        resets_at:
-          type:
-            - string
-            - 'null'
-        retry_at:
-          type:
-            - string
-            - 'null'
-        retry_attempt:
-          type: integer
-        retry_reason:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - active
-            - manual_only
-            - suspended
-        trend_24h:
-          type:
-            - number
-            - 'null'
-        used:
-          type:
-            - number
-            - 'null'
-    OrchestrationLevelsPanelCandidateJSON:
-      type: object
-      required:
-        - billing_tier
-        - effort
-        - eligible
-        - filling
-        - model
-        - overridden
-        - pace
-        - provider
-        - quota_key
-        - reason
-        - retry_at
-        - retry_attempt
-        - retry_reason
-        - saturated
-        - selected
-        - sublimit
-        - tool
-      properties:
-        account_id:
-          type: integer
-        billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        effort:
-          type: string
-        eligible:
-          type: boolean
-        filling:
-          type:
-            - number
-            - 'null'
-        model:
-          type: string
-        overridden:
-          type: boolean
-        pace:
-          type:
-            - number
-            - 'null'
-        provider:
-          type: string
-        quota_key:
-          type: string
-        reason:
-          type: string
-        retry_at:
-          type:
-            - string
-            - 'null'
-        retry_attempt:
-          type: integer
-        retry_reason:
-          type:
-            - string
-            - 'null'
-        saturated:
-          type: boolean
-        selected:
-          type: boolean
-        sublimit:
-          type: string
-        tool:
-          type: string
-    OrchestrationLevelsPanelChoiceJSON:
-      type: object
-      required:
-        - effort
-        - model
-        - provider
-        - quota_key
-        - rank
-        - tool
-      properties:
-        account_id:
-          type: integer
-        effort:
-          type: string
-        model:
-          type: string
-        provider:
-          type: string
-        quota_key:
-          type: string
-        rank:
-          type: integer
-        tool:
-          type: string
-    OrchestrationLevelsPanelHandoffJSON:
-      type: object
-      required:
-        - at
-        - from
-        - id
-        - name
-        - session_id
-        - thread_id
-        - to
-        - trigger
-      properties:
-        at:
-          type: string
-        from:
-          $ref: '#/components/schemas/OrchestrationLevelsPanelModelEffortJSON'
-        id:
-          type: integer
-        name:
-          type: string
-        session_id:
-          type:
-            - integer
-            - 'null'
-        thread_id:
-          type:
-            - integer
-            - 'null'
-        to:
-          $ref: '#/components/schemas/OrchestrationLevelsPanelModelEffortJSON'
-        trigger:
-          type: string
-          enum:
-            - auto
-            - hibernate
-            - manual
-    OrchestrationLevelsPanelJSON:
-      type: object
-      required:
-        - accounts
-        - choices
-        - evaluated_at
-        - handoffs
-        - launches
-        - level_slots
-        - levels
-        - models
-        - newer_models
-        - next_launch
-        - sessions
-      properties:
-        accounts:
-          description: The subscriptions, in the order they are picked.
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationLevelsPanelAccountJSON'
-        choices:
-          description: Choices are the owner's stored per-level model choices (#838).
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationModelSelectionChoiceItemJSON'
-        evaluated_at:
-          type: string
-        handoffs:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationLevelsPanelHandoffJSON'
-        launches:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationLevelsPanelLaunchJSON'
-        level_slots:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationLevelsPanelSlotJSON'
-        levels:
-          description: The cognitive levels, ascending, as a launch would be arbitrated now.
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationLevelsPanelLevelJSON'
-        models:
-          description: The models the machines offer, with the level each serves.
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationLevelsPanelModelJSON'
-        newer_models:
-          description: Declared models newer than the one a level uses, not turned down.
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationLevelsPanelNewerModelJSON'
-        next_launch:
-          description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project (or to a project of project_marks, when given); null when nothing can be started.
-          anyOf:
-            - $ref: '#/components/schemas/OrchestrationLevelsPanelNextLaunchJSON'
-            - type: 'null'
-        sessions:
-          description: The open sessions, with the level of the model each runs.
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationLevelsPanelSessionJSON'
-        unread:
-          description: Unread names the parts that could not be read. The list of codes can grow.
-          type: array
-          items:
-            type: string
-            enum:
-              - account_aliases
-              - account_choices
-              - account_usage
-              - agent_identities
-              - auto_handoff_count
-              - awaiting_human
-              - confirmed_roots
-              - cycle_volumes
-              - ended_sessions
-              - handoffs
-              - human_wakeup
-              - ignored_repositories
-              - installations
-              - last_messages
-              - launch_threads
-              - machine_choices
-              - machine_load
-              - machine_tokens
-              - measured_since
-              - merge_targets
-              - message_counts
-              - open_sessions
-              - project_index
-              - quota_history
-              - quotas
-              - repo_colors
-              - scheduled_wakeups
-              - session_actions
-              - session_activity
-              - session_launches
-              - session_lineage
-              - session_projects
-              - session_threads
-              - subscriptions
-              - successor_presence
-              - takeovers
-              - thread_links
-              - thread_projects
-              - thread_sheet
-              - thread_subjects
-              - token_activity
-              - tool_accounts
-    OrchestrationLevelsPanelLaunchJSON:
-      type: object
-      required:
-        - at
-        - effort
-        - fallback
-        - id
-        - level
-        - model
-        - name
-        - requested_level
-        - session_id
-        - thread_id
-      properties:
-        at:
-          type: string
-        effort:
-          type: string
-        fallback:
-          type: boolean
-        id:
-          type: integer
-        level:
-          description: Empty when a model was imposed.
-          type: string
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-        model:
-          type: string
-        name:
-          type: string
-        requested_level:
-          description: Cognitive level explicitly requested when this session was spawned.
-          type: string
-        session_id:
-          type:
-            - integer
-            - 'null'
-        thread_id:
-          type:
-            - integer
-            - 'null'
-    OrchestrationLevelsPanelLevelJSON:
-      type: object
-      required:
-        - candidates
-        - chosen
-        - rank
-        - reason
-        - slug
-      properties:
-        candidates:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationLevelsPanelCandidateJSON'
-        chosen:
-          anyOf:
-            - $ref: '#/components/schemas/OrchestrationLevelsPanelChoiceJSON'
-            - type: 'null'
-        rank:
-          type: integer
-        reason:
-          description: best_quota, fallback, saturated_best_quota, or empty when nothing can serve the level.
-          type: string
-        slug:
-          type: string
-    OrchestrationLevelsPanelModelEffortJSON:
-      type: object
-      required:
-        - effort
-        - model
-      properties:
-        effort:
-          type: string
-        model:
-          type: string
-    OrchestrationLevelsPanelModelJSON:
-      type: object
-      required:
-        - current
-        - default_rank
-        - effort
-        - model
-        - provider
-        - quota_key
-        - rank
-        - serves_ranks
-        - tool
-        - up_to_rank
-      properties:
-        current:
-          description: At its level, the one its subscription gives now.
-          type: boolean
-        default_rank:
-          description: The level the grid gives it; 0 when it gives none.
-          type: integer
-        effort:
-          type: string
-        model:
-          description: The identifier of PUT /ui/model-selection/levels.
-          type: string
-        provider:
-          type: string
-        quota_key:
-          type: string
-        rank:
-          description: '0: it only runs when named.'
-          type: integer
-        serves_ranks:
-          description: The levels the model serves under the owner's per-level choices (#838).
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        tool:
-          type: string
-        up_to_rank:
-          description: The inclusive highest level served by an up_to range; 0 when there is none.
-          type: integer
-    OrchestrationLevelsPanelNewerModelJSON:
-      type: object
-      required:
-        - choice_id
-        - context_window
-        - machines
-        - machines_total
-        - model
-        - price_input_per_m
-        - price_output_per_m
-        - provider
-        - quota_key
-        - rank
-        - tool
-        - used
-      properties:
-        choice_id:
-          description: The model_id to send to PUT /ui/model-selection/levels to use it.
-          type: string
-        context_window:
-          type:
-            - integer
-            - 'null'
-        machines:
-          description: Machines declaring the newer model, out of those declaring it or the used one.
-          type: integer
-        machines_total:
-          type: integer
-        model:
-          description: The newer model, and the one the level uses.
-          type: string
-        price_input_per_m:
-          description: All three are null unless the catalog gives a price and a context window for this model.
-          type:
-            - number
-            - 'null'
-        price_output_per_m:
-          type:
-            - number
-            - 'null'
-        provider:
-          type: string
-        quota_key:
-          description: The independent quota of the newer model; "" when its provider has a single one (#2740).
-          type: string
-        rank:
-          type: integer
-        tool:
-          type: string
-        used:
-          type: string
-    OrchestrationLevelsPanelNextLaunchJSON:
-      type: object
-      required:
-        - level
-        - provider
-        - quota_key
-      properties:
-        account_id:
-          type: integer
-        level:
-          type: string
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-        provider:
-          type: string
-        quota_key:
-          type: string
-    OrchestrationLevelsPanelSessionJSON:
-      type: object
-      required:
-        - code
-        - effort
-        - id
-        - level
-        - model
-        - name
-        - requested_level
-      properties:
-        code:
-          type: string
-        effort:
-          type: string
-        id:
-          type: integer
-        level:
-          type:
-            - string
-            - 'null'
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-            - null
-        model:
-          type: string
-        name:
-          type: string
-        requested_level:
-          description: Cognitive level explicitly requested when this session was spawned.
-          type:
-            - string
-            - 'null'
-    OrchestrationLevelsPanelSlotJSON:
-      type: object
-      required:
-        - account_id
-        - effort
-        - model
-        - quota_key
-        - rank
-        - source
-        - tool
-      properties:
-        account_id:
-          type: integer
-        effort:
-          type:
-            - string
-            - 'null'
-        model:
-          type:
-            - string
-            - 'null'
-        quota_key:
-          type: string
-        rank:
-          type: integer
-        source:
-          type: string
-          enum:
-            - choice
-            - default
-            - none
-        tool:
-          type:
-            - string
-            - 'null'
-    OrchestrationListUIToolAccountsResponseJSON:
-      type: object
-      required:
-        - items
-        - tool_accounts
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationToolAccountViewJSON'
-        tool_accounts:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationToolAccountViewJSON'
-    OrchestrationModelSelectionCandidateJSON:
-      type: object
-      required:
-        - default_rank
-        - eligible
-        - filling
-        - model_id
-        - overridden
-        - provider
-        - rank
-        - reason
-        - saturated
-        - selected
-        - serves_ranks
-        - tool
-      properties:
-        account_id:
-          type: integer
-        default_rank:
-          type: integer
-        eligible:
-          type: boolean
-        filling:
-          type:
-            - number
-            - 'null'
-        model_id:
-          type: string
-        overridden:
-          type: boolean
-        provider:
-          type: string
-        rank:
-          type: integer
-        reason:
-          type: string
-        saturated:
-          type: boolean
-        selected:
-          type: boolean
-        serves_ranks:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        tool:
-          type: string
-    OrchestrationModelSelectionChoiceItemJSON:
-      description: 'modelSelectionChoiceItemJSON: a stored choice (#838); ModelID "" is "no model" unless Default.'
-      type: object
-      required:
-        - default
-        - model_id
-        - provider
-        - quota_key
-        - rank
-        - tool
-      properties:
-        default:
-          description: True when this quota was restored to Odea's default, over the provider-wide choice (#2740).
-          type: boolean
-        model_id:
-          type: string
-        provider:
-          type: string
-        quota_key:
-          type: string
-        rank:
-          type: integer
-        tool:
-          type: string
-    OrchestrationModelSelectionChoiceJSON:
-      type: object
-      required:
-        - effort
-        - filling
-        - model
-        - provider
-        - rank
-        - tool
-      properties:
-        account_id:
-          type: integer
-        effort:
-          type: string
-        filling:
-          type:
-            - number
-            - 'null'
-        model:
-          type: string
-        provider:
-          type: string
-        rank:
-          type: integer
-        tool:
-          type: string
-    OrchestrationModelSelectionFallbackJSON:
-      type: object
-      required:
-        - effort
-        - filling
-        - model
-        - provider
-        - rank
-        - role
-        - slug
-        - tool
-        - tool_account
-      properties:
-        account_id:
-          type: integer
-        effort:
-          type: string
-        filling:
-          type:
-            - number
-            - 'null'
-        model:
-          type: string
-        provider:
-          type: string
-        rank:
-          type: integer
-        role:
-          type: string
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-        slug:
-          type: string
-        tool:
-          type: string
-        tool_account:
-          type: string
-    OrchestrationModelSelectionLevelEntryJSON:
-      type: object
-      required:
-        - candidates
-        - explanation
-        - rank
-        - role
-        - saturated
-        - slug
-      properties:
-        candidates:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationModelSelectionCandidateJSON'
-        choice:
-          $ref: '#/components/schemas/OrchestrationModelSelectionChoiceJSON'
-        effort:
-          type: string
-        explanation:
-          type: string
-        fallback:
-          $ref: '#/components/schemas/OrchestrationModelSelectionFallbackJSON'
-        filling:
-          description: 'Filling is present (possibly null) only when a choice exists: the raw form keeps a nil reading as an explicit JSON null.'
-          type: number
-        model:
-          type: string
-        rank:
-          type: integer
-        role:
-          type: string
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-        saturated:
-          type: boolean
-        slug:
-          type: string
-        tool:
-          type: string
-        tool_account:
-          type: string
-    OrchestrationModelSelectionViewJSON:
-      type: object
-      required:
-        - choices
-        - levels
-        - tiers
-        - tool_accounts
-      properties:
-        choices:
-          description: The owner's per-level model choices (#838); model_id "" means "no model at this level".
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationModelSelectionChoiceItemJSON'
-        levels:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            $ref: '#/components/schemas/OrchestrationModelSelectionLevelEntryJSON'
-        tiers:
-          description: The cognitive levels with their candidates, the same entries as levels.
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationModelSelectionLevelEntryJSON'
-        tool_accounts:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationToolAccountViewJSON'
-    OrchestrationPutToolConnectionsResponseJSON:
-      type: object
-      required:
-        - ok
-        - tool_connections
-      properties:
-        ok:
-          type: boolean
-        tool_connections:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OrchestrationToolConnectionSavedJSON'
-    OrchestrationToolAccountScopeJSON:
-      type: object
-      required:
-        - filling
-        - saturated
-      properties:
-        filling:
-          type:
-            - number
-            - 'null'
-        saturated:
-          type: boolean
-    OrchestrationToolAccountViewJSON:
-      type: object
-      required:
-        - active_sessions
-        - auto_pick
-        - billing_tier
-        - billing_tier_override
-        - billing_tier_override_at
-        - detected_billing_tier
-        - effective_billing_tier
-        - filling
-        - id
-        - idle_sessions
-        - installations
-        - key
-        - label
-        - manual_only
-        - preferred_tool
-        - prompt_cache_ttl
-        - provider
-        - quotas
-        - saturated
-        - scopes
-        - state
-        - suspended
-        - type
-        - windows
-      properties:
-        active_sessions:
-          type: integer
-        auto_pick:
-          type: boolean
-        billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        billing_tier_override:
-          type:
-            - string
-            - 'null'
-          enum:
-            - free
-            - local
-            - paid
-            - null
-        billing_tier_override_at:
-          type:
-            - string
-            - 'null'
-        detected_billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        effective_billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        filling:
-          type:
-            - number
-            - 'null'
-        id:
-          type: integer
-        idle_sessions:
-          type: integer
-        installations:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3Installation'
-        key:
-          type: string
-        label:
-          type: string
-        manual_only:
-          type: boolean
-        preferred_tool:
-          type:
-            - string
-            - 'null'
-        prompt_cache_ttl:
-          type:
-            - string
-            - 'null'
-          enum:
-            - 1h
-            - 5m
-            - null
-        provider:
-          type: string
-        quotas:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3QuotaWindow'
-        saturated:
-          type: boolean
-        scopes:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            $ref: '#/components/schemas/OrchestrationToolAccountScopeJSON'
-        state:
-          type: string
-          enum:
-            - ok
-            - preventive
-            - wall
-        suspended:
-          type: boolean
-        type:
-          type: string
-        windows:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3QuotaWindow'
-    OrchestrationToolConnectionSavedJSON:
-      type: object
-      required:
-        - expires_on
-        - pending
-        - reason
-        - reconnect
-        - since
-        - source
-        - state
-        - tool
-        - updated_at
-      properties:
-        expires_on:
-          type:
-            - string
-            - 'null'
-        pending:
-          type:
-            - integer
-            - 'null'
-        reason:
-          type:
-            - string
-            - 'null'
-        reconnect:
-          type: boolean
-        since:
-          type:
-            - string
-            - 'null'
-        source:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - connected
-            - degraded
-            - disconnected
-            - unknown
-        tool:
-          type: string
-        updated_at:
-          type: string
     OwnServiceJSON:
       description: OwnServiceJSON is the wire DTO for an owner's published service.
       type: object
@@ -48641,6 +47529,1118 @@ components:
               - thread_subjects
               - token_activity
               - tool_accounts
+    ToolaccountsConnectorChoicesResponseJSON:
+      type: object
+      required:
+        - ok
+        - repositories
+        - roots
+        - tool_accounts
+        - tools
+        - trusted_roots
+        - version
+      properties:
+        ok:
+          type: boolean
+        repositories:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        roots:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        tool_accounts:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        tools:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        trusted_roots:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        version:
+          type: string
+    ToolaccountsConnectorQuotasResponseJSON:
+      type: object
+      required:
+        - items
+        - quotas
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
+        quotas:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
+    ToolaccountsLevelsPanelAccountJSON:
+      type: object
+      required:
+        - billing_tier
+        - filling
+        - history
+        - id
+        - label
+        - order
+        - pace
+        - provider
+        - resets_at
+        - retry_at
+        - retry_attempt
+        - retry_reason
+        - state
+        - trend_24h
+        - used
+      properties:
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        filling:
+          description: How full its fullest window is, 0 to 100; null without a reading.
+          type:
+            - number
+            - 'null'
+        history:
+          description: Filling over the last 7 days, oldest first; null where nothing was measured.
+          type:
+            - array
+            - 'null'
+          items:
+            type:
+              - number
+              - 'null'
+        id:
+          description: The subscription's tool account ID.
+          type: integer
+        label:
+          type: string
+        order:
+          type:
+            - integer
+            - 'null'
+        pace:
+          description: Credit left to spend relative to time left before reset on its longest window (1 = on pace, >1 = room to spend, <1 = going too fast); null without a reading.
+          type:
+            - number
+            - 'null'
+        provider:
+          type: string
+        resets_at:
+          type:
+            - string
+            - 'null'
+        retry_at:
+          type:
+            - string
+            - 'null'
+        retry_attempt:
+          type: integer
+        retry_reason:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - active
+            - manual_only
+            - suspended
+        trend_24h:
+          type:
+            - number
+            - 'null'
+        used:
+          type:
+            - number
+            - 'null'
+    ToolaccountsLevelsPanelCandidateJSON:
+      type: object
+      required:
+        - billing_tier
+        - effort
+        - eligible
+        - filling
+        - model
+        - overridden
+        - pace
+        - provider
+        - quota_key
+        - reason
+        - retry_at
+        - retry_attempt
+        - retry_reason
+        - saturated
+        - selected
+        - sublimit
+        - tool
+      properties:
+        account_id:
+          type: integer
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        effort:
+          type: string
+        eligible:
+          type: boolean
+        filling:
+          type:
+            - number
+            - 'null'
+        model:
+          type: string
+        overridden:
+          type: boolean
+        pace:
+          type:
+            - number
+            - 'null'
+        provider:
+          type: string
+        quota_key:
+          type: string
+        reason:
+          type: string
+        retry_at:
+          type:
+            - string
+            - 'null'
+        retry_attempt:
+          type: integer
+        retry_reason:
+          type:
+            - string
+            - 'null'
+        saturated:
+          type: boolean
+        selected:
+          type: boolean
+        sublimit:
+          type: string
+        tool:
+          type: string
+    ToolaccountsLevelsPanelChoiceJSON:
+      type: object
+      required:
+        - effort
+        - model
+        - provider
+        - quota_key
+        - rank
+        - tool
+      properties:
+        account_id:
+          type: integer
+        effort:
+          type: string
+        model:
+          type: string
+        provider:
+          type: string
+        quota_key:
+          type: string
+        rank:
+          type: integer
+        tool:
+          type: string
+    ToolaccountsLevelsPanelHandoffJSON:
+      type: object
+      required:
+        - at
+        - from
+        - id
+        - name
+        - session_id
+        - thread_id
+        - to
+        - trigger
+      properties:
+        at:
+          type: string
+        from:
+          $ref: '#/components/schemas/ToolaccountsLevelsPanelModelEffortJSON'
+        id:
+          type: integer
+        name:
+          type: string
+        session_id:
+          type:
+            - integer
+            - 'null'
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        to:
+          $ref: '#/components/schemas/ToolaccountsLevelsPanelModelEffortJSON'
+        trigger:
+          type: string
+          enum:
+            - auto
+            - hibernate
+            - manual
+    ToolaccountsLevelsPanelJSON:
+      type: object
+      required:
+        - accounts
+        - choices
+        - evaluated_at
+        - handoffs
+        - launches
+        - level_slots
+        - levels
+        - models
+        - newer_models
+        - next_launch
+        - sessions
+      properties:
+        accounts:
+          description: The subscriptions, in the order they are picked.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsLevelsPanelAccountJSON'
+        choices:
+          description: Choices are the owner's stored per-level model choices (#838).
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsModelSelectionChoiceItemJSON'
+        evaluated_at:
+          type: string
+        handoffs:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsLevelsPanelHandoffJSON'
+        launches:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsLevelsPanelLaunchJSON'
+        level_slots:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsLevelsPanelSlotJSON'
+        levels:
+          description: The cognitive levels, ascending, as a launch would be arbitrated now.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsLevelsPanelLevelJSON'
+        models:
+          description: The models the machines offer, with the level each serves.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsLevelsPanelModelJSON'
+        newer_models:
+          description: Declared models newer than the one a level uses, not turned down.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsLevelsPanelNewerModelJSON'
+        next_launch:
+          description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project (or to a project of project_marks, when given); null when nothing can be started.
+          anyOf:
+            - $ref: '#/components/schemas/ToolaccountsLevelsPanelNextLaunchJSON'
+            - type: 'null'
+        sessions:
+          description: The open sessions, with the level of the model each runs.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsLevelsPanelSessionJSON'
+        unread:
+          description: Unread names the parts that could not be read. The list of codes can grow.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - scheduled_wakeups
+              - session_actions
+              - session_activity
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
+    ToolaccountsLevelsPanelLaunchJSON:
+      type: object
+      required:
+        - at
+        - effort
+        - fallback
+        - id
+        - level
+        - model
+        - name
+        - requested_level
+        - session_id
+        - thread_id
+      properties:
+        at:
+          type: string
+        effort:
+          type: string
+        fallback:
+          type: boolean
+        id:
+          type: integer
+        level:
+          description: Empty when a model was imposed.
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+        model:
+          type: string
+        name:
+          type: string
+        requested_level:
+          description: Cognitive level explicitly requested when this session was spawned.
+          type: string
+        session_id:
+          type:
+            - integer
+            - 'null'
+        thread_id:
+          type:
+            - integer
+            - 'null'
+    ToolaccountsLevelsPanelLevelJSON:
+      type: object
+      required:
+        - candidates
+        - chosen
+        - rank
+        - reason
+        - slug
+      properties:
+        candidates:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsLevelsPanelCandidateJSON'
+        chosen:
+          anyOf:
+            - $ref: '#/components/schemas/ToolaccountsLevelsPanelChoiceJSON'
+            - type: 'null'
+        rank:
+          type: integer
+        reason:
+          description: best_quota, fallback, saturated_best_quota, or empty when nothing can serve the level.
+          type: string
+        slug:
+          type: string
+    ToolaccountsLevelsPanelModelEffortJSON:
+      type: object
+      required:
+        - effort
+        - model
+      properties:
+        effort:
+          type: string
+        model:
+          type: string
+    ToolaccountsLevelsPanelModelJSON:
+      type: object
+      required:
+        - current
+        - default_rank
+        - effort
+        - model
+        - provider
+        - quota_key
+        - rank
+        - serves_ranks
+        - tool
+        - up_to_rank
+      properties:
+        current:
+          description: At its level, the one its subscription gives now.
+          type: boolean
+        default_rank:
+          description: The level the grid gives it; 0 when it gives none.
+          type: integer
+        effort:
+          type: string
+        model:
+          description: The identifier of PUT /ui/model-selection/levels.
+          type: string
+        provider:
+          type: string
+        quota_key:
+          type: string
+        rank:
+          description: '0: it only runs when named.'
+          type: integer
+        serves_ranks:
+          description: The levels the model serves under the owner's per-level choices (#838).
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        tool:
+          type: string
+        up_to_rank:
+          description: The inclusive highest level served by an up_to range; 0 when there is none.
+          type: integer
+    ToolaccountsLevelsPanelNewerModelJSON:
+      type: object
+      required:
+        - choice_id
+        - context_window
+        - machines
+        - machines_total
+        - model
+        - price_input_per_m
+        - price_output_per_m
+        - provider
+        - quota_key
+        - rank
+        - tool
+        - used
+      properties:
+        choice_id:
+          description: The model_id to send to PUT /ui/model-selection/levels to use it.
+          type: string
+        context_window:
+          type:
+            - integer
+            - 'null'
+        machines:
+          description: Machines declaring the newer model, out of those declaring it or the used one.
+          type: integer
+        machines_total:
+          type: integer
+        model:
+          description: The newer model, and the one the level uses.
+          type: string
+        price_input_per_m:
+          description: All three are null unless the catalog gives a price and a context window for this model.
+          type:
+            - number
+            - 'null'
+        price_output_per_m:
+          type:
+            - number
+            - 'null'
+        provider:
+          type: string
+        quota_key:
+          description: The independent quota of the newer model; "" when its provider has a single one (#2740).
+          type: string
+        rank:
+          type: integer
+        tool:
+          type: string
+        used:
+          type: string
+    ToolaccountsLevelsPanelNextLaunchJSON:
+      type: object
+      required:
+        - level
+        - provider
+        - quota_key
+      properties:
+        account_id:
+          type: integer
+        level:
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+        provider:
+          type: string
+        quota_key:
+          type: string
+    ToolaccountsLevelsPanelSessionJSON:
+      type: object
+      required:
+        - code
+        - effort
+        - id
+        - level
+        - model
+        - name
+        - requested_level
+      properties:
+        code:
+          type: string
+        effort:
+          type: string
+        id:
+          type: integer
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+            - null
+        model:
+          type: string
+        name:
+          type: string
+        requested_level:
+          description: Cognitive level explicitly requested when this session was spawned.
+          type:
+            - string
+            - 'null'
+    ToolaccountsLevelsPanelSlotJSON:
+      type: object
+      required:
+        - account_id
+        - effort
+        - model
+        - quota_key
+        - rank
+        - source
+        - tool
+      properties:
+        account_id:
+          type: integer
+        effort:
+          type:
+            - string
+            - 'null'
+        model:
+          type:
+            - string
+            - 'null'
+        quota_key:
+          type: string
+        rank:
+          type: integer
+        source:
+          type: string
+          enum:
+            - choice
+            - default
+            - none
+        tool:
+          type:
+            - string
+            - 'null'
+    ToolaccountsListUIToolAccountsResponseJSON:
+      type: object
+      required:
+        - items
+        - tool_accounts
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsToolAccountViewJSON'
+        tool_accounts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsToolAccountViewJSON'
+    ToolaccountsModelSelectionCandidateJSON:
+      type: object
+      required:
+        - default_rank
+        - eligible
+        - filling
+        - model_id
+        - overridden
+        - provider
+        - rank
+        - reason
+        - saturated
+        - selected
+        - serves_ranks
+        - tool
+      properties:
+        account_id:
+          type: integer
+        default_rank:
+          type: integer
+        eligible:
+          type: boolean
+        filling:
+          type:
+            - number
+            - 'null'
+        model_id:
+          type: string
+        overridden:
+          type: boolean
+        provider:
+          type: string
+        rank:
+          type: integer
+        reason:
+          type: string
+        saturated:
+          type: boolean
+        selected:
+          type: boolean
+        serves_ranks:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        tool:
+          type: string
+    ToolaccountsModelSelectionChoiceItemJSON:
+      description: 'modelSelectionChoiceItemJSON: a stored choice (#838); ModelID "" is "no model" unless Default.'
+      type: object
+      required:
+        - default
+        - model_id
+        - provider
+        - quota_key
+        - rank
+        - tool
+      properties:
+        default:
+          description: True when this quota was restored to Odea's default, over the provider-wide choice (#2740).
+          type: boolean
+        model_id:
+          type: string
+        provider:
+          type: string
+        quota_key:
+          type: string
+        rank:
+          type: integer
+        tool:
+          type: string
+    ToolaccountsModelSelectionChoiceJSON:
+      type: object
+      required:
+        - effort
+        - filling
+        - model
+        - provider
+        - rank
+        - tool
+      properties:
+        account_id:
+          type: integer
+        effort:
+          type: string
+        filling:
+          type:
+            - number
+            - 'null'
+        model:
+          type: string
+        provider:
+          type: string
+        rank:
+          type: integer
+        tool:
+          type: string
+    ToolaccountsModelSelectionFallbackJSON:
+      type: object
+      required:
+        - effort
+        - filling
+        - model
+        - provider
+        - rank
+        - role
+        - slug
+        - tool
+        - tool_account
+      properties:
+        account_id:
+          type: integer
+        effort:
+          type: string
+        filling:
+          type:
+            - number
+            - 'null'
+        model:
+          type: string
+        provider:
+          type: string
+        rank:
+          type: integer
+        role:
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+        slug:
+          type: string
+        tool:
+          type: string
+        tool_account:
+          type: string
+    ToolaccountsModelSelectionLevelEntryJSON:
+      type: object
+      required:
+        - candidates
+        - explanation
+        - rank
+        - role
+        - saturated
+        - slug
+      properties:
+        candidates:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsModelSelectionCandidateJSON'
+        choice:
+          $ref: '#/components/schemas/ToolaccountsModelSelectionChoiceJSON'
+        effort:
+          type: string
+        explanation:
+          type: string
+        fallback:
+          $ref: '#/components/schemas/ToolaccountsModelSelectionFallbackJSON'
+        filling:
+          description: 'Filling is present (possibly null) only when a choice exists: the raw form keeps a nil reading as an explicit JSON null.'
+          type: number
+        model:
+          type: string
+        rank:
+          type: integer
+        role:
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+        saturated:
+          type: boolean
+        slug:
+          type: string
+        tool:
+          type: string
+        tool_account:
+          type: string
+    ToolaccountsModelSelectionViewJSON:
+      type: object
+      required:
+        - choices
+        - levels
+        - tiers
+        - tool_accounts
+      properties:
+        choices:
+          description: The owner's per-level model choices (#838); model_id "" means "no model at this level".
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsModelSelectionChoiceItemJSON'
+        levels:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/ToolaccountsModelSelectionLevelEntryJSON'
+        tiers:
+          description: The cognitive levels with their candidates, the same entries as levels.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsModelSelectionLevelEntryJSON'
+        tool_accounts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsToolAccountViewJSON'
+    ToolaccountsPutToolConnectionsResponseJSON:
+      type: object
+      required:
+        - ok
+        - tool_connections
+      properties:
+        ok:
+          type: boolean
+        tool_connections:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ToolaccountsToolConnectionSavedJSON'
+    ToolaccountsToolAccountScopeJSON:
+      type: object
+      required:
+        - filling
+        - saturated
+      properties:
+        filling:
+          type:
+            - number
+            - 'null'
+        saturated:
+          type: boolean
+    ToolaccountsToolAccountViewJSON:
+      type: object
+      required:
+        - active_sessions
+        - auto_pick
+        - billing_tier
+        - billing_tier_override
+        - billing_tier_override_at
+        - detected_billing_tier
+        - effective_billing_tier
+        - filling
+        - id
+        - idle_sessions
+        - installations
+        - key
+        - label
+        - manual_only
+        - preferred_tool
+        - prompt_cache_ttl
+        - provider
+        - quotas
+        - saturated
+        - scopes
+        - state
+        - suspended
+        - type
+        - windows
+      properties:
+        active_sessions:
+          type: integer
+        auto_pick:
+          type: boolean
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        billing_tier_override:
+          type:
+            - string
+            - 'null'
+          enum:
+            - free
+            - local
+            - paid
+            - null
+        billing_tier_override_at:
+          type:
+            - string
+            - 'null'
+        detected_billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        effective_billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        filling:
+          type:
+            - number
+            - 'null'
+        id:
+          type: integer
+        idle_sessions:
+          type: integer
+        installations:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Installation'
+        key:
+          type: string
+        label:
+          type: string
+        manual_only:
+          type: boolean
+        preferred_tool:
+          type:
+            - string
+            - 'null'
+        prompt_cache_ttl:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 1h
+            - 5m
+            - null
+        provider:
+          type: string
+        quotas:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
+        saturated:
+          type: boolean
+        scopes:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/ToolaccountsToolAccountScopeJSON'
+        state:
+          type: string
+          enum:
+            - ok
+            - preventive
+            - wall
+        suspended:
+          type: boolean
+        type:
+          type: string
+        windows:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
+    ToolaccountsToolConnectionSavedJSON:
+      type: object
+      required:
+        - expires_on
+        - pending
+        - reason
+        - reconnect
+        - since
+        - source
+        - state
+        - tool
+        - updated_at
+      properties:
+        expires_on:
+          type:
+            - string
+            - 'null'
+        pending:
+          type:
+            - integer
+            - 'null'
+        reason:
+          type:
+            - string
+            - 'null'
+        reconnect:
+          type: boolean
+        since:
+          type:
+            - string
+            - 'null'
+        source:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - connected
+            - degraded
+            - disconnected
+            - unknown
+        tool:
+          type: string
+        updated_at:
+          type: string
     UIGatewayPresence:
       description: 'UIGatewayPresence is the public presence object of a code gateway (guest): all four keys are always on the wire, the nullable ones as null.'
       type: object

@@ -6,8 +6,9 @@ import (
 	"sync"
 	"time"
 
+	launchapp "odea/server/internal/app/launch"
 	messagingapp "odea/server/internal/app/messaging"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	handoffports "odea/server/internal/ports/handoff"
@@ -23,7 +24,8 @@ type Service struct {
 	stores      Stores
 	sessions    handoffports.SessionStore
 	messaging   *messagingapp.Service
-	launches    *orchestrationapp.Service
+	launches    *launchapp.Service
+	accounts    *toolaccountsapp.Service
 	bus         ports.EventBus
 	ephemeral   livenessStore
 	autoLocks   ports.LockStore
@@ -48,12 +50,17 @@ func NewService(
 	messaging *messagingapp.Service,
 	bus ports.EventBus,
 	clk ports.Clock,
-	launches *orchestrationapp.Service,
+	launches *launchapp.Service,
 ) *Service {
 	if clk == nil {
 		clk = ports.RealClock{}
 	}
+	var accounts *toolaccountsapp.Service
+	if launches != nil {
+		accounts = launches.ToolAccounts()
+	}
 	return &Service{
+		accounts:  accounts,
 		tx:        tx,
 		stores:    stores,
 		sessions:  sessions,

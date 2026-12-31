@@ -6,7 +6,8 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
@@ -65,7 +66,7 @@ func TestSharedRefusalStaysOutOfTheQuotaHistory(t *testing.T) {
 				return one(`SELECT count(*) FROM quota_history`)
 			}
 
-			if _, err := svc.ReportOutOfCredit(ctx, actor, orchestrationapp.OutOfCreditInput{Provider: "anthropic", Window: "5h"}); err != nil {
+			if _, err := svc.ReportOutOfCredit(ctx, actor, launchapp.OutOfCreditInput{Provider: "anthropic", Window: "5h"}); err != nil {
 				t.Fatalf("ReportOutOfCredit: %v", err)
 			}
 			if got := full(); got != int64(len(tc.accounts)) {
@@ -78,10 +79,10 @@ func TestSharedRefusalStaysOutOfTheQuotaHistory(t *testing.T) {
 				return
 			}
 
-			read := func(quotas ...orchestrationapp.ConnectorToolAccountQuotaInput) {
+			read := func(quotas ...toolaccountsapp.ConnectorToolAccountQuotaInput) {
 				t.Helper()
 				clk.Advance(time.Minute)
-				if _, err := svc.PutConnectorToolAccounts(ctx, actor, []orchestrationapp.ConnectorToolAccountInput{
+				if _, err := svc.ToolAccounts().PutConnectorToolAccounts(ctx, actor, []toolaccountsapp.ConnectorToolAccountInput{
 					{Provider: "anthropic", Label: "sr-a", Identifier: "sr-a", Quotas: quotas},
 				}); err != nil {
 					t.Fatalf("PutConnectorToolAccounts: %v", err)
@@ -92,7 +93,7 @@ func TestSharedRefusalStaysOutOfTheQuotaHistory(t *testing.T) {
 				t.Fatalf("a declaration without a share: %d marks, %d full windows, want 2 and 2", marks, full())
 			}
 			used := 30.0
-			read(orchestrationapp.ConnectorToolAccountQuotaInput{Scope: "other", Window: "week", Utilization: &used})
+			read(toolaccountsapp.ConnectorToolAccountQuotaInput{Scope: "other", Window: "week", Utilization: &used})
 			if left := one(`SELECT count(*) FROM quotas q JOIN tool_accounts ta ON ta.id = q.tool_account_id WHERE q.utilization >= 100 AND ta.key = 'sr-b'`); left != 1 || full() != 1 {
 				t.Fatalf("after the reading of one account: %d full windows, %d on the other, want 1 and 1", full(), left)
 			}

@@ -37,7 +37,7 @@ func (s *Service) RunWarmHibernateTick(ctx context.Context) (int, error) {
 			for _, row := range candidates {
 				ids = append(ids, row.SessionID)
 			}
-			if deliveryStates, err = s.launches.GetDeliverySessionStates(lockCtx, ids); err != nil {
+			if deliveryStates, err = s.deliveryStates.GetDeliverySessionStates(lockCtx, ids); err != nil {
 				return err
 			}
 		}

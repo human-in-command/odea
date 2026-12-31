@@ -12,7 +12,7 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testmessaging"
@@ -57,7 +57,7 @@ func seedTermination(t *testing.T, ctx context.Context, pool *pgxpool.Pool, now 
 	return s
 }
 
-func newTerminationFixture(t *testing.T) (context.Context, *pgxpool.Pool, *orchestrationapp.Service, *ports.FakeClock, terminationSeed) {
+func newTerminationFixture(t *testing.T) (context.Context, *pgxpool.Pool, *launchapp.Service, *ports.FakeClock, terminationSeed) {
 	t.Helper()
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

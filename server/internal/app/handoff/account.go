@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 )
 
@@ -23,11 +23,11 @@ func (s *Service) handoffAccount(ctx context.Context, sess domain.SessionDetail,
 	if !named {
 		accountID = *sess.ToolAccountID
 	}
-	acc, ok := orchestrationapp.FindOwnerAccountByID(accounts, accountID)
+	acc, ok := toolaccountsapp.FindOwnerAccountByID(accounts, accountID)
 	if !ok && named {
 		return nil, domain.ExplicitAccountNotFoundRefusal(accountID)
 	}
-	keyed := orchestrationapp.IsAPIKeyAccount(acc)
+	keyed := toolaccountsapp.IsAPIKeyAccount(acc)
 	if !ok || (!named && !keyed) {
 		return nil, nil
 	}
@@ -63,11 +63,11 @@ func (s *Service) checkHandoffAccount(ctx context.Context, sess domain.SessionDe
 	if err != nil {
 		return nil, fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err)
 	}
-	inst := orchestrationapp.BoundInstallation(insts, tool, acc.ID)
+	inst := toolaccountsapp.BoundInstallation(insts, tool, acc.ID)
 	if inst == nil {
-		return s.launches.UnboundAccountRefusal(ctx, acc, insts, tool, sess.MachineID, sess.MachineName)
+		return s.accounts.UnboundAccountRefusal(ctx, acc, insts, tool, sess.MachineID, sess.MachineName)
 	}
-	declared := orchestrationapp.DeclaredModelsForAccount(*inst, acc.ID)
+	declared := toolaccountsapp.DeclaredModelsForAccount(*inst, acc.ID)
 	served := len(declared) == 0 || slices.ContainsFunc(declared, func(id string) bool {
 		return domain.CanonicalModelID(id) == domain.CanonicalModelID(model)
 	})
@@ -84,7 +84,7 @@ func (s *Service) checkHandoffAccount(ctx context.Context, sess domain.SessionDe
 	if ref := domain.CheckExplicitAccountLaunch(acc, sess.MachineName, tool, model, quotas, s.clock.Now().UTC()); ref != nil {
 		return ref, nil
 	}
-	return s.launches.CheckAccountAccess(ctx, acc, *inst, sess.MachineID, sess.MachineName)
+	return s.accounts.CheckAccountAccess(ctx, acc, *inst, sess.MachineID, sess.MachineName)
 }
 
 // An API-key account is kept even when set aside: another must not pay in its place.
@@ -96,13 +96,13 @@ func (s *Service) storedHandoffAccount(ctx context.Context, sess domain.SessionD
 	if err != nil {
 		return 0, domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
 	}
-	acc, ok := orchestrationapp.FindOwnerAccountByID(accounts, params.ToolAccountID)
+	acc, ok := toolaccountsapp.FindOwnerAccountByID(accounts, params.ToolAccountID)
 	if !ok {
 		return 0, nil
 	}
 	setAside := acc.EndedAt != nil ||
 		domain.StoredChoiceNeedsArbitration(domain.ChoiceOdea, &acc.ID, acc.Provider, params.Tool, params.Model, accounts, s.clock.Now().UTC())
-	if setAside && !orchestrationapp.IsAPIKeyAccount(acc) {
+	if setAside && !toolaccountsapp.IsAPIKeyAccount(acc) {
 		return 0, nil
 	}
 	return acc.ID, nil

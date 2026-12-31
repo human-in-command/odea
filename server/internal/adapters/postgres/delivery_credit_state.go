@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
 // deliverySessionMeta is what the credit of one session is judged on, with the
@@ -234,7 +234,7 @@ func decodeInstallationAccountLinks(raw []byte) ([]domain.InstallationAccount, e
 func (r *OrchestrationRepo) GetOwnerCreditAndSuspensionStates(
 	ctx context.Context,
 	ownerUserID int64,
-	sessions []orchestrationports.DeliverySessionCreditInput,
+	sessions []toolaccountsports.DeliverySessionCreditInput,
 	installations []domain.Installation,
 ) (map[int64]domain.DeliverySessionState, error) {
 	out := make(map[int64]domain.DeliverySessionState, len(sessions))

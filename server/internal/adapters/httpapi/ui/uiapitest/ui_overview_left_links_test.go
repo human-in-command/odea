@@ -58,6 +58,7 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessionRepo, messagingSvc, nil, clk, orchSvc)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	handoffSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,
@@ -104,7 +105,7 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 		Sessions:      testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
 		Messaging:     messagingSvc,
 		Content:       testhttp.NewTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
-		Orchestration: orchSvc,
+		Launches:      orchSvc,
 		Handoffs:      handoffSvc,
 		Projects:      testhttp.NewTestProjectsService(txMgr, projectsRepo, clk),
 		UI:            testui.New(uiRepo, clk, "test"),

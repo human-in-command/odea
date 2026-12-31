@@ -8349,328 +8349,6 @@ export interface MessagingUiPostedMessageAuthor {
   session_role: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/orchestration.connectorChoicesResponseJSON */
-export interface OrchestrationConnectorChoicesResponseJSON {
-  ok: boolean;
-  version: string;
-  tools: Record<string, string> | null;
-  roots: Record<string, string> | null;
-  tool_accounts: Record<string, string> | null;
-  repositories: Record<string, string> | null;
-  trusted_roots: Record<string, string> | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.connectorQuotasResponseJSON */
-export interface OrchestrationConnectorQuotasResponseJSON {
-  quotas: Apiv3QuotaWindow[] | null;
-  items: Apiv3QuotaWindow[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelAccountJSON */
-export interface OrchestrationLevelsPanelAccountJSON {
-  id: number;
-  provider: string;
-  label: string;
-  order: number | null;
-  state: DomainToolAccountMode;
-  billing_tier: Apiv3BillingTier;
-  filling: number | null;
-  pace: number | null;
-  trend_24h: number | null;
-  history: (number | null)[] | null;
-  used: number | null;
-  resets_at: string | null;
-  retry_at: string | null;
-  retry_attempt: number;
-  retry_reason: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelCandidateJSON */
-export interface OrchestrationLevelsPanelCandidateJSON {
-  quota_key: string;
-  sublimit: string;
-  tool: string;
-  model: string;
-  effort: string;
-  provider: string;
-  account_id?: number;
-  billing_tier: Apiv3BillingTier;
-  selected: boolean;
-  eligible: boolean;
-  saturated: boolean;
-  overridden: boolean;
-  reason: string;
-  filling: number | null;
-  pace: number | null;
-  retry_at: string | null;
-  retry_attempt: number;
-  retry_reason: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelChoiceJSON */
-export interface OrchestrationLevelsPanelChoiceJSON {
-  tool: string;
-  model: string;
-  effort: string;
-  provider: string;
-  account_id?: number;
-  rank: number;
-  quota_key: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelHandoffJSON */
-export interface OrchestrationLevelsPanelHandoffJSON {
-  id: number;
-  at: string;
-  name: string;
-  trigger: Apiv3HandoffTrigger;
-  from: OrchestrationLevelsPanelModelEffortJSON;
-  to: OrchestrationLevelsPanelModelEffortJSON;
-  thread_id: number | null;
-  session_id: number | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelJSON */
-export interface OrchestrationLevelsPanelJSON {
-  levels: OrchestrationLevelsPanelLevelJSON[] | null;
-  models: OrchestrationLevelsPanelModelJSON[] | null;
-  choices: OrchestrationModelSelectionChoiceItemJSON[] | null;
-  newer_models: OrchestrationLevelsPanelNewerModelJSON[] | null;
-  accounts: OrchestrationLevelsPanelAccountJSON[] | null;
-  level_slots: OrchestrationLevelsPanelSlotJSON[] | null;
-  next_launch: OrchestrationLevelsPanelNextLaunchJSON | null;
-  launches: OrchestrationLevelsPanelLaunchJSON[] | null;
-  handoffs: OrchestrationLevelsPanelHandoffJSON[] | null;
-  sessions: OrchestrationLevelsPanelSessionJSON[] | null;
-  evaluated_at: string;
-  unread?: Apiv3UnreadPart[];
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelLaunchJSON */
-export interface OrchestrationLevelsPanelLaunchJSON {
-  id: number;
-  at: string;
-  name: string;
-  level: Apiv3CognitiveLevel;
-  requested_level: string;
-  model: string;
-  effort: string;
-  fallback: boolean;
-  thread_id: number | null;
-  session_id: number | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelLevelJSON */
-export interface OrchestrationLevelsPanelLevelJSON {
-  rank: number;
-  slug: string;
-  chosen: OrchestrationLevelsPanelChoiceJSON | null;
-  reason: string;
-  candidates: OrchestrationLevelsPanelCandidateJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelModelEffortJSON */
-export interface OrchestrationLevelsPanelModelEffortJSON {
-  model: string;
-  effort: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelModelJSON */
-export interface OrchestrationLevelsPanelModelJSON {
-  provider: string;
-  tool: string;
-  model: string;
-  effort: string;
-  rank: number;
-  default_rank: number;
-  up_to_rank: number;
-  serves_ranks: number[] | null;
-  current: boolean;
-  quota_key: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelNewerModelJSON */
-export interface OrchestrationLevelsPanelNewerModelJSON {
-  tool: string;
-  provider: string;
-  rank: number;
-  quota_key: string;
-  model: string;
-  used: string;
-  choice_id: string;
-  machines: number;
-  machines_total: number;
-  price_input_per_m: number | null;
-  price_output_per_m: number | null;
-  context_window: number | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelNextLaunchJSON */
-export interface OrchestrationLevelsPanelNextLaunchJSON {
-  level: Apiv3CognitiveLevel;
-  provider: string;
-  account_id?: number;
-  quota_key: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelSessionJSON */
-export interface OrchestrationLevelsPanelSessionJSON {
-  id: number;
-  code: string;
-  name: string;
-  model: string;
-  effort: string;
-  level: Apiv3CognitiveLevel | null;
-  requested_level: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelSlotJSON */
-export interface OrchestrationLevelsPanelSlotJSON {
-  account_id: number;
-  quota_key: string;
-  rank: number;
-  tool: string | null;
-  model: string | null;
-  effort: string | null;
-  source: DomainLevelSlotSource;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.listUIToolAccountsResponseJSON */
-export interface OrchestrationListUIToolAccountsResponseJSON {
-  tool_accounts: OrchestrationToolAccountViewJSON[] | null;
-  items: OrchestrationToolAccountViewJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.modelSelectionCandidateJSON */
-export interface OrchestrationModelSelectionCandidateJSON {
-  tool: string;
-  model_id: string;
-  provider: string;
-  account_id?: number;
-  rank: number;
-  default_rank: number;
-  serves_ranks: number[] | null;
-  filling: number | null;
-  saturated: boolean;
-  selected: boolean;
-  eligible: boolean;
-  overridden: boolean;
-  reason: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.modelSelectionChoiceItemJSON */
-export interface OrchestrationModelSelectionChoiceItemJSON {
-  tool: string;
-  provider: string;
-  quota_key: string;
-  rank: number;
-  model_id: string;
-  default: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.modelSelectionChoiceJSON */
-export interface OrchestrationModelSelectionChoiceJSON {
-  model: string;
-  effort: string;
-  tool: string;
-  provider: string;
-  account_id?: number;
-  rank: number;
-  filling: number | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.modelSelectionFallbackJSON */
-export interface OrchestrationModelSelectionFallbackJSON {
-  model: string;
-  effort: string;
-  tool: string;
-  tool_account: string;
-  provider: string;
-  account_id?: number;
-  rank: number;
-  slug: string;
-  role: Apiv3CognitiveLevel;
-  filling: number | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.modelSelectionLevelEntryJSON */
-export interface OrchestrationModelSelectionLevelEntryJSON {
-  rank: number;
-  slug: string;
-  role: Apiv3CognitiveLevel;
-  saturated: boolean;
-  explanation: string;
-  candidates: OrchestrationModelSelectionCandidateJSON[] | null;
-  model?: string;
-  effort?: string;
-  tool?: string;
-  tool_account?: string;
-  filling?: number | null;
-  choice?: OrchestrationModelSelectionChoiceJSON;
-  fallback?: OrchestrationModelSelectionFallbackJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.modelSelectionViewJSON */
-export interface OrchestrationModelSelectionViewJSON {
-  tool_accounts: OrchestrationToolAccountViewJSON[] | null;
-  levels: Record<string, OrchestrationModelSelectionLevelEntryJSON> | null;
-  tiers: OrchestrationModelSelectionLevelEntryJSON[] | null;
-  choices: OrchestrationModelSelectionChoiceItemJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.putToolConnectionsResponseJSON */
-export interface OrchestrationPutToolConnectionsResponseJSON {
-  ok: boolean;
-  tool_connections: OrchestrationToolConnectionSavedJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.toolAccountScopeJSON */
-export interface OrchestrationToolAccountScopeJSON {
-  filling: number | null;
-  saturated: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.ToolAccountViewJSON */
-export interface OrchestrationToolAccountViewJSON {
-  id: number;
-  provider: string;
-  label: string;
-  type: string;
-  billing_tier: Apiv3BillingTier;
-  detected_billing_tier: Apiv3BillingTier;
-  billing_tier_override: Apiv3BillingTier | null;
-  effective_billing_tier: Apiv3BillingTier;
-  billing_tier_override_at: string | null;
-  preferred_tool: string | null;
-  prompt_cache_ttl: Apiv3PromptCacheChoice | null;
-  key: string;
-  manual_only: boolean;
-  suspended: boolean;
-  auto_pick: boolean;
-  filling: number | null;
-  saturated: boolean;
-  active_sessions: number;
-  idle_sessions: number;
-  scopes: Record<string, OrchestrationToolAccountScopeJSON> | null;
-  state: DomainAccountCreditState;
-  windows: Apiv3QuotaWindow[] | null;
-  quotas: Apiv3QuotaWindow[] | null;
-  installations: Apiv3Installation[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.toolConnectionSavedJSON */
-export interface OrchestrationToolConnectionSavedJSON {
-  tool: string;
-  state: DomainToolConnectionState;
-  since: string | null;
-  expires_on: string | null;
-  reconnect: boolean;
-  reason: string | null;
-  source: string | null;
-  pending: number | null;
-  updated_at: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.OwnServiceJSON */
 export interface OwnServiceJSON {
   id: number;
@@ -9312,6 +8990,328 @@ export interface ThreadSheetsPayload {
   sheets: DomainShowableSheet[] | null;
   count: number;
   unread?: Apiv3UnreadPart[];
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.connectorChoicesResponseJSON */
+export interface ToolaccountsConnectorChoicesResponseJSON {
+  ok: boolean;
+  version: string;
+  tools: Record<string, string> | null;
+  roots: Record<string, string> | null;
+  tool_accounts: Record<string, string> | null;
+  repositories: Record<string, string> | null;
+  trusted_roots: Record<string, string> | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.connectorQuotasResponseJSON */
+export interface ToolaccountsConnectorQuotasResponseJSON {
+  quotas: Apiv3QuotaWindow[] | null;
+  items: Apiv3QuotaWindow[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelAccountJSON */
+export interface ToolaccountsLevelsPanelAccountJSON {
+  id: number;
+  provider: string;
+  label: string;
+  order: number | null;
+  state: DomainToolAccountMode;
+  billing_tier: Apiv3BillingTier;
+  filling: number | null;
+  pace: number | null;
+  trend_24h: number | null;
+  history: (number | null)[] | null;
+  used: number | null;
+  resets_at: string | null;
+  retry_at: string | null;
+  retry_attempt: number;
+  retry_reason: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelCandidateJSON */
+export interface ToolaccountsLevelsPanelCandidateJSON {
+  quota_key: string;
+  sublimit: string;
+  tool: string;
+  model: string;
+  effort: string;
+  provider: string;
+  account_id?: number;
+  billing_tier: Apiv3BillingTier;
+  selected: boolean;
+  eligible: boolean;
+  saturated: boolean;
+  overridden: boolean;
+  reason: string;
+  filling: number | null;
+  pace: number | null;
+  retry_at: string | null;
+  retry_attempt: number;
+  retry_reason: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelChoiceJSON */
+export interface ToolaccountsLevelsPanelChoiceJSON {
+  tool: string;
+  model: string;
+  effort: string;
+  provider: string;
+  account_id?: number;
+  rank: number;
+  quota_key: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelHandoffJSON */
+export interface ToolaccountsLevelsPanelHandoffJSON {
+  id: number;
+  at: string;
+  name: string;
+  trigger: Apiv3HandoffTrigger;
+  from: ToolaccountsLevelsPanelModelEffortJSON;
+  to: ToolaccountsLevelsPanelModelEffortJSON;
+  thread_id: number | null;
+  session_id: number | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelJSON */
+export interface ToolaccountsLevelsPanelJSON {
+  levels: ToolaccountsLevelsPanelLevelJSON[] | null;
+  models: ToolaccountsLevelsPanelModelJSON[] | null;
+  choices: ToolaccountsModelSelectionChoiceItemJSON[] | null;
+  newer_models: ToolaccountsLevelsPanelNewerModelJSON[] | null;
+  accounts: ToolaccountsLevelsPanelAccountJSON[] | null;
+  level_slots: ToolaccountsLevelsPanelSlotJSON[] | null;
+  next_launch: ToolaccountsLevelsPanelNextLaunchJSON | null;
+  launches: ToolaccountsLevelsPanelLaunchJSON[] | null;
+  handoffs: ToolaccountsLevelsPanelHandoffJSON[] | null;
+  sessions: ToolaccountsLevelsPanelSessionJSON[] | null;
+  evaluated_at: string;
+  unread?: Apiv3UnreadPart[];
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelLaunchJSON */
+export interface ToolaccountsLevelsPanelLaunchJSON {
+  id: number;
+  at: string;
+  name: string;
+  level: Apiv3CognitiveLevel;
+  requested_level: string;
+  model: string;
+  effort: string;
+  fallback: boolean;
+  thread_id: number | null;
+  session_id: number | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelLevelJSON */
+export interface ToolaccountsLevelsPanelLevelJSON {
+  rank: number;
+  slug: string;
+  chosen: ToolaccountsLevelsPanelChoiceJSON | null;
+  reason: string;
+  candidates: ToolaccountsLevelsPanelCandidateJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelModelEffortJSON */
+export interface ToolaccountsLevelsPanelModelEffortJSON {
+  model: string;
+  effort: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelModelJSON */
+export interface ToolaccountsLevelsPanelModelJSON {
+  provider: string;
+  tool: string;
+  model: string;
+  effort: string;
+  rank: number;
+  default_rank: number;
+  up_to_rank: number;
+  serves_ranks: number[] | null;
+  current: boolean;
+  quota_key: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelNewerModelJSON */
+export interface ToolaccountsLevelsPanelNewerModelJSON {
+  tool: string;
+  provider: string;
+  rank: number;
+  quota_key: string;
+  model: string;
+  used: string;
+  choice_id: string;
+  machines: number;
+  machines_total: number;
+  price_input_per_m: number | null;
+  price_output_per_m: number | null;
+  context_window: number | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelNextLaunchJSON */
+export interface ToolaccountsLevelsPanelNextLaunchJSON {
+  level: Apiv3CognitiveLevel;
+  provider: string;
+  account_id?: number;
+  quota_key: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelSessionJSON */
+export interface ToolaccountsLevelsPanelSessionJSON {
+  id: number;
+  code: string;
+  name: string;
+  model: string;
+  effort: string;
+  level: Apiv3CognitiveLevel | null;
+  requested_level: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelSlotJSON */
+export interface ToolaccountsLevelsPanelSlotJSON {
+  account_id: number;
+  quota_key: string;
+  rank: number;
+  tool: string | null;
+  model: string | null;
+  effort: string | null;
+  source: DomainLevelSlotSource;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.listUIToolAccountsResponseJSON */
+export interface ToolaccountsListUIToolAccountsResponseJSON {
+  tool_accounts: ToolaccountsToolAccountViewJSON[] | null;
+  items: ToolaccountsToolAccountViewJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.modelSelectionCandidateJSON */
+export interface ToolaccountsModelSelectionCandidateJSON {
+  tool: string;
+  model_id: string;
+  provider: string;
+  account_id?: number;
+  rank: number;
+  default_rank: number;
+  serves_ranks: number[] | null;
+  filling: number | null;
+  saturated: boolean;
+  selected: boolean;
+  eligible: boolean;
+  overridden: boolean;
+  reason: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.modelSelectionChoiceItemJSON */
+export interface ToolaccountsModelSelectionChoiceItemJSON {
+  tool: string;
+  provider: string;
+  quota_key: string;
+  rank: number;
+  model_id: string;
+  default: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.modelSelectionChoiceJSON */
+export interface ToolaccountsModelSelectionChoiceJSON {
+  model: string;
+  effort: string;
+  tool: string;
+  provider: string;
+  account_id?: number;
+  rank: number;
+  filling: number | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.modelSelectionFallbackJSON */
+export interface ToolaccountsModelSelectionFallbackJSON {
+  model: string;
+  effort: string;
+  tool: string;
+  tool_account: string;
+  provider: string;
+  account_id?: number;
+  rank: number;
+  slug: string;
+  role: Apiv3CognitiveLevel;
+  filling: number | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.modelSelectionLevelEntryJSON */
+export interface ToolaccountsModelSelectionLevelEntryJSON {
+  rank: number;
+  slug: string;
+  role: Apiv3CognitiveLevel;
+  saturated: boolean;
+  explanation: string;
+  candidates: ToolaccountsModelSelectionCandidateJSON[] | null;
+  model?: string;
+  effort?: string;
+  tool?: string;
+  tool_account?: string;
+  filling?: number | null;
+  choice?: ToolaccountsModelSelectionChoiceJSON;
+  fallback?: ToolaccountsModelSelectionFallbackJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.modelSelectionViewJSON */
+export interface ToolaccountsModelSelectionViewJSON {
+  tool_accounts: ToolaccountsToolAccountViewJSON[] | null;
+  levels: Record<string, ToolaccountsModelSelectionLevelEntryJSON> | null;
+  tiers: ToolaccountsModelSelectionLevelEntryJSON[] | null;
+  choices: ToolaccountsModelSelectionChoiceItemJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.putToolConnectionsResponseJSON */
+export interface ToolaccountsPutToolConnectionsResponseJSON {
+  ok: boolean;
+  tool_connections: ToolaccountsToolConnectionSavedJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.toolAccountScopeJSON */
+export interface ToolaccountsToolAccountScopeJSON {
+  filling: number | null;
+  saturated: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.ToolAccountViewJSON */
+export interface ToolaccountsToolAccountViewJSON {
+  id: number;
+  provider: string;
+  label: string;
+  type: string;
+  billing_tier: Apiv3BillingTier;
+  detected_billing_tier: Apiv3BillingTier;
+  billing_tier_override: Apiv3BillingTier | null;
+  effective_billing_tier: Apiv3BillingTier;
+  billing_tier_override_at: string | null;
+  preferred_tool: string | null;
+  prompt_cache_ttl: Apiv3PromptCacheChoice | null;
+  key: string;
+  manual_only: boolean;
+  suspended: boolean;
+  auto_pick: boolean;
+  filling: number | null;
+  saturated: boolean;
+  active_sessions: number;
+  idle_sessions: number;
+  scopes: Record<string, ToolaccountsToolAccountScopeJSON> | null;
+  state: DomainAccountCreditState;
+  windows: Apiv3QuotaWindow[] | null;
+  quotas: Apiv3QuotaWindow[] | null;
+  installations: Apiv3Installation[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/toolaccounts.toolConnectionSavedJSON */
+export interface ToolaccountsToolConnectionSavedJSON {
+  tool: string;
+  state: DomainToolConnectionState;
+  since: string | null;
+  expires_on: string | null;
+  reconnect: boolean;
+  reason: string | null;
+  source: string | null;
+  pending: number | null;
+  updated_at: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.UIGatewayPresence */
@@ -12100,8 +12100,8 @@ export interface Routes {
   'GET /api/v3/ui/me/display': Apiv3DisplayPreferenceResponse;
   'GET /api/v3/ui/message-history': UiMessageHistoryResponse;
   'GET /api/v3/ui/messages/{message_id}/thread': UiMessageThreadResponse;
-  'GET /api/v3/ui/model-selection': OrchestrationModelSelectionViewJSON;
-  'GET /api/v3/ui/model-selection/panel': OrchestrationLevelsPanelJSON;
+  'GET /api/v3/ui/model-selection': ToolaccountsModelSelectionViewJSON;
+  'GET /api/v3/ui/model-selection/panel': ToolaccountsLevelsPanelJSON;
   'GET /api/v3/ui/network': UiNetworkResponse;
   'GET /api/v3/ui/organizations/{org_id}': UiPeopleOrg;
   'GET /api/v3/ui/overview': UiOverviewResponse;
@@ -12153,7 +12153,7 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/sheets': UiThreadSheetsPayload;
   'GET /api/v3/ui/threads/{thread_id}/team': Apiv3ThreadLaunches;
   'GET /api/v3/ui/threads/{thread_id}/wakeups': Apiv3ListWakeupsResponse;
-  'GET /api/v3/ui/tool-accounts': OrchestrationListUIToolAccountsResponseJSON;
+  'GET /api/v3/ui/tool-accounts': ToolaccountsListUIToolAccountsResponseJSON;
   'GET /api/v3/ui/usage': SessionUiUsageResponse;
   'GET /api/v3/ui/usage/models': Apiv3UsageModelsResponse;
   'GET /api/v3/ui/version': UiVersionResponse;
@@ -12466,15 +12466,15 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/suspended': UiSetSuspendedResponse;
   'PUT /api/v3/admin/users/{user_id}/state': AuthAdminAccountStateJSON;
   'PUT /api/v3/connector/activity': Apiv3ConnectorActivityResponse;
-  'PUT /api/v3/connector/choices': OrchestrationConnectorChoicesResponseJSON;
+  'PUT /api/v3/connector/choices': ToolaccountsConnectorChoicesResponseJSON;
   'PUT /api/v3/connector/installations': Apiv3ConnectorInstallationsResponse;
   'PUT /api/v3/connector/machine-load': Apiv3MachineLoadBatchResponse;
   'PUT /api/v3/connector/permissions': Apiv3PutPermissionResponse;
-  'PUT /api/v3/connector/quotas': OrchestrationConnectorQuotasResponseJSON;
+  'PUT /api/v3/connector/quotas': ToolaccountsConnectorQuotasResponseJSON;
   'PUT /api/v3/connector/sessions/metrics': Apiv3SessionsMetricsResponse;
   'PUT /api/v3/connector/sessions/{session_id}/welcome': Apiv3ServedWelcomeResponse;
   'PUT /api/v3/connector/tool-accounts': Apiv3PutToolAccountsResponse;
-  'PUT /api/v3/connector/tool-connections': OrchestrationPutToolConnectionsResponseJSON;
+  'PUT /api/v3/connector/tool-connections': ToolaccountsPutToolConnectionsResponseJSON;
   'PUT /api/v3/me/display': Apiv3DisplayPreferenceResponse;
   'PUT /api/v3/projects/{repo_id}/color': Apiv3ProjectColorChanged;
   'PUT /api/v3/projects/{repo_id}/presences/{machine}': Apiv3ProjectView;
@@ -12488,7 +12488,7 @@ export interface Routes {
   'PUT /api/v3/ui/auto-answers': Apiv3AutoAnswerSettingsResponse;
   'PUT /api/v3/ui/machines/{id}/launches-elsewhere': UiMachineLaunchesElsewhereResponse;
   'PUT /api/v3/ui/me/display': Apiv3DisplayPreferenceResponse;
-  'PUT /api/v3/ui/model-selection/levels': OrchestrationModelSelectionViewJSON;
+  'PUT /api/v3/ui/model-selection/levels': ToolaccountsModelSelectionViewJSON;
   'PUT /api/v3/ui/network/color': UiNetworkColorJSON;
   'PUT /api/v3/ui/projects/{repo_id}/auto-answers': Apiv3AutoAnswerProjectSettingsResponse;
   'PUT /api/v3/ui/projects/{repo_id}/client-zdr': Apiv3ProjectView;

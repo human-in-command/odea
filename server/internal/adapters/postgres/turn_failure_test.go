@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
@@ -179,7 +179,7 @@ func TestFirstTurnFailureFailsOnlyASpawnThatWroteNothing(t *testing.T) {
 				t.Fatalf("create action: %v", err)
 			}
 
-			res, err := svc.ReportTurnFailure(ctx, conn, orchestrationapp.TurnFailureInput{SessionKey: key, Cause: "connection lost", FirstTurn: true})
+			res, err := svc.ReportTurnFailure(ctx, conn, launchapp.TurnFailureInput{SessionKey: key, Cause: "connection lost", FirstTurn: true})
 			if err != nil || res.Wait != tc.wrote || res.Said == tc.wrote {
 				t.Fatalf("report: %+v (%v)", res, err)
 			}

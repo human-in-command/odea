@@ -12,15 +12,15 @@ import (
 
 	"odea/server/internal/domain"
 	handoffports "odea/server/internal/ports/handoff"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
 	workerports "odea/server/internal/ports/worker"
 	"odea/shared/apiv3"
 )
 
 var (
-	_ workerports.WarmHibernateRepository                    = (*WorkerRepo)(nil)
-	_ handoffports.WarmHibernateHandoffRepository            = (*OrchestrationRepo)(nil)
-	_ orchestrationports.WarmHibernateCancellationRepository = (*OrchestrationRepo)(nil)
+	_ workerports.WarmHibernateRepository             = (*WorkerRepo)(nil)
+	_ handoffports.WarmHibernateHandoffRepository     = (*OrchestrationRepo)(nil)
+	_ launchports.WarmHibernateCancellationRepository = (*OrchestrationRepo)(nil)
 )
 
 const listWarmHibernateCandidatesSQL = `

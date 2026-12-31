@@ -69,16 +69,16 @@ func TestRequestGapsOfTheRepository(t *testing.T) {
 func TestDeclaredShapesMatchTheTypesTheyMirror(t *testing.T) {
 	cases := []struct{ area, declared, path, mirrored string }{
 		{"content", "choiceBody", "/internal/domain", "DeckChoice"},
-		{"orchestration", "launchConsentShape", "/shared/apiv3", "LaunchConsent"},
-		{"orchestration", "capabilityShape", "/shared/apiv3", "PresentCapability"},
-		{"orchestration", "repositoryShape", "/shared/apiv3", "DeclaredRepository"},
-		{"orchestration", "modelShape", "/shared/apiv3", "DeclaredModel"},
-		{"orchestration", "staleShape", "/shared/apiv3", "DeclaredStaleFile"},
-		{"orchestration", "acceptedAccessShape", "/shared/apiv3", "AcceptedAccess"},
-		{"orchestration", "managedAccountModelsShape", "/shared/apiv3", "ManagedAccountModels"},
-		{"orchestration", "gapShape", "/shared/apiv3", "DeclaredGap"},
-		{"orchestration", "connectorShape", "/shared/apiv3", "DeclaredConnector"},
-		{"orchestration", "machineShape", "/shared/apiv3", "CapabilityBlock"},
+		{"toolaccounts", "launchConsentShape", "/shared/apiv3", "LaunchConsent"},
+		{"toolaccounts", "capabilityShape", "/shared/apiv3", "PresentCapability"},
+		{"toolaccounts", "repositoryShape", "/shared/apiv3", "DeclaredRepository"},
+		{"toolaccounts", "modelShape", "/shared/apiv3", "DeclaredModel"},
+		{"toolaccounts", "staleShape", "/shared/apiv3", "DeclaredStaleFile"},
+		{"toolaccounts", "acceptedAccessShape", "/shared/apiv3", "AcceptedAccess"},
+		{"toolaccounts", "managedAccountModelsShape", "/shared/apiv3", "ManagedAccountModels"},
+		{"toolaccounts", "gapShape", "/shared/apiv3", "DeclaredGap"},
+		{"toolaccounts", "connectorShape", "/shared/apiv3", "DeclaredConnector"},
+		{"toolaccounts", "machineShape", "/shared/apiv3", "CapabilityBlock"},
 	}
 	keys := func(obj types.Object) []string {
 		var out []string

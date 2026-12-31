@@ -95,24 +95,25 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     ephemeral,
-		Version:       "test",
-		Logger:        logger,
-		Clock:         clk,
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrollSvc,
-		Machines:      machineSvc,
-		Sessions:      sessionSvc,
-		Messaging:     messagingSvc,
-		Content:       contentSvc,
-		Orchestration: orchSvc,
-		Projects:      projectsSvc,
-		UI:            uiSvc,
+		Ephemeral:  ephemeral,
+		Version:    "test",
+		Logger:     logger,
+		Clock:      clk,
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrollSvc,
+		Machines:   machineSvc,
+		Sessions:   sessionSvc,
+		Messaging:  messagingSvc,
+		Content:    contentSvc,
+		Launches:   orchSvc,
+		Projects:   projectsSvc,
+		UI:         uiSvc,
 	})
 
 	doRaw := func(method, target string, body []byte, contentType string, headers map[string]string) (int, []byte) {

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
 // Per-level model choices storage (user_level_model_choices, #838). New small
@@ -38,7 +38,7 @@ func (r *OrchestrationRepo) ListUserLevelModelChoices(ctx context.Context, owner
 
 // UpsertUserLevelModelChoices writes the owner's per-level choices. Old
 // user_level_overrides rows are untouched.
-func (r *OrchestrationRepo) UpsertUserLevelModelChoices(ctx context.Context, ownerUserID int64, choices []domain.LevelModelChoice, resetKeys []orchestrationports.LevelChoiceKey, now time.Time) error {
+func (r *OrchestrationRepo) UpsertUserLevelModelChoices(ctx context.Context, ownerUserID int64, choices []domain.LevelModelChoice, resetKeys []toolaccountsports.LevelChoiceKey, now time.Time) error {
 	if ownerUserID <= 0 {
 		return nil
 	}
@@ -76,7 +76,7 @@ func (r *OrchestrationRepo) UpsertUserLevelModelChoices(ctx context.Context, own
 	return nil
 }
 
-func (r *OrchestrationRepo) resetProviderLevelChoice(ctx context.Context, ownerUserID int64, key orchestrationports.LevelChoiceKey) error {
+func (r *OrchestrationRepo) resetProviderLevelChoice(ctx context.Context, ownerUserID int64, key toolaccountsports.LevelChoiceKey) error {
 	provider := strings.ToLower(strings.TrimSpace(key.Provider))
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		DELETE FROM user_level_model_choices

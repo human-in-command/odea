@@ -10,7 +10,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/dbtrace"
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 	"odea/server/internal/testpg"
 )
 
@@ -225,9 +225,9 @@ func TestUISessionsAndCreditStateBoundsQueriesAndKeepsNullSpawn(t *testing.T) {
 	if len(installs) != 1 || installs[0].ToolAccountID == nil || *installs[0].ToolAccountID != accID {
 		t.Fatalf("unexpected installations: %+v", installs)
 	}
-	creditInputs := make([]orchestrationports.DeliverySessionCreditInput, 0, len(rows))
+	creditInputs := make([]toolaccountsports.DeliverySessionCreditInput, 0, len(rows))
 	for _, r := range rows {
-		creditInputs = append(creditInputs, orchestrationports.DeliverySessionCreditInput{
+		creditInputs = append(creditInputs, toolaccountsports.DeliverySessionCreditInput{
 			SessionID: r.ID, MachineID: r.MachineID, Adapter: r.Adapter,
 			AgentType: r.AgentType, Model: "claude-sonnet-5-5", ToolAccountID: r.ToolAccountID, InstallationID: r.InstallationID,
 		})

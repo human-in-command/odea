@@ -77,22 +77,23 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     eph,
-		Version:       "test-lifecycle",
-		Clock:         clk,
-		Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Messaging:     msgSvc,
-		Orchestration: orchSvc,
-		Handoffs:      handoffSvc,
-		EventBus:      bus,
+		Ephemeral:  eph,
+		Version:    "test-lifecycle",
+		Clock:      clk,
+		Logger:     slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Messaging:  msgSvc,
+		Launches:   orchSvc,
+		Handoffs:   handoffSvc,
+		EventBus:   bus,
 	})
 	srv := httptest.NewServer(handler)
 	t.Cleanup(func() {

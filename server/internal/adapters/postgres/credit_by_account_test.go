@@ -8,7 +8,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 	"odea/server/internal/testpg"
 )
 
@@ -72,9 +72,9 @@ func TestCreditIsReadByAccount(t *testing.T) {
 		for _, r := range rows {
 			insts = append(insts, domain.Installation{ID: r.ID, MachineID: r.MachineID, Tool: r.Tool, Capabilities: r.Capabilities, ToolAccountID: r.ToolAccountID, Accounts: r.Accounts})
 		}
-		var inputs []orchestrationports.DeliverySessionCreditInput
+		var inputs []toolaccountsports.DeliverySessionCreditInput
 		for id, acc := range map[int64]*int64{onA: &accA, onB: &accB, unknown: nil} {
-			inputs = append(inputs, orchestrationports.DeliverySessionCreditInput{
+			inputs = append(inputs, toolaccountsports.DeliverySessionCreditInput{
 				SessionID: id, MachineID: machID, Adapter: "claude-code", AgentType: "claude-code",
 				Model: "claude-sonnet-5-5", ToolAccountID: acc, InstallationID: &instID,
 			})

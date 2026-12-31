@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/app/shared"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -221,7 +222,7 @@ func (s *Service) createInTurnNoticeHandoffTx(
 		SessionID:          sess.ID,
 		AgentID:            sess.AgentID,
 		State:              domain.HandoffStateNote,
-		RequesterKind:      orchestrationapp.RequesterKindOf(actor),
+		RequesterKind:      launchapp.RequesterKindOf(actor),
 		RequesterAgentID:   prepData.reqAgentID,
 		RequesterSessionID: prepData.reqSessionID,
 		RequesterHandle:    prepData.handle,
@@ -288,13 +289,13 @@ func (s *Service) launchInTurnNoticeImmediateTx(
 		})
 		params.HandoffNoteLen = &noteLen
 		applyHandoffOptionalParams(&params, prepData.prep, 0)
-		orchestrationapp.PopulateActionAccountParams(&params, prepData.targetAccountID, prepData.resolvedProv, prepData.ownerAccounts)
+		toolaccountsapp.PopulateActionAccountParams(&params, prepData.targetAccountID, prepData.resolvedProv, prepData.ownerAccounts)
 		paramsJSON, _ := json.Marshal(params)
 		launchAction, err = s.stores.Launches.CreateAction(txCtx, domain.Action{
 			Type:                 domain.ActionTypeSessionSpawn,
 			TargetInstallationID: prepData.targetInstID,
 			TargetToolAccountID:  prepData.targetAccountID,
-			RequesterKind:        orchestrationapp.RequesterKindOf(actor),
+			RequesterKind:        launchapp.RequesterKindOf(actor),
 			RequesterAgentID:     prepData.reqAgentID,
 			RequesterSessionID:   prepData.reqSessionID,
 			RequesterHandle:      prepData.handle,

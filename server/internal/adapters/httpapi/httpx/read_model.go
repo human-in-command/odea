@@ -144,7 +144,7 @@ type ReadModel struct {
 	PublicAgentNames ports.PublicAgentNameResolver
 	UI               viewSource
 	Sessions         installationSource
-	Orchestration    levelSource
+	ToolAccounts     levelSource
 	Teams            ports.TeamContextRepository
 	PresenceTracker  *UserPresenceTracker
 	// LoadContexts and LoadContextsWith derive the context of threads.

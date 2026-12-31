@@ -9,12 +9,12 @@ import (
 
 	"odea/server/internal/domain"
 	handoffports "odea/server/internal/ports/handoff"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
 )
 
 var (
-	_ handoffports.AutoHandoffNoticeRepository    = (*OrchestrationRepo)(nil)
-	_ orchestrationports.AutoHandoffNoticeClearer = (*OrchestrationRepo)(nil)
+	_ handoffports.AutoHandoffNoticeRepository = (*OrchestrationRepo)(nil)
+	_ launchports.AutoHandoffNoticeClearer     = (*OrchestrationRepo)(nil)
 )
 
 func (r *OrchestrationRepo) ClaimAutoHandoffNotice(ctx context.Context, notice domain.AutoHandoffNotice) (bool, error) {

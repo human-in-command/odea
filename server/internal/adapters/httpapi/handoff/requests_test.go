@@ -11,11 +11,40 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	handoffapp "odea/server/internal/app/handoff"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	handoffports "odea/server/internal/ports/handoff"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
+)
+
+type (
+	sharedInstallationRepository interface {
+		launchports.InstallationRepository
+		toolaccountsports.InstallationRepository
+	}
+	sharedToolAccountRepository interface {
+		launchports.ToolAccountRepository
+		toolaccountsports.ToolAccountRepository
+	}
+	sharedQuotaArbitrationRepository interface {
+		launchports.QuotaArbitrationRepository
+		toolaccountsports.QuotaArbitrationRepository
+	}
+	sharedConnectorConfigRepository interface {
+		launchports.ConnectorConfigRepository
+		toolaccountsports.ConnectorConfigRepository
+	}
+	sharedActionRepository interface {
+		launchports.ActionRepository
+		toolaccountsports.ActionRepository
+	}
+	sharedLaunchRepository interface {
+		launchports.LaunchRepository
+		toolaccountsports.LaunchRepository
+	}
 )
 
 type handoffHTTPStubOrchRepo struct {
@@ -26,18 +55,18 @@ type handoffHTTPStubOrchRepo struct {
 	handoffports.HandoffReturnRepository
 	handoffports.HandoffContextRepository
 	handoffports.HandoffReminderRepository
-	orchestrationports.LaunchRepository
-	orchestrationports.ActionRepository
-	orchestrationports.InstallationRepository
-	orchestrationports.InstallationAccountsRepository
-	orchestrationports.ToolAccountRepository
-	orchestrationports.QuotaArbitrationRepository
-	orchestrationports.ConnectorConfigRepository
+	sharedLaunchRepository
+	sharedActionRepository
+	sharedInstallationRepository
+	toolaccountsports.InstallationAccountsRepository
+	sharedToolAccountRepository
+	sharedQuotaArbitrationRepository
+	sharedConnectorConfigRepository
 	handoffports.ConnectorTelemetryRepository
-	orchestrationports.LevelOverrideRepository
-	orchestrationports.OrchestrationLevelRepository
-	orchestrationports.AuthzRepository
-	orchestrationports.LaunchApprovalRepository
+	toolaccountsports.LevelOverrideRepository
+	toolaccountsports.OrchestrationLevelRepository
+	launchports.AuthzRepository
+	launchports.LaunchApprovalRepository
 	handoffports.WarmHibernateHandoffRepository
 	handoffports.DeliveryRepository
 	ports.ProjectMarksRepository
@@ -276,7 +305,7 @@ func TestHandleRequestHandoffWithLevelAndDepositReminder(t *testing.T) {
 			{ID: 5, MachineID: 1, Tool: "gemini", Version: "1.0.0"},
 		},
 	}
-	launches := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+	accounts := toolaccountsapp.NewService(stubTxManager{}, toolaccountsapp.Stores{
 		Launches:         orchRepo,
 		Actions:          orchRepo,
 		Installations:    orchRepo,
@@ -287,12 +316,20 @@ func TestHandleRequestHandoffWithLevelAndDepositReminder(t *testing.T) {
 		InventoryChoices: orchRepo,
 		LevelOverrides:   orchRepo,
 		Levels:           orchRepo,
-		Authz:            orchRepo,
-		LaunchApprovals:  orchRepo,
 		ProjectMarks:     orchRepo,
-		ThreadZDR:        orchRepo,
-		Handoffs:         orchRepo,
-	}, nil, sessRepo, nil, &recordingBus{}, stubClock{now: now})
+	}, nil, sessRepo, &recordingBus{}, stubClock{now: now})
+	launches := launchapp.NewService(stubTxManager{}, launchapp.Stores{
+		Launches:        orchRepo,
+		Actions:         orchRepo,
+		Installations:   orchRepo,
+		ToolAccounts:    orchRepo,
+		Quotas:          orchRepo,
+		ConnectorConfig: orchRepo,
+		Authz:           orchRepo,
+		LaunchApprovals: orchRepo,
+		ThreadZDR:       orchRepo,
+		Handoffs:        orchRepo,
+	}, accounts, nil, sessRepo, nil, &recordingBus{}, stubClock{now: now})
 	handoffSvc := handoffapp.NewService(stubTxManager{}, handoffapp.Stores{
 		HandoffCore:        orchRepo,
 		HandoffRelay:       orchRepo,
@@ -373,7 +410,7 @@ func TestHandleRequestHandoff_CreditPausedLaunchesImmediatelyWithoutNote(t *test
 		installations: []domain.Installation{{ID: 5, MachineID: 1, Tool: "gemini", Version: "1.0.0"}},
 		deliveryState: &domain.DeliverySessionState{SessionID: 101, CreditPaused: true},
 	}
-	launches := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+	accounts := toolaccountsapp.NewService(stubTxManager{}, toolaccountsapp.Stores{
 		Launches:         orchRepo,
 		Actions:          orchRepo,
 		Installations:    orchRepo,
@@ -384,12 +421,20 @@ func TestHandleRequestHandoff_CreditPausedLaunchesImmediatelyWithoutNote(t *test
 		InventoryChoices: orchRepo,
 		LevelOverrides:   orchRepo,
 		Levels:           orchRepo,
-		Authz:            orchRepo,
-		LaunchApprovals:  orchRepo,
 		ProjectMarks:     orchRepo,
-		ThreadZDR:        orchRepo,
-		Handoffs:         orchRepo,
-	}, nil, sessRepo, nil, &recordingBus{}, stubClock{now: now})
+	}, nil, sessRepo, &recordingBus{}, stubClock{now: now})
+	launches := launchapp.NewService(stubTxManager{}, launchapp.Stores{
+		Launches:        orchRepo,
+		Actions:         orchRepo,
+		Installations:   orchRepo,
+		ToolAccounts:    orchRepo,
+		Quotas:          orchRepo,
+		ConnectorConfig: orchRepo,
+		Authz:           orchRepo,
+		LaunchApprovals: orchRepo,
+		ThreadZDR:       orchRepo,
+		Handoffs:        orchRepo,
+	}, accounts, nil, sessRepo, nil, &recordingBus{}, stubClock{now: now})
 	handoffSvc := handoffapp.NewService(stubTxManager{}, handoffapp.Stores{
 		HandoffCore:        orchRepo,
 		HandoffRelay:       orchRepo,

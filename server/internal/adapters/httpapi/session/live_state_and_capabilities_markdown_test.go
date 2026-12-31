@@ -111,6 +111,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	handoffSvc.SetEphemeralStore(ephemeral)
 	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(ephemeral)
@@ -154,22 +155,22 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	uiSvc := testui.New(uiRepo, clk, "test-o5")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Version:       "test-o5",
-		Clock:         clk,
-		Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Messaging:     msgSvc,
-		Content:       contentSvc,
-		Orchestration: orchSvc,
-		Handoffs:      handoffSvc,
-		Runtime:       runtimeSvc,
-		UI:            uiSvc,
-		EventBus:      bus,
-		Ephemeral:     ephemeral,
+		Version:    "test-o5",
+		Clock:      clk,
+		Logger:     slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Messaging:  msgSvc,
+		Content:    contentSvc,
+		Launches:   orchSvc,
+		Handoffs:   handoffSvc,
+		Runtime:    runtimeSvc,
+		UI:         uiSvc,
+		EventBus:   bus,
+		Ephemeral:  ephemeral,
 	})
 	ts := httptest.NewServer(router)
 	t.Cleanup(ts.Close)

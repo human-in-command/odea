@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 )
 
@@ -82,8 +82,8 @@ func (s *Service) applyHandoffZDRChoice(
 	if pickRank == 0 {
 		pickRank = domain.StandardRank
 	}
-	zdrChoice, pickErr := s.launches.PickForClient(ctx, orchestrationapp.ClientPick{
-		OwnerUserID: ownerUserID, Rank: pickRank, Installations: orchestrationapp.InstallationsOfTool(project.machine, targetTool),
+	zdrChoice, pickErr := s.accounts.PickForClient(ctx, toolaccountsapp.ClientPick{
+		OwnerUserID: ownerUserID, Rank: pickRank, Installations: toolaccountsapp.InstallationsOfTool(project.machine, targetTool),
 		Kind: "handoff", Project: project.marks, ToolNamed: true,
 	})
 	// A tool the project refuses is refused as such below.

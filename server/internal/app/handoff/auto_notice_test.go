@@ -293,7 +293,8 @@ func newAutoNoticeHarness(t *testing.T, now time.Time) *autoNoticeHarness {
 	st.AutoHandoffNotices = repo
 	st.HandoffReminders = nil
 	st.Installations, st.ToolAccounts = repo, repo
-	st.launches.Installations, st.launches.InstallAccounts, st.launches.ToolAccounts = repo, repo, repo
+	st.launches.Installations, st.launches.ToolAccounts = repo, repo
+	st.accounts.Installations, st.accounts.InstallAccounts, st.accounts.ToolAccounts = repo, repo, repo
 	st.launches.Handoffs, st.launches.AutoHandoffNotices = repo, repo
 	svc := newTestService(stubTxManager{}, st, nil, base.sessRepo, bus, base.clk)
 	svc.SetEphemeralStore(base.eph)

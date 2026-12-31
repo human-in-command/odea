@@ -10,12 +10,12 @@ import (
 	"time"
 
 	handoffapp "odea/server/internal/app/handoff"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	handoffports "odea/server/internal/ports/handoff"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
 	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
 )
@@ -106,8 +106,8 @@ func (f *proofSessions) ReplaceHibernatedEndReason(context.Context, int64, apiv3
 }
 
 type proofLaunch struct {
-	orchestrationports.ActionRepository
-	orchestrationports.SpawnActionRepository
+	sharedActionRepository
+	launchports.SpawnActionRepository
 	handoffports.HandoffCoreRepository
 	handoffports.HandoffRelayRepository
 	handoffports.HandoffInventoryRepository
@@ -182,7 +182,7 @@ type proofEnv struct {
 	sessions *proofSessions
 	launch   *proofLaunch
 	declare  *sessionapp.Service
-	orch     *orchestrationapp.Service
+	orch     *launchapp.Service
 }
 
 const proofKey = "conversation-1"
@@ -200,9 +200,11 @@ func newProofEnv(t *testing.T, hash domain.SessionSecretHash, reason apiv3.Sessi
 		handoff: domain.Handoff{ID: 4, SessionID: 1, State: domain.HandoffStateLaunch},
 	}}
 	clock := ports.NewFakeClock(time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC))
-	e.orch = orchestrationapp.NewService(proofTx{}, orchestrationapp.Stores{
-		Actions: e.launch, SpawnActions: e.launch, SpawnAttach: e.launch,
-	}, nil, e.sessions, nil, nil, clock)
+	e.orch = launchapp.NewService(proofTx{}, launchapp.Stores{
+		Actions:      e.launch,
+		SpawnActions: e.launch,
+		SpawnAttach:  e.launch,
+	}, nil, nil, e.sessions, nil, nil, clock)
 	e.orch.SetHandoffs(handoffapp.NewService(proofTx{}, handoffapp.Stores{
 		Actions: e.launch, HandoffCore: e.launch, HandoffRelay: e.launch, HandoffInventory: e.launch,
 	}, e.sessions, nil, nil, clock, e.orch))
@@ -306,7 +308,7 @@ func TestUnprovenLaunchFailsWithItsReason(t *testing.T) {
 		if e.launch.act.State != domain.ActionStateInProgress {
 			t.Fatalf("launch = %s before its result", e.launch.act.State)
 		}
-		if _, err := e.orch.ReportActionResult(context.Background(), proofActor, 9, orchestrationapp.ActionResultInput{
+		if _, err := e.orch.ReportActionResult(context.Background(), proofActor, 9, launchapp.ActionResultInput{
 			State: domain.ActionStateDone, Result: map[string]json.RawMessage{"session_key": json.RawMessage(`"` + proofKey + `"`)},
 		}); err != nil {
 			t.Fatalf("report the result: %v", err)

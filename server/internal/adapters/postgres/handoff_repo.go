@@ -15,14 +15,14 @@ import (
 
 	"odea/server/internal/domain"
 	handoffports "odea/server/internal/ports/handoff"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
 )
 
 var (
-	_ handoffports.HandoffInventoryRepository              = (*OrchestrationRepo)(nil)
-	_ handoffports.HandoffLifecycleRepository              = (*OrchestrationRepo)(nil)
-	_ orchestrationports.HandoffNoteCancellationRepository = (*OrchestrationRepo)(nil)
-	_ handoffports.HandoffReturnRepository                 = (*OrchestrationRepo)(nil)
+	_ handoffports.HandoffInventoryRepository       = (*OrchestrationRepo)(nil)
+	_ handoffports.HandoffLifecycleRepository       = (*OrchestrationRepo)(nil)
+	_ launchports.HandoffNoteCancellationRepository = (*OrchestrationRepo)(nil)
+	_ handoffports.HandoffReturnRepository          = (*OrchestrationRepo)(nil)
 )
 
 // CompleteHandoffAttachment atomically transitions a pending handoff to done,

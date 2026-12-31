@@ -52,6 +52,7 @@ func TestListThreadsEndpointQueryCeilingPG17(t *testing.T) {
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version: "test", Clock: clk, Logger: logger, DBReady: true, Ephemeral: eph,
@@ -91,12 +92,12 @@ func TestListThreadsEndpointQueryCeilingPG17(t *testing.T) {
 			RepoProposals:     machRepo,
 			AdminDetails:      machRepo,
 		}),
-		Sessions:      testhttp.NewTestSessionService(txMgr, sessRepo, eph, clk, "test"),
-		Messaging:     msgSvc,
-		Content:       testhttp.NewTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
-		Orchestration: orchSvc,
-		Projects:      testhttp.NewTestProjectsService(txMgr, projectsRepo, clk),
-		UI:            testui.New(uiRepo, clk, "test"),
+		Sessions:  testhttp.NewTestSessionService(txMgr, sessRepo, eph, clk, "test"),
+		Messaging: msgSvc,
+		Content:   testhttp.NewTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
+		Launches:  orchSvc,
+		Projects:  testhttp.NewTestProjectsService(txMgr, projectsRepo, clk),
+		UI:        testui.New(uiRepo, clk, "test"),
 	})
 
 	one := func(q string, args ...any) int64 {

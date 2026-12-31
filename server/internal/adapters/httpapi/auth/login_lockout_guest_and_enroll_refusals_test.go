@@ -96,6 +96,7 @@ func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(strin
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
@@ -112,7 +113,7 @@ func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(strin
 		Sessions:      sessionSvc,
 		Messaging:     messagingSvc,
 		Content:       contentSvc,
-		Orchestration: orchSvc,
+		Launches:      orchSvc,
 		Projects:      projectsSvc,
 		UI:            uiSvc,
 		PasskeyRPID:   "localhost",

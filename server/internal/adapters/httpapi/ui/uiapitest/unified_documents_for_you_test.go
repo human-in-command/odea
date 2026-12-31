@@ -89,24 +89,25 @@ func TestUIForYouIncludesCustomChoicesReadyDecksOnly(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     ephemeral,
-		Version:       "test",
-		Logger:        logger,
-		Clock:         clk,
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrollSvc,
-		Machines:      machineSvc,
-		Sessions:      sessionSvc,
-		Messaging:     messagingSvc,
-		Content:       contentSvc,
-		Orchestration: orchSvc,
-		Projects:      projectsSvc,
-		UI:            uiSvc,
+		Ephemeral:  ephemeral,
+		Version:    "test",
+		Logger:     logger,
+		Clock:      clk,
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrollSvc,
+		Machines:   machineSvc,
+		Sessions:   sessionSvc,
+		Messaging:  messagingSvc,
+		Content:    contentSvc,
+		Launches:   orchSvc,
+		Projects:   projectsSvc,
+		UI:         uiSvc,
 	})
 
 	// Seed operator user, UI session, machine, AI agent, and thread.
@@ -273,24 +274,25 @@ func TestRedeliveredReadyDeckReappearsAfterPriorFiling(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     ephemeral,
-		Version:       "test",
-		Logger:        logger,
-		Clock:         clk,
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrollSvc,
-		Machines:      machineSvc,
-		Sessions:      sessionSvc,
-		Messaging:     messagingSvc,
-		Content:       contentSvc,
-		Orchestration: orchSvc,
-		Projects:      projectsSvc,
-		UI:            uiSvc,
+		Ephemeral:  ephemeral,
+		Version:    "test",
+		Logger:     logger,
+		Clock:      clk,
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrollSvc,
+		Machines:   machineSvc,
+		Sessions:   sessionSvc,
+		Messaging:  messagingSvc,
+		Content:    contentSvc,
+		Launches:   orchSvc,
+		Projects:   projectsSvc,
+		UI:         uiSvc,
 	})
 
 	var userID, machineID, agentID, threadID int64

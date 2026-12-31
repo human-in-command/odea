@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
@@ -157,7 +157,7 @@ func (s *Service) launchAutoHandoff(
 	if sess.EndedAt != nil {
 		return false, true
 	}
-	if _, marksErr := s.launches.ProjectMarksOfSession(ctx, sess); marksErr != nil {
+	if _, marksErr := s.accounts.ProjectMarksOfSession(ctx, sess); marksErr != nil {
 		if errors.Is(marksErr, domain.ErrUnavailable) {
 			s.deferredLogger().Warn("read project marks for auto handoff failed",
 				slog.Int64("session_id", sessionID), slog.String("error", marksErr.Error()))
@@ -563,7 +563,7 @@ func (s *Service) launchQueuedDepositedHandoffTx(
 			Type:                 domain.ActionTypeSessionSpawn,
 			TargetInstallationID: launchParams.targetInstID,
 			TargetToolAccountID:  launchParams.targetAccountID,
-			RequesterKind:        orchestrationapp.RequesterKindOf(actor),
+			RequesterKind:        launchapp.RequesterKindOf(actor),
 			RequesterAgentID:     launchParams.reqAgentID,
 			RequesterSessionID:   launchParams.reqSessionID,
 			RequesterHandle:      launchParams.handle,

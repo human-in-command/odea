@@ -380,6 +380,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 	contentSvc.SetEventBus(bus)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
@@ -387,7 +388,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		Ephemeral: ephemeral,
 		Version:   "test", Logger: logger, Clock: clk, DBReady: true, EventBus: bus,
 		Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc, Sessions: sessionSvc,
-		Messaging: messagingSvc, Content: contentSvc, Orchestration: orchSvc,
+		Messaging: messagingSvc, Content: contentSvc, Launches: orchSvc,
 		Projects: projectsSvc, UI: uiSvc,
 	})
 

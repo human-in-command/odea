@@ -95,6 +95,7 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(eph)
@@ -102,23 +103,23 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     eph,
-		Version:       "test",
-		Logger:        logger,
-		Clock:         clk,
-		DBReady:       true,
-		EventBus:      bus,
-		Auth:          authSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Enrollment:    enrollSvc,
-		Messaging:     msgSvc,
-		Orchestration: orchSvc,
-		Handoffs:      handoffSvc,
-		Runtime:       runtimeSvc,
-		Content:       contentSvc,
-		Projects:      projSvc,
-		UI:            uiSvc,
+		Ephemeral:  eph,
+		Version:    "test",
+		Logger:     logger,
+		Clock:      clk,
+		DBReady:    true,
+		EventBus:   bus,
+		Auth:       authSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Enrollment: enrollSvc,
+		Messaging:  msgSvc,
+		Launches:   orchSvc,
+		Handoffs:   handoffSvc,
+		Runtime:    runtimeSvc,
+		Content:    contentSvc,
+		Projects:   projSvc,
+		UI:         uiSvc,
 	})
 	ts := httptest.NewServer(router)
 	defer ts.Close()

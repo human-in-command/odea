@@ -372,7 +372,8 @@ func buildAutoQueueService(repo *autoQueueTestRepo, sessions *lot1aSessionRepo, 
 	st.AutoHandoffQueue = repo
 	st.HandoffReminders = nil
 	st.Installations, st.ToolAccounts = repo, repo
-	st.launches.Installations, st.launches.InstallAccounts, st.launches.ToolAccounts = repo, repo, repo
+	st.launches.Installations, st.launches.ToolAccounts = repo, repo
+	st.accounts.Installations, st.accounts.InstallAccounts, st.accounts.ToolAccounts = repo, repo, repo
 	svc := newTestService(stubTxManager{}, st, nil, sessions, &recordingEventBus{}, clk)
 	svc.SetEphemeralStore(eph)
 	return svc

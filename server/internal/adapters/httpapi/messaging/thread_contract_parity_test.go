@@ -94,25 +94,26 @@ func TestContractParityP0Batch2(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	projSvc := testhttp.NewTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     eph,
-		Version:       "test",
-		Logger:        logger,
-		Clock:         clk,
-		DBReady:       true,
-		EventBus:      bus,
-		Auth:          authSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Enrollment:    enrollSvc,
-		Messaging:     msgSvc,
-		Orchestration: orchSvc,
-		Content:       contentSvc,
-		Projects:      projSvc,
-		UI:            uiSvc,
+		Ephemeral:  eph,
+		Version:    "test",
+		Logger:     logger,
+		Clock:      clk,
+		DBReady:    true,
+		EventBus:   bus,
+		Auth:       authSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Enrollment: enrollSvc,
+		Messaging:  msgSvc,
+		Launches:   orchSvc,
+		Content:    contentSvc,
+		Projects:   projSvc,
+		UI:         uiSvc,
 	})
 	ts := httptest.NewServer(router)
 	defer ts.Close()

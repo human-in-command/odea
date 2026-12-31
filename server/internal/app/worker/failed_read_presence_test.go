@@ -113,7 +113,7 @@ func TestEvaluateAndTriggerWarmHibernate_SkipsOnPresenceError(t *testing.T) {
 	}
 	svc := newTestService(stubTxManager{}, repo.stores(), &recordingEventBus{}, eph, &stubClock{now: now}, logger, DefaultConfig())
 	orch := &recordingWarmHibernateOrch{}
-	svc.SetWarmHibernateOrchestrator(orch, orch)
+	svc.SetWarmHibernateOrchestrator(orch, orch, orch)
 
 	ctxUsed := 50
 	row := workerports.WarmHibernateCandidateRow{

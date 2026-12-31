@@ -1,0 +1,387 @@
+package launch
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
+)
+
+func (s *Service) TerminateLaunchAction(ctx context.Context, actor domain.Actor, actionID int64, reason string) (domain.Action, *int64, error) {
+	act, ownerMachID, err := s.loadTerminableLaunchAction(ctx, actor, actionID)
+	if err != nil {
+		return domain.Action{}, nil, err
+	}
+	if termAct, sid, handled, err := s.terminateLaunchedSessionIfDeclared(ctx, actor, act, reason); handled {
+		return termAct, &sid, err
+	}
+	if err := s.checkLaunchTerminationLauncher(ctx, actor, act, ownerMachID); err != nil {
+		return domain.Action{}, nil, err
+	}
+	machineID, paramsJSON := launchTerminationParams(act, ownerMachID, reason)
+	now := s.clock.Now().UTC()
+	created, err := s.queueLaunchTerminationAction(ctx, actor, act, paramsJSON, now)
+	if err != nil {
+		return domain.Action{}, nil, err
+	}
+	if machineID > 0 {
+		s.publishMachineWake(ctx, machineID, domain.LiveActionRequested{
+			ActionID:       created.ID,
+			LaunchActionID: act.ID,
+			Type:           created.Type,
+		})
+	}
+	return created, nil, nil
+}
+
+func (s *Service) loadTerminableLaunchAction(ctx context.Context, actor domain.Actor, actionID int64) (domain.Action, int64, error) {
+	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
+		return domain.Action{}, 0, domain.Forbidden(
+			apiv3.CodeAccessDenied,
+			"External gateways cannot terminate launch actions.",
+			"Authenticate as a session, machine, or operator.",
+		)
+	}
+	act, err := s.stores.Actions.GetActionByID(ctx, actionID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.Action{}, 0, domain.NotFound(
+				domain.CodeActionNotFound,
+				fmt.Sprintf("Launch action %d was not found.", actionID),
+				"Verify the action identifier.",
+			)
+		}
+		return domain.Action{}, 0, err
+	}
+	if act.Type != domain.ActionTypeSessionSpawn {
+		return domain.Action{}, 0, domain.NotFound(
+			domain.CodeActionNotFound,
+			fmt.Sprintf("Action %d is not a launch action.", actionID),
+			"Provide the identifier of a launch action.",
+		)
+	}
+	ownerMachID, ownerUserID, ownErr := s.stores.Actions.GetActionOwnership(ctx, actionID)
+	if ownErr != nil {
+		return domain.Action{}, 0, ownErr
+	}
+	if !domain.CanPerformSessionAction(domain.SessionActionCancelLaunch, domain.SessionActionRelation{
+		Owner: ownerUserID == actor.UserID,
+	}) {
+		return domain.Action{}, 0, domain.Forbidden(
+			apiv3.CodeForeignSession,
+			"You cannot terminate a launch action belonging to another owner.",
+			"Target an action within your own workspace.",
+		)
+	}
+	return act, ownerMachID, nil
+}
+
+// terminateLaunchedSessionIfDeclared terminates the launched session when it
+// already declared itself: the active session currently holding its handoff
+// lineage (or the original session if it is still active or nothing remains
+// active in the lineage).
+func (s *Service) terminateLaunchedSessionIfDeclared(ctx context.Context, actor domain.Actor, act domain.Action, reason string) (domain.Action, int64, bool, error) {
+	if len(act.Result) == 0 {
+		return domain.Action{}, 0, false, nil
+	}
+	var result struct {
+		SessionID float64 `json:"session_id"`
+	}
+	if json.Unmarshal(act.Result, &result) != nil || int64(result.SessionID) <= 0 {
+		return domain.Action{}, 0, false, nil
+	}
+	sid := s.resolveActiveLineageTarget(ctx, int64(result.SessionID))
+	termAct, err := s.TerminateSession(ctx, actor, sid, reason)
+	return termAct, sid, true, err
+}
+
+func (s *Service) checkLaunchTerminationLauncher(ctx context.Context, actor domain.Actor, act domain.Action, ownerMachID int64) error {
+	// Enforce termination hierarchy even before the launched session declares itself:
+	// operators and the target machine may always cancel; agent sessions may only cancel
+	// launches initiated by themselves (or by a session in their handoff lineage).
+	var lineage []int64
+	if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
+		lin, linErr := s.stores.Authz.GetSessionLineage(ctx, actor.SessionID)
+		if linErr != nil {
+			return linErr
+		}
+		lineage = lin
+	}
+	var launchRequesters []int64
+	if act.RequesterSessionID != nil && *act.RequesterSessionID > 0 {
+		launchRequesters = []int64{*act.RequesterSessionID}
+	}
+	if !domain.CanTerminateSession(actor, 0, ownerMachID, lineage, launchRequesters) {
+		return domain.Forbidden(
+			domain.CodeNotLauncher,
+			fmt.Sprintf("Launch action %d can only be terminated by its owner/operator or by the session that initiated it.", act.ID),
+			"Ask the spawning session in the thread, or the human operator.",
+		)
+	}
+	return nil
+}
+
+func launchTerminationParams(act domain.Action, machineID int64, reason string) (int64, []byte) {
+	machineID, toolName := launchTerminationMachineTool(act, machineID)
+	reason = strings.TrimSpace(reason)
+	termParams := apiv3.TerminateParameters{
+		Launch:         act.ID,
+		LaunchActionID: act.ID,
+		MachineID:      &machineID,
+		Mode:           "launch",
+		Reason:         &reason,
+		Tool:           &toolName,
+		WithoutSession: true,
+	}
+	addLaunchTerminationResultParams(&termParams, act)
+	paramsJSON, _ := json.Marshal(termParams)
+	return machineID, paramsJSON
+}
+
+func launchTerminationMachineTool(act domain.Action, machineID int64) (int64, string) {
+	if len(act.Parameters) == 0 {
+		return machineID, ""
+	}
+	// Read field by field: a field of another type is left empty.
+	var launched struct {
+		MachineID float64 `json:"machine_id"`
+		Tool      string  `json:"tool"`
+	}
+	_ = json.Unmarshal(act.Parameters, &launched)
+	if machineID <= 0 && launched.MachineID != 0 {
+		machineID = int64(launched.MachineID)
+	}
+	return machineID, strings.TrimSpace(launched.Tool)
+}
+
+func addLaunchTerminationResultParams(termParams *apiv3.TerminateParameters, act domain.Action) {
+	if len(act.Result) == 0 {
+		return
+	}
+	var launched launchedJob
+	_ = json.Unmarshal(act.Result, &launched)
+	if job := strings.TrimSpace(launched.Job); job != "" {
+		termParams.Job = &job
+	}
+	if key := strings.TrimSpace(launched.SessionKey); key != "" {
+		termParams.SessionKey = &key
+	}
+}
+
+func (s *Service) queueLaunchTerminationAction(ctx context.Context, actor domain.Actor, act domain.Action, paramsJSON []byte, now time.Time) (domain.Action, error) {
+	var reqAgentID, reqSessionID *int64
+	if actor.AgentID > 0 {
+		aid := actor.AgentID
+		reqAgentID = &aid
+	}
+	if actor.SessionID > 0 {
+		sid := actor.SessionID
+		reqSessionID = &sid
+	}
+	handle := actor.Handle()
+	if handle == "" {
+		handle = "operator"
+	}
+	var created domain.Action
+	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		c, txErr := s.createLaunchTerminationActionInTx(txCtx, actor, act, paramsJSON, now, reqAgentID, reqSessionID, handle)
+		created = c
+		return txErr
+	})
+	if err != nil {
+		return domain.Action{}, err
+	}
+	return created, nil
+}
+
+func (s *Service) createLaunchTerminationActionInTx(txCtx context.Context, actor domain.Actor, act domain.Action, paramsJSON []byte, now time.Time, reqAgentID, reqSessionID *int64, handle string) (domain.Action, error) {
+	parentID := act.ID
+	return s.stores.Launches.CreateAction(txCtx, domain.Action{
+		Type:                 domain.ActionTypeSessionTerminate,
+		TargetInstallationID: act.TargetInstallationID,
+		TargetToolAccountID:  act.TargetToolAccountID,
+		RequesterKind:        RequesterKindOf(actor),
+		RequesterAgentID:     reqAgentID,
+		RequesterSessionID:   reqSessionID,
+		RequesterHandle:      handle,
+		OriginThreadID:       act.OriginThreadID,
+		ParentActionID:       &parentID,
+		Depth:                act.Depth + 1,
+		State:                domain.ActionStateRequested,
+		Parameters:           paramsJSON,
+		RequestedAt:          now,
+	})
+}
+
+// resolveActiveLineageTarget resolves an already-ended session spawned by a
+// launch action to the active successor currently holding its handoff lineage.
+func (s *Service) resolveActiveLineageTarget(ctx context.Context, originSID int64) int64 {
+	if s.sessions == nil || originSID <= 0 {
+		return originSID
+	}
+	sess, err := s.sessions.GetSessionByID(ctx, originSID)
+	if err != nil || sess.EndedAt == nil {
+		return originSID
+	}
+	lineage, err := s.stores.Authz.GetSessionLineage(ctx, originSID)
+	if err != nil || len(lineage) == 0 {
+		return originSID
+	}
+	members := make([]domain.SessionLineageMember, 0, len(lineage))
+	for _, id := range lineage {
+		if id <= 0 {
+			continue
+		}
+		if id == originSID {
+			members = append(members, domain.SessionLineageMember{ID: id, EndedAt: sess.EndedAt})
+			continue
+		}
+		mSess, mErr := s.sessions.GetSessionByID(ctx, id)
+		if mErr != nil {
+			continue
+		}
+		members = append(members, domain.SessionLineageMember{ID: mSess.ID, EndedAt: mSess.EndedAt})
+	}
+	if activeID, found := domain.ResolveActiveLineageSession(originSID, members); found {
+		return activeID
+	}
+	return originSID
+}
+
+// SetSessionEffort dispatches an effort action to the session's connector. The
+// session keeps its effort until the connector confirms the change
+// (ReportActionResult).
+func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sessionID int64, reasoning string) (domain.Action, error) {
+	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
+		return domain.Action{}, domain.Forbidden(
+			apiv3.CodeAccessDenied,
+			"Authentication is required to change session effort.",
+			"Authenticate as the owning session or operator.",
+		)
+	}
+	if actor.Kind == domain.ActorSession && actor.SessionID != sessionID {
+		return domain.Action{}, domain.Forbidden(
+			apiv3.CodeForeignSession,
+			"A session may only change its own reasoning effort.",
+			"Target your own session identifier.",
+		)
+	}
+	level := strings.TrimSpace(reasoning)
+	if level == "" || len(level) > 40 {
+		return domain.Action{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Reasoning level must be between 1 and 40 characters.",
+			"Provide a valid reasoning level (e.g., low, medium, high, xhigh).",
+			apiv3.FieldProblem{Name: "reasoning", Problem: "must be between 1 and 40 characters"},
+		)
+	}
+
+	sess, err := s.sessions.GetSessionByID(ctx, sessionID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.Action{}, domain.NotFound(
+				apiv3.CodeUnknownSession,
+				fmt.Sprintf("Session %d was not found.", sessionID),
+				"Verify the session identifier.",
+			)
+		}
+		return domain.Action{}, err
+	}
+	if !domain.CanPerformSessionAction(domain.SessionActionChangeEffort, domain.SessionActionRelation{
+		Owner: sess.OwnerUserID == actor.UserID,
+	}) {
+		return domain.Action{}, domain.Forbidden(
+			apiv3.CodeForeignSession,
+			"Session belongs to another owner.",
+			"Target a session within your own workspace.",
+		)
+	}
+	if ref := domain.CheckSessionScope(actor, sess.MachineID); ref != nil {
+		return domain.Action{}, ref
+	}
+	if sess.EndedAt != nil {
+		return domain.Action{}, domain.Conflict(
+			apiv3.CodeSessionEnded,
+			fmt.Sprintf("Session %d has already ended.", sessionID),
+			"Ended sessions cannot change reasoning effort.",
+		)
+	}
+
+	now := s.clock.Now().UTC()
+	paramsJSON, _ := json.Marshal(apiv3.EffortParameters{
+		MachineID:  sess.MachineID,
+		Reasoning:  level,
+		SessionID:  sess.ID,
+		SessionKey: sess.SessionKey,
+		Tool:       domain.InferSessionTool(sess.Adapter, sess.AgentType),
+	})
+	var reqAgentID, reqSessionID *int64
+	if actor.AgentID > 0 {
+		aid := actor.AgentID
+		reqAgentID = &aid
+	}
+	if actor.SessionID > 0 {
+		sid := actor.SessionID
+		reqSessionID = &sid
+	}
+	handle := actor.Handle()
+	if handle == "" {
+		handle = sess.Handle()
+	}
+
+	var created domain.Action
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		sid := sess.ID
+		var txErr error
+		created, txErr = s.stores.Launches.CreateAction(txCtx, domain.Action{
+			Type:               domain.ActionTypeSessionEffortSet,
+			TargetSessionID:    &sid,
+			RequesterKind:      RequesterKindOf(actor),
+			RequesterAgentID:   reqAgentID,
+			RequesterSessionID: reqSessionID,
+			RequesterHandle:    handle,
+			Depth:              1,
+			State:              domain.ActionStateRequested,
+			Parameters:         paramsJSON,
+			RequestedAt:        now,
+		})
+		return txErr
+	})
+	if err != nil {
+		return domain.Action{}, err
+	}
+	s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
+		ActionID:  created.ID,
+		Reasoning: &level,
+		SessionID: sess.ID,
+		Type:      created.Type,
+	})
+	return created, nil
+}
+
+func parsePositiveInt64Value(raw any) int64 {
+	switch v := raw.(type) {
+	case float64:
+		if v > 0 && v == float64(int64(v)) {
+			return int64(v)
+		}
+	case int64:
+		if v > 0 {
+			return v
+		}
+	case int:
+		if v > 0 {
+			return int64(v)
+		}
+	case json.Number:
+		if n, err := v.Int64(); err == nil && n > 0 {
+			return n
+		}
+	}
+	return 0
+}

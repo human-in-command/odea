@@ -1,28 +1,27 @@
-// Package testorchestration builds the orchestration, handoff and runtime services for tests backed by PostgreSQL.
+// Package testorchestration builds the launch, tool accounts, handoff and runtime services for tests backed by PostgreSQL.
 package testorchestration
 
 import (
 	"odea/server/internal/adapters/postgres"
 	handoffapp "odea/server/internal/app/handoff"
+	launchapp "odea/server/internal/app/launch"
 	messagingapp "odea/server/internal/app/messaging"
-	orchestrationapp "odea/server/internal/app/orchestration"
 	runtimeapp "odea/server/internal/app/runtime"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/ports"
 	handoffports "odea/server/internal/ports/handoff"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
 	runtimeports "odea/server/internal/ports/runtime"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
-// Stores returns orchestrationapp.Stores wired to every repository port
+// Stores returns launchapp.Stores wired to every repository port
 // implemented by repo.
-func Stores(repo *postgres.OrchestrationRepo) orchestrationapp.Stores {
-	return orchestrationapp.Stores{
+func Stores(repo *postgres.OrchestrationRepo) launchapp.Stores {
+	return launchapp.Stores{
 		ToolAccounts:        repo,
 		Quotas:              repo,
 		Installations:       repo,
-		InstallAccounts:     repo,
-		MachineAccess:       repo,
-		ManagedCredentials:  repo,
 		Launches:            repo,
 		SpawnAttach:         repo,
 		LaunchApprovals:     repo,
@@ -32,42 +31,65 @@ func Stores(repo *postgres.OrchestrationRepo) orchestrationapp.Stores {
 		AutoHandoffNotices:  repo,
 		WarmHibernateCancel: repo,
 		ConnectorConfig:     repo,
-		InventoryChoices:    repo,
-		AuditLog:            repo,
 		TerminationRequests: repo,
 		ToolConnections:     repo,
-		MachineTokens:       repo,
 		DeliveryState:       repo,
-		LevelOverrides:      repo,
-		Levels:              repo,
-		LevelsPanel:         repo,
 		Authz:               repo,
 		Routing:             repo,
-		AccountMerge:        repo,
-		ProjectMarks:        repo,
 		ThreadZDR:           repo,
 	}
 }
 
-// New wires the orchestration service with every store served by repo, and a handoff service, as the server does.
+func ToolAccountStores(repo *postgres.OrchestrationRepo) toolaccountsapp.Stores {
+	return toolaccountsapp.Stores{
+		ToolAccounts:       repo,
+		Quotas:             repo,
+		Installations:      repo,
+		InstallAccounts:    repo,
+		MachineAccess:      repo,
+		ManagedCredentials: repo,
+		Launches:           repo,
+		Actions:            repo,
+		ConnectorConfig:    repo,
+		InventoryChoices:   repo,
+		AuditLog:           repo,
+		ToolConnections:    repo,
+		MachineTokens:      repo,
+		DeliveryState:      repo,
+		LevelOverrides:     repo,
+		Levels:             repo,
+		LevelsPanel:        repo,
+		Routing:            repo,
+		AccountMerge:       repo,
+		ProjectMarks:       repo,
+	}
+}
+
+type machineLookup interface {
+	launchports.MachineLookup
+	toolaccountsports.MachineLookup
+}
+
+// New wires the launch service with every store served by repo, and a handoff service, as the server does.
 func New(
 	tx ports.TxManager,
 	repo *postgres.OrchestrationRepo,
-	machines orchestrationports.MachineLookup,
+	machines machineLookup,
 	sessions *postgres.SessionRepo,
 	messaging *messagingapp.Service,
 	bus ports.EventBus,
 	clk ports.Clock,
-) *orchestrationapp.Service {
-	var sessionStore orchestrationports.SessionStore
+) *launchapp.Service {
+	var sessionStore launchports.SessionStore
 	stores := Stores(repo)
 	if sessions != nil {
 		sessionStore = sessions
 		stores.SessionMetadata = sessions
 	}
-	orch := orchestrationapp.NewService(tx, stores, machines, sessionStore, messaging, bus, clk)
-	NewHandoff(tx, repo, sessions, messaging, bus, clk, orch)
-	return orch
+	accounts := toolaccountsapp.NewService(tx, ToolAccountStores(repo), machines, sessionStore, bus, clk)
+	launches := launchapp.NewService(tx, stores, accounts, machines, sessionStore, messaging, bus, clk)
+	NewHandoff(tx, repo, sessions, messaging, bus, clk, launches)
+	return launches
 }
 
 func HandoffStores(repo *postgres.OrchestrationRepo) handoffapp.Stores {
@@ -101,14 +123,14 @@ func NewHandoff(
 	messaging *messagingapp.Service,
 	bus ports.EventBus,
 	clk ports.Clock,
-	orch *orchestrationapp.Service,
+	launches *launchapp.Service,
 ) *handoffapp.Service {
 	var sessionStore handoffports.SessionStore
 	if sessions != nil {
 		sessionStore = sessions
 	}
-	handoffs := handoffapp.NewService(tx, HandoffStores(repo), sessionStore, messaging, bus, clk, orch)
-	orch.SetHandoffs(handoffs)
+	handoffs := handoffapp.NewService(tx, HandoffStores(repo), sessionStore, messaging, bus, clk, launches)
+	launches.SetHandoffs(handoffs)
 	return handoffs
 }
 
@@ -138,14 +160,14 @@ func NewRuntime(
 	messaging *messagingapp.Service,
 	bus ports.EventBus,
 	clk ports.Clock,
-	orch *orchestrationapp.Service,
+	launches *launchapp.Service,
 	handoffs *handoffapp.Service,
 ) *runtimeapp.Service {
 	var sessionStore runtimeports.SessionStore
 	if sessions != nil {
 		sessionStore = sessions
 	}
-	return runtimeapp.NewService(tx, RuntimeStores(repo), sessionStore, messaging, bus, clk, handoffs, orch)
+	return runtimeapp.NewService(tx, RuntimeStores(repo), sessionStore, messaging, bus, clk, handoffs, launches)
 }
 
 func NewHandoffAndRuntime(
@@ -155,8 +177,8 @@ func NewHandoffAndRuntime(
 	messaging *messagingapp.Service,
 	bus ports.EventBus,
 	clk ports.Clock,
-	orch *orchestrationapp.Service,
+	launches *launchapp.Service,
 ) (*handoffapp.Service, *runtimeapp.Service) {
-	handoffs := NewHandoff(tx, repo, sessions, messaging, bus, clk, orch)
-	return handoffs, NewRuntime(tx, repo, sessions, messaging, bus, clk, orch, handoffs)
+	handoffs := NewHandoff(tx, repo, sessions, messaging, bus, clk, launches)
+	return handoffs, NewRuntime(tx, repo, sessions, messaging, bus, clk, launches, handoffs)
 }

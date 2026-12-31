@@ -10,7 +10,7 @@ import (
 	"slices"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/domain"
 )
 
@@ -22,7 +22,7 @@ func lineWakeKey(threadID, sessionID int64) string {
 
 // wakeKeyOf is the retry key of a list-level wake-up: one per thread, and one
 // per lineage, so that a retry of a lineage never widens to the thread.
-func wakeKeyOf(req orchestrationapp.WakeRequest) string {
+func wakeKeyOf(req launchapp.WakeRequest) string {
 	if req.Lineage != 0 {
 		return lineWakeKey(req.ThreadID, req.Lineage)
 	}
@@ -40,7 +40,7 @@ func (s *Service) WakeHibernatedHandoffsForThread(ctx context.Context, threadID 
 	if threadID <= 0 {
 		return 0, nil
 	}
-	woken, _, err := s.wakeThreadNow(ctx, orchestrationapp.WakeRequest{ThreadID: threadID, Exclude: excludeSessionID, Always: true})
+	woken, _, err := s.wakeThreadNow(ctx, launchapp.WakeRequest{ThreadID: threadID, Exclude: excludeSessionID, Always: true})
 	return woken, err
 }
 
@@ -58,9 +58,9 @@ func (s *Service) WakeHibernatedHandoffsForMessage(
 	if threadID <= 0 {
 		return 0, nil, nil
 	}
-	req := orchestrationapp.WakeRequest{ThreadID: threadID, Exclude: excludeSessionID, Always: humanAuthor}
+	req := launchapp.WakeRequest{ThreadID: threadID, Exclude: excludeSessionID, Always: humanAuthor}
 	if !humanAuthor {
-		req.Messages = []orchestrationapp.WokenMessage{{Msg: msg, ReplyParent: replyParentSession}}
+		req.Messages = []launchapp.WokenMessage{{Msg: msg, ReplyParent: replyParentSession}}
 	}
 	return s.wakeThreadNow(ctx, req)
 }
@@ -73,13 +73,13 @@ func (s *Service) WakeHibernatedLineOfSession(ctx context.Context, threadID, ses
 	if threadID <= 0 || sessionID <= 0 {
 		return 0, nil
 	}
-	woken, _, err := s.wakeThreadNow(ctx, orchestrationapp.WakeRequest{ThreadID: threadID, Lineage: sessionID, Always: true})
+	woken, _, err := s.wakeThreadNow(ctx, launchapp.WakeRequest{ThreadID: threadID, Lineage: sessionID, Always: true})
 	return woken, err
 }
 
 // listWakeCandidates lists the sleeping handoffs a wake-up may take: those of
 // the thread, or, for a lineage, those of its session and successors.
-func (s *Service) listWakeCandidates(ctx context.Context, req orchestrationapp.WakeRequest) ([]int64, error) {
+func (s *Service) listWakeCandidates(ctx context.Context, req launchapp.WakeRequest) ([]int64, error) {
 	if req.Lineage != 0 {
 		return s.stores.WarmHibernate.ListHibernatedHandoffIDsForSessionLine(ctx, req.ThreadID, req.Lineage)
 	}
@@ -89,7 +89,7 @@ func (s *Service) listWakeCandidates(ctx context.Context, req orchestrationapp.W
 // wakeThreadNow wakes what req asks for in its thread and returns the sessions
 // left asleep. What fails on a read or a write is queued for a retry; the first
 // error is returned.
-func (s *Service) wakeThreadNow(ctx context.Context, req orchestrationapp.WakeRequest) (int, []domain.SleepingSession, error) {
+func (s *Service) wakeThreadNow(ctx context.Context, req launchapp.WakeRequest) (int, []domain.SleepingSession, error) {
 	failedAt := s.clock.Now().UTC()
 	ids, err := s.listWakeCandidates(ctx, req)
 	if err != nil {
@@ -100,7 +100,7 @@ func (s *Service) wakeThreadNow(ctx context.Context, req orchestrationapp.WakeRe
 	return woken, asleep, err
 }
 
-func (s *Service) wakeListed(ctx context.Context, ids []int64, req orchestrationapp.WakeRequest, failedAt time.Time) (int, []domain.SleepingSession, error) {
+func (s *Service) wakeListed(ctx context.Context, ids []int64, req launchapp.WakeRequest, failedAt time.Time) (int, []domain.SleepingSession, error) {
 	var (
 		woken    int
 		asleep   []domain.SleepingSession
@@ -130,10 +130,10 @@ func (s *Service) wakeListed(ctx context.Context, ids []int64, req orchestration
 // wakeIfAsked wakes one handoff when req asks for it, else returns who stays
 // asleep. It queues the handoff when a read or a write failed, and takes it off
 // the list once settled.
-func (s *Service) wakeIfAsked(ctx context.Context, handoffID int64, req orchestrationapp.WakeRequest, failedAt time.Time) (bool, *domain.SleepingSession, error) {
+func (s *Service) wakeIfAsked(ctx context.Context, handoffID int64, req launchapp.WakeRequest, failedAt time.Time) (bool, *domain.SleepingSession, error) {
 	woken, asleep, err := s.wakeAddressed(ctx, handoffID, req)
 	switch {
-	case err != nil && orchestrationapp.RetriableWake(err):
+	case err != nil && launchapp.RetriableWake(err):
 		one := req
 		one.HandoffID = handoffID
 		s.launches.DeferWake(handoffWakeKey(handoffID), failedAt, one)
@@ -143,7 +143,7 @@ func (s *Service) wakeIfAsked(ctx context.Context, handoffID int64, req orchestr
 	return woken, asleep, err
 }
 
-func (s *Service) wakeAddressed(ctx context.Context, handoffID int64, req orchestrationapp.WakeRequest) (bool, *domain.SleepingSession, error) {
+func (s *Service) wakeAddressed(ctx context.Context, handoffID int64, req launchapp.WakeRequest) (bool, *domain.SleepingSession, error) {
 	if !req.Always {
 		h, err := s.stores.HandoffCore.GetHandoffByID(ctx, handoffID)
 		if err != nil {
@@ -160,7 +160,7 @@ func (s *Service) wakeAddressed(ctx context.Context, handoffID int64, req orches
 			MachineName: sess.MachineName,
 			Code:        sess.Code,
 		}
-		if !slices.ContainsFunc(req.Messages, func(m orchestrationapp.WokenMessage) bool {
+		if !slices.ContainsFunc(req.Messages, func(m launchapp.WokenMessage) bool {
 			return domain.MessageWakesHibernatedSession(false, m.Msg, who, m.ReplyParent)
 		}) {
 			return false, &who, nil
@@ -172,7 +172,7 @@ func (s *Service) wakeAddressed(ctx context.Context, handoffID int64, req orches
 
 // RetryWake runs a queued wake-up again. The claim of the handoff lets it wake
 // only once. A failure worth another try is returned, which keeps the entry.
-func (s *Service) RetryWake(ctx context.Context, req orchestrationapp.WakeRequest, failedAt time.Time) error {
+func (s *Service) RetryWake(ctx context.Context, req launchapp.WakeRequest, failedAt time.Time) error {
 	// The list again: the thread may have been closed or left since the failure.
 	ids, err := s.listWakeCandidates(ctx, req)
 	if err != nil {
@@ -189,7 +189,7 @@ func (s *Service) RetryWake(ctx context.Context, req orchestrationapp.WakeReques
 	var older []int64
 	for _, id := range ids {
 		h, err := s.stores.HandoffCore.GetHandoffByID(ctx, id)
-		if err != nil && orchestrationapp.RetriableWake(err) {
+		if err != nil && launchapp.RetriableWake(err) {
 			return err
 		}
 		if err == nil && !h.RequestedAt.After(failedAt) {
@@ -202,7 +202,7 @@ func (s *Service) RetryWake(ctx context.Context, req orchestrationapp.WakeReques
 }
 
 func retriableOrNil(err error) error {
-	if err != nil && orchestrationapp.RetriableWake(err) {
+	if err != nil && launchapp.RetriableWake(err) {
 		return err
 	}
 	return nil

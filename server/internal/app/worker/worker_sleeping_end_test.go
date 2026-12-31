@@ -82,7 +82,7 @@ func TestRunEndWithoutThreadTick_SleepingCandidateWarnsWithoutBreadcrumb(t *test
 		endPromptAt:           map[int64]*time.Time{},
 	}
 	svc := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
-	svc.SetWarmHibernateOrchestrator(&fakeWarmHibernateOrchestrator{}, &fakeWarmHibernateOrchestrator{})
+	svc.SetWarmHibernateOrchestrator(&fakeWarmHibernateOrchestrator{}, &fakeWarmHibernateOrchestrator{}, &fakeWarmHibernateOrchestrator{})
 
 	if n, err := svc.RunEndWithoutThreadTick(ctx); err != nil || n != 1 {
 		t.Fatalf("warn tick: n=%d err=%v", n, err)
@@ -122,7 +122,7 @@ func TestRunEndWithoutThreadTick_SleepingCandidateEndedAfterGrace(t *testing.T) 
 	}
 	orch := &fakeWarmHibernateOrchestrator{moved: true}
 	svc := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
-	svc.SetWarmHibernateOrchestrator(orch, orch)
+	svc.SetWarmHibernateOrchestrator(orch, orch, orch)
 
 	clk.now = t0.Add(31 * time.Minute)
 	eventsBefore := len(bus.events)
@@ -159,7 +159,7 @@ func TestRunEndWithoutThreadTick_SleepingWakeUpWins(t *testing.T) {
 	}
 	orch := &fakeWarmHibernateOrchestrator{moved: false}
 	svc := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
-	svc.SetWarmHibernateOrchestrator(orch, orch)
+	svc.SetWarmHibernateOrchestrator(orch, orch, orch)
 
 	if n, err := svc.RunEndWithoutThreadTick(ctx); err != nil || n != 0 {
 		t.Fatalf("wake-up-wins tick: n=%d err=%v", n, err)

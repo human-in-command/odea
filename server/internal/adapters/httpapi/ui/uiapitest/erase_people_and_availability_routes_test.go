@@ -92,6 +92,7 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
@@ -108,7 +109,7 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		Sessions:      sessionSvc,
 		Messaging:     messagingSvc,
 		Content:       contentSvc,
-		Orchestration: orchSvc,
+		Launches:      orchSvc,
 		Projects:      projectsSvc,
 		UI:            uiSvc,
 		PasskeyRPID:   "localhost",

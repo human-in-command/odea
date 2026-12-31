@@ -14,7 +14,7 @@ type handoffProject struct {
 }
 
 func (s *Service) loadHandoffProject(ctx context.Context, sess domain.SessionDetail) (handoffProject, error) {
-	marks, err := s.launches.ProjectMarksOfSession(ctx, sess)
+	marks, err := s.accounts.ProjectMarksOfSession(ctx, sess)
 	if err != nil || (!marks.ClientZDR && !marks.NoSupervised) {
 		return handoffProject{marks: marks}, domain.ReadFailed(err)
 	}

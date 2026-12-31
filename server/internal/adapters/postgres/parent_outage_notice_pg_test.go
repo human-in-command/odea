@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -119,7 +119,7 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 		Kind: domain.ActorMachine, UserID: user.ID, MachineID: mach.ID, MachineName: mach.Name,
 	}
 
-	if _, err := orchSvc.DeclareInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
+	if _, err := orchSvc.ToolAccounts().DeclareInstallations(ctx, machineActor, []toolaccountsapp.InstallationItemInput{
 		{Tool: "claude-code", Version: "2.5.0", Provider: "anthropic"},
 	}, nil); err != nil {
 		t.Fatalf("DeclareInstallations: %v", err)
@@ -131,13 +131,13 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 	resetAt := now.Add(2 * time.Hour)
 	putAnthropicQuota := func(util *float64) {
 		t.Helper()
-		if _, err := orchSvc.PutConnectorToolAccounts(ctx, machineActor, []orchestrationapp.ConnectorToolAccountInput{{
+		if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{{
 			Provider:    "anthropic",
 			Label:       "Anthropic",
 			Type:        "subscription",
 			Identifier:  "anthropic:default",
 			Reliability: "official",
-			Quotas: []orchestrationapp.ConnectorToolAccountQuotaInput{{
+			Quotas: []toolaccountsapp.ConnectorToolAccountQuotaInput{{
 				Window:      "5h",
 				Utilization: util,
 				ResetsAt:    &resetAt,
@@ -286,7 +286,7 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 	if _, err := pool.Exec(ctx, `UPDATE users SET auto_switch_on_unavailable = TRUE WHERE id = $1`, user.ID); err != nil {
 		t.Fatalf("enable auto_switch_on_unavailable: %v", err)
 	}
-	if _, err := orchSvc.PutConnectorToolAccounts(ctx, machineActor, []orchestrationapp.ConnectorToolAccountInput{
+	if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{
 		{
 			Provider:    "anthropic",
 			Label:       "Anthropic",
@@ -294,7 +294,7 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 			Identifier:  "anthropic:default",
 			Reliability: "official",
 			State:       string(domain.ToolAccountStateConfirmed),
-			Quotas:      []orchestrationapp.ConnectorToolAccountQuotaInput{{Window: "5h", Utilization: &u100, ResetsAt: &resetAt}},
+			Quotas:      []toolaccountsapp.ConnectorToolAccountQuotaInput{{Window: "5h", Utilization: &u100, ResetsAt: &resetAt}},
 		},
 		{
 			Provider:    "google",
@@ -303,13 +303,13 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 			Identifier:  "google:default",
 			Reliability: "official",
 			State:       string(domain.ToolAccountStateConfirmed),
-			Quotas:      []orchestrationapp.ConnectorToolAccountQuotaInput{{Window: "5h", Utilization: &u10, ResetsAt: &resetAt}},
+			Quotas:      []toolaccountsapp.ConnectorToolAccountQuotaInput{{Window: "5h", Utilization: &u10, ResetsAt: &resetAt}},
 		},
 	}); err != nil {
 		t.Fatalf("PutConnectorToolAccounts google: %v", err)
 	}
 	confirmedCaps := map[string]json.RawMessage{"state": json.RawMessage(`"confirmed"`)}
-	if _, err := orchSvc.DeclareInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
+	if _, err := orchSvc.ToolAccounts().DeclareInstallations(ctx, machineActor, []toolaccountsapp.InstallationItemInput{
 		{Tool: "claude-code", Version: "2.5.0", Provider: "anthropic", AccountKey: "anthropic:default", Capabilities: confirmedCaps},
 		{Tool: "gemini", Version: "1.4.2", Provider: "google", AccountKey: "google:default", Capabilities: confirmedCaps},
 	}, nil); err != nil {

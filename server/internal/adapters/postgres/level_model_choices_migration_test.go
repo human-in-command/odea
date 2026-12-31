@@ -9,7 +9,7 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
 // TestLevelModelChoicesMigration000057 upgrades a populated database from
@@ -113,7 +113,7 @@ func TestLevelModelChoicesMigration000057(t *testing.T) {
 	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
 	if err := orch.UpsertUserLevelModelChoices(ctx, userID,
 		[]domain.LevelModelChoice{{Tool: "claude-code", Provider: "anthropic", LevelRank: 40, ModelID: ""}},
-		[]orchestrationports.LevelChoiceKey{{Tool: "claude-code", Provider: "anthropic", Rank: 30}},
+		[]toolaccountsports.LevelChoiceKey{{Tool: "claude-code", Provider: "anthropic", Rank: 30}},
 		now); err != nil {
 		t.Fatalf("UpsertUserLevelModelChoices: %v", err)
 	}

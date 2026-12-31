@@ -94,23 +94,24 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     ephemeral,
-		Version:       "test",
-		Auth:          authSvc,
-		Enrollment:    enrollSvc,
-		Machines:      machineSvc,
-		Sessions:      sessionSvc,
-		Messaging:     msgSvc,
-		Orchestration: orchSvc,
-		Content:       contentSvc,
-		UI:            uiSvc,
-		DBReady:       true,
-		Clock:         clk,
-		Logger:        logger,
+		Ephemeral:  ephemeral,
+		Version:    "test",
+		Auth:       authSvc,
+		Enrollment: enrollSvc,
+		Machines:   machineSvc,
+		Sessions:   sessionSvc,
+		Messaging:  msgSvc,
+		Launches:   orchSvc,
+		Content:    contentSvc,
+		UI:         uiSvc,
+		DBReady:    true,
+		Clock:      clk,
+		Logger:     logger,
 	})
 
 	// Seed two users, two machines for user 1, one machine for user 2.
@@ -453,23 +454,24 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     ephemeral,
-		Version:       "test",
-		Auth:          authSvc,
-		Enrollment:    enrollSvc,
-		Machines:      machineSvc,
-		Sessions:      sessionSvc,
-		Messaging:     msgSvc,
-		Orchestration: orchSvc,
-		Content:       contentSvc,
-		UI:            uiSvc,
-		DBReady:       true,
-		Clock:         clk,
-		Logger:        logger,
+		Ephemeral:  ephemeral,
+		Version:    "test",
+		Auth:       authSvc,
+		Enrollment: enrollSvc,
+		Machines:   machineSvc,
+		Sessions:   sessionSvc,
+		Messaging:  msgSvc,
+		Launches:   orchSvc,
+		Content:    contentSvc,
+		UI:         uiSvc,
+		DBReady:    true,
+		Clock:      clk,
+		Logger:     logger,
 	})
 
 	u1, err := authRepo.CreateUser(ctx, domain.User{Login: "decl_owner", Email: "decl@example.com", DisplayName: "Decl Owner"})
@@ -874,12 +876,13 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := testui.New(uiRepo, clk, "test")
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,
 		Version:   "test", Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc,
-		Sessions: sessionSvc, Messaging: msgSvc, Orchestration: orchSvc, Content: contentSvc,
+		Sessions: sessionSvc, Messaging: msgSvc, Launches: orchSvc, Content: contentSvc,
 		UI: uiSvc, DBReady: true, Clock: clk, Logger: logger,
 	})
 
@@ -1072,13 +1075,14 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,
 		Version:   "test", Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc,
-		Sessions: sessionSvc, Messaging: msgSvc, Orchestration: orchSvc,
+		Sessions: sessionSvc, Messaging: msgSvc, Launches: orchSvc,
 		Content: contentSvc, UI: uiSvc, DBReady: true, Clock: clk, Logger: logger,
 	})
 

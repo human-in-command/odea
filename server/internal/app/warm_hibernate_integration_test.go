@@ -58,15 +58,17 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
+	orchSvc.ToolAccounts().SetLogger(logger)
 	handoffSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(handoffSvc)
 
 	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
-	workerSvc.SetWarmHibernateOrchestrator(handoffSvc, orchSvc)
+	workerSvc.SetWarmHibernateOrchestrator(handoffSvc, orchSvc, orchSvc.ToolAccounts())
 
 	// 1. Seed owner with warm_hibernate_enabled = TRUE, machine, tool account, installation, and approved repo.
 	var ownerID, machineID, humanAgentID, agentID, toolAccountID, instID int64
@@ -561,15 +563,17 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
+	orchSvc.ToolAccounts().SetLogger(logger)
 	handoffSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(handoffSvc)
 
 	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
-	workerSvc.SetWarmHibernateOrchestrator(handoffSvc, orchSvc)
+	workerSvc.SetWarmHibernateOrchestrator(handoffSvc, orchSvc, orchSvc.ToolAccounts())
 
 	var ownerID, machineID, humanAgentID, agentID, toolAccountID, instID int64
 	if err := pool.QueryRow(ctx, `
@@ -892,15 +896,17 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
+	orchSvc.ToolAccounts().SetLogger(logger)
 	handoffSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(handoffSvc)
 
 	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
-	workerSvc.SetWarmHibernateOrchestrator(handoffSvc, orchSvc)
+	workerSvc.SetWarmHibernateOrchestrator(handoffSvc, orchSvc, orchSvc.ToolAccounts())
 
 	var ownerID, machineID, humanAgentID, agentID, observerAgentID, observerSessID, toolAccountID, instID int64
 	if err := pool.QueryRow(ctx, `
@@ -1179,14 +1185,16 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
+	orchSvc.ToolAccounts().SetLogger(logger)
 	handoffSvc.SetLogger(logger)
 
 	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
-	workerSvc.SetWarmHibernateOrchestrator(handoffSvc, orchSvc)
+	workerSvc.SetWarmHibernateOrchestrator(handoffSvc, orchSvc, orchSvc.ToolAccounts())
 
 	var ownerID, machineID, humanAgentID, agentID, toolAccountID, instID int64
 	if err := pool.QueryRow(ctx, `

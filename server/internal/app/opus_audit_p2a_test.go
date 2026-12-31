@@ -485,6 +485,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc, handoffSvc)
 	eph := postgres.NewEphemeralStore(pool, clk)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	runtimeSvc.SetEphemeralStore(eph)
 

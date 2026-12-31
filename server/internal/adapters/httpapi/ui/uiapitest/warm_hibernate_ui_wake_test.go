@@ -90,26 +90,27 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	msgSvc.SetHibernatedHandoffWaker(handoffSvc)
 	uiSvc := testui.New(uiRepo, clk, "test-hib-ui")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
-		Version:       "test-hib-ui",
-		Clock:         clk,
-		Logger:        logger,
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Messaging:     msgSvc,
-		Orchestration: orchSvc,
-		Handoffs:      handoffSvc,
-		UI:            uiSvc,
-		EventBus:      bus,
-		Ephemeral:     eph,
+		Version:    "test-hib-ui",
+		Clock:      clk,
+		Logger:     logger,
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Messaging:  msgSvc,
+		Launches:   orchSvc,
+		Handoffs:   handoffSvc,
+		UI:         uiSvc,
+		EventBus:   bus,
+		Ephemeral:  eph,
 	})
 
 	srv := httptest.NewServer(handler)
@@ -391,6 +392,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	uiSvc := testui.New(uiRepo, clk, "test-hib-file")
 
@@ -398,7 +400,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Version: "test-hib-file", Clock: clk, Logger: logger, DBReady: true,
 		Auth: authSvc, Enrollment: enrSvc, Machines: machSvc, Sessions: sessSvc,
-		Messaging: msgSvc, Content: contentSvc, Orchestration: orchSvc, Handoffs: handoffSvc,
+		Messaging: msgSvc, Content: contentSvc, Launches: orchSvc, Handoffs: handoffSvc,
 		UI: uiSvc, EventBus: bus, Ephemeral: eph,
 	})
 	srv := httptest.NewServer(handler)

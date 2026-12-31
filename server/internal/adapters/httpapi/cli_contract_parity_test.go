@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
+	launchhttp "odea/server/internal/adapters/httpapi/launch"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
-	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/domain"
 	"testing"
 	"time"
@@ -91,7 +91,7 @@ func TestCLIContractCapabilitiesMetricsAgeAndMachinesModels(t *testing.T) {
 		t.Fatalf("expected model_descriptions entry for claude-sonnet-4-6, got %v", descs)
 	}
 
-	launchOut := orchestrationhttp.LaunchResultToJSON(orchestrationapp.LaunchSessionResult{
+	launchOut := launchhttp.LaunchResultToJSON(launchapp.LaunchSessionResult{
 		Action:     domain.Action{ID: 77, State: "pending"},
 		ChosenTool: "codex",
 		ThreadID:   42,

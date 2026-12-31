@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
 // loadOwnerModelSelectionDataSQL extends loadOwnerToolAccountDataSQL with the
@@ -80,16 +80,16 @@ type ownerLastLaunchRow struct {
 // reads for an owner (tool accounts, quotas, installations, auto-switch flag,
 // level overrides and choices, last launch per provider) in one PostgreSQL
 // round-trip.
-func (r *OrchestrationRepo) LoadOwnerModelSelectionData(ctx context.Context, ownerUserID int64) (orchestrationports.OwnerModelSelectionData, error) {
+func (r *OrchestrationRepo) LoadOwnerModelSelectionData(ctx context.Context, ownerUserID int64) (toolaccountsports.OwnerModelSelectionData, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var accountsJSON, quotasJSON, installationsJSON, overridesJSON, choicesJSON, launchesJSON []byte
 	var autoSwitch *bool
 	if err := q.QueryRow(ctx, loadOwnerModelSelectionDataSQL, ownerUserID, domain.ActionTypeSessionSpawn).Scan(
 		&accountsJSON, &quotasJSON, &installationsJSON, &autoSwitch, &overridesJSON, &choicesJSON, &launchesJSON,
 	); err != nil {
-		return orchestrationports.OwnerModelSelectionData{}, fmt.Errorf("load model selection data for owner %d: %w", ownerUserID, err)
+		return toolaccountsports.OwnerModelSelectionData{}, fmt.Errorf("load model selection data for owner %d: %w", ownerUserID, err)
 	}
-	var out orchestrationports.OwnerModelSelectionData
+	var out toolaccountsports.OwnerModelSelectionData
 	var err error
 	if out.Accounts, err = decodeOwnerToolAccounts(accountsJSON); err != nil {
 		return out, fmt.Errorf("decode tool accounts for owner %d: %w", ownerUserID, err)

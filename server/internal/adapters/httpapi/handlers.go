@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	toolaccountshttp "odea/server/internal/adapters/httpapi/toolaccounts"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"time"
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
@@ -15,10 +17,10 @@ import (
 	contentapp "odea/server/internal/app/content"
 	handoffapp "odea/server/internal/app/handoff"
 	incidentsapp "odea/server/internal/app/incidents"
+	launchapp "odea/server/internal/app/launch"
 	machinesapp "odea/server/internal/app/machines"
 	memoryapp "odea/server/internal/app/memory"
 	messagingapp "odea/server/internal/app/messaging"
-	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
 	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
@@ -60,7 +62,7 @@ type Dependencies struct {
 	Sessions         *sessionapp.Service
 	Messaging        *messagingapp.Service
 	Content          *contentapp.Service
-	Orchestration    *orchestrationapp.Service
+	Launches         *launchapp.Service
 	Handoffs         *handoffapp.Service
 	Runtime          *runtimeapp.Service
 	Projects         *projectsapp.Service
@@ -256,8 +258,8 @@ func (rt *Router) reads() *httpx.ReadModel {
 	if rt.deps.Sessions != nil {
 		rd.Sessions = sessionReadAdapter{svc: rt.deps.Sessions}
 	}
-	if rt.deps.Orchestration != nil {
-		rd.Orchestration = rt.deps.Orchestration
+	if rt.deps.Launches != nil {
+		rd.ToolAccounts = rt.toolAccounts()
 	}
 	return rd
 }
@@ -308,7 +310,7 @@ func (rt *Router) registerMessagingRoutes() {
 		Messaging:               rt.deps.Messaging,
 		Conduct:                 rt.deps.Conduct,
 		Reads:                   rt.reads(),
-		HasOrchestration:        rt.deps.Orchestration != nil,
+		HasOrchestration:        rt.deps.Launches != nil,
 		ClaimAgentNews:          rt.claimAgentNews,
 		RequestedSessionLevels:  rt.requestedSessionLevels,
 		ListOwnedHandoffIDs:     rt.listOwnedHandoffIDs,
@@ -380,7 +382,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		ThumbCache:            rt.thumbCache,
 		DBReady:               rt.deps.DBReady,
 		HasProjects:           rt.deps.Projects != nil,
-		HasOrchestration:      rt.deps.Orchestration != nil,
+		HasOrchestration:      rt.deps.Launches != nil,
 		HasMessaging:          rt.deps.Messaging != nil,
 		SSEHeartbeatInterval:  rt.deps.SSEHeartbeatInterval,
 		AutoAnswerNotBefore:   rt.deps.AutoAnswerNotBefore,
@@ -421,8 +423,8 @@ func (rt *Router) uiDeps() uihttp.Deps {
 	if rt.messagingHandler != nil {
 		d.ComputeThreadsWorkingState = rt.messagingHandler.ComputeThreadsWorkingState
 	}
-	if rt.deps.Orchestration != nil {
-		d.OpenSessionsByAccount = rt.deps.Orchestration.OpenSessionsByAccount
+	if rt.deps.Launches != nil {
+		d.OpenSessionsByAccount = rt.toolAccounts().OpenSessionsByAccount
 	}
 	if rt.deps.Sessions != nil {
 		d.ChangeSessionRole = func(ctx context.Context, actor domain.Actor, sessionID int64, role string) (string, string, error) {
@@ -562,4 +564,25 @@ func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Reque
 		return
 	}
 	rt.mux.ServeHTTP(writer, request)
+}
+
+func (rt *Router) toolAccounts() *toolaccountsapp.Service {
+	if rt.deps.Launches == nil {
+		return nil
+	}
+	return rt.deps.Launches.ToolAccounts()
+}
+
+func (rt *Router) registerToolAccountRoutes() {
+	toolaccountshttp.Register(rt.mux, toolaccountshttp.Deps{
+		Clock:                   rt.deps.Clock,
+		Logger:                  rt.deps.Logger,
+		DBReady:                 rt.deps.DBReady,
+		Location:                rt.deps.Location,
+		ToolAccounts:            rt.toolAccounts(),
+		Reads:                   rt.reads(),
+		LoadSessionSpaces:       rt.loadSessionSpaces,
+		PublishedPublicKey:      rt.publishedPublicKey,
+		ServedVersionForMachine: rt.servedVersionForMachine,
+	})
 }

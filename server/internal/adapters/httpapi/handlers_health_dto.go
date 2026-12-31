@@ -11,40 +11,40 @@ import (
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	incidentshttp "odea/server/internal/adapters/httpapi/incidents"
+	launchhttp "odea/server/internal/adapters/httpapi/launch"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	memoryhttp "odea/server/internal/adapters/httpapi/memory"
 	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
-	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	sessionhttp "odea/server/internal/adapters/httpapi/session"
 	uihttp "odea/server/internal/adapters/httpapi/ui"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	orchestrationports "odea/server/internal/ports/orchestration"
 	sessionports "odea/server/internal/ports/session"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 	"odea/shared/apiv3"
 )
 
 // Router holds the HTTP handlers and exposes the fully wrapped http.Handler.
 type Router struct {
-	deps                 Dependencies
-	mux                  *http.ServeMux
-	passkeys             *authhttp.PasskeyCeremonyStore
-	telemetry            *httpx.UiTelemetryCollector
-	functionalMetrics    *httpx.FunctionalMetricsTracker
-	thumbCache           *httpx.ThumbnailCache
-	presence             *httpx.UserPresenceTracker
-	ipLimiter            *httpx.IPRateLimiter
-	machinesHandler      *machineshttp.Handler
-	contentHandler       *contenthttp.Handler
-	messagingHandler     *messaginghttp.Handler
-	orchestrationHandler *orchestrationhttp.Handler
-	uiHandler            *uihttp.Handler
-	healthWriteMu        sync.Mutex
-	healthWriteAt        time.Time
-	healthWriteOK        bool
-	healthWriteErr       string
+	deps              Dependencies
+	mux               *http.ServeMux
+	passkeys          *authhttp.PasskeyCeremonyStore
+	telemetry         *httpx.UiTelemetryCollector
+	functionalMetrics *httpx.FunctionalMetricsTracker
+	thumbCache        *httpx.ThumbnailCache
+	presence          *httpx.UserPresenceTracker
+	ipLimiter         *httpx.IPRateLimiter
+	machinesHandler   *machineshttp.Handler
+	contentHandler    *contenthttp.Handler
+	messagingHandler  *messaginghttp.Handler
+	launchHandler     *launchhttp.Handler
+	uiHandler         *uihttp.Handler
+	healthWriteMu     sync.Mutex
+	healthWriteAt     time.Time
+	healthWriteOK     bool
+	healthWriteErr    string
 }
 
 // NewRouter constructs the /api/v3/ HTTP handler with its middleware chain.
@@ -76,16 +76,16 @@ func newRouter(deps Dependencies) (*Router, Dependencies) {
 		deps.Metrics = httpx.NewMetrics(nil)
 	}
 	deps.Metrics.SetBuildInfo(deps.Version, deps.Commit)
-	if deps.Sessions != nil && deps.Orchestration != nil {
-		deps.Sessions.SetSpawnAttacher(deps.Orchestration)
+	if deps.Sessions != nil && deps.Launches != nil {
+		deps.Sessions.SetSpawnAttacher(deps.Launches)
 	}
 	if deps.Content != nil {
 		if deps.Messaging != nil {
 			deps.Messaging.SetContentService(deps.Content)
 			deps.Content.SetThreadReadChecker(deps.Messaging.CanReadThread)
 		}
-		if deps.Orchestration != nil {
-			deps.Orchestration.SetContentService(deps.Content)
+		if deps.Launches != nil {
+			deps.Launches.SetContentService(deps.Content)
 		}
 	}
 	wireRouterEphemeral(deps)
@@ -97,15 +97,16 @@ func newRouter(deps Dependencies) (*Router, Dependencies) {
 			deps.Handoffs.SetConductRepository(deps.Conduct)
 		}
 	}
-	if deps.Incidents != nil && deps.Orchestration != nil {
-		deps.Orchestration.SetIncidentService(deps.Incidents)
+	if deps.Incidents != nil && deps.Launches != nil {
+		deps.Launches.SetIncidentService(deps.Incidents)
 	}
 	if deps.Logger != nil {
 		if deps.Messaging != nil {
 			deps.Messaging.SetLogger(deps.Logger)
 		}
-		if deps.Orchestration != nil {
-			deps.Orchestration.SetLogger(deps.Logger)
+		if deps.Launches != nil {
+			deps.Launches.SetLogger(deps.Logger)
+			deps.Launches.ToolAccounts().SetLogger(deps.Logger)
 		}
 		if deps.Handoffs != nil {
 			deps.Handoffs.SetLogger(deps.Logger)
@@ -196,7 +197,7 @@ func (rt *Router) registerRoutes() {
 		LoadAccountMarks:   rt.loadMachineAccountMarks,
 		LoadProjectIndex:   rt.loadProjectIndex,
 		LoadSessionSpaces:  rt.loadSessionSpaces,
-		HasOrchestration:   rt.deps.Orchestration != nil,
+		HasOrchestration:   rt.deps.Launches != nil,
 		MachineLoad:        rt.deps.MachineLoad,
 
 		LoadLaunchConsentRequests: rt.loadLaunchConsentRequests(),
@@ -211,15 +212,16 @@ func (rt *Router) registerRoutes() {
 		listSessionProjectRows = rt.listSessionProjectRowsForSession
 	}
 	var getOwnerCreditStates func(ctx context.Context, ownerUserID int64, inputs []sessionhttp.DeliverySessionCreditInput, installations []domain.Installation) (map[int64]domain.DeliverySessionState, error)
-	if rt.deps.Orchestration != nil {
+	if rt.deps.Launches != nil {
 		getOwnerCreditStates = rt.getOwnerCreditStates
 	}
 	var authorizeThreadRead func(ctx context.Context, actor domain.Actor, threadID int64) error
 	if rt.deps.Messaging != nil {
 		authorizeThreadRead = rt.deps.Messaging.AuthorizeThreadRead
 	}
-	// Before the session routes: session welcome/served-welcome use orchestrationHandler callbacks.
-	rt.registerOrchestrationRoutes()
+	// Before the session routes: session welcome/served-welcome use launchHandler callbacks.
+	rt.registerLaunchRoutes()
+	rt.registerToolAccountRoutes()
 	rt.registerHandoffRoutes()
 	rt.registerRuntimeRoutes()
 	// Before the session routes: they take a method value of the messaging handler.
@@ -231,7 +233,7 @@ func (rt *Router) registerRoutes() {
 		DBReady:                           rt.deps.DBReady,
 		Ephemeral:                         rt.deps.Ephemeral,
 		EventBus:                          rt.deps.EventBus,
-		HasOrchestration:                  rt.deps.Orchestration != nil,
+		HasOrchestration:                  rt.deps.Launches != nil,
 		Sessions:                          rt.deps.Sessions,
 		Reads:                             rt.reads(),
 		PublishSessionTeamUIEventAsync:    rt.publishSessionTeamUIEventAsync,
@@ -425,15 +427,15 @@ func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) canSpawnToolOnMachine(ctx context.Context, ownerUserID int64) func(machineID int64, agentType string) bool {
-	if rt.deps.Orchestration == nil {
+	if rt.deps.Launches == nil {
 		return func(int64, string) bool { return false }
 	}
-	spawnableByMachine, sErr := rt.deps.Orchestration.SpawnableInstallationsByOwner(ctx, ownerUserID)
+	spawnableByMachine, sErr := rt.toolAccounts().SpawnableInstallationsByOwner(ctx, ownerUserID)
 	if sErr != nil && rt.deps.Logger != nil {
 		rt.deps.Logger.ErrorContext(ctx, "load spawnable installations for candidates failed", "error", sErr, "user_id", ownerUserID)
 	}
 	return func(machineID int64, agentType string) bool {
-		return orchestrationapp.CanSpawnToolOnMachine(agentType, spawnableByMachine[machineID])
+		return toolaccountsapp.CanSpawnToolOnMachine(agentType, spawnableByMachine[machineID])
 	}
 }
 
@@ -471,10 +473,10 @@ func (rt *Router) isNewcomerGuideActive(ctx context.Context, actor domain.Actor)
 }
 
 func (rt *Router) launchInstruction(ctx context.Context, launch sessionports.WelcomeLaunchAction) string {
-	if rt.orchestrationHandler == nil {
+	if rt.launchHandler == nil {
 		return ""
 	}
-	return rt.orchestrationHandler.LaunchInstruction(ctx, orchestrationhttp.LaunchActionInput{
+	return rt.launchHandler.LaunchInstruction(ctx, launchhttp.LaunchActionInput{
 		ActionID:        launch.ActionID,
 		RequesterHandle: launch.RequesterHandle,
 		OriginThreadID:  launch.OriginThreadID,
@@ -482,19 +484,16 @@ func (rt *Router) launchInstruction(ctx context.Context, launch sessionports.Wel
 	})
 }
 
-func (rt *Router) registerOrchestrationRoutes() {
-	rt.orchestrationHandler = orchestrationhttp.Register(rt.mux, orchestrationhttp.Deps{
+func (rt *Router) registerLaunchRoutes() {
+	rt.launchHandler = launchhttp.Register(rt.mux, launchhttp.Deps{
 		Clock:                     rt.deps.Clock,
 		Logger:                    rt.deps.Logger,
 		DBReady:                   rt.deps.DBReady,
-		Location:                  rt.deps.Location,
-		Orchestration:             rt.deps.Orchestration,
+		Launches:                  rt.deps.Launches,
 		Reads:                     rt.reads(),
 		VerifyThreadLaunchAccess:  rt.verifyThreadLaunchAccess,
 		RecordRepoApprovalRefusal: rt.recordRepoApprovalRefusal,
 		IsNewcomerGuideActive:     rt.isNewcomerGuideActive,
-		LoadSessionSpaces:         rt.loadSessionSpaces,
-		PublishedPublicKey:        rt.publishedPublicKey,
 		ServedVersionForMachine:   rt.servedVersionForMachine,
 		LaunchMachineFacts:        rt.machinesHandler.LaunchMachineFacts,
 	})
@@ -506,9 +505,9 @@ func (rt *Router) getOwnerCreditStates(
 	inputs []sessionhttp.DeliverySessionCreditInput,
 	installations []domain.Installation,
 ) (map[int64]domain.DeliverySessionState, error) {
-	converted := make([]orchestrationports.DeliverySessionCreditInput, len(inputs))
+	converted := make([]toolaccountsports.DeliverySessionCreditInput, len(inputs))
 	for i, in := range inputs {
-		converted[i] = orchestrationports.DeliverySessionCreditInput{
+		converted[i] = toolaccountsports.DeliverySessionCreditInput{
 			SessionID:      in.SessionID,
 			MachineID:      in.MachineID,
 			Adapter:        in.Adapter,
@@ -518,7 +517,7 @@ func (rt *Router) getOwnerCreditStates(
 			InstallationID: in.InstallationID,
 		}
 	}
-	return rt.deps.Orchestration.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, converted, installations)
+	return rt.toolAccounts().GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, converted, installations)
 }
 
 func (rt *Router) loadVisibleThreadForContent(ctx context.Context, userID, threadID int64) (domain.ThreadSummary, error) {

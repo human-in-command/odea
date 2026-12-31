@@ -253,7 +253,7 @@ func TestOverviewSessionFoldsAndLevelsUseBundleWithoutExtraReads(t *testing.T) {
 	h := NewHandler(Deps{
 		Clock: clk,
 		UI:    svc,
-		Reads: &httpx.ReadModel{Clock: clk, UI: views, Orchestration: orch, Sessions: inst},
+		Reads: &httpx.ReadModel{Clock: clk, UI: views, ToolAccounts: orch, Sessions: inst},
 	})
 
 	sessionsOut, _, _, _, resolveChain := h.loadOverviewSessions(
@@ -484,7 +484,7 @@ func TestOverviewBuildAssemblyJSONParity(t *testing.T) {
 			Clock:           clk,
 			UI:              views,
 			Teams:           teamCtx,
-			Orchestration:   orch,
+			ToolAccounts:    orch,
 			Sessions:        inst,
 			PresenceTracker: httpx.NewUserPresenceTracker(),
 			LoadContexts: func(context.Context, int64, []int64) map[int64]httpx.ThreadContext {

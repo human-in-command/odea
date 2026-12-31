@@ -7,13 +7,46 @@ import (
 	"time"
 
 	handoffapp "odea/server/internal/app/handoff"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/app/shared"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	handoffports "odea/server/internal/ports/handoff"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 	"odea/shared/apiv3"
+)
+
+type (
+	sharedActionRepository interface {
+		launchports.ActionRepository
+		toolaccountsports.ActionRepository
+	}
+	sharedConnectorConfigRepository interface {
+		launchports.ConnectorConfigRepository
+		toolaccountsports.ConnectorConfigRepository
+	}
+	sharedInstallationRepository interface {
+		launchports.InstallationRepository
+		toolaccountsports.InstallationRepository
+	}
+	sharedLaunchRepository interface {
+		launchports.LaunchRepository
+		toolaccountsports.LaunchRepository
+	}
+	sharedQuotaArbitrationRepository interface {
+		launchports.QuotaArbitrationRepository
+		toolaccountsports.QuotaArbitrationRepository
+	}
+	sharedSessionStore interface {
+		launchports.SessionStore
+		toolaccountsports.SessionStore
+	}
+	sharedToolAccountRepository interface {
+		launchports.ToolAccountRepository
+		toolaccountsports.ToolAccountRepository
+	}
 )
 
 type stubTxManager struct{}
@@ -47,8 +80,8 @@ func (b *recordingEventBus) Subscribe(_ context.Context, _ ...string) (ports.Sub
 }
 
 type stubSessionRepo struct {
-	orchestrationports.SessionStore
-	orchestrationports.SessionMetadataStore
+	sharedSessionStore
+	launchports.SessionMetadataStore
 	sessions         map[int64]domain.SessionDetail
 	updatedReasoning map[int64]string
 }
@@ -70,9 +103,9 @@ func (r *stubSessionRepo) UpdateSessionReasoning(_ context.Context, sessionID in
 }
 
 type stubOrchRepo struct {
-	orchestrationports.ActionRepository
-	orchestrationports.SpawnActionRepository
-	orchestrationports.LaunchRepository
+	sharedActionRepository
+	launchports.SpawnActionRepository
+	sharedLaunchRepository
 	handoffports.HandoffCoreRepository
 	handoffports.HandoffRelayRepository
 	handoffports.HandoffInventoryRepository
@@ -80,15 +113,15 @@ type stubOrchRepo struct {
 	handoffports.HandoffReturnRepository
 	handoffports.HandoffContextRepository
 	handoffports.WarmHibernateHandoffRepository
-	orchestrationports.WarmHibernateCancellationRepository
-	orchestrationports.AuthzRepository
-	orchestrationports.ToolAccountRepository
-	orchestrationports.QuotaArbitrationRepository
-	orchestrationports.InstallationRepository
-	orchestrationports.InstallationAccountsRepository
-	orchestrationports.ConnectorConfigRepository
-	orchestrationports.LevelOverrideRepository
-	orchestrationports.OrchestrationLevelRepository
+	launchports.WarmHibernateCancellationRepository
+	launchports.AuthzRepository
+	sharedToolAccountRepository
+	sharedQuotaArbitrationRepository
+	sharedInstallationRepository
+	toolaccountsports.InstallationAccountsRepository
+	sharedConnectorConfigRepository
+	toolaccountsports.LevelOverrideRepository
+	toolaccountsports.OrchestrationLevelRepository
 	spawnActions map[int64]domain.Action
 	handoffs     map[int64]domain.Handoff
 	created      []domain.Action
@@ -206,8 +239,8 @@ func newWorkerStubOrchService(
 	sessRepo *stubSessionRepo,
 	bus ports.EventBus,
 	clk ports.Clock,
-) *orchestrationapp.Service {
-	return orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+) *launchapp.Service {
+	return launchapp.NewService(stubTxManager{}, launchapp.Stores{
 		Actions:             orchRepo,
 		SpawnActions:        orchRepo,
 		Launches:            orchRepo,
@@ -217,13 +250,20 @@ func newWorkerStubOrchService(
 		ToolAccounts:        orchRepo,
 		Quotas:              orchRepo,
 		Installations:       orchRepo,
-		InstallAccounts:     orchRepo,
 		ConnectorConfig:     orchRepo,
-		InventoryChoices:    orchRepo,
-		LevelOverrides:      orchRepo,
-		Levels:              orchRepo,
 		SessionMetadata:     sessRepo,
-	}, nil, sessRepo, nil, bus, clk)
+	}, toolaccountsapp.NewService(stubTxManager{}, toolaccountsapp.Stores{
+		Actions:          orchRepo,
+		Launches:         orchRepo,
+		ToolAccounts:     orchRepo,
+		Quotas:           orchRepo,
+		Installations:    orchRepo,
+		InstallAccounts:  orchRepo,
+		ConnectorConfig:  orchRepo,
+		InventoryChoices: orchRepo,
+		LevelOverrides:   orchRepo,
+		Levels:           orchRepo,
+	}, nil, sessRepo, bus, clk), nil, sessRepo, nil, bus, clk)
 }
 
 func newWorkerStubHandoffService(

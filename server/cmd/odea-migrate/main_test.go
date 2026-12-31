@@ -935,19 +935,19 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 	uiSvc := testui.New(uiRepo, clk, "test-migrate")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Version:       "test-migrate",
-		Clock:         clk,
-		ReadyCheck:    pool.Ping,
-		Auth:          authSvc,
-		Enrollment:    enrollSvc,
-		Machines:      machineSvc,
-		Sessions:      sessionSvc,
-		Messaging:     msgSvc,
-		Content:       contentSvc,
-		Orchestration: orchSvc,
-		Projects:      projSvc,
-		UI:            uiSvc,
-		EventBus:      bus,
+		Version:    "test-migrate",
+		Clock:      clk,
+		ReadyCheck: pool.Ping,
+		Auth:       authSvc,
+		Enrollment: enrollSvc,
+		Machines:   machineSvc,
+		Sessions:   sessionSvc,
+		Messaging:  msgSvc,
+		Content:    contentSvc,
+		Launches:   orchSvc,
+		Projects:   projSvc,
+		UI:         uiSvc,
+		EventBus:   bus,
 	})
 
 	// 5a. Deep health check (requires operator auth)

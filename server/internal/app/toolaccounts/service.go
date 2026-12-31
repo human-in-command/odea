@@ -1,0 +1,90 @@
+package toolaccounts
+
+import (
+	"context"
+	"log/slog"
+
+	"odea/server/internal/app/shared"
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
+)
+
+type Stores struct {
+	ToolAccounts       toolaccountsports.ToolAccountRepository
+	Quotas             toolaccountsports.QuotaArbitrationRepository
+	Installations      toolaccountsports.InstallationRepository
+	InstallAccounts    toolaccountsports.InstallationAccountsRepository
+	MachineAccess      toolaccountsports.MachineAccountAccessRepository
+	ManagedCredentials toolaccountsports.ManagedCredentialRepository
+	Launches           toolaccountsports.LaunchRepository
+	Actions            toolaccountsports.ActionRepository
+	ConnectorConfig    toolaccountsports.ConnectorConfigRepository
+	InventoryChoices   toolaccountsports.InventoryChoiceBatchReader
+	AuditLog           toolaccountsports.AuditLogRepository
+	ToolConnections    toolaccountsports.ToolConnectionRepository
+	MachineTokens      toolaccountsports.MachineTokenRepository
+	DeliveryState      toolaccountsports.DeliveryStateRepository
+	LevelOverrides     toolaccountsports.LevelOverrideRepository
+	Levels             toolaccountsports.OrchestrationLevelRepository
+	LevelsPanel        toolaccountsports.LevelsPanelRepository
+	Routing            toolaccountsports.RoutingRepository
+	AccountMerge       toolaccountsports.AccountMergeRepository
+	ProjectMarks       ports.ProjectMarksRepository
+}
+
+type livenessStore interface {
+	ports.PresenceStore
+	ports.KVStore
+}
+
+type Service struct {
+	tx         ports.TxManager
+	stores     Stores
+	machines   toolaccountsports.MachineLookup
+	sessions   toolaccountsports.SessionStore
+	bus        ports.EventBus
+	ephemeral  livenessStore
+	clock      ports.Clock
+	quotaSlots *quotaReadSlots
+	secretKeys *domain.SecretKeyRing
+	logger     *slog.Logger
+}
+
+func (s *Service) SetEphemeralStore(ephemeral livenessStore) {
+	s.ephemeral = ephemeral
+}
+
+func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {
+	s.secretKeys = &ring
+}
+
+func (s *Service) SetLogger(logger *slog.Logger) {
+	s.logger = logger
+}
+
+func NewService(
+	tx ports.TxManager,
+	stores Stores,
+	machines toolaccountsports.MachineLookup,
+	sessions toolaccountsports.SessionStore,
+	bus ports.EventBus,
+	clk ports.Clock,
+) *Service {
+	if clk == nil {
+		clk = ports.RealClock{}
+	}
+	return &Service{
+		tx:         tx,
+		stores:     stores,
+		machines:   machines,
+		sessions:   sessions,
+		bus:        bus,
+		clock:      clk,
+		quotaSlots: newQuotaReadSlots(),
+	}
+}
+
+func (s *Service) publishMachineWake(ctx context.Context, machineID int64, live domain.LiveEvent) {
+	shared.PublishMachineWake(ctx, s.bus, s.clock, machineID, live)
+}

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -79,7 +79,7 @@ func storedHandoffPromptCacheTTL(requestedRaw, resolved string) string {
 }
 
 func resolveHandoffPromptCache(targetTool string, accounts []domain.ToolAccount, accountID *int64, provider, requestedRaw string, previous domain.PromptCacheSelection) (domain.PromptCacheSelection, *domain.Refusal) {
-	cacheProv, cacheAccess, cacheDefault := orchestrationapp.AccountCacheSpec(accounts, accountID, provider)
+	cacheProv, cacheAccess, cacheDefault := launchapp.AccountCacheSpec(accounts, accountID, provider)
 	return domain.ActiveModelCatalog().ResolveHandoffPromptCacheTTL(
 		targetTool, cacheProv, cacheAccess, requestedRaw, previous, cacheDefault,
 	)

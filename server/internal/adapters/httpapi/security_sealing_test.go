@@ -144,6 +144,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(ephem)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephem)
 	handoffSvc.SetEphemeralStore(ephem)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
 		Users:           authRepo,
@@ -187,22 +188,22 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	uiSvc := testui.New(uiRepo, clk, "test-sec-seal")
 
 	rt := NewRouter(Dependencies{
-		Logger:        logger,
-		Clock:         clk,
-		Version:       "test-sec-seal",
-		DBReady:       true,
-		Ephemeral:     ephem,
-		EventBus:      bus,
-		Auth:          authSvc,
-		Enrollment:    enrollSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Messaging:     msgSvc,
-		Content:       contentSvc,
-		Orchestration: orchSvc,
-		Handoffs:      handoffSvc,
-		Projects:      projSvc,
-		UI:            uiSvc,
+		Logger:     logger,
+		Clock:      clk,
+		Version:    "test-sec-seal",
+		DBReady:    true,
+		Ephemeral:  ephem,
+		EventBus:   bus,
+		Auth:       authSvc,
+		Enrollment: enrollSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Messaging:  msgSvc,
+		Content:    contentSvc,
+		Launches:   orchSvc,
+		Handoffs:   handoffSvc,
+		Projects:   projSvc,
+		UI:         uiSvc,
 	})
 	srv := httptest.NewServer(rt)
 	t.Cleanup(srv.Close)

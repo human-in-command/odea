@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
 )
 
 type f1StubTxManager struct{}
@@ -47,7 +47,7 @@ func (b *f1RecordingBus) Subscribe(_ context.Context, _ ...string) (ports.Subscr
 }
 
 type f1StubSessionRepo struct {
-	orchestrationports.SessionStore
+	launchports.SessionStore
 	sess             domain.SessionDetail
 	updatedReasoning string
 }
@@ -89,7 +89,7 @@ func (r *f1StubSessionRepo) PatchSession(context.Context, int64, *string, bool, 
 }
 
 type f1StubOrchRepo struct {
-	orchestrationports.LaunchRepository
+	launchports.LaunchRepository
 	created []domain.Action
 }
 
@@ -118,15 +118,15 @@ func TestHandleUISetSessionEffort_DelegatesToOrchestrationService(t *testing.T) 
 		},
 	}
 	orchRepo := &f1StubOrchRepo{}
-	orchSvc := orchestrationapp.NewService(f1StubTxManager{}, orchestrationapp.Stores{
+	orchSvc := launchapp.NewService(f1StubTxManager{}, launchapp.Stores{
 		Launches:        orchRepo,
 		SessionMetadata: sessRepo,
-	}, nil, sessRepo, nil, bus, f1StubClock{now: now})
+	}, nil, nil, sessRepo, nil, bus, f1StubClock{now: now})
 
 	rt := &Router{
 		deps: Dependencies{
-			Orchestration: orchSvc,
-			Clock:         f1StubClock{now: now},
+			Launches: orchSvc,
+			Clock:    f1StubClock{now: now},
 		},
 	}
 

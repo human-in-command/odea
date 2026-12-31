@@ -9,7 +9,7 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
 func TestSubscriptionAllowancesMigration000104(t *testing.T) {
@@ -104,7 +104,7 @@ func TestSubscriptionAllowancesMigration000104(t *testing.T) {
 	}
 
 	if err := txMgr.WithinTx(ctx, func(txCtx context.Context) error {
-		_, err := orch.MergeDefaultAccount(txCtx, orchestrationports.MergeDefaultAccountParams{
+		_, err := orch.MergeDefaultAccount(txCtx, toolaccountsports.MergeDefaultAccountParams{
 			OwnerUserID: userID,
 			GhostID:     ghostID,
 			TargetID:    accID,

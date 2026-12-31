@@ -74,7 +74,9 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
+	orchSvc.ToolAccounts().SetLogger(logger)
 
 	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC

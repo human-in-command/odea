@@ -7,7 +7,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
 )
 
 type stubTxManager struct{}
@@ -41,7 +41,7 @@ func (b *recordingBus) Subscribe(_ context.Context, _ ...string) (ports.Subscrip
 }
 
 type stubSessionRepo struct {
-	orchestrationports.SessionStore
+	launchports.SessionStore
 	sess domain.SessionDetail
 }
 

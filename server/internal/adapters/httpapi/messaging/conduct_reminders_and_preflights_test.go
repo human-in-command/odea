@@ -77,20 +77,21 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     eph,
-		Version:       "test-conduct",
-		Clock:         clk,
-		Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Messaging:     msgSvc,
-		Orchestration: orchSvc,
-		EventBus:      bus,
+		Ephemeral:  eph,
+		Version:    "test-conduct",
+		Clock:      clk,
+		Logger:     slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Messaging:  msgSvc,
+		Launches:   orchSvc,
+		EventBus:   bus,
 	})
 	srv := httptest.NewServer(handler)
 	t.Cleanup(func() {

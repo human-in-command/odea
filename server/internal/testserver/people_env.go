@@ -27,7 +27,6 @@ func NewWave4CEnv(t *testing.T) *testhttp.Wave4cEnv {
 	t.Helper()
 	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
-
 	clk := ports.RealClock{}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
@@ -80,22 +79,23 @@ func NewWave4CEnv(t *testing.T) *testhttp.Wave4cEnv {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	uiSvc := testui.New(uiRepo, clk, "test-wave4c")
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     eph,
-		Version:       "test-wave4c",
-		Clock:         clk,
-		Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Messaging:     msgSvc,
-		Orchestration: orchSvc,
-		UI:            uiSvc,
-		EventBus:      bus,
+		Ephemeral:  eph,
+		Version:    "test-wave4c",
+		Clock:      clk,
+		Logger:     slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Messaging:  msgSvc,
+		Launches:   orchSvc,
+		UI:         uiSvc,
+		EventBus:   bus,
 	})
 	srv := httptest.NewServer(handler)
 	t.Cleanup(func() {

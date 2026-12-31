@@ -236,9 +236,12 @@ type WarmHibernateOrchestrator interface {
 	WakeHibernatedLineOfSession(ctx context.Context, threadID, sessionID int64) (int, error)
 }
 
-// launchSide is the subset of orchestrationapp.Service used by Service.
-type launchSide interface {
+type deliveryStateSide interface {
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
+}
+
+// launchSide is the subset of launchapp.Service used by Service.
+type launchSide interface {
 	// EndSleepingSession ends a sleeping session on behalf of the
 	// end-without-thread loop. It reports false when a wake-up claimed the
 	// session first: the wake-up wins, and there is nothing left to end.
@@ -267,6 +270,7 @@ type Service struct {
 	stuck               *StuckSessionDetector
 	warmHibernate       WarmHibernateOrchestrator
 	launches            launchSide
+	deliveryStates      deliveryStateSide
 	handoffRescuer      handoffapp.ExpiredHandoffRescuer
 	handoffNoteReminder handoffapp.HandoffNoteReminderSweeper
 	autoHandoffDrainer  AutoHandoffQueueDrainer
@@ -294,12 +298,13 @@ func (s *Service) SetTickMetrics(m workerports.TickMetrics) {
 	s.ticks = m
 }
 
-func (s *Service) SetWarmHibernateOrchestrator(orch WarmHibernateOrchestrator, launches launchSide) {
+func (s *Service) SetWarmHibernateOrchestrator(orch WarmHibernateOrchestrator, launches launchSide, deliveryStates deliveryStateSide) {
 	if s == nil {
 		return
 	}
 	s.warmHibernate = orch
 	s.launches = launches
+	s.deliveryStates = deliveryStates
 }
 
 func (s *Service) SetExpiredHandoffRescuer(r handoffapp.ExpiredHandoffRescuer) {

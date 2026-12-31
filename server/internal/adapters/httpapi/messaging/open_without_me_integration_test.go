@@ -79,23 +79,24 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	uiSvc := testui.New(uiRepo, clk, "test-without-me")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
-		Version:       "test-without-me",
-		Clock:         clk,
-		Logger:        logger,
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Messaging:     msgSvc,
-		Orchestration: orchSvc,
-		UI:            uiSvc,
-		EventBus:      bus,
-		Ephemeral:     eph,
+		Version:    "test-without-me",
+		Clock:      clk,
+		Logger:     logger,
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Messaging:  msgSvc,
+		Launches:   orchSvc,
+		UI:         uiSvc,
+		EventBus:   bus,
+		Ephemeral:  eph,
 	})
 	srv := httptest.NewServer(handler)
 	t.Cleanup(func() {

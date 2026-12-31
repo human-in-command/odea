@@ -505,6 +505,7 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	orchSvc.ToolAccounts().SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 	handoffSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))

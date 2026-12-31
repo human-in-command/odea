@@ -301,6 +301,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	handoffSvc := testorchestration.NewHandoff(postgres.NewTxManager(pool), orchRepo, sessRepo, nil, bus, clk, orchSvc)
 	eph := &reminderFakeEphemeral{}
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	runtimeSvc := testorchestration.NewRuntime(postgres.NewTxManager(pool), orchRepo, sessRepo, nil, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(eph)

@@ -4,8 +4,8 @@ import (
 	"log/slog"
 
 	handoffapp "odea/server/internal/app/handoff"
+	launchapp "odea/server/internal/app/launch"
 	messagingapp "odea/server/internal/app/messaging"
-	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/ports"
 )
 
@@ -15,7 +15,7 @@ func newHandoffService(
 	repos repositories,
 	infra stores,
 	messagingSvc *messagingapp.Service,
-	orchestrationSvc *orchestrationapp.Service,
+	launchSvc *launchapp.Service,
 ) *handoffapp.Service {
 	handoffSvc := handoffapp.NewService(repos.txMgr, handoffapp.Stores{
 		HandoffInventory:   repos.orchestration,
@@ -38,8 +38,8 @@ func newHandoffService(
 		Delivery:           repos.orchestration,
 		DeliveryState:      repos.orchestration,
 		Authz:              repos.orchestration,
-	}, repos.session, messagingSvc, infra.eventBus, clk, orchestrationSvc)
-	orchestrationSvc.SetHandoffs(handoffSvc)
+	}, repos.session, messagingSvc, infra.eventBus, clk, launchSvc)
+	launchSvc.SetHandoffs(handoffSvc)
 	messagingSvc.SetHibernatedHandoffWaker(handoffSvc)
 	handoffSvc.SetSecretKeys(infra.secretKeys)
 	handoffSvc.SetConductRepository(repos.conduct)

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/app/shared"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -73,7 +73,7 @@ func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetai
 	if level == "" {
 		// A sleep launches nothing: without the settings, the level is left to
 		// the wake-up, which reads them again.
-		levelChoices, levelLegacy, err := s.launches.LevelConfigOf(ctx, sess.OwnerUserID)
+		levelChoices, levelLegacy, err := s.accounts.LevelConfigOf(ctx, sess.OwnerUserID)
 		if err != nil {
 			s.deferredLogger().Warn("read failed, carrying on without it",
 				slog.String("read", "level settings"),
@@ -182,7 +182,7 @@ func (s *Service) wakeLevelForHandoff(ctx context.Context, sess domain.SessionDe
 	}
 	model := strings.TrimSpace(storedModel)
 	reasoning := strings.TrimSpace(storedReasoning)
-	levelChoices, levelLegacy, err := s.launches.LevelConfigOf(ctx, sess.OwnerUserID)
+	levelChoices, levelLegacy, err := s.accounts.LevelConfigOf(ctx, sess.OwnerUserID)
 	if err != nil {
 		return "", domain.ReadFailed(err)
 	}
@@ -323,7 +323,7 @@ func (s *Service) launchWokenSuccessor(
 	if err != nil {
 		return domain.Action{}, domain.Handoff{}, nil, err
 	}
-	orchestrationapp.PopulateActionAccountParams(&params, targetAccountID, resolvedProv, ownerAccounts)
+	toolaccountsapp.PopulateActionAccountParams(&params, targetAccountID, resolvedProv, ownerAccounts)
 	paramsJSON, _ := json.Marshal(params)
 
 	launchAction, err := s.stores.Launches.CreateAction(ctx, domain.Action{

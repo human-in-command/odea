@@ -50,6 +50,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
 		Users:           authRepo,
 		Provisioning:    authRepo,
@@ -93,21 +94,21 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Version:       "test-w1-2b",
-		Clock:         clk,
-		Logger:        logger,
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Messaging:     msgSvc,
-		Content:       contentSvc,
-		Orchestration: orchSvc,
-		Projects:      projSvc,
-		UI:            uiSvc,
-		EventBus:      bus,
-		Ephemeral:     ephemeral,
+		Version:    "test-w1-2b",
+		Clock:      clk,
+		Logger:     logger,
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Messaging:  msgSvc,
+		Content:    contentSvc,
+		Launches:   orchSvc,
+		Projects:   projSvc,
+		UI:         uiSvc,
+		EventBus:   bus,
+		Ephemeral:  ephemeral,
 	})
 	srv := httptest.NewServer(router)
 	t.Cleanup(srv.Close)

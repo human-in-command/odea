@@ -11,8 +11,9 @@ import (
 
 	"odea/server/internal/domain"
 	authports "odea/server/internal/ports/auth"
+	launchports "odea/server/internal/ports/launch"
 	machinesports "odea/server/internal/ports/machines"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 	"odea/shared/apiv3"
 )
 
@@ -29,7 +30,8 @@ var (
 	_ machinesports.Enrollments         = (*MachineRepo)(nil)
 	_ machinesports.EnrollmentDecisions = (*MachineRepo)(nil)
 	_ authports.MachineTokenStore       = (*MachineRepo)(nil)
-	_ orchestrationports.MachineLookup  = (*MachineRepo)(nil)
+	_ toolaccountsports.MachineLookup   = (*MachineRepo)(nil)
+	_ launchports.MachineLookup         = (*MachineRepo)(nil)
 )
 
 // NewMachineRepo creates a MachineRepo bound to pool.

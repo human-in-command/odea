@@ -48,6 +48,7 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,
 		Version:   "test",
@@ -93,7 +94,7 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 		Sessions:      testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
 		Messaging:     messagingSvc,
 		Content:       testhttp.NewTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
-		Orchestration: orchSvc,
+		Launches:      orchSvc,
 		Projects:      testhttp.NewTestProjectsService(txMgr, projectsRepo, clk),
 		UI:            testui.New(uiRepo, clk, "test"),
 		PasskeyRPID:   "localhost",

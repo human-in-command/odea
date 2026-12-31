@@ -1,0 +1,71 @@
+package toolaccounts
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
+	"odea/server/internal/domain"
+)
+
+func TestSrvAnyBatch6WireParity(t *testing.T) {
+	t.Parallel()
+
+	t.Run("toolConnectionSavedJSON nullable fields", func(t *testing.T) {
+		got, err := json.Marshal(toolConnectionSavedJSON{
+			Tool:      "claude",
+			State:     "connected",
+			UpdatedAt: "2026-12-19T10:00:00Z",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := `{"tool":"claude","state":"connected","since":null,"expires_on":null,"reconnect":false,"reason":null,"source":null,"pending":null,"updated_at":"2026-12-19T10:00:00Z"}`
+		if string(got) != want {
+			t.Fatalf("got %s, want %s", got, want)
+		}
+	})
+
+	t.Run("levelsPanelToJSON nullable and enum fields", func(t *testing.T) {
+		ts := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+		panel := levelsPanelToJSON(toolaccountsapp.LevelsPanelView{
+			Levels: []toolaccountsapp.LevelsPanelLevel{{
+				Rank: 1,
+				Candidates: []toolaccountsapp.LevelsPanelCandidate{{
+					Tool:        "claude",
+					ModelID:     "sonnet",
+					BillingTier: domain.BillingTierPaid,
+				}},
+			}},
+			Accounts: []toolaccountsapp.LevelsPanelAccount{{
+				ID:          1,
+				Provider:    "anthropic",
+				Label:       "Work",
+				State:       string(domain.ToolAccountModeActive),
+				BillingTier: domain.BillingTierPaid,
+			}},
+			Handoffs: []domain.LevelsPanelHandoff{{
+				HandoffID: 3,
+				At:        ts,
+				Name:      "s1",
+				Trigger:   domain.HandoffTriggerAuto,
+			}},
+			Sessions: []domain.LevelsPanelSession{{
+				ID:   4,
+				Code: "abcd",
+				Name: "dev",
+			}},
+			EvaluatedAt: ts,
+		}, func(*int64) bool { return true }, nil)
+		if panel.Levels[0].Candidates[0].RetryAt != nil || panel.Levels[0].Candidates[0].RetryReason != nil {
+			t.Fatalf("unexpected candidate retry fields: %+v", panel.Levels[0].Candidates[0])
+		}
+		if panel.Accounts[0].ResetsAt != nil || panel.Accounts[0].RetryAt != nil || panel.Accounts[0].RetryReason != nil {
+			t.Fatalf("unexpected account nullable fields: %+v", panel.Accounts[0])
+		}
+		if panel.Sessions[0].RequestedLevel != nil {
+			t.Fatalf("expected nil RequestedLevel, got %v", panel.Sessions[0].RequestedLevel)
+		}
+	})
+}

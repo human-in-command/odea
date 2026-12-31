@@ -14,10 +14,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
-var _ orchestrationports.AccountMergeRepository = (*OrchestrationRepo)(nil)
+var _ toolaccountsports.AccountMergeRepository = (*OrchestrationRepo)(nil)
 
 func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUserID int64, provider string) ([]domain.AccountMergeFacts, error) {
 	q := QuerierFromContext(ctx, r.pool)
@@ -80,12 +80,12 @@ func foldAccountRows(ctx context.Context, q Querier, ownerUserID, sourceID, targ
 		return nil, err
 	}
 	copied, discarded := domain.MergeAccountChoices(ghostMarks, targetMarks)
-	p := orchestrationports.MergeDefaultAccountParams{
+	p := toolaccountsports.MergeDefaultAccountParams{
 		OwnerUserID: ownerUserID,
 		GhostID:     sourceID,
 		TargetID:    targetID,
 	}
-	steps := []func(context.Context, Querier, orchestrationports.MergeDefaultAccountParams, []domain.AccountChoice) error{
+	steps := []func(context.Context, Querier, toolaccountsports.MergeDefaultAccountParams, []domain.AccountChoice) error{
 		mergeAccountMarks, mergeAccountReferences, mergeAccountInstallations,
 		mergeAccountQuotas, mergeAccountAllowances, mergeAccountSettings,
 	}
@@ -105,7 +105,7 @@ func deleteFoldedAccount(ctx context.Context, q Querier, ownerUserID, sourceID i
 	return nil
 }
 
-func (r *OrchestrationRepo) MergeDefaultAccount(ctx context.Context, p orchestrationports.MergeDefaultAccountParams) ([]domain.AccountChoice, error) {
+func (r *OrchestrationRepo) MergeDefaultAccount(ctx context.Context, p toolaccountsports.MergeDefaultAccountParams) ([]domain.AccountChoice, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	discarded, err := foldAccountRows(ctx, q, p.OwnerUserID, p.GhostID, p.TargetID)
 	if err != nil {
@@ -120,7 +120,7 @@ func (r *OrchestrationRepo) MergeDefaultAccount(ctx context.Context, p orchestra
 	return discarded, nil
 }
 
-func mergeAccountMarks(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, copied []domain.AccountChoice) error {
+func mergeAccountMarks(ctx context.Context, q Querier, p toolaccountsports.MergeDefaultAccountParams, copied []domain.AccountChoice) error {
 	kinds := make([]string, 0, len(copied))
 	for _, c := range copied {
 		kinds = append(kinds, c.Kind)
@@ -138,7 +138,7 @@ func mergeAccountMarks(ctx context.Context, q Querier, p orchestrationports.Merg
 	return nil
 }
 
-func mergeAccountReferences(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func mergeAccountReferences(ctx context.Context, q Querier, p toolaccountsports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	for _, stmt := range []string{
 		`UPDATE sessions SET tool_account_id = $2 WHERE tool_account_id = $1`,
 		`UPDATE actions SET target_tool_account_id = $2 WHERE target_tool_account_id = $1`,
@@ -152,7 +152,7 @@ func mergeAccountReferences(ctx context.Context, q Querier, p orchestrationports
 	return nil
 }
 
-func mergeAccountInstallations(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func mergeAccountInstallations(ctx context.Context, q Querier, p toolaccountsports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	if _, err := q.Exec(ctx, `
 		INSERT INTO installation_accounts (
 			installation_id, tool_account_id, is_default, models, max_slots, available_slots, available, status, warm, measured_at, binding_origin
@@ -208,7 +208,7 @@ func mergeAccountInstallations(ctx context.Context, q Querier, p orchestrationpo
 
 // mergeAccountQuotas keeps, for a window both accounts measure, the most recent
 // measurement; the other windows move as they are.
-func mergeAccountQuotas(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func mergeAccountQuotas(ctx context.Context, q Querier, p toolaccountsports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	for _, stmt := range []string{
 		`UPDATE quotas t
 		 SET utilization = g.utilization, resets_at = g.resets_at, measured_at = g.measured_at,
@@ -232,7 +232,7 @@ func mergeAccountQuotas(ctx context.Context, q Querier, p orchestrationports.Mer
 	return nil
 }
 
-func mergeAccountAllowances(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func mergeAccountAllowances(ctx context.Context, q Querier, p toolaccountsports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	if _, err := q.Exec(ctx, `
 		DELETE FROM tool_account_allowances src
 		USING tool_account_allowances dst
@@ -254,7 +254,7 @@ func mergeAccountAllowances(ctx context.Context, q Querier, p orchestrationports
 
 // mergeAccountSettings: the operator settings of the ghost follow when the target has
 // none (a billing tier override and its date go together).
-func mergeAccountSettings(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func mergeAccountSettings(ctx context.Context, q Querier, p toolaccountsports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	if _, err := q.Exec(ctx, `
 		UPDATE tool_accounts t
 		SET billing_tier_override = g.billing_tier_override,
@@ -298,7 +298,7 @@ func firstDeclaredMachine(caps []byte) string {
 // mergeAliases records the automatic alias, so that the next keyless report
 // reaches the identified account instead of reviving the default one. An alias
 // an operator wrote for this key stays as it is.
-func (r *OrchestrationRepo) mergeAliases(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func (r *OrchestrationRepo) mergeAliases(ctx context.Context, p toolaccountsports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	_, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		INSERT INTO tool_account_aliases (owner_user_id, key, tool_account_id, machine, set_at, set_by_user, origin)
 		VALUES ($1, $2, $3,

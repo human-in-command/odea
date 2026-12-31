@@ -13,8 +13,9 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	handoffapp "odea/server/internal/app/handoff"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	runtimeapp "odea/server/internal/app/runtime"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
 	"odea/shared/apiv3"
@@ -62,6 +63,7 @@ func TestAutoHandoffEffectiveThresholdOnSmallWindowPostgres(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	orchSvc.ToolAccounts().SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 	handoffSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
@@ -150,9 +152,14 @@ func TestAutoHandoffFailureLogsExplicitErrorPostgres(t *testing.T) {
 
 	stores := testorchestration.Stores(baseOrchRepo)
 	stores.SessionMetadata = sessRepo
-	orchSvc := orchestrationapp.NewService(txMgr, stores, machRepo, sessRepo, nil, nil, clk)
+	accounts := toolaccountsapp.NewService(txMgr, testorchestration.ToolAccountStores(baseOrchRepo), machRepo, sessRepo, nil, clk)
+	orchSvc := launchapp.NewService(txMgr, stores, accounts, machRepo, sessRepo, nil, nil, clk)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	orchSvc.ToolAccounts().SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 	orchSvc.SetLogger(logger)
+	orchSvc.ToolAccounts().SetLogger(logger)
+	accounts.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	accounts.SetLogger(logger)
 	handoffStores := testorchestration.HandoffStores(baseOrchRepo)
 	handoffStores.HandoffCore = failRepo
 	handoffSvc := handoffapp.NewService(txMgr, handoffStores, sessRepo, nil, nil, clk, orchSvc)

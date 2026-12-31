@@ -99,25 +99,26 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 	workerSvc := testworker.New(txMgr, workerRepo, nil, ephemeral, clk, logger, workerapp.DefaultConfig())
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     ephemeral,
-		Version:       "test",
-		Logger:        logger,
-		Clock:         clk,
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrollSvc,
-		Machines:      machineSvc,
-		Sessions:      sessionSvc,
-		Messaging:     messagingSvc,
-		Content:       contentSvc,
-		Orchestration: orchSvc,
-		Projects:      projectsSvc,
-		UI:            uiSvc,
+		Ephemeral:  ephemeral,
+		Version:    "test",
+		Logger:     logger,
+		Clock:      clk,
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrollSvc,
+		Machines:   machineSvc,
+		Sessions:   sessionSvc,
+		Messaging:  messagingSvc,
+		Content:    contentSvc,
+		Launches:   orchSvc,
+		Projects:   projectsSvc,
+		UI:         uiSvc,
 	})
 
 	// Seed two accounts (userA, userB) sharing a team so we can test both

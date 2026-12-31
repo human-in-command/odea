@@ -8,7 +8,8 @@ import (
 	"time"
 
 	handoffapp "odea/server/internal/app/handoff"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 )
 
@@ -81,18 +82,24 @@ func rescueTestService(t *testing.T, handoff domain.Handoff, conflict, sessionEn
 		sess.EndedAt = &ended
 	}
 	sessRepo := &stubSessionRepo{sessions: map[int64]domain.SessionDetail{handoff.SessionID: sess}}
-	launches := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+	launches := launchapp.NewService(stubTxManager{}, launchapp.Stores{
 		Actions:         repo,
 		Launches:        repo,
 		Handoffs:        repo,
 		Authz:           repo,
 		ToolAccounts:    repo,
 		Installations:   repo,
+		ConnectorConfig: repo,
+	}, toolaccountsapp.NewService(stubTxManager{}, toolaccountsapp.Stores{
+		Actions:         repo,
+		Launches:        repo,
+		ToolAccounts:    repo,
+		Installations:   repo,
 		InstallAccounts: repo,
 		ConnectorConfig: repo,
 		LevelOverrides:  repo,
 		Levels:          repo,
-	}, nil, sessRepo, nil, &recordingEventBus{}, clk)
+	}, nil, sessRepo, &recordingEventBus{}, clk), nil, sessRepo, nil, &recordingEventBus{}, clk)
 	svc := handoffapp.NewService(stubTxManager{}, handoffapp.Stores{
 		Actions:          repo,
 		Launches:         repo,

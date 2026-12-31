@@ -11,7 +11,8 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -97,7 +98,7 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 	}
 
 	// Register installations so claude-code draws on anthropic and zcode draws on zai.
-	_, err = orchSvc.DeclareInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
+	_, err = orchSvc.ToolAccounts().DeclareInstallations(ctx, machineActor, []toolaccountsapp.InstallationItemInput{
 		{Tool: "claude-code", Version: "2.5.0", Provider: "anthropic"},
 		{Tool: "gemini", Version: "1.4.2", Provider: "google"},
 	}, nil)
@@ -169,13 +170,13 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 	// 1. Fresh 100% quota pauses delivery via CreditPaused (distinct from HeldAt and Suspended).
 	u100 := 100.0
 	reset1 := now.Add(30 * time.Minute)
-	if _, err := orchSvc.PutConnectorToolAccounts(ctx, machineActor, []orchestrationapp.ConnectorToolAccountInput{{
+	if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{{
 		Provider:    "anthropic",
 		Label:       "Anthropic",
 		Type:        "subscription",
 		Identifier:  "anthropic:default",
 		Reliability: "official",
-		Quotas: []orchestrationapp.ConnectorToolAccountQuotaInput{{
+		Quotas: []toolaccountsapp.ConnectorToolAccountQuotaInput{{
 			Window:      "5h",
 			Utilization: &u100,
 			ResetsAt:    &reset1,
@@ -242,13 +243,13 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 	// 3. Auto-wake on machineDeliveryChannel when quota drops < 95%, and held message delivered.
 	bus.reset()
 	u96 := 96.0
-	if _, err := orchSvc.PutConnectorToolAccounts(ctx, machineActor, []orchestrationapp.ConnectorToolAccountInput{{
+	if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{{
 		Provider:    "anthropic",
 		Label:       "Anthropic",
 		Type:        "subscription",
 		Identifier:  "anthropic:default",
 		Reliability: "official",
-		Quotas: []orchestrationapp.ConnectorToolAccountQuotaInput{{
+		Quotas: []toolaccountsapp.ConnectorToolAccountQuotaInput{{
 			Window:      "5h",
 			Utilization: &u96,
 			ResetsAt:    &reset1,
@@ -261,13 +262,13 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 	}
 
 	// Put back to 100%, then drop to 90% (< 95%) -> must wake machineDeliveryChannel.
-	if _, err := orchSvc.PutConnectorToolAccounts(ctx, machineActor, []orchestrationapp.ConnectorToolAccountInput{{
+	if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{{
 		Provider:    "anthropic",
 		Label:       "Anthropic",
 		Type:        "subscription",
 		Identifier:  "anthropic:default",
 		Reliability: "official",
-		Quotas: []orchestrationapp.ConnectorToolAccountQuotaInput{{
+		Quotas: []toolaccountsapp.ConnectorToolAccountQuotaInput{{
 			Window:      "5h",
 			Utilization: &u100,
 			ResetsAt:    &reset1,
@@ -276,13 +277,13 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		t.Fatalf("PutConnectorToolAccounts (100%% again): %v", err)
 	}
 	u90 := 90.0
-	if _, err := orchSvc.PutConnectorToolAccounts(ctx, machineActor, []orchestrationapp.ConnectorToolAccountInput{{
+	if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{{
 		Provider:    "anthropic",
 		Label:       "Anthropic",
 		Type:        "subscription",
 		Identifier:  "anthropic:default",
 		Reliability: "official",
-		Quotas: []orchestrationapp.ConnectorToolAccountQuotaInput{{
+		Quotas: []toolaccountsapp.ConnectorToolAccountQuotaInput{{
 			Window:      "5h",
 			Utilization: &u90,
 			ResetsAt:    &reset1,
@@ -311,13 +312,13 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 
 	// 4. Auto-wake 30 seconds after resets_at in RunCreditFailoverTick.
 	reset2 := clk.Now().Add(10 * time.Minute)
-	if _, err := orchSvc.PutConnectorToolAccounts(ctx, machineActor, []orchestrationapp.ConnectorToolAccountInput{{
+	if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{{
 		Provider:    "anthropic",
 		Label:       "Anthropic",
 		Type:        "subscription",
 		Identifier:  "anthropic:default",
 		Reliability: "official",
-		Quotas: []orchestrationapp.ConnectorToolAccountQuotaInput{{
+		Quotas: []toolaccountsapp.ConnectorToolAccountQuotaInput{{
 			Window:      "5h",
 			Utilization: &u100,
 			ResetsAt:    &reset2,
@@ -348,7 +349,7 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 	rearmNow := reset2.Add(35 * time.Second)
 	clk.Set(rearmNow)
 	sid := sess1.ID
-	if _, err := orchSvc.ReportOutOfCredit(ctx, machineActor, orchestrationapp.OutOfCreditInput{
+	if _, err := orchSvc.ReportOutOfCredit(ctx, machineActor, launchapp.OutOfCreditInput{
 		Provider:  "anthropic",
 		Window:    "5h",
 		SessionID: &sid,

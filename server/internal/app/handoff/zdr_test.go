@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -95,12 +95,12 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 	}
 
 	stores := lot1aStores(orchRepo.lot1aOrchRepo)
-	stores.launches.ProjectMarks = orchRepo
+	stores.accounts.ProjectMarks = orchRepo
 	svc := newTestService(stubTxManager{}, stores, machRepo, sessRepo, bus, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
 	// 1a. LaunchSession: codex (unmarked) on private-app (client_zdr=true) refused 409 client_zdr_required.
-	_, err := svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	_, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "codex",
 		Repo:    "private-app",
@@ -109,7 +109,7 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 	assertRefusal(t, err, 409, domain.CodeClientZDRRequired)
 
 	// 1a. LaunchSession: codex on public-oss (client_zdr=false) allowed.
-	res, err := svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	res, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "codex",
 		Repo:    "public-oss",
@@ -120,7 +120,7 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 	}
 
 	// 1a. LaunchSession: claude-code (ZDR-marked) on private-app allowed.
-	res, err = svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	res, err = svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "claude-code",
 		Repo:    "private-app",
@@ -131,7 +131,7 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 	}
 
 	// 1b. ArbitrateForRank: when ClientZDR is true, picks ZDR-marked claude-code, never unmarked codex.
-	choice, err := svc.launches.ArbitrateForRank(ctx, 1, domain.StandardRank, baseRepo.installations, domain.ProjectMarks{ClientZDR: true}, "spawn", nil)
+	choice, err := svc.launches.ToolAccounts().ArbitrateForRank(ctx, 1, domain.StandardRank, baseRepo.installations, domain.ProjectMarks{ClientZDR: true}, "spawn", nil)
 	if err != nil || choice == nil || choice.Model.Account != "anthropic" {
 		t.Fatalf("ArbitrateForRank(ClientZDR=true) = (%+v, %v), want anthropic ZDR model", choice, err)
 	}
@@ -164,7 +164,7 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 		{MachineID: 10, Kind: "repository", Key: "/home/dev/public-oss", State: "excluded"},
 	}
 	for _, tool := range []string{"codex", "claude-code"} {
-		_, err = svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{Machine: "devbox", Tool: tool, Repo: "public-oss", Role: "worker"})
+		_, err = svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{Machine: "devbox", Tool: tool, Repo: "public-oss", Role: "worker"})
 		assertRefusal(t, err, 409, apiv3.CodeRepositoryNeedsApproval)
 	}
 	_, _, err = svc.DepositHandoffNote(ctx, op, 302, "continue work")
@@ -262,11 +262,12 @@ func TestZDRGuardReadFailureRefuses(t *testing.T) {
 
 	stores := lot1aStores(repo.lot1aOrchRepo)
 	stores.ConnectorConfig, stores.launches.ConnectorConfig = repo, repo
+	stores.accounts.ConnectorConfig = repo
 	svc := newTestService(stubTxManager{}, stores, machRepo, sessRepo, bus, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
 	// LaunchSession refuses with a plain error and creates nothing.
-	_, err := svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	_, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "codex",
 		Repo:    "public-oss",

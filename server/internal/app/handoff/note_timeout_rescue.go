@@ -7,8 +7,9 @@ import (
 	"strings"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/app/shared"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 )
 
@@ -200,7 +201,7 @@ func (s *Service) launchRescuedSuccessor(
 	if err != nil {
 		return domain.Action{}, domain.Handoff{}, nil, err
 	}
-	orchestrationapp.PopulateActionAccountParams(&params, targetAccountID, resolvedProv, ownerAccounts)
+	toolaccountsapp.PopulateActionAccountParams(&params, targetAccountID, resolvedProv, ownerAccounts)
 	paramsJSON, _ := json.Marshal(params)
 
 	var launchAction domain.Action
@@ -212,7 +213,7 @@ func (s *Service) launchRescuedSuccessor(
 			Type:                 domain.ActionTypeSessionSpawn,
 			TargetInstallationID: targetInstID,
 			TargetToolAccountID:  targetAccountID,
-			RequesterKind:        orchestrationapp.RequesterKindOf(domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}),
+			RequesterKind:        launchapp.RequesterKindOf(domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}),
 			RequesterHandle:      "Odea",
 			OriginThreadID:       originThreadID,
 			Depth:                prep.Depth,

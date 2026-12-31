@@ -11,8 +11,9 @@ import (
 	"strings"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/app/shared"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -24,7 +25,7 @@ func (s *Service) checkHandoffMaxLevel(ctx context.Context, actor domain.Actor, 
 	if !domain.RequiresMaxLevelApproval(actor, domain.MaxRank) {
 		return 0, nil
 	}
-	choices, legacy, err := s.launches.LevelConfigOf(ctx, sess.OwnerUserID)
+	choices, legacy, err := s.accounts.LevelConfigOf(ctx, sess.OwnerUserID)
 	if err != nil {
 		return 0, err
 	}
@@ -56,7 +57,7 @@ func (s *Service) checkHandoffMaxLevel(ctx context.Context, actor domain.Actor, 
 			inst = &found
 		}
 	}
-	modelRank, unknownModel := orchestrationapp.GuardedModelRank(prep.Tool, prep.Model, prep.Reasoning, inst, levelRank, choices, legacy)
+	modelRank, unknownModel := toolaccountsapp.GuardedModelRank(prep.Tool, prep.Model, prep.Reasoning, inst, levelRank, choices, legacy)
 	return s.launches.CheckMaxLevelApproval(ctx, actor, in.ApprovedBy, unknownModel, levelRank, modelRank)
 }
 
@@ -350,7 +351,7 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 			SessionID:          c.sess.ID,
 			AgentID:            c.sess.AgentID,
 			State:              domain.HandoffStateNote,
-			RequesterKind:      orchestrationapp.RequesterKindOf(actor),
+			RequesterKind:      launchapp.RequesterKindOf(actor),
 			RequesterAgentID:   c.reqAgentID,
 			RequesterSessionID: c.reqSessionID,
 			RequesterHandle:    c.handle,
@@ -442,14 +443,14 @@ func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain
 	if err != nil {
 		return domain.Handoff{}, nil, nil, err
 	}
-	orchestrationapp.PopulateActionAccountParams(&launch, targetAccountID, resolvedProv, ownerAccounts)
+	toolaccountsapp.PopulateActionAccountParams(&launch, targetAccountID, resolvedProv, ownerAccounts)
 	actParams, _ := json.Marshal(launch)
 	act, actErr := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
 		TargetSessionID:      nil,
 		TargetInstallationID: targetInstID,
 		TargetToolAccountID:  targetAccountID,
-		RequesterKind:        orchestrationapp.RequesterKindOf(actor),
+		RequesterKind:        launchapp.RequesterKindOf(actor),
 		RequesterAgentID:     c.reqAgentID,
 		RequesterSessionID:   c.reqSessionID,
 		RequesterHandle:      c.handle,
@@ -549,7 +550,7 @@ func (s *Service) checkHandoffRepositoryApproved(ctx context.Context, actor doma
 	if err != nil {
 		return err
 	}
-	if ref := orchestrationapp.CheckRepositoryApproval(actor, sess.MachineID, sess.MachineName, tool, sess.Repo, sess.CWD, insts, choices); ref != nil {
+	if ref := launchapp.CheckRepositoryApproval(actor, sess.MachineID, sess.MachineName, tool, sess.Repo, sess.CWD, insts, choices); ref != nil {
 		return ref
 	}
 	return nil

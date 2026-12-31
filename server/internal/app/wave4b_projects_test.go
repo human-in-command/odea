@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	projectports "odea/server/internal/ports/projects"
@@ -23,7 +23,7 @@ type wave4bEnv struct {
 	clk      *auditClock
 	projects *projectsapp.Service
 	projRepo *postgres.ProjectsRepo
-	orch     *orchestrationapp.Service
+	orch     *launchapp.Service
 	suf      string
 
 	userID, machineID, agentID int64
@@ -146,9 +146,9 @@ func (e *wave4bEnv) writeSheet(actor domain.Actor, repoID int64, title, purpose 
 func TestWave4BEndOfSessionDecisionPostgres(t *testing.T) {
 	e := newWave4bEnv(t)
 	ctx := context.Background()
-	check := func(sessionID int64, merged bool) orchestrationapp.RepositoryEndCheckResult {
+	check := func(sessionID int64, merged bool) launchapp.RepositoryEndCheckResult {
 		t.Helper()
-		res, err := e.orch.RepositoryEndCheck(ctx, e.machineActor(), sessionID, orchestrationapp.RepositoryEndCheckInput{
+		res, err := e.orch.RepositoryEndCheck(ctx, e.machineActor(), sessionID, launchapp.RepositoryEndCheckInput{
 			MergedOnMain: merged, MainBranch: "main", CommitsCount: 2, CommandAccess: true,
 		})
 		if err != nil {

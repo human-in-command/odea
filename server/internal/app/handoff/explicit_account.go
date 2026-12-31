@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -22,7 +22,7 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 	if err != nil {
 		return preparedHandoff{}, true, domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
 	}
-	acc, ok := orchestrationapp.FindOwnerAccountByID(accounts, *sess.ToolAccountID)
+	acc, ok := toolaccountsapp.FindOwnerAccountByID(accounts, *sess.ToolAccountID)
 	if !ok {
 		return preparedHandoff{}, true, fmt.Errorf("explicit tool account %d missing for session %d: %w", *sess.ToolAccountID, sess.ID, domain.ErrConflict)
 	}
@@ -63,11 +63,11 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 	if err != nil {
 		return preparedHandoff{}, true, domain.ReadFailed(fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err))
 	}
-	targetInst := orchestrationapp.BoundInstallation(insts, tool, acc.ID)
+	targetInst := toolaccountsapp.BoundInstallation(insts, tool, acc.ID)
 	if targetInst == nil {
 		return preparedHandoff{}, true, fmt.Errorf("API-key subscription %d not bound to %s on %q: %w", acc.ID, tool, sess.MachineName, domain.ErrConflict)
 	}
-	if ref, err := s.launches.CheckAccountAccess(ctx, acc, *targetInst, sess.MachineID, sess.MachineName); err != nil {
+	if ref, err := s.accounts.CheckAccountAccess(ctx, acc, *targetInst, sess.MachineID, sess.MachineName); err != nil {
 		return preparedHandoff{}, true, err
 	} else if ref != nil {
 		return preparedHandoff{}, true, fmt.Errorf("%s: %w", ref.Why, domain.ErrConflict)

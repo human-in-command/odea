@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/domain"
 )
 
@@ -60,7 +60,7 @@ func TestExplicitLaunchAndHandoffOnExhaustedSubscription(t *testing.T) {
 
 	// 1. Launch path: explicit tool+model on the exhausted subscription is refused.
 	svc, orchRepo := newEnv()
-	_, err := svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	_, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox", Tool: "claude-code", Model: "claude-sonnet-5-5", Role: "Worker",
 	})
 	assertRefusal(t, err, http.StatusConflict, domain.CodeAccountExhausted)
@@ -69,14 +69,14 @@ func TestExplicitLaunchAndHandoffOnExhaustedSubscription(t *testing.T) {
 	}
 
 	// 2. The same launch with confirm_exhausted goes through.
-	if _, err := svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	if _, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox", Tool: "claude-code", Model: "claude-sonnet-5-5", Role: "Worker", ConfirmExhausted: true,
 	}); err != nil {
 		t.Fatalf("confirmed launch refused: %v", err)
 	}
 
 	// 3. A launch that names no tool nor model is exempt (Odea's own choice).
-	if _, err := svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	if _, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox", Level: "standard", Role: "Worker",
 	}); err != nil {
 		t.Fatalf("automatic launch refused: %v", err)
@@ -109,7 +109,7 @@ func TestExplicitLaunchAndHandoffOnExhaustedSubscription(t *testing.T) {
 	orchRepo.quotas = []domain.QuotaWindow{
 		{ToolAccountID: anthropicID, WindowName: "week", Utilization: &room, MeasuredAt: now, ResetsAt: &resets},
 	}
-	if _, err := svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	if _, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox", Tool: "claude-code", Model: "claude-sonnet-5-5", Role: "Worker",
 	}); err != nil {
 		t.Fatalf("launch on a subscription with room refused: %v", err)
@@ -117,7 +117,7 @@ func TestExplicitLaunchAndHandoffOnExhaustedSubscription(t *testing.T) {
 
 	// 8. The refusal says which subscription and until when.
 	svc, _ = newEnv()
-	_, err = svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	_, err = svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox", Tool: "claude-code", Model: "claude-sonnet-5-5", Role: "Worker",
 	})
 	var ref *domain.Refusal

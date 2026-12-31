@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -28,7 +28,7 @@ func TestBuildQuotaAccountPreservesScopedSaturation(t *testing.T) {
 
 	qaMap := make(map[string]domain.QuotaAccount)
 	for prov, windows := range quotasByProv {
-		qaMap[prov] = orchestrationapp.BuildQuotaAccount(prov, windows, now)
+		qaMap[prov] = toolaccountsapp.BuildQuotaAccount(prov, windows, now)
 	}
 	googleQA := qaMap["google"]
 	if !googleQA.IsSaturatedFor(domain.ScopesForModel("gemini", "gemini-4-neon", "google")) {
@@ -37,7 +37,7 @@ func TestBuildQuotaAccountPreservesScopedSaturation(t *testing.T) {
 
 	// A scope whose windows were all reset is not read through another one.
 	past := now.Add(-time.Hour)
-	apart := orchestrationapp.BuildQuotaAccount("google", []domain.QuotaWindow{
+	apart := toolaccountsapp.BuildQuotaAccount("google", []domain.QuotaWindow{
 		{ToolAccountID: 1, Scope: "gemini", WindowName: "5h", Utilization: &low, ResetsAt: &past, MeasuredAt: now},
 		{ToolAccountID: 1, Scope: "claude-gpt", WindowName: "5h", Utilization: &wall, ResetsAt: &reset, MeasuredAt: now},
 	}, now)

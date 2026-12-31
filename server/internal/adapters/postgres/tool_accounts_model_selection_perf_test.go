@@ -364,7 +364,7 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: user.ID}
 
 	lightCtx, lightCounter := dbtrace.WithCounter(ctx)
-	lightAccounts, err := svc.ListUIToolAccounts(lightCtx, actor)
+	lightAccounts, err := svc.ToolAccounts().ListUIToolAccounts(lightCtx, actor)
 	if err != nil {
 		t.Fatalf("ListUIToolAccounts: %v", err)
 	}
@@ -373,7 +373,7 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 	}
 
 	fullCtx, fullCounter := dbtrace.WithCounter(ctx)
-	fullView, err := svc.GetUIModelSelection(fullCtx, actor)
+	fullView, err := svc.ToolAccounts().GetUIModelSelection(fullCtx, actor)
 	if err != nil {
 		t.Fatalf("GetUIModelSelection: %v", err)
 	}

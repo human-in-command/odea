@@ -10,7 +10,7 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
 func TestQuotaLevelModelChoicesMigration000105(t *testing.T) {
@@ -80,7 +80,7 @@ func TestQuotaLevelModelChoicesMigration000105(t *testing.T) {
 	check("upgraded", wide)
 
 	if err := orch.UpsertUserLevelModelChoices(ctx, userID, []domain.LevelModelChoice{gemini},
-		[]orchestrationports.LevelChoiceKey{{Tool: "gemini", Provider: "google", QuotaKey: "claude-gpt", Rank: 40}}, now); err != nil {
+		[]toolaccountsports.LevelChoiceKey{{Tool: "gemini", Provider: "google", QuotaKey: "claude-gpt", Rank: 40}}, now); err != nil {
 		t.Fatalf("write per quota: %v", err)
 	}
 	check("per quota", wide, restored, gemini)

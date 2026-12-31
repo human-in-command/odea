@@ -35,7 +35,7 @@ func failingWake(t *testing.T) (*wakeTestHarness, *failingReads) {
 	var reads *failingReads
 	h := newWakeTestHarness(t, "claude-sonnet-5-5", "", func(stores *testStores, repo *hibernateWakeTestRepo) {
 		reads = &failingReads{lot1aOrchRepo: repo.lot1aOrchRepo, fail: "quotas"}
-		stores.Quotas, stores.launches.Quotas = reads, reads
+		stores.Quotas, stores.launches.Quotas, stores.accounts.Quotas = reads, reads, reads
 	})
 	h.seedHibernated(t, map[string]any{"tool": "claude-code", "model": "claude-sonnet-5-5"})
 	return h, reads

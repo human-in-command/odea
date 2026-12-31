@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/app/shared"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -158,7 +158,7 @@ func (s *Service) arbitrateHandoffLaunch(
 	if choicesErr != nil {
 		return handoffArbitrationResult{}, fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, choicesErr)
 	}
-	_, availableInstallations, _ := orchestrationapp.FilterAvailableInstallations(allInstallations, choices)
+	_, availableInstallations, _ := toolaccountsapp.FilterAvailableInstallations(allInstallations, choices)
 	installations := availableInstallations
 	if reqTool != "" {
 		var filtered []domain.Installation
@@ -176,14 +176,14 @@ func (s *Service) arbitrateHandoffLaunch(
 	var arbChoice *domain.ArbitrationChoice
 	var arbErr error
 	if project.marks.ClientZDR {
-		arbChoice, arbErr = s.launches.PickForClient(ctx, orchestrationapp.ClientPick{
+		arbChoice, arbErr = s.accounts.PickForClient(ctx, toolaccountsapp.ClientPick{
 			OwnerUserID: sess.OwnerUserID, Rank: rankToArbitrate, Installations: installations,
 			Kind: "handoff", Project: project.marks, ToolNamed: reqTool != "",
 		})
 	} else if reqTool != "" {
-		arbChoice, arbErr = s.launches.ArbitrateForTool(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff")
+		arbChoice, arbErr = s.accounts.ArbitrateForTool(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff")
 	} else {
-		arbChoice, arbErr = s.launches.ArbitrateForRank(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff", nil)
+		arbChoice, arbErr = s.accounts.ArbitrateForRank(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff", nil)
 	}
 	if arbErr != nil {
 		return handoffArbitrationResult{}, arbErr
@@ -233,7 +233,7 @@ func (s *Service) prepareHandoffLaunch(
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	levelChoices, levelLegacy, err := s.launches.LevelConfigOf(ctx, sess.OwnerUserID)
+	levelChoices, levelLegacy, err := s.accounts.LevelConfigOf(ctx, sess.OwnerUserID)
 	if err != nil {
 		return preparedHandoff{}, err
 	}

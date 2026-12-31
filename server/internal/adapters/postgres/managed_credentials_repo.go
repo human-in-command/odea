@@ -10,11 +10,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 	"odea/shared/apiv3"
 )
 
-var _ orchestrationports.ManagedCredentialRepository = (*OrchestrationRepo)(nil)
+var _ toolaccountsports.ManagedCredentialRepository = (*OrchestrationRepo)(nil)
 
 func (r *OrchestrationRepo) FindToolAccountCredential(ctx context.Context, ownerUserID, accountID int64) (domain.LeasableCredential, error) {
 	var out domain.LeasableCredential

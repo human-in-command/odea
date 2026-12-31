@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
 )
 
-var _ orchestrationports.SessionTerminationRequestRepository = (*OrchestrationRepo)(nil)
+var _ launchports.SessionTerminationRequestRepository = (*OrchestrationRepo)(nil)
 
 const terminationRequestColumns = `id, owner_user_id, target_session_id, requester_session_id, reason, content_key_id, state, created_at, closed_at`
 

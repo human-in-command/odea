@@ -7,7 +7,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 	uiports "odea/server/internal/ports/ui"
 )
 
@@ -47,7 +47,7 @@ func TestMergeDefaultAccount(t *testing.T) {
 	exec(`UPDATE tool_accounts SET preferred_tool = 'grok' WHERE id = $1`, ghost)
 
 	repo := postgres.NewOrchestrationRepo(pool)
-	discarded, err := repo.MergeDefaultAccount(ctx, orchestrationports.MergeDefaultAccountParams{OwnerUserID: userID, GhostID: ghost, GhostKey: "xai:default", TargetID: target, Now: now})
+	discarded, err := repo.MergeDefaultAccount(ctx, toolaccountsports.MergeDefaultAccountParams{OwnerUserID: userID, GhostID: ghost, GhostKey: "xai:default", TargetID: target, Now: now})
 	if err != nil {
 		t.Fatalf("merge: %v", err)
 	}

@@ -119,7 +119,10 @@ func failedReadEnv() (*Service, *failingReads) {
 	stores.Quotas, stores.HandoffReturns = repo, repo
 	launches := &stores.launches
 	launches.ToolAccounts, launches.Installations, launches.ConnectorConfig = repo, repo, repo
-	launches.Quotas, launches.LevelOverrides, launches.Levels = repo, repo, repo
+	launches.Quotas = repo
+	accounts := &stores.accounts
+	accounts.ToolAccounts, accounts.Installations, accounts.ConnectorConfig = repo, repo, repo
+	accounts.Quotas, accounts.LevelOverrides, accounts.Levels = repo, repo, repo
 	machines := &lot1aMachineRepo{machines: map[string]domain.Machine{"devbox": {ID: 10, OwnerUserID: 1, Name: "devbox"}}}
 	sessions := &lot1aSessionRepo{sessions: map[int64]domain.SessionDetail{
 		501: {

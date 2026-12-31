@@ -83,22 +83,23 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	srv := httptest.NewServer(httpapi.NewRouter(httpapi.Dependencies{
-		Version:       "test",
-		Clock:         clk,
-		Logger:        logger,
-		DBReady:       true,
-		EventBus:      bus,
-		Ephemeral:     ephemeral,
-		Auth:          authSvc,
-		Enrollment:    enrollSvc,
-		Machines:      machineSvc,
-		Sessions:      sessionSvc,
-		Messaging:     messagingSvc,
-		Orchestration: orchSvc,
-		UI:            uiSvc,
+		Version:    "test",
+		Clock:      clk,
+		Logger:     logger,
+		DBReady:    true,
+		EventBus:   bus,
+		Ephemeral:  ephemeral,
+		Auth:       authSvc,
+		Enrollment: enrollSvc,
+		Machines:   machineSvc,
+		Sessions:   sessionSvc,
+		Messaging:  messagingSvc,
+		Launches:   orchSvc,
+		UI:         uiSvc,
 	}))
 	defer srv.Close()
 	ctx := context.Background()

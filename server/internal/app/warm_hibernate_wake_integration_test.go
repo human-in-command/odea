@@ -45,8 +45,10 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
+	orchSvc.ToolAccounts().SetLogger(logger)
 	handoffSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(handoffSvc)
 

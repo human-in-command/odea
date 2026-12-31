@@ -11,8 +11,9 @@ import (
 	"strings"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/app/shared"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -464,7 +465,7 @@ func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Ac
 	if err != nil {
 		return handoffDepositLaunchParams{}, err
 	}
-	orchestrationapp.PopulateActionAccountParams(&params, targetAccountID, resolvedProv, ownerAccounts)
+	toolaccountsapp.PopulateActionAccountParams(&params, targetAccountID, resolvedProv, ownerAccounts)
 	paramsJSON, _ := json.Marshal(params)
 	var reqAgentID, reqSessionID *int64
 	if actor.AgentID > 0 {
@@ -505,7 +506,7 @@ func (s *Service) launchHandoffDeposit(ctx context.Context, actor domain.Actor, 
 			TargetSessionID:      nil,
 			TargetInstallationID: launchParams.targetInstID,
 			TargetToolAccountID:  launchParams.targetAccountID,
-			RequesterKind:        orchestrationapp.RequesterKindOf(actor),
+			RequesterKind:        launchapp.RequesterKindOf(actor),
 			RequesterAgentID:     launchParams.reqAgentID,
 			RequesterSessionID:   launchParams.reqSessionID,
 			RequesterHandle:      launchParams.handle,

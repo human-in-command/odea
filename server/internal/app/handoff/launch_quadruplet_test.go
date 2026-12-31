@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -65,7 +65,7 @@ func TestLaunchAndHandoffResolveSecondaryAccountFromInstallationModels(t *testin
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
 	// 1. Spawn without --tool when --model is named is refused with 422.
-	_, err := svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	_, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Model:   "localbox/qwen-35b",
 		Role:    "Worker",
@@ -76,7 +76,7 @@ func TestLaunchAndHandoffResolveSecondaryAccountFromInstallationModels(t *testin
 	}
 
 	// 2. Spawn with --tool opencode --model localbox/qwen-35b records localID (never zenID).
-	res, err := svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	res, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "opencode",
 		Model:   "localbox/qwen-35b",
@@ -95,7 +95,7 @@ func TestLaunchAndHandoffResolveSecondaryAccountFromInstallationModels(t *testin
 	}
 
 	// 3. Spawn with two accounts of the same provider picks the one with more margin (or2ID).
-	resOR, err := svc.launches.LaunchSession(ctx, op, orchestrationapp.LaunchSessionInput{
+	resOR, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "opencode",
 		Model:   domain.OpenRouterFreeRouter,

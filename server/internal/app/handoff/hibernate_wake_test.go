@@ -189,7 +189,7 @@ func newWakeTestHarness(t *testing.T, model, reasoning string, adapt ...func(*te
 	stores := lot1aStores(repo.lot1aOrchRepo)
 	stores.HandoffInventory = repo.levelChainRepo
 	stores.Actions = repo
-	stores.launches.LevelOverrides, stores.launches.Levels, stores.launches.Actions = repo, repo, repo
+	stores.accounts.LevelOverrides, stores.accounts.Levels, stores.launches.Actions, stores.accounts.Actions = repo, repo, repo, repo
 	stores.WarmHibernate = repo
 	for _, change := range adapt {
 		change(&stores, repo)

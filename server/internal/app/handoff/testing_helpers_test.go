@@ -7,14 +7,51 @@ import (
 	"testing"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	runtimeapp "odea/server/internal/app/runtime"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	handoffports "odea/server/internal/ports/handoff"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	launchports "odea/server/internal/ports/launch"
 	runtimeports "odea/server/internal/ports/runtime"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 	"odea/shared/apiv3"
+)
+
+type (
+	sharedActionRepository interface {
+		launchports.ActionRepository
+		toolaccountsports.ActionRepository
+	}
+	sharedConnectorConfigRepository interface {
+		launchports.ConnectorConfigRepository
+		toolaccountsports.ConnectorConfigRepository
+	}
+	sharedInstallationRepository interface {
+		launchports.InstallationRepository
+		toolaccountsports.InstallationRepository
+	}
+	sharedLaunchRepository interface {
+		launchports.LaunchRepository
+		toolaccountsports.LaunchRepository
+	}
+	sharedMachineLookup interface {
+		launchports.MachineLookup
+		toolaccountsports.MachineLookup
+	}
+	sharedQuotaArbitrationRepository interface {
+		launchports.QuotaArbitrationRepository
+		toolaccountsports.QuotaArbitrationRepository
+	}
+	sharedSessionStore interface {
+		launchports.SessionStore
+		toolaccountsports.SessionStore
+	}
+	sharedToolAccountRepository interface {
+		launchports.ToolAccountRepository
+		toolaccountsports.ToolAccountRepository
+	}
 )
 
 type stubTxManager struct{}
@@ -48,20 +85,20 @@ func (b *recordingEventBus) Subscribe(_ context.Context, _ ...string) (ports.Sub
 }
 
 type lot1aRepoPorts interface {
-	orchestrationports.ActionRepository
-	orchestrationports.AuthzRepository
-	orchestrationports.ConnectorConfigRepository
-	orchestrationports.HandoffNoteCancellationRepository
-	orchestrationports.InstallationAccountsRepository
-	orchestrationports.InstallationRepository
-	orchestrationports.LaunchApprovalRepository
-	orchestrationports.LaunchRepository
-	orchestrationports.LevelOverrideRepository
-	orchestrationports.OrchestrationLevelRepository
-	orchestrationports.QuotaArbitrationRepository
-	orchestrationports.SpawnActionRepository
-	orchestrationports.ToolAccountRepository
-	orchestrationports.WarmHibernateCancellationRepository
+	sharedActionRepository
+	launchports.AuthzRepository
+	sharedConnectorConfigRepository
+	launchports.HandoffNoteCancellationRepository
+	toolaccountsports.InstallationAccountsRepository
+	sharedInstallationRepository
+	launchports.LaunchApprovalRepository
+	sharedLaunchRepository
+	toolaccountsports.LevelOverrideRepository
+	toolaccountsports.OrchestrationLevelRepository
+	sharedQuotaArbitrationRepository
+	launchports.SpawnActionRepository
+	sharedToolAccountRepository
+	launchports.WarmHibernateCancellationRepository
 	handoffports.HandoffContextRepository
 	handoffports.HandoffCoreRepository
 	handoffports.HandoffInventoryRepository
@@ -107,7 +144,8 @@ type lot1aOrchRepo struct {
 
 type testStores struct {
 	Stores
-	launches orchestrationapp.Stores
+	launches launchapp.Stores
+	accounts toolaccountsapp.Stores
 }
 
 func lot1aStores(repo *lot1aOrchRepo) testStores {
@@ -117,17 +155,23 @@ func lot1aStores(repo *lot1aOrchRepo) testStores {
 			HandoffContext: repo, HandoffReminders: repo, WarmHibernate: repo, Launches: repo, Actions: repo,
 			Installations: repo, ConnectorConfig: repo, ToolAccounts: repo, Quotas: repo, ConnectorTelemetry: repo, Authz: repo,
 		},
-		launches: orchestrationapp.Stores{
-			ToolAccounts: repo, Quotas: repo, Installations: repo, InstallAccounts: repo, MachineAccess: repo,
-			Launches: repo, LaunchApprovals: repo, Actions: repo, SpawnActions: repo, Handoffs: repo,
-			WarmHibernateCancel: repo, ConnectorConfig: repo, LevelOverrides: repo, Levels: repo, Authz: repo,
-			ProjectMarks: repo, ThreadZDR: repo,
+		launches: launchapp.Stores{
+			ToolAccounts: repo, Quotas: repo, Installations: repo, Launches: repo, LaunchApprovals: repo, Actions: repo, SpawnActions: repo, Handoffs: repo, WarmHibernateCancel: repo, ConnectorConfig: repo, Authz: repo, ThreadZDR: repo,
+		},
+		accounts: toolaccountsapp.Stores{
+			ToolAccounts: repo, Quotas: repo, Installations: repo, InstallAccounts: repo, MachineAccess: repo, Launches: repo, Actions: repo, ConnectorConfig: repo, LevelOverrides: repo, Levels: repo, ProjectMarks: repo,
 		},
 	}
 }
 
-func newTestService(tx ports.TxManager, stores testStores, machines orchestrationports.MachineLookup, sessions orchestrationports.SessionStore, bus ports.EventBus, clk ports.Clock) *Service {
-	launches := orchestrationapp.NewService(tx, stores.launches, machines, sessions, nil, bus, clk)
+type testMachines interface {
+	sharedMachineLookup
+	sharedMachineLookup
+}
+
+func newTestService(tx ports.TxManager, stores testStores, machines testMachines, sessions launchports.SessionStore, bus ports.EventBus, clk ports.Clock) *Service {
+	accounts := toolaccountsapp.NewService(tx, stores.accounts, machines, sessions, bus, clk)
+	launches := launchapp.NewService(tx, stores.launches, accounts, machines, sessions, nil, bus, clk)
 	svc := NewService(tx, stores.Stores, sessions, nil, bus, clk, launches)
 	launches.SetHandoffs(svc)
 	return svc
@@ -142,7 +186,7 @@ func runtimeBeside(svc *Service, repo metricStores) *runtimeapp.Service {
 }
 
 type lot1aMachineRepo struct {
-	orchestrationports.MachineLookup
+	sharedMachineLookup
 	machines map[string]domain.Machine
 }
 
@@ -154,7 +198,7 @@ func (r *lot1aMachineRepo) GetMachineByOwnerAndName(_ context.Context, _ int64, 
 }
 
 type lot1aSessionRepo struct {
-	orchestrationports.SessionStore
+	sharedSessionStore
 	sessions map[int64]domain.SessionDetail
 }
 

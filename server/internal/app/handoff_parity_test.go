@@ -387,6 +387,7 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 
 	eph := &handoffTestEphemeral{presences: map[int64]ports.SessionPresence{}}
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 
 	if _, err := pool.Exec(ctx, `

@@ -114,6 +114,7 @@ func newWave4aEnv(t *testing.T) *wave4aEnv {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessionRepo, messagingSvc, nil, clk, orchSvc)
 	orchSvc.SetEphemeralStore(ephemeral)
+	orchSvc.ToolAccounts().SetEphemeralStore(ephemeral)
 	handoffSvc.SetEphemeralStore(ephemeral)
 	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
@@ -121,7 +122,7 @@ func newWave4aEnv(t *testing.T) *wave4aEnv {
 		Ephemeral: ephemeral,
 		Version:   "test", Logger: logger, Clock: clk, DBReady: true,
 		Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc, Sessions: sessionSvc,
-		Messaging: messagingSvc, Content: contentSvc, Orchestration: orchSvc, Handoffs: handoffSvc,
+		Messaging: messagingSvc, Content: contentSvc, Launches: orchSvc, Handoffs: handoffSvc,
 		Projects: projectsSvc, UI: uiSvc,
 	})
 

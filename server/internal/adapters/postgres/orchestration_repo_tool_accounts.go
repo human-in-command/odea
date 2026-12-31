@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
 type ownerToolAccountRow struct {
@@ -202,27 +202,27 @@ SELECT` + ownerToolAccountColumnsSQL
 // LoadOwnerToolAccountData loads an owner's tool accounts, quota windows, and
 // active machine installations (including installation accounts and shared
 // subscription models) in one PostgreSQL round-trip.
-func (r *OrchestrationRepo) LoadOwnerToolAccountData(ctx context.Context, ownerUserID int64) (orchestrationports.OwnerToolAccountData, error) {
+func (r *OrchestrationRepo) LoadOwnerToolAccountData(ctx context.Context, ownerUserID int64) (toolaccountsports.OwnerToolAccountData, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var accountsJSON, quotasJSON, installationsJSON []byte
 	if err := q.QueryRow(ctx, loadOwnerToolAccountDataSQL, ownerUserID).Scan(
 		&accountsJSON, &quotasJSON, &installationsJSON,
 	); err != nil {
-		return orchestrationports.OwnerToolAccountData{}, fmt.Errorf("load tool account data for owner %d: %w", ownerUserID, err)
+		return toolaccountsports.OwnerToolAccountData{}, fmt.Errorf("load tool account data for owner %d: %w", ownerUserID, err)
 	}
 	accounts, err := decodeOwnerToolAccounts(accountsJSON)
 	if err != nil {
-		return orchestrationports.OwnerToolAccountData{}, fmt.Errorf("decode tool accounts for owner %d: %w", ownerUserID, err)
+		return toolaccountsports.OwnerToolAccountData{}, fmt.Errorf("decode tool accounts for owner %d: %w", ownerUserID, err)
 	}
 	quotas, err := decodeOwnerQuotas(quotasJSON)
 	if err != nil {
-		return orchestrationports.OwnerToolAccountData{}, fmt.Errorf("decode quotas for owner %d: %w", ownerUserID, err)
+		return toolaccountsports.OwnerToolAccountData{}, fmt.Errorf("decode quotas for owner %d: %w", ownerUserID, err)
 	}
 	installations, err := decodeOwnerInstallations(installationsJSON)
 	if err != nil {
-		return orchestrationports.OwnerToolAccountData{}, fmt.Errorf("decode installations for owner %d: %w", ownerUserID, err)
+		return toolaccountsports.OwnerToolAccountData{}, fmt.Errorf("decode installations for owner %d: %w", ownerUserID, err)
 	}
-	return orchestrationports.OwnerToolAccountData{
+	return toolaccountsports.OwnerToolAccountData{
 		Accounts:      accounts,
 		Quotas:        quotas,
 		Installations: installations,

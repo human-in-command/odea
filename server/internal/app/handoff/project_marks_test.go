@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/domain"
 )
 
@@ -35,7 +35,7 @@ func (r *markedOrchRepo) LoadSessionProjectInput(_ context.Context, sessionID in
 
 func markedOrchStores(repo *markedOrchRepo) testStores {
 	stores := lot1aStores(repo.lot1aOrchRepo)
-	stores.launches.ProjectMarks = repo
+	stores.accounts.ProjectMarks = repo
 	return stores
 }
 
@@ -80,13 +80,13 @@ func TestLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 	}}
 	svc := newTestService(stubTxManager{}, markedOrchStores(repo), machines, sessions, &recordingEventBus{}, &stubClock{now: now})
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
-	launch := func(in orchestrationapp.LaunchSessionInput) (orchestrationapp.LaunchSessionResult, error) {
+	launch := func(in launchapp.LaunchSessionInput) (launchapp.LaunchSessionResult, error) {
 		in.Machine, in.Role = "devbox", "worker"
 		return svc.launches.LaunchSession(ctx, op, in)
 	}
 
 	// Client project: the folder is known by its declared path, whatever its name.
-	for _, in := range []orchestrationapp.LaunchSessionInput{
+	for _, in := range []launchapp.LaunchSessionInput{
 		{Repo: "client-folder", Tool: "claude-code"},
 		{Repo: "client-folder", Model: "claude-opus-5-5-high", Tool: "claude-code"},
 		{CWD: "/home/dev/client-site/sub", Tool: "claude-code"},
@@ -97,13 +97,13 @@ func TestLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 		assertRefusal(t, err, 409, domain.CodeClientZDRRequired)
 	}
 	for name, tc := range map[string]struct {
-		in    orchestrationapp.LaunchSessionInput
+		in    launchapp.LaunchSessionInput
 		model string
 	}{
-		"nothing asked": {orchestrationapp.LaunchSessionInput{Repo: "client-folder"}, "claude-sonnet-5-5-medium"},
-		"a level":       {orchestrationapp.LaunchSessionInput{Repo: "client-folder", Level: "expert"}, "claude-opus-5-5-high"},
-		"the tool":      {orchestrationapp.LaunchSessionInput{Repo: "client-folder", Tool: "cursor-agent"}, "claude-sonnet-5-5-medium"},
-		"a model":       {orchestrationapp.LaunchSessionInput{Repo: "client-folder", Tool: "cursor-agent", Model: "claude-sonnet-5-5"}, "claude-sonnet-5-5-medium"},
+		"nothing asked": {launchapp.LaunchSessionInput{Repo: "client-folder"}, "claude-sonnet-5-5-medium"},
+		"a level":       {launchapp.LaunchSessionInput{Repo: "client-folder", Level: "expert"}, "claude-opus-5-5-high"},
+		"the tool":      {launchapp.LaunchSessionInput{Repo: "client-folder", Tool: "cursor-agent"}, "claude-sonnet-5-5-medium"},
+		"a model":       {launchapp.LaunchSessionInput{Repo: "client-folder", Tool: "cursor-agent", Model: "claude-sonnet-5-5"}, "claude-sonnet-5-5-medium"},
 	} {
 		res, err := launch(tc.in)
 		if err != nil || res.ChosenTool != "cursor-agent" || res.ChosenModel != tc.model || res.LevelFallback != nil {
@@ -112,13 +112,13 @@ func TestLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 	}
 
 	// A project closed to supervised subscriptions; its tags play no part.
-	_, err := launch(orchestrationapp.LaunchSessionInput{Repo: "home-site", Tool: "cursor-agent"})
+	_, err := launch(launchapp.LaunchSessionInput{Repo: "home-site", Tool: "cursor-agent"})
 	assertRefusal(t, err, 409, domain.CodeSupervisedRefused)
-	res, err := launch(orchestrationapp.LaunchSessionInput{Repo: "plain-site", Tool: "cursor-agent"})
+	res, err := launch(launchapp.LaunchSessionInput{Repo: "plain-site", Tool: "cursor-agent"})
 	if err != nil || res.Warning != "" {
 		t.Fatalf("plain-site: warning=%q err=%v", res.Warning, err)
 	}
-	if res, err = launch(orchestrationapp.LaunchSessionInput{Repo: "home-site", Tool: "claude-code"}); err != nil || res.Warning != "" {
+	if res, err = launch(launchapp.LaunchSessionInput{Repo: "home-site", Tool: "claude-code"}); err != nil || res.Warning != "" {
 		t.Fatalf("home-site on claude-code: warning=%q err=%v", res.Warning, err)
 	}
 
@@ -130,13 +130,13 @@ func TestLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 		{ToolAccountID: 2, WindowName: "month", Utilization: &low, MeasuredAt: now},
 	}
 	for name, tc := range map[string]struct {
-		in   orchestrationapp.LaunchSessionInput
+		in   launchapp.LaunchSessionInput
 		tool string
 	}{
-		"known project":     {orchestrationapp.LaunchSessionInput{Repo: "plain-site"}, "cursor-agent"},
-		"closed project":    {orchestrationapp.LaunchSessionInput{Repo: "home-site"}, "claude-code"},
-		"no project":        {orchestrationapp.LaunchSessionInput{}, "claude-code"},
-		"no project, named": {orchestrationapp.LaunchSessionInput{Tool: "cursor-agent"}, "cursor-agent"},
+		"known project":     {launchapp.LaunchSessionInput{Repo: "plain-site"}, "cursor-agent"},
+		"closed project":    {launchapp.LaunchSessionInput{Repo: "home-site"}, "claude-code"},
+		"no project":        {launchapp.LaunchSessionInput{}, "claude-code"},
+		"no project, named": {launchapp.LaunchSessionInput{Tool: "cursor-agent"}, "cursor-agent"},
 	} {
 		if res, err := launch(tc.in); err != nil || res.ChosenTool != tc.tool {
 			t.Fatalf("%s: tool=%q err=%v, want %s", name, res.ChosenTool, err, tc.tool)
@@ -159,7 +159,7 @@ func TestLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 	// Out of credit: the work waits, nothing else is picked.
 	full := 100.0
 	base.quotas = []domain.QuotaWindow{{ToolAccountID: 2, WindowName: "month", Utilization: &full, MeasuredAt: now}}
-	_, err = launch(orchestrationapp.LaunchSessionInput{Repo: "client-folder", Level: "standard"})
+	_, err = launch(launchapp.LaunchSessionInput{Repo: "client-folder", Level: "standard"})
 	assertRefusal(t, err, 409, domain.CodeClientZDRRequired)
 	if !strings.Contains(err.Error(), "credit") {
 		t.Fatalf("refusal %q does not say why", err.Error())
@@ -167,7 +167,7 @@ func TestLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 
 	// The same project without its mark: nothing is refused any more.
 	repo.projects[0].ClientZDR = false
-	if _, err := launch(orchestrationapp.LaunchSessionInput{Repo: "client-folder", Tool: "claude-code"}); err != nil {
+	if _, err := launch(launchapp.LaunchSessionInput{Repo: "client-folder", Tool: "claude-code"}); err != nil {
 		t.Fatalf("unmarked project: %v", err)
 	}
 }
@@ -232,21 +232,21 @@ func TestMultiAccountLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 	}}
 	svc := newTestService(stubTxManager{}, markedOrchStores(repo), machines, sessions, &recordingEventBus{}, &stubClock{now: now})
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
-	launch := func(in orchestrationapp.LaunchSessionInput) (orchestrationapp.LaunchSessionResult, error) {
+	launch := func(in launchapp.LaunchSessionInput) (launchapp.LaunchSessionResult, error) {
 		in.Machine, in.Role = "devbox", "worker"
 		return svc.launches.LaunchSession(ctx, op, in)
 	}
 
 	// ClientZDR: secondary non-ZDR account model and tool-own-pick are refused;
 	// automatic and named-tool selection pick the ZDR primary account model.
-	for _, in := range []orchestrationapp.LaunchSessionInput{
+	for _, in := range []launchapp.LaunchSessionInput{
 		{Repo: "client-folder", Tool: "opencode", Model: domain.OpenRouterFreeRouter},
 		{Repo: "client-folder", Tool: "opencode", Model: "auto"},
 	} {
 		_, err := launch(in)
 		assertRefusal(t, err, 409, domain.CodeClientZDRRequired)
 	}
-	for name, in := range map[string]orchestrationapp.LaunchSessionInput{
+	for name, in := range map[string]launchapp.LaunchSessionInput{
 		"automatic standard": {Repo: "client-folder", Level: "standard"},
 		"named tool":         {Repo: "client-folder", Tool: "opencode"},
 	} {
@@ -258,13 +258,13 @@ func TestMultiAccountLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 
 	// NoSupervised: secondary supervised account model is refused; automatic and
 	// named-tool selection never pick OpenRouterFreeRouter despite its lower utilization.
-	for _, in := range []orchestrationapp.LaunchSessionInput{
+	for _, in := range []launchapp.LaunchSessionInput{
 		{Repo: "home-site", Tool: "opencode", Model: domain.OpenRouterFreeRouter},
 	} {
 		_, err := launch(in)
 		assertRefusal(t, err, 409, domain.CodeSupervisedRefused)
 	}
-	for name, in := range map[string]orchestrationapp.LaunchSessionInput{
+	for name, in := range map[string]launchapp.LaunchSessionInput{
 		"automatic standard": {Repo: "home-site", Level: "standard"},
 		"named tool":         {Repo: "home-site", Tool: "opencode"},
 	} {

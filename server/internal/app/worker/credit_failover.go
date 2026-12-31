@@ -10,7 +10,8 @@ import (
 	"strings"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	launchapp "odea/server/internal/app/launch"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
@@ -384,12 +385,12 @@ func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c cred
 			handoffID = created.ID
 		}
 		spawn.HandoffID = &handoffID
-		resolvedAcc := orchestrationapp.ResolveFailoverTargetAccount(*targetInst, target, chosen.accounts, inputs.quotas, arbiterCtx.activeByAccount, now)
+		resolvedAcc := launchapp.ResolveFailoverTargetAccount(*targetInst, target, chosen.accounts, inputs.quotas, arbiterCtx.activeByAccount, now)
 		if resolvedAcc.Suspended != nil || resolvedAcc.OutOfCatalog != nil {
 			return domain.ErrConflict
 		}
 		targetAccountID := resolvedAcc.AccountID
-		orchestrationapp.PopulateActionAccountParams(&spawn, targetAccountID, resolvedAcc.Provider, inputs.accounts)
+		toolaccountsapp.PopulateActionAccountParams(&spawn, targetAccountID, resolvedAcc.Provider, inputs.accounts)
 		params, _ := json.Marshal(spawn)
 		var txErr error
 		act, txErr = s.stores.Actions.CreateWorkerAction(txCtx, domain.Action{
@@ -429,7 +430,7 @@ func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c cred
 }
 
 func (s *Service) sessionProjectMarks(ctx context.Context, ownerID, sessionID int64) (domain.ProjectMarks, error) {
-	return orchestrationapp.SessionProjectMarks(ctx, s.stores.ProjectMarks, ownerID, sessionID)
+	return toolaccountsapp.SessionProjectMarks(ctx, s.stores.ProjectMarks, ownerID, sessionID)
 }
 
 // creditSessionIdle reports whether a session is between two turns; known is

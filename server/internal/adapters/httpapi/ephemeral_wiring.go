@@ -9,15 +9,15 @@ import (
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	handoffhttp "odea/server/internal/adapters/httpapi/handoff"
 	"odea/server/internal/adapters/httpapi/httpx"
+	launchhttp "odea/server/internal/adapters/httpapi/launch"
 	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
-	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	runtimehttp "odea/server/internal/adapters/httpapi/runtime"
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	contentapp "odea/server/internal/app/content"
 	handoffapp "odea/server/internal/app/handoff"
+	launchapp "odea/server/internal/app/launch"
 	messagingapp "odea/server/internal/app/messaging"
-	orchestrationapp "odea/server/internal/app/orchestration"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
@@ -45,12 +45,12 @@ func (rt *Router) registerHandoffRoutes() {
 }
 
 func (rt *Router) resolveSessionPathID(ctx context.Context, actor domain.Actor, raw string) (int64, error) {
-	if rt.orchestrationHandler != nil {
-		return rt.orchestrationHandler.ResolveSessionPathID(ctx, actor, raw)
+	if rt.launchHandler != nil {
+		return rt.launchHandler.ResolveSessionPathID(ctx, actor, raw)
 	}
-	return orchestrationhttp.NewHandler(orchestrationhttp.Deps{
-		DBReady:       rt.deps.DBReady,
-		Orchestration: rt.deps.Orchestration,
+	return launchhttp.NewHandler(launchhttp.Deps{
+		DBReady:  rt.deps.DBReady,
+		Launches: rt.deps.Launches,
 	}).ResolveSessionPathID(ctx, actor, raw)
 }
 
@@ -61,7 +61,7 @@ func (rt *Router) registerRuntimeRoutes() {
 		Handoffs:                       rt.deps.Handoffs,
 		PublishSessionTeamUIEventAsync: rt.publishSessionTeamUIEventAsync,
 		ServedVersionForMachine:        rt.servedVersionForMachine,
-		BuildConnectorAction:           rt.orchestrationHandler.ConnectorActionToJSON,
+		BuildConnectorAction:           rt.launchHandler.ConnectorActionToJSON,
 	})
 }
 
@@ -310,15 +310,15 @@ func (rt *Router) wireUIMessagingDeps(d *uihttp.Deps) {
 }
 
 func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
-	if rt.deps.Orchestration == nil {
+	if rt.deps.Launches == nil {
 		return
 	}
-	d.NotifyMachineConfigChanged = rt.deps.Orchestration.NotifyMachineConfigChanged
+	d.NotifyMachineConfigChanged = rt.toolAccounts().NotifyMachineConfigChanged
 	if rt.deps.UI != nil {
-		rt.deps.UI.SetCredentialProbeRequester(rt.deps.Orchestration.RequestCredentialProbe)
+		rt.deps.UI.SetCredentialProbeRequester(rt.toolAccounts().RequestCredentialProbe)
 	}
 	d.LaunchSession = func(ctx context.Context, actor domain.Actor, in uihttp.LaunchSessionInput) (uihttp.LaunchSessionResult, error) {
-		res, err := rt.deps.Orchestration.LaunchSession(ctx, actor, orchestrationapp.LaunchSessionInput{
+		res, err := rt.deps.Launches.LaunchSession(ctx, actor, launchapp.LaunchSessionInput{
 			ThreadID:         in.ThreadID,
 			Machine:          in.Machine,
 			Tool:             in.Tool,
@@ -343,7 +343,7 @@ func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
 			ActionType:   res.Action.Type,
 			ActionState:  res.Action.State,
 			RequestedAt:  res.Action.RequestedAt,
-			LaunchResult: orchestrationhttp.LaunchResultToJSON(res),
+			LaunchResult: launchhttp.LaunchResultToJSON(res),
 		}, nil
 	}
 	if rt.deps.Handoffs != nil {
@@ -364,8 +364,8 @@ func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
 		d.PasteReconnectCode = rt.deps.Runtime.PasteReconnectCode
 		d.CancelReconnectStream = rt.deps.Runtime.CancelReconnectStream
 	}
-	d.TerminateSession = rt.deps.Orchestration.TerminateSession
-	d.SetSessionEffort = rt.deps.Orchestration.SetSessionEffort
+	d.TerminateSession = rt.deps.Launches.TerminateSession
+	d.SetSessionEffort = rt.deps.Launches.SetSessionEffort
 }
 
 type uiProjectAlertsAdapter struct {

@@ -92,26 +92,27 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	orchSvc.ToolAccounts().SetEphemeralStore(eph)
 	handoffSvc.SetEphemeralStore(eph)
 	msgSvc.SetHibernatedHandoffWaker(handoffSvc)
 	uiSvc := testui.New(uiRepo, clk, "test-hib-pulse")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
-		Version:       "test-hib-pulse",
-		Clock:         clk,
-		Logger:        logger,
-		DBReady:       true,
-		Auth:          authSvc,
-		Enrollment:    enrSvc,
-		Machines:      machSvc,
-		Sessions:      sessSvc,
-		Messaging:     msgSvc,
-		Orchestration: orchSvc,
-		Handoffs:      handoffSvc,
-		UI:            uiSvc,
-		EventBus:      bus,
-		Ephemeral:     eph,
+		Version:    "test-hib-pulse",
+		Clock:      clk,
+		Logger:     logger,
+		DBReady:    true,
+		Auth:       authSvc,
+		Enrollment: enrSvc,
+		Machines:   machSvc,
+		Sessions:   sessSvc,
+		Messaging:  msgSvc,
+		Launches:   orchSvc,
+		Handoffs:   handoffSvc,
+		UI:         uiSvc,
+		EventBus:   bus,
+		Ephemeral:  eph,
 	})
 
 	srv := httptest.NewServer(handler)

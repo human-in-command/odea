@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/app/shared"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 )
 
@@ -152,7 +152,7 @@ func pickFailoverTarget(
 	instByTool := make(map[string]*domain.Installation)
 	for i := range targets.Installations {
 		inst := targets.Installations[i]
-		if orchestrationapp.IsSyntheticInstallation(inst) || orchestrationapp.IsInstallationNotSpawnable(inst, nil) {
+		if toolaccountsapp.IsSyntheticInstallation(inst) || toolaccountsapp.IsInstallationNotSpawnable(inst, nil) {
 			continue
 		}
 		instByTool[inst.Tool] = &targets.Installations[i]
@@ -175,7 +175,7 @@ func pickFailoverTarget(
 	for _, acc := range targets.Accounts {
 		key := domain.SubscriptionKey(acc.ID, acc.Provider)
 		provByKey[key] = acc.Provider
-		quotaAccounts[key] = orchestrationapp.BuildQuotaAccount(acc.Provider, quotasByProv[key], now)
+		quotaAccounts[key] = toolaccountsapp.BuildQuotaAccount(acc.Provider, quotasByProv[key], now)
 	}
 	for key, windows := range quotasByProv {
 		if _, exists := quotaAccounts[key]; exists {
@@ -185,7 +185,7 @@ func pickFailoverTarget(
 		if prov == "" {
 			prov = key
 		}
-		quotaAccounts[key] = orchestrationapp.BuildQuotaAccount(prov, windows, now)
+		quotaAccounts[key] = toolaccountsapp.BuildQuotaAccount(prov, windows, now)
 	}
 	choice := arbiter.ChooseCreditSwitchTarget(available, quotaAccounts, quotasByProv, lastSwitchByProv, rank, cause, now)
 	if choice == nil {

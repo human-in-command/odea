@@ -20,13 +20,14 @@ import (
 	contentapp "odea/server/internal/app/content"
 	handoffapp "odea/server/internal/app/handoff"
 	incidentsapp "odea/server/internal/app/incidents"
+	launchapp "odea/server/internal/app/launch"
 	machinesapp "odea/server/internal/app/machines"
 	memoryapp "odea/server/internal/app/memory"
 	messagingapp "odea/server/internal/app/messaging"
-	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
 	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	uiapp "odea/server/internal/app/ui"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
@@ -236,17 +237,18 @@ func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncrypt
 
 // services groups the application services the HTTP layer and the worker use.
 type services struct {
-	auth          *authapp.Service
-	enrollment    *machinesapp.EnrollmentService
-	machines      *machinesapp.Service
-	sessions      *sessionapp.Service
-	messaging     *messagingapp.Service
-	content       *contentapp.Service
-	orchestration *orchestrationapp.Service
-	handoffs      *handoffapp.Service
-	runtime       *runtimeapp.Service
-	projects      *projectsapp.Service
-	ui            *uiapp.Service
+	auth         *authapp.Service
+	enrollment   *machinesapp.EnrollmentService
+	machines     *machinesapp.Service
+	sessions     *sessionapp.Service
+	messaging    *messagingapp.Service
+	content      *contentapp.Service
+	launches     *launchapp.Service
+	toolAccounts *toolaccountsapp.Service
+	handoffs     *handoffapp.Service
+	runtime      *runtimeapp.Service
+	projects     *projectsapp.Service
+	ui           *uiapp.Service
 }
 
 // ephemeralStore is the volatile state store: what the HTTP layer reads and
@@ -283,29 +285,31 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	contentSvc := newContentService(clk, repos, st)
 	messagingSvc.SetContentService(contentSvc)
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
-	orchestrationSvc := newOrchestrationService(logger, clk, repos, st, messagingSvc, contentSvc)
-	handoffSvc := newHandoffService(logger, clk, repos, st, messagingSvc, orchestrationSvc)
-	runtimeSvc := newRuntimeService(logger, clk, repos, st, messagingSvc, orchestrationSvc, handoffSvc)
+	toolAccountsSvc := newToolAccountsService(logger, clk, repos, st)
+	launchSvc := newLaunchService(logger, clk, repos, st, messagingSvc, contentSvc, toolAccountsSvc)
+	handoffSvc := newHandoffService(logger, clk, repos, st, messagingSvc, launchSvc)
+	runtimeSvc := newRuntimeService(logger, clk, repos, st, messagingSvc, launchSvc, handoffSvc)
 	if repos.orchestration != nil {
 		repos.orchestration.WithContentEncryption(st.contentEncryption, st.secretKeys)
 	}
 	uiSvc := newUIService(clk, repos)
 	uiSvc.SetSecretKeys(st.secretKeys)
 	uiSvc.SetContentKeyState(keyState)
-	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc, handoffSvc, runtimeSvc, uiSvc)
-	sessionSvc.SetSpawnAttacher(orchestrationSvc)
+	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)
+	sessionSvc.SetSpawnAttacher(launchSvc)
 	return services{
-		auth:          authSvc,
-		enrollment:    enrollSvc,
-		machines:      machineSvc,
-		sessions:      sessionSvc,
-		messaging:     messagingSvc,
-		content:       contentSvc,
-		orchestration: orchestrationSvc,
-		handoffs:      handoffSvc,
-		runtime:       runtimeSvc,
-		projects:      newProjectsService(repos.txMgr, repos.projects, clk),
-		ui:            uiSvc,
+		auth:         authSvc,
+		enrollment:   enrollSvc,
+		machines:     machineSvc,
+		sessions:     sessionSvc,
+		messaging:    messagingSvc,
+		content:      contentSvc,
+		launches:     launchSvc,
+		toolAccounts: toolAccountsSvc,
+		handoffs:     handoffSvc,
+		runtime:      runtimeSvc,
+		projects:     newProjectsService(repos.txMgr, repos.projects, clk),
+		ui:           uiSvc,
 	}
 }
 
@@ -371,7 +375,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		AutoAnswers:        repos.worker,
 		RequestFollowups:   repos.worker,
 	}, st.eventBus, st.ephemeral, clk, logger, workerCfg)
-	workerSvc.SetWarmHibernateOrchestrator(svcs.handoffs, svcs.orchestration)
+	workerSvc.SetWarmHibernateOrchestrator(svcs.handoffs, svcs.launches, svcs.toolAccounts)
 	workerSvc.SetExpiredHandoffRescuer(svcs.handoffs)
 	workerSvc.SetHandoffNoteReminderSweeper(svcs.handoffs)
 	workerSvc.SetAutoHandoffQueueDrainer(svcs.handoffs)
@@ -402,7 +406,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 
 	workerSvc.SetTickMetrics(metrics)
 	incidentSvc := incidentsapp.NewService(repos.incident, clk, logger, metrics)
-	svcs.orchestration.SetIncidentService(incidentSvc)
+	svcs.launches.SetIncidentService(incidentSvc)
 	stuckDetector := workerapp.NewStuckSessionDetector(
 		repos.worker,
 		repos.incident,
@@ -505,7 +509,7 @@ func newHTTPDependencies(
 		Sessions:          svcs.sessions,
 		Messaging:         svcs.messaging,
 		Content:           svcs.content,
-		Orchestration:     svcs.orchestration,
+		Launches:          svcs.launches,
 		Handoffs:          svcs.handoffs,
 		Runtime:           svcs.runtime,
 		Projects:          svcs.projects,
