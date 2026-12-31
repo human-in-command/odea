@@ -30,7 +30,7 @@ CI runs these on the pull request ([development-workflow](development-workflow.m
 
 The server test shards run without `-race` on a pull request to `main`, and with `-race` in the merge queue, on a push and on a pull request to a release branch: a data race is caught in the queue.
 
-A change under `connector/` also runs the tests of the ported packages (`internal/machine`, `internal/reaper`, `internal/tools/turnspine`) on a macOS runner.
+A change under `connector/` or to `.github/workflows/ci.yml` also runs the tests of the ported packages (`internal/machine`, `internal/reaper`, `internal/tools/turnspine`) on a macOS runner.
 
 The end-to-end scenario (`tests/contract/run-e2e-recette.sh`) does not run on pull requests: the nightly workflow runs it, and the release workflow requires it before publishing a candidate tag.
 
