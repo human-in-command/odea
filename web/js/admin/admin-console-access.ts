@@ -1,7 +1,7 @@
 import { api, errorBox, h, when } from '../core/core.ts';
-import { errorStatus } from '../core/core-pure.ts';
+import { errorInfo, errorStatus } from '../core/core-pure.ts';
 import { getCurrentUser } from '../shell/state.ts';
-import { admT, accessLinkAction } from './admin-console-pure.ts';
+import { admT, accessLinkAction, accessLinkRefusalText } from './admin-console-pure.ts';
 import type { AdmUser, AccessLinkRow } from './admin-console-pure.ts';
 import type { Reply } from '../../../tests/front/types/api.generated.js';
 
@@ -72,9 +72,15 @@ function codeStrip(user: AdmUser, redraw: () => void) {
       onclick: () => { asking = null; failure = null; redraw(); } })));
 }
 
+function refusalLine(error: Parameters<typeof errorBox>[0]): HTMLElement {
+  const { body } = errorInfo(error);
+  const text = accessLinkRefusalText(body?.error, body?.retry_after_s);
+  return text ? h('div', { class: 'error-line', role: 'alert', text }) : errorBox(error);
+}
+
 export function accessLinkControls(user: AdmUser, redraw: () => void) {
   const action = accessLinkAction(user, getCurrentUser()?.login ?? null, links);
-  const error = failure?.userId === user.id ? errorBox(failure.error) : null;
+  const error = failure?.userId === user.id ? refusalLine(failure.error) : null;
   const strip = shown?.userId === user.id ? createdStrip(user, shown.url, redraw) : null;
   if (action.kind === 'none') return [strip, error];
   if (action.kind === 'create') {

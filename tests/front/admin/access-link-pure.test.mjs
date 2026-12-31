@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { accessLinkAction } from '../../../web/js/admin/admin-console-pure.ts';
+import { accessLinkAction, accessLinkRefusalText } from '../../../web/js/admin/admin-console-pure.ts';
 import { loginLine, accessLinkErrorKey } from '../../../web/js/admin/logins-pure.ts';
 import { pathFromHash, accessLinkToken } from '../../../web/js/core/paths-pure.ts';
 import { loadLanguage, setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
@@ -40,5 +40,15 @@ test('refusals and log lines have their own words in both languages', async () =
     assert.deepEqual([created.ip, created.origin, created.browser], ['', '', '']);
     assert.equal(loginLine({ ok: true, method: 'access_link' }).status, tp('connex.access_link'));
     assert.equal(loginLine({ ok: true, method: 'code' }).status, tp('connex.succeeded'));
+  }
+});
+
+test('a refused own code is said in the language of the screen', async () => {
+  for (const lang of ['en', 'fr']) {
+    await loadLanguage(lang);
+    setAppLanguage(lang);
+    assert.equal(accessLinkRefusalText('wrong_interface_code', undefined), tp('lock.wrong_code'));
+    assert.equal(accessLinkRefusalText('locked', 90), tp('lock.try_again', { temps: '1:30' }));
+    assert.equal(accessLinkRefusalText('invalid_access_link', undefined), null);
   }
 });
