@@ -43,6 +43,7 @@ export type QuotaTelemetryAccount = {
   measurement_capabilities?: AccessAccount['measurement_capabilities'];
   machine_access?: AccessAccount['machine_access'];
   consumption?: SubscriptionAccount['consumption'];
+  properties?: SubscriptionAccount['properties'];
   entrust_stops_tools?: AccessAccount['entrust_stops_tools'];
   entrust_from_machines?: AccessAccount['entrust_from_machines'];
   key_entrustment?: AccessAccount['key_entrustment'];
@@ -143,11 +144,11 @@ export function mergeQuotaTelemetry(accounts: SubscriptionAccount[]|null|undefin
   });
 }
 
-type AccessFacts = Omit<AccessAccount, 'allowances'|'quota_readable'|'machines'> & Pick<SubscriptionAccount, 'consumption'>;
+type AccessFacts = Omit<AccessAccount, 'allowances'|'quota_readable'|'machines'> & Pick<SubscriptionAccount, 'consumption'|'properties'>;
 
 export const ACCESS_FACTS = {
   access_mode: true, credential_custody: true, credential_state: true, credential_fingerprint: true, credential_updated_at: true,
-  measurement_capabilities: true, machine_access: true, consumption: true,
+  measurement_capabilities: true, machine_access: true, consumption: true, properties: true,
   entrust_stops_tools: true, entrust_from_machines: true, key_entrustment: true,
 } satisfies Record<keyof AccessFacts, true>;
 

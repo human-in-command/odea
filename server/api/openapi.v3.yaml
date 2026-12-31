@@ -44143,6 +44143,46 @@ components:
             - done
             - in_progress
             - to_discuss
+    DomainSubscriptionProperties:
+      type: object
+      required:
+        - choice
+        - price
+        - remainder
+        - retention
+        - return_time
+        - runs_on
+      properties:
+        choice:
+          type: string
+          enum:
+            - automatic
+            - manual
+        price:
+          type: string
+          enum:
+            - free
+            - paid
+        remainder:
+          type: string
+          enum:
+            - not_readable
+            - readable
+        retention:
+          type: string
+          enum:
+            - guaranteed
+            - not_guaranteed
+        return_time:
+          type: string
+          enum:
+            - known
+            - not_known
+        runs_on:
+          type: string
+          enum:
+            - machine
+            - provider
     DomainToolCacheEfficiency:
       type: object
       required:
@@ -48994,6 +49034,7 @@ components:
         - label
         - order
         - pace
+        - properties
         - provider
         - resets_at
         - retry_at
@@ -49037,6 +49078,8 @@ components:
           type:
             - number
             - 'null'
+        properties:
+          $ref: '#/components/schemas/DomainSubscriptionProperties'
         provider:
           type: string
         resets_at:
@@ -56198,6 +56241,7 @@ components:
         - plan
         - preferred_tool
         - prompt_cache_ttl
+        - properties
         - provider
         - provider_label
         - quota_readable
@@ -56347,6 +56391,8 @@ components:
             - 1h
             - 5m
             - null
+        properties:
+          $ref: '#/components/schemas/DomainSubscriptionProperties'
         provider:
           type: string
         provider_label:

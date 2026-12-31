@@ -2,12 +2,9 @@
 // implementation per system, chosen at compile time (build tags): linux.go,
 // darwin.go, windows.go.
 //
-// Linux is complete; macOS and Windows remain skeletons for process
-// detection and the folder browser (POSIX): what is not ported returns
-// contract.ErrNotSupported, and the capability that depends on it becomes "no,
-// because…". The Service (pointer 1) and the PATH Pointer (pointer 3) are
-// written for the three systems, but not proven on macOS and Windows, for
-// lack of a machine.
+// What a system has not ported returns contract.ErrNotSupported, and the
+// capability that depends on it becomes "no, because…": on macOS, the folder
+// browser.
 package machine
 
 import (

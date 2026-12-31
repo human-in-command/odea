@@ -256,6 +256,7 @@ function accountBillingTier(c: SubscriptionAccount|null|undefined): string {
   if (!c) return 'paid';
   const tier = String(c.billing_tier || '').trim().toLowerCase();
   if (isLocalAccount(c)) return 'local';
+  if (c.properties) return c.properties.price;
   if (tier === 'free') return 'free';
   if (tier === 'paid') return 'paid';
   return 'paid';

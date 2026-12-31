@@ -79,7 +79,7 @@ func TestLevelLaunchStartsOnAnAPIKeyThenFallsBackPG17(t *testing.T) {
 				t.Fatalf("first launch = %+v (model %v, fallback %+v), want the key on %s", first, shown(first.Model), first.LevelFallback, tool)
 			}
 			resp, raw = testhttp.RtJSON(t, harness.Srv, http.MethodPost, "/api/v3/connector/out-of-credit",
-				map[string]any{"provider": "anthropic", "window": "5h", "resets_at": time.Now().Add(time.Hour).UTC()}, harness.MachHeaders)
+				map[string]any{"provider": "anthropic", "window": "5h", "resumes_at": time.Now().Add(time.Hour).UTC()}, harness.MachHeaders)
 			testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
 			if next := launch(""); next.Tool != "gemini" || next.ToolAccountID == keyID {
 				t.Fatalf("launch after the refusal = %+v, want the other subscription", next)
@@ -99,7 +99,7 @@ func TestLevelLaunchStartsOnAnAPIKeyThenFallsBackPG17(t *testing.T) {
 				t.Fatalf("launch after the pause = %+v (model %v, fallback %+v), want the key again", again, shown(again.Model), again.LevelFallback)
 			}
 			resp, raw = testhttp.RtJSON(t, harness.Srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", actionID),
-				map[string]any{"state": "done"}, harness.MachHeaders)
+				map[string]any{"status": "done"}, harness.MachHeaders)
 			testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
 			var paused bool
 			var kept string

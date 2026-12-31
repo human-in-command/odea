@@ -308,7 +308,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	defer func() { _ = sub.Close() }()
 
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchClaude.Action.ID), map[string]any{
-		"state":  "failed",
+		"status": "failed",
 		"detail": "tool X is not served",
 	}, machHeaders)
 	if resp.StatusCode != http.StatusOK {
@@ -356,7 +356,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 
 	// Idempotency: reporting a second result for the same action must return 409 and NOT duplicate the system message.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchClaude.Action.ID), map[string]any{
-		"state":  "failed",
+		"status": "failed",
 		"detail": "duplicate failure report",
 	}, machHeaders)
 	if resp.StatusCode != http.StatusConflict {

@@ -447,8 +447,17 @@ func DeleteOutputs(ev *Persisted) {
 	}
 }
 
-var turnUnits atomic.Uint64
-
 func TurnUnitName(tool, name string) string {
-	return fmt.Sprintf("odea-%s-%s-%d-%d", tool, name, time.Now().UnixNano(), turnUnits.Add(1))
+	return fmt.Sprintf("odea-%s-%s-%d", tool, name, unitStamp())
+}
+
+var lastUnitStamp atomic.Int64
+
+func unitStamp() int64 {
+	for {
+		last := lastUnitStamp.Load()
+		if next := max(time.Now().UnixNano(), last+1); lastUnitStamp.CompareAndSwap(last, next) {
+			return next
+		}
+	}
 }

@@ -2,7 +2,9 @@
 import { h, navigate } from '../core/core.ts';
 import { current } from '../shell/state.ts';
 import { ALERT_THRESHOLD } from '../sessions/sessions-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.ts';
+import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
+import { formatHourMinute } from '../core/formats-pure.ts';
+import { notificationPlan, settledAlerts } from './for-you-cadence-pure.ts';
 import { t } from '../i18n/i18n.ts';
 import { doIcon, doQuestionAuthor, measuredSessionName, ptState } from './for-you-shared.ts';
 
@@ -25,18 +27,61 @@ export function armNotification() {
   document.addEventListener('keydown', request, { once: true });
 }
 
+const shown = new Map<number, Notification>();
+const timers = new Map<number, ReturnType<typeof setTimeout>>();
+
+function detailOf(question: ForYouData['questions'][number]) {
+  return `${doQuestionAuthor(question)} · ${question.thread_subject || tp('pt.thread_num', { id: question.thread_id })}`;
+}
+
+function raise(title: string, options: NotificationOptions) {
+  try {
+    const notification = new Notification(title, options);
+    notification.onclick = () => { window.focus(); if (current !== 'pourtoi') navigate('/'); };
+    return notification;
+  } catch (e) { return null; }
+}
+
+function closeAlert(rid: number) {
+  shown.get(rid)?.close();
+  shown.delete(rid);
+  clearTimeout(timers.get(rid));
+  timers.delete(rid);
+}
+
+export function closeSettledAlerts(waiting: { request_id: number }[]) {
+  for (const rid of settledAlerts(shown.keys(), waiting)) closeAlert(rid);
+}
+
+export function forgetAlerts() {
+  closeSettledAlerts([]);
+}
+
 /** Single tag replaces any prior notification. */
 export function notifyQuestions(newEntries: ForYouData['questions']) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const prem = newEntries[0];
-  const detail = `${doQuestionAuthor(prem)} · ${prem.thread_subject || tp('pt.thread_num', { id: prem.thread_id })}`;
-  const body = newEntries.length === 1 ? detail
-    : tp('pt.notif_many', { count: tn('pt.notif_new_q', newEntries.length), detail });
-  try {
-    const notification = new Notification(tp('pt.notif_title'), { body: body, tag: 'odea-pour-toi', silent: true });
-    notification.onclick = () => { window.focus(); if (current !== 'pourtoi') navigate('/'); };
-    setTimeout(() => notification.close(), 10000);
-  } catch (e) { /* blocked: badge suffices */ }
+  const { timed, blocking, normal } = notificationPlan(newEntries);
+  for (const question of timed) {
+    const rid = question.request_id;
+    const time = formatHourMinute(new Date(question.expires_at || ''), currentAppLanguage());
+    const notification = raise(tp('cad.notif_timed', { time }),
+      { body: detailOf(question), tag: `odea-question-${rid}`, requireInteraction: true });
+    if (!notification) continue;
+    shown.set(rid, notification);
+    const left = Date.parse(question.expires_at || '') - Date.now();
+    if (left > 0) timers.set(rid, setTimeout(() => closeAlert(rid), left));
+  }
+  for (const question of blocking) {
+    const notification = raise(tp('cad.notif_blocking'),
+      { body: detailOf(question), tag: `odea-question-${question.request_id}` });
+    if (notification) shown.set(question.request_id, notification);
+  }
+  if (!normal.length) return;
+  const detail = detailOf(normal[0]);
+  const body = normal.length === 1 ? detail
+    : tp('pt.notif_many', { count: tn('pt.notif_new_q', normal.length), detail });
+  const notification = raise(tp('pt.notif_title'), { body, tag: 'odea-pour-toi', silent: true });
+  if (notification) setTimeout(() => notification.close(), 10000);
 }
 
 export function alertsPills(data: ForYouData, alertsCtx: ForYouData['context_sessions']) {

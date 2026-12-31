@@ -190,8 +190,8 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 	resetsAt := clk.Current.Add(3 * time.Hour).UTC().Format(time.RFC3339)
 	qResp, qBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
 		"quotas": []map[string]any{
-			{"provider": "anthropic", "account_key": "anthropic:golden-test", "scope": "", "window_name": "5h", "utilization": u15, "resets_at": resetsAt},
-			{"provider": "google", "account_key": "google:golden-test", "scope": "gemini", "window_name": "5h", "utilization": u40, "resets_at": resetsAt},
+			{"provider": "anthropic", "account_key": "anthropic:golden-test", "scope": "", "window": "5h", "utilization": u15, "resets_at": resetsAt},
+			{"provider": "google", "account_key": "google:golden-test", "scope": "gemini", "window": "5h", "utilization": u40, "resets_at": resetsAt},
 		},
 	}, machHeaders)
 	if qResp.StatusCode != http.StatusOK {

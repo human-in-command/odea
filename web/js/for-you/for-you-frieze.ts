@@ -4,7 +4,8 @@ import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { rememberRefs } from '../messages/messages.ts';
 import { deckEntries } from './for-you-deck-pure.ts';
 import { ptState } from './for-you-shared.ts';
-import { stackOrder } from './for-you-pure.ts';
+import { filterLevel, levelCounts, outranks, priorityOrder } from './for-you-cadence-pure.ts';
+import { drawRibbon } from './for-you-cadence.ts';
 import { followTitle, isSystemCard, systemPane, views } from './for-you-system-card.ts';
 import { drawCard } from './for-you-card.ts';
 import { dressCard, warmImages } from './for-you-card-dress.ts';
@@ -17,7 +18,7 @@ import { drawFilter } from './for-you-filter.ts';
 import { CAROUSEL_END_KEY, CAROUSEL_PAST_SIDE, carouselBounds, carouselHistoryRows,
   carouselPeekItems, carouselPendingRows, carouselPosition, carouselStageRoom, carouselStepKey,
   carouselTrackRows, carouselViewMode, isCarouselPendingKind } from './for-you-shape-pure.ts';
-import { followingKey, newestWhenAnswered, nextPendingKey, selectionAfter } from './for-you-pile-pure.ts';
+import { followingKey, firstWhenAnswered, nextPendingKey, selectionAfter } from './for-you-pile-pure.ts';
 import { NO_HISTORY, REQUESTS, filterRows, friezeRows, historyRefTexts, mergePage, openingKey,
   recordSettledQuestion, requestCount, selectedPastPayload, waitingKey, waitingProjects,
   waitingSignatureOf } from './for-you-frieze-pure.ts';
@@ -35,6 +36,7 @@ const view = {
   overviewTarget: (null as import('./for-you-shape-pure.ts').OverviewGroup | null),
   pendingScrollGroup: (null as import('./for-you-shape-pure.ts').OverviewGroup | null),
   mode: ('decisions' as 'decisions' | 'history'), project: (null as string | null),
+  level: (null as import('./for-you-cadence-pure.ts').Level | null), ribbon: (null as HTMLElement | null),
   stage: (null as HTMLElement | null), peeks: (null as HTMLElement | null),
   head: (null as HTMLElement | null), historyBox: (null as HTMLElement | null),
   histBtn: (null as HTMLButtonElement | null), presentBtn: (null as HTMLButtonElement | null),
@@ -104,12 +106,12 @@ export function forgetFrieze() {
   roomWatch?.disconnect(); roomWatch = null;
   const zone = view.stage && $('.pt-stack', view.stage);
   if (zone && view.stage?.parentElement) { zone.remove(); view.stage.before(zone); }
-  const sel = ['.pt-fr-head-bar', '.p2-carousel-stage', '.p2-history-panel', '.pt-fr-past',
+  const sel = ['.pt-fr-ribbon', '.pt-fr-head-bar', '.p2-carousel-stage', '.p2-history-panel', '.pt-fr-past',
     '.pt-fr-sys', '.p2-end-card', '.pt-fr-failed', '.p2-hist-btn', '.p2-present-btn', '.p2-aside-btn']
     .map((s) => `#view-pourtoi ${s}`).join(',');
   for (const node of document.querySelectorAll(sel)) node.remove();
   Object.assign(view, { epoch: view.epoch + 1, history: NO_HISTORY, rows: [], pending: [], track: [], selected: null,
-    openedHistory: null, overviewTarget: null, pendingScrollGroup: null, mode: 'decisions', project: null, stage: null,
+    openedHistory: null, overviewTarget: null, pendingScrollGroup: null, mode: 'decisions', project: null, level: null, ribbon: null, stage: null,
     peeks: null, head: null, historyBox: null, histBtn: null, presentBtn: null, asideBtn: null, peeksSig: '',
     historySig: '', endSig: '', waitingSig: '', failed: null, leaving: false, stale: false, navDir: 0 });
   cards.reset(); ptState.openInfo = false;
@@ -119,7 +121,7 @@ const systemRows = () => buildSystemRows(ptState.data, views());
 
 function buildRows() {
   const data = ptState.data;
-  const waiting = data ? stackOrder([...data.questions, ...deckEntries(data)], true) : [];
+  const waiting = data ? priorityOrder(data.questions, deckEntries(data)).reverse() : [];
   return friezeRows(view.history, {
     waiting: (waiting as Parameters<typeof friezeRows>[1]['waiting']),
     done: ptState.done, system: systemRows(),
@@ -128,7 +130,7 @@ function buildRows() {
 
 function drawable() {
   const data = ptState.data;
-  return data ? stackOrder([...data.questions.filter((q) => !ptState.done.has(q.request_id)), ...deckEntries(data)], true) : [];
+  return data ? priorityOrder(data.questions.filter((q) => !ptState.done.has(q.request_id)), deckEntries(data)) : [];
 }
 
 const shownRid = (zone: HTMLElement) => Number($('.pt-card.above', zone)?.dataset.rid);
@@ -137,8 +139,8 @@ export function redrawOpen(zone: HTMLElement) {
   if (view.leaving) return;
   const live = drawable();
   let open = view.rows.find((r) => r.key === view.selected);
-  // A question answered elsewhere gives way to the newest pending one, not to its neighbour (#2822).
-  const next = view.openedHistory ? null : newestWhenAnswered(view.rows, view.selected, live);
+  // A question answered elsewhere gives way to the first pending one, not to its neighbour (#2822).
+  const next = view.openedHistory ? null : firstWhenAnswered(view.rows, view.selected, live);
   if (next) { view.selected = next.key; open = next; }
   const rid = open?.kind === 'waiting' ? open.rid : shownRid(zone);
   drawCard(zone, live.find((q) => q.request_id === rid) || null);
@@ -149,7 +151,9 @@ function shownRows() {
   const gone = view.project === REQUESTS ? !requestCount(all)
     : !waitingProjects(all).some((p) => p.name === view.project);
   if (view.project && gone) view.project = null;
-  const rows = filterRows(all, view.project);
+  const inProject = filterRows(all, view.project);
+  if (view.level && !inProject.some((r) => r.kind === 'waiting' && r.level === view.level)) view.level = null;
+  const rows = filterLevel(inProject, view.level);
   if (rows.some((r) => r.key === view.selected)) return rows;
   const kept = cards.kept(view.selected) || (hasCardDraft() && all.find((r) => r.key === view.selected));
   return kept ? [kept, ...rows] : rows;
@@ -187,6 +191,10 @@ function drawHead() {
   drawFilter(view.head, carouselPendingRows(rows).length, requestCount(rows), waitingProjects(rows), view.project,
     { width: Math.min(w, 720), menu: false, scroll: w <= 760 }, (name) => { view.project = name; view.openedHistory = null; update(); });
   view.head.hidden = !view.head.firstChild;
+  if (view.ribbon) {
+    drawRibbon(view.ribbon, levelCounts(filterRows(rows, view.project)), view.level,
+      (level) => { view.level = level; view.openedHistory = null; view.selected = null; update(); });
+  }
 }
 
 function openOverviewAt(group: import('./for-you-shape-pure.ts').OverviewGroup) {
@@ -495,16 +503,19 @@ export function mountFrieze(layout: HTMLElement, arriving: boolean = false) {
   if (fresh && !hasCardDraft()) {
     view.mode = 'decisions'; view.openedHistory = null;
     const open = carouselPendingRows(fresh).find((r) => r.key === view.selected);
-    if (!open || fresh.some((r) => (r.urgent || r.back || (r.card && r.asks)) && r !== open)) view.selected = null;
+    if (!open || fresh.some((r) => (r.urgent || r.back || (r.card && r.asks) || outranks(r.level, open.level)) && r !== open)) {
+      view.selected = null;
+    }
   }
   layout.classList.add('pt-p2');
   watchRoom();
+  const ribbon = view.ribbon || (view.ribbon = h('div', { class: 'pt-fr-ribbon', role: 'group', hidden: true }));
   const head = view.head || (view.head = h('div', { class: 'pt-fr-head-bar' }));
   const stage = view.stage || (view.stage = h('div', { class: 'p2-carousel-stage' }));
   const peeks = view.peeks || (view.peeks = h('div', { class: 'p2-peeks' }));
   const historyBox = view.historyBox || (view.historyBox = h('div', { class: 'p2-history-panel', hidden: true }));
   if (stage.parentElement !== main || zone.parentElement !== stage) {
-    if (stage.parentElement !== main) zone.before(head, stage, historyBox);
+    if (stage.parentElement !== main) zone.before(ribbon, head, stage, historyBox);
     stage.replaceChildren(peeks, zone);
     bindCarouselGestures(stage, move);
     peeks.replaceChildren(); historyBox.replaceChildren(); historyBox.hidden = true;
