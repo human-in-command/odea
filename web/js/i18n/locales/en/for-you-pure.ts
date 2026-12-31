@@ -301,6 +301,7 @@ export const TEXTS: Record<string, string> = {
   'sys.origin_by': 'Requested by {who}',
   'sys.see_machines': 'View machines',
   'sys.see_logins': 'View sign-ins',
+  'sys.see_subscriptions': 'See subscriptions',
   'sys.see_enrollments': 'View requests',
   'sys.your_account': 'Your account',
   'sys.from_internet': 'From the internet',

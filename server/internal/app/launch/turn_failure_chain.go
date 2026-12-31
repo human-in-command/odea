@@ -1,6 +1,7 @@
 package launch
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -25,6 +26,7 @@ func (s *Service) spawnChainRetry(
 	kind apiv3.TurnFailureKind,
 	cause string,
 	now time.Time,
+	amend func(*apiv3.SpawnParameters) error,
 ) (*domain.Action, error) {
 	params, values := apiv3.DecodeActionParameters[apiv3.SpawnParameters](failedAct.Parameters)
 	if values == nil {
@@ -50,7 +52,13 @@ func (s *Service) spawnChainRetry(
 		return nil, nil
 	}
 	prov, label := s.refusedSubscription(txCtx, reqActor, failedAct, params)
-	nextJSON, err := json.Marshal(chainRetryParams(failedAct.Parameters, params, plan, tried, prov, label, cause))
+	next := chainRetryParams(failedAct.Parameters, params, plan, tried, prov, label, cause)
+	if amend != nil {
+		if err := amend(&next); err != nil {
+			return nil, err
+		}
+	}
+	nextJSON, err := json.Marshal(next)
 	if err != nil {
 		return nil, err
 	}
@@ -106,12 +114,12 @@ func chainRetryRequest(
 	in := LaunchSessionInput{
 		ThreadID:       deref(params.ThreadID),
 		OriginThreadID: deref(origin),
-		Machine:        str(params.Machine),
+		Machine:        cmp.Or(str(params.Machine), actor.MachineName),
 		Level:          str(params.Level),
 		Role:           str(params.Role),
 		Brief:          str(params.Brief),
-		Repo:           str(params.Repo),
-		CWD:            str(params.CWD),
+		Repo:           cmp.Or(str(params.Repo), str(params.Repository)),
+		CWD:            cmp.Or(str(params.CWD), str(params.Folder)),
 		Confirm:        true,
 	}
 	prepared := launchPrepared{

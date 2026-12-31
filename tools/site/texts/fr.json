@@ -191,17 +191,17 @@
   "machines": {
     "h2Line1": "Un seul Odea.",
     "h2Line2": "Des agents partout.",
-    "lead": "Installez Odea à un endroit, enrôlez vos postes Linux et Windows (macOS compilé en CI, non testé sur matériel réel) avec le connecteur Go signé, et retrouvez tout le monde dans les mêmes fils.",
+    "lead": "Installez Odea à un endroit, enrôlez vos postes Linux et Windows (macOS n’est pas encore utilisable) avec le connecteur Go signé, et retrouvez tout le monde dans les mêmes fils.",
     "tabs": {
       "live": "Machines en direct",
       "diagram": "Comment tout se relie"
     },
     "alts": {
-      "live": "L'écran Machines montrant les postes Linux et Windows connectés (macOS compilé en CI, non testé sur matériel réel), les outils détectés, les projets approuvés, l'audit MCP global et les sessions actives",
+      "live": "L'écran Machines montrant les postes Linux et Windows connectés (macOS n’est pas encore utilisable), les outils détectés, les projets approuvés, l'audit MCP global et les sessions actives",
       "diagram": "Un seul Odea au centre avec trois personnes et leurs appareils reliés à lui"
     },
     "captions": {
-      "live": "Postes Linux et Windows connectés (macOS compilé en CI, non testé sur matériel réel) avec outils détectés, projets approuvés, audit MCP global et sessions actives.",
+      "live": "Postes Linux et Windows connectés (macOS n’est pas encore utilisable) avec outils détectés, projets approuvés, audit MCP global et sessions actives.",
       "diagram": "Installez Odea à un endroit. Chaque collègue branche ses propres appareils et ses outils CLI officiels, et tout le monde se retrouve dans les mêmes fils."
     }
   },

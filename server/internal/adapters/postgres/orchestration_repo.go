@@ -287,7 +287,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 			&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed,
 			&ta.SwitchesSessionsSince, &ta.ZDR, &ta.Supervised, &autoPickState,
 			&ta.AccessMode, &ta.CredentialCustody, &ta.CredentialState,
-			&readings.ShareRead, &readings.Shareless,
+			&readings.ShareRead, &readings.Shareless, &readings.UnusedCredit, &readings.AtZero,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
@@ -364,7 +364,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool, &ta.PromptCacheTTL,
 		&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState,
 		&ta.AccessMode, &ta.CredentialCustody, &ta.CredentialState,
-		&readings.ShareRead, &readings.Shareless,
+		&readings.ShareRead, &readings.Shareless, &readings.UnusedCredit, &readings.AtZero,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

@@ -89,6 +89,21 @@ test('accepts all 6 steps, all 6 causes, and both views with compact detail', ()
     'cause=live_overview moved=0 nodes=0 view=circuit');
 });
 
+test('the points placed and the longest way are told when known, and a merge keeps the highest of each', () => {
+  const timers = createFakeTimers(), events = [];
+  const tracker = createNetworkRedrawTracker({ ...timers, onEvent: (ev) => events.push(ev.detail) });
+  tracker.enter({ hidden: false });
+  const record = (counts) => tracker.record({ step: 'layout_recompute', cause: 'live_overview', view: 'circuit', nodes: 9, ...counts });
+  record({ moved: 0, placed: 2, maxTravel: 0 });
+  record({ moved: 3, placed: 0, maxTravel: 12.34 });
+  record({ moved: 1, placed: 4, maxTravel: 170.04 });
+  timers.advanceBy(NETWORK_REDRAW_MIN_INTERVAL_MS);
+  assert.deepEqual(events, [
+    'cause=live_overview moved=0 placed=2 max_travel=0 nodes=9 view=circuit',
+    'cause=live_overview moved=3 placed=4 max_travel=170 nodes=9 view=circuit',
+  ]);
+});
+
 test('rejects unknown step, cause, or view', () => {
   const timers = createFakeTimers();
   const events = [];

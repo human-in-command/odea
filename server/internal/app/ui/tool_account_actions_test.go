@@ -31,6 +31,7 @@ type stubToolAccountUIRepo struct {
 	connectedTools    map[int64][]string
 	lastBillingParams uiports.SetToolAccountBillingTierParams
 	suspendedParams   []uiports.SetToolAccountSuspendedParams
+	keyTerms          []domain.KeyTerms
 	lastEndedParams   uiports.EndToolAccountParams
 }
 
@@ -101,6 +102,11 @@ func (s *stubToolAccountUIRepo) GetToolAccountCandidate(_ context.Context, accou
 
 func (s *stubToolAccountUIRepo) ListParallelToolAccounts(context.Context, int64, int64, string) ([]domain.ToolAccount, error) {
 	return s.parallel, nil
+}
+
+func (s *stubToolAccountUIRepo) SetToolAccountKeyTerms(_ context.Context, _, _ int64, terms domain.KeyTerms) error {
+	s.keyTerms = append(s.keyTerms, terms)
+	return nil
 }
 
 func (s *stubToolAccountUIRepo) UpdateToolAccountPreferredTool(_ context.Context, _, _ int64, preferredTool string) error {
@@ -402,3 +408,23 @@ func TestUIServicePreferredToolFollowsDeclaredParallelAccounts(t *testing.T) {
 }
 
 func boolPtr(v bool) *bool { return &v }
+
+func TestSetToolAccountKeyTermsIsTheOwnersOnKeysOnly(t *testing.T) {
+	repo := &stubToolAccountUIRepo{accounts: map[int64]domain.ToolAccount{
+		10: {ID: 10, OwnerUserID: 7, Provider: "anthropic", Type: domain.AccountTypeAPI, Label: "Alice key"},
+		11: {ID: 11, OwnerUserID: 7, Provider: "anthropic", Type: domain.AccountTypeSubscription, Label: "Alice plan"},
+	}}
+	svc := NewService(Stores{ToolAccountPrefs: repo}, ports.NewFakeClock(time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)), "test")
+	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
+	terms := domain.KeyTerms{UnusedCredit: apiv3.UnusedCreditLost, AtZero: apiv3.AtZeroBills}
+
+	if err := svc.SetToolAccountKeyTerms(context.Background(), owner, 10, terms); err != nil {
+		t.Fatalf("owner on a key: %v", err)
+	}
+	assertRefusalStatus(t, svc.SetToolAccountKeyTerms(context.Background(), owner, 11, terms), http.StatusUnprocessableEntity)
+	other := domain.Actor{Kind: domain.ActorOperator, UserID: 8}
+	assertRefusalStatus(t, svc.SetToolAccountKeyTerms(context.Background(), other, 10, terms), http.StatusNotFound)
+	if len(repo.keyTerms) != 1 || repo.keyTerms[0] != terms {
+		t.Errorf("stored %+v, want only the owner's write", repo.keyTerms)
+	}
+}
