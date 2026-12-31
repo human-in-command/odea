@@ -70,6 +70,32 @@ func (r *MachineRepo) ListProjectCommandSets(ctx context.Context, machineID int6
 	return sets, nil
 }
 
+func (r *MachineRepo) CountUnapprovedProjectCommands(ctx context.Context, ownerUserID int64) (map[int64]int, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT machine_id, count(DISTINCT (project, fingerprint))
+		FROM project_command_sets
+		WHERE owner_user_id = $1 AND approved_at IS NULL
+		GROUP BY machine_id
+	`, ownerUserID)
+	if err != nil {
+		return nil, fmt.Errorf("count unapproved project commands: %w", err)
+	}
+	defer rows.Close()
+	counts := map[int64]int{}
+	for rows.Next() {
+		var machineID int64
+		var count int
+		if err := rows.Scan(&machineID, &count); err != nil {
+			return nil, fmt.Errorf("scan unapproved project commands: %w", err)
+		}
+		counts[machineID] = count
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate unapproved project commands: %w", err)
+	}
+	return counts, nil
+}
+
 func (r *MachineRepo) SaveProjectCommandSet(ctx context.Context, set domain.ProjectCommandSet) (int64, error) {
 	encoded, err := json.Marshal(set.Commands)
 	if err != nil {

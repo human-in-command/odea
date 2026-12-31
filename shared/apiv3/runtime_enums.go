@@ -426,6 +426,7 @@ const (
 	UnreadPartMergeTargets        UnreadPart = "merge_targets"
 	UnreadPartAgentIdentities     UnreadPart = "agent_identities"
 	UnreadPartMachineLoad         UnreadPart = "machine_load"
+	UnreadPartProjectCommands     UnreadPart = "project_commands"
 )
 
 // Unread parts of the thread detail, the thread sheets, "For you" and the

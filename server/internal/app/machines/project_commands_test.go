@@ -43,6 +43,10 @@ func (h *heldCommands) SaveProjectCommandSet(_ context.Context, set domain.Proje
 	return set.ID, nil
 }
 
+func (h *heldCommands) CountUnapprovedProjectCommands(context.Context, int64) (map[int64]int, error) {
+	return nil, nil
+}
+
 func (h *heldCommands) DeleteProjectCommandSet(_ context.Context, setID int64) error {
 	h.sets = slices.DeleteFunc(h.sets, func(set domain.ProjectCommandSet) bool { return set.ID == setID })
 	return nil

@@ -29655,6 +29655,8 @@ components:
           type: integer
         owner:
           type: string
+        pending_project_commands:
+          type: integer
         repositories:
           type:
             - array
@@ -29713,6 +29715,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -30009,6 +30012,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -32209,6 +32213,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -34999,6 +35004,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -35373,6 +35379,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -36839,6 +36846,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -37098,6 +37106,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -37470,6 +37479,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -39662,6 +39672,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -43812,6 +43823,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -44941,6 +44953,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -45581,6 +45594,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -46838,6 +46852,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -47025,6 +47040,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -47368,6 +47384,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -48093,6 +48110,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -48301,6 +48319,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -48786,6 +48805,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -48884,6 +48904,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -49834,6 +49855,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -51329,6 +51351,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -52884,6 +52907,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -53565,6 +53589,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -54663,6 +54688,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -55739,6 +55765,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -55887,6 +55914,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -56393,6 +56421,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -56917,6 +56946,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas

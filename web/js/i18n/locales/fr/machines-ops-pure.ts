@@ -168,7 +168,7 @@ export const TEXTS: Record<string, string> = {
   'machines.mcp_allow': 'Autoriser',
   'machines.mcp_remove': 'Retirer',
   'machines.commands_title': 'Commandes des fichiers MCP de projet',
-  'machines.commands_help': 'L’accord porte sur le texte de la commande et son adresse, pas sur le contenu d’un script qu’elle appelle. Un outil qui lit lui-même le fichier applique ses propres règles.',
+  'machines.commands_help': 'Tant que tu ne les as pas approuvées, une session qui en a besoin ne démarre pas dans ce projet. L’accord porte sur le texte de la commande et son adresse, pas sur le contenu d’un script qu’elle appelle. Un outil qui lit lui-même le fichier applique ses propres règles.',
   'machines.commands_approve': 'Approuver',
   'machines.commands_withdraw': 'Retirer l’accord',
   'machines.commands_state_pending': 'non approuvées',

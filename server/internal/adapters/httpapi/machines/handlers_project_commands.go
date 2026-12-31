@@ -26,6 +26,17 @@ type projectCommandsDecidedJSON struct {
 	OK bool `json:"ok"`
 }
 
+func applyPendingProjectCommands(actor domain.Actor, machines []machineOverviewJSON, counts map[int64]int) {
+	if actor.Kind != domain.ActorOperator {
+		return
+	}
+	for index := range machines {
+		if machines[index].Mine {
+			machines[index].PendingProjectCommands = counts[machines[index].ID]
+		}
+	}
+}
+
 func (h *Handler) handleReportProjectCommands(writer http.ResponseWriter, request *http.Request) {
 	actor, ok := httpx.RequireConnectorMachine(writer, request, h.deps.Logger)
 	if !ok {

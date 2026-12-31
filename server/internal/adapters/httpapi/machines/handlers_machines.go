@@ -139,6 +139,7 @@ func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Act
 	}
 
 	h.applyLaunchConsentRequests(ctx, actor, machinesOut)
+	applyPendingProjectCommands(actor, machinesOut, snap.PendingProjectCommands)
 	unread.Add(h.applyMachineSessionsSpaceFilter(ctx, actor.UserID, contextMode, machinesOut, snap.AllOpenSessionIDs)...)
 	return machinesOut, allToolAccounts, unread.List()
 }

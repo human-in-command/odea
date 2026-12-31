@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -90,6 +91,17 @@ func (s *Service) observeProjectCommands(
 		known = append(known, *held)
 	}
 	return known, &apiv3.ProjectCommandsVerdict{Folder: seen.Folder, Fingerprint: held.Fingerprint, State: held.State()}, nil
+}
+
+func (s *Service) loadPendingProjectCommands(ctx context.Context, snap *MachinesOverviewSnapshot, userID int64,
+	unread *shared.UnreadParts) {
+	if s.stores.ProjectCommands == nil {
+		return
+	}
+	counts, err := s.stores.ProjectCommands.CountUnapprovedProjectCommands(ctx, userID)
+	if unread.Read(ctx, apiv3.UnreadPartProjectCommands, err) {
+		snap.PendingProjectCommands = counts
+	}
 }
 
 func (s *Service) ListProjectCommands(ctx context.Context, actor domain.Actor, machineID int64) ([]domain.ProjectCommandSet, error) {

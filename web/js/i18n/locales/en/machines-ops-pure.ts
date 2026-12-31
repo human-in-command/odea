@@ -168,7 +168,7 @@ export const TEXTS: Record<string, string> = {
   'machines.mcp_allow': 'Allow',
   'machines.mcp_remove': 'Remove',
   'machines.commands_title': 'Commands of project MCP files',
-  'machines.commands_help': 'Approval covers the text of the command and its address, not the content of a script it calls. A tool that reads the file itself applies its own rules.',
+  'machines.commands_help': 'Until you approve them, a session that needs them does not start in this project. Approval covers the text of the command and its address, not the content of a script it calls. A tool that reads the file itself applies its own rules.',
   'machines.commands_approve': 'Approve',
   'machines.commands_withdraw': 'Withdraw approval',
   'machines.commands_state_pending': 'not approved',

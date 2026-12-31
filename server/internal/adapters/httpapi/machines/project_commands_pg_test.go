@@ -39,6 +39,16 @@ func TestProjectCommandsAreApprovedByTheOwnerAlone(t *testing.T) {
 		t.Fatalf("first report = %+v", first)
 	}
 
+	waiting := func() string {
+		t.Helper()
+		resp, raw := testhttp.RtJSON(t, harness.Srv, http.MethodGet, "/api/v3/machines", nil, harness.OpHeaders)
+		testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+		return string(raw)
+	}
+	if body := waiting(); !strings.Contains(body, `"pending_project_commands":1`) {
+		t.Fatalf("machines before approval = %s", body)
+	}
+
 	decision := func(fingerprint string) map[string]any {
 		return map[string]any{"machine_id": machineID, "folder": "/srv/a", "fingerprint": fingerprint}
 	}
@@ -81,6 +91,9 @@ func TestProjectCommandsAreApprovedByTheOwnerAlone(t *testing.T) {
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
 	if !strings.Contains(string(raw), "print-key") {
 		t.Fatalf("owner list = %s", raw)
+	}
+	if body := waiting(); strings.Contains(body, "pending_project_commands") {
+		t.Fatalf("machines after approval = %s", body)
 	}
 	if verdict := report("print-key", "https://one.example"); verdict.State != apiv3.ProjectCommandsApproved {
 		t.Fatalf("after approval = %+v", verdict)

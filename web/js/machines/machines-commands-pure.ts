@@ -1,7 +1,7 @@
 import type { MachinesProjectCommandSetJSON } from '../../../tests/front/types/api.generated.js';
 
 export type ProjectCommandGroup = {
-  key: string; project: string; folder: string; fingerprint: string; stateKey: string;
+  key: string; project: string; folder: string; shownFolder: string; fingerprint: string; stateKey: string;
   canApprove: boolean; canWithdraw: boolean; commands: { server: string; command: string; url: string }[];
 };
 
@@ -18,13 +18,30 @@ export function projectCommandGroups(rows: MachinesProjectCommandSetJSON[] | nul
     const commands = row.commands || [];
     if (!commands.length) continue;
     const key = JSON.stringify([row.project, row.fingerprint, row.state]);
-    if (groups.has(key)) continue;
+    const known = groups.get(key);
+    if (known && row.folder !== row.project) continue;
     groups.set(key, {
-      key, project: row.project, folder: row.folder, fingerprint: row.fingerprint,
+      key, project: row.project, folder: row.folder, shownFolder: row.folder === row.project ? '' : row.folder, fingerprint: row.fingerprint,
       stateKey: `machines.commands_state_${row.state}`,
       canApprove: row.state !== 'approved', canWithdraw: row.state === 'approved', commands,
     });
   }
   return [...groups.values()].sort((left, right) =>
     Number(left.canWithdraw) - Number(right.canWithdraw) || left.project.localeCompare(right.project));
+}
+
+export function withCommandDecisions(counts: Map<string | number, number>,
+  machines: { id?: string | number; pending_project_commands?: number }[] | null | undefined): Map<string | number, number> {
+  const total = new Map(counts);
+  for (const machine of machines || []) {
+    const waiting = machine.pending_project_commands || 0;
+    if (waiting && machine.id !== undefined) total.set(machine.id, (total.get(machine.id) || 0) + waiting);
+  }
+  return total;
+}
+
+export function refusedRowKey(groups: ProjectCommandGroup[], refused: { project: string; folder: string }): string | null {
+  const same = groups.filter((group) => group.project === refused.project);
+  const row = same.find((group) => group.folder === refused.folder) || same[0];
+  return row ? row.key : null;
 }

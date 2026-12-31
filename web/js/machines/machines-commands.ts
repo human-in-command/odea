@@ -1,12 +1,15 @@
 import { api, clear, errorBox, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { projectCommandGroups, visibleText } from './machines-commands-pure.ts';
+import { projectCommandGroups, refusedRowKey, visibleText } from './machines-commands-pure.ts';
 import type { ProjectCommandGroup } from './machines-commands-pure.ts';
 import type { MachinesProjectCommandsJSON } from '../../../tests/front/types/api.generated.js';
 
 type MachineId = string | number;
 
+type Refused = { project: string; folder: string; error: unknown };
+
 const known: Map<MachineId, ProjectCommandGroup[]> = new Map();
+const refusals: Map<MachineId, Refused> = new Map();
 
 async function load(machineId: MachineId): Promise<ProjectCommandGroup[]> {
   const answer = await api('GET', `/api/v3/ui/machines/${machineId}/project-commands`) as MachinesProjectCommandsJSON;
@@ -24,21 +27,27 @@ function commandList(group: ProjectCommandGroup): HTMLElement {
   ]));
 }
 
-function groupRow(machineId: MachineId, group: ProjectCommandGroup, redraw: (error?: unknown) => Promise<void>): HTMLElement {
+function refusalBox(error: unknown): Node {
+  return errorBox(error as Parameters<typeof errorBox>[0]);
+}
+
+function groupRow(machineId: MachineId, group: ProjectCommandGroup, redraw: () => Promise<unknown>,
+  refused: unknown): HTMLElement {
   const approve = group.canApprove;
   const label = tp(approve ? 'machines.commands_approve' : 'machines.commands_withdraw');
   const button = h('button', { class: 'btn small', type: 'button', text: label,
-    'aria-label': `${label} · ${visibleText(group.project)}`,
+    'aria-label': `${label} · ${visibleText(group.shownFolder || group.project)}`,
     dataset: { key: `commands|${machineId}|${group.key}` } }) as HTMLButtonElement;
   button.addEventListener('click', async () => {
     button.disabled = true;
+    refusals.delete(machineId);
     try {
       await api('POST', `/api/v3/ui/machines/project-commands/${approve ? 'approve' : 'withdraw'}`,
         { machine_id: machineId, folder: group.folder, fingerprint: group.fingerprint });
-      await redraw();
     } catch (caught) {
-      await redraw(caught);
+      refusals.set(machineId, { project: group.project, folder: group.folder, error: caught });
     }
+    await redraw();
   });
   return h('div', { class: 'ml-sub-row' },
     h('div', { class: 'ml-sub-main' },
@@ -46,32 +55,42 @@ function groupRow(machineId: MachineId, group: ProjectCommandGroup, redraw: (err
       h('span', { class: 'ml-chip-state', text: tp(group.stateKey) })),
     h('div', { class: 'ml-sub-right mcp-actions' }, button),
     h('div', { class: 'mcp-detail' },
+      group.shownFolder ? h('span', { class: 'mono ml-muted mcp-command', text: visibleText(group.shownFolder) }) : null,
+      refused ? refusalBox(refused) : null,
       commandList(group)));
 }
 
-export function projectCommandsBlock(machine: {id: MachineId, mine?: boolean}): HTMLElement | null {
+export function projectCommandsBlock(machine: {id: MachineId, mine?: boolean}, reload: () => unknown): HTMLElement | null {
   if (!machine.mine) return null;
   const el = h('div', { class: 'ml-roots-block', hidden: true });
-  const paint = (groups: ProjectCommandGroup[], error?: unknown) => {
+  const paint = (groups: ProjectCommandGroup[], unread?: unknown) => {
+    const refused = refusals.get(machine.id);
+    const row = refused ? refusedRowKey(groups, refused) : null;
+    const above = unread || (refused && !row ? refused.error : null);
     clear(el);
-    el.hidden = !groups.length && !error;
+    el.hidden = !groups.length && !above;
     if (el.hidden) return;
     el.append(
       h('h3', { class: 'ml-sub-heading', text: tp('machines.commands_title') }),
-      h('p', { class: 'ml-muted', text: tp('machines.commands_help') }),
-      h('div', { class: 'ml-sub-list' }, groups.map((group) => groupRow(machine.id, group, refresh))));
-    if (error) el.append(errorBox(error as Parameters<typeof errorBox>[0]));
+      h('p', { class: 'ml-muted', text: tp('machines.commands_help') }));
+    if (above) el.append(refusalBox(above));
+    el.append(h('div', { class: 'ml-sub-list' }, groups.map((group) =>
+      groupRow(machine.id, group, decided, group.key === row ? refused?.error : null))));
   };
-  const refresh = async (error?: unknown) => {
+  const refresh = async (redraw: boolean) => {
     const shown = known.get(machine.id);
     try {
       const groups = await load(machine.id);
-      if (error || JSON.stringify(groups) !== JSON.stringify(shown) || !el.firstChild) paint(groups, error);
+      if (redraw || JSON.stringify(groups) !== JSON.stringify(shown) || !el.firstChild) paint(groups);
     } catch (caught) {
-      paint(known.get(machine.id) || [], error || caught);
+      paint(known.get(machine.id) || [], caught);
     }
   };
+  const decided = async () => {
+    await refresh(true);
+    await reload();
+  };
   paint(known.get(machine.id) || []);
-  void refresh();
+  void refresh(false);
   return el;
 }
