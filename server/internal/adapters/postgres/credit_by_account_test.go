@@ -12,9 +12,8 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// Two accounts of one provider, on a tool that runs both at once: what the queries
-// read lets the domain tell their sessions apart, and judges by provider the session
-// whose account is unknown.
+// Two accounts of one provider run at once on one tool: the queries must let the domain tell their sessions apart.
+// A session whose account is unknown is still judged by its provider.
 func TestCreditIsReadByAccount(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -57,7 +56,6 @@ func TestCreditIsReadByAccount(t *testing.T) {
 	sessionRepo, workerRepo := postgres.NewSessionRepo(pool), postgres.NewWorkerRepo(pool)
 
 	type held struct{ paused, suspended bool }
-	// The three ways to read a delivery state agree.
 	check := func(step string, want map[int64]held) {
 		t.Helper()
 		many, err := orchRepo.GetDeliverySessionStates(ctx, []int64{onA, onB, unknown})
@@ -112,7 +110,6 @@ func TestCreditIsReadByAccount(t *testing.T) {
 	mark(accB, "excluded")
 	check("A suspended, B resumed", map[int64]held{onA: {suspended: true}, onB: {}, unknown: {suspended: true}})
 
-	// The mark reaches every reader with its three states.
 	fromWorker, err := workerRepo.ListOwnerToolAccounts(ctx, userID)
 	if err != nil {
 		t.Fatalf("worker ListOwnerToolAccounts: %v", err)
@@ -133,12 +130,10 @@ func TestCreditIsReadByAccount(t *testing.T) {
 		}
 	}
 
-	// The tool is connected to B alone: the account recorded on the session of A is stale.
 	exec(`DELETE FROM installation_accounts WHERE tool_account_id = $1`, accA)
 	exec(`UPDATE installation_accounts SET is_default = TRUE WHERE installation_id = $1 AND tool_account_id = $2`, instID, accB)
 	check("the tool left A", map[int64]held{onA: {}, onB: {}})
 
-	// A launch names its account; one that names none keeps saying so.
 	for _, acc := range []*int64{&accA, nil} {
 		one(`INSERT INTO actions (type, target_installation_id, target_tool_account_id, requester_kind, requester_handle, depth, state, parameters, requested_at, finished_at)
 			VALUES ('odea/host.session.spawn', $1, $2, 'operator', 'op@ca-box', 1, 'failed', '{}'::jsonb, $3, $3) RETURNING id`, instID, acc, now)

@@ -11,11 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestCapabilitiesEnglishKeysMigration000080 upgrades a database holding French
-// keys in the four `capabilities` columns, at every depth: after the migration
-// they read under their English names, data keys (machine names, capability
-// names) and values are left as they were, an English value wins over a French
-// one, and a second run changes nothing.
 func TestCapabilitiesEnglishKeysMigration000080(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -74,7 +69,6 @@ func TestCapabilitiesEnglishKeysMigration000080(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'fr-agent', 'claude-code', 'example/repo') RETURNING id`, machineID).Scan(&agentID); err != nil {
 		t.Fatalf("seed agent: %v", err)
 	}
-	// English already there: it wins, unless it is null.
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO sessions (agent_id, code, adapter, wake_mode, capabilities)
 		VALUES ($1, 'fr001', 'claude', 'push', $2::jsonb) RETURNING id
@@ -135,7 +129,6 @@ func TestCapabilitiesEnglishKeysMigration000080(t *testing.T) {
 	}
 	checkAll()
 
-	// The migrated rows are read by the server.
 	var raw []byte
 	if err := pool.QueryRow(ctx, `SELECT capabilities FROM tool_accounts WHERE id = $1`, accountID).Scan(&raw); err != nil {
 		t.Fatalf("read tool account: %v", err)
@@ -145,7 +138,6 @@ func TestCapabilitiesEnglishKeysMigration000080(t *testing.T) {
 		t.Fatalf("migrated account reads as %s", raw)
 	}
 
-	// A second run of the very same file is a no-op.
 	body, err := fs.ReadFile(migrations.FS, "000080_capabilities_english_keys.sql")
 	if err != nil {
 		t.Fatalf("read 000080: %v", err)

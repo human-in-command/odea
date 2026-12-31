@@ -35,7 +35,6 @@ func TestCrossToolHandoffTransfersBoundAndNullSessionRequests(t *testing.T) {
 	otherLivePredSessID := insertID(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at) VALUES ($1, 'oth01', 'claude', 'push', $2, $2) RETURNING id`, predAgentID, now)
 	succSessID := insertID(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at) VALUES ($1, 'suc01', 'gemini', 'push', $2, $2) RETURNING id`, succAgentID, now)
 
-	// Open thread 1: only predSessID of predAgentID participates.
 	openThread1 := insertID(`
 		INSERT INTO threads (subject, owner_user_id, scope, access, created_by, created_session, last_activity_at)
 		VALUES ('Open thread sole pred', $1, 'personal', 'free', $2, $3, $4)
@@ -48,7 +47,6 @@ func TestCrossToolHandoffTransfersBoundAndNullSessionRequests(t *testing.T) {
 		t.Fatalf("insert participant openThread1: %v", err)
 	}
 
-	// Open thread 2: both predSessID AND otherLivePredSessID of predAgentID participate.
 	openThread2 := insertID(`
 		INSERT INTO threads (subject, owner_user_id, scope, access, created_by, created_session, last_activity_at)
 		VALUES ('Open thread shared pred', $1, 'personal', 'free', $2, $3, $4)
@@ -61,7 +59,6 @@ func TestCrossToolHandoffTransfersBoundAndNullSessionRequests(t *testing.T) {
 		t.Fatalf("insert participants openThread2: %v", err)
 	}
 
-	// Closed thread 3: predSessID participates, but thread is closed.
 	closedThread3 := insertID(`
 		INSERT INTO threads (subject, owner_user_id, scope, access, state, closed_at, created_by, created_session, last_activity_at)
 		VALUES ('Closed thread pred', $1, 'personal', 'free', 'closed', $4, $2, $3, $4)

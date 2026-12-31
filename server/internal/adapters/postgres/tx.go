@@ -21,7 +21,6 @@ type txState struct {
 	readOnly bool
 }
 
-// TxFromContext returns the active pgx.Tx attached to ctx by TxManager, if any.
 func TxFromContext(ctx context.Context) (pgx.Tx, bool) {
 	if ctx == nil {
 		return nil, false
@@ -33,8 +32,6 @@ func TxFromContext(ctx context.Context) (pgx.Tx, bool) {
 	return st.tx, true
 }
 
-// QuerierFromContext returns the active pgx.Tx from ctx when inside a
-// transaction, or falls back to pool for standalone queries.
 func QuerierFromContext(ctx context.Context, pool *pgxpool.Pool) Querier {
 	if tx, ok := TxFromContext(ctx); ok {
 		return tx
@@ -45,28 +42,22 @@ func QuerierFromContext(ctx context.Context, pool *pgxpool.Pool) Querier {
 	return pool
 }
 
-// TxManager implements ports.TxManager backed by a pgxpool.Pool.
 type TxManager struct {
 	pool *pgxpool.Pool
 }
 
-// Compile-time check that *TxManager implements ports.TxManager.
 var _ ports.TxManager = (*TxManager)(nil)
 
-// NewTxManager creates a TxManager bound to pool.
 func NewTxManager(pool *pgxpool.Pool) *TxManager {
 	return &TxManager{pool: pool}
 }
 
-// WithinTx executes fn inside a read-write PostgreSQL transaction.
 func (m *TxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	return m.WithinTxOptions(ctx, ports.TxOptions{}, fn)
 }
 
-// WithinTxOptions executes fn inside a PostgreSQL transaction configured by
-// opts. When ctx already carries an active transaction, a PostgreSQL savepoint
-// is opened via outerTx.Begin so nested failures roll back cleanly without
-// corrupting the outer transaction.
+// Inside an active transaction, opens a savepoint (outerTx.Begin) so a nested failure
+// rolls back without corrupting the outer transaction.
 func (m *TxManager) WithinTxOptions(ctx context.Context, opts ports.TxOptions, fn func(ctx context.Context) error) error {
 	if m == nil || m.pool == nil {
 		return fmt.Errorf("postgres: tx manager has nil pool")
@@ -108,8 +99,8 @@ func (m *TxManager) WithinTxOptions(ctx context.Context, opts ports.TxOptions, f
 		if committed {
 			return
 		}
-		// Roll back using a detached context with a bounded timeout so a
-		// cancelled caller context does not leave the transaction open.
+		// Roll back on a detached context with a timeout, so a cancelled caller context
+		// does not leave the transaction open.
 		rbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackTimeout)
 		defer cancel()
 		_ = tx.Rollback(rbCtx) // best-effort rollback on error or panic

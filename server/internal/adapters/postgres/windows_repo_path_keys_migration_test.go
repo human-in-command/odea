@@ -12,7 +12,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// migrationsBefore returns the embedded migrations strictly before prefix.
 func migrationsBefore(t *testing.T, prefix string) fs.FS {
 	t.Helper()
 	entries, err := fs.ReadDir(migrations.FS, ".")
@@ -61,12 +60,9 @@ func TestWindowsRepoPathKeysMigration000021(t *testing.T) {
 		kind, key, state string
 		at               time.Time
 	}{
-		// Two spellings of one repository: the recent decision must win.
 		{"repository", `C:/Users/dev/demo-control`, "excluded", old},
 		{"repository", `c:\users\dev\demo-control`, "confirmed", recent},
-		// One spelling only, not canonical: folded.
 		{"repository_zdr", `C:\Sources\Cursor-WS\`, "excluded", old},
-		// Roots keep their stored spelling; POSIX and tools are untouched.
 		{"root", `C:\Sources`, "confirmed", old},
 		{"trusted_root", `C:\Sources`, "confirmed", old},
 		{"repository", `/home/Dev/Odea`, "confirmed", old},
@@ -137,7 +133,6 @@ func TestWindowsRepoPathKeysMigration000021(t *testing.T) {
 	}
 	check("after 000021")
 
-	// Idempotent: running the migration body again changes nothing.
 	body, err := fs.ReadFile(migrations.FS, "000021_windows_repo_path_keys.sql")
 	if err != nil {
 		t.Fatalf("read 000021: %v", err)

@@ -15,7 +15,6 @@ import (
 
 var _ uiports.UIAutoHandoffRepository = (*UIRepo)(nil)
 
-// GetAutoHandoffSettingsRow loads persisted auto-handoff and warm-hibernation columns for userID.
 func (r *UIRepo) GetAutoHandoffSettingsRow(ctx context.Context, userID int64) (uiports.UIAutoHandoffSettingsRow, error) {
 	var row uiports.UIAutoHandoffSettingsRow
 	err := r.q(ctx).QueryRow(ctx, `
@@ -38,7 +37,6 @@ func (r *UIRepo) GetAutoHandoffSettingsRow(ctx context.Context, userID int64) (u
 	return row, nil
 }
 
-// CountTodayAutoHandoffs counts automatic handoffs requested by userID since dayStart.
 func (r *UIRepo) CountTodayAutoHandoffs(ctx context.Context, userID int64, dayStart time.Time) (int64, error) {
 	var count int64
 	err := r.q(ctx).QueryRow(ctx, `
@@ -49,8 +47,7 @@ func (r *UIRepo) CountTodayAutoHandoffs(ctx context.Context, userID int64, daySt
 	return count, err
 }
 
-// buildAutoHandoffSettingsUpdate builds the UPDATE users statement carrying
-// exactly the fields the request provided, owner id last.
+// The owner id is always the last argument, after the fields the request provided.
 func buildAutoHandoffSettingsUpdate(update uiports.UIAutoHandoffSettingsUpdate, userID int64) (string, []any) {
 	var sets []string
 	var args []any
@@ -89,7 +86,7 @@ func buildAutoHandoffSettingsUpdate(update uiports.UIAutoHandoffSettingsUpdate, 
 	return fmt.Sprintf("UPDATE users SET %s WHERE id = $%d", strings.Join(sets, ", "), len(args)), args
 }
 
-// UpdateAutoHandoffSettings updates auto-handoff settings for userID outside a wakeup-pause transition.
+// Does not handle a wakeups_paused transition: that is UpdateAutoHandoffSettingsWithWakeupResumeTx.
 func (r *UIRepo) UpdateAutoHandoffSettings(ctx context.Context, userID int64, update uiports.UIAutoHandoffSettingsUpdate) error {
 	query, args := buildAutoHandoffSettingsUpdate(update, userID)
 	if _, err := r.q(ctx).Exec(ctx, query, args...); err != nil {
@@ -98,7 +95,6 @@ func (r *UIRepo) UpdateAutoHandoffSettings(ctx context.Context, userID int64, up
 	return nil
 }
 
-// lockWakeupsPaused reads and row-locks the owner's wakeups_paused inside the tx.
 func lockWakeupsPaused(ctx context.Context, q Querier, userID int64) (bool, error) {
 	var wasPaused bool
 	if err := q.QueryRow(ctx, `SELECT wakeups_paused FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&wasPaused); err != nil {
@@ -110,8 +106,6 @@ func lockWakeupsPaused(ctx context.Context, q Querier, userID int64) (bool, erro
 	return wasPaused, nil
 }
 
-// listOverdueWakeupsForResume reads the overdue active wake-ups of the owner,
-// locked, in fire order.
 func listOverdueWakeupsForResume(ctx context.Context, q Querier, userID int64, now time.Time) ([]domain.PausedWakeup, error) {
 	rows, err := q.Query(ctx, `
 		SELECT w.id, w.first_fire_at, w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at
@@ -197,9 +191,8 @@ func (r *UIRepo) applyWakeupResumeActions(ctx context.Context, querier Querier, 
 	return nil
 }
 
-// UpdateAutoHandoffSettingsWithWakeupResumeTx atomically updates the owner's settings
-// and, when wakeups_paused transitions from true to false, reschedules or stops
-// overdue active wake-ups in the same transaction so leaving pause causes no burst.
+// Atomic: when wakeups_paused goes from true to false, overdue wake-ups are rescheduled or stopped in the same transaction,
+// so that leaving pause causes no burst.
 func (r *UIRepo) UpdateAutoHandoffSettingsWithWakeupResumeTx(
 	ctx context.Context,
 	userID int64,

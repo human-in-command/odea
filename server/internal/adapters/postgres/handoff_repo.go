@@ -1,8 +1,5 @@
 package postgres
 
-// Handoff completion: atomically attaching a successor session and
-// transferring the predecessor's threads, requests and rights.
-
 import (
 	"context"
 	"errors"
@@ -25,12 +22,6 @@ var (
 	_ handoffports.HandoffReturnRepository          = (*OrchestrationRepo)(nil)
 )
 
-// CompleteHandoffAttachment atomically transitions a pending handoff to done,
-// records successor_session_id and wait_ends_at for gentle predecessor shutdown,
-// inherits lineage/role, transfers open thread participations, request_statuses,
-// unread breadcrumbs, thread ownership/mandate, directed messages, liaisons,
-// and announcement takes idempotently, and posts a relay system line in each
-// newly joined open thread.
 func (r *OrchestrationRepo) CompleteHandoffAttachment(
 	ctx context.Context,
 	handoffID, predecessorSessionID, successorAgentID, successorSessionID int64,
@@ -91,7 +82,6 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 	return true, transferred, nil
 }
 
-// handoffOpenThreadRow is an open thread the predecessor participates in.
 type handoffOpenThreadRow struct {
 	threadID         int64
 	role             string
@@ -105,7 +95,6 @@ type handoffOpenThreadRow struct {
 	predAgentStillIn bool
 }
 
-// completeHandoffTransition atomically transitions a pending handoff to done.
 func completeHandoffTransition(ctx context.Context, pool *pgxpool.Pool, crypto contentCrypto, handoffID, successorSessionID int64, now time.Time) (bool, error) {
 	var done bool
 	err := withinTxIfNeeded(ctx, pool, func(txCtx context.Context) error {
@@ -148,8 +137,6 @@ func completeHandoffTransition(ctx context.Context, pool *pgxpool.Pool, crypto c
 	return done, nil
 }
 
-// transferHandoffLineageAndRole links lineage and transfers the predecessor's
-// role to the successor when it still fits.
 func transferHandoffLineageAndRole(ctx context.Context, q Querier, predecessorSessionID, successorSessionID int64) error {
 	if _, err := q.Exec(ctx, `
 		UPDATE sessions
@@ -184,7 +171,6 @@ func transferHandoffLineageAndRole(ctx context.Context, q Querier, predecessorSe
 	return nil
 }
 
-// listPredecessorOpenThreads collects the predecessor's open threads.
 func listPredecessorOpenThreads(ctx context.Context, q Querier, handoffID, predecessorSessionID, predAgentID int64) ([]handoffOpenThreadRow, error) {
 	rows, err := q.Query(ctx, `
 		SELECT DISTINCT ON (tp.thread_id)
@@ -223,8 +209,6 @@ func listPredecessorOpenThreads(ctx context.Context, q Querier, handoffID, prede
 	return append(threads, left...), nil
 }
 
-// forwardHandoffInboxCursors forwards the predecessor's inbox cursors to the
-// successor session.
 func forwardHandoffInboxCursors(ctx context.Context, q Querier, predecessorSessionID, successorSessionID int64, interAgent bool) error {
 	// On cross-agent handoffs, keep the lower breadcrumb cursor so unread
 	// breadcrumbs transferred below are not skipped.
@@ -252,8 +236,6 @@ func forwardHandoffInboxCursors(ctx context.Context, q Querier, predecessorSessi
 	return nil
 }
 
-// transferHandoffThread transfers one open thread to the successor and posts
-// the relay line when the successor newly joins.
 func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadRow, predAgentID, predecessorSessionID, successorAgentID, successorSessionID int64, relayContent string, relayEventData []byte, now time.Time, enc contentCrypto) (domain.HandoffTransferredThread, error) {
 	rights := domain.DecideHandoffThreadRights(domain.HandoffThreadRightsInput{
 		PredecessorAgentID:   predAgentID,
@@ -359,10 +341,8 @@ func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadR
 	return domain.HandoffTransferredThread{ThreadID: ot.threadID, MessageID: msgID}, nil
 }
 
-// transferHandoffRequestStatuses transfers request statuses on open threads.
 func transferHandoffRequestStatuses(ctx context.Context, q Querier, predAgentID, predecessorSessionID, successorAgentID, successorSessionID int64) error {
-	// Transfer request_statuses for open, non-archived threads (deduplicating any
-	// row the successor already holds to respect ux_request_statuses_scope).
+	// Rows the successor already holds are skipped, or ux_request_statuses_scope would refuse the insert.
 	if _, err := q.Exec(ctx, `
 		DELETE FROM request_statuses rs
 		WHERE rs.session_id = $1
@@ -467,8 +447,6 @@ func transferHandoffRequestStatuses(ctx context.Context, q Querier, predAgentID,
 	return nil
 }
 
-// transferHandoffInterAgent transfers unread breadcrumbs, ownership, mandate,
-// directed messages, liaisons and thread grants on cross-agent handoffs.
 func transferHandoffInterAgent(ctx context.Context, q Querier, predAgentID, predecessorSessionID, successorAgentID, successorSessionID int64, now time.Time) error {
 	if _, err := q.Exec(ctx, `
 		UPDATE breadcrumbs
@@ -524,8 +502,6 @@ func transferHandoffInterAgent(ctx context.Context, q Querier, predAgentID, pred
 	`, predecessorSessionID, successorAgentID, successorSessionID, now); err != nil {
 		return fmt.Errorf("transfer liaison %d -> %d: %w", predecessorSessionID, successorSessionID, err)
 	}
-	// A team thread admits an agent by name: the successor, another agent of the same
-	// machine, is admitted where the predecessor was.
 	if _, err := q.Exec(ctx, `
 		INSERT INTO thread_agent_grants (thread_id, agent_id, granted_by, granted_at)
 		SELECT g.thread_id, $2, g.granted_by, $4
@@ -540,7 +516,6 @@ func transferHandoffInterAgent(ctx context.Context, q Querier, predAgentID, pred
 	return nil
 }
 
-// transferHandoffSameAgent transfers session-scoped rows on same-agent handoffs.
 func transferHandoffSameAgent(ctx context.Context, q Querier, predecessorSessionID, successorSessionID int64) error {
 	if _, err := q.Exec(ctx, `
 		UPDATE breadcrumbs

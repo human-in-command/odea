@@ -9,8 +9,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestAutomaticAnswerReads reads hand-placed auto_answers rows through every
-// query that knows an answer was automatic.
 func TestAutomaticAnswerReads(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

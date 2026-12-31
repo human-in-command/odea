@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestActionTypeOneNameMigration000087 verifies that 000087 renames the former
-// action types, cancels the unfinished ones instead of waking them, changes
-// nothing on a second run and refuses the former names afterwards.
 func TestActionTypeOneNameMigration000087(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

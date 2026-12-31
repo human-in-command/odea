@@ -9,9 +9,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestPulseThreadFilterPG18 checks on real PostgreSQL which sessions the thread
-// filter of the pulse keeps: the participating ones, and every session of an
-// agent that takes part without naming one, on any machine.
 func TestPulseThreadFilterPG18(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -58,7 +55,6 @@ func TestPulseThreadFilterPG18(t *testing.T) {
 		}
 	}
 	join(named, &namedIn)
-	// Both forms of participation for the same agent: every session stays.
 	join(whole, &wholeOne)
 	join(whole, nil)
 

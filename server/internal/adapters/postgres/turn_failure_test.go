@@ -14,9 +14,6 @@ import (
 	"odea/server/internal/testorchestration"
 )
 
-// TestTurnFailureWrites checks that a spawn already reported done can be failed
-// once, and that a session that cannot be woken is said in the open thread that
-// last moved, once until it writes again.
 func TestTurnFailureWrites(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -103,8 +100,6 @@ func TestTurnFailureWrites(t *testing.T) {
 	}
 }
 
-// TestFirstTurnFailureFailsOnlyASpawnThatWroteNothing checks both cases: the
-// session of a spawn reported done wrote nothing, or had already written.
 func TestFirstTurnFailureFailsOnlyASpawnThatWroteNothing(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()

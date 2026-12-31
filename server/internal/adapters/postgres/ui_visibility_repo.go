@@ -152,9 +152,6 @@ func (r *UIRepo) ListBreadcrumbs(ctx context.Context, q uiports.UIBreadcrumbQuer
 	return out, nil
 }
 
-// breadcrumbsQuery returns the query listing the caller's breadcrumbs: a
-// session sees the ones addressed to its agent, anyone else the ones addressed
-// to their human agent.
 func breadcrumbsQuery(q uiports.UIBreadcrumbQuery) (string, []any) {
 	if q.ForSession {
 		return `

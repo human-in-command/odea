@@ -1,7 +1,5 @@
 package postgres
 
-// ContentRepo key replacement: the walk over encrypted payloads.
-
 import (
 	"context"
 	"fmt"
@@ -9,8 +7,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// LockSecretEnvelopes locks the payload rows only, not their secrets: a claim
-// locks the secret first and then deletes the payload.
+// Locks payload rows only, never the secrets: a claim locks the secret first, then deletes the payload.
 func (r *ContentRepo) LockSecretEnvelopes(ctx context.Context, afterSecretID int64, limit int) ([]domain.StoredSecretEnvelope, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -41,8 +38,7 @@ func (r *ContentRepo) LockSecretEnvelopes(ctx context.Context, afterSecretID int
 	return out, nil
 }
 
-// ReplaceSecretEnvelope is an UPDATE on purpose: an erased payload has no row
-// left, so it cannot come back.
+// UPDATE on purpose: an erased payload has no row left, so it cannot come back.
 func (r *ContentRepo) ReplaceSecretEnvelope(ctx context.Context, secretID int64, oldKeyID string, env domain.SecretEnvelope) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	tag, err := q.Exec(ctx, `

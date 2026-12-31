@@ -5,14 +5,12 @@ import (
 	"time"
 )
 
-// MachineOwnerTarget identifies an active machine and its owner for repo approval tracking.
 type MachineOwnerTarget struct {
 	MachineID   int64
 	MachineName string
 	OwnerUserID int64
 }
 
-// MachineInstallationCapsRow is an installation row with its raw capabilities JSONB payload.
 type MachineInstallationCapsRow struct {
 	ID           int64
 	MachineID    int64
@@ -21,13 +19,11 @@ type MachineInstallationCapsRow struct {
 	MeasuredAt   *time.Time
 }
 
-// OwnedMachineNameRow holds the ID and name of an active owned machine.
 type OwnedMachineNameRow struct {
 	ID   int64
 	Name string
 }
 
-// RepoApprovalInventoryChoiceRow is an inventory_choices row including its decision and request metadata.
 type RepoApprovalInventoryChoiceRow struct {
 	MachineID     int64
 	Kind          string
@@ -38,7 +34,6 @@ type RepoApprovalInventoryChoiceRow struct {
 	RequestedName *string
 }
 
-// ProposalMachineTarget holds a machine lookup result for repository proposal validation.
 type ProposalMachineTarget struct {
 	MachineID   int64
 	MachineName string
@@ -49,7 +44,6 @@ type ProposalMachineTarget struct {
 	RetiredAt   *time.Time
 }
 
-// ProposedRepoUpsertResult describes the persisted state after proposing a repository.
 type ProposedRepoUpsertResult struct {
 	Updated       bool
 	State         string
@@ -57,7 +51,6 @@ type ProposedRepoUpsertResult struct {
 	RequestedName *string
 }
 
-// RepoApprovals records repository approval refusals.
 type RepoApprovals interface {
 	GetMachineOwnerUserID(ctx context.Context, machineID int64) (int64, error)
 	FindActiveMachineForApproval(ctx context.Context, ownerUserID int64, machineName string, fallbackMachineID int64) (MachineOwnerTarget, error)
@@ -65,13 +58,11 @@ type RepoApprovals interface {
 	ListIgnoredRepoKeysForMachine(ctx context.Context, machineID int64) ([]string, error)
 }
 
-// RepoInventory lists the inventory needed to report unapproved repositories.
 type RepoInventory interface {
 	LoadRepoInventory(ctx context.Context, ownerUserID int64) (RepoInventorySnapshot, error)
 	ListInventoryChoicesForMachines(ctx context.Context, machineIDs []int64) ([]RepoApprovalInventoryChoiceRow, error)
 }
 
-// RepoProposals handles repository proposals.
 type RepoProposals interface {
 	IsLiaisonSession(ctx context.Context, sessionID int64) (bool, error)
 	FindMachineByOwnerAndNameForProposal(ctx context.Context, ownerUserID int64, machineName string) (ProposalMachineTarget, error)

@@ -10,8 +10,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// A machine offers the models another machine of its owner read on the same subscription,
-// never those of another owner.
 func TestInstallationsShareTheirSubscriptionModels(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()

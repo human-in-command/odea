@@ -50,7 +50,6 @@ func TestThreadGoalReviewMigration000023(t *testing.T) {
 		t.Fatalf("seed reviewer agent: %v", err)
 	}
 
-	// 1. Thread opened with a goal and no 'goal' system event (Go-era opening).
 	var thNoEvent int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, goal, created_by, created_at, state, last_activity_at, scope, owner_user_id)
@@ -59,7 +58,6 @@ func TestThreadGoalReviewMigration000023(t *testing.T) {
 		t.Fatalf("seed thNoEvent: %v", err)
 	}
 
-	// 2. Thread with two 'goal' system events: latest event must win.
 	var thWithEvents int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, goal, created_by, created_at, state, last_activity_at, scope, owner_user_id)
@@ -80,7 +78,6 @@ func TestThreadGoalReviewMigration000023(t *testing.T) {
 		t.Fatalf("seed goal event 2: %v", err)
 	}
 
-	// 3. Thread with no goal at all: review fields stay NULL.
 	var thNoGoal int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, created_by, created_at, state, last_activity_at, scope, owner_user_id)
@@ -128,7 +125,6 @@ func TestThreadGoalReviewMigration000023(t *testing.T) {
 	}
 	check("after 000023")
 
-	// Idempotent and single-transaction safe.
 	body, err := fs.ReadFile(migrations.FS, "000023_thread_goal_review.sql")
 	if err != nil {
 		t.Fatalf("read 000023: %v", err)

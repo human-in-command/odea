@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UIOrganizationMembership summarizes a user's membership in an organization.
 type UIOrganizationMembership struct {
 	ID    int64
 	Name  string
@@ -15,7 +14,6 @@ type UIOrganizationMembership struct {
 	State string
 }
 
-// UIUserProfile contains the signed-in user's identity, organizations, and preferences.
 type UIUserProfile struct {
 	User                          domain.User
 	Display                       string
@@ -31,7 +29,6 @@ type UIUserProfile struct {
 	Organizations                 []UIOrganizationMembership
 }
 
-// UIPendingRequest represents an open request awaiting human attention.
 type UIPendingRequest struct {
 	MessageID              int64
 	ThreadID               int64
@@ -53,14 +50,10 @@ type UIPendingRequest struct {
 	ReceivedAt             *time.Time
 	StartedAt              *time.Time
 	ETAMinutes             *int
-	// RemindAt is this person's reminder time on the card, nil without a reminder.
-	RemindAt *time.Time
-	// Confidences is the agent's figure per option (messages.confidences), nil when the
-	// card carries none. Stakes is the declared stakes code (messages.stakes), "" when none.
-	Confidences []int
-	Stakes      string
-	// ProjectName is the name of the card's project (after a merge, the surviving
-	// one) when the person owns it; "" otherwise.
+	RemindAt               *time.Time
+	Confidences            []int
+	Stakes                 string
+	// After a merge this is the surviving project; empty unless the person owns it.
 	ProjectName string
 	ColorSlot   *int
 	ColorHex    string
@@ -71,7 +64,6 @@ type UIPendingRequest struct {
 	ExpiredAt   *time.Time
 }
 
-// UIProjectAlert represents an unresolved project sheet alert.
 type UIProjectAlert struct {
 	ID             int64
 	RepositoryID   int64
@@ -87,8 +79,6 @@ type UIProjectAlert struct {
 	CreatedAt      time.Time
 }
 
-// UIUnseenHandoff represents a session handoff that the user has not marked as seen,
-// together with the durable facts used to decide whether it surfaces a For You card.
 type UIUnseenHandoff struct {
 	ID                    int64
 	SessionID             int64
@@ -111,7 +101,6 @@ type UIUnseenHandoff struct {
 	Meta                  *UIForYouHandoffMetaRow
 }
 
-// UIProjectDrift represents an unresolved infrastructure drift on a project.
 type UIProjectDrift struct {
 	ID             int64
 	RepositoryID   int64
@@ -127,20 +116,17 @@ type UIProjectDrift struct {
 	DetectedAt     time.Time
 }
 
-// UIForYouData aggregates pending items for the human "For You" dashboard.
 type UIForYouData struct {
 	PendingRequests    []UIPendingRequest
 	PendingEnrollments []domain.Enrollment
 	ProjectAlerts      []UIProjectAlert
 	UnseenHandoffs     []UIUnseenHandoff
 	Drifts             []UIProjectDrift
-	// Guide: the three-step newcomer guide, nil once an agent has replied to the user.
-	Guide *domain.NewcomerGuide
-	// SuccessorPresenceUnread: the handoffs were filtered without presence.
+	// Nil once an agent has replied to the user.
+	Guide                   *domain.NewcomerGuide
 	SuccessorPresenceUnread bool
 }
 
-// UIOverviewCounts holds aggregate counters for the UI overview view.
 type UIOverviewCounts struct {
 	OpenThreads    int64
 	ActiveSessions int64
@@ -149,7 +135,6 @@ type UIOverviewCounts struct {
 	Projects       int64
 }
 
-// UINetworkMachine is a machine node in the 3D network graph.
 type UINetworkMachine struct {
 	ID             int64
 	Name           string
@@ -158,7 +143,6 @@ type UINetworkMachine struct {
 	ActiveSessions int
 }
 
-// UINetworkSession is a session node in the 3D network graph.
 type UINetworkSession struct {
 	ID          int64
 	Code        string
@@ -172,7 +156,6 @@ type UINetworkSession struct {
 	LastSeenAt  time.Time
 }
 
-// UINetworkThread is a thread node in the 3D network graph.
 type UINetworkThread struct {
 	ID             int64
 	Subject        string
@@ -181,7 +164,6 @@ type UINetworkThread struct {
 	LastActivityAt time.Time
 }
 
-// UINetworkLink is an edge between two nodes in the 3D network graph.
 type UINetworkLink struct {
 	SourceType string
 	SourceID   int64
@@ -191,7 +173,6 @@ type UINetworkLink struct {
 	Weight     int
 }
 
-// UINetworkGraph holds the nodes and edges rendered by the 3D network view.
 type UINetworkGraph struct {
 	Machines []UINetworkMachine
 	Sessions []UINetworkSession
@@ -199,7 +180,6 @@ type UINetworkGraph struct {
 	Links    []UINetworkLink
 }
 
-// UIActivityFilter constrains recent activity log reads.
 type UIActivityFilter struct {
 	Action               string
 	ObjectType           string
@@ -208,7 +188,6 @@ type UIActivityFilter struct {
 	IncludeServerEntries bool
 }
 
-// UIActivityEntry represents a single audit/activity log item.
 type UIActivityEntry struct {
 	ID             int64
 	At             time.Time
@@ -222,7 +201,6 @@ type UIActivityEntry struct {
 	Details        []byte
 }
 
-// ViewsRepository provides profile and For You read projections.
 type ViewsRepository interface {
 	GetUserProfile(ctx context.Context, userID int64) (UIUserProfile, error)
 	GetForYou(ctx context.Context, userID int64, now time.Time) (UIForYouData, error)
@@ -230,7 +208,6 @@ type ViewsRepository interface {
 	ListForYouProjectAlerts(ctx context.Context, userID int64) ([]UIProjectAlert, error)
 }
 
-// UIOverviewViewsRepository provides overview counters, network graph, and activity projections.
 type UIOverviewViewsRepository interface {
 	GetOverviewCounts(ctx context.Context, userID int64, onlineSince time.Time) (UIOverviewCounts, error)
 	GetNetworkGraph(ctx context.Context, userID int64, since time.Time, onlineSince time.Time) (UINetworkGraph, error)

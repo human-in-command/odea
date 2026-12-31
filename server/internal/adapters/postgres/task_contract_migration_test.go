@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSessionTaskContractMigration000049 upgrades a populated database to add
-// nullable sessions.task_contract JSONB, and verifies re-running the migration
-// is an idempotent no-op that preserves stored contracts.
 func TestSessionTaskContractMigration000049(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

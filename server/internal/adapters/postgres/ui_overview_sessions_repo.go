@@ -19,7 +19,6 @@ var (
 	_ uiports.UIOverviewActorsRepository   = (*UIRepo)(nil)
 )
 
-// GetOverviewFirstMessageAt returns the timestamp of the earliest non-system message visible to userID.
 func (r *UIRepo) GetOverviewFirstMessageAt(ctx context.Context, userID int64) (*time.Time, error) {
 	var firstMsg *time.Time
 	err := r.q(ctx).QueryRow(ctx, `
@@ -38,7 +37,6 @@ func (r *UIRepo) GetOverviewFirstMessageAt(ctx context.Context, userID int64) (*
 	return firstMsg, nil
 }
 
-// ListOverviewWindowSeriesBuckets returns per-bucket non-system message counts for the overview timeline.
 func (r *UIRepo) ListOverviewWindowSeriesBuckets(ctx context.Context, userID int64, windowStart time.Time, buckets, bucketMin int) ([]uiports.UIOverviewSeriesBucket, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 	SELECT LEAST($3::int - 1, GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (m.created_at - $2::timestamptz)) / ($4::double precision * 60.0))::int)) AS bucket,
@@ -65,7 +63,6 @@ func (r *UIRepo) ListOverviewWindowSeriesBuckets(ctx context.Context, userID int
 	return out, nil
 }
 
-// ListRepoColorSlots returns repository color slots and optional custom colors owned by userID.
 func (r *UIRepo) ListRepoColorSlots(ctx context.Context, userID int64) ([]uiports.UIRepoColorSlot, error) {
 	rows, err := r.q(ctx).Query(ctx, `SELECT repo, slot, color FROM repo_colors WHERE owner_user_id = $1`, userID)
 	if err != nil {
@@ -83,7 +80,6 @@ func (r *UIRepo) ListRepoColorSlots(ctx context.Context, userID int64) ([]uiport
 	return out, nil
 }
 
-// ListOverviewSessions returns the visible session rows for the Network overview window.
 func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, presenceCut, windowStart time.Time, allTime bool) ([]uiports.UIOverviewSessionRow, error) {
 	cache := reqcache.SessionExtrasFrom(ctx)
 	withExtras := cache != nil
@@ -157,7 +153,6 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 	return out, nil
 }
 
-// ListOverviewSessionAncestors returns the recursive relaunch_of lineage for sessionIDs.
 func (r *UIRepo) ListOverviewSessionAncestors(ctx context.Context, sessionIDs []int64) ([]uiports.UIOverviewSessionAncestor, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
@@ -185,7 +180,6 @@ func (r *UIRepo) ListOverviewSessionAncestors(ctx context.Context, sessionIDs []
 	return out, nil
 }
 
-// ListOverviewSessionThreadCounts returns per-session message counts in threads visible to userID.
 func (r *UIRepo) ListOverviewSessionThreadCounts(ctx context.Context, userID int64, sessionIDs []int64, windowStart, recentCutoff time.Time, allTime bool) ([]uiports.UIOverviewSessionThreadCountRow, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil

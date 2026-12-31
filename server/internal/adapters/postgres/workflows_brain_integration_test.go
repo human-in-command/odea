@@ -206,7 +206,6 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 			t.Fatalf("insert abandoned handoff: %v", err)
 		}
 
-		// succReturned posts a message after done_at, so returnedHID is NOT silent.
 		var tid int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO threads (subject, created_by, state, scope, owner_user_id, last_activity_at)
@@ -349,7 +348,6 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 			t.Errorf("normal invite system message (%d) must still be delivered; got=%v", normalMsgID, gotIDs)
 		}
 
-		// Also verify CountInboxPending excludes the silent events and counts only normalMsgID.
 		pending, err := sessionRepo.CountInboxPending(ctx, agentA.ID, sessA.ID, now.Add(-time.Hour))
 		if err != nil {
 			t.Fatalf("CountInboxPending: %v", err)
@@ -410,7 +408,6 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 			t.Errorf("foreign-owner personal thread %d must be excluded by thread_scope", foreignTID)
 		}
 
-		// Cross-owner request author masking + external flag in ListAndMarkWelcomeRequests.
 		var reqForeignID, reqSameID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO messages (thread_id, owner_user_id, author_agent, author_session, kind, content, created_at)
@@ -461,7 +458,6 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 			}
 		}
 
-		// Ignored repository excluded in GetWelcomeRepositoryInput.
 		var repoID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO repositories (owner_user_id, canonical_key, display_name, status, current_version, created_at, updated_at)
@@ -513,7 +509,6 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 		}
 
 		var oldEndedLegacyActID, aliveLegacyActID, orphanDoneActID, inFlightActID int64
-		// 1. Historical pre-Go done spawn: target_session_id IS NULL, result_session_id points to endedChild.
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO actions (type, target_installation_id, requester_kind, requester_session_id, requester_handle, depth, state, parameters, result, result_session_id, requested_at, finished_at)
 			VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'worker-a@host-a', 1, 'done', '{"role":"old ended child"}'::jsonb, $3::jsonb, $4, $5, $5)
@@ -521,7 +516,6 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 		`, instAID, sessA.ID, fmt.Sprintf(`{"session_id":%d}`, endedChild.ID), endedChild.ID, now.Add(-3*time.Hour)).Scan(&oldEndedLegacyActID); err != nil {
 			t.Fatalf("insert oldEndedLegacyActID: %v", err)
 		}
-		// 2. Historical pre-Go done spawn: target_session_id IS NULL, result_session_id points to aliveChild.
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO actions (type, target_installation_id, requester_kind, requester_session_id, requester_handle, depth, state, parameters, result, result_session_id, requested_at, finished_at)
 			VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'worker-a@host-a', 1, 'done', '{"role":"live legacy child"}'::jsonb, $3::jsonb, $4, $5, $5)
@@ -529,7 +523,6 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 		`, instAID, sessA.ID, fmt.Sprintf(`{"session_id":%d}`, aliveChild.ID), aliveChild.ID, now.Add(-10*time.Minute)).Scan(&aliveLegacyActID); err != nil {
 			t.Fatalf("insert aliveLegacyActID: %v", err)
 		}
-		// 3. Historical done spawn with target_session_id IS NULL and no result.session_id -> must NOT be treated as alive.
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO actions (type, target_installation_id, requester_kind, requester_session_id, requester_handle, depth, state, parameters, result, requested_at, finished_at)
 			VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'worker-a@host-a', 1, 'done', '{"role":"orphan done"}'::jsonb, '{}'::jsonb, $3, $3)
@@ -537,7 +530,6 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 		`, instAID, sessA.ID, now.Add(-4*time.Hour)).Scan(&orphanDoneActID); err != nil {
 			t.Fatalf("insert orphanDoneActID: %v", err)
 		}
-		// 4. In-flight requested spawn with target_session_id IS NULL -> MUST still be treated as alive.
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO actions (type, target_installation_id, requester_kind, requester_session_id, requester_handle, depth, state, parameters, requested_at)
 			VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'worker-a@host-a', 1, 'requested', '{"role":"starting child"}'::jsonb, $3)

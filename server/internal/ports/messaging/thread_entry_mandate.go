@@ -16,14 +16,12 @@ type ThreadEntryMeta struct {
 	CreatedSessionID *int64
 }
 
-// ThreadCreatorInfo holds the identity of a thread creator agent.
 type ThreadCreatorInfo struct {
 	AgentName   string
 	MachineName string
 	AgentType   string
 }
 
-// PendingEntryRequestRow holds one pending entry request with requester identity.
 type PendingEntryRequestRow struct {
 	ID          int64
 	AgentID     int64
@@ -34,8 +32,6 @@ type PendingEntryRequestRow struct {
 	SessionRole string
 }
 
-// ThreadMandateLockRow holds the locked thread state and participant status for
-// taking a thread mandate inside a transaction.
 type ThreadMandateLockRow struct {
 	State         string
 	OwnerUserID   *int64
@@ -46,7 +42,6 @@ type ThreadMandateLockRow struct {
 	IsParticipant bool
 }
 
-// TakeThreadMandateTxParams holds the write parameters for TakeThreadMandateTx.
 type TakeThreadMandateTxParams struct {
 	ThreadID       int64
 	ActorAgentID   int64
@@ -59,7 +54,6 @@ type TakeThreadMandateTxParams struct {
 	Now            time.Time
 }
 
-// ThreadEntryRepository evaluates and records thread join requests.
 type ThreadEntryRepository interface {
 	GetThreadEntryMeta(ctx context.Context, threadID int64) (ThreadEntryMeta, error)
 	IsNonGuestTeamMember(ctx context.Context, teamID, userID int64) (bool, error)
@@ -68,7 +62,6 @@ type ThreadEntryRepository interface {
 	CreateEntryRequest(ctx context.Context, threadID, agentID, sessionID int64, reason string, now time.Time) (int64, error)
 }
 
-// ThreadEntryRequestsRepository manages pending join requests and creator/requester notifications.
 type ThreadEntryRequestsRepository interface {
 	GetAgentIdentityByID(ctx context.Context, agentID int64) (ThreadCreatorInfo, error)
 	IsSessionOpen(ctx context.Context, sessionID int64) (bool, error)
@@ -78,7 +71,6 @@ type ThreadEntryRequestsRepository interface {
 	DismissPendingEntryRequest(ctx context.Context, requestID, decidedByUserID int64) (dismissed bool, err error)
 }
 
-// ThreadMandateRepository persists atomic thread mandate transfers.
 type ThreadMandateRepository interface {
 	TakeThreadMandateTx(ctx context.Context, p TakeThreadMandateTxParams, checkAllowed func(ThreadMandateLockRow) error) (int64, error)
 }

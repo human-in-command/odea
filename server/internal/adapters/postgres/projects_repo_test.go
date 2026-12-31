@@ -139,7 +139,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	ts := httptest.NewServer(router)
 	t.Cleanup(ts.Close)
 
-	// Bootstrap operator user A and second tenant user B.
 	setupRes, err := authSvc.Setup(ctx, authapp.SetupInput{
 		Login: "owner-a", Email: "owner_a@example.test", DisplayName: "Owner A",
 		OrganizationName: "OrgA", PersonalCode: "12345678",
@@ -154,7 +153,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("create owner_b: %v", err)
 	}
 
-	// Create machines and machine tokens for A and B.
 	machA, err := machineRepo.CreateMachine(ctx, domain.Machine{
 		OwnerUserID: setupRes.User.ID, Name: "host-a", Kind: "machine", CreatedAt: now,
 	})
@@ -181,7 +179,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("create token B: %v", err)
 	}
 
-	// Helper to perform HTTP requests against httptest.Server.
 	doJSON := func(method, path string, headers map[string]string, body any) (int, map[string]any, string) {
 		t.Helper()
 		var rdr io.Reader
@@ -219,7 +216,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Declare sessions on host-a: alice (repo agora), bob (repo agora), p1owner (repo billing-core), ext (repo agora).
 	declareSess := func(name, repo string) (int64, string) {
 		st, m, raw := doJSON(http.MethodPost, "/api/v3/sessions", authMachineA, map[string]any{
 			"agent_type": "gemini",
@@ -247,7 +243,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	}
 	authMachineB := map[string]string{"X-Odea-Token": rawTokB}
 
-	// 1. Create project 1 & verify tenant B gets 404.
 	st, p1Map, raw := doJSON(http.MethodPost, "/api/v3/projects", authSess(aliceID), map[string]any{
 		"display_name": "billing-core",
 		"remote":       "git@forge.local:org/billing-core.git",
@@ -263,7 +258,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("tenant B GET project1: status=%d, want 404", stB)
 	}
 
-	// 2. Non-repo session alice refused (403 not_repository_session) when editing billing-core sheet.
 	st, errMap, raw := doJSON(http.MethodPut, fmt.Sprintf("/api/v3/projects/%d/sheet", project1ID), authSess(aliceID), map[string]any{
 		"base_version": 0,
 		"title":        "Billing Core Service",
@@ -273,7 +267,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("non-repo sheet edit: status=%d err=%v raw=%s", st, errMap["error"], raw)
 	}
 
-	// 3. Preflight anti-leak check catches IP / port / path.
 	st, chkMap, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/projects/%d/sheet/check", project1ID), authSess(p1OwnerID), map[string]any{
 		"title":   "Billing Core Service",
 		"mission": "Runs on 10.0.0.5:8081 in /srv/repos/billing-core",
@@ -282,7 +275,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("sheet check expected ok=false: status=%d raw=%s", st, raw)
 	}
 
-	// 4. Clean sheet write by p1OwnerID succeeds.
 	st, _, raw = doJSON(http.MethodPut, fmt.Sprintf("/api/v3/projects/%d/sheet", project1ID), authSess(p1OwnerID), map[string]any{
 		"base_version":     0,
 		"title":            "Billing Core Service",
@@ -295,7 +287,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("PUT sheet: status=%d raw=%s", st, raw)
 	}
 
-	// 5. GET by-name (both path and query) & who-handles & versions.
 	if st, _, raw = doJSON(http.MethodGet, "/api/v3/projects/by-name/billing-core", authSess(aliceID), nil); st != http.StatusOK {
 		t.Fatalf("GET by-name path: status=%d raw=%s", st, raw)
 	}
@@ -311,7 +302,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("GET versions: status=%d raw=%s", st, raw)
 	}
 
-	// 6. Dispute & Verify.
 	st, dispMap, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/projects/%d/dispute", project1ID), authSess(bobID), map[string]any{
 		"reason": "Ledger settlement scope overlaps with treasury service",
 	})
@@ -323,7 +313,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("POST verify: status=%d raw=%s", st, raw)
 	}
 
-	// 7. Create project 2, merge (same), and reversibly unmerge.
 	st, p2Map, raw := doJSON(http.MethodPost, "/api/v3/projects", authSess(aliceID), map[string]any{
 		"display_name": "billing-dup",
 		"remote":       "git@forge.local:org/billing-dup.git",
@@ -348,7 +337,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("POST unmerge: status=%d raw=%s", st, raw)
 	}
 
-	// 8. Collector-only endpoints: session refused 403 collector_only, machine succeeds.
 	st, errMap, _ = doJSON(http.MethodGet, "/api/v3/projects/summary", authSess(aliceID), nil)
 	if st != http.StatusForbidden || errMap["error"] != "collector_only" {
 		t.Fatalf("session GET summary: status=%d err=%v, want 403 collector_only", st, errMap["error"])
@@ -386,7 +374,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("GET summary: status=%d raw=%s", st, raw)
 	}
 
-	// 9. External thread confidentiality_notice & guest zero sheets.
 	st, thMap, raw := doJSON(http.MethodPost, "/api/v3/threads", authSess(extID), map[string]any{
 		"subject":      "External guest thread",
 		"participants": []string{"b4-bob@host-a#" + bobCode},
@@ -396,7 +383,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	}
 	extThreadID := int64(thMap["id"].(float64))
 
-	// Insert an active guest gateway directly on extThreadID.
 	gwAgent, err := sessionRepo.GetOrCreateAgent(ctx, machA.ID, "guest", "guest-ext", "none", now)
 	if err != nil {
 		t.Fatalf("create guest agent: %v", err)
@@ -410,7 +396,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("insert gateway: %v", err)
 	}
 
-	// extID queries /api/v3/projects -> must include non-empty confidentiality_notice.
 	st, projListMap, raw := doJSON(http.MethodGet, "/api/v3/projects", authSess(extID), nil)
 	if st != http.StatusOK {
 		t.Fatalf("GET projects in external thread: status=%d raw=%s", st, raw)
@@ -419,7 +404,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("expected non-empty confidentiality_notice, got %s", raw)
 	}
 
-	// Guest querying /api/v3/threads/{id}/sheets MUST receive 0 sheets.
 	st, gsMap, raw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/sheets", extThreadID), map[string]string{
 		"X-Odea-Gateway": rawGWTok,
 	}, nil)
@@ -431,7 +415,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("guest sheets expected 0, got %s", raw)
 	}
 
-	// 10. Services: agent creates draft, collector audits exposure, only the human withdraws.
 	st, svcMap, raw := doJSON(http.MethodPost, "/api/v3/services", authSess(aliceID), map[string]any{
 		"repository_id":   project1ID,
 		"public_name":     "billing-api",
@@ -480,7 +463,6 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("operator withdraw service: status=%d raw=%s", st, raw)
 	}
 
-	// 11. Repository mandates: agent & machine refused 403, operator grants & revokes.
 	if st, _, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/projects/%d/mandate", project1ID), authSess(aliceID), map[string]any{"scope": "Autonomous deploys"}); st != http.StatusForbidden {
 		t.Fatalf("agent set mandate: status=%d, want 403", st)
 	}

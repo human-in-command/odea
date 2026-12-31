@@ -11,8 +11,6 @@ import (
 
 var _ uiports.UIOverviewActorsRepository = (*UIRepo)(nil)
 
-// ListOverviewHumans returns the human agents of userID and, in the same read, the
-// threads each wrote in since windowStart, flagged when the agent still takes part.
 func (r *UIRepo) ListOverviewHumans(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]uiports.UIOverviewHumanRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT a.id, a.agent_type, a.name, m.name, COALESCE(NULLIF(a.repo, ''), 'aucun'), a.last_seen_at,
@@ -65,8 +63,6 @@ func (r *UIRepo) ListOverviewHumans(ctx context.Context, userID int64, windowSta
 	return out, nil
 }
 
-// ListOverviewActiveGuests returns active guest gateway rows in threads visible to userID,
-// each with its messages in that thread since windowStart.
 func (r *UIRepo) ListOverviewActiveGuests(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]uiports.UIOverviewGuestRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT g.agent_id, a.name || '@' || m.name, a.name, m.name, g.name, g.thread_id,

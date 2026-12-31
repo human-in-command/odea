@@ -9,11 +9,7 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// ListOverviewSessionWorkBuckets returns the working seconds of sessionIDs per owner
-// (the owner of the session machine) and per half-hour bucket of the buckets-long grid
-// that starts at windowStart. Minutes before the grid are dropped; minutes past its
-// last bucket count in the last one. The caller passes the sessions of the chains it
-// shows, predecessors included.
+// The caller passes the sessions of the chains it shows, predecessors included.
 func (r *UIRepo) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs []int64, windowStart time.Time, buckets int) ([]uiports.UIOverviewSessionWorkBucket, error) {
 	if len(sessionIDs) == 0 || buckets <= 0 {
 		return nil, nil
@@ -64,20 +60,14 @@ func (r *UIRepo) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs 
 	return out, nil
 }
 
-// ListOverviewLauncherNodes returns the launcher graph of sessionIDs: every session
-// reached from them by relaunch predecessor or spawn parent, recursively, with its own
-// relaunch predecessor and its spawn parent. Only upward links are followed, so a
-// successor that never wrote is never part of the graph. The graph is not filtered by
-// visibility: the caller keeps only what the viewer sees.
+// Only upward links are followed, so a successor that never wrote is never in the graph.
+// Not filtered by visibility: the caller keeps only what the viewer sees.
 func (r *UIRepo) ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int64) ([]uiports.UIOverviewLauncherNode, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
-	// One recursive term: a recursive CTE accepts a single recursive branch, so the
-	// two upward links (predecessor and spawn parent) are expanded by a LATERAL VALUES
-	// list instead of two UNIONed branches. The spawn parent is read by the action's key in
-	// a scalar subquery: a join to actions inside the recursive term is planned as a read of
-	// the whole table at every step.
+	// A recursive CTE takes one recursive branch: the two upward links are expanded by a LATERAL VALUES list.
+	// The spawn parent is a scalar subquery: a join to actions inside the recursive term is planned as a read of the whole table at every step.
 	rows, err := r.q(ctx).Query(ctx, `
 		WITH RECURSIVE closure AS (
 			SELECT s.id, s.relaunch_of,

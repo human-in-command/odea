@@ -41,8 +41,6 @@ func (r *AuthRepo) ListAuthRefusals(ctx context.Context, limit, offset int) ([]a
 	return out, total, nil
 }
 
-// writeRefusalQuery builds the WHERE clause of the refused writes read, its arguments and
-// the arguments with the page bounds appended.
 func writeRefusalQuery(f authports.WriteRefusalFilter, limit, offset int) (string, []any, []any) {
 	where := []string{"1=1"}
 	args := make([]any, 0, 4)

@@ -66,7 +66,6 @@ func (r *SessionRepo) insertPendingInvitationAcceptedMessage(
 var _ sessionports.SessionSupportRepository = (*SessionRepo)(nil)
 var _ sessionports.SessionCandidatesRepository = (*SessionRepo)(nil)
 
-// ListGuestMessageMeta returns authorship and event metadata for the given message IDs.
 func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int64) ([]sessionports.GuestMessageMetaRow, error) {
 	if len(messageIDs) == 0 {
 		return nil, nil
@@ -110,7 +109,6 @@ func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int
 	return out, nil
 }
 
-// ListActiveToolOutages returns disconnected tool connection records for the given machines.
 func (r *SessionRepo) ListActiveToolOutages(ctx context.Context, machineIDs []int64) ([]sessionports.ActiveToolOutageRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
@@ -141,7 +139,6 @@ func (r *SessionRepo) ListActiveToolOutages(ctx context.Context, machineIDs []in
 	return out, nil
 }
 
-// ListSessionSpawnParameters returns raw spawn action parameters for the given sessions.
 func (r *SessionRepo) ListSessionSpawnParameters(ctx context.Context, sessionIDs []int64) ([]sessionports.SessionLaunchParamsRow, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
@@ -180,7 +177,6 @@ func (r *SessionRepo) ListSessionSpawnParameters(ctx context.Context, sessionIDs
 	return out, nil
 }
 
-// ListCandidateOpenSessions returns open sessions owned by ownerUserID not yet in threadID.
 func (r *SessionRepo) ListCandidateOpenSessions(ctx context.Context, ownerUserID, threadID int64) ([]sessionports.CandidateOpenSessionRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -222,7 +218,6 @@ func (r *SessionRepo) ListCandidateOpenSessions(ctx context.Context, ownerUserID
 	return out, nil
 }
 
-// ListCandidateIdleAgents returns non-human agents without open sessions owned by ownerUserID.
 func (r *SessionRepo) ListCandidateIdleAgents(ctx context.Context, ownerUserID, threadID int64) ([]sessionports.CandidateIdleAgentRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -259,7 +254,6 @@ func (r *SessionRepo) ListCandidateIdleAgents(ctx context.Context, ownerUserID, 
 	return out, nil
 }
 
-// GetSessionOwnerUserID returns the owning user ID for sessionID, or domain.ErrNotFound.
 func (r *SessionRepo) GetSessionOwnerUserID(ctx context.Context, sessionID int64) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var ownerID int64
@@ -279,7 +273,6 @@ func (r *SessionRepo) GetSessionOwnerUserID(ctx context.Context, sessionID int64
 	return ownerID, nil
 }
 
-// GetServedWelcome returns the persisted served welcome sheet for sessionID, or domain.ErrNotFound.
 func (r *SessionRepo) GetServedWelcome(ctx context.Context, sessionID int64) (sessionports.ServedWelcomeRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
@@ -309,7 +302,6 @@ func (r *SessionRepo) GetServedWelcome(ctx context.Context, sessionID int64) (se
 	return row, nil
 }
 
-// GetUserDisplayName returns the user's non-empty display name or login, or "" if absent.
 func (r *SessionRepo) GetUserDisplayName(ctx context.Context, userID int64) (string, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var name string

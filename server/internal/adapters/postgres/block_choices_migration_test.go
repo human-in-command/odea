@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestBlockChoicesMigration000032 upgrades a populated database: the blocks deposited
-// before per-panel choices keep the buttons their deck gave them, or none, and stay so
-// when a panel with its own choices joins the deck.
 func TestBlockChoicesMigration000032(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -98,7 +95,6 @@ func TestBlockChoicesMigration000032(t *testing.T) {
 		t.Fatalf("block of a deck to read: %d choices, want none", got)
 	}
 
-	// A panel without choices joins the older deck to decide: nothing changes for the others.
 	if got := choices(add(decideID, nil)); got != 0 {
 		t.Fatalf("new panel without choices: %d", got)
 	}
@@ -106,8 +102,6 @@ func TestBlockChoicesMigration000032(t *testing.T) {
 		t.Fatalf("the older deck must stay to decide, its block with its 2 choices")
 	}
 
-	// A panel with choices joins the older deck to read: the deck turns to decide, its
-	// older block still asks nothing.
 	fresh := add(readID, domain.DefaultDeckChoices())
 	if nature(readID) != "decide" || choices(fresh) != 3 || choices(readBlock) != 0 {
 		t.Fatalf("older block of a deck turned to decide: %d choices, want none", choices(readBlock))

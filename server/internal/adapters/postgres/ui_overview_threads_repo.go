@@ -14,7 +14,6 @@ var (
 	_ uiports.UIOverviewThreadMembersRepository = (*UIRepo)(nil)
 )
 
-// ListOverviewThreads returns visible open threads plus non-archived closed threads active in the window.
 func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]uiports.UIOverviewThreadRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, subject, content_key_id, state, type, last_activity_at,
@@ -81,7 +80,6 @@ func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowSt
 	return out, nil
 }
 
-// ListOverviewThreadMessages returns non-system messages in threadIDs since windowStart.
 func (r *UIRepo) ListOverviewThreadMessages(ctx context.Context, threadIDs []int64, windowStart time.Time) ([]uiports.UIOverviewThreadMessageRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
@@ -119,7 +117,6 @@ func (r *UIRepo) ListOverviewThreadMessages(ctx context.Context, threadIDs []int
 	return out, nil
 }
 
-// ListOverviewThreadLast3 returns up to three latest non-system messages per thread ID.
 func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64) ([]uiports.UIOverviewLast3Row, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil

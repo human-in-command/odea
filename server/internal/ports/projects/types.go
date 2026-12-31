@@ -6,7 +6,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ThreadScopeInfo carries minimal thread metadata for sheet visibility checks.
 type ThreadScopeInfo struct {
 	ThreadID    int64
 	Scope       string
@@ -14,8 +13,6 @@ type ThreadScopeInfo struct {
 	State       string
 }
 
-// ThreadParticipantRepoInfo carries participant metadata needed to resolve
-// which owner repositories are represented in a thread.
 type ThreadParticipantRepoInfo struct {
 	AgentID             int64
 	AgentType           string
@@ -31,21 +28,17 @@ type ThreadParticipantRepoInfo struct {
 	ThreadCreatedByType string
 }
 
-// SessionRepoContext carries where a session works: its directory, its main git root
-// (differs from the directory inside a worktree) and the repository it resolved to.
 type SessionRepoContext struct {
 	CWD          string
 	RepoRoot     string
 	RepositoryID *int64
 }
 
-// ActiveGatewayInfo summarizes an active, non-revoked guest gateway on a thread.
 type ActiveGatewayInfo struct {
 	ID        int64
 	CreatedBy string
 }
 
-// ActiveAgentRow holds an active agent summary associated with a project repository.
 type ActiveAgentRow struct {
 	AgentID      int64
 	Name         string
@@ -56,7 +49,6 @@ type ActiveAgentRow struct {
 	LastSeenAt   time.Time
 }
 
-// RepositoryMandateHistoryRow holds a single mandate history record for a repository.
 type RepositoryMandateHistoryRow struct {
 	ID         int64
 	Scope      string
@@ -67,7 +59,6 @@ type RepositoryMandateHistoryRow struct {
 	RevokedBy  *string
 }
 
-// RepositoryMergedSourceRow holds a merged source repository entry for a target repository.
 type RepositoryMergedSourceRow struct {
 	SourceRepoID int64
 	MergeID      int64
@@ -77,14 +68,12 @@ type RepositoryMergedSourceRow struct {
 	MergedBy     string
 }
 
-// SheetVersionAuthorsRow holds the optional author attribution columns of a sheet version.
 type SheetVersionAuthorsRow struct {
 	AuthorAgentID   *int64
 	AuthorSessionID *int64
 	AuthorMachine   *string
 }
 
-// ProjectMachineRow holds a non-retired machine with its connector and session liveness timestamps.
 type ProjectMachineRow struct {
 	ID   int64
 	Name string
@@ -92,8 +81,6 @@ type ProjectMachineRow struct {
 	Live domain.MachineLiveness
 }
 
-// ForYouOpenAlertRow holds an open sheet alert joined with its unmerged
-// repository and optional base/new sheet version author labels.
 type ForYouOpenAlertRow struct {
 	Alert         domain.RepositoryAlert
 	RepositoryKey string

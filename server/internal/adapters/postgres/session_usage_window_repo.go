@@ -15,9 +15,6 @@ import (
 
 var _ sessionports.SessionUsageBatchRepository = (*SessionRepo)(nil)
 
-// LoadUsageWindowBundle reads usage sessions, minute-bucketed samples, and
-// (when includeCacheMinutes is true) cache-efficiency minutes in a single scan
-// of activity_minutes.
 func (r *SessionRepo) LoadUsageWindowBundle(
 	ctx context.Context,
 	ownerUserID int64,
@@ -305,9 +302,6 @@ func usageWindowBundleCTEs() string {
 	`
 }
 
-// LoadOwnerUsageAccountsAndSummary reads the owner's tool accounts (with last
-// activity timestamp and 7d working seconds) and 24h/7d usage summary in one
-// consolidated query.
 func (r *SessionRepo) LoadOwnerUsageAccountsAndSummary(
 	ctx context.Context,
 	ownerUserID int64,

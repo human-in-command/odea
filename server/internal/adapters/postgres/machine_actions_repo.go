@@ -218,8 +218,6 @@ func (r *UIRepo) listDetectedGlobalMCPs(ctx context.Context, machineID int64) ([
 	return slices.Compact(detected), nil
 }
 
-// auditableGlobalMCPNames returns the global MCP names an installation declares,
-// only when it is present and its global scope is auditable.
 func auditableGlobalMCPNames(rawCaps []byte) []string {
 	decl := domain.ReadCapabilities(rawCaps)
 	if decl.State == "absent" {
@@ -235,7 +233,6 @@ func auditableGlobalMCPNames(rawCaps []byte) []string {
 	return nil
 }
 
-// DecideGlobalMCP implements uiports.MachineInventoryRepository.
 func (r *UIRepo) DecideGlobalMCP(ctx context.Context, machineID int64, state string, decidedAt time.Time, decidedBy string, decide uiports.GlobalMCPDecider) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		var id int64
@@ -299,8 +296,8 @@ func (r *UIRepo) SetIgnoredRepository(ctx context.Context, machineID int64, key 
 	return deleteIgnoredRepositorySpellings(ctx, r.q(ctx), machineID, key)
 }
 
-// deleteIgnoredRepositorySpellings removes every spelling of the same folder
-// (rows written before keys were canonical, e.g. `C:/Users/x` next to `c:\users\x`).
+// Rows written before keys were canonical may hold other spellings of the same folder,
+// e.g. `C:/Users/x` next to `c:\users\x`.
 func deleteIgnoredRepositorySpellings(ctx context.Context, q Querier, machineID int64, key string) error {
 	rows, err := q.Query(ctx, `SELECT key FROM ignored_repositories WHERE machine_id = $1`, machineID)
 	if err != nil {

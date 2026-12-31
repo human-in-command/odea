@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// failingQuerier fails every read: a project index whose first read fails must say so.
 type failingQuerier struct{ err error }
 
 func (q failingQuerier) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {

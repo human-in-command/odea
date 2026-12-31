@@ -17,10 +17,6 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// TestUIRepoLoadProjectIndexSharesReqcacheWithPublicNames verifies that
-// UIRepo.LoadProjectIndex and MessagingRepo.ResolvePublicAgentNames share
-// reqcache.WithProjectIndexes, preserve space metadata, return identical
-// resolutions to uncached runs, and load each owner's 4-query index at most once.
 func TestUIRepoLoadProjectIndexSharesReqcacheWithPublicNames(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -97,7 +93,7 @@ func TestUIRepoLoadProjectIndexSharesReqcacheWithPublicNames(t *testing.T) {
 	if !cached.resolved || len(cached.spacesA) != 1 || cached.spacesA[0] != "work" || cached.allA || !cached.allB {
 		t.Fatalf("expected space metadata preserved under reqcache, got %+v", cached)
 	}
-	// 2 ResolvePublicAgentNames seed lookups + 2 owners * 4 project-index queries = 10 max.
+	// Ceiling: 2 seed lookups, then 4 project-index queries per owner.
 	if want := int64(2 + 2*4); cachedQueries > want {
 		t.Fatalf("cached run issued %d queries, want at most %d (uncached: %d)", cachedQueries, want, plainQueries)
 	}
@@ -106,8 +102,6 @@ func TestUIRepoLoadProjectIndexSharesReqcacheWithPublicNames(t *testing.T) {
 	}
 }
 
-// TestForYouBatchedQueriesParityAndCeiling verifies query ceilings and scope parity
-// for ForYouAlerts, ListAgentAvailabilityRefsByTeams, LoadDeckNewsBulk, and For You queries.
 func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -141,7 +135,6 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 	foreign2 := one(`INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, 'f2', 'gemini', 'r2', $2, $2) RETURNING id`, machOther, now)
 	ownerAgent := one(`INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, 'own-agent', 'codex', 'r1', $2, $2) RETURNING id`, machOwner, now)
 
-	// 1. Batched ForYouAlerts: 2 unmerged owner repos + 1 merged owner repo + 1 other-owner repo.
 	repo1 := one(`INSERT INTO repositories (owner_user_id, canonical_key, display_name, current_version, created_at, updated_at) VALUES ($1, 'k/r1', 'Repo One', 2, $2, $2) RETURNING id`, owner, now)
 	repo2 := one(`INSERT INTO repositories (owner_user_id, canonical_key, display_name, current_version, created_at, updated_at) VALUES ($1, 'k/r2', 'Repo Two', 1, $2, $2) RETURNING id`, owner, now)
 	repoMerged := one(`INSERT INTO repositories (owner_user_id, canonical_key, display_name, merged_into_id, current_version, created_at, updated_at) VALUES ($1, 'k/rm', 'Repo Merged', $2, 1, $3, $3) RETURNING id`, owner, repo1, now)
@@ -199,7 +192,6 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 		t.Fatalf("ForYouAlerts issued %d queries, want at most 2", alertCounter.Count())
 	}
 
-	// 2. Batched ListAgentAvailabilityRefsByTeams across 2 teams.
 	team1 := one(`INSERT INTO teams (organization_id, name, created_at) VALUES ($1, 'Team One', $2) RETURNING id`, orgID, now)
 	team2 := one(`INSERT INTO teams (organization_id, name, created_at) VALUES ($1, 'Team Two', $2) RETURNING id`, orgID, now)
 	mustExec(`INSERT INTO team_members (team_id, user_id) VALUES ($1, $3), ($1, $4), ($2, $3), ($2, $4)`, team1, team2, owner, other)
@@ -216,7 +208,6 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 		t.Fatalf("unexpected batched availability refs: %+v", byTeam)
 	}
 
-	// 3. Consolidated LoadDeckNewsBulk (1 query instead of 3).
 	thOwn := one(`INSERT INTO threads (subject, created_by, scope, owner_user_id, state, created_at, last_activity_at) VALUES ('Own Thread', $3, 'personal', $1, 'open', $2, $2) RETURNING id`, owner, now, ownerAgent)
 	thOther := one(`INSERT INTO threads (subject, created_by, scope, owner_user_id, state, created_at, last_activity_at) VALUES ('Other Thread', $3, 'personal', $1, 'open', $2, $2) RETURNING id`, other, now, foreign1)
 	deckID := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, created_at) VALUES ($1, 'Deck 1', 'read', 'human', $2, 'ready', $3) RETURNING id`, thOwn, ownerAgent, now)
@@ -240,7 +231,6 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 		t.Fatalf("unexpected deck news: %+v", got)
 	}
 
-	// 4. Consolidated ListForYouSections (1 query for simple sections + join requests + open permissions).
 	mustExec(`INSERT INTO tool_connections (machine_id, tool, state, reconnect, reason, updated_at) VALUES ($1, 'claude-code', 'disconnected', TRUE, 'auth', $2), ($3, 'gemini', 'disconnected', TRUE, 'other', $2)`, machOwner, now, machOther)
 	mustExec(`INSERT INTO pending_agent_invites (thread_id, team_id, target_agent_id, owner_user_id, requester_handle, reason, state, created_at) VALUES ($1, $2, $3, $4, 'other@box', 'help', 'pending', $5), ($6, $2, $7, $8, 'x@box', 'other', 'pending', $5)`, thOwn, team1, ownerAgent, owner, now, thOther, foreign1, other)
 	mustExec(`INSERT INTO gateway_proposals (thread_id, name, duration_h, include_history, requester_handle, state, action, permissions, created_at) VALUES ($1, 'gw-own', 24, TRUE, 'own@box', 'pending', 'create', 'read_write', $2), ($3, 'gw-other', 24, TRUE, 'other@box', 'pending', 'create', 'read_write', $2)`, thOwn, now, thOther)
@@ -270,7 +260,6 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 		t.Fatalf("unexpected sections or leaked other-user item: %+v", sections)
 	}
 
-	// 5. Consolidated ListForYouSessionCards (1 query instead of 2).
 	mustExec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at) VALUES ($1, $2, 'operator', 'fy-owner@odea', 1, 'requested', $3)`, domain.ActionTypeSessionCompact, sessOwn, now)
 	mustExec(`INSERT INTO session_metrics (session_id, context_used, context_max, measured_at) VALUES ($1, 42000, 100000, $2)`, sessOwn, now)
 
@@ -287,7 +276,6 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 		t.Fatalf("unexpected session cards: %+v", sessionCards)
 	}
 
-	// 6. Consolidated ListForYouOpenThreadCards (1 query instead of 4 when no attachment reply).
 	mustExec(`INSERT INTO thread_participants (thread_id, agent_id, role, joined_at) VALUES ($1, $2, 'member', $3), ($1, $4, 'member', $3)`, thOwn, humanOwner, now, ownerAgent)
 	mustExec(`INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, next_fire_at, set_by_agent, set_at, state) VALUES ($1, 1, 'Check status', $2, $3, $2, $4, $5, 'active')`, thOwn, now.Add(time.Hour), now.Add(2*time.Hour), humanOwner, now)
 	msgOwn := one(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'Agent reply', $5) RETURNING id`, thOwn, owner, ownerAgent, sessOwn, now)
@@ -308,7 +296,6 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 		t.Fatalf("unexpected open thread cards: %+v", threadCards)
 	}
 
-	// 7. Consolidated GetForYouWithoutAlerts (1 query for established user without foreign requests).
 	reqMsg := one(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, options, created_at) VALUES ($1, $2, 'request', $3, $4, 'Approve?', '["Yes","No"]'::jsonb, $5) RETURNING id`, thOwn, owner, ownerAgent, sessOwn, now)
 	mustExec(`INSERT INTO request_statuses (message_id, agent_id) VALUES ($1, $2)`, reqMsg, humanOwner)
 	mustExec(`INSERT INTO enrollments (owner_user_id, device_code_hash, user_code, machine_name, kind, state, requested_at, expires_at, requested_ip, interval_seconds) VALUES ($1, 'hash-1', 'ABC123', 'new-box', 'machine', 'pending', $2, $3, '192.0.2.20', 5)`, owner, now, now.Add(time.Hour))

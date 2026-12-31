@@ -1,9 +1,5 @@
 package postgres
 
-// ContentRepo thread messaging: message appends (plain, reply, system), event data
-// updates, human-agent resolution, thread requests, agent thread sessions, session
-// chains and deck breadcrumbs.
-
 import (
 	"context"
 	"encoding/json"
@@ -186,8 +182,6 @@ func (r *ContentRepo) UpdateMessageEventData(ctx context.Context, messageID int6
 	})
 }
 
-// --- Documents ---
-
 func (r *ContentRepo) ResolveThreadHumanAgentIDs(ctx context.Context, thread domain.ThreadSummary, now time.Time) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -329,9 +323,6 @@ func (r *ContentRepo) ListAgentThreadSessions(ctx context.Context, threadID, age
 
 const doneSessionChainMax = 32
 
-// DoneSessionChain follows completed handoffs from a session to its successors.
-// Each link tells whether the session is still open. A cycle or more than
-// doneSessionChainMax links stops the walk.
 func (r *ContentRepo) DoneSessionChain(ctx context.Context, sessionID int64) ([]domain.SessionChainLink, error) {
 	return doneSessionChain(ctx, QuerierFromContext(ctx, r.pool), sessionID)
 }
@@ -379,7 +370,6 @@ func doneSessionChain(ctx context.Context, q Querier, sessionID int64) ([]domain
 	return out, nil
 }
 
-// InsertDeckBreadcrumb stores a one-line signal for an agent (or one of its sessions).
 func (r *ContentRepo) InsertDeckBreadcrumb(ctx context.Context, toAgent int64, toSession *int64, threadID int64, fromAgent int64, line string, now time.Time) (int64, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	if len(line) > domain.BreadcrumbLineMax {
@@ -408,7 +398,6 @@ func (r *ContentRepo) InsertDeckBreadcrumb(ctx context.Context, toAgent int64, t
 	return id, nil
 }
 
-// GetAgentName returns an agent's display name.
 func (r *ContentRepo) GetAgentName(ctx context.Context, agentID int64) (string, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var name string
@@ -421,8 +410,6 @@ func (r *ContentRepo) GetAgentName(ctx context.Context, agentID int64) (string, 
 	return name, nil
 }
 
-// GetAgentMachineID returns the owning machine ID for an agent so callers can
-// publish real-time wakeups on the machine's EventBus channel.
 func (r *ContentRepo) GetAgentMachineID(ctx context.Context, agentID int64) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var machineID int64
@@ -434,5 +421,3 @@ func (r *ContentRepo) GetAgentMachineID(ctx context.Context, agentID int64) (int
 	}
 	return machineID, nil
 }
-
-// --- Multi-thread document attachments (deck_threads) ---

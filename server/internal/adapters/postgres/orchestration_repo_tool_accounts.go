@@ -90,15 +90,8 @@ type ownerInstallationRow struct {
 	Accounts           []ownerInstAccountRow `json:"accounts"`
 }
 
-// ownerToolAccountColumnsSQL (read through loadOwnerToolAccountDataSQL, and
-// extended by loadOwnerModelSelectionDataSQL) consolidates the owner reads of:
-//   - OrchestrationRepo.ListToolAccountsByOwner (tool_accounts + tool_account_choices)
-//   - OrchestrationRepo.ListQuotasByOwner (quotas)
-//   - OrchestrationRepo.ListInstallationsByOwner (installations + machines m.retired_at IS NULL)
-//   - OrchestrationRepo.hydrateInstallationAccounts / ListInstallationAccountsByInstallationIDs (installation_accounts)
-//
-// Any change to filters, joins, nullability, ordering, or scanned columns in those
-// functions must be applied here in lockstep (and vice versa).
+// Read by the owner loads ListToolAccountsByOwner, ListQuotasByOwner, ListInstallationsByOwner, hydrateInstallationAccounts and ListInstallationAccountsByInstallationIDs.
+// Any change to their filters, joins, nullability, ordering or scanned columns must be applied here in lockstep, and the reverse.
 const ownerToolAccountColumnsSQL = `
 	COALESCE((
 		SELECT json_agg(json_build_object(
@@ -207,9 +200,7 @@ const ownerToolAccountColumnsSQL = `
 const loadOwnerToolAccountDataSQL = `
 SELECT` + ownerToolAccountColumnsSQL
 
-// LoadOwnerToolAccountData loads an owner's tool accounts, quota windows, and
-// active machine installations (including installation accounts and shared
-// subscription models) in one PostgreSQL round-trip.
+// Loads everything in one PostgreSQL round-trip.
 func (r *OrchestrationRepo) LoadOwnerToolAccountData(ctx context.Context, ownerUserID int64) (toolaccountsports.OwnerToolAccountData, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var accountsJSON, quotasJSON, installationsJSON []byte

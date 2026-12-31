@@ -51,7 +51,6 @@ func TestGlobalMCPInventoryChoiceMigration000074(t *testing.T) {
 		t.Fatalf("migrate 000074: %v", err)
 	}
 
-	// Existing rows remain intact.
 	var existingCount int
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM inventory_choices WHERE machine_id = $1
@@ -62,7 +61,6 @@ func TestGlobalMCPInventoryChoiceMigration000074(t *testing.T) {
 		t.Fatalf("existingCount = %d, want 3", existingCount)
 	}
 
-	// 'global_mcp' accepts 'confirmed' and 'excluded'.
 	for _, s := range []struct{ key, state string }{
 		{"host-notify", "confirmed"},
 		{"rogue-mcp", "excluded"},
@@ -75,7 +73,6 @@ func TestGlobalMCPInventoryChoiceMigration000074(t *testing.T) {
 		}
 	}
 
-	// 'global_mcp' must still reject 'detected' (only 'repository' allows 'detected').
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by)
 		VALUES ($1, 'global_mcp', 'pending-mcp', 'detected', $2, 'mcpuser')
@@ -83,7 +80,6 @@ func TestGlobalMCPInventoryChoiceMigration000074(t *testing.T) {
 		t.Fatal("expected CHECK violation for global_mcp with state='detected'")
 	}
 
-	// Unknown kind must still be rejected.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by)
 		VALUES ($1, 'unknown_kind', 'x', 'confirmed', $2, 'mcpuser')
@@ -91,7 +87,6 @@ func TestGlobalMCPInventoryChoiceMigration000074(t *testing.T) {
 		t.Fatal("expected CHECK violation for unknown inventory kind")
 	}
 
-	// Idempotent rerun of 000074 SQL body (single-transaction safe).
 	body, err := fs.ReadFile(migrations.FS, "000074_global_mcp_inventory_choice.sql")
 	if err != nil {
 		t.Fatalf("read 000074: %v", err)

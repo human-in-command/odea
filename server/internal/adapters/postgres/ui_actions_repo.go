@@ -15,7 +15,6 @@ import (
 
 var _ uiports.UIActionsRepository = (*UIRepo)(nil)
 
-// GetUIActionForClose loads the action type and current state for an action owned by ownerUserID.
 func (r *UIRepo) GetUIActionForClose(ctx context.Context, actionID, ownerUserID int64) (uiports.UIActionCloseTarget, error) {
 	var (
 		actionType   string
@@ -41,7 +40,6 @@ func (r *UIRepo) GetUIActionForClose(ctx context.Context, actionID, ownerUserID 
 	}, nil
 }
 
-// MarkPermissionWaitActionSeen records the operator acknowledgment metadata on an open permission_wait action.
 func (r *UIRepo) MarkPermissionWaitActionSeen(ctx context.Context, actionID int64, closedBy string, seenAt time.Time) (bool, error) {
 	var updated bool
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
@@ -80,7 +78,6 @@ func (r *UIRepo) MarkPermissionWaitActionSeen(ctx context.Context, actionID int6
 	return updated, nil
 }
 
-// CloseUIAction transitions a requested or in-progress action to a terminal state.
 func (r *UIRepo) CloseUIAction(ctx context.Context, actionID int64, state domain.ActionState, finishedAt time.Time, closedBy string) (bool, error) {
 	var updated bool
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
@@ -114,7 +111,6 @@ func (r *UIRepo) CloseUIAction(ctx context.Context, actionID int64, state domain
 	return updated, nil
 }
 
-// ListOpenPermissionWaitCards returns the open permission wait cards (seen or not) of ownerUserID's live sessions.
 func permissionWaitCardsSQL(typeParam, ownerParam string) string {
 	return `
 		SELECT x.id AS action_id, s.id AS session_id, COALESCE(x.parameters->>'since', '') AS since_key,
@@ -177,7 +173,6 @@ func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID in
 	return out, rows.Err()
 }
 
-// ListOwnedThreadOpenSessionsForPermissionWaits lists open sessions owned by ownerUserID that participate in threadID.
 func (r *UIRepo) ListOwnedThreadOpenSessionsForPermissionWaits(ctx context.Context, threadID, ownerUserID int64) ([]uiports.PermissionWaitCard, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.id, a.name || '@' || m.name, COALESCE(a.agent_type, ''), COALESCE(a.repo, ''), m.name,

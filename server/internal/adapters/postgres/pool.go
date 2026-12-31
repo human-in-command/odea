@@ -1,7 +1,3 @@
-// Package postgres provides PostgreSQL infrastructure adapters implementing
-// Odea core ports: connection pool management, transactional execution
-// (TxManager), Solo-profile LISTEN/NOTIFY EventBus, Solo-profile UNLOGGED
-// EphemeralStore, and SQL migration helpers.
 package postgres
 
 import (
@@ -14,19 +10,14 @@ import (
 	"odea/server/internal/dbtrace"
 )
 
-// Querier is the common SQL execution surface satisfied by both *pgxpool.Pool
-// and pgx.Tx (as well as sqlc DBTX).
 type Querier interface {
 	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// PoolOption customizes a pgxpool.Config before connecting.
 type PoolOption func(*pgxpool.Config)
 
-// NewPool parses dsn, applies options, connects to PostgreSQL, and verifies
-// connectivity with an initial Ping.
 func NewPool(ctx context.Context, dsn string, opts ...PoolOption) (*pgxpool.Pool, error) {
 	if dsn == "" {
 		return nil, fmt.Errorf("postgres: empty DSN")

@@ -22,7 +22,6 @@ func TestPoolDisablesJITUnlessTheDSNDecides(t *testing.T) {
 		t.Fatalf("pool connection has jit = %q, want off", jit)
 	}
 
-	// A DSN that fixes jit is respected.
 	sep := "?"
 	if strings.Contains(dsn, "?") {
 		sep = "&"

@@ -21,7 +21,6 @@ func TestConductEventsMigration000024(t *testing.T) {
 		t.Fatalf("migrate pre-000024: %v", err)
 	}
 
-	// Populate existing users, machines, agents, sessions before applying 000024.
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	var userID, machineID, agentID, sessionID int64
 	if err := pool.QueryRow(ctx, `
@@ -53,7 +52,6 @@ func TestConductEventsMigration000024(t *testing.T) {
 		t.Fatalf("migrate 000024: %v", err)
 	}
 
-	// Idempotent and single-transaction safe.
 	body, err := fs.ReadFile(migrations.FS, "000024_conduct_events.sql")
 	if err != nil {
 		t.Fatalf("read 000024: %v", err)
@@ -71,9 +69,8 @@ func TestConductEventsMigration000024(t *testing.T) {
 		t.Fatalf("re-run 000024: %v", err)
 	}
 
-	// Verify ConductRepo round-trip, unique partial ref_event_id guard, and retention purge.
 	repo := postgres.NewConductRepo(pool)
-	threadID := int64(9999) // intentionally non-existent to confirm no thread FK
+	threadID := int64(9999) // intentionally non-existent: conduct events carry no thread FK
 	status := 409
 
 	if err := repo.RecordConductEvent(ctx, domain.ConductEventRecord{
@@ -88,7 +85,7 @@ func TestConductEventsMigration000024(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("RecordConductEvent reminded: %v", err)
 	}
-	// Resolve twice: second call must be a no-op (unique partial index on ref_event_id).
+	// A second resolve must be a no-op, guarded by the unique partial index on ref_event_id.
 	for i := 0; i < 2; i++ {
 		if err := repo.ResolveLatestSessionReminder(
 			ctx,
@@ -120,7 +117,6 @@ func TestConductEventsMigration000024(t *testing.T) {
 		t.Fatalf("RecordConductEvent blocked: %v", err)
 	}
 
-	// Also seed an event older than 90 days + old write_refusal to verify PurgeOldRecords.
 	oldTime := now.AddDate(0, 0, -100)
 	if err := repo.RecordConductEvent(ctx, domain.ConductEventRecord{
 		At:          oldTime,
@@ -165,7 +161,6 @@ func TestConductEventsMigration000024(t *testing.T) {
 		t.Fatalf("expected 1 old conduct_event and 1 old write_refusal purged, got %+v", purged)
 	}
 
-	// Verify maxRowsPerTable cap also trims recent conduct_events and write_refusals.
 	for i := 0; i < 2; i++ {
 		if err := repo.RecordWriteRefusal(ctx, domain.WriteRefusalRecord{
 			At:        now.Add(-time.Duration(i+1) * time.Minute),

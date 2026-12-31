@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// TestPresenceExpiryIndexMigration000078 drops the expiry index of a populated
-// presence table, then checks that the rows stay and that the purge removes the
-// expired one and keeps the live one.
 func TestPresenceExpiryIndexMigration000078(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -60,7 +57,6 @@ func TestPresenceExpiryIndexMigration000078(t *testing.T) {
 		t.Fatalf("rows after upgrade = %v, want the seeded pair", got)
 	}
 
-	// Idempotent rerun: forget the applied version so the migrator runs it again.
 	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000078_drop_presence_expiry_index.sql'`); err != nil {
 		t.Fatalf("forget migration 000078: %v", err)
 	}

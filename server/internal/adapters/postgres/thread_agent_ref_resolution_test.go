@@ -9,9 +9,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestResolveThreadAgentIDsByRefsIsThreadScoped checks that legacy handles and
-// bare names resolve only to agents in the thread's own scope (participant,
-// message author or causer), never to a homonym of another thread or owner.
 func TestResolveThreadAgentIDsByRefsIsThreadScoped(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -66,11 +63,11 @@ func TestResolveThreadAgentIDsByRefsIsThreadScoped(t *testing.T) {
 	ownerA := seedUser("ownera")
 	ownerB := seedUser("ownerb")
 
-	inThread := seedAgent(ownerA, "boxa", "worker")       // authors a message in the thread
-	causer := seedAgent(ownerA, "boxa", "causer")         // only causes a system message
-	participant := seedAgent(ownerA, "boxa", "listener")  // only a participant
-	otherOwner := seedAgent(ownerB, "boxb", "worker")     // homonym, other owner, not in thread
-	otherThread := seedAgent(ownerA, "boxa2", "stranger") // only in another thread
+	inThread := seedAgent(ownerA, "boxa", "worker")
+	causer := seedAgent(ownerA, "boxa", "causer")
+	participant := seedAgent(ownerA, "boxa", "listener")
+	otherOwner := seedAgent(ownerB, "boxb", "worker")
+	otherThread := seedAgent(ownerA, "boxa2", "stranger")
 
 	thread := seedThread(ownerA, inThread, "scoped")
 	elsewhere := seedThread(ownerA, otherThread, "elsewhere")
@@ -119,20 +116,16 @@ func TestResolveThreadAgentIDsByRefsIsThreadScoped(t *testing.T) {
 		return true
 	}
 
-	// A bare name shared with another owner's agent resolves only the in-thread one.
 	if got := resolve(nil, []string{"worker"}); !equal(got, []int64{inThread}) {
 		t.Fatalf("bare homonym: got %v, want [%d] (other owner %d must not resolve)", got, inThread, otherOwner)
 	}
-	// Full handles of in-scope agents resolve through author, causer and participant paths.
 	got := resolve([]string{"worker@boxa", "causer@boxa", "listener@boxa"}, nil)
 	if !equal(got, []int64{inThread, causer, participant}) {
 		t.Fatalf("handles: got %v, want [%d %d %d]", got, inThread, causer, participant)
 	}
-	// An agent that only appears in another thread never resolves here.
 	if got := resolve([]string{"stranger@boxa2"}, []string{"stranger"}); len(got) != 0 {
 		t.Fatalf("other-thread agent resolved: %v", got)
 	}
-	// The homonym's handle on the other owner's machine never resolves either.
 	if got := resolve([]string{"worker@boxb"}, nil); len(got) != 0 {
 		t.Fatalf("other-owner homonym resolved: %v", got)
 	}

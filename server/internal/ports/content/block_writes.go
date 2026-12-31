@@ -5,15 +5,13 @@ import (
 	"time"
 )
 
-// BlockPanel is the locked panel a block belongs to.
 type BlockPanel struct {
 	ID         int64
 	Status     *string
 	ChoicesRaw []byte
 }
 
-// BlockPanelRepository persists the verdict and the archive state of the
-// contents of a panel, within a caller transaction.
+// Writes run in the caller's transaction.
 type BlockPanelRepository interface {
 	LockBlockPanel(ctx context.Context, contentID int64) (BlockPanel, error)
 	ReopenBlockPanel(ctx context.Context, panelID int64, status *string, agentID int64, sessionID *int64, now time.Time) error
@@ -21,7 +19,6 @@ type BlockPanelRepository interface {
 	RestorePanelContents(ctx context.Context, panelID, agentID int64, sessionID *int64, archivedAt, now time.Time) error
 }
 
-// BlockArchiveState is the locked state of the block an archive or a restore acts on.
 type BlockArchiveState struct {
 	Version       int
 	Position      int
@@ -35,7 +32,6 @@ type BlockArchiveState struct {
 	Status        *string
 }
 
-// BlockArchiveRepository persists the archive and the restore of a block.
 type BlockArchiveRepository interface {
 	LockArchivedBlockDeck(ctx context.Context, threadID, blockID int64) (LockedBlockDeck, error)
 	LoadBlockArchiveState(ctx context.Context, blockID int64) (BlockArchiveState, error)
@@ -43,7 +39,6 @@ type BlockArchiveRepository interface {
 	InsertBlockArchiveVersion(ctx context.Context, blockID int64, version, round int, operation string, st BlockArchiveState, archive bool, agentID int64, sessionID *int64, now time.Time) error
 }
 
-// ProposalAcceptTarget is what accepting a proposal reads under lock.
 type ProposalAcceptTarget struct {
 	DeckID       int64
 	BlockID      int64
@@ -65,7 +60,6 @@ type ProposalAcceptTarget struct {
 	DeckArchived *time.Time
 }
 
-// AcceptedBlockWrite is the block row once the proposal is applied.
 type AcceptedBlockWrite struct {
 	BlockID      int64
 	Version      int
@@ -79,7 +73,6 @@ type AcceptedBlockWrite struct {
 	At           time.Time
 }
 
-// ProposalAcceptRepository persists the acceptance of a proposal.
 type ProposalAcceptRepository interface {
 	LockProposalDeck(ctx context.Context, threadID, proposalID int64) (LockedBlockDeck, error)
 	LoadProposalAcceptTarget(ctx context.Context, proposalID int64) (ProposalAcceptTarget, error)
@@ -88,7 +81,6 @@ type ProposalAcceptRepository interface {
 	MarkProposalAccepted(ctx context.Context, proposalID int64, w AcceptedBlockWrite) error
 }
 
-// BlockEditRow is the locked block and the deck around it.
 type BlockEditRow struct {
 	DeckState     string
 	DeckRound     int
@@ -112,7 +104,6 @@ type BlockEditRow struct {
 	Recommended   *int
 }
 
-// BlockEditUpdate is what a block edit writes to the block.
 type BlockEditUpdate struct {
 	BlockID      int64
 	Content      *string
@@ -127,15 +118,12 @@ type BlockEditUpdate struct {
 	Recommended  *int
 }
 
-// BlockEditReadRepository locks and reads the block state required before
-// applying a block edit.
 type BlockEditReadRepository interface {
 	LockBlockDeckForEdit(ctx context.Context, threadID, blockID int64) (LockedBlockDeck, error)
 	LoadBlockEditRow(ctx context.Context, blockID int64) (BlockEditRow, error)
 	BlockAttachmentVisible(ctx context.Context, attachmentID, threadID int64) (bool, error)
 }
 
-// BlockEditWriteRepository persists the mutations of a block edit.
 type BlockEditWriteRepository interface {
 	UpdateBlockEdit(ctx context.Context, u BlockEditUpdate) error
 	InsertBlockEditVersion(ctx context.Context, u BlockEditUpdate, round, position int, archived bool) error

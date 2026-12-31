@@ -14,11 +14,6 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// TestUsageWindowBundleMatchesLegacyAndBoundsQueries verifies that the
-// consolidated LoadUsageWindowBundle query returns the exact same sessions,
-// samples, and cache minutes as the three separate legacy queries while
-// bounding PostgreSQL round-trips to a single query and preserving NULL
-// spawn_action_id rows.
 func TestUsageWindowBundleMatchesLegacyAndBoundsQueries(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -52,7 +47,6 @@ func TestUsageWindowBundleMatchesLegacyAndBoundsQueries(t *testing.T) {
 		t.Fatalf("link spawn_action_id: %v", err)
 	}
 
-	// Legacy session with spawn_action_id IS NULL and only target_session_id action.
 	sessNull := one(`
 		INSERT INTO sessions (agent_id, code, adapter, wake_mode, tool_account_id, model, started_at, last_seen_at)
 		VALUES ($1, 'ub002', 'claude-code', 'push', $2, 'claude-sonnet-5-5', $3, $3) RETURNING id
@@ -62,7 +56,6 @@ func TestUsageWindowBundleMatchesLegacyAndBoundsQueries(t *testing.T) {
 		VALUES ('odea/host.session.spawn', $1, 'operator', 'legacy@ub-box', 1, 'done', '{"level":"basic"}'::jsonb, $2) RETURNING id
 	`, sessNull, since.Add(-2*time.Hour))
 
-	// Cold-reload lookback minute before since + in-window minutes.
 	for _, m := range []struct {
 		sid int64
 		at  time.Time
@@ -124,7 +117,6 @@ func TestUsageWindowBundleMatchesLegacyAndBoundsQueries(t *testing.T) {
 		t.Fatalf("cache minutes differ\n bundle: %+v\n legacy: %+v", bundle.CacheMinutes, legacyCache)
 	}
 
-	// Verify ListSessionSpawnActions finds the NULL fallback session without scanning JSONB.
 	fbCtx, fbCounter := dbtrace.WithCounter(ctx)
 	fbRows, err := repo.ListSessionSpawnActions(fbCtx, []int64{sessNull})
 	if err != nil {
@@ -134,7 +126,6 @@ func TestUsageWindowBundleMatchesLegacyAndBoundsQueries(t *testing.T) {
 		t.Fatalf("unexpected fallback spawn rows (%d queries): %+v", fbCounter.Count(), fbRows)
 	}
 
-	// Verify LoadOwnerUsageAccountsAndSummary matches the two legacy queries in one query.
 	legSubCtx, legSubCounter := dbtrace.WithCounter(ctx)
 	legAccs, err := repo.ListOwnerUsageAccounts(legSubCtx, userID, now)
 	if err != nil {
@@ -161,10 +152,6 @@ func TestUsageWindowBundleMatchesLegacyAndBoundsQueries(t *testing.T) {
 	}
 }
 
-// TestUISessionsAndCreditStateBoundsQueriesAndKeepsNullSpawn checks that the
-// batched UI sessions queries and consolidated credit/suspension query preserve
-// NULL spawn_action_id rows, match GetDeliverySessionStates, and stay within a
-// strict dbtrace query ceiling.
 func TestUISessionsAndCreditStateBoundsQueriesAndKeepsNullSpawn(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -202,7 +189,6 @@ func TestUISessionsAndCreditStateBoundsQueriesAndKeepsNullSpawn(t *testing.T) {
 	sessRepo := postgres.NewSessionRepo(pool)
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 
-	// Measure the consolidated UI sessions repository reads.
 	c, counter := dbtrace.WithCounter(ctx)
 	rows, err := sessRepo.ListUISessions(c, userID)
 	if err != nil {

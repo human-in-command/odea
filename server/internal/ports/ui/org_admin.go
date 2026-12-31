@@ -7,15 +7,11 @@ import (
 )
 
 var (
-	// ErrOrgNameTaken is returned when creating or renaming an organization to an already used name.
-	ErrOrgNameTaken = errors.New("organization name already taken")
-	// ErrTeamNameTaken is returned when creating a team with a name already used in the organization.
+	ErrOrgNameTaken  = errors.New("organization name already taken")
 	ErrTeamNameTaken = errors.New("team name already taken")
-	// ErrTeamNotEmpty is returned when deleting a team that still owns threads.
-	ErrTeamNotEmpty = errors.New("team not empty")
+	ErrTeamNotEmpty  = errors.New("team not empty")
 )
 
-// UIOrgRights holds a user's role and visibility state for an organization.
 type UIOrgRights struct {
 	PlatformAdmin bool
 	Role          string
@@ -24,7 +20,6 @@ type UIOrgRights struct {
 	OrgState      string
 }
 
-// CreateOrganizationTxParams carries inputs for creating an organization and its default team.
 type CreateOrganizationTxParams struct {
 	ActorUserID     int64
 	Name            string
@@ -32,13 +27,11 @@ type CreateOrganizationTxParams struct {
 	Now             time.Time
 }
 
-// CreateOrganizationTxResult returns the created organization and default team IDs.
 type CreateOrganizationTxResult struct {
 	OrgID         int64
 	DefaultTeamID int64
 }
 
-// RenameOrganizationTxParams carries inputs for renaming an organization.
 type RenameOrganizationTxParams struct {
 	ActorUserID int64
 	OrgID       int64
@@ -47,7 +40,6 @@ type RenameOrganizationTxParams struct {
 	Now         time.Time
 }
 
-// CreateInvitationTxParams carries inputs for inserting an organization invitation.
 type CreateInvitationTxParams struct {
 	ActorUserID int64
 	OrgID       int64
@@ -60,14 +52,12 @@ type CreateInvitationTxParams struct {
 	ExpiresAt   time.Time
 }
 
-// RevokeInvitationRow holds the invitation fields checked before revoking.
 type RevokeInvitationRow struct {
 	ExpiresAt time.Time
 	UsedAt    *time.Time
 	RevokedAt *time.Time
 }
 
-// CreateTeamTxParams carries inputs for creating a team in an organization.
 type CreateTeamTxParams struct {
 	ActorUserID int64
 	OrgID       int64
@@ -75,20 +65,17 @@ type CreateTeamTxParams struct {
 	Now         time.Time
 }
 
-// UITeamSummary holds the minimal team fields needed before deletion.
 type UITeamSummary struct {
 	ID             int64
 	OrganizationID int64
 	Name           string
 }
 
-// DeleteTeamTxResult reports the outcome of a team deletion transaction.
 type DeleteTeamTxResult struct {
 	NotFound    bool
 	ThreadCount int64
 }
 
-// UIOrgAdminRepository provides persistence for UI organization rights, creation, and renaming.
 type UIOrgAdminRepository interface {
 	GetOrgRights(ctx context.Context, userID, orgID int64) (UIOrgRights, error)
 	IsUserPlatformAdmin(ctx context.Context, userID int64) (bool, error)
@@ -96,14 +83,12 @@ type UIOrgAdminRepository interface {
 	RenameOrganizationTx(ctx context.Context, p RenameOrganizationTxParams) error
 }
 
-// UIOrgInvitationsAdminRepository provides persistence for UI organization invitation administration.
 type UIOrgInvitationsAdminRepository interface {
 	TeamBelongsToOrg(ctx context.Context, teamID, orgID int64) (bool, error)
 	CreateInvitationTx(ctx context.Context, p CreateInvitationTxParams) (int64, error)
 	RevokeInvitationTx(ctx context.Context, orgID, invID, actorUserID int64, now time.Time, checkAllowed func(RevokeInvitationRow) error) error
 }
 
-// UIOrgTeamsAdminRepository provides persistence for UI team creation, lookup, and deletion.
 type UIOrgTeamsAdminRepository interface {
 	CreateTeamTx(ctx context.Context, p CreateTeamTxParams) (int64, error)
 	GetTeamSummary(ctx context.Context, teamID int64) (UITeamSummary, error)

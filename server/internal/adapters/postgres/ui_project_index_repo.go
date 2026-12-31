@@ -10,8 +10,6 @@ import (
 
 var _ uiports.UIProjectIndexRepository = (*UIRepo)(nil)
 
-// sessionProjectColumnsSQL / sessionProjectJoinsSQL select, for a session `s`, the project
-// fields of a session and the owner of its machine.
 const sessionProjectColumnsSQL = `
 	s.repository_id, COALESCE(s.repo_remote, ''), COALESCE(s.repo_root, ''), COALESCE(s.cwd, ''),
 	COALESCE(spa.repo, ''), spa.machine_id, spm.owner_user_id`
@@ -44,8 +42,7 @@ func (r *UIRepo) ListSessionProjectRows(ctx context.Context, sessionIDs []int64)
 	return out, nil
 }
 
-// LoadProjectIndex loads the user's project index. A failed read returns its error with an
-// empty index, never a partial one.
+// A failed read returns its error with an empty index, never a partial one.
 func (r *UIRepo) LoadProjectIndex(ctx context.Context, userID int64) (*domain.ProjectIndex, error) {
 	if userID <= 0 {
 		return domain.NewProjectIndex(nil, nil, nil, nil), nil

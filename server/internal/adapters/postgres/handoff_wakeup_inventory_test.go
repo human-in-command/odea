@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestHandoffWakeupInventoryExemptsAloneWarningPG17 verifies on real
-// PostgreSQL that BuildSessionThreadInventory populates active wake-ups on an
-// alone thread and BuildSuccessorInstruction exempts it from the alone warning.
 func TestHandoffWakeupInventoryExemptsAloneWarningPG17(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()

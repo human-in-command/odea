@@ -9,7 +9,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSchemaHygieneMigration000115 verifies migration 000115 (#2917).
 func TestSchemaHygieneMigration000115(t *testing.T) {
 	t.Run("clean_upgrade_and_idempotency", func(t *testing.T) {
 		pool, _ := startTestPostgres(t)

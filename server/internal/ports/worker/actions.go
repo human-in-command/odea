@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// OrphanAction holds an open action evaluated for orphan expiration.
 type OrphanAction struct {
 	ID                   int64
 	Type                 string
@@ -21,7 +20,6 @@ type OrphanAction struct {
 	RequestedAt          time.Time
 }
 
-// ActionRepository creates worker-initiated host actions and expires orphan actions.
 type ActionRepository interface {
 	CreateWorkerAction(ctx context.Context, a domain.Action) (domain.Action, error)
 	FindSpawnActionForSession(ctx context.Context, sessionID, machineID int64, sessionKey string) (domain.Action, error)

@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestFactorAlertCodeChangedMigration000089 upgrades a populated database so a
-// code change can be alerted: stored alerts are kept, "changed" is accepted,
-// any other action stays refused, and a second run is harmless.
 func TestFactorAlertCodeChangedMigration000089(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

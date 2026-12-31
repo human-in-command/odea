@@ -11,21 +11,9 @@ import (
 
 var _ workerports.StuckSessionRepository = (*WorkerRepo)(nil)
 
-// ListMessageNotReceivedCandidates returns, for each open and online session
-// participating in an open thread, the first message its thread receipts
-// have not reached (thread_receipts.received_upto behind it). The lag is
-// read from receipts only: a session that received the messages but stayed
-// silent is normal and never appears here (#1039). Reachability is the
-// session's own heartbeat (sessions.last_seen_at). Sessions that have written
-// or reacted in the thread after the lagging message are excluded, so a live
-// session reading messages without advancing its receipt is not falsely alerted.
-// Sessions whose delivery is held (HeldAt, Suspended, or CreditPaused) are also
-// excluded, per the same rule used by FetchUndeliveredItems. The lag never
-// starts before the session itself: a successor launched by a handoff is not
-// late on a message written before it existed. A message written by the
-// session's handoff chain (the sessions it replaced through handoffs, walked
-// back at most domain.RelayLineageMaxDepth links) counts as the session's own
-// and never lags (#2187).
+// Reads lag from receipts only: a silent session that received the messages is normal (#1039).
+// Excludes sessions that wrote or reacted after the lagging message, so a live session reading without advancing its receipt is not falsely alerted.
+// A successor is not late on messages written before it existed; messages of its handoff chain never lag (#2187).
 func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now time.Time, maxOnlineAge time.Duration) ([]workerports.MessageNotReceivedCandidate, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -107,8 +95,7 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 		return nil, fmt.Errorf("iterate message not received candidates: %w", err)
 	}
 
-	// Load delivery states for all candidates to exclude held sessions (same rule
-	// as FetchUndeliveredItems: HeldAt, Suspended, or CreditPaused).
+	// Same held rule as FetchUndeliveredItems (HeldAt, Suspended, CreditPaused).
 	if len(sessionIDs) > 0 {
 		orch := NewOrchestrationRepo(r.pool)
 		deliveryStates, err := orch.GetDeliverySessionStates(ctx, sessionIDs)
@@ -119,7 +106,7 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 		for _, c := range out {
 			st, ok := deliveryStates[c.SessionID]
 			if ok && st.DeliveryHeld() {
-				continue // skip sessions whose delivery is held
+				continue
 			}
 			filtered = append(filtered, c)
 		}
@@ -129,10 +116,7 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 	return out, nil
 }
 
-// PostMessageNotReceivedAlertLine inserts the factual system line warning a thread
-// that one of its sessions has not received a message while appearing online.
-// It returns the inserted message id, or 0 when the thread no longer shows the
-// line (closed thread, filtered team line).
+// Returns 0 when the thread no longer shows the line (closed thread, filtered team line).
 func (r *WorkerRepo) PostMessageNotReceivedAlertLine(ctx context.Context, threadID, sessionID int64, body string, now time.Time) (int64, error) {
 	msgID, shown, err := insertSystemMessage(ctx, QuerierFromContext(ctx, r.pool), threadID, body, "", nil, nil, &sessionID, now, r.crypto)
 	if err != nil {

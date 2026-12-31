@@ -1,8 +1,5 @@
 package postgres
 
-// Session lifecycle: pending invitation acceptance and session close
-// with ended-session thread cleanup.
-
 import (
 	"context"
 	"errors"
@@ -212,8 +209,6 @@ func (r *SessionRepo) cleanupEndedSessionThreads(ctx context.Context, sessionID 
 	return nil
 }
 
-// cleanupEndedSessionThread removes the ended session from one thread,
-// transferring creator/mandate coverage and notifying remaining peers.
 func cleanupEndedSessionThread(ctx context.Context, q Querier, th endedSessionThreadRow, sess domain.SessionDetail, sessLabel string, sessionID int64, endReason apiv3.SessionEndReason, now time.Time, enc contentCrypto) error {
 	remaining, err := listRemainingThreadParticipants(ctx, q, th.id, sessionID)
 	if err != nil {
@@ -250,7 +245,6 @@ func cleanupEndedSessionThread(ctx context.Context, q Querier, th endedSessionTh
 	return notifySoleRemainingParticipant(ctx, q, enc, th, remaining, now)
 }
 
-// endedSessionThreadRow is a thread an ended session participated in.
 type endedSessionThreadRow struct {
 	id             int64
 	subject        string
@@ -263,8 +257,6 @@ type endedSessionThreadRow struct {
 	mandateSession *int64
 }
 
-// endedSessionParticipantRow is a thread participant other than the ended
-// session itself.
 type endedSessionParticipantRow struct {
 	id             int64
 	agentID        int64
@@ -277,7 +269,6 @@ type endedSessionParticipantRow struct {
 	sessionEndedAt *time.Time
 }
 
-// hasHibernatedHandoff reports whether the session has a hibernated handoff.
 func hasHibernatedHandoff(ctx context.Context, q Querier, sessionID int64) (bool, error) {
 	var hibernated bool
 	if err := q.QueryRow(ctx, `
@@ -291,7 +282,6 @@ func hasHibernatedHandoff(ctx context.Context, q Querier, sessionID int64) (bool
 	return hibernated, nil
 }
 
-// endedSessionLabel labels an ended session by handle and role (or code).
 func endedSessionLabel(sess domain.SessionDetail) string {
 	if strings.TrimSpace(sess.Role) != "" {
 		return sess.Handle() + "#" + strings.TrimSpace(sess.Role)
@@ -299,8 +289,6 @@ func endedSessionLabel(sess domain.SessionDetail) string {
 	return sess.Handle() + "#" + sess.Code
 }
 
-// listEndedSessionThreads lists the non-archived threads the ended session
-// participated in, locked for update.
 func listEndedSessionThreads(ctx context.Context, q Querier, crypto contentCrypto, sessionID int64) ([]endedSessionThreadRow, error) {
 	tRows, err := q.Query(ctx, `
 		SELECT t.id, t.subject, t.content_key_id, t.state, t.owner_user_id, t.team_id,
@@ -343,8 +331,6 @@ func listEndedSessionThreads(ctx context.Context, q Querier, crypto contentCrypt
 	return threads, nil
 }
 
-// listRemainingThreadParticipants lists a thread's participants except the
-// ended session, in join order.
 func listRemainingThreadParticipants(ctx context.Context, q Querier, threadID, endedSessionID int64) ([]endedSessionParticipantRow, error) {
 	pRows, err := q.Query(ctx, `
 		SELECT tp.id, tp.agent_id, tp.session_id,
@@ -383,8 +369,6 @@ func listRemainingThreadParticipants(ctx context.Context, q Querier, threadID, e
 	return remaining, nil
 }
 
-// transferEndedSessionCreator passes the creator role to the earliest
-// remaining participant and returns its label for the removal message.
 func transferEndedSessionCreator(ctx context.Context, q Querier, th endedSessionThreadRow, remaining []endedSessionParticipantRow) (string, error) {
 	succ := remaining[0]
 	if _, err := q.Exec(ctx, `
@@ -404,7 +388,6 @@ func transferEndedSessionCreator(ctx context.Context, q Querier, th endedSession
 	return endedSessionSuccessorLabel(succ), nil
 }
 
-// endedSessionSuccessorLabel labels the participant inheriting the creator role.
 func endedSessionSuccessorLabel(succ endedSessionParticipantRow) string {
 	if domain.IsHumanAgentType(succ.agentType) {
 		return domain.FormatHumanHandle(succ.agentName)
@@ -418,7 +401,6 @@ func endedSessionSuccessorLabel(succ endedSessionParticipantRow) string {
 	return label
 }
 
-// liftEndedSessionMandate floats a mandate held by the ended session.
 func liftEndedSessionMandate(ctx context.Context, q Querier, threadID int64) error {
 	if _, err := q.Exec(ctx, `
 		UPDATE threads
@@ -433,7 +415,6 @@ func liftEndedSessionMandate(ctx context.Context, q Querier, threadID int64) err
 	return nil
 }
 
-// removeEndedSessionParticipant deletes the ended session's participant row.
 func removeEndedSessionParticipant(ctx context.Context, q Querier, threadID, sessionID int64) error {
 	if _, err := q.Exec(ctx, `
 		DELETE FROM thread_participants
@@ -444,9 +425,7 @@ func removeEndedSessionParticipant(ctx context.Context, q Querier, threadID, ses
 	return nil
 }
 
-// formatSessionRemovedMessage builds the stored system message line and event
-// payload for an ended session leaving an open thread. The text carries no
-// parenthesised code; the screen translates event_data.end_reason.
+// The text carries no parenthesised code: the screen translates event_data.end_reason.
 func formatSessionRemovedMessage(sessLabel string, endReason apiv3.SessionEndReason, successorLabel string, coversMandate bool) (string, domain.RemovedEvent) {
 	line := fmt.Sprintf("%s left the thread: session ended", sessLabel)
 	if successorLabel != "" {
@@ -465,8 +444,6 @@ func formatSessionRemovedMessage(sessLabel string, endReason apiv3.SessionEndRea
 	}
 }
 
-// emitSessionRemovedMessage posts the system removal message on an open
-// thread and refreshes its last-activity pointers.
 func emitSessionRemovedMessage(ctx context.Context, q Querier, th endedSessionThreadRow, sessLabel string, endReason apiv3.SessionEndReason, successorLabel string, coversMandate bool, now time.Time, enc contentCrypto) error {
 	line, removed := formatSessionRemovedMessage(sessLabel, endReason, successorLabel, coversMandate)
 	event, evRaw, err := domain.EncodeEventFields(removed)
@@ -499,8 +476,6 @@ func emitSessionRemovedMessage(ctx context.Context, q Querier, th endedSessionTh
 	return nil
 }
 
-// notifySoleRemainingParticipant drops a signal breadcrumb for the sole
-// remaining participant when the ended session was its last peer.
 func notifySoleRemainingParticipant(ctx context.Context, querier Querier, crypto contentCrypto, th endedSessionThreadRow, remaining []endedSessionParticipantRow, now time.Time) error {
 	soleParts := make([]domain.SoleThreadParticipant, 0, len(remaining))
 	for _, rem := range remaining {

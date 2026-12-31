@@ -15,7 +15,6 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-// AuthRepo implements the auth domain port interfaces backed by PostgreSQL.
 type AuthRepo struct {
 	pool   *pgxpool.Pool
 	crypto contentCrypto
@@ -31,7 +30,6 @@ var (
 	_ messagingports.UserLookup  = (*AuthRepo)(nil)
 )
 
-// NewAuthRepo creates an AuthRepo bound to pool.
 func NewAuthRepo(pool *pgxpool.Pool) *AuthRepo {
 	return &AuthRepo{pool: pool}
 }

@@ -7,14 +7,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// memoryTSQuerySQL writes terms as one SQL text search query of the
-// agora_search configuration, every term required, and returns the arguments
-// of its placeholders, numbered from firstArg on. Without a term it returns an
-// empty expression: the caller then matches everything.
-//
-// A term is found by its words or by its literal. Words hold only letters,
-// digits and marks, and are quoted; a literal goes through phraseto_tsquery,
-// which reads its text as data: neither can carry an operator.
+// Typed text never becomes an operator: words are letters, digits and marks, quoted; literals go through phraseto_tsquery, which reads them as data.
+// Without a term the expression is empty, and the caller must then match everything.
 func memoryTSQuerySQL(terms []domain.MemorySearchTerm, firstArg int) (expr string, args []any) {
 	parts := make([]string, 0, len(terms))
 	placeholder := func(value string) string {
@@ -37,8 +31,6 @@ func memoryTSQuerySQL(terms []domain.MemorySearchTerm, firstArg int) (expr strin
 	return "(" + strings.Join(parts, " && ") + ")", args
 }
 
-// memoryTermWords writes the words of a term as to_tsquery reads them: quoted,
-// in order, the last one as a prefix when the term says so.
 func memoryTermWords(t domain.MemorySearchTerm) string {
 	quoted := make([]string, 0, len(t.Words))
 	for _, w := range t.Words {

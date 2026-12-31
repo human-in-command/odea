@@ -26,7 +26,6 @@ func (r *MessagingRepo) RemoveParticipant(ctx context.Context, threadID, agentID
 			WHERE thread_id = $1 AND agent_id = $2 AND session_id = $3
 		`, threadID, agentID, *sessionID)
 		if err == nil && tag.RowsAffected() == 0 {
-			// Fall back to removing the agent-level participation row if the session joined via it.
 			tag, err = q.Exec(ctx, `
 				DELETE FROM thread_participants
 				WHERE thread_id = $1 AND agent_id = $2 AND session_id IS NULL
@@ -230,8 +229,7 @@ func settleUnblockedEachQuestion(ctx context.Context, querier Querier, messageID
 	return enc.markMessageAnswered(ctx, querier, messageID, optsJSON, textPtr, last.AgentID, now)
 }
 
-// settleEachQuestionNobodyOwes ends an each-person question that waits for no
-// one: with the answers received, or withdrawn (true) when there are none.
+// Settles with the answers received, or withdraws the question (returns true) when there are none.
 func settleEachQuestionNobodyOwes(ctx context.Context, querier Querier, messageID int64, state *apiv3.QuestionAnswerState, byAgentID int64, reason string, now time.Time, enc contentCrypto) (bool, error) {
 	if len(state.Answers) > 0 {
 		return false, settleUnblockedEachQuestion(ctx, querier, messageID, state.Answers[len(state.Answers)-1], now, enc)
@@ -330,7 +328,6 @@ func (r *MessagingRepo) TakeAnnouncement(ctx context.Context, messageID, agentID
 	return out, nil
 }
 
-// SetAnnouncementTakeLiaisonThread stores the 1-1 thread opened for a take.
 func (r *MessagingRepo) SetAnnouncementTakeLiaisonThread(ctx context.Context, takeID, threadID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `UPDATE announcement_takes SET liaison_thread_id = $2 WHERE id = $1`, takeID, threadID); err != nil {

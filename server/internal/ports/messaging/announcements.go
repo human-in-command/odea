@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// AnnouncementRepository manages team announcements, claims, and liaison audience lookups.
 type AnnouncementRepository interface {
 	CreateAnnouncement(ctx context.Context, messageID, teamID int64, now time.Time) error
 	GetAnnouncementTeamID(ctx context.Context, messageID int64) (int64, error)

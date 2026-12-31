@@ -11,9 +11,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// TestQuestionRemindersMigration000060 upgrades a populated database from
-// pre-000060, re-runs 000060 for idempotency, and verifies the reminder table:
-// one row per (card, person), upsert-able, removed with its message.
 func TestQuestionRemindersMigration000060(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

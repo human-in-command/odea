@@ -11,7 +11,6 @@ import (
 
 var _ uiports.UIForgeAliasesRepository = (*UIRepo)(nil)
 
-// ListUIForgeAliases returns forge host aliases owned by ownerUserID ordered by alias host.
 func (r *UIRepo) ListUIForgeAliases(ctx context.Context, ownerUserID int64) ([]domain.ForgeAliasRow, error) {
 	items := make([]domain.ForgeAliasRow, 0)
 	rows, err := r.q(ctx).Query(ctx, `
@@ -37,7 +36,6 @@ func (r *UIRepo) ListUIForgeAliases(ctx context.Context, ownerUserID int64) ([]d
 	return items, nil
 }
 
-// UpsertUIForgeAlias creates or updates a forge host alias owned by ownerUserID.
 func (r *UIRepo) UpsertUIForgeAlias(ctx context.Context, ownerUserID int64, aliasHost, canonicalHost, createdBy string) (int64, time.Time, error) {
 	var (
 		id        int64
@@ -56,7 +54,6 @@ func (r *UIRepo) UpsertUIForgeAlias(ctx context.Context, ownerUserID int64, alia
 	return id, createdAt, nil
 }
 
-// DeleteUIForgeAlias removes a forge host alias owned by ownerUserID and reports whether a row was deleted.
 func (r *UIRepo) DeleteUIForgeAlias(ctx context.Context, aliasID, ownerUserID int64) (bool, error) {
 	tag, err := r.q(ctx).Exec(ctx, `DELETE FROM forge_aliases WHERE id = $1 AND owner_user_id = $2`, aliasID, ownerUserID)
 	if err != nil {

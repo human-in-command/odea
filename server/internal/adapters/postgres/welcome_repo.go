@@ -444,7 +444,6 @@ func (r *SessionRepo) GetOwnerHuman(ctx context.Context, ownerUserID int64) (dom
 		return domain.WelcomeAskHuman{}, fmt.Errorf("owner human agent for user %d: %w", ownerUserID, err)
 	}
 
-	// Fallback to the owner's user row if no human agent row exists yet.
 	var login string
 	err = q.QueryRow(ctx, `SELECT login, display_name FROM users WHERE id = $1`, ownerUserID).Scan(&login, &displayName)
 	if err != nil {

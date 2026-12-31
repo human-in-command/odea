@@ -61,7 +61,7 @@ func TestMemoryDecisionsRepo(t *testing.T) {
 	}
 	answered := now.Add(time.Hour)
 	answeredID := card(&answered, nil)
-	card(nil, &answered) // closed without an answer
+	card(nil, &answered)
 	for i := range 60 {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO decisions (thread_id, kind, text, created_at) VALUES ($1, 'decision', 'line', $2)`,

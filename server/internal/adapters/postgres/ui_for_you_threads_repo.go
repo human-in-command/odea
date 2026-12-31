@@ -13,7 +13,6 @@ import (
 
 var _ uiports.UIForYouThreadsRepository = (*UIRepo)(nil)
 
-// ListForYouSessionCards loads open compactions and active context-measured sessions in one query.
 func (r *UIRepo) ListForYouSessionCards(ctx context.Context, userID int64) (uiports.UIForYouSessionCardsData, error) {
 	var out uiports.UIForYouSessionCardsData
 	rows, err := r.q(ctx).Query(ctx, forYouSessionCardsQuery(), userID, domain.ActionTypeSessionCompact)
@@ -99,7 +98,6 @@ func (r *UIRepo) appendForYouSessionCardRow(rows pgx.Rows, out *uiports.UIForYou
 	return nil
 }
 
-// ListForYouOpenThreadCards loads open threads, wakeups, last visible messages, and excerpts in one query.
 func (r *UIRepo) ListForYouOpenThreadCards(ctx context.Context, userID int64) (uiports.UIForYouOpenThreadCardsData, error) {
 	out := uiports.UIForYouOpenThreadCardsData{
 		NextWakeups: make(map[int64]uiports.UIForYouNextWakeupRow),
@@ -209,7 +207,6 @@ func (r *UIRepo) appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIFor
 	return nil
 }
 
-// setExcerptReplyFiles sets the file each excerpted attachment reply answers.
 func (r *UIRepo) setExcerptReplyFiles(ctx context.Context, list []uiports.UIForYouExcerptRow, ids []int64) error {
 	files, err := NewMessagingRepo(r.pool).ListSeenReplyFiles(ctx, ids, 0, 0)
 	if err != nil {

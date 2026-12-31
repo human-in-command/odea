@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSessionNewsMigration000030 upgrades a populated database: a session already
-// open starts at 0, ClaimAgentNews then moves it forward once and never back,
-// and the migration can run twice without resetting it.
 func TestSessionNewsMigration000030(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
