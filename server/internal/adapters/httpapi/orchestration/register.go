@@ -33,7 +33,7 @@ type Deps struct {
 	Reads         *httpx.ReadModel
 
 	VerifyThreadLaunchAccess       func(ctx context.Context, actor domain.Actor, threadID int64) error
-	RecordRepoApprovalRefusal      func(ctx context.Context, actor domain.Actor, machine, tool, repo, cwd string, err error)
+	RecordRepoApprovalRefusal      func(ctx context.Context, actor domain.Actor, machine, tool, cwd string, err error)
 	IsNewcomerGuideActive          func(ctx context.Context, actor domain.Actor) bool
 	LoadSessionSpaces              func(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart)
 	PublishSessionTeamUIEventAsync func(ctx context.Context, sessionIDs []int64, live domain.LiveEvent)

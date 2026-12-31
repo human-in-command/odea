@@ -41,12 +41,6 @@ func (r *proposalHTTPStubRepo) GetRepositoryInventoryChoiceState(context.Context
 func (r *proposalHTTPStubRepo) ListIgnoredRepoKeysForMachine(context.Context, int64) ([]string, error) {
 	return nil, nil
 }
-func (r *proposalHTTPStubRepo) FindInstallationForRepoApproval(context.Context, int64, string) (machinesports.MachineInstallationCapsRow, error) {
-	return machinesports.MachineInstallationCapsRow{}, domain.ErrNotFound
-}
-func (r *proposalHTTPStubRepo) UpdateInstallationCapabilities(context.Context, int64, []byte) error {
-	return nil
-}
 func (r *proposalHTTPStubRepo) LoadRepoInventory(context.Context, int64) (machinesports.RepoInventorySnapshot, error) {
 	return machinesports.RepoInventorySnapshot{}, nil
 }

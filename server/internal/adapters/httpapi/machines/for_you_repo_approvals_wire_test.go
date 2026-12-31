@@ -142,14 +142,13 @@ func TestExtractRepoRefusalInputReadsDetails(t *testing.T) {
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	ref := &domain.Refusal{
 		Details: map[string]any{
-			"machine":    " box-override ",
-			"tool":       " codex ",
-			"key":        " /srv/key ",
-			"repository": " repo-name ",
+			"machine": " box-override ",
+			"tool":    " codex ",
+			"key":     " /srv/key ",
 		},
 	}
-	in := extractRepoRefusalInput(domain.Actor{UserID: 3, MachineID: 9}, "m", "t", "r", "c", ref, now)
-	if in.MachineName != "box-override" || in.Tool != "codex" || in.RawPath != "/srv/key" || in.RepoName != "repo-name" {
+	in := extractRepoRefusalInput(domain.Actor{UserID: 3, MachineID: 9}, "m", "t", "c", ref, now)
+	if in.MachineName != "box-override" || in.Tool != "codex" || in.RawPath != "/srv/key" {
 		t.Fatalf("unexpected extracted input: %+v", in)
 	}
 }

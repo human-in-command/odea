@@ -19,7 +19,6 @@ type RepoApprovalRefusalInput struct {
 	ActorMachineID int64
 	MachineName    string
 	Tool           string
-	RepoName       string
 	DecidedBy      string
 	RawPath        string
 	Now            time.Time
@@ -70,10 +69,6 @@ func (s *Service) RecordRepositoryApprovalRefusal(
 		return RepoApprovalRefusalResult{}, nil
 	}
 	tool := strings.TrimSpace(in.Tool)
-	repoName := strings.TrimSpace(in.RepoName)
-	if repoName == "" {
-		repoName = repoApprovalBaseName(key)
-	}
 
 	target, found, err := s.refusalTarget(ctx, in)
 	if err != nil || !found {
@@ -85,9 +80,9 @@ func (s *Service) RecordRepositoryApprovalRefusal(
 	}
 
 	now := in.Now.UTC()
-	upserted, err := s.stores.RepoProposals.UpsertProposedRepositoryChoice(ctx, target.MachineID, key, &repoName, now, domain.TruncateRunes(in.DecidedBy, 100))
+	upserted, err := s.stores.RepoProposals.UpsertProposedRepositoryChoice(ctx, target.MachineID, key, nil, now, domain.TruncateRunes(in.DecidedBy, 100))
 	if err != nil {
-		return RepoApprovalRefusalResult{}, fmt.Errorf("record repository approval request: %w", err)
+		return RepoApprovalRefusalResult{MachineID: target.MachineID}, fmt.Errorf("record repository approval request: %w", err)
 	}
 	if !upserted.Updated {
 		return RepoApprovalRefusalResult{}, nil
@@ -95,6 +90,10 @@ func (s *Service) RecordRepositoryApprovalRefusal(
 	requestedAt := now
 	if upserted.RequestedAt != nil {
 		requestedAt = upserted.RequestedAt.UTC()
+	}
+	name := repoApprovalBaseName(key)
+	if upserted.RequestedName != nil && strings.TrimSpace(*upserted.RequestedName) != "" {
+		name = strings.TrimSpace(*upserted.RequestedName)
 	}
 
 	return RepoApprovalRefusalResult{
@@ -104,7 +103,7 @@ func (s *Service) RecordRepositoryApprovalRefusal(
 		OwnerUserID: target.OwnerUserID,
 		Key:         key,
 		Path:        rawPath,
-		Name:        repoName,
+		Name:        name,
 		Tool:        tool,
 		RequestedAt: requestedAt,
 	}, nil
@@ -210,18 +209,23 @@ type detectedRepoChoice struct {
 	requestedName string
 }
 
+type trustedRootChoice struct {
+	key       string
+	decidedAt time.Time
+}
+
 type classifiedInventoryChoices struct {
 	toolState       map[int64]map[string]string
 	repoState       map[int64]map[string]string
 	detectedChoices []detectedRepoChoice
-	trustedRoots    map[int64][]string
+	trustedRoots    map[int64][]trustedRootChoice
 }
 
 func classifyMachineInventoryChoices(rows []machinesports.RepoApprovalInventoryChoiceRow) classifiedInventoryChoices {
 	out := classifiedInventoryChoices{
 		toolState:    make(map[int64]map[string]string),
 		repoState:    make(map[int64]map[string]string),
-		trustedRoots: make(map[int64][]string),
+		trustedRoots: make(map[int64][]trustedRootChoice),
 	}
 	for _, r := range rows {
 		kind := strings.ToLower(strings.TrimSpace(r.Kind))
@@ -256,7 +260,7 @@ func classifyMachineInventoryChoices(rows []machinesports.RepoApprovalInventoryC
 		case "trusted_root":
 			if st == "confirmed" {
 				if ck := domain.CanonicalRepoPathKey(r.Key); ck != "" {
-					out.trustedRoots[r.MachineID] = append(out.trustedRoots[r.MachineID], ck)
+					out.trustedRoots[r.MachineID] = append(out.trustedRoots[r.MachineID], trustedRootChoice{key: ck, decidedAt: r.DecidedAt})
 				}
 			}
 		}
@@ -397,7 +401,7 @@ func extractRepoRequestedAtMap(rawCaps []byte) map[string]time.Time {
 func filterUnapprovedRepoCandidates(
 	candidates map[repoCandidateKey]*repoCandidateAcc,
 	repoState map[int64]map[string]string,
-	trustedRoots map[int64][]string,
+	trustedRoots map[int64][]trustedRootChoice,
 	ignoredRepos map[int64]map[string]bool,
 ) []*repoCandidateAcc {
 	filtered := make([]*repoCandidateAcc, 0, len(candidates))
@@ -427,24 +431,22 @@ func isRepoIgnored(c *repoCandidateAcc, ignoredRepos map[int64]map[string]bool) 
 func isRepoExcludedOrCovered(
 	c *repoCandidateAcc,
 	repoState map[int64]map[string]string,
-	trustedRoots map[int64][]string,
+	trustedRoots map[int64][]trustedRootChoice,
 	ignoredRepos map[int64]map[string]bool,
 ) bool {
-	if repoState[c.machineID] != nil {
-		st := repoState[c.machineID][c.key]
-		if st == "confirmed" || st == "excluded" {
-			return true
-		}
-		if st == "detected" && c.requestedAt != nil && !c.requestedAt.IsZero() {
-			return isRepoIgnored(c, ignoredRepos)
-		}
+	if st := repoState[c.machineID][c.key]; st == "confirmed" || st == "excluded" {
+		return true
 	}
 	for _, root := range trustedRoots[c.machineID] {
-		if domain.PathUnderRoot(c.key, root) {
+		if domain.PathUnderRoot(c.key, root.key) && rootConfirmedAfterRequest(root, c) {
 			return true
 		}
 	}
 	return isRepoIgnored(c, ignoredRepos)
+}
+
+func rootConfirmedAfterRequest(root trustedRootChoice, c *repoCandidateAcc) bool {
+	return c.requestedAt == nil || root.decidedAt.After(*c.requestedAt)
 }
 
 func sortUnapprovedRepoCandidates(requested []*repoCandidateAcc) {

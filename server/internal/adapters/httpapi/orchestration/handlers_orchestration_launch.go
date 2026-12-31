@@ -228,7 +228,7 @@ func (h *Handler) launchThreadSession(writer http.ResponseWriter, request *http.
 	input.ThreadID = threadID
 	res, err := h.deps.Orchestration.LaunchSession(request.Context(), actor, input)
 	if err != nil {
-		h.deps.RecordRepoApprovalRefusal(request.Context(), actor, input.Machine, input.Tool, input.Repo, input.CWD, err)
+		h.deps.RecordRepoApprovalRefusal(request.Context(), actor, input.Machine, input.Tool, input.CWD, err)
 		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
@@ -349,7 +349,7 @@ func (h *Handler) launchNewThreadSession(writer http.ResponseWriter, request *ht
 	}
 	res, err := h.deps.Orchestration.LaunchSession(request.Context(), actor, input)
 	if err != nil {
-		h.deps.RecordRepoApprovalRefusal(request.Context(), actor, input.Machine, input.Tool, input.Repo, input.CWD, err)
+		h.deps.RecordRepoApprovalRefusal(request.Context(), actor, input.Machine, input.Tool, input.CWD, err)
 		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}

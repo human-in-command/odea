@@ -3,6 +3,7 @@ package machines
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -29,14 +30,13 @@ func refusalDetailString(ref *domain.Refusal, key string) string {
 
 func extractRepoRefusalInput(
 	actor domain.Actor,
-	reqMachine, reqTool, reqRepo, reqCWD string,
+	reqMachine, reqTool, reqCWD string,
 	ref *domain.Refusal,
 	now time.Time,
 ) machinesapp.RepoApprovalRefusalInput {
 	machineName := strings.TrimSpace(reqMachine)
 	tool := strings.TrimSpace(reqTool)
 	rawPath := strings.TrimSpace(reqCWD)
-	repoName := strings.TrimSpace(reqRepo)
 
 	if ref.Details != nil {
 		if v := refusalDetailString(ref, "machine"); v != "" {
@@ -50,16 +50,12 @@ func extractRepoRefusalInput(
 		} else if v := refusalDetailString(ref, "key"); v != "" {
 			rawPath = v
 		}
-		if v := refusalDetailString(ref, "repository"); v != "" {
-			repoName = v
-		}
 	}
 	return machinesapp.RepoApprovalRefusalInput{
 		ActorUserID:    actor.UserID,
 		ActorMachineID: actor.MachineID,
 		MachineName:    machineName,
 		Tool:           tool,
-		RepoName:       repoName,
 		DecidedBy:      domain.ActorAuthorLabel(actor),
 		RawPath:        rawPath,
 		Now:            now,
@@ -72,7 +68,7 @@ func extractRepoRefusalInput(
 func (h *Handler) RecordRepositoryApprovalRefusal(
 	ctx context.Context,
 	actor domain.Actor,
-	reqMachine, reqTool, reqRepo, reqCWD string,
+	reqMachine, reqTool, reqCWD string,
 	err error,
 ) {
 	var ref *domain.Refusal
@@ -83,9 +79,14 @@ func (h *Handler) RecordRepositoryApprovalRefusal(
 		return
 	}
 
-	in := extractRepoRefusalInput(actor, reqMachine, reqTool, reqRepo, reqCWD, ref, h.deps.Clock.Now().UTC())
+	in := extractRepoRefusalInput(actor, reqMachine, reqTool, reqCWD, ref, h.deps.Clock.Now().UTC())
 	res, recErr := h.deps.Machines.RecordRepositoryApprovalRefusal(ctx, in)
-	if recErr != nil || !res.Recorded {
+	if recErr != nil {
+		h.deps.Logger.Warn("repository approval request not recorded",
+			slog.Int64("machine_id", res.MachineID), slog.Any("error", recErr))
+		return
+	}
+	if !res.Recorded {
 		return
 	}
 

@@ -118,50 +118,6 @@ func (r *MachineRepo) ListIgnoredRepoKeysForMachine(ctx context.Context, machine
 	return keys, nil
 }
 
-// FindInstallationForRepoApproval finds the matching tool installation on a machine,
-// falling back to the earliest installation on that machine if no tool matches.
-func (r *MachineRepo) FindInstallationForRepoApproval(ctx context.Context, machineID int64, tool string) (machinesports.MachineInstallationCapsRow, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	row := machinesports.MachineInstallationCapsRow{MachineID: machineID}
-	var err error
-	if tool != "" {
-		err = q.QueryRow(ctx, `
-			SELECT id, capabilities
-			FROM installations
-			WHERE machine_id = $1 AND lower(tool) = lower($2)
-			LIMIT 1
-		`, machineID, tool).Scan(&row.ID, &row.Capabilities)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return machinesports.MachineInstallationCapsRow{}, fmt.Errorf("find installation by tool: %w", err)
-		}
-	}
-	if err != nil || row.ID == 0 {
-		err = q.QueryRow(ctx, `
-			SELECT id, capabilities
-			FROM installations
-			WHERE machine_id = $1
-			ORDER BY id ASC
-			LIMIT 1
-		`, machineID).Scan(&row.ID, &row.Capabilities)
-	}
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.ID == 0) {
-		return machinesports.MachineInstallationCapsRow{}, domain.ErrNotFound
-	}
-	if err != nil {
-		return machinesports.MachineInstallationCapsRow{}, fmt.Errorf("find fallback installation: %w", err)
-	}
-	return row, nil
-}
-
-// UpdateInstallationCapabilities updates the JSONB capabilities payload for an installation.
-func (r *MachineRepo) UpdateInstallationCapabilities(ctx context.Context, installationID int64, rawCaps []byte) error {
-	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `UPDATE installations SET capabilities = $1 WHERE id = $2`, rawCaps, installationID); err != nil {
-		return fmt.Errorf("update installation capabilities: %w", err)
-	}
-	return nil
-}
-
 // ListInventoryChoicesForMachines returns inventory_choices with decided_at for the given machines.
 func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machineIDs []int64) ([]machinesports.RepoApprovalInventoryChoiceRow, error) {
 	if len(machineIDs) == 0 {

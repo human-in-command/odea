@@ -203,7 +203,7 @@
   },
   "server/internal/adapters/httpapi/orchestration": {
     "extra_exported_types": 5,
-    "short_names": 236
+    "short_names": 235
   },
   "server/internal/adapters/httpapi/projects": {
     "extra_exported_types": 1,
@@ -222,7 +222,7 @@
   },
   "server/internal/adapters/postgres": {
     "extra_exported_types": 2,
-    "short_names": 1450
+    "short_names": 1440
   },
   "server/internal/adapters/s3": {
     "extra_exported_types": 1,
@@ -248,7 +248,7 @@
   },
   "server/internal/app/machines": {
     "extra_exported_types": 12,
-    "short_names": 30
+    "short_names": 29
   },
   "server/internal/app/memory": {
     "extra_exported_types": 1,
@@ -354,7 +354,7 @@
     "short_names": 1
   },
   "shared/apiv3": {
-    "extra_exported_types": 506,
+    "extra_exported_types": 505,
     "short_names": 31
   },
   "shared/toolcompat": {
