@@ -14,8 +14,6 @@ import (
 // The fields of both records are in alphabetical order of their JSON keys, the
 // order the stored parameters have always been written in.
 
-// handoffParameters is what a handoff stores of the setup of its successor,
-// written at the request and read again when the successor is launched.
 type handoffParameters struct {
 	ApprovedBy        int64                   `json:"approved_by,omitempty"`
 	Choice            string                  `json:"choice,omitempty"`
@@ -60,8 +58,6 @@ func (p handoffParameters) levelFallback() *domain.LevelFallback {
 	}
 }
 
-// successorLaunch is what differs from one launch path to another; the rest is
-// read from the predecessor.
 type successorLaunch struct {
 	handoffID     int64
 	prep          preparedHandoff

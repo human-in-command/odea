@@ -115,7 +115,6 @@ func (s *Service) deliveryWaitResult(pages []ConnectorWaitSessionPage, rejected 
 	}
 }
 
-// dedupeConnectorWaitSessions deduplicates requested sessions by session_id (last mention wins).
 func dedupeConnectorWaitSessions(sessions []ConnectorWaitSessionInput) []ConnectorWaitSessionInput {
 	deduped := make([]ConnectorWaitSessionInput, 0, len(sessions))
 	lastIdxBySession := make(map[int64]int, len(sessions))
@@ -387,7 +386,6 @@ func deliveryClaimedNeedsReread(ev ports.Event, validIDs map[int64]struct{}) boo
 	return !alreadyServed
 }
 
-// ClaimSessionDelivery claims persistent connector delivery ownership for an open session.
 func (s *Service) ClaimSessionDelivery(ctx context.Context, actor domain.Actor, sessionID int64, deliverer string) (domain.SessionDeliverer, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return domain.SessionDeliverer{}, domain.Forbidden(
@@ -452,7 +450,6 @@ func (s *Service) ClaimSessionDelivery(ctx context.Context, actor domain.Actor, 
 	return claimed, nil
 }
 
-// ReleaseSessionDelivery releases connector delivery ownership for a session.
 func (s *Service) ReleaseSessionDelivery(ctx context.Context, actor domain.Actor, sessionID int64) error {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return domain.Forbidden(
@@ -538,9 +535,6 @@ type ConnectorDeliveryWaitResult struct {
 	ServerTime time.Time
 }
 
-// applyDeliverySecret replaces the masked thread text of a secret message with
-// the decrypted, instruction-prefixed text for the recipient session. When the
-// clear text no longer exists, the thread text says so.
 func (s *Service) applyDeliverySecret(it *domain.DeliveryItem) {
 	sec := it.Secret
 	it.Secret = nil

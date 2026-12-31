@@ -11,9 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The sessions of the candidates are placed in their space like the agents: when the
-// project index cannot be read, they are hidden under a space filter and the answer
-// names project_index.
 func TestCandidateSessionsUnreadableWhenSpacesFail(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)

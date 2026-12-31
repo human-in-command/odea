@@ -17,8 +17,6 @@ type MoveBlockInput struct {
 	WithBlocks bool
 }
 
-// MoveBlock repositions blockID (and optionally its section or panel contents)
-// inside a single database transaction.
 func (s *Service) MoveBlock(
 	ctx context.Context,
 	actor domain.Actor,

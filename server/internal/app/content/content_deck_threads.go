@@ -12,10 +12,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Deck thread visibility, access modes and editability checks.
-
-// ResolveDeckIDInThread resolves rawDocID (decks.id or legacy documents.id)
-// within the context of threadID, preferring a deck actually attached to threadID.
+// rawDocID is a decks.id or a legacy documents.id; a deck attached to threadID is preferred.
 func (s *Service) ResolveDeckIDInThread(ctx context.Context, actor domain.Actor, threadID, rawDocID int64) (int64, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return 0, err
@@ -46,9 +43,8 @@ func (s *Service) resolveDeckIDForThread(ctx context.Context, threadID, rawDocID
 	return resolved, nil
 }
 
-// ListDeckThreads lists the threads attached to a deck, filtered according to
-// the caller's role (origin thread participants and operators see all links;
-// attached-thread sessions see only the origin and their own thread).
+// Origin thread participants and operators see all links; attached-thread sessions see only
+// the origin and their own thread.
 func (s *Service) ListDeckThreads(ctx context.Context, actor domain.Actor, threadID, rawDocID int64) ([]domain.DeckThreadLink, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return nil, err
@@ -93,9 +89,7 @@ type SetDeckAccessModeResult struct {
 	MessageID           int64
 }
 
-// SetDeckAttachmentAccessMode changes the access_mode ("edit" or "read") of an
-// existing non-origin attachment. Only actors allowed to edit from the origin
-// thread (or human operators in scope) may perform this action.
+// Only actors allowed to edit from the origin thread (or human operators in scope) may change it.
 func (s *Service) SetDeckAttachmentAccessMode(ctx context.Context, actor domain.Actor, pathThreadID, rawDocID, targetThreadID int64, accessModeRaw string) (SetDeckAccessModeResult, error) {
 	accessMode, ref := domain.NormalizeDeckAccessMode(accessModeRaw)
 	if ref != nil {
@@ -117,8 +111,6 @@ func (s *Service) SetDeckAttachmentAccessMode(ctx context.Context, actor domain.
 	return res, nil
 }
 
-// setDeckAccessModeInTx runs the transactional part of an access-mode change:
-// policy load, permission decision, update and announcement.
 func (s *Service) setDeckAccessModeInTx(ctx context.Context, actor domain.Actor, pathThreadID, rawDocID, targetThreadID int64, accessMode string, now time.Time) (SetDeckAccessModeResult, error) {
 	if err := s.RequireDocumentEditor(ctx, actor, pathThreadID); err != nil {
 		return SetDeckAccessModeResult{}, err
@@ -194,8 +186,6 @@ func (s *Service) setDeckAccessModeInTx(ctx context.Context, actor domain.Actor,
 	}, nil
 }
 
-// accessModeActorFlags gathers the actor's origin flags and deck editability
-// for an access-mode change decision.
 func (s *Service) accessModeActorFlags(ctx context.Context, actor domain.Actor, info contentports.DeckPolicyInfo) (bool, bool, bool, error) {
 	if actor.Kind == domain.ActorOperator {
 		return false, false, true, nil
@@ -212,8 +202,7 @@ func (s *Service) accessModeActorFlags(ctx context.Context, actor domain.Actor, 
 	return inOrigin, isOriginCreator, canEditDeck, nil
 }
 
-// announceDeckAccessMode records the system line of an access-mode change and
-// returns its message id (0 when nothing changed).
+// The message id is 0 when nothing changed.
 func (s *Service) announceDeckAccessMode(ctx context.Context, actor domain.Actor, targetThreadID, deckID int64, info contentports.DeckPolicyInfo, accessMode, effectiveMode string, now time.Time, changed bool) (int64, error) {
 	if !changed {
 		return 0, nil
@@ -246,8 +235,6 @@ func (s *Service) announceDeckAccessMode(ctx context.Context, actor domain.Actor
 	)
 }
 
-// CheckDeckEditableInThread checks write permissions for a deck in threadID
-// without loading blocks or remarks.
 func (s *Service) CheckDeckEditableInThread(ctx context.Context, actor domain.Actor, threadID, rawDocID int64) error {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return err
@@ -311,8 +298,7 @@ func (s *Service) ListVisibleDeckThreadsBulk(ctx context.Context, userID int64, 
 	return s.stores.DeckThreadLinks.ListVisibleDeckThreadsBulk(ctx, userID, deckIDs)
 }
 
-// FilterReadableThreadIDs returns the subset of threadIDs (always including
-// currentThreadID when positive) that actor is allowed to view.
+// currentThreadID, when positive, is always in the result.
 func (s *Service) FilterReadableThreadIDs(ctx context.Context, actor domain.Actor, currentThreadID int64, threadIDs []int64) (map[int64]bool, error) {
 	out := make(map[int64]bool, len(threadIDs)+1)
 	if currentThreadID > 0 {
@@ -354,8 +340,6 @@ func (s *Service) isThreadVisibleToActor(ctx context.Context, actor domain.Actor
 	return false, nil
 }
 
-// isThreadVisibleToSession decides a session actor's visibility of a thread:
-// personal ownership, team scope, then participation and open access.
 func (s *Service) isThreadVisibleToSession(ctx context.Context, actor domain.Actor, targetThreadID int64) (bool, error) {
 	th, err := s.stores.Threads.GetThreadSummary(ctx, targetThreadID)
 	if err != nil {
@@ -381,7 +365,6 @@ func (s *Service) isThreadVisibleToSession(ctx context.Context, actor domain.Act
 	return th.Access == domain.ThreadAccessFree, nil
 }
 
-// sessionAdmittedByScope reports whether the thread's scope admits the session.
 func (s *Service) sessionAdmittedByScope(ctx context.Context, actor domain.Actor, th domain.ThreadSummary) (bool, error) {
 	switch th.Scope {
 	case domain.ThreadScopePersonal:

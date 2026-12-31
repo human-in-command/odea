@@ -15,9 +15,7 @@ import (
 // a fix smooths any backlog wave over a few ticks instead of spiking at once.
 const DefaultWarmHibernateBatchLimit = 3
 
-// RunWarmHibernateTick evaluates open sessions whose owners enabled warm
-// hibernation and triggers up to WarmHibernateBatchLimit 'hibernate' handoffs
-// while the prompt cache is still warm.
+// Hibernation handoffs are requested while the prompt cache is still warm.
 func (s *Service) RunWarmHibernateTick(ctx context.Context) (int, error) {
 	if s.warmHibernate == nil {
 		return 0, nil

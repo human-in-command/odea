@@ -11,7 +11,6 @@ import (
 	authports "odea/server/internal/ports/auth"
 )
 
-// setupTeamStub records the name of the team created during the first-organization setup.
 type setupTeamStub struct {
 	authports.UserProvisioning
 	teamName string
@@ -73,7 +72,6 @@ type setupClockStub struct{}
 
 func (setupClockStub) Now() time.Time { return time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC) }
 
-// The first organization's default team is stored as "General".
 func TestSetupStoresFirstOrganizationDefaultTeamAsGeneral(t *testing.T) {
 	prov := &setupTeamStub{}
 	svc := NewService(setupTxStub{}, Stores{

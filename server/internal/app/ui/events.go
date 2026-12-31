@@ -6,7 +6,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// GetThreadEventTargets returns the owner user ID and team ID of threadID for UI event routing.
 func (s *Service) GetThreadEventTargets(ctx context.Context, threadID int64) (*int64, *int64, error) {
 	if threadID <= 0 {
 		return nil, nil, nil

@@ -8,18 +8,14 @@ import (
 	"odea/server/internal/domain"
 )
 
-// boardExcludingTried builds the arbitration board with a retry chain's tried list
-// applied (#1007): the installations without the tried account links, then the
-// models no remaining account can serve. The board itself keeps every account, so
-// billing tiers and quotas stay correct.
+// boardExcludingTried applies a retry chain's tried list (#1007). The board keeps
+// every account, so billing tiers and quotas stay correct.
 func (s *Service) boardExcludingTried(ctx context.Context, ownerUserID int64, installations []domain.Installation, exclude []domain.TriedAttempt) (*arbitrationBoard, error) {
 	filtered := domain.FilterInstallationsForTried(installations, exclude)
 	board, err := s.loadArbitrationBoardWithAccounts(ctx, ownerUserID, filtered, nil)
 	if err != nil {
 		return nil, err
 	}
-	// A model stays only if an installation of this machine is still linked to a
-	// remaining account of its provider.
 	board.models = domain.FilterModelsForTried(board.models, board.toolAccounts, filtered, exclude)
 	// In a chain, a subscription known to be empty counts as refused (#1007): its
 	// models leave the board, so arbitration picks another one. The first launch

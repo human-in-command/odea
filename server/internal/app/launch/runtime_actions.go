@@ -81,10 +81,9 @@ func (s *Service) loadTerminableLaunchAction(ctx context.Context, actor domain.A
 	return act, ownerMachID, nil
 }
 
-// terminateLaunchedSessionIfDeclared terminates the launched session when it
-// already declared itself: the active session currently holding its handoff
-// lineage (or the original session if it is still active or nothing remains
-// active in the lineage).
+// terminateLaunchedSessionIfDeclared ends the declared session through the active holder
+// of its handoff lineage, else the original one if still active or if nothing
+// remains active in the lineage.
 func (s *Service) terminateLaunchedSessionIfDeclared(ctx context.Context, actor domain.Actor, act domain.Action, reason string) (domain.Action, int64, bool, error) {
 	if len(act.Result) == 0 {
 		return domain.Action{}, 0, false, nil
@@ -218,8 +217,6 @@ func (s *Service) createLaunchTerminationActionInTx(txCtx context.Context, actor
 	})
 }
 
-// resolveActiveLineageTarget resolves an already-ended session spawned by a
-// launch action to the active successor currently holding its handoff lineage.
 func (s *Service) resolveActiveLineageTarget(ctx context.Context, originSID int64) int64 {
 	if s.sessions == nil || originSID <= 0 {
 		return originSID

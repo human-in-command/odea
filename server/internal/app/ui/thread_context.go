@@ -11,8 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ThreadContext holds the derived work/personal space set, resolved project
-// names, and human attention flags for a thread.
 type ThreadContext struct {
 	Spaces   domain.SpaceSet
 	Projects []string
@@ -32,9 +30,7 @@ func resolveSessionProjectForUser(in domain.SessionProjectInput, machineOwner, u
 	return idx.Resolve(in)
 }
 
-// LoadThreadContexts derives each thread's project context, awaiting-human
-// flag, and active human wakeup flag. A failed read
-// keeps the rest and is named in Unread.
+// A failed read keeps the rest and is named in Unread.
 func (s *Service) LoadThreadContexts(ctx context.Context, userID int64, threadIDs []int64) map[int64]ThreadContext {
 	if s == nil || s.stores.ThreadContext == nil || userID <= 0 || len(threadIDs) == 0 {
 		return make(map[int64]ThreadContext)
@@ -43,8 +39,7 @@ func (s *Service) LoadThreadContexts(ctx context.Context, userID int64, threadID
 	return s.LoadThreadContextsWith(ctx, userID, threadIDs, idx, err)
 }
 
-// LoadThreadContextsWith is LoadThreadContexts with a preloaded project index and the error of
-// its read. An unreadable index names project_index and marks every thread's spaces unreadable.
+// An unreadable index names project_index and marks every thread's spaces unreadable.
 func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex, idxErr error) map[int64]ThreadContext {
 	out := make(map[int64]ThreadContext, len(threadIDs))
 	if s == nil || s.stores.ThreadContext == nil || userID <= 0 || len(threadIDs) == 0 {
@@ -92,8 +87,6 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 	return out
 }
 
-// threadProjectsOf resolves the projects of each thread's session rows for userID: the
-// current ones, the whole history, and the threads that have a current agent session.
 func threadProjectsOf(rows []uiports.ThreadSessionProjectRow, userID int64, idx *domain.ProjectIndex) (current, history map[int64][]domain.ProjectIndexRepo, hasCurrent map[int64]bool) {
 	current = make(map[int64][]domain.ProjectIndexRepo)
 	history = make(map[int64][]domain.ProjectIndexRepo)
@@ -121,8 +114,7 @@ func (s *Service) UserSpaceExists(ctx context.Context, userID int64, key string)
 	return s.stores.ThreadContext.UserSpaceExists(ctx, userID, key)
 }
 
-// LoadOverviewRequestedLevels parses the launch level requested for each session, from the
-// same read as LoadOverviewSessionSpaces. Best effort: a failed read leaves the map empty.
+// Best effort: a failed read leaves the map empty.
 func (s *Service) LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []int64) map[int64]string {
 	out := make(map[int64]string)
 	if s == nil || s.stores.ThreadContext == nil || len(sessionIDs) == 0 {
@@ -165,8 +157,7 @@ func (s *Service) LoadOverviewSessionSpaces(ctx context.Context, userID int64, s
 	return spacesBySession, nil
 }
 
-// LoadOverviewSessionProjects resolves each session's own project (spaces and display name)
-// in one pass. A failed read is logged and leaves the map empty.
+// Best effort: a failed read is logged and leaves the map empty.
 func (s *Service) LoadOverviewSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.ProjectIndexRepo {
 	projectsBySession, idxErr, rowsErr := s.loadOverviewSessionProjects(ctx, userID, sessionIDs)
 	if err := errors.Join(idxErr, rowsErr); err != nil {

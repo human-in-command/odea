@@ -132,9 +132,7 @@ type LeaveThreadResult struct {
 	ClosedRequests  []int64
 }
 
-// LeaveThread removes the calling session or operator from an open or closed
-// thread, transferring creator ownership and lifting any mandate held by the
-// departing participant.
+// LeaveThread also transfers creator ownership and lifts any mandate held by the leaver.
 func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID int64, reason string, confirm bool) (LeaveThreadResult, error) {
 	if (actor.Kind != domain.ActorSession || actor.SessionID <= 0) && actor.Kind != domain.ActorOperator {
 		return LeaveThreadResult{}, domain.Forbidden(
@@ -281,8 +279,7 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 	return result, nil
 }
 
-// leavingParticipantRows determines which participation rows leave, matching
-// RemoveParticipant scope, plus the rows that remain.
+// Must match the scope of RemoveParticipant.
 func leavingParticipantRows(allParts []domain.ThreadParticipant, ident resolvedActorIdentity) (string, []domain.ThreadParticipant, []domain.ThreadParticipant, bool) {
 	var leavingMode string
 	var leavingRows []domain.ThreadParticipant

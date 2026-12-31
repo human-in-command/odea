@@ -30,7 +30,6 @@ func panelProjectRepo(used float64, accounts ...domain.ToolAccount) *lot1aOrchRe
 	return repo
 }
 
-// panelProjectInstallations lists the machine's installations as the owner's.
 type panelProjectInstallations struct{ *lot1aOrchRepo }
 
 func (r panelProjectInstallations) ListInstallationsByOwner(context.Context, int64) ([]domain.Installation, error) {
@@ -46,7 +45,6 @@ func panelProjectService(repo *lot1aOrchRepo) *Service {
 		&lot1aSessionRepo{sessions: map[int64]domain.SessionDetail{}}, nil, &recordingEventBus{}, &stubClock{now: panelProjectNow})
 }
 
-// A supervised subscription of unknown retention, and a ZDR one.
 func panelProjectAccounts() []domain.ToolAccount {
 	return []domain.ToolAccount{
 		{ID: 1, OwnerUserID: 1, Provider: "anthropic", Supervised: true},
@@ -63,8 +61,6 @@ func panelOf(t *testing.T, svc *Service, kind domain.ProjectKind) toolaccounts.L
 	return view
 }
 
-// launchOf is the model a launch naming a level and no tool takes in a project with
-// these marks, nil when it takes none.
 func launchOf(t *testing.T, svc *Service, repo *lot1aOrchRepo, rank int, marks domain.ProjectMarks) *toolaccounts.LevelsPanelChoice {
 	t.Helper()
 	usable := domain.InstallationsForProject(repo.installations, repo.toolAccounts, marks)

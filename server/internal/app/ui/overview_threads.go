@@ -27,8 +27,6 @@ func (s *Service) ListContextPoints(ctx context.Context, userID int64, from, unt
 	return s.stores.OverviewThreads.ListContextPoints(ctx, userID, from, until, step)
 }
 
-// LoadOverviewThreadMeta returns the totals, participants, human members, next
-// wakeups and guest counts of threadIDs in one read.
 func (s *Service) LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64) (uiports.UIOverviewThreadMeta, error) {
 	if len(threadIDs) == 0 {
 		return uiports.UIOverviewThreadMeta{}, nil

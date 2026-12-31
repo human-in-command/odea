@@ -15,7 +15,6 @@ import (
 
 type inTxKey struct{}
 
-// markingTx marks the context of what runs inside a transaction.
 type markingTx struct{ ports.TxManager }
 
 func (m markingTx) WithinTx(ctx context.Context, fn func(context.Context) error) error {

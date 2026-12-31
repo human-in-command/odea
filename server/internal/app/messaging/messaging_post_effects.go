@@ -1,8 +1,5 @@
 package messaging
 
-// Post-message effects: recipients, options, pre-flights, conduct, blind-write
-// guard, message creation side effects and reachability.
-
 import (
 	"context"
 	"encoding/json"
@@ -133,7 +130,6 @@ func validatePostRequestOptions(in PostMessageInput) ([]byte, *int, error) {
 	return rawOpts, recommended, nil
 }
 
-// postHumanRecipients collects human recipient IDs and the first human handle.
 func postHumanRecipients(recipients []resolvedTarget) ([]int64, string) {
 	var humanRecipientIDs []int64
 	var firstHumanHandle string
@@ -154,9 +150,7 @@ func postHumanRecipients(recipients []resolvedTarget) ([]int64, string) {
 	return humanRecipientIDs, firstHumanHandle
 }
 
-// validatePostQuestionPreflights validates replaced and open human questions.
 func (s *Service) validatePostQuestionPreflights(txCtx context.Context, actor domain.Actor, th domain.Thread, in PostMessageInput, humanRecipientIDs []int64) error {
-	// Validate human question pre-flights before writing the message.
 	const maxReplacedQuestions = 10
 	if len(in.Replaces) > maxReplacedQuestions {
 		return domain.InvalidInput(
@@ -239,7 +233,6 @@ func (s *Service) validatePostReplacedQuestions(txCtx context.Context, th domain
 	return s.validatePostSelfContainedQuestion(in, th)
 }
 
-// evaluatePostConduct evaluates write-time conduct rules for agent sessions.
 func (s *Service) evaluatePostConduct(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind string, isReq bool, in PostMessageInput, humanRecipientIDs []int64, firstHumanHandle, content, summary string, now time.Time) ([]domain.ConductReminder, shared.PostConductCapture, error) {
 	conductLimit := 20
 	if s.conduct.JournalRefuseAt+5 > conductLimit {
@@ -306,8 +299,8 @@ func (s *Service) evaluatePostConduct(txCtx context.Context, actor domain.Actor,
 	return conductReminders, capture, nil
 }
 
-// checkPostBlindWrite refuses writing while unreceived messages wait, unless
-// a push deliverer serves the session (pending delivery is then returned).
+// With a push deliverer serving the session, unreceived messages do not refuse the write: the
+// pending delivery is returned instead.
 func (s *Service) checkPostBlindWrite(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, part *domain.ThreadParticipant, readsFrom int64, now time.Time) ([]string, int, error) {
 	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 || author.sessionID == nil {
 		return nil, 0, nil

@@ -43,10 +43,9 @@ func (q *quotaReadSlots) FreeUp(accountID int64) {
 	q.mu.Unlock()
 }
 
-// Next returns when the calling machine may read this account again:
-// - allowed if it is in the future;
-// - otherwise the end of another machine's active read slot if held;
-// - otherwise, if request is true, grants a 2-minute slot to this machine and returns allowed (past or nil).
+// Next returns when this machine may read the account again: allowed if still ahead, else the end
+// of another machine's read slot, else allowed (past or nil); request then grants this machine
+// a 2-minute slot.
 func (q *quotaReadSlots) Next(accountID int64, machine string, allowed *time.Time, now time.Time, request bool) *time.Time {
 	if allowed != nil && allowed.After(now) {
 		t := *allowed
@@ -126,9 +125,8 @@ func readQuotaBackoff(caps []byte) *quotaBackoffState {
 	return &quotaBackoffState{N: max(stored.N, 0), Until: parsed.UTC()}
 }
 
-// writeQuotaBackoff writes or removes the reading pause, leaving every other
-// capability key alone: the account pause (`backoff`) belongs to
-// domain.WriteAccountBackoff, and a successful reading says nothing of the
+// writeQuotaBackoff leaves every other capability key alone: the account pause (`backoff`)
+// belongs to domain.WriteAccountBackoff, and a successful reading says nothing of the
 // account's ability to work (#942).
 func writeQuotaBackoff(caps []byte, st *quotaBackoffState) []byte {
 	root := make(map[string]json.RawMessage)

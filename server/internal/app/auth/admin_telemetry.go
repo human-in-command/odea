@@ -23,8 +23,6 @@ const (
 	feedbackMaxListLimit       = 200
 )
 
-// CreateAgentFeedbackInput holds the caller-supplied fields for submitting a
-// new agent_feedback entry.
 type CreateAgentFeedbackInput struct {
 	OwnerUserID *int64
 	SessionID   *int64
@@ -36,16 +34,12 @@ type CreateAgentFeedbackInput struct {
 	ThreadID    *int64
 }
 
-// UpdateAgentFeedbackInput holds the fields for triaging an existing
-// agent_feedback entry.
 type UpdateAgentFeedbackInput struct {
 	ID         int64
 	Status     *string
 	TriageNote *string
 }
 
-// AdminConsoleOverview holds the aggregated system, user, organization, and
-// machine metadata for the platform admin console overview.
 type AdminConsoleOverview struct {
 	System        authports.AdminConsoleSystemStatsRow
 	Encryption    *domain.ContentEncryptionStatus
@@ -76,7 +70,6 @@ func invalidField(msg, action string) error {
 	return domain.InvalidInput(apiv3.CodeInvalidField, msg, action)
 }
 
-// CreateAgentFeedback validates and persists a new agent_feedback entry.
 func (s *Service) CreateAgentFeedback(ctx context.Context, in CreateAgentFeedbackInput) (authports.AgentFeedbackRow, error) {
 	category := strings.ToLower(strings.TrimSpace(in.Category))
 	if !isValidFeedbackCategory(category) {
@@ -106,7 +99,6 @@ func (s *Service) CreateAgentFeedback(ctx context.Context, in CreateAgentFeedbac
 	})
 }
 
-// ListAgentFeedback validates filter/limit parameters and lists feedback rows.
 func (s *Service) ListAgentFeedback(ctx context.Context, statusFilter, rawLimit string) ([]authports.AgentFeedbackRow, error) {
 	status := strings.ToLower(strings.TrimSpace(statusFilter))
 	if status != "" && !isValidFeedbackStatus(status) {
@@ -126,8 +118,7 @@ func (s *Service) ListAgentFeedback(ctx context.Context, statusFilter, rawLimit 
 	return s.stores.Feedback.ListAgentFeedback(ctx, status, limit)
 }
 
-// UpdateAgentFeedback validates and applies status/triage_note updates to a
-// feedback entry, returning 404 when the entry does not exist.
+// UpdateAgentFeedback returns 404 when the entry does not exist.
 func (s *Service) UpdateAgentFeedback(ctx context.Context, in UpdateAgentFeedbackInput) (authports.AgentFeedbackRow, error) {
 	if in.ID <= 0 {
 		return authports.AgentFeedbackRow{}, invalidField("Path parameter 'id' must be a positive integer.", "Pass a valid feedback ID.")
@@ -161,8 +152,7 @@ func (s *Service) UpdateAgentFeedback(ctx context.Context, in UpdateAgentFeedbac
 	return row, nil
 }
 
-// GetHandoffsTelemetry returns aggregate handoff metrics with graceful
-// zero-value defaults on repository failure.
+// GetHandoffsTelemetry returns zero values on repository failure.
 func (s *Service) GetHandoffsTelemetry(ctx context.Context, recentLimit int) authports.AdminHandoffsTelemetryRow {
 	empty := authports.AdminHandoffsTelemetryRow{
 		Recent: make([]authports.AdminHandoffRecentRow, 0),
@@ -181,8 +171,7 @@ func (s *Service) GetHandoffsTelemetry(ctx context.Context, recentLimit int) aut
 	return row
 }
 
-// GetArbitrationTelemetry returns arbitration summary metrics with graceful
-// zero-value defaults on repository failure.
+// GetArbitrationTelemetry returns zero values on repository failure.
 func (s *Service) GetArbitrationTelemetry(ctx context.Context, recentLimit int) authports.AdminArbitrationTelemetryRow {
 	empty := authports.AdminArbitrationTelemetryRow{
 		ByKind: make([]authports.AdminArbitrationCountRow, 0),
@@ -208,8 +197,7 @@ func (s *Service) GetArbitrationTelemetry(ctx context.Context, recentLimit int) 
 	return row
 }
 
-// GetFeedbackTelemetry returns feedback summary metrics with graceful
-// zero-value defaults on repository failure.
+// GetFeedbackTelemetry returns zero values on repository failure.
 func (s *Service) GetFeedbackTelemetry(ctx context.Context, recentLimit int) authports.AdminFeedbackTelemetryRow {
 	empty := authports.AdminFeedbackTelemetryRow{
 		Recent: make([]authports.AgentFeedbackRow, 0),
@@ -227,8 +215,6 @@ func (s *Service) GetFeedbackTelemetry(ctx context.Context, recentLimit int) aut
 	return row
 }
 
-// GetTechnicalDBTelemetry returns database reachability and 24-hour connector
-// incident count.
 func (s *Service) GetTechnicalDBTelemetry(ctx context.Context) (bool, int64) {
 	if s.stores.AdminTelemetry == nil {
 		return false, 0
@@ -236,7 +222,7 @@ func (s *Service) GetTechnicalDBTelemetry(ctx context.Context) (bool, int64) {
 	return s.stores.AdminTelemetry.GetTechnicalDBTelemetry(ctx)
 }
 
-// GetAdminConsoleOverview gathers the admin overview, with non-nil empty slices.
+// GetAdminConsoleOverview returns empty slices, never nil.
 func (s *Service) GetAdminConsoleOverview(ctx context.Context, now, pulseCutoff time.Time) (AdminConsoleOverview, error) {
 	out := AdminConsoleOverview{
 		Users:         make([]authports.AdminConsoleUserRow, 0),

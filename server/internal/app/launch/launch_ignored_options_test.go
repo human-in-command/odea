@@ -47,7 +47,6 @@ func TestLaunchRefusesOptionsItWouldIgnore(t *testing.T) {
 	})
 	assertRefusal(t, err, 422, apiv3.CodeInvalidField)
 
-	// Each option alone still launches.
 	if _, err := svc.LaunchSession(ctx, actor, LaunchSessionInput{
 		Machine: "workstation", Tool: "claude-code", Isolation: "worktree", Role: "Worker",
 	}); err != nil {

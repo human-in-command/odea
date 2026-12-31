@@ -11,8 +11,7 @@ import (
 
 const autoAnswerBatchLimit = 500
 
-// RunAutoAnswerTick sends the automatic answer of every card whose departure
-// has passed. One card failing does not stop the others.
+// One card failing does not stop the others.
 func (s *Service) RunAutoAnswerTick(ctx context.Context) (int, error) {
 	if s.stores.AutoAnswers == nil {
 		return 0, nil
@@ -67,10 +66,8 @@ func (s *Service) RunAutoAnswerTick(ctx context.Context) (int, error) {
 	return len(sent), errors.Join(failures...)
 }
 
-// announceAutoAnswers publishes each answer and wakes the line of the asking
-// session: the session and the successors it relayed to, asleep or not. An
-// automatic answer is not the person speaking: it never wakes the other
-// sessions of the thread.
+// An automatic answer is not the person speaking: it wakes only the line of the asking
+// session (it and the successors it relayed to, asleep or not), never the thread's others.
 func (s *Service) announceAutoAnswers(ctx context.Context, sent []domain.AutoAnswerSent) {
 	for _, a := range sent {
 		s.publishThreadEvents(ctx, []pendingThreadEvent{{

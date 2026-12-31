@@ -13,10 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Guest gateway runtime: activation, identity, posting and questions.
-
-// GatewayAskInput carries parameters for a structured question from a guest gateway
-// to the thread's human participant(s).
 type GatewayAskInput struct {
 	Content     string
 	Summary     string
@@ -24,15 +20,13 @@ type GatewayAskInput struct {
 	Recommended *int
 }
 
-// ActivateGatewayResult returns the bearer gateway token and initial thread view.
 type ActivateGatewayResult struct {
 	Token string
 	View  GuestView
 }
 
-// ActivateGateway exchanges a one-time short code for an X-Odea-Gateway bearer token.
-// All invalid, unknown, expired, revoked, already-used, or closed-thread states return
-// a single uniform 401 refusal to avoid leaking gateway code state.
+// Invalid, unknown, expired, revoked, used and closed-thread codes all get the same 401, to
+// avoid leaking gateway code state.
 func (s *Service) ActivateGateway(ctx context.Context, rawCode string) (ActivateGatewayResult, error) {
 	trimmed := strings.TrimSpace(rawCode)
 	normalized := domain.NormalizeGatewayCode(trimmed)
@@ -72,8 +66,6 @@ func (s *Service) ActivateGateway(ctx context.Context, rawCode string) (Activate
 	}, nil
 }
 
-// activateGatewayInTx runs the transactional part of a gateway activation:
-// code lookup (exact then legacy hash), freshness and open-thread checks.
 func (s *Service) activateGatewayInTx(ctx context.Context, exactHash, legacyHash, tokenHash string, now time.Time) (domain.GatewayRecord, error) {
 	rec, err := s.stores.GatewayRuntime.GetGatewayByCodeHash(ctx, exactHash)
 	if errors.Is(err, domain.ErrNotFound) && legacyHash != exactHash {
@@ -120,9 +112,7 @@ func requireGatewayPermission(gw domain.GatewayRecord, allowed bool, action stri
 	)
 }
 
-// GetGatewayMe returns lightweight metadata for the authenticated guest gateway.
-// It is accessible in every permission mode (including write_only) and returns
-// no thread messages or history.
+// Accessible in every permission mode (write_only too): returns no thread message or history.
 func (s *Service) GetGatewayMe(ctx context.Context, actor domain.Actor) (domain.GatewayRecord, error) {
 	gw, err := s.requireGatewayActor(ctx, actor)
 	if err != nil {
@@ -144,8 +134,6 @@ func (s *Service) GetGatewayThread(ctx context.Context, actor domain.Actor, afte
 	return s.buildGuestView(ctx, gw, afterID)
 }
 
-// PostGatewayMessage posts a message into the gateway's single assigned thread,
-// optionally replying to an existing readable message in that thread.
 func (s *Service) PostGatewayMessage(ctx context.Context, actor domain.Actor, content string, replyTo *int64) (int64, domain.GatewayRecord, error) {
 	gw, err := s.requireGatewayActor(ctx, actor)
 	if err != nil {
@@ -218,8 +206,7 @@ func gatewayReplyToNotFound(replyToID int64) error {
 	)
 }
 
-// AskGatewayQuestion submits a structured question targeted at the human participant(s)
-// of the gateway's assigned thread so it appears as a one-click card in For you.
+// Targets the thread's humans so the question appears as a one-click card in For you.
 func (s *Service) AskGatewayQuestion(ctx context.Context, actor domain.Actor, in GatewayAskInput) (int64, domain.GatewayRecord, error) {
 	gw, err := s.requireGatewayActor(ctx, actor)
 	if err != nil {

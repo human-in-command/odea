@@ -207,7 +207,6 @@ func TestLaunchExplicitModelRequiresToolAndResolvesCatalog(t *testing.T) {
 	svc, orchRepo, _ := newSpawnCatalogTestEnv(installations, nil, nil)
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
-	// 0. Naming a model without --tool is refused with 422 invalid_field.
 	_, err := svc.LaunchSession(context.Background(), actor, LaunchSessionInput{
 		Machine: "workstation",
 		Model:   "claude-sonnet-5-5",
@@ -221,7 +220,6 @@ func TestLaunchExplicitModelRequiresToolAndResolvesCatalog(t *testing.T) {
 		t.Fatalf("expected 0 actions created on missing tool refusal, got %d", len(orchRepo.createdActions))
 	}
 
-	// 1. Explicit tool + string-array model resolves cleanly.
 	res, err := svc.LaunchSession(context.Background(), actor, LaunchSessionInput{
 		Machine: "workstation",
 		Tool:    "claude-code",
@@ -235,7 +233,6 @@ func TestLaunchExplicitModelRequiresToolAndResolvesCatalog(t *testing.T) {
 		t.Fatalf("got (%q, %q), want (claude-code, claude-sonnet-5-5)", res.ChosenTool, res.ChosenModel)
 	}
 
-	// 2. BareModelID matches prefixed zcode catalog model when tool is named.
 	res2, err := svc.LaunchSession(context.Background(), actor, LaunchSessionInput{
 		Machine: "workstation",
 		Tool:    "zcode",
@@ -249,7 +246,6 @@ func TestLaunchExplicitModelRequiresToolAndResolvesCatalog(t *testing.T) {
 		t.Fatalf("got (%q, %q), want (zcode, account:zai-plan/GLM-5.3)", res2.ChosenTool, res2.ChosenModel)
 	}
 
-	// 3. Suffix resolution (-medium) matches object-array gemini catalog model when tool is named.
 	res3, err := svc.LaunchSession(context.Background(), actor, LaunchSessionInput{
 		Machine: "workstation",
 		Tool:    "gemini",
@@ -268,7 +264,7 @@ func TestLaunchExplicitModelRequiresToolAndResolvesCatalog(t *testing.T) {
 }
 
 func TestAutoArbitrationSkipsOutOfCatalogAndEmptyCatalogTools(t *testing.T) {
-	// Case 1: codex has NO models key in capabilities while zcode/gemini/claude-code
+	// codex has NO models key in capabilities while zcode/gemini/claude-code
 	// declare their catalogs. Auto-arbitration must NOT invent codex/gpt-6-luna.
 	installations := []domain.Installation{
 		{
@@ -313,7 +309,7 @@ func TestAutoArbitrationSkipsOutOfCatalogAndEmptyCatalogTools(t *testing.T) {
 		t.Fatalf("auto-arbitration picked (%q, %q), want (zcode, GLM-5.3)", res.ChosenTool, res.ChosenModel)
 	}
 
-	// Case 2: codex declares a catalog that omits gpt-6-luna; arbitration must
+	// codex declares a catalog that omits gpt-6-luna; arbitration must
 	// skip out-of-catalog models and fall back to the valid catalog-backed candidate.
 	installationsWithCatalog := []domain.Installation{
 		{
@@ -342,7 +338,7 @@ func TestAutoArbitrationSkipsOutOfCatalogAndEmptyCatalogTools(t *testing.T) {
 		t.Fatalf("fallback arbitration picked (%q, %q), want (claude-code, claude-sonnet-5-5)", res2.ChosenTool, res2.ChosenModel)
 	}
 
-	// Case 3: legacy fixture where NO installation declares capabilities.models
+	// Legacy fixture where NO installation declares capabilities.models
 	// preserves builtin catalog fallback for installed tools.
 	legacyInstallations := []domain.Installation{
 		{ID: 1, MachineID: 10, Tool: "claude-code"},
@@ -412,7 +408,6 @@ func TestSpawnRefusalAndConnectorFailurePostVisibleMessagesInTargetAndOriginThre
 		303: {ID: 303, OwnerUserID: &ownerID, State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal},
 	}
 
-	// 1. Pre-flight refusal with explicit target thread (101) and origin thread (202).
 	svc, orchRepo, bus := newSpawnCatalogTestEnv(installations, threads, nil)
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
@@ -457,7 +452,6 @@ func TestSpawnRefusalAndConnectorFailurePostVisibleMessagesInTargetAndOriginThre
 		t.Fatalf("expected EventBus wakeup for thread_101 and thread_202, got %v", busChannels)
 	}
 
-	// 2. Derived single open thread for a session caller when OriginThreadID is unset.
 	svcDerived, orchDerived, _ := newSpawnCatalogTestEnv(
 		installations,
 		threads,
@@ -478,7 +472,6 @@ func TestSpawnRefusalAndConnectorFailurePostVisibleMessagesInTargetAndOriginThre
 		t.Fatalf("expected 1 refusal message in derived origin thread 303, got %+v", orchDerived.sysMsgs)
 	}
 
-	// 3. Connector ReportActionResult failed & rejected post to both target & origin threads.
 	for _, tc := range []struct {
 		name     string
 		actionID int64

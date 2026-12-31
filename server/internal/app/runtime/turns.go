@@ -159,11 +159,9 @@ func (s *Service) validateParsedAcks(ctx context.Context, actor domain.Actor, pa
 }
 
 func (s *Service) advanceValidAcksTx(ctx context.Context, valid []parsedConnectorAck, results []ConnectorAckResult, now time.Time) error {
-	// Acquire session row locks in deterministic ascending session_id
-	// order within a single transaction to avoid deadlocks and cut
-	// transaction overhead for batched acknowledgements.
-	// The order protects one batch from another; the lock is FOR NO KEY UPDATE, so
-	// a row naming a session does not wait for it (see AdvanceDeliveryCursor).
+	// Rows are locked in ascending session_id order, in one transaction, so two batches cannot deadlock.
+	// The lock is FOR NO KEY UPDATE, so a row naming a session does not wait for it
+	// (see AdvanceDeliveryCursor).
 	sort.SliceStable(valid, func(i, j int) bool {
 		return valid[i].sessionID < valid[j].sessionID
 	})
@@ -282,7 +280,6 @@ func (s *Service) AnnounceTurnWait(
 		return 0, err
 	}
 	if !open {
-		// Closed or archived thread: return 0 without writing a notice.
 		return 0, nil
 	}
 	now := s.clock.Now().UTC()
@@ -375,7 +372,6 @@ func (s *Service) resolveAnnounceThread(ctx context.Context, actor domain.Actor,
 }
 
 func (s *Service) announceSessionParticipates(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, th domain.Thread, messageID int64) error {
-	// Verify that the session (or its agent) participates in the target thread.
 	hasPart, err := s.messaging.HasParticipant(ctx, th.ID, sess.AgentID, sess.ID)
 	if err != nil {
 		return err

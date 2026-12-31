@@ -98,7 +98,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		PasskeyOrigin: "https://odea.example.test",
 	})
 
-	// Seed platform admin via Setup endpoint.
 	setupBody := `{"login":"admin","email":"admin@example.test","display_name":"Admin","organization_name":"Org","personal_code":"strong-admin-pass"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v3/ui/setup", strings.NewReader(setupBody))
 	req.RemoteAddr = "127.0.0.1:40001"
@@ -115,7 +114,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		t.Fatalf("lookup admin id: %v", err)
 	}
 
-	// Create a second non-admin user with a legacy short code.
 	var user2ID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin)
@@ -138,7 +136,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		t.Fatalf("set legacy short code: %v", err)
 	}
 
-	// Login second user from LAN with legacy short code to get cookie.
 	loginReq := httptest.NewRequest(http.MethodPost, "/api/v3/ui/login", strings.NewReader(`{"login":"member","code":"123456"}`))
 	loginReq.RemoteAddr = "127.0.0.1:40002"
 	loginReq.Header.Set("X-Odea-Interface", "1")
@@ -199,7 +196,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 	})
 
 	t.Run("health write probe caching and deep operator guard", func(t *testing.T) {
-		// Anonymous shallow health probe executes real DB write and cleans up.
 		r1 := httptest.NewRequest(http.MethodGet, "/api/v3/health", nil)
 		w1 := httptest.NewRecorder()
 		router.ServeHTTP(w1, r1)
@@ -225,7 +221,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("expected 0 leftover probe rows, got %d", probeRows)
 		}
 
-		// Within 60s cache TTL, write_checked_at remains cached.
 		clk.Advance(10 * time.Second)
 		w2 := httptest.NewRecorder()
 		router.ServeHTTP(w2, httptest.NewRequest(http.MethodGet, "/api/v3/health", nil))
@@ -237,14 +232,12 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("expected cached write_checked_at %q, got %q", h1.WriteCheckedAt, h2.WriteCheckedAt)
 		}
 
-		// Anonymous ?deep=true is rejected with 401.
 		wDeepAnon := httptest.NewRecorder()
 		router.ServeHTTP(wDeepAnon, httptest.NewRequest(http.MethodGet, "/api/v3/health?deep=true", nil))
 		if wDeepAnon.Code != http.StatusUnauthorized {
 			t.Fatalf("anonymous ?deep=true = %d, want 401", wDeepAnon.Code)
 		}
 
-		// Non-admin ?deep=true is rejected with 403.
 		rDeepMember := httptest.NewRequest(http.MethodGet, "/api/v3/health?deep=true", nil)
 		rDeepMember.RemoteAddr = "127.0.0.1:40004"
 		rDeepMember.Header.Set("X-Odea-Interface", "1")
@@ -255,7 +248,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("non-admin ?deep=true = %d, want 403", wDeepMember.Code)
 		}
 
-		// Admin ?deep=true succeeds and refreshes write_checked_at immediately.
 		rDeepAdmin := httptest.NewRequest(http.MethodGet, "/api/v3/health?deep=true", nil)
 		rDeepAdmin.RemoteAddr = "127.0.0.1:40004"
 		rDeepAdmin.Header.Set("X-Odea-Interface", "1")
@@ -299,7 +291,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("expected locked_for_s=0 before failures, got %d", sessResp.LockedForS)
 		}
 
-		// Trigger login lockout from a dedicated IP and verify locked_for_s > 0.
 		lockIP := "198.51.100.77:5555"
 		for i := 0; i < 6; i++ {
 			lr := httptest.NewRequest(http.MethodPost, "/api/v3/ui/login", strings.NewReader(`{"login":"admin","code":"wrong-pass-123"}`))
@@ -351,13 +342,11 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 	})
 
 	t.Run("VerifyUserCode rejects short code off-LAN and locks out brute force", func(t *testing.T) {
-		// Short code from public IP is rejected with 403 code_too_short.
 		err := authSvc.VerifyUserCode(ctx, user2ID, "member", "123456", "203.0.113.10", "TestAgent")
 		if err == nil || !strings.Contains(err.Error(), "too short") {
 			t.Fatalf("expected short-code refusal from public IP, got %v", err)
 		}
 
-		// Repeated wrong codes trigger 429 lockout.
 		bruteIP := "203.0.113.11"
 		var locked bool
 		for i := 0; i < 7; i++ {
@@ -423,7 +412,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("seed write_refusals: %v", err)
 		}
 
-		// Non-admin gets 403.
 		rNonAdmin := httptest.NewRequest(http.MethodGet, "/api/v3/admin/refusals", nil)
 		rNonAdmin.RemoteAddr = "127.0.0.1:40006"
 		rNonAdmin.Header.Set("X-Odea-Interface", "1")
@@ -434,7 +422,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("non-admin /admin/refusals = %d, want 403", wNonAdmin.Code)
 		}
 
-		// Admin gets seeded auth_refusals.
 		rAdmin := httptest.NewRequest(http.MethodGet, "/api/v3/admin/refusals?limit=10", nil)
 		rAdmin.RemoteAddr = "127.0.0.1:40006"
 		rAdmin.Header.Set("X-Odea-Interface", "1")
@@ -445,7 +432,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("admin /admin/refusals = %d: %s", wAdmin.Code, wAdmin.Body.String())
 		}
 
-		// Admin write-refusals with code filter.
 		rWR := httptest.NewRequest(http.MethodGet, "/api/v3/admin/write-refusals?code=unread_messages", nil)
 		rWR.RemoteAddr = "127.0.0.1:40006"
 		rWR.Header.Set("X-Odea-Interface", "1")
@@ -456,7 +442,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("admin /admin/write-refusals = %d: %s", wWR.Code, wWR.Body.String())
 		}
 
-		// Invalid since parameter returns 422.
 		rBadSince := httptest.NewRequest(http.MethodGet, "/api/v3/admin/write-refusals?since=not-a-date", nil)
 		rBadSince.RemoteAddr = "127.0.0.1:40006"
 		rBadSince.Header.Set("X-Odea-Interface", "1")
@@ -501,7 +486,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("platform_admin on another user's session capabilities = %d, want 404: %s", wCap.Code, wCap.Body.String())
 		}
 
-		// Verify ui_repo.GetNetworkGraph resolves repo_root basename ('real-repo') for generic agent.
 		graph, err := uiRepo.GetNetworkGraph(ctx, user2ID, clk.Now().Add(-24*time.Hour), clk.Now().Add(-5*time.Minute))
 		if err != nil {
 			t.Fatalf("GetNetworkGraph: %v", err)
@@ -541,10 +525,8 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("seed tHumanSpokeID: %v", err)
 		}
 
-		// sSilentOld: started 90m ago -> silent 90m
-		// sSilentNew: started 50m ago -> silent 50m
-		// sWaitingHuman: started 120m ago, open request to human -> excluded
-		// sHumanSpoke: started 120m ago, human spoke 5m ago -> NOT silent (5m < 30m)
+		// sWaitingHuman is excluded for its open request to a human; sHumanSpoke is
+		// not silent: the human spoke 5m ago, under the 30m threshold.
 		var sSilentOld, sSilentNew, sWaitingHuman, sHumanSpoke int64
 		if err := pool.QueryRow(ctx, `INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at) VALUES ($1, 'old01', 'claude', 'push', $2, $3) RETURNING id`, aAgentID, now.Add(-90*time.Minute), now).Scan(&sSilentOld); err != nil {
 			t.Fatalf("seed sSilentOld: %v", err)
@@ -559,7 +541,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("seed sHumanSpoke: %v", err)
 		}
 
-		// Join sessions to threads at their start times.
 		for _, j := range []struct {
 			tid, sid int64
 			at       time.Time
@@ -574,7 +555,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			}
 		}
 
-		// Open request from sWaitingHuman to human.
 		var reqMsgID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO messages (thread_id, owner_user_id, author_agent, author_session, kind, content, created_at)
@@ -587,7 +567,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("seed request_statuses: %v", err)
 		}
 
-		// Human spoke 5m ago in tHumanSpokeID.
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO messages (thread_id, owner_user_id, author_agent, kind, content, created_at)
 			VALUES ($1, $2, $3, 'message', 'Just asked you something', $4)
@@ -595,7 +574,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("seed human msg: %v", err)
 		}
 
-		// Mark sSilentOld as busy/in_turn in ephemeral store.
 		inTurn := true
 		_ = ephemeral.UpsertPresence(ctx, ports.SessionPresence{
 			SessionID:  sSilentOld,
@@ -632,7 +610,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		if silentResp.Sessions != 2 || len(silentResp.Threads) != 2 {
 			t.Fatalf("expected 2 silent sessions in 2 threads, got %+v", silentResp)
 		}
-		// Sorted most silent first: tOldID (90m) before tNewID (50m).
 		if silentResp.Threads[0].ThreadID != tOldID || silentResp.Threads[1].ThreadID != tNewID {
 			t.Fatalf("expected most silent thread first (%d then %d), got %+v", tOldID, tNewID, silentResp.Threads)
 		}
@@ -641,7 +618,6 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("expected work_state=working and presence=busy, got %+v", firstSess)
 		}
 
-		// Test /api/v3/ui/usage scoped spawn action attribution.
 		_, err = pool.Exec(ctx, `
 			INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, origin_thread_id, depth, state, result, result_session_id)
 			VALUES ('odea/host.session.spawn', $1, 'agent', 'coord@admin-box', $2, 1, 'done', $3::jsonb, $1)

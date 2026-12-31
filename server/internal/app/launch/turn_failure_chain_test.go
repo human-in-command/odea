@@ -213,7 +213,6 @@ func TestReportTurnFailureChainStopsWhenEveryCandidateIsTried(t *testing.T) {
 	if repo.spawn.State != domain.ActionStateFailed {
 		t.Fatalf("the spawn must count as failed, got %q", repo.spawn.State)
 	}
-	// B: exactly one failure line, listing the chain's refusals with their causes.
 	if len(repo.sysMsgs) != 1 || repo.sysMsgs[0].event != "launch_failed" {
 		t.Fatalf("one failure line at chain end, got %+v", repo.sysMsgs)
 	}
@@ -304,7 +303,6 @@ func TestChainRetryRefusedByNoSupervisedProject(t *testing.T) {
 		projects:  []domain.ProjectIndexRepo{{ID: 1, CanonicalKey: "personal", NoSupervised: true}},
 		presences: []domain.ProjectIndexPresence{{RepositoryID: 1, MachineID: 10, Path: "/home/dev/personal"}},
 	}
-	// The launch ran on the free google account, in the personal project.
 	params := `{"machine_id":10,"machine":"workstation","tool":"gemini","model":"gemini-4-neon-medium","tool_account_id":8,"level":"standard","rank":20,"role":"Builder","thread_id":101,"origin_thread_id":101,"repo":"personal","cwd":"/home/dev/personal","choice":"odea"}`
 	svc, repo, _ := chainEnvF(t, fx, params)
 	in := TurnFailureInput{SessionKey: "key", Cause: "quota exhausted", Kind: "quota", FirstTurn: true}
@@ -394,7 +392,6 @@ func TestChainRetryTwoAccountsSameProvider(t *testing.T) {
 	}
 }
 
-// A full free account is not retried: the paid one with room is taken instead.
 func TestChainRetryFullFreeAccountThenPaid(t *testing.T) {
 	ctx := context.Background()
 	conn := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "workstation"}
@@ -436,7 +433,6 @@ func TestChainRetryFullFreeAccountThenPaid(t *testing.T) {
 	}
 }
 
-// B: the line announcing a chained session's start says what was refused before.
 func TestSpawnJoinMessageCarriesChainRefusals(t *testing.T) {
 	act := domain.Action{
 		ID:         9,
@@ -453,7 +449,6 @@ func TestSpawnJoinMessageCarriesChainRefusals(t *testing.T) {
 	if ev["provider"] != "openrouter" || ev["refusals"] == nil {
 		t.Errorf("the event data must carry provider and refusals, got %v", ev)
 	}
-	// Without a chain, the line is unchanged.
 	act2 := domain.Action{ID: 10, Parameters: []byte(`{"provider":"grok"}`)}
 	content2, _, _ := buildSpawnJoinMessage(act2, sess, spawnAttachParams{})
 	if strings.Contains(content2, "started with") {
@@ -503,14 +498,12 @@ func TestLaunchSession409WhileChainAlive(t *testing.T) {
 			t.Fatalf("Confirm alone: err = %v, want 409 launch_chain_running", err)
 		}
 	}
-	// The chain's own confirmation flag passes.
 	inConfirm := in
 	inConfirm.ConfirmRunning = true
 	if _, err := svc.LaunchSession(ctx, actor, inConfirm); err != nil {
 		t.Fatalf("confirm_running launch refused: %v", err)
 	}
 
-	// No alive chain: the same ask launches normally.
 	repo.aliveChainLaunch = nil
 	if _, err := svc.LaunchSession(ctx, actor, in); err != nil {
 		t.Fatalf("launch without an alive chain refused: %v", err)
@@ -527,7 +520,6 @@ func TestReportTurnFailureChainSkipsSaturatedSubscriptionAndStops(t *testing.T) 
 	params := `{"machine_id":10,"tool":"claude-code","model":"claude-sonnet-5-5","tool_account_id":7,"rank":20,"choice":"odea","thread_id":101,"origin_thread_id":101,"tried":[{"account":7}]}`
 	svc, repo, _ := chainEnv(t, params)
 	repo.spawn.ParentActionID = &parent
-	// The only other subscription is known to be full.
 	full := 100.0
 	resets := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	repo.quotas = []domain.QuotaWindow{{ToolAccountID: 8, WindowName: "5h", Utilization: &full, MeasuredAt: time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC), ResetsAt: &resets}}

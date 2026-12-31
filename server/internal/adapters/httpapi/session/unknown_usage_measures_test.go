@@ -18,9 +18,6 @@ func TestUsageSumsAndResponsesKeepUnknownApartFromZero(t *testing.T) {
 	modelA := "model-alpha"
 	modelB := "model-beta"
 
-	// Session 1: unreported cache_write and unreported requests (provider exposes neither).
-	// Session 2: measured cache_write = 0 and measured requests = 3.
-	// Session 3: unreported cache_write and measured requests = 2.
 	rows := []sessionports.UsageSessionRow{
 		{
 			ID: 1, Agent: "a1", AgentType: "tool-a", Machine: "m1", Repo: "repo-a", Adapter: "tool-a",
@@ -47,7 +44,6 @@ func TestUsageSumsAndResponsesKeepUnknownApartFromZero(t *testing.T) {
 		},
 	}
 
-	// Only unreported sessions: totals stay not_reported.
 	accOnlyUnrep := usageAccumulation{
 		sessionsOut: make([]uiUsageSessionItem, 0),
 		engines:     make(map[string]int64),
@@ -71,7 +67,7 @@ func TestUsageSumsAndResponsesKeepUnknownApartFromZero(t *testing.T) {
 		t.Fatalf("session 1 slice measures = (%q, %q), want not_reported", sl.CacheWriteMeasure, sl.RequestsMeasure)
 	}
 
-	// Mixed sessions: measured zero on session 2 makes totals/slice measured; repo-b is measured, model-alpha is mixed -> measured.
+	// A measured zero counts as measured, and a mix of measured and unreported stays measured.
 	accMixed := usageAccumulation{
 		sessionsOut: make([]uiUsageSessionItem, 0),
 		engines:     make(map[string]int64),

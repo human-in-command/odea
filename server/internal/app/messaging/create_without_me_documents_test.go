@@ -12,10 +12,6 @@ import (
 	"odea/server/internal/testattach"
 )
 
-// TestCreateThreadWithoutMeAttachesItsDocumentsAtTheOpening: a thread opened for
-// others with --doc takes the document at its opening, though the creator is not
-// yet in it. The thread is the creator's own (ID 100, created by agent 11), and the
-// creator is in the origin thread of the document.
 func TestCreateThreadWithoutMeAttachesItsDocumentsAtTheOpening(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)

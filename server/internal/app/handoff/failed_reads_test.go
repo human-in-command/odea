@@ -85,7 +85,6 @@ func (r *handoffByID) GetHandoffByID(_ context.Context, id int64) (domain.Handof
 	return domain.Handoff{}, domain.ErrNotFound
 }
 
-// The reads of the successor's account, of a wake-up and of the max guard.
 func TestHandoffSetupReadsFail(t *testing.T) {
 	ctx := context.Background()
 	sess := domain.SessionDetail{

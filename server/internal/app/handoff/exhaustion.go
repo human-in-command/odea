@@ -1,8 +1,5 @@
 package handoff
 
-// Explicit handoffs toward an exhausted or quota-paused subscription (#912),
-// beside the suspension check of preparation.go.
-
 import (
 	"context"
 	"fmt"
@@ -12,9 +9,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// handoffNamesExplicitChoice reports whether a handoff request names its tool,
-// its model or its subscription: only those are refused on an exhausted subscription, arbitration
-// already avoids them.
+// Only an explicit tool, model or subscription is refused on an exhausted subscription:
+// arbitration already avoids them.
 func handoffNamesExplicitChoice(in RequestHandoffInput) bool {
 	tool := strings.TrimSpace(in.Tool)
 	if tool != "" && !strings.EqualFold(tool, "auto") {
@@ -23,8 +19,7 @@ func handoffNamesExplicitChoice(in RequestHandoffInput) bool {
 	return in.ToolAccountID > 0 || !domain.IsToolOwnPick(in.Model)
 }
 
-// handoffMadeByOdea reports whether the handoff is triggered by Odea itself
-// (automatic handoff, warm hibernation, continuation): those launches are
+// Launches Odea triggers itself (automatic handoff, warm hibernation, continuation) are
 // unchanged by #912.
 func handoffMadeByOdea(in RequestHandoffInput) bool {
 	trigger := strings.TrimSpace(in.TriggerKind)
@@ -33,11 +28,8 @@ func handoffMadeByOdea(in RequestHandoffInput) bool {
 		strings.EqualFold(trigger, domain.HandoffTriggerHibernate)
 }
 
-// checkHandoffNotExhausted refuses (#912) an explicit handoff — one that names
-// its tool or model — toward a subscription with no credit left or paused for
-// quota, unless the caller confirmed with confirm_exhausted. The outgoing
-// session is left running. A read failure refuses too: like the suspension
-// check, the guard must never be skipped silently.
+// The outgoing session is left running on refusal. A read failure refuses too (#912):
+// the guard must never be skipped silently.
 func (s *Service) checkHandoffNotExhausted(ctx context.Context, sess domain.SessionDetail, in RequestHandoffInput, targetTool, finalModel string, accountID *int64) error {
 	if !handoffNamesExplicitChoice(in) || handoffMadeByOdea(in) || in.ConfirmExhausted || accountID == nil {
 		return nil

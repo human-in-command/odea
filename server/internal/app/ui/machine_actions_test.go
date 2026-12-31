@@ -266,7 +266,6 @@ func TestUIServiceGlobalMCPChoiceGuardrails(t *testing.T) {
 	svc := NewService(Stores{MachineActions: repo, MachineInventory: repo}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "bob"}
 
-	// Undetected name rejected.
 	if _, err := svc.SetMachineChoice(context.Background(), actor, SetMachineChoiceParams{
 		MachineID: 1, Kind: "global_mcp", State: "confirmed", Key: "ghost", Confirm: true,
 	}); err == nil {
@@ -275,7 +274,6 @@ func TestUIServiceGlobalMCPChoiceGuardrails(t *testing.T) {
 		assertRefusalStatus(t, err, http.StatusUnprocessableEntity)
 	}
 
-	// First decision without confirm -> 409 listing refused detected servers.
 	if _, err := svc.SetMachineChoice(context.Background(), actor, SetMachineChoiceParams{
 		MachineID: 1, Kind: "global_mcp", State: "confirmed", Key: "host-notify", Confirm: false,
 	}); err == nil {
@@ -287,7 +285,6 @@ func TestUIServiceGlobalMCPChoiceGuardrails(t *testing.T) {
 		}
 	}
 
-	// First decision with confirm=true persists.
 	res, err := svc.SetMachineChoice(context.Background(), actor, SetMachineChoiceParams{
 		MachineID: 1, Kind: "global_mcp", State: "confirmed", Key: "host-notify", Confirm: true,
 	})
@@ -323,7 +320,6 @@ func TestUIServiceGlobalMCPRemoval(t *testing.T) {
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "bob"}
 	ctx := context.Background()
 
-	// Remove one of several decisions, never a 409.
 	if _, err := svc.RemoveGlobalMCPChoice(ctx, actor, 1, "host-notify", false); err != nil {
 		t.Fatalf("remove one of several: %v", err)
 	}
@@ -342,18 +338,15 @@ func TestUIServiceGlobalMCPRemoval(t *testing.T) {
 	if len(repo.globalMCPChoices) != 1 {
 		t.Fatalf("a refused removal must keep the row, choices = %v", repo.globalMCPChoices)
 	}
-	// Confirmed, it removes even a vanished name.
 	if _, err := svc.RemoveGlobalMCPChoice(ctx, actor, 1, "vanished", true); err != nil {
 		t.Fatalf("remove last vanished with confirm: %v", err)
 	}
 	if len(repo.globalMCPChoices) != 0 {
 		t.Fatalf("choices after last removal = %v, want empty", repo.globalMCPChoices)
 	}
-	// Removing an unknown name stays a quiet success.
 	if _, err := svc.RemoveGlobalMCPChoice(ctx, actor, 1, "never-seen", false); err != nil {
 		t.Fatalf("remove unknown: %v", err)
 	}
-	// A blank key is refused.
 	if _, err := svc.RemoveGlobalMCPChoice(ctx, actor, 1, "  ", false); err == nil {
 		t.Fatal("expected 422 for blank key")
 	} else {
@@ -377,7 +370,6 @@ func TestUIServiceGlobalMCPFirstDecisionWithFileAudit(t *testing.T) {
 	if _, err := svc.SetMachineChoice(ctx, actor, SetMachineChoiceParams{MachineID: 1, Kind: "global_mcp", State: "excluded", Key: "host-notify"}); err != nil {
 		t.Fatalf("exclude with file audit on: %v", err)
 	}
-	// Allowing still answers 409.
 	if _, err := svc.SetMachineChoice(ctx, actor, SetMachineChoiceParams{MachineID: 1, Kind: "global_mcp", State: "confirmed", Key: "other-mcp"}); err == nil {
 		t.Fatal("expected 409 on allow without confirm")
 	} else {

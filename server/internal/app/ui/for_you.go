@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ListForYouSections returns the bounded per-user non-thread sections, join requests,
-// and open permission requests of For You in a single repository call.
 func (s *Service) ListForYouSections(ctx context.Context, userID int64, joinSince, now time.Time) (uiports.UIForYouSectionsData, error) {
 	sections, err := s.stores.ForYouSections.ListForYouSections(ctx, userID, joinSince, now)
 	if err != nil {
@@ -30,14 +28,10 @@ func (s *Service) ListForYouItemThreads(ctx context.Context, userID int64, actio
 	return s.stores.ForYouSections.ListForYouItemThreads(ctx, userID, actionIDs, sessionIDs)
 }
 
-// ListForYouSessionCards returns open compaction actions and active context-measured
-// sessions for userID in a single repository call.
 func (s *Service) ListForYouSessionCards(ctx context.Context, userID int64) (uiports.UIForYouSessionCardsData, error) {
 	return s.stores.ForYouThreads.ListForYouSessionCards(ctx, userID)
 }
 
-// ListForYouOpenThreadCards returns open threads together with their next wakeups,
-// latest visible messages, and recent excerpts in a single repository call.
 func (s *Service) ListForYouOpenThreadCards(ctx context.Context, userID int64) (uiports.UIForYouOpenThreadCardsData, error) {
 	return s.stores.ForYouThreads.ListForYouOpenThreadCards(ctx, userID)
 }

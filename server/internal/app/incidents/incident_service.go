@@ -39,8 +39,6 @@ func NewService(
 	}
 }
 
-// Ingest normalizes and persists a batch of connector incidents, emits structured logs,
-// and increments Prometheus counters.
 func (s *Service) Ingest(ctx context.Context, actor domain.Actor, inputs []domain.ConnectorIncident) ([]domain.ConnectorIncident, error) {
 	if len(inputs) == 0 {
 		return []domain.ConnectorIncident{}, nil
@@ -83,9 +81,8 @@ func (s *Service) attachReportedSession(ctx context.Context, machineID int64, re
 	return nil
 }
 
-// RecordOnceForSession records an incident only if no incident of the same kind
-// already exists for in.SessionID. It returns (saved, true, nil) when a new
-// incident was inserted, or (nil, false, nil) when one already exists.
+// RecordOnceForSession records in only if in.SessionID has no incident of that kind yet;
+// when one already exists it returns (nil, false, nil).
 func (s *Service) RecordOnceForSession(ctx context.Context, actor domain.Actor, in domain.ConnectorIncident) (*domain.ConnectorIncident, bool, error) {
 	now := s.clock.Now().UTC()
 	inc := normalizeIncident(actor, in, now)

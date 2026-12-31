@@ -74,7 +74,6 @@ func guestTestGateway() domain.GatewayRecord {
 	return domain.GatewayRecord{ID: 1, ThreadID: guestTestThread, AgentID: 50, Name: "Visitor", CreatedAt: guestTestEntry, Permissions: domain.GatewayPermissionReadWrite}
 }
 
-// guestTestDeck is a deck made in the guest's thread, ready, for humans, after the entry.
 func guestTestDeck(id int64, text string) domain.Deck {
 	body := text
 	return domain.Deck{
@@ -119,9 +118,6 @@ func guestTestRead(s *Service, gw domain.GatewayRecord, number int64) (domain.Do
 	return s.guestDocumentByNumber(context.Background(), gw, number)
 }
 
-// TestGuestDocumentsCreatedInTheThread: a ready deck for humans made in the
-// guest's thread after the entry is listed and readable, and the filters still
-// apply one by one, for the list and for the read by number.
 func TestGuestDocumentsCreatedInTheThread(t *testing.T) {
 	archived := guestTestAfter
 	row := int64(900)
@@ -210,8 +206,6 @@ func TestGuestNeverSeesInternalRemarksNorAgentNames(t *testing.T) {
 	}
 }
 
-// TestGuestDeckOfAnotherThread: a deck that is not linked to the guest's thread
-// is not found, whatever its number; one attached into it is read as before.
 func TestGuestDeckOfAnotherThread(t *testing.T) {
 	gw := guestTestGateway()
 	foreign := guestTestDeck(31, "foreign")
@@ -233,9 +227,8 @@ func TestGuestDeckOfAnotherThread(t *testing.T) {
 	}
 }
 
-// TestGuestNumbersOfTwoSequences: a row of the documents table and a deck made in
-// the thread with the same number are two documents under two numbers, and the
-// number of the deck does not move when a row of that number appears later.
+// A documents row and a deck with the same number are two documents; the deck's number does
+// not move when a row of that number appears later.
 func TestGuestNumbersOfTwoSequences(t *testing.T) {
 	gw := guestTestGateway()
 	repo := &guestDocsRepo{
@@ -250,7 +243,6 @@ func TestGuestNumbersOfTwoSequences(t *testing.T) {
 		t.Fatalf("list before = %+v, want the two decks under shifted numbers", before)
 	}
 
-	// a visible row of the same number appears later (restored, or deposited)
 	repo.rows[21] = domain.Document{ID: 21, ThreadID: guestTestThread, Title: "Row 21", Content: "row content", Audience: "human", CreatedAt: guestTestAfter, Version: 1}
 	after := guestTestList(t, s, gw, repo)
 	if len(after) != 3 || after[21].Title != "Row 21" || !strings.Contains(after[deckNumber].Title, "deck content") {
@@ -267,8 +259,6 @@ func TestGuestNumbersOfTwoSequences(t *testing.T) {
 	}
 }
 
-// TestGuestHiddenRowDoesNotShadowADeck: a row that the guest must not see does
-// not hide the deck of the same number.
 func TestGuestHiddenRowDoesNotShadowADeck(t *testing.T) {
 	gw := guestTestGateway()
 	hidden := domain.Document{ID: 21, ThreadID: guestTestThread, Title: "Row for agents", Audience: "agents", CreatedAt: guestTestAfter}
@@ -292,8 +282,6 @@ func TestGuestHiddenRowDoesNotShadowADeck(t *testing.T) {
 	}
 }
 
-// TestGuestDraftRowOfADeckStaysHidden: a documents row whose deck went back to draft
-// is hidden, and its deck does not appear on its own.
 func TestGuestDraftRowOfADeckStaysHidden(t *testing.T) {
 	gw := guestTestGateway()
 	deckID, rowID := int64(40), int64(41)
@@ -314,9 +302,7 @@ func TestGuestDraftRowOfADeckStaysHidden(t *testing.T) {
 	}
 }
 
-// TestGuestArchivedRowOfAnAttachedDeck: a document the owner archived is gone for
-// the guest, even though only its documents row is archived and its deck, attached
-// into the thread, is not.
+// Archiving only the documents row hides the document, though its attached deck is not archived.
 func TestGuestArchivedRowOfAnAttachedDeck(t *testing.T) {
 	gw := guestTestGateway()
 	archivedAt := guestTestAfter
@@ -360,9 +346,7 @@ func TestGuestArchivedRowOfAnAttachedDeck(t *testing.T) {
 	}
 }
 
-// TestGuestListReadsEachMissingDeckOnce: rows whose deck is not in the list of
-// decks cost one read per deck, not one per row, and a deck the list already
-// holds, archived or not, costs none.
+// Rows whose deck is not in the list cost one read per deck, not one per row.
 func TestGuestListReadsEachMissingDeckOnce(t *testing.T) {
 	gw := guestTestGateway()
 	archivedAt := guestTestAfter
@@ -390,9 +374,7 @@ func TestGuestListReadsEachMissingDeckOnce(t *testing.T) {
 	}
 }
 
-// TestGuestAttachedDeckAndRowOfTheSameNumber: a number is listed once. A visible row
-// wins and the attached deck of that number is left out; when the row is not
-// readable, the deck is listed and read under that number.
+// A number is listed once: a visible row wins over the attached deck of the same number.
 func TestGuestAttachedDeckAndRowOfTheSameNumber(t *testing.T) {
 	gw := guestTestGateway()
 	attached := guestTestDeck(21, "attached deck")
@@ -421,8 +403,7 @@ func TestGuestAttachedDeckAndRowOfTheSameNumber(t *testing.T) {
 	}
 }
 
-// guestBoundRepo serves a thread with many documents and decks, honoring the limit
-// and the archived filter the way the repository does.
+// Honors the limit and the archived filter the way the repository does.
 type guestBoundRepo struct {
 	contentports.ThreadScopeRepository
 	contentports.GatewayMessageRepository
@@ -490,8 +471,6 @@ func TestGuestListIsCutOnlyPastItsBound(t *testing.T) {
 	}
 }
 
-// TestGuestArchivedDecksDoNotPushVisibleOnesOut: archived decks are not counted
-// in the bound the list reads decks with.
 func TestGuestArchivedDecksDoNotPushVisibleOnesOut(t *testing.T) {
 	gw := guestTestGateway()
 	archivedAt := guestTestAfter

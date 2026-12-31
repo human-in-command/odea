@@ -41,7 +41,6 @@ func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, actorKind d
 	if err := s.launchCheckSomeToolAvailable(ctx, actorKind, rc, machineName, snap, sel); err != nil {
 		return rank, sel, err
 	}
-	// An explicit effort wins over the one the arbitrated model asks for.
 	sel.effort = strings.TrimSpace(in.Reasoning)
 	if sel.effort != "" {
 		sel.levelReason = "effort " + sel.effort + " was asked"

@@ -95,7 +95,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 
 	httpClient := &http.Client{Timeout: 15 * time.Second}
 
-	// 1. Setup operator account & enroll machine.
 	setupReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v3/ui/setup", bytes.NewReader([]byte(`{
 		"login": "owner",
 		"email": "owner@example.test",
@@ -121,7 +120,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		t.Fatalf("setup failed: status=%d cookie=%v", setupResp.StatusCode, uiCookie)
 	}
 
-	// Enroll machine.
 	enrReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v3/enroll", bytes.NewReader([]byte(`{
 		"machine": "devbox",
 		"account": "owner",
@@ -168,7 +166,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		t.Fatalf("expected non-empty machine token")
 	}
 
-	// 2. Declare two sessions (target session + peer session).
 	declare := func(name, role string) (int64, string) {
 		body := fmt.Sprintf(`{"agent_type":"claude-code","name":%q,"repo":"demo-repo","role":%q,"cwd":"/home/dev/projects/demo-repo"}`, name, role)
 		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v3/sessions", bytes.NewReader([]byte(body)))
@@ -197,10 +194,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 	sess1ID, sess1Code := declare("claude", "Backend")
 	sess2ID, sess2Code := declare("peer", "Reviewer")
 
-	// Seed rich state directly in PostgreSQL for full welcome sheet coverage:
-	// - installation capabilities (gaps + stale)
-	// - repository + sheet + drift
-	// - open thread with goal, unread message, waiting request, and breadcrumb
 	var ownerID, machineID, agent1ID, agent2ID, teamID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM users WHERE login = 'owner'`).Scan(&ownerID); err != nil {
 		t.Fatalf("lookup owner: %v", err)
@@ -290,7 +283,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		t.Fatalf("insert request status: %v", err)
 	}
 
-	// Insert an unreceived breadcrumb for sess1.
 	var bcID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO breadcrumbs (to_agent, to_session, thread_id, kind, line, from_agent)
@@ -319,7 +311,7 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		t.Fatalf("read msg cursor before: %v", err)
 	}
 
-	// 3. Call GET /welcome?format=text&access=command WITHOUT Accept: text/plain.
+	// Deliberately WITHOUT Accept: text/plain: format=text alone must give text.
 	textReq, _ := http.NewRequest(http.MethodGet,
 		fmt.Sprintf("%s/api/v3/sessions/%d/welcome?format=text&access=command", srv.URL, sess1ID), nil)
 	textReq.Header.Set("X-Odea-Token", pollData.Token)
@@ -337,7 +329,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		t.Errorf("Content-Type = %q, want text/plain", ct)
 	}
 	textBody := string(textBodyBytes)
-	// Even with all blocks present simultaneously, the full sheet renders threads and unread in full without budget truncation.
 	if strings.Contains(textBody, `Open threads: +1 more: odea threads`) {
 		t.Errorf("full welcome sheet must not truncate threads list\nfull text:\n%s", textBody)
 	}
@@ -374,7 +365,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		}
 	}
 
-	// Verify short sheet renders fresh threads + unread in full (under budget without command list).
 	shortReq, _ := http.NewRequest(http.MethodGet,
 		fmt.Sprintf("%s/api/v3/sessions/%d/welcome?format=text&short=true&access=command", srv.URL, sess1ID), nil)
 	shortReq.Header.Set("X-Odea-Token", pollData.Token)
@@ -395,8 +385,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		}
 	}
 
-	// 4. Verify side effects in PostgreSQL:
-	// - request_statuses.received_at set, received_mode = 'poll', received_session = sess1ID
 	var (
 		reqRecvAt   *time.Time
 		reqRecvMode *string
@@ -413,7 +401,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		t.Errorf("request receipt side effect mismatch: at=%v mode=%v sess=%v", reqRecvAt, reqRecvMode, reqRecvSess)
 	}
 
-	// - breadcrumbs.received_at set AND inbox_bc_cursor advanced to bcID while inbox_msg_cursor untouched.
 	var (
 		bcRecvAt       *time.Time
 		msgCursorAfter int64
@@ -435,7 +422,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		t.Errorf("inbox_msg_cursor changed from %d to %d, must remain untouched", msgCursorBefore, msgCursorAfter)
 	}
 
-	// 5. Call GET /welcome?format=json&short=1&access=command and check backward-compatible + structured keys.
 	jsonReq, _ := http.NewRequest(http.MethodGet,
 		fmt.Sprintf("%s/api/v3/sessions/%d/welcome?format=json&short=1&access=command", srv.URL, sess1ID), nil)
 	jsonReq.Header.Set("X-Odea-Token", pollData.Token)
@@ -468,7 +454,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		t.Errorf("expected birth.kind == 'launched', got %+v", payload["birth"])
 	}
 
-	// 6. Foreign session cannot read sess1's welcome sheet.
 	forbReq, _ := http.NewRequest(http.MethodGet,
 		fmt.Sprintf("%s/api/v3/sessions/%d/welcome?format=text", srv.URL, sess1ID), nil)
 	forbReq.Header.Set("X-Odea-Token", pollData.Token)

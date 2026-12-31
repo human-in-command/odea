@@ -1,8 +1,5 @@
 package messaging
 
-// Why a participant entered a thread: what the joiner or the inviter says, kept
-// with the event and said in its line (#943).
-
 import (
 	"fmt"
 	"strings"
@@ -23,8 +20,7 @@ func joinEntryReason(actor domain.Actor, threadID int64, raw string) (string, er
 	return validateEntryReason(actor, raw, fmt.Sprintf("odea join %d \"<why you enter>\"", threadID))
 }
 
-// validateEntryReason returns the trimmed reason. An agent must say why it
-// enters; a person never has to. command is what the refusal tells to rerun.
+// command is what the refusal tells to rerun.
 func validateEntryReason(actor domain.Actor, raw, command string) (string, error) {
 	reason := strings.TrimSpace(raw)
 	if reason == "" {

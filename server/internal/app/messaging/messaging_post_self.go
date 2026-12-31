@@ -24,8 +24,6 @@ func (s *Service) nonParticipantRecipientError(txCtx context.Context, actor doma
 	)
 }
 
-// isSelfTarget reports whether target refers to the sender itself (same
-// session, or same agent without naming another session).
 func isSelfTarget(author resolvedActorIdentity, target resolvedTarget) bool {
 	if target.agentID != author.agentID {
 		return false
@@ -36,7 +34,6 @@ func isSelfTarget(author resolvedActorIdentity, target resolvedTarget) bool {
 	return author.sessionID != nil && *target.sessionID == *author.sessionID
 }
 
-// allSelfTargets reports whether every resolved recipient is the sender itself.
 func allSelfTargets(author resolvedActorIdentity, targets []resolvedTarget) bool {
 	if len(targets) == 0 {
 		return false

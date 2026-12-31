@@ -12,13 +12,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The tests of this file prove that the typed capability entries and summaries
-// write the same JSON as the maps they replaced. Each former value is the map
-// literal the builder used, copied as it was.
-// Free JSON by nature: capabilityDeclarationJSON.Contract,
-// capabilityEntryJSON.Modes, buildInstallationCapsMap fields (present, missing,
-// models, repositories, stale, gaps), and machineDeclarationCaps fields
-// (contract, connector, machine, present, missing, roots, inventory).
+// Expected values are the former map literals, copied as they were: the typed values must match them.
+// Free JSON by nature: capabilityDeclarationJSON.Contract, capabilityEntryJSON.Modes and the
+// fields of buildInstallationCapsMap and machineDeclarationCaps.
 func stringFromAnyMap(m map[string]any, keys ...string) string {
 	for _, k := range keys {
 		if v, ok := m[k]; ok {

@@ -26,15 +26,11 @@ func hasDuplicateIDs(ids []int64) bool {
 	return false
 }
 
-// loadConnectorGuards reads existence, owning machine, ended state and last
-// context_used of every session of a connector batch in one query.
 func (s *Service) loadConnectorGuards(ctx context.Context, ids []int64) (map[int64]runtimeports.ConnectorSessionGuard, error) {
 	return s.stores.ConnectorBatch.GetConnectorSessionGuards(ctx, ids)
 }
 
-// refuseConnectorItem applies the ownership checks shared by the metrics and
-// activity routes. A session that does not exist, belongs to another machine or
-// has ended is never written.
+// A session that does not exist, belongs to another machine or has ended is never written.
 func refuseConnectorItem(sessionID, machineID int64, guards map[int64]runtimeports.ConnectorSessionGuard) (ConnectorSessionAck, bool) {
 	g, ok := guards[sessionID]
 	switch {

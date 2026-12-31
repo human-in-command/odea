@@ -7,8 +7,7 @@ import (
 	sessionports "odea/server/internal/ports/session"
 )
 
-// GetUsageLaunchChains loads the handoff chains of the owner's sessions. A
-// failed read returns an error: unknown must not look like "no handoff".
+// A failed read is an error: unknown must not look like "no handoff".
 func (s *Service) GetUsageLaunchChains(ctx context.Context, ownerUserID int64, sessionIDs []int64) (sessionports.LaunchChains, error) {
 	chains, err := s.stores.LaunchUsage.ListOwnerLaunchChains(ctx, ownerUserID, sessionIDs)
 	if err != nil {

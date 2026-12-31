@@ -104,7 +104,6 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		srv.Close()
 	})
 
-	// Setup operator and enroll one machine.
 	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
@@ -146,7 +145,8 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	_ = json.Unmarshal(tokBody, &tokOut)
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
-	// 1. Legacy single-account payload keeps working and populates installation_accounts (not the retired installations.tool_account_id column).
+	// The legacy single-account payload writes installation_accounts, not the retired
+	// installations.tool_account_id column.
 	legResp, legBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
@@ -174,7 +174,6 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		t.Fatalf("legacy PUT must populate installation_accounts as default without retired column (count=%d, err=%v)", legIA, err)
 	}
 
-	// 2. Multi-account payload on parallel-capable tool (opencode) succeeds and stores both accounts.
 	multiResp, multiBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
@@ -214,7 +213,6 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		t.Fatalf("opencode installation_accounts count=%d err=%v, want 2", ocCount, err)
 	}
 
-	// 3. Multi-account payload on non-parallel tool (claude-code) returns 409 naming the first account.
 	refResp, refBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
@@ -243,7 +241,6 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		t.Fatalf("409 response must name the already-attached account, got %s", string(refBody))
 	}
 
-	// 4. Subscription card endpoints: auto-pick toggle and preferred-tool with 409 guardrail.
 	var zenID, secondaryID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM tool_accounts WHERE key = 'opencode:zen'`).Scan(&zenID); err != nil {
 		t.Fatalf("lookup zen account: %v", err)
@@ -267,7 +264,6 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		t.Fatalf("preferred-tool opencode status=%d body=%s", ptOKResp.StatusCode, string(ptOKBody))
 	}
 
-	// Assigning secondary account to claude-code (already has Claude Primary) must return 409.
 	ptRefResp, ptRefBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/tool-accounts/"+strconv.FormatInt(secondaryID, 10)+"/preferred-tool", map[string]any{"preferred_tool": "claude-code"}, opHeaders)
 	if ptRefResp.StatusCode != http.StatusConflict {
 		t.Fatalf("expected 409 assigning 2nd account to claude-code, got %d body=%s", ptRefResp.StatusCode, string(ptRefBody))
@@ -312,7 +308,6 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		t.Fatalf("claude-code installation_accounts count=%d err=%v, want 2 kept", claudeCount, err)
 	}
 
-	// GET /api/v3/ui/tool-accounts exposes billing_tier, preferred_tool, auto_pick.
 	listResp, listBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/tool-accounts", nil, opHeaders)
 	if listResp.StatusCode != http.StatusOK {
 		t.Fatalf("list tool-accounts status=%d body=%s", listResp.StatusCode, string(listBody))

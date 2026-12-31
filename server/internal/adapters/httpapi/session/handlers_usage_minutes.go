@@ -12,13 +12,11 @@ import (
 	"odea/shared/apiv3"
 )
 
-// usageMinutesMaxSpan bounds one minute-detail read, a span of a few hours.
 const usageMinutesMaxSpan = 6 * time.Hour
 
-// handleUsageSessionMinutes serves GET /api/v3/usage/sessions/{id}/minutes: the
-// minute-by-minute detail and the handoff lineage of one session, over [from, to)
-// (default: the last hour; at most six hours). It answers 404 for a session the
-// caller may not see, so an agent never learns more than its owner's spaces allow.
+// GET /api/v3/usage/sessions/{id}/minutes: minute detail and lineage over [from, to) (default the
+// last hour, at most six hours). A session the caller may not see answers 404, so an agent never
+// learns more than its owner's spaces allow.
 func (h *Handler) handleUsageSessionMinutes(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUsageActor(r)
 	if err != nil {

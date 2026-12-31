@@ -62,13 +62,9 @@ func (s *Service) persistToolAccountQuotas(
 	return saved, lifted, nil
 }
 
-// maybeAutoConfirmToolAccount confirms a tool account on its very first
-// declaration on a machine, so that a freshly discovered account is usable
-// without a manual confirmation round-trip. An existing human decision is
-// never overwritten: any prior tool_account choice — confirmed, excluded, or
-// recorded under a legacy numeric account ID — keeps precedence, and a
-// connector pushing "excluded" never confirms anything. It returns the state
-// to persist in the declaration and whether a new choice was written.
+// An account is confirmed on its first declaration on a machine, so it is usable at once. A human
+// decision (also one under a legacy numeric account ID) is never overwritten, and a pushed
+// "excluded" confirms nothing.
 func (s *Service) maybeAutoConfirmToolAccount(
 	ctx context.Context,
 	machineID int64,

@@ -14,10 +14,8 @@ import (
 // Per-level model choices (#838): PUT /api/v3/ui/model-selection/levels writes
 // them, every reader goes through domain.ApplyLevelChoices.
 
-// LevelChoiceInput carries one item of PUT /api/v3/ui/model-selection/levels:
-// the model chosen for one level of one (tool, provider). ModelID nil restores
-// Odea's default for that level, "" means "no model at this level", an id
-// chooses that model. QuotaKey "" covers the whole provider (#2740).
+// In LevelChoiceInput, ModelID nil restores Odea's default for the level, "" means
+// "no model at this level", an id chooses it. QuotaKey "" covers the whole provider (#2740).
 type LevelChoiceInput struct {
 	Tool     string
 	Provider string
@@ -26,8 +24,6 @@ type LevelChoiceInput struct {
 	ModelID  *string
 }
 
-// SetUIModelSelectionLevels persists the owner's per-level model choices and
-// returns the refreshed view.
 func (s *Service) SetUIModelSelectionLevels(ctx context.Context, actor domain.Actor, inputs []LevelChoiceInput) (ModelSelectionView, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		return ModelSelectionView{}, domain.Forbidden(
@@ -47,8 +43,6 @@ func (s *Service) SetUIModelSelectionLevels(ctx context.Context, actor domain.Ac
 	return s.GetUIModelSelection(ctx, actor)
 }
 
-// parseLevelChoiceInputs validates the PUT items: a valid tool, a canonical
-// level rank (10..50), and a model id — nil for restore, "" for no model.
 func parseLevelChoiceInputs(inputs []LevelChoiceInput) ([]domain.LevelModelChoice, []toolaccountsports.LevelChoiceKey, error) {
 	var upserts []domain.LevelModelChoice
 	var resets []toolaccountsports.LevelChoiceKey
@@ -130,11 +124,9 @@ func (s *Service) persistLevelChoices(ctx context.Context, actor domain.Actor, u
 	return persist(ctx)
 }
 
-// legacyRank0ResetsForLevels lists the legacy rank-0 rows to delete: a choice or
-// a restore on level R of a (tool, provider) also lifts the "not used
-// automatically" rows of the models whose catalog default range covers R,
-// so they can be undone from the screen. Only rank-0 rows are ever deleted;
-// wildcard (provider "") inputs concern every provider of the tool.
+// A choice or restore on level R also lifts the legacy rank-0 rows of models whose default
+// range covers R, so they can be undone from the screen. Only rank-0 rows are deleted; a
+// wildcard (provider "") input concerns every provider of the tool.
 func (s *Service) legacyRank0ResetsForLevels(ctx context.Context, ownerUserID int64, inputs []LevelChoiceInput) ([][3]string, error) {
 	if len(inputs) == 0 {
 		return nil, nil
@@ -165,9 +157,6 @@ func (s *Service) legacyRank0ResetsForLevels(ctx context.Context, ownerUserID in
 	return out, nil
 }
 
-// legacyRank0ResetsForInput lists the legacy rank-0 rows one PUT item lifts: the
-// rows of the catalog models of its (tool, provider) whose default range covers
-// its level. A wildcard (provider "") input concerns every provider of the tool.
 func legacyRank0ResetsForInput(catalog []domain.AvailableModel, stored []domain.UserLevelOverride, in LevelChoiceInput) [][3]string {
 	tool := domain.NormalizeToolAlias(in.Tool)
 	prov := strings.ToLower(strings.TrimSpace(in.Provider))
@@ -192,9 +181,6 @@ func legacyRank0ResetsForInput(catalog []domain.AvailableModel, stored []domain.
 	return out
 }
 
-// catalogModelCoversLevel reports whether a catalog model belongs to the
-// (tool, provider) of an input — wildcard provider included — and its default
-// range covers the input's level.
 func catalogModelCoversLevel(m domain.AvailableModel, tool, prov string, rank int) bool {
 	if !strings.EqualFold(domain.NormalizeToolAlias(m.Tool), tool) {
 		return false
