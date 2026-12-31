@@ -128,7 +128,7 @@ func TestHandoffRelaunchChainPG17(t *testing.T) {
 		}
 	}
 
-	dead := session(nil, nil)
+	dead := session(nil, ended())
 	handedOver(dead)
 	deadAction := spawn(launcher, dead, "whole chain ended")
 	if _, ok := listed(launcher)[deadAction]; ok {
