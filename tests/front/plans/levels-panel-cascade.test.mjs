@@ -170,6 +170,7 @@ test('buildLevelsCascade renders exact server order, groups multi-model provider
   view.accounts[0].properties.remainder = 'readable';
   const read = buildLevelsCascade(view, null, quotaAccounts, NOW).find((i) => i.rank === 20);
   assert.equal(read.primary.unmeasuredFree, false, 'a reading missing for now does not make it unmeasured');
+  assert.equal(read.primaryMeta.statusText, '');
 
   const maxTier = items.find((i) => i.rank === 50);
   assert.equal(maxTier.isMax, true);

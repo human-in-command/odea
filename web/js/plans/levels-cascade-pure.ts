@@ -351,7 +351,7 @@ function buildPrimarySummary(primary: Candidate|null, levelReason: string|undefi
   else if (primary.billingTier === 'free' && primary.pctText) tierTag = tp('levels.tier_free_pct', { pct: primary.pctText });
   else if (primary.billingTier === 'paid' && primary.pctText) tierTag = tp('levels.tier_paid_pct', { pct: primary.pctText });
 
-  let statusText;
+  let statusText = '';
   let statusTone = 'muted';
   if (levelReason === 'fallback' && chosenRank) {
     const info = sessionLevelInfo(chosenRank);
@@ -369,8 +369,6 @@ function buildPrimarySummary(primary: Candidate|null, levelReason: string|undefi
     statusText = tp('levels.status_measured_pace', { tier: primary.tierLabel, pct: primary.pctText, pace: primary.paceText });
   } else if (primary.pctText) {
     statusText = tp('levels.status_measured', { tier: primary.tierLabel, pct: primary.pctText });
-  } else {
-    statusText = primary.pairLabel;
   }
   return { tierTag, tierTone, statusText, statusTone };
 }
