@@ -72,15 +72,15 @@ func ptrStr(s string) *string { return &s }
 
 func TestSuccessorSharingACodeIsNotTakenForItsPredecessor(t *testing.T) {
 	listed := []any{pyjson.O("session_id", int64(2), "code", "ab234", "handle", "h@m", "agent_type", "vibe")}
-	sv := &Service{API: rawAPI(func(string, string, any, int64) (any, error) {
+	service := &Service{API: rawAPI(func(string, string, any, int64) (any, error) {
 		return pyjson.O("sessions", listed), nil
 	})}
-	if _, err := sv.Sessions(FreshSessionsS); err != nil {
+	if _, err := service.Sessions(FreshSessionsS); err != nil {
 		t.Fatal(err)
 	}
 	listed = append(listed, pyjson.O("session_id", int64(3), "code", "ab234", "handle", "h@m", "agent_type", "vibe"))
 
-	got, err := sv.pick(nil, map[string]string{"ODEA_SESSION_ID": "3", "ODEA_SESSION_CODE": "ab234"}, "")
+	got, err := service.pick(nil, map[string]string{"ODEA_SESSION_ID": "3", "ODEA_SESSION_CODE": "ab234"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,16 +91,16 @@ func TestSuccessorSharingACodeIsNotTakenForItsPredecessor(t *testing.T) {
 
 func TestEndedPredecessorIsNotTakenForItsSuccessor(t *testing.T) {
 	listed := []any{pyjson.O("session_id", int64(3), "code", "ab234", "handle", "h@m", "agent_type", "vibe")}
-	sv := &Service{API: rawAPI(func(string, string, any, int64) (any, error) {
+	service := &Service{API: rawAPI(func(string, string, any, int64) (any, error) {
 		return pyjson.O("sessions", listed), nil
 	})}
 	stale := map[string]string{"ODEA_SESSION_ID": "2", "ODEA_SESSION_CODE": "ab234"}
 
-	got, err := sv.pick(nil, stale, "")
+	got, err := service.pick(nil, stale, "")
 	if err == nil || !strings.Contains(err.Error(), "session 2 of this shell is no longer open") {
 		t.Fatalf("got %+v, %v, want a refusal naming the ended session", got, err)
 	}
-	if got, err = sv.pick(nil, stale, "ab234"); err != nil || got.SessionID != 3 {
+	if got, err = service.pick(nil, stale, "ab234"); err != nil || got.SessionID != 3 {
 		t.Fatalf("-s by code: got %+v, %v, want session 3", got, err)
 	}
 }
