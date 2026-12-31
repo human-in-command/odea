@@ -91,7 +91,7 @@ interface TidyGraph {
   g5Memory?: unknown;
 }
 
-const STILL = { x: 0, z: 0 };
+const STILL = { x: 0, z: 0 }, LEAST_MOVE = 0.05;
 
 function stateOf(): TidyState {
   const g = graph as unknown as TidyGraph;
@@ -295,7 +295,7 @@ function routed(t: TidyState, asked: string, board: unknown) {
     step: 'tidy_start',
     cause: 'tidy_timer',
     view: 'circuit',
-    moved: items.length,
+    moved: items.filter((i) => Math.hypot(i.to.x - i.from.x, i.to.z - i.from.z) > LEAST_MOVE).length,
     nodes: g.nodes.size,
     durationMs: redrawNowMs() - t0,
   });
@@ -377,7 +377,7 @@ export function holdTidy() {
       recordNetworkRedraw({
         step: 'tidy_reaim',
         view: 'circuit',
-        moved: reaimedItems > 0 ? reaimedItems : next.items.length,
+        moved: reaimedItems,
         nodes: g.nodes.size,
         durationMs: redrawNowMs() - t0,
       });

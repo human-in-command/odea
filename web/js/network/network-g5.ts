@@ -10,6 +10,7 @@ import { CIRCUIT_HEIGHT, circuitWorkShare, writtenCounts } from './network-circu
 import { circuitHeight, circuitRadius, tallestHeight } from './network-circuit-size-pure.ts';
 import { isHibernatedSession, liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.ts';
+import { newlyMoved } from './network-g5-glide-pure.ts';
 import type { EntryHuman, EntrySession, EntryThread, Settings, Sharing } from './network-g5-measures-pure.ts';
 import { REDUCED } from './network-palette.ts';
 import { replayCut } from './network-timeline.ts';
@@ -219,7 +220,7 @@ function holdPlaces(d: Layout, nodes: GNode[], spoken: Map<string, number>) {
 }
 
 function placeNodes(d: Layout, nodes: GNode[], spoken: Map<string, number>, back: boolean) {
-  let moves = 0;
+  let placed = 0, underWay = 0;
   for (const n of nodes) {
     const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
     if (!p) continue;
@@ -227,14 +228,14 @@ function placeNodes(d: Layout, nodes: GNode[], spoken: Map<string, number>, back
     if (back || !Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
       n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
       n.vx = n.vy = n.vz = 0;
-      moves += 1;
+      placed += 1;
       if (graph.g5Parked?.delete(n.id)) {
         const v = graph.aviz.get(n.id) || graph.tviz.get(n.id) || graph.hviz.get(n.id);
         if (v) (v as { ne?: number | null }).ne = null;
       }
-    } else if (Math.abs((n.fx ?? 0) - p.x) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves += 1;
+    } else if (Math.abs((n.fx ?? 0) - p.x) + Math.abs((n.fz ?? 0) - p.z) > 0.05) underWay += 1;
   }
-  return moves;
+  return { placed, underWay };
 }
 
 function settled(d: Layout, again: () => Layout) {
@@ -338,7 +339,8 @@ export function setG5() {
     graph.deferReset = false;
     for (const n of nodes) { delete n.fx; delete n.fy; delete n.fz; }
   }
-  const moves = placeNodes(d, nodes, spoken, back);
+  const { placed, underWay } = placeNodes(d, nodes, spoken, back);
+  const moves = placed + (memory ? newlyMoved(memory, d.memory) : underWay);
   graph.g5 = d;
   if (graph.host) graph.host.style.visibility = '';
   if (graph.labelLayer) graph.labelLayer.style.visibility = '';
@@ -357,7 +359,7 @@ export function setG5() {
     });
   }
   // Fresh data already reheats the engine; otherwise delay so 3D library finishes simulation setup.
-  if (moves > 0 && !graph.donneesNeuves) {
+  if (placed + underWay > 0 && !graph.donneesNeuves) {
     clearTimeout(graph.g5T);
     graph.g5T = setTimeout(() => { if (graph.G) graph.G.d3ReheatSimulation(); }, 30);
   }
