@@ -261,6 +261,7 @@ type AvailableModel struct {
 	ToolAccountID int64
 	Capabilities  map[string]bool
 	Tool          string
+	GridTool      string
 	Scopes        []string
 	// Effort is the reasoning effort the model is started with to serve Rank;
 	// "" leaves the tool's default.

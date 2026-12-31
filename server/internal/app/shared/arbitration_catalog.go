@@ -304,7 +304,7 @@ func ResolveDeclaredModelsForAccounts(installations []domain.Installation, accou
 	if len(models) == 0 && len(idx.installedTools) == 0 && len(idx.byTool) == 0 {
 		return fallbackAllowedModels(catalog, localProvs)
 	}
-	return models
+	return domain.WithKeyModels(models, installations, accounts, choices, legacy)
 }
 
 func resolveCatalogEntry(

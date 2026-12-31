@@ -285,6 +285,10 @@ func applyChoicesToModel(models []AvailableModel, choices []LevelModelChoice, le
 	}
 	choices = choicesForModel(choices, m)
 	served := LevelsServedOf(m.Rank, m.UpToRank)
+	var inherited LevelsServed
+	if m.GridTool != "" && m.LevelsServed.Computed() {
+		served, inherited = m.LevelsServed, m.ChosenLevels
+	}
 	exact, wild := levelChoicesFor(choices, m.Tool, m.Account)
 	for rank, modelID := range exact {
 		applyLevelChoice(&served, choices, m, rank, modelID)
@@ -299,7 +303,7 @@ func applyChoicesToModel(models []AvailableModel, choices []LevelModelChoice, le
 		applyLevelChoice(&served, choices, m, rank, modelID)
 	}
 	served.MarkComputed()
-	m.LevelsServed, m.ChosenLevels = served, chosenAmong(served, choices, m)
+	m.LevelsServed, m.ChosenLevels = served, chosenAmong(served, choices, m)|inherited&served
 	return m
 }
 

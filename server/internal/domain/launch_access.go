@@ -41,6 +41,11 @@ func installationTakesAccount(inst Installation, acc ToolAccount) (takes, declar
 	return false, rules != nil
 }
 
+func toolAcceptsAccount(inst Installation, acc ToolAccount) bool {
+	takes, declared := installationTakesAccount(inst, acc)
+	return takes || !declared && acc.CredentialCustody != CredentialCustodyOdeaManaged
+}
+
 // Only the owner's marks keep a subscription out of the automatic choice, never its
 // access mode nor who pays (#3248).
 func EvaluateLaunchAccess(req LaunchAccessRequest) *Refusal {
@@ -69,8 +74,7 @@ func EvaluateLaunchAccess(req LaunchAccessRequest) *Refusal {
 }
 
 func checkToolAcceptsAccount(req LaunchAccessRequest, acc ToolAccount) *Refusal {
-	takes, declared := installationTakesAccount(req.Installation, acc)
-	if takes || !declared && acc.CredentialCustody != CredentialCustodyOdeaManaged {
+	if toolAcceptsAccount(req.Installation, acc) {
 		return nil
 	}
 	return Conflict(

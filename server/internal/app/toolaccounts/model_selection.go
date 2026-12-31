@@ -69,6 +69,7 @@ func (s *Service) GetUIModelSelection(ctx context.Context, actor domain.Actor) (
 		st.installations,
 		st.accounts,
 	)
+	catalog = domain.WithKeyModels(catalog, st.installations, st.accounts, choices, legacy)
 	inCatalog := declaredModelCatalogFunc(st.installations)
 	levels := buildModelSelectionLevels(st.arb, catalog, choices, legacy, st.quotaAccounts, st.accounts, inCatalog)
 	return ModelSelectionView{
@@ -197,6 +198,9 @@ func declaredModelsByTool(installations []domain.Installation) map[string]domain
 			continue
 		}
 		ids := domain.ExtractDeclaredModelIDs(inst.Capabilities)
+		for _, link := range inst.Accounts {
+			ids = append(ids, domain.ExtractDeclaredModelIDsFromArray(link.Models)...)
+		}
 		if len(ids) == 0 {
 			continue
 		}
