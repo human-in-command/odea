@@ -21,7 +21,7 @@ type requestScope struct {
 	// restated routes decode into a map and re-encode it into the type named,
 	// which refuses what it does not hold: a test of the handler package checks it.
 	restated map[string]string
-	silent map[string]string
+	silent   map[string]string
 }
 
 func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scope requestScope) error {
