@@ -43,6 +43,7 @@ function cardTitle(item: EntryView, model: import('./ribbon-card-pure.ts').Ribbo
   } else if (item.unmeasured) {
     lines.push(tp(item.unconnected === true ? 'forfaits.unconnected_tip' : 'forfaits.unmeasured_tip'));
   }
+  if (model.cost && !rows.length) lines.push(model.cost);
   if (model.volume) lines.push(model.volume);
   return lines.join('\n');
 }
@@ -63,13 +64,15 @@ export function renderCard(item: EntryView, expanded: boolean, onToggle: (ev: Ev
   const whenTxt = model.whenText
     || (model.whenIso ? `↻ ${compactDue(model.whenIso, Date.now())}` : null);
 
+  const cost = rows.length || pct ? null : model.cost;
+
   if (folded) {
     return h('button', attrs,
       h('span', { class: `pl-dot is-${model.tone}`, 'aria-hidden': 'true' }),
       h('span', { class: 'pl-chip-name', text: item.name }),
       rows.length
         ? h('span', { class: 'pl-chip-pct', text: rows.map((r) => `${r.short} ${r.foldedValue}`).join(' · ') })
-        : pct ? h('span', { class: 'pl-chip-pct', text: pct }) : null,
+        : pct || cost ? h('span', { class: 'pl-chip-pct', text: pct || cost }) : null,
       !rows.length && model.state !== 'available'
         ? h('span', { class: `pl-chip-state is-${model.tone}`, text: model.stateText })
         : null);
@@ -100,6 +103,7 @@ export function renderCard(item: EntryView, expanded: boolean, onToggle: (ev: Ev
         h('div', { class: 'pl-state' },
           h('span', { class: `pl-state-word is-${model.tone}`, text: model.stateText }),
           whenTxt ? h('span', { class: 'pl-when', text: whenTxt }) : null),
+        cost ? h('div', { class: 'pl-volume', text: cost }) : null,
         model.volume ? h('div', { class: 'pl-volume', text: model.volume }) : null,
         model.metered
           ? h('div', { class: 'pl-bars', 'aria-hidden': 'true' },

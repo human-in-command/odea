@@ -198,6 +198,7 @@ type AccountUsageRepository interface {
 	ListOwnerQuotaHistoryInRange(ctx context.Context, ownerUserID int64, since, until time.Time) ([]domain.QuotaHistorySample, error)
 	ListOwnerAccountUsageSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerAccountUsageSummary, error)
 	ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []AccountCycleQuery) ([]domain.UsageCycleVolume, error)
+	ListOwnerKeyUsage(ctx context.Context, ownerUserID int64, accountIDs []int64, since, until time.Time) ([]domain.UsageScreenSessionInput, map[int64]bool, error)
 }
 
 type SessionUsageLegacyRepository interface {

@@ -96,8 +96,7 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 			AccessMode: s.AccessMode, CredentialCustody: s.CredentialCustody, CredentialState: s.CredentialState,
 		})
 		entry := newQuotaAccountEntry(s, caps)
-		entry.AccessMode, entry.CredentialCustody = subscription.AccessMode, subscription.CredentialCustody
-		entry.CredentialState = subscription.CredentialState
+		entry.AccessMode, entry.CredentialCustody, entry.CredentialState = subscription.AccessMode, subscription.CredentialCustody, subscription.CredentialState
 		entry.CredentialFingerprint = httpx.NullableStrPtr(s.CredentialFingerprint)
 		entry.CredentialUpdatedAt = httpx.NullableTimeStr(s.CredentialUpdatedAt)
 		entry.KeyEntrustment = quotaKeyEntrustmentJSON(s.KeyEntrustment)
@@ -411,6 +410,9 @@ func (h *Handler) ComputeQuotaAccounts(ctx context.Context, userID int64, now ti
 	accounts := h.assembleQuotaAccounts(now, accountsIn, dedupByAcc, dedupOrder, usageSummary, slots, active)
 	for i := range accounts {
 		enrichQuotaAccess(&accounts[i], accountsIn[i], machines)
+	}
+	if includeUsage {
+		unread = h.attachKeyConsumption(ctx, userID, now, accounts, unread)
 	}
 	return accounts, unread, nil
 }

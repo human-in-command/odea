@@ -2,6 +2,7 @@ export type RibbonEntry = import('./account-quota-pure.ts').RibbonEntry;
 export type UsageBucket = import('./account-quota-pure.ts').UsageBucket;
 export type SubscriptionAccount = import('./account-quota-pure.ts').SubscriptionAccount;
 
+import { headerCostText } from './key-consumption-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { compactTokens } from './plan-metering-ribbon-pure.ts';
 import { normalizeScope, quotaDisplay, scopeLabel } from './plan-metering-core-pure.ts';
@@ -100,7 +101,7 @@ export function volumeLine(usage: UsageBucket|null|undefined, { sessions = false
   return parts.length ? parts.join(' · ') : tp('forfaits.no_activity');
 }
 
-export type RibbonCardModel = {state: string, tone: string, stateText: string, whenIso: string|null, whenText: string|null, volume: string|null, metered: boolean};
+export type RibbonCardModel = {state: string, tone: string, stateText: string, whenIso: string|null, whenText: string|null, volume: string|null, metered: boolean, cost: string|null};
 
 export function ribbonCardModel(item: RibbonEntry|null|undefined, nowMs: number = Date.now()): RibbonCardModel {
   const cs = entryAccounts(item);
@@ -136,5 +137,6 @@ export function ribbonCardModel(item: RibbonEntry|null|undefined, nowMs: number 
   // Out-of-service accounts carry no volume line; missing figures never show as zero (#911).
   const volume = verdict.excluded ? null : volumeLine(item && item.usage24h);
   const metered = !verdict.excluded && !(item && item.local) && providerHasMeter(cs);
-  return { state, tone, stateText, whenIso, whenText, volume, metered };
+  const cost = headerCostText(cs);
+  return { state, tone, stateText, whenIso, whenText, volume, metered, cost };
 }

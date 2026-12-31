@@ -1052,3 +1052,7 @@ func TestUsageEndpointsEstimatedCostUSDParity(t *testing.T) {
 		t.Fatalf("ActorSession must not receive owner-wide quota_estimates: %+v", qSessAPI.QuotaEstimates)
 	}
 }
+
+func (r *pr2aStubUsageRepo) ListOwnerKeyUsage(context.Context, int64, []int64, time.Time, time.Time) ([]domain.UsageScreenSessionInput, map[int64]bool, error) {
+	return nil, nil, nil
+}

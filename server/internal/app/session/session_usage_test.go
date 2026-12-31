@@ -450,3 +450,7 @@ func TestGetUIUsageViewDataRespectsOptionalReadFlags(t *testing.T) {
 		t.Fatalf("expected LoadUsageWindowBundle(includeCacheMinutes=false), got %v", repo.bundleCacheCalled)
 	}
 }
+
+func (r *sessionUsageStubRepo) ListOwnerKeyUsage(context.Context, int64, []int64, time.Time, time.Time) ([]domain.UsageScreenSessionInput, map[int64]bool, error) {
+	return nil, nil, nil
+}

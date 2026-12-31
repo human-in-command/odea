@@ -6566,6 +6566,9 @@ export interface DomainConnectorIncident {
   created_at: string;
 }
 
+/** Go: odea/server/internal/domain.ConsumptionPeriod */
+export type DomainConsumptionPeriod = '30d' | '7d' | 'today';
+
 /** Go: odea/server/internal/domain.ContentEncryptionMode */
 export type DomainContentEncryptionMode = 'off' | 'on';
 
@@ -6969,6 +6972,9 @@ export interface DomainJoinedEvent {
 
 /** Go: odea/server/internal/domain.JournalKind */
 export type DomainJournalKind = 'access_link_created' | 'access_link_expired' | 'access_link_revoked' | 'access_link_used' | 'account_created' | 'account_reactivated' | 'account_suspended' | 'administrator_given' | 'administrator_withdrawn' | 'invitation_created' | 'invitation_revoked' | 'machine_linked' | 'machine_removed' | 'member_added' | 'member_removed' | 'organization_created' | 'organization_renamed' | 'role_changed' | 'sign_in' | 'team_created' | 'team_removed';
+
+/** Go: odea/server/internal/domain.KeyConsumptionState */
+export type DomainKeyConsumptionState = 'measured' | 'never_used' | 'unreadable';
 
 /** Go: odea/server/internal/domain.LaunchBlockerReason */
 export type DomainLaunchBlockerReason = 'connected_consent_required' | 'connected_no_accepted_tool' | 'connected_no_agent';
@@ -11414,6 +11420,7 @@ export interface UiQuotaAccountItem {
   credential_updated_at: string | null;
   measurement_capabilities: UiQuotaMeasurementCapabilities;
   machine_access: UiQuotaMachineAccess[] | null;
+  consumption: UiQuotaKeyConsumption | null;
   entrust_stops_tools: string[] | null;
   entrust_from_machines: string[] | null;
   key_entrustment: UiQuotaKeyEntrustment | null;
@@ -11453,6 +11460,14 @@ export interface UiQuotaAvailability {
   resets_at: string | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaConsumptionPeriod */
+export interface UiQuotaConsumptionPeriod {
+  period: DomainConsumptionPeriod;
+  tokens: number;
+  cost_usd: number | null;
+  unpriced_models: string[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaForecast */
 export interface UiQuotaForecast {
   verdict: Apiv3QuotaForecastVerdict;
@@ -11480,6 +11495,12 @@ export interface UiQuotaHistoryResponse {
   now: string;
   since_min: number;
   measurements: UiQuotaHistoryPoint[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaKeyConsumption */
+export interface UiQuotaKeyConsumption {
+  state: DomainKeyConsumptionState;
+  periods: UiQuotaConsumptionPeriod[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaKeyEntrustment */
