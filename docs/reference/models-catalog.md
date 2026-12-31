@@ -19,8 +19,8 @@ Source: `server/models/*.json` and `server/models/catalog/*.json` (see [models.m
 | `dsh` | DeepSeek Harness | `dsh` | `openrouter` | — | — |
 | `gemini` | Gemini | `gemini` | `google` | `low`, `medium`, `high`, `xhigh` | `gemini-4-neon-medium` |
 | `grok` | Grok | `grok` | `xai` | — | `grok-build` |
-| `opencode` | OpenCode | `opencode` | `opencode` | — | — |
-| `pi` | Pi | `pi` | `openrouter` | — | — |
+| `opencode` | OpenCode | `opencode` | `opencode` | `low`, `medium`, `high`, `xhigh`, `max` | — |
+| `pi` | Pi | `pi` | `openrouter` | `low`, `medium`, `high`, `xhigh`, `max` | — |
 | `vibe` | Mistral Vibe | `vibe` | `mistral` | — | `mistral-large-4-0` |
 | `zcode` | ZCode | `zcode` | `zai` | any | — |
 
