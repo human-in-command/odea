@@ -299,8 +299,6 @@ button.fp-chip-b { cursor: pointer; }
   border: 1px solid rgba(var(--live-rgb), .32); background: rgba(var(--live-rgb), .05); }
 .gs-choice-badge { font-family: var(--mono); font-size: 10.5px; padding: 1px 6px; border-radius: 999px;
   background: rgba(var(--live-rgb), .12); color: var(--live); border: 1px solid rgba(var(--live-rgb), .35); }
-.pt-threadshead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pt-nf-btn { margin-left: auto; }
 .ss-nf-btn { width: auto; }
 .ss-actions-quick { display: flex; flex-wrap: wrap; gap: 6px; }
 .ss-action-link { font-size: 12px; padding: 2px 8px; border-radius: 6px;

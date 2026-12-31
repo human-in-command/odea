@@ -1,6 +1,3 @@
-.pt-fact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px;
-  position: relative; }
-.pt-write .actions { margin-top: 8px; }
 .pt-for { display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
   min-height: 34px; cursor: pointer; }
 .pt-for > span { font-family: var(--mono); font-size: 11px; letter-spacing: .03em;
@@ -13,21 +10,6 @@
 .cmp-act .pt-for { margin-left: 0; }
 .cmp-act .pt-for-sel { max-width: 240px; }
 .pt-more { min-width: 36px; padding: 0 10px; font-weight: 600; }
-.pt-pmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30;
-  min-width: 230px; max-width: min(320px, 100%);
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(var(--shadow-rgb), .4); padding: 4px; }
-.pt-pitem { display: block; width: 100%; text-align: left; background: none;
-  border: none; border-radius: 7px; padding: 8px 10px; color: var(--text);
-  font: inherit; font-size: 13.5px; line-height: 1.35; cursor: pointer;
-  overflow-wrap: anywhere; }
-.pt-pitem:hover { background: rgba(var(--accent-rgb), .14); }
-.pt-pitem.pt-manage { margin-top: 2px; color: var(--muted); font-size: 12.5px;
-  border-top: 1px solid var(--line); border-radius: 0 0 7px 7px; }
-.pt-pitem.pt-manage:hover { background: rgba(var(--accent-rgb), .1); }
-.pt-pitem.vide { color: var(--faint); }
-.pt-pcharg { padding: 8px 10px; font-size: 12.5px; }
-.pt-pmenu .error-line { margin: 2px 8px 6px; }
 .pt-management { display: flex; flex-direction: column; gap: 8px; margin-top: 4px;
   border-top: 1px dashed var(--line); padding-top: 10px; cursor: default; }
 .pt-ghead { display: flex; align-items: center; gap: 8px; }
@@ -48,10 +30,6 @@ textarea.pt-field { resize: vertical; min-height: 56px; }
 .pt-pplace { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .pt-pplace .pt-field { width: auto; flex: 1; min-width: 0; }
 .pt-prow-l { font-size: 11px; }
-.pt-presets { display: contents; }
-.pt-preset { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
-.pt-thread.narrow .pt-xt { -webkit-line-clamp: 2; }
-.pt-thread [role="status"]:empty { display: none; }
 
 .cmp-shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .cmp-shortcuts .cmp-rac { max-width: 100%; overflow-wrap: anywhere; text-align: left; }

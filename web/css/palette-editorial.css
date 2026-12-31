@@ -16,7 +16,6 @@
   color: var(--text);
 }
 :root[data-palette="editorial"] .thread-title,
-:root[data-palette="editorial"] .pt-fsubj,
 :root[data-palette="editorial"] .pt-card h3,
 :root[data-palette="editorial"] .lock-title {
   font-family: var(--serif); font-variation-settings: "opsz" 72, "SOFT" 0, "WONK" 0;
@@ -27,7 +26,6 @@
   font-family: var(--mono); letter-spacing: .16em; text-transform: uppercase;
 }
 :root[data-palette="editorial"] .card,
-:root[data-palette="editorial"] .pt-thread,
 :root[data-palette="editorial"] .pt-card,
 :root[data-palette="editorial"] #thread-main .cmp-box,
 :root[data-palette="editorial"] .mo-card,
@@ -39,7 +37,6 @@
   box-shadow: 0 18px 46px -28px rgba(var(--shadow-rgb),.5);
 }
 :root[data-theme="clair"][data-palette="editorial"] .card,
-:root[data-theme="clair"][data-palette="editorial"] .pt-thread,
 :root[data-theme="clair"][data-palette="editorial"] .mo-card,
 :root[data-theme="clair"][data-palette="editorial"] .fich-card,
 :root[data-theme="clair"][data-palette="editorial"] .menu-pop,
@@ -60,7 +57,6 @@
 :root[data-palette="editorial"] .pt-q,
 :root[data-palette="editorial"] .pt-card .pt-copt,
 :root[data-palette="editorial"] .pt-pill,
-:root[data-palette="editorial"] .pt-frev,
 :root[data-palette="editorial"] .tag,
 :root[data-palette="editorial"] .doc-sign,
 :root[data-palette="editorial"] .docs-ct-group,
@@ -84,9 +80,6 @@
   box-shadow: none;
 }
 :root[data-palette="editorial"] #app .trv[data-mode="mobile"] .trv-answer .trv-ans-send:not(:disabled) { background-color: var(--panel); }
-:root[data-palette="editorial"] .pt-threadshead .pt-nf-btn {
-  width: auto; margin-left: auto;
-}
 :root[data-palette="editorial"] .tag.humain {
   background: var(--accent); color: var(--on-accent);
 }
@@ -307,7 +300,7 @@
   background: var(--metal-filet) bottom / 100% 1px no-repeat, var(--ed-btn-bg-on);
   box-shadow: var(--ed-btn-shadow-on);
 }
-:root[data-theme="sombre"][data-palette="editorial"] #app :is(.card, .pt-thread, .mo-card, .fich-card, .cmp-box, .thread-item:not(.sel):not(.on):not(.active), .ss-col, .ss-s, .cp-fen, .pt-copt, .pt-opt) {
+:root[data-theme="sombre"][data-palette="editorial"] #app :is(.card, .mo-card, .fich-card, .cmp-box, .thread-item:not(.sel):not(.on):not(.active), .ss-col, .ss-s, .cp-fen, .pt-copt, .pt-opt) {
   border-color: var(--ed-card-border);
   box-shadow: var(--ed-card-shadow);
 }

@@ -20,7 +20,6 @@ import { alertsPills, notifyQuestions } from './for-you-alerts.ts';
 import { autoAnswersBar } from './auto-answers.ts';
 import { newcomerGuide } from '../threads/newcomer-guide.ts';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.ts';
-import { place } from './for-you-threads.ts';
 import { createHeldPaint } from './for-you-paint-pure.ts';
 import { createForYouRefreshCoalescer } from './for-you-refresh-pure.ts';
 import { afterCard } from './for-you-card.ts';
@@ -28,7 +27,6 @@ import { followingRow, leaveFor, deferLeave, settleQuestion, forgetFrieze, mount
 import { wholeTitle, writeTitle } from './for-you-system-card.ts';
 import { restoreSysSections } from './for-you-sys.ts';
 import { systemKeys } from './for-you-system-pure.ts';
-import { FRIEZE_QUERY } from './for-you-frieze-pure.ts';
 import { deckEntries, plainDecks } from './for-you-deck-pure.ts';
 import { acceptRead, dropCard, forYouStep, startRead, type ForYouEffect } from './for-you-gestures-pure.ts';
 import { redrawBlocked } from './for-you-pile-pure.ts';
@@ -64,6 +62,15 @@ function refreshForYouSpaceBadges() {
   }
 }
 
+function place(parent: Element, wanted: (Node | null | undefined)[]) {
+  const nodes = (wanted.filter(Boolean) as Node[]);
+  const keep = new Set(nodes);
+  for (const node of [...parent.childNodes]) if (!keep.has(node)) parent.removeChild(node);
+  nodes.forEach((node, i) => {
+    if (parent.childNodes[i] !== node) parent.insertBefore(node, parent.childNodes[i] || null);
+  });
+}
+
 /**
  * Do not redraw a view where the user is writing (typing, draft, open confirmation, or send
  * in flight) so clicks and typed input are not lost; badges and notices still update.
@@ -76,7 +83,7 @@ function ptBusy(navigation: Navigation, root?: HTMLElement) {
     pressed: ptState.press,
     checkedOption: $$('.pt-q:not(.envoi) .pt-opt input', el).some((b) => b.checked),
     openConfirm: !!$('.confirm:not([hidden])', el),
-    openMenu: !!$('.pt-pmenu:not([hidden]), .pt-management:not([hidden]), .pt-more-menu:not([hidden])', el),
+    openMenu: !!$('.pt-management:not([hidden]), .pt-more-menu:not([hidden])', el),
     unsavedText: !!$$('.pt-q[data-dirty]', el).length,
     swiping: !!$('.pt-card.swipe', el),
     sending: !!ptState.sends.size,
@@ -234,7 +241,6 @@ export function forgetForYou() {
   ptState.data = null;
   ptState.readAt = null;
   ptState.sigRendered = null;
-  ptState.threadsEls.clear();
   topPaint.cancel();
   forgetFrieze();
   clear($('#view-pourtoi'));
@@ -408,7 +414,6 @@ function renderForYou(navigation: boolean, shares?: {top: string, threads: strin
     refreshFrieze();
   } else {
     const beforeZone = !navigation ? $('.pt-stack', el) : null;
-    if (navigation) ptState.threadsEls.clear();
     clear(el);
     ptState.sigRendered = shares || ptParts();
     const { nq, beforeZone: headNodes, afterZone: tailNodes } = buildMainSections(data);
@@ -445,7 +450,6 @@ Object.assign(ptState.callbacks, {
   forgetCard,
   applyBadge,
   ptUpdateOnPlace,
-  redrawThreads: () => {},
   ptQuestion,
   ptPost,
   redrawOpen,
@@ -456,10 +460,6 @@ Object.assign(ptState.callbacks, {
   deferLeave,
   settleQuestion,
   redraw: () => renderForYou(false),
-});
-
-window.matchMedia(FRIEZE_QUERY).addEventListener('change', () => {
-  ptState.threadsEls.clear();
 });
 
 // Keep filter-change reload quiet so switched-in questions do not notify.

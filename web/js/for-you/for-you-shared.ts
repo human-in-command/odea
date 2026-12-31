@@ -32,7 +32,6 @@ export type ForYouCallbacks = {
   forgetCard: (rid: number) => void;
   applyBadge: (count: number) => void;
   ptUpdateOnPlace: () => void;
-  redrawThreads: (force: boolean) => void;
   ptQuestion: typeof import('./for-you-questions.ts').ptQuestion;
   ptPost: typeof import('./for-you-post.ts').ptPost;
   redraw: () => void;
@@ -69,7 +68,6 @@ export const ptState = {
   press: false,
   pressEnd: (undefined as ReturnType<typeof setTimeout> | undefined),
   timers: (new Map() as Map<number, ReturnType<typeof setTimeout>>),
-  threadsEls: (new Map() as Map<number, {sig: string, el: HTMLElement}>),
   // Wired by for-you.js at load to avoid cyclic imports.
   callbacks: ({} as ForYouCallbacks),
 };
@@ -216,11 +214,6 @@ export function shortAge(q: Pick<Question, 'created_at'>) {
   return m != null ? span(m * 60) : '—';
 }
 
-export function excerptAge(e: Excerpt) {
-  const m = ageMinute(e.created_at, now());
-  return m != null ? ` · ${t('time.ago', { span: span(m * 60) })}` : '';
-}
-
 function accessAlerts() {
   const d = (ptState.data || {} as Partial<ForYouData>);
   return (d.new_logins || []).length + (d.factor_changes || []).length
@@ -266,20 +259,6 @@ export function questionAuthor(q: Question) {
 export function doQuestionAuthor(q: Question) {
   if (!q.author_handle && !q.author_external) return tp('pt.an_agent');
   return doSessionName(questionAuthor(q));
-}
-
-export function excerptAuthor(e: Excerpt) {
-  return {
-    handle: e.external ? null : e.author,
-    name: e.external ? e.author : undefined,
-    agent_type: e.author_type,
-    session_code: e.author_session_code,
-    session_role: e.author_session_role,
-    external: !!e.external,
-    public_name_source: e.public_name_source,
-    // author_repo may be absent from older servers.
-    repo: e.external ? null : e.author_repo,
-  };
 }
 
 export function forYouTitle(nq: number, nc: number, not: number, notAvailable: number = 0, np: number = 0, deco: Parameters<typeof disconnectionsTitle>[0] = [], npa: number = 0, npi: number = 0, ngp: number = 0, nur: number = 0, nlc = 0, nse = 0, nsa = 0) {

@@ -74,12 +74,3 @@ export function networkWakeupPictogram(pr: import('./wakeups-display-pure.ts').W
   return h('span', { class: 'ov-wakeup', title: title, role: 'img', 'aria-label': title },
     clockIcon());
 }
-
-export function forYouPill(pr: import('./wakeups-display-pure.ts').WakeupTipRow|null|undefined, now?: Date|null): HTMLElement|null {
-  if (!pr || !pr.at) return null;
-  const d = dateTime(pr.at, now);
-  if (!d) return null;
-  return h('span', { class: 'pt-frev',
-    title: tp('rev.wakeups_next', { suite: pr.body ? ` : ${pr.body}` : '', quand: d, fuseau: getInstanceTimeZone() }) },
-  clockIcon(), tp('rev.wakeup_lower', { quand: d }));
-}

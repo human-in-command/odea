@@ -42,7 +42,6 @@
 .ov-grid .glabel.g5-rule { border: 0; box-shadow: none; letter-spacing: .04em; }
 
 :root[data-palette="emeraude"] .card,
-:root[data-palette="emeraude"] .pt-thread,
 :root[data-palette="emeraude"] .pt-card,
 :root[data-palette="emeraude"] .ov-grid .graph-tools,
 :root[data-palette="emeraude"] .ov-grid .gtip,
@@ -64,7 +63,6 @@
 }
 
 :root[data-palette="forge"] .card,
-:root[data-palette="forge"] .pt-thread,
 :root[data-palette="forge"] .pt-card,
 :root[data-palette="forge"] .ov-grid .graph-tools,
 :root[data-palette="forge"] .ov-grid .gtip,
@@ -92,7 +90,6 @@
 }
 
 :root[data-palette="obsidienne"] .card,
-:root[data-palette="obsidienne"] .pt-thread,
 :root[data-palette="obsidienne"] .pt-card,
 :root[data-palette="obsidienne"] #thread-main .cmp-box,
 :root[data-palette="obsidienne"] .mo-card,
@@ -108,7 +105,6 @@
 }
 
 :root[data-palette="nocturne"] .card,
-:root[data-palette="nocturne"] .pt-thread,
 :root[data-palette="nocturne"] .pt-card,
 :root[data-palette="nocturne"] #thread-main .cmp-box,
 :root[data-palette="nocturne"] .mo-card,

@@ -209,7 +209,6 @@ const MODULES = [
   'for-you/for-you-system-parts.ts',
   'for-you/for-you-system-pure.ts',
   'for-you/for-you-system-reconnect.ts',
-  'for-you/for-you-threads.ts',
   'for-you/for-you.ts',
   'i18n/i18n-pure.ts',
   'i18n/i18n.ts',

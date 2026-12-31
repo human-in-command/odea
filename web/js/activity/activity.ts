@@ -14,7 +14,7 @@ import { duration, agentState, sessionActivityState, sessionWorking, sessionBack
   workingIds, indexItems, kTokens, STATE_LABEL, stateLine,
   activityName, topSummary, carrierSession, stateText, topText, tokensTitle, tokensPerHour } from './activity-pure.ts';
 import { transitiveBusyThreads, parseServerWorkingThreads, parseServerBackgroundJobThreads,
-  workingDiamondLabel, backgroundJobLabel } from './activity-threads-pure.ts';
+  backgroundJobLabel } from './activity-threads-pure.ts';
 
 import type { SessionActivityResponseJSON as ActivityResponse } from '../../../tests/front/types/api.generated.js';
 import type {
@@ -349,27 +349,6 @@ function markThread() {
       const bgEl = ($('.th-bgjob', row) as HTMLElement | null);
       setBgJobDots(bgEl, isBgJob, tid, row);
     }
-  });
-  $$('.pt-thread[data-tid]').forEach((el) => {
-    const card = (el as MarkedEl);
-    const tid = Number(card.dataset.tid);
-    if (!Number.isInteger(tid) || tid <= 0) return;
-    const isWorking = threadHasWorking(null, tid, !!card.__serverWorking);
-    const isBgJob = !isWorking && threadHasBackgroundJob(null, tid, !!card.__serverBgJob);
-    card.classList.toggle('is-working', isWorking);
-    card.classList.toggle('is-bg-job', isBgJob);
-    const dz = ($('.pt-work-dz', card) as HTMLElement | null);
-    if (dz) {
-      dz.hidden = !isWorking;
-      if (isWorking) {
-        const info = threadWorkingState(tid);
-        const label = info ? workingDiamondLabel(info) : (card.__workingLabel || tp('act.thread_working'));
-        dz.setAttribute('aria-label', label);
-        dz.title = label;
-      }
-    }
-    const bgEl = ($('.pt-bgjob-dots', card) as HTMLElement | null);
-    setBgJobDots(bgEl, isBgJob, tid, card);
   });
 }
 
