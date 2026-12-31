@@ -6,7 +6,7 @@ const SEAT = { outward: 2, middle: 0.1, lead: 0.5 };
 const MEND = { towers: 2, least: 200, travel: 0.5, part: 0.25 };
 
 export interface Seated { nets: Net[]; known: Map<string, At>; leads: Map<string, string> }
-export interface MendGround { ids: string[]; hidden: Disc[] }
+export interface MendGround { ids: string[]; hidden: Disc[]; within: Disc }
 
 function seatCost(id: string, placed: Disc[], radius: number, { nets, known, leads }: Seated) {
   const lines = linesOf(new Map([...known, [id, { x: 0, z: 0 }]]), nets, CROSSING);
@@ -24,11 +24,12 @@ function seatCost(id: string, placed: Disc[], radius: number, { nets, known, lea
   };
 }
 
-function cheapestSeat(placed: Disc[], radius: number, gap: number, costOf: (at: At) => number) {
+function cheapestSeat(placed: Disc[], radius: number, gap: number, costOf: (at: At) => number, within: Disc = { x: 0, z: 0, r: Infinity }) {
   let best: At | null = null, least = Infinity;
   for (const disc of placed) for (let k = 0; k < SPOKES; k++) {
     const reach = disc.r + radius + gap, turn = k / SPOKES * TAU;
     const at = { x: disc.x + Math.cos(turn) * reach, z: disc.z + Math.sin(turn) * reach };
+    if (Math.hypot(at.x - within.x, at.z - within.z) + radius > within.r + GAIN) continue;
     if (placed.some((other) => Math.hypot(other.x - at.x, other.z - at.z) < other.r + radius + gap - GAIN)) continue;
     const cost = costOf(at);
     if (cost < least - GAIN) { least = cost; best = at; }
@@ -41,18 +42,18 @@ export function newcomerSeat(id: string, placed: Disc[], radius: number, gap: nu
   return cheapestSeat(placed, radius, gap, seatCost(id, placed, radius, seated))?.at ?? null;
 }
 
-export function mendSeats(grounds: MendGround[], radii: Map<string, number>, gap: number, seated: Seated): Map<string, At> {
+export function mendSeats(groundsOf: (known: Map<string, At>) => MendGround[], radii: Map<string, number>, gap: number, seated: Seated): Map<string, At> {
   const known = new Map(seated.known), moved: Map<string, At> = new Map();
   const radiusOf = (id: string) => radii.get(id) as number;
   const bestMove = () => {
     let best: { id: string; at: At; gain: number } | null = null;
-    for (const { ids, hidden } of grounds) for (const id of ids) {
+    for (const { ids, hidden, within } of groundsOf(known)) for (const id of ids) {
       const from = known.get(id), others = ids.filter((other) => other !== id && known.has(other));
       if (!from || !others.length || moved.has(id)) continue;
       const placed = [...hidden, ...others.map((other) => ({ ...known.get(other) as At, r: radiusOf(other) }))];
       const costOf = seatCost(id, placed, radiusOf(id), { ...seated, known }), now = costOf(from);
       if (now < MEND.least) continue;
-      const found = cheapestSeat(placed, radiusOf(id), gap, costOf);
+      const found = cheapestSeat(placed, radiusOf(id), gap, costOf, within);
       if (!found) continue;
       const gain = now - found.cost - MEND.travel * Math.hypot(found.at.x - from.x, found.at.z - from.z);
       if (gain >= Math.max(MEND.least, MEND.part * now) && gain > (best?.gain ?? 0) + GAIN) best = { id, at: found.at, gain };

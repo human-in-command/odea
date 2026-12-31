@@ -39,6 +39,7 @@ export interface Ground {
   size: number;
   seats: Map<string, Seat>;
   at?: { x: number; z: number };
+  aside?: { x: number; z: number };
   lent?: { team: number; turn: number; ring: number; u: { x: number; z: number } };
 }
 

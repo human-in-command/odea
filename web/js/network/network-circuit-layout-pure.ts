@@ -15,6 +15,7 @@ export type Facing = {beta: number, turn: number, mirror: number};
 
 export const CIRCUIT_GAP = 38;
 export const DISC_PAD = 18;
+export const HELD_AIR = 40;
 
 const TAU = Math.PI * 2;
 const LANE = 0.52, SLACK = 1.15, CROWN_MOST = 3;
