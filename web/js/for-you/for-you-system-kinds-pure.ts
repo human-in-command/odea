@@ -3,7 +3,7 @@ import { alertText } from '../admin/logins-pure.ts';
 import { formatProjectAlertSummary } from '../projects/repositories-pure.ts';
 import { launchConsentView } from '../machines/launch-consent-pure.ts';
 import { enrollmentText, factorLine, factorReminderKey, requestAuthor } from './for-you-pure.ts';
-import { keyEntrustmentLines } from './for-you-key-entrustment-pure.ts';
+import { keyEntrustmentAwaitsAnswer, keyEntrustmentLines } from './for-you-key-entrustment-pure.ts';
 import type { KeyEntrustmentCard } from './for-you-key-entrustment-pure.ts';
 import { formatShortDayTime } from '../core/formats-pure.ts';
 import { gatewayProposalView, pendingInviteView, unapprovedRepositoryView } from './for-you-sections-pure.ts';
@@ -37,6 +37,7 @@ export type SystemView = {
   asks: boolean;
   item: any;
   at: string;
+  until?: string;
   who: string;
   project: string;
   colorSlot: number|null;
@@ -59,6 +60,7 @@ export type Names = {
   agent: (address: string) => string;
   admin?: boolean;
   tool?: (id: string) => string;
+  provider?: (id: string) => string;
 };
 
 export const SCREENS = {
@@ -86,21 +88,25 @@ function odeaRequestView(kind: string, id: number, item: any, fields: Partial<Sy
   return makeView(kind, id, item, { urgent: true, yields: true, asks: true, who: 'Odea', ...fields });
 }
 
-export function keyEntrustmentView(card: KeyEntrustmentCard, names: Names): SystemView {
+function keyEntrustmentView(card: KeyEntrustmentCard, names: Names): SystemView {
   const path = `/api/v3/ui/key-entrustments/${card.id}`;
   const lines = keyEntrustmentLines({ ...card, stops_tools: (card.stops_tools || []).map(names.tool || ((t) => t)) });
   return odeaRequestView('key', card.id, card, {
     at: card.requested_at, threadId: card.thread_id, screen: SCREENS.subscriptions(),
-    title: tp('ke.title', { label: card.label, provider: card.provider }),
+    until: tp('ke.until', { when: formatShortDayTime(new Date(card.expires_at)) }),
+    title: tp('ke.title', { label: card.label, provider: (names.provider || ((id) => id))(card.provider) }),
     lines: [card.requester ? tp('ke.from', { who: names.agent(card.requester) }) : '',
       ...lines.map((line) => tp(line.key, line.values)),
-      tp('ke.expires', { when: formatShortDayTime(new Date(card.expires_at)) })].filter(Boolean),
+      tp('ke.unanswered')].filter(Boolean),
     choices: [
       { id: 'approve', label: tp('ke.accept'), path: `${path}/approve`, body: {}, toast: tp('ke.on_its_way', { machine: card.machine }) },
       { id: 'refuse', label: tp('ke.refuse'), path: `${path}/refuse`, body: {} },
     ],
   });
 }
+
+export const keyEntrustmentViews = (cards: KeyEntrustmentCard[], names: Names) =>
+  cards.filter(keyEntrustmentAwaitsAnswer).map((card) => keyEntrustmentView(card, names));
 
 export function inviteView(inv: any): SystemView {
   const v = pendingInviteView(inv);

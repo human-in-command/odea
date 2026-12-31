@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { handoffView, permissionView, systemViews, viewSignature } from '../../../web/js/for-you/for-you-system-pure.ts';
 import { NO_HISTORY, friezeRows, requestCount, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
-import { carouselPosition } from '../../../web/js/for-you/for-you-shape-pure.ts';
+import { carouselPendingRows, carouselPosition } from '../../../web/js/for-you/for-you-shape-pure.ts';
 
 const names = { session: (p) => p.session_role, agent: (a) => a };
 const abandoned = (more = {}) => ({ id: 6, state: 'abandoned', previous: { name: 'Analyst' }, successor: null,
@@ -93,7 +93,7 @@ test('a key to entrust is a system card with its consequences written and nothin
     assert.equal(view.asks, true);
     assert.equal(view.seen, null);
     assert.ok(view.lines.some((line) => line.includes('codex')));
-    assert.ok(view.lines.includes(lang === 'fr' ? 'Elle servira ensuite sur tous vos postes.' : 'It will then serve on all your machines.'));
+    assert.ok(view.lines.includes(lang === 'fr' ? 'Elle servira ensuite sur tous tes postes.' : 'It will then serve on all your machines.'));
     assert.deepEqual(view.choices.map((c) => c.path),
       ['/api/v3/ui/key-entrustments/7/approve', '/api/v3/ui/key-entrustments/7/refuse']);
   });
@@ -104,4 +104,11 @@ test('a key to entrust comes after the permissions and before the questions', ()
   const question = { request_id: 1, thread_id: 1, thread_subject: 'S', content: 'Ship?', created_at: '2026-01-03T00:00:00Z' };
   const shown = friezeRows(NO_HISTORY, { waiting: [question], done: new Set(), system: rows }, (group) => group);
   assert.deepEqual(shown.map((row) => row.key), ['h-waiting', 'sys-permission-7', 'sys-key-7', 'q1']);
+});
+
+test('at opening: the permission, then the request from Odea, then the questions', () => {
+  const rows = systemCardRows(systemViews({ key_entrustments: [keyCard()], permissions: [request()] }, names));
+  const question = { request_id: 1, thread_id: 1, thread_subject: 'S', content: 'Ship?', created_at: '2026-01-03T00:00:00Z' };
+  const shown = friezeRows(NO_HISTORY, { waiting: [question], done: new Set(), system: rows }, (group) => group);
+  assert.deepEqual(carouselPendingRows(shown).map((row) => row.key), ['sys-permission-7', 'sys-key-7', 'q1']);
 });

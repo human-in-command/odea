@@ -382,6 +382,7 @@ const asks = (r: Row) => (r.kind === 'waiting' && r.rid != null) || r.kind === '
 
 export function openingKey(rows: Row[]): string | null {
   const row = rows.find((r) => r.kind === 'permission')
+    || rows.find((r) => r.kind === 'system' && r.card && r.asks)
     || rows.filter((r) => r.back && asks(r)).at(-1)
     || rows.filter(asks).at(-1)
     || rows.find((r) => r.kind === 'system');

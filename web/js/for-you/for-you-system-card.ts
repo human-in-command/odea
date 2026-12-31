@@ -7,7 +7,7 @@ import { getCurrentUser, isPlatformAdmin } from '../shell/state.ts';
 import { choiceBlock } from './for-you-system-choices.ts';
 import { extraNodes, gatewayResult } from './for-you-system-parts.ts';
 import { reconnectZone } from './for-you-system-reconnect.ts';
-import { toolDisplayName } from '../core/tools.ts';
+import { providerName, toolDisplayName } from '../core/tools.ts';
 import { permissionParts, timeLeft } from './for-you-permission.ts';
 import { systemViews, viewSignature } from './for-you-system-pure.ts';
 
@@ -30,7 +30,7 @@ export type CardParts = {
   reason?: HTMLInputElement|null;
 };
 
-const names = () => ({ session: doSessionName, agent: humanAgent, tool: toolDisplayName,
+const names = () => ({ session: doSessionName, agent: humanAgent, tool: toolDisplayName, provider: providerName,
   admin: getCurrentUser() !== null && isPlatformAdmin() });
 
 export const views = () => systemViews(ptState.data, names());
@@ -119,6 +119,7 @@ function systemCard(view: SystemView, hooks: SystemHooks) {
     h('span', { class: 'pt-cfil', text: view.who }),
     view.project && view.project !== view.who ? h('b', { class: 'pt-cname', text: view.project }) : null,
     view.at ? h('span', { class: 'pt-cage', dataset: { at: view.at }, text: ago(view.at) }) : null,
+    view.until ? h('span', { class: 'pt-cage pt-cuntil', text: view.until }) : null,
     forYouSpaceBadge(view.item),
     screenLink(view)),
   h('h2', { class: 'pt-ctitle', text: view.title }),

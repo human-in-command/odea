@@ -139,6 +139,15 @@ test('on arrival: a waiting permission, else the oldest waiting question, never 
   assert.equal(openingKey([]), null);
 });
 
+test('on arrival, a request from Odea opens after a permission and before any question', () => {
+  const request = { key: 'sys-invite-1', kind: 'system', card: true, asks: true, rid: null };
+  const notice = { key: 'sys-login-1', kind: 'system', card: true, asks: false, rid: null };
+  const rows = [notice, request, { ...row('q9', 'waiting'), back: true }, row('q4', 'waiting')];
+  assert.equal(openingKey(rows), 'sys-invite-1');
+  assert.equal(openingKey([...rows, { key: 'sys-permission-4', kind: 'permission', rid: null }]), 'sys-permission-4');
+  assert.equal(openingKey([notice, row('q4', 'waiting')]), 'q4');
+});
+
 test('recordSettledQuestion moves an answered question into settled history before the next fetch', () => {
   const waitingQ = item(5, { waiting: true, content: 'Ship now?', options: ['Yes', 'No'] });
   const h0 = { items: [waitingQ, item(2)], entries: [], next: null, previous: null };
