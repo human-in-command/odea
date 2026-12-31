@@ -32,12 +32,12 @@ const STRUCTURES = new Set(`
 const KEYED_BY_CODE = ['shades', 'takeovers'];
 const KEYED_BY_NUMBER = ['working_threads'];
 
-const KEY = /^(?:(s:)(.*)|(h:)(.*?)(\|clos)?|(~terminees:)(.*))$/;
+const KEY = /^(?:(s:)(.*)|(h:)(.*?)(\|clos)?)$/;
 
 function through(key: string, change: (field: string, part: string) => string | null): string | null {
-  const [, session, place, human, who, end, ended, repo] = KEY.exec(key) || [];
-  const part = session ? change('place_key', place) : human ? change('person', who) : ended ? change('repo', repo) : null;
-  return part === null ? null : `${session || human || ended}${part}${end || ''}`;
+  const [, session, place, human, who, end] = KEY.exec(key) || [];
+  const part = session ? change('place_key', place) : human ? change('person', who) : null;
+  return part === null ? null : `${session || human}${part}${end || ''}`;
 }
 
 export function createNameMask(publicNames: PublicNames, say: Say, known?: KnownPlaces): NameMask {

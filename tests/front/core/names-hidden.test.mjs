@@ -179,7 +179,7 @@ test('texts follow the language of the interface', () => {
 test('a place key is translated there and back', () => {
   const mask = maskOf();
   mask.masked(overview());
-  for (const key of ['s:zqxshop-claude-code@zqxbox#zqx40', 'h:zqxalice@zqxhub', 'h:zqxguest@zqxhub|clos', '~terminees:zqxshop', 'zqx40']) {
+  for (const key of ['s:zqxshop-claude-code@zqxbox#zqx40', 'h:zqxalice@zqxhub', 'h:zqxguest@zqxhub|clos', 'zqx40']) {
     const shown = mask.key(key);
     assert.ok(!PLANTED.test(shown), shown);
     assert.equal(mask.key(key), shown);
