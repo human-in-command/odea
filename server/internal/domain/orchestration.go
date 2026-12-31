@@ -80,6 +80,8 @@ type ToolAccount struct {
 	// PreferredTool is the optional tool assigned to this account by the operator.
 	PreferredTool     string
 	PromptCacheTTL    CacheWriteTTL
+	UnusedCredit      UnusedCredit
+	AtZero            AtZero
 	AccessMode        AccessMode
 	CredentialCustody CredentialCustody
 	CredentialState   CredentialState
@@ -324,6 +326,9 @@ type Arbiter struct {
 	PreferredTools   map[string]string
 	LastLaunch       map[string]time.Time
 	AccountTiers     map[string]BillingTier
+	PaidPerUse       map[string]bool
+	CreditLost       map[string]bool
+	BillsAtZero      map[string]bool
 	LocalUnavailable map[string]string
 	QuotaPaused      map[string]bool
 	Unreadable       map[string]bool

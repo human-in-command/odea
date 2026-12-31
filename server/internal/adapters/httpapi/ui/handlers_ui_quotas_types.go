@@ -258,6 +258,12 @@ type setPromptCacheTTLResponse struct {
 	PromptCacheTTL *apiv3.PromptCacheChoice `json:"prompt_cache_ttl"`
 }
 
+type setKeyTermsResponse struct {
+	AccountID    int64               `json:"account_id"`
+	UnusedCredit *apiv3.UnusedCredit `json:"unused_credit"`
+	AtZero       *apiv3.AtZero       `json:"at_zero"`
+}
+
 // SetBillingTierResponse is the billing-tier response.
 type SetBillingTierResponse struct {
 	AccountID             int64               `json:"account_id"`

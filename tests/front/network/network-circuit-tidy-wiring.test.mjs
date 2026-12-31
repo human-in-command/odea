@@ -38,6 +38,7 @@ const { trackRouter } = await load('network/network-circuit-routing-pure.ts');
 const { forgetLayout, setG5 } = await load('network/network-g5.ts');
 const { screenTarget, circuitHover } = await load('network/network-pointer.ts');
 const { setCurrent } = await load('shell/state.ts');
+const { recordNetworkTelemetry } = await load('core/telemetry.ts');
 const { selectRendered } = await load('network/network-renders.ts');
 const { createTimeline, resetReplay } = await load('network/network-timeline.ts');
 const { restScene } = await load('network/network-bundle.ts');
@@ -66,7 +67,7 @@ const RULE = { ...G5, nets: NETS, circuit: true };
 const STRAY = '13';
 const astray = (kept) => {
   const at = kept.seats.get(STRAY);
-  kept.seats.set(STRAY, { ...at, x: at.x + 900 });
+  kept.seats.set(STRAY, { ...at, x: at.x + 115 });
   return kept;
 };
 
@@ -618,6 +619,22 @@ test('at most two towers are mended after a change, and the others do not move',
   const moved = [...nodes.values()].filter((n) => n.sess).filter((n, i) => Math.hypot(n.x - start[i][0], n.z - start[i][1]) > 1e-6).map((n) => n.id);
   assert.ok(moved.includes(`s:${STRAY}`));
   assert.ok(moved.length <= 2, moved.join());
+});
+
+test('a tidying tells how many towers go and the longest way', () => {
+  const sent = [], fetched = globalThis.fetch;
+  globalThis.fetch = async (_url, { body }) => { sent.push(...JSON.parse(body).events); return { ok: true }; };
+  const { nodes } = scene(), start = places(nodes);
+  frames(5200);
+  recordNetworkTelemetry({ kind: 'network_open_stalled' });
+  sent.length = 0;
+  answer();
+  recordNetworkTelemetry({ kind: 'network_open_stalled' });
+  globalThis.fetch = fetched;
+  frames(9000);
+  const ways = places(nodes).map(([x, z], i) => Math.hypot(x - start[i][0], z - start[i][1])).filter((way) => way > 0.05);
+  const { details } = sent.find((event) => event.step === 'tidy_start');
+  assert.match(details, new RegExp(`moved=${ways.length} max_travel=${Math.round(Math.max(...ways) * 10) / 10} `));
 });
 
 test('tracks laid again fade without a tower moving', () => {

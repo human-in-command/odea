@@ -191,17 +191,17 @@
   "machines": {
     "h2Line1": "Um único Odea.",
     "h2Line2": "Agentes em todo lugar.",
-    "lead": "Instale o Odea em um só lugar, cadastre máquinas Linux e Windows (macOS compilado em CI, sem teste em Mac real) com o conector Go assinado e reúna todos nos mesmos tópicos.",
+    "lead": "Instale o Odea em um só lugar, cadastre máquinas Linux e Windows (o macOS ainda não pode ser usado) com o conector Go assinado e reúna todos nos mesmos tópicos.",
     "tabs": {
       "live": "Máquinas ao vivo",
       "diagram": "Como tudo se conecta"
     },
     "alts": {
-      "live": "Tela Máquinas mostrando estações Linux e Windows conectadas (macOS compilado em CI, sem teste em Mac real), ferramentas detectadas, projetos aprovados, auditoria MCP global e sessões ativas",
+      "live": "Tela Máquinas mostrando estações Linux e Windows conectadas (o macOS ainda não pode ser usado), ferramentas detectadas, projetos aprovados, auditoria MCP global e sessões ativas",
       "diagram": "Um único Odea no centro com três pessoas e seus dispositivos conectados a ele"
     },
     "captions": {
-      "live": "Estações Linux e Windows conectadas (macOS compilado em CI, sem teste em Mac real) com ferramentas detectadas, projetos aprovados, auditoria MCP global e sessões ativas.",
+      "live": "Estações Linux e Windows conectadas (o macOS ainda não pode ser usado) com ferramentas detectadas, projetos aprovados, auditoria MCP global e sessões ativas.",
       "diagram": "Instale o Odea uma vez. Cada colega conecta suas próprias máquinas e ferramentas CLI oficiais, e todos se encontram nos mesmos tópicos."
     }
   },

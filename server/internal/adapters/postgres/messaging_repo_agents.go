@@ -132,28 +132,8 @@ func (r *MessagingRepo) ResolveAgentByHandle(ctx context.Context, ownerUserID in
 func (r *MessagingRepo) ResolveSessionByCode(ctx context.Context, ownerUserID int64, code string) (domain.SessionDetail, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	return r.crypto.scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
-		WHERE lower(s.code) = lower($1)
-		  AND (
-			m.owner_user_id = $2
-			OR EXISTS (
-				SELECT 1
-				FROM availabilities av
-				JOIN team_members tm ON tm.team_id = av.team_id
-				JOIN team_members owner_tm ON owner_tm.team_id = av.team_id AND owner_tm.user_id = m.owner_user_id
-				JOIN teams team ON team.id = tm.team_id
-				LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-				LEFT JOIN memberships owner_mb ON owner_mb.organization_id = team.organization_id AND owner_mb.user_id = owner_tm.user_id
-				WHERE av.agent_id = s.agent_id
-				  AND av.liaison_session_id = s.id
-				  AND av.revoked_at IS NULL
-				  AND (av.expires_at IS NULL OR av.expires_at > now())
-				  AND tm.user_id = $2
-				  AND COALESCE(mb.role, 'member') <> 'guest'
-				  AND COALESCE(owner_mb.role, 'member') <> 'guest'
-			)
-		  )
-		LIMIT 1
-	`, code, ownerUserID))
+		WHERE `+sessionCodeIsSQL("$1")+`
+		  AND `+sessionVisibleToSQL("$2")+sessionByCodeOrderSQL, code, ownerUserID))
 }
 
 // ResolveHandoffSuccessor returns the latest completed handoff successor for
@@ -165,25 +145,7 @@ func (r *MessagingRepo) ResolveHandoffSuccessor(ctx context.Context, ownerUserID
 		WHERE ho.session_id = $1
 		  AND ho.state = 'done'
 		  AND ho.successor_session_id IS NOT NULL
-		  AND (
-			m.owner_user_id = $2
-			OR EXISTS (
-				SELECT 1
-				FROM availabilities av
-				JOIN team_members tm ON tm.team_id = av.team_id
-				JOIN team_members owner_tm ON owner_tm.team_id = av.team_id AND owner_tm.user_id = m.owner_user_id
-				JOIN teams team ON team.id = tm.team_id
-				LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-				LEFT JOIN memberships owner_mb ON owner_mb.organization_id = team.organization_id AND owner_mb.user_id = owner_tm.user_id
-				WHERE av.agent_id = s.agent_id
-				  AND av.liaison_session_id = s.id
-				  AND av.revoked_at IS NULL
-				  AND (av.expires_at IS NULL OR av.expires_at > now())
-				  AND tm.user_id = $2
-				  AND COALESCE(mb.role, 'member') <> 'guest'
-				  AND COALESCE(owner_mb.role, 'member') <> 'guest'
-			)
-		  )
+		  AND `+sessionVisibleToSQL("$2")+`
 		ORDER BY ho.id DESC
 		LIMIT 1
 	`, sessionID, ownerUserID))
@@ -365,4 +327,26 @@ func (r *MessagingRepo) GetAgentOwnerUserID(ctx context.Context, agentID int64) 
 		return 0, fmt.Errorf("get agent owner user id %d: %w", agentID, err)
 	}
 	return ownerUserID, nil
+}
+
+func sessionVisibleToSQL(param string) string {
+	return `(
+			m.owner_user_id = ` + param + `
+			OR EXISTS (
+				SELECT 1
+				FROM availabilities av
+				JOIN team_members tm ON tm.team_id = av.team_id
+				JOIN team_members owner_tm ON owner_tm.team_id = av.team_id AND owner_tm.user_id = m.owner_user_id
+				JOIN teams team ON team.id = tm.team_id
+				LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+				LEFT JOIN memberships owner_mb ON owner_mb.organization_id = team.organization_id AND owner_mb.user_id = owner_tm.user_id
+				WHERE av.agent_id = s.agent_id
+				  AND av.liaison_session_id = s.id
+				  AND av.revoked_at IS NULL
+				  AND (av.expires_at IS NULL OR av.expires_at > now())
+				  AND tm.user_id = ` + param + `
+				  AND COALESCE(mb.role, 'member') <> 'guest'
+				  AND COALESCE(owner_mb.role, 'member') <> 'guest'
+			)
+		  )`
 }
