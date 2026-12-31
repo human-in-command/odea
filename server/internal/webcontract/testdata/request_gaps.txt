@@ -76,8 +76,6 @@ POST /api/v3/sessions/{session_id}/handoffs | level | hidden
 POST /api/v3/sessions/{session_id}/handoffs | reason | hidden
 POST /api/v3/sessions/{session_id}/handoffs | trigger_kind | hidden
 POST /api/v3/sessions/{session_id}/terminate | reason | hidden
-POST /api/v3/threads | doc_ids | hidden
-POST /api/v3/threads | doc_readonly | hidden
 POST /api/v3/threads | mandate | unread | no
 POST /api/v3/threads | models | hidden
 POST /api/v3/threads | readonly | hidden
@@ -102,7 +100,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict | version | hidden
 POST /api/v3/threads/{thread_id}/decks | choices | hidden
 POST /api/v3/threads/{thread_id}/decks | nature | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive | done | hidden
-POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks | recommended | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | (multipart) | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | (raw) | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | carrier | hidden
@@ -193,8 +190,6 @@ POST /api/v3/ui/model-selection/hidden-newer-models | model | hidden
 POST /api/v3/ui/model-selection/hidden-newer-models | provider | hidden
 POST /api/v3/ui/model-selection/hidden-newer-models | rank | hidden
 POST /api/v3/ui/model-selection/hidden-newer-models | tool | hidden
-POST /api/v3/ui/projects | all_spaces | hidden
-POST /api/v3/ui/projects | spaces | hidden
 POST /api/v3/ui/reconnect | id | hidden
 POST /api/v3/ui/reconnect | machine_id | hidden
 POST /api/v3/ui/reconnect | tool | hidden

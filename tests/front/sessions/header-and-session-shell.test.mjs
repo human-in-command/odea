@@ -137,7 +137,7 @@ function installFakeDom() {
   const elementsById = new Map();
   for (const id of [
     'releve-auto', 'releve-auto-btn', 'releve-auto-pop', 'wakeups-paused-ind',
-    'activite', 'activite-btn', 'activite-pop', 'view-sessions',
+    'activite', 'activite-btn', 'activite-pop', 'view-sessions', 'app',
   ]) {
     const node = new FakeNode('div');
     node.id = id;
