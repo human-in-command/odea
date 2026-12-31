@@ -85,8 +85,8 @@ func TestValidateRequestTransition(t *testing.T) {
 
 func TestRequestClosedCauses(t *testing.T) {
 	causes := AllRequestClosedCauses()
-	if len(causes) != 2 {
-		t.Fatalf("len(AllRequestClosedCauses()) = %d, want 2", len(causes))
+	if len(causes) != 3 {
+		t.Fatalf("len(AllRequestClosedCauses()) = %d, want 3", len(causes))
 	}
 	for _, c := range causes {
 		if !c.Valid() {

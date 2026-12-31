@@ -207,7 +207,7 @@ func (r *SessionRepo) GetSessionByID(ctx context.Context, id int64) (domain.Sess
 
 func (r *SessionRepo) GetSessionByCode(ctx context.Context, code string) (domain.SessionDetail, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	return r.crypto.scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+` WHERE lower(s.code) = lower($1)`, code))
+	return r.crypto.scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+` WHERE `+sessionCodeIsSQL("$1")+sessionByCodeOrderSQL, code))
 }
 
 func (r *SessionRepo) FindActiveSessionByKey(ctx context.Context, machineID int64, sessionKey string) (domain.SessionDetail, error) {

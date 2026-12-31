@@ -48,7 +48,7 @@ var forYouHistoryRowsSQL = `
 	       COALESCE(NULLIF(hu.display_name, ''), hu.login, ''),
 	       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.done_at, rs.left_at,
 	       COALESCE(NULLIF(ru.display_name, ''), ru.login, ''),
-	       m.withdrawn_at,
+	       m.withdrawn_at, m.expired_at IS NOT NULL,
 	       COALESCE(m.withdrawn_by, 0), ta.id, COALESCE(m.author_agent, 0), t.closed_at,
 	       COALESCE(auto.status, ''), auto.option, auto.sent_at, auto.corrected_at,
 	       correction.content, correction.content_key_id` + forYouQuestionJoinsSQL + `
@@ -108,12 +108,13 @@ func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, reques
 			rowAnsweredByName           string
 			corrContent, corrKeyID      *string
 			withdrawnBy, reader, author int64
+			expired                     bool
 		)
 		question, msgKeyID, foreign, err := r.scanForYouQuestion(rows, userID,
 			&row.Waiting, &answerMode,
 			&options, &answerText, &row.AnsweredAt, &row.AnsweredByName,
 			&rowOptions, &rowAnswerText, &rowStatusKeyID, &rowAnsweredAt, &rowDoneAt, &rowLeftAt, &rowAnsweredByName,
-			&row.WithdrawnAt,
+			&row.WithdrawnAt, &expired,
 			&withdrawnBy, &reader, &author, &row.ThreadClosedAt,
 			&row.AutoStatus, &row.AutoOption, &row.AutoSentAt, &row.AutoCorrectedAt, &corrContent, &corrKeyID)
 		if err != nil {
@@ -122,6 +123,9 @@ func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, reques
 		effMode := apiv3.QuestionAnswerMode(answerMode).Effective()
 		question.AnswerMode = effMode
 		row.WithdrawnBy = string(domain.QuestionCloserOf(withdrawnBy, reader, author))
+		if expired {
+			row.WithdrawnBy = string(apiv3.QuestionCloserExpired)
+		}
 		if effMode == apiv3.QuestionAnswerModeEach {
 			rowAnswerText, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("request_statuses", "answer_text", question.ThreadID), rowStatusKeyID, rowAnswerText)
 			if err != nil {

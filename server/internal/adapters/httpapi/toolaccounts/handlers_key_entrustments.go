@@ -18,10 +18,10 @@ type keyEntrustmentBody struct {
 }
 
 type settingRequestBody struct {
-	Setting  apiv3.SubscriptionSetting `json:"setting" api:"required,enum=mode|preferred_tool|prompt_cache_ttl"`
-	Value    string                    `json:"value" api:"required,max=80,min=1"`
-	Why      string                    `json:"why" api:"required,max=500,min=1"`
-	ThreadID int64                     `json:"thread_id" api:"required"`
+	Setting  string `json:"setting" api:"required,enum=mode|preferred_tool|prompt_cache_ttl"`
+	Value    string `json:"value" api:"required,max=80,min=1"`
+	Why      string `json:"why" api:"required,max=500,min=1"`
+	ThreadID int64  `json:"thread_id" api:"required"`
 }
 
 type screenKeyEntrustmentBody struct {
@@ -78,7 +78,7 @@ func (h *Handler) handleAskSettingChange(resp http.ResponseWriter, req *http.Req
 		return
 	}
 	request, created, err := h.deps.ToolAccounts.AskSettingChange(req.Context(), actor, toolaccountsports.SettingProposal{
-		AccountID: accountID, Setting: body.Setting, Value: body.Value, Why: body.Why, ThreadID: body.ThreadID,
+		AccountID: accountID, Setting: apiv3.SubscriptionSetting(body.Setting), Value: body.Value, Why: body.Why, ThreadID: body.ThreadID,
 	})
 	if err != nil {
 		httpx.WriteError(resp, req, h.deps.Logger, err)

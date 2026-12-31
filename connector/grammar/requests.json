@@ -171,6 +171,29 @@
           "help": "what answering the card commits, required with --confidence: none (nothing beyond the answer), access, publication, spending, deletion, max_level, other. A card that grants a lasting permission is declared other"
         },
         {
+          "name": "urgency",
+          "flags": [
+            "--urgency"
+          ],
+          "type": "choice",
+          "choices": [
+            "blocking",
+            "normal",
+            "background"
+          ],
+          "value": "level",
+          "help": "how much the question weighs: blocking (your work waits on it; one open at a time per session), normal (the default), background (it can wait; it never expires)"
+        },
+        {
+          "name": "expires_in",
+          "flags": [
+            "--expires-in"
+          ],
+          "type": "string",
+          "value": "duration",
+          "help": "a time limit for the answer (whole minutes from 2m to 60m, such as 5m or 30m): state in the question the fallback you take. At most 1 timed question open per session and 2 per thread; not with --urgency background"
+        },
+        {
           "name": "to",
           "former": "a",
           "flags": [

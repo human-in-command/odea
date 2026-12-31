@@ -285,6 +285,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearJSONB("messages", "secret_like", "secret-like detector flags without raw content"),
 	clearText("messages", "stakes", "closed decision stakes enum"),
 	contentText("messages", "summary"),
+	clearText("messages", "urgency", "closed question urgency enum"),
 	contentText("messages", "withdrawn_reason"),
 	clearText("organizations", "name", "organization display name"),
 	clearText("organizations", "state", "closed organization state enum"),

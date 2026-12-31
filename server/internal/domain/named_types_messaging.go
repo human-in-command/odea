@@ -215,6 +215,7 @@ const (
 	MessageEventOpened                 MessageEvent = "opened"
 	MessageEventQuestionClosed         MessageEvent = "question_closed"
 	MessageEventQuestionReminder       MessageEvent = "question_reminder"
+	MessageEventQuestionExpired        MessageEvent = "question_expired"
 	MessageEventRemoved                MessageEvent = "removed"
 	MessageEventRenamed                MessageEvent = "renamed"
 	MessageEventReopened               MessageEvent = "reopened"

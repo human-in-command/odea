@@ -73,6 +73,7 @@ type EventDataByName struct {
 	Opened                 domain.OpenedEvent                 `json:"opened"`
 	QuestionClosed         domain.QuestionClosedEvent         `json:"question_closed"`
 	QuestionReminder       domain.QuestionReminderEvent       `json:"question_reminder"`
+	QuestionExpired        domain.QuestionExpiredEvent        `json:"question_expired"`
 	Removed                domain.RemovedEvent                `json:"removed"`
 	Renamed                domain.RenamedEvent                `json:"renamed"`
 	Reopened               domain.ReopenedEvent               `json:"reopened"`

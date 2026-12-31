@@ -49,9 +49,6 @@ func (h *Handler) loadSessionPathCandidates(ctx context.Context, actor domain.Ac
 	}
 	for _, row := range rows {
 		c := sessionPathCandidate{id: row.ID, handle: row.Handle, code: row.Code, role: row.Role, byCode: row.ByCode, isLive: row.IsLive}
-		if handle != "" && !strings.EqualFold(c.handle, handle) {
-			continue
-		}
 		if c.byCode {
 			byCode = append(byCode, c)
 		} else {

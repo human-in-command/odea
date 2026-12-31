@@ -20,6 +20,8 @@ type requestCreatePayload struct {
 	Recommended  *int64   `json:"recommended,omitempty"`
 	Confidence   *string  `json:"confidence,omitempty"`
 	Stakes       *string  `json:"stakes,omitempty"`
+	Urgency      string   `json:"urgency,omitempty"`
+	ExpiresIn    string   `json:"expires_in,omitempty"`
 	Replaces     []int64  `json:"replaces,omitempty"`
 	Additional   bool     `json:"additional,omitempty"`
 	Confirm      bool     `json:"confirm,omitempty"`
@@ -89,6 +91,12 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 	if a.Has("stakes") {
 		v := a.String("stakes")
 		requested.Stakes = &v
+	}
+	if a.Has("urgency") {
+		requested.Urgency = a.String("urgency")
+	}
+	if a.Has("expires_in") {
+		requested.ExpiresIn = a.String("expires_in")
 	}
 	if rems := argInts(a, "replaces"); len(rems) > 0 {
 		requested.Replaces = rems

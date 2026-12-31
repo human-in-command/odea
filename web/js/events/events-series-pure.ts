@@ -59,6 +59,7 @@ export const EVENT_DISPLAY_LEVEL: Record<EventName, LevelRule> = {
   mandate: 'quiet',
   opened: 'quiet',
   question_closed: 'grouped',
+  question_expired: 'grouped',
   question_reminder: 'grouped',
   removed: 'grouped',
   renamed: 'quiet',

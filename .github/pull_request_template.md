@@ -6,6 +6,10 @@
 
 <!-- What and why, in a few lines. -->
 
+## Not in the issue
+
+<!-- Required when the PR title is a `feat`. What a user will see that the issue did not ask for: "Added: …" and "Removed or changed: …", or "None". Something visible that is removed must be agreed in the issue before merge. -->
+
 ## Breaking
 
 <!-- Required when the PR title uses `!` (e.g. `feat!: ...`): state what callers or operators must change. Omit or leave empty otherwise. -->
