@@ -1,6 +1,7 @@
 package content
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"testing"
@@ -83,15 +84,54 @@ func TestGuestLineIsMineByAuthorNotByName(t *testing.T) {
 	own, namesake := guestVisibleMessageRow(1), guestVisibleMessageRow(2)
 	own.AuthorAgentID, namesake.AuthorAgentID = gw.AgentID, gw.AgentID+1
 	own.Message.Author, namesake.Message.Author = "Ann", "Anna"
-	own.AttachmentName = "notes.txt"
+	own.Attachments = []contentports.GatewayMessageFile{{ID: 7, Name: "notes.txt", ContentType: "text/plain"}}
 	system := guestHiddenSystemRow(3)
-	system.Event, system.AuthorAgentID, system.AttachmentName = "closed", gw.AgentID, "internal.txt"
+	system.Event, system.AuthorAgentID = "closed", gw.AgentID
+	system.Attachments = []contentports.GatewayMessageFile{{ID: 8, Name: "internal.txt", ContentType: "text/plain"}}
 
 	msgs := guestReferenceLines(t, &guestDocsRepo{}, gw, own, namesake, system)
 	if !msgs[0].Mine || msgs[1].Mine || msgs[2].Mine {
 		t.Fatalf("mine = %v %v %v, want true false false", msgs[0].Mine, msgs[1].Mine, msgs[2].Mine)
 	}
-	if msgs[0].AttachmentName != "notes.txt" || msgs[2].AttachmentName != "" {
-		t.Fatalf("file names = %q %q", msgs[0].AttachmentName, msgs[2].AttachmentName)
+	if len(msgs[0].Attachments) != 1 || msgs[0].Attachments[0].Name != "notes.txt" {
+		t.Fatalf("own files = %+v, want notes.txt", msgs[0].Attachments)
+	}
+	if len(msgs[2].Attachments) != 0 {
+		t.Fatalf("a system line lists %d files, want none", len(msgs[2].Attachments))
+	}
+}
+
+func TestGuestLineReadsEveryFileNameOfItsMessage(t *testing.T) {
+	t.Parallel()
+	ring, err := domain.NewSecretKeyRing("guest-files", bytes.Repeat([]byte{3}, domain.SecretKeySizeBytes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway := guestTestGateway()
+	row := guestVisibleMessageRow(1)
+	var files []contentports.GatewayMessageFile
+	for i, name := range []string{"first.txt", "second.txt"} {
+		stored, keyID, err := domain.EncryptAttachmentName(domain.ContentEncryptionOn, ring, gateway.ThreadID, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, contentports.GatewayMessageFile{ID: int64(i + 1), Name: stored, ContentType: "text/plain", ContentKeyID: keyID})
+	}
+	row.Attachments = files
+	repo := &guestPaginationRepo{rows: []contentports.GatewayMessageRow{row}}
+	svc := NewService(nil, Stores{GatewayMessages: repo, GatewayRuntime: repo}, nil, nil, ring)
+	msgs, _, _, err := svc.readGuestLines(context.Background(), gateway, 0)
+	if err != nil {
+		t.Fatalf("readGuestLines: %v", err)
+	}
+	if len(msgs) != 1 {
+		t.Fatalf("lines = %d, want 1", len(msgs))
+	}
+	var names []string
+	for _, f := range msgs[0].Attachments {
+		names = append(names, f.Name)
+	}
+	if len(names) != 2 || names[0] != "first.txt" || names[1] != "second.txt" {
+		t.Fatalf("file names = %q, want first.txt then second.txt", names)
 	}
 }

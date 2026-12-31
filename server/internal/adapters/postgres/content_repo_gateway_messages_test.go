@@ -11,8 +11,9 @@ import (
 )
 
 // TestListGatewayMessagesReadsFileDocumentAndReplyTarget checks the references a
-// guest message is built from: the first live file of its own thread, and a
-// reply target only when it is live, in the thread and after the guest's entry.
+// guest message is built from: every live file of its own thread in the order
+// it was sent, and a reply target only when it is live, in the thread and after
+// the guest's entry.
 func TestListGatewayMessagesReadsFileDocumentAndReplyTarget(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -69,6 +70,7 @@ func TestListGatewayMessagesReadsFileDocumentAndReplyTarget(t *testing.T) {
 	file(threadID, full, "archived.txt", 1, true)
 	file(otherThread, full, "foreign.txt", 2, false)
 	file(threadID, full, "shown.txt", 3, false)
+	file(threadID, full, "second.txt", 4, false)
 	hidden := []int64{message(threadID, &before, nil), message(threadID, &gone, nil), message(threadID, &foreign, nil)}
 
 	rows, err := postgres.NewContentRepo(pool).ListGatewayMessages(ctx, threadID, &entry, 0, 50)
@@ -80,8 +82,15 @@ func TestListGatewayMessagesReadsFileDocumentAndReplyTarget(t *testing.T) {
 		seen[row.Message.ID] = i
 	}
 	got := rows[seen[full]]
-	if got.AuthorAgentID != agentID || got.AttachmentName != "shown.txt" {
-		t.Fatalf("author = %d, file = %q", got.AuthorAgentID, got.AttachmentName)
+	if got.AuthorAgentID != agentID {
+		t.Fatalf("author = %d, want %d", got.AuthorAgentID, agentID)
+	}
+	var names []string
+	for _, f := range got.Attachments {
+		names = append(names, f.Name)
+	}
+	if len(names) != 2 || names[0] != "shown.txt" || names[1] != "second.txt" {
+		t.Fatalf("files = %q, want shown.txt then second.txt, archived and foreign excluded", names)
 	}
 	if got.ViewingDoc == nil || *got.ViewingDoc != docID {
 		t.Fatalf("viewing doc = %v, want %d", got.ViewingDoc, docID)

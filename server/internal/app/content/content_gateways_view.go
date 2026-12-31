@@ -371,7 +371,7 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 }
 
 // addGuestReferences sets what a line names beyond its text: the message it
-// replies to, its file, its document and whether the guest wrote it. Each is set
+// replies to, its files, its document and whether the guest wrote it. Each is set
 // only when the guest may read what is named; a system line carries none but the
 // reply. documents keeps what was learnt of each document, so each is read once.
 func (s *Service) addGuestReferences(
@@ -391,16 +391,18 @@ func (s *Service) addGuestReferences(
 		return nil
 	}
 	msg.Mine = row.AuthorAgentID == gw.AgentID
-	if row.AttachmentContentKeyID != nil && row.AttachmentThreadID > 0 {
-		name, err := domain.DecryptAttachmentName(s.secretKeys, row.AttachmentThreadID, row.AttachmentContentKeyID, row.AttachmentName)
-		if err != nil {
-			return err
+	files := make([]domain.GatewayMessageFile, 0, len(row.Attachments))
+	for _, file := range row.Attachments {
+		name := file.Name
+		if file.ContentKeyID != nil {
+			var err error
+			if name, err = domain.DecryptAttachmentName(s.secretKeys, gw.ThreadID, file.ContentKeyID, file.Name); err != nil {
+				return err
+			}
 		}
-		row.AttachmentName = name
+		files = append(files, domain.GatewayMessageFile{ID: file.ID, Name: name, ContentType: file.ContentType})
 	}
-	msg.AttachmentID = row.AttachmentID
-	msg.AttachmentName = row.AttachmentName
-	msg.AttachmentContentType = row.AttachmentContentType
+	msg.Attachments = files
 	if row.ViewingDoc == nil {
 		return nil
 	}

@@ -5973,6 +5973,7 @@ export interface ContentGuestMessageResponse {
   answer_to: number | null;
   at: string;
   attachment: ContentGuestMessageAttachmentJSON | null;
+  attachments: ContentGuestMessageAttachmentJSON[] | null;
   author: string;
   author_handle: string;
   content: string;

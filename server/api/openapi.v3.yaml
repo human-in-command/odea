@@ -40043,13 +40043,14 @@ components:
         title:
           type: string
     ContentGuestMessageResponse:
-      description: guestMessageResponse is one message of the guest view. attachment and document name the file and the document of the message, answer_to the message replied to; each is null when there is none the guest may read. mine is true when this guest wrote the message.
+      description: guestMessageResponse is one message of the guest view. attachments lists every file it carries, attachment the first; document names the document, answer_to the message replied to; each is null or empty when the guest may read none of it. mine is true when this guest wrote the message.
       type: object
       required:
         - access
         - answer_to
         - at
         - attachment
+        - attachments
         - author
         - author_handle
         - content
@@ -40073,6 +40074,12 @@ components:
           anyOf:
             - $ref: '#/components/schemas/ContentGuestMessageAttachmentJSON'
             - type: 'null'
+        attachments:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ContentGuestMessageAttachmentJSON'
         author:
           type: string
         author_handle:

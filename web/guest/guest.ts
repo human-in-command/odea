@@ -17,7 +17,7 @@ type GuestMessage = {
   content?: string | null;
   event?: string;
   document?: { id: string; title?: string };
-  attachment?: GuestAttachment | null;
+  attachments?: GuestAttachment[];
 };
 type GuestDocumentSummary = { id: string; title: string; author?: string; at: string };
 type GuestThreadPayload = {
@@ -281,7 +281,7 @@ function messageEl(m: GuestMessage) {
     el('div', { class: 'guest-message-body' }, m.content == null ? tp('guest.erased') : online(eventKey ? tp(eventKey) : m.content)),
     m.document ? el('button', { class: 'guest-link', type: 'button', text: tp('guest.doc_ref', { titre: m.document.title || m.document.id }),
       onclick: () => openDoc(m.document!.id) }) : null,
-    m.attachment ? fileEl(m.attachment) : null);
+    ...(m.attachments || []).map(fileEl));
 }
 
 function setThread(f: GuestThreadPayload) {

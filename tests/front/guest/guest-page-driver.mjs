@@ -50,7 +50,7 @@ async function runPage(c) {
   const meta = { name: 'Guest', thread_id: 45, expires_on: '2099-01-01T00:00:00Z' };
   let closedNow = c.closed;
   const view = () => ({ thread: 45, subject: 'Sujet', permissions: mode, allowed: ALLOWED[mode],
-    closed: closedNow, messages: [], documents: [], documents_total: 0, last: 0, more_remaining: false,
+    closed: closedNow, messages: c.messages || [], documents: [], documents_total: 0, last: 0, more_remaining: false,
     older: false, help: '' });
   const storage = new Map([['odea-guest-token', token]]);
 
@@ -61,13 +61,16 @@ async function runPage(c) {
   }
   globalThis.document = {
     title: '', documentElement: { lang: '' }, body: { scrollHeight: 1000 },
-    getElementById: (id) => elements.get(id) || null,
+    getElementById: (id) => elements.get(id) || byId.get(id) || null,
     querySelectorAll: () => [],
     createElement: () => fakeElement(''),
     createDocumentFragment: () => fakeElement(''),
   };
   const store = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
   globalThis.window = { innerHeight: 800, scrollY: 0, localStorage: store, scrollTo() {} };
+  globalThis.FileReader = class {
+    readAsDataURL() { setTimeout(() => { this.result = 'data:image/png;base64,ZmlsZQ=='; if (this.onload) this.onload(); }, 0); }
+  };
   setGlobal('localStorage', store);
   setGlobal('navigator', { language: 'fr-FR' });
   setGlobal('location', { hash: '', pathname: '/guest' });
@@ -100,6 +103,9 @@ async function runPage(c) {
       return reply({ error: 'gateway_permission_denied', why: 'Refused.' }, 403);
     }
     if (key === 'GET /thread' || key === 'GET /wait') return reply(view());
+    if (key === 'GET /attachments/{id}') {
+      return { ok: true, status: 200, json: async () => ({}), blob: async () => new Blob(['file']) };
+    }
     if (key === MESSAGE && c.closeOnSend) {
       closedNow = true;
       return reply({ error: 'thread_closed', why: 'The thread is closed.' }, 409);
@@ -143,12 +149,27 @@ async function runPage(c) {
   stopped = true;
   return { formBar, calls, sent, refusals, meCount, noticeSeen, threadShown: !elements.get('guest-thread').hidden,
     statusLine: elements.get('guest-status').textContent, text: elements.get('guest-text').value,
-    textDisabled: elements.get('guest-text').disabled, composeError: elements.get('guest-compose-error').textContent };
+    textDisabled: elements.get('guest-text').disabled, composeError: elements.get('guest-compose-error').textContent,
+    filesShown: countFiles(elements.get('guest-messages')) };
+}
+
+function countFiles(node) {
+  let n = node.className === 'guest-file' ? 1 : 0;
+  for (const child of node.children || []) n += countFiles(child);
+  return n;
 }
 
 // Node exposes some of these as getters: they are replaced by define, not assignment.
 function setGlobal(name, value) {
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+}
+
+const byId = new Map();
+function registerIds(node) {
+  if (!node || typeof node !== 'object') return;
+  const id = node.id || (node.attrs && node.attrs.id);
+  if (id) byId.set(id, node);
+  for (const child of node.children || []) registerIds(child);
 }
 
 const settle = () => new Promise((r) => realSetTimeout(r, 60));
@@ -166,8 +187,8 @@ function fakeElement(id) {
       for (const fn of listeners[type] || []) await fn(ev);
     },
     focus() {}, scrollIntoView() {}, reset() {}, requestSubmit() {},
-    append(...n) { el.children.push(...n); },
-    prepend(n) { el.children.unshift(n); },
+    append(...n) { el.children.push(...n); for (const c of n) registerIds(c); },
+    prepend(n) { el.children.unshift(n); registerIds(n); },
     replaceChildren(...n) { el.children = n; },
     setAttribute(k, v) { el.attrs[k] = v; },
   };

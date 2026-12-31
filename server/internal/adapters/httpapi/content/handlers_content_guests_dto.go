@@ -60,15 +60,16 @@ type guestMessageDocumentJSON struct {
 	Title string `json:"title,omitempty"`
 }
 
-// guestMessageResponse is one message of the guest view. attachment and document
-// name the file and the document of the message, answer_to the message replied
-// to; each is null when there is none the guest may read. mine is true when this
-// guest wrote the message.
+// guestMessageResponse is one message of the guest view. attachments lists every file it
+// carries, attachment the first; document names the document, answer_to the message replied
+// to; each is null or empty when the guest may read none of it. mine is true when this guest
+// wrote the message.
 type GuestMessageResponse struct {
 	Access       *GuestAccessResponse          `json:"access"`
 	AnswerTo     *int64                        `json:"answer_to"`
 	At           string                        `json:"at"`
 	Attachment   *guestMessageAttachmentJSON   `json:"attachment"`
+	Attachments  []guestMessageAttachmentJSON  `json:"attachments"`
 	Author       string                        `json:"author"`
 	AuthorHandle string                        `json:"author_handle"`
 	Content      string                        `json:"content"`
@@ -119,10 +120,13 @@ func guestViewToJSON(v contentapp.GuestView) guestViewResponse {
 		if authorKind == "" {
 			authorKind = m.Kind
 		}
+		attachments := make([]guestMessageAttachmentJSON, 0, len(m.Attachments))
+		for _, f := range m.Attachments {
+			attachments = append(attachments, guestAttachmentToJSON(f.ID, f.Name, f.ContentType))
+		}
 		var attachment *guestMessageAttachmentJSON
-		if m.AttachmentName != "" {
-			file := guestAttachmentToJSON(m.AttachmentID, m.AttachmentName, m.AttachmentContentType)
-			attachment = &file
+		if len(attachments) > 0 {
+			attachment = &attachments[0]
 		}
 		var document *guestMessageDocumentJSON
 		if m.Document != nil {
@@ -131,6 +135,7 @@ func guestViewToJSON(v contentapp.GuestView) guestViewResponse {
 		msgs = append(msgs, GuestMessageResponse{
 			AnswerTo:     m.ReplyTo,
 			Attachment:   attachment,
+			Attachments:  attachments,
 			Document:     document,
 			Mine:         m.Mine,
 			Event:        m.Event,
