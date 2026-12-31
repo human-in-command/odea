@@ -13,7 +13,7 @@ import { isCameraReframeSuppressed, recordNetworkRedraw, redrawNowMs } from './n
 import type { SizedNode } from './network-sizes.ts';
 import type { SceneNode, SceneTagElement } from '../../../tests/front/types/network-scene.ts';
 
-// Low enough for city towers to stand clearly.
+// Low enough for the towers to stand clearly.
 const CIRCUIT_ELEVATION = 29;
 
 export const reframeTitle = (): string => tp('net.reframe_tip');

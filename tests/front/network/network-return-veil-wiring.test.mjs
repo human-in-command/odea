@@ -82,13 +82,8 @@ test('return veil lifts immediately on no_refresh or failed exits', () => {
   assert.equal(wrap().classList.contains('return-veiled'), false);
 });
 
-test('return veil stays off in Partition mode, mobile sceneHidden, or when .scene-notice is shown', () => {
+test('return veil stays off in Partition mode or when .scene-notice is shown', () => {
   resetState({ withScene: true, mode: 'partition' });
-  bundle.pauseScene();
-  bundle.resumeScene();
-  assert.equal(wrap().classList.contains('return-veiled'), false);
-
-  resetState({ withScene: true, mode: 'city', narrow: true });
   bundle.pauseScene();
   bundle.resumeScene();
   assert.equal(wrap().classList.contains('return-veiled'), false);

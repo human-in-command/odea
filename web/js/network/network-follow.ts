@@ -67,28 +67,6 @@ interface FollowGraph {
   lastEllipses?: Ellipse[];
   host?: HTMLElement | null;
   b2OrgEl?: HTMLElement | null;
-  regleG5?: { x: number; z: number; grp: { position: { set(x: number, y: number, z: number): void }; rotation: { y: number } }; els: Array<HTMLElement & { __y: number }> } | null;
-}
-
-export function ruleFooter(cam: FollowCam) {
-  // Parenthesized constructor preserves `new` binding on the Vector3 path.
-  const right = new ((sceneGraph() as unknown as FollowGraph).V.THREE.Vector3)().setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0;
-  if (right.lengthSq() < 1e-9) right.set(1, 0, 0);
-  right.normalize();
-  let m = 0;
-  for (const island of ((sceneGraph() as unknown as FollowGraph).g5 && (sceneGraph() as unknown as FollowGraph).g5!.islands) || []) m = Math.max(m, island.R - (island.x * right.x + island.z * right.z));
-  const b2 = (sceneGraph() as unknown as FollowGraph).g5 && (sceneGraph() as unknown as FollowGraph).g5!.b2;
-  if (b2) {
-    m = Math.max(m, b2.orgR + 24);
-    // Clear quarter names and guest labels near island edges.
-    for (const q of b2.quarters) {
-      if (Math.cos(q.aMid) * right.x + Math.sin(q.aMid) * right.z < -0.6) m = Math.max(m, b2.rOut + (b2.orgR + 150) / 530 * (q.name || '').length * 14);
-    }
-  }
-  {
-    for (const n of (sceneGraph() as unknown as FollowGraph).nodes.values()) if (n.invite && n.__g5) m = Math.max(m, 70 - (n.__g5.x * right.x + n.__g5.z * right.z));
-  }
-  return { x: -right.x * (m + 14), z: -right.z * (m + 14), dx: right.x, dz: right.z };
 }
 
 const teamSpots = new Map<unknown, number>();
@@ -241,25 +219,6 @@ export function followIslands(cam: FollowCam, hPx: number, wL: number): { ellips
       transform: `translate(${Math.round(x2)}px, ${Math.round(y2)}px) translate(-50%, -100%)`,
     });
     if (c.z <= 1) out.obstacles.push({ g: x2 - w / 2, d: x2 + w / 2, h2: y2 - hh, b: y2 });
-  }
-  const R = (sceneGraph() as unknown as FollowGraph).regleG5;
-  if (R) {
-    const footer = ruleFooter(cam);
-    R.x = footer.x; R.z = footer.z;
-    R.grp.position.set(R.x, 0, R.z);
-    R.grp.rotation.y = Math.atan2(-footer.dz, footer.dx);
-    for (const el of R.els) {
-      const c = screen(p.set(R.x, el.__y, R.z));
-      const w = el.offsetWidth || 30, hh = el.offsetHeight || 14;
-      const title = el.classList.contains('titre');
-      const x = title ? c.x - w / 2 : c.x - w - 10, y = title ? c.y - hh - 4 : c.y - hh / 2;
-      domWrites.push({
-        el,
-        off: c.z > 1,
-        transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`,
-      });
-      out.obstacles.push({ g: x, d: x + w, h2: y, b: y + hh });
-    }
   }
   for (const w of domWrites) {
     if (w.el.classList.contains('off') !== w.off) w.el.classList.toggle('off', w.off);

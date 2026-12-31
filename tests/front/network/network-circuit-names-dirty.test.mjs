@@ -87,7 +87,6 @@ function makeScene(clockRef) {
     sheetSession: null,
     circuitGoldIds: new Set(),
     circuitRinged: new Set(),
-    circuitRings: new Map(),
     circuitLife: { motions: new Map() },
     circuitLeft: {},
     circuitAsked: null,
@@ -122,13 +121,12 @@ function makeTower(key, { x, y = 70, z = 0, lit = true, width = 0.5, head = fals
   return { key, el, node, visual, pending: { key, el, nx, ny, y: ny - 10 } };
 }
 
-function makeThread(key, { x = 0, z = 0, nx = 260, ny = 300, gold = false, ringed = true, circuitRing = false }) {
+function makeThread(key, { x = 0, z = 0, nx = 260, ny = 300, gold = false, ringed = true }) {
   const fil = { id: Number(key.replace(/\D/g, '')) || 1, subject: `Thread ${key}`, state: 'open' };
   const node = { id: key, x, y: 10, z, fil };
   graph.nodes.set(key, node);
   if (gold) graph.circuitGoldIds.add(key);
   if (ringed) graph.circuitRinged.add(key);
-  if (circuitRing) graph.circuitRings.set(key, { x, z, level: 0 });
   const el = env.doc.createElement('div');
   threadTag(el, fil);
   return { key, el, node, pending: { key, el, nx, ny, y: ny - 10 } };
@@ -338,7 +336,6 @@ test('every invalidation cause triggers a new Circuit placement, including off-p
 
     assertInvalidates('circuitGoldIds', () => { graph.circuitGoldIds.add('t:1'); });
     assertInvalidates('circuitRinged', () => { graph.circuitRinged.delete('t:1'); });
-    assertInvalidates('circuitRings', () => { graph.circuitRings.set('t:1', { x: 0, z: 0, level: 0 }); });
 
     assertInvalidates('label className', () => { th1.el.classList.add('fil-actif'); });
     assertInvalidates('label .gl-name text', () => { t1.el.querySelector('.gl-name').textContent = 'Renamed'; });

@@ -60,7 +60,7 @@ export function followNew(nodes: SceneNode[]) {
   }
 }
 
-// Check new nodes after settle; never auto-reframe in city, only light the Reframe pill.
+// Check new nodes after settle; never auto-reframe, only light the Reframe pill.
 export function verifyNew() {
   if (!sceneGraph().G || !sceneGraph().nouveaux.size) { signalOutsideFrame(false); return; }
   const cam = (sceneGraph().G as { camera(): unknown }).camera(), V = sceneGraph().V as { THREE: { Vector3: new (x: number, y: number, z: number) => { project(c: unknown): { x: number; y: number; z: number } } } };
@@ -74,6 +74,6 @@ export function verifyNew() {
   }
   if (!pts.length) { if (!sceneGraph().nouveaux.size) signalOutsideFrame(false); return; }
   if (!outOfFrame(pts, 0.03)) { sceneGraph().nouveaux.clear(); signalOutsideFrame(false); return; }
-  // Never move the camera on its own in city; the pill signals off-screen arrivals.
+  // Never move the camera on its own; the pill signals off-screen arrivals.
   signalOutsideFrame(true);
 }

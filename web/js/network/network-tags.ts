@@ -65,7 +65,6 @@ interface TagsGraph {
   nodes: Map<string, SceneNode>;
   labels: Map<string, TagElement>;
   circuitTalking?: Set<string>;
-  circuitRings?: Map<string, unknown>;
   circuitGoldIds?: Set<string> | null;
   circuitShown?: Set<string>;
   courbes?: Map<number, number[]> | null;
@@ -84,7 +83,7 @@ function markLook(key: string, el: TagElement) {
   if (!n) return;
   const rank = n.__rank || 0;
   const lead = rank > 0 && replayCut() === null;
-  const golden = !!(g.circuitRings?.has(key) || g.circuitGoldIds?.has(key)), look = `${lead}|${golden}`;
+  const golden = !!g.circuitGoldIds?.has(key), look = `${lead}|${golden}`;
   // Touch classes only on state change across hundreds of labels per frame.
   if (el.__look !== look) {
     el.__look = look;
@@ -277,7 +276,7 @@ export function resolveTagsG5(
     const n = graph.nodes.get(p.key);
     p.sess = !!(n && n.sess); p.thread = !!(n && n.fil);
     p.level = p.sess ? n?.__rank || 0 : 0;
-    p.leads = p.level > 0 || !!(graph.circuitRings?.has(p.key) || graph.circuitGoldIds?.has(p.key));
+    p.leads = p.level > 0 || !!graph.circuitGoldIds?.has(p.key);
     p.repo = p.sess ? repoG5(n!) : null;
     p.guard = p.hum || p.key === hover;
     const works = p.sess && !p.el.classList.contains('repos');

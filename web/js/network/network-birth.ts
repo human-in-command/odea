@@ -89,7 +89,7 @@ export function fadeInPlace(scene: { add(o: unknown): void; remove(o: unknown): 
     o.raycast = () => {};
     if (!o.material) return;
     o.material = o.material.clone();
-    // Re-enable lotted objects (e.g. city columns) on the standalone ghost.
+    // Re-enable lotted objects (e.g. columns) on the standalone ghost.
     if (o.material.userData.lotted) o.material.visible = true;
     materials.push([o.material, o.material.opacity]);
   });

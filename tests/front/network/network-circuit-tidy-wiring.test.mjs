@@ -33,7 +33,7 @@ const { forgetTidy, holdTidy, noteAim, noteTidy, stepTidy } = await load('networ
 const { answerTidy } = await load('network/network-circuit-worker.ts');
 const { g5Model } = await load('network/network-g5-window-pure.ts');
 const { circuitPlanKey, searchCircuitPlan } = await load('network/network-g5-layout-pure.ts');
-const { askBoard, drawCityThreads, standOf } = await load('network/network-circuit-threads.ts');
+const { askBoard, drawCircuitThreads, standOf } = await load('network/network-circuit-threads.ts');
 const { trackRouter } = await load('network/network-circuit-routing-pure.ts');
 const { forgetLayout, setG5 } = await load('network/network-g5.ts');
 const { screenTarget, circuitHover } = await load('network/network-pointer.ts');
@@ -104,7 +104,7 @@ function scene() {
   Object.assign(graph, {
     V, host, nodes, aviz, links, hviz: new Map(), tviz: new Map(), labels: new Map(), seats: new Map([['atlas', kept]]), g5Memory: null,
     G: { camera: () => camera, controls: () => controls, scene: () => ({ add: (m) => drawn.push(m), remove: (m) => drawn.splice(drawn.indexOf(m), 1) }), graphData: () => ({ nodes: [], links: [] }), pauseAnimation() {} },
-    filterBar: { update() {} }, sceneThreads: [], circuitBoard: null, circuitBoardRound: true, circuitBoardAsked: '', circuitRings: null, circuitWorker: undefined, circuitLaying: false, circuitWaiting: null, circuitRouter: null, circuitLines: null, circuitLinesSig: '', netEnds: null,
+    filterBar: { update() {} }, sceneThreads: [], circuitBoard: null, circuitBoardAsked: '', circuitWorker: undefined, circuitLaying: false, circuitWaiting: null, circuitRouter: null, circuitLines: null, circuitLinesSig: '', netEnds: null,
     circuitChoice: null, hoverNode: null, hoverAt: null, hlNode: null, sheetSession: null, circuitNear: false, framedDistance: 0,
     circuitAsk: { towers, plots: [], nets: NETS, how: {} }, circuitArgs: [towers, []],
   });
@@ -304,7 +304,7 @@ test('the tracks are built once, moved by the card, the old ones fading into the
   frames(5200);
   answer();
   frames(16);
-  drawCityThreads();
+  drawCircuitThreads();
   const lines = [...graph.circuitLines];
   assert.ok(lines.every((m) => m.geometry.attributes.aMove.count === m.geometry.attributes.position.count));
   assert.ok(lines.some((m) => m.geometry.attributes.aMove.array.some((v) => v !== 0)));
@@ -316,7 +316,7 @@ test('the tracks are built once, moved by the card, the old ones fading into the
   const hubs = () => NETS.map((n) => standOf(n.id));
   const first = hubs();
   frames(3600);
-  drawCityThreads();
+  drawCircuitThreads();
   assert.ok(shown(), 'no mesh is made again');
   assert.ok(of('new').material.opacity > 0 && of('old').material.opacity < of('old').base);
   assert.notDeepEqual(hubs(), first);
@@ -341,7 +341,7 @@ test('a layout or a late board during the glide lays nothing; at k=1 circuitBoar
   askBoard(towers.map((t) => ({ ...t, x: t.x + 50 })), []);
   assert.equal(posted().length, was);
   graph.circuitRouter = { lay: () => assert.fail('nothing is laid during a glide') };
-  drawCityThreads();
+  drawCircuitThreads();
   assert.equal(graph.circuitBoard, board);
   frames(9000);
   assert.equal(posted().length, was, 'unchanged board after glide reuses glide.now via circuitBoardAsked');
@@ -393,18 +393,6 @@ test('tidy only asks for repos whose topology changed, and writes sizes and seat
   assert.equal(graph.seats.get('atlas').size, initSize * 0.7);
   assert.equal(settled(n2), true);
   assert.ok(nodes.size > 0);
-});
-
-test('a ring hung over a tower follows it', () => {
-  const { towers } = scene();
-  graph.links.set('h>t0', { source: { id: 'h', humain: true }, target: graph.nodes.get('t0') });
-  askBoard(towers, []);
-  frames(5200);
-  answer();
-  const at = () => [...graph.circuitRings.values()].map((r) => [r.x, r.z]), first = at();
-  assert.ok(first.length);
-  frames(3500);
-  assert.notDeepEqual(at(), first);
 });
 
 test('outside the Circuit or in a replay nothing is asked, and a glide is dropped', () => {

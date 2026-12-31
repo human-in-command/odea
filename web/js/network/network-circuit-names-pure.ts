@@ -147,7 +147,6 @@ export interface CircuitPendingSnapshot {
   near: boolean;
   gold: boolean;
   ringed: boolean;
-  circuitRing: boolean;
   className: string;
   text: string;
   datasetCircuit: string | undefined;
@@ -280,7 +279,6 @@ function samePending(a: readonly CircuitPendingSnapshot[], b: readonly CircuitPe
       || x.near !== y.near
       || x.gold !== y.gold
       || x.ringed !== y.ringed
-      || x.circuitRing !== y.circuitRing
       || x.className !== y.className
       || x.text !== y.text
       || x.datasetCircuit !== y.datasetCircuit

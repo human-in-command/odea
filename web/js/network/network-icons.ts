@@ -218,14 +218,6 @@ function drawing(tool: string, what: keyof IconDrawing): Draw {
   return d[what] || DRAWINGS.autre[what];
 }
 
-export function iconShape(g: CanvasRenderingContext2D, tool: string, m: number) {
-  drawing(tool, 'forme')(g, m);
-}
-
-export function iconSign(g: CanvasRenderingContext2D, tool: string, m: number) {
-  drawing(tool, 'signe')(g, m);
-}
-
 export function icosaSign(g: CanvasRenderingContext2D, tool: string, m: number) {
   drawing(tool, 'icosa')(g, m);
 }

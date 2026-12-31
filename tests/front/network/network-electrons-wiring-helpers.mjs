@@ -37,7 +37,7 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
   function reset() {
     Object.assign(graph, { V: { THREE }, G: { scene: () => ({ add: noop, remove: noop }) },
       nodes: new Map(), links: new Map(), byCode: new Map(), byHum: new Map(), invites: [],
-      circuitHubs: new Map([['t:88', { x: 0, z: 0 }]]), circuitRings: new Map(), circuitWays: new Map(),
+      circuitHubs: new Map([['t:88', { x: 0, z: 0 }]]), circuitWays: new Map(),
       circuitMessages: [], ringColors: null, netEnds: new Map(), circuitGoldIds: null });
     graph.nodes.set('t:88', { id: 't:88', fil: { id: 88 }, x: 0, y: 0, z: 0 });
     Object.assign(tracking, { deliveries: null, file: createQueue(), waiter: createWaiter(),
@@ -63,13 +63,13 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
     return graph.circuitMessages.filter((m) => m.renderOrder === 5.2);
   }
   async function layTracks(rendering) {
-    const { drawCityThreads } = await import(`${js}network-circuit-threads.ts`);
+    const { drawCircuitThreads } = await import(`${js}network-circuit-threads.ts`);
     renders.selectRendered(rendering);
     Object.assign(graph, { ringColors: null, circuitRouter: null, circuitLines: [], circuitGold: null,
       circuitLinesSig: '', netEnds: null, hlNode: null, tviz: new Map(), aviz: new Map(), hviz: new Map(),
       circuitBoard: new Map([['t:88', { pad: false, sig: 's:a@0', tracks: [{ end: 's:a',
         points: [{ x: 0, z: 0 }, { x: 100, z: 0 }] }] }]]) });
-    drawCityThreads();
+    drawCircuitThreads();
     renders.selectRendered('circuit');
     return graph.ringColors;
   }

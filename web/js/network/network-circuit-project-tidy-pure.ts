@@ -1,10 +1,7 @@
 import type { Citizen, Ground } from './network-circuit-places-pure.ts';
 import type { Net } from './network-circuit-seating-pure.ts';
 
-
 const nameOf = (n: Citizen) => n.chain || n.id;
-
-
 
 const LEAST_MOVE = 1;
 
@@ -33,5 +30,3 @@ export function tidyProjects<T extends { id: string; x: number; z: number }>(
   const by = new Map(moves.map((m) => [m.id, { x: m.to.x - m.from.x + m.shift.x, z: m.to.z - m.from.z + m.shift.z }]));
   return { moves, sizes, centers, towers: towers.map((t) => { const d = by.get(t.id); return d ? { ...t, x: t.x + d.x, z: t.z + d.z } : t; }) };
 }
-
-// Spread wider than deep to fill a widescreen; FREE reserves human and front-sightline clearance.

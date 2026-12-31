@@ -106,7 +106,7 @@ test('a guest orbits near their thread, one tier above', async () => {
   assert.equal(posH.get('h:b').z, 0);
 });
 
-test('in the city, a ground once placed stays where it is as sessions arrive', () => {
+test('a ground once placed stays where it is as sessions arrive', () => {
   const session = (repo, k) => ({ id: `s:${repo}-${k}`, code: `${repo}-${k}`, chain: `${repo}-${k}`, repo, started: k + 1 });
   const some = (repo, n) => Array.from({ length: n }, (_, k) => session(repo, k));
   const lay = (sessions, seats) => layoutG5({ sessions, threads: [], humans: [] }, { ...G5, seats });

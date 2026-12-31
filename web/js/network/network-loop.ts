@@ -6,7 +6,7 @@ import { applySieve } from './network-filter-apply.ts';
 import { backgroundJob, sessionSceneState, sessionSceneWorks } from './network-session-state.ts';
 import { createSceneLoop, fogDensity } from './network-pure.ts';
 import { current } from '../shell/state.ts';
-import { drawCityThreads } from './network-circuit-threads.ts';
+import { drawCircuitThreads } from './network-circuit-threads.ts';
 import { dressHead, readZoom, wearsHead } from './network-circuit-heads.ts';
 import { HEAD_PX, headScale } from './network-labels-pure.ts';
 import { resolveCircuitNames } from './network-circuit-names.ts';
@@ -215,7 +215,7 @@ export function startSceneLoop(): void {
     else resolveTags(pending, wL, hPx * 2, hover);
 
     drawElectrons();
-    drawCityThreads();
+    drawCircuitThreads();
     markNetworkOpenStep(Array.isArray(sg.circuitLines) && sg.circuitLines.length > 0 ? 'first_tracks' : 'first_image');
     },
   });

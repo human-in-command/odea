@@ -1,6 +1,4 @@
 import { placeWidth } from './network-circuit-places-pure.ts';
-import { wiresOf } from './network-circuit-rings.ts';
-import { RING } from './network-circuit-rings-pure.ts';
 import { ROUND } from './network-circuit-routing-pure.ts';
 import type { Board } from './network-circuit-routing-pure.ts';
 import { PICK, distanceToSegment, firstHit } from './network-circuit-threads-pure.ts';
@@ -25,7 +23,6 @@ interface PickGraph {
   tviz: Map<string, { n: SceneNode; sph: { scale: { x: number } } }>;
   labels?: Map<string, HTMLElement>;
   circuitShown?: Set<string>;
-  circuitRings?: Map<string, unknown>;
   circuitBoard?: Board;
 }
 
@@ -65,8 +62,7 @@ function nodeHits(
     if (!head || !v) continue;
     if (thread) {
       const d = Math.hypot(cx - head.x, cy - head.y);
-      const hung = !!g.circuitRings?.has(n.id);
-      if (d - (hung ? RING.wrote : ROUND) * head.unit <= margin + REACH) hits.push({ node: n, kind: hung ? PICK.hung : PICK.ring, miss: d, depth: head.depth });
+      if (d - ROUND * head.unit <= margin + REACH) hits.push({ node: n, kind: PICK.ring, miss: d, depth: head.depth });
       continue;
     }
     const foot = on(n.x as number, 0, n.z as number) || head;
@@ -92,13 +88,6 @@ export function towerBoxes(width: number, height: number) {
     const half = G5.columnRadius * (n.__width || placeWidth(0)) * foot.unit;
     out.push({ owner: n.id, ...towerBox(head, foot, half, !!n.__lit) });
   }
-  for (const id of g.circuitRings?.keys() || []) {
-    const n = g.nodes.get(id), at = n && passes(id) && Number.isFinite(n.x) ? on(n.x as number, n.y as number, n.z as number) : null;
-    if (!at) continue;
-    const wide = RING.wrote * at.unit;
-    // Seen from the side, a ring appears flatter than wide.
-    out.push({ owner: id, g: at.x - wide, d: at.x + wide, h2: at.y - wide / 2, b: at.y + wide / 2 });
-  }
   return out;
 }
 
@@ -123,19 +112,6 @@ function trackHits(g: PickGraph, on: On, cx: number, cy: number, margin: number)
     let miss = Infinity;
     for (const { points } of laid.tracks) {
       const seen = points.map((p: { x: number; z: number }) => on(p.x, 0, p.z));
-      for (let i = 1; i < seen.length; i++) {
-        const a = seen[i - 1], b = seen[i];
-        if (a && b) miss = Math.min(miss, distanceToSegment(cx, cy, a.x, a.y, b.x, b.y));
-      }
-    }
-    if (miss <= margin) hits.push({ node, kind: PICK.line, miss });
-  }
-  for (const id of g.circuitRings?.keys() || []) {
-    const node = g.nodes.get(id);
-    if (!node || !passes(id)) continue;
-    let miss = Infinity;
-    for (const wire of wiresOf(id)) {
-      const seen = wire.map((p) => on(p.x, p.y, p.z));
       for (let i = 1; i < seen.length; i++) {
         const a = seen[i - 1], b = seen[i];
         if (a && b) miss = Math.min(miss, distanceToSegment(cx, cy, a.x, a.y, b.x, b.y));

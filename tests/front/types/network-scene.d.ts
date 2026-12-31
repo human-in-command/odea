@@ -516,7 +516,6 @@ export interface NetworkGraph {
   b2Model?: Sharing | null;
   b2Badges?: Array<{ sprite: SceneObject3D; w: number; h: number }>;
   b2OrgEl?: HTMLElement | null;
-  regleG5?: SceneRegleG5 | null;
   g5?: SceneG5Layout;
   g5End?: () => SceneG5Layout;
   g5Memory?: SceneG5Layout['memory'] | null;

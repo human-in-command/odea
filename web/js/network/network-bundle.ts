@@ -108,7 +108,7 @@ function reloadBundle3d() {
 
 export function loadBundle3d() {
   if (bundle3d === 'pret' || bundle3d === 'chargement') return;
-  // On narrow viewports in City mode the activity monitor replaces 3D; defer load until desktop width.
+  // The Partition is 2D: it never loads the 3D bundle.
   if (rendered().partition) return;
   onRetry('late', reloadBundle3d);
   onRetry('failed', reloadBundle3d);

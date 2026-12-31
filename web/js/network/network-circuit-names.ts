@@ -8,7 +8,7 @@ import type {
   CircuitPendingSnapshot, CircuitPlateSnapshot, CircuitTowerSnapshot,
 } from './network-circuit-names-pure.ts';
 import { CIRCUIT_HUMAN, CIRCUIT_VIA } from './network-circuit-tracks-pure.ts';
-import { theHuman } from './network-circuit-rings.ts';
+import { theHuman } from './network-circuit-human.ts';
 import { G5, columnHead } from './network-g5-measures-pure.ts';
 import { graph } from './network-graph.ts';
 import { toolOf } from './network-identity-pure.ts';
@@ -88,7 +88,6 @@ interface CircuitNameGraph {
   sheetSession?: number | null;
   circuitGoldIds?: Set<string>;
   circuitRinged?: Set<string>;
-  circuitRings?: Map<string, unknown>;
   circuitNear?: boolean;
   circuitLife?: { motions: Map<string, { sign?: string }> };
   circuitLeft?: Record<string, number>;
@@ -255,7 +254,6 @@ function captureSnapshot(
       near: !!g.nbrs?.has(p.key),
       gold: !!g.circuitGoldIds?.has(p.key),
       ringed: !!g.circuitRinged?.has(p.key),
-      circuitRing: !!g.circuitRings?.has(p.key),
       ...fields,
     });
   }
@@ -474,7 +472,7 @@ export function resolveCircuitNames(
       radius = THREAD_HEAD * (height / 2) / (dist * tan);
       y = p.ny - threadClearancePx(CIRCUIT_VIA.out, dist, tan, height, THREAD_UP, 6);
     }
-    const drawn = p.hum || !!tower || !!g.circuitRinged?.has(p.key) || !!g.circuitRings?.has(p.key);
+    const drawn = p.hum || !!tower || !!g.circuitRinged?.has(p.key);
     const gone = !!p.hum && !circuitOnImage(at.set(n.x, n.y, n.z).project(cam));
     const named = humanPolicy ? humanPolicy.named
       : circuitNamed({ kind, radius, picked: picked || (near && !!chosen), unrelated: !!chosen && !near, drawn });

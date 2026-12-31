@@ -79,7 +79,6 @@ export interface Unit {
 
 export type UnitTextures = { lueur: unknown; fut: unknown; fente?: unknown; couronne?: unknown };
 export type IslandPlace = { working?: boolean; R: number; x: number; z: number } & Record<string, unknown>;
-export type IslandStyle = { ile?: string; disqueIle: number[]; bordIle: number[] };
 
 // Rotate sideways library sag upward around the link axis.
 export function vaultRotation(a: Point3, b: Point3) {

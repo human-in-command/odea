@@ -65,7 +65,7 @@ test('the plates of the projects are smaller on a view as narrow as a phone', ()
   const T = V.THREE || V;
   const plaque = { position: new T.Vector3(), scale: new T.Vector3(1, 1, 1), center: new T.Vector2() };
   Object.assign(graph, {
-    V: { THREE: T }, host: null, g5: null, b2Badges: [], b2OrgEl: null, regleG5: null, nodes: new Map(),
+    V: { THREE: T }, host: null, g5: null, b2Badges: [], b2OrgEl: null, nodes: new Map(),
     iles: [{ il: { repo: 'r', x: 0, z: 0, R: 10 }, grp: { visible: true }, plaque, w: 4, h: 0.01 }],
   });
   const cam = { position: new T.Vector3(0, 800, 800), matrixWorld: {}, getWorldDirection: (v) => v.set(0, 0, -1) };

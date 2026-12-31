@@ -36,7 +36,7 @@ test('on a crown, those who talk stand side by side', () => {
   for (const { ends } of nets) assert.ok(far(at.get(ends[0]), at.get(ends[1])) < side * 1.2, ends.join());
 });
 
-test('the same city always gives the same places', () => {
+test('the same ground always gives the same places', () => {
   const nets = [{ id: 't', ends: ['k1', 'g2', 'alone'] }];
   assert.deepEqual(crownPlan(ALL, FAMILY, nets, 50), crownPlan(ALL, FAMILY, nets, 50));
 });

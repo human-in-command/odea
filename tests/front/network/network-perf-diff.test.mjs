@@ -274,7 +274,6 @@ test('resolveTags, resolveTagsG5, and followIslands batch DOM reads before DOM w
       g5: { islands: [], b2: { orgR: 80, rOut: 60, quarters: [] } },
       b2Badges: [],
       b2OrgEl: orgEl,
-      regleG5: { x: 0, z: 0, grp: { position: new THREE.Vector3(), rotation: { y: 0 } }, els: [r1, r2] },
       iles: [{ il: { repo: 'r', x: 0, z: 0, R: 10 }, grp: { visible: true }, plaque: { position: new THREE.Vector3(), scale: new THREE.Vector3(1, 1, 1), center: new THREE.Vector2() }, w: 4, h: 0.01 }],
     });
     const cam = { position: new THREE.Vector3(0, 200, 400), matrixWorld: {}, getWorldDirection: (v) => v.set(0, 0, -1) };

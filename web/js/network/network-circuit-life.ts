@@ -5,7 +5,7 @@ import { cacheLifetimeMinutes, sessionSign, signFactsOf } from './network-signs-
 import { BLOCK_HEIGHT, circuitHeight, isCumulativeContext } from './network-circuit-size-pure.ts';
 import { advanceOpening, bandFloor, bandPulse, crowdedSeconds, opened, retarget, settled, step } from './network-circuit-motion-pure.ts';
 import { backgroundJob } from './network-session-state.ts';
-import { theHuman } from './network-circuit-rings.ts';
+import { theHuman } from './network-circuit-human.ts';
 import { CIRCUIT_PAUSE, outputRate } from './network-circuit-rise-pure.ts';
 import { pastLastCall } from './network-circuit-past.ts';
 import { G5, columnHead } from './network-g5-measures-pure.ts';

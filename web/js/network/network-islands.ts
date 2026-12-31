@@ -194,11 +194,6 @@ export function updateIslands(): void {
   const standing: SceneIsland[] = graph.iles = [];
   if (graph.b2OrgEl) { graph.b2OrgEl.remove(); graph.b2OrgEl = null; }
   graph.b2Badges = [];
-  if (graph.regleG5) {
-    discardGround(graph.regleG5.grp);
-    for (const el of graph.regleG5.els) el.remove();
-    graph.regleG5 = null;
-  }
   if (!d) return;
   const basic = (o: Record<string, unknown>) => new V.THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
   const neutral = <T extends SceneObject3D>(o: T): T => { o.raycast = () => {}; return o; };
@@ -213,5 +208,4 @@ export function updateIslands(): void {
   if (b2) drawPerimeter(b2, showTeams, showOrg);
   const extent = b2 ? Math.max(60, b2.myCircleR) : Math.max(60, ...islands.map((island) => Math.hypot(island.x, island.z) + island.R));
   drawFloor(c, extent);
-  // City heights represent activity/size rather than context %, so omit the context ruler.
 }

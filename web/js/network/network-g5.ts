@@ -1,7 +1,7 @@
 import { DA } from './network-style.ts';
 import { THREAD_LIFT } from './network-circuit-threads-pure.ts';
 import { footOf } from './network-circuit-bases-pure.ts';
-import { theHuman } from './network-circuit-rings.ts';
+import { theHuman } from './network-circuit-human.ts';
 import { askBoard, standOf, threadNets } from './network-circuit-threads.ts';
 import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.ts';
 import { stepHeights } from './network-step-pure.ts';
@@ -306,7 +306,7 @@ export function setG5() {
   entry.unseen = unseenSessions(new Set(entry.sessions.map((s) => s.id)));
   const inReplay = replayCut() !== null;
   const memory = inReplay ? null : graph.g5Memory;
-  const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, { nets } = threadNets();
+  const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, nets = threadNets();
   const spoken = writtenCounts(nodes.flatMap(({ fil }) => fil || []), idOf);
   const common = { elevation: G5_CAMERA.elevation, glideMs, replay: inReplay, nets, maxHeight: tallest, base: 0 } as Partial<Settings>;
   const lay = (from: Settings['memory'], at: number | undefined, tighten = false, on: Settings['seats'] = undefined) => {

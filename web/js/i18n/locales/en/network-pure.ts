@@ -245,8 +245,6 @@ export const TEXTS: Record<string, string> = {
   'net.filter_job': 'Background job',
   'net.filter_scheduled': 'Scheduled',
   'net.filter_hibernated': 'Hibernated',
-  'net.ctx_l1': 'context',
-  'net.ctx_l2': 'used',
   'net.now': 'now',
   'net.thread_one': 'thread',
   'net.thread_many': 'threads',

@@ -16,7 +16,7 @@ setAppLanguage('en');
 const { sessKey } = await load('network/network-facts.ts');
 const { graph } = await load('network/network-graph.ts');
 const { buildSessions, buildHumans, newBuild } = await load('network/network-update-nodes.ts');
-const { askBoard, drawCityThreads, standOf, threadNets } = await load('network/network-circuit-threads.ts');
+const { askBoard, drawCircuitThreads, standOf, threadNets } = await load('network/network-circuit-threads.ts');
 const { finishG5, setG5 } = await load('network/network-g5.ts');
 const { layoutG5 } = await load('network/network-g5-pure.ts');
 const { syncLabels } = await load('network/network-update-labels.ts');
@@ -56,7 +56,6 @@ function resetScene() {
     circuitBoardRound: undefined,
     circuitHubs: null,
     circuitWays: null,
-    circuitRings: null,
     circuitGoldIds: null,
     circuitLines: null,
     circuitMessages: null,
@@ -130,7 +129,7 @@ test('askBoard does not bump circuitStamp on cache hit and standOnHubs syncs n._
 
   const towers = [{ id: 's:1', repo: 'r', x: 0, z: 0, r: 8 }, { id: 's:2', repo: 'r', x: 80, z: 0, r: 8 }];
   askBoard(towers, []);
-  while (graph.circuitRouter) drawCityThreads();
+  while (graph.circuitRouter) drawCircuitThreads();
   const settledStamp = graph.circuitStamp;
   assert.ok(settledStamp >= 1);
 
@@ -176,7 +175,7 @@ test('layoutG5 does not trigger an idle 2s glide when lentShares exist and nothi
   assert.equal(second.gliding, false);
 });
 
-test('syncLabels omits .entree in Circuit and preserves teammate DOM', () => {
+test('syncLabels preserves teammate DOM', () => {
   resetScene();
   selectRendered('circuit');
   const peer = { handle: 'peer@h', name: 'peer', display_name: 'Peer', presence: { state: 'online', online: true } };
@@ -188,7 +187,6 @@ test('syncLabels omits .entree in Circuit and preserves teammate DOM', () => {
   const R = { sessions: [], threadList: [], humans: [{ handle: 'peer@h', name: 'peer' }], guests: [] };
   syncLabels(R, M);
   const peerEl = graph.labels.get('h:peer@h');
-  assert.equal(peerEl.classList.contains('entree'), false);
   assert.equal(peerEl.querySelector('.gl-tm-name')?.textContent, 'Peer');
   assert.ok(peerEl.querySelector('.gl-tm-sub'));
 
@@ -196,7 +194,6 @@ test('syncLabels omits .entree in Circuit and preserves teammate DOM', () => {
   assert.equal(peerEl.querySelector('.gl-tm-name')?.textContent, 'Peer', 'humans pass does not overwrite teammate DOM');
 
   syncLabels({ sessions: [], threadList: [], humans: [{ handle: 'me@h', name: 'Me' }], guests: [] }, emptyTeammates());
-  assert.equal(graph.labels.get('h:me@h').classList.contains('entree'), false);
 });
 
 test('sessionTag skips clear(el) in non-hovered Circuit on hidden field updates and refreshes on hover', () => {
@@ -332,7 +329,7 @@ test('threadNets canonicalizes thread and endpoint order regardless of g.links i
   graph.links.set('a', { source: s2, target: t2 });
   const second = threadNets();
   assert.deepEqual(first, second);
-  assert.deepEqual(first.nets.map((n) => n.id), ['t:1', 't:2']);
-  assert.deepEqual(first.nets[0].ends, ['s:1', 's:2']);
+  assert.deepEqual(first.map((n) => n.id), ['t:1', 't:2']);
+  assert.deepEqual(first[0].ends, ['s:1', 's:2']);
   selectRendered('circuit');
 });

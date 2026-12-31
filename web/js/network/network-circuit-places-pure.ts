@@ -1,5 +1,3 @@
-
-// Width multipliers by rank: individual, team lead, lead of leads.
 export const PLACE_WIDTHS = [1.4, 2, 2.5];
 const WIDENS = true;
 const WIDEST = 2.5;
@@ -23,7 +21,6 @@ export function writtenCounts(
 export const CIRCUIT_HEIGHT = 200;
 export const CIRCUIT_WORK_CAP = 45 * 60;
 const HALF_HOUR = 30 * 60;
-// Golden angle turn between spiral seats.
 
 export interface Citizen {
   id: string;
@@ -53,16 +50,6 @@ export function circuitWorkShare(halfHours: number[] | null | undefined, nowMs: 
   return Math.max(0, Math.min(100, seconds / CIRCUIT_WORK_CAP * 100));
 }
 
-export const CIRCUIT_CONTEXT_CAP = 300_000;
-export const CIRCUIT_CUMULATIVE_SHARE = 10;
-
-export function circuitContextShare(tokens: number | null | undefined, nature?: string | null) {
-  if (nature === 'cumulative') {
-    return tokens != null && Number.isFinite(tokens) && tokens > 0 ? CIRCUIT_CUMULATIVE_SHARE : 0;
-  }
-  return Math.max(0, Math.min(100, (tokens || 0) / CIRCUIT_CONTEXT_CAP * 100));
-}
-
 export function contextTokensAt(halfHours: (number | null)[] | null | undefined, nowMs: number, atMs: number) {
   if (!halfHours) return null;
   const half = HALF_HOUR * 1000;
@@ -72,11 +59,6 @@ export function contextTokensAt(halfHours: (number | null)[] | null | undefined,
     if (tokens != null) return tokens;
   }
   return null;
-}
-
-export function circuitContextAt(halfHours: (number | null)[] | null | undefined, nowMs: number, atMs: number, nature?: string | null) {
-  const tokens = contextTokensAt(halfHours, nowMs, atMs);
-  return tokens === null ? null : circuitContextShare(tokens, nature);
 }
 
 const CIRCUIT_WORKED_S = 300;
@@ -103,15 +85,9 @@ export function markThen(
   for (const s of sessions) {
     if (atMs === null) { delete s.__then; continue; }
     const then = circuitWorkAt(s.work_half_hours, nowMs, atMs);
-    s.__then = { ...then, context: circuitContextAt(s.context_half_hours, nowMs, atMs, s.metrics?.nature), tokens: contextTokensAt(s.context_half_hours, nowMs, atMs), unborn: Date.parse(s.started_at!) >= atMs && !then.pct && !then.works };
+    s.__then = { ...then, tokens: contextTokensAt(s.context_half_hours, nowMs, atMs), unborn: Date.parse(s.started_at!) >= atMs && !then.pct && !then.works };
   }
 }
-
-// Sorted nearest-first so a larger ground is a superset of a smaller one.
-
-// Reclaim seats of departed sessions oldest-first while keeping present sessions pinned.
-
-
 
 // Oldest chain first, launcher before launched; ignores missing or cyclic launchers.
 export function families(ordered: Citizen[]) {

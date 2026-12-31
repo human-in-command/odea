@@ -342,52 +342,6 @@ export function drawFut(g: Ctx2d, W: number, H: number) {
   g.fillStyle = d; g.fillRect(0, 0, W, H);
 }
 
-export function drawGlass(g: Ctx2d, S: number) {
-  const c = S / 2;
-  const d = g.createRadialGradient(c, c, 0, c, c, c);
-  d.addColorStop(0, 'rgba(255,255,255,0.3)'); d.addColorStop(0.72, 'rgba(255,255,255,0.55)');
-  d.addColorStop(0.95, 'rgba(255,255,255,1)'); d.addColorStop(1, 'rgba(255,255,255,1)');
-  g.fillStyle = d; g.beginPath(); g.arc(c, c, c, 0, TAU); g.fill();
-}
-
-export function drawEngraving(g: Ctx2d, S: number) {
-  const p = currentTrack();
-  const c = S / 2, u = c;
-  g.strokeStyle = '#ffffff'; g.fillStyle = '#ffffff'; g.lineCap = 'butt';
-  const circle = (r: number, lw: number, a: number, dashes: number[] = []) => {
-    g.globalAlpha = a; g.lineWidth = lw; g.setLineDash(dashes);
-    g.beginPath(); g.arc(c, c, r * u, 0, TAU); g.stroke(); g.setLineDash([]);
-  };
-  const strokes = (n: number, r0: number, r1: number, lw: number, a: number, skips = 0) => {
-    g.globalAlpha = a; g.lineWidth = lw;
-    for (let i = 0; i < n; i++) {
-      if (skips && i % skips === 0) continue;
-      const t = i / n * TAU;
-      g.beginPath(); g.moveTo(c + r0 * u * Math.cos(t), c + r0 * u * Math.sin(t)); g.lineTo(c + r1 * u * Math.cos(t), c + r1 * u * Math.sin(t)); g.stroke();
-    }
-  };
-  if (p === 'i') {
-    circle(0.94, S / 420, 0.9);
-    strokes(120, 0.9, 0.93, S / 900, 0.6, 5);
-    strokes(24, 0.86, 0.93, S / 500, 0.9);
-    for (const r of [0.72, 0.5, 0.28]) circle(r, S / 800, 0.45, [S / 160, S / 120]);
-    g.globalAlpha = 0.25; g.lineWidth = S / 900;
-    g.beginPath(); g.moveTo(c - u * 0.86, c); g.lineTo(c + u * 0.86, c); g.moveTo(c, c - u * 0.86); g.lineTo(c, c + u * 0.86); g.stroke();
-  } else if (p === 'j') {
-    strokes(12, 0.26, 0.97, S / 260, 0.9);
-    circle(0.97, S / 300, 1); circle(0.62, S / 500, 0.7); circle(0.26, S / 300, 0.9);
-    strokes(48, 0.88, 0.94, S / 700, 0.6, 4);
-    g.globalAlpha = 0.5; g.lineWidth = S / 140; g.lineCap = 'butt';
-    for (let i = 0; i < 12; i++) { const t0 = (i + 0.3) / 12 * TAU, t1 = (i + 0.7) / 12 * TAU; g.beginPath(); g.arc(c, c, 0.78 * u, t0, t1); g.stroke(); }
-  } else {
-    circle(0.925, S / 512, 0.6);
-    strokes(72, 0.945, 0.965, S / 640, 0.5, 6);
-    strokes(12, 0.935, 0.975, S / 340, 0.95);
-    circle(0.86, S / 900, 0.3, [S / 256, S / 128]);
-  }
-  g.globalAlpha = 1;
-}
-
 export function drawSky(g: Ctx2d, W: number, H: number, tint: string) {
   const p = currentTrack();
   let s = 20261;
@@ -426,12 +380,6 @@ export function vault() { return DA.voute || 0; }
 
 export function makeUnite(T: Lib3d, r: number, col: string, tex: UnitTextures, additive = true) {
   return buildUnite(T, r, col, tex, DA.unite, additive);
-}
-
-export function drawSlice(g: Ctx2d, W: number, H: number) {
-  const d = g.createLinearGradient(0, 0, 0, H);
-  d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.12, 'rgba(255,255,255,0.6)'); d.addColorStop(1, 'rgba(255,255,255,0.08)');
-  g.fillStyle = d; g.fillRect(0, 0, W, H);
 }
 
 export function drawHaloSlot(g: Ctx2d, W: number, H: number) {

@@ -110,7 +110,6 @@ test('a thread without a ring is not named, and the name of the human leaves wit
     return el.style.opacity !== '0';
   };
   graph.circuitRinged = new Set(['t:ringed']);
-  graph.circuitRings = new Map();
   assert.equal(named('t:ringed', { x: 0, y: 0, z: 0 }), true);
   assert.equal(named('t:bare', { x: 0, y: 0, z: 0 }), false);
   assert.equal(named('h:me', { x: 0.2, y: 0.1, z: 0.5 }, { hum: true }), true);
@@ -124,7 +123,6 @@ test('no name is written on the ground of the human', () => {
     return { key, el: env.doc.createElement('div'), nx: 400, ny: 250, y: 250, ...extra };
   };
   graph.circuitRinged = new Set(['t:ringed']);
-  graph.circuitRings = new Map();
   const thread = label('t:ringed', { ny: 300, y: 300 });
   resolveCircuitNames([thread], 800, 500, null, []);
   assert.notEqual(thread.el.style.opacity, '0', 'alone, the thread is named');
@@ -387,7 +385,7 @@ test('a tower takes no more corners than its lobes need, so that 189 of them sta
 });
 
 test('theHuman finds the human in nodes before hviz populates, and initial Circuit update places human on ground and frames at once', async () => {
-  const { theHuman } = await load('network/network-circuit-rings.ts');
+  const { theHuman } = await load('network/network-circuit-human.ts');
   const { updateGraph } = await load('network/network-update.ts');
   const { buildGeometries } = await load('network/network-geometries.ts');
   const { CIRCUIT_HUMAN } = await load('network/network-circuit-tracks-pure.ts');
@@ -399,7 +397,7 @@ test('theHuman finds the human in nodes before hviz populates, and initial Circu
     labels: new Map(), labelLayer: env.doc.createElement('div'),
     byCode: new Map(), byHum: new Map(), nouveaux: new Set(), epingles: new Set(), mobiles: new Set(),
     lkeysConnus: new Set(), framed: false, userMoved: false, dragging: false,
-    g5Memory: null, seats: undefined, pastSeats: undefined, circuitRings: undefined, tidy: undefined,
+    g5Memory: null, seats: undefined, pastSeats: undefined, tidy: undefined,
     contextMode: undefined, periodH: undefined, shownLayers: undefined,
   });
   buildGeometries(vendor);
@@ -431,7 +429,6 @@ test('theHuman finds the human in nodes before hviz populates, and initial Circu
     const me = graph.nodes.get('h:me@h');
     assert.equal(me?.y, CIRCUIT_HUMAN, 'human stands on the Circuit ground on first layout');
     assert.equal(graph.circuitGoldIds?.has('t:10'), true, 'human thread stays on ground tracks');
-    assert.equal(graph.circuitRings?.size || 0, 0, 'no hanging gold rings created');
     assert.equal(graph.framed, true, 'initial G5 update frames immediately');
     assert.equal(graph.cadrageProvisoire, true, 'refines once labels and envelopes measure');
     assert.ok(graph.framedDistance > 0 && state.camera.position.z !== 480, 'camera snapped immediately to framed overview');
@@ -475,7 +472,7 @@ test('wide Circuit view keeps the full banner of armed wakeups, with their date 
   scene();
   const makeLabel = (key, text) => {
     const el = env.doc.createElement('div');
-    el.className = 'glabel entree';
+    el.className = 'glabel';
     el.textContent = text;
     Object.defineProperty(el, 'offsetWidth', { get: () => 140 });
     Object.defineProperty(el, 'offsetHeight', { get: () => 20 });
@@ -495,7 +492,6 @@ test('wide Circuit view keeps the full banner of armed wakeups, with their date 
   graph.aviz.set(worker.id, { n: worker, grp: new T.Group(), dim: false });
   graph.circuitGoldIds = new Set([wake.id, wakeAway.id]);
   graph.circuitRinged = new Set([wake.id, wakeAway.id]);
-  graph.circuitRings = new Map();
   graph.iles = Array.from({ length: 10 }, (_, i) => ({ il: { repo: `r${i}`, working: i === 0 ? 1 : 0, n: 1 }, grp: { visible: true } }));
 
   const wEl = makeLabel(worker.id, 'worker-1');

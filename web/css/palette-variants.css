@@ -30,16 +30,12 @@
 .ov-grid .rendered-plain .glabel.fil.fil-pause { font-size: 12px; }
 .ov-grid .rendered-plain .glabel.fil.fil-eteint { font-size: 11px; box-shadow: none; }
 :root .ov-grid .rendered-plain :is(.glabel.fil.fil-eteint, .glabel.agent.carte.repos):not(.hovered) { color: var(--muted); }
-.ov-grid .glabel.g5-rule { font-family: var(--mono); font-size: 12px; color: var(--muted); background: none;
-  border: 0; box-shadow: none; padding: 0; }
-.ov-grid .glabel.g5-rule.titre { font-family: var(--sans); font-size: 11.5px; text-align: center; line-height: 1.1; }
 
 .ov-grid .rendered-plain .glabel.fil.fil-actif {
   border-color: rgba(var(--accent-2-rgb),.5);
   box-shadow: 0 0 0 1px rgba(var(--bg-rgb),.55), 0 0 16px -6px rgba(var(--accent-2-rgb),var(--da-halo));
 }
 .ov-grid .glabel.agent.carte:not(.hovered):not(.act-working):not(.act-attend) { border-color: transparent; box-shadow: none; }
-.ov-grid .glabel.g5-rule { border: 0; box-shadow: none; letter-spacing: .04em; }
 
 :root[data-palette="emeraude"] .card,
 :root[data-palette="emeraude"] .pt-thread,

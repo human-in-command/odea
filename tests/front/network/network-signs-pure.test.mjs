@@ -74,7 +74,7 @@ test('a served session at rest is warm or cold by its last call', () => {
   assert.equal(sessionSign(signFactsOf(served({ metrics: { ...served().metrics, measured_for: ago(5) } }), false), 5, NOW), 'cold');
 });
 
-test('a served hibernated session is hibernated, as the city draws it, whatever its state', () => {
+test('a served hibernated session is hibernated, as the Circuit draws it, whatever its state', () => {
   assert.equal(sessionSign(signFactsOf(served({ state: 'hibernated', hibernated: true }), false), 5, NOW), 'hibernated');
   assert.equal(sessionSign(signFactsOf(served({ state: 'will_not_answer', hibernated: true }), false), 5, NOW), 'hibernated');
   assert.equal(sessionSign(signFactsOf(served({ state: 'hibernated', hibernated: false }), false), 5, NOW), 'hibernated');

@@ -3,7 +3,6 @@ import type { GlideItem, GroundWay } from './network-circuit-tidy-pure.ts';
 import type { Ground } from './network-circuit-places-pure.ts';
 import type { EntrySession, Sharing } from './network-g5-measures-pure.ts';
 import { stepFade } from './network-circuit-tracks.ts';
-import { askRings } from './network-circuit-rings.ts';
 import { tracksWorker } from './network-circuit-worker.ts';
 import { circuitPick } from './network-circuit-pick.ts';
 import { showBoard } from './network-circuit-threads.ts';
@@ -82,7 +81,6 @@ interface TidyGraph {
   circuitBoard?: Map<string, unknown>;
   circuitDraft?: unknown;
   circuitRouter?: unknown;
-  circuitHung?: unknown[];
   away?: unknown;
   hoverNode?: { sess?: unknown };
   circuitChoice?: { sess?: unknown };
@@ -333,7 +331,6 @@ function place(t: TidyState, k: number) {
   const { board, hubs, ways } = glideAt(g.circuitGlide!.parts as unknown as Parameters<typeof glideAt>[0], tk);
   Object.assign(g, { circuitBoard: board, circuitHubs: hubs, circuitWays: ways });
   stepFade(g.circuitGlide! as unknown as Parameters<typeof stepFade>[0], tk);
-  if (g.circuitHung?.length) askRings(g.circuitHung as unknown as Parameters<typeof askRings>[0], moved(g, g.circuitAsk!.towers));
 }
 
 function placeGrounds(g: TidyGraph, grounds: Map<string, GroundWay>, k: number) {
@@ -345,11 +342,6 @@ function placeGrounds(g: TidyGraph, grounds: Map<string, GroundWay>, k: number) 
   g.g5 = { ...g.g5, gliding: true, islands };
   updateIslands();
 }
-
-const moved = (g: TidyGraph, towers: Array<{ id: string; x: number; z: number }>) => towers.map((t) => {
-  const n = g.nodes.get(t.id);
-  return n?.sess ? { ...t, x: n.x, z: n.z } : t;
-});
 
 export function holdTidy() {
   const g = graph as unknown as TidyGraph, t = stateOf(), glide = t.glide;

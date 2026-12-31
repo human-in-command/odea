@@ -39,7 +39,7 @@ test('the human\'s ground tracks are a luminous warm gold and cross-repo agent t
   assert.ok(r >= g && g > b, 'warm: red over green over blue');
   assert.ok(hue >= 39 && hue <= 42, `gold hue, got ${hue}`);
   assert.ok((Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b) >= 0.6, 'saturated');
-  assert.ok(r + g + b > 168 + 120 + 32, 'brighter than the city gold it follows');
+  assert.ok(r + g + b > 168 + 120 + 32, 'brighter than the gold it follows');
   for (const hex of [CIRCUIT_CROSS.dark, CIRCUIT_CROSS.light]) {
     const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const spread = Math.max(cr, cg, cb) - Math.min(cr, cg, cb);
@@ -120,7 +120,7 @@ const circuitBoard = [
   ['t6', [['a3', 517, 3]]],
 ];
 
-test('without settings the board is the one the city laid before the Circuit had any', () => {
+test('without settings the board is the one laid before the Circuit had any', () => {
   assert.deepEqual([...laid(undefined)].map(([id, l]) => [id, l.tracks.map((t) => [t.end, Math.round(lengthOf(t.points)), t.points.length])]), circuitBoard);
   assert.ok([...laid(undefined).values()].every((l) => l.tracks.every((t) => !t.drawn)));
 });
@@ -155,7 +155,7 @@ test('a hidden participant leaves the others their whole way, not a branch off a
   assert.deepEqual(shown('a'), [['b', undefined], ['c', undefined]]);
 });
 
-test('the ring of a track of two reaches the one free stretch, beyond where the city looks', () => {
+test('the ring of a track of two reaches the one free stretch, beyond where the track looks', () => {
   const laidNet = { sig: 'a@0 b@1', tracks: [{ net: 'n', end: 'a', points: [{ x: 0, z: 0 }, { x: 400, z: 0 }] }], cells: [], pad: null };
   const wide = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 360 }, { id: 'b', repo: 'p', x: 400, z: 0, r: 12 }];
   const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet]]), wide, 'me'));
