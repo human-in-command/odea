@@ -76,7 +76,7 @@ func TestLevelLaunchStartsOnAnAPIKeyThenFallsBackPG17(t *testing.T) {
 			}
 			first := launch(named)
 			if first.Tool != tool || first.ToolAccountID != keyID || first.Model == nil || *first.Model != "anthropic/claude-sonnet-5-6" {
-				t.Fatalf("first launch = %+v, want the key on %s", first, tool)
+				t.Fatalf("first launch = %+v (model %v, fallback %+v), want the key on %s", first, shown(first.Model), first.LevelFallback, tool)
 			}
 			resp, raw = testhttp.RtJSON(t, harness.Srv, http.MethodPost, "/api/v3/connector/out-of-credit",
 				map[string]any{"provider": "anthropic", "window": "5h", "resets_at": time.Now().Add(time.Hour).UTC()}, harness.MachHeaders)
@@ -96,7 +96,7 @@ func TestLevelLaunchStartsOnAnAPIKeyThenFallsBackPG17(t *testing.T) {
 				t.Fatalf("end the refused window: %v", err)
 			}
 			if again := launch(tool); again.ToolAccountID != keyID {
-				t.Fatalf("launch after the pause = %+v, want the key again", again)
+				t.Fatalf("launch after the pause = %+v (model %v, fallback %+v), want the key again", again, shown(again.Model), again.LevelFallback)
 			}
 			resp, raw = testhttp.RtJSON(t, harness.Srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", actionID),
 				map[string]any{"state": "done"}, harness.MachHeaders)
@@ -113,4 +113,11 @@ func TestLevelLaunchStartsOnAnAPIKeyThenFallsBackPG17(t *testing.T) {
 			}
 		})
 	}
+}
+
+func shown(model *string) string {
+	if model == nil {
+		return "none"
+	}
+	return *model
 }
