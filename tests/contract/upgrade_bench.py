@@ -95,7 +95,7 @@ def check(point, run, needs=True):
     print(f"=== {ctx['phase']}: {point}", flush=True)
     try:
         detail = run()
-    except Exception as error:  # every row is reported, whatever broke
+    except Exception as error:
         traceback.print_exc()
         rows.append((ctx["phase"], point, "FAILS", str(error)[:300]))
         return None
