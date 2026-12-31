@@ -10,11 +10,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// A startup hook shim that declares nothing says so in one log line ("hook
-// ignoré : <reason>") — seen on a real machine: a hook replayed by hand, with
-// neither output nor log line.
-
-// machineWithoutAncestry: no readable ancestor (neither `claude -p` nor mode).
 type machineWithoutAncestry struct{ contract.Machine }
 
 func (machineWithoutAncestry) Name() string    { return "linux" }
@@ -79,8 +74,7 @@ func TestShimStartDeclaredWithoutIgnoreLine(t *testing.T) {
 	if len(svc.sentOnes) != 1 || len(svc.journal) != 0 {
 		t.Fatalf("envoyés %d, journal %q", len(svc.sentOnes), svc.journal)
 	}
-	// Outside a repository, without ODEA_REPO: the hook shim leaves the repository
-	// empty, the service resolves it (`aucun` by default, machine.EffectiveRepository).
+	// Outside a repository, the hook shim leaves the repository empty: the service resolves it (machine.EffectiveRepository).
 	if svc.sentOnes[0].Repository != "" || svc.sentOnes[0].Cwd != "/hors/depot" {
 		t.Errorf("signal : %+v", svc.sentOnes[0])
 	}

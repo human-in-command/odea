@@ -22,8 +22,6 @@ func (f *shimStartFakeService) Send(string, contract.Signal, time.Duration, bool
 func (*shimStartFakeService) Unsubscribed(string) bool { return false }
 func (*shimStartFakeService) Log(string)               {}
 
-// On Windows, no PATH line: the HKCU Path is enough, and `C:\…:$PATH` would be
-// wrong under Git Bash. Moved from `cmd/odea`.
 func TestPathLine(t *testing.T) {
 	if l := pathLine("linux", "/home/x/.local/bin", true, false); l != `export PATH="/home/x/.local/bin:$PATH"` {
 		t.Fatalf("linux : %q", l)

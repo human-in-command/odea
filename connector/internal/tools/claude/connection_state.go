@@ -1,19 +1,6 @@
-// (A): Claude's login state on the machine, reported to Odea on each connector
-// heartbeat (contract.Connection). It comes from deconnexion() (the daemon file not
-// contradicted by a rewrite of the credentials, or a wake-up blocked on the
-// login), completed by `claude auth status --json` (measured: 0.3 s):
-//   - `loggedIn: false` reports the logout even without a daemon file
-//     (credentials in the system keychain, which nothing else reads);
-//   - `loggedIn: true` does NOT contradict it: during a real outage, the
-//     credentials were on disk, only their renewal failed — the command probably
-//     said "logged in" (not measured during an outage). The return shows in the
-//     rewrite of the credentials (connection.go);
-//   - `loginExpiresAt`: the expiry, reported to Odea (the card three days ahead
-//     will come later: we do not know yet whether it forces a login).
-//
-// The command does not run on every heartbeat: every authLoggedIn while all is
-// well, every authLoggedOut during an outage. Nothing of its output leaves the
-// machine apart from these two fields (it carries the account's e-mail address).
+// `claude auth status` is read on top of the daemon file: `loggedIn: false` reports a logout even without it (credentials kept in the system keychain).
+// `loggedIn: true` does not contradict the daemon file: during an outage only the renewal failed (not measured then).
+// Only `loggedIn` and `loginExpiresAt` leave the machine: the output carries the account's e-mail address.
 package claude
 
 import (
@@ -27,23 +14,18 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// authLoggedIn, authLoggedOut: the interval of the `claude auth status` reads.
-// Variables: tests shorten them.
 var (
 	authLoggedIn  = 10 * time.Minute
 	authLoggedOut = time.Minute
 	authTimeout   = 15 * time.Second
 )
 
-// authStatus: what is kept from `claude auth status --json`.
 type authStatus struct {
 	LoggedIn       *bool  `json:"loggedIn"`
 	LoginExpiresAt string `json:"loginExpiresAt"`
 }
 
-// ReadAuthStatus: the output of `claude auth status --json` (exit code ignored:
-// when not logged in, the CLI may exit with an error and still print its JSON).
-// Without `loggedIn`, an error: we do not know.
+// Exit code ignored: when not logged in, the CLI may exit with an error and still print its JSON.
 func ReadAuthStatus(output string) (*authStatus, error) {
 	var s authStatus
 	if err := json.Unmarshal([]byte(output), &s); err != nil {
@@ -74,8 +56,6 @@ func (c *Claude) readAuthStatus() (*authStatus, error) {
 	return ReadAuthStatus(out)
 }
 
-// rereadAuth: re-reads `claude auth status` if its interval has passed (lmu not
-// held). A failed read changes nothing of what was known.
 func (c *Claude) rereadAuth(now time.Time, cut bool) {
 	c.lmu.Lock()
 	step := authLoggedIn
@@ -101,8 +81,6 @@ func (c *Claude) rereadAuth(now time.Time, cut bool) {
 	c.lmu.Unlock()
 }
 
-// daemonSince: the start of the logout as reported by the daemon
-// (`daemon-auth-status.json`, `since` field, in ms); zero otherwise.
 func (c *Claude) daemonSince() time.Time {
 	status := filepath.Join(c.root, "daemon-auth-status.json")
 	// A file contradicted by a rewrite of the credentials reports a past outage,
@@ -124,8 +102,6 @@ func (c *Claude) daemonSince() time.Time {
 	return time.UnixMilli(s.Since)
 }
 
-// pendingOnComputer: the Odea messages held in the queue of the
-// conversations the connector knows.
 func (c *Claude) pendingOnComputer() int {
 	c.lmu.Lock()
 	keys := make([]string, 0, len(c.launchedList))
@@ -144,7 +120,6 @@ func (c *Claude) pendingOnComputer() int {
 	return n
 }
 
-// Connection: contract.Connection.
 func (c *Claude) Connection() contract.ConnectionState {
 	now := time.Now()
 	c.rereadAuth(now, c.logout() != "")
@@ -163,8 +138,6 @@ func (c *Claude) Connection() contract.ConnectionState {
 		return e
 	}
 	e.State, e.Reason = contract.Disconnected, reason
-	// The real start: the daemon's if it says it, otherwise the first blocked
-	// wake-up, otherwise the first observation by this connector.
 	switch d := c.daemonSince(); {
 	case !d.IsZero() && (since.IsZero() || d.Before(since)):
 		e.Since = d

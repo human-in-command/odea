@@ -1,18 +1,6 @@
-// The wake-up of a conversation spawned by Odea as a background session
-// (`claude --bg --resume`), outside the connector's group. A `-p` turn is bounded
-// and takes its background tasks with it when it ends; the background session
-// lives until it is ended.
-//
-// Remote Control is not needed for this wake-up (measured on CLI 2.1.312: same
-// job, same conversation, session alive after the turn) and sends notifications
-// to the user's phone. The wake-up no longer asks for it; a conversation spawned
-// with it loses it at its next wake-up.
-//
-// These stay on the -p turn (wake.go): the conversations linked by a hook shim
-// (opened at the terminal or on the desktop — moving them to the background would
-// change their home, and risk a copy if the user reopens them) and, after two
-// failed background wake-ups in a row, the conversation that failed them:
-// delivery never regresses.
+// The background wake-up does not need Remote Control (measured on CLI 2.1.312: same job, conversation alive after the turn), and RC sends notifications to the phone.
+// Hook-linked conversations stay on the -p turn (wake.go): moving them would change their home and risk a copy.
+// After two failed background wake-ups in a row, the conversation falls back to -p: delivery never regresses.
 package claude
 
 import (
@@ -32,12 +20,9 @@ const (
 	bgWakeMaxFailures     = 2                // failures in a row before the -p fallback
 )
 
-// wakeProofTimeout: the wake-up text seen in the transcript (variable: tests
-// shorten it).
+// Tests shorten it.
 var wakeProofTimeout = 30 * time.Second
 
-// aliveInRegistry: does a live process of the registry (~/.claude/sessions, same
-// procStart) carry this conversation?
 func (c *Claude) aliveInRegistry(key string) bool {
 	if key == "" || !c.hasPrimitive() {
 		return false
@@ -50,9 +35,6 @@ func (c *Claude) aliveInRegistry(key string) bool {
 	return false
 }
 
-// backgroundWake: does this conversation wake as a background session?
-// Spawned by Odea (a `--bg` job, not a hook shim link), a known name, and not
-// fallen back to -p.
 func (c *Claude) backgroundWake(r *launchedConversation) bool {
 	c.lmu.Lock()
 	defer c.lmu.Unlock()
@@ -65,9 +47,7 @@ func (c *Claude) backgroundWake(r *launchedConversation) bool {
 	return r.Name != ""
 }
 
-// completeFromJob: an entry from before this change re-reads its name, its
-// Remote Control and its model from the state the CLI keeps of its job
-// (`~/.claude/jobs/<job>/state.json`: `name`, `respawnFlags`) — lmu held.
+// Called with lmu held. Re-reads the name and model from the CLI's job state (`state.json`).
 func (c *Claude) completeFromJob(r *launchedConversation) {
 	b, err := os.ReadFile(filepath.Join(c.root, "jobs", r.Job, "state.json"))
 	if err != nil {
@@ -116,12 +96,8 @@ func (c *Claude) completeFromJob(r *launchedConversation) {
 	c.persist()
 }
 
-// wakeInBackground: `claude --bg --resume` in a scope, waited for until
-// it hands back control (piloter holds it in the watch of this delivery alone).
-// Success: code 0, the conversation's job (not a copy), and the text seen in the
-// transcript — its messages are then reported as delivered. Otherwise they go
-// back to waiting, after the failure pause; on the second failure in a row, the
-// conversation falls back to the -p turn.
+// Success needs exit code 0, the conversation's own job (not a copy), and the text seen in the transcript.
+// Otherwise the messages go back to waiting; on the second failure in a row the conversation falls back to the -p turn.
 func (c *Claude) wakeInBackground(l *claudeDelivery, r *launchedConversation, msgs []string) {
 	transcript := c.transcriptPath(l.key)
 	if transcript == "" {
@@ -137,7 +113,6 @@ func (c *Claude) wakeInBackground(l *claudeDelivery, r *launchedConversation, ms
 		return
 	}
 	job := c.wakeSettingsOf(r)
-	// ended since the start of piloter? Neither `claude rm`, nor wake-up.
 	if c.finishedBeforeWake(r, "before removing job") {
 		return
 	}
@@ -154,9 +129,8 @@ func (c *Claude) wakeInBackground(l *claudeDelivery, r *launchedConversation, ms
 		return
 	}
 	res := c.resumeInBackground(l.key, job, text)
-	// an end that arrived DURING the start (Finish marks it before its
-	// `claude stop`, which may have run before the CLI restarted the job): the woken
-	// job is stopped here, its messages discarded.
+	// An end that arrived during the start: the woken job is stopped here and its messages discarded.
+	// Finish marks the end before its `claude stop`, which may have run before the CLI restarted the job.
 	if c.isFinished(r) {
 		c.stopFinishedWake(job.bin, job.id, res.fresh)
 		c.finishedBeforeWake(r, "during claude --bg --resume")
@@ -167,8 +141,7 @@ func (c *Claude) wakeInBackground(l *claudeDelivery, r *launchedConversation, ms
 		c.settleFailedWake(r, job.id, res, reason, said)
 		return
 	}
-	// (C): the text is in the transcript, but the task may have stopped at once on
-	// the login (observed one night) — its messages then go back to the queue.
+	// The text can be in the transcript while the task has stopped at once on the login: the messages then go back to the queue.
 	if detail := c.jobBlockedOnLogin(job.id, res.start); detail != "" {
 		c.wakeBlockedOnLogin(r, detail)
 		return
@@ -178,8 +151,6 @@ func (c *Claude) wakeInBackground(l *claudeDelivery, r *launchedConversation, ms
 		l.key, job.id, job.name, len(taken))
 }
 
-// postponeForMissingTranscript: without transcript there is nothing to resume;
-// the messages are kept and the wake-up retried later.
 func (c *Claude) postponeForMissingTranscript(key string, r *launchedConversation) {
 	c.lmu.Lock()
 	r.nextTry = time.Now().Add(wakeTranscriptMissing)
@@ -189,8 +160,6 @@ func (c *Claude) postponeForMissingTranscript(key string, r *launchedConversatio
 		key, wakeTranscriptMissing)
 }
 
-// takeInProgress: the carried messages move to the in-progress folder; false
-// if it cannot be created (they stay pending).
 func takeInProgress(folder string, taken []string) bool {
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return false
@@ -201,7 +170,6 @@ func takeInProgress(folder string, taken []string) bool {
 	return true
 }
 
-// wakeSettings: what the wake-up needs of a conversation, copied out of the lock.
 type wakeSettings struct {
 	id, bin, folder, mode, name, model, effort, isolation, promptCacheTTL string
 	env                                                                   map[string]string
@@ -216,13 +184,8 @@ func (c *Claude) wakeSettingsOf(r *launchedConversation) wakeSettings {
 	}
 }
 
-// clearStoppedJob: the stopped job removed before the resume. False: the
-// removal was refused, the conversation goes to the -p turn.
-//
-// The job at rest is still listed, `--bg --resume` would start as a copy; and a
-// refused `rm` stays refused durably (measured on a Windows machine: three
-// refusals in a row, at night then on retry). The wake-up goes straight to the -p
-// turn, which resumes the conversation by its key without `rm`.
+// The stopped job is still listed, and `--bg --resume` would start a copy: it must be removed first.
+// A refused `rm` stays refused durably (measured on Windows: three refusals in a row), so the wake-up goes straight to the -p turn, which resumes by key without `rm`.
 func (c *Claude) clearStoppedJob(r *launchedConversation, key string, job wakeSettings) bool {
 	why, said := c.removeStoppedJob(job.bin, key, job.id)
 	if why == "" {
@@ -236,12 +199,11 @@ func (c *Claude) clearStoppedJob(r *launchedConversation, key string, job wakeSe
 	return false
 }
 
-// bgResume: what `claude --bg --resume` handed back.
 type bgResume struct {
 	start  time.Time
 	code   int
 	output string
-	fresh  string // the job the CLI says it started ("": none)
+	fresh  string
 	err    error
 }
 
@@ -254,8 +216,6 @@ func (c *Claude) resumeInBackground(key string, job wakeSettings, text string) b
 	return bgResume{start: start, code: code, output: output, fresh: ReadBgJob(output), err: err}
 }
 
-// wakeFailure: what failed ("": the wake-up succeeded) and the CLI's own
-// words. A copy is stopped and removed here.
 func (c *Claude) wakeFailure(job wakeSettings, res bgResume, transcript string, before int64, text string) (reason, said string) {
 	if reason, said = resumeFailure(res); reason != "" {
 		return reason, said
@@ -271,7 +231,6 @@ func (c *Claude) wakeFailure(job wakeSettings, res bgResume, transcript string, 
 	return "", ""
 }
 
-// resumeFailure: the command itself failed, or started no job. Pure.
 func resumeFailure(res bgResume) (reason, said string) {
 	switch {
 	case res.err != nil:
@@ -282,8 +241,6 @@ func resumeFailure(res bgResume) (reason, said string) {
 	return "", ""
 }
 
-// resumeMarker: what proves in the transcript that the text arrived, taken
-// after the resume header when there is something there. Pure.
 func resumeMarker(text string) string {
 	if marker := markerOf(strings.TrimPrefix(text, resumeHeader)); marker != "" {
 		return marker
@@ -291,7 +248,6 @@ func resumeMarker(text string) string {
 	return markerOf(text)
 }
 
-// settleWake: the carried messages have entered the conversation.
 func (c *Claude) settleWake(r *launchedConversation, key, carried string) {
 	var entered []string
 	for _, f := range files(carried) {
@@ -300,7 +256,7 @@ func (c *Claude) settleWake(r *launchedConversation, key, carried string) {
 			entered = append(entered, f)
 		}
 	}
-	c.noteEntered(key, entered) // the acknowledgement goes out
+	c.noteEntered(key, entered)
 	c.lmu.Lock()
 	r.bgFailures = 0
 	r.succeed()
@@ -308,9 +264,8 @@ func (c *Claude) settleWake(r *launchedConversation, key, carried string) {
 	c.TurnSucceeded(r.Key)
 }
 
-// settleFailedWake: (C): a wake-up that hits the login is not a failure (neither
-// -p fallback, nor outage) — the CLI output says so, or the job state when the
-// text did not reach the transcript.
+// A wake-up that hits the login is not a failure: no -p fallback, no outage.
+// The CLI output says so, or the job state when the text did not reach the transcript.
 func (c *Claude) settleFailedWake(r *launchedConversation, job string, res bgResume, reason, said string) {
 	if LogoutSign(res.output) {
 		c.wakeBlockedOnLogin(r, contract.Prefix(res.output, 200))
@@ -325,23 +280,9 @@ func (c *Claude) settleFailedWake(r *launchedConversation, job string, res bgRes
 	c.failedWake(r, reason, said)
 }
 
-// removeStoppedJob: a stopped job (`claude stop`) stays listed
-// (~/.claude/jobs/<job>/) and, as long as it is, `--bg --resume` starts a copy
-// under another identifier (CLI 2.1.292, measured); `claude rm <job>` removes
-// it — the transcript stays — and the resume then keeps the conversation's
-// identifier. Name and model are already re-read (backgroundWake, before).
-// Never when a live process carries the key, nor when we cannot tell.
-//
-// Cause measured on a Windows machine, CLI 2.1.325: `claude rm` of a job whose
-// `state.json` is not terminal (`blocked`) goes through Claude Code's background
-// service; when the service is off (it stops on its own, "idle 5s with no
-// clients"), `rm` does not start it and answers "the background service may be
-// restarting" — retrying changes nothing. The service is therefore started if it
-// is off (ensureService), before the `rm` and before its single retry. If it
-// still fails, the reason is returned and the background wake-up is not attempted:
-// it would start as a copy (measured on a Windows machine, CLI 2.1.316); the -p
-// turn takes over (`--resume <key> -p` keeps the conversation: measured). Never
-// rewrite `state.json` by hand: it is an internal file of the CLI.
+// A stopped job stays listed, and `--bg --resume` would start a copy under another identifier (CLI 2.1.292): `claude rm` removes it, the transcript stays.
+// `rm` answers "the background service may be restarting" when the service stopped on its own: the service is started first (ensureService). If it still fails, there is no background attempt: it would start a copy.
+// Never rewrite `state.json` by hand: it is an internal file of the CLI.
 func (c *Claude) removeStoppedJob(bin, key, job string) (why, said string) {
 	if !jobRe.MatchString(job) || !c.hasPrimitive() || c.aliveInRegistry(key) {
 		return "", ""
@@ -365,36 +306,26 @@ func (c *Claude) removeStoppedJob(bin, key, job string) (why, said string) {
 	}
 }
 
-// retryRm: after a refused `claude rm` (attempts counted from 0), a single
-// retry — the service restarted in the meantime if it had gone off.
 func retryRm(trial int) bool { return trial+1 < rmAttempts }
 
-// rmAttempts: the `claude rm` runs on a stopped job before the wake-up, retry
-// included.
 var rmAttempts = 2
 
-// Starting Claude Code's background service: probed every serviceProbe,
-// maxServiceProbe at most (variables: tests shorten them). Measured on a Windows
-// machine: reachable in 0.75 s.
+// Tests shorten the probe timings. Measured on Windows: the service is reachable in 0.75 s.
 var (
 	serviceProbe    = 100 * time.Millisecond
 	maxServiceProbe = 5 * time.Second
 )
 
-// serviceStatus: what `claude daemon status` says about the background service.
 type serviceStatus int
 
 const (
-	unknownService   serviceStatus = iota // the CLI cannot tell (old, failing): direct `rm`, as before
-	serviceReachable                      // "control.sock: reachable"
-	stoppedService                        // the CLI answers, the service is not reachable: start it
+	unknownService serviceStatus = iota // the CLI cannot tell (old, failing): direct `rm`, as before
+	serviceReachable
+	stoppedService // the CLI answers, the service is not reachable: start it
 )
 
-// readServiceState: the standard output of `claude daemon status` (CLI 2.1.325,
-// measured on a Windows machine). On: a whole line "control.sock: reachable" —
-// "unreachable" contains it, hence the whole line. Off: the first line is "not
-// running". Anything else (unknown subcommand: empty stdout; CLI without
-// `daemon`; failing command): unknown.
+// The state is read from the CLI's output (CLI 2.1.325, measured on Windows).
+// "control.sock: reachable" must match a whole line, since "unreachable" contains it. Unknown output (old CLI, failing command) is unknown.
 func readServiceState(stdout string, err error) serviceStatus {
 	if err != nil {
 		return unknownService
@@ -416,18 +347,13 @@ func readServiceState(stdout string, err error) serviceStatus {
 	return unknownService
 }
 
-// serviceState: `claude daemon status`, read.
 func (c *Claude) serviceState(bin string) serviceStatus {
 	_, out, _, err := c.runCLI([]string{bin, "daemon", "status"}, "", nil, 10*time.Second)
 	return readServiceState(out, err)
 }
 
-// ensureService: is Claude Code's background service running? If off:
-// `claude daemon run --origin transient`, detached (Linux: its own session,
-// outside the connector's control group; Windows: DETACHED_PROCESS |
-// CREATE_NEW_PROCESS_GROUP, without a window, outside the scheduled task's job —
-// startDetached), then probed until it answers. Nothing is returned: a service
-// that does not start lets the `rm` fail as before, with the reason in the log.
+// Starts the background service detached (see startDetached): outside the connector's group and, on Windows, outside the scheduled task's job.
+// Nothing is returned: a service that does not start lets the `rm` fail as before, with the reason in the log.
 func (c *Claude) ensureService(bin, key string) {
 	if c.serviceState(bin) != stoppedService {
 		return
@@ -460,22 +386,16 @@ func (c *Claude) ensureService(bin, key string) {
 	}
 }
 
-// OnPlanExhausted: plugs in the callback called on an Anthropic 429.
 func (c *Claude) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {
 	c.lmu.Lock()
 	c.onPlan = fn
 	c.lmu.Unlock()
 }
 
-// OutOfCreditSign: does the output or failure reason carry a sign of an
-// exhausted Anthropic plan or quota? Pure.
 func OutOfCreditSign(output string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkRefusal, output)
 }
 
-// failedWake: the carried messages go back to waiting, the next attempt waits
-// for the pause; on the second failure in a row, the -p fallback.
-// `said`: the CLI's own words, sent to Odea; the log sums them up.
 func (c *Claude) failedWake(r *launchedConversation, reason, said string) {
 	logged := reason
 	if said != "" {
@@ -511,10 +431,6 @@ func (c *Claude) failedWake(r *launchedConversation, reason, said string) {
 	}
 }
 
-// stopFinishedWake: the job a wake-up has just started for a conversation
-// ended in the meantime — the conversation's own job is stopped (`claude stop`,
-// as Finish does: it stays listed), a copy is stopped and removed; a failure is
-// logged.
 func (c *Claude) stopFinishedWake(bin, job, fresh string) {
 	switch {
 	case fresh == "":
@@ -532,8 +448,7 @@ func (c *Claude) stopFinishedWake(bin, job, fresh string) {
 	c.journal("job %s woken after termination: stopped (claude stop)", job)
 }
 
-// removeCopy: `claude stop` then `claude rm` of the copied job (never the
-// conversation's); a failure is logged, nothing more.
+// Removes only the copied job, never the conversation's own.
 func (c *Claude) removeCopy(bin, job string) {
 	if !jobRe.MatchString(job) {
 		return

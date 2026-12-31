@@ -15,18 +15,13 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// Tool: the agent_type (the server's `gemini` sheet).
 const Tool = "gemini"
 
-// DefaultModel: the model of a spawn that asks for none. The human's decision:
-// Neon is the true equivalent of Sonnet in the middle of the Gemini 4 range
-// (Argon, an outdated initial version, is removed).
+// Neon is the equivalent of Sonnet in the middle of the Gemini 4 range; Argon, an outdated initial version, is removed.
 const DefaultModel = "gemini-4-neon-medium"
 
 var (
-	// VersionRe: a version as agy returns it (`1.5.14`).
-	VersionRe = regexp.MustCompile(`^[0-9][0-9A-Za-z._+~-]{0,39}$`)
-	// ConversationRe: a session key (the job) or a conversation_id (uuid).
+	VersionRe      = regexp.MustCompile(`^[0-9][0-9A-Za-z._+~-]{0,39}$`)
 	ConversationRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{7,63}$`)
 )
 
@@ -35,10 +30,8 @@ func ConversationsFolder(home string) string {
 	return filepath.Join(home, ".gemini", "antigravity-cli", "conversations")
 }
 
-// linkAfterResume: agy resumes `--conversation <id>`, or, if it no longer knows
-// it, opens a new one WITHOUT saying so other than through a warning (measured).
-// The returned identifier is authoritative: the new one is attached (the next
-// resume will take that one), and the loss of context goes to the log.
+// agy resumes `--conversation <id>`, or, if it no longer knows it, opens a new one with only a warning (measured).
+// The identifier it returns is authoritative: the new one is attached, and the context loss goes to the log.
 func (a *Agent) linkAfterResume(c *conversation, resumed, conv string) {
 	if conv == "" || conv == resumed {
 		return
@@ -48,10 +41,8 @@ func (a *Agent) linkAfterResume(c *conversation, resumed, conv string) {
 	a.attach(c, conv, "new conversation opened by agy on resume")
 }
 
-// Gaps: contract.ToolGaps — what agy says differently from Odea for a
-// spawned session: welcome sheet, rules and brief reach it as a user's query, and
-// nobody reads the screen; the session runs held in `agy acp` (its `run_command`
-// background tasks survive between turns without blocking its reception).
+// agy receives the welcome sheet, rules and brief as a user's query, and nobody reads its screen.
+// The session runs held in `agy acp`: its `run_command` background tasks survive between turns without blocking reception.
 func (*Agent) Gaps() []contract.Gap {
 	return []contract.Gap{
 		{When: contract.GapLaunched,
@@ -65,7 +56,6 @@ func (*Agent) Gaps() []contract.Gap {
 	}
 }
 
-// firstFile: the first candidate that is a file.
 func firstFile(candidates []string) string {
 	for _, c := range candidates {
 		if c != "" && machine.IsRegularFile(c) {
@@ -75,8 +65,6 @@ func firstFile(candidates []string) string {
 	return ""
 }
 
-// versionCache: the version read from a binary, kept as long as the binary does
-// not change (one hour at most).
 type versionCache struct {
 	binary  string
 	modTime time.Time
@@ -96,7 +84,6 @@ func (v *versionCache) read(binary string, read func() string) string {
 	return v.version
 }
 
-// versionOf: `<binary> --version`, the first line if it is a version.
 func versionOf(binary string) string {
 	cmd, end := machine.CommandWithTimeout(20*time.Second, binary, "--version")
 	defer end()
@@ -111,7 +98,6 @@ func versionOf(binary string) string {
 	return ""
 }
 
-// summary: a short line, for a log or an action detail.
 func summary(s, fallback string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if s == "" {
@@ -125,12 +111,8 @@ func summary(s, fallback string) string {
 
 var reAnsi = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)?`)
 
-// frame: what frames a CLI message (boxes, borders).
 const frame = "│┃║|╭╮╰╯┌┐└┘╔╗╚╝─━═ \t"
 
-// endErrors: the error output reduced to one line: the first and last useful
-// lines (the title and the remedy of a CLI refusal), without color or frame, each
-// bounded. "": nothing useful.
 func endErrors(s string) string {
 	var useful []string
 	for _, l := range strings.Split(reAnsi.ReplaceAllString(s, ""), "\n") {
@@ -148,8 +130,6 @@ func endErrors(s string) string {
 	return useful[0] + " … " + useful[len(useful)-1]
 }
 
-// exitCode: how a process ended ("code 0", "code 2", otherwise the end error:
-// a signal…), for the log.
 func exitCode(err error) string {
 	var ee *exec.ExitError
 	switch {
@@ -161,7 +141,6 @@ func exitCode(err error) string {
 	return err.Error()
 }
 
-// withErrors: an error completed with the end of the error output.
 func withErrors(err error, errs string) error {
 	if f := endErrors(errs); f != "" {
 		return fmt.Errorf("%v; stderr: %s", err, f)

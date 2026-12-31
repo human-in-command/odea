@@ -1,25 +1,8 @@
 package claude
 
-// (G2): ending a Claude Code session that the connector did not spawn
-// (terminal, desktop application, Remote Control, wake-up by claude --resume).
-// The process is found in the LOCAL state of the machine: the registry
-// ~/.claude/sessions/<pid>.json (written by Claude Code, with the process start
-// time), the connector's conversation table and its deliveries. It is only
-// stopped once it has been checked that it does carry this session; never on the
-// pid alone (machine.Stop).
-//
-// What the registry pid carries, measured on a Linux server:
-//   - desktop application (`entrypoint` claude-desktop): one process
-//     `claude --output-format stream-json …` per conversation, child of the
-//     application and in ITS group (pgid ≠ pid) — only that process is stopped,
-//     the application stays;
-//   - Remote Control (`claude rc`, entrypoint sdk-cli): one process
-//     `claude --print --sdk-url … --session-id cse_…` per conversation, child of
-//     the `claude rc` server and in the launcher's group — only that process is
-//     stopped, the server (the "container" of the remote-watch watchdog) stays
-//     up;
-//   - terminal, `claude --bg`, `claude --resume -p` wake-up: leader of its
-//     group — the group is stopped (the session and its tools).
+// Stop only a process checked to carry this session, never on the pid alone.
+// Measured on Linux: the desktop app and Remote Control (`claude rc`) hold one `claude` process per conversation in their group; only that process is stopped.
+// A terminal, `claude --bg` or `claude --resume -p` process leads its own group, which is stopped.
 
 import (
 	"fmt"
@@ -30,13 +13,8 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// stopTimeout: SIGTERM, then SIGKILL beyond it (like a zcode turn).
 const stopTimeout = 5 * time.Second
 
-// Modes: contract.SubCapabilities — `cle` and `pid` for odea/session.terminate,
-// when the machine can read the registry (process alive AND same start) and stop
-// a process (machine.ShutdownSupported): Linux and macOS. Windows (stop not
-// ported): none.
 func (c *Claude) Modes(id string, _ any) []string {
 	if id != "odea/session.terminate" || !machine.ShutdownSupported() || !c.hasPrimitive() {
 		return nil
@@ -70,7 +48,6 @@ func targetOf(e *RegistryEntry) endTarget {
 	return endTarget{pid: pid, start: RegistryStart(e), key: key, entrypoint: string(e.Entrypoint)}
 }
 
-// TerminateOutsideLaunch: contract.TerminatesOutsideLaunch.
 func (c *Claude) TerminateOutsideLaunch(f contract.EndOutsideLaunch) (*contract.ReportedEnd, error) {
 	if !contract.Contains(c.Modes("odea/session.terminate", nil), f.By) {
 		return nil, contract.NewRefusal("mode %q not supported on this machine (%s)", f.By, c.machine.Name())
@@ -116,14 +93,11 @@ func (c *Claude) TerminateOutsideLaunch(f contract.EndOutsideLaunch) (*contract.
 	default:
 		return nil, contract.NewRefusal("unknown termination mode: %s", f.By)
 	}
-	// Does the open delivery of this key serve another Odea session?
 	if liv := c.deliveries.ByKey(key); liv != nil && f.SessionID != 0 && liv.SessionID() != 0 && liv.SessionID() != f.SessionID {
 		return nil, contract.NewRefusal("key %s… is served for Odea session %d, not %d: nothing stopped",
 			contract.Prefix(key, 8), liv.SessionID(), f.SessionID)
 	}
 	if len(targets) == 0 {
-		// No live process: a conversation the connector wakes (claude --resume) leaves
-		// the wake-ups; otherwise, unknown.
 		if f.By == contract.ModeKey {
 			if r := c.launchedByKey(key); r != nil {
 				if c.isFinished(r) {
@@ -170,7 +144,6 @@ func (c *Claude) TerminateOutsideLaunch(f contract.EndOutsideLaunch) (*contract.
 	return &contract.ReportedEnd{Key: key, Detail: "stopped: " + strings.Join(doneSet, ", ")}, nil
 }
 
-// origin: where the session comes from, according to the registry.
 func origin(entrypoint string) string {
 	switch entrypoint {
 	case "claude-desktop":
@@ -189,13 +162,9 @@ func (c *Claude) isFinished(r *launchedConversation) bool {
 	return r.Terminated
 }
 
-// decideEnd: the conversation of this key is ended by Odea — in the
-// connector's table if it is there (persisted: no more wake-up), otherwise in
-// memory (read by the polling of its delivery). Returns the cancel function, for
-// a stop that fails before any signal.
+// Returns the cancel function, for a stop that fails before any signal.
 func (c *Claude) decideEnd(key string) func() {
-	// (D): the processes that carry the conversation at this end — the ones being
-	// stopped; a signal from them is not a resume.
+	// A signal from these processes is not a resume.
 	carried := c.processOf(key)
 	c.lmu.Lock()
 	defer c.lmu.Unlock()
@@ -225,7 +194,6 @@ func (c *Claude) decideEnd(key string) func() {
 	}
 }
 
-// endDecided: has the end of this key, outside the table, been decided?
 func (c *Claude) endDecided(key string) bool {
 	c.lmu.Lock()
 	defer c.lmu.Unlock()

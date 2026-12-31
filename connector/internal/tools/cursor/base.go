@@ -1,10 +1,5 @@
 package cursor
 
-// The cursor hooks of the shared base (tools/turnspine) — what differs per
-// tool: a new conversation, the facts read from the turn's output, resumable
-// or not, preparing a turn, and the declared quota window. The core reads
-// them from its own fields.
-
 import (
 	"errors"
 	"strings"
@@ -26,7 +21,6 @@ var (
 // turn must await its result.
 func (c *conversation) SpineFirstPending() bool { return c == nil || c.Conversation == "" }
 
-// newConv: a fresh cursor conversation for a spawn job.
 func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking string) *conversation {
 	c := &conversation{
 		Record: turnspine.NewRecord(job, job, root, strings.TrimSpace(l.Repository), l.Role, model),
@@ -39,10 +33,7 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 	return c
 }
 
-// collectFacts: the usage and the result of the finished turn, recorded on
-// the conversation — the verdict itself is the base's Classify. When the CLI
-// wrote no JSON result, the end of its stderr is the cause (an unknown model
-// answers only there), so the human reads it and the shared classifier sees it.
+// The CLI writes no JSON result on failure; an unknown model answers only on stderr, so its end is the cause.
 func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Facts {
 	conv, text, err := readResult(output)
 	if err == nil && conv != "" {
@@ -76,11 +67,7 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 	return f
 }
 
-// attachOnce: a turn's session_id attaches the conversation only when none is
-// known yet; a different one is only journaled (a wake-up must not change the
-// conversation, the context would be dropped silently). The known one is read
-// through conversationOf: an older session has its conversation id as its key,
-// with the field empty.
+// A different id is only journaled: a wake-up must not change the conversation, its context would be dropped silently.
 func (a *Agent) attachOnce(c *conversation, conv string) {
 	if c == nil || conv == "" {
 		return
@@ -90,21 +77,17 @@ func (a *Agent) attachOnce(c *conversation, conv string) {
 		return
 	}
 	if known == "" {
-		a.attach(c, conv, "turn result") // sets the field, persists, journals
+		a.attach(c, conv, "turn result")
 		return
 	}
 	a.journal("conversation %s: turn answered with another session_id %s (kept %s), context not switched",
 		c.SpineKey(), conv, known)
 }
 
-// resumable: a Cursor conversation is attached — the next message resumes it.
 func (a *Agent) resumable(c *conversation) bool {
 	return a.conversationOf(c) != ""
 }
 
-// prepareTurn: the cursor pre-flight of a batch turn — the shared checks, the
-// MCP, then one `cursor-agent -p --resume <session_id>` process per batch, in
-// the repo, with the session identity in its environment.
 func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
 	empty := turnspine.TurnPrep[*conversation]{}
 	c, folder, bin, name, ok, outcome := turnspine.PreTurnChecked(&a.Core, key)
@@ -144,8 +127,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env}, 0, true
 }
 
-// quotaReportHook: the declared quota window of the base — Cursor reports an
-// exhausted plan on the "cycle" window, at once.
+// Cursor reports an exhausted plan on the "cycle" window, at once.
 func (a *Agent) quotaReportHook(c *conversation, f turnspine.Facts) (string, string, time.Time, string, bool) {
 	if !f.RateLimited {
 		return "", "", time.Time{}, "", false

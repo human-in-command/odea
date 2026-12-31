@@ -1,10 +1,5 @@
 package cursor
 
-// the limit of a prompt according to the system, a batch of messages split into
-// turns of whole messages, a too long message cut with its number and the command
-// that re-reads it, a too long first prompt that takes the short welcome sheet,
-// then cuts the brief with its pointer.
-
 import (
 	"fmt"
 	"odea/connector/internal/tools/turnspine"
@@ -40,7 +35,6 @@ func TestBoundPerSystem(t *testing.T) {
 	}
 }
 
-// messages: n messages of about `taille` characters, numbered from 101.
 func messages(n, size int) []entry {
 	var out []entry
 	for i := range n {
@@ -90,7 +84,6 @@ func TestTooLongMessageCutWithItsNumber(t *testing.T) {
 	if strings.Contains(x, "tronqué par le connecteur") {
 		t.Fatal("jamais la marque sans n°")
 	}
-	// Without a known Thread: the generic command, the number always.
 	e := turnspine.CutMessage(entry{ID: "7", Text: strings.Repeat("é", 300)}, 200, "linux")
 	if len(e.Text) > 200 || !strings.Contains(e.Text, "[… msg 7 truncated at ") || !strings.Contains(e.Text, "odea read <thread>") {
 		t.Fatalf("%q", e.Text)
@@ -98,14 +91,12 @@ func TestTooLongMessageCutWithItsNumber(t *testing.T) {
 }
 
 func TestFirstPromptWithoutRoom(t *testing.T) {
-	// The short welcome sheet itself overflows: one line in its place, the brief fits.
 	x, n := firstPrompt("ident\n"+strings.Repeat("f", 130_000), func() string { return strings.Repeat("c", 125_000) },
 		"Brief court.", resendBrief(100, 0), "linux")
 	if len(x) > 120_000 || !strings.HasPrefix(x, "ident\nOdea — welcome sheet too long") || !strings.Contains(x, "Brief court.") ||
 		!strings.Contains(n, "one-line fallback instead of sheet") {
 		t.Fatalf("%d : %q / %s", len(x), x[:80], n)
 	}
-	// Within the limit: nothing changes, nothing in the log.
 	if x, n := firstPrompt("ident\nfiche", nil, "brief", "", "linux"); x != "ident\nfiche\n\nbrief" || n != "" {
 		t.Fatalf("%q %q", x, n)
 	}

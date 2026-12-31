@@ -7,9 +7,6 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// TestAdaptersTestedRanges verifies that every supported CLI/IDE adapter
-// declares a valid inclusive SemVer compatibility range and evaluates
-// representative supported, below-min, above-max, and unknown versions.
 func TestAdaptersTestedRanges(t *testing.T) {
 	byName := map[string]contract.Tool{}
 	for _, o := range all(t) {

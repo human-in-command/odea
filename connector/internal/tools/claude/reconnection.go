@@ -1,25 +1,6 @@
-// (B1): redoing Claude's login from the "Pour toi" card (contract.Reconnection).
-// Measured on claude 2.1.323, in a throwaway CLAUDE_CONFIG_DIR:
-//
-//		Opening browser to sign in…
-//		If the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&…&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback&…&state=…
-//		Paste code here if prompted >
-//
-//	  - two links: the one passed to the machine's browser ($BROWSER) returns to
-//	    `localhost` (useless remotely); the one displayed returns to
-//	    platform.claude.com's "copy this code" page: that is the one we give;
-//	  - the code is pasted on standard input, followed by a newline; a wrong
-//	    code: "Login failed: That code wasn't accepted…", exit 1; without a code,
-//	    the command waits forever (the timeout is ours);
-//	  - same behaviour through a plain pipe as in a pseudo-terminal: a pipe,
-//	    therefore (no dependency, and Windows too);
-//	  - the PKCE verifier stays in this process: once killed, the link is no
-//	    longer of any use.
-//
-// After the exit, `claude auth status --json` states the outcome; the `--bg`
-// daemon re-reads the credentials every 30 s ("token found via keychain
-// re-check"): nothing to restart. Nothing of the command's output leaves the
-// machine: the card only receives our sentences.
+// Measured on claude 2.1.323: `claude auth login` prints two links; the one for the machine's browser returns to localhost, so the displayed one is given.
+// The code is read on stdin (a pipe works as well as a terminal); without a code the command waits forever, so the timeout is ours.
+// The `--bg` daemon re-reads the credentials every 30 s: nothing to restart. The command's output never leaves the machine.
 package claude
 
 import (
@@ -41,9 +22,9 @@ import (
 
 // The login timeouts (variables: tests shorten them).
 var (
-	loginLinkTimeout = 30 * time.Second // the link must appear
-	loginTimeout     = 11 * time.Minute // beyond it, give up (Odea expires after 10 min without a code)
-	loginAfterCode   = 90 * time.Second // the code pasted, the command concludes
+	loginLinkTimeout = 30 * time.Second
+	loginTimeout     = 11 * time.Minute
+	loginAfterCode   = 90 * time.Second
 )
 
 // hosts accepted for the login link (Odea checks them too).
@@ -54,9 +35,6 @@ var (
 	reANSI = regexp.MustCompile(`\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b\][^\x07]*\x07`)
 )
 
-// LoginLink: the link to give, drawn from the output of `claude auth login` —
-// https, on a Claude host, and whose return is not `localhost` (the "copy this
-// code" page). Empty if it is not there (yet).
 func LoginLink(output string) string {
 	for _, u := range urlRe.FindAllString(reANSI.ReplaceAllString(output, ""), -1) {
 		p, err := url.Parse(u)
@@ -82,8 +60,7 @@ func allowedHost(h string) bool {
 	return false
 }
 
-// pasteableCode: the code as it will be written — printable ASCII, no space
-// (nothing but the code enters the command).
+// Only the code enters the command: printable ASCII, no space.
 func pasteableCode(code string) bool {
 	if code == "" || len(code) > 512 {
 		return false
@@ -96,7 +73,6 @@ func pasteableCode(code string) bool {
 	return true
 }
 
-// loginCommand: the command run (replaceable by tests).
 var loginCommand = func(c *Claude) []string {
 	bin := c.Binary()
 	if bin == "" {
@@ -105,7 +81,6 @@ var loginCommand = func(c *Claude) []string {
 	return []string{bin, "auth", "login"}
 }
 
-// boundedOutput: the command's output, kept on the machine (link, outcome).
 type boundedOutput struct {
 	mu sync.Mutex
 	b  bytes.Buffer
@@ -133,13 +108,12 @@ type claudeLogin struct {
 	output  *boundedOutput
 	link    string
 	end     chan contract.LoginOutcome
-	exited  chan struct{} // closed when the process exits
+	exited  chan struct{}
 	mu      sync.Mutex
 	paste   bool
 	abandon bool
 }
 
-// Reconnect: contract.Reconnection.
 func (c *Claude) Reconnect() (contract.Login, error) {
 	cmdl := loginCommand(c)
 	cmd := exec.Command(cmdl[0], cmdl[1:]...)
@@ -190,7 +164,6 @@ func (l *claudeLogin) Finish() <-chan contract.LoginOutcome {
 	return l.end
 }
 
-// Paste: contrat.Login.
 func (l *claudeLogin) Paste(code string) error {
 	code = strings.TrimSpace(code)
 	if !pasteableCode(code) {
@@ -208,7 +181,6 @@ func (l *claudeLogin) Paste(code string) error {
 	return nil
 }
 
-// Abandon: contrat.Login.
 func (l *claudeLogin) Abandon() {
 	l.mu.Lock()
 	l.abandon = true
@@ -222,7 +194,6 @@ func (l *claudeLogin) kill() {
 	}
 }
 
-// follow: waits for the exit (or the timeout), then states the outcome.
 func (l *claudeLogin) follow() {
 	start := time.Now()
 	for {
@@ -248,8 +219,7 @@ func (l *claudeLogin) follow() {
 	}
 }
 
-// outcome: the conclusion, stated by `claude auth status` (never the raw output of
-// the command).
+// The conclusion comes from `claude auth status`, never from the command's raw output.
 func (l *claudeLogin) outcome() contract.LoginOutcome {
 	l.mu.Lock()
 	abandon, paste := l.abandon, l.paste
@@ -259,7 +229,7 @@ func (l *claudeLogin) outcome() contract.LoginOutcome {
 	}
 	refused := strings.Contains(l.output.String(), "Login failed")
 	l.c.lmu.Lock()
-	l.c.authReadAt = time.Time{} // the next heartbeat re-reads the state
+	l.c.authReadAt = time.Time{}
 	l.c.lmu.Unlock()
 	s, err := l.c.readAuthStatus()
 	if err == nil && *s.LoggedIn && paste && !refused {

@@ -11,16 +11,9 @@ import (
 	"odea/connector/internal/state"
 )
 
-// launchHold: the first turn of a conversation born held — the instruction goes
-// through the live engine, the session key is known from the start. Start only waits
-// for the creation of the conversation and the acceptance of the send; the end of the
-// first turn (10 to 40 min: it is a real working turn) is awaited in the background —
-// otherwise the action is never reported in time (expired at 10 min on the server
-// side), the session does not enter its thread. During this turn, the wake-up starts
-// no other (firstInFlight: never two turns on the same session). Exhausted plan: the
-// instruction waits in the conversation's box, it goes on the first wake-up after the
-// resume. First turn failing ordinarily: the instruction waits in the box too — it
-// goes on the next wake-up, the holding retried after the pause, never lost.
+// The first turn of a conversation born held goes through the live engine; start only waits for the creation and the send's acceptance.
+// Its end (10 to 40 min) is awaited in the background (the action expires at 10 min on the server side), and firstInFlight
+// forbids another turn meanwhile. A failing first turn waits in the box, retried on the holding after the pause.
 func (z *ZCode) launchHold(r *launchedConversation, instruction string) (string, error) {
 	// set BEFORE creation: as soon as the session exists, its hooks declare it and its
 	// delivery opens — the wake-up must send nothing before the instruction.
@@ -114,7 +107,6 @@ func (z *ZCode) pendingInstruction(r *launchedConversation, instruction, why str
 	z.depositInstruction(r.Key, r.Job, instruction, why)
 }
 
-// depositInstruction: the drop itself, by key and job (without lmu).
 func (z *ZCode) depositInstruction(key, job, instruction, why string) {
 	box := filepath.Join(z.mailboxes, key)
 	unread, tmp := filepath.Join(box, "unread"), filepath.Join(box, "tmp")
@@ -137,10 +129,8 @@ func (z *ZCode) depositInstruction(key, job, instruction, why string) {
 	z.journal("conversation %s: %s, welcome instruction waiting in mailbox", key, why)
 }
 
-// endHold: close the session in its engine, cut the engine if it no longer
-// serves ("zero orphan" criterion). The watcher of a turn in flight is reused before
-// closing — the engine says nothing about a session closed in mid-flight, and the
-// silent wait counted the conversation dead "in flight" forever (observed).
+// The watcher of a turn in flight is reused before closing: the engine says nothing about a session closed mid-flight,
+// and a silent wait counted the conversation dead forever.
 func (z *ZCode) endHold(key, folder string) error {
 	z.holding.mu.Lock()
 	mt := z.holding.byFolder[folder]

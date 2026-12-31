@@ -1,9 +1,7 @@
 package claude
 
-// agora#23: the false wake-up failures of push sessions. A delivery whose proof
-// lands late, or in another transcript of the same conversation, is confirmed
-// by the bounded recheck; a deposit whose socket vanished with the session is
-// "session ended", not a delivery failure.
+// A proof that lands late, or in another transcript of the same conversation, is confirmed by the
+// bounded recheck; a socket that vanished with its session is "session ended", not a delivery failure.
 
 import (
 	"errors"
@@ -39,9 +37,6 @@ func transcriptIn(t *testing.T, b *bench, project, key, content string) string {
 	return p
 }
 
-// The proof lands in a transcript of the same conversation that did not exist
-// at the write, out of reach of the first window: confirmed on recheck, not a
-// failure.
 func TestDeliveryConfirmedOnRecheck(t *testing.T) {
 	shortConfirmation(t, 30*time.Millisecond, 3*time.Second)
 	b := newBench(t)
@@ -49,8 +44,6 @@ func TestDeliveryConfirmedOnRecheck(t *testing.T) {
 	l := b.delivery("cse_late", "")
 	marker := "a plain ascii message from agora"
 	before := transcriptSizes(b.c.transcriptPaths("cse_late"))
-	// Written after the write's sizes were taken: the first window only reads
-	// the transcripts known at the write, the recheck finds the new one.
 	transcriptIn(t, b, "-b", "cse_late", "{\"type\":\"queue-operation\",\"content\":\""+marker+"\"}\n")
 	if err := l.waitProof(before, marker); err != nil {
 		t.Fatalf("late proof in another transcript: %v", err)
@@ -60,7 +53,6 @@ func TestDeliveryConfirmedOnRecheck(t *testing.T) {
 	}
 }
 
-// Nothing ever shows: unconfirmed once the bounded recheck is over, not before.
 func TestDeliveryUnconfirmedAfterBoundedRecheck(t *testing.T) {
 	shortConfirmation(t, 20*time.Millisecond, 100*time.Millisecond)
 	b := newBench(t)
@@ -77,8 +69,6 @@ func TestDeliveryUnconfirmedAfterBoundedRecheck(t *testing.T) {
 	}
 }
 
-// The socket vanished with the session (outside the wake-up table): the
-// deposit is "session ended", not a delivery failure.
 func TestDepositAfterSocketGoneIsSessionEnded(t *testing.T) {
 	b := newBench(t)
 	l := b.delivery("cse_gone", filepath.Join(t.TempDir(), "gone.sock"))

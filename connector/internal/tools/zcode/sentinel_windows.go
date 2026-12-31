@@ -2,10 +2,8 @@
 
 package zcode
 
-// Holding on Windows: the engine (the ZCode.exe app in Node mode) starts without a
-// window; its TREE — the engine and its children (MCP, node_repl) — stops through
-// `taskkill /T /F`, like cursor's turns (tree_windows.go): TerminateProcess does
-// not kill children.
+// Windows: the engine's tree (engine, MCP, node_repl) is stopped by taskkill /T /F,
+// since TerminateProcess does not kill children.
 
 import (
 	"errors"
@@ -18,9 +16,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// newGroup: no process group on Windows — the engine starts without a window
-// (HideWindow, CREATE_NO_WINDOW: nothing flashes on screen), its tree stops through
-// killGroupOf.
+// No process group on Windows: the engine starts without a window, and its tree is
+// stopped by killGroupOf.
 func newGroup(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 }
@@ -38,13 +35,9 @@ func killGroupOf(pid int) {
 	_ = k.Run()
 }
 
-// startRelay: an engine relay starts without a console, in its own group, like
-// machineWindows.LancerDetache: leaving the scheduled task's job is attempted
-// (CREATE_BREAKAWAY_FROM_JOB), falling back into the job on refusal. On a tested
-// Windows machine, the job refuses the exit (limits 0x0) — and the fallback is
-// enough: `schtasks /End` does not terminate the task tree, the relay and its engine
-// survive the restart (tested). Its engine, a windowless console child, starts
-// without 0xc0000142 (same test).
+// Breakaway from the scheduled task's job is attempted, falling back into the job when
+// refused. On a tested machine the job refuses it, and the fallback holds: schtasks /End
+// does not end the relay and its engine, which survive the restart (tested).
 func startRelay(build func() *exec.Cmd) (*exec.Cmd, error) {
 	launch := func(flags uint32) (*exec.Cmd, error) {
 		c := build()

@@ -1,29 +1,8 @@
 package zcode
 
-// The project token of the Z.ai plan with OAuth (ZCode 0.17.0 vault).
-//
-// The 0.17.0 vault logged in through OAuth no longer carries a plan key but an
-// OAuth access_token; on the `interaction/requestProviderRuntimeHeaders` callback
-// the engine expects a PROJECT TOKEN freshly exchanged against this access_token —
-// never the access_token itself (no substitution path in zcode.cjs, from extracts).
-// The measured exchange, four calls:
-//
-// 	1. POST /api/auth/z/login {"token": <access_token>}          → loginToken
-// 	2. GET  /api/biz/customer/getCustomerInfo                     → the organization
-// 	   (Authorization: loginToken WITHOUT "Bearer")                 "默认机构"
-// 	   and its project "默认项目" (failing that: the first ones);
-// 	3. GET  /api/biz/v1/organization/<org>/projects/<project>/api_keys   (Bearer)
-// 	   → the key named "zcode-api-key" (created if absent) → apiKeyId;
-// 	4. POST …/api_keys/<apiKeyId>/access_tokens {"clientType":"zcode",…} (Bearer)
-// 	   → data.accessToken: the project token returned in requestAuth.apiKey.
-//
-// The token lives expiresIn/expiresAt minus a 120 s margin (the engine renews 120 s
-// before) and only lives in memory — never written, never logged. NO OAuth
-// reconnection mechanism (V1): a stale access_token fails with
-// `project_token_login_failed`, it is the reconnection in the ZCode app that renews
-// it — the 0.17.0 engine never refreshes it itself either. Accepted measured
-// difference: the engine makes 2 login attempts 15 s apart, V1 makes only one (the
-// failure goes back to the engine, which decides).
+// The 0.17.0 vault holds an OAuth access_token; the engine wants a project token
+// exchanged from it (four calls, never the access_token itself), kept in memory only.
+// No OAuth reconnection (V1): a stale token fails until the ZCode app renews it.
 
 import (
 	"bytes"
@@ -44,25 +23,21 @@ import (
 )
 
 const (
-	// zaiOrigin: the plan API for the zai family (xdo in zcode.cjs).
 	zaiOrigin      = "https://api.z.ai"
 	projectKeyName = "zcode-api-key"
-	// tokenMargin: the engine's renewal is 120 s ahead of expiry (Cfs/Zta); our cache
-	// returns the token up to that margin.
+	// The engine renews 120 s before expiry; the cache hands the token out only up to
+	// that margin.
 	tokenMargin = 120 * time.Second
-	// exchangeTimeout: per HTTP call of the exchange (the engine grants 180 s to the whole
-	// callback).
+	// Per HTTP call; the engine grants 180 s to the whole callback.
 	exchangeTimeout = 20 * time.Second
 )
 
-// exchangeClientVersion: the client version declared on call 4 (clientVersion,
-// informational on the server side). Variable: acceptance testing may align it with
-// the detected CLI version.
+// Sent as clientVersion on call 4 (informational for the server). May be aligned
+// with the detected CLI version.
 var exchangeClientVersion = "0.17.0"
 
-// projectLocation: the organization, project and API key of the plan, memorized
-// so as not to redo calls 2 and 3 on each turn (the engine keeps them too,
-// `project-key-location:v1:…` — we, in memory only).
+// Memorized to skip calls 2 and 3 on each turn. In memory only, like the engine's
+// own project-key-location cache.
 type projectLocation struct{ Organization, Project, APIKey string }
 
 type projectToken struct {
@@ -71,32 +46,26 @@ type projectToken struct {
 	Finish   time.Time
 }
 
-// accountCache: the project token and its location, IN MEMORY ONLY.
+// In memory only: the project token is never written to disk nor logged.
 var accountCache struct {
 	mu    sync.Mutex
 	token projectToken
 	loc   projectLocation
 }
 
-// The refusals that trigger the vault fallback (app ↔ CLI): A answers 401/403 or a
-// refusal envelope — the vault token did not pass auth, so it is a RAW CLI token and
-// login must change it into a loginToken.
 var (
 	errAuthRefused = errors.New("authentication refused by API")
 	errRefusalCode = errors.New("refusal code")
 )
 
-// tokenFingerprint: sha256 hex — the form of the engine's
-// rejectedProjectTokenFingerprint (sha256 of the old accessToken) as of the
-// accountScope.
+// sha256 hex, the form the engine sends as rejectedProjectTokenFingerprint.
 func tokenFingerprint(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
 }
 
-// accountScope: the accountScope of the callback — sha256 hex of
-// JSON([providerId, accountType, identity, access_token]), the exact writing of the
-// engine's JSON.stringify: compact, without HTML escaping.
+// sha256 hex of JSON([providerId, accountType, identity, access_token]), as the
+// engine's JSON.stringify writes it: compact, without HTML escaping.
 func accountScope(pid, accountType, identity, access string) string {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -106,18 +75,9 @@ func accountScope(pid, accountType, identity, access string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// exchangeProjectToken: the account's project token, from the cache if still valid,
-// otherwise the exchange. `rejet`: the callback's rejectedProjectTokenFingerprint —
-// if it equals the fingerprint of the cached token (the engine has just had it
-// refused by the model), the token is remade. `origine`: injected for tests. No
-// response body goes up in an error.
-//
-// Two writers share the vault and do not have the same contract (acceptance test on
-// a Windows machine): the desktop app 3.16.3 exchanges the OAuth token BEFORE
-// writing it — `oauth:zai:access_token` there is ALREADY the loginToken, and A/B/C
-// start from it as is; the CLI stores the raw token and does POST /api/auth/z/login
-// itself. Hence the procedure: A first with the vault token; if auth is refused
-// (401/403 or refusal code), it is a CLI vault — login, then A again.
+// The desktop app stores a loginToken in the vault, the CLI a raw token.
+// So A is tried first; on refusal (401/403 or refusal code), login then A again.
+// No response body goes up in an error: the token lives there.
 func exchangeProjectToken(origin, access, rejection string) (projectToken, error) {
 	accountCache.mu.Lock()
 	defer accountCache.mu.Unlock()
@@ -126,9 +86,9 @@ func exchangeProjectToken(origin, access, rejection string) (projectToken, error
 		(rejection == "" || rejection != tokenFingerprint(accountCache.token.Token)) {
 		return accountCache.token, nil
 	}
-	login := access // vault written by the app: already a loginToken
+	login := access
 	loc, err := locateProject(origin, login)
-	if errors.Is(err, errAuthRefused) { // vault written by the CLI: raw token
+	if errors.Is(err, errAuthRefused) {
 		login, err = zaiLogin(origin, access)
 		if err != nil {
 			return projectToken{}, err
@@ -157,10 +117,7 @@ func exchangeProjectToken(origin, access, rejection string) (projectToken, error
 	return jp, nil
 }
 
-// zaiLogin: call 1 — the OAuth access_token for a loginToken. The response is
-// the envelope {code: 0|200, data:{access_token|accessToken, expires_in?}}: the
-// loginToken is data.access_token (measured; Qft/ZaiBusinessTokenCache — an earlier
-// version looked for `token`, hence "without loginToken" in acceptance testing).
+// The loginToken is data.access_token in the envelope (measured; not `token`).
 func zaiLogin(origin, access string) (string, error) {
 	status, raw, err := api.Request("POST", origin+"/api/auth/z/login",
 		jsonBody(map[string]string{"token": access}),
@@ -198,8 +155,6 @@ func zaiLogin(origin, access string) (string, error) {
 	return "", errors.New("project_token_login_failed (missing loginToken)")
 }
 
-// acceptedCode: the `code` of the Z.ai envelopes — absent, null, 0 or 200 (number or
-// text).
 func acceptedCode(raw json.RawMessage) bool {
 	if len(raw) == 0 || string(raw) == "null" {
 		return true
@@ -212,9 +167,7 @@ func acceptedCode(raw json.RawMessage) bool {
 	return code == "0" || code == "200"
 }
 
-// envelopeDetail: the code and msg of a refusal, FOR THE LOG — never `data` (the
-// token lives there), the msg truncated as on the quota side (the refusal code of
-// the login is the missing piece, from acceptance testing).
+// Logs the code and msg of a refusal, never data: the token lives there.
 func envelopeDetail(raw []byte) string {
 	var resp struct {
 		Code json.RawMessage `json:"code"`
@@ -233,11 +186,9 @@ func envelopeDetail(raw []byte) string {
 	return detail
 }
 
-// locateProject: call 2 — the organization "默认机构" (failing that the first one)
-// and its project "默认项目" (failing that the first one). Here only, the
-// loginToken travels WITHOUT "Bearer" (measured). An auth refusal (HTTP 401/403 or
-// refusal code) returns errAuthRefused: this is the signal of the "CLI vault"
-// fallback of exchangeProjectToken.
+// Org and project: the engine's default ones, else the first listed. The loginToken
+// goes WITHOUT Bearer here only (measured). An auth refusal returns errAuthRefused,
+// the signal of the CLI-vault fallback.
 func locateProject(origin, login string) (projectLocation, error) {
 	status, raw, err := api.Request("GET", origin+"/api/biz/customer/getCustomerInfo", nil,
 		map[string]string{"Authorization": login, "Content-Type": "application/json"},
@@ -319,9 +270,7 @@ func parseCustomerInfo(data json.RawMessage) (projectLocation, error) {
 	return loc, nil
 }
 
-// projectAPIKey: call 3 — the project key named "zcode-api-key", created if absent;
-// its identifier (apiKeyId) serves the engine's endpoint routing, it must not be
-// left out of requestAuth.
+// The apiKeyId routes the engine's endpoints: it must go into requestAuth.
 func projectAPIKey(origin, login string, loc projectLocation) (string, error) {
 	path := apiKeysPath(origin, loc)
 	headers := map[string]string{
@@ -386,8 +335,6 @@ func findProjectAPIKey(data json.RawMessage) (string, bool, error) {
 	return "", false, nil
 }
 
-// projectAccessToken: call 4 — the project token itself, valid
-// expiresIn/expiresAt minus the 120 s margin.
 func projectAccessToken(origin, login string, loc projectLocation) (projectToken, error) {
 	address := apiKeysPath(origin, loc) + "/" + url.PathEscape(loc.APIKey) + "/access_tokens"
 	status, raw, err := api.Request("POST", address,
@@ -422,8 +369,7 @@ func parseAccessToken(data json.RawMessage) (projectToken, error) {
 	if token == "" {
 		return projectToken{}, errors.New("access_tokens exchange: missing token")
 	}
-	// the bound: the shorter of expiresIn and expiresAt; nothing known: the margin
-	// alone (after subtraction, the token is not cached).
+	// Nothing known: the margin alone; a token left with no life is not cached.
 	bound := time.Time{}
 	var expiresIn float64
 	if json.Unmarshal(obj.ExpiresIn, &expiresIn) == nil && expiresIn > 0 {
@@ -446,9 +392,8 @@ func apiKeysPath(origin string, loc projectLocation) string {
 		"/projects/" + url.PathEscape(loc.Project) + "/api_keys"
 }
 
-// bizEnvelope: the envelope {code: 200|0|"200"|"0", data} of the biz APIs
-// (measured) — RAW data as output (object or list depending on the call), a short
-// error otherwise (never the body, never a secret).
+// Biz APIs answer {code, data} with code 200 or 0, as number or text (measured).
+// Errors never carry the body: it may hold a secret.
 func bizEnvelope(status int, raw []byte, step string) (json.RawMessage, error) {
 	if status < 200 || status >= 300 {
 		return nil, fmt.Errorf("%s exchange: HTTP %d", step, status)
@@ -469,8 +414,7 @@ func bizEnvelope(status int, raw []byte, step string) (json.RawMessage, error) {
 	return resp.Data, nil
 }
 
-// jsonBody: a serialized request body (marshal errors of a map of texts do not
-// happen; the null reader is then enough).
+// A map of texts cannot fail to marshal: the error is ignored on purpose.
 func jsonBody(v any) io.Reader {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -494,10 +438,8 @@ type authResponse struct {
 	AccountScope string `json:"accountScope,omitempty"`
 }
 
-// accountAuthentication: the response to the headers callback, re-read on EACH
-// callback — the vault's plan key when it exists (0.16.x engines, and an accepted
-// form of 0.17.0), otherwise the OAuth exchange of the 0.17.0 vault. No secret goes
-// up: an error is in a few words.
+// Re-read on EACH callback: the vault's plan key if present (0.16.x, accepted 0.17.0),
+// else the OAuth exchange. No secret goes up in an error.
 func accountAuthentication(params authRequestParams) (authResponse, error) {
 	return vaultAccountAuthentication(defaultVault(), zaiOrigin, params)
 }
@@ -511,9 +453,8 @@ func vaultAccountAuthentication(path, origin string, params authRequestParams) (
 	if errOAuth == nil {
 		return auth, nil
 	}
-	// both forms failed: the message distinguishes absence (the normal state of an
-	// empty vault) from a read failure. Both typed errors stay recognizable
-	// (errors.Is).
+	// An absent vault (normal when empty) is told apart from a read failure;
+	// both typed errors stay recognizable with errors.Is.
 	switch {
 	case errors.Is(errKey, zcodevault.ErrNoPlanKey) && errors.Is(errOAuth, zcodevault.ErrNoEntry):
 		return authResponse{}, fmt.Errorf("no Z.ai plan key or OAuth entry in vault (%w; %w)", errKey, errOAuth)
@@ -524,11 +465,8 @@ func vaultAccountAuthentication(path, origin string, params authRequestParams) (
 	}
 }
 
-// oauthAuthentication: the OAuth form of the callback — the exchanged project
-// token (requestAuth.apiKey), the key identifier (requestAuth.apiKeyId) and the
-// accountScope (required for the resume after a 401). Refusals expected by the
-// engine (CLI reference `_ui`): an expectedAccountScope that differs from ours, or
-// a rejected fingerprint without expectedAccountScope.
+// accountScope is required for the engine's resume after a 401. The engine refuses a
+// callback whose expectedAccountScope differs, or a rejected fingerprint without one.
 func oauthAuthentication(path, origin string, params authRequestParams) (authResponse, error) {
 	pid := strings.TrimSpace(params.ProviderID)
 	if pid == "" {

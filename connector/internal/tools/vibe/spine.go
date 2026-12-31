@@ -1,11 +1,6 @@
 package vibe
 
-// The vibe side of the shared spine (tools/turnspine): the process, the
-// output files, the survival of turns across restarts, the process tree and
-// the delivery queue live there once; this file only adapts the Agent and the
-// conversation to the spine's hooks. Every Conv method is nil-safe: a nil
-// conversation answers zero values (the spine carries no nil guards — a typed
-// nil in an interface is not nil).
+// Every conversation method is nil-safe: the spine has no nil guards, and a typed nil in an interface is not nil.
 
 import (
 	"os/exec"
@@ -65,7 +60,6 @@ func (a *Agent) ConvFor(key string) *conversation { return a.convs[key] }
 
 func (a *Agent) SpineNowISO() string { return nowISO() }
 
-// SpineRenderFirst: the first turn readopted from disk (Vibe 3.x exports).
 func (a *Agent) SpineRenderFirst(c *conversation, output, errs string, startedAt time.Time, outputDir string) {
 	a.renderFirstTurn(c, output, turnspine.ErrProcessExited, errs, outputDir, startedAt)
 }
@@ -86,10 +80,7 @@ func (a *Agent) SpineAfterFirst(*conversation) {}
 // SpineAfterTurn: vibe has no end-of-turn housekeeping.
 func (a *Agent) SpineAfterTurn(*conversation) {}
 
-// Deliveries: the registry of the open queues.
 func (a *Agent) Deliveries() *deliveries.Deliveries { return &a.deliveries }
-
-// -- the conversation, as the spine sees it (nil-safe) ----------------------
 
 func (c *conversation) SpineKey() string {
 	if c == nil {
@@ -154,7 +145,6 @@ func (c *conversation) SetSpineAwaitsFirst(v bool) {
 	c.awaitsFirst = v
 }
 
-// SpineFirstPending: no Vibe session attached yet.
 func (c *conversation) SpineFirstPending() bool { return c == nil || c.Conversation == "" }
 
 func (c *conversation) SetSpineTurnSince(s string) {
@@ -199,5 +189,4 @@ func (c *conversation) SetSpineScopes(names []string) {
 	c.Scopes = names
 }
 
-// hideWindow: the spine's window-hiding, under the vibe name.
 func hideWindow(c *exec.Cmd) { turnspine.HideWindow(c) }

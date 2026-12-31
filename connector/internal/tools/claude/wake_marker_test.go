@@ -1,8 +1,6 @@
 package claude
 
-// The wake-up proof looks for markerOf(text) in the transcript. A reaction
-// notice must yield a marker that names that notice, not a header shared by
-// every notice of its kind.
+// The wake-up proof looks for markerOf(text) in the transcript: a reaction notice must give a marker naming that notice, not a header shared by all notices of its kind.
 
 import (
 	"strconv"
@@ -12,8 +10,6 @@ import (
 	"odea/connector/internal/delivery"
 )
 
-// reactionNotice: the text the delivery layer drops for a reaction notice,
-// built by the formatter itself, with a synthetic notice ID.
 func reactionNotice(t *testing.T, id int64, line string) string {
 	t.Helper()
 	m := delivery.Message{

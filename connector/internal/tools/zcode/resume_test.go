@@ -1,9 +1,7 @@
 package zcode
 
-// re-adoption of detached engines when the connector starts. The relay there is FAKE
-// (a socket that speaks the protocol: banner then stream), the simulated machine
-// states the processes — the pids are implausible (4,000,000,000 and a few: no real
-// process ever answers there, no cut can disturb anyone).
+// Test pids are implausible (4,000,000,000 and a few): no real process can answer and
+// no cut can disturb anyone.
 
 import (
 	"errors"
@@ -31,8 +29,6 @@ func (m *processMachine) ProcessStart(pid int) (string, error) {
 	return m.process[pid], nil
 }
 
-// Tests shorten the cut (the 3 s of SIGTERM→SIGKILL are none of their concern): the
-// simulated machine keeps processes that do not exist alive there.
 func shortenCut(t *testing.T) {
 	t.Helper()
 	oldest := cutTimeout.Load()
@@ -40,7 +36,6 @@ func shortenCut(t *testing.T) {
 	t.Cleanup(func() { cutTimeout.Store(oldest) })
 }
 
-// The test pids: implausible — never a real process.
 const (
 	relayPID  = 4000000001
 	enginePID = 4000000002
@@ -60,10 +55,8 @@ func resumeBench(t *testing.T) (*ZCode, *processMachine, string) {
 		conf: &config.ToolConfig{}, metrics: map[string]datedMetric{},
 		launchedList: map[string]*launchedConversation{}, Journal: func(string) {},
 		holding: holding{byFolder: map[string]*heldEngine{}}}
-	// A re-adopted turn monitor writes the state until its last line, sometimes after
-	// the last assertion: the directory is only removed after it. This cleanup runs
-	// after the fake relay is closed (registered later, hence run before) and before
-	// that of the TempDir (registered earlier).
+	// A re-adopted monitor writes its state until its last line, sometimes after the last
+	// assertion: the directory is removed only after it.
 	t.Cleanup(func() {
 		done := make(chan struct{})
 		go func() { z.followedSet.Wait(); close(done) }()
@@ -76,8 +69,7 @@ func resumeBench(t *testing.T) (*ZCode, *processMachine, string) {
 	return z, mach, filepath.Join(d, "etat", "m.sock")
 }
 
-// TurnsInFlight filters out the sessions of ENDED conversations — defense in depth,
-// even if a watcher lingered.
+// TurnsInFlight also drops ENDED conversations, in case a watcher lingered.
 func TestInFlightTurnsFiltersFinished(t *testing.T) {
 	fake := newFakeEngine()
 	z, _, _ := holdBench(t, fake)
@@ -97,10 +89,6 @@ func TestInFlightTurnsFiltersFinished(t *testing.T) {
 	}
 }
 
-// The relay is not set up just anywhere: without offService (tests, a connector
-// without scope), neither on Linux nor on Windows, or when the Linux scope did not
-// want the command — the engine starts with direct pipes, as before, without a
-// word.
 func TestSetEngineRelayWithoutScope(t *testing.T) {
 	z, _, _ := resumeBench(t)
 	cfg := SentinelConfig{Binary: "/x/zcode", Folder: "/w", Builtin: "/x/b.json", Personal: "/x/p.json"}
@@ -114,15 +102,11 @@ func TestSetEngineRelayWithoutScope(t *testing.T) {
 	z.holding.offService = func(cmd []string, u string) []string {
 		return append([]string{"/bin/systemd-run", "--user"}, cmd...)
 	}
-	// SUBJECT TO a real environment: here the guard stops — the command would really
-	// go out. The real deployment (the binary itself started in a scope) is played in
-	// acceptance testing, not in tests.
+	// The guard stops here: the real command would otherwise really go out.
 }
 
-// THE WIRING, not only the brick (observed on a hot resume: the offService field
-// was wired in tests but not in the real New — in production it was nil, the
-// relay was never set up, and the green tests did not see it). The REAL TOOL is
-// built here: its holding must know how to leave the service group.
+// Wiring is tested, not only the brick: the real New must set offService, or the relay is
+// never set up. The REAL TOOL is built here.
 func TestNewPlugsOutsideService(t *testing.T) {
 	outsideDevMachine(t)
 	z := New(machine.LocalePath(), &config.ToolConfig{}, nil)

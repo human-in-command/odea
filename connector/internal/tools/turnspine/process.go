@@ -1,9 +1,5 @@
 package turnspine
 
-// The turn process: one process per turn, its output captured bounded in
-// memory or written to files (so a restarted connector reads it back), and the
-// small error helpers every adapter folds results with.
-
 import (
 	"errors"
 	"fmt"
@@ -48,8 +44,6 @@ func (t *Bounded) String() string {
 	return t.b.String()
 }
 
-// Process: a turn process with its bounded output capture (or its output
-// files).
 type Process struct {
 	cmd        *exec.Cmd
 	output     *Bounded
@@ -62,13 +56,11 @@ type Process struct {
 
 var OutputsWait = 5 * time.Second
 
-// newCommand: the turn's process. Stdin stays nil on purpose: the child then
-// reads the null device, i.e. an already-closed stdin — `opencode run` waits
-// forever when its standard input stays open.
+// Stdin stays nil on purpose: `opencode run` waits forever when its stdin stays open.
 func newCommand(argv []string, folder string, env []string) *exec.Cmd {
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Dir, c.Env = folder, env
-	c.Stdin = nil // closed: a turn never reads the connector's stdin
+	c.Stdin = nil
 	return c
 }
 
@@ -89,12 +81,8 @@ func Start(argv []string, folder string, env []string) (Turn, error) {
 	return t, nil
 }
 
-// StartOnFiles: runs a turn, its output written to files (re-read after a
-// connector restart).
 func StartOnFiles(argv []string, folder string, env []string, output, errs string) (Turn, error) {
-	// O_APPEND with O_TRUNC: truncated at open, then every write (the
-	// child's and an appended stop event's) goes to the end — a late writer
-	// cannot overwrite what was appended.
+	// O_APPEND with O_TRUNC: a late writer cannot overwrite what was appended.
 	so, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|os.O_APPEND, 0o600)
 	if err != nil {
 		return nil, err
@@ -171,8 +159,6 @@ func (t *Process) Stop() error {
 	return StopTree(t.cmd, t.done)
 }
 
-// -- small shared helpers -------------------------------------------------------------------
-
 var reAnsi = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)?`)
 
 const frame = "│┃║|╭╮╰╯┌┐└┘╔╗╚╝─━═ \t"
@@ -225,9 +211,7 @@ func ExitCode(err error) string {
 	return err.Error()
 }
 
-// WithErrors: err with the useful lines of its stderr appended.
-// causeError: the reported error of a failed turn. When the facts say the
-// cause was read from the stderr end, the stderr is not appended again.
+// A cause read from the stderr end is not appended again.
 func causeError(cause, code, errs string, f Facts) error {
 	err := fmt.Errorf("%w (%s)", errors.New(cause), code)
 	if f.CauseFromStderr {
@@ -237,7 +221,6 @@ func causeError(cause, code, errs string, f Facts) error {
 }
 
 func WithErrors(err error, errs string) error {
-	// the cause already read from stderr is not appended a second time
 	if f := EndErrors(errs); f != "" && !strings.Contains(err.Error(), f) {
 		return fmt.Errorf("%w; stderr: %s", err, f)
 	}

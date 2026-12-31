@@ -1,16 +1,8 @@
-// Ancestry-based identification fallback of a held conversation when the child shell
-// no longer has ZCODE_SESSION_ID (environment purged by a subshell, or old ZCode
-// < 0.18). Since ZCode 0.18, `zcode app-server` injects ZCODE_SESSION_ID into each
-// Bash shell (`THa`/`xHa`). Since one engine may host several conversations of the
-// same directory — one of which may wake on its own on a Bash `run_in_background`
-// task without appearing in `mt.fins` —, this PID fallback is only published IF the
-// directory has no other active conversation (`!Terminated && !Abandoned`). As soon
-// as two conversations share the directory, identification goes through `-s` and
-// ZCODE_SESSION_ID.
+// The PID fallback (ZCode < 0.18, or an environment purged by a subshell) is published ONLY when no other active conversation
+// shares the directory: one may wake on its own on a `run_in_background` task without appearing in `mt.fins`.
+// Otherwise identification goes through `-s` and ZCODE_SESSION_ID.
 package zcode
 
-// carrierPID: an engine that knows its process (the sentinel's client; a test fake
-// can imitate it).
 type carrierPID interface{ PID() int }
 
 type engineFolder struct {
@@ -18,9 +10,6 @@ type engineFolder struct {
 	mt     *heldEngine
 }
 
-// ProcessSessions: contract.ProcessSessions — pid of the held engine → key
-// of the only conversation in a connector turn on that directory, only when no other
-// active conversation shares the directory's engine.
 func (z *ZCode) ProcessSessions() map[int]string {
 	out := map[int]string{}
 	z.lmu.Lock()

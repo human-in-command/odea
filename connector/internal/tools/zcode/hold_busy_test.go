@@ -1,9 +1,6 @@
 package zcode
 
-// the refusal "A prompt is already running for this session" (observed incident:
-// three attempts burned while the engine's internal turn was running): a turn is
-// still running, it is a WAIT — not counted in resumeAttempts, short pause, bounded in
-// time, logged. FAKE engine.
+// 'A prompt is already running' is a WAIT, not a failure: it is not counted in resumeAttempts, and the wait is bounded.
 
 import (
 	"errors"
@@ -30,9 +27,6 @@ func TestTurnAlreadyRunning(t *testing.T) {
 	}
 }
 
-// More refusals than allowed attempts: none is counted, the conversation stays alive
-// (neither session closed nor engine cut), the message waits in the box; the turn
-// over, the message goes out and the wait is settled.
 func TestPromptAlreadyRunningWaitsWithoutPenalty(t *testing.T) {
 	fake := newFakeEngine()
 	fake.busy = maxResumeAttempts + 3
@@ -74,8 +68,6 @@ func TestPromptAlreadyRunningWaitsWithoutPenalty(t *testing.T) {
 	}
 }
 
-// The wait is bounded: past maxBusyWait since the first refusal, abandonment
-// with a reason (session closed, engine cut, messages kept).
 func TestPromptAlreadyRunningBounded(t *testing.T) {
 	fake := newFakeEngine()
 	fake.busy = 99
@@ -103,8 +95,6 @@ func TestPromptAlreadyRunningBounded(t *testing.T) {
 	}
 }
 
-// A real failure between two refusals stays counted, and closes the wait: a new wait
-// starts from zero, without inheriting the old bound.
 func TestPromptAlreadyRunningThenRealFailure(t *testing.T) {
 	fake := newFakeEngine()
 	fake.busy = 1

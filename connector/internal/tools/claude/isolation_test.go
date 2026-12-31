@@ -9,8 +9,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// The isolation regime of the spawn is kept in the table of spawned
-// conversations, and it is what the `--bg --resume` wake-up replays.
 func TestIsolationKeptByTable(t *testing.T) {
 	b, _, _ := bgBench(t)
 	b.c.lmu.Lock()
@@ -29,9 +27,6 @@ func TestIsolationKeptByTable(t *testing.T) {
 	}
 }
 
-// An entry from before the option reads its regime back from the job state:
-// without `--settings`, it was spawned under the former regime (worktree) and
-// keeps it; with it, it is on the repository.
 func TestIsolationRereadFromJob(t *testing.T) {
 	for _, c := range []struct {
 		flags string
@@ -58,8 +53,6 @@ func TestIsolationRereadFromJob(t *testing.T) {
 	}
 }
 
-// An entry from before the option (empty regime) wakes as before: no
-// `--settings`, the session stays under the former regime.
 func TestResumeInputWithoutMode(t *testing.T) {
 	c := strings.Join(BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "", "", "msg"), " ")
 	if strings.Contains(c, "--settings") {

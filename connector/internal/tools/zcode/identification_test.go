@@ -9,9 +9,6 @@ type engineWithPID struct {
 
 func (m engineWithPID) PID() int { return m.pid }
 
-// the pid of a held engine designates the conversation whose turn is in flight —
-// only one; with two, none (no guessing); an engine without a known pid or without
-// a turn, nothing.
 func TestProcessSessionsHeld(t *testing.T) {
 	z := &ZCode{}
 	alone := &heldEngine{m: engineWithPID{newFakeEngine(), 101}, ends: map[string]chan string{"sess_a": nil}}
@@ -26,11 +23,6 @@ func TestProcessSessionsHeld(t *testing.T) {
 	}
 }
 
-// as soon as two active conversations (!Terminated && !Abandoned) share the same
-// directory, ProcessSessions must never attribute the engine's PID to the only
-// session with a connector turn in mt.fins (the sibling may run on its own on a Bash
-// run_in_background). Once the sibling is ended or abandoned, the sole survivor gets
-// the PID fallback back.
 func TestProcessSessionsSharedEngine(t *testing.T) {
 	mt := &heldEngine{m: engineWithPID{newFakeEngine(), 935083},
 		ends: map[string]chan string{"sess_hagol": nil}}

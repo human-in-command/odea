@@ -1,9 +1,7 @@
 package zcode
 
-// the database URI no longer depends on the OS running it — played from Linux on a
-// table of Windows paths (drive, spaces, accents, UNC), Linux and macOS. This is the
-// test that would have caught "file://C:%5CUsers%5C…" ("invalid uri authority"): every
-// zcode session of a Windows machine was without measurement.
+// Run from Linux on a table of Windows paths (drive, spaces, accents, UNC): it
+// would have caught file://C:%5C... ("invalid uri authority").
 
 import (
 	"runtime"
@@ -42,8 +40,6 @@ func TestBaseURI(t *testing.T) {
 	}
 }
 
-// Both DSNs take up the URI and add their query — checked on the OS running the test
-// (the OS part is covered above).
 func TestDsnCarryBaseURI(t *testing.T) {
 	base := "/chemin/vers/db.sqlite"
 	if !strings.HasPrefix(dsn(base, 250*time.Millisecond), baseURI(runtime.GOOS, base)+"?mode=ro&_pragma=busy_timeout(250)") {

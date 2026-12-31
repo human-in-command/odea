@@ -12,32 +12,29 @@ import (
 	"odea/connector/internal/turnwatch"
 )
 
-// `opencode run` waits on its own when a free limit is reached or a model is
-// gone, for hours and without writing to its output. It says so at once in its
-// log, which --print-logs sends to the error output.
+// `opencode run` waits for hours, silently, when a free limit or a model is gone;
+// its log says so at once (--print-logs sends it to the error output).
 
-// turnSilenceMax: the safety net when the log says nothing.
+// The safety net when the log says nothing.
 const turnSilenceMax = 15 * time.Minute
 
 const stoppedByConnector = "turn stopped: "
 
-// silentTurnMessage is read as an exhausted subscription, here and by the
-// server, so that the subscription is set aside.
+// Read as an exhausted subscription, here and by the server, so it is set aside.
 const silentTurnMessage = stoppedByConnector + "usage limit reached: nothing written for 15 minutes"
 
-// stoppedTurnRetry: no immediate resume on what has just refused the turn.
+// No immediate resume on what has just refused the turn.
 const stoppedTurnRetry = time.Hour
 
-// turnSilent (pure): a turn is stuck when it has written nothing at all. One
-// that wrote something is never cut: a long tool call stays quiet too.
+// A turn that wrote nothing at all is stuck; one that wrote something is never cut,
+// since a long tool call stays quiet too.
 func turnSilent(written int64, age time.Duration) bool {
 	return written == 0 && age >= turnSilenceMax
 }
 
-// refusalLine (pure): what a line of the log means for the turn. An exhausted
-// plan or a model that no longer exists dooms it; a rate limit may pass by
-// itself. A busy upstream is left to OpenCode's own retries, and so are the
-// side calls of the small model.
+// An exhausted plan or a withdrawn model dooms the turn; a rate limit may pass by
+// itself. A busy upstream is left to OpenCode's own retries, and so are the small
+// model's side calls.
 func refusalLine(line string) (string, turnwatch.Verdict) {
 	if !strings.Contains(line, "level=ERROR") || !strings.Contains(line, `message="stream error"`) ||
 		strings.Contains(line, "small=true") {
@@ -62,18 +59,14 @@ func refusalLine(line string) (string, turnwatch.Verdict) {
 	return "", turnwatch.Ignore
 }
 
-// planExhausted: among the refusals for quota or rate, those that last. A bare
-// 429 or "rate limit" is a busy model: it says nothing of the plan.
+// A bare 429 or "rate limit" is a busy model: it says nothing of the plan.
 func planExhausted(s string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkLasting, s)
 }
 
-// endpointGone: the model endpoint answered 404. The shared classifier
-// (contract.ModelGone) stays strict — a bare "not found" may be a file — so
-// here, in the stream-error context of refusalLine where the message can
-// only be the model call, a ": not found" suffix is the withdrawn model.
-// stopEvent then writes the explicit "model does not exist" the shared
-// classifier reads back, so the base still classifies it alone.
+// The shared classifier stays strict (a bare "not found" may be a file): here, in a
+// stream-error line, a ": not found" suffix is the withdrawn model. stopEvent
+// writes "model does not exist" for the classifier to read.
 func endpointGone(lower string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkModelGone, lower) || contract.ModelGone(lower)
 }
@@ -93,7 +86,6 @@ type stoppedErrorEvent struct {
 	Error stoppedErrorBody `json:"error"`
 }
 
-// stopEvent (pure): the error event that records why a turn was stopped.
 func stopEvent(message string) string {
 	status := 429
 	if endpointGone(strings.ToLower(message)) {
@@ -109,11 +101,8 @@ func stopEvent(message string) string {
 	return string(data) + "\n"
 }
 
-// watchTurn follows the persisted turn ev until it ends, and stops it when its
-// log carries a refusal, or when it stays silent. The stop is recorded as an
-// error event in its output, which every way of concluding a turn (piped or
-// readopted) already reads. The output is opened in append mode, so a late
-// write of the process does not overwrite that event.
+// The stop is an error event in its output, which every way of concluding a turn
+// already reads. The output opens in append mode: a late write does not erase it.
 func (a *Agent) watchTurn(c *conversation, ev *persistedTurn) {
 	a.Mu.Lock()
 	since := c.SpineTurnSince()

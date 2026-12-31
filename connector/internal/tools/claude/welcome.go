@@ -9,9 +9,7 @@ import (
 
 func (*Claude) IdentificationVariables() []string { return []string{"CLAUDE_CODE_SESSION_ID"} }
 
-// AddFields: contract.DeclarationFields — the pid and the shell (already
-// formatted: base name, truncated to 40 runes, without `.exe`); the system
-// (os/kernel/arch/wsl/version) is merged in by the caller, which already knows it.
+// The shell is already formatted: base name, at most 40 runes, without `.exe`.
 func (c *Claude) AddFields(sig contract.Signal) contract.ToolFields {
 	rawShell := sig.Shell
 	shell := filepath.Base(strings.ReplaceAll(rawShell, `\`, "/"))

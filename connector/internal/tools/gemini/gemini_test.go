@@ -81,7 +81,6 @@ func TestModels(t *testing.T) {
 		t.Fatal("effort")
 	}
 
-	// Pre-fetch without catalog keeps only minimal DefaultModel fallback and filters nothing.
 	preFetch := outputModels(modelsOutput)
 	if len(preFetch) != 8 {
 		t.Fatalf("expected 8 models without catalog retired list, got %d", len(preFetch))
@@ -111,7 +110,6 @@ func TestAgentCatalogModelsFiltersRetiredAndFallsBack(t *testing.T) {
 		}
 	}
 
-	// Without CLI binary, falls back to wired catalog fallback_models.
 	aFallback := &Agent{
 		home:       home,
 		candidates: func() []string { return nil },
@@ -123,8 +121,6 @@ func TestAgentCatalogModelsFiltersRetiredAndFallsBack(t *testing.T) {
 	}
 }
 
-// a refusal of the guard rail (never gemini outside a git repository…) is
-// definitive — said once, not replayed on each attempt.
 func TestDefinitiveRefusal(t *testing.T) {
 	r := contract.NewRefusal("jamais gemini hors d'un projet git : %s n'est dans aucun projet", "/x")
 	if !finalRefusal(r) {

@@ -9,8 +9,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// The scopes of all the relays a session had: stopped at its end, not after a
-// handoff, and never those of another session.
 func TestTerminateEndsTheScopesOfItsRelays(t *testing.T) {
 	for _, stop := range []bool{true, false} {
 		a := trialAgent(t)
@@ -29,7 +27,7 @@ func TestTerminateEndsTheScopesOfItsRelays(t *testing.T) {
 		a.retain(c)
 		a.retain(other)
 		a.noteRelayScope(other, &persistedACPRelay{SystemdUnit: "odea-gemini-acp-other"})
-		a.noteRelayScope(c, nil) // direct pipes: no relay, no scope
+		a.noteRelayScope(c, nil)
 		for _, unit := range []string{"odea-gemini-acp-gone", "odea-gemini-acp-1", "odea-gemini-acp-2"} {
 			a.noteRelayScope(c, &persistedACPRelay{SystemdUnit: unit})
 		}

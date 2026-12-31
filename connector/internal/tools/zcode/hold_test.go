@@ -1,10 +1,5 @@
 package zcode
 
-// Tests of the holding: FAKE engine — the real one is played on the test bench
-// (TestMoteurReel covers the push and the protocol client). A failure keeps the
-// conversation on the holding — never a switch to another mode, the message waits in
-// the box.
-
 import (
 	"context"
 	"encoding/json"
@@ -23,23 +18,21 @@ import (
 )
 
 type fakeEngine struct {
-	mu             sync.Mutex
-	calls          []string
-	closed         bool
-	sends          []string
-	params         map[string][]json.RawMessage
-	events         chan Event
-	sendFailure    bool
-	busy           int             // the next n session/send are refused "prompt already running"
-	turnFailure    string          // non-empty: the turn ends in turn.failed, with this cause as payload
-	failurePayload json.RawMessage // non nil: the exact payload of turn.failed (the "retryable")
-	stderr         string          // the engine's standard error (LastError)
-	retain         chan struct{}   // non nil: the end of a successful turn waits until it is closed (turn in flight)
-	key            string          // non-empty: the identifier returned by session/create (otherwise the directory)
-	settings       *engineSettings // the settings returned by session/create (nil: none)
-	// session/setThoughtLevel fails (the engine refuses the level for the served model).
-	setLevelFailure bool
-	// non nil: the exact payload of a successful turn.completed (nil: empty payload).
+	mu               sync.Mutex
+	calls            []string
+	closed           bool
+	sends            []string
+	params           map[string][]json.RawMessage
+	events           chan Event
+	sendFailure      bool
+	busy             int
+	turnFailure      string
+	failurePayload   json.RawMessage
+	stderr           string
+	retain           chan struct{}
+	key              string
+	settings         *engineSettings
+	setLevelFailure  bool
 	completedPayload json.RawMessage
 }
 
@@ -163,9 +156,7 @@ func (f *fakeEngine) a(method string) bool {
 	return false
 }
 
-// holdBench: a minimal ZCode + injected engine. The fake built-in is set
-// automatically (acceptance testing: without it, the bench depended on the real
-// ZCODE_BUILTIN_PROVIDER_CONFIG_FILE of the machine running the tests).
+// The fake built-in is set automatically: the bench must not depend on the machine's ZCODE_BUILTIN_PROVIDER_CONFIG_FILE.
 func holdBench(t *testing.T, fake *fakeEngine) (*ZCode, *zcodeDelivery, *launchedConversation) {
 	t.Helper()
 	outsideDevMachine(t)
@@ -231,11 +222,6 @@ func TestHoldOneTurnPerEngine(t *testing.T) {
 	}
 }
 
-// the ordinary failure of a turn: it shows in the log, the message goes back into the
-// box, a pause bounds the attempts — and the next wake-up RETRIES THE HOLDING (never
-// a switch to another mode). The resumable failure closes NEITHER the session NOR the
-// engine — the resume reuses the live engine (resume), starts a new one if its own is
-// dead, and spaces out at each failure.
 func TestHoldTurnFailureRetriesHold(t *testing.T) {
 	fake := newFakeEngine()
 	fake.sendFailure = true
@@ -295,8 +281,6 @@ func TestHoldTurnFailureRetriesHold(t *testing.T) {
 	if trials != 0 {
 		t.Fatalf("un tour rendu remet le compteur d'échecs à zéro : %d", trials)
 	}
-	// the engine DIES (cut, crash): the next wake-up starts a new one and the session is
-	// resumed there (zcode --resume) — nothing is lost
 	fake.Close()
 	fresh := newFakeEngine()
 	z.holding.build = func(SentinelConfig) (EngineHold, error) { return fresh, nil }
@@ -359,9 +343,6 @@ func TestHoldEngineThatDoesNotStart(t *testing.T) {
 	}
 }
 
-// A turn cut by a restart of the connector (engine killed in mid-flight): its
-// orphaned "in progress" messages go back into the box, and this wake-up takes them
-// up.
 func TestHoldRecoversOrphanMessages(t *testing.T) {
 	fake := newFakeEngine()
 	z, l, r := holdBench(t, fake)
@@ -391,9 +372,7 @@ func TestHoldRecoversOrphanMessages(t *testing.T) {
 	}
 }
 
-// outsideDevMachine: throwaway HOME and fake built-in — neither the real ZCode
-// installation, nor the real state of the machine, nor the variables set by a ZCode
-// session. Set by holdBench; benches that do not go through it set it themselves.
+// A throwaway HOME and a fake built-in: the tests must not touch the real ZCode installation nor the variables a ZCode session sets.
 func outsideDevMachine(t *testing.T) {
 	t.Helper()
 	home := t.TempDir()
@@ -422,8 +401,7 @@ func TestHoldTerminateCutsEngine(t *testing.T) {
 }
 
 func TestHoldByDriveWithoutBlocking(t *testing.T) {
-	// The expert's proof: piloter takes lmu then calls the holding which takes lmu again
-	// — a mutex is not reentrant. The fix releases it BEFORE.
+	// piloter holds lmu when it calls the holding, which takes lmu again: a mutex is not reentrant, so the lock is released before.
 	fake := newFakeEngine()
 	z, l, r := holdBench(t, fake)
 	depositMessage(t, l.unread, "Réponds juste : PILOTER")
@@ -440,7 +418,6 @@ func TestHoldByDriveWithoutBlocking(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("piloter bloqué — interblocage (relecture expert, point 1)")
 	}
-	// The lock must be free afterwards: Start must get through.
 	z.lmu.Lock()
 	_ = r.Job
 	z.lmu.Unlock()

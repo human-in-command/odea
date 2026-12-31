@@ -1,19 +1,5 @@
 package zcode
 
-// (moved from `internal/delivery`: ZCode's welcome now lives in this package,
-// behind contract.CustomWelcome): a conversation spawned by the connector has
-// no watch to start, and it listens; the others keep the watch. The `holdBench`
-// bench (hold_test.go) provides a real `*ZCode` and its fake engine — the spawned
-// conversation is born held (holding only).
-//
-// This file no longer imports `internal/delivery` — StartWelcome is called
-// directly, with fakes of contract.WelcomeContext and contract.DelivererWelcome
-// (below) rather than a real delivery.Welcome/Deliverer. What this no longer covers
-// (the way the real Deliverer computes "ecoute" for a session with
-// contract.ConnectorWakeup) is tested in `internal/delivery`
-// (TestConnectorWakeupListenRequest), where it belongs: it is its computation,
-// not ZCode's.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -28,15 +14,12 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// CommandLine: a plausible ZCode process line, so that the
-// contract.ChecksProcess check (IsZCode) passes in these tests.
 func (m *simulatedMachine) CommandLine(int) ([]string, error) { return []string{"zcode-cli"}, nil }
 
 type trialLock struct{}
 
 func (trialLock) Release() error { return nil }
 
-// Lock: always free (OpenDelivery needs it).
 func (m *simulatedMachine) Lock(string) (contract.Lock, error) { return trialLock{}, nil }
 
 type trialWelcomeContext struct {
@@ -62,7 +45,6 @@ func (a trialWelcomeContext) Declare(sig contract.Signal, repo string) (json.Raw
 	})
 }
 func (a trialWelcomeContext) Do(method, path string, body any, _ time.Duration, _ int64) (json.RawMessage, error) {
-	// fails on a call the server contract would not understand.
 	v3fake.Route(nil, method, path)
 	if a.paths != nil {
 		*a.paths = append(*a.paths, path)
@@ -76,8 +58,7 @@ func (trialWelcomeContext) IdentityLine(ident contract.WelcomeIdentity, sid int6
 	return fmt.Sprintf("identité %s (session %d)", ident.Name, sid)
 }
 
-// WelcomeSheetPath: the form of `delivery.WelcomeSheetPath` (which this package does not
-// import; its path is tested in `internal/delivery`).
+// Copy of delivery.WelcomeSheetPath: this package does not import delivery.
 func (trialWelcomeContext) WelcomeSheetPath(sid int64, source string) string {
 	return fmt.Sprintf("/api/v3/sessions/%d/welcome?format=json&access=command", sid)
 }
@@ -86,8 +67,6 @@ func (trialWelcomeContext) ValidateSignal(sig contract.Signal) (contract.Signal,
 	return sig, nil
 }
 
-// BoundWelcome: no ceiling here (the measure and its fallbacks are tested in
-// `internal/delivery`, servi_test.go) — the join only.
 func (trialWelcomeContext) BoundWelcome(_, _ string, _ int64, _ string, before []string, sheet string, after []string) (string, bool) {
 	return strings.Join(append(append(append([]string{}, before...), sheet), after...), "\n"), false
 }
@@ -95,8 +74,6 @@ func (trialWelcomeContext) AgoraAddress() string                     { return "h
 func (trialWelcomeContext) BinaryPath() string                       { return "/x/agora" }
 func (a trialWelcomeContext) DelivererOf() contract.DelivererWelcome { return a.deliverer }
 
-// WakeupLines: the texts of contract/wakeup.go, without the mode (the real one,
-// `delivery.Welcome.WakeupLines`, has its tests in livraison).
 func (a trialWelcomeContext) WakeupLines(sig contract.Signal, _ int64, wasDelivered bool, reason string) []string {
 	if wasDelivered {
 		return []string{contract.DeliveredWakeupLine(contract.IdleWakeup(a.tool, sig.Key))}
@@ -113,10 +90,6 @@ func (l *trialDelivererWelcome) ServeSignal(sig contract.Signal, _ int, _ bool, 
 	return "livrée par le connecteur de la machine", nil
 }
 
-// TestWatchLine: the idle watch instruction (formerly `livraison.LigneVeille`,
-// moved here) for a conversation that is not restarted by the connector — the other
-// branch of StartWelcome, not covered by TestAccueilZCodeLanceeSansVeille
-// (which needs a real ZCode database for the "desktop" conversation).
 func TestWatchLine(t *testing.T) {
 	testhome.Set(t, t.TempDir())
 	txt := watchLine("/x/odea", "sess_bureau", 80, true)
@@ -131,16 +104,12 @@ func TestWatchLine(t *testing.T) {
 	}
 }
 
-// zcodeDesktop: a `*ZCode` without a spawned conversation (the "desktop" case); its
-// watch is written under a temporary HOME.
 func zcodeDesktop(t *testing.T) *ZCode {
 	t.Helper()
 	testhome.Set(t, t.TempDir())
 	return &ZCode{machine: &simulatedMachine{}, launchedList: map[string]*launchedConversation{}, Journal: func(string) {}, gitRoot: fakeRepo}
 }
 
-// ZCode requests the `commande` welcome sheet of all tools, without a `curl` block
-// or conduct reminder, and its pushed messages carry the `commande` footer.
 func TestZCodeWelcomeSheetCommand(t *testing.T) {
 	z := zcodeDesktop(t)
 	var paths []string
@@ -171,8 +140,6 @@ func TestZCodeWelcomeSheetCommand(t *testing.T) {
 	}
 }
 
-// a conversation spawned by the connector carries its action number in its
-// declaration (the table of spawned ones), with its role.
 func TestZCodeWelcomeAction(t *testing.T) {
 	z := zcodeDesktop(t)
 	z.launchedList["zcode-1-1"] = &launchedConversation{Job: "zcode-1-1", Key: "sess_lancee", Role: "Accueil lot 2", Action: 1050}
@@ -187,8 +154,6 @@ func TestZCodeWelcomeAction(t *testing.T) {
 	}
 }
 
-// a received welcome sheet carries the server's identity line; the connector's only
-// precedes what is not a welcome sheet (a resume).
 func TestZCodeWelcomeSingleIdentity(t *testing.T) {
 	z := zcodeDesktop(t)
 	a := trialWelcomeContext{root: "/d/depot", deliverer: &trialDelivererWelcome{}}

@@ -1,9 +1,6 @@
 package opencode
 
-// Turn survival lives in the shared spine (tools/turnspine); the names the
-// callers and tests use stay here as thin wrappers. The opencode-specific
-// part is the resumption source: OpenCode's session (`ses_…`) is read from a
-// turn's output, not assumed from the key (see conversationOf in agent.go).
+// OpenCode's session (`ses_…`) is read from a turn's output, not assumed from the key.
 
 import (
 	"time"
@@ -12,7 +9,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// The shared types, under the opencode names.
 type persistedTurn = turnspine.Persisted
 
 var errProcessExited = turnspine.ErrProcessExited
@@ -25,14 +21,11 @@ func (a *Agent) alive(pid int, start string) bool {
 	return turnspine.Alive(a.Machine, pid, start)
 }
 
-// renderPersistedResume: the end of a resume turn read back from its file —
-// the shared base, under the opencode name (the tests use it).
 func (a *Agent) renderPersistedResume(c *conversation, ev *persistedTurn, output, errs string) {
 	startedAt, _ := time.Parse(time.RFC3339Nano, ev.StartedAt)
 	turnspine.RenderReadopted(&a.Core, c, ev, output, errs, startedAt)
 }
 
-// renderFirstTurn: folds the first turn in — the shared base, under the name.
 func (a *Agent) renderFirstTurn(c *conversation, output string, errTurn error, errs string, startedAt time.Time) {
 	turnspine.RenderFirstTurn(&a.Core, c, output, errTurn, errs, startedAt)
 }

@@ -13,14 +13,11 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// liveMachine: every process is alive and started at "s".
 type liveMachine struct{ fakeMachine }
 
 func (liveMachine) ProcessAlive(int, string) (bool, error) { return true, nil }
 func (liveMachine) ProcessStart(int) (string, error)       { return "s", nil }
 
-// A turn whose server is not up yet is watched: the waiting messages are looked at again
-// at each step until its session attaches, and the watch ends with the turn.
 func TestWatchAttachFollowsTheTurnUntilItsSessionAttaches(t *testing.T) {
 	t.Parallel()
 	a := newTestAgent()
@@ -40,10 +37,10 @@ func TestWatchAttachFollowsTheTurnUntilItsSessionAttaches(t *testing.T) {
 	a.Sleep = func(time.Duration) {
 		steps++
 		switch steps {
-		case 2: // the helper has written its server
+		case 2:
 			must(t, os.WriteFile(serverPath, []byte(`{"url":"http://127.0.0.1:5000"}`), 0o600))
 			must(t, os.WriteFile(passwordPath, []byte("pw"), 0o600))
-		case 3: // seen by the watch at the step after
+		case 3:
 			if p, _, _ := a.livePort("k"); p != nil {
 				attachedAt = steps
 			}
@@ -51,7 +48,7 @@ func TestWatchAttachFollowsTheTurnUntilItsSessionAttaches(t *testing.T) {
 		}
 	}
 	a.watchAttach("k")
-	a.watchAttach("k") // a second watch of the same conversation is not made
+	a.watchAttach("k")
 	a.Jobs.Wait()
 	if attachedAt != 3 || steps != 3 {
 		t.Fatalf("the watch should look again until the attach, then end with the turn: steps=%d attachedAt=%d", steps, attachedAt)
@@ -61,7 +58,6 @@ func TestWatchAttachFollowsTheTurnUntilItsSessionAttaches(t *testing.T) {
 	}
 }
 
-// Without a running turn nothing is watched: the queue starts a turn that carries the messages.
 func TestWatchAttachWithoutATurnWatchesNothing(t *testing.T) {
 	t.Parallel()
 	a := newTestAgent()
@@ -74,7 +70,6 @@ func TestWatchAttachWithoutATurnWatchesNothing(t *testing.T) {
 	}
 }
 
-// The launch prompt of the run counts as landed once the session shows a user message.
 func TestHasUserMessage(t *testing.T) {
 	t.Parallel()
 	if hasUserMessage(nil) || hasUserMessage([]sessionMessage{{Role: "assistant"}}) {
@@ -85,8 +80,6 @@ func TestHasUserMessage(t *testing.T) {
 	}
 }
 
-// launchPromptLanded: true only on a readable listing that holds a user message; an empty
-// session, a refusal or a cut is "not yet".
 func TestLaunchPromptLanded(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -145,8 +138,6 @@ func TestRecordedKnownOnlyForADefiniteAnswer(t *testing.T) {
 	}
 }
 
-// A hand kept as handed (the send was never confirmed) whose message the finished turn's
-// record does not show goes back to the queue: nothing is lost.
 func TestUnconfirmedHandGoesBackAtTheEndOfTheTurn(t *testing.T) {
 	t.Parallel()
 	a := newTestAgent()
@@ -200,8 +191,6 @@ func awaitLanded(t *testing.T, landed <-chan struct{}) {
 	}
 }
 
-// A hand first seen in the final record of the turn is entered: acknowledged, nothing goes
-// back to the queue (the message is not handed over a second time).
 func TestHandSeenOnlyInTheFinalRecordIsEntered(t *testing.T) {
 	t.Parallel()
 	a := newTestAgent()

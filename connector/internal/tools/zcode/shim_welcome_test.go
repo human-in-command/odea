@@ -1,9 +1,5 @@
 package zcode
 
-// ZCode's welcome hook shim never returns 0 bytes by accident — an input without a
-// session says so in one line, the deliberately silent outputs stay so — and its
-// output always fits within MaxHookOutput, as valid JSON.
-
 import (
 	"bytes"
 	"encoding/json"

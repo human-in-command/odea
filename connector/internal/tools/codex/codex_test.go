@@ -18,7 +18,6 @@ import (
 	"odea/connector/internal/hooks"
 )
 
-// The interfaces the adapter satisfies.
 var (
 	_ contract.Tool                       = (*Codex)(nil)
 	_ contract.Delivers                   = (*Codex)(nil)
@@ -43,7 +42,7 @@ var (
 	_ contract.Delivery                   = (*codexDelivery)(nil)
 )
 
-const trialThread = "01a1cf93-dcf7-7912-a67b-fbf35430e270" // that of the bench (testdata)
+const trialThread = "01a1cf93-dcf7-7912-a67b-fbf35430e270"
 
 type trialLock struct{ released *bool }
 
@@ -96,8 +95,6 @@ func (s *trialService) Send(command string, sig contract.Signal, _ time.Duration
 func (s *trialService) Unsubscribed(string) bool { return s.unsubscribed }
 func (s *trialService) Log(l string)             { s.journal = append(s.journal, l) }
 
-// trialCodex: an adapter whose CODEX_HOME and state are throwaway directories;
-// the daemon socket is that of this CODEX_HOME.
 func trialCodex(t *testing.T, m contract.Machine) *Codex {
 	t.Helper()
 	d := shortFolder(t)
@@ -142,8 +139,6 @@ func TestRealDaemonProbe(t *testing.T) {
 	}
 }
 
-// The scenario recorded on the real daemon, replayed: the status cache follows
-// the notifications (idle → active → idle, four turns).
 func TestReplayOfRealScenario(t *testing.T) {
 	d := NewDaemon("/nulle-part", nil)
 	var tail []string
@@ -166,7 +161,7 @@ func TestReplayOfRealScenario(t *testing.T) {
 			t.Fatal(err)
 		}
 		if m.ID != nil {
-			continue // responses are not awaited here
+			continue
 		}
 		d.receive(m)
 		if m.Method == "thread/status/changed" {
@@ -208,18 +203,16 @@ func TestVersionAndProcess(t *testing.T) {
 	}
 }
 
-// Alone, the loop waits twice as long after each failure, up to maxWait. A wake
-// cuts the longest of these waits, and the backoff starts over: a daemon back
-// after a long absence is joined at once, not at the end of the backoff.
+// A wake cuts the longest wait and starts the backoff over: a daemon back after a long absence is joined at once.
 func TestWakeCutsTheBackoff(t *testing.T) {
 	sock := filepath.Join(shortFolder(t), "control.sock")
-	if err := os.WriteFile(sock, nil, 0o600); err != nil { // the socket is there: any file does
+	if err := os.WriteFile(sock, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	d := NewDaemon(sock, nil)
 	held := newHeldTimers()
 	d.timer = held.timer
-	var up atomic.Bool // the daemon refuses until it is up
+	var up atomic.Bool
 	fake := fakeDaemon(t)
 	d.compose = func() (net.Conn, error) {
 		if !up.Load() {
@@ -237,12 +230,11 @@ func TestWakeCutsTheBackoff(t *testing.T) {
 		}
 		tm.elapse()
 	}
-	long := held.next(t) // the loop is held for maxWait
+	long := held.next(t)
 	if long.wait != maxWait {
 		t.Fatalf("wait asked: %s, want %s", long.wait, maxWait)
 	}
 	d.Wake()
-	// The try comes at once; the daemon still refuses: the backoff starts over.
 	again := held.next(t)
 	if again.wait != minWait || !long.givenUp() {
 		t.Fatalf("after a wake: wait asked %s (want %s), long wait given up: %v", again.wait, minWait, long.givenUp())
@@ -253,11 +245,9 @@ func TestWakeCutsTheBackoff(t *testing.T) {
 	await(t, joined)
 }
 
-// Wake never blocks, and calls closer together than one try count for one:
-// three calls before the loop runs cut one wait only; the next one runs its
-// course and the backoff doubles.
+// Wake calls closer together than one try count for one: three calls before the loop runs cut one wait only.
 func TestWakeCountsForOne(t *testing.T) {
-	d := NewDaemon(filepath.Join(shortFolder(t), "absent.sock"), nil) // nothing to connect to
+	d := NewDaemon(filepath.Join(shortFolder(t), "absent.sock"), nil)
 	held := newHeldTimers()
 	d.timer = held.timer
 	for range 3 {
@@ -266,12 +256,10 @@ func TestWakeCountsForOne(t *testing.T) {
 	d.Start()
 	t.Cleanup(d.Stop)
 	first := held.next(t)
-	second := held.next(t) // the one token cut the first wait: the loop asked again
+	second := held.next(t)
 	if first.wait != minWait || second.wait != minWait || !first.givenUp() {
 		t.Fatalf("waits asked: %s then %s, first given up: %v", first.wait, second.wait, first.givenUp())
 	}
-	// Had the other two calls been kept, they would have cut the second wait
-	// too, and the backoff would have started over instead of doubling.
 	second.elapse()
 	if third := held.next(t); third.wait != 2*minWait {
 		t.Fatalf("wait asked: %s, want %s", third.wait, 2*minWait)
@@ -282,7 +270,7 @@ func TestWakeCountsForOne(t *testing.T) {
 // was still starting is joined now, not at the end of its wait.
 func TestAwaitReadyWakesClientHeldInBackoff(t *testing.T) {
 	sock := filepath.Join(shortFolder(t), "control.sock")
-	if err := os.WriteFile(sock, nil, 0o600); err != nil { // the socket is there: any file does
+	if err := os.WriteFile(sock, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	d := NewDaemon(sock, nil)
@@ -293,13 +281,13 @@ func TestAwaitReadyWakesClientHeldInBackoff(t *testing.T) {
 	d.compose = func() (net.Conn, error) {
 		tries++
 		if tries == 1 {
-			return nil, errors.New("refused") // the daemon was still starting
+			return nil, errors.New("refused")
 		}
 		return fake()
 	}
 	d.Start()
 	t.Cleanup(d.Stop)
-	held.next(t) // refused: the client is held in its backoff
+	held.next(t)
 	if !d.AwaitReady(2 * time.Second) {
 		t.Fatal("daemon not joined: the client stayed in its backoff")
 	}
@@ -348,7 +336,6 @@ func TestTurnEndFallback(t *testing.T) {
 	}
 }
 
-// Without a daemon: activity and turn are unknown.
 func TestActivityWithoutDaemon(t *testing.T) {
 	c := trialCodex(t, nil)
 	s := &contract.LocalSession{Tool: Tool, Key: trialThread}

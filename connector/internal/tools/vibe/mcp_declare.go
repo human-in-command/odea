@@ -17,10 +17,8 @@ import (
 // serversVariable: the variable Vibe reads its `mcp_servers` list from.
 const serversVariable = "VIBE_MCP_SERVERS"
 
-// MCPModes: contract.MCPDeclarer. Odea does not pass `.mcp.json` to Vibe.
-// checkGlobalMCP reads the `[[mcp_servers]]` of its user and managed files and
-// of VIBE_MCP_SERVERS; servers brought by plugins or by the organization are
-// not there.
+// Odea does not pass `.mcp.json` to Vibe: checkGlobalMCP reads the `[[mcp_servers]]` of the user and managed files and of VIBE_MCP_SERVERS.
+// Plugin or organization servers are not there.
 func (*Agent) MCPModes() (apiv3.ProjectMCPMode, apiv3.GlobalMCPScope) {
 	return apiv3.ProjectMCPUnsupported, apiv3.GlobalMCPAuditable
 }
@@ -30,7 +28,6 @@ func tomlFile(path string) contract.GlobalMCPFile {
 		Syntax: mcpconf.SyntaxTOML, Format: mcpconf.FormatDisabledKey}
 }
 
-// globalMCPFiles: the sources a vibe turn started with env loads.
 func (a *Agent) globalMCPFiles(env []string) []contract.GlobalMCPFile {
 	home := machine.Expand(strings.TrimSpace(mcpconf.EnvValue(env, "VIBE_HOME")))
 	if home == "" && a.home != "" {
@@ -64,7 +61,6 @@ func (a *Agent) globalMCPFiles(env []string) []contract.GlobalMCPFile {
 	return files
 }
 
-// listedServers reads the names of a JSON list of Vibe servers. Pure.
 func listedServers(b []byte) ([]string, error) {
 	if len(bytes.TrimSpace(b)) == 0 {
 		return nil, nil
@@ -88,7 +84,6 @@ func listedServers(b []byte) ([]string, error) {
 	return names, nil
 }
 
-// dotEnvServers reads the server list `$VIBE_HOME/.env` sets, if any. Pure.
 func dotEnvServers(b []byte) ([]string, error) {
 	var value string
 	for _, line := range strings.Split(string(b), "\n") {
@@ -104,13 +99,10 @@ func dotEnvServers(b []byte) ([]string, error) {
 	return listedServers([]byte(value))
 }
 
-// GlobalMCPFiles: contract.MCPDeclarer, the sources checkGlobalMCP reads for a
-// turn with the machine configuration's environment.
 func (a *Agent) GlobalMCPFiles() []contract.GlobalMCPFile {
 	return a.globalMCPFiles(a.turnEnv(a.confEnv(), "", nil))
 }
 
-// checkGlobalMCP audits the global servers of a turn about to start with env.
 func (a *Agent) checkGlobalMCP(env []string) error {
 	return a.Audit(a.conf.GlobalMCPs(), a.globalMCPFiles(env))
 }

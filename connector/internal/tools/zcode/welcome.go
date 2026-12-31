@@ -1,20 +1,5 @@
 package zcode
 
-// The welcome specific to ZCode (formerly `accueil` of the ZCode hook, then
-// `livraison.demarrerZCode`): what `agora-hook-zcode` did itself over HTTP with
-// the token, done by the service with the machine token (design §3.2; the hook
-// shim no longer reads any token). Moved behind contract.CustomWelcome:
-// `delivery.Welcome.Start` no longer has any `if outil == "zcode"` branch.
-// The adapter no longer imports `delivery` at all: what it receives from the
-// generic welcome goes through contract.WelcomeContext (typed, injected), what it
-// reads from the deliverer through contract.DelivererWelcome.
-//
-// ZCode has the `odea` command; it receives the `commande` welcome sheet of all
-// tools (contract.WelcomeContext.WelcomeSheetPath), its pushed messages carry the
-// `commande` footer. The `curl` block (the machine token, which the welcome sheet
-// no longer names) and the conduct reminder on one wake-up in 50 are gone: the
-// welcome sheet carries the rules.
-
 import (
 	"bytes"
 	"encoding/json"
@@ -32,8 +17,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// PromptSource: the welcome redone by the prompt hook shim, specific to ZCode
-// (moved from `delivery`: nothing else read it).
 const PromptSource = "invite"
 
 func (*ZCode) Adapter() string { return "zcode-boite" }
@@ -42,11 +25,10 @@ func (*ZCode) ValidSource(source string) bool { return source == PromptSource }
 
 func (*ZCode) IdentificationVariables() []string { return []string{"ZCODE_SESSION_ID"} }
 
-// ShellLink: contract.LinksShells — app-server sets ZCODE_SESSION_ID in each shell (#1641).
+// The app-server sets ZCODE_SESSION_ID in each shell (#1641).
 func (*ZCode) ShellLink() contract.ShellLink { return contract.ShellLinkToolVariable }
 
-// IsZCode: the command line of a ZCode process (the `zcode.cjs` CLI, or the
-// application's `zcode-cli` process, which renames its title).
+// Matches the zcode.cjs CLI, or the app's zcode-cli process, which renames its title.
 func IsZCode(argv []string) bool {
 	if len(argv) > 0 && strings.TrimSpace(argv[0]) == "zcode-cli" {
 		return true
@@ -61,14 +43,12 @@ func IsZCode(argv []string) bool {
 
 func (*ZCode) IsProcess(argv []string) bool { return IsZCode(argv) }
 
-// watchCommand: the idle watch command of a ZCode session (local: without URL
-// or token, it only talks to the service).
+// Local: without URL or token, it only talks to the service.
 func watchCommand(binary, sess string, sid int64) string {
 	return joinPath([]string{binary, "attendre", "--session", sess, "--odea-session", fmt.Sprint(sid)})
 }
 
-// watchLine follows `veille_ligne`: the idle watch instruction (and the command
-// written to its file, which the prompt and end-of-turn hook shims re-read).
+// Written to its file too: the prompt and end-of-turn shims re-read it.
 func watchLine(binary, sess string, sid int64, mailbox bool) string {
 	if !mailbox {
 		return "DEGRADED wake-up: ZCODE_MESSAGE_ENABLED is not set in ZCode's " +
@@ -96,11 +76,8 @@ func refusalText(code int, rf *api.Refusal) string {
 	return strings.TrimSpace(rf.ErrorName + ": " + strings.TrimSpace(rf.Why()) + " " + strings.TrimSpace(rf.WhatToDo()))
 }
 
-// StartWelcome: contract.CustomWelcome — the welcome of a ZCode session
-// (formerly `accueil` of the ZCode hook), declaration and welcome sheet through
-// the service. The hook shim has already filtered (subagent, ODEA_OFF,
-// unsubscribe, repository off the list). `a`: typed (contract.WelcomeContext) — no
-// more unchecked assertion to `*delivery.Welcome`.
+// The hook shim has already filtered (subagent, ODEA_OFF, unsubscribe, repository
+// off the list).
 func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerPID int, aPID bool, liveWatch bool) contract.RenderedWelcome {
 	quietTime := func(l string) contract.RenderedWelcome {
 		return contract.RenderedWelcome{Code: 0, Served: false, Output: "Odea — " + l + " The session continues without Odea."}
@@ -110,13 +87,10 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	if lc := z.launchedByKey(sess); lc != nil {
 		z.lmu.Lock()
 		if sig.Role == "" {
-			// A held conversation lives in the shared engine of its repository, whose
-			// environment carries no ODEA_ROLE (an engine serves several conversations): its
-			// role is that of its spawn.
+			// A held conversation lives in its repository's shared engine, whose environment has no
+			// ODEA_ROLE (an engine serves several conversations): its role is that of its spawn.
 			sig.Role = strings.Join(strings.Fields(lc.Role), " ")
 		}
-		// its spawn too — Odea attaches it at declaration, its welcome sheet states its
-		// origin.
 		sig.Action = lc.Action
 		z.lmu.Unlock()
 	}
@@ -133,11 +107,8 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 		return quietTime(fmt.Sprintf("unexpected response from %s on declaration.", a.AgoraAddress()))
 	}
 	sid, code, role, name, ident := dec.sid, dec.code, dec.role, dec.name, dec.ident
-	// the welcome in three parts — what precedes the welcome sheet, the welcome sheet
-	// (or the resume text), what follows it — so that BoundWelcome replaces the
-	// welcome sheet alone if the whole exceeds ZCode's ceiling. The connector's
-	// identity line only precedes what is not a welcome sheet (refusal, resume); the
-	// welcome sheet carries the server's.
+	// Three parts (before, sheet, after), so BoundWelcome replaces the sheet alone when the
+	// whole exceeds ZCode's ceiling. The identity line precedes only what is not a sheet.
 	before := unsetRoles(a, dec.ignored, sid)
 	var sheet string
 	received := false
@@ -176,8 +147,7 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	case deliverer == nil:
 		lines = append(lines, a.WakeupLines(sig, sid, false, "delivery disabled on this machine")...)
 	default:
-		// `Access: "commande"` — the footer of pushed messages says `odea ecrire`, not
-		// the headers of a token nothing names any more.
+		// The footer of pushed messages names the odea command, not a token header.
 		s, err := a.ValidateSignal(contract.Signal{Tool: "zcode", SessionID: sid, WithSessionID: true, Key: sess,
 			PID: sig.PID, WithPID: sig.WithPID, Name: name, Repository: repo, Cwd: sig.Cwd, Inbox: mailbox, WithInbox: true,
 			Access: "commande"})
@@ -198,9 +168,8 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	}
 	var watchLineText string
 	if served && z.WokenByConnector(sess) {
-		// conversation spawned by the connector: it restarts it itself (zcode --resume),
-		// no watch (it cost one request per turn). The watch command file is removed: the
-		// prompt and end-of-turn hook shims no longer ask for it.
+		// Restarted by the connector itself (zcode --resume): no watch, since a watch cost one
+		// request per turn. The watch command file is removed: no shim reads it.
 		_ = os.Remove(ZCodeWatchFile(sess))
 		watchLineText = "No watch to start: the machine's connector resumes this " +
 			"conversation (zcode --resume) when a message arrives."
@@ -345,14 +314,8 @@ func decodeWelcomeText(b []byte) string {
 	return ""
 }
 
-// unsetRoles: the roles announced at declaration that the server did not set
-// (the `ignored` block of the response: a role already carried by an open session
-// of the same agent is not applied, and the declaration does not fail for all
-// that). The observed case: a session spawned to replace its predecessor
-// announces the same role, the predecessor is still open, the role is refused —
-// the session was born without a role and NOTHING said so, neither in the log nor
-// in the welcome sheet. Each role not set: one line in the service log, one line in
-// the welcome sheet (who carries it, what frees it).
+// A role the server did not set (the ignored block) is said in the log and the welcome
+// sheet: an open predecessor may keep it, leaving the session with no role.
 func formatUnsetRoleLine(a contract.WelcomeContext, sid int64, notice, holderRole string, holderSID int64, hasHolder bool) string {
 	if notice == "" {
 		notice = "empty"

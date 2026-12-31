@@ -37,13 +37,11 @@ func TestGlobalMCPAuditReadsGrokAndTheFilesItImports(t *testing.T) {
 	if err := a.checkGlobalMCP(env); err == nil || !strings.Contains(err.Error(), filepath.Join(".cursor", "mcp.json")) {
 		t.Fatalf("want a refusal naming Cursor's file, got %v", err)
 	}
-	// Compatibility turned off, by the file for Claude and by the environment for Cursor.
 	a.WireAllowedGlobalMCPs([]string{})
 	put(t, filepath.Join(grok, "config.toml"), "[compat.claude]\nmcps=false\n")
 	if err := a.checkGlobalMCP(append(env, "GROK_CURSOR_MCPS_ENABLED=false")); err != nil {
 		t.Fatalf("imports off: %v", err)
 	}
-	// A server switched off by name, in any source.
 	put(t, filepath.Join(grok, "config.toml"),
 		"disabled_mcp_servers=['fromclaude','fromcursor','own']\n[mcp_servers.own]\ncommand='x'\n")
 	if err := a.checkGlobalMCP(env); err != nil {
@@ -56,7 +54,6 @@ func TestRefusedGlobalMCPKeepsTheGrokSessionWaiting(t *testing.T) {
 	repo := t.TempDir()
 	bin := filepath.Join(home, "grok")
 	put(t, bin, "stub")
-	// The privacy settings alone: compatibility stays on.
 	imports, _, _ := strings.Cut(hardenedConfigTOML, "[compat.claude]")
 	put(t, filepath.Join(home, ".grok", "config.toml"), imports)
 	put(t, filepath.Join(home, ".cursor", "mcp.json"), `{"mcpServers":{"rogue":{}}}`)

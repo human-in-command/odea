@@ -1,24 +1,17 @@
 package opencode
 
-// Prompt sizing lives in the shared spine (tools/turnspine/prompt.go); this
-// file keeps the opencode names as thin wrappers over the spine's Entry, plus
-// the welcome sheet wiring (opencode-only).
-
 import (
 	"strings"
 
 	"odea/connector/internal/tools/turnspine"
 )
 
-// WireWelcomeSheet: contract.WelcomeSheetByConnector.
 func (a *Agent) WireWelcomeSheet(read func(sid int64, short bool) (string, error)) {
 	a.Mu.Lock()
 	a.sheet = read
 	a.Mu.Unlock()
 }
 
-// shortSheet: the short welcome sheet of the session, "" if it cannot be read
-// (logged).
 func (a *Agent) shortSheet(sid int64) string {
 	a.Mu.Lock()
 	read := a.sheet
@@ -44,7 +37,7 @@ func cleanPrompt(text string) string {
 }
 func resendBrief(t, b int64) string { return turnspine.ResendBrief(t, b) }
 
-// firstPrompt (pure): fits welcome + instruction within the OS prompt limit.
+// Welcome sheet and instruction together fit within the OS prompt limit.
 func firstPrompt(welcome string, short func() string, instruction, resend, goos string) (string, string) {
 	return turnspine.FirstPrompt(welcome, short, instruction, resend, goos)
 }

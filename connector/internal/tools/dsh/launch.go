@@ -1,15 +1,5 @@
 package dsh
 
-// Spawn and termination of a dsh conversation — the dsh-only prelude (provider
-// normalization, route environment, Node guard, credential check, patch,
-// two-phase prompt); the rest runs in the shared base (tools/turnspine).
-//
-// The first turn runs without `--session-id`; the dsh session id is read from
-// the first `session` event of the output (kill-tested: PID alive → the id
-// appears in the tailed output; PID dead with the line → adopted, the session
-// is durable, the next turn resumes it; PID dead without it → nothing on
-// disk, the turn is given up, no orphan).
-
 import (
 	"fmt"
 	"os"
@@ -20,8 +10,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// nodeGuard: refuses the launch when the Node running dsh is too old — dsh
-// then stops without a word (`dsh --version` prints nothing, exit 0).
 func (a *Agent) nodeGuard(bin string, env []string) error {
 	if a.versionOf(bin, env) != "" {
 		return nil
@@ -44,7 +32,6 @@ func orUnknown(s string) string {
 	return s
 }
 
-// Launch: contract.Launches.
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -70,9 +57,8 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if provider == "" && model != "" {
 		provider, _, _ = strings.Cut(model, "/")
 	}
-	// A local subscription: the model's prefix is the endpoint's id, not a
-	// provider name — the Odea provider stays "local" (the rule lives once in
-	// turnspine).
+	// On a local subscription the model's prefix is the endpoint's id, not a provider:
+	// turnspine.OdeaProvider keeps "local" whatever the prefix.
 	provider = turnspine.OdeaProvider(provider, model)
 	if provider != "" && model == "" {
 		return nil, contract.NewRefusal("a model is required for dsh on provider %s (provider/model)", provider)
@@ -107,9 +93,8 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if err := a.nodeGuard(bin, env); err != nil {
 		return nil, err
 	}
-	// dsh uses its own credentials (the route's environment variable in the
-	// turn environment): a provider without a key readable by dsh is refused
-	// here, no key is ever copied from another tool's configuration.
+	// dsh uses its own credentials: a provider without a key readable by dsh is refused
+	// here, and no key is ever copied from another tool's configuration.
 	if provider != "" && !a.dshReadable(provider, env) {
 		return nil, contract.NewRefusal("no credential readable by dsh for provider %s (the route's environment variable in the launch environment, or a custom route in the headless profile): spawn refused", provider)
 	}
@@ -155,8 +140,6 @@ func (a *Agent) abandon(c *conversation) {
 	a.persist()
 }
 
-// sessionOnDisk: dsh wrote the session somewhere under DSH_HOME (the session
-// log directory, or the plain-JSON projection) — the session resumes.
 func (a *Agent) sessionOnDisk(c *conversation, id string) bool {
 	if id == "" {
 		return false
@@ -172,9 +155,6 @@ func (a *Agent) sessionOnDisk(c *conversation, id string) bool {
 	return false
 }
 
-// readProjection: parses the projection file of `id` in the connector's dsh
-// home. ok=false when unreadable — a missing reading is declared missing and
-// leaves the former values alone.
 func (a *Agent) readProjection(id string) (Projection, bool) {
 	path := projectionFor(a.homeDir, id)
 	if path == "" {
@@ -187,10 +167,8 @@ func (a *Agent) readProjection(id string) (Projection, bool) {
 	return ParseProjection(raw), true
 }
 
-// noteSession: records the projection's durable readings and turn requests on
-// the conversation. An unreadable projection changes nothing for tokens/context;
-// within a readable one, a reading the file does not carry (context 0, empty
-// model) leaves the former value alone.
+// A reading the projection does not carry (context 0, empty model) keeps the former
+// value.
 func (a *Agent) noteSession(c *conversation, info Projection, ok bool, requests int64) {
 	if !ok && requests <= 0 {
 		return
@@ -221,7 +199,6 @@ func (a *Agent) noteSession(c *conversation, info Projection, ok bool, requests 
 	a.persist()
 }
 
-// Terminate: contract.Terminates — the shared base, under the dsh name.
 func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	return turnspine.Terminate(&a.Core, target)
 }

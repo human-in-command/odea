@@ -12,9 +12,8 @@ import (
 	"time"
 )
 
-// Start: starts the engine (filtered environment, own group) and the reading
-// loop. The execution key may be absent at start: it is read on each callback of the
-// engine, not here.
+// Starts the engine (filtered environment, own group) and its reading loop.
+// The execution key may be absent here: it is read on each callback.
 func Start(cfg SentinelConfig) (*Client, error) {
 	if cfg.Binary == "" || cfg.Folder == "" || cfg.Builtin == "" || cfg.Personal == "" {
 		return nil, errors.New("sentinel: binary, folder, builtin and home required")
@@ -27,8 +26,8 @@ func Start(cfg SentinelConfig) (*Client, error) {
 	}
 	c := &Client{cfg: cfg, calls: map[string]chan rpcEnvelope{},
 		evWake: make(chan struct{}, 1), done: make(chan struct{})}
-	// the embedded app (ZCode.exe, /opt/ZCode/zcode) takes its CLI script as first
-	// argument — cliLine.
+	// The embedded app (ZCode.exe, /opt/ZCode/zcode) takes its CLI script as its
+	// first argument.
 	argv := cliLine(cfg.Binary, scriptCLI(cfg.Binary), runtime.GOOS)
 	var args []string
 	args = append(args, argv[1:]...)
@@ -51,18 +50,15 @@ func Start(cfg SentinelConfig) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Own process group: the engine AND its children (MCP, node_repl) stop together;
-	// never a zombie (from an expert review).
+	// Own process group: the engine and its children stop together, never a zombie.
 	newGroup(c.proc)
 	if err := c.proc.Start(); err != nil {
 		return nil, err
 	}
 	c.pid = c.proc.Process.Pid
 	c.kill = c.killGroup
-	// Wait closes the pipes: it is only started once the reads are done, otherwise the
-	// last lines (the last event, the 429) are lost (from an expert review). When the
-	// engine exits, the GROUP is killed IN ALL CASES — children may survive their
-	// parent.
+	// Wait closes the pipes: it runs only once the reads are done, or the last lines
+	// (the last event, the 429) are lost. The GROUP is killed when the engine exits, always.
 	endOutput, endError := make(chan struct{}), make(chan struct{})
 	go func() { c.read(bufio.NewReader(output)); close(endOutput) }()
 	go func() { c.keepError(errPipe); close(endError) }()
@@ -70,13 +66,9 @@ func Start(cfg SentinelConfig) (*Client, error) {
 	return c, nil
 }
 
-// waitOutput: at the end of the reads, Wait (if applicable) then the cut of the
-// group of the engine started here. In relay mode, NO cut: the socket closes when the
-// relay dies (nothing to cut) or when another connector takes it (evicted) — and
-// cutting then would kill the engine the new one has just re-adopted. On Windows,
-// the restart of an update starts the new version BEFORE the old one exits: the old
-// one, evicted, cut the relay (found in acceptance testing). Only Close, a
-// deliberate action, cuts a relay.
+// In relay mode there is NO cut here: a cut would kill the engine a new connector has
+// just re-adopted (on Windows the new version starts before the old one exits).
+// Only Close, a deliberate action, cuts a relay.
 func (c *Client) waitOutput(endOutput, endError chan struct{}) {
 	go func() {
 		<-endOutput
@@ -91,26 +83,22 @@ func (c *Client) waitOutput(endOutput, endError chan struct{}) {
 	}()
 }
 
-// processIdentity: a process designated by its pid AND its start time (the form of
-// machine.ProcessStart) — never the pid alone (a pid is reused).
+// Designated by pid AND start time: a pid alone is reused.
 type processIdentity struct {
 	PID   int    `json:"pid"`
 	Start string `json:"debut"`
 }
 
-// relayBanner: the first line the detached relay writes to each client that
-// connects — the relay identity (flat) and that of the engine it holds (under
-// "moteur"). The connector cross-checks these statements with its registry and the
-// machine: triple agreement before adopting.
+// The relay's first line to each client: the relay's and its engine's identity.
+// The connector checks them against its registry and the machine (triple agreement).
 type relayBanner struct {
 	Relay int `json:"relais"`
 	processIdentity
 	Engine processIdentity `json:"moteur"`
 }
 
-// Plug: reach through its socket an engine a detached relay holds for the
-// connector — the banner first, then the JSON-RPC stream as is. `couper`: the action
-// that stops the relay (and its engine with it), called when the client closes.
+// Reaches a detached relay's socket: banner first, then the JSON-RPC stream as is.
+// cut stops the relay and its engine; it runs when the client closes.
 func Plug(cfg SentinelConfig, address string, cut func()) (*Client, relayBanner, error) {
 	conn, err := net.DialTimeout("unix", address, 5*time.Second)
 	if err != nil {
@@ -146,7 +134,7 @@ func Plug(cfg SentinelConfig, address string, cut func()) (*Client, relayBanner,
 		relay: true, kill: cut, errFile: cfg.ErrorsFile, pid: b.Engine.PID}
 	endOutput, endError := make(chan struct{}), make(chan struct{})
 	go func() { c.read(l); close(endOutput) }()
-	close(endError) // no error pipe in relay mode: the file replaces it
+	close(endError)
 	c.waitOutput(endOutput, endError)
 	return c, b, nil
 }

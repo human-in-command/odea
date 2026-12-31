@@ -1,24 +1,15 @@
 package turnspine
 
-// The file helpers of counting a turn's steps while it runs. An adapter whose
-// turn writes one event per line counts each step as the line is written: it
-// keeps a Counted state on its conversation (persisted), reads the output
-// beyond the state's offset, and adds what it finds. The parsing and the token
-// sums stay in each adapter; only what every adapter uses unchanged is here.
-
 import (
 	"io"
 	"os"
 	"strings"
 )
 
-// Counted: how far the steps of one turn are in its conversation's total: the
-// turn it counts, how far into its output it has read (whole lines), how many
-// steps that was, and whether the turn is closed (settled).
 type Counted struct {
-	Key    string `json:"key"`    // the turn: its output file and start
-	Offset int64  `json:"offset"` // bytes of the output already read (whole lines)
-	Steps  int    `json:"steps"`  // steps already added to the total
+	Key    string `json:"key"`
+	Offset int64  `json:"offset"`
+	Steps  int    `json:"steps"`
 	Done   bool   `json:"done,omitempty"`
 }
 
@@ -36,9 +27,7 @@ func WholeLines(chunk string) string {
 	return ""
 }
 
-// ReadTail: a turn's output file from an offset (bounded), with the size the
-// file had; a file shorter than the offset says the turn was restarted, and is
-// read from its start.
+// A file shorter than the offset means the turn was restarted: it is read from its start.
 func ReadTail(path string, offset int64) (string, int64, bool) {
 	f, err := os.Open(path)
 	if err != nil {

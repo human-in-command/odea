@@ -1,14 +1,7 @@
 package codex
 
-// The Codex daemon simulator: a fake daemon which answers like the recorded
-// 0.167.2 daemon (testdata/: the real error of the probe, the scenario recorded
-// on a real daemon with a local fake model, the real hook inputs; hook-perm.json
-// follows the hooks documentation, for lack of a command subject to approval on
-// the bench). It stands behind `Daemon.compose`, on an in-memory connection in
-// place of the daemon's Unix socket. No network, no binary.
-//
-// heldTimers stands behind `Daemon.timer`: the waits of the reconnection loop
-// elapse only when the test says so.
+// Stands behind Daemon.compose and Daemon.timer: an in-memory connection in place of the Unix socket.
+// The waits elapse only when the test says so.
 
 import (
 	"bufio"
@@ -24,7 +17,7 @@ import (
 	"time"
 )
 
-// realProbe: the error the real daemon returns to an unknown method.
+// The error the real daemon returns to an unknown method (recorded, 0.167.2).
 func realProbe(t *testing.T) *RPCError {
 	t.Helper()
 	b, err := os.ReadFile("testdata/sonde-0.167.2.json")
@@ -50,9 +43,6 @@ func shortFolder(t *testing.T) string {
 	return d
 }
 
-// fakeDaemon: what `Daemon.compose` returns to reach the fake daemon — the
-// WebSocket handshake, then initialize and the probe (the real error, which lists
-// the methods): a client that connects there is joined and complete.
 func fakeDaemon(t *testing.T) func() (net.Conn, error) {
 	t.Helper()
 	probe := realProbe(t)
@@ -63,8 +53,6 @@ func fakeDaemon(t *testing.T) func() (net.Conn, error) {
 	}
 }
 
-// answer: what the fake daemon says to `method`; neither result nor error:
-// nothing. `asked` counts the requests received.
 type answer struct {
 	method string
 	result json.RawMessage
@@ -72,7 +60,6 @@ type answer struct {
 	asked  *atomic.Int32
 }
 
-// serveDaemon: one connection of the fake daemon, until the client closes it.
 func serveDaemon(c net.Conn, probe *RPCError, answers ...answer) {
 	defer c.Close()
 	r := bufio.NewReader(c)
@@ -90,7 +77,7 @@ func serveDaemon(c net.Conn, probe *RPCError, answers ...answer) {
 		}
 		var m Message
 		if json.Unmarshal(raw, &m) != nil || m.ID == nil {
-			continue // a notification gets no answer
+			continue
 		}
 		reply := Message{ID: m.ID, Result: json.RawMessage(`{}`)}
 		if m.Method == probeMethod {
@@ -133,17 +120,14 @@ func serverFrame(c net.Conn, text []byte) error {
 	return err
 }
 
-// heldTimer: a wait the loop asked for. `elapse` ends it; the loop may give it
-// up first (a wake, a stop).
 type heldTimer struct {
 	wait    time.Duration
-	fire    chan time.Time // closed by elapse
-	stopped chan struct{}  // closed when the loop gives this timer up
+	fire    chan time.Time
+	stopped chan struct{}
 }
 
 func (tm heldTimer) elapse() { close(tm.fire) }
 
-// givenUp: did the loop leave this wait before it elapsed?
 func (tm heldTimer) givenUp() bool {
 	select {
 	case <-tm.stopped:
@@ -153,8 +137,6 @@ func (tm heldTimer) givenUp() bool {
 	}
 }
 
-// heldTimers: `Daemon.timer` for tests. The waits are read in the order the
-// loop asks them (`next`); none elapses by itself.
 type heldTimers struct{ armed chan heldTimer }
 
 func newHeldTimers() *heldTimers {
@@ -167,7 +149,6 @@ func (h *heldTimers) timer(wait time.Duration) (<-chan time.Time, func()) {
 	return tm.fire, func() { close(tm.stopped) }
 }
 
-// next: the wait the loop is in now.
 func (h *heldTimers) next(t *testing.T) heldTimer {
 	t.Helper()
 	select {
@@ -179,8 +160,6 @@ func (h *heldTimers) next(t *testing.T) heldTimer {
 	}
 }
 
-// onJoined: a channel closed the next time the client is joined (its
-// initialization is done); a test waits on it.
 func onJoined(d *Daemon) <-chan struct{} {
 	joined := make(chan struct{})
 	var once sync.Once
@@ -188,7 +167,6 @@ func onJoined(d *Daemon) <-chan struct{} {
 	return joined
 }
 
-// await: the event came, within the safety net.
 func await(t *testing.T, event <-chan struct{}) {
 	t.Helper()
 	select {

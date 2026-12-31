@@ -1,14 +1,6 @@
-// ZCode's model catalog — the `builtinModelIds` of the ENTITLED providers of the
-// runtime's built-in file (the presence of their key in the vault, never the value),
-// in the form "providerId/modelId" that session/create accepts. 100 % local read,
-// refreshed on each ZCode update; the tool's section in the machine configuration
-// can replace everything ("modeles"). No static fallback: without a built-in or a
-// vault, the tool cannot spawn — the catalog is empty and Odea refuses any choice
-// (the tool default remains possible).
-//
-// Each entry carries its context WINDOW, read from the
-// `config.modelConfigRules.modelRules[]` rules of the same built-in file (see
-// rulesWindow).
+// The catalog lists the `builtinModelIds` of the ENTITLED providers (a key in the vault, never its value), as `providerId/modelId`.
+// No static fallback: without a built-in or a vault the catalog is empty and the tool cannot choose a model.
+// Each entry's window comes from `modelRules` of the same built-in.
 package zcode
 
 import (
@@ -41,15 +33,9 @@ func (z *ZCode) CatalogModels() []contract.CatalogModel {
 	return out
 }
 
-// rulesWindow: the window of the modelId according to the built-in rules
-// (`modelMatch`, `config.properties.contextWindow`). The rules are MERGED in file
-// order: the first ( `.*` -> 200000 or 1000000 ) is the generic default, a more
-// specific rule that sets contextWindow overwrites it, a matching rule that does not
-// set it leaves it alone. As in zcode.cjs (`new RegExp("^(?:" + e + ")$", "i")`),
-// `modelMatch` is evaluated against the WHOLE identifier and case-insensitively
-// (without anchoring, `(?:.*/)?glm-5(?:-[0-9]{6,8})?` of revision 48 overwrote
-// `GLM-5.4` with 200,000 instead of 1,000,000). An unreadable regex is skipped.
-// 0: nothing said.
+// Rules are MERGED in file order: a later rule that sets contextWindow overwrites the generic default. `modelMatch` is matched
+// against the WHOLE identifier, case-insensitively, as zcode.cjs does (unanchored, a revision 48 rule gave GLM-5.4 200,000 instead
+// of 1,000,000). An unreadable regex is skipped.
 func rulesWindow(rules []modelRule, modelId string) int {
 	window := 0
 	for _, r := range rules {
@@ -67,10 +53,6 @@ func rulesWindow(rules []modelRule, modelId string) int {
 	return window
 }
 
-// builtinCatalog: the FULL catalog of the built-in — the ids of the entitled
-// providers, by sorted provider then in file order, contract.MaxModels at most,
-// each with its window; the file is read only once. Built-in not found or silent
-// vault: nil.
 func builtinCatalog(builtinFile string, vault VaultPath) []contract.CatalogModel {
 	if builtinFile == "" {
 		return nil
@@ -119,9 +101,6 @@ func builtinCatalog(builtinFile string, vault VaultPath) []contract.CatalogModel
 	return out
 }
 
-// settingsModel: the model set in the CLI config (~/.zcode/cli/config.json,
-// "model" key) — the one the tool serves without a choice; "" if absent or
-// unreadable.
 func settingsModel() string {
 	raw, err := os.ReadFile(filepath.Join(configFolder(), "config.json"))
 	if err != nil {

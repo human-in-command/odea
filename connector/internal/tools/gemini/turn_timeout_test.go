@@ -16,7 +16,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// stubACPEngine: an acpEngine whose only live behavior is LastProgress.
 type stubACPEngine struct {
 	progress time.Time
 }
@@ -79,8 +78,6 @@ func TestIsACPTurnStalled(t *testing.T) {
 	}
 }
 
-// timeoutAgent: a trial agent on a fake clock with one in-ACP-turn conversation
-// whose turn started at turnSince and whose engine last progressed at progress.
 func timeoutAgent(t *testing.T, now, turnSince, progress time.Time) (*Agent, *conversation) {
 	t.Helper()
 	a := trialAgent(t)
@@ -104,7 +101,6 @@ func timeoutAgent(t *testing.T, now, turnSince, progress time.Time) (*Agent, *co
 func TestExpireStalledACPTurnZombieAndHealthy(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 
-	// Healthy long turn: ACP progress 5 minutes ago keeps it busy.
 	a, c := timeoutAgent(t, now, now.Add(-40*time.Minute), now.Add(-5*time.Minute))
 	if !a.busyForDelivery(c) {
 		t.Fatal("healthy long turn must stay busy")
@@ -113,7 +109,6 @@ func TestExpireStalledACPTurnZombieAndHealthy(t *testing.T) {
 		t.Fatal("healthy long turn must keep its in-flight turn state")
 	}
 
-	// Zombie turn: 35 minutes of silence on every signal.
 	az, cz := timeoutAgent(t, now, now.Add(-35*time.Minute), time.Time{})
 	if az.busyForDelivery(cz) {
 		t.Fatal("zombie turn must not stay busy")
@@ -128,7 +123,6 @@ func TestExpireStalledACPTurnZombieAndHealthy(t *testing.T) {
 		t.Fatal("zombie turn must mark its prompt as the stalled one")
 	}
 
-	// ReadActivity now reports idle, and a second pass changes nothing.
 	act, _, err := az.ReadActivity(&contract.LocalSession{Key: "zomb"})
 	if err != nil || act.State != contract.ActivityIdle {
 		t.Fatalf("expired turn activity = %+v err=%v, want idle", act, err)
@@ -141,7 +135,6 @@ func TestExpireStalledACPTurnZombieAndHealthy(t *testing.T) {
 func TestExpireStalledACPTurnRespectsTranscriptAndOverride(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 
-	// A transcript that advanced 5 minutes ago is progress: the turn survives.
 	a, c := timeoutAgent(t, now, now.Add(-40*time.Minute), time.Time{})
 	c.acpStepBefore = 2
 	path := a.transcriptPath(c.Conversation)
@@ -163,7 +156,6 @@ func TestExpireStalledACPTurnRespectsTranscriptAndOverride(t *testing.T) {
 		t.Fatal("turn with recent transcript advance must not be expired")
 	}
 
-	// An explicit shorter override expires the same 20-minute-old silence.
 	ao, co := timeoutAgent(t, now, now.Add(-20*time.Minute), time.Time{})
 	ao.acpTurnIdleTimeout = 15 * time.Minute
 	if ao.busyForDelivery(co) {
@@ -173,7 +165,6 @@ func TestExpireStalledACPTurnRespectsTranscriptAndOverride(t *testing.T) {
 		t.Fatal("overridden expiry must clear inACPTurn")
 	}
 
-	// A first turn not finished yet (awaitsFirst) is never expired.
 	af, cf := timeoutAgent(t, now, now.Add(-40*time.Minute), time.Time{})
 	cf.awaitsFirst = true
 	if !af.busyForDelivery(cf) {
@@ -184,8 +175,6 @@ func TestExpireStalledACPTurnRespectsTranscriptAndOverride(t *testing.T) {
 	}
 }
 
-// goneACPEngine: an acpEngine whose Prompt fails the way a withdrawn model
-// does — synchronously (promptErr) or on the response channel (respErr).
 type goneACPEngine struct {
 	promptErr error
 	respErr   error
@@ -214,10 +203,6 @@ func (s *goneACPEngine) Alive() bool                                            
 func (s *goneACPEngine) Detached() bool                                            { return false }
 func (s *goneACPEngine) Close()                                                    {}
 
-// TestACPTurnWithdrawnModelGivesUp: the real 404 sentence through the ACP
-// resume path — the prompt send failing, and the failure arriving later in
-// the background. Both give up at once and drop the batch (one attempt, no
-// second one).
 func TestACPTurnWithdrawnModelGivesUp(t *testing.T) {
 	gone := "Not Found: The requested model demo/some-1.1:free does not exist (HTTP 404)"
 	batch := []entry{{id: "m1", text: "ping"}}
@@ -243,7 +228,6 @@ func TestACPTurnWithdrawnModelGivesUp(t *testing.T) {
 		}
 	}
 
-	// the prompt send itself fails with the withdrawn-model sentence
 	_, c, ld, events := setup(&goneACPEngine{promptErr: errors.New(gone)})
 	if r := ld.acpTurn(c, "bin", c.Folder, "", "ping", []string{"m1"}, batch); r != turnAbandon {
 		t.Fatalf("prompt-send failure on a withdrawn model: res = %d, want turnAbandon (batch dropped)", r)
@@ -252,7 +236,6 @@ func TestACPTurnWithdrawnModelGivesUp(t *testing.T) {
 		t.Fatalf("events = %+v, want one gave-up non-first event for kgone", ev)
 	}
 
-	// the failure arrives in the background (resp.Err after the prompt went out)
 	a2, c2, ld2, events2 := setup(&goneACPEngine{respErr: errors.New(gone)})
 	if r := ld2.acpTurn(c2, "bin", c2.Folder, "", "ping", []string{"m1"}, batch); r != turnInFlight {
 		t.Fatalf("background failure setup: res = %d, want turnInFlight", r)

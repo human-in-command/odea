@@ -1,23 +1,7 @@
 package codex
 
-// The model catalog, the current model and the spawn's reasoning effort:
-//
-//   - The catalog (`contract.ModelCatalog`): the daemon's `model/list` — the
-//     models the tool accepts at spawn, with the default it announces — read
-//     when the daemon is joined; otherwise the tool's own cache
-//     (`<home>/models_cache.json`, the entries it marks `visibility ==
-//     "list"`). The tool's section in the machine configuration can replace
-//     everything ("modeles"). The read is kept six hours; a failure is not
-//     retried before five minutes and keeps the last list read.
-//   - The current model (`contract.ReadsModel`): the daemon's `thread/read`
-//     (`model`), with the model asked at spawn (the launch record, launch.go)
-//     when the daemon cannot answer.
-//   - The effort: the reasoning level asked at spawn is set on the thread
-//     (`reasoningEffort` at thread/start: the thread's default, served by
-//     every turn) and repeated at the first turn (`effort` at turn/start) and
-//     on the queued turns that follow (`effort` at thread/queue/add,
-//     daemon.go), so it serves each turn, not the first alone. The model and
-//     the effort asked at spawn ride in the launch record (spawnModelEffort).
+// The catalog is the daemon's model/list when joined, else the tool's own cache; the machine configuration can replace it.
+// A read is kept six hours; a failure is not retried for five minutes. The spawn's model and effort are repeated on every turn.
 
 import (
 	"encoding/json"
@@ -33,22 +17,16 @@ import (
 
 const ModelListMethod = "model/list"
 
-// Rates of the catalog cache (the other adapters'; the daemon list and the
-// local cache both change slowly).
+// Rates of the catalog cache, as for the other adapters: the daemon list and the local cache both change slowly.
 const (
 	modelsFreshness = 6 * time.Hour
 	modelsRetry     = 5 * time.Minute
 )
 
-// modelRe: a model identifier as the tool writes it and as Odea accepts it
-// (the server's `RE_MODELE`); the slugs of the local cache (`gpt-6-luna`,
-// `gpt-5.6-luna`…) match it.
+// A model identifier as Odea accepts it (the server's `RE_MODELE`); the slugs of the local cache match it.
 var modelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+\[\]-]{0,99}$`)
 
-// modelEntry: one model of the daemon's `model/list` or of the local cache.
-// The two sources spell the same facts differently across daemon versions, so
-// every spelling the tool is known to write is read; unknown fields are
-// ignored.
+// The two sources spell the same facts differently across daemon versions: every known spelling is read; unknown fields are ignored.
 type modelEntry struct {
 	Slug               string `json:"slug"`
 	ID                 string `json:"id"`
@@ -67,10 +45,7 @@ type modelEntry struct {
 	MaxContextSnake    *int64 `json:"max_context_window"`
 }
 
-// catalog: the entry as a catalog model; ok is false for an unusable
-// identifier, and for an entry the tool does not list (`visibility` said, and
-// not "list" — the daemon's list and the local cache both carry hidden
-// entries).
+// ok is false for an unusable identifier, and for an entry whose visibility is not `list`: the daemon's list and the local cache both carry hidden entries.
 func (e modelEntry) catalog() (contract.CatalogModel, bool) {
 	id := strings.TrimSpace(firstStr(e.Slug, e.ID, e.Model, e.Name))
 	if !modelRe.MatchString(id) {
@@ -109,9 +84,6 @@ func firstStr(ss ...string) string {
 	return ""
 }
 
-// modelListEntries (pure): the entries of a `model/list` answer (or of the
-// local cache): under `data` or `models`, a bare array stands too; a bare
-// string entry is an identifier alone.
 func modelListEntries(raw json.RawMessage) []modelEntry {
 	var env struct {
 		Data   []json.RawMessage `json:"data"`
@@ -143,9 +115,7 @@ func modelListEntries(raw json.RawMessage) []modelEntry {
 	return out
 }
 
-// catalogFromEntries (pure): the catalog of the entries, in source order,
-// without duplicates, contract.MaxModels at most; the default is the one the
-// source announces, otherwise the first listed (the tool's own order).
+// The default is the one the source announces, else the first listed.
 func catalogFromEntries(entries []modelEntry) []contract.CatalogModel {
 	var out []contract.CatalogModel
 	seen := map[string]bool{}
@@ -173,13 +143,10 @@ func catalogFromEntries(entries []modelEntry) []contract.CatalogModel {
 	return out
 }
 
-// cacheModels (pure): the tool's local model cache (`models_cache.json`).
 func cacheModels(data []byte) []contract.CatalogModel {
 	return catalogFromEntries(modelListEntries(data))
 }
 
-// daemonModelsPage (pure): one `model/list` answer: its raw entries and the
-// cursor of the next page ("" when there is none).
 func daemonModelsPage(raw json.RawMessage) ([]modelEntry, string) {
 	var env struct {
 		NextCursor string `json:"nextCursor"`
@@ -188,8 +155,7 @@ func daemonModelsPage(raw json.RawMessage) ([]modelEntry, string) {
 	return modelListEntries(raw), env.NextCursor
 }
 
-// The machine configuration first, then the daemon's list (cached), the local
-// cache, nothing last.
+// Order: the machine configuration first, then the daemon's list (cached), the local cache, nothing last.
 func (c *Codex) CatalogModels() []contract.CatalogModel {
 	if l := contract.ConfModels(c.conf); l != nil {
 		return l
@@ -208,8 +174,7 @@ func (c *Codex) CatalogModels() []contract.CatalogModel {
 	return append([]contract.CatalogModel(nil), c.modelsRead...)
 }
 
-// The list is read again at the next declaration (the connection came back: a list read while it was cut is only
-// the fallback).
+// Read again at the next declaration: a list read while the connection was cut is only the fallback.
 func (c *Codex) RefreshModels() {
 	c.mmu.Lock()
 	defer c.mmu.Unlock()
@@ -239,8 +204,6 @@ func (c *Codex) readCatalog() ([]contract.CatalogModel, error) {
 	return nil, fmt.Errorf("no readable model in %s", filepath.Join(c.home, "models_cache.json"))
 }
 
-// readDaemonModels: `model/list` on the joined daemon, page after page when
-// the daemon paginates (`nextCursor`), contract.MaxModels at most.
 func (c *Codex) readDaemonModels() ([]contract.CatalogModel, error) {
 	d := c.daemonIfStarted()
 	if d == nil {
@@ -269,9 +232,6 @@ func (c *Codex) readDaemonModels() ([]contract.CatalogModel, error) {
 	return catalogFromEntries(entries), nil
 }
 
-// The model the thread serves, read from the
-// daemon (`thread/read`); without a joined daemon, the model asked at spawn
-// (the launch record); "": not known.
 func (c *Codex) ReadModel(s *contract.LocalSession) (string, error) {
 	if s == nil {
 		return "", nil
@@ -293,10 +253,7 @@ func (c *Codex) ReadModel(s *contract.LocalSession) (string, error) {
 
 func (*Codex) ReadModelCondition(*contract.LocalSession) string { return "" }
 
-// spawnModelEffort: the model and the reasoning effort asked at the spawn of
-// `thread` (its launch record, launch.go); empty for a thread this connector
-// did not spawn, or that asked for neither. Used to repeat them on each
-// following turn (daemon.go, Deposit).
+// Empty for a thread this connector did not spawn, or that asked for neither. Repeated on each following turn (daemon.go, Deposit).
 func (c *Codex) spawnModelEffort(thread string) (model, effort string) {
 	if r, ok := readLaunchRecord(c.mailboxes, thread); ok {
 		return strings.TrimSpace(r.Model), strings.TrimSpace(r.Effort)

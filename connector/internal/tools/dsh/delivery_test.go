@@ -8,11 +8,8 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// The hole read on #951: RunBatch launched with a freshly built turnEnv, not
-// with the guardEnv planTurn had just checked — from the second turn on, a
-// deepseek-official account got the local address back, key sent there.
-// The launch must run with the checked environment, for every account.
-// Second turn (the dsh session id is known), both accounts.
+// The launch must run with the environment the guards checked, for every account: #951
+// let a second turn get the local address back, with the key sent there.
 func TestRunBatchSecondTurnRunsTheCheckedEnv(t *testing.T) {
 	t.Parallel()
 	id := "session-11111111-2222-4333-8444-555555555555"
@@ -42,12 +39,10 @@ func TestRunBatchSecondTurnRunsTheCheckedEnv(t *testing.T) {
 		return gotArgv, gotEnv
 	}
 
-	// the second turn resumes the session (--session-id) for both accounts
 	argv, env := run(t, "local")
 	if !strings.Contains(strings.Join(argv, " "), "--session-id "+id) {
 		t.Fatalf("local: the second turn must resume with --session-id %s: %v", id, argv)
 	}
-	// local keeps the local address in the environment that RUNS
 	if envValue(env, "DEEPSEEK_BASE_URL") != "http://local-endpoint/v1" {
 		t.Fatalf("local: the checked env (local address kept) is what must run: %v", env)
 	}
@@ -56,8 +51,8 @@ func TestRunBatchSecondTurnRunsTheCheckedEnv(t *testing.T) {
 	if !strings.Contains(strings.Join(argv, " "), "--session-id "+id) {
 		t.Fatalf("deepseek-official: the second turn must resume with --session-id %s: %v", id, argv)
 	}
-	// deepseek-official: the local address is stripped from the env that RUNS
-	// (its key goes to the DeepSeek API, never to the local endpoint)
+	// The local address is stripped for deepseek-official: its key goes to the DeepSeek API,
+	// never to the local endpoint.
 	if envValue(env, "DEEPSEEK_BASE_URL") != "" {
 		t.Fatalf("deepseek-official: DEEPSEEK_BASE_URL must not reach the launched process: %v", env)
 	}

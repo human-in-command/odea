@@ -1,9 +1,5 @@
 package pi
 
-// The pi hooks of the shared base (tools/turnspine) — what differs per tool:
-// a new conversation, the facts read from Pi's output, resumable or not,
-// preparing a turn. The core reads them from its own fields.
-
 import (
 	"os"
 	"strconv"
@@ -22,11 +18,10 @@ var (
 	_ contract.Delivery                   = (*turnspine.Queue[*conversation])(nil)
 )
 
-// SpineFirstPending: the session file carries no model yet.
+// The session file carries no model until Pi writes one.
 func (c *conversation) SpineFirstPending() bool { return c == nil || c.TurnModel == "" }
 
-// newConv: a fresh pi conversation for a spawn job (the job is also the Pi
-// `--session-id`).
+// The job is also the Pi `--session-id`.
 func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking string) *conversation {
 	c := &conversation{
 		Record:   turnspine.NewRecord(job, job, root, strings.TrimSpace(l.Repository), l.Role, model),
@@ -41,17 +36,12 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
 	c.SetSpineAccess(l.Access())
 	if l.BriefMsg > 0 {
-		// The launch prompt carries the brief in full: marked delivered before
-		// DeclareLaunch opens delivery, so the stream can never hand it to the
-		// turn a second time (a steer would repeat it).
+		// Marked delivered before DeclareLaunch opens delivery: a steer would otherwise repeat it.
 		c.SetSpineAcks([]string{strconv.FormatInt(l.BriefMsg, 10)})
 	}
 	return c
 }
 
-// collectFacts: parses the turn's event stream, then reads the session file
-// for the durable totals / context / model (never estimated), and reports
-// what was read — the verdict is the base's Classify.
 func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Facts {
 	r := ParseEvents(output)
 	if r.Session == "" {
@@ -79,16 +69,11 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 	}
 }
 
-// resumable: the session id is ours — once Pi wrote the session file, the
-// next message resumes it (a 429 first turn included: the brief is in the
-// session file).
+// Once Pi wrote the session file, the next message resumes it, even after a 429 first turn.
 func (a *Agent) resumable(c *conversation) bool {
 	return sessionFileFor(a.sessionsDir, c.Key) != ""
 }
 
-// prepareTurn: the pi pre-flight of a batch turn — the shared checks, then
-// one `pi --mode json --session-id <job>` process per batch, in the repo, with
-// the session identity in its environment.
 func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
 	empty := turnspine.TurnPrep[*conversation]{}
 	c, folder, bin, name, ok, outcome := turnspine.PreTurnChecked(&a.Core, key)
@@ -135,7 +120,6 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env, PromptFile: promptFile}, 0, true
 }
 
-// renderFirstTurn: folds the first turn in — the shared base, under the pi name.
 func (a *Agent) renderFirstTurn(c *conversation, output string, errTurn error, errs string, startedAt time.Time) {
 	turnspine.RenderFirstTurn(&a.Core, c, output, errTurn, errs, startedAt)
 }

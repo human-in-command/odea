@@ -1,12 +1,7 @@
 package vibe
 
-// Turn state, activity, token accounting, and context fill level of a Mistral
-// Vibe conversation.
-//
-// Each headless Vibe invocation counts its own usage (`export.json` /
-// `meta.json`), so summing across turns yields cumulative token usage while
-// `stats.context_tokens` (the prompt + completion tokens of the last LLM call)
-// gives the true fill level for Odea's automatic handoff gauge.
+// Each headless Vibe invocation counts its own usage, so summing across turns gives the cumulative tokens.
+// `stats.context_tokens` (the last LLM call) is the true fill level for the handoff gauge.
 
 import (
 	"time"
@@ -14,7 +9,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// tokens: persisted token total and latest context fill level of a conversation.
 type tokens struct {
 	Input     int64  `json:"input"`
 	Output    int64  `json:"output"`
@@ -25,8 +19,6 @@ type tokens struct {
 	ContextAt string `json:"context_at,omitempty"`
 }
 
-// addResult (pure): folds a finished turn's usage into the running total and
-// updates the context fill level when known.
 func addResult(t *tokens, r Result, at string) *tokens {
 	if r.Steps == 0 && r.Usage.Input == 0 && r.Usage.Output == 0 && r.Context <= 0 {
 		return t
@@ -45,7 +37,6 @@ func addResult(t *tokens, r Result, at string) *tokens {
 	return t
 }
 
-// noteResult: records the Vibe session ID, model, and usage of a finished turn.
 func (a *Agent) noteResult(c *conversation, r Result) {
 	if r.Session != "" {
 		a.attach(c, r.Session, "turn output")
@@ -66,7 +57,6 @@ func (a *Agent) noteResult(c *conversation, r Result) {
 
 func nowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }
 
-// saidReply: what the log says of a turn's reply.
 func (a *Agent) saidReply(c *conversation, text string) string {
 	a.mu.Lock()
 	since := c.TurnSince
@@ -74,7 +64,6 @@ func (a *Agent) saidReply(c *conversation, text string) string {
 	return contract.JournalReply(text, since, time.Now())
 }
 
-// ReadTurnState: contract.ReadsTurnState.
 func (a *Agent) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	a.mu.Lock()
 	c := a.convs[s.Key]
@@ -92,8 +81,7 @@ func (a *Agent) ReadTurnStateCondition(s *contract.LocalSession) string {
 	return a.followedCondition(s)
 }
 
-// ReadActivity: contract.ReadsActivity — working during a turn, idle between
-// turns; `--auto-approve` answers tool approvals without blocking.
+// Working during a turn, idle between turns. `--auto-approve` answers tool approvals without blocking.
 func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -109,7 +97,6 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 
 func (a *Agent) ReadActivityCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadTokens: contract.ReadsTokens.
 func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -129,7 +116,6 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 
 func (a *Agent) ReadTokensCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadContext: contract.ReadsContext — true fill level from the last LLM call.
 func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error) {
 	a.mu.Lock()
 	c := a.convs[s.Key]
@@ -148,7 +134,6 @@ func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 
 func (a *Agent) ReadContextCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadModel: contract.ReadsModel.
 func (a *Agent) ReadModel(s *contract.LocalSession) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

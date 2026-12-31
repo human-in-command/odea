@@ -1,9 +1,6 @@
 package vibe
 
-// The Mistral Vibe adapter: spawn, delivery, session resume, context reading,
-// rate-limit reporting, and termination. Each turn carries the session's Odea
-// identity (`ODEA_SESSION_ID`, `ODEA_SESSION_CODE`) so `odea` commands work
-// from the very first turn.
+// Each turn carries the session's Odea identity (ODEA_SESSION_ID, ODEA_SESSION_CODE), so `odea` commands work from the first turn.
 
 import (
 	"encoding/json"
@@ -24,9 +21,7 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// conversation: a Vibe conversation spawned by the connector (persisted).
-// Key is the provisional spawn job; Conversation holds the latest Vibe session
-// UUID to pass to `--resume`.
+// Keyed by the provisional spawn job. Conversation is the latest Vibe session UUID, passed to `--resume`.
 type conversation struct {
 	Key          string `json:"key"`
 	Job          string `json:"job"`
@@ -49,23 +44,21 @@ type conversation struct {
 	awaitsFirst   bool
 	Persisted     *persistedTurn `json:"persisted_turn,omitempty"`
 	ToAcknowledge []string       `json:"to_acknowledge,omitempty"`
-	Scopes        []string       `json:"scopes,omitempty"` // of finished turns, maybe not empty yet
+	Scopes        []string       `json:"scopes,omitempty"`
 	Managed       *managedKey    `json:"managed_key,omitempty"`
 }
 
-// Agent: the Mistral Vibe adapter.
 type Agent struct {
-	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
+	mcpconf.GlobalAllowlist
 
 	contract.TurnReporter
 
 	keys         turnspine.CredentialDesk
 	onScopedPlan func(contract.OutOfCreditEvent)
 
-	machine contract.Machine
-	conf    *config.ToolConfig
-	goos    string
-	// Replaceable by tests.
+	machine      contract.Machine
+	conf         *config.ToolConfig
+	goos         string
 	candidates   func() []string
 	gitRoot      func(string) string
 	workRoot     func(string) string
@@ -100,7 +93,6 @@ type Agent struct {
 	Journal func(string)
 }
 
-// New: creates the Mistral Vibe adapter.
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
 	if conf == nil {
 		conf = &config.ToolConfig{}
@@ -140,8 +132,6 @@ func (*Agent) Name() string      { return Tool }
 func (*Agent) ShortName() string { return Tool }
 func (*Agent) Label() string     { return "Mistral Vibe" }
 
-// TestedRange declares the inclusive SemVer range of Mistral Vibe CLI versions
-// tested with this adapter.
 func (*Agent) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "2.22.0", Max: "3.99.99"}
 }
@@ -158,21 +148,18 @@ func (a *Agent) vibeHome() string {
 	return filepath.Join(a.home, ".vibe")
 }
 
-// WireTrust: contract.TrustByConnector.
 func (a *Agent) WireTrust(judge func(folder string) bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.trust = judge
 }
 
-// WireApproval: contract.RepositoryApproval.
 func (a *Agent) WireApproval(checked func(repo string) bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.checked = checked
 }
 
-// ApprovalJudge: contract.ApprovalJudge.
 func (a *Agent) ApprovalJudge() func(string) bool {
 	return func(path string) bool { return a.approved(path) == nil }
 }
@@ -188,10 +175,8 @@ func (a *Agent) approved(repo string) error {
 	return machine.CheckProject(machine.Project{Root: repo}, checked)
 }
 
-// AddFields: contract.DeclarationFields.
 func (a *Agent) AddFields(contract.Signal) contract.ToolFields { return contract.ToolFields{} }
 
-// WireDeclaration: contract.DeclaredByConnector.
 func (a *Agent) WireDeclaration(f func(sig contract.Signal) (contract.Declared, error)) {
 	a.mu.Lock()
 	a.declare = f
@@ -226,7 +211,6 @@ func (a *Agent) cliVersionAndCaps(bin string) (string, cliCaps) {
 	})
 }
 
-// DetectInstallation: contract.Tool.
 func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	b := a.binary("")
 	if b == "" {
@@ -240,7 +224,6 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	return inst, nil
 }
 
-// LocalSession: contract.Tool.
 func (a *Agent) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	key := strings.TrimSpace(ref.SessionKey)
 	if !KeyRe.MatchString(key) {
@@ -273,7 +256,6 @@ func (*Agent) Listening() bool   { return true }
 func (*Agent) AckOnInput() bool  { return true }
 func (*Agent) ReplyFooter() bool { return true }
 
-// AllMeans: contract.AllMeans.
 func (*Agent) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{
 		"odea/host.session.spawn": {Via: "vibe --prompt --output streaming --auto-approve --trust --workdir <repo> " +
@@ -293,7 +275,6 @@ func (*Agent) AllMeans() map[string]contract.Means {
 	}
 }
 
-// WhyNot: contract.WhyNot.
 func (*Agent) WhyNot() map[string]string {
 	return map[string]string{
 		"odea/session.compact.trigger": "no on-demand compaction in headless vibe",
@@ -332,8 +313,6 @@ func (a *Agent) journal(format string, x ...any) {
 		a.Journal("vibe : " + fmt.Sprintf(format, x...))
 	}
 }
-
-// -- persisted state ---------------------------------------------------------------------
 
 func (a *Agent) load() {
 	b, err := os.ReadFile(a.fileState)

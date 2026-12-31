@@ -1,11 +1,6 @@
-// The adapter: spawn, delivery and end of a conversation (see the package
-// documentation). Each turn starts with the session's Odea identity
-// (ODEA_SESSION_ID, ODEA_SESSION_CODE): `odea` works from the first turn.
+// Each turn starts with the session's Odea identity (ODEA_SESSION_ID,
+// ODEA_SESSION_CODE): `odea` works from the first turn.
 package opencode
-
-// The shared agent core (turnspine.Core, embedded below) and the conversation's
-// embedded turnspine.Record carry what the turn-based adapters share; this
-// file keeps the tool's own names over the shared base.
 
 import (
 	"fmt"
@@ -26,38 +21,31 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// conversation: a conversation spawned by the connector (persisted). Key is
-// the spawn job; Conversation is OpenCode's own session (`ses_…`), read from a
-// turn's output. The shared state is the embedded turnspine.Record (same JSON
-// tags as every tool, so a state file written by an older connector is read and
-// continued); opencode adds its own fields.
+// Conversation is read from a turn's output, not the key. Same JSON tags as the
+// shared Record: a state file of an older connector is read and continued.
 type conversation struct {
 	turnspine.Record
-	Conversation string   `json:"conversation,omitempty"` // OpenCode's session (`ses_…`)
-	Variant      string   `json:"variant,omitempty"`      // the reasoning level of the spawn
+	Conversation string   `json:"conversation,omitempty"`
+	Variant      string   `json:"variant,omitempty"`
 	Tokens       *tokens  `json:"tokens,omitempty"`
-	Counted      *counted `json:"counted,omitempty"` // the steps of the current turn already in Tokens
-	// coldStartMargin: extra startup grace when launching against a cold
-	// endpoint (warm == false); zero when already warm or not applicable.
-	coldStartMargin time.Duration   // runtime, not serialized
-	settling        string          // runtime: the key of the turn being folded in (see stepcount.go)
-	settlingSteered turnspine.Hands // runtime: the hands that turn had sent and not seen
-	settlingErrs    string          // runtime: that turn's error file (its server files sit beside it)
+	Counted      *counted `json:"counted,omitempty"`
+	// Extra startup grace when the endpoint is cold (not warm).
+	coldStartMargin time.Duration
+	settling        string
+	settlingSteered turnspine.Hands
+	settlingErrs    string
 }
 
-// Agent: the OpenCode adapter — the embedded turnspine.Core is the shared agent
-// core; opencode adds its own (welcome sheet, version cache, model catalog).
 type Agent struct {
 	turnspine.Core[*conversation]
 
-	sheet func(sid int64, short bool) (string, error) // the short welcome sheet (prompt.go)
+	sheet func(sid int64, short bool) (string, error)
 
 	updates updater
 
 	vmu     sync.Mutex
 	version versionCache
 
-	// The model catalog (models.go): its reader (replaceable by tests) and its cache.
 	readModels          func(bin, provider string) (string, error)
 	readModelsWithEnv   func(bin, provider string, env []string) (string, error)
 	resolveSecret       func(provider, accountKey string) (contract.AccountSecret, error)
@@ -71,25 +59,21 @@ type Agent struct {
 	modelsTriedAt       time.Time
 	modelsProvider      string
 
-	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
+	mcpconf.GlobalAllowlist
 
-	// Test hooks for deterministic cold-start / transient retry timing.
 	sleep func(time.Duration)
 	now   func() time.Time
 
 	// Turns behind a server (serverturn.go, steering.go).
-	serve   bool // wrap the turns in the helper (set by New; tests build bare agents)
-	smu     sync.Mutex
-	books   map[string]*turnspine.HandBook // the hands of the turns in flight, by turn key
-	polling map[string]bool
-	// attaching: conversations watched until the session of their running turn attaches.
+	serve     bool // wrap the turns in the helper (set by New; tests build bare agents)
+	smu       sync.Mutex
+	books     map[string]*turnspine.HandBook
+	polling   map[string]bool
 	attaching map[string]bool
-	ended     map[string]bool      // turn keys whose book is gone
-	reads     map[string]*stepRead // the step-driven readings of the turn of each conversation
+	ended     map[string]bool
+	reads     map[string]*stepRead
 }
 
-// New: the OpenCode adapter. `conf`: its section of the machine configuration
-// (nil: defaults).
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
 	a := &Agent{
 		Core:              turnspine.NewCore[*conversation](Tool, m, conf, journal),
@@ -118,7 +102,6 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Age
 	return a
 }
 
-// wire: the opencode hooks of the shared base (the only parts that differ).
 func (a *Agent) wire() {
 	a.NewConv = a.newConv
 	a.CollectFacts = a.collectFacts
@@ -134,60 +117,47 @@ func (*Agent) Name() string      { return Tool }
 func (*Agent) ShortName() string { return Tool }
 func (*Agent) Label() string     { return "OpenCode" }
 
-// SupportsParallelAccounts: contract.ParallelAccounts — OpenCode accepts
-// `--model <provider>/<model>` per turn and runs independent sessions across
-// multiple accounts in parallel without cross-account interference.
+// OpenCode takes `--model <provider>/<model>` on each turn and runs sessions of
+// several accounts in parallel without cross-account interference.
 func (*Agent) SupportsParallelAccounts() bool { return true }
 
-// TestedRange declares the inclusive SemVer range of OpenCode CLI versions
-// tested with this adapter.
 func (*Agent) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "1.0.0", Max: "1.99.99"}
 }
 
-// WireTrust: contract.TrustByConnector.
 func (a *Agent) WireTrust(judge func(folder string) bool) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	a.Trust = judge
 }
 
-// WireApproval: contract.RepositoryApproval.
 func (a *Agent) WireApproval(checked func(repo string) bool) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	a.Checked = checked
 }
 
-// ApprovalJudge: contract.ApprovalJudge — without a judge, no repository is
-// considered approved.
 func (a *Agent) ApprovalJudge() func(string) bool {
 	return func(path string) bool { return a.approved(path) == nil }
 }
 
-// approved: the repository has the human's trust, otherwise the refusal.
 func (a *Agent) approved(repo string) error {
 	return turnspine.Approved(&a.Core, repo)
 }
 
-// AddFields: contract.DeclarationFields — nothing more (no pid: the turn has
-// not started yet when the session declares itself).
+// No pid: the turn has not started when the session declares itself.
 func (a *Agent) AddFields(contract.Signal) contract.ToolFields { return contract.ToolFields{} }
 
-// WireDeclaration: contract.DeclaredByConnector.
 func (a *Agent) WireDeclaration(f func(sig contract.Signal) (contract.Declared, error)) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	a.Declare = f
 }
 
-// binary: the CLI, resolved each time (`binaire` configuration, otherwise the
-// known locations).
 func (a *Agent) binary(conf string) string {
 	return turnspine.Binary(&a.Core, conf)
 }
 
-// modernCLI: whether the CLI at bin is 2.x or later, from `--version` (cached).
 func (a *Agent) modernCLI(bin string) bool {
 	a.vmu.Lock()
 	v := a.version.read(bin, func() string { return versionOf(bin) })
@@ -195,8 +165,6 @@ func (a *Agent) modernCLI(bin string) bool {
 	return ModernCLI(v)
 }
 
-// DetectInstallation: the CLI and its version (`--version`); absent: nil,
-// without error.
 func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	b := a.binary("")
 	if b == "" {
@@ -212,12 +180,10 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	return inst, nil
 }
 
-// LocalSession: contract.Tool — the shared base, under the opencode name.
 func (a *Agent) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	return turnspine.LocalSession(&a.Core, ref)
 }
 
-// Version: that of the installation.
 func (a *Agent) Version(*contract.LocalSession) string {
 	if i, _ := a.DetectInstallation(); i != nil {
 		return i.Version
@@ -225,14 +191,11 @@ func (a *Agent) Version(*contract.LocalSession) string {
 	return ""
 }
 
-// Listening, AckOnInput, ReplyFooter: the connector resumes it itself (it is
-// listening); a message has only entered on the success of the turn that carries
-// it; each message carries the reply instruction.
+// A message is acknowledged only once the turn that carries it succeeds.
 func (*Agent) Listening() bool   { return true }
 func (*Agent) AckOnInput() bool  { return true }
 func (*Agent) ReplyFooter() bool { return true }
 
-// AllMeans: contract.AllMeans.
 func (*Agent) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{
 		"odea/host.session.spawn": {Via: "opencode run --format json --dir <repo> --auto, declared by the connector " +
@@ -252,7 +215,6 @@ func (*Agent) AllMeans() map[string]contract.Means {
 	}
 }
 
-// WhyNot: contract.WhyNot.
 func (*Agent) WhyNot() map[string]string {
 	return map[string]string{
 		"odea/session.compact.trigger": "no on-demand compaction in opencode run",
@@ -260,7 +222,6 @@ func (*Agent) WhyNot() map[string]string {
 	}
 }
 
-// LaunchCondition: contract.Launches.
 func (a *Agent) LaunchCondition(inst *contract.Installation) string {
 	if inst == nil || inst.Binary == "" {
 		return "opencode not found on this machine"
@@ -268,12 +229,10 @@ func (a *Agent) LaunchCondition(inst *contract.Installation) string {
 	return ""
 }
 
-// TerminateCondition: contract.Terminates.
 func (a *Agent) TerminateCondition(inst *contract.Installation) string {
 	return a.LaunchCondition(inst)
 }
 
-// DeliverCondition: contract.Delivers.
 func (a *Agent) DeliverCondition(s *contract.LocalSession) string {
 	if a.Queues.De(s) != nil {
 		return ""
@@ -281,14 +240,10 @@ func (a *Agent) DeliverCondition(s *contract.LocalSession) string {
 	return "no deliverer: conversation is handed over to the connector at spawn"
 }
 
-// journal: the service log, under the opencode name.
 func (a *Agent) journal(format string, x ...any) { a.SpineJournal(format, x...) }
-
-// -- persisted state (the shared base) ------------------------------------------------------
 
 func (a *Agent) persist() { a.Persist() }
 
-// Used by the model-catalog reads: the machine configuration and the turn env.
 func (a *Agent) confEnv() map[string]string { return turnspine.ConfEnv(&a.Core) }
 func (a *Agent) confArgs() []string         { return turnspine.ConfArgs(&a.Core) }
 
@@ -296,7 +251,6 @@ func (a *Agent) turnEnv(extra map[string]string, role string, sup ...[2]string) 
 	return turnspine.TurnEnv(&a.Core, extra, role, sup...)
 }
 
-// clock / wait: the test hooks behind the base's Sleep.
 func (a *Agent) clock() time.Time {
 	if a.now != nil {
 		return a.now()
@@ -315,17 +269,12 @@ func (a *Agent) wait(d time.Duration) {
 	time.Sleep(d)
 }
 
-// -- spawn -------------------------------------------------------------------------------
-
 func (a *Agent) OnScopedPlanExhausted(fn func(contract.OutOfCreditEvent)) {
 	a.Mu.Lock()
 	a.OnScopedPlan = fn
 	a.Mu.Unlock()
 }
 
-// Launch: contract.Launches — the opencode-only prelude (model normalization
-// and default, the prompt, the command validation, the job); the declare,
-// launch, follow, fold and termination run in the shared base (tools/turnspine).
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -446,12 +395,10 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	return &contract.LaunchedSession{Job: job, Name: l.Name, Via: "opencode run", SessionKey: job}, nil
 }
 
-// Terminate: contract.Terminates — the shared base, under the opencode name.
 func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	return turnspine.Terminate(&a.Core, target)
 }
 
-// attach: OpenCode's session of the conversation, persisted.
 func (a *Agent) attach(c *conversation, conv, source string) {
 	a.Mu.Lock()
 	already := c.Conversation == conv
@@ -470,9 +417,8 @@ func (a *Agent) attach(c *conversation, conv, source string) {
 	a.journal("spawn %s: OpenCode session %s attached (%s)", c.SpineJob(), conv, source)
 }
 
-// conversationOf: OpenCode's session to resume ("": not known yet) — the
-// attached one, otherwise the one the running first turn already wrote at the
-// head of its output.
+// The session to resume ("": not known yet) is the attached one, else the one
+// the running first turn wrote at the head of its output.
 func (a *Agent) conversationOf(c *conversation) string {
 	a.Mu.Lock()
 	conv := c.Conversation
@@ -493,8 +439,6 @@ func (a *Agent) conversationOf(c *conversation) string {
 	return ""
 }
 
-// readHead: the start of a file, at most max bytes, cut at the last complete
-// line. Missing file: "".
 func readHead(path string, max int) string {
 	f, err := os.Open(path)
 	if err != nil {

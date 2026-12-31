@@ -1,27 +1,7 @@
 package opencode
 
-// An OpenCode turn: `opencode run --format json --dir <repository> --auto
-// [--session <ses_…>] [--model <provider/model>] [--variant <level>] <prompt>`,
-// which writes one JSON event per line (measured on 1.19.6):
-//
-//	{"type":"step_start","sessionID":"ses_…","part":{…}}
-//	{"type":"text","sessionID":"ses_…","part":{"text":"…"}}
-//	{"type":"step_finish","sessionID":"ses_…","part":{"reason":"stop",
-//	  "tokens":{"total":…,"input":…,"output":…,"reasoning":…,"cache":{"read":…,"write":…}},"cost":0}}
-//	{"type":"error","sessionID":"ses_…","error":{"name":"APIError","data":{"message":"…","statusCode":429}}}
-//
-// One `step_*` pair per model call; a turn with tool calls has several. The
-// session identifier is on every event, the first one included: the connector
-// knows it as soon as the turn starts writing.
-//
-// `--auto` approves the permissions that are not explicitly denied: no screen
-// answers them in `run` mode (the same full bypass as Claude Code, ZCode and
-// cursor-agent). The binary is a native executable on every system (the npm
-// package ships `opencode.exe`): no shell interprets the prompt.
-//
-// The turn process itself (bounded capture, output files, process tree, closed
-// stdin) lives in the shared spine (tools/turnspine/process.go); this file keeps
-// the command line and the reading of the JSON events.
+// One JSON event per line (measured on 1.19.6): step_start and step_finish frame each model call (tokens in step_finish), then text or error. The session id is on every event.
+// `--auto` approves every permission not explicitly denied: `run` has no screen to answer them. The binary is native on every system, so no shell reads the prompt.
 
 import (
 	"encoding/json"
@@ -38,26 +18,20 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// Turn: what a turn asks of the CLI.
 type Turn struct {
 	Invite     string
 	Folder     string
-	Resumption string   // the session to resume (`ses_…`); "": a new one
-	Args       []string // those of the machine configuration (tools.opencode.args)
-	// Model: that of the spawn, on each turn (`--model provider/model`); empty:
-	// the CLI default.
-	Model string
-	// Variant: the reasoning level of the spawn (`--variant`); empty: the model's.
-	Variant string
-	// Modern: the CLI is 2.x or later (see ModernCLI), whose `run` takes neither
-	// `--dir` nor `--variant`: the folder is the process's working directory,
-	// which the connector already sets, and the reasoning level is left to the model.
+	Resumption string
+	Args       []string
+	Model      string
+	Variant    string
+	// Modern (2.x): `run` takes neither `--dir` nor `--variant`: the folder is the
+	// working directory, and the reasoning level is left to the model.
 	Modern  bool
 	PaidKey bool
 }
 
-// ModernCLI (pure): whether a version as `opencode --version` returns it is 2.x
-// or later. An unreadable version is the measured 1.x.
+// An unreadable version counts as 1.x.
 func ModernCLI(version string) bool {
 	n := 0
 	digits := false
@@ -74,16 +48,12 @@ func ModernCLI(version string) bool {
 	return digits && n >= 2
 }
 
-// placedOptions: set by the connector on each turn; found in the machine
-// configuration, they are not passed a second time.
+// Found in the machine configuration, these options are not passed a second time.
 var placedOptions = []string{"--format", "--dir", "--auto", "--session", "-s", "--model", "-m", "--variant",
 	"--continue", "-c", "--fork", "--attach", "--interactive", "-i"}
 
-// variantRe: a reasoning level as OpenCode takes it (`high`, `max`, `minimal`).
 var variantRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,19}$`)
 
-// argsWithoutPlaced: the configuration, without the options the connector sets
-// (and the value of those that take one).
 func argsWithoutPlaced(args []string) []string {
 	takesValue := map[string]bool{"--format": true, "--dir": true, "--session": true, "-s": true, "--model": true,
 		"-m": true, "--variant": true, "--attach": true}
@@ -102,7 +72,6 @@ func argsWithoutPlaced(args []string) []string {
 	return out
 }
 
-// turnArgs: the CLI arguments; the prompt comes last.
 func turnArgs(t Turn) []string {
 	if t.Modern {
 		a := []string{"run", "--format", "json", "--print-logs", "--log-level", "error", "--auto"}
@@ -129,7 +98,6 @@ func turnArgs(t Turn) []string {
 	return append(a, cleanPrompt(t.Invite))
 }
 
-// OpenCodeCommand (pure): the command line of a turn, or why it cannot go out.
 func OpenCodeCommand(goos, bin string, t Turn) ([]string, error) {
 	if t.Model != "" {
 		if err := ModelAllowedFor(t.Model, !t.PaidKey); err != nil {
@@ -149,7 +117,6 @@ func OpenCodeCommand(goos, bin string, t Turn) ([]string, error) {
 	return append([]string{bin}, turnArgs(t)...), nil
 }
 
-// stepTokens: the `tokens` of a step_finish event.
 type stepTokens struct {
 	Total     int64 `json:"total"`
 	Input     int64 `json:"input"`
@@ -161,7 +128,6 @@ type stepTokens struct {
 	} `json:"cache"`
 }
 
-// event: one line of `--format json`.
 type event struct {
 	Type      string `json:"type"`
 	SessionID string `json:"sessionID"`
@@ -181,29 +147,24 @@ type event struct {
 	} `json:"error"`
 }
 
-// Result: what a turn's output says.
 type Result struct {
-	Session string // the OpenCode session (`ses_…`), "" if none was read
-	Text    string // the text of the last step that emitted text
-	Steps   int    // finished steps (model calls)
-	// Usage: the tokens of the finished steps, summed; Context: the size of the
-	// context after the last step (its total), 0 if unknown.
-	Usage   turnUsage
-	Context int64
-	// ErrMessage, ErrStatus, RetryAfter: the error event, if any.
+	Session string
+	Text    string
+	Steps   int
+	// Usage sums the finished steps' tokens; Context is the last step's total (not summed), 0 if unknown.
+	Usage      turnUsage
+	Context    int64
 	ErrMessage string
 	ErrStatus  int
 	RetryAfter time.Duration
 }
 
-// turnUsage: tokens summed over the steps of a turn.
 type turnUsage struct {
 	Input, Output, CacheRead, CacheWrite, Requests int64
 	WithCacheWrite                                 bool
 }
 
-// ParseOutput (pure): the events of a turn's output, read line by line; lines
-// that are not events are ignored (a cut first line, a log).
+// Lines that are not events are ignored: a cut first line, a log.
 func ParseOutput(output string) Result {
 	var r Result
 	var text, stepText []string
@@ -268,8 +229,6 @@ func ParseOutput(output string) Result {
 	return r
 }
 
-// Err: the failure of the turn, nil if it rendered. A turn renders when it
-// finished at least one step without an error event.
 func (r Result) Err() error {
 	switch {
 	case r.ErrMessage != "" && r.ErrStatus > 0:
@@ -282,8 +241,6 @@ func (r Result) Err() error {
 	return nil
 }
 
-// RateLimited: the turn failed on a refusal of the provider for quota, credit
-// or rate (HTTP 429 / 402, or the words of one).
 func (r Result) RateLimited() bool {
 	return contract.HasFailureSign(Tool, contract.MarkRefusal, r.ErrMessage, strconv.Itoa(r.ErrStatus))
 }
@@ -294,9 +251,6 @@ const (
 	transientRetryAfterLimit = 5 * time.Minute
 )
 
-// TransientUnavailable reports whether the turn failed due to a transient
-// HTTP 502/503 gateway or service-unavailable error (for example a local
-// server warming up or temporarily overloaded), distinct from 429 daily pauses.
 func (r Result) TransientUnavailable() bool {
 	if r.RateLimited() {
 		return false
@@ -304,12 +258,8 @@ func (r Result) TransientUnavailable() bool {
 	return contract.HasFailureSign(Tool, contract.MarkUnavailable, r.ErrMessage, strconv.Itoa(r.ErrStatus))
 }
 
-// RetryDelay returns the backoff duration before retrying a failed turn.
-// Transient 502/503 responses start with a short backoff honoring Retry-After
-// (5s, 10s, 20s, 40s...) and escalate up to 10 min on sustained outages so a
-// down upstream is not hammered every minute, distinct from daily 429 pauses.
-// The shared queue computes the same progressions from the retry facts the turn
-// carries (turnspine.backoff).
+// Backoff of 5s, 10s, 20s…, up to 10 min on a sustained outage, so a down upstream
+// is not hammered (distinct from the daily 429 pauses).
 func (r Result) RetryDelay(failures int) time.Duration {
 	if failures < 1 {
 		failures = 1
@@ -353,18 +303,12 @@ func parseRetryAfterValue(value string, now time.Time) time.Duration {
 	return 0
 }
 
-// isBusyModel (pure): whether a lowercased error message describes a
-// transiently busy or rate-limited upstream model rather than an exhausted
-// account quota/credit.
 func isBusyModel(s string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkBusy, s)
 }
 
-// OutOfCreditSign (pure): does an error carry a sign of an exhausted quota,
-// credit, or rate limit?
 func OutOfCreditSign(s string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkRefusal, s)
 }
 
-// summary: a short line, for a log or an action detail.
 func summary(s, fallback string) string { return turnspine.Summary(s, fallback) }

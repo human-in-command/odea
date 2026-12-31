@@ -133,7 +133,6 @@ func TestQuotaExhaustion(t *testing.T) {
 		t.Fatal("per-minute burst must not saturate account")
 	}
 
-	// Stderr-only 429 with daily quota message.
 	win, _, exhausted = QuotaExhaustion(ParseOutput(""), "Error: HTTP 429 daily quota exceeded")
 	if !exhausted || win != "day" {
 		t.Fatalf("stderr daily: win=%q exhausted=%v", win, exhausted)
@@ -141,7 +140,6 @@ func TestQuotaExhaustion(t *testing.T) {
 }
 
 func TestGrokCommand(t *testing.T) {
-	// First turn with -s <uuid> and inline -p, stripping connector-owned flags from user Args.
 	argv, err := GrokCommand("linux", "/home/u/.grok/bin/grok", Turn{
 		Invite:    "-rm everything",
 		Folder:    "/repo",
@@ -184,7 +182,6 @@ func TestGrokCommand(t *testing.T) {
 		t.Fatalf("resume argv:\n got %q\nwant %q", argv, wantResume)
 	}
 
-	// Invalid UUID, invalid model, oversized inline prompt refused.
 	if _, err := GrokCommand("linux", "/bin/grok", Turn{Invite: "hi", Resumption: "not-a-uuid"}); err == nil {
 		t.Fatal("invalid resume UUID accepted")
 	}
@@ -262,7 +259,6 @@ func TestParseCLIModelsStripsDefaultMarker(t *testing.T) {
 		t.Fatalf("marker on an unstarred line: %+v", l)
 	}
 
-	// The marker is removed before the label is cut to its bound.
 	long := "* grok-4.7\t" + strings.Repeat("w", 200) + " (default)"
 	for raw, want := range map[string]string{
 		"* grok-4.7\tGrok 4.7 (Default)":                "Grok 4.7",
@@ -310,7 +306,6 @@ func TestHardenedEnvOverridesUserAndBase(t *testing.T) {
 	}
 }
 
-// fakeTurn implements currentTurn for pure lifecycle tests.
 type fakeTurn struct {
 	done    chan struct{}
 	output  string
@@ -338,8 +333,6 @@ func (f *fakeTurn) Stop() error {
 	return nil
 }
 
-// newTestAgent: an adapter on the shared core, linux, with the fake turn
-// starter set per test (LaunchFile nil: Start is used).
 func newTestAgent() *Agent {
 	a := &Agent{
 		Core:       turnspine.NewCore[*conversation](Tool, nil, &config.ToolConfig{}, nil),
@@ -350,7 +343,7 @@ func newTestAgent() *Agent {
 	a.KeyRe = KeyRe
 	a.Discarded = discardedEnv
 	a.Wrap = func(argv []string, _ *[]string) []string { return argv }
-	a.LaunchFile = nil // the tests replace Start with a fake turn
+	a.LaunchFile = nil
 	a.wire()
 	return a
 }
@@ -406,7 +399,6 @@ func TestVerifyPrivacyConfig(t *testing.T) {
 	if issues := VerifyPrivacyConfig(hardenedConfigTOML); len(issues) != 0 {
 		t.Fatalf("valid hardened config failed: %v", issues)
 	}
-	// Each required rule must be caught if missing or flipped.
 	for _, bad := range []string{
 		strings.Replace(hardenedConfigTOML, "telemetry = false", "telemetry = true", 1),
 		strings.Replace(hardenedConfigTOML, "trace_upload = false", "", 1),
@@ -446,7 +438,6 @@ func TestVerifyPrivacyConfig(t *testing.T) {
 		t.Fatal("driver must never create config.toml")
 	}
 
-	// GROK_HOME override is honored read-only.
 	altHome := filepath.Join(dir, "alt-grok-home")
 	_ = os.MkdirAll(altHome, 0o700)
 	_ = os.WriteFile(filepath.Join(altHome, "config.toml"), []byte(hardenedConfigTOML), 0o600)
@@ -513,7 +504,6 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 	}
 	a.Jobs.Wait()
 
-	// Check first turn used -s <testUUID> and recorded context & tokens.
 	sess, no := a.LocalSession(contract.SessionRef{SessionKey: launched.SessionKey})
 	if no != nil || sess == nil {
 		t.Fatalf("LocalSession failed: %+v", no)
@@ -527,7 +517,6 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 		t.Fatalf("ReadTokens: %+v err=%v", toks, err)
 	}
 
-	// Deliver message -> resumes with --resume <testUUID> and acknowledges msg 101.
 	del, err := a.OpenDelivery(sess, contract.Signal{SessionID: 42, WithSessionID: true})
 	if err != nil {
 		t.Fatal(err)
@@ -546,14 +535,12 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 	}
 	mu.Unlock()
 
-	// Context updated to the last usage event of turn 2 (11050), tokens summed (1 + 2 = 3 requests).
 	ctx, _ = a.ReadContext(sess)
 	toks, _ = a.ReadTokens(sess)
 	if ctx.Used != 11050 || toks.Requests != 3 {
 		t.Fatalf("after resume: ctx=%+v toks=%+v", ctx, toks)
 	}
 
-	// Next delivery hits 429 -> triggers OnPlanExhausted("xai", "week", ...) and does NOT ack msg 102.
 	if err := del.Deliver("another task", &contract.DeliveryMessage{ID: "102", Thread: "9"}); err != nil {
 		t.Fatal(err)
 	}
@@ -568,7 +555,6 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 		t.Fatalf("failed 429 turn must not ack: %v", entered)
 	}
 
-	// Terminate blocks further delivery and marks session ended.
 	if _, err := a.Terminate(contract.TerminateTarget{Job: launched.Job, SessionKey: launched.SessionKey}); err != nil {
 		t.Fatal(err)
 	}
@@ -606,7 +592,6 @@ func TestResumeTurnsReAdoptsDeadTurnAndAcks(t *testing.T) {
 	})
 	a.Retain(c)
 
-	// Re-load from disk into a fresh Agent (simulating connector restart) and run ResumeTurns.
 	a2 := newTestAgent()
 	a2.FileState = a.FileState
 	a2.Load()
@@ -629,9 +614,6 @@ const catalogConfigWithFastTOML = catalogConfigTOML + `
 name = "Grok Code Fast"
 `
 
-// catalogRig: an adapter on a synthetic Grok Build home, counting the runs of
-// `grok models`; each run answers `output`. `grokHome` is the value given to
-// `$GROK_HOME` ("" for `~/.grok` under the synthetic personal home).
 type catalogRig struct {
 	agent  *Agent
 	bin    string
@@ -708,7 +690,7 @@ func TestCatalogModelsCacheDroppedWhenHomeFilesChange(t *testing.T) {
 		setup  func(t *testing.T, r *catalogRig)
 		change func(t *testing.T, r *catalogRig)
 		want   []string
-		wantN  int // the runs of `grok models` once the change is seen
+		wantN  int
 	}{{
 		name: "auth.json created by a login",
 		change: func(t *testing.T, r *catalogRig) {
@@ -891,7 +873,6 @@ func TestQuotaReportHookReadsStderrOnly(t *testing.T) {
 	if len(detail) > 120 || !strings.Contains(detail, "Weekly usage limit exceeded") {
 		t.Fatalf("detail = %d chars %q, want cut at 120", len(detail), detail)
 	}
-	// the JSON-carried quota still works, "(HTTP 429)" kept in the cause
 	_, window2, _, _, ok2 := a.quotaReportHook(nil, turnspine.Facts{
 		ErrMessage: "Weekly usage limit exceeded (HTTP 429)", ErrStatus: 429,
 	})
@@ -920,7 +901,6 @@ func TestStderrOnlyCauseGivesUpAtOnce(t *testing.T) {
 	}
 	a.Convs[c.SpineKey()] = c
 
-	// the facts: cause from stderr, flagged, so the report does not append it
 	f := a.collectFacts(c, "", stderrLine+"\n")
 	if !f.CauseFromStderr || !strings.Contains(f.ErrMessage, "does not exist") {
 		t.Fatalf("collectFacts on stderr-only failure: %+v", f)
@@ -929,7 +909,6 @@ func TestStderrOnlyCauseGivesUpAtOnce(t *testing.T) {
 		t.Fatalf("the stderr cause is not model_gone: %q", f.ErrMessage)
 	}
 
-	// the first turn gives up at once, one event
 	a.renderFirstTurn(c, "", errors.New("exit status 1"), stderrLine+"\n", time.Now())
 	if len(events) != 1 || !events[0].GaveUp || !events[0].First || events[0].Key != "grok-2-1" {
 		t.Fatalf("events = %+v, want exactly one gave-up first-turn event", events)
@@ -939,9 +918,6 @@ func TestStderrOnlyCauseGivesUpAtOnce(t *testing.T) {
 	}
 }
 
-// TestPromptFileDeletedWithTurnOutputs: the prompt file is passed via
-// --prompt-file, carried on the persisted turn (also read back from an old
-// state's prompt_file), and deleted with the turn's outputs.
 func TestPromptFileDeletedWithTurnOutputs(t *testing.T) {
 	dir := t.TempDir()
 	pf := filepath.Join(dir, "turn.prompt")
@@ -957,7 +933,6 @@ func TestPromptFileDeletedWithTurnOutputs(t *testing.T) {
 		t.Fatal("the prompt file was not deleted with the turn's outputs")
 	}
 
-	// an old state carrying prompt_file loads it on the persisted turn
 	raw, err := os.ReadFile(filepath.Join("testdata", "state_grok_agent_old.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -1025,7 +1000,7 @@ func TestReadContextReleasesLockBeforeWindowOf(t *testing.T) {
 	a.Convs[c.SpineKey()] = c
 	free := false
 	a.windowOfFn = func(model string) int {
-		free = a.Mu.TryLock() // succeeds only if ReadContext released the lock
+		free = a.Mu.TryLock()
 		if free {
 			a.Mu.Unlock()
 		}
@@ -1043,7 +1018,6 @@ func TestReadContextReleasesLockBeforeWindowOf(t *testing.T) {
 func TestReadTokensWithCacheWrite(t *testing.T) {
 	a := newTestAgent()
 
-	// Explicit cache_creation_input_tokens=0 -> WithCacheWrite: true.
 	c1 := &conversation{Record: turnspine.Record{Key: "grok-cw-1", Job: "grok-cw-1", Folder: t.TempDir()}}
 	a.Convs[c1.SpineKey()] = c1
 	noteTurn(a, c1, `{"type":"usage","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":20,"cache_creation_input_tokens":0}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n")
@@ -1052,7 +1026,6 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v err=%v", tok1, err)
 	}
 
-	// Omitted cache_creation_input_tokens -> WithCacheWrite: false.
 	c2 := &conversation{Record: turnspine.Record{Key: "grok-cw-2", Job: "grok-cw-2", Folder: t.TempDir()}}
 	a.Convs[c2.SpineKey()] = c2
 	noteTurn(a, c2, `{"type":"usage","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":20}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n")
@@ -1077,7 +1050,6 @@ func TestReadTokensUnknownRequestsNotZero(t *testing.T) {
 		t.Fatalf("expected WithRequests=false when requests unknown, got %+v err=%v", tok1, err)
 	}
 
-	// Multi-step streaming-json journal -> WithRequests: true with exact count.
 	c2 := &conversation{Record: turnspine.Record{Key: "grok-req-2", Job: "grok-req-2", Folder: t.TempDir()}}
 	a.Convs[c2.SpineKey()] = c2
 	journal := strings.Join([]string{
@@ -1116,7 +1088,6 @@ func TestCatalogWiredWindowsAndFallback(t *testing.T) {
 	a.Home = t.TempDir()
 	a.Candidates = func() []string { return nil }
 
-	// Pre-fetch minimal safe fallback returns DefaultModel only.
 	pre := a.CatalogModels()
 	if len(pre) != 1 || pre[0].ID != DefaultModel || !pre[0].Default || pre[0].Window != 500_000 {
 		t.Fatalf("pre-fetch fallback = %+v", pre)

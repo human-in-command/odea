@@ -1,13 +1,7 @@
 package zcode
 
-// A first turn cut by a restart of the connector must not freeze the conversation.
-// The FirstInFlight flag is persisted so that a resumed connector re-adopts the turn
-// of a detached engine; but when the engine did not survive (never detached: relay
-// impossible; or considered dead), nobody watches that turn and the flag never came
-// down — handleHold exited silently on each wake-up (observed: three messages
-// dropped, no turn). Here: the welcome instruction kept on disk during the first
-// turn, the identity of the engine carrying it, and the resume when that engine is
-// observed DEAD — never on a mere absence of watcher.
+// A first turn cut by a restart must not freeze the conversation. When the engine that carried it is observed DEAD (never on a mere
+// absence of watcher), the welcome instruction kept on disk goes back into the box and the conversation resumes.
 
 import (
 	"os"
@@ -26,10 +20,8 @@ func (z *ZCode) instructionPath(key string) string {
 	return filepath.Join(z.stateDir, instructionsFolder, state.Safe(key))
 }
 
-// keepInstruction: the instruction on disk (0600, atomic) before the first turn
-// starts — it only existed in the connector's memory, and a restart that cut the
-// turn lost it. A failed write is logged and blocks nothing: the turn starts as
-// before.
+// The instruction goes to disk (0600, atomic) before the first turn: a restart that cuts the turn would lose it.
+// A failed write is logged and blocks nothing.
 func (z *ZCode) keepInstruction(key, instruction string) {
 	if key == "" || z.stateDir == "" {
 		return
@@ -42,18 +34,13 @@ func (z *ZCode) keepInstruction(key, instruction string) {
 	z.journal("conversation %s: welcome instruction not saved to disk — a connector restart during the first turn would lose it", key)
 }
 
-// forgetInstruction: the first turn has ended, there is no more reason to keep the
-// instruction.
 func (z *ZCode) forgetInstruction(key string) {
 	if key != "" && z.stateDir != "" {
 		_ = os.Remove(z.instructionPath(key))
 	}
 }
 
-// noteFirstEngine: the identity (pid + start time) of the engine carrying the
-// first turn, persisted with the conversation. An engine without pid (a test fake)
-// or whose start time is unreadable: nothing noted — the identity stays "unknown",
-// and recoverLostFirst then judges from the local database.
+// An engine with no readable pid or start time is not noted: recoverLostFirst then judges from the local database.
 func (z *ZCode) noteFirstEngine(r *launchedConversation, mt *heldEngine) {
 	p, ok := mt.m.(interface{ PID() int })
 	if !ok || p.PID() <= 0 {
@@ -83,13 +70,8 @@ func (z *ZCode) liveEngineOf(folder string) bool {
 	return mt != nil && mt.m.Alive()
 }
 
-// lostFirst: is a first turn "in flight" that this process does not watch LOST?
-// Yes if the engine that carried it is observed dead (pid + start time). Unknown
-// identity (entry from before this fix): yes if the ZCode database says the session
-// is "not in a turn" — the criterion of waitVerdict —, never on the mere absence
-// of watcher. An engine still alive: the turn is not lost (it will return, or the
-// engine will die), the flag stays. Returns the observation and, when negative, what
-// to say about it in the log.
+// Lost when the engine that carried it is observed dead (pid + start time). With an unknown identity (entry from before this fix):
+// lost if the ZCode database says 'not in a turn'. An engine still alive keeps its turn: the flag stays.
 func (z *ZCode) lostFirst(key string, pid int, start string) (bool, string) {
 	if pid > 0 && start != "" {
 		if z.sameEngineAlive(pid, start) {
@@ -105,11 +87,7 @@ func (z *ZCode) lostFirst(key string, pid int, start string) (bool, string) {
 	return true, ""
 }
 
-// recoverLostFirst: the lost first turn is lowered; the welcome instruction
-// kept on disk (failing that, a resume message) is dropped again into the box — the
-// wake-up carries it to the conversation, resumed (resume) in a new engine. Returns
-// true if it acted. Called at startup (ResumeTurns) and on each wake-up
-// (handleHold).
+// The lost first turn is lowered, and its instruction (failing that, a resume message) goes back into the box for the next wake-up.
 func (z *ZCode) recoverLostFirst(r *launchedConversation) bool {
 	z.lmu.Lock()
 	if !r.FirstInFlight || r.followedFirst || r.Terminated || r.Abandoned || r.Key == "" {
@@ -129,7 +107,7 @@ func (z *ZCode) recoverLostFirst(r *launchedConversation) bool {
 		return false
 	}
 	z.lmu.Lock()
-	if !r.FirstInFlight || r.followedFirst { // another path settled it in the meantime
+	if !r.FirstInFlight || r.followedFirst {
 		z.lmu.Unlock()
 		return false
 	}
@@ -149,9 +127,6 @@ func (z *ZCode) recoverLostFirst(r *launchedConversation) bool {
 	return true
 }
 
-// recoverLostFirsts: after re-adoption, each first turn nobody watches is
-// judged (lostFirst) — the engine carrying it did not survive if it was not
-// re-adopted (never detached, or considered dead).
 func (z *ZCode) recoverLostFirsts() {
 	z.lmu.Lock()
 	var candidates []*launchedConversation
