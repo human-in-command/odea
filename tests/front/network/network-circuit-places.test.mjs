@@ -293,3 +293,23 @@ for (const organization of [false, true]) {
     }
   });
 }
+
+test('a session whose threads are all closed leaves and returns to the very same place, one ended for long gives it up', () => {
+  open(false);
+  const at = (id) => [graph.nodes.get(id).x, graph.nodes.get(id).z], was = at('s:atlas4'), record = graph.nodes.get('s:atlas4').sess;
+  const without = SESSIONS.filter((s) => s.id !== 's:atlas4'), late = [1, 2, 3].map((i) => ({ id: `s:late${i}`, repo: 'atlas', launcher: 'atlas0' }));
+  const seats = () => graph.seats.get('atlas').seats;
+  graph.rawOv = { window: { since: new Date(EPOCH - 864e5).toISOString(), bucket_min: 30, buckets: 48, sessions: [record], humans: [], threads: [{ id: 90, state: 'closed', sessions: [{ code: 'atlas4', messages: 2 }] }] } };
+  for (const sessions of [without, [...without, ...late]]) { read(BEFORE, sessions); run(20_000); }
+  assert.ok(seats().has('atlas4'));
+  read(BEFORE, [...without, ...late, SESSIONS.find((s) => s.id === 's:atlas4')]);
+  run(4000);
+  at('s:atlas4').forEach((v, k) => assert.ok(Math.abs(v - was[k]) < 1e-3));
+
+  const ended = (minutes) => { graph.rawOv.window.sessions = [{ ...record, state: 'ended', ended_at: new Date(Date.now() - minutes * 60_000).toISOString() }]; read(BEFORE, [...without, ...late]); };
+  ended(2);
+  assert.ok(seats().has('atlas4'), 'kept for a handoff');
+  ended(11);
+  assert.ok(!seats().has('atlas4'));
+  graph.rawOv = null;
+});

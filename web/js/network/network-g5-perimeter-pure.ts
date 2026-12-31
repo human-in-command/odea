@@ -113,6 +113,10 @@ function peerTargetAngle(peerAngles: Map<string, number> | null, p: Peer | null 
   return null;
 }
 
+export const facesSomeone = (sharing: Sharing | null | undefined, teamAngles: Map<number | null, number> | null, peerAngles: Map<string, number> | null) =>
+  (sharing?.teams || []).some((t) => Number.isFinite(teamAngles?.get(t.id)))
+    || (sharing?.standalonePeers || []).some((p) => Number.isFinite(peerTargetAngle(peerAngles, p)));
+
 function perimeterSpecs(
   teams: Team[],
   standalonePeers: Peer[],
@@ -128,12 +132,7 @@ function perimeterSpecs(
   let standaloneArc = null;
   const standaloneSpecs: Array<{ peer: Peer; aStart: number; aEnd: number }> = [];
 
-  const hasAnyTarget = Boolean(
-    (teamAngles && teams.some((t) => Number.isFinite(teamAngles.get(t.id))))
-    || (peerAngles && standalonePeers.some((p) => Number.isFinite(peerTargetAngle(peerAngles, p)))),
-  );
-
-  if (hasAnyTarget) {
+  if (facesSomeone({ teams, standalonePeers }, teamAngles, peerAngles)) {
     const minOrbit = Math.min(baseOrbitR, rIn + satR + 26);
     const singleSatSpan = 2 * Math.asin(Math.min(0.85, (satR + 10) / minOrbit));
     const slots: Array<{ id: string; kind: string; team?: Team; peer?: Peer; span: number; target: number | null | undefined }> = [];

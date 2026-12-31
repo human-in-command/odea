@@ -46,6 +46,10 @@ export function g5Model(entry: Entry, settings: Partial<Settings>) {
     if (!lentTeams.has(ls.repo)) lentTeams.set(ls.repo, []);
     (lentTeams.get(ls.repo) as Array<number | null>).push(ls.lentTeam);
   }
+  for (const s of b2Active && !r.replay ? entry.unseen || [] : []) {
+    const team = lentTeamOf(s, entry.sharing, b2Active), repo = s.repo || NO_REPOSITORY;
+    if (team !== null) lentTeams.set(repo, [...lentTeams.get(repo) || [], team]);
+  }
   for (const [repo, list] of lentTeams) {
     const n = (byRepository.get(repo) || []).length;
     if (n && new Set(list).size === 1) lentShares.set(repo, Math.min(0.5, Math.max(0.25, list.length / (n + list.length))));

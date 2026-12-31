@@ -1,32 +1,45 @@
+import { CIRCUIT_GAP, circuitHierarchy, towerRadii } from './network-circuit-layout-pure.ts';
 import type { Citizen, Ground } from './network-circuit-places-pure.ts';
 import type { Net } from './network-circuit-seating-pure.ts';
+import { mendSeats } from './network-circuit-seat-pure.ts';
+import { circuitRadius } from './network-circuit-size-pure.ts';
+
+type At = { x: number; z: number };
+export interface TidyMove { repo: string; name: string; to: At }
+export interface MendRequest {
+  repos: string[];
+  sessions: Array<Citizen & { repo: string }>;
+  seats: Map<string, Ground>;
+  nets: Net[];
+  human: string | null;
+}
 
 const nameOf = (n: Citizen) => n.chain || n.id;
+const centerOf = (ground: Ground | undefined): At => ground?.at || { x: 0, z: 0 };
 
-const LEAST_MOVE = 1;
-
-export function tidyProjects<T extends { id: string; x: number; z: number }>(
-  projects: { repo: string; members: Citizen[]; kept: Ground }[],
-  nets: Net[],
-  towers: T[],
-) {
-  const sizes: Map<string, number> = new Map();
-  const centers: Map<string, { x: number; z: number; R: number }> = new Map();
-  const moves = projects.flatMap(({ repo, members, kept }) => {
-    const aim = kept.aim, at = kept.at || { x: 0, z: 0 };
-    if (!aim) return [];
-    const center = aim, shift = { x: center.x - at.x, z: center.z - at.z };
-    const moved = members.flatMap((n) => {
-      const name = nameOf(n), from = kept.seats.get(name), to = aim.seats.get(name);
-      return from && to && Math.max(Math.hypot(to.x - from.x, to.z - from.z), Math.hypot(to.x - from.x + shift.x, to.z - from.z + shift.z)) > LEAST_MOVE
-        ? [{ id: n.id, repo, name, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, shift }] : [];
-    });
-    if (moved.length) {
-      sizes.set(repo, aim.R);
-      centers.set(repo, { x: center.x, z: center.z, R: aim.R });
-    }
-    return moved;
+export function mendProjects({ repos, sessions, seats, nets, human }: MendRequest): TidyMove[] {
+  const known: Map<string, At> = new Map(human ? [[human, { x: 0, z: 0 }]] : []);
+  for (const n of sessions) {
+    const ground = seats.get(n.repo), seat = ground?.seats.get(nameOf(n)), center = centerOf(ground);
+    if (seat) known.set(n.id, { x: center.x + seat.x, z: center.z + seat.z });
+  }
+  const leads: Map<string, string> = new Map();
+  const grounds = repos.map((repo) => {
+    const members = sessions.filter((n) => n.repo === repo), names = new Set(members.map(nameOf));
+    for (const [id, lead] of circuitHierarchy(members).parent) leads.set(id, lead);
+    const ground = seats.get(repo), center = centerOf(ground);
+    const hidden = [...ground?.seats || []].filter(([name]) => !names.has(name))
+      .map(([, seat]) => ({ x: center.x + seat.x, z: center.z + seat.z, r: circuitRadius(0) }));
+    return { ids: members.map((n) => n.id), hidden };
   });
-  const by = new Map(moves.map((m) => [m.id, { x: m.to.x - m.from.x + m.shift.x, z: m.to.z - m.from.z + m.shift.z }]));
-  return { moves, sizes, centers, towers: towers.map((t) => { const d = by.get(t.id); return d ? { ...t, x: t.x + d.x, z: t.z + d.z } : t; }) };
+  const byId = new Map(sessions.map((n) => [n.id, n]));
+  return [...mendSeats(grounds, towerRadii(sessions, nets), CIRCUIT_GAP, { nets, known, leads })].map(([id, at]) => {
+    const n = byId.get(id) as Citizen & { repo: string }, center = centerOf(seats.get(n.repo));
+    return { repo: n.repo, name: nameOf(n), to: { x: at.x - center.x, z: at.z - center.z } };
+  });
+}
+
+export function reorderMoves(end: Map<string, Ground>) {
+  const moves = [...end].flatMap(([repo, ground]) => [...ground.seats].map(([name, seat]) => ({ repo, name, to: { x: seat.x, z: seat.z } })));
+  return { moves, stands: new Map([...end].map(([repo, { size, at, lent }]) => [repo, { size, at, lent }])) };
 }

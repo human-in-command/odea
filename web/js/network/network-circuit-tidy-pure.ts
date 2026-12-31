@@ -13,7 +13,7 @@ export type GlideEnd = {
 export type Phase = 'kept' | 'old' | 'new';
 export type Part = { id: string; phase: Phase; from: Laid; to: Laid; hubFrom: At; hubTo: At };
 export type Pending = { sig: string | null; since: number | null; last: number };
-export type Clock = { done: number; speed: number; clear: number };
+export type Clock = { done: number; speed: number; clear: number; length: number };
 
 export function islandSessionsForTidy<T extends { isMine?: boolean; lentTeam?: unknown }>(sessions: T[], sharing: import('./network-g5-measures-pure.ts').Sharing|null|undefined): T[] {
   if (!sharing) return sessions;
@@ -24,8 +24,8 @@ export function islandSessionsForTidy<T extends { isMine?: boolean; lentTeam?: u
   });
 }
 
-export const TIMING = { QUIET: 5000, MOST: 30_000, GLIDE: 7000, STOP: 300, RESUME: 1000, SOFT: 600, FRAME: 100 };
-const FADE = { from: 0.35, span: 0.3 }, SAME = 12, SAMPLES = 16, NEAR = 0.6;
+export const TIMING = { QUIET: 5000, MOST: 30_000, GLIDE: 7000, ASKED: 1600, STOP: 300, RESUME: 1000, SOFT: 600, FRAME: 100 };
+const FADE = { from: 0.35, span: 0.3 }, SAME = 12, SAMPLES = 16, NEAR = 0.6, FADE_FROM = 0.38;
 const REAIM_TAIL = 2000, REAIM_SHIFT = 1, REAIM_EPS = 1e-6;
 
 
@@ -63,27 +63,15 @@ export function noteSharing(p: Pending, sig: string, now: number): boolean {
   return true;
 }
 
-export function driftOf(grounds: Map<string, import('./network-circuit-places-pure.ts').Ground>) {
-  const repos = [], told = [];
-  for (const [repo, { aim, at, seats }] of grounds) {
-    if (!aim) continue;
-    const dx = aim.x - (at?.x ?? aim.x), dz = aim.z - (at?.z ?? aim.z);
-    const off = [...aim.seats].some(([name, to]) => {
-      const from = seats.get(name);
-      return !!from && Math.hypot(to.x - from.x + dx, to.z - from.z + dz) > 1;
-    });
-    if (!off) continue;
-    repos.push(repo);
-    told.push([repo, Math.round(aim.x), Math.round(aim.z), [...aim.seats].map(([n, p]) => [n, Math.round(p.x), Math.round(p.z)])]);
-  }
-  return { repos, sig: told.length ? JSON.stringify(told) : '' };
-}
-
 export const lookingClose = (framed: number|undefined, distance: number) => !!framed && distance < framed * NEAR;
 
 export const tidyDue = (p: Pending, now: number) => p.since !== null && (now - p.last >= TIMING.QUIET || now - p.since >= TIMING.MOST);
 
-export const glideClock = (): Clock => ({ done: 0, speed: 0, clear: TIMING.RESUME });
+export const glideClock = (): Clock => ({ done: 0, speed: 0, clear: TIMING.RESUME, length: TIMING.GLIDE });
+
+export const fadeClock = (): Clock => ({ ...glideClock(), done: TIMING.GLIDE * FADE_FROM });
+
+export const askedClock = (): Clock => ({ ...glideClock(), speed: 1, length: TIMING.ASKED });
 
 export function stepClock(c: Clock, dt: number, looked: boolean): number {
   if (looked) {
@@ -93,12 +81,12 @@ export function stepClock(c: Clock, dt: number, looked: boolean): number {
     c.clear += Math.min(dt, TIMING.FRAME);
     if (c.clear >= TIMING.RESUME) c.speed = Math.min(1, c.speed + Math.min(dt, TIMING.FRAME) / TIMING.SOFT);
   }
-  c.done = Math.min(TIMING.GLIDE, c.done + Math.min(dt, TIMING.FRAME) * c.speed);
+  c.done = Math.min(c.length, c.done + Math.min(dt, TIMING.FRAME) * c.speed);
   return eased(c);
 }
 
 export function eased(c: Clock) {
-  const t = c.done / TIMING.GLIDE;
+  const t = c.done / c.length;
   return t * t * (3 - 2 * t);
 }
 
@@ -169,7 +157,7 @@ export function reaimGlide(
     }
   }
   let nextK = k;
-  const floor = TIMING.GLIDE - REAIM_TAIL;
+  const floor = Math.max(0, clock.length - REAIM_TAIL);
   if (shifted && clock.done > floor) {
     clock.done = floor;
     nextK = eased(clock);

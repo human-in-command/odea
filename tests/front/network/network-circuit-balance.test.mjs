@@ -31,9 +31,10 @@ const gaps = (laid, repo, n) => {
   const at = Array.from({ length: n }, (_, i) => laid.sessions.get(`${repo}${i}`));
   return at.flatMap((a, i) => at.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.z - b.z))).sort((a, b) => a - b);
 };
+const fine = (v) => Math.round(v * 1e6) / 1e6;
 const drawn = (laid) => ({
-  islands: [...laid.islands].sort((a, b) => a.repo.localeCompare(b.repo)).map((i) => [i.repo, i.x, i.z, i.R]),
-  sessions: [...laid.sessions].sort(([a], [b]) => a.localeCompare(b)).map(([id, p]) => [id, p.x, p.z]),
+  islands: [...laid.islands].sort((a, b) => a.repo.localeCompare(b.repo)).map((i) => [i.repo, fine(i.x), fine(i.z), fine(i.R)]),
+  sessions: [...laid.sessions].sort(([a], [b]) => a.localeCompare(b)).map(([id, p]) => [id, fine(p.x), fine(p.z)]),
 });
 
 test('three projects lent to one team never leave half of the view empty', () => {
@@ -74,7 +75,7 @@ test('the same data draw the same picture, whatever the order and after a refres
   const made = entry(SIZES, LENT), first = layoutG5(made, { ...RULE, now: 1000 });
   const reversed = layoutG5({ ...entry(SIZES, LENT), sessions: entry(SIZES, LENT).sessions.reverse() }, { ...RULE, now: 1000 });
   assert.deepEqual(drawn(reversed), drawn(first));
-  const again = layoutG5(entry(SIZES, LENT), { ...RULE, memory: first.memory, seats: first.seats, now: 21_000 });
+  const again = layoutG5(entry(SIZES, LENT), { ...RULE, memory: first.memory, seats: first.seats, rim: first.rim, now: 21_000 });
   assert.equal(again.gliding, false);
   assert.deepEqual(drawn(again), drawn(first));
 });

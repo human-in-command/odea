@@ -1,6 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { newlyMoved } from '../../../web/js/network/network-g5-glide-pure.ts';
 import { G5, GLIDE, layoutB2Perimeter, layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
 const T0 = 1_000_000;
@@ -57,6 +58,16 @@ test('an island shrinks as soon as sessions leave, in one short glide', () => {
   const again = lay(left, end.memory, T0 + 1e6);
   assert.equal(again.gliding, false);
   assert.deepEqual(places(again, left), places(end, left));
+});
+
+test('a move is counted once, when its destination changes, never again while it is under way', () => {
+  const left = [...SURVIVORS, ...OTHERS], { full, gone, half, end } = leave(left);
+  const arrived = lay([...left, { id: 's:agora#new', code: 'new', repo: 'agora', pct: 3 }], half.memory, T0 + 1060 + GLIDE.ms / 2);
+  assert.notDeepEqual(places(half, left), places(gone, left), 'towers are on their way');
+  assert.ok(newlyMoved(full.memory, gone.memory) > 0);
+  assert.deepEqual([newlyMoved(gone.memory, half.memory), newlyMoved(half.memory, end.memory), newlyMoved(end.memory, end.memory)], [0, 0, 0]);
+  assert.ok(newlyMoved(half.memory, arrived.memory) <= left.length, 'who arrives has not moved');
+  assert.equal(newlyMoved(null, full.memory), 0);
 });
 
 test('the crown closes up with it', () => {

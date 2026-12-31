@@ -1,4 +1,4 @@
-import type { Glide, Island, Places } from './network-g5-measures-pure.ts';
+import type { Glide, Island, Memory, Places } from './network-g5-measures-pure.ts';
 
 export const GLIDE = { ms: 2000 };
 
@@ -18,6 +18,25 @@ export function planGlide(from: Places, to: Places & { circle: number }, now: nu
     || [...to.sessions].some(([id, b]) => moves(from.sessions.get(id), b))
     || Math.abs((from.circle ?? to.circle) - to.circle) > 0.01;
   return any || always ? { start: now, from, to } : null;
+}
+
+const LEAST_MOVE = 0.05;
+
+function destinationsOf(memory: Memory) {
+  const { islands, sessions } = memory.glide?.to ?? memory;
+  return new Map([...memory.sessions].flatMap(([id, { repo }]) => {
+    const seat = sessions.get(id), ground = islands.get(repo || '');
+    return seat && ground ? [[id, { x: ground.x + seat.lx, z: ground.z + seat.lz }]] : [];
+  }));
+}
+
+export function newlyMoved(was: Memory | null | undefined, now: Memory): number {
+  if (!was) return 0;
+  const before = destinationsOf(was);
+  return [...destinationsOf(now)].filter(([id, to]) => {
+    const from = before.get(id);
+    return !!from && Math.abs(to.x - from.x) + Math.abs(to.z - from.z) > LEAST_MOVE;
+  }).length;
 }
 
 export function applyGlide(O: Island[], glide: Glide, now: number, ms: number) {

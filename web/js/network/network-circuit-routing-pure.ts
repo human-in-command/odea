@@ -205,7 +205,7 @@ function trunkFrom(cells: number[], had: Set<number>) {
 }
 
 export function trackRouter(towers: Tower[], plots: Plot[], nets: Net[], kept: Board = new Map(),
-  { trunk = 0, human, rounds }: { trunk?: number; human?: string; rounds?: number } = {}) {
+  { trunk = 0, human, rounds, untangle = false }: { trunk?: number; human?: string; rounds?: number; untangle?: boolean } = {}) {
   const grid = boardGrid(towers, plots), way = wayFinder(grid, trunk), { cellOf, at, plot, used, near } = grid, claim = claims(grid);
   const towerOf = new Map(towers.map((t, i) => [t.id, i + 1])), plotOf = new Map(plots.map((p, i) => [p.repo, i + 1]));
   const board: Board = new Map();
@@ -269,6 +269,7 @@ export function trackRouter(towers: Tower[], plots: Plot[], nets: Net[], kept: B
     claim.pad(cellOf(p), i + 1);
   }
   const fresh = queue.filter((n) => !board.has(n.id)).map((n) => n.id);
+  const stood = new Set(untangle ? board.keys() : []), free = [...fresh, ...stood];
 
   function* again(id: string): Generator<Laid> {
     const net = netOf.get(id) as number, was = board.get(id) as Laid;
@@ -308,9 +309,9 @@ export function trackRouter(towers: Tower[], plots: Plot[], nets: Net[], kept: B
       }
       if (!drafted && !round(enough)) return false;
       drafted = true;
-      if (fresh.length) {
+      if (free.length) {
         if (enough()) return false;
-        reroute ||= rerouter(board, towers, fresh, { again, set, price, rounds });
+        reroute ||= rerouter(board, towers, free, { again, set, price, rounds, kept: stood });
         while (!reroute()) if (enough()) return false;
       }
       return round(enough);

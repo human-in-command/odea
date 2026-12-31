@@ -10,20 +10,21 @@ import { CIRCUIT_HEIGHT, circuitWorkShare, writtenCounts } from './network-circu
 import { circuitHeight, circuitRadius, tallestHeight } from './network-circuit-size-pure.ts';
 import { isHibernatedSession, liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.ts';
-import type { EntryHuman, EntrySession, EntryThread, Settings, Sharing } from './network-g5-measures-pure.ts';
+import { newlyMoved } from './network-g5-glide-pure.ts';
+import type { EntryHuman, EntrySession, EntryThread, Rim, Settings, Sharing } from './network-g5-measures-pure.ts';
 import { REDUCED } from './network-palette.ts';
 import { replayCut } from './network-timeline.ts';
 import { activeLayers } from './network-links.ts';
-import { nodeVisibleUnderLayers } from '../threads/share-pure.ts';
 import { current } from '../shell/state.ts';
-import { cancelTidy, forgetTidy, holdTidy, noteAim, noteTidy, settleTidy } from './network-circuit-tidy.ts';
+import { cancelTidy, forgetTidy, holdTidy, noteTidy, reorder, settleTidy } from './network-circuit-tidy.ts';
 import { holdLayout, planSearchPending, planStatus } from './network-circuit-plan.ts';
 import { frameView } from './network-frame.ts';
-import { activeRedrawCause, recordNetworkRedraw, redrawNowMs, withRedrawCause } from './network-redraw-telemetry.ts';
+import { activeRedrawCause, recordNetworkRedraw, redrawNowMs, withRedrawCause, withoutCameraReframeTelemetry } from './network-redraw-telemetry.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { periodSessions } from './network-view-state.ts';
 import { sessKey } from './network-facts.ts';
 import type { SceneNode, SceneSession } from './network-facts.ts';
+import { rendered } from './network-renders.ts';
 import { sessionWorks } from './network-session-state.ts';
 import { updateIslands } from './network-islands.ts';
 import type { Telling } from './network-update-nodes.ts';
@@ -76,7 +77,8 @@ export type SceneGraph = Omit<typeof sharedGraph, 'G'> & {
   g5Parked?: Set<string>;
   layersChanged?: boolean;
   away?: { read: boolean } | null;
-  pastSeats?: { from?: Layout['seats']; seats?: Layout['seats'] };
+  rim?: Rim | null;
+  pastSeats?: { from?: Layout['seats']; seats?: Layout['seats']; rim?: Rim | null };
   donneesNeuves?: boolean;
   g5T?: ReturnType<typeof setTimeout>;
   decayT?: ReturnType<typeof setTimeout>;
@@ -86,6 +88,7 @@ export type SceneGraph = Omit<typeof sharedGraph, 'G'> & {
   elevationDue?: boolean;
   deferReset?: boolean;
   rawOv?: NetworkOverview | null;
+  reorder?: boolean;
 };
 
 const graph = sharedGraph as SceneGraph;
@@ -122,23 +125,24 @@ function entryOf(n: { id: string; sess: SceneSession }) {
 // Replay reads pastSeats so ended sessions keep their seat during scrub.
 function pastSeats() {
   const past = graph.pastSeats;
-  return past?.seats && past.from === graph.seats ? past.seats : graph.seats;
+  return past?.seats && past.from === graph.seats ? past : graph;
 }
 
 export function forgetLayout() {
   forgetTidy();
   graph.g5Memory = null;
-  graph.seats = graph.pastSeats = undefined;
+  graph.seats = graph.pastSeats = graph.rim = undefined;
 }
 
-// Include unseen period sessions so every view assigns identical repository seats.
+const SUCCESSION_MS = 10 * 60_000;
+const leftForGood = (s: SceneSession) => s.state === 'ended' && !isHibernatedSession(s)
+  && Date.now() - (Date.parse(s.ended_at || '') || 0) > SUCCESSION_MS;
+
 function unseenSessions(drawn: Set<string>) {
-  const ov = graph.rawOv;
-  const layers = activeLayers(ov);
   const out: Map<string, SceneEntry['sessions'][number]> = new Map();
-  for (const sess of periodSessions(ov?.window)) {
+  for (const sess of periodSessions(graph.rawOv?.window)) {
     const node = { id: sessKey(sess), sess };
-    if (drawn.has(node.id) || out.has(node.id) || (layers && !nodeVisibleUnderLayers(node, layers))) continue;
+    if (drawn.has(node.id) || out.has(node.id) || leftForGood(sess)) continue;
     out.set(node.id, entryOf(node));
   }
   return [...out.values()];
@@ -151,12 +155,13 @@ function drawGround(
   now: Layout,
   later: () => Layout,
   threadsOf: Map<string, number>,
+  untangle: boolean,
 ) {
   const end = later();
   askBoard(sessions.flatMap((s) => {
     const at = end.sessions.get(s.id);
     return at ? [{ id: s.id, repo: s.repo, x: at.x, z: at.z, r: footOf(widthOf(threadsOf.get(s.id) || 0)) }] : [];
-  }), end.islands);
+  }), end.islands, untangle);
 }
 
 function humanThreads(h: Telling, invite: boolean, teammate: boolean) {
@@ -181,6 +186,7 @@ function cameBack() {
   if (!graph.away?.read) return false;
   graph.away = null;
   cancelTidy();
+  graph.reorder = false;
   if (!planSearchPending()) graph.g5Memory = null;
   return true;
 }
@@ -219,7 +225,7 @@ function holdPlaces(d: Layout, nodes: GNode[], spoken: Map<string, number>) {
 }
 
 function placeNodes(d: Layout, nodes: GNode[], spoken: Map<string, number>, back: boolean) {
-  let moves = 0;
+  let placed = 0, underWay = 0;
   for (const n of nodes) {
     const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
     if (!p) continue;
@@ -227,23 +233,20 @@ function placeNodes(d: Layout, nodes: GNode[], spoken: Map<string, number>, back
     if (back || !Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
       n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
       n.vx = n.vy = n.vz = 0;
-      moves += 1;
+      placed += 1;
       if (graph.g5Parked?.delete(n.id)) {
         const v = graph.aviz.get(n.id) || graph.tviz.get(n.id) || graph.hviz.get(n.id);
         if (v) (v as { ne?: number | null }).ne = null;
       }
-    } else if (Math.abs((n.fx ?? 0) - p.x) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves += 1;
+    } else if (Math.abs((n.fx ?? 0) - p.x) + Math.abs((n.fz ?? 0) - p.z) > 0.05) underWay += 1;
   }
-  return moves;
+  return { placed, underWay };
 }
 
 function settled(d: Layout, again: () => Layout) {
   const seats = d.seats || new Map();
   graph.seats = seats;
-  if (!settleTidy(seats)) return d;
-  const made = again();
-  noteAim(made.seats || new Map());
-  return made;
+  return settleTidy(seats) ? again() : d;
 }
 
 export function setG5() {
@@ -309,12 +312,12 @@ export function setG5() {
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, nets = threadNets();
   const spoken = writtenCounts(nodes.flatMap(({ fil }) => fil || []), idOf);
   const common = { elevation: G5_CAMERA.elevation, glideMs, replay: inReplay, nets, maxHeight: tallest, base: 0 } as Partial<Settings>;
-  const lay = (from: Settings['memory'], at: number | undefined, tighten = false, on: Settings['seats'] = undefined) => {
-    const held = holdLayout(entry, common, inReplay);
-    if (held) return held;
-    return onTheGround(layoutG5(entry, { ...common, memory: from, now: at, tighten, seats: on || (inReplay ? pastSeats() : graph.seats) }));
+  const lay = (from: Settings['memory'], at: number | undefined, tighten = false, on: Pick<Settings, 'seats' | 'rim'> = inReplay ? pastSeats() : graph) => {
+    const { seats, rim } = on;
+    return holdLayout(entry, { ...common, seats }, inReplay)
+      || onTheGround(layoutG5(entry, { ...common, memory: from, now: at, tighten, seats, rim }));
   };
-  if (planStatus(entry, common, inReplay) === 'defer') {
+  if (planStatus(entry, { ...common, seats: graph.seats }, inReplay) === 'defer') {
     if (graph.g5) holdPlaces(graph.g5, nodes, spoken);
     else {
       if (graph.host) graph.host.style.visibility = 'hidden';
@@ -322,30 +325,28 @@ export function setG5() {
     }
     return;
   }
-  if (!inReplay) noteTidy(entry.sessions, nets, entry.sharing, (on) => lay(null, now, false, on));
+  if (!inReplay) noteTidy(entry.sessions, nets, entry.sharing, (seats, rim) => lay(null, now, false, { seats, rim: rim ?? graph.rim }));
   let d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
-  if (!inReplay) {
-    noteAim(d.seats || new Map());
-    if (back) d = settled(d, () => lay(null, now));
-  }
+  if (!inReplay && back) d = settled(d, () => lay(null, now));
   if (!inReplay) graph.g5Memory = d.memory;
   // Replay writes pastSeats so returning to live restores original seats.
-  if (!inReplay) graph.seats = d.seats;
-  else graph.pastSeats = { from: graph.seats, seats: d.seats };
+  if (!inReplay) Object.assign(graph, { seats: d.seats, rim: d.rim });
+  else graph.pastSeats = { from: graph.seats, seats: d.seats, rim: d.rim };
   scheduleGlide(d.gliding);
   graph.layersChanged = false;
   if (graph.deferReset) {
     graph.deferReset = false;
     for (const n of nodes) { delete n.fx; delete n.fy; delete n.fz; }
   }
-  const moves = placeNodes(d, nodes, spoken, back);
+  const { placed, underWay } = placeNodes(d, nodes, spoken, back);
+  const moves = placed + (memory ? newlyMoved(memory, d.memory) : underWay);
   graph.g5 = d;
   if (graph.host) graph.host.style.visibility = '';
   if (graph.labelLayer) graph.labelLayer.style.visibility = '';
   graph.g5End = () => (d.gliding ? lay(d.memory, now + GLIDE.ms) : d);
   updateIslands();
   holdTidy();
-  drawGround(entry.sessions, d, graph.g5End, spoken);
+  drawGround(entry.sessions, d, graph.g5End, spoken, back);
   if (moves > 0) {
     recordNetworkRedraw({
       step: 'layout_recompute',
@@ -357,11 +358,27 @@ export function setG5() {
     });
   }
   // Fresh data already reheats the engine; otherwise delay so 3D library finishes simulation setup.
-  if (moves > 0 && !graph.donneesNeuves) {
+  if (placed + underWay > 0 && !graph.donneesNeuves) {
     clearTimeout(graph.g5T);
     graph.g5T = setTimeout(() => { if (graph.G) graph.G.d3ReheatSimulation(); }, 30);
   }
   graph.donneesNeuves = false;
+  if (inReplay) graph.reorder = false;
+  if (graph.reorder && planStatus(entry, common, false) !== 'defer') reorderTo(lay(null, now, false, {}));
+}
+
+function reorderTo(end: Layout) {
+  graph.reorder = false;
+  reorder(end, (ms) => withoutCameraReframeTelemetry(() => frameOn(end, ms, true)));
+}
+
+export function reorderScene() {
+  if (rendered().partition || replayCut() !== null || graph.away || !graph.g5 || planSearchPending()) {
+    withoutCameraReframeTelemetry(() => frameView(true));
+    return;
+  }
+  graph.reorder = true;
+  setG5();
 }
 
 export function frameLayout(ms: number) {
@@ -380,7 +397,7 @@ function scheduleGlide(gliding: boolean) {
   }, GLIDE_STEP_MS);
 }
 
-function frameOn(d: Layout, ms: number) {
+function frameOn(d: Layout, ms?: number, force = false) {
   const was = graph.g5;
   const places: Array<[SceneNodeType, number | undefined, number | undefined, number | undefined, { x: number; y: number; z: number } | undefined]> = [];
   for (const n of graph.nodes.values()) {
@@ -390,7 +407,7 @@ function frameOn(d: Layout, ms: number) {
     n.x = p.x; n.y = p.y; n.z = p.z; n.__g5 = { x: p.x, y: p.y, z: p.z };
   }
   graph.g5 = d;
-  frameView(false, ms);
+  frameView(force, ms);
   graph.g5 = was;
   for (const [n, x, y, z, g5] of places) { n.x = x; n.y = y; n.z = z; n.__g5 = g5; }
 }

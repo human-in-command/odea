@@ -6,8 +6,7 @@ import { CIRCUIT_GAP, DISC_PAD, circuitHierarchy, estimateProjectRadius, externa
 import { bestCircularOrder, placeCircuitMacro } from '../../../web/js/network/network-circuit-macro-pure.ts';
 import { CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING } from '../../../web/js/network/network-circuit-tracks-pure.ts';
 import { trackRouter } from '../../../web/js/network/network-circuit-routing-pure.ts';
-import { islandSessionsForTidy } from '../../../web/js/network/network-circuit-tidy-pure.ts';
-import { tidyProjects } from '../../../web/js/network/network-circuit-project-tidy-pure.ts';
+import { mendProjects, reorderMoves } from '../../../web/js/network/network-circuit-project-tidy-pure.ts';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 import { layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
@@ -50,14 +49,12 @@ test('two cold tabs place the same sessions at the very same spot, and a warm on
   }
 });
 
-test('the tidying takes a warm tab to the very places of a cold one', () => {
+test('Reframe takes a warm tab to the very places of a cold one', () => {
   let seats;
   for (let n = 3; n <= PROJECTS.length; n += 3) seats = lay(PROJECTS.slice(0, n), TIES, { seats }).seats;
   const warm = lay(PROJECTS, TIES, { seats }), cold = lay(PROJECTS, TIES);
-  const projects = [...warm.seats].map(([repo, kept]) => ({ repo, kept, members: PROJECTS.filter((s) => s.repo === repo) }));
-  const { moves, centers } = tidyProjects(projects, TIES, []);
-  assert.ok(moves.length);
-  const tidied = new Map([...warm.seats].map(([repo, g]) => [repo, { ...g, at: centers.get(repo) || g.at, size: centers.get(repo)?.R || g.size, seats: new Map(g.seats) }]));
+  const { moves, stands } = reorderMoves(cold.seats);
+  const tidied = new Map([...warm.seats].map(([repo, g]) => [repo, { ...g, ...stands.get(repo), seats: new Map(g.seats) }]));
   for (const m of moves) tidied.get(m.repo).seats.set(m.name, { ...tidied.get(m.repo).seats.get(m.name), ...m.to });
   const after = placesOf(lay(PROJECTS, TIES, { seats: tidied }));
   for (const [i, [id, x, z]] of placesOf(cold).entries()) assert.ok(Math.hypot(after[i][1] - x, after[i][2] - z) <= 2, id);
@@ -208,27 +205,40 @@ test('the search crosses fewer threads than the order of names, and the router l
   assert.equal(router.board.size, TIES.length);
 });
 
-test('the tidying computes the very places of the screen, so it has nothing to move', () => {
-  const sets = [[PROJECTS, TIES], [[...team(30), ...team(2, 'boreal')], [net('x', 'atlas-dev03', 'boreal-dev00'), net('g', 'atlas-dev09', 'h:me')]]];
-  for (const [sessions, nets] of sets) {
-    const d = lay(sessions, nets);
-    const towers = [...sessions.map((s) => ({ id: s.id, repo: s.repo, x: d.sessions.get(s.id).x, z: d.sessions.get(s.id).z })), { id: 'h:me', repo: '', x: 0, z: 0 }];
-    const projects = [...d.seats].map(([repo, kept]) => ({ repo, kept, members: sessions.filter((s) => s.repo === repo) }));
-    assert.deepEqual(tidyProjects(projects, nets, towers).moves, []);
+test('a newcomer or a departure moves no tower, a new project pushes no other, and a reload with the same data changes nothing', () => {
+  const first = lay(PROJECTS, TIES), held = (sessions) => lay(sessions, TIES, { seats: first.seats });
+  assert.deepEqual(placesOf(held(PROJECTS)), placesOf(first));
+  const later = { arrival: [...PROJECTS, session('late', 'atlas-lead')], departure: PROJECTS.filter((s) => s.id !== 'atlas-dev05'),
+    project: [...PROJECTS, ...team(3, 'delta')] };
+  for (const [kind, sessions] of Object.entries(later)) {
+    const d = held(sessions);
+    for (const [id, was] of first.sessions) if (d.sessions.has(id)) assert.ok(far(d.sessions.get(id), was) < EPS, `${kind} moved ${id}`);
   }
+  const { islands } = held(later.project), added = islands.find((i) => i.repo === 'delta');
+  for (const other of islands) if (other !== added) assert.ok(far(added, other) >= added.R + other.R, other.repo);
 });
 
-test('the tidying has nothing to move either when a session is lent to a team or belongs to someone else', () => {
-  const sharing = { teams: [{ id: 7, name: 't' }], organization: null };
-  const nets = [net('n0', 'atlas-dev00', 'atlas-dev03'), net('n1', 'atlas-dev01', 'boreal-dev01'), net('g', 'atlas-po', 'h:me')];
-  for (const away of [{ liaisonTeams: [7] }, { isMine: false, ownerName: 'x' }]) {
-    const sessions = [...team(5), ...team(3, 'boreal')].map((s) => (s.id === 'atlas-dev02' ? { ...s, ...away } : s));
-    const d = layoutG5({ ...entry(sessions.map((s) => ({ ...s })), nets), sharing }, { ...G5, nets });
-    const island = islandSessionsForTidy(sessions, sharing);
-    const towers = sessions.flatMap((s) => (d.sessions.has(s.id) ? [{ id: s.id, x: d.sessions.get(s.id).x, z: d.sessions.get(s.id).z }] : []));
-    const projects = [...d.seats].map(([repo, kept]) => ({ repo, kept, members: island.filter((s) => s.repo === repo) }));
-    assert.deepEqual(tidyProjects(projects, nets, towers).moves, []);
-  }
+test('a newcomer sits by what it talks to, clear of the other towers', () => {
+  const first = lay(PROJECTS, TIES), nets = [...TIES, net('late', 'late', 'atlas-dev03')];
+  const d = lay([...PROJECTS, session('late', 'atlas-lead')], nets, { seats: first.seats });
+  const at = d.sessions.get('late'), partner = d.sessions.get('atlas-dev03');
+  const others = [...d.sessions].filter(([id]) => id.startsWith('atlas-')).map(([, p]) => p);
+  for (const p of others) assert.ok(far(at, p) > 2 * CIRCUIT_GAP / 3, `${far(at, p)}`);
+  assert.ok(others.filter((p) => far(p, partner) < far(at, partner)).length < others.length / 2);
+});
+
+test('a session out of sight finds its very place again, nobody took it meanwhile', () => {
+  const first = lay(PROJECTS, TIES), gone = PROJECTS.find((s) => s.id === 'atlas-dev05'), here = PROJECTS.filter((s) => s !== gone);
+  const arrivals = [1, 2, 3].map((i) => session(`late${i}`, 'atlas-lead'));
+  const away = layoutG5({ ...entry([...here, ...arrivals].map((s) => ({ ...s })), TIES), unseen: [{ ...gone }] }, { ...G5, nets: TIES, seats: first.seats });
+  const back = lay([...PROJECTS, ...arrivals], TIES, { seats: away.seats });
+  assert.ok(far(back.sessions.get(gone.id), first.sessions.get(gone.id)) < EPS);
+  for (const [id, was] of away.sessions) assert.ok(far(back.sessions.get(id), was) < EPS, id);
+});
+
+test('a cold layout needs no or little mending', () => {
+  const { seats } = lay(PROJECTS, TIES), repos = [...seats.keys()];
+  assert.ok(mendProjects({ repos, sessions: PROJECTS, seats, nets: TIES, human: 'h:me' }).length <= 2);
 });
 
 test('a lone session talking to another project does not blow its disc up', () => {

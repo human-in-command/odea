@@ -1,13 +1,16 @@
-import { TIMING, driftOf, glideAt, glideClock, glidePlan, groundAt, islandSessionsForTidy, itemAt, lookingClose, noteSharing, pending, reaimGlide, repoSharingMap, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.ts';
+import { TIMING, askedClock, fadeAt, fadeClock, glideAt, glideClock, glidePlan, groundAt, islandSessionsForTidy, itemAt, lookingClose, noteSharing, pending, reaimGlide, repoSharingMap, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.ts';
 import type { GlideItem, GroundWay } from './network-circuit-tidy-pure.ts';
 import type { Ground } from './network-circuit-places-pure.ts';
-import type { EntrySession, Sharing } from './network-g5-measures-pure.ts';
+import type { EntrySession, Rim, Sharing } from './network-g5-measures-pure.ts';
 import { stepFade } from './network-circuit-tracks.ts';
 import { tracksWorker } from './network-circuit-worker.ts';
 import { circuitPick } from './network-circuit-pick.ts';
 import { showBoard } from './network-circuit-threads.ts';
-import { tidyProjects } from './network-circuit-project-tidy-pure.ts';
+import { theHuman } from './network-circuit-human.ts';
+import { mendProjects, reorderMoves } from './network-circuit-project-tidy-pure.ts';
+import type { TidyMove } from './network-circuit-project-tidy-pure.ts';
 import { boardSignature } from './network-circuit-routing-pure.ts';
+import type { Net } from './network-circuit-routing-pure.ts';
 import { graph } from './network-graph.ts';
 import { updateIslands } from './network-islands.ts';
 import { REDUCED } from './network-palette.ts';
@@ -15,7 +18,7 @@ import { replayCut } from './network-timeline.ts';
 import { recordNetworkRedraw, redrawNowMs } from './network-redraw-telemetry.ts';
 
 type Member = EntrySession & { repo: string };
-type Ahead = (seats: Map<string, Ground>) => {
+type Ahead = (seats: Map<string, Ground>, rim?: Rim | null) => {
   sessions: Map<string, { x: number; z: number }>;
   islands: { repo: string; x: number; z: number; R: number; members?: string[] }[];
 };
@@ -24,27 +27,24 @@ interface TidyGlide {
   clock: ReturnType<typeof glideClock>;
   items: GlideItem[];
   moves: TidyMove[];
-  sizes: Map<string, number> | undefined;
-  centers: Map<string, { x: number; z: number }> | undefined;
+  stands: Reordered['stands'];
+  rim: Reordered['rim'];
   grounds: Map<string, GroundWay>;
   repos: string[];
   now: unknown;
   boardSig: string;
   k: number;
   tk: number;
+  still: boolean;
+  asked: boolean;
   drawn?: unknown;
 }
-interface TidyMove {
-  repo: string;
-  name: string;
-  to: { x: number; z: number };
-}
-interface TidyAnswer {
-  tidy: number;
+interface Reordered {
   moves: TidyMove[];
-  sizes?: Map<string, number>;
-  centers?: Map<string, { x: number; z: number }>;
+  stands?: Map<string, Omit<Ground, 'seats'>>;
+  rim?: Rim | null;
 }
+type TidyAnswer = Reordered & { tidy: number };
 interface TidyState {
   pending: ReturnType<typeof pending>;
   sessions: Member[];
@@ -61,8 +61,8 @@ interface TidyState {
   dirtyRepos: Set<string>;
   askedRepos: string[];
   way: { answer: TidyAnswer; end: ReturnType<Ahead>; boardSig: string } | null;
-  aimSig: string;
-  drifted: string[];
+  lead: ((ms?: number) => void) | null;
+  stale: boolean;
   ahead?: Ahead;
 }
 interface TidyGraph {
@@ -74,6 +74,7 @@ interface TidyGraph {
   circuitGlide?: { parts: unknown; k: number } | null;
   circuitBoardAsked?: string;
   seats?: Map<string, Ground>;
+  rim?: Rim | null;
   nodes: Map<string, { x: number; y: number; z: number; fx?: number; fz?: number; sess?: { repo?: string } | null; __g5?: { x: number; z: number } }>;
   aviz: Map<string, { grp: { position: { set(x: number, y: number, z: number): void } } }>;
   g5?: { islands: Array<{ repo: string; x: number; z: number; R: number }> } & Record<string, unknown>;
@@ -89,14 +90,17 @@ interface TidyGraph {
   framedDistance: number;
   G: { camera(): { position: { distanceTo(t: unknown): number } }; controls(): { target: unknown } };
   g5Memory?: unknown;
+  reorder?: boolean;
 }
 
-const STILL = { x: 0, z: 0 };
+const STILL = { x: 0, z: 0 }, LEAST_MOVE = 0.05;
+
+const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function stateOf(): TidyState {
   const g = graph as unknown as TidyGraph;
   if (g.tidy) return g.tidy;
-  const t: TidyState = g.tidy = { pending: pending(), sessions: [], nets: [], members: '', asked: 0, count: 0, worker: null, glide: null, stamp: 0, down: new Set(), at: null, repoSigs: new Map(), dirtyRepos: new Set(), askedRepos: [], way: null, aimSig: '', drifted: [] };
+  const t: TidyState = g.tidy = { pending: pending(), sessions: [], nets: [], members: '', asked: 0, count: 0, worker: null, glide: null, stamp: 0, down: new Set(), at: null, repoSigs: new Map(), dirtyRepos: new Set(), askedRepos: [], way: null, lead: null, stale: false };
   addEventListener('pointerdown', (ev) => { t.down.add(ev.pointerId); }, true);
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (ev) => { t.down.delete((ev as PointerEvent).pointerId); }, true);
   addEventListener('pointermove', (ev) => {
@@ -117,6 +121,8 @@ function endGlide(t: TidyState, boardSig = '') {
 }
 
 function giveUp(t: TidyState) {
+  if (t.lead) (graph as unknown as TidyGraph).reorder = true;
+  t.lead = null;
   if (!t.asked) return;
   t.asked = 0;
   t.worker?.terminate();
@@ -137,18 +143,6 @@ export function noteTidy(sessions: Member[], nets: { ends: string[] }[], sharing
   if (t.asked && t.members !== membersOf(island)) giveUp(t);
 }
 
-// grounds: of the layout just made.
-export function noteAim(grounds: Map<string, Ground>) {
-  const t = stateOf(), { sig, repos } = driftOf(grounds);
-  t.drifted = repos;
-  if (sig === t.aimSig) return;
-  t.aimSig = sig;
-  if (!sig) return;
-  const now = performance.now();
-  t.pending.since ??= now;
-  t.pending.last = now;
-}
-
 export function forgetTidy() {
   const g = graph as unknown as TidyGraph, t = g.tidy;
   if (!t) return;
@@ -159,8 +153,7 @@ export function forgetTidy() {
   t.dirtyRepos = new Set();
   t.askedRepos = [];
   t.way = null;
-  t.aimSig = '';
-  t.drifted = [];
+  g.reorder = false;
 }
 
 function cancel(t: TidyState) {
@@ -168,6 +161,7 @@ function cancel(t: TidyState) {
   for (const repo of t.glide?.repos || t.askedRepos) t.dirtyRepos.add(repo);
   giveUp(t);
   endGlide(t);
+  (graph as unknown as TidyGraph).reorder = false;
   t.pending.since = t.pending.last = performance.now();
 }
 
@@ -175,34 +169,26 @@ export function cancelTidy() {
   cancel(stateOf());
 }
 
-function commit(
-  t: TidyState,
-  seats: Map<string, Ground>,
-  moves: TidyMove[],
-  sizes: Map<string, number> | undefined,
-  centers: Map<string, { x: number; z: number }> | undefined,
-) {
+function commit(t: TidyState, seats: Map<string, Ground>, { moves, stands }: Reordered) {
   for (const m of moves) {
     const seat = seats.get(m.repo)?.seats.get(m.name);
     if (seat) Object.assign(seat, m.to);
   }
-  for (const [repo, size] of sizes || []) {
+  for (const [repo, stand] of stands || []) {
     const ground = seats.get(repo);
     if (!ground) continue;
-    ground.size = size;
-    const center = centers?.get(repo);
-    if (center) ground.at = { x: center.x, z: center.z };
+    Object.assign(ground, stand);
     const here = new Set(t.sessions.filter((s) => s.repo === repo).map((s) => s.chain || s.id));
     for (const name of [...ground.seats.keys()]) if (!here.has(name)) ground.seats.delete(name);
   }
 }
 
-function arrival(t: TidyState, answer: Pick<TidyAnswer, 'moves' | 'sizes' | 'centers'>) {
+function arrival(t: TidyState, answer: Reordered) {
   const g = graph as unknown as TidyGraph;
   const seats = new Map([...g.seats!].map(([repo, ground]) => [repo,
     { ...ground, seats: new Map([...ground.seats].map(([name, at]) => [name, { ...at }])) }]));
-  commit(t, seats, answer.moves, answer.sizes, answer.centers);
-  return t.ahead!(seats);
+  commit(t, seats, answer);
+  return t.ahead!(seats, answer.rim);
 }
 
 function waysTo(end: ReturnType<Ahead>) {
@@ -218,41 +204,80 @@ function waysTo(end: ReturnType<Ahead>) {
   return { items, grounds };
 }
 
-function projectsOf(t: TidyState, seats: Map<string, Ground>) {
-  const allRepos = [...new Set(t.sessions.map((s) => s.repo))];
-  const wanted = new Set([...t.dirtyRepos, ...t.drifted]);
-  const repos = wanted.size ? allRepos.filter((repo) => wanted.has(repo)) : allRepos;
-  const projects = repos.flatMap((repo) => (seats.get(repo)
-    ? [{ repo, members: t.sessions.filter((s) => s.repo === repo), kept: seats.get(repo)! }] : []));
-  return { repos, projects };
+function mendRequest(t: TidyState, seats: Map<string, Ground>) {
+  return { repos: [...t.dirtyRepos], sessions: t.sessions, seats, nets: t.nets as Net[], human: theHuman()?.id ?? null };
 }
 
 export function settleTidy(seats: Map<string, Ground>): boolean {
   const t = stateOf();
   if (t.pending.since === null) return false;
-  const { moves, sizes, centers } = tidyProjects(projectsOf(t, seats).projects, t.nets as Parameters<typeof tidyProjects>[1], []);
-  commit(t, seats, moves, sizes, centers);
+  const moves = mendProjects(mendRequest(t, seats));
+  commit(t, seats, { moves });
   t.pending.since = null;
   t.dirtyRepos.clear();
   return moves.length > 0;
+}
+
+function ensureWorker(t: TidyState) {
+  t.worker ??= tracksWorker((asked, board, draft) => { if (!draft) routed(t, asked, board); },
+    () => failed(t), (answer) => tidied(t, answer as TidyAnswer));
+  return t.worker;
+}
+
+function failed(t: TidyState) {
+  t.worker = null;
+  t.asked = 0;
+  if (t.lead && t.way) relay(t, t.way.answer);
+}
+
+function relay(t: TidyState, answer: Reordered) {
+  const g = graph as unknown as TidyGraph;
+  commit(t, g.seats!, answer);
+  g.rim = answer.rim;
+  t.stale = true;
+  led(t);
+}
+
+function begin(t: TidyState) {
+  t.pending.since = null;
+  t.askedRepos = [...t.dirtyRepos];
+  t.dirtyRepos.clear();
+  t.asked = ++t.count;
+  t.members = membersOf(t.sessions);
+  t.way = null;
 }
 
 function ask(t: TidyState) {
   const g = graph as unknown as TidyGraph, seats = g.seats;
   if (!seats || !g.circuitAsk) return;
   t.pending.since = null;
-  if (!t.worker) {
-    t.worker = tracksWorker((asked, board, draft) => { if (!draft) routed(t, asked, board); },
-      () => { t.worker = null; t.asked = 0; }, (answer) => tidied(t, answer as TidyAnswer));
-  }
-  if (!t.worker) return;
-  const { repos, projects } = projectsOf(t, seats);
+  const worker = ensureWorker(t);
+  if (!worker) return;
+  const request = mendRequest(t, seats);
+  begin(t);
+  worker.postMessage({ tidy: t.asked, ...request });
+}
+
+function led(t: TidyState, ms?: number) {
+  const lead = t.lead;
+  t.lead = null;
+  lead?.(ms);
+}
+
+export function reorder(end: { seats: Map<string, Ground>; rim?: Rim | null }, lead: (ms?: number) => void) {
+  const g = graph as unknown as TidyGraph, t = stateOf();
+  giveUp(t);
+  endGlide(t);
+  g.reorder = false;
   t.dirtyRepos.clear();
-  t.askedRepos = repos;
-  t.asked = ++t.count;
-  t.members = membersOf(t.sessions);
-  t.way = null;
-  t.worker.postMessage({ tidy: t.asked, projects, nets: t.nets });
+  t.lead = lead;
+  const answer = { ...reorderMoves(end.seats), rim: end.rim };
+  if (g.circuitAsk && ensureWorker(t)) {
+    begin(t);
+    tidied(t, { tidy: t.asked, ...answer });
+    return;
+  }
+  relay(t, answer);
 }
 
 function outdated(t: TidyState) {
@@ -261,20 +286,21 @@ function outdated(t: TidyState) {
   if (hidden) t.pending.since = t.pending.last = performance.now();
   for (const repo of t.askedRepos || []) t.dirtyRepos.add(repo);
   t.asked = 0;
+  t.lead = null;
   return true;
 }
 
 function tidied(t: TidyState, answer: TidyAnswer) {
   const g = graph as unknown as TidyGraph;
   if (answer.tidy !== t.asked || outdated(t)) return;
-  if (!answer.moves.length) { t.asked = 0; return; }
   const end = arrival(t, answer), { towers, nets, how } = g.circuitAsk!;
   const there = towers.map((tw) => {
     const at = end.sessions.get(tw.id);
     return at ? { ...tw, x: at.x, z: at.z } : tw;
   });
   t.way = { answer, end, boardSig: boardSignature(there as unknown as Parameters<typeof boardSignature>[0], end.islands, nets as unknown as Parameters<typeof boardSignature>[2], how as unknown as Parameters<typeof boardSignature>[3]) };
-  t.worker!.postMessage({ asked: t.way.boardSig, towers: there, plots: end.islands, nets, how, kept: g.circuitBoard || new Map() });
+  const kept = t.lead ? new Map() : g.circuitBoard || new Map();
+  t.worker!.postMessage({ asked: t.way.boardSig, towers: there, plots: end.islands, nets, how, kept, untangle: true });
 }
 
 function routed(t: TidyState, asked: string, board: unknown) {
@@ -282,20 +308,25 @@ function routed(t: TidyState, asked: string, board: unknown) {
   if (!t.asked || asked !== t.way?.boardSig || outdated(t)) return;
   const t0 = redrawNowMs();
   t.asked = 0;
-  const { answer, end, boardSig } = t.way;
+  const { answer, end, boardSig } = t.way, requested = !!t.lead;
   const { items, grounds } = waysTo(end);
   const moves = new Map(items.map((i) => [i.id, { x: i.to.x - i.from.x, z: i.to.z - i.from.z }]));
   const plan = glidePlan((g.circuitBoard || new Map()) as unknown as Parameters<typeof glidePlan>[0], board as unknown as Parameters<typeof glidePlan>[1], (id) => moves.get(id) || STILL);
-  t.glide = { clock: glideClock(), items, moves: answer.moves, sizes: answer.sizes, centers: answer.centers, grounds, repos: t.askedRepos, now: board, boardSig, k: 0, tk: 0 };
+  const moved = items.filter((i) => distance(i.from, i.to) > LEAST_MOVE).length;
+  const still = !moved && [...grounds.values()].every(({ from, to }) => distance(from, to) + Math.abs(from.R - to.R) <= LEAST_MOVE);
+  if (still && plan.every((part) => part.phase === 'kept')) { led(t); return; }
+  const clock = requested ? askedClock() : still ? fadeClock() : glideClock();
+  t.glide = { clock, items, moves: answer.moves, stands: answer.stands, rim: answer.rim, grounds, repos: t.askedRepos, now: board, boardSig, k: 0, tk: 0, still, asked: requested };
   g.tidyGlide = true;
   g.circuitGlide = { parts: plan, k: 0 };
   g.circuitDraft = g.circuitRouter = null;
   g.circuitStamp++;
+  led(t, REDUCED ? 0 : TIMING.ASKED);
   recordNetworkRedraw({
     step: 'tidy_start',
     cause: 'tidy_timer',
     view: 'circuit',
-    moved: items.length,
+    moved,
     nodes: g.nodes.size,
     durationMs: redrawNowMs() - t0,
   });
@@ -373,11 +404,12 @@ export function holdTidy() {
         }
       }
     }
+    if (reaimedItems > 0 || groundsChanged) glide.still = false;
     if (reaimedItems > 0 || groundsChanged || next.k !== prevK) {
       recordNetworkRedraw({
         step: 'tidy_reaim',
         view: 'circuit',
-        moved: reaimedItems > 0 ? reaimedItems : next.items.length,
+        moved: reaimedItems,
         nodes: g.nodes.size,
         durationMs: redrawNowMs() - t0,
       });
@@ -392,18 +424,24 @@ export function stepTidy(replace: () => void) {
   const dt = t.stamp ? now - t.stamp : 0;
   t.stamp = now;
   if (!shown()) { cancel(t); return; }
+  if (t.stale) {
+    t.stale = false;
+    replace();
+    return;
+  }
   if (!t.glide && !t.asked && tidyDue(t.pending, now)) ask(t);
   const glide = t.glide;
   if (!glide) return;
-  const held = looked(t);
+  const held = !glide.asked && looked(t);
   let k = stepClock(glide.clock, dt, held);
   if (REDUCED) k = glide.clock.clear >= TIMING.RESUME && !held ? 1 : glide.k;
   place(t, k);
-  if (k < 1) return;
-  const { moves, sizes, centers, now: board, boardSig } = glide;
-  commit(t, g.seats!, moves, sizes, centers);
+  if (k < 1 && !(glide.still && fadeAt(k) >= 1)) return;
+  const { now: board, boardSig } = glide;
+  commit(t, g.seats!, glide);
+  if (glide.stands) g.rim = glide.rim;
   endGlide(t, boardSig);
-  showBoard(board as Parameters<typeof showBoard>[0]);
+  showBoard(boardSig, board as Parameters<typeof showBoard>[1]);
   g.g5Memory = null;
   replace();
 }
