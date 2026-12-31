@@ -70,7 +70,7 @@ func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) 
 		Plan:                  planVal,
 		ManualOnly:            s.ManualOnly,
 		Suspended:             s.Suspended,
-		AutoPick:              domain.EffectiveAutoPick(s.AutoPickState, effectiveTier),
+		AutoPick:              domain.EffectiveAutoPick(s.AutoPickState),
 		Machines:              httpx.ExtractAccountMachinesJSON(caps),
 		Quotas:                make([]quotaWindowItem, 0),
 		Windows:               make([]quotaWindowItem, 0),

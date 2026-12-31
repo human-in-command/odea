@@ -24,17 +24,14 @@ func declaresQuotaReading(capabilities []byte) bool {
 	return present
 }
 
-// AccountFillingUnknown keeps unmeasured paid subscriptions out of automatic
-// choice; an API-key account follows its Manual or Auto mode alone (#2323).
+// AccountFillingUnknown keeps out of automatic choice an unread subscription its
+// owner opted out; on a machine, free places decide instead.
 func AccountFillingUnknown(acc ToolAccount, quotas []QuotaWindow, now time.Time) bool {
-	tier := EffectiveAccountBillingTier(acc)
-	if tier == BillingTierLocal || IsAPIAccount(acc) {
+	if acc.AutoPick {
 		return false
 	}
-	if tier == BillingTierFree && acc.AutoPick {
-		return false
-	}
-	return !FillingKnown(acc, quotas, now)
+	props := PropertiesOf(acc, quotas, now)
+	return props.RunsOn == RunsOnProvider && props.Remainder == RemainderIsNotReadable
 }
 
 func countsAsKnown(acc ToolAccount, quotas []QuotaWindow, now time.Time) bool {

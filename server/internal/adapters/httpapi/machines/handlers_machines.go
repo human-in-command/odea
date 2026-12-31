@@ -343,7 +343,7 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 			Plan:                  planVal,
 			ManualOnly:            manualOnlyIDs[ta.ID],
 			Suspended:             suspendedIDs[ta.ID],
-			AutoPick:              domain.EffectiveAutoPick(autoPickStates[ta.ID], effectiveTier),
+			AutoPick:              domain.EffectiveAutoPick(autoPickStates[ta.ID]),
 			FillingKnown: domain.FillingKnown(
 				domain.ToolAccount{ID: ta.ID, Provider: ta.Provider, Type: ta.Type, Capabilities: ta.Capabilities},
 				quotaWindows,

@@ -310,7 +310,9 @@ test('accountArbitrationMode folds every mark into one of auto, manual, suspende
   assert.equal(accountArbitrationMode(unmeasuredFree()), 'manual', 'unmeasured free without the opt-in is manual');
   assert.equal(accountArbitrationMode(unmeasuredFree({ auto_pick: true })), 'auto');
   assert.equal(accountArbitrationMode(unmeasuredFree({ quotas: [{ window: 'week' }] })), 'auto', 'measured free is auto');
-  assert.equal(accountArbitrationMode({ billing_tier: 'paid', filling_known: false, quotas: [] }), 'auto');
+  assert.equal(accountArbitrationMode({ billing_tier: 'paid', filling_known: false, quotas: [] }), 'manual');
+  assert.equal(accountArbitrationMode({ billing_tier: 'paid', filling_known: false, quotas: [], auto_pick: true }), 'auto');
+  assert.equal(accountArbitrationMode({ type: 'api', filling_known: false, quotas: [] }), 'manual');
   assert.equal(accountArbitrationMode({ type: 'local', filling_known: false, quotas: [] }), 'auto');
   assert.equal(accountArbitrationMode({}), 'auto');
   assert.equal(accountArbitrationMode(null), 'manual');
@@ -333,7 +335,7 @@ test('arbitrationModeSteps clears blockers in order and asks nothing when alread
   assert.deepEqual(arbitrationModeSteps({ suspended: true }, 'manual'),
     [{ kind: 'suspended', body: { suspended: false } }, { kind: 'manual_only', body: { manual_only: true } }]);
   assert.deepEqual(arbitrationModeSteps(unmeasuredFree({ auto_pick: true }), 'manual'),
-    [{ kind: 'auto_pick', body: { auto_pick: false } }]);
+    [{ kind: 'manual_only', body: { manual_only: true } }]);
   assert.deepEqual(arbitrationModeSteps(unmeasuredFree(), 'auto'),
     [{ kind: 'auto_pick', body: { auto_pick: true } }]);
   assert.deepEqual(arbitrationModeSteps(unmeasuredFree({ manual_only: true }), 'auto'),
@@ -558,7 +560,7 @@ test('subscriptions keeps ribbon order, renders segmented arbitration selector, 
     manualBtn.click();
     await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(posts, [
-      { url: '/api/v3/ui/tool-accounts/12/auto-pick', body: { auto_pick: false } },
+      { url: '/api/v3/ui/tool-accounts/12/manual-only', body: { manual_only: true } },
     ]);
   } finally {
     setAppLanguage('fr');
