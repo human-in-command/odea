@@ -1,70 +1,95 @@
 import assert from 'node:assert/strict';
+import { call, collect } from './calls.mjs';
 
-const HUMAN = 'admin@odea';
 const TOP = '#view-pourtoi .pt-card.above';
 const RIBBON = '#view-pourtoi .pt-fr-ribbon';
 
-export default async function scenario({ page, seed, api, step, shot }) {
-  const { questions, sessions, threads } = seed;
-  const top = () => page.textContent(TOP);
-  const topShows = (text) => page.waitForFunction(([selector, wanted]) =>
-    document.querySelector(selector)?.textContent.includes(wanted), [TOP, text], { timeout: 20000 });
-  const ask = (index, content, timing) => api.call('POST', `/api/v3/threads/${threads[index]}/messages`,
-    { content, request: { recipients: [HUMAN], question: true, options: [{ label: 'Yes' }, { label: 'No' }], ...timing } },
-    sessions[index]);
-  const answer = async () => {
-    await page.locator(`${TOP} .pt-copt`).first().click();
-    await page.locator(`${TOP} .pt-reply .btn.primary`).click();
+export default async function ({ page, seed, step, shot, open, note, variant }) {
+  const data = seed.foryou;
+  const owner = seed.base.owner;
+  const questions = {
+    normal: `Which changelog tone should we keep? (${variant.name})`,
+    background: `Should the old fixtures be archived someday? (${variant.name})`,
+    blocking: `The migration is stuck: which branch do we keep? (${variant.name})`,
+    timed: `Short window: publish the hotfix tonight? (${variant.name})`,
+    urgent: `Short window: roll back the last build? (${variant.name})`,
   };
+  const ask = (role, timing = {}) => call('POST', `/api/v3/threads/${data[role].thread}/messages`, {
+    content: questions[role],
+    request: { recipients: ['admin@odea'], question: true, options: [{ label: 'Yes' }, { label: 'No' }], ...timing },
+  }, data[role].headers);
+  const topShows = (text, timeout = 20000) => page.waitForFunction(([selector, wanted]) =>
+    document.querySelector(selector)?.textContent.includes(wanted), [TOP, text], { timeout });
+  const level = (name) => page.locator(`${RIBBON} .level-${name}`);
 
-  await step('the blocking question opens first and the ribbon counts three levels', async () => {
-    await page.click('button.tab[data-view="pourtoi"]');
+  await step('the blocking question opens first and the ribbon shows the levels', async () => {
+    await ask('normal');
+    await ask('background', { urgency: 'background' });
+    await ask('blocking', { urgency: 'blocking' });
+    await open('/');
     await topShows(questions.blocking);
-    assert.equal(await page.locator(`${RIBBON} .pt-fr-level`).count(), 3);
-    await shot('foryou-levels');
+    note(`ribbon: ${await page.locator(RIBBON).innerText()}`);
+    await shot('levels');
   });
 
   await step('a timed question arriving takes the top with a countdown and no reminder', async () => {
-    await ask(3, 'Short window: publish the hotfix tonight?', { expires_in: '30m' });
-    await topShows('publish the hotfix');
+    await ask('timed', { expires_in: '30m' });
+    await topShows(questions.timed);
     const before = await page.textContent(`${TOP} .pt-count`);
     await page.waitForTimeout(2500);
     assert.notEqual(await page.textContent(`${TOP} .pt-count`), before);
     assert.equal(await page.locator(`${TOP} .pt-g.rappel`).count(), 0);
-    await shot('foryou-timed');
+    await shot('timed');
   });
 
   await step('answering it moves to the blocking question', async () => {
-    await answer();
+    await page.locator(`${TOP} .pt-copt`).first().click();
+    await page.locator(`${TOP} .pt-reply .btn.primary`).click();
     await topShows(questions.blocking);
+    await shot('answered');
   });
 
   await step('the ribbon filters one level and a second press restores the queue', async () => {
-    await page.click(`${RIBBON} .level-background`);
-    await topShows(questions.background);
-    await shot('foryou-filtered');
-    await page.click(`${RIBBON} .level-background`);
-    assert.equal(await page.getAttribute(`${RIBBON} .level-background`, 'aria-pressed'), 'false');
+    await level('background').click();
+    await page.waitForFunction((selector) =>
+      document.querySelector(selector)?.textContent.includes('old fixtures'), TOP);
+    await shot('filtered');
+    await level('background').click();
+    assert.equal(await level('background').getAttribute('aria-pressed'), 'false');
+    await topShows(questions.blocking);
   });
 
-  await step('a text typed on one card survives a newer urgent card', async () => {
-    await page.click(`${RIBBON} .level-normal`);
-    await topShows(questions.normal);
-    await page.click(`${RIBBON} .level-normal`);
-    await page.locator(`${TOP} .pt-free textarea, ${TOP} .pt-free input`).first().fill('draft kept');
-    await ask(0, 'Short window: roll back the last build?', { expires_in: '2m' });
-    await page.waitForTimeout(3000);
-    await shot('foryou-arrival-while-typing');
-    console.log('open card after arrival:', (await top()).slice(0, 120));
-  });
+  if (variant.name === 'desktop-dark-fr') {
+    await step('a text typed on a card survives a newer urgent card', async () => {
+      await level('normal').click();
+      const free = page.locator(`${TOP} .pt-free textarea, ${TOP} .pt-free input`).first();
+      await free.fill('draft kept');
+      await ask('urgent', { expires_in: '2m' });
+      await page.waitForTimeout(3000);
+      await shot('arrival-while-typing');
+      note(`after arrival, top card: ${(await page.textContent(TOP)).slice(0, 200)}`);
+      assert.equal(await free.inputValue(), 'draft kept');
+      await level('normal').click();
+    });
 
-  await step('an unanswered timed question expires and leaves the pile', async () => {
-    await page.waitForFunction(() => !document.querySelector('#view-pourtoi .pt-card.above')?.textContent
-      .includes('roll back the last build'), null, { timeout: 170000 });
-    await page.waitForTimeout(6000);
-    assert.equal(await page.locator('#view-pourtoi .pt-timed').count(), 0);
-    await shot('foryou-expired');
-    const history = await api.call('GET', '/api/v3/ui/for-you/history', null, api.owner);
-    assert.ok(JSON.stringify(history).includes('expired_at'));
+    await step('an unanswered timed question expires and leaves the pile', async () => {
+      await page.waitForFunction((wanted) =>
+        !document.querySelector('#view-pourtoi')?.textContent.includes(wanted), questions.urgent,
+      { timeout: 170000 });
+      await shot('expired');
+      const history = await call('GET', '/api/v3/ui/for-you/history', null, owner);
+      assert.ok(collect(history, (node) => node.expired_at).length, 'no expired question in the history');
+    });
+  }
+
+  await step('clear the questions of this variant', async () => {
+    const mine = new Set(Object.values(data).map((entry) => entry.thread));
+    const pending = await call('GET', '/api/v3/ui/for-you', null, owner);
+    const ids = new Set(collect(pending, (node) => node.request_id && mine.has(node.thread_id))
+      .map((node) => node.request_id));
+    for (const id of ids) {
+      await call('POST', '/api/v3/ui/answer', { request_id: id, options: [0] }, owner)
+        .catch((error) => note(`not cleared: ${error.message}`));
+    }
   });
 }

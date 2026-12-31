@@ -1,66 +1,72 @@
 import assert from 'node:assert/strict';
+import { call, collect } from './calls.mjs';
+import { show } from './nav.mjs';
 
-export default async function scenario({ page, seed, api, step, shot }) {
-  const { session, thread } = seed;
-  const panel = () => api.call('GET', '/api/v3/ui/quotas', null, api.owner);
+export default async function ({ page, seed, step, shot, open, note }) {
+  const { headers, thread } = seed.subscriptions;
+  const owner = seed.base.owner;
   const account = async (label) => {
-    const found = [];
-    const walk = (node) => {
-      if (!node || typeof node !== 'object') return;
-      if (node.mode && node.id && JSON.stringify(node).includes(label)) found.push(node);
-      Object.values(node).forEach(walk);
-    };
-    walk(await panel());
+    const panel = await call('GET', '/api/v3/ui/quotas', null, owner);
+    const found = collect(panel, (node) => node.mode && node.id && JSON.stringify(node).includes(label));
     assert.ok(found.length, `no subscription ${label} in the panel`);
     return found.at(-1);
   };
-  const propose = async (label, value, why) => api.call('POST',
+  const setMode = async (label, mode) => call('POST',
+    `/api/v3/ui/tool-accounts/${(await account(label)).id}/mode`, { mode }, owner);
+  const propose = async (label, why) => call('POST',
     `/api/v3/tool-accounts/${(await account(label)).id}/setting-requests`,
-    { setting: 'mode', value, why, thread_id: thread }, session);
+    { setting: 'mode', value: 'suspended', why, thread_id: thread }, headers);
   const card = (label) => page.locator('#view-pourtoi .pt-card.pt-fr-sys', { hasText: label });
+  const reveal = async (label) => {
+    await open('/');
+    await page.locator('#view-pourtoi .pt-card').first().waitFor();
+    for (let i = 0; i < 20 && !await card(label).and(page.locator('.above')).count(); i += 1) {
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(400);
+    }
+    await card(label).waitFor();
+  };
   const choose = async (label, index) => {
     await card(label).locator('.pt-copt').nth(index).click();
     await card(label).locator('.btn.primary').click();
-    await card(label).waitFor({ state: 'detached', timeout: 20000 });
   };
 
+  await step('reset the three subscriptions', async () => {
+    for (const label of ['Essai Team', 'Essai Solo', 'Essai Spare']) await setMode(label, 'manual');
+  });
+
   await step('a proposal changes nothing before the answer', async () => {
-    const before = (await account('Essai Team')).mode;
-    await propose('Essai Team', 'suspended', 'Keep this one for reviews.');
-    await page.click('button.tab[data-view="pourtoi"]');
-    await card('Essai Team').waitFor({ timeout: 20000 });
-    assert.equal((await account('Essai Team')).mode, before);
+    await propose('Essai Team', 'Keep this one for reviews.');
+    await reveal('Essai Team');
+    assert.equal((await account('Essai Team')).mode, 'manual');
     await shot('setting-card');
   });
 
   await step('accepting applies it and the screen says so', async () => {
     await choose('Essai Team', 0);
+    await card('Essai Team').waitFor({ state: 'detached', timeout: 20000 });
     assert.equal((await account('Essai Team')).mode, 'suspended');
-    await page.click('button.tab[data-view="abonnements"], .more-item[data-view="abonnements"]');
+    await show(page, open, 'abonnements');
     await page.locator('#view-abonnements', { hasText: 'Essai Team' }).waitFor();
-    await shot('subscriptions-after-accept');
+    await shot('after-accept');
   });
 
   await step('refusing leaves the setting as it was', async () => {
-    const before = (await account('Essai Solo')).mode;
-    await propose('Essai Solo', 'suspended', 'Nearly used up.');
-    await page.click('button.tab[data-view="pourtoi"]');
-    await card('Essai Solo').waitFor({ timeout: 20000 });
+    await propose('Essai Solo', 'Nearly used up.');
+    await reveal('Essai Solo');
     await choose('Essai Solo', 1);
-    assert.equal((await account('Essai Solo')).mode, before);
+    await card('Essai Solo').waitFor({ state: 'detached', timeout: 20000 });
+    assert.equal((await account('Essai Solo')).mode, 'manual');
   });
 
   await step('a setting changed meanwhile is not overwritten', async () => {
-    await propose('Essai Spare', 'suspended', 'Spare it.');
-    const spare = await account('Essai Spare');
-    await card('Essai Spare').waitFor({ timeout: 20000 });
-    await api.call('POST', `/api/v3/ui/tool-accounts/${spare.id}/mode`,
-      { mode: spare.mode === 'manual' ? 'auto' : 'manual' }, api.owner);
-    const chosen = (await account('Essai Spare')).mode;
-    await card('Essai Spare').locator('.pt-copt').first().click();
-    await card('Essai Spare').locator('.btn.primary').click();
+    await propose('Essai Spare', 'Spare it.');
+    await reveal('Essai Spare');
+    await setMode('Essai Spare', 'auto');
+    await choose('Essai Spare', 0);
     await page.waitForTimeout(3000);
-    assert.equal((await account('Essai Spare')).mode, chosen);
-    await shot('setting-changed-meanwhile');
+    await shot('changed-meanwhile');
+    note(`changed meanwhile, screen says: ${(await page.locator('#view-pourtoi').innerText()).slice(0, 600)}`);
+    assert.equal((await account('Essai Spare')).mode, 'auto');
   });
 }
