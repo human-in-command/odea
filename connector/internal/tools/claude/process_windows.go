@@ -30,7 +30,7 @@ func exitJob(c *exec.Cmd, outsideJob bool) {
 
 func jobExitRefused(err error) bool { return errors.Is(err, windows.ERROR_ACCESS_DENIED) }
 
-func startDetached(cmd []string, folder string, env []string, output, errs string) (int, error) {
+func startDetached(cmd []string, folder string, env []string, input, output, errs string) (int, error) {
 	if len(cmd) == 0 {
 		return 0, errors.New("empty command")
 	}
@@ -52,7 +52,7 @@ func startDetached(cmd []string, folder string, env []string, output, errs strin
 			flags |= windows.CREATE_BREAKAWAY_FROM_JOB
 		}
 		c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: flags, HideWindow: true}
-		return c, c.Start()
+		return c, startOn(c, input)
 	}
 	c, err := launch(true)
 	if err != nil && jobExitRefused(err) {

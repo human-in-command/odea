@@ -7,7 +7,7 @@ import (
 
 func TestNewCommandClosesStdin(t *testing.T) {
 	t.Parallel()
-	c := newCommand([]string{"tool", "run"}, "/repo", []string{"A=B"})
+	c, _, _ := newCommand([]string{"tool", "run"}, "/repo", []string{"A=B"}, "")
 	if c.Stdin != nil {
 		t.Fatalf("turn stdin must be closed (nil), got %T", c.Stdin)
 	}
