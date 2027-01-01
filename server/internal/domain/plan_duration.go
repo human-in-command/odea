@@ -27,6 +27,8 @@ func (span PlanDuration) String() string {
 	return text.String()
 }
 
+func (PlanDuration) WebContractType() string { return "string" }
+
 func (span PlanDuration) MarshalText() ([]byte, error) { return []byte(span.String()), nil }
 
 func (span *PlanDuration) UnmarshalText(raw []byte) error {

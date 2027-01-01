@@ -104,14 +104,16 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		a.SpineJournal("launch %s: %s (session %d)", job, note, c.SID)
 	}
 	turn.Invite = prompt
-	argv, promptFile, _ := a.turnArgvAndPrompt(a.Goos, bin, turn, job)
+	argv, promptFile, err := a.turnArgvAndPrompt(a.Goos, bin, turn, job)
+	if err != nil {
+		turnspine.Abandon(&a.Core, c)
+		return nil, contract.NewRefusal("%v", err)
+	}
 	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_PI_JOB", job})
 	turnspine.KeepCredential(&a.Core, c, lease)
 	launchEnv, err := a.accessEnv(env, l.Role, c.SpineAccess(), lease, sup...)
 	if err != nil {
-		if promptFile != "" {
-			_ = os.Remove(promptFile)
-		}
+		promptFile.Remove()
 		a.Mu.Lock()
 		c.SetSpineTerminated(true)
 		a.Mu.Unlock()

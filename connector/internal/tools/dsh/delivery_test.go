@@ -28,7 +28,7 @@ func TestRunBatchSecondTurnRunsTheCheckedEnv(t *testing.T) {
 		c.SessionID = id
 		a.retain(c)
 		var gotArgv, gotEnv []string
-		a.LaunchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+		a.LaunchFile = func(argv []string, folder string, env []string, input, output, errs string) (currentTurn, error) {
 			gotArgv = append([]string(nil), argv...)
 			gotEnv = append([]string(nil), env...)
 			return newFakeTurn(loadFixture(t, "turn_resume.jsonl")), nil

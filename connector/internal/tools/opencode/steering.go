@@ -47,9 +47,9 @@ func (a *Agent) withServer(argv []string, modern bool) []string {
 
 // The helper's password is written 0600 for a restarted connector and given to it
 // through its environment.
-func (a *Agent) launchTurnFile(argv []string, folder string, env []string, output, errs string) (turnspine.Turn, error) {
+func (a *Agent) launchTurnFile(argv []string, folder string, env []string, input, output, errs string) (turnspine.Turn, error) {
 	if !isServerLaunch(argv) {
-		return turnspine.StartOnFiles(argv, folder, env, output, errs)
+		return turnspine.StartOnFiles(argv, folder, env, input, output, errs)
 	}
 	serverPath, passwordPath := turnFiles(errs)
 	clearTurnTraces(serverPath)
@@ -62,7 +62,7 @@ func (a *Agent) launchTurnFile(argv []string, folder string, env []string, outpu
 		return nil, err
 	}
 	env = append(append([]string(nil), env...), passwordEnv+"="+pw)
-	t, err := turnspine.StartOnFiles(fillServerPaths(argv, errs, output), folder, env, output, errs)
+	t, err := turnspine.StartOnFiles(fillServerPaths(argv, errs, output), folder, env, input, output, errs)
 	if err != nil {
 		_ = os.Remove(passwordPath)
 	}

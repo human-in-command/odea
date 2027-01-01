@@ -27,6 +27,7 @@ var domainAllowedDeps = map[string][]string{
 	"machines":     nil,
 	"memory":       nil,
 	"session":      nil,
+	"structures":   nil,
 	"content":      nil,
 	"ui":           nil,
 	"messaging":    {"content"},

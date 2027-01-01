@@ -62,8 +62,8 @@ type Agent struct {
 	candidates   func() []string
 	gitRoot      func(string) string
 	workRoot     func(string) string
-	start        func(argv []string, folder string, env []string) (currentTurn, error)
-	launchFile   func(argv []string, folder string, env []string, output, errs string) (currentTurn, error)
+	start        func(argv []string, folder string, env []string, input string) (currentTurn, error)
+	launchFile   func(argv []string, folder string, env []string, input, output, errs string) (currentTurn, error)
 	offService   func(cmd []string, unit string) []string
 	scopes       machine.Scopes
 	readCaps     func(bin string) cliCaps

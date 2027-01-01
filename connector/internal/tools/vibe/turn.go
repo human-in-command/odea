@@ -73,7 +73,7 @@ func hasArg(args []string, flag string) bool {
 
 func turnArgs(t Turn) []string {
 	a := []string{
-		"--prompt", cleanPrompt(t.Invite),
+		"--prompt",
 		"--output", "streaming",
 		"--auto-approve",
 		"--trust",
@@ -207,12 +207,12 @@ type currentTurn = turnspine.Turn
 
 var outputsWait = turnspine.OutputsWait
 
-func startTurn(argv []string, folder string, env []string) (currentTurn, error) {
-	return turnspine.Start(argv, folder, env)
+func startTurn(argv []string, folder string, env []string, input string) (currentTurn, error) {
+	return turnspine.Start(argv, folder, env, input)
 }
 
-func startTurnOnFiles(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
-	return turnspine.StartOnFiles(argv, folder, env, output, errs)
+func startTurnOnFiles(argv []string, folder string, env []string, input, output, errs string) (currentTurn, error) {
+	return turnspine.StartOnFiles(argv, folder, env, input, output, errs)
 }
 
 func summary(s, fallback string) string       { return turnspine.Summary(s, fallback) }
