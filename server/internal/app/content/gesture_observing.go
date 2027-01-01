@@ -37,8 +37,7 @@ func (s *Service) observeRedelivery(ctx context.Context, actor domain.Actor, thr
 	if err != nil {
 		return err
 	}
-	s.observeDocumentQuestion(ctx, actor, threadID, deck)
-	return nil
+	return s.observeDocumentQuestion(ctx, actor, threadID, deck)
 }
 
 func (s *Service) observeAskedChoice(ctx context.Context, actor domain.Actor, threadID, deckID int64, choices []domain.DeckChoice) error {
