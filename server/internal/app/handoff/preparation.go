@@ -137,6 +137,7 @@ func (s *Service) arbitrateHandoffLaunch(
 	if choicesErr != nil {
 		return handoffArbitrationResult{}, fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, choicesErr)
 	}
+	allInstallations = domain.FilterInstallationsForTried(allInstallations, project.closed)
 	_, availableInstallations, _ := toolaccountsapp.FilterAvailableInstallations(allInstallations, choices)
 	installations := availableInstallations
 	if reqTool != "" {
@@ -204,7 +205,7 @@ func (s *Service) prepareHandoffLaunch(
 		return preparedHandoff{}, err
 	}
 
-	project, err := s.loadHandoffProject(ctx, sess)
+	project, err := s.loadSuccessorProject(ctx, sess, in, currentTool)
 	if err != nil {
 		return preparedHandoff{}, err
 	}

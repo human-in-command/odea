@@ -2,6 +2,7 @@ package domain
 
 import (
 	"math"
+	"slices"
 	"time"
 )
 
@@ -14,8 +15,21 @@ func validRenewalDate(date string) bool {
 	return err == nil
 }
 
-func statesMonthlyCredit(acc ToolAccount) bool {
+func StatesMonthlyCredit(acc ToolAccount) bool {
 	return LosesUnusedCredit(acc) && acc.CreditPerMonthUSD > 0 && validRenewalDate(acc.CreditRenewsOn)
+}
+
+func PaidKeysClosedTo(accounts []ToolAccount, heldID int64) []TriedAttempt {
+	if !slices.ContainsFunc(accounts, func(acc ToolAccount) bool { return acc.ID == heldID && StatesMonthlyCredit(acc) }) {
+		return nil
+	}
+	var closed []TriedAttempt
+	for _, acc := range accounts {
+		if acc.ID != heldID && IsPaidPerUse(acc) {
+			closed = append(closed, TriedAttempt{Account: acc.ID})
+		}
+	}
+	return closed
 }
 
 func CreditPeriod(renewsOn string, now time.Time, loc *time.Location) (start, end time.Time, ok bool) {
@@ -38,7 +52,7 @@ func CreditPeriod(renewsOn string, now time.Time, loc *time.Location) (start, en
 
 func KeyCreditSpend(accounts []ToolAccount, now time.Time, loc *time.Location) (accountIDs []int64, since time.Time) {
 	for _, acc := range accounts {
-		if !statesMonthlyCredit(acc) {
+		if !StatesMonthlyCredit(acc) {
 			continue
 		}
 		start, _, _ := CreditPeriod(acc.CreditRenewsOn, now, loc)
@@ -51,7 +65,7 @@ func KeyCreditSpend(accounts []ToolAccount, now time.Time, loc *time.Location) (
 }
 
 func KeyCreditWindow(acc ToolAccount, sessions []UsageScreenSessionInput, now time.Time, loc *time.Location) (QuotaWindow, bool) {
-	if !statesMonthlyCredit(acc) {
+	if !StatesMonthlyCredit(acc) {
 		return QuotaWindow{}, false
 	}
 	start, end, _ := CreditPeriod(acc.CreditRenewsOn, now, loc)
@@ -68,7 +82,7 @@ func KeyCreditWindow(acc ToolAccount, sessions []UsageScreenSessionInput, now ti
 }
 
 func PauseBeforeRenewal(acc ToolAccount, pause AccountBackoff, now time.Time, loc *time.Location) AccountBackoff {
-	if pause.Stated || !statesMonthlyCredit(acc) || !isQuotaPause(pause.Reason) {
+	if pause.Stated || !StatesMonthlyCredit(acc) || !isQuotaPause(pause.Reason) {
 		return pause
 	}
 	if _, renewal, ok := CreditPeriod(acc.CreditRenewsOn, now, loc); ok && renewal.Before(pause.Until) {
