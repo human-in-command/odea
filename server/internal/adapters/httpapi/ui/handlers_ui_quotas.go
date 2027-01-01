@@ -53,7 +53,12 @@ func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) 
 		Allowances:  s.Allowances,
 	})
 	effectiveTier := domain.EffectiveBillingTier(detectedTier, s.BillingTierOverride)
+	var creditPerMonth *float64
+	if s.CreditPerMonthUSD > 0 {
+		creditPerMonth = &s.CreditPerMonthUSD
+	}
 	return &quotaAccountItem{
+		CreditPerMonthUSD:     creditPerMonth,
 		ID:                    s.ID,
 		Provider:              s.Provider,
 		ProviderLabel:         provLabel,
@@ -66,6 +71,7 @@ func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) 
 		BillingTierOverrideAt: httpx.NullableTimeStr(s.BillingTierOverrideAt),
 		PreferredTool:         httpx.NullableStrPtr(s.PreferredTool),
 		PromptCacheTTL:        httpx.PromptCacheChoicePtr(s.PromptCacheTTL),
+		CreditRenewsOn:        httpx.NullableStrPtr(s.CreditRenewsOn),
 		Key:                   s.Key,
 		Plan:                  planVal,
 		ManualOnly:            s.ManualOnly,
@@ -428,7 +434,7 @@ func (h *Handler) ComputeQuotaAccounts(ctx context.Context, userID int64, now ti
 		enrichQuotaAccess(&accounts[i], accountsIn[i], machines)
 	}
 	if includeUsage {
-		unread = h.attachKeyConsumption(ctx, userID, now, accounts, unread)
+		unread = h.attachKeyConsumption(ctx, userID, now, accounts, subscriptionsOf(accountsIn), unread)
 	}
 	return accounts, unread, nil
 }

@@ -36,6 +36,7 @@ type Stores struct {
 	Routing            toolaccountsports.RoutingRepository
 	AccountMerge       toolaccountsports.AccountMergeRepository
 	ProjectMarks       ports.ProjectMarksRepository
+	KeyCredit          *shared.KeyCredit
 }
 
 type livenessStore interface {

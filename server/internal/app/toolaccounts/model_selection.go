@@ -42,6 +42,15 @@ func (s *Service) loadUIToolAccountsState(ctx context.Context, ownerUserID int64
 func (s *Service) buildUIToolAccountsState(ctx context.Context, ownerUserID int64, data toolaccountsports.OwnerToolAccountData, now time.Time) uiToolAccountsState {
 	activeBySub, idleBySub := s.modelSelectionSessionCounts(ctx, ownerUserID, data.Installations, data.Accounts, now)
 	accViews, quotaAccounts, arb := buildModelSelectionAccountViews(data.Accounts, data.Quotas, data.Installations, activeBySub, idleBySub, now)
+	choosing := s.stores.KeyCredit.With(ctx, ownerUserID, data.Accounts, data.Quotas, now)
+	for _, window := range choosing[len(data.Quotas):] {
+		for _, acc := range data.Accounts {
+			if acc.ID == window.ToolAccountID {
+				quotaAccounts[domain.SubscriptionKey(acc.ID, acc.Provider)] = domain.BuildScopedQuotaAccount(acc.Provider, []domain.QuotaWindow{window}, now)
+			}
+		}
+	}
+	arb.ReadKeyFacts(data.Accounts, choosing)
 	return uiToolAccountsState{
 		accViews:      accViews,
 		accounts:      data.Accounts,
@@ -166,7 +175,7 @@ func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []dom
 	arb.Unknown = domain.UnknownFillings(domain.AccountsOn(installations, accounts), quotas, now)
 	arb.PreferredTools = domain.PreferredToolsOf(accounts)
 	arb.AccountTiers = domain.BillingTiersOf(accounts)
-	arb.ReadKeyFacts(accounts)
+	arb.ReadKeyFacts(accounts, quotas)
 	arb.QuotaPaused = domain.QuotaPausedProviders(accounts, now)
 	for prov, wins := range quotasByProv {
 		quotaAccounts[prov] = BuildQuotaAccount(prov, wins, now)

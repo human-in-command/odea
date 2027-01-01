@@ -44,8 +44,14 @@ func (s *Service) CheckSubscriptionSetting(ctx context.Context, ownerUserID, acc
 			current = domain.SettingDefaultCacheTTL
 		}
 		return current, asked, nil
+	case apiv3.SubscriptionSettingCreditPerMonth, apiv3.SubscriptionSettingCreditRenewsOn:
+		current, asked, _, ref := domain.ProposedKeyCredit(account, setting, asked)
+		if ref != nil {
+			return "", "", ref
+		}
+		return current, asked, nil
 	}
-	return "", "", domain.InvalidInput(apiv3.CodeInvalidField, "setting is not valid.", "Send mode, preferred_tool or prompt_cache_ttl.")
+	return "", "", domain.InvalidInput(apiv3.CodeInvalidField, "setting is not valid.", "Send mode, preferred_tool, prompt_cache_ttl, credit_per_month_usd or credit_renews_on.")
 }
 
 func (s *Service) checkProposedTool(ctx context.Context, ownerUserID int64, account domain.ToolAccount, asked string) (current, normalized string, err error) {
@@ -83,6 +89,28 @@ func (s *Service) ApplySubscriptionSetting(ctx context.Context, actor domain.Act
 		}
 		_, err := s.SetToolAccountPromptCacheTTL(ctx, actor, accountID, value)
 		return err
+	case apiv3.SubscriptionSettingCreditPerMonth, apiv3.SubscriptionSettingCreditRenewsOn:
+		return s.applyKeyCredit(ctx, actor, accountID, setting, value)
 	}
-	return domain.InvalidInput(apiv3.CodeInvalidField, "setting is not valid.", "Send mode, preferred_tool or prompt_cache_ttl.")
+	return domain.InvalidInput(apiv3.CodeInvalidField, "setting is not valid.", "Send mode, preferred_tool, prompt_cache_ttl, credit_per_month_usd or credit_renews_on.")
+}
+
+func (s *Service) applyKeyCredit(ctx context.Context, actor domain.Actor, accountID int64, setting apiv3.SubscriptionSetting, value string) error {
+	userID, _, err := requireUIActor(actor)
+	if err != nil {
+		return err
+	}
+	accounts, err := s.stores.ToolAccountModes.ListToolAccountsByOwner(ctx, userID)
+	if err != nil {
+		return err
+	}
+	found := slices.IndexFunc(accounts, func(account domain.ToolAccount) bool { return account.ID == accountID })
+	if found < 0 {
+		return domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id.")
+	}
+	_, _, terms, ref := domain.ProposedKeyCredit(accounts[found], setting, value)
+	if ref != nil {
+		return ref
+	}
+	return s.SetToolAccountKeyTerms(ctx, actor, accountID, terms)
 }

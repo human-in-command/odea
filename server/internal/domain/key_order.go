@@ -1,6 +1,10 @@
 package domain
 
-import "odea/shared/apiv3"
+import (
+	"slices"
+
+	"odea/shared/apiv3"
+)
 
 func BillsAtZero(acc ToolAccount) bool {
 	return IsAPIAccount(acc) && acc.AtZero == apiv3.AtZeroBills
@@ -10,9 +14,14 @@ func LosesUnusedCredit(acc ToolAccount) bool {
 	return IsPaidPerUse(acc) && !BillsAtZero(acc) && acc.UnusedCredit == apiv3.UnusedCreditLost
 }
 
-func (a *Arbiter) ReadKeyFacts(accounts []ToolAccount) {
-	a.PaidPerUse = PaidPerUseOf(accounts)
-	a.CreditLost = subscriptionsWhere(accounts, LosesUnusedCredit)
+func paidPerUseAmong(acc ToolAccount, windows []QuotaWindow) bool {
+	return IsPaidPerUse(acc) && !slices.ContainsFunc(windows, func(window QuotaWindow) bool {
+		return window.ToolAccountID == acc.ID && window.Source == QuotaSourceEstimate
+	})
+}
+
+func (a *Arbiter) ReadKeyFacts(accounts []ToolAccount, windows []QuotaWindow) {
+	a.PaidPerUse = subscriptionsWhere(accounts, func(acc ToolAccount) bool { return paidPerUseAmong(acc, windows) })
 	a.BillsAtZero = subscriptionsWhere(accounts, BillsAtZero)
 }
 

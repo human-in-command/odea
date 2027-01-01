@@ -2,6 +2,7 @@ package domain
 
 import (
 	"math"
+	"strconv"
 
 	"odea/shared/apiv3"
 )
@@ -35,4 +36,33 @@ func CheckKeyTerms(acc ToolAccount, terms KeyTerms) *Refusal {
 		return InvalidInput(apiv3.CodeInvalidField, "credit_renews_on is not a date.", "Send YYYY-MM-DD or null.")
 	}
 	return nil
+}
+
+func ProposedKeyCredit(acc ToolAccount, setting apiv3.SubscriptionSetting, value string) (current, asked string, terms KeyTerms, refusal *Refusal) {
+	terms = KeyTerms{UnusedCredit: acc.UnusedCredit, AtZero: acc.AtZero}
+	current, asked = SettingNoValue, value
+	if setting == apiv3.SubscriptionSettingCreditRenewsOn {
+		date := ""
+		if acc.CreditRenewsOn != "" {
+			current = acc.CreditRenewsOn
+		}
+		if value != SettingNoValue {
+			date = value
+		}
+		terms.CreditRenewsOn = &date
+		return current, asked, terms, CheckKeyTerms(acc, terms)
+	}
+	amount := 0.0
+	if acc.CreditPerMonthUSD > 0 {
+		current = strconv.FormatFloat(acc.CreditPerMonthUSD, 'f', -1, 64)
+	}
+	if value != SettingNoValue {
+		parsed, err := strconv.ParseFloat(value, 64)
+		if err != nil || !(parsed > 0) {
+			return current, asked, terms, InvalidInput(apiv3.CodeInvalidField, "credit_per_month_usd is not valid.", "Send an amount above 0 or none.")
+		}
+		amount, asked = parsed, strconv.FormatFloat(parsed, 'f', -1, 64)
+	}
+	terms.CreditPerMonthUSD = &amount
+	return current, asked, terms, CheckKeyTerms(acc, terms)
 }
