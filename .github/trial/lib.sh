@@ -36,7 +36,7 @@ healthy() { for _ in $(seq 1 60); do [ "$(sudo docker inspect --format '{{.State
 site() {
   local scheme="$1" name="$2" path="$3" cookie="/tmp/cookie-$2"; shift 3
   curl -ksS --resolve "$name:443:127.0.0.1" --resolve "$name:80:127.0.0.1" -b "$cookie" -c "$cookie" -o /tmp/answer -w '%{http_code}' \
-    -H 'Content-Type: application/json' -H 'X-Odea-Interface: 1' "$@" "$scheme://$name$path"
+    -H "Content-Type: ${TYPE:-application/json}" -H 'X-Odea-Interface: 1' "$@" "$scheme://$name$path"
 }
 account() { printf '{"login":"%s","email":"%s@example.test","personal_code":"trial-pass-2027"}' "$1" "$1"; }
 login() { printf '{"login":"%s","code":"trial-pass-2027"}' "$1"; }
@@ -46,3 +46,4 @@ d=json.load(sys.stdin)["domains"][0]
 print(json.dumps({"domainId":d["domainId"],"host":d["host"],"path":d["path"],"port":d["port"],"https":True,"certificateType":"none","serviceName":d["serviceName"],"domainType":"compose"}))')"
   api domain.update "$domain" > /tmp/domain.json
 }
+minio() { sudo docker exec -i "$(container "$1" odea-minio)" sh -c 'mc alias set t http://127.0.0.1:9000 "${MINIO_ROOT_USER:-agora}" "$(tr -d "\r\n" < /secrets/minio_password)" >/dev/null; '"$2"; }

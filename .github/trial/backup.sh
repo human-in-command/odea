@@ -4,7 +4,6 @@ source "$1/.github/trial/lib.sh"
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install websocket-client & venv=$!
 dokploy "$1"; id="$(template)"; https_domain "$id"; say "Odea deployed: $(deploy "$id")"; old="$(app "$id")"; healthy "$old"; sleep 4
 name="$(host "$id")"; say "account $(site https "$name" /api/v3/ui/setup -d "$(account emma)"), thread $(site https "$name" /api/v3/ui/threads -d '{"subject":"Kept by the backup"}')"
-minio() { sudo docker exec -i "$(container "$1" odea-minio)" sh -c 'mc alias set t http://127.0.0.1:9000 "${MINIO_ROOT_USER:-agora}" "$(tr -d "\r\n" < /secrets/minio_password)" >/dev/null; '"$2"; }
 echo kept-file | minio "$old" 'mc pipe t/agora-attachments/trial.txt >/dev/null'
 
 image="$(grep -oE 'cgr.dev/chainguard/minio@sha256:[0-9a-f]+' "$1/.github/trial/template/blueprints/odea/docker-compose.yml" | head -1)"
