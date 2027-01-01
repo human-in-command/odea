@@ -173,6 +173,18 @@ func (h *Handler) handleUISetToolAccountKeyTerms(resp http.ResponseWriter, req *
 	if body.AtZero != nil {
 		terms.AtZero = *body.AtZero
 	}
+	if body.CreditPerMonthUSD.IsSet() {
+		terms.CreditPerMonthUSD = new(float64)
+		if amount := body.CreditPerMonthUSD.Ptr(); amount != nil {
+			*terms.CreditPerMonthUSD = *amount
+		}
+	}
+	if body.CreditRenewsOn.IsSet() {
+		terms.CreditRenewsOn = new(string)
+		if date := body.CreditRenewsOn.Ptr(); date != nil {
+			*terms.CreditRenewsOn = *date
+		}
+	}
 	if err := h.deps.UI.SetToolAccountKeyTerms(req.Context(), actor, accountID, terms); err != nil {
 		httpx.WriteError(resp, req, h.deps.Logger, err)
 		return

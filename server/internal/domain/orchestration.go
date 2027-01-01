@@ -66,6 +66,8 @@ type ToolAccount struct {
 	PreferredTool         string
 	PromptCacheTTL        CacheWriteTTL
 	UnusedCredit          UnusedCredit
+	CreditPerMonthUSD     float64
+	CreditRenewsOn        string
 	AtZero                AtZero
 	AccessMode            AccessMode
 	CredentialCustody     CredentialCustody

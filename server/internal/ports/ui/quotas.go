@@ -34,6 +34,8 @@ type UIQuotaAccountRow struct {
 	ShareRead             bool
 	Shareless             bool
 	UnusedCredit          domain.UnusedCredit
+	CreditPerMonthUSD     float64
+	CreditRenewsOn        string
 	AtZero                domain.AtZero
 }
 

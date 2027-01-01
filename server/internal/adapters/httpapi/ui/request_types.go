@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/shared/apiv3"
 )
 
@@ -298,6 +299,9 @@ type keyTermsBody struct {
 	_            struct{}            `api:"name=KeyTermsIn"`
 	UnusedCredit *apiv3.UnusedCredit `json:"unused_credit" api:"required,null"`
 	AtZero       *apiv3.AtZero       `json:"at_zero" api:"required,null"`
+
+	CreditPerMonthUSD httpx.OptionalNull[float64] `json:"credit_per_month_usd" api:"null"`
+	CreditRenewsOn    httpx.OptionalNull[string]  `json:"credit_renews_on" api:"null,max=10"`
 }
 
 type displayBody struct {
