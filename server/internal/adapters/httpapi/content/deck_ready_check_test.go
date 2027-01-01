@@ -89,3 +89,108 @@ func TestReadyRefusesWhileAPanelIsToWriteUntilConfirmed(t *testing.T) {
 		}
 	})
 }
+
+func TestReadyRefusalNamesThePositionOfThePendingPanel(t *testing.T) {
+	env := newWave4aEnv(t)
+	ctx := context.Background()
+	deckID := env.seedDeck(t, "Position", "decide", "draft", "human")
+	if _, err := env.content.AddBlock(ctx, env.operator, env.threadID, deckID, contentapp.AddBlockInput{Type: "text", Content: "Intro"}); err != nil {
+		t.Fatalf("intro: %v", err)
+	}
+	block, err := env.content.AddBlock(ctx, env.operator, env.threadID, deckID, contentapp.AddBlockInput{
+		Type: "text", Content: "## Costs", ToWrite: true,
+	})
+	if err != nil {
+		t.Fatalf("announce: %v", err)
+	}
+	var position int
+	if err := env.pool.QueryRow(ctx, `SELECT position FROM blocks WHERE id = $1`, block.ID).Scan(&position); err != nil {
+		t.Fatalf("position: %v", err)
+	}
+	if position < 2 {
+		t.Fatalf("the announced panel sits at position %d, want one after the intro", position)
+	}
+	path := fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/ready", env.threadID, deckID)
+	code, out := env.do(t, http.MethodPost, path, map[string]any{"check_writing": true})
+	if code != http.StatusConflict {
+		t.Fatalf("ready = %d %v, want 409", code, out)
+	}
+	details, _ := out["details"].(map[string]any)
+	panels, _ := details["panels"].([]any)
+	if len(panels) != 1 {
+		t.Fatalf("details = %v, want one panel", details)
+	}
+	panel, _ := panels[0].(map[string]any)
+	if got := panel["position"]; got != float64(position) {
+		t.Fatalf("refusal names position %v, want %d", got, position)
+	}
+}
+
+func TestReadyWarnsOnlyAnotherAgentWhileTheOwnerSessionLives(t *testing.T) {
+	env := newWave4aEnv(t)
+	ctx := context.Background()
+	name := func(writer domain.ActorIdentity) string { return writer.Handle() }
+	owner := domain.Actor{Kind: domain.ActorSession, UserID: env.userID, AgentID: env.authorID, SessionID: env.newSess, AgentName: "author", MachineName: "laptop"}
+
+	readyDeck := func(t *testing.T, title string) int64 {
+		t.Helper()
+		deckID := env.seedDeck(t, title, "decide", "draft", "human")
+		if _, err := env.content.AddBlock(ctx, env.operator, env.threadID, deckID, contentapp.AddBlockInput{Type: "text", Content: "Intro"}); err != nil {
+			t.Fatalf("intro: %v", err)
+		}
+		return deckID
+	}
+	hasWarning := func(res contentapp.SetDeckReadyResult) bool {
+		for _, w := range res.Warnings {
+			if w.Code == domain.DeckWarningNotDocumentOwner {
+				return true
+			}
+		}
+		return false
+	}
+
+	t.Run("the owner's own delivery carries no warning", func(t *testing.T) {
+		deckID := readyDeck(t, "Owner delivers")
+		res, err := env.content.SetDeckReady(ctx, owner, env.threadID, deckID, false, true, false, name)
+		if err != nil {
+			t.Fatalf("owner delivers: %v", err)
+		}
+		if hasWarning(res) {
+			t.Fatalf("the owner got a not_document_owner warning: %+v", res.Warnings)
+		}
+	})
+
+	t.Run("with every panel written, another agent delivers and gets the warning", func(t *testing.T) {
+		reviewer := addReviewer(t, env)
+		deckID := readyDeck(t, "All written")
+		res, err := env.content.SetDeckReady(ctx, reviewer, env.threadID, deckID, false, true, false, name)
+		if err != nil {
+			t.Fatalf("reviewer delivers a written document: %v", err)
+		}
+		if !hasWarning(res) {
+			t.Fatalf("no not_document_owner warning on a written document: %+v", res.Warnings)
+		}
+	})
+}
+
+func addReviewer(t *testing.T, env *wave4aEnv) domain.Actor {
+	t.Helper()
+	ctx := context.Background()
+	var machineID, agentID, sessionID int64
+	if err := env.pool.QueryRow(ctx, `SELECT machine_id FROM agents WHERE id = $1`, env.authorID).Scan(&machineID); err != nil {
+		t.Fatalf("machine of the author: %v", err)
+	}
+	if err := env.pool.QueryRow(ctx, `INSERT INTO agents (machine_id, agent_type, name, repo, created_at, last_seen_at)
+		VALUES ($1, 'ai', 'reviewer', 'agora', $2, $2) RETURNING id`, machineID, env.now).Scan(&agentID); err != nil {
+		t.Fatalf("reviewer agent: %v", err)
+	}
+	if err := env.pool.QueryRow(ctx, `INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at)
+		VALUES ($1, 'rev4a', 'cli', 'poll', $2, $2) RETURNING id`, agentID, env.now).Scan(&sessionID); err != nil {
+		t.Fatalf("reviewer session: %v", err)
+	}
+	if _, err := env.pool.Exec(ctx, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
+		env.threadID, agentID, sessionID, env.now); err != nil {
+		t.Fatalf("reviewer participant: %v", err)
+	}
+	return domain.Actor{Kind: domain.ActorSession, UserID: env.userID, AgentID: agentID, SessionID: sessionID, AgentName: "reviewer", MachineName: "box"}
+}

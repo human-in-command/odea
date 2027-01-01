@@ -56,6 +56,6 @@ func NotDocumentOwnerWarning(ownerAgent, callerAgent int64, callerSession *int64
 	}
 	return DeckWarning{
 		Code:    DeckWarningNotDocumentOwner,
-		Message: "This document was delivered by someone other than its owner, who is still working: the owner will see the delivery.",
+		Message: "This document was delivered by someone other than its owner, whose session is still working. The delivery does not notify the owner: tell them in the thread if they need to know.",
 	}, true
 }

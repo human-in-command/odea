@@ -19,7 +19,7 @@ func (r *ContentRepo) ListDeckPreparationBlocks(ctx context.Context, deckIDs []i
 		       b.created_by, COALESCE(ca.agent_type, ''),
 		       b.updated_by, COALESCE(ua.agent_type, ''),
 		       b.writer_session, b.writing_since, b.announced_at, ws.ended_at,
-		       ws.agent_id, wa.agent_type, wa.name, wm.name, wa.repo, ws.code, ws.role
+		       ws.agent_id, wa.agent_type, wa.name, wm.name, wa.repo, ws.code, ws.role, b.position
 		FROM blocks b
 		JOIN decks dk ON dk.id = b.deck_id
 		LEFT JOIN agents ca ON ca.id = b.created_by
@@ -47,6 +47,7 @@ func (r *ContentRepo) ListDeckPreparationBlocks(ctx context.Context, deckIDs []i
 			&blk.UpdatedBy, &blk.UpdatedByActor.AgentType,
 			&claim.sessionID, &claim.since, &claim.announcedAt, &claim.endedAt,
 			&claim.agentID, &claim.agentType, &claim.name, &claim.machine, &claim.repo, &claim.code, &claim.role,
+			&blk.Position,
 		); err != nil {
 			return nil, fmt.Errorf("scan deck preparation block: %w", err)
 		}
