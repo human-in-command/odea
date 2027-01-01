@@ -43,8 +43,13 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
     await shot('levels');
   });
 
-  await step('a timed question arriving takes the top with a countdown and no reminder', async () => {
+  await step('a timed question arriving keeps the open card and takes the top on return', async () => {
     await ask('timed', { expires_in: '30m' });
+    await level('timed').waitFor();
+    await page.waitForTimeout(2000);
+    await shot('timed-arrived');
+    await onTop(questions.blocking);
+    await open('/');
     await onTop(questions.timed);
     const before = await page.textContent(`${TOP} .pt-count`);
     await page.waitForTimeout(2500);
@@ -72,7 +77,7 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
 
   if (variant.name === 'desktop-dark-fr') {
     await step('a text typed on a card survives a newer urgent card', async () => {
-      const free = page.locator(`${TOP} .pt-free textarea, ${TOP} .pt-free input`).first();
+      const free = page.locator(`${TOP} .pt-text`).first();
       await free.fill('draft kept');
       await ask('urgent', { expires_in: '2m' });
       await page.waitForTimeout(4000);
