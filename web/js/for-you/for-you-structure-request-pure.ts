@@ -74,7 +74,7 @@ export function requestLines(card: StructureRequestCard): string[] {
   const ready = (card.comparison.ready || []).map((seat) => seatName(card, seat.seat)).join(', ');
   const held = heldText(card);
   const open = (card.open_threads || []).map((thread) => tp('structures.req_open_thread', {
-    thread: thread.name, documents: (thread.documents || []).map((document) => document.title || document.key).join(', '),
+    thread: thread.name, documents: (thread.documents || []).map((pinned) => pinned.title || pinned.key).join(', '),
   })).join(' ');
   return [
     `${whatChanges(card)} ${whatAccepting(card)}`,
