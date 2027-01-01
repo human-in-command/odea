@@ -148,7 +148,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(ephemeral)
 
-	// Seed baseline user, machine, agent, session, and thread.
 	var userID, machineID, agentID, sessionID, threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, auto_successor, auto_successor_threshold)
@@ -337,7 +336,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			}
 		}
 
-		// Verify contenthttp.AttachmentToJSON via list endpoint.
 		listCode, listOut := doJSON(opActor, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/attachments", threadID), nil)
 		if listCode != http.StatusOK {
 			t.Fatalf("list attachments: status=%d body=%v", listCode, listOut)
@@ -353,7 +351,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			}
 		}
 
-		// Verify contenthttp.BlockToJSON via deck + attachment block.
 		dkCode, dkOut := doJSON(agentActor, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadID), map[string]any{
 			"title":  "MIME Block Check",
 			"nature": "read",
@@ -375,7 +372,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			t.Fatalf("contenthttp.BlockToJSON attachment.type = %v, want image/png", blkAtt["type"])
 		}
 
-		// Verify downloadAttachmentForRequest, HTTP download, preview, and thumbnail.
 		for _, s := range samples {
 			attID := uploadedIDs[s.filename]
 			req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/attachments/%d", threadID, attID), nil)
@@ -452,7 +448,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			}
 		}
 
-		// Verify stored emojis in PostgreSQL.
 		rows, err := pool.Query(ctx, `SELECT emoji FROM reactions WHERE message_id = $1 ORDER BY emoji`, msgID)
 		if err != nil {
 			t.Fatalf("query reactions: %v", err)
@@ -479,7 +474,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			}
 		}
 
-		// DELETE /reactions/d-accord must remove 👍.
 		delCode, delOut := doJSON(
 			opActor,
 			http.MethodDelete,
@@ -542,7 +536,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	})
 
 	t.Run("handoff_successor_name_and_auto_cooldown", func(t *testing.T) {
-		// Helper to inspect the spawn action parameters for a handoff.
 		getActionParams := func(actionID int64) (string, map[string]any) {
 			t.Helper()
 			var actType string
@@ -557,7 +550,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			return actType, params
 		}
 
-		// 1. RequestHandoff with immediate note on session with empty role -> falls back to AgentName ("builder").
 		h1, err := handoffSvc.RequestHandoff(ctx, opActor, sessionID, handoffapp.RequestHandoffInput{
 			HandoffNote: "Immediate relay note for successor.",
 			Reason:      "manual test",
@@ -576,7 +568,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			t.Fatalf("RequestHandoff spawn action name = %q, want %q (params=%v)", gotName, "builder", params)
 		}
 
-		// 2. Two-step RequestHandoff + DepositHandoffNote on a second session with explicit role.
 		var session2ID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO sessions (code, agent_id, role, adapter, wake_mode, cwd)
@@ -610,7 +601,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			t.Fatalf("DepositHandoffNote spawn action name = %q, want %q (params=%v)", gotName, "reviewer", params2)
 		}
 
-		// 3. Auto-handoff 1-hour cooldown guard in PutConnectorSessionMetrics.
 		var session3ID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO sessions (code, agent_id, role, adapter, wake_mode, cwd)
@@ -663,7 +653,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			t.Fatalf("abandon auto handoff: %v", err)
 		}
 
-		// 10 minutes later: cooldown MUST block a repeated auto-handoff.
 		clk.Advance(10 * time.Minute)
 		used2 := 225000
 		acks2, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machineActor, []runtimeapp.ConnectorSessionMetricInput{
@@ -682,7 +671,6 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			t.Fatalf("expected 1h cooldown to block auto-handoff after 10m, got %+v", acks2)
 		}
 
-		// 55 more minutes later (65m total > 1h): cooldown expired, auto-handoff may trigger again.
 		clk.Advance(55 * time.Minute)
 		used3 := 230000
 		acks3, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machineActor, []runtimeapp.ConnectorSessionMetricInput{

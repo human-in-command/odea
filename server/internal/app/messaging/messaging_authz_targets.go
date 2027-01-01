@@ -1,7 +1,5 @@
 package messaging
 
-// Target resolution and reference visibility checks.
-
 import (
 	"context"
 	"errors"
@@ -127,8 +125,6 @@ func (s *Service) resolveDispoTarget(ctx context.Context, raw, base string, team
 	}, true, nil
 }
 
-// attachListeningLiaisonToTarget attaches the active listening liaison
-// session to a team target that has none yet.
 func (s *Service) attachListeningLiaisonToTarget(ctx context.Context, target resolvedTarget, teamID *int64) (resolvedTarget, error) {
 	if teamID == nil || *teamID <= 0 || isHumanAgentType(target.agentType) || target.sessionID != nil {
 		return target, nil
@@ -315,8 +311,6 @@ func collectSessionRedirects(targets []resolvedTarget) []domain.SessionRedirect 
 	return out
 }
 
-// resolveHumanAgentTarget resolves an @odea human login as a fallback when
-// no agent declares that handle.
 func (s *Service) resolveHumanAgentTarget(ctx context.Context, actor domain.Actor, parsed domain.AgentTarget, resolveErr error) (resolvedTarget, bool, error) {
 	if !errors.Is(resolveErr, domain.ErrNotFound) || !domain.IsHumanAddressSuffix(parsed.MachineName) || s.auth == nil {
 		return resolvedTarget{}, false, nil
@@ -353,8 +347,6 @@ func (s *Service) resolveHumanAgentTarget(ctx context.Context, actor domain.Acto
 	}, true, nil
 }
 
-// resolveAgentLiveSessionTarget resolves a non-human agent through its sole
-// live session, refusing ambiguous bare addresses.
 func (s *Service) resolveAgentLiveSessionTarget(ctx context.Context, actor domain.Actor, agent domain.Agent, machineName string, resolvedOwnerID int64) (resolvedTarget, bool, error) {
 	if isHumanAgentType(agent.AgentType) {
 		return resolvedTarget{}, false, nil

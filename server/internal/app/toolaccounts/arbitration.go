@@ -57,8 +57,6 @@ func (b *arbitrationBoard) pick(rank int) (*domain.ArbitrationChoice, string) {
 	return nil, "best_quota"
 }
 
-// forProject is the board narrowed to what the marks of a project allow on these
-// installations.
 func (b *arbitrationBoard) forProject(installations []domain.Installation, project domain.ProjectMarks) *arbitrationBoard {
 	out := *b
 	if project.ClientZDR || project.NoSupervised {
@@ -71,8 +69,6 @@ func (b *arbitrationBoard) forProject(installations []domain.Installation, proje
 	return &out
 }
 
-// spentCredit is the window that leaves a model's subscription without credit, nil when
-// it has some.
 func (b *arbitrationBoard) spentCredit(m domain.AvailableModel) *domain.QuotaWindow {
 	wins, ok := b.quotasByKey[m.DecisionKey()]
 	if !ok && m.ToolAccountID == 0 {
@@ -91,8 +87,6 @@ func (b *arbitrationBoard) automaticPick(rank int) (*domain.ArbitrationChoice, s
 	return choice, reason
 }
 
-// candidates evaluates every model of a level; choice is the one it gives, nil
-// when none of them does.
 func (b *arbitrationBoard) candidates(rank int, choice *domain.ArbitrationChoice) []domain.LevelCandidate {
 	catalog := b.catalog
 	if b.hasSubscriptionBoard() {
@@ -291,7 +285,6 @@ func BuildQuotaAccount(provider string, windows []domain.QuotaWindow, now time.T
 	return domain.BuildScopedQuotaAccount(provider, windows, now)
 }
 
-// shownFilling is a filling as the interface shows it, nil without a reading.
 func shownFilling(filling float64, known bool) *float64 {
 	if !known {
 		return nil
@@ -307,7 +300,6 @@ func roundedFilling(filling *float64) *float64 {
 	return &rounded
 }
 
-// shownPace is a pace as the interface shows it, nil without a reading.
 func shownPace(pace float64, known bool) *float64 {
 	if !known {
 		return nil

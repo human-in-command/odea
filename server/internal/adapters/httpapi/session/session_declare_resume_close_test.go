@@ -176,7 +176,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 			t.Fatalf("stored repo_remote = %q, want stripped forge.example/org/my-app", storedRemote)
 		}
 
-		// Same name with a different agent_type -> 409 name_taken_on_machine.
 		st, conflictBody := client.DoJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name":       "my-app-claude",
 			"agent_type": "gemini",
@@ -186,7 +185,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 			t.Fatalf("name conflict: status=%d body=%v", st, conflictBody)
 		}
 
-		// Duplicate role on POST -> accepted with role in ignored (case/accent insensitive).
 		decl2 := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"agent_type": "claude-code",
 			"repo":       "my-app",
@@ -200,7 +198,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 			t.Fatalf("expected role in ignored, got %v", decl2["ignored"])
 		}
 
-		// Duplicate role on PATCH -> 409 role_taken.
 		sid2 := int64(decl2["session_id"].(float64))
 		stPatch, patchBody := client.DoJSON(http.MethodPatch, fmt.Sprintf("/api/v3/sessions/%d", sid2), machHeaders, map[string]any{
 			"role": "REVISION",
@@ -223,7 +220,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 			t.Fatalf("61-rune role status=%d, want 422", stLong)
 		}
 
-		// Advance cursor on sid, close sid, then re-declare with same session_key -> outcome=resumed.
 		if _, err := pool.Exec(ctx, `UPDATE sessions SET inbox_msg_cursor = 42, inbox_bc_cursor = 7 WHERE id = $1`, sid); err != nil {
 			t.Fatalf("set cursors: %v", err)
 		}
@@ -256,7 +252,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 	})
 
 	t.Run("accept pending_invitations on session declaration", func(t *testing.T) {
-		// Create a starter session and thread, plus a target agent with a pending invitation.
 		starter := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name": "starter", "agent_type": "claude-code", "repo": "demo",
 		}, http.StatusOK)
@@ -287,7 +282,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 			t.Fatalf("seed pending_invitation: %v", err)
 		}
 
-		// Target agent comes online -> pending invitation accepted automatically!
 		reborn := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name": "offline-worker", "agent_type": "gemini", "repo": "demo",
 		}, http.StatusOK)
@@ -326,7 +320,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		_ = pool.QueryRow(ctx, `SELECT agent_id FROM sessions WHERE id = $1`, creatorSID).Scan(&creatorAgentID)
 		_ = pool.QueryRow(ctx, `SELECT agent_id FROM sessions WHERE id = $1`, peerSID).Scan(&peerAgentID)
 
-		// Open thread where departing session is creator AND holds the mandate.
 		openTh := client.MustJSON(http.MethodPost, "/api/v3/threads", creatorHeaders, map[string]any{
 			"subject":      "Open thread for close cleanup",
 			"participants": []string{"successor@workstation#" + peer["code"].(string)},
@@ -340,7 +333,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 			t.Fatalf("set mandate: %v", err)
 		}
 
-		// Archived thread where departing session participates -> MUST NOT be mutated!
 		archTh := client.MustJSON(http.MethodPost, "/api/v3/threads", creatorHeaders, map[string]any{
 			"subject":      "Archived thread immutable",
 			"participants": []string{"successor@workstation#" + peer["code"].(string)},
@@ -350,8 +342,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 			t.Fatalf("archive thread: %v", err)
 		}
 
-		// Seed a 'launch' handoff on creatorSID (MUST stay 'launch' on close),
-		// and a 'handoff_note' handoff on a separate closing session (MUST become 'abandoned').
 		noteSess := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name": "departing-note", "agent_type": "claude-code", "repo": "demo",
 		}, http.StatusOK)
@@ -375,7 +365,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 			t.Fatalf("seed note handoff: %v", err)
 		}
 
-		// Close both departing sessions.
 		client.MustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", creatorSID), creatorHeaders, map[string]any{
 			"reason": "detached",
 		}, http.StatusOK)
@@ -383,14 +372,12 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 			"reason": "detached",
 		}, http.StatusOK)
 
-		// 1) Archived thread still has the departing session participant row.
 		var archPartCount int
 		_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, archTID, creatorSID).Scan(&archPartCount)
 		if archPartCount != 1 {
 			t.Fatalf("archived thread was mutated: participant count = %d, want 1", archPartCount)
 		}
 
-		// 2) Launch handoff stayed 'launch', handoff_note became 'abandoned'.
 		var launchState, noteState string
 		_ = pool.QueryRow(ctx, `SELECT state FROM handoffs WHERE id = $1`, launchHandoffID).Scan(&launchState)
 		_ = pool.QueryRow(ctx, `SELECT state FROM handoffs WHERE id = $1`, noteHandoffID).Scan(&noteState)
@@ -401,7 +388,6 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 			t.Fatalf("handoff_note state = %q, want abandoned", noteState)
 		}
 
-		// 3) Open thread transferred creator to peer, lifted mandate, removed departing session, and emitted 'removed' message.
 		var newCreatorAgent int64
 		var newCreatorSess *int64
 		var mandateMode string

@@ -8,7 +8,7 @@ type handoffNoteBody struct {
 type handoffBody struct {
 	_              struct{} `api:"name=HandoffIn,nullable,optional"`
 	Reason         string   `json:"reason"`
-	DelayMinutes   int      `json:"delay_minutes" api:"hidden"`
+	DelayMinutes   int      `json:"delay_minutes"`
 	Tool           string   `json:"tool" api:"null,max=40"`
 	Model          string   `json:"model" api:"null,max=100"`
 	Reasoning      string   `json:"reasoning" api:"null,max=40"`
@@ -18,7 +18,7 @@ type handoffBody struct {
 	Confirm        bool     `json:"confirm" api:"default=false"`
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
 	ConfirmExhausted bool   `json:"confirm_exhausted" api:"default=false"`
-	HandoffNote      string `json:"handoff_note" api:"hidden"`
+	HandoffNote      string `json:"handoff_note"`
 	TriggerKind      string `json:"trigger_kind" api:"hidden"`
 	ApprovedBy       int64  `json:"approved_by"`
 	// The successor's subscription, by id. Left out, Odea picks it, and a session on an API-key subscription stays on it.

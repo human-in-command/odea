@@ -13,7 +13,6 @@ import (
 
 const networkColorPaletteSize = domain.RepoColorPaletteSize
 
-// PinThreadResult describes the state after pinning a thread.
 type PinThreadResult struct {
 	ThreadID int64
 	Pinned   bool
@@ -22,7 +21,6 @@ type PinThreadResult struct {
 	Since    time.Time
 }
 
-// SetThreadPinMarkResult describes the state after setting a thread pin mark.
 type SetThreadPinMarkResult struct {
 	ThreadID int64
 	Pinned   bool

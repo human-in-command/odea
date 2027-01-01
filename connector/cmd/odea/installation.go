@@ -1,7 +1,5 @@
 package main
 
-// `odea install`, `odea enroll`, `odea uninstall` and `odea update`.
-
 import (
 	"encoding/json"
 	"errors"
@@ -147,7 +145,6 @@ service. Says "service restarted" only when the new version answers on the
 socket (45 s at most).
 `
 
-// lineOptions: --name value, --name=value and flags; error otherwise.
 func lineOptions(argv []string, values, flags []string) (map[string]string, map[string]bool, error) {
 	v, d := map[string]string{}, map[string]bool{}
 	contains := func(l []string, s string) bool {
@@ -219,7 +216,6 @@ type localConfigURL struct {
 	URL string `json:"url"`
 }
 
-// localURL: --url, otherwise config.json, otherwise ODEA_URL.
 func localURL(explicit string, c state.Paths) string {
 	if explicit != "" {
 		return strings.TrimRight(explicit, "/")
@@ -281,8 +277,6 @@ func runEnroll(argv []string, output io.Writer) int {
 	if v["code"] != "" {
 		tok, machineName, pubKey, err = installation.ExchangeCode(url, v["code"], name)
 	} else {
-		// the account the machine will belong to; otherwise that of the
-		// token present.
 		account := v["account"]
 		if account == "" {
 			account = installation.TokenAccount(url, installation.ReadToken(existingToken))
@@ -313,18 +307,14 @@ func runEnroll(argv []string, output io.Writer) int {
 	return grammar.OK
 }
 
-// tryBinary: `<binary> version --verifier`, 10 s at most. The former name
-// on purpose: the candidate may be older than this binary (a manifest served
-// again), it must understand the call.
+// Calls `version --verifier` (10 s at most): an older candidate must still understand that name.
 func tryBinary(binary string) (string, error) {
 	cmd, end := machine.CommandWithTimeout(10*time.Second, binary, "version", "--verifier")
 	defer end()
 	hideWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {
-		// The failure is said — exit code and stderr returned with the error
-		// (a detached daemon died with 0xc0000142 without the log saying
-		// more).
+		// Returns the exit code and stderr with the error: a detached daemon once died with 0xc0000142 and logged nothing.
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
 			return string(out), fmt.Errorf("exit %d, stderr %q : %w",
@@ -383,25 +373,13 @@ func runUpdate(hostMachine contract.Machine, argv []string, output io.Writer) in
 		fmt.Fprintf(output, "update: %s available (this version: %s)\n", m.Version, version.Version)
 		return grammar.OK
 	}
-	// If the service is going to be restarted, first wait for the end of the
-	// turns it has in flight (at most update.MaxTurnsWait), asked through
-	// its socket — between the trial of the binary and its replacement. The
-	// drain — the service's delivery is suspended during this wait (no new
-	// turn starts); `suspendue` stays noted, to lift it if the installation
-	// fails (the service would still live, mute — the suspension now carries
-	// a deadline, the service never stays mute by accident). The drain does
-	// not wait for itself — the signal carries the version and the command's
-	// identification variables; the service removes the calling session's
-	// turn (designated as in the rest of the CLI). From a terminal without a
-	// session: everyone is waited for, as before. Each step is said, with
-	// the time: the next incident reads at a glance.
+	// Drain before the replacement: wait for the turns in flight (at most update.MaxTurnsWait), delivery suspended meanwhile.
+	// Keep the suspension noted: if the install fails it is lifted, so the service never stays mute.
 	updateJournal := func(l string) { fmt.Fprintln(output, time.Now().Format("15:04:05")+" · "+l) }
 	var wait func()
 	suspendedOne := false
 	if s := hostMachine.Service(); s != nil && !installation.WithoutActivation() {
 		wait = func() {
-			// called between the successful trial and the replacement: the
-			// trial has just passed.
 			updateJournal("update: binary " + m.Version + " tried; replacement after the drain of the turns in flight")
 			suspendServiceDelivery(hostMachine, "update "+m.Version+" asked at the socket", updateJournal)
 			suspendedOne = true
@@ -422,9 +400,7 @@ func runUpdate(hostMachine contract.Machine, argv []string, output io.Writer) in
 	}
 	updateJournal(fmt.Sprintf("update: %s installed (%s; the former one kept as %s)", m.Version, c.Binary, c.Previous))
 	if s := hostMachine.Service(); s != nil && !installation.WithoutActivation() {
-		// On Windows, the connector in place can live outside the task
-		// (schtasks /End does not reach it): stopped through its socket if
-		// it knows how, otherwise the new version takes over.
+		// schtasks /End does not reach a connector running outside the task: stop it through its socket first.
 		stopBeforeRestart(hostMachine, m.Version, func(l string) { fmt.Fprintln(output, l) })
 		if err := s.Restart(); err != nil {
 			fmt.Fprintf(output, "service not restarted (%v): it will do it on its own when it sees the binary change\n", err)
@@ -433,7 +409,6 @@ func runUpdate(hostMachine contract.Machine, argv []string, output io.Writer) in
 			}
 			return grammar.OK
 		}
-		// "restarted" only if the new version answers.
 		view, answers := awaitVersion(hostMachine, m.Version, restartVersionWait)
 		l, ok := restartLine(m.Version, view, answers, runtime.GOOS)
 		fmt.Fprintln(output, l)
@@ -444,19 +419,10 @@ func runUpdate(hostMachine contract.Machine, argv []string, output io.Writer) in
 	return grammar.OK
 }
 
-// restartVersionWait: the time left to the new version to answer on the
-// socket after the restart of the service.
 const restartVersionWait = 45 * time.Second
 
-// serviceTurnsInFlight: the turns in flight of the machine's service, through
-// its socket (turns_in_flight signal). No-empty `version` marks the drain of
-// an update — the signal carries the version and the command's `indices`,
-// the service designates its calling session there (as the rest of the CLI
-// does) and removes its turn from the returned list. Empty: the whole list
-// (an older version, or --force which cuts everything, calling turn
-// included). Service unreachable: none (nothing is in flight in a stopped
-// service); service of a version without this signal: none known, the
-// restart happens without waiting (as before the wait existed).
+// A service without this signal (an older version), or unreachable, has nothing to wait for: the restart goes ahead.
+// An empty version means no drain: the whole list is returned, --force included.
 func serviceTurnsInFlight(m contract.Machine, version string, hints map[string]string) []string {
 	var signal turnsInFlightSignalPayload
 	if version != "" {
@@ -469,10 +435,6 @@ func serviceTurnsInFlight(m contract.Machine, version string, hints map[string]s
 	return rep.Strings("turns")
 }
 
-// drainHints: the identification variables set in the command's
-// environment (those of the grammar: ODEA_SESSION_ID/CODE, then the tools'
-// variables), so that the service designates its calling session as the rest
-// of the CLI does.
 func drainHints() map[string]string {
 	hints := map[string]string{}
 	if g, err := grammar.Embedded(); err == nil {
@@ -485,12 +447,7 @@ func drainHints() map[string]string {
 	return hints
 }
 
-// suspendServiceDelivery / liftServiceDelivery: the drain of a
-// redeployment, asked from the service through its socket. The command
-// passes its `reason` (version, by whom), said in the service log — an older
-// version does not send one, the previous text holds. Service of a version
-// without these signals, or unreachable: nothing — the restart will also
-// wait for the turns started in the meantime, nothing else changes.
+// A service of an older version (no such signal), or an unreachable one: nothing is suspended, the restart waits for the turns instead.
 func suspendServiceDelivery(m contract.Machine, reason string, journal func(string)) {
 	signal := suspendSignal{Reason: reason}
 	if shim.SendSignal(m, suspendDeliverySignal, signal, 5*time.Second, false) == nil {

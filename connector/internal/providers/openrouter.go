@@ -1,14 +1,7 @@
 package providers
 
-// The OpenRouter account of OpenCode, and its quota, read from OpenRouter's
-// `GET /api/v1/key` with the key itself (measured): its spending limit in dollars
-// (`limit`, `limit_remaining`, `limit_reset`) and the daily allowance of free
-// requests (`free_model_daily_requests`), which OpenRouter resets at midnight UTC.
-//
-// The key is read from a file, never from the configuration: the section's
-// `cle_fichier`, otherwise the `{file:…}` that OpenCode's own configuration
-// gives for `provider.openrouter.options.apiKey`. It is sent to OpenRouter only,
-// and its identifier in Odea is a digest of it (neither the key nor its start).
+// The key is read from a file, never from the configuration, and sent to OpenRouter only.
+// OpenRouter resets the free daily allowance of requests at midnight UTC.
 
 import (
 	"encoding/json"
@@ -28,23 +21,18 @@ import (
 )
 
 const (
-	// OpenRouterKeyInfo: the key's own state (limit, usage, free allowance).
 	OpenRouterKeyInfo   = "https://openrouter.ai/api/v1/key"
 	openRouterCacheTTL  = 5 * time.Minute
 	openRouterMaxKeyLen = 200
 )
 
-// ErrNoOpenRouter: no readable key.
 var ErrNoOpenRouter = errors.New("OpenRouter key missing or unreadable")
 
-// reFileRef: `{file:<path>}` in OpenCode's configuration.
 var reFileRef = regexp.MustCompile(`^\{file:([^}]+)\}$`)
 
-// OpenRouter: the machine's OpenRouter account (OpenCode).
 type OpenRouter struct {
-	conf *config.AccountConfig
-	home string
-	// fetch: the body of GET /api/v1/key (replaceable by tests).
+	conf  *config.AccountConfig
+	home  string
 	fetch func(key string) ([]byte, error)
 
 	mu     sync.Mutex
@@ -67,7 +55,6 @@ func (*OpenRouter) AllMeans() map[string]contract.Means {
 	}}
 }
 
-// keyFile: where the key lives ("": nowhere known).
 func (o *OpenRouter) keyFile() string {
 	if o.conf != nil && !o.conf.Disabled && o.conf.KeyFile != "" {
 		return machine.Expand(o.conf.KeyFile)
@@ -75,16 +62,12 @@ func (o *OpenRouter) keyFile() string {
 	return openCodeKeyFile(o.home, OpenCodeKeyFile)
 }
 
-// OpenCodeKeyFile (pure): the file OpenCode's configuration names for the
-// OpenRouter key, "" if it names none.
 func OpenCodeKeyFile(config string) string { return openCodeConfigKeyFile(config, "openrouter") }
 
-// credential: the key read from its file.
 func (o *OpenRouter) credential() CredentialResult {
 	return FindCredential(keyFormat(openRouterMaxKeyLen), fileSource("key_file", o.keyFile()))
 }
 
-// MachineAccounts: one account when OpenCode can read a key.
 func (o *OpenRouter) MachineAccounts() ([]contract.LocalAccount, error) {
 	k := o.credential().Value.Reveal()
 	if k == "" {
@@ -98,7 +81,7 @@ func (o *OpenRouter) MachineAccounts() ([]contract.LocalAccount, error) {
 	}}, nil
 }
 
-// Identifier: `openrouter:key:<digest>` — neither the key nor its start.
+// The identifier carries a digest of the key: neither the key nor its start may appear in it.
 func (*OpenRouter) Identifier(c contract.LocalAccount) string {
 	s := c.Conf.IdentityKey
 	return s
@@ -118,7 +101,6 @@ func (o *OpenRouter) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.Quot
 	return ""
 }
 
-// ReadQuotas: the last reading, run again after five minutes.
 func (o *OpenRouter) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -140,7 +122,7 @@ func (o *OpenRouter) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error)
 	return o.quota, o.err
 }
 
-// fetchOpenRouterKey: GET /api/v1/key. The error never carries the key.
+// The error never carries the key.
 func fetchOpenRouterKey(key string) ([]byte, error) {
 	req, err := http.NewRequest(http.MethodGet, OpenRouterKeyInfo, nil)
 	if err != nil {
@@ -195,8 +177,6 @@ func readOpenRouterKeyState(body []byte) (openRouterKeyState, bool) {
 	return answer.Data, true
 }
 
-// OpenRouterQuotas (pure): the `day` window of the free allowance and the credit
-// window of the key's spending limit, each when the answer carries it.
 func OpenRouterQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 	unreadable := errors.New("OpenRouter /api/v1/key: unreadable free tier allowance or spending limit")
 	state, ok := readOpenRouterKeyState(body)
@@ -217,8 +197,6 @@ func OpenRouterQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 	return &contract.Quotas{Reliability: contract.Observed, Windows: windows}, nil
 }
 
-// openRouterCredit (pure): a limit that renews is `credit_day`, `credit_week` or
-// `credit_month`; one that does not is `credit`, ending when the key expires.
 func openRouterCredit(state openRouterKeyState, now time.Time) (contract.Window, bool) {
 	if state.Limit == nil || *state.Limit <= 0 || state.LimitRemaining == nil {
 		return contract.Window{}, false

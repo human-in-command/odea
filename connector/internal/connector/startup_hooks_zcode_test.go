@@ -12,9 +12,6 @@ import (
 	"odea/connector/internal/tools/zcode"
 )
 
-// The Windows machine's case with the real ZCode: ~/.zcode/cli/config.json
-// does not exist — startup creates it with the three hooks; a foreign hook
-// of an existing file is kept, and a backup precedes the write.
 func TestRepairHooksZCodeCreatesAndCompletesFile(t *testing.T) {
 	home := t.TempDir()
 	testhome.Set(t, home)
@@ -39,7 +36,6 @@ func TestRepairHooksZCodeCreatesAndCompletesFile(t *testing.T) {
 		t.Fatalf("second passage : %q", l)
 	}
 
-	// A file with another hook and without ours: completed, the rest kept.
 	other := `{"model":"glm","hooks":{"enabled":true,"events":{"Stop":[{"hooks":[{"type":"command","command":"autre-hook","enabled":true}]}]}}}`
 	if err := os.WriteFile(file, []byte(other), 0o600); err != nil {
 		t.Fatal(err)

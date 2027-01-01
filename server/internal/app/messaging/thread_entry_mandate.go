@@ -30,14 +30,12 @@ type RejectJoinRequestResult struct {
 	Reason     string
 }
 
-// TakeThreadMandateResult holds the updated thread and system message ID after a mandate transfer.
 type TakeThreadMandateResult struct {
 	Thread          domain.ThreadDetail
 	SystemMessageID int64
 }
 
-// CreateJoinRequest submits an entry request for an invitation-only thread, or reports
-// Free: true when the thread accepts direct joins.
+// CreateJoinRequest reports Free: true when the thread accepts direct joins.
 func (s *Service) CreateJoinRequest(ctx context.Context, actor domain.Actor, threadID int64, rawReason string) (CreateJoinRequestResult, error) {
 	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 || actor.AgentID <= 0 {
 		return CreateJoinRequestResult{}, domain.Forbidden(
@@ -494,8 +492,6 @@ func validateMandateLineAndTime(rawLine, rawHumanSpokeAt string, now time.Time) 
 	return line, spokeAt, nil
 }
 
-// mandateOutsideRefusal is what the mandate answers a session that is not in
-// the thread.
 func (s *Service) mandateOutsideRefusal(ctx context.Context, actor domain.Actor, threadID int64) (*domain.Refusal, error) {
 	th, err := s.loadThreadForAuthorization(ctx, threadID)
 	if err != nil {

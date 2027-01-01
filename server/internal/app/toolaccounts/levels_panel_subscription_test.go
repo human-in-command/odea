@@ -177,7 +177,6 @@ func TestLevelsPanelBackoffAndModelsIsolatedPerSubscription(t *testing.T) {
 		t.Fatalf("accB = %+v, want RetryAt nil and BillingTier=paid", byID[accB])
 	}
 
-	// panelLevel candidates: accA carries RetryAt & quota_paused; accB carries no RetryAt & best_quota.
 	std := b.panelLevel(domain.StandardRank)
 	if std.Chosen == nil || std.Chosen.AccountID != accB {
 		t.Fatalf("standard chosen = %+v, want accB", std.Chosen)

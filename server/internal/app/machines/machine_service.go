@@ -59,8 +59,6 @@ func (s *Service) ListAdminMachines(ctx context.Context, actor domain.Actor, inc
 	return s.stores.Machines.ListMachines(ctx, 0, includeRetired)
 }
 
-// ValidateSelfRevoke verifies that the caller is an enrolled,
-// non-interface machine of kind "machine" allowed to revoke its own token.
 func ValidateSelfRevoke(actor domain.Actor, kind string, isInterface bool) error {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return domain.Forbidden(

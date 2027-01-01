@@ -281,17 +281,15 @@ func TestLaunchAuthZGuards(t *testing.T) {
 	}
 	svc := newTestService(stubTxManager{}, lot1aStores(orchRepo), lot1aAccountStores(orchRepo), machRepo, nil, msgSvc, bus, clk)
 
-	// 2a. Liaison session refused 403 liaison_cannot_launch.
 	liaisonActor := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 9, SessionID: 99, MachineName: "devbox"}
 	_, err := svc.LaunchSession(ctx, liaisonActor, LaunchSessionInput{ThreadID: 10, Machine: "devbox", Tool: "claude-code"})
 	assertRefusal(t, err, 403, domain.CodeLiaisonCannotLaunch)
 
-	// 2b. Archived thread refused 409 thread_archived.
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 	_, err = svc.LaunchSession(ctx, op, LaunchSessionInput{ThreadID: 11, Machine: "devbox", Tool: "claude-code"})
 	assertRefusal(t, err, 409, apiv3.CodeThreadArchived)
 
-	// 2c. Team thread: a member launches there from the interface, on their own machine;
+	// Team thread: a member launches there from the interface, on their own machine;
 	// nobody else does, and no launch creates one.
 	orchRepo.postedThreads = nil
 	agent := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 5, SessionID: 50, MachineName: "devbox"}
@@ -340,12 +338,10 @@ func TestLaunchAuthZGuards(t *testing.T) {
 	})
 	assertRefusal(t, err, 409, domain.CodeTeamThreadLaunch)
 
-	// 2d. Non-participant session refused 403 not_participant.
 	outsider := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 6, SessionID: 60, MachineName: "devbox"}
 	_, err = svc.LaunchSession(ctx, outsider, LaunchSessionInput{ThreadID: 10, Machine: "devbox", Tool: "claude-code"})
 	assertRefusal(t, err, 403, apiv3.CodeNotParticipant)
 
-	// 2e. Unapproved repository: operator gets 409 repository_needs_approval; agent session gets 403 repository_not_approved.
 	_, err = svc.LaunchSession(ctx, op, LaunchSessionInput{ThreadID: 10, Machine: "devbox", Tool: "claude-code", Repo: "unapproved-repo"})
 	assertRefusal(t, err, 409, apiv3.CodeRepositoryNeedsApproval)
 
@@ -353,7 +349,6 @@ func TestLaunchAuthZGuards(t *testing.T) {
 	_, err = svc.LaunchSession(ctx, participant, LaunchSessionInput{ThreadID: 10, Machine: "devbox", Tool: "claude-code", Repo: "unapproved-repo", Because: "test"})
 	assertRefusal(t, err, 403, apiv3.CodeRepositoryNotApproved)
 
-	// Confirm repository -> participant session launch succeeds.
 	orchRepo.choices = []domain.InventoryChoice{
 		{MachineID: 10, Kind: "repository", Key: "/home/dev/unapproved-repo", State: "confirmed"},
 	}
@@ -392,19 +387,16 @@ func TestTerminateAuthZAndAgoraSeulMode(t *testing.T) {
 
 	svc := newTestService(stubTxManager{}, lot1aStores(orchRepo), lot1aAccountStores(orchRepo), nil, sessRepo, nil, bus, clk)
 
-	// Unrelated session 999 cannot kill worker 200 or coordinator 100.
 	outsider := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 9, SessionID: 999}
 	_, err := svc.TerminateSession(ctx, outsider, 200, "nope")
 	assertRefusal(t, err, 403, domain.CodeNotLauncher)
 	_, err = svc.TerminateSession(ctx, outsider, 100, "nope")
 	assertRefusal(t, err, 403, domain.CodeNotLauncher)
 
-	// Worker 200 cannot kill its launcher (coordinator 100).
 	worker := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 2, SessionID: 200}
 	_, err = svc.TerminateSession(ctx, worker, 100, "mutiny")
 	assertRefusal(t, err, 403, domain.CodeNotLauncher)
 
-	// Successor 101 of launcher 100 CAN kill worker 200.
 	successor := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 1, SessionID: 101}
 	act, err := svc.TerminateSession(ctx, successor, 200, "batch done")
 	if err != nil {
@@ -414,7 +406,6 @@ func TestTerminateAuthZAndAgoraSeulMode(t *testing.T) {
 		t.Fatalf("live session terminate state = %q, want requested", act.State)
 	}
 
-	// Dead session 300 closes immediately in agora_seul mode.
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 	deadAct, err := svc.TerminateSession(ctx, op, 300, "cleanup")
 	if err != nil {

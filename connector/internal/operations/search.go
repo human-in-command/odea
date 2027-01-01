@@ -7,10 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// search (search): the memory search of the server, one line per result —
-// when, what kind, the thread, the author, an excerpt, the command that opens
-// it — then the cursor of the next page. A refusal comes back as the server
-// wrote it: why, and what to do.
 func (g *Operations) search(a A, _ *string) (Output, error) {
 	var words []string
 	for _, w := range a.List("words") {
@@ -46,9 +42,6 @@ func (g *Operations) search(a A, _ *string) (Output, error) {
 			l += " · " + res.Author
 		}
 		l += " · " + res.Excerpt
-		// An automatic answer says so in the line, even when a long question
-		// cuts the excerpt before the wording; the excerpt already showing it
-		// is not repeated.
 		if res.Automatic && !strings.Contains(res.Excerpt, automaticMark) {
 			l += " · " + automaticMark
 		}
@@ -70,12 +63,10 @@ func (g *Operations) search(a A, _ *string) (Output, error) {
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
-// automaticMark is the wording of an automatic answer, as the server writes it
-// (domain.AutomaticAnswerText). The connector cannot import the server's
-// domain, so the wording is kept here, and the test pins it.
+// Wording of an automatic answer, as the server writes it (domain.AutomaticAnswerText).
+// The connector cannot import the server's domain, so the test pins the wording.
 const automaticMark = "Automatic answer (sent by Odea, not typed by the human)"
 
-// matchCount writes a number of results, singular for one.
 func matchCount(n int) string {
 	if n == 1 {
 		return "1 result"

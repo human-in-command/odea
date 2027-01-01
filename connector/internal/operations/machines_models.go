@@ -9,11 +9,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TargetOf: the target of a machine from its declared system
-// ("windows-amd64"); "" if the os or the arch is missing. The declared
-// system mixes vocabularies (the arch of a Linux comes from uname: "x86_64",
-// "aarch64"; the targets and Windows say "amd64", "arm64"): we bring it back
-// to GOOS-GOARCH, like the connector's machine.BuildTarget.
+// Linux reports uname arches (x86_64, aarch64) where targets and Windows say amd64, arm64: mapped back to GOOS-GOARCH, as machine.BuildTarget does.
 func TargetOf(sy *apiv3.MachineSystem) string {
 	if sy == nil || sy.OS == "" || sy.Arch == "" {
 		return ""
@@ -32,16 +28,7 @@ func TargetOf(sy *apiv3.MachineSystem) string {
 	return osName + "-" + arch
 }
 
-// Late: "pas de binaire <target> en <version>" when the served version
-// has no binary for a machine's platform — on condition that the version is
-// meant for it (without a `machines` list, or with its machine in it: a
-// version first set for one server does not concern a Windows machine). The
-// incident behind it: four releases without a Windows binary, a Windows
-// machine stuck on an old one without anything saying so.
-// decodeOnboardingVersionsRaw decodes /api/v3/onboarding/agora/versions into
-// apiv3.OnboardingVersions while preserving the distinction between an absent
-// "machines" key (nil, applies to every machine) and an explicit null or
-// non-array "machines" value (empty slice, applies to none).
+// An absent "machines" key applies to every machine; an explicit null or non-array value applies to none.
 func decodeOnboardingVersionsRaw(raw json.RawMessage, dst *apiv3.OnboardingVersions) {
 	_ = decodeRawJSON(bytes.TrimSpace(raw), dst)
 	if dst.Machines == nil {
@@ -93,10 +80,6 @@ func parseInstallationModels(i *apiv3.MachineInstallation) []apiv3.InstallationM
 	return models
 }
 
-// ModelLine: the model that leaves without --model on an installation
-// that spawns — `agora_model` (Odea's default, set by the server if it is
-// in the catalogue), otherwise the `default` entry of the declared catalogue
-// (the tool's default). "": the installation does not spawn.
 func ModelLine(i *apiv3.MachineInstallation) string {
 	if i == nil || i.Capabilities == nil {
 		return ""
@@ -221,7 +204,7 @@ func newModelCatalogGroup(i *apiv3.MachineInstallation, rawDescs json.RawMessage
 		} else if r, ok := rawIntField(rawDescs, descKey, "rank"); ok {
 			g.rank = r
 		}
-		// Legacy servers also served cost/benchmark/description alongside rank.
+		// Legacy servers also served cost, benchmark and description next to rank.
 		g.cost = rawStringField(rawDescs, descKey, "cost")
 		g.marker = rawStringField(rawDescs, descKey, "benchmark")
 		g.desc = rawStringField(rawDescs, descKey, "description")
@@ -237,13 +220,7 @@ func newModelCatalogGroup(i *apiv3.MachineInstallation, rawDescs json.RawMessage
 	return g
 }
 
-// ModelCatalogLines: for `odea machines --models`, details the tool's
-// models sorted from the lightest to the strongest according to the server's
-// model_descriptions, grouping the effort variants of a same base model
-// to stay concise and readable by agents.
-//
-// rawDescs carries the raw model_descriptions of the installation, so a
-// legacy server's loosely typed descriptions still reach the catalog.
+// rawDescs: a legacy server's loosely typed model descriptions still reach the catalog.
 func ModelCatalogLines(i *apiv3.MachineInstallation, rawDescs json.RawMessage) []string {
 	raws := parseInstallationModels(i)
 	if len(raws) == 0 {

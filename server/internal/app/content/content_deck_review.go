@@ -8,8 +8,7 @@ import (
 	contentports "odea/server/internal/ports/content"
 )
 
-// LoadOperatorHumanAgentIDs returns primaryAgentID followed by any other human
-// agent IDs owned by userID.
+// primaryAgentID comes first in the result.
 func (s *Service) LoadOperatorHumanAgentIDs(ctx context.Context, userID, primaryAgentID int64) []int64 {
 	humanIDs := make([]int64, 0, 4)
 	if primaryAgentID > 0 {
@@ -97,8 +96,7 @@ func (s *Service) DeckVersionView(ctx context.Context, actor domain.Actor, threa
 	}), nil
 }
 
-// FinalizeDeckReviewExit files the deck read state, closes the version the human
-// reads and posts the exit message if there is one, in one transaction.
+// The read state, the version close and the exit message share one transaction.
 func (s *Service) FinalizeDeckReviewExit(
 	ctx context.Context,
 	userID int64,

@@ -7,8 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestFoldersWireBytes freezes the exact JSON wire bytes of
-// GET /api/v3/connector/folders after moving its response struct to shared/apiv3.
 func TestFoldersWireBytes(t *testing.T) {
 	t.Parallel()
 

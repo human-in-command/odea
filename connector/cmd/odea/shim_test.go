@@ -18,8 +18,6 @@ type shimRoundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f shimRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// A hook runner reads exit code 2 as "block the tool". An event or a shape this
-// binary does not know must warn on the error output and exit 0.
 func TestRunShimUnknownEventNeverBlocks(t *testing.T) {
 	prev := incidents.Default()
 	defer incidents.SetDefault(prev)

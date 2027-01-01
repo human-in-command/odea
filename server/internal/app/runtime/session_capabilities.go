@@ -41,7 +41,6 @@ func normalizeMissingKindsMap(in map[string]string) map[string]string {
 	return out
 }
 
-// sessionCapabilities is what a session stores of what its tool can do. A
 // capability's value is free: each tool and connector version reports its own.
 type sessionCapabilities struct {
 	Missing      map[string]json.RawMessage `json:"missing"`

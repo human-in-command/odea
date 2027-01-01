@@ -117,7 +117,6 @@ func (s *Service) autoAnswerRecord(ctx context.Context, requestID int64) (domain
 	return rec, err
 }
 
-// AutoAnswerCorrectionFacts returns what is known before correcting.
 func (s *Service) AutoAnswerCorrectionFacts(ctx context.Context, actor domain.Actor, requestID int64) (apiv3.AutoAnswerCorrectionFacts, error) {
 	if _, _, err := s.autoAnswerCard(ctx, actor, requestID); err != nil {
 		return apiv3.AutoAnswerCorrectionFacts{}, err

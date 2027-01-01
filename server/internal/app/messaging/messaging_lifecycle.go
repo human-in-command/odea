@@ -1,7 +1,5 @@
 package messaging
 
-// Thread lifecycle: goals, closing and reopening.
-
 import (
 	"context"
 	"errors"
@@ -45,8 +43,6 @@ func (s *Service) CountGoalMessagesSince(ctx context.Context, threadID int64, si
 	return s.stores.Conduct.CountNonSystemMessagesSince(ctx, threadID, since)
 }
 
-// CountGoalRemindersSince returns how many stale goal reminders the thread
-// recorded since the last review of its goal.
 func (s *Service) CountGoalRemindersSince(ctx context.Context, threadID int64, since time.Time) (int, error) {
 	return s.stores.Reminders.CountGoalRemindersSince(ctx, threadID, since)
 }
@@ -150,8 +146,6 @@ func (s *Service) applyThreadGoal(
 	return res, nil
 }
 
-// lockAuthorizedThreadForGoal locks and loads a thread for a goal update,
-// enforcing operability and rejecting archived threads.
 func (s *Service) lockAuthorizedThreadForGoal(txCtx context.Context, actor domain.Actor, threadID int64, requireOperable bool) (domain.Thread, error) {
 	return s.lockAuthorizedThreadForGoalAction(txCtx, actor, threadID, requireOperable, false)
 }
@@ -235,8 +229,6 @@ func buildThreadGoalEvent(actor domain.Actor, decision domain.GoalUpdateDecision
 	return content, rawEventData, nil
 }
 
-// CloseThread closes an open thread with a conclusion, enforcing pre-flight
-// confirmation when open requests remain.
 func (s *Service) CloseThread(ctx context.Context, actor domain.Actor, in CloseThreadInput) (domain.ThreadDetail, error) {
 	if !actor.IsAuthenticated() {
 		return domain.ThreadDetail{}, domain.ErrUnauthorized
@@ -272,9 +264,6 @@ func (s *Service) loadThreadForClose(ctx context.Context, actor domain.Actor, th
 	return th, err
 }
 
-// isAbsentCreator tells whether the session acts as the creator of a thread opened
-// without it: the thread records that, the session is not one of its participants,
-// and it is still admitted to the thread.
 func (s *Service) isAbsentCreator(ctx context.Context, actor domain.Actor, th domain.Thread) (bool, error) {
 	var sessionID *int64
 	if actor.SessionID > 0 {
@@ -298,7 +287,6 @@ func (s *Service) isAbsentCreator(ctx context.Context, actor domain.Actor, th do
 	return s.sessionThreadAdmitted(ctx, actor, th)
 }
 
-// closeThreadInTx closes a thread and records its conclusion in one transaction.
 func (s *Service) closeThreadInTx(ctx context.Context, entry domain.ThreadStateEntry, actor domain.Actor, in CloseThreadInput, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, *int64, error) {
 	var (
 		closed        domain.Thread
@@ -367,8 +355,6 @@ func (s *Service) closeThreadInTx(ctx context.Context, entry domain.ThreadStateE
 	return closed, parts, notifyMach, notifyUsers, threadOwnerID, nil
 }
 
-// recordThreadClose revokes grants, cancels invites, stops wakeups and
-// records the close message and decision.
 func (s *Service) recordThreadClose(txCtx context.Context, entry domain.ThreadStateEntry, th domain.Thread, updated domain.Thread, ident resolvedActorIdentity, actor domain.Actor, revokedBy *int64, conclusion string, now time.Time) (domain.Thread, error) {
 	if err := s.stores.ThreadGrants.RevokeThreadAgentGrants(txCtx, th.ID, revokedBy, now); err != nil {
 		return updated, err
@@ -477,7 +463,6 @@ func (s *Service) ReopenThread(ctx context.Context, actor domain.Actor, in Reope
 	return s.buildThreadDetail(ctx, reopened, parts)
 }
 
-// reopenThreadInTx reopens a thread and records its decision in one transaction.
 func (s *Service) reopenThreadInTx(ctx context.Context, entry domain.ThreadStateEntry, actor domain.Actor, in ReopenThreadInput, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, error) {
 	var (
 		reopened    domain.Thread

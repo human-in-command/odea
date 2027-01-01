@@ -1,11 +1,6 @@
 package connector
 
-// What the SERVICE knows about its tools — its PATH is not the terminal's
-// (in a beta test: `odea etat` said nothing about the tools, only the
-// service log proved Claude was confirmed). Served by the `tools` signal of
-// the local socket; read by `odea etat` (with the gaps with the terminal)
-// and by the final check of `odea installer` (spawn / terminate: yes or no,
-// why, what to do).
+// The service's PATH is not the terminal's: in a beta test, odea etat showed nothing about the tools and only the service log proved Claude was confirmed.
 
 import (
 	"encoding/json"
@@ -18,17 +13,14 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// ToolSignal: the name of the local socket signal.
 const ToolSignal = contract.SignalTools
 
-// ToolCapabilityView is the status of a tool capability in ToolView.
 type ToolCapabilityView struct {
 	Yes    bool   `json:"yes"`
 	Kind   string `json:"kind"`
 	Reason string `json:"reason,omitempty"`
 }
 
-// ToolView describes a tool as reported by the local service `tools` signal.
 type ToolView struct {
 	Tool             string                  `json:"tool"`
 	Executable       *string                 `json:"executable"`
@@ -57,7 +49,6 @@ func capabilityView(e contract.State) ToolCapabilityView {
 	return ToolCapabilityView{Yes: false, Kind: string(apiv3.CapabilityUnsupported), Reason: "capability not supported by the tool"}
 }
 
-// ToolsView: one object per installed or chosen tool.
 func (c *Connector) ToolsView() []ToolView {
 	out := []ToolView{}
 	for _, o := range c.Tools {
@@ -113,7 +104,6 @@ func DecisionSentence(reason string) string {
 	return reason
 }
 
-// action: what to do, depending on the reason of a missing capability.
 func action(tool, reason string) string {
 	switch {
 	case strings.Contains(reason, "not found") || strings.Contains(reason, "introuvable"):
@@ -156,8 +146,6 @@ func formatToolHead(t ToolView) (head, ver, bin string) {
 	return head, ver, bin
 }
 
-// ToolLines: `odea status`. `terminal(exe)`: what the PATH of this
-// terminal finds ("": nothing), to tell the gap with the service.
 func ToolLines(view []ToolView, terminal func(exe string) string) []string {
 	if len(view) == 0 {
 		return []string{"tools: no tool detected by the service"}
@@ -224,9 +212,6 @@ func formatTestedRange(r contract.TestedRangePayload) string {
 	}
 }
 
-// VerifyCapabilities: the final check of the installation, for the selected
-// tools: true if each one spawns and terminates; one line per tool (with the
-// reason and the action when that is not the case).
 func VerifyCapabilities(view []ToolView, retained map[string]bool) (bool, []string) {
 	seenSet := map[string]*ToolView{}
 	for i := range view {
@@ -277,7 +262,6 @@ func VerifyCapabilities(view []ToolView, retained map[string]bool) (bool, []stri
 	return ok, out
 }
 
-// ToolsFromResponse decodes the service's tool entries from a JSON-decoded socket response.
 func ToolsFromResponse(v any) []ToolView {
 	if v == nil {
 		return nil

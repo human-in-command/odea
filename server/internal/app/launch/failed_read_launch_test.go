@@ -11,7 +11,6 @@ import (
 
 var errStoreDown = errors.New("store down")
 
-// failingReads is lot1aOrchRepo with one read made to fail, named by fail.
 type failingReads struct {
 	*lot1aOrchRepo
 	fail string

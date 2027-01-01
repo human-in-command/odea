@@ -7,9 +7,6 @@ import (
 	"odea/connector/internal/grammar"
 )
 
-// Invalid --for values on `odea doc attach` must fail locally with exit code 2
-// and actionable usage text before any socket connection (nil machine proves
-// nothing was sent to the connector or server).
 func TestDocAttachInvalidForRejectedLocally(t *testing.T) {
 	var output, errs strings.Builder
 	code := command(nil, []string{"doc", "attach", "42", "12", "--for", "invalid"}, nil, &output, &errs)
@@ -23,7 +20,6 @@ func TestDocAttachInvalidForRejectedLocally(t *testing.T) {
 	}
 }
 
-// `odea help doc` documents both --confirm and --for human on `doc attach`.
 func TestHelpDocDocumentsAttachFlags(t *testing.T) {
 	var output, errs strings.Builder
 	code := command(nil, []string{"help", "doc"}, nil, &output, &errs)

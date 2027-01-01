@@ -141,27 +141,22 @@ func TestContextWindowOfUsesCatalogReader(t *testing.T) {
 
 	tool := &fakeCatalogTool{
 		models: []contract.CatalogModel{
-			{ID: "claude-opus-4-5-20251101", Window: 250_000}, // host/config override
+			{ID: "claude-opus-4-5-20251101", Window: 250_000},
 		},
 	}
 
-	// Explicit adapter window wins first.
 	if got := contextWindowOf(tool, "claude-opus-4-5-20251101", 300_000, snap); got != 300_000 {
 		t.Fatalf("explicit window = %d, want 300000", got)
 	}
-	// Exact tool CatalogModels window takes precedence over catalog entry.
 	if got := contextWindowOf(tool, "claude-opus-4-5-20251101", 0, snap); got != 250_000 {
 		t.Fatalf("tool catalog window = %d, want 250000", got)
 	}
-	// [1m] window suffix resolves via CatalogReader.
 	if got := contextWindowOf(tool, "claude-opus-4-5-20251101[1m]", 0, snap); got != 1_000_000 {
 		t.Fatalf("[1m] suffix window = %d, want 1000000", got)
 	}
-	// Alias resolves via CatalogReader.
 	if got := contextWindowOf(tool, "claude-opus-5.5", 0, snap); got != 1_000_000 {
 		t.Fatalf("alias window = %d, want 1000000", got)
 	}
-	// Family prefix resolves via CatalogReader.
 	if got := contextWindowOf(tool, "gemini-4-preview", 0, snap); got != 1_048_576 {
 		t.Fatalf("family window = %d, want 1048576", got)
 	}

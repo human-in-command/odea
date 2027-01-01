@@ -11,11 +11,8 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// TestSessionContextTagsIntegration checks the derived work/personal context of sessions in
-// the Sessions list and the Consumption table: the session's own project (linked, or for
-// an unlinked session resolved from its remote through a forge alias or from its agent's
-// repository name), a merged project counted as its target, and no tag (always visible)
-// for an untagged project, a foreign repository or a session without a project.
+// A session's work/personal context comes from its own project; a merged project counts as its
+// target. An untagged project, a foreign repository or no project gives no tag: always visible.
 func TestSessionContextTagsIntegration(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -90,15 +87,12 @@ func TestSessionContextTagsIntegration(t *testing.T) {
 		case c.repo > 0:
 			exec(`UPDATE sessions SET repository_id = $2 WHERE id = $1`, sid, c.repo)
 		case c.role == "sc-remote":
-			// Unlinked, its remote on an aliased forge host.
 			exec(`UPDATE sessions SET repository_id = NULL, cwd = NULL, repo_root = NULL,
 				repo_remote = 'https://git-alias-s.test/s-team/remote-app.git' WHERE id = $1`, sid)
 		case c.role == "sc-name":
-			// Unlinked, no remote: the agent's repository name.
 			exec(`UPDATE sessions SET repository_id = NULL, cwd = NULL, repo_root = NULL, repo_remote = NULL WHERE id = $1`, sid)
 			exec(`UPDATE agents SET repo = 'name-app' WHERE id = $1`, aid)
 		default:
-			// No project at all: an unknown remote and agent repository.
 			exec(`UPDATE sessions SET repository_id = NULL, cwd = NULL, repo_root = NULL,
 				repo_remote = 'https://code.example.test/someone/no-sheet-s.git' WHERE id = $1`, sid)
 			exec(`UPDATE agents SET repo = 'no-sheet-s' WHERE id = $1`, aid)

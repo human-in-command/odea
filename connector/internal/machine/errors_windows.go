@@ -1,23 +1,21 @@
 package machine
 
-// WindowsErrorName: the `type(e).__name__` Python would raise on Windows for
-// this Win32 or Winsock error code; "" if no particular name (OSError).
-// Pure: tested on Linux.
+// The exception name Python raises on Windows for this Win32 or Winsock code (” for a plain OSError).
 func WindowsErrorName(code uintptr) string {
 	switch code {
-	case 10061: // WSAECONNREFUSED
+	case 10061:
 		return "ConnectionRefusedError"
-	case 2, 3: // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND
+	case 2, 3:
 		return "FileNotFoundError"
-	case 5, 10013: // ERROR_ACCESS_DENIED, WSAEACCES
+	case 5, 10013:
 		return "PermissionError"
-	case 10054: // WSAECONNRESET
+	case 10054:
 		return "ConnectionResetError"
-	case 10053: // WSAECONNABORTED
+	case 10053:
 		return "ConnectionAbortedError"
-	case 109, 232: // ERROR_BROKEN_PIPE, ERROR_NO_DATA (pipe being closed)
+	case 109, 232:
 		return "BrokenPipeError"
-	case 10060, 121: // WSAETIMEDOUT, ERROR_SEM_TIMEOUT
+	case 10060, 121:
 		return "TimeoutError"
 	}
 	return ""

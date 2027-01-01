@@ -124,7 +124,6 @@ func TestReadGuestLinesFillsPagePastHiddenSystemLines(t *testing.T) {
 			}
 			rows = append(rows, guestVisibleMessageRow(id))
 		}
-		// Add one extra visible message so totalVisible visible messages exist.
 		lastRowID := int64(totalVisible + 2)
 		rows = append(rows, guestVisibleMessageRow(lastRowID))
 

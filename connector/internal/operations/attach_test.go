@@ -16,10 +16,7 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// `odea joindre <fil> <chemin> [--nom <nom>] [+ message]`. Neither server
-// nor socket: the deposit and the call are injected functions; the file is
-// read in a test folder. The contract with the server
-// (`testdata/contrat_joindre.json`) is also read by test_joindre_516.py.
+// The contract with the server (`testdata/contrat_joindre.json`) is also read by `test_joindre_516.py`.
 
 type seenSend struct {
 	path      string
@@ -75,9 +72,6 @@ func testFilePath(t *testing.T, name, contents string) string {
 	return p
 }
 
-// The operation sends exactly the contract: path and parameters of the
-// deposit, the bytes of the file as they are, then the text as an ordinary
-// message.
 func TestAttachFollowsContract(t *testing.T) {
 	c := attachContract(t)
 	cmd := pyjson.Obj(c.Get("commande"))
@@ -111,8 +105,7 @@ func TestAttachFollowsContract(t *testing.T) {
 	}
 }
 
-// The Content-Type of the deposit is that of the contract (the server reads
-// the type from the bytes, never from the header).
+// The server reads the file type from the bytes, never from the Content-Type header.
 func TestAttachContentType(t *testing.T) {
 	c := attachContract(t)
 	if RepositoryType != pyjson.Str(pyjson.Obj(c.Get("depot")).Get("content_type")) {
@@ -145,7 +138,6 @@ func TestAttachGivenName(t *testing.T) {
 	}
 }
 
-// An Odea refusal on the deposit comes back as is; the text does not leave.
 func TestAttachDepositRefusal(t *testing.T) {
 	c := attachContract(t)
 	path := testFilePath(t, "notes.png", "du texte")
@@ -159,8 +151,6 @@ func TestAttachDepositRefusal(t *testing.T) {
 	}
 }
 
-// The attachment is dropped, the text refused: the output says both, as a
-// refusal.
 func TestAttachTextRefused(t *testing.T) {
 	c := attachContract(t)
 	path := testFilePath(t, "rapport.docx", "PK\x03\x04")
@@ -207,7 +197,6 @@ func TestReadFileLocalRefusals(t *testing.T) {
 	}
 }
 
-// Without a deposit function (old service), the command says so.
 func TestAttachUnavailable(t *testing.T) {
 	g := &Operations{}
 	_, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str("/tmp/x")}, nil)

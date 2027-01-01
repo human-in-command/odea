@@ -169,7 +169,6 @@ func TestS3Integration(t *testing.T) {
 	wantSHA := hex.EncodeToString(sumBytes[:])
 	key := "attachments/u-1/42/100/" + wantSHA
 
-	// Put.
 	meta, err := store.Put(ctx, key, "text/plain; charset=utf-8", int64(len(payload)), bytes.NewReader(payload))
 	if err != nil {
 		t.Fatalf("Put: %v", err)
@@ -178,7 +177,6 @@ func TestS3Integration(t *testing.T) {
 		t.Fatalf("unexpected Put meta: %+v", meta)
 	}
 
-	// Head.
 	headMeta, err := store.Head(ctx, key)
 	if err != nil {
 		t.Fatalf("Head: %v", err)
@@ -187,7 +185,6 @@ func TestS3Integration(t *testing.T) {
 		t.Fatalf("unexpected Head meta: %+v", headMeta)
 	}
 
-	// Get.
 	rc, getMeta, err := store.Get(ctx, key)
 	if err != nil {
 		t.Fatalf("Get: %v", err)
@@ -202,7 +199,6 @@ func TestS3Integration(t *testing.T) {
 		t.Fatalf("Get mismatch: len=%d meta=%+v", len(gotBytes), getMeta)
 	}
 
-	// PresignGet + HTTP fetch with dedicated transport closed after check.
 	presignedURL, err := store.PresignGet(ctx, key, 2*time.Minute)
 	if err != nil {
 		t.Fatalf("PresignGet: %v", err)
@@ -227,7 +223,6 @@ func TestS3Integration(t *testing.T) {
 		t.Fatalf("presigned body mismatch: got %q, want %q", presignedBody, payload)
 	}
 
-	// Delete + verify ErrNotFound on Head and Get.
 	if err := store.Delete(ctx, key); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
@@ -240,12 +235,10 @@ func TestS3Integration(t *testing.T) {
 		}
 		t.Fatalf("Get after Delete: expected ErrNotFound, got %v", err)
 	}
-	// Idempotent Delete on missing key.
 	if err := store.Delete(ctx, key); err != nil {
 		t.Fatalf("idempotent Delete: %v", err)
 	}
 
-	// Encrypted object: PutEncrypted, Head, Get, stream decryption, and PresignGet refusal (#1838).
 	ring, err := domain.NewSecretKeyRingFromHex("v1", strings.Repeat("a1", 32))
 	if err != nil {
 		t.Fatalf("NewSecretKeyRingFromHex: %v", err)

@@ -14,10 +14,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// File: the bytes of an attachment and what the response headers say
-// about it — the type set by Odea and the original name
-// (`Content-Disposition`, `filename*` decoded). The name is never a path:
-// the caller cleans it before using it.
+// The name from Content-Disposition is never a path: callers must clean it before using it.
 type File struct {
 	Bytes []byte
 	Type  string
@@ -26,10 +23,7 @@ type File struct {
 
 var ErrTooLarge = errors.New("attachment exceeds connector size limit")
 
-// Download: a binary GET on behalf of the session (empty `session`: no
-// session header). The body is read up to `max` bytes; beyond that,
-// ErrTooLarge. Errors: *Refusal (Odea's error body), *Unreachable. `Request`
-// reads the whole body without a cap: a file goes through here.
+// Request reads the whole body without a cap: a file goes through here, so the size is capped at max.
 func (c *Client) Download(path, session string, max int64) (*File, error) {
 	req, err := http.NewRequest("GET", strings.TrimRight(c.URL, "/")+path, nil)
 	if err != nil {
@@ -80,15 +74,12 @@ func (c *Client) Download(path, session string, max int64) (*File, error) {
 	typ, _, _ := mime.ParseMediaType(rep.Header.Get("Content-Type"))
 	name := ""
 	if _, p, err := mime.ParseMediaType(rep.Header.Get("Content-Disposition")); err == nil {
-		name = p["filename"] // decoded `filename*` wins, Go files it under this name
+		name = p["filename"]
 	}
 	return &File{Bytes: bytesRead, Type: typ, Name: name}, nil
 }
 
-// Deposit: a binary POST on behalf of the session (`odea joindre`) — the
-// bytes of a file as a raw body, `typ` as Content-Type, the length announced
-// (Odea refuses a file that is too big before reading it). Returns the JSON
-// response as received; errors: *Refusal, *Unreachable.
+// The length is announced: Odea refuses a file that is too big before reading it.
 func (c *Client) Deposit(path, session string, bytesRead []byte, typ string) (json.RawMessage, error) {
 	headers := map[string]string{"X-Odea-Token": c.Token, "Content-Type": typ}
 	if session != "" {

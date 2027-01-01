@@ -78,7 +78,6 @@ func TestBuildSessionEffectiveCapabilitiesKinds(t *testing.T) {
 		}
 	}
 
-	// Quota unmeasured maps to unsupported.
 	unmeasuredAcc, _ := json.Marshal(map[string]any{
 		"missing":       map[string]any{"odea/account.quota.read": "adapter xai does not implement lire_quotas()"},
 		"missing_codes": map[string]string{"odea/account.quota.read": "unmeasured"},

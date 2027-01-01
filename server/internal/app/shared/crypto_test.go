@@ -5,7 +5,6 @@ import (
 )
 
 func TestVerifyPersonalCode_GoAndPythonFormats(t *testing.T) {
-	// Native Go scrypt format with NFC and whitespace normalization.
 	hashed, err := HashPersonalCode("  caf\u00e9-pass-1234  ")
 	if err != nil {
 		t.Fatalf("HashPersonalCode: %v", err)
@@ -32,7 +31,6 @@ func TestVerifyPersonalCode_GoAndPythonFormats(t *testing.T) {
 		t.Fatalf("expected wrong code to fail against Python-migrated hash")
 	}
 
-	// Reject malformed or unsafe parameters.
 	badPayloads := [][]byte{
 		[]byte(`{"algo":"scrypt","n":15,"r":8,"p":1,"salt":"00","hash":"00"}`),
 		[]byte(`{"algo":"scrypt","n":16384,"r":8,"p":1,"salt":"not-hex","hash":"4b778d3af4bd7bd154ecc4288ee6d38d1ee6c0e67c1a546b2c778781f761fbdd"}`),

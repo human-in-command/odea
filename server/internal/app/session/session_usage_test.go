@@ -321,11 +321,9 @@ func TestFilterQuotaHistoryRangeExactBoundariesAndUnion(t *testing.T) {
 	if !repo.quotaCalls[0][0].Equal(since) || !repo.quotaCalls[0][1].Equal(until) {
 		t.Fatalf("union range = [%v, %v], want [%v, %v]", repo.quotaCalls[0][0], repo.quotaCalls[0][1], since, until)
 	}
-	// Window [since, until] must include 10..60 (6 samples), excluding since-1ns and until+1ns.
 	if len(snap.QuotaHistory) != 6 || snap.QuotaHistory[0].Utilization != 10 || snap.QuotaHistory[5].Utilization != 60 {
 		t.Fatalf("window QuotaHistory = %+v, want utilizations 10..60", snap.QuotaHistory)
 	}
-	// Subscriptions [now-35d, now] must include 30 and 40 only (exact boundaries), excluding subSince-1ns and subUntil+1ns.
 	if sub == nil || len(sub.History) != 2 || sub.History[0].Utilization != 30 || sub.History[1].Utilization != 40 {
 		t.Fatalf("subscriptions History = %+v, want utilizations 30 and 40", sub)
 	}
@@ -339,7 +337,6 @@ func TestGetUIUsageSnapshotSpawnActionIDAndNullFallback(t *testing.T) {
 	tid1 := int64(51)
 	tid2 := int64(52)
 
-	// 1. When every session has spawn_action_id populated, ListSessionSpawnActions is skipped.
 	repoDirect := &sessionUsageStubRepo{
 		sessions: []sessionports.UsageSessionRow{
 			{
@@ -361,7 +358,6 @@ func TestGetUIUsageSnapshotSpawnActionIDAndNullFallback(t *testing.T) {
 		t.Fatalf("unexpected direct launch metadata: %+v %+v", snapDirect.Launches, snapDirect.ThreadSubjects)
 	}
 
-	// 2. A session with spawn_action_id == nil stays in Sessions and uses the fallback only for itself.
 	repoMixed := &sessionUsageStubRepo{
 		sessions: []sessionports.UsageSessionRow{
 			{ID: 101, Agent: "a1", SpawnActionID: &actID, SpawnActionType: "odea/host.session.spawn", SpawnRequesterHandle: "coord@box"},

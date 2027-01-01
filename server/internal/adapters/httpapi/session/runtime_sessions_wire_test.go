@@ -8,9 +8,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestRuntimeSessionsWireBytes freezes the exact JSON wire bytes for Lot 4
-// runtime session, machine, launch/handoff/terminate, pulse, breadcrumb, and
-// feedback responses after sharing them via shared/apiv3.
+// Freezes the exact JSON wire bytes of the runtime responses shared via shared/apiv3.
 func TestRuntimeSessionsWireBytes(t *testing.T) {
 	t.Parallel()
 

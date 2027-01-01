@@ -1,7 +1,5 @@
 package config
 
-// Decoding of the `accounts` section of config.json.
-
 import (
 	"bytes"
 	"encoding/json"

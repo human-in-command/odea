@@ -21,11 +21,6 @@ import (
 	"odea/server/internal/testhttp"
 )
 
-// TestUsageCacheEfficiencyEndpoint verifies on real PostgreSQL that
-// GET /api/v3/ui/usage?window=24h exposes per-session cache efficiency and the
-// per-tool aggregation: a claude-code session with a 1-hour cache expiry after
-// a >60m pause, and a gemini session without cache_write whose post-pause
-// input spike is flagged as a cold reload.
 func TestUsageCacheEfficiencyEndpoint(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()

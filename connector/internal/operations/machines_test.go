@@ -10,11 +10,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// `odea terminer` accepts a role (spaces, accents) besides a number or a
-// code — the HTTP path must escape it (`url.PathEscape`), not leave it raw:
-// an unescaped space or accent makes the HTTP request unreadable
-// (`http.NewRequest` fails on the space). Pure unit test: no network, a fake
-// `Call` just captures the requested path.
+// The role must be path-escaped (url.PathEscape): http.NewRequest fails on a raw space, and an accent makes the request unreadable.
 func TestTerminateEscapesPath(t *testing.T) {
 	var path string
 	g := &Operations{raw: rawOf(v3fake.Call(t, func(method, c string, body any) (any, error) {
@@ -29,8 +25,6 @@ func TestTerminateEscapesPath(t *testing.T) {
 		t.Errorf("chemin = %q, veut %q", path, want)
 	}
 
-	// An accented role: the UTF-8 bytes of the accent must also be
-	// percent-escaped (never left raw in the URL).
 	if _, err := g.finish(A{"session": grammar.Str("testé")}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -40,9 +34,6 @@ func TestTerminateEscapesPath(t *testing.T) {
 	}
 }
 
-// `odea terminer --action <n>` designates a never declared spawn by its
-// action; a session and an action at once, or neither, are refused before
-// any call.
 func TestTerminateByAction(t *testing.T) {
 	var method, path string
 	calls := 0
@@ -62,7 +53,6 @@ func TestTerminateByAction(t *testing.T) {
 		t.Errorf("texte : %q", s.Text)
 	}
 
-	// proof by the negative: no call when the designation is ambiguous
 	calls = 0
 	for name, a := range map[string]A{
 		"les deux": {"session": grammar.Str("12"), "action": grammar.Int64(135)},
@@ -76,14 +66,11 @@ func TestTerminateByAction(t *testing.T) {
 		t.Errorf("%d appel(s) malgré le refus", calls)
 	}
 
-	// the call by session does not change
 	if _, err := g.finish(A{"session": grammar.Str("12")}, nil); err != nil || path != "/api/v3/sessions/12/terminate" {
 		t.Errorf("session : %v %s", err, path)
 	}
 }
 
-// `odea lancer` carries the model; without it, the body is the previous
-// one. Never a mode, the option no longer exists.
 func TestLaunchModelWithoutMode(t *testing.T) {
 	var body *pyjson.Object
 	g := &Operations{raw: rawOf(v3fake.Call(t, func(m, c string, x any) (any, error) {
@@ -107,8 +94,6 @@ func TestLaunchModelWithoutMode(t *testing.T) {
 	}
 }
 
-// The output quotes the brief's message when the server returns it; without
-// it (no brief, old server), it does not change.
 func TestLaunchQuotesBrief(t *testing.T) {
 	rendered := v3fake.Spawn(9)
 	thread, brief812 := int64(3), int64(812)
@@ -122,7 +107,6 @@ func TestLaunchQuotesBrief(t *testing.T) {
 	}
 	const want = "ok spawn requested (action 9, requested): claude-code on host, role \"r\"; " +
 		"the session will join thread 3; brief posted at msg 812\n" +
-		// the follow-up command, with the action number.
 		"next: once its lot is delivered, keep it idle while feedback or follow-up is possible; " +
 		"once the subject is closed, terminate it (odea terminate --action 9) and close the thread"
 	if s.Text != want {
@@ -134,8 +118,6 @@ func TestLaunchQuotesBrief(t *testing.T) {
 	}
 }
 
-// --nouveau-fil opens the thread (POST /api/v3/sessions/launch); <fil> and
-// --nouveau-fil together, or neither, do not leave.
 func TestLaunchNewThread(t *testing.T) {
 	var method, path string
 	var body *pyjson.Object
@@ -185,10 +167,6 @@ func TestLaunchNewThread(t *testing.T) {
 	}
 }
 
-// `agora postes` says, under each installation that spawns, the model that
-// leaves without --modele — Odea's (`modele_agora`, set by the server) and
-// the tool's (`defaut` of the declared catalogue), or the tool's alone. An
-// installation that does not spawn has no such line.
 func TestMachinesModelWithoutModel(t *testing.T) {
 	const response = `{"machines": [{"machine": "host", "connector": {"version": "1.4", "alive": true},
 	  "sessions": [], "installations": [
@@ -225,9 +203,6 @@ func TestMachinesModelWithoutModel(t *testing.T) {
 	}
 }
 
-// `agora postes --modeles` details the models sorted from the lightest to
-// the strongest according to the server's `descriptions_modeles`, grouping
-// the effort variants of a same base model.
 func TestMachinesModelCatalog(t *testing.T) {
 	const response = `{"machines": [{"machine": "host", "connector": {"version": "1.4", "alive": true},
 	  "sessions": [], "installations": [
@@ -270,11 +245,6 @@ func TestMachinesModelCatalog(t *testing.T) {
 	}
 }
 
-// `agora postes` says "en retard" of a machine when the served version has
-// no binary for its platform — the incident behind it (four releases without
-// Windows, a Windows machine stuck on an old one) is no longer silent. The
-// version must be meant for it: a version first set for one server does not
-// alert it.
 func TestLateMachines(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -292,8 +262,6 @@ func TestLateMachines(t *testing.T) {
 			   "connector": {"version": "0.1.92", "alive": true}, "sessions": [], "installations": []}]}`,
 			`{"version": "0.1.96", "machines": ["host"], "targets": {"linux-amd64": {"sha256": "x"}}}`,
 			"demo (windows 11) · connector v0.1.92 alive · tools: none · 0 session(s)"},
-		// uname's arch (x86_64) is brought back to amd64: a Linux served by
-		// linux-amd64 is not alerted (a false positive caught for real)
 		{"linux x86_64 servi, pas d'alerte",
 			`{"machines": [{"machine": "host", "system": {"os": "linux", "version": "Ubuntu 24.04", "arch": "x86_64"},
 			   "connector": {"version": "0.1.98", "alive": true}, "sessions": [], "installations": []}]}`,
@@ -325,8 +293,6 @@ func TestLateMachines(t *testing.T) {
 	}
 }
 
-// The predicate alone — present, absent, restricted to another machine,
-// restricted to its own without its target, no served version.
 func TestLate(t *testing.T) {
 	served := v3fake.Manifest("0.1.96", map[string]string{"linux-amd64": "x", "windows-amd64": "y"})
 	restricted := v3fake.Manifest("0.1.98", map[string]string{"linux-amd64": "x"})
@@ -363,10 +329,6 @@ func TestLate(t *testing.T) {
 	}
 }
 
-// The target of a machine from its declared system — uname's arch (x86_64,
-// aarch64) is brought back to the vocabulary of targets (amd64, arm64): a
-// Linux x86_64 machine is not alerted by a manifest that serves linux-amd64
-// (a false positive caught for real by the supervisor).
 func TestTargetOf(t *testing.T) {
 	cases := []struct {
 		sy   *pyjson.Object
@@ -396,8 +358,7 @@ func TestTargetOf(t *testing.T) {
 	}
 }
 
-// `odea lancer --modele ""` sends `"model": ""` (the tool's default), not
-// nothing (Odea's default) — from argument parsing to the request body.
+// An explicit --model "" is sent as "model": "" (the tool's default), never omitted (Odea's default).
 func TestLaunchEmptyModelIsSent(t *testing.T) {
 	gr, err := grammar.Embedded()
 	if err != nil {

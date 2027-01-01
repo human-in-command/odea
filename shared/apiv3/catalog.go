@@ -3,14 +3,12 @@ package apiv3
 // CatalogReliability classifies the provenance confidence of a model context window.
 type CatalogReliability string
 
-// Catalog context-window reliability levels.
 const (
 	CatalogReliabilityOfficial CatalogReliability = "official"
 	CatalogReliabilityObserved CatalogReliability = "observed"
 	CatalogReliabilityAssumed  CatalogReliability = "assumed"
 )
 
-// AllCatalogReliabilities returns every CatalogReliability value.
 func AllCatalogReliabilities() []CatalogReliability {
 	return []CatalogReliability{
 		CatalogReliabilityOfficial,
@@ -19,7 +17,6 @@ func AllCatalogReliabilities() []CatalogReliability {
 	}
 }
 
-// Valid reports whether r belongs to the closed CatalogReliability list.
 func (r CatalogReliability) Valid() bool {
 	switch r {
 	case CatalogReliabilityOfficial, CatalogReliabilityObserved, CatalogReliabilityAssumed:
@@ -32,13 +29,11 @@ func (r CatalogReliability) Valid() bool {
 // MetricNature identifies whether a tool reports fill-level or cumulative context tokens.
 type MetricNature string
 
-// Metric natures.
 const (
 	MetricNatureFill       MetricNature = "fill"
 	MetricNatureCumulative MetricNature = "cumulative"
 )
 
-// AllMetricNatures returns every MetricNature value.
 func AllMetricNatures() []MetricNature {
 	return []MetricNature{
 		MetricNatureFill,
@@ -46,7 +41,6 @@ func AllMetricNatures() []MetricNature {
 	}
 }
 
-// Valid reports whether n belongs to the closed MetricNature list.
 func (n MetricNature) Valid() bool {
 	switch n {
 	case MetricNatureFill, MetricNatureCumulative:
@@ -59,13 +53,11 @@ func (n MetricNature) Valid() bool {
 // PromptCacheSetter identifies who decides how long a prompt cache lives.
 type PromptCacheSetter string
 
-// Prompt cache setters.
 const (
 	PromptCacheSetByClient   PromptCacheSetter = "client"
 	PromptCacheSetByProvider PromptCacheSetter = "provider"
 )
 
-// AllPromptCacheSetters returns every PromptCacheSetter value.
 func AllPromptCacheSetters() []PromptCacheSetter {
 	return []PromptCacheSetter{
 		PromptCacheSetByClient,
@@ -73,7 +65,6 @@ func AllPromptCacheSetters() []PromptCacheSetter {
 	}
 }
 
-// Valid reports whether s belongs to the closed PromptCacheSetter list.
 func (s PromptCacheSetter) Valid() bool {
 	switch s {
 	case PromptCacheSetByClient, PromptCacheSetByProvider:
@@ -86,13 +77,11 @@ func (s PromptCacheSetter) Valid() bool {
 // PromptCacheChoice is a cache lifetime a client can request.
 type PromptCacheChoice string
 
-// Prompt cache choices.
 const (
 	PromptCacheChoice5m PromptCacheChoice = "5m"
 	PromptCacheChoice1h PromptCacheChoice = "1h"
 )
 
-// AllPromptCacheChoices returns every PromptCacheChoice value.
 func AllPromptCacheChoices() []PromptCacheChoice {
 	return []PromptCacheChoice{
 		PromptCacheChoice5m,
@@ -100,7 +89,6 @@ func AllPromptCacheChoices() []PromptCacheChoice {
 	}
 }
 
-// Valid reports whether c belongs to the closed PromptCacheChoice list.
 func (c PromptCacheChoice) Valid() bool {
 	switch c {
 	case PromptCacheChoice5m, PromptCacheChoice1h:
@@ -119,7 +107,6 @@ type CatalogPromptCache struct {
 // OfferPolicyMode defines how a provider filters host-offered model identifiers.
 type OfferPolicyMode string
 
-// Offer policy modes.
 const (
 	OfferPolicyAny                   OfferPolicyMode = "any"
 	OfferPolicyFreeSuffixOrRouter    OfferPolicyMode = "free_suffix_or_router"
@@ -128,7 +115,6 @@ const (
 	OfferPolicyRequireEndpointPrefix OfferPolicyMode = "require_endpoint_prefix"
 )
 
-// AllOfferPolicyModes returns every OfferPolicyMode value.
 func AllOfferPolicyModes() []OfferPolicyMode {
 	return []OfferPolicyMode{
 		OfferPolicyAny,
@@ -139,7 +125,6 @@ func AllOfferPolicyModes() []OfferPolicyMode {
 	}
 }
 
-// Valid reports whether m belongs to the closed OfferPolicyMode list.
 func (m OfferPolicyMode) Valid() bool {
 	switch m {
 	case OfferPolicyAny,
@@ -156,7 +141,6 @@ func (m OfferPolicyMode) Valid() bool {
 // EffortLevel is a reasoning effort slug accepted by a tool.
 type EffortLevel string
 
-// Effort levels.
 const (
 	EffortLevelLow    EffortLevel = "low"
 	EffortLevelMedium EffortLevel = "medium"
@@ -165,7 +149,6 @@ const (
 	EffortLevelMax    EffortLevel = "max"
 )
 
-// AllEffortLevels returns every EffortLevel value.
 func AllEffortLevels() []EffortLevel {
 	return []EffortLevel{
 		EffortLevelLow,
@@ -176,7 +159,6 @@ func AllEffortLevels() []EffortLevel {
 	}
 }
 
-// Valid reports whether e belongs to the closed EffortLevel list.
 func (e EffortLevel) Valid() bool {
 	switch e {
 	case EffortLevelLow, EffortLevelMedium, EffortLevelHigh, EffortLevelXHigh, EffortLevelMax:

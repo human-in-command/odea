@@ -1,7 +1,5 @@
 package messaging
 
-// Access of the memory reads to the content of a thread.
-
 import (
 	"context"
 

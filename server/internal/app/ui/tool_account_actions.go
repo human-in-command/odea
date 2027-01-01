@@ -30,8 +30,6 @@ func choiceState(enabled bool) string {
 	return "excluded"
 }
 
-// AttachToolAccount aliases a source tool account onto a distinct target account
-// owned by the same operator and using the same provider.
 func (s *Service) AttachToolAccount(ctx context.Context, actor domain.Actor, accountID, targetID int64) (AttachToolAccountResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -140,8 +138,6 @@ func (s *Service) checkPreferredTool(ctx context.Context, userID, accountID int6
 	return normTool, nil
 }
 
-// SetToolAccountPromptCacheTTL updates or clears a tool account's default
-// prompt cache lifetime, validated strictly against the model catalog.
 func (s *Service) SetToolAccountPromptCacheTTL(ctx context.Context, actor domain.Actor, accountID int64, rawTTL string) (domain.CacheWriteTTL, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -203,8 +199,6 @@ func (s *Service) SetToolAccountKeyTerms(ctx context.Context, actor domain.Actor
 	return s.stores.ToolAccountPrefs.SetToolAccountKeyTerms(ctx, accountID, userID, terms)
 }
 
-// toolParallelAccounts reads what the connectors of the user's installations of
-// normTool declared about running several accounts at once.
 func (s *Service) toolParallelAccounts(ctx context.Context, userID int64, normTool string) (domain.ParallelAccountsFact, error) {
 	rows, err := s.stores.Launch.ListLaunchInstallations(ctx, userID)
 	if err != nil {

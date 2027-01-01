@@ -47,7 +47,6 @@ type Router struct {
 	healthWriteErr    string
 }
 
-// NewRouter constructs the /api/v3/ HTTP handler with its middleware chain.
 func NewRouter(deps Dependencies) http.Handler {
 	r, deps := newRouter(deps)
 	var h http.Handler = http.HandlerFunc(r.serveMuxWithJSONErrors)
@@ -177,7 +176,6 @@ func (rt *Router) rateLimiter() *httpx.IPRateLimiter {
 }
 
 func (rt *Router) registerRoutes() {
-	// Probes and observability
 	rt.mux.HandleFunc("GET /healthz", rt.handleHealthz)
 	rt.mux.HandleFunc("GET /readyz", rt.handleReadyz)
 	rt.mux.Handle("GET /metrics", rt.deps.Metrics)

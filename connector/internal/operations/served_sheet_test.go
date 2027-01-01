@@ -11,8 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// `agora fiche --servie` — the welcome sheet as the tool received it, as is,
-// then the line "served at HH:MM by <tool>: N char. / cap P".
 func TestServedSheet(t *testing.T) {
 	before := Now
 	Now = func() time.Time { return time.Date(2026, 10, 20, 20, 0, 0, 0, time.UTC) }
@@ -31,7 +29,6 @@ func TestServedSheet(t *testing.T) {
 	if len(*seenSet) != 1 || (*seenSet)[0].method != "GET" || (*seenSet)[0].path != "/api/v3/sessions/625/served-welcome" {
 		t.Errorf("appels %+v", *seenSet)
 	}
-	// Shortened for lack of room, unknown cap.
 	g, _ = fakeOperations(v3fake.JSON(apiv3.SessionServedWelcomeResponse{Body: "t", Tool: "cursor-ide", Characters: 1,
 		Short: true, ServedAt: "2026-10-20T19:31:00Z"}), nil)
 	output, _ = g.sheet(A{"served": grammar.Bool(true)}, nil)
@@ -50,9 +47,6 @@ func TestServedAndFullSheetExclusive(t *testing.T) {
 	}
 }
 
-// `agora fiche` adds the connector's "Réveil" line for the session (the
-// server no longer says it), like the hook; `--servie` returns the welcome
-// sheet as is, adding nothing.
 func TestSheetWithConnectorWakeup(t *testing.T) {
 	g, _ := fakeOperations(v3fake.JSON(apiv3.SessionWelcomeResponse{Text: "Odea — tu es z@host (Claude Code, dépôt agora), session « x » (n° 9).\nFinir : …\n"}), nil)
 	g.wakeupLines = func() []string {

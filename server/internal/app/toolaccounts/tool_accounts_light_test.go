@@ -158,7 +158,6 @@ func TestListUIToolAccountsSkipsModelSelectionQueriesAndMatchesAccounts(t *testi
 		t.Fatalf("expected 1 account with 1 idle session, got %+v", lightAccounts)
 	}
 
-	// Non-operator/non-admin actors are rejected with ui_only forbidden.
 	_, err = svc.ListUIToolAccounts(context.Background(), domain.Actor{Kind: domain.ActorSession, UserID: 7})
 	var ref *domain.Refusal
 	if !errors.As(err, &ref) || ref.Code != apiv3.CodeUIOnly {

@@ -126,7 +126,6 @@ func (h *Handler) assembleUISessions(ctx context.Context, userID int64, contextM
 		if sr.EndedAt == nil {
 			anyOpen = true
 		}
-		// Space filter: sessions outside the selected space are absent.
 		if !domain.SpaceSetVisible(bCtx.sessionSpaces[sr.ID], contextMode) {
 			continue
 		}
@@ -319,8 +318,6 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr sessionports.UISessionLis
 	}
 }
 
-// uiSessionEndReasonPtr converts a nullable end_reason column string into
-// the typed *apiv3.SessionEndReason wire field.
 func uiSessionEndReasonPtr(raw *string) *apiv3.SessionEndReason {
 	if raw == nil || *raw == "" {
 		return nil
@@ -344,8 +341,6 @@ type uiSessionUsage struct {
 	EstimatedCostUSD  *float64           `json:"estimated_cost_usd"`
 }
 
-// buildUISessionUsage exposes the cumulative token counters of a session when at least
-// one is measured; nil otherwise.
 func buildUISessionUsage(sr sessionports.UISessionListRow) *uiSessionUsage {
 	if sr.TokensInput == nil && sr.TokensOutput == nil && sr.TokensCacheRead == nil &&
 		sr.TokensCacheWrite == nil && sr.TokensCacheWrite5m == nil && sr.TokensCacheWrite1h == nil &&

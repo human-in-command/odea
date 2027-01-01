@@ -91,7 +91,7 @@ type uiThreadLaunchBody struct {
 type newThreadLaunchBody struct {
 	_              struct{} `api:"name=LaunchThreadNewIn"`
 	ThreadID       int64    `json:"thread_id"`
-	OriginThreadID int64    `json:"origin_thread_id" api:"hidden"`
+	OriginThreadID int64    `json:"origin_thread_id"`
 	Machine        string   `json:"machine" api:"required,max=63,min=1"`
 	Tool           string   `json:"tool" api:"null,max=40"`
 	Model          string   `json:"model" api:"null,max=100"`
@@ -146,9 +146,9 @@ type newThreadBody struct {
 	_            struct{} `api:"name=NewThreadIn"`
 	Subject      string   `json:"subject" api:"required,max=200,min=1"`
 	Goal         string   `json:"goal" api:"null,max=300"`
-	Participants []string `json:"participants" api:"hidden"`
-	Access       string   `json:"access" api:"hidden"`
-	TeamID       *int64   `json:"team_id" api:"hidden"`
+	Participants []string `json:"participants"`
+	Access       string   `json:"access"`
+	TeamID       *int64   `json:"team_id"`
 }
 
 type terminateBody struct {

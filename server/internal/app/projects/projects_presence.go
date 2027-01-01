@@ -52,10 +52,9 @@ func (s *Service) WritePresence(ctx context.Context, actor domain.Actor, repoID 
 	return s.hydrateSingle(ctx, repo, false)
 }
 
-// guardPresenceChange refuses, with 409, an explicit declaration that needs a
-// confirmation. Only the interface operator is exempt: a person in the interface
-// chooses the folder knowingly. A session, even one the person launched, and the CLI
-// are never exempt.
+// guardPresenceChange refuses with 409 an explicit declaration that needs confirmation. Only the
+// interface operator, who chooses the folder knowingly, is exempt: never the CLI, nor a
+// session, even one the person launched.
 func (s *Service) guardPresenceChange(ctx context.Context, actor domain.Actor, repo domain.Repository, m domain.Machine, newPath string, confirmed bool) (*domain.Refusal, error) {
 	if actor.Kind == domain.ActorOperator {
 		return nil, nil

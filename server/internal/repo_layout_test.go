@@ -1,4 +1,3 @@
-// Repository layout guardrails shared by the human-in-command/* projects.
 package internal_test
 
 import (

@@ -22,12 +22,10 @@ type jsonField struct {
 	Value *Node
 }
 
-// Object is a JSON object whose keys keep their insertion order.
 type Object struct {
 	fields []jsonField
 }
 
-// Node represents a JSON value inside an ordered Object or array.
 type Node struct {
 	kind nodeKind
 	raw  json.RawMessage
@@ -104,7 +102,6 @@ func (o *Object) Del(k string) {
 	}
 }
 
-// Dumps serializes the object with the requested space indentation (-1 for compact).
 func (o *Object) Dumps(indent int) string {
 	var b strings.Builder
 	if o == nil {
@@ -142,7 +139,6 @@ func ArrayNode(items []*Node) *Node {
 	return &Node{kind: nodeArray, arr: items}
 }
 
-// ObjectNode wraps an Object as a Node (or returns a null node if o is nil).
 func ObjectNode(o *Object) *Node {
 	if o == nil {
 		return rawNode([]byte("null"))
@@ -190,14 +186,12 @@ func (n *Node) AsArray() ([]*Node, bool) {
 	return n.arr, true
 }
 
-// Dumps serializes the node with the requested space indentation (-1 for compact).
 func (n *Node) Dumps(indent int) string {
 	var b strings.Builder
 	writeNode(&b, n, indent, 0)
 	return b.String()
 }
 
-// ParseObject parses a JSON object while preserving field order and raw numbers.
 func ParseObject(b []byte) (*Object, error) {
 	n, err := parseJSONNode(b)
 	if err != nil {

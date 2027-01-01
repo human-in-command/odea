@@ -22,11 +22,7 @@ func textWait(required bool) time.Duration {
 	return 500 * time.Millisecond
 }
 
-// readText: the text of standard input, never read from a terminal, nothing
-// if the input is empty (`lire_texte` in Python).
-//
-// textFileOption reads the text from a file instead, the safe way with
-// PowerShell 5.1; the option is not sent to the connector.
+// Never read from a terminal. PowerShell 5.1 can mangle accents in a pipe: --file is the safe way, and it is not sent to the connector.
 func readText(g *grammar.Grammar, cmd *grammar.Command, entry *os.File, args grammar.Args) (*string, error) {
 	required := cmd.Text == grammar.TextRequired
 	reason := fmt.Sprintf("%s expected on standard input (odea %s … <<'EOF' … EOF)", cmd.NameText, cmd.Name)
@@ -80,12 +76,10 @@ func readText(g *grammar.Grammar, cmd *grammar.Command, entry *os.File, args gra
 	return &text, nil
 }
 
-// writeFromFile: the command to copy, which sends the text of the file that
-// `odea write --file` was given.
 func writeFromFile(args grammar.Args, file string) string {
 	quoted := func(t string) string {
 		apostrophe, safe := `'\''`, "/._-"
-		if runtime.GOOS == "windows" { // PowerShell
+		if runtime.GOOS == "windows" { // PowerShell single-quoted strings escape an apostrophe by doubling it.
 			apostrophe, safe = "''", `\/._-:`
 		}
 		if strings.IndexFunc(t, func(r rune) bool {
@@ -105,9 +99,6 @@ func writeFromFile(args grammar.Args, file string) string {
 	return line
 }
 
-// readWithTimeout: like `select` then `read` in Python. If nothing arrives
-// (neither data nor end) within the delay, the input is not ready; otherwise
-// we read up to the end (or max bytes).
 func readWithTimeout(f *os.File, max int, timeout time.Duration) ([]byte, bool) {
 	first := make(chan struct{})
 	type result struct{ b []byte }
@@ -140,10 +131,7 @@ func readWithTimeout(f *os.File, max int, timeout time.Duration) ([]byte, bool) 
 	return (<-end).b, true
 }
 
-// decodeReplace: Python's `bytes.decode("utf-8", "replace")`, which
-// replaces each invalid "maximal subpart" with a single U+FFFD
-// (strings.ToValidUTF8 would replace a whole run of invalid bytes with a
-// single one).
+// Python's bytes.decode("utf-8", "replace"): each invalid maximal subpart becomes one U+FFFD; strings.ToValidUTF8 would merge a run.
 func decodeReplace(b []byte) string {
 	var s strings.Builder
 	for len(b) > 0 {
@@ -159,8 +147,6 @@ func decodeReplace(b []byte) string {
 	return s.String()
 }
 
-// maximalSubPart: the length of the valid start of a truncated UTF-8
-// sequence (at least 1).
 func maximalSubPart(b []byte) int {
 	c := b[0]
 	var n int

@@ -16,7 +16,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// panelRepo answers the reads of the levels panel with empty lists.
 type panelRepo struct {
 	toolaccountsports.ToolAccountRepository
 	toolaccountsports.QuotaArbitrationRepository
@@ -56,7 +55,6 @@ func (r *panelRepo) ListHiddenNewerModels(context.Context, int64) ([]domain.Hidd
 	return nil, nil
 }
 
-// The levels panel names the failed read of the session spaces in the JSON it renders.
 func TestLevelsPanelNamesAnUnreadProjectIndex(t *testing.T) {
 	clk := ports.NewFakeClock(time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC))
 	repo := &panelRepo{}

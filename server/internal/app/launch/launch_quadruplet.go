@@ -39,12 +39,9 @@ func needsAccountMarginInputs(inst domain.Installation, accounts []domain.ToolAc
 	return needQuotas, needLocalActive
 }
 
-// ResolveLaunchQuadruplet enforces the coherent (machine, tool, account, model)
-// quadruplet once the target tool and model have been selected (explicitly or
-// via arbitration). A model outside the target tool's declared catalog on the
-// machine is refused with the list of available models, and the account is
-// derived from the installation's model lists rather than from the tool's
-// default account.
+// ResolveLaunchQuadruplet completes (machine, tool, account, model): a model outside
+// the tool's declared catalog on the machine is refused, and the account comes from
+// the installation's model lists, never from the tool's default account.
 func (s *Service) ResolveLaunchQuadruplet(
 	ctx context.Context,
 	ownerUserID int64,
@@ -142,7 +139,6 @@ func (s *Service) ResolveLaunchQuadruplet(
 	return res, nil
 }
 
-// ResolveFailoverTargetAccount resolves the target account for a credit-failover launch.
 func ResolveFailoverTargetAccount(
 	targetInst domain.Installation,
 	target domain.AvailableModel,

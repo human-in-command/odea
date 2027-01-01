@@ -24,8 +24,8 @@ const staticRibbons = ribbonMemory();
 
 const TRACK_VERTEX = `uniform float uK; attribute vec2 aMove; attribute float aAcross;
   varying vec2 vG; varying float vAcross;
-  void main(){ vec3 p=position+vec3(aMove.x,0.0,aMove.y)*uK; vG=p.xz; vAcross=aAcross;
-    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); }`;
+  void main(){ vec4 p=modelMatrix*vec4(position+vec3(aMove.x,0.0,aMove.y)*uK,1.0); vG=p.xz; vAcross=aAcross;
+    gl_Position=projectionMatrix*viewMatrix*p; }`;
 
 const TRACK_FRAGMENT = `uniform float uR, uA, uShine; uniform vec3 uC, uEdge;
   varying vec2 vG; varying float vAcross;

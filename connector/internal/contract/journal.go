@@ -1,7 +1,5 @@
 package contract
 
-// What the connector's own log says of a turn, in a few words.
-
 import (
 	"fmt"
 	"regexp"
@@ -10,8 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-// knownCauses: the failures the log names, the first that matches. A sign-in
-// comes before all of them (SignInNeeded).
+// The first matching cause wins; a sign-in is checked before all of them (SignInNeeded).
 var knownCauses = []struct {
 	name string
 	re   *regexp.Regexp
@@ -44,8 +41,6 @@ var (
 	httpRe = regexp.MustCompile(`(?i)\bhttp (\d{3})\b`)
 )
 
-// JournalCause (pure): a tool's error in a few words for the log, its known
-// cause and its codes. Odea shows the whole error with the turn or action.
 func JournalCause(cause string) string {
 	if strings.TrimSpace(cause) == "" {
 		return "no error text"
@@ -70,8 +65,6 @@ func JournalCause(cause string) string {
 	return fmt.Sprintf("%s (error of %d characters, see Odea)", name, utf8.RuneCountInString(cause))
 }
 
-// JournalReply (pure): what the log says of an agent's reply, its length, and
-// how long its turn took. `since`: when the turn started, RFC 3339 ("": unknown).
 func JournalReply(text, since string, now time.Time) string {
 	reply := "no text"
 	if n := utf8.RuneCountInString(strings.TrimSpace(text)); n > 0 {

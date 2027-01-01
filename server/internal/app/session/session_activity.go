@@ -40,7 +40,6 @@ type ActivityHistorySession struct {
 	Slices  []ActivityHistorySlice
 }
 
-// GetActivitySnapshot loads visible active sessions and secondary summaries.
 func (s *Service) GetActivitySnapshot(
 	ctx context.Context,
 	actor domain.Actor,

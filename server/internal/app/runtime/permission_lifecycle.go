@@ -13,16 +13,12 @@ import (
 	"odea/server/internal/ports"
 )
 
-// ConnectorActivityPermission is the optional `permission` block of an activity
-// report: the tool a blocked session asks to run and what it would do.
 type ConnectorActivityPermission struct {
 	Tool        string
 	Description string
 }
 
-// SetPermissionWaitThreshold sets how long a permission blockage must last
-// before a "For You" card is created. Zero disables card creation (open cards
-// still close). The default is ten minutes.
+// Zero disables card creation (open cards still close). The default is ten minutes.
 func (s *Service) SetPermissionWaitThreshold(d time.Duration) {
 	s.permissionWaitThreshold = &d
 }
@@ -34,17 +30,13 @@ func (s *Service) permissionWaitThresholdValue() time.Duration {
 	return domain.PermissionWaitDefaultThreshold
 }
 
-// closedPermissionRequest identifies a permission request closed by activity,
-// so the caller can wake long-polling connectors after the transaction.
+// Collected so that the caller wakes long-polling connectors after the transaction.
 type closedPermissionRequest struct {
 	RequestID string
 	State     string
 }
 
-// followPermissionWait reacts to an activity report inside the caller's
-// transaction: it closes, creates or completes the session's permission wait
-// card, and closes the session's open permission requests when the activity
-// shows the session left the permission dialog. changed reports a card
+// It runs inside the caller's transaction. changed reports a card created, completed or closed.
 // created, completed or closed.
 func (s *Service) followPermissionWait(
 	ctx context.Context,
@@ -173,16 +165,13 @@ func (s *Service) publishClosedPermissionRequests(ctx context.Context, closed []
 	}
 }
 
-// Withdrawal reasons a connector may give when it deletes a permission request.
 const (
 	permissionReasonWithdrawn         = "withdrawn"
 	permissionReasonExpired           = "expired"
 	permissionReasonAnsweredElsewhere = "answered_elsewhere"
 )
 
-// permissionWithdrawalState maps a connector withdrawal reason to the final
-// request state. An empty reason means a plain withdrawal. ok is false for an
-// unknown reason.
+// An empty reason means a plain withdrawal. ok is false for an unknown reason.
 func permissionWithdrawalState(reason string) (state string, ok bool) {
 	switch strings.ToLower(strings.TrimSpace(reason)) {
 	case "", permissionReasonWithdrawn, "cancelled":
@@ -195,8 +184,6 @@ func permissionWithdrawalState(reason string) (state string, ok bool) {
 	return "", false
 }
 
-// closeDuePermissionRequest closes an open request whose deadline passed or
-// whose session ended, and returns the refreshed request.
 func (s *Service) closeDuePermissionRequest(ctx context.Context, pr domain.PermissionRequest) (domain.PermissionRequest, error) {
 	if pr.State != "open" {
 		return pr, nil
@@ -239,8 +226,7 @@ func (s *Service) closeDuePermissionRequest(ctx context.Context, pr domain.Permi
 	return s.stores.Permissions.GetPermissionRequest(ctx, pr.RequestID)
 }
 
-// markPermissionDecisionDelivered records, the first time only, that a human
-// decision was handed to the connector.
+// Only the first delivery is recorded.
 func (s *Service) markPermissionDecisionDelivered(ctx context.Context, pr domain.PermissionRequest) {
 	if pr.State != "allowed" && pr.State != "denied" {
 		return

@@ -83,8 +83,6 @@ func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {
 	s.secretKeys = &ring
 }
 
-// SetConductRepository attaches the optional persistence adapter used to
-// record handoff conduct reminders, follow-ups, and guardrail refusals.
 func (s *Service) SetConductRepository(repo ports.ConductRepository) {
 	s.conductRepo = repo
 }

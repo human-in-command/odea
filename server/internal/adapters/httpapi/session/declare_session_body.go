@@ -21,7 +21,7 @@ type declareSessionBody struct {
 	Repo           string   `json:"repo" api:"null"`
 	Role           string   `json:"role" api:"null,max=500"`
 	SessionKey     string   `json:"session_key" api:"null,max=200,min=1"`
-	WakeMode       string   `json:"wake_mode" api:"hidden"`
+	WakeMode       string   `json:"wake_mode" api:"null,enum=poll|push"`
 	PID            *int     `json:"pid" api:"min=1.0"`
 	CWD            string   `json:"cwd" api:"null,max=4096"`
 	Remote         string   `json:"remote" api:"null,max=512"`
@@ -41,7 +41,6 @@ type declareSessionBody struct {
 	_ map[string]json.RawMessage `api:"unread,name=system,null"`
 }
 
-// OpenAPIExamples is the example of the document.
 func (declareSessionBody) OpenAPIExamples() string {
 	return `[{"adapter": "api", "agent_type": "claude-code", "repo": "aucun"}]`
 }
@@ -88,16 +87,13 @@ func (b declareSessionBody) launchAction() *int64 {
 	return nil
 }
 
-// maskedSecret is a secret read from a request body. Unlike
-// apiv3.SessionSecret, which JSON writes in clear because the sender needs it,
-// it shows a placeholder everywhere it is written: JSON, fmt and slog. The
-// value sits behind a pointer, so even a printer that skips these methods shows
-// an address.
+// maskedSecret is a secret read from a request body. Unlike apiv3.SessionSecret (clear in JSON for
+// its sender), it prints a placeholder in JSON, fmt and slog. The value sits behind a pointer, so
+// even a printer that skips these methods shows an address.
 type maskedSecret struct {
 	raw *string // nil when the field is absent or null
 }
 
-// OpenAPIRequestType declares what UnmarshalJSON reads.
 func (*maskedSecret) OpenAPIRequestType() string { return "string|null" }
 
 // UnmarshalJSON reads a string or null. Its error never quotes the value.
@@ -136,18 +132,14 @@ func (m maskedSecret) hash(field string) (domain.SessionSecretHash, error) {
 	return domain.HashSessionSecret(secret), nil
 }
 
-// String implements fmt.Stringer without the value.
 func (maskedSecret) String() string { return apiv3.SessionSecret("").String() }
 
-// Format implements fmt.Formatter: every verb prints the placeholder.
 func (m maskedSecret) Format(f fmt.State, _ rune) {
 	_, _ = io.WriteString(f, m.String()) // best-effort write to the printer
 }
 
-// LogValue implements slog.LogValuer without the value.
 func (m maskedSecret) LogValue() slog.Value { return slog.StringValue(m.String()) }
 
-// MarshalJSON writes the placeholder, or null when no secret was sent.
 func (m maskedSecret) MarshalJSON() ([]byte, error) {
 	if m.raw == nil {
 		return []byte("null"), nil

@@ -48,8 +48,6 @@ type ForYouHistoryPage struct {
 	Previous int64
 }
 
-// ForYouHistory returns one page of question history, plus settled non-question
-// entries on the initial page.
 func (s *Service) ForYouHistory(ctx context.Context, in ForYouHistoryPageInput) (ForYouHistoryPage, error) {
 	ids, out, err := s.forYouHistoryIDs(ctx, in)
 	if err != nil {
@@ -109,7 +107,6 @@ func filterHistoryEntriesByThreads(ctx context.Context, entries []uiports.UIForY
 	return out, nil
 }
 
-// forYouHistoryIDs selects the questions of a page, newest first, and its cursors.
 func (s *Service) forYouHistoryIDs(ctx context.Context, in ForYouHistoryPageInput) ([]int64, ForYouHistoryPage, error) {
 	switch {
 	case in.Around > 0:

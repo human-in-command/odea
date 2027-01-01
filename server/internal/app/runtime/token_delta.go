@@ -61,10 +61,8 @@ func computePromptPerCallDelta(prev, curr domain.SessionTokenBaseline, promptDel
 	return &v
 }
 
-// computeTokenDelta computes the non-negative delta between two cumulative token snapshots.
-// When prev is nil (first send of a fresh conversation), baseline is zero and the full
-// snapshot is credited. When any counter goes backwards (rewritten transcript or reset),
-// it returns nil so the baseline is reset without crediting anything.
+// A nil prev (first send) credits the whole snapshot. A counter going backwards (rewritten
+// transcript or reset) returns nil: the baseline resets and nothing is credited.
 func computeTokenDelta(prev *domain.SessionTokenBaseline, curr domain.SessionTokenBaseline) *domain.SessionTokenBaseline {
 	if prev == nil {
 		prev = &domain.SessionTokenBaseline{}

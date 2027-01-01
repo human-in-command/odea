@@ -15,13 +15,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// reLevel: a reasoning level ("max", "high", "xhigh"…).
 var reLevel = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 
-// requestedReasoning: the reasoning level requested at spawn (parameter
-// `reasoning`, set by Odea for a successor: that of the old one); "" —
-// absent, null or malformed —: the tool's default. The tool validates it
-// against what the model serves.
 func requestedReasoning(reasoning string) string {
 	v := strings.TrimSpace(reasoning)
 	if !reLevel.MatchString(v) || strings.HasPrefix(v, "-") {
@@ -30,9 +25,6 @@ func requestedReasoning(reasoning string) string {
 	return v
 }
 
-// requestedIsolation: the isolation requested at spawn (parameter
-// `isolation`, set by Odea) — "worktree" or "" (none: the default, absent,
-// null or malformed).
 func requestedIsolation(isolation string) string {
 	if strings.TrimSpace(isolation) == "worktree" {
 		return "worktree"
@@ -40,8 +32,6 @@ func requestedIsolation(isolation string) string {
 	return ""
 }
 
-// requestedPromptCacheTTL: the prompt cache duration requested at spawn
-// ("5m" or "1h"), or "" for tool default.
 func requestedPromptCacheTTL(ttl string) string {
 	switch strings.ToLower(strings.TrimSpace(ttl)) {
 	case "5m":
@@ -53,8 +43,6 @@ func requestedPromptCacheTTL(ttl string) string {
 	}
 }
 
-// positiveInt: a number (thread, message) of the parameters; 0: absent,
-// null or unreadable.
 func positiveInt(n *int64) int64 {
 	if n != nil && *n > 0 {
 		return *n
@@ -62,9 +50,7 @@ func positiveInt(n *int64) int64 {
 	return 0
 }
 
-// ignoredMode: the `mode` parameter of a spawn coming from a server from
-// before modes were removed, for the log ("": absent, null or empty). It
-// never goes to the tool.
+// An old server may still send `mode`: it is logged and never reaches the tool.
 func ignoredMode(mode json.RawMessage) string {
 	if rawIsNull(mode) {
 		return ""
@@ -90,8 +76,6 @@ func catalogModelForAccount(tool contract.Tool, spec contract.AccountCatalogSpec
 	return catalogModel(tool, model)
 }
 
-// coldStartMarginFor returns the cold-start margin for a local launch when the
-// target local account reports warm == false. Returns 0 for non-local accounts.
 func (c *Connector) coldStartMarginFor(accountKey, provider, accountType string) time.Duration {
 	if !strings.EqualFold(accountType, "local") {
 		return 0
@@ -117,11 +101,8 @@ func (c *Connector) coldStartMarginFor(accountKey, provider, accountType string)
 	return 0
 }
 
-// catalogModel: is the model in the catalogue the tool declares now? A
-// tool without a catalogue accepts no choice — Odea already knows it (it
-// refuses at the request), the connector holds the same edge. A model absent
-// from the list is not refused: the list of one machine is not the whole
-// subscription's.
+// A model missing from this machine's catalogue is not refused: the list of one
+// machine is not the whole subscription's. A tool with no catalogue accepts no choice.
 func catalogModel(o contract.Tool, model string) bool {
 	cat, ok := o.(contract.ModelCatalog)
 	if !ok {
@@ -268,18 +249,9 @@ func (c *Connector) handleLaunch(action decodedAction) {
 	go func() { perform(c.holds.use(name)) }()
 }
 
-// handleAction: a taken action (Loop, GET /api/v3/connector/actions) → its
-// report, ALWAYS (once the action is taken by this connector, only it can
-// report it — abandoning it on the way would leave it `en_cours` until the
-// server sweeper, for no reason if Odea becomes reachable again).
-// runOnDecoded already recovers a panic during the execution of the tool;
-// here, besides:
-//   - an unexpected panic during the handling around it (log, access to the result) is recovered too, and reported as "échoué" rather than silencing the connector without a response;
-//   - the POST of the result is replayed (reportAction) as long as a passing Odea breakdown prevents it (not on a permanent refusal: see reportAction).
-//
-// It does not cover one measured cause (connector never warned: the old
-// connector stopped, the server's long poll took the action for an already
-// dead connection; cause and fix on the server side).
+// A taken action is always reported, or it stays `en_cours` until the server sweeper.
+// Panics around the tool run are recovered and reported as "échoué"; the result POST
+// is replayed (reportAction) while Odea is unreachable.
 func (c *Connector) performAction(d decodedAction) {
 	id, _, _, typ, _ := d.fields()
 	defer c.finishAction(id)
@@ -293,12 +265,12 @@ func (c *Connector) performAction(d decodedAction) {
 	res := runOnDecoded(c, d)
 	c.Journal(fmt.Sprintf("action %s : %s %s", id, res.Status, journalDetail(res)))
 	c.settleAction(id, res)
-	c.reportAction(id, res)
+	if c.reportAction(id, res) && res.ended != nil {
+		c.MarkSessionEnded(res.ended.tool, res.ended.key, res.ended.session)
+	}
 	c.WakeSessions(true)
 }
 
-// journalDetail: the detail of a result, for the log; a failure in a few
-// words.
 func journalDetail(res *ActionResult) string {
 	if res == nil {
 		return ""
@@ -313,18 +285,16 @@ func journalDetail(res *ActionResult) string {
 	return detail
 }
 
-// reportAction: POST /api/v3/connector/actions/{id}/result, replayed with an
-// increasing back-off (like Loop) until it succeeds — the action is ours
-// alone as long as it is `en_cours`; abandoning it at the first network
-// failure would leave it en_cours forever.
-func (c *Connector) reportAction(id string, res *ActionResult) {
+// Replayed with growing back-off until Odea takes it. While `en_cours` the action is
+// ours alone, and giving up on a network failure would leave it en_cours forever.
+func (c *Connector) reportAction(id string, res *ActionResult) bool {
 	pause := time.Second
 	start := time.Now()
 	for {
 		raw, err := c.callRaw("POST", "/api/v3/connector/actions/"+id+"/result", res)
 		if err == nil {
 			_, _ = decodeConnectorActionResultResponse(raw)
-			return
+			return true
 		}
 		// A 4xx refusal from Odea is permanent (for example the action has
 		// already been expired by the server sweeper — "already_closed_request").
@@ -332,12 +302,12 @@ func (c *Connector) reportAction(id string, res *ActionResult) {
 		var r *api.Refusal
 		if errors.As(err, &r) && r.Code >= 400 && r.Code < 500 {
 			c.Journal(fmt.Sprintf("action %s: report refused (%v); giving up, no retry", id, err))
-			return
+			return false
 		}
 		if time.Since(start) >= maxReportS {
 			c.Journal(fmt.Sprintf("action %s: report still failing after %s (%v); giving up — server sweeper will recover it",
 				id, maxReportS, err))
-			return
+			return false
 		}
 		c.Journal(fmt.Sprintf("action %s: report failed (%v); retrying in %.0f s", id, err, pause.Seconds()))
 		time.Sleep(pause)
@@ -345,7 +315,6 @@ func (c *Connector) reportAction(id string, res *ActionResult) {
 	}
 }
 
-// textOf: an optional parameter, "" when absent.
 func textOf(v *string) string {
 	if v == nil {
 		return ""

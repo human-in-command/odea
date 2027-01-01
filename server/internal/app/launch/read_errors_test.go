@@ -91,8 +91,8 @@ func TestReadFailureIsNotAnAnswer(t *testing.T) {
 			_, err := s.reportedMachineID(ctx, domain.Actor{}, domain.Action{Type: domain.ActionTypeSessionSpawn})
 			return err
 		}},
-		{"reported quotas", func(s *Service) error {
-			_, err := s.accounts.UpsertConnectorQuotas(ctx, domain.Actor{Kind: domain.ActorMachine, MachineID: 1}, nil)
+		{"reported tool accounts", func(s *Service) error {
+			_, err := s.accounts.PutConnectorToolAccounts(ctx, domain.Actor{Kind: domain.ActorMachine, MachineID: 1}, nil)
 			return err
 		}},
 	}

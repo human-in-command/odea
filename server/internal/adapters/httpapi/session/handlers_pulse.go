@@ -246,7 +246,6 @@ func (h *Handler) countPulseAgentThreads(ctx context.Context, userID int64, cont
 	if len(snap.ThreadPairs) == 0 {
 		return counts
 	}
-	// The Work / Personal filter: only the threads of the visible context count.
 	var tctx map[int64]httpx.ThreadContext
 	if contextMode != domain.SpaceKeyAll {
 		tctx = h.reads().LoadThreadContexts(ctx, userID, snap.ThreadIDs)
@@ -266,7 +265,6 @@ func (h *Handler) countPulseEndedSessions(ctx context.Context, userID int64, con
 	if len(snap.EndedPairs) == 0 {
 		return counts
 	}
-	// The Work / Personal filter: only the ended sessions of the visible context count.
 	var sspaces map[int64]domain.SpaceSet
 	if contextMode != domain.SpaceKeyAll {
 		spaces, endedUnread := h.deps.LoadSessionSpaces(ctx, userID, snap.EndedSessionIDs)
@@ -314,7 +312,6 @@ func filterPulseOpenSessions(
 			kept = append(kept, pr)
 		}
 	}
-	// An agent left with none of its sessions goes, and counts nowhere.
 	if len(kept) == 0 {
 		return nil, false
 	}

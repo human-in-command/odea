@@ -206,7 +206,6 @@ func marshalTool(t *ToolConfig) (json.RawMessage, error) {
 	return json.Marshal(obj)
 }
 
-// optionalField is a key written only when its setting is present.
 type optionalField struct {
 	key     string
 	present bool

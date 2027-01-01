@@ -18,9 +18,6 @@ type fakeCapTool struct {
 
 func (o *fakeCapTool) WelcomeCap() (int, int) { return o.car, o.oct }
 
-// servedWelcome: a welcome for which Odea returns a full sheet of `complete`
-// characters and a short one of `courte`; `put` receives each push (nil: no
-// push).
 func servedWelcome(t *testing.T, complete, short int, put func(path string, body any)) (*Welcome, *[]string) {
 	t.Helper()
 	var mu sync.Mutex
@@ -65,8 +62,6 @@ func TestTooLongSheetShortOneServed(t *testing.T) {
 	if !strings.Contains(output, "COURTE") || strings.Contains(output, "COMPLETE") {
 		t.Fatalf("la courte doit être servie : %.120q", output)
 	}
-	// the identity is that of the welcome sheet (here, dummy); the connector
-	// no longer prefixes its own. The wake-up remains.
 	if strings.HasPrefix(output, "Odea — host › agora") || !strings.Contains(output, "\nWake-up: ") {
 		t.Errorf("fiche puis réveil : %.200q", output)
 	}
@@ -86,8 +81,6 @@ func TestEvenShortOneExceedsOneLine(t *testing.T) {
 	if strings.Contains(output, "COURTE") || strings.Contains(output, "COMPLETE") {
 		t.Fatalf("ni l'une ni l'autre : %.120q", output)
 	}
-	// the connector's identity line precedes the line put in place of the
-	// welcome sheet (the server's one left with it).
 	if !strings.HasPrefix(output, "Odea — host › agora › Claude Code · session \"dalor\" (#61") ||
 		!strings.Contains(output, "\nOdea — welcome sheet too long for Claude Code (") ||
 		!strings.Contains(output, " chars): run `odea welcome` to read it\n") {
@@ -150,8 +143,6 @@ func TestUnexpectedPush(t *testing.T) {
 }
 
 func TestMeasureWelcome(t *testing.T) {
-	// "é": 1 UTF-16 unit, 2 bytes; "😀": 2 units, 4 bytes; the line break is
-	// escaped in JSON (2 bytes), quotes surround it.
 	car, oct := contract.MeasureWelcome("é😀\n")
 	if car != 4 || oct != 2+4+2+2 {
 		t.Errorf("car %d, oct %d", car, oct)

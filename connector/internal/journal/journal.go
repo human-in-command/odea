@@ -1,6 +1,4 @@
-// Package journal: the service log in `~/.odea/journal/odea.log` when no
-// service manager keeps its error output (Windows: the scheduled task has no
-// journald). Rotating, 5 files of 1 MB at most, at service start.
+// Package journal: the service log, for when no service manager keeps its output (Windows: the scheduled task has no journald).
 package journal
 
 import (
@@ -11,14 +9,11 @@ import (
 	"time"
 )
 
-// Bounds (5 × 1 MB).
 const (
 	MaxSize = 1 << 20
 	Files   = 5
 )
 
-// Rotate: if `chemin` exceeds MaxSize, `odea.log.3` → `.4`, …,
-// `odea.log` → `.1` (the oldest, `.Files-1`, is overwritten).
 func Rotate(path string) error {
 	st, err := os.Stat(path)
 	if err != nil || st.Size() < MaxSize {
@@ -39,7 +34,6 @@ func Rotate(path string) error {
 	return os.Rename(path, dst)
 }
 
-// Open: the log (rotated if needed), opened for append, 0600.
 func Open(path string) (*os.File, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
@@ -50,10 +44,7 @@ func Open(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
 }
 
-// Append: a timestamped line (`<date> <origin>: <message>`) at the end of
-// the log, from a process other than the service (the hook shim). Rotation
-// is attempted but not required: on Windows, the service keeps the file open
-// and the rename fails; the line is appended anyway.
+// Rotation is attempted but not required: on Windows the service keeps the file open and the rename fails, and the line is appended anyway.
 func Append(path, origin, message string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err

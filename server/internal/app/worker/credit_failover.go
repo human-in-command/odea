@@ -17,10 +17,8 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-// RunCreditFailoverTick evaluates unavailable subscriptions per owner (exhausted
-// credit, human suspension, or repeated launch failures), posts alerts when a
-// session waits, and triggers at most one automatic cross-tool switch per owner
-// per tick. Dormant sessions are never woken or alerted.
+// At most one automatic cross-tool switch per owner per tick.
+// Dormant sessions are never woken or alerted.
 func (s *Service) RunCreditFailoverTick(ctx context.Context) (int, error) {
 	var (
 		totalEffects  int
@@ -111,8 +109,7 @@ type creditSessionOutcome struct {
 	ended         bool
 }
 
-// handleCreditBlockedSession ends, switches or pauses one blocked session. No
-// further switch is made once the tick has already switched a session.
+// No further switch is made once the tick has already switched a session.
 func (s *Service) handleCreditBlockedSession(
 	ctx context.Context,
 	ownerID int64,
@@ -293,8 +290,6 @@ func (s *Service) classifyCreditBlockedSession(ctx context.Context, sess workerp
 	return c, true
 }
 
-// sortCreditBlockedSessions puts waiting handoffs first, then the sessions a
-// human works with.
 func sortCreditBlockedSessions(blocked []creditBlockedSession) {
 	sort.SliceStable(blocked, func(i, j int) bool {
 		prio := func(c creditBlockedSession) int {
@@ -315,10 +310,8 @@ func sortCreditBlockedSessions(blocked []creditBlockedSession) {
 	})
 }
 
-// countLaterThreadLaunches counts the launches the requester made again in the
-// blocked session's origin thread under its role, after the session started
-// (#1007). Without an origin thread or a role there is nothing to compare.
-// Its own spawn is left out of the count: unread, it would count as a duplicate.
+// Counts launches made again in the origin thread under the same role since the start (#1007).
+// The session's own spawn is left out: unread, it would count as a duplicate.
 func (s *Service) countLaterThreadLaunches(ctx context.Context, ownerID int64, sess workerports.CreditSession) (int, error) {
 	if sess.LaunchOriginThreadID == nil || *sess.LaunchOriginThreadID <= 0 || strings.TrimSpace(sess.Role) == "" {
 		return 0, nil

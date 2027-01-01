@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AttachmentArchiveResult holds the stored state of an attachment after an
-// archive or restore request.
 type AttachmentArchiveResult struct {
 	Already    bool
 	Archived   bool
@@ -22,7 +20,6 @@ type AttachmentArchiveResult struct {
 	ThreadID   int64
 }
 
-// ArchiveAttachment archives or restores an attachment in threadID.
 // When actor is a session, only the uploader may toggle archive state.
 func (s *Service) ArchiveAttachment(
 	ctx context.Context,

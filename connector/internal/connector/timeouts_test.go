@@ -7,7 +7,6 @@ import (
 	"odea/connector/internal/api"
 )
 
-// Loop's count of timeouts in a row.
 func TestConsecutiveTimeouts(t *testing.T) {
 	if errors.Is(&api.Unreachable{Reason: "TimeoutError : timed out"}, api.ErrTimeout) {
 		t.Fatal("un Injoignable sans cause ne doit pas passer pour un délai")

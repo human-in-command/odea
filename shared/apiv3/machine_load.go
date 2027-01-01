@@ -6,44 +6,32 @@ import (
 	"unicode/utf8"
 )
 
-// Machine load: how busy a machine is, one UTC minute at a time. The machine
-// that measures a minute owns it; the server only stores it. A value that
-// could not be read is absent (nil, then omitted), never 0.
+// The machine that measures a minute owns it; the server only stores it.
+// An unreadable value is absent (nil, then omitted), never 0.
 
-// Bounds of the machine load, enforced by the server and by the connector.
 const (
-	// MachineLoadBatchMax is the most minutes in one PUT, and the most the
-	// connector keeps waiting for a server that is away.
-	MachineLoadBatchMax = 60
-	// MachineLoadGPUMax is the most GPUs one minute can carry.
-	MachineLoadGPUMax = 32
-	// MachineLoadGPUNameMaxLen is the longest GPU name, in characters.
+	// Most minutes in one PUT, and most the connector keeps waiting for a server that is away.
+	MachineLoadBatchMax      = 60
+	MachineLoadGPUMax        = 32
 	MachineLoadGPUNameMaxLen = 64
-	// MachineLoadFutureSkew is how far ahead of the server clock a minute may be.
-	MachineLoadFutureSkew = 2 * time.Minute
-	// MachineLoadStaleAfter is the age beyond which a load is stale and shown without figures.
-	MachineLoadStaleAfter = 5 * time.Minute
-	// MachineLoadWindow is the span of the mean shown next to the last minute.
-	MachineLoadWindow = 10 * time.Minute
-	// MachineLoadRetention is how long minutes are kept before the sweeper purges them.
-	MachineLoadRetention = 30 * 24 * time.Hour
+	MachineLoadFutureSkew    = 2 * time.Minute
+	MachineLoadStaleAfter    = 5 * time.Minute
+	MachineLoadWindow        = 10 * time.Minute
+	MachineLoadRetention     = 30 * 24 * time.Hour
 )
 
 // MachineLoadState says whether a machine's load is recent enough to show.
 type MachineLoadState string
 
-// Machine load states.
 const (
 	MachineLoadFresh MachineLoadState = "fresh"
 	MachineLoadStale MachineLoadState = "stale"
 )
 
-// AllMachineLoadStates returns every machine load state.
 func AllMachineLoadStates() []MachineLoadState {
 	return []MachineLoadState{MachineLoadFresh, MachineLoadStale}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s MachineLoadState) Valid() bool {
 	return s == MachineLoadFresh || s == MachineLoadStale
 }
@@ -101,9 +89,7 @@ type MachineLoad struct {
 	Mean10m *MachineLoadMean   `json:"mean_10m,omitempty"`
 }
 
-// ValidMachineLoadGPUName reports whether name fits the wire rule shared by the
-// connector and the server: 1 to MachineLoadGPUNameMaxLen characters, valid
-// UTF-8, and no control character.
+// One wire rule, shared by the connector and the server.
 func ValidMachineLoadGPUName(name string) bool {
 	if !utf8.ValidString(name) {
 		return false
@@ -120,8 +106,6 @@ func ValidMachineLoadGPUName(name string) bool {
 	return true
 }
 
-// ValidMachineLoadPercent reports whether p is a percentage from 0 to 100. NaN
-// is refused.
 func ValidMachineLoadPercent(p float64) bool {
 	return p >= 0 && p <= 100
 }

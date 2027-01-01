@@ -13,8 +13,6 @@ import (
 	"odea/connector/internal/config"
 )
 
-// testSource plants a raw value in one source of a provider; path is set for a
-// file source.
 type testSource struct {
 	name  string
 	path  string

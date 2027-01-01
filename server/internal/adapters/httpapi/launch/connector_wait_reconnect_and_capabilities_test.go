@@ -14,13 +14,10 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// --- Area 1: Claude Code OAuth code-paste reconnection & tool_connections outages ---
-
 func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
 
-	// 1. Start reconnect via UI while connector is long-polling /api/v3/connector/reconnect.
 	type pollRes struct {
 		status int
 		raw    []byte
@@ -45,7 +42,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatalf("unexpected start reconnect response: %s", string(startRaw))
 	}
 
-	// Connector wakes immediately with step="request".
 	select {
 	case pr := <-pollCh:
 		if pr.status != http.StatusOK {
@@ -64,7 +60,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatal("connector reconnect poll did not wake on start")
 	}
 
-	// 2. Wave 1 allowlist: untrusted URL must still be rejected.
 	badURLResp, badURLRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/connector/reconnect/"+started.ID, map[string]any{
 		"step":          "link",
 		"url":           "https://evil.example.com/oauth",
@@ -72,7 +67,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 	}, h.MachHeaders)
 	testhttp.MustStatus(t, badURLResp, badURLRaw, http.StatusUnprocessableEntity)
 
-	// Start a fresh flow for valid link + code paste.
 	startResp2, startRaw2 := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
 		"machine_id": h.MachineID,
 		"tool":       "claude-code",
@@ -82,7 +76,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatalf("decode start2: %v", err)
 	}
 
-	// Connector reports valid Claude OAuth link with awaiting_code=true.
 	awaitingTrue := true
 	linkResp, linkRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/connector/reconnect/"+started.ID, map[string]any{
 		"step":          "link",
@@ -91,7 +84,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 	}, h.MachHeaders)
 	testhttp.MustStatus(t, linkResp, linkRaw, http.StatusOK)
 
-	// Connector starts long-poll knowing "<id>:link".
 	pollCh2 := make(chan pollRes, 1)
 	go func() {
 		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet,
@@ -100,7 +92,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 	}()
 	time.Sleep(150 * time.Millisecond)
 
-	// Operator pastes OAuth code via UI.
 	secretCode := "oauth_code_ephemeral_98765"
 	pasteResp, pasteRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/reconnects/"+started.ID+"/code", map[string]any{
 		"code": secretCode,
@@ -110,7 +101,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatalf("UI paste response must never echo the OAuth code: %s", string(pasteRaw))
 	}
 
-	// Verify code is NEVER persisted in DB.
 	var dbCode *string
 	if err := h.Pool.QueryRow(ctx, `SELECT code FROM reconnect_streams WHERE id = $1`, started.ID).Scan(&dbCode); err != nil {
 		t.Fatalf("query reconnect_streams: %v", err)
@@ -119,7 +109,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatalf("OAuth code must never be stored in DB: code=%v", dbCode)
 	}
 
-	// Connector wakes immediately with step="code" and the ephemeral code.
 	select {
 	case pr := <-pollCh2:
 		if pr.status != http.StatusOK {
@@ -142,7 +131,7 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatal("connector reconnect poll did not wake on code paste")
 	}
 
-	// Next poll sees step="verification" and code=null (delivered once only).
+	// The code is delivered once only.
 	nextResp, nextRaw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/connector/reconnect?wait=0", nil, h.MachHeaders)
 	testhttp.MustStatus(t, nextResp, nextRaw, http.StatusOK)
 	var nextOut struct {
@@ -158,7 +147,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatalf("expected step=verification and nil code after consumption, got %s", string(nextRaw))
 	}
 
-	// Cancel wakes a waiting connector immediately.
 	pollCh3 := make(chan pollRes, 1)
 	go func() {
 		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet,
@@ -177,17 +165,15 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatal("connector reconnect poll did not wake on cancel")
 	}
 
-	// 3. Tool disconnection outage reflected in /pulse and message write response.
 	sA, aCode, _ := h.DeclareSession(t, "outage-sender")
 	sB, bCode, _ := h.DeclareSession(t, "outage-recv")
 	_ = sA
-	// Claim delivery and make sB appear freshly listening.
+	// sB must appear freshly listening.
 	claimResp, claimRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", sB), map[string]any{
 		"deliverer": "connector",
 	}, h.MachHeaders)
 	testhttp.MustStatus(t, claimResp, claimRaw, http.StatusOK)
 
-	// Mark claude-code disconnected on this machine.
 	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO tool_connections (machine_id, tool, state, since, reason, reconnect)
 		VALUES ($1, 'claude-code', 'disconnected', $2, 'token expired', TRUE)
@@ -196,7 +182,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatalf("insert tool_connections outage: %v", err)
 	}
 
-	// Check GET /api/v3/pulse reflects the disconnection and sets session state to unreachable.
 	pulseResp, pulseRaw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/pulse", nil, h.OpHeaders)
 	testhttp.MustStatus(t, pulseResp, pulseRaw, http.StatusOK)
 	var pulseOut struct {
@@ -231,7 +216,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatalf("session %d not found in /pulse output", sB)
 	}
 
-	// Check POST /api/v3/threads/{id}/messages reflects the outage in recipients_status.
 	tid := h.OpenThread(t, "Outage notice thread", 0,
 		"outage-sender@workstation#"+aCode,
 		"outage-recv@workstation#"+bCode,
@@ -264,8 +248,6 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 	}
 }
 
-// --- Area 2: POST /connector/wait & POST /connector/acks parity ---
-
 func TestWave3Lot3C_ConnectorWaitAndAcksParity(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -275,7 +257,6 @@ func TestWave3Lot3C_ConnectorWaitAndAcksParity(t *testing.T) {
 	sEnded, _, _ := h.DeclareSession(t, "cw-ended")
 	sSucc, _, _ := h.DeclareSession(t, "cw-succ")
 
-	// Link sSucc as successor of sEnded and end sEnded.
 	if _, err := h.Pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'detached' WHERE id = $1`, sEnded, h.Clk.Now()); err != nil {
 		t.Fatalf("end sEnded: %v", err)
 	}
@@ -283,20 +264,16 @@ func TestWave3Lot3C_ConnectorWaitAndAcksParity(t *testing.T) {
 		t.Fatalf("link successor: %v", err)
 	}
 
-	// Claim s1.
 	claimResp, claimRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", s1), map[string]any{
 		"deliverer": "connector",
 	}, h.MachHeaders)
 	testhttp.MustStatus(t, claimResp, claimRaw, http.StatusOK)
 
-	// Record heartbeat_at before calling wait with listening=false.
 	oldHB := h.Clk.Now().Add(-10 * time.Minute)
 	if _, err := h.Pool.Exec(ctx, `UPDATE session_deliverers SET heartbeat_at = $2 WHERE session_id = $1`, s1, oldHB); err != nil {
 		t.Fatalf("backdate heartbeat: %v", err)
 	}
 
-	// 1. listening=false must NOT refresh heartbeat_at or LastPulseAt, and
-	// duplicate session_id entries are deduplicated (last mention wins).
 	listeningFalse := false
 	waitResp, waitRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/connector/wait", map[string]any{
 		"wait": 0,
@@ -362,7 +339,6 @@ func TestWave3Lot3C_ConnectorWaitAndAcksParity(t *testing.T) {
 		}
 	}
 
-	// 3. POST /api/v3/connector/acks: reject future_cursor and deduplicate duplicate acks.
 	ackResp, ackRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/connector/acks", map[string]any{
 		"acks": []map[string]any{
 			{"session_id": s1, "up_to": "999999.0"},
@@ -398,15 +374,12 @@ func TestWave3Lot3C_ConnectorWaitAndAcksParity(t *testing.T) {
 	}
 }
 
-// --- Area 3: Effective session capabilities (4 scopes, ended, IDE_TURN) ---
-
 func TestWave3Lot3C_EffectiveCapabilitiesAll4ScopesAndIDETurn(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
 
 	sid, _, _ := h.DeclareSession(t, "cap-4scope")
 
-	// Seed machine, installation, tool_account, and session capabilities across all 4 scopes.
 	if _, err := h.Pool.Exec(ctx, `
 		UPDATE machines
 		SET capabilities = '{"present":{"odea/host.fs.browse":{"via":"connector"}}}'::jsonb
@@ -429,7 +402,6 @@ func TestWave3Lot3C_EffectiveCapabilitiesAll4ScopesAndIDETurn(t *testing.T) {
 	`, h.OwnerUserID).Scan(&accID); err != nil {
 		t.Fatalf("insert tool_account: %v", err)
 	}
-	// Session declares IDE_TURN wake refusal even though deliverer='connector'.
 	if _, err := h.Pool.Exec(ctx, `
 		UPDATE sessions
 		SET tool_account_id = $2,
@@ -455,18 +427,16 @@ func TestWave3Lot3C_EffectiveCapabilitiesAll4ScopesAndIDETurn(t *testing.T) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		t.Fatalf("decode capabilities: %v", err)
 	}
-	// All 4 scopes present:
 	for _, key := range []string{
-		"odea/session.metrics.read", // session scope
-		"odea/host.session.spawn",   // installation scope
-		"odea/host.fs.browse",       // machine scope
-		"odea/account.quota.read",   // tool_account scope
+		"odea/session.metrics.read",
+		"odea/host.session.spawn",
+		"odea/host.fs.browse",
+		"odea/account.quota.read",
 	} {
 		if out.Capabilities[key].State != "yes" {
 			t.Fatalf("expected capability %s = yes, got %+v", key, out.Capabilities[key])
 		}
 	}
-	// IDE_TURN wake refusal preserved despite deliverer='connector':
 	wakeCap := out.Capabilities["odea/session.wake.push"]
 	if wakeCap.State != "no" || wakeCap.Reason == nil || *wakeCap.Reason != "receives on the next IDE turn" {
 		t.Fatalf("expected IDE_TURN wake refusal preserved, got %+v", wakeCap)
@@ -524,7 +494,6 @@ func TestWave3Lot3C_EffectiveCapabilitiesAll4ScopesAndIDETurn(t *testing.T) {
 		t.Fatalf("session %d missing from /api/v3/machines", sid)
 	}
 
-	// End the session: ALL capabilities must become "no" with "session has ended".
 	if _, err := h.Pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'detached' WHERE id = $1`, sid, h.Clk.Now()); err != nil {
 		t.Fatalf("end session: %v", err)
 	}
@@ -547,8 +516,6 @@ func TestWave3Lot3C_EffectiveCapabilitiesAll4ScopesAndIDETurn(t *testing.T) {
 	}
 }
 
-// --- Area 4: /api/v3/ui/overview (window_h=0, recent 10m, ended/closed, silent_dead_min, chains) & manual compaction ---
-
 func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -558,7 +525,6 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 	sDead, deadCode, _ := h.DeclareSession(t, "ov-silent-dead")
 	sEndedActive, endedCode, _ := h.DeclareSession(t, "ov-ended-active")
 
-	// Link sNew -> sOld (handoff chain), end sOld and sEndedActive, backdate sDead beyond 30m.
 	if _, err := h.Pool.Exec(ctx, `UPDATE sessions SET relaunch_of = $2 WHERE id = $1`, sNew, sOld); err != nil {
 		t.Fatalf("link chain: %v", err)
 	}
@@ -566,7 +532,6 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 		t.Fatalf("backdate sDead: %v", err)
 	}
 
-	// Open a thread, post messages from sOld (25m ago), sNew (2m ago), and sEndedActive (5m ago), then close the thread.
 	tid := h.OpenThread(t, "Closed active thread", 0,
 		"ov-chain-a@workstation#"+oldCode,
 		"ov-chain-b@workstation#"+newCode,
@@ -585,7 +550,7 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 		t.Fatalf("backdate m1: %v", err)
 	}
 
-	// Read thread before posting to satisfy Lot 3B's blind-write guard.
+	// Read the thread before posting, to satisfy the blind-write guard.
 	testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", tid), nil, h.SessionHeaders(newCode))
 	r2, b2 := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{"content": "Msg from new"}, h.SessionHeaders(newCode))
 	testhttp.MustStatus(t, r2, b2, http.StatusCreated)
@@ -593,7 +558,6 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 	r3, b3 := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{"content": "Msg from ended"}, h.SessionHeaders(endedCode))
 	testhttp.MustStatus(t, r3, b3, http.StatusCreated)
 
-	// End sOld and sEndedActive, and close the thread.
 	if _, err := h.Pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'detached' WHERE id IN ($1, $3)`, sOld, h.Clk.Now(), sEndedActive); err != nil {
 		t.Fatalf("end sessions: %v", err)
 	}
@@ -601,7 +565,6 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 		t.Fatalf("close thread: %v", err)
 	}
 
-	// Query GET /api/v3/ui/overview?window_h=0 ("All").
 	ovResp, ovRaw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/overview?window_h=0", nil, h.OpHeaders)
 	testhttp.MustStatus(t, ovResp, ovRaw, http.StatusOK)
 	var ov struct {
@@ -676,9 +639,7 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 		t.Fatalf("closed thread %d with activity in window should appear in overview", tid)
 	}
 
-	// --- Manual compaction lifecycle ---
 	sComp, _, _ := h.DeclareSession(t, "compact-target")
-	// Push initial high context metric (100,000 tokens).
 	mInitResp, mInitRaw := testhttp.RtJSON(t, h.Srv, http.MethodPut, "/api/v3/connector/sessions/metrics", map[string]any{
 		"sessions": []map[string]any{
 			{
@@ -693,7 +654,6 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 	}, h.MachHeaders)
 	testhttp.MustStatus(t, mInitResp, mInitRaw, http.StatusOK)
 
-	// Request manual compaction via UI endpoint.
 	cReqResp, cReqRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/compact", sComp), map[string]any{
 		"reason": "context getting full",
 	}, h.OpHeaders)
@@ -706,7 +666,6 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 		t.Fatalf("unexpected compact action response: %s", string(cReqRaw))
 	}
 
-	// Idempotent second call returns same open action (200 OK).
 	cReq2Resp, cReq2Raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/compact", sComp), map[string]any{}, h.OpHeaders)
 	testhttp.MustStatus(t, cReq2Resp, cReq2Raw, http.StatusOK)
 	var compAct2 struct {
@@ -717,7 +676,7 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 		t.Fatalf("expected idempotent compaction action %d, got %d", compAct.ID, compAct2.ID)
 	}
 
-	// Worker sweeper must NOT fail manual compaction action even after 30 minutes!
+	// The sweeper never fails a manual compaction, even after 30 minutes.
 	h.Clk.Advance(30 * time.Minute)
 	if _, err := h.Worker.RunSweeperTick(ctx); err != nil {
 		t.Fatalf("RunSweeperTick: %v", err)
@@ -730,7 +689,6 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 		t.Fatalf("sweeper must not fail open manual compaction action: got state=%q", stAfterSweep)
 	}
 
-	// Metrics drop from 100,000 -> 30,000 (< 50%): auto-observes compaction completion!
 	mDropResp, mDropRaw := testhttp.RtJSON(t, h.Srv, http.MethodPut, "/api/v3/connector/sessions/metrics", map[string]any{
 		"sessions": []map[string]any{
 			{
@@ -764,7 +722,6 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 		t.Fatalf("compaction state after context drop = %q, want done", stAfterDrop)
 	}
 
-	// Open a second compaction action, end the session, and verify sweeper cancels it.
 	cReq3Resp, cReq3Raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/compact", sComp), map[string]any{}, h.OpHeaders)
 	testhttp.MustStatus(t, cReq3Resp, cReq3Raw, http.StatusCreated)
 	var compAct3 struct {

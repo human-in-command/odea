@@ -8,8 +8,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ResolveRemark resolves or reopens remarkID when actor is the remark author,
-// the block owner, or an operator. already is true when no change was needed.
+// Only the remark author, the block owner or an operator may. already: no change was needed.
 func (s *Service) ResolveRemark(
 	ctx context.Context,
 	actor domain.Actor,

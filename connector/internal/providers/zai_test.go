@@ -12,14 +12,11 @@ import (
 	"odea/connector/internal/zcodevault"
 )
 
-// The quota API response as measured: one limit per window (unit 3 / number
-// 5 = 5 h, unit 6 = week), the offer in `level`.
 const zaiResponse = `{"code":200,"success":true,"data":{"level":"max","limits":[
  {"type":"TOKENS_LIMIT","unit":3,"number":5,"usage":1000,"currentValue":250,"nextResetTime":1792500000000},
  {"type":"TOKENS_LIMIT","unit":6,"number":1,"usage":4000,"currentValue":1000,"nextResetTime":1792900000000},
  {"type":"TIME_LIMIT","unit":5,"number":1,"usage":10,"currentValue":1}]}}`
 
-// The API response becomes the snapshot ZaiWindows reads.
 func TestZaiSnapshot(t *testing.T) {
 	snap := ZaiSnapshot(200, []byte(zaiResponse))
 	fen, fiab := ZaiWindows(snap)
@@ -27,7 +24,6 @@ func TestZaiSnapshot(t *testing.T) {
 		fen[1].Utilization != 25 || fiab != "" {
 		t.Fatalf("fenêtres : %+v (fiabilité %q)", fen, fiab)
 	}
-	// the deadline, in milliseconds at Z.ai, goes out as an ISO UTC instant
 	if fen[0].ResetAt != "2026-10-20T12:40:00.000000Z" {
 		t.Fatalf("remise : %q", fen[0].ResetAt)
 	}
@@ -43,8 +39,6 @@ func TestZaiSnapshot(t *testing.T) {
 	}
 }
 
-// An OAuth vault (0.17.0, no plan key any more) gives a DISTINCT failure —
-// "no plan key" — and not "plan key unreadable".
 func TestZaiQuotaWithoutPlanKeySaysAbsent(t *testing.T) {
 	t.Setenv("ZCODE_CREDENTIAL_SECRET", "secret-de-test")
 	vault := filepath.Join(t.TempDir(), "credentials.json")
@@ -60,7 +54,6 @@ func TestZaiQuotaWithoutPlanKeySaysAbsent(t *testing.T) {
 		t.Fatalf("raison attendue « aucune clé de plan », %v", err)
 	}
 
-	// a vault whose key exists but cannot be decrypted: the other reason
 	b, _ = json.Marshal(map[string]string{
 		"account-provider:coding-plan:account:zai-individual-coding-plan:account:abc:api-key": "enc:v1:aa.bb.cc"})
 	os.WriteFile(vault, b, 0o600)
@@ -71,8 +64,6 @@ func TestZaiQuotaWithoutPlanKeySaysAbsent(t *testing.T) {
 	}
 }
 
-// In OAuth, the stable account identifier comes from the providerId of the
-// identity key — a NAME of the vault, never a value.
 func TestZaiOAuthIdentifier(t *testing.T) {
 	t.Setenv("ZCODE_CREDENTIAL_SECRET", "secret-de-test")
 	vault := filepath.Join(t.TempDir(), "credentials.json")
@@ -90,7 +81,6 @@ func TestZaiOAuthIdentifier(t *testing.T) {
 	if id := z.Identifier(accounts[0]); id != "zai:zai-individual-coding-plan" {
 		t.Fatalf("identifiant OAuth : %q", id)
 	}
-	// two identities: no identifier (the same rule as in the old form)
 	b, _ = json.Marshal(map[string]string{
 		"account-provider:account:zai-individual-coding-plan:identity": zcodevault.EncryptVault("a", "secret-de-test"),
 		"account-provider:account:zai-team-coding-plan:identity":       zcodevault.EncryptVault("b", "secret-de-test")})
@@ -101,8 +91,7 @@ func TestZaiOAuthIdentifier(t *testing.T) {
 }
 
 func TestZaiSnapshotEdgeCases(t *testing.T) {
-	// Legacy-typed/null/zero fields in one limit must not break valid sibling limits,
-	// and absent/null/zero/string nextResetTime must yield empty ResetAt.
+	// Legacy-typed, null or zero fields in one limit must not break valid sibling limits.
 	raw := []byte(`{
 		"code": 200,
 		"success": false,
@@ -124,7 +113,7 @@ func TestZaiSnapshotEdgeCases(t *testing.T) {
 		t.Fatalf("expected empty level for null, got %q", snap.Level)
 	}
 
-	// success: true without code: 200 is still accepted; string nextResetTime yields empty ResetAt.
+	// success: true without a code is still accepted (200).
 	raw2 := []byte(`{"code":0,"success":true,"data":{"limits":[{"unit":3,"number":5,"usage":100,"currentValue":50,"nextResetTime":"1792500000000"}]}}`)
 	fen2, _ := ZaiWindows(ZaiSnapshot(200, raw2))
 	if len(fen2) != 1 || fen2[0].Window != "5h" || fen2[0].Utilization != 50 || fen2[0].ResetAt != "" {

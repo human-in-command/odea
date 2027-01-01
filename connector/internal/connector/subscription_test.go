@@ -7,7 +7,6 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// keyedProvider: a provider of one account, whose identifier is the given key.
 type keyedProvider struct{ key, tool string }
 
 func (keyedProvider) Name() string  { return "cursor" }
@@ -44,7 +43,6 @@ func TestToolSubscriptions(t *testing.T) {
 	}
 }
 
-// servingProvider: a provider of one account on another provider's tool.
 type servingProvider struct{ provider, tool, key string }
 
 func (p servingProvider) Name() string  { return p.provider }
@@ -62,8 +60,6 @@ func TestToolSubscriptionProviders(t *testing.T) {
 	if got := read(servingProvider{"anthropic", "claude-code", "anthropic:a"})["claude-code"]; got != "anthropic" {
 		t.Fatalf("one account: provider = %q, want anthropic", got)
 	}
-	// Several accounts of one provider still name that provider (the
-	// fingerprint stays ambiguous, the provider does not).
 	if got := read(
 		servingProvider{"anthropic", "claude-code", "anthropic:a"},
 		servingProvider{"anthropic", "claude-code", "anthropic:b"},

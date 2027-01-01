@@ -1,14 +1,4 @@
-// Command agora: the single binary of Odea's machine client.
-//
-// Dispatch only: the system subcommands (`version`, `state`, `connector`,
-// `shim`, `wait`, `off`, `on`, `install`, `enroll`, `uninstall`, `update`,
-// and their former French names), otherwise one of the agent's commands
-// (`odea read 35`…), parsed by the grammar and sent to the machine's
-// service through its local socket. Everything it prints is in English; the
-// French names stay accepted.
-//
-// The targeted socket: that of the service (`~/.odea/run/odea.sock`), or
-// `ODEA_SOCKET`.
+// The former French system names stay accepted: units, hooks and watch commands already written on machines use them.
 package main
 
 import (
@@ -38,13 +28,11 @@ import (
 )
 
 func main() {
-	if len(os.Args) < 2 || systemName(os.Args[1]) != "wait" { // the watch says its own stop
+	if len(os.Args) < 2 || systemName(os.Args[1]) != "wait" {
 		interruption := make(chan os.Signal, 1)
 		signal.Notify(interruption, os.Interrupt)
 		go func() { <-interruption; os.Exit(130) }()
 	}
-	// m: the machine, created only once here (assembly point), then injected
-	// everywhere it is needed.
 	m := machine.LocalePath()
 	os.Exit(launch(m, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
@@ -70,7 +58,6 @@ var formerSystemNames = map[string]string{
 var typedByHand = map[string]bool{"etat": true, "installer": true, "enroler": true, "desinstaller": true,
 	"mettre-a-jour": true}
 
-// systemName: the name of a system subcommand, whichever way it is typed.
 func systemName(word string) string {
 	if name, ok := formerSystemNames[word]; ok {
 		return name
@@ -78,7 +65,6 @@ func systemName(word string) string {
 	return word
 }
 
-// frenchSystemWords: the French words of a system call to count.
 func frenchSystemWords(argv []string) []string {
 	if len(argv) == 0 || !typedByHand[argv[0]] {
 		return nil
@@ -106,13 +92,8 @@ func launch(m contract.Machine, argv []string, entry *os.File, output, errs io.W
 	if len(argv) > 0 {
 		switch systemName(argv[0]) {
 		case "__relais-zcode", "__relais-gemini", "__relais-pi":
-			// the detached relay of a stdio engine (zcode app-server or agy
-			// acp) — all the generic logic lives in tools/zcode/relay.go,
-			// limited to this dispatch.
 			return zcode.RelayMain(m, argv[1:])
 		case "__relais-opencode":
-			// the detached helper of an OpenCode turn (its server and its run);
-			// everything lives in tools/opencode/serverturn.go.
 			return opencode.ServerTurnMain(argv[1:])
 		case "version", "--version", "-v":
 			return runVersion(argv[1:], output)
@@ -179,9 +160,7 @@ type commandQuery struct {
 	Cwd     string            `json:"cwd,omitempty"`
 }
 
-// runState: read only. The version, the single folder, its checked pointers,
-// whether the connector answers ("ping", without session or write), its
-// tools and the files of the old Odea it found.
+// Read only: a ping of the connector, without session or write.
 func runState(m contract.Machine, output io.Writer) int {
 	fmt.Fprintln(output, version.Text())
 	if c, err := state.Here(); err == nil {
@@ -208,7 +187,6 @@ func runState(m contract.Machine, output io.Writer) int {
 	rep, err := local.SendCompat(m, address, pingQuery{V: g.Protocol, Command: "ping"},
 		local.Limits{MaxReply: g.Limits.MaxReply, Timeout: 10 * time.Second})
 	if err != nil {
-		// "absent", and whether a process still holds the lock.
 		held, pid := false, 0
 		if c, e := state.Here(); e == nil && machine.LockHeld(c.Lock) {
 			raw, _ := os.ReadFile(c.Lock)
@@ -218,8 +196,6 @@ func runState(m contract.Machine, output io.Writer) int {
 		return grammar.UNREACHABLE
 	}
 	quel := rep.String("connector")
-	// "connector" is the version of the local socket; the version of the
-	// binary, from 0.1.40.
 	vb := update.PingVersion(rep)
 	if vb == "" {
 		vb = "unknown (before 0.1.40)"
@@ -232,8 +208,6 @@ func runState(m contract.Machine, output io.Writer) int {
 		for _, l := range connector.ToolLines(connector.ToolsFromResponse(toolsRaw), terminalPath) {
 			fmt.Fprintln(output, l)
 		}
-		// the files of the old Odea, as the connector found them (an older
-		// connector does not say them: nothing).
 		if v, ok := r.Field("stale"); ok {
 			for _, l := range connector.StaleLines(connector.StaleFromResponse(v)) {
 				fmt.Fprintln(output, l)
@@ -245,7 +219,6 @@ func runState(m contract.Machine, output io.Writer) int {
 	return grammar.OK
 }
 
-// terminalPath: what the PATH of this terminal finds ("": nothing).
 func terminalPath(exe string) string {
 	p, err := exec.LookPath(exe)
 	if err != nil {
@@ -254,7 +227,6 @@ func terminalPath(exe string) string {
 	return p
 }
 
-// command: the `main()` of `clients/agora`, ported as is.
 func command(m contract.Machine, argv []string, entry *os.File, output, errs io.Writer) int {
 	g, err := grammar.Embedded()
 	if err != nil {
@@ -281,14 +253,11 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 		countFrench(r.French)
 		return grammar.OK
 	}
-	// a summary cut before sending is said, like the notes.
 	for _, a := range r.Warnings {
 		fmt.Fprintf(errs, "(%s)\n", a)
 	}
 	cmd := g.Command(r.Command)
 	var text *string
-	// the --fichier read as text (readText removes it from the arguments),
-	// to be deleted after a successful send if it is throwaway.
 	throwaway := ""
 	skipDeliverStdin := r.Command == "deliver" && !r.Args.Has("file") && (r.Args.Has("payload") || r.Args.Has("blocked"))
 	if cmd.Text != "" && !skipDeliverStdin {
@@ -376,7 +345,6 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 	return code
 }
 
-// sessionHints: the variables by which the service recognizes the session.
 func sessionHints(g *grammar.Grammar) map[string]string {
 	hints := map[string]string{}
 	for _, k := range g.Hints {
@@ -387,10 +355,8 @@ func sessionHints(g *grammar.Grammar) map[string]string {
 	return hints
 }
 
-// reportUnreadable tells the service, for its usage totals, that a command was
-// refused before reaching it, never with a typed word.
-// Best effort: the answer is already printed, and a silent service costs at
-// most the timeout.
+// Reports a refused command for the usage totals, by canonical name only: never the typed word.
+// Best effort: the answer is already printed, and a silent service costs at most the timeout.
 func reportUnreadable(m contract.Machine, g *grammar.Grammar, argv []string, why error) {
 	defer func() { _ = recover() }()
 	signal := unreadableSignal(g, argv, why)
@@ -398,8 +364,6 @@ func reportUnreadable(m contract.Machine, g *grammar.Grammar, argv []string, why
 	shim.SendSignal(m, operations.UsageSignal, signal, 300*time.Millisecond, false)
 }
 
-// unreadableSignal is what is told of a refused command: its canonical name,
-// the reason of the closed list and the name the grammar declares.
 func unreadableSignal(g *grammar.Grammar, argv []string, why error) usageSignal {
 	name := ""
 	for _, a := range argv {
@@ -425,9 +389,7 @@ func countFrench(words []string) {
 	}
 }
 
-// On Windows, the PowerShell form of a text — PowerShell 5.1 turns accents
-// into "?" in a pipe to odea. `cmd` nil: the list of commands. `block` has
-// none: its --file is the deposited attachment.
+// PowerShell 5.1 turns accents into "?" in a pipe to odea: the text goes through --file instead.
 const powerShellPipe = "Windows, PowerShell: never a text through a pipe to odea (PowerShell 5.1 turns accents into \"?\"); " +
 	"the text in a UTF-8 file, then "
 
@@ -451,8 +413,7 @@ func helpAddendum(goos string, cmd *grammar.Command) string {
 		"odea " + cmd.Name + " … " + flag + " $env:TEMP\\odea-<code>.txt\n"
 }
 
-// textFileOption: the option that reads the text from a file, "" without one.
-// The --file of `block`, `doc` and `write` is an attachment, never the text.
+// For `block`, `doc` and `write`, --file is an attachment, never the text.
 func textFileOption(cmd *grammar.Command) string {
 	switch cmd.Name {
 	case "block", "doc":
@@ -463,8 +424,6 @@ func textFileOption(cmd *grammar.Command) string {
 	return "file"
 }
 
-// textFileFlag: that option's flag, as the grammar names it; "" if the command
-// has none.
 func textFileFlag(cmd *grammar.Command) string {
 	name := textFileOption(cmd)
 	for i := range cmd.Opts {
@@ -475,9 +434,7 @@ func textFileFlag(cmd *grammar.Command) string {
 	return ""
 }
 
-// commandPaths: the connector runs elsewhere (its current folder, its
-// TMPDIR); a command's paths are those of its current folder, made absolute
-// before sending.
+// The connector runs elsewhere (its own folder, its TMPDIR): paths are made absolute before sending.
 func commandPaths(command string, args grammar.Args, current string) {
 	keys := map[string][]string{
 		"attachment": {"to"},
@@ -519,8 +476,6 @@ func usage(err error, output io.Writer) int {
 	return grammar.USAGE
 }
 
-// localUsage formats a client-side *local.LocalRefusal (from pre-flight CLI
-// validation such as --output-schema) as a usage error line.
 func localUsage(err error, cmd string, output io.Writer) int {
 	var rl *local.LocalRefusal
 	if errors.As(err, &rl) {

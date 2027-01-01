@@ -12,9 +12,6 @@ import (
 	"odea/server/internal/testattach"
 )
 
-// openingFixture: deck 500 of the origin thread 1, and the thread 100 being opened
-// by agent 11 (targetCreator), in which agent 11 is not yet a participant. Agent 11
-// is in the origin thread when creatorInOrigin.
 func openingFixture(targetCreator int64, creatorInOrigin bool) *testattach.Fixture {
 	owner := int64(7)
 	f := &testattach.Fixture{
@@ -41,8 +38,6 @@ func openingFixture(targetCreator int64, creatorInOrigin bool) *testattach.Fixtu
 	return f
 }
 
-// attachIntoOpening attaches deck 500 into thread 100 as agent 11's session, with or
-// without the opening flag, through AttachDeckInTx.
 func attachIntoOpening(t *testing.T, f *testattach.Fixture, opening bool) error {
 	t.Helper()
 	svc := NewService(nil, Stores{
@@ -58,7 +53,6 @@ func attachIntoOpening(t *testing.T, f *testattach.Fixture, opening bool) error 
 	return err
 }
 
-// The creator of a thread opened for others attaches a document in the opening.
 func TestAttachDeckInTxOpeningAcceptsTheCreatorOfTheTarget(t *testing.T) {
 	t.Parallel()
 	f := openingFixture(11, true)
@@ -70,7 +64,6 @@ func TestAttachDeckInTxOpeningAcceptsTheCreatorOfTheTarget(t *testing.T) {
 	}
 }
 
-// The flag honours only the agent that created the target thread.
 func TestAttachDeckInTxOpeningRefusesAnotherCreator(t *testing.T) {
 	t.Parallel()
 	f := openingFixture(12, true)
@@ -84,7 +77,6 @@ func TestAttachDeckInTxOpeningRefusesAnotherCreator(t *testing.T) {
 	}
 }
 
-// Without the flag, a session outside the target is refused, opening or not.
 func TestAttachDeckInTxWithoutOpeningFlagRefusesANonParticipant(t *testing.T) {
 	t.Parallel()
 	f := openingFixture(11, true)
@@ -98,7 +90,6 @@ func TestAttachDeckInTxWithoutOpeningFlagRefusesANonParticipant(t *testing.T) {
 	}
 }
 
-// The origin still governs: a document the creator may not reach stays refused.
 func TestAttachDeckInTxOpeningKeepsTheOriginRights(t *testing.T) {
 	t.Parallel()
 	f := openingFixture(11, false)

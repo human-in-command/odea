@@ -8,20 +8,17 @@ import (
 	"sync"
 )
 
-// BlockVersionEntry holds the last-read version and text content of a block
-// for a given session, so `odea doc edit` can send the expected version
-// automatically and compute a diff on stale_version conflicts.
 type BlockVersionEntry struct {
-	Version int64  `json:"version"`
-	Content string `json:"content,omitempty"`
+	Version  int64  `json:"version"`
+	Content  string `json:"content,omitempty"`
+	Archived bool   `json:"archived,omitempty"`
 }
 
 type sessionBlockCache struct {
 	Blocks map[string]BlockVersionEntry `json:"blocks"`
+	Read   map[string]BlockVersionEntry `json:"read,omitempty"`
 }
 
-// BlockVersionCache stores per-session block versions in memory and optionally
-// persists them to a JSON file in the connector state directory.
 type BlockVersionCache struct {
 	mu       sync.Mutex
 	filePath string
@@ -29,7 +26,6 @@ type BlockVersionCache struct {
 	sessions map[string]*sessionBlockCache
 }
 
-// NewBlockVersionCache creates a cache backed by filePath (empty: memory only).
 func NewBlockVersionCache(filePath string) *BlockVersionCache {
 	return &BlockVersionCache{
 		filePath: filePath,
@@ -83,7 +79,36 @@ func (c *BlockVersionCache) sessionLocked(sessionID int64) *sessionBlockCache {
 	if sc.Blocks == nil {
 		sc.Blocks = map[string]BlockVersionEntry{}
 	}
+	if sc.Read == nil {
+		sc.Read = map[string]BlockVersionEntry{}
+	}
 	return sc
+}
+
+func (c *BlockVersionCache) RememberRead(sessionID int64, entries map[string]BlockVersionEntry) {
+	if c == nil || len(entries) == 0 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	session := c.sessionLocked(sessionID)
+	for blockID, entry := range entries {
+		if blockID == "" || entry.Version <= 0 {
+			continue
+		}
+		session.Read[blockID] = entry
+	}
+	c.saveLocked()
+}
+
+func (c *BlockVersionCache) LookupRead(sessionID int64, blockID string) (BlockVersionEntry, bool) {
+	if c == nil || blockID == "" {
+		return BlockVersionEntry{}, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry, ok := c.sessionLocked(sessionID).Read[blockID]
+	return entry, ok
 }
 
 func (c *BlockVersionCache) RememberBlock(sessionID int64, blockID string, version int64, content string) {

@@ -11,12 +11,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// deckFileGroupingWindow is how long after the last file a new file still joins
-// the same thread message.
 const deckFileGroupingWindow = 5 * time.Minute
 
-// DepositDeckFileInput carries everything required to place an uploaded
-// attachment block into a review deck within a transaction.
 type DepositDeckFileInput struct {
 	Actor         domain.Actor
 	Thread        domain.ThreadSummary
@@ -36,8 +32,6 @@ type DepositDeckFileInput struct {
 	OnOtherWriter func(panel domain.Block)
 }
 
-// DepositDeckFileResult reports where the deposited file landed and which
-// thread system message, if any, reported it.
 type DepositDeckFileResult struct {
 	BlockID int64
 	Round   int
@@ -45,8 +39,6 @@ type DepositDeckFileResult struct {
 	Grouped bool
 }
 
-// DeckFileGroupInput describes a file addition for folding into a prior thread
-// message.
 type DeckFileGroupInput struct {
 	By       string
 	WhoName  string
@@ -56,9 +48,6 @@ type DeckFileGroupInput struct {
 	BlockID  int64
 }
 
-// DepositDeckFile locks the deck, advances a reviewed deck to the next round,
-// shifts blocks below the target position, inserts the attachment block and its
-// initial version, and posts or folds the thread notification when not draft.
 func (s *Service) DepositDeckFile(ctx context.Context, in DepositDeckFileInput) (DepositDeckFileResult, error) {
 	now := s.clock.Now().UTC()
 	var placed DepositDeckFileResult
@@ -245,9 +234,6 @@ func DeckFilesEvent(in DeckFileGroupInput, blocks []int64, count int, now time.T
 	}
 }
 
-// GroupDeckFileEvent folds one more file into the event data of the previous
-// file message when that message holds a file count, was last touched within
-// the grouping window, and is not in the future.
 func GroupDeckFileEvent(rawEventData []byte, createdAt, now time.Time, in DeckFileGroupInput) ([]byte, int, bool, error) {
 	if len(rawEventData) == 0 {
 		return nil, 0, false, nil

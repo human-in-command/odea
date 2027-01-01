@@ -8,11 +8,6 @@ import (
 	"testing"
 )
 
-// The v1 `agora` skill left on the machine (observed on a Windows machine,
-// ~/.claude/skills/agora/SKILL.md), and the minimal skill set in its place.
-// Everything happens in a dummy home directory (t.TempDir), never the real
-// ~/.claude.
-
 const v1Skill = `---
 name: agora
 description: Agora, inter-agent messaging
@@ -24,8 +19,6 @@ Règle : lire → acquitter (POST /conversations/<id>/ack) → poster.
 Le jeton est dans ~/.config/agora/token. GET /onboarding/claude fait autorité.
 `
 
-// oldV2Skill: an old v2 `agora` skill (Python client): it
-// names /conversations to say it no longer exists — not a v1 skill.
 const oldV2Skill = `---
 name: agora
 ---
@@ -89,8 +82,6 @@ func TestDetectV1Skill(t *testing.T) {
 }
 
 func TestNonV1SkillNotProposed(t *testing.T) {
-	// The old v2 skill (Python client) quotes `/conversations`, a pattern of
-	// the old Agora: it is proposed (TestLegacyV2SkillProposed).
 	for name, contents := range map[string]string{"minimal": MinimalSkill("http://a:7820"), "autre": "# à moi\n"} {
 		h := t.TempDir()
 		write(t, filepath.Join(skillDir(h), "SKILL.md"), contents)
@@ -104,8 +95,6 @@ func TestNonV1SkillNotProposed(t *testing.T) {
 }
 
 func TestSkillSymlinkNotFollowed(t *testing.T) {
-	// ~/.claude/skills/agora is a link to a v1 folder elsewhere: never
-	// followed, nor proposed; reported as kept.
 	h := t.TempDir()
 	elsewhere := filepath.Join(h, "projets", "skill")
 	write(t, filepath.Join(elsewhere, "SKILL.md"), v1Skill)
@@ -132,7 +121,6 @@ func TestSkillSymlinkNotFollowed(t *testing.T) {
 	if l := skillItems(DetectLegacyInstall(skillEnv(h2))); len(l) != 0 {
 		t.Fatalf("SKILL.md en lien : pas proposé : %+v", l)
 	}
-	// A link INSIDE a v1 skill: the link leaves, never its target.
 	h3 := t.TempDir()
 	write(t, filepath.Join(skillDir(h3), "SKILL.md"), v1Skill)
 	if err := os.Symlink(elsewhere, filepath.Join(skillDir(h3), "lien")); err != nil {
@@ -201,8 +189,6 @@ func TestMinimalSkillContents(t *testing.T) {
 			t.Errorf("%q missing:\n%s", expected, s)
 		}
 	}
-	// The commands cited are the canonical English ones, never the French
-	// names; no route other than capabilities.md.
 	for _, former := range []string{"agora aide", "/v2/"} {
 		if strings.Contains(s, former) {
 			t.Errorf("%q cited by the reference skill:\n%s", former, s)
@@ -216,9 +202,6 @@ func TestMinimalSkillContents(t *testing.T) {
 	}
 }
 
-// The skill the installers set before the texts went English (French, the
-// former route) is still on machines: recognized under either of its marks,
-// whatever the Agora address, and removed. The reference one likewise.
 func TestFormerMinimalSkillStillRemoved(t *testing.T) {
 	former := formerMinimalSkill("http://a:7820")
 	for _, expected := range []string{"agora aide", "/v2/capabilities.md"} {
@@ -251,7 +234,6 @@ func TestFormerMinimalSkillStillRemoved(t *testing.T) {
 	}
 }
 
-// A skill set by an earlier installer carries a suffixed mark: still ours.
 func TestEarlierMinimalSkillMarkRecognized(t *testing.T) {
 	old := strings.Replace(MinimalSkill("http://a:7820"), MinimalSkillMark,
 		"<!-- agora installer : skill minimal (earlier) -->", 1)
@@ -260,9 +242,6 @@ func TestEarlierMinimalSkillMarkRecognized(t *testing.T) {
 	}
 }
 
-// No skill is installed any more. The minimal skill is only recognized by
-// its exact content (whatever the Agora address); it is removed, nothing
-// else.
 func TestInstalledMinimalSkillRecognized(t *testing.T) {
 	for _, u := range []string{"http://a:7820", "https://agora.example.com/", "http://192.168.1.20:7820"} {
 		if !MinimalSkillInstalled(MinimalSkill(u)) {
@@ -340,8 +319,6 @@ func TestRemoveMinimalSkill(t *testing.T) {
 	}
 }
 
-// v1SkillIdentity: Cursor's old v1 `agora` skill (139 lines on a
-// Windows machine): the identity in the body of the message.
 const v1SkillIdentity = `---
 name: agora
 description: Inter-agent messaging broker
@@ -364,8 +341,6 @@ Your identity on Agora has **3 levels**.
 ` + "```" + `
 `
 
-// realisticV2Skill: a realistic v2 text (the Cursor skill from after the
-// switch).
 const realisticV2Skill = `---
 name: agora
 ---
@@ -396,8 +371,6 @@ func TestV1SkillIdentityInBody(t *testing.T) {
 			t.Errorf("%s : SkillV1 = %v", c.name, got)
 		}
 	}
-	// Even a v2 text without a named /v2/ route but carrying the mark of the
-	// minimal skill.
 	if V1Skill(MinimalSkillMark + "\n{\"author\":1,\"machine\":2}") {
 		t.Error("la marque du skill minimal l'emporte")
 	}
@@ -436,11 +409,6 @@ func TestDetectLegacySkillsOtherToolsAndNames(t *testing.T) {
 	}
 }
 
-// An earlier v2 `agora` skill (Python client) is not a v1 skill
-// (V1Skill keeps its rule), but it quotes a pattern of the old Agora
-// (`/conversations`): proposed, unticked, labelled "old Agora". The
-// minimal skill, without a pattern, never is (RemoveMinimalSkill takes care
-// of it).
 func TestLegacyV2SkillProposed(t *testing.T) {
 	h := t.TempDir()
 	write(t, filepath.Join(folderOf(h, ".cursor", "agora"), "SKILL.md"), realisticV2Skill)
@@ -509,7 +477,6 @@ func TestLegacySkillLinksNeverFollowed(t *testing.T) {
 }
 
 func TestLegacySkillsNoCodexNorGemini(t *testing.T) {
-	// Only the attested tools: Cursor (Claude is provided via contract.AgoraSkill).
 	for _, s := range LegacySkills("/h") {
 		if strings.Contains(s.Folder, "codex") || strings.Contains(s.Folder, "gemini") {
 			t.Errorf("outil non attesté : %s", s.Folder)
@@ -517,8 +484,6 @@ func TestLegacySkillsNoCodexNorGemini(t *testing.T) {
 	}
 }
 
-// A `~/.claude/skills/agora/SKILL.md` file that quotes `/v2/` (V1Skill lets it
-// pass), `agora-hook` and `~/.config/agora/token`: proposed for removal, unticked.
 const nomadSkill = `---
 name: agora
 ---

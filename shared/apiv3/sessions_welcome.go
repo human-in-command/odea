@@ -8,19 +8,16 @@ import (
 // SessionStartOutcome is the outcome of a POST /api/v3/sessions declaration.
 type SessionStartOutcome string
 
-// Session start outcomes.
 const (
 	SessionOutcomeAttached SessionStartOutcome = "attached"
 	SessionOutcomeCreated  SessionStartOutcome = "created"
 	SessionOutcomeResumed  SessionStartOutcome = "resumed"
 )
 
-// AllSessionStartOutcomes returns every session start outcome.
 func AllSessionStartOutcomes() []SessionStartOutcome {
 	return []SessionStartOutcome{SessionOutcomeAttached, SessionOutcomeCreated, SessionOutcomeResumed}
 }
 
-// Valid reports whether o is one of the closed list.
 func (o SessionStartOutcome) Valid() bool {
 	switch o {
 	case SessionOutcomeAttached, SessionOutcomeCreated, SessionOutcomeResumed:
@@ -77,18 +74,15 @@ type DeclareSessionResponse struct {
 // WelcomeAccess is how the caller can access the welcome sheet.
 type WelcomeAccess string
 
-// Welcome access modes.
 const (
 	WelcomeAccessAPI     WelcomeAccess = "api"
 	WelcomeAccessCommand WelcomeAccess = "command"
 )
 
-// AllWelcomeAccesses returns every welcome access mode.
 func AllWelcomeAccesses() []WelcomeAccess {
 	return []WelcomeAccess{WelcomeAccessAPI, WelcomeAccessCommand}
 }
 
-// Valid reports whether a is one of the closed list.
 func (a WelcomeAccess) Valid() bool {
 	switch a {
 	case WelcomeAccessAPI, WelcomeAccessCommand:
@@ -101,7 +95,6 @@ func (a WelcomeAccess) Valid() bool {
 // WelcomeBirthKind describes how a session originated in the welcome sheet.
 type WelcomeBirthKind string
 
-// Welcome birth kinds.
 const (
 	WelcomeBirthLaunched  WelcomeBirthKind = "launched"
 	WelcomeBirthManual    WelcomeBirthKind = "manual"
@@ -109,14 +102,12 @@ const (
 	WelcomeBirthSuccessor WelcomeBirthKind = "successor"
 )
 
-// AllWelcomeBirthKinds returns every welcome birth kind.
 func AllWelcomeBirthKinds() []WelcomeBirthKind {
 	return []WelcomeBirthKind{
 		WelcomeBirthLaunched, WelcomeBirthManual, WelcomeBirthResumed, WelcomeBirthSuccessor,
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k WelcomeBirthKind) Valid() bool {
 	switch k {
 	case WelcomeBirthLaunched, WelcomeBirthManual, WelcomeBirthResumed, WelcomeBirthSuccessor:
@@ -129,18 +120,15 @@ func (k WelcomeBirthKind) Valid() bool {
 // CapabilityStaleKind is the kind of an outdated instruction file reported by the connector.
 type CapabilityStaleKind string
 
-// Stale item kinds.
 const (
 	CapabilityStaleSkill CapabilityStaleKind = "skill"
 	CapabilityStaleGuide CapabilityStaleKind = "guide"
 )
 
-// AllCapabilityStaleKinds returns every stale item kind.
 func AllCapabilityStaleKinds() []CapabilityStaleKind {
 	return []CapabilityStaleKind{CapabilityStaleSkill, CapabilityStaleGuide}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k CapabilityStaleKind) Valid() bool {
 	switch k {
 	case CapabilityStaleSkill, CapabilityStaleGuide:
@@ -153,7 +141,6 @@ func (k CapabilityStaleKind) Valid() bool {
 // LaunchModelSource is how a launched session's model was chosen.
 type LaunchModelSource string
 
-// Launch model sources.
 const (
 	LaunchModelSourceOdea        LaunchModelSource = "odea"
 	LaunchModelSourceArbitration LaunchModelSource = "arbitration"
@@ -161,14 +148,12 @@ const (
 	LaunchModelSourceTool        LaunchModelSource = "tool"
 )
 
-// AllLaunchModelSources returns every launch model source.
 func AllLaunchModelSources() []LaunchModelSource {
 	return []LaunchModelSource{
 		LaunchModelSourceOdea, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s LaunchModelSource) Valid() bool {
 	switch s {
 	case LaunchModelSourceOdea, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool:
@@ -181,18 +166,15 @@ func (s LaunchModelSource) Valid() bool {
 // ThreadMandateMode is the mode of a thread's mandate.
 type ThreadMandateMode string
 
-// Thread mandate modes.
 const (
 	ThreadMandateModeFixed    ThreadMandateMode = "fixed"
 	ThreadMandateModeFloating ThreadMandateMode = "floating"
 )
 
-// AllThreadMandateModes returns every thread mandate mode.
 func AllThreadMandateModes() []ThreadMandateMode {
 	return []ThreadMandateMode{ThreadMandateModeFixed, ThreadMandateModeFloating}
 }
 
-// Valid reports whether m is one of the closed list.
 func (m ThreadMandateMode) Valid() bool {
 	switch m {
 	case ThreadMandateModeFixed, ThreadMandateModeFloating:
@@ -205,7 +187,6 @@ func (m ThreadMandateMode) Valid() bool {
 // WelcomeRequestState is the delivery state of a request on a welcome sheet.
 type WelcomeRequestState string
 
-// Welcome request states.
 const (
 	WelcomeRequestStatePending             WelcomeRequestState = "pending"
 	WelcomeRequestStateReceived            WelcomeRequestState = "received"
@@ -214,7 +195,6 @@ const (
 	WelcomeRequestStateClosedWithoutAnswer WelcomeRequestState = "closed_without_answer"
 )
 
-// AllWelcomeRequestStates returns every welcome request state.
 func AllWelcomeRequestStates() []WelcomeRequestState {
 	return []WelcomeRequestState{
 		WelcomeRequestStatePending,
@@ -225,7 +205,6 @@ func AllWelcomeRequestStates() []WelcomeRequestState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s WelcomeRequestState) Valid() bool {
 	switch s {
 	case WelcomeRequestStatePending, WelcomeRequestStateReceived, WelcomeRequestStateInProgress, WelcomeRequestStateDone, WelcomeRequestStateClosedWithoutAnswer:
@@ -238,7 +217,6 @@ func (s WelcomeRequestState) Valid() bool {
 // WelcomeRepoQuestionKind is the kind of a welcome repository question.
 type WelcomeRepoQuestionKind string
 
-// Welcome repository question kinds.
 const (
 	WelcomeRepoQuestionKindMissingSheet WelcomeRepoQuestionKind = "missing_sheet"
 	WelcomeRepoQuestionKindMachineDrift WelcomeRepoQuestionKind = "machine_drift"
@@ -247,7 +225,6 @@ const (
 	WelcomeRepoQuestionKindStale        WelcomeRepoQuestionKind = "stale"
 )
 
-// AllWelcomeRepoQuestionKinds returns every welcome repository question kind.
 func AllWelcomeRepoQuestionKinds() []WelcomeRepoQuestionKind {
 	return []WelcomeRepoQuestionKind{
 		WelcomeRepoQuestionKindMissingSheet, WelcomeRepoQuestionKindMachineDrift,
@@ -256,7 +233,6 @@ func AllWelcomeRepoQuestionKinds() []WelcomeRepoQuestionKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k WelcomeRepoQuestionKind) Valid() bool {
 	switch k {
 	case WelcomeRepoQuestionKindMissingSheet, WelcomeRepoQuestionKindMachineDrift,
@@ -271,18 +247,15 @@ func (k WelcomeRepoQuestionKind) Valid() bool {
 // ProjectStatus is the lifecycle status of a project (repositories.status).
 type ProjectStatus string
 
-// Project statuses.
 const (
 	ProjectStatusActive   ProjectStatus = "active"
 	ProjectStatusArchived ProjectStatus = "archived"
 )
 
-// AllProjectStatuses returns every project status.
 func AllProjectStatuses() []ProjectStatus {
 	return []ProjectStatus{ProjectStatusActive, ProjectStatusArchived}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s ProjectStatus) Valid() bool {
 	switch s {
 	case ProjectStatusActive, ProjectStatusArchived:
@@ -300,7 +273,6 @@ type LevelFallback struct {
 	Reason    string `json:"reason"`
 }
 
-// Line says the fallback in one sentence; "" for none.
 func (f *LevelFallback) Line() string {
 	if f == nil || f.Requested == "" {
 		return ""

@@ -11,9 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestConnectorActionsReconnectPermissionsWireBytes freezes the exact JSON wire
-// bytes for Batch 1B connector responses after moving those DTOs and closed
-// enums to shared/apiv3.
 func TestConnectorActionsReconnectPermissionsWireBytes(t *testing.T) {
 	t.Parallel()
 

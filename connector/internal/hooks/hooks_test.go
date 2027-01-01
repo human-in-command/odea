@@ -29,9 +29,6 @@ func testEntry(h Hook) *Object {
 	return o
 }
 
-// A settings.json with other hooks (another startup hook, another matcher)
-// and other settings, and an old hook of the hook shim to be put back (it
-// tests the generic mechanics of Merge, independent of the tool).
 const testSettings = `{
   "cleanupPeriodDays": 7,
   "hooks": {
@@ -88,12 +85,10 @@ func TestMergeRoundTrip(t *testing.T) {
 	if r.Keys()[0] != "cleanupPeriodDays" || model != "opus" || len(ptu) != 2 {
 		t.Fatal("les autres réglages doivent rester tels quels")
 	}
-	// Idempotent: a second pass changes nothing.
 	after := r.Dumps(2)
 	if err := MergeMatching(ev, wanted, testEntry, IsOurs); err != nil || r.Dumps(2) != after {
 		t.Fatal("seconde passe : rien ne doit changer")
 	}
-	// Removal: only our hooks leave, the others stay.
 	if err := MergeMatching(ev, nil, testEntry, IsOurs); err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +198,6 @@ func TestMergeFlatPreservesOrderAndIdempotency(t *testing.T) {
 		t.Fatalf("unexpected keys on added entry: %v", startObj.Keys())
 	}
 
-	// Idempotency: second InstallHooks performs no backup and no write.
 	backupFilesBefore, _ := filepath.Glob(filepath.Join(backups, "*"))
 	line2, err := f.InstallHooks(wanted, backups)
 	if err != nil || !strings.Contains(line2, "already in place") {
@@ -218,7 +212,6 @@ func TestMergeFlatPreservesOrderAndIdempotency(t *testing.T) {
 		t.Fatalf("file bytes changed on idempotent pass:\n%s\nvs\n%s", afterBytes2, afterBytes)
 	}
 
-	// Removal keeps foreign entries and root keys in order.
 	if _, err := f.InstallHooks(nil, backups); err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +228,6 @@ func TestMergeFlatPreservesOrderAndIdempotency(t *testing.T) {
 		t.Fatalf("unexpected event keys after removal: %v", remEv.Keys())
 	}
 
-	// Non-list event shape returns error without mutating.
 	bad := load(t, `{"hooks": {"stop": {"command": "x"}}}`)
 	badEvNode, _ := bad.Get("hooks")
 	if err := MergeFlat(badEvNode.AsObject(), wanted, testEntry, IsOurs); err == nil {

@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// fakeSystemd: scopes and how each one ends — "polite" on stop, "stubborn" only
-// on SIGKILL, "stuck" never.
 type fakeSystemd struct {
 	scopes map[string]string
 	calls  []string
@@ -51,7 +49,7 @@ func TestStopScopes(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name          string
-		kind          string // "": the scope no longer exists
+		kind          string
 		stopped, left []string
 		stop, kill    bool
 	}{
@@ -87,8 +85,6 @@ func TestStopScopesUnreadableForgetsNothing(t *testing.T) {
 	}
 }
 
-// Refusals: the connector's own scope, and names systemd would read as a pattern
-// or an option.
 func TestStopScopesRefusals(t *testing.T) {
 	t.Parallel()
 	f := &fakeSystemd{scopes: map[string]string{"odea-x-1": "polite"}}

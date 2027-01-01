@@ -10,8 +10,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// SetDeckQuestion writes what a deck asks, or removes it with nil. It takes the same
-// rights as editing a panel of the deck, and returns the deck as it now reads.
+// A nil raw removes the question. It takes the same rights as editing a panel of the deck.
 func (s *Service) SetDeckQuestion(ctx context.Context, actor domain.Actor, threadID, deckID int64, raw *string) (domain.Deck, error) {
 	if _, _, _, err := s.requireThreadWriter(ctx, actor, threadID); err != nil {
 		return domain.Deck{}, err
@@ -53,14 +52,11 @@ func sameQuestion(a, b *string) bool {
 	return *a == *b
 }
 
-// DeckWaits says whose move each deck waits for and how many decisions it asks, for many
-// decks at once: one bulk read, then the domain rules. filed marks decks filed as they stand.
+// One bulk read for all decks. filed marks the decks filed as they stand.
 func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool, read map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
 	return s.deckWaits(ctx, decks, filed, read, nil)
 }
 
-// DeckTurns says whose move each deck waits for, for many decks at once, reusing the
-// filed flags, versions read and answered decks the caller already loaded.
 func (s *Service) DeckTurns(ctx context.Context, decks []domain.Deck, filed map[int64]bool, read map[int64]domain.Deck, answered map[int64]bool) (map[int64]domain.DeckTurn, error) {
 	waits, err := s.deckWaits(ctx, decks, filed, read, answered)
 	if err != nil {
@@ -322,8 +318,7 @@ func (s *Service) VersionsReadUnderADraft(ctx context.Context, decks []domain.De
 	return bases, nil
 }
 
-// DeckTurn says whose move a deck waits for, for the actor reading it. blocksLoaded
-// tells that deck carries its blocks and remarks; otherwise they are read only when the
+// blocksLoaded says deck carries its blocks and remarks; otherwise they are read only when the
 // turn can be other than none.
 func (s *Service) DeckTurn(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, blocksLoaded bool) (domain.DeckTurn, error) {
 	state := domain.DeckState(deck.State)

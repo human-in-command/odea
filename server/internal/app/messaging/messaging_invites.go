@@ -1,7 +1,5 @@
 package messaging
 
-// Thread joins and pending invitation decisions.
-
 import (
 	"context"
 	"errors"
@@ -13,9 +11,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// InviteParticipant adds an agent or session to an existing thread.
-// JoinThread adds the authenticated caller (human operator or agent session) to
-// a thread they are allowed to access. Idempotent when already a participant.
+// JoinThread is idempotent when the caller is already a participant.
 func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID int64, reason string) (InviteParticipantResult, error) {
 	reason, err := joinEntryReason(actor, threadID, reason)
 	if err != nil {
@@ -120,13 +116,9 @@ func (s *Service) addJoinThreadParticipant(txCtx context.Context, th domain.Thre
 	return p, true, msgID, nil
 }
 
-// postJoinThreadMessage posts the joined system message for a new participant.
-// The line says that the caller came on its own, and why (#943).
 func (s *Service) postJoinThreadMessage(txCtx context.Context, th domain.Thread, me resolvedActorIdentity, actor domain.Actor, reason string, now time.Time) (int64, error) {
-	// The line names the handle, never a role: a foreign viewer must be able to
-	// read the public name in its place (#877), and the mask keys on the handle.
-	// The session the line speaks of: the role it reads is that one's, never the
-	// role of another session of the same agent (#943).
+	// The line names the handle, never a role: the foreign-viewer mask keys on the handle (#877).
+	// The role it reads is this session's, never another session's of the same agent (#943).
 	ev := domain.JoinedEvent{
 		Actor:       domain.EventActorOf(actor, me.handle),
 		AgentID:     me.agentID,
@@ -179,8 +171,6 @@ func (s *Service) seedSessionEntryThreadReceipt(txCtx context.Context, sessionID
 	})
 }
 
-// DecidePendingInvite lets the human owner of a privately owned agent approve
-// (for one thread or for the whole team) or refuse a pending team invitation.
 func (s *Service) DecidePendingInvite(ctx context.Context, actor domain.Actor, in DecidePendingInviteInput) (DecidePendingInviteResult, error) {
 	action, direction, err := validateDecidePendingInvite(actor, in)
 	if err != nil {
@@ -376,7 +366,7 @@ func (s *Service) applyPendingInviteDecision(txCtx context.Context, actor domain
 			decision.participant = &p
 		}
 		return decision, nil
-	default: // refuse
+	default:
 		sysEvent, refuseData, err := domain.EncodeEventFields(domain.InviteRefusedEvent{
 			Action:          "refuse",
 			AgentID:         inv.TargetAgentID,
@@ -399,8 +389,6 @@ func (s *Service) applyPendingInviteDecision(txCtx context.Context, actor domain
 	}
 }
 
-// inviteDecisionEvent is the event of an owner's decision: the invitee joining
-// the thread, or the decision alone.
 func inviteDecisionEvent(eventType domain.LiveEventType, result DecidePendingInviteResult, threadID int64, action string) domain.LiveEvent {
 	decided := domain.LivePendingAgentInviteDecided{
 		Action:        action,
@@ -465,8 +453,6 @@ func (s *Service) addInviteeParticipant(txCtx context.Context, th domain.Thread,
 	return p, nil
 }
 
-// finalizePendingInviteDecision records the decision, posts its system
-// message and leaves the invitation breadcrumb for approvals.
 func (s *Service) finalizePendingInviteDecision(txCtx context.Context, actor domain.Actor, inv domain.PendingAgentInvite, th domain.Thread, decider resolvedActorIdentity, action string, decision pendingInviteDecision, now time.Time) (domain.Message, error) {
 	updated, err := s.stores.PendingInvites.DecidePendingAgentInvite(txCtx, inv.ID, string(decision.newState), actor.UserID, now)
 	if err != nil {

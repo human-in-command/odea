@@ -9,9 +9,6 @@ import (
 	"odea/connector/internal/config"
 )
 
-// A dummy home directory — Claude installed by nvm (a beta test case),
-// outside the service's PATH.
-
 func testTools() []ExecutableTool {
 	return []ExecutableTool{{Tool: "claude-code", Executable: "claude"}}
 }
@@ -25,9 +22,6 @@ func TestRepairBinaryNotFound(t *testing.T) {
 	}
 }
 
-// At each startup, "binaire configuré …\claude.exe disparu, retrouvé dans le
-// PATH en …\claude.exe", the same path: two spellings of a same path (case,
-// separators) are the same path.
 func TestSamePath(t *testing.T) {
 	for _, c := range []struct {
 		a, b, goos string
@@ -63,14 +57,12 @@ func TestRepairWindowsBinaryNoFalseMissing(t *testing.T) {
 	if l, c := reparerBinaires(conf, testTools(), h, func(string) string { return p }, "windows"); c || len(l) != 0 {
 		t.Fatalf("existant : %v %v", l, c)
 	}
-	// The PATH returns the same path, spelled differently: not "disparu".
 	missing := filepath.Join(h, "Programs", "claude.exe")
 	conf = claudeBinary(missing)
 	other := strings.ToUpper(missing)
 	if l, c := reparerBinaires(conf, testTools(), t.TempDir(), func(string) string { return other }, "windows"); c || len(l) != 0 {
 		t.Fatalf("même chemin par le PATH : %v %v", l, c)
 	}
-	// Another path through the PATH: rewritten, as before.
 	if l, c := reparerBinaires(conf, testTools(), t.TempDir(), func(string) string { return p }, "windows"); !c || len(l) != 1 ||
 		!strings.Contains(l[0], "found in PATH at "+p) {
 		t.Fatalf("autre chemin : %v %v", l, c)

@@ -8,8 +8,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// The owner's decision: a repository under a root confirmed by the human
-// counts as consent for cursor-agent.
 func TestUnderConfirmedRoot(t *testing.T) {
 	h := t.TempDir()
 	confirmed, other := filepath.Join(h, "src"), filepath.Join(h, "ailleurs")
@@ -26,9 +24,9 @@ func TestUnderConfirmedRoot(t *testing.T) {
 	for d, expected := range map[string]bool{
 		filepath.Join(confirmed, "ws"):                true,
 		filepath.Join(confirmed, "ws", "sous"):        true,
-		other:                                         false, // root not confirmed yet
+		other:                                         false,
 		filepath.Join(h, "absent"):                    false,
-		filepath.Join(confirmed, "node_modules", "x"): false, // excluded
+		filepath.Join(confirmed, "node_modules", "x"): false,
 	} {
 		if g := c.UnderConfirmedRoot(d); g != expected {
 			t.Errorf("%s : %v, attendu %v", d, g, expected)

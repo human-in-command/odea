@@ -17,9 +17,7 @@ func (g *Operations) context(_ A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	// under the measurement, what the session knows about itself besides —
-	// its tokens and its account's quota. An older server does not serve
-	// `effort`: nothing is said about it.
+	// An older server does not serve `effort`: nothing is said about it then.
 	_, hasEffort := rawObjectField(raw, "effort")
 	rawPct, hasRawPct := rawFloatField(raw, "metrics", "percent")
 	rawUsage, _ := rawObjectField(raw, "usage")
@@ -33,8 +31,6 @@ func (g *Operations) context(_ A, _ *string) (Output, error) {
 	return Output{Text: strings.Join(lines, "\n"), Raw: raw}, nil
 }
 
-// effortLine: the level served or requested at spawn; without it, the
-// tool's default (which Odea does not know).
 func effortLine(e *apiv3.SessionEffortSummary) string {
 	if e == nil {
 		return "effort: the tool's default"
@@ -45,7 +41,6 @@ func effortLine(e *apiv3.SessionEffortSummary) string {
 	return "effort " + e.Level
 }
 
-// metricLine: model, effort, context, turn, age of the measurement.
 func metricLine(m apiv3.SessionMetricsView, effort *apiv3.SessionEffortSummary, said bool) string {
 	return metricLineWithPercent(m, effort, said, 0, false)
 }
@@ -102,8 +97,7 @@ func metricLineWithPercent(m apiv3.SessionMetricsView, effort *apiv3.SessionEffo
 	return strings.Join(guard, " · ")
 }
 
-// formatPercentFloat formats a percentage as an integer when whole, or with its
-// decimal otherwise (for legacy servers that emitted non-integer percentages).
+// Legacy servers emitted non-integer percentages: a whole value prints as an integer, others with their decimal.
 func formatPercentFloat(v float64) string {
 	if v == float64(int64(v)) {
 		return fmt.Sprintf(" (%d%%)", int64(v))
@@ -111,7 +105,6 @@ func formatPercentFloat(v float64) string {
 	return fmt.Sprintf(" (%s%%)", strconv.FormatFloat(v, 'f', -1, 64))
 }
 
-// tokensLine: the session's tokens since its start.
 func tokensLine(c *apiv3.SessionUsageSummary, loc *time.Location) string {
 	return tokensLineWithRaw(c, nil, loc)
 }
@@ -150,7 +143,6 @@ func tokensLineWithRaw(c *apiv3.SessionUsageSummary, rawUsage json.RawMessage, l
 	return "tokens since the start: " + strings.Join(bits, " · ") + " (read at " + HM(derefStr(c.At), loc) + ")"
 }
 
-// quotaLine: the windows of the account that serves the session.
 func quotaLine(q *apiv3.SessionQuotaSummary, loc *time.Location) string {
 	if q == nil {
 		return ""
@@ -239,11 +231,8 @@ func (g *Operations) capabilities(a A, _ *string) (Output, error) {
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
-// effort: `odea effort <level>` changes the reasoning effort of ITS
-// session, taken at the next turn (on the server side: an action goes to the
-// machine, the thread line says the change). The server's family refusal
-// (claude-code sets it at spawn, cursor ties it to the model) comes back as
-// is: the api.Refusal is made readable by AgoraRefusal.
+// The server's refusal (claude-code sets the effort at spawn, cursor ties it to the model) comes back as is:
+// AgoraRefusal makes the api.Refusal readable.
 func (g *Operations) effort(a A, _ *string) (Output, error) {
 	var r apiv3.SetSessionEffortResponse
 	raw, err := g.sendRuntime("POST", fmt.Sprintf("/api/v3/sessions/%d/effort", g.sid),
@@ -267,9 +256,6 @@ func (g *Operations) effort(a A, _ *string) (Output, error) {
 		id + ", " + state + ")", Raw: raw}, nil
 }
 
-// HandoffNoteLine: the output of `odea handoff-note` — the successor spawned,
-// or the abandonment of the handoff (the handoff note is kept, the session
-// stays in place).
 func HandoffNoteLine(r *apiv3.HandoffDepositResponse) string {
 	var id, state, reason string
 	if r != nil && (r.Handoff.ID != 0 || r.Handoff.State != "") {

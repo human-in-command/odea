@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// jsonStr decodes a JSON string tolerantly: null or any non-string value
-// reads as absent without failing the parent struct.
+// Older servers may send another type here: a mismatch reads as absent,
+// and never fails the parent struct.
 type jsonStr struct {
 	Val string
 	Set bool
@@ -29,8 +29,8 @@ func (s *jsonStr) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// jsonBool decodes a JSON boolean tolerantly: null or any non-boolean value
-// reads as absent without failing the parent struct.
+// Older servers may send another type here: a mismatch reads as absent,
+// and never fails the parent struct.
 type jsonBool struct {
 	Val bool
 	Set bool
@@ -49,8 +49,8 @@ func (o *jsonBool) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// jsonInt decodes a strict JSON integer (no booleans, strings, or non-integer
-// floats). Null or wrong-typed values read as absent without failing decode.
+// Older servers may send another type here: a mismatch reads as absent,
+// and never fails the parent struct.
 type jsonInt struct {
 	Val  int64
 	Set  bool
@@ -76,8 +76,8 @@ func (n *jsonInt) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// jsonID decodes an identifier or scalar count that may arrive as a strict JSON
-// integer or a JSON string. Booleans, objects, arrays, and null read as absent.
+// The server may send an identifier as a strict integer or as a string: both are read.
+// Booleans, objects, arrays and null read as absent, never as a decode error.
 type jsonID struct {
 	Val   string
 	Num   int64
@@ -136,8 +136,8 @@ func (id jsonID) Raw() json.RawMessage {
 	return json.RawMessage(b)
 }
 
-// jsonStrList decodes a JSON array of strings tolerantly: non-array values read
-// as nil, and non-string entries are skipped without failing the parent decode.
+// Older servers may send a non-array, or non-string entries: a non-array reads as nil,
+// and non-string entries are skipped without failing the parent decode.
 type jsonStrList []string
 
 func (l *jsonStrList) UnmarshalJSON(data []byte) error {

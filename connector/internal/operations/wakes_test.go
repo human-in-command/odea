@@ -13,10 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// `odea reveil`, `odea reveils`, `odea reveil-retirer`. Neither server
-// nor socket: the call to Odea is an injected function that records what
-// leaves and returns a response written here.
-
 type recordedCall struct {
 	method, path string
 	body         any
@@ -65,7 +61,6 @@ func TestSingleWake(t *testing.T) {
 	}
 }
 
-// "every Monday at 9", ending after a number of occurrences.
 func TestWakeEveryWeekday(t *testing.T) {
 	g, seenSet := fakeOperations(v3fake.WakeupCreated("x"), nil)
 	if _, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("point hebdo"), "to": grammar.Str("09:00"),
@@ -90,7 +85,6 @@ func TestWakeEveryWithTimes(t *testing.T) {
 	}
 }
 
-// Refused before sending: nothing leaves.
 func TestWakeLocalRefusals(t *testing.T) {
 	for _, c := range []struct {
 		name string

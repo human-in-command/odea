@@ -103,11 +103,9 @@ func decidedInventoryChoices(choices []domain.InventoryChoice) []domain.Inventor
 	return out
 }
 
-// connectorConfigVersion identifies the choices of one machine. It depends on
-// their content alone, so it survives a server restart and a choice written
-// again unchanged; GET /api/v3/connector/config and GET
-// /api/v3/connector/actions must both serve it, or a connector would reread
-// its configuration at every poll.
+// ConnectorConfigVersion depends on the choices' content alone, so it survives a restart and an
+// unchanged rewrite. GET /api/v3/connector/config and /actions must both serve it, or a
+// connector would reread its configuration at every poll.
 func ConnectorConfigVersion(choices []domain.InventoryChoice) string {
 	decided := decidedInventoryChoices(choices)
 	lines := make([]string, 0, len(decided))
@@ -119,8 +117,6 @@ func ConnectorConfigVersion(choices []domain.InventoryChoice) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// GetConnectorFolders returns recent working directories observed on the machine
-// together with confirmed repository paths from inventory choices.
 func (s *Service) GetConnectorFolders(ctx context.Context, actor domain.Actor) ([]string, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return nil, domain.Forbidden(

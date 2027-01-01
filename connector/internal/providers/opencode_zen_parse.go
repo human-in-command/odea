@@ -9,9 +9,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// OpenCodeZenQuotas (pure) parses optional quota JSON from an OpenCode Zen
-// quota endpoint. Supports either explicit `windows[]`, a `daily` counter
-// (`{used, limit, resets_at}`), or top-level `{used, limit, resets_at}`.
+// The OpenCode Zen quota endpoint answers in one of three shapes: explicit windows[], a daily counter, or top-level {used, limit, resets_at}.
 func OpenCodeZenQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 	var doc struct {
 		Plan    string `json:"plan"`
@@ -76,19 +74,15 @@ func OpenCodeZenQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 	}, nil
 }
 
-// OpenCodeZenKeyFile (pure): the key file of `provider.opencode`.
 func OpenCodeZenKeyFile(config string) string {
 	return openCodeConfigKeyFile(config, openCodeZenProvider)
 }
 
-// OpenCodeConfigHasZen (pure): OpenCode's config mentions OpenCode Zen.
 func OpenCodeConfigHasZen(config string) bool {
 	return openCodeConfigNames(config, openCodeZenProvider)
 }
 
-// OpenCodeCLIHasFreeModels (pure) reports whether `opencode models opencode`
-// output lists at least one free OpenCode Zen model (either a `-free` / `:free`
-// variant or the permanent free `big-pickle` model).
+// `big-pickle` is free without a `-free` or `:free` suffix: it is a permanent free OpenCode Zen model.
 func OpenCodeCLIHasFreeModels(output string) bool {
 	for _, raw := range strings.Split(output, "\n") {
 		line := strings.ToLower(strings.TrimSpace(raw))
@@ -106,8 +100,6 @@ func OpenCodeCLIHasFreeModels(output string) bool {
 	return false
 }
 
-// OpenCodeAuthHasZen (pure): auth.json holds an `opencode` entry.
 func OpenCodeAuthHasZen(raw []byte) bool { return openCodeAuthHas(raw, openCodeZenProvider) }
 
-// ParseOpenCodeZenAuth (pure): the token of the `opencode` entry.
 func ParseOpenCodeZenAuth(raw []byte) string { return openCodeAuthKey(raw, openCodeZenProvider) }

@@ -15,8 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Warm hibernation: the setup a sleeping session keeps and its wake-up launch. Which ones wake: wake.go.
-
 type spawnSetup struct {
 	Isolation         string                  `json:"isolation"`
 	Model             string                  `json:"model"`
@@ -26,9 +24,7 @@ type spawnSetup struct {
 	Tool              string                  `json:"tool"`
 }
 
-// inheritedSetup returns what a session runs on: its model, effort and level,
-// with the depth of its launch chain and the parameters of its last launch. A
-// value never stored is empty; a failed read is an error.
+// A value never stored is empty; a failed read is an error.
 func (s *Service) inheritedSetup(ctx context.Context, sess domain.SessionDetail) (model, reasoning, level string, depth int, previous spawnSetup, err error) {
 	var launchParams []byte
 	depth = 1
@@ -60,10 +56,7 @@ func (s *Service) inheritedSetup(ctx context.Context, sess domain.SessionDetail)
 	return model, reasoning, level, depth, previous, nil
 }
 
-// keptSetupHandoff is the setup a warm hibernation keeps for its wake-up: the
-// tool, model, effort and level the session runs on (deducing the level from
-// the running model when the launch had none). It arbitrates nothing and refuses
-// nothing: a sleep costs nothing, and the wake-up arbitrates at that level.
+// A sleep arbitrates and refuses nothing, as it costs nothing: the wake-up arbitrates at the kept level.
 func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetail) (preparedHandoff, error) {
 	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	model, reasoning, level, depth, previous, err := s.inheritedSetup(ctx, sess)
@@ -167,9 +160,6 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 	return true, nil
 }
 
-// wakeLevelForHandoff returns the level a woken handoff arbitrates at: the
-// stored level when set, else deduced from the stored (or session) model, or
-// standard when the model is unknown.
 func (s *Service) wakeLevelForHandoff(ctx context.Context, sess domain.SessionDetail, storedTool, storedModel, storedReasoning, storedLevel string) (string, error) {
 	if rank, ref := domain.ParseLevel(storedLevel); ref == nil && rank > 0 {
 		if slug := domain.LevelRoles[domain.LevelOfRank(rank)]; slug != "" {
@@ -207,10 +197,7 @@ func (s *Service) wakeLevelForHandoff(ctx context.Context, sess domain.SessionDe
 	return domain.LevelRoles[domain.StandardRank], nil
 }
 
-// wakeSetup decides the setup a woken handoff launches with by arbitrating at
-// the stored level (deduced from the model when empty, standard when unknown)
-// through the same path as an automatic handoff. When nothing available serves
-// the wake-up, it returns an error so the handoff stays hibernated.
+// When nothing available serves the wake-up, the error keeps the handoff hibernated.
 func (s *Service) wakeSetup(
 	ctx context.Context,
 	sess domain.SessionDetail,
@@ -267,7 +254,6 @@ func (s *Service) wakeSetup(
 		}
 	}
 
-	// Re-verify non-suspended tool and allowed repository before spawning.
 	if err := s.checkHandoffToolNotSuspended(ctx, sess, prep.Tool); err != nil {
 		return preparedHandoff{}, err
 	}
@@ -278,8 +264,6 @@ func (s *Service) wakeSetup(
 	return prep, nil
 }
 
-// launchWokenSuccessor creates the spawn action of a woken handoff and links it
-// to the handoff, then posts the launch line in the thread.
 func (s *Service) launchWokenSuccessor(
 	ctx context.Context,
 	sess domain.SessionDetail,

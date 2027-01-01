@@ -1,5 +1,3 @@
-// Package s3 provides an S3-compatible (MinIO, AWS S3, Garage, R2)
-// infrastructure adapter implementing ports.ObjectStore.
 package s3
 
 import (
@@ -28,7 +26,6 @@ const (
 	encryptedUserMetaKey  = "odea-encrypted"
 )
 
-// Config configures an S3-compatible ObjectStore client.
 type Config struct {
 	Endpoint       string
 	AccessKey      string
@@ -40,7 +37,6 @@ type Config struct {
 	Transport      http.RoundTripper
 }
 
-// ObjectStore implements ports.ObjectStore backed by minio-go/v7.
 type ObjectStore struct {
 	client    *minio.Client
 	bucket    string
@@ -49,10 +45,8 @@ type ObjectStore struct {
 	transport *http.Transport
 }
 
-// Compile-time check that *ObjectStore implements ports.ObjectStore.
 var _ ports.ObjectStore = (*ObjectStore)(nil)
 
-// NewObjectStore validates cfg and creates an S3-compatible ObjectStore.
 func NewObjectStore(cfg Config) (*ObjectStore, error) {
 	if strings.TrimSpace(cfg.Endpoint) == "" {
 		return nil, fmt.Errorf("s3: endpoint is required: %w", domain.ErrInvalidInput)
@@ -99,16 +93,12 @@ func NewObjectStore(cfg Config) (*ObjectStore, error) {
 	}, nil
 }
 
-// CloseIdleConnections closes any idle keep-alive HTTP connections held by the
-// underlying transport. Call during graceful shutdown.
 func (s *ObjectStore) CloseIdleConnections() {
 	if s != nil && s.transport != nil {
 		s.transport.CloseIdleConnections()
 	}
 }
 
-// EnsureBucket checks whether the configured bucket exists and creates it if
-// missing. Safe to call repeatedly.
 func (s *ObjectStore) EnsureBucket(ctx context.Context) error {
 	reqCtx, cancel := s.withTimeout(ctx)
 	defer cancel()
@@ -131,8 +121,7 @@ func (s *ObjectStore) EnsureBucket(ctx context.Context) error {
 	return nil
 }
 
-// Put streams body into S3 under key while computing its SHA-256 digest in a
-// single pass. Pass size = -1 when the size is unknown ahead of time.
+// A size of -1 means it is unknown ahead of time.
 func (s *ObjectStore) Put(ctx context.Context, key string, contentType string, size int64, body io.Reader) (ports.ObjectMeta, error) {
 	return s.putObject(ctx, key, contentType, size, body, false)
 }
@@ -195,14 +184,13 @@ func (s *ObjectStore) Get(ctx context.Context, key string) (io.ReadCloser, ports
 
 	info, err := obj.Stat()
 	if err != nil {
-		_ = obj.Close() // ensure underlying HTTP response body is closed on error
+		_ = obj.Close()
 		return nil, ports.ObjectMeta{}, mapMinIOError("get", key, err)
 	}
 
 	return obj, objectMetaFromInfo(key, info), nil
 }
 
-// Head returns metadata for key without transferring the object body.
 func (s *ObjectStore) Head(ctx context.Context, key string) (ports.ObjectMeta, error) {
 	if err := validateObjectKey(key); err != nil {
 		return ports.ObjectMeta{}, err
@@ -218,7 +206,6 @@ func (s *ObjectStore) Head(ctx context.Context, key string) (ports.ObjectMeta, e
 	return objectMetaFromInfo(key, info), nil
 }
 
-// Delete removes key from the bucket. Deleting a non-existent key succeeds.
 func (s *ObjectStore) Delete(ctx context.Context, key string) error {
 	if err := validateObjectKey(key); err != nil {
 		return err
@@ -233,7 +220,6 @@ func (s *ObjectStore) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
-// PresignGet returns a SigV4 presigned GET URL valid for ttl.
 func (s *ObjectStore) PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error) {
 	if err := validateObjectKey(key); err != nil {
 		return "", err

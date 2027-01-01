@@ -125,7 +125,6 @@ func TestUIServiceGetForYou_FiltersUnseenHandoffsWithDomainAndPresence(t *testin
 		t.Fatalf("second card = %+v, want silent handoff 4 (silent=true)", got.UnseenHandoffs[1])
 	}
 
-	// Ephemeral failure degrades gracefully without failing GetForYou.
 	eph.err = errors.New("ephemeral unavailable")
 	gotFallback, err := svc.GetForYou(context.Background(), actor)
 	if err != nil {

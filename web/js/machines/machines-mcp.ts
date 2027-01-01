@@ -1,7 +1,8 @@
 
 import { api, clear, errorBox, h, toolName } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { globalMcpConfirm, globalMcpList } from './machines-mcp-pure.ts';
+import { formatDateTime } from '../core/formats-pure.ts';
+import { globalMcpConfirm, globalMcpList, mcpListReadAt } from './machines-mcp-pure.ts';
 import type { GlobalMCPDecision, GlobalMCPRow, MCPFacts, RawAllowlistHost } from './machines-mcp-pure.ts';
 import { isMine } from './machines-view-pure.ts';
 
@@ -86,8 +87,10 @@ export function mcpAllowlist(machine: {id: string | number, mine?: boolean, host
   if (!list) return null;
   // isMine reads only optional mine; host has no such field, so weak-type check needs the cast.
   const editable = !!(host && host.connector && isMine((host as Parameters<typeof isMine>[0])));
+  const readAt = mcpListReadAt(host);
   return h('div', { class: 'ml-roots-block' },
     h('h3', { class: 'ml-sub-heading', text: tp('machines.mcp_list_title') }),
     h('p', { class: 'ml-muted', text: tp(list.auditKey) }),
+    readAt ? h('p', { class: 'ml-muted', text: tp('machines.mcp_list_read_at', { date: formatDateTime(readAt) }) }) : null,
     h('div', { class: 'ml-sub-list' }, list.rows.map((row) => allowlistRow(machine.id, row, editable, reload))));
 }

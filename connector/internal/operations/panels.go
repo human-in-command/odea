@@ -1,6 +1,3 @@
-// Panels of a deck: one `odea doc new` or `odea doc add` call writes one
-// panel, a title, text and files together, with one set of choices or without
-// any, and every write answers with what the human will see.
 package operations
 
 import (
@@ -12,35 +9,30 @@ import (
 	"odea/shared/apiv3"
 )
 
-// panelSummaryMax bounds the summary printed after a write.
 const panelSummaryMax = 30
 
 // maxPanelsPerRow: as many panels side by side as the server accepts.
 const maxPanelsPerRow = 3
 
-// panelDeposit is what one call writes in a deck.
 type panelDeposit struct {
 	section   string
-	text      string // its title included; "" without text
+	text      string
 	files     []preReadFile
-	choices   []docChoice // nil without choices
-	recommend *int64      // the recommended choice, 1-based; nil when none
-	each      bool        // one panel per file, instead of one panel for all
-	beside    bool        // one panel: beside the previous one; several: side by side
-	into      string      // the block that already opens this panel: the files join it
+	choices   []docChoice
+	recommend *int64
+	each      bool
+	beside    bool
+	into      string
 }
 
 func (p panelDeposit) empty() bool {
 	return p.section == "" && p.contents() == 0
 }
 
-// contents: how many blocks the panel is made of.
 func (p panelDeposit) contents() int {
 	return panelContents(p.text, len(p.files))
 }
 
-// panelChoices reads --choices: given tells whether the option is there, and a
-// nil list then means that the panel has no choice ("none").
 func panelChoices(a A) (choices []docChoice, given bool, err error) {
 	if !a.Has("choices") {
 		return nil, false, nil
@@ -53,9 +45,7 @@ func panelChoices(a A) (choices []docChoice, given bool, err error) {
 	return choices, true, err
 }
 
-// readPanelDeposit checks the options of one call and reads its files, before
-// any request: a refused call leaves nothing behind. `again` is the command to
-// retry, without its options.
+// Checks the options and reads the files before any request: a refused call leaves nothing behind.
 func readPanelDeposit(a A, text *string, again string) (panelDeposit, error) {
 	p := panelDeposit{section: a.String("section")}
 	if text != nil && strings.TrimSpace(*text) != "" {
@@ -119,19 +109,14 @@ func panelContents(text string, files int) int {
 	return files
 }
 
-// depositedPanels is what the server answered to a deposit.
 type depositedPanels struct {
-	labels []string // "1700.4", "1700.5 (b.png)", in order
-	lastID string   // the last block written, section excepted
-	round  int64
-	raw    json.RawMessage
-	// warnings the last answer that carried them gave; nil when none did
+	labels   []string
+	lastID   string
+	round    int64
+	raw      json.RawMessage
 	warnings []apiv3.DeckWarning
 }
 
-// depositPanels writes the section, then the panel of the call: its text and
-// title, then its files. The first of these blocks opens the panel and carries its
-// choices and its place; the others join it. With --each, each file is a panel.
 func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (depositedPanels, error) {
 	var d depositedPanels
 	base := "/api/v3/threads/" + thread + "/decks/" + docID
@@ -145,6 +130,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		d.lastID = strconv.FormatInt(b.ID, 10)
 		if g.blockCache != nil {
 			g.blockCache.RememberBlock(g.sid, d.lastID, int64(b.Version), content)
+			g.blockCache.RememberRead(g.sid, map[string]BlockVersionEntry{d.lastID: {Version: int64(b.Version), Content: content}})
 		}
 		return docID + "." + pos
 	}
@@ -159,7 +145,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		d.setWarnings(br.Warnings)
 		d.labels = append(d.labels, "section \""+OneLine(p.section, 60)+"\"")
 	}
-	opening := p.into // the block that opens the panel, once there
+	opening := p.into
 	if p.text != "" {
 		body := blockAddRequest{
 			Type:        "text",
@@ -193,14 +179,13 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 	if p.choices != nil {
 		choices = marshalChoicesWire(p.choices)
 	}
-	var withChoices []apiv3.BlockResponse // the file blocks that open a panel with choices
+	var withChoices []apiv3.BlockResponse
 	for i, f := range p.files {
 		params := []Param{{"name", f.name}}
 		if f.caption != "" {
 			params = append(params, Param{"caption", f.caption})
 		}
 		fileChoices := choices
-		// --each: the first file opens the row
 		beside := p.beside && (i > 0 || !p.each || len(p.files) == 1)
 		if opening != "" {
 			fileChoices, beside = "", false
@@ -249,9 +234,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 	return d, nil
 }
 
-// seenWith appends to the line of a write what the human will see of the deck,
-// and the warnings the write's answer carried, each with the command that fixes
-// it. The write is already done: a failed reading only says where to look.
+// The write is already done when this runs: a failed reading only says where to look.
 func (g *Operations) seenWith(line, thread, docID string, full bool, warnings []apiv3.DeckWarning) string {
 	var d apiv3.DeckDetailResponse
 	_, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+docID, &d)
@@ -277,14 +260,11 @@ func deckHasChoices(d *apiv3.DeckResponse) bool {
 	return false
 }
 
-// panelSummary: what the human will see of a deck, panel by panel: what each
-// one holds (a "+" line for each content beyond the first), its choices and its place,
-// and how many decisions the deck asks. Beyond `limit` lines (0: no limit), the last ones.
 func panelSummary(d *apiv3.DeckResponse, thread string, limit int) []string {
 	docID := strconv.FormatInt(d.ID, 10)
 	var lines []string
 	decisions := 0
-	previous := "" // the panel before, "" at the top of a deck or a chapter
+	previous := ""
 	blocks := deckBlocks(d)
 	for i := range blocks {
 		b := &blocks[i]
@@ -366,14 +346,11 @@ func panelSummaryHeader(d *apiv3.DeckResponse, decisions int) string {
 	}
 }
 
-// firstLine: the first line of a text that says something, without the hashes
-// of a title.
 func firstLine(text string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
 	return strings.TrimLeft(line, "# ")
 }
 
-// panelContent: `text "first words…"`, `image a.png "caption"`, `file a.pdf`.
 func panelContent(b *apiv3.BlockResponse) string {
 	if b.Type != apiv3.BlockTypeAttachment {
 		return "text \"" + OneLine(firstLine(derefStr(b.Content)), 60) + "\""
@@ -397,7 +374,6 @@ func panelContent(b *apiv3.BlockResponse) string {
 	return out
 }
 
-// choiceList: "Keep | Redo*", as --choices takes them.
 func choiceList(choices []apiv3.DeckChoice) string {
 	var l []string
 	for _, c := range choices {
@@ -419,8 +395,6 @@ func decidedLabel(b *apiv3.BlockResponse, status string) string {
 	return status
 }
 
-// choicesMark: " · choices: Keep | Redo*" on the line of a block, nothing
-// without choices.
 func choicesMark(b *apiv3.BlockResponse) string {
 	if len(b.Choices) > 0 {
 		return " · choices: " + choiceList(b.Choices)
@@ -435,7 +409,6 @@ func favoriteMark(b *apiv3.BlockResponse) string {
 	return ""
 }
 
-// placeMark: where a block stands: in the panel above it, or beside it.
 func placeMark(b *apiv3.BlockResponse) string {
 	if b.Panel != nil {
 		return " · in the panel above"
@@ -446,8 +419,6 @@ func placeMark(b *apiv3.BlockResponse) string {
 	return ""
 }
 
-// choiceLabels: the key of each choice of a block to its label, in lowercase
-// like the earlier statuses ("kept").
 func choiceLabels(b *apiv3.BlockResponse) map[string]string {
 	m := map[string]string{}
 	for _, c := range b.Choices {

@@ -33,8 +33,6 @@ func unknownUIPostRecipient(ref string) error {
 	return domain.NotFound(apiv3.CodeUnknownAgent, fmt.Sprintf("Unknown agent %q.", ref), "Verify the 'for' recipient.")
 }
 
-// ResolveUIPostRecipient resolves the 'for' target of a human UI message into
-// an agent ID and optional session ID.
 func (s *Service) ResolveUIPostRecipient(ctx context.Context, actor domain.Actor, threadID int64, teamID *int64, forRef string) (agentID, sessionID *int64, err error) {
 	rawFor := strings.TrimSpace(forRef)
 	if agID, ok := domain.ParsePublicAgentRef(rawFor); ok {

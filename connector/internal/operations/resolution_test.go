@@ -9,10 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// "Resolved": `odea bloc resoudre|rouvrir <fil> <remarque>`, without a body
-// and without --version; already in that state, the output says so. Reading
-// marks a resolved remark "(résolue)".
-
 func TestBlockResolve(t *testing.T) {
 	resolvedAt := "2026-10-10T14:00:00Z"
 	g, seenSet := fakeOperations(v3fake.JSON(apiv3.RemarkResolutionResponse{Remark: apiv3.RemarkResponse{ID: 5, ResolvedAt: &resolvedAt}}), nil)

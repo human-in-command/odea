@@ -1,5 +1,3 @@
-// Accounts (PUT /api/v3/connector/tool-accounts): the accounts the providers detect on the
-// machine, their stable key, their quotas and their push to Odea.
 package connector
 
 import (
@@ -13,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AccountQuotaWindow is a measured quota window in an AccountItem payload.
 type AccountQuotaWindow struct {
 	Scope  string `json:"scope"`
 	Window string `json:"window"`
@@ -25,10 +22,8 @@ type AccountQuotaWindow struct {
 	Limit       *float64 `json:"limit,omitempty"`
 }
 
-// AccountMissingCodes says by code why an account capability is missing.
 type AccountMissingCodes = apiv3.DeclaredMissingCodes
 
-// AccountItem is the typed payload for an account in PUT /api/v3/connector/tool-accounts.
 type AccountItem struct {
 	Provider      string   `json:"provider"`
 	ProviderLabel string   `json:"provider_label"`
@@ -55,9 +50,7 @@ type putToolAccountsBody struct {
 	ToolAccounts []AccountItem `json:"tool_accounts"`
 }
 
-// AccountKey: the stable identifier of the account at its provider; "" if it
-// does not give it. No more local key `<f>:machine:<machine>` — an account
-// whose identity is not read is not declared (`comptes`).
+// The provider's stable identifier, or "" when it is not read: such an account is not declared.
 func (c *Connector) AccountKey(f contract.Provider, cpt contract.LocalAccount) string {
 	return f.Identifier(cpt)
 }
@@ -72,14 +65,11 @@ func (c *Connector) accountState(f contract.Provider, cpt contract.LocalAccount)
 	return ChosenState(c.choices, "tool_accounts", key)
 }
 
-// AccountItems follows `items_comptes`: the machine's accounts, except
-// excluded ones.
 func (c *Connector) AccountItems(read bool) []AccountItem {
 	items, _, _ := c.itemsAndKeys(read, false)
 	return items
 }
 
-// postpone: did Odea say to wait before reading this account again?
 func (c *Connector) postpone(key string, now time.Time) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -87,8 +77,6 @@ func (c *Connector) postpone(key string, now time.Time) bool {
 	return ok && now.Before(t)
 }
 
-// noteNext: the time returned by Odea for this account; absent or
-// unreadable: nothing holds back the next reading.
 func (c *Connector) noteNext(key string, next *string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -104,8 +92,6 @@ func (c *Connector) noteNext(key string, next *string) {
 	delete(c.nextOnes, key)
 }
 
-// accountsWait: until the nearest next allowed reading, if it falls before
-// the normal pace (QuotasS); otherwise QuotasS.
 func (c *Connector) accountsWait(now time.Time) time.Duration {
 	d := time.Duration(c.QuotasS * float64(time.Second))
 	c.mu.Lock()
@@ -118,12 +104,7 @@ func (c *Connector) accountsWait(now time.Time) time.Duration {
 	return d
 }
 
-// itemsAndKeys: the pushed items and, in the same order, the key of each
-// account (Odea's response follows this order). `sonde`: no account is
-// read, all are pushed `differe`; the response says when to read again. In
-// the probe, an account this machine would read (its time has passed) is
-// pushed `demande`: Odea only gives the slot to one machine at a time;
-// `demandes` counts them.
+// Odea hands out reading slots to one machine at a time: in a probe, the accounts this machine would read are pushed as demande.
 func (c *Connector) itemsAndKeys(read, probe bool) (out []AccountItem, keys []string, requests int) {
 	for _, x := range c.accounts() {
 		currentState := c.accountState(x.f, x.c)
@@ -234,8 +215,7 @@ func populateAccountItemQuotas(c *Connector, x machineAccount, key string, state
 	}
 }
 
-// accountQuotaWindow (pure): the wire form of a window; an unknown share is
-// sent as null, never as 0.
+// An unknown share is sent as null, never as 0.
 func accountQuotaWindow(f contract.Window) AccountQuotaWindow {
 	out := AccountQuotaWindow{
 		Scope:    f.Scope,
@@ -251,10 +231,7 @@ func accountQuotaWindow(f contract.Window) AccountQuotaWindow {
 	return out
 }
 
-// resolveBillingTier determines the wire billing_tier ("local", "free", "paid")
-// from an account's explicit tier, its type, or the free tier its provider
-// reports. Returns "" when unclassified so the server keeps its default or any
-// owner-assigned tier.
+// Returns "" when unclassified: the server then keeps its default or the owner's tier.
 func resolveBillingTier(acc contract.LocalAccount, freeTier bool) string {
 	switch strings.ToLower(strings.TrimSpace(acc.BillingTier)) {
 	case "local":
@@ -289,13 +266,8 @@ func readQuotas(f contract.Provider, cpt contract.LocalAccount) (q *contract.Quo
 	return q, err
 }
 
-// PushAccounts follows `pousser_comptes`: ALL the accounts read on the
-// machine. Before reading an account whose time has passed, the machine asks
-// first (a probe: the same push without reading anything); it only reads the
-// accounts whose slot Odea gives it. Before, Odea returned the same time
-// to all machines and each one read at that time (observed: two machines,
-// two 429 within 11 s). At startup, the machine knows nothing: everything is
-// asked (it used to read right away, despite the shared back-off).
+// Odea hands out reading slots: a probe asks first, and only the accounts it gives a slot to are read.
+// Without slots, two machines got 429 within 11 s; at startup nothing is known, so every account is probed first.
 func (c *Connector) PushAccounts() error {
 	items, keys, requests := c.itemsAndKeys(true, true)
 	if requests > 0 {
@@ -357,8 +329,6 @@ func (c *Connector) logAccountsSummary(b []string) {
 	}
 }
 
-// sendAccounts: the push and the reading of the response; a probe writes
-// nothing to the log (the push that reads follows at once).
 func (c *Connector) sendAccounts(items []AccountItem, keys []string, probe bool) error {
 	raw, err := c.callRaw("PUT", "/api/v3/connector/tool-accounts", putToolAccountsBody{ToolAccounts: items})
 	if err != nil {
@@ -366,7 +336,6 @@ func (c *Connector) sendAccounts(items []AccountItem, keys []string, probe bool)
 	}
 	if typed, ok := decodePutToolAccounts(raw); ok {
 		if len(typed) == len(keys) {
-			// when to read each account again (an older Odea: nothing).
 			for i, acc := range typed {
 				if keys[i] != "" {
 					c.noteNext(keys[i], acc.NextReadAt)
@@ -450,11 +419,7 @@ func (c *Connector) handleFallbackAccountsResponse(items []AccountItem, keys []s
 	return nil
 }
 
-// accountErrorText: the log line of an unreadable account. At the first
-// probe of a provider, a 401 is often the tool's token being renewed:
-// "première sonde refusée, nouvel essai…", instead of the most alarming
-// message of the log. From the second on, a lasting failure keeps its full
-// message.
+// A first 401 on a probe is often the tool renewing its token: logged as a retry, not as a failure.
 func accountErrorText(provider, errorValue string, alreadyProbed bool) string {
 	if !alreadyProbed && strings.Contains(errorValue, "(401)") {
 		return provider + ": first probe refused (401), retrying…"
@@ -462,8 +427,6 @@ func accountErrorText(provider, errorValue string, alreadyProbed bool) string {
 	return provider + " unavailable (" + errorValue + ")"
 }
 
-// alreadyProbed: has this provider already been probed by this service? Set at
-// the call.
 func (c *Connector) alreadyProbed(provider string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -475,16 +438,12 @@ func (c *Connector) alreadyProbed(provider string) bool {
 	return already
 }
 
-// DetectedAccount: an account of the machine, for the installation: its key as
-// the connector pushes it (never shown), and its masked identifier
-// (showable).
+// The key is never shown: only the masked identifier is.
 type DetectedAccount struct {
 	Provider, ProviderLabel, Label string
 	Key, Mask                      string
 }
 
-// DetectedAccounts: the machine's accounts and their key. `machineName` is no
-// longer used (no account without a stable identifier is declared).
 func (c *Connector) DetectedAccounts(machineName string) []DetectedAccount {
 	var out []DetectedAccount
 	for _, x := range c.accounts() {
@@ -522,10 +481,7 @@ type outOfCreditBody struct {
 	Detail        string `json:"detail,omitempty"`
 }
 
-// ReportOutOfCredit: called by an adapter (zcode, claude, gemini) as soon
-// as a 429 / exhausted plan is observed directly. Deduplicates by account+scope
-// (at most one call every 2 min) and warns the server (`POST
-// /api/v3/connector/out-of-credit`) in a non-blocking goroutine.
+// Non-blocking: the warning goes out in a goroutine, at most once every 2 min per account and scope.
 func (c *Connector) ReportOutOfCredit(provider, window string, resumed time.Time, detail string) {
 	c.ReportOutOfCreditEvent(contract.OutOfCreditEvent{
 		Provider:  provider,

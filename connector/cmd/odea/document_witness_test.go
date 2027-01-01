@@ -473,7 +473,7 @@ func TestDocumentCommandsOutputWitness(t *testing.T) {
 			}},
 		{"doc edit stale", "doc", `{"target":"edit","args":["88","41.2"]}`, "new < text", false,
 			map[string][]plannedReply{"GET /api/v3/threads/88/decks/41": {{200, docDeck}}, "PATCH /api/v3/threads/88/blocks/501": {{409, docStale}}, "GET /api/v3/threads/88/blocks/501": {{200, docBlock}}},
-			"refusal stale_version: NOT WRITTEN — changed < since\nDiff (server vs your edit, NOT applied):\n- keep < or & drop 0.00001\n+ new < text → nothing was saved; re-read with odea doc 88 41, or retry with --force",
+			"refusal stale_version: NOT WRITTEN — changed < since\nDiff (server vs your edit, NOT applied):\n- keep < or & drop 0.00001\n+ new < text → nothing was saved; re-read the panel with odea doc 88 41.2, or retry with --force",
 			[]string{
 				"GET /api/v3/threads/88/decks/41",
 				"PATCH /api/v3/threads/88/blocks/501 {\"version\":3,\"content\":\"new < text\"}",
@@ -481,7 +481,7 @@ func TestDocumentCommandsOutputWitness(t *testing.T) {
 			}},
 		{"doc edit stale json", "doc", `{"target":"edit","args":["88","41.2"]}`, "new < text", true,
 			map[string][]plannedReply{"GET /api/v3/threads/88/decks/41": {{200, docDeck}}, "PATCH /api/v3/threads/88/blocks/501": {{409, docStale}}, "GET /api/v3/threads/88/blocks/501": {{200, docBlock}}},
-			"refusal stale_version: NOT WRITTEN — changed < since\nDiff (server vs your edit, NOT applied):\n- keep < or & drop 0.00001\n+ new < text → nothing was saved; re-read with odea doc 88 41, or retry with --force",
+			"refusal stale_version: NOT WRITTEN — changed < since\nDiff (server vs your edit, NOT applied):\n- keep < or & drop 0.00001\n+ new < text → nothing was saved; re-read the panel with odea doc 88 41.2, or retry with --force",
 			[]string{
 				"GET /api/v3/threads/88/decks/41",
 				"PATCH /api/v3/threads/88/blocks/501 {\"version\":3,\"content\":\"new < text\"}",

@@ -18,7 +18,6 @@ const (
 	keyedInstallCaps = `{"state":"confirmed","models":["anthropic/claude-sonnet-5-5"]}`
 )
 
-// newKeyedHarness runs the session on an API-key account bound to OpenCode.
 func newKeyedHarness(t *testing.T) *wakeTestHarness {
 	t.Helper()
 	harness := newWakeTestHarness(t, keyedModel, "high")

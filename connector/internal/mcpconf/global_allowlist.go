@@ -2,8 +2,6 @@ package mcpconf
 
 import "sync"
 
-// GlobalAllowlist holds the machine allowlist the connector wires into a tool.
-// Embedded in an adapter, it implements contract.GlobalMCPPolicy.
 type GlobalAllowlist struct {
 	mu    sync.Mutex
 	wired []string

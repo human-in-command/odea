@@ -18,10 +18,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- Z.ai -----------------------------------------------------------------
-
-// Zai: the GLM Coding Plan. `zcodeCredentials`: the default of
-// `zcode_credentials` (ZCode's contract.CredentialsPath, resolved by `All`).
 type Zai struct {
 	conf             *config.AccountConfig
 	zcodeCredentials string
@@ -38,8 +34,6 @@ func (*Zai) AllMeans() map[string]contract.Means {
 		Reliability: contract.Observed}}
 }
 
-// MachineAccounts: the plan if ZCode's vault exists, or if the configuration
-// names it.
 func (z *Zai) MachineAccounts() ([]contract.LocalAccount, error) {
 	label, vault, quotaURL := "GLM Coding Plan", z.zcodeCredentials, ZaiQuota
 	var tools []string
@@ -68,11 +62,8 @@ func (z *Zai) MachineAccounts() ([]contract.LocalAccount, error) {
 	}}, nil
 }
 
-// Identifier: `zai:<account id>`, read from the NAME of the key of the
-// plan's API key (the values, encrypted, are neither kept nor returned). In
-// OAuth the plan key no longer exists: the identifier then comes from the
-// providerId carried by the identity key `account-provider:<pid>:identity` —
-// also stable, also drawn from a NAME of the vault, never from a value.
+// The identifier is read from the NAME of the vault key, never from a value: the values are encrypted and are neither kept nor returned.
+// Under OAuth the plan key is gone: the providerId of `account-provider:<pid>:identity` is used instead.
 func (z *Zai) Identifier(c contract.LocalAccount) string {
 	var vault map[string]json.RawMessage
 	if !readJSONInto(valueOr(c.Conf.ZcodeCredentialsPath, z.zcodeCredentials), &vault) {
@@ -92,13 +83,11 @@ func (z *Zai) Identifier(c contract.LocalAccount) string {
 	return ""
 }
 
-// ZaiLimit holds one parsed quota window from Z.ai's quota API.
 type ZaiLimit struct {
 	Percent float64 `json:"percent"`
 	ResetAt string  `json:"reset_at,omitempty"`
 }
 
-// ZaiQuotaSnapshot holds the parsed Z.ai quota response read by ZaiWindows and ZaiNoWindowReason.
 type ZaiQuotaSnapshot struct {
 	Source string               `json:"source,omitempty"`
 	Limits map[string]*ZaiLimit `json:"limits,omitempty"`
@@ -138,14 +127,9 @@ func jsonTruthy(raw json.RawMessage) bool {
 	return true
 }
 
-// zaiUnits: (`unit`, `number`) of a limit → the window (same numbering as
-// the usage component of the ZCode application).
+// The (unit, number) pairs are the numbering of ZCode's usage component: they must match it.
 var zaiUnits = map[[2]int64]string{{3, 5}: "five_hour", {6, 1}: "week"}
 
-// ZaiSnapshot: the response of the quota API → the snapshot ZaiWindows
-// reads (`source`, `limits.<window>.{percent, reset_at}`, `level`,
-// `errors`). A response without a readable limit: no limit, the error is
-// said.
 func ZaiSnapshot(status int, raw []byte) *ZaiQuotaSnapshot {
 	snap := &ZaiQuotaSnapshot{Limits: map[string]*ZaiLimit{}}
 	var body zaiAPIResponse
@@ -187,8 +171,7 @@ func ZaiSnapshot(status int, raw []byte) *ZaiQuotaSnapshot {
 	return snap
 }
 
-// resetMs: `nextResetTime` (milliseconds) as an ISO UTC instant, as
-// glm-agents returned it; missing or unreadable: "" (no known reset).
+// Z.ai's nextResetTime is in milliseconds, as glm-agents returned it.
 func resetMs(n jsonInt64) string {
 	if !n.ok || n.val <= 0 {
 		return ""
@@ -196,10 +179,8 @@ func resetMs(n jsonInt64) string {
 	return time.UnixMilli(n.val).UTC().Format("2006-01-02T15:04:05.000000Z")
 }
 
-// ReadQuotas: Z.ai's quota API, with the plan key read from ZCode's vault
-// and decrypted in memory — never logged, never returned. A vault without a
-// plan key (ZCode account in OAuth) is said AS SUCH: it is not a read
-// failure, the plan's quotas only go through a plan key.
+// The plan key is decrypted in memory, never logged, never returned.
+// A vault without a plan key (ZCode account in OAuth) is reported as such, not as a read failure: plan quotas only go through a plan key.
 func (z *Zai) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	key, err := zcodevault.AccountKey(machine.Expand(valueOr(c.Conf.ZcodeCredentialsPath, z.zcodeCredentials)))
 	if err != nil {

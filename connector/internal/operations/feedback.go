@@ -16,7 +16,6 @@ type feedbackRequestBody struct {
 	ThreadID *int64 `json:"thread_id,omitempty"`
 }
 
-// feedback submits structured agent or operator feedback to POST /api/v3/feedback.
 func (g *Operations) feedback(a A, text *string) (Output, error) {
 	category := strings.TrimSpace(a.String("category"))
 	if category == "" {

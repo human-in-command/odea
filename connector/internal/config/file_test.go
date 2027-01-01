@@ -318,7 +318,6 @@ func TestDecodeConfigPolymorphicShapes(t *testing.T) {
 		t.Fatalf("local = %+v", eps)
 	}
 
-	// Mutating an unrelated field re-encodes polymorphic shapes faithfully.
 	cfg.Machine = "box"
 	out, err := EncodeConfig(cfg)
 	if err != nil {
@@ -347,7 +346,6 @@ func TestEncodeConfigUnknownKeyPreservationAndNoOp(t *testing.T) {
 		t.Fatalf("DecodeConfig: %v", err)
 	}
 
-	// No-op encode returns exact original bytes (formatting, key order, French keys).
 	noop, err := EncodeConfig(cfg)
 	if err != nil {
 		t.Fatalf("no-op EncodeConfig: %v", err)
@@ -356,7 +354,6 @@ func TestEncodeConfigUnknownKeyPreservationAndNoOp(t *testing.T) {
 		t.Fatalf("no-op rewrote config:\ngot:  %s\nwant: %s", noop, raw)
 	}
 
-	// Mutating one field emits English keys while preserving every unknown field.
 	cfg.URL = "https://odea.example"
 	updated, err := EncodeConfig(cfg)
 	if err != nil {

@@ -329,10 +329,8 @@ func TestDecodeRuntimeJSONZeroesDstBeforeRetry(t *testing.T) {
 		Counts: map[string]int{"stale_key": 77},
 	}
 
-	// Standard json.Unmarshal populates "counts" partially (keeping "stale_key"
-	// and writing "ok") before failing on "bad": "oops". The fallback path must
-	// zero dst before unmarshaling the sanitized payload so neither stale data
-	// nor partial entries survive.
+	// json.Unmarshal fills counts partially before failing on bad, so the fallback must zero dst first:
+	// stale and partial entries must not survive.
 	raw := []byte(`{
 		"name": "fresh",
 		"count": "bad-int",

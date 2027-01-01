@@ -23,8 +23,6 @@ type MessageHideResult struct {
 	Target  messagingports.MessageHideTarget
 }
 
-// RenameThreadParity checks rename permissions and updates the thread subject,
-// emitting a system event message when the subject actually changes.
 func (s *Service) RenameThreadParity(
 	ctx context.Context,
 	actor domain.Actor,
@@ -127,7 +125,6 @@ func (s *Service) SetThreadAccessParity(
 	})
 }
 
-// SetMessageHiddenParity hides or unhides a participant message after checking permissions.
 func (s *Service) SetMessageHiddenParity(
 	ctx context.Context,
 	actor domain.Actor,

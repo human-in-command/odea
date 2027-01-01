@@ -36,7 +36,6 @@ func TestAnthropicStoredLoginModes(t *testing.T) {
 		Conf:     contract.AccountConf{CredentialsPath: ident, ConfigPath: cfg},
 	}
 
-	// Mode ON (default): calls usage endpoint with stored login.
 	on := &Anthropic{fetchJSON: fakeFetch, login: fakeLoginReader{}}
 	qOn, err := on.ReadQuotas(acc)
 	if err != nil {
@@ -46,7 +45,6 @@ func TestAnthropicStoredLoginModes(t *testing.T) {
 		t.Fatalf("mode ON mismatch: calls=%d quotas=%+v", apiCalls.Load(), qOn)
 	}
 
-	// Mode OFF: zero calls with stored login; uses SessionQuotas only.
 	var current *contract.Quotas
 	off := &Anthropic{
 		DisableStoredLoginQuota: true,
@@ -69,7 +67,6 @@ func TestAnthropicStoredLoginModes(t *testing.T) {
 		t.Fatalf("mode OFF must make zero stored-login API calls, got %d", apiCalls.Load())
 	}
 
-	// With recent status line rate_limits: returns status-line windows.
 	current = &contract.Quotas{
 		Windows: []contract.Window{{Window: "5h", Utilization: 42.5}},
 	}
@@ -87,7 +84,6 @@ func TestAnthropicStoredLoginModes(t *testing.T) {
 		t.Fatalf("mode OFF must still have 0 new API calls, got %d", apiCalls.Load())
 	}
 
-	// MachineAccounts still surfaces the account when .credentials.json is absent if status line has quotas.
 	noCreds := &Anthropic{
 		conf:                    nil,
 		login:                   fakeLoginReader{},

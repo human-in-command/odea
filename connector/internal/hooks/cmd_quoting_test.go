@@ -28,7 +28,6 @@ func TestQuoteForWindows(t *testing.T) {
 	if QuoteCmd(`C:\Users\l ouis\odea.exe`) != `"C:\Users\l ouis\odea.exe"` {
 		t.Fatal("espace")
 	}
-	// A command quoted this way is still recognized as ours.
 	if !IsOurs(cmd + " cale zcode demarrer") {
 		t.Fatal("non reconnue")
 	}

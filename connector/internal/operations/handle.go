@@ -21,59 +21,35 @@ import (
 
 const Version = "1"
 
-// Settings (agora_local.py).
 const (
 	FreshSessionsS  = 5 * time.Second
 	SessionsRereadS = 1 * time.Second
-	CallS           = 30 * time.Second // timeout of a call to Odea
+	CallS           = 30 * time.Second
 )
 
-// APICall: Odea's API with the machine's token, the answer as received;
-// `alias`: the retired command name used, `session`: 0 for none.
 type APICall func(alias, method, path string, body any, session int64) (json.RawMessage, error)
 
-// Signal: a hook shim signal (`start`, `off`…), (raw JSON signal, peer pid) →
-// the raw JSON response.
 type Signal func(signal json.RawMessage, pid int, aPID bool) ([]byte, error)
 
-// Service: what the handling of a command needs (formerly the fields of
-// `ServeurLocal`).
 type Service struct {
-	API     APICall
-	Machine contract.Machine
-	Tools   []contract.Tool
-	Grammar *grammar.Grammar
-	Journal func(string)
-	// ToolState: the state the user chose for the tool (`excluded`: refused).
-	ToolState func(tool string) string
-	Signals   map[string]Signal
-	// Download: abinary GET on behalf of a session (`odea attachment`); nil:
-	// the command answers that it is unavailable.
+	API               APICall
+	Machine           contract.Machine
+	Tools             []contract.Tool
+	Grammar           *grammar.Grammar
+	Journal           func(string)
+	ToolState         func(tool string) string
+	Signals           map[string]Signal
 	Download          func(path string, session int64) (*api.File, error)
 	DownloadWithAlias func(alias, path string, session int64) (*api.File, error)
-	// Deposit: abinary POST on behalf of a session (`odea attach`); nil:
-	// the command answers that it is unavailable.
-	Deposit          func(path string, bytesList []byte, session int64) (json.RawMessage, error)
-	DepositWithAlias func(alias, path string, bytesList []byte, session int64) (json.RawMessage, error)
-	// BinaryVersion: the version of the binary, said by the ping in
-	// "version" ("": nothing, the response of the Python witness).
-	// "connector" remains the version of the local socket (0.1.39 had read
-	// it as that of the binary).
-	BinaryVersion string
-	// Wakeup: the wake-up (and permissions) lines the connector would say
-	// about this session now — `odea welcome` adds them, like the hook; nil:
-	// nothing.
-	Wakeup func(session int64) []string
-	// FrenchUse: the file counting the French command words still typed
-	// ("": not counted).
-	FrenchUse string
-	// BlockVersionsFile: path to persist per-session block version cache
-	// ("": in-memory only).
+	Deposit           func(path string, bytesList []byte, session int64) (json.RawMessage, error)
+	DepositWithAlias  func(alias, path string, bytesList []byte, session int64) (json.RawMessage, error)
+	// Shown by the ping as "version". "connector" stays the socket version: 0.1.39 read it as the binary's version.
+	BinaryVersion     string
+	Wakeup            func(session int64) []string
+	FrenchUse         string
 	BlockVersionsFile string
-	// Usage: the totals of the commands served (nil: not counted).
-	Usage *cmdusage.Collector
-	// Catalog: shared model catalog reader for context window resolution.
-	Catalog contract.CatalogReader
+	Usage             *cmdusage.Collector
+	Catalog           contract.CatalogReader
 	// Protection checks whether a session is protected and returns its proof (#1641).
 	Protection local.Protection
 	Location   func() *time.Location
@@ -93,8 +69,7 @@ func (sv *Service) versionsCache() *BlockVersionCache {
 	return sv.blockCache
 }
 
-// legacyAliasInfo returns the X-Odea-Alias header value and stderr hint line
-// for retired document/file commands.
+// Retired document and file command names still work: this gives the X-Odea-Alias header and the stderr hint.
 func legacyAliasInfo(name string, args A) (aliasName, hint string) {
 	op := args.String("operation")
 	switch name {
@@ -164,8 +139,6 @@ func (sv *Service) journal(m string) {
 	}
 }
 
-// Sessions follows `ServeurLocal.sessions`: the machine's open sessions,
-// kept if younger than `freshList`.
 func (sv *Service) Sessions(freshList time.Duration) ([]local.SessionEntry, error) {
 	sv.mu.Lock()
 	if !sv.sessionsAt.IsZero() && time.Since(sv.sessionsAt) <= freshList {
@@ -238,9 +211,6 @@ func (sv *Service) sessionsListing(declared string) ([]local.SessionEntry, error
 	return sv.Sessions(0)
 }
 
-// Hint follows `_indice`: what Odea says in routes, said again as a
-// command. The thread without a goal is no longer a refusal on Odea's side
-// (a reminder, printed by Reminders): only the unread messages remain.
 func Hint(e *api.Refusal, args A) string {
 	thread := args.String("thread")
 	if thread == "" {
@@ -260,8 +230,7 @@ func typeLabel(err error) string {
 	return fmt.Sprintf("%T", err)
 }
 
-// Handle serves a raw JSON command request on the local socket and returns
-// the encoded JSON response `{v, code, output, notes}`. Does not panic.
+// Never panics: a broken command must not cut the connector.
 func (sv *Service) Handle(raw []byte, pid int, aPID bool) []byte {
 	u, start := &use{}, time.Now()
 	out, code := sv.handle(raw, pid, aPID, u)
@@ -402,8 +371,6 @@ func readHandleBody(raw json.RawMessage, maxText int) (*string, bool) {
 	return &ts, true
 }
 
-// unreadable answers a command the service cannot read, and keeps why for the
-// usage totals.
 func (sv *Service) unreadable(u *use, line string, why error) ([]byte, int) {
 	u.err = why
 	return sv.repBytes(grammar.USAGE, line, nil), grammar.USAGE
@@ -564,8 +531,7 @@ func (sv *Service) handleCommandError(name string, sid int64, args A, err error)
 		"retry; if it comes back, tell the machine's owner"
 }
 
-// call: an operation, a panic becoming an error (a broken operation does
-// not cut the connector).
+// A panic becomes an error: a broken operation must not cut the connector.
 func call(f action, g *Operations, a A, text *string) (s Output, err error) {
 	defer func() {
 		if r := recover(); r != nil {

@@ -12,8 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The clock is fixed on a day after the results, so that HM writes the day
-// and the time, in Paris.
 func fixedSearchClock(t *testing.T) {
 	t.Helper()
 	before := Now
@@ -35,8 +33,6 @@ const searchTwoResults = `{"results":[
  {"kind":"document","id":7,"thread_id":12,"thread_subject":"Release","at":"2026-12-21T08:30:00Z","excerpt":"Plan — the migration steps","open":"odea doc 12 7"}
 ],"joinable":[],"next":"2026-12-21T08:30:00Z|document|7"}`
 
-// Results, one line each, then the cursor of the next page; the query carries
-// every option the user typed, in the order of the server's parameters.
 func TestSearchResultsAndNextPage(t *testing.T) {
 	fixedSearchClock(t)
 	g, seenSet := fakeOperations(searchReply(t, searchTwoResults), nil)
@@ -61,9 +57,6 @@ func TestSearchResultsAndNextPage(t *testing.T) {
 	}
 }
 
-// A thread open to all that the session has not joined: a line with its
-// number of results and the join command, and no excerpt. Only joinable
-// threads means no "no result".
 func TestSearchJoinableOnly(t *testing.T) {
 	fixedSearchClock(t)
 	g, _ := fakeOperations(searchReply(t, `{"results":[],"joinable":[
@@ -79,9 +72,6 @@ func TestSearchJoinableOnly(t *testing.T) {
 	}
 }
 
-// Results first, then the joinable threads, then the next page; a single
-// match is written in the singular, and a thread with no subject is named by
-// its number alone.
 func TestSearchResultsThenJoinableThenNextPage(t *testing.T) {
 	fixedSearchClock(t)
 	g, _ := fakeOperations(searchReply(t, `{"results":[
@@ -103,7 +93,6 @@ func TestSearchResultsThenJoinableThenNextPage(t *testing.T) {
 	}
 }
 
-// Several words are one query, and the next page sends its cursor back.
 func TestSearchPhraseAndCursor(t *testing.T) {
 	fixedSearchClock(t)
 	g, seenSet := fakeOperations(searchReply(t, `{"results":[],"joinable":[]}`), nil)
@@ -131,8 +120,6 @@ func TestSearchNoResult(t *testing.T) {
 	}
 }
 
-// Decisions need no word: the query is empty, and the scope and thread still
-// travel.
 func TestSearchDecisionsWithoutWords(t *testing.T) {
 	fixedSearchClock(t)
 	g, seenSet := fakeOperations(searchReply(t, `{"results":[],"joinable":[]}`), nil)
@@ -144,8 +131,6 @@ func TestSearchDecisionsWithoutWords(t *testing.T) {
 	}
 }
 
-// Each refusal of the server comes back as it was written: its name, why and
-// what to do, and nothing is printed as a result.
 func TestSearchRefusals(t *testing.T) {
 	fixedSearchClock(t)
 	for _, c := range []struct {
@@ -170,7 +155,6 @@ func TestSearchRefusals(t *testing.T) {
 	}
 }
 
-// Recall prints the text the server serves, as it is.
 func TestRecallPrintsTheServedText(t *testing.T) {
 	const served = "Thread 12 · Release\nDecisions: ship on Monday\nLast messages:\n[#41] Alice: the migration is ready"
 	g, seenSet := fakeOperations(searchReply(t, `{"thread_id":12,"text":"`+strings.ReplaceAll(served, "\n", `\n`)+`","cut":[]}`), nil)
@@ -196,8 +180,6 @@ func TestRecallRefusalComesBackAsIs(t *testing.T) {
 	}
 }
 
-// `odea decisions` keeps its lines; the pointer to the search is its one
-// added line.
 func TestDecisionsPointsToSearch(t *testing.T) {
 	fixedSearchClock(t)
 	g, _ := fakeOperations(searchReply(t, `{"has_more":false,"items":[{"id":3,"created_at":"2026-12-22T10:00:00Z","author":null,"kind":"decision","said_by_human":false,"text":"ship","thread_id":88}],"next_cursor":null,"total":1}`), nil)
@@ -223,8 +205,6 @@ func TestDecisionsEmptyPointsToSearch(t *testing.T) {
 	}
 }
 
-// An automatic answer whose long question cuts the excerpt before the wording:
-// the line says so itself, before the command that opens it.
 func TestSearchAutomaticAnswerSaysSoWhenTheExcerptIsCut(t *testing.T) {
 	fixedSearchClock(t)
 	g, _ := fakeOperations(searchReply(t, `{"results":[
@@ -241,7 +221,6 @@ func TestSearchAutomaticAnswerSaysSoWhenTheExcerptIsCut(t *testing.T) {
 	}
 }
 
-// An excerpt that already shows the wording is not given it twice.
 func TestSearchAutomaticAnswerNotRepeatedWhenTheExcerptShowsIt(t *testing.T) {
 	fixedSearchClock(t)
 	g, _ := fakeOperations(searchReply(t, `{"results":[
@@ -260,7 +239,6 @@ func TestSearchAutomaticAnswerNotRepeatedWhenTheExcerptShowsIt(t *testing.T) {
 	}
 }
 
-// A decision the person answered is written as before: no mention.
 func TestSearchPersonAnswerHasNoAutomaticMention(t *testing.T) {
 	fixedSearchClock(t)
 	g, _ := fakeOperations(searchReply(t, `{"results":[

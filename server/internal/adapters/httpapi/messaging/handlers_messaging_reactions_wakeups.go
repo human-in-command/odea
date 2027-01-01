@@ -125,12 +125,7 @@ func (h *Handler) handlePostReaction(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Emoji    string `json:"emoji"`
-		Reaction string `json:"reaction"`
-		Action   string `json:"action"`
-		Remove   bool   `json:"remove"`
-	}
+	var body reactionBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

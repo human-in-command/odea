@@ -1,9 +1,5 @@
 package operations
 
-// Handing off — `agora relais <session>` asks for it, `agora passation`
-// (text on standard input) deposits the handoff note. The output repeats the
-// server's sentence (`ligne`), which says the Paris time.
-
 import (
 	"odea/connector/internal/v3fake"
 	"testing"

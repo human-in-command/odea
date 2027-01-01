@@ -19,8 +19,6 @@ type ErrorResponse struct {
 	Details     map[string]any `json:"details,omitempty"`
 }
 
-// NewErrorResponse builds a canonical ErrorResponse with the three required
-// fields populated.
 func NewErrorResponse(code RefusalCode, why, whatToDo string) ErrorResponse {
 	return ErrorResponse{
 		Error:    code,
@@ -29,16 +27,12 @@ func NewErrorResponse(code RefusalCode, why, whatToDo string) ErrorResponse {
 	}
 }
 
-// WithResource returns a copy of the ErrorResponse annotated with a resource
-// kind and optional identifier.
 func (e ErrorResponse) WithResource(resource string, id any) ErrorResponse {
 	e.Resource = resource
 	e.ID = id
 	return e
 }
 
-// WithFields returns a copy of the ErrorResponse with field-level validation
-// details attached.
 func (e ErrorResponse) WithFields(fields ...FieldProblem) ErrorResponse {
 	if len(fields) == 0 {
 		return e
@@ -49,7 +43,6 @@ func (e ErrorResponse) WithFields(fields ...FieldProblem) ErrorResponse {
 	return e
 }
 
-// WithDetails returns a copy of the ErrorResponse with structured details attached.
 func (e ErrorResponse) WithDetails(details map[string]any) ErrorResponse {
 	if len(details) == 0 {
 		return e

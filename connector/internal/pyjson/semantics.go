@@ -1,6 +1,3 @@
-// Python semantics: the isinstance tests (Obj, List, Int, Number), the
-// truth of a value (Truthy, like `bool(v)`), equality (Equal), and the
-// str()/repr() renderings.
 package pyjson
 
 import (
@@ -15,14 +12,10 @@ import (
 	"unicode/utf8"
 )
 
-// Obj: the value if it is an object, otherwise nil.
 func Obj(v any) *Object { o, _ := v.(*Object); return o }
 
-// List: the value if it is a list, otherwise nil.
 func List(v any) []any { l, _ := v.([]any); return l }
 
-// Int: the value if it is a JSON integer (isinstance(v, int) without
-// bool).
 func Int(v any) (int64, bool) {
 	switch x := v.(type) {
 	case json.Number:
@@ -38,7 +31,6 @@ func Int(v any) (int64, bool) {
 	return 0, false
 }
 
-// IntValue: like Int, narrowed to platform int with explicit bounds checking.
 func IntValue(v any) (int, bool) {
 	switch x := v.(type) {
 	case json.Number:
@@ -57,10 +49,8 @@ func IntValue(v any) (int, bool) {
 	return 0, false
 }
 
-// IsInt: a JSON number without decimal part or exponent (Python int).
 func IsInt(n json.Number) bool { return !strings.ContainsAny(string(n), ".eE") }
 
-// Number: the numeric value (Python int or float, not bool).
 func Number(v any) (float64, bool) {
 	switch x := v.(type) {
 	case json.Number:
@@ -76,7 +66,6 @@ func Number(v any) (float64, bool) {
 	return 0, false
 }
 
-// Truthy: the Python's `bool(v)`.
 func Truthy(v any) bool {
 	switch x := v.(type) {
 	case nil:
@@ -100,14 +89,13 @@ func Truthy(v any) bool {
 		return len(x) > 0
 	case *Object:
 		return x.Len() > 0
-	case map[string]any: // free JSON by nature: a Python dict holds any value
+	case map[string]any:
 		return len(x) > 0
 	}
 	return true
 }
 
-// Equal: the Python's `a == b`, on simple JSON values (numbers compared by
-// value, 1 == 1.0; True == 1 too, as in Python).
+// Keeps Python's equality: 1 == 1.0, and True == 1 as well.
 func Equal(a, b any) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
@@ -147,8 +135,6 @@ func numberOrBool(v any) (*big.Float, bool) {
 	return nil, false
 }
 
-// Str: the Python's `str(v)` (a text as is; None, True; numbers; lists and
-// objects by repr).
 func Str(v any) string {
 	if s, ok := v.(string); ok {
 		return s
@@ -156,7 +142,6 @@ func Str(v any) string {
 	return Repr(v)
 }
 
-// Repr: the Python's `repr(v)`.
 func Repr(v any) string {
 	switch x := v.(type) {
 	case nil:
@@ -197,13 +182,13 @@ func Repr(v any) string {
 			parts = append(parts, ReprString(k)+": "+Repr(x.values[k]))
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
-	case map[string]any: // free JSON by nature: a Python dict holds any value
+	case map[string]any:
 		return Repr(sorted(x))
 	}
 	return fmt.Sprint(v)
 }
 
-func sorted(m map[string]any) *Object { // free JSON by nature: a Python dict holds any value
+func sorted(m map[string]any) *Object {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -216,8 +201,6 @@ func sorted(m map[string]any) *Object { // free JSON by nature: a Python dict ho
 	return o
 }
 
-// number: a json.Number as Python reads then renders it (exact int, or float
-// by repr).
 func number(n json.Number) string {
 	if IsInt(n) {
 		var b big.Int
@@ -239,8 +222,7 @@ func number(n json.Number) string {
 	return Float(f)
 }
 
-// Float: the Python's `repr(float)` (the shortest that reads back;
-// scientific notation outside 1e-4 ≤ |x| < 1e16).
+// Matches Python's repr(float): the shortest form that reads back, scientific notation outside 1e-4 <= |x| < 1e16.
 func Float(f float64) string {
 	switch {
 	case math.IsNaN(f):
@@ -268,7 +250,6 @@ func Float(f float64) string {
 	return e
 }
 
-// ReprString: the Python's `repr(str)`.
 func ReprString(s string) string {
 	quote := byte('\'')
 	if strings.ContainsRune(s, '\'') && !strings.ContainsRune(s, '"') {

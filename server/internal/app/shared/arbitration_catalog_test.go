@@ -7,10 +7,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Known installations that are all suspended offer no candidate at all:
-// arbitration must not fall back to the whole grid and pick a tool the
-// machine does not have (#732). With no known installation the grid alone
-// is offered, as before.
+// All installations suspended offers no candidate: falling back to the whole grid would pick a
+// tool the machine does not have (#732).
 func TestResolveArbitrableModelsForAccountsKnownInstallationsSuspended(t *testing.T) {
 	anthropicID, openaiID, googleID := int64(1), int64(2), int64(3)
 	allSuspended := []domain.ToolAccount{
@@ -94,11 +92,8 @@ func TestResolveArbitrableModelsForAccountsKnownInstallationsSuspended(t *testin
 	}
 }
 
-// A local account (provider "local") serves the model IT declares on the
-// installation, whatever the prefix: on a local subscription the prefix is
-// the endpoint's id, not the provider's name. A model another account of
-// the same tool declared — even with the same bare name — is never taken for
-// the local one.
+// On a local subscription the prefix is the endpoint's id, not the provider's name. A model another
+// account declared, even with the same bare name, is never taken for the local one.
 func TestLocalAccountResolvesItsOwnEndpointPrefixedDeclarations(t *testing.T) {
 	localID := int64(401)
 	orID := int64(402)
@@ -128,8 +123,6 @@ func TestLocalAccountResolvesItsOwnEndpointPrefixedDeclarations(t *testing.T) {
 		t.Fatalf("the local account's declared model is not offered at all: %+v", models)
 	}
 
-	// A local account that declares nothing gets nothing, even when another
-	// account of the same tool declares a model with the same bare name.
 	instsNoLocal := []domain.Installation{{
 		Tool: "opencode",
 		Accounts: []domain.InstallationAccount{
@@ -143,9 +136,6 @@ func TestLocalAccountResolvesItsOwnEndpointPrefixedDeclarations(t *testing.T) {
 	}
 }
 
-// fallbackAllowedModels has no declaration at all (no known installation): a
-// local model is never offered there, bare grid id or endpoint-prefixed id —
-// only a declaration by the local account itself admits one.
 func TestFallbackAllowedModelsNeverOffersLocal(t *testing.T) {
 	localProvs := map[string]bool{"local": true}
 	catalog := []domain.AvailableModel{
@@ -158,8 +148,6 @@ func TestFallbackAllowedModelsNeverOffersLocal(t *testing.T) {
 		t.Fatalf("fallbackAllowedModels = %+v, want only the non-local line", got)
 	}
 
-	// end to end: no installation, one local account (provider "local") — the
-	// grid's local line is not offered
 	localID := int64(501)
 	accounts := []domain.ToolAccount{
 		{ID: localID, Provider: "local", Type: domain.AccountTypeLocal, BillingTier: domain.BillingTierLocal},
