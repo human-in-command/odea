@@ -20,6 +20,14 @@ func (stopped *StoppedGesture) WithoutAgreement() *Refusal {
 		"Propose a change to the structure, or ask "+stopped.Needed.Approver.describe()+" to do it.")
 }
 
+func (stopped *StoppedGesture) WithoutSession() *Refusal {
+	if stopped.Needed == nil {
+		return stopped.Refusal
+	}
+	return Conflict(apiv3.CodeStructureRefuses, stopped.Needed.Why,
+		"Do it from the Odea screen, or from an agent session: Odea then asks for the agreement.")
+}
+
 func (work CrewWork) Settle(asked AskedGesture, around GestureSurroundings) *StoppedGesture {
 	answer := work.Judge(asked, around)
 	refusal := answer.GestureRefusal()

@@ -5,6 +5,7 @@ type AskedGesture struct {
 	Thread      int64
 	By          RecordedActor
 	Person      int64
+	Machine     int64
 	Targets     []RecordedActor
 	Named       []RecordedActor
 	Seat        SeatKey
@@ -16,6 +17,10 @@ type AskedGesture struct {
 }
 
 func AskGesture(kind StructureGestureKind, threadID int64, actor Actor) AskedGesture {
+	isLaunch := kind == StructureGestureLaunchSession || kind == StructureGestureOpenThread
+	if isLaunch && actor.Kind == ActorMachine && actor.AgentID == 0 {
+		return AskedGesture{Kind: kind, Thread: threadID, Machine: actor.UserID}
+	}
 	if actor.Kind == ActorOperator || actor.AgentID == 0 {
 		return AskedGesture{Kind: kind, Thread: threadID, Person: actor.UserID}
 	}

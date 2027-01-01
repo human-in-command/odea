@@ -34,6 +34,9 @@ func (around GestureSurroundings) author(asked AskedGesture, crewID int64) CrewM
 	if asked.Person != 0 {
 		return CrewMember{Party: PlanPartyOwner, Account: asked.Person}
 	}
+	if asked.Machine != 0 {
+		return CrewMember{Party: PlanPartyOwnerAgents, Account: asked.Machine}
+	}
 	return around.find(asked.By).memberOf(crewID)
 }
 
