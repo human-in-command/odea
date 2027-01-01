@@ -31,8 +31,9 @@ type repositoryEndCheckBody struct {
 }
 
 type effortBody struct {
-	_         struct{} `api:"name=SessionEffortBody"`
-	Reasoning string   `json:"reasoning" api:"required,max=40,min=1"`
+	_          struct{} `api:"name=SessionEffortBody"`
+	Reasoning  string   `json:"reasoning" api:"required,max=40,min=1"`
+	ApprovedBy int64    `json:"approved_by"`
 }
 
 type launchReasonBody struct {

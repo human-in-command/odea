@@ -22264,6 +22264,9 @@ components:
           maxLength: 40
           minLength: 1
           title: Reasoning
+        approved_by:
+          type: integer
+          title: Approved By
       additionalProperties: false
       type: object
       required:

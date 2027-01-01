@@ -213,7 +213,7 @@ type Deps struct {
 	TerminateSession                func(ctx context.Context, actor domain.Actor, sessionID int64, comment string) (domain.Action, error)
 	TerminateHibernatedSession      func(ctx context.Context, actor domain.Actor, sessionID int64, comment string) (domain.Action, error)
 	RequestHandoff                  func(ctx context.Context, actor domain.Actor, sessionID int64) (domain.Handoff, error)
-	SetSessionEffort                func(ctx context.Context, actor domain.Actor, sessionID int64, reasoning string) (domain.Action, error)
+	SetSessionEffort                func(ctx context.Context, actor domain.Actor, sessionID int64, reasoning string, approvedBy int64) (domain.Action, error)
 	LookupDeckActor                 func(ctx context.Context, actor domain.Actor) (int64, *int64, string, error)
 	LoadThreadForDeckAction         func(ctx context.Context, actor domain.Actor, threadID int64, requireOpen bool) (domain.ThreadSummary, error)
 }
