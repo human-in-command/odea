@@ -1,0 +1,28 @@
+name: trial of the return by the backup with shared codes
+
+on:
+  pull_request:
+    paths: [.github/workflows/upgrade-bench.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Upgrade from 1.4.0 and back by the backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build the image under test
+        run: docker build --quiet --build-arg ODEA_VERSION=1.5.0-rc.2 -t ghcr.io/human-in-command/odea:1.5.0-rc.2 .
+
+      - name: Run the trial
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          python3 -I tests/contract/redact_logs.py --self-test
+          python3 tests/contract/upgrade_bench.py 2>&1 | python3 -I tests/contract/redact_logs.py --filter
