@@ -29,6 +29,9 @@ func TestSince(t *testing.T) {
 	if got := Since("vibe", FeatureMessaging); got != "" {
 		t.Errorf("Since without line = %q", got)
 	}
+	if got := Since("claude-code", FeatureMessaging); got != "2.1.224" {
+		t.Errorf("Since(claude-code) = %q", got)
+	}
 }
 
 func TestUpdateWithinATestedMajorIsNotANewMajor(t *testing.T) {

@@ -57,6 +57,6 @@ func UntestedMajorRefusal(inst Installation, machine string) *Refusal {
 
 func HandoffUntestedMajorRefusal(inst Installation, machine string) *Refusal {
 	ref := UntestedMajorRefusal(inst, machine)
-	ref.WhatToDo = "Confirm this major version by launching a session with it once, or choose another tool or machine."
+	ref.WhatToDo = "Launch a session with it once using --confirm-untested-version, or choose another tool or machine."
 	return ref
 }
