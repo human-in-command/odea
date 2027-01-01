@@ -208,12 +208,12 @@ func TestUnplannedSessionFollowsItsLauncherPG(t *testing.T) {
 	bench.open(crew, lead)
 }
 
-func TestLaunchedSeatsMigration000164(t *testing.T) {
+func TestLaunchedSeatsMigration000165(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000164_")); err != nil {
-		t.Fatalf("migrate pre-000164: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000165_")); err != nil {
+		t.Fatalf("migrate pre-000165: %v", err)
 	}
 	seed := newLineageSeed(t, ctx, pool)
 	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
@@ -223,11 +223,11 @@ func TestLaunchedSeatsMigration000164(t *testing.T) {
 	kept := seed.id(`INSERT INTO seat_holds (crew_id, seat_key, action_id, started_at) VALUES ($1, 'desk', $2, $3) RETURNING id`, crew, action, seed.now)
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000164: %v", err)
+		t.Fatalf("migrate 000165: %v", err)
 	}
-	body, err := migrations.FS.ReadFile("000164_launched_seats.sql")
+	body, err := migrations.FS.ReadFile("000165_launched_seats.sql")
 	if err != nil {
-		t.Fatalf("read 000164: %v", err)
+		t.Fatalf("read 000165: %v", err)
 	}
 	pgExec(t, ctx, pool, string(body))
 	var seat string
