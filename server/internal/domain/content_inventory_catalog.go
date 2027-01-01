@@ -455,6 +455,8 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("sessions", "session_key", "external tool session key for resume"),
 	clearText("sessions", "shell", "host shell binary path"),
 	contentJSONB("sessions", "task_contract"),
+	clearText("sessions", "tool_version", "version of the tool the session started on"),
+	clearText("sessions", "tool_version_major", "major version of the tool the session started on"),
 	clearText("sessions", "turn_failure_kind", "closed turn failure classification enum"),
 	clearText("sessions", "wake_mode", "closed session wake mode enum"),
 	clearText("spaces", "key", "workspace routing key"),

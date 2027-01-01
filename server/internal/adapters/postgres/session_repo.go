@@ -188,6 +188,9 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 		); err != nil {
 			return err
 		}
+		if err := recordSessionToolVersion(txCtx, q, out.ID, s.InstallationID); err != nil {
+			return err
+		}
 		_, err := startSessionLineage(txCtx, q, out.ID)
 		return err
 	})
@@ -201,6 +204,21 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 	out.TaskContract = nilIfEmptyBytes(s.TaskContract)
 	out.SecretHash = s.SecretHash
 	return out, nil
+}
+
+func recordSessionToolVersion(ctx context.Context, querier Querier, sessionID int64, installationID *int64) error {
+	if installationID == nil {
+		return nil
+	}
+	if _, err := querier.Exec(ctx, `
+		UPDATE sessions s
+		SET tool_version = i.version, tool_version_major = i.version_major
+		FROM installations i
+		WHERE s.id = $1 AND i.id = $2
+	`, sessionID, *installationID); err != nil {
+		return fmt.Errorf("record the tool version of session %d: %w", sessionID, err)
+	}
+	return nil
 }
 
 func (r *SessionRepo) GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error) {
@@ -496,7 +514,8 @@ const sessionDetailSelect = `
 	       s.installation_id, s.tool_account_id, COALESCE(s.model, ''),
 	       a.name, a.agent_type, a.repo,
 	       m.id, m.name, m.owner_user_id, EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch')),
-	       s.secret_hash, s.content_key_id, COALESCE(a.user_id, m.owner_user_id, 0)
+	       s.secret_hash, s.content_key_id, COALESCE(a.user_id, m.owner_user_id, 0),
+	       COALESCE(s.tool_version_major, '')
 	FROM sessions s
 	JOIN agents a ON a.id = s.agent_id
 	JOIN machines m ON m.id = a.machine_id
@@ -522,7 +541,7 @@ func (c contentCrypto) scanSessionDetail(row rowScanner) (domain.SessionDetail, 
 		&out.InstallationID, &out.ToolAccountID, &out.Model,
 		&out.AgentName, &out.AgentType, &out.Repo,
 		&out.MachineID, &out.MachineName, &out.OwnerUserID, &out.Hibernated,
-		&secretHash, &keyID, &taskOwnerID,
+		&secretHash, &keyID, &taskOwnerID, &out.ToolVersionMajor,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
