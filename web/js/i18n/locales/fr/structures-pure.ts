@@ -151,7 +151,7 @@ export const TEXTS: Record<string, string> = {
   'structures.end_never': 'jamais',
   'structures.end_freely': 'librement',
   'structures.end_after_answer': 'après une réponse de {names}',
-  'structures.answer_note': 'Odea vérifie qu’une réponse a été donnée, pas qu’elle est un accord.',
+  'structures.answer_note': 'Odea vérifie qu’une réponse a été donnée, pas qu’elle dit oui.',
   'structures.wakeup_after': '{time} après l’ouverture',
   'structures.wakeup_every': 'toutes les {time}',
   'structures.wakeup_at': '{days} à {time}',
