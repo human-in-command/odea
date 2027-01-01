@@ -26,8 +26,12 @@ func (situation CrewSituation) isStoppedByPause(gesture StructureGesture, filled
 }
 
 func (situation CrewSituation) isConcernedBy(gesture StructureGesture) bool {
-	return situation.baseSeat(gesture.By) != "" || situation.baseSeat(gesture.Target) != "" ||
-		slices.ContainsFunc(gesture.Named, func(named CrewMember) bool { return situation.baseSeat(named) != "" }) ||
+	isHeldByEither := situation.baseSeat(gesture.By) != "" || situation.baseSeat(gesture.Target) != ""
+	isWake := gesture.Kind == StructureGestureWake || gesture.Kind == StructureGestureAlertAbove
+	if isWake && gesture.Target != (CrewMember{}) {
+		return isHeldByEither
+	}
+	return isHeldByEither || slices.ContainsFunc(gesture.Named, func(named CrewMember) bool { return situation.baseSeat(named) != "" }) ||
 		gesture.Thread.concernsCrew()
 }
 

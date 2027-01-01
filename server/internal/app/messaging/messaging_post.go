@@ -121,6 +121,9 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
+		if in.AuthorParticipant && part == nil {
+			s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor))
+		}
 		if err := s.addPostAuthorParticipant(txCtx, th, author, in.AuthorParticipant, now); err != nil {
 			return err
 		}
@@ -152,6 +155,9 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		}
 		if err := s.checkPostGoalReview(txCtx, actor, th, author, kind, replyTo, replyToDefaulted, now); err != nil {
 			return err
+		}
+		if isReq && !in.Announcement {
+			s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor), recipients...)
 		}
 		msg, err := s.createPostMessageRecord(txCtx, actor, th, author, kind, content, summary, replyTo, replyToDefaulted, optionsJSON, recommended, answerMode, card, timing, in, recipients, now)
 		if err != nil {

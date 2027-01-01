@@ -18,6 +18,7 @@ Changes in these areas get a test for the refusal path, not only the success pat
 |---|---|
 | Scope and authorization (`server/internal/domain/messaging.go`, `identity.go`) | Out-of-scope resources return `404`, never `403` that leaks existence |
 | Platform administration (`/api/v3/admin/*`) | Admin-only (`403 not_platform_admin`); metadata only, never private threads or messages |
+| Administration account | Deny by default: only the routes opened explicitly answer it, everything else returns `administration_account`; working screens never read `platform_admin` |
 | Machine tokens, access codes, passkeys | Stored hashed; rotation and revocation keep working; no token in logs or error bodies |
 | Connector updates (`connector/internal/update/`) | Digest and signature verified before replacement; canary and rollback kept |
 | Attachments and previews | `nosniff` and sandboxed CSP; untrusted files never rendered in the authenticated origin |
