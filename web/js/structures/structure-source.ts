@@ -2,10 +2,11 @@ import type {
   StructuresStructureJSON, StructuresStructureListJSON,
 } from '../../../tests/front/types/api.generated.js';
 import { api } from '../core/core.ts';
+import type { Flaw } from './structure-problem-pure.ts';
 import type { Plan, Structure, StructureView } from './structure-model-pure.ts';
 import type { SheetLayout } from './structure-placement-pure.ts';
 
-export interface Flaw { why: string; what_to_do: string; resource?: string; id?: string; code?: string }
+export type { Flaw };
 export interface Loaded extends StructureView {
   id: number;
   version: number;
