@@ -21,6 +21,7 @@ import { createDeckActions } from './decks-screen-actions.ts';
 import { createDeckReview } from './decks-screen-review.ts';
 import { createDeckAnswer, answersLabelOf } from './decks-screen-answer.ts';
 import { createDeckRead } from './decks-screen-read.ts';
+import { releaseHeld } from './decks-version-pure.ts';
 import { createDeckNav } from './decks-screen-nav.ts';
 import { createDeckTable } from './decks-screen-table.ts';
 import { createDeckCarousel } from './decks-screen-carousel.ts';
@@ -130,5 +131,5 @@ export function mountWork(hostName: HTMLElement, { tid, docId, thread, retour: l
     onBackGesture, stopUpload, destroyTop, destroySheet,
     closeWindow, closeBlockModal, closeLeave, stopCardPassages,
   });
-  return { ...session, refresh: () => read(), round: () => (state.doc ? state.doc.round : null) };
+  return { ...session, refresh: () => { releaseHeld(state); return read(); }, round: () => (state.doc ? state.doc.round : null) };
 }

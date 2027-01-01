@@ -51,7 +51,7 @@ func (s *Service) LoadDeckRemarkPage(ctx context.Context, actor domain.Actor, th
 // AddDeckGlobalRemark appends a deck-wide remark in the round the human reads
 // (see domain.DeckReviewClose): the deck's round, or the last delivered round
 // while a later round is a draft (#1900).
-func (s *Service) AddDeckGlobalRemark(ctx context.Context, actor domain.Actor, deckID, threadID int64, rawBody string, round *int, ensureHuman func(context.Context, domain.Actor) (int64, string, error)) (AddDeckGlobalRemarkResult, error) {
+func (s *Service) AddDeckGlobalRemark(ctx context.Context, actor domain.Actor, deckID, threadID int64, rawBody string, round *int, refuseOlder bool, ensureHuman func(context.Context, domain.Actor) (int64, string, error)) (AddDeckGlobalRemarkResult, error) {
 	text := strings.TrimSpace(rawBody)
 	if text == "" || utf8.RuneCountInString(text) > domain.RemarkBodyMaxLen {
 		return AddDeckGlobalRemarkResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body.")
@@ -87,6 +87,11 @@ func (s *Service) AddDeckGlobalRemark(ctx context.Context, actor domain.Actor, d
 			return domain.Conflict(apiv3.CodeDocumentArchived, "Cannot remark on an archived document.", "Restore the document first.")
 		}
 		locked = lockedDeck
+		if refuseOlder {
+			if err := domain.RefuseOlderVersion(lockedDeck.State, lockedDeck.Round, round); err != nil {
+				return err
+			}
+		}
 		readRound := domain.ReaderRound(lockedDeck.State, lockedDeck.Round, round)
 		remarkID, remarkRound, err = s.stores.RemarkWrites.InsertDeckGlobalRemark(txCtx, deckID, threadID, readRound, text, byAgent, bySession, now)
 		return err
