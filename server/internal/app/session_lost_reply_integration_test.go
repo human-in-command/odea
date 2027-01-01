@@ -16,9 +16,6 @@ import (
 	"odea/server/internal/testorchestration"
 )
 
-// TestLostDeclarationReplyKeepsRoleAndThreadsPG17 runs, on real PostgreSQL 17: a
-// declaration whose reply is lost, the closing of that session, a message that
-// wakes it, and the same conversation declaring again with the same secret.
 func TestLostDeclarationReplyKeepsRoleAndThreadsPG17(t *testing.T) {
 	pool := startWorkerTestPostgres(t)
 	ctx := context.Background()
@@ -104,7 +101,6 @@ func TestLostDeclarationReplyKeepsRoleAndThreadsPG17(t *testing.T) {
 		t.Fatalf("seed participants: %v", err)
 	}
 
-	// The session is closed and sleeps in its handoff; a human message wakes it.
 	clk.Advance(time.Hour)
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'detached', cwd = '/work/example-repo' WHERE id = $1`,
 		lost.Session.ID, clk.Now()); err != nil {

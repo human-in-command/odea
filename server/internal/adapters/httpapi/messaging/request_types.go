@@ -62,11 +62,6 @@ type uiCreateThreadBody struct {
 	Participants []string `json:"participants" api:"max=20"`
 	Access       string   `json:"access" api:"null,max=40"`
 	TeamID       *int64   `json:"team_id" api:"min=1.0"`
-	RefersTo     *int64   `json:"refers_to" api:"hidden"`
-	HumanQuote   string   `json:"human_quote" api:"hidden"`
-	DocIDs       []int64  `json:"doc_ids" api:"hidden"`
-	DocReadOnly  bool     `json:"doc_readonly" api:"hidden"`
-	WithoutMe    bool     `json:"without_me" api:"hidden"`
 }
 
 type closeThreadBody struct {
@@ -198,4 +193,23 @@ type postMessageBody struct {
 		Confirm      bool              `json:"confirm"`
 	} `json:"request"`
 	Recipients []string `json:"recipients" api:"hidden"`
+}
+
+type createRequestBody struct {
+	_           struct{}          `api:"name=RequestIn,optional"`
+	Content     string            `json:"content"`
+	Summary     string            `json:"summary"`
+	ReplyTo     *int64            `json:"reply_to" api:"null"`
+	Recipients  []string          `json:"recipients"`
+	To          []string          `json:"to" api:"hidden"`
+	Options     []json.RawMessage `json:"options" api:"items=string|object"`
+	Recommended *int              `json:"recommended" api:"null"`
+}
+
+type reactionBody struct {
+	_        struct{} `api:"name=ReactionIn,optional"`
+	Emoji    string   `json:"emoji"`
+	Reaction string   `json:"reaction" api:"hidden"`
+	Action   string   `json:"action" api:"hidden"`
+	Remove   bool     `json:"remove" api:"hidden"`
 }

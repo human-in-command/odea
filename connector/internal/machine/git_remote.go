@@ -1,8 +1,6 @@
 package machine
 
-// Primary git remote detection (without assuming `origin`, always normalized
-// without credentials or port) and main-branch merge tracking for end-of-session
-// repository prompts. All git commands are strictly local and timeout-bounded.
+// Git commands are strictly local and bounded by a timeout; remote URLs are normalized without credentials or port.
 
 import (
 	"sort"
@@ -15,16 +13,6 @@ import (
 
 const gitMetaTimeout = 5 * time.Second
 
-// SelectPrimaryRemote chooses the primary remote without assuming `origin`.
-// Priority:
-//  1. remote tracked by `main`
-//  2. remote tracked by `master`
-//  3. remote tracked by `currentBranch`
-//  4. remote with a `refs/remotes/<name>/HEAD` symref (preferring `main`/`master`)
-//  5. the sole configured remote
-//  6. `origin` if present, otherwise first remote alphabetically.
-//
-// Returns `(remoteName, rawURL)` or `("", "")` when no remote is configured.
 func SelectPrimaryRemote(
 	branchRemotes map[string]string,
 	currentBranch string,
@@ -101,7 +89,6 @@ func SelectPrimaryRemote(
 	return all[0], remotes[all[0]]
 }
 
-// ParseConfigRegexp parses `git config --get-regexp` output lines (`<key> <value>`).
 func ParseConfigRegexp(output, prefix, suffix string) map[string]string {
 	out := map[string]string{}
 	for _, line := range strings.Split(strings.ReplaceAll(output, "\r\n", "\n"), "\n") {
@@ -125,8 +112,6 @@ func ParseConfigRegexp(output, prefix, suffix string) map[string]string {
 	return out
 }
 
-// ParseRemoteHeads parses `git for-each-ref --format=%(refname) %(symref) refs/remotes`
-// and returns `remoteName -> targetBranch` for each `refs/remotes/<r>/HEAD` symref.
 func ParseRemoteHeads(output string) map[string]string {
 	out := map[string]string{}
 	for _, line := range strings.Split(strings.ReplaceAll(output, "\r\n", "\n"), "\n") {
@@ -182,9 +167,6 @@ func readGitRemoteMetadata(cwd string, timeout time.Duration) (remotes, branchRe
 	return remotes, branchRemotes, remoteHeads, currentBranch
 }
 
-// PrimaryRemote returns the normalized primary remote (`host/owner/repo`) of
-// the git repository containing `cwd` (works from linked worktrees as well),
-// or "" if the folder is not a git repository or has no remote.
 func PrimaryRemote(cwd string) string {
 	if strings.TrimSpace(cwd) == "" {
 		return ""
@@ -197,9 +179,6 @@ func PrimaryRemote(cwd string) string {
 	return gitremote.Normalize(rawURL)
 }
 
-// MainBranchHead returns `(branch, commitSHA)` for the repository's main branch
-// (the primary remote's HEAD target if it exists locally, else `main`, else `master`).
-// Returns `("", "")` if none exists or `cwd` is not a git repository.
 func MainBranchHead(cwd string) (string, string) {
 	if strings.TrimSpace(cwd) == "" {
 		return "", ""
@@ -226,9 +205,6 @@ func MainBranchHead(cwd string) (string, string) {
 	return "", ""
 }
 
-// MainBranchMerged reports whether `startBranch` has strictly advanced from
-// `startSHA` (with `startSHA` remaining an ancestor, i.e. fast-forward, merge
-// commit, or direct commit on the main branch).
 func MainBranchMerged(cwd, startBranch, startSHA string) (merged bool, branch string, commits int) {
 	if strings.TrimSpace(cwd) == "" || strings.TrimSpace(startBranch) == "" || strings.TrimSpace(startSHA) == "" {
 		return false, "", 0

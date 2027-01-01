@@ -19,7 +19,6 @@ type launchSelection struct {
 	promptCache domain.PromptCacheSelection
 }
 
-// launchRefusalContext carries the notify routing of a launch refusal.
 type launchRefusalContext struct {
 	notifyTarget   int64
 	originThreadID int64
@@ -38,9 +37,6 @@ func (s *Service) notifyLaunchRefusal(ctx context.Context, rc launchRefusalConte
 	s.notifySpawnRefusal(ctx, rc.notifyTarget, rc.originThreadID, rc.role, rc.machineName, sel.Tool, sel.Model, ref.Why, refusalReasonCode(ref), ref.LaunchDetails())
 }
 
-// LaunchSession validates level permissions, optionally creates a new thread,
-// arbitrates tool/model when omitted, persists a launch action, and notifies
-// the target machine connector via EventBus.
 func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
 	prepared, err := s.launchPrepareActor(ctx, actor, in)
 	if err != nil {
@@ -142,12 +138,9 @@ type launchPlan struct {
 	finalized   launchFinalized
 }
 
-// planLaunch runs the launch's selection pipeline — machine, project marks,
-// arbitration, quadruplet, all the guards — from the request to the final
-// selection, without writing anything. exclude lists the (account, model)
-// attempts already tried by a retry chain (#1007); an empty model excludes the
-// whole account, a model_gone entry only that model. Read outside a transaction,
-// written inside, as the launch does.
+// planLaunch selects without writing: read outside a transaction, written inside.
+// exclude holds the (account, model) attempts of a retry chain (#1007): an empty
+// model excludes the whole account, a model_gone entry only that model.
 func (s *Service) planLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext, exclude []domain.TriedAttempt) (_ *launchPlan, err error) {
 	// Nothing is written here: any error that is not a refusal is a failed read.
 	defer func() { err = domain.ReadFailed(err) }()
@@ -280,10 +273,9 @@ func (s *Service) launchPrepareActor(ctx context.Context, actor domain.Actor, in
 	}, nil
 }
 
-// checkLaunchChainBusy returns the 409 when a chain started by this requester is
-// still alive for the same thread and role (#1007 C), nil when there is none or
-// when the request carries its own confirmation flag (ConfirmRunning). A read
-// error goes up: it is not a reason to launch twice.
+// checkLaunchChainBusy returns the 409 while a chain of this requester is alive for
+// the thread and role (#1007 C), unless ConfirmRunning is set. A read error goes
+// up: it is not a reason to launch twice.
 func (s *Service) checkLaunchChainBusy(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (*domain.Refusal, error) {
 	if in.ConfirmRunning || in.ThreadID <= 0 {
 		return nil, nil

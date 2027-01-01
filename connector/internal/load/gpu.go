@@ -18,7 +18,7 @@ const (
 	gpuTimeout   = 5 * time.Second
 	gpuPipeWait  = time.Second
 	nvidiaPCI    = "0x10de"
-	displayClass = "0x03" // PCI class of the display controllers
+	displayClass = "0x03"
 	mebibyte     = 1 << 20
 )
 
@@ -27,8 +27,6 @@ var gpuQuery = []string{
 	"--format=csv,noheader,nounits",
 }
 
-// reader is the contract.LoadReader of this machine: the system counters and
-// nvidia-smi.
 type reader struct {
 	system interface {
 		CPU() (contract.CPUCounters, error)
@@ -44,7 +42,7 @@ func (r reader) GPUs(ctx context.Context) ([]contract.GPUCounter, error) {
 }
 
 type nvidiaSMI struct {
-	path     func() (string, error) // where nvidia-smi is
+	path     func() (string, error)
 	run      func(ctx context.Context, path string, args []string) (string, error)
 	sleeping func() bool // a card sleeps: do not wake it
 }
@@ -57,8 +55,6 @@ func newNvidiaSMI() nvidiaSMI {
 	}
 }
 
-// read gives nothing, without an error, when nvidia-smi is not installed or a
-// card sleeps.
 func (n nvidiaSMI) read(ctx context.Context) ([]contract.GPUCounter, error) {
 	path, err := n.path()
 	if err != nil || n.sleeping() {
@@ -81,9 +77,7 @@ func runHidden(ctx context.Context, path string, args []string) (string, error) 
 	return string(out), err
 }
 
-// parseNvidiaSMI: one card per line, "index, name, percent, used MiB, total
-// MiB"; "[N/A]" and its like are absent values. Output without any readable
-// line is an error.
+// nvidia-smi prints one card per line: `index, name, percent, used MiB, total MiB`; `[N/A]` marks an absent value.
 func parseNvidiaSMI(out string) ([]contract.GPUCounter, error) {
 	var gpus []contract.GPUCounter
 	unreadable := false
@@ -132,8 +126,8 @@ func mebibytes(field string) *int64 {
 	return &value
 }
 
-// cleanName: without control characters, cut at the longest name of the wire
-// ("": nothing is left, or nvidia-smi says it has none).
+// Control characters are removed and the name is cut at the longest one the wire accepts.
+// An empty name means nvidia-smi has none.
 func cleanName(name string) string {
 	if strings.HasPrefix(name, "[") {
 		return ""
@@ -147,8 +141,7 @@ func cleanName(name string) string {
 	return strings.TrimSpace(string(runes[:min(len(runes), apiv3.MachineLoadGPUNameMaxLen)]))
 }
 
-// suspendedNVIDIA: under /sys/bus/pci/devices, one NVIDIA display card is
-// runtime-suspended. nvidia-smi queries every card and would wake it.
+// Checked before any nvidia-smi call: it queries every card and would wake a runtime-suspended NVIDIA card.
 func suspendedNVIDIA(devices fs.FS) bool {
 	entries, err := fs.ReadDir(devices, ".")
 	if err != nil {

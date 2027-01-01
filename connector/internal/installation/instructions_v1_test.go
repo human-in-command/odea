@@ -9,10 +9,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// The instruction files of repositories that still describe Agora v1 (found
-// in one repository's AGENTS.md). Read only; everything happens in dummy
-// repositories (t.TempDir).
-
 const v1Agents = `# AGENTS.md
 Agora : s'identifier uniquement par l'en-tête X-Agora-Agent: demo-claude.
 curl http://host.local:7820/conversations?status=active
@@ -28,7 +24,6 @@ func writeInstructions(t *testing.T, path, contents string) {
 	}
 }
 
-// ownAgents: a current guide, without a pattern of the old Agora.
 const ownAgents = `# AGENTS.md
 Agora : agora aide ; l'API est sous /v2/ (GET /v2/capabilities.md).
 `
@@ -41,7 +36,7 @@ func TestListInstructions(t *testing.T) {
 	writeInstructions(t, filepath.Join(a, "CLAUDE.md"), ownAgents)
 	writeInstructions(t, filepath.Join(b, "AGENTS.md"), ownAgents)
 	writeInstructions(t, filepath.Join(c, "GEMINI.md"), v1Agents)
-	writeInstructions(t, filepath.Join(c, "README.md"), v1Agents) // not an instruction file
+	writeInstructions(t, filepath.Join(c, "README.md"), v1Agents)
 	got := ListInstructions([]string{a, b, c, a, filepath.Join(d, "absent")}, d)
 	const end = " l. 2, 3: describes legacy Agora (X-Agora-Agent, /conversations), review recommended"
 	want := []string{
@@ -69,7 +64,6 @@ func TestListInstructionsLinkNeverFollowed(t *testing.T) {
 	}
 }
 
-// Read only: the repository can be read only, and nothing changes in it.
 func TestListInstructionsReadOnly(t *testing.T) {
 	d := t.TempDir()
 	f := filepath.Join(d, "AGENTS.md")

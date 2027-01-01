@@ -10,12 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// `odea travail <ouvrir|liste|lire>` and `odea bloc
-// <ajouter|modifier|deplacer|archiver|lire>` — one call per operation, on
-// the block's route (the thread and its number: never a new deposit of the
-// document); --version mandatory for any write of an existing block, checked
-// before sending; the server decides the rest (outdated version, owner).
-
 func txt(s string) *string { return &s }
 
 func block(id, version int64) *pyjson.Object { return v3fake.JSON(v3fake.Block(id, version)) }
@@ -257,9 +251,6 @@ func TestBlockServerRefusal(t *testing.T) {
 	}
 }
 
-// `odea bloc remarque <fil> <bloc>` + text (standard input), and the
-// reading of the block with its status and its remarks.
-
 func TestBlockRemark(t *testing.T) {
 	rep := apiv3.BlockRemarkCreatedResponse{Remark: apiv3.RemarkResponse{ID: 5, Body: "Le titre est flou."},
 		BlockID: 412, Woken: []string{"nexus@host"}}
@@ -311,8 +302,6 @@ func TestBlockReadStatusAndRemarks(t *testing.T) {
 	}
 }
 
-// The document's global remarks are read with it, apart from those of the
-// blocks.
 func TestDeckReadGlobalRemarks(t *testing.T) {
 	deck := v3fake.DeckDetail(v3fake.Deck(143, "Plan"), v3fake.Block(412, 3))
 	deck.GlobalRemarks = []apiv3.RemarkResponse{
@@ -343,10 +332,6 @@ func TestDeckReadStatusAndRemarkCount(t *testing.T) {
 		t.Errorf("sortie :\n%s", output.Text)
 	}
 }
-
-// `odea bloc remarque --citation "…"` targets a passage of the block;
-// reading shows the quote, and "passage modified" if the block changed and
-// the passage is no longer found.
 
 func TestBlockRemarkQuote(t *testing.T) {
 	g, seenSet := fakeOperations(apiv3.BlockRemarkCreatedResponse{Remark: apiv3.RemarkResponse{ID: 7}, BlockID: 412}, nil)
@@ -399,9 +384,6 @@ func TestDeckReadEditedQuote(t *testing.T) {
 	}
 }
 
-// An archived review deck (or one the human finished) says so at the top of
-// the reading, with the command that restores it; a live deck has no such
-// line.
 func TestDeckReadArchived(t *testing.T) {
 	archived := v3fake.Deck(168, "Plan")
 	archived.Archived = true

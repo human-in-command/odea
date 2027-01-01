@@ -267,15 +267,7 @@ func (h *Handler) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Content     string            `json:"content"`
-		Summary     string            `json:"summary"`
-		ReplyTo     *int64            `json:"reply_to"`
-		Recipients  []string          `json:"recipients"`
-		To          []string          `json:"to"`
-		Options     []json.RawMessage `json:"options"`
-		Recommended *int              `json:"recommended"`
-	}
+	var body createRequestBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		h.recordWriteRefusal(r.Context(), r, actor, threadID, err)
 		httpx.WriteError(w, r, h.deps.Logger, err)

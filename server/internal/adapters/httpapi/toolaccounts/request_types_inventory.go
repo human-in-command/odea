@@ -31,22 +31,6 @@ type accountsBody struct {
 	ToolAccounts []connectorToolAccountBody `json:"tool_accounts" api:"required,max=20"`
 }
 
-type quotasBody struct {
-	Quotas []struct {
-		Provider     string   `json:"provider"`
-		AccountKey   string   `json:"account_key"`
-		AccountLabel string   `json:"account_label"`
-		Scope        string   `json:"scope"`
-		WindowName   string   `json:"window_name"`
-		Window       string   `json:"window"`
-		Utilization  *float64 `json:"utilization"`
-		ResetsAt     string   `json:"resets_at"`
-		MeasuredAt   string   `json:"measured_at"`
-		Source       string   `json:"source"`
-		Reliability  string   `json:"reliability"`
-	} `json:"quotas"`
-}
-
 type toolConnectionsBody struct {
 	_               struct{}             `api:"name=ConnectionsIn,open"`
 	ToolConnections []toolConnectionBody `json:"tool_connections" api:"required,max=20"`

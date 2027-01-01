@@ -1,6 +1,3 @@
-// The activity and tokens of sessions (PUT /api/v3/connector/activity): read at the
-// round of sessions, sent apart from the measurements, with their own
-// sobriety.
 package connector
 
 import (
@@ -11,13 +8,11 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// ActivityPermissionView carries a pending permission prompt on a waiting session.
 type ActivityPermissionView struct {
 	Tool        string `json:"tool,omitempty"`
 	Description string `json:"description,omitempty"`
 }
 
-// ActivityDetailView is the typed activity block sent in PUT /api/v3/connector/activity.
 type ActivityDetailView struct {
 	State      string                  `json:"state"`
 	Detail     string                  `json:"detail,omitempty"`
@@ -26,7 +21,6 @@ type ActivityDetailView struct {
 	Permission *ActivityPermissionView `json:"permission,omitempty"`
 }
 
-// ActivityTokensView is the typed token counters block sent in PUT /api/v3/connector/activity.
 type ActivityTokensView struct {
 	Input      int64  `json:"input"`
 	Output     int64  `json:"output"`
@@ -40,7 +34,6 @@ type ActivityTokensView struct {
 	PromptTokens        *int64 `json:"prompt_tokens,omitempty"`
 }
 
-// SessionActivityView is the typed wire entry for a session in PUT /api/v3/connector/activity.
 type SessionActivityView struct {
 	SessionID *int64              `json:"session_id"`
 	Activity  *ActivityDetailView `json:"activity,omitempty"`
@@ -51,9 +44,8 @@ type activitySessionsBody struct {
 	Sessions []*SessionActivityView `json:"sessions"`
 }
 
-// SessionActivity: what the session is doing and has consumed. WithActivity
-// false: the capability is not held (nothing to say); held but the tool
-// cannot tell, State is "unknown".
+// WithActivity false: the capability is not held, so there is nothing to say. Held but
+// the tool cannot tell: State is "unknown".
 type SessionActivity struct {
 	SessionID    *int64
 	WithActivity bool
@@ -70,7 +62,6 @@ func sessionIDKey(sid *int64) string {
 
 func (a *SessionActivity) empty() bool { return a == nil || (!a.WithActivity && a.Tokens == nil) }
 
-// View: the sent form.
 func (a *SessionActivity) View() *SessionActivityView {
 	out := &SessionActivityView{SessionID: a.SessionID}
 	if a.WithActivity {
@@ -81,8 +72,6 @@ func (a *SessionActivity) View() *SessionActivityView {
 			Background: a.Activity.Background,
 			Since:      a.Activity.Since,
 		}
-		// what the session is asking, when it is waiting for a permission
-		// (the server turns it into the "For You" card).
 		if a.Activity.PermissionTool != "" || a.Activity.PermissionDescription != "" {
 			act.Permission = &ActivityPermissionView{
 				Tool:        a.Activity.PermissionTool,
@@ -122,9 +111,9 @@ func (a *SessionActivity) View() *SessionActivityView {
 	return out
 }
 
-// ActivityToSend (pure): the activity is worth sending again. A change of
-// activity leaves right away; changing tokens, at most every ActivityTokensS;
-// otherwise nothing before RepeatS (the server thus knows the value is still true).
+// Rate limit of the activity sends: a change leaves at once, token changes at most
+// every ActivityTokensS, otherwise a repeat every RepeatS (the server takes it as proof
+// the value still holds).
 func ActivityToSend(before, fresh *SessionActivity, sinceS float64) bool {
 	if fresh.empty() {
 		return false
@@ -151,8 +140,6 @@ func cut(s string, n int) string {
 	return s
 }
 
-// readActivity: the activity and tokens of a session, according to the held
-// capabilities. nil: neither.
 func readActivity(o contract.Tool, s *contract.LocalSession, states map[string]contract.State, sid *int64) (a *SessionActivity, err error) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -192,8 +179,6 @@ type activitySend struct {
 	seq  uint64
 }
 
-// sameSessionActivity reports whether two non-nil readings carry the exact
-// same activity and token snapshot.
 func sameSessionActivity(a, b *SessionActivity) bool {
 	if a == nil || b == nil {
 		return false
@@ -213,13 +198,10 @@ func (c *Connector) currentActivitySeq() uint64 {
 	return c.activitySeq
 }
 
-// sendActivities: the batch of activities worth saying, sent in one call.
 func (c *Connector) sendActivities(readOnes []*SessionActivity, opened map[string]bool, now time.Time) error {
 	return c.sendActivitiesAfter(readOnes, opened, now, c.currentActivitySeq())
 }
 
-// sendActivitiesAfter sends the batch of activities worth saying, skipping any
-// reading superseded by a newer flush recorded after roundSeq.
 func (c *Connector) sendActivitiesAfter(readOnes []*SessionActivity, opened map[string]bool, now time.Time, roundSeq uint64) error {
 	c.activityMu.Lock()
 	defer c.activityMu.Unlock()

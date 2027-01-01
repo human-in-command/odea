@@ -6,9 +6,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// SystemReader reads the counters of this machine. macOS gives the processor
-// times and the used memory only through Mach calls, which need CGO: they stay
-// absent.
+// macOS gives processor times and used memory only through Mach calls, which need CGO: both stay absent.
 func SystemReader() contract.LoadReader { return reader{sysctlReader{}, newNvidiaSMI()} }
 
 // sleepingGPU: only Linux tells that a card sleeps.

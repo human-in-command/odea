@@ -89,8 +89,6 @@ type Stores struct {
 	ThreadContext            uiports.UIThreadContextRepository
 }
 
-// Service orchestrates projections and operator actions for the web interface
-// (/api/v3/ui/*) and /api/v3/selfdoc.
 type Service struct {
 	stores          Stores
 	ephemeral       ports.PresenceStore
@@ -119,8 +117,6 @@ func NewService(stores Stores, clk ports.Clock, version string) *Service {
 	}
 }
 
-// SetEphemeralStore attaches the volatile presence store used to check whether
-// a handoff successor is currently working.
 func (s *Service) SetEphemeralStore(e ports.PresenceStore) {
 	s.ephemeral = e
 }
@@ -189,8 +185,6 @@ func (s *Service) GetMe(ctx context.Context, actor domain.Actor) (uiports.UIUser
 	return profile, nil
 }
 
-// GetForYou aggregates pending requests, enrollments, project alerts, unseen handoffs,
-// and unresolved drifts awaiting human review.
 func (s *Service) GetForYou(ctx context.Context, actor domain.Actor) (uiports.UIForYouData, error) {
 	return s.getForYou(ctx, actor, s.stores.Views.GetForYou)
 }
@@ -201,7 +195,6 @@ func (s *Service) GetForYouWithoutAlerts(ctx context.Context, actor domain.Actor
 	return s.getForYou(ctx, actor, s.stores.Views.GetForYouWithoutAlerts)
 }
 
-// ForYouProjectAlerts loads only the open project alerts of the actor.
 func (s *Service) ForYouProjectAlerts(ctx context.Context, actor domain.Actor) ([]uiports.UIProjectAlert, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -231,9 +224,7 @@ func (s *Service) getForYou(
 	return data, nil
 }
 
-// FilterForYouHandoffs applies the pure domain For You handoff card rule to
-// unseen handoffs, enriched with live successor presence when available. A
-// failed presence read is returned with the cards decided without it.
+// A failed presence read is returned with the cards decided without it.
 func FilterForYouHandoffs(ctx context.Context, unseen []uiports.UIUnseenHandoff, eph ports.PresenceStore, now time.Time) ([]uiports.UIUnseenHandoff, error) {
 	var presences map[int64]ports.SessionPresence
 	var readErr error

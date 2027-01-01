@@ -38,7 +38,6 @@ func TestLoadOverviewSessionSpacesNamesTheFailedPart(t *testing.T) {
 	}
 }
 
-// A healthy read names nothing.
 func TestLoadOverviewSessionSpacesHealthyNamesNothing(t *testing.T) {
 	t.Parallel()
 	repo := &stubUIThreadContextRepo{overviewRows: []uiports.OverviewSessionExtraRow{{SessionID: 1, MachineOwner: 7}}}

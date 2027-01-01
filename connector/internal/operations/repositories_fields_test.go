@@ -14,9 +14,8 @@ import (
 
 func strptr(value string) *string { return &value }
 
-// sheetWriteSampleBody builds a valid sheet body from the accepted field list:
-// every field needs a sample and no sample may name a non-sheet field, so the
-// test follows the list instead of a hardcoded copy.
+// Built from the accepted field list, not a hardcoded copy: every field needs a sample,
+// and no sample may name a non-sheet field.
 func sheetWriteSampleBody(t *testing.T) wireBody {
 	t.Helper()
 	samples := wireBody{

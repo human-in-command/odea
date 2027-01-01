@@ -8,8 +8,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UIDeckSystemMessage holds the pre-built review-exit system message payload
-// emitted when filing a human-audience deck in an open thread.
 type UIDeckSystemMessage struct {
 	EarlierOnly   bool
 	Thread        domain.ThreadSummary
@@ -64,7 +62,6 @@ type TakeOutUIDocumentsResult struct {
 	Already []int64
 }
 
-// FileUIDocuments marks the given decks as filed for the user inside a single transaction.
 func (s *Service) FileUIDocuments(ctx context.Context, in FileUIDocumentsInput) (FileUIDocumentsResult, error) {
 	res := FileUIDocumentsResult{
 		Filed:         []int64{},
@@ -173,7 +170,6 @@ func (s *Service) fileSingleUIDocument(
 	return nil, nil
 }
 
-// TakeOutUIDocuments unfiles decks or resets them to new inside a single transaction.
 func (s *Service) TakeOutUIDocuments(ctx context.Context, in TakeOutUIDocumentsInput) (TakeOutUIDocumentsResult, error) {
 	res := TakeOutUIDocumentsResult{
 		Done:    []int64{},
@@ -208,8 +204,7 @@ func (s *Service) IsDeckVisibleInThread(ctx context.Context, userID, deckID, thr
 	return s.stores.UIDocVisits.IsDeckVisibleInThread(ctx, userID, deckID, threadID)
 }
 
-// RecordUIDeckVisit updates read/opened markers for a deck visit and returns
-// whether a previously filed deck came back because of unread news.
+// Reports whether a filed deck came back because of unread news.
 func (s *Service) RecordUIDeckVisit(ctx context.Context, userID, deckID int64, broughtBack bool, round *int, now time.Time) (bool, error) {
 	var cameBack bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {

@@ -359,8 +359,6 @@ func (s *Service) connectorToolAccountNextRead(actor domain.Actor, it ConnectorT
 	return s.quotaSlots.Next(acc.ID, actor.MachineName, allowed, now, it.Deferred && it.Request)
 }
 
-// maybeWakeCreditResumed wakes the machines when a fresh quota reading brings a
-// previously exhausted window below domain.CreditResumeThreshold (< 95%).
 func (s *Service) maybeWakeCreditResumed(
 	ctx context.Context,
 	ownerUserID int64,
@@ -372,8 +370,6 @@ func (s *Service) maybeWakeCreditResumed(
 	}
 }
 
-// wakeCreditResumed nudges every active machine of ownerUserID on
-// MachineDeliveryChannel when an exhausted subscription is usable again.
 func (s *Service) wakeCreditResumed(ctx context.Context, ownerUserID int64, now time.Time) {
 	if s.bus == nil || s.machines == nil {
 		return
@@ -453,7 +449,6 @@ func (s *Service) PutConnectorToolConnections(
 	return saved, err
 }
 
-// TokenRotationResult holds the response for POST /api/v3/connector/rotation.
 type TokenRotationResult struct {
 	Renewed bool
 	Token   string

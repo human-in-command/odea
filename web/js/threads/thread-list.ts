@@ -136,7 +136,7 @@ export function refreshThreads(opts?: unknown) {
   list.send({ type: 'read_asked', options: opts });
 }
 
-// Coalesce stream signals (agora#94): at most one read in flight, 5 s between two.
+// Coalesce stream signals: at most one read in flight, 5 s between two.
 const threadListGate = createRereadGate({ run: () => list.send({ type: 'read_asked' }) });
 afterAction('liste', (scope) => threadListGate.request(scope));
 addEventListener('odea:context-filter', () => { list.send({ type: 'read_asked' }); });

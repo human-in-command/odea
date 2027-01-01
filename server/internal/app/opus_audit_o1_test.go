@@ -62,7 +62,7 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 		t.Fatalf("load Europe/Paris: %v", err)
 	}
 
-	// 1. ParseWakeupScheduleSpec emits ISO 1..7 weekday numbers (1=Mon..7=Sun).
+	// ISO weekdays: 1=Monday..7=Sunday.
 	now := time.Date(2026, 3, 27, 7, 0, 0, 0, time.UTC) // Friday 08:00 CET
 	times5 := 5
 	specRes, ref := domain.ParseWakeupScheduleSpec(domain.WakeupScheduleSpec{
@@ -90,9 +90,8 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 		t.Fatalf("sunday days = %q, want 7", sunRes.Days)
 	}
 
-	// 2. computeNextWakeupFire on ISO 1..5 skips Saturday & Sunday and preserves
-	// 09:00 Europe/Paris wall-clock time across the spring DST transition
-	// (2026-03-29 02:00 CET -> 03:00 CEST).
+	// ISO 1..5 skips the weekend and keeps 09:00 Europe/Paris across the spring
+	// DST change (2026-03-29).
 	firstFri := time.Date(2026, 3, 27, 9, 0, 0, 0, paris).UTC() // 08:00 UTC (CET)
 	endsAt := time.Date(2026, 4, 10, 23, 59, 0, 0, paris).UTC()
 	row := workerports.WakeupRow{
@@ -122,7 +121,6 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 		t.Fatalf("next UTC hour = %d, want 7 (09:00 CEST)", next.UTC().Hour())
 	}
 
-	// 3. computeNextWakeupFire with ISO day 7 fires on Sunday.
 	sunRow := workerports.WakeupRow{
 		ID:          2,
 		FirstFireAt: time.Date(2026, 3, 22, 10, 0, 0, 0, paris).UTC(),
@@ -138,7 +136,7 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 		t.Fatalf("next Sunday fire = %s, want Sun 2026-03-29 10:00 Paris", nextSunParis)
 	}
 
-	// 4. Fall-back DST transition (2026-10-25 CEST -> CET): Friday 09:00 CEST -> Monday 09:00 CET.
+	// Autumn DST change (2026-10-25): the 09:00 wall-clock time is kept.
 	fallFri := time.Date(2026, 10, 23, 9, 0, 0, 0, paris).UTC() // 07:00 UTC (CEST)
 	fallRow := workerports.WakeupRow{
 		ID:          3,
@@ -275,7 +273,6 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 		SessionCode: "p" + suf[:4],
 	}
 
-	// 1. Request handoff then deposit handoff note.
 	handoff, err := handoffSvc.RequestHandoff(ctx, machActor, predSessionID, handoffapp.RequestHandoffInput{
 		Reason: "Context full",
 	})
@@ -303,12 +300,10 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 		t.Fatalf("launch params predecessor_session_id = %v, want %d", launchParams["predecessor_session_id"], predSessionID)
 	}
 
-	// 2. FindSpawnActionForSession(predecessor) must NOT return the successor's spawn action.
 	if found, err := orchRepo.FindSpawnActionForSession(ctx, predSessionID, machineID, "pred-key-"+suf); err == nil {
 		t.Fatalf("FindSpawnActionForSession(predecessor) unexpectedly returned action %d", found.ID)
 	}
 
-	// 3. Successor declares session referencing launchAct.ID -> attaches & completes handoff.
 	clk.now = t0.Add(2 * time.Minute)
 	actionID := launchAct.ID
 	declRes, err := sessSvc.DeclareSession(ctx, machActor, sessionapp.DeclareSessionInput{
@@ -382,7 +377,6 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 		t.Fatalf("expected handoff %d in ListPendingHandoffEnds", handoff.ID)
 	}
 
-	// 4. Verify auto-handoff refusal guards on already-relayed session and recent-abandoned session.
 	if _, err := pool.Exec(ctx, `
 		UPDATE users SET auto_successor = TRUE, auto_successor_threshold = 200000 WHERE id = $1
 	`, userID); err != nil {
@@ -485,7 +479,6 @@ func TestWithoutThreadWarnedAtSeparateFromEndPromptAtPostgres(t *testing.T) {
 		t.Fatalf("MarkSessionEndPrompted: marked=%v err=%v", marked, err)
 	}
 
-	// RunEndWithoutThreadTick must set without_thread_warned_at without modifying end_prompt_at.
 	if _, err := workerSvc.RunEndWithoutThreadTick(ctx); err != nil {
 		t.Fatalf("RunEndWithoutThreadTick: %v", err)
 	}
@@ -500,8 +493,6 @@ func TestWithoutThreadWarnedAtSeparateFromEndPromptAtPostgres(t *testing.T) {
 		t.Fatalf("end_prompt_at = %v, want untouched %v", gotEndPrompt, endPromptTime)
 	}
 
-	// Re-open the thread: ClearWithoutThreadWarnedForActiveThreadSessions clears without_thread_warned_at
-	// while preserving end_prompt_at.
 	if _, err := pool.Exec(ctx, `UPDATE threads SET state = 'open' WHERE id = $1`, threadID); err != nil {
 		t.Fatalf("reopen thread: %v", err)
 	}

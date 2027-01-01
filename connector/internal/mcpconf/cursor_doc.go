@@ -13,8 +13,7 @@ type CursorDoc struct {
 	Servers    map[string]CursorServerEntry `json:"mcpServers"`
 }
 
-// Resolved headers and literal secret headers never appear in the returned
-// document. Pure boundary adapter.
+// Resolved and literal secret headers never appear in the returned document.
 func TranslateCursor(approved ApprovedServers, resolved map[string]map[string]string, failures map[string]string) (CursorDoc, [][2]string, []string) {
 	out := map[string]CursorServerEntry{}
 	var env [][2]string
@@ -44,9 +43,7 @@ func TranslateCursor(approved ApprovedServers, resolved map[string]map[string]st
 	return CursorDoc{Mark: CursorMark, Servers: out}, env, notes
 }
 
-// cursorHTTPEntry: the `.cursor/mcp.json` entry of an http or sse server; secret
-// headers go to turn environment variables. A non-empty note means the server is
-// ignored.
+// Secret headers go to turn environment variables, not into the file. A non-empty note means the server is ignored.
 func cursorHTTPEntry(server Server, resolved map[string]map[string]string, env *[][2]string, taken map[string]bool) (CursorServerEntry, string) {
 	headers := map[string]string{}
 	if ents, ok := resolved[server.Name]; ok {
@@ -143,8 +140,7 @@ func StdioHasSecret(server Server) bool {
 	return false
 }
 
-// SecretName reports whether a name suggests a secret value; such a value must never be
-// written into a generated config file.
+// Such a value must never be written into a generated config file.
 func SecretName(name string) bool {
 	var buf strings.Builder
 	for _, ch := range name {

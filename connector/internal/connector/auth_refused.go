@@ -1,17 +1,8 @@
 package connector
 
-// A refused machine checks its update at once. When the server stops
-// recognising the headers or the token of an old connector (an interface
-// renamed on the server side), every authenticated call is answered 401 and
-// the machine is deaf until the hourly update loop reads the manifest. A
-// refusal that repeats is therefore the signal to wake that loop right away:
-// the manifest route is public, so the machine can always read it and take
-// the version that speaks the new interface.
-//
-// The decision is pure (authRefusals): how many consecutive 401s, and when
-// the manifest may be read again. The wake-up itself is the one of
-// said_update.go; update.Pick keeps all its guards (signature, refused
-// versions, rollbacks).
+// Repeated 401s mean an old connector no longer speaks the server's interface (renamed
+// headers or token): wake the update loop at once. The manifest route is public, so the
+// machine can still read the version that speaks the new interface.
 
 import (
 	"errors"
@@ -23,12 +14,9 @@ import (
 )
 
 const (
-	// AuthRefusedBeforeCheck: the consecutive 401s that trigger a check. One
-	// refusal can be a token being rotated; three in a row are not.
+	// One 401 can be a token being rotated: three in a row trigger the check.
 	AuthRefusedBeforeCheck = 3
-	// AuthCheckEveryS: the shortest interval between two checks asked this
-	// way, however many calls are refused.
-	AuthCheckEveryS = 60
+	AuthCheckEveryS        = 60
 )
 
 type authRefusals struct {
@@ -37,11 +25,8 @@ type authRefusals struct {
 	lastWake    time.Time
 }
 
-// after: what a call to Odea returned. True when the update loop must be
-// woken: AuthRefusedBeforeCheck consecutive 401s, and AuthCheckEveryS elapsed
-// since the last wake-up. A 401 counts only as an Odea refusal; an answer
-// that is not a 401 (success, another refusal) ends the series; a network
-// error decides nothing (it is not a refusal of the token).
+// A 401 counts only as an Odea refusal of the token. Any other answer ends the series;
+// a network error decides nothing.
 func isSessionSecretRefusal(r *api.Refusal) bool {
 	if r == nil {
 		return false
@@ -72,7 +57,7 @@ func (k *authRefusals) after(now time.Time, err error) bool {
 		return false
 	}
 	if !k.lastWake.IsZero() && now.Sub(k.lastWake) < AuthCheckEveryS*time.Second {
-		return false // the series goes on; the next 401 after the delay wakes
+		return false
 	}
 	k.consecutive, k.lastWake = 0, now
 	return true

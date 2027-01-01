@@ -10,10 +10,7 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// Archiving and restoring a whole document. A GET says the state, a POST
-// without a body does the operation. Already in the targeted state: one
-// line, the POST leaves anyway (the server returns 200 without writing
-// anything).
+// The server answers 200 to a POST that changes nothing: an already archived document is not an error.
 
 func responses(rs ...any) (*Operations, *[]recordedCall) {
 	seenSet := &[]recordedCall{}

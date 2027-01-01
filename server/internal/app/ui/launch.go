@@ -8,8 +8,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// LaunchOfferEntry represents a single installation offer enriched with
-// subscription-shared models and its linked account provider.
 type LaunchOfferEntry struct {
 	Installation    domain.Installation
 	Version         *string
@@ -17,8 +15,6 @@ type LaunchOfferEntry struct {
 	AccountLabel    string
 }
 
-// LaunchOffersSnapshot aggregates inventory choices and eligible
-// installation offers for an operator.
 type LaunchOffersSnapshot struct {
 	Choices []uiports.LaunchInventoryChoice
 	Offers  []LaunchOfferEntry
@@ -29,12 +25,10 @@ type LaunchOffersSnapshot struct {
 	HasThread bool
 }
 
-// GetLaunchOffersSnapshot loads launch choices, filters suspended accounts,
-// and shares subscription models across the operator's active installations.
 func (s *Service) GetLaunchOffersSnapshot(ctx context.Context, userID int64) (LaunchOffersSnapshot, error) {
 	choices, err := s.stores.Launch.ListLaunchInventoryChoices(ctx, userID)
 	if err != nil {
-		// Best-effort: match legacy queryLaunchOffers behavior if choices fail.
+		// Best effort: a failed read leaves no choices.
 		choices = nil
 	}
 

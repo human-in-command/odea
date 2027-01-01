@@ -2,8 +2,6 @@ package apiv3
 
 import "encoding/json"
 
-// Shared request and announcement wire DTOs.
-
 func (*AgentIdentity) isAnnouncementTakenBy() {}
 
 // AnnouncementTeam identifies the team owning an announcement.

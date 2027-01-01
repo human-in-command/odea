@@ -9,8 +9,7 @@ import (
 	contentports "odea/server/internal/ports/content"
 )
 
-// GetThreadOwnerUserID returns the owning user ID of threadID, or nil if unset
-// or not found.
+// nil when unset or not found.
 func (s *Service) GetThreadOwnerUserID(ctx context.Context, threadID int64) *int64 {
 	if threadID <= 0 {
 		return nil
@@ -22,9 +21,7 @@ func (s *Service) GetThreadOwnerUserID(ctx context.Context, threadID int64) *int
 	return ownerUserID
 }
 
-// CollectThreadWakeupChannels lists the Pub/Sub channels a thread wakeup must
-// reach: the thread itself, then its owner, team, and every participating
-// machine or human user, each at most once.
+// Each channel is listed at most once.
 func (s *Service) CollectThreadWakeupChannels(ctx context.Context, threadID int64) []string {
 	channels := []string{fmt.Sprintf("thread_%d", threadID)}
 	ownerUserID, teamID, err := s.stores.Support.GetThreadWakeupOwnerAndTeam(ctx, threadID)
@@ -61,8 +58,7 @@ func (s *Service) CollectThreadWakeupChannels(ctx context.Context, threadID int6
 	return channels
 }
 
-// LookupDeckFeedback returns the last feedback round of a decide deck and the
-// live block IDs added or edited by agents since then, or nil when none exists.
+// The block IDs are the live ones agents added or edited since that round; nil when none exists.
 func (s *Service) LookupDeckFeedback(ctx context.Context, actor domain.Actor, threadID, deckID int64, nature string) *contentports.DeckFeedbackLookup {
 	if domain.DeckNature(nature) != domain.DeckNatureDecide {
 		return nil

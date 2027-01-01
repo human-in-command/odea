@@ -12,8 +12,6 @@ import (
 
 const maxCommLen = 64
 
-// readProcComm reads a process's short command name from <procRoot>/<pid>/comm.
-// It returns an empty string on any read error or invalid pid.
 func readProcComm(procRoot string, pid int) string {
 	if procRoot == "" || pid <= 0 {
 		return ""

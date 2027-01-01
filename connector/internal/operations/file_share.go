@@ -6,8 +6,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// shareFile runs `odea file share <source-thread> <n> --to-thread <thread>`:
-// the file is not downloaded, the destination message points to it.
 func (g *Operations) shareFile(args A, rest []string) (Output, error) {
 	what := "odea file share <source-thread> <n> --to-thread <thread>"
 	destination, ok := args.Int64("to_thread")

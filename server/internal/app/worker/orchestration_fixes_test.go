@@ -114,7 +114,6 @@ func TestCreditAlertEphemeralBacking(t *testing.T) {
 		t.Fatal("new reset window must be allowed")
 	}
 
-	// Nil ephemeral fallback for Service.
 	workerLocal := &Service{creditAlertsSent: make(map[creditAlertKey]time.Time)}
 	if !workerLocal.claimCreditAlertSlot(ctx, 99, 7, "google", "2026-12-07", now) {
 		t.Fatal("local fallback first claim must succeed")

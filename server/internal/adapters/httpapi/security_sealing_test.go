@@ -82,7 +82,6 @@ func TestStaticCSPHeaders(t *testing.T) {
 }
 
 func TestReadInterfaceCookie_RejectsLANCookieFromPublicIP(t *testing.T) {
-	// LAN client with non-__Host- odea_interface cookie MUST NOT be accepted.
 	lanReq := httptest.NewRequest(http.MethodGet, "/api/v3/ui/session", nil)
 	lanReq.RemoteAddr = "192.168.1.42:54321"
 	lanReq.AddCookie(&http.Cookie{Name: "odea_interface", Value: "lan-tok"})
@@ -90,7 +89,6 @@ func TestReadInterfaceCookie_RejectsLANCookieFromPublicIP(t *testing.T) {
 		t.Fatalf("LAN accepted non-__Host- odea_interface cookie: got %q, want empty", got)
 	}
 
-	// LAN client WITH __Host-odea_interface IS accepted.
 	lanHostReq := httptest.NewRequest(http.MethodGet, "/api/v3/ui/session", nil)
 	lanHostReq.RemoteAddr = "192.168.1.42:54321"
 	lanHostReq.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: "lan-host-tok"})
@@ -98,7 +96,6 @@ func TestReadInterfaceCookie_RejectsLANCookieFromPublicIP(t *testing.T) {
 		t.Fatalf("LAN __Host-odea_interface = %q, want lan-host-tok", got)
 	}
 
-	// Public client (direct or via loopback reverse proxy X-Forwarded-For) MUST NOT accept odea_interface.
 	pubReq := httptest.NewRequest(http.MethodGet, "/api/v3/ui/session", nil)
 	pubReq.RemoteAddr = "127.0.0.1:54321"
 	pubReq.Header.Set("X-Forwarded-For", "203.0.113.42")
@@ -107,7 +104,6 @@ func TestReadInterfaceCookie_RejectsLANCookieFromPublicIP(t *testing.T) {
 		t.Fatalf("public IP accepted non-__Host- odea_interface cookie: got %q, want empty", got)
 	}
 
-	// Public client WITH __Host-odea_interface IS accepted.
 	pubHostReq := httptest.NewRequest(http.MethodGet, "/api/v3/ui/session", nil)
 	pubHostReq.RemoteAddr = "127.0.0.1:54321"
 	pubHostReq.Header.Set("X-Forwarded-For", "203.0.113.42")
@@ -241,7 +237,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		return resp, decoded, string(rawBytes)
 	}
 
-	// Setup User A (platform admin) and User B (standard team member).
 	setupResp, _, setupRaw := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner-a",
 		"email":             "owner-a@example.test",
@@ -307,7 +302,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		}
 	}
 
-	// --- 1. P1-04: Protect GET /api/v3/enroll/{code} ---
 	t.Run("P1-04_GetEnrollmentRequiresTargetedAccount", func(t *testing.T) {
 		enrResp, enrBody, enrRaw := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
 			"machine": "secret-workstation",
@@ -318,42 +312,35 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		}
 		userCode, _ := enrBody["user_code"].(string)
 
-		// Anonymous caller MUST receive 401.
 		anonResp, _, anonRaw := doJSON(http.MethodGet, "/api/v3/enroll/"+userCode, nil, nil, nil)
 		if anonResp.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("anonymous GET /api/v3/enroll/%s status=%d, want 401: %s", userCode, anonResp.StatusCode, anonRaw)
 		}
 
-		// Another account MUST receive the unknown code answer.
 		nonAdminResp, _, nonAdminRaw := doJSON(http.MethodGet, "/api/v3/enroll/"+userCode, nil, map[string]string{"X-Odea-Interface": "1"}, []*http.Cookie{cookieB})
 		if nonAdminResp.StatusCode != http.StatusNotFound {
 			t.Fatalf("non-admin GET /api/v3/enroll/%s status=%d, want 404: %s", userCode, nonAdminResp.StatusCode, nonAdminRaw)
 		}
 
-		// The targeted account MUST receive 200.
 		adminResp, adminBody, adminRaw := doJSON(http.MethodGet, "/api/v3/enroll/"+userCode, nil, map[string]string{"X-Odea-Interface": "1"}, []*http.Cookie{cookieA})
 		if adminResp.StatusCode != http.StatusOK || adminBody["machine"] != "secret-workstation" {
 			t.Fatalf("admin GET /api/v3/enroll/%s status=%d body=%s", userCode, adminResp.StatusCode, adminRaw)
 		}
 	})
 
-	// --- 2. Only __Host-odea_interface is accepted across LAN and public origins ---
 	t.Run("P1-02_PublicIPRejectsLANCookie", func(t *testing.T) {
 		plainCookieB := &http.Cookie{Name: "odea_interface", Value: rawCookieB}
 
-		// Direct LAN request with non-__Host- odea_interface MUST be unauthenticated.
 		lanPlainResp, lanPlainBody, _ := doJSON(http.MethodGet, "/api/v3/ui/session", nil, map[string]string{"X-Odea-Interface": "1"}, []*http.Cookie{plainCookieB})
 		if lanPlainResp.StatusCode != http.StatusOK || lanPlainBody["authenticated"] != false {
 			t.Fatalf("LAN /ui/session accepted odea_interface cookie: status=%d body=%v", lanPlainResp.StatusCode, lanPlainBody)
 		}
 
-		// Direct LAN request with __Host-odea_interface works.
 		lanResp, lanBody, _ := doJSON(http.MethodGet, "/api/v3/ui/session", nil, map[string]string{"X-Odea-Interface": "1"}, []*http.Cookie{cookieB})
 		if lanResp.StatusCode != http.StatusOK || lanBody["authenticated"] != true {
 			t.Fatalf("LAN /ui/session with __Host-odea_interface failed: status=%d body=%v", lanResp.StatusCode, lanBody)
 		}
 
-		// Public IP (via X-Forwarded-For from loopback test server) with odea_interface MUST be unauthenticated.
 		pubResp, pubBody, _ := doJSON(http.MethodGet, "/api/v3/ui/session", nil, map[string]string{
 			"X-Odea-Interface": "1",
 			"X-Forwarded-For":  "203.0.113.99",
@@ -362,7 +349,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			t.Fatalf("public IP /ui/session accepted odea_interface cookie: status=%d body=%v", pubResp.StatusCode, pubBody)
 		}
 
-		// Public IP with odea_interface hitting protected /ui/for-you MUST get 401.
 		forYouPub, _, _ := doJSON(http.MethodGet, "/api/v3/ui/for-you", nil, map[string]string{
 			"X-Odea-Interface": "1",
 			"X-Forwarded-For":  "203.0.113.99",
@@ -371,7 +357,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			t.Fatalf("public IP /ui/for-you with odea_interface status=%d, want 401", forYouPub.StatusCode)
 		}
 
-		// Public IP with __Host-odea_interface IS accepted.
 		pubHostResp, pubHostBody, _ := doJSON(http.MethodGet, "/api/v3/ui/session", nil, map[string]string{
 			"X-Odea-Interface": "1",
 			"X-Forwarded-For":  "203.0.113.99",
@@ -381,7 +366,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		}
 	})
 
-	// Seed machines, agents, and sessions for User A and User B to test P0-03 & P0-05.
 	var machAID, machBID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO machines (name, kind, owner_user_id, is_operator, is_interface, created_at)
@@ -441,7 +425,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		t.Fatalf("insert sessB: %v", err)
 	}
 
-	// Active availabilities for agent A (av001) and agent B (bw001) on AlphaTeam.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO availabilities (agent_id, team_id, direction, granted_by, granted_at, liaison_session_id)
 		VALUES ($1, $2, 'both', $3, $4, $5), ($6, $2, 'both', $7, $4, $8)
@@ -449,7 +432,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		t.Fatalf("insert availabilities: %v", err)
 	}
 
-	// Shared team thread with a request message from agent A targeting agent A & agent B, a wakeup by agent A, and a document by agent A.
 	var sharedTID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, state, scope, team_id, team_visibility, created_by, created_at, last_activity_at)
@@ -483,7 +465,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		t.Fatalf("insert request statuses: %v", err)
 	}
 
-	// Document authored by agent A in the shared thread.
 	var docID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO documents (thread_id, title, content, created_by, created_at)
@@ -492,7 +473,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		t.Fatalf("insert document: %v", err)
 	}
 
-	// Wakeup set by agent A (session av001) on the shared thread.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO wakeups (thread_id, number, body, state, first_fire_at, ends_at, next_fire_at, set_at, set_by_agent, set_by_session)
 		VALUES ($1, 1, 'Check progress', 'active', $2, $3, $2, $4, $5, $6)
@@ -500,7 +480,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		t.Fatalf("insert wakeup: %v", err)
 	}
 
-	// Mark agent A's session av001 as actively working in ephemeral presence.
 	_ = ephem.UpsertPresence(ctx, ports.SessionPresence{
 		SessionID:     sessA1ID,
 		Presence:      "busy",
@@ -509,7 +488,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		LastSeenAt:    now,
 	}, 5*time.Minute)
 
-	// --- 3. P0-03: 6 cross-owner masking surfaces + external anti-injection marker ---
 	t.Run("P0-03_CrossOwnerMaskingAllSurfaces", func(t *testing.T) {
 		forbidden := []string{"alpha-vault-box", "alpha-vault-repo", "av001", "av000"}
 		uiHdrsB := map[string]string{"X-Odea-Interface": "1"}
@@ -518,7 +496,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			"X-Odea-Session": "bw001",
 		}
 
-		// (1) GET /api/v3/ui/for-you as User B
 		resp, body, raw := doJSON(http.MethodGet, "/api/v3/ui/for-you", nil, uiHdrsB, []*http.Cookie{cookieB})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /ui/for-you status=%d body=%s", resp.StatusCode, raw)
@@ -538,7 +515,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			}
 		}
 
-		// (2) GET /api/v3/ui/overview as User B (chain & handoff_codes must not leak av000)
 		ovResp, ovBody, ovRaw := doJSON(http.MethodGet, "/api/v3/ui/overview", nil, uiHdrsB, []*http.Cookie{cookieB})
 		if ovResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /ui/overview status=%d body=%s", ovResp.StatusCode, ovRaw)
@@ -562,7 +538,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			}
 		}
 
-		// (3a) GET /api/v3/threads/{id}/requests as Agent B
 		trResp, trBody, trRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/requests", sharedTID), nil, agentHdrsB, nil)
 		if trResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /threads/%d/requests status=%d body=%s", sharedTID, trResp.StatusCode, trRaw)
@@ -581,7 +556,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			t.Errorf("expected anti-injection external marker on /threads/{id}/requests item, got %v", tr0["external"])
 		}
 
-		// (3b) GET /api/v3/me/requests as Agent B
 		mrResp, mrBody, mrRaw := doJSON(http.MethodGet, "/api/v3/me/requests", nil, agentHdrsB, nil)
 		if mrResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /me/requests status=%d body=%s", mrResp.StatusCode, mrRaw)
@@ -600,7 +574,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			t.Errorf("expected anti-injection external marker on /me/requests item, got %v", mr0["external"])
 		}
 
-		// (3c) GET /api/v3/threads/{id}/messages as Agent B (request statuses recipient masking)
 		tmResp, _, tmRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", sharedTID), nil, agentHdrsB, nil)
 		if tmResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /threads/%d/messages status=%d body=%s", sharedTID, tmResp.StatusCode, tmRaw)
@@ -611,7 +584,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			}
 		}
 
-		// (4) GET /api/v3/ui/documents & GET /api/v3/ui/documents/{id} as User B
 		dlResp, dlBody, dlRaw := doJSON(http.MethodGet, "/api/v3/ui/documents", nil, uiHdrsB, []*http.Cookie{cookieB})
 		if dlResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /ui/documents status=%d body=%s", dlResp.StatusCode, dlRaw)
@@ -769,7 +741,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 				dkHidResp.StatusCode, dkHidRaw, dkNoneResp.StatusCode, dkNoneRaw)
 		}
 
-		// (5) GET /api/v3/threads/{id} wakeups[] as User B
 		thResp, thBody, thRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", sharedTID), nil, uiHdrsB, []*http.Cookie{cookieB})
 		if thResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /threads/%d status=%d body=%s", sharedTID, thResp.StatusCode, thRaw)
@@ -788,7 +759,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			t.Errorf("expected masked foreign wakeup author (set_by=agent of Owner A · Claude Code, set_by_session=nil), got set_by=%v set_by_session=%v", w0["set_by"], w0["set_by_session"])
 		}
 
-		// (6) GET /api/v3/activity working_threads as User B (viewer filtering)
 		actResp, actBody, actRaw := doJSON(http.MethodGet, "/api/v3/activity", nil, uiHdrsB, []*http.Cookie{cookieB})
 		if actResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /activity status=%d body=%s", actResp.StatusCode, actRaw)
@@ -803,7 +773,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		}
 	})
 
-	// --- 4. P0-05: Rule 12 in ContentRepo.IsUserThreadMember ---
 	t.Run("P0-05_ContentRepoRule12EnforcesTeamAndRole", func(t *testing.T) {
 		var partTID int64
 		if err := pool.QueryRow(ctx, `
@@ -813,7 +782,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		`, teamID, agentAID, now).Scan(&partTID); err != nil {
 			t.Fatalf("insert participants thread: %v", err)
 		}
-		// User B's agent B already has an active liaison availability on AlphaTeam; add it to the thread.
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, reads_from)
 			VALUES ($1, $2, $3, 'member', $4, 0)
@@ -821,13 +789,12 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			t.Fatalf("insert participant B: %v", err)
 		}
 
-		// While User B is a team member with role='member', ContentRepo.IsUserThreadMember is true.
 		ok, err := contentRepo.IsUserThreadMember(ctx, partTID, userBID)
 		if err != nil || !ok {
 			t.Fatalf("IsUserThreadMember before downgrade = (%v, %v), want (true, nil)", ok, err)
 		}
 
-		// Downgrade User B to org role='guest': MUST immediately lose content access even with active availability.
+		// A guest loses content access at once, even with an active availability.
 		if _, err := pool.Exec(ctx, `UPDATE memberships SET role = 'guest' WHERE organization_id = $1 AND user_id = $2`, orgID, userBID); err != nil {
 			t.Fatalf("downgrade user B to guest: %v", err)
 		}
@@ -836,7 +803,6 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			t.Fatalf("IsUserThreadMember as guest = (%v, %v), want (false, nil)", ok, err)
 		}
 
-		// Restore role='member' but remove User B from team_members: MUST still be false.
 		if _, err := pool.Exec(ctx, `UPDATE memberships SET role = 'member' WHERE organization_id = $1 AND user_id = $2`, orgID, userBID); err != nil {
 			t.Fatalf("restore user B role: %v", err)
 		}

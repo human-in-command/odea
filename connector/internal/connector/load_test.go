@@ -79,7 +79,7 @@ func TestLoadOutboxWithoutTheRoute(t *testing.T) {
 		}
 		now := time.Date(2026, 3, 1, 13, 0, 0, 0, time.UTC)
 		o.add(loadMinutes(1))
-		for i := range 121 { // two hours of minutes
+		for i := range 121 {
 			o.send(now.Add(time.Duration(i) * time.Minute))
 		}
 		if calls != 3 || lines != 1 || len(o.pending) != 1 {

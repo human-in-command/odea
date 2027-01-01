@@ -31,7 +31,7 @@ func (r readAccessThreads) GetThread(_ context.Context, id int64) (domain.Thread
 
 type readAccessParticipants struct {
 	messagingports.ParticipantReadRepository
-	parts map[int64]domain.ThreadParticipant // by thread, for agent 7 session 70
+	parts map[int64]domain.ThreadParticipant
 	err   error
 }
 
@@ -270,8 +270,6 @@ func TestPlatformAdminOutsideTeamGetsNotFoundLikeAnyNonMember(t *testing.T) {
 		}
 	}
 
-	// An administrator who belongs to team 5 reads its open team thread like any other member,
-	// and is still denied on a participants-only team thread without participation.
 	if err := svc.AuthorizeThreadRead(ctx, memberAdmin, 21); err != nil {
 		t.Fatalf("team member admin denied open team thread: %v", err)
 	}

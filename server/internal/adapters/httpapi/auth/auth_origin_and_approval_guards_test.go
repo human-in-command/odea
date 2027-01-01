@@ -202,7 +202,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		return resp, out
 	}
 
-	// Bootstrap platform admin user "adminuser" with email "admin@example.com".
 	setupResp, setupBody := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":         "adminuser",
 		"email":         "admin@example.com",
@@ -215,7 +214,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 	adminCookies := setupResp.Cookies()
 	adminUserID := int64(setupBody["user"].(map[string]any)["id"].(float64))
 
-	// Create a second non-admin user "memberuser" with a UI session cookie.
 	memberUser, err := authRepo.CreateUser(ctx, domain.User{
 		Login:         "memberuser",
 		DisplayName:   "Member User",
@@ -232,7 +230,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 	}
 	memberCookies := []*http.Cookie{{Name: "__Host-odea_interface", Value: memberLoginRes.CookieToken}}
 
-	// Helper to enroll a machine and return (token, machineID).
 	enrollMachine := func(name, account, kind string, replace bool) (string, int64) {
 		t.Helper()
 		eResp, eBody := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
@@ -265,7 +262,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		return tok, mID
 	}
 
-	// Helper to declare an open session on a machine and return sessionID.
 	openSession := func(t *testing.T, machineToken, agentName string) int64 {
 		t.Helper()
 		sResp, sBody := doJSON(http.MethodPost, "/api/v3/sessions", map[string]any{
@@ -280,7 +276,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		return int64(sBody["session_id"].(float64))
 	}
 
-	// --- 1A. Admin Enrollments Auth ---
 	t.Run("enrollments are listed to the targeted account only", func(t *testing.T) {
 		// Create a pending enrollment so the list is non-empty.
 		eResp, _ := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
@@ -292,7 +287,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("expected 201 creating pending enrollment, got %d", eResp.StatusCode)
 		}
 
-		// Anonymous caller -> 401.
 		anonResp, _ := doJSON(http.MethodGet, "/api/v3/admin/enrollments", nil, nil, nil)
 		if anonResp.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("anonymous GET /api/v3/admin/enrollments status=%d, want 401", anonResp.StatusCode)
@@ -314,7 +308,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 	})
 
-	// --- 1B. Enrollment Approval Owner, Kind, and Replace Guards ---
 	t.Run("enrollment approval guards owner kind and replace", func(t *testing.T) {
 		// Another account, administrator included, is answered as for an unknown code.
 		forResp, forBody := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
@@ -331,11 +324,9 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("foreign owner approve status=%d body=%v, want 404 %s", badOwnerResp.StatusCode, badOwnerBody, apiv3.CodeUnknownCode)
 		}
 
-		// Enroll "guard-box" as kind="machine" and open a session on it.
 		oldTok, _ := enrollMachine("guard-box", "adminuser", "machine", false)
 		sessID := openSession(t, oldTok, "guard-agent")
 
-		// Kind mismatch ("application" against existing "machine") -> 409 machine_mismatch.
 		kmResp, kmBody := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
 			"machine": "guard-box",
 			"account": "adminuser",
@@ -350,7 +341,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("kind mismatch approve status=%d body=%v, want 409 %s", kmAppResp.StatusCode, kmAppBody, apiv3.CodeMachineMismatch)
 		}
 
-		// Active machine without replace=true -> 409 machine_active.
 		repResp, repBody := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
 			"machine": "guard-box",
 			"account": "adminuser",
@@ -366,7 +356,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("approve without replace status=%d body=%v, want 409 %s", noRepResp.StatusCode, noRepBody, apiv3.CodeMachineActive)
 		}
 
-		// Approve with replace=true -> 200, exchange revokes old token and ends open session.
 		yesRepResp, yesRepBody := doJSON(http.MethodPost, "/api/v3/admin/enrollments/"+repCode+"/approve", map[string]any{"replace": true}, map[string]string{"X-Odea-Interface": "1"}, adminCookies)
 		if yesRepResp.StatusCode != http.StatusOK {
 			t.Fatalf("approve with replace status=%d body=%v", yesRepResp.StatusCode, yesRepBody)
@@ -386,7 +375,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 	})
 
-	// --- 2. Machine Lifecycle Security (revoke, withdraw, merge, self-revoke) ---
 	t.Run("machine revoke withdraw merge and self-revoke end sessions and enforce guards", func(t *testing.T) {
 		assertSessionEnded := func(label string, sessionID int64) {
 			t.Helper()
@@ -400,7 +388,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			}
 		}
 
-		// 2a. Admin revoke ends open sessions.
 		revTok, revMachID := enrollMachine("box-revoke", "adminuser", "machine", false)
 		revSessID := openSession(t, revTok, "agent-rev")
 		resp, body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/admin/machines/%d/revoke", revMachID), map[string]any{"reason": "security test"}, map[string]string{"X-Odea-Interface": "1"}, adminCookies)
@@ -412,7 +399,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 		assertSessionEnded("admin revoke", revSessID)
 
-		// 2b. Admin withdraw ends open sessions.
 		wdTok, wdMachID := enrollMachine("box-withdraw", "adminuser", "machine", false)
 		wdSessID := openSession(t, wdTok, "agent-wd")
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/admin/machines/%d/withdraw", wdMachID), map[string]any{"reason": "decommissioned"}, map[string]string{"X-Odea-Interface": "1"}, adminCookies)
@@ -424,7 +410,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 		assertSessionEnded("admin withdraw", wdSessID)
 
-		// 2c. Admin merge revokes source token and ends open sessions.
 		srcTok, srcMachID := enrollMachine("box-merge-src", "adminuser", "machine", false)
 		_, dstMachID := enrollMachine("box-merge-dst", "adminuser", "machine", false)
 		srcSessID := openSession(t, srcTok, "agent-merge")
@@ -436,13 +421,11 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("admin merge sessions_ended=%v, want 1", body["sessions_ended"])
 		}
 		assertSessionEnded("admin merge", srcSessID)
-		// Source token must no longer authenticate.
 		afterMergeResp, _ := doJSON(http.MethodGet, "/api/v3/machines", nil, map[string]string{"X-Odea-Token": srcTok}, nil)
 		if afterMergeResp.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("expected merged source token to return 401, got %d", afterMergeResp.StatusCode)
 		}
 
-		// 2d. Self-revoke forbids application tokens, allows machine tokens and ends sessions.
 		appTok, _ := enrollMachine("app-client", "adminuser", "application", false)
 		appRevResp, _ := doJSON(http.MethodPost, "/api/v3/connector/revoke", map[string]any{"reason": "self"}, map[string]string{"X-Odea-Token": appTok}, nil)
 		if appRevResp.StatusCode != http.StatusForbidden {
@@ -461,11 +444,9 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		assertSessionEnded("machine self-revoke", selfSessID)
 	})
 
-	// --- 3. Token Rotation Overlap Verification ---
 	t.Run("rotation overlap verifies active successor token", func(t *testing.T) {
 		rotTok, rotMachID := enrollMachine("box-rot", "adminuser", "machine", false)
 
-		// Simulate rotation:<successor_id> overlap window.
 		now := clk.Now().UTC()
 		var oldTokID int64
 		if err := pool.QueryRow(ctx, `SELECT id FROM machine_tokens WHERE machine_id = $1 AND revoked_at IS NULL`, rotMachID).Scan(&oldTokID); err != nil {
@@ -492,7 +473,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("link successor id: %v", err)
 		}
 
-		// Within 5-minute overlap with active successor -> 200.
 		clk.Current = now.Add(2 * time.Minute)
 		okResp, _ := doJSON(http.MethodGet, "/api/v3/machines", nil, map[string]string{"X-Odea-Token": rotTok}, nil)
 		if okResp.StatusCode != http.StatusOK {
@@ -527,7 +507,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 	})
 
-	// --- 5. Login Audit (new_ip) & Email Login ---
 	t.Run("email login and real new_ip login audit", func(t *testing.T) {
 		// The sign-in that created the account (setup above) is its first
 		// successful login: baseline address, never a "new address" alert (#1039).
@@ -539,7 +518,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("expected first successful login (account creation) to have new_ip=false")
 		}
 
-		// Login by email address (mixed case) succeeds.
 		emailResp, emailBody := doJSON(http.MethodPost, "/api/v3/ui/login", map[string]any{
 			"login": "ADMIN@EXAMPLE.COM",
 			"code":  "super-secret-code-1234",
@@ -551,7 +529,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("email login returned user=%v, want adminuser", emailBody["user"])
 		}
 
-		// Verify new_ip computation via AuthService.Login with distinct remote IPs.
 		if _, err := authSvc.Login(ctx, authapp.LoginInput{
 			Login:     "admin@example.com",
 			Code:      "super-secret-code-1234",
@@ -568,7 +545,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("expected first successful login from 10.10.0.1 to have new_ip=true")
 		}
 
-		// Second login from same IP -> new_ip=false.
 		if _, err := authSvc.Login(ctx, authapp.LoginInput{
 			Login:     "adminuser",
 			Code:      "super-secret-code-1234",
@@ -585,7 +561,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("expected repeat login from 10.10.0.1 to have new_ip=false")
 		}
 
-		// Failed login from a never-seen IP -> ok=false, new_ip=false.
 		if _, err := authSvc.Login(ctx, authapp.LoginInput{
 			Login:     "adminuser",
 			Code:      "wrong-code-1234",
@@ -602,7 +577,6 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("expected failed login from 10.10.0.2 to have new_ip=false")
 		}
 
-		// Successful login from that new IP -> new_ip=true.
 		if _, err := authSvc.Login(ctx, authapp.LoginInput{
 			Login:     "admin@example.com",
 			Code:      "super-secret-code-1234",

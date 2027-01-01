@@ -2,9 +2,6 @@
 
 package machine
 
-// Windows: no stop (ShutdownSupported false) — neither group nor SIGTERM; only
-// TerminateProcess, brutal and without the children. Stop refuses before
-// getting here.
 const shutdownSupported = false
 
 func signalTarget(pid int) int { return pid }

@@ -15,19 +15,14 @@ const (
 	BillingTierPaid  BillingTier = "paid"
 )
 
-// AllBillingTiers returns every canonical billing tier value, in preference order
-// for ordered automatic account choice: local endpoints first, then free, then paid.
 func AllBillingTiers() []BillingTier {
 	return []BillingTier{BillingTierLocal, BillingTierFree, BillingTierPaid}
 }
 
-// Valid reports whether t is in the closed list of BillingTier values.
 func (t BillingTier) Valid() bool {
 	return t == BillingTierLocal || t == BillingTierFree || t == BillingTierPaid
 }
 
-// ParseBillingTier normalizes raw (trimmed, lowercased) and reports whether it
-// names one of the canonical billing tiers; empty or unknown returns ("", false).
 func ParseBillingTier(raw string) (BillingTier, bool) {
 	t := BillingTier(strings.ToLower(strings.TrimSpace(raw)))
 	if !t.Valid() {
@@ -48,7 +43,6 @@ const (
 	QuotaForecastVerdictUnknown       QuotaForecastVerdict = "unknown"
 )
 
-// AllQuotaForecastVerdicts returns every quota forecast verdict.
 func AllQuotaForecastVerdicts() []QuotaForecastVerdict {
 	return []QuotaForecastVerdict{
 		QuotaForecastVerdictFull,
@@ -60,7 +54,6 @@ func AllQuotaForecastVerdicts() []QuotaForecastVerdict {
 	}
 }
 
-// Valid reports whether v is in the closed list of QuotaForecastVerdict values.
 func (v QuotaForecastVerdict) Valid() bool {
 	for _, item := range AllQuotaForecastVerdicts() {
 		if v == item {
@@ -80,7 +73,6 @@ const (
 	QuotaEstimateNoSessionMeasures QuotaEstimateState = "no_session_measures"
 )
 
-// AllQuotaEstimateStates returns every valid QuotaEstimateState value.
 func AllQuotaEstimateStates() []QuotaEstimateState {
 	return []QuotaEstimateState{
 		QuotaEstimateMeasured,
@@ -89,7 +81,6 @@ func AllQuotaEstimateStates() []QuotaEstimateState {
 	}
 }
 
-// Valid reports whether s is in the closed list of QuotaEstimateState values.
 func (s QuotaEstimateState) Valid() bool {
 	for _, item := range AllQuotaEstimateStates() {
 		if s == item {
@@ -110,7 +101,6 @@ const (
 	CognitiveLevelMax      CognitiveLevel = "max"
 )
 
-// AllCognitiveLevels returns every cognitive level.
 func AllCognitiveLevels() []CognitiveLevel {
 	return []CognitiveLevel{
 		CognitiveLevelBasic,
@@ -121,7 +111,6 @@ func AllCognitiveLevels() []CognitiveLevel {
 	}
 }
 
-// Valid reports whether l is in the closed list of CognitiveLevel values.
 func (l CognitiveLevel) Valid() bool {
 	for _, item := range AllCognitiveLevels() {
 		if l == item {
@@ -146,7 +135,6 @@ const (
 	UsageWindowCustom UsageWindowName = "custom"
 )
 
-// AllUsageWindowNames returns every usage window name.
 func AllUsageWindowNames() []UsageWindowName {
 	return []UsageWindowName{
 		UsageWindow15m,
@@ -161,7 +149,6 @@ func AllUsageWindowNames() []UsageWindowName {
 	}
 }
 
-// Valid reports whether w is in the closed list of UsageWindowName values.
 func (w UsageWindowName) Valid() bool {
 	for _, item := range AllUsageWindowNames() {
 		if w == item {
@@ -182,7 +169,6 @@ const (
 	UsageMetricOutput     UsageMetric = "output"
 )
 
-// AllUsageMetrics returns every usage metric.
 func AllUsageMetrics() []UsageMetric {
 	return []UsageMetric{
 		UsageMetricCalls,
@@ -193,7 +179,6 @@ func AllUsageMetrics() []UsageMetric {
 	}
 }
 
-// Valid reports whether m is in the closed list of UsageMetric values.
 func (m UsageMetric) Valid() bool {
 	for _, item := range AllUsageMetrics() {
 		if m == item {
@@ -203,7 +188,6 @@ func (m UsageMetric) Valid() bool {
 	return false
 }
 
-// ParseUsageMetric validates raw against the closed list of UsageMetric values.
 func ParseUsageMetric(raw string) (UsageMetric, error) {
 	m := UsageMetric(strings.ToLower(strings.TrimSpace(raw)))
 	if !m.Valid() {
@@ -226,7 +210,6 @@ const (
 	UsageGroupBySession     UsageGroupBy = "session"
 )
 
-// AllUsageGroupBys returns every usage comparison dimension.
 func AllUsageGroupBys() []UsageGroupBy {
 	return []UsageGroupBy{
 		UsageGroupByLevel,
@@ -240,7 +223,6 @@ func AllUsageGroupBys() []UsageGroupBy {
 	}
 }
 
-// Valid reports whether g is in the closed list of UsageGroupBy values.
 func (g UsageGroupBy) Valid() bool {
 	for _, item := range AllUsageGroupBys() {
 		if g == item {
@@ -250,7 +232,6 @@ func (g UsageGroupBy) Valid() bool {
 	return false
 }
 
-// ParseUsageGroupBy validates raw against the closed list of UsageGroupBy values.
 func ParseUsageGroupBy(raw string) (UsageGroupBy, error) {
 	g := UsageGroupBy(strings.ToLower(strings.TrimSpace(raw)))
 	if !g.Valid() {
@@ -269,7 +250,6 @@ const (
 	UsageBillingTierFilterLocal UsageBillingTierFilter = "local"
 )
 
-// AllUsageBillingTierFilters returns every accepted billing-tier filter value.
 func AllUsageBillingTierFilters() []UsageBillingTierFilter {
 	return []UsageBillingTierFilter{
 		UsageBillingTierFilterAll,
@@ -279,7 +259,6 @@ func AllUsageBillingTierFilters() []UsageBillingTierFilter {
 	}
 }
 
-// Valid reports whether f is in the closed list of UsageBillingTierFilter values.
 func (f UsageBillingTierFilter) Valid() bool {
 	for _, item := range AllUsageBillingTierFilters() {
 		if f == item {
@@ -289,7 +268,6 @@ func (f UsageBillingTierFilter) Valid() bool {
 	return false
 }
 
-// ParseUsageBillingTierFilter validates raw and maps `all` to nil or a BillingTier pointer.
 func ParseUsageBillingTierFilter(raw string) (*BillingTier, error) {
 	f := UsageBillingTierFilter(strings.ToLower(strings.TrimSpace(raw)))
 	if !f.Valid() {
@@ -313,7 +291,6 @@ const (
 	UsageHeadlineInsufficient UsageHeadlineCase = "insufficient"
 )
 
-// AllUsageHeadlineCases returns every headline verdict case.
 func AllUsageHeadlineCases() []UsageHeadlineCase {
 	return []UsageHeadlineCase{
 		UsageHeadlineExhausted,
@@ -323,7 +300,6 @@ func AllUsageHeadlineCases() []UsageHeadlineCase {
 	}
 }
 
-// Valid reports whether c is in the closed list of UsageHeadlineCase values.
 func (c UsageHeadlineCase) Valid() bool {
 	for _, item := range AllUsageHeadlineCases() {
 		if c == item {
@@ -342,7 +318,6 @@ const (
 	UsageHandoffCauseManual  UsageHandoffCause = "manual"
 )
 
-// AllUsageHandoffCauses returns every handoff cause.
 func AllUsageHandoffCauses() []UsageHandoffCause {
 	return []UsageHandoffCause{
 		UsageHandoffCauseContext,
@@ -351,7 +326,6 @@ func AllUsageHandoffCauses() []UsageHandoffCause {
 	}
 }
 
-// Valid reports whether c is in the closed list of UsageHandoffCause values.
 func (c UsageHandoffCause) Valid() bool {
 	for _, item := range AllUsageHandoffCauses() {
 		if c == item {
@@ -371,7 +345,6 @@ const (
 	UsageContextBucketGt300k   UsageContextBucket = "gt_300k"
 )
 
-// AllUsageContextBuckets returns every context-size cost bucket.
 func AllUsageContextBuckets() []UsageContextBucket {
 	return []UsageContextBucket{
 		UsageContextBucketLt100k,
@@ -381,7 +354,6 @@ func AllUsageContextBuckets() []UsageContextBucket {
 	}
 }
 
-// Valid reports whether b is in the closed list of UsageContextBucket values.
 func (b UsageContextBucket) Valid() bool {
 	for _, item := range AllUsageContextBuckets() {
 		if b == item {
@@ -403,7 +375,6 @@ const (
 	UsageMinuteEventWake          UsageMinuteEventKind = "wake"
 )
 
-// AllUsageMinuteEventKinds returns every minute-detail event kind.
 func AllUsageMinuteEventKinds() []UsageMinuteEventKind {
 	return []UsageMinuteEventKind{
 		UsageMinuteEventColdReload,
@@ -415,7 +386,6 @@ func AllUsageMinuteEventKinds() []UsageMinuteEventKind {
 	}
 }
 
-// Valid reports whether k is in the closed list of UsageMinuteEventKind values.
 func (k UsageMinuteEventKind) Valid() bool {
 	for _, item := range AllUsageMinuteEventKinds() {
 		if k == item {

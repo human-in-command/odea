@@ -100,7 +100,6 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 
 	ctx := context.Background()
 
-	// Setup operator user and enroll machine.
 	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
@@ -153,7 +152,6 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	_ = json.Unmarshal(tokBody, &tokOut)
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
-	// Declare installations on worker-host, and exclude codex via choices.
 	resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{"tool": "claude-code", "version": "2.1.0", "account_key": "anthropic:toolval-test"},
@@ -177,7 +175,6 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		t.Fatalf("put choices status %d: %s", resp.StatusCode, raw)
 	}
 
-	// (a) Verify tool alias normalization: "claude" -> "claude-code", "cursor" -> "cursor-agent", "gemini-cli" -> "gemini".
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":    "worker-host",
 		"tool":       "claude",
@@ -267,7 +264,6 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		}
 	}
 
-	// The excluded tool says which tool, which machine, and what unblocks it.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":    "worker-host",
 		"tool":       "codex",
@@ -300,7 +296,6 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		t.Fatalf("rejected launches created orphan threads: before=%d after=%d", threadsBefore, threadsAfter)
 	}
 
-	// (c) Async failure echo in origin thread + EventBus wakeup + idempotency.
 	sub, err := bus.Subscribe(ctx, fmt.Sprintf("thread_%d", launchClaude.ThreadID))
 	if err != nil {
 		t.Fatalf("subscribe thread channel: %v", err)
@@ -315,7 +310,6 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		t.Fatalf("report failed spawn result status %d: %s", resp.StatusCode, raw)
 	}
 
-	// Verify wakeup event was published on thread channel.
 	select {
 	case ev := <-sub.Events():
 		if !strings.Contains(string(ev.Payload), "launch_failed") {
@@ -325,7 +319,6 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		t.Fatal("timed out waiting for thread wakeup event on spawn failure")
 	}
 
-	// Verify visible system message was posted in the origin thread.
 	var (
 		msgCount   int
 		msgKind    string
@@ -354,7 +347,6 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		}
 	}
 
-	// Idempotency: reporting a second result for the same action must return 409 and NOT duplicate the system message.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchClaude.Action.ID), map[string]any{
 		"status": "failed",
 		"detail": "duplicate failure report",
@@ -369,7 +361,6 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		t.Fatalf("expected still 1 launch_failed message after duplicate report, got %d", msgCount)
 	}
 
-	// Verify status="unsupported" maps to "rejected" and also posts a launch_failed system message.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":   "worker-host",
 		"tool":      "gemini",

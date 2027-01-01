@@ -13,7 +13,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// pendingReport is an out-of-credit report not yet recorded.
 type pendingReport struct {
 	successLog
 	actor domain.Actor

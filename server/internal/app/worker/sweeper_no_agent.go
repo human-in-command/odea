@@ -7,10 +7,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// sweepThreadsWithoutAgent closes the open threads whose agents are all gone
-// (domain.ShouldCloseForNoAgent). Each close, in one transaction, re-reads the
-// thread's facts, ends its wake-ups, and writes one system line that names the
-// wake-ups it cancelled: none is dropped silently.
+// Each close re-reads the thread's facts in its transaction, ends its wake-ups and names them
+// in one system line: none is dropped silently (domain.ShouldCloseForNoAgent).
 func (s *Service) sweepThreadsWithoutAgent(ctx context.Context, now time.Time) (int, []pendingThreadEvent, error) {
 	candidates, err := s.stores.AgentlessThreads.ListThreadPresenceFacts(ctx, 0)
 	if err != nil {

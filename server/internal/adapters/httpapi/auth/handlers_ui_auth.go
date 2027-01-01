@@ -13,13 +13,10 @@ import (
 )
 
 const (
-	// SetupIPRateLimitMax is the per-IP setup request budget per window.
-	SetupIPRateLimitMax = 20
-	// SetupIPRateLimitWindow is the sliding window for setup IP rate limiting.
+	SetupIPRateLimitMax    = 20
 	SetupIPRateLimitWindow = time.Minute
 )
 
-// HandleOnboardingText serves the plain-text getting-started sheet on GET/HEAD /api/v3/onboarding.
 func HandleOnboardingText(w http.ResponseWriter, r *http.Request, publicURL string) {
 	base, err := httpx.ResolveOnboardingBaseURL(publicURL, r)
 	if err != nil {

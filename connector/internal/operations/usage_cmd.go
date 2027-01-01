@@ -12,8 +12,6 @@ import (
 
 const unknownMeasureLabel = "unknown"
 
-// usageCmd implements `odea usage`, consuming the same server endpoints and
-// shared/apiv3 contracts as the web Usage screen.
 func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 	now := time.Now().UTC()
 	if a.Bool("subscriptions") {
@@ -354,9 +352,8 @@ func appendSubscriptionsText(b *strings.Builder, sub *apiv3.UsageSubscriptionsSu
 	}
 }
 
-// appendQuotaEstimatesText prints each paid quota estimate. A share is never
-// shown without its margin and its measure count: when the server could not
-// compute a margin (too few measures), the line says "margin unknown".
+// A share is never shown without its margin and its measure count: when the margin is unknown,
+// the line says "margin unknown".
 func appendQuotaEstimatesText(b *strings.Builder, ests []apiv3.UsagePaidQuotaEstimate) {
 	if len(ests) == 0 {
 		return

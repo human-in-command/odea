@@ -14,10 +14,9 @@ func TestReconnectedToolsOnlyOnTheWayBack(t *testing.T) {
 		{Tool: "delta", State: contract.Connected},
 	}
 	before := map[string]string{
-		"alpha": contract.Disconnected, // back: refresh
-		"beta":  contract.Connected,    // nothing changed
-		"gamma": contract.Connected,    // cut, not back
-		// delta: first reading, not a way back
+		"alpha": contract.Disconnected,
+		"beta":  contract.Connected,
+		"gamma": contract.Connected,
 	}
 	got := reconnectedTools(before, view)
 	if len(got) != 1 || got[0] != "alpha" {

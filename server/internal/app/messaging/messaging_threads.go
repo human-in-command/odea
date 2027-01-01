@@ -1,7 +1,5 @@
 package messaging
 
-// Thread creation, listing and detail.
-
 import (
 	"context"
 	"errors"
@@ -80,7 +78,6 @@ func validateCreateThreadInput(in CreateThreadInput) (string, string, string, er
 	return subject, goal, access, nil
 }
 
-// createThreadCreated holds the result of the creation transaction.
 type createThreadCreated struct {
 	thread           domain.Thread
 	participants     []domain.ThreadParticipant
@@ -91,7 +88,6 @@ type createThreadCreated struct {
 	redirects        []domain.SessionRedirect
 }
 
-// createThreadInTx creates the thread and its initial participants in one transaction.
 func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in CreateThreadInput, subject, goal, access string, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, int64, *int64, []domain.SessionRedirect, error) {
 	var createdOut createThreadCreated
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -234,8 +230,6 @@ func (s *Service) resolveCreatedThreadScope(txCtx context.Context, actor domain.
 	return domain.ThreadScopePersonal, &uid, nil, nil
 }
 
-// resolveCreateThreadTargets resolves invited participants, enforcing scope
-// admission and deduplicating them.
 func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain.Actor, in CreateThreadInput, creator resolvedActorIdentity, scope string, ownerUserID, teamID *int64) ([]resolvedTarget, []domain.SessionRedirect, error) {
 	targets := make([]resolvedTarget, 0, len(in.Participants))
 	seenKey := map[string]struct{}{
@@ -271,9 +265,6 @@ func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain
 	return targets, collectSessionRedirects(targets), nil
 }
 
-// addCreateThreadParticipants adds the creator (as creator, unless it opens the
-// thread for others) and the invited targets (as members, with an invitation
-// breadcrumb each).
 func (s *Service) addCreateThreadParticipants(txCtx context.Context, thread domain.Thread, creator resolvedActorIdentity, targets []resolvedTarget, now time.Time, creatorEnters bool) error {
 	if creatorEnters {
 		if _, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
@@ -551,7 +542,6 @@ func (s *Service) buildThreadListItems(ctx context.Context, threads []domain.Thr
 	return items, nil
 }
 
-// GetThread returns one thread with its participants after verifying tenant access.
 func (s *Service) GetThread(ctx context.Context, actor domain.Actor, threadID int64) (domain.ThreadDetail, error) {
 	thread, _, err := s.loadAuthorizedThread(ctx, actor, threadID, false)
 	if err != nil {

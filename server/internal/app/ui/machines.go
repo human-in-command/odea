@@ -11,8 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// LookupInstallCodeMachine verifies an optional target machine for an
-// installation code and returns its ID when eligible.
 func (s *Service) LookupInstallCodeMachine(ctx context.Context, actor domain.Actor, machineName string) (*int64, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -89,7 +87,6 @@ func (s *Service) GetUIHandoffNote(ctx context.Context, actor domain.Actor, hand
 	return row, nil
 }
 
-// EnsureHumanAgent returns or creates the human agent row for actor.
 func (s *Service) EnsureHumanAgent(ctx context.Context, actor domain.Actor) (int64, string, error) {
 	return s.stores.SessionMeta.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin)
 }

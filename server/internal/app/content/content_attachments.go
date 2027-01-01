@@ -18,8 +18,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Attachment upload, metadata and object access.
-
 type UploadAttachmentInput struct {
 	Name        string
 	ContentType string
@@ -96,7 +94,6 @@ func (s *Service) storeUpload(ctx context.Context, actor domain.Actor, threadID 
 	}, nil
 }
 
-// uploadPayload is an upload once its first bytes are known.
 type uploadPayload struct {
 	header   []byte
 	body     io.Reader
@@ -104,8 +101,6 @@ type uploadPayload struct {
 	streamed bool
 }
 
-// readUploadPayload reads the head of the content and refuses an empty or
-// declared too large upload.
 func readUploadPayload(in UploadAttachmentInput) (uploadPayload, error) {
 	payload := uploadPayload{header: in.Data, declared: int64(len(in.Data)), body: bytes.NewReader(in.Data)}
 	if in.Body != nil {
@@ -210,8 +205,7 @@ func (s *Service) storeAttachmentObject(ctx context.Context, threadID int64, obj
 	return meta, nil
 }
 
-// recordAttachment writes the metadata, and the message that carries the file
-// unless it is skipped, in one transaction.
+// The metadata and the message that carries the file share one transaction.
 func (s *Service) recordAttachment(ctx context.Context, thread domain.ThreadSummary, draft domain.Attachment, skipCarrier bool) (domain.Attachment, error) {
 	storedName, keyID, err := domain.EncryptAttachmentName(s.contentEncryption, s.secretKeys, thread.ID, draft.Name)
 	if err != nil {
@@ -268,8 +262,6 @@ func (s *Service) ListAttachments(ctx context.Context, actor domain.Actor, threa
 	return list, nil
 }
 
-// GetAttachmentMetadata verifies thread readability and returns attachment
-// metadata without opening the underlying object stream.
 func (s *Service) GetAttachmentMetadata(ctx context.Context, actor domain.Actor, threadID, attID int64) (domain.Attachment, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return domain.Attachment{}, err

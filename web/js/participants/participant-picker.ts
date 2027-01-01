@@ -349,7 +349,7 @@ export function openNewThread(extra: NewThreadPrefill = {}) {
       ? `/api/v3/ui/launch?keep_repo=${encodeURIComponent(extra.initialRepo)}` : '/api/v3/ui/launch')) as Promise<OffersData>).catch(() => null),
     afterCreation: (view, refused) => {
       if (refused.length) {
-        resumeAdd(view.id, refused, refused.every((r) => r.approval)
+        resumeAdd(view.id, refused, refused.every((r) => r.approval || r.chainRunning)
           ? (refused.length > 1 ? tp('cp.created_wait_many', { n: refused.length }) : tp('cp.created_wait_one'))
           : (refused.length > 1
             ? tp('cp.created_refused_many', { n: refused.length }) : tp('cp.created_refused_one')),

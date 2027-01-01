@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// forbiddenReader: fails the test if it is read — standard input outside a
-// terminal is never read for ticking.
 type forbiddenReader struct{ t *testing.T }
 
 func (l forbiddenReader) Read([]byte) (int, error) {
@@ -56,9 +54,6 @@ func TestKeyboardRefusesReaderWithoutReading(t *testing.T) {
 	}
 }
 
-// Git Bash on Windows: standard input is a pipe, but a console exists. The
-// keyboard only looks at standard input: pipe = refusal, without ever
-// looking for a console.
 func TestPipedKeyboardRefusedEvenWithConsole(t *testing.T) {
 	r, w, err := os.Pipe()
 	if err != nil {

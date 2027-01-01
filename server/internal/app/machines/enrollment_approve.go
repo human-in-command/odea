@@ -16,8 +16,6 @@ type ApproveEnrollmentOptions struct {
 	Replace bool
 }
 
-// ApproveEnrollmentWithOptions validates ownership, machine kind, and active-token
-// replacement rules before approving a pending enrollment.
 func (s *EnrollmentService) ApproveEnrollmentWithOptions(ctx context.Context, actor domain.Actor, rawCode string, opts ApproveEnrollmentOptions) (domain.Enrollment, error) {
 	if refusal := domain.EnrollmentDeciderRefusal(actor); refusal != nil {
 		return domain.Enrollment{}, refusal
@@ -72,8 +70,6 @@ func (s *EnrollmentService) approvableEnrollment(ctx context.Context, actor doma
 	return enr, target, nil
 }
 
-// checkApprovalTarget guards an already known machine: its kind, whether it may
-// come back, and whether it holds a token the approval does not replace.
 func (s *EnrollmentService) checkApprovalTarget(ctx context.Context, ownerID int64, name, kind string, replace bool, now time.Time) error {
 	existing, err := s.stores.Machines.GetMachineByOwnerAndName(ctx, ownerID, name)
 	if errors.Is(err, domain.ErrNotFound) {

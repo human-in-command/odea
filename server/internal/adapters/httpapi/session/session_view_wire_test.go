@@ -12,8 +12,7 @@ import (
 	"odea/server/internal/testhttp"
 )
 
-// The tests in this file prove that the typed session view helpers and
-// responses write the exact same JSON bytes as the maps they replaced.
+// The typed helpers and responses must write the same JSON bytes as the maps they replaced.
 // Free JSON by nature: contenthttp.GuestAccessResponse.ExpiresOn (forwarded from the
 // gateway event payload's expire_le / deadline field).
 

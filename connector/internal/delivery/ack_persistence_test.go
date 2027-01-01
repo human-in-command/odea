@@ -161,7 +161,6 @@ func TestPersistedPendingAckAckOnInputSurvivesRestart(t *testing.T) {
 		t.Fatalf("resumed session missing pending ack: %+v", s2)
 	}
 
-	// First turn after restart: /acks still failing, /wait replays msg 10 -> must NOT re-deliver.
 	l2.OneTurn()
 	if len(tool2.created[0].depositedList) != 0 {
 		t.Fatalf("duplicate delivery after restart while ack deferred: %d", len(tool2.created[0].depositedList))

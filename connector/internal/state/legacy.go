@@ -1,8 +1,7 @@
 package state
 
-// The files of ~/.odea/ used to be written with French keys. They are now
-// written in English; every reader goes through Unmarshal, which still reads
-// the former keys (an English key present in the same object wins).
+// Files of ~/.odea/ written by older versions use French keys: Unmarshal still reads them.
+// An English key present in the same object wins over the French one.
 
 import (
 	"bytes"
@@ -26,7 +25,7 @@ var legacyKeys = map[string]string{
 	"tour_persiste": "persisted_turn", "tours": "turns", "unite": "unit", "vue": "view",
 }
 
-// userMaps: keys whose value is a map of the user's own names, never renamed.
+// Keys whose value is a map of the user's own names: never renamed.
 var userMaps = map[string]bool{"env": true}
 
 func Unmarshal(data []byte, v any) error {

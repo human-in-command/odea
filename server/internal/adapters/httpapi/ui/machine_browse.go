@@ -17,7 +17,6 @@ import (
 
 const (
 	browseDefaultWait = 8 * time.Second
-	browseMaxWaitMS   = 15000
 	browsePollEvery   = 50 * time.Millisecond
 )
 
@@ -28,7 +27,6 @@ type machineBrowseRequest struct {
 	Tool    string   `json:"tool" api:"required,max=40,min=1"`
 	Path    *string  `json:"path" api:"max=1024"`
 	Reread  bool     `json:"reread" api:"default=false"`
-	WaitMS  int      `json:"wait_ms" api:"hidden"`
 }
 
 // MachineBrowseResponse is a folder listing. The listing fields (path, parent,
@@ -92,7 +90,7 @@ func (h *Handler) HandleUIMachinesBrowse(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	state, resultRaw, cancelled, err := h.awaitBrowseAction(r.Context(), w, actionID, browseWait(body.WaitMS))
+	state, resultRaw, cancelled, err := h.awaitBrowseAction(r.Context(), w, actionID, browseDefaultWait)
 	if cancelled {
 		return
 	}
@@ -193,13 +191,6 @@ func (h *Handler) wakeBrowseConnector(ctx context.Context, actionID, machineID i
 	}
 	_ = h.deps.EventBus.Publish(ctx, fmt.Sprintf("actions_machine_%d", machineID), ev)
 	_ = h.deps.EventBus.Publish(ctx, fmt.Sprintf("connector_machine_%d", machineID), ev)
-}
-
-func browseWait(waitMS int) time.Duration {
-	if waitMS > 0 && waitMS <= browseMaxWaitMS {
-		return time.Duration(waitMS) * time.Millisecond
-	}
-	return browseDefaultWait
 }
 
 // Marked as waiting, so the host's answer time is not reported as slowness.

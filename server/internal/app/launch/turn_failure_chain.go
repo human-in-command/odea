@@ -13,12 +13,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// spawnChainRetry creates the next launch of a retry chain (#1007): the first
-// turn of an Odea-chosen launch failed with a retryable kind, so the same work —
-// thread, role, brief, level, project — is planned again through the normal launch
-// path (planLaunch), with the subscriptions already tried excluded. It runs inside
-// the caller's transaction and returns nil when no candidate passes the guards (the
-// failure is then said as usual).
+// spawnChainRetry (#1007) replans through planLaunch, minus the tried subscriptions, an
+// Odea-chosen launch whose first turn failed with a retryable kind. It runs in the
+// caller's transaction; nil when no candidate passes: the failure is said as usual.
 func (s *Service) spawnChainRetry(
 	txCtx context.Context,
 	actor domain.Actor,
@@ -210,7 +207,6 @@ func deref(p *int64) int64 {
 	return *p
 }
 
-// providerOfAction reads the provider the failed action ran on.
 func providerOfAction(act domain.Action) string {
 	params, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](act.Parameters)
 	return strings.TrimSpace(params.Provider)

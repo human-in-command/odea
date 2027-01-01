@@ -102,7 +102,6 @@ func TestPutConnectorSessionMetricsBindsUnboundAccounts(t *testing.T) {
 		byID[rec.SessionID] = rec
 	}
 
-	// Session 1: unbound -> resolved installation 20 and account 202.
 	if byID[1].InstallationID == nil || *byID[1].InstallationID != instID || byID[1].ToolAccountID == nil || *byID[1].ToolAccountID != 202 {
 		t.Fatalf("session 1 binding = (%v, %v), want (20, 202)", byID[1].InstallationID, byID[1].ToolAccountID)
 	}
@@ -114,7 +113,6 @@ func TestPutConnectorSessionMetricsBindsUnboundAccounts(t *testing.T) {
 	if byID[3].InstallationID == nil || *byID[3].InstallationID != instID || byID[3].ToolAccountID != nil {
 		t.Fatalf("session 3 binding = (%v, %v), want (20, nil)", byID[3].InstallationID, byID[3].ToolAccountID)
 	}
-	// Session 4: "auto" -> leaves both nil.
 	if byID[4].InstallationID != nil || byID[4].ToolAccountID != nil {
 		t.Fatalf("session 4 binding = (%v, %v), want (nil, nil)", byID[4].InstallationID, byID[4].ToolAccountID)
 	}

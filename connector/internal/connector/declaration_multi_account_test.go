@@ -74,8 +74,6 @@ func TestToolSupportsParallelAccountsContract(t *testing.T) {
 	}
 }
 
-// The declaration sends the fact for every tool, false when the tool does not
-// declare it, and pi and dsh keep the answer the server gave them before.
 func TestParallelAccountsDeclaredOnTheWire(t *testing.T) {
 	m := machine.LocalePath()
 	cases := []struct {

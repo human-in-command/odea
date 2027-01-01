@@ -144,7 +144,6 @@ func TestLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 	}
 	base.quotas = nil
 
-	// Handoff of a session running on a subscription the project refuses.
 	_, err = svc.RequestHandoff(ctx, op, 501, RequestHandoffInput{Tool: "claude-code", Reason: "relay"})
 	assertRefusal(t, err, 409, domain.CodeClientZDRRequired)
 	handoff, err := svc.RequestHandoff(ctx, op, 501, RequestHandoffInput{Tool: "cursor-agent", Reason: "relay"})
@@ -165,7 +164,6 @@ func TestLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 		t.Fatalf("refusal %q does not say why", err.Error())
 	}
 
-	// The same project without its mark: nothing is refused any more.
 	repo.projects[0].ClientZDR = false
 	if _, err := launch(launchapp.LaunchSessionInput{Repo: "client-folder", Tool: "claude-code"}); err != nil {
 		t.Fatalf("unmarked project: %v", err)
@@ -237,8 +235,6 @@ func TestMultiAccountLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 		return svc.launches.LaunchSession(ctx, op, in)
 	}
 
-	// ClientZDR: secondary non-ZDR account model and tool-own-pick are refused;
-	// automatic and named-tool selection pick the ZDR primary account model.
 	for _, in := range []launchapp.LaunchSessionInput{
 		{Repo: "client-folder", Tool: "opencode", Model: domain.OpenRouterFreeRouter},
 		{Repo: "client-folder", Tool: "opencode", Model: "auto"},
@@ -256,8 +252,6 @@ func TestMultiAccountLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 		}
 	}
 
-	// NoSupervised: secondary supervised account model is refused; automatic and
-	// named-tool selection never pick OpenRouterFreeRouter despite its lower utilization.
 	for _, in := range []launchapp.LaunchSessionInput{
 		{Repo: "home-site", Tool: "opencode", Model: domain.OpenRouterFreeRouter},
 	} {
@@ -274,8 +268,6 @@ func TestMultiAccountLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 		}
 	}
 
-	// Handoffs: explicit secondary account model is refused; automatic/named-tool
-	// handoff resolves to the compliant primary account model.
 	_, err := svc.RequestHandoff(ctx, op, 501, RequestHandoffInput{Tool: "opencode", Model: domain.OpenRouterFreeRouter, Reason: "relay"})
 	assertRefusal(t, err, 409, domain.CodeClientZDRRequired)
 	handoff, err := svc.RequestHandoff(ctx, op, 501, RequestHandoffInput{Tool: "opencode", Reason: "relay"})

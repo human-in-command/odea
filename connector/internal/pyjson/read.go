@@ -1,4 +1,3 @@
-// Reading raw JSON: ordered objects, numbers as json.Number.
 package pyjson
 
 import (
@@ -8,11 +7,8 @@ import (
 	"io"
 )
 
-// ErrUnreadable: not JSON (json.loads would raise ValueError).
 var ErrUnreadable = errors.New("unreadable JSON")
 
-// Load: `json.loads`, ordered objects, numbers as json.Number. A single
-// value, with at most whitespace around it.
 func Load(b []byte) (any, error) {
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.UseNumber()

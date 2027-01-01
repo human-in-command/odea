@@ -7,9 +7,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// evaluateLongReminder returns the too_long conduct reminder and whether the
-// thread has at least one human participant. Agent-only threads never emit
-// too_long reminders.
+// Agent-only threads never emit too_long reminders.
 func (s *Service) evaluateLongReminder(
 	ctx context.Context,
 	threadID int64,

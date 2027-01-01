@@ -14,7 +14,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// briefStores serves the reads of a brief; failing names the one that fails.
 type briefStores struct{ failing string }
 
 func (s briefStores) err(read string) error {
@@ -198,7 +197,6 @@ func TestHandoffLaunchedSessionStatesFromPresence(t *testing.T) {
 		}
 	}
 
-	// PresenceStore error must not fail the handoff and must preserve base states.
 	logs.Reset()
 	fallback := HandoffSources{
 		Inventory: inv,

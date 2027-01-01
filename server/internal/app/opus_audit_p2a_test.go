@@ -67,7 +67,6 @@ func TestHandoffForwardCursorsAndSpawnBriefDeliveryPostgres(t *testing.T) {
 		t.Fatalf("insert bc1: %v", err)
 	}
 
-	// Predecessor session A participated in thread 1 with reads_from=msg1ID and receipt up to msg2ID.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, reads_from)
 		VALUES ($1, $2, $3, 'creator', $4, $5)
@@ -136,8 +135,8 @@ func TestHandoffForwardCursorsAndSpawnBriefDeliveryPostgres(t *testing.T) {
 		t.Fatalf("unexpected handoff attachment result: done=%v transferred=%+v", done, transferred)
 	}
 
-	// Verify reads_from matches predecessor's reads_from (reading floor), while
-	// thread_receipts and inbox cursors prevent historical push replay.
+	// The successor inherits reads_from (reading floor); thread_receipts and inbox
+	// cursors prevent historical push replay.
 	var succReadsFrom int64
 	if err := pool.QueryRow(ctx, `
 		SELECT reads_from FROM thread_participants WHERE thread_id = $1 AND session_id = $2
@@ -166,7 +165,6 @@ func TestHandoffForwardCursorsAndSpawnBriefDeliveryPostgres(t *testing.T) {
 		t.Fatalf("successor cursors = (%d, %d), want >= (%d, %d)", succMsgCur, succBCCur, msg2ID, bc1ID)
 	}
 
-	// Historical messages msg1ID and msg2ID must NOT be replayed to successor.
 	items, err := orchRepo.FetchUndeliveredItems(ctx, domain.DeliverySessionState{
 		SessionID: succSess.ID,
 		AgentID:   agentAID,
@@ -347,7 +345,6 @@ func TestSpawnActionLookupAndPendingHandoffEndsPostgres(t *testing.T) {
 		t.Fatalf("insert cross-wired spawn action: %v", err)
 	}
 
-	// Predecessor must NOT match an action whose result.session_id names a different session.
 	if act, err := workerRepo.FindSpawnActionForSession(ctx, sessPredID, machineID, "sk-a-"+suffix); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("WorkerRepo.FindSpawnActionForSession(pred) = (%d, %v), want ErrNotFound", act.ID, err)
 	}
@@ -355,7 +352,6 @@ func TestSpawnActionLookupAndPendingHandoffEndsPostgres(t *testing.T) {
 		t.Fatalf("OrchestrationRepo.FindSpawnActionForSession(pred) = (%d, %v), want ErrNotFound", act.ID, err)
 	}
 
-	// Successor MUST match the action via result.session_id.
 	foundSucc, err := workerRepo.FindSpawnActionForSession(ctx, sessSuccID, machineID, "sk-b-"+suffix)
 	if err != nil || foundSucc.ID != crossActionID {
 		t.Fatalf("WorkerRepo.FindSpawnActionForSession(succ) = (%d, %v), want %d", foundSucc.ID, err, crossActionID)
@@ -498,7 +494,6 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	highCtx := 250000
 	maxCtx := 300000
 
-	// 1. Non-Odea-launched session must NOT trigger auto-handoff.
 	acksManual, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessManualID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
@@ -509,7 +504,6 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 		t.Fatalf("expected non-Odea-launched session not to trigger auto-handoff, got %+v", acksManual)
 	}
 
-	// 2. First Odea-launched session triggers auto-handoff.
 	acks1, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessLaunched1ID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
@@ -520,7 +514,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 		t.Fatalf("expected first Odea-launched session to trigger auto-handoff, got %+v", acks1)
 	}
 
-	// 3. Global 1-minute rate limit blocks second Odea-launched session 10s later.
+	// A global 1-minute rate limit applies across sessions.
 	clk.Advance(10 * time.Second)
 	acks2Blocked, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessLaunched2ID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
@@ -543,7 +537,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 		t.Fatalf("expected second session to trigger after 1 min global interval, got %+v", acks2Allowed)
 	}
 
-	// 4. Abandoning 2 handoffs on sessLaunched1ID leaves the guard counting them.
+	// Abandoned handoffs still count in the guard.
 	var firstHandoffID int64
 	if err := pool.QueryRow(ctx, `
 		SELECT id FROM handoffs WHERE session_id = $1 AND state IN ('handoff_note', 'launch') ORDER BY id DESC LIMIT 1

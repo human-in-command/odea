@@ -8,7 +8,6 @@ import (
 	"syscall"
 )
 
-// folderIdentity: "dev:ino" of the folder, "" when unreadable.
 func folderIdentity(path string) string {
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {

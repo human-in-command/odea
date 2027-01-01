@@ -219,7 +219,6 @@ func (s reviewVersionStub) LockDeckVersion(context.Context, int64) (contentports
 	return contentports.DeckVersion{State: s.state, Round: s.round}, nil
 }
 
-// An answer to version 1, arriving once version 2 is out, leaves version 2 new.
 func TestAnswerToAReplacedVersionLeavesTheNextOneAlone(t *testing.T) {
 	t.Parallel()
 	ev := domain.DocumentEvent{Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, ThreadID: 10, Title: "Plan"}

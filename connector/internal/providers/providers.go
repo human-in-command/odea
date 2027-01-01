@@ -1,12 +1,6 @@
-// Package providers carries the provider adapters (formerly
-// `agora_fournisseurs.py`, ported as is): Anthropic, Z.ai.
-//
-// An account is GLOBAL: it is identified by a STABLE identifier of the
-// provider (`Identifier`), never by a token or a fingerprint of a token.
-// The login credentials are read at EACH quota reading, in memory, and do
-// not leave the method that calls the provider: never logged, returned or
-// sent to Odea. An error is said in few words (never the body of a
-// response).
+// An account is identified by the provider's stable identifier, never by a token or a fingerprint of one.
+// Login credentials are read at each quota reading, in memory, and never logged, returned or sent to Odea.
+// Errors are said in few words, never with the body of a response.
 package providers
 
 import (
@@ -26,13 +20,11 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Constants taken from the Python.
 const (
 	HTTPTimeout    = 15 * time.Second
 	Agent          = "odea-connector/1"
 	AnthropicUsage = "https://api.anthropic.com/api/oauth/usage"
-	// ZaiQuota: the limits of the GLM Coding Plan (5 h window, week), GET
-	// with the plan's API key (read here, glm-agents is retired).
+	// Z.ai's quota endpoint for the GLM Coding Plan. The glm-agents CLI is retired, so the key is read here.
 	ZaiQuota = "https://api.z.ai/api/monitor/usage/quota/limit"
 )
 
@@ -42,11 +34,7 @@ var (
 	reIDCompt = regexp.MustCompile(`^[A-Za-z0-9._-]{1,80}$`)
 )
 
-// All: the registered providers, in the order of the Python; `conf`: the
-// machine configuration (accounts / comptes section). `zcodeCredentials`:
-// contract.CredentialsPath of the ZCode tool, resolved by the caller (this
-// avoids importing the ZCode adapter, and its whole SQLite dependency, for
-// this single constant); "" if the tool is not registered.
+// All lists the registered providers. zcodeCredentials comes from the caller: importing the ZCode adapter would pull in its SQLite dependency for one constant; empty if the tool is not registered.
 func All(conf *config.MachineConfig, zcodeCredentials string) []contract.Provider {
 	return []contract.Provider{
 		newAnthropic(conf.AccountSection("anthropic")),
@@ -64,8 +52,6 @@ func All(conf *config.MachineConfig, zcodeCredentials string) []contract.Provide
 	}
 }
 
-// ZaiAccountID follows `id_compte_zai`: the key NAMES of ZCode's credentials
-// → the id of the Z.ai account, if there is exactly one.
 func ZaiAccountID(names []string) string {
 	ids := map[string]bool{}
 	for _, k := range names {
@@ -90,11 +76,8 @@ func ZaiAccountID(names []string) string {
 	return ""
 }
 
-// ZaiOAuthAccountID follows the OAuth complement: the entry names of an OAuth
-// vault → the providerId carried by the account identity
-// (`account-provider:<pid>:identity`, written at ZCode 0.17.0 sign-in) —
-// "zai-individual-coding-plan" if there is exactly one. The `account:`
-// prefix of the pid, if any, is dropped (the identifier carries no `:`).
+// The providerId comes from the `account-provider:<pid>:identity` entry that ZCode 0.17.0 writes at sign-in.
+// The `account:` prefix of the pid is dropped, since the identifier carries no `:`.
 func ZaiOAuthAccountID(names []string) string {
 	const prefix, suffix = "account-provider:", ":identity"
 	ids := map[string]bool{}
@@ -119,12 +102,8 @@ func ZaiOAuthAccountID(names []string) string {
 	return ""
 }
 
-// getJSON follows `_get_json`, through api.Request (a single point of HTTP
-// execution for the machine). Measured deviation: the Python distinction
-// ValueError / URLError / TimeoutError / OSError loses its last case
-// (OSError, a body read that fails after a 200 response was received — never
-// seen, not tested): api.Request classifies it like a network failure
-// (URLError/TimeoutError), with a reason still free of secrets.
+// Measured deviation from the Python: an OSError while reading a 200 body (never seen) is classified like a network failure by api.Request.
+// The reason stays free of secrets.
 func getJSON(address string, headers map[string]string) ([]byte, error) {
 	status, raw, respHeaders, err := api.RequestHeaders("GET", address, nil, headers, HTTPTimeout, nil)
 	if err != nil {
@@ -240,11 +219,8 @@ func parseAnthropicLimitScope(rawScope json.RawMessage) (string, bool) {
 	return "", false
 }
 
-// AnthropicWindows parses account-wide and model-scoped limits from
-// `/api/oauth/usage`. Prefers the structured `limits` array (which exposes
-// model-scoped limits such as Fable) and falls back to the legacy top-level
-// keys (`seven_day`, `seven_day_opus`, `seven_day_sonnet`) when `limits` is
-// absent.
+// The structured `limits` array comes first: it alone exposes model-scoped limits such as Fable.
+// The legacy top-level keys (seven_day, seven_day_opus, seven_day_sonnet) are read only when `limits` is absent.
 func AnthropicWindows(raw []byte) []contract.Window {
 	var resp anthropicUsageResponse
 	if len(raw) == 0 || json.Unmarshal(raw, &resp) != nil {
@@ -306,10 +282,8 @@ func AnthropicWindows(raw []byte) []contract.Window {
 	return out
 }
 
-// ZaiWindows follows `fenetres_zai`: (windows, reliability lowered to
-// "assumed" if the source is not the API). `glm-agents quota` no longer
-// returns a local estimate: silent API, no window, and Odea keeps the last
-// real measurement with its time.
+// The glm-agents CLI no longer returns a local estimate: when its API is silent there is no window, and Odea keeps the last real measurement with its time.
+// Reliability drops to assumed when the source is not the API.
 func ZaiWindows(snap *ZaiQuotaSnapshot) ([]contract.Window, string) {
 	if snap == nil {
 		return nil, ""
@@ -328,8 +302,6 @@ func ZaiWindows(snap *ZaiQuotaSnapshot) ([]contract.Window, string) {
 	return out, reliability
 }
 
-// ZaiNoWindowReason: why `glm-agents quota` returned no window — its
-// first error (already free of secrets), otherwise the generic reason.
 func ZaiNoWindowReason(snap *ZaiQuotaSnapshot) string {
 	if snap != nil {
 		for _, t := range snap.Errors {
@@ -341,24 +313,15 @@ func ZaiNoWindowReason(snap *ZaiQuotaSnapshot) string {
 	return "Z.ai: no readable window"
 }
 
-// -- Anthropic ------------------------------------------------------------
-
-// Anthropic: the Claude subscription and the Anthropic API keys.
 type Anthropic struct {
-	conf     *config.AccountConfig
-	home     string
-	keyCache apiKeyCache
-	// SessionQuotas: optional status-line rate_limits source from the Claude
-	// adapter, used when DisableStoredLoginQuota is true.
-	SessionQuotas func() *contract.Quotas
-	// DisableStoredLoginQuota turns off reading ~/.claude/.credentials.json
-	// and calling Anthropic's usage API; quotas come from SessionQuotas only.
+	conf                    *config.AccountConfig
+	home                    string
+	keyCache                apiKeyCache
+	SessionQuotas           func() *contract.Quotas
 	DisableStoredLoginQuota bool
 	login                   contract.LoginReader
-	// fetchJSON: optional HTTP JSON fetcher (tests; nil defaults to getJSON).
-	fetchJSON func(url string, headers map[string]string) ([]byte, error)
-	// backoff: the wait after a 429 from the usage API; no call while it runs,
-	// back to the normal pace at the first success.
+	fetchJSON               func(url string, headers map[string]string) ([]byte, error)
+	// The usage API answers 429: no call is made while the backoff runs; the normal pace returns at the first success.
 	backoff Backoff
 }
 
@@ -403,10 +366,7 @@ func (a *Anthropic) MachineAccounts() ([]contract.LocalAccount, error) {
 	return append(out, a.apiMachineAccounts()...), nil
 }
 
-// subscriptionAccount: the subscription's account if Claude Code's credentials
-// file exists (its presence only), or if the configuration names it. When
-// DisableStoredLoginQuota is true, an identifiable ~/.claude.json account or a
-// recent status-line snapshot also surfaces the account.
+// Claude Code's credentials file is checked for presence only: its content is never read here.
 func (a *Anthropic) subscriptionAccount() (contract.LocalAccount, bool) {
 	label, usageURL := "Claude", ""
 	creds, cfg := a.loginPaths()
@@ -446,7 +406,6 @@ func (a *Anthropic) subscriptionAccount() (contract.LocalAccount, bool) {
 	return acc, true
 }
 
-// Identifier: `anthropic:<organizationUuid>:<accountUuid>`; "" if missing.
 func (a *Anthropic) Identifier(c contract.LocalAccount) string {
 	if isAPIAccount(c) {
 		return c.Conf.IdentityKey
@@ -465,7 +424,6 @@ func (a *Anthropic) Identifier(c contract.LocalAccount) string {
 	return ""
 }
 
-// ReadQuotas: the 5-hour and 7-day windows; *contract.Failure otherwise.
 func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	if isAPIAccount(c) {
 		reason, code := a.apiAccounts().quotaCondition(c)
@@ -500,9 +458,8 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 		return nil, &contract.Failure{Reason: "no Claude OAuth token on this machine", Code: apiv3.QuotaReadAuthFailed}
 	}
 	if rest := a.backoff.Waiting(time.Now()); rest > 0 {
-		// One more call would keep the limit going: we do not make it, and
-		// the cause stays said identically (the interface keeps the last
-		// measurement with its age and "429").
+		// One more call would keep the rate limit going, so none is made.
+		// The reason stays the same (429) and the last measurement is kept with its age.
 		return nil, &contract.Failure{Reason: Reason429, Code: apiv3.QuotaReadRateLimited}
 	}
 	fetch := a.fetchJSON
@@ -526,7 +483,6 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 	return &contract.Quotas{Windows: fen, Plan: stored.Plan}, nil
 }
 
-// reconnection: must the CLI sign in again?
 func (a *Anthropic) reconnection(c contract.LocalAccount) string {
 	if a.login == nil {
 		return ""

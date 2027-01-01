@@ -1,11 +1,8 @@
 package hooks
 
-// The hooks of an earlier installation of Agora (Python client, v1:
-// `~/.local/share/agora/agora-hook`, relay `agora-relay.py`…), left in a
-// tool's settings after a re-enrollment. They are recognized one by one: the
-// command contains "agora" and is not the hook shim of the Go binary. The
-// removal only touches these entries: the rest of the file (other hooks,
-// other settings, key order) is rewritten as is.
+// Hooks left by the Agora v1 Python client: their command contains agora and is
+// not the Go shim. Only these entries are removed; the rest of the settings file
+// is kept as it is, key order included.
 
 import (
 	"fmt"
@@ -20,16 +17,10 @@ import (
 // included) — never an "old" hook.
 var reShim = regexp.MustCompile(`(^|[/\\\s'"])agora(\.exe)?['"]? (cale|shim) `)
 
-// IsOldAgora: the command of a hook from an earlier installation of
-// Agora (contains "agora", without being the hook shim of the Go binary).
 func IsOldAgora(cmd string) bool {
 	return strings.Contains(strings.ToLower(cmd), "agora") && !reShim.MatchString(cmd) && !IsOurs(cmd)
 }
 
-// removeIf: removes from `ev` (the events object, modified in place) the
-// entries whose command satisfies `match`; an emptied group disappears, an
-// emptied event too (like `Merge`). Returns the removed commands, in
-// file order.
 func removeIf(ev *Object, match func(string) bool) []string {
 	var removedOnes []string
 	for _, evt := range ev.Keys() {
@@ -97,8 +88,6 @@ func removeFromGroup(gv *Node, match func(string) bool) ([]string, bool, bool) {
 	return removedOnes, true, true
 }
 
-// Old: the commands of the hooks that satisfy `match` (read only; missing
-// file: none).
 func (f ToolFile) Old(match func(string) bool) ([]string, error) {
 	r, exists, err := readSettings(f.Path)
 	if err != nil || !exists {
@@ -108,12 +97,9 @@ func (f ToolFile) Old(match func(string) bool) ([]string, error) {
 	if err != nil || ev == nil {
 		return nil, err
 	}
-	return removeIf(ev, match), nil // on the copy that was read: nothing is written
+	return removeIf(ev, match), nil
 }
 
-// RemoveOld: removes from the file the hooks that satisfy `match`, a
-// backup before writing (file mode kept), nothing written if there is
-// nothing to remove. Returns what was done (one line).
 func (f ToolFile) RemoveOld(match func(string) bool, backups string) (string, error) {
 	r, exists, err := readSettings(f.Path)
 	if err != nil {

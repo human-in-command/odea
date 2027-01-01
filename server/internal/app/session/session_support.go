@@ -70,7 +70,6 @@ func (s *Service) ListCandidateIdleAgents(ctx context.Context, ownerUserID, thre
 	return s.stores.Candidates.ListCandidateIdleAgents(ctx, ownerUserID, threadID)
 }
 
-// GetServedWelcome returns the welcome sheet delivered to sessionID after checking caller access.
 func (s *Service) GetServedWelcome(ctx context.Context, actor domain.Actor, sessionID int64) (sessionports.ServedWelcomeRow, error) {
 	if actor.Kind == domain.ActorSession && actor.SessionID != sessionID {
 		return sessionports.ServedWelcomeRow{}, domain.Forbidden(

@@ -99,7 +99,6 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 
 	ctx := context.Background()
 
-	// Setup operator user and enroll workstation machine.
 	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "alice",
 		"email":             "alice@example.test",
@@ -162,7 +161,6 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("lookup workstation machine id: %v", err)
 	}
 
-	// Declare installation with nested repository and confirm repository inventory choices.
 	resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
@@ -193,7 +191,6 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("put choices status %d: %s", resp.StatusCode, raw)
 	}
 
-	// 1. Verify GET /api/v3/connector/folders includes confirmed repositories.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/folders", nil, machHeaders)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("connector folders status %d: %s", resp.StatusCode, raw)
@@ -213,7 +210,6 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("expected confirmed repository in connector folders, got %v", foldersResp.Folders)
 	}
 
-	// 2. Verify spawn with nested project suffix "infra/forge-local" resolves to declared "forge-local".
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":    "workstation",
 		"tool":       "claude-code",
@@ -240,7 +236,6 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("expected empty folder when declared repo matched, got %v", got)
 	}
 
-	// Also verify spawn with confirmed but undeclared nested repo falls back to folder path.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":    "workstation",
 		"tool":       "claude-code",
@@ -262,7 +257,6 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("expected folder=/home/dev/projects/infra/unlisted-repo, got %v", got)
 	}
 
-	// 3. Complete the first spawn action with job + session_key, declare the session, and verify terminate.
 	spawnKey := "702d24eb-bdad-48e3-8882-39d4c0e2dfec"
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchResp.Action.ID), map[string]any{
 		"status": "done",
@@ -328,7 +322,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("insert newer human agent: %v", err)
 	}
 
-	// Put ONLY the legacy human agent in thread_participants (matching live production state).
+	// Only the legacy human agent is a participant, as seen in production.
 	_, err = pool.Exec(ctx, `
 		DELETE FROM thread_participants WHERE thread_id = $1 AND agent_id = $2
 	`, launchResp.ThreadID, newerHumanID)
@@ -344,7 +338,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("insert legacy human participant: %v", err)
 	}
 
-	// Agent catches up on the thread (blind-write guard), then asks alice@odea -> must succeed (201).
+	// The agent catches up first, because of the blind-write guard.
 	sessHeaders := map[string]string{
 		"X-Odea-Token":   tokOut.Token,
 		"X-Odea-Session": fmt.Sprintf("%d", sessResp.SessionID),
@@ -366,7 +360,6 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("ask alice@agora status %d, want 404 or 422: %s", resp.StatusCode, raw)
 	}
 
-	// Also verify a non-participant non-human agent is still rejected with 422 recipient_not_participant.
 	_, err = pool.Exec(ctx, `
 		INSERT INTO agents (machine_id, agent_type, name, repo)
 		VALUES ($1, 'gemini', 'outsider-agent', '')
@@ -383,7 +376,6 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("expected 422 for non-participant agent, got %d: %s", resp.StatusCode, raw)
 	}
 
-	// 5. Terminate the spawned session -> verify job is included in terminate parameters.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/terminate", sessResp.SessionID), map[string]any{
 		"reason": "smoke test complete",
 	}, opHeaders)
@@ -401,7 +393,6 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("expected terminate action parameter job=702d24eb, got %v (full params: %v)", got, termResp.Action.Parameters)
 	}
 
-	// Complete the terminate action with state="done" -> verify session ended_at & end_reason="stop_requested".
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", termResp.Action.ID), map[string]any{
 		"status": "done",
 		"detail": "stopped job 702d24eb",

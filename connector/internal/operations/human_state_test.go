@@ -8,9 +8,6 @@ import (
 	"time"
 )
 
-// The human's reading state, as agents read it at the end of a line of
-// `odea documents` (and of review decks).
-
 func withState(currentState, comment string, opened, filed *string) *pyjson.Object {
 	human := "Emma"
 	state := apiv3.DocumentHumanState{Human: &human, State: apiv3.HumanReadState(currentState), OpenedAt: opened, FiledAt: filed}

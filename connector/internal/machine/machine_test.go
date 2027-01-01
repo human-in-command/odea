@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// The classic trap: a process name with spaces and parentheses.
 func TestStatTrickyName(t *testing.T) {
 	l := "4242 (a) b (c)) S 17 4242 17 0 -1 4194304 1 0 0 0 0 0 0 0 20 0 1 0 987654 1 2 3\n"
 	name, _, err := StatFields(l)

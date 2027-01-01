@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// fakeSecret stands for any value of a server entry: it must never leave.
 const fakeSecret = "FAKE-SECRET-0123456789"
 
 func TestReadGlobalServerNamesReadsEveryTOMLForm(t *testing.T) {

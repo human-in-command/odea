@@ -11,11 +11,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// DecodeBlockChoicesFunc decodes and validates the choices a call gives to a block
-// of the given type in a deck of the given audience.
 type DecodeBlockChoicesFunc func(raw []json.RawMessage, blockType, audience string) ([]domain.DeckChoice, error)
 
-// EditBlockInput carries one edit of a block. Nil fields are left unchanged.
+// Nil fields are left unchanged.
 type EditBlockInput struct {
 	ThreadID   int64
 	BlockID    int64
@@ -45,8 +43,6 @@ type blockFields struct {
 	attachmentID *int64
 }
 
-// EditBlock applies one block edit in a transaction, then refreshes the nature
-// of its deck.
 func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBlockInput) error {
 	now := s.clock.Now().UTC()
 	byReader := actor.Kind == domain.ActorOperator
@@ -115,7 +111,6 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 	return s.RefreshDeckNature(ctx, deckID)
 }
 
-// checkBlockEditable refuses archived decks and blocks, and a stale version.
 func checkBlockEditable(row contentports.BlockEditRow, in EditBlockInput) error {
 	if row.DeckArchived != nil {
 		return domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first.")
@@ -141,8 +136,6 @@ func checkBlockEditable(row contentports.BlockEditRow, in EditBlockInput) error 
 	return nil
 }
 
-// editedBlockFields validates the attachment, content and caption of an edit
-// and returns the values the block takes.
 func (s *Service) editedBlockFields(ctx context.Context, row contentports.BlockEditRow, in EditBlockInput) (blockFields, error) {
 	f := blockFields{content: row.Content, caption: row.Caption, attachmentID: row.AttachmentID}
 	if in.Attachment != nil {
@@ -223,7 +216,6 @@ func validBlockContent(blockType, content string) (string, error) {
 	return c, nil
 }
 
-// validBlockCaption returns the trimmed caption, nil when it is empty.
 func validBlockCaption(blockType, caption string) (*string, error) {
 	if domain.BlockType(blockType) == domain.BlockTypeText {
 		return nil, domain.InvalidInput(
@@ -239,8 +231,6 @@ func validBlockCaption(blockType, caption string) (*string, error) {
 	return capPtr, nil
 }
 
-// editedBlockChoices returns the choices after the edit, and stores the new
-// encoded choices on the row when the call replaces them.
 func editedBlockChoices(row *contentports.BlockEditRow, in EditBlockInput) ([]domain.DeckChoice, error) {
 	choices := domain.BlockChoices(row.BlockType, row.Content, row.ChoicesRaw, row.DeckNature, domain.ParseDeckChoices(row.DeckChoiceRaw))
 	if in.Choices == nil {
@@ -266,8 +256,6 @@ type blockEditWrite struct {
 	now     time.Time
 }
 
-// nextBlockStatus is the verdict a block holds after an edit: a changed
-// question, a reviewed or delivered deck or a resumed choice asks it again.
 func nextBlockStatus(row contentports.BlockEditRow, choices []domain.DeckChoice, replacesChoices bool) *string {
 	status := row.Status
 	if replacesChoices {
@@ -279,9 +267,8 @@ func nextBlockStatus(row contentports.BlockEditRow, choices []domain.DeckChoice,
 	case deckState == domain.DeckStateReviewed:
 		return domain.UndecidedBlockStatus(choices)
 	case answerIsOfAnEarlierWording(row) && domain.IsBlockDecided(row.Status):
-		// In-place versioning: keep the old verdict in block_versions at the
-		// current version and reset the block status to to_review so the
-		// reviewer sees the updated version with its previous verdict and diff.
+		// In-place versioning: block_versions keeps the old verdict, so the reviewer sees the updated
+		// version with its previous verdict and diff.
 		return domain.UndecidedBlockStatus(choices)
 	case row.Status != nil && domain.ChoiceResumes(*row.Status, choices):
 		return domain.UndecidedBlockStatus(choices)
@@ -333,7 +320,6 @@ func (s *Service) editedRound(ctx context.Context, actor domain.Actor, deckID in
 	return max(v.Round, 1), err
 }
 
-// placeBlock puts a block beside the panel before it, or below it.
 func (s *Service) placeBlock(ctx context.Context, actor domain.Actor, threadID, deckID, blockID int64, blockType string, beside bool) error {
 	if beside {
 		if ref := domain.CheckBesideType(blockType); ref != nil {
@@ -350,9 +336,8 @@ func (s *Service) placeBlock(ctx context.Context, actor domain.Actor, threadID, 
 	return s.stores.BlockEditWrites.SetBlockBeside(ctx, blockID, beside)
 }
 
-// editedBlockRecommended stores on the row the recommended choice after the edit. A call
-// that gives one sets it; replacing the choices without giving one removes it, since the
-// position it named no longer means the same choice.
+// Replacing the choices without giving a recommendation removes it: the position it named no
+// longer means the same choice.
 func editedBlockRecommended(row *contentports.BlockEditRow, in EditBlockInput, choices []domain.DeckChoice) error {
 	switch {
 	case in.RecommendedSet:

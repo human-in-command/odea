@@ -7,10 +7,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// A machine whose OpenCode declares the Requesty whitelist models gets them
-// from the grid under the identifiers it declares, every one at basic only.
-// A non-whitelisted Requesty model the machine declares is never offered —
-// only the zero-cost whitelist identifiers pass.
+// Only the zero-cost whitelisted Requesty identifiers pass, every one at basic only.
 func TestResolveArbitrableModelsGivesTheRequestyWhitelistedModels(t *testing.T) {
 	models := opencodeModels(shared.ResolveArbitrableModels([]domain.Installation{
 		opencodeDeclaring(
@@ -49,9 +46,7 @@ func TestResolveArbitrableModelsGivesTheRequestyWhitelistedModels(t *testing.T) 
 	}
 }
 
-// A machine that does not declare a Requesty model gets none of its grid
-// lines: the bare names are never offered, for the connector would refuse
-// them.
+// Bare names are never offered, for the connector would refuse them.
 func TestResolveArbitrableModelsWithoutRequestyModels(t *testing.T) {
 	for name, insts := range map[string][]domain.Installation{
 		"empty catalog":    {opencodeDeclaring()},

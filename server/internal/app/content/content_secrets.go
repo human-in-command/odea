@@ -20,7 +20,6 @@ type EntrustSecretInput struct {
 	TTLMinutes          int
 }
 
-// EntrustSecretResult returns non-sensitive metadata for a newly stored secret.
 type EntrustSecretResult struct {
 	Record       domain.SecretRecord
 	KeyID        string
@@ -39,7 +38,6 @@ type secretAddress struct {
 	approvalUserID int64
 }
 
-// ClaimSecretResult returns the decrypted secret payload to an authorized session.
 type ClaimSecretResult struct {
 	ID     int64
 	Secret string
@@ -47,7 +45,6 @@ type ClaimSecretResult struct {
 	Erased bool
 }
 
-// RevealHumanSecretResult returns the one-time decrypted secret payload for a human operator.
 type RevealHumanSecretResult struct {
 	ID          int64
 	ThreadID    int64
@@ -58,7 +55,6 @@ type RevealHumanSecretResult struct {
 	OwnerUserID int64
 }
 
-// DestroyHumanSecretResult confirms destruction of an Agent-to-Human secret.
 type DestroyHumanSecretResult struct {
 	ID          int64
 	ThreadID    int64
@@ -67,9 +63,6 @@ type DestroyHumanSecretResult struct {
 	OwnerUserID int64
 }
 
-// EntrustSecret encrypts a secret with AES-256-GCM and stores its ciphertext,
-// nonce, and key_id in secret_plaintexts with per-session recipient tracking
-// (or one-time human reveal when ForHuman is true).
 func (s *Service) EntrustSecret(ctx context.Context, actor domain.Actor, threadID int64, in EntrustSecretInput) (EntrustSecretResult, error) {
 	if in.ForHuman {
 		return s.entrustSecretForHuman(ctx, actor, threadID, in)
@@ -127,11 +120,8 @@ func (s *Service) EntrustSecret(ctx context.Context, actor domain.Actor, threadI
 	return res, nil
 }
 
-// secretRecipients resolves the recipient sessions of a secret: the thread's
-// active participant sessions, or the deduplicated explicit list restricted to
-// the open sessions of the thread's participants. Any requested session
-// outside that set is refused with the same response as an unknown session
-// number.
+// A requested session outside the thread's open participant sessions is refused with the same
+// response as an unknown session number.
 func (s *Service) secretRecipients(ctx context.Context, threadID int64, requested []int64) ([]int64, error) {
 	if len(requested) == 0 {
 		return s.stores.ThreadAgents.ListActiveParticipantSessionIDs(ctx, threadID)
@@ -211,7 +201,6 @@ func (s *Service) sharedSecretAddress(ctx context.Context, threadID, senderSessi
 	return address, nil
 }
 
-// entrustSecretInTx runs the transactional part of an agent secret entrustment.
 func (s *Service) entrustSecretInTx(ctx context.Context, thread domain.ThreadSummary, threadID int64, in EntrustSecretInput, notePtr *string, ttl time.Duration, env domain.SecretEnvelope, agentID int64, sessionID *int64, now time.Time) (EntrustSecretResult, error) {
 	address, err := s.secretAddressing(ctx, threadID, in.RecipientSessionIDs, notePtr, sessionID)
 	if err != nil {
@@ -245,8 +234,7 @@ func (s *Service) entrustSecretInTx(ctx context.Context, thread domain.ThreadSum
 	}, nil
 }
 
-// ClaimSecret decrypts and delivers an entrusted secret to an authorized
-// recipient session, erasing secret_plaintexts once all recipients have claimed it.
+// secret_plaintexts is erased once all recipients have claimed the secret.
 func (s *Service) ClaimSecret(ctx context.Context, actor domain.Actor, threadID, secretID int64) (ClaimSecretResult, error) {
 	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 {
 		return ClaimSecretResult{}, domain.Forbidden(

@@ -1,9 +1,8 @@
 package worker
 
-// A session whose turn a usage limit cut (#1058): the persistent fact is the kind
-// of its failed turn, kept on the session by the failure report. The relay moves it
-// to the next subscription at once, or waits for a limit the tool says will lift
-// within minutes and wakes it then — once. Rules live in domain/turn_cut.go.
+// A turn cut by a usage limit (#1058) is known by the failed turn's kind on the session.
+// The relay moves it to the next subscription at once, or waits for a limit the tool says
+// lifts within minutes and wakes it then, once. Rules: domain/turn_cut.go.
 
 import (
 	"context"
@@ -160,7 +159,6 @@ func (s *Service) recordTurnCutSlots(ctx context.Context, blocked creditBlockedS
 	}
 }
 
-// insertTurnCutLinesTx writes one system line per thread inside the caller's tx.
 func (s *Service) insertTurnCutLinesTx(txCtx context.Context, blocked creditBlockedSession, threads []int64, content, msgEvent string, evData []byte, event string, now time.Time) ([]pendingThreadEvent, error) {
 	var events []pendingThreadEvent
 	for _, tid := range threads {
@@ -205,9 +203,7 @@ func (s *Service) postMovedLinesTx(txCtx context.Context, c creditBlockedSession
 	return nil
 }
 
-// endDuplicateRelaunchSession ends a failed session whose work was launched again in
-// the same thread (#1007): a terminate action on its machine, and a line in the
-// origin thread saying why.
+// The work was launched again in the same thread: the failed session is ended (#1007).
 func (s *Service) endDuplicateRelaunchSession(ctx context.Context, c creditBlockedSession, now time.Time) (*pendingMachineEvent, error) {
 	sess := c.sess
 	var parentActionID *int64

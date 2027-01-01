@@ -12,7 +12,6 @@ import (
 	contentports "odea/server/internal/ports/content"
 )
 
-// docLifecycleTx counts the transactions a document gesture opens.
 type docLifecycleTx struct{ calls int }
 
 func (tx *docLifecycleTx) WithinTx(ctx context.Context, fn func(context.Context) error) error {
@@ -76,8 +75,6 @@ func newDocLifecycleService(tx ports.TxManager, repo *docLifecycleRepo) *Service
 	}, nil, nil, domain.SecretKeyRing{})
 }
 
-// A pin that fails in the repository must answer an error, not a document that
-// claims success: the old handler dropped both Exec errors.
 func TestPinDocumentReportsRepositoryFailure(t *testing.T) {
 	repoErr := errors.New("deck_threads write failed")
 	repo := &docLifecycleRepo{pinErr: repoErr}
@@ -99,7 +96,6 @@ func TestPinDocumentReportsRepositoryFailure(t *testing.T) {
 	}
 }
 
-// Both pin markers reach the repository unchanged, and an unpin clears them.
 func TestPinDocumentPassesMarkers(t *testing.T) {
 	repo := &docLifecycleRepo{}
 	tx := &docLifecycleTx{}
@@ -125,8 +121,6 @@ func TestPinDocumentPassesMarkers(t *testing.T) {
 	}
 }
 
-// Archiving writes the archive markers and the system message in one transaction,
-// and returns the message id the caller publishes.
 func TestArchiveDocumentWritesMarkersAndMessageTogether(t *testing.T) {
 	repo := &docLifecycleRepo{nextMsgID: 42}
 	tx := &docLifecycleTx{}
@@ -158,8 +152,7 @@ func TestArchiveDocumentWritesMarkersAndMessageTogether(t *testing.T) {
 	}
 }
 
-// A message that cannot be written must fail the whole gesture, so the caller never
-// publishes a message id that does not exist.
+// A failed message fails the gesture, so the caller never publishes a message id that does not exist.
 func TestArchiveDocumentStopsWhenMessageFails(t *testing.T) {
 	repoErr := errors.New("insert message failed")
 	repo := &docLifecycleRepo{messageErr: repoErr}

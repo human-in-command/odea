@@ -74,7 +74,6 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		srv.Close()
 	})
 
-	// 1. Setup Owner A via /api/v3/ui/setup.
 	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner-a",
 		"email":             "owner-a@example.test",
@@ -101,7 +100,6 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		t.Fatalf("lookup owner-a: %v", err)
 	}
 
-	// Default preferences: wakeups_paused is false in both settings and /ui/me.
 	getResp, getBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/settings/auto-handoff", nil, opHeaders)
 	if getResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET settings status=%d body=%s", getResp.StatusCode, string(getBody))
@@ -127,7 +125,6 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		t.Fatalf("/ui/me preferences.wakeups_paused = %v, want false", mePrefs["wakeups_paused"])
 	}
 
-	// 2. Seed Owner A machine/agent/session/threads and Owner B machine/agent/session/thread.
 	seedOwner := func(userID int64, machineName, agentName, sessCode string) (agentID, sessionID, openThreadID int64) {
 		var machineID int64
 		if err := pool.QueryRow(ctx, `
@@ -188,7 +185,6 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 	}
 	agentB, sessB, threadB := seedOwner(ownerBID, "host-b", "agent-b", "wkb01")
 
-	// 3. Pause wake-ups for Owner A.
 	putResp, putBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
 		"wakeups_paused": true,
 	}, opHeaders)
@@ -202,13 +198,8 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		t.Fatalf("wakeups_paused after PUT true = %v, want true", settings["wakeups_paused"])
 	}
 
-	// Seed wake-ups while Owner A is paused (baseNow = 10:00):
-	// - A1: recurring every 5m, first=10:00, ends=11:00 (still valid after pause)
-	// - A2: recurring every 5m, first=10:00, ends=10:10 (ends during pause)
-	// - A3: one-shot due at 10:02
-	// - A4: one-shot due at 10:04
-	// - A5: wakeup on closed thread A (must still be stopped while paused)
-	// - B1: Owner B one-shot due at 10:02 (must still fire while A is paused)
+	// Seeded while paused at 10:00: A1 recurs every 5m until 11:00, A2 until 10:10, A3 and
+	// A4 are one-shots at 10:02 and 10:04, A5 is on a closed thread, B1 is Owner B's.
 	insertWakeup := func(threadID int64, num int, body string, first time.Time, intervalSec *int, ends, next time.Time, agentID, sessID int64) int64 {
 		var id int64
 		if err := pool.QueryRow(ctx, `
@@ -231,7 +222,6 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 	wkAClosed := insertWakeup(closedThreadA, 1, "A closed thread", baseNow.Add(2*time.Minute), nil, baseNow.Add(2*time.Minute), baseNow.Add(2*time.Minute), agentA, sessA)
 	wkBOne := insertWakeup(threadB, 1, "B one-shot", baseNow.Add(2*time.Minute), nil, baseNow.Add(2*time.Minute), baseNow.Add(2*time.Minute), agentB, sessB)
 
-	// Advance to 10:12 (all wakeups overdue) and run a worker tick while Owner A is paused.
 	clk.Advance(12 * time.Minute)
 	if _, err := workerSvc.RunWakeupsTick(ctx); err != nil {
 		t.Fatalf("RunWakeupsTick while paused: %v", err)
@@ -248,23 +238,19 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		return domain.WakeupState(rawState), fireCount, nextFire, endReason
 	}
 
-	// Owner A's open-thread wake-ups must NOT have fired.
 	for _, id := range []int64{wkARecur, wkAEnded, wkAOne1, wkAOne2} {
 		st, fc, _, _ := queryWakeup(id)
 		if st != domain.WakeupStateActive || fc != 0 {
 			t.Fatalf("paused owner A wakeup %d = (state=%q, fire_count=%d), want (active, 0)", id, st, fc)
 		}
 	}
-	// Owner A's closed-thread wake-up MUST still be stopped cleanly.
 	if st, _, nextFire, reason := queryWakeup(wkAClosed); st != domain.WakeupStateStopped || nextFire != nil || reason == nil || *reason != "thread_closed" {
 		t.Fatalf("closed-thread wakeup while paused = (state=%q, next=%v, reason=%v), want stopped/thread_closed", st, nextFire, reason)
 	}
-	// Owner B's wake-up MUST have fired unaffected by Owner A's pause.
 	if st, fc, _, _ := queryWakeup(wkBOne); st != domain.WakeupStateDone || fc != 1 {
 		t.Fatalf("owner B wakeup = (state=%q, fire_count=%d), want (done, 1)", st, fc)
 	}
 
-	// 4. Unpause Owner A at 10:12: atomic resume rule applies with no burst.
 	resumeAt := clk.Now().UTC()
 	putResp, putBody = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
 		"wakeups_paused": false,
@@ -273,16 +259,14 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		t.Fatalf("PUT wakeups_paused=false status=%d body=%s", putResp.StatusCode, string(putBody))
 	}
 
-	// A1 (recurring every 5m from 10:00) -> next_fire_at moved to 10:15 (strictly future), fire_count still 0.
+	// A1 moves to its next strictly future slot without firing.
 	wantNextRecur := baseNow.Add(15 * time.Minute)
 	if st, fc, nextFire, _ := queryWakeup(wkARecur); st != domain.WakeupStateActive || fc != 0 || nextFire == nil || !nextFire.Equal(wantNextRecur) {
 		t.Fatalf("A1 after resume = (state=%q, fc=%d, next=%v), want (active, 0, %v)", st, fc, nextFire, wantNextRecur)
 	}
-	// A2 (recurring ended at 10:10) -> stopped with ended_during_pause.
 	if st, fc, nextFire, reason := queryWakeup(wkAEnded); st != domain.WakeupStateStopped || fc != 0 || nextFire != nil || reason == nil || *reason != domain.WakeupEndReasonEndedDuringPause {
 		t.Fatalf("A2 after resume = (state=%q, fc=%d, next=%v, reason=%v), want stopped/%s", st, fc, nextFire, reason, domain.WakeupEndReasonEndedDuringPause)
 	}
-	// A3 and A4 (one-shots) -> staggered at resumeAt and resumeAt + 10s.
 	if st, fc, nextFire, _ := queryWakeup(wkAOne1); st != domain.WakeupStateActive || fc != 0 || nextFire == nil || !nextFire.Equal(resumeAt) {
 		t.Fatalf("A3 after resume = (state=%q, fc=%d, next=%v), want (active, 0, %v)", st, fc, nextFire, resumeAt)
 	}
@@ -290,7 +274,6 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		t.Fatalf("A4 after resume = (state=%q, fc=%d, next=%v), want (active, 0, %v)", st, fc, nextFire, resumeAt.Add(10*time.Second))
 	}
 
-	// Tick immediately at resumeAt (10:12:00): ONLY A3 fires; A4 waits 10s; A1 waits until 10:15.
 	if _, err := workerSvc.RunWakeupsTick(ctx); err != nil {
 		t.Fatalf("RunWakeupsTick at resumeAt: %v", err)
 	}
@@ -304,7 +287,6 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		t.Fatalf("A1 after tick@+0s = (state=%q, fc=%d), want (active, 0)", st, fc)
 	}
 
-	// Advance +10s (10:12:10): A4 fires once; A1 still waits until 10:15.
 	clk.Advance(10 * time.Second)
 	if _, err := workerSvc.RunWakeupsTick(ctx); err != nil {
 		t.Fatalf("RunWakeupsTick at resumeAt+10s: %v", err)

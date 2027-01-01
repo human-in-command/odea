@@ -7,26 +7,17 @@ import "strings"
 type QuotaReadCode string
 
 const (
-	// QuotaReadUnmeasured indicates the provider adapter does not implement
-	// quota reading (e.g. Mistral).
+	// The provider adapter does not read quotas (Mistral, for one).
 	QuotaReadUnmeasured QuotaReadCode = "unmeasured"
-	// QuotaReadNoEndpoint indicates no quota endpoint or quota_url is configured.
 	QuotaReadNoEndpoint QuotaReadCode = "no_endpoint"
-	// QuotaReadNoRecentRateLimit indicates no recent session rate limit has been
-	// reported yet (e.g. Codex before a turn emits account/rateLimits/updated).
+	// Codex reports no rate limit until a turn emits account/rateLimits/updated.
 	QuotaReadNoRecentRateLimit QuotaReadCode = "no_recent_rate_limit"
-	// QuotaReadNoMachine indicates no enrolled machine reads this account.
-	QuotaReadNoMachine QuotaReadCode = "no_machine"
-	// QuotaReadRateLimited indicates quota reading is paused or rejected by HTTP 429.
-	QuotaReadRateLimited QuotaReadCode = "rate_limited"
-	// QuotaReadAuthFailed indicates missing, expired, or refused credentials.
-	QuotaReadAuthFailed QuotaReadCode = "auth_failed"
-	// QuotaReadReadFailed indicates a network, timeout, 5xx, 402, or parse failure.
-	QuotaReadReadFailed QuotaReadCode = "read_failed"
+	QuotaReadNoMachine         QuotaReadCode = "no_machine"
+	QuotaReadRateLimited       QuotaReadCode = "rate_limited"
+	QuotaReadAuthFailed        QuotaReadCode = "auth_failed"
+	QuotaReadReadFailed        QuotaReadCode = "read_failed"
 )
 
-// NormalizeQuotaReadCode returns the canonical QuotaReadCode for raw when it
-// matches a known slug (trimmed, case-insensitive), or "" otherwise.
 func NormalizeQuotaReadCode(raw string) QuotaReadCode {
 	switch QuotaReadCode(strings.ToLower(strings.TrimSpace(raw))) {
 	case QuotaReadUnmeasured:

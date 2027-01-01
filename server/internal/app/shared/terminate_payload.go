@@ -10,7 +10,6 @@ import (
 )
 
 // TerminatePayloadInput holds the session metadata and optional spawn action
-// needed to build a connector-compatible odea/session.terminate payload.
 // EndReason is mandatory and must be one of the seven written closed codes.
 type TerminatePayloadInput struct {
 	MachineID  int64
@@ -26,10 +25,8 @@ type TerminatePayloadInput struct {
 	SpawnAct   *domain.Action
 }
 
-// BuildTerminateActionParams constructs the parameters of an
-// odea/session.terminate action. When a spawn action with a recorded job is
-// available, it emits launch-mode parameters; otherwise it emits
-// outside_launch parameters matching the connector contract.
+// Launch-mode parameters when a spawn action with a recorded job exists, else outside_launch
+// ones, as the connector contract requires.
 func BuildTerminateActionParams(in TerminatePayloadInput) (apiv3.TerminateParameters, error) {
 	if !in.EndReason.IsWritten() {
 		return apiv3.TerminateParameters{}, fmt.Errorf("build terminate action params: invalid end_reason %q", in.EndReason)
@@ -91,9 +88,7 @@ func MarshalTerminateActionParams(in TerminatePayloadInput) ([]byte, error) {
 	return raw, nil
 }
 
-// TerminateActionEndReason reads and validates the written end_reason stored in
-// an odea/session.terminate action's parameters. Missing or non-written values
-// return an error rather than falling back to a default.
+// A missing or non-written end_reason is an error, never a default.
 func TerminateActionEndReason(act domain.Action) (apiv3.SessionEndReason, error) {
 	var p struct {
 		EndReason string `json:"end_reason"`

@@ -55,8 +55,6 @@ func setRawMapString(m map[string]json.RawMessage, key, value string) {
 	m[key] = b
 }
 
-// copyLaunchAccountMeta copies provider and account_label from an action's
-// parameters to the top-level launch response when present.
 func copyLaunchAccountMeta(out *LaunchResultJSON, actObj *apiv3.Action) {
 	if out == nil || actObj == nil {
 		return

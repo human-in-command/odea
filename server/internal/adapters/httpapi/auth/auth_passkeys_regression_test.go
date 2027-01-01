@@ -157,7 +157,6 @@ func TestVerifyWebAuthnAssertion_SignCountRollbackToZeroRejected(t *testing.T) {
 	if _, _, err := verifyWebAuthnAssertion(makeCred(0), challenge, rpID, origin, pubKeyB64, 0); err != nil {
 		t.Fatalf("expected 0->0 synced passkey to succeed, got %v", err)
 	}
-	// Advancing counter (5 -> 6) must succeed.
 	if sc, _, err := verifyWebAuthnAssertion(makeCred(6), challenge, rpID, origin, pubKeyB64, 5); err != nil || sc != 6 {
 		t.Fatalf("expected 5->6 to succeed, got sc=%d err=%v", sc, err)
 	}
@@ -165,7 +164,6 @@ func TestVerifyWebAuthnAssertion_SignCountRollbackToZeroRejected(t *testing.T) {
 	if _, _, err := verifyWebAuthnAssertion(makeCred(0), challenge, rpID, origin, pubKeyB64, 5); err == nil {
 		t.Fatalf("expected signCount rollback 5->0 to be rejected")
 	}
-	// Non-advancing counter (5 -> 5) MUST fail.
 	if _, _, err := verifyWebAuthnAssertion(makeCred(5), challenge, rpID, origin, pubKeyB64, 5); err == nil {
 		t.Fatalf("expected non-advancing signCount 5->5 to be rejected")
 	}
@@ -207,7 +205,6 @@ func TestPasskeyCeremonyStore_SharedEphemeralCluster(t *testing.T) {
 		t.Fatalf("expected ceremony stored under %s%s in EphemeralStore", passkeyCeremonyKeyPrefix, id)
 	}
 
-	// Node B consumes the ceremony opened on Node A (cluster-ready).
 	got, ok := nodeB.take(context.Background(), id, ceremonyRegistration, now.Add(time.Minute))
 	if !ok {
 		t.Fatalf("expected nodeB.take to succeed")
@@ -216,12 +213,10 @@ func TestPasskeyCeremonyStore_SharedEphemeralCluster(t *testing.T) {
 		t.Fatalf("unexpected ceremony payload: %+v", got)
 	}
 
-	// Single-use: a second take must fail.
 	if _, ok := nodeA.take(context.Background(), id, ceremonyRegistration, now.Add(time.Minute)); ok {
 		t.Fatalf("expected replay take to fail")
 	}
 
-	// Expired ceremony must be rejected even if present in store.
 	idExp, _, err := nodeA.open(context.Background(), ceremonyAuthentication, now, 0, "")
 	if err != nil {
 		t.Fatalf("nodeA.open expired: %v", err)

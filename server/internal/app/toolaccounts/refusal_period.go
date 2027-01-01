@@ -86,14 +86,12 @@ func (s *Service) settleRefusals(
 	return held, lifted, nil
 }
 
-// clearedWindow is w without the refusal it held.
 func clearedWindow(w domain.QuotaWindow, reliability, machine string, now time.Time) domain.QuotaWindow {
 	w.Utilization, w.ResetsAt = nil, nil
 	w.MeasuredAt, w.Source, w.Reliability, w.Machine = now, "connector", reliability, machine
 	return w
 }
 
-// liftPause removes the pauses of refusals that predate their quota's period.
 func liftPause(caps []byte, quotas []ConnectorToolAccountQuotaInput, now time.Time) ([]byte, bool) {
 	lifted := false
 	for _, quota := range domain.PauseKeys(caps) {

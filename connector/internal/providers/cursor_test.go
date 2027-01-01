@@ -14,7 +14,6 @@ func cursorFrom(c contract.CLIAccount, err error, journal *[]string) *Cursor {
 	return f
 }
 
-// expire forgets the last reading.
 func (f *Cursor) expire() {
 	f.mu.Lock()
 	f.cached = time.Time{}
@@ -68,7 +67,6 @@ func TestCursorUnreadableOrAbsent(t *testing.T) {
 	if len(j) != 1 {
 		t.Errorf("journal %v", j)
 	}
-	// CLI missing: no account, no noise.
 	f = &Cursor{probe: func() (contract.CLIAccount, error) { return contract.CLIAccount{}, contract.ErrCLIMissing }, cacheTTL: time.Minute}
 	if l, err := f.MachineAccounts(); l != nil || err != nil {
 		t.Fatal(l, err)

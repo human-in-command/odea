@@ -79,7 +79,7 @@ func TestUIThreadContextLoadAndOverviewSpaces(t *testing.T) {
 		wakeupIDs:   []int64{30},
 		overviewRows: []uiports.OverviewSessionExtraRow{
 			{SessionID: 100, Input: domain.SessionProjectInput{RepositoryID: &workID}, MachineOwner: 7, Parameters: []byte(`{"level":"expert"}`)},
-			// A session without spawn action has NULL parameters: no requested level, as before.
+			// A session without spawn action has NULL parameters: no requested level.
 			{SessionID: 101, Input: domain.SessionProjectInput{AgentRepo: "work-repo"}, MachineOwner: 9, Parameters: nil},
 		},
 	}
@@ -110,7 +110,6 @@ func TestUIThreadContextLoadAndOverviewSpaces(t *testing.T) {
 		t.Fatalf("foreign unlinked session 101 classified: %+v", spaces[101])
 	}
 
-	// The requested levels come from the same read as the spaces.
 	wantLevel := domain.ParseActionLaunchLevel([]byte(`{"level":"expert"}`))
 	if wantLevel == "" {
 		t.Fatal("test parameters name no level")

@@ -54,7 +54,6 @@ func TestCursorEnterpriseQuotasMeasured(t *testing.T) {
 	}
 }
 
-// The plan carried the counters "64434/185000/120566".
 func TestCursorPlanIsTheSubscription(t *testing.T) {
 	for _, tt := range []struct{ subscription, body, expected string }{
 		{"", cursorEnterpriseResponse, "enterprise"},
@@ -106,14 +105,12 @@ func TestCursorQuotasNotMeasurable(t *testing.T) {
 }
 
 func TestCursorQuotasEdgeCases(t *testing.T) {
-	// Zero used, null isUnlimited, null membershipType, and unknown fields are accepted.
 	raw := `{"billingCycleEnd":"2026-11-01T00:00:00Z","isUnlimited":null,"membershipType":null,"extra":{"nested":1},"individualUsage":{"overall":{"enabled":true,"used":0,"limit":100,"remaining":100}}}`
 	q, err := cursorQuotas([]byte(raw), "")
 	if err != nil || len(q.Windows) != 1 || q.Windows[0].Utilization != 0 || q.Plan != "" {
 		t.Fatalf("unexpected quotas: %+v err=%v", q, err)
 	}
 
-	// Non-boolean isUnlimited ("false", 0) is treated as false (not unlimited).
 	for _, rawNonBool := range []string{
 		`{"billingCycleEnd":"2026-11-01T00:00:00Z","isUnlimited":"false","individualUsage":{"overall":{"enabled":true,"used":10,"limit":100,"remaining":90}}}`,
 		`{"billingCycleEnd":"2026-11-01T00:00:00Z","isUnlimited":0,"individualUsage":{"overall":{"enabled":true,"used":10,"limit":100,"remaining":90}}}`,

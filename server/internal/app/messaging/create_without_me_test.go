@@ -12,9 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// createWithoutMeRepo extends the lifecycle stub with what opening a thread
-// needs: the target resolution of agent@machine addresses, the thread and
-// participant writes, the receipts, and the opening flag read at close.
 type createWithoutMeRepo struct {
 	*stubLifecycleLeaveRepo
 	nextThreadID  int64
@@ -23,7 +20,6 @@ type createWithoutMeRepo struct {
 	openedOutside bool
 }
 
-// The addressable agents: bob and carol, one live session each, on machine m.
 var createWithoutMeAgents = map[string]domain.Agent{
 	"bob":   {ID: 21, MachineID: 1, AgentType: "claude-code", Name: "bob", UserID: ptrInt64(7)},
 	"carol": {ID: 22, MachineID: 1, AgentType: "claude-code", Name: "carol", UserID: ptrInt64(7)},
@@ -231,7 +227,6 @@ func TestCreateThreadWithoutMeRefusesFewerThanTwoOthers(t *testing.T) {
 	}
 }
 
-// closeOpenedWithoutMe builds a thread opened without its creator, owned by user 7.
 func closeOpenedWithoutMe(t *testing.T, opened bool, creatorAgent int64, creatorSession int64, sessionCreated int64) (*Service, *createWithoutMeRepo, domain.Actor) {
 	t.Helper()
 	now := time.Date(2026, 12, 23, 11, 0, 0, 0, time.UTC)
@@ -300,8 +295,6 @@ func TestCloseIsRefusedToACreatorNoLongerAdmitted(t *testing.T) {
 	}
 }
 
-// isRefusal tells whether err is a refusal of the domain: the answer a session
-// that cannot reach the thread gets, not an internal failure.
 func isRefusal(err error) bool {
 	var ref *domain.Refusal
 	return errors.As(err, &ref)

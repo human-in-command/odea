@@ -74,7 +74,6 @@ func TestRequestHandoff_ManualOnPausedSessionLaunchesImmediatelyWithoutNote(t *t
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			harness := newWakeTestHarness(t, "claude-opus-5-5", "high")
-			// Exhaust anthropic so level arbitration picks google/gemini while keeping level.
 			harness.setQuotas(100.0, 15.0)
 			deliv := &pausedDeliveryRepo{state: tc.state}
 			if tc.useBatchReader {

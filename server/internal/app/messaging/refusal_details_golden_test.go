@@ -65,7 +65,6 @@ func (goldenThreadQueries) GetThread(context.Context, int64) (domain.Thread, err
 	return domain.Thread{ID: 9, Scope: domain.ThreadScopeTeam, TeamID: &team, TeamVisibility: "participants"}, nil
 }
 
-// A participant of a team thread who is not a member of its team.
 type goldenGrants struct {
 	messagingports.ThreadGrantRepository
 }

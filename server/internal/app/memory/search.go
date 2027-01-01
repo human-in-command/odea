@@ -28,11 +28,8 @@ type SearchOutcome struct {
 	AccessFailed error
 }
 
-// Find returns one page of what actor may read that matches in. The store
-// narrows the search to the threads of the actor; the access to each thread
-// found is then checked again, and what fails the check is left out. A page
-// may therefore be short, or empty, while another follows. It marks nothing
-// as read.
+// Find returns one page of matches. Access to each thread the store found is checked again,
+// so a page may be short or empty while another follows. It marks nothing as read.
 func (s *Search) Find(ctx context.Context, actor domain.Actor, in domain.MemorySearchInput) (SearchOutcome, error) {
 	if ref := domain.CheckMemorySearchActor(actor); ref != nil {
 		return SearchOutcome{}, ref

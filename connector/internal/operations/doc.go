@@ -1,4 +1,3 @@
-// Unified document and file operations: `odea doc` and `odea file`.
 package operations
 
 import (
@@ -90,9 +89,15 @@ func (g *Operations) doc(a A, text *string) (Output, error) {
 	rest := stringArgs(a)
 	if isPositiveInt(target) {
 		if len(rest) == 0 {
+			if a.Bool("changed") {
+				return Output{}, usage("--changed needs a document: what changed in it since you last read it", "odea doc <thread> <n> --changed")
+			}
 			return g.docList(target)
 		}
 		if len(rest) == 1 {
+			if a.Bool("changed") {
+				return g.docReadChanged(target, rest[0])
+			}
 			return g.docRead(target, rest[0])
 		}
 		return Output{}, usage("too many arguments for reading a document", "odea doc <thread> [<n>[.<block>]]")
@@ -100,6 +105,9 @@ func (g *Operations) doc(a A, text *string) (Output, error) {
 	act := docActionName(target)
 	if act == "" {
 		return Output{}, usage("unknown doc action "+target, "odea doc <thread> [<n>[.<block>]] | odea doc new|add|edit|reply|ready|attach|detach|archive|restore|pin|unpin|confirm …")
+	}
+	if a.Bool("changed") {
+		return Output{}, usage("--changed goes with reading a document, not with doc "+act, "odea doc <thread> <n> --changed")
 	}
 	if err := checkDocQuestionOptions(act, a); err != nil {
 		return Output{}, err

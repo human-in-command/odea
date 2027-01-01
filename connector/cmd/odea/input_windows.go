@@ -4,8 +4,7 @@ package main
 
 import "golang.org/x/sys/windows"
 
-// entryPages: the console's input code page (GetConsoleCP, 0 without a
-// console), then the ANSI page (GetACP), in that order.
+// GetConsoleCP returns 0 without a console: the ANSI page (GetACP) then applies.
 func entryPages() []int {
 	k := windows.NewLazySystemDLL("kernel32.dll")
 	var pages []int

@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// installationAccountStatusPtr converts an installation account status string to a typed pointer,
-// returning nil for empty values.
 func installationAccountStatusPtr(s string) *apiv3.InstallationAccountStatus {
 	if strings.TrimSpace(s) == "" {
 		return nil

@@ -8,7 +8,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// wakeHibernatedForOpenThread wakes hibernated handoffs after a creation or invite.
 func (s *Service) wakeHibernatedForOpenThread(
 	ctx context.Context,
 	thread domain.Thread,
@@ -24,10 +23,9 @@ func (s *Service) wakeHibernatedForOpenThread(
 	}
 }
 
-// wakeHibernatedForMessage wakes the hibernated handoffs of a thread after a
-// message (all on a human or untargeted agent message; only addressed/mentioned
-// ones on a targeted agent message, see domain.MessageWakesHibernatedSession).
-// It returns the notice naming those an agent message left asleep.
+// A human or untargeted agent message wakes all hibernated handoffs; a targeted agent message
+// only those addressed or mentioned (domain.MessageWakesHibernatedSession).
+// The notice returned names those left asleep.
 func (s *Service) wakeHibernatedForMessage(
 	ctx context.Context,
 	thread domain.Thread,

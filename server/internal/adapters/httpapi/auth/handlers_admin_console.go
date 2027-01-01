@@ -13,21 +13,13 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The cloisonned /admin platform console: one read-only overview endpoint that
-// answers everything the console needs. It is strictly sealed on the platform
-// administrator (any other authenticated user receives 403 not_platform_admin),
-// and it deliberately carries fleet metadata only: no thread subjects, no
-// message bodies, no credentials of other accounts ever leave the server here.
+// The read-only /admin console overview is sealed to the platform administrator. It carries
+// fleet metadata only: no thread subject, message body or other account's credential.
 
-// adminMachinePulseWindow matches the connector alive window used across the
-// admin machine endpoints: a machine is online when one of its sessions was
-// seen listening within it.
+// adminMachinePulseWindow matches the connector alive window of the other admin
+// machine endpoints: a machine is online when a session of it listened within it.
 const adminMachinePulseWindow = 90 * time.Second
 
-// requireAdminConsoleOperator resolves the caller as a UI operator, then
-// requires the platform administrator flag, like the other /api/v3/admin desks
-// (handlers_admin_telemetry.go keeps its own identical guard under
-// requirePlatformAdmin).
 func (h *handler) requireAdminConsoleOperator(r *http.Request) (domain.Actor, error) {
 	actor, err := httpx.RequireUIOperator(r)
 	if err != nil {

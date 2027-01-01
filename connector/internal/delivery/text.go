@@ -1,9 +1,5 @@
-// Package delivery is the delivery of messages by the machine's connector
-// (formerly `agora_livraison.py`, ported as it was, function by function;
-// the texts served to the agents are in English).
-//
-// One stream per machine: the cursors stay at Odea's, so a connector stopped then resumed loses nothing; at most, what was
-// dropped off and not yet acknowledged is dropped off once more.
+// One stream per machine: cursors stay at Odea's, so a stopped then resumed connector loses nothing; at most, what was dropped off unacknowledged is dropped off once more.
+// The texts served to the agents are in English.
 package delivery
 
 import (
@@ -46,8 +42,6 @@ type MessageFile struct {
 	Name string
 }
 
-// Message: a normalized mailbox element (`normaliser`). Missing fields are ""
-// (and nil for Request, For, External, Files).
 type Message struct {
 	Kind           string
 	Cursor         string
@@ -66,16 +60,10 @@ type Message struct {
 	System         bool
 	CarriesAnswer  bool
 	BreadcrumbKind string
-	// AuthorType: the author's `agent_type` ("human", "guest"…); empty when
-	// Odea does not serve it.
-	AuthorType string
-	// ReplyTo: explicit parent message ID when the message replies to another
-	// message (0 for plain free messages).
-	ReplyTo int64
-	// ReplyFile: the file of that message the reply answers, nil for none.
-	ReplyFile *apiv3.ReplyFile
-	// AnsweredRequest: true when ReplyTo points to a question card whose
-	// request has been answered.
+	// AuthorType: the author's `agent_type` ("human", "guest"…); empty when Odea does not serve it.
+	AuthorType      string
+	ReplyTo         int64
+	ReplyFile       *apiv3.ReplyFile
 	AnsweredRequest bool
 	AnswerProgress  *apiv3.DeliveryAnswerProgress
 }
@@ -108,9 +96,6 @@ func LineFor(purpose *MessagePurpose) string {
 	return " · for " + who + end
 }
 
-// ExternalLine: the "external" mark of a message written by a user or by
-// another owner's agent — "· external (<name>, <team>)". Nothing when Odea
-// does not serve it.
 func ExternalLine(ext *MessageExternal) string {
 	if ext == nil {
 		return ""
@@ -125,8 +110,6 @@ func ExternalLine(ext *MessageExternal) string {
 	return " · external (" + who + ")"
 }
 
-// AnnouncementLine: "· announcement to the whole team <team> — to take" (or
-// "— taken by <name>": the line is Odea's).
 func AnnouncementLine(an *MessageAnnouncement) string {
 	if an == nil {
 		return " · announcement to the whole team ? — ?"
@@ -142,9 +125,6 @@ func AnnouncementLine(an *MessageAnnouncement) string {
 	return " · announcement to the whole team " + name + " — " + line
 }
 
-// ReplyLine formats the reply marker in a delivered message header:
-// " · reply to #<id> (card answered)" when answering a question card,
-// " · reply to #<id>" for an explicit reply, or "" for a plain free message.
 func ReplyLine(replyTo int64, answeredRequest bool) string {
 	return ReplyLineWithProgress(replyTo, answeredRequest, nil)
 }
@@ -187,9 +167,7 @@ func ReplyFileLabel(f *apiv3.ReplyFile) string {
 	return fmt.Sprintf(" · %s %d/%d \"%s\" (#%d)", kind, f.Rank, f.Total, strings.Join(strings.Fields(f.Name), " "), f.ID)
 }
 
-// UnderPowerShell (like `systeme.sous_powershell` on the Odea side): is the
-// session writing from PowerShell? Its shell says so; on Windows, an
-// undeclared shell is too (Cursor, IDE and CLI).
+// On Windows an undeclared shell counts as PowerShell too (Cursor, IDE, CLI); same rule as systeme.sous_powershell on the Odea side.
 func UnderPowerShell(goos, shell string) bool {
 	name := strings.TrimSpace(shell)
 	if name == "" {
@@ -200,9 +178,6 @@ func UnderPowerShell(goos, shell string) bool {
 	return name == "powershell" || name == "pwsh"
 }
 
-// NoReply: the last line of a dropped system line, the one the trail
-// already uses, with the walkie-talkie sign-off word (the rules of the
-// welcome sheet say the same).
 const NoReply = "No answer expected — end your turn with the single word \"Done.\""
 
 const requestNotForYouFooter = "No action expected from you — end your turn with \"Done.\""
@@ -229,13 +204,11 @@ func answerFooter(thread, access string, powershell bool) string {
 	return "Say in the thread what you do with it: " + how
 }
 
-// Format: the text dropped into the session for a message (or a trail entry). `acces`: `api` or `commande`.
 func Format(m Message, topic, footer bool, access string) string {
 	return FormatFor(m, topic, footer, access, false)
 }
 
-// FormatFor: Format, and under PowerShell the reply through `--text-file`
-// — PowerShell 5.1 turns accents into "?" in a pipe.
+// Under PowerShell the reply goes through --text-file: PowerShell 5.1 turns accents into "?" in a pipe.
 func FormatFor(m Message, topic, footer bool, access string, powershell bool) string {
 	if m.Kind == "ariane" {
 		where := ""
@@ -245,9 +218,8 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 				where = " — \"" + m.Subject + "\" (thread " + m.Thread + ")"
 			}
 		}
-		// The notice's ID leads, in ASCII, before any non-ASCII character: the
-		// wake-up proof looks for the first ASCII run of the text in the transcript
-		// (markerOf), and a header cut at "·" would be the same for every notice.
+		// The notice's ID leads, in ASCII, before any non-ASCII character: the wake-up proof looks for the first ASCII run of
+		// the text in the transcript (markerOf), and a header cut at "·" would be the same for every notice.
 		return "[Odea Ariane thread " + m.ID + "] " + m.BreadcrumbKind + " — " + m.Author + ExternalLine(m.External) +
 			where + "\n" + m.Content
 	}
@@ -286,13 +258,9 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 	case m.System && m.CarriesAnswer:
 		response = "\n" + answerFooter(m.Thread, access, powershell)
 	case m.System:
-		// a system line (entry, exit, spawn…) calls for nothing — the
-		// trail's formula.
 		response = "\n" + NoReply
 	case !footer:
 	case notice != nil && notice.State == "open":
-		// the listening liaison judges whether it is concerned; otherwise,
-		// it stays silent.
 		take := "POST /api/v3/requests/" + m.ID + "/take"
 		if access == "commande" {
 			take = "odea take " + m.ID
@@ -333,8 +301,6 @@ func formatFileLine(thread, access, id, name string) string {
 	return "\nFile \"" + strings.Join(strings.Fields(name), " ") + "\" (#" + id + ") — to read it: " + read
 }
 
-// withFiles: the text of a message, then one line per file, with how to read
-// it. A message may hold nothing but files.
 func withFiles(m Message, access string) string {
 	text := ""
 	if m.Content != "" || len(m.Files) == 0 {
@@ -348,16 +314,13 @@ func withFiles(m Message, access string) string {
 
 const GuestType = "guest"
 
-// GuestReminder: the guest receives neither card nor structured question; one
-// answers them in plain words in the thread.
+// A gateway guest gets no question card and no odea ask: it answers questions in plain words in the thread.
 const GuestReminder = "\nThis is a guest by code (gateway): no odea ask, they would not see it — answer them in plain words in the thread."
 
 func isGuest(m Message) bool {
 	return m.AuthorType == GuestType
 }
 
-// isHuman: the author is a human. Their `agent_type` when Odea serves it
-// ("human"); otherwise their address `<name>@odea`.
 func isHuman(m Message) bool {
 	if m.AuthorType != "" {
 		return m.AuthorType == "human"
@@ -365,8 +328,6 @@ func isHuman(m Message) bool {
 	return strings.HasSuffix(m.Author, "@odea")
 }
 
-// questionReminder: on a human's message, the question or choice for them goes
-// through the question card, not through a message in the thread.
 func questionReminder(thread, access string) string {
 	if access == "commande" {
 		return "\nA question or a choice for them: odea ask."

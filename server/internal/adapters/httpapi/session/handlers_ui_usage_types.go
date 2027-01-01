@@ -7,10 +7,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Typed JSON contract of GET /api/v3/ui/usage. Every field mirrors the exact
-// key, order and nullability the previous untyped response produced:
-// nullable fields use pointers without omitempty (they serialize as null),
-// and list fields are initialized non-nil so they serialize as [].
+// JSON contract of GET /api/v3/ui/usage; key order and nullability must not change.
+// Nullable fields are pointers without omitempty (null) and list fields are initialized
+// non-nil ([]).
 
 // uiUsageTotals is the "totals" object of the usage response.
 type uiUsageTotals struct {
@@ -147,8 +146,6 @@ type uiUsageResponse struct {
 	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
-// usageBillingTierPtr exposes a typed billing tier as a non-nil pointer, or nil when
-// unset, so the JSON view omits the field's value instead of forcing "".
 func usageBillingTierPtr(t domain.BillingTier) *domain.BillingTier {
 	if t == "" {
 		return nil
@@ -156,7 +153,6 @@ func usageBillingTierPtr(t domain.BillingTier) *domain.BillingTier {
 	return &t
 }
 
-// usageStrPtr mirrors nullableString: an empty string serializes as null.
 func usageStrPtr(s string) *string {
 	if s == "" {
 		return nil
@@ -164,14 +160,11 @@ func usageStrPtr(s string) *string {
 	return &s
 }
 
-// usageLevelPtr wraps a closed-list level slug as a typed pointer.
 func usageLevelPtr(s string) *domain.CognitiveLevel {
 	v := domain.CognitiveLevel(s)
 	return &v
 }
 
-// usageTimeStrPtr mirrors nullableTime: a nil time serializes as null, otherwise
-// the RFC3339Nano UTC timestamp.
 func usageTimeStrPtr(t *time.Time) *string {
 	if t == nil {
 		return nil

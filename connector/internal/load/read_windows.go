@@ -15,7 +15,6 @@ var (
 	procGlobalMemoryStatusEx = kernel32.NewProc("GlobalMemoryStatusEx")
 )
 
-// memoryStatusEx is MEMORYSTATUSEX.
 type memoryStatusEx struct {
 	Length               uint32
 	MemoryLoad           uint32

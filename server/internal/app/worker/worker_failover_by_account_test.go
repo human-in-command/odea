@@ -135,7 +135,6 @@ func TestCreditFailoverIgnoresAStaleSessionAccount(t *testing.T) {
 	}
 }
 
-// A stated reset makes only the sessions of its own account wait.
 func TestTurnCutWaitsForTheResetOfItsOwnAccount(t *testing.T) {
 	now := time.Date(2026, 12, 23, 15, 0, 0, 0, time.UTC)
 	repo, eph := twoAccountScenario(now)
@@ -158,8 +157,6 @@ func TestTurnCutWaitsForTheResetOfItsOwnAccount(t *testing.T) {
 	}
 }
 
-// The reset of an account wakes its sessions even while another account of the
-// provider is exhausted.
 func TestCreditResetWakesTheSessionsOfItsAccount(t *testing.T) {
 	now := time.Date(2026, 12, 23, 15, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {

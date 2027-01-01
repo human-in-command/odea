@@ -69,7 +69,6 @@ func (s *Service) publishUIEvent(ctx context.Context, userID int64, live domain.
 	shared.PublishUserEvent(ctx, s.bus, s.clock, userID, live)
 }
 
-// PutConnectorActivity persists per-minute session activity and token totals into activity_minutes and session_metrics.
 func (s *Service) PutConnectorActivity(
 	ctx context.Context,
 	actor domain.Actor,
@@ -85,16 +84,15 @@ func (s *Service) PutConnectorActivity(
 	now := s.clock.Now().UTC()
 	minute := now.Truncate(time.Minute)
 
-	// Phase 1: one read for the whole batch, then per-item ownership checks.
+	// One read for the whole batch, then per-item ownership checks.
 	guards, err := s.loadConnectorGuards(ctx, sessionIDsOf(items, func(it ConnectorActivityInput) int64 { return it.SessionID }))
 	if err != nil {
 		return nil, err
 	}
 	acks, work, presenceIDs := prepareConnectorActivityWork(items, actor.MachineID, guards)
-	// Credit working seconds since the previous activity report when the session was working.
 	s.creditConnectorActivityWorkSeconds(ctx, work, presenceIDs, now)
 
-	// Phase 2: one transaction (one commit) for every accepted session.
+	// One transaction (one commit) for every accepted session.
 	var closedReqs []closedPermissionRequest
 	var waitChanged []int64
 	if countAcceptedActivityWork(work) > 0 {
@@ -110,7 +108,6 @@ func (s *Service) PutConnectorActivity(
 		s.publishUIEvent(ctx, actor.UserID, domain.LivePermissionWaitChanged{SessionID: sessionID})
 	}
 
-	// Phase 3: presence, per accepted session.
 	s.applyConnectorActivityPresence(ctx, work, acks, now)
 	if len(acks) > 0 {
 		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionActivity{
@@ -304,11 +301,8 @@ func (s *Service) connectorActivityMinuteRecordsInTx(txCtx context.Context, w *c
 	}, nil
 }
 
-// followConnectorActivityPermissionsInTx follows each session's permission
-// dialog. It returns the requests closed and the sessions whose cards changed.
-// The sessions that may create a card are locked first, in ascending id order,
-// so two concurrent batches can never lock the same rows in opposite orders;
-// the answers keep the order in which the sessions were reported.
+// The sessions that may create a card are locked first, in ascending id order, so two batches never
+// lock rows in opposite orders; the answers keep the order in which the sessions were reported.
 func (s *Service) followConnectorActivityPermissionsInTx(txCtx context.Context, work []*connectorActivityWork, now time.Time) ([]closedPermissionRequest, []int64, error) {
 	lockIDs := make([]int64, 0, len(work))
 	locked := make(map[int64]bool, len(work))
@@ -354,9 +348,8 @@ func connectorActivityPermissionBlock(w *connectorActivityWork) *domain.Permissi
 	return domain.NewPermissionBlock(w.it.Permission.Tool, w.it.Permission.Description)
 }
 
-// connectorActivityPermissionKey returns the permission-wait key of a report,
-// the same one syncPermissionWaitCards computes: only a report with a key may
-// create a card and needs its session row locked.
+// Same key as syncPermissionWaitCards: only a report with a key may create a card and needs its
+// session row locked.
 func connectorActivityPermissionKey(w *connectorActivityWork) string {
 	return domain.PermissionBlockKey(w.normState, strings.TrimSpace(w.it.Detail), w.it.Since, connectorActivityPermissionBlock(w))
 }
@@ -389,8 +382,6 @@ func (s *Service) applyConnectorActivityPresence(ctx context.Context, work []*co
 				}
 			})
 			if normState == "idle" {
-				// Turn end observed through activity: send the single
-				// handoff-note reminder when the note is still missing.
 				_, _ = s.handoffs.MaybeSendHandoffNoteReminder(ctx, w.it.SessionID) // best effort: the sweeper retries on failure
 			}
 		}
@@ -398,8 +389,6 @@ func (s *Service) applyConnectorActivityPresence(ctx context.Context, work []*co
 	}
 }
 
-// distributeWorkingSeconds credits elapsed working seconds between the previous report and now
-// when the previous state was "working", capped at activityWorkMaxDuration and split across UTC minutes.
 func distributeWorkingSeconds(prevState string, prevAt *time.Time, now time.Time) map[time.Time]int {
 	if prevState != "working" || prevAt == nil {
 		return nil
@@ -430,8 +419,7 @@ func distributeWorkingSeconds(prevState string, prevAt *time.Time, now time.Time
 	return out
 }
 
-// buildActivityMinuteRecords merges credited working seconds and token deltas into
-// sorted non-empty ActivityMinuteRecord increments ready for additive upsert.
+// Records are non-empty and sorted, as increments for an additive upsert.
 func buildActivityMinuteRecords(
 	sessionID int64,
 	nowMinute time.Time,

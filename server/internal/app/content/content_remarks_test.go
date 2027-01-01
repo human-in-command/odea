@@ -233,13 +233,11 @@ func TestRemarkReplyScopeGuards(t *testing.T) {
 		return tid == 10, nil
 	})
 
-	// 1. ResolveParentRemarkAnchor must not copy anchor from unreadable thread 99.
 	anchor, ver, resumed := svc.ResolveParentRemarkAnchor(context.Background(), op, 10, 5, 11, nil)
 	if resumed || len(anchor) != 0 || ver != nil {
 		t.Fatalf("expected unreadable parent anchor to be ignored, got resumed=%v anchor=%s ver=%v", resumed, string(anchor), ver)
 	}
 
-	// 2. AddBlockRemark must return uniform 404 for unreadable, cross-deck, and missing reply_to.
 	for _, replyID := range []int64{5, 6, 999} {
 		_, _, err := svc.AddBlockRemark(context.Background(), op, 10, 11, AddBlockRemarkInput{
 			Body:    "reply",

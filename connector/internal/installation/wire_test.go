@@ -7,9 +7,7 @@ import (
 	"odea/connector/internal/v3fake"
 )
 
-// served: the body of a name check. A refusal has its own shape, and the
-// server does not send the "machine" the connector also reads: the rest is
-// held against the server's type.
+// A refusal has its own shape: the server does not send the `machine` field that the connector also reads.
 func served(rep map[string]string) []byte {
 	b, err := json.Marshal(rep)
 	if err != nil {

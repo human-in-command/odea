@@ -5,15 +5,12 @@ import (
 	"unicode/utf8"
 )
 
-// MaxGlobalMCPNameLen bounds, in characters, a global MCP server name Odea
-// stores and accepts.
 const MaxGlobalMCPNameLen = 200
 
 // GlobalMCPNameProblem names why a global MCP server name is refused. The list
 // is closed; GlobalMCPNameValid is the absence of a problem.
 type GlobalMCPNameProblem string
 
-// Global MCP name problems, in the order they are checked.
 const (
 	GlobalMCPNameValid            GlobalMCPNameProblem = ""
 	GlobalMCPNameEmptyOrTooLong   GlobalMCPNameProblem = "empty_or_too_long"
@@ -21,11 +18,8 @@ const (
 	GlobalMCPNameControlCharacter GlobalMCPNameProblem = "control_character"
 )
 
-// ValidateGlobalMCPName is the single rule for a global MCP server name, used
-// by the server (decisions, declaration) and by the connector (what it
-// declares). Odea stores names only: after trimming, a name has 1 to
-// MaxGlobalMCPNameLen characters, is never a URL and holds no control
-// character. It returns the trimmed name and the first problem found.
+// Shared by the server and the connector: one rule for a global MCP name.
+// A name is never a URL and holds no control character.
 func ValidateGlobalMCPName(raw string) (string, GlobalMCPNameProblem) {
 	name := strings.TrimSpace(raw)
 	if name == "" || utf8.RuneCountInString(name) > MaxGlobalMCPNameLen {

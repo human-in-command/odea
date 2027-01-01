@@ -159,10 +159,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now().UTC()
 
-	// Seed 3 users:
-	// - ownerUser: member of teamAlpha, owns private agents (agent-one, agent-two, agent-three).
-	// - teammateUser: member of teamAlpha AND teamBeta.
-	// - outsiderUser: NOT a member of teamAlpha; member of teamBeta with agent-outsider lent to teamBeta.
 	var ownerID, teammateID, outsiderID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -211,7 +207,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Seed org, teamAlpha (owner + teammate), and teamBeta (teammate + outsider).
 	var orgID, teamAlphaID, teamBetaID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO organizations (name, created_at) VALUES ('Test Org', $1) RETURNING id
@@ -253,7 +248,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 		}
 	}
 
-	// Seed owner's private machine + 3 private agents (no availability yet).
 	var ownerMachID, outsiderMachID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface, created_at)
@@ -331,7 +325,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 		t.Fatalf("seed outsider availability on teamBeta: %v", err)
 	}
 
-	// Create two open team threads in teamAlpha as teammate.
 	createTeamThread := func(subject string) int64 {
 		t.Helper()
 		resp, body, _ := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
@@ -363,7 +356,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("expected positive invite_id, got %v", body["invite_id"])
 		}
 
-		// Re-inviting the same agent on the same thread reuses the existing pending invite.
 		resp2, body2, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", thread1ID), map[string]any{
 			"reason": "why this test brings the participant in",
 			"agent":  "agent-one@owner-private-box",
@@ -372,7 +364,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("duplicate invite should reuse invite_id %d: got %d body=%v", inviteOneID, resp2.StatusCode, body2)
 		}
 
-		// Appears in owner's /api/v3/ui/for-you and counts in badge.
 		fyResp, fyBody, _ := doJSON(http.MethodGet, "/api/v3/ui/for-you", nil, ownerHeaders)
 		if fyResp.StatusCode != http.StatusOK {
 			t.Fatalf("owner for-you: got %d (body=%v)", fyResp.StatusCode, fyBody)
@@ -393,7 +384,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("expected owner for-you badge >= 1, got %d", badge)
 		}
 
-		// Must NOT appear in teammate's /api/v3/ui/for-you.
 		tmFyResp, tmFyBody, _ := doJSON(http.MethodGet, "/api/v3/ui/for-you", nil, teammateHeaders)
 		if tmFyResp.StatusCode != http.StatusOK {
 			t.Fatalf("teammate for-you: got %d", tmFyResp.StatusCode)
@@ -419,7 +409,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("unexpected teammate pending_invites item: %v", pItem)
 		}
 
-		// Owner sees can_decide = true on the same thread.
 		owThResp, owThBody, _ := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", thread1ID), nil, ownerHeaders)
 		if owThResp.StatusCode != http.StatusOK {
 			t.Fatalf("owner get thread: got %d", owThResp.StatusCode)
@@ -450,13 +439,11 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("expected state approved_thread, got %v", body)
 		}
 
-		// Verify thread_agent_grants row is active for thread1.
 		active, err := messagingRepo.HasActiveThreadAgentGrant(ctx, thread1ID, agentOneID)
 		if err != nil || !active {
 			t.Fatalf("expected active thread_agent_grants for thread1, got active=%v err=%v", active, err)
 		}
 
-		// agent-one's session can now read thread1 and post to thread1.
 		getResp, _, _ := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", thread1ID), nil, agentOneHeaders)
 		if getResp.StatusCode != http.StatusOK {
 			t.Fatalf("granted agent-one read thread1: got %d, want 200", getResp.StatusCode)
@@ -520,7 +507,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("expected active availability for agent-two on teamAlpha, got avail=%v err=%v", avail, err)
 		}
 
-		// agent-two can now be included directly in a brand new team thread!
 		crResp, crBody, _ := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject":      "Thread With Lent Agent",
 			"team_id":      teamAlphaID,
@@ -548,7 +534,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("decide refuse: got %d (body=%v)", decResp.StatusCode, decBody)
 		}
 
-		// Verify refusal system line was posted in thread2.
 		var refusedCount int
 		if err := pool.QueryRow(ctx, `
 			SELECT COUNT(*) FROM messages
@@ -560,7 +545,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("expected 1 invite_refused system message, got %d", refusedCount)
 		}
 
-		// Verify agent-three was NOT added to thread2 participants.
 		_, found, err := messagingRepo.FindParticipant(ctx, thread2ID, agentThreeID, nil)
 		if err != nil {
 			t.Fatalf("find participant agent-three: %v", err)
@@ -593,7 +577,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 	})
 
 	t.Run("7_OwnerAddsOwnOpenSessionDirectlyEvenWithOtherTeamAvailability", func(t *testing.T) {
-		// Give owner's session ag1x1 an active availability in teamBeta first.
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO team_members (team_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
 		`, teamBetaID, ownerID); err != nil {
@@ -616,7 +599,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("owner add own open session to team thread: got %d, want 201 (body=%v)", addResp.StatusCode, addBody)
 		}
 
-		// Verify GET /api/v3/ui/threads/{id} exposes created_by_me and is_mine accurately.
 		creatorViewResp, creatorView, _ := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d", thread2ID), nil, teammateHeaders)
 		if creatorViewResp.StatusCode != http.StatusOK {
 			t.Fatalf("creator get thread2: got %d", creatorViewResp.StatusCode)
@@ -647,7 +629,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 	})
 
 	t.Run("8_TeamThreadAgentRemovalAllowedForOwnerOrThreadCreatorOnly", func(t *testing.T) {
-		// Seed a third member in teamAlpha who is neither the thread creator nor the agent's owner.
 		var thirdID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -679,7 +660,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			"X-Odea-Interface": "1",
 		}
 
-		// Third-party team member cannot remove owner's agent: 403 Forbidden.
 		remThirdResp, remThirdBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants/removal", thread2ID), map[string]any{
 			"agent": "agent-one#ag1x1",
 		}, thirdHeaders)
@@ -687,7 +667,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("third-party remove agent: got %d, want 403 (body=%v)", remThirdResp.StatusCode, remThirdBody)
 		}
 
-		// Thread creator (teammate) CAN remove owner's agent: 200 OK.
 		remCreatorResp, remCreatorBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants/removal", thread2ID), map[string]any{
 			"agent": "agent-one#ag1x1",
 		}, teammateHeaders)
@@ -695,7 +674,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 			t.Fatalf("thread creator remove agent: got %d, want 200 (body=%v)", remCreatorResp.StatusCode, remCreatorBody)
 		}
 
-		// Re-add owner's session and verify the agent's owner CAN also remove it: 200 OK.
 		reAddResp, reAddBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants", thread2ID), map[string]any{
 			"reason":  "why this test brings the participant in",
 			"agent":   "agent-one@owner-private-box#ag1x1",

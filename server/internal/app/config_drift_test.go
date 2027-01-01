@@ -52,7 +52,6 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		return sessID, code, actionID
 	}
 
-	// 1. Escalation to max: asked (claude-opus-5-5, medium), applied (claude-opus-5-5, max).
 	sessEscID, sessEscCode, actEscID := newLaunchedSession("e", "claude-code", map[string]any{
 		"tool":      "claude-code",
 		"model":     "claude-opus-5-5",
@@ -60,7 +59,6 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		"level":     "advanced",
 	})
 
-	// 2. Delayed effort report: tick 1 reports model only, tick 2 reports mismatched effort.
 	sessDelayedID, sessDelayedCode, actDelayedID := newLaunchedSession("d", "claude-code", map[string]any{
 		"tool":      "claude-code",
 		"model":     "claude-opus-5-5",
@@ -68,7 +66,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		"level":     "advanced",
 	})
 
-	// 3. Equivalent model spelling (account prefix + case): zero drift.
+	// Account prefix and case are equivalent spellings: no drift.
 	sessNormID, sessNormCode, _ := newLaunchedSession("n", "zcode", map[string]any{
 		"tool":      "zcode",
 		"model":     "account:zai-plan/GLM-5.4",
@@ -76,7 +74,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		"level":     "standard",
 	})
 
-	// 4. Effort suffix in requested model matching separate applied effort: zero drift.
+	// An effort suffix on the requested model matches the applied effort: no drift.
 	sessSuffixID, sessSuffixCode, _ := newLaunchedSession("s", "gemini", map[string]any{
 		"tool":  "gemini",
 		"model": "gemini-4-neon-high",
@@ -102,7 +100,6 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		MachineName: "mach-" + suffix,
 	}
 
-	// Tick 1 across all sessions.
 	if _, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessEscID, Tool: "claude-code", Model: "claude-opus-5-5", Reasoning: "max"},
 		{SessionID: sessDelayedID, Tool: "claude-code", Model: "claude-opus-5-5", Reasoning: ""},
@@ -113,7 +110,6 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		t.Fatalf("PutConnectorSessionMetrics tick 1: %v", err)
 	}
 
-	// Delayed session has not reported effort yet -> zero incidents so far.
 	delayedAfterTick1, err := incSvc.List(ctx, machActor, domain.IncidentFilter{
 		Kind:        domain.IncidentKindConfigDrift,
 		SessionCode: sessDelayedCode,
@@ -125,7 +121,6 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		t.Fatalf("expected 0 incidents before effort is reported, got %d", len(delayedAfterTick1))
 	}
 
-	// Tick 2: repeat on esc (must NOT duplicate), first effort on delayed (must record 1 warning).
 	clk.Advance(15 * time.Second)
 	if _, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessEscID, Tool: "claude-code", Model: "claude-opus-5-5", Reasoning: "max"},
@@ -134,7 +129,6 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		t.Fatalf("PutConnectorSessionMetrics tick 2: %v", err)
 	}
 
-	// Tick 3: repeat on both esc and delayed (still at most 1 incident per session).
 	clk.Advance(15 * time.Second)
 	if _, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessEscID, Tool: "claude-code", Model: "claude-opus-5-5", Reasoning: "max"},
@@ -143,7 +137,6 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		t.Fatalf("PutConnectorSessionMetrics tick 3: %v", err)
 	}
 
-	// Direct RecordOnceForSession retry on sessEscCode must also be a no-op.
 	if _, inserted, err := incSvc.RecordOnceForSession(ctx, machActor, domain.ConnectorIncident{
 		Kind:        domain.IncidentKindConfigDrift,
 		Severity:    domain.IncidentSeverityCritical,
