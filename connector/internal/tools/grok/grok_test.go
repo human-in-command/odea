@@ -155,7 +155,6 @@ func TestGrokCommand(t *testing.T) {
 		"--output-format", "streaming-json", "--always-approve", "--no-subagents",
 		"-s", testUUID, "--model", "grok-build",
 		"--sandbox", "workspace-write",
-		"-p", "Instruction: -rm everything",
 	}
 	if !slices.Equal(argv, want) {
 		t.Fatalf("first turn argv:\n got %q\nwant %q", argv, want)

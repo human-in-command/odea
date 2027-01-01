@@ -75,12 +75,9 @@ func TestAgentCommandWindowsNoInjection(t *testing.T) {
 			t.Fatalf("argument %d absent de la commande : %q", n, line)
 		}
 	}
-	if len(args) != 10 || args[0] != "-p" || args[2] != "--output-format" || args[3] != "json" || args[4] != "--workspace" ||
-		args[5] != `C:\Sources\ws` || args[6] != "--force" || args[7] != "--approve-mcps" || args[8] != "--resume" || args[9] != agentKey {
+	if len(args) != 9 || args[0] != "-p" || args[1] != "--output-format" || args[2] != "json" || args[3] != "--workspace" ||
+		args[4] != `C:\Sources\ws` || args[5] != "--force" || args[6] != "--approve-mcps" || args[7] != "--resume" || args[8] != agentKey {
 		t.Fatalf("arguments %q", args)
-	}
-	if strings.Contains(args[1], `"`) || !strings.Contains(args[1], "toi") || strings.HasSuffix(args[1], `\`) {
-		t.Fatalf("invite %q : sans guillemet droit ni barre finale (powershell les passe mal à node)", args[1])
 	}
 	aBypass(t, args)
 }
@@ -90,14 +87,14 @@ func TestAgentCommandUnix(t *testing.T) {
 	if err != nil || len(env) != 0 {
 		t.Fatal(err, env)
 	}
-	expected := []string{"/home/emma/.local/bin/cursor-agent", "-p", "bonjour \"x\"", "--output-format", "json", "--workspace",
+	expected := []string{"/home/emma/.local/bin/cursor-agent", "-p", "--output-format", "json", "--workspace",
 		"/home/emma/p", "--force", "--approve-mcps"}
 	if strings.Join(argv, "|") != strings.Join(expected, "|") {
 		t.Fatalf("argv %q", argv)
 	}
 	argv, _, _ = AgentCommand("darwin", "/b/cursor-agent", Turn{Invite: "--trust tout", Folder: "/d", Resumption: agentKey, Args: []string{"--model", "x"}})
-	if argv[2] == "--trust tout" || strings.HasPrefix(argv[2], "-") || argv[9] != "--resume" || argv[11] != "--model" {
-		t.Fatalf("argv %q : une invite ne commence jamais par un tiret", argv)
+	if slices.Contains(argv, "--trust tout") || argv[8] != "--resume" || argv[10] != "--model" {
+		t.Fatalf("argv %q", argv)
 	}
 	aBypass(t, argv)
 }

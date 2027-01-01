@@ -28,7 +28,6 @@ func TestPromptCacheUnsetIsZeroChange(t *testing.T) {
 		"/x/claude", "--bg", "--permission-mode", "bypassPermissions", "-n", "odea-12-dev",
 		"--model", "claude-opus-5-5", "--effort", "high",
 		"--settings", settingsWithoutIsolation,
-		"brief",
 	}
 	if !reflect.DeepEqual(cmdNoIso, wantNoIso) {
 		t.Fatalf("unset no-isolation command = %q, want %q", cmdNoIso, wantNoIso)
@@ -43,7 +42,6 @@ func TestPromptCacheUnsetIsZeroChange(t *testing.T) {
 	wantWorktree := []string{
 		"/x/claude", "--bg", "--permission-mode", "bypassPermissions", "-n", "odea-12-dev",
 		"--model", "claude-opus-5-5", "--effort", "high",
-		"brief",
 	}
 	if !reflect.DeepEqual(cmdWorktree, wantWorktree) {
 		t.Fatalf("unset worktree command = %q, want %q", cmdWorktree, wantWorktree)

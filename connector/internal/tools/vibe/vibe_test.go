@@ -195,7 +195,7 @@ func TestVibeCommand31And22(t *testing.T) {
 	}
 	want := []string{
 		"/usr/local/bin/vibe",
-		"--prompt", "Instruction: -rm -rf /",
+		"--prompt",
 		"--output", "streaming",
 		"--auto-approve",
 		"--trust",
