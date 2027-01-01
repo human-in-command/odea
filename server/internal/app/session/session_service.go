@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	sessionports "odea/server/internal/ports/session"
+	structuresports "odea/server/internal/ports/structures"
 	"odea/shared/apiv3"
 )
 
@@ -72,7 +73,7 @@ type Stores struct {
 	Capabilities   sessionports.SessionCapabilitiesRepository
 	Pulse          sessionports.SessionPulseRepository
 	PulseWakeups   sessionports.SessionPulseWakeupRepository
-	OpenSeats      ports.OpenSeatReader
+	OpenSeats      structuresports.OpenSeatReader
 	ThreadTeam     sessionports.SessionThreadTeamRepository
 	Support        sessionports.SessionSupportRepository
 	Candidates     sessionports.SessionCandidatesRepository

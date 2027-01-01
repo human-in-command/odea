@@ -1,4 +1,4 @@
-package ports
+package structures
 
 import (
 	"context"

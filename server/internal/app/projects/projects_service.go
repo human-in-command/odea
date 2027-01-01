@@ -12,6 +12,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	projectports "odea/server/internal/ports/projects"
+	structuresports "odea/server/internal/ports/structures"
 	"odea/shared/apiv3"
 )
 
@@ -37,7 +38,7 @@ type Stores struct {
 	ViewLookups       projectports.ViewLookups
 	AutoAnswers       projectports.ProjectAutoAnswers
 	Colors            projectports.ProjectColors
-	OpenSeats         ports.OpenSeatReader
+	OpenSeats         structuresports.OpenSeatReader
 }
 
 type Service struct {

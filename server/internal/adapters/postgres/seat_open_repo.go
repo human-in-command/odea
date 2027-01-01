@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	structuresports "odea/server/internal/ports/structures"
 )
 
-var _ ports.OpenSeatReader = (*StructureObservationRepo)(nil)
+var _ structuresports.OpenSeatReader = (*StructureObservationRepo)(nil)
 
 func (r *StructureObservationRepo) ReadOpenSeatsOf(ctx context.Context, ownerUserID, readerSessionID int64) ([]domain.OpenSeatEntry, error) {
 	var entries []domain.OpenSeatEntry
