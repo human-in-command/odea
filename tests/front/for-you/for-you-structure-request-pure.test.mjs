@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import nodeTest from 'node:test';
 import { currentAppLanguage, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.ts';
-import { plansMissing, requestLines, requestRows, requestTitle, sendAnswer, heldSignature } from '../../../web/js/for-you/for-you-structure-request-pure.ts';
+import { plansMissing, requestLines, requestRows, requestTitle, sendAnswer } from '../../../web/js/for-you/for-you-structure-request-pure.ts';
 import { entryText, entryTitle, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 import { systemViews } from '../../../web/js/for-you/for-you-system-pure.ts';
 
