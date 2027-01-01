@@ -160,3 +160,92 @@ func TestARequestIsRemindedThenMovesUpToTheOwnerPG(t *testing.T) {
 	}
 	bench.openAt("without a seat, nothing moves", noSeat, outside, true)
 }
+
+func (bench *structureBench) ownerAsked(thread, session int64) int64 {
+	bench.t.Helper()
+	message := bench.asked(thread, nil, session)
+	pgExec(bench.t, bench.ctx, bench.pool, `UPDATE messages SET author_agent = (SELECT id FROM agents WHERE user_id = $2 AND agent_type = 'human') WHERE id = $1`, message, bench.user)
+	return message
+}
+
+func (bench *structureBench) leftRequests(crew int64) []domain.AttentionRequest {
+	bench.t.Helper()
+	facts, err := bench.crews.ReadAttentionFacts(bench.ctx, bench.user, crew, bench.now)
+	if err != nil {
+		bench.t.Fatalf("read what needs attention: %v", err)
+	}
+	return facts.LeftRequests
+}
+
+func TestARequestOfTheOwnerWaitsForWhoeverTakesTheSeatPG(t *testing.T) {
+	_, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.install(ledPlan(true), nil)
+	lead, desk, next := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
+	bench.hold(crew, "lead", lead)
+	bench.hold(crew, "desk", desk)
+	bench.close(lead, apiv3.SessionEndStopRequested)
+	message := bench.ownerAsked(bench.personal(), desk)
+	bench.close(desk, apiv3.SessionEndStopRequested)
+	bench.openAt("the whole crew has gone", message, desk, true)
+	if left := bench.leftRequests(crew); len(left) != 1 || left[0].MessageID != message || left[0].Seat != "desk" {
+		t.Errorf("left requests = %+v", left)
+	}
+	if followed := bench.followWaits(bench.now.Add(40 * time.Hour)); followed != 0 {
+		t.Errorf("followed = %d while nobody is there", followed)
+	}
+	bench.hold(crew, "desk", next)
+	if followed := bench.followWaits(bench.now.Add(41 * time.Hour)); followed != 1 {
+		t.Errorf("followed = %d once the seat is taken", followed)
+	}
+	bench.openAt("whoever takes the seat", message, next, true)
+	if left := bench.leftRequests(crew); len(left) != 0 {
+		t.Errorf("left requests = %+v once somebody has it", left)
+	}
+}
+
+func TestASeatOutOfThePlanClosesOnlyWhatTheOwnerAskedPG(t *testing.T) {
+	_, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.install(ledPlan(true), nil)
+	desk := bench.declare("bbbbb")
+	bench.hold(crew, "desk", desk)
+	thread := bench.personal()
+	fromOwner, fromAgent := bench.ownerAsked(thread, desk), bench.asked(thread, nil, desk)
+	if err := bench.crews.StopSeat(bench.ctx, crew, "desk", "lead", bench.now); err != nil {
+		t.Fatalf("stop the seat: %v", err)
+	}
+	bench.close(desk, apiv3.SessionEndStopRequested)
+	bench.openAt("nobody takes over what the owner asked", fromOwner, desk, false)
+	bench.openAt("what an agent asked goes to the owner", fromAgent, 0, true)
+	if lines := bench.id(`SELECT count(*) FROM messages WHERE thread_id = $1 AND event = 'request_unanswered' AND silent`, thread); lines != 1 {
+		t.Errorf("%d silent lines say that the request is closed, want 1", lines)
+	}
+}
+
+func TestAnUnansweredAgreementGoesUpPG(t *testing.T) {
+	_, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.install(ledPlan(true), nil)
+	lead, asker := bench.declare("aaaaa"), bench.declare("bbbbb")
+	bench.hold(crew, "lead", lead)
+	bench.hold(crew, "desk", asker)
+	waiting := (&observingBench{structureBench: bench}).keep(crew, 0, asker, domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"}).ID
+	for _, step := range []struct {
+		name     string
+		after    time.Duration
+		followed int
+		told     int
+		seat     domain.SeatKey
+	}{
+		{"never told: told at once", time.Minute, 1, 1, "lead"},
+		{"the reminder", 2 * time.Hour, 1, 2, "lead"},
+		{"the owner", 4 * time.Hour, 1, 3, ""},
+		{"the end of the way", 40 * time.Hour, 0, 3, ""},
+	} {
+		if followed := bench.followWaits(bench.now.Add(step.after)); followed != step.followed {
+			t.Errorf("%s: %d followed, want %d", step.name, followed, step.followed)
+		}
+		bench.told(lead, step.told)
+		if found, err := bench.crews.FindAgreement(bench.ctx, waiting); err != nil || found.Approver.Seat != step.seat || found.State != domain.CrewAgreementPending {
+			t.Errorf("%s: %+v, %v", step.name, found, err)
+		}
+	}
+}

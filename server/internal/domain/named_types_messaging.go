@@ -174,6 +174,7 @@ const (
 	MessageEventRemoved                MessageEvent = "removed"
 	MessageEventRenamed                MessageEvent = "renamed"
 	MessageEventReopened               MessageEvent = "reopened"
+	MessageEventRequestUnanswered      MessageEvent = "request_unanswered"
 	MessageEventRequestWithdrawn       MessageEvent = "request_withdrawn"
 	MessageEventSecretForHuman         MessageEvent = "secret_for_human"
 	MessageEventStepAdded              MessageEvent = "step_added"

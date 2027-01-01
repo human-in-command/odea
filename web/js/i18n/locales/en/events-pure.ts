@@ -138,6 +138,7 @@ export const TEXTS: Record<string, string> = {
   'ev.question_expired_settled': 'The question reached its time limit: it is settled with the answers received',
   'ev.answer_missing': 'Thread #{n} is quiet and stays open. Answer still awaited from: {qui}',
   'ev.answer_missing_no_one': 'Thread #{n} is quiet and stays open: no one else can give the answer it waits for, so only the owner closes it',
+  'ev.request_unanswered': 'Request #{n} is closed without an answer: the seat that held it is no longer in the structure, and nobody takes it over',
   'ev.answer_missing_seat': 'seat “{name}”',
   'ev.answer_missing_owner': 'the owner',
   'ev.answer_missing_or': ' or ',

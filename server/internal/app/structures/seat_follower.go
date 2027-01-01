@@ -87,7 +87,7 @@ func (follower *SeatFollower) followRequests(ctx context.Context, crewID int64, 
 
 func (follower *SeatFollower) moveUp(ctx context.Context, move domain.RequestMove, now time.Time) (bool, error) {
 	moved, hasMoved, err := follower.waits.MoveRequest(ctx, move, now)
-	if err == nil && hasMoved && moved.Receiver.Party == domain.PlanPartyOwner {
+	if err == nil && moved.IsHanded && moved.Receiver.Party == domain.PlanPartyOwner {
 		shared.PublishUserEvent(ctx, follower.bus, follower.clock, move.Work.Situation.Owner, domain.LiveRequestCreated{
 			ThreadID: moved.Request.ThreadID, MessageID: moved.Request.MessageID, Kind: domain.MessageKindRequest,
 		})

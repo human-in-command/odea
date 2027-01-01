@@ -41,6 +41,11 @@ func (r *CrewRepo) ListFollowedCrews(ctx context.Context) ([]int64, error) {
 
 const crewOwnerSQL = `(SELECT owner_user_id FROM followed)`
 
+func goneSessionSQL(session string) string {
+	return session + `.ended_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM handoffs next
+		WHERE next.session_id = ` + session + `.id AND next.state IN ('handoff_note', 'launch', 'hibernated'))`
+}
+
 func ownerPauseSQL(session, resumedAlso string) string {
 	return waitingCardSQL(
 		"card.author_session IN (SELECT mine.id FROM sessions mine WHERE mine.lineage_id = "+session+".lineage_id)",
@@ -56,10 +61,10 @@ var awaitedRequestsSQL = `
 		SELECT st.owner_user_id FROM crews c JOIN structures st ON st.id = c.structure_id WHERE c.id = $1 AND c.removed_at IS NULL
 	)
 	SELECT rs.id, m.id, m.thread_id, m.created_at, rs.started_at, rs.eta_minutes,
-	       COALESCE(wait.seat_key, held.seat_key, held.counts_for_key, ''),
+	       COALESCE(CASE WHEN held.stops_since IS NOT NULL THEN held.counts_for_key END, wait.seat_key, held.seat_key, held.counts_for_key, ''),
 	       COALESCE(wait.asked_at, GREATEST(m.created_at, held.started_at), m.created_at),
 	       wait.reminded_at, COALESCE(wait.has_announced, FALSE) OR rs.eta_minutes IS NOT NULL, COALESCE(wait.left_seats, '{}'),
-	       held.stops_since IS NOT NULL,
+	       held.stops_since IS NOT NULL, held.id IS NULL AND ` + goneSessionSQL("hs") + `,
 	       ` + gestureActorColumnsSQL("ha", "hs", "hm", "hu", "held") + `,
 	       ` + ownerPauseSQL("hs", "NULL::timestamptz") + `,
 	       ` + gestureActorColumnsSQL("qa", "qs", "qm", "qu", "asking") + `,
@@ -107,7 +112,7 @@ func scanAwaitedRequest(rows pgx.Rows) (domain.AwaitedRequest, error) {
 	var announced *int
 	columns := []any{
 		&request.StatusID, &request.Request.MessageID, &request.Request.ThreadID, &request.Request.PostedAt, &startedAt, &announced,
-		&seat, &request.Wait.AskedAt, &remindedAt, &request.Wait.HasAnnounced, &left, &request.IsStopping,
+		&seat, &request.Wait.AskedAt, &remindedAt, &request.Wait.HasAnnounced, &left, &request.IsStopping, &request.IsHolderGone,
 	}
 	columns = append(append(columns, holder.columns()...), &request.HolderPause.IsWaiting, &holderResumed)
 	columns = append(append(columns, requester.columns()...), &request.RequesterPause.IsWaiting, &requesterResumed)

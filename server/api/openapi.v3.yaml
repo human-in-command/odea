@@ -46362,6 +46362,13 @@ components:
           $ref: '#/components/schemas/DomainEventActor'
         reason:
           type: string
+    DomainRequestUnansweredEvent:
+      type: object
+      required:
+        - request_id
+      properties:
+        request_id:
+          type: integer
     DomainRequestWithdrawnEvent:
       type: object
       required:
@@ -47137,6 +47144,7 @@ components:
         - $ref: '#/components/schemas/DomainRemovedEvent'
         - $ref: '#/components/schemas/DomainRenamedEvent'
         - $ref: '#/components/schemas/DomainReopenedEvent'
+        - $ref: '#/components/schemas/DomainRequestUnansweredEvent'
         - $ref: '#/components/schemas/DomainRequestWithdrawnEvent'
         - $ref: '#/components/schemas/DomainSecretForHumanEvent'
         - $ref: '#/components/schemas/DomainStepAddedEvent'
@@ -47931,6 +47939,7 @@ components:
             - removed
             - renamed
             - reopened
+            - request_unanswered
             - request_withdrawn
             - secret_for_human
             - step_added
@@ -48147,6 +48156,7 @@ components:
             - removed
             - renamed
             - reopened
+            - request_unanswered
             - request_withdrawn
             - secret_for_human
             - step_added

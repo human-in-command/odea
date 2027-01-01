@@ -44,5 +44,27 @@ func (move RequestMove) Moved(receiver RequestReceiver, holder string) MovedRequ
 			holders++
 		}
 	}
-	return MovedRequest{Request: move.Request.Request, From: from, Holders: holders, Cause: move.Cause, Receiver: receiver, Holder: holder}
+	requester := move.Request.Requester
+	return MovedRequest{
+		Request: move.Request.Request, From: from, Holders: holders, Cause: move.Cause, Receiver: receiver, Holder: holder,
+		IsFromOutside: requester.Account != 0 && requester.Account != move.Work.Situation.Owner,
+	}
+}
+
+func (move RequestMove) ClosesUnanswered(receiver RequestReceiver) bool {
+	_, isPlanned := move.Work.Situation.Plan.seat(move.Request.Wait.Seat)
+	hasLeftPlan := move.Request.IsStopping || !isPlanned
+	return move.Cause == RequestMoveSessionEnded && hasLeftPlan && receiver.Party == PlanPartyOwner && receiver.IsRequester
+}
+
+func (move RequestMove) WaitWithoutReceiver() SeatWait {
+	wait := move.Request.Wait
+	wait.LeftSeats = slices.Clone(wait.LeftSeats)
+	if last := len(wait.LeftSeats) - 1; last >= 0 && move.Request.isAtRequester(move.Work.CrewID) {
+		wait.Seat = wait.LeftSeats[last]
+	}
+	if !slices.Contains(wait.LeftSeats, wait.Seat) {
+		wait.LeftSeats = append(wait.LeftSeats, wait.Seat)
+	}
+	return wait
 }

@@ -63,6 +63,9 @@ func (r *CrewRepo) moveLockedRequest(ctx context.Context, move domain.RequestMov
 		if move.IsKeptByHolder(receiver) {
 			return move.Moved(receiver, move.Request.Holder.Address), r.saveRequestWait(ctx, move.Work.CrewID, move.Request.StatusID, move.Request.Wait)
 		}
+		if move.ClosesUnanswered(receiver) {
+			return move.Moved(receiver, ""), r.closeUnanswered(ctx, move, now)
+		}
 		handed := handedRequest{statusID: move.Request.StatusID, address: move.Request.Holder.Address}
 		if !receiver.IsRequester {
 			var err error
@@ -79,15 +82,37 @@ func (r *CrewRepo) moveLockedRequest(ctx context.Context, move domain.RequestMov
 			move.Open[receiver.Lineage]++
 		}
 		moved := move.Moved(receiver, handed.address)
-		statusID := handed.statusID
-		if statusID == 0 {
-			statusID = move.Request.StatusID
+		moved.IsHanded = handed.statusID != 0 && !receiver.IsRequester
+		if receiver.Party == domain.PlanPartyOwner && !moved.IsHanded {
+			if err := r.saveRequestWait(ctx, move.Work.CrewID, move.Request.StatusID, move.WaitWithoutReceiver()); err != nil || handed.statusID == 0 {
+				return moved, err
+			}
+			return moved, r.tellMove(ctx, move, moved, handed, now)
 		}
-		if err := r.saveRequestWait(ctx, move.Work.CrewID, statusID, move.Request.Wait.PassedTo(receiver, now)); err != nil || handed.statusID == 0 {
+		if err := r.saveRequestWait(ctx, move.Work.CrewID, handed.statusID, move.Request.Wait.PassedTo(receiver, now)); err != nil {
 			return moved, err
 		}
 		return moved, r.tellMove(ctx, move, moved, handed, now)
 	}
+}
+
+func (r *CrewRepo) closeUnanswered(ctx context.Context, move domain.RequestMove, now time.Time) error {
+	querier, threadID := QuerierFromContext(ctx, r.pool), move.Request.Request.ThreadID
+	if _, err := querier.Exec(ctx, `UPDATE request_statuses SET closed_at = $2, closed_cause = $3 WHERE id = $1`,
+		move.Request.StatusID, now, string(domain.RequestClosedCauseSessionEnded)); err != nil {
+		return fmt.Errorf("close request status %d without an answer: %w", move.Request.StatusID, err)
+	}
+	var ownerUserID, teamID *int64
+	if err := querier.QueryRow(ctx, `SELECT owner_user_id, team_id FROM threads WHERE id = $1`, threadID).Scan(&ownerUserID, &teamID); err != nil {
+		return fmt.Errorf("read who owns thread %d: %w", threadID, err)
+	}
+	closed := domain.RequestUnansweredEvent{RequestID: move.Request.Request.MessageID}
+	event, eventData, err := domain.EncodeEventFields(closed)
+	if err != nil {
+		return fmt.Errorf("encode the end of request %d: %w", closed.RequestID, err)
+	}
+	_, err = insertLaunchSystemMessage(ctx, querier, r.crypto, threadID, ownerUserID, teamID, closed.Line(), &event, event, eventData, now)
+	return err
 }
 
 func (r *CrewRepo) handRequest(ctx context.Context, move domain.RequestMove, receiver domain.RequestReceiver, now time.Time) (handedRequest, error) {
