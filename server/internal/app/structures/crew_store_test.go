@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 func (store *memoryStore) CreateCrew(_ context.Context, _ int64, crew domain.Crew) (int64, error) {
@@ -114,6 +115,23 @@ func (store *memoryStore) GetStructureChange(ctx context.Context, ownerUserID, c
 	}
 	_, err := store.GetStructure(ctx, ownerUserID, store.changes[changeID-1].StructureID)
 	return store.changes[changeID-1], err
+}
+
+func (store *memoryStore) GetLastVersionChange(_ context.Context, _, structureID int64, number int) (domain.StructureChangeRecord, error) {
+	for _, change := range slices.Backward(store.changes) {
+		if change.StructureID == structureID && change.Version == number && (change.Gesture == domain.CrewChangeEditDraft || change.Gesture == domain.CrewChangeValidate) {
+			return change, nil
+		}
+	}
+	return domain.StructureChangeRecord{}, domain.ErrNotFound
+}
+
+func (store *memoryStore) Publish(_ context.Context, channel string, event ports.Event) error {
+	if store.isWriting {
+		channel = "before the commit"
+	}
+	store.signals = append(store.signals, channel+" "+event.Type)
+	return nil
 }
 
 func (store *memoryStore) ListStructureChanges(context.Context, int64, int64) ([]domain.StructureChangeRecord, error) {

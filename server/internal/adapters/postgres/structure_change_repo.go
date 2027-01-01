@@ -111,6 +111,19 @@ func (r *CrewRepo) GetStructureChange(ctx context.Context, ownerUserID, changeID
 	return found[0], nil
 }
 
+func (r *CrewRepo) GetLastVersionChange(ctx context.Context, ownerUserID, structureID int64, number int) (domain.StructureChangeRecord, error) {
+	found, err := r.listStructureChanges(ctx, ownerUserID, `ch.id = (
+		SELECT max(asked.id) FROM structure_changes asked
+		WHERE asked.structure_id = $2 AND asked.version_number = $3 AND asked.gesture IN ('edit_draft', 'validate'))`, structureID, number)
+	if err == nil && len(found) == 0 {
+		err = domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.StructureChangeRecord{}, fmt.Errorf("read the last change of version %d of structure %d: %w", number, structureID, err)
+	}
+	return found[0], nil
+}
+
 func (r *CrewRepo) ListStructureChanges(ctx context.Context, ownerUserID, structureID int64) ([]domain.StructureChangeRecord, error) {
 	changes, err := r.listStructureChanges(ctx, ownerUserID, `(ch.structure_id = $2
 		OR EXISTS (SELECT 1 FROM structure_change_crews left_it WHERE left_it.change_id = ch.id AND left_it.former_structure_id = $2))`, structureID)

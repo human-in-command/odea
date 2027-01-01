@@ -35,7 +35,6 @@ func TestARequestStandsWhileNothingMoved(t *testing.T) {
 		"remove, crew replaced":       {StructureChangeRecord{Gesture: CrewChangeRemove, Version: 2, Crews: touched}, draft, crews(Crew{ID: 4, StructureID: 9, Version: 2}), false},
 		"remove, crew removed":        {StructureChangeRecord{Gesture: CrewChangeRemove, Version: 2, Crews: touched}, draft, crews(Crew{ID: 4, StructureID: 1, Version: 2, RemovedAt: &removedAt}), false},
 		"remove, crew unknown":        {StructureChangeRecord{Gesture: CrewChangeRemove, Version: 2, Crews: touched}, draft, nil, false},
-		"switch":                      {StructureChangeRecord{Gesture: CrewChangeSwitchMode, Version: 2, Crews: touched}, draft, same, false},
 	} {
 		if got := example.change.StillStands(example.target, example.crews); got != example.want {
 			t.Errorf("%s: stands %t, want %t", name, got, example.want)
@@ -72,6 +71,7 @@ func TestWhichRequestsACallerReplaces(t *testing.T) {
 		"another repository":            {install(&bakery), nil, 0, ""},
 		"without a repository":          {install(nil), nil, 4, "another agent"},
 		"crew asked by one who is gone": {StructureChangeRecord{StructureID: 9, Gesture: CrewChangeRemove, Crews: onCrew(1)}, []int64{5}, 0, ""},
+		"mode asked beside another":     {StructureChangeRecord{StructureID: 9, Gesture: CrewChangeSwitchMode, Crews: onCrew(2)}, nil, 6, "another agent"},
 		"crew asked by another":         {StructureChangeRecord{StructureID: 9, Gesture: CrewChangeReplace, Crews: onCrew(2)}, nil, 6, "another agent"},
 	} {
 		replaced, refusal := caller.ReplacesRequests(example.asked, pending)
@@ -127,12 +127,68 @@ func TestARequestThatChangesNothingIsRefused(t *testing.T) {
 }
 
 func TestTheTotalWhenEverySeatIsFull(t *testing.T) {
-	plan := StructurePlan{Seats: []Seat{{HeldBy: PlanCount{AtMost: 2}}, {HeldBy: PlanCount{AtMost: 3}}}}
-	if got := plan.SessionsWhenFull(); got != (PlanCount{AtMost: 5}) {
-		t.Errorf("total = %+v", got)
+	limit := func(under int) *int { return &under }
+	one, three, unlimited := PlanCount{AtMost: 1}, PlanCount{AtMost: 3}, PlanCount{Unlimited: true}
+	team := func(under *int, last PlanCount) []Seat {
+		return []Seat{
+			{Key: "lead", HeldBy: one, SessionsUnder: under}, {Key: "first", Above: "lead", HeldBy: three},
+			{Key: "second", Above: "lead", HeldBy: three}, {Key: "third", Above: "lead", HeldBy: last},
+		}
 	}
-	plan.Seats[1].HeldBy = PlanCount{Unlimited: true}
-	if got := plan.SessionsWhenFull(); got != (PlanCount{Unlimited: true}) {
-		t.Errorf("total with an unlimited seat = %+v", got)
+	for name, example := range map[string]struct {
+		seats []Seat
+		want  PlanCount
+	}{
+		"no limit under the top":       {team(nil, three), PlanCount{AtMost: 10}},
+		"four under the top":           {team(limit(4), three), PlanCount{AtMost: 5}},
+		"four, one seat is unlimited":  {team(limit(4), unlimited), PlanCount{AtMost: 5}},
+		"nine under the top":           {team(limit(9), three), PlanCount{AtMost: 10}},
+		"a limit that is never met":    {team(limit(40), three), PlanCount{AtMost: 10}},
+		"none under the top":           {team(limit(0), three), one},
+		"unlimited, and nothing above": {team(nil, unlimited), unlimited},
+		"the top itself is unlimited":  {[]Seat{{Key: "lead", HeldBy: unlimited, SessionsUnder: limit(4)}}, unlimited},
+		"a limit two levels down": {[]Seat{
+			{Key: "lead", HeldBy: one}, {Key: "chief", Above: "lead", HeldBy: one, SessionsUnder: limit(2)}, {Key: "hands", Above: "chief", HeldBy: unlimited},
+		}, PlanCount{AtMost: 4}},
+		"a limit on every level below": {[]Seat{
+			{Key: "lead", HeldBy: one, SessionsUnder: limit(3)}, {Key: "chief", Above: "lead", HeldBy: one}, {Key: "hands", Above: "chief", HeldBy: PlanCount{AtMost: 5}},
+		}, PlanCount{AtMost: 4}},
+	} {
+		if got := (StructurePlan{Seats: example.seats}).SessionsWhenFull(); got != example.want {
+			t.Errorf("%s: %+v, want %+v", name, got, example.want)
+		}
+	}
+}
+
+func TestARequestAboutTheModeStandsUntilTheModeMoves(t *testing.T) {
+	removedAt := time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
+	request := StructureChangeRecord{Gesture: CrewChangeSwitchMode, Version: 2, Crews: []StructureChangeCrew{
+		{CrewID: 4, CrewName: "Shop", FormerStructureID: 1, FormerVersion: 2, FormerMode: CrewObserves, Mode: CrewBlocks},
+	}}
+	for name, example := range map[string]struct {
+		crew Crew
+		want bool
+	}{
+		"nothing moved":       {Crew{ID: 4, StructureID: 1, Version: 2, Mode: CrewObserves}, true},
+		"a newer version":     {Crew{ID: 4, StructureID: 1, Version: 3, Mode: CrewObserves}, true},
+		"already switched":    {Crew{ID: 4, StructureID: 1, Version: 2, Mode: CrewBlocks}, false},
+		"another structure":   {Crew{ID: 4, StructureID: 2, Version: 2, Mode: CrewObserves}, false},
+		"removed":             {Crew{ID: 4, StructureID: 1, Version: 2, Mode: CrewObserves, RemovedAt: &removedAt}, false},
+		"a crew nobody knows": {Crew{ID: 5}, false},
+	} {
+		if got := request.StillStands(StructureRecord{}, map[int64]Crew{example.crew.ID: example.crew}); got != example.want {
+			t.Errorf("%s: stands %v", name, got)
+		}
+	}
+	if got := request.whatWasApplied(); got != `the crew "Shop" is now in block` {
+		t.Errorf("applied = %q", got)
+	}
+}
+
+func TestACrewThatIsNotSeenIsCountedWithoutItsName(t *testing.T) {
+	change := StructureChangeRecord{Crews: []StructureChangeCrew{{CrewID: 1, CrewName: "Shop"}, {CrewID: 2, CrewName: "Bakery"}}}
+	shown := change.SeenWith([]CrewAtWork{{Crew: Crew{ID: 2}}})
+	if len(shown.Crews) != 1 || shown.Crews[0].CrewName != "Bakery" || shown.HiddenCrews != 1 || change.Crews[0].CrewName != "Shop" {
+		t.Errorf("shown = %+v, kept %+v", shown, change)
 	}
 }

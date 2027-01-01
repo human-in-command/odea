@@ -14,6 +14,8 @@ type structureJSON struct {
 	Version          int                                            `json:"version"`
 	State            domain.StructureVersionState                   `json:"state"`
 	ValidatedVersion int                                            `json:"validated_version,omitempty"`
+	FollowedVersion  int                                            `json:"followed_version"`
+	Request          *structureChangeJSON                           `json:"request,omitempty"`
 	Structure        domain.Structure                               `json:"structure"`
 	Documents        map[domain.PlanDocumentKey]defaultDocumentJSON `json:"documents"`
 	Missing          *structureMissingJSON                          `json:"missing,omitempty"`
@@ -67,7 +69,13 @@ func structureToJSON(view structuresapp.StructureView) structureJSON {
 	for key, documentID := range view.Version.Documents {
 		documents[key] = defaultDocumentJSON{ID: documentID, Title: view.DocumentTitles[documentID]}
 	}
+	var request *structureChangeJSON
+	if view.VersionRequest != nil {
+		line := changeToJSON(*view.VersionRequest)
+		request = &line
+	}
 	return structureJSON{
+		FollowedVersion: view.Record.FollowedVersion(), Request: request,
 		ID: view.Record.ID, Version: view.Version.Number, State: view.Version.State(), ValidatedVersion: view.Record.LastValidated,
 		Structure: shown, Documents: documents, Missing: missingToJSON(view.Missing), Crews: httpx.StructureCrewsOf(view.Crews),
 	}

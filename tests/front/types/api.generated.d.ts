@@ -7317,6 +7317,7 @@ export interface DomainLiveEvents {
   'repository.approval_requested': DomainLiveRepositoryApprovalRequested;
   'secret.approval_requested': DomainLiveSecretApprovalRequested;
   'project.color_changed': DomainLiveProjectColorChanged;
+  'structures.changed': DomainLiveStructuresChanged;
 }
 
 /** Go: odea/server/internal/domain.LiveGatewayExpired */
@@ -7620,6 +7621,9 @@ export interface DomainLiveSessionValue {
   metrics: Apiv3SessionMetricsView;
   session_id: number;
 }
+
+/** Go: odea/server/internal/domain.LiveStructuresChanged */
+export interface DomainLiveStructuresChanged {}
 
 /** Go: odea/server/internal/domain.LiveThreadClosedCold */
 export interface DomainLiveThreadClosedCold {
@@ -8320,6 +8324,8 @@ export interface ForYouStructureRequestJSON {
   comparison: StructureComparisonJSON;
   sessions_before: number | 'unlimited';
   sessions_after: number | 'unlimited';
+  mode_before?: DomainCrewMode;
+  mode_after?: DomainCrewMode;
   crews: StructureCrewJSON[] | null;
   held_seats: DomainCrewHeldSeats[] | null;
   open_threads: StructureOpenThreadJSON[] | null;
@@ -9488,6 +9494,8 @@ export interface StructuresStructureJSON {
   version: number;
   state: DomainStructureVersionState;
   validated_version?: number;
+  followed_version: number;
+  request?: StructuresStructureChangeJSON;
   structure: DomainStructure;
   documents: Record<string, StructuresDefaultDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;
