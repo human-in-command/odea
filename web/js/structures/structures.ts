@@ -50,12 +50,10 @@ interface Screen {
   status: HTMLElement;
   camera: Camera;
   signature: string;
-  facts: string;
   view: Loaded;
   acts: Acts;
   dirty: boolean;
   refusal: Flaw | null;
-  retry: (() => void) | null;
   opened: boolean;
   selected: string | null;
   linking: string[] | null;
@@ -136,7 +134,7 @@ function paintList(shown: Screen): void {
     shown.view = withCrew(shown.view);
     redrawSheet(shown, shown.view.structure.plan, sheetLayout(shown.sheet.nodes));
     paintList(shown);
-  }, close, shown.view.structure.plan, shown.dirty ? null : version);
+  }, close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null);
 }
 
 const shelfHost: ShelfHost = { editable: () => editable(), reload: () => loadStructures(), opened: () => { crewShown = null; } };
@@ -247,25 +245,17 @@ function editedSince(shown: Screen, sent: Loaded): boolean {
   return plan !== sent.structure.plan || name !== sent.structure.name || purpose !== sent.structure.purpose;
 }
 
-function dropAnswer(shown: Screen): void {
-  shown.refusal = null;
-  shown.retry = null;
-}
-
-const heldFacts = (view: Loaded): string => JSON.stringify([view.version, view.state, view.holders, view.crews]);
-
-async function send(shown: Screen, request: (view: Loaded, confirm?: boolean) => Promise<Loaded>, places: boolean, confirm?: boolean): Promise<void> {
+async function send(shown: Screen, request: (view: Loaded) => Promise<Loaded>, places: boolean): Promise<void> {
   if (shown.sending) return;
   const sent = shown.view;
   shown.sending = true;
   paintActs(shown);
   try {
-    const answer = await request(sent, confirm);
+    const answer = await request(sent);
     const edited = editedSince(shown, sent);
     const { name, purpose, plan, layout } = shown.view.structure;
     shown.view = withCrew(edited ? { ...answer, documents: { ...shown.view.documents, ...answer.documents }, structure: { ...answer.structure, name, purpose, plan, ...(layout ? { layout } : {}) } } : answer);
     shown.dirty = edited;
-    shown.facts = heldFacts(answer);
     shown.refusal = null;
     shown.versions = null;
     shown.sending = false;
@@ -276,8 +266,7 @@ async function send(shown: Screen, request: (view: Loaded, confirm?: boolean) =>
     shown.sending = false;
     const flaw = flawOf(error);
     if (flaw.code === 'structure_unchanged') shown.dirty = editedSince(shown, sent);
-    else if (flaw.code !== 'confirmation_required' || !editedSince(shown, sent)) shown.refusal = flaw;
-    shown.retry = () => void send(shown, request, places, true);
+    else shown.refusal = flaw;
     paintActs(shown);
   }
 }
@@ -301,6 +290,17 @@ function paintSeatPanel(shown: Screen, key: string): void {
       || change.field === 'reinforce_at' || change.field === 'sessions_under';
     apply(shown, editSeat(shown.view.structure.plan, key, change), !typed);
   }, removableSeat(plan, key) ? () => remove(shown, removeSeat(shown.view.structure.plan, key, tp('structures.new_thread'))) : null, close, plan, inCrew);
+}
+
+async function applyWaiting(crew: number): Promise<string> {
+  try {
+    await source.applyWaiting(crew);
+  } catch (error) {
+    return flawOf(error).why;
+  }
+  await loadStructures();
+  if (screen?.list === 'crews') paintList(screen);
+  return '';
 }
 
 async function seatFilled(key: string): Promise<void> {
@@ -456,11 +456,10 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
     versions: listButton('versions'),
     crews: listButton('crews'),
   };
-  const shown: Screen = { sheet, stage, panel, percent, mini, status, lists, heading, lang: document.documentElement.lang, sending: false, pressing: false, list: null, versions: null, versionsFailed: false, repositories: {}, title: titleBar, camera: { scale: 1, x: 0, y: 0 }, signature, facts: '', view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, retry: null, acts: acts({
+  const shown: Screen = { sheet, stage, panel, percent, mini, status, lists, heading, lang: document.documentElement.lang, sending: false, pressing: false, list: null, versions: null, versionsFailed: false, repositories: {}, title: titleBar, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
     save: () => void send(shown, source.save, true),
     validate: () => void send(shown, source.validate, false),
     reload: () => { shown.dirty = false; screen = null; void loadStructures(); },
-    confirm: () => shown.retry?.(),
     show: (node) => choose(shown, node),
   }) };
   if (editable()) {
@@ -520,7 +519,7 @@ function refresh(shown: Screen, view: Loaded): void {
   const there = view.structure.layout || {};
   const layout = { seats: { ...here.seats, ...there.seats }, threads: { ...here.threads, ...there.threads } };
   shown.view = view;
-  dropAnswer(shown);
+  shown.refusal = null;
   if (shown.selected && !shown.sheet.nodes.some((node) => node.id === shown.selected)) shown.selected = null;
   redrawSheet(shown, view.structure.plan, layout);
   for (const id of shown.linking || []) shown.sheet.box(id)?.classList.add('st-picked');
@@ -538,12 +537,6 @@ export async function loadStructures(): Promise<void> {
   const loaded = await source.load();
   const view = loaded && withCrew(loaded);
   if (screen?.dirty && el.contains(screen.stage) && view && screen.view.id === view.id) {
-    const facts = heldFacts(loaded as Loaded);
-    if (screen.refusal?.code === 'confirmation_required' && facts !== screen.facts) {
-      dropAnswer(screen);
-      paintActs(screen);
-    }
-    screen.facts = facts;
     screen.view = withCrew({ ...screen.view, crews: view.crews, holders: view.holders });
     if (view.version === screen.view.version) {
       screen.view = { ...screen.view, request: view.request };
@@ -571,7 +564,6 @@ function show(el: HTMLElement, loaded: Loaded): void {
     screen = build(el, view, signature);
     paintActs(screen);
   } else if (screen.signature !== signature && !screen.pressing && !screen.sending) refresh(screen, view);
-  screen.facts = heldFacts(loaded);
   if (!screen.opened && screen.stage.clientWidth) {
     screen.opened = true;
     makeRoom(screen);

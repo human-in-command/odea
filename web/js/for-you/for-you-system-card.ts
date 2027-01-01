@@ -96,15 +96,7 @@ function choiceParts(view: SystemView, hooks: SystemHooks): CardParts {
     try {
       if (view.kind !== 'structure') answer = await api('POST', choice.path, body);
       else {
-        const outcome = await sendAnswer((sent) => api('POST', choice.path, sent), body, choice.heldSeen || '');
-        if (outcome === 'moved') {
-          held.id = null;
-          notes.set(view.key, tp('structures.req_moved'));
-          note.textContent = tp('structures.req_moved');
-          note.hidden = false;
-          hooks.onRefresh();
-          return;
-        }
+        const outcome = await sendAnswer((sent) => api('POST', choice.path, sent), body);
         if (outcome !== 'done') showForYouToast(tp(`structures.req_${outcome}`));
       }
     } finally {

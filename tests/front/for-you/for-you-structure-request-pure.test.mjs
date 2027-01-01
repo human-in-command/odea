@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.ts';
-import { plansMissing, requestLines, requestRows, requestTitle, sendAnswer, heldSignature } from '../../../web/js/for-you/for-you-structure-request-pure.ts';
+import { plansMissing, requestLines, requestRows, requestTitle, sendAnswer } from '../../../web/js/for-you/for-you-structure-request-pure.ts';
 import { entryText, entryTitle, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 import { systemViews } from '../../../web/js/for-you/for-you-system-pure.ts';
 
@@ -45,8 +45,8 @@ const one = [{ id: 1, name: 'Shop' }];
 test('one crew and several crews are each said in their own number', () => {
   assert.match(first({ gesture: 'replace', crews: one }), /The crew Shop would move to “Support”\. If you accept, it follows/);
   assert.match(first({ gesture: 'replace' }), /The crews Shop and Desk would move to “Support”\. If you accept, they follow/);
-  assert.equal(first({ gesture: 'remove', crews: one }), 'Shop: crew removed. If you accept, its agents have no seat left.');
-  assert.equal(first({ gesture: 'remove' }), 'Shop and Desk: crews removed. If you accept, their agents have no seat left.');
+  assert.equal(first({ gesture: 'remove', crews: one }), 'Shop: crew removed. If you accept, its agents go on, without a structure.');
+  assert.equal(first({ gesture: 'remove' }), 'Shop and Desk: crews removed. If you accept, their agents go on, without a structure.');
   assert.match(first({ crews: one }), /the crew Shop follows version 3/);
 });
 
@@ -88,7 +88,7 @@ test('held seats are said once, and nothing waits for a seat', () => {
   const held_seats = [{ crew_id: 1, crew_name: 'Shop', seats: [{ key: 'dev', name: 'Developer', sessions: 1 }, { key: 'lead', name: 'Lead', sessions: 1 }] }];
   const comparison = { effect: '', changes: [limit], ready: [{ seat: 'dev' }] };
   assert.deepEqual(requestLines(card({ held_seats, comparison })).slice(1),
-    ['These seats are held and lose something: Developer (1) and Lead (1) in Shop. Accepting applies it at once.']);
+    ['These seats are held and lose something: Developer (1) and Lead (1) in Shop. What they lose waits until they are ready.']);
 });
 
 test('the outside may enter a thread, which gives it nothing to read', () => {
@@ -159,34 +159,28 @@ test('the card answers on its own routes, a reason always offered', () => {
   assert.equal(view.close.path, '/api/v3/ui/structure-requests/3/close');
 });
 
-const answer = async (seats, first) => {
+const answer = async (first) => {
   const sent = [];
   const outcome = await sendAnswer(async (body) => {
     sent.push(body);
-    if (sent.length === 1 && first) throw first;
-  }, { reason: null }, heldSignature(seats));
+    if (first) throw first;
+  }, { reason: null });
   return { outcome, sent };
 };
 
-test('a confirmation is sent only for the held seats the card showed', async () => {
-  const same = await answer(held(2), refusal('confirmation_required', { held_seats: held(2) }));
-  assert.equal(same.outcome, 'done');
-  assert.deepEqual(same.sent, [{ reason: null }, { reason: null, confirm: true }]);
-  const moved = await answer(held(2), refusal('confirmation_required', { held_seats: held(3) }));
-  assert.equal(moved.outcome, 'moved');
-  assert.equal(moved.sent.length, 1);
+test('a request is answered once, overtaken it is gone, any other refusal is thrown', async () => {
+  assert.deepEqual(await answer(), { outcome: 'done', sent: [{ reason: null }] });
+  assert.equal((await answer(refusal('stale_version'))).outcome, 'gone');
+  assert.equal((await answer(refusal('already_resolved'))).outcome, 'answered');
+  await assert.rejects(answer(refusal('forbidden')));
 });
 
-test('a request overtaken is gone, any other refusal is thrown', async () => {
-  assert.equal((await answer([], refusal('stale_version'))).outcome, 'gone');
-  assert.equal((await answer([], refusal('already_resolved'))).outcome, 'answered');
-  await assert.rejects(answer([], refusal('forbidden')));
-  let calls = 0;
-  const late = await sendAnswer(async () => {
-    calls += 1;
-    throw calls === 1 ? refusal('confirmation_required', { held_seats: held(2) }) : refusal('stale_version');
-  }, {}, heldSignature(held(2)));
-  assert.equal(late, 'gone');
+test('a replacement names the seats that go away', () => {
+  const comparison = { effect: '', ready: [], changes: [{ object: 'seat', key: 'dev', kind: 'removed' }] };
+  const plans = { before: { plan: { seats: [{ key: 'dev', name: 'Developer' }] } } };
+  const line = 'The seat Developer goes away: its sessions stop.';
+  assert.ok(requestLines(card({ gesture: 'replace', comparison, plans })).includes(line));
+  assert.ok(!requestLines(card({ gesture: 'validate', comparison, plans })).includes(line));
 });
 
 test('history names the structure and says when nothing was applied', () => {

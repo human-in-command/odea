@@ -1,5 +1,5 @@
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import type { ForYouStructureRequestJSON, DomainCrewHeldSeats, StructureDifferenceJSON } from '../../../tests/front/types/api.generated.js';
+import type { ForYouStructureRequestJSON, StructureDifferenceJSON } from '../../../tests/front/types/api.generated.js';
 import type { Documents, Plan } from '../structures/structure-model-pure.ts';
 import { listed, settingText, settingsOfNew } from './for-you-structure-values-pure.ts';
 import type { Subject } from './for-you-structure-values-pure.ts';
@@ -96,12 +96,19 @@ function heldText(card: StructureRequestCard): string {
   return crews.length ? tp('structures.req_held', { list: crews.join(' ; ') }) : '';
 }
 
+function goneSeats(card: StructureRequestCard): string {
+  if (card.gesture !== 'replace') return '';
+  const gone = (card.comparison.changes || []).filter((change) => change.object === 'seat' && change.kind === 'removed' && !change.field)
+    .map((change) => nameIn(card, change));
+  return gone.length ? tn('structures.req_seats_gone', gone.length, { seats: listed(gone) }) : '';
+}
+
 export function requestLines(card: StructureRequestCard): string[] {
   const open = (card.open_threads || []).map((thread) => {
     const documents = (thread.documents || []).map((pinned) => pinned.title || pinned.key).join(', ');
     return tp(documents ? 'structures.req_open_thread' : 'structures.req_open_thread_bare', { thread: thread.name, documents });
   }).join(' ');
-  return [`${whatChanges(card)} ${whatAccepting(card)}`, heldText(card), open].filter(Boolean);
+  return [`${whatChanges(card)} ${whatAccepting(card)}`, goneSeats(card), heldText(card), open].filter(Boolean);
 }
 
 export const plansMissing = (card: StructureRequestCard): boolean =>
@@ -170,14 +177,10 @@ export function requestRows(card: StructureRequestCard): ChangeRow[] {
   return rows;
 }
 
-export function heldSignature(held: readonly DomainCrewHeldSeats[] | null | undefined): string {
-  return JSON.stringify((held || []).flatMap((crew) => (crew.seats || []).map((seat) => `${crew.crew_id}:${seat.key}:${seat.sessions}`)).sort());
-}
-
 export type Post = (body: Record<string, unknown>) => Promise<unknown>;
-type Refusal = { body?: { error?: string; details?: { held_seats?: DomainCrewHeldSeats[] } } };
+type Refusal = { body?: { error?: string } };
 
-export async function sendAnswer(post: Post, body: Record<string, unknown>, seen: string): Promise<'done' | 'moved' | 'gone' | 'answered'> {
+export async function sendAnswer(post: Post, body: Record<string, unknown>): Promise<'done' | 'gone' | 'answered'> {
   try {
     await post(body);
     return 'done';
@@ -185,8 +188,6 @@ export async function sendAnswer(post: Post, body: Record<string, unknown>, seen
     const refusal = (error as Refusal).body;
     if (refusal?.error === 'stale_version') return 'gone';
     if (refusal?.error === 'already_resolved') return 'answered';
-    if (refusal?.error !== 'confirmation_required') throw error;
-    if (heldSignature(refusal.details?.held_seats) !== seen) return 'moved';
-    return sendAnswer(post, { ...body, confirm: true }, seen);
+    throw error;
   }
 }

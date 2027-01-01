@@ -4,6 +4,7 @@ import type { Crew } from './structure-lists-pure.ts';
 import type { Seat } from './structure-model-pure.ts';
 import { field } from './structure-panel.ts';
 import type { Running } from './structure-source.ts';
+import { readyText, waitingTitle } from './structure-waiting-pure.ts';
 
 export interface SeatActions {
   launch(): void;
@@ -71,5 +72,7 @@ export function crewSeat(crew: Crew, seat: Seat, actions: SeatActions): HTMLElem
     ]);
   };
   closed();
-  return crewField(crew, h('p', { text: count }), body);
+  const awaited = crew.waiting_change?.seats?.find((held) => held.seat === seat.key);
+  const waiting = awaited && crew.waiting_change ? h('p', { class: 'st-note', text: `${waitingTitle(crew.waiting_change)} · ${readyText(awaited)}` }) : null;
+  return crewField(crew, h('p', { text: count }), waiting, body);
 }

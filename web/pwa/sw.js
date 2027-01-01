@@ -660,6 +660,7 @@ const MODULES = [
   'structures/structure-toolbar.ts',
   'structures/structure-totals-pure.ts',
   'structures/structure-view-pure.ts',
+  'structures/structure-waiting-pure.ts',
   'structures/structure-zoom-pure.ts',
   'structures/structures.ts',
   'subscriptions/key-consumption.ts',

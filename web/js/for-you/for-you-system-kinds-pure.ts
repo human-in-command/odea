@@ -10,7 +10,7 @@ import type { SecretApproval } from './for-you-secret-approval-pure.ts';
 import { sessionEndCanAnswer, sessionEndStatusKey } from './for-you-session-end-pure.ts';
 import type { SessionEnd } from './for-you-session-end-pure.ts';
 import { formatShortDayTime } from '../core/formats-pure.ts';
-import { heldSignature, requestLines, requestTitle } from './for-you-structure-request-pure.ts';
+import { requestLines, requestTitle } from './for-you-structure-request-pure.ts';
 import type { StructureRequestCard } from './for-you-structure-request-pure.ts';
 import { gatewayProposalView, pendingInviteView, unapprovedRepositoryView } from './for-you-sections-pure.ts';
 
@@ -31,7 +31,6 @@ export type Choice = {
   body: Record<string, unknown>;
   toast?: string;
   reason?: {field: string, placeholder: string, always?: boolean};
-  heldSeen?: string;
   stays?: boolean;
   result?: 'gateway';
 };
@@ -186,7 +185,7 @@ function structureRequestView(card: StructureRequestCard): SystemView {
     screen: { href: '/structures', label: tp('structures.req_see') }, title: requestTitle(card), lines: requestLines(card),
     close: { path: `${path}/close` }, stamp: `${currentAppLanguage()}:${JSON.stringify(card)}`,
     choices: [
-      { id: 'accept', label: tp('structures.req_yes'), path: `${path}/accept`, body: {}, reason, heldSeen: heldSignature(card.held_seats) },
+      { id: 'accept', label: tp('structures.req_yes'), path: `${path}/accept`, body: {}, reason },
       { id: 'refuse', label: tp('structures.req_no'), path: `${path}/refuse`, body: {}, reason },
     ],
   });
