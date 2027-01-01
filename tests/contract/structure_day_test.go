@@ -41,9 +41,6 @@ func TestStructureDay(t *testing.T) {
 	}
 	d := &day{t: t, client: newContractClient(t), sessions: map[string]int64{}, address: map[string]string{}}
 	d.startMachine()
-	if plan := os.Getenv("ODEA_DAY_PLAN"); plan != "" {
-		d.poseStructure(plan)
-	}
 	t.Cleanup(func() {
 		d.collectAgentLogs()
 		if err := os.WriteFile(output, []byte(strings.Join(d.journal, "\n")+"\n"), 0o600); err != nil {
@@ -66,6 +63,9 @@ func (d *day) play() {
 	}, http.StatusCreated)
 	morning := mustInt64(t, launched.JSONMap(t), "thread_id")
 	d.joined("coordination")
+	if plan := os.Getenv("ODEA_DAY_PLAN"); plan != "" {
+		d.poseStructure(plan)
+	}
 
 	for _, role := range []string{"welcome", "orders"} {
 		d.run(morning, "coordination", "Wait for the instructions written in this thread.",
@@ -371,6 +371,7 @@ func (d *day) startMachine() {
 	}
 	for _, args := range [][]string{
 		{"init", "--quiet"},
+		{"remote", "add", "origin", "https://example.com/plant/fair.git"},
 		{"-c", "user.name=e2e", "-c", "user.email=e2e@example.com", "commit", "--quiet", "--allow-empty", "-m", "init"},
 	} {
 		if out, err := exec.Command("git", append([]string{"-C", d.repo}, args...)...).CombinedOutput(); err != nil {
