@@ -427,7 +427,7 @@ type launchCreationResult struct {
 	action        domain.Action
 	briefMsgIDPtr *int64
 	attachedDocs  []domain.AttachedDocSummary
-	seat          *domain.SeatHold
+	seat          *domain.LaunchedSeat
 }
 
 func (s *Service) persistLaunchAction(ctx context.Context, input launchCreationInput) (launchCreationResult, error) {

@@ -116,7 +116,7 @@ func TestStructureVersionsPG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	author := bench.declare("aaaaa")
 	thread := bench.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Support', $1, 'personal', $2) RETURNING id`, bench.claude, bench.user)
-	rules := bench.id(`INSERT INTO documents (thread_id, title, content, created_by) VALUES ($1, 'Rules', 'Be kind', $2) RETURNING id`, thread, bench.claude)
+	rules := bench.id(`INSERT INTO decks (thread_id, title, owner_agent) VALUES ($1, 'Rules', $2) RETURNING id`, thread, bench.claude)
 	plan := supportPlan("Greet everyone")
 	structure := bench.create(plan, map[domain.PlanDocumentKey]int64{"rules": rules})
 
@@ -204,7 +204,7 @@ func TestStructureVersionsPG(t *testing.T) {
 		t.Errorf("version 2 = %+v", validated)
 	}
 
-	pgExec(t, ctx, bench.pool, `DELETE FROM documents WHERE id = $1`, rules)
+	pgExec(t, ctx, bench.pool, `DELETE FROM decks WHERE id = $1`, rules)
 	erased, err := bench.structures.GetStructureVersion(ctx, bench.user, structure, 1)
 	if err != nil || len(erased.Documents) != 0 || !reflect.DeepEqual(erased.Plan, plan) {
 		t.Errorf("version 1 after its document is erased = %+v, %v", erased, err)

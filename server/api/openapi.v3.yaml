@@ -30511,13 +30511,15 @@ components:
     Apiv3LaunchSeat:
       type: object
       required:
+        - counts_for
         - held
-        - launched_by
       properties:
+        counts_for:
+          type: string
         held:
           type: string
-        launched_by:
-          type: string
+        level_unknown:
+          type: boolean
     Apiv3LeaveThreadResponse:
       type: object
       required:

@@ -82,7 +82,7 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 			return LaunchSessionResult{}, domain.StarterUnavailableRefusal(mach.Name, sel.Tool)
 		}
 	}
-	if err := s.checkLaunchedSeat(ctx, actor, in.Seat, finalized.level); err != nil {
+	if err := s.checkLaunchedSeat(ctx, actor, in.Seat); err != nil {
 		return LaunchSessionResult{}, err
 	}
 	creation, err := s.launchCreateTargetThread(ctx, actor, in, actor.UserID, in.ThreadID)

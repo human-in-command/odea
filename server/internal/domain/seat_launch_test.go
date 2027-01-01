@@ -20,7 +20,7 @@ func TestSeatTakesTheSessionsOfTheSeatAbove(t *testing.T) {
 	}{
 		"the seat above":              {desk, "lead", domain.CognitiveLevelBasic, true, nil},
 		"a colleague":                 {desk, "desk", domain.CognitiveLevelBasic, true, nil},
-		"a level above the highest":   {desk, "lead", domain.CognitiveLevelMax, false, domain.ErrSeatLevelOutside},
+		"a level above the highest":   {desk, "lead", domain.CognitiveLevelMax, true, nil},
 		"an unknown level":            {desk, "lead", "", false, domain.ErrSeatLevelUnknown},
 		"another seat":                {desk, "billing", domain.CognitiveLevelMax, false, nil},
 		"the seat below":              {top, "desk", domain.CognitiveLevelBasic, false, nil},
@@ -35,19 +35,9 @@ func TestSeatTakesTheSessionsOfTheSeatAbove(t *testing.T) {
 }
 
 func TestSeatLaunchRefusalSaysWhatToDo(t *testing.T) {
-	desk := domain.SeatLevels{Highest: domain.CognitiveLevelStandard}
-	for name, tc := range map[string]struct {
-		err  error
-		want string
-	}{
-		"no such seat":     {domain.ErrSeatNotPlanned, `has no seat "desk"`},
-		"a level too high": {desk.Admit(domain.SeatPlacement{Level: domain.CognitiveLevelMax}), "max is above standard"},
-		"an unknown level": {desk.Admit(domain.SeatPlacement{}), "is not known"},
-	} {
-		var refusal *domain.Refusal
-		if err := domain.SeatLaunchRefusal("desk", tc.err); !errors.As(err, &refusal) || !strings.Contains(refusal.Why, tc.want) || refusal.WhatToDo == "" {
-			t.Errorf("%s: %v, want %q", name, err, tc.want)
-		}
+	var refusal *domain.Refusal
+	if err := domain.SeatLaunchRefusal("desk", domain.ErrSeatNotPlanned); !errors.As(err, &refusal) || !strings.Contains(refusal.Why, `has no seat "desk"`) || refusal.WhatToDo == "" {
+		t.Errorf("no such seat: %v", err)
 	}
 	if err := domain.SeatLaunchRefusal("desk", nil); err != nil {
 		t.Errorf("no error became %v", err)

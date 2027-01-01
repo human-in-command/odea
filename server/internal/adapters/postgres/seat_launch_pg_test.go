@@ -28,7 +28,7 @@ func (bench *structureBench) team() int64 {
 	return crew
 }
 
-func (bench *structureBench) launchInto(launcher int64, seat domain.SeatKey) (int64, *domain.SeatHold) {
+func (bench *structureBench) launchInto(launcher int64, seat domain.SeatKey) (int64, *domain.LaunchedSeat) {
 	bench.t.Helper()
 	action := bench.launch(launcher)
 	hold, err := bench.launches().ReserveLaunchedSeat(bench.ctx, domain.SeatLaunch{
@@ -58,7 +58,7 @@ func TestLaunchedSessionHoldsTheNamedSeatPG(t *testing.T) {
 	bench.handOver(lead, heir)
 
 	action, hold := bench.launchInto(heir, "desk")
-	if hold == nil || hold.Seat != "desk" || hold.LaunchedBy != "lead" {
+	if hold == nil || hold.Seat != "desk" || hold.CountsFor != "" {
 		t.Fatalf("the successor launches into the seat below: %+v", hold)
 	}
 	desk := bench.arrive(action, "ccccc")
@@ -69,13 +69,13 @@ func TestLaunchedSessionHoldsTheNamedSeatPG(t *testing.T) {
 		seat     domain.SeatKey
 		want     domain.SeatHold
 	}{
-		"a colleague":      {desk, "desk", domain.SeatHold{Seat: "desk", LaunchedBy: "desk"}},
-		"the seat above":   {desk, "lead", domain.SeatHold{LaunchedBy: "desk"}},
-		"no seat named":    {heir, "", domain.SeatHold{LaunchedBy: "lead"}},
+		"a colleague":      {desk, "desk", domain.SeatHold{Seat: "desk"}},
+		"the seat above":   {desk, "lead", domain.SeatHold{CountsFor: "desk"}},
+		"no seat named":    {heir, "", domain.SeatHold{CountsFor: "lead"}},
 		"outside the plan": {bench.declare("zzzzz"), "desk", domain.SeatHold{}},
 	} {
 		_, got := bench.launchInto(launch.launcher, launch.seat)
-		if (got == nil) != (launch.want.LaunchedBy == "") || (got != nil && (got.Seat != launch.want.Seat || got.LaunchedBy != launch.want.LaunchedBy || got.CrewID != crew)) {
+		if (got == nil) != (launch.want == domain.SeatHold{}) || (got != nil && (got.Seat != launch.want.Seat || got.CountsFor != launch.want.CountsFor || got.CrewID != crew)) {
 			t.Errorf("%s: %+v, want %+v", name, got, launch.want)
 		}
 	}
@@ -92,8 +92,8 @@ func TestLaunchIntoASeatThatCannotTakeItIsRefusedPG(t *testing.T) {
 		want   error
 	}{
 		"a seat out of the plan":    {domain.SeatLaunch{LauncherSessionID: lead, Seat: "nowhere", Level: domain.CognitiveLevelStandard}, domain.ErrSeatNotPlanned},
-		"a level above the highest": {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk", Level: domain.CognitiveLevelMax}, domain.ErrSeatLevelOutside},
-		"a level not known":         {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk"}, domain.ErrSeatLevelUnknown},
+		"a level above the highest": {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk", Level: domain.CognitiveLevelMax}, nil},
+		"a level not known":         {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk"}, nil},
 		"the seat below":            {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk", Level: domain.CognitiveLevelStandard}, nil},
 		"outside the structure":     {domain.SeatLaunch{LauncherSessionID: outsider, Seat: "nowhere"}, nil},
 	} {
@@ -109,6 +109,52 @@ func TestLaunchIntoASeatThatCannotTakeItIsRefusedPG(t *testing.T) {
 		}
 	}
 	bench.open(crew, lead)
+}
+
+func TestLevelOfALaunchIntoASeatPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew, lead := bench.team(), bench.declare("aaaaa")
+	if _, err := bench.crews.HoldSeat(ctx, bench.user, crew, "lead", lead, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
+		t.Fatalf("seat the lead: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		seat  domain.SeatKey
+		level domain.CognitiveLevel
+		want  domain.LaunchedSeat
+	}{
+		"above the highest":             {"desk", domain.CognitiveLevelMax, domain.LaunchedSeat{SeatHold: domain.SeatHold{Seat: "desk"}}},
+		"not known":                     {"desk", "", domain.LaunchedSeat{SeatHold: domain.SeatHold{CountsFor: "lead"}, LevelUnknown: true}},
+		"not known, without a seat":     {"", "", domain.LaunchedSeat{SeatHold: domain.SeatHold{CountsFor: "lead"}}},
+		"above the highest, a neighbor": {"lead", domain.CognitiveLevelMax, domain.LaunchedSeat{SeatHold: domain.SeatHold{Seat: "lead"}}},
+	} {
+		got, err := bench.launches().ReserveLaunchedSeat(ctx, domain.SeatLaunch{
+			ActionID: bench.launch(lead), LauncherSessionID: lead, Seat: tc.seat, Level: tc.level,
+		}, bench.now)
+		if err != nil || got == nil || got.Seat != tc.want.Seat || got.CountsFor != tc.want.CountsFor || got.LevelUnknown != tc.want.LevelUnknown {
+			t.Errorf("a level %s: %+v, %v, want %+v", name, got, err, tc.want)
+		}
+	}
+}
+
+func TestPlannedSeatOutlastsTheUnplannedOnePG(t *testing.T) {
+	for name, unplannedFirst := range map[string]bool{"the predecessor holds the seat": false, "the successor holds the seat": true} {
+		ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+		crew, lead := bench.team(), bench.declare("aaaaa")
+		if _, err := bench.crews.HoldSeat(ctx, bench.user, crew, "lead", lead, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
+			t.Fatalf("%s: seat the lead: %v", name, err)
+		}
+		planned, hold := bench.launchInto(lead, "desk")
+		unplanned, kept := bench.launchInto(lead, "")
+		seated, helper := bench.arrive(planned, "bbbbb"), bench.arrive(unplanned, "ccccc")
+		pred, succ := seated, helper
+		if unplannedFirst {
+			pred, succ = helper, seated
+		}
+		bench.handOver(pred, succ)
+		bench.ended(crew, hold.ID, "")
+		bench.ended(crew, kept.ID, domain.SeatHoldMerged)
+		bench.open(crew, lead, succ)
+	}
 }
 
 func TestReliefArrivedTooLatePG(t *testing.T) {
@@ -186,7 +232,7 @@ func TestUnplannedSessionFollowsItsLauncherPG(t *testing.T) {
 	}
 
 	_, below := bench.launchInto(helper, "desk")
-	if below == nil || below.Seat != "" || below.LaunchedBy != "lead" {
+	if below == nil || below.Seat != "" || below.CountsFor != "lead" {
 		t.Errorf("launched by an unplanned session: %+v, want it kept with the lead", below)
 	}
 
@@ -231,16 +277,19 @@ func TestLaunchedSeatsMigration000165(t *testing.T) {
 	}
 	pgExec(t, ctx, pool, string(body))
 	var seat string
-	var launchedBy *string
-	if err := pool.QueryRow(ctx, `SELECT seat_key, launched_by_key FROM seat_holds WHERE id = $1`, kept).Scan(&seat, &launchedBy); err != nil || seat != "desk" || launchedBy != nil {
-		t.Errorf("the place held before = %q, %v, %v", seat, launchedBy, err)
+	var countsFor *string
+	if err := pool.QueryRow(ctx, `SELECT seat_key, counts_for_key FROM seat_holds WHERE id = $1`, kept).Scan(&seat, &countsFor); err != nil || seat != "desk" || countsFor != nil {
+		t.Errorf("the place held before = %q, %v, %v", seat, countsFor, err)
 	}
 	pgExec(t, ctx, pool, `UPDATE seat_holds SET ended_at = $2, end_reason = 'stopped' WHERE id = $1`, kept, seed.now)
-	hold := `INSERT INTO seat_holds (crew_id, seat_key, launched_by_key, action_id, started_at) VALUES ($1, $2, $3, $4, $5)`
-	for name, launcher := range map[string]any{"a place without a seat or a launcher": nil, "an empty launcher": ""} {
-		if _, err := pool.Exec(ctx, hold, crew, nil, launcher, action, seed.now); err == nil {
+	hold := `INSERT INTO seat_holds (crew_id, seat_key, counts_for_key, action_id, started_at) VALUES ($1, $2, $3, $4, $5)`
+	for name, counted := range map[string]any{"a place without any seat": nil, "an empty seat to count for": ""} {
+		if _, err := pool.Exec(ctx, hold, crew, nil, counted, action, seed.now); err == nil {
 			t.Errorf("%s is accepted", name)
 		}
+	}
+	if _, err := pool.Exec(ctx, hold, crew, "desk", "lead", action, seed.now); err == nil {
+		t.Error("a place held for another seat is accepted")
 	}
 	pgExec(t, ctx, pool, hold, crew, nil, "lead", action, seed.now)
 }

@@ -22,9 +22,9 @@ func TestUnknownLevelNeedsTheOwner(t *testing.T) {
 		"unknown, no limit":            {domain.SeatLevels{}, domain.SeatPlacement{}, nil},
 		"known":                        {highest, domain.SeatPlacement{Level: domain.CognitiveLevelBasic}, nil},
 		"known, at the highest":        {highest, domain.SeatPlacement{Level: domain.CognitiveLevelExpert}, nil},
-		"known, above the highest":     {highest, domain.SeatPlacement{Level: domain.CognitiveLevelMax}, domain.ErrSeatLevelOutside},
+		"known, above the highest":     {highest, domain.SeatPlacement{Level: domain.CognitiveLevelMax}, nil},
 		"known, at the lowest":         {atLeast, domain.SeatPlacement{Level: domain.CognitiveLevelStandard}, nil},
-		"known, below the lowest":      {atLeast, domain.SeatPlacement{Level: domain.CognitiveLevelBasic}, domain.ErrSeatLevelOutside},
+		"known, below the lowest":      {atLeast, domain.SeatPlacement{Level: domain.CognitiveLevelBasic}, nil},
 		"outside, placed by the owner": {highest, domain.SeatPlacement{ByOwner: true, Level: domain.CognitiveLevelMax}, nil},
 	} {
 		if got := tc.levels.Admit(tc.placement); !errors.Is(got, tc.want) {

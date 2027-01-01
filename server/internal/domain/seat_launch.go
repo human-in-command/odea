@@ -26,19 +26,12 @@ func (seat Seat) TakesLaunch(launcher SeatKey, level CognitiveLevel) (bool, erro
 }
 
 func SeatLaunchRefusal(seat SeatKey, err error) error {
-	refuse := func(why, whatToDo, problem string) *Refusal {
-		return InvalidInput(apiv3.CodeInvalidField, why, whatToDo, apiv3.FieldProblem{Name: "seat", Problem: problem})
-	}
-	switch {
-	case errors.Is(err, ErrSeatNotPlanned):
-		return refuse(fmt.Sprintf("Your structure has no seat %q.", seat),
-			"Name a seat directly under yours, or your own, or launch without naming one.", "not in the plan")
-	case errors.Is(err, ErrSeatLevelUnknown), errors.Is(err, ErrSeatLevelOutside):
-		return refuse(fmt.Sprintf("This launch cannot hold the seat %q: %v.", seat, err),
-			"Ask for a level within the limits of the seat, or launch without naming one.", "level outside the limits")
-	default:
+	if !errors.Is(err, ErrSeatNotPlanned) {
 		return err
 	}
+	return InvalidInput(apiv3.CodeInvalidField, fmt.Sprintf("Your structure has no seat %q.", seat),
+		"Name a seat directly under yours, or your own, or launch without naming one.",
+		apiv3.FieldProblem{Name: "seat", Problem: "not in the plan"})
 }
 
 func LaunchedLevel(tool, modelID, effort string, requestedRank int, choices []LevelModelChoice, legacy []UserLevelOverride) CognitiveLevel {
