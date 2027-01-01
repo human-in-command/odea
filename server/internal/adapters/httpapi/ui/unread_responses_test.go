@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -305,6 +306,22 @@ func TestUIResponsesNameAnUnreadProjectIndex(t *testing.T) {
 			t.Fatalf("decode %s: %v", rec.Body.String(), err)
 		}
 		wantProjectIndex(t, payload.Unread)
+	})
+
+	t.Run("for you structure requests", func(t *testing.T) {
+		svc := uiapp.NewService(uiapp.Stores{Views: &viewsRepo{}}, clock, "test")
+		h := NewHandler(Deps{
+			Clock: clock, UI: svc, Reads: reads(), HasProjects: false,
+			LoadForYouStructureRequests: func(context.Context, int64) ([]httpx.ForYouStructureRequestJSON, []apiv3.UnreadPart) {
+				return []httpx.ForYouStructureRequestJSON{{ID: 3}}, []apiv3.UnreadPart{apiv3.UnreadPartStructureRequests}
+			},
+		})
+		rec := httptest.NewRecorder()
+		h.handleUIForYou(rec, operatorRequest("/api/v3/ui/for-you?context=work"))
+		body := rec.Body.String()
+		if !strings.Contains(body, `"unread":["structure_requests"]`) || !strings.Contains(body, `"structure_requests":[{"id":3`) || !strings.Contains(body, `"badge":1`) {
+			t.Errorf("for you = %s", body)
+		}
 	})
 
 	t.Run("overview (Network view)", func(t *testing.T) {

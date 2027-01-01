@@ -10,6 +10,8 @@ type StructureRecord struct {
 	Layout        StructureLayout
 	LastVersion   int
 	LastValidated int
+	LastOpen      int
+	IsHeldBack    bool
 	CreatedAt     time.Time
 }
 
@@ -24,5 +26,5 @@ func (record StructureRecord) FollowedVersion() int {
 	if record.LastValidated > 0 {
 		return record.LastValidated
 	}
-	return record.LastVersion
+	return record.LastOpen
 }

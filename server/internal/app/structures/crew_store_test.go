@@ -25,6 +25,10 @@ func (store *memoryStore) LockCrew(ctx context.Context, ownerUserID, crewID int6
 	return domain.CrewAtWork{}, domain.ErrNotFound
 }
 
+func (store *memoryStore) GetCrewAtWork(ctx context.Context, ownerUserID, crewID int64) (domain.CrewAtWork, error) {
+	return store.LockCrew(ctx, ownerUserID, crewID)
+}
+
 func (store *memoryStore) GetCrew(ctx context.Context, ownerUserID, crewID int64) (domain.Crew, error) {
 	crew, err := store.LockCrew(ctx, ownerUserID, crewID)
 	return crew.Crew, err
@@ -86,11 +90,43 @@ func (store *memoryStore) GetStructureCaller(context.Context, int64, int64) (dom
 	return store.caller, nil
 }
 
-func (store *memoryStore) RecordStructureChange(_ context.Context, _ int64, change domain.StructureChangeRecord) error {
+func (store *memoryStore) RecordStructureChange(_ context.Context, _ int64, change domain.StructureChangeRecord) (int64, error) {
+	change.ID = int64(len(store.changes) + 1)
 	store.changes = append(store.changes, change)
+	return change.ID, nil
+}
+
+func (store *memoryStore) CloseStructureChange(_ context.Context, _ int64, change domain.StructureChangeRecord, _ time.Time) error {
+	kept := &store.changes[change.ID-1]
+	if kept.State != domain.StructureChangePending {
+		return domain.ErrConflict
+	}
+	kept.State, kept.Answer = change.State, change.Answer
+	if change.State == domain.StructureChangeApplied {
+		kept.Crews = change.Crews
+	}
 	return nil
+}
+
+func (store *memoryStore) GetStructureChange(ctx context.Context, ownerUserID, changeID int64) (domain.StructureChangeRecord, error) {
+	if changeID < 1 || changeID > int64(len(store.changes)) {
+		return domain.StructureChangeRecord{}, domain.ErrNotFound
+	}
+	_, err := store.GetStructure(ctx, ownerUserID, store.changes[changeID-1].StructureID)
+	return store.changes[changeID-1], err
 }
 
 func (store *memoryStore) ListStructureChanges(context.Context, int64, int64) ([]domain.StructureChangeRecord, error) {
 	return slices.Clone(store.changes), nil
+}
+
+func (store *memoryStore) ListPendingStructureChanges(ctx context.Context, ownerUserID int64, structureIDs, crewIDs []int64) ([]domain.StructureChangeRecord, error) {
+	return slices.DeleteFunc(slices.Clone(store.changes), func(change domain.StructureChangeRecord) bool {
+		if _, err := store.GetStructure(ctx, ownerUserID, change.StructureID); err != nil || change.State != domain.StructureChangePending {
+			return true
+		}
+		isEvery := structureIDs == nil && crewIDs == nil
+		return !isEvery && !slices.Contains(structureIDs, change.StructureID) &&
+			!slices.ContainsFunc(change.Crews, func(asked domain.StructureChangeCrew) bool { return slices.Contains(crewIDs, asked.CrewID) })
+	}), nil
 }

@@ -31,8 +31,8 @@ const unread: Values<Api.Apiv3UnreadPart> = { account_aliases: true, account_cho
   measured_since: true, merge_targets: true, message_counts: true, open_sessions: true, project_commands: true,
   project_index: true, quota_history: true, quotas: true, repo_colors: true, scheduled_wakeups: true,
   session_actions: true, session_activity: true, session_launches: true, session_lineage: true, session_projects: true,
-  session_threads: true, subscriptions: true, successor_presence: true, takeovers: true, thread_links: true,
-  thread_projects: true, thread_sheet: true, thread_subjects: true, token_activity: true, tool_accounts: true };
+  session_threads: true, structure_requests: true, subscriptions: true, successor_presence: true, takeovers: true,
+  thread_links: true, thread_projects: true, thread_sheet: true, thread_subjects: true, token_activity: true, tool_accounts: true };
 const kinds: Values<Api.Apiv3MachineKind | Api.Apiv3MessageKind | Api.DomainAccountKind> = {
   application: true, machine: true, message: true, request: true, system: true, administration: true, person: true };
 const presence: Values<Api.Apiv3PresenceState> = { available: true, away: true, busy: true };

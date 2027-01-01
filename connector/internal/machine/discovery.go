@@ -34,6 +34,9 @@ func DiscoveryConf(conf *config.MachineConfig) *contract.Rules {
 	}
 	roots := []string{}
 	for _, r := range sources {
+		if isDriveRoot(r) {
+			continue
+		}
 		c := Canonical(r)
 		if c != "/" && IsDir(c) && !contract.Contains(roots, c) {
 			roots = append(roots, c)
@@ -357,4 +360,16 @@ func ListDir(path string, r *contract.Rules, approved func(string) bool) (*contr
 		out.ToApprove, out.WithToApprove = !approved(current), true
 	}
 	return out, nil
+}
+
+func isDriveRoot(path string) bool {
+	if len(path) < 3 || !isLetter(path[0]) || path[1] != ':' {
+		return false
+	}
+	for idx := 2; idx < len(path); idx++ {
+		if path[idx] != '\\' && path[idx] != '/' {
+			return false
+		}
+	}
+	return true
 }

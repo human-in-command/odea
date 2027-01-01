@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { COMPAT, toolVersionNote } from '../../../web/js/machines/machines-tool-version-pure.ts';
+import { COMPAT, toolPermissionNote, toolVersionNote } from '../../../web/js/machines/machines-tool-version-pure.ts';
+import { TEXTS as fr } from '../../../web/js/i18n/locales/fr/machines-ops-pure.ts';
+import { TEXTS as en } from '../../../web/js/i18n/locales/en/machines-ops-pure.ts';
 
 test('supported: nothing is shown, the normal case stays quiet', () => {
   assert.equal(toolVersionNote({ status: COMPAT.SUPPORTED, version: '1.4.0', min: '1.0.0', max: '1.9.0' }), null);
@@ -48,4 +50,14 @@ test('a status outside the closed list, or none, shows nothing', () => {
   assert.equal(toolVersionNote({ status: 'something_else', version: '1.0.0' }), null);
   assert.equal(toolVersionNote({ status: null, version: '1.0.0' }), null);
   assert.equal(toolVersionNote({}), null);
+});
+
+test('a configured permission the tool does not follow gets one line, a followed one none', () => {
+  assert.equal(toolPermissionNote({ permission: 'plan' }), null);
+  assert.equal(toolPermissionNote(undefined), null);
+  for (const effect of ['ignored', 'writes_limited', 'refused']) {
+    const note = toolPermissionNote({ permission: 'plan', permission_effect: effect });
+    assert.deepEqual(note, { key: `machines.permission_${effect}`, value: 'plan' });
+    for (const catalog of [fr, en]) assert.match(catalog[note.key], /\{value\}/);
+  }
 });
