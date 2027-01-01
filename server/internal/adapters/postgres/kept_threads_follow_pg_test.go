@@ -141,4 +141,12 @@ func TestTheOutsideLeavesAThreadThatBecomesTheOwnersPG(t *testing.T) {
 	if err != nil || len(gateways) != 2 || slices.ContainsFunc(gateways, func(gateway domain.GatewayRecord) bool { return gateway.RevokedAt == nil }) {
 		t.Errorf("once the owner is withdrawn: %+v, %v", gateways, err)
 	}
+	for range 2 {
+		if _, err := content.RearmGateway(ctx, bench.owner(), thread, active.Gateway.ID, 24, nil); err != nil {
+			t.Fatalf("give the guest its access back: %v", err)
+		}
+		if back := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND agent_id = $2`, thread, active.Gateway.AgentID); back != 1 {
+			t.Errorf("the guest is %d times in the thread, want once", back)
+		}
+	}
 }
