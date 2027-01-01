@@ -46,6 +46,8 @@ def declare(api, token, folders, repos):
          "quotas": [{"scope": "", "window": "5h", "utilization": 35.0}]}]}, machine)
     api.call("PUT", "/api/v3/connector/installations", {
         "roots": folders,
+        "system": {"os": "linux", "version": "Debian 12", "arch": "amd64"},
+        "connector": {"version": "1.4.2", "fingerprint": ""},
         "inventory": {"tools": [], "roots": [{"path": folder, "state": "detected"} for folder in folders],
                       "tool_accounts": []},
         "installations": [{"tool": TOOL, "version": "1.0", "available_version": "1.1",
