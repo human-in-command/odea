@@ -89,9 +89,9 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--pause` | `#a07d2e` | — |
 | `--reflection-rgb` | `255,255,255` | — |
 | `--sans` | `'Geist', 'IBM Plex Sans', system-ui, sans-serif` | — |
-| `--scene-aurore-1` | `rgba(96,110,255,.17)` | `rgba(140,120,255,.17)` |
-| `--scene-aurore-2` | `rgba(40,190,255,.10)` | `rgba(60,200,255,.13)` |
-| `--scene-aurore-3` | `rgba(60,70,220,.11)` | `rgba(140,120,255,.10)` |
+| `--scene-aurore-1` | `rgba(80,120,255,.30)` | `rgba(70,110,255,.22)` |
+| `--scene-aurore-2` | `rgba(40,190,255,.18)` | `rgba(60,200,255,.13)` |
+| `--scene-aurore-3` | `rgba(70,80,240,.22)` | `rgba(140,120,255,.10)` |
 | `--scene-brume` | `0.0011` | `0.0007` |
 | `--scene-chaleur-0` | `#232b4e` | `#cdd0e2` |
 | `--scene-chaleur-1` | `#4257c8` | `#8487d8` |
@@ -132,7 +132,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--scene-fil-actif-coeur` | `#8f9bff` | `#5a45e0` |
 | `--scene-fil-eteint` | `#3a4468` | `#b9bdd0` |
 | `--scene-fil-pause` | `#6470c0` | `#9d95cf` |
-| `--scene-fond` | `#03050b` | `#f4f5fb` |
+| `--scene-fond` | `#050b20` | `#e6eefd` |
 | `--scene-gris` | `#5a6592` | `#7c829f` |
 | `--scene-hors` | `#141a30` | `#e3e5f1` |
 | `--scene-humain-1` | `#f3d48a` | `#8f6f33` |
@@ -383,7 +383,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--panel-2` | `#e6f0ec` |
 | `--panel-2-rgb` | `230,240,236` |
 | `--panel-rgb` | `250,253,251` |
-| `--scene-aurore-1` | `rgba(11,112,91,.11)` |
+| `--scene-aurore-1` | `rgba(11,140,110,.22)` |
 | `--scene-aurore-2` | `rgba(130,85,0,.06)` |
 | `--scene-aurore-3` | `rgba(10,111,78,.07)` |
 | `--scene-chaleur-0` | `#cde0d8` |
@@ -399,7 +399,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--scene-fil-actif-coeur` | `#064d3e` |
 | `--scene-fil-eteint` | `#b4cbc3` |
 | `--scene-fil-pause` | `#7aa396` |
-| `--scene-fond` | `#f2f7f5` |
+| `--scene-fond` | `#dcf1e7` |
 | `--scene-gris` | `#6c8a80` |
 | `--scene-hors` | `#dfebe6` |
 | `--scene-humain-1` | `#8f6f33` |
@@ -478,7 +478,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--panel-2` | `#eee6dc` |
 | `--panel-2-rgb` | `238,230,220` |
 | `--panel-rgb` | `253,251,248` |
-| `--scene-aurore-1` | `rgba(153,64,22,.09)` |
+| `--scene-aurore-1` | `rgba(170,80,25,.20)` |
 | `--scene-aurore-2` | `rgba(127,80,5,.06)` |
 | `--scene-aurore-3` | `rgba(153,64,22,.05)` |
 | `--scene-chaleur-0` | `#ddd2c5` |
@@ -494,7 +494,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--scene-fil-actif-coeur` | `#69290c` |
 | `--scene-fil-eteint` | `#cfc3b8` |
 | `--scene-fil-pause` | `#a88777` |
-| `--scene-fond` | `#f7f3ee` |
+| `--scene-fond` | `#f3e3d2` |
 | `--scene-gris` | `#8c7a72` |
 | `--scene-hors` | `#ebe3da` |
 | `--scene-humain-1` | `#8f6f33` |
@@ -573,7 +573,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--panel-2` | `#eae6f6` |
 | `--panel-2-rgb` | `234,230,246` |
 | `--panel-rgb` | `251,250,255` |
-| `--scene-aurore-1` | `rgba(80,59,184,.12)` |
+| `--scene-aurore-1` | `rgba(110,60,190,.14)` |
 | `--scene-aurore-2` | `rgba(118,53,153,.08)` |
 | `--scene-aurore-3` | `rgba(80,59,184,.06)` |
 | `--scene-chaleur-0` | `#d7d0ea` |
@@ -589,7 +589,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--scene-fil-actif-coeur` | `#362582` |
 | `--scene-fil-eteint` | `#c5bedb` |
 | `--scene-fil-pause` | `#998ec2` |
-| `--scene-fond` | `#f4f2fa` |
+| `--scene-fond` | `#f1eaf9` |
 | `--scene-gris` | `#7e759c` |
 | `--scene-hors` | `#e6e1f2` |
 | `--scene-humain-1` | `#8f6f33` |
@@ -668,7 +668,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--panel-2` | `#e9ecf2` |
 | `--panel-2-rgb` | `233,236,242` |
 | `--panel-rgb` | `255,255,255` |
-| `--scene-aurore-1` | `rgba(44,51,66,.08)` |
+| `--scene-aurore-1` | `rgba(44,51,66,.07)` |
 | `--scene-aurore-2` | `rgba(70,80,102,.06)` |
 | `--scene-aurore-3` | `rgba(44,51,66,.05)` |
 | `--scene-chaleur-0` | `#d4d9e2` |
@@ -684,7 +684,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--scene-fil-actif-coeur` | `#14171f` |
 | `--scene-fil-eteint` | `#c3c9d4` |
 | `--scene-fil-pause` | `#8e96a8` |
-| `--scene-fond` | `#f4f5f7` |
+| `--scene-fond` | `#dfe1e6` |
 | `--scene-gris` | `#7c8494` |
 | `--scene-hors` | `#e4e7ed` |
 | `--scene-humain-1` | `#8f6f33` |
@@ -926,9 +926,9 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--panel-2` | `#0c1c19` |
 | `--panel-2-rgb` | `12,28,25` |
 | `--panel-rgb` | `7,18,16` |
-| `--scene-aurore-1` | `rgba(30,170,140,.10)` |
-| `--scene-aurore-2` | `rgba(240,190,70,.04)` |
-| `--scene-aurore-3` | `rgba(20,90,80,.12)` |
+| `--scene-aurore-1` | `rgba(30,200,150,.24)` |
+| `--scene-aurore-2` | `rgba(120,230,190,.10)` |
+| `--scene-aurore-3` | `rgba(10,120,95,.28)` |
 | `--scene-chaleur-0` | `#14302b` |
 | `--scene-chaleur-1` | `#1f8f7a` |
 | `--scene-chaleur-2` | `#4fe0c0` |
@@ -942,7 +942,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--scene-fil-actif-coeur` | `#4fe0c0` |
 | `--scene-fil-eteint` | `#2c4a44` |
 | `--scene-fil-pause` | `#3f8f80` |
-| `--scene-fond` | `#020605` |
+| `--scene-fond` | `#03170f` |
 | `--scene-gris` | `#4f7068` |
 | `--scene-hors` | `#0c1917` |
 | `--scene-humain-1` | `#f3d48a` |
@@ -1000,9 +1000,9 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--panel-2` | `#1a161c` |
 | `--panel-2-rgb` | `26,22,28` |
 | `--panel-rgb` | `17,14,18` |
-| `--scene-aurore-1` | `rgba(220,125,70,.05)` |
-| `--scene-aurore-2` | `rgba(230,184,106,.03)` |
-| `--scene-aurore-3` | `rgba(120,55,40,.06)` |
+| `--scene-aurore-1` | `rgba(230,120,55,.20)` |
+| `--scene-aurore-2` | `rgba(200,120,50,.10)` |
+| `--scene-aurore-3` | `rgba(150,55,25,.26)` |
 | `--scene-chaleur-0` | `#261d20` |
 | `--scene-chaleur-1` | `#965232` |
 | `--scene-chaleur-2` | `#e8945a` |
@@ -1016,7 +1016,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--scene-fil-actif-coeur` | `#e8945a` |
 | `--scene-fil-eteint` | `#463539` |
 | `--scene-fil-pause` | `#98684a` |
-| `--scene-fond` | `#050406` |
+| `--scene-fond` | `#180c06` |
 | `--scene-gris` | `#68585c` |
 | `--scene-hors` | `#161215` |
 | `--scene-humain-1` | `#f3d48a` |
@@ -1074,9 +1074,9 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--panel-2` | `#1d1a16` |
 | `--panel-2-rgb` | `29,26,22` |
 | `--panel-rgb` | `20,18,15` |
-| `--scene-aurore-1` | `rgba(150,185,135,.04)` |
-| `--scene-aurore-2` | `rgba(220,180,115,.03)` |
-| `--scene-aurore-3` | `rgba(95,82,65,.05)` |
+| `--scene-aurore-1` | `rgba(166,199,150,.12)` |
+| `--scene-aurore-2` | `rgba(223,185,122,.07)` |
+| `--scene-aurore-3` | `rgba(120,140,90,.10)` |
 | `--scene-chaleur-0` | `#24201b` |
 | `--scene-chaleur-1` | `#6f8b63` |
 | `--scene-chaleur-2` | `#a6c796` |
@@ -1090,7 +1090,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--scene-fil-actif-coeur` | `#a6c796` |
 | `--scene-fil-eteint` | `#453f36` |
 | `--scene-fil-pause` | `#877c66` |
-| `--scene-fond` | `#090806` |
+| `--scene-fond` | `#16150e` |
 | `--scene-gris` | `#665f54` |
 | `--scene-hors` | `#171410` |
 | `--scene-humain-1` | `#f3d48a` |
@@ -1150,9 +1150,9 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--panel-2` | `#121220` |
 | `--panel-2-rgb` | `18,18,32` |
 | `--panel-rgb` | `10,10,18` |
-| `--scene-aurore-1` | `rgba(150,100,245,.06)` |
-| `--scene-aurore-2` | `rgba(235,120,190,.04)` |
-| `--scene-aurore-3` | `rgba(80,55,160,.07)` |
+| `--scene-aurore-1` | `rgba(200,200,210,.05)` |
+| `--scene-aurore-2` | `rgba(200,200,210,.02)` |
+| `--scene-aurore-3` | `rgba(120,120,130,.07)` |
 | `--scene-chaleur-0` | `#1c192b` |
 | `--scene-chaleur-1` | `#6d4eb8` |
 | `--scene-chaleur-2` | `#b78cff` |
@@ -1166,7 +1166,7 @@ Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-toke
 | `--scene-fil-actif-coeur` | `#b78cff` |
 | `--scene-fil-eteint` | `#3b3654` |
 | `--scene-fil-pause` | `#7d66ab` |
-| `--scene-fond` | `#030306` |
+| `--scene-fond` | `#141415` |
 | `--scene-gris` | `#5c5678` |
 | `--scene-hors` | `#0e0d18` |
 | `--scene-humain-1` | `#f3d48a` |
