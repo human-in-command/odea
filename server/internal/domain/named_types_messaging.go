@@ -141,6 +141,7 @@ const (
 	MessageEventAccessChanged          MessageEvent = "access_changed"
 	MessageEventAnswerAutomatic        MessageEvent = "answer_automatic"
 	MessageEventAnswerCorrected        MessageEvent = "answer_corrected"
+	MessageEventAnswerMissing          MessageEvent = "answer_missing"
 	MessageEventBlockRemark            MessageEvent = "block_remark"
 	MessageEventBlockStatus            MessageEvent = "block_status"
 	MessageEventClosed                 MessageEvent = "closed"

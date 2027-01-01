@@ -42,6 +42,7 @@ type EventDataByName struct {
 	AccessChanged          domain.AccessChangedEvent          `json:"access_changed"`
 	AnswerAutomatic        domain.AnswerAutomaticEvent        `json:"answer_automatic"`
 	AnswerCorrected        domain.AnswerCorrectedEvent        `json:"answer_corrected"`
+	AnswerMissing          domain.AnswerMissingEvent          `json:"answer_missing"`
 	BlockRemark            domain.BlockRemarkEvent            `json:"block_remark"`
 	BlockStatus            domain.BlockStatusEvent            `json:"block_status"`
 	Closed                 domain.ClosedEvent                 `json:"closed"`

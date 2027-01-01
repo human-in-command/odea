@@ -3,6 +3,7 @@ package zcode
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -189,10 +190,10 @@ func TestInstructionKeptAndForgotten(t *testing.T) {
 	z.keepInstruction("sess_c", "texte")
 	p := z.instructionPath("sess_c")
 	st, err := os.Stat(p)
-	if err != nil || st.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && (err != nil || st.Mode().Perm() != 0o600) {
 		t.Fatalf("0600 attendu : %v %v", st, err)
 	}
-	if d, _ := os.Stat(filepath.Dir(p)); d == nil || d.Mode().Perm() != 0o700 {
+	if d, _ := os.Stat(filepath.Dir(p)); runtime.GOOS != "windows" && (d == nil || d.Mode().Perm() != 0o700) {
 		t.Fatalf("dossier 0700 attendu : %v", d)
 	}
 	z.forgetInstruction("sess_c")

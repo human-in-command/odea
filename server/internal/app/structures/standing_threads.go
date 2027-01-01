@@ -62,7 +62,7 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 			return err
 		}
 	}
-	return nil
+	return s.threadEntries.SettleCrewWakes(ctx, crew.ID)
 }
 
 func (s *Service) enterSeats(ctx context.Context, threadID int64, seats []domain.SeatKey, seated map[domain.SeatKey][]int64, now time.Time) error {

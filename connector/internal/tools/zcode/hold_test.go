@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -179,9 +180,11 @@ func holdBench(t *testing.T, fake *fakeEngine) (*ZCode, *zcodeDelivery, *launche
 	return z, l, r
 }
 
+var depositSeq atomic.Int64
+
 func depositMessage(t *testing.T, unread, contents string) string {
 	t.Helper()
-	p := filepath.Join(unread, fmt.Sprintf("%013d-agora-test.json", time.Now().UnixNano()))
+	p := filepath.Join(unread, fmt.Sprintf("%013d-agora-test.json", depositSeq.Add(1)))
 	b := []byte(Envelope("test", "x", contents, time.Date(2026, 10, 5, 19, 0, 0, 0, time.UTC)))
 	if err := os.WriteFile(p, b, 0o600); err != nil {
 		t.Fatal(err)

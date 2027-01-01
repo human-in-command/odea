@@ -50,8 +50,9 @@ func TestRealPathAndDiscovery(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(d, "projets/wt"), 0o700)
 	os.WriteFile(filepath.Join(d, "projets/wt/.git"), []byte("gitdir: x"), 0o600)
-	os.Symlink(filepath.Join(d, "loin"), filepath.Join(d, "projets/lien"))
-	if got := RealPath(filepath.Join(d, "projets/lien/f")); got != filepath.Join(d, "loin/f") {
+	if err := os.Symlink(filepath.Join(d, "loin"), filepath.Join(d, "projets/lien")); err != nil {
+		t.Fatal(err)
+	} else if got := RealPath(filepath.Join(d, "projets/lien/f")); got != filepath.Join(d, "loin/f") {
 		t.Errorf("lien : %s", got)
 	}
 	if got := RealPath(filepath.Join(d, "projets/absent/../a/x")); got != filepath.Join(d, "projets/a/x") {

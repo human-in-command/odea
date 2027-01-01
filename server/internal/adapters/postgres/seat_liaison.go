@@ -34,6 +34,9 @@ func freeSeatOfLiaison(ctx context.Context, querier Querier, crypto contentCrypt
 	if err != nil {
 		return fmt.Errorf("free the place of liaison session %d: %w", *sessionID, err)
 	}
+	if err := settleSessionWakes(ctx, querier, crypto, *sessionID); err != nil {
+		return err
+	}
 	left, _, err := lastSeatHold(ctx, querier, "h.id", holdID)
 	if err != nil || left.hold.Seat == "" {
 		return err
