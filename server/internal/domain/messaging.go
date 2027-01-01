@@ -142,6 +142,7 @@ type Thread struct {
 	TeamVisibility string
 	Access         string
 	CreatorAbsent  bool
+	ReservedTo     int64
 }
 
 // Participant-restricted threads stay scoped to their participants.

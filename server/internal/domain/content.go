@@ -72,6 +72,7 @@ type ThreadSummary struct {
 	TeamID         *int64
 	CreatedBy      int64
 	LastMessageID  *int64
+	ReservedTo     int64
 }
 
 type ActorIdentity struct {

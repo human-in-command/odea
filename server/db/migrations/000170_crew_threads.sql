@@ -10,18 +10,20 @@ ALTER TABLE wakeups
     ALTER COLUMN set_by_agent DROP NOT NULL;
 
 -- The version is the one followed at the opening: it is written once, like the key.
--- Only left_plan_at moves: a standing thread the plan no longer names may close by itself.
+-- Two columns follow the plan: reserved_to_owner, true while the owner takes part in the
+-- standing thread, and left_plan_at, set when the plan no longer names it.
 CREATE TABLE IF NOT EXISTS crew_threads (
-    thread_id      BIGINT PRIMARY KEY REFERENCES threads(id),
-    crew_id        BIGINT NOT NULL REFERENCES crews(id),
-    structure_id   BIGINT NOT NULL,
-    version_number INTEGER NOT NULL,
-    plan_object    TEXT NOT NULL CHECK (plan_object IN ('thread', 'template')),
-    plan_key       TEXT NOT NULL CHECK (length(plan_key) BETWEEN 1 AND 40),
-    opened_by_seat TEXT CHECK (opened_by_seat IS NULL OR length(opened_by_seat) BETWEEN 1 AND 40),
-    left_plan_at   TIMESTAMPTZ,
+    thread_id         BIGINT PRIMARY KEY REFERENCES threads(id),
+    crew_id           BIGINT NOT NULL REFERENCES crews(id),
+    structure_id      BIGINT NOT NULL,
+    version_number    INTEGER NOT NULL,
+    plan_object       TEXT NOT NULL CHECK (plan_object IN ('thread', 'template')),
+    plan_key          TEXT NOT NULL CHECK (length(plan_key) BETWEEN 1 AND 40),
+    opened_by_seat    TEXT CHECK (opened_by_seat IS NULL OR length(opened_by_seat) BETWEEN 1 AND 40),
+    left_plan_at      TIMESTAMPTZ,
+    reserved_to_owner BOOLEAN NOT NULL DEFAULT FALSE,
     CHECK (plan_object = 'template' OR opened_by_seat IS NULL),
-    CHECK (plan_object = 'thread' OR left_plan_at IS NULL),
+    CHECK (plan_object = 'thread' OR (left_plan_at IS NULL AND NOT reserved_to_owner)),
     FOREIGN KEY (structure_id, version_number) REFERENCES structure_versions (structure_id, number)
 );
 
