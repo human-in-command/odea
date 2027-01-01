@@ -58,10 +58,10 @@ type Claude struct {
 
 	lmu             sync.Mutex
 	launchedList    map[string]*launchedConversation
-	start           func(cmd []string, folder string, env []string, output, errs string) (int, error)
+	start           func(cmd []string, folder string, env []string, input, output, errs string) (int, error)
 	emu             sync.Mutex
 	entered         map[string][]string
-	runCmd          func(cmd []string, folder string, env []string, timeout time.Duration) (int, string, string, error)
+	runCmd          func(cmd []string, folder string, env []string, input string, timeout time.Duration) (int, string, string, error)
 	offService      func(cmd []string, unit string) []string
 	decidedEnds     map[string]bool
 	stopProc        func(pid int, start string) (machine.Shutdown, error)

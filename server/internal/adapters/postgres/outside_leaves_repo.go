@@ -15,6 +15,14 @@ func outsideAgentSQL(agentAlias, machineAlias, ownerParam string) string {
 		AND COALESCE(` + agentAlias + `.user_id, ` + machineAlias + `.owner_user_id) IS DISTINCT FROM ` + ownerParam + `))`
 }
 
+func outsideReservedThreadSQL(threadID, agentID string) string {
+	return `EXISTS (
+		SELECT 1 FROM agents entrant JOIN machines entry ON entry.id = entrant.machine_id
+		CROSS JOIN LATERAL (SELECT ` + threadReservedToSQL(threadID) + ` AS owner_user_id) held
+		WHERE entrant.id = ` + agentID + ` AND held.owner_user_id <> 0 AND ` + outsideAgentSQL("entrant", "entry", "held.owner_user_id") + `
+	)`
+}
+
 func (r *CrewRepo) sendOutsideAway(ctx context.Context, threadID int64, now time.Time) error {
 	querier := QuerierFromContext(ctx, r.pool)
 	var ownerUserID int64

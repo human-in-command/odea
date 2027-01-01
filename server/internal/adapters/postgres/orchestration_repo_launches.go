@@ -355,6 +355,7 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 		SELECT owner_user_id, team_id, archived_at
 		FROM threads
 		WHERE id = $1
+		FOR KEY SHARE
 	`, threadID).Scan(&thOwner, &thTeam, &archivedAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, 0, nil
@@ -368,7 +369,8 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	// reads_from stays 0 so the spawned session can read prior history; thread_receipts is seeded instead to stop historical push replay.
 	tag, err := query.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-		VALUES ($1, $2, $3, 'member', $4, $5, 0)
+		SELECT $1::bigint, $2::bigint, $3::bigint, 'member', $4::timestamptz, $5::bigint, 0
+		WHERE NOT `+outsideReservedThreadSQL("$1::bigint", "$2::bigint")+`
 		ON CONFLICT (thread_id, agent_id, COALESCE(session_id, 0)) DO NOTHING
 	`, threadID, agentID, sessionID, now, addedBy)
 	if err != nil {

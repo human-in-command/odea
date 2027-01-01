@@ -40,6 +40,12 @@ type simulatedTurn struct {
 	output string
 	pid    int
 	folder string
+	text   string
+}
+
+func readText(path string) string {
+	raw, _ := os.ReadFile(path)
+	return string(raw)
 }
 
 type bench struct {
@@ -57,11 +63,11 @@ func newBench(t *testing.T) *bench {
 	b := &bench{t: t, m: m}
 	c := &Claude{machine: m, root: filepath.Join(d, "claude"), stateDir: filepath.Join(d, "etat"),
 		readings: map[string]*reading{}, launchedList: map[string]*launchedConversation{}}
-	c.start = func(cmd []string, folder string, env []string, output, _ string) (int, error) {
+	c.start = func(cmd []string, folder string, env []string, input, output, _ string) (int, error) {
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		pid := 1000 + len(b.turns)
-		b.turns = append(b.turns, simulatedTurn{cmd, env, output, pid, folder})
+		b.turns = append(b.turns, simulatedTurn{cmd, env, output, pid, folder, readText(input)})
 		m.put(pid, true)
 		return pid, nil
 	}
@@ -110,8 +116,8 @@ func (b *bench) known(job, key, folder string) {
 func account(d string) int { return len(files(d)) }
 
 func TestPureCommands(t *testing.T) {
-	c := ResumeCommand("/x/claude", "cse_1", "msg", "acceptEdits")
-	if strings.Join(c, " ") != "/x/claude --resume cse_1 -p msg --permission-mode acceptEdits --output-format json" {
+	c := ResumeCommand("/x/claude", "cse_1", "acceptEdits")
+	if strings.Join(c, " ") != "/x/claude --resume cse_1 -p --permission-mode acceptEdits --output-format json" {
 		t.Errorf("reprise : %q", c)
 	}
 	d := t.TempDir()
