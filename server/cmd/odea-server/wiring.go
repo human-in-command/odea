@@ -242,6 +242,7 @@ type services struct {
 	runtime      *runtimeapp.Service
 	projects     *projectsapp.Service
 	ui           *uiapp.Service
+	agreements   *structuresapp.AgreementDesk
 }
 
 type ephemeralStore interface {
@@ -292,6 +293,11 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	sessionSvc.SetSpawnAttacher(launchSvc)
 	gestures := appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger)
 	gestures.SetCrewThreads(repos.crews)
+	agreements := structuresapp.NewAgreementDesk(repos.txMgr, structuresapp.AgreementStores{
+		Agreements: repos.crews, Relays: repos.crews, Works: repos.observations, Locks: repos.crews, Seats: repos.crews, Callers: repos.crews,
+	}, clk, logger)
+	agreements.SetGestures(messagingSvc, launchSvc, messagingSvc)
+	gestures.SetAgreementDesk(agreements)
 	observeGestures(gestures, messagingSvc, contentSvc, launchSvc, handoffSvc)
 	return services{
 		auth:         authSvc,
@@ -306,6 +312,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		runtime:      runtimeSvc,
 		projects:     newProjectsService(repos.txMgr, repos.projects, clk),
 		ui:           uiSvc,
+		agreements:   agreements,
 	}
 }
 
@@ -513,6 +520,7 @@ func newHTTPDependencies(
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
 		Structures:        newStructuresService(clk, repos),
+		Agreements:        svcs.agreements,
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,

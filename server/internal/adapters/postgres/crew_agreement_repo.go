@@ -48,10 +48,18 @@ func (r *CrewRepo) ListPendingOwnerAgreements(ctx context.Context, ownerUserID i
 	return agreements, nil
 }
 
+func (r *CrewRepo) FindAgreement(ctx context.Context, agreementID int64) (domain.CrewAgreement, error) {
+	return r.oneAgreement(ctx, `ag.id = $1`, agreementID)
+}
+
 func (r *CrewRepo) LockAgreement(ctx context.Context, agreementID int64) (domain.CrewAgreement, error) {
-	agreements, err := r.readAgreements(ctx, `ag.id = $1 FOR UPDATE OF ag`, agreementID)
+	return r.oneAgreement(ctx, `ag.id = $1 FOR UPDATE OF ag`, agreementID)
+}
+
+func (r *CrewRepo) oneAgreement(ctx context.Context, whereSQL string, agreementID int64) (domain.CrewAgreement, error) {
+	agreements, err := r.readAgreements(ctx, whereSQL, agreementID)
 	if err != nil {
-		return domain.CrewAgreement{}, fmt.Errorf("lock agreement %d: %w", agreementID, err)
+		return domain.CrewAgreement{}, fmt.Errorf("read agreement %d: %w", agreementID, err)
 	}
 	if len(agreements) == 0 {
 		return domain.CrewAgreement{}, fmt.Errorf("agreement %d: %w", agreementID, domain.ErrNotFound)

@@ -15,3 +15,7 @@ type CrewAgreement struct {
 	CreatedAt         time.Time
 	AnsweredAt        time.Time
 }
+
+func (agreement CrewAgreement) IsSameAs(other CrewAgreement) bool {
+	return agreement.Asker.Lineage == other.Asker.Lineage && agreement.Request == other.Request
+}

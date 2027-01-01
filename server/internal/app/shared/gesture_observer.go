@@ -77,7 +77,7 @@ func (observer *GestureObserver) StopGesture(ctx context.Context, stopped *domai
 		asked := domain.AskedGesture{Kind: stopped.Observed[0].Gesture, Thread: stopped.Observed[0].ThreadID}
 		observer.record(context.WithoutCancel(ctx), asked, stopped.Observed)
 	}
-	if stopped.Needed == nil || kept.Call == "" || observer.desk == nil {
+	if stopped.Needed == nil || kept.Call == "" || kept.Asker.SessionID == 0 || observer.desk == nil {
 		return stopped.WithoutAgreement()
 	}
 	return observer.desk.AskAgreement(ctx, *stopped.Needed, kept)

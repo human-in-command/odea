@@ -5,6 +5,7 @@ import "slices"
 type StructureCaller struct {
 	IsOwner      bool
 	Sessions     []int64
+	Lineage      int64
 	CrewID       int64
 	RepositoryID *int64
 }

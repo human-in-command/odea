@@ -72,6 +72,7 @@ type Dependencies struct {
 	Memory           *memoryapp.Service
 	MemorySearch     *memoryapp.Search
 	Structures       *structuresapp.Service
+	Agreements       *structuresapp.AgreementDesk
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
 	UpdateStatus     func(ctx context.Context) (domain.UpdateStatus, error)
