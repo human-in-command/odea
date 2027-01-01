@@ -27,6 +27,7 @@ import (
 	projectsapp "odea/server/internal/app/projects"
 	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
+	structuresapp "odea/server/internal/app/structures"
 	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	uiapp "odea/server/internal/app/ui"
 	workerapp "odea/server/internal/app/worker"
@@ -196,6 +197,7 @@ type repositories struct {
 	conduct        *postgres.ConductRepo
 	decisions      *postgres.MemoryDecisionsRepo
 	memorySearch   *postgres.MemorySearchRepo
+	structures     *postgres.StructureRepo
 }
 
 func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncryptionMode, secretKeys domain.SecretKeyRing) repositories {
@@ -217,6 +219,7 @@ func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncrypt
 		conduct:        postgres.NewConductRepo(pool),
 		decisions:      postgres.NewMemoryDecisionsRepo(pool, secretKeys),
 		memorySearch:   postgres.NewMemorySearchRepo(pool, secretKeys),
+		structures:     postgres.NewStructureRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 	}
 }
 
@@ -497,6 +500,7 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
+		Structures:        structuresapp.NewService(repos.txMgr, repos.structures, repos.structures, repos.structures, clk),
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,

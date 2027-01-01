@@ -17,6 +17,7 @@ import (
 	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	sessionhttp "odea/server/internal/adapters/httpapi/session"
+	structureshttp "odea/server/internal/adapters/httpapi/structures"
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
@@ -277,6 +278,7 @@ func (rt *Router) registerRoutes() {
 	rt.messagingHandler.RegisterThreadEntryMandateRoutes(rt.mux)
 	incidentshttp.Register(rt.mux, rt.deps.Incidents, rt.deps.Clock, rt.deps.Logger)
 	memoryhttp.Register(rt.mux, rt.deps.Memory, rt.deps.MemorySearch, rt.reads(), rt.deps.Logger)
+	structureshttp.Register(rt.mux, rt.deps.Structures, rt.deps.Logger)
 	rt.registerCommandUsageRoutes()
 	rt.registerStaticRoutes()
 }

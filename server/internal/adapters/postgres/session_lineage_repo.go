@@ -87,6 +87,9 @@ func continueSessionLineage(ctx context.Context, db Querier, cause domain.Lineag
 			return fmt.Errorf("move session %d into lineage %d: %w", succID, shared, err)
 		}
 		if own != nil {
+			if err := mergeSeatHolds(ctx, db, *own, shared); err != nil {
+				return err
+			}
 			if _, err := db.Exec(ctx, `DELETE FROM session_lineages WHERE id = $1`, *own); err != nil {
 				return fmt.Errorf("remove lineage %d left by session %d: %w", *own, succID, err)
 			}
