@@ -41,6 +41,7 @@ func reviewPlan() domain.StructurePlan {
 	present := func(seat domain.SeatKey) domain.PlanParticipant {
 		return domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: seat, Entry: domain.PlanParticipantPresent}
 	}
+	plan.Threads[0].Participants = append(plan.Threads[0].Participants, present("lead"), present("reader"))
 	review := domain.PlanThread{
 		Key: "review", Name: "Review", Goal: "Review a change of {name}",
 		Participants: []domain.PlanParticipant{present("desk"), present("reader"), {Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantPresent}},
