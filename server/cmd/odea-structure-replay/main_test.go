@@ -96,6 +96,7 @@ func TestWriteReport(t *testing.T) {
 		"9 allowed, 0 needing an agreement, 4 refused", "seat opens_threads open_thread limit_reached 4",
 		"2026-12-02 09:30 UTC, #12, open_thread: Two threads are open.", "rename_thread author_unknown 2",
 		"#31 desk 5", "opened by Odea none", "owner desk 3 2 1h30m 20s", "Not measured",
+		"reinforce a seat, or pass a late request up", "after the end of their session", "whose list of choices is empty",
 	} {
 		if !strings.Contains(compact, want) {
 			t.Errorf("the report lacks %q:\n%s", want, out.String())

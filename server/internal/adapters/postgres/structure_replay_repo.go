@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -65,20 +64,17 @@ func (row replaySessionRow) levelAt(reasoning string, asked domain.CognitiveLeve
 }
 
 type replayLaunch struct {
+	Level     any    `json:"level"`
+	Rank      any    `json:"rank"`
 	HandoffID int64  `json:"handoff_id"`
 	Reasoning string `json:"reasoning"`
 	level     domain.CognitiveLevel
 }
 
 func readReplayLaunch(parameters []byte) (replayLaunch, error) {
-	launch := replayLaunch{level: domain.CognitiveLevel(domain.ParseActionLaunchLevel(parameters))}
-	if len(parameters) == 0 {
-		return launch, nil
-	}
-	if err := json.Unmarshal(parameters, &launch); err != nil {
-		return replayLaunch{}, fmt.Errorf("decode launch parameters: %w", err)
-	}
-	return launch, nil
+	launch, err := readReplayKeys[replayLaunch](parameters)
+	launch.level = domain.CognitiveLevel(domain.ParseActionLaunchLevel(parameters))
+	return launch, err
 }
 
 func (reading *structureReplayReading) addGesture(gesture domain.RecordedGesture) {
@@ -122,11 +118,11 @@ func (reading *structureReplayReading) readSessions(ctx context.Context) error {
 	}
 	rows, err := collectReplay(ctx, reading.db, "sessions", `
 		SELECT s.id, COALESCE(s.lineage_id, -s.id), s.agent_id, COALESCE(sa.requester_session_id, 0),
-		       s.code, s.started_at, s.ended_at,
+		       s.code, COALESCE(sa.requested_at, s.started_at), s.started_at, s.ended_at, COALESCE(s.end_reason, ''),
 		       EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'),
 		       a.agent_type, COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
 		       EXISTS (SELECT 1 FROM actions e WHERE e.target_session_id = s.id AND e.type = $2 AND e.state = 'done'),
-		       sa.parameters
+		       `+replayKeysSQL("sa.parameters", replayLaunchKeys)+`
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		LEFT JOIN actions sa ON sa.id = s.spawn_action_id
@@ -141,7 +137,7 @@ func (reading *structureReplayReading) readSessions(ctx context.Context) error {
 		)
 		session := &read.session
 		if err := row.Scan(&session.ID, &session.Lineage, &session.Agent, &session.LaunchedBy,
-			&session.Code, &session.StartedAt, &session.EndedAt, &session.IsAsleep,
+			&session.Code, &session.AskedAt, &session.StartedAt, &session.EndedAt, &session.EndReason, &session.IsAsleep,
 			&read.tool, &read.model, &reasoning, &isChanged, &parameters); err != nil {
 			return replaySessionRow{}, fmt.Errorf("scan a session: %w", err)
 		}

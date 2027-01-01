@@ -16,6 +16,9 @@ const notMeasured = `Not measured:
 - "odea signal": it cannot be told from the notices of Odea without reading their text.
 - Pauses: the replay never pauses the crew.
 - Gestures of the owner, and what Odea does by itself: the rule does not judge them.
+- What Odea would have done by itself: launch a session to reinforce a seat, or pass a late request up to the seat above.
+- Gestures recorded after the end of their session: they are left out of every count.
+- In an encrypted database, a document to read whose list of choices is empty: it counts as a question to the owner, because a sealed empty list looks like a filled one.
 - What happened stays in the count even when the rule would have refused it, so one early refusal can bring others.
 `
 

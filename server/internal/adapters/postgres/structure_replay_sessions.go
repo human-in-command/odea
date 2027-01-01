@@ -30,7 +30,7 @@ func (reading *structureReplayReading) readLaunches(ctx context.Context) error {
 			JOIN actions a ON a.parent_action_id = c.id AND a.type = $1
 		)
 		SELECT root.requested_at, COALESCE(root.origin_thread_id, 0), COALESCE(root.requester_agent_id, 0), root.requester_session_id,
-		       root.parameters,
+		       `+replayKeysSQL("root.parameters", replayLaunchKeys)+`,
 		       COALESCE((
 		           SELECT COALESCE(a.result_session_id, s.id)
 		           FROM chain c
@@ -88,7 +88,7 @@ func (reading *structureReplayReading) readHandoffs(ctx context.Context) error {
 func (reading *structureReplayReading) readEfforts(ctx context.Context) error {
 	return reading.readLevelChanges(ctx, "effort changes", `
 		SELECT a.requested_at, COALESCE(a.requester_agent_id, 0), COALESCE(a.requester_session_id, 0), a.requester_kind <> 'agent',
-		       s.agent_id, s.id, 0, a.parameters
+		       s.agent_id, s.id, 0, `+replayKeysSQL("a.parameters", replayLaunchKeys)+`
 		FROM actions a
 		JOIN sessions s ON s.id = a.target_session_id
 		WHERE a.type = $2

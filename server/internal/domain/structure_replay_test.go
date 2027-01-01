@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 const (
@@ -257,6 +259,89 @@ func TestReplayPlacesAHelperUnderTheSeatThatLaunchedIt(t *testing.T) {
 	want := []StructureReplaySession{{Code: "eeee1", LaunchedBy: "left"}, {Code: "hhhh1", LaunchedBy: "left"}}
 	if !slices.Equal(report.WithoutSeat, want) {
 		t.Errorf("without a seat = %+v, want %+v", report.WithoutSeat, want)
+	}
+}
+
+func TestReplayCountsASessionFromItsLaunchRequest(t *testing.T) {
+	three := 3
+	for _, tc := range []struct {
+		name    string
+		seat    SeatKey
+		byOwner bool
+		first   StructureVerdict
+		ground  string
+	}{
+		{"held by", "low", false, sayYes, "seat held_by"},
+		{"sessions under", "", false, askAgreement, "seat sessions_under"},
+		{"launched by the owner", "low", true, "", "seat held_by"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan, mapping := workingCrew().Plan, replaySeats(nil)
+			plan.Seats[1].SessionsUnder = &three
+			gestures := []RecordedGesture{replayLaunch(5, sessionLeft, 71), replayLaunch(6, sessionLeft, 72)}
+			if tc.seat != "" {
+				plan.Seats[1].SessionsUnder = nil
+				mapping.Sessions["hhhh1"], mapping.Sessions["iiii1"] = tc.seat, tc.seat
+			}
+			early, late := replaySession(71, sessionLeft, "hhhh1", CognitiveLevelStandard), replaySession(72, sessionLeft, "iiii1", CognitiveLevelStandard)
+			early.StartedAt, late.StartedAt = replayMinute(10), replayMinute(11)
+			if tc.byOwner {
+				early.LaunchedBy, early.AskedAt = 0, replayMinute(5)
+				gestures = gestures[1:]
+			}
+			activity := recordedCrew(gestures...)
+			activity.Sessions = append(activity.Sessions, early, late)
+			report, refusal := ReplayStructure(plan, mapping, activity)
+			if refusal != nil {
+				t.Fatal(refusal.Why)
+			}
+			want := []countedAnswer{{StructureGestureLaunchSession, sayNo, tc.ground, 1}}
+			if tc.first == askAgreement {
+				want = append(want, countedAnswer{StructureGestureLaunchSession, tc.first, "seat place", 1})
+			} else if tc.first != "" {
+				want = append(want, countedAnswer{StructureGestureLaunchSession, tc.first, "", 1})
+			}
+			checkAnswers(t, report, want...)
+		})
+	}
+}
+
+func TestReplayFreesThePlaceOfASessionThatEndedThenResumed(t *testing.T) {
+	for reason, keepsPlace := range map[SessionEndReason]bool{
+		apiv3.SessionEndStopRequested: false, apiv3.SessionEndExpired: false,
+		apiv3.SessionEndHandoff: true, apiv3.SessionEndHibernated: true,
+	} {
+		t.Run(string(reason), func(t *testing.T) {
+			activity := recordedCrew(replayLaunch(20, sessionTop, 71))
+			ended := replayMinute(10)
+			activity.Sessions[2].EndedAt, activity.Sessions[2].EndReason = &ended, reason
+			resumed := replaySession(72, 0, "cccc2", CognitiveLevelAdvanced)
+			resumed.Lineage, resumed.StartedAt = sessionRight, replayMinute(30)
+			launched := replaySession(71, sessionTop, "hhhh1", CognitiveLevelStandard)
+			launched.StartedAt = replayMinute(21)
+			activity.Sessions = append(activity.Sessions, resumed, launched)
+			mapping := replaySeats(nil)
+			mapping.Sessions["hhhh1"] = "right"
+			want := countedAnswer{StructureGestureLaunchSession, sayYes, "", 1}
+			if keepsPlace {
+				want = countedAnswer{StructureGestureLaunchSession, sayNo, "seat held_by", 1}
+			}
+			checkAnswers(t, replayed(t, activity, mapping), want)
+
+			lineages, thread := newReplayLineages(activity), &replayThread{}
+			member := lineages.member(replayActor(sessionRight))
+			isPresent := func(minute int) bool {
+				return len(thread.asCrewThread(StructurePlan{}, lineages, replayMinute(minute)).Present) == 1
+			}
+			thread.enter(member, replayMinute(1))
+			if got, want := []bool{isPresent(5), isPresent(20), isPresent(40)}, []bool{true, keepsPlace, keepsPlace}; !slices.Equal(got, want) {
+				t.Errorf("present before, between and after = %v, want %v", got, want)
+			}
+			thread.enter(member, replayMinute(41))
+			if !isPresent(45) {
+				t.Error("a session that came back in is not present")
+			}
+		})
 	}
 }
 

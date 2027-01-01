@@ -12,6 +12,7 @@ type replayLineage struct {
 	seat       SeatKey
 	launchedBy int64
 	relays     []RecordedSession
+	periods    []replayPeriod
 }
 
 type replayLineages struct {
@@ -24,8 +25,7 @@ type replayLineages struct {
 
 type replayCrewSpan struct {
 	lineage *replayLineage
-	start   time.Time
-	end     time.Time
+	replayPeriod
 }
 
 func newReplayLineages(activity RecordedActivity) replayLineages {
@@ -49,7 +49,9 @@ func newReplayLineages(activity RecordedActivity) replayLineages {
 		lineage.relays = append(lineage.relays, session)
 		lineages.ofSession[session.ID] = session.Lineage
 	}
+	launches := replayLaunchMoments(activity.Gestures)
 	for _, lineage := range lineages.byID {
+		lineage.periods = replayPeriods(lineage.relays, launches)
 		lineage.launchedBy = lineages.ofSession[lineage.relays[0].LaunchedBy]
 	}
 	return lineages
@@ -65,16 +67,20 @@ func (lineages replayLineages) byCode(code string) *replayLineage {
 }
 
 func (lineage *replayLineage) end() time.Time {
-	last := lineage.relays[len(lineage.relays)-1]
-	if last.EndedAt == nil || last.IsAsleep {
-		return time.Time{}
-	}
-	return *last.EndedAt
+	return lineage.periods[len(lineage.periods)-1].end
 }
 
 func (lineage *replayLineage) isAlive(moment time.Time) bool {
-	end := lineage.end()
-	return !moment.Before(lineage.relays[0].StartedAt) && (end.IsZero() || moment.Before(end))
+	return slices.ContainsFunc(lineage.periods, func(period replayPeriod) bool {
+		return !moment.Before(period.start) && !period.isOver(moment)
+	})
+}
+
+func (lineage *replayLineage) isStillPresent(entered, moment time.Time) bool {
+	hasLeft := slices.ContainsFunc(lineage.periods, func(period replayPeriod) bool {
+		return !period.isOver(entered) && period.isOver(moment)
+	})
+	return !hasLeft && lineage.isAlive(moment)
 }
 
 func (lineage *replayLineage) relayAt(moment time.Time) RecordedSession {
@@ -108,7 +114,9 @@ func (lineages replayLineages) placeUnderSeats() {
 		if base := lineages.seatAbove(id); base != "" {
 			lineage := lineages.byID[id]
 			lineages.bases[id] = base
-			*lineages.crew = append(*lineages.crew, replayCrewSpan{lineage, lineage.relays[0].StartedAt, lineage.end()})
+			for _, period := range lineage.periods {
+				*lineages.crew = append(*lineages.crew, replayCrewSpan{lineage, period})
+			}
 		}
 	}
 }
@@ -124,13 +132,13 @@ func (lineages replayLineages) seatAbove(id int64) SeatKey {
 	return ""
 }
 
-func (lineages replayLineages) sessionsAt(moment time.Time) []CrewSession {
+func (lineages replayLineages) sessionsAt(moment time.Time, launched int64) []CrewSession {
 	var sessions []CrewSession
 	for _, span := range *lineages.crew {
-		if moment.Before(span.start) || (!span.end.IsZero() && !moment.Before(span.end)) {
+		lineage := span.lineage
+		if moment.Before(span.asked) || span.isOver(moment) || (lineage.id == launched && moment.Before(span.start)) {
 			continue
 		}
-		lineage := span.lineage
 		session := CrewSession{
 			Lineage: lineage.id, Seat: lineage.seat, LaunchedBy: lineage.launchedBy,
 			Level: lineage.relayAt(moment).Level, CanAnswer: true,
@@ -169,13 +177,13 @@ func (lineages replayLineages) identify(actor RecordedActor, thread *replayThrea
 		return known
 	}
 	var alive, present []CrewMember
-	for id, lineage := range lineages.byID {
+	for _, lineage := range lineages.byID {
 		if !lineage.isAlive(moment) || lineage.agentAt(moment) != actor.Agent {
 			continue
 		}
 		member := lineages.member(RecordedActor{Session: lineage.relays[0].ID})
 		alive = append(alive, member)
-		if thread != nil && thread.holds(id) {
+		if thread != nil && thread.holds(lineage, moment) {
 			present = append(present, member)
 		}
 	}
@@ -191,8 +199,10 @@ func (lineages replayLineages) identify(actor RecordedActor, thread *replayThrea
 func (lineages replayLineages) withoutSeat(since, until time.Time) []StructureReplaySession {
 	var sessions []StructureReplaySession
 	for id, lineage := range lineages.byID {
-		base, end := lineages.baseSeat(id), lineage.end()
-		wasAlive := lineage.relays[0].StartedAt.Before(until) && (end.IsZero() || end.After(since))
+		base := lineages.baseSeat(id)
+		wasAlive := slices.ContainsFunc(lineage.periods, func(period replayPeriod) bool {
+			return period.start.Before(until) && !period.isOver(since)
+		})
 		if lineage.seat == "" && base != "" && wasAlive {
 			code := lineage.relays[len(lineage.relays)-1].Code
 			sessions = append(sessions, StructureReplaySession{Code: code, LaunchedBy: base})

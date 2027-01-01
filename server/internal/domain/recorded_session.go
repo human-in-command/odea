@@ -8,8 +8,10 @@ type RecordedSession struct {
 	Agent      int64
 	LaunchedBy int64
 	Code       string
+	AskedAt    time.Time
 	StartedAt  time.Time
 	EndedAt    *time.Time
+	EndReason  SessionEndReason
 	IsAsleep   bool
 	Level      CognitiveLevel
 }

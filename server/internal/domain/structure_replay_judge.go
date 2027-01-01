@@ -41,9 +41,13 @@ func (replay structureReplay) judge(recorded RecordedGesture) {
 		replay.gaps[StructureReplayGap{Gesture: recorded.Kind, Cause: StructureReplayTargetUnknown}]++
 		return
 	}
+	launched := int64(0)
+	if recorded.Kind == StructureGestureLaunchSession {
+		launched = target.Lineage
+	}
 	situation := CrewSituation{
 		Plan: replay.plan, Owner: replay.owner,
-		Sessions: replay.lineages.sessionsAt(recorded.At),
+		Sessions: replay.lineages.sessionsAt(recorded.At, launched),
 		Threads:  openThreadsAt(replay.ruled, replay.plan, replay.lineages, recorded.At),
 	}
 	gestures := replay.gesturesOf(recorded, author, target, thread)

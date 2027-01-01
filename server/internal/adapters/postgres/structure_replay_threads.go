@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -73,19 +72,9 @@ type replayDocumentFacts struct {
 	DocumentID int64                 `json:"document_id"`
 }
 
-func readReplayFacts[T any](eventData []byte) (facts T, err error) {
-	if len(eventData) == 0 {
-		return facts, nil
-	}
-	if err := json.Unmarshal(eventData, &facts); err != nil {
-		return facts, fmt.Errorf("decode the data of an event: %w", err)
-	}
-	return facts, nil
-}
-
 func (reading *structureReplayReading) readThreadEvents(ctx context.Context) error {
 	rows, err := collectReplay(ctx, reading.db, "thread events", `
-		SELECT m.thread_id, m.created_at, COALESCE(m.caused_by_agent, 0), COALESCE(m.caused_by_session, 0), m.event, m.event_data,
+		SELECT m.thread_id, m.created_at, COALESCE(m.caused_by_agent, 0), COALESCE(m.caused_by_session, 0), m.event, `+replayKeysSQL("m.event_data", replayEventKeys)+`,
 		       COALESCE(invited.agents, '{}'), COALESCE(invited.sessions, '{}')
 		FROM messages m
 		LEFT JOIN LATERAL (
@@ -116,7 +105,7 @@ func (reading *structureReplayReading) readThreadEvents(ctx context.Context) err
 			&eventData, &agents, &sessions); err != nil {
 			return read, fmt.Errorf("scan an event: %w", err)
 		}
-		if read.facts, err = readReplayFacts[replayEventFacts](eventData); err != nil || len(agents) == 0 {
+		if read.facts, err = readReplayKeys[replayEventFacts](eventData); err != nil || len(agents) == 0 {
 			return read, err
 		}
 		invited := max(slices.Index(sessions, read.facts.SessionID), 0)
@@ -196,7 +185,7 @@ type replayDocumentRow struct {
 
 func (reading *structureReplayReading) readDocuments(ctx context.Context) error {
 	rows, err := collectReplay(ctx, reading.db, "documents", `
-		SELECT m.thread_id, m.created_at, COALESCE(m.caused_by_agent, 0), COALESCE(m.caused_by_session, 0), person.id, m.event_data
+		SELECT m.thread_id, m.created_at, COALESCE(m.caused_by_agent, 0), COALESCE(m.caused_by_session, 0), person.id, `+replayKeysSQL("m.event_data", replayDocumentKeys)+`
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		JOIN LATERAL (
@@ -214,7 +203,7 @@ func (reading *structureReplayReading) readDocuments(ctx context.Context) error 
 		if err := row.Scan(&gesture.Thread, &gesture.At, &gesture.By.Agent, &gesture.By.Session, &gesture.Target.Agent, &eventData); err != nil {
 			return read, fmt.Errorf("scan a document: %w", err)
 		}
-		read.facts, err = readReplayFacts[replayDocumentFacts](eventData)
+		read.facts, err = readReplayKeys[replayDocumentFacts](eventData)
 		return read, err
 	}, reading.threads, reading.activity.Until)
 	if err != nil {

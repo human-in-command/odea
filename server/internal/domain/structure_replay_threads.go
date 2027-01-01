@@ -16,9 +16,19 @@ type replayThread struct {
 	isOpen       bool
 	closedAt     time.Time
 	openedBy     SeatKey
-	present      []CrewMember
+	present      []replayPresence
 	requests     []RecordedRequest
 	gestures     int
+}
+
+type replayPresence struct {
+	member  CrewMember
+	entered time.Time
+}
+
+func (presence replayPresence) isPresent(lineages replayLineages, moment time.Time) bool {
+	lineage := lineages.byID[presence.member.Lineage]
+	return lineage == nil || lineage.isStillPresent(presence.entered, moment)
 }
 
 type replayThreads map[int64]*replayThread
@@ -51,8 +61,10 @@ func (threads replayThreads) checkMapped(mapping StructureReplayMapping) *Refusa
 	return nil
 }
 
-func (thread *replayThread) holds(lineage int64) bool {
-	return slices.ContainsFunc(thread.present, func(member CrewMember) bool { return member.Lineage == lineage })
+func (thread *replayThread) holds(lineage *replayLineage, moment time.Time) bool {
+	return slices.ContainsFunc(thread.present, func(presence replayPresence) bool {
+		return presence.member.Lineage == lineage.id && lineage.isStillPresent(presence.entered, moment)
+	})
 }
 
 func (threads replayThreads) apply(gesture RecordedGesture, lineages replayLineages) {
@@ -65,26 +77,31 @@ func (threads replayThreads) apply(gesture RecordedGesture, lineages replayLinea
 		thread.isOpen = true
 		thread.openedBy = lineages.baseSeat(lineages.identify(gesture.By, nil, gesture.At).Lineage)
 		for _, named := range gesture.Named {
-			thread.enter(lineages.identify(named, nil, gesture.At))
+			thread.enter(lineages.identify(named, nil, gesture.At), gesture.At)
 		}
 	case StructureGestureReopenThread:
 		thread.isOpen = true
 	case StructureGestureCloseThread:
 		thread.isOpen, thread.closedAt = false, gesture.At
 	case StructureGestureEnterThread:
-		thread.enter(lineages.identify(gesture.Target, nil, gesture.At))
+		thread.enter(lineages.identify(gesture.Target, nil, gesture.At), gesture.At)
 	case StructureGestureLeaveThread:
 		leaving := lineages.identify(gesture.Target, thread, gesture.At)
-		thread.present = slices.DeleteFunc(slices.Clone(thread.present), leaving.isSame)
+		thread.leave(leaving)
 	case StructureGestureLaunchSession, StructureGestureQuestionOwner, StructureGestureWake,
 		StructureGestureRenameThread, StructureGestureChangeLevel, StructureGestureReply, StructureGestureAlertAbove:
 	}
 }
 
-func (thread *replayThread) enter(member CrewMember) {
-	if member != (CrewMember{}) && !slices.ContainsFunc(thread.present, member.isSame) {
-		thread.present = append(thread.present, member)
+func (thread *replayThread) enter(member CrewMember, moment time.Time) {
+	if member != (CrewMember{}) {
+		thread.leave(member)
+		thread.present = append(thread.present, replayPresence{member, moment})
 	}
+}
+
+func (thread *replayThread) leave(member CrewMember) {
+	thread.present = slices.DeleteFunc(thread.present, func(presence replayPresence) bool { return member.isSame(presence.member) })
 }
 
 func (thread *replayThread) asCrewThread(plan StructurePlan, lineages replayLineages, moment time.Time) CrewThread {
@@ -94,9 +111,9 @@ func (thread *replayThread) asCrewThread(plan StructurePlan, lineages replayLine
 	} else if template := findPlanThread(plan.Templates, thread.key); template.Key != "" {
 		crewThread.End = template.End
 	}
-	for _, member := range thread.present {
-		if lineage := lineages.byID[member.Lineage]; lineage == nil || lineage.isAlive(moment) {
-			crewThread.Present = append(crewThread.Present, member)
+	for _, presence := range thread.present {
+		if presence.isPresent(lineages, moment) {
+			crewThread.Present = append(crewThread.Present, presence.member)
 		}
 	}
 	return crewThread

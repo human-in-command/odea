@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
+	"odea/shared/apiv3"
 )
 
 func TestRecordedActivityReadsWhatHappened(t *testing.T) {
@@ -62,13 +63,13 @@ func TestRecordedActivityReadsWhatHappened(t *testing.T) {
 	run(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'creator', $4)`, task, worker, top, minute(1))
 
 	failed := launch(3, nil, "failed", task, `{"level": "advanced"}`)
-	retried := launch(4, &failed, "done", task, `{"level": "advanced"}`)
+	retried := launch(4, &failed, "done", task, `{"level": "advanced", "brief": "A private text."}`)
 	left := session("left1", minute(5), &retried)
 	run(`UPDATE actions SET result_session_id = $2 WHERE id = $1`, retried, left)
 	lineage := one(`INSERT INTO session_lineages (current_session_id) VALUES ($1) RETURNING id`, left)
 	relay := session("left2", minute(40), nil)
 	run(`UPDATE sessions SET lineage_id = $1 WHERE id = ANY($2::bigint[])`, lineage, []int64{left, relay})
-	run(`UPDATE sessions SET ended_at = $2, end_reason = 'detached' WHERE id = $1`, left, minute(40))
+	run(`UPDATE sessions SET ended_at = $2, end_reason = 'handoff' WHERE id = $1`, left, minute(40))
 
 	event := func(at int, name, data string, author, session *int64) int64 {
 		t.Helper()
@@ -77,14 +78,14 @@ func TestRecordedActivityReadsWhatHappened(t *testing.T) {
 			task, alice, name, data, author, session, minute(at))
 	}
 	event(5, "joined", `{"cause": "launch", "session_id": `+itoa64(left)+`}`, nil, nil)
-	event(10, "invited", `{"cause": "requested"}`, &worker, &top)
+	event(10, "invited", `{"cause": "requested", "reason": "A private text."}`, &worker, &top)
 	run(`INSERT INTO breadcrumbs (to_agent, thread_id, kind, line, from_agent, created_at) VALUES ($1, $2, 'invitation', 'Come in.', $3, $4)`, person, task, worker, minute(10))
 	event(11, "removed", `{"cause": "requested"}`, &worker, &top)
 	event(12, "removed", `{"cause": "session_ended"}`, nil, nil)
 	event(13, "renamed", `{}`, nil, nil)
 	event(14, "goal", `{"confirmed": true}`, &worker, &top)
 	deck := one(`INSERT INTO decks (thread_id, title, owner_agent, nature) VALUES ($1, 'One choice', $2, 'decide') RETURNING id`, task, worker)
-	event(15, "document", `{"action": "ready", "deck": true, "document_id": `+itoa64(deck)+`}`, &worker, &left)
+	event(15, "document", `{"action": "ready", "deck": true, "title": "A private text.", "document_id": `+itoa64(deck)+`}`, &worker, &left)
 	event(50, "closed_no_agent", `{}`, nil, nil)
 
 	request := func(at int, asked int64, askedSession *int64) int64 {
@@ -119,12 +120,18 @@ func TestRecordedActivityReadsWhatHappened(t *testing.T) {
 	if !slices.Equal(activity.Threads, wantThreads) {
 		t.Errorf("threads = %+v, want %+v", activity.Threads, wantThreads)
 	}
-	type sessionFacts struct{ id, lineage, launchedBy int64 }
+	type sessionFacts struct {
+		id, lineage, launchedBy int64
+		asked                   time.Time
+		end                     domain.SessionEndReason
+	}
 	var sessions []sessionFacts
 	for _, read := range activity.Sessions {
-		sessions = append(sessions, sessionFacts{read.ID, read.Lineage, read.LaunchedBy})
+		sessions = append(sessions, sessionFacts{read.ID, read.Lineage, read.LaunchedBy, read.AskedAt.UTC(), read.EndReason})
 	}
-	if want := []sessionFacts{{top, -top, 0}, {left, lineage, top}, {relay, lineage, 0}}; !slices.Equal(sessions, want) {
+	if want := []sessionFacts{
+		{top, -top, 0, minute(-60), ""}, {left, lineage, top, minute(4), apiv3.SessionEndHandoff}, {relay, lineage, 0, minute(40), ""},
+	}; !slices.Equal(sessions, want) {
 		t.Errorf("sessions = %+v, want %+v", sessions, want)
 	}
 
@@ -198,7 +205,7 @@ func TestRecordedActivityReadsLevelChanges(t *testing.T) {
 	one(handoff, before, worker, after, start.Add(9*time.Minute), "manual")
 	one(handoff, before, worker, after, start.Add(8*time.Minute), "auto")
 	one(`INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_session_id, requester_handle, depth, state, parameters, requested_at)
-		VALUES ($4, $1, 'agent', $2, $1, 'worker@laptop', 1, 'done', '{"reasoning": "low"}'::jsonb, $3) RETURNING id`,
+		VALUES ($4, $1, 'agent', $2, $1, 'worker@laptop', 1, 'done', '{"reasoning": "low", "brief": "A private text."}'::jsonb, $3) RETURNING id`,
 		after, worker, start.Add(12*time.Minute), domain.ActionTypeSessionEffortSet)
 
 	activity, err := postgres.NewStructureReplayRepo(pool).RecordedActivity(ctx, []string{"left1"}, start, start.Add(time.Hour))

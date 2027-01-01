@@ -123,7 +123,7 @@ Pass `--format=json` to emit a machine-readable JSON report for CI or regression
 
 ## Replaying Past Activity Against a Structure (`odea-structure-replay`)
 
-`odea-structure-replay` tells what the rule of a structure would have answered to the threads, invitations, launches and questions of a past period. It runs offline, next to the server, and is not part of the server image. It reads the database in a read-only transaction: PostgreSQL itself refuses any write. It reads states and dates, never the text of messages, so it needs no encryption key.
+`odea-structure-replay` tells what the rule of a structure would have answered to the threads, invitations, launches and questions of a past period. It runs offline, next to the server, and is not part of the server image. It reads the database in a read-only transaction: PostgreSQL itself refuses any write. It reads states and dates, never the text of messages: of the stored parameters of a launch or an event, it asks the database only for the keys it needs. So it needs no encryption key.
 
 ```bash
 cd server
