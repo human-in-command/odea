@@ -13,6 +13,8 @@ import (
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
+	"odea/connector/internal/machine"
+	"odea/shared/apiv3"
 )
 
 type movedClock struct{ at, real time.Time }
@@ -80,7 +82,7 @@ func TestLaunchFollowsProjectApproval(t *testing.T) {
 	c.conf = &config.ToolConfig{Binary: exe}
 	started := false
 	c.startDaemon = func() error { started = true; return errors.New("no daemon in this test") }
-	folder := t.TempDir()
+	folder := machine.RealPath(t.TempDir())
 	launch := func() error {
 		_, err := c.Launch(contract.Launch{Folder: folder, Instruction: "x"})
 		return err
@@ -322,4 +324,13 @@ func TestReadyDaemonWakesClientHeldInBackoff(t *testing.T) {
 		t.Fatalf("err=%v", err)
 	}
 	joinedComplete(t, d)
+}
+
+func TestDeclaredPermissionMatchesSandbox(t *testing.T) {
+	for _, value := range []string{"bypassPermissions", "full-access", "plan", "default", "nonsense"} {
+		followed := (&Codex{}).PermissionEffect(value) == apiv3.PermissionFollowed
+		if open := sandboxPolicy("/work/repo", value).Type == "dangerFullAccess"; open != followed {
+			t.Errorf("%q: declared followed=%v, full access=%v", value, followed, open)
+		}
+	}
 }

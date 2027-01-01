@@ -76,7 +76,7 @@ test('derived policy lists match expected screen rules', () => {
     ['pourtoi', 'threads', 'depots', 'documents', 'reseau', 'personnes', 'consommation', 'sessions', 'postes'],
   );
   assert.deepEqual(fastBeatViewIds(), ['postes']);
-  assert.deepEqual(moreViewIds(), ['depots', 'reseau', 'personnes', 'consommation', 'abonnements', 'postes']);
+  assert.deepEqual(moreViewIds(), ['depots', 'reseau', 'personnes', 'structures', 'consommation', 'abonnements', 'postes']);
   assert.equal(pollZoneOf('threads'), '.thread-side');
   assert.equal(pollZoneOf('pourtoi'), null);
   assert.equal(pollZoneOf('unknown'), null);

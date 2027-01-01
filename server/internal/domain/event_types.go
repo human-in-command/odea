@@ -46,6 +46,7 @@ const (
 	EventKindQuestionExpired        EventKind = "question_expired"
 	EventKindAnswerAutomatic        EventKind = "answer_automatic"
 	EventKindAnswerCorrected        EventKind = "answer_corrected"
+	EventKindAnswerMissing          EventKind = "answer_missing"
 	EventKindWake                   EventKind = "wake"
 	EventKindWaitingTurn            EventKind = "waiting_turn"
 	EventKindSecretForHuman         EventKind = "secret_for_human"
@@ -90,6 +91,7 @@ var allEventKinds = []EventKind{
 	EventKindQuestionExpired,
 	EventKindAnswerAutomatic,
 	EventKindAnswerCorrected,
+	EventKindAnswerMissing,
 	EventKindWake,
 	EventKindWaitingTurn,
 	EventKindSecretForHuman,

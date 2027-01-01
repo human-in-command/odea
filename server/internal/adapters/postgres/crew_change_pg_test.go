@@ -10,13 +10,15 @@ import (
 	structuresapp "odea/server/internal/app/structures"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 func (bench *structureBench) service() *structuresapp.Service {
 	return structuresapp.NewService(postgres.NewTxManager(bench.pool), structuresapp.Stores{
-		Structures: bench.structures, Versions: bench.structures, Documents: bench.structures,
-		Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Changes: bench.crews, Callers: bench.crews,
-		Owners: bench.sessionRepo(),
+		Structures: bench.structures, Versions: bench.structures, Documents: bench.structures, ThreadAccess: bench.messaging(),
+		Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Loads: bench.crews, Changes: bench.crews, Callers: bench.crews,
+		Owners: bench.sessionRepo(), Threads: bench.crews, ThreadEntries: bench.crews, CrewDocuments: bench.crews,
+		Waiting: bench.crews, Places: bench.crews, Work: bench.crews, ThreadChanges: bench.crews,
 	}, nil, ports.RealClock{})
 }
 
@@ -51,33 +53,33 @@ func TestACrewChangesItsStructureAndLeavesPG(t *testing.T) {
 		t.Errorf("held = %+v, %v", shown.Crews, err)
 	}
 
-	if _, err := service.Replace(ctx, owner, crew, night, 1, structuresapp.Decision{}); !errors.Is(err, domain.ErrConflict) {
-		t.Errorf("replace a held seat without a confirmation: %v", err)
+	if waiting, err := service.Replace(ctx, owner, crew, night, 1, structuresapp.Decision{}); err != nil || waiting.Record.ID != day || waiting.Crews[0].Waiting == nil {
+		t.Errorf("replace a held seat = %+v, %v", waiting.Crews, err)
 	}
 	bench.open(crew, session)
-	if _, err := service.Replace(ctx, owner, crew, night, 1, structuresapp.Decision{IsConfirmed: true}); err != nil {
+	if _, err := service.Replace(ctx, owner, crew, night, 1, structuresapp.Decision{IsAppliedNow: true}); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
+	bench.open(crew, session)
+	bench.told(session, 2)
+	bench.close(session, apiv3.SessionEndStopRequested)
 	bench.open(crew)
-	if told := bench.id(`SELECT count(*) FROM breadcrumbs WHERE to_session = $1`, session); told != 1 {
-		t.Errorf("the session was told %d times", told)
-	}
-	bench.hold(crew, "night", session)
-	if _, err := service.Remove(ctx, owner, crew, structuresapp.Decision{Reason: "Closed", IsConfirmed: true}); err != nil {
+	bench.hold(crew, "night", bench.declare("bbbbb"))
+	if _, err := service.Remove(ctx, owner, crew, structuresapp.Decision{Reason: "Closed", IsAppliedNow: true}); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 	if _, err := bench.crews.GetCrew(ctx, bench.user, crew); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("a removed crew: %v, want not found", err)
 	}
-	if left := bench.id(`SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND (ended_at IS NULL OR end_reason <> 'freed_by_owner')`, crew); left != 0 {
+	if left := bench.id(`SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND (ended_at IS NULL OR (end_reason <> 'freed_by_owner' AND seat_key = 'night'))`, crew); left != 0 {
 		t.Errorf("%d places are left in the removed crew", left)
 	}
 
-	if left, err := service.Changes(ctx, owner, day); err != nil || len(left) != 2 || left[0].Gesture != domain.CrewChangeReplace || left[0].Crews[0].FormerStructureID != day ||
-		left[1].Gesture != domain.CrewChangeInstall || left[1].Reason != "Opening" || left[1].Crews[0].CrewName != "Shop" || left[1].Crews[0].FormerStructureID != 0 {
+	if left, err := service.Changes(ctx, owner, day); err != nil || len(left) != 3 || left[0].Gesture != domain.CrewChangeReplace || left[0].Crews[0].FormerStructureID != day || left[1].Crews[0].State != domain.CrewChangeReplaced ||
+		left[2].Gesture != domain.CrewChangeInstall || left[2].Reason != "Opening" || left[2].Crews[0].CrewName != "Shop" || left[2].Crews[0].FormerStructureID != 0 {
 		t.Errorf("history of the first structure = %+v, %v", left, err)
 	}
-	if came, err := service.Changes(ctx, owner, night); err != nil || len(came) != 2 || came[0].Gesture != domain.CrewChangeRemove || came[0].Reason != "Closed" {
+	if came, err := service.Changes(ctx, owner, night); err != nil || len(came) != 3 || came[0].Gesture != domain.CrewChangeRemove || came[0].Reason != "Closed" {
 		t.Errorf("history of the second structure = %+v, %v", came, err)
 	}
 }
@@ -112,12 +114,17 @@ func TestTheCallerOfAStructurePG(t *testing.T) {
 	bench.hold(crew, "desk", first)
 	bench.handOver(first, second)
 	caller, err := bench.crews.GetStructureCaller(ctx, bench.user, second)
-	if err != nil || caller.IsOwner || caller.CrewID != crew || len(caller.Sessions) != 2 || caller.Sessions[0] != first || caller.Sessions[1] != second {
+	if err != nil || caller.IsOwner || caller.IsLiaison || caller.CrewID != crew || caller.Seat != "desk" || len(caller.Sessions) != 2 || caller.Sessions[0] != first || caller.Sessions[1] != second {
 		t.Errorf("caller = %+v, %v", caller, err)
 	}
-	alone, err := bench.crews.GetStructureCaller(ctx, bench.user, bench.declare("ccccc"))
-	if err != nil || alone.CrewID != 0 || len(alone.Sessions) != 1 {
+	third := bench.declare("ccccc")
+	alone, err := bench.crews.GetStructureCaller(ctx, bench.user, third)
+	if err != nil || alone.CrewID != 0 || alone.Seat != "" || alone.IsLiaison || len(alone.Sessions) != 1 {
 		t.Errorf("a session alone = %+v, %v", alone, err)
+	}
+	bench.designate(third)
+	if liaison, err := bench.crews.GetStructureCaller(ctx, bench.user, third); err != nil || !liaison.IsLiaison {
+		t.Errorf("a liaison = %+v, %v", liaison, err)
 	}
 	if _, err := bench.crews.GetStructureCaller(ctx, bench.stranger, second); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("as another user: %v, want not found", err)
@@ -176,7 +183,7 @@ func TestALaunchThatWaitsForARemovedCrewKeepsNoPlacePG(t *testing.T) {
 	launch := domain.SeatLaunch{ActionID: bench.launch(lead), LauncherSessionID: lead}
 	launches, reserved := bench.launches(), make(chan error, 1)
 	if err := postgres.NewTxManager(bench.pool).WithinTx(ctx, func(txCtx context.Context) error {
-		if _, err := service.Remove(txCtx, owner, crew, structuresapp.Decision{IsConfirmed: true}); err != nil {
+		if _, err := service.Remove(txCtx, owner, crew, structuresapp.Decision{IsAppliedNow: true}); err != nil {
 			return err
 		}
 		go func() {
@@ -210,7 +217,7 @@ func TestASessionThatArrivesDuringAChangeIsToldPG(t *testing.T) {
 			return err
 		}
 		go func() {
-			_, err := service.Remove(ctx, owner, crew, structuresapp.Decision{IsConfirmed: true})
+			_, err := service.Remove(ctx, owner, crew, structuresapp.Decision{IsAppliedNow: true})
 			removed <- err
 		}()
 		return bench.waitForALock()

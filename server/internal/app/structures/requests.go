@@ -67,13 +67,18 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 	for _, move := range moves {
 		card.Crews = append(card.Crews, move.Crew)
 	}
+	shownDocuments, err := s.loadCrewDocuments(ctx, card.Crews)
+	if err != nil {
+		return RequestCard{}, err
+	}
 	if request.Gesture != domain.CrewChangeSwitchMode {
 		card.OpenThreads = after.Structure.Plan.ThreadsOpenToOutside()
 	}
 	if len(card.OpenThreads) > 0 {
 		card.Documents = after.Documents
-		card.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, ownerUserID, slices.Collect(maps.Values(after.Documents)))
+		shownDocuments = slices.AppendSeq(shownDocuments, maps.Values(after.Documents))
 	}
+	card.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, ownerUserID, shownDocuments)
 	return card, err
 }
 
@@ -82,7 +87,7 @@ func (s *Service) movesShown(ctx context.Context, ownerUserID int64, request dom
 	case domain.CrewChangeInstall:
 		return nil, nil
 	case domain.CrewChangeEditDraft, domain.CrewChangeValidate:
-		crews, err := s.crews.ListStructureCrews(ctx, ownerUserID, request.StructureID)
+		crews, err := s.crews.ListCrewsHeadingTo(ctx, ownerUserID, request.StructureID)
 		if err != nil {
 			return nil, err
 		}

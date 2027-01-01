@@ -80,6 +80,43 @@ func TestAStructureIsArchivedAndRestoredWithNothingLost(t *testing.T) {
 	}
 }
 
+func TestArchivingClosesTheRequestsThatWaited(t *testing.T) {
+	service, store := benchWithARequest(t)
+	ctx := context.Background()
+	for _, crew := range []int64{1, 2} {
+		if _, err := service.Remove(ctx, alice, crew, Decision{}); err != nil {
+			t.Fatalf("remove: %v", err)
+		}
+	}
+	if _, err := service.Archive(ctx, alice, 1, ""); err != nil {
+		t.Fatalf("archive: %v", err)
+	}
+	if cards, err := service.PendingRequests(ctx, alice.UserID); err != nil || len(cards) != 0 {
+		t.Errorf("cards = %+v, %v", cards, err)
+	}
+	_, err := service.Accept(ctx, alice, 3, Decision{})
+	wantRefusal(t, "accept on an archived structure", err, apiv3.CodeAlreadyResolved)
+	if store.records[0].ArchivedAt == nil {
+		t.Error("the structure is not archived")
+	}
+}
+
+func TestAStructureIsNotArchivedWhileACrewWaitsToLeaveItOrToFollowIt(t *testing.T) {
+	service, _ := benchWithAHeldCrew(t)
+	ctx := context.Background()
+	other := created(t, service, alice, withoutBilling())
+	if shown, err := service.Replace(ctx, alice, 1, other, 1, Decision{}); err != nil || shown.Crews[0].Waiting == nil {
+		t.Fatalf("replace = %+v, %v", shown.Crews, err)
+	}
+	for name, structure := range map[string]int64{"the structure it follows": 1, "the structure it waits for": other} {
+		_, err := service.Archive(ctx, alice, structure, "Unused")
+		wantRefusal(t, name, err, apiv3.CodeStructureFollowed)
+		if !strings.Contains(err.Error(), `"Shop"`) || strings.Count(err.Error(), `"Shop"`) != 1 {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestAnAgentOnlyAsksToArchiveAStructure(t *testing.T) {
 	service, store := newBench()
 	ctx := context.Background()
@@ -98,12 +135,12 @@ func TestAnAgentOnlyAsksToArchiveAStructure(t *testing.T) {
 	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
 		t.Fatalf("install: %v", err)
 	}
-	err = service.Accept(ctx, alice, asked.Request.ID, Decision{})
+	_, err = service.Accept(ctx, alice, asked.Request.ID, Decision{})
 	wantRefusal(t, "a structure followed since", err, apiv3.CodeStructureFollowed)
 	if _, err := service.Remove(ctx, alice, 1, Decision{}); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
-	if err := service.Accept(ctx, alice, asked.Request.ID, Decision{}); err != nil {
+	if _, err := service.Accept(ctx, alice, asked.Request.ID, Decision{}); err != nil {
 		t.Fatalf("accept: %v", err)
 	}
 	if store.records[structure-1].ArchivedAt == nil || !strings.Contains(store.told[helper.SessionID], "the structure is archived") {
@@ -111,26 +148,6 @@ func TestAnAgentOnlyAsksToArchiveAStructure(t *testing.T) {
 	}
 	_, err = service.Restore(ctx, helper, structure, "Needed again")
 	wantRefusal(t, "a restoration by an agent", err, apiv3.CodeNotOwner)
-}
-
-func TestArchivingClosesTheRequestsThatWaited(t *testing.T) {
-	service, store := benchWithARequest(t)
-	ctx := context.Background()
-	for _, crew := range []int64{1, 2} {
-		if _, err := service.Remove(ctx, alice, crew, Decision{}); err != nil {
-			t.Fatalf("remove: %v", err)
-		}
-	}
-	if _, err := service.Archive(ctx, alice, 1, ""); err != nil {
-		t.Fatalf("archive: %v", err)
-	}
-	if cards, err := service.PendingRequests(ctx, alice.UserID); err != nil || len(cards) != 0 {
-		t.Errorf("cards = %+v, %v", cards, err)
-	}
-	wantRefusal(t, "accept on an archived structure", service.Accept(ctx, alice, 3, Decision{}), apiv3.CodeAlreadyResolved)
-	if store.records[0].ArchivedAt == nil {
-		t.Error("the structure is not archived")
-	}
 }
 
 func TestAnArchiveRequestFallsWithANewVersion(t *testing.T) {
@@ -144,7 +161,8 @@ func TestAnArchiveRequestFallsWithANewVersion(t *testing.T) {
 	if _, err := service.Save(ctx, alice, structure, 1, twoSeatDraft("Sort"), false); err != nil {
 		t.Fatalf("save: %v", err)
 	}
-	wantRefusal(t, "a request on an older version", service.Accept(ctx, alice, asked.Request.ID, Decision{}), apiv3.CodeAlreadyResolved)
+	_, err = service.Accept(ctx, alice, asked.Request.ID, Decision{})
+	wantRefusal(t, "a request on an older version", err, apiv3.CodeAlreadyResolved)
 	if store.records[structure-1].ArchivedAt != nil || !strings.Contains(store.told[helper.SessionID], "nothing was applied") {
 		t.Errorf("record = %+v, told %q", store.records[structure-1], store.told[helper.SessionID])
 	}

@@ -50,8 +50,9 @@ func TestRealPathAndDiscovery(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(d, "projets/wt"), 0o700)
 	os.WriteFile(filepath.Join(d, "projets/wt/.git"), []byte("gitdir: x"), 0o600)
-	os.Symlink(filepath.Join(d, "loin"), filepath.Join(d, "projets/lien"))
-	if got := RealPath(filepath.Join(d, "projets/lien/f")); got != filepath.Join(d, "loin/f") {
+	if err := os.Symlink(filepath.Join(d, "loin"), filepath.Join(d, "projets/lien")); err != nil {
+		t.Fatal(err)
+	} else if got := RealPath(filepath.Join(d, "projets/lien/f")); got != filepath.Join(d, "loin/f") {
 		t.Errorf("lien : %s", got)
 	}
 	if got := RealPath(filepath.Join(d, "projets/absent/../a/x")); got != filepath.Join(d, "projets/a/x") {
@@ -182,4 +183,24 @@ func TestExclusiveLock(t *testing.T) {
 		t.Error("repris après libération")
 	}
 	var _ contract.Lock = v1
+}
+
+func TestDiscoveryConfExcludesDriveRoot(t *testing.T) {
+	dir := RealPath(t.TempDir())
+	t.Chdir(dir)
+	realDir := filepath.Join(dir, "projects")
+	for _, entry := range []string{realDir, filepath.Join(dir, `C:\`), filepath.Join(dir, "C:")} {
+		if err := os.MkdirAll(entry, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conf := &config.MachineConfig{
+		Discovery: &config.DiscoveryConfig{
+			Roots: []string{`C:\`, `C:/`, realDir},
+		},
+	}
+	rules := DiscoveryConf(conf)
+	if rules == nil || len(rules.Roots) != 1 || rules.Roots[0] != realDir {
+		t.Fatalf("expected only %q, got %+v", realDir, rules)
+	}
 }

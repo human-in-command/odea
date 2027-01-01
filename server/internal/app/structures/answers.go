@@ -7,8 +7,9 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int64, decision Decision) error {
+func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int64, decision Decision) (StructureView, error) {
 	var isOutdated bool
+	var shownID int64
 	err := s.answer(ctx, actor, requestID, domain.StructureChangeApplied, decision.Reason,
 		func(txCtx context.Context, editor domain.StructureEditor, target domain.StructureRecord, request domain.StructureChangeRecord, stands bool) error {
 			if !stands {
@@ -20,15 +21,23 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 			if err != nil {
 				return err
 			}
-			if err := s.apply(txCtx, editor, domain.StructureCaller{IsOwner: true}, change, decision.IsConfirmed); err != nil {
+			if err := s.apply(txCtx, editor, &change, decision.IsAppliedNow); err != nil {
 				return err
 			}
-			return s.tellAuthor(txCtx, target, request)
+			shownID = change.record.ShownStructure()
+			return s.tellAuthor(txCtx, target, change.record)
 		})
 	if err == nil && isOutdated {
-		return domain.OutdatedStructureRequest()
+		return StructureView{}, domain.OutdatedStructureRequest()
 	}
-	return err
+	if err != nil {
+		return StructureView{}, err
+	}
+	editor, refusal := domain.StructureEditorOf(actor)
+	if refusal != nil {
+		return StructureView{}, refusal
+	}
+	return s.viewWritten(ctx, editor, domain.StructureVersion{StructureID: shownID})
 }
 
 func (s *Service) Refuse(ctx context.Context, actor domain.Actor, requestID int64, reason string) error {
@@ -129,7 +138,7 @@ func (s *Service) movesOfOneCrew(ctx context.Context, ownerUserID int64, request
 			return nil, err
 		}
 		if request.Gesture == domain.CrewChangeRemove {
-			moves = append(moves, domain.CrewMove{Crew: crew, Before: target.Snapshot()})
+			moves = append(moves, domain.CrewMove{Crew: crew, Before: target.Snapshot(), IsRemoval: true})
 			continue
 		}
 		before, err := s.versions.GetStructureVersion(ctx, ownerUserID, crew.StructureID, crew.Version)
@@ -140,7 +149,7 @@ func (s *Service) movesOfOneCrew(ctx context.Context, ownerUserID int64, request
 			moves = append(moves, domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: before.Snapshot(), Mode: touched.Mode})
 			continue
 		}
-		moves = append(moves, domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: target.Snapshot(), IsReplacement: true})
+		moves = append(moves, domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: target.Snapshot(), IsReplacement: crew.StructureID != target.StructureID})
 	}
 	return moves, nil
 }

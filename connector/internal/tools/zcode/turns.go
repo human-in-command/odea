@@ -43,6 +43,10 @@ func (z *ZCode) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 		return nil, contract.NewRefusal(`zcode binary not found (ZCode app, connector PATH, or "binary" in configuration)`)
 	}
 	mode := ModeOf(d.Permission)
+	if mode == "" {
+		return nil, contract.NewRefusal("tools.%s.permission %q is unknown: set it to %s or %s, or remove it",
+			Tool, d.Permission, strings.Join(zcodeModes, ", "), contract.BypassPermissions)
+	}
 	r := &launchedConversation{Job: fmt.Sprintf("zcode-%d-%d", time.Now().UnixMilli(), turnNumber.Add(1)),
 		Folder: d.Folder, Mode: mode, Model: d.Model, Reasoning: d.Reasoning, Role: d.Role,
 		Action: d.Action, LaunchedAt: float64(time.Now().Unix())}

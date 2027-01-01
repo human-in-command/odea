@@ -55,7 +55,7 @@ func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) 
 		for _, named := range asked.Named {
 			gesture.Named = append(gesture.Named, around.find(named).memberOf(work.CrewID))
 		}
-		gesture.Template, gesture.Thread = gesture.Thread.Key, CrewThread{}
+		gesture.Template, gesture.Thread = cmp.Or(asked.Template, gesture.Thread.Key), CrewThread{}
 		if work.Situation.baseSeat(gesture.By) == "" {
 			gesture.Target = work.Situation.Plan.seatAskedToOpen(gesture.Named)
 		}

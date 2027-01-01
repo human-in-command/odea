@@ -138,18 +138,6 @@ func (h *Handler) handlePostReaction(w http.ResponseWriter, r *http.Request) {
 	h.postReaction(w, r, emoji, remove)
 }
 
-func (h *Handler) handleUIPostReaction(writer http.ResponseWriter, request *http.Request) {
-	var body struct {
-		Emoji  string `json:"emoji"`
-		Remove bool   `json:"remove"`
-	}
-	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return
-	}
-	h.postReaction(writer, request, strings.TrimSpace(body.Emoji), body.Remove)
-}
-
 func (h *Handler) postReaction(writer http.ResponseWriter, request *http.Request, emoji string, remove bool) {
 	actor, _ := httpx.ActorFromContext(request.Context())
 	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")

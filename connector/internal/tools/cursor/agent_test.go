@@ -159,7 +159,7 @@ func TestAgentCandidates(t *testing.T) {
 			t.Fatalf("%q : jamais versions\\<v>", x)
 		}
 	}
-	if c := agentCandidates("linux", "", "/home/emma"); len(c) == 0 || c[0] != "/home/emma/.local/bin/cursor-agent" {
+	if c := agentCandidates("linux", "", "/home/emma"); len(c) == 0 || c[0] != filepath.FromSlash("/home/emma/.local/bin/cursor-agent") {
 		t.Fatalf("%q", c)
 	}
 	if c := ideCandidates("windows", `C:\Users\emma\AppData\Local`, `C:\Program Files`, `C:\Users\emma`); len(c) < 2 ||

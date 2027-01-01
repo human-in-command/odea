@@ -15,6 +15,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/shared/apiv3"
 )
 
 const (
@@ -238,10 +239,22 @@ type codexSandboxSpec struct {
 	WritableRoots []string `json:"writableRoots,omitempty"`
 }
 
+func fullAccess(permission string) bool {
+	lower := strings.ToLower(permission)
+	return strings.Contains(lower, "bypass") || strings.Contains(lower, "full")
+}
+
+func (*Codex) PermissionEffect(permission string) apiv3.PermissionEffect {
+	if fullAccess(permission) {
+		return apiv3.PermissionFollowed
+	}
+	return apiv3.PermissionWritesLimited
+}
+
 // Workspace writes WITH network access: Codex's default sandbox cuts the network, and the `odea` command reaches the connector over it.
 // A spawn that asked to bypass permissions gets no sandbox.
 func sandboxPolicy(folder, permission string) codexSandboxSpec {
-	if p := strings.ToLower(permission); strings.Contains(p, "bypass") || strings.Contains(p, "full") {
+	if fullAccess(permission) {
 		return codexSandboxSpec{Type: "dangerFullAccess"}
 	}
 	return codexSandboxSpec{Type: "workspaceWrite", NetworkAccess: true, WritableRoots: []string{folder}}

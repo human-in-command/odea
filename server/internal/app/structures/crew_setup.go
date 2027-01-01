@@ -8,5 +8,6 @@ type CrewSetup struct {
 	RepositoryID *int64
 	Name         string
 	Mode         domain.CrewMode
+	Documents    map[domain.PlanDocumentKey]int64
 	Reason       string
 }

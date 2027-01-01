@@ -106,7 +106,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 		}
 	})
 
-	t.Run("eraseMessageJSON and compactRequestJSON", func(t *testing.T) {
+	t.Run("eraseMessageJSON", func(t *testing.T) {
 		gotErase, err := json.Marshal(uihttp.EraseMessageJSON{
 			ID: 1, ThreadID: 2, Kind: "note", Content: "", Summary: nil, ReplyTo: httpx.PtrOf(int64(9)),
 			CreatedAt: "2026-12-19T10:00:00Z", Deleted: true, DeletedAt: httpx.PtrOf("2026-12-19T10:01:00Z"),
@@ -118,19 +118,6 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 		wantErase := `{"id":1,"thread_id":2,"kind":"note","content":"","summary":null,"reply_to":9,"created_at":"2026-12-19T10:00:00Z","deleted":true,"deleted_at":"2026-12-19T10:01:00Z","deleted_by":"alice","deleted_reason":null,"hidden":false,"hidden_at":null,"hidden_by":null,"already_deleted":false}`
 		if string(gotErase) != wantErase {
 			t.Fatalf("got %s, want %s", gotErase, wantErase)
-		}
-
-		gotCompact, err := json.Marshal(uihttp.CompactRequestJSON{
-			ID: 10, Type: "session_compact", State: "requested", SessionID: 20,
-			Lane: httpx.PtrOf("human"), Reason: httpx.PtrOf("full"), HumanLine: httpx.PtrOf("75%"), Percentage: httpx.PtrOf(75),
-			RequestedAt: "2026-12-19T10:00:00Z", FinishedAt: nil, Result: nil,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		wantCompact := `{"id":10,"type":"session_compact","state":"requested","session_id":20,"lane":"human","reason":"full","human_line":"75%","percentage":75,"requested_at":"2026-12-19T10:00:00Z","finished_at":null,"result":null}`
-		if string(gotCompact) != wantCompact {
-			t.Fatalf("got %s, want %s", gotCompact, wantCompact)
 		}
 	})
 }

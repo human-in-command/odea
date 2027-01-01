@@ -60,19 +60,20 @@ func isRefusedReliefBeingReplaced(ctx context.Context, q Querier, sessionID int6
 	return replaced, nil
 }
 
-const leftReliefThreadsSQL = `
+var leftReliefThreadsSQL = `
 	SELECT t.id, 'member', t.owner_user_id, t.team_id,
 	       CASE
 	           WHEN t.owner_user_id = (SELECT m.owner_user_id FROM agents a JOIN machines m ON m.id = a.machine_id WHERE a.id = $2) THEN 0
 	           WHEN received.received_upto > 0 OR received.left_quiet THEN received.received_upto
 	           ELSE (SELECT COALESCE(MAX(shown.id), 0) + 1 FROM messages shown WHERE shown.thread_id = t.id)
 	       END,
-	       t.created_by, t.created_session, t.mandate_holder, t.mandate_session,
+	       COALESCE(t.created_by, 0), t.created_session, t.mandate_holder, t.mandate_session,
 	       EXISTS (SELECT 1 FROM thread_participants other WHERE other.thread_id = t.id AND other.agent_id = $2)
 	FROM thread_receipts received
 	JOIN threads t ON t.id = received.thread_id
 	WHERE received.session_id = $1 AND t.state = 'open' AND t.archived_at IS NULL
 	  AND NOT EXISTS (SELECT 1 FROM thread_participants gone WHERE gone.thread_id = t.id AND gone.session_id = $1)
+	  AND NOT ` + outsideReservedThreadSQL("t.id", "$2::bigint") + `
 	  AND ` + unworkedReliefSuccessorSQL
 
 func scanHandoffOpenThreads(rows pgx.Rows) ([]handoffOpenThreadRow, error) {

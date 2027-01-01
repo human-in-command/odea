@@ -34,7 +34,6 @@ type Stores struct {
 	DecisionDelegationLookup uiports.DecisionDelegationLookupRepository
 	ThreadPermissions        uiports.UIThreadPermissionsRepository
 	ReconnectStreams         uiports.UIReconnectStreamsRepository
-	SessionCompact           uiports.UISessionCompactRepository
 	ThreadSettings           uiports.UIThreadSettingsRepository
 	RepoColors               uiports.UIRepoColorsRepository
 	Launch                   uiports.UILaunchRepository

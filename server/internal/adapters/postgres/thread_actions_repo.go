@@ -24,7 +24,7 @@ func (r *MessagingRepo) GetThreadRenameInfo(ctx context.Context, threadID int64)
 		keyID *string
 	)
 	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		SELECT goal, content_key_id, created_by, mandate_holder FROM threads WHERE id = $1
+		SELECT goal, content_key_id, COALESCE(created_by, 0), mandate_holder FROM threads WHERE id = $1
 	`, threadID).Scan(&goal, &keyID, &info.CreatedBy, &info.MandateHolder); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return messagingports.ThreadRenameInfo{}, domain.ErrNotFound
@@ -69,7 +69,7 @@ func (r *MessagingRepo) RenameThreadSubject(ctx context.Context, threadID int64,
 func (r *MessagingRepo) GetThreadAccessInfo(ctx context.Context, threadID int64) (messagingports.ThreadAccessInfo, error) {
 	var info messagingports.ThreadAccessInfo
 	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		SELECT scope, access, state, created_by FROM threads WHERE id = $1
+		SELECT scope, access, state, COALESCE(created_by, 0) FROM threads WHERE id = $1
 	`, threadID).Scan(&info.Scope, &info.Access, &info.State, &info.CreatedBy); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return messagingports.ThreadAccessInfo{}, domain.ErrNotFound

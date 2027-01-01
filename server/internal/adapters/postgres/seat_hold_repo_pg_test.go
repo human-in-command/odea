@@ -150,7 +150,7 @@ func TestSuccessorKeepsOnePlacePG(t *testing.T) {
 
 	resumed := bench.declare("eeeee")
 	given := hold(shop, resumed)
-	if err := postgres.NewSessionRepo(bench.pool).LinkResumedSession(ctx, heir, resumed, bench.now); err != nil {
+	if err := bench.sessionRepo().LinkResumedSession(ctx, heir, resumed, bench.now); err != nil {
 		t.Fatalf("resume a session that holds a seat: %v", err)
 	}
 	bench.open(shop, resumed)
@@ -160,7 +160,7 @@ func TestSuccessorKeepsOnePlacePG(t *testing.T) {
 	}
 
 	stale := bench.declare("fffff")
-	if err := postgres.NewSessionRepo(bench.pool).LinkResumedSession(ctx, seated, stale, bench.now); err != nil {
+	if err := bench.sessionRepo().LinkResumedSession(ctx, seated, stale, bench.now); err != nil {
 		t.Fatalf("resume a former relay: %v", err)
 	}
 	bench.open(shop, resumed)

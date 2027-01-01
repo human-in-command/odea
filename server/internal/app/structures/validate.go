@@ -48,10 +48,10 @@ func (s *Service) Validate(ctx context.Context, actor domain.Actor, structureID 
 				return err
 			}
 		}
-		request, err = s.submit(txCtx, editor, caller, answer, change, decision.IsConfirmed)
+		request, err = s.submit(txCtx, editor, caller, answer, change, decision.IsAppliedNow)
 		return err
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.tellAndView(ctx, editor, structureID, number, request)
+	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: structureID, Number: number}, request)
 }

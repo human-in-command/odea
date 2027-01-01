@@ -10,22 +10,17 @@ import (
 )
 
 type structureJSON struct {
-	ID               int64                                          `json:"id"`
-	Version          int                                            `json:"version"`
-	State            domain.StructureVersionState                   `json:"state"`
-	ValidatedVersion int                                            `json:"validated_version,omitempty"`
-	FollowedVersion  int                                            `json:"followed_version"`
-	Request          *structureChangeJSON                           `json:"request,omitempty"`
-	Structure        domain.Structure                               `json:"structure"`
-	Documents        map[domain.PlanDocumentKey]defaultDocumentJSON `json:"documents"`
-	Missing          *structureMissingJSON                          `json:"missing,omitempty"`
-	Crews            []httpx.StructureCrewJSON                      `json:"crews"`
-	ArchivedAt       *time.Time                                     `json:"archived_at,omitempty"`
-}
-
-type defaultDocumentJSON struct {
-	ID    int64  `json:"id"`
-	Title string `json:"title,omitempty"`
+	ID               int64                                                  `json:"id"`
+	Version          int                                                    `json:"version"`
+	State            domain.StructureVersionState                           `json:"state"`
+	ValidatedVersion int                                                    `json:"validated_version,omitempty"`
+	FollowedVersion  int                                                    `json:"followed_version"`
+	Request          *structureChangeJSON                                   `json:"request,omitempty"`
+	Structure        domain.Structure                                       `json:"structure"`
+	Documents        map[domain.PlanDocumentKey]httpx.StructureDocumentJSON `json:"documents"`
+	Missing          *structureMissingJSON                                  `json:"missing,omitempty"`
+	Crews            []httpx.StructureCrewJSON                              `json:"crews"`
+	ArchivedAt       *time.Time                                             `json:"archived_at,omitempty"`
 }
 
 type structureMissingJSON struct {
@@ -67,10 +62,6 @@ type structureHistoryEntryJSON struct {
 func structureToJSON(view structuresapp.StructureView) structureJSON {
 	shown := view.Version.Snapshot().Structure
 	shown.Layout = &view.Record.Layout
-	documents := make(map[domain.PlanDocumentKey]defaultDocumentJSON, len(view.Version.Documents))
-	for key, documentID := range view.Version.Documents {
-		documents[key] = defaultDocumentJSON{ID: documentID, Title: view.DocumentTitles[documentID]}
-	}
 	var request *structureChangeJSON
 	if view.VersionRequest != nil {
 		line := changeToJSON(*view.VersionRequest)
@@ -79,7 +70,8 @@ func structureToJSON(view structuresapp.StructureView) structureJSON {
 	return structureJSON{
 		FollowedVersion: view.Record.FollowedVersion(), Request: request,
 		ID: view.Record.ID, Version: view.Version.Number, State: view.Version.State(), ValidatedVersion: view.Record.LastValidated,
-		Structure: shown, Documents: documents, Missing: missingToJSON(view.Missing), Crews: httpx.StructureCrewsOf(view.Crews),
+		Structure: shown, Documents: httpx.StructureDocumentsOf(view.Version.Documents, view.DocumentTitles), Missing: missingToJSON(view.Missing),
+		Crews:      httpx.StructureCrewsOf(view.Crews, view.DocumentTitles),
 		ArchivedAt: utcOrNil(view.Record.ArchivedAt),
 	}
 }

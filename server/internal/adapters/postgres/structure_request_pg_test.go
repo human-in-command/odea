@@ -48,7 +48,7 @@ func TestARequestAboutAStructureIsAnsweredPG(t *testing.T) {
 	if others, err := service.PendingRequests(ctx, bench.stranger); err != nil || len(others) != 0 {
 		t.Errorf("another user reads %+v, %v", others, err)
 	}
-	if err := service.Accept(ctx, owner, asked.Request.ID, structuresapp.Decision{Reason: "Good idea"}); err != nil {
+	if _, err := service.Accept(ctx, owner, asked.Request.ID, structuresapp.Decision{Reason: "Good idea"}); err != nil {
 		t.Fatalf("accept: %v", err)
 	}
 	bench.told(session, 1)
@@ -151,7 +151,7 @@ func TestAnAgentAsksToSwitchTheModeOfACrewPG(t *testing.T) {
 	if err != nil || len(cards) != 1 || cards[0].ModeBefore != domain.CrewObserves || cards[0].ModeAfter != domain.CrewBlocks {
 		t.Fatalf("cards = %+v, %v", cards, err)
 	}
-	if err := service.Accept(ctx, owner, asked.Request.ID, structuresapp.Decision{}); err != nil {
+	if _, err := service.Accept(ctx, owner, asked.Request.ID, structuresapp.Decision{}); err != nil {
 		t.Fatalf("accept: %v", err)
 	}
 	switched, err := service.Read(ctx, owner, made.Record.ID)

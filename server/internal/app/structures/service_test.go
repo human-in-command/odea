@@ -47,6 +47,8 @@ func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error
 }
 
 type memoryStore struct {
+	threadStore
+	waitStore
 	records  []domain.StructureRecord
 	versions map[int64][]domain.StructureVersion
 	titles   map[int64]string
@@ -57,6 +59,10 @@ type memoryStore struct {
 	seated   map[domain.SeatKey][]int64
 	kept     []domain.SeatKey
 	told     map[int64]string
+	loads    map[domain.SeatKey][]domain.SeatHolderLoad
+	weighed  []domain.SeatKey
+	closed   bool
+	unread   error
 	sessions map[int64]int64
 	places   map[int64]heldPlace
 	liaisons []int64
@@ -166,11 +172,30 @@ func (store *memoryStore) ReadableDocumentTitles(_ context.Context, _ int64, doc
 	return titles, nil
 }
 
+func (store *memoryStore) ListDocumentThreads(_ context.Context, documentIDs []int64) (map[int64][]int64, error) {
+	threads := map[int64][]int64{}
+	for _, documentID := range documentIDs {
+		threads[documentID] = []int64{300, 300 + documentID}
+	}
+	return threads, nil
+}
+
+func (store *memoryStore) ThreadReadAccess(_ context.Context, actor domain.Actor, threadID int64) (domain.ThreadReadAccess, error) {
+	if actor != helper || threadID != 307 {
+		return domain.NoThreadReadAccess(), nil
+	}
+	if store.closed {
+		return domain.ThreadReadAccess{Level: domain.ThreadReadFree}, nil
+	}
+	return domain.ThreadReadAccess{Level: domain.ThreadReadParticipant}, nil
+}
+
 func newBench() (*Service, *memoryStore) {
-	store := &memoryStore{versions: map[int64][]domain.StructureVersion{}, titles: map[int64]string{7: "House rules"}, told: map[int64]string{}, sessions: map[int64]int64{}, places: map[int64]heldPlace{}}
+	store := &memoryStore{versions: map[int64][]domain.StructureVersion{}, titles: map[int64]string{7: "House rules"}, told: map[int64]string{}, sessions: map[int64]int64{}, places: map[int64]heldPlace{}, threadStore: threadStore{named: map[int64]map[domain.PlanDocumentKey]int64{}}}
 	store.caller.Sessions = []int64{helper.SessionID}
 	return NewService(memoryTx{store: store}, Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store,
+		Structures: store, Versions: store, Documents: store, ThreadAccess: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
+		Waiting: store, Places: store, Work: store, ThreadChanges: store,
 	}, store, fixedClock{}), store
 }
 

@@ -193,6 +193,21 @@ func withAcceptedAccess(caps map[string]json.RawMessage, accepted *[]apiv3.Accep
 	return out, nil
 }
 
+func withPermissionEffect(caps map[string]json.RawMessage, effect apiv3.PermissionEffect) (map[string]json.RawMessage, error) {
+	kept := effect.Unfollowed()
+	if kept == "" {
+		return caps, nil
+	}
+	out := maps.Clone(caps)
+	if out == nil {
+		out = make(map[string]json.RawMessage, 1)
+	}
+	if err := marshalCapField(out, "permission_effect", kept); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // A declaration outside the closed lists, or with no mode, is dropped: the stored
 // value is always readable by GET /api/v3/machines.
 func withInstallationMCP(caps map[string]json.RawMessage, mcp *apiv3.InstallationMCP) (map[string]json.RawMessage, error) {

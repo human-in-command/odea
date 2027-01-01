@@ -123,6 +123,16 @@ type Compacts interface {
 type Launches interface {
 	Launch(l Launch) (*LaunchedSession, error)
 	LaunchCondition(inst *Installation) string
+	PermissionEffect(permission string) apiv3.PermissionEffect
+}
+
+const BypassPermissions = "bypassPermissions"
+
+func UnpromptedOnly(permission string) apiv3.PermissionEffect {
+	if permission == BypassPermissions {
+		return apiv3.PermissionFollowed
+	}
+	return apiv3.PermissionIgnored
 }
 
 type AsksLaunchConsent interface {
