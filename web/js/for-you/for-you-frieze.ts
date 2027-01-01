@@ -56,8 +56,10 @@ function syncStageHeight() {
   const layout = ((view.stage?.closest?.('.pt-p2') || null) as HTMLElement | null);
   if (!layout?.style) return;
   const rect = view.stage?.getBoundingClientRect?.();
+  const nav = $('.top .nav');
+  const barTop = nav && window.getComputedStyle?.(nav).position === 'fixed' ? nav.getBoundingClientRect().top : 0;
   const px = carouselStageRoom({ viewportHeight: window.innerHeight || 900, viewportWidth: viewportWidth(),
-    stageTop: rect?.top ?? 0, stageHidden: !view.stage || view.stage.hidden });
+    stageTop: rect?.top ?? 0, stageHidden: !view.stage || view.stage.hidden, barTop });
   if (px === null) layout.style.removeProperty?.('--p2-card-h');
   else if (px !== undefined) layout.style.setProperty('--p2-card-h', `${px}px`);
 }

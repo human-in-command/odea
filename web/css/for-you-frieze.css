@@ -376,7 +376,7 @@
 }
 @media (max-width: 640px) {
   .pt-p2 { --p2-card-h: clamp(340px, calc(100dvh - 208px - env(safe-area-inset-bottom)), 760px); }
-  :root #app #view-pourtoi .pt-p2 .p2-card { height: auto; min-height: min(440px, calc(100dvh - 236px - env(safe-area-inset-bottom)));
+  :root #app #view-pourtoi .pt-p2 .p2-card { height: auto; min-height: min(440px, calc(100dvh - 236px - env(safe-area-inset-bottom)), var(--p2-card-h, 440px));
     max-height: var(--p2-card-h); }
   :root #app #view-pourtoi .pt-p2 .p2-end-card { min-height: 280px; }
 }
