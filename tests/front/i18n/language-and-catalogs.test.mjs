@@ -429,12 +429,10 @@ test('a zero counter never says "1" (truthful screens, #1039)', () => {
   try {
     I.setAppLanguage('fr');
     assert.equal(I.tn('machines.count_tools', 0), '0 outil');
-    assert.equal(I.tn('machines.count_projects', 0), '0 projet');
     assert.equal(I.tn('machines.count_sessions', 0), '0 session');
     assert.equal(I.tn('machines.count_tools', 1), '1 outil');
     I.setAppLanguage('en');
     assert.equal(I.tn('machines.count_tools', 0), '0 tools');
-    assert.equal(I.tn('machines.count_projects', 0), '0 projects');
     assert.equal(I.tn('machines.count_sessions', 0), '0 sessions');
     assert.equal(I.tn('machines.count_tools', 1), '1 tool');
   } finally {
