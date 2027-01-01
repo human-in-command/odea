@@ -1,0 +1,172 @@
+package domain
+
+import (
+	"cmp"
+	"slices"
+	"time"
+)
+
+type replayLineage struct {
+	id         int64
+	seat       SeatKey
+	launchedBy int64
+	relays     []RecordedSession
+}
+
+type replayLineages struct {
+	agents    map[int64]RecordedAgent
+	byID      map[int64]*replayLineage
+	ofSession map[int64]int64
+}
+
+func newReplayLineages(activity RecordedActivity) replayLineages {
+	lineages := replayLineages{
+		agents: map[int64]RecordedAgent{}, byID: map[int64]*replayLineage{}, ofSession: map[int64]int64{},
+	}
+	for _, agent := range activity.Agents {
+		lineages.agents[agent.ID] = agent
+	}
+	sessions := slices.Clone(activity.Sessions)
+	slices.SortFunc(sessions, func(left, right RecordedSession) int {
+		return cmp.Or(left.StartedAt.Compare(right.StartedAt), cmp.Compare(left.ID, right.ID))
+	})
+	for _, session := range sessions {
+		lineage := lineages.byID[session.Lineage]
+		if lineage == nil {
+			lineage = &replayLineage{id: session.Lineage}
+			lineages.byID[session.Lineage] = lineage
+		}
+		lineage.relays = append(lineage.relays, session)
+		lineages.ofSession[session.ID] = session.Lineage
+	}
+	for _, lineage := range lineages.byID {
+		lineage.launchedBy = lineages.ofSession[lineage.relays[0].LaunchedBy]
+	}
+	return lineages
+}
+
+func (lineages replayLineages) byCode(code string) *replayLineage {
+	for _, lineage := range lineages.byID {
+		if slices.ContainsFunc(lineage.relays, func(relay RecordedSession) bool { return relay.Code == code }) {
+			return lineage
+		}
+	}
+	return nil
+}
+
+func (lineage *replayLineage) end() time.Time {
+	last := lineage.relays[len(lineage.relays)-1]
+	if last.EndedAt == nil || last.IsAsleep {
+		return time.Time{}
+	}
+	return *last.EndedAt
+}
+
+func (lineage *replayLineage) isAlive(moment time.Time) bool {
+	end := lineage.end()
+	return !moment.Before(lineage.relays[0].StartedAt) && (end.IsZero() || moment.Before(end))
+}
+
+func (lineage *replayLineage) relayAt(moment time.Time) RecordedSession {
+	current := lineage.relays[0]
+	for _, relay := range lineage.relays[1:] {
+		if moment.IsZero() || !relay.StartedAt.After(moment) {
+			current = relay
+		}
+	}
+	return current
+}
+
+func (lineage *replayLineage) agentAt(moment time.Time) int64 { return lineage.relayAt(moment).Agent }
+
+func (lineages replayLineages) baseSeat(id int64) SeatKey {
+	visited := map[int64]bool{}
+	for lineage := lineages.byID[id]; lineage != nil && !visited[lineage.id]; lineage = lineages.byID[lineage.launchedBy] {
+		if lineage.seat != "" {
+			return lineage.seat
+		}
+		visited[lineage.id] = true
+	}
+	return ""
+}
+
+func (lineages replayLineages) sessionsAt(moment time.Time) []CrewSession {
+	var sessions []CrewSession
+	for id, lineage := range lineages.byID {
+		base := lineages.baseSeat(id)
+		if base == "" || !lineage.isAlive(moment) {
+			continue
+		}
+		session := CrewSession{
+			Lineage: id, Seat: lineage.seat, LaunchedBy: lineage.launchedBy,
+			Level: lineage.relayAt(moment).Level, CanAnswer: true,
+		}
+		if session.Seat == "" {
+			session.Under = base
+			if launcher := lineages.byID[lineage.launchedBy]; launcher != nil {
+				session.Ceiling = launcher.relayAt(lineage.relays[0].StartedAt).Level
+			}
+		}
+		sessions = append(sessions, session)
+	}
+	slices.SortFunc(sessions, func(left, right CrewSession) int { return cmp.Compare(left.Lineage, right.Lineage) })
+	return sessions
+}
+
+func (lineages replayLineages) member(actor RecordedActor) CrewMember {
+	if lineage := lineages.byID[lineages.ofSession[actor.Session]]; lineage != nil {
+		account := lineages.agents[lineage.agentAt(time.Time{})].Account
+		if lineage.seat != "" {
+			return CrewMember{Party: PlanPartySeat, Seat: lineage.seat, Account: account, Lineage: lineage.id}
+		}
+		return CrewMember{Party: PlanPartyOwnerAgents, Account: account, Lineage: lineage.id}
+	}
+	agent := lineages.agents[actor.Agent]
+	switch {
+	case agent.IsPerson:
+		return CrewMember{Party: PlanPartyOwner, Account: agent.Account}
+	case agent.IsGuest:
+		return CrewMember{Party: PlanPartyOutside, Guest: agent.ID}
+	}
+	return CrewMember{}
+}
+
+func (lineages replayLineages) identify(actor RecordedActor, thread *replayThread, moment time.Time) CrewMember {
+	if known := lineages.member(actor); known != (CrewMember{}) || actor.Agent == 0 {
+		return known
+	}
+	var alive, present []CrewMember
+	for id, lineage := range lineages.byID {
+		if !lineage.isAlive(moment) || lineage.agentAt(moment) != actor.Agent {
+			continue
+		}
+		member := lineages.member(RecordedActor{Session: lineage.relays[0].ID})
+		alive = append(alive, member)
+		if thread != nil && thread.holds(id) {
+			present = append(present, member)
+		}
+	}
+	switch {
+	case len(alive) == 1:
+		return alive[0]
+	case len(present) == 1:
+		return present[0]
+	}
+	return CrewMember{}
+}
+
+func (lineages replayLineages) withoutSeat(since, until time.Time) []StructureReplaySession {
+	var sessions []StructureReplaySession
+	for id, lineage := range lineages.byID {
+		base, end := lineages.baseSeat(id), lineage.end()
+		wasAlive := lineage.relays[0].StartedAt.Before(until) && (end.IsZero() || end.After(since))
+		if lineage.seat == "" && base != "" && wasAlive {
+			code := lineage.relays[len(lineage.relays)-1].Code
+			sessions = append(sessions, StructureReplaySession{Code: code, LaunchedBy: base})
+		}
+	}
+	slices.SortFunc(sessions, func(left, right StructureReplaySession) int {
+		return cmp.Or(cmp.Compare(left.LaunchedBy, right.LaunchedBy), cmp.Compare(left.Code, right.Code))
+	})
+	return sessions
+}
