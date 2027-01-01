@@ -186,6 +186,9 @@ func TestTheWorkerSeesTheLastAwaitedSessionGoPG(t *testing.T) {
 	bench.hold(crew, "desk", seated)
 	apart := ledPlan(true)
 	apart.Threads[0].Participants = []domain.PlanParticipant{apart.Threads[0].Participants[0], apart.Threads[0].Participants[2]}
+	together := ledPlan(true).Threads[0]
+	together.Key, together.Name = "together", "Together"
+	apart.Threads = append(apart.Threads, together)
 	next := bench.create(apart, nil)
 	if _, err := service.Replace(ctx, bench.owner(), crew, next, 1, structuresapp.Decision{}); err != nil {
 		t.Fatalf("replace: %v", err)
