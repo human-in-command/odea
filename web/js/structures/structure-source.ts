@@ -5,7 +5,7 @@ import { api } from '../core/core.ts';
 import type { Plan, Structure, StructureView } from './structure-model-pure.ts';
 import type { SheetLayout } from './structure-placement-pure.ts';
 
-export interface Flaw { why: string; what_to_do: string; resource?: string; id?: string }
+export interface Flaw { why: string; what_to_do: string; resource?: string; id?: string; code?: string }
 export interface Loaded extends StructureView {
   id: number;
   version: number;

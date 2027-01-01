@@ -62,9 +62,12 @@ test('editing a seat redraws its block and keeps it chosen', async () => {
   assert.equal(server.view.version, 2);
   assert.equal(server.view.structure.plan.seats.find((seat) => seat.key === 'billing').held_by, 'unlimited');
   assert.equal(act('save').disabled, true);
+  const status = () => view.querySelector('.st-status').textContent;
+  assert.equal(status(), 'brouillon enregistré');
   act('validate').click();
   await new Promise((done) => setImmediate(done));
   assert.equal(server.view.state, 'validated');
+  assert.equal(status(), 'validée');
   view.querySelector('.st-close').click();
 });
 
@@ -160,4 +163,20 @@ test('without a structure the tab shows how to start, with nothing to press yet'
   const buttons = view.querySelectorAll('button');
   assert.equal(buttons.length, 4);
   assert.equal(buttons.filter((button) => !button.disabled).length, 1);
+});
+
+test('reload is offered for a version conflict only, never for a refused plan', async () => {
+  view.textContent = '';
+  await loadStructures();
+  const { save } = source;
+  const act = (name) => view.querySelectorAll('button').find((button) => button.dataset.act === name);
+  for (const [error, offered] of [['invalid_plan', false], ['stale_version', true]]) {
+    source.save = async () => { throw { body: { error, why: 'No.', what_to_do: 'Fix.' } }; };
+    click(node('seat:billing'));
+    panel.querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2').click();
+    act('save').click();
+    await new Promise((done) => setImmediate(done));
+    assert.equal(Boolean(act('reload')), offered, error);
+  }
+  source.save = save;
 });

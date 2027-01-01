@@ -34,6 +34,7 @@ interface Screen {
   panel: HTMLElement;
   percent: HTMLElement;
   mini: HTMLElement;
+  status: HTMLElement;
   camera: Camera;
   signature: string;
   view: Loaded;
@@ -86,6 +87,7 @@ function choose(shown: Screen, id: string | null): void {
   const held = shown.selected?.startsWith('thread:') ? shown.sheet.thread(shown.selected.slice(7)) : undefined;
   shown.panel.hidden = !seat && !held;
   paintChosen(shown);
+  makeRoom(shown);
   const node = shown.sheet.nodes.find((candidate) => candidate.id === shown.selected);
   if ((seat || held) && node) {
     const covered = phone() ? { right: 0, bottom: shown.panel.offsetHeight } : { right: shown.panel.offsetWidth, bottom: 0 };
@@ -95,8 +97,20 @@ function choose(shown: Screen, id: string | null): void {
 
 const editable = (): boolean => !phone();
 
+function makeRoom(shown: Screen): void {
+  const { notice } = shown.acts;
+  const frame = shown.stage.parentElement;
+  const room = !frame || notice.hidden || !notice.offsetHeight ? 0 : frame.clientHeight - notice.offsetTop + 8;
+  shown.stage.style.setProperty('bottom', `${room}px`);
+}
+
+const statusOf = (shown: Screen): string =>
+  tp(shown.view.state === 'draft' && !shown.dirty ? 'structures.status_saved' : `structures.status_${shown.view.state}`);
+
 function paintActs(shown: Screen): void {
   shown.acts.paint(shown.view, shown.dirty, shown.refusal);
+  shown.status.textContent = statusOf(shown);
+  makeRoom(shown);
   const flawed = flawNode(shown.refusal || (shown.dirty ? null : shown.view.missing));
   for (const node of shown.sheet.nodes) shown.sheet.box(node.id)?.classList.toggle('st-missing', node.id === flawed);
 }
@@ -247,7 +261,8 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
   const panel = h('aside', { class: 'st-panel', hidden: true }) as HTMLElement;
   const percent = h('span', { class: 'st-percent', 'aria-live': 'polite' }) as HTMLElement;
   const mini = h('div', { class: 'st-mini', 'aria-hidden': 'true' }) as HTMLElement;
-  const shown: Screen = { sheet, stage, panel, percent, mini, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
+  const status = h('span', { class: 'st-status' }) as HTMLElement;
+  const shown: Screen = { sheet, stage, panel, percent, mini, status, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
     save: () => void send(shown, source.save),
     validate: () => void send(shown, source.validate),
     reload: () => { shown.dirty = false; screen = null; void loadStructures(); },
@@ -262,7 +277,7 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
   appendAll(clear(el), [
     stage,
     h('div', { class: 'st-title' }, h('h1', { text: view.structure.name }),
-      h('span', { class: 'st-status', text: tp(`structures.status_${view.state}`) }),
+      status,
       shown.tools?.bar),
     h('div', { class: 'st-zoom' },
       button('−', tp('structures.zoom_out'), () => setCamera(shown, zoomStep(shown.camera, middle(), -1))),
@@ -319,6 +334,7 @@ export async function loadStructures(): Promise<void> {
   }
   if (!screen.opened && screen.stage.clientWidth) {
     screen.opened = true;
+    makeRoom(screen);
     setCamera(screen, openingCamera(screen.sheet.nodes, viewSize(screen.stage), phone()));
   }
 }

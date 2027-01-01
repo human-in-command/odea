@@ -14,7 +14,8 @@ export function flawNode(flaw: Flaw | undefined | null): string | null {
 
 export function flawOf(error: unknown): Flaw {
   const body = (error as { body?: Partial<Flaw> })?.body;
-  return { why: body?.why || String((error as Error)?.message || error), what_to_do: body?.what_to_do || '',
+  const code = (body as { error?: string } | undefined)?.error;
+  return { why: body?.why || String((error as Error)?.message || error), what_to_do: body?.what_to_do || '', ...(code ? { code } : {}),
     ...(body?.resource ? { resource: body.resource } : {}), ...(body?.id ? { id: body.id } : {}) };
 }
 
@@ -37,7 +38,7 @@ export function acts(on: { save(): void; validate(): void; reload(): void; show(
         refusal ? null : h('b', { text: tp('structures.missing_lead') }),
         h('span', { text: `${flaw.why} ${flaw.what_to_do}` }),
         node ? h('button', { type: 'button', class: 'btn small', dataset: { act: 'show' }, text: tp('structures.show_block'), onclick: () => on.show(node) }) : null,
-        refusal ? h('button', { type: 'button', class: 'btn small', dataset: { act: 'reload' }, text: tp('structures.reload'), onclick: on.reload }) : null,
+        refusal?.code === 'stale_version' ? h('button', { type: 'button', class: 'btn small', dataset: { act: 'reload' }, text: tp('structures.reload'), onclick: on.reload }) : null,
       ]);
     },
   };
