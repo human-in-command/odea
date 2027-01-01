@@ -97,6 +97,25 @@ func AtLeastMeasured(estimate QuotaWindow, windows []QuotaWindow, now time.Time)
 	return estimate
 }
 
+const renewingKeyBackoffCap = 24 * time.Hour
+
+func renewingKeyDelayFor(reason string, n int) (delay, resetWindow time.Duration) {
+	if isQuotaPause(reason) {
+		return usageLimitDelayUpTo(n, renewingKeyBackoffCap), renewingKeyBackoffCap
+	}
+	return BackoffDelayFor(reason, n)
+}
+
+func AdvancePause(acc ToolAccount, prev *AccountBackoff, reason string, now time.Time, statedReset *time.Time, loc *time.Location) AccountBackoff {
+	if !StatesMonthlyCredit(acc) {
+		return AdvanceAccountBackoff(prev, reason, now, statedReset)
+	}
+	if start, _, ok := CreditPeriod(acc.CreditRenewsOn, now, loc); ok && prev != nil && prev.At.Before(start) && !now.Before(prev.Until) {
+		prev = nil
+	}
+	return PauseBeforeRenewal(acc, advanceBackoff(renewingKeyDelayFor, prev, reason, now, statedReset), now, loc)
+}
+
 func PauseBeforeRenewal(acc ToolAccount, pause AccountBackoff, now time.Time, loc *time.Location) AccountBackoff {
 	if pause.Stated || !StatesMonthlyCredit(acc) || !isQuotaPause(pause.Reason) {
 		return pause
