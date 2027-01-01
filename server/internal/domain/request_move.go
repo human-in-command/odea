@@ -38,6 +38,9 @@ func (move RequestMove) Moved(receiver RequestReceiver, holder string) MovedRequ
 		key = held
 	}
 	from, _ := move.Work.Situation.Plan.seat(key)
+	if move.hasLeftPlan() {
+		from = Seat{}
+	}
 	holders := 0
 	for _, session := range move.Work.Situation.Sessions {
 		if session.Seat == key {
@@ -51,10 +54,13 @@ func (move RequestMove) Moved(receiver RequestReceiver, holder string) MovedRequ
 	}
 }
 
-func (move RequestMove) ClosesUnanswered(receiver RequestReceiver) bool {
+func (move RequestMove) hasLeftPlan() bool {
 	_, isPlanned := move.Work.Situation.Plan.seat(move.Request.Wait.Seat)
-	hasLeftPlan := move.Request.IsStopping || !isPlanned
-	return move.Cause == RequestMoveSessionEnded && hasLeftPlan && receiver.Party == PlanPartyOwner && receiver.IsRequester
+	return move.Cause == RequestMoveSessionEnded && (move.Request.IsStopping || !isPlanned)
+}
+
+func (move RequestMove) ClosesUnlessHanded(receiver RequestReceiver) bool {
+	return move.hasLeftPlan() && receiver.Party == PlanPartyOwner
 }
 
 func (move RequestMove) WaitWithoutReceiver() SeatWait {

@@ -11,6 +11,9 @@ func (moved MovedRequest) fromSeat() string {
 }
 
 func (moved MovedRequest) why() string {
+	if moved.From.Key == "" {
+		return seatLeftStructure
+	}
 	switch moved.Cause {
 	case RequestMoveSessionEnded:
 		return fmt.Sprintf("the session of %s that held it has ended", moved.fromSeat())

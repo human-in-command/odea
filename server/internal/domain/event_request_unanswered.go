@@ -2,6 +2,8 @@ package domain
 
 import "fmt"
 
+const seatLeftStructure = "the seat that held it is no longer in the structure"
+
 type RequestUnansweredEvent struct {
 	RequestID int64 `json:"request_id"`
 }
@@ -17,5 +19,9 @@ func (closed RequestUnansweredEvent) Required() error {
 }
 
 func (closed RequestUnansweredEvent) Line() string {
-	return fmt.Sprintf("Request #%d is closed without an answer: the seat that held it is no longer in the structure, and nobody takes it over.", closed.RequestID)
+	return fmt.Sprintf("Request #%d is closed without an answer: %s, and nobody takes it over.", closed.RequestID, seatLeftStructure)
+}
+
+func (closed RequestUnansweredEvent) LineToRequester() string {
+	return fmt.Sprintf("Odea: your request #%d is closed without an answer: %s, and nobody takes it over. Ask someone else with a new request.", closed.RequestID, seatLeftStructure)
 }

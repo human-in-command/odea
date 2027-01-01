@@ -15,8 +15,8 @@ import (
 
 func (bench *structureBench) asked(thread int64, author any, session int64) int64 {
 	bench.t.Helper()
-	message := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
-		SELECT id, owner_user_id, 'request', $2::bigint, $3::bigint, 'please', $4::timestamptz FROM threads WHERE id = $1 RETURNING id`, thread, bench.gemini, author, bench.now)
+	message := bench.id(`INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, author_session, content, created_at)
+		SELECT id, owner_user_id, team_id, 'request', $2::bigint, $3::bigint, 'please', $4::timestamptz FROM threads WHERE id = $1 RETURNING id`, thread, bench.gemini, author, bench.now)
 	bench.id(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3) RETURNING id`, message, bench.claude, session)
 	return message
 }
@@ -203,7 +203,7 @@ func TestARequestOfTheOwnerWaitsForWhoeverTakesTheSeatPG(t *testing.T) {
 	}
 }
 
-func TestASeatOutOfThePlanClosesOnlyWhatTheOwnerAskedPG(t *testing.T) {
+func TestASeatOutOfThePlanHandsWhatAnAgentAskedToTheOwnerPG(t *testing.T) {
 	_, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	crew := bench.install(ledPlan(true), nil)
 	desk := bench.declare("bbbbb")
@@ -216,8 +216,73 @@ func TestASeatOutOfThePlanClosesOnlyWhatTheOwnerAskedPG(t *testing.T) {
 	bench.close(desk, apiv3.SessionEndStopRequested)
 	bench.openAt("nobody takes over what the owner asked", fromOwner, desk, false)
 	bench.openAt("what an agent asked goes to the owner", fromAgent, 0, true)
-	if lines := bench.id(`SELECT count(*) FROM messages WHERE thread_id = $1 AND event = 'request_unanswered' AND silent`, thread); lines != 1 {
-		t.Errorf("%d silent lines say that the request is closed, want 1", lines)
+	bench.closedLines(thread, 1)
+}
+
+func (bench *structureBench) shared() int64 {
+	bench.t.Helper()
+	bench.personal()
+	organization := bench.id(`INSERT INTO organizations (name) VALUES ('Shop') RETURNING id`)
+	team := bench.id(`INSERT INTO teams (organization_id, name) VALUES ($1, 'Sales') RETURNING id`, organization)
+	return bench.id(`INSERT INTO threads (subject, created_by, scope, team_id) VALUES ('Invoice', $1, 'team', $2) RETURNING id`, bench.gemini, team)
+}
+
+func (bench *structureBench) closedLines(thread int64, want int64) {
+	bench.t.Helper()
+	if lines := bench.id(`SELECT count(*) FROM messages WHERE thread_id = $1 AND event = 'request_unanswered' AND silent`, thread); lines != want {
+		bench.t.Errorf("%d silent lines say that a request is closed, want %d", lines, want)
+	}
+}
+
+func TestASeatOutOfThePlanClosesWhatTheOwnerCannotReadPG(t *testing.T) {
+	_, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.install(ledPlan(true), nil)
+	desk, asker := bench.declare("bbbbb"), bench.declare("ddddd")
+	machine := bench.id(`INSERT INTO machines (name, owner_user_id, kind, is_operator, is_interface) VALUES ('desktop', $1, 'machine', FALSE, FALSE) RETURNING id`, bench.stranger)
+	visitor := bench.session(bench.id(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'web-visitor', 'claude-code', 'web') RETURNING id`, machine), "", nil)
+	bench.hold(crew, "desk", desk)
+	thread := bench.shared()
+	message, fromElsewhere := bench.asked(thread, asker, desk), bench.asked(thread, visitor, desk)
+	if err := bench.crews.StopSeat(bench.ctx, crew, "desk", "lead", bench.now); err != nil {
+		t.Fatalf("stop the seat: %v", err)
+	}
+	bench.close(desk, apiv3.SessionEndStopRequested)
+	bench.openAt("the owner is not in the thread", message, desk, false)
+	bench.openAt("nor for what another account asked", fromElsewhere, desk, false)
+	bench.closedLines(thread, 2)
+	bench.told(asker, 1)
+	bench.told(visitor, 0)
+}
+
+func TestAnEmptySeatOutOfThePlanPassesOrClosesItsRequestOncePG(t *testing.T) {
+	for _, isOwnerThere := range []bool{false, true} {
+		_, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+		crew := bench.install(ledPlan(true), nil)
+		desk, asker := bench.declare("bbbbb"), bench.declare("ddddd")
+		bench.hold(crew, "desk", desk)
+		thread := bench.shared()
+		message := bench.asked(thread, asker, desk)
+		bench.close(desk, apiv3.SessionEndStopRequested)
+		bench.openAt("the seat is empty, and still in the plan", message, desk, true)
+		if isOwnerThere {
+			pgExec(t, bench.ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, role, joined_at)
+				SELECT $1, id, 'member', $3 FROM agents WHERE user_id = $2 AND agent_type = 'human'`, thread, bench.user, bench.now)
+		}
+		before := bench.id(`SELECT count(*) FROM breadcrumbs WHERE to_session = $1`, asker)
+		bench.follow(crew, bench.create(ledPlan(false), nil))
+		for turn, want := range []int{1, 0} {
+			if followed := bench.followWaits(bench.now.Add(time.Duration(turn+1) * time.Minute)); followed != want {
+				t.Errorf("owner there %t, turn %d: %d followed, want %d", isOwnerThere, turn, followed, want)
+			}
+		}
+		bench.told(asker, int(before)+1)
+		bench.openAt("no longer at the session that ended", message, desk, false)
+		bench.openAt("at the owner, when they can read it", message, 0, isOwnerThere)
+		if isOwnerThere {
+			bench.closedLines(thread, 0)
+		} else {
+			bench.closedLines(thread, 1)
+		}
 	}
 }
 

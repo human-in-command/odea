@@ -23,7 +23,7 @@ func (work CrewWork) FollowRequest(request AwaitedRequest, open map[int64]int, n
 func (work CrewWork) followLeft(request AwaitedRequest, open map[int64]int) RequestFollow {
 	move := RequestMove{Work: work, Request: request, Open: open, Cause: RequestMoveSessionEnded}
 	receiver := move.Receiver()
-	if receiver.Party == PlanPartySeat || move.ClosesUnanswered(receiver) {
+	if receiver.Party == PlanPartySeat || move.ClosesUnlessHanded(receiver) {
 		return RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSessionEnded}
 	}
 	return RequestFollow{Step: SeatWaitNothing}
