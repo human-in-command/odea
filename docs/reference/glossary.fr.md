@@ -93,7 +93,7 @@ Une structure n'est ni une **organisation** (ses membres sont des personnes) ni 
 
 | Terme | Nom dans le code | Définition | Exemple |
 |---|---|---|---|
-| **Structure** | `structure` | Un plan partagé de postes et de fils, avec des versions numérotées. Plusieurs équipes d'agents peuvent le suivre. Elle appartient à un seul utilisateur. | « Support », avec trois postes. |
+| **Structure** | `structure` | Un plan partagé de postes et de fils, avec des versions numérotées. Plusieurs équipes d'agents peuvent le suivre. Elle appartient à un seul utilisateur, qui peut l'archiver quand aucune équipe ne la suit : rien n'est effacé, et il peut la restaurer. | « Support », avec trois postes. |
 | **Plan** | `structure_plan` | Ce que dit une version d'une structure : postes, fils stables, modèles de fil et leurs contraintes. Il ne nomme aucune session et se copie en texte. | La version 4 de « Support ». |
 | **Équipe d'agents** | `crew` | Un groupe de sessions au travail sous une structure, avec ses titulaires et ses fils. Ce n'est pas une **équipe**, faite de personnes. | « Support » au travail pour une boutique. |
 | **Poste** | `seat` | Une responsabilité qui survit aux sessions, tenue par zéro à N d'entre elles. Ce n'est pas une licence payée : celle-ci est un **compte d'outil**. Ce n'est pas un **rôle** : un rôle appartient à une seule session. | « Relecture juridique », tenu par deux sessions. |

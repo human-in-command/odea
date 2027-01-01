@@ -93,7 +93,7 @@ A structure is not an **organization** (its members are people) nor a **team** (
 
 | Term | Name in code | French term | Definition | Example |
 |---|---|---|---|---|
-| **Structure** | `structure` | Structure | A shared plan of seats and threads, with numbered versions. Several crews may follow it. It belongs to one user. | "Support", with three seats. |
+| **Structure** | `structure` | Structure | A shared plan of seats and threads, with numbered versions. Several crews may follow it. It belongs to one user, who may archive it once no crew follows it: nothing is erased, and it can be restored. | "Support", with three seats. |
 | **Plan** | `structure_plan` | Plan | What a version of a structure says: seats, standing threads, thread templates and their constraints. It names no session and can be copied as text. | Version 4 of "Support". |
 | **Crew** | `crew` | Équipe d'agents | One group of sessions at work under a structure, with its own holders and threads. Not a **team**, which is made of people. | "Support" at work for one shop. |
 | **Seat** | `seat` | Poste | A responsibility in a structure that outlives the sessions, held by zero to N of them. Not a paid licence: that is a **tool account**. Not a **role**: a role belongs to one session. | "Legal review", held by two sessions. |

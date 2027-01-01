@@ -20,6 +20,8 @@ const (
 	CodeExpired                RefusalCode = "expired"
 	CodeStaleVersion           RefusalCode = "stale_version"
 	CodeStructureUnchanged     RefusalCode = "structure_unchanged"
+	CodeStructureArchived      RefusalCode = "structure_archived"
+	CodeStructureFollowed      RefusalCode = "structure_followed"
 	CodeRollback               RefusalCode = "rollback"
 
 	// Validation & input bounds.

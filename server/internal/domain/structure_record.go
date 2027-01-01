@@ -11,6 +11,7 @@ type StructureRecord struct {
 	LastVersion   int
 	LastValidated int
 	CreatedAt     time.Time
+	ArchivedAt    *time.Time
 }
 
 func (record StructureRecord) State() StructureVersionState {

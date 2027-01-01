@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -76,7 +77,7 @@ func (r *StructureRepo) listStructures(ctx context.Context, ownerUserID int64, s
 		var name, purpose string
 		var keyID *string
 		if err := rows.Scan(&structure.ID, &structure.OwnerUserID, &name, &purpose, &keyID, &structure.CreatedAt,
-			&structure.LastVersion, &structure.LastValidated); err != nil {
+			&structure.LastVersion, &structure.LastValidated, &structure.ArchivedAt); err != nil {
 			return err
 		}
 		var err error
@@ -90,7 +91,7 @@ func (r *StructureRepo) listStructures(ctx context.Context, ownerUserID int64, s
 		return nil
 	}, `
 		SELECT st.id, st.owner_user_id, shown.name, shown.purpose, shown.content_key_id, st.created_at,
-		       numbers.last, COALESCE(numbers.last_validated, 0)
+		       numbers.last, COALESCE(numbers.last_validated, 0), st.archived_at
 		FROM structures st
 		CROSS JOIN LATERAL (
 			SELECT max(v.number) AS last, max(v.number) FILTER (WHERE v.validated_at IS NOT NULL) AS last_validated
@@ -117,6 +118,19 @@ func (r *StructureRepo) SaveStructureLayout(ctx context.Context, ownerUserID, st
 		}
 		return saveStructurePositions(txCtx, querier, structureID, layout)
 	})
+}
+
+func (r *StructureRepo) SetStructureArchived(ctx context.Context, ownerUserID, structureID int64, archivedAt *time.Time) error {
+	changed, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+		UPDATE structures SET archived_at = $3 WHERE id = $1 AND owner_user_id = $2
+	`, structureID, ownerUserID, archivedAt)
+	if err == nil && changed.RowsAffected() == 0 {
+		err = domain.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("archive or restore structure %d: %w", structureID, err)
+	}
+	return nil
 }
 
 func (r *StructureRepo) LockStructure(ctx context.Context, ownerUserID, structureID int64) error {
