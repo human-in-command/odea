@@ -56,7 +56,7 @@ function wakeupForm(thread: PlanThread, temporary: boolean, plan: Plan, send: Se
     if (!moment || !text.value.trim()) return;
     send({ field: 'wakeup_add', value: { ...moment, seats: [who.value], text: text.value.trim() } as Wakeup });
   };
-  return h('div', { class: 'st-line-of st-wakeup-new' }, when, time, who, text,
+  return h('div', { class: 'st-wakeup-new' }, when, time, who, text,
     h('button', { type: 'button', class: 'btn small', dataset: { field: 'wakeup_add' }, text: tp('structures.wakeup_add'), onclick: add }));
 }
 

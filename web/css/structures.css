@@ -279,6 +279,10 @@
 #view-structures textarea.st-entry { width: 100%; resize: vertical; line-height: 1.4; }
 
 #view-structures .st-grow { flex: 1; min-width: 0; }
+#view-structures .st-wakeup-new { display: flex; flex-direction: column; gap: 6px; }
+#view-structures .st-wakeup-new .st-entry { box-sizing: border-box; width: 100%; text-align: left; }
+#view-structures .st-wakeup-new .btn { align-self: flex-start; }
+#view-structures .st-node.st-picked { border: 2px solid var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent); }
 #view-structures .st-tight { flex-wrap: nowrap; gap: 6px; }
 #view-structures .st-tight .seg button { padding: 5px 8px; white-space: nowrap; }
 #view-structures .st-tight input.st-entry { width: 48px; }
@@ -365,6 +369,8 @@
   #view-structures .st-title { left: 0; right: 0; top: 0; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
   #view-structures .st-zoom { top: auto; right: 16px; bottom: 16px; left: auto; }
   #view-structures .st-grip { display: none; }
+  #view-structures .st-panel .st-cells small { font-size: 10px; }
+  #view-structures .st-panel .st-cells span { font-size: 15px; }
   #view-structures .st-mini { top: auto; bottom: 16px; width: 104px; height: 64px; }
   #view-structures .st-panel {
     top: auto;

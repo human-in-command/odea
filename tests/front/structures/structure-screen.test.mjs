@@ -102,11 +102,16 @@ test('a seat and a thread are added from the tools, then removed', async () => {
   const before = count();
   tool('seat').click();
   assert.equal(count(), before + 2);
+  const top = (id) => parseFloat(node(id).style.top);
+  assert.ok(top('seat:seat-1') > top('seat:lead'));
+  assert.ok(top('thread:thread-1') > top('seat:lead') && top('thread:thread-1') < top('seat:seat-1'));
   removeIt();
   assert.equal(count(), before);
   tool('thread').click();
   click(node('seat:billing'));
+  assert.ok(node('seat:billing').classList.contains('st-picked'));
   click(node('seat:quality'));
+  assert.ok(!node('seat:billing').classList.contains('st-picked'));
   assert.equal(count(), before + 1);
   assert.equal(panel.hidden, false);
   removeIt();

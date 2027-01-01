@@ -6,7 +6,7 @@ import { wireGestures } from './structure-gestures.ts';
 import type { Plan, StructureView } from './structure-model-pure.ts';
 import { nodeAt } from './structure-lines-pure.ts';
 import { paintPanel, paintThreadPanel } from './structure-panel.ts';
-import { sheetLayout } from './structure-placement-pure.ts';
+import { sheetLayout, spotBetween } from './structure-placement-pure.ts';
 import type { SheetLayout } from './structure-placement-pure.ts';
 import { addSeat, addThread, join, partyOf, removableSeat, removeSeat, removeThread, sameParty } from './structure-plan-pure.ts';
 import type { Party } from './structure-plan-pure.ts';
@@ -155,13 +155,15 @@ function newSeat(shown: Screen, at: Point | null): void {
   const added = addSeat(shown.view.structure.plan, { seat: tp('structures.new_seat'), thread: tp('structures.new_thread') },
     under?.startsWith('seat:') ? under.slice(5) : undefined);
   const layout = sheetLayout(shown.sheet.nodes);
-  if (spot) layout.seats[added.key] = spot;
+  if (spot && !nodeAt(shown.sheet.nodes, spot)) layout.seats[added.key] = spot;
   redrawSheet(shown, added.plan, layout);
   void source.saveLayout(sheetLayout(shown.sheet.nodes));
   choose(shown, `seat:${added.key}`);
 }
 
 function setLinking(shown: Screen, picked: string[] | null): void {
+  for (const id of shown.linking || []) shown.sheet.box(id)?.classList.remove('st-picked');
+  for (const id of picked || []) shown.sheet.box(id)?.classList.add('st-picked');
   shown.linking = picked;
   shown.tools?.setLinking(picked ? picked.length : null);
 }
@@ -173,6 +175,7 @@ function link(shown: Screen, id: string): void {
   const parties = [first, id].map(partyOf).filter((party): party is Party => !!party);
   const { plan } = shown.view.structure;
   const [one, other] = parties;
+  const layout = sheetLayout(shown.sheet.nodes);
   let chosen = '';
   let next = plan;
   if (thread && one) {
@@ -182,9 +185,11 @@ function link(shown: Screen, id: string): void {
     const added = addThread(plan, tp('structures.new_thread'), parties);
     chosen = `thread:${added.key}`;
     next = added.plan;
+    const [from, to] = [first, id].map((node) => shown.sheet.nodes.find((candidate) => candidate.id === node));
+    if (from && to) layout.threads[added.key] = spotBetween(from, to, shown.sheet.nodes);
   } else return;
   setLinking(shown, null);
-  redrawSheet(shown, next, sheetLayout(shown.sheet.nodes));
+  redrawSheet(shown, next, layout);
   choose(shown, chosen);
 }
 

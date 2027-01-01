@@ -50,8 +50,8 @@ function overlaps(box: Box, other: Box): boolean {
     && Math.abs(box.y - other.y) < (box.height + other.height) / 2 + CLEARANCE;
 }
 
-function freeSpot(ideal: Point, size: Size, taken: readonly Box[]): Point {
-  const free = (point: Point): boolean => !taken.some((other) => overlaps({ ...point, ...size }, other));
+function freeSpot(ideal: Point, size: Size, taken: readonly Box[], floor = -Infinity): Point {
+  const free = (point: Point): boolean => point.y >= floor && !taken.some((other) => overlaps({ ...point, ...size }, other));
   if (free(ideal)) return ideal;
   for (let ring = 1; ; ring += 1) {
     const found: Point[] = [];
@@ -127,10 +127,12 @@ function seatPoints(plan: SheetPlan, layout: SheetLayout | undefined, pinned: re
   for (const key of tree.order.filter((seat) => !saved.has(seat))) {
     const over = points.get(tree.parent.get(key) || '');
     const bounds = [...points.values()];
+    const beside = (tree.children.get(tree.parent.get(key) || '') || []).flatMap((sibling) => points.get(sibling) || [])
+      .sort((left, right) => right.x - left.x)[0];
     const ideal = tidy?.get(key) || (over
-      ? { x: over.x, y: over.y + CARD.height + GAP_Y }
+      ? beside ? { x: beside.x + CARD.width + GAP_X, y: beside.y } : { x: over.x, y: over.y + CARD.height + GAP_Y }
       : { x: Math.max(...bounds.map((point) => point.x)) + CARD.width + GAP_X, y: Math.min(...bounds.map((point) => point.y)) });
-    const point = freeSpot(ideal, CARD, taken);
+    const point = freeSpot(ideal, CARD, taken, !tidy && over ? over.y + CARD.height : undefined);
     points.set(key, point);
     taken.push({ ...point, ...CARD });
   }
@@ -202,6 +204,13 @@ export function placeSheet(plan: SheetPlan, layout?: SheetLayout, level: ZoomLev
   const pills: SheetNode[] = threads.map(({ thread }) => (
     { id: nodeId('thread', thread.key), kind: 'thread', key: thread.key, ...held.get(thread.key) as Point, ...threadSize(thread, level) }));
   return [...parties, ...seats, ...pills];
+}
+
+export function spotBetween(one: Point, other: Point, nodes: readonly SheetNode[]): Point {
+  const middle = { x: (one.x + other.x) / 2, y: (one.y + other.y) / 2 };
+  const clear = freeSpot(middle, THREAD_ROOM, nodes);
+  if (Math.hypot(clear.x - middle.x, clear.y - middle.y) <= GAP_Y) return clear;
+  return freeSpot(middle, THREAD_ROOM, nodes.filter((node) => node.kind === 'thread'));
 }
 
 export function sheetLayout(nodes: readonly SheetNode[]): Required<SheetLayout> {
