@@ -68,7 +68,7 @@ async function open(viewport, name) {
 const forYou = async (page) => {
   if (page.viewportSize().width > 600) return page.click('.tab[data-view="pourtoi"]');
   for (let i = 0; i < 3 && await page.locator('.layer-doc').isVisible(); i++) {
-    await page.evaluate(() => { history.pushState(null, '', '/'); dispatchEvent(new PopStateEvent('popstate')); });
+    await page.goBack();
     await sleep(800);
   }
 };
@@ -119,6 +119,7 @@ async function scenario(name, title, steps, viewport = { width: 1440, height: 90
     await say('card-still-there', { count: await card(ui.page, doc).count() });
   } catch (e) {
     console.log(`[${name}] FAILED ${e.message.split('\n')[0]}`);
+    process.exitCode = 1;
     await say('failure');
   }
   await call('POST', `${doc.path}/archive`, {}, agent);
