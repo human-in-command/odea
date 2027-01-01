@@ -74,3 +74,16 @@ func TestFailedOwnerLaunchFreesThePlacePG(t *testing.T) {
 	}
 	bench.ended(crew, hold.ID, domain.SeatHoldLaunchFailed)
 }
+
+func TestTheOwnerSeatsPastTheNumberAndAtAnUnknownLevelPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.crewOf(1)
+	bench.seat(crew, bench.declare("aaaaa"))
+	bench.seat(crew, bench.declare("bbbbb"))
+	if _, err := bench.ownerLaunch(crew, bench.ownerAction(), "desk"); err != nil {
+		t.Fatalf("launch into a full seat: %v", err)
+	}
+	if holds, err := bench.crews.ListSeatHolds(ctx, bench.user, crew); err != nil || len(holds) != 3 {
+		t.Errorf("holds = %+v, %v", holds, err)
+	}
+}
