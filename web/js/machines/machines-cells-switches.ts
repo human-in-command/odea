@@ -32,6 +32,7 @@ export function createToolCells(ctx: CellsContext) {
 
 
   function wired(b: HTMLButtonElement, on: boolean, what: string, msg: HTMLElement, call: (next: boolean) => Promise<unknown>, cost: HTMLElement | string | null): HTMLElement {
+    b.disabled = false;
     const key = b.dataset.key;
     if (!on || !cost) {
       b.addEventListener('click', () => save(b, msg, () => call(!on)));
