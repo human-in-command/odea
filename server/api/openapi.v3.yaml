@@ -51437,6 +51437,10 @@ components:
         - name
         - version
       properties:
+        documents:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/StructureDocumentJSON'
         holders:
           type:
             - object
@@ -51502,6 +51506,15 @@ components:
             - structure
             - template
             - thread
+    StructureDocumentJSON:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
     StructureOpenDocumentJSON:
       type: object
       required:
@@ -51652,7 +51665,7 @@ components:
             - object
             - 'null'
           additionalProperties:
-            $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
+            $ref: '#/components/schemas/StructureDocumentJSON'
         followed_version:
           type: integer
         hidden_crews:
@@ -51689,15 +51702,6 @@ components:
           items:
             $ref: '#/components/schemas/StructuresStructureLineJSON'
         text:
-          type: string
-    StructuresDefaultDocumentJSON:
-      type: object
-      required:
-        - id
-      properties:
-        id:
-          type: integer
-        title:
           type: string
     StructuresStructureChangeAnswerJSON:
       type: object
@@ -51851,7 +51855,7 @@ components:
             - object
             - 'null'
           additionalProperties:
-            $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
+            $ref: '#/components/schemas/StructureDocumentJSON'
         followed_version:
           type: integer
         id:

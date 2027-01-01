@@ -36,6 +36,7 @@ type oneStructure struct {
 	structuresports.CrewRepository
 	structuresports.CrewLockRepository
 	structuresports.CrewSeatRepository
+	structuresports.SeatLoadRepository
 	structuresports.ChangeRepository
 	structuresports.CallerRepository
 	structuresports.OwnerRepository
@@ -143,7 +144,7 @@ func (store *oneStructure) ListDocumentThreads(context.Context, []int64) (map[in
 func call(store *oneStructure, actor domain.Actor, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
+		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
 	}, nil, fixedClock{}), nil)
 	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()

@@ -9,6 +9,7 @@ type Stores struct {
 	Crews         structuresports.CrewRepository
 	Locks         structuresports.CrewLockRepository
 	Seats         structuresports.CrewSeatRepository
+	Loads         structuresports.SeatLoadRepository
 	Changes       structuresports.ChangeRepository
 	Callers       structuresports.CallerRepository
 	Owners        structuresports.OwnerRepository

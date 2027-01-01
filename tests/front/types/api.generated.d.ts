@@ -9419,6 +9419,7 @@ export interface StructureCrewJSON {
   version: number;
   mode: DomainCrewMode;
   holders: Record<string, number> | null;
+  documents?: Record<string, StructureDocumentJSON>;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.StructureCrewSetupJSON */
@@ -9435,6 +9436,12 @@ export interface StructureDifferenceJSON {
   key?: string;
   field?: string;
   effect: DomainStructureEffect;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.StructureDocumentJSON */
+export interface StructureDocumentJSON {
+  id: number;
+  title?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.structureOpenDocumentJSON */
@@ -9497,7 +9504,7 @@ export interface StructuresAgentStructureJSON {
   state: DomainStructureVersionState;
   validated_version?: number;
   structure: DomainStructure;
-  documents: Record<string, StructuresDefaultDocumentJSON> | null;
+  documents: Record<string, StructureDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;
   crews: StructuresAgentCrewJSON[] | null;
   hidden_crews: number;
@@ -9512,12 +9519,6 @@ export interface StructuresAgentStructureJSON {
 export interface StructuresAgentStructureListJSON {
   structures: StructuresStructureLineJSON[] | null;
   text: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/structures.defaultDocumentJSON */
-export interface StructuresDefaultDocumentJSON {
-  id: number;
-  title?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangeAnswerJSON */
@@ -9581,7 +9582,7 @@ export interface StructuresStructureJSON {
   followed_version: number;
   request?: StructuresStructureChangeJSON;
   structure: DomainStructure;
-  documents: Record<string, StructuresDefaultDocumentJSON> | null;
+  documents: Record<string, StructureDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;
   crews: StructureCrewJSON[] | null;
 }
