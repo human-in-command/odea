@@ -10,13 +10,13 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-func TestCrewThreadsMigration000170(t *testing.T) {
+func TestCrewThreadsMigration000171(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000170_")); err != nil {
-		t.Fatalf("migrate pre-000170: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000171_")); err != nil {
+		t.Fatalf("migrate pre-000171: %v", err)
 	}
 	seed := newLineageSeed(t, ctx, pool)
 	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
@@ -28,11 +28,11 @@ func TestCrewThreadsMigration000170(t *testing.T) {
 	seed.id(woken, authored, 1, seed.claude)
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000170: %v", err)
+		t.Fatalf("migrate 000171: %v", err)
 	}
-	body, err := fs.ReadFile(migrations.FS, "000170_crew_threads.sql")
+	body, err := fs.ReadFile(migrations.FS, "000171_crew_threads.sql")
 	if err != nil {
-		t.Fatalf("read 000170: %v", err)
+		t.Fatalf("read 000171: %v", err)
 	}
 	pgExec(t, ctx, pool, string(body))
 	if kept := seed.id(`SELECT count(*) FROM threads t JOIN wakeups w ON w.thread_id = t.id WHERE t.created_by = $1 AND w.set_by_agent = $1`, seed.claude); kept != 1 {
