@@ -10,5 +10,6 @@ type NeededAgreement struct {
 	Thread      int64
 	Asker       CrewMember
 	Approver    CrewMember
+	Approvers   []int64
 	Why         string
 }

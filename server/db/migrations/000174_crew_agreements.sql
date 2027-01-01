@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS crew_agreements (
     state               TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'accepted', 'refused', 'made', 'not_made')),
     answered_by_session BIGINT REFERENCES sessions(id),
     answered_by_user    BIGINT REFERENCES users(id),
+    made_thread_id      BIGINT REFERENCES threads(id) ON DELETE SET NULL,
+    made_wakeup_id      BIGINT REFERENCES wakeups(id) ON DELETE SET NULL,
     created_at          TIMESTAMPTZ NOT NULL,
     answered_at         TIMESTAMPTZ,
     CHECK (num_nonnulls(seat_constraint, thread_constraint) <= 1),
@@ -54,3 +56,11 @@ CREATE INDEX IF NOT EXISTS ix_crew_agreements_answering_session
 CREATE INDEX IF NOT EXISTS ix_crew_agreements_answering_user
     ON crew_agreements (answered_by_user)
     WHERE answered_by_user IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS ix_crew_agreements_made_thread
+    ON crew_agreements (made_thread_id)
+    WHERE made_thread_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS ix_crew_agreements_made_wakeup
+    ON crew_agreements (made_wakeup_id)
+    WHERE made_wakeup_id IS NOT NULL;

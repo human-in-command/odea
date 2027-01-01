@@ -152,6 +152,7 @@ func threadProbeSpec(table string, cols ...string) contentProbeSpec {
 }
 
 var contentProbeSpecs = map[string]contentProbeSpec{
+	"crew_agreements":    ownerTextProbeSpec(crewAgreementTexts),
 	"crews":              ownerTextProbeSpec(crewTexts),
 	"structure_changes":  ownerTextProbeSpec(structureChangeTexts),
 	"structure_versions": ownerTextProbeSpec(structureVersionTexts),

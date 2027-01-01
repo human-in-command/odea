@@ -33,9 +33,11 @@ func (work CrewWork) Settle(asked AskedGesture, around GestureSurroundings) *Sto
 	case asker.Party == PlanPartyOutside:
 		stopped.Refusal = Conflict(apiv3.CodeStructureRefuses, "This is not open to the outside.", outsideWaits)
 	default:
+		asker.Seat = work.Situation.baseSeat(asker)
 		stopped.Needed = &NeededAgreement{
 			OwnerUserID: work.Situation.Owner, CrewID: work.CrewID, StructureID: work.StructureID, Version: work.Version,
 			Gesture: asked.Kind, Ground: answer.Ground, Thread: asked.Thread, Asker: asker, Approver: answer.Approver, Why: answer.Why,
+			Approvers: work.Situation.ableToAgree(answer.Approver.Seat, asker),
 		}
 	}
 	return stopped
