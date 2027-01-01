@@ -32,6 +32,7 @@ var gestureOfWrite = map[string]string{
 	"InsertSignalBreadcrumb": "StructureGestureAlertAbove",
 	"InsertDeckBreadcrumb":   "StructureGestureAlertAbove",
 	"MarkDeckReady":          "StructureGestureQuestionOwner",
+	"RedeliverDeck":          "StructureGestureQuestionOwner",
 	"CreateHandoff":          "StructureGestureChangeLevel",
 
 	"CreateBlock":             "StructureGestureQuestionOwner",
@@ -93,6 +94,7 @@ var gestureSQL = map[string]*regexp.Regexp{
 	"requests a handoff":      regexp.MustCompile(`(?is)\bINSERT\s+INTO\s+handoffs\b`),
 	"asks in a document":      regexp.MustCompile(`(?is)\b(INSERT\s+INTO\s+blocks\b[^)]*\bchoices\b|UPDATE\s+blocks\s+SET\b[^;]*\bchoices\s*=)`),
 	"restores in a document":  regexp.MustCompile(`(?is)\bUPDATE\s+blocks\s+SET\b[^;]*\barchived_at\s*=`),
+	"delivers a document":     regexp.MustCompile(`(?is)\bUPDATE\s+decks\s+SET\s+state\s*=\s*'ready'`),
 	"launches or sets levels": regexp.MustCompile(`(?is)\bINSERT\s+INTO\s+actions\b`),
 }
 
