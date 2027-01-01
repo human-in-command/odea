@@ -241,6 +241,7 @@
 #view-structures .st-chip-state { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: 11px var(--mono); }
 #view-structures .st-chip-state.st-strong { border-color: var(--text); color: var(--text); }
 #view-structures .st-meta { margin: 4px 0 0; color: var(--muted); font: 11px var(--mono); }
+#view-structures .st-card > .st-meta + .btn { margin-top: 8px; }
 #view-structures .st-reason { margin: 6px 0 0; line-height: 1.4; }
 #view-structures .st-name-button { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; pointer-events: auto; }
 #view-structures .st-pencil { color: var(--muted); font-size: .85em; }

@@ -20,6 +20,8 @@ test('every structure together names each one, the oldest first', () => {
   const lines = attentionLines([source([late]), source([found('thread_crowded', 'open_thread', { thread_id: 7, count: 6 })])], now, true, true);
   assert.deepEqual(lines.map((line) => line.act.target), [{ thread: 7 }, { thread: 12 }]);
   assert.equal(lines[0].title, 'Chaque message réveille 6 à l’écoute');
+  const named = found('thread_crowded', 'open_thread', { thread_id: 7, thread_subject: 'Incident', count: 6 });
+  assert.equal(attentionLines([source([named])], now, true, false)[0].title, '« Incident » : chaque message réveille 6 à l’écoute');
   assert.equal(lines[1].where, 'Customer support · Quality · Support France · depuis 50 min');
 });
 

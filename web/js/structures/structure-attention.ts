@@ -14,10 +14,10 @@ const attentionOf = (held: object): readonly Attention[] => (held as { attention
 
 const elsewhere = (view: Loaded) => structureLines().filter((line) => line.id !== view.id && attentionOf(line).length);
 
-export function paintAttentionButton(button: HTMLElement, view: Loaded, phone: boolean): void {
+export function paintAttentionButton(button: HTMLElement, view: Loaded): void {
   const here = view.attention?.length || 0;
   button.hidden = !here && !elsewhere(view).length;
-  button.textContent = here && !phone ? `${tp('structures.attention')} · ${here}` : tp('structures.attention');
+  button.textContent = here ? `${tp('structures.attention')} · ${here}` : tp('structures.attention');
 }
 
 function sources(view: Loaded, repaint: () => void): AttentionSource[] {

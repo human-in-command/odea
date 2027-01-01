@@ -236,7 +236,7 @@ function paintActs(shown: Screen): void {
     const text = tp(`structures.${label}`);
     shown.lists[name].textContent = phone() ? text : `${text} · ${counts[name]}`;
   }
-  paintAttentionButton(shown.lists.attention, shown.view, phone());
+  paintAttentionButton(shown.lists.attention, shown.view);
   makeRoom(shown);
   const marked = markedBlocks(shown.view.attention || []);
   const flawed = flawNode(shown.refusal || (shown.dirty ? null : shown.view.missing));

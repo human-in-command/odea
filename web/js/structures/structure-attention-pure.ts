@@ -8,6 +8,7 @@ export interface Attention {
   crew_name: string;
   seat?: string;
   thread_id?: number;
+  thread_subject?: string;
   message_id?: number;
   agreement_id?: number;
   count?: number;
@@ -82,7 +83,8 @@ function lineOf(found: Attention, source: AttentionSource, now: Date, editable: 
   const seat = found.seat ? source.seats.find((held) => held.key === found.seat)?.name || found.seat : '';
   const rule = named(RULES, 'rule', found.constraint);
   const kind = found.kind === 'gesture_repeated' && rule ? 'structures.attention_gesture_ruled' : TITLES[found.kind];
-  const title = tp(kind || 'structures.attention_other', { seat, rule, gesture: named(GESTURES, 'gesture', found.gesture), count: found.count || 0 });
+  const thread = found.kind === 'thread_crowded' ? found.thread_subject || '' : '';
+  const title = tp((thread ? 'structures.attention_thread_named' : kind) || 'structures.attention_other', { seat, rule, thread, gesture: named(GESTURES, 'gesture', found.gesture), count: found.count || 0 });
   const unnamed = title.includes(seat) ? '' : seat;
   return {
     structure: source.structure,
