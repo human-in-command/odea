@@ -4,10 +4,6 @@ import (
 	"context"
 )
 
-// sessionNames gives, by reference handle#code, the current name of the
-// sessions the system lines of a thread designate: its own, else that of the
-// session that took it over. Only a session of an owner present in the thread,
-// whose agent and machine match the reference, gets a name.
 func (h *Handler) sessionNames(ctx context.Context, threadID int64, refs map[string]string) map[string]string {
 	if len(refs) == 0 || h.deps.Messaging == nil {
 		return nil

@@ -49,8 +49,6 @@ type passkeyData struct {
 	BackedUp bool `json:"backed_up"`
 }
 
-// authFactorItem builds one factor entry; label and synced are set only for
-// passkeys, and synced comes from the factor's backed_up flag.
 func buildAuthFactorItem(id int64, kind string, label *string, rawData []byte, createdAt time.Time, lastUsedAt *time.Time) authFactor {
 	item := authFactor{
 		ID:        id,

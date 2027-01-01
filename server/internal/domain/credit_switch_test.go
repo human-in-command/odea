@@ -167,11 +167,10 @@ func TestChooseCreditSwitchTargetKeepsTheLevel(t *testing.T) {
 		}
 		return c.Model.ID
 	}
-	// Equal quotas on Google break ties by declared quota order ("gemini" before "claude-gpt", #2740).
+	// Equal quotas on Google break ties by declared quota order (#2740).
 	if got := pick(ExpertRank, 20, 20, nil, nil); got != "gemini-4-neon-xhigh" {
 		t.Errorf("expert target = %q, want gemini-4-neon-xhigh", got)
 	}
-	// Only a weaker model has room: the session stays where it is.
 	if got := pick(ExpertRank, 95, 5, nil, nil); got != "" {
 		t.Errorf("expert target with only a basic model free = %q, want none", got)
 	}
@@ -181,7 +180,6 @@ func TestChooseCreditSwitchTargetKeepsTheLevel(t *testing.T) {
 	if got := pick(0, 5, 5, nil, nil); got != "" {
 		t.Errorf("target of an unknown level = %q, want none", got)
 	}
-	// A model the owner disabled is never taken; one they chose for the level is.
 	var off []UserLevelOverride
 	for _, id := range []string{"claude-opus-5-5", "gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-hydrogen-xhigh", "gemini-4-carbon-high", "gemini-4-neon-xhigh"} {
 		off = append(off, UserLevelOverride{Tool: "gemini", ModelID: id, Rank: 0})
@@ -239,8 +237,6 @@ func TestCreditHasRoomForCause(t *testing.T) {
 	}
 }
 
-// Reproduces a suspended source subscription when Google has 3% on its 5h window
-// and 85% or 95% on its weekly window: Google must still be picked up to WallThreshold.
 func TestChooseCreditSwitchTargetSuspendedUsesTargetUpToWall(t *testing.T) {
 	now := time.Date(2026, 12, 12, 13, 0, 0, 0, time.UTC)
 	u5h, uWeek85, uWeek95, uWall := 3.0, 85.0, 95.0, 100.0
@@ -391,7 +387,7 @@ func TestCreditTargetCooldownAndPostSwitchConfirmation(t *testing.T) {
 		got := LatestCreditSwitchByProvider([]RecentCreditSwitch{
 			{TargetProvider: "Google", SwitchedAt: now.Add(-4 * time.Minute)},
 			{TargetProvider: "google", SwitchedAt: switched2mAgo},
-			{TargetProvider: "openai", SwitchedAt: switched5mAgo}, // exactly 5m ago -> expired
+			{TargetProvider: "openai", SwitchedAt: switched5mAgo},
 			{TargetProvider: "zai", SwitchedAt: now.Add(-10 * time.Minute)},
 		}, now)
 		if len(got) != 1 || !got["google"].Equal(switched2mAgo) {
@@ -548,14 +544,11 @@ func TestDuplicateRelaunch(t *testing.T) {
 	if !DuplicateRelaunch(1, true) {
 		t.Error("DuplicateRelaunch(1, neverWorked) = false, want true")
 	}
-	// A session with real work (wrote or finished a turn) is never ended this way.
 	if DuplicateRelaunch(1, false) {
 		t.Error("DuplicateRelaunch(1, worked) = true, want false")
 	}
 }
 
-// A relay never puts a paid subscription ahead of a free or local one that cannot be
-// measured, and its cooldown only chooses between subscriptions of the same tier.
 func TestCreditSwitchTargetFreeAndLocalUnmeasured(t *testing.T) {
 	now := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 	u20, u95 := 20.0, 95.0
@@ -595,13 +588,11 @@ func TestCreditSwitchTargetFreeAndLocalUnmeasured(t *testing.T) {
 	if got := pick(arb(bothFree), nil, cooling); got != "openai" {
 		t.Fatalf("within a tier the cooldown picks the ready subscription, got %q", got)
 	}
-	// Paid keeps today's cooldown.
 	if got := pick(arb(map[string]BillingTier{"google": BillingTierPaid, "openai": BillingTierPaid}),
 		map[string][]QuotaWindow{"google": {{WindowName: "5h", Utilization: &u20, MeasuredAt: now.Add(-3 * time.Minute)}}},
 		cooling); got != "" {
 		t.Fatalf("a paid subscription inside its cooldown must wait, got %q", got)
 	}
-	// Not accepted when paused, or when its own measure says it is nearly full.
 	paused := arb(freeGoogle)
 	paused.QuotaPaused = map[string]bool{"google": true}
 	if got := pick(paused, paidRoom, nil); got != "openai" {

@@ -14,8 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// fakeAgent answers each request with the lines given for its method; a method
-// it has no lines for closes the stream. stopped counts the calls of stop.
 func fakeAgent(answers map[string][]string, stopped *int) agentProcess {
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()

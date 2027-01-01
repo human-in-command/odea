@@ -1,8 +1,8 @@
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { isRequest, permissionSignature } from '../threads/permission-pure.ts';
 import { SCREENS, compactionView, consentView, disconnectionView, enrollmentView, factorView, filled, gatewayView,
-  inviteView, joinView, loginView, makeView, projectAlertView, repositoryView,
-  subscriptionRequestViews } from './for-you-system-kinds-pure.ts';
+  inviteView, joinView, loginView, makeView, projectAlertView, repositoryView, secretApprovalViews,
+  sessionEndViews, subscriptionRequestViews } from './for-you-system-kinds-pure.ts';
 
 export type SystemView = import('./for-you-system-kinds-pure.ts').SystemView;
 export type Names = import('./for-you-system-kinds-pure.ts').Names;
@@ -28,7 +28,7 @@ export function permissionView(p: Permission, names: Names): SystemView {
     : tp('sys.perm_line_plain', { who });
   const what = p.description && p.description !== p.command ? p.description : '';
   return makeView('permission', p.id, p, {
-    urgent: true, asks: answerable(p), at: p.since || '', who, project: p.project_name || p.repo || '', title,
+    urgent: true, permission: p, asks: answerable(p), at: p.since || '', who, project: p.project_name || p.repo || '', title,
     lines: [line, what, request ? '' : p.instruction || ''].filter(Boolean),
     seen: request ? null : { path: `/api/v3/ui/actions/${p.id}/close`, body: { state: 'cancelled' } },
   });
@@ -54,10 +54,14 @@ export function handoffView(r: Handoff, names: Names): SystemView {
   });
 }
 
+export const noChoiceHeld = (): {id: string|null, reason: string} => ({ id: null, reason: '' });
+
 export function systemViews(data: Record<string, any> | null | undefined, names: Names): SystemView[] {
   const each = (list: string, view: (item: any) => SystemView) => (data?.[list] || []).map(view);
   return [
     ...subscriptionRequestViews(data?.subscription_requests || [], names),
+    ...secretApprovalViews(data?.secret_approvals || [], names),
+    ...sessionEndViews(data?.session_ends || [], names),
     ...each('permissions', (p) => permissionView(p, names)),
     ...each('pending_agent_invites', inviteView),
     ...each('gateway_proposals', gatewayView),

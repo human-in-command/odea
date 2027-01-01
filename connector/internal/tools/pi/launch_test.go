@@ -11,8 +11,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// seedSessionFile: writes a Pi session file for `key` in the agent's session
-// store, as Pi writes it before a turn can fail.
 func seedSessionFile(t *testing.T, a *Agent, key string) {
 	t.Helper()
 	if err := os.MkdirAll(a.sessionsDir, 0o700); err != nil {
@@ -24,8 +22,6 @@ func seedSessionFile(t *testing.T, a *Agent, key string) {
 	}
 }
 
-// A failed first turn with a session file is TurnFailed, not TurnGaveUp:
-// the session id is ours, the next message resumes the session.
 func TestFirstTurnFailedSessionFilePresent(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
@@ -45,7 +41,6 @@ func TestFirstTurnFailedSessionFilePresent(t *testing.T) {
 	}
 }
 
-// Without a session file there is nothing to resume: the turn is given up.
 func TestFirstTurnFailedNoSessionFile(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
@@ -63,8 +58,6 @@ func TestFirstTurnFailedNoSessionFile(t *testing.T) {
 	}
 }
 
-// A 429 on the first turn: reported as a quota window AND failed, not given
-// up — the brief is in the session file, another attempt can come.
 func TestFirstTurn429KeepsTheBrief(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
@@ -91,12 +84,11 @@ func TestFirstTurn429KeepsTheBrief(t *testing.T) {
 		if p.provider != "openrouter" || p.window == "" {
 			t.Fatalf("plan reported: %+v", p)
 		}
-	case <-time.After(5 * time.Second): // safety net only
+	case <-time.After(5 * time.Second):
 		t.Fatal("the 429 was not reported as a quota window")
 	}
 }
 
-// hasArgvPair: whether argv carries flag followed by want.
 func hasArgvPair(argv []string, flag, want string) bool {
 	for i := 0; i+1 < len(argv); i++ {
 		if argv[i] == flag && argv[i+1] == want {
@@ -106,15 +98,10 @@ func hasArgvPair(argv []string, flag, want string) bool {
 	return false
 }
 
-// A local subscription (provider "local", model "<endpoint-id>/<model>"):
-// Pi must not refuse it — the prefix is the endpoint's id, not a provider
-// name — and the credential is checked on that id. First turn (Launch) and
-// next turn (prepareTurn) both carry the model as-is.
+// Pi must not refuse a local model: its prefix is the endpoint's id, not a provider name.
 func TestLocalSubscriptionLaunchAndNextTurn(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
-	// the local endpoint's key is in Pi's own models.json: the credential is
-	// read on the endpoint's id (the model's prefix)
 	a.readAuth = func() map[string]bool { return map[string]bool{"ep0": true} }
 	repo := filepath.Join(a.Home, "repo")
 	var firstArgv []string
@@ -145,15 +132,13 @@ func TestLocalSubscriptionLaunchAndNextTurn(t *testing.T) {
 	}
 	select {
 	case <-c.FirstDone:
-	case <-time.After(5 * time.Second): // safety net only
+	case <-time.After(5 * time.Second):
 		t.Fatal("first turn did not conclude")
 	}
-	// first turn: the model goes to pi as-is (its own models.json knows the
-	// endpoint's id as a provider)
+	// Pi's models.json knows the endpoint's id as a provider, so the model goes as-is.
 	if !hasArgvPair(firstArgv, "--model", "ep0/demo-7b") {
 		t.Fatalf("first turn argv has no --model ep0/demo-7b: %v", firstArgv)
 	}
-	// next turn: same model, resumed session
 	prep, outcome, ok := a.prepareTurn(launched.SessionKey, []turnspine.Entry{{ID: "m1", Thread: "t1", Text: "hi"}})
 	if !ok {
 		t.Fatalf("next turn refused: outcome %d", outcome)
@@ -166,9 +151,7 @@ func TestLocalSubscriptionLaunchAndNextTurn(t *testing.T) {
 	}
 }
 
-// The brief message the launch prompt carries is marked delivered before the
-// delivery opens (#1155): the conversation is born with it acknowledged, so a
-// later delivery of it is never steered into the turn.
+// Marked delivered before the delivery opens (#1155): a later delivery never steers it into the turn.
 func TestLaunchConversationStartsWithBriefAcknowledged(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)

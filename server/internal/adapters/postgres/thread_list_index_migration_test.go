@@ -17,9 +17,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// TestThreadListIndexMigration000085 adds the index to a populated database, then
-// checks that both reads of the thread list return what they returned before and
-// read messages from the index alone.
 func TestThreadListIndexMigration000085(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -36,7 +33,6 @@ func TestThreadListIndexMigration000085(t *testing.T) {
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
 		t.Fatalf("migrate 000085: %v", err)
 	}
-	// Idempotent rerun: forget the applied version so the migrator runs it again.
 	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000085_thread_list_index.sql'`); err != nil {
 		t.Fatalf("forget migration 000085: %v", err)
 	}
@@ -52,7 +48,7 @@ func TestThreadListIndexMigration000085(t *testing.T) {
 		t.Fatalf("message counts changed:\nbefore %+v\nafter  %+v", countsBefore, countsAfter)
 	}
 
-	// An index-only scan needs the visibility map that VACUUM writes.
+	// Index-only scans need the visibility map that VACUUM writes.
 	if _, err := pool.Exec(ctx, `VACUUM (ANALYZE) messages`); err != nil {
 		t.Fatalf("vacuum: %v", err)
 	}
@@ -67,8 +63,6 @@ func TestThreadListIndexMigration000085(t *testing.T) {
 	}
 }
 
-// seedThreadListMessages fills several threads with plain, deleted, archived and
-// system messages, with and without an author session, and returns some of the threads.
 func seedThreadListMessages(ctx context.Context, t *testing.T, pool *pgxpool.Pool) []int64 {
 	t.Helper()
 	insert := func(query string, args ...any) int64 {
@@ -110,7 +104,6 @@ func seedThreadListMessages(ctx context.Context, t *testing.T, pool *pgxpool.Poo
 	return threadIDs[:3]
 }
 
-// readThreadList runs both reads through their repositories, in a stable order.
 func readThreadList(ctx context.Context, t *testing.T, pool *pgxpool.Pool, threadIDs []int64) ([]uiports.ThreadSessionProjectRow, []messagingports.ThreadMessageCountRow) {
 	t.Helper()
 	projects, err := postgres.NewUIRepo(pool).ListThreadSessionProjectRows(ctx, threadIDs)
@@ -131,7 +124,6 @@ func readThreadList(ctx context.Context, t *testing.T, pool *pgxpool.Pool, threa
 	return projects, counts
 }
 
-// explainWithoutHeapScans returns the plan of query with sequential and bitmap scans off.
 func explainWithoutHeapScans(ctx context.Context, t *testing.T, pool *pgxpool.Pool, query string, threadIDs []int64) string {
 	t.Helper()
 	tx, err := pool.Begin(ctx)

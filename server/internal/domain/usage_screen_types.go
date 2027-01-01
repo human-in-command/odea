@@ -2,8 +2,6 @@ package domain
 
 import "odea/shared/apiv3"
 
-// Type aliases for the closed lists shared between domain calculations, HTTP
-// wire DTOs, and the `odea usage` CLI in shared/apiv3.
 type (
 	UsageMetric            = apiv3.UsageMetric
 	UsageGroupBy           = apiv3.UsageGroupBy
@@ -14,7 +12,6 @@ type (
 	UsageMinuteEventKind   = apiv3.UsageMinuteEventKind
 )
 
-// UsageMetric constants.
 const (
 	UsageMetricCalls      = apiv3.UsageMetricCalls
 	UsageMetricInput      = apiv3.UsageMetricInput
@@ -23,7 +20,6 @@ const (
 	UsageMetricOutput     = apiv3.UsageMetricOutput
 )
 
-// UsageGroupBy constants.
 const (
 	UsageGroupByLevel       = apiv3.UsageGroupByLevel
 	UsageGroupByBillingTier = apiv3.UsageGroupByBillingTier
@@ -35,7 +31,6 @@ const (
 	UsageGroupBySession     = apiv3.UsageGroupBySession
 )
 
-// UsageHeadlineCase constants.
 const (
 	UsageHeadlineExhausted    = apiv3.UsageHeadlineExhausted
 	UsageHeadlineRunsOut      = apiv3.UsageHeadlineRunsOut
@@ -43,14 +38,12 @@ const (
 	UsageHeadlineInsufficient = apiv3.UsageHeadlineInsufficient
 )
 
-// UsageHandoffCause constants.
 const (
 	UsageHandoffCauseContext = apiv3.UsageHandoffCauseContext
 	UsageHandoffCauseQuota   = apiv3.UsageHandoffCauseQuota
 	UsageHandoffCauseManual  = apiv3.UsageHandoffCauseManual
 )
 
-// UsageContextBucket constants.
 const (
 	UsageContextBucketLt100k   = apiv3.UsageContextBucketLt100k
 	UsageContextBucket100k200k = apiv3.UsageContextBucket100k200k
@@ -58,7 +51,6 @@ const (
 	UsageContextBucketGt300k   = apiv3.UsageContextBucketGt300k
 )
 
-// UsageMinuteEventKind constants.
 const (
 	UsageMinuteEventColdReload    = apiv3.UsageMinuteEventColdReload
 	UsageMinuteEventCacheLoss     = apiv3.UsageMinuteEventCacheLoss

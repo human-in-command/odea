@@ -1,22 +1,7 @@
 package gemini
 
-// Gemini's pointer 2 (Antigravity CLI, `agy`): its hooks in
-// `~/.gemini/config/hooks.json`, under the set named `"odea"`:
-//
-// 	{
-// 	  "agora": {
-// 	    "PreToolUse": [{"matcher": "run_command", "hooks": [{"type": "command", "command": "…", "timeout": 10}]}],
-// 	    "PostInvocation": [{"type": "command", "command": "…", "timeout": 10}]
-// 	  }
-// 	}
-//
-// Measured on agy 1.5.14 (Linux server): `PreToolUse` and `PostToolUse` have the
-// grouped form `[{matcher, hooks: […]}]`; the lifecycle events (`SessionStart`,
-// `PreInvocation`, `PostInvocation`, `Stop`) have the flat form
-// `[{type, command, timeout}]`. The file is shared with the user: the other sets
-// at the root and the other entries of each event stay intact; removal takes out
-// our entries only, removes the `"odea"` key if it is empty, and deletes
-// `hooks.json` if it contained nothing else.
+// Antigravity CLI hooks, set `"odea"` in `~/.gemini/config/hooks.json`. Measured on agy 1.5.14: `PreToolUse` and `PostToolUse` use the grouped form
+// `[{matcher, hooks}]`, the lifecycle events the flat form `[{type, command, timeout}]`. The file is shared: removal takes out our entries only, and deletes the file only if it held nothing else.
 
 import (
 	"errors"
@@ -43,7 +28,6 @@ type hooksCheckCache struct {
 
 const geminiHookTimeout = 10
 
-// GeminiHooks: the agy hooks installed by Odea.
 func GeminiHooks(bin string) []hooks.Hook {
 	b := hooks.Quote(bin) + " shim " + Tool + " "
 	return []hooks.Hook{
@@ -105,8 +89,6 @@ func syncGeminiEvents(ev, evG, evP *hooks.Object) {
 	}
 }
 
-// geminiMerge: agy's mixed merge (grouped on PreToolUse/PostToolUse, flat on the
-// invocation and stop events).
 func geminiMerge(ev *hooks.Object, wanted []hooks.Hook, build func(hooks.Hook) *hooks.Object) error {
 	groups, flats, err := splitGeminiWanted(ev, wanted)
 	if err != nil {
@@ -131,7 +113,6 @@ func geminiMerge(ev *hooks.Object, wanted []hooks.Hook, build func(hooks.Hook) *
 	return nil
 }
 
-// GeminiFile: `<configFolder>/hooks.json`, set `"odea"`.
 func GeminiFile(configFolder string) hooks.ToolFile {
 	return hooks.ToolFile{
 		Name:    Tool,
@@ -157,8 +138,6 @@ func (a *Agent) invalidateHooksCache() {
 	a.hmu.Unlock()
 }
 
-// hooksInPlace: Odea's hooks (in particular PostInvocation for injection in the
-// middle of a turn) are in place in `<configFolder>/hooks.json`.
 func (a *Agent) hooksInPlace() bool {
 	var binary string
 	if a.home != "" {
@@ -236,8 +215,6 @@ func legacyGeminiFile(path string) hooks.ToolFile {
 	}
 }
 
-// removeLegacyGeminiBatch removes our hooks from the pre-0.4.0 `"agora"` set
-// in hooks.json and deletes `"agora"` when empty, preserving any user hooks.
 func removeLegacyGeminiBatch(path, backups string) error {
 	legacyFile := legacyGeminiFile(path)
 	if _, err := legacyFile.InstallHooks(nil, backups); err != nil {
@@ -247,8 +224,6 @@ func removeLegacyGeminiBatch(path, backups string) error {
 	return err
 }
 
-// removeEmptyHookBatch removes key from hooks.json when it is an empty JSON
-// object, and optionally deletes the file if no other keys remain.
 func removeEmptyHookBatch(path, key string, deleteIfEmpty bool) (bool, error) {
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -299,8 +274,6 @@ func (a *Agent) Verify() (string, error) {
 	return st, nil
 }
 
-// Remove: contrat.Hooks — removes our entries, takes out the `"odea"` set if it
-// became empty, and deletes `hooks.json` if no other set remains.
 func (a *Agent) Remove() (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -322,8 +295,6 @@ func (a *Agent) Remove() (string, error) {
 	return l, nil
 }
 
-// cleanAgoraBatch: if `"odea"` is an empty object in `chemin`, removes the key;
-// if the root becomes empty, deletes the file.
 func cleanAgoraBatch(path string) (bool, error) {
 	return removeEmptyHookBatch(path, "odea", true)
 }

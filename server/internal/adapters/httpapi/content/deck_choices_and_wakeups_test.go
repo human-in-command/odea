@@ -28,19 +28,16 @@ import (
 	"odea/server/internal/testui"
 )
 
-// buildOversizedPNGHeader constructs a minimal valid PNG header (signature + IHDR)
-// declaring width x height without allocating pixel data, so DecodeConfig sees the
-// oversized dimensions without triggering an OOM during test setup.
+// Declares width x height without pixel data, so DecodeConfig sees the oversized dimensions
+// without an out-of-memory failure in setup.
 func buildOversizedPNGHeader(width, height uint32) []byte {
 	var buf bytes.Buffer
-	// Standard 8-byte PNG signature.
 	buf.Write([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
-	// IHDR chunk: 13 bytes payload.
 	var ihdr [13]byte
 	binary.BigEndian.PutUint32(ihdr[0:4], width)
 	binary.BigEndian.PutUint32(ihdr[4:8], height)
-	ihdr[8] = 8 // bit depth
-	ihdr[9] = 2 // color type (RGB)
+	ihdr[8] = 8
+	ihdr[9] = 2
 	var lenBuf [4]byte
 	binary.BigEndian.PutUint32(lenBuf[:], uint32(len(ihdr)))
 	buf.Write(lenBuf[:])
@@ -194,7 +191,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now().UTC()
 
-	// 1. Setup operator account via real HTTP setup endpoint.
 	setupResp, setupJSON := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
@@ -225,7 +221,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 		t.Fatalf("query owner user id: %v", err)
 	}
 
-	// 2. Enroll workstation machine and declare an agent session.
 	enrResp, enrJSON := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "workstation",
 		"account": "operator",
@@ -268,8 +263,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 		"X-Odea-Session": sessCode,
 	}
 
-	// Create a personal thread as operator (adds operator@odea as human participant)
-	// and invite the agent session.
 	resp, thResp := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Audit verification thread",
 		"participants": []string{"worker@workstation#" + sessCode},
@@ -314,7 +307,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 			t.Fatalf("auto-targeted human statuses len = %d, want 1", len(statuses))
 		}
 
-		// Verify GET /messages returns persisted options & recommended.
 		listResp, listBody := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), nil, opHeaders)
 		if listResp.StatusCode != http.StatusOK {
 			t.Fatalf("list messages status=%d body=%v", listResp.StatusCode, listBody)
@@ -337,7 +329,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 			t.Fatalf("GET /messages recommended = %v, want 1", foundMsg["recommended"])
 		}
 
-		// Verify GET /api/v3/ui/for-you surfaces the question with options & recommended.
 		fyResp, fyBody := doJSON(http.MethodGet, "/api/v3/ui/for-you", nil, opHeaders)
 		if fyResp.StatusCode != http.StatusOK {
 			t.Fatalf("for-you status=%d body=%v", fyResp.StatusCode, fyBody)
@@ -354,7 +345,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 			t.Fatalf("for-you question recommended = %v, want 1", q0["recommended"])
 		}
 
-		// Verify team announcement persistence & rendering.
 		var orgID int64
 		if err := pool.QueryRow(ctx, `SELECT id FROM organizations LIMIT 1`).Scan(&orgID); err != nil {
 			t.Fatalf("query org: %v", err)
@@ -397,7 +387,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 		if annReq["announcement"] == nil {
 			t.Fatalf("expected request.announcement in POST response, got %v", annReq)
 		}
-		// Confirm GET /messages also returns request.announcement.
 		teamMsgsResp, teamMsgsBody := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", teamThreadID), nil, opHeaders)
 		if teamMsgsResp.StatusCode != http.StatusOK {
 			t.Fatalf("list team messages status=%d", teamMsgsResp.StatusCode)
@@ -433,7 +422,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 		}
 		blockID := int64(blkBody["id"].(float64))
 
-		// Canonical English verdict "kept" -> 200 OK.
 		v1Resp, v1Body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/status", threadID, blockID), map[string]any{
 			"status": "kept",
 		}, opHeaders)
@@ -441,7 +429,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 			t.Fatalf("verdict kept status=%d body=%v", v1Resp.StatusCode, v1Body)
 		}
 
-		// Legacy French verdict "retenu" -> 200 OK.
 		v2Resp, v2Body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/status", threadID, blockID), map[string]any{
 			"status": "retenu",
 		}, opHeaders)
@@ -449,7 +436,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 			t.Fatalf("verdict retenu status=%d body=%v", v2Resp.StatusCode, v2Body)
 		}
 
-		// Simulate a deck that predates per-panel choices, with French choice keys stored in JSON.
 		if _, err := pool.Exec(ctx, `UPDATE blocks SET choices = NULL WHERE id = $1`, blockID); err != nil {
 			t.Fatalf("make the block predate per-panel choices: %v", err)
 		}
@@ -472,7 +458,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 		machChan := fmt.Sprintf("machine_%d", machID)
 		userChan := fmt.Sprintf("user_%d", ownerUserID)
 
-		// 1. Document deposit.
 		bus.Reset()
 		docResp, docBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/documents", threadID), map[string]any{
 			"title":   "Spec",
@@ -485,7 +470,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 			t.Fatalf("document deposit did not wake machine (%s) and user (%s)", machChan, userChan)
 		}
 
-		// 2. Attachment upload.
 		bus.Reset()
 		pngBytes, _ := base64.StdEncoding.DecodeString(testhttp.SamplePNGBase64)
 		req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/v3/threads/%d/attachments?name=note.png", srv.URL, threadID), bytes.NewReader(pngBytes))
@@ -507,7 +491,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 			t.Fatalf("attachment upload did not wake machine (%s) and user (%s)", machChan, userChan)
 		}
 
-		// 3. Secret entrusted.
 		if _, err := pool.Exec(ctx, `UPDATE sessions SET deliverer = 'connector' WHERE ended_at IS NULL`); err != nil {
 			t.Fatalf("mark connector deliverer: %v", err)
 		}
@@ -574,7 +557,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 	})
 
 	t.Run("extensionless PNG upload sniffs MIME type and thumbnail pixel cap rejects oversized image", func(t *testing.T) {
-		// 1. Extensionless PNG uploaded with application/octet-stream -> sniffed as image/png.
 		pngBytes, _ := base64.StdEncoding.DecodeString(testhttp.SamplePNGBase64)
 		req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/v3/threads/%d/attachments?name=capture", srv.URL, threadID), bytes.NewReader(pngBytes))
 		if err != nil {
@@ -599,7 +581,6 @@ func TestOpusAuditO2Integration(t *testing.T) {
 			t.Fatalf("sniffed content_type = %v, want image/png", att["content_type"])
 		}
 
-		// 2. Oversized 20000x20000 PNG header -> thumbnail rejected with 413 image_too_large before full decode.
 		bigPNG := buildOversizedPNGHeader(20000, 20000)
 		bigReq, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/v3/threads/%d/attachments?name=huge.png", srv.URL, threadID), bytes.NewReader(bigPNG))
 		if err != nil {

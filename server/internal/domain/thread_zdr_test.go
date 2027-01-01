@@ -21,19 +21,15 @@ func TestThreadZDRNotices(t *testing.T) {
 		return ThreadSession{ThreadID: thread, SessionID: id, AgentID: id, MachineID: 10, Name: "session " + model, Tool: tool, Model: model, ClientZDR: client}
 	}
 	z.Sessions = []ThreadSession{
-		// No client project: nothing to say.
 		session(1, 1, "claude-code", "", false),
-		// A client project, alone, then with ZDR company.
 		session(2, 2, "cursor-agent", "safe-one", true),
 		session(3, 3, "cursor-agent", "safe-one", true),
 		session(3, 4, "cursor-agent", "safe-one", false),
 		session(3, 5, "", "", false),
-		// Three sessions of one subscription: one line.
 		session(4, 6, "cursor-agent", "safe-one", true),
 		session(4, 7, "claude-code", "", false),
 		session(4, 8, "claude-code", "", false),
 		session(4, 9, "cursor-agent", "leaky-one", false),
-		// The client project itself runs outside ZDR.
 		session(5, 10, "claude-code", "x", true),
 		session(5, 11, "claude-code", "", false),
 	}

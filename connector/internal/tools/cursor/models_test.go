@@ -1,9 +1,5 @@
 package cursor
 
-// cursor-agent's models — the catalog read from `cursor-agent models` (cached),
-// the model of a spawn kept on each resume, and the turn's model re-read from the
-// result. No spawn mode any more, never `--mode`.
-
 import (
 	"fmt"
 	"reflect"
@@ -16,9 +12,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// modelsOutput: a faithful excerpt of `cursor-agent models` (2026.10.01,
-// measured on the Linux server) — the header, the blank line, the double spaces
-// and the zero-width spaces (U+200B) at the end of some labels.
+// A faithful excerpt of `cursor-agent models` (2026.10.01, measured): double spaces and zero-width
+// spaces (U+200B) at the end of some labels.
 const modelsOutput = "Available models\n\n" +
 	"auto - Auto (default)\n" +
 	"gpt-5.3-codex-low - Codex 5.3 Low\n" +
@@ -45,8 +40,6 @@ func TestOutputModels(t *testing.T) {
 	}
 }
 
-// the window is read from the CLI label; no false positive on versions ("5.3",
-// "4.7") nor on a glued word.
 func TestLabelWindow(t *testing.T) {
 	for label, want := range map[string]int{
 		"Claude Opus 5.5 1M High":     1_000_000,
@@ -114,7 +107,6 @@ func TestTurnArgsModelWithoutMode(t *testing.T) {
 			t.Fatalf("%+v accepté", tr)
 		}
 	}
-	// `--mode` does not go out, even from the machine configuration.
 	for _, args := range [][]string{{"--mode", "ask", "--x"}, {"--mode=plan", "--x"}} {
 		argv, _, err := AgentCommand("linux", "/bin/cursor-agent", Turn{Invite: "x", Folder: "/d", Args: args})
 		if err != nil {
@@ -126,7 +118,6 @@ func TestTurnArgsModelWithoutMode(t *testing.T) {
 	}
 }
 
-// noMode: the first argument that sets a mode ("": none).
 func noMode(argv []string) string {
 	for _, a := range argv {
 		if name, _, _ := strings.Cut(a, "="); name == "--mode" {

@@ -2,7 +2,6 @@ package domain
 
 import "strings"
 
-// PreferredToolsOf is the tool the owner set on each subscription.
 func PreferredToolsOf(accounts []ToolAccount) map[string]string {
 	out := make(map[string]string)
 	countByProv := make(map[string]int, len(accounts))
@@ -28,8 +27,6 @@ func canonicalTool(tool string) string { return strings.ToLower(NormalizeToolAli
 
 func canonicalProvider(provider string) string { return strings.ToLower(strings.TrimSpace(provider)) }
 
-// toolPlace orders the tools of one subscription: its preferred tool, its native tool,
-// the default order, then any other tool.
 func (a Arbiter) toolPlace(m AvailableModel) int {
 	tool := canonicalTool(m.Tool)
 	pref := a.PreferredTools[m.DecisionKey()]

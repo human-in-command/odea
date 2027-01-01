@@ -12,11 +12,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// TestOverviewContextTagsIntegration checks what the Network view's work/personal filter
-// reads in GET /api/v3/ui/overview: each session carries its project's `context_tags`
-// (a merged project counts as its target, an untagged or foreign project gives none), and
-// each thread its derived context (`context_tags`, `awaits_me`, `my_wakeup`), the same as
-// the thread list.
 func TestOverviewContextTagsIntegration(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -49,7 +44,6 @@ func TestOverviewContextTagsIntegration(t *testing.T) {
 		}
 		return id
 	}
-	// post writes an agent message authored by the session inside the overview window.
 	post := func(tid, agentID, sessionID int64) int64 {
 		t.Helper()
 		var id int64
@@ -91,7 +85,6 @@ func TestOverviewContextTagsIntegration(t *testing.T) {
 	sOld := mk("ov-old", oldRepo)
 	sForeign := mk("ov-foreign", foreignRepo)
 
-	// a session not linked to a repository: its project comes from its agent's repository name.
 	sName := mk("ov-name", workRepo)
 	exec(`UPDATE sessions SET repository_id = NULL, cwd = NULL, repo_root = NULL, repo_remote = NULL WHERE id = $1`, sName.id)
 	exec(`UPDATE agents SET repo = 'ov-perso' WHERE id = $1`, sName.agent)
@@ -174,9 +167,9 @@ func TestOverviewContextTagsIntegration(t *testing.T) {
 		awaits, wakeups bool
 	}
 	wantTh := map[int64]thCtx{
-		tWork:         {[]string{"personal", "work"}, false, false}, // the unlinked session counts too
-		tPerso:        {[]string{"personal"}, false, false},         // an untagged project never erases a classified one
-		tOnlyUntagged: {[]string{}, false, false},                   // untagged-only stays visible everywhere
+		tWork:         {[]string{"personal", "work"}, false, false},
+		tPerso:        {[]string{"personal"}, false, false},
+		tOnlyUntagged: {[]string{}, false, false},
 		tAwaits:       {[]string{"personal"}, true, false},
 		tWake:         {[]string{"personal"}, false, true},
 	}

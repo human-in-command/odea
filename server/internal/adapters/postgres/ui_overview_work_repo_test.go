@@ -53,7 +53,6 @@ func ovwSeedSession(t *testing.T, pool *pgxpool.Pool, owner int64, code string) 
 	return sessionID
 }
 
-// ovwSpawn records that child was launched by parent, through a spawn action.
 func ovwSpawn(t *testing.T, pool *pgxpool.Pool, child, parent int64) {
 	t.Helper()
 	ctx := context.Background()
@@ -71,7 +70,6 @@ func ovwSpawn(t *testing.T, pool *pgxpool.Pool, child, parent int64) {
 	}
 }
 
-// ovwRelaunch records that successor was relaunched from predecessor.
 func ovwRelaunch(t *testing.T, pool *pgxpool.Pool, successor, predecessor int64) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(), `UPDATE sessions SET relaunch_of = $2 WHERE id = $1`, successor, predecessor); err != nil {
@@ -92,8 +90,6 @@ func ovwActivity(t *testing.T, pool *pgxpool.Pool, session int64, minute time.Ti
 	}
 }
 
-// TestOverviewSessionWorkBucketsKeepEachSessionsOwner proves the store read groups
-// work by the owner of the session machine, so the chain rule can tell owners apart.
 func TestOverviewSessionWorkBucketsKeepEachSessionsOwner(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ownerA := ovwSeedUser(t, pool, "ovw-owner-a")
@@ -140,9 +136,6 @@ func TestOverviewSessionWorkBucketsKeepEachSessionsOwner(t *testing.T) {
 	}
 }
 
-// TestOverviewLauncherNodesClimbSpawnAndRelaunchButNotSuccessors proves the launcher
-// graph follows spawn parents and relaunch predecessors upward, and never includes a
-// successor that was created but is not part of any chain walked from the seeds.
 func TestOverviewLauncherNodesClimbSpawnAndRelaunchButNotSuccessors(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	owner := ovwSeedUser(t, pool, "ovw-launch-owner")

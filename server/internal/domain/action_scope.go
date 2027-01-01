@@ -1,7 +1,5 @@
 package domain
 
-// SessionActionKind is the closed list of actions that act on a session or its
-// pending launch.
 type SessionActionKind string
 
 const (
@@ -13,7 +11,6 @@ const (
 	SessionActionHandoff               SessionActionKind = "handoff"
 )
 
-// AllSessionActionKinds returns the closed list of session actions.
 func AllSessionActionKinds() []SessionActionKind {
 	return []SessionActionKind{
 		SessionActionStop,
@@ -25,17 +22,13 @@ func AllSessionActionKinds() []SessionActionKind {
 	}
 }
 
-// Valid reports whether k is one of the defined session actions.
 func (k SessionActionKind) Valid() bool { return inList(k, AllSessionActionKinds()) }
 
-// SessionActionRelation holds the ownership relation of a caller to a session
-// or launch action. Platform administrator status is never an input.
+// Platform administrator status is never an input.
 type SessionActionRelation struct {
 	Owner bool
 }
 
-// CanPerformSessionAction reports whether a caller with relation rel may
-// perform action on a session or launch action. Only the owner may act.
 func CanPerformSessionAction(action SessionActionKind, rel SessionActionRelation) bool {
 	if !action.Valid() {
 		return false
@@ -43,8 +36,6 @@ func CanPerformSessionAction(action SessionActionKind, rel SessionActionRelation
 	return rel.Owner
 }
 
-// ThreadActionKind is the closed list of lifecycle and governance actions on
-// personal and team threads.
 type ThreadActionKind string
 
 const (
@@ -59,7 +50,6 @@ const (
 	ThreadActionEditDocuments      ThreadActionKind = "edit_documents"
 )
 
-// AllThreadActionKinds returns the closed list of thread actions.
 func AllThreadActionKinds() []ThreadActionKind {
 	return []ThreadActionKind{
 		ThreadActionClose,
@@ -74,12 +64,9 @@ func AllThreadActionKinds() []ThreadActionKind {
 	}
 }
 
-// Valid reports whether k is one of the defined thread actions.
 func (k ThreadActionKind) Valid() bool { return inList(k, AllThreadActionKinds()) }
 
-// ThreadActionRelation holds the ownership, team membership, and participation
-// relation of a caller to a thread or announcement. Platform administrator
-// status is never an input.
+// Platform administrator status is never an input.
 type ThreadActionRelation struct {
 	TeamThread           bool
 	Owner                bool
@@ -100,10 +87,6 @@ func VisibleThreadRelation(scope, teamVisibility string, owner, teamMember bool)
 	}
 }
 
-// CanPerformThreadAction reports whether a caller with relation rel may
-// perform action on a thread or announcement. Personal threads are reserved to
-// their owner; team threads and announcements follow team membership (excluding
-// organization guests) and thread visibility rules.
 func CanPerformThreadAction(action ThreadActionKind, rel ThreadActionRelation) bool {
 	if !action.Valid() || rel.OrgGuest {
 		return false

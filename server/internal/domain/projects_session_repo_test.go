@@ -13,8 +13,7 @@ func TestSessionRepoNameAndIsolationAcrossSameToolSessions(t *testing.T) {
 		t.Fatalf("SessionRepoName(empty) = %q, want fallback-repo", got)
 	}
 
-	// Two sessions of the same tool (e.g. gemini@host) in different projects:
-	// shared agentRepo was overwritten to "tactique", but session CWDs are authoritative.
+	// The shared agentRepo can be overwritten by another project, so session CWDs are authoritative.
 	agoraPaths := []string{"/home/alice/projects/agora"}
 	tactiquePaths := []string{"/home/alice/projects/tactique"}
 
@@ -28,13 +27,11 @@ func TestSessionRepoNameAndIsolationAcrossSameToolSessions(t *testing.T) {
 		t.Fatal("when no session CWD exists, fallback to agentRepo must still match")
 	}
 
-	// When a repository has declared presence paths, AgentMatchesRepository must refuse a
-	// different folder with the same basename (e.g. /tmp/agora), because AgentMatchesRepository
-	// gates sheet write/verify permissions in sessionMatchesRepo.
+	// With declared presence paths, a different folder with the same basename (e.g. /tmp/agora) must not match.
+	// AgentMatchesRepository gates sheet write and verify permissions in sessionMatchesRepo.
 	if AgentMatchesRepository("agora", []string{"/tmp/agora"}, "agora", agoraPaths) {
 		t.Fatal("session in /tmp/agora must NOT match agora when presence paths are declared")
 	}
-	// Without declared presences, CWD basename still matches (while shared agentRepo stays ignored).
 	if !AgentMatchesRepository("tactique", []string{"/home/alice/projects/assistant"}, "perso/assistant", nil) {
 		t.Fatal("session in assistant CWD must match perso/assistant when no presence paths are declared")
 	}

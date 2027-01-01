@@ -13,7 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// EnsureDefaultSpace guarantees the user has a default space and returns it.
 func (r *ProjectsRepo) EnsureDefaultSpace(ctx context.Context, ownerUserID int64, now time.Time) (domain.Space, error) {
 	return ensureDefaultSpaceOnQuerier(ctx, r.q(ctx), ownerUserID, now)
 }
@@ -45,8 +44,6 @@ func ensureDefaultSpaceOnQuerier(ctx context.Context, q Querier, ownerUserID int
 	return sp, nil
 }
 
-// ListSpaces returns all spaces owned by ownerUserID with their active project
-// counts, default space first followed by alphabetical label order.
 func (r *ProjectsRepo) ListSpaces(ctx context.Context, ownerUserID int64) ([]domain.Space, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.id, s.owner_user_id, s.key, s.label, s.is_default,
@@ -77,7 +74,6 @@ func (r *ProjectsRepo) ListSpaces(ctx context.Context, ownerUserID int64) ([]dom
 	return out, rows.Err()
 }
 
-// GetSpaceByKey loads a single space owned by ownerUserID.
 func (r *ProjectsRepo) GetSpaceByKey(ctx context.Context, ownerUserID int64, key string) (domain.Space, error) {
 	var sp domain.Space
 	err := r.q(ctx).QueryRow(ctx, `
@@ -102,7 +98,6 @@ func (r *ProjectsRepo) GetSpaceByKey(ctx context.Context, ownerUserID int64, key
 	return sp, nil
 }
 
-// CreateSpace inserts a new space for ownerUserID.
 func (r *ProjectsRepo) CreateSpace(ctx context.Context, ownerUserID int64, key, label string, isDefault bool, now time.Time) (domain.Space, error) {
 	ts := now.UTC()
 	var sp domain.Space
@@ -122,7 +117,6 @@ func (r *ProjectsRepo) CreateSpace(ctx context.Context, ownerUserID int64, key, 
 	return sp, nil
 }
 
-// RenameSpace updates a space's label while keeping its key immutable.
 func (r *ProjectsRepo) RenameSpace(ctx context.Context, ownerUserID int64, key, label string, now time.Time) (domain.Space, error) {
 	tag, err := r.q(ctx).Exec(ctx, `
 		UPDATE spaces
@@ -138,7 +132,6 @@ func (r *ProjectsRepo) RenameSpace(ctx context.Context, ownerUserID int64, key, 
 	return r.GetSpaceByKey(ctx, ownerUserID, key)
 }
 
-// ListSpaceProjects returns active (non-merged) projects belonging to spaceID.
 func (r *ProjectsRepo) ListSpaceProjects(ctx context.Context, ownerUserID, spaceID int64) ([]domain.ProjectSpaceRef, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT r.id, r.display_name
@@ -162,9 +155,6 @@ func (r *ProjectsRepo) ListSpaceProjects(ctx context.Context, ownerUserID, space
 	return out, rows.Err()
 }
 
-// DeleteSpaceAndReassignOrphans deletes spaceID (cascading its repository_spaces
-// memberships) and attaches any project left without any space (and with
-// all_spaces = FALSE) to defaultSpaceID.
 func (r *ProjectsRepo) DeleteSpaceAndReassignOrphans(ctx context.Context, ownerUserID, spaceID, defaultSpaceID int64, now time.Time) error {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT r.id
@@ -228,8 +218,7 @@ func (r *ProjectsRepo) DeleteSpaceAndReassignOrphans(ctx context.Context, ownerU
 	return nil
 }
 
-// UpdateRepositorySpaces replaces a repository's space memberships and all_spaces flag.
-// Every key in spaceKeys must belong to ownerUserID; otherwise a 422 invalid_field refusal is returned.
+// Every key must belong to ownerUserID, or the call refuses with a 422 invalid_field.
 func (r *ProjectsRepo) UpdateRepositorySpaces(ctx context.Context, ownerUserID, repoID int64, spaceKeys []string, allSpaces bool, now time.Time) error {
 	spaceIDs := make([]int64, 0, len(spaceKeys))
 	if len(spaceKeys) > 0 {
@@ -300,7 +289,6 @@ func (r *ProjectsRepo) UpdateRepositorySpaces(ctx context.Context, ownerUserID, 
 	return nil
 }
 
-// SpaceKeyExists reports whether ownerUserID owns a space with the given key.
 func (r *ProjectsRepo) SpaceKeyExists(ctx context.Context, ownerUserID int64, key string) (bool, error) {
 	var exists bool
 	if err := r.q(ctx).QueryRow(ctx, `

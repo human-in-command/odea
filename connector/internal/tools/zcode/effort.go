@@ -1,21 +1,16 @@
-// Changing the reasoning level of a held conversation on the fly: the contract's
-// SetsReasoning action, applied on the live engine between two turns. The effect
-// shows on the next turn — the `variant` measurement only moves when a turn
-// returns.
+// The level applies to the live engine between two turns: its effect shows on the next turn, and the `variant`
+// measurement only moves when a turn returns.
 package zcode
 
 import (
 	"odea/connector/internal/contract"
 )
 
-// notHeld: the reason to refuse the action on the fly — the conversation is not in
-// the table of spawned ones, or no longer held (adopted by a hook, ended): the
-// engine of an adopted conversation is not with Odea.
+// The engine of an adopted conversation is not Odea's: the action is refused on the fly.
 const notHeld = "conversation not held by Odea: effort cannot be changed live here"
 
-// SetReasoningCondition: contract.SetsReasoning. A nil session (declaration
-// of an installation: the capability has installation scope) says nothing — the
-// action is offered there, its refusals are met when performing it.
+// A nil session (declaration of an installation: the capability has installation scope) says nothing: the action is
+// offered there, its refusals are met when performing it.
 func (z *ZCode) SetReasoningCondition(s *contract.LocalSession) string {
 	if s == nil || s.Key == "" {
 		return ""
@@ -33,14 +28,8 @@ func (z *ZCode) heldByAgora(key string) bool {
 	return r != nil && r.Hold && !r.Terminated
 }
 
-// SetReasoning: contract.SetsReasoning — session/setThoughtLevel on the live
-// engine of the conversation (setLevel, the creation action taken out of
-// setModel, hold.go). Refusals: conversation not held; turn in flight (the
-// engine may refuse it in the middle of a turn, and the level would only serve the
-// next turn anyway). The engine's error (level not allowed by the served model)
-// goes up in its cause: on the fly, the settings returned by session/create are no
-// longer there to judge before calling (reasoning.go) — and if the engine is
-// gone, the one engineOf starts has not resumed the session: its refusal says so.
+// Refused while a turn is in flight (the engine may refuse it mid-turn) or when the conversation is not held.
+// The engine's refusal (level not allowed by the served model) goes up as is: the creation settings are no longer there to judge before calling.
 func (z *ZCode) SetReasoning(s *contract.LocalSession, level string) error {
 	if s == nil || s.Key == "" {
 		return contract.NewRefusal("ZCode session without key: effort cannot be changed live here")

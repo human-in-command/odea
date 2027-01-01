@@ -7,9 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ListSeenReplyFiles returns, for each of msgIDs that answers a file, that file
-// as the reader (agent and session, 0 for the signed-in person) sees it.
-// Messages whose file the reader may not see are absent.
 func (r *MessagingRepo) ListSeenReplyFiles(ctx context.Context, msgIDs []int64, agentID, sessionID int64) (map[int64]domain.ReplyFile, error) {
 	if len(msgIDs) == 0 {
 		return nil, nil

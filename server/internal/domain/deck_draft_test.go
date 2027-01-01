@@ -2,7 +2,6 @@ package domain
 
 import "testing"
 
-// #130: only a first draft is hidden; a deck revised in a later round stays listed.
 func TestDeckHiddenAsDraft(t *testing.T) {
 	cases := []struct {
 		state string

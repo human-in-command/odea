@@ -1,15 +1,8 @@
 package zcode
 
-// Delivery of a ZCode session by the connector, taken as is from `LivraisonZCode`
-// (agora_outil_zcode.py):
-//   - Deliver writes the envelope (temporary file then rename: ZCode never reads a
-//     half-written file); a message already dropped (same id, read or not) is never
-//     dropped again;
-//   - the acknowledgement waits for the actual entry: the file moved into `read/`
-//     (by ZCode or by the `odea attendre` watch) — Entrees;
-//   - a single deliverer per session: the lock `<etat>/zcode_<sess>.deliver.lock`;
-//   - Pulse: the session exists in ZCode's database, is not archived, and the
-//     conversation is not dead (Verdict, recomputed at most every 30 s).
+// Taken from `LivraisonZCode` (agora_outil_zcode.py). The envelope is written to a temporary file then renamed:
+// ZCode never reads a half-written file. A message already dropped is never dropped again; it is acknowledged only
+// when moved into `read/`. One deliverer per session, under the lock `<etat>/zcode_<sess>.deliver.lock`.
 
 import (
 	"bytes"
@@ -31,9 +24,9 @@ import (
 )
 
 const (
-	scanS      = 500 * time.Millisecond // reading read/ for acknowledgements
-	purgeReadS = 86400.0                // our files read more than a day ago are erased
-	signsS     = 30.0                   // the "dead conversation" verdict is recomputed at most this often
+	scanS      = 500 * time.Millisecond
+	purgeReadS = 86400.0
+	signsS     = 30.0
 )
 
 type zcodeEnvelope struct {
@@ -164,10 +157,8 @@ func (l *zcodeDelivery) Deliver(text string, msg *contract.DeliveryMessage) erro
 		l.mu.Unlock()
 		return nil
 	}
-	// a message taken by the turn in flight ("encours") is not dropped again — Odea
-	// sends it back as long as it is not read, and the connector restarted in the middle
-	// of a turn made a duplicate of it that the next turn replayed (acceptance test on
-	// Windows). It will be acknowledged when moving to read/.
+	// A message taken by the turn in flight is not dropped again: Odea resends it while unread, and a restarted connector
+	// had replayed a duplicate of it (acceptance test on Windows). It is acknowledged when moved to `read/`.
 	if !already(ident, l.unread) && !already(ident, l.tool.inProgressFolder(l.key)) {
 		name := fmt.Sprintf("%013d-agora-%s.json", time.Now().UnixMilli(), ident)
 		tmp := filepath.Join(l.tmp, name)
@@ -213,11 +204,9 @@ func (l *zcodeDelivery) Entered() []string {
 func (l *zcodeDelivery) Pulse() (bool, string, bool) {
 	lc := l.tool.launchedByKey(l.key)
 	if lc != nil {
-		// the life of a spawned conversation is judged from the table of spawned ones —
-		// never from the ZCode database, which a turn failure leaves archived
-		// (session/close) or silent: that is what detached the session and killed the watch
-		// before any retry. The connector judges: it restarts the engine (resume) and
-		// replays the messages.
+		// The life of a spawned conversation is judged from the table of spawned ones, never from the ZCode database:
+		// a turn failure leaves that database archived or silent, which detached the session and killed the watch
+		// before any retry.
 		l.tool.lmu.Lock()
 		abandonedOne, pattern, end, holding := lc.Abandoned, lc.AbandonReason, lc.Terminated, lc.Hold
 		next, trials, refused := lc.nextTry, lc.resumeAttempts, lc.refusal != ""
@@ -327,7 +316,6 @@ func (l *zcodeDelivery) SessionID() int64 {
 	return l.sid
 }
 
-// SignalledAt: the last sign of life (kept in the state, for the resume).
 func (l *zcodeDelivery) SignalledAt() float64 {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -356,7 +344,6 @@ func (l *zcodeDelivery) Close() error {
 	return nil
 }
 
-// watchOver follows `_veille`: a file of ours arriving in read/ is an entered message.
 func (l *zcodeDelivery) watchOver() {
 	t := time.NewTicker(scanS)
 	defer t.Stop()
@@ -377,7 +364,7 @@ func (l *zcodeDelivery) watchOver() {
 			}
 		}
 		if freshOnes {
-			// C1: a message that really entered is a sign of life.
+			// A message that really entered is a sign of life.
 			l.last = l.clock()
 		}
 		purge := time.Now().After(l.purgedAt)
@@ -417,8 +404,6 @@ func (*ZCode) ReplyFooter() bool { return ReplyFooter }
 // its conversations (measured on application 3.14.4).
 func (*ZCode) MultipleSessionsPerProcess() bool { return true }
 
-// OpenDelivery follows `ouvrir_livraison`: the session is a `sess_…` and the
-// deliverer lock is free. Error: *contract.Refusal.
 func (z *ZCode) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	if !ReSession.MatchString(s.Key) {
 		return nil, contract.NewRefusal("invalid ZCode session (%s): expected sess_… id", strconv.Quote(s.Key))

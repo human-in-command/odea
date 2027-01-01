@@ -123,10 +123,10 @@ func TestBuildUsageModelsUnknownShareIsAbsentNeverZero(t *testing.T) {
 func TestBuildUsageModelsOnlyFinishedOdeaLaunchesOfThePeriod(t *testing.T) {
 	t.Parallel()
 	f := newUsageModelsFixture()
-	f.add(1, 1, "m-a", 1) // still open
-	f.add(2, 1, "m-a", 1) // handoff open
-	f.add(3, 1, "m-a", 1) // not made by Odea
-	f.add(4, 1, "m-a", 1) // started before the period
+	f.add(1, 1, "m-a", 1)
+	f.add(2, 1, "m-a", 1)
+	f.add(3, 1, "m-a", 1)
+	f.add(4, 1, "m-a", 1)
 	f.in.Chain[0].EndedAt = nil
 	f.in.Chain[1].HandoffOpen = true
 	f.in.Launched[3] = false

@@ -15,9 +15,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// pre000007MigrationsFS returns an in-memory FS containing only migrations
-// strictly before 000007_unified_documents.sql so tests can seed legacy rows
-// and then run the real 000007 migration.
 func pre000007MigrationsFS(t *testing.T) fs.FS {
 	t.Helper()
 	entries, err := fs.ReadDir(migrations.FS, ".")
@@ -46,7 +43,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	// Apply schema up to 000006 only.
 	if err := postgres.MigrateFromFS(ctx, pool, pre000007MigrationsFS(t)); err != nil {
 		t.Fatalf("migrate pre-000007: %v", err)
 	}
@@ -54,7 +50,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	filedAt := now.Add(30 * time.Minute)
 
-	// Seed baseline actor, session, and thread.
 	var userID, machineID, agentID, humanAgentID, sessionID, threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, created_at)
@@ -93,7 +88,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 		t.Fatalf("seed thread: %v", err)
 	}
 
-	// Seed messages and attachments covering carrier and non-carrier cases.
 	seedMsg := func(content string) int64 {
 		var id int64
 		if err := pool.QueryRow(ctx, `
@@ -127,7 +121,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 	attMulti := seedAtt(&msgMultilineWithAtt, "notes.png")
 	_ = seedAtt(nil, "unlinked.png")
 
-	// Seed decks with legacy French choices, mixed choices, agents audience, and 5 choices.
 	legacyFrenchChoices := `[{"cle":"retenu","libelle":"Retenu","reprise":false},{"cle":"a_refaire","libelle":"À refaire","reprise":true},{"cle":"ecarte","libelle":"Écarté","reprise":false}]`
 	mixedChoices := `[{"key":"a_voir","label":"Review","resume":false},{"cle":"valide","libelle":"Validé","reprise":false},{"key":"rework","label":"Rework","reprise":true}]`
 	fiveChoices := `[{"key":"c1","label":"One"},{"key":"c2","label":"Two"},{"key":"c3","label":"Three"},{"key":"c4","label":"Four"},{"key":"c5","label":"Five","resume":true}]`
@@ -173,7 +166,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 		t.Fatalf("seed deckFive: %v", err)
 	}
 
-	// Seed a document whose documents.content is stale compared to blocks.content.
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO decks (thread_id, title, owner_agent, created_session, created_at, nature, audience)
 		VALUES ($1, 'Backing Doc', $2, $3, $4, 'read', 'human') RETURNING id
@@ -211,16 +203,13 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 		t.Fatalf("compute blocks md5 before: %v", err)
 	}
 
-	// Apply 000007_unified_documents.sql via the real migration runner.
 	if err := postgres.Migrate(ctx, pool); err != nil {
 		t.Fatalf("postgres.Migrate (applying 000007): %v", err)
 	}
-	// Verify idempotency.
 	if err := postgres.Migrate(ctx, pool); err != nil {
 		t.Fatalf("postgres.Migrate (idempotent rerun): %v", err)
 	}
 
-	// 1. Verify message_files backfill.
 	var filesOK bool
 	var msgFilesCount int
 	if err := pool.QueryRow(ctx, `
@@ -239,7 +228,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 		}
 	}
 
-	// 2. Verify carrier flags.
 	checkCarrier := func(msgID int64, want bool, label string) {
 		t.Helper()
 		var got bool
@@ -256,7 +244,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 	checkCarrier(msgMultilineWithAtt, false, "multiline message with attachment")
 	checkCarrier(msgPlain, false, "plain message without attachment")
 
-	// 3. Verify deck lifecycle states, ready_*, reviewed_at, and choice normalization.
 	repo := postgres.NewContentRepo(pool)
 
 	dkRev, err := repo.GetDeck(ctx, threadID, deckReviewedID, false)
@@ -281,7 +268,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 		t.Fatalf("reviewed deck choices = %+v, want %+v", dkRev.Choices, wantRevChoices)
 	}
 
-	// Verify choice_legacy round-trips via domain.DeckChoice.UnmarshalJSON to the exact new choice slice.
 	var rawChoice, rawLegacy []byte
 	if err := pool.QueryRow(ctx, `SELECT choice, choice_legacy FROM decks WHERE id = $1`, deckReviewedID).Scan(&rawChoice, &rawLegacy); err != nil {
 		t.Fatalf("query choice/choice_legacy: %v", err)
@@ -329,7 +315,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 		t.Fatalf("five-choice deck len=%d, want 5", len(dkFive.Choices))
 	}
 
-	// Verify decks_choice_check rejects invalid choice shapes.
 	if _, err := pool.Exec(ctx, `UPDATE decks SET choice = '[{"key":"only_one","label":"One"}]'::jsonb WHERE id = $1`, deckMixedID); err == nil {
 		t.Fatal("expected decks_choice_check to reject 1-entry choice array")
 	}
@@ -337,7 +322,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 		t.Fatal("expected decks_choice_check to reject legacy French choice keys")
 	}
 
-	// 4. Verify blocks content checksum unchanged and full-text search_vector works.
 	var md5After string
 	if err := pool.QueryRow(ctx, `SELECT md5(string_agg(coalesce(content, ''), '' ORDER BY id)) FROM blocks`).Scan(&md5After); err != nil {
 		t.Fatalf("compute blocks md5 after: %v", err)
@@ -360,7 +344,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 		t.Fatalf("fts caption hits = %d, want 1", ftsCaptionHits)
 	}
 
-	// 5. Verify GetDocument / ListDocuments read from blocks.content instead of stale documents.content.
 	doc, err := repo.GetDocument(ctx, threadID, docID)
 	if err != nil {
 		t.Fatalf("GetDocument: %v", err)
@@ -373,7 +356,6 @@ func TestUnifiedDocumentsMigration000007(t *testing.T) {
 		t.Fatalf("ListDocuments = (%+v, %v), want fresh block content", docs, err)
 	}
 
-	// 6. Verify block_remarks.reply_to and round round-trip through ContentRepo.
 	parentRm, err := repo.CreateBlockRemark(ctx, domain.BlockRemark{
 		BlockID:   &docBlockID,
 		DeckID:    docDeckID,

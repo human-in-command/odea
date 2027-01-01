@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Deck, block and gateway validation rules.
-
 func NormalizeBlockType(raw string) (string, *Refusal) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "", "text", "texte":
@@ -51,19 +49,13 @@ type DeckRoundSummary struct {
 	ReviewedAt *time.Time
 }
 
-// DeckHiddenAsDraft reports whether a deck is a first draft its readers have never
-// received: only such a deck is left out of their lists. A deck back in "draft" for a
-// later round (its author revising it after a review) was delivered before: it stays
-// listed where the reader left it, and its new round shows once marked ready (#130).
+// Only a first draft, which its readers have never received, is left out of their lists.
+// A draft in a later round was delivered before: it stays listed, and its new round shows once marked ready (#130).
 func DeckHiddenAsDraft(state string, round int) bool {
 	return state == "draft" && round <= 1
 }
 
-// GlobalRemarkInRound reports whether a remark on the whole deck, written in round
-// `remarkRound`, shows when reading round `target`: the remarks of that round, and the
-// still open ones of earlier rounds, which concern the whole deck until resolved. Global
-// remarks once recorded in round 1 by mistake come back this way, without a data
-// migration (#134).
+// Global remarks once recorded in round 1 by mistake come back this way, without a data migration (#134).
 func GlobalRemarkInRound(remarkRound int, resolved bool, target int) bool {
 	if remarkRound <= 0 {
 		remarkRound = 1
@@ -77,9 +69,6 @@ func GlobalRemarkInRound(remarkRound int, resolved bool, target int) bool {
 	return remarkRound < target && !resolved
 }
 
-// ReviewOfRound returns the deck's last review date as the review of a round delivered
-// at `readyAt`, or nil when that review is older than the delivery: it closed an earlier
-// round, not this one (#136).
 func ReviewOfRound(readyAt, reviewedAt *time.Time) *time.Time {
 	if reviewedAt == nil {
 		return nil
@@ -90,11 +79,8 @@ func ReviewOfRound(readyAt, reviewedAt *time.Time) *time.Time {
 	return reviewedAt
 }
 
-// ReviewOfCurrentRound returns the review date of the deck's current round. The deck's
-// last review dates it when it follows the delivery (#136); otherwise the review message
-// of the round stands, if it follows the delivery too. A draft above round 1 has no
-// review of its own: the feedback that reopened it closed the previous round, and the
-// messages of that feedback may carry the draft's number (#1915).
+// A draft above round 1 has no review of its own: the feedback that reopened it closed the previous round,
+// and the messages of that feedback may carry the draft's number (#1915).
 func ReviewOfCurrentRound(state string, round int, readyAt, roundReviewedAt, deckReviewedAt *time.Time) *time.Time {
 	if state == "draft" && round > 1 {
 		return nil
@@ -105,10 +91,6 @@ func ReviewOfCurrentRound(state string, round int, readyAt, roundReviewedAt, dec
 	return ReviewOfRound(readyAt, roundReviewedAt)
 }
 
-// DeckRoundForHuman returns the round a human reads when asking for `requested` (0: the
-// current one) in a deck at `round` in `state`. While a later round is still a draft, the
-// human reads the last delivered round (round-1), and a request for the draft round falls
-// back to it; otherwise the request stands (#138).
 func DeckRoundForHuman(state string, round, requested int) int {
 	if state != "draft" || round <= 1 {
 		return requested
@@ -119,9 +101,7 @@ func DeckRoundForHuman(state string, round, requested int) int {
 	return requested
 }
 
-// NormalizeDeckState validates and normalizes the initial deck lifecycle state.
-// Empty defaults to "ready" for backward compatibility; agent-audience decks
-// are always created in the "ready" state.
+// Empty defaults to "ready" for backward compatibility; agent-audience decks are always created in the "ready" state.
 func NormalizeDeckState(raw, audience string) (string, *Refusal) {
 	st := strings.ToLower(strings.TrimSpace(raw))
 	if st == "" {
@@ -141,9 +121,6 @@ func NormalizeDeckState(raw, audience string) (string, *Refusal) {
 	return st, nil
 }
 
-// ValidateDeckChoices enforces the canonical choice format (2..4 distinct entries,
-// valid snake_case keys, 1..40 character labels, no reserved "to_review" key).
-// An empty slice returns nil: no decision is asked.
 func ValidateDeckChoices(raw []DeckChoice) ([]DeckChoice, *Refusal) {
 	if len(raw) == 0 {
 		return nil, nil
@@ -207,8 +184,6 @@ func ValidateDeckChoices(raw []DeckChoice) ([]DeckChoice, *Refusal) {
 	return out, nil
 }
 
-// IsBlockDecided reports whether a block status represents a recorded verdict
-// (anything other than empty, "to_review", or legacy "a_voir").
 func IsBlockDecided(status *string) bool {
 	if status == nil {
 		return false
@@ -236,7 +211,6 @@ func NormalizeGatewayCode(raw string) string {
 	return strings.ToUpper(cleaned)
 }
 
-// ValidateGatewayPermissions validates and normalizes a gateway permission mode.
 // Empty defaults to read_write for backward compatibility.
 func ValidateGatewayPermissions(raw string) (string, *Refusal) {
 	mode := strings.ToLower(strings.TrimSpace(raw))
@@ -264,12 +238,11 @@ const (
 	GatewayProposalActionRevoke = "revoke"
 )
 
-// GatewayProposal is a guest gateway requested by an agent session that waits
-// for an operator decision. It carries no code and opens no access.
+// It carries no code and opens no access.
 type GatewayProposal struct {
 	ID               int64
 	ThreadID         int64
-	Action           string // create, rearm, extend, revoke
+	Action           string
 	TargetGatewayID  *int64
 	Name             string
 	DurationHours    int
@@ -278,7 +251,7 @@ type GatewayProposal struct {
 	RequesterAgentID *int64
 	RequesterSession *int64
 	RequesterHandle  string
-	State            string // pending, approved, rejected
+	State            string
 	Reason           string
 	GatewayID        *int64
 	CreatedAt        time.Time
@@ -294,8 +267,6 @@ func (p GatewayProposal) NormalizedAction() string {
 	}
 }
 
-// ValidateDeckQuestion checks the question of a deck: one line of 1 to
-// apiv3.DeckQuestionMaxLen characters. nil or blank means no question.
 func ValidateDeckQuestion(raw *string) (*string, *Refusal) {
 	if raw == nil {
 		return nil, nil
@@ -323,8 +294,6 @@ func ValidateDeckQuestion(raw *string) (*string, *Refusal) {
 	return &q, nil
 }
 
-// ValidateRecommended checks the recommended choice of a panel: a 1-based index of
-// one of its choices. nil means none.
 func ValidateRecommended(rec *int, choices []DeckChoice) *Refusal {
 	if rec == nil {
 		return nil

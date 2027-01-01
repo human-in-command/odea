@@ -6,8 +6,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// A deck is in "To decide" only while its turn is the human's: a deck the human answered
-// (turn agent or none) leaves it, whatever its nature.
+// A deck is in To decide only while its turn is the human's; a deck the human answered leaves
+// it, whatever its nature.
 func TestToDecideFollowsTheTurnNotTheNature(t *testing.T) {
 	waitingHuman := DeckInboxItem{row: DeckInboxRow{ID: 1, Nature: "decide", Audience: "human"}, toReview: 1, turn: domain.DeckTurnHuman, reader: domain.DeckReader{Inbox: "open", State: domain.DeckReaderToAnswer}}
 	answered := DeckInboxItem{row: DeckInboxRow{ID: 2, Nature: "decide", Audience: "human"}, toReview: 1, reader: domain.DeckReader{Inbox: "open"}, turn: domain.DeckTurnAgent}
@@ -27,7 +27,6 @@ func TestToDecideFollowsTheTurnNotTheNature(t *testing.T) {
 	}
 }
 
-// For me includes the decks waiting for the human, and those come first.
 func TestForMeListsHumanTurnFirst(t *testing.T) {
 	reading := DeckInboxItem{row: DeckInboxRow{ID: 10, Nature: "read", Audience: "human"}, reader: domain.DeckReader{Inbox: "open"}, turn: domain.DeckTurnNone}
 	decision := DeckInboxItem{row: DeckInboxRow{ID: 11, Nature: "decide", Audience: "human"}, turn: domain.DeckTurnHuman, reader: domain.DeckReader{Inbox: "open", State: domain.DeckReaderToAnswer}}

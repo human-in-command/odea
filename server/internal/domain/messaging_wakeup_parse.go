@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Low-level wake-up parsing: clocks, timestamps, weekdays and flexible durations.
-
 func parseClockHHMM(raw string) (int, int, bool) {
 	m := wakeupClockRE.FindStringSubmatch(strings.TrimSpace(raw))
 	if m == nil {
@@ -45,7 +43,6 @@ func parseWakeupAtTimestamp(raw string, loc *time.Location, nowLocal time.Time) 
 			return ts.UTC(), true
 		}
 	}
-	// Support "YYYY-MM-DD <clock>" and "DD/MM[/YYYY] <clock>" (including 9h / 14h30).
 	if parts := strings.Fields(raw); len(parts) == 2 {
 		if ts, ok := parseDatedClock(parts[0], parts[1], loc, nowLocal); ok {
 			return ts, true
@@ -54,8 +51,6 @@ func parseWakeupAtTimestamp(raw string, loc *time.Location, nowLocal time.Time) 
 	return time.Time{}, false
 }
 
-// parseDatedClock combines a date ("YYYY-MM-DD" or "DD/MM[/YYYY]") with a clock
-// time; a slash date without year rolls to next year when already past.
 func parseDatedClock(dateRaw, clockRaw string, loc *time.Location, nowLocal time.Time) (time.Time, bool) {
 	h, mi, ok := parseClockHHMM(clockRaw)
 	if !ok {
@@ -104,7 +99,6 @@ func parseWakeupUntil(raw string, loc *time.Location, nowLocal, nowUTC time.Time
 		endOfDay := time.Date(ts.Year(), ts.Month(), ts.Day(), 23, 59, 59, 0, loc)
 		return endOfDay.UTC(), true
 	}
-	// "DD/MM[/YYYY] <clock>", and the date alone, which runs to the end of that day.
 	switch parts := strings.Fields(raw); {
 	case len(parts) == 2:
 		if ts, ok := parseDatedClock(parts[0], parts[1], loc, nowLocal); ok {
@@ -115,9 +109,6 @@ func parseWakeupUntil(raw string, loc *time.Location, nowLocal, nowUTC time.Time
 			return ts.Add(59 * time.Second), true
 		}
 	}
-	// Bare durations such as "3h" or "1h30" (without ':', '/', or '-') take
-	// precedence over clock times in 'until', while colon times such as "18:00"
-	// resolve to the next matching wall-clock time.
 	if !strings.ContainsAny(raw, ":/-") {
 		if dur, err := parseFlexibleDuration(raw); err == nil && dur > 0 {
 			return nowUTC.Add(dur), true
@@ -144,7 +135,6 @@ func isoWeekday(wd time.Weekday) int {
 }
 
 func parseWakeupWeekdays(raw string) (string, map[int]bool, *Refusal) {
-	// ISO-8601 weekday numbers: 1=Monday .. 7=Sunday.
 	nameToDay := map[string]int{
 		"1": 1, "mon": 1, "monday": 1, "lun": 1, "lundi": 1,
 		"2": 2, "tue": 2, "tuesday": 2, "mar": 2, "mardi": 2,
@@ -221,16 +211,12 @@ var wakeupDurationUnits = []wakeupDurationUnit{
 	{"m", 60, false}, {"h", 3600, true}, {"j", 86400, false}, {"d", 86400, false}, {"w", 7 * 86400, false},
 }
 
-// matchDurationUnit matches the duration unit starting at s[i]; it returns the
-// index after the unit, its seconds, whether it is the hour unit, and whether a
-// unit matched at all.
 func matchDurationUnit(s string, i int) (next int, unitSec int64, isHour, matched bool) {
 	rest := s[i:]
 	for _, u := range wakeupDurationUnits {
 		if !strings.HasPrefix(rest, u.suffix) {
 			continue
 		}
-		// Ensure the next character after the unit is either end-of-string or a digit.
 		nextIdx := i + len(u.suffix)
 		if nextIdx < len(s) && (s[nextIdx] < '0' || s[nextIdx] > '9') {
 			continue
@@ -249,7 +235,6 @@ func parseFlexibleDuration(raw string) (time.Duration, error) {
 	i := 0
 	prevWasHour := false
 	for i < len(s) {
-		// Parse leading digits.
 		numStart := i
 		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 			i++
@@ -261,7 +246,6 @@ func parseFlexibleDuration(raw string) (time.Duration, error) {
 		if err != nil {
 			return 0, fmt.Errorf("invalid duration %q: %w", raw, err)
 		}
-		// Bare trailing 1..2 digit minutes immediately after an hour unit (e.g. "1h30").
 		if i == len(s) {
 			if prevWasHour && (i-numStart) <= 2 {
 				totalSec += n * 60
@@ -269,7 +253,6 @@ func parseFlexibleDuration(raw string) (time.Duration, error) {
 			}
 			return 0, fmt.Errorf("missing unit in duration %q", raw)
 		}
-		// Match unit suffix (longest match first).
 		next, unitSec, isHour, matched := matchDurationUnit(s, i)
 		if !matched {
 			return 0, fmt.Errorf("unknown unit in duration %q", raw)

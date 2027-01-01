@@ -8,10 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Wire shapes for secret entrustment, human secret management, secret claim,
-// and secret/wakeup EventBus notifications. Fields follow the sorted JSON
-// names, the order the former map encoder used.
-
 type entrustHumanSecretResponse = apiv3.EntrustHumanSecretResponse
 
 // entrustSecretResponse is returned when entrusting a secret for agent sessions.

@@ -1,8 +1,5 @@
 package postgres
 
-// ProjectsRepo drifts: drift upserts and resolution, liaison checks and thread
-// participant scope.
-
 import (
 	"context"
 	"encoding/json"
@@ -34,7 +31,7 @@ func scanDrift(row pgx.Row) (domain.RepositoryDrift, error) {
 		_ = json.Unmarshal(detailsRaw, &d.Details)
 	}
 	if d.Details == nil {
-		d.Details = map[string]json.RawMessage{} // free JSON sent by the connector, its keys depend on the drift kind
+		d.Details = map[string]json.RawMessage{}
 	}
 	return d, nil
 }
@@ -142,8 +139,6 @@ func (r *ProjectsRepo) ResolveOpenDriftsForRepo(ctx context.Context, repoID int6
 	}
 	return int(tag.RowsAffected()), nil
 }
-
-// -- Isolation, confidentiality notice & thread sheet visibility -------------
 
 func (r *ProjectsRepo) IsLiaisonSession(ctx context.Context, sessionID int64) (bool, error) {
 	var exists bool

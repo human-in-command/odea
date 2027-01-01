@@ -145,10 +145,7 @@ func extractActionFailureReason(in ActionResultInput, payload toolaccounts.Actio
 	if detail == "" {
 		detail = strings.TrimSpace(failure.Detail)
 	}
-	errText := strings.TrimSpace(in.Error)
-	if errText == "" {
-		errText = strings.TrimSpace(failure.Error)
-	}
+	errText := strings.TrimSpace(failure.Error)
 	if errText == "" {
 		errText = strings.TrimSpace(failure.Reason)
 	}

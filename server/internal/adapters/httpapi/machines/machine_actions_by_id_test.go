@@ -10,7 +10,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// Machine actions and settings name the machine by its id.
 func TestMachineActionsAndSettingsById(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()

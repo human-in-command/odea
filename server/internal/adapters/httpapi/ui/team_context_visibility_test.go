@@ -39,7 +39,6 @@ func teamVisibilityHandler(team *teamVisibilityRepo, idx *projectIndexUIRepo) *H
 	}}
 }
 
-// Without a filter every team stays, whatever the reads do.
 func TestTeamsVisibleUnderKeepsEveryTeamWithoutFilter(t *testing.T) {
 	h := teamVisibilityHandler(&teamVisibilityRepo{threadsErr: errors.New("db unavailable")}, &projectIndexUIRepo{})
 	got, _ := h.teamsVisibleUnder(context.Background(), 7, []int64{1, 2}, domain.SpaceKeyAll)
@@ -48,7 +47,6 @@ func TestTeamsVisibleUnderKeepsEveryTeamWithoutFilter(t *testing.T) {
 	}
 }
 
-// A failed team-thread read hides every team under a filter.
 func TestTeamsVisibleUnderHidesTeamsWhenThreadsFail(t *testing.T) {
 	h := teamVisibilityHandler(&teamVisibilityRepo{threadsErr: errors.New("db unavailable")}, &projectIndexUIRepo{})
 	got, _ := h.teamsVisibleUnder(context.Background(), 7, []int64{1, 2}, "work")
@@ -57,7 +55,6 @@ func TestTeamsVisibleUnderHidesTeamsWhenThreadsFail(t *testing.T) {
 	}
 }
 
-// A failed availability read hides the team under a filter, even with nothing else against it.
 func TestTeamsVisibleUnderHidesTeamWhenAvailabilitiesFail(t *testing.T) {
 	h := teamVisibilityHandler(&teamVisibilityRepo{availsErr: errors.New("db unavailable")}, &projectIndexUIRepo{})
 	got, _ := h.teamsVisibleUnder(context.Background(), 7, []int64{1}, "work")
@@ -66,7 +63,6 @@ func TestTeamsVisibleUnderHidesTeamWhenAvailabilitiesFail(t *testing.T) {
 	}
 }
 
-// An unreadable project index hides a team whose agent works in a project under a filter.
 func TestTeamsVisibleUnderHidesTeamWhenProjectIndexFails(t *testing.T) {
 	team := &teamVisibilityRepo{avails: []uiports.UITeamAvailabilityRef{{TeamID: 1, Repo: "repo-a", MachineID: 3}}}
 	h := teamVisibilityHandler(team, &projectIndexUIRepo{err: errors.New("db unavailable")})

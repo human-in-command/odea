@@ -99,8 +99,6 @@ func setAttachmentThumbnailHeaders(w http.ResponseWriter, etag string) {
 	w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 }
 
-// attachmentThumbnailSize reads the `size` query parameter and returns the target
-// edge length, alongside the variant name that keys the cache.
 func attachmentThumbnailSize(r *http.Request) (maxSide int, sizeParam string, err error) {
 	sizeParam = strings.TrimSpace(strings.ToLower(r.URL.Query().Get("size")))
 	if sizeParam == "" {
@@ -195,8 +193,6 @@ func renderThumbnailWithDecodeSlot(ctx context.Context, att domain.Attachment, m
 
 type thumbnailDecodeAcquire func(context.Context) (func(), error)
 
-// renderWebPThumbnail decodes WebP through the static decoder when it can, and
-// otherwise serves the original bytes when they stay within the thumbnail bounds.
 func renderWebPThumbnail(rc io.Reader, maxSide int) (httpx.CachedThumbnail, error) {
 	raw, err := io.ReadAll(io.LimitReader(rc, httpx.MaxThumbnailSourceBytes))
 	if err != nil {
@@ -220,9 +216,8 @@ func renderWebPThumbnail(rc io.Reader, maxSide int) (httpx.CachedThumbnail, erro
 	return encodeThumbnailByAlpha(img, maxSide)
 }
 
-// webpThumbnailFallback serves a raw WebP only when header dimensions and size
-// stay within the thumbnail bounds: animated or extended streams that the static
-// decoder rejects never reach the browser oversized.
+// Only header dimensions and size within bounds are served raw: animated or extended WebP never
+// reach the browser oversized.
 func webpThumbnailFallback(raw []byte, width, height int, headerOK bool) (httpx.CachedThumbnail, error) {
 	if headerOK && !attachmentThumbnailDimensionsExceeded(width, height) && int64(len(raw)) <= httpx.MaxWebPThumbnailBytes {
 		return httpx.CachedThumbnail{ContentType: "image/webp", Data: raw}, nil
@@ -255,8 +250,8 @@ func renderStaticImageThumbnail(rc io.Reader, maxSide int) (httpx.CachedThumbnai
 	return encodeThumbnailByFormat(img, format, maxSide)
 }
 
-// attachmentThumbnailDimensionsExceeded rejects empty and oversized sources before
-// any decode allocates pixels (the decode ceiling is 16,384 px per side and 24 Mpx).
+// Rejects empty and oversized sources before any decode allocates pixels (16,384 px per side,
+// 24 Mpx).
 func attachmentThumbnailDimensionsExceeded(width, height int) bool {
 	return width <= 0 || height <= 0 ||
 		width > maxThumbnailDimension || height > maxThumbnailDimension ||
@@ -272,7 +267,6 @@ func attachmentImageTooLarge(width, height int) error {
 	)
 }
 
-// encodeThumbnailByAlpha keeps transparency by encoding to PNG.
 func encodeThumbnailByAlpha(img image.Image, maxSide int) (httpx.CachedThumbnail, error) {
 	thumb := httpx.ResizeImageMaxSide(img, maxSide)
 	var buf bytes.Buffer
@@ -289,8 +283,6 @@ func encodeThumbnailByAlpha(img image.Image, maxSide int) (httpx.CachedThumbnail
 	return httpx.CachedThumbnail{ContentType: "image/jpeg", Data: buf.Bytes()}, nil
 }
 
-// encodeThumbnailByFormat keeps PNG and GIF sources lossless and encodes the rest
-// to JPEG.
 func encodeThumbnailByFormat(img image.Image, format string, maxSide int) (httpx.CachedThumbnail, error) {
 	thumb := httpx.ResizeImageMaxSide(img, maxSide)
 	var buf bytes.Buffer

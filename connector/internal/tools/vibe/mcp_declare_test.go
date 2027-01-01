@@ -32,7 +32,7 @@ func TestGlobalMCPAuditReadsEveryUserSource(t *testing.T) {
 	var got []string
 	for _, f := range a.globalMCPFiles(env) {
 		if strings.HasPrefix(f.Path, "/etc/") {
-			continue // the host's own managed file
+			continue
 		}
 		names, err := mcpconf.ReadGlobalServerNames(f)
 		if err != nil {

@@ -11,9 +11,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// WakeHibernatedThread atomically wakes any hibernated handoffs participating
-// in threadID after a human or guest posts a message, answers a question,
-// uploads an attachment, or sends document review feedback.
+// Atomically wakes the hibernated handoffs in a thread after a human or guest posts, answers,
+// uploads or sends review feedback.
 func (h *Handler) WakeHibernatedThread(ctx context.Context, threadID int64) {
 	if h == nil || h.deps.WakeHibernatedHandoffsForThread == nil || threadID <= 0 {
 		return
@@ -47,8 +46,6 @@ func (h *Handler) WakeHibernatedLine(ctx context.Context, threadID, sessionID in
 	}
 }
 
-// PublishThreadMessageWakeup publishes a message_created wakeup event to all
-// thread, owner, team, and participant channels.
 func (h *Handler) PublishThreadMessageWakeup(ctx context.Context, threadID, messageID int64, kind string) {
 	if threadID <= 0 {
 		return
@@ -85,9 +82,6 @@ func (h *Handler) PublishThreadMessageWakeup(ctx context.Context, threadID, mess
 	}
 }
 
-// collectThreadWakeupChannels lists the channels a thread wakeup must reach:
-// the thread itself, then its owner, team and participating machine or
-// human user, without duplicates.
 func (h *Handler) collectThreadWakeupChannels(ctx context.Context, threadID int64) []string {
 	if h.deps.ContentActions == nil {
 		return []string{fmt.Sprintf("thread_%d", threadID)}

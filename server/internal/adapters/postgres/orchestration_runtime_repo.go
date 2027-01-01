@@ -1,8 +1,5 @@
 package postgres
 
-// Orchestration runtime repository: machine inventory and folders, session metrics
-// and activity, auto-successor config, served welcomes and tool connections.
-
 import (
 	"context"
 	"encoding/json"
@@ -38,8 +35,7 @@ func (r *OrchestrationRepo) ListInventoryChoicesByMachine(ctx context.Context, m
 	return out, rows.Err()
 }
 
-// ListInventoryChoicesByMachines is ListInventoryChoicesByMachine for several
-// machines in one query (#1435); each machine keeps the same kind, key order.
+// Each machine keeps the kind and key order of ListInventoryChoicesByMachine (#1435).
 func (r *OrchestrationRepo) ListInventoryChoicesByMachines(ctx context.Context, machineIDs []int64) (map[int64][]domain.InventoryChoice, error) {
 	out := make(map[int64][]domain.InventoryChoice, len(machineIDs))
 	if len(machineIDs) == 0 {
@@ -366,9 +362,7 @@ func (r *OrchestrationRepo) MarkSessionEndPrompted(ctx context.Context, sessionI
 	return tag.RowsAffected() > 0, nil
 }
 
-// keepRaisedOutageSQL assigns the columns of a new report over the stored one, except
-// when the tool says "unknown" about a tool stored as disconnected: nothing is drawn from
-// "unknown" (connector contract), so the outage stays as it was.
+// Nothing is drawn from an 'unknown' report (connector contract): a disconnected tool's outage stays as it was.
 func keepRaisedOutageSQL(columns ...string) string {
 	sets := make([]string, 0, len(columns))
 	for _, c := range columns {
@@ -448,8 +442,6 @@ func (r *OrchestrationRepo) ListToolConnectionsByMachine(ctx context.Context, ma
 	return out, rows.Err()
 }
 
-// ListSessionMeasures reads the stored measures of the given sessions, with the
-// open compaction request and the models their machine declares.
 func (r *OrchestrationRepo) ListSessionMeasures(ctx context.Context, sessionIDs []int64) ([]domain.SessionMeasure, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT s.id, a.agent_type, s.model, s.last_seen_at,

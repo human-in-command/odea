@@ -10,10 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSessionTurnCutMigration000061 upgrades a populated database from pre-000061,
-// re-runs 000061 for idempotency, and checks the facts it adds: a failed turn keeps
-// its kind (closed list), a new failure erases an old wait, a successful turn
-// clears both, and the relay's two writers touch only their own column.
 func TestSessionTurnCutMigration000061(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -78,7 +74,6 @@ func TestSessionTurnCutMigration000061(t *testing.T) {
 	if k, w := read(); k == nil || *k != "quota" || w == nil || !w.Equal(until) {
 		t.Fatalf("after cut and wait: kind=%v wait=%v", k, w)
 	}
-	// The relay ends the cut once the session was woken; the next failure starts anew.
 	if err := worker.ClearSessionTurnCut(ctx, sessionID); err != nil {
 		t.Fatalf("ClearSessionTurnCut: %v", err)
 	}
@@ -91,14 +86,12 @@ func TestSessionTurnCutMigration000061(t *testing.T) {
 	if err := worker.SetSessionTurnWait(ctx, sessionID, until); err != nil {
 		t.Fatal(err)
 	}
-	// A new failure erases the old wait.
 	if err := repo.SetTurnFailureBlockage(ctx, sessionID, "You've hit your limit again", "quota", now); err != nil {
 		t.Fatal(err)
 	}
 	if k, w := read(); k == nil || *k != "quota" || w != nil {
 		t.Fatalf("a new failure must erase the wait: kind=%v wait=%v", k, w)
 	}
-	// A successful turn clears the kind and the wait.
 	if err := worker.SetSessionTurnWait(ctx, sessionID, until); err != nil {
 		t.Fatal(err)
 	}

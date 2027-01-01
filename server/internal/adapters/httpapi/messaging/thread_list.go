@@ -15,8 +15,6 @@ type threadListIDs struct {
 	threads, agents, sessions, teams []int64
 }
 
-// collectThreadListIDs gathers the threads, agents, sessions and teams a page
-// of the thread list refers to, each id once.
 func collectThreadListIDs(items []domain.ThreadDetail) threadListIDs {
 	agentSet := make(map[int64]struct{})
 	sessionSet := make(map[int64]struct{})
@@ -64,9 +62,8 @@ type threadListBuilder struct {
 	nextWakeups   map[int64]threadNextWakeupResponse
 }
 
-// buildThreadListItemsJSON renders a page of the thread list. `contexts` holds the threads'
-// derived work/personal contexts when the caller already loaded them (context filter); nil
-// loads them here. The contexts' unread parts are merged into `unread`.
+// contexts holds the derived contexts when the caller already loaded them (context filter); nil
+// loads them here.
 func (h *Handler) buildThreadListItemsJSON(ctx context.Context, actor domain.Actor, items []domain.ThreadDetail, contexts map[int64]httpx.ThreadContext, unread *messagingapp.UnreadParts) []threadListItemResponse {
 	timer := httpx.StageTimerFromContext(ctx)
 	out := make([]threadListItemResponse, 0, len(items))
@@ -101,8 +98,6 @@ func (h *Handler) buildThreadListItemsJSON(ctx context.Context, actor domain.Act
 	return out
 }
 
-// createdBy is the identity object of the thread's creator, or a bare one
-// built from its handle when the agent is unknown.
 func (b *threadListBuilder) createdBy(th domain.ThreadDetail) *httpx.AgentIdentityResponse {
 	if ident, ok := b.agentsMap[th.CreatedBy]; ok {
 		return httpx.AgentIdentityToJSONForViewer(ident, b.actor.UserID)
@@ -113,9 +108,6 @@ func (b *threadListBuilder) createdBy(th domain.ThreadDetail) *httpx.AgentIdenti
 	return httpx.BareIdentity(th.CreatedByHandle)
 }
 
-// participants renders the participants of a thread sorted by handle, and
-// tells whether the viewer is one of them (meParticipant, with their human
-// agent or session) and whether the calling session is (callerParticipant).
 func (b *threadListBuilder) participants(th domain.ThreadDetail) (parts []threadListParticipantResponse, meParticipant, callerParticipant bool) {
 	sortedParts := make([]domain.ThreadParticipant, len(th.Participants))
 	copy(sortedParts, th.Participants)
@@ -156,7 +148,6 @@ func (b *threadListBuilder) participants(th domain.ThreadDetail) (parts []thread
 	return parts, meParticipant, callerParticipant
 }
 
-// threadListEntryMode says how the viewer enters a thread.
 func threadListEntryMode(th domain.ThreadDetail, callerParticipant bool) string {
 	switch {
 	case callerParticipant:
@@ -169,7 +160,6 @@ func threadListEntryMode(th domain.ThreadDetail, callerParticipant bool) string 
 	return "request"
 }
 
-// item renders one thread of the page.
 func (b *threadListBuilder) item(th domain.ThreadDetail) threadListItemResponse {
 	parts, meParticipant, callerParticipant := b.participants(th)
 
@@ -258,8 +248,7 @@ func (b *threadListBuilder) item(th domain.ThreadDetail) threadListItemResponse 
 	}
 }
 
-// setThreadListItemContext fills the context fields of a list item: the same
-// five keys, with the same non-nil defaults, as threadContextJSON.
+// Same five keys and non-nil defaults as threadContextJSON.
 func setThreadListItemContext(item *threadListItemResponse, c httpx.ThreadContext) {
 	item.Spaces = httpx.NonNilStrings(c.Spaces.Keys)
 	item.AllSpaces = c.Spaces.AllSpaces
@@ -268,7 +257,6 @@ func setThreadListItemContext(item *threadListItemResponse, c httpx.ThreadContex
 	item.MyWakeup = c.MyWakeup
 }
 
-// maskText: a handle written as text, as the viewer may read it.
 func (b *threadListBuilder) maskText(handle string) string {
 	return httpx.MaskFromRows(b.actor.UserID, b.agentsMap)(handle)
 }

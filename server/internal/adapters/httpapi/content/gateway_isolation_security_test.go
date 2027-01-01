@@ -144,7 +144,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 		return rec.Code, parsed, rawBody
 	}
 
-	// Seed two users: adminUser (platform_admin=true) and memberUser (platform_admin=false).
 	var adminUserID, memberUserID, orgID, teamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, created_at)
@@ -174,7 +173,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 	`, orgID, now).Scan(&teamID); err != nil {
 		t.Fatalf("seed team: %v", err)
 	}
-	// Only memberUser belongs to Private Team (adminUser is NOT a member).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO team_members (team_id, user_id, created_at) VALUES ($1, $2, $3)
 	`, teamID, memberUserID, now); err != nil {
@@ -199,7 +197,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Seed machine + token + agent + active session for memberUser.
 	memberMachineTok := "tok-audit-member-machine"
 	var memberMachineID, memberAgentID, memberSessionID int64
 	if err := pool.QueryRow(ctx, `
@@ -232,7 +229,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 	`, memberAgentID, now).Scan(&memberSessionID); err != nil {
 		t.Fatalf("seed member session: %v", err)
 	}
-	// Seed a handoff row to exercise h.trigger_kind in /api/v3/ui/sessions.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, requester_name, owner_user_id, trigger_kind, reason, requested_at, due_at)
 		VALUES ($1, $2, 'handoff_note', 'operator', 'team-owner@odea', 'Team Owner', $3, 'manual', 'check sessions query', $4, $5)
@@ -245,7 +241,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 		"X-Odea-Session": "wrk01",
 	}
 
-	// Create a team thread owned by memberUser's team.
 	var threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, state, scope, access, team_id, created_by, created_at, last_activity_at)
@@ -266,7 +261,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 		t.Fatalf("seed participant: %v", err)
 	}
 
-	// 1. Pre-history document created BEFORE the gateway (include_history=false).
 	code, preDocBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/documents", threadID), map[string]any{
 		"title":    "Pre-History Spec",
 		"content":  "Secret content written before gateway creation.",
@@ -298,10 +292,8 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 	}
 	preFileID := upload("before.png", "")
 
-	// Advance clock so gateway creation timestamp is strictly after pre-history doc.
 	clk.Advance(2 * time.Minute)
 
-	// Create a gateway WITHOUT history (history=false).
 	code, gwBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadID), map[string]any{
 		"name":    "External Guest",
 		"history": false,
@@ -311,7 +303,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 	}
 	gwCode := gwBody["code"].(string)
 
-	// Activate gateway to get guest token.
 	code, actBody, raw := doJSON(http.MethodPost, "/api/v3/gateway/activate", map[string]any{
 		"code": gwCode,
 	}, nil)
@@ -320,10 +311,8 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 	}
 	gwHdr := map[string]string{"X-Odea-Gateway": actBody["token"].(string)}
 
-	// Advance clock for post-gateway messages and documents.
 	clk.Advance(1 * time.Minute)
 
-	// 2. Post a visible message and an archived/hidden message after gateway creation.
 	code, visMsgBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
 		"content": "Visible post-gateway message",
 	}, memberAgentHdr)
@@ -349,10 +338,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 		t.Fatalf("expected 1 archived message row, got %d", tag.RowsAffected())
 	}
 
-	// 3. Create post-gateway documents:
-	//    (a) audience='agents' (must be hidden from guests)
-	//    (b) backing deck in state='draft' (must be hidden from guests)
-	//    (c) audience='human' and state='ready' (must be visible to guests)
 	code, agentsDocBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/documents", threadID), map[string]any{
 		"title":    "Internal Agents Notes",
 		"content":  "Internal coordination only.",
@@ -395,7 +380,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("GET /api/v3/gateway/thread: status=%d body=%s", code, raw)
 		}
 
-		// Verify messages: visible message is present, archived/hidden message is absent.
 		foundVisibleMsg := false
 		for _, item := range viewBody["messages"].([]any) {
 			m := item.(map[string]any)
@@ -411,7 +395,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("expected visible post-gateway message in guest view, got: %v", viewBody["messages"])
 		}
 
-		// Verify documents list: only visibleDocID is present.
 		foundVisibleDoc := false
 		for _, item := range viewBody["documents"].([]any) {
 			d := item.(map[string]any)
@@ -431,7 +414,6 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("expected visible document %d in guest listing, got: %v", visibleDocID, viewBody["documents"])
 		}
 
-		// Verify direct read GET /api/v3/gateway/documents/{id} enforces the same rules.
 		for _, tc := range []struct {
 			name string
 			id   int64
@@ -543,13 +525,11 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 	})
 
 	t.Run("PlatformAdminHasNoCrossTeamSecretOrCrossAccountBrowseBypass", func(t *testing.T) {
-		// PlatformAdmin who is not a member of Private Team must be refused on human secrets.
 		code, _, raw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadID), nil, adminUIHdr)
 		if code != http.StatusForbidden {
 			t.Fatalf("cross-team platform_admin human secrets list: status=%d body=%s, want 403", code, raw)
 		}
 
-		// PlatformAdmin must not browse another user's machine.
 		code, _, raw = doJSON(http.MethodPost, "/api/v3/ui/machines/browse", map[string]any{
 			"machine": "member-host",
 			"tool":    "codex",

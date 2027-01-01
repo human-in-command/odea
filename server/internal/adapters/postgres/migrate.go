@@ -20,16 +20,12 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 	applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`
 
-// Migrate applies all embedded SQL migration files from server/db/migrations/
-// in lexicographical order. Already-applied files tracked in schema_migrations
-// are skipped, making Migrate safe to call repeatedly.
+// Safe to call on every start: applied files are recorded in schema_migrations and skipped.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	return MigrateFromFS(ctx, pool, migrations.FS)
 }
 
-// MigrateFromFS applies all top-level *.sql files from fsys in lexicographical
-// order, recording each version in schema_migrations inside the same
-// transaction.
+// Each file and its schema_migrations record run in one transaction.
 func MigrateFromFS(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS) error {
 	if pool == nil {
 		return fmt.Errorf("postgres: migrate requires non-nil pool")
@@ -89,7 +85,6 @@ func MigrateFromFS(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS) error {
 	return nil
 }
 
-// migrationFiles lists the top-level *.sql files of fsys in lexicographical order.
 func migrationFiles(fsys fs.FS) ([]string, error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
@@ -105,9 +100,7 @@ func migrationFiles(fsys fs.FS) ([]string, error) {
 	return files, nil
 }
 
-// UnknownMigrations names the migrations recorded in the database that this
-// server does not carry: a newer version ran on it. Migrations only add, so the
-// server still works.
+// Migrations only add, so the server still works on a database a newer version migrated.
 func UnknownMigrations(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
 	carried, err := migrationFiles(migrations.FS)
 	if err != nil {
@@ -124,7 +117,6 @@ func UnknownMigrations(ctx context.Context, pool *pgxpool.Pool) ([]string, error
 	return unknownVersions(recorded, carried), nil
 }
 
-// unknownVersions returns, sorted, the recorded versions absent from carried.
 func unknownVersions(recorded, carried []string) []string {
 	var out []string
 	for _, v := range recorded {

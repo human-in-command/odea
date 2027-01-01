@@ -95,7 +95,6 @@ def self_test():
 
 
 def redact_folder(source, target):
-    # A new folder: nothing that was not redacted here can be in it.
     os.makedirs(target)
     for name in sorted(os.listdir(source)):
         if not name.endswith(".log"):

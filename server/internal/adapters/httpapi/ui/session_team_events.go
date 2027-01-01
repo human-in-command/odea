@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// publishSessionTeamUIEvent notifies team channels of any open team threads where the given
-// sessions participate so collaborators see live working/presence updates without leaking
-// machine internals or private threads.
 func (h *Handler) publishSessionTeamUIEvent(ctx context.Context, sessionIDs []int64, live domain.LiveEvent) {
 	if h.deps.EventBus == nil || h.deps.UI == nil || len(sessionIDs) == 0 {
 		return
@@ -39,13 +36,10 @@ const (
 	teamEventAsyncSlots   = 4
 )
 
-// teamEventSlots bounds the notifications running behind responses.
 var teamEventSlots = make(chan struct{}, teamEventAsyncSlots)
 
-// PublishSessionTeamUIEventAsync is publishSessionTeamUIEvent off the response path, for
-// the connector routes that fire it on every report: the notification is best effort and
-// the connector does not wait for it. When every slot is busy it runs inline instead, so an
-// event is delayed rather than dropped.
+// Best effort, off the response path; when every slot is busy it runs inline, so an event is
+// delayed, not dropped.
 func (h *Handler) PublishSessionTeamUIEventAsync(ctx context.Context, sessionIDs []int64, live domain.LiveEvent) {
 	if h.deps.EventBus == nil || h.deps.UI == nil || len(sessionIDs) == 0 {
 		return

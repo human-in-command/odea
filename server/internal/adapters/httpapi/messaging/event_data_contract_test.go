@@ -9,10 +9,9 @@ import (
 	"testing"
 )
 
-// The contract of event_data (#1163): the table of shapes by event name lists
-// every event the domain knows, under the name the response carries; and what the
-// server serves after the masks of the names still reads back into the structure
-// of its event, so the type of the response does not lie.
+// event_data contract (#1163): the shapes table lists every event the domain knows; what the
+// server serves after masking still reads back into its event, so the response type does not
+// lie.
 
 func TestEventDataByNameListsEveryEventUnderItsName(t *testing.T) {
 	t.Parallel()
@@ -39,8 +38,6 @@ func TestEventDataByNameListsEveryEventUnderItsName(t *testing.T) {
 	}
 }
 
-// requireServedKeys fails when the served object lacks a key its event declares
-// required: the keys without omitempty.
 func requireServedKeys(t *testing.T, ev domain.ThreadEvent, served []byte) {
 	t.Helper()
 	var keys map[string]json.RawMessage
@@ -59,9 +56,6 @@ func requireServedKeys(t *testing.T, ev domain.ThreadEvent, served []byte) {
 	}
 }
 
-// TestSharedHandoffLineReadsBackIntoItsEvent serves a handoff line to a reader who
-// does not own the handoff, then names its sessions: the line is still an invited
-// event with its required keys, and nothing of its actor leaves.
 func TestSharedHandoffLineReadsBackIntoItsEvent(t *testing.T) {
 	ev := domain.InvitedEvent{Actor: domain.EventActor{Kind: domain.EventActorAgent, Name: "alice@pc"}, Cause: domain.InviteCauseHandoff,
 		Handoff: &domain.HandoffDetail{HandoffID: 3, Predecessor: "a@m#abcde", Successor: "a@m#fghij", PredecessorSessionID: 7, SuccessorSessionID: 8, Reason: "private", Requester: "boss@m"}}
@@ -93,9 +87,6 @@ func TestSharedHandoffLineReadsBackIntoItsEvent(t *testing.T) {
 	requireServedKeys(t, ev, named)
 }
 
-// TestMaskedEventDataReadsBackIntoItsEvent serves every typed event to a reader who
-// may not read the agents, then decodes the served object again: the names the mask
-// replaced do not break the structure of the event.
 func TestMaskedEventDataReadsBackIntoItsEvent(t *testing.T) {
 	const entrantSess, inviterSess = int64(51), int64(52)
 	inviter := httpx.AgentIdentityRow{AgentID: 8, Handle: "alice@pc", Name: "alice", Machine: "pc", AgentType: "claude-code", PublicName: "Alice · Claude Code", OwnerUserID: 42}

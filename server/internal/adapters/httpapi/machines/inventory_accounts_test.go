@@ -7,8 +7,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The accounts a connector declares under `tool_accounts` reach the machine
-// inventory; a document stored before the English keys still reads.
+// Accounts declared under tool_accounts reach the inventory; a document stored before the
+// English keys still reads.
 func TestBuildInventoryAccountsReadsDeclaredToolAccounts(t *testing.T) {
 	cases := map[string]string{
 		"declared":      `{"tool_accounts": [{"provider": "anthropic", "label": "Max", "state": "detected", "stable_identifier": "id-1"}]}`,

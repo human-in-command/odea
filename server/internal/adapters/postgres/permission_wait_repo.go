@@ -78,15 +78,12 @@ func (r *OrchestrationRepo) PermissionWaitExistsForKey(ctx context.Context, sess
 	return exists, nil
 }
 
-// permissionWaitRecord is the parameters of a waiting card: the wait it stands
-// for, and what the session waits on when it is known.
 type permissionWaitRecord struct {
 	Since       string `json:"since"`
 	Description string `json:"description,omitempty"`
 	Tool        string `json:"tool,omitempty"`
 }
 
-// permissionWaitDetail replaces what a waiting card says it waits on.
 type permissionWaitDetail struct {
 	Description string `json:"description"`
 	Tool        string `json:"tool"`
@@ -322,9 +319,6 @@ func (r *OrchestrationRepo) MarkPermissionRequestDelivered(ctx context.Context, 
 	return tag.RowsAffected() > 0, nil
 }
 
-// SweepPermissionRequests closes the open permission requests whose session
-// has ended (cancelled) or whose deadline has passed (expired) and returns the
-// closed request IDs with their final state.
 func sweepPermissionRequests(ctx context.Context, pool *pgxpool.Pool, crypto contentCrypto, now time.Time) ([]workerports.SweptPermissionRequest, error) {
 	var out []workerports.SweptPermissionRequest
 	err := withinTxIfNeeded(ctx, pool, func(txCtx context.Context) error {

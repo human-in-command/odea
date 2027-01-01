@@ -2,8 +2,7 @@ package codex
 
 import "encoding/json"
 
-// noteTurn: a daemon message that says how a turn of a thread Odea spawned
-// went. A spent plan is said elsewhere (usage.go), unless it fails the first turn.
+// A spent plan is reported in usage.go, unless it fails the first turn.
 func (c *Codex) noteTurn(m Message) {
 	var p struct {
 		ThreadID  string `json:"threadId"`

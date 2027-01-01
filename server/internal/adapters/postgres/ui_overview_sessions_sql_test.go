@@ -15,9 +15,7 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// legacyUIOverviewSessionsSQL is the sessions query of GET /ui/overview before agora#84
-// (correlated EXISTS on messages for every session row), kept to prove the new query
-// returns the same rows.
+// Kept to prove the query that replaced it returns the same rows.
 func legacyUIOverviewSessionsSQL() string {
 	return `
 			SELECT s.id, a.id, m.id, COALESCE(m.owner_user_id, 0), COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
@@ -147,7 +145,6 @@ func TestUIOverviewSessionsSQLMatchesLegacy(t *testing.T) {
 	message(sEndedMsg, myAgent, now.Add(-time.Hour), false)
 	message(sOpenOutOfWindow, myAgent, now.Add(-10*time.Hour), false)
 	message(sOpenDeletedMsg, myAgent, now.Add(-time.Hour), true)
-	// A foreign session is visible when it participates in a thread the user sees.
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`, thread, theirAgent, sForeignShared)
 	exec(`INSERT INTO session_metrics (session_id, context_used, context_max, nature, metric_state, measured_at) VALUES ($1, 1000, 200000, 'fill', 'ok', $2)`, sOpenFresh, now)
 

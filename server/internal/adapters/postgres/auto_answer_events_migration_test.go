@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestAutoAnswerEventsMigration000084 upgrades a database holding a message with
-// an event: it keeps it, both answer events are accepted, an unknown one is
-// still refused, and re-running the migration keeps the data.
 func TestAutoAnswerEventsMigration000084(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

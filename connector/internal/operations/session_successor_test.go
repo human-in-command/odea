@@ -1,10 +1,13 @@
 package operations
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"odea/connector/internal/grammar"
+	"odea/connector/internal/local"
+	"odea/connector/internal/pyjson"
 	"odea/connector/internal/v3fake"
 	"odea/shared/apiv3"
 )
@@ -68,3 +71,42 @@ func TestRequestOpenInvitePrintSessionRedirect(t *testing.T) {
 }
 
 func ptrStr(s string) *string { return &s }
+
+func TestSuccessorSharingACodeIsNotTakenForItsPredecessor(t *testing.T) {
+	listed := []any{pyjson.O("session_id", int64(2), "code", "ab234", "handle", "h@m", "agent_type", "vibe")}
+	service := &Service{API: rawAPI(func(string, string, any, int64) (any, error) {
+		return pyjson.O("sessions", listed), nil
+	})}
+	if _, err := service.Sessions(FreshSessionsS); err != nil {
+		t.Fatal(err)
+	}
+	listed = append(listed, pyjson.O("session_id", int64(3), "code", "ab234", "handle", "h@m", "agent_type", "vibe"))
+
+	got, err := service.pick(nil, map[string]string{"ODEA_SESSION_ID": "3", "ODEA_SESSION_CODE": "ab234"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SessionID != 3 {
+		t.Fatalf("identified session %d, want the successor 3", got.SessionID)
+	}
+}
+
+func TestEndedPredecessorIsNotTakenForItsSuccessor(t *testing.T) {
+	listed := []any{pyjson.O("session_id", int64(3), "code", "ab234", "handle", "h@m", "agent_type", "vibe")}
+	service := &Service{API: rawAPI(func(string, string, any, int64) (any, error) {
+		return pyjson.O("sessions", listed), nil
+	})}
+	stale := map[string]string{"ODEA_SESSION_ID": "2", "ODEA_SESSION_CODE": "ab234"}
+
+	got, err := service.pick(nil, stale, "")
+	if err == nil || !strings.Contains(err.Error(), "session 2 of this shell is no longer open") {
+		t.Fatalf("got %+v, %v, want a refusal naming the ended session", got, err)
+	}
+	var refusal *local.LocalRefusal
+	if !errors.As(err, &refusal) || strings.Contains(refusal.WhatToDo, "-s <code>") {
+		t.Fatalf("remedy of an ended session must not offer the shared code: %v", err)
+	}
+	if got, err = service.pick(nil, stale, "ab234"); err != nil || got.SessionID != 3 {
+		t.Fatalf("-s by code: got %+v, %v, want session 3", got, err)
+	}
+}

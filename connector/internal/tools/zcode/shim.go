@@ -1,9 +1,6 @@
 package zcode
 
-// `odea cale zcode <event>` (formerly `agora-hook-zcode`), ported as is (moved
-// from `cmd/agora/cale.go`). ZCode no longer declares itself (former version:
-// `POST /api/v3/sessions` with the token): its hook shim goes through the service,
-// like Claude Code.
+// Goes through the service, like Claude Code: the hook shim holds no token.
 
 import (
 	"bytes"
@@ -24,9 +21,7 @@ const (
 	depositTimeout = 3 * time.Second
 )
 
-// unavailable: the message when the connector does not answer — the log hint
-// specific to the system ("systemctl --user status odea" was once shown on all
-// three systems).
+// The log hint is system-specific: the systemd command fits Linux only.
 func unavailable(m contract.Machine) string {
 	return "Odea unavailable: connector stopped (for the machine owner: " + m.LogHint() + "). " +
 		"The session continues without Odea."
@@ -91,11 +86,9 @@ func marshalCompact(v any) string {
 
 const CutLine = "[… truncated by Odea: odea welcome --full]"
 
-// sayContext follows `say_context`: the ONLY accepted output, an
-// additionalContext JSON (raw text does not enter ZCode's context). Last guard:
-// the output (final newline included) fits within MaxHookOutput — beyond it, ZCode
-// cuts it and its JSON.parse fails silently. The text loses lines from the end,
-// then takes CutLine: ZCode always receives valid JSON.
+// Only an additionalContext JSON is accepted: raw text does not enter ZCode's context.
+// The output, final newline included, must fit MaxHookOutput: beyond it ZCode cuts it
+// and its JSON.parse fails silently, so the text loses lines from the end first.
 func sayContext(w io.Writer, lines []string) {
 	t := strings.TrimSpace(strings.Join(lines, "\n"))
 	if t != "" {
@@ -134,8 +127,7 @@ func sessionZCode(data zcodeHookInput, env map[string]string, withClaude bool) s
 	return ""
 }
 
-// allowedRepos: ODEA_ZCODE_REPOS (commas); EMPTY by default. This is only the
-// last fallback of repoAllowed.
+// Last fallback of repoAllowed only: EMPTY by default.
 func allowedRepos(env map[string]string) map[string]bool {
 	out := map[string]bool{}
 	for _, r := range strings.Split(env["ODEA_ZCODE_REPOS"], ",") {
@@ -146,11 +138,8 @@ func allowedRepos(env map[string]string) map[string]bool {
 	return out
 }
 
-// repoAllowed: the connector carries the list of ZCode repositories (those of the
-// roots confirmed by the user in the Machines view, and the conversations it
-// spawned): the hook shim asks it. Without an answer (service stopped or old, or no
-// list yet), last fallback: the local list (ODEA_ZCODE_REPOS), with a line on
-// standard error (the hook's log).
+// Asks the connector for its repository list. Without an answer, the local list
+// ODEA_ZCODE_REPOS is the last fallback, with a line on stderr.
 func repoAllowed(repo, cwd string, pid int, env map[string]string, svc contract.ShimService, errs io.Writer) bool {
 	sig := contract.Signal{Tool: "zcode", Repository: repo, Cwd: cwd}
 	if pid > 1 {
@@ -172,20 +161,15 @@ func repoAllowed(repo, cwd string, pid int, env map[string]string, svc contract.
 	return ok
 }
 
-// Signals: contract.ExtraSignals — "zcode_depot" is the only signal ZCode
-// adds to the service (it replaces the "zcode" name hardcoded in
-// `cmd/agora/connecteur.go`, which now iterates generically over all tools).
+// zcode_depot is the only extra signal ZCode adds to the service.
 func (*ZCode) Signals(v contract.RepositoryChecker, _ []contract.Tool) map[string]contract.SignalFunc {
 	return map[string]contract.SignalFunc{
 		contract.SignalZCodeRepository: RepositorySignal(v),
 	}
 }
 
-// RepositorySignal (moved from `cmd/agora/connecteur.go`: specific to ZCode, behind
-// contract.RepositoryChecker rather than a direct import of the connector): the
-// "zcode_repository" signal the hook shim asks the service for — is the conversation's
-// repository allowed? `v`: the connector (its RepositoryAllowed method is enough).
-// Called by Signals, above (contract.ExtraSignals).
+// The zcode_repository signal, behind contract.RepositoryChecker: is the repository
+// allowed? Called by Signals.
 func RepositorySignal(v contract.RepositoryChecker) contract.SignalFunc {
 	return func(req contract.SignalRequest) (contract.SignalReply, error) {
 		allowed, known := v.RepositoryAllowed("zcode", req.Signal.Repository, req.Signal.Cwd)
@@ -224,19 +208,15 @@ func pidZCode(m contract.Machine) int {
 	return 0
 }
 
-// welcomeShim follows `accueil` of the ZCode hook: the filters here, the
-// declaration, welcome sheet and delivery through the service.
 func welcomeShim(data zcodeHookInput, env map[string]string, liveWatch bool, svc contract.ShimService, output, errs io.Writer, m contract.Machine) int {
-	// Each exit without a declaration leaves its line in the machine log, even when
-	// silent for the session.
+	// Every exit without a declaration logs its line in the machine log, even when silent.
 	ignore := func(reason string) int {
 		svc.Log("hook ignored: " + reason)
 		return 0
 	}
 	sess := sessionZCode(data, env, true)
 	if sess == "" {
-		// one line for the session (0 bytes suggested an empty welcome); the deliberately
-		// silent outputs, below, stay so.
+		// Never 0 bytes (an empty welcome would be suggested); deliberate silences stay.
 		sayContext(output, []string{"Odea — the ZCode hook provided no session: " +
 			"session not declared; the session continues without Odea."})
 		return ignore("input missing session_id (and ZCODE_SESSION_ID)")
@@ -263,8 +243,7 @@ func welcomeShim(data zcodeHookInput, env map[string]string, liveWatch bool, svc
 	if source == "" {
 		source = "startup"
 	}
-	// Outside git the repository stays empty: the connector judges the folder's
-	// own approval, like any repository for ZCode's repository list (D5).
+	// Outside git the repository stays empty: the connector judges the folder's approval.
 	repo := machine.EffectiveRepository(cwd, env["ODEA_REPO"], machine.GitRoot)
 	pid := pidZCode(m)
 	if !repoAllowed(repo, cwd, pid, env, svc, errs) {
@@ -302,8 +281,6 @@ func readWatch(sess string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// promptShim follows `reprise_invite`: short path first (files and locks, neither
-// network nor git).
 func promptShim(data zcodeHookInput, env map[string]string, svc contract.ShimService, output, errs io.Writer, m contract.Machine) int {
 	sess := sessionZCode(data, env, false)
 	if sess == "" || strings.HasPrefix(sess, "sess_subagent") || env["ODEA_OFF"] == "1" || svc.Unsubscribed(sess) {
@@ -325,10 +302,6 @@ func promptShim(data zcodeHookInput, env map[string]string, svc contract.ShimSer
 	return 0
 }
 
-// shimStop follows `garde_fin_de_tour`: a session on Odea whose watch is not
-// running has its turn end blocked once; when the watch is healthy (or absent),
-// checks whether work was merged into the repository's main branch to ask the
-// at-most-once repository question.
 func shimStop(data zcodeHookInput, env map[string]string, svc contract.ShimService, output io.Writer) int {
 	if data.StopHookActive || data.StopHookActiveCamel {
 		return 0

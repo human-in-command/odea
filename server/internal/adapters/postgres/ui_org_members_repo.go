@@ -55,7 +55,6 @@ func (r *UIRepo) GetUserLoginByID(ctx context.Context, userID int64) (string, er
 	return login, nil
 }
 
-// AddTeamMemberTx adds a user to a team and audits the addition when newly inserted.
 func (r *UIRepo) AddTeamMemberTx(ctx context.Context, actorUserID, teamID, targetUserID int64, exactLogin string, now time.Time) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		tag, err := r.q(txCtx).Exec(txCtx, `
@@ -79,7 +78,6 @@ func (r *UIRepo) AddTeamMemberTx(ctx context.Context, actorUserID, teamID, targe
 	})
 }
 
-// RemoveTeamMemberTx removes a user from a team, revokes their team availabilities/participations/takes, and audits the removal.
 func (r *UIRepo) RemoveTeamMemberTx(ctx context.Context, p uiports.RemoveTeamMemberTxParams) ([]int64, error) {
 	threadsLeft := make([]int64, 0)
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
@@ -166,7 +164,6 @@ func (r *UIRepo) removeTeamParticipationsAndAnnounceTx(ctx context.Context, now 
 	return ids, nil
 }
 
-// OrgDepartureTx removes a member from an organization, revokes org-scoped availabilities/participations/takes, and audits the departure.
 func (r *UIRepo) OrgDepartureTx(ctx context.Context, p uiports.OrgDepartureTxParams) ([]int64, error) {
 	threadsLeft := make([]int64, 0)
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
@@ -325,7 +322,6 @@ func (r *UIRepo) GetOrgAccountStateTarget(ctx context.Context, orgID int64, norm
 	return out, nil
 }
 
-// SetOrgAccountStateTx updates a user's active/suspended state, revokes UI sessions when suspending, and records an audit entry.
 func (r *UIRepo) SetOrgAccountStateTx(ctx context.Context, p uiports.SetOrgAccountStateTxParams) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
@@ -363,7 +359,6 @@ func (r *UIRepo) SetOrgAccountStateTx(ctx context.Context, p uiports.SetOrgAccou
 	})
 }
 
-// ChangeOrgMemberRoleTx sets an organization member's role.
 func (r *UIRepo) ChangeOrgMemberRoleTx(ctx context.Context, params uiports.ChangeOrgMemberRoleTxParams) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		queries := r.q(txCtx)

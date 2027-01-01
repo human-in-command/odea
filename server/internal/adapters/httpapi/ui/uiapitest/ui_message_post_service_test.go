@@ -56,16 +56,6 @@ type uiPostRecordingSub struct{ ch chan ports.Event }
 func (s *uiPostRecordingSub) Events() <-chan ports.Event { return s.ch }
 func (s *uiPostRecordingSub) Close() error               { return nil }
 
-// TestUIPostMessageThroughMessagingServicePG17 verifies on real PostgreSQL 17
-// that POST /api/v3/ui/message now delegated to MessagingService.PostMessage
-// keeps the interface contract:
-//   - a 'for' address naming an agent with several live sessions, or a finished
-//     session, is still accepted and stored in for_agent / for_session;
-//   - viewing_doc is still stored;
-//   - a platform admin outside the team still gets 404 on a team thread;
-//   - exactly one event per channel is published (message_created only);
-//   - the author participation is added once across several posts;
-//   - a message over 32000 characters is refused.
 func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
@@ -217,8 +207,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 	liveSess2ID := insertSession("liv02", false)
 	finishedSessID := insertSession("fin99", true)
 
-	// Personal thread of the owner, with the worker agent present through two
-	// live sessions and one finished session.
 	var personalThreadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, created_by, created_at, state, last_activity_at, scope, owner_user_id)
@@ -234,7 +222,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("insert thread participants: %v", err)
 	}
 
-	// A document of the thread, to exercise viewing_doc.
 	var docID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO documents (thread_id, title, content, created_by, created_at)
@@ -244,8 +231,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("insert document: %v", err)
 	}
 
-	// A message authored by the worker agent: a UI post without reply_to must
-	// not default to it.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
 		VALUES ($1, $2, 'message', $3, 'Worker note before the human posts.', $4)
@@ -253,7 +238,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("insert worker message: %v", err)
 	}
 
-	// Team thread: the owner is a member, the platform admin is not.
 	var orgID, teamID, teamThreadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO organizations (name, created_at) VALUES ('Post Org', $1) RETURNING id
@@ -278,7 +262,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("insert team thread: %v", err)
 	}
 
-	// 1. 'for' naming an agent with several live sessions is still accepted.
 	before := len(bus.snapshot())
 	resp, body, raw := doJSON(http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id": personalThreadID,
@@ -320,7 +303,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("for_session = %v, want one of the live sessions %d/%d", forSession, liveSess1ID, liveSess2ID)
 	}
 
-	// 2. Exactly one event per channel, message_created only.
 	events := bus.snapshot()[before:]
 	if len(events) == 0 {
 		t.Fatalf("no event published for the UI post")
@@ -344,8 +326,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("no event on the owner user channel, got %v", perChannel)
 	}
 
-	// 3. 'for' naming a finished session is still accepted, and reply_to is
-	// not defaulted even though another author messaged in between.
 	resp2, body2, raw2 := doJSON(http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id": personalThreadID,
 		"content":   "Following up on the finished session.",
@@ -371,7 +351,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("second reply_to = %v, want NULL (the UI never defaults reply_to)", *replyTo2)
 	}
 
-	// 4. viewing_doc is still stored.
 	resp3, body3, raw3 := doJSON(http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id":   personalThreadID,
 		"content":     "Posted while reading the doc.",
@@ -390,7 +369,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("viewing_doc = %v, want %d", viewingDoc, docID)
 	}
 
-	// 5. The author participation is added once across the three posts.
 	var humanAgentID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human'`, owner.ID).Scan(&humanAgentID); err != nil {
 		t.Fatalf("load owner human agent: %v", err)
@@ -403,8 +381,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("author participations = %d, want exactly 1", partCount)
 	}
 
-	// 6. A platform admin outside the team still gets 404 on the team thread,
-	// while the team member can post.
 	resp4, _, raw4 := doJSON(http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id": teamThreadID,
 		"content":   "Admin outside the team must not post here.",
@@ -420,7 +396,6 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("team member post status=%d body=%s", resp5.StatusCode, raw5)
 	}
 
-	// 7. A message over 32000 characters is refused.
 	resp6, body6, raw6 := doJSON(http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id": personalThreadID,
 		"content":   strings.Repeat("x", 32001),

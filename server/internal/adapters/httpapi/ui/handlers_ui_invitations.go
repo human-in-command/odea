@@ -206,7 +206,6 @@ func (h *Handler) handleUIDecidePendingInvite(w http.ResponseWriter, r *http.Req
 	httpx.WriteJSON(w, http.StatusOK, PendingInviteDecidedToJSON(res))
 }
 
-// PendingInviteDecidedToJSON formats a pending invite decision for HTTP responses.
 func PendingInviteDecidedToJSON(res PendingInviteDecideResult) PendingInviteDecidedJSON {
 	return PendingInviteDecidedJSON{
 		OK:          true,

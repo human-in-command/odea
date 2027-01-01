@@ -1,7 +1,6 @@
 package domain
 
-// ConductMeta is the content-free detail stored with a conduct event, one
-// struct per kind of event. Fields are listed in the order of their JSON names.
+// The detail stored with a conduct event is content-free.
 type ConductMeta interface{ conductMeta() }
 
 type ConductBlockMeta struct {

@@ -35,7 +35,6 @@ func TestDeliveryRetryTimerDeduplicatedAndCancelledOnClose(t *testing.T) {
 		t.Fatal("expected single retryTimer to be armed while conversation is busy")
 	}
 
-	// Triggering additional pushes while busy must not replace or multiply the timer.
 	for range 5 {
 		l.restart()
 	}
@@ -67,7 +66,6 @@ func TestDeliveryAcksTwoGenerationSlidingEviction(t *testing.T) {
 	l := &agentDelivery{tool: a, key: c.Key}
 	defer l.Close()
 
-	// Fill first generation (1..512) then spill 100 more into current generation.
 	for i := 1; i <= ackGenerationSize+100; i++ {
 		l.markEntered([]string{fmt.Sprintf("id-%d", i)})
 	}
@@ -87,7 +85,6 @@ func TestDeliveryAcksTwoGenerationSlidingEviction(t *testing.T) {
 			stillHasOld, stillHasBoundary, stillHasNew)
 	}
 
-	// Duplicate Deliver of an ID from prev generation must still be deduplicated.
 	if err := l.Deliver("dup", &contract.DeliveryMessage{ID: "id-1", Thread: "1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +95,6 @@ func TestDeliveryAcksTwoGenerationSlidingEviction(t *testing.T) {
 		t.Fatalf("duplicate ID in prev generation must not be queued, got %d", queued)
 	}
 
-	// Pushing another full generation evicts gen 1 while keeping gen 2 intact.
 	for i := ackGenerationSize + 101; i <= 2*ackGenerationSize+1; i++ {
 		l.markEntered([]string{fmt.Sprintf("id-%d", i)})
 	}
@@ -156,7 +152,6 @@ func TestGeminiDeliverySetOnEntryWakesImmediately(t *testing.T) {
 	a.deliveries.Keep(c.Key, l)
 	defer l.Close()
 
-	// Pre-acked IDs already buffered before SetOnEntry fires immediately once wired.
 	l.resumeAcks()
 	var calls atomic.Int32
 	l.SetOnEntry(func() { calls.Add(1) })
@@ -169,7 +164,6 @@ func TestGeminiDeliverySetOnEntryWakesImmediately(t *testing.T) {
 	if got := calls.Load(); got != 2 {
 		t.Fatalf("expected confirmACPEntry to fire onEntry, got %d", got)
 	}
-	// Duplicate ID must not re-fire onEntry.
 	l.confirmACPEntry([]string{"acp-1"})
 	if got := calls.Load(); got != 2 {
 		t.Fatalf("expected duplicate ID not to fire onEntry, got %d", got)

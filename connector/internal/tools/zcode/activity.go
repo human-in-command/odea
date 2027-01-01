@@ -1,9 +1,7 @@
 package zcode
 
-// The turn state and activity of a ZCode session, read from the local database. A
-// `turn_usage` line is only written at the end of a turn (never `running`): the
-// turn in progress is read from the last message of the session — from the user, or
-// from the assistant not finished yet or waiting for the result of its tools.
+// A `turn_usage` line is only written at the end of a turn: the turn in progress is read from the last message
+// (from the user, or from an assistant not finished or waiting for the result of its tools).
 
 import (
 	"time"
@@ -15,8 +13,7 @@ import (
 // the process may have died in the middle of a turn.
 const turnFrozenAfter = 20 * time.Minute
 
-// Last: what the database says about the end of a session. Instants are in
-// milliseconds, 0 unknown.
+// Instants in milliseconds; 0 means unknown.
 type Last struct {
 	WithMessage       bool
 	Role, Finish      string
@@ -26,8 +23,6 @@ type Last struct {
 	LastTurnEnd       int64
 }
 
-// ActivityOf (pure): the activity of the session and whether it is in a turn.
-// `connu` false: nothing to say (no message, or a frozen turn).
 func ActivityOf(d Last, now time.Time) (a contract.Activity, inTurn, known bool) {
 	if !d.WithMessage {
 		return contract.Activity{}, false, false
@@ -78,8 +73,7 @@ func (z *ZCode) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 }
 func (z *ZCode) ReadActivityCondition(*contract.LocalSession) string { return z.baseCondition() }
 
-// ReadTokens: contract.ReadsTokens — the sum of the session's `model_usage`
-// (subagents have their own sessions: they are not in it).
+// Subagents have their own sessions: they are not in the sum of `model_usage`.
 func (z *ZCode) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	m, _ := z.metric(s)
 	return m.Tokens, nil

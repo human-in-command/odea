@@ -5,7 +5,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ReplyFileToJSON is the wire form of an answered file, nil for none.
 func ReplyFileToJSON(f *domain.ReplyFile) *apiv3.ReplyFile {
 	if f == nil {
 		return nil

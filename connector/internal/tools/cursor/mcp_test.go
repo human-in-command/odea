@@ -182,7 +182,6 @@ func TestCursorLaunchRefusesUnauthorizedGlobalMCPAndHelperFailure(t *testing.T) 
 		return contract.Declared{SessionID: 1, Code: "c1", Welcome: "hi"}, nil
 	})
 
-	// 1. Global MCP auditing is opt-in: absent key (nil) does not refuse.
 	globalPath := filepath.Join(cursorDir, "mcp.json")
 	if err := os.WriteFile(globalPath, []byte(`{"mcpServers":{"notify":{"command":"py"},"leaked":{"command":"sh"}}}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -191,7 +190,7 @@ func TestCursorLaunchRefusesUnauthorizedGlobalMCPAndHelperFailure(t *testing.T) 
 		t.Fatalf("absent allowed_global_mcps must not audit global config, got: %v", err)
 	}
 
-	// Empty non-nil allowlist (`[]`) enables audit and refuses all global servers.
+	// An empty non-nil allowlist (`[]`) enables the audit and refuses every global server.
 	a.WireAllowedGlobalMCPs([]string{})
 	_, err := a.Launch(contract.Launch{Folder: repo, Name: "c-empty", Instruction: "Hello", Binary: bin})
 	var ref *contract.Refusal
@@ -199,7 +198,6 @@ func TestCursorLaunchRefusesUnauthorizedGlobalMCPAndHelperFailure(t *testing.T) 
 		t.Fatalf("empty allowlist must refuse all global servers, got %T: %v", err, err)
 	}
 
-	// Explicit allowlist allows notify and refuses leaked.
 	a.WireAllowedGlobalMCPs([]string{"notify"})
 	_, err = a.Launch(contract.Launch{Folder: repo, Name: "c-test", Instruction: "Hello", Binary: bin})
 	if !errors.As(err, &ref) || !strings.Contains(ref.Reason, "leaked") || !strings.Contains(ref.Reason, globalPath) {
@@ -209,12 +207,10 @@ func TestCursorLaunchRefusesUnauthorizedGlobalMCPAndHelperFailure(t *testing.T) 
 		t.Fatal("session must not be declared on global MCP refusal")
 	}
 
-	// Clean global file to only allowlisted server.
 	if err := os.WriteFile(globalPath, []byte(`{"mcpServers":{"notify":{"command":"py"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	// 2. Failing headersHelper refuses launch before declaration.
 	if err := os.WriteFile(filepath.Join(repo, ".mcp.json"),
 		[]byte(`{"mcpServers":{"tracker":{"type":"http","url":"https://api.example.com/mcp","headersHelper":"fail"}}}`), 0o600); err != nil {
 		t.Fatal(err)

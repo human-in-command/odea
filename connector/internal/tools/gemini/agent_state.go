@@ -12,8 +12,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// -- persisted state ---------------------------------------------------------------------
-
 const endedConversationRetention = 7 * 24 * time.Hour
 
 func parseConversationTime(raw string) time.Time {
@@ -156,8 +154,7 @@ func (a *Agent) load() {
 	}
 }
 
-// persist: the known conversations (directory, repository, role, Odea number
-// and code: nothing secret), for a restart of the connector.
+// Only the known conversations are persisted (directory, repository, role, Odea number and code): nothing secret.
 func (a *Agent) persist() {
 	a.mu.Lock()
 	purgedConvs, _ := a.pruneEndedLocked(a.now())
@@ -179,7 +176,6 @@ func (a *Agent) persist() {
 	}
 }
 
-// retain: a conversation with a known key, kept and persisted.
 func (a *Agent) retain(c *conversation) {
 	a.mu.Lock()
 	a.convs[c.Key] = c

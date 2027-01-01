@@ -6,17 +6,13 @@ import (
 	"odea/server/internal/domain"
 )
 
-// OwnerToolAccountData bundles an owner's tool accounts, quota windows, and
-// active machine installations (with installation accounts and shared
-// subscription models applied) from a consolidated read.
 type OwnerToolAccountData struct {
 	Accounts      []domain.ToolAccount
 	Quotas        []domain.QuotaWindow
 	Installations []domain.Installation
 }
 
-// OwnerModelSelectionData is OwnerToolAccountData plus the other reads of the
-// model selection overview, from one consolidated read (#1435).
+// One consolidated read for the model selection overview, see #1435.
 type OwnerModelSelectionData struct {
 	OwnerToolAccountData
 	AutoSwitchOnUnavailable bool

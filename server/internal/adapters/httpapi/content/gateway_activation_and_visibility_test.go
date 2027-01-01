@@ -154,7 +154,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 
 	ctx := context.Background()
 
-	// Seed users: userA (owner/participant), userB (non-participating teammate), userC (liaison owner).
 	createUserAndSession := func(login, displayName string) (int64, string) {
 		t.Helper()
 		var uid int64
@@ -183,7 +182,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 	hdrB := map[string]string{"Cookie": "__Host-odea_interface=" + uiTokB, "X-Odea-Interface": "1"}
 	hdrC := map[string]string{"Cookie": "__Host-odea_interface=" + uiTokC, "X-Odea-Interface": "1"}
 
-	// Create human agent for userA and an agent + session on an internal machine.
 	humanAgentA, err := contentRepo.EnsureHumanAgent(ctx, userAID, "owner_a", now)
 	if err != nil {
 		t.Fatalf("ensure human agent A: %v", err)
@@ -211,7 +209,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		t.Fatalf("insert session A: %v", err)
 	}
 
-	// Create personal thread for gateway isolation & anti-oracle tests.
 	var gwThreadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, created_by, created_at, state, last_activity_at, scope, owner_user_id)
@@ -227,7 +224,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		t.Fatalf("add agent participant: %v", err)
 	}
 
-	// Post a human message and an agent message (with internal machine + session code).
 	var humanMsgID, agentMsgID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
@@ -244,7 +240,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		t.Fatalf("insert agent message: %v", err)
 	}
 
-	// A message and a document of a session that lost its role in a handoff.
 	var oldSessionID, docID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, ended_at, end_reason)
@@ -267,7 +262,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		t.Fatalf("insert document: %v", err)
 	}
 
-	// Create two gateways in the same thread: AlphaGuest and BetaGuest.
 	createGW := func(threadID int64, name string) (int64, string) {
 		t.Helper()
 		resp, body, raw := doReq(router, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways", threadID), map[string]any{
@@ -285,7 +279,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 	gwAID, gwACode := createGW(gwThreadID, "AlphaGuest")
 	gwBID, gwBCode := createGW(gwThreadID, "BetaGuest")
 
-	// Activate AlphaGuest and BetaGuest from distinct IPs.
 	respActA, actABody, rawActA := doReq(router, http.MethodPost, "/api/v3/gateway/activate", map[string]any{"code": gwACode}, nil, "198.51.100.1:40001")
 	if respActA.StatusCode != http.StatusOK {
 		t.Fatalf("activate AlphaGuest status=%d raw=%s", respActA.StatusCode, string(rawActA))
@@ -300,7 +293,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 	tokB := actBBody["token"].(string)
 	gwHdrB := map[string]string{"X-Odea-Gateway": tokB}
 
-	// Have AlphaGuest post a message so guest author_handle is also tested.
 	respGuestPost, _, rawGuestPost := doReq(router, http.MethodPost, "/api/v3/gateway/messages", map[string]any{
 		"content": "Hello from AlphaGuest",
 	}, gwHdrA, "198.51.100.1:40003")
@@ -308,14 +300,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		t.Fatalf("guest post status=%d raw=%s", respGuestPost.StatusCode, string(rawGuestPost))
 	}
 
-	// Insert system lines covering:
-	// 1. AlphaGuest's own lifecycle event (par: passerelle, passerelle: gwAID) -> visible to A, hidden from B.
-	// 2. BetaGuest's lifecycle event (par: passerelle, passerelle: gwBID) -> hidden from A, visible to B.
-	// 3. BetaGuest's English lifecycle event (by: gateway, gateway_id: gwBID) -> hidden from A.
-	// 4. Legacy name-only lifecycle event for BetaGuest (par: passerelle, qui: BetaGuest) -> hidden from A.
-	// 5. Internal gateway_proposal system line -> hidden from both guests.
-	// 6. Internal lines (rename, handoff) -> hidden from both guests.
-	// 7. An arrival -> a neutral line for both guests.
 	insertSysMsg := func(content, event string, eventData map[string]any) int64 {
 		t.Helper()
 		rawED, _ := json.Marshal(eventData)
@@ -358,7 +342,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		"proposal_id": 999, "action": "create", "name": "SecretGuest", "requester": "builder@secret-workstation#x9182",
 	})
 
-	// --- Subtest 1: System-Line Isolation, Cursor Advancement & Handle Isolation ---
 	t.Run("SystemLineAndHandleIsolation", func(t *testing.T) {
 		for _, path := range []string{"/api/v3/gateway/thread", "/api/v3/gateway/wait?after=0&wait_s=0"} {
 			resp, body, raw := doReq(router, http.MethodGet, path, nil, gwHdrA, "198.51.100.1:40010")
@@ -366,7 +349,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 				t.Fatalf("GET %s status=%d raw=%s", path, resp.StatusCode, string(raw))
 			}
 
-			// Cursor MUST advance to the latest hidden message ID (proposalSysID).
 			lastID := int64(body["last"].(float64))
 			if lastID != proposalSysID {
 				t.Fatalf("GET %s last=%d, want %d (must advance past hidden system lines)", path, lastID, proposalSysID)
@@ -436,8 +418,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("GET %s status=%d raw=%s", docPath, resp.StatusCode, string(raw))
 		}
 
-		// Long-poll wait starting right before hidden lines with wait_s=0:
-		// MUST return empty messages AND advance `last` past all hidden lines.
 		waitPath := fmt.Sprintf("/api/v3/gateway/wait?after=%d&wait_s=0", regularSysID)
 		respWait, waitBody, rawWait := doReq(router, http.MethodGet, waitPath, nil, gwHdrA, "198.51.100.1:40011")
 		if respWait.StatusCode != http.StatusOK {
@@ -451,7 +431,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("GET %s last=%d, want %d (cursor must advance past hidden lines)", waitPath, gotLast, proposalSysID)
 		}
 
-		// A run of hidden lines longer than a page never hides what follows it.
 		var lastHiddenID int64
 		for range 130 {
 			lastHiddenID = insertSysMsg("Wake-up #1", "wake", map[string]any{"number": 1})
@@ -467,7 +446,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("GET %s must reach the departure %d past the hidden lines: %s", longPath, departureID, string(rawLong))
 		}
 
-		// Cross-check: BetaGuest sees BetaGuest's system line and NOT AlphaGuest's.
 		respB, bodyB, rawB := doReq(router, http.MethodGet, "/api/v3/gateway/thread", nil, gwHdrB, "198.51.100.2:40012")
 		if respB.StatusCode != http.StatusOK {
 			t.Fatalf("GET /api/v3/gateway/thread (Beta) status=%d raw=%s", respB.StatusCode, string(rawB))
@@ -484,22 +462,18 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		}
 	})
 
-	// --- Subtest 2: Activation Anti-Oracle (Uniform 401 across all invalid states) ---
 	t.Run("ActivationAntiOracleUniform401", func(t *testing.T) {
-		// Prepare an expired gateway code.
 		expGWID, expCode := createGW(gwThreadID, "ExpiredGuest")
 		if _, err := pool.Exec(ctx, `UPDATE gateways SET expires_at = $1 WHERE id = $2`, now.Add(-1*time.Hour), expGWID); err != nil {
 			t.Fatalf("expire gateway: %v", err)
 		}
 
-		// Prepare a revoked gateway code.
 		revGWID, revCode := createGW(gwThreadID, "RevokedGuest")
 		respRev, _, rawRev := doReq(router, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways/%d/revoke", gwThreadID, revGWID), nil, hdrA, "10.0.0.1:12345")
 		if respRev.StatusCode != http.StatusOK {
 			t.Fatalf("revoke gateway status=%d raw=%s", respRev.StatusCode, string(rawRev))
 		}
 
-		// Prepare a closed thread + gateway code.
 		var closedThreadID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO threads (subject, created_by, created_at, state, last_activity_at, scope, owner_user_id)
@@ -513,7 +487,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("close thread: %v", err)
 		}
 
-		// Prepare an archived thread + gateway code.
 		var archivedThreadID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO threads (subject, created_by, created_at, state, last_activity_at, scope, owner_user_id)
@@ -565,7 +538,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			}
 		}
 
-		// Verify closed-thread gateway code was NOT consumed.
 		var activatedAt *time.Time
 		if err := pool.QueryRow(ctx, `SELECT activated_at FROM gateways WHERE id = $1`, closedGWID).Scan(&activatedAt); err != nil {
 			t.Fatalf("query closed gateway: %v", err)
@@ -575,12 +547,10 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		}
 	})
 
-	// --- Subtest 3: Per-IP Rate Limit on POST /api/v3/gateway/activate ---
 	t.Run("ActivationIPRateLimitEphemeralAndFallback", func(t *testing.T) {
 		const ipA = "198.51.100.55:50001"
 		const ipB = "198.51.100.56:50002"
 
-		// With EphemeralStore configured: first 10 attempts return 401, 11th returns 429.
 		for i := 1; i <= 10; i++ {
 			resp, _, raw := doReq(router, http.MethodPost, "/api/v3/gateway/activate", map[string]any{"code": "agp-invalidguess0000000000"}, nil, ipA)
 			if resp.StatusCode != http.StatusUnauthorized {
@@ -594,13 +564,11 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		if body429["error"] != "too_many_requests" {
 			t.Fatalf("ephemeral 429 error=%v want too_many_requests", body429["error"])
 		}
-		// Distinct IP is not blocked.
 		respOther, _, rawOther := doReq(router, http.MethodPost, "/api/v3/gateway/activate", map[string]any{"code": "agp-invalidguess0000000000"}, nil, ipB)
 		if respOther.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("ephemeral distinct IP: status=%d want 401; body=%s", respOther.StatusCode, string(rawOther))
 		}
 
-		// With Ephemeral == nil (in-process fallback limiter): first 10 return 401, 11th returns 429.
 		fallbackRouter := httpapi.NewRouter(httpapi.Dependencies{
 			Version: "test",
 			Clock:   clk,
@@ -627,7 +595,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		}
 	})
 
-	// --- Subtest 4: team_visibility='participants' in Content/Documents + Rule 12 ---
 	t.Run("TeamVisibilityParticipantsContentEnforcement", func(t *testing.T) {
 		var orgID, teamID int64
 		if err := pool.QueryRow(ctx, `
@@ -661,7 +628,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			}
 		}
 
-		// Create private team thread (team_visibility='participants') and open team thread (team_visibility='team').
 		var privateThreadID, openTeamThreadID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO threads (subject, created_by, created_at, state, last_activity_at, scope, team_id, team_visibility)
@@ -678,12 +644,10 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("insert open team thread: %v", err)
 		}
 
-		// Add userA as human participant in privateThreadID.
 		if err := contentRepo.AddThreadParticipant(ctx, privateThreadID, humanAgentA, nil, "member", now); err != nil {
 			t.Fatalf("add humanAgentA to private thread: %v", err)
 		}
 
-		// Add userC's agent + liaison session with active availability (Rule 12).
 		var machineCID, agentCID, sessionCID, availCID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface, created_at)
@@ -717,7 +681,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("add agentC liaison to private thread: %v", err)
 		}
 
-		// Seed a document, a deck, and an attachment in privateThreadID (and a control doc in openTeamThreadID).
 		privDoc, err := contentRepo.CreateDocument(ctx, domain.Document{
 			ThreadID:  privateThreadID,
 			Title:     "Confidential Plan",
@@ -779,7 +742,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		}
 		attID := int64(attObj["id"].(float64))
 
-		// Seed a document in openTeamThreadID as control.
 		if _, err := contentRepo.CreateDocument(ctx, domain.Document{
 			ThreadID:  openTeamThreadID,
 			Title:     "Team Public Doc",
@@ -790,7 +752,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("seed open team doc: %v", err)
 		}
 
-		// 1. userB (non-participating team member) MUST be denied (403) on ALL reads & mutations of privateThreadID.
 		deniedChecks := []struct {
 			name    string
 			method  string
@@ -817,13 +778,11 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("userB upload attachment on private team thread: status=%d want 404; body=%s", respAttB.StatusCode, string(rawAttB))
 		}
 
-		// 2. Control: userB CAN read openTeamThreadID (team_visibility='team').
 		respOpenB, _, rawOpenB := doReq(router, http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/documents", openTeamThreadID), nil, hdrB, "10.0.0.2:20002")
 		if respOpenB.StatusCode != http.StatusOK {
 			t.Fatalf("userB list docs on open team thread: status=%d want 200; body=%s", respOpenB.StatusCode, string(rawOpenB))
 		}
 
-		// 3. Rule 12: userC (owns admitted participating liaison agent) CAN read privateThreadID documents & attachments.
 		respDocC, _, rawDocC := doReq(router, http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/documents/%d", privateThreadID, docID), nil, hdrC, "10.0.0.3:30001")
 		if respDocC.StatusCode != http.StatusOK {
 			t.Fatalf("userC (Rule 12 liaison owner) get doc: status=%d want 200; body=%s", respDocC.StatusCode, string(rawDocC))
@@ -833,7 +792,6 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 			t.Fatalf("userC (Rule 12 liaison owner) get attachment: status=%d want 200; body=%s", respAttC.StatusCode, string(rawAttC))
 		}
 
-		// 4. Negative Rule 12: once userC's liaison availability is revoked, userC is DENIED (403).
 		if _, err := pool.Exec(ctx, `UPDATE availabilities SET revoked_at = $1, revoked_by = $2 WHERE id = $3`, now, userCID, availCID); err != nil {
 			t.Fatalf("revoke availability C: %v", err)
 		}

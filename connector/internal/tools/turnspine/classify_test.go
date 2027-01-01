@@ -10,11 +10,6 @@ import (
 	"time"
 )
 
-// The verdict on a turn is computed here, once, for every tool — these
-// tests pin the rule: errProcessExited alone is no error (the output
-// decides), a real exit code counts only when the output did not decide,
-// and an output cut before the turn's last event is not a finished turn.
-
 func TestClassifyDone(t *testing.T) {
 	t.Parallel()
 	done, cause := Classify(Facts{Tool: "pi", Settled: true, Outcome: "ok", Requests: 1, Text: "hi"}, nil)
@@ -42,7 +37,6 @@ func TestClassifyRealExitErrorWhenOutputDidNotDecide(t *testing.T) {
 	if !strings.Contains(cause, "dsh:") || !strings.Contains(cause, "exit status 2") {
 		t.Fatalf("cause: %q", cause)
 	}
-	// ...but not when the output decided
 	done, _ = Classify(Facts{Tool: "dsh", Settled: true, Outcome: "ok", Requests: 1}, exit)
 	if !done {
 		t.Fatal("an outcome in the output wins over the exit code")
@@ -51,15 +45,12 @@ func TestClassifyRealExitErrorWhenOutputDidNotDecide(t *testing.T) {
 
 func TestClassifyCutOutputIsNotFinished(t *testing.T) {
 	t.Parallel()
-	// the output stops before the turn's last event: not finished, whatever
-	// the exit code (a re-adopted turn included)
 	for _, exit := range []error{nil, ErrProcessExited, fmt.Errorf("exit status 1")} {
 		done, cause := Classify(Facts{Tool: "pi", Settled: false, Outcome: "ok", Requests: 1}, exit)
 		if done || !strings.Contains(cause, "not finished") {
 			t.Fatalf("exit %v: cut output is not finished: %v %q", exit, done, cause)
 		}
 	}
-	// an error/aborted outcome in the output wins over the cut
 	done, cause := Classify(Facts{Tool: "pi", Settled: false, Outcome: "error", ErrMessage: "429: x", ErrStatus: 429}, ErrProcessExited)
 	if done || !strings.Contains(cause, "429") {
 		t.Fatalf("an error outcome is the verdict: %v %q", done, cause)

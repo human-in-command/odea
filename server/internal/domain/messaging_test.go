@@ -44,12 +44,10 @@ func TestValidateRequestTransition(t *testing.T) {
 		t.Fatalf("in_progress -> done: got (%q, %q, %v)", st, res, err)
 	}
 
-	// Done without result must fail.
 	if _, _, err := ValidateRequestTransition(inProgress, "done", "   ", nil); err == nil || !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("done without result: err = %v, want ErrInvalidInput", err)
 	}
 
-	// Transition from done must return CodeAlreadyDone.
 	if _, _, err := ValidateRequestTransition(done, "in_progress", "", nil); err == nil || err.Code != apiv3.CodeAlreadyDone {
 		t.Fatalf("done -> in_progress: err = %v, want CodeAlreadyDone", err)
 	}
@@ -71,12 +69,10 @@ func TestValidateRequestTransition(t *testing.T) {
 		t.Fatalf("IsOpen() mismatch: pending=%v inProgress=%v done=%v", pending.IsOpen(), inProgress.IsOpen(), done.IsOpen())
 	}
 
-	// Invalid target state.
 	if _, _, err := ValidateRequestTransition(pending, "cancelled", "", nil); err == nil || !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("invalid state: err = %v, want ErrInvalidInput", err)
 	}
 
-	// Non-positive ETA.
 	zero := 0
 	if _, _, err := ValidateRequestTransition(pending, "in_progress", "", &zero); err == nil || !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("zero eta: err = %v, want ErrInvalidInput", err)
@@ -105,30 +101,24 @@ func TestValidateThreadCloseAndReopen(t *testing.T) {
 	closedThread := Thread{ID: 1, State: ThreadStateClosed}
 	archivedThread := Thread{ID: 1, State: ThreadStateArchived}
 
-	// Pending requests without confirm -> 409 PreFlightRequired.
 	if _, err := ValidateThreadClose(ThreadStateFromAPI, openThread, "Done", false, 2); err == nil || err.Code != apiv3.CodePendingRequests {
 		t.Fatalf("pending without confirm: err = %v, want CodePendingRequests", err)
 	}
-	// Pending requests with confirm -> allowed.
 	if got, err := ValidateThreadClose(ThreadStateFromAPI, openThread, "Done", true, 2); err != nil || got != "Done" {
 		t.Fatalf("pending with confirm: got (%q, %v)", got, err)
 	}
-	// Already closed.
 	if _, err := ValidateThreadClose(ThreadStateFromAPI, closedThread, "Done", true, 0); err == nil || err.Code != apiv3.CodeAlreadyClosed {
 		t.Fatalf("already closed: err = %v, want CodeAlreadyClosed", err)
 	}
-	// Archived cannot close or reopen.
 	if _, err := ValidateThreadClose(ThreadStateFromAPI, archivedThread, "Done", true, 0); err == nil || err.Code != apiv3.CodeThreadArchived {
 		t.Fatalf("archived close: err = %v, want CodeThreadArchived", err)
 	}
 	if _, err := ValidateThreadReopen(ThreadStateFromAPI, archivedThread, "Again"); err == nil || err.Code != apiv3.CodeThreadArchived {
 		t.Fatalf("archived reopen: err = %v, want CodeThreadArchived", err)
 	}
-	// Reopen open thread -> CodeAlreadyOpen.
 	if _, err := ValidateThreadReopen(ThreadStateFromAPI, openThread, "Again"); err == nil || err.Code != apiv3.CodeAlreadyOpen {
 		t.Fatalf("reopen open: err = %v, want CodeAlreadyOpen", err)
 	}
-	// Reopen closed thread -> ok.
 	if got, err := ValidateThreadReopen(ThreadStateFromAPI, closedThread, "  Follow-up  "); err != nil || got != "Follow-up" {
 		t.Fatalf("reopen closed: got (%q, %v)", got, err)
 	}
@@ -161,13 +151,10 @@ func TestRefuseLostThreadTransition(t *testing.T) {
 		wantCode   apiv3.RefusalCode
 		wantStatus int
 	}{
-		// A close lost to a concurrent close or archive.
 		{"close on closed", ThreadStateClosed, ThreadStateClosed, apiv3.CodeAlreadyClosed, 409},
 		{"close on archived", ThreadStateArchived, ThreadStateClosed, apiv3.CodeThreadArchived, 409},
-		// A reopen lost to a concurrent reopen or archive.
 		{"reopen on open", ThreadStateOpen, ThreadStateOpen, apiv3.CodeAlreadyOpen, 409},
 		{"reopen on archived", ThreadStateArchived, ThreadStateOpen, apiv3.CodeThreadArchived, 409},
-		// Unknown targets still refuse instead of returning nil.
 		{"unknown target", ThreadStateOpen, "merged", apiv3.CodeThreadClosed, 409},
 	}
 	for _, tc := range cases {
@@ -251,7 +238,6 @@ func TestParseWakeupSchedule(t *testing.T) {
 }
 
 func TestTruncateRunes(t *testing.T) {
-	// Multi-byte UTF-8 characters (em-dash, accented letters, emoji) must never be split.
 	input := "éàü — 🚀🎉"
 	if got := TruncateRunes(input, 6); got != "éàü — " {
 		t.Fatalf("TruncateRunes(6) = %q, want %q", got, "éàü — ")

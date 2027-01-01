@@ -7,18 +7,13 @@ import (
 	"odea/shared/apiv3"
 )
 
-// DeckWarningPanelThreshold is the number of decision panels from which a deck is
-// expected to recommend a choice on each of them.
 const DeckWarningPanelThreshold = 5
 
 const DeckWarningQuestionsThreshold = 4
 
-// DeckWarnings lists what a deck still lacks, to attach to a write response. A
-// warning never refuses a call. The human's screen does not show the deck's question:
-// each decision panel asks its own in its title. A deck with at least
-// DeckWarningPanelThreshold decision panels also recommends a choice on each. Each
-// warning comes once and counts the panels it is about. A panel already decided is asked
-// for nothing: editing it would erase its answer.
+// A warning never refuses a call. The human's screen does not show the deck's question:
+// each decision panel asks its own in its title.
+// A panel already decided is asked for nothing: editing it would erase its answer.
 func DeckWarnings(d Deck) []DeckWarning {
 	warnings := []DeckWarning{}
 	panels, open, untitled, unrecommended, files := 0, 0, 0, 0, 0
@@ -90,8 +85,6 @@ func DeckWarnings(d Deck) []DeckWarning {
 	return warnings
 }
 
-// panelHasTitle reports whether the block that opens a panel names it: the caption of
-// a file, or a heading at the head of its text. What the title says is not judged.
 func panelHasTitle(b Block) bool {
 	if b.Type == "attachment" {
 		return b.Caption != nil && strings.TrimSpace(*b.Caption) != ""

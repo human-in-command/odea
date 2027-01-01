@@ -9,20 +9,16 @@ import (
 )
 
 func (h *Handler) registerRoutes(mux *http.ServeMux) {
-	// Self-documentation is always available for authenticated callers.
 	mux.HandleFunc("GET /api/v3/selfdoc", h.handleSelfDoc)
 	mux.HandleFunc("GET /api/v3/ui/selfdoc", h.handleSelfDoc)
 
-	// Browser interface session lock state (public read-only check).
 	mux.HandleFunc("GET /api/v3/ui/session", h.handleUISession)
 
-	// Sender display preference (inline / large).
 	mux.HandleFunc("GET /api/v3/ui/me/display", h.handleGetDisplay)
 	mux.HandleFunc("PUT /api/v3/ui/me/display", h.handleSetDisplay)
 	mux.HandleFunc("GET /api/v3/me/display", h.handleGetDisplay)
 	mux.HandleFunc("PUT /api/v3/me/display", h.handleSetDisplay)
 
-	// Auxiliary UI boot/polling endpoints.
 	mux.HandleFunc("GET /api/v3/ui/version", h.handleUIVersion)
 	mux.HandleFunc("GET /api/v3/ui/catalog", h.handleUICatalog)
 	mux.HandleFunc("GET /api/v3/ui/settings/auto-handoff", h.handleUIAutoHandoffSettings)
@@ -53,10 +49,8 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/telemetry/reset", h.handleUIResetTelemetry)
 	mux.HandleFunc("POST /api/v3/ui/logout", h.HandleUILogout)
 
-	// Unified UI SSE stream.
 	mux.HandleFunc("GET /api/v3/ui/events", h.HandleUIEvents)
 
-	// Presets, document actions, and forge aliases.
 	mux.HandleFunc("GET /api/v3/admin/presets", h.handleAdminListPresets)
 	mux.HandleFunc("POST /api/v3/admin/presets", h.handleAdminCreatePreset)
 	mux.HandleFunc("PATCH /api/v3/admin/presets/{preset_id}", h.handleAdminPatchPreset)

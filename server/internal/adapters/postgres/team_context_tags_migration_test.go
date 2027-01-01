@@ -75,7 +75,6 @@ func TestTeamContextTagsMigration000025(t *testing.T) {
 		t.Fatal("CHECK constraint must reject partially invalid tag array")
 	}
 
-	// Set a non-empty value before re-running to verify idempotency preserves existing data.
 	if _, err := pool.Exec(ctx, `UPDATE teams SET context_tags = ARRAY['work'] WHERE id = $1`, teamID); err != nil {
 		t.Fatalf("set work tag before re-run: %v", err)
 	}

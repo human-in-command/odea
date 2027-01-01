@@ -11,8 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestMessagingSharedWireBytesFrozen freezes the exact JSON wire bytes for the
-// shared messaging and task-delivery DTOs moved to shared/apiv3.
 func TestMessagingSharedWireBytesFrozen(t *testing.T) {
 	t.Parallel()
 
@@ -403,9 +401,6 @@ func TestMessagingSharedWireBytesFrozen(t *testing.T) {
 	}
 }
 
-// TestThreadDetailAndMessagesPageSharedParity verifies that every shared field
-// of apiv3.ThreadDetail / apiv3.ThreadDetailParticipant / apiv3.MessagesPageResponse /
-// apiv3.MessagePageItem matches the server DTOs and round-trips cleanly.
 func TestThreadDetailAndMessagesPageSharedParity(t *testing.T) {
 	t.Parallel()
 

@@ -1,5 +1,3 @@
-// Reading the registry and the transcript of a session: context, model, turn
-// state, and whether a hook is set.
 package claude
 
 import (
@@ -17,13 +15,12 @@ import (
 )
 
 type reading struct {
-	transcript string
-	de         string
-	seen       [2]int64
-	hasSeen    bool
-	usage      *usage
-	account    *tokenCount
-	// the requested permission, read for this (size, date) of the transcript.
+	transcript                string
+	de                        string
+	seen                      [2]int64
+	hasSeen                   bool
+	usage                     *usage
+	account                   *tokenCount
 	seenPerm                  [2]int64
 	permTool, permDescription string
 }
@@ -31,7 +28,7 @@ type reading struct {
 type usage struct {
 	model string
 	total int64
-	at    string // when the value was taken (ISO)
+	at    string
 }
 
 type transcriptLine struct {
@@ -54,8 +51,6 @@ type transcriptUsage struct {
 	CacheCreationInputTokens json.RawMessage `json:"cache_creation_input_tokens"`
 }
 
-// TranscriptUsage follows `usage_du_transcript`: (model, context, date) of
-// the LAST assistant message of a transcript tail; ok false otherwise.
 func TranscriptUsage(text string) (string, int64, string, bool) {
 	lines := strings.Split(text, "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
@@ -102,18 +97,14 @@ func TranscriptUsage(text string) (string, int64, string, bool) {
 		if !good {
 			continue
 		}
-		// the value is that of THIS message — its timestamp is its own (after a
-		// compaction, it is what dates the figure).
+		// The value is that of this message, and its timestamp is its own: after a compaction, it dates the figure.
 		return model, total, string(d.Timestamp), true
 	}
 	return "", 0, "", false
 }
 
-// RegistryInTurn follows `en_tour_du_registre`: busy → true; idle, waiting
-// (the session waits for someone) and shell → false, otherwise unknown. Claude
-// Code also writes `shell` and `waiting`. `shell` is not a turn — the turn is
-// over, a job runs in the background (a foreground command leaves `busy`,
-// checked).
+// `shell` is not a turn: the turn is over and a job runs in the background.
+// A foreground command leaves `busy`.
 func RegistryInTurn(e *RegistryEntry) (bool, bool) {
 	if e == nil {
 		return false, false
@@ -127,15 +118,10 @@ func RegistryInTurn(e *RegistryEntry) (bool, bool) {
 	return false, false
 }
 
-// waitingRe: a `waitingFor` that is repeated as is ("dialog open", "input
-// needed", "sandbox request"); anything else — a tool name, a command — does not
-// leave the machine.
+// Only these `waitingFor` labels are repeated as they are: anything else (a tool name, a command) stays on the machine.
 var waitingRe = regexp.MustCompile(`^[a-z][a-z ]{0,38}[a-z]$`)
 
-// RegistryActivity: the activity of a registry entry. busy → working
-// ("tour"), shell → inactive ("job de fond": turn over, a job runs in the
-// background), waiting → waiting (its `waitingFor` if it is a plain label), idle
-// → inactive; otherwise unknown. Since: `statusUpdatedAt`, in milliseconds.
+// `statusUpdatedAt` is in milliseconds.
 func RegistryActivity(e *RegistryEntry) (contract.Activity, bool) {
 	if e == nil {
 		return contract.Activity{}, false
@@ -223,7 +209,7 @@ type projectTrust struct {
 	HasTrustDialogAccepted strictBool `json:"hasTrustDialogAccepted"`
 }
 
-// Projects follows `projets`: `~/.claude.json` `projects` key, only READ.
+// Reads the `projects` key of ~/.claude.json; never writes it.
 func Projects(path string) map[string]projectTrust {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -245,12 +231,9 @@ func Projects(path string) map[string]projectTrust {
 	return out
 }
 
-// IsApproved: the directory ITSELF has `hasTrustDialogAccepted: true` in
-// `projects`. Claude Code's trust does not propagate to subdirectories
-// (`claude --bg` refused with "Workspace not trusted" in a repository of
-// ~/projects while ~/projects is approved) — no more inheritance from an
-// ancestor. The path is compared as is, cleaned (trailing separator), and with
-// forward slashes (Claude Code's keys on Windows: "C:/Users/…").
+// Claude Code's trust does not propagate to subdirectories: `claude --bg` refused "Workspace not trusted" under an approved parent.
+// So only the directory itself counts (`hasTrustDialogAccepted: true`), with no inheritance from an ancestor.
+// Claude Code keys on Windows use forward slashes ("C:/Users/...").
 func IsApproved(path string, projects map[string]projectTrust) bool {
 	if path == "" || len(projects) == 0 {
 		return false
@@ -306,8 +289,6 @@ func (c *Claude) transcript(s *contract.LocalSession) string {
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
-// ISODate: an instant in ISO 8601 UTC, the form Odea reads back (the fallback
-// for a transcript without a timestamp: its modification date).
 func ISODate(t time.Time) string {
 	return t.UTC().Format("2006-01-02T15:04:05.000000Z")
 }
@@ -415,7 +396,6 @@ func (c *Claude) ReadActivity(s *contract.LocalSession) (contract.Activity, bool
 	}
 	a, known := RegistryActivity(e)
 	if known && a.State == contract.ActivityWaiting && (a.Detail == "permission prompt" || a.Detail == "sandbox request") {
-		// what the session is asking for, read from the transcript.
 		a.PermissionTool, a.PermissionDescription = c.requestedPermission(s)
 	}
 	return a, known, nil

@@ -8,9 +8,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// The test doubles: a machine (ancestry, live processes), the machine service as
-// seen from a hook shim, and a cursor-agent turn.
-
 type fakeMachine struct {
 	contract.Machine
 	name     string
@@ -43,9 +40,6 @@ func (m *fakeMachine) ProcessStart(pid int) (string, error) {
 }
 func (m *fakeMachine) LogHint() string { return "journal du poste" }
 
-// alienCursor: the tree measured on a Windows machine (spec §2-3) — the hook is
-// started by powershell, child of Cursor's Node service, child of the main
-// Cursor.exe.
 func alienCursor() *fakeMachine {
 	return &fakeMachine{name: "windows",
 		argv: map[int][]string{
@@ -59,7 +53,6 @@ func alienCursor() *fakeMachine {
 	}
 }
 
-// fakeTurn: a finished cursor-agent turn (replaceable by tests).
 type fakeTurn struct {
 	output string
 	errs   string

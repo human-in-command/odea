@@ -19,13 +19,7 @@ var (
 	_ workerports.DeckFilingRepository        = (*WorkerRepo)(nil)
 )
 
-// Session housekeeping repository: threadless sessions, silent launches,
-// pending filings, thread freshness and stuck-session checks.
-
-// --- 5. End-Without-Thread ---
-// ListThreadlessSessions selects spawned sessions with no open thread, open or
-// asleep: a sleeping session — ended, with a hibernated handoff — follows the
-// same rule as an open one (#1020).
+// A sleeping session (ended, with a hibernated handoff) follows the same rule as an open one (#1020).
 func (r *WorkerRepo) ListThreadlessSessions(ctx context.Context) ([]workerports.ThreadlessSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -189,7 +183,6 @@ func (r *WorkerRepo) ClearWithoutThreadWarnedForActiveThreadSessions(ctx context
 	return nil
 }
 
-// --- 6. Silent Launches ---
 func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerThan time.Time) ([]workerports.SilentLaunch, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -268,8 +261,6 @@ func (r *WorkerRepo) MarkSilentLaunchReported(ctx context.Context, actionID int6
 	return updated, nil
 }
 
-// --- 7. Deck Reading Filings ---
-// DoneSessionChain follows completed handoffs from a session to its successors.
 func (r *WorkerRepo) DoneSessionChain(ctx context.Context, sessionID int64) ([]domain.SessionChainLink, error) {
 	return doneSessionChain(ctx, QuerierFromContext(ctx, r.pool), sessionID)
 }
@@ -337,7 +328,6 @@ func (r *WorkerRepo) MarkFilingsSignalled(ctx context.Context, userID int64, dec
 	return nil
 }
 
-// --- 8. Sweeper: Thread Freshness ---
 func (r *WorkerRepo) ListThreadsDueForColdClose(ctx context.Context, cutoff time.Time) ([]workerports.FreshnessThread, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -491,8 +481,6 @@ func scanFreshnessThreads(rows pgx.Rows) ([]workerports.FreshnessThread, error) 
 	return out, rows.Err()
 }
 
-// ListOpenSessionsForStuckCheck returns all currently open non-human sessions
-// for stuck-session detection.
 func (r *WorkerRepo) ListOpenSessionsForStuckCheck(ctx context.Context) ([]workerports.ActiveSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -542,8 +530,6 @@ func (r *WorkerRepo) ListOpenSessionsForStuckCheck(ctx context.Context) ([]worke
 	return out, nil
 }
 
-// CancelCompactionsOfEndedSessions cancels open manual compaction actions whose
-// target session has ended, returning the cancelled action IDs.
 func (r *WorkerRepo) CancelCompactionsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error) {
 	return cancelCompactionsOfEndedSessionsTx(ctx, r.pool, r.crypto, now)
 }

@@ -167,7 +167,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		return resp, out, raw
 	}
 
-	// Bootstrap Owner (User 1)
 	resp, _, raw := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":         "owner1",
 		"display_name":  "Primary Owner",
@@ -197,7 +196,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("query org id: %v", err)
 	}
 
-	// Create a shared team in the organization
 	var sharedTeamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO teams (organization_id, name, is_default, created_at)
@@ -213,7 +211,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("insert owner team membership: %v", err)
 	}
 
-	// Create invitation and accept as User 2 with distinct login vs display_name
 	invResp, invBody, invRaw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID), map[string]any{
 		"role":    "member",
 		"team_id": sharedTeamID,
@@ -249,9 +246,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 	}
 	partnerHeaders := map[string]string{"Cookie": partnerCookie.String(), "X-Odea-Interface": "1"}
 
-	// Enroll User 1's machine and create two sessions:
-	//   - sharedSessID: participates in the shared team thread
-	//   - privateSessID: participates ONLY in User 1's private thread
 	const machineRawToken = "owner-machine-ux-token-secret"
 	machHash := sha256.Sum256([]byte(machineRawToken))
 	machHeaders := map[string]string{"X-Odea-Token": machineRawToken}
@@ -311,7 +305,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
 		t.Fatalf("consolidate retired columns: %v", err)
 	}
-	// Create shared team thread and private thread
 	sharedThResp, sharedThBody, sharedThRaw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject": "Shared Team Collaboration",
 		"team_id": sharedTeamID,
@@ -329,7 +322,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 	}
 	privateThreadID := int64(privThBody["id"].(float64))
 
-	// Add sharedSessID to sharedThreadID and privateSessID to privateThreadID
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
 		VALUES ($1, $2, $3, 'member', $4), ($5, $6, $7, 'member', $4)
@@ -337,7 +329,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("insert thread participants: %v", err)
 	}
 
-	// --- Test 1: Human display_name on messages & participants (not raw login) ---
 	postResp, postBody, postRaw := doJSON(http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id": sharedThreadID,
 		"content":   "Hello from the collaborator!",
@@ -357,7 +348,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("POST /api/v3/ui/message author.handle = %v, want %q", got, partnerLogin+"@odea")
 	}
 
-	// Verify GET /api/v3/threads/{id}/messages returns display_name too
 	msgsResp, msgsBody, msgsRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", sharedThreadID), nil, partnerHeaders)
 	if msgsResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET messages status=%d body=%s", msgsResp.StatusCode, msgsRaw)
@@ -384,8 +374,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("partner message not found in GET /api/v3/threads/%d/messages: %s", sharedThreadID, msgsRaw)
 	}
 
-	// --- Test 2: Live working activity in shared thread + SSE + strict isolation ---
-	// Open partner SSE stream before connector pushes working activity
 	sseCtx, sseCancel := context.WithTimeout(ctx, 5*time.Second)
 	defer sseCancel()
 	sseReq, err := http.NewRequestWithContext(sseCtx, http.MethodGet, srv.URL+"/api/v3/ui/events", nil)
@@ -417,7 +405,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		}
 	}()
 
-	// Wait for initial connected frame
 	select {
 	case f := <-frames:
 		if f.event != "connected" {
@@ -427,7 +414,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatal("timed out waiting for connected SSE frame")
 	}
 
-	// Push connector activity ONLY for User 1's private session first -> User 2 must receive ZERO SSE frames
 	privActResp, _, privActRaw := doJSON(http.MethodPut, "/api/v3/connector/activity", map[string]any{
 		"sessions": []map[string]any{
 			{
@@ -448,10 +434,8 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 	case leaked := <-frames:
 		t.Fatalf("SECURITY LEAK: partner SSE received frame for private session activity: %+v", leaked)
 	case <-time.After(250 * time.Millisecond):
-		// Expected: no frame leaked.
 	}
 
-	// Push connector activity for the shared-thread session -> User 2 MUST receive session.activity SSE frame
 	shActResp, _, shActRaw := doJSON(http.MethodPut, "/api/v3/connector/activity", map[string]any{
 		"sessions": []map[string]any{
 			{
@@ -478,7 +462,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 	}
 	sseCancel()
 
-	// Check GET /api/v3/activity for User 2: sees sharedSessCode working, does NOT see privateSessCode
 	actResp, actBody, actRaw := doJSON(http.MethodGet, "/api/v3/activity", nil, partnerHeaders)
 	if actResp.StatusCode != http.StatusOK {
 		t.Fatalf("partner GET /api/v3/activity status=%d body=%s", actResp.StatusCode, actRaw)
@@ -507,7 +490,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("partner GET /api/v3/activity missing shared session %s: %s", sharedSessCode, actRaw)
 	}
 
-	// Check GET /api/v3/pulse for User 2: sees sharedSessCode, redacts cwd/pid/session_key, excludes privateSessCode
 	pulseResp, _, pulseRaw := doJSON(http.MethodGet, "/api/v3/pulse", nil, partnerHeaders)
 	if pulseResp.StatusCode != http.StatusOK {
 		t.Fatalf("partner GET /api/v3/pulse status=%d body=%s", pulseResp.StatusCode, pulseRaw)
@@ -519,7 +501,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("SECURITY LEAK: partner GET /api/v3/pulse leaked private session or machine internals: %s", pulseRaw)
 	}
 
-	// Check GET /api/v3/threads/{id} for User 2: participant includes live activity state + human display_name
 	thResp, thBody, thRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", sharedThreadID), nil, partnerHeaders)
 	if thResp.StatusCode != http.StatusOK {
 		t.Fatalf("partner GET thread detail status=%d body=%s", thResp.StatusCode, thRaw)
@@ -572,7 +553,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("partner human participant %s not found in thread participants: %s", partnerLogin+"@odea", thRaw)
 	}
 
-	// Check GET /api/v3/ui/overview for User 2: includes shared thread and shared session, excludes private thread/session
 	ovResp, ovBody, ovRaw := doJSON(http.MethodGet, "/api/v3/ui/overview?window_h=3", nil, partnerHeaders)
 	if ovResp.StatusCode != http.StatusOK {
 		t.Fatalf("partner GET /api/v3/ui/overview status=%d body=%s", ovResp.StatusCode, ovRaw)
@@ -604,8 +584,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("partner GET /api/v3/ui/overview missing shared thread %d: %s", sharedThreadID, ovRaw)
 	}
 
-	// The owner sees the partner (no agent or machine of their own) as a human participant of
-	// the shared thread, with presence, and as a teammate with presence.
 	ownResp, ownBody, ownRaw := doJSON(http.MethodGet, "/api/v3/ui/overview?window_h=3", nil, ownerHeaders)
 	if ownResp.StatusCode != http.StatusOK {
 		t.Fatalf("owner GET /api/v3/ui/overview status=%d body=%s", ownResp.StatusCode, ownRaw)
@@ -664,7 +642,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("partner missing from overview teams members: %s", ownRaw)
 	}
 
-	// --- A handoff of the owner's session: the partner learns who took over, no more ---
 	insertHandoff := func(sessionID, agentID, ownerID int64, reason string) int64 {
 		t.Helper()
 		var id int64
@@ -703,7 +680,6 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("the owner no longer reads why their session handed over: %s", raw)
 	}
 
-	// --- The platform administrator only gets their own handoffs ---
 	var partnerMachineID, partnerAgentID, partnerSessID int64
 	if err := pool.QueryRow(ctx, `UPDATE users SET platform_admin = TRUE WHERE id = $1 RETURNING id`, ownerUserID).Scan(&ownerUserID); err != nil {
 		t.Fatalf("make the owner a platform administrator: %v", err)

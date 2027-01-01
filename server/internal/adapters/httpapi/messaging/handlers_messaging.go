@@ -15,18 +15,10 @@ import (
 	"odea/shared/apiv3"
 )
 
-// threadContextScanPagesMax bounds how many pages of the unfiltered list one filtered request
-// reads; past it, the request hands back a cursor and the client reads on.
 const threadContextScanPagesMax = 25
 
-// listThreadsInContext lists the threads visible under the work/personal context filter
-// `mode` (`domain.ContextVisible` on each thread's derived context), with the same cursor
-// pagination as the unfiltered list: it reads pages of the unfiltered list from the
-// request's cursor until `limit` visible threads are found or the list ends, and returns
-// the cursor of the last thread it consumed. It also returns the derived contexts of the
-// threads it keeps, so they are not loaded twice. `known` holds contexts already derived
-// for the list (first page); a thread missing from it is derived here. Every context read
-// on the way — kept or hidden by the filter — names its unread parts in `unread`.
+// Pages through the unfiltered list until limit visible threads are found; returns the cursor
+// of the last thread consumed and the contexts it derived.
 func (h *Handler) listThreadsInContext(ctx context.Context, actor domain.Actor, in messagingapp.ListThreadsInput, mode string, known map[int64]httpx.ThreadContext, unread *messagingapp.UnreadParts) (messagingapp.ThreadPage, map[int64]httpx.ThreadContext, error) {
 	limit := domain.ClampPageLimit(in.Limit)
 	in.Limit = limit
@@ -48,8 +40,6 @@ func (h *Handler) listThreadsInContext(ctx context.Context, actor domain.Actor, 
 				continue
 			}
 			if len(out.Items) == limit {
-				// A visible thread is left on this page: the next request starts after the
-				// last one kept.
 				out.HasMore = true
 				out.NextCursor = fmt.Sprintf("%d", out.Items[limit-1].ID)
 				return out, contexts, nil
@@ -66,7 +56,6 @@ func (h *Handler) listThreadsInContext(ctx context.Context, actor domain.Actor, 
 		if err != nil {
 			return messagingapp.ThreadPage{}, nil, fmt.Errorf("thread list cursor %q: %w", page.NextCursor, err)
 		}
-		// Where the next request starts if this one stops here (page full or scan bound).
 		out.HasMore = true
 		out.NextCursor = page.NextCursor
 		if len(out.Items) == limit {
@@ -81,9 +70,6 @@ func (h *Handler) listThreadsInContext(ctx context.Context, actor domain.Actor, 
 	return out, contexts, nil
 }
 
-// selectContextPageIDs selects the first `limit` thread IDs matching `mode`
-// within at most `threadContextScanPagesMax` unfiltered pages of `ids`, returning
-// the exact same kept IDs, contexts, HasMore, and NextCursor as listThreadsInContext.
 func selectContextPageIDs(ids []int64, known map[int64]httpx.ThreadContext, mode string, limit int) (keptIDs []int64, contexts map[int64]httpx.ThreadContext, hasMore bool, nextCursor string) {
 	keptIDs = make([]int64, 0, limit)
 	contexts = make(map[int64]httpx.ThreadContext, limit)
@@ -118,8 +104,6 @@ func selectContextPageIDs(ids []int64, known map[int64]httpx.ThreadContext, mode
 	return keptIDs, contexts, hasMore, nextCursor
 }
 
-// unknownThreadContexts derives the context of the threads of a page that
-// known does not hold.
 func (h *Handler) unknownThreadContexts(ctx context.Context, userID int64, threads []domain.ThreadDetail, known map[int64]httpx.ThreadContext) map[int64]httpx.ThreadContext {
 	ids := make([]int64, 0, len(threads))
 	for _, th := range threads {
@@ -208,9 +192,8 @@ func (h *Handler) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	includeHidden := q.Get("hidden") == "true" || q.Get("hidden") == "1"
 
-	// Sessions without an explicit cursor (e.g. `odea read --new`, which sends only ?limit=N,
-	// or explicit ?new=1 / ?only_new=1) resume after their last received message in this thread.
-	// Passing ?after=0 explicitly forces reading from the beginning.
+	// Without an explicit cursor (odea read --new sends only ?limit=N), a session resumes after
+	// its last received message; ?after=0 reads from the start.
 	isNewRequested := q.Get("new") == "1" || q.Get("new") == "true" || q.Get("only_new") == "1" || q.Get("only_new") == "true"
 	var resumedFromReceipt int64
 	if actor.Kind == domain.ActorSession && actor.SessionID > 0 && rawAfter == "" && (rawBefore == "" || isNewRequested) {
@@ -323,7 +306,6 @@ type myRequestItemJSON = apiv3.MyRequestItem
 
 type myRequestsPayload = apiv3.MyRequestsResponse
 
-// summarizeMyRequest returns the overall state of a request's statuses and the caller's own status.
 func summarizeMyRequest(list []domain.RequestStatus, viewerUserID, agentID int64, sessionID *int64, agentsMap map[int64]httpx.AgentIdentityRow) (myRequestSummaryJSON, *httpx.RequestStatusJSON) {
 	statuses := httpx.RequestStatusesToJSONForViewer(list, viewerUserID, agentsMap)
 	openCount := 0
@@ -342,7 +324,6 @@ func summarizeMyRequest(list []domain.RequestStatus, viewerUserID, agentID int64
 			anyStarted = true
 		}
 		if rs.AgentID == agentID && (rs.SessionID == nil || (sessionID != nil && *rs.SessionID == *sessionID)) {
-			// Prefer the session-specific row over an agent-wide row if both exist.
 			if mine == nil || (mine.SessionID == nil && rs.SessionID != nil) {
 				cp := rs
 				mine = &cp

@@ -2,10 +2,6 @@
 
 package cursor
 
-// Outside Windows (the Linux server first) — the CLI resolved through its
-// launcher `~/.local/bin/cursor-agent` (link to versions/<v>), and the tree of a
-// turn killed through its process group.
-
 import (
 	"odea/connector/internal/tools/turnspine"
 	"strings"

@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// squashSQL collapses every run of whitespace, so the checks do not depend on
-// how the query is indented.
 func squashSQL(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }

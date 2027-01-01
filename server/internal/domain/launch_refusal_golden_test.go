@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// The bytes of each launch refusal's details, empty values included (#1790).
 func TestGoldenLaunchRefusalDetails(t *testing.T) {
 	reset := time.Date(2026, 1, 1, 14, 0, 0, 0, time.UTC)
 	acc := ToolAccount{ID: 7, Provider: "anthropic", Label: "Anthropic Pro"}

@@ -9,12 +9,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ErrUnavailable is the class of a temporary failure: the same request can
-// succeed later.
 var ErrUnavailable = errors.New("temporarily unavailable")
 
-// Unavailable refuses an action because what it must check could not be read:
-// the same request can succeed once the read does. cause is logged, never sent.
+// The cause is logged, never sent.
 func Unavailable(cause error) *Refusal {
 	return &Refusal{
 		Status:   statusServiceUnavailable,
@@ -26,8 +23,6 @@ func Unavailable(cause error) *Refusal {
 	}
 }
 
-// ReadFailed turns the failure of a read into Unavailable. A refusal or a
-// domain sentinel already says what happened and passes through unchanged.
 func ReadFailed(err error) error {
 	if err == nil {
 		return nil

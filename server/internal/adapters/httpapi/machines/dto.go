@@ -10,7 +10,6 @@ import (
 // EnrollmentJSON is the wire representation of a device-flow enrollment request.
 type EnrollmentJSON = httpx.EnrollmentJSON
 
-// EnrollmentToJSON converts a domain.Enrollment to its wire DTO.
 var EnrollmentToJSON = httpx.EnrollmentToJSON
 
 // MachineRecordJSON is the wire representation of a machine entry in list views.
@@ -31,7 +30,6 @@ type MachineRecordJSON struct {
 	Mine           *bool                      `json:"mine,omitempty"`
 }
 
-// MachineToJSON converts a domain.Machine to its wire DTO.
 func MachineToJSON(m domain.Machine) MachineRecordJSON {
 	return MachineRecordJSON{
 		ID:             m.ID,

@@ -106,7 +106,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		srv.Close()
 	})
 
-	// 1. Setup owner user and enroll machine with claude-code + gemini.
 	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
@@ -128,7 +127,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Verify migration 000019 created user_level_overrides with expected CHECK constraint.
 	var tblName string
 	if err := pool.QueryRow(ctx, `SELECT to_regclass('public.user_level_overrides')::text`).Scan(&tblName); err != nil || tblName != "user_level_overrides" {
 		t.Fatalf("user_level_overrides table missing: tbl=%q err=%v", tblName, err)
@@ -137,7 +135,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		t.Fatal("expected CHECK constraint failure for rank=15")
 	}
 
-	// Enroll machine and report installations + quotas.
 	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "workstation-levels",
 		"account": "owner",
@@ -202,7 +199,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		t.Fatalf("put quotas status=%d body=%s", qResp.StatusCode, string(qBody))
 	}
 
-	// 2. GET /api/v3/ui/model-selection returns canonical slugs + candidates + tiers array.
 	msResp, msBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection", nil, opHeaders)
 	if msResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/model-selection status=%d body=%s", msResp.StatusCode, string(msBody))
@@ -241,7 +237,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		t.Fatalf("baseline standard winner = %q, want claude-haiku-5-5-high", ms.Levels["20"].Model)
 	}
 
-	// 3. PUT /api/v3/ui/model-selection/levels rejects an invalid level rank (422) and non-operator (403).
 	badResp, _ := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
 		"choices": []map[string]any{{"tool": "claude-code", "provider": "anthropic", "rank": 25, "model_id": "claude-haiku-5-5-high"}},
 	}, opHeaders)
@@ -255,7 +250,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		t.Fatalf("machine token PUT levels status = %d, want 403", forbResp.StatusCode)
 	}
 
-	// 4. "No model" at standard for (claude-code, anthropic) -> the standard tier switches to gemini.
 	putResp, putBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
 		"choices": []map[string]any{
 			{"tool": "claude-code", "provider": "anthropic", "rank": 20, "model_id": ""},
@@ -283,8 +277,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		t.Fatalf("no claude-code model may stay eligible at standard: %+v", ms.Levels["20"].Candidates)
 	}
 
-	// 5. Launch a session at --level standard -> must respect the choice (pick gemini)
-	// and record a row in arbitration_audit_log!
 	launchResp, launchBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine": "workstation-levels",
 		"level":   "standard",
@@ -310,7 +302,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		t.Fatalf("unexpected arbitration_audit_log row: kind=%q level=%q tool=%q model=%q reason=%q", auditKind, auditLevel, auditTool, auditModel, auditReason)
 	}
 
-	// 6. Restore the level (model_id: null) -> claude-haiku-5-5-high wins standard again.
 	resetResp, resetBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
 		"choices": []map[string]any{
 			{"tool": "claude-code", "provider": "anthropic", "rank": 20, "model_id": nil},
@@ -325,8 +316,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	if len(ms.Choices) != 0 || ms.Levels["20"].Model != "claude-haiku-5-5-high" {
 		t.Fatalf("after reset: choices=%d model=%q, want 0 and claude-haiku-5-5-high", len(ms.Choices), ms.Levels["20"].Model)
 	}
-	// A legacy rank-0 row on a model whose catalog default covers standard is
-	// deleted by a restore on that level.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO user_level_overrides (owner_user_id, tool, provider, model_id, rank, updated_at)
 		VALUES (1, 'gemini', 'google', 'gemini-4-hydrogen-medium', 0, $1)
@@ -347,8 +336,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		t.Fatalf("legacy rank-0 rows remaining = %d, want 0", legacyRows)
 	}
 
-	// 7. GET /api/v3/ui/model-selection/panel: operators only, the model really picked,
-	// the launches really started and the completed handoffs.
 	if resp, _ := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection/panel", nil, machHeaders); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("machine token GET panel status = %d, want 403", resp.StatusCode)
 	}
@@ -378,9 +365,6 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	`).Scan(&launchActionID); err != nil {
 		t.Fatalf("find launch action: %v", err)
 	}
-	// Attach through the production write path: it records the session id on
-	// the action and the spawn golden source (action id, requested level) on
-	// the session, which the panel now reads.
 	if attached, err := orchRepo.AttachSessionToSpawnAction(ctx, launchActionID, succID); err != nil || !attached {
 		t.Fatalf("attach launched session: attached=%v err=%v", attached, err)
 	}
@@ -465,14 +449,10 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 			t.Errorf("session requested_level = %q, want standard", s.RequestedLevel)
 		}
 	}
-	// Opus is expert at every effort: pan01 (Opus, medium) is expert now.
 	if levels["pan01"] != "expert" || levels["pan02"] != "expert" {
 		t.Fatalf("panel session levels = %v, want pan01 expert and pan02 expert", levels)
 	}
 
-	// 8. POST /api/v3/ui/threads/{id}/launch accepts `level`, picks the requested
-	// tier model (expert -> gemini-4-neon-xhigh, never downgraded to standard),
-	// persists level in spawn action parameters, and refuses level + explicit model.
 	uiPath := fmt.Sprintf("/api/v3/ui/threads/%d/launch", threadID)
 	uiExpertResp, uiExpertBody := testhttp.RtJSON(t, srv, http.MethodPost, uiPath, map[string]any{
 		"machine": "workstation-levels",
@@ -510,6 +490,5 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		t.Fatalf("UI launch with level+model status=%d body=%s, want 422", uiConflictResp.StatusCode, string(uiConflictBody))
 	}
 
-	// Ensure unused import guard.
 	_ = domain.StandardRank
 }

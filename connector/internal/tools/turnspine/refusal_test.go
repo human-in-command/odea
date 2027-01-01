@@ -18,7 +18,6 @@ func refusalCore(t *testing.T) (*Core[*recConv], *[]contract.TurnResult) {
 	return core, &events
 }
 
-// A global MCP refusal is held like any other: the batch is never dropped.
 func TestTurnRefusedKeepsTheBatchOnMCPRefusal(t *testing.T) {
 	core, events := refusalCore(t)
 	refusal := fmt.Errorf("pre-flight: %w", &mcpconf.GlobalRefusal{Reason: "global MCP server \"x\" is not allowed"})
@@ -30,7 +29,6 @@ func TestTurnRefusedKeepsTheBatchOnMCPRefusal(t *testing.T) {
 	}
 }
 
-// Every other pre-flight failure is retried too.
 func TestTurnRefusedStillRetriesOtherFailures(t *testing.T) {
 	for _, err := range []error{
 		errors.New("headersHelper failed for MCP server(s): api (exit code 1)"),

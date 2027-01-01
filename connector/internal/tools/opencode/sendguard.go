@@ -7,11 +7,9 @@ import (
 	"time"
 )
 
-// A send in flight and the closing of the turn meet without a lock: before a POST the
-// connector writes `<turn>.sending.<id>`, THEN looks whether the turn is closed; the
-// helper writes `.closed`, THEN waits for every such file to go. Whichever comes second
-// sees the other: a message is either refused (back to the queue) or waited for — never
-// posted after the helper's final reading.
+// A send and the closing meet without a lock. A POST writes `<turn>.sending.<id>`
+// then checks the closing; the helper writes `.closed` then waits for those files.
+// Whichever comes second sees the other: never posted after the final reading.
 const (
 	sendFileTTL  = 15 * time.Second // a file older than this is a dead connector's
 	sendWaitMax  = 12 * time.Second // longer than a POST (5 s) and its check (5 s)
@@ -28,7 +26,6 @@ func sentPath(errs, id string) string {
 	return strings.TrimSuffix(serverPath, ".server") + ".sent." + id
 }
 
-// anySend (after the closing marker): whether a message was posted, or is being posted, to the turn.
 func anySend(serverPath string) bool {
 	base := strings.TrimSuffix(serverPath, ".server")
 	for _, kind := range []string{".sending.*", ".sent.*"} {
@@ -39,8 +36,6 @@ func anySend(serverPath string) bool {
 	return false
 }
 
-// beginSend: false when the turn is closed (nothing was posted); else the returned
-// function ends the send.
 func beginSend(errs, id string) (func(), bool) {
 	if errs == "" {
 		return func() {}, true
@@ -53,12 +48,11 @@ func beginSend(errs, id string) (func(), bool) {
 		_ = os.Remove(p)
 		return nil, false
 	}
-	// The marker becomes `.sent.<id>`: this turn had a message posted (the helper reads the
-	// session at its end only then).
+	// The marker becomes `.sent.<id>`: the helper reads the session at its end only
+	// when a message was posted to the turn.
 	return func() { _ = os.Rename(p, sentPath(errs, id)) }, true
 }
 
-// sendsInFlight: live `.sending.*` files of the turn whose server file is `serverPath`.
 func sendsInFlight(serverPath string, now time.Time) bool {
 	files, _ := filepath.Glob(strings.TrimSuffix(serverPath, ".server") + ".sending.*")
 	live := false
@@ -76,7 +70,6 @@ func sendsInFlight(serverPath string, now time.Time) bool {
 	return live
 }
 
-// waitSendsLanded: after the closing marker — a short pause, then every send in flight.
 func waitSendsLanded(serverPath string, quiet time.Duration, stop <-chan struct{}) {
 	if serverPath == "" {
 		return
@@ -99,8 +92,7 @@ func waitSendsLanded(serverPath string, quiet time.Duration, stop <-chan struct{
 	}
 }
 
-// removeSendMarkers: the markers of the sends of a turn, once it is over (a connector that
-// died mid-send leaves one).
+// A connector that died mid-send leaves a marker.
 func removeSendMarkers(serverPath string) {
 	for _, kind := range []string{".sending.*", ".sent.*"} {
 		files, _ := filepath.Glob(strings.TrimSuffix(serverPath, ".server") + kind)
@@ -110,8 +102,7 @@ func removeSendMarkers(serverPath string) {
 	}
 }
 
-// firstSent: the smallest message id of the turn's sends ("" when none) — the final
-// reading goes back at least that far.
+// The final reading of the session goes back at least that far.
 func firstSent(serverPath string) string {
 	base := strings.TrimSuffix(serverPath, ".server")
 	first := ""

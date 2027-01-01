@@ -395,6 +395,7 @@ func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[stri
 		link          CallerLink
 		test          func(SessionEntry) bool
 	}
+	declared := stripPy(indices["ODEA_SESSION_ID"])
 	trials := []trial{
 		{"code", explicit, LinkDesignation, func(s SessionEntry) bool { return s.designates(explicit) }},
 	}
@@ -416,7 +417,7 @@ func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[stri
 			return s.designates(indices["ODEA_SESSION_ID"])
 		}},
 		trial{"variable ODEA_SESSION_CODE", indices["ODEA_SESSION_CODE"], LinkDesignation, func(s SessionEntry) bool {
-			return s.designates(indices["ODEA_SESSION_CODE"])
+			return declared == "" && s.designates(indices["ODEA_SESSION_CODE"])
 		}},
 	)
 	for _, e := range trials {
@@ -442,6 +443,12 @@ func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[stri
 				"-s " + e.value + " does not designate any open session of this machine",
 				"give the code or the number of its session (at the head of its welcome sheet)"}
 		}
+	}
+	if declared != "" {
+		return nil, &LocalRefusal{"unknown_session",
+			"session " + declared + " of this shell is no longer open on this machine",
+			"if this session was handed off, nothing to do: its successor carries on; otherwise " +
+				"`odea -s <number> <command>`, with the number of your own session (at the head of its welcome sheet)"}
 	}
 	return nil, &LocalRefusal{"unknown_session",
 		"this shell belongs to no Odea session of this machine (no session " +

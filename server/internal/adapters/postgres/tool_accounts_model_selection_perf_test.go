@@ -14,13 +14,7 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// TestToolAccountsAndModelSelectionQueriesAndParity checks that:
-//   - LoadOwnerToolAccountData returns the exact same accounts, quotas, and installations
-//     (with installation_accounts and shared subscription models) as separate queries;
-//   - ListOpenSessionsForArbitration computes LastOwnMessageAt via a batched GROUP BY
-//     in 1 query without correlated per-session scans;
-//   - ListUIToolAccounts runs in at most 2 SQL queries and matches GetUIModelSelection.Accounts;
-//   - GetUIModelSelection runs in at most 2 SQL queries (#1435).
+// Query ceilings from #1435: at most 2 SQL queries for ListUIToolAccounts and GetUIModelSelection.
 func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -210,8 +204,6 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 		t.Fatalf("upsert instB account: %v", err)
 	}
 
-	// Seed open, ended, and retired-machine sessions plus messages to verify
-	// batched GROUP BY LastOwnMessageAt semantics.
 	agentA, err := sessionRepo.GetOrCreateAgent(ctx, machA.ID, "claude-code", "agent-a", "odea", now)
 	if err != nil {
 		t.Fatalf("create agentA: %v", err)
@@ -275,7 +267,6 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 		t.Fatalf("seed messages: %v", err)
 	}
 
-	// 1. Consolidated LoadOwnerToolAccountData matches the 3 separate queries and runs in 1 query.
 	separateCtx, sepCounter := dbtrace.WithCounter(ctx)
 	sepAccounts, err := orchRepo.ListToolAccountsByOwner(separateCtx, user.ID)
 	if err != nil {
@@ -340,7 +331,6 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 		t.Fatalf("Installations mismatch:\n consolidated: %+v\n separate:     %+v", consol.Installations, sepInstallations)
 	}
 
-	// 2. ListOpenSessionsForArbitration runs in 1 query and computes LastOwnMessageAt accurately.
 	arbCtx, arbCounter := dbtrace.WithCounter(ctx)
 	arbSessions, err := orchRepo.ListOpenSessionsForArbitration(arbCtx, user.ID)
 	if err != nil {
@@ -359,7 +349,6 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 		t.Fatalf("sess2 LastOwnMessageAt = %v, want nil", arbSessions[1].LastOwnMessageAt)
 	}
 
-	// 3. Service-level dbtrace ceilings and response parity.
 	svc := testorchestration.New(nil, orchRepo, machRepo, sessionRepo, nil, nil, ports.NewFakeClock(now))
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: user.ID}
 

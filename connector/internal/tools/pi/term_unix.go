@@ -4,5 +4,5 @@ package pi
 
 import "syscall"
 
-// terminatePid: SIGTERM — Pi's orderly shutdown (it finishes its pending work).
+// Pi finishes its pending work on SIGTERM, then exits.
 func terminatePid(pid int) error { return syscall.Kill(pid, syscall.SIGTERM) }

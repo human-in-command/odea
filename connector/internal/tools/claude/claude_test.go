@@ -22,7 +22,6 @@ func TestTranscriptUsage(t *testing.T) {
 	if _, _, _, ok := TranscriptUsage("coupée\"assistant\" \"usage\"\n{}"); ok {
 		t.Error("rien de lisible")
 	}
-	// the value carries the timestamp of the message that states it.
 	date := `{"type":"assistant","timestamp":"2026-10-03T23:42:53.765Z","message":{"model":"opus","usage":{"input_tokens":3}}}`
 	if m, _, at, ok := TranscriptUsage(date); !ok || m != "opus" || at != "2026-10-03T23:42:53.765Z" {
 		t.Errorf("%q %q %v", m, at, ok)
@@ -36,9 +35,8 @@ func TestVersions(t *testing.T) {
 	}
 }
 
-// By default the session works on the repository itself
-// (`worktree.bgIsolation: none`, measured on CLI 2.1.319: without it, a --bg
-// session cannot write into the main tree); `--isolation worktree` sets nothing.
+// By default the session works on the repository itself: a `--bg` session cannot write into the main
+// tree otherwise (measured on CLI 2.1.319).
 const withoutIsolation = `--settings {"worktree":{"bgIsolation":"none"}}`
 
 func TestLaunchIsolation(t *testing.T) {
@@ -84,9 +82,6 @@ func TestPureLaunch(t *testing.T) {
 	}
 }
 
-// The model requested at spawn goes through --model, before the config arguments
-// and the instruction; WITHOUT a model, the command line is exactly the previous
-// one (negative proof: its absence changes nothing in the behaviour).
 func TestLaunchModel(t *testing.T) {
 	with := contract.Launch{Name: "relais", Instruction: "fais", Permission: "bypassPermissions",
 		Model: "claude-opus-5-5", Args: []string{"--suite"}}
@@ -104,7 +99,6 @@ func TestLaunchModel(t *testing.T) {
 	}
 }
 
-// the requested effort goes through --effort, after the model.
 func TestLaunchEffort(t *testing.T) {
 	d := contract.Launch{Name: "relais", Instruction: "fais", Permission: "bypassPermissions",
 		Model: "claude-opus-5-5", Reasoning: "low"}
@@ -131,10 +125,8 @@ func TestSettingsRead(t *testing.T) {
 	}
 }
 
-// Claude Code's trust does not propagate from a directory to its subdirectories
-// (measured: `claude --bg` refused with "Workspace not trusted" in
-// acme-incubator while ~/projects is approved). Real shape of the
-// ~/.claude.json `projects` section.
+// Claude Code's trust does not propagate to subdirectories (measured: `claude --bg` refused in a
+// repository under an approved ~/projects).
 func TestApprovalWithoutInheritance(t *testing.T) {
 	var pr map[string]projectTrust
 	if err := json.Unmarshal([]byte(`{
@@ -149,7 +141,6 @@ func TestApprovalWithoutInheritance(t *testing.T) {
 	if IsApproved("/home/alice/projects/pro/acme/Acme-Billing", pr) {
 		t.Error("une entrée à false reste à approuver")
 	}
-	// positive proof: the exact entry, with or without a trailing separator
 	if !IsApproved("/home/alice/projects/pro/acme/forge-demo", pr) ||
 		!IsApproved("/home/alice/projects/pro/acme/forge-demo/", pr) || !IsApproved("/home/alice/projects", pr) {
 		t.Error("un dossier approuvé lui-même est prêt")
@@ -157,12 +148,10 @@ func TestApprovalWithoutInheritance(t *testing.T) {
 }
 
 func TestTolerantDecodingWithWrongTypedAndNullFields(t *testing.T) {
-	// TranscriptUsage: wrong-typed timestamp/isSidechain/unrelated fields must not break decoding.
 	usageLine := `{"type":"assistant","timestamp":123,"isSidechain":null,"unrelated":{"nested":[1,2]},"message":{"model":"opus","usage":{"input_tokens":10,"cache_read_input_tokens":null,"unrelated":"x"}}}`
 	if m, n, at, ok := TranscriptUsage(usageLine); !ok || m != "opus" || n != 10 || at != "" {
 		t.Fatalf("TranscriptUsage tolerant decode failed: (%q, %d, %q, %v)", m, n, at, ok)
 	}
-	// RegistryActivity & RegistryStart: wrong-typed unrelated/waitingFor fields must not break decoding.
 	var reg RegistryEntry
 	if err := json.Unmarshal([]byte(`{"pid":42,"sessionId":"s1","status":"waiting","waitingFor":999,"statusUpdatedAt":null,"procStart":12345,"cwd":false}`), &reg); err != nil {
 		t.Fatalf("RegistryEntry unmarshal failed: %v", err)
@@ -173,7 +162,6 @@ func TestTolerantDecodingWithWrongTypedAndNullFields(t *testing.T) {
 	if act, ok := RegistryActivity(&reg); !ok || act.State != contract.ActivityWaiting || act.Detail != "" {
 		t.Fatalf("RegistryActivity = (%+v, %v), want waiting with empty detail", act, ok)
 	}
-	// placedHook and Projects must skip wrong-typed sibling entries.
 	dir := t.TempDir()
 	settingsPath := filepath.Join(dir, "settings.json")
 	if err := os.WriteFile(settingsPath, []byte(`{"hooks":{"OtherEvent":"bad","PermissionRequest":["bad-group",{"hooks":["bad-item",{"command":"/x/odea shim claude permission"}]}]}}`), 0o600); err != nil {

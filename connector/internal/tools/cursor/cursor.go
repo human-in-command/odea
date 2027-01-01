@@ -1,43 +1,3 @@
-// Package cursor carries the connector's two Cursor adapters, according to the
-// field specification measured on a Windows machine: the IDE and its CLI have
-// neither the same authentication, nor the same hooks, nor the same way of
-// living.
-//
-//   - `cursor-ide` (ide.go): the IDE has no process per conversation; a
-//     conversation declares itself through the `sessionStart` hook of
-//     `~/.cursor/hooks.json` (hooks.go, merged, never overwritten), identified by
-//     its `conversation_id`, and is served through its turn hooks: `stop`
-//     (`followup_message`, wake-up at the end of a turn), `beforeSubmitPrompt`
-//     and `postToolUse` (`additional_context`, in the middle of a turn) — the
-//     hook shim (shim.go) collects a mailbox the connector fills (mailbox.go);
-//   - `cursor-agent` (agent.go): the CLI, spawned by the connector
-//     (`-p … --output-format json --workspace <repository> --force --approve-mcps`),
-//     which declares it itself, before its first turn, with the returned
-//     `session_id`, serves it between two tools of its turn (its `postToolUse`
-//     hook, agent_shim.go), otherwise by resuming it (`--resume <session_id>`),
-//     and stops it by killing the process tree of its turn (turn.go).
-//
-// Guard rails (spec §5): identity comes from `conversation_id` or the returned
-// `session_id`, never from an inherited ODEA_SESSION_*; never cursor-agent
-// outside an approved project; `--trust` only comes from the connector's
-// judgement (confirmed root). Each turn carries `--force` and `--approve-mcps`;
-// the configuration may quote them, they are not repeated. `~/.cursor/mcp.json` is
-// never read nor written. Each turn translates the directory's `.mcp.json` into
-// `<directory>/.cursor/mcp.json` if it carries the `agoraMcp` mark, or if it does
-// not exist. A file without this mark is not modified. A headersHelper is
-// executed; its value stays in the turn's environment
-// (`ODEA_MCP_<SERVER>_<HEADER>`), and the file only carries `${env:…}`.
-// `cli-config.json` is never read in this package: it carries the token. One
-// exception, in the `installation` package only: installation merges
-// `Shell(odea)` into `permissions.allow`, and uninstallation removes it —
-// nothing else in this file. Another exception: on Linux and macOS, when a turn
-// starts and when it ends, the permissions of `~/.cursor` (0700) and of
-// `cli-config.json` (0600) are tightened if they exceed them — chmod only, the
-// content is not opened. This package only touches, in `~/.cursor`, `hooks.json`,
-// the list of directories of `chats/`, and these permissions.
-//
-// Outside Windows, the paths are assumed (spec §2): an absent tool is simply not
-// detected.
 package cursor
 
 import (
@@ -56,7 +16,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// The two tools (agent_type) and their account provider.
 const (
 	IDETool   = "cursor-ide"
 	AgentTool = "cursor-agent"
@@ -64,24 +23,17 @@ const (
 )
 
 var (
-	// VersionRe: a version as the IDE or the CLI return it.
 	VersionRe = regexp.MustCompile(`^[0-9][0-9A-Za-z._+~-]{0,39}$`)
-	// cliVersionRe: the dated version of the CLI (`2026.05.20-2b5dd59`), which
-	// distinguishes it from the IDE in `cursor_version` (spec §3).
-	cliVersionRe = regexp.MustCompile(`^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9A-Za-z]+$`)
-	// ConversationRe: a `conversation_id` or a `session_id` (uuid).
+	// The CLI's dated version tells it from the IDE in `cursor_version`.
+	cliVersionRe   = regexp.MustCompile(`^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9A-Za-z]+$`)
 	ConversationRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{7,63}$`)
 )
 
-// IsCLIVersion: is `cursor_version` that of the CLI?
 func IsCLIVersion(v string) bool { return cliVersionRe.MatchString(strings.TrimSpace(v)) }
 
 func isLetter(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
 
-// NormalizeRoot: a `workspace_roots` directory as a system path. The IDE
-// gives it as a URI (`/c:/Sources/x`), the CLI as a Windows path
-// (`C:\Users\emma`), the case of the drive letter following the caller (spec
-// §2-3): on Windows, `C:\Sources\x` in all cases.
+// The IDE gives `workspace_roots` as a URI (`/c:/…`), the CLI as a Windows path (`C:\\…`): the drive letter's case follows the caller.
 func NormalizeRoot(r, goos string) string {
 	r = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(r), "file://"))
 	if r == "" {
@@ -135,9 +87,7 @@ func parseHookInput(stdin []byte) (hookInput, bool) {
 	return in, true
 }
 
-// HookRoot: the working directory of a hook — `workspace_roots`, otherwise
-// CURSOR_PROJECT_DIR. Never the hook's current directory: it is `~/.cursor`
-// (measured).
+// Never the hook's current directory: it is `~/.cursor` (measured).
 func HookRoot(data hookInput, env map[string]string, goos string) string {
 	for _, s := range data.WorkspaceRoots {
 		if r := NormalizeRoot(s, goos); r != "" {
@@ -147,7 +97,6 @@ func HookRoot(data hookInput, env map[string]string, goos string) string {
 	return NormalizeRoot(env["CURSOR_PROJECT_DIR"], goos)
 }
 
-// anyBase: the last segment of a Windows or POSIX path.
 func anyBase(p string) string {
 	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
 		return p[i+1:]
@@ -155,8 +104,7 @@ func anyBase(p string) string {
 	return p
 }
 
-// IsCursorProcess: the command line of an IDE process (`Cursor.exe`, its
-// utility processes, `Cursor Helper` on macOS) — never that of the CLI (`node`).
+// Never a CLI process: the CLI runs as `node`.
 func IsCursorProcess(argv []string) bool {
 	if len(argv) == 0 {
 		return false
@@ -165,9 +113,7 @@ func IsCursorProcess(argv []string) bool {
 	return b == "cursor" || strings.HasPrefix(b, "cursor helper")
 }
 
-// pidCursor: the main Cursor in the ancestry of `depart` — the farthest of a
-// run of Cursor processes (the hook is the child of powershell, itself the child
-// of the window's Node service, child of the main Cursor.exe); 0: none.
+// The farthest of a run of Cursor processes in the ancestry (the hook is a child of powershell, itself of the window's Node service).
 func pidCursor(m contract.Machine, start int) int {
 	pid, found := start, 0
 	for i := 0; i < shim.MaxAncestors && pid > 1; i++ {
@@ -186,7 +132,6 @@ func pidCursor(m contract.Machine, start int) int {
 	return found
 }
 
-// joinPath: a path for `goos` (tests compose Windows paths on Linux).
 func joinPath(goos string, parts ...string) string {
 	if goos == "windows" {
 		for i := range parts {
@@ -201,15 +146,10 @@ func joinPath(goos string, parts ...string) string {
 	return filepath.Join(parts...)
 }
 
-// cursorFolder: `~/.cursor`.
 func cursorFolder() string { return filepath.Join(machine.PersonalFolder(), ".cursor") }
 
-// SkillDirs: contract.SkillsRead, for both adapters — the skills Cursor
-// lists: `~/.cursor/skills`, `~/.claude/skills` (legacy skills are also
-// listed there by Cursor) and `~/.claude/skills/synced`
-// (tested), whose skills may be stored one level lower, by bucket
-// (`synced/<bucket>/<name>/SKILL.md`, on a Linux server). A bucket that is a link
-// is not followed.
+// Cursor also lists the legacy `~/.claude/skills`, and `synced/<bucket>/<name>/SKILL.md` one level lower.
+// A bucket that is a link is not followed.
 func SkillDirs(home string) []string {
 	synced := filepath.Join(home, ".claude", "skills", "synced")
 	out := []string{filepath.Join(home, ".cursor", "skills"), filepath.Join(home, ".claude", "skills"), synced}
@@ -226,7 +166,6 @@ func SkillDirs(home string) []string {
 func (*IDE) SkillDirs() []string   { return SkillDirs(machine.PersonalFolder()) }
 func (*Agent) SkillDirs() []string { return SkillDirs(machine.PersonalFolder()) }
 
-// firstFile: the first candidate that is a file.
 func firstFile(candidates []string) string {
 	for _, c := range candidates {
 		if c != "" && machine.IsRegularFile(c) {
@@ -236,9 +175,7 @@ func firstFile(candidates []string) string {
 	return ""
 }
 
-// versionCache: the version read from a binary, kept as long as the binary does
-// not change (one hour at most) — detection comes back often, and `--version`
-// starts Node.
+// `--version` starts Node: the version is kept while the binary does not change (one hour at most).
 type versionCache struct {
 	binary  string
 	modTime time.Time
@@ -258,7 +195,6 @@ func (v *versionCache) read(binary string, read func() string) string {
 	return v.version
 }
 
-// versionOf: `<binary> --version`, the first line if it is a version.
 func versionOf(binary string, args ...string) string {
 	cmd, end := machine.CommandWithTimeout(20*time.Second, binary, append(args, "--version")...)
 	defer end()

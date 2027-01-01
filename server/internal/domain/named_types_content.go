@@ -2,18 +2,12 @@ package domain
 
 import "odea/shared/apiv3"
 
-// Closed lists of the document objects: blocks and their remarks. Same rules as
-// the messaging lists: untyped constants, X(s) for a stored value, Valid for input.
-
-// RemarkAnchorState aliases apiv3.RemarkAnchorState so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type RemarkAnchorState = apiv3.RemarkAnchorState
 
 func AllRemarkAnchorStates() []RemarkAnchorState { return apiv3.AllRemarkAnchorStates() }
 
 type BlockVersionOperation = apiv3.BlockVersionOperation
 
-// Block version operations.
 const (
 	BlockVersionAdd     = "add"
 	BlockVersionEdit    = "edit"
@@ -27,10 +21,8 @@ func AllBlockVersionOperations() []BlockVersionOperation {
 	return apiv3.AllBlockVersionOperations()
 }
 
-// HumanSecretState is the lifecycle state of an Agent-to-Human secret.
 type HumanSecretState string
 
-// Human secret lifecycle states.
 const (
 	HumanSecretStateAvailable = "available"
 	HumanSecretStateConsumed  = "consumed"
@@ -38,7 +30,6 @@ const (
 	HumanSecretStateExpired   = "expired"
 )
 
-// AllHumanSecretStates returns every human secret lifecycle state.
 func AllHumanSecretStates() []HumanSecretState {
 	return []HumanSecretState{
 		HumanSecretStateAvailable,
@@ -50,18 +41,14 @@ func AllHumanSecretStates() []HumanSecretState {
 
 func (s HumanSecretState) Valid() bool { return inList(s, AllHumanSecretStates()) }
 
-// MessageSecretState is the lifecycle state of a message secret as reported on
-// the wire: pending while it can be delivered, erased once it has been erased.
 // It is distinct from HumanSecretState, which is the database-side lifecycle.
 type MessageSecretState string
 
-// Message secret states as reported on the wire.
 const (
 	MessageSecretStatePending = "pending"
 	MessageSecretStateErased  = "erased"
 )
 
-// AllMessageSecretStates returns every wire-reported message secret state.
 func AllMessageSecretStates() []MessageSecretState {
 	return []MessageSecretState{
 		MessageSecretStatePending,
@@ -75,7 +62,6 @@ type GatewayPermission = apiv3.GatewayPermission
 
 type GatewayHistoryScope = apiv3.GatewayHistoryScope
 
-// Gateway history scopes.
 const (
 	GatewayHistoryScopeAll           = "all"
 	GatewayHistoryScopeSinceCreation = "since_creation"
@@ -85,7 +71,6 @@ type GatewayProposalAction = apiv3.GatewayProposalAction
 
 type GatewayProposalWireState = apiv3.GatewayProposalWireState
 
-// Gateway proposal wire states.
 const (
 	GatewayProposalWirePending  = "pending_approval"
 	GatewayProposalWireApproved = "approved"
@@ -98,7 +83,6 @@ func AllGatewayProposalWireStates() []GatewayProposalWireState {
 
 type GatewayState = apiv3.GatewayState
 
-// Gateway lifecycle states.
 const (
 	GatewayStateActive     = apiv3.GatewayStateActive
 	GatewayStateExpired    = apiv3.GatewayStateExpired
@@ -110,7 +94,6 @@ func AllGatewayStates() []GatewayState { return apiv3.AllGatewayStates() }
 
 type ForYouItemState string
 
-// For You item states.
 const (
 	ForYouItemStateNew      ForYouItemState = "new"
 	ForYouItemStateModified ForYouItemState = "modified"
@@ -129,13 +112,10 @@ func AllForYouItemStates() []ForYouItemState {
 
 func (s ForYouItemState) Valid() bool { return inList(s, AllForYouItemStates()) }
 
-// DeckAccessMode aliases apiv3.DeckAccessMode so domain, httpapi, and
-// shared action DTOs use the closed list defined once in shared/apiv3.
 type DeckAccessMode = apiv3.DeckAccessMode
 
 type BlockType = apiv3.BlockType
 
-// Block types.
 const (
 	BlockTypeAttachment = apiv3.BlockTypeAttachment
 	BlockTypeSection    = apiv3.BlockTypeSection
@@ -144,7 +124,6 @@ const (
 
 type DeckNature = apiv3.DeckNature
 
-// Deck natures.
 const (
 	DeckNatureDecide = apiv3.DeckNatureDecide
 	DeckNatureRead   = apiv3.DeckNatureRead
@@ -152,7 +131,6 @@ const (
 
 type DeckAudience string
 
-// Deck audiences.
 const (
 	DeckAudienceHuman  = "human"
 	DeckAudienceAgents = "agents"
@@ -166,7 +144,6 @@ func (a DeckAudience) Valid() bool { return inList(a, AllDeckAudiences()) }
 
 type DeckInboxComment string
 
-// Deck inbox comments.
 const (
 	DeckInboxCommentAutomatic = "automatic"
 	DeckInboxCommentDecided   = "decided"
@@ -187,7 +164,6 @@ func (c DeckInboxComment) Valid() bool { return inList(c, AllDeckInboxComments()
 
 type ProposalOperation string
 
-// Proposal operations.
 const (
 	ProposalOperationEdit    = "edit"
 	ProposalOperationArchive = "archive"
@@ -201,7 +177,6 @@ func (o ProposalOperation) Valid() bool { return inList(o, AllProposalOperations
 
 type ProposalState string
 
-// Proposal states.
 const (
 	ProposalStateOpen      = "open"
 	ProposalStateAccepted  = "accepted"
@@ -222,7 +197,6 @@ func (s ProposalState) Valid() bool { return inList(s, AllProposalStates()) }
 
 type DocumentAudience = apiv3.DocumentAudience
 
-// Document audiences.
 const (
 	DocumentAudienceAgents = apiv3.DocumentAudienceAgents
 	DocumentAudienceHuman  = apiv3.DocumentAudienceHuman
@@ -230,7 +204,6 @@ const (
 
 type DeckFeedbackAction string
 
-// Deck feedback actions.
 const (
 	DeckFeedbackActionSend     DeckFeedbackAction = "send"
 	DeckFeedbackActionValidate DeckFeedbackAction = "validate"
@@ -244,7 +217,6 @@ func (a DeckFeedbackAction) Valid() bool { return inList(a, AllDeckFeedbackActio
 
 type DeckFeedbackComment string
 
-// Deck feedback comments.
 const (
 	DeckFeedbackCommentAutomatic DeckFeedbackComment = "automatic"
 	DeckFeedbackCommentDecided   DeckFeedbackComment = "decided"
@@ -263,10 +235,8 @@ func AllDeckFeedbackComments() []DeckFeedbackComment {
 
 func (c DeckFeedbackComment) Valid() bool { return inList(c, AllDeckFeedbackComments()) }
 
-// DeckFeedbackState is the state of a deck after feedback.
 type DeckFeedbackState string
 
-// Deck feedback states.
 const (
 	DeckFeedbackStateFiled    DeckFeedbackState = "filed"
 	DeckFeedbackStateModified DeckFeedbackState = "modified"
@@ -285,7 +255,6 @@ func (s DeckFeedbackState) Valid() bool { return inList(s, AllDeckFeedbackStates
 
 type GuestMessageAuthorKind string
 
-// Guest message author kinds.
 const (
 	GuestMessageAuthorAgent  GuestMessageAuthorKind = "agent"
 	GuestMessageAuthorGuest  GuestMessageAuthorKind = "guest"
@@ -306,7 +275,6 @@ func (k GuestMessageAuthorKind) Valid() bool { return inList(k, AllGuestMessageA
 
 type AttachmentPreviewState string
 
-// Attachment preview states.
 const (
 	AttachmentPreviewStateReady       AttachmentPreviewState = "ready"
 	AttachmentPreviewStateUnavailable AttachmentPreviewState = "unavailable"
@@ -320,7 +288,6 @@ func (s AttachmentPreviewState) Valid() bool { return inList(s, AllAttachmentPre
 
 type AttachmentPreviewKind string
 
-// Attachment preview kinds.
 const (
 	AttachmentPreviewKindImage AttachmentPreviewKind = "image"
 	AttachmentPreviewKindPDF   AttachmentPreviewKind = "pdf"
@@ -339,7 +306,6 @@ func (k AttachmentPreviewKind) Valid() bool { return inList(k, AllAttachmentPrev
 
 type DeckState = apiv3.DeckState
 
-// Deck states.
 const (
 	DeckStateDraft    = apiv3.DeckStateDraft
 	DeckStateReady    = apiv3.DeckStateReady
@@ -350,7 +316,6 @@ func AllDeckStates() []DeckState { return apiv3.AllDeckStates() }
 
 type DeckTurn = apiv3.DeckTurn
 
-// Deck turns.
 const (
 	DeckTurnHuman = apiv3.DeckTurnHuman
 	DeckTurnAgent = apiv3.DeckTurnAgent
@@ -361,7 +326,6 @@ type DeckWarning = apiv3.DeckWarning
 
 type DeckWarningCode = apiv3.DeckWarningCode
 
-// Deck warning codes.
 const (
 	DeckWarningNoQuestion           = apiv3.DeckWarningNoQuestion
 	DeckWarningNoRecommendation     = apiv3.DeckWarningNoRecommendation
@@ -374,12 +338,10 @@ const (
 
 type HumanReadState = apiv3.HumanReadState
 
-// Human read states.
 const (
 	HumanReadStateNew   = apiv3.HumanReadStateNew
 	HumanReadStateOpen  = apiv3.HumanReadStateOpen
 	HumanReadStateFiled = apiv3.HumanReadStateFiled
 )
 
-// AllHumanReadStates returns every human read state.
 func AllHumanReadStates() []HumanReadState { return apiv3.AllHumanReadStates() }

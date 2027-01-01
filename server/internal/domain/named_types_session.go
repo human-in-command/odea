@@ -2,12 +2,9 @@ package domain
 
 import "odea/shared/apiv3"
 
-// SessionState aliases apiv3.SessionState so domain, httpapi, and shared/apiv3
-// share the closed list defined once. It is not the activity of the agent
-// (working, waiting, idle) nor the presence of a person (available, busy, away).
+// It is not the activity of the agent (working, waiting, idle) nor the presence of a person (available, busy, away).
 type SessionState = apiv3.SessionState
 
-// Session states.
 const (
 	SessionStateListening     = apiv3.SessionStateListening
 	SessionStateBusy          = apiv3.SessionStateBusy
@@ -24,7 +21,6 @@ func AllSessionStates() []SessionState { return apiv3.AllSessionStates() }
 
 type PulseScope = apiv3.PulseScope
 
-// Pulse scopes.
 const (
 	PulseScopeDefault = apiv3.PulseScopeDefault
 	PulseScopeProject = apiv3.PulseScopeProject
@@ -33,11 +29,9 @@ const (
 
 func AllPulseScopes() []PulseScope { return apiv3.AllPulseScopes() }
 
-// AuditActorKind is who did what in the audit log (audit_log.actor_kind). It is
-// not ActorKind, which classifies the credential of an incoming request.
+// Not ActorKind, which classifies the credential of an incoming request.
 type AuditActorKind string
 
-// Audit actor kinds.
 const (
 	AuditActorUser    = "user"
 	AuditActorAgent   = "agent"
@@ -51,11 +45,8 @@ func AllAuditActorKinds() []AuditActorKind {
 
 func (k AuditActorKind) Valid() bool { return inList(k, AllAuditActorKinds()) }
 
-// EnrollRepoState aliases apiv3.EnrollRepoState so domain and httpapi share the
-// closed list defined once in shared/apiv3.
 type EnrollRepoState = apiv3.EnrollRepoState
 
-// Enrollment repository states.
 const (
 	EnrollRepoStateExists  = apiv3.EnrollRepoStateExists
 	EnrollRepoStateFree    = apiv3.EnrollRepoStateFree
@@ -65,11 +56,8 @@ const (
 
 func AllEnrollRepoStates() []EnrollRepoState { return apiv3.AllEnrollRepoStates() }
 
-// ToolAccountState aliases apiv3.ToolAccountState so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type ToolAccountState = apiv3.ToolAccountState
 
-// Tool account states.
 const (
 	ToolAccountStateDetected  = apiv3.ToolAccountStateDetected
 	ToolAccountStateConfirmed = apiv3.ToolAccountStateConfirmed
@@ -81,7 +69,6 @@ func AllToolAccountStates() []ToolAccountState { return apiv3.AllToolAccountStat
 
 type ToolAccountMode string
 
-// Tool account modes.
 const (
 	ToolAccountModeActive     ToolAccountMode = "active"
 	ToolAccountModeSuspended  ToolAccountMode = "suspended"
@@ -98,11 +85,8 @@ func AllToolAccountModes() []ToolAccountMode {
 
 func (m ToolAccountMode) Valid() bool { return inList(m, AllToolAccountModes()) }
 
-// CapabilityAnswerState aliases apiv3.CapabilityAnswerState so domain, httpapi,
-// and connector share the closed list defined once in shared/apiv3.
 type CapabilityAnswerState = apiv3.CapabilityAnswerState
 
-// Capability answer states.
 const (
 	CapabilityAnswerYes = apiv3.CapabilityAnswerYes
 	CapabilityAnswerNo  = apiv3.CapabilityAnswerNo
@@ -112,7 +96,6 @@ func AllCapabilityAnswerStates() []CapabilityAnswerState { return apiv3.AllCapab
 
 type ConnectorHealthState string
 
-// Connector health states.
 const (
 	ConnectorHealthConnected    ConnectorHealthState = "connected"
 	ConnectorHealthDisconnected ConnectorHealthState = "disconnected"
@@ -133,7 +116,6 @@ func (s ConnectorHealthState) Valid() bool { return inList(s, AllConnectorHealth
 
 type EnrollmentState string
 
-// Enrollment states.
 const (
 	EnrollmentStatePending   EnrollmentState = "pending"
 	EnrollmentStateApproved  EnrollmentState = "approved"
@@ -156,7 +138,6 @@ func (s EnrollmentState) Valid() bool { return inList(s, AllEnrollmentStates()) 
 
 type StarterState string
 
-// Starter states.
 const (
 	StarterStateReady       StarterState = "ready"
 	StarterStateUnavailable StarterState = "unavailable"
@@ -168,22 +149,16 @@ func AllStarterStates() []StarterState {
 
 func (s StarterState) Valid() bool { return inList(s, AllStarterStates()) }
 
-// PresenceState aliases apiv3.PresenceState so domain and httpapi share the
-// closed list defined once in shared/apiv3.
 type PresenceState = apiv3.PresenceState
 
-// Presence states.
 const (
 	PresenceStateAvailable = apiv3.PresenceStateAvailable
 	PresenceStateBusy      = apiv3.PresenceStateBusy
 	PresenceStateAway      = apiv3.PresenceStateAway
 )
 
-// RelaunchState aliases apiv3.RelaunchState so domain and httpapi share the
-// closed list defined once in shared/apiv3.
 type RelaunchState = apiv3.RelaunchState
 
-// Relaunch states.
 const (
 	RelaunchStateNone      = apiv3.RelaunchStateNone
 	RelaunchStateParallel  = apiv3.RelaunchStateParallel
@@ -191,11 +166,8 @@ const (
 	RelaunchStateRestarted = apiv3.RelaunchStateRestarted
 )
 
-// UsageWindowName aliases apiv3.UsageWindowName so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type UsageWindowName = apiv3.UsageWindowName
 
-// Usage window names.
 const (
 	UsageWindow15m    = apiv3.UsageWindow15m
 	UsageWindow1h     = apiv3.UsageWindow1h
@@ -212,51 +184,36 @@ func AllUsageWindowNames() []UsageWindowName {
 	return apiv3.AllUsageWindowNames()
 }
 
-// WelcomeAccess aliases apiv3.WelcomeAccess so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type WelcomeAccess = apiv3.WelcomeAccess
 
-// Welcome access modes.
 const (
 	WelcomeAccessAPI     = apiv3.WelcomeAccessAPI
 	WelcomeAccessCommand = apiv3.WelcomeAccessCommand
 )
 
-// WakeupSource aliases apiv3.WakeupSource so domain, httpapi, and connector
-// share the closed list defined once in shared/apiv3.
 type WakeupSource = apiv3.WakeupSource
 
-// Wakeup sources.
 const (
 	WakeupSourceConnector   = apiv3.WakeupSourceConnector
 	WakeupSourceDeclaration = apiv3.WakeupSourceDeclaration
 	WakeupSourceEnded       = apiv3.WakeupSourceEnded
 )
 
-// QuotaUnit aliases apiv3.QuotaUnit so domain, httpapi, and connector share
-// the closed list defined once in shared/apiv3.
 type QuotaUnit = apiv3.QuotaUnit
 
-// Quota units.
 const (
 	QuotaUnitAmount  = apiv3.QuotaUnitAmount
 	QuotaUnitPercent = apiv3.QuotaUnitPercent
 )
 
-// CapabilitiesSource aliases apiv3.CapabilitiesSource so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type CapabilitiesSource = apiv3.CapabilitiesSource
 
-// Capabilities sources.
 const (
 	CapabilitiesSourceConnector = apiv3.CapabilitiesSourceConnector
 )
 
-// CapabilityLevel aliases apiv3.CapabilityLevel so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type CapabilityLevel = apiv3.CapabilityLevel
 
-// Capability levels.
 const (
 	CapabilityLevelSession      = apiv3.CapabilityLevelSession
 	CapabilityLevelInstallation = apiv3.CapabilityLevelInstallation
@@ -268,26 +225,18 @@ const (
 
 func AllCapabilityLevels() []CapabilityLevel { return apiv3.AllCapabilityLevels() }
 
-// ToolAccountType aliases apiv3.ToolAccountType so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type ToolAccountType = apiv3.ToolAccountType
 
-// Tool account types.
 const (
 	ToolAccountTypeAPI          = apiv3.ToolAccountTypeAPI
 	ToolAccountTypeSubscription = apiv3.ToolAccountTypeSubscription
 	ToolAccountTypeLocal        = apiv3.ToolAccountTypeLocal
 )
 
-// ProjectMCPMode aliases apiv3.ProjectMCPMode so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type ProjectMCPMode = apiv3.ProjectMCPMode
 
-// GlobalMCPScope aliases apiv3.GlobalMCPScope so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type GlobalMCPScope = apiv3.GlobalMCPScope
 
-// Project MCP modes and global MCP scopes.
 const (
 	ProjectMCPNative      = apiv3.ProjectMCPNative
 	ProjectMCPInjected    = apiv3.ProjectMCPInjected
@@ -298,11 +247,8 @@ const (
 	GlobalMCPUnauditable  = apiv3.GlobalMCPUnauditable
 )
 
-// WelcomeBirthKind aliases apiv3.WelcomeBirthKind so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type WelcomeBirthKind = apiv3.WelcomeBirthKind
 
-// Welcome birth kinds.
 const (
 	WelcomeBirthLaunched  = apiv3.WelcomeBirthLaunched
 	WelcomeBirthManual    = apiv3.WelcomeBirthManual
@@ -310,21 +256,15 @@ const (
 	WelcomeBirthSuccessor = apiv3.WelcomeBirthSuccessor
 )
 
-// CapabilityStaleKind aliases apiv3.CapabilityStaleKind so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type CapabilityStaleKind = apiv3.CapabilityStaleKind
 
-// Stale item kinds.
 const (
 	CapabilityStaleSkill = apiv3.CapabilityStaleSkill
 	CapabilityStaleGuide = apiv3.CapabilityStaleGuide
 )
 
-// SessionStartOutcome aliases apiv3.SessionStartOutcome so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type SessionStartOutcome = apiv3.SessionStartOutcome
 
-// Session start outcomes.
 const (
 	SessionOutcomeAttached = apiv3.SessionOutcomeAttached
 	SessionOutcomeCreated  = apiv3.SessionOutcomeCreated
@@ -333,7 +273,6 @@ const (
 
 type AvailabilityDirection string
 
-// Availability directions.
 const (
 	AvailabilityDirectionListen AvailabilityDirection = "listen"
 	AvailabilityDirectionOpen   AvailabilityDirection = "open"
@@ -348,7 +287,6 @@ func (d AvailabilityDirection) Valid() bool { return inList(d, AllAvailabilityDi
 
 type AvailabilityActivityRole string
 
-// Availability activity roles.
 const (
 	AvailabilityActivityRoleAnnouncer AvailabilityActivityRole = "announcer"
 	AvailabilityActivityRoleTaker     AvailabilityActivityRole = "taker"
@@ -360,10 +298,8 @@ func AllAvailabilityActivityRoles() []AvailabilityActivityRole {
 
 func (r AvailabilityActivityRole) Valid() bool { return inList(r, AllAvailabilityActivityRoles()) }
 
-// SessionAnswerReason is why a session will not answer for now (#895).
 type SessionAnswerReason string
 
-// Session answer reasons.
 const (
 	SessionAnswerReasonSubscriptionSuspended SessionAnswerReason = AnswerReasonSubscriptionSuspended
 	SessionAnswerReasonSubscriptionPaused    SessionAnswerReason = AnswerReasonSubscriptionPaused
@@ -377,7 +313,6 @@ func (r SessionAnswerReason) Valid() bool { return inList(r, AllSessionAnswerRea
 
 type CapabilityScope string
 
-// Capability scopes.
 const (
 	CapabilityScopeAccount      CapabilityScope = "account"
 	CapabilityScopeInstallation CapabilityScope = "installation"
@@ -396,11 +331,8 @@ func AllCapabilityScopes() []CapabilityScope {
 
 func (s CapabilityScope) Valid() bool { return inList(s, AllCapabilityScopes()) }
 
-// CapabilityEntryKind aliases apiv3.CapabilityEntryKind so domain, httpapi,
-// and connector share the closed list defined once in shared/apiv3.
 type CapabilityEntryKind = apiv3.CapabilityEntryKind
 
-// Capability entry kinds.
 const (
 	CapabilityEntryKindYes           = apiv3.CapabilityEntryKindYes
 	CapabilityEntryKindUnsupported   = apiv3.CapabilityEntryKindUnsupported
@@ -408,11 +340,9 @@ const (
 	CapabilityEntryKindNotApplicable = apiv3.CapabilityEntryKindNotApplicable
 )
 
-// EffortLevel is a reasoning effort slug a session reports or an effort action
-// asks for. A tool may report another slug; it is kept as-is when read.
+// A tool may report another slug; it is kept as-is when read.
 type EffortLevel string
 
-// Effort levels, lightest to heaviest (the domain effortOrder keys).
 const (
 	EffortLevelLow    EffortLevel = "low"
 	EffortLevelMedium EffortLevel = "medium"

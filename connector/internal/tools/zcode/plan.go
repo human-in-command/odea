@@ -1,20 +1,8 @@
 package zcode
 
-// The exhausted GLM plan.
-//
-// The Z.ai provider answers HTTP 429 with a business error that the CLI and the
-// engine print on their standard error (measured on the machine's `.err` files):
-//
-// 	ProviderBusinessError: [1308][Usage limit reached for 5 hour. Your limit
-// 	will reset at 2026-10-06 02:34:28][<request id>]
-// 	  providerCode: '1308', … 'retry-after': '1999', … responseStatus: 429
-//
-// (and `[1310][Weekly/Monthly Limit Exhausted. …]` for the weekly or monthly
-// limit). The announced time is that of China (UTC+8).
-//
-// The plan is common to the account: a plan error SUSPENDS the wake-ups of all
-// ZCode conversations until the resume time. It is not a holding failure; messages
-// stay in the box.
+// The Z.ai provider answers HTTP 429 with business error 1308 (5-hour limit) or 1310 (weekly or monthly limit), printed on stderr
+// with the announced reset time, in China time (UTC+8). The plan is common to the account: a plan error suspends the wake-ups of
+// all conversations until that time; it is not a holding failure.
 
 import (
 	"encoding/json"
@@ -36,7 +24,6 @@ var (
 	reRetry  = regexp.MustCompile(`(?i)retry-after['"]?\s*[:=]\s*['"]?(\d+)`)
 )
 
-// defaultPlanPause: an exhausted plan that does not announce its resume.
 const defaultPlanPause = 10 * time.Minute
 
 var (
@@ -50,10 +37,7 @@ var (
 	}()
 )
 
-// PlanResume: does the standard error carry an exhausted plan, and until when?
-// Priority to the announced time (absolute: an old error left in a buffer extends
-// nothing); otherwise `retry-after`; otherwise defaultPlanPause. An announced
-// time already passed: a stale error, not an exhausted plan.
+// The announced time wins, being absolute: an old error left in the buffer extends nothing. An announced time already past is a stale error.
 func PlanResume(output string, now time.Time) (time.Time, bool) {
 	ms := planRe.FindAllStringIndex(output, -1)
 	if len(ms) == 0 {
@@ -77,8 +61,6 @@ func PlanResume(output string, now time.Time) (time.Time, bool) {
 	return now.Add(defaultPlanPause), true
 }
 
-// newFrom: what the standard error (a bounded, sliding buffer) gained since
-// `avant`. Without a mark found again: the whole output.
 func newFrom(before, after string) string {
 	if strings.HasPrefix(after, before) {
 		return after[len(before):]
@@ -107,9 +89,6 @@ func (z *ZCode) OnPlanExhausted(fn func(provider, window string, resumed time.Ti
 	z.lmu.Unlock()
 }
 
-// observePlan: if `sortie` carries an exhausted plan, suspend the wake-ups of
-// all conversations until the resume (logged once per exhaustion) and warn Odea
-// immediately. Returns true if it is an exhausted plan.
 func (z *ZCode) observePlan(output string) bool {
 	now := time.Now()
 	resumed, ok := PlanResume(output, now)
@@ -143,13 +122,8 @@ func (z *ZCode) observePlan(output string) bool {
 	return true
 }
 
-// -- the persisted suspension ----------------------------------------------------
-//
-// Without it, a restart of the connector (update, crash) forgot the suspension and
-// made a new attempt against the exhausted plan. It lives next to the conversation
-// table (zcode-lancees.json), in the same state directory, but in its own file: the
-// table stays a JSON array that the previous version (automatic rollback of the
-// update) can still read — a wrapping object would make it lose it.
+// The suspension is persisted: a restart must not retry an exhausted plan. It has its own file, because the conversation table
+// must stay a JSON array that the previous version (automatic rollback) can still read.
 
 const planFile = "zcode-forfait.json"
 
@@ -170,8 +144,6 @@ func (z *ZCode) persistPlan() {
 	}
 }
 
-// loadPlan: the suspension from before the restart, if it is still running
-// (an expired suspension is ignored).
 func (z *ZCode) loadPlan() {
 	b, err := os.ReadFile(z.planPath())
 	if err != nil {

@@ -1,17 +1,7 @@
 package gemini
 
-// A prompt fits within the system limit (maxPrompt), and what does not fit is
-// never lost silently.
-//
-//   - The first prompt (the welcome, then the instruction): beyond the limit, the
-//     short welcome sheet replaces the welcome sheet; further beyond, the brief is
-//     cut and ends with a pointer ("[… brief coupé : la suite au msg N du fil F]"
-//     when the brief is posted in the thread, otherwise "[… brief coupé : agora
-//     lire F]"). The choice is written to the machine log.
-//   - A batch of messages: whole messages, in order, as long as they fit; the rest
-//     waits for the next turn (the agentDelivery queue). A single message longer
-//     than the limit goes out cut, and the cut states its number and the command
-//     that re-reads it in full.
+// A prompt never exceeds the system limit, and nothing is lost silently: beyond it the short welcome sheet replaces the welcome, then the brief is cut with a pointer and logged.
+// A batch takes whole messages; a single message longer than the limit goes out cut, with its number and the command that re-reads it.
 
 import (
 	"fmt"
@@ -22,9 +12,7 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// maxPrompt: the limit of a prompt, according to the machine's system. On Windows,
-// 20,000 characters; elsewhere, 120,000 bytes. What exceeds it does not go out
-// silently cut: the first prompt and the batches of messages are bounded before.
+// Windows counts 20,000 characters; elsewhere the limit is 120,000 bytes.
 func maxPrompt(goos string) int {
 	if goos == "windows" {
 		return 20_000
@@ -32,8 +20,6 @@ func maxPrompt(goos string) int {
 	return 120_000
 }
 
-// promptSize: the measure of a text with respect to maxPrompt — characters on
-// Windows, bytes elsewhere.
 func promptSize(text, goos string) int {
 	if goos == "windows" {
 		return utf8.RuneCountInString(text)
@@ -41,7 +27,6 @@ func promptSize(text, goos string) int {
 	return len(text)
 }
 
-// promptUnit: the unit of promptSize, for the log.
 func promptUnit(goos string) string {
 	if goos == "windows" {
 		return "car."
@@ -49,8 +34,6 @@ func promptUnit(goos string) string {
 	return "bytes"
 }
 
-// startThatHolds: the longest start of `texte` that measures `n` at most
-// (promptSize), cut between two characters; "" if n <= 0.
 func startThatHolds(text string, n int, goos string) string {
 	if n <= 0 {
 		return ""
@@ -74,8 +57,6 @@ func (a *Agent) WireWelcomeSheet(read func(sid int64, short bool) (string, error
 	a.mu.Unlock()
 }
 
-// shortSheet: the short welcome sheet of the session, "" if it cannot be read
-// (logged).
 func (a *Agent) shortSheet(sid int64) string {
 	a.mu.Lock()
 	read := a.sheet
@@ -91,7 +72,6 @@ func (a *Agent) shortSheet(sid int64) string {
 	return strings.TrimSpace(t)
 }
 
-// resendBrief: the end of a cut brief — where to read the rest.
 func resendBrief(thread, briefMsg int64) string {
 	switch {
 	case thread > 0 && briefMsg > 0:
@@ -102,7 +82,6 @@ func resendBrief(thread, briefMsg int64) string {
 	return "[… brief truncated: odea threads, then odea read <thread>]"
 }
 
-// firstPrompt (pure): fits welcome + instruction within the OS prompt limit.
 func firstPrompt(welcome string, short func() string, instruction, resend, goos string) (string, string) {
 	return turnspine.FirstPrompt(welcome, short, instruction, resend, goos)
 }
@@ -112,17 +91,11 @@ func batchHeader(name string) string {
 		"already target it (ODEA_SESSION_ID), otherwise: odea -s %s <command>.", name)
 }
 
-// batchBudget: the room for the messages of a batch in the prompt — the limit, minus
-// the longest header (a 20-character name: a code, or a session number) and its
-// separator.
+// The limit minus the longest header (a 20-character name: a code, or a session number) and its separator.
 func batchBudget(goos string) int {
 	return maxPrompt(goos) - promptSize(batchHeader(strings.Repeat("0", 20))+"\n\n", goos)
 }
 
-// batchThatFits (pure): the start of `file` that fits within `budget` (whole
-// messages, in order, joined by a blank line), and the rest. The first message,
-// alone longer than the budget, goes out cut (cutMessage). `note`: what was cut
-// or put off, for the log ("": nothing).
 func batchThatFits(file []entry, budget int, goos string) (batch, rest []entry, note string) {
 	if len(file) == 0 {
 		return nil, nil, ""
@@ -156,7 +129,6 @@ func batchThatFits(file []entry, budget int, goos string) (batch, rest []entry, 
 	return append([]entry(nil), batch...), append([]entry(nil), rest...), note
 }
 
-// orNotice: the number of a message, or "(avis)" for a connector notice.
 func orNotice(id string) string {
 	if id == "" {
 		return "(avis)"
@@ -164,9 +136,7 @@ func orNotice(id string) string {
 	return id
 }
 
-// cutMessage (pure): a message held within `budget`, its end replaced by the
-// mark that states its number, what remains of it and the command that re-reads it
-// in full (`odea lire <fil> --depuis <n-1> -n 1`: `--depuis` reads after).
+// The mark states the message number and the command that re-reads it: `odea lire <fil> --depuis <n-1> -n 1` (`--depuis` reads after that message).
 func cutMessage(e entry, budget int, goos string) entry {
 	total := len([]rune(e.text))
 	mark := func(n int) string {

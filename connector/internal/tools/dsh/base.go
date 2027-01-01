@@ -1,9 +1,5 @@
 package dsh
 
-// The dsh hooks of the shared base (tools/turnspine) — what differs per tool:
-// a new conversation, the facts read from dsh's output, resumable or not,
-// preparing a turn. The core reads them from its own fields.
-
 import (
 	"strings"
 	"time"
@@ -20,12 +16,10 @@ var (
 	_ contract.Delivery                   = (*turnspine.Queue[*conversation])(nil)
 )
 
-// SpineFirstPending: no dsh session id yet (the first `session` event of the
-// readopted first turn has not been read).
 func (c *conversation) SpineFirstPending() bool { return c == nil || c.SessionID == "" }
 
-// newConv: a fresh dsh conversation for a spawn job (the first turn runs
-// without --session-id; dsh's own id is adopted from its first `session` event).
+// The first turn runs without --session-id: dsh's own id is adopted from its first
+// `session` event.
 func (a *Agent) newConv(job, root string, l contract.Launch, model, _ string) *conversation {
 	conv := &conversation{
 		Record: turnspine.NewRecord(job, job, root, strings.TrimSpace(l.Repository), l.Role, model),
@@ -41,10 +35,6 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, _ string) *c
 	return conv
 }
 
-// collectFacts: parses the turn's event stream, adopts the dsh session id
-// from the first `session` event, then reads the projection file for the
-// durable totals / context / model (never estimated), and reports what was
-// read — the verdict is the base's Classify.
 func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Facts {
 	mask := a.secretMasker(c)
 	output, errs = mask(output), mask(errs)
@@ -79,16 +69,10 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 	}
 }
 
-// resumable: the session id was captured and the session is durable on
-// disk — the next message resumes it (--session-id).
 func (a *Agent) resumable(c *conversation) bool {
 	return c.SessionID != "" && a.sessionOnDisk(c, c.SessionID)
 }
 
-// prepareTurn: the dsh pre-flight of a batch turn — the shared checks, then
-// the route / Node / patch guards, and one `dsh headless --json
-// [--session-id <id>]` process per batch, launched with the very
-// environment the guards checked.
 func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
 	empty := turnspine.TurnPrep[*conversation]{}
 	c, ok, outcome := turnspine.PreTurn(&a.Core, key)
@@ -97,9 +81,8 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	}
 	a.Mu.Lock()
 	if c.SessionID == "" {
-		// The first turn never reached its first `session` event: it was given
-		// up, nothing is on disk. A fresh session is NEVER started without the
-		// brief — the batch is abandoned, not run.
+		// The first turn gave up before its session event (nothing on disk): a fresh
+		// session is never started without the brief, so the batch is abandoned.
 		a.Mu.Unlock()
 		a.SpineJournal("conversation %s: no dsh session id (the first turn gave up), batch abandoned", key)
 		return empty, turnspine.TurnAbandon, false
@@ -113,11 +96,9 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	account := a.AccountProvider
 	id := *c
 	a.Mu.Unlock()
-	// The Odea provider of this conversation: the one chosen at spawn, kept on
-	// the record so a connector restart remembers it (fallback: the wired
-	// account's). On a local subscription the model's prefix is the endpoint's
-	// id, not a provider name: the provider stays "local" whatever the
-	// prefix — the rule lives once in turnspine.
+	// The provider chosen at spawn, kept on the record so a restart remembers it.
+	// On a local subscription the model's prefix is the endpoint's id, not a provider:
+	// turnspine.OdeaProvider keeps "local" whatever the prefix.
 	provider := id.SpineProvider()
 	if provider == "" {
 		provider = account
@@ -160,7 +141,6 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: guardEnv}, 0, true
 }
 
-// renderFirstTurn: folds the first turn in — the shared base, under the dsh name.
 func (a *Agent) renderFirstTurn(c *conversation, output string, errTurn error, errs string, startedAt time.Time) {
 	turnspine.RenderFirstTurn(&a.Core, c, output, errTurn, errs, startedAt)
 }

@@ -1,25 +1,8 @@
 package dsh
 
-// A dsh turn and the parsing of what dsh writes.
-//
-// One turn is one process:
-//
-//	dsh headless --patch <model.patch.yml> --json --permission-mode workspace-write \
-//	   [--session-id <id>] "<task>"
-//
-// The launcher flags (`--patch`) come right after the profile name, before
-// the headless app's own flags (`--json`, …) — the launcher hands everything
-// after its first unknown token to the app, which does not know `--patch`.
-// stdout carries the NDJSON run events, stderr the diagnostics; the process
-// exits 0 when the task completed, 1 on error (the failure is also in the
-// `final` event, with a structured `reason.error{code,status}`).
-//
-// The first turn runs WITHOUT `--session-id` (an unknown id is an error): the
-// session id is the `sessionId` of the first `session` event. The durable
-// state lives in $DSH_HOME: the session log under sessions/<project-key>/
-// <id>/ and a plain-JSON projection under
-// storages/session_projcache/sessions/<id>.json (tokens, context, model —
-// read there, never estimated).
+// The launcher flags (`--patch`) come right after the profile name, before the headless
+// app's own flags: the launcher hands everything after its first unknown token to the app,
+// which does not know `--patch`.
 
 import (
 	"encoding/json"
@@ -31,23 +14,19 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// Turn: what a turn asks of the `dsh` CLI.
 type Turn struct {
-	Invite    string   // the prompt (the batch of messages)
-	Folder    string   // working directory (the session never changes it)
-	SessionID string   // dsh session id (`--session-id`); "" on the first turn
-	Patch     string   // `--patch` overlay file (the model); "": dsh's own default
-	Args      []string // extra args from the machine configuration / the spawn
+	Invite    string
+	Folder    string
+	SessionID string
+	Patch     string
+	Args      []string
 }
 
-// placedOptions: options the connector sets on each turn; stripped when also
-// present in the machine `args` / spawn args.
 var placedOptions = []string{
 	"--json", "--session-id", "--permission-mode", "--approval-policy",
 	"--add-dir", "--patch", "--profile", "--help", "-h",
 }
 
-// takesValue: the placed options that consume the next token.
 var takesValue = map[string]bool{
 	"--session-id": true, "--permission-mode": true, "--approval-policy": true,
 	"--add-dir": true, "--patch": true, "--profile": true,
@@ -78,8 +57,6 @@ func slicesContains(l []string, s string) bool {
 	return false
 }
 
-// DshCommand (pure): validates and constructs the CLI argv for a turn (POSIX
-// form; on Windows the command goes through powershell, see wrapCommand).
 func DshCommand(goos, bin string, t Turn) ([]string, error) {
 	if t.SessionID != "" && !SessionIDRe.MatchString(t.SessionID) {
 		return nil, fmt.Errorf("unreadable dsh session id %q", t.SessionID)
@@ -100,10 +77,8 @@ func DshCommand(goos, bin string, t Turn) ([]string, error) {
 	return append(argv, turnspine.CleanPrompt(t.Invite)), nil
 }
 
-// -- the NDJSON event stream (stdout of `dsh headless --json`) ------------------------------
-
-// usage: the provider-reported usage of one step (step_end). cacheRead is
-// separate from input (verified on recorded output).
+// Provider-reported usage of one step; cache read is separate from input (verified on
+// recorded output).
 type usage struct {
 	InputTokens      int64 `json:"inputTokens"`
 	OutputTokens     int64 `json:"outputTokens"`
@@ -112,45 +87,37 @@ type usage struct {
 	TotalTokens      int64 `json:"totalTokens"`
 }
 
-// Result: what a turn's event stream says.
 type Result struct {
-	Session    string // the first `session` event's sessionId
+	Session    string
 	Cwd        string
-	Text       string // last `text` event (the final answer)
-	Usage      usage  // summed over the turn's step_end events
-	Requests   int64  // one per status event carrying a usage
-	LastTool   string // last tool_call tool (activity detail)
-	LastPhase  string // last status phase (activity detail)
-	Provider   string // from the structured error / the projection fallback
+	Text       string
+	Usage      usage
+	Requests   int64
+	LastTool   string
+	LastPhase  string
+	Provider   string
 	ErrMessage string
-	ErrCode    string // structured code of the failure ("RATE_LIMIT", …)
-	ErrStatus  int    // structured HTTP-like status, when the output carries one
-	// outcome: the last word of the turn — "ok", "error" (last writer wins:
-	// dsh retries internally, the final event decides).
+	ErrCode    string
+	ErrStatus  int
+	// Last writer wins: dsh retries internally, so the final event decides the outcome.
 	outcome string
-	// sawFinal: a `final` or pre-run `error` event closed the turn. dsh always
-	// ends a run with one of them: without it the turn did NOT finish,
+	// A `final` or pre-run `error` event closes the turn; without one it did NOT finish,
 	// whatever the exit code (a killed or silently-stopped process included).
 	sawFinal bool
 }
 
 type streamEvent struct {
-	Type string `json:"type"`
-	// session
-	SessionID string `json:"sessionId"`
-	Cwd       string `json:"cwd"`
-	// status
-	Phase  string  `json:"phase"`
-	Turn   int     `json:"turn"`
-	Usage  *usage  `json:"usage"`
-	Reason *reason `json:"reason"`
-	// text / thinking
-	Text string `json:"text"`
-	// tool_call
-	CallID string `json:"callId"`
-	Tool   string `json:"tool"`
-	// error (pre-run)
-	Message string `json:"message"`
+	Type      string  `json:"type"`
+	SessionID string  `json:"sessionId"`
+	Cwd       string  `json:"cwd"`
+	Phase     string  `json:"phase"`
+	Turn      int     `json:"turn"`
+	Usage     *usage  `json:"usage"`
+	Reason    *reason `json:"reason"`
+	Text      string  `json:"text"`
+	CallID    string  `json:"callId"`
+	Tool      string  `json:"tool"`
+	Message   string  `json:"message"`
 }
 
 type reason struct {
@@ -164,8 +131,6 @@ type streamError struct {
 	Status  int    `json:"status"`
 }
 
-// ParseEvents (pure): parses the stdout of one `dsh headless --json` turn
-// (NDJSON, one event per line; non-JSON lines are ignored).
 func ParseEvents(output string) Result {
 	var r Result
 	for _, line := range strings.Split(output, "\n") {
@@ -182,7 +147,6 @@ func ParseEvents(output string) Result {
 	return r
 }
 
-// applyEvent: folds one stream event into the result.
 func applyEvent(r *Result, ev *streamEvent) {
 	switch ev.Type {
 	case "session":
@@ -217,14 +181,12 @@ func applyEvent(r *Result, ev *streamEvent) {
 			r.Text = ev.Text
 		}
 	case "error":
-		// a pre-run error (unknown --session-id, …): the turn is closed, failed
 		r.sawFinal = true
 		r.outcome = "error"
 		r.ErrMessage = ev.Message
 	}
 }
 
-// applyReason: the turn/step reason decides the outcome (last writer wins).
 func applyReason(r *Result, re *reason) {
 	switch re.Kind {
 	case "completed":
@@ -239,7 +201,6 @@ func applyReason(r *Result, re *reason) {
 	}
 }
 
-// addUsage: accumulates one step's usage (cache read stays out of input).
 func addUsage(t *usage, u *usage) {
 	if u == nil {
 		return
@@ -251,7 +212,6 @@ func addUsage(t *usage, u *usage) {
 	t.TotalTokens += u.TotalTokens
 }
 
-// facts: what the turn's event stream says, as the shared base reads it.
 func (r Result) facts() turnspine.Facts {
 	return turnspine.Facts{
 		Tool: Tool, Settled: r.sawFinal, Outcome: r.outcome,
@@ -260,11 +220,6 @@ func (r Result) facts() turnspine.Facts {
 	}
 }
 
-// Err: non-nil when the turn did not complete cleanly. The output decides:
-// dsh always closes a run with a `final` (or pre-run `error`) event — without
-// one the turn did NOT finish, whatever the exit code. The verdict is the
-// shared Classify's (turnspine), here with no exit error — the tests read the
-// output alone.
 func (r Result) Err() error {
 	done, cause := turnspine.Classify(r.facts(), nil)
 	if done {
@@ -273,13 +228,11 @@ func (r Result) Err() error {
 	return errors.New(cause)
 }
 
-// RateLimited: the turn FAILED on a provider 429 — only the structured
-// `status` of the error decides, never the prose.
+// Only the structured `status` of the error decides, never the prose.
 func (r Result) RateLimited() bool {
 	return turnspine.RateLimited(r.outcome, r.ErrStatus)
 }
 
-// QuotaWindow (pure): maps a rate-limited turn to the Odea (window, resumeAt).
 func (r Result) QuotaWindow(now time.Time) (window string, resumed time.Time, report bool) {
 	return turnspine.QuotaWindow(r.RateLimited(), r.ErrMessage, now)
 }

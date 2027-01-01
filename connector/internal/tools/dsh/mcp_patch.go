@@ -1,10 +1,8 @@
 package dsh
 
-// The reading of the MCP servers a dsh patch file declares. A patch is a list
-// of operations on rows: a row is one server (`config.serverName`) or the
-// manager's table of them (`config.servers.<name>`). Rows are found by these
-// keys wherever they sit, so a server is never missed for its operation; a row
-// another file switches off is still counted.
+// A patch is a list of operations on rows: a row is one server (`config.serverName`) or a
+// table of them (`config.servers.<name>`), found wherever it sits so no server is missed.
+// A row another file switches off is still counted.
 
 import (
 	"bytes"
@@ -16,10 +14,8 @@ import (
 
 var errPatch = errors.New("unreadable dsh patch")
 
-// maxPatchDepth bounds the walk, aliases included.
 const maxPatchDepth = 64
 
-// patchServers returns the names of the servers not switched off. Pure.
 func patchServers(b []byte) ([]string, error) {
 	var names []string
 	dec := yaml.NewDecoder(bytes.NewReader(b))
@@ -38,7 +34,6 @@ func patchServers(b []byte) ([]string, error) {
 	}
 }
 
-// walkPatch visits n; budget bounds the nodes visited (nested aliases).
 func walkPatch(n *yaml.Node, depth int, budget *int, names *[]string) error {
 	*budget--
 	if depth > maxPatchDepth || *budget < 0 {
@@ -60,7 +55,6 @@ func walkPatch(n *yaml.Node, depth int, budget *int, names *[]string) error {
 	return nil
 }
 
-// rowServers adds the servers the row n declares, if it declares any.
 func rowServers(n *yaml.Node, names *[]string) error {
 	config := yamlValue(n, "config")
 	if yamlValue(n, "<<") != nil || (config != nil && yamlValue(config, "<<") != nil) {
@@ -114,7 +108,6 @@ func resolved(n *yaml.Node) *yaml.Node {
 	return n
 }
 
-// yamlValue returns the value of key in the mapping n, nil when absent.
 func yamlValue(n *yaml.Node, key string) *yaml.Node {
 	n = resolved(n)
 	if n == nil || n.Kind != yaml.MappingNode {

@@ -1,12 +1,7 @@
 package codex
 
-// The small WebSocket framing (RFC 6455) the Codex daemon speaks on its Unix
-// socket: HTTP "Upgrade" handshake, masked text frames from the client, unmasked
-// frames from the server. Nothing else is needed for the daemon's JSON-RPC
-// protocol (one text frame per message, measured on 0.167.2: header
-// `x-codex-websocket-max-unfragmented-message-bytes` at 16 MiB); fragmentation is
-// still read (continuation frames), a ping gets its pong, a close ends the
-// connection.
+// Minimal RFC 6455 framing for the daemon's Unix socket: one text frame per message (measured on 0.167.2, up to 16 MiB).
+// Fragments are still read; a ping gets its pong.
 
 import (
 	"bufio"
@@ -24,7 +19,7 @@ import (
 	"time"
 )
 
-// maxMessage: the largest accepted frame (the daemon announces 16 MiB).
+// The largest accepted frame (the daemon announces 16 MiB).
 const maxMessage = 32 << 20
 
 const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -38,11 +33,9 @@ const (
 	opPong         = 0xA
 )
 
-// errClosed: the daemon closed the connection (close frame or end of stream).
 var errClosed = errors.New("Codex daemon connection closed")
 
-// wsConn: a client WebSocket connection. Writes are serialized (mu); a single
-// goroutine reads.
+// Writes are serialized (mu); a single goroutine reads.
 type wsConn struct {
 	c  net.Conn
 	r  *bufio.Reader
@@ -54,8 +47,6 @@ func wsKey(key string) string {
 	return base64.StdEncoding.EncodeToString(h[:])
 }
 
-// openWS: the handshake on an already established connection (the daemon's
-// Unix socket). `delai` bounds the handshake alone.
 func openWS(c net.Conn, timeout time.Duration) (*wsConn, error) {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -86,7 +77,6 @@ func openWS(c net.Conn, timeout time.Duration) (*wsConn, error) {
 	return &wsConn{c: c, r: r}, nil
 }
 
-// writeFrame: a final, masked frame (client → server).
 func (w *wsConn) writeFrame(op byte, payload []byte) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -163,8 +153,6 @@ func (w *wsConn) readFrame() (bool, byte, []byte, error) {
 	return end, op, payload, nil
 }
 
-// Read: the next text (or binary) message, fragments reassembled; answers
-// pings; errClosed on close.
 func (w *wsConn) Read() ([]byte, error) {
 	var msg []byte
 	inProgress := false
@@ -205,7 +193,7 @@ func (w *wsConn) Read() ([]byte, error) {
 	}
 }
 
-// Close: closes the connection (without waiting for the server's response).
+// Does not wait for the server's response.
 func (w *wsConn) Close() error {
 	_ = w.writeFrame(opClose, nil)
 	return w.c.Close()

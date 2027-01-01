@@ -1,9 +1,6 @@
 package domain
 
-// Comparison of models by launch level (#836). The unit is the launch: a
-// session Odea started and every session its handoffs led to, counted once for
-// the model and the level that started the work. Facts only: rows are ordered
-// by level, model and plan, never by a result.
+// Facts only: rows are ordered by level, model and plan, never by a result (#836).
 
 import (
 	"slices"
@@ -14,32 +11,23 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UsageModelsMinLaunches is the number of launches under which a row shows its
-// count and no median.
 const UsageModelsMinLaunches = 5
 
-// UsageCreditCauses are the causes of an emergency switch that mean the
-// subscription ran out of credit.
 func UsageCreditCauses() []string {
 	return []string{string(UnavailableCauseExhausted), string(UnavailableCauseTurnCut)}
 }
 
 type UsageChainSession struct {
-	ID        int64
-	StartedAt time.Time
-	EndedAt   *time.Time
-	// HandoffOpen is true while a handoff of the session is neither done nor abandoned.
-	HandoffOpen bool
-	// CreditSwitched is true when an emergency switch left it for lack of credit.
+	ID             int64
+	StartedAt      time.Time
+	EndedAt        *time.Time
+	HandoffOpen    bool
 	CreditSwitched bool
-	// TurnFailure is the kind of the failed turn it is still on, empty when none.
-	TurnFailure apiv3.TurnFailureKind
-	// Stuck is true when a session_stuck incident was raised on it.
-	Stuck bool
+	TurnFailure    apiv3.TurnFailureKind
+	Stuck          bool
 }
 
-// UsageChainEdge is one done handoff, warm hibernations included: a woken
-// session continues the launch, it is not a new one.
+// Warm hibernations are included: a woken session continues the launch, it is not a new one.
 type UsageChainEdge struct {
 	PredecessorID int64
 	SuccessorID   int64
@@ -52,12 +40,10 @@ type UsagePlanWindow struct {
 	MeasureCount int
 }
 
-// UsageModelsInput is everything the comparison reads. Items are the rows of
-// the sessions list for the period, so a launch shows the same figures.
+// Items are the rows of the sessions list for the period, so a launch shows the same figures.
 type UsageModelsInput struct {
-	Since time.Time
-	Items []apiv3.UsageSessionItem
-	// Launched marks the sessions Odea started itself.
+	Since    time.Time
+	Items    []apiv3.UsageSessionItem
 	Launched map[int64]bool
 	Chain    []UsageChainSession
 	Edges    []UsageChainEdge
@@ -91,8 +77,6 @@ const (
 	usageLaunchMixedPlans
 )
 
-// BuildUsageModels groups the finished launches of the period by launch level
-// and model. The caller fills Since, Until and leaves the rest to it.
 func BuildUsageModels(in UsageModelsInput) apiv3.UsageModelsResponse {
 	out := apiv3.UsageModelsResponse{MinLaunches: UsageModelsMinLaunches}
 	items := make(map[int64]apiv3.UsageSessionItem, len(in.Items))
@@ -128,8 +112,6 @@ type usageChain struct {
 	handoffs int
 }
 
-// usageChains splits the sessions into the groups the handoffs link. The root
-// is the earliest session nothing handed off to.
 func usageChains(sessions []UsageChainSession, edges []UsageChainEdge) []usageChain {
 	parent := make(map[int64]int64, len(sessions))
 	for _, s := range sessions {
@@ -179,8 +161,8 @@ func usageChains(sessions []UsageChainSession, edges []UsageChainEdge) []usageCh
 	return out
 }
 
-// buildUsageLaunch turns one chain into a launch. A launch that started before
-// the period is ignored: only part of its share would be inside it.
+// A launch that started before the period is ignored:
+// only part of its share would be inside it.
 func buildUsageLaunch(in UsageModelsInput, items map[int64]apiv3.UsageSessionItem, chain usageChain) (usageLaunch, usageLaunchVerdict) {
 	var l usageLaunch
 	root := chain.root
@@ -220,8 +202,6 @@ func buildUsageLaunch(in UsageModelsInput, items map[int64]apiv3.UsageSessionIte
 	return l, usageLaunchUnknownShare
 }
 
-// usageChainTierVerdict keeps a free or local launch only when none of its
-// sessions drew on a paid plan.
 func usageChainTierVerdict(items map[int64]apiv3.UsageSessionItem, chain usageChain) usageLaunchVerdict {
 	for _, s := range chain.sessions {
 		it, ok := items[s.ID]
@@ -272,8 +252,6 @@ func usagePaidLaunch(in UsageModelsInput, items map[int64]apiv3.UsageSessionItem
 	return l, usageLaunchPaid
 }
 
-// usageChainRequests is nil as soon as one session did not report its requests
-// in full.
 func usageChainRequests(items map[int64]apiv3.UsageSessionItem, chain usageChain) *int64 {
 	var total int64
 	for _, s := range chain.sessions {
@@ -366,8 +344,6 @@ func usageModelRow(launches []usageLaunch, shared bool) apiv3.UsageModelRow {
 	return row
 }
 
-// usageMedianShare returns the median share with the margin of the launch or
-// launches that make it, nil when one of those margins is unknown.
 func usageMedianShare(launches []usageLaunch) (share, margin *float64) {
 	sorted := slices.Clone(launches)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].share < sorted[j].share })

@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// WakeupRepository manages thread wakeup schedules and lifecycle transitions.
 type WakeupRepository interface {
 	CreateWakeup(ctx context.Context, w domain.Wakeup) (domain.Wakeup, error)
 	ListWakeups(ctx context.Context, threadID int64, includeAll bool) ([]domain.Wakeup, error)

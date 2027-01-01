@@ -1,8 +1,5 @@
 package gemini
 
-// The turn state, activity, context and tokens of a Gemini conversation held by
-// `agy acp`.
-
 import (
 	"time"
 
@@ -17,14 +14,10 @@ type geminiTokens struct {
 	Turns          int64  `json:"turns"`
 	Requests       *int64 `json:"requests,omitempty"`
 	WithCacheWrite bool   `json:"with_cache_write,omitempty"`
-	// Context: the context fill (`usage_update` of agy acp), and ContextAt the
-	// moment it was taken.
-	Context   int64  `json:"context,omitempty"`
-	ContextAt string `json:"context_at,omitempty"`
+	Context        int64  `json:"context,omitempty"`
+	ContextAt      string `json:"context_at,omitempty"`
 }
 
-// geminiStepTokens: the counters carried by one completed step of a turn,
-// as agy writes them in transcript.jsonl.
 type geminiStepTokens struct {
 	Input     int64
 	CacheRead int64
@@ -35,19 +28,12 @@ func (a *Agent) nowISO() string {
 	return a.now().UTC().Format("2006-01-02T15:04:05.000000Z")
 }
 
-// saidReplyFrom: what the log says of a turn's reply started at `since`.
 func (a *Agent) saidReplyFrom(since, text string) string {
 	return contract.JournalReply(text, since, a.now())
 }
 
-// acpPromptWaitsBackground: under `agy acp`, when a turn starts a `run_command`
-// background task (`IsDaemon: false`), `agy acp` keeps the JSON-RPC
-// `session/prompt` request open (`WaitForConversationFullyIdle`) even after the
-// model has finished its turn (`PLANNER_RESPONSE` without `tool_calls`). Returns
-// true (and the timestamp of the end of the model step) if and only if the current
-// ACP prompt has already gone past `acpStepBefore` in `transcript.jsonl` and the
-// model has come back to rest there: the session is then free to receive a new
-// `session/prompt` (ACP steering) at once, without waiting for the end of the task.
+// Under `agy acp`, a turn that starts a non-daemon `run_command` keeps `session/prompt` open after the model rests
+// (`PLANNER_RESPONSE` without `tool_calls`): the session is free for a steering `session/prompt` at once.
 func (a *Agent) acpPromptWaitsBackgroundWith(c *conversation, ts transcriptState) (bool, string) {
 	if c == nil {
 		return false, ""
@@ -86,15 +72,9 @@ func (a *Agent) now() time.Time {
 	return time.Now()
 }
 
-// transcriptStateOutsideTurnFrom: interprets `transcript.jsonl` when no `session/prompt`
-// of the connector is in flight (`!occ`). An unfinished step of the transcript only
-// signals an autonomous internal wake-up of `agy acp`:
-//  1. if it is after the end of the connector's last turn (`lastStep >
-//     *turnEndStep` when known, otherwise `ModTime > turnEnded`) — rules out a
-//     `session/prompt` cut upstream (e.g. `⚠ NOT_FOUND (code 404)`) without a
-//     final `PLANNER_RESPONSE` nor `ERROR_MESSAGE` in the transcript;
-//  2. and if the file has moved less than `maxTranscriptWakeTimeout` ago — rules
-//     out an internal wake-up that itself aborted silently.
+// With no `session/prompt` in flight, an unfinished transcript step is an internal wake-up of `agy acp` only if
+// it follows the last turn end (a prompt cut upstream, e.g. `⚠ NOT_FOUND (code 404)`, writes no final step) and the file moved
+// less than `maxTranscriptWakeTimeout` ago (a wake-up that aborted silently is not a live turn).
 func (a *Agent) transcriptStateOutsideTurnFrom(ts transcriptState, turnEnded string, turnEndStep *int) (working bool, since string, known bool) {
 	if !ts.known {
 		return false, "", false
@@ -119,13 +99,8 @@ func (a *Agent) transcriptStateOutsideTurnFrom(ts transcriptState, turnEnded str
 	return true, ts.since, true
 }
 
-// busyForDelivery: true if and only if an active model turn holds the
-// conversation (active prompt of the connector or internal wake-up of `agy acp`,
-// in which case the `PostInvocation` hook delivers in the middle of the turn
-// without interrupting a synchronous tool). False when an ACP `session/prompt` is
-// only waiting for the end of a background task after `Done.`: `pousser()` then
-// immediately sends a new `session/prompt` that makes the old one yield
-// (`stopReason: "end_turn"`) while keeping the background task alive.
+// True while a model turn holds the conversation (a connector prompt or an internal wake-up of `agy acp`): the PostInvocation hook delivers mid-turn.
+// False when `session/prompt` only awaits a background task after `Done.`: `pousser()` then steers at once.
 func (a *Agent) busyForDelivery(c *conversation) bool {
 	if c == nil {
 		return false
@@ -166,10 +141,6 @@ func (a *Agent) busyForDelivery(c *conversation) bool {
 	return false
 }
 
-// ReadTurnState: contract.ReadsTurnState — a turn is still running (active prompt
-// started by the connector, or internal wake-up of `agy acp` visible in the
-// transcript while the ACP process lives; false if the model has finished speaking
-// and is only waiting for a background task).
 func (a *Agent) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	a.mu.Lock()
 	c := a.convs[s.Key]
@@ -184,11 +155,6 @@ func (a *Agent) ReadTurnStateCondition(s *contract.LocalSession) string {
 	return a.followedCondition(s)
 }
 
-// ReadActivity: contract.ReadsActivity — working during an active model step
-// (connector prompt or internal wake-up of `agy acp`) or while a live
-// non-daemon background task (command or subagent) is executing, idle
-// otherwise (including when only a standing daemon or schedule timer exists).
-// No permission wait (bypass).
 func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool, error) {
 	a.mu.Lock()
 	c := a.convs[s.Key]
@@ -217,8 +183,6 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 		ts = a.readTranscriptState(path)
 	}
 	if occ {
-		// Same zombie-turn expiry as busyForDelivery: an expired turn reads
-		// idle instead of working.
 		if a.expireStalledACPTurnWith(c, ts) {
 			a.mu.Lock()
 			turnEnded = c.TurnEnd
@@ -249,8 +213,6 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 
 func (a *Agent) ReadActivityCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// readInTurnActivityWith: the activity of a conversation still holding an active
-// model turn (prompt of the connector); ts is its transcript snapshot.
 func (a *Agent) readInTurnActivityWith(c *conversation, since, turnEnded string, ts transcriptState) contract.Activity {
 	if waitsBackground, bgEnd := a.acpPromptWaitsBackgroundWith(c, ts); waitsBackground {
 		if a.hasActiveBackgroundWorkWith(c, true, ts) {
@@ -360,15 +322,9 @@ func clampReportedFloor(c *conversation, t contract.Tokens) contract.Tokens {
 	return t
 }
 
-// ReadTokens: contract.ReadsTokens — the confirmed total of finished turns
-// plus the counters of transcript steps still in flight (step_index above the
-// confirmed floor), accumulated across reads: confirmed + inFlight(steps >
-// floor). At the return of session/prompt, confirmed += resp.Usage and the
-// floor jumps to the last step (reconciles thoughtTokens / cache_write, no
-// derivation from usage_update). The per-counter reportedFloor guarantees the
-// result never decreases (rule 5), even if the transcript is truncated or a
-// turn outgrows the 128 KiB read tail. The transcript is read outside a.mu:
-// snapshot under the lock, disk I/O unlocked, reconcile under the lock.
+// Tokens: confirmed totals of finished turns plus the in-flight steps above the confirmed floor, accumulated across reads.
+// The `session/prompt` return adds its usage and moves the floor (no derivation from usage_update); `reportedFloor` keeps the result monotone.
+// The transcript is read outside a.mu: snapshot under the lock, disk I/O unlocked, reconcile under the lock.
 func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	a.mu.Lock()
 	c := a.convs[s.Key]
@@ -529,9 +485,6 @@ func reconcileTokensLocked(c *conversation, conv string, sameConv bool, confirme
 
 func (a *Agent) ReadTokensCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadContext: contract.ReadsContext — the context fill observed on
-// `usage_update` of `agy acp` (or the last persisted fill). The window (Max) comes
-// from the model catalog.
 func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -539,7 +492,6 @@ func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 	if c == nil {
 		return nil, nil
 	}
-	// Active agy acp server: usage_update feeds LastContext live.
 	if c.acp != nil {
 		if n, at := c.acp.LastContext(); n > 0 {
 			return &contract.Context{Used: n, At: at, Nature: contract.NatureFill}, nil

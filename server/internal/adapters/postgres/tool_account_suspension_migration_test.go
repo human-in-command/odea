@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestToolAccountSuspensionMigration000029 upgrades a populated database: an existing
-// manual_only choice survives, a 'suspended' choice becomes valid, an unknown kind
-// is still refused, and the migration can run twice.
 func TestToolAccountSuspensionMigration000029(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

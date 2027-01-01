@@ -39,7 +39,6 @@ func TestIncrementalTranscriptCursorHandlesAppendRewriteReplaceAndPartial(t *tes
 		t.Fatalf("offset = %d, want %d", off1, len(line1)+len(line2))
 	}
 
-	// Partial line without newline must not advance offset past complete lines.
 	partial := `{"step_index":3,"type":"PLANNER_RESPONSE"`
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -61,7 +60,6 @@ func TestIncrementalTranscriptCursorHandlesAppendRewriteReplaceAndPartial(t *tes
 		t.Fatalf("partial line advanced offset to %d, want %d", off2, off1)
 	}
 
-	// Complete the line with newline -> incremental resume picks up step 3.
 	rest := `,"created_at":"2026-12-20T10:00:10Z","tool_calls":[],"input_tokens":150,"cache_read_tokens":300,"output_tokens":20}` + "\n"
 	f, err = os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -76,12 +74,10 @@ func TestIncrementalTranscriptCursorHandlesAppendRewriteReplaceAndPartial(t *tes
 	if ts3.working || ts3.lastStep != 3 || steps3[3].Input != 150 || steps3[2].Input != 100 {
 		t.Fatalf("incremental append failed: ts=%+v steps=%+v", ts3, steps3)
 	}
-	// Earlier returned map must stay untouched after step 3 was appended.
 	if _, has3 := steps1[3]; has3 {
 		t.Fatal("earlier snapshot map mutated after subsequent read")
 	}
 
-	// In-place rewrite larger than previous offset resets cursor cleanly.
 	rewritten := `{"step_index":1,"type":"PLANNER_RESPONSE","input_tokens":42,"cache_read_tokens":0,"output_tokens":7,"padding":"` + strings.Repeat("b", int(off2)+100) + `"}` + "\n"
 	if err := os.WriteFile(path, []byte(rewritten), 0o600); err != nil {
 		t.Fatal(err)
@@ -91,7 +87,6 @@ func TestIncrementalTranscriptCursorHandlesAppendRewriteReplaceAndPartial(t *tes
 		t.Fatalf("in-place rewrite did not reset cursor: ts=%+v steps=%+v", ts4, steps4)
 	}
 
-	// Atomic rename replacement (new inode) resets cursor cleanly.
 	tmp := path + ".tmp"
 	replaced := `{"step_index":9,"type":"PLANNER_RESPONSE","input_tokens":77,"cache_read_tokens":0,"output_tokens":9}` + "\n"
 	if err := os.WriteFile(tmp, []byte(replaced), 0o600); err != nil {
@@ -199,7 +194,6 @@ func TestPersistCompactJSONAndPrunesOldEndedConversations(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Seed a transcript cursor for oldEnded to verify cleanup on purge.
 	_ = a.transcriptCursorFor(a.transcriptPath(oldEnded.Conversation))
 
 	a.convs = map[string]*conversation{}
@@ -233,7 +227,6 @@ func TestPersistCompactJSONAndPrunesOldEndedConversations(t *testing.T) {
 		t.Fatal("purged conversation transcript cursor must be dropped")
 	}
 
-	// Persisted JSON must be compact (no MarshalIndent indentation).
 	disk, err := os.ReadFile(a.fileState)
 	if err != nil {
 		t.Fatal(err)
@@ -348,7 +341,6 @@ func TestReadTokensStatOnlyCacheHit(t *testing.T) {
 		t.Fatalf("stat-only hit mutated cursor versions: ver %d->%d reset %d->%d", ver1, ver2, reset1, reset2)
 	}
 
-	// Mutating the returned struct must not corrupt the cached copy.
 	tok2.Input = 999999
 	tok3, err := a.ReadTokens(loc)
 	if err != nil || tok3 == nil || tok3.Input != 1300 {
@@ -411,7 +403,6 @@ func TestReadTokensIncrementalAppendDelta(t *testing.T) {
 		_ = f.Close()
 	}
 
-	// Incremental append of step 11 must update tokens without resetting cursor or sharing steps.
 	appendLine(`{"step_index":11,"type":"PLANNER_RESPONSE","input_tokens":400,"cache_read_tokens":800,"output_tokens":40}` + "\n")
 	tok2, err := a.ReadTokens(loc)
 	if err != nil || tok2 == nil || tok2.Input != 1400 || tok2.Output != 240 || tok2.CacheRead != 5800 || tok2.Requests != 2 {
@@ -424,14 +415,12 @@ func TestReadTokensIncrementalAppendDelta(t *testing.T) {
 		t.Fatal("incremental delta read must not mark steps map shared")
 	}
 
-	// Non-PLANNER_RESPONSE append keeps stepsVer unchanged and hits token cache.
 	appendLine(`{"step_index":12,"type":"TOOL_RESPONSE","output":"ok"}` + "\n")
 	tok3, err := a.ReadTokens(loc)
 	if err != nil || tok3 == nil || *tok3 != *tok2 {
 		t.Fatalf("after TOOL_RESPONSE append: %+v err=%v", tok3, err)
 	}
 
-	// Trailing complete JSON without newline counts transiently, then commits cleanly on newline.
 	appendLine(`{"step_index":13,"type":"PLANNER_RESPONSE","input_tokens":200,"cache_read_tokens":300,"output_tokens":15}`)
 	tok4, err := a.ReadTokens(loc)
 	if err != nil || tok4 == nil || tok4.Input != 1600 || tok4.Output != 255 || tok4.Requests != 3 {
@@ -443,7 +432,6 @@ func TestReadTokensIncrementalAppendDelta(t *testing.T) {
 		t.Fatalf("after newline completion: %+v err=%v", tok5, err)
 	}
 
-	// Subsequent committed append resumes delta mode with stepsShared=false.
 	appendLine(`{"step_index":14,"type":"PLANNER_RESPONSE","input_tokens":100,"cache_read_tokens":200,"output_tokens":10}` + "\n")
 	tok6, err := a.ReadTokens(loc)
 	if err != nil || tok6 == nil || tok6.Input != 1700 || tok6.Output != 265 || tok6.Requests != 4 {
@@ -506,7 +494,6 @@ func TestReadTokensFallbackOnTruncationAndRotation(t *testing.T) {
 	reset1 := cur.snap.resetVer
 	cur.mu.Unlock()
 
-	// Truncation to empty file falls back cleanly and preserves reportedFloor monotonicity.
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -521,7 +508,6 @@ func TestReadTokensFallbackOnTruncationAndRotation(t *testing.T) {
 		t.Fatalf("truncation must trigger cursor reset fallback: %d -> %d", reset1, reset2)
 	}
 
-	// Atomic rotation (new inode) with a new step 13 falls back to full read and adds step 13.
 	tmp := path + ".rotated"
 	step13 := `{"step_index":13,"type":"PLANNER_RESPONSE","input_tokens":500,"cache_read_tokens":1000,"output_tokens":50}` + "\n"
 	if err := os.WriteFile(tmp, []byte(step13), 0o600); err != nil {
@@ -686,7 +672,6 @@ func TestTranscriptStatusErrorCanceledAndCheckpoint(t *testing.T) {
 		}
 	}
 
-	// CHECKPOINT at rest must not flip working=true or advance lastStep.
 	atRest := strings.Join([]string{
 		`{"step_index":1,"type":"USER_INPUT","created_at":"2026-12-20T10:00:00Z"}`,
 		`{"step_index":2,"type":"PLANNER_RESPONSE","created_at":"2026-12-20T10:00:05Z","tool_calls":[]}`,
@@ -697,7 +682,6 @@ func TestTranscriptStatusErrorCanceledAndCheckpoint(t *testing.T) {
 		t.Fatalf("CHECKPOINT at rest corrupted state: %+v", tsRest)
 	}
 
-	// CHECKPOINT mid-turn must keep working=true and lastStep on the real step.
 	midTurn := strings.Join([]string{
 		`{"step_index":1,"type":"USER_INPUT","created_at":"2026-12-20T10:00:00Z"}`,
 		`{"step_index":2,"type":"CHECKPOINT","created_at":"2026-12-20T10:00:01Z"}`,

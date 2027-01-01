@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// DeckReviewRepository handles deck reading watermarks, operator human
-// agent resolution, deck review state transitions, and deck system messages.
 type DeckReviewRepository interface {
 	InsertDeckSystemMessage(ctx context.Context, th domain.ThreadSummary, causedByAgent int64, content, event string, rawEventData []byte, now time.Time) (int64, error)
 	UpsertDeckReadFiled(ctx context.Context, userID, deckID int64, comment string, signalled bool, now time.Time) error

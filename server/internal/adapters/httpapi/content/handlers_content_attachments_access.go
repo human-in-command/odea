@@ -160,7 +160,7 @@ func (h *Handler) handleDownloadAttachment(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	defer func() { _ = rc.Close() }() // read-only object stream
+	defer func() { _ = rc.Close() }()
 
 	servedCT, mode := domain.AttachmentDownloadPolicy(att.ContentType)
 	writeAttachment(w, r, att, rc, servedCT, mode)
@@ -183,7 +183,6 @@ func writeAttachment(writer http.ResponseWriter, request *http.Request, att doma
 	}
 	writer.Header().Set("Content-Length", strconv.FormatInt(att.SizeBytes, 10))
 	writer.WriteHeader(http.StatusOK)
-	// Best-effort streaming copy after headers are committed.
 	_, _ = io.Copy(writer, reader)
 }
 

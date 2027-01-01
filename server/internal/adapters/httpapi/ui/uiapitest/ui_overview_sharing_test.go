@@ -152,7 +152,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now().UTC()
 
-	// Seed users: owner, teammate without machine, guest, and a solo user with only a default team.
 	var ownerID, teammateID, guestID, soloID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -200,7 +199,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 	guestHeaders := makeHeaders(guestID, "tok-guest")
 	soloHeaders := makeHeaders(soloID, "tok-solo")
 
-	// Seed solo organization with only a default team and no sharing (tests D3 gating).
 	var soloOrgID, soloDefaultTeamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO organizations (name, created_at) VALUES ('Solo Org', $1) RETURNING id
@@ -224,7 +222,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		t.Fatalf("seed solo team_member: %v", err)
 	}
 
-	// Seed shared organization with default team + non-default shared team.
 	var orgID, defaultTeamID, sharedTeamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO organizations (name, created_at) VALUES ('Studio Org', $1) RETURNING id
@@ -269,8 +266,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		t.Fatalf("seed default team_member: %v", err)
 	}
 
-	// Seed owner's machine, human agents, lent/private/expired/revoked agents and sessions.
-	// Note: teammate has NO machine at all.
 	var ownerMachID, agoraMachID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO machines (name, owner_user_id, kind, is_operator, is_interface, created_at)
@@ -376,7 +371,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		t.Fatalf("seed presence: %v", err)
 	}
 
-	// Grant 1 active availability (with liaison_session_id), 1 expired, 1 revoked.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO availabilities (agent_id, team_id, direction, granted_by, granted_at, liaison_session_id)
 		VALUES ($1, $2, 'both', $3, $4, $5)
@@ -396,7 +390,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		t.Fatalf("seed revoked availability: %v", err)
 	}
 
-	// Seed threads: shared team thread, 1-on-1 participants-only team thread, and personal thread.
 	var sharedThreadID, oneToOneThreadID, privateThreadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, created_by, state, scope, team_id, team_visibility, created_at, last_activity_at)
@@ -420,7 +413,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		t.Fatalf("seed private thread: %v", err)
 	}
 
-	// Add participants and messages in the shared thread.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
 		VALUES ($1, $2, $3, 'member', $4),
@@ -438,7 +430,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		t.Fatalf("seed messages: %v", err)
 	}
 
-	// 1. Solo user (default team only, no active sharing) -> D3 gate keeps orgs/teams/liaisons empty.
 	t.Run("SoloUserDefaultTeamOnlyOmitsSharingMetadata", func(t *testing.T) {
 		resp, body, raw := doJSON(http.MethodGet, "/api/v3/ui/overview?window_h=3", nil, soloHeaders)
 		if resp.StatusCode != http.StatusOK {
@@ -459,14 +450,12 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		}
 	})
 
-	// 2. Owner sees active liaison, team ring metadata, shared thread sharing/external, and own private data.
 	t.Run("OwnerOverviewIncludesLiaisonsAndSharing", func(t *testing.T) {
 		resp, body, raw := doJSON(http.MethodGet, "/api/v3/ui/overview?window_h=3", nil, ownerHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("owner overview status=%d body=%s", resp.StatusCode, raw)
 		}
 
-		// Top-level liaisons must contain only the 1 active availability (not expired or revoked).
 		liaisons, _ := body["liaisons"].([]any)
 		if len(liaisons) != 1 {
 			t.Fatalf("owner liaisons len=%d, want 1 (raw=%s)", len(liaisons), raw)
@@ -479,7 +468,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 			t.Fatalf("unexpected owner liaison state: %v", l0)
 		}
 
-		// Session liaisons on lia01.
 		win := body["window"].(map[string]any)
 		var foundLiaSess bool
 		for _, item := range win["sessions"].([]any) {
@@ -500,7 +488,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 			t.Fatalf("owner overview missing session lia01")
 		}
 
-		// Shared thread carries sharing + team_id + external teammate author; private thread has sharing=nil.
 		var foundSharedTh, foundPrivateTh bool
 		for _, item := range win["threads"].([]any) {
 			th := item.(map[string]any)
@@ -531,7 +518,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 			t.Fatalf("owner missing threads: shared=%v private=%v", foundSharedTh, foundPrivateTh)
 		}
 
-		// Sharing summary includes organization, team members (with has_machine flags), lent agents, and shared threads.
 		sharing := body["sharing"].(map[string]any)
 		if sharing["active"] != true {
 			t.Fatalf("expected sharing.active=true, got %v", sharing["active"])
@@ -556,7 +542,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		}
 	})
 
-	// 3. Teammate without machine sees shared team, members, shared thread, and opaque lent agent — ZERO leakage!
 	t.Run("TeammateWithoutMachineSeesOpaqueSharingWithZeroLeakage", func(t *testing.T) {
 		resp, body, raw := doJSON(http.MethodGet, "/api/v3/ui/overview?window_h=3", nil, teammateHeaders)
 		if resp.StatusCode != http.StatusOK {
@@ -589,7 +574,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 			}
 		}
 
-		// Top-level liaisons: opaque lent agent visible to teammate under public fallback name (never raw folder name).
 		const wantPublicLent = "agent of Studio Owner · Claude Code"
 		if strings.Contains(raw, "lent-agent") {
 			t.Errorf("SECURITY LEAK: teammate overview exposed raw agent name \"lent-agent\": %s", raw)
@@ -603,7 +587,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 			t.Fatalf("unexpected teammate liaison: %v", l0)
 		}
 
-		// Session lia01 is visible as opaque session with liaisons populated and private fields redacted.
 		win := body["window"].(map[string]any)
 		sessions := win["sessions"].([]any)
 		if len(sessions) != 1 {
@@ -617,7 +600,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 			t.Fatalf("teammate lia01 missing session.liaisons: %v", s0["liaisons"])
 		}
 
-		// Shared thread visible with sharing + external lent agent; 1-on-1 and personal threads excluded.
 		threads := win["threads"].([]any)
 		if len(threads) != 1 {
 			t.Fatalf("teammate threads len=%d, want 1 (only Shared Design Thread): %v", len(threads), threads)
@@ -634,7 +616,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 			t.Fatalf("expected masked lent agent in teammate's external list, got %v", ext)
 		}
 
-		// Sharing summary includes team, members with has_machine flags, lent agent, and shared thread.
 		sharing := body["sharing"].(map[string]any)
 		if sharing["active"] != true {
 			t.Fatalf("expected teammate sharing.active=true, got %v", sharing)
@@ -662,7 +643,6 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		}
 	})
 
-	// 4. Guest user sees zero team liaisons, zero team threads, zero org/team sharing metadata.
 	t.Run("GuestUserExcludedFromTeamSharing", func(t *testing.T) {
 		resp, body, raw := doJSON(http.MethodGet, "/api/v3/ui/overview?window_h=3", nil, guestHeaders)
 		if resp.StatusCode != http.StatusOK {

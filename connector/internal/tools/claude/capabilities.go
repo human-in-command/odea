@@ -1,5 +1,3 @@
-// The adapter's identity and capability methods (capabilities = methods of the
-// adapter).
 package claude
 
 import (
@@ -12,41 +10,30 @@ func (*Claude) ShortName() string   { return "claude" }
 func (*Claude) Label() string       { return "Claude Code" }
 func (*Claude) Providers() []string { return []string{"anthropic"} }
 
-// SupportsParallelAccounts: contract.ParallelAccounts — Claude Code uses a
-// single global credentials file and does not support multiple accounts in
-// parallel on one installation, by design.
+// Claude Code keeps one global credentials file: no parallel accounts on one installation, by design.
 func (*Claude) SupportsParallelAccounts() bool { return false }
 
 var _ contract.ParallelAccounts = (*Claude)(nil)
 
-// TestedRange declares the inclusive SemVer range of Claude Code CLI versions
-// tested with this adapter.
 func (*Claude) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: MessagingVersion, Max: "2.9.999"}
 }
 
-// WelcomeCap: contract.WelcomeCap — 10,000 characters: beyond that,
-// Claude Code only shows a 2 KB preview of the SessionStart hook output (see the
-// header of `test_fiche_legere.py`). No known byte limit.
+// Beyond this size Claude Code shows only a 2 KB preview of the SessionStart hook output
+// (no other known byte limit).
 func (*Claude) WelcomeCap() (int, int) { return 10000, 0 }
 
-// Listening, AckOnInput, ReplyFooter: contract.DeliveryProperties. Dropping a
-// message proves the session is listening (its messaging); and each message
-// carries the footer "Répondre dans le fil : odea ecrire …", as with the other
-// tools: Claude Code's envelope pushes towards SendMessage. The acknowledgement
-// waits for the real entry (inputs.go) — a message waiting on the machine stays
-// "delivered, not read".
+// The acknowledgement waits for the real entry (inputs.go): a message waiting on the machine stays
+// "delivered, not read". Each message carries the reply footer, since Claude Code's envelope pushes towards SendMessage.
 func (*Claude) Listening() bool   { return true }
 func (*Claude) AckOnInput() bool  { return true }
 func (*Claude) ReplyFooter() bool { return true }
 
-// WhyNot: the rest of "does not implement compacter()".
 func (*Claude) WhyNot() map[string]string {
 	return map[string]string{"odea/session.compact.trigger": "Claude Code only compacts externally in -p/SDK mode, no path for " +
 		"an interactive session"}
 }
 
-// AllMeans: the `@implementation` of each capability.
 func (*Claude) AllMeans() map[string]contract.Means {
 	o := contract.Observed
 	return map[string]contract.Means{
@@ -63,12 +50,9 @@ func (*Claude) AllMeans() map[string]contract.Means {
 	}
 }
 
-// spawned: `claude stop`; not spawned by Odea, its process is found in the
-// registry (termination.go).
 const viaTerminate = "claude stop <job>; not spawned: process from ~/.claude/sessions registry " +
 	"(key or pid, start verified), SIGTERM then SIGKILL"
 
-// Detail: `precision_livrer` (an open delivery only).
 func (c *Claude) Detail(id string, ctx any) string {
 	s, _ := ctx.(*contract.LocalSession)
 	if id != "odea/session.wake.push" || s == nil {

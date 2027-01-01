@@ -8,11 +8,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSleepingSessionListingPG18 verifies on real PostgreSQL that a sleeping
-// session — ended, with a hibernated handoff — keeps its place in the lists:
-// the interface's session list and `odea pulse` show it whether its thread is
-// open or closed, and the end-without-thread loop takes the one with no open
-// thread as a candidate, asleep (#1020).
+// Guards #1020: a sleeping session keeps its place in the session list and odea pulse, whether its thread is open or closed.
 func TestSleepingSessionListingPG18(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -42,8 +38,6 @@ func TestSleepingSessionListingPG18(t *testing.T) {
 		t.Fatalf("seed agent: %v", err)
 	}
 
-	// seedSleeping stores one sleeping session launched by Odea: ended, then put
-	// to sleep, with the spawn action the end-without-thread loop looks for.
 	seedSleeping := func(code string) int64 {
 		t.Helper()
 		var sessID int64
@@ -98,7 +92,6 @@ func TestSleepingSessionListingPG18(t *testing.T) {
 		}
 	}
 
-	// One open thread holds the first session, and nothing holds the second.
 	var openThreadID, closedThreadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, created_by, created_session, created_at, state, scope, owner_user_id, last_activity_at)
@@ -162,8 +155,6 @@ func TestSleepingSessionListingPG18(t *testing.T) {
 		t.Fatalf("a sleeping session must keep its place in the pulse, got %v", inPulse)
 	}
 
-	// End-without-thread selects sleeping (closed or left) and open-left sessions,
-	// excluding open-thread sessions and fresh launches with no thread history.
 	workerRepo := postgres.NewWorkerRepo(pool)
 	threadless, err := workerRepo.ListThreadlessSessions(ctx)
 	if err != nil {

@@ -8,14 +8,9 @@ import (
 	"testing"
 )
 
-// The Network view (GET /api/v3/ui/overview) was built as map[string]any
-// literals; this test pins that the typed payload marshals to the same JSON
-// values — same keys, same absent/null/"" distinctions — key order aside
-// (maps encode sorted, structs in declaration order; the wire contract is
-// the set of keys and values).
+// Pins the typed overview payload to the same JSON values as the former maps: same keys, and
+// absent, null and "" kept apart (key order aside).
 
-// TestUIOverviewPayloadJSONParity compares a full overview answer, old maps
-// versus new structs, value for value.
 func TestUIOverviewPayloadJSONParity(t *testing.T) {
 	teamID := int64(10)
 	sessID := int64(99)
@@ -294,9 +289,6 @@ func TestUIOverviewPayloadJSONParity(t *testing.T) {
 	}
 }
 
-// TestUIOverviewWireDetails pins the distinctions the view relies on: null
-// versus absent for the conditional keys, [] never null for the lists, the
-// always-null waiting fields, and handed_off as an integer.
 func TestUIOverviewWireDetails(t *testing.T) {
 	empty := OverviewResponse{
 		Window: overviewWindow{
@@ -362,8 +354,6 @@ func TestUIOverviewWireDetails(t *testing.T) {
 
 func boolPtr(v bool) *bool { return &v }
 
-// TestOverviewSessionEntryCarriesSpawnParentCode pins that the spawn parent
-// read from the row reaches the wire entry, and stays null without one.
 func TestOverviewSessionEntryCarriesSpawnParentCode(t *testing.T) {
 	var listening, busy, silent int
 	b := &overviewSessionBuild{listening: &listening, busy: &busy, silent: &silent}

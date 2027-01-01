@@ -27,8 +27,6 @@ func (s *flexString) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// strictBool decodes a JSON boolean and silently resets to false on null or any
-// non-boolean type.
 type strictBool bool
 
 func (b *strictBool) UnmarshalJSON(raw []byte) error {
@@ -42,8 +40,6 @@ func (b *strictBool) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// flexBool decodes any JSON value according to truthiness without failing on
-// non-boolean types.
 type flexBool bool
 
 func (b *flexBool) UnmarshalJSON(raw []byte) error {

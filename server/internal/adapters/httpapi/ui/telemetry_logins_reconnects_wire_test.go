@@ -16,11 +16,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// The tests in this file prove that the typed responses of the telemetry,
-// logins and reconnects routes write the exact same bytes as the maps they
-// replaced. Free JSON by nature: front_server.recents entries in
-// uiTelemetryFrontServer (map[string]json.RawMessage).
-
 func telemetryWireBytes(t *testing.T, v any) string {
 	t.Helper()
 	rec := httptest.NewRecorder()
@@ -108,7 +103,6 @@ func TestUITelemetrySnapshotAndResetWireUnchanged(t *testing.T) {
 		t.Fatalf("RecordFront = %d, want 3", gotCount)
 	}
 
-	// Build the former Snapshot output on the same inputs.
 	ts := now.UTC().Format(time.RFC3339Nano)
 	oldRecents := make([]map[string]any, 0, 3)
 	for _, ev := range oldEvents {

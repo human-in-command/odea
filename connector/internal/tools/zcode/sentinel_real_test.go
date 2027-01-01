@@ -1,11 +1,7 @@
 package zcode
 
-// The proof on the REAL engine — never in ordinary runs: guarded by
-// ODEA_TEST_MOTEUR_REEL=1, started by hand. The user: "local estimates are not
-// good enough for me" — here, everything is measured on the real zcode, throwaway
-// session, a single model call.
-//
-// 	ODEA_TEST_MOTEUR_REEL=1 go test ./internal/tools/zcode/ -run TestRealEngine -v
+// Proof on the REAL engine, never in ordinary runs: guarded by ODEA_TEST_MOTEUR_REEL=1
+// (a real model call, on a throwaway session).
 
 import (
 	"context"
@@ -107,7 +103,7 @@ func realVaultKey(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// the first coding plan key — the measurement NEVER logs its value
+	// The measurement never logs the value of the first coding plan key.
 	var vault map[string]string
 	if err := json.Unmarshal(raw, &vault); err != nil {
 		t.Fatal(err)
@@ -121,11 +117,8 @@ func realVaultKey(t *testing.T) string {
 	return ""
 }
 
-// TestRealEngineResumeOnOpenSession: the premise of the automatic resume —
-// session/resume on a session STILL OPEN in the SAME engine (the engine survived
-// the stream cut). WITHOUT a turn: no model call.
-//
-//	ODEA_TEST_MOTEUR_REEL=1 go test ./internal/tools/zcode/ -run TestRealEngineResumeOnOpenSession -v
+// Premise of the automatic resume: session/resume on a session still open in the same
+// engine, which survived the stream cut. No turn, so no model call.
 func TestRealEngineResumeOnOpenSession(t *testing.T) {
 	if os.Getenv("ODEA_TEST_MOTEUR_REEL") == "" {
 		t.Skip("validation manuelle uniquement : ODEA_TEST_MOTEUR_REEL=1")

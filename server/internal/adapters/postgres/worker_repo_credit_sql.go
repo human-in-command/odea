@@ -2,15 +2,10 @@ package postgres
 
 import "odea/shared/apiv3"
 
-// The open-credit-sessions query of the worker repository, kept in its own file
-// so worker_repo_credit.go stays under the architecture gate's line cap.
+// Kept apart so worker_repo_credit.go stays under the architecture gate's line cap.
 
-// listOpenCreditSessionsSQL gathers, for one owner, every open non-human session
-// with its credit-switch lineage, handoff and termination state, message waits
-// and launch origin. $2 is the chain-alive cutoff (now minus
-// domain.ChainAliveMaxAge), $3 and $4 the spawn and terminate action types;
-// the first-turn-over fragment is shared with FindAliveChainLaunch
-// (firstTurnOverSQL).
+// $2 is the chain-alive cutoff (now minus domain.ChainAliveMaxAge), $3 and $4 the spawn and terminate action types.
+// The first-turn-over fragment is shared with FindAliveChainLaunch (firstTurnOverSQL).
 var listOpenCreditSessionsSQL = `
 
 		WITH RECURSIVE switched AS (

@@ -21,7 +21,6 @@ func TestSessionSubscriptionKeyPrefersAccountAndIsolatesSiblings(t *testing.T) {
 		{MachineID: 1, Tool: "gemini", ToolAccountID: &accC},
 	}
 
-	// Explicit tool_account_id always wins, even on a multi-account machine.
 	if got := SessionSubscriptionKey(ArbitrationSession{
 		Adapter: "claude-code", MachineID: 3, ToolAccountID: &accB,
 	}, insts, accounts); got != SubscriptionKey(accB, "anthropic") {
@@ -33,7 +32,6 @@ func TestSessionSubscriptionKeyPrefersAccountAndIsolatesSiblings(t *testing.T) {
 		t.Fatalf("explicit account A = %q, want %q", got, SubscriptionKey(accA, "anthropic"))
 	}
 
-	// Legacy session without tool_account_id resolves unambiguously via machine installation.
 	if got := SessionSubscriptionKey(ArbitrationSession{
 		Adapter: "claude-code", MachineID: 1,
 	}, insts, accounts); got != SubscriptionKey(accA, "anthropic") {
@@ -45,14 +43,12 @@ func TestSessionSubscriptionKeyPrefersAccountAndIsolatesSiblings(t *testing.T) {
 		t.Fatalf("legacy machine 2 = %q, want %q", got, SubscriptionKey(accB, "anthropic"))
 	}
 
-	// Legacy session on an unbound machine with a single provider account attributes to that account.
 	if got := SessionSubscriptionKey(ArbitrationSession{
 		Adapter: "gemini", MachineID: 99,
 	}, insts, accounts); got != SubscriptionKey(accC, "google") {
 		t.Fatalf("legacy single-account provider = %q, want %q", got, SubscriptionKey(accC, "google"))
 	}
 
-	// Legacy session without tool_account_id on a multi-account machine never conflates siblings.
 	if got := SessionSubscriptionKey(ArbitrationSession{
 		Adapter: "claude-code", MachineID: 3,
 	}, insts, accounts); got != "" {
@@ -73,7 +69,6 @@ func TestExpandCatalogForInstallationsMultiSubscription(t *testing.T) {
 		{ID: "gemini-4-neon-medium", Rank: StandardRank, Account: "google", Tool: "gemini"},
 	}
 
-	// Unbound: expands onto all 3 subscriptions of anthropic; provider with no account stays ToolAccountID=0.
 	unbound := ExpandCatalogForAccounts(base, accounts)
 	var ccIDs []int64
 	googleZero := false
@@ -92,7 +87,6 @@ func TestExpandCatalogForInstallationsMultiSubscription(t *testing.T) {
 		t.Fatal("expected unowned provider model to stay ToolAccountID=0")
 	}
 
-	// Bound: claude-code bound only to A and B; opencode bound only to C.
 	insts := []Installation{
 		{Tool: "claude-code", Accounts: []InstallationAccount{{ToolAccountID: accA}, {ToolAccountID: accB}}},
 		{Tool: "opencode", Accounts: []InstallationAccount{{ToolAccountID: accC}}},

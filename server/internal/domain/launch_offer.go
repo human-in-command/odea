@@ -7,8 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// LaunchMachineFacts is what a launch offer knows of one machine besides what
-// the launch itself checks. A nil figure is unknown.
 type LaunchMachineFacts struct {
 	Name           string
 	Offline        bool
@@ -16,15 +14,11 @@ type LaunchMachineFacts struct {
 	Load           *apiv3.MachineLoad
 }
 
-// LaunchMissingFor names what a machine lacks when its launch is refused with
-// ref. declared and available count the tools installed on the machine and
-// those its owner lets Odea launch.
 func LaunchMissingFor(ref *Refusal, declared, available int) apiv3.LaunchMissing {
 	code := apiv3.LaunchMissingRefused
 	switch {
 	case declared == 0:
 		code = apiv3.LaunchMissingNoAgent
-	// Before the count of available tools: a tool that waits is not one of them.
 	case ref.Code == apiv3.CodeToolConsentRequired:
 		code = apiv3.LaunchMissingToolConsentRequired
 	case available == 0:
@@ -47,10 +41,7 @@ func refusesField(ref *Refusal, name string) bool {
 	return slices.ContainsFunc(ref.Fields, func(f apiv3.FieldProblem) bool { return f.Name == name })
 }
 
-// LaunchProjectStateOf is what a machine knows of the project named repo or
-// folder, by the same matching as the approval the launch asks for. askedFolder
-// is the folder the caller gave: one that no known project contains is unknown,
-// not absent, unlike a project name.
+// A folder no known project contains is unknown, not absent, unlike a project name.
 func LaunchProjectStateOf(tool string, installations []Installation, repo, folder, askedFolder string, choices []InventoryChoice) apiv3.LaunchProjectState {
 	aimed, key := aimedRepository(tool, installations, repo, folder, choices)
 	if aimed == nil {
@@ -65,8 +56,7 @@ func LaunchProjectStateOf(tool string, installations []Installation, repo, folde
 	return apiv3.LaunchProjectNotApproved
 }
 
-// SortLaunchOffers puts the machines that can take the launch first, then orders
-// by name. Load never ranks them: Odea picks no machine.
+// Load never ranks them: Odea picks no machine.
 func SortLaunchOffers(offers []apiv3.LaunchOffer) {
 	slices.SortStableFunc(offers, func(a, b apiv3.LaunchOffer) int {
 		if able := len(a.Missing) == 0; able != (len(b.Missing) == 0) {

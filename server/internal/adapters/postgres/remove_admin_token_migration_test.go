@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestRemoveAdminTokenMigration000031 upgrades a populated database: the tokens of an
-// administration entry are revoked and the entry retired, nothing is deleted, and nothing
-// else is touched. A second run changes nothing.
 func TestRemoveAdminTokenMigration000031(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -62,7 +59,6 @@ func TestRemoveAdminTokenMigration000031(t *testing.T) {
 		t.Fatalf("migrate 000031: %v", err)
 	}
 
-	// The whole state, dates included: the second run must leave it identical.
 	state := func() string {
 		t.Helper()
 		var out string

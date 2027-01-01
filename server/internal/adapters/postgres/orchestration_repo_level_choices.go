@@ -10,8 +10,8 @@ import (
 	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
-// Per-level model choices storage (user_level_model_choices, #838). New small
-// file: orchestration_repo_sessions.go stays under its line ceiling.
+// Per-level model choices storage (user_level_model_choices, #838), in its own file:
+// orchestration_repo_sessions.go stays under its line ceiling.
 
 const levelChoiceRowsSQL = `(
 	SELECT owner_user_id, tool, provider, ''::text AS quota_key, level_rank, model_id, updated_at
@@ -21,7 +21,6 @@ const levelChoiceRowsSQL = `(
 	FROM user_quota_level_model_choices
 )`
 
-// ListUserLevelModelChoices returns the owner's per-level model choices, ordered.
 func (r *OrchestrationRepo) ListUserLevelModelChoices(ctx context.Context, ownerUserID int64) ([]domain.LevelModelChoice, error) {
 	if ownerUserID <= 0 {
 		return nil, nil
@@ -36,8 +35,7 @@ func (r *OrchestrationRepo) ListUserLevelModelChoices(ctx context.Context, owner
 	return []domain.LevelModelChoice{}, nil
 }
 
-// UpsertUserLevelModelChoices writes the owner's per-level choices. Old
-// user_level_overrides rows are untouched.
+// Old user_level_overrides rows are left untouched.
 func (r *OrchestrationRepo) UpsertUserLevelModelChoices(ctx context.Context, ownerUserID int64, choices []domain.LevelModelChoice, resetKeys []toolaccountsports.LevelChoiceKey, now time.Time) error {
 	if ownerUserID <= 0 {
 		return nil
@@ -124,8 +122,7 @@ func (r *OrchestrationRepo) upsertQuotaLevelChoice(ctx context.Context, ownerUse
 	return nil
 }
 
-// ListUserLevelModelChoicesByOwners returns per-level model choices per owner in
-// one batch query (#838).
+// One batch query for all owners (#838).
 func (r *OrchestrationRepo) ListUserLevelModelChoicesByOwners(ctx context.Context, ownerUserIDs []int64) (map[int64][]domain.LevelModelChoice, error) {
 	out := make(map[int64][]domain.LevelModelChoice)
 	if len(ownerUserIDs) == 0 {

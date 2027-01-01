@@ -16,9 +16,7 @@ func startDetached([]string, string, []string, string, string) (int, error) {
 	return 0, contract.NotSupported("detached resume of claude")
 }
 
-// exitJob, jobExitRefused: not applicable outside Windows.
 func exitJob(*exec.Cmd, bool)   {}
 func jobExitRefused(error) bool { return false }
 
-// isArgListTooLong: execve hit the OS argument limit (E2BIG).
 func isArgListTooLong(err error) bool { return errors.Is(err, syscall.E2BIG) }

@@ -1,4 +1,4 @@
-// contract.Connection via `agy login --status` (agy 1.6.4: exit 0 signed in, 1 otherwise; output discarded).
+// `agy login --status` (agy 1.6.4): exit 0 when signed in, 1 otherwise; its output is discarded.
 package gemini
 
 import (

@@ -1,10 +1,6 @@
 package postgres
 
-// toolOutageSQL selects the rows of tool_connections (alias tc, joined to its machine
-// m) that are a real outage, for every reader of them: the tool says it is disconnected,
-// its owner has not turned it off for the machine, and the machine's last declaration
-// still has it installed. A removed or excluded tool stops being reported and keeps its
-// last row. A machine that declared no inventory is not judged.
+// The single definition of a real tool outage, so every reader agrees (alias tc, machine joined as m).
 const toolOutageSQL = `tc.state = 'disconnected'
 	AND NOT EXISTS (
 		SELECT 1 FROM inventory_choices ic

@@ -52,7 +52,6 @@ func TestResolveSessionCreditAccount(t *testing.T) {
 	}
 }
 
-// The recorded installation wins over the one its tool has on the machine.
 func TestSessionAccountReadsTheRecordedInstallation(t *testing.T) {
 	insts := []Installation{
 		{ID: 1, MachineID: 5, Tool: "opencode", ToolAccountID: idPtr(accountA)},
@@ -90,8 +89,6 @@ func failedLaunches(n int, provider string, account int64, now time.Time) []Prov
 	return out
 }
 
-// For each cause, what stops account A leaves the sessions of account B alone, and a
-// session of unknown account is stopped by either, as before accounts were told apart.
 func TestCreditStateIsReadByAccount(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 	since := now.Add(-time.Hour)
@@ -117,9 +114,7 @@ func TestCreditStateIsReadByAccount(t *testing.T) {
 		{"suspended", suspended, room, nil, UnavailableCauseSuspended, UnavailableCauseSuspended},
 		{"free account paused", paused, BackoffQuotaWindows(paused, now), nil, UnavailableCauseExhausted, UnavailableCauseExhausted},
 		{"launch failures", twoAccountsOfOneProvider(), room, failedLaunches(LaunchFailureThreshold, "openrouter", accountA, now), UnavailableCauseLaunchFailures, UnavailableCauseLaunchFailures},
-		// The provider as a whole sees the success of B; the failures of A stand.
 		{"launch failures while B succeeds", twoAccountsOfOneProvider(), room, bSucceeds, UnavailableCauseLaunchFailures, ""},
-		// Launches that name no account say nothing about one of two.
 		{"launch failures of no known account", twoAccountsOfOneProvider(), room, failedLaunches(LaunchFailureThreshold, "openrouter", 0, now), "", UnavailableCauseLaunchFailures},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -158,8 +153,6 @@ func TestCreditBoardQuietAndSuspensionDate(t *testing.T) {
 	if board := NewCreditBoard(accounts, nil, nil, now); !board.Quiet() || board.EarliestSuspension() != nil {
 		t.Fatal("nothing measured, suspended or failing: want a quiet board")
 	}
-	// Two suspensions of one provider, one older than the switching rule: the provider
-	// moves nothing, the account that carries the date does.
 	accounts[0].Suspended, accounts[0].SwitchesSessionsSince = true, &since
 	accounts[1].Suspended = true
 	board := NewCreditBoard(accounts, nil, nil, now)
@@ -171,9 +164,6 @@ func TestCreditBoardQuietAndSuspensionDate(t *testing.T) {
 	}
 }
 
-// What delivery holds back follows the account of the session; without one, it reads
-// the provider of the installation for the credit and that of the tool for a
-// suspension, as it always did.
 func TestDeliveryCreditOf(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 	since := now.Add(-time.Hour)

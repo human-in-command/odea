@@ -11,7 +11,6 @@ import (
 
 var _ projectports.ProjectAutoAnswers = (*ProjectsRepo)(nil)
 
-// GetGlobalAutoAnswerSetting implements projectports.ProjectAutoAnswers.
 func (r *ProjectsRepo) GetGlobalAutoAnswerSetting(ctx context.Context, userID int64) (domain.AutoAnswerSetting, error) {
 	var (
 		threshold string
@@ -26,8 +25,7 @@ func (r *ProjectsRepo) GetGlobalAutoAnswerSetting(ctx context.Context, userID in
 	return autoAnswerSetting(threshold, setAt), nil
 }
 
-// GetProjectAutoAnswerSetting implements projectports.ProjectAutoAnswers. An
-// absent threshold comes back empty: the project follows the global one.
+// An absent threshold comes back empty: the project then follows the global one.
 func (r *ProjectsRepo) GetProjectAutoAnswerSetting(ctx context.Context, repoID int64) (domain.AutoAnswerSetting, error) {
 	var (
 		threshold string
@@ -42,7 +40,6 @@ func (r *ProjectsRepo) GetProjectAutoAnswerSetting(ctx context.Context, repoID i
 	return autoAnswerSetting(threshold, setAt), nil
 }
 
-// SetProjectAutoAnswerThreshold implements projectports.ProjectAutoAnswers.
 func (r *ProjectsRepo) SetProjectAutoAnswerThreshold(ctx context.Context, ownerUserID, repoID int64, threshold domain.AutoAnswerThreshold, now time.Time) error {
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE repositories
@@ -55,7 +52,6 @@ func (r *ProjectsRepo) SetProjectAutoAnswerThreshold(ctx context.Context, ownerU
 	return nil
 }
 
-// CountProjectAutoAnswerFigures implements projectports.ProjectAutoAnswers.
 func (r *ProjectsRepo) CountProjectAutoAnswerFigures(ctx context.Context, ownerUserID, repoID int64, minConfidence int) (domain.AutoAnswerFigures, error) {
 	return countAutoAnswerFigures(ctx, r.q(ctx), ownerUserID, &repoID, minConfidence)
 }

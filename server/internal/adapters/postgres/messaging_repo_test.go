@@ -35,7 +35,6 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	clk := ports.NewFakeClock(now)
 	svc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 
-	// Create two distinct users in separate personal tenants.
 	userA, err := authRepo.CreateUser(ctx, domain.User{
 		Login: "alice_tenant", DisplayName: "Alice", Email: "alice@example.test", State: "active",
 	})
@@ -103,14 +102,12 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 		SessionID: sessB1.ID, SessionCode: sessB1.Code, AgentID: agentB1.ID, AgentName: agentB1.Name,
 	}
 
-	// Subscribe to user_A and machine_A EventBus channels before posting.
 	sub, err := bus.Subscribe(ctx, fmt.Sprintf("user_%d", userA.ID), fmt.Sprintf("machine_%d", machA.ID))
 	if err != nil {
 		t.Fatalf("subscribe: %v", err)
 	}
 	t.Cleanup(func() { _ = sub.Close() })
 
-	// Create thread in tenant A.
 	th, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 		Subject:      "Tenant A private thread",
 		Goal:         "Verify tenant isolation and wakeups",
@@ -120,7 +117,6 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 		t.Fatalf("CreateThread: %v", err)
 	}
 
-	// Tenant B must not see or access Tenant A's thread.
 	pageB, err := svc.ListThreads(ctx, actorB1, messagingapp.ListThreadsInput{})
 	if err != nil {
 		t.Fatalf("ListThreads(B): %v", err)
@@ -132,7 +128,6 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 		t.Fatal("tenant B GetThread succeeded, want forbidden")
 	}
 
-	// Post a message and verify EventBus receives message_created.
 	msg, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 		ThreadID: th.ID,
 		Content:  "Real-time event check",
@@ -153,7 +148,6 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 		}
 	}
 
-	// Schedule a wakeup and verify ClaimDueWakeups with FOR UPDATE SKIP LOCKED.
 	wkRes, err := svc.CreateWakeup(ctx, actorA1, messagingapp.CreateWakeupInput{
 		ThreadID: th.ID,
 		In:       "5m",
@@ -173,7 +167,6 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 			t.Fatalf("tx1 claimed %d wakeups, want wakeup %d", len(claimed1), wkRes.Wakeup.ID)
 		}
 
-		// A concurrent transaction must skip the locked wakeup via SKIP LOCKED.
 		return txMgr.WithinTx(context.Background(), func(tx2Ctx context.Context) error {
 			claimed2, err := msgRepo.ClaimDueWakeups(tx2Ctx, dueAt, 10)
 			if err != nil {
@@ -188,8 +181,6 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 		t.Fatalf("skip-locked check: %v", err)
 	}
 
-	// Cross-tenant isolation for operator actions: tenant B operator must not
-	// withdraw requests, remove participants, or send breadcrumbs referencing tenant A's thread.
 	opB := domain.Actor{Kind: domain.ActorOperator, UserID: userB.ID, UserLogin: userB.Login}
 	reqMsg, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 		ThreadID:          th.ID,
@@ -213,7 +204,6 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 		t.Fatal("tenant B operator SendBreadcrumb on tenant A thread succeeded, want forbidden")
 	}
 
-	// Operator LeaveThread: tenant A operator joins then leaves cleanly.
 	opA := domain.Actor{Kind: domain.ActorOperator, UserID: userA.ID, UserLogin: userA.Login}
 	if _, err := svc.JoinThread(ctx, opA, th.ID, ""); err != nil {
 		t.Fatalf("opA JoinThread: %v", err)
@@ -226,7 +216,6 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 		t.Fatalf("LeaveThread handle = %q, want %q", leaveRes.RemovedHandle, userA.Login+"@odea")
 	}
 
-	// Keyset pagination on ListThreads when last_activity_at order differs from ID order.
 	clk.Advance(time.Minute)
 	th2, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 		Subject:      "Second thread",
@@ -243,7 +232,6 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateThread th3: %v", err)
 	}
-	// Bump th (oldest ID) to be the most recently active thread: order is [th, th3, th2].
 	clk.Advance(time.Minute)
 	if _, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 		ThreadID: th.ID,
@@ -266,7 +254,6 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 		t.Fatalf("page 2 = %d items (hasMore=%v), want [%d] hasMore=false", len(p2.Items), p2.HasMore, th2.ID)
 	}
 
-	// ListThreadRequests before pagination returns requests immediately preceding beforeID in ASC order.
 	req2, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 		ThreadID:          th.ID,
 		Content:           "Request 2",
@@ -292,10 +279,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	}
 }
 
-// TestMessagingRepoCloseReopenGuarded verifies that the close and reopen
-// transitions are guarded on the stored state: a transition whose UPDATE
-// matches no row refuses with the matching 409 instead of overwriting the
-// newer state, and a missing thread stays ErrNotFound.
+// Close and reopen are guarded on the stored state: a stale transition refuses with 409 rather than overwrite a newer state.
 func TestMessagingRepoCloseReopenGuarded(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -361,7 +345,6 @@ func TestMessagingRepoCloseReopenGuarded(t *testing.T) {
 		t.Fatalf("CreateThread: %v", err)
 	}
 
-	// Close then close again: the second UPDATE matches no row and refuses.
 	if _, err := msgRepo.CloseThread(ctx, th.ID, agent.ID, "voluntary", "Done", now); err != nil {
 		t.Fatalf("close open thread: %v", err)
 	}
@@ -375,7 +358,6 @@ func TestMessagingRepoCloseReopenGuarded(t *testing.T) {
 		t.Fatalf("close closed thread: err = %v, want 409 refusal", err)
 	}
 
-	// Reopen then reopen again: same guard on the other direction.
 	if _, err := msgRepo.ReopenThread(ctx, th.ID, now); err != nil {
 		t.Fatalf("reopen closed thread: %v", err)
 	}
@@ -389,7 +371,6 @@ func TestMessagingRepoCloseReopenGuarded(t *testing.T) {
 		t.Fatalf("reopen open thread: err = %v, want 409 refusal", err)
 	}
 
-	// A missing thread stays ErrNotFound rather than a conflict.
 	if _, err := msgRepo.CloseThread(ctx, 987654321, agent.ID, "voluntary", "Done", now); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("close missing thread: err = %v, want ErrNotFound", err)
 	}

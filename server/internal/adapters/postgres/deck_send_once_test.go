@@ -22,7 +22,7 @@ func sendOf(reader domain.Actor, thread domain.ThreadSummary, deckID, humanID in
 	}
 }
 
-// #2815: one answer posts one message, and each answering path records who answered.
+// #2815: one answer posts one message.
 func TestADeckAnswerIsPostedOnceAndNamesWhoAnswered(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)

@@ -10,10 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSessionsSpawnGoldenSourceMigration000054 seeds spawn actions in every
-// recorded shape before the upgrade, then checks that 000054 backfills
-// sessions.spawn_action_id from them, and that a forced rerun leaves
-// already-backfilled rows untouched.
 func TestSessionsSpawnGoldenSourceMigration000054(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -47,9 +43,7 @@ func TestSessionsSpawnGoldenSourceMigration000054(t *testing.T) {
 		}
 		return id
 	}
-	// seedAction records one action. With targetSession nil the action links
-	// through result's session_id and carries the tool account instead, which
-	// is the other shape the backfill must recognise.
+	// With targetSession nil the action links through result's session_id: the second shape the backfill must recognise.
 	seedAction := func(typ string, targetSession *int64, result, params string) int64 {
 		t.Helper()
 		var resultArg, paramsArg any
@@ -76,25 +70,18 @@ func TestSessionsSpawnGoldenSourceMigration000054(t *testing.T) {
 		return fmt.Sprintf(`{"session_id": %d}`, sessionID)
 	}
 
-	// A: target_session_id linked canonical spawn action.
 	sessA := seedSession("gs001")
 	actA := seedAction("agora/host.session.spawn", &sessA, "", `{"level":"basic"}`)
-	// B: result-linked legacy launch action.
 	sessB := seedSession("gs002")
 	actB := seedAction("launch", nil, resultFor(sessB), `{"level":"expert"}`)
-	// C: target_session_id linked legacy spawn action.
 	sessC := seedSession("gs003")
 	actC := seedAction("spawn", &sessC, "", `{"rank":29}`)
-	// D: latest spawn action wins when several targeted the session.
 	sessD := seedSession("gs004")
 	_ = seedAction("agora/host.session.spawn", &sessD, "", `{"level":"basic"}`)
 	actD := seedAction("agora/host.session.spawn", &sessD, "", `{"rank":50}`)
-	// E: no spawn action at all.
 	sessE := seedSession("gs005")
-	// F: a non-spawn action never backfills.
 	sessF := seedSession("gs006")
 	_ = seedAction("effort", &sessF, "", `{"level":"max"}`)
-	// A result with a non-numeric session id must not break the upgrade.
 	_ = seedAction("agora/host.session.spawn", nil, `{"session_id": "not-a-number"}`, `{"level":"max"}`)
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
@@ -125,9 +112,6 @@ func TestSessionsSpawnGoldenSourceMigration000054(t *testing.T) {
 	checkSession(sessE, nil)
 	checkSession(sessF, nil)
 
-	// Idempotent rerun: forget the applied version so the migrator executes
-	// 000054 again. Already-backfilled rows stay untouched; a session spawned
-	// after the upgrade is backfilled by the rerun.
 	sessG := seedSession("gs007")
 	actG := seedAction("agora/host.session.spawn", &sessG, "", `{"level":"standard"}`)
 	checkSession(sessG, nil)

@@ -1,11 +1,7 @@
 package pi
 
-// Turn state, activity, token accounting, and context fill of a Pi conversation.
-//
-// All readings come from what Pi writes: the session file (cumulative usage
-// of the assistant messages and usage entries; the last valid assistant usage's
-// totalTokens for the fill level — Pi's own calculateContextTokens formula) and
-// the turn's event stream (busy, last tool). Nothing is estimated.
+// Readings come only from what Pi writes: the session file and the turn's event stream.
+// Nothing is estimated.
 
 import (
 	"time"
@@ -14,7 +10,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// tokens: persisted totals and latest context fill level of a conversation.
 type tokens struct {
 	Input          int64  `json:"input"`
 	Output         int64  `json:"output"`
@@ -28,7 +23,6 @@ type tokens struct {
 
 func nowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }
 
-// ReadTurnState: contract.ReadsTurnState.
 func (a *Agent) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	a.Mu.Lock()
 	c := a.Convs[s.Key]
@@ -46,8 +40,6 @@ func (a *Agent) ReadTurnStateCondition(s *contract.LocalSession) string {
 	return a.followedCondition(s)
 }
 
-// ReadActivity: contract.ReadsActivity — working during a turn (detail: the
-// last tool Pi reported, from the turn's event stream), idle between turns.
 // Pi asks no per-tool approval, so no waiting state exists.
 func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool, error) {
 	a.Mu.Lock()
@@ -69,9 +61,7 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 
 func (a *Agent) ReadActivityCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadTokens: contract.ReadsTokens — cumulative counters of the session file.
-// `input` is the fresh input only: Pi reports the cached tokens apart, in
-// `cacheRead` (verified on recorded output), never inside `input`.
+// `input` is the fresh input only: Pi reports cached tokens in `cacheRead`, never inside `input`.
 func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -93,8 +83,7 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 
 func (a *Agent) ReadTokensCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadContext: contract.ReadsContext — the fill level at the last LLM call
-// (last valid assistant usage totalTokens), the window from the model catalog.
+// The fill level is the last valid assistant usage's totalTokens (Pi's own formula).
 func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error) {
 	a.Mu.Lock()
 	c := a.Convs[s.Key]
@@ -113,8 +102,7 @@ func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 
 func (a *Agent) ReadContextCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadModel: contract.ReadsModel — `provider/modelId` as the session file's
-// model_change / assistant messages report it.
+// Matches the provider/modelId that Pi's session file reports.
 func (a *Agent) ReadModel(s *contract.LocalSession) (string, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()

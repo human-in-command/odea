@@ -1,7 +1,5 @@
 package postgres
 
-// ContentRepo decks: creation, reads with rounds and round advancement.
-
 import (
 	"context"
 	"encoding/json"
@@ -137,7 +135,6 @@ func (r *ContentRepo) GetDeck(ctx context.Context, threadID, deckID int64, inclu
 	return out, nil
 }
 
-// getDeckRow reads the deck itself, without its blocks, remarks and threads.
 func (r *ContentRepo) getDeckRow(ctx context.Context, threadID, deckID int64) (domain.Deck, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
@@ -182,7 +179,6 @@ func (r *ContentRepo) getDeckRow(ctx context.Context, threadID, deckID int64) (d
 	return out, nil
 }
 
-// completeDeckRow fills the fields derived from the nullable columns of a deck.
 func completeDeckRow(out *domain.Deck, sessionCode, sessionRole, archivedBy, pinnedBy *string, choiceJSON []byte) {
 	out.OriginThreadID = out.ThreadID
 	out.Owner.AgentID = out.OwnerAgent
@@ -207,8 +203,6 @@ func completeDeckRow(out *domain.Deck, sessionCode, sessionRole, archivedBy, pin
 	}
 }
 
-// deckRoundSummaries builds one summary per round of the deck, dating each round's
-// readiness and review from the deck's system messages.
 func deckRoundSummaries(ctx context.Context, q Querier, deck domain.Deck, deckID int64) []domain.DeckRoundSummary {
 	readyByRound := make(map[int]*time.Time)
 	reviewedByRound := make(map[int]*time.Time)
@@ -254,9 +248,7 @@ func deckRoundSummaries(ctx context.Context, q Querier, deck domain.Deck, deckID
 			if deck.ReadyAt != nil {
 				s.ReadyAt = deck.ReadyAt
 			}
-			// the current round's review: the deck's last review, or this round's
-			// review message, each only once the round is delivered (#136); none
-			// for a draft above round 1 (#1915)
+			// Only once the round is delivered (#136); none for a draft above round 1 (#1915).
 			s.ReviewedAt = domain.ReviewOfCurrentRound(deck.State, deck.Round, s.ReadyAt, s.ReviewedAt, deck.ReviewedAt)
 		}
 		rounds = append(rounds, s)
@@ -264,8 +256,6 @@ func deckRoundSummaries(ctx context.Context, q Querier, deck domain.Deck, deckID
 	return rounds
 }
 
-// rewriteBlockForRound replaces a block's content with its latest version at or
-// before targetRound; without a stored version the block is left untouched.
 func (r *ContentRepo) rewriteBlockForRound(ctx context.Context, q Querier, b *domain.Block, targetRound int) error {
 	var (
 		vVer     int

@@ -13,7 +13,6 @@ import (
 
 var _ uiports.UIBootRepository = (*UIRepo)(nil)
 
-// HasPasskeyFactors reports whether at least one passkey auth factor is registered.
 func (r *UIRepo) HasPasskeyFactors(ctx context.Context) (bool, error) {
 	var count int64
 	if err := r.q(ctx).QueryRow(ctx, `SELECT COUNT(*) FROM auth_factors WHERE kind = 'passkey'`).Scan(&count); err != nil {
@@ -22,7 +21,6 @@ func (r *UIRepo) HasPasskeyFactors(ctx context.Context) (bool, error) {
 	return count > 0, nil
 }
 
-// GetAgentDisplay returns the stored message display preference for agentID.
 func (r *UIRepo) GetAgentDisplay(ctx context.Context, agentID int64) (*string, error) {
 	var raw *string
 	err := r.q(ctx).QueryRow(ctx, `SELECT display FROM agents WHERE id = $1`, agentID).Scan(&raw)
@@ -35,7 +33,6 @@ func (r *UIRepo) GetAgentDisplay(ctx context.Context, agentID int64) (*string, e
 	return raw, nil
 }
 
-// GetUserDisplay returns the stored message display preference for userID.
 func (r *UIRepo) GetUserDisplay(ctx context.Context, userID int64) (*string, error) {
 	var raw *string
 	err := r.q(ctx).QueryRow(ctx, `SELECT display FROM users WHERE id = $1`, userID).Scan(&raw)
@@ -48,7 +45,6 @@ func (r *UIRepo) GetUserDisplay(ctx context.Context, userID int64) (*string, err
 	return raw, nil
 }
 
-// SetAgentDisplay updates the message display preference for agentID.
 func (r *UIRepo) SetAgentDisplay(ctx context.Context, agentID int64, display domain.MessageDisplay) error {
 	if _, err := r.q(ctx).Exec(ctx, `UPDATE agents SET display = $1 WHERE id = $2`, string(display), agentID); err != nil {
 		return fmt.Errorf("persist display preference: %w", err)
@@ -56,7 +52,6 @@ func (r *UIRepo) SetAgentDisplay(ctx context.Context, agentID int64, display dom
 	return nil
 }
 
-// SetUserDisplay updates the message display preference for userID.
 func (r *UIRepo) SetUserDisplay(ctx context.Context, userID int64, display domain.MessageDisplay) error {
 	if _, err := r.q(ctx).Exec(ctx, `UPDATE users SET display = $1 WHERE id = $2`, string(display), userID); err != nil {
 		return fmt.Errorf("persist display preference: %w", err)

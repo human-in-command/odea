@@ -25,7 +25,6 @@ while :; do sleep 0.1; done`
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = turn.Stop() })
-	// Blocks until the fake turn, its trap set, opens the pipe.
 	if _, err := os.ReadFile(ready); err != nil {
 		t.Fatal(err)
 	}

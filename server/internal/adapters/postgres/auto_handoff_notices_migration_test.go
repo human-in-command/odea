@@ -58,7 +58,6 @@ func TestAutoHandoffNoticesMigration000103(t *testing.T) {
 	repo := postgres.NewOrchestrationRepo(pool)
 	workerRepo := postgres.NewWorkerRepo(pool)
 
-	// Claim once, reject duplicate, read, clear, and re-arm.
 	claimed, err := repo.ClaimAutoHandoffNotice(ctx, domain.AutoHandoffNotice{
 		SessionID: sess1, OwnerUserID: userID, EffectiveThreshold: 160000, ContextUsed: 170000, NoticedAt: now,
 	})
@@ -96,8 +95,6 @@ func TestAutoHandoffNoticesMigration000103(t *testing.T) {
 		t.Fatalf("second ConsumeAutoHandoffNotice = (%v, %v), want (false, nil)", consumedAgain, err)
 	}
 
-	// Pre-deposited handoff waiting in pace queue does not count toward GetOwnerLastAutoHandoffAt,
-	// stays in auto_handoff_queue across DequeueAutoHandoff, and shows NoteDeposited=true in worker.
 	dueAt := now.Add(15 * time.Minute)
 	queuedH, err := repo.CreateHandoff(ctx, domain.Handoff{
 		SessionID: sess2, AgentID: agentID, State: domain.HandoffStateNote,
@@ -127,7 +124,6 @@ func TestAutoHandoffNoticesMigration000103(t *testing.T) {
 		t.Fatalf("ListActiveHandoffs = (%+v, %v), want NoteDeposited=true", active, err)
 	}
 
-	// Launching from queue transitions to 'launch', sets requested_at, and allows dequeue.
 	var instID, actID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO installations (machine_id, tool) VALUES ($1, 'claude-code') RETURNING id

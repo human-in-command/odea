@@ -1,13 +1,7 @@
 package dsh
 
-// dsh's on-disk state under DSH_HOME (the connector's own dsh-home):
-//
-//	sessions/<project-key>/<id>/session.v4.jsonl.zstd + session.lock
-//	storages/session_projcache/sessions/<id>.json   (plain-JSON projection)
-//
-// The projection is what the adapter reads for tokens, context fill and
-// model — never estimated. The session directory is what proves a session is
-// durable after the connector died (the three first-turn cases).
+// The session directory proves a session is durable after the connector died; the
+// projection is what the adapter reads for tokens, context and model, never estimated.
 
 import (
 	"encoding/json"
@@ -17,7 +11,6 @@ import (
 	"strings"
 )
 
-// Projection: what the projection file says, parsed.
 type Projection struct {
 	// Tokens: tokenUsage.totals (cumulative over the session). Input is the
 	// uncached input; cache read is apart.
@@ -68,8 +61,7 @@ type projectionFile struct {
 	} `json:"record"`
 }
 
-// ParseProjection (pure): parses a projection file. Missing readings stay
-// zero — a missing reading is declared missing, never estimated.
+// A missing reading stays zero: it is declared missing, never estimated.
 func ParseProjection(raw []byte) Projection {
 	var p Projection
 	var f projectionFile
@@ -94,7 +86,6 @@ func ParseProjection(raw []byte) Projection {
 	return p
 }
 
-// projectionFor: the projection file of `id` under the dsh home.
 func projectionFor(dshHome, id string) string {
 	if dshHome == "" || id == "" {
 		return ""
@@ -102,8 +93,6 @@ func projectionFor(dshHome, id string) string {
 	return filepath.Join(dshHome, "storages", "session_projcache", "sessions", encodeSegment(id)+".json")
 }
 
-// SessionDirFor: the session directory of `id` under the dsh home, for the
-// given working directory ("" when dsh has none).
 func SessionDirFor(dshHome, cwd, id string) string {
 	if dshHome == "" || id == "" {
 		return ""
@@ -111,8 +100,7 @@ func SessionDirFor(dshHome, cwd, id string) string {
 	return filepath.Join(dshHome, "sessions", ProjectKey(cwd), encodeSegment(id))
 }
 
-// SessionDurable: whether dsh wrote a session directory for `id` (the session
-// is on disk even if the turn process died — it resumes as a later turn).
+// The session is on disk even if the turn process died: it resumes as a later turn.
 func SessionDurable(dshHome, cwd, id string) bool {
 	dir := SessionDirFor(dshHome, cwd, id)
 	if dir == "" {
@@ -122,8 +110,8 @@ func SessionDurable(dshHome, cwd, id string) bool {
 	return err == nil && st.IsDir()
 }
 
-// encodeSegment (pure): dsh's single-path-segment escaping — safe chars pass,
-// everything else becomes `~XXXX` (uppercase hex, 4 digits).
+// dsh's single-path-segment escaping: safe chars pass, everything else becomes `~XXXX`
+// (uppercase hex, 4 digits).
 func encodeSegment(raw string) string {
 	if raw == "" {
 		return ""
@@ -140,9 +128,7 @@ func encodeSegment(raw string) string {
 	return sb.String()
 }
 
-// ProjectKey (pure): dsh's human-navigable project-directory key for `cwd` —
-// runs of separators (`/`, `\`, `:`) become one `-`, unsafe code units get the
-// `~XXXX` escape, the result is wrapped in `--` and bounded to 251 chars.
+// dsh's project-directory key for `cwd`, as dsh names it on disk.
 func ProjectKey(cwd string) string {
 	if cwd == "" {
 		return "--root--"

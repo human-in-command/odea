@@ -16,18 +16,15 @@ import (
 )
 
 func (h *Handler) registerOrgAndAvailabilityRoutes(mux *http.ServeMux) {
-	// UI permanent erase routes for documents, attachments, and messages (archives mount in httpapi).
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/erase", h.handleUIEraseDocument)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase", h.handleUIEraseAttachment)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase", h.handleUIEraseMessage)
 
-	// UI availabilities and pending team invites.
 	mux.HandleFunc("POST /api/v3/ui/availabilities", h.handleUICreateAvailability)
 	mux.HandleFunc("PATCH /api/v3/ui/availabilities/{availability_id}", h.handleUIPatchAvailability)
 	mux.HandleFunc("DELETE /api/v3/ui/availabilities/{availability_id}", h.handleUIDeleteAvailability)
 	mux.HandleFunc("POST /api/v3/ui/pending-invites/{invite_id}/decide", h.handleUIDecidePendingInvite)
 
-	// UI organizations, teams, memberships, accounts, and invitations.
 	mux.HandleFunc("POST /api/v3/ui/organizations", h.handleUICreateOrganization)
 	mux.HandleFunc("PATCH /api/v3/ui/organizations/{org_id}", h.handleUIRenameOrganization)
 	mux.HandleFunc("POST /api/v3/ui/organizations/{org_id}/invitations", h.handleUICreateInvitation)

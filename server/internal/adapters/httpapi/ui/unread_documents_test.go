@@ -14,9 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The stubs below embed their port interface and answer only what the documents
-// list reads: one document row, no participant, no team, empty counts.
-
 type documentsUnreadBridge struct {
 	rows []httpx.DeckInboxQueryRow
 }
@@ -53,7 +50,6 @@ func (b *documentsUnreadBridge) DeckReadings(context.Context, []domain.DeckReadi
 	return map[int64]domain.DeckReading{}, nil
 }
 
-// unreadableDocumentContexts marks the document's thread unreadable and names the failed read.
 func unreadableDocumentContexts(_ context.Context, _ int64, threadIDs []int64) map[int64]httpx.ThreadContext {
 	out := make(map[int64]httpx.ThreadContext, len(threadIDs))
 	for _, id := range threadIDs {
@@ -96,9 +92,6 @@ func documentsUnreadHandler(t *testing.T) *Handler {
 	})
 }
 
-// The documents page puts the project index down and reads `unread` in the JSON
-// the handler renders: under a space filter the document is hidden and named,
-// without a filter it stays and is named.
 func TestDocumentsNamesAnUnreadProjectIndex(t *testing.T) {
 	cases := []struct {
 		name  string

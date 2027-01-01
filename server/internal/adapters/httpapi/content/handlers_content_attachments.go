@@ -111,7 +111,6 @@ func extractMultipartAttachment(w http.ResponseWriter, r *http.Request) (content
 	}
 	file, hdr, err := r.FormFile("file")
 	if err != nil {
-		// Fall back to first available file part.
 		if r.MultipartForm != nil {
 			for _, list := range r.MultipartForm.File {
 				if len(list) > 0 {
@@ -125,8 +124,8 @@ func extractMultipartAttachment(w http.ResponseWriter, r *http.Request) (content
 	if err != nil || file == nil {
 		return contentapp.UploadAttachmentInput{}, domain.InvalidInput(apiv3.CodeEmptyAttachment, "Missing file part in multipart upload.", "Include a 'file' form field.")
 	}
-	// The part is streamed to the object store (spooled to disk past 32 MiB by
-	// the multipart parser), never read whole into memory.
+	// Streamed to the object store (spooled past 32 MiB by the parser), never read whole into
+	// memory.
 	size := int64(-1)
 	if hdr != nil {
 		size = hdr.Size
@@ -159,7 +158,7 @@ func extractMultipartAttachment(w http.ResponseWriter, r *http.Request) (content
 		ContentType:        ResolveAttachmentContentType(name, partCT, nil),
 		Body:               file,
 		Size:               size,
-		Release:            func() { _ = file.Close() }, // read-only multipart body
+		Release:            func() { _ = file.Close() },
 		SkipCarrierMessage: !carrier,
 	}, nil
 }
@@ -216,9 +215,7 @@ func finishJSONAttachment(request *http.Request, name, contentType, encoded stri
 	}, nil
 }
 
-// extractRawAttachment streams a raw body upload, used by the contract suite: the
-// body stays bounded by the size ceiling, and an oversized upload surfaces as a 413
-// from the reader.
+// extractRawAttachment streams a raw body upload, bounded by the size ceiling.
 //
 //webcontract:raw-body
 func extractRawAttachment(w http.ResponseWriter, r *http.Request, rawCT string) contentapp.UploadAttachmentInput {

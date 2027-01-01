@@ -10,9 +10,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The single trial of a free account (#1022): one claim at a time, never erased by a
-// writer holding an older read of the capabilities, ended by writing the pause. The
-// account and each of its quotas have their own.
+// Trial rules of #1022: one claim at a time, and a writer holding an older read never erases it.
+// The account and each of its quotas have their own trial.
 func TestAccountTrialClaimAndUpsert(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -104,7 +103,6 @@ func assertAccountTrial(ctx context.Context, t *testing.T, repo *postgres.Orches
 	if err != nil || second {
 		t.Fatalf("second claim while held = %v, %v; want false", second, err)
 	}
-	// A writer holding the read from before the claim must not erase the trial.
 	stale := domain.ToolAccount{OwnerUserID: userID, Provider: "grok", Label: "grok", Type: "subscription", Key: key,
 		Capabilities: domain.WriteAccountBackoff(nil, quota, &ended)}
 	got, err := repo.UpsertToolAccount(ctx, stale)
@@ -114,7 +112,6 @@ func assertAccountTrial(ctx context.Context, t *testing.T, repo *postgres.Orches
 	if !domain.TrialHeld(got.Capabilities, quota, now.Add(time.Minute)) {
 		t.Fatalf("a stale writer erased the trial: %s", got.Capabilities)
 	}
-	// Writing the pause (a new failure) ends it, through the read that carries it.
 	next := domain.AdvanceAccountBackoff(&ended, "usage limit reached", now.Add(2*time.Minute), nil)
 	got.Capabilities = domain.WriteAccountBackoff(got.Capabilities, quota, &next)
 	got, err = repo.UpsertToolAccount(ctx, got)
@@ -124,7 +121,6 @@ func assertAccountTrial(ctx context.Context, t *testing.T, repo *postgres.Orches
 	if domain.TrialHeld(got.Capabilities, quota, now.Add(2*time.Minute)) || domain.TrialUntil(got.Capabilities, quota, now.Add(2*time.Minute)) != nil {
 		t.Fatalf("a new failure must end the trial: %s", got.Capabilities)
 	}
-	// An expired trial can be claimed again.
 	again, err := repo.ClaimAccountTrial(ctx, acc.ID, quota, now.Add(3*time.Minute), now.Add(3*time.Minute+domain.TrialWindow))
 	if err != nil || !again {
 		t.Fatalf("claim after the trial ended = %v, %v; want true", again, err)

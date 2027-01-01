@@ -1,11 +1,7 @@
 package domain
 
-// Live events are what the server publishes on its event bus: a name from the
-// closed list below and one payload per name (live_event_payloads.go).
-
 type LiveEventType string
 
-// The live event types.
 const (
 	LiveTypeMessageCreated              LiveEventType = "message_created"
 	LiveTypeMessagePosted               LiveEventType = "message.created"
@@ -70,8 +66,7 @@ const (
 
 type LiveEvent interface{ LiveEventType() LiveEventType }
 
-// LiveEvents lists every live event, keyed by its name. The screens' types are
-// generated from it.
+// The screens' types are generated from it.
 type LiveEvents struct {
 	MessageCreated              LiveMessageCreated              `json:"message_created"`
 	MessagePosted               LiveMessagePosted               `json:"message.created"`

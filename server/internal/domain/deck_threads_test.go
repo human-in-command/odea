@@ -275,28 +275,24 @@ func TestCanDetachDeck(t *testing.T) {
 	}); ref == nil || ref.Status != 403 {
 		t.Fatalf("guest detach must fail 403, got %v", ref)
 	}
-	// Attached thread can detach itself.
 	if ref := CanDetachDeck(DetachDeckInput{
 		Actor: agent, OriginThread: closedOrigin, TargetThread: attached,
 		ActorInOriginScope: true, ActorInTargetScope: true, ActorInTarget: true,
 	}); ref != nil {
 		t.Fatalf("attached thread participant should detach itself, got %v", ref)
 	}
-	// Origin thread (free) participant can revoke attached thread.
 	if ref := CanDetachDeck(DetachDeckInput{
 		Actor: agent, OriginThread: freeOrigin, TargetThread: attached,
 		ActorInOriginScope: true, ActorInTargetScope: true, ActorInOrigin: true,
 	}); ref != nil {
 		t.Fatalf("free origin participant should revoke attached thread, got %v", ref)
 	}
-	// Origin thread (closed) non-creator cannot revoke another attached thread.
 	if ref := CanDetachDeck(DetachDeckInput{
 		Actor: agent, OriginThread: closedOrigin, TargetThread: attached,
 		ActorInOriginScope: true, ActorInTargetScope: true, ActorInOrigin: true, ActorIsOriginCreator: false,
 	}); ref == nil || ref.Status != 403 {
 		t.Fatalf("closed origin non-creator must be refused revoking attached thread, got %v", ref)
 	}
-	// Unrelated sibling attached thread cannot detach another attached thread.
 	if ref := CanDetachDeck(DetachDeckInput{
 		Actor: agent, OriginThread: freeOrigin, TargetThread: attached,
 		ActorInOriginScope: true, ActorInTargetScope: true, ActorInOrigin: false, ActorInTarget: false,

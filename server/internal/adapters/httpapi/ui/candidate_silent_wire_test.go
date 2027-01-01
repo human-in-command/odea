@@ -9,10 +9,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// The tests of this file prove that the typed silent sessions
-// write the same JSON as the maps they replaced. Each former value is the map
-// literal the handler built, copied as it was.
-
 func TestSilentSessionsResponseWire(t *testing.T) {
 	t.Parallel()
 	last := "2026-12-05T15:00:00Z"
@@ -38,9 +34,8 @@ func TestSilentSessionsResponseWire(t *testing.T) {
 	assertSameJSONValue(t, "silent", former, silentSessionsResponse{Sessions: 2, Threads: []silentThreadJSON{thread}, ThresholdMin: 30})
 }
 
-// The work_state of a silent session is the domain's decision on its presence,
-// never a second rule in the handler (#2891): each case is a presence the
-// domain must read, and the bugs it guards against would show as a wrong state.
+// The work state is the domain's decision on the presence, never a second rule in the handler
+// (#2891).
 func TestSilentSessionItemWorkStateFollowsDomain(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)

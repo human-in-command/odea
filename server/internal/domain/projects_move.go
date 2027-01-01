@@ -8,57 +8,33 @@ import (
 	"odea/shared/apiv3"
 )
 
-// RepositoryMoveLiveWindow is how recently a session must have been seen to count as
-// still working in a folder when no proof tells a move from a clone.
 const RepositoryMoveLiveWindow = 30 * time.Minute
 
-// RepositoryMove is the verdict on a session arriving at a path for a repository that
-// is already declared on the same machine at another path.
 type RepositoryMove int
 
 const (
-	// RepositoryMoveNone: the repository is not declared on the machine, or the arrival
-	// path is the declared folder or inside it. Declare the arrival path as is.
 	RepositoryMoveNone RepositoryMove = iota
-	// RepositoryMoveFollow: the declared folder is the folder that arrived, or it is no
-	// longer worked in: the declared path follows the arrival path.
 	RepositoryMoveFollow
-	// RepositoryMoveAmbiguous: the declared folder is another folder, or is still worked
-	// in by a live session (a second clone or a copy, not a move). Nothing is rewritten.
 	RepositoryMoveAmbiguous
 )
 
-// ArrivalFolder is what a connector says of the folder a session arrives in: its proof
-// (empty for a linked worktree or when the connector sends none) and whether the
-// machine's filesystem ignores path case.
 type ArrivalFolder struct {
 	Proof           string
 	CaseInsensitive bool
 }
 
-// MoveInput is what a repository move is decided from. The repository was already tied
-// to the arriving session by its normalized remote key or an alias, never by name.
+// The repository is already tied to the session by its normalized remote key or an alias, never by name.
 type MoveInput struct {
-	DeclaredPath string
-	ArrivalPath  string
-	// DeclaredProof is the connector's proof of the declared folder, recorded earlier.
-	DeclaredProof string
-	// ArrivalProof is the connector's proof of the arrival folder. It is empty for a
-	// linked worktree, and for a connector that sends none.
-	ArrivalProof string
-	// OtherLiveFolders are the working folders of the repository's other live sessions
-	// on the same machine.
+	DeclaredPath     string
+	ArrivalPath      string
+	DeclaredProof    string
+	ArrivalProof     string
 	OtherLiveFolders []string
-	// CaseInsensitive: the machine's filesystem ignores path case, as its connector
-	// probed. Absent means case matters.
-	CaseInsensitive bool
+	CaseInsensitive  bool
 }
 
-// DecideRepositoryMove decides what an arrival does to a declared folder. A proof of
-// the same folder follows the move whatever the window; two different proofs never
-// move it; an arrival without proof against a declared folder that has one (a worktree)
-// never moves it; with no proof on either side, a folder still worked in by another
-// live session is kept. Pure: it compares paths and proofs, never names.
+// Pure: it compares paths and proofs, never names.
+// With no proof on either side, a folder still worked in by another live session is kept.
 func DecideRepositoryMove(in MoveInput) RepositoryMove {
 	declared := foldMovePath(in.DeclaredPath, in.CaseInsensitive)
 	arrival := foldMovePath(in.ArrivalPath, in.CaseInsensitive)
@@ -97,15 +73,10 @@ type PresenceChange struct {
 	DeclaredPath     string
 	NewPath          string
 	OtherLiveFolders []string
-	// ClaimedBy names another project that already declares NewPath (or a folder
-	// containing it) on the machine; empty when none does.
-	ClaimedBy string
-	Confirmed bool
+	ClaimedBy        string
+	Confirmed        bool
 }
 
-// CheckPresenceChange refuses, with 409, an explicit declaration that would move a
-// folder still worked in by a live session, or take a folder another project declares,
-// unless the caller confirmed it. Pure.
 func CheckPresenceChange(in PresenceChange) *Refusal {
 	if in.Confirmed {
 		return nil

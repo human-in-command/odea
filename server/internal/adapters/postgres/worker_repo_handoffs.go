@@ -18,10 +18,6 @@ var (
 	_ workerports.HandoffActionSweepRepository = (*WorkerRepo)(nil)
 )
 
-// Handoff repository: orphan actions, live and abandoned handoffs, pending
-// ends and successor inventory.
-
-// --- 10. Sweeper: Orphan Actions ---
 func (r *WorkerRepo) ListOpenActions(ctx context.Context) ([]workerports.OrphanAction, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -127,7 +123,6 @@ func (r *WorkerRepo) MarkHandoffEndFailedByAction(ctx context.Context, actionID 
 	return nil
 }
 
-// --- 11. Sweeper: Handoffs Expiration & Gentle End ---
 func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]workerports.ActiveHandoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -189,9 +184,7 @@ func (r *WorkerRepo) AbandonHandoff(ctx context.Context, handoffID int64, cause 
 	return true, nil
 }
 
-// SilentlyCancelHandoff transitions a pending handoff_note handoff on an
-// already-ended session to abandoned with seen_at set, without running the
-// automatic handoff circuit breaker or alerting the operator.
+// Does not run the automatic handoff circuit breaker nor alert the operator.
 func (r *WorkerRepo) SilentlyCancelHandoff(ctx context.Context, handoffID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
 	var cancelled bool
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
@@ -238,20 +231,13 @@ func (r *WorkerRepo) maybeExcludeAfterRepeatedAbandons(ctx context.Context, sess
 	return suspendAutoHandoffsAfterAbandon(ctx, QuerierFromContext(ctx, r.pool), sessionID, now, r.crypto)
 }
 
-// autoHandoffBreakerLine is the thread line that says automatic handoffs stop.
 func autoHandoffBreakerLine(sessionID int64, label string, abandoned int) (string, string, []byte, error) {
 	content := domain.HandoffLineAutoSuspended(label, abandoned)
 	event, data, err := domain.EncodeEventFields(domain.AutoHandoffSuspendedEvent(sessionID, abandoned))
 	return content, event, data, err
 }
 
-// suspendAutoHandoffsAfterAbandon applies the automatic handoff circuit
-// breaker once a handoff was abandoned: when the session's abandoned
-// automatic relays reach the domain threshold, the session receives no
-// further automatic handoffs (the guard derives that from the same count),
-// each of its open threads is told once, and a visible incident is
-// persisted. The persisted incident is the once-only marker: later
-// abandonments of an already-suspended session stay silent.
+// The persisted incident is the once-only marker: later abandonments of an already-suspended session stay silent.
 func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID int64, now time.Time, enc contentCrypto) error {
 	s, err := loadAutoBreakerSession(ctx, q, sessionID)
 	if err != nil {
@@ -291,7 +277,6 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 	))
 }
 
-// autoBreakerSession is what the circuit breaker reads of a session.
 type autoBreakerSession struct {
 	abandoned   int
 	agentID     int64
@@ -325,7 +310,6 @@ func loadAutoBreakerSession(ctx context.Context, q Querier, sessionID int64) (au
 	return s, nil
 }
 
-// autoBreakerRecorded reports whether the once-only incident is already there.
 func autoBreakerRecorded(ctx context.Context, q Querier, sessionID int64) (bool, error) {
 	var alreadySuspended bool
 	if err := q.QueryRow(ctx, `
@@ -339,7 +323,6 @@ func autoBreakerRecorded(ctx context.Context, q Querier, sessionID int64) (bool,
 	return alreadySuspended, nil
 }
 
-// tellAutoBreakerThread posts the suspension line of the session.
 func tellAutoBreakerThread(ctx context.Context, q Querier, sessionID, agentID int64, label string, abandoned int, now time.Time, enc contentCrypto) error {
 	content, launchEvent, data, err := autoHandoffBreakerLine(sessionID, label, abandoned)
 	if err != nil {
@@ -349,8 +332,6 @@ func tellAutoBreakerThread(ctx context.Context, q Querier, sessionID, agentID in
 	if err != nil {
 		return err
 	}
-	// Post the suspension alert only in the origin thread, if it participates
-	// and is open.
 	originThreadID, err := abandonedAutoHandoffOriginThreadID(ctx, q, sessionID)
 	if err != nil {
 		return err
@@ -390,7 +371,6 @@ func recordAutoBreakerIncident(ctx context.Context, q Querier, sessionID int64, 
 	return nil
 }
 
-// openThreadIDsOfSession lists the open threads the session participates in.
 func openThreadIDsOfSession(ctx context.Context, q Querier, sessionID int64) ([]int64, error) {
 	rows, err := q.Query(ctx, `
 		SELECT t.id
@@ -417,9 +397,7 @@ func openThreadIDsOfSession(ctx context.Context, q Querier, sessionID int64) ([]
 	return threadIDs, rows.Err()
 }
 
-// abandonedAutoHandoffOriginThreadID returns the origin thread of the most
-// recent abandoned automatic handoff: its action carries the thread the
-// handoff was decided in, 0 when nothing says.
+// Returns 0 when the action names no thread.
 func abandonedAutoHandoffOriginThreadID(ctx context.Context, q Querier, sessionID int64) (int64, error) {
 	var originThreadID int64
 	err := q.QueryRow(ctx, `
@@ -576,20 +554,17 @@ func (r *WorkerRepo) CompletePendingHandoffEnd(ctx context.Context, handoffID in
 	return tag.RowsAffected() > 0, nil
 }
 
-// BuildSessionThreadInventory delegates to OrchestrationRepo for emergency
-// credit-rescue handoff instruction generation.
+// Used for the emergency credit-rescue handoff instructions.
 func (r *WorkerRepo) BuildSessionThreadInventory(ctx context.Context, sessionID, agentID int64, now time.Time) ([]domain.HandoffThreadInventory, error) {
 	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).BuildSessionThreadInventory(ctx, sessionID, agentID, now)
 }
 
-// TakesPartInTeamThread delegates to OrchestrationRepo for emergency
-// credit-rescue handoff instruction generation.
+// Used for the emergency credit-rescue handoff instructions.
 func (r *WorkerRepo) TakesPartInTeamThread(ctx context.Context, sessionID int64) (bool, error) {
 	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).TakesPartInTeamThread(ctx, sessionID)
 }
 
-// ListAliveSpawnedSessions delegates to OrchestrationRepo for emergency
-// credit-rescue handoff instruction generation.
+// Used for the emergency credit-rescue handoff instructions.
 func (r *WorkerRepo) ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, int, error) {
 	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).ListAliveSpawnedSessions(ctx, sessionID)
 }

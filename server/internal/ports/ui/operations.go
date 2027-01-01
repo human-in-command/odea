@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// ThreadPermissionRow is a projected open permission request for a thread.
 type ThreadPermissionRow struct {
 	ID             int64
 	RequestID      string
@@ -28,7 +27,6 @@ type ThreadPermissionRow struct {
 	Machine        string
 }
 
-// CreateReconnectStreamParams carries the fields needed to open a reconnect stream.
 type CreateReconnectStreamParams struct {
 	ID          string
 	OwnerUserID int64
@@ -39,7 +37,6 @@ type CreateReconnectStreamParams struct {
 	ExpiresAt   time.Time
 }
 
-// ReconnectStreamView is the UI projection of a reconnect stream.
 type ReconnectStreamView struct {
 	ID           string
 	Tool         string
@@ -51,7 +48,6 @@ type ReconnectStreamView struct {
 	ExpiresAt    time.Time
 }
 
-// CompactSessionRow holds session metadata needed to validate and build a compact action.
 type CompactSessionRow struct {
 	Code        string
 	Role        *string
@@ -63,7 +59,6 @@ type CompactSessionRow struct {
 	ContextMax  *int
 }
 
-// CompactActionRow represents an existing open compaction action.
 type CompactActionRow struct {
 	ID          int64
 	Type        string
@@ -72,7 +67,6 @@ type CompactActionRow struct {
 	Parameters  []byte
 }
 
-// CreateCompactActionParams carries the fields needed to insert a compaction action.
 type CreateCompactActionParams struct {
 	ActionType      string
 	SessionID       int64
@@ -82,20 +76,17 @@ type CreateCompactActionParams struct {
 	RequestedAt     time.Time
 }
 
-// UIThreadPermissionsRepository reads open permission waits and active session IDs for a thread.
 type UIThreadPermissionsRepository interface {
 	ListOpenThreadPermissions(ctx context.Context, threadID, ownerUserID int64, now time.Time) ([]ThreadPermissionRow, error)
 	ListOpenThreadSessionIDs(ctx context.Context, threadID int64) (map[int64]struct{}, error)
 }
 
-// UIReconnectStreamsRepository persists reconnect stream setup and reads for /api/v3/ui/*.
 type UIReconnectStreamsRepository interface {
 	OwnedActiveMachineExists(ctx context.Context, machineID, ownerUserID int64) (bool, error)
 	CreateReconnectStream(ctx context.Context, params CreateReconnectStreamParams) error
 	GetReconnectStream(ctx context.Context, streamID string, ownerUserID int64) (ReconnectStreamView, error)
 }
 
-// UISessionCompactRepository persists session compaction lookups and action creation.
 type UISessionCompactRepository interface {
 	GetSessionForCompact(ctx context.Context, sessionID int64) (CompactSessionRow, error)
 	FindOpenCompactAction(ctx context.Context, sessionID int64) (*CompactActionRow, error)

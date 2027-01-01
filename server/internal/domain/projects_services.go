@@ -7,12 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Thread sheet state, published services, exposure and mandates.
-
-// -- Thread sheet sharing ----------------------------------------------------
-
-// ProjectShowableSheet projects only the showable fields of a sheet version,
-// stripping all internal directory metadata.
 func ProjectShowableSheet(v *RepositorySheetVersion) ShowableSheet {
 	if v == nil {
 		return ShowableSheet{
@@ -65,8 +59,6 @@ func NormalizeThreadSheetAction(action string) (string, *Refusal) {
 		)
 	}
 }
-
-// -- Published services & exposure audit -------------------------------------
 
 var (
 	validAudienceKinds = map[string]bool{"team": true, "link": true, "agents": true, "humans": true}
@@ -196,8 +188,6 @@ func AuditServiceExposure(exp *ServiceExposure, audienceKind, audienceTarget str
 	}
 }
 
-// -- Repository mandates -----------------------------------------------------
-
 func ValidateMandateFields(scope, exceptions string) (string, string, *Refusal) {
 	cleanScope := strings.TrimSpace(scope)
 	cleanExc := strings.TrimSpace(exceptions)
@@ -221,9 +211,7 @@ func ValidateMandateFields(scope, exceptions string) (string, string, *Refusal) 
 	return cleanScope, cleanExc, nil
 }
 
-// ProjectExternalService strips a published service down to its external catalog view.
-// It never carries the repository linkage, exposure measurements, exposure audit or
-// internal author metadata.
+// It never carries the repository linkage, exposure measurements, exposure audit or internal author metadata.
 func ProjectExternalService(s PublishedService) PublishedService {
 	return PublishedService{
 		ID:             s.ID,

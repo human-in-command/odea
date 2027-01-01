@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// the error output of cursor-agent comes back up, bounded, in the failure of a
-// spawn or a resume, and in the log.
-
 // trustStderr: the form of the refusal seen on a Windows machine, colors
 // and frame included.
 const trustStderr = "\x1b[33m╭──────────────────────────────╮\x1b[0m\n" +

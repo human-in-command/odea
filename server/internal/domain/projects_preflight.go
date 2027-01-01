@@ -11,16 +11,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Project sheet preflight: option building, bounded text matching and field
-// validation.
-
-// BuildPreflightOptions builds the anti-leak pre-flight context for ownRepo from the owner's
-// repositories (including merged ones), key aliases, forge host aliases, and machine names.
-// Repositories merged into ownRepo (directly or transitively) belong to the same project:
-// their display names and keys do not count as "other repositories", while their forge hosts
-// still count as internal forge hosts.
-// preflightHostSet gathers the forge hosts of the aliases and of every
-// repository key (local keys excluded).
+// Repositories merged into ownRepo belong to the same project: their display names and keys do not count as other repositories.
+// Their forge hosts still count as internal forge hosts.
 func preflightHostSet(repos []Repository, aliasesMap map[int64][]string, forgeAliases []ForgeAlias) map[string]bool {
 	hostSet := map[string]bool{}
 	for _, f := range forgeAliases {
@@ -48,8 +40,6 @@ func preflightHostSet(repos []Repository, aliasesMap map[int64][]string, forgeAl
 	return hostSet
 }
 
-// preflightOthers gathers the display names and non-local keys of repositories
-// outside the owner's merge root.
 func preflightOthers(ownRepo Repository, ownRoot int64, repos []Repository, aliasesMap map[int64][]string, resolveRoot func(int64) int64) (names, keys []string) {
 	for _, r := range repos {
 		if r.ID == ownRepo.ID || resolveRoot(r.ID) == ownRoot {
@@ -110,8 +100,6 @@ func BuildPreflightOptions(
 	}
 }
 
-// -- Pre-flight anti-leak check ----------------------------------------------
-
 func isASCIIWord(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
 }
@@ -156,7 +144,6 @@ func isAllLower(s string) bool {
 	return hasLetter
 }
 
-// DisplayedMachineTokens derives the case-sensitive tokens checked for machine names.
 func DisplayedMachineTokens(machineNames []string) []string {
 	set := make(map[string]struct{})
 	for _, raw := range machineNames {
@@ -268,15 +255,12 @@ func findBounded(text, needle string, caseInsensitive bool, isBoundaryChar func(
 	return "", false
 }
 
-// CheckSheetPreflight runs the deterministic anti-leak check on the showable part of a sheet.
-// preflightScan holds the deduplicated issue sink of one field scan.
 type preflightScan struct {
 	field  string
 	seen   map[string]struct{}
 	issues *[]PreflightIssue
 }
 
-// add records an issue once per (kind, matched) pair of the field.
 func (p preflightScan) add(kind, matched, msg, suggestion string) {
 	sig := kind + "\x00" + strings.ToLower(matched)
 	if _, ok := p.seen[sig]; ok {
@@ -308,8 +292,6 @@ func preflightFieldTexts(sheet ShowableSheet) []struct{ name, text string } {
 	return entries
 }
 
-// preflightOtherNames returns the other repositories' display names, longest
-// first, excluding the owner's own name.
 func preflightOtherNames(opts PreflightOptions, ownLower string) []string {
 	otherNameSet := make(map[string]struct{})
 	for _, n := range opts.OtherDisplayNames {

@@ -1,5 +1,3 @@
-// Package tools registers the machine's tool adapters (the Python
-// `agora_contrat.OUTILS` registry): one package per tool, one line here.
 package tools
 
 import (
@@ -28,13 +26,7 @@ func toolConf(conf *config.MachineConfig, name string) *config.ToolConfig {
 	return tc
 }
 
-// All: the adapters, in the Python registration order (Claude Code, then
-// ZCode), then Cursor (the IDE and its CLI), then Codex (the daemon adapter),
-// then Gemini, OpenCode, Pi, DeepSeek Harness, Mistral Vibe and Grok Build
-// (spawned by the connector).
-// `conf`: the machine configuration (`tools` / `outils`); each tool receives
-// its section if present and not disabled, otherwise nil. `journal`: injected
-// (nil: silent), set by the connector.
+// The order is the Python registration order (`agora_contrat.OUTILS`).
 func All(m contract.Machine, conf *config.MachineConfig, journal func(string)) []contract.Tool {
 	return []contract.Tool{
 		claude.New(m, toolConf(conf, claude.Tool), journal),

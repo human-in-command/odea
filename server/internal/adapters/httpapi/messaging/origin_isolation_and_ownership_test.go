@@ -204,7 +204,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		return resp, parsed
 	}
 
-	// --- Bootstrap primary admin user (usera) ---
 	setupResp, setupBody := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":         "usera",
 		"email":         "usera@example.test",
@@ -217,9 +216,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 	userACookies := setupResp.Cookies()
 	userAID := int64(setupBody["user"].(map[string]any)["id"].(float64))
 
-	// =========================================================================
-	// 1. UI Login lockout, real public vs lan origin, and short-code refusal
-	// =========================================================================
 	t.Run("LoginLockoutOriginAndShortCode", func(t *testing.T) {
 		var setupOrigin string
 		if err := pool.QueryRow(ctx, `SELECT origin FROM ui_logins ORDER BY id DESC LIMIT 1`).Scan(&setupOrigin); err != nil {
@@ -234,7 +230,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			"X-Forwarded-For":  "198.51.100.42",
 		}
 
-		// Legacy short code (< 8 chars) from public origin must be refused with 403 code_too_short.
 		shortResp, shortBody := doJSON(http.MethodPost, "/api/v3/ui/login", map[string]any{
 			"login": "usera",
 			"code":  "123456",
@@ -246,7 +241,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("short code refusal error=%v, want %s", shortBody["error"], apiv3.CodeCodeTooShort)
 		}
 
-		// Four wrong attempts -> 401 each, and recorded with origin="public".
 		for i := 1; i <= 4; i++ {
 			resp, body := doJSON(http.MethodPost, "/api/v3/ui/login", map[string]any{
 				"login": "usera",
@@ -264,7 +258,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("failed public login origin = %q, want public", failOrigin)
 		}
 
-		// 5th wrong attempt triggers lockout (429 locked).
 		lockResp, lockBody := doJSON(http.MethodPost, "/api/v3/ui/login", map[string]any{
 			"login": "usera",
 			"code":  "wrong-password-1",
@@ -276,7 +269,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("lockout error=%v, want %s", lockBody["error"], apiv3.CodeLocked)
 		}
 
-		// Even the right code is blocked while locked.
 		blockedResp, blockedBody := doJSON(http.MethodPost, "/api/v3/ui/login", map[string]any{
 			"login": "usera",
 			"code":  "correct-horse-99",
@@ -285,7 +277,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("valid login during lockout status=%d body=%v, want 429", blockedResp.StatusCode, blockedBody)
 		}
 
-		// Advance clock past lockout window -> valid login succeeds and clears counter.
 		clk.Advance(10 * time.Minute)
 		okResp, okBody := doJSON(http.MethodPost, "/api/v3/ui/login", map[string]any{
 			"login": "usera",
@@ -303,9 +294,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		}
 	})
 
-	// =========================================================================
-	// 2. Installation enrollment guard (409 machine_exists) + IP rate limit
-	// =========================================================================
 	t.Run("InstallEnrollmentGuardAndRateLimit", func(t *testing.T) {
 		now := clk.Now().UTC()
 		var activeMachID int64
@@ -324,7 +312,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("insert active machine token: %v", err)
 		}
 
-		// Insert an unbound installation code for usera.
 		rawCode := "K7QM2XPA"
 		codeSum := sha256.Sum256([]byte(rawCode))
 		if _, err := pool.Exec(ctx, `
@@ -334,7 +321,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("insert installation code: %v", err)
 		}
 
-		// Attempting to enroll an unbound code with the existing active machine name must return 409 machine_exists.
 		hijackResp, hijackBody := doJSON(http.MethodPost, "/api/v3/enroll/installation", map[string]any{
 			"code":    rawCode,
 			"machine": "workstation-1",
@@ -346,7 +332,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("enroll existing active machine error=%v, want %s", hijackBody["error"], apiv3.CodeMachineExists)
 		}
 
-		// Original active token must still be unrevoked.
 		var activeCount int
 		if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM machine_tokens WHERE machine_id = $1 AND revoked_at IS NULL`, activeMachID).Scan(&activeCount); err != nil {
 			t.Fatalf("count active tokens: %v", err)
@@ -355,7 +340,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("active token count = %d, want 1 (must not be revoked)", activeCount)
 		}
 
-		// Retired machine must not be silently resurrected.
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO machines (owner_user_id, name, kind, created_at, retired_at)
 			VALUES ($1, 'retired-box', 'machine', $2, $2)
@@ -370,7 +354,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("enroll retired machine status=%d body=%v, want 409", retResp.StatusCode, retBody)
 		}
 
-		// IP rate limit on /api/v3/enroll/installation/verify triggers 429 after threshold.
 		rlHdr := map[string]string{"X-Forwarded-For": "198.51.100.99"}
 		var got429 bool
 		for i := 0; i < 12; i++ {
@@ -388,10 +371,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		}
 	})
 
-	// =========================================================================
-	// 3. Multi-user & Guest isolation + X-Odea-Gateway header precedence
-	// =========================================================================
-	// Helper to create a UI session cookie for any user ID.
 	makeUICookie := func(userID int64, raw string) []*http.Cookie {
 		t.Helper()
 		now := clk.Now().UTC()
@@ -405,7 +384,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		return []*http.Cookie{{Name: "__Host-odea_interface", Value: raw}}
 	}
 
-	// Create userb (non-admin) and guestuser (guest member of usera's default team).
 	now := clk.Now().UTC()
 	var userBID, guestUserID, defaultTeamID, defaultOrgID int64
 	if err := pool.QueryRow(ctx, `SELECT id, organization_id FROM teams ORDER BY id ASC LIMIT 1`).Scan(&defaultTeamID, &defaultOrgID); err != nil {
@@ -440,7 +418,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 	userBCookies := makeUICookie(userBID, "ui-session-token-userb-0001")
 	guestCookies := makeUICookie(guestUserID, "ui-session-token-guest-0001")
 
-	// Create machines + active sessions for usera (agent1, agent2) and userb (agentB).
 	createSession := func(ownerID int64, machName, agentName string) (map[string]string, int64) {
 		t.Helper()
 		var mID int64
@@ -481,7 +458,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 	agentBHdr, _ := createSession(userBID, "mach-b1", "agentb")
 	_, _ = createSession(userBID, "mach-b2", "agentb2")
 
-	// agent1 creates a personal thread (threadA) with agent2 invited as participant.
 	thAResp, thABody := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Private Thread A",
 		"participants": []string{"agent2@mach-a2"},
@@ -491,7 +467,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 	}
 	threadAID := int64(thABody["id"].(float64))
 
-	// agentB creates a personal thread (threadB) belonging to userb.
 	thBResp, thBBody := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Private Thread B",
 		"participants": []string{"agentb2@mach-b2"},
@@ -501,7 +476,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 	}
 	threadBID := int64(thBBody["id"].(float64))
 
-	// Grant active team availabilities bound to each agent's liaison session before opening a team thread.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO availabilities (agent_id, team_id, direction, granted_by, granted_at, liaison_session_id)
 		SELECT a.id, $1, 'both', $2, $3, s.id
@@ -513,7 +487,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		t.Fatalf("grant team availabilities: %v", err)
 	}
 
-	// usera creates a team thread in defaultTeamID (where guestuser has role='guest').
 	teamThResp, teamThBody := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Team Thread Internal",
 		"team_id":      defaultTeamID,
@@ -527,7 +500,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 	t.Run("MultiUserGuestIsolationAndGatewayPrecedence", func(t *testing.T) {
 		uiHdr := map[string]string{"X-Odea-Interface": "1"}
 
-		// 1. Operator userb must NOT read usera's private thread documents, attachments, or gateways.
 		for _, ep := range []string{
 			fmt.Sprintf("/api/v3/threads/%d/documents", threadAID),
 			fmt.Sprintf("/api/v3/threads/%d/attachments", threadAID),
@@ -539,7 +511,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			}
 		}
 
-		// 2. Operator userb must NOT launch a session into usera's private thread.
 		launchResp, launchBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", threadAID), map[string]any{
 			"machine": "mach-b1",
 			"tool":    "codex",
@@ -549,13 +520,11 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("userb launch into usera thread status=%d body=%v, want 403 or 404", launchResp.StatusCode, launchBody)
 		}
 
-		// 3. Platform admin usera must NOT bypass userb's personal thread scope (404 no enumeration).
 		adminReadBResp, adminReadBBody := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadBID), nil, uiHdr, userACookies)
 		if adminReadBResp.StatusCode != http.StatusNotFound {
 			t.Fatalf("platform admin reading userb personal thread status=%d body=%v, want 404", adminReadBResp.StatusCode, adminReadBBody)
 		}
 
-		// 4. Guest team member must NOT see team threads they are not explicitly participating in.
 		guestListResp, guestListBody := doJSON(http.MethodGet, "/api/v3/ui/threads", nil, uiHdr, guestCookies)
 		if guestListResp.StatusCode != http.StatusOK {
 			t.Fatalf("guest GET /api/v3/ui/threads status=%d body=%v", guestListResp.StatusCode, guestListBody)
@@ -572,7 +541,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("guest GET team thread status=%d body=%v, want 404", guestGetTeamResp.StatusCode, guestGetTeamBody)
 		}
 
-		// 5. X-Odea-Gateway header must take precedence over ambient browser __Host-odea_interface cookie.
 		gwCreateResp, gwCreateBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadAID), map[string]any{
 			"name": "external-reviewer",
 		}, uiHdr, userACookies)
@@ -594,7 +562,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("missing gateway token in %v", actBody)
 		}
 
-		// Send BOTH usera's interface session cookie (WITHOUT X-Odea-Interface) AND X-Odea-Gateway.
 		gwThreadResp, gwThreadBody := doJSON(http.MethodGet, "/api/v3/gateway/thread", nil, map[string]string{
 			"X-Odea-Gateway": gwToken,
 		}, userACookies)
@@ -603,13 +570,9 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		}
 	})
 
-	// =========================================================================
-	// 4. Ownership & authorization checks on blocks and threads
-	// =========================================================================
 	t.Run("BlockAndThreadOwnershipPermissions", func(t *testing.T) {
 		uiHdr := map[string]string{"X-Odea-Interface": "1"}
 
-		// agent1 creates a deck + text block in threadA.
 		dkResp, dkBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadAID), map[string]any{
 			"title": "Design Spec",
 		}, agent1Hdr, nil)
@@ -628,7 +591,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		}
 		blockID := int64(blkBody["id"].(float64))
 
-		// Same-account agent2 can collaboratively edit agent1's block.
 		sameAcctResp, sameAcctBody := doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadAID, blockID), map[string]any{
 			"version": 1,
 			"content": "Collaborative edit",
@@ -638,7 +600,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		}
 		verAfterCollab := int(sameAcctBody["version"].(float64))
 
-		// Missing version on PATCH /blocks/{id} must be refused (422).
 		noVerResp, _ := doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadAID, blockID), map[string]any{
 			"content": "Missing version",
 		}, agent1Hdr, nil)
@@ -646,8 +607,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("PATCH block without version status=%d, want 422", noVerResp.StatusCode)
 		}
 
-		// Operator marks block as to_redo while deck is ready; in-place edit succeeds,
-		// resets status to to_review, and preserves previous_verdict + previous_content.
 		redoResp, redoBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/status", threadAID, blockID), map[string]any{
 			"status":  "to_redo",
 			"version": verAfterCollab,
@@ -670,7 +629,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		}
 		verAfterInPlace := int(decidedBody["version"].(float64))
 
-		// Once the operator sends feedback (state -> reviewed), editing opens the next round and resets status to to_review.
 		fbResp, fbBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/feedback", threadAID, deckID), map[string]any{
 			"action": "send",
 		}, uiHdr, userACookies)
@@ -690,7 +648,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		}
 		verAfterEdit := int(editBody["version"].(float64))
 
-		// Archive block, then owner PATCH must fail with 409.
 		archResp, archBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/archive", threadAID, blockID), map[string]any{
 			"version": verAfterEdit,
 		}, uiHdr, userACookies)
@@ -707,7 +664,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("PATCH archived block status=%d, want 409", archEditResp.StatusCode)
 		}
 
-		// Non-creator agent2 must get 403 on PATCH /threads/{id} (rename) and PUT /threads/{id}/access.
 		renResp, renBody := doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d", threadAID), map[string]any{
 			"subject": "Unauthorized Rename",
 		}, agent2Hdr, nil)
@@ -722,7 +678,6 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("non-creator access change status=%d body=%v, want 403", accResp.StatusCode, accBody)
 		}
 
-		// agent1 posts a message; agent2 trying to hide agent1's message must get 403.
 		msgResp, msgBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadAID), map[string]any{
 			"content": "Message authored by agent1",
 		}, agent1Hdr, nil)

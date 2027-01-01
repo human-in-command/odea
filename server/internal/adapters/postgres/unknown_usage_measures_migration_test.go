@@ -11,11 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestUnknownUsageMeasuresMigration000067 upgrades a populated database so
-// activity_minutes.cache_write_tokens and activity_minutes.requests store NULL
-// when unreported rather than zero, preserves pre-existing rows unchanged,
-// verifies single and batch upserts preserve NULL vs 0 across merges, and
-// verifies re-running the migration is idempotent.
 func TestUnknownUsageMeasuresMigration000067(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -70,7 +65,6 @@ func TestUnknownUsageMeasuresMigration000067(t *testing.T) {
 		t.Fatalf("migrate 000067: %v", err)
 	}
 
-	// Pre-existing row keeps its stored 0 (never guessed or rewritten).
 	var legacyCW *int64
 	var legacyReq *int
 	if err := pool.QueryRow(ctx, `
@@ -91,7 +85,6 @@ func TestUnknownUsageMeasuresMigration000067(t *testing.T) {
 	zero64 := int64(0)
 	two := 2
 
-	// Unreported stays NULL; measured zero stays 0.
 	if err := repo.UpsertActivityMinute(ctx, domain.ActivityMinuteRecord{
 		SessionID:       sessID,
 		Minute:          mUnknown,
@@ -127,7 +120,6 @@ func TestUnknownUsageMeasuresMigration000067(t *testing.T) {
 		t.Fatalf("UpsertActivityMinutesBatch initial: %v", err)
 	}
 
-	// Merge in opposite orders: NULL + measured -> measured, measured + NULL -> measured.
 	if err := repo.UpsertActivityMinute(ctx, domain.ActivityMinuteRecord{
 		SessionID:        sessID,
 		Minute:           mMergeWorkFirst,
@@ -147,7 +139,6 @@ func TestUnknownUsageMeasuresMigration000067(t *testing.T) {
 		t.Fatalf("UpsertActivityMinutesBatch merge NULL onto measured: %v", err)
 	}
 
-	// Negative values remain rejected by CHECK constraints.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO activity_minutes (session_id, minute, cache_write_tokens)
 		VALUES ($1, $2, -1)
@@ -155,7 +146,6 @@ func TestUnknownUsageMeasuresMigration000067(t *testing.T) {
 		t.Fatal("expected CHECK violation for negative cache_write_tokens")
 	}
 
-	// Re-run 000067 directly to verify idempotence preserves both NULL and 0.
 	body, err := fs.ReadFile(migrations.FS, "000067_unknown_usage_measures.sql")
 	if err != nil {
 		t.Fatalf("read 000067: %v", err)
@@ -186,8 +176,6 @@ func TestUnknownUsageMeasuresMigration000067(t *testing.T) {
 	checkRow(mMergeWorkFirst, &zero64, &two)
 	checkRow(mMergeMeasFirst, &zero64, &two)
 
-	// Verify read queries handle NULL cache_write_tokens and NULL requests without
-	// crashing and report CacheWriteReported / RequestsReported accurately.
 	var sessUnrepID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO sessions (agent_id, code, adapter, wake_mode, model)

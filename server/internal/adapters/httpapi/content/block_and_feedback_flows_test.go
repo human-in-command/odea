@@ -281,7 +281,6 @@ func TestWave4AForYouRoutesThroughDeckInbox(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The re-entered deck was delivered again after its filing.
 	if _, err := e.pool.Exec(ctx, `UPDATE decks SET ready_at = $2 WHERE id = $1`, reentry, e.now.Add(2*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
@@ -312,8 +311,8 @@ func TestWave4AForYouRoutesThroughDeckInbox(t *testing.T) {
 		}
 	}
 
-	// Human first drafts appear in Documents as in_preparation without changing any counter (#1913),
-	// and never appear in For You or to_decide.
+	// Human first drafts show in Documents as in_preparation, change no counter and never reach
+	// For You or to_decide (#1913).
 	code, inbox := e.do(t, http.MethodGet, "/api/v3/ui/documents?view=all", nil)
 	if code != http.StatusOK {
 		t.Fatalf("documents status = %d", code)
@@ -418,8 +417,8 @@ func TestWave4ATargetedBreadcrumbsOnVerdictRemarkAudienceAndFeedback(t *testing.
 	blockID := e.seedBlock(t, deckID, "Option A", &review)
 	tid, bid, did := strconv.FormatInt(e.threadID, 10), strconv.FormatInt(blockID, 10), strconv.FormatInt(deckID, 10)
 
-	// Mid-review verdict on a human-targeted deck must NOT wake the agent before
-	// final feedback is sent.
+	// A verdict on a human-targeted deck does not wake the agent before the final feedback is
+	// sent.
 	code, body := e.do(t, http.MethodPost, "/api/v3/ui/threads/"+tid+"/blocks/"+bid+"/status", map[string]any{"status": "kept", "version": 1})
 	if code != http.StatusOK {
 		t.Fatalf("verdict status = %d body=%v", code, body)
@@ -431,7 +430,6 @@ func TestWave4ATargetedBreadcrumbsOnVerdictRemarkAudienceAndFeedback(t *testing.
 		t.Fatalf("mid-review verdict must not emit breadcrumbs, got %+v", crumbs)
 	}
 
-	// Mid-review block remark on a human-targeted deck must NOT wake the agent.
 	code, body = e.do(t, http.MethodPost, "/api/v3/ui/threads/"+tid+"/blocks/"+bid+"/remarks", map[string]any{"body": "rework this"})
 	if code != http.StatusCreated {
 		t.Fatalf("remark status = %d body=%v", code, body)
@@ -440,8 +438,6 @@ func TestWave4ATargetedBreadcrumbsOnVerdictRemarkAudienceAndFeedback(t *testing.
 		t.Fatalf("mid-review remark woken = %v, want []", body["woken"])
 	}
 
-	// Mid-review global deck remark on a human-targeted deck must NOT wake the
-	// agent and must use the uniform "woken" JSON key.
 	code, body = e.do(t, http.MethodPost, "/api/v3/ui/threads/"+tid+"/decks/"+did+"/remarks", map[string]any{"body": "overall remark"})
 	if code != http.StatusCreated {
 		t.Fatalf("deck remark status = %d body=%v", code, body)
@@ -456,8 +452,6 @@ func TestWave4ATargetedBreadcrumbsOnVerdictRemarkAudienceAndFeedback(t *testing.
 		t.Fatalf("mid-review remarks must not emit breadcrumbs, got %+v", crumbs)
 	}
 
-	// Audience change on a read deck notifies the owner's last live successor;
-	// an unchanged value does not.
 	readDeck := e.seedDeck(t, "Notes", "read", "ready", "human")
 	rid := strconv.FormatInt(readDeck, 10)
 	before := len(e.breadcrumbsFor(t, e.authorID))
@@ -477,7 +471,6 @@ func TestWave4ATargetedBreadcrumbsOnVerdictRemarkAudienceAndFeedback(t *testing.
 		t.Fatalf("breadcrumb count after audience = %d, want %d", got, before+1)
 	}
 
-	// Filing with unsent remarks carries them and the tally, once per agent.
 	before = len(e.breadcrumbsFor(t, e.authorID))
 	code, body = e.do(t, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deckID}})
 	if code != http.StatusOK {
@@ -516,7 +509,6 @@ func TestWave4AFeedbackSendPublishesThreadWakeup(t *testing.T) {
 	}
 }
 
-// deckFiledFor reports whether the operator's read of the deck is filed.
 func (e *wave4aEnv) deckFiledFor(t *testing.T, deckID int64) bool {
 	t.Helper()
 	var filed bool
@@ -528,7 +520,7 @@ func (e *wave4aEnv) deckFiledFor(t *testing.T, deckID int64) bool {
 	return filed
 }
 
-// #123, #2405: only filing files a deck; "validate" is read as a send.
+// Only filing files a deck: 'validate' is read as a send (#2405).
 func TestWave4AFeedbackSendKeepsDeckOpenOnlyFilingFiles(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()
@@ -545,7 +537,6 @@ func TestWave4AFeedbackSendKeepsDeckOpenOnlyFilingFiles(t *testing.T) {
 	if e.deckFiledFor(t, deckID) {
 		t.Fatal("send filed the deck")
 	}
-	// A deck filed earlier comes back open when feedback is sent on it.
 	if _, err := e.pool.Exec(ctx, `UPDATE deck_reads SET filed_at = $3, filed_comment = 'read' WHERE user_id = $1 AND deck_id = $2`,
 		e.userID, deckID, e.now); err != nil {
 		t.Fatal(err)
@@ -613,7 +604,6 @@ func TestWave4AStreamedUploadAndCeiling(t *testing.T) {
 		t.Fatalf("stored payload differs from the streamed one (%d vs %d bytes)", len(got), len(png))
 	}
 
-	// A declared size above the ceiling is refused without reading the body.
 	src := &countingReader{r: bytes.NewReader(png)}
 	_, err = e.content.UploadAttachment(ctx, e.operator, e.threadID, contentapp.UploadAttachmentInput{
 		Name: "huge.bin", Body: src, Size: 101 << 20, SkipCarrierMessage: true,
@@ -626,14 +616,12 @@ func TestWave4AStreamedUploadAndCeiling(t *testing.T) {
 		t.Fatalf("oversize upload consumed %d bytes before refusal", src.read)
 	}
 
-	// An empty stream is refused.
 	if _, err := e.content.UploadAttachment(ctx, e.operator, e.threadID, contentapp.UploadAttachmentInput{
 		Name: "empty.bin", Body: bytes.NewReader(nil), Size: 0, SkipCarrierMessage: true,
 	}); err == nil {
 		t.Fatal("empty streamed upload must be refused")
 	}
 
-	// Raw HTTP body upload goes through the same streaming path.
 	req := httptest.NewRequest(http.MethodPost, "/api/v3/ui/threads/"+strconv.FormatInt(e.threadID, 10)+"/attachments?name=raw.png&carrier=false", bytes.NewReader(png))
 	req.RemoteAddr = "127.0.0.1:1234"
 	req.Header.Set("Cookie", "__Host-odea_interface="+e.cookie)
@@ -670,7 +658,6 @@ func TestWave4AArchiveDoneWarnsDeckAuthors(t *testing.T) {
 		t.Fatalf("archive done breadcrumbs = %+v", crumbs)
 	}
 
-	// A plain archive (done=false) wakes nobody through breadcrumbs.
 	other := e.seedDeck(t, "Plain archive", "decide", "ready", "human")
 	e.seedBlock(t, other, "Option A", &review)
 	before = len(e.breadcrumbsFor(t, e.authorID))

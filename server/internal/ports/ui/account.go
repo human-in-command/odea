@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UIDocumentDetailRow holds the persisted document fields and author identity
-// returned for GET /api/v3/ui/documents/{document_id}.
 type UIDocumentDetailRow struct {
 	ID            int64
 	ThreadID      int64
@@ -30,7 +28,6 @@ type UIDocumentDetailRow struct {
 	Version       *int
 }
 
-// UIAuthFactorRow holds a persisted authentication factor for an operator.
 type UIAuthFactorRow struct {
 	ID         int64
 	Kind       string
@@ -40,7 +37,6 @@ type UIAuthFactorRow struct {
 	LastUsedAt *time.Time
 }
 
-// UILoginRow holds one UI sign-in audit record joined with user identity.
 type UILoginRow struct {
 	ID          int64
 	At          time.Time
@@ -56,7 +52,6 @@ type UILoginRow struct {
 	SeenAt      *time.Time
 }
 
-// UIMachineChoiceRow holds one persisted machine inventory decision.
 type UIMachineChoiceRow struct {
 	ID          int64
 	MachineName string
@@ -67,8 +62,6 @@ type UIMachineChoiceRow struct {
 	DecidedBy   string
 }
 
-// UIAccountRepository provides persistence for UI document details, auth
-// factors, admin enrollments, login history, and machine inventory choices.
 type UIAccountRepository interface {
 	GetUIDocument(ctx context.Context, docID, viewerUserID int64) (UIDocumentDetailRow, error)
 	ListAuthFactors(ctx context.Context, userID int64) ([]UIAuthFactorRow, error)

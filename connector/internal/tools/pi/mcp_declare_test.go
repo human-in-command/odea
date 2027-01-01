@@ -29,8 +29,6 @@ func TestGlobalMCPAuditReadsTheUserFile(t *testing.T) {
 	}
 }
 
-// A refused resume keeps the batch queued, names the server and the file, and
-// passes once the server is allowed.
 func TestRefusedGlobalMCPKeepsThePiSessionWaiting(t *testing.T) {
 	a, _ := newTestAgent(t)
 	t.Setenv("PI_CODING_AGENT_DIR", "")

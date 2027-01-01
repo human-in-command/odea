@@ -6,9 +6,6 @@ import (
 	"time"
 )
 
-// Quota account saturation and window evaluation.
-
-// Credit thresholds: those a subscription shows, and the failover switch (see credit_switch.go).
 const (
 	PreventiveThreshold         = 90.0
 	PreventiveThreshold5hBase   = 90.0
@@ -18,19 +15,12 @@ const (
 	EarlyStopLaunchGap5h        = 5.0
 	WallThreshold               = 100.0
 
-	// DefaultAutoSwitchOnUnavailable keeps automatic failover on unavailable
-	// subscriptions disabled until explicitly enabled by the operator.
 	DefaultAutoSwitchOnUnavailable = false
 
-	// DefaultAutoSuccessorThreshold is the default context token threshold for
-	// automatic session handoff when users.auto_successor_threshold is NULL.
 	DefaultAutoSuccessorThreshold = 300000
 	MinAutoSuccessorThreshold     = 150000
 	MaxAutoSuccessorThreshold     = 900000
 
-	// EndWithoutThreadActiveWindow is the post-warning wake-up trail window
-	// during which a session's reaction to the warning breadcrumb does not
-	// reset the threadless grace timer.
 	EndWithoutThreadActiveWindow = 10 * time.Minute
 )
 
@@ -46,7 +36,6 @@ func AllAccountCreditStates() []AccountCreditState {
 	return []AccountCreditState{CreditStateOK, CreditStatePreventive, CreditStateWall}
 }
 
-// ValidQuotas filters out negative or expired quota windows.
 func (a QuotaAccount) ValidQuotas() map[string]float64 {
 	out := make(map[string]float64, len(a.Quotas))
 	for win, util := range a.Quotas {
@@ -79,8 +68,7 @@ func (a QuotaAccount) matchedScopes(applicable []string) []QuotaAccount {
 	if sub, ok := a.Scopes[""]; ok {
 		return []QuotaAccount{sub}
 	}
-	// Every scope on this account is named and none applies: falling back to all
-	// scopes would let an unrelated saturated scope block this launch.
+	// Falling back to all scopes would let an unrelated saturated scope block this launch.
 	return nil
 }
 
@@ -142,7 +130,6 @@ func PreventiveThreshold5h(provider string, activeSessions, idleSessions int, ba
 	return val
 }
 
-// WindowEnabled reports whether a measured quota window is valid and not yet reset.
 func WindowEnabled(w QuotaWindow, now time.Time) bool {
 	if w.Utilization == nil || *w.Utilization < 0 || math.IsNaN(*w.Utilization) {
 		return false
@@ -176,8 +163,7 @@ func filterWindowsByScopes(windows []QuotaWindow, scopes []string) []QuotaWindow
 	if len(general) > 0 {
 		return general
 	}
-	// Every window carries a scope, and none is applicable (including empty
-	// scopes): never let one scope's quota block models of another scope.
+	// Never let one scope's quota block models of another scope.
 	return nil
 }
 

@@ -11,10 +11,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// TestOverviewGuestVolumesIntegration checks that GET /api/v3/ui/overview gives a code
-// gateway guest the volume of its messages in its gateway's thread over the window
-// (`messages`, `recent`, `threads`), so the Network view styles its line by activity
-// (agora#18); a silent guest keeps zero and no thread.
 func TestOverviewGuestVolumesIntegration(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -41,7 +37,6 @@ func TestOverviewGuestVolumesIntegration(t *testing.T) {
 	tQuiet := h.OpenThread(t, "Guest quiet thread", 0)
 	busy := newGuest("guest-busy")
 	quiet := newGuest("guest-quiet")
-	// The overview compares the expiry with the database's now(), not with the fake clock.
 	for _, g := range []struct {
 		agent, thread int64
 		name          string
@@ -51,15 +46,12 @@ func TestOverviewGuestVolumesIntegration(t *testing.T) {
 			VALUES ($1, $2, $3, 'salt', $4, 'test', $5, $6, $7)`,
 			g.thread, g.agent, g.name, "hash-"+g.name, h.OwnerUserID, time.Now().Add(48*time.Hour), now.Add(-2*time.Hour))
 	}
-	// the busy guest: 3 messages (kind 'message', as the gateway writes them) in the window,
-	// 1 of them in the last 10 minutes, plus one system line and one before the window
-	// (neither counts).
 	for _, at := range []time.Duration{-90 * time.Minute, -40 * time.Minute, -5 * time.Minute} {
 		exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
 			VALUES ($1, $2, 'message', $3, 'guest note', $4)`, tBusy, h.OwnerUserID, busy, now.Add(at))
 	}
-	// a system line caused by the guest carries no author (messages CHECK: system <=> no
-	// author_agent): it must not count either.
+	// A system line caused by the guest has no author (messages CHECK: system <=> no
+	// author_agent), so it does not count.
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, caused_by_agent, content, created_at)
 		VALUES ($1, $2, 'system', $3, 'system line', $4)`, tBusy, h.OwnerUserID, busy, now.Add(-20*time.Minute))
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)

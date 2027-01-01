@@ -10,7 +10,6 @@ import (
 
 var _ sessionports.SessionActivityRepository = (*SessionRepo)(nil)
 
-// ListVisibleActivitySessions returns active non-human sessions visible to the viewer.
 func (r *SessionRepo) ListVisibleActivitySessions(
 	ctx context.Context,
 	viewerUserID int64,
@@ -66,8 +65,6 @@ func (r *SessionRepo) ListVisibleActivitySessions(
 	return out, nil
 }
 
-// ListSessionLastMessages returns the latest visible non-deleted message
-// timestamp authored by each session in sessionIDs.
 func (r *SessionRepo) ListSessionLastMessages(
 	ctx context.Context,
 	sessionIDs []int64,
@@ -106,8 +103,6 @@ func (r *SessionRepo) ListSessionLastMessages(
 	return out, nil
 }
 
-// SumSessionActivityMinutesSince aggregates working seconds, tokens, and
-// requests per session since the given timestamp.
 func (r *SessionRepo) SumSessionActivityMinutesSince(
 	ctx context.Context,
 	sessionIDs []int64,
@@ -161,7 +156,6 @@ func (r *SessionRepo) SumSessionActivityMinutesSince(
 	return out, nil
 }
 
-// ListOwnerToolTokenHours aggregates minutes by session-hour before the joins.
 func (r *SessionRepo) ListOwnerToolTokenHours(
 	ctx context.Context,
 	ownerUserID int64,
@@ -207,8 +201,6 @@ func (r *SessionRepo) ListOwnerToolTokenHours(
 	return out, nil
 }
 
-// ListActivityHistoryMinutes returns minute-level activity rows within
-// [start, end) for non-human sessions matching viewerUserID and machineFilter.
 func (r *SessionRepo) ListActivityHistoryMinutes(
 	ctx context.Context,
 	start, end time.Time,

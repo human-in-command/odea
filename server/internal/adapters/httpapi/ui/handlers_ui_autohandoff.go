@@ -10,7 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// BuildAutoHandoffPayload returns the user's auto-handoff settings response.
 func (h *Handler) BuildAutoHandoffPayload(ctx context.Context, userID int64) (*httpx.AutoHandoffSettingsResponse, error) {
 	active := false
 	threshold := domain.DefaultAutoSuccessorThreshold

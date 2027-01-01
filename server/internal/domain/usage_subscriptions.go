@@ -26,15 +26,7 @@ type quotaSeriesID struct {
 	scope, window string
 }
 
-// BuildUsageSubscriptions builds the subscriptions block: one entry per paid
-// quota window with its ForecastQuota / ForecastMonth verdict, and one row per
-// free or local account, even without a call over the last 24 hours.
-//
-// Calls are known only when the account's sessions report them; an account
-// without any session has a measured 0, one whose sessions report nothing has a
-// null count and `not_reported`. The reserve of a paid window is the volume the
-// account consumed over its cycle (volumes, keyed by PlanUsageQuotaCycles
-// order); it is null when the window has no readable cycle or the read failed.
+// Calls are known only when the account's sessions report them: an account without any session has a measured 0, one whose sessions report nothing has a null count and `not_reported`.
 // The cache duration is null: no source measures it yet.
 func BuildUsageSubscriptions(accounts []UsageAccountInput, history []QuotaHistorySample, volumes map[QuotaSeriesKey]UsageCycleVolume, since, until time.Time) apiv3.UsageSubscriptionsSummary {
 	out := apiv3.UsageSubscriptionsSummary{

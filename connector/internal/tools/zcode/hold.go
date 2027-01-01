@@ -1,29 +1,8 @@
 package zcode
 
-// Holding a conversation through the sentinel.
-//
-// A "held" conversation lives in an ENGINE (app-server) that the machine keeps open:
-// its turns go through session/send, their ends arrive by event — no more throwaway
-// process per message. The engine is shared per workspace; sessions are resumed there
-// (resume) after a restart of the machine.
-//
-// THE ZCode mode (a deliberate decision: no more setting, holding everywhere).
-//
-// A FAILURE IS VISIBLE (a deliberate decision: no former mode kept "just in case"):
-// the slightest break in the chain (engine dead, account push refused, turn failed)
-// puts the messages back into the box, is logged — and for a spawn without a
-// conversation, reported on the action — then retries THE HOLDING after the pause.
-// Never a switch to another mode.
-//
-// THE AUTO RESUME: on a RESUMABLE failure — provider stream cut (the engine's
-// "retryable"), engine gone in the middle of a turn — neither the conversation is
-// closed nor its engine cut: when the pause expires (backoff 15 s → 1 min → 5 min),
-// the wake-up restarts the engine (session/resume: the same conversation) and replays
-// the undelivered messages — the promise of the log is kept. BOUNDED: beyond
-// maxResumeAttempts resumes, or on a failure that does not want one (auth,
-// configuration), the conversation is abandoned to the operator — its reason given to
-// the deliverer through the polling, which detaches the session with it: the thread
-// sees it.
+// Holding: a conversation lives in an engine (app-server) that the machine keeps open; its turns go through session/send.
+// A failure keeps the messages in the box and is retried on the holding, never switched to another mode.
+// A resumable failure (stream cut, engine gone mid-turn) restarts the engine (session/resume), bounded; then the conversation is abandoned to the operator.
 
 import (
 	"context"
@@ -38,8 +17,6 @@ import (
 	"odea/connector/internal/zcodevault"
 )
 
-// EngineHold: what the holding asks of an engine (the client satisfies it; tests
-// build a fake).
 type EngineHold interface {
 	Call(ctx context.Context, method string, params any) (json.RawMessage, error)
 	Events() <-chan Event
@@ -96,8 +73,8 @@ type engineMaker func(SentinelConfig) (EngineHold, error)
 type heldEngine struct {
 	m        EngineHold
 	mu       sync.Mutex
-	ends     map[string]chan string // session → end-of-turn channel ("ok", or "echec <payload>")
-	detached bool                   // held by a relay outside the service group
+	ends     map[string]chan string
+	detached bool
 }
 
 // resolve: the end of a session's turn, delivered to its watcher — or nobody waits
@@ -122,8 +99,6 @@ type holding struct {
 	scopes     machine.Scopes
 }
 
-// startHold: (re)put a conversation into its engine. Returns the engine, or an
-// error — the caller says it (holdFailure) and will retry.
 func (z *ZCode) startHold(r *launchedConversation) (*heldEngine, string, error) {
 	// a resume is audited like a launch: the same global MCP check.
 	if r.Key != "" {
@@ -137,11 +112,8 @@ func (z *ZCode) startHold(r *launchedConversation) (*heldEngine, string, error) 
 	}
 	z.noteEngineScope(r, mt)
 	m := mt.m
-	// the spawn mode (yolo by default) is set at creation AND at each resume. Without
-	// it, ZCode creates the session in "build": each tool asks for an approval through
-	// the interaction/requestPermission callback, which the sentinel cannot give
-	// (-32601 -> "Permission request failed"). An adopted conversation without a known
-	// mode (empty r.Mode) keeps its own.
+	// The spawn mode (yolo) is set at creation AND at each resume: without it ZCode uses 'build', whose tool approvals
+	// the sentinel cannot answer (-32601). An adopted conversation without a known mode keeps its own.
 	mode := r.Mode
 	if r.Key != "" {
 		if _, err := m.Call(context.Background(), "session/resume",
@@ -160,11 +132,8 @@ func (z *ZCode) startHold(r *launchedConversation) (*heldEngine, string, error) 
 			Workspace: sessionWorkspace{WorkspaceKey: r.Folder, WorkspacePath: r.Folder},
 			Mode:      mode,
 		}
-		// the model requested at spawn, at creation ONLY — a resumed session keeps its own
-		// (changing it during its life is another action). It no longer goes into
-		// session/create — the engine requires a reasoning level there ("Reasoning level is
-		// required", observed on a spawn) and loses the options —, but through
-		// session/setModel right after, with its level (reasoning.go).
+		// The requested model is set at creation ONLY, through session/setModel right after session/create with its level:
+		// session/create requires a reasoning level ('Reasoning level is required') and loses the options. A resumed session keeps its own.
 		rawResp, err := m.Call(context.Background(), "session/create", creation)
 		if err != nil {
 			return nil, "creation", err
@@ -195,9 +164,7 @@ func (z *ZCode) startHold(r *launchedConversation) (*heldEngine, string, error) 
 	return mt, "", nil
 }
 
-// setModel: the requested model and its reasoning level, on a session just created.
-// Nothing requested: no call. `persistAsWorkspaceLastUsed` false: the choice of a
-// spawn does not become that of the workspace.
+// A spawn's model choice does not become the workspace's last used model (`persistAsWorkspaceLastUsed` false).
 func (z *ZCode) setModel(m EngineHold, key string, settings engineSettings, model, reasoning string) error {
 	if model != "" {
 		sel, fb, err := modelSelection(settings, model, reasoning)
@@ -223,10 +190,7 @@ func (z *ZCode) setModel(m EngineHold, key string, settings engineSettings, mode
 	return nil
 }
 
-// setLevel: the reasoning level of an engine session, through
-// session/setThoughtLevel — at creation (setModel) and on the fly (the level of a
-// live session changes between two turns). The engine validates the level against
-// the served model: its error goes up as is.
+// The engine validates the level against the served model: its error goes up as is.
 func setLevel(m EngineHold, key, level string) error {
 	_, err := m.Call(context.Background(), "session/setThoughtLevel", sessionSetThoughtLevelParams{
 		SessionID: key, ThoughtLevel: level, PersistAsWorkspaceLastUsed: false})
@@ -243,8 +207,7 @@ func (z *ZCode) engineOf(folder string) (*heldEngine, error) {
 		if mt.m.Alive() {
 			return mt, nil
 		}
-		// a dead engine serves nobody: it leaves the table (from a review — otherwise each
-		// attempt goes through the corpse again).
+		// A dead engine leaves the table: otherwise each attempt goes through the corpse again.
 		delete(z.holding.byFolder, folder)
 	}
 	fab := z.holding.build
@@ -252,10 +215,8 @@ func (z *ZCode) engineOf(folder string) (*heldEngine, error) {
 		fab = func(cfg SentinelConfig) (EngineHold, error) { return z.startEngine(cfg, folder) }
 	}
 	builtin, personal := computerBuiltin(), computerPersonal()
-	// The completion of the OAuth vault — BEFORE the push, which judges "entitled" on
-	// these entries. The providerId comes from the built-in (the catalog: the engine
-	// only reads the keys named with IT). Idempotent: a restart with nothing to complete
-	// rewrites nothing; only the NAMES go to the log.
+	// The OAuth vault is completed BEFORE the push, which judges 'entitled' on these entries. The providerId comes from
+	// the built-in: the engine only reads the keys named with it. Idempotent; only the names go to the log.
 	if writtenOnes, err := zcodevault.CompleteIdentity(defaultVault(), planProviderID(builtin)); err != nil {
 		z.journal("ZCode vault: completion failed (%v)", err)
 	} else if len(writtenOnes) > 0 {
@@ -263,7 +224,7 @@ func (z *ZCode) engineOf(folder string) (*heldEngine, error) {
 	}
 	m, err := fab(SentinelConfig{
 		Binary: z.Binary(), Folder: folder, Builtin: builtin, Personal: personal,
-		Auth:    accountAuthentication, // plan key or OAuth, re-read on each callback
+		Auth:    accountAuthentication,
 		Journal: func(s string) { z.journal("%s", s) }, CallTimeout: 45 * time.Second,
 	})
 	if err != nil {

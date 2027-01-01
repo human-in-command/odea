@@ -2,21 +2,9 @@
 
 package claude
 
-// The Claude Code processes the connector starts on Windows.
-//
-// The connector runs in the "Odea" scheduled task, therefore in its job object:
-// `schtasks /End` (installing an update, restart) terminates the whole job,
-// descendants included. On Linux, the connector takes its spawns out of its
-// control group (machine.OutsideService, systemd-run): the `claude daemon run`
-// service, born from the first `claude --bg`, and the background sessions it
-// hosts survive its restart. On Windows, the equivalent is
-// CREATE_BREAKAWAY_FROM_JOB: the process and its descendants leave the job — if
-// the job allows it; otherwise (access denied), the spawn is redone inside the
-// job, as before.
-//
-// The `claude --resume -p` resume turn (until then not ported on Windows: the
-// messages of a dead conversation waited forever) starts the same way, without a
-// console, in its own group — the spawn of machineWindows.LancerDetache.
+// The connector runs in the "Odea" scheduled task's job: `schtasks /End` (update, restart) kills the whole job, descendants included.
+// So Claude Code processes break away with CREATE_BREAKAWAY_FROM_JOB; if the job forbids it (access denied), the spawn is redone inside the job.
+// The `claude --resume -p` turn starts the same way, without a console.
 
 import (
 	"errors"
@@ -32,8 +20,6 @@ import (
 // next turn.
 func init() { promptMax = 20 * 1024 }
 
-// exitJob: the process will leave the scheduled task's job (outsideJob), or
-// stay in it; the console remains that of the connector.
 func exitJob(c *exec.Cmd, outsideJob bool) {
 	if !outsideJob {
 		c.SysProcAttr = nil
@@ -42,7 +28,6 @@ func exitJob(c *exec.Cmd, outsideJob bool) {
 	c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_BREAKAWAY_FROM_JOB}
 }
 
-// jobExitRefused: the job forbids leaving it.
 func jobExitRefused(err error) bool { return errors.Is(err, windows.ERROR_ACCESS_DENIED) }
 
 func startDetached(cmd []string, folder string, env []string, output, errs string) (int, error) {

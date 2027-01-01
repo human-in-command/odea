@@ -14,7 +14,6 @@ import (
 
 const agentBin = "/home/emma/.odea/bin/odea"
 
-// agentInTurn: a spawned conversation whose turn runs, its delivery open.
 func agentInTurn(t *testing.T) (*Agent, *conversation, *turnspine.Queue[*conversation]) {
 	t.Helper()
 	d := t.TempDir()
@@ -52,8 +51,6 @@ func TestMessagesEnterBetweenTwoTools(t *testing.T) {
 		!strings.HasPrefix(text, batchHeader("ab2cd")) {
 		t.Fatalf("slipped text %q", text)
 	}
-	// The message that started the turn is read; the two slipped ones only once
-	// the hook confirms them.
 	if e := strings.Join(l.Entered(), ","); e != "40" {
 		t.Fatalf("entered %q", e)
 	}
@@ -66,17 +63,11 @@ func TestMessagesEnterBetweenTwoTools(t *testing.T) {
 	}
 }
 
-// The hook never confirms: a batch handed to the turn in flight goes back at
-// the head of the queue on the next take, so it is delivered again. The takes
-// are direct calls with wait 0 (reclaimable at once) and the queue's timers
-// are captured, not fired: no real wait, deterministic.
 func TestUnconfirmedMessagesDeliveredAgain(t *testing.T) {
 	var tmu sync.Mutex
 	var timers []func()
 	a, _, l := agentInTurn(t)
-	// The queue's timers are captured, not fired: no real wait, deterministic.
-	// Injected on this queue alone — no package global is swapped while another
-	// test's goroutines may still read it.
+	// Injected on this queue alone: no package global is swapped while another test's goroutines may still read it.
 	l.SetAfterFunc(func(_ time.Duration, f func()) *time.Timer {
 		tmu.Lock()
 		timers = append(timers, f)
@@ -88,7 +79,7 @@ func TestUnconfirmedMessagesDeliveredAgain(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	a.Jobs.Wait() // the pushes requeued everything: the turn is busy by construction
+	a.Jobs.Wait()
 	if p := l.Pending(); p != 2 {
 		t.Fatalf("pending %d, want 2", p)
 	}
@@ -96,7 +87,6 @@ func TestUnconfirmedMessagesDeliveredAgain(t *testing.T) {
 	if hand == "" || len(batch) != 2 {
 		t.Fatalf("first take: hand=%q batch=%+v, want a hand and the two messages", hand, batch)
 	}
-	// never confirmed: the next take reclaims the batch, back at the head
 	batch2, hand2 := l.TakeInTurn(0)
 	if hand2 == hand {
 		t.Fatal("the second take handed the same name")
@@ -109,8 +99,6 @@ func TestUnconfirmedMessagesDeliveredAgain(t *testing.T) {
 	}
 }
 
-// Before the conversation is known, the first to call may be a cursor-agent
-// started by the turn: nothing is delivered nor attached.
 func TestUnknownConversationAttachesNothing(t *testing.T) {
 	a, c, l := agentInTurn(t)
 	c.Conversation = ""
@@ -118,7 +106,6 @@ func TestUnknownConversationAttachesNothing(t *testing.T) {
 	if text, _ := a.betweenTools("cursor-1-1", agentKey); text != "" || c.Conversation != "" || len(l.Entered()) != 0 {
 		t.Fatalf("text %q, conversation %q", text, c.Conversation)
 	}
-	// Its own sessionStart makes it known.
 	var output, errs strings.Builder
 	a.Run("start", []byte(cliSessionStart), []string{"ODEA_CURSOR_JOB=cursor-1-1"}, &fakeService{}, &output, &errs)
 	if text, _ := a.betweenTools("cursor-1-1", agentKey); !strings.Contains(text, "x") || strings.TrimSpace(output.String()) != "{}" {
@@ -139,8 +126,7 @@ func TestNothingSlippedOutsideTheTurn(t *testing.T) {
 			t.Errorf("%s: %q", name, text)
 		}
 	}
-	// The turn is over: a late hook. Under the spine lock, as the production
-	// writers of awaitsFirst do — an unlocked write races the background
+	// Written under the spine lock, as the production writers do: an unlocked write races the background
 	// push goroutine reading it in PreTurn.
 	a.Mu.Lock()
 	c.SetSpineAwaitsFirst(false)
@@ -178,7 +164,6 @@ func TestAgentShim(t *testing.T) {
 		svc.sentOnes[0].Source != agentKey {
 		t.Fatalf("signal %q %+v", svc.commands, svc.sentOnes)
 	}
-	// Not a turn of ours, or Odea off: the service is not even asked.
 	svc = &fakeService{response: contract.NewShimReply(struct {
 		Messages string `json:"messages"`
 	}{Messages: "hello"})}
@@ -188,7 +173,6 @@ func TestAgentShim(t *testing.T) {
 	if out := run(svc, turnKeyVar+"=cursor-1-1", "ODEA_OFF=1"); out != "{}" || len(svc.commands) != 0 {
 		t.Fatalf("off: %q %q", out, svc.commands)
 	}
-	// Connector out of reach: nothing blocks.
 	if out := run(&fakeService{}, turnKeyVar+"=cursor-1-1"); out != "{}" {
 		t.Fatalf("unreachable: %q", out)
 	}

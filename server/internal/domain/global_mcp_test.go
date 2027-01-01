@@ -35,14 +35,12 @@ func TestCheckGlobalMCPChoiceFirstDecisionAndSubsequentRules(t *testing.T) {
 
 	detected := []string{"alpha", "beta", "gamma"}
 
-	// Undetected name cannot be created (confirmed or excluded).
 	for _, st := range []string{"confirmed", "excluded"} {
 		if _, ref := CheckGlobalMCPChoice("ghost", st, true, nil, detected, nil, false); ref == nil || ref.HTTPStatus() != 422 {
 			t.Fatalf("undetected %s = %+v, want 422", st, ref)
 		}
 	}
 
-	// First decision when audit is off: allow without confirm -> 409 listing refused servers.
 	_, ref := CheckGlobalMCPChoice("alpha", "confirmed", false, nil, detected, nil, false)
 	if ref == nil || ref.HTTPStatus() != 409 || ref.Code != apiv3.CodeConfirmationRequired {
 		t.Fatalf("first allow without confirm = %+v, want 409", ref)
@@ -51,7 +49,6 @@ func TestCheckGlobalMCPChoiceFirstDecisionAndSubsequentRules(t *testing.T) {
 		t.Fatalf("first allow why must list refused servers (beta, gamma), got: %q", ref.Why)
 	}
 
-	// First decision when audit is off: exclude without confirm -> ALSO 409 listing all detected servers (unless locally allowed).
 	_, ref = CheckGlobalMCPChoice("alpha", "excluded", false, nil, detected, []string{"gamma"}, false)
 	if ref == nil || ref.HTTPStatus() != 409 || ref.Code != apiv3.CodeConfirmationRequired {
 		t.Fatalf("first exclude without confirm = %+v, want 409", ref)
@@ -60,12 +57,10 @@ func TestCheckGlobalMCPChoiceFirstDecisionAndSubsequentRules(t *testing.T) {
 		t.Fatalf("first exclude why must list servers that will be refused (alpha, beta, excluding file-allowed gamma), got: %q", ref.Why)
 	}
 
-	// First decision with confirm=true succeeds.
 	if name, ref := CheckGlobalMCPChoice("alpha", "excluded", true, nil, detected, nil, false); ref != nil || name != "alpha" {
 		t.Fatalf("first exclude with confirm=true = (%q, %+v)", name, ref)
 	}
 
-	// Once audit is active: allowing still requires 409 confirm; excluding does NOT.
 	existing := map[string]string{"alpha": "excluded", "vanished-ok": "confirmed"}
 	if _, ref := CheckGlobalMCPChoice("beta", "confirmed", false, existing, detected, nil, false); ref == nil || ref.HTTPStatus() != 409 {
 		t.Fatalf("subsequent allow without confirm = %+v, want 409", ref)
@@ -77,7 +72,6 @@ func TestCheckGlobalMCPChoiceFirstDecisionAndSubsequentRules(t *testing.T) {
 		t.Fatalf("subsequent exclude without confirm = (%q, %+v)", name, ref)
 	}
 
-	// Removing/excluding a vanished decision works without confirmation, while confirming a vanished server fails 422.
 	if name, ref := CheckGlobalMCPChoice("vanished-ok", "excluded", false, existing, detected, nil, false); ref != nil || name != "vanished-ok" {
 		t.Fatalf("exclude vanished decision = (%q, %+v)", name, ref)
 	}
@@ -137,15 +131,12 @@ func TestCheckGlobalMCPChoiceRemovalAndFileAudit(t *testing.T) {
 	detected := []string{"alpha"}
 	existing := map[string]string{"alpha": "confirmed", "gone": "excluded"}
 
-	// Removal never asks for confirmation, even for a vanished or unknown name.
 	for _, key := range []string{"alpha", "gone", "never-seen"} {
 		name, ref := CheckGlobalMCPChoice(key, GlobalMCPChoiceRemoved, false, existing, detected, nil, false)
 		if ref != nil || name != key {
 			t.Fatalf("remove %q = (%q, %v), want no refusal", key, name, ref)
 		}
 	}
-	// The last decision, with no machine file audit: 409 listing the servers that
-	// become allowed, accepted with confirm, free when the file keeps the audit on.
 	last := map[string]string{"alpha": "confirmed"}
 	_, ref := CheckGlobalMCPChoice("alpha", GlobalMCPChoiceRemoved, false, last, []string{"alpha", "beta"}, nil, false)
 	if ref == nil || ref.HTTPStatus() != 409 || !strings.Contains(ref.Error(), "beta") || strings.Contains(ref.Error(), "alpha,") {
@@ -157,17 +148,13 @@ func TestCheckGlobalMCPChoiceRemovalAndFileAudit(t *testing.T) {
 	if _, ref := CheckGlobalMCPChoice("alpha", GlobalMCPChoiceRemoved, false, last, nil, []string{"x"}, true); ref != nil {
 		t.Fatalf("remove last decision with file audit on = %v, want free", ref)
 	}
-	// An unknown name is free even when it would not leave the machine empty.
 	if _, ref := CheckGlobalMCPChoice("never-seen", GlobalMCPChoiceRemoved, false, last, nil, nil, false); ref != nil {
 		t.Fatalf("remove unknown name = %v, want free", ref)
 	}
-	// An invalid name is still refused on removal.
 	if _, ref := CheckGlobalMCPChoice("http://x", GlobalMCPChoiceRemoved, false, existing, detected, nil, false); ref == nil || ref.HTTPStatus() != 422 {
 		t.Fatalf("remove invalid name = %v, want 422", ref)
 	}
 
-	// The machine file already audits: no start-up confirmation, excluding is free,
-	// allowing still answers 409.
 	fileAllowed := []string{"beta"}
 	if name, ref := CheckGlobalMCPChoice("alpha", "excluded", false, nil, detected, fileAllowed, true); ref != nil || name != "alpha" {
 		t.Fatalf("exclude with file audit on = (%q, %v), want accepted", name, ref)
@@ -178,7 +165,6 @@ func TestCheckGlobalMCPChoiceRemovalAndFileAudit(t *testing.T) {
 	if name, ref := CheckGlobalMCPChoice("alpha", "confirmed", true, nil, detected, fileAllowed, true); ref != nil || name != "alpha" {
 		t.Fatalf("allow confirmed with file audit on = (%q, %v)", name, ref)
 	}
-	// An empty (non-nil) file allowlist still counts as audit on.
 	if _, ref := CheckGlobalMCPChoice("alpha", "excluded", false, nil, detected, []string{}, true); ref != nil {
 		t.Fatalf("exclude with empty file allowlist = %v, want accepted", ref)
 	}

@@ -10,7 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ExtractAccountMachinesJSON lists the machines that declared an account.
 func ExtractAccountMachinesJSON(caps apiv3.Capabilities) []UiQuotaMachineItem {
 	out := make([]UiQuotaMachineItem, 0, len(caps.Machines))
 	names := make([]string, 0, len(caps.Machines))
@@ -26,7 +25,6 @@ func ExtractAccountMachinesJSON(caps apiv3.Capabilities) []UiQuotaMachineItem {
 	return out
 }
 
-// AccountMachineToJSON writes one declared machine of an account.
 func AccountMachineToJSON(name string, machine apiv3.AccountMachine, caps apiv3.Capabilities) UiQuotaMachineItem {
 	tools := machine.Tools
 	if len(tools) == 0 || string(tools) == "null" {

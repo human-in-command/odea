@@ -11,11 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestSessionEndReasonsMigration000065 upgrades a populated database from
-// pre-000065, re-runs 000065 for idempotency, and checks that existing session
-// rows stay untouched, in-flight terminate actions get their end_reason,
-// finished actions stay untouched, and the widened CHECK accepts all 9 codes
-// while rejecting unknown values.
 func TestSessionEndReasonsMigration000065(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

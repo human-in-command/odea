@@ -7,8 +7,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The golden bytes of the parameters of a waiting card, fixed on what the
-// untyped map wrote (#1791).
+// Golden bytes fixed on what the untyped map wrote (#1791).
 func TestPermissionWaitParamsGolden(t *testing.T) {
 	for _, c := range []struct {
 		name string

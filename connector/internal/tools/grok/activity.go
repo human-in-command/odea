@@ -1,8 +1,7 @@
 package grok
 
-// Turn state, activity, token totals, and context fill level of a Grok Build
-// conversation. Tokens sum all per-response `usage` events across turns;
-// context tracks the last `usage` event's total (real fill level).
+// Tokens sum every per-response `usage` event across turns; context tracks the last
+// `usage` event's total, the real fill level.
 
 import (
 	"odea/connector/internal/contract"
@@ -20,10 +19,8 @@ type tokens struct {
 	ContextAt      string `json:"context_at,omitempty"`
 }
 
-// noteResult: the session of a finished turn, then its steps not yet counted
-// (stepcount.go counts the others while the turn runs), persisted. The turn is
-// named by its persisted record, or by the key the settling hook kept for a
-// readopted turn.
+// Only the steps not yet counted are settled here: stepcount.go counts the others while
+// the turn runs.
 func (a *Agent) noteResult(c *conversation, r Result, output string) {
 	if r.Session != "" {
 		a.attach(c, r.Session, "turn output")
@@ -33,7 +30,7 @@ func (a *Agent) noteResult(c *conversation, r Result, output string) {
 	a.Mu.Lock()
 	ev := c.SpinePersisted()
 	if ev == nil {
-		ev = c.settling // a readopted turn: named by the settling hook
+		ev = c.settling
 	}
 	c.settling = nil
 	a.Mu.Unlock()

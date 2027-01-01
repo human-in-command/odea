@@ -56,7 +56,6 @@ type Handler struct {
 	gatewayLoopGuard map[int64]gatewayLoopState
 }
 
-// NewHandler constructs a Handler for testing or direct mounting.
 func NewHandler(deps Deps) *Handler {
 	return &Handler{
 		deps:             deps,
@@ -66,7 +65,6 @@ func NewHandler(deps Deps) *Handler {
 	}
 }
 
-// Register mounts the content-domain HTTP routes on mux and returns the Handler.
 func Register(mux *http.ServeMux, deps Deps) *Handler {
 	requireCallbacks(deps)
 	h := NewHandler(deps)
@@ -117,7 +115,6 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 }
 
 func (h *Handler) registerDocumentAndAttachmentRoutes(mux *http.ServeMux) {
-	// Documents
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/documents", h.handleDepositDocument)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/documents", h.handleListDocuments)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/documents/{document_id}", h.handleGetDocument)
@@ -133,7 +130,6 @@ func (h *Handler) registerDocumentAndAttachmentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin", h.handlePinDocument)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin", h.handleUnpinDocument)
 
-	// Attachments (S3/MinIO ObjectStore)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/attachments", h.handleUploadAttachment)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/attachments", h.handleListAttachments)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/attachments/shared", h.handleShareAttachment)
@@ -150,7 +146,6 @@ func (h *Handler) registerDocumentAndAttachmentRoutes(mux *http.ServeMux) {
 }
 
 func (h *Handler) registerDeckAndBlockRoutes(mux *http.ServeMux) {
-	// Review Decks, Blocks, Verdicts, Remarks, Proposals
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/decks", h.handleCreateDeck)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/decks", h.handleListDecks)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/decks/{document_id}", h.handleGetDeck)
@@ -219,7 +214,6 @@ func (h *Handler) registerDeckAndBlockRoutes(mux *http.ServeMux) {
 }
 
 func (h *Handler) registerGatewayAndSecretRoutes(mux *http.ServeMux) {
-	// Guest Gateways
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/gateways", h.handleCreateGateway)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/gateways", h.handleListGateways)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/gateways/{pid}/revoke", h.handleRevokeGateway)
@@ -244,7 +238,6 @@ func (h *Handler) registerGatewayAndSecretRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/gateway/documents/{doc_id}", h.handleGetGatewayDocument)
 	mux.HandleFunc("GET /api/v3/gateway/attachments/{id}", h.handleGetGatewayAttachment)
 
-	// Encrypted Secrets (AEAD AES-256-GCM)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/secrets", h.handleUIEntrustSecret)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/secrets", h.handleEntrustSecret)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim", h.handleClaimSecret)

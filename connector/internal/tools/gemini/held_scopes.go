@@ -7,8 +7,6 @@ import (
 
 var _ contract.HoldsScopes = (*Agent)(nil)
 
-// HeldScopes: contract.HoldsScopes — the turns and the relays held for the
-// conversations not terminated.
 func (a *Agent) HeldScopes() (names []string, pids []int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

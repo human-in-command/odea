@@ -7,10 +7,8 @@ import (
 	runtimeports "odea/server/internal/ports/runtime"
 )
 
-// The conditions under which a session still has something to receive, each
-// written once: FetchUndeliveredItems and ListSessionsMaybePending build their
-// queries from them, so the probe cannot drift from the read. Every argument is
-// an SQL expression (a placeholder or a column), never a value.
+// Each condition is written once, so the probe (ListSessionsMaybePending) cannot drift from the read (FetchUndeliveredItems).
+// Its arguments are SQL expressions, never values.
 
 // messageLookbackSQL bounds how far under the cursor a message can still be
 // served: a transaction may commit a lower id after a higher one was read.
@@ -18,7 +16,6 @@ func messageLookbackSQL(afterMsg string) string {
 	return "GREATEST(0::bigint, " + afterMsg + " - 200)"
 }
 
-// messageUnreceivedSQL is the conditions on a message `m` for session.
 func messageUnreceivedSQL(session, afterMsg string) string {
 	return `m.id > ` + messageLookbackSQL(afterMsg) + `
 		  AND NOT EXISTS (
@@ -47,8 +44,6 @@ func participationOfSQL(agent, session string) string {
 		        AND (tp.session_id IS NULL OR tp.session_id = ` + session + `)`
 }
 
-// participationReadsSQL is the conditions under which a participation `tp` of
-// agent and session covers message `m`.
 func participationReadsSQL(agent, session string) string {
 	return `tp.thread_id = m.thread_id
 		        AND ` + participationOfSQL(agent, session) + `
@@ -71,14 +66,11 @@ func openRequestDeliveryWhereSQL(agent, session string) string {
 		        AND ` + participationReadsSQL(agent, session)
 }
 
-// announcementSourceSQL is the announcements and the threads that carry them.
 const announcementSourceSQL = `
 		FROM announcements an
 		JOIN messages m ON m.id = an.message_id
 		JOIN threads th ON th.id = m.thread_id`
 
-// announcementUnreceivedSQL is the conditions on an announcement for a listening
-// liaison session that does not take part in its thread.
 func announcementUnreceivedSQL(agent, session, afterMsg string) string {
 	return `m.id > ` + afterMsg + `
 		  AND m.created_at >= (SELECT s.started_at FROM sessions s WHERE s.id = ` + session + `)
@@ -108,7 +100,6 @@ func announcementUnreceivedSQL(agent, session, afterMsg string) string {
 		  )`
 }
 
-// breadcrumbUnreceivedSQL is the conditions on a breadcrumb `b` for a session.
 func breadcrumbUnreceivedSQL(agent, session, afterBC string) string {
 	return `(
 		      b.id > ` + afterBC + `
@@ -155,8 +146,7 @@ func sessionsMaybePendingQuery() string {
 	`
 }
 
-// ListSessionsMaybePending reports, in one query, which of the probed sessions
-// may have something to receive.
+// It may report a session with nothing to receive, but never leaves out one that has something: a narrower probe loses messages.
 func (r *OrchestrationRepo) ListSessionsMaybePending(ctx context.Context, probes []runtimeports.DeliveryProbe) (map[int64]bool, error) {
 	out := make(map[int64]bool, len(probes))
 	if len(probes) == 0 {

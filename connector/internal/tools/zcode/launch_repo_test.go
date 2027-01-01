@@ -8,11 +8,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// fakeRepo: test directories (t.TempDir) count as repositories.
 func fakeRepo(d string) string { return d }
 
-// a folder outside git that the owner did not approve is refused at spawn — no
-// conversation created, no engine started; the same refusal as every tool.
 func TestLaunchRefusedOutsideGitRepoWhenNotApproved(t *testing.T) {
 	z := &ZCode{machine: &simulatedMachine{}, launchedList: map[string]*launchedConversation{}, Journal: func(string) {},
 		gitRoot: func(string) string { return "" }}
@@ -47,8 +44,6 @@ func TestLaunchFollowsProjectApproval(t *testing.T) {
 	}
 }
 
-// In a git repository, the spawn passes the guard (here it fails further on:
-// holding does not start — the failure is not the refusal).
 func TestLaunchInGitRepoPassesGuard(t *testing.T) {
 	z, _ := outageBench(t)
 	_, err := z.Launch(contract.Launch{Folder: t.TempDir(), Instruction: "Accueil", Binary: "/x/zcode"})

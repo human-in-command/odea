@@ -14,7 +14,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// fakeMachine: embeds the interface, overrides what the adapter touches.
 type fakeMachine struct {
 	contract.Machine
 	mu   sync.Mutex
@@ -29,7 +28,6 @@ func (m *fakeMachine) ProcessAlive(pid int, _ string) (bool, error) {
 }
 func (m *fakeMachine) ProcessStart(int) (string, error) { return "1", nil }
 
-// fakeTurn: a finished turn whose output is a recorded fixture.
 type fakeTurn struct {
 	output string
 	errs   string
@@ -49,9 +47,6 @@ func (t *fakeTurn) Active() bool                       { return false }
 func (t *fakeTurn) Fingerprint() (int, string, string) { return 0, "", "" }
 func (t *fakeTurn) Stop() error                        { return nil }
 
-// newTestAgent: an adapter on temp dirs, with a fake machine, a fake turn
-// starter and a fake dsh home. The Agent is built through its embedded core
-// (the shared fields), then the dsh hooks.
 func newTestAgent(t *testing.T) (*Agent, *fakeMachine) {
 	t.Helper()
 	d := t.TempDir()
@@ -103,7 +98,6 @@ func newTestAgent(t *testing.T) (*Agent, *fakeMachine) {
 	return a, m
 }
 
-// testConv: a conversation as the tests build them (the embedded record armed).
 func testConv(key, folder string) *conversation {
 	return &conversation{Record: turnspine.NewRecord(key, key, folder, "", "", "")}
 }
@@ -132,7 +126,6 @@ func TestLocalSessionAndPersist(t *testing.T) {
 	if _, no := a.LocalSession(contract.SessionRef{SessionKey: "nope"}); no == nil {
 		t.Fatal("bad key must be refused")
 	}
-	// persisted and reloaded
 	a2, _ := newTestAgent(t)
 	a2.FileState = a.FileState
 	a2.load()
@@ -141,8 +134,6 @@ func TestLocalSessionAndPersist(t *testing.T) {
 	}
 }
 
-// seedDshSession: writes a dsh session directory + projection for `id` under
-// the agent's dsh home, as dsh writes them at startup.
 func seedDshSession(t *testing.T, a *Agent, cwd, id string) {
 	t.Helper()
 	dir := SessionDirFor(a.homeDir, cwd, id)
@@ -161,12 +152,9 @@ func seedDshSession(t *testing.T, a *Agent, cwd, id string) {
 	}
 }
 
-// The three first-turn cases (kill-tested on dsh), each with its test:
-//  1. the session line is in the output AND the session is on disk → the id
-//     is adopted, a failed first turn is resumable (TurnFailed, not GaveUp);
-//  2. the session line is in the output but nothing is on disk → given up;
-//  3. no session line (process died before the first event) → given up, no
-//     id adopted, nothing on disk.
+// Kill-tested on dsh: a failed first turn is resumable (not given up) only when
+// the session line is in the output and the session is on disk. Without the disk
+// the turn is given up; with no session line, no id is adopted.
 func TestFirstTurnFailedSessionOnDisk(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
@@ -174,8 +162,7 @@ func TestFirstTurnFailedSessionOnDisk(t *testing.T) {
 	a.OnTurn(func(tr contract.TurnResult) { results = append(results, tr) })
 	key := "dsh-1766000000-1"
 	id := "session-66666666-7777-4888-8999-000000000000"
-	seedDshSession(t, a, filepath.Join(t.TempDir(), "repo"), id) // any cwd: durability is what counts here
-	// the conversation's folder is the repo the fake gitRoot knows
+	seedDshSession(t, a, filepath.Join(t.TempDir(), "repo"), id)
 	repo := filepath.Join(a.Home, "repo")
 	c := testConv(key, repo)
 	a.retain(c)
@@ -200,7 +187,6 @@ func TestFirstTurnFailedSessionLineButNothingOnDisk(t *testing.T) {
 	key := "dsh-1766000000-2"
 	c := testConv(key, filepath.Join(a.Home, "repo"))
 	a.retain(c)
-	// 429 output carries the session line, but no session dir / projection
 	a.renderFirstTurn(c, loadFixture(t, "turn_429_final.jsonl"), nil, "", time.Now())
 	if len(results) != 1 || !results[0].GaveUp || !results[0].First {
 		t.Fatalf("no session on disk: want TurnGaveUp (first): %+v", results)
@@ -218,7 +204,6 @@ func TestFirstTurnFailedNoSessionEvent(t *testing.T) {
 	key := "dsh-1766000000-3"
 	c := testConv(key, filepath.Join(a.Home, "repo"))
 	a.retain(c)
-	// killed before the first event: empty output, nothing on disk
 	a.renderFirstTurn(c, "", nil, "", time.Now())
 	if len(results) != 1 || !results[0].GaveUp || !results[0].First {
 		t.Fatalf("no session event: want TurnGaveUp (first): %+v", results)
@@ -261,8 +246,8 @@ func TestFirstTurnSuccessAdoptsIdAndReadsProjection(t *testing.T) {
 		t.Fatalf("ReadTokens: %+v err=%v", tok, err)
 	}
 
-	// Pre-upgrade conversation persisted without a request count: WithRequests
-	// must stay false (unknown, never zero).
+	// A conversation persisted before request counts existed reports WithRequests=false:
+	// unknown, never zero.
 	pre := testConv("dsh-1766000000-5", repo)
 	pre.Tokens = &tokens{
 		Input:     500,
@@ -286,7 +271,7 @@ func TestFirstTurnSuccessAdoptsIdAndReadsProjection(t *testing.T) {
 func TestNodeGuardRefusesSilentNode(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
-	a.versionOf = func(binary string, env []string) string { return "" } // silent no-op
+	a.versionOf = func(binary string, env []string) string { return "" }
 	a.nodeVersion = func(env []string) string { return "v20.20.2" }
 	bin := filepath.Join(a.Home, "dsh")
 	err := a.nodeGuard(bin, []string{"PATH=/usr/bin"})
@@ -296,14 +281,12 @@ func TestNodeGuardRefusesSilentNode(t *testing.T) {
 	if !strings.Contains(err.Error(), "too old") || !strings.Contains(err.Error(), "v20.20.2") {
 		t.Fatalf("the reason must name the Node version: %v", err)
 	}
-	// a healthy runtime passes
 	a.versionOf = func(binary string, env []string) string { return "0.3.0-rc.3" }
 	if err := a.nodeGuard(bin, nil); err != nil {
 		t.Fatalf("healthy node must pass: %v", err)
 	}
 }
 
-// argvValue: the argument after flag in argv, "" when absent.
 func argvValue(argv []string, flag string) string {
 	for i := 0; i+1 < len(argv); i++ {
 		if argv[i] == flag {
@@ -313,8 +296,6 @@ func argvValue(argv []string, flag string) string {
 	return ""
 }
 
-// assertLocalPatch: the patch routes deepseek-official at demo-7b —
-// the endpoint's id appears nowhere in it.
 func assertLocalPatch(t *testing.T, path string) {
 	t.Helper()
 	body, err := os.ReadFile(path)
@@ -330,12 +311,9 @@ func assertLocalPatch(t *testing.T, path string) {
 	}
 }
 
-// A local subscription (provider "local", model "<endpoint-id>/<model>"):
-// the first turn (Launch) and the next ones — prepareTurn, after a connector
-// restart too, the record alone remembering the subscription — always take
-// the local route: the deepseek-official route pointed at the endpoint by
-// DEEPSEEK_BASE_URL, never the paid DeepSeek address, whatever the model's
-// prefix.
+// A local subscription always takes the local route, even after a restart when only
+// the record remembers it: deepseek-official pointed at the endpoint by
+// DEEPSEEK_BASE_URL, never the paid address, whatever the model's prefix.
 func TestLocalSubscriptionLaunchAndNextTurnAfterRestart(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
@@ -372,20 +350,17 @@ func TestLocalSubscriptionLaunchAndNextTurnAfterRestart(t *testing.T) {
 	}
 	select {
 	case <-c.FirstDone:
-	case <-time.After(5 * time.Second): // safety net only
+	case <-time.After(5 * time.Second):
 		t.Fatal("first turn did not conclude")
 	}
-	// first turn: the patch routes deepseek-official at the model without the
-	// endpoint's id — no endpoint id in the patch, no NO_ADAPTER
 	patch := argvValue(firstArgv, "--patch")
 	if patch == "" {
 		t.Fatalf("first turn argv has no --patch: %v", firstArgv)
 	}
 	assertLocalPatch(t, patch)
 
-	// connector restart: a fresh agent on the same state file. The account
-	// provider is NOT re-wired on purpose — the conversation's record alone
-	// must remember the local subscription.
+	// The account provider is not re-wired on purpose: the record alone must remember
+	// the local subscription.
 	a2, _ := newTestAgent(t)
 	a2.FileState = a.FileState
 	a2.Conf = a.Conf
@@ -407,12 +382,9 @@ func TestLocalSubscriptionLaunchAndNextTurnAfterRestart(t *testing.T) {
 	if !ok {
 		t.Fatalf("next turn after restart refused: outcome %d", outcome)
 	}
-	// the local route: the endpoint's address is kept in the turn env,
-	// never stripped toward the paid API
 	if envValue(prep.Env, "DEEPSEEK_BASE_URL") == "" {
 		t.Fatalf("DEEPSEEK_BASE_URL stripped from the turn env: %v", prep.Env)
 	}
-	// the next turn's patch is the local route too, and resumes the session
 	patch = argvValue(prep.Argv, "--patch")
 	if patch == "" {
 		t.Fatalf("next turn argv has no --patch: %v", prep.Argv)
@@ -427,7 +399,6 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
 
-	// Projection with cacheWriteTokens=0 -> WithCacheWrite: true.
 	pZero := ParseProjection([]byte(`{"record":{"rows":{"tokenUsage":{"val":{"totals":{"uncachedInputTokens":10,"outputTokens":5,"cacheReadTokens":20,"cacheWriteTokens":0}}}}}}`))
 	c1 := testConv("dsh-cw-1", t.TempDir())
 	a.retain(c1)
@@ -437,7 +408,6 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v err=%v", tok1, err)
 	}
 
-	// Projection omitting cacheWriteTokens -> WithCacheWrite: false.
 	pOmit := ParseProjection([]byte(`{"record":{"rows":{"tokenUsage":{"val":{"totals":{"uncachedInputTokens":10,"outputTokens":5,"cacheReadTokens":20}}}}}}`))
 	c2 := testConv("dsh-cw-2", t.TempDir())
 	a.retain(c2)

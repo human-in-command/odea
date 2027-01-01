@@ -7,7 +7,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// DeckInboxQueryRow holds a raw deck inbox row plus owner metadata needed to mask foreign agents.
+// Owner metadata is there to mask foreign agents.
 type DeckInboxQueryRow struct {
 	ID                  int64
 	ThreadID            int64
@@ -54,7 +54,6 @@ type DeckInboxQueryRow struct {
 	LastThreadClosedAt  *time.Time
 }
 
-// DeckToReviewBlockRow holds the minimal block and deck fields to evaluate pending human decisions.
 type DeckToReviewBlockRow struct {
 	DeckID          int64
 	BlockType       string
@@ -65,19 +64,14 @@ type DeckToReviewBlockRow struct {
 	Content         *string
 }
 
-// DeckNewsKind is the closed list of unread deck news categories.
 type DeckNewsKind string
 
 const (
-	// DeckNewsAdd is an unread block addition.
-	DeckNewsAdd DeckNewsKind = "add"
-	// DeckNewsMod is an unread version edit of an existing block.
-	DeckNewsMod DeckNewsKind = "mod"
-	// DeckNewsRemark is an unread remark or reply.
+	DeckNewsAdd    DeckNewsKind = "add"
+	DeckNewsMod    DeckNewsKind = "mod"
 	DeckNewsRemark DeckNewsKind = "rem"
 )
 
-// DeckNewsRef identifies an unread block addition, version edit, or remark for deck news aggregation.
 type DeckNewsRef struct {
 	Kind         DeckNewsKind
 	BlockID      int64
@@ -86,7 +80,6 @@ type DeckNewsRef struct {
 	IsHuman      bool
 }
 
-// DeckPreviewBlockRow holds the minimal block and attachment fields to build deck previews.
 type DeckPreviewBlockRow struct {
 	DeckID                 int64
 	BlockType              string
@@ -98,13 +91,11 @@ type DeckPreviewBlockRow struct {
 	AttachmentContentKeyID *string
 }
 
-// AttachmentDeckInfo identifies the parent deck of an attachment for UI listings.
 type AttachmentDeckInfo struct {
 	DeckID        int64
 	DocumentTitle string
 }
 
-// UIDocumentsReadRepository loads read-side data for the UI documents inbox and previews.
 type UIDocumentsReadRepository interface {
 	ListHumanSelfAgentIDs(ctx context.Context, userID int64) (map[int64]struct{}, error)
 	ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64, scope domain.DeckInboxScope) ([]DeckInboxQueryRow, error)

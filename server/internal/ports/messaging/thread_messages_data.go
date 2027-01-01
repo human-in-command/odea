@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// MessageAttachmentRaw holds a primary message attachment row with optional deck link.
 type MessageAttachmentRaw struct {
 	AttID        int64
 	ThreadID     int64
@@ -20,7 +19,6 @@ type MessageAttachmentRaw struct {
 	DeckID       *int64
 }
 
-// MessageFileRaw holds an ordered message file row.
 type MessageFileRaw struct {
 	MsgID        int64
 	AttID        int64
@@ -32,7 +30,6 @@ type MessageFileRaw struct {
 	Archived     bool
 }
 
-// MessageExtraRaw holds extra metadata columns for a message page item.
 type MessageExtraRaw struct {
 	ID               int64
 	ReplyToDefaulted bool
@@ -60,7 +57,6 @@ type MessageExtraRaw struct {
 	IsAutomaticAnswer bool
 }
 
-// MessageSecretMetaRaw holds metadata of a secret entrusted in a thread.
 type MessageSecretMetaRaw struct {
 	MsgID        int64
 	RecCnt       int
@@ -70,7 +66,6 @@ type MessageSecretMetaRaw struct {
 	ExpiresAt    time.Time
 }
 
-// ThreadMessagesContextRepository loads thread-scoped metadata for message listings.
 type ThreadMessagesContextRepository interface {
 	GetThreadTeamID(ctx context.Context, threadID int64) (*int64, error)
 	ListThreadInvolvedAgentIDs(ctx context.Context, threadID int64) ([]int64, error)
@@ -79,7 +74,6 @@ type ThreadMessagesContextRepository interface {
 	ListThreadReactionsRaw(ctx context.Context, threadID int64) ([]domain.Reaction, error)
 }
 
-// MessagePayloadDataRepository loads attachment, file, and extra metadata rows by message IDs.
 type MessagePayloadDataRepository interface {
 	ListSeenReplyFiles(ctx context.Context, msgIDs []int64, agentID, sessionID int64) (map[int64]domain.ReplyFile, error)
 	ListMessageAttachmentsRaw(ctx context.Context, msgIDs []int64) ([]MessageAttachmentRaw, error)

@@ -40,7 +40,6 @@ func TestMain(m *testing.M) {
 }
 
 func TestConvertHelpers(t *testing.T) {
-	// Timestamps
 	tsCases := []struct {
 		in   any
 		want string
@@ -62,7 +61,6 @@ func TestConvertHelpers(t *testing.T) {
 		}
 	}
 
-	// Booleans
 	if b, ok, err := parseBool(int64(1)); err != nil || !ok || !b {
 		t.Fatalf("parseBool(1) = %v %v %v", b, ok, err)
 	}
@@ -70,7 +68,6 @@ func TestConvertHelpers(t *testing.T) {
 		t.Fatalf("parseBool(0) = %v %v %v", b, ok, err)
 	}
 
-	// JSONB fallbacks
 	if got := parseJSONB("", "[]"); got != "[]" {
 		t.Fatalf("parseJSONB empty = %v, want []", got)
 	}
@@ -81,12 +78,10 @@ func TestConvertHelpers(t *testing.T) {
 		t.Fatalf("parseJSONB valid = %v", got)
 	}
 
-	// NUL stripping
 	if got := stripNUL("ab\x00cd"); got != "abcd" {
 		t.Fatalf("stripNUL = %q", got)
 	}
 
-	// Email normalization
 	if got := normalizeEmail(nil, "Alice"); got != "alice@local.odea" {
 		t.Fatalf("normalizeEmail nil = %q", got)
 	}
@@ -94,7 +89,6 @@ func TestConvertHelpers(t *testing.T) {
 		t.Fatalf("normalizeEmail upper = %q", got)
 	}
 
-	// Enum mapping
 	if got := mapEnum("ouvert", enumThreadState, "open"); got != "open" {
 		t.Fatalf("mapEnum(ouvert) = %v", got)
 	}
@@ -692,7 +686,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 	}
 	getenv := func(k string) string { return env[k] }
 
-	// 1. Run full migration with JSON output.
 	var stdout, stderr bytes.Buffer
 	err := run(ctx, []string{"--sqlite", sqPath, "--format", "json"}, getenv, &stdout, &stderr)
 	if err != nil {
@@ -713,7 +706,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		t.Fatalf("expected sequences to be reset")
 	}
 
-	// Verify session_metrics was populated from sessions.
 	var metricsCount int
 	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM session_metrics WHERE session_id = 7 AND nature = 'fill' AND metric_state = 'ok'`).Scan(&metricsCount); err != nil {
 		t.Fatalf("query session_metrics: %v", err)
@@ -727,7 +719,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		t.Fatalf("imported sessions without a lineage: %d (%v)", unattached, err)
 	}
 
-	// Verify secret_plaintexts AEAD decryption works with ODEA_SECRET_KEY.
 	var ciphertext, nonce []byte
 	var keyID string
 	if err := pool.QueryRow(ctx, `SELECT ciphertext, nonce, key_id FROM secret_plaintexts WHERE secret_id = 15`).Scan(&ciphertext, &nonce, &keyID); err != nil {
@@ -746,14 +737,12 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		t.Fatalf("decrypt migrated secret: plain=%q err=%v", string(plain), err)
 	}
 
-	// 2. Re-running without --truncate must refuse on non-empty PG.
 	stdout.Reset()
 	stderr.Reset()
 	if err := run(ctx, []string{"--sqlite", sqPath, "--format", "json"}, getenv, &stdout, &stderr); err == nil {
 		t.Fatalf("expected refusal when target PG is non-empty and --truncate is false")
 	}
 
-	// 3. Run --verify-only and assert 0 mismatches.
 	stdout.Reset()
 	stderr.Reset()
 	if err := run(ctx, []string{"--sqlite", sqPath, "--verify-only", "--format", "json"}, getenv, &stdout, &stderr); err != nil {
@@ -767,7 +756,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		t.Fatalf("unexpected verify report: %+v", verifyRep)
 	}
 
-	// 4. Verify sequences do not collide on new inserts.
 	var newUserID int64
 	err = pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email)
@@ -794,7 +782,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		t.Fatalf("expected newMsgID > 101, got %d", newMsgID)
 	}
 
-	// 5. Boot real odea-server HTTP router against the migrated PG and verify reads.
 	txMgr := postgres.NewTxManager(pool)
 	clk := testClock{}
 	authRepo := postgres.NewAuthRepo(pool)
@@ -955,7 +942,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		EventBus:   bus,
 	})
 
-	// 5a. Deep health check (requires operator auth)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/health?deep=true", nil)
 	req.RemoteAddr = "127.0.0.1:1234"
@@ -966,7 +952,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		t.Fatalf("GET /api/v3/health?deep=true = %d: %s", rec.Code, rec.Body.String())
 	}
 
-	// 5b. UI session check with migrated cookie
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/api/v3/ui/session", nil)
 	req.RemoteAddr = "127.0.0.1:1234"
@@ -979,7 +964,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		t.Fatalf("unexpected ui/session response: %s", rec.Body.String())
 	}
 
-	// 5c. Read migrated threads
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/api/v3/threads", nil)
 	req.RemoteAddr = "127.0.0.1:1234"
@@ -993,7 +977,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		t.Fatalf("migrated thread missing from /api/v3/threads: %s", rec.Body.String())
 	}
 
-	// 5d. Read migrated messages
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/api/v3/threads/42/messages", nil)
 	req.RemoteAddr = "127.0.0.1:1234"
@@ -1007,7 +990,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		t.Fatalf("migrated message missing from /api/v3/threads/42/messages: %s", rec.Body.String())
 	}
 
-	// 5e. Read migrated projects
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/api/v3/projects", nil)
 	req.RemoteAddr = "127.0.0.1:1234"

@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// OverviewMachineRow is the machine projection read for GET /api/v3/machines.
 type OverviewMachineRow struct {
 	ID                int64
 	Name              string
@@ -19,7 +18,6 @@ type OverviewMachineRow struct {
 	LaunchesElsewhere bool
 }
 
-// MachineInventoryChoiceRow is one inventory_choices decision for a machine.
 type MachineInventoryChoiceRow struct {
 	MachineID     int64
 	Kind          string
@@ -31,20 +29,17 @@ type MachineInventoryChoiceRow struct {
 	RequestedName *string
 }
 
-// MachineIgnoredRepoRow is one ignored repository key for a machine.
 type MachineIgnoredRepoRow struct {
 	MachineID int64
 	Key       string
 }
 
-// OverviewToolAccountChoiceRow is a tool_account_choices row for manual_only, suspended, or auto_pick.
 type OverviewToolAccountChoiceRow struct {
 	ToolAccountID int64
 	Kind          string
 	State         string
 }
 
-// OverviewQuotaRow is one quota window row for GET /api/v3/machines.
 type OverviewQuotaRow struct {
 	ToolAccountID int64
 	Scope         string
@@ -57,7 +52,6 @@ type OverviewQuotaRow struct {
 	Machine       *string
 }
 
-// OverviewAccountAliasRow is one tool_account_aliases row.
 type OverviewAccountAliasRow struct {
 	ToolAccountID int64
 	Machine       string
@@ -65,7 +59,6 @@ type OverviewAccountAliasRow struct {
 	SetByUser     string
 }
 
-// OverviewToolAccountRow is one tool_accounts row for GET /api/v3/machines.
 type OverviewToolAccountRow struct {
 	ID                    int64
 	OwnerUserID           int64
@@ -87,13 +80,11 @@ type OverviewToolAccountRow struct {
 	CreatedAt             time.Time
 }
 
-// MachineTokenActivityRow summarizes token liveness and revocation for a machine.
 type MachineTokenActivityRow struct {
 	LastUsedAt *time.Time
 	AccessCut  bool
 }
 
-// OverviewInstallationRow is one installation row for a machine.
 type OverviewInstallationRow struct {
 	ID               int64
 	Tool             string
@@ -114,7 +105,6 @@ type OverviewInstallationRow struct {
 	UpdateVersionAfter string
 }
 
-// OverviewMachineSessionRow is one open session row for a machine.
 type OverviewMachineSessionRow struct {
 	SessionID       int64
 	Code            string
@@ -144,7 +134,6 @@ type OverviewMachineSessionRow struct {
 	MeasuredFor     *time.Time
 }
 
-// Overview reads the machine rows of the overview projection.
 type Overview interface {
 	ListOverviewMachines(ctx context.Context, userID int64) ([]OverviewMachineRow, error)
 	ListMachineConfirmedRoots(ctx context.Context, machineID int64) ([]string, error)
@@ -153,13 +142,11 @@ type Overview interface {
 	ListMachineOpenSessions(ctx context.Context, machineID int64, machineName string) ([]OverviewMachineSessionRow, error)
 }
 
-// OverviewInventory reads the repository decisions of the overview projection.
 type OverviewInventory interface {
 	ListMachineInventoryChoices(ctx context.Context, machineIDs []int64) ([]MachineInventoryChoiceRow, error)
 	ListMachineIgnoredRepos(ctx context.Context, machineIDs []int64) ([]MachineIgnoredRepoRow, error)
 }
 
-// OverviewAccounts reads the tool accounts of the overview projection.
 type OverviewAccounts interface {
 	ListOverviewToolAccountChoices(ctx context.Context, userID int64) ([]OverviewToolAccountChoiceRow, error)
 	ListOverviewQuotas(ctx context.Context, userID int64) ([]OverviewQuotaRow, error)

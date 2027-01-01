@@ -85,8 +85,6 @@ func TestMarkedMCPKeptWhenProjectFileHasServers(t *testing.T) {
 	}
 }
 
-// A refused resume keeps the batch queued, names the server and the file, and
-// passes once the server is allowed.
 func TestRefusedGlobalMCPKeepsTheCursorSessionWaiting(t *testing.T) {
 	home, repo := t.TempDir(), t.TempDir()
 	bin := filepath.Join(home, "cursor-agent")

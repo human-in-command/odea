@@ -73,8 +73,7 @@ func (r *UIRepo) EraseDocumentTx(ctx context.Context, p uiports.EraseDocumentPar
 			return fmt.Errorf("delete document %d: %w", p.DocID, err)
 		}
 
-		// Purge the backing deck, its blocks, and all historical block versions so
-		// no erased document text remains readable through deck or version tables.
+		// Erased text must not stay readable through deck or version tables, so block versions are purged too.
 		var attachedThreads []domain.ThreadSummary
 		if deckID != nil {
 			attachedThreads, err = r.loadDeckAttachedThreads(txCtx, p.DocID, *deckID)

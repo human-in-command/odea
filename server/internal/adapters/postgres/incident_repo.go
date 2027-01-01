@@ -16,7 +16,6 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-// IncidentRepo implements incidentports.IncidentRepository backed by PostgreSQL.
 type IncidentRepo struct {
 	pool *pgxpool.Pool
 }
@@ -27,12 +26,10 @@ var (
 	_ workerports.IncidentStore                     = (*IncidentRepo)(nil)
 )
 
-// NewIncidentRepo constructs an IncidentRepo bound to pool.
 func NewIncidentRepo(pool *pgxpool.Pool) *IncidentRepo {
 	return &IncidentRepo{pool: pool}
 }
 
-// InsertIncidents persists one or more connector incidents and returns them with database IDs.
 func (r *IncidentRepo) InsertIncidents(ctx context.Context, incidents []domain.ConnectorIncident) ([]domain.ConnectorIncident, error) {
 	if len(incidents) == 0 {
 		return nil, nil
@@ -90,7 +87,6 @@ func (r *IncidentRepo) InsertIncidents(ctx context.Context, incidents []domain.C
 	return out, nil
 }
 
-// ListIncidents returns recent connector incidents matching filter, ordered newest first.
 func (r *IncidentRepo) ListIncidents(ctx context.Context, filter domain.IncidentFilter) ([]domain.ConnectorIncident, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
@@ -176,8 +172,6 @@ func (r *IncidentRepo) ListIncidents(ctx context.Context, filter domain.Incident
 	return out, nil
 }
 
-// CountRecentSessionIncidents aggregates recent failure incidents per session number
-// for the given incident kinds since the cutoff timestamp.
 func (r *IncidentRepo) CountRecentSessionIncidents(ctx context.Context, since time.Time, kinds []string) ([]domain.SessionIncidentCount, error) {
 	if len(kinds) == 0 {
 		return nil, nil
@@ -224,8 +218,6 @@ func (r *IncidentRepo) CountRecentSessionIncidents(ctx context.Context, since ti
 	return out, nil
 }
 
-// HasRecentStuckAlert reports whether a session_stuck alert with the same reason
-// was already recorded for sessionID at or after since.
 func (r *IncidentRepo) HasRecentStuckAlert(ctx context.Context, sessionID int64, reason string, since time.Time) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var exists bool
@@ -245,9 +237,7 @@ func (r *IncidentRepo) HasRecentStuckAlert(ctx context.Context, sessionID int64,
 	return exists, nil
 }
 
-// InsertIncidentIfAbsentForSession atomically inserts inc only when no incident
-// with the same (session_id, kind) already exists. It returns (saved, true, nil)
-// when inserted, or (nil, false, nil) when one already exists.
+// Atomic: two concurrent callers cannot both insert an incident for the same (session_id, kind).
 func (r *IncidentRepo) InsertIncidentIfAbsentForSession(ctx context.Context, inc domain.ConnectorIncident) (*domain.ConnectorIncident, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	details := inc.Details

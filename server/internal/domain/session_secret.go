@@ -6,8 +6,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// SessionPresentationVerdict is the answer of the rule that compares the
-// secret presented on a call with the one the session was bound to.
 type SessionPresentationVerdict string
 
 const (
@@ -22,8 +20,6 @@ func AllSessionPresentationVerdicts() []SessionPresentationVerdict {
 	}
 }
 
-// RefusalCode returns the refusal that goes with the verdict, or "" when the
-// call is accepted.
 func (v SessionPresentationVerdict) RefusalCode() apiv3.RefusalCode {
 	switch v {
 	case SessionPresentationMissing:
@@ -34,10 +30,6 @@ func (v SessionPresentationVerdict) RefusalCode() apiv3.RefusalCode {
 	return ""
 }
 
-// JudgeSessionPresentation decides whether a call made as a session carries
-// the right secret. Both arguments are secret hashes: expected is the hash the
-// session is bound to ("" when the session is not protected), presented is the
-// hash of the value sent ("" when nothing was sent).
 func JudgeSessionPresentation(expected, presented string) SessionPresentationVerdict {
 	if expected == "" {
 		return SessionPresentationAccepted
@@ -51,23 +43,15 @@ func JudgeSessionPresentation(expected, presented string) SessionPresentationVer
 	return SessionPresentationMismatch
 }
 
-// SessionDeclarationAction is what a declaration does with the sessions found
-// for its key.
 type SessionDeclarationAction string
 
 const (
-	// Attach to the open session, nothing to bind.
-	SessionDeclarationAttach SessionDeclarationAction = "attach"
-	// Attach to the open session and bind the presented secret to it.
-	SessionDeclarationAttachAndBind SessionDeclarationAction = "attach_and_bind"
-	// Create a new session; nothing to resume.
-	SessionDeclarationCreate SessionDeclarationAction = "create"
-	// Create a new session that inherits from the resumable one.
-	SessionDeclarationCreateAndResume SessionDeclarationAction = "create_and_resume"
-	// Create a new session that inherits nothing (the resumable one is protected and unproven).
+	SessionDeclarationAttach              SessionDeclarationAction = "attach"
+	SessionDeclarationAttachAndBind       SessionDeclarationAction = "attach_and_bind"
+	SessionDeclarationCreate              SessionDeclarationAction = "create"
+	SessionDeclarationCreateAndResume     SessionDeclarationAction = "create_and_resume"
 	SessionDeclarationCreateWithoutResume SessionDeclarationAction = "create_without_resume"
-	// Refuse the declaration.
-	SessionDeclarationRefuse SessionDeclarationAction = "refuse"
+	SessionDeclarationRefuse              SessionDeclarationAction = "refuse"
 )
 
 func AllSessionDeclarationActions() []SessionDeclarationAction {
@@ -78,23 +62,16 @@ func AllSessionDeclarationActions() []SessionDeclarationAction {
 }
 
 type SessionDeclarationFound struct {
-	Exists bool
-	// SecretHash is the hash the session is bound to; "" when not protected.
+	Exists     bool
 	SecretHash string
 }
 
 type SessionDeclarationDecision struct {
-	Action SessionDeclarationAction
-	// Outcome is what the response tells about the secret; "" on a refusal.
-	Outcome apiv3.SessionSecretOutcome
-	// RefusalCode is set only when Action is refuse.
+	Action      SessionDeclarationAction
+	Outcome     apiv3.SessionSecretOutcome
 	RefusalCode apiv3.RefusalCode
 }
 
-// JudgeSessionDeclaration decides what a declaration does. open is the open
-// session of the key, resumable the last closed one (used only when none is
-// open). current and previous are the hashes of the secret the session will
-// carry and of the one already known for the key; "" when not sent.
 func JudgeSessionDeclaration(open, resumable SessionDeclarationFound, current, previous string) SessionDeclarationDecision {
 	adopt := adoptedOrNone(current)
 	switch {
@@ -111,9 +88,7 @@ func JudgeSessionDeclaration(open, resumable SessionDeclarationFound, current, p
 	return SessionDeclarationDecision{Action: SessionDeclarationCreate, Outcome: adopt}
 }
 
-// provesResumption reports whether a declaration proves it continues the closed
-// session bound to bound. A resumed session takes a secret, so current is
-// required; either current or previous may be the proof, as for an open session.
+// A resumed session takes a secret, so current is required.
 // current is the bound one when the reply to the earlier declaration was lost.
 func provesResumption(bound, current, previous string) bool {
 	if current == "" {
@@ -138,11 +113,7 @@ func judgeOpenDeclaration(bound, current, previous string) SessionDeclarationDec
 	return SessionDeclarationDecision{Action: SessionDeclarationRefuse, RefusalCode: apiv3.CodeSessionProofRequired}
 }
 
-// SessionMayTakeLaunch reports whether a declared session may take over a
-// launch, and with it the role, lineage and threads the launch hands on. state
-// is the relaunch state of the session, closed the last closed session of its
-// key. A session created without resuming a protected one inherits nothing from
-// it, by a launch either. When closed is not protected, nothing changes.
+// A session created without resuming a protected one inherits nothing from it, by a launch either.
 func SessionMayTakeLaunch(state RelaunchState, closed SessionDeclarationFound) bool {
 	return !closed.Exists || closed.SecretHash == "" || state == RelaunchStateRestarted
 }
@@ -158,9 +129,7 @@ func hashesEqual(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
-// SessionIdentityProofOf says what proves the identity of a session, from
-// whether a secret hash is bound to it. Only that presence is read: the hash
-// itself never leaves the database layer.
+// Only that presence is read: the hash itself never leaves the database layer.
 func SessionIdentityProofOf(secretBound bool) apiv3.SessionIdentityProof {
 	if secretBound {
 		return apiv3.SessionProofSessionSecret

@@ -1,24 +1,17 @@
 package cursor
 
-// The prompt limits and batching live in the shared spine (tools/turnspine,
-// same wording); this file keeps the cursor names the adapter and tests use,
-// plus the welcome sheet.
-
 import (
 	"strings"
 
 	"odea/connector/internal/tools/turnspine"
 )
 
-// WireWelcomeSheet: contract.WelcomeSheetByConnector.
 func (a *Agent) WireWelcomeSheet(read func(sid int64, short bool) (string, error)) {
 	a.Mu.Lock()
 	a.sheet = read
 	a.Mu.Unlock()
 }
 
-// shortSheet: the short welcome sheet of the session, "" if it cannot be read
-// (logged).
 func (a *Agent) shortSheet(sid int64) string {
 	a.Mu.Lock()
 	read := a.sheet

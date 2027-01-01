@@ -11,10 +11,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// TestOverviewHibernatedSessionIntegration checks that GET /api/v3/ui/overview keeps a
-// hibernated session visible even when it is ended and silent in the window: it carries
-// state "hibernated", hibernated=true, hibernated_at set, and stays listed among the
-// members of the open thread it takes part in.
 func TestOverviewHibernatedSessionIntegration(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -22,7 +18,6 @@ func TestOverviewHibernatedSessionIntegration(t *testing.T) {
 
 	sid, code, agentID := h.DeclareSession(t, "hibernated-worker")
 
-	// An open thread the session takes part in.
 	tid := h.OpenThread(t, "Hibernated member thread", 0)
 	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`,
@@ -30,14 +25,12 @@ func TestOverviewHibernatedSessionIntegration(t *testing.T) {
 		t.Fatalf("insert participant: %v", err)
 	}
 
-	// The session ended long ago, is unseen in the window and wrote nothing in it.
 	if _, err := h.Pool.Exec(ctx, `
 		UPDATE sessions SET ended_at = $2, end_reason = 'detached', last_seen_at = $3 WHERE id = $1`,
 		sid, now.Add(-6*time.Hour), now.Add(-6*time.Hour)); err != nil {
 		t.Fatalf("end session: %v", err)
 	}
 
-	// The hibernated handoff that keeps it warm.
 	var handoffID int64
 	if err := h.Pool.QueryRow(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,

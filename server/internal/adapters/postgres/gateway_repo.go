@@ -12,7 +12,6 @@ import (
 	authports "odea/server/internal/ports/auth"
 )
 
-// GatewayRepo implements authports.GatewayLookup backed by PostgreSQL.
 type GatewayRepo struct {
 	pool *pgxpool.Pool
 }
@@ -26,7 +25,6 @@ const gatewayIssuerSuspendedSQL = `EXISTS (
 	))
 )`
 
-// NewGatewayRepo creates a GatewayRepo bound to pool.
 func NewGatewayRepo(pool *pgxpool.Pool) *GatewayRepo {
 	return &GatewayRepo{pool: pool}
 }

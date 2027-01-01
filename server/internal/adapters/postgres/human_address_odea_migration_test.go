@@ -10,11 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestHumanAddressOdeaMigration000068 verifies that 000068 migrates virtual
-// interface machines, human agents.repo, structured handle columns, event_data,
-// system messages and breadcrumbs from @agora/agora to @odea/odea, leaves
-// existing non-interface 'odea' machines and user/agent prose untouched, and is
-// idempotent on rerun.
 func TestHumanAddressOdeaMigration000068(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

@@ -8,13 +8,9 @@ import (
 	"odea/shared/modellookup"
 )
 
-// effortSuffixes lists trailing reasoning-effort suffixes that some tools
-// encode inside model identifiers (e.g. "gemini-4-neon-high"). Ordered longest
-// first so "-xhigh" is matched before "-high".
+// Ordered longest first so '-xhigh' is matched before '-high'.
 var effortSuffixes = []string{"-xhigh", "-medium", "-high", "-low", "-max"}
 
-// LaunchConfigDrift describes a mismatch between the model or reasoning effort
-// requested at launch and the ones actually applied by the running session.
 type LaunchConfigDrift struct {
 	Severity        string
 	ModelDrift      bool
@@ -26,10 +22,7 @@ type LaunchConfigDrift struct {
 	Message         string
 }
 
-// DetectLaunchConfigDrift compares the requested (reqModel, reqEffort) from a
-// launch action against the applied (appModel, appEffort) reported by the
-// running session. It returns nil when there is no drift or when the tool does
-// not report enough information to conclude drift (rule 5: zero false positives).
+// Zero false positives: it returns nil when there is no drift or the tool does not report enough to conclude one.
 func DetectLaunchConfigDrift(tool, reqModel, reqEffort, appModel, appEffort string) *LaunchConfigDrift {
 	reqRawModel := strings.TrimSpace(reqModel)
 	appRawModel := strings.TrimSpace(appModel)
@@ -55,7 +48,6 @@ func DetectLaunchConfigDrift(tool, reqModel, reqEffort, appModel, appEffort stri
 	severity := IncidentSeverityWarning
 	switch {
 	case effApp == "":
-		// Tool does not report reasoning effort: stay silent (no false positive).
 	case effReq != "":
 		if effReq != effApp {
 			effortDrift = true
@@ -64,8 +56,6 @@ func DetectLaunchConfigDrift(tool, reqModel, reqEffort, appModel, appEffort stri
 			}
 		}
 	case effApp == "max":
-		// Unspecified requested effort, but applied effort escalated to "max"
-		// on a model outside the max tier.
 		if !isMaxTierDriftModel(tool, reqRawModel, appRawModel) {
 			effortDrift = true
 		}
@@ -95,13 +85,11 @@ func splitDriftModelAndEffort(rawModel string) (base string, effort string) {
 	if canon == "" {
 		return "", ""
 	}
-	// Strip trailing bracketed context/variant markers (e.g. "[1m]").
 	if strings.HasSuffix(canon, "]") {
 		if idx := strings.LastIndexByte(canon, '['); idx > 0 {
 			canon = strings.TrimSpace(canon[:idx])
 		}
 	}
-	// Strip trailing dated snapshot suffix ("-YYYYMMDD", e.g. "-20251001").
 	canon = modellookup.StripDateSuffix(canon)
 	for _, suf := range effortSuffixes {
 		if trimmed, ok := strings.CutSuffix(canon, suf); ok && trimmed != "" {
@@ -110,8 +98,6 @@ func splitDriftModelAndEffort(rawModel string) (base string, effort string) {
 			break
 		}
 	}
-	// Normalize dot/dash separators so equivalent version spellings
-	// (e.g. "glm-5.4" vs "glm-5-4") match.
 	canon = strings.ReplaceAll(canon, ".", "-")
 	return canon, effort
 }
@@ -154,9 +140,7 @@ func formatLaunchConfigDriftMessage(modelDrift, effortDrift bool, reqModel, appM
 	return "launch config drift: " + strings.Join(parts, "; ")
 }
 
-// AppliedLaunchSettings merges a metric report into what the session already
-// reported. ok is true when the report brings the first model or the first
-// reasoning effort of the session, the only moment a launch drift is looked for.
+// A launch drift is looked for only when the report brings the session's first model or first reasoning effort.
 func AppliedLaunchSettings(prevModel, prevReasoning, model, reasoning string) (appliedModel, appliedReasoning string, ok bool) {
 	appliedModel, appliedReasoning = strings.TrimSpace(model), strings.TrimSpace(reasoning)
 	ok = (prevModel == "" && appliedModel != "") || (prevReasoning == "" && appliedReasoning != "")
@@ -169,16 +153,13 @@ func AppliedLaunchSettings(prevModel, prevReasoning, model, reasoning string) (a
 	return appliedModel, appliedReasoning, ok && (appliedModel != "" || appliedReasoning != "")
 }
 
-// ExpectedAtMax reports the one drift that is none: an explicit max-tier launch
-// (including an owner override that placed a model at max) with no requested
-// effort is expected to run at max effort.
+// The one drift that is none: an explicit max-tier launch with no requested effort is expected to run at max effort.
+// This holds also when an owner override placed the model at max.
 func (d LaunchConfigDrift) ExpectedAtMax(level string, rank int) bool {
 	return d.EffortDrift && !d.ModelDrift && d.RequestedEffort == "" && d.AppliedEffort == "max" &&
 		(strings.EqualFold(strings.TrimSpace(level), "max") || rank >= MaxRank)
 }
 
-// BuildConfigDriftIncident constructs the incident of a session that does not
-// run on what its launch asked for.
 func BuildConfigDriftIncident(sess SessionDetail, drift LaunchConfigDrift, tool string, details []byte, now time.Time) ConnectorIncident {
 	sessionCode := strings.TrimSpace(sess.Code)
 	if sessionCode == "" {

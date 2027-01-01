@@ -11,11 +11,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// TestMergeDefaultAccount folds a default account into the identified one:
-// marks (the target's wins), sessions' references, quota history, live quotas
-// (the most recent measurement wins), settings, the automatic alias, and the
-// deletion of the empty ghost; then checks the alias redirects a keyless
-// report, and stops doing so once a second identified account exists.
 func TestMergeDefaultAccount(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

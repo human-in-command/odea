@@ -4,8 +4,7 @@ import "odea/connector/internal/contract"
 
 var _ contract.NotApplicable = (*Agent)(nil)
 
-// NotApplicable declares capabilities that do not apply to pi's autonomous
-// headless execution mode.
+// Pi runs autonomously and headless, so these capabilities do not apply.
 func (*Agent) NotApplicable() map[string]string {
 	return map[string]string{
 		"odea/session.permission.answer": "pi runs its enabled built-in tools (read, bash, edit, write, …) without per-call approval; the run is launched --no-approve and the repository is approved in Odea",

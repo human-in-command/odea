@@ -6,7 +6,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AutoAnswerSend is what the rule hands to storage to send one automatic answer.
 type AutoAnswerSend struct {
 	Content   string
 	Result    string
@@ -37,7 +36,6 @@ type CitedMessage struct {
 	Automatic bool
 }
 
-// The wire shapes of the automatic answer that storage reads and writes.
 type (
 	AutoAnswerStatus          = apiv3.AutoAnswerStatus
 	AutoAnswerThreshold       = apiv3.AutoAnswerThreshold

@@ -133,7 +133,6 @@ func (h *Handler) handleUIForYou(writer http.ResponseWriter, req *http.Request) 
 		payload.Unread = unread.List()
 		timer.Mark("unapproved_repos")
 		payload.UnapprovedRepositories = unapprovedRepos
-		// The work/personal context filter: the other context's items leave the lists.
 		filterForYouByContext(&payload, contextMode)
 		payload.Badge = domain.ForYouBadge(forYouBadgeCounts(&payload))
 		httpx.WriteJSON(w, http.StatusOK, payload)

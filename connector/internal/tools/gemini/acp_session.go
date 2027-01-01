@@ -31,8 +31,6 @@ func closeACPSession(m acpEngine, sessionID string) {
 	_, _ = m.Call(ctx, "session/close", acpSessionIDParams{SessionID: sessionID})
 }
 
-// -- ACP orchestration of a conversation --------------------------------------------------
-
 func isUnknownACPSession(err error) bool {
 	var er *acpRPCError
 	if !errors.As(err, &er) {
@@ -56,14 +54,8 @@ func (a *Agent) acpLock(key string) *sync.Mutex {
 	return m
 }
 
-// ensureACPEngine: returns the warm ACP server of `c` (and its active
-// `sessionId`), or starts it, initializes it (`initialize` + `session/new` or
-// `session/resume`, carrying the resolved project MCP servers) and sets the
-// conversation's model on it (`session/set_model`). When `initialMCP` is nil
-// (engine restart / resume), global MCP policy and `<folder>/.mcp.json` are
-// re-checked and resolved fresh before starting `agy acp`.
-// Held under the ACP lock of the key: never two concurrent starts for the same
-// session.
+// Held under the key's ACP lock: never two concurrent starts for one session.
+// With a nil initialMCP (restart or resume), global MCP policy and `.mcp.json` are re-checked before `agy acp` starts.
 type acpSetModelParams struct {
 	SessionID string `json:"sessionId"`
 	ModelID   string `json:"modelId"`
@@ -139,8 +131,6 @@ func (a *Agent) ensureACPEngine(c *conversation, bin, folder, role string, args 
 	return m, sessionID, nil
 }
 
-// reuseACPEngine: the warm server is kept; only the model is moved when the relay
-// placed another one.
 func (a *Agent) reuseACPEngine(c *conversation, existing acpEngine, conv, model string, rel *persistedACPRelay) (acpEngine, string, error) {
 	if rel == nil || rel.PlacedModel == model || model == "" {
 		return existing, conv, nil
@@ -163,8 +153,6 @@ func (a *Agent) reuseACPEngine(c *conversation, existing acpEngine, conv, model 
 	return existing, conv, nil
 }
 
-// acpMCPServers: the MCP servers handed to the session; resolved fresh when the
-// caller gave none.
 func (a *Agent) acpMCPServers(folder string, initialMCP []json.RawMessage) ([]json.RawMessage, error) {
 	mcpServers := initialMCP
 	if mcpServers == nil {
@@ -183,8 +171,6 @@ func (a *Agent) acpMCPServers(folder string, initialMCP []json.RawMessage) ([]js
 	return mcpServers, nil
 }
 
-// startACPEngine: starts `agy acp` (through the test hook when set) with the
-// conversation's Odea identity.
 func (a *Agent) startACPEngine(c *conversation, bin, folder, role string, args []string, extraEnv map[string]string) (acpEngine, *persistedACPRelay, error) {
 	a.mu.Lock()
 	idSnap := *c
@@ -208,15 +194,12 @@ func (a *Agent) startACPEngine(c *conversation, bin, folder, role string, args [
 	return a.startRealACP(cfg)
 }
 
-// callACP: one JSON-RPC call under the standard timeout.
 func callACP(m acpEngine, method string, params any) (json.RawMessage, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), acpCallTimeout)
 	defer cancel()
 	return m.Call(ctx, method, params)
 }
 
-// openACPSession: initializes the server, then resumes the recorded session (or
-// opens a new one) and sets the conversation's model. Returns the active sessionId.
 func (a *Agent) openACPSession(c *conversation, m acpEngine, conv, folder string, mcpServers []json.RawMessage, model string) (string, error) {
 	if _, err := callACP(m, "initialize", acpInitializeParams{ProtocolVersion: 1}); err != nil {
 		return "", fmt.Errorf("initialize acp : %w", err)
@@ -289,8 +272,6 @@ func (a *Agent) newACPSession(c *conversation, m acpEngine, folder string, mcpSe
 	return resp.SessionID, nil
 }
 
-// registerACPEngine: records the started server (and its relay, with the turn in
-// flight if any) on the conversation.
 func (a *Agent) registerACPEngine(c *conversation, m acpEngine, newRel *persistedACPRelay, sessionID, model string) error {
 	a.mu.Lock()
 	if c.Terminated {
@@ -344,9 +325,7 @@ func (a *Agent) isEvictedACPTurn(c *conversation, m acpEngine, promptID int64) b
 	return same && notStalled && a.liveACPRelay(c)
 }
 
-// liveACPRelay: true if and only if the conversation is held by a detached
-// relay whose relay process AND `agy acp` engine are still alive (the case of an
-// in-place restart where the new connector has just evicted our socket).
+// True while the relay and its `agy acp` engine are alive, even if an in-place restart evicted our socket.
 func (a *Agent) liveACPRelay(c *conversation) bool {
 	if c == nil {
 		return false
@@ -360,10 +339,7 @@ func (a *Agent) liveACPRelay(c *conversation) bool {
 	return a.alive(rel.PID, rel.Start) && a.alive(rel.EnginePID, rel.EngineStart)
 }
 
-// forgetACPEngineIfDead: after an observed closing of the ACP stream
-// (`!m.Alive()`), detaches `m` in memory, but only purges `c.ACPRelay` on disk
-// if the relay or its engine is really dead (prevents a former connector evicted
-// by an update from overwriting the new one's `gemini_agy.json`).
+// Purges `c.ACPRelay` on disk only if the relay or its engine is really dead: a former connector evicted by an update must not overwrite the new one's `gemini_agy.json`.
 func (a *Agent) forgetACPEngineIfDead(c *conversation, m acpEngine) {
 	if a.liveACPRelay(c) {
 		a.mu.Lock()

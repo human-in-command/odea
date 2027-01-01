@@ -6,8 +6,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// WithLaunchDetails returns a copy of the refusal whose details also hold the
-// set fields of d.
 func (r *Refusal) WithLaunchDetails(d apiv3.LaunchRefusalDetails) *Refusal {
 	cp := *r
 	cp.Details = make(openDetails, len(r.Details))
@@ -38,12 +36,9 @@ func putDetail[T any](details openDetails, key string, value *T) {
 	}
 }
 
-// LaunchDetails reads the launch facts of the refusal's details; a field with a
-// value of another type is left unset.
 func (r *Refusal) LaunchDetails() apiv3.LaunchRefusalDetails {
 	var d apiv3.LaunchRefusalDetails
 	if raw, err := json.Marshal(r.Details); err == nil {
-		// A type error leaves that field alone and reads the others.
 		_ = json.Unmarshal(raw, &d)
 	}
 	return d

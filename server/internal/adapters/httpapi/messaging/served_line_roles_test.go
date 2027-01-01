@@ -51,11 +51,9 @@ func TestServedLinesKeepTheRoleOfEachSession(t *testing.T) {
 	}
 }
 
-// The served event reads the role of each session under the field names of the
-// typed shape, whatever field names the stored row used (#1163): one agent, two
-// sessions, each side keeps its own role.
+// Each session's role is read under the typed shape's field names, whatever the stored row used
+// (#1163).
 
-// serveLine reads a stored row the way applyEvent does and returns the served data.
 func serveLine(t *testing.T, event string, stored map[string]any, viewer int64, roles map[int64]string) map[string]any {
 	t.Helper()
 	raw, err := json.Marshal(stored)

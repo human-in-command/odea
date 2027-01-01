@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-// Project activity computation and repository search ranking.
-
 func ComputeProjectActivity(rows []AgentActivityRow, threads []ProjectThreadActivity, now time.Time) ProjectActivity {
 	nowUTC := now.UTC()
 	cutoff := nowUTC.Add(-time.Duration(ProjectActiveWindowDays) * 24 * time.Hour)
@@ -71,8 +69,7 @@ func ComputeProjectActivity(rows []AgentActivityRow, threads []ProjectThreadActi
 	}
 }
 
-// ActivityBoost returns a bounded sublinear boost (0..6) so active projects win ties
-// without overriding stronger semantic matches.
+// Bounded and sublinear so that activity breaks ties without overriding stronger semantic matches.
 func ActivityBoost(score int) int {
 	if score <= 0 {
 		return 0
@@ -84,9 +81,7 @@ func ActivityBoost(score int) int {
 	return b
 }
 
-// AgentMatchesRepository reports whether an agent's session CWDs (when known) or fallback
-// agent repo slug match a repository. When session CWDs are present, the shared agent repo
-// is ignored so multiple sessions of the same tool in different projects never cross-match.
+// When session CWDs are present, the shared agent repo is ignored so sessions of one tool in different projects never cross-match.
 func AgentMatchesRepository(agentRepo string, sessionCWDs []string, displayName string, presencePaths []string) bool {
 	normPaths := make([]string, 0, len(presencePaths))
 	for _, p := range presencePaths {
@@ -188,7 +183,6 @@ func exactMatchBonus(phrase, displayName, title, projectKey string) int {
 	return 0
 }
 
-// ScoreRepositoryQuery returns a positive relevance score when all query tokens match the repository.
 func ScoreRepositoryQuery(displayName string, sheet *RepositorySheetVersion, query string) int {
 	q := strings.TrimSpace(query)
 	phrase := foldSearchText(q)
@@ -229,16 +223,11 @@ func ScoreRepositoryQuery(displayName string, sheet *RepositorySheetVersion, que
 	return total
 }
 
-// RankWhoHandles ranks active repositories for a topic: handles > referred > out_of_scope,
-// with a bounded activity boost so active projects win ties without overriding exact matches.
-// refAccumulator carries one repository's indirect score and referring names.
 type refAccumulator struct {
 	score int
 	from  []string
 }
 
-// referredAccumulators scores, per target repository, the references whose text
-// matches the topic.
 func referredAccumulators(entries []RepoSearchEntry, phrase string, words []string) map[int64]*refAccumulator {
 	byID := make(map[int64]RepoSearchEntry, len(entries))
 	byName := make(map[string]RepoSearchEntry, len(entries))
@@ -255,8 +244,6 @@ func referredAccumulators(entries []RepoSearchEntry, phrase string, words []stri
 	return referred
 }
 
-// applyReferenceScore folds one matching reference into its target's
-// accumulator.
 func applyReferenceScore(referred map[int64]*refAccumulator, byID map[int64]RepoSearchEntry, byName map[string]RepoSearchEntry, entry RepoSearchEntry, ref ReferenceEntry, phrase string, words []string) {
 	sc := scoreText(ref.Topic+" "+ref.Note, phrase, words, 3)
 	if sc <= 0 {
@@ -290,8 +277,6 @@ func applyReferenceScore(referred map[int64]*refAccumulator, byID map[int64]Repo
 	}
 }
 
-// rankWhoHandlesEntry scores one repository against the topic and builds its
-// result; matched is false when nothing fits.
 func rankWhoHandlesEntry(entry RepoSearchEntry, acc *refAccumulator, phrase string, words []string) (WhoHandlesResult, bool) {
 	direct := scoreText(entry.Title, phrase, words, 5) +
 		scoreText(entry.DisplayName, phrase, words, 4) +

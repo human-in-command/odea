@@ -1,12 +1,5 @@
 package zcode
 
-// Automatic resume: on a resumable failure — stream cut (the engine's "retryable"),
-// engine gone in the middle of a turn — neither the conversation is closed nor its
-// engine cut; the holding resumes (resume), replays the messages, spaces out at each
-// failure, and ABANDONS after maxResumeAttempts: its reason given to the deliverer by
-// the polling, which detaches the session with it — the thread sees it. FAKE engine,
-// simulated cuts.
-
 import (
 	"encoding/json"
 	"errors"
@@ -18,7 +11,6 @@ import (
 
 func TestResumePossible(t *testing.T) {
 	yes := []error{
-		// the cut observed on a Windows machine: the engine says retryable
 		&errTurn{payload: json.RawMessage(`{"error":{"message":"other side closed","retryable":true}}`)},
 		&errTurn{payload: json.RawMessage(`{"retryable":null,"error":{"retryable":true}}`)},
 		errors.New("moteur parti en plein tour"),
@@ -60,9 +52,6 @@ func TestResumePause(t *testing.T) {
 	}
 }
 
-// The resume gives up on its own: 3 resumable failures, spaced and logged; on the
-// 4th, the conversation is abandoned — session closed, engine cut, reason kept,
-// messages intact in the box.
 func TestAutoResumeBoundedReasonedAbandon(t *testing.T) {
 	fake := newFakeEngine()
 	fake.sendFailure = true
@@ -115,14 +104,10 @@ func TestAutoResumeBoundedReasonedAbandon(t *testing.T) {
 	}
 }
 
-// the structural guard: the life of a spawned conversation is judged from the table of
-// spawned ones — never from the ZCode database (absent here: the former polling would
-// have read "gone from ZCode" there and detached the session, killing the watch that
-// carries the retry).
+// Never judged from the ZCode database, which may report the session gone: the polling would detach it and kill the retry's watch.
 func TestPulseLaunchedConversationJudgedByTable(t *testing.T) {
 	fake := newFakeEngine()
 	z, l, r := holdBench(t, fake)
-	// in resume pause (resumable failure, engine alive or not): ALIVE
 	z.lmu.Lock()
 	r.Hold = false
 	r.nextTry = time.Now().Add(time.Minute)
@@ -130,8 +115,6 @@ func TestPulseLaunchedConversationJudgedByTable(t *testing.T) {
 	if ok, why, end := l.Pulse(); !ok || end {
 		t.Fatalf("en pause de reprise : vivante, la veille reste debout (%v %q %v)", ok, why, end)
 	}
-	// abandoned: the reason goes to the detachment (endDecided=false — the deliverer
-	// detaches and the server says so in the threads)
 	z.lmu.Lock()
 	r.nextTry = time.Time{}
 	r.Abandoned, r.AbandonReason = true, "reprise abandonnée (test) : coupure"
@@ -163,10 +146,7 @@ func TestAbandonPersisted(t *testing.T) {
 	}
 }
 
-// ending a sibling conversation while another conversation of the same directory is
-// in pause before retry (`Hold == false`, `!Terminated`, `!Abandoned`) must not cut
-// the shared engine; the engine only closes when the last active conversation of the
-// directory is ended in turn.
+// A paused sibling (Hold false, not Terminated, not Abandoned) still counts: ending another conversation must not cut the shared engine.
 func TestCloseIfUselessKeepsSiblingInRetryPause(t *testing.T) {
 	fake := newFakeEngine()
 	z, _, rA := holdBench(t, fake)
@@ -176,7 +156,6 @@ func TestCloseIfUselessKeepsSiblingInRetryPause(t *testing.T) {
 	rB := &launchedConversation{Job: "job-soeur", Key: "sess_soeur", Folder: rA.Folder, Hold: true}
 	z.lmu.Lock()
 	z.launchedList[rB.Job] = rB
-	// rA is in pause before retry (holdFailure / waitTurnEnd): Hold=false but still active.
 	rA.Hold = false
 	rA.nextTry = time.Now().Add(time.Minute)
 	z.lmu.Unlock()

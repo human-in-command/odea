@@ -1,27 +1,8 @@
 package zcode
 
-// The ZCode Protocol client over stdio (v2 after an expert review).
-//
-// The machine's sentinel talks to the engine (`zcode app-server --stdio --surface
-// desktop`) in JSON-RPC, one line per object. This module is the reusable core:
-// start the process (environment FILTERED through LaunchEnv, own process group
-// through Setsid, error kept in bounded memory), call, receive the events, answer
-// the callbacks:
-//
-//   - `session/requestRuntimePreferences`: the fixed answer of the test bench;
-//   - `interaction/requestProviderRuntimeHeaders`: the vault key, RE-READ on each
-//     callback — rotation is free; without a key, `headersApplied:false` and the
-//     caller decides on the fallback;
-//   - everything else: -32601.
-//
-// REAL form of the events (checked on the real engine, test bench log — v1 read an
-// `event` key that does not exist):
-//
-// 	{"method":"session/event","params":{"type":"turn.completed",
-// 	 "payload":{…},"sessionId":…,"turnId":…}}
-//
-// `type` and `payload` are FLAT in `params`. Events are NEVER lost (unbounded queue
-// — a lost end of turn would leave the session "in a turn" forever).
+// Events: type and payload are FLAT in params, as the real engine sends them.
+// Events are never lost: the queue is unbounded, else a lost end of turn leaves the
+// session "in a turn" forever.
 
 import (
 	"bufio"
@@ -37,28 +18,24 @@ import (
 	"time"
 )
 
-// Headers: where the execution key comes from (former form). Injected for tests; in
-// production, reads the vault (never logged by the caller).
+// Injected for tests; production reads the vault, and the caller never logs it.
 type Headers func() (string, error)
 
-// ProviderAuth: the complete execution authentication of an
-// `interaction/requestProviderRuntimeHeaders` callback — the callback params as
-// input, the engine's `requestAuth` as output (strict form: apiKey, apiKeyId,
-// accountScope), or an error: it answers headersApplied:false with its
-// message, in a few words.
+// Returns the strict requestAuth (apiKey, apiKeyId, accountScope), or an error whose
+// few words go to the engine as headersApplied:false.
 type ProviderAuth func(params authRequestParams) (authResponse, error)
 
 type SentinelConfig struct {
 	Binary      string
 	Folder      string
-	Builtin     string       // ZCODE_BUILTIN_PROVIDER_CONFIG_FILE
-	Personal    string       // ZCODE_PERSONAL_PROVIDER_CONFIG_FILE
-	Headers     Headers      // former form: a key, requestAuth.apiKey
-	Auth        ProviderAuth // OAuth and plan key, with params
+	Builtin     string
+	Personal    string
+	Headers     Headers
+	Auth        ProviderAuth
 	Journal     func(string)
-	CallTimeout time.Duration // 60 s by default
-	// ErrorsFile: relay mode — the engine's standard error is read there from the
-	// tail (the relay writes it there), instead of the pipe.
+	CallTimeout time.Duration
+	// Relay mode: stderr is read from this file's tail (the relay writes it there),
+	// instead of the pipe.
 	ErrorsFile string
 }
 
@@ -97,8 +74,6 @@ type rpcErrorMsg struct {
 	Error rpcError `json:"error"`
 }
 
-// Client: the conversation with an engine — through pipes (Start) or through the
-// detached relay that holds them for it (Plug).
 type Client struct {
 	cfg   SentinelConfig
 	proc  *exec.Cmd
@@ -107,20 +82,17 @@ type Client struct {
 	muW   sync.Mutex
 	calls map[string]chan rpcEnvelope
 
-	// unbounded event queue: nothing is thrown away (from an expert review — a lost end
-	// of turn leaves the session "in a turn" forever).
 	evMu   sync.Mutex
 	evFile []Event
 	evWake chan struct{}
 
 	errMu     sync.Mutex
-	errBounds []byte // the last ~16 KB of the engine's standard error
+	errBounds []byte
 
-	pid int // kept at start: with Setsid, the pgid IS the pid
+	pid int
 
-	// relay: true when the engine is reached through the socket of a detached relay;
-	// killing cuts the relay (and its engine with it), errFile replaces the error
-	// pipe.
+	// Relay mode: killing the engine cuts the relay (and the engine with it); errFile
+	// replaces the error pipe.
 	relay   bool
 	kill    func()
 	errFile string
@@ -131,18 +103,15 @@ type Client struct {
 
 const errSize = 16 * 1024
 
-// PID: the engine process (to recognize the shell of its sessions by ancestry).
+// The engine process, to recognize the shells of its sessions by ancestry.
 func (c *Client) PID() int { return c.pid }
 
-// Detached: does this engine live through a relay outside the service group? A turn
-// in flight survives a restart of the connector there — the update does not wait for
-// it (it re-adopts it).
+// Detached: a turn in flight survives a connector restart there, so an update does not
+// wait for it (the new connector re-adopts it).
 func (c *Client) Detached() bool { return c.relay }
 
-// killGroup: SIGKILL to the whole group (engine + MCP + node_repl), idempotent.
-// With Setsid the pgid IS the pid, kept at start: after Wait the process no longer
-// exists (Getpgid would fail), the group may still have children (from an expert
-// review).
+// SIGKILL to the whole group, idempotent. The pgid is kept at start: after Wait the
+// process no longer exists (Getpgid fails) while the group may still have children.
 func (c *Client) killGroup() {
 	if c.pid == 0 {
 		return
@@ -153,8 +122,7 @@ func (c *Client) killGroup() {
 	}
 }
 
-// keepError: the engine's standard error, bounded in memory — that is where the
-// 429 of the exhausted plan lives (it has to be read).
+// Bounded in memory: the 429 of an exhausted plan is read from here.
 func (c *Client) keepError(r io.ReadCloser) {
 	b := make([]byte, 4096)
 	for {
@@ -173,8 +141,7 @@ func (c *Client) keepError(r io.ReadCloser) {
 	}
 }
 
-// LastError: the end of the engine's standard error (bounded). In relay mode,
-// it lives in a file the relay keeps bounded — only the tail is read.
+// In relay mode the tail is read from the relay's bounded file instead.
 func (c *Client) LastError() string {
 	if c.errFile != "" {
 		return queueFile(c.errFile, errSize)
@@ -206,7 +173,7 @@ type sessionEventParams struct {
 func (c *Client) handle(line []byte) {
 	var d rpcEnvelope
 	if json.Unmarshal(line, &d) != nil {
-		return // rendering smudge: ignore
+		return
 	}
 	if len(d.Result) > 0 || len(d.Error) > 0 {
 		c.resolve(d)
@@ -228,8 +195,7 @@ func (c *Client) handle(line []byte) {
 			return
 		}
 		ev := Event{SessionID: p.SessionID}
-		// Real form: type and payload FLAT in params. The "event" fallback covers a future
-		// variant without breaking the driver.
+		// The nested "event" form is a fallback, so a future variant does not break the driver.
 		if p.Type != "" {
 			ev.Type = p.Type
 			ev.Payload = p.Payload
@@ -255,8 +221,6 @@ func (c *Client) handle(line []byte) {
 	}
 }
 
-// Events: the event stream — the internal queue is unbounded, this channel
-// catches up with everything without throwing any away.
 func (c *Client) Events() <-chan Event {
 	output := make(chan Event, 64)
 	go func() {
@@ -336,8 +300,7 @@ func (c *Client) reply(id, method string, rawParams json.RawMessage) {
 			_ = json.Unmarshal(rawParams, &params)
 		}
 		if c.cfg.Auth != nil {
-			// the OAuth form (exchanged project token) or the plan key — re-read on EACH
-			// callback, rotation stays free.
+			// Re-read on each callback: the key may rotate at any time.
 			auth, err := c.cfg.Auth(params)
 			if err != nil || auth.APIKey == "" {
 				_ = c.write(rpcResultMsg{ID: id, Result: providerHeadersResult{
@@ -449,10 +412,8 @@ func (c *Client) Alive() bool {
 	}
 }
 
-// Close: stop of the WHOLE GROUP (the engine and its tools), SIGTERM then SIGKILL
-// — never an orphan (from an expert review). In relay mode, closing the connection
-// is not enough (the relay would keep the engine for a return): the cut goes to the
-// relay, which takes its engine with it.
+// Stops the WHOLE GROUP (engine and its tools), never an orphan. In relay mode the cut
+// goes to the relay, which takes its engine with it: closing the connection is not enough.
 func (c *Client) Close() {
 	c.mu.Lock()
 	if c.closed {
@@ -468,7 +429,7 @@ func (c *Client) Close() {
 		}
 		select {
 		case <-c.done:
-		case <-time.After(10 * time.Second): // cut refused: the dead socket will close the reads
+		case <-time.After(10 * time.Second):
 		}
 		return
 	}

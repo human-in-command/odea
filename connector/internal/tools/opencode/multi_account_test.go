@@ -84,14 +84,12 @@ func TestSupportsParallelAccountsAndMultiAccountCatalog(t *testing.T) {
 		t.Fatalf("openrouter catalog = %+v", orModels)
 	}
 
-	// Second reads hit per-provider caches without clobbering each other.
 	_ = a.CatalogModelsFor("opencode")
 	_ = a.CatalogModelsFor("openrouter")
 	if len(calls) != 2 {
 		t.Fatalf("expected 2 CLI calls (one per provider), got %v", calls)
 	}
 
-	// windowOf resolves models across all cached providers.
 	if w := a.windowOf("opencode/zen-free"); w != 200000 {
 		t.Fatalf("windowOf(opencode/zen-free) = %d, want 200000", w)
 	}
@@ -177,7 +175,7 @@ func TestParallelMultiAccountLaunchesWithoutInterference(t *testing.T) {
 			Provider:    "local",
 			AccountKey:  "local:local:1234abcd",
 			AccountType: "local",
-			Model:       "coder-32b", // normalized to local/coder-32b
+			Model:       "coder-32b",
 		},
 	}
 
@@ -223,7 +221,6 @@ func TestParallelMultiAccountLaunchesWithoutInterference(t *testing.T) {
 		}
 	}
 
-	// Verify each conversation retains its own provider and account metadata.
 	seenAccounts := map[string]string{}
 	a.Mu.Lock()
 	for _, c := range a.Convs {
@@ -242,7 +239,6 @@ func TestParallelMultiAccountLaunchesWithoutInterference(t *testing.T) {
 }
 
 func TestColdStartMarginAnd503ShortBackoffDistinctFrom429(t *testing.T) {
-	// 1. Pure Result classification and RetryDelay checks.
 	out503 := `{"type":"error","sessionID":"ses_111111111111","error":{"name":"APIError","data":{"message":"Service Unavailable: model is loading","statusCode":503,"responseHeaders":{"Retry-After":"7"}}}}` + "\n"
 	out502 := `{"type":"error","sessionID":"ses_111111111111","error":{"name":"APIError","data":{"message":"Bad Gateway","statusCode":502}}}` + "\n"
 
@@ -267,9 +263,7 @@ func TestColdStartMarginAnd503ShortBackoffDistinctFrom429(t *testing.T) {
 		t.Fatalf("daily 429 must be RateLimited with a daily window and not TransientUnavailable: %+v", rDaily)
 	}
 
-	// 2. End-to-end cold-start retry on first turn: 503 with Retry-After: 5s,
-	// retried within ColdStartMargin (60s), succeeds on attempt 2, and never
-	// triggers OnPlanExhausted.
+	// A cold-start 503 is retried and never reported as an exhausted plan.
 	tmp := t.TempDir()
 	bin := filepath.Join(tmp, "opencode")
 	if err := os.WriteFile(bin, nil, 0o755); err != nil {
@@ -379,7 +373,7 @@ func TestColdStartMarginAnd503ShortBackoffDistinctFrom429(t *testing.T) {
 		t.Fatalf("503 during cold start must never report out-of-credit, got %v", exhaustedReports)
 	}
 
-	// 3. Verify 429 daily pause reports the conversation's own provider (not hardcoded openrouter).
+	// A 429 daily pause reports the conversation's own provider, not openrouter.
 	turnspine.ReportQuota(&a.Core, &conversation{Record: turnspine.Record{Provider: "opencode", Model: "opencode/zen-free"}},
 		turnspine.Facts{RateLimited: rDaily.RateLimited(), ErrMessage: rDaily.ErrMessage})
 	if len(exhaustedReports) != 1 || exhaustedReports[0] != "opencode:day" {
@@ -390,7 +384,6 @@ func TestColdStartMarginAnd503ShortBackoffDistinctFrom429(t *testing.T) {
 func TestResume503ReportsTurnFailureAndEscalatesBackoff(t *testing.T) {
 	out503 := `{"type":"error","sessionID":"ses_503loop","error":{"name":"APIError","data":{"message":"Service Unavailable","statusCode":503}}}` + "\n"
 
-	// Sustained 503 backoff starts short (5s, 10s, 20s) and escalates up to 10m.
 	r503 := ParseOutput(out503)
 	if d1, d2, d8 := r503.RetryDelay(1), r503.RetryDelay(2), r503.RetryDelay(8); d1 != 5*time.Second || d2 != 10*time.Second || d8 != 10*time.Minute {
 		t.Fatalf("503 backoff = (%v, %v, %v), want (5s, 10s, 10m)", d1, d2, d8)
@@ -457,17 +450,13 @@ func TestResume503ReportsTurnFailureAndEscalatesBackoff(t *testing.T) {
 		t.Fatalf("503 resume turns must not report out-of-credit, got %v", exhaustedReports)
 	}
 
-	// Readopted persisted resume turn failing with 503 also reports TurnFailed.
 	a.renderPersistedResume(conv, &persistedTurn{Messages: []string{"m1"}}, out503, "")
 	if len(turnEvents) != 4 {
 		t.Fatalf("readopted 503 resume turn events = %d, want 4", len(turnEvents))
 	}
 }
 
-// TestWithdrawnModelGivesUpAtOnce: the real 404 sentence, replayed through a
-// wake-up, a first turn and a readopted resume — each gives up at once
-// (TurnGaveUp outcome / gave-up event); the wake-up's batch is dropped, one
-// attempt, no second one.
+// A withdrawn model gives up at once: no retry, the batch is dropped.
 func TestWithdrawnModelGivesUpAtOnce(t *testing.T) {
 	outGone := `{"type":"error","sessionID":"ses_gone0042","error":{"name":"APIError","data":{"message":"Not Found: The requested model demo/some-1.1:free does not exist. Please use an exact model id as listed on the provider's page (HTTP 404)","statusCode":404}}}` + "\n"
 
@@ -510,7 +499,6 @@ func TestWithdrawnModelGivesUpAtOnce(t *testing.T) {
 		turnEvents = append(turnEvents, r)
 	})
 
-	// a wake-up: one attempt, the batch is dropped (TurnGaveUp), no requeue
 	r := a.RunBatch("kgone", []entry{{ID: "m1", Text: "ping"}})
 	if r.Outcome != turnspine.TurnGaveUp || r.RetryAfter != 0 {
 		t.Fatalf("wake-up on a withdrawn model: outcome=%d retryAfter=%v, want TurnGaveUp/0 (batch dropped, no second attempt)", r.Outcome, r.RetryAfter)
@@ -519,25 +507,19 @@ func TestWithdrawnModelGivesUpAtOnce(t *testing.T) {
 		t.Fatalf("wake-up events = %+v, want one gave-up non-first event for kgone", turnEvents)
 	}
 
-	// the first turn of a launch: gave up too, even with a conversation to resume
 	a.renderFirstTurn(conv, outGone, errors.New("exit status 1"), "", time.Now())
 	if len(turnEvents) != 2 || !turnEvents[1].GaveUp || !turnEvents[1].First {
 		t.Fatalf("first-turn event = %+v, want one gave-up first event", turnEvents[1])
 	}
 
-	// readopted after a connector restart: reported as gave up, not as a retried failure
 	a.renderPersistedResume(conv, &persistedTurn{Messages: []string{"m1"}}, outGone, "")
 	if len(turnEvents) != 3 || !turnEvents[2].GaveUp || turnEvents[2].First {
 		t.Fatalf("readopted event = %+v, want one gave-up non-first event", turnEvents[2])
 	}
 }
 
-// TestBareNotFoundGivesUpAtOnce: the free endpoint sometimes answers a bare
-// "AI_APICallError: Not Found" with no model name. refusalLine reads that
-// stream-error line as the model endpoint's 404 (the one local rule — the
-// shared classifier rightly refuses a bare "not found"), stopEvent writes
-// "model does not exist: …", and the base's shared classification ends the
-// turn as TurnGaveUp — on a wake-up and on a first turn alike.
+// The free endpoint answers a bare "AI_APICallError: Not Found" with no model
+// name: it is read as the model's 404, so the turn gives up at once.
 func TestBareNotFoundGivesUpAtOnce(t *testing.T) {
 	line := logLine("false", "AI_APICallError: Not Found")
 	reason, verdict := refusalLine(line)
@@ -585,7 +567,6 @@ func TestBareNotFoundGivesUpAtOnce(t *testing.T) {
 		turnEvents = append(turnEvents, r)
 	})
 
-	// a wake-up: the batch is dropped (TurnGaveUp), one gave-up event
 	r := a.RunBatch("kbare", []entry{{ID: "m1", Text: "ping"}})
 	if r.Outcome != turnspine.TurnGaveUp {
 		t.Fatalf("wake-up on the bare 404: outcome=%d, want TurnGaveUp", r.Outcome)
@@ -594,7 +575,6 @@ func TestBareNotFoundGivesUpAtOnce(t *testing.T) {
 		t.Fatalf("wake-up events = %+v, want one gave-up non-first event for kbare", turnEvents)
 	}
 
-	// the first turn of a launch: gave up too
 	a.renderFirstTurn(conv, out, errors.New("exit status 1"), "", time.Now())
 	if len(turnEvents) != 2 || !turnEvents[1].GaveUp || !turnEvents[1].First {
 		t.Fatalf("first-turn event = %+v, want one gave-up first event", turnEvents[1])

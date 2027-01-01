@@ -67,7 +67,6 @@ func TestComputeLatencyStatsAndPercentiles(t *testing.T) {
 		t.Fatalf("expected zero stats for empty input, got %+v", empty)
 	}
 
-	// 100 unsorted samples: 1ms..100ms
 	samples := make([]time.Duration, 100)
 	for i := 0; i < 100; i++ {
 		samples[i] = time.Duration(100-i) * time.Millisecond

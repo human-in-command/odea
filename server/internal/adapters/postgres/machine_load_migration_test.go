@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestMachineLoadMigration000082 upgrades a populated database, re-runs the
-// migration, and checks that the figures stay NULL when unread and that the
-// constraints refuse out-of-range values.
 func TestMachineLoadMigration000082(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -51,7 +48,6 @@ func TestMachineLoadMigration000082(t *testing.T) {
 	}
 
 	minute := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
-	// A minute with nothing read: every figure stays NULL, never 0.
 	if _, err := pool.Exec(ctx, `INSERT INTO machine_load (machine_id, minute) VALUES ($1, $2)`, machineID, minute); err != nil {
 		t.Fatalf("insert empty minute: %v", err)
 	}
@@ -63,11 +59,9 @@ func TestMachineLoadMigration000082(t *testing.T) {
 	`, machineID).Scan(&nulls); err != nil || nulls != 1 {
 		t.Fatalf("empty minute should keep NULL figures: nulls=%d err=%v", nulls, err)
 	}
-	// The same machine and minute twice is refused by the key; the repository uses ON CONFLICT.
 	if _, err := pool.Exec(ctx, `INSERT INTO machine_load (machine_id, minute) VALUES ($1, $2)`, machineID, minute); err == nil {
 		t.Fatalf("duplicate (machine, minute) must be refused")
 	}
-	// The sweeper keeps 30 days: an older minute goes, a recent one stays.
 	old := minute.AddDate(0, 0, -40)
 	if _, err := pool.Exec(ctx, `INSERT INTO machine_load (machine_id, minute) VALUES ($1, $2)`, machineID, old); err != nil {
 		t.Fatalf("insert old minute: %v", err)
@@ -76,7 +70,6 @@ func TestMachineLoadMigration000082(t *testing.T) {
 	if err != nil || purged.MachineLoad != 1 {
 		t.Fatalf("purge machine load: %+v err=%v, want 1 minute purged", purged, err)
 	}
-	// Out-of-range figures are refused by the schema as well.
 	for _, bad := range []string{
 		`UPDATE machine_load SET cpu_percent = 101 WHERE machine_id = $1`,
 		`UPDATE machine_load SET cpu_count = 0 WHERE machine_id = $1`,

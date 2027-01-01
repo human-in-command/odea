@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// AgentIdentityRaw holds raw database fields for an agent identity row.
 type AgentIdentityRaw struct {
 	AgentID          int64
 	Name             string
@@ -18,7 +17,6 @@ type AgentIdentityRaw struct {
 	OwnerDisplayName string
 }
 
-// SessionRuntimeRaw holds raw runtime fields for a session row.
 type SessionRuntimeRaw struct {
 	ID              int64
 	Code            string
@@ -46,7 +44,6 @@ type SessionRuntimeRaw struct {
 	AccountLabel    string
 }
 
-// SessionListRaw holds lightweight session fields needed for thread lists.
 type SessionListRaw struct {
 	ID            int64
 	Code          string
@@ -57,7 +54,6 @@ type SessionListRaw struct {
 	AccountLabel  string
 }
 
-// ThreadIdentityLookupRepository loads raw agent and session rows for thread views.
 type ThreadIdentityLookupRepository interface {
 	ListAgentIdentityRows(ctx context.Context, agentIDs []int64) ([]AgentIdentityRaw, error)
 	ListSessionRuntimeRows(ctx context.Context, sessionIDs []int64) ([]SessionRuntimeRaw, error)

@@ -1,7 +1,5 @@
 package postgres
 
-// Automatic close of open threads whose agents are all gone (#1059).
-
 import (
 	"context"
 	"encoding/json"
@@ -17,10 +15,8 @@ var (
 	_ workerports.AgentlessThreadRepository = (*WorkerRepo)(nil)
 )
 
-// ListThreadPresenceFacts: the sessions of non-human agents that took part in
-// a thread are those of its message authors and its participants. Participant
-// rows are deleted when a session ends, so the history of messages is what
-// shows that an agent came and when it left.
+// Participant rows are deleted when a session ends, so the message history is what shows
+// that an agent came and when it left.
 func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID int64) ([]workerports.ThreadPresence, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `

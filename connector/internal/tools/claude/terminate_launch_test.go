@@ -13,11 +13,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// Ending a spawn that never declared itself. The server designates the spawn
-// (`sans_session`); the connector only trusts its spawn table: job known and not
-// already stopped, otherwise refusal. The CLI is simulated.
+// The connector only trusts its spawn table: a job it knows and has not stopped; otherwise refusal.
 
-// cliStop: records the commands run, returns the wanted code.
 type cliStop struct {
 	cmds [][]string
 	code int
@@ -47,14 +44,11 @@ func TestTerminateUndeclaredLaunch(t *testing.T) {
 	if len(cli.cmds) != 1 || strings.Join(cli.cmds[0], " ") != "/bin/claude stop abcdef12" {
 		t.Errorf("commandes : %v", cli.cmds)
 	}
-	// the conversation leaves the wake-ups
 	if !c.launchedList["abcdef12"].Terminated {
 		t.Error("table : pas marquée terminée")
 	}
 }
 
-// Negative proofs: job unknown to the table, already stopped, or malformed — no
-// command is run.
 func TestTerminateLaunchRefusal(t *testing.T) {
 	c, cli := bench510(t)
 	c.launchedList["abcdef12"] = &launchedConversation{Job: "abcdef12", Key: "k1", Terminated: true}
@@ -77,8 +71,6 @@ func TestTerminateLaunchRefusal(t *testing.T) {
 	}
 }
 
-// Without `sans_session`, the path of a declared session does not change: a job
-// outside the table is stopped as before.
 func TestTerminateDeclaredSessionUnchanged(t *testing.T) {
 	c, cli := bench510(t)
 	r, err := c.Terminate(contract.TerminateTarget{Job: "0123456789", Binary: "/bin/claude"})
@@ -87,8 +79,6 @@ func TestTerminateDeclaredSessionUnchanged(t *testing.T) {
 	}
 }
 
-// A failing `claude stop` is reported as a failure (no false "done") when a
-// live process still carries the conversation, and it stays wakeable.
 func TestTerminateLaunchStopFailure(t *testing.T) {
 	b := newBench(t)
 	cli := &cliStop{}
@@ -105,11 +95,8 @@ func TestTerminateLaunchStopFailure(t *testing.T) {
 	}
 }
 
-// the `--bg` job no longer exists (daemon restarted) — the conversation only
-// lives through the connector's `claude --resume` resumes, and `claude stop`
-// fails ("couldn't confirm … was stopped", observed on a real session: five
-// failed ends). No live process carries it: the end succeeds anyway, the
-// conversation leaves the wake-ups.
+// Once the `--bg` job is gone (daemon restarted), `claude stop` fails ("couldn't confirm … was stopped"), though no live process carries the conversation.
+// The end then succeeds anyway.
 func TestTerminateLaunchVanishedJob(t *testing.T) {
 	b := newBench(t)
 	cli := &cliStop{}
@@ -132,8 +119,7 @@ func TestTerminateLaunchVanishedJob(t *testing.T) {
 	}
 }
 
-// The key comes from the wake-up table when the action carries none (an end
-// served by a server from before this change).
+// Older servers send no key: it then comes from the wake-up table.
 func TestTerminateLaunchVanishedJobTableKey(t *testing.T) {
 	b := newBench(t)
 	cli := &cliStop{code: 1, err: "no such job"}
@@ -168,8 +154,7 @@ func TestTerminateLaunchVanishedJobWithoutPrimitive(t *testing.T) {
 	}
 }
 
-// inRegistry: a registry entry carries this key (live sessions are written
-// there, `~/.claude/sessions/<pid>.json` — and their process is alive).
+// Live sessions are written to the registry, `~/.claude/sessions/<pid>.json`; their process is alive then.
 func inRegistry(b *bench, pid int, key string) {
 	c := b.c
 	if err := os.MkdirAll(filepath.Join(c.root, "sessions"), 0o700); err != nil {

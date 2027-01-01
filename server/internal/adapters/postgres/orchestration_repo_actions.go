@@ -1,8 +1,5 @@
 package postgres
 
-// OrchestrationRepo actions: creation, reads, machine claiming, completion and
-// spawn action lookup.
-
 import (
 	"context"
 	"errors"
@@ -267,17 +264,9 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 	return out, nil
 }
 
-// FindAliveChainLaunch implements ports.OrchestrationRepo: the newest Odea-chosen
-// launch (#1007 C) of this requester, thread and role that is still alive per the
-// domain's ChainAlive: a launch requested less than ChainAliveMaxAge ago, or a
-// finished one whose session is open, has not finished its first turn
-// (firstTurnOverSQL, shared with ListOpenCreditSessions) and started less than
-// ChainAliveMaxAge ago.
+// The alive rule is the domain's ChainAlive (#1007 C); firstTurnOverSQL is shared with ListOpenCreditSessions.
 func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterKind domain.RequesterKind, requesterAgentID, requesterSessionID *int64, threadID int64, role string, now time.Time) (domain.Action, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	// The chain-alive rule is the domain's (FirstTurnOver + ChainAliveMaxAge); the
-	// first-turn-over fragment is shared with ListOpenCreditSessions, and $6 is the
-	// cutoff, now minus ChainAliveMaxAge.
 	cutoff := now.Add(-domain.ChainAliveMaxAge).UTC()
 	out, err := r.crypto.scanActionRow(q.QueryRow(ctx, `
 		SELECT `+actionSelectColumns("a")+`

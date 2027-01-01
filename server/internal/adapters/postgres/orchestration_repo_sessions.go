@@ -1,8 +1,5 @@
 package postgres
 
-// OrchestrationRepo sessions: liaison and team participation, lineage, termination
-// state, thread removal and user level overrides.
-
 import (
 	"context"
 	"errors"
@@ -27,7 +24,6 @@ func (r *OrchestrationRepo) IsLiaisonSession(ctx context.Context, sessionID int6
 	return exists, nil
 }
 
-// TakesPartInTeamThread says whether the session is in an open team thread.
 func (r *OrchestrationRepo) TakesPartInTeamThread(ctx context.Context, sessionID int64) (bool, error) {
 	if sessionID <= 0 {
 		return false, nil

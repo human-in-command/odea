@@ -12,9 +12,7 @@ import (
 	"odea/server/internal/reqcache"
 )
 
-// loadProjectIndexesByOwners returns each owner's project index and, for responder agents,
-// the repository they answer for (the lowest repository id wins). It is best effort: a part
-// that cannot be read stays empty. Callers that must know use loadProjectIndexesByOwnersChecked.
+// Best effort: a part that cannot be read stays empty. Callers that must know use loadProjectIndexesByOwnersChecked.
 func loadProjectIndexesByOwners(
 	ctx context.Context,
 	q Querier,
@@ -24,9 +22,7 @@ func loadProjectIndexesByOwners(
 	return indexes, responders
 }
 
-// loadProjectIndexesByOwnersChecked is loadProjectIndexesByOwners with the first read error.
-// An owner whose read failed keeps a partial index, and that index is not kept in the request
-// cache, so a later read of the same request tries again.
+// An owner whose read failed keeps a partial index that is not cached, so a later read of the same request tries again.
 func loadProjectIndexesByOwnersChecked(
 	ctx context.Context,
 	q Querier,
@@ -231,8 +227,6 @@ func scanProjectIndexRow(rows pgx.Rows, acc *projectIndexAccumulator) error {
 	return nil
 }
 
-// lookupAgentAvailabilityRefs returns active "dispo:<id>" refs for agentIDs
-// within teamID (if teamID > 0).
 func lookupAgentAvailabilityRefs(ctx context.Context, q Querier, teamID int64, agentIDs []int64, now time.Time) map[int64]string {
 	if teamID <= 0 {
 		return map[int64]string{}
@@ -244,8 +238,6 @@ func lookupAgentAvailabilityRefs(ctx context.Context, q Querier, teamID int64, a
 	return map[int64]string{}
 }
 
-// lookupAgentAvailabilityRefsByTeams returns active "dispo:<id>" refs keyed by
-// teamID then agentID (lowest availability id wins per team and agent).
 func lookupAgentAvailabilityRefsByTeams(ctx context.Context, q Querier, teamIDs []int64, agentIDs []int64, now time.Time) map[int64]map[int64]string {
 	out := make(map[int64]map[int64]string)
 	uniqueTeams := dedupePositiveIDs(teamIDs)

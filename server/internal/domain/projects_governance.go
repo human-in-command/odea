@@ -8,10 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Project governance guards, ignore rules and machine liveness.
-
-// -- Access guards -----------------------------------------------------------
-
 func NeutralProjectNotFound(identifier any) *Refusal {
 	return NotFound(
 		apiv3.CodeNotFound,
@@ -20,8 +16,6 @@ func NeutralProjectNotFound(identifier any) *Refusal {
 	).WithResource("repository", fmt.Sprintf("%v", identifier))
 }
 
-// CheckCollectorOnly enforces that collector endpoints are called with a machine token
-// alone (never an agent session, operator, or gateway).
 func CheckCollectorOnly(actor Actor) *Refusal {
 	if actor.Kind != ActorMachine {
 		return Forbidden(
@@ -33,9 +27,6 @@ func CheckCollectorOnly(actor Actor) *Refusal {
 	return nil
 }
 
-// CheckHumanOperatorOnly enforces that sensitive actions (publishing services,
-// managing repository mandates) are strictly reserved for the authenticated human
-// operator via the web interface, rejecting agents and machines with 403.
 func CheckHumanOperatorOnly(actor Actor, code apiv3.RefusalCode, why, whatToDo string) *Refusal {
 	if actor.Kind != ActorOperator || actor.UserID <= 0 {
 		return Forbidden(code, why, whatToDo)
@@ -43,10 +34,6 @@ func CheckHumanOperatorOnly(actor Actor, code apiv3.RefusalCode, why, whatToDo s
 	return nil
 }
 
-// IsRepositoryIgnored reports whether a session's repository matches a machine's
-// ignored-repositories list. Keys containing a slash are filesystem paths that match
-// the repository root or working directory (or anything below them); bare keys match
-// folder names case-insensitively.
 func IsRepositoryIgnored(ignoredKeys []string, repoRoot, cwd, repoName string) bool {
 	normRoot := normalizeFSPath(repoRoot)
 	normCWD := normalizeFSPath(cwd)
@@ -99,8 +86,6 @@ type MachineLiveness struct {
 	SessionSeenAt   *time.Time
 }
 
-// IsMachineOnline reports whether a machine's connector or one of its open sessions reported
-// within its live window.
 func IsMachineOnline(l MachineLiveness, now time.Time, connectorWindow, sessionWindow time.Duration) bool {
 	if l.ConnectorSeenAt != nil && now.Sub(*l.ConnectorSeenAt) <= connectorWindow {
 		return true
@@ -118,10 +103,7 @@ type AgentThreadRow struct {
 	LastActivityAt time.Time
 }
 
-// Default liveness windows for IsMachineOnline.
 const (
 	MachineConnectorWindow = 90 * time.Second
 	MachineSessionWindow   = 180 * time.Second
 )
-
-// AgentThreadRow is a thread joined by an agent, used for per-repository activity scoring.

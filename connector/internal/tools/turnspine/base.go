@@ -1,12 +1,7 @@
 package turnspine
 
-// The shared agent base of the turn-based adapters (pi, dsh): persisted
-// state, spawn prelude, delivery pre-flight checks. Each adapter's Agent
-// embeds Core[C], its conversation embeds Record; the adapter wires only
-// the four hooks that differ. The on-disk state does not change. Locks: the
-// Spine hooks run with the core's lock held when the spine holds it; the
-// maps are read WITH the lock held; the Record methods are nil-safe (no
-// `any(c) == nil` guard — it would not catch a typed nil).
+// Spine hooks run with the core's lock held when the spine holds it; the maps are read with the lock held.
+// The Record methods are nil-safe: an `any(c) == nil` guard would not catch a typed nil.
 
 import (
 	"encoding/json"
@@ -21,8 +16,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// BaseConv: the conversation as the base sees it — Conv plus the fields the
-// base reads and writes. Record implements it.
 type BaseConv interface {
 	Conv
 	SpineJob() string
@@ -48,8 +41,8 @@ type TurnPrep[C BaseConv] struct {
 	Conv       C
 	Folder     string
 	Argv       []string
-	Env        []string // the checked environment — what is checked is what runs
-	PromptFile string   // the turn's prompt file, when the prompt does not go on the command line
+	Env        []string
+	PromptFile string
 }
 
 func Load[C BaseConv](c *Core[C]) {
@@ -112,8 +105,6 @@ func Convs[C Conv](m map[string]C) []C {
 	return list
 }
 
-// Binary: the tool's binary — the configured one (expanded) when it is a
-// regular file, else the first candidate that is one, "" if none.
 func Binary[C BaseConv](c *Core[C], configured string) string {
 	if configured == "" && c.Conf != nil && !c.Conf.Disabled {
 		configured = c.Conf.Binary
@@ -141,8 +132,6 @@ func ConfArgs[C BaseConv](c *Core[C]) []string {
 	return append([]string(nil), c.Conf.Args...)
 }
 
-// TurnEnv: the turn's environment — the connector's, minus the discarded
-// prefixes, plus extra, the role and the session identity.
 func TurnEnv[C BaseConv](c *Core[C], extra map[string]string, role string, sup ...[2]string) []string {
 	return machine.LaunchEnv(os.Environ(), c.Discarded, extra, role, sup...)
 }
@@ -155,15 +144,12 @@ func SamePath(goos, x, y string) bool {
 	return x == y
 }
 
-// ProjectRules: what machine.ResolveProject reads from this adapter — its git
-// primitives, the machine's home and the owner's approval judge.
 func ProjectRules[C BaseConv](c *Core[C]) machine.ProjectRules {
 	return machine.ProjectRules{Home: c.Home, Goos: c.Goos, GitRoot: c.GitRoot, WorkRoot: c.WorkRoot,
 		Real: machine.RealPath, Approved: c.Checked}
 }
 
-// ChosenRepo: the project root and work root of `folder` (machine.ResolveProject:
-// one rule for every tool), never the home directory or a disk root.
+// One rule for every tool; never the home directory or a disk root.
 func ChosenRepo[C BaseConv](c *Core[C], folder string) (mainTree, work string, err error) {
 	p, err := machine.ResolveProject(folder, ProjectRules(c))
 	if err != nil {
@@ -201,8 +187,6 @@ func LocalSession[C BaseConv](c *Core[C], ref contract.SessionRef) (*contract.Lo
 	return s, nil
 }
 
-// Checked: the shared checks after PreTurn — binary present, repo chosen and
-// approved. ok=false with the queue outcome when the turn must not start.
 func Checked[C BaseConv](c *Core[C], key string, cv C) (folder, bin, name string, ok bool, outcome int) {
 	c.Mu.Lock()
 	folder = cv.SpineFolder()

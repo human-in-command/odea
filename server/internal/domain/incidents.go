@@ -78,7 +78,6 @@ type IncidentFilter struct {
 	Limit       int
 }
 
-// SessionIncidentCount aggregates recent failure incidents for a single session.
 type SessionIncidentCount struct {
 	SessionID      int64
 	SessionCode    string
@@ -89,8 +88,7 @@ type SessionIncidentCount struct {
 	LastOccurredAt time.Time
 }
 
-// NormalizeIncidentKind maps an arbitrary kind string into the strictly bounded
-// Prometheus-safe vocabulary. Unknown values collapse to "other".
+// The vocabulary is bounded so that Prometheus label cardinality stays safe; unknown values collapse to "other".
 func NormalizeIncidentKind(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case IncidentKindShimError:
@@ -114,8 +112,6 @@ func NormalizeIncidentKind(raw string) string {
 	}
 }
 
-// NormalizeIncidentSeverity maps an arbitrary severity string into the bounded set.
-// Empty or unknown values default to "warning".
 func NormalizeIncidentSeverity(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case IncidentSeverityInfo:
@@ -144,7 +140,6 @@ func NormalizeStuckReason(raw string) string {
 	}
 }
 
-// TruncateIncidentMessage trims and truncates a message to at most MaxIncidentMessageRunes runes.
 func TruncateIncidentMessage(msg string) string {
 	s := strings.TrimSpace(msg)
 	if len(s) <= MaxIncidentMessageRunes {
@@ -166,8 +161,6 @@ type truncatedIncidentDetails struct {
 	Preview       string `json:"preview"`
 }
 
-// TruncateIncidentDetails ensures details is valid JSON of at most MaxIncidentDetailsBytes bytes.
-// Oversized payloads are replaced with a bounded JSON object preserving a preview snippet.
 func TruncateIncidentDetails(raw json.RawMessage) json.RawMessage {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
@@ -185,7 +178,6 @@ func TruncateIncidentDetails(raw json.RawMessage) json.RawMessage {
 	previewLimit := 512
 	preview := string(trimmed)
 	if len(preview) > previewLimit {
-		// Walk back to a valid UTF-8 rune boundary.
 		preview = TruncateIncidentMessage(preview)
 	}
 	wrapped, err := json.Marshal(truncatedIncidentDetails{

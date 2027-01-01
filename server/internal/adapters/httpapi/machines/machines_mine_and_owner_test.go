@@ -24,9 +24,8 @@ import (
 	"odea/server/internal/testui"
 )
 
-// GET /api/v3/machines scopes every caller — including a platform administrator —
-// strictly to their own machines (`mine=true`). Cross-account machine inventory
-// stays on the administration endpoints (/api/v3/admin/machines, /api/v3/admin/overview).
+// GET /api/v3/machines lists the caller's own machines only, even for a platform administrator;
+// cross-account inventory stays on the admin endpoints.
 func TestMachinesMineAndOwnerPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	clk := ports.NewFakeClock(time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC))
@@ -148,7 +147,6 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 		return nil
 	}
 
-	// The first user is the platform administrator.
 	resp, _, raw := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":         "admin1",
 		"display_name":  "Platform Admin",
@@ -168,7 +166,6 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 		t.Fatalf("org id: %v", err)
 	}
 
-	// A second, ordinary user, through an invitation.
 	invResp, invBody, invRaw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID),
 		map[string]any{"role": "member"}, adminHeaders)
 	if invResp.StatusCode != http.StatusCreated && invResp.StatusCode != http.StatusOK {
@@ -216,7 +213,6 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 		return out
 	}
 
-	// Working route GET /api/v3/machines returns only the administrator's own machine.
 	adminView := machines(adminHeaders)
 	if len(adminView) != 1 {
 		t.Fatalf("admin: expected only own machine on GET /api/v3/machines, got %d: %v", len(adminView), adminView)
@@ -231,7 +227,6 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 		t.Fatalf("GET /api/v3/machines leaked foreign machine member-box to platform admin")
 	}
 
-	// Administration route GET /api/v3/admin/machines still lists both machines.
 	admResp, admBody, admRaw := doJSON(http.MethodGet, "/api/v3/admin/machines?kind=machine", nil, adminHeaders)
 	if admResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/admin/machines status=%d body=%s", admResp.StatusCode, admRaw)
@@ -241,7 +236,6 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 		t.Fatalf("GET /api/v3/admin/machines: expected 2 machines, got %d: %s", len(admList), admRaw)
 	}
 
-	// The ordinary user sees only their machine, as `mine`.
 	memberView := machines(memberHeaders)
 	if len(memberView) != 1 || memberView["member-box"]["mine"] != true {
 		t.Fatalf("member: expected only member-box with mine=true, got %v", memberView)
@@ -250,8 +244,8 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 		t.Fatalf("member-box: own machine must not carry owner: %v", memberView["member-box"])
 	}
 
-	// GH #230: `access_cut` once every token a machine had is revoked, and it stops being
-	// alive at once, whatever its last signal. A machine that never had one is not cut.
+	// access_cut once every token a machine had is revoked; it is not alive, whatever its last
+	// signal (GH #230).
 	if memberView["member-box"]["access_cut"] != false {
 		t.Fatalf("member-box without a token: expected access_cut=false, got %v", memberView["member-box"]["access_cut"])
 	}

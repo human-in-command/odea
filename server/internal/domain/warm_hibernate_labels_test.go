@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// A warm hibernation and its wake-up are automatic: no line of the thread or
-// brief may name a person as the requester of either.
 func TestWarmHibernateLabelsSayAutomatic(t *testing.T) {
 	request := HandoffHibernateLineRequest(5)
 	if !strings.Contains(request, "Automatic warm hibernation") || strings.Contains(request, "requested by") {
@@ -32,7 +30,6 @@ func TestWarmHibernateLabelsSayAutomatic(t *testing.T) {
 	}
 }
 
-// A brief that is not automatic keeps naming the requester of the handoff.
 func TestHandoffBriefKeepsRequesterWhenNotAutomatic(t *testing.T) {
 	brief := BuildSuccessorInstruction(HandoffInstructionInput{
 		Requester:   "coord@host-a",

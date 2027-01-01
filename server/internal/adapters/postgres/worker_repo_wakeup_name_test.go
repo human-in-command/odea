@@ -7,8 +7,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// wakeupNameRows is one due wake-up row: it fills the name, the machine and the
-// agent type of the setter, and leaves the other columns at zero.
 type wakeupNameRows struct {
 	pgx.Rows
 	setter []string

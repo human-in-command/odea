@@ -12,9 +12,6 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// TestReencryptSecretPayloads replaces the key over several batches of stored
-// payloads, leaves the unreadable one as it is, and never brings an erased one
-// back.
 func TestReencryptSecretPayloads(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -71,7 +68,6 @@ func TestReencryptSecretPayloads(t *testing.T) {
 	repo := postgres.NewContentRepo(pool)
 	newRing := ring("v2", "b2", "v1:"+strings.Repeat("a1", 32))
 
-	// A write aimed at another key id, or at an erased payload, changes nothing.
 	moved, err := domain.SealSecret(newRing, domain.SecretAAD(threadID), []byte("payload"))
 	if err != nil {
 		t.Fatal(err)
