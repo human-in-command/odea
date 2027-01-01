@@ -2,7 +2,6 @@ package domain
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"odea/shared/apiv3"
@@ -22,12 +21,12 @@ func (move CrewMove) KeptSeats() []SeatKey {
 	return kept
 }
 
-func (move CrewMove) heldSeatsToBeReady() []string {
-	var held []string
+func (move CrewMove) heldSeatsToBeReady() []CrewHeldSeat {
+	var held []CrewHeldSeat
 	for _, ready := range CompareStructures(move.Before, move.After).Ready {
-		if move.Crew.Held[ready.Seat] > 0 {
+		if sessions := move.Crew.Held[ready.Seat]; sessions > 0 {
 			seat, _ := move.Before.Structure.Plan.seat(ready.Seat)
-			held = append(held, fmt.Sprintf("%q", seat.Name))
+			held = append(held, CrewHeldSeat{Key: seat.Key, Name: seat.Name, Sessions: sessions})
 		}
 	}
 	return held
@@ -56,17 +55,19 @@ func CheckCrewMoves(moves []CrewMove, isConfirmed bool) *Refusal {
 	if isConfirmed {
 		return nil
 	}
-	var concerned []string
+	var concerned []CrewHeldSeats
+	var described []string
 	for _, move := range moves {
-		if held := move.heldSeatsToBeReady(); len(held) > 0 {
-			concerned = append(concerned, fmt.Sprintf("crew %q: %s", move.Crew.Name, strings.Join(held, ", ")))
+		if seats := move.heldSeatsToBeReady(); len(seats) > 0 {
+			held := CrewHeldSeats{CrewID: move.Crew.ID, CrewName: move.Crew.Name, Seats: seats}
+			concerned, described = append(concerned, held), append(described, held.describe())
 		}
 	}
 	if len(concerned) == 0 {
 		return nil
 	}
-	slices.Sort(concerned)
 	return Conflict(apiv3.CodeConfirmationRequired,
-		fmt.Sprintf("This takes something away from seats that are held now (%s).", strings.Join(concerned, "; ")),
-		"Wait until their sessions have finished, or confirm that it applies now (apply_now=true). A session that loses its seat goes on without its brief and its limits.")
+		fmt.Sprintf("This takes something away from seats that are held now (%s).", strings.Join(described, "; ")),
+		"Wait until their sessions have finished, or confirm that it applies now (apply_now=true). A session that loses its seat goes on without its brief and its limits.").
+		WithDetail("held_seats", concerned)
 }
