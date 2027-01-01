@@ -100,7 +100,7 @@ class MockEl extends MockNode {
   dispatch(type, ev = {}) {
     for (const fn of this._listeners.get(type) || []) fn({ target: this, preventDefault() {}, ...ev });
   }
-  click() { this.dispatch('click'); }
+  click() { if (this.disabled || this.getAttribute?.('disabled') != null) return; this.dispatch('click'); }
   querySelectorAll(sel) {
     const parts = sel.split(',').map((s) => s.trim()).filter(Boolean);
     const out = [];
