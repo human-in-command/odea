@@ -213,6 +213,9 @@ func (s *Service) sweepThreadFreshness(ctx context.Context, now time.Time) (int,
 	for _, th := range staleThreads {
 		var closed bool
 		err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+			if isKept, err := s.keepAwaitedThread(txCtx, th.ID, now); err != nil || isKept {
+				return err
+			}
 			ok, err := s.stores.ThreadFreshness.ColdCloseThread(txCtx, th.ID, coldCutoff, now)
 			if err != nil || !ok {
 				return err
@@ -227,6 +230,9 @@ func (s *Service) sweepThreadFreshness(ctx context.Context, now time.Time) (int,
 			_, _, err = s.stores.ThreadOutputs.InsertSystemMessage(txCtx, th.ID, "Thread closed automatically after inactivity.", coldEvent, evData, nil, nil, now)
 			return err
 		})
+		if s.skipsUnreadEnding(th.ID, err) {
+			continue
+		}
 		if err != nil {
 			return count, events, err
 		}
