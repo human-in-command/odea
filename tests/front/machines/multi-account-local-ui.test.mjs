@@ -193,6 +193,7 @@ test('subscriptions-drawer and network-panels wire #466 controls, errorBox, and 
     const stated = { ...keyAcc, id: 12, credit_per_month_usd: 100, credit_renews_on: '2027-02-01', credit_used_percent: 42 };
     const statedDrawer = renderAccountDrawer({ account: stated, all: [stated], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
     const [amount, date] = inputsOf(statedDrawer);
+    assert.equal(amount.attrs.min, '0.01', 'the browser refuses 0, which would not erase');
     amount.value = '';
     date.value = '2027-02-01';
     await walk(termsOf(statedDrawer)[0], (n) => n.tagName === 'FORM')[0].dispatchEvent({ type: 'submit', preventDefault: () => {} });

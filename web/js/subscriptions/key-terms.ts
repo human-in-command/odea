@@ -54,7 +54,7 @@ function creditForm(c: SubAccount, name: string, all: Array<HTMLButtonElement|HT
     const msg = h('span', { class: 'inv-msg', role: 'status' });
     const aria = (label: string) => tp('abonnements.terms_aria', {choice: tp(label), account: name});
     const amount = h('input', {
-      class: 'wh-input', type: 'number', inputmode: 'decimal', min: '0', step: 'any', name: 'credit_per_month_usd',
+      class: 'wh-input', type: 'number', inputmode: 'decimal', min: '0.01', step: 'any', name: 'credit_per_month_usd',
       value: String(c.credit_per_month_usd ?? ''), 'aria-label': aria('abonnements.credit_per_month'),
     });
     const date = h('input', {
