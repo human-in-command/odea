@@ -1,11 +1,31 @@
 package domain
 
+import (
+	"cmp"
+	"slices"
+)
+
 type CrewWork struct {
-	CrewID      int64
-	StructureID int64
-	Version     int
-	Situation   CrewSituation
-	Choices     []LevelModelChoice
+	CrewID       int64
+	StructureID  int64
+	Version      int
+	Situation    CrewSituation
+	Choices      []LevelModelChoice
+	RepeatedSeat SeatKey
+}
+
+func (work *CrewWork) PlaceOpenThreads(origins []CrewThreadOrigin, openingID int64) {
+	for _, origin := range origins {
+		if origin.ThreadID == openingID {
+			continue
+		}
+		index := slices.IndexFunc(work.Situation.Threads, func(thread CrewThread) bool { return thread.ID == origin.ThreadID })
+		if index < 0 {
+			work.Situation.Threads = append(work.Situation.Threads, origin.crewThread())
+			continue
+		}
+		work.Situation.Threads[index] = origin.crewThread()
+	}
 }
 
 func (work CrewWork) Observe(asked AskedGesture, around GestureSurroundings) []StructureObservation {
@@ -28,14 +48,14 @@ func (work CrewWork) Observe(asked AskedGesture, around GestureSurroundings) []S
 
 func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) []StructureGesture {
 	gesture := StructureGesture{
-		Kind: asked.Kind, By: around.find(asked.By).memberOf(work.CrewID), Thread: around.threadSeenBy(work.CrewID, asked.Thread),
+		Kind: asked.Kind, By: around.author(asked, work.CrewID), Thread: around.threadSeenBy(work.CrewID, asked.Thread),
 	}
 	switch asked.Kind {
 	case StructureGestureOpenThread:
 		for _, named := range asked.Named {
 			gesture.Named = append(gesture.Named, around.find(named).memberOf(work.CrewID))
 		}
-		gesture.Thread = CrewThread{}
+		gesture.Template, gesture.Thread = gesture.Thread.Key, CrewThread{}
 		if work.Situation.baseSeat(gesture.By) == "" {
 			gesture.Target = work.Situation.Plan.seatAskedToOpen(gesture.Named)
 		}
@@ -73,8 +93,8 @@ func (work CrewWork) launching(asked AskedGesture, launch StructureGesture) []St
 	launched := CrewMember{Party: PlanPartyOwnerAgents, Account: work.Situation.Owner}
 	entry := StructureGesture{Kind: StructureGestureEnterThread, By: launch.By, Thread: launch.Thread}
 	launch.Thread, launch.Level = CrewThread{}, asked.Run.levelWith(work.Choices)
-	if asked.Seat != "" {
-		launched = CrewMember{Party: PlanPartySeat, Seat: asked.Seat}
+	if seat := cmp.Or(asked.Seat, work.RepeatedSeat); seat != "" {
+		launched = CrewMember{Party: PlanPartySeat, Seat: seat}
 		launch.Target = launched
 	}
 	entry.Target = launched

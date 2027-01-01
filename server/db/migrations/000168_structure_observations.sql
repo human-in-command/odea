@@ -37,3 +37,8 @@ CREATE INDEX IF NOT EXISTS ix_structure_observations_lineage
 CREATE INDEX IF NOT EXISTS ix_structure_observations_thread
     ON structure_observations (thread_id)
     WHERE thread_id IS NOT NULL;
+
+-- A crew's open threads are found from the session that opened each of them.
+CREATE INDEX IF NOT EXISTS ix_threads_open_created_session
+    ON threads (created_session)
+    WHERE state = 'open' AND created_session IS NOT NULL;

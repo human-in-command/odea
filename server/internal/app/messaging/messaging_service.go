@@ -91,6 +91,7 @@ type Service struct {
 	logger          *slog.Logger
 	location        *time.Location
 	secretKeys      domain.SecretKeyRing
+	gestures        ports.GestureObserver
 }
 
 func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {

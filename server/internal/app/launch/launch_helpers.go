@@ -372,6 +372,7 @@ func (s *Service) launchCreateThreadInTx(txCtx context.Context, actor domain.Act
 	if txErr != nil {
 		return 0, nil, txErr
 	}
+	s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureOpenThread, tid, actor))
 	docs, txErr := s.attachLaunchDocsInTx(txCtx, actor, in, tid)
 	if txErr != nil {
 		return 0, nil, txErr
@@ -483,6 +484,7 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 	if err := s.recordMajorConfirmationInTx(txCtx, input, handle); err != nil {
 		return launchCreationResult{}, err
 	}
+	s.observeLaunch(txCtx, input)
 	createdAction, err := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
 		TargetInstallationID: input.sel.InstallationID,

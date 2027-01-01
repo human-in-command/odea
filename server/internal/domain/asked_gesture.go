@@ -4,11 +4,19 @@ type AskedGesture struct {
 	Kind    StructureGestureKind
 	Thread  int64
 	By      RecordedActor
+	Person  int64
 	Targets []RecordedActor
 	Named   []RecordedActor
 	Seat    SeatKey
 	Run     AskedRun
 	Repeats int64
+}
+
+func AskGesture(kind StructureGestureKind, threadID int64, actor Actor) AskedGesture {
+	if actor.Kind == ActorOperator || actor.AgentID == 0 {
+		return AskedGesture{Kind: kind, Thread: threadID, Person: actor.UserID}
+	}
+	return AskedGesture{Kind: kind, Thread: threadID, By: RecordedActor{Agent: actor.AgentID, Session: actor.SessionID}}
 }
 
 func (asked AskedGesture) Actors() []RecordedActor {

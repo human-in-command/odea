@@ -33,6 +33,7 @@ type Service struct {
 	secretKeys  *domain.SecretKeyRing
 	conductRepo ports.ConductRepository
 	logger      *slog.Logger
+	gestures    ports.GestureObserver
 
 	autoMu           sync.Mutex
 	autoRefusalUntil map[int64]time.Time
