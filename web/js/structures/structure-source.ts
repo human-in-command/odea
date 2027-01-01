@@ -4,6 +4,7 @@ import type {
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { api } from '../core/core.ts';
 import { shownStructure } from './structure-catalog-pure.ts';
+import type { Attention } from './structure-attention-pure.ts';
 import type { Crew, VersionEntry } from './structure-lists-pure.ts';
 import type { Flaw } from './structure-problem-pure.ts';
 import type { Documents, Plan, Structure, StructureView } from './structure-model-pure.ts';
@@ -17,6 +18,7 @@ export interface Loaded extends StructureView {
   documents: Documents;
   missing?: Flaw;
   request?: { state: DomainStructureChangeState; reason?: string } | undefined;
+  attention?: readonly Attention[] | undefined;
   crews: Crew[];
 }
 
@@ -48,8 +50,9 @@ const ROOT = '/api/v3/ui/structures';
 const asked = ({ state, answer }: NonNullable<StructuresStructureJSON['request']>): Loaded['request'] =>
   ({ state, ...(answer?.reason ? { reason: answer.reason } : {}) });
 
-function read(answer: StructuresStructureJSON): Loaded {
+function read(answer: StructuresStructureJSON & { attention?: Attention[] }): Loaded {
   return {
+    ...(answer.attention?.length ? { attention: answer.attention } : {}),
     id: answer.id,
     version: answer.version,
     state: answer.state,

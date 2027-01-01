@@ -475,3 +475,23 @@ test('only a pending request keeps Validate off, and says where to answer', asyn
   }
   source.load = load;
 });
+
+test('what needs attention is listed, marks its seat, and opens it', async () => {
+  const { load } = source;
+  await freshSheet();
+  assert.equal(named('attention').hidden, true);
+  const attention = [{ kind: 'seat_empty', next_step: 'place_session', since: '2027-01-01T00:00:00Z', crew_id: 4, crew_name: 'Shop', seat: 'billing' }];
+  source.load = async () => ({ ...server.view, attention, holders: undefined, crews: seated(0) });
+  await freshSheet();
+  assert.equal(named('attention').textContent, `${tp('structures.attention')} · 1`);
+  assert.ok(node('seat:billing').classList.contains('st-missing'));
+  named('attention').click();
+  assert.match(view.querySelector('.st-panel').textContent, /Personne ne tient/);
+  view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.act === 'settle').click();
+  await tick();
+  assert.ok(node('seat:billing').classList.contains('st-chosen'));
+  assert.ok(inPanel('seat-place'));
+  source.load = load;
+  await freshSheet();
+  assert.equal(named('attention').hidden, true);
+});
