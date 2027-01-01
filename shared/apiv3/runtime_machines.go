@@ -249,8 +249,9 @@ type MachineRepository struct {
 	Name      string           `json:"name"`
 	Tools     []string         `json:"tools"`
 	State     ToolAccountState `json:"state"`
-	Checked   bool             `json:"checked"`
-	UnderRoot *string          `json:"under_root"`
+	Checked     bool               `json:"checked"`
+	LaunchState *ProjectLaunchState `json:"launch_state,omitempty"`
+	UnderRoot   *string            `json:"under_root"`
 	Declared  bool             `json:"declared"`
 	Ignored   bool             `json:"ignored"`
 	Missing   bool             `json:"missing"`
@@ -290,6 +291,12 @@ type MachineOverview struct {
 	Installations       []MachineInstallation      `json:"installations"`
 	Sessions            []MachineSessionItem       `json:"sessions"`
 	Repositories        []MachineRepository        `json:"repositories"`
+	LaunchState         *MachineLaunchState        `json:"launch_state,omitempty"`
+	LaunchableProjects  int                        `json:"launchable_projects"`
+	CountedProjects     int                        `json:"counted_projects"`
+	NewProjectsState    *MachineLaunchState        `json:"new_projects_state,omitempty"`
+	TrustedFolders      int                        `json:"trusted_folders"`
+	CountedFolders      int                        `json:"counted_folders"`
 	MissingRepositories int                        `json:"missing_repositories"`
 	RepositoriesToCheck int                        `json:"repositories_to_check"`
 	ToConfirm           int                        `json:"to_confirm"`
