@@ -160,7 +160,7 @@ func TestTheTotalWhenEverySeatIsFull(t *testing.T) {
 	}
 }
 
-func TestARequestAboutTheModeStandsUntilTheModeMoves(t *testing.T) {
+func TestARequestAboutTheModeStandsUntilTheCrewMoves(t *testing.T) {
 	removedAt := time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
 	request := StructureChangeRecord{Gesture: CrewChangeSwitchMode, Version: 2, Crews: []StructureChangeCrew{
 		{CrewID: 4, CrewName: "Shop", FormerStructureID: 1, FormerVersion: 2, FormerMode: CrewObserves, Mode: CrewBlocks},
@@ -170,7 +170,7 @@ func TestARequestAboutTheModeStandsUntilTheModeMoves(t *testing.T) {
 		want bool
 	}{
 		"nothing moved":       {Crew{ID: 4, StructureID: 1, Version: 2, Mode: CrewObserves}, true},
-		"a newer version":     {Crew{ID: 4, StructureID: 1, Version: 3, Mode: CrewObserves}, true},
+		"a newer version":     {Crew{ID: 4, StructureID: 1, Version: 3, Mode: CrewObserves}, false},
 		"already switched":    {Crew{ID: 4, StructureID: 1, Version: 2, Mode: CrewBlocks}, false},
 		"another structure":   {Crew{ID: 4, StructureID: 2, Version: 2, Mode: CrewObserves}, false},
 		"removed":             {Crew{ID: 4, StructureID: 1, Version: 2, Mode: CrewObserves, RemovedAt: &removedAt}, false},
@@ -180,7 +180,7 @@ func TestARequestAboutTheModeStandsUntilTheModeMoves(t *testing.T) {
 			t.Errorf("%s: stands %v", name, got)
 		}
 	}
-	if got := request.whatWasApplied(); got != `the crew "Shop" is now in block` {
+	if got := request.whatWasApplied(); got != `the crew "Shop" is now in block mode` {
 		t.Errorf("applied = %q", got)
 	}
 }
