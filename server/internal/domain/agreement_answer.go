@@ -4,13 +4,26 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"odea/shared/apiv3"
 )
 
+const maxAgreementReason = 500
+
 type AgreementAnswer struct {
 	IsAccepted bool
 	Reason     string
+}
+
+func ReadAgreementAnswer(said, reason string) (AgreementAnswer, *Refusal) {
+	if said != "yes" && said != "no" {
+		return AgreementAnswer{}, InvalidInput(apiv3.CodeInvalidField, "The answer is yes or no.", "Send yes or no: nothing was decided.")
+	}
+	if utf8.RuneCountInString(reason) > maxAgreementReason {
+		return AgreementAnswer{}, InvalidInput(apiv3.CodeInvalidField, fmt.Sprintf("The reason is longer than %d characters.", maxAgreementReason), "Shorten it: nothing was decided.")
+	}
+	return AgreementAnswer{IsAccepted: said == "yes", Reason: reason}, nil
 }
 
 func (answer AgreementAnswer) Check() *Refusal {

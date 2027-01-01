@@ -46,7 +46,12 @@ func (handler agreementHandler) handleAnswer(resp http.ResponseWriter, req *http
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	settled, err := handler.desk.AnswerAgreement(req.Context(), actor, agreementID, domain.AgreementAnswer{IsAccepted: body.Answer == "yes", Reason: body.Reason})
+	answer, refusal := domain.ReadAgreementAnswer(body.Answer, body.Reason)
+	if refusal != nil {
+		httpx.WriteError(resp, req, handler.logger, refusal)
+		return
+	}
+	settled, err := handler.desk.AnswerAgreement(req.Context(), actor, agreementID, answer)
 	if err != nil {
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
