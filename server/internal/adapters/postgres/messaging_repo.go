@@ -429,7 +429,7 @@ func (r *MessagingRepo) UpsertTeamAvailability(
 }
 
 const threadColumns = `
-	id, type, subject, created_by, created_session, created_at,
+	id, type, subject, COALESCE(created_by, 0), created_session, created_at,
 	state, closed_at, closed_by, COALESCE(closed_reason, ''), conclusion,
 	reopened_at, archived_at, last_message_id, last_activity_at,
 	mandate_mode, mandate_holder, mandate_since, mandate_session,
@@ -439,7 +439,7 @@ const threadColumns = `
 `
 
 const threadColumnsPrefixed = `
-	t.id, t.type, t.subject, t.created_by, t.created_session, t.created_at,
+	t.id, t.type, t.subject, COALESCE(t.created_by, 0), t.created_session, t.created_at,
 	t.state, t.closed_at, t.closed_by, COALESCE(t.closed_reason, ''), t.conclusion,
 	t.reopened_at, t.archived_at, t.last_message_id, t.last_activity_at,
 	t.mandate_mode, t.mandate_holder, t.mandate_since, t.mandate_session,

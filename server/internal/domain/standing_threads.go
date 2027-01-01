@@ -27,6 +27,13 @@ func (plan StructurePlan) SettleStandingThreads(known []CrewThreadOrigin) Standi
 	return change
 }
 
+func (plan StructurePlan) EndOfThread(kind StructureObject, key PlanThreadKey) PlanThreadEnd {
+	if kind == StructureObjectThread {
+		return PlanThreadEnd{Kind: PlanThreadEndsNever}
+	}
+	return findPlanThread(plan.Templates, key).End
+}
+
 func (plan StructurePlan) ThreadsPresentToSeat(seat SeatKey) []PlanThreadKey {
 	var keys []PlanThreadKey
 	for _, thread := range plan.Threads {

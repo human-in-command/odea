@@ -81,7 +81,7 @@ func (r *ContentRepo) GetThreadSummary(ctx context.Context, threadID int64) (dom
 	)
 	err := q.QueryRow(ctx, `
 		SELECT id, subject, content_key_id, state, scope, COALESCE(access, 'free'), COALESCE(team_visibility, 'team'),
-		       owner_user_id, team_id, created_by, last_message_id
+		       owner_user_id, team_id, COALESCE(created_by, 0), last_message_id
 		FROM threads
 		WHERE id = $1
 	`, threadID).Scan(

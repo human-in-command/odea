@@ -67,7 +67,7 @@ const leftReliefThreadsSQL = `
 	           WHEN received.received_upto > 0 THEN received.received_upto
 	           ELSE (SELECT COALESCE(MAX(shown.id), 0) + 1 FROM messages shown WHERE shown.thread_id = t.id)
 	       END,
-	       t.created_by, t.created_session, t.mandate_holder, t.mandate_session,
+	       COALESCE(t.created_by, 0), t.created_session, t.mandate_holder, t.mandate_session,
 	       EXISTS (SELECT 1 FROM thread_participants other WHERE other.thread_id = t.id AND other.agent_id = $2)
 	FROM thread_receipts received
 	JOIN threads t ON t.id = received.thread_id

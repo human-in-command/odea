@@ -8,6 +8,7 @@ type CrewThreadOrigin struct {
 	Kind        StructureObject
 	Key         PlanThreadKey
 	OpenedBy    SeatKey
+	End         PlanThreadEnd
 	IsKept      bool
 }
 

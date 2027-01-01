@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -11,9 +12,6 @@ import (
 )
 
 var _ structuresports.CrewThreadRepository = (*CrewRepo)(nil)
-
-const crewThreadColumns = `ct.thread_id, ct.crew_id, ct.structure_id, ct.version_number, ct.plan_object, ct.plan_key,
-	COALESCE(ct.opened_by_seat, ''), ct.plan_object = 'thread' AND ct.left_plan_at IS NULL`
 
 func (r *CrewRepo) RecordCrewThread(ctx context.Context, origin domain.CrewThreadOrigin) error {
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
@@ -41,16 +39,44 @@ func (r *CrewRepo) ListOpenCrewThreads(ctx context.Context, crewID int64) ([]dom
 func (r *CrewRepo) listCrewThreads(ctx context.Context, whereSQL string, id int64) ([]domain.CrewThreadOrigin, error) {
 	origins := []domain.CrewThreadOrigin{}
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
-		var origin domain.CrewThreadOrigin
-		var kind, key, seat string
-		if err := rows.Scan(&origin.ThreadID, &origin.CrewID, &origin.StructureID, &origin.Version, &kind, &key, &seat, &origin.IsKept); err != nil {
-			return err
-		}
-		origin.Kind, origin.Key, origin.OpenedBy = domain.StructureObject(kind), domain.PlanThreadKey(key), domain.SeatKey(seat)
+		origin, err := r.scanCrewThread(rows)
 		origins = append(origins, origin)
-		return nil
-	}, `SELECT `+crewThreadColumns+` FROM crew_threads ct WHERE `+whereSQL+` ORDER BY ct.thread_id`, id); err != nil {
+		return err
+	}, `
+		SELECT ct.thread_id, ct.crew_id, ct.structure_id, ct.version_number, ct.plan_object, ct.plan_key,
+		       COALESCE(ct.opened_by_seat, ''), ct.plan_object = 'thread' AND ct.left_plan_at IS NULL,
+		       st.owner_user_id, CASE WHEN ct.plan_object = 'template' THEN v.plan END, v.content_key_id
+		FROM crew_threads ct
+		JOIN structures st ON st.id = ct.structure_id
+		JOIN structure_versions v ON v.structure_id = ct.structure_id AND v.number = ct.version_number
+		WHERE `+whereSQL+`
+		ORDER BY ct.thread_id
+	`, id); err != nil {
 		return nil, fmt.Errorf("read the threads of a crew: %w", err)
 	}
 	return origins, nil
+}
+
+func (r *CrewRepo) scanCrewThread(rows pgx.Rows) (domain.CrewThreadOrigin, error) {
+	var origin domain.CrewThreadOrigin
+	var kind, key, seat string
+	var ownerUserID int64
+	var stored, keyID *string
+	if err := rows.Scan(&origin.ThreadID, &origin.CrewID, &origin.StructureID, &origin.Version, &kind, &key, &seat, &origin.IsKept,
+		&ownerUserID, &stored, &keyID); err != nil {
+		return origin, err
+	}
+	origin.Kind, origin.Key, origin.OpenedBy = domain.StructureObject(kind), domain.PlanThreadKey(key), domain.SeatKey(seat)
+	var plan domain.StructurePlan
+	if stored != nil {
+		opened, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), keyID, *stored)
+		if err != nil {
+			return origin, fmt.Errorf("open the plan of thread %d: %w", origin.ThreadID, err)
+		}
+		if err := json.Unmarshal([]byte(opened), &plan); err != nil {
+			return origin, fmt.Errorf("decode the plan of thread %d: %w", origin.ThreadID, err)
+		}
+	}
+	origin.End = plan.EndOfThread(origin.Kind, origin.Key)
+	return origin, nil
 }
