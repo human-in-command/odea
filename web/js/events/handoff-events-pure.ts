@@ -80,7 +80,7 @@ export function renderHandoffEvent(d: HandoffEventData, readableName: (name: str
       ton: null,
       qui: replaced ? who : null,
       texte: replaced
-        ? tp('ev.handoff_replaced', { qui: who, ancien: readableName(prev) })
+        ? tp('ev.handoff_replaced', { qui: who, predecessor: readableName(prev) })
         : tp('ev.handoff_launch_requested', { qui: who }) + changes,
     };
   }
