@@ -190,7 +190,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		return resp, out, rawResp
 	}
 
-	// 1. Setup operator account.
 	setupResp, setupJSON, rawSetup := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
@@ -221,7 +220,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		t.Fatalf("query owner user id: %v", err)
 	}
 
-	// 2. Enroll workstation machine and register two agent sessions: participant + outsider.
 	enrResp, enrJSON, rawEnr := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "workstation",
 		"account": "owner",
@@ -265,7 +263,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	agentHeaders := openSess("backend-agent", "backend")
 	outsiderHeaders := openSess("outsider-agent", "qa")
 
-	// 3. Open a thread as the participating agent.
 	thResp, thJSON, rawTh := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Secret handoff thread",
 		"participants": []string{"owner@odea"},
@@ -275,7 +272,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	}
 	threadID := int64(thJSON["id"].(float64))
 
-	// Create a guest gateway on this thread to verify guest refusal.
 	gwResp, gwJSON, rawGw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways", threadID), map[string]any{
 		"name": "Guest Reviewer",
 	}, opHeaders)
@@ -290,7 +286,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	}
 	guestHeaders := map[string]string{"X-Odea-Gateway": gwActJSON["token"].(string)}
 
-	// 4. Non-participant agent and operator cannot entrust a for_human secret (403).
 	respNonPart, _, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", threadID), map[string]any{
 		"label":       "Should fail",
 		"value":       "nope",
@@ -310,7 +305,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		t.Fatalf("operator for_human entrust status = %d, want 403", respOpEntrust.StatusCode)
 	}
 
-	// 5. Participating agent entrusts a secret for the human.
 	const secretVal1 = "sk-live-super-secret-value-001"
 	entrustResp, entrustJSON, rawEntrust := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", threadID), map[string]any{
 		"label":       "Production Stripe Key",
@@ -329,7 +323,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		t.Fatalf("unexpected entrust response: %v", entrustJSON)
 	}
 
-	// Verify encrypted at rest in PG17.
 	var storedCT, storedNonce []byte
 	if err := pool.QueryRow(context.Background(), `SELECT ciphertext, nonce FROM secret_plaintexts WHERE secret_id = $1`, secret1ID).Scan(&storedCT, &storedNonce); err != nil {
 		t.Fatalf("query secret_plaintexts: %v", err)
@@ -338,7 +331,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		t.Fatalf("secret payload is not properly AEAD-encrypted at rest")
 	}
 
-	// Verify SSE events were published to thread_<id> and user_<ownerID> without plaintext.
 	threadCh := fmt.Sprintf("thread_%d", threadID)
 	userCh := fmt.Sprintf("user_%d", ownerUserID)
 	if !spyBus.has(threadCh, "secret.entrusted") || !spyBus.has(userCh, "secret.entrusted") {
@@ -351,7 +343,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		t.Fatal("SSE event payload must never contain plaintext")
 	}
 
-	// Verify system message in thread messages endpoint preserves secret_for_human event_data.
 	msgsResp, msgsJSON, rawMsgs := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/messages", threadID), nil, opHeaders)
 	if msgsResp.StatusCode != http.StatusOK {
 		t.Fatalf("list ui messages status = %d, body = %s", msgsResp.StatusCode, string(rawMsgs))
@@ -373,7 +364,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		t.Fatalf("expected secret_for_human system message with structured event_data in %s", string(rawMsgs))
 	}
 
-	// 6. List metadata via UI endpoint: metadata only, never plaintext or ciphertext.
 	listResp, listJSON, rawList := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadID), nil, opHeaders)
 	if listResp.StatusCode != http.StatusOK {
 		t.Fatalf("list human secrets status = %d, body = %s", listResp.StatusCode, string(rawList))
@@ -390,7 +380,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		t.Fatalf("unexpected list item: %v", item0)
 	}
 
-	// 7. Agent session and guest cannot list or reveal human secrets.
 	respAgentList, _, _ := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadID), nil, agentHeaders)
 	if respAgentList.StatusCode != http.StatusForbidden {
 		t.Fatalf("agent list human secrets status = %d, want 403", respAgentList.StatusCode)
@@ -404,7 +393,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		t.Fatalf("guest reveal human secret status = %d, want 401 or 403", respGuestReveal.StatusCode)
 	}
 
-	// 8. One-time reveal by operator succeeds once, sets no-store headers, wipes ciphertext, and returns 410 on second reveal.
 	revResp, revJSON, rawRev := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets/%d/reveal", threadID, secret1ID), map[string]any{}, opHeaders)
 	if revResp.StatusCode != http.StatusOK {
 		t.Fatalf("reveal status = %d, body = %s", revResp.StatusCode, string(rawRev))
@@ -427,7 +415,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		t.Fatalf("missing secret.consumed SSE event")
 	}
 
-	// Second reveal MUST fail with 410 Gone (secret_consumed).
 	revResp2, revJSON2, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets/%d/reveal", threadID, secret1ID), map[string]any{}, opHeaders)
 	if revResp2.StatusCode != http.StatusGone {
 		t.Fatalf("second reveal status = %d, want 410", revResp2.StatusCode)
@@ -436,7 +423,6 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		t.Fatalf("second reveal error = %v, want secret_consumed", revJSON2["error"])
 	}
 
-	// 9. Destroy before reveal: wipes ciphertext, idempotent, subsequent reveal returns 410.
 	entrust2Resp, entrust2JSON, rawEntrust2 := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", threadID), map[string]any{
 		"label":       "Temporary DB Password",
 		"value":       "db-pass-temp-002",
@@ -455,18 +441,15 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	if !spyBus.has(threadCh, "secret.destroyed") || !spyBus.has(userCh, "secret.destroyed") {
 		t.Fatalf("missing secret.destroyed SSE event")
 	}
-	// Idempotent second DELETE.
 	delResp2, _, _ := doJSON(http.MethodDelete, fmt.Sprintf("/api/v3/ui/threads/%d/secrets/%d", threadID, secret2ID), nil, opHeaders)
 	if delResp2.StatusCode != http.StatusOK {
 		t.Fatalf("idempotent destroy status = %d, want 200", delResp2.StatusCode)
 	}
-	// Reveal after destroy -> 410 Gone (secret_consumed).
 	revDestroyedResp, revDestroyedJSON, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets/%d/reveal", threadID, secret2ID), map[string]any{}, opHeaders)
 	if revDestroyedResp.StatusCode != http.StatusGone || revDestroyedJSON["error"] != "secret_consumed" {
 		t.Fatalf("reveal destroyed status = %d error = %v, want 410 secret_consumed", revDestroyedResp.StatusCode, revDestroyedJSON["error"])
 	}
 
-	// 10. Expiry: advance clock past TTL, verify 410 Gone (secret_expired) and ciphertext wiped.
 	entrust3Resp, entrust3JSON, rawEntrust3 := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", threadID), map[string]any{
 		"label":       "Short-lived OTP",
 		"value":       "otp-999888",

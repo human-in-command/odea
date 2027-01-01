@@ -2,11 +2,8 @@
 
 package machine
 
-// Pointer 3 on Windows: no link, the `%USERPROFILE%\.odea\bin` folder added
-// to the user's Path (HKCU\Environment, value "Path", without
-// administrator), then WM_SETTINGCHANGE broadcast so that Explorer, and the
-// terminals opened afterwards, see it. Terminals already open keep their
-// Path.
+// No link on Windows: the bin folder is added to the user's Path without administrator rights, then broadcast (WM_SETTINGCHANGE).
+// Terminals already open keep the Path they started with.
 
 import (
 	"errors"
@@ -27,11 +24,9 @@ type windowsLink struct{}
 
 const environmentKey = `Environment`
 
-// Location: where pointer 3 lives, for `odea etat`.
 func (windowsLink) Location() string { return `User Path, HKCU\Environment` }
 
-// readPath: the user's "Path" value and its type (REG_SZ or REG_EXPAND_SZ;
-// missing: "", REG_EXPAND_SZ).
+// The type is kept when the value is written back (REG_SZ or REG_EXPAND_SZ); a missing value reads as empty REG_EXPAND_SZ.
 func readPath() (string, uint32, error) {
 	k, err := registry.OpenKey(registry.CURRENT_USER, environmentKey, registry.QUERY_VALUE)
 	if err != nil {
@@ -62,8 +57,7 @@ var (
 	procSendMessageTimeout = user32.NewProc("SendMessageTimeoutW")
 )
 
-// broadcast: WM_SETTINGCHANGE "Environment" to all windows (SMTO_ABORTIFHUNG,
-// 5 s at most per window).
+// WM_SETTINGCHANGE to all windows, with SMTO_ABORTIFHUNG and 5 s at most per window: a hung window must not block it.
 func broadcast() {
 	const hwndBroadcast, wmSettingChange, smtoAbortIfHung = 0xFFFF, 0x001A, 0x0002
 	name, err := windows.UTF16PtrFromString("Environment")
@@ -75,7 +69,6 @@ func broadcast() {
 		smtoAbortIfHung, 5000, uintptr(unsafe.Pointer(&result)))
 }
 
-// Install: the binary's folder added to the user Path. Returns the line.
 func (windowsLink) Install(binary string) (string, error) {
 	folder := filepath.Dir(binary)
 	value, typ, err := readPath()
@@ -110,7 +103,6 @@ func (windowsLink) Remove(binary string) (string, error) {
 	return "link: " + folder + " removed from user Path", nil
 }
 
-// Verify: "" if the binary's folder is in the user Path.
 func (windowsLink) Verify(binary string) string {
 	folder := filepath.Dir(binary)
 	value, _, err := readPath()

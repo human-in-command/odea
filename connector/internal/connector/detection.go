@@ -1,6 +1,3 @@
-// Detection: the tools installed on the machine (version), the repositories
-// of each spawning tool (discovery under the confirmed roots), and the
-// inventory presented to Odea.
 package connector
 
 import (
@@ -19,19 +16,13 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The inventory of a declaration, as the shared types.
 type (
-	// InventoryTool describes a tool in InventoryView.
-	InventoryTool = apiv3.DeclaredTool
-	// InventoryRoot describes a candidate root entry in InventoryView.
-	InventoryRoot = apiv3.DeclaredRoot
-	// InventoryAccount describes a detected account entry in InventoryView.
+	InventoryTool    = apiv3.DeclaredTool
+	InventoryRoot    = apiv3.DeclaredRoot
 	InventoryAccount = apiv3.DeclaredAccount
-	// InventoryView is the typed inventory payload sent in declarations and local diagnostics.
-	InventoryView = apiv3.DeclaredInventory
+	InventoryView    = apiv3.DeclaredInventory
 )
 
-// AgoraDetectionView is the typed diagnostic payload returned by DetectionWithAgora.
 type AgoraDetectionView struct {
 	Declaration *DeclarationBodyPayload `json:"declaration"`
 	Sessions    []*ItemView             `json:"sessions"`
@@ -67,7 +58,6 @@ type LocalAccountView struct {
 	Missing    *OrderedMap[string] `json:"missing"`
 }
 
-// LocalDetectionView is the typed diagnostic payload returned by LocalDetection.
 type LocalDetectionView struct {
 	System         json.Marshaler                     `json:"system"`
 	MachineAdapter string                             `json:"machine_adapter"`
@@ -78,7 +68,6 @@ type LocalDetectionView struct {
 	Accounts       []LocalAccountView                 `json:"accounts"`
 }
 
-// ServedTools follows `servis`: installed (or confirmed), not excluded.
 func (c *Connector) ServedTools() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -96,7 +85,6 @@ func (c *Connector) servedLocked() []string {
 	return out
 }
 
-// Detect follows `detecter`: the installed tools and their version.
 func (c *Connector) Detect() bool {
 	newOnesList := map[string]*contract.Installation{}
 	for _, o := range c.Tools {
@@ -138,12 +126,9 @@ type machineAccount struct {
 	c contract.LocalAccount
 }
 
-// accounts follows `comptes`: each detected account (excluded ones included).
-// An account whose provider does not give the identity (empty `Identifier`:
-// ZCode vault without plan key, Claude without `oauthAccount`…) is not
-// declared — Odea turned it into an account local to this machine, one more
-// fake account (`zai:machine:<name>`). One log line, once as long as it
-// lasts; the tool's sessions do not depend on it.
+// An account without identity (empty `Identifier`, e.g. a ZCode vault without plan key) is not
+// declared: Odea would make it a fake account local to the machine (`zai:machine:<name>`). Logged
+// once; the tool's sessions do not depend on it.
 func (c *Connector) accounts() []machineAccount {
 	var out []machineAccount
 	for _, f := range c.Providers {
@@ -165,8 +150,6 @@ func (c *Connector) accounts() []machineAccount {
 	return out
 }
 
-// withoutIdentity: the log line of an account not declared for lack of identity
-// (`libelle`; "": none), said once as long as it lasts.
 func (c *Connector) withoutIdentity(provider, label string) {
 	c.mu.Lock()
 	if c.missingIdentities == nil {
@@ -180,7 +163,6 @@ func (c *Connector) withoutIdentity(provider, label string) {
 	}
 }
 
-// Inventory follows `inventaire`.
 func (c *Connector) Inventory() *InventoryView {
 	c.mu.Lock()
 	toolList := []InventoryTool{}
@@ -225,9 +207,8 @@ func (c *Connector) Inventory() *InventoryView {
 	return &InventoryView{Tools: toolList, Roots: roots, ToolAccounts: accountList}
 }
 
-// InstallationCapabilities follows `capacites_installation`: combines live
-// installation-scope capabilities with static session-scope capabilities so
-// Odea knows what an installed adapter supports even with zero open sessions.
+// Merges the live installation-scope capabilities with the static session-scope ones, so Odea knows
+// what an installed adapter supports even with zero open sessions.
 func (c *Connector) InstallationCapabilities(name string) map[string]contract.State {
 	o := c.tool(name)
 	c.mu.Lock()
@@ -290,7 +271,6 @@ func decodeSessionFolders(raw []byte) []string {
 	return out
 }
 
-// sessionFolders follows `dossiers_sessions`: nil if unreadable.
 func (c *Connector) sessionFolders() ([]string, bool) {
 	r := c.Rules()
 	if r == nil || !r.Sessions {
@@ -312,8 +292,6 @@ func agoraErrorName(err error) string {
 	return "AgoraInjoignable"
 }
 
-// Reread follows `relire`: discovery, then the files of the old Odea; true
-// if something changed.
 func (c *Connector) Reread(withAgora bool) bool {
 	sessions, readList := []string{}, true
 	if withAgora {
@@ -397,8 +375,6 @@ func (c *Connector) Reread(withAgora bool) bool {
 	} else {
 		c.Journal("discovery: " + strings.Join(report, ", "))
 	}
-	// the files of the old Odea, at the same pace, on the repositories just
-	// read again.
 	if c.detectStale() {
 		change = true
 	}
@@ -417,7 +393,6 @@ func equalLines(a, b []machine.Row) bool {
 	return true
 }
 
-// Installations: what each tool detected (nil: absent), after Detect.
 func (c *Connector) Installations() map[string]*contract.Installation {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -428,13 +403,8 @@ func (c *Connector) Installations() map[string]*contract.Installation {
 	return out
 }
 
-// -- odea etat --detecter (extracted from loops.go) --
-
-// DetectionWithAgora: what the connector WOULD declare, with the user's
-// choices and the sessions read from Odea, by GETs only (no write): the
-// body of `PUT /api/v3/connector/installations`, the elements of `PUT
-// /api/v3/connector/sessions/metrics` and the accounts (quotas not read): a
-// diagnostic, writing nothing.
+// Diagnostic of what the connector would declare, built with GETs only: nothing is written, and
+// quotas are not read.
 func DetectionWithAgora(c *Connector) (*AgoraDetectionView, error) {
 	if _, err := c.ReadConfig(); err != nil {
 		return nil, err
@@ -462,8 +432,6 @@ func DetectionWithAgora(c *Connector) (*AgoraDetectionView, error) {
 		Accounts:    accountList,
 	}, nil
 }
-
-// -- --detect --
 
 func (c *Connector) localInstallationViews() *OrderedMap[LocalInstallationView] {
 	installations := NewOrderedMap[LocalInstallationView]()
@@ -548,9 +516,6 @@ func (c *Connector) localAccountViews() []LocalAccountView {
 	return accountList
 }
 
-// LocalDetection follows `detection_locale`: what the connector knows of
-// this machine, without Odea (so without the owner's choices: everything
-// "to be confirmed").
 func LocalDetection(c *Connector) *LocalDetectionView {
 	c.Detect()
 	c.Reread(false)

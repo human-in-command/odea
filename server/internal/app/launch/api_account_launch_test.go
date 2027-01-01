@@ -55,7 +55,6 @@ func TestPutConnectorToolAccounts_APIAccountDeclarationAndHygiene(t *testing.T) 
 
 	machineActor := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "nomade"}
 
-	// 1. Raw API key in identifier is rejected with 422 invalid_field and never stored or logged.
 	rawSecret := "AIza" + "SyDummySecretValueForHygieneCheck123"
 	_, err := svc.accounts.PutConnectorToolAccounts(ctx, machineActor, []toolaccounts.ConnectorToolAccountInput{
 		{
@@ -73,7 +72,6 @@ func TestPutConnectorToolAccounts_APIAccountDeclarationAndHygiene(t *testing.T) 
 		t.Fatalf("raw API key leaked into logs: %s", logBuf.String())
 	}
 
-	// 2. Two distinct fingerprint keys coexist without colliding and preserve type = "api".
 	res, err := svc.accounts.PutConnectorToolAccounts(ctx, machineActor, []toolaccounts.ConnectorToolAccountInput{
 		{
 			Provider:   "google",
@@ -165,7 +163,7 @@ func TestLaunchSession_ExplicitAPIAccountOnlyAndNoFallback(t *testing.T) {
 		Key:         "google:api:fp-111111",
 	}
 
-	// 1. A launch with no tool_account_id never picks a Manual API account, even alone.
+	// A launch with no tool_account_id never picks a Manual API account, even alone.
 	svcAlone, _, _ := newEnv(healthyAPI, false)
 	_, err := svcAlone.LaunchSession(ctx, operator, LaunchSessionInput{
 		Machine: "nomade", Tool: "pi", Model: "gemini-2.5-pro", Role: "Worker",
@@ -199,7 +197,6 @@ func TestLaunchSession_ExplicitAPIAccountOnlyAndNoFallback(t *testing.T) {
 		t.Fatalf("unexpected spawn parameters for an API account in Auto: %+v", pickedParams)
 	}
 
-	// 2. Explicit launch targeting tool_account_id succeeds and propagates non-secret reference.
 	svcBoth, _, _ := newEnv(healthyAPI, true)
 	res, err := svcBoth.LaunchSession(ctx, operator, LaunchSessionInput{
 		Machine: "nomade", Tool: "pi", Model: "gemini-2.5-pro", ToolAccountID: &apiAccID, Role: "Worker",
@@ -233,14 +230,12 @@ func TestLaunchSession_ExplicitAPIAccountOnlyAndNoFallback(t *testing.T) {
 		}
 	}
 
-	// 3. Missing tool_account_id -> 404 unknown_account, never falls back.
 	missingID := int64(9999)
 	_, err = svcBoth.LaunchSession(ctx, operator, LaunchSessionInput{
 		Machine: "nomade", Tool: "pi", Model: "gemini-2.5-pro", ToolAccountID: &missingID, Role: "Worker",
 	})
 	assertRefusal(t, err, http.StatusNotFound, apiv3.CodeUnknownAccount)
 
-	// 4. Suspended API account -> 409 account_suspended, never falls back to Google Plan.
 	suspAPI := healthyAPI
 	suspAPI.Suspended = true
 	svcSusp, _, _ := newEnv(suspAPI, true)
@@ -249,7 +244,6 @@ func TestLaunchSession_ExplicitAPIAccountOnlyAndNoFallback(t *testing.T) {
 	})
 	assertRefusal(t, err, http.StatusConflict, domain.CodeAccountSuspended)
 
-	// 5. Missing/refused key on machine -> 409 account_credential_unavailable, never falls back.
 	authFailAPI := healthyAPI
 	authFailAPI.Capabilities = []byte(`{"machines":{"nomade":{"key":"google:api:fp-111111","state":"confirmed","error":"missing key file","error_code":"auth_failed"}}}`)
 	svcAuthFail, _, _ := newEnv(authFailAPI, true)
@@ -258,7 +252,6 @@ func TestLaunchSession_ExplicitAPIAccountOnlyAndNoFallback(t *testing.T) {
 	})
 	assertRefusal(t, err, http.StatusConflict, apiv3.CodeAccountCredentialUnavailable)
 
-	// 6. Rate-limited/exhausted API account -> 409 account_exhausted, never falls back.
 	rateLimAPI := healthyAPI
 	rateLimAPI.Capabilities = []byte(`{"machines":{"nomade":{"key":"google:api:fp-111111","state":"confirmed","error":"429","error_code":"rate_limited"}}}`)
 	svcRateLim, _, _ := newEnv(rateLimAPI, true)

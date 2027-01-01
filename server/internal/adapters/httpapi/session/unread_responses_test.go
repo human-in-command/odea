@@ -16,7 +16,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// candidateSessionsUnreadStub answers one open session and no idle agent.
 type candidateSessionsUnreadStub struct {
 	sessionports.SessionCandidatesRepository
 }
@@ -28,7 +27,6 @@ func (r *candidateSessionsUnreadStub) ListCandidateIdleAgents(context.Context, i
 	return nil, nil
 }
 
-// pulseEndedRepo answers one ended pair on top of the pulse test repository.
 type pulseEndedRepo struct {
 	pulseTestSessionRepo
 }
@@ -37,7 +35,6 @@ func (r *pulseEndedRepo) ListPulseEndedSessionPairs(context.Context, []int64, in
 	return []sessionports.PulseAgentSessionPair{{AgentID: 5, SessionID: 11}}, nil
 }
 
-// activityRepo answers the reads of the activity views with one owned session.
 type activityRepo struct {
 	sessionports.SessionActivityRepository
 	// minute is the one minute of activity the history holds, on the clock of the test.
@@ -57,7 +54,6 @@ func (r *activityRepo) ListActivityHistoryMinutes(context.Context, time.Time, ti
 	return []sessionports.ActivityMinuteRow{{SessionID: 11, Minute: r.minute}}, nil
 }
 
-// failingSpaces marks every session unreadable and names the failed read.
 func failingSpaces(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
 	return map[int64]domain.SpaceSet{11: {Unreadable: true}}, []apiv3.UnreadPart{apiv3.UnreadPartProjectIndex}
 }

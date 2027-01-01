@@ -1,5 +1,3 @@
-// The exchanged objects, field by field with the Python: the types carried
-// by the contract between the connector, the adapters and Odea.
 package contract
 
 import (
@@ -9,7 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Installation: a tool found on this machine.
 type Installation struct {
 	Tool          string
 	Binary        string
@@ -18,11 +15,7 @@ type Installation struct {
 	Compatibility Compatibility
 }
 
-// SessionRef: what Odea or the hook shim gives to find a session again
-// (`session_id`, `session_key`, `pid`, `agent_type`). SessionID and PID are
-// always integers in all the sites that build a SessionRef (never a string):
-// `*int64`/`*int`, nil standing for absent — no `Avec*` flag, nil already
-// says it.
+// SessionID and PID are always integers, nil for absent: no Avec* flag, since nil already says it.
 type SessionRef struct {
 	SessionID  *int64
 	SessionKey string
@@ -30,106 +23,69 @@ type SessionRef struct {
 	AgentType  string
 }
 
-// LocalSession: a session of the tool, recognized in the local files.
-// `Start` protects against the reuse of a PID. Empty values stand for None
-// (PID 0, SessionID 0 with WithSessionID false).
+// Start guards against the reuse of a PID. Empty values stand for None: PID 0, and SessionID 0 with WithSessionID false.
 type LocalSession struct {
-	Tool      string
-	Key       string
-	PID       int
-	Start     string
-	Folder    string
-	Version   string
-	Socket    string
-	Status    string
-	SessionID int64
-	// WithSessionID: SessionID is known (the Python: session_id not None).
+	Tool          string
+	Key           string
+	PID           int
+	Start         string
+	Folder        string
+	Version       string
+	Socket        string
+	Status        string
+	SessionID     int64
 	WithSessionID bool
 }
 
-// Context consumed, and the window if the tool knows it (0: unknown). `Le`:
-// when the value was taken, ISO 8601 — empty: the tool does not say it (the
-// age falls back on reception). `Nature` says what `Used` is — fill (what
-// the model will see at the next turn, read at the source) or total (a sum
-// of tokens that never goes down: estimate, exchange counter); a total is
-// not compared to a window. `State`/`Reason` carry the failure of the read
-// (echec: the exact sentence, bounded) — a session without a measurement is
-// at last told apart from a failing measurement.
+// Nature: fill (what the model will see at the next turn) or total (a token sum that never goes down; not compared to a window).
+// A failed read is carried by State and Reason, told apart from a session with no measurement.
 type Context struct {
 	Used   int64
 	Max    int64
 	At     string
-	Nature string // empty: fill (the old meaning)
-	State  string // empty: implicit ok
+	Nature string
+	State  string
 	Reason string
 }
 
-// The natures and states of the measurement contract.
 const (
 	NatureFill       = "fill"
 	NatureCumulative = "cumulative"
 	FailureState     = "failed"
 )
 
-// Launch: what Odea asks to spawn.
 type Launch struct {
 	Folder      string
 	Name        string
 	Instruction string
 	Role        string
-	// Repository: the repository requested at spawn; empty for a spawn by folder
-	// — the table gives it back to the session, which cannot read it in the
-	// daemon's environment.
+	// Empty for a spawn by folder. The table gives it back to the session, which cannot read it in the daemon's environment.
 	Repository    string
 	Permission    string
 	RemoteControl bool
 	Env           map[string]string
 	Args          []string
 	Binary        string
-	// Model: the model requested at spawn, in the tool's dialect — already
-	// validated against its catalogue by Odea and checked again by the
-	// connector. Empty: the tool's default.
-	Model string
-	// Reasoning: the requested reasoning level (that of the session a
-	// successor replaces), in the tool's dialect. Empty: the tool's default.
-	// ZCode sets it with the model (its engine requires it); a tool that has
-	// none ignores it.
-	Reasoning string
-	// Isolation: "worktree" when Odea asked for `--isolation worktree`;
-	// empty: none, the session starts on the repository (the default).
-	// Specific to claude-code; another tool ignores it (Odea refuses the
-	// option for them).
+	Model         string
+	// ZCode sets it with the model, its engine requires it; a tool with no such level ignores it.
+	Reasoning      string
 	Isolation      string
 	PromptCacheTTL string
-	// Thread, BriefMsg: the origin thread of the spawn (0: none, a successor)
-	// and the message where the brief is dropped in full (0: none) — the
-	// pointer of a first prompt whose brief is cut.
-	Thread   int64
-	BriefMsg int64
-	// Action: the number of the spawn action; the session carries it at its
-	// declaration, Odea attaches it as soon as it is declared. 0: unknown.
-	Action int64
-	// Provider, AccountKey, AccountType: the provider and account selected by
-	// Odea for this launch (empty when not specified by the server).
-	Provider      string
-	AccountKey    string
-	AccountType   string
-	ToolAccountID int64
+	Thread         int64
+	BriefMsg       int64
+	Action         int64
+	Provider       string
+	AccountKey     string
+	AccountType    string
+	ToolAccountID  int64
 
 	AccessMode        apiv3.AccessMode
 	Payer             apiv3.AllowancePayer
 	CredentialCustody apiv3.CredentialCustody
-	// ColdStartMargin: extra startup grace when launching against a cold
-	// endpoint (warm == false); zero when already warm or not applicable.
-	ColdStartMargin time.Duration
+	ColdStartMargin   time.Duration
 }
 
-// CatalogModel: an entry of a tool's model catalogue. ID in the tool's
-// dialect ("claude-opus-5-5", "providerId/modelId"); Label short for the
-// interface ("": the last segment of the identifier); Default: the model the
-// tool serves without a choice — marked only when it is KNOWN from the tool
-// (never guessed); Window: the context window of the model, read by the
-// adapter at the tool's source — 0: the source says nothing.
+// Default is marked only when the tool says so (never guessed). Window is 0 when the tool's source says nothing.
 type CatalogModel struct {
 	ID      string
 	Label   string
@@ -137,7 +93,6 @@ type CatalogModel struct {
 	Window  int
 }
 
-// LaunchedSession: what the adapter returns from a spawn.
 type LaunchedSession struct {
 	Job        string
 	Name       string
@@ -145,47 +100,31 @@ type LaunchedSession struct {
 	SessionKey string
 	PID        int
 	URL        string
-	// Approval: what the tool had to set in order to spawn ("dossier
-	// approuvé pour Claude Code : <path>"); empty otherwise.
-	Approval string
+	Approval   string
 }
 
-// LocalAccountStatus holds live capacity and readiness metadata reported by a
-// local OpenAI-compatible inference server (or similar slot-based provider).
 type LocalAccountStatus struct {
 	Available      bool
-	Status         string // "ready", "busy", "offline"
+	Status         string
 	Warm           *bool
 	MaxSlots       *int
 	UsedSlots      *int
 	AvailableSlots *int
 }
 
-// AccountConf: what a provider keeps about one of its accounts, the closed
-// list of its fields. Each one holds a path, a variable name, a URL or a
-// fingerprint that identifies the account, never a secret value; a field the
-// provider does not set is the empty string. It does not leave the machine.
+// Never a secret value, only a path, variable name, URL or fingerprint; it does not leave the machine. A field not set is empty.
 type AccountConf struct {
-	// IdentityKey: the fingerprint that identifies the account on this machine.
-	IdentityKey string
-	// CredentialsPath: path of the credentials file of the account.
-	CredentialsPath string
-	// ZcodeCredentialsPath: path of the vault of the Z Code account.
+	IdentityKey          string
+	CredentialsPath      string
 	ZcodeCredentialsPath string
-	// ConfigPath: path of the tool configuration that holds the account.
-	ConfigPath string
-	// UsageURL: usage endpoint of the account, when it differs from the default.
-	UsageURL string
-	// QuotaURL: optional quota endpoint of the account.
-	QuotaURL string
-	// Plan: the plan the account reports (for example "free").
-	Plan string
-	// Subscription: the subscription the account reports.
-	Subscription string
+	ConfigPath           string
+	UsageURL             string
+	QuotaURL             string
+	Plan                 string
+	Subscription         string
 }
 
-// LocalAccount: an account of a provider. `Conf` only carries paths or
-// variable names, never a secret value, and does not leave the machine.
+// Conf carries only paths or variable names, never a secret value, and never leaves the machine.
 type LocalAccount struct {
 	Provider        string
 	Label           string
@@ -194,68 +133,49 @@ type LocalAccount struct {
 	AccessMode      apiv3.AccessMode
 	ConfiguredTools []string
 	Conf            AccountConf
-	// Models: optional per-account model catalog reported directly by the
-	// provider (for example, a local OpenAI-compatible server's /status).
-	Models []CatalogModel
-	// LocalStatus: optional live readiness and slot capacity metadata.
-	LocalStatus *LocalAccountStatus
-	// ColdStartMargin: optional extra startup margin when LocalStatus.Warm is false.
+	Models          []CatalogModel
+	LocalStatus     *LocalAccountStatus
 	ColdStartMargin time.Duration
 }
 
-// Quota window: `5h`, `semaine`, `solde <currency>`, optionally scoped to a
-// model family (`""` for account-wide limits).
 type Window struct {
 	Scope       string
 	Window      string
 	Utilization float64
 	ResetAt     string
-	// StartsAt: the start of the running period; "": not reported.
-	StartsAt string
-	// ShareUnknown: the source gives no share used; Utilization means nothing.
+	StartsAt    string
+	// The source gives no share used: Utilization then means nothing.
 	ShareUnknown bool
 	Used         *float64
 	Limit        *float64
 }
 
-// Quotas: figures only.
 type Quotas struct {
 	Windows     []Window
 	Plan        string
 	Reliability string
-	// FreeTier: the provider reports that the account is on its free tier, from
-	// a fact of its own. The plan name says nothing of it.
-	FreeTier bool
-	// Unmeasured: why there is no window, when the source can say; "" otherwise.
+	// Reported by the provider as a fact of its own: the plan name says nothing of it.
+	FreeTier   bool
 	Unmeasured string
 }
 
-// Signal: what the hook shim passes to the service (`start`, `pause`…),
-// and what the deliverer keeps of a served session (messaging token
-// included: never logged). A struct (the protocol has a closed set of
-// fields, taken from the Python's `SignalFields`/`ChampsAccueil`); the
-// `Avec*` fields tell a transmitted field apart from its zero value (`pid`,
-// `boite` and `signe_le` carry this nuance on the Python side: None ≠
-// 0/false). `View` serializes for the wire (socket, `etat/livraisons.json`);
-// `SignalDe` reads back a decoded JSON value (received request, or state
-// resumed from disk).
+// The messaging token of a served session is never logged.
+// The Avec* fields tell a transmitted field from its zero value: None differs from 0 and false.
 type Signal struct {
-	Tool          string
-	SessionID     int64
-	WithSessionID bool
-	Key           string
-	PID           int
-	WithPID       bool
-	Socket        string
-	Token         string
-	Mode          string
-	Name          string
-	Repository    string
-	Cwd           string
-	Remote        string
-	RepoRoot      string
-	// FolderProof and PathCaseInsensitive describe the git root folder on this machine
-	// (machine.FolderProof, machine.PathCaseInsensitive), sent with the declaration.
+	Tool                string
+	SessionID           int64
+	WithSessionID       bool
+	Key                 string
+	PID                 int
+	WithPID             bool
+	Socket              string
+	Token               string
+	Mode                string
+	Name                string
+	Repository          string
+	Cwd                 string
+	Remote              string
+	RepoRoot            string
 	FolderProof         string
 	PathCaseInsensitive bool
 	Access              string
@@ -267,24 +187,18 @@ type Signal struct {
 	SignalledAt         float64
 	WithSignalledAt     bool
 	LiveWatch           bool
-	// Action: the number of the spawn action the session is born from, when
-	// the connector knows it; 0 otherwise. Job: the Claude Code job
-	// (`CLAUDE_JOB_DIR`), from which the `claude` hook shim draws it.
+	// Action: 0 when unknown. The claude hook shim draws it from the Claude Code job (CLAUDE_JOB_DIR).
 	Action     int64
 	Job        string
 	RateLimits json.RawMessage
 }
 
-// PermissionRequest: a permission the tool is waiting for, as the hook shim
-// passes it to the machine's service, then the service to Odea (`PUT
-// /api/v3/connector/permissions`). `Input`: the tool's input (JSON), 64 KiB at most
-// — cut beyond (`InputTruncated`), the fingerprint remaining that of the whole
-// input.
+// Input (the tool's JSON) is cut at 64 KiB (InputTruncated); the fingerprint stays that of the whole input.
 type PermissionRequest struct {
-	Tool           string // Odea's tool (claude-code)
-	Key            string // the tool's session key
+	Tool           string
+	Key            string
 	RequestID      string
-	ToolName       string // Bash, Edit…
+	ToolName       string
 	Input          string
 	InputTruncated bool
 	InputSHA256    string
@@ -293,8 +207,6 @@ type PermissionRequest struct {
 	ExpiresAt      string
 }
 
-// PermissionRequestView is the typed wire payload of PermissionRequest passed
-// over the local socket.
 type PermissionRequestView struct {
 	Tool           string   `json:"tool"`
 	Key            string   `json:"key"`
@@ -308,7 +220,6 @@ type PermissionRequestView struct {
 	ExpiresAt      string   `json:"expires_on"`
 }
 
-// View: the JSON form passed over the local socket.
 func (d PermissionRequest) View() PermissionRequestView {
 	opts := make([]string, len(d.Options))
 	copy(opts, d.Options)
@@ -326,8 +237,6 @@ func (d PermissionRequest) View() PermissionRequestView {
 	}
 }
 
-// SignalView is the typed wire payload of Signal passed over the local socket,
-// omitting optional fields when unset.
 type SignalView struct {
 	Tool        string          `json:"tool"`
 	Key         string          `json:"key"`
@@ -351,8 +260,6 @@ type SignalView struct {
 	RateLimits  json.RawMessage `json:"rate_limits,omitempty"`
 }
 
-// View: the JSON form of the signal, optional fields omitted when they are
-// not transmitted (as the original map only carried the set keys).
 func (s Signal) View() SignalView {
 	v := SignalView{
 		Tool:       s.Tool,
@@ -395,73 +302,43 @@ func (s Signal) View() SignalView {
 	return v
 }
 
-// DeliveryMessage carries the Odea identifiers of a delivered message (`nil`
-// or empty `ID` for a notice from the connector).
 type DeliveryMessage struct {
 	ID     string
 	Thread string
 }
 
-// Delivery: the channel of a session the connector delivers to
-// (`agora_contrat.Livraison`). `msg` carries the message ID and its thread
-// (`nil` or empty `ID` for a notice from the connector). Error of Deliver: *Failure.
 type Delivery interface {
 	Deliver(text string, msg *DeliveryMessage) error
-	// Pulse: is the session still alive? (alive, why, endDecided).
-	// endDecided: the end comes from a decision taken BEFORE this pulse (for
-	// example odea/session.terminate already set) — not from a death
-	// observed on its side. Ignored when alive; reporting the action that
-	// decided the end already detaches the session on the server side, so
-	// the pulse must not detach it a second time (a race on the order of
-	// lines): only true when alive is false AND that is the case.
+	// endDecided: the end was decided before this pulse (e.g. odea/session.terminate), not observed on the tool's side; only true when alive is false.
+	// Reporting that action already detaches the session on the server: the pulse must not detach it a second time (a race).
 	Pulse() (bool, string, bool)
-	// Refresh: the hook shim says the session again (resumption,
-	// compaction, prompt).
 	Refresh(sig Signal)
-	// Detail: how it is delivered, one line without secret.
+	// One line, without any secret.
 	Detail() string
-	// SessionID: the Odea number of the session (0: unknown).
 	SessionID() int64
 	Close() error
 }
 
-// Entered: optional, the messages that ACTUALLY entered the session since
-// the last call (a tool that acknowledges at entry: ZCode).
 type Entered interface{ Entered() []string }
 
-// CurrentTurn: optional, is the session busy with a turn the connector
-// started and which holds its messages on the machine (Claude Code: `claude
-// --resume -p`)? `tour` tells it apart from another turn (one ⏳ line per
-// turn), `depuis` says when it started.
 type CurrentTurn interface {
 	CurrentTurn() (turn string, since time.Time, ok bool)
 }
 
-// BlockableDelivery: optional, delivery can be blocked by a permanent
-// refusal of a guard. Blockage returns the reason, "" if nothing blocks; the
-// stream says it to Odea (field `bloque`).
 type BlockableDelivery interface {
 	Blockage() string
 }
 
-// SignalledAt: optional, the last sign of life of the session (Unix seconds),
-// kept in the state for resumption (ZCode).
 type SignalledAt interface{ SignalledAt() float64 }
 
-// DeliveryProperties: optional, the delivery attributes of the tool
-// (`ecoute`, `ack_a_l_entree`, `pied_reponse` of the Python); without it:
-// true, false, false (the Python's defaults; Claude Code implements it,
-// footer included, like all the tools that deliver).
-//   - Listening: dropping off proves the session is listening (the stream counts as wait and pulse); ZCode: no, it is its watch;
-//   - AckOnInput: the acknowledgement waits for the actual entry (Entered), not the drop-off;
-//   - ReplyFooter: each dropped message carries the reply instruction.
+// Without it: listening, ack on input and reply footer are true, false, false (the Python defaults).
+// AckOnInput waits for the actual entry (Entered), not the drop-off. ZCode is not listening: it is its own watch.
 type DeliveryProperties interface {
 	Listening() bool
 	AckOnInput() bool
 	ReplyFooter() bool
 }
 
-// Properties: the delivery attributes of a tool (the Python's defaults).
 func Properties(o any) (listening, ackOnInput, replyFooter bool) {
 	if p, ok := o.(DeliveryProperties); ok {
 		return p.Listening(), p.AckOnInput(), p.ReplyFooter()

@@ -136,7 +136,7 @@ func (g *Operations) blockAdd(a A, text *string) (Output, error) {
 	}
 	body, early, err := g.blockAddBody(a, thread, doc, text, section)
 	if early != nil {
-		return *early, err // a section filed with its attachment: its own output, error included
+		return *early, err
 	}
 	if err != nil {
 		return Output{}, err
@@ -172,7 +172,6 @@ func (g *Operations) blockAdd(a A, text *string) (Output, error) {
 	return Output{Text: appendWarnings(line, g.shownLines(thread, strconv.FormatInt(bDocID, 10), r.Warnings, r.HumanSeesChangeNow)), Raw: raw}, nil
 }
 
-// checkBlockAddOptions: the options a section does not take.
 func checkBlockAddOptions(a A, thread, doc string, section bool, choices []docChoice) error {
 	if section && choices != nil {
 		return usage("a section asks no decision: --choices goes on a block below it",
@@ -185,8 +184,6 @@ func checkBlockAddOptions(a A, thread, doc string, section bool, choices []docCh
 	return nil
 }
 
-// blockAddBody: the body of the block or section to add. A section carrying a file is
-// filed at once (fileSection): its output comes back as `early`.
 func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section bool) (body *blockAddRequest, early *Output, err error) {
 	hasText := text != nil && *text != ""
 	switch {
@@ -200,9 +197,6 @@ func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section
 			contents += "\n\n" + strings.TrimSpace(*text)
 		}
 		body = &blockAddRequest{Type: "section", Content: contents}
-		// the context image — the file attached to the thread, then the
-		// section that carries it (displayed next to its text, without a
-		// decision, outside the counter).
 		if a.String("file") != "" {
 			out, err := g.fileSection(a, thread, doc, body)
 			return nil, &out, err
@@ -230,10 +224,7 @@ func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section
 	return body, nil, nil
 }
 
-// fileSection: the attachment first — the file attached to the thread
-// (same route as odea attach) — then the section that carries it. A
-// refused attachment does not open the section; a refused section leaves the
-// attachment: the output says so, with its number to resume (--attachment n).
+// Attachment first: a refused attachment opens no section, and a refused section keeps the attachment (its number resumes it).
 func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest) (Output, error) {
 	if g.depositFile == nil {
 		return Output{}, &OperationError{"DepotIndisponible"}
@@ -313,9 +304,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 		}{Piece: pr, Section: rawSection}}, nil
 }
 
-// blockFile: the file read by the connector, dropped directly in the
-// document (an attachment without a carrier message, and its block); the
-// thread receives a grouped line that wakes nobody.
+// Filed straight into the document, with no message in the thread: the grouped line wakes nobody.
 func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 	if g.depositFile == nil {
 		return Output{}, &OperationError{"DepotIndisponible"}
@@ -420,8 +409,6 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 		t += " · " + who + " notified"
 	}
 	t += " · thread " + thread
-	// the targeted remark without an anchor, then the server's neutral
-	// reminder.
 	if a.Has("reply_to") && !anchorResumed {
 		t += "\n#" + a.String("reply_to") + " does not quote a passage: reply without anchor"
 	}
@@ -431,8 +418,6 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 	return Output{Text: t, Raw: raw}, nil
 }
 
-// blockResolve: resolves or reopens remark n; already in that state, Odea
-// changes nothing and the output says so.
 func (g *Operations) blockResolve(a A, action string) (Output, error) {
 	thread, n := a.String("thread"), a.String("n")
 	route := "resolve"

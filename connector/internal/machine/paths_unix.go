@@ -2,11 +2,7 @@
 
 package machine
 
-// POSIX paths (literal `/`), ported as is from `agora_machine.py`
-// (`posixpath`): repository discovery (discovery.go, also !windows) only
-// knows this form of path. Windows has its own version, based on
-// `path/filepath` (paths_windows.go) — correct, but not proven (no Windows
-// machine when it was written).
+// POSIX paths, as Python's posixpath. The Windows version (paths_windows.go) was written without a Windows machine to prove it.
 
 import (
 	"os"
@@ -14,9 +10,6 @@ import (
 	"strings"
 )
 
-// RealPath follows Python's `os.path.realpath` (non strict): links resolved
-// component by component, what does not exist kept as is, then made
-// absolute. Never an error.
 func RealPath(path string) string {
 	p, _ := joinReal("", path, map[string]*string{})
 	if !filepath.IsAbs(p) {
@@ -80,8 +73,6 @@ func joinReal(path, rest string, seenSet map[string]*string) (string, bool) {
 	return path, true
 }
 
-// joinPath follows `posixpath.join` (an absolute component starts over from
-// itself).
 func joinPath(a string, parts ...string) string {
 	out := a
 	for _, p := range parts {
@@ -97,7 +88,6 @@ func joinPath(a string, parts ...string) string {
 	return out
 }
 
-// splitParts follows `posixpath.split`.
 func splitParts(p string) (string, string) {
 	i := strings.LastIndexByte(p, '/') + 1
 	head, queue := p[:i], p[i:]
@@ -107,8 +97,6 @@ func splitParts(p string) (string, string) {
 	return head, queue
 }
 
-// Base follows `os.path.basename` (nothing after a final /).
 func Base(p string) string { return p[strings.LastIndexByte(p, '/')+1:] }
 
-// Dir follows `os.path.dirname`.
 func Dir(p string) string { t, _ := splitParts(p); return t }

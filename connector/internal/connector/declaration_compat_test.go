@@ -9,7 +9,6 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// plainCompatTool implements contract.Tool only: it declares no tested range.
 type plainCompatTool struct{ name string }
 
 func (p *plainCompatTool) Name() string      { return p.name }
@@ -23,8 +22,6 @@ func (p *plainCompatTool) LocalSession(contract.SessionRef) (*contract.LocalSess
 }
 func (p *plainCompatTool) Version(*contract.LocalSession) string { return "" }
 
-// declaredInstallationJSON builds the installation entry of tool `tool` the way
-// the declaration sends it, and returns its JSON object.
 func declaredInstallationJSON(t *testing.T, tool contract.Tool, inst *contract.Installation, excluded bool) map[string]any {
 	t.Helper()
 	name := tool.Name()
@@ -51,8 +48,6 @@ func declaredInstallationJSON(t *testing.T, tool contract.Tool, inst *contract.I
 	return obj
 }
 
-// A version inside, above and below the declared range gets the matching
-// closed-list status, and the range travels with it.
 func TestDeclarationCarriesTestedRangeAndStatus(t *testing.T) {
 	r := toolcompat.VersionRange{Min: "1.0.0", Max: "1.9.9"}
 	tests := []struct {
@@ -80,8 +75,6 @@ func TestDeclarationCarriesTestedRangeAndStatus(t *testing.T) {
 	}
 }
 
-// Calendar versions with zero-padded fields are normalized before the range
-// check, so they get the status of their real date.
 func TestDeclarationCalendarVersionLeadingZeros(t *testing.T) {
 	r := toolcompat.VersionRange{Min: "2026.5.0", Max: "2026.12.31"}
 	tests := []struct {
@@ -103,8 +96,6 @@ func TestDeclarationCalendarVersionLeadingZeros(t *testing.T) {
 	}
 }
 
-// A tool that declares no range, and a tool with no installation, send none
-// of the compatibility fields.
 func TestDeclarationSendsNoCompatibilityWithoutRangeOrInstallation(t *testing.T) {
 	cases := map[string]map[string]any{
 		"tool without a range": declaredInstallationJSON(t, &plainCompatTool{name: "plain"},
@@ -121,8 +112,6 @@ func TestDeclarationSendsNoCompatibilityWithoutRangeOrInstallation(t *testing.T)
 	}
 }
 
-// An excluded tool keeps the compatibility fields of its version, as it keeps
-// the version itself.
 func TestDeclarationExcludedToolKeepsCompatibility(t *testing.T) {
 	tool := &compatFakeTool{name: "fake", r: toolcompat.VersionRange{Min: "1.0.0", Max: "1.9.9"}}
 	obj := declaredInstallationJSON(t, tool, &contract.Installation{Tool: "fake", Version: "2.0.0"}, true)

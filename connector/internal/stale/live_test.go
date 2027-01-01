@@ -1,8 +1,7 @@
 package stale
 
-// No live pattern: a pattern that Agora serves again would make a guide that
-// tells the truth look outdated, so it must leave patterns.go. Code and strings
-// are read, not comments: "formerly `agora-hook`" is history.
+// A pattern that Agora serves again would make a true guide look outdated: such a pattern must leave patterns.go.
+// Only code and strings are read: a comment that says a name is history is not a live pattern.
 
 import (
 	"go/scanner"
@@ -14,14 +13,12 @@ import (
 	"testing"
 )
 
-// places: the files allowed to carry a pattern, those that detect or remove the old installation.
 var places = map[string]bool{
 	"connector/internal/stale/patterns.go":           true,
 	"connector/internal/installation/legacy.go":      true,
 	"connector/internal/installation/agora_skill.go": true,
 	"connector/internal/hooks/old.go":                true,
-	// The help of `agora installer` describes what the installation offers
-	// to remove ("hooks d'agora-hook, relais agora-relay…").
+	// This file may carry the old names: the installer's help lists what the installation removes.
 	"connector/cmd/odea/installation.go": true,
 }
 
@@ -40,7 +37,6 @@ func goCode(src []byte) string {
 	}
 }
 
-// A docstring is a triple string that opens a line. An assigned one (`X = """…`) is code, kept.
 func pythonCode(src []byte) string {
 	var b strings.Builder
 	doc := ""
@@ -159,7 +155,6 @@ func TestNoLivePatternReadsTypeScript(t *testing.T) {
 	}
 }
 
-// The helpers must see a pattern in code, and not in a comment or a docstring.
 func TestNoLivePatternCanSee(t *testing.T) {
 	if _, m := Find(goCode([]byte("package x\n// ex agora-hook\nvar s = \"agora-hook\"\n"))); len(m) != 1 {
 		t.Error("Go : la chaîne est du code")

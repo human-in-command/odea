@@ -63,10 +63,9 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 	if err := s.checkTerminationLauncher(ctx, actor, sess, actorLineage, launchRequesterIDs); err != nil {
 		return domain.Action{}, none, err
 	}
-	// A sleeping session is ended, but its sleep is what has to be cancelled: the
-	// dead-session path would close the row and leave the hibernated handoff behind,
-	// so its threads would never be left (#1000). A wake-up that claimed the row
-	// first wins: the gesture is refused with session_waking.
+	// A sleeping session needs its sleep cancelled: the dead-session path would keep the
+	// hibernated handoff, so its threads would never be left (#1000). A wake-up that
+	// claimed the row first wins: session_waking.
 	if sleeping {
 		created, moved, endErr := s.endSleepingSession(ctx, sleepingEndInput{
 			SessionID:          sess.ID,
@@ -200,10 +199,9 @@ func (s *Service) terminationContextFor(ctx context.Context, actor domain.Actor,
 	return termCtx, nil
 }
 
-// terminationLineageRequesters enforces the data behind termination
-// authorization (kinds_end / not_launcher): operators and the session's
-// machine are allowed; agent sessions may only terminate themselves (or
-// their lineage) or sessions whose handoff lineage was spawned by their lineage.
+// terminationLineageRequesters backs kinds_end / not_launcher: operators and the
+// session's machine are allowed; agent sessions only end their own lineage or
+// sessions whose handoff lineage their lineage spawned.
 func (s *Service) terminationLineageRequesters(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, spawnActPtr *domain.Action) ([]int64, []int64, error) {
 	var actorLineage []int64
 	var launchRequesterSessionIDs []int64
@@ -372,8 +370,6 @@ func agoraOnlyTerminatePayloads(detail string, sessionID int64, comment string, 
 	return agoraParamsJSON, agoraResultJSON, nil
 }
 
-// sleepingEndInput is what a sleeping-session end gesture carries: the session
-// it closes, the gesture's reason, and the requester the done action records.
 type sleepingEndInput struct {
 	SessionID          int64
 	Reason             string
@@ -386,8 +382,6 @@ type sleepingEndInput struct {
 	ParentActionID     *int64
 }
 
-// sleepCancelReason is the reason kept on the abandoned handoff: who cancelled
-// the sleep, and why.
 func sleepCancelReason(handle, reason string) string {
 	cancelReason := strings.TrimSpace(reason)
 	if handle != "" {
@@ -403,14 +397,9 @@ func sleepCancelReason(handle, reason string) string {
 	return cancelReason
 }
 
-// endSleepingSession ends a session that went to sleep in a warm hibernation. No
-// process runs, so nothing is asked of a host and the answer carries the existing
-// odea_only mode. The sleep is cancelled and the session closed in one
-// transaction: the handoff becomes abandoned — who asked and why, its note kept
-// readable, seen_at set so it is never reported as left in place — and only then
-// does the session leave its threads, which the close does for an ordinary
-// session but skips while a hibernated handoff remains. moved is false when a
-// wake-up claimed the row first: the wake-up wins, and nothing was moved.
+// endSleepingSession, in one transaction, abandons the handoff (seen_at set: never reported
+// left in place) BEFORE the session leaves its threads, which the close skips while a
+// hibernated handoff remains. moved is false when a wake-up claimed the row first.
 func (s *Service) endSleepingSession(ctx context.Context, in sleepingEndInput, now time.Time) (domain.Action, bool, error) {
 	detail := "sleeping session: sleep cancelled, ended in Odea only"
 	paramsJSON, resultJSON, err := agoraOnlyTerminatePayloads(detail, in.SessionID, in.Reason, apiv3.SessionEndStopRequested)
@@ -467,12 +456,9 @@ func (s *Service) endSleepingSession(ctx context.Context, in sleepingEndInput, n
 	return created, moved, nil
 }
 
-// EndSleepingSession ends a session that went to sleep in a warm hibernation on
-// behalf of the end-without-thread loop: the same gesture as the screen's end —
-// the sleep is abandoned with the reason, the session is closed in Odea only —
-// but without an actor: the loop asks as Odea. It reports false when the session
-// is gone or a wake-up claimed the handoff first: the wake-up wins, and there is
-// nothing left to end.
+// EndSleepingSession is the screen's end for the end-without-thread loop, which has no
+// actor: it asks as Odea. It reports false when the session is gone or a wake-up
+// claimed the handoff first: the wake-up wins.
 func (s *Service) EndSleepingSession(ctx context.Context, sessionID int64, reason string, now time.Time) (bool, error) {
 	sess, err := s.sessions.GetSessionByID(ctx, sessionID)
 	if err != nil {
@@ -553,10 +539,9 @@ func (s *Service) queueTerminateActionInTx(txCtx context.Context, actor domain.A
 	if txErr != nil {
 		return domain.Action{}, txErr
 	}
-	// Silently cancel any pending non-hibernated handoff_note handoffs so
-	// the sweeper never emits a "remains in place" alert while the host
-	// connector is terminating the session. Hibernated handoffs are left
-	// untouched.
+	// Cancel pending non-hibernated handoff_note handoffs silently, so the sweeper never
+	// alerts "remains in place" while the connector terminates the session.
+	// Hibernated handoffs are left untouched.
 	if _, txErr = s.stores.Handoffs.SilentlyCancelPendingHandoffNotes(txCtx, sess.ID, domain.HandoffAbandonSessionEnded, "session terminated", now); txErr != nil {
 		return domain.Action{}, txErr
 	}

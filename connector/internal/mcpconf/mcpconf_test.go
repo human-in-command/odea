@@ -157,11 +157,9 @@ func TestCheckGlobalJSONFileTopLevelAndNested(t *testing.T) {
 
 	gPath := filepath.Join(dir, "mcp_config.json")
 	writeFile(t, gPath, `{"mcpServers":{"notify":{"command":"py"},"disabled_one":{"command":"x","disabled":true}}}`)
-	// Nil allowlist (key absent): opt-in auditing is disabled -> passes even with global servers.
 	if err := CheckGlobalJSONFile(gPath, nil, "mcpServers"); err != nil {
 		t.Fatalf("nil allowlist (key absent) must skip audit, got %v", err)
 	}
-	// Empty non-nil allowlist (`"allowed_global_mcps": []`): opt-in auditing is active -> refuses.
 	if err := CheckGlobalJSONFile(gPath, []string{}, "mcpServers"); err == nil || !strings.Contains(err.Error(), "notify") || !strings.Contains(err.Error(), gPath) {
 		t.Fatalf("empty allowlist must refuse global server naming server and file, got %v", err)
 	}
@@ -179,7 +177,6 @@ func TestCheckGlobalJSONFileTopLevelAndNested(t *testing.T) {
 		t.Fatalf("both allowlisted should pass: %v", err)
 	}
 
-	// Malformed JSON fails closed.
 	badPath := filepath.Join(dir, "bad.json")
 	writeFile(t, badPath, `{not json`)
 	if err := CheckGlobalJSONFile(badPath, []string{"notify"}, "mcpServers"); err == nil || !strings.Contains(err.Error(), badPath) {

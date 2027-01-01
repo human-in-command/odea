@@ -1,15 +1,8 @@
 package connector
 
-// The tools by their path. The machine's service runs with a reduced PATH
-// (`~/.local/bin:/usr/local/bin:/usr/bin:/bin`): a Claude installed by nvm,
-// found in the terminal, stays invisible to it (in a beta test:
-// `host.session.spawn = non`, "binaire claude introuvable", without
-// warning). So the installer writes the detected path in
-// `tools.<outil>.binary` of `~/.odea/config.json`; and at startup, if
-// this path has disappeared (it contains the node version: an `nvm install`
-// makes it wrong without a message), or if nothing is configured and the
-// service's PATH does not find it, the connector looks for it at the known
-// locations and rewrites it.
+// The service runs with a reduced PATH (`~/.local/bin:/usr/local/bin:/usr/bin:/bin`), which
+// does not find a Claude installed by nvm. So the installer stores the detected path in
+// `tools.<outil>.binary`, and startup repairs it when that path vanishes (nvm changes it silently).
 
 import (
 	"fmt"
@@ -24,13 +17,10 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// ExecutableTool: a tool and the name of its executable.
 type ExecutableTool struct {
 	Tool, Executable string
 }
 
-// Executables: the registered tools that say the name of their executable
-// (contract.ExecutableName).
 func Executables(tools []contract.Tool) []ExecutableTool {
 	var out []ExecutableTool
 	for _, o := range tools {
@@ -54,8 +44,7 @@ func samePath(a, b, goos string) bool {
 	return filepath.Clean(a) == filepath.Clean(b)
 }
 
-// writableToolSection: the tool's section, created (or replacing a legacy
-// boolean) when needed.
+// A legacy boolean for the tool (older configuration files) is replaced by the section.
 func writableToolSection(conf *config.MachineConfig, tool string) *config.ToolConfig {
 	if conf.Tools == nil {
 		conf.Tools = map[string]*config.ToolConfig{}
@@ -68,7 +57,6 @@ func writableToolSection(conf *config.MachineConfig, tool string) *config.ToolCo
 	return s
 }
 
-// ConfiguredBinary: `tools.<outil>.binary` ("": none).
 func ConfiguredBinary(conf *config.MachineConfig, tool string) string {
 	if s := conf.ToolSection(tool); s != nil && !s.Disabled {
 		return s.Binary
@@ -76,9 +64,6 @@ func ConfiguredBinary(conf *config.MachineConfig, tool string) string {
 	return ""
 }
 
-// SetBinaries: the installer writes the detected path of each tool
-// (absolute), unless a configured binary already exists. Returns true if the
-// configuration changed.
 func SetBinaries(conf *config.MachineConfig, paths map[string]string) bool {
 	change := false
 	var names []string
@@ -100,9 +85,6 @@ func SetBinaries(conf *config.MachineConfig, paths map[string]string) bool {
 	return change
 }
 
-// RepairBinaries: at the connector's startup. `chemin(exe)`: the lookup in
-// the service's PATH. Returns one log line per deviation, and true if the
-// configuration changed (to be rewritten).
 func RepairBinaries(conf *config.MachineConfig, tools []ExecutableTool, home string, path func(exe string) string) ([]string, bool) {
 	return reparerBinaires(conf, tools, home, path, runtime.GOOS)
 }
@@ -114,7 +96,7 @@ func reparerBinaires(conf *config.MachineConfig, tools []ExecutableTool, home st
 		configured := ConfiguredBinary(conf, o.Tool)
 		if configured != "" {
 			if machine.IsExecutable(machine.Expand(configured), goos) || samePath(path(o.Executable), machine.Expand(configured), goos) {
-				continue // present, or the PATH finds it where it is configured
+				continue
 			}
 			if p := machine.KnownExecutable(home, o.Executable, goos); p != "" {
 				writableToolSection(conf, o.Tool).Binary = p

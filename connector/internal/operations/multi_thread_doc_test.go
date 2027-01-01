@@ -137,7 +137,6 @@ func TestDocAttachConfirmAndForHumanCLI(t *testing.T) {
 		t.Fatalf("expected parse error for --for invalid")
 	}
 
-	// 409 agents_doc_in_human_thread renders why + what_to_do with exact CLI flags
 	nextConflict = true
 	r = runCLI(t, sv, []string{"doc", "attach", "42", "12"}, nil)
 	if code, _ := pyjson.Int(r.Get("code")); code != grammar.REFUSAL {

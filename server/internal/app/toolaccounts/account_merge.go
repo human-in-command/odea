@@ -95,8 +95,6 @@ func (s *Service) recordDefaultAccountMerge(txCtx context.Context, ownerUserID i
 	})
 }
 
-// installationProviders: the providers an installation report names, whether
-// through accounts[] or the legacy provider field, or the tool's own provider.
 func installationProviders(item InstallationItemInput, tool string) []string {
 	seen := map[string]bool{}
 	var out []string

@@ -14,14 +14,9 @@ import (
 	"odea/server/internal/domain"
 )
 
-// outOfCreditAccounts finds the accounts an out-of-credit report concerns:
-//  1. the account of the session it names;
-//  2. otherwise the accounts of the provider the reporting machine's installations
-//     hold, those of the reported tool first;
-//  3. otherwise the owner's account of the provider that an active machine holds,
-//     else an unbound one, else a default account created for it.
-//
-// A failed read chooses no account.
+// outOfCreditAccounts takes the named session's account, else the reporting machine's
+// (reported tool first), else the owner's on an active machine, else an unbound or
+// new default one. A failed read chooses none.
 func (s *Service) outOfCreditAccounts(ctx context.Context, actor domain.Actor, prov string, in OutOfCreditInput) (toolaccounts.ConcernedAccounts, error) {
 	bound, err := s.machineBoundAccounts(ctx, actor, prov, in)
 	if err != nil || len(bound.Accounts) > 0 {
@@ -81,8 +76,6 @@ func (s *Service) machineBoundAccounts(ctx context.Context, actor domain.Actor, 
 	return toolaccounts.AnyAccountOf(domain.PossibleRefusalAccounts(prov, tool, insts, accounts)), nil
 }
 
-// recordRefusalOnAccount writes one refusal on one account: its full window and, for
-// an account that pauses on refusal, its pause.
 func (s *Service) recordRefusalOnAccount(
 	ctx context.Context,
 	actor domain.Actor,

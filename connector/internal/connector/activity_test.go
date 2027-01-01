@@ -113,8 +113,6 @@ func TestWakeSessions(t *testing.T) {
 	if c.TakeRereadSessions() {
 		t.Fatal("relireSessions doit partir à faux")
 	}
-	// Several quick calls never block and merge in the channel buffered to
-	// 1.
 	c.WakeSessions(false)
 	c.WakeSessions(true)
 	c.WakeSessions(false)

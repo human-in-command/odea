@@ -13,19 +13,13 @@ import (
 	"odea/server/internal/domain"
 )
 
-// expiredHandoffRescueNote is the durable note recorded when a handoff is
-// rescued without a predecessor note; the instruction carries the context.
 const expiredHandoffRescueNote = domain.ExpiredHandoffRescueNote
 
-// ExpiredHandoffRescuer rescues an expired handoff still waiting for a handoff
-// note by launching a no-note emergency successor.
 type ExpiredHandoffRescuer interface {
 	RescueExpiredHandoff(ctx context.Context, handoffID int64) (bool, error)
 }
 
-// RescueExpiredHandoff launches an emergency successor without a handoff note
-// when a handoff_note handoff (manual or auto) reaches its deadline on an
-// open session. It returns false without error on guard mismatch or lost race.
+// It returns false without error on guard mismatch or lost race.
 func (s *Service) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bool, error) {
 	handoff, err := s.stores.HandoffCore.GetHandoffByID(ctx, handoffID)
 	if errors.Is(err, domain.ErrNotFound) {
@@ -158,8 +152,6 @@ func (s *Service) rescueHandoffSetup(
 	return prep, nil
 }
 
-// rescueNoteExpiredInstruction builds the emergency successor instruction with
-// extended history and the factual no-note cause.
 func (s *Service) rescueNoteExpiredInstruction(
 	ctx context.Context,
 	sess domain.SessionDetail,

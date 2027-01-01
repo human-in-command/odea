@@ -6,7 +6,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// A tool the owner has not accepted yet is never picked for a launch.
 func TestFilterAvailableInstallationsLeavesUndecidedToolOut(t *testing.T) {
 	insts := []domain.Installation{{Tool: "opencode"}, {Tool: "dsh"}, {Tool: "cursor-ide"}}
 	choices := []domain.InventoryChoice{

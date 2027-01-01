@@ -1,7 +1,5 @@
 package runtime
 
-// permissionRefusedDetails records an answer to a permission request that was
-// refused.
 type permissionRefusedDetails struct {
 	Decision        string `json:"decision"`
 	InputSHA256     string `json:"input_sha256"`
@@ -23,8 +21,6 @@ type permissionAnsweredDetails struct {
 	Tool            string `json:"tool"`
 }
 
-// permissionClosedDetails records a permission request closed without an
-// answer: by whom, and why when a reason is given.
 type permissionClosedDetails struct {
 	By        string  `json:"by"`
 	Reason    *string `json:"reason,omitempty"`

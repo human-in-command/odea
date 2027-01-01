@@ -217,11 +217,6 @@ func (h *Handler) handleUICreateThread(writer http.ResponseWriter, request *http
 		Participants: body.Participants,
 		Access:       body.Access,
 		TeamID:       body.TeamID,
-		RefersTo:     body.RefersTo,
-		HumanQuote:   body.HumanQuote,
-		DocIDs:       body.DocIDs,
-		DocReadOnly:  body.DocReadOnly,
-		WithoutMe:    body.WithoutMe,
 	})
 }
 

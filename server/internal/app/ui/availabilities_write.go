@@ -56,7 +56,6 @@ type PatchAvailabilityResult struct {
 	LaunchPrep     *UILiaisonLaunchPrep
 }
 
-// RevokeAvailabilityStopLiaison describes an open liaison session that can be terminated after revocation.
 type RevokeAvailabilityStopLiaison struct {
 	SessionID int64
 	Code      string

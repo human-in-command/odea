@@ -1,12 +1,5 @@
-// Package update carries the autonomous update of the binary: the manifest, the
-// verification of the ed25519 signature (embedded public key), the download,
-// the trial (`odea.nouveau version --verifier`), the atomic replacement
-// (`odea` → `odea.precedent`, `odea.nouveau` → `odea`) and the rollback
-// if the new version does not start.
-//
-// The signed bytes, identical to those of `tools/odea-publish`:
-//
-//	"agora-poste\n<version>\n<cible>\n<sha256>\n"
+// The signed bytes must stay identical to those of tools/odea-publish: a contract with the publisher.
+// Replacement is atomic (odea to odea.precedent, odea.nouveau to odea); rollback runs if the new version does not start.
 package update
 
 import (
@@ -32,25 +25,18 @@ import (
 	"odea/shared/apiv3"
 )
 
-// embeddedKeys: publication public keys embedded in the source (raw
-// ed25519, 32 bytes, base64). Empty in the generic repository: each instance
-// passes its public key at enrollment (TOFU in `~/.odea/config.json`, field
-// `cle_publication`), and a dedicated build can always inject keys through
-// `-ldflags -X …/update.ExtraKeys=<b64>`.
+// Empty in the generic repository: each instance pins its key at enrollment (TOFU in `~/.odea/config.json`, field `cle_publication`).
+// A dedicated build injects keys with `-ldflags -X …/update.ExtraKeys=<b64>` instead.
 var embeddedKeys = []string{}
 
-// ExtraKeys: extra keys, set at build time by `-ldflags -X
-// …/update.ExtraKeys=<b64>[,<b64>]`.
 var ExtraKeys = ""
 
-// KeyID: the first 16 hexadecimal characters of the sha256 of the raw key
-// (the server's `id_cle`).
+// The server's `id_cle`: the first 16 hex characters of the sha256 of the raw key.
 func KeyID(pub []byte) string {
 	h := sha256.Sum256(pub)
 	return hex.EncodeToString(h[:])[:16]
 }
 
-// ParsePublicKey: decodes a raw Ed25519 public key (32 bytes, base64).
 func ParsePublicKey(b64 string) (ed25519.PublicKey, error) {
 	k, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
 	if err != nil || len(k) != ed25519.PublicKeySize {
@@ -59,7 +45,6 @@ func ParsePublicKey(b64 string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(k), nil
 }
 
-// KeysWith: embedded keys + ExtraKeys + extra base64 keys.
 func KeysWith(extraOnes ...string) map[string]ed25519.PublicKey {
 	out := map[string]ed25519.PublicKey{}
 	allOf := append([]string{}, embeddedKeys...)
@@ -75,9 +60,6 @@ func KeysWith(extraOnes ...string) map[string]ed25519.PublicKey {
 	return out
 }
 
-// KeysFromConfig: keys known by the binary PLUS `publication_key` and
-// `publication_keys` (`cle_publication` / `cles_publication`) pinned in
-// `~/.odea/config.json`.
 func KeysFromConfig(configPath string) map[string]ed25519.PublicKey {
 	var extra []string
 	if configPath != "" {
@@ -97,9 +79,7 @@ func KeysFromConfig(configPath string) map[string]ed25519.PublicKey {
 	return KeysWith(extra...)
 }
 
-// PinPublicationKey: TOFU — pins `key` in `publication_key` of `configPath` if
-// there is none yet. Never a silent replacement of an already pinned key:
-// returns (false, err) if the key differs.
+// TOFU: pins the key only if none is pinned yet; a different key is refused with an error, never silently replaced.
 func PinPublicationKey(configPath, key string) (bool, error) {
 	key = strings.TrimSpace(key)
 	if key == "" || configPath == "" {
@@ -139,7 +119,6 @@ func PinPublicationKey(configPath, key string) (bool, error) {
 	return true, nil
 }
 
-// SignedMessage: the signed bytes for a target.
 func SignedMessage(v, target, sha string) []byte {
 	return []byte("agora-poste\n" + v + "\n" + target + "\n" + sha + "\n")
 }
@@ -149,8 +128,6 @@ var (
 	reSha     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// VerifySignature: the signature of a target, by the key the manifest
-// names, among the known keys.
 func VerifySignature(keys map[string]ed25519.PublicKey, keyID, v, target, sha, signature string) error {
 	if len(keys) == 0 {
 		return errors.New("no signing key embedded in this binary: update refused")
@@ -172,18 +149,14 @@ func VerifySignature(keys map[string]ed25519.PublicKey, keyID, v, target, sha, s
 	return nil
 }
 
-// Target and Manifest: the served update manifest, shared with the server in
-// shared/apiv3 (`GET /api/v3/onboarding/agora/versions`).
+// Shared with the server in shared/apiv3, which serves GET /api/v3/onboarding/agora/versions.
 type (
 	Target   = apiv3.OnboardingTarget
 	Manifest = apiv3.OnboardingVersions
 )
 
-// ErrNoVersion: nothing is published (404).
 var ErrNoVersion = errors.New("no machine client version published")
 
-// ReadManifest: Odea's manifest. The machine's token ("": none) tells Odea
-// whether a version published for some machines first is for this one.
 func ReadManifest(agoraURL, token string) (*Manifest, error) {
 	var headers map[string]string
 	if token != "" {
@@ -207,18 +180,14 @@ func ReadManifest(agoraURL, token string) (*Manifest, error) {
 	return &m, nil
 }
 
-// -- the state of the update (state/maj.json) -----------------------------
-
-// State: the current trial and the refused versions.
 type State struct {
-	Trial       string      `json:"trial,omitempty"`    // version on trial
-	Previous    string      `json:"previous,omitempty"` // previous version
+	Trial       string      `json:"trial,omitempty"`
+	Previous    string      `json:"previous,omitempty"`
 	Since       time.Time   `json:"since,omitzero"`
 	Ready       bool        `json:"ready,omitempty"`
 	Crashes     []time.Time `json:"crashes,omitempty"`
 	RefusedList []string    `json:"refused,omitempty"`
-	// Startups: the starts of the version on trial that is not ready yet
-	// (Windows, for lack of ExecStopPost: AtStartup).
+	// Windows has no ExecStopPost to count crashes: the starts of the version on trial are counted at startup instead.
 	Startups []time.Time `json:"startups,omitempty"`
 }
 
@@ -284,7 +253,6 @@ func firstStrings(a, b []string) []string {
 	return b
 }
 
-// Read: the state (empty if missing or badly read).
 func Read(path string) State {
 	var e State
 	b, err := os.ReadFile(path)
@@ -306,12 +274,10 @@ func Read(path string) State {
 	}
 }
 
-// encodeState marshals the update state using canonical English keys only.
 func encodeState(e State) ([]byte, error) {
 	return json.MarshalIndent(e, "", "  ")
 }
 
-// Write: the state (0600, atomic).
 func Write(path string, e State) error {
 	b, err := encodeState(e)
 	if err != nil {
@@ -320,14 +286,12 @@ func Write(path string, e State) error {
 	return machine.WriteAtomic(path, append(b, '\n'), 0o600)
 }
 
-// Bounds of the rollback.
 const (
 	ReadyTimeout = 60 * time.Second
 	CrashWindow  = 5 * time.Minute
 	MaxCrashes   = 3
 )
 
-// Refused: has the version already been refused (rollback)?
 func (e State) Refused(v string) bool {
 	for _, r := range e.RefusedList {
 		if r == v {
@@ -341,10 +305,8 @@ func (e State) OnTrial(v string) bool {
 	return e.Trial != "" && e.Trial == v && !e.Ready
 }
 
-// AfterShutdown: a crash of the service (ExecStopPost). `propre`: requested
-// stop (SERVICE_RESULT=success), which is not a crash. Returns the updated
-// state and whether to go back to the previous version: trial not ready, and
-// 3 crashes in 5 min or 60 s elapsed.
+// systemd's ExecStopPost reports a requested stop with SERVICE_RESULT=success: that is not a crash.
+// Rollback when the trial is not ready and either 3 crashes happen in 5 min, or 60 s have elapsed.
 func AfterShutdown(e State, now time.Time, clean bool) (State, bool) {
 	if e.Trial == "" || e.Ready || clean {
 		return e, false
@@ -359,13 +321,8 @@ func AfterShutdown(e State, now time.Time, clean bool) (State, bool) {
 	return e, len(e.Crashes) >= MaxCrashes || now.Sub(e.Since) >= ReadyTimeout
 }
 
-// AtStartup: a start of the service, counted BEFORE it serves (Windows:
-// the scheduled task has no ExecStopPost to count crashes; the restarts are
-// what betray them). `v`: the version that starts. Returns the updated state
-// and whether to go back to the previous version: the trial is not ready,
-// and MaxCrashes+1 starts within CrashWindow (MaxCrashes crashes, each
-// followed by a restart), or ReadyTimeout elapsed since the installation (a
-// previous life was not ready in time).
+// Counted before the service serves: on Windows the scheduled task has no ExecStopPost, so the restarts betray the crashes.
+// Rollback when the trial is not ready and MaxCrashes+1 starts fall within CrashWindow, or ReadyTimeout has elapsed since the installation.
 func AtStartup(e State, v string, now time.Time) (State, bool) {
 	if e.Trial == "" || e.Ready || e.Trial != v {
 		return e, false
@@ -380,10 +337,6 @@ func AtStartup(e State, v string, now time.Time) (State, bool) {
 	return e, len(e.Startups) > MaxCrashes || now.Sub(e.Since) >= ReadyTimeout
 }
 
-// -- the operations -------------------------------------------------------
-
-// Pick: the target of this binary, if an update applies; otherwise a
-// reason ("" and nil: up to date).
 func Pick(m *Manifest, machineName string, e State) (*Target, string) {
 	if m.Version == version.Version {
 		return nil, "up to date (" + m.Version + ")"
@@ -407,11 +360,7 @@ func Pick(m *Manifest, machineName string, e State) (*Target, string) {
 	return &c, ""
 }
 
-// Install: downloads, verifies (size, sha256, signature), tries, then
-// replaces atomically. The trial is noted in etat/maj.json. No replacement
-// if a check fails. `attendre` (nil: nothing) is called between the
-// successful trial and the replacement: the wait for the turns in flight
-// (wait.go) — after it, only the two renames remain before the restart.
+// The wait (`attendre`) runs between the successful trial and the replacement: after it, only the two renames remain before the restart.
 func Install(m *Manifest, c *Target, ch state.Paths, try func(binary string) (string, error), wait func()) error {
 	if err := VerifySignature(KeysFromConfig(ch.Config), m.KeyID, m.Version, version.Target(), c.SHA256, c.Signature); err != nil {
 		return err
@@ -446,7 +395,7 @@ func Install(m *Manifest, c *Target, ch state.Paths, try func(binary string) (st
 		}
 	}
 	if err := os.Rename(ch.New, ch.Binary); err != nil {
-		_ = os.Rename(ch.Previous, ch.Binary) // never without a binary
+		_ = os.Rename(ch.Previous, ch.Binary)
 		return err
 	}
 	e.Trial, e.Previous, e.Since, e.Ready, e.Crashes, e.Startups = m.Version, version.Version, time.Now().UTC(), false, nil, nil
@@ -487,8 +436,6 @@ func download(url, dest string, size int64, sha string) error {
 	return os.Chmod(dest, 0o755)
 }
 
-// RollBack: puts `odea.precedent` back in place of `odea`, and refuses the
-// tried version until a later one.
 func RollBack(ch state.Paths) (string, error) {
 	e := Read(ch.Update)
 	if _, err := os.Stat(ch.Previous); err != nil {
@@ -508,8 +455,6 @@ func RollBack(ch state.Paths) (string, error) {
 	return trial, Write(ch.Update, e)
 }
 
-// MarkReady: the version on trial has started (socket open, Odea
-// reached); the trial is over.
 func MarkReady(ch state.Paths) error {
 	e := Read(ch.Update)
 	if !e.OnTrial(version.Version) {

@@ -1,16 +1,11 @@
 package machine
 
-// Formatting contract.System for Odea — moved out of `contract` (the
-// contract and the domain use Go types, pyjson stays at the edge).
-// `connector` and `delivery`, the two callers, already import `machine`.
-
 import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
 )
 
-// SystemView: the declared form of contract.System, in the order of the
-// Python (os, noyau, arch, wsl, version), empty fields omitted.
+// Field order (os, noyau, arch, wsl, version) matches the Python connector's output; empty fields are omitted.
 func SystemView(s contract.System) *pyjson.Object {
 	o := pyjson.New()
 	for _, kv := range [][2]string{{"os", s.OS}, {"kernel", s.Kernel}, {"arch", s.Arch}} {

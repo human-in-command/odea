@@ -8,10 +8,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// installationMCP builds the `mcp` field of a tool's installation declaration:
-// nil for a tool that does not declare MCP modes. Names of the active global
-// servers are read only for an auditable tool, and only names leave the
-// machine: never a URL, header, command, environment value or credential.
+// Only names of the global MCP servers leave the machine, never a URL, header, command,
+// environment value or credential. Read only for an auditable tool; nil for a tool without MCP modes.
 func installationMCP(t contract.Tool) *apiv3.InstallationMCP {
 	d, ok := t.(contract.MCPDeclarer)
 	if !ok {

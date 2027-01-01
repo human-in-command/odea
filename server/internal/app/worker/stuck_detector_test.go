@@ -227,7 +227,6 @@ func TestStuckSessionDetectorBusyTimeoutRepeatedFailuresAndCooldown(t *testing.T
 		Cooldown:         30 * time.Minute,
 	})
 
-	// First evaluation: expects 2 alerts (stk01 busy_timeout, flp04 repeated_failures).
 	n, err := detector.Evaluate(context.Background())
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
@@ -261,7 +260,6 @@ func TestStuckSessionDetectorBusyTimeoutRepeatedFailuresAndCooldown(t *testing.T
 		t.Fatalf("cooldowns empty after first evaluation, want the open session entry")
 	}
 
-	// Second evaluation 10 minutes later (within 30m cooldown): must emit 0 alerts.
 	clk.Advance(10 * time.Minute)
 	n2, err := detector.Evaluate(context.Background())
 	if err != nil {
@@ -383,7 +381,6 @@ func TestStuckSessionDetectorDefaultThreshold30m(t *testing.T) {
 	if n := run(StuckSessionConfig{}, 31*time.Minute); n != 1 {
 		t.Errorf("default threshold at 31m emitted %d, want 1", n)
 	}
-	// Explicit override keeps the previous 15m behavior.
 	if n := run(StuckSessionConfig{Threshold: 15 * time.Minute}, 20*time.Minute); n != 1 {
 		t.Errorf("15m override at 20m emitted %d, want 1", n)
 	}

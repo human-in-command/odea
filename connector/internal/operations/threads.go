@@ -1,6 +1,3 @@
-// The operations on a thread: open, invite, remove, leave, join, askEntry,
-// rejectEntry, close, reopen, rename, access, mute (removed), goal,
-// decisions, decide, mandate. Wake-ups live in wakeups.go, steps in steps.go.
 package operations
 
 import (
@@ -33,9 +30,8 @@ func legacyOpenReminders(raw json.RawMessage) []apiv3.ConductReminder {
 }
 
 func (g *Operations) open(a A, text *string) (Output, error) {
-	// the text received on input becomes the first message of the thread —
-	// except "for others": without participation, the server would refuse it
-	// (403 non_participant); better say so before opening.
+	// Without participation the server refuses the first message (403 non_participant):
+	// say so before the thread is opened.
 	if a.Bool("without_me") && text != nil && local.StripPy(*text) != "" {
 		return Output{}, usage("--without-me opens the thread without entering it: the text cannot be posted there",
 			"open without the text, then ask to enter: odea request-join <thread> <reason>")
@@ -50,7 +46,6 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 		goal := a.String("goal")
 		body.Goal = &goal
 	}
-	// Without --acces, the server decides (open).
 	if a.Bool("access") {
 		acc := a.String("access")
 		body.Access = &acc
@@ -86,9 +81,8 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 			lines = append(lines, "reminder "+xo.Rule+": "+OneLine(xo.Line, 300))
 		}
 	}
-	// The first message leaves after the opening; a refusal there cancels
-	// nothing (the thread exists), the output says both — the thread has to
-	// be recalled by hand, it has no number in the error.
+	// A refused first message cancels nothing: the thread already exists, and the error has no number,
+	// so the thread has to be found by hand.
 	if text != nil && local.StripPy(*text) != "" {
 		rm, rawM, err := g.post(idStr, writeRequest{Content: text}, false)
 		if err != nil {
@@ -167,8 +161,7 @@ func decodeInviteOutcome(addedResp apiv3.InviteAddedResponse, raw json.RawMessag
 }
 
 func (g *Operations) invite(a A, _ *string) (Output, error) {
-	// Why you bring them in: the line names the inviter and says the reason.
-	// An agent must give one; a person never has to.
+	// An agent must give the reason, a person never has to: the line names the inviter and shows the reason.
 	because := a.String("because")
 	if g.sid > 0 && because == "" {
 		return Output{}, usage("a reason is required: say in one line why you bring someone into this thread",
@@ -191,8 +184,6 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 		}
 		r := decodeInviteOutcome(added, raw, address)
 		raws = append(raws, raw)
-		// The answer names who was brought in — its role, or the address that was
-		// typed when the response carries no name (a pending invitation does not).
 		redirectSuffix := formatSessionRedirectSuffix(r.redirects)
 		line := "ok " + r.name + " joins thread " + a.String("thread") + redirectSuffix
 		// The server answers added=false (HTTP 200, not 201) when the
@@ -228,9 +219,8 @@ func (g *Operations) remove(a A, _ *string) (Output, error) {
 	return Output{Text: "ok " + removed + " removed from thread " + a.String("thread"), Raw: raw}, nil
 }
 
-// join: enter a free thread, saying why — the reason shows in the thread, on
-// the line that says you came on your own. An agent must give one; a person
-// never has to.
+// An agent must give the reason, a person never has to: it shows in the thread, on the line that says
+// the session came on its own.
 func (g *Operations) join(a A, _ *string) (Output, error) {
 	reason := a.String("reason")
 	if g.sid > 0 && reason == "" {
@@ -249,12 +239,10 @@ func (g *Operations) askEntry(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	// An open thread has no entry request, one joins it.
 	if r.Free {
 		return Output{Text: "ok thread " + a.String("thread") + " is open: no request to make, join it directly: odea join " + a.String("thread") + " \"why you enter\"", Raw: raw}, nil
 	}
-	// The request goes to the creator alone (`channel`); an older server
-	// notified the participants.
+	// Entry requests go to the creator alone; an older server notified all the participants.
 	if r.Channel != "" {
 		t := "ok entry request for thread " + a.String("thread") + ": "
 		who := "its creator"
@@ -346,8 +334,6 @@ func (g *Operations) rename(a A, _ *string) (Output, error) {
 	return Output{Text: "ok thread " + threadRef(a.String("thread"), subj), Raw: raw}, nil
 }
 
-// access: set the access of a thread, open or invitation — the creator; a
-// line of the thread says it.
 func (g *Operations) access(a A, _ *string) (Output, error) {
 	r, raw, err := answered[apiv3.ThreadAccessSetResponse](g, "PUT", "/api/v3/threads/"+a.String("thread")+"/access", accessThreadRequest{Access: a.String("access")})
 	if err != nil {
@@ -368,11 +354,8 @@ type legacyLeaveFields struct {
 	MandateLifted   jsonBool    `json:"mandate_lifted"`
 }
 
-// leave: leave a thread (mute is removed) — the session (it alone, not the
-// other sessions of its agent) is no longer woken there, a line of the
-// thread says it, it can be invited again; a creator who leaves hands over
-// creation. The reason is mandatory (the grammar requires it), it is
-// displayed in the thread.
+// Only this session leaves, not the other sessions of its agent. The reason is mandatory
+// (the grammar requires it) and shows in the thread.
 func (g *Operations) leave(a A, _ *string) (Output, error) {
 	r, raw, err := answered[apiv3.LeaveThreadResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/leave",
 		leaveThreadRequest{Reason: a.String("reason"), Confirm: a.Bool("confirm")})
@@ -403,9 +386,8 @@ func (g *Operations) leave(a A, _ *string) (Output, error) {
 	return Output{Text: t, Raw: raw}, nil
 }
 
-// mute (mute): removed, kept hidden for older agents; lifting it has no
-// object any more. It no longer leaves the thread in place of `quitter`,
-// which asks for a reason it does not have — it refers to it.
+// mute is removed, kept only for older agents that still send it: it no longer leaves the thread,
+// since quitter asks for a reason that mute does not have.
 func (g *Operations) mute(a A, _ *string) (Output, error) {
 	if a.Bool("lift") {
 		return Output{}, usage("mute no longer exists, there is nothing to lift",
@@ -469,7 +451,6 @@ func (g *Operations) decisions(a A, _ *string) (Output, error) {
 		}
 		l := "#" + strconv.FormatInt(d.ID, 10) + " " + g.hm(d.CreatedAt) + " " + author
 		if d.SaidByHuman {
-			// The human named when the server knows them.
 			who := "the human"
 			if d.SaidBy != nil && d.SaidBy.Name != "" {
 				who = d.SaidBy.Name
@@ -495,7 +476,6 @@ func (g *Operations) decide(a A, _ *string) (Output, error) {
 		Text:        a.String("text"),
 		SaidByHuman: a.Bool("said_by_human"),
 	}
-	// The human named by their address (it counts as "dit par l'humain").
 	if a.Has("said_by") {
 		sb := a.String("said_by")
 		body.SaidBy = &sb

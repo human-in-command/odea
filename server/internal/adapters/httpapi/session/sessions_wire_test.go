@@ -7,9 +7,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestSessionsWireBytes freezes the exact JSON bytes emitted by
-// ConnectorSessionsResponse and Session after moving Session, OptionalNull,
-// WakeMode, RelaunchState, and PresenceState to shared/apiv3.
+// Freezes the exact JSON bytes of ConnectorSessionsResponse and Session, shared via shared/apiv3.
 func TestSessionsWireBytes(t *testing.T) {
 	t.Parallel()
 

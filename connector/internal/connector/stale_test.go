@@ -1,8 +1,6 @@
 package connector
 
-// The files of the old Odea in the machine's declaration (`perimes` of each
-// installation, the EXACT form the `extra=forbid` server route accepts) and
-// in `odea etat`. Throwaway HOME.
+// Declared stale files must match the exact form the server's extra=forbid route accepts.
 
 import (
 	"fmt"
@@ -71,12 +69,10 @@ func TestDeclarationCarriesStale(t *testing.T) {
 		fmt.Sprint(pyjson.List(g.Get("reasons"))) != "[AGORA_AUTHOR]" {
 		t.Errorf("guide : %s", pyjson.Dumps(g, 0))
 	}
-	// ZCode does not read ~/.claude/skills and does not have this
-	// repository: nothing, but the field leaves (an empty list).
+	// ZCode reads no stale skills here: the field is still sent, as an empty list.
 	if z := inputOf(t, c, zcode.Tool).Get("stale"); z == nil || len(pyjson.List(z)) != 0 {
 		t.Errorf("zcode : %s", pyjson.Dumps(z, 0))
 	}
-	// `odea etat`: the service's view, one file per line.
 	lines := StaleLines(StaleFromResponse(c.StaleView()))
 	text := strings.Join(lines, "\n")
 	if len(lines) != 3 || !strings.HasPrefix(lines[0], "Stale on this machine (2)") ||

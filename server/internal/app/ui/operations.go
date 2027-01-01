@@ -52,7 +52,6 @@ func (s *Service) ListThreadPermissionsSnapshot(ctx context.Context, actor domai
 	return rows, inThread, nil
 }
 
-// StartReconnect validates machine ownership (when provided) and opens a reconnect stream.
 func (s *Service) StartReconnect(ctx context.Context, actor domain.Actor, machineID *int64, cardID int64, tool string) (StartReconnectResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {

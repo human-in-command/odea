@@ -1,12 +1,5 @@
 package main
 
-// `odea connector`: the machine's service (formerly `odea-connector`),
-// and `odea state --detect`: what it detects, read only, without Odea.
-//
-// What a command prints, and what the socket answers to another command
-// (`odea update`, the deployment), is in English. The service's own log
-// lines (`log`) are the daemon's journal: out of this scope, they stay.
-
 import (
 	"bytes"
 	"encoding/json"
@@ -28,7 +21,6 @@ import (
 	"odea/connector/internal/version"
 )
 
-// lockPaths returns the single-instance lock path.
 func lockPaths(ch state.Paths) []string {
 	if ch.State != "" {
 		if err := os.MkdirAll(ch.State, 0o700); err == nil {
@@ -38,7 +30,6 @@ func lockPaths(ch state.Paths) []string {
 	return nil
 }
 
-// confPath: `--config`, otherwise ODEA_MACHINE_CONFIG, otherwise ~/.odea/config.json.
 func confPath(explicit string) string {
 	if explicit != "" {
 		return explicit
@@ -52,8 +43,7 @@ func confPath(explicit string) string {
 	return ""
 }
 
-// tokenPath: `token_file` of the configuration, otherwise
-// ODEA_TOKEN_FILE, otherwise ~/.odea/token (with fallback to legacy ~/.odea/jeton).
+// Falls back to the legacy ~/.odea/jeton, the token file of older versions.
 func tokenPath(conf *config.MachineConfig) string {
 	if conf.TokenFile != "" {
 		return conf.TokenFile
@@ -67,8 +57,6 @@ func tokenPath(conf *config.MachineConfig) string {
 	return ""
 }
 
-// serviceAddress: the socket of the Go service, ODEA_SOCKET otherwise
-// ~/.odea/run/odea.sock.
 func serviceAddress() string {
 	if v := config.Read().Socket; v != "" {
 		return v
@@ -124,8 +112,6 @@ func writeDetectJSON(output io.Writer, v any) {
 	}
 }
 
-// runStateDetect: `odea state --detect [--measure-local]`, read only,
-// without Odea: the JSON of `odea connector --detect`.
 func runStateDetect(m contract.Machine, o connectorOptions, output io.Writer) int {
 	conf, err := connector.ReadConf(confPath(o.config))
 	if err != nil {
@@ -161,10 +147,6 @@ func runStateDetect(m contract.Machine, o connectorOptions, output io.Writer) in
 	return 0
 }
 
-// runConnector: the service (the `main()` of odea-connector). Split by
-// responsibility (it was a single function of 169 lines): primeConnector
-// (configuration, token, lock, detection), runOnce (`--once`)
-// and startConnectorService (the socket and the background loops).
 func runConnector(m contract.Machine, argv []string, output io.Writer) int {
 	o := readOptions(argv)
 	if o.unknownOne != "" {
@@ -187,7 +169,6 @@ func runConnector(m contract.Machine, argv []string, output io.Writer) int {
 	return startConnectorService(c, conf, locks, ch, errConf, log)
 }
 
-// primeConnector prepares config, token, lock and initial detection.
 func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connector, conf *config.MachineConfig, locks []contract.Lock, ch state.Paths, log func(string), code int, ok bool, errConf error) {
 	log = func(msg string) {
 		_, _ = fmt.Fprintln(os.Stderr, time.Now().Format("2006-01-02T15:04:05")+" odea-connector: "+msg)
@@ -280,7 +261,6 @@ func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connec
 	return c, conf, locks, ch, log, grammar.OK, true, errConf
 }
 
-// runOnce: `odea connector --once`.
 func runOnce(c *connector.Connector, log func(string)) int {
 	err := func() error {
 		c.MaybeRefreshCatalog()

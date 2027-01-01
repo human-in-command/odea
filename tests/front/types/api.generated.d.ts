@@ -1671,7 +1671,7 @@ export interface Apiv3ExternalMark {
 }
 
 /** Go: odea/shared/apiv3.ForYouHistoryKind */
-export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert' | 'subscription_request';
+export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert' | 'secret_approval' | 'session_end' | 'subscription_request';
 
 /** Go: odea/shared/apiv3.ForYouHistoryOutcome */
 export type Apiv3ForYouHistoryOutcome = 'answered' | 'answered_elsewhere' | 'approved' | 'denied' | 'expired' | 'failed' | 'kept' | 'restored' | 'seen' | 'superseded' | 'withdrawn';
@@ -7084,6 +7084,9 @@ export interface DomainLaunchFailedEvent {
   state?: DomainLaunchFailureState;
   target_thread_id?: number;
   tool?: string;
+  tested_max?: string;
+  tested_min?: string;
+  tool_version?: string;
 }
 
 /** Go: odea/server/internal/domain.LaunchFailureState */
@@ -9183,12 +9186,6 @@ export interface ToolaccountsConnectorChoicesResponseJSON {
   tool_accounts: Record<string, string> | null;
   repositories: Record<string, string> | null;
   trusted_roots: Record<string, string> | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/toolaccounts.connectorQuotasResponseJSON */
-export interface ToolaccountsConnectorQuotasResponseJSON {
-  quotas: Apiv3QuotaWindow[] | null;
-  items: Apiv3QuotaWindow[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelAccountJSON */
@@ -12731,7 +12728,6 @@ export interface Routes {
   'PUT /api/v3/connector/installations': Apiv3ConnectorInstallationsResponse;
   'PUT /api/v3/connector/machine-load': Apiv3MachineLoadBatchResponse;
   'PUT /api/v3/connector/permissions': Apiv3PutPermissionResponse;
-  'PUT /api/v3/connector/quotas': ToolaccountsConnectorQuotasResponseJSON;
   'PUT /api/v3/connector/sessions/metrics': Apiv3SessionsMetricsResponse;
   'PUT /api/v3/connector/sessions/{session_id}/welcome': Apiv3ServedWelcomeResponse;
   'PUT /api/v3/connector/tool-accounts': Apiv3PutToolAccountsResponse;

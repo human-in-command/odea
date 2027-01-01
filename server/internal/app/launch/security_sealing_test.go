@@ -46,7 +46,6 @@ func TestTerminateLaunchAction_PreDeclarationAuthZ(t *testing.T) {
 		ownerMachID:   10,
 		ownerUserID:   1,
 		actions: map[int64]domain.Action{
-			// Launch initiated by coordinator session 50, session not yet declared (empty Result).
 			701: {
 				ID:                 701,
 				Type:               domain.ActionTypeSessionSpawn,
@@ -54,7 +53,6 @@ func TestTerminateLaunchAction_PreDeclarationAuthZ(t *testing.T) {
 				RequesterSessionID: &coordSessionID,
 				Parameters:         []byte(`{"machine_id":10,"tool":"claude-code"}`),
 			},
-			// Launch initiated by human operator (RequesterSessionID == nil), session not yet declared.
 			702: {
 				ID:         702,
 				Type:       domain.ActionTypeSessionSpawn,
@@ -73,35 +71,30 @@ func TestTerminateLaunchAction_PreDeclarationAuthZ(t *testing.T) {
 	coordSuccessor := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 1, SessionID: 51}
 	ownerOperator := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
-	// Standard agent of the same owner MUST NOT kill an undeclared coordinator launch.
 	if _, _, err := svc.TerminateLaunchAction(ctx, standardWorker, 701, "unauthorized cancel"); err == nil {
 		t.Fatalf("expected 403 not_launcher when standard worker terminates coordinator launch 701")
 	} else {
 		assertRefusal(t, err, 403, domain.CodeNotLauncher)
 	}
 
-	// Standard agent of the same owner MUST NOT kill an undeclared human-initiated launch.
 	if _, _, err := svc.TerminateLaunchAction(ctx, standardWorker, 702, "unauthorized cancel"); err == nil {
 		t.Fatalf("expected 403 not_launcher when standard worker terminates human launch 702")
 	} else {
 		assertRefusal(t, err, 403, domain.CodeNotLauncher)
 	}
 
-	// Initiating coordinator session CAN cancel its own undeclared launch.
 	if act, sid, err := svc.TerminateLaunchAction(ctx, coordinator, 701, "cancel by launcher"); err != nil {
 		t.Fatalf("coordinator terminate launch 701 failed: %v", err)
 	} else if sid != nil || act.Type != domain.ActionTypeSessionTerminate {
 		t.Fatalf("unexpected terminate action: sid=%v type=%q", sid, act.Type)
 	}
 
-	// Handoff successor of the initiating session CAN cancel the undeclared launch.
 	if act, sid, err := svc.TerminateLaunchAction(ctx, coordSuccessor, 701, "cancel by successor"); err != nil {
 		t.Fatalf("successor terminate launch 701 failed: %v", err)
 	} else if sid != nil || act.Type != domain.ActionTypeSessionTerminate {
 		t.Fatalf("unexpected terminate action: sid=%v type=%q", sid, act.Type)
 	}
 
-	// Owning human operator CAN cancel any undeclared launch in their workspace.
 	if act, sid, err := svc.TerminateLaunchAction(ctx, ownerOperator, 702, "cancel by human"); err != nil {
 		t.Fatalf("operator terminate launch 702 failed: %v", err)
 	} else if sid != nil || act.Type != domain.ActionTypeSessionTerminate {
@@ -193,21 +186,18 @@ func TestTerminateSessionAndAction_TargetHandoffLineage(t *testing.T) {
 	_ = deadASID
 	_ = deadBSID
 
-	// 1. Launcher 50 CAN terminate successor 202 directly after handoffs 200 -> 201 -> 202.
 	if act, err := svc.TerminateSession(ctx, launcher, workerCSID, "work complete"); err != nil {
 		t.Fatalf("launcher terminate successor 202 failed: %v", err)
 	} else if act.TargetSessionID == nil || *act.TargetSessionID != workerCSID {
 		t.Fatalf("terminate target = %v, want %d", act.TargetSessionID, workerCSID)
 	}
 
-	// 2. Launcher's own successor 51 CAN also terminate 202 via action 801.
 	if act, sid, err := svc.TerminateLaunchAction(ctx, launcherSucc, 801, "batch done"); err != nil {
 		t.Fatalf("launcher successor terminate action 801 failed: %v", err)
 	} else if sid == nil || *sid != workerCSID || act.TargetSessionID == nil || *act.TargetSessionID != workerCSID {
 		t.Fatalf("terminate action 801 resolved sid=%v target=%v, want %d", sid, act.TargetSessionID, workerCSID)
 	}
 
-	// 3. Outsider 999 is still refused 403 not_launcher both directly and via action 801.
 	if _, err := svc.TerminateSession(ctx, outsider, workerCSID, "nope"); err == nil {
 		t.Fatal("expected 403 not_launcher for outsider terminating successor 202")
 	} else {
@@ -219,14 +209,12 @@ func TestTerminateSessionAndAction_TargetHandoffLineage(t *testing.T) {
 		assertRefusal(t, err, 403, domain.CodeNotLauncher)
 	}
 
-	// 4. Successor 202 cannot terminate its launcher 50.
 	if _, err := svc.TerminateSession(ctx, workerC, launcherSID, "mutiny"); err == nil {
 		t.Fatal("expected 403 not_launcher for successor terminating launcher")
 	} else {
 		assertRefusal(t, err, 403, domain.CodeNotLauncher)
 	}
 
-	// 5. When every session in the action's lineage has ended (300 -> 301), terminate --action returns 409 session_ended.
 	if _, _, err := svc.TerminateLaunchAction(ctx, launcher, 804, "too late"); err == nil {
 		t.Fatal("expected 409 session_ended when all sessions in lineage have ended")
 	} else {

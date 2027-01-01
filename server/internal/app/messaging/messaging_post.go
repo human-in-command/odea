@@ -1,7 +1,5 @@
 package messaging
 
-// Posting messages: entry point, reply resolution and recipient resolution.
-
 import (
 	"context"
 	"errors"
@@ -89,8 +87,6 @@ func validatePostMessageFiles(files []int64) error {
 	return nil
 }
 
-// validatePostMessageContent validates message content, allowing an empty
-// body only when files are attached.
 func validatePostMessageContent(in PostMessageInput) (string, error) {
 	if len(in.Files) > 0 {
 		trimmed := strings.TrimSpace(in.Content)
@@ -110,7 +106,6 @@ func validatePostMessageContent(in PostMessageInput) (string, error) {
 	return validated, nil
 }
 
-// postMessageInTx runs the whole post flow in one transaction.
 func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in PostMessageInput, content, summary string, now time.Time) (domain.Thread, domain.Message, []int64, []int64, *int64, shared.PostConductCapture, *domain.RequestStatus, error) {
 	var (
 		thread         domain.Thread
@@ -177,8 +172,6 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 	return thread, created, notifyMach, notifyUsers, threadOwnerID, conductCapture, autoClosed, nil
 }
 
-// participantReadsFrom is where the author reads the thread from; zero for an
-// author who is not a participant.
 func participantReadsFrom(part *domain.ThreadParticipant) int64 {
 	if part == nil {
 		return 0
@@ -186,9 +179,6 @@ func participantReadsFrom(part *domain.ThreadParticipant) int64 {
 	return part.ReadsFrom
 }
 
-// keptPostConduct evaluates the conduct of a session's post and keeps its
-// capture; only sessions are evaluated, and a failed evaluation leaves kept as
-// it was.
 func (s *Service) keptPostConduct(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind string, isReq bool, in PostMessageInput, humanRecipientIDs []int64, firstHumanHandle, content, summary string, now time.Time, kept *shared.PostConductCapture) ([]domain.ConductReminder, error) {
 	if actor.Kind != domain.ActorSession {
 		return nil, nil
@@ -201,9 +191,7 @@ func (s *Service) keptPostConduct(txCtx context.Context, actor domain.Actor, th 
 	return reminders, nil
 }
 
-// addPostAuthorParticipant makes the posting author a participant of the thread
-// (human interface posts), before the message audience is computed. An existing
-// participation is kept as is.
+// Must run before the message audience is computed. An existing participation is kept as is.
 func (s *Service) addPostAuthorParticipant(txCtx context.Context, thread domain.Thread, author resolvedActorIdentity, add bool, now time.Time) error {
 	if !add {
 		return nil
@@ -315,7 +303,6 @@ func (s *Service) resolvePostReplyTo(txCtx context.Context, th domain.Thread, au
 	return nil, false, nil
 }
 
-// postReplyToNotFound builds the unknown-reply-to refusal.
 func postReplyToNotFound(replyToID, threadID int64) error {
 	return domain.NotFound(
 		apiv3.CodeUnknownReplyTo,
@@ -356,7 +343,6 @@ func (s *Service) resolvePostRecipients(txCtx context.Context, actor domain.Acto
 	return domain.MessageKindRequest, recipients, nil, err
 }
 
-// lazyPostParts lazily loads thread participants at most once per post.
 type lazyPostParts struct {
 	service  *Service
 	threadID int64
@@ -427,14 +413,11 @@ func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain
 	return recipients, collectSessionRedirects(recipients), nil
 }
 
-// humanMatchResult is the outcome of matching a human target to a participant.
 type humanMatchResult struct {
 	target resolvedTarget
 	isPart bool
 }
 
-// matchHumanPostParticipant matches a sessionless human target to a human
-// participant by name, adding the thread owner when appropriate.
 func (s *Service) matchHumanPostParticipant(txCtx context.Context, th domain.Thread, t resolvedTarget, loader *lazyPostParts, now time.Time) (humanMatchResult, error) {
 	parts, err := loader.load(txCtx)
 	if err != nil {
@@ -462,8 +445,6 @@ func (s *Service) matchHumanPostParticipant(txCtx context.Context, th domain.Thr
 	return humanMatchResult{target: t}, nil
 }
 
-// otherSessionHint builds the not-a-participant hint from the target agent's
-// other sessions present in the thread.
 func otherSessionHint(parts []domain.ThreadParticipant, actor domain.Actor, t resolvedTarget) string {
 	var others []string
 	for _, p := range parts {
@@ -485,7 +466,6 @@ func otherSessionHint(parts []domain.ThreadParticipant, actor domain.Actor, t re
 	return "Invite the recipient to the thread before sending them a request."
 }
 
-// resolveQuestionPostRecipient resolves the sole human participant for a question.
 func (s *Service) resolveQuestionPostRecipient(txCtx context.Context, th domain.Thread, in PostMessageInput, now time.Time, loader *lazyPostParts) ([]resolvedTarget, error) {
 	parts, err := loader.load(txCtx)
 	if err != nil {

@@ -1,7 +1,5 @@
 package messaging
 
-// Messaging service: construction, inputs, publishing and audience helpers.
-
 import (
 	"context"
 	"fmt"
@@ -79,8 +77,6 @@ type Stores struct {
 	ThreadZDR             ports.ThreadZDRRepository
 }
 
-// Service implements use cases for threads, participants, messages,
-// requests, reactions, wakeups, and real-time event fan-out.
 type Service struct {
 	tx              ports.TxManager
 	stores          Stores
@@ -97,13 +93,10 @@ type Service struct {
 	secretKeys      domain.SecretKeyRing
 }
 
-// SetSecretKeys attaches the AEAD key ring used to decrypt attachment names.
 func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {
 	s.secretKeys = ring
 }
 
-// SetHibernatedHandoffWaker attaches an optional waker notified after a real
-// message commits in an open, non-archived thread.
 func (s *Service) SetHibernatedHandoffWaker(w HibernatedHandoffWaker) {
 	s.hibernatedWaker = w
 }
@@ -116,20 +109,14 @@ func (s *Service) SetLogger(logger *slog.Logger) {
 	s.logger = logger
 }
 
-// SetContentService wires an optional contentapp.Service so CreateThread can attach
-// existing documents (--doc) atomically inside the thread-creation transaction.
 func (s *Service) SetContentService(c *contentapp.Service) {
 	s.content = c
 }
 
-// SetConductConfig overrides the write-time conduct thresholds used on
-// message creation (for example, setting JournalRefuseAt > 0 to enforce 422).
 func (s *Service) SetConductConfig(cfg domain.ConductConfig) {
 	s.conduct = cfg
 }
 
-// SetConductRepository attaches the optional persistence adapter used to
-// record conduct reminders, follow-ups, and guardrail refusals.
 func (s *Service) SetConductRepository(repo ports.ConductRepository) {
 	s.conductRepo = repo
 }
@@ -190,8 +177,6 @@ type InviteParticipantInput struct {
 	Reason   string
 }
 
-// InviteParticipantResult holds the invited participant and whether it was newly added,
-// or the pending invite when owner approval is required.
 type InviteParticipantResult struct {
 	Participant   domain.ThreadParticipant
 	Added         bool
@@ -211,7 +196,6 @@ type InviteParticipantResult struct {
 
 const offlineInvitationTTL = 168 * time.Hour
 
-// DecidePendingInviteInput holds parameters for a human owner deciding a pending team invite.
 type DecidePendingInviteInput struct {
 	InviteID  int64
 	Action    string
@@ -249,9 +233,8 @@ type PostMessageInput struct {
 	Replaces          []int64
 	Additional        bool
 	Confirm           bool
-	// ForAgent and ForSession are the already-resolved recipient ids of the
-	// 'for' address of a human interface post: the interface handler resolves
-	// the address with its own rules and passes the ids here.
+	// ForAgent and ForSession are the 'for' address of a human interface post, already resolved
+	// by the interface handler with its own rules.
 	ForAgent   *int64
 	ForSession *int64
 	// ViewingDoc is the document the human was viewing when posting (write-only).
@@ -342,8 +325,6 @@ type ReopenThreadInput struct {
 	Reason   string
 }
 
-// PublishThreadWakeup fans out a best-effort wakeup event for a thread to its
-// thread channel, all participating machines, owning/participating users, and team.
 func (s *Service) PublishThreadWakeup(
 	ctx context.Context,
 	threadID int64,
@@ -385,8 +366,6 @@ func (s *Service) ResolvePublicAgentNames(
 	return s.stores.PublicAgentNames.ResolvePublicAgentNames(ctx, agentIDs, sessionByAgent)
 }
 
-// ResolveThreadAgentIDsByRefs delegates thread-scoped legacy handle and bare
-// agent name resolution to the repository port.
 func (s *Service) ResolveThreadAgentIDsByRefs(
 	ctx context.Context,
 	threadID int64,

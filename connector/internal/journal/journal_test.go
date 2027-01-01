@@ -11,7 +11,6 @@ import (
 func TestRotate(t *testing.T) {
 	d := t.TempDir()
 	j := filepath.Join(d, "odea.log")
-	// Small: nothing moves.
 	os.WriteFile(j, []byte("court\n"), 0o600)
 	if err := Rotate(j); err != nil {
 		t.Fatal(err)
@@ -19,7 +18,6 @@ func TestRotate(t *testing.T) {
 	if _, err := os.Stat(j + ".1"); err == nil {
 		t.Fatal("tourné alors qu'il est petit")
 	}
-	// Six rotations: never more than Files files, the most recent in .1.
 	for n := 0; n < 6; n++ {
 		os.WriteFile(j, []byte(fmt.Sprintf("%d\n%s", n, strings.Repeat("x", MaxSize))), 0o600)
 		f, err := Open(j)
@@ -45,8 +43,6 @@ func TestRotate(t *testing.T) {
 	}
 }
 
-// A line added by a process other than the service (the hook shim),
-// timestamped, overwriting nothing.
 func TestAppend(t *testing.T) {
 	j := filepath.Join(t.TempDir(), "journal", "odea.log")
 	if err := Append(j, "odea cale claude demarrer", "hook ignoré : essai"); err != nil {
@@ -64,7 +60,6 @@ func TestAppend(t *testing.T) {
 		!strings.HasSuffix(l[1], "hook ignoré : deux") || len(l[0]) < 20 || l[0][4] != '-' {
 		t.Fatalf("lignes : %q", l)
 	}
-	// One line at a time: no line break that would make two entries.
 	if err := Append(j, "x", "a\nb"); err != nil {
 		t.Fatal(err)
 	}

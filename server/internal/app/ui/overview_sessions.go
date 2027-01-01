@@ -41,12 +41,10 @@ func (s *Service) ListOverviewSessionThreadCounts(ctx context.Context, userID in
 	return s.stores.OverviewSessions.ListOverviewSessionThreadCounts(ctx, userID, sessionIDs, windowStart, recentCutoff, allTime)
 }
 
-// ListOverviewHumans returns human agents owned by userID with their threads of the window.
 func (s *Service) ListOverviewHumans(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]uiports.UIOverviewHumanRow, error) {
 	return s.stores.OverviewActors.ListOverviewHumans(ctx, userID, windowStart, recentCutoff)
 }
 
-// ListOverviewActiveGuests returns active guests with their message volumes of the window.
 func (s *Service) ListOverviewActiveGuests(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]uiports.UIOverviewGuestRow, error) {
 	return s.stores.OverviewActors.ListOverviewActiveGuests(ctx, userID, windowStart, recentCutoff)
 }

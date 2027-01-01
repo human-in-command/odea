@@ -144,7 +144,6 @@ type uiEntrustSecretBody struct {
 	Value               httpx.SealedText `json:"value" api:"required"`
 	Note                string           `json:"note" api:"null"`
 	Label               string           `json:"label" api:"hidden"`
-	ForHuman            bool             `json:"for_human" api:"hidden"`
 	RecipientSessionIDs []int64          `json:"recipient_session_ids" api:"hidden"`
 	TTLMinutes          int              `json:"ttl_minutes" api:"hidden"`
 }

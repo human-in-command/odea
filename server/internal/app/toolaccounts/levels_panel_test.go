@@ -18,8 +18,6 @@ func levelsPanelWindow(account int64, scope, name string, used float64, at time.
 	}
 }
 
-// levelsPanelBoard is a board with Anthropic, Google and a Z.ai subscription,
-// each with a measured week.
 func levelsPanelBoard(now time.Time, usedWeek map[string]float64) *arbitrationBoard {
 	b := &arbitrationBoard{
 		now:          now,
@@ -135,13 +133,9 @@ func TestLevelsPanelAccountsOrder(t *testing.T) {
 	}
 }
 
-// The panel exposes each subscription's effective billing tier, as the ordered
-// automatic choice sees it: a local endpoint, an operator override, or the paid default.
 func TestLevelsPanelAccountBillingTier(t *testing.T) {
 	now := time.Date(2026, 1, 8, 12, 0, 0, 0, time.UTC)
 	b := levelsPanelBoard(now, map[string]float64{"anthropic": 10, "google": 10, "zai": 10})
-	// anthropic: no tier recorded, defaults to paid. google: a local endpoint. zai: paid
-	// overridden to free by the operator.
 	b.toolAccounts[1].Type = domain.AccountTypeLocal
 	b.toolAccounts[1].BillingTier = domain.BillingTierLocal
 	b.toolAccounts[2].BillingTier = domain.BillingTierPaid
@@ -470,7 +464,6 @@ func TestLevelsPanelLocalGridBasicFirstAndLocalUnavailable(t *testing.T) {
 		t.Fatalf("basic = %+v (reason=%q), want local-llm/qwen4-35b-a3b", basic.Chosen, basic.Reason)
 	}
 
-	// panelModels exposes the expanded local grid model with DefaultRank=BasicRank and Current=true.
 	foundLocalModel := false
 	for _, m := range b.panelModels(insts) {
 		if m.Provider == "local-llm" && m.Model == "qwen4-35b-a3b" {
@@ -484,7 +477,6 @@ func TestLevelsPanelLocalGridBasicFirstAndLocalUnavailable(t *testing.T) {
 		t.Fatalf("local-llm qwen4-35b-a3b missing from panelModels")
 	}
 
-	// When LocalUnavailable is set, local-llm is excluded and OpenCode Zen free takes over.
 	b.arb.LocalUnavailable["local-llm"] = "local_full"
 	basicFull := b.panelLevel(domain.BasicRank)
 	if basicFull.Reason != "best_quota" || basicFull.Chosen == nil || basicFull.Chosen.Provider != "opencode" || basicFull.Chosen.Model != "opencode/muse-ember-1.1-free" {
@@ -595,12 +587,9 @@ func TestLevelsPanelModelsOffGridDeclaredModel(t *testing.T) {
 	}
 }
 
-// The local subscription whose provider is exactly "local": the declared
-// model carries the endpoint's id as prefix (ep0/qwen4-35b-a3b), not
-// "local/…". It is offered under that prefix, chosen first at basic while the
-// local endpoint has a free place (at standard the free subscription is taken, the
-// local model serving basic only), and not chosen when it is full — even though
-// another account of the same tool declares a model with the same bare name.
+// With provider exactly "local", the declared model carries the endpoint's id as prefix
+// (ep0/qwen4-35b-a3b), not "local/…". It is picked first at basic while a place is free, never
+// when full, even though another account of the tool declares the same bare name.
 func TestLevelsPanelLocalProviderEndpointPrefix(t *testing.T) {
 	now := time.Date(2026, 1, 8, 12, 0, 0, 0, time.UTC)
 	b := levelsPanelBoard(now, map[string]float64{"anthropic": 10, "google": 10, "zai": 10})
@@ -628,7 +617,6 @@ func TestLevelsPanelLocalProviderEndpointPrefix(t *testing.T) {
 	b.catalog = domain.ExpandLocalGridModels(domain.ModelsFor(insts), b.toolAccounts)
 	b.models = shared.ResolveArbitrableModelsForAccounts(insts, b.toolAccounts, nil, nil)
 
-	// offered under the endpoint's prefix, never as the remote same-bare-name model
 	foundLocal := false
 	for _, m := range b.models {
 		if m.Account != "local" {
@@ -652,7 +640,6 @@ func TestLevelsPanelLocalProviderEndpointPrefix(t *testing.T) {
 		t.Fatalf("standard = %+v (reason=%q), want the free opencode/muse-ember-1.1-free, not the local model", lv.Chosen, lv.Reason)
 	}
 
-	// not chosen when the local endpoint is full
 	b.arb.LocalUnavailable["local"] = "local_full"
 	for _, rank := range []int{domain.BasicRank, domain.StandardRank} {
 		lv := b.panelLevel(rank)

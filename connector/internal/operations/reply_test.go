@@ -9,10 +9,6 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// `odea bloc remarque --repond <n>` sends `repond`; the output says the
-// answer on the passage, or that the target had none, and the server's
-// reminder; reading says "sur le même passage que #n".
-
 func TestBlockRemarkReplies(t *testing.T) {
 	g, seenSet := fakeOperations(v3fake.Unserved(pyjson.O("remark", pyjson.O("id", int64(9)), "block_id", int64(412),
 		"woken", nil, "replies_to", int64(7), "anchor_resumed", true, "reminder", nil), "reminder"), nil)

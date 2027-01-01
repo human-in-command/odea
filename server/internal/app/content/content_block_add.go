@@ -8,11 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Helpers for adding a review deck block: per-type payload normalization,
-// deck editability, round advancement and insertion position.
-
-// blockPayloadFromInput normalizes the per-type payload of a new block: text or
-// section content, optional attachment and caption.
 func blockPayloadFromInput(blockType string, in AddBlockInput) (*string, *string, *int64, *domain.Refusal) {
 	var (
 		contentPtr *string
@@ -103,8 +98,6 @@ func (s *Service) ensureAddBlockAttachment(ctx context.Context, threadID int64, 
 	return nil
 }
 
-// addBlockTargetPosition resolves the insertion position of a new block from
-// its optional after/panel anchor.
 func (s *Service) addBlockTargetPosition(ctx context.Context, threadID, deckID int64, after *int64, blocks []domain.Block) (int, error) {
 	targetPos := 0
 	if after == nil {

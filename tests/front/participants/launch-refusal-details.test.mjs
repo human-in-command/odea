@@ -57,13 +57,11 @@ for (const [language, noCredit, reset, approve] of /** @type {const} */ ([
   });
 }
 
-test('a refusal on a new major version asks its own confirmation, and keeps the ones already given', async () => {
-  const { confirmableRefusal, confirmationsOf } = await import('../../../web/js/participants/participant-picker-pure.ts');
+test('a refusal on a new major version asks its own confirmation', async () => {
+  const { confirmableRefusal } = await import('../../../web/js/participants/participant-picker-pure.ts');
   const ask = confirmableRefusal({ status: 409, body: { error: 'untested_major_version', why: 'w', details: {
     tool: 'opencode', tool_version: '2.7.0', machine: 'host', tested_min: '1.0.0', tested_max: '1.99.99' } } });
-  assert.equal(ask.flag, 'confirm_untested_version');
+  assert.equal(ask.kind, 'untested');
   assert.match(ask.why, /2\.7\.0/);
   assert.equal(confirmableRefusal({ status: 409, body: { error: 'other' } }), null);
-  assert.deepEqual(confirmationsOf(['confirm_untested_version', 'confirm_exhausted']),
-    { confirm_untested_version: true, confirm_exhausted: true });
 });

@@ -5,19 +5,16 @@ import "encoding/json"
 // RequesterKind identifies who requested an action or handoff.
 type RequesterKind string
 
-// Requester kinds.
 const (
 	RequesterKindAgent    RequesterKind = "agent"
 	RequesterKindHuman    RequesterKind = "human"
 	RequesterKindOperator RequesterKind = "operator"
 )
 
-// AllRequesterKinds returns every requester kind.
 func AllRequesterKinds() []RequesterKind {
 	return []RequesterKind{RequesterKindAgent, RequesterKindHuman, RequesterKindOperator}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k RequesterKind) Valid() bool {
 	switch k {
 	case RequesterKindAgent, RequesterKindHuman, RequesterKindOperator:
@@ -30,7 +27,6 @@ func (k RequesterKind) Valid() bool {
 // ActionState is the lifecycle state of a connector action (actions.state).
 type ActionState string
 
-// Action states.
 const (
 	ActionStateRequested  ActionState = "requested"
 	ActionStateRejected   ActionState = "rejected"
@@ -40,7 +36,6 @@ const (
 	ActionStateCancelled  ActionState = "cancelled"
 )
 
-// AllActionStates returns every action state.
 func AllActionStates() []ActionState {
 	return []ActionState{
 		ActionStateRequested,
@@ -52,7 +47,6 @@ func AllActionStates() []ActionState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s ActionState) Valid() bool {
 	switch s {
 	case ActionStateRequested, ActionStateRejected, ActionStateInProgress,
@@ -66,18 +60,15 @@ func (s ActionState) Valid() bool {
 // DeckAccessMode is the attachment access mode of a deck on a thread.
 type DeckAccessMode string
 
-// Deck attachment access modes.
 const (
 	DeckAccessModeEdit DeckAccessMode = "edit"
 	DeckAccessModeRead DeckAccessMode = "read"
 )
 
-// AllDeckAccessModes returns every deck attachment access mode.
 func AllDeckAccessModes() []DeckAccessMode {
 	return []DeckAccessMode{DeckAccessModeEdit, DeckAccessModeRead}
 }
 
-// Valid reports whether m is one of the closed list.
 func (m DeckAccessMode) Valid() bool {
 	switch m {
 	case DeckAccessModeEdit, DeckAccessModeRead:
@@ -152,7 +143,6 @@ type ConnectorActionResultResponse struct {
 // ReconnectStep is the step of an interactive tool reconnection flow.
 type ReconnectStep string
 
-// Reconnect flow steps.
 const (
 	ReconnectStepRequest      ReconnectStep = "request"
 	ReconnectStepLink         ReconnectStep = "link"
@@ -164,7 +154,6 @@ const (
 	ReconnectStepCancelled    ReconnectStep = "cancelled"
 )
 
-// AllReconnectSteps returns every reconnect flow step.
 func AllReconnectSteps() []ReconnectStep {
 	return []ReconnectStep{
 		ReconnectStepRequest,
@@ -178,7 +167,6 @@ func AllReconnectSteps() []ReconnectStep {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s ReconnectStep) Valid() bool {
 	switch s {
 	case ReconnectStepRequest, ReconnectStepLink, ReconnectStepCode,
@@ -228,7 +216,6 @@ type RotationResponse struct {
 // PermissionRequestState is the lifecycle state of a permission wait request.
 type PermissionRequestState string
 
-// Permission request states.
 const (
 	PermissionRequestStateOpen              PermissionRequestState = "open"
 	PermissionRequestStateAllowed           PermissionRequestState = "allowed"
@@ -239,7 +226,6 @@ const (
 	PermissionRequestStateCancelled         PermissionRequestState = "cancelled"
 )
 
-// AllPermissionRequestStates returns every permission request state.
 func AllPermissionRequestStates() []PermissionRequestState {
 	return []PermissionRequestState{
 		PermissionRequestStateOpen,
@@ -252,7 +238,6 @@ func AllPermissionRequestStates() []PermissionRequestState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s PermissionRequestState) Valid() bool {
 	switch s {
 	case PermissionRequestStateOpen, PermissionRequestStateAllowed, PermissionRequestStateDenied,
@@ -267,18 +252,15 @@ func (s PermissionRequestState) Valid() bool {
 // PermissionDecision is the owner decision recorded on a permission request.
 type PermissionDecision string
 
-// Permission decisions.
 const (
 	PermissionDecisionAllow PermissionDecision = "allow"
 	PermissionDecisionDeny  PermissionDecision = "deny"
 )
 
-// AllPermissionDecisions returns every permission decision.
 func AllPermissionDecisions() []PermissionDecision {
 	return []PermissionDecision{PermissionDecisionAllow, PermissionDecisionDeny}
 }
 
-// Valid reports whether d is one of the closed list.
 func (d PermissionDecision) Valid() bool {
 	switch d {
 	case PermissionDecisionAllow, PermissionDecisionDeny:

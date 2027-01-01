@@ -401,14 +401,18 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 	t.Run("UIModelSelectionJSONContract", func(t *testing.T) {
 		u30, u50 := 30.0, 50.0
 		resetsAt := clk.Current.Add(3 * time.Hour).UTC().Format(time.RFC3339)
-		resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
-			"quotas": []map[string]any{
-				{"provider": "anthropic", "account_key": "anthropic:hygiene-test", "scope": "", "window": "5h", "utilization": u30, "resets_at": resetsAt},
-				{"provider": "google", "account_key": "google:hygiene-test", "scope": "gemini", "window": "5h", "utilization": u50, "resets_at": resetsAt},
+		resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
+			"tool_accounts": []map[string]any{
+				{"provider": "anthropic", "label": "anthropic", "type": "subscription", "identifier": "anthropic:hygiene-test", "quotas": []map[string]any{
+					{"scope": "", "window": "5h", "utilization": u30, "resets_at": resetsAt},
+				}},
+				{"provider": "google", "label": "google", "type": "subscription", "identifier": "google:hygiene-test", "quotas": []map[string]any{
+					{"scope": "gemini", "window": "5h", "utilization": u50, "resets_at": resetsAt},
+				}},
 			},
 		}, machHeaders)
 		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("put quotas status=%d body=%s", resp.StatusCode, string(raw))
+			t.Fatalf("put tool accounts status=%d body=%s", resp.StatusCode, string(raw))
 		}
 
 		msResp, msBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection", nil, opHeaders)

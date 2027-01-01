@@ -9,7 +9,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// counterFakeStore is an in-memory RateLimitStore whose reads can be made to fail.
 type counterFakeStore struct {
 	readErr error
 	sets    int

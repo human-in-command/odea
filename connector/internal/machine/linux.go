@@ -2,9 +2,6 @@
 
 package machine
 
-// Linux (and WSL2, which is a Linux): /proc, POSIX paths
-// (`MachineLinux` of agora_machine.py, ported as is).
-
 import (
 	"net"
 	"os"
@@ -33,15 +30,11 @@ func (linux) GraphicalDisplay() bool {
 	return os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
 }
 
-// DetachedLaunchProven: the detached spawn of ZCode has only been tried
-// on Linux (even if the LancerDetache primitive is also ported on Windows) —
-// a usage restriction, not a technical absence.
+// The detached ZCode spawn has been tried on Linux only: a usage restriction, not a technical absence.
 func (linux) DetachedLaunchProven() bool { return true }
 
 func BrowserCommand(address string) *exec.Cmd { return exec.Command("xdg-open", address) }
 
-// System follows `systeme_du_poste`: uname (without a subprocess), WSL,
-// /etc/os-release.
 func (linux) System() contract.System {
 	var u syscall.Utsname
 	s := contract.System{OS: "linux"}
@@ -66,8 +59,6 @@ func utsText(c []int8) string {
 	return string(b)
 }
 
-// OsRelease follows `_os_release`: PRETTY_NAME, otherwise NAME VERSION_ID,
-// 60 characters at most; "" if unreadable.
 func OsRelease(paths ...string) string {
 	for _, c := range paths {
 		b, err := os.ReadFile(c)
@@ -104,8 +95,6 @@ func (m linux) readStat(pid int) (string, error) {
 	return string(b), err
 }
 
-// ProcessStart: field 22 of /proc/<pid>/stat; "" if the process does not
-// exist.
 func (m linux) ProcessStart(pid int) (string, error) {
 	l, err := m.readStat(pid)
 	if err != nil {
@@ -118,9 +107,7 @@ func (m linux) ProcessStart(pid int) (string, error) {
 	return d, nil
 }
 
-// ProcessAlive: alive, and the same one if `debut` is given. Never kill
-// 0. A zombie is not alive: exited, never reaped, /proc still says it (this
-// once made a phantom turn last).
+// Never signal pid 0 (it would address the whole process group). A zombie is not alive: /proc still lists it after exit, which once made a phantom turn last.
 func (m linux) ProcessAlive(pid int, start string) (bool, error) {
 	if pid <= 0 {
 		return false, nil
@@ -192,5 +179,4 @@ func (linux) Browse(path string, r *contract.Rules, approved func(string) bool) 
 	return ListDir(path, r, approved)
 }
 
-// BrowseCondition follows `condition_parcourir`.
 func (linux) BrowseCondition(r *contract.Rules) string { return browseCondition(r) }

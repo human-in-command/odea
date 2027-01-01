@@ -72,8 +72,6 @@ func (f *fakeRecallRecords) SuccessorNoteDeposit(_ context.Context, sessionID in
 	return f.noteDeposit, nil
 }
 
-// fakeRecallDecisions answers the recall reads; the embedded source covers the rest
-// of the port.
 type fakeRecallDecisions struct {
 	memoryports.DecisionSource
 	list []domain.MemoryDecision
@@ -195,7 +193,6 @@ func TestRecallTellsASuccessorTheDecisionsSinceItsNote(t *testing.T) {
 			t.Errorf("%s: note deposit asked for %v, want [55]", name, tc.records.noteCalls)
 		}
 	}
-	// A caller that is not a session never triggers the note read.
 	records := &fakeRecallRecords{noteDeposit: &noteAt}
 	svc := NewService(nil, decisions).WithRecall(fakeContent{}, records)
 	got, err := svc.Recall(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 7)

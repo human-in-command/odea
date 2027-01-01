@@ -6,7 +6,6 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-// ListPendingAgentInvites returns pending agent invites awaiting owner decision for threadID.
 func (s *Service) ListPendingAgentInvites(ctx context.Context, threadID int64) ([]messagingports.RawAgentInvite, error) {
 	return s.stores.ThreadInvites.ListPendingAgentInvites(ctx, threadID)
 }

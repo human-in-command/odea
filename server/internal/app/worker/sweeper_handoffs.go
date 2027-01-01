@@ -39,9 +39,7 @@ func (s *Service) sweepHandoffs(ctx context.Context, now time.Time) (int, []pend
 	return count, machineEvents, nil
 }
 
-// sweepHandoffNoteReminders sends every due handoff-note reminder through
-// the orchestration service. A failure is logged and retried next tick; it
-// never blocks the overdue sweep that follows.
+// A failure is logged and retried next tick; it never blocks the overdue sweep that follows.
 func (s *Service) sweepHandoffNoteReminders(ctx context.Context) int {
 	if s.handoffNoteReminder == nil {
 		return 0
@@ -85,8 +83,6 @@ func (s *Service) abandonOverdueActiveHandoffs(ctx context.Context, now time.Tim
 	return count, nil
 }
 
-// activeHandoffAbandonDecision decides why an active handoff is abandoned,
-// or that the sweep must skip it after a successful rescue attempt.
 func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerports.ActiveHandoff, now time.Time) (reason string, cause domain.HandoffAbandonCause, silent, skip, rescued bool) {
 	if h.State == domain.HandoffStateNote && h.SessionEnded {
 		// The session is already closed: silently cancel the pending
@@ -100,10 +96,8 @@ func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerport
 	}
 	if h.DueAt != nil && !h.DueAt.After(now) {
 		if h.State == domain.HandoffStateNote {
-			// Any relay handoff (manual or auto) still waiting for its note on
-			// an open session is rescued with a no-note emergency successor
-			// instead of being abandoned; only hibernate or a refused rescue
-			// falls through to abandonment.
+			// A relay handoff still waiting for its note on an open session is rescued by a
+			// no-note emergency successor; only hibernate or a refused rescue abandons it.
 			if handled, rescued := s.tryRescueExpiredHandoff(ctx, h, now); handled {
 				return "", "", false, true, rescued
 			}
@@ -126,10 +120,6 @@ func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerport
 // message so a long error trace cannot flood the thread.
 const launchDetailMaxBytes = 300
 
-// launchActionAbandonReason returns a detailed reason for abandoning an active
-// handoff whose launch action ended in a failed/ rejected/ cancelled state. It
-// extracts the connector's rejection detail from the stored action result and
-// includes the action number in the returned message, with or without one.
 func launchActionAbandonReason(h workerports.ActiveHandoff) string {
 	id := ""
 	if h.ActionID != nil {
@@ -231,8 +221,6 @@ func (s *Service) finishPendingHandoffEnds(ctx context.Context, now time.Time) (
 	return count, machineEvents, nil
 }
 
-// finishPendingHandoffEnd completes one pending gentle end unless the session
-// is still working in its turn.
 func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.PendingHandoffEnd, now time.Time) (bool, domain.Action, error) {
 	force := pe.ImmediateEnd || now.Sub(pe.WaitEndsAt) >= s.cfg.HandoffGentleEndMaxWait
 	if !pe.SessionEnded && !force {
@@ -319,14 +307,9 @@ func (s *Service) launchPendingHandoffEnd(txCtx context.Context, pe workerports.
 	return err
 }
 
-// tryRescueExpiredHandoff attempts the no-note emergency rescue of an expired
-// handoff_note handoff (manual or auto) on an open session. handled=true means
-// the sweep must skip the handoff entirely: rescued=true when the emergency
-// successor launch was requested, rescued=false when a concurrent note deposit
-// or session end won the race, or when it could not read and the handoff is
-// still young enough to retry. handled=false (hibernate, no rescuer wired,
-// rescue refused/errored, or reads failing too long after the deadline) means
-// the sweep falls back to abandoning the handoff.
+// handled: skip the handoff (rescued, or not rescued after losing a race with a note deposit or
+// session end, or a failed read still young enough to retry). Not handled: the sweep abandons it
+// (hibernate, no rescuer, rescue refused or errored, reads failing too long past the deadline).
 func (s *Service) tryRescueExpiredHandoff(ctx context.Context, h workerports.ActiveHandoff, now time.Time) (handled, rescued bool) {
 	if h.SessionEnded || h.TriggerKind == domain.HandoffTriggerHibernate || s.handoffRescuer == nil {
 		return false, false

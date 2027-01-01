@@ -18,8 +18,6 @@ import (
 	"strings"
 )
 
-// --- Pure Go WebAuthn CBOR / COSE Verifier ---
-
 type webauthnCredential struct {
 	ID       string `json:"id"`
 	RawID    string `json:"rawId"`
@@ -128,7 +126,6 @@ func verifyWebAuthnRegistration(cred webauthnCredential, challenge []byte, rpID,
 	credID := append([]byte(nil), authData[55:55+credIDLen]...)
 	pubKeyCOSE := append([]byte(nil), authData[55+credIDLen:]...)
 
-	// Ensure the COSE public key parses cleanly into a supported crypto.PublicKey.
 	if _, _, err := parseCOSEPublicKey(pubKeyCOSE); err != nil {
 		return verifiedRegistration{}, fmt.Errorf("invalid COSE public key: %w", err)
 	}

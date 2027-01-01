@@ -125,10 +125,9 @@ func (s *Service) recordAccountPauseInTx(
 	return s.accounts.SaveAccountCapabilities(ctx, acc, updatedCaps)
 }
 
-// claimLaunchTrialInTx takes the single trial of an account for a launch aimed at
-// it once a pause ended without a time the tool gave (domain/free_trial.go), in
-// the launch's own transaction. A launch that lost it to another is refused; one
-// that confirmed the exhausted account does not take it.
+// claimLaunchTrialInTx takes an account's single trial, after a pause ended with no
+// time from the tool (domain/free_trial.go), in the launch's own transaction: a
+// launch that lost it is refused; one that confirmed exhaustion does not take it.
 func (s *Service) claimLaunchTrialInTx(txCtx context.Context, input launchCreationInput) error {
 	if input.sel.AccountID == nil || input.in.ConfirmExhausted {
 		return nil

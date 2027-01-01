@@ -70,8 +70,6 @@ var (
 	_ ports.ProjectMarksRepository                     = (*lot1aOrchRepo)(nil)
 )
 
-// --- *lot1aOrchRepo ---
-
 func (r *lot1aOrchRepo) ListQuotaHistorySince(context.Context, int64, time.Time) ([]domain.QuotaWindow, error) {
 	return nil, nil
 }

@@ -8,8 +8,6 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// `odea projects presence --confirm` resends the declaration with `confirmed: true`;
-// without the flag the body carries no confirmation.
 func TestProjectsPresenceSendsTheConfirmation(t *testing.T) {
 	for _, tt := range []struct {
 		name    string

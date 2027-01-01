@@ -13,16 +13,14 @@ type TurnFailureKind string
 const (
 	TurnFailureOther     TurnFailureKind = "other"
 	TurnFailureModelGone TurnFailureKind = "model_gone" // the provider withdrew the model: no retry
-	TurnFailureSignIn    TurnFailureKind = "sign_in"    // the tool must be signed in again
-	TurnFailureQuota     TurnFailureKind = "quota"      // quota / credit exhausted
-	TurnFailureNetwork   TurnFailureKind = "network"    // timeout, connection, DNS
+	TurnFailureSignIn    TurnFailureKind = "sign_in"
+	TurnFailureQuota     TurnFailureKind = "quota"
+	TurnFailureNetwork   TurnFailureKind = "network"
 
 	TurnFailureCredential TurnFailureKind = "credential"
 )
 
-// ParseTurnFailureKind validates raw against the closed list. An empty raw
-// (an older connector sends none) is "other"; an unknown non-empty value is a
-// connector bug and is refused.
+// An empty raw is "other", as an older connector sends none; an unknown non-empty value is refused.
 func ParseTurnFailureKind(raw string) (TurnFailureKind, error) {
 	switch k := TurnFailureKind(strings.ToLower(strings.TrimSpace(raw))); k {
 	case "":

@@ -62,11 +62,6 @@ type uiCreateThreadBody struct {
 	Participants []string `json:"participants" api:"max=20"`
 	Access       string   `json:"access" api:"null,max=40"`
 	TeamID       *int64   `json:"team_id" api:"min=1.0"`
-	RefersTo     *int64   `json:"refers_to" api:"hidden"`
-	HumanQuote   string   `json:"human_quote" api:"hidden"`
-	DocIDs       []int64  `json:"doc_ids" api:"hidden"`
-	DocReadOnly  bool     `json:"doc_readonly" api:"hidden"`
-	WithoutMe    bool     `json:"without_me" api:"hidden"`
 }
 
 type closeThreadBody struct {

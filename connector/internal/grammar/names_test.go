@@ -86,7 +86,6 @@ func TestEveryEnglishNameAndFrenchAlias(t *testing.T) {
 	}
 }
 
-// No name or flag means two things.
 func TestNoNameCollision(t *testing.T) {
 	g := testGrammar(t)
 	owner := map[string]string{}

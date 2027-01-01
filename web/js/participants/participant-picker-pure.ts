@@ -54,10 +54,12 @@ export type Line = {
   c?: CandidateRow;
   error?: string | null;
   approval?: Approval | null;
-  confirmation?: PendingConfirmation | null;
-  confirmed?: ConfirmationFlag[];
+  pending?: PendingConfirmation | null;
+  confirm?: LaunchConfirm | null;
   open?: boolean;
 };
+
+export type LaunchConfirm = { key: string } & Record<Confirmation, boolean>;
 
 export type CandidateRow = {
   agent_type?: string | null;
@@ -91,23 +93,56 @@ export type ModelGroup = {
 
 export const fold = (v: unknown) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export type ConfirmationFlag = 'confirm_exhausted' | 'confirm_untested_version';
-export type PendingConfirmation = { flag: ConfirmationFlag, why: string };
+export const CONFIRMATIONS = {
+  exhausted: { code: 'account_exhausted', flag: 'confirm_exhausted', ask: 'cp.exhausted_ask', yes: 'cp.exhausted_launch', cancelled: 'cp.cancelled_exhausted' },
+  running: { code: 'launch_chain_running', flag: 'confirm_running', ask: 'cp.chain_ask', yes: 'cp.chain_launch', cancelled: 'cp.cancelled_chain' },
+  untested: { code: 'untested_major_version', flag: 'confirm_untested_version', ask: null, yes: 'cp.untested_launch', cancelled: 'cp.cancelled_untested' },
+} as const;
 
-const CONFIRMATION_FLAGS: Record<string, ConfirmationFlag> = {
-  account_exhausted: 'confirm_exhausted',
-  untested_major_version: 'confirm_untested_version',
-};
+export type Confirmation = keyof typeof CONFIRMATIONS;
+export type PendingConfirmation = { kind: Confirmation, why: string };
+
+const CONFIRMATION_KINDS = Object.keys(CONFIRMATIONS) as Confirmation[];
 
 export function confirmableRefusal(err: unknown): PendingConfirmation | null {
   const { status, body } = errorInfo(err);
-  const flag = status === 409 && body ? CONFIRMATION_FLAGS[String(body.error)] : undefined;
-  if (!flag) return null;
-  return { flag, why: launchRefusalText(err) || (typeof body?.why === 'string' ? body.why : '') };
+  const kind = status === 409 && body ? CONFIRMATION_KINDS.find((k) => CONFIRMATIONS[k].code === body.error) : undefined;
+  if (!kind) return null;
+  const why = kind === 'running' ? '' : launchRefusalText(err) || (typeof body?.why === 'string' ? body.why : '');
+  return { kind, why };
 }
 
-export function confirmationsOf(flags: ConfirmationFlag[] | undefined): Partial<Record<ConfirmationFlag, boolean>> {
-  return Object.fromEntries((flags || []).map((flag) => [flag, true]));
+function launchKey(body: LaunchBody): string {
+  const rest: Record<string, unknown> = { ...body };
+  for (const k of CONFIRMATION_KINDS) delete rest[CONFIRMATIONS[k].flag];
+  return JSON.stringify(rest);
+}
+
+export type LaunchTally = { refusal: number, toApprove: number, chain: number };
+
+export function appendOutcome(t: LaunchTally): { close: boolean, text: string } {
+  if (!t.refusal && !t.toApprove && !t.chain) return { close: true, text: '' };
+  if (!t.refusal && !t.toApprove) return { close: false, text: '' };
+  if (!t.refusal) {
+    return { close: false, text: t.toApprove > 1 ? tp('cp.many_wait', { n: t.toApprove }) : tp('cp.one_waits') };
+  }
+  return { close: false, text: t.refusal > 1 ? tp('cp.many_refusals', { n: t.refusal }) : tp('cp.one_refusal') };
+}
+
+export function grantConfirm(current: LaunchConfirm | null, body: LaunchBody,
+  grant: Partial<Record<Confirmation, boolean>>): LaunchConfirm {
+  const key = launchKey(body);
+  const kept = current && current.key === key ? current : null;
+  const out = { key } as LaunchConfirm;
+  for (const k of CONFIRMATION_KINDS) out[k] = !!kept?.[k] || !!grant[k];
+  return out;
+}
+
+export function withConfirms(body: LaunchBody, confirm: LaunchConfirm | null): LaunchBody {
+  if (!confirm || confirm.key !== launchKey(body)) return body;
+  const out: LaunchBody = { ...body };
+  for (const k of CONFIRMATION_KINDS) if (confirm[k]) out[CONFIRMATIONS[k].flag] = true;
+  return out;
 }
 
 export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBody: (l: Line) => LaunchBody, autoRole: (l: Line) => string }): LaunchRequest {
@@ -122,7 +157,7 @@ export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBo
           state: 'nouvelle', machine: l.machine, tool: l.tool, repo: l.repo,
           folder: l.folder, role, brief: l.brief, model: l.model,
           modelKey: l.modelKey, level: l.level, effort: l.effort, effortKey: l.effortKey,
-          confirmation: l.confirmation || null, confirmed: l.confirmed || [],
+          pending: l.pending || null, confirm: l.confirm || null,
         },
       });
       continue;

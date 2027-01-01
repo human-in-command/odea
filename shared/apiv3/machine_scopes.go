@@ -3,14 +3,12 @@ package apiv3
 // ScopesState says whether a machine could list its systemd scopes.
 type ScopesState string
 
-// The closed list of scope listing states.
 const (
 	ScopesStateOK            ScopesState = "ok"
 	ScopesStateNotApplicable ScopesState = "not_applicable" // no user systemd
 	ScopesStateUnreadable    ScopesState = "unreadable"
 )
 
-// AllScopesStates returns the closed list of scope listing states.
 func AllScopesStates() []ScopesState {
 	return []ScopesState{ScopesStateOK, ScopesStateNotApplicable, ScopesStateUnreadable}
 }
@@ -18,13 +16,11 @@ func AllScopesStates() []ScopesState {
 // ScopeKind says why a scope without a session of its own is there.
 type ScopeKind string
 
-// The closed list of ownerless scope kinds.
 const (
 	ScopeKindLeftover ScopeKind = "leftover"
-	ScopeKindShared   ScopeKind = "shared" // holds the shared service of a tool
+	ScopeKindShared   ScopeKind = "shared"
 )
 
-// AllScopeKinds returns the closed list of ownerless scope kinds.
 func AllScopeKinds() []ScopeKind {
 	return []ScopeKind{ScopeKindLeftover, ScopeKindShared}
 }

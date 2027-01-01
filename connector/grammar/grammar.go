@@ -1,7 +1,3 @@
-// Package grammardata holds the data of the `odea` command: the grammar, split
-// into one JSON file per family of commands plus `shared.json` for what every
-// command uses. The files are embedded in the binary and handed over in a
-// fixed order; the package `internal/grammar` assembles and checks them.
 package grammardata
 
 import (
@@ -14,18 +10,13 @@ import (
 //go:embed *.json
 var embedded embed.FS
 
-// File is one embedded grammar file.
 type File struct {
 	Name string
 	Data []byte
 }
 
-// Shared is the file read first: limits, codes, constants, texts, topics,
-// global options and hints.
 const Shared = "shared.json"
 
-// order is the fixed order of assembly: it decides the order of the families
-// in `odea help`. A file missing from this list is refused at load.
 var order = []string{
 	Shared,
 	"read.json",
@@ -39,7 +30,6 @@ var order = []string{
 	"help.json",
 }
 
-// Files returns the embedded files in the order of assembly.
 func Files() ([]File, error) {
 	known := make(map[string]bool, len(order))
 	files := make([]File, 0, len(order))

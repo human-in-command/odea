@@ -2,8 +2,7 @@ package grammar
 
 import "testing"
 
-// `odea projects presence <name> --path <p> --confirm` reaches the command with
-// the confirm flag set: it is the resend `what_to_do` asks for after a 409.
+// After a 409, `what_to_do` asks for a resend with `--confirm`: the flag must reach the command.
 func TestProjectsPresenceAcceptsConfirm(t *testing.T) {
 	g := testGrammar(t)
 	req, err := g.Parse([]string{"projects", "presence", "app", "--path", "/srv/app", "--confirm"})

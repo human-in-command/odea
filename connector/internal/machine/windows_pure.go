@@ -1,8 +1,5 @@
 package machine
 
-// Pure logic of the Windows adapter (windows.go), without system calls:
-// compiled everywhere, and tested on Linux.
-
 import (
 	"encoding/csv"
 	"fmt"
@@ -23,8 +20,6 @@ func WindowsName(major, minor, build uint32) string {
 	}
 }
 
-// MachineArch: the architecture of an IMAGE_FILE_MACHINE_*
-// (IsWow64Process2), under its GOARCH name; "" if unknown.
 func MachineArch(m uint16) string {
 	switch m {
 	case 0x8664:
@@ -43,9 +38,7 @@ func MachineArch(m uint16) string {
 // creation times; equal: plausible).
 func PlausibleParent(parentStart, childStart uint64) bool { return parentStart <= childStart }
 
-// TaskStatus: the status (3rd column) of `schtasks /Query /FO CSV /NH`, as
-// Windows writes it in its language ("Running", "En cours d'exécution",
-// "Prêt"…); "" if unreadable.
+// Windows localizes this status: read the 3rd CSV column, never compare its words.
 func TaskStatus(output string) string {
 	r := csv.NewReader(strings.NewReader(strings.TrimSpace(output)))
 	r.FieldsPerRecord = -1
@@ -60,15 +53,9 @@ func XMLEscape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;").Replace(s)
 }
 
-// TaskXML: the "Odea" scheduled task, in the Task Scheduler 1.3 schema
-// (Windows 7 and later).
-//   - at the logon of THIS user (`sid`): without `UserId`, a logon trigger applies to any user and requires the administrator;
-//   - interactive token, limited rights: no elevation, the task runs in the user's session (it sees their processes and Claude Code's pipes);
-//   - a single instance (IgnoreNew), without duration limit, even on battery; restart on failure every minute;
-//   - run by `conhost.exe --headless`: a console program run by the Scheduler would open a window (or a Windows Terminal tab) at each logon;
-//   - `--journal`: the service log in ~/.odea/journal/odea.log.
-//
-// Empty `conhost`: the binary is run directly (visible window).
+// No UserId: a logon trigger without it applies to every user and needs administrator rights.
+// conhost --headless: a console program run by the Scheduler would open a window at each logon.
+// Limited token, no elevation: the task must run in the user's session, with its pipes.
 func TaskXML(binary, sid, conhost, folder string) string {
 	command, arguments := binary, "connector --log"
 	if conhost != "" {
@@ -126,8 +113,7 @@ func TaskXML(binary, sid, conhost, folder string) string {
 `
 }
 
-// UTF16LE: the text in little-endian UTF-16 with BOM, CRLF line endings (the
-// encoding `schtasks /Create /XML` expects, and which the XML declares).
+// schtasks /Create /XML expects UTF-16LE with BOM and CRLF line endings, as the XML declares.
 func UTF16LE(s string) []byte {
 	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n")
 	u := utf16.Encode([]rune(s))
@@ -139,10 +125,6 @@ func UTF16LE(s string) []byte {
 	return out
 }
 
-// -- pointer 3: the user Path (HKCU\Environment, value "Path") -----------
-
-// normalizePathEntry: a comparable Path entry (case ignored, without final
-// separator, %USERPROFILE% expanded with `profil`).
 func normalizePathEntry(e, profile string) string {
 	e = strings.TrimSpace(strings.Trim(strings.TrimSpace(e), `"`))
 	const variable = "%USERPROFILE%"
@@ -160,7 +142,6 @@ func pathEntries(value string) []string {
 	return strings.Split(value, ";")
 }
 
-// EntryPresent: is `dossier` in the Path value?
 func EntryPresent(value, folder, profile string) bool {
 	target := normalizePathEntry(folder, profile)
 	for _, e := range pathEntries(value) {
@@ -171,9 +152,7 @@ func EntryPresent(value, folder, profile string) bool {
 	return false
 }
 
-// AddToPath: the value with `dossier` added at the end (nothing if it is
-// already there); true if it changes. The other entries are kept as they
-// are, variables included.
+// Other entries are kept verbatim, %VAR% references included: they are not expanded on write.
 func AddToPath(value, folder, profile string) (string, bool) {
 	if EntryPresent(value, folder, profile) {
 		return value, false
@@ -185,8 +164,6 @@ func AddToPath(value, folder, profile string) (string, bool) {
 	return v + ";" + folder, true
 }
 
-// RemoveFromPath: the value without `dossier` (all its occurrences, in
-// whatever form); true if it changes.
 func RemoveFromPath(value, folder, profile string) (string, bool) {
 	target := normalizePathEntry(folder, profile)
 	var guard []string
@@ -204,8 +181,7 @@ func RemoveFromPath(value, folder, profile string) (string, bool) {
 	return strings.Join(guard, ";"), true
 }
 
-// DeferredErasureLine: the `cmd.exe` command line that waits about 3 s
-// (ping, without a console to read) then erases `dossier`.
+// Waits about 3 s with ping: the line runs with no console to read from.
 func DeferredErasureLine(cmd, folder string) string {
 	return `"` + cmd + `" /d /c ping -n 4 127.0.0.1 >nul & rmdir /s /q "` + folder + `"`
 }

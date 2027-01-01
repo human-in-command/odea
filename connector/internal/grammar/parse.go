@@ -10,21 +10,14 @@ import (
 )
 
 type Request struct {
-	Command string
-	Args    Args
-	JSON    bool
-	Session *string
-	// Warnings: what the parsing changed (a cut summary), to be said
-	// next to the response.
+	Command  string
+	Args     Args
+	JSON     bool
+	Session  *string
 	Warnings []string
-	// French: the French words typed in this call (command, flags, choices)
-	// that have an English form.
-	French []string
+	French   []string
 }
 
-// value converts an argument or option value (`_valeur` in Python). `french`
-// receives the French choice typed in place of the English one (nil: not
-// counted).
 func (g *Grammar) value(typ string, choices, frenchChoices []string, shows, raw string, cmd *Command, french *[]string) (ArgValue, error) {
 	switch typ {
 	case TypeInt:
@@ -77,8 +70,6 @@ func (g *Grammar) unknownCommandUsage(name string) *UsageError {
 	}
 	var close []string
 	start := pyPrefix(name, 3)
-	// The English names, which the help lists; the French ones only when
-	// none of them matches (the call was typed in French).
 	for _, c := range g.Commands {
 		if strings.HasPrefix(c.Name, start) && len(close) < 4 {
 			close = append(close, c.Name)
@@ -130,11 +121,6 @@ func (g *Grammar) commandOptions(cmd *Command) ([]*Opt, map[string]*Opt) {
 	return allOf, opts
 }
 
-// Parse: the command's arguments → a Request, or *UsageError.
-//
-// `--opt value`, `--opt=value`, `--` ends the options; the common options
-// (`--json`, `-s <code>`) go anywhere, including before the command; a
-// `reste` positional takes all remaining words.
 func (g *Grammar) Parse(argv []string) (*Request, error) {
 	front, argv := g.leadingGlobals(argv)
 	if len(argv) == 0 || isHelpFlag(argv[0]) {
@@ -149,7 +135,6 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 	if cmd == nil {
 		return nil, g.unknownCommandUsage(name)
 	}
-	// the common options typed before the command are read with its own.
 	words := append(front, argv[1:]...)
 	read, err := g.readWords(cmd, words, &french)
 	if err != nil {
@@ -180,8 +165,6 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 	return r, nil
 }
 
-// leadingGlobals: the common options typed before the command, with their
-// values, and what follows them.
 func (g *Grammar) leadingGlobals(argv []string) (front, rest []string) {
 	globals := map[string]*Opt{}
 	for i := range g.Global {
@@ -210,12 +193,10 @@ func (g *Grammar) leadingGlobals(argv []string) (front, rest []string) {
 
 func isHelpFlag(word string) bool { return word == "-h" || word == "--help" }
 
-// commandWords: the words that follow a command, sorted into option values and
-// positionals.
 type commandWords struct {
 	values      Args
 	positionals []string
-	help        bool // -h or --help was met: the rest is not read
+	help        bool
 }
 
 func (g *Grammar) readWords(cmd *Command, words []string, french *[]string) (commandWords, error) {
@@ -258,14 +239,11 @@ func (g *Grammar) readWords(cmd *Command, words []string, french *[]string) (com
 	return read, nil
 }
 
-// typedOption: an option as typed, cut at its `=`.
 type typedOption struct {
 	key, val string
 	equal    bool
 }
 
-// readOption: the value of an option; `used` counts the following words it
-// takes.
 func (g *Grammar) readOption(cmd *Command, o *Opt, typed typedOption, next []string, french *[]string) (v ArgValue, used int, err error) {
 	if o.Type == TypeFlag {
 		if typed.equal {
@@ -284,8 +262,6 @@ func (g *Grammar) readOption(cmd *Command, o *Opt, typed typedOption, next []str
 	return v, used, choiceFix(err, o, val)
 }
 
-// storeOption: a repeatable option accumulates, a flag may be repeated, any
-// other option is given once.
 func storeOption(values Args, o *Opt, v ArgValue, command, key string) error {
 	switch {
 	case o.Type == TypeFlag:
@@ -304,7 +280,6 @@ func storeOption(values Args, o *Opt, v ArgValue, command, key string) error {
 	return nil
 }
 
-// unknownOptionUsage: the refusal of an option, with the ones the command has.
 func unknownOptionUsage(command, key string, allOf []*Opt) *UsageError {
 	seenSet := map[string]bool{}
 	var knownOnes []string
@@ -320,8 +295,6 @@ func unknownOptionUsage(command, key string, allOf []*Opt) *UsageError {
 	return e
 }
 
-// completeOptions: every option of the command gets an argument, given or
-// empty; a required one that is missing is refused.
 func completeOptions(cmd *Command, values, args Args) error {
 	for i := range cmd.Opts {
 		o := &cmd.Opts[i]
@@ -343,14 +316,12 @@ func completeOptions(cmd *Command, values, args Args) error {
 	return nil
 }
 
-// resolveHelpTopic: the help is asked about a command under any of its names.
 func (g *Grammar) resolveHelpTopic(name string, args Args) {
 	if topic, ok := args["command"]; ok && topic.kind == kindString && name == "help" {
 		args["command"] = ArgValue{kind: kindString, str: g.Resolve(topic.str)}
 	}
 }
 
-// takeCommonOptions: `--json` and `-s <code>` carried by the request itself.
 func (r *Request) takeCommonOptions(values Args) {
 	if b, ok := values["json"]; ok && b.kind == kindBool && b.flag {
 		r.JSON = true
@@ -425,9 +396,8 @@ func (g *Grammar) restPositional(cmd *Command, a *Arg, rest []string, french *[]
 	return g.argValue(a, text, cmd, french)
 }
 
-// Validate: on the service side, do the arguments that came through the
-// socket respect the grammar? Returns the normalized arguments (known keys
-// only). Does not trust the command that parsed them.
+// Service side: the arguments that came through the socket are checked again here;
+// the command that parsed them is not trusted.
 func (g *Grammar) Validate(name string, raw []byte) (Args, error) {
 	cmd := g.byName[name]
 	if cmd == nil {

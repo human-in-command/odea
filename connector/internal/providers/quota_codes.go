@@ -31,7 +31,6 @@ func (a *Anthropic) ReadQuotasCondition(c contract.LocalAccount) string {
 	return ""
 }
 
-// ReadQuotasConditionCode returns the structured code when ReadQuotasCondition refuses.
 func (a *Anthropic) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
 	if isAPIAccount(c) {
 		_, code := a.apiAccounts().quotaCondition(c)
@@ -54,7 +53,6 @@ func (z *Zai) ReadQuotasCondition(c contract.LocalAccount) string {
 	return ""
 }
 
-// ReadQuotasConditionCode returns the structured code when ReadQuotasCondition refuses.
 func (z *Zai) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
 	if z.ReadQuotasCondition(c) != "" {
 		return apiv3.QuotaReadAuthFailed

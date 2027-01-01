@@ -1,9 +1,5 @@
 package testhome
 
-// This guard reads every `_test.go` of the `connector/` module and fails when
-// a test sets HOME or USERPROFILE itself: only Set may, so that no test points
-// at the real personal folder on one system and not on the other.
-
 import (
 	"go/ast"
 	"go/parser"

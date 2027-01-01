@@ -1,8 +1,5 @@
 package connector
 
-// The decision "how many 401s, when to read the manifest again" — pure, no
-// network, no server.
-
 import (
 	"errors"
 	"testing"
@@ -36,12 +33,12 @@ func TestAuthRefusalsSeriesIsBrokenByAnAnswer(t *testing.T) {
 	var k authRefusals
 	k.after(t0, err401)
 	k.after(t0, err401)
-	k.after(t0, nil) // success: the series ends
+	k.after(t0, nil)
 	if k.after(t0, err401) {
 		t.Fatal("the count restarts after a success")
 	}
 	k.after(t0, err401)
-	k.after(t0, err403) // another refusal also ends it
+	k.after(t0, err403)
 	if k.after(t0, err401) {
 		t.Fatal("the count restarts after a non-401 refusal")
 	}
@@ -69,7 +66,6 @@ func TestAuthRefusalsAtMostOnePerMinute(t *testing.T) {
 	for i := 0; i < AuthRefusedBeforeCheck; i++ {
 		k.after(t0, err401)
 	}
-	// 401s keep coming right after the wake-up: no second one inside the minute.
 	for i := 0; i < 20; i++ {
 		if k.after(t0.Add(time.Duration(i)*time.Second), err401) {
 			t.Fatalf("second wake-up %d s after the first", i)
@@ -78,7 +74,6 @@ func TestAuthRefusalsAtMostOnePerMinute(t *testing.T) {
 	if k.after(t0.Add(59*time.Second), err401) {
 		t.Fatal("59 s: still inside the minute")
 	}
-	// The series was kept: the first 401 after the delay wakes at once.
 	if !k.after(t0.Add(AuthCheckEveryS*time.Second), err401) {
 		t.Fatal("after one minute of continuous refusals: wake-up expected")
 	}

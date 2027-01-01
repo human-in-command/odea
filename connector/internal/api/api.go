@@ -1,10 +1,4 @@
-// Package api is Odea's HTTP client (formerly `agora_http.py`): a single
-// way to call Odea, with the machine's token in a header (`X-Odea-Token`)
-// and, if needed, the session on whose behalf we act (`X-Odea-Session`).
-// The token never appears in an error, a log or a returned value.
-//
-// The client only; it serves the connector. The `odea` command never calls
-// it: it goes through the connector's socket.
+// The machine's token never appears in an error, a log or a returned value. Only the connector calls this package.
 package api
 
 import (
@@ -27,14 +21,10 @@ import (
 
 const DefaultAgent = "odea-connector/1"
 
-// connectorPrefix: paths the server leaves out of its own NUL check because the
-// connector reports every session's state in one batch and gives up an action
-// report on a 4xx — a NUL in a session must not lose the whole lot.
+// Paths the server exempts from its NUL check: one batch reports every session's state, and a NUL in one session must not lose all of it.
 const connectorPrefix = "/api/v3/connector/"
 
-// Unreachable: Odea does not answer (or not readably). No secret. `cause`:
-// the original network error when there is one, so that `errors.Is(err,
-// ErrTimeout)` recognizes it through Unreachable.
+// Carries no secret. The cause is kept, so that errors.Is(err, ErrTimeout) sees through Unreachable.
 type Unreachable struct {
 	Reason string
 	cause  error
@@ -43,23 +33,14 @@ type Unreachable struct {
 func (e *Unreachable) Error() string { return e.Reason }
 func (e *Unreachable) Unwrap() error { return e.cause }
 
-// unreachable: the network error of a call → *Unreachable, same text, cause
-// kept.
 func unreachable(err error) *Unreachable { return &Unreachable{Reason: err.Error(), cause: err} }
 
-// Refusal: Odea answered with an HTTP error (Odea's error body: `error`,
-// `why`, `what_to_do`; never the headers).
 type Refusal struct {
 	Code      int
 	Body      map[string]any // free JSON by nature: an error body can carry any shape; the typed view is Envelope
 	ErrorName string
-	// Envelope: typed decode into apiv3.ErrorResponse when the error body
-	// matches the canonical shape; nil when the body is not JSON or a field has
-	// an unexpected shape (Body and Raw still keep the received JSON).
-	Envelope *apiv3.ErrorResponse
-	// Raw: the received JSON object (for `--json`); `{}` if the body is not
-	// one.
-	Raw json.RawMessage
+	Envelope  *apiv3.ErrorResponse
+	Raw       json.RawMessage
 }
 
 func NewRefusal(code int, body map[string]any) *Refusal {
@@ -130,10 +111,6 @@ func formatFloatErrorName(x float64) string {
 	}
 }
 
-// DecodeRefusal decodes an HTTP error response into a *Refusal. It attempts a
-// typed decode into apiv3.ErrorResponse and falls back to the raw map if any
-// field has an unexpected shape, preserving Code, Body, ErrorName, Why, and
-// WhatToDo.
 func DecodeRefusal(code int, raw []byte) *Refusal {
 	text := strings.ToValidUTF8(string(raw), "\uFFFD")
 	var body map[string]any
@@ -176,32 +153,23 @@ func (r *Refusal) WhatToDo() string {
 }
 
 type Client struct {
-	URL     string
-	Token   string
-	Agent   string
-	Timeout time.Duration
-	Http    *http.Client
-	// Alias: when non-empty, sent in the X-Odea-Alias header to track
-	// retired command aliases.
+	URL           string
+	Token         string
+	Agent         string
+	Timeout       time.Duration
+	Http          *http.Client
 	Alias         string
 	SessionSecret apiv3.SessionSecret
 }
 
-// New returns a client with a 15 s timeout.
 func New(agoraURL, token string) *Client {
 	return &Client{URL: agoraURL, Token: token, Agent: DefaultAgent, Timeout: 15 * time.Second,
 		Http: &http.Client{Transport: Transport, CheckRedirect: CheckRedirect}}
 }
 
-// Transport: the HTTP transport of all the machine's calls. Go's default one
-// speaks HTTP/2 to Odea (behind Caddy) without ever checking that a
-// connection is still alive: after a network change (Wi-Fi → tethering), the
-// previous connection, dead without having been closed, was reused for every
-// call, which timed out — for 19 h on one laptop, until the connector
-// restarted. Here, a connection silent for SendPingTimeout gets a PING;
-// without an answer within PingTimeout, it is closed and the next call opens
-// a new one, with a new resolution. WriteByteTimeout: a write blocked for 15
-// s also closes the connection.
+// Go's default transport reused a dead HTTP/2 connection after a network change: calls timed out for 19 h.
+// A connection silent for SendPingTimeout gets a PING; no answer within PingTimeout closes it.
+// A write blocked for 15 s also closes the connection (WriteByteTimeout).
 var Transport = func() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.HTTP2 = &http.HTTP2Config{SendPingTimeout: 15 * time.Second, PingTimeout: 10 * time.Second,
@@ -209,8 +177,7 @@ var Transport = func() *http.Transport {
 	return t
 }()
 
-// CheckRedirect follows a redirect only on the same host, and never from
-// https to http, and stops after 10 redirects as Go does by default.
+// Security: same host only, never from https to http; the default limit of 10 redirects applies.
 func CheckRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= 10 {
 		return fmt.Errorf("redirect refused: stopped after %d redirects", len(via))
@@ -228,17 +195,12 @@ func CheckRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// ConditionalResponse holds the outcome of a conditional HTTP GET using
-// If-None-Match (200 OK or 304 Not Modified).
 type ConditionalResponse struct {
 	NotModified bool
 	ETag        string
 	Raw         []byte
 }
 
-// GetConditional performs a GET request to path using the machine's token,
-// sending If-None-Match when etag is non-empty. Returns NotModified=true on
-// HTTP 304, the response ETag and body bytes on 2xx, or *Refusal / *Unreachable.
 func (c *Client) GetConditional(path, etag string) (ConditionalResponse, error) {
 	headers := map[string]string{"X-Odea-Token": c.Token}
 	if etag != "" {
@@ -281,8 +243,6 @@ func (c *Client) Raw(method, path string, body any, session string) (json.RawMes
 	return received(status, raw)
 }
 
-// received: the body of an answer as it came, nil when blank; *Refusal or
-// *Unreachable otherwise.
 func received(status int, raw []byte) (json.RawMessage, error) {
 	if status >= 400 {
 		return nil, DecodeRefusal(status, raw)
@@ -345,28 +305,15 @@ func (c *Client) send(method, path string, body any, session string) (int, []byt
 	return status, raw, nil
 }
 
-// Request: the machine's single point of HTTP execution — a request, without
-// token or Odea header: `Client.Raw` uses it to talk to Odea, and
-// `installation.poster`, `fournisseurs.getJSON` and `update.ReadManifest` for
-// their own calls (installation code, third-party providers, update
-// manifest), each with its own headers and its own reading of the body; a
-// single place builds the request, runs it and classifies a network error
-// (networkReason). It is not made for downloading a binary (`maj.telecharger`
-// writes in streaming, with its own long timeout): outside this scope.
-// ErrUnreadableAddress: the address given to Request is not a valid HTTP
-// request (never a network error: errors.Is tells it apart without comparing
-// text).
+// Not for binary downloads: those stream with their own long timeout.
+// ErrUnreadableAddress is never a network error: errors.Is tells them apart without comparing text.
 var ErrUnreadableAddress = errors.New("unreadable URL")
 
-// `h`: nil for a fresh client on Transport (the usual case); a caller that
-// has its own client (`Client.Http`, for example a test transport) passes
-// it.
 func Request(method, address string, body io.Reader, headers map[string]string, timeout time.Duration, h *http.Client) (status int, raw []byte, err error) {
 	status, raw, _, err = RequestHeaders(method, address, body, headers, timeout, h)
 	return status, raw, err
 }
 
-// RequestHeaders is Request, which also returns the response headers (`Retry-After` of a 429).
 func RequestHeaders(method, address string, body io.Reader, headers map[string]string, timeout time.Duration, h *http.Client) (status int, raw []byte, respHeaders http.Header, err error) {
 	req, err := http.NewRequest(method, address, body)
 	if err != nil {
@@ -395,11 +342,9 @@ func RequestHeaders(method, address string, body io.Reader, headers map[string]s
 	return rep.StatusCode, raw, rep.Header, nil
 }
 
-// ErrTimeout: sentinel for a network timeout; `errors.Is(err, api.ErrTimeout)` spots it.
 var ErrTimeout = errors.New("network timeout")
 
-// timeoutError: carries the same text as before ("TimeoutError : timed out"),
-// recognized by ErrTimeout via Is (errors.Is).
+// Keeps the text earlier versions printed ("TimeoutError : timed out"); errors.Is still recognizes it as ErrTimeout.
 type timeoutError struct{ text string }
 
 func (e *timeoutError) Error() string        { return e.text }

@@ -11,8 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// InstallationAccountInput describes one account bound to an installation
-// in PUT /api/v3/connector/installations (accounts[]).
 type InstallationAccountInput struct {
 	Provider       string
 	AccountKey     string
@@ -49,20 +47,7 @@ type InstallationItemInput struct {
 	AvailableCheckedAt string
 }
 
-type QuotaItemInput struct {
-	Provider     string
-	AccountKey   string
-	AccountLabel string
-	Scope        string
-	WindowName   string
-	Utilization  *float64
-	ResetsAt     *time.Time
-	MeasuredAt   *time.Time
-	Source       string
-	Reliability  string
-}
-
-// ScopeFillingView says how full a single quota scope is (nil without a reading).
+// Filling is nil without a reading.
 type ScopeFillingView struct {
 	Filling   *float64
 	Saturated bool
@@ -79,8 +64,7 @@ type ModelSelectionLevelView struct {
 	Candidates  []domain.LevelCandidate
 }
 
-// ToolAccountView pairs a tool account with its quotas, installations, and how full it is
-// (nil without a reading).
+// Filling is nil without a reading.
 type ToolAccountView struct {
 	Account        domain.ToolAccount
 	Quotas         []domain.QuotaWindow
@@ -97,14 +81,12 @@ type ModelSelectionView struct {
 	AutoSwitchOnUnavailable bool
 	Accounts                []ToolAccountView
 	Levels                  []ModelSelectionLevelView
-	// Choices are the owner's per-level model choices (#838).
-	Choices     []domain.LevelModelChoice
-	EvaluatedAt time.Time
+	Choices                 []domain.LevelModelChoice
+	EvaluatedAt             time.Time
 }
 
-// LevelConfigOf returns the owner's level settings — the per-level model
-// choices (#838) and the legacy rank-0 rows still read. They feed the max-tier
-// guardrail: a failed read is an error, never "no setting".
+// LevelConfigOf feeds the max-tier guardrail: a failed read is an error,
+// never "no setting" (#838).
 func (s *Service) LevelConfigOf(ctx context.Context, ownerUserID int64) (choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride, err error) {
 	if ownerUserID <= 0 {
 		return nil, nil, nil
@@ -122,12 +104,9 @@ func (s *Service) LevelConfigOf(ctx context.Context, ownerUserID int64) (choices
 	return choices, legacy, nil
 }
 
-// GuardedModelRank is the rank the max-tier guardrail gives the model that
-// will really run at the requested level: the explicit or arbitrated model,
-// else the default the installation declares for itself, ranked with the
-// owner's level settings (per-level choices #838, legacy rank-0 rows).
-// It also returns that model when nobody ranks it. An effort with its own
-// level settings is ranked by them.
+// GuardedModelRank ranks the model that will really run: the explicit or arbitrated one, else the
+// installation's declared default, with the owner's level settings (an effort may have its own,
+// #838). It also returns that model when nobody ranks it.
 func GuardedModelRank(tool, model, effort string, inst *domain.Installation, requestedRank int, choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride) (int, string) {
 	final := strings.TrimSpace(model)
 	if final == "" && inst != nil {
@@ -143,8 +122,6 @@ func GuardedModelRank(tool, model, effort string, inst *domain.Installation, req
 	return rank, ""
 }
 
-// declaredDefaultModel returns the model an installation marks as its own
-// default in its declared catalog ({"id": ..., "default": true}), or "".
 func declaredDefaultModel(rawCaps []byte) string {
 	if len(rawCaps) == 0 {
 		return ""

@@ -160,7 +160,6 @@ func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(strin
 func TestPublicLoginLockoutDoesNotBlockLAN(t *testing.T) {
 	_, _, doJSON, _, _, _, _, _ := newP2BTestEnv(t)
 
-	// Bootstrap initial platform admin with a personal code.
 	setupResp, setupBody := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":         "owner-lan",
 		"email":         "owner-lan@example.test",
@@ -173,7 +172,6 @@ func TestPublicLoginLockoutDoesNotBlockLAN(t *testing.T) {
 		t.Fatalf("setup failed: status=%d body=%v", setupResp.StatusCode, setupBody)
 	}
 
-	// Send 5 failed login attempts from a public IP.
 	publicHeaders := map[string]string{
 		"X-Odea-Interface": "1",
 		"X-Forwarded-For":  "203.0.113.42",
@@ -188,7 +186,6 @@ func TestPublicLoginLockoutDoesNotBlockLAN(t *testing.T) {
 		}
 	}
 
-	// 5th failed attempt locks that public IP and returns 429 with retry_after_s > 0.
 	resp5, body5 := doJSON(http.MethodPost, "/api/v3/ui/login", map[string]any{
 		"login": "owner-lan",
 		"code":  "wrong-code-1234",
@@ -201,7 +198,6 @@ func TestPublicLoginLockoutDoesNotBlockLAN(t *testing.T) {
 		t.Fatalf("attempt 5: expected retry_after_s > 0 in 429 body, got %v", body5)
 	}
 
-	// Subsequent attempt from the same public IP even with the right code stays locked (429 + retry_after_s > 0).
 	resp6, body6 := doJSON(http.MethodPost, "/api/v3/ui/login", map[string]any{
 		"login": "owner-lan",
 		"code":  "secret-pass-2026",
@@ -214,7 +210,6 @@ func TestPublicLoginLockoutDoesNotBlockLAN(t *testing.T) {
 		t.Fatalf("locked public IP retry: expected retry_after_s > 0 in 429 body, got %v", body6)
 	}
 
-	// Owner logging in from LAN (192.168.1.10) with the right code succeeds immediately.
 	lanResp1, lanBody1 := doJSON(http.MethodPost, "/api/v3/ui/login", map[string]any{
 		"login": "owner-lan",
 		"code":  "secret-pass-2026",
@@ -226,7 +221,6 @@ func TestPublicLoginLockoutDoesNotBlockLAN(t *testing.T) {
 		t.Fatalf("LAN (192.168.1.10) login should succeed despite public IP lockout: status=%d body=%v", lanResp1.StatusCode, lanBody1)
 	}
 
-	// Owner logging in from loopback (127.0.0.1) also succeeds immediately.
 	lanResp2, lanBody2 := doJSON(http.MethodPost, "/api/v3/ui/login", map[string]any{
 		"login": "owner-lan",
 		"code":  "secret-pass-2026",
@@ -256,8 +250,6 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now().UTC()
 
-	// Seed owner and guest user in the same organization and team_members,
-	// with guest having memberships.role = 'guest'.
 	var ownerID, guestID, orgID, teamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -300,7 +292,6 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		t.Fatalf("insert team_members: %v", err)
 	}
 
-	// Create machines and agents for owner and guest.
 	var ownerMachID, guestMachID, ownerAgentID, guestAgentID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, created_at)
@@ -327,7 +318,6 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		t.Fatalf("insert guest agent: %v", err)
 	}
 
-	// Create an open team thread owned by ownerID (guest is NOT a participant).
 	var threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, created_by, state, scope, team_id, team_visibility, created_at, last_activity_at)
@@ -337,7 +327,6 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		t.Fatalf("insert team thread: %v", err)
 	}
 
-	// Add a message in the team thread.
 	var msgID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, author_agent, kind, content, created_at)
@@ -350,7 +339,6 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		t.Fatalf("update last_message_id: %v", err)
 	}
 
-	// Add a read document and a review deck in the team thread.
 	var readDeckID, decideDeckID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO decks (thread_id, title, nature, audience, owner_agent, created_at)
@@ -372,7 +360,6 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		t.Fatalf("insert blocks: %v", err)
 	}
 
-	// Issue UI session cookies for owner and guest.
 	insertSession := func(userID int64, rawToken string) map[string]string {
 		sum := sha256.Sum256([]byte(rawToken))
 		if _, err := pool.Exec(ctx, `
@@ -398,7 +385,6 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		t.Fatalf("owner should see team thread in /ui/for-you, got %v", ownerFYBody)
 	}
 
-	// 1. Guest sees 0 threads, 0 documents, 0 decks in /api/v3/ui/for-you.
 	fyResp, fyBody := doJSON(http.MethodGet, "/api/v3/ui/for-you", nil, guestHeaders)
 	if fyResp.StatusCode != http.StatusOK {
 		t.Fatalf("guest /ui/for-you: status=%d body=%v", fyResp.StatusCode, fyBody)
@@ -413,7 +399,6 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		t.Fatalf("guest /ui/for-you leaked %d team decks: %v", len(decks), decks)
 	}
 
-	// 2. Guest sees 0 threads and 0 messages in /api/v3/ui/overview.
 	ovResp, ovBody := doJSON(http.MethodGet, "/api/v3/ui/overview", nil, guestHeaders)
 	if ovResp.StatusCode != http.StatusOK {
 		t.Fatalf("guest /ui/overview: status=%d body=%v", ovResp.StatusCode, ovBody)
@@ -427,7 +412,6 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		}
 	}
 
-	// 3. Guest sees 0 documents in /api/v3/ui/documents.
 	docResp, docBody := doJSON(http.MethodGet, "/api/v3/ui/documents", nil, guestHeaders)
 	if docResp.StatusCode != http.StatusOK {
 		t.Fatalf("guest /ui/documents: status=%d body=%v", docResp.StatusCode, docBody)
@@ -439,7 +423,6 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		t.Fatalf("guest /ui/documents leaked %d team items: %v", len(items), items)
 	}
 
-	// 4. Guest sees last_id == 0 and 0 items in /api/v3/ui/recent.
 	recResp, recBody := doJSON(http.MethodGet, "/api/v3/ui/recent?after=1", nil, guestHeaders)
 	if recResp.StatusCode != http.StatusOK {
 		t.Fatalf("guest /ui/recent: status=%d body=%v", recResp.StatusCode, recBody)
@@ -451,13 +434,11 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		t.Fatalf("guest /ui/recent leaked %d messages: %v", len(items), items)
 	}
 
-	// 5. Guest cannot list team agents via GET /api/v3/ui/teams/{team_id}/agents.
 	taResp, taBody := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/teams/%d/agents", teamID), nil, guestHeaders)
 	if taResp.StatusCode != http.StatusNotFound {
 		t.Fatalf("guest GET /ui/teams/%d/agents: expected 404, got %d body=%v", teamID, taResp.StatusCode, taBody)
 	}
 
-	// 6. Guest cannot create an availability on the team via POST /api/v3/ui/availabilities.
 	avResp, avBody := doJSON(http.MethodPost, "/api/v3/ui/availabilities", map[string]any{
 		"agent":     "guest-bot@guest-box",
 		"team_id":   teamID,
@@ -473,7 +454,6 @@ func TestEnrollInstallationRejectsInterfaceMachines(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now().UTC()
 
-	// Seed an owner user and two interface machines ('agora' and 'web-console').
 	var ownerID, agoraMachID, webConsoleMachID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -507,7 +487,6 @@ func TestEnrollInstallationRejectsInterfaceMachines(t *testing.T) {
 		}
 	}
 
-	// 1. Unbound code with machine "agora" is refused (422).
 	insertCode("TKAGRA22", nil)
 	resp1, body1 := doJSON(http.MethodPost, "/api/v3/enroll/installation", map[string]any{
 		"code":    "TKAGRA22",
@@ -517,7 +496,6 @@ func TestEnrollInstallationRejectsInterfaceMachines(t *testing.T) {
 		t.Fatalf("enroll machine 'agora': expected 422/409, got %d body=%v", resp1.StatusCode, body1)
 	}
 
-	// 2. Unbound code with machine "AGORA" (case-insensitive) is refused (422).
 	insertCode("TKAGRA33", nil)
 	resp2, body2 := doJSON(http.MethodPost, "/api/v3/enroll/installation", map[string]any{
 		"code":    "TKAGRA33",
@@ -527,7 +505,6 @@ func TestEnrollInstallationRejectsInterfaceMachines(t *testing.T) {
 		t.Fatalf("enroll machine 'AGORA': expected 422/409, got %d body=%v", resp2.StatusCode, body2)
 	}
 
-	// 3. Unbound code matching an existing is_interface=true machine ('web-console') is refused (409).
 	insertCode("TKFACE22", nil)
 	resp3, body3 := doJSON(http.MethodPost, "/api/v3/enroll/installation", map[string]any{
 		"code":    "TKFACE22",
@@ -537,7 +514,6 @@ func TestEnrollInstallationRejectsInterfaceMachines(t *testing.T) {
 		t.Fatalf("enroll interface machine 'web-console': expected 409/422, got %d body=%v", resp3.StatusCode, body3)
 	}
 
-	// 4. Bound code pointing directly to an is_interface=true machine is refused (409).
 	insertCode("TKBND222", &agoraMachID)
 	resp4, body4 := doJSON(http.MethodPost, "/api/v3/enroll/installation", map[string]any{
 		"code": "TKBND222",
@@ -546,7 +522,6 @@ func TestEnrollInstallationRejectsInterfaceMachines(t *testing.T) {
 		t.Fatalf("enroll bound interface machine: expected 409/422, got %d body=%v", resp4.StatusCode, body4)
 	}
 
-	// Verify zero tokens were issued for any is_interface=true machine.
 	var ifaceTokens int
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*)
@@ -560,7 +535,6 @@ func TestEnrollInstallationRejectsInterfaceMachines(t *testing.T) {
 		t.Fatalf("expected 0 tokens for interface machines, got %d", ifaceTokens)
 	}
 
-	// 5. Regular machine enrollment with an unbound code still succeeds.
 	insertCode("TKPK2222", nil)
 	resp5, body5 := doJSON(http.MethodPost, "/api/v3/enroll/installation", map[string]any{
 		"code":    "TKPK2222",

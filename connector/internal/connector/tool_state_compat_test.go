@@ -181,7 +181,6 @@ func TestDetectEvaluatesCompatibilityAndToolsViewExposesIt(t *testing.T) {
 		t.Fatalf("expected compatibility warning in ToolLines:\n%s", lines)
 	}
 
-	// Verify future /api/v3/ compatibility view helper produces the expected payload.
 	payload := compatibilityView(tool, inst)
 	if payload == nil || payload.Status != toolcompat.StatusAboveMax {
 		t.Fatalf("unexpected compatibilityView payload: %+v", payload)

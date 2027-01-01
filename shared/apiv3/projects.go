@@ -8,7 +8,6 @@ import (
 // DriftKind is the kind of a collector-reported repository drift.
 type DriftKind string
 
-// Drift kinds.
 const (
 	DriftKindSystemdUnit  DriftKind = "systemd_unit"
 	DriftKindTimer        DriftKind = "timer"
@@ -18,7 +17,6 @@ const (
 	DriftKindOther        DriftKind = "other"
 )
 
-// AllDriftKinds returns every drift kind.
 func AllDriftKinds() []DriftKind {
 	return []DriftKind{
 		DriftKindSystemdUnit,
@@ -30,7 +28,6 @@ func AllDriftKinds() []DriftKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k DriftKind) Valid() bool {
 	switch k {
 	case DriftKindSystemdUnit,
@@ -48,7 +45,6 @@ func (k DriftKind) Valid() bool {
 // PreflightIssueKind is the kind of a sheet pre-flight issue.
 type PreflightIssueKind string
 
-// Pre-flight issue kinds.
 const (
 	PreflightIssueKindAgentHandle     PreflightIssueKind = "agent_handle"
 	PreflightIssueKindOtherRepository PreflightIssueKind = "other_repository"
@@ -61,7 +57,6 @@ const (
 	PreflightIssueKindDomain          PreflightIssueKind = "domain"
 )
 
-// AllPreflightIssueKinds returns every pre-flight issue kind.
 func AllPreflightIssueKinds() []PreflightIssueKind {
 	return []PreflightIssueKind{
 		PreflightIssueKindAgentHandle,
@@ -76,7 +71,6 @@ func AllPreflightIssueKinds() []PreflightIssueKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k PreflightIssueKind) Valid() bool {
 	switch k {
 	case PreflightIssueKindAgentHandle,
@@ -97,18 +91,15 @@ func (k PreflightIssueKind) Valid() bool {
 // MachineKind is the kind of a machine (machines.kind).
 type MachineKind string
 
-// Machine kinds.
 const (
 	MachineKindMachine     MachineKind = "machine"
 	MachineKindApplication MachineKind = "application"
 )
 
-// AllMachineKinds returns every machine kind.
 func AllMachineKinds() []MachineKind {
 	return []MachineKind{MachineKindMachine, MachineKindApplication}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k MachineKind) Valid() bool {
 	switch k {
 	case MachineKindMachine, MachineKindApplication:
@@ -121,19 +112,16 @@ func (k MachineKind) Valid() bool {
 // SheetAuthorKind is the author kind of a repository sheet version.
 type SheetAuthorKind string
 
-// Sheet author kinds.
 const (
 	SheetAuthorKindHuman  SheetAuthorKind = "human"
 	SheetAuthorKindAgent  SheetAuthorKind = "agent"
 	SheetAuthorKindImport SheetAuthorKind = "import"
 )
 
-// AllSheetAuthorKinds returns every sheet author kind.
 func AllSheetAuthorKinds() []SheetAuthorKind {
 	return []SheetAuthorKind{SheetAuthorKindHuman, SheetAuthorKindAgent, SheetAuthorKindImport}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k SheetAuthorKind) Valid() bool {
 	switch k {
 	case SheetAuthorKindHuman, SheetAuthorKindAgent, SheetAuthorKindImport:
@@ -146,18 +134,15 @@ func (k SheetAuthorKind) Valid() bool {
 // RepoProposalStatus describes the outcome status of POST /api/v3/projects/propose.
 type RepoProposalStatus string
 
-// Repository proposal outcome statuses.
 const (
 	RepoProposalStatusPending          RepoProposalStatus = "pending"
 	RepoProposalStatusAlreadyConfirmed RepoProposalStatus = "already_confirmed"
 )
 
-// AllRepoProposalStatuses returns every valid repository proposal status.
 func AllRepoProposalStatuses() []RepoProposalStatus {
 	return []RepoProposalStatus{RepoProposalStatusPending, RepoProposalStatusAlreadyConfirmed}
 }
 
-// Valid reports whether s is a defined repository proposal status.
 func (s RepoProposalStatus) Valid() bool {
 	switch s {
 	case RepoProposalStatusPending, RepoProposalStatusAlreadyConfirmed:
@@ -170,18 +155,15 @@ func (s RepoProposalStatus) Valid() bool {
 // RepoProposalState describes the persisted inventory state of a proposed repository.
 type RepoProposalState string
 
-// Repository proposal inventory states.
 const (
 	RepoProposalStateDetected  RepoProposalState = "detected"
 	RepoProposalStateConfirmed RepoProposalState = "confirmed"
 )
 
-// AllRepoProposalStates returns every valid repository proposal state.
 func AllRepoProposalStates() []RepoProposalState {
 	return []RepoProposalState{RepoProposalStateDetected, RepoProposalStateConfirmed}
 }
 
-// Valid reports whether s is a defined repository proposal state.
 func (s RepoProposalState) Valid() bool {
 	switch s {
 	case RepoProposalStateDetected, RepoProposalStateConfirmed:

@@ -36,8 +36,7 @@ type usageComputedView struct {
 	quotaEstimates []apiv3.UsagePaidQuotaEstimate
 	quotaShares    map[int64]float64
 	quotaMargins   map[int64]float64
-	// unread names the secondary reads that failed.
-	unread []apiv3.UnreadPart
+	unread         []apiv3.UnreadPart
 }
 
 func (h *Handler) requireUsageActor(r *http.Request) (domain.Actor, error) {
@@ -189,7 +188,6 @@ func invalidUsageField(field, raw, whatToDo string) error {
 	)
 }
 
-// resolveUsageSessionSpaces loads session spaces with the parts that could not be read.
 // The Deps hook is a test seam only: it lets contract tests run without a database.
 func (h *Handler) resolveUsageSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
 	if h.deps.ResolveSessionSpacesForUsage != nil {
@@ -507,10 +505,8 @@ func (h *Handler) handleUsage(w http.ResponseWriter, r *http.Request) {
 	timer.Mark("write_json")
 }
 
-// attachUsageLineage fills the lineage of the sessions that took part in a
-// handoff chain. A chain can run through sessions of other spaces, which an
-// agent must not see: an agent session never gets lineage. A failed read leaves
-// the lineage absent, never an empty chain.
+// A handoff chain can run through sessions of other spaces, which an agent must not see: an agent
+// session never gets lineage. A failed read leaves the lineage absent, never an empty chain.
 func (h *Handler) attachUsageLineage(ctx context.Context, actor domain.Actor, contextMode string, view *usageComputedView) {
 	if h.deps.Sessions == nil || view.loadErr != nil || actor.Kind == domain.ActorSession || len(view.screen.Sessions) == 0 {
 		return
@@ -575,7 +571,6 @@ func (h *Handler) lineageVisibilityWithCache(
 	}
 }
 
-// noteUnread adds a failed read of the handler to the parts of an answer.
 func (h *Handler) noteUnread(ctx context.Context, parts []apiv3.UnreadPart, part apiv3.UnreadPart, err error) []apiv3.UnreadPart {
 	unread := sessionapp.NewUnreadParts(h.deps.Logger)
 	unread.Read(ctx, part, err)

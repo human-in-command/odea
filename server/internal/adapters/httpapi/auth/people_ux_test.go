@@ -154,7 +154,6 @@ func TestInvitationWithoutEmailFlow(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now()
 
-	// Seed owner user, organization, default team, and a custom team.
 	var ownerID, orgID, teamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -208,14 +207,12 @@ func TestInvitationWithoutEmailFlow(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// 1. Creating an invitation with an invalid email still returns 422.
 	resp, body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID),
 		map[string]any{"role": "member", "team_id": teamID, "email": "not-an-email"}, ownerHeaders)
 	if resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422 for malformed email, got %d %v", resp.StatusCode, body)
 	}
 
-	// 2. Creating an invitation with NO email succeeds and returns email=null.
 	resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID),
 		map[string]any{"role": "member", "team_id": teamID, "label": "Design"}, ownerHeaders)
 	if resp.StatusCode != http.StatusCreated {
@@ -229,7 +226,6 @@ func TestInvitationWithoutEmailFlow(t *testing.T) {
 		t.Fatalf("expected invitation code, got %v", body)
 	}
 
-	// 3. Preview works cleanly for a link-only invitation.
 	resp, body = doJSON(http.MethodPost, "/api/v3/ui/invitations/preview",
 		map[string]any{"code": invCode}, map[string]string{"X-Odea-Interface": "1"})
 	if resp.StatusCode != http.StatusOK {
@@ -239,7 +235,6 @@ func TestInvitationWithoutEmailFlow(t *testing.T) {
 		t.Fatalf("unexpected preview payload: %v", body)
 	}
 
-	// 4. Accepting the link-only invitation with display_name + personal_code (no email) creates User 2 in the team.
 	resp, body = doJSON(http.MethodPost, "/api/v3/ui/invitations/accept",
 		map[string]any{"code": invCode, "display_name": "Partner Guest", "personal_code": "shared-secret-99"},
 		map[string]string{"X-Odea-Interface": "1"})
@@ -269,7 +264,6 @@ func TestInvitationWithoutEmailFlow(t *testing.T) {
 		t.Fatalf("expected new user %d to be a member of team %d", user2ID, teamID)
 	}
 
-	// 5. Creating a second link-only invitation (explicit email: null) and accepting with an optional email also works.
 	resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID),
 		map[string]any{"role": "member", "team_id": teamID, "email": nil}, ownerHeaders)
 	if resp.StatusCode != http.StatusCreated {
@@ -419,7 +413,6 @@ func TestTeamExplicitInvitationAndSafeDeletion(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now().UTC()
 
-	// Seed owner, organization, a legacy default "General" team, and a dedicated "Design" team.
 	var ownerID, orgID, generalTeamID, designTeamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -474,7 +467,6 @@ func TestTeamExplicitInvitationAndSafeDeletion(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// 1. Invite a new member explicitly into the Design team.
 	resp, body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID),
 		map[string]any{"role": "member", "team_id": designTeamID, "label": "Designer"}, ownerHeaders)
 	if resp.StatusCode != http.StatusCreated {
@@ -482,7 +474,6 @@ func TestTeamExplicitInvitationAndSafeDeletion(t *testing.T) {
 	}
 	invCode := body["code"].(string)
 
-	// Accept invitation as a new member.
 	resp, body = doJSON(http.MethodPost, "/api/v3/ui/invitations/accept",
 		map[string]any{"code": invCode, "display_name": "Design Member", "personal_code": "design-passphrase-99"},
 		map[string]string{"X-Odea-Interface": "1"})
@@ -519,7 +510,6 @@ func TestTeamExplicitInvitationAndSafeDeletion(t *testing.T) {
 		t.Fatalf("invited member was silently added to default General team (%d)", generalTeamID)
 	}
 
-	// 2. Seed one thread in Design so Design is non-empty, while a newly created Empty team has 0 threads.
 	var ownerMachID, ownerAgentID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface, created_at)
@@ -555,7 +545,6 @@ func TestTeamExplicitInvitationAndSafeDeletion(t *testing.T) {
 		t.Fatalf("create empty team invitation: got %d %v", resp.StatusCode, body)
 	}
 
-	// Verify GET /api/v3/ui/people reports accurate thread_count on each team.
 	resp, body = doJSON(http.MethodGet, "/api/v3/ui/people", nil, ownerHeaders)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get people: got %d %v", resp.StatusCode, body)
@@ -574,19 +563,16 @@ func TestTeamExplicitInvitationAndSafeDeletion(t *testing.T) {
 		t.Fatalf("expected empty team thread_count=0, got %d", countsByID[emptyTeamID])
 	}
 
-	// 3. Regular member cannot delete a team -> 403.
 	resp, body = doJSON(http.MethodDelete, fmt.Sprintf("/api/v3/ui/teams/%d", emptyTeamID), nil, memberHeaders)
 	if resp.StatusCode != http.StatusForbidden || body["error"] != "not_organization_admin" {
 		t.Fatalf("expected 403 not_organization_admin for member delete, got %d %v", resp.StatusCode, body)
 	}
 
-	// 4. Deleting a non-empty team returns 409 team_not_empty.
 	resp, body = doJSON(http.MethodDelete, fmt.Sprintf("/api/v3/ui/teams/%d", designTeamID), nil, ownerHeaders)
 	if resp.StatusCode != http.StatusConflict || body["error"] != "team_not_empty" {
 		t.Fatalf("expected 409 team_not_empty for non-empty team, got %d %v", resp.StatusCode, body)
 	}
 
-	// 5. Deleting an empty team succeeds -> 200 and team row is removed.
 	resp, body = doJSON(http.MethodDelete, fmt.Sprintf("/api/v3/ui/teams/%d", emptyTeamID), nil, ownerHeaders)
 	if resp.StatusCode != http.StatusOK || body["deleted"] != true {
 		t.Fatalf("expected 200 deleted=true for empty team, got %d %v", resp.StatusCode, body)

@@ -56,7 +56,6 @@ func TestRetryListIsBounded(t *testing.T) {
 	}
 }
 
-// pausedEnv is failedReadEnv with its paid account made free and a launch on it.
 func pausedEnv() (*Service, *failingReads, domain.Action) {
 	svc, repo := failedReadEnv()
 	repo.toolAccounts[0].BillingTier = domain.BillingTierFree

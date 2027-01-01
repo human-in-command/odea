@@ -97,7 +97,8 @@
   font-size: 13.5px; line-height: 1.45; }
 .fp-sentence.vide { color: var(--faint); }
 .fp-nav { margin-top: 10px; }
-.fp-in { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.fp-in { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px;
+  max-height: 45dvh; overflow-y: auto; }
 .fp-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .fp-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
   border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px 4px 6px;
@@ -122,7 +123,7 @@ button.fp-chip-b { cursor: pointer; }
 .fp-footer-act { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 @media (max-width: 720px) {
   .fp-veil { padding: 0; }
-  .fp-fen { width: 100%; min-height: 100vh; min-height: 100dvh; max-height: none;
+  .fp-fen { width: 100%; min-height: 100vh; min-height: 100dvh; max-height: 100vh; max-height: 100dvh;
     margin: 0; border: 0; border-radius: 0; }
   .fp-footer-act .btn { min-height: 44px; }
 }

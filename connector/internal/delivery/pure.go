@@ -21,8 +21,8 @@ func dans(l []string, s string) bool {
 	return false
 }
 
-// ReadWelcome: the start signal of a hook shim, validated. The PID is required and checked against the caller's ancestry;
-// the messaging token is never returned. ZCode: the key is a `sess_…`, and the PID that of the hook shim's ZCode process.
+// The PID is checked against the caller's ancestry; the messaging token is never returned.
+// ZCode: the key is a sess_... and the PID is that of the hook shim's ZCode process.
 func (a *Welcome) ReadWelcome(raw any) (contract.Signal, error) {
 	var zero contract.Signal
 	obj, ok := rawObjectMap(raw)
@@ -66,8 +66,6 @@ func (a *Welcome) ReadWelcome(raw any) (contract.Signal, error) {
 	if bv, ok := jsonBoolStrict(m["live_watch"]); ok {
 		s.LiveWatch = bv
 	}
-	// the spawn the session is born from, and the Claude Code job from which
-	// the hook shim draws it (the adapter reads it, FixSignal).
 	s.Action = actionOfRaw(m["action"])
 	if j, ok := jsonStringStrict(m["job"]); ok {
 		s.Job = j
@@ -116,18 +114,17 @@ func (s DeclarationSystem) empty() bool {
 }
 
 type DeclarationPayload struct {
-	AgentType  string             `json:"agent_type"`
-	Repo       string             `json:"repo"`
-	Adapter    string             `json:"adapter"`
-	Cwd        string             `json:"cwd"`
-	SessionKey string             `json:"session_key"`
-	PID        int                `json:"pid,omitempty"`
-	System     *DeclarationSystem `json:"system,omitempty"`
-	Role       string             `json:"role,omitempty"`
-	Action     int64              `json:"action,omitempty"`
-	Remote     string             `json:"remote,omitempty"`
-	RepoRoot   string             `json:"repo_root,omitempty"`
-	// FolderProof: the identity of the git root folder, empty for a linked worktree.
+	AgentType             string              `json:"agent_type"`
+	Repo                  string              `json:"repo"`
+	Adapter               string              `json:"adapter"`
+	Cwd                   string              `json:"cwd"`
+	SessionKey            string              `json:"session_key"`
+	PID                   int                 `json:"pid,omitempty"`
+	System                *DeclarationSystem  `json:"system,omitempty"`
+	Role                  string              `json:"role,omitempty"`
+	Action                int64               `json:"action,omitempty"`
+	Remote                string              `json:"remote,omitempty"`
+	RepoRoot              string              `json:"repo_root,omitempty"`
 	FolderProof           string              `json:"folder_proof,omitempty"`
 	PathCaseInsensitive   bool                `json:"path_case_insensitive,omitempty"`
 	SessionSecret         apiv3.SessionSecret `json:"session_secret,omitempty"`
@@ -144,8 +141,7 @@ func (p DeclarationPayload) WithSecrets(pair sessionsecrets.Pair) DeclarationPay
 	return p
 }
 
-// The adapter's optional capabilities are contract.AdapterName and contract.DeclarationFields.
-// ZCode never sends a pid: one ZCode process carries several sessions, so it does not designate its own.
+// ZCode never sends a pid: one ZCode process carries several sessions, so its pid designates none.
 func DeclarationBody(sig contract.Signal, repo string, system contract.System, o contract.Tool) DeclarationPayload {
 	tool := sig.Tool
 	adapter := tool
@@ -177,8 +173,6 @@ func DeclarationBody(sig contract.Signal, repo string, system contract.System, o
 			body.System = &sy
 		}
 	}
-	// the spawn the session is born from — Odea attaches it as soon as it
-	// is declared, its welcome sheet says its birth.
 	if sig.Action > 0 {
 		body.Action = sig.Action
 	}
@@ -193,8 +187,7 @@ func DeclarationBody(sig contract.Signal, repo string, system contract.System, o
 	return body
 }
 
-// The label comes from the adapter's Label(), looked up in the welcome's registry; "?" or the raw name if unknown locally,
-// since the identity may come from Odea, not from this machine.
+// Unknown labels fall back to "?" or the raw name: the identity may come from Odea, not from this machine.
 func (a *Welcome) IdentityLine(ident contract.WelcomeIdentity, sid int64, code, role string) string {
 	repo := ident.Repo
 	if repo == "" {
@@ -234,7 +227,6 @@ func WelcomeSheetPath(sid int64, source string) string {
 	return welcomeSheetPath(sid, source != "startup")
 }
 
-// The short path is asked again when the full sheet exceeds the tool's cap (BoundWelcome, served.go).
 func welcomeSheetPath(sid int64, short bool) string {
 	c := ""
 	if short {

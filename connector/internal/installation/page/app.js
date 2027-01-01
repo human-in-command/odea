@@ -4,12 +4,11 @@
   const L = globalThis.AgoraTexts;
   const langue = L.language(navigator);
   const T = (cle, valeurs) => L.text(langue, cle, valeurs);
-  const dit = (t) => L.go(langue, t);  // what the binary wrote
-  // The kinds of elements asked here. The others (accounts, projects, environments) keep
-  // what detection proposed: they are set on the Machines screen.
+  const dit = (t) => L.go(langue, t);
+  // Only these kinds are asked here; the others are set later on the Machines screen.
   const ordre = [['outil', 'tools'], ['racine', 'roots'], ['ancien', 'legacy']];
-  // The naming rule, said at the field (the server's RE_MACHINE).
-  const RE_MACHINE = /^(?!odea$)[a-z0-9][a-z0-9-]{0,62}$/;  // "odea" is reserved
+  // Must stay identical to the server's `RE_MACHINE`.
+  const RE_MACHINE = /^(?!odea$)[a-z0-9][a-z0-9-]{0,62}$/;
   const REGLE_NOM = T('name_rule');
   let detection = null, fin = 0, envoye = false, ensuite = '';
   let verif = null, verifTimer = null, verifSeq = 0;
@@ -79,8 +78,6 @@
     for (const t of d.notes || []) n.appendChild(el('p', 'note', dit(t)));
   }
 
-  /** The name checked while typing: the rule first (local), then Odea
-   *  (free, already enrolled, reinstalled by this code). */
   function nomChange(initial) {
     const nom = $('nom').value.trim();
     const st = $('nom-etat');
@@ -103,7 +100,7 @@
         if (seq !== verifSeq) return;
         verif = v.state ? v : null;
         if (verif) montrerVerif(verif); else { st.textContent = ''; }
-      } catch (e) { /* validation will tell the rest */ }
+      } catch (e) { }
     }, initial ? 0 : 400);
   }
 
@@ -139,7 +136,6 @@
       const lib = { en_cours: 'in_progress', fait: 'done', echec: 'failed', saute: 'skipped' }[e.etat];
       li.appendChild(el('span', 'etat ' + e.etat, T(lib)));
       li.appendChild(el('span', '', dit(e.nom)));
-      // What the user may have to act on; the rest goes to the details.
       if (e.detail && (e.etat === 'en_cours' || e.etat === 'echec')) li.appendChild(el('pre', '', dit(e.detail)));
       else if (e.detail) technique.push(dit(e.nom), ...dit(e.detail).split('\n').map((l) => '  ' + l));
       o.appendChild(li);
@@ -149,7 +145,6 @@
     $('technique').textContent = technique.join('\n');
     $('details').hidden = !technique.length;
     if (v.fini) {
-      // Installed, but an expected capability is missing.
       const manque = v.code === 0 && v.etapes.some((e) => e.etat === 'echec');
       b.appendChild(el('div', 'fin', T(v.code !== 0 ? 'ended_error' : manque ? 'ended_missing' : 'ended')));
       msg(T(v.code !== 0 ? 'said_error' : manque ? 'said_missing' : 'said_ended'), v.code !== 0 || manque);
@@ -175,7 +170,7 @@
     }
     if (r.status !== 202) {
       let t = T('refused', { status: r.status });
-      try { t = dit((await r.json()).erreur || t); } catch (e) { /* raw text */ }
+      try { t = dit((await r.json()).erreur || t); } catch (e) { }
       msg(t, true);
       $('valider').disabled = false;
       return;

@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// The undeclared_session refusal names ODEA_REPO=aucun and a remedy an
-// agent can apply on its own (not "resume the conversation").
 func TestUndeclaredRefusalReachableRemedy(t *testing.T) {
 	_, err := Pick([]int{4242, 3000}, map[int][2]string{3000: {"claude-code", "cle-off"}},
 		testSessions(t), testTools, nil, "")

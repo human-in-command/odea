@@ -27,7 +27,6 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 	acquired, err := s.withTickLock(ctx, "sweeper", lockKeySweeper, func(lockCtx context.Context) error {
 		s.purgeExpiredState(lockCtx)
 
-		// 1. Thread freshness: cold-close stale open threads, archive old closed threads.
 		n, te, err := s.sweepThreadFreshness(lockCtx, now)
 		if err != nil {
 			return err
@@ -35,7 +34,6 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 		effects += n
 		threadEvents = append(threadEvents, te...)
 
-		// 1b. Close open threads whose agents are all gone.
 		n, te, err = s.sweepThreadsWithoutAgent(lockCtx, now)
 		if err != nil {
 			return err
@@ -43,7 +41,6 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 		effects += n
 		threadEvents = append(threadEvents, te...)
 
-		// 2. Expire idle sessions and remove them cleanly from threads.
 		n, te, err = s.sweepIdleSessions(lockCtx, now)
 		if err != nil {
 			return err
@@ -51,7 +48,6 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 		effects += n
 		threadEvents = append(threadEvents, te...)
 
-		// 3. Expire orphan actions (requested/in_progress past timeout).
 		n, te, err = s.sweepOrphanActions(lockCtx, now)
 		if err != nil {
 			return err
@@ -59,14 +55,12 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 		effects += n
 		threadEvents = append(threadEvents, te...)
 
-		// 3b. Cancel open manual compaction actions whose target session has ended.
 		cancelledCompactions, cErr := s.stores.Cleanup.CancelCompactionsOfEndedSessions(lockCtx, now)
 		if cErr != nil {
 			return cErr
 		}
 		effects += len(cancelledCompactions)
 
-		// 4. Expire timed-out handoffs and complete pending gentle ends.
 		n, me, err := s.sweepHandoffs(lockCtx, now)
 		if err != nil {
 			return err
@@ -74,7 +68,6 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 		effects += n
 		machineEvents = append(machineEvents, me...)
 
-		// 5. Expire overdue pending invitations.
 		n, te, err = s.sweepPendingInvitations(lockCtx, now)
 		if err != nil {
 			return err
@@ -82,7 +75,6 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 		effects += n
 		threadEvents = append(threadEvents, te...)
 
-		// 6. Expire overdue team availabilities.
 		n, te, err = s.sweepExpiredAvailabilities(lockCtx, now)
 		if err != nil {
 			return err
@@ -90,16 +82,13 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 		effects += n
 		threadEvents = append(threadEvents, te...)
 
-		// 7. Retention purges (activity_minutes > 7d, auth_refusals & ui_logins > 90d).
-		// 8. Archive unattached carrier=false attachments older than 24h (never delete).
+		// Unattached attachments are archived, never deleted.
 		archivedEffects, err := s.runSweeperRetention(lockCtx, now)
 		if err != nil {
 			return err
 		}
 		effects += archivedEffects
 
-		// 9. Close permission wait cards and permission requests that can no
-		// longer be answered (ended session, passed deadline).
 		n, swept, err := s.sweepPermissions(lockCtx, now)
 		if err != nil {
 			return err
@@ -118,8 +107,7 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 	return effects, nil
 }
 
-// purgeExpiredState removes expired volatile entries. A failure is logged here
-// and not returned, so the other sweeper tasks still run.
+// A failure is logged here and not returned, so the other sweeper tasks still run.
 func (s *Service) purgeExpiredState(ctx context.Context) {
 	if s.ephemeral == nil {
 		return

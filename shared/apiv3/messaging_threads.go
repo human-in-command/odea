@@ -1,7 +1,5 @@
 package apiv3
 
-// Shared thread, participant, decision, and wakeup wire DTOs.
-
 // Participant is a participant of a thread on the wire.
 type Participant struct {
 	ID               int64           `json:"id"`

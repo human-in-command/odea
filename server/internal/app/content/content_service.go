@@ -19,9 +19,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Service core: struct, constructor, shared authorization and
-// notification helpers used across the content domain files.
-
 const gatewayCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 type Stores struct {
@@ -77,8 +74,6 @@ type Stores struct {
 	UIDocReads         contentports.UIDocumentsReadRepository
 }
 
-// Service implements use cases for documents, attachments, review decks,
-// guest gateways, and AEAD-encrypted secrets.
 type Service struct {
 	tx                ports.TxManager
 	stores            Stores
@@ -133,15 +128,13 @@ func (s *Service) decryptDeckBlocks(deck *domain.Deck) error {
 	return nil
 }
 
-// SetEventBus attaches a real-time EventBus so targeted deck breadcrumbs wake
-// the recipient's connector immediately on machine_<id>.
+// Targeted deck breadcrumbs wake the recipient's connector immediately on machine_<id>.
 func (s *Service) SetEventBus(bus ports.EventBus) {
 	s.bus = bus
 }
 
-// SetThreadReadChecker attaches the canonical thread-read authorization check
-// (MessagingService.CanReadThread) so cross-thread attachment, remark, and
-// proposal visibility strictly follows the messaging authorization rules.
+// With CanReadThread, cross-thread attachment, remark and proposal visibility strictly follows
+// the messaging authorization rules.
 func (s *Service) SetThreadReadChecker(fn func(ctx context.Context, actor domain.Actor, threadID int64) (bool, error)) {
 	s.threadReadChecker = fn
 }
@@ -191,8 +184,6 @@ func (s *Service) DeriveGatewayCode(salt string) (string, bool) {
 	return "agp-" + encoded, true
 }
 
-// RecomputeGatewayCode returns the clear-text activation code for a pending
-// gateway when it can be verified against gw.CodeHash.
 func (s *Service) RecomputeGatewayCode(gw domain.GatewayRecord, now time.Time) (string, bool) {
 	if gw.State(now) != domain.GatewayStateToActivate {
 		return "", false
@@ -257,8 +248,6 @@ func (s *Service) requireThreadReadableOperator(ctx context.Context, actor domai
 	return thread, nil
 }
 
-// requireThreadReadableSession checks a session's participation and scope on the
-// thread; team-scoped threads additionally verify the session's team scope.
 func (s *Service) requireThreadReadableSession(ctx context.Context, actor domain.Actor, threadID int64, thread domain.ThreadSummary) (domain.ThreadSummary, error) {
 	ok, err := s.stores.Threads.IsThreadParticipant(ctx, threadID, actor.AgentID)
 	if err != nil {
@@ -282,7 +271,6 @@ func (s *Service) requireThreadReadableSession(ctx context.Context, actor domain
 	return thread, nil
 }
 
-// refuseOutsideThread refuses a session that is not in the thread.
 func refuseOutsideThread(th domain.ThreadSummary, admitted bool) *domain.Refusal {
 	return domain.RefuseNotParticipant(domain.OutsideThread{
 		ID:             th.ID,
@@ -294,8 +282,6 @@ func refuseOutsideThread(th domain.ThreadSummary, admitted bool) *domain.Refusal
 	}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID."))
 }
 
-// sessionHasTeamThreadScope reports whether the session actor holds team scope
-// on the thread, from its explicit session-team grant when it has one.
 func (s *Service) sessionHasTeamThreadScope(ctx context.Context, actor domain.Actor, threadID int64, thread domain.ThreadSummary) (bool, error) {
 	if thread.TeamID == nil || *thread.TeamID <= 0 || actor.AgentID <= 0 {
 		return false, nil
@@ -411,11 +397,8 @@ func (s *Service) DeleteObject(ctx context.Context, key string) error {
 	return s.objects.Delete(ctx, key)
 }
 
-// WarnAgent stores a targeted breadcrumb for the author of a deck or block after
-// a mutation. lineFor composes the line from the acting identity's name. It
-// returns the notified agent's name, or "" when nobody is notified (the actor is
-// the author, or the author left the thread). Failures never undo the mutation:
-// callers treat the error as best effort.
+// Returns "" when nobody is notified (the actor is the author, or the author left the thread).
+// Failures never undo the mutation: callers treat the error as best effort.
 func (s *Service) WarnAgent(
 	ctx context.Context,
 	actor domain.Actor,

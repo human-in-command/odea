@@ -2,15 +2,9 @@
 
 package main
 
-// The takeover on Windows (decision: update.DecideHandover).
-//
-// The only process ever terminated: the holder of the connecteur.lock lock,
-// identified by the pid it wrote in it, opened ONCE (the handle pins the
-// process: the checks and the stop target the same object, a reused pid
-// cannot slip in between), whose executable is an agora from ~/.odea/bin,
-// and of a version older than this one. The lock is checked again to be
-// held, by the same pid, right before TerminateProcess. Nothing else:
-// neither its children, nor a process outside ~/.odea/bin.
+// Windows takeover: the only process ever terminated is the lock holder, opened ONCE (the handle pins it: a reused pid cannot slip in).
+// It must be an agora from ~/.odea/bin and older than this one; the lock is checked again right before TerminateProcess.
+// Never its children, never a process outside ~/.odea/bin.
 
 import (
 	"errors"
@@ -30,15 +24,8 @@ import (
 	"odea/connector/internal/version"
 )
 
-// shutdownDoneWait: after TerminateProcess, the wait for its end.
 const shutdownDoneWait = 10 * time.Second
 
-// takeOver: the lock `chemin` is held. Until update.LockRetakeTimeout,
-// retry to take it; if its holder is an older connector, stop it (at its
-// request, otherwise terminated); if it exits on its own or no longer
-// exists, take the lock back. Returns the lock taken, otherwise logs the
-// refusal and returns nil. `service`: started as a service (not
-// `--une-fois`).
 func takeOver(m contract.Machine, path string, ch state.Paths, service bool, log func(string)) contract.Lock {
 	if exe, err := os.Executable(); !service || err != nil || !strings.EqualFold(filepath.Dir(exe), ch.Bin) {
 		raw, _ := os.ReadFile(path)
@@ -57,9 +44,7 @@ func takeOver(m contract.Machine, path string, ch state.Paths, service bool, log
 	return nil
 }
 
-// windowsOperations: update.HandoverActions on this machine. The holder's handle is
-// opened ONCE per pid (it pins the process: checks and stop target the same
-// object, a reused pid cannot slip in between).
+// The holder's handle is opened once per pid: a reused pid cannot slip in between the checks and the stop.
 type windowsOperations struct {
 	m       contract.Machine
 	path    string
@@ -68,7 +53,7 @@ type windowsOperations struct {
 	lock    contract.Lock
 	pid     int
 	h       windows.Handle
-	answers bool // the socket answered at the last Observe
+	answers bool
 }
 
 func (g *windowsOperations) TakeLock() bool {
@@ -89,7 +74,7 @@ func (g *windowsOperations) Observed() update.Holder {
 			if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, uint32(pid)); err == nil {
 				g.h = h
 			} else if errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
-				g.h = 0 // this pid does not exist
+				g.h = 0
 			}
 		}
 	}
@@ -103,7 +88,7 @@ func (g *windowsOperations) Observed() update.Holder {
 		det.ImageInBin = update.AgoraImage(processImage(g.h), g.bin)
 		det.Created = processCreation(g.h)
 		var code uint32
-		det.Missing = windows.GetExitCodeProcess(g.h, &code) == nil && code != 259 // STILL_ACTIVE
+		det.Missing = windows.GetExitCodeProcess(g.h, &code) == nil && code != 259 // STILL_ACTIVE (259): the process is still running, not exited.
 	}
 	return det
 }
@@ -112,20 +97,19 @@ func (g *windowsOperations) RequestShutdown() {
 	shim.SendSignal(g.m, stopSignal, stopPayload(version.Version), 5*time.Second, false)
 }
 
-// Finish: TerminateProcess on the handle opened by Observe, after
-// checking again that the lock is still held, by this pid.
+// Check again that the lock is still held by this pid, right before TerminateProcess.
 func (g *windowsOperations) Finish(pid int) error {
 	if pid != g.pid || g.h == 0 {
 		return fmt.Errorf("process %d unreachable: never terminated blindly", pid)
 	}
 	if !machine.LockHeld(g.path) {
-		return nil // released on its own: the next try takes it
+		return nil
 	}
 	if raw, _ := os.ReadFile(g.path); update.ReadLockPID(raw) != pid {
 		return fmt.Errorf("lock holder changed during check: nothing terminated")
 	}
 	var code uint32
-	if windows.GetExitCodeProcess(g.h, &code) != nil || code != 259 { // STILL_ACTIVE
+	if windows.GetExitCodeProcess(g.h, &code) != nil || code != 259 { // STILL_ACTIVE (259): the process is still running, not exited.
 		return nil
 	}
 	if err := windows.TerminateProcess(g.h, 1); err != nil {
@@ -158,7 +142,6 @@ func processExists(pid int) bool {
 	return !errors.Is(err, windows.ERROR_INVALID_PARAMETER)
 }
 
-// processImage: the path of the process's executable ("": unreadable).
 func processImage(h windows.Handle) string {
 	buf := make([]uint16, windows.MAX_LONG_PATH)
 	n := uint32(len(buf))
@@ -168,7 +151,6 @@ func processImage(h windows.Handle) string {
 	return windows.UTF16ToString(buf[:n])
 }
 
-// processCreation: the creation time of the process (zero: unreadable).
 func processCreation(h windows.Handle) time.Time {
 	var c, e, k, u windows.Filetime
 	if err := windows.GetProcessTimes(h, &c, &e, &k, &u); err != nil {
@@ -177,11 +159,7 @@ func processCreation(h windows.Handle) time.Time {
 	return time.Unix(0, c.Nanoseconds()).UTC()
 }
 
-// stopBeforeRestart: `odea update` on Windows, before restarting the task:
-// the connector in place, if it is older than `fresh` and knows how to stop
-// on request, is stopped through its socket (it can live outside the task,
-// which schtasks /End does not reach). Otherwise the new instance will take
-// over at startup (takeOver).
+// schtasks /End does not reach a connector running outside the task: stop it through its socket first.
 func stopBeforeRestart(m contract.Machine, fresh string, say func(string)) {
 	vs, answers, shutdown := socketState(m, 3*time.Second, stopSignal)
 	send, line := shutdownBeforeRestartDecision(vs, answers, shutdown, fresh)

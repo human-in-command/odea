@@ -9,7 +9,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/sessions/{session_id}/compact":                                       true,
 		"PATCH /api/v3/admin/feedback/{id}":                                                   true,
 		"POST /api/v3/ui/enroll/{user_code}/approve":                                          true,
-		"PUT /api/v3/connector/quotas":                                                        true,
 		"PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}":    true,
 		"PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}":                            true,
 		"PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}": true,
@@ -60,7 +59,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve":   "emptyBody",
 	},
 	silent: map[string]string{
-		"POST /api/v3/connector/incidents":                "keep=incidentPayload",
 		"POST /api/v3/ui/threads/{thread_id}/attachments": "multipart,json",
 		"POST /api/v3/ui/threads/{thread_id}/messages":    "text",
 	},

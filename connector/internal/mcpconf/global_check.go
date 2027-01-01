@@ -12,21 +12,12 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// CheckGlobalJSONFile audits a tool's global JSON configuration file against
-// `allowed` (`allowed_global_mcps`). When `allowed` is nil (option absent),
-// auditing is disabled and nil is returned without reading the file. When
-// `allowed` is non-nil (including an empty slice `[]string{}`), only server
-// names are inspected (values are never read or returned): missing file returns
-// nil, while an unreadable file or any active (non-disabled) server outside
-// `allowed` returns a GlobalRefusal naming the server(s) and file path.
+// Only server names are read, never their values. Opt-in: a nil allowed list disables the audit.
 func CheckGlobalJSONFile(path string, allowed []string, keyPath ...string) error {
 	return CheckGlobalFiles([]GlobalFile{{Path: path, KeyPath: keyPath}}, allowed)
 }
 
-// GlobalRefusal: the audit of a tool's global MCP configuration refused it
-// (a server outside `allowed_global_mcps`, an unreadable or invalid file). The
-// machine owner lifts it by editing the file or the allowlist, and every
-// attempt reads both again: a delivery keeps its messages and tries later.
+// Every attempt reads the file and the allowlist again: a refused delivery keeps its messages and retries later.
 type GlobalRefusal struct{ Reason string }
 
 func (e *GlobalRefusal) Error() string { return e.Reason }
@@ -158,7 +149,6 @@ func ReadGlobalDoc(file GlobalFile) (map[string]json.RawMessage, error) {
 }
 
 func tomlToJSON(raw []byte) ([]byte, error) {
-	// Free-form by nature, turned into JSON at once.
 	var doc any
 	if err := toml.Unmarshal(raw, &doc); err != nil {
 		return nil, err
@@ -188,10 +178,7 @@ func isJSONNull(raw json.RawMessage) bool {
 	return len(t) == 0 || bytes.Equal(t, []byte("null"))
 }
 
-// CheckGlobalServers verifies that every server in activeNames is listed in
-// allowed. When allowed is nil (option absent), auditing is disabled and nil
-// is returned. When allowed is non-nil (even empty), every active server not
-// in allowed is refused. Pure.
+// Opt-in: a nil allowed list disables the audit; a non-nil empty one refuses every active server.
 func CheckGlobalServers(path string, activeNames, allowed []string) error {
 	if allowed == nil || len(activeNames) == 0 {
 		return nil
