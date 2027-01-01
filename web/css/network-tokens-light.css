@@ -1,7 +1,7 @@
 [data-theme="clair"] {
-  --scene-fond: #e6eefd;
+  --scene-fond: #f4f5fb;
   --scene-brume: 0.0007;
-  --scene-aurore-1: rgba(70,110,255,.22);
+  --scene-aurore-1: rgba(140,120,255,.17);
   --scene-aurore-2: rgba(60,200,255,.13);
   --scene-aurore-3: rgba(140,120,255,.10);
   --scene-depot-0: #064cce;
@@ -131,8 +131,8 @@
   --scene-melange: normal;
 }
 :root[data-theme="clair"][data-palette="emeraude"] {
-  --scene-fond: #dcf1e7;
-  --scene-aurore-1: rgba(11,140,110,.22);
+  --scene-fond: #f2f7f5;
+  --scene-aurore-1: rgba(11,112,91,.11);
   --scene-aurore-2: rgba(130,85,0,.06);
   --scene-aurore-3: rgba(10,111,78,.07);
   --scene-gris: #6c8a80;
@@ -159,8 +159,8 @@
   --scene-equipe: #0b705b;
 }
 :root[data-theme="clair"][data-palette="forge"] {
-  --scene-fond: #f3e3d2;
-  --scene-aurore-1: rgba(170,80,25,.20);
+  --scene-fond: #f7f3ee;
+  --scene-aurore-1: rgba(153,64,22,.09);
   --scene-aurore-2: rgba(127,80,5,.06);
   --scene-aurore-3: rgba(153,64,22,.05);
   --scene-gris: #8c7a72;
@@ -187,8 +187,8 @@
   --scene-equipe: #994016;
 }
 :root[data-theme="clair"][data-palette="obsidienne"] {
-  --scene-fond: #dfe1e6;
-  --scene-aurore-1: rgba(44,51,66,.07);
+  --scene-fond: #f4f5f7;
+  --scene-aurore-1: rgba(44,51,66,.08);
   --scene-aurore-2: rgba(70,80,102,.06);
   --scene-aurore-3: rgba(44,51,66,.05);
   --scene-gris: #7c8494;
@@ -215,8 +215,8 @@
   --scene-equipe: #2c3342;
 }
 :root[data-theme="clair"][data-palette="nocturne"] {
-  --scene-fond: #f1eaf9;
-  --scene-aurore-1: rgba(110,60,190,.14);
+  --scene-fond: #f4f2fa;
+  --scene-aurore-1: rgba(80,59,184,.12);
   --scene-aurore-2: rgba(118,53,153,.08);
   --scene-aurore-3: rgba(80,59,184,.06);
   --scene-gris: #7e759c;

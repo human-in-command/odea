@@ -2,7 +2,6 @@
 import { formatInteger } from '../core/formats-pure.ts';
 import { freeColor, nearGold, SLOT_COLORS, sceneTint } from '../core/tints-pure.ts';
 import { buildScenePalette } from './network-palette-pure.ts';
-import { viewFinish, type ViewFinish } from './network-view-finish-pure.ts';
 
 export { SLOT_COLORS };
 
@@ -10,7 +9,7 @@ export type GuestNode = {
   invite?: boolean;
   humain?: { active?: boolean } | null;
 } & Record<string, unknown>;
-export type ScenePalette = ReturnType<typeof buildScenePalette> & { comptes?: Record<string, string>; finish: ViewFinish };
+export type ScenePalette = ReturnType<typeof buildScenePalette> & { comptes?: Record<string, string> };
 
 export const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const HALO_K = 1.75;
@@ -22,17 +21,15 @@ export function paletteScene(): ScenePalette {
   if (colorPalette) return colorPalette;
   let cs: CSSStyleDeclaration | null = null;
   try { cs = getComputedStyle(document.documentElement); } catch (e) {}
-  const clair = document.documentElement.dataset.theme === 'clair';
-  const scene = buildScenePalette(
+  colorPalette = buildScenePalette(
     (k) => (cs ? cs.getPropertyValue(`--scene-${k}`).trim() : ''),
     () => (cs ? cs.getPropertyValue('--muted').trim() : ''),
     {
       version: ++paletteVersion,
-      clair,
+      clair: document.documentElement.dataset.theme === 'clair',
       editorial: document.documentElement.dataset.palette === 'editorial',
     },
   );
-  colorPalette = { ...scene, finish: viewFinish((name) => (cs ? cs.getPropertyValue(name).trim() : ''), clair) };
   return colorPalette;
 }
 

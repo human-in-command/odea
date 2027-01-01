@@ -1,6 +1,5 @@
 import { BLOCK_HEIGHT } from './network-circuit-size-pure.ts';
 import { levelSection } from './network-level-shape-pure.ts';
-import { PLAIN_SKIN } from './network-palette-pure.ts';
 
 export interface CircuitTower {
   x: number;
@@ -105,16 +104,16 @@ const VERTEX = `attribute vec4 iPlace; attribute vec3 iColor; attribute vec4 iRu
     vec3 p=vec3(position.x*iPlace.z,vY,position.z*iPlace.z)+vec3(iPlace.x,0.0,iPlace.y); vV=cameraPosition-p;
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); if(vH<0.05) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
 
-const HEAD = `uniform float uLight, uEdgeMix, uLine; uniform vec3 uPaper;
+const HEAD = `uniform float uLight; uniform vec3 uPaper;
   varying vec3 vC, vN, vV; varying vec4 vR, vS; varying vec2 vPos; varying float vCap, vHol, vY, vH;
   const float FL=${BLOCK_HEIGHT.toFixed(1)};
   float ln(float d, float w){ return 1.0-smoothstep(w-0.6,w+0.6,d); }
   void main(){ vec3 n=normalize(vN), v=normalize(vV); bool roof=vCap>0.5, cumul=vS.y>0.5; float up=vY/max(vH,0.01), fy=max(fwidth(vY),1e-4), face=abs(dot(n,v));
     float shade=roof?1.0:0.42+0.58*max(0.0,dot(n,normalize(vec3(-0.80,0.0,0.60)))); shade*=roof?1.0:mix(0.62,1.0,smoothstep(0.62,0.98,vHol));
-    float rim=roof?ln((vCap-1.0>0.0?(2.0-vCap)/max(fwidth(vCap),1e-5):99.0),1.2*uLine):0.0;
+    float rim=roof?ln((vCap-1.0>0.0?(2.0-vCap)/max(fwidth(vCap),1e-5):99.0),1.2):0.0;
     float ring=cumul&&roof?ln(abs(vCap-1.55)/max(fwidth(vCap),1e-5),1.1):0.0;
     float hatch=cumul&&!roof?smoothstep(0.25,0.55,sin(6.0*atan(vPos.y,abs(vPos.x)+abs(vPos.y)>1e-4?vPos.x:1.0)+vY*0.9)):0.0;
-    float foot=roof?0.0:ln(vY/fy,1.1*uLine), turn=roof?0.0:smoothstep(0.34,0.12,face), y=vY/FL, count=max(1.0,ceil(vH/FL-0.01)), k=min(floor(y),count-1.0), joint=roof||cumul?0.0:ln(min(fract(y),1.0-fract(y))/max(fwidth(y),1e-5),0.8)*(1.0-smoothstep(0.12,0.4,fwidth(y))); if(vY<0.3||vH-vY<0.3) joint=0.0;
+    float foot=roof?0.0:ln(vY/fy,1.1), turn=roof?0.0:smoothstep(0.34,0.12,face), y=vY/FL, count=max(1.0,ceil(vH/FL-0.01)), k=min(floor(y),count-1.0), joint=roof||cumul?0.0:ln(min(fract(y),1.0-fract(y))/max(fwidth(y),1e-5),0.8)*(1.0-smoothstep(0.12,0.4,fwidth(y))); if(vY<0.3||vH-vY<0.3) joint=0.0;
     vec3 white=vec3(1.0), col;`;
 
 const GLASS = `
@@ -135,7 +134,6 @@ const SOLID = `
     col=mix(col,uLight>0.5?mix(vC,white,0.72):white,vS.x*0.92);
     float e=max(max(rim,ring*0.85),max(foot*(0.7+0.3*vR.w),turn*(uLight>0.5?0.75+0.25*vR.w*step(k,0.5):0.0))); vec3 edge=uLight>0.5?vC*0.52:mix(vC,white,0.45);
     col=mix(col,edge,e*(uLight>0.5?0.9:0.55)*(uLight>0.5?1.0:max(0.45,work))); float a=1.0;
-    col=mix(col,edge,uEdgeMix*max(rim,foot));
     col=mix(col,uPaper,vS.z*0.80);`;
 
 const fragment = (glass: boolean) => `${HEAD}${glass ? GLASS : SOLID}
@@ -150,9 +148,7 @@ function each(T: TowerThree, g: TowerGeometry, name: string, values: number[], s
 }
 
 // items: all of the same level.
-export type TowerSkin = typeof PLAIN_SKIN;
-
-export function circuitTowers(T: TowerThree, items: CircuitTower[], { glass, light, paper, skin = PLAIN_SKIN }: { glass: boolean; light: boolean; paper: string; skin?: TowerSkin }): TowerMesh {
+export function circuitTowers(T: TowerThree, items: CircuitTower[], { glass, light, paper }: { glass: boolean; light: boolean; paper: string }): TowerMesh {
   const g = towerShape(T, items[0].level);
   each(T, g, 'iPlace', items.flatMap((s) => [s.x, s.z, s.r, s.h]), 4);
   each(T, g, 'iColor', items.flatMap((s) => [s.color.r, s.color.g, s.color.b]), 3);
@@ -160,10 +156,7 @@ export function circuitTowers(T: TowerThree, items: CircuitTower[], { glass, lig
   each(T, g, 'iState', items.flatMap(stateOf), 4);
   g.instanceCount = items.length;
   const mesh = new T.Mesh(g, new T.ShaderMaterial({
-    uniforms: {
-      uLight: { value: light ? 1 : 0 }, uPaper: { value: new T.Color(paper) },
-      uEdgeMix: { value: skin.towerEdgeMix }, uLine: { value: skin.towerLine },
-    },
+    uniforms: { uLight: { value: light ? 1 : 0 }, uPaper: { value: new T.Color(paper) } },
     vertexShader: VERTEX, fragmentShader: fragment(glass),
     transparent: glass, depthWrite: !glass, side: glass ? T.DoubleSide : T.FrontSide,
   }));

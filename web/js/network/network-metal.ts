@@ -30,8 +30,8 @@ interface MetalThree {
   ACESFilmicToneMapping?: unknown;
   NoToneMapping?: unknown;
   Group: new () => { name: string; add(...args: unknown[]): void };
-  DirectionalLight: new (c: string, i: number) => { position: { set(x: number, y: number, z: number): void } };
-  HemisphereLight: new (s: string, g: string, i: number) => unknown;
+  DirectionalLight: new (c: number, i: number) => { position: { set(x: number, y: number, z: number): void } };
+  HemisphereLight: new (s: number, g: number, i: number) => unknown;
   Color: new (c: unknown) => { clone(): { multiplyScalar(s: number): unknown } };
   MeshStandardMaterial: new (o: Record<string, unknown>) => unknown;
 }
@@ -148,10 +148,7 @@ export function syncEditorialPbr(G: MetalG, V: MetalV, forcePbr = false) {
   }
   const isLight = !!P.clair;
   const scene = G.scene!();
-  const inks = P.finish.lights;
-  const tone = Object.values(inks).join();
-  const kept = view.pbr as { isLight: boolean; tone?: string } | null | undefined;
-  if (kept && kept.isLight === isLight && kept.tone === tone) {
+  if ((view.pbr as { isLight: boolean; envRT?: { texture: unknown } } | null | undefined) && (view.pbr as { isLight: boolean }).isLight === isLight) {
     if ((view.pbr as { envRT?: { texture: unknown } }).envRT) scene.environment = (view.pbr as { envRT: { texture: unknown } }).envRT.texture;
     return;
   }
@@ -175,19 +172,19 @@ export function syncEditorialPbr(G: MetalG, V: MetalV, forcePbr = false) {
 
   const lights = new V.THREE.Group();
   lights.name = 'editorial-pbr-lights';
-  const warmKey = new V.THREE.DirectionalLight(inks.key, isLight ? 2.1 : 2.8);
+  const warmKey = new V.THREE.DirectionalLight(0xfff1d6, isLight ? 2.1 : 2.8);
   warmKey.position.set(180, 260, 220);
-  const coolRim = new V.THREE.DirectionalLight(inks.rim, isLight ? 1.4 : 1.9);
+  const coolRim = new V.THREE.DirectionalLight(0xd8e6ff, isLight ? 1.4 : 1.9);
   coolRim.position.set(-220, 150, -180);
   const hemi = new V.THREE.HemisphereLight(
-    inks.sky,
-    inks.floor,
+    isLight ? 0xfbf8f0 : 0xdfe6f5,
+    isLight ? 0x8f887c : 0x26221b,
     isLight ? 0.9 : 0.65,
   );
   lights.add(warmKey, coolRim, hemi);
   scene.add(lights);
 
-  view.pbr = { isLight, tone, envRT, lights, prevToneMapping: savedTone, prevExposure: savedExp };
+  view.pbr = { isLight, envRT, lights, prevToneMapping: savedTone, prevExposure: savedExp };
 }
 
 export function editorialGoldMat(V: MetalV, opts: { color?: unknown } & Record<string, unknown> = {}) {
