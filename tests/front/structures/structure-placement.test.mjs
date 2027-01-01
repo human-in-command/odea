@@ -60,6 +60,23 @@ test('a seat added under a saved one lands below it', () => {
   assert.ok(Math.abs(nodes.get('seat:intake').x - 5000) < 600);
 });
 
+test('a seat added without a position does not land on a saved thread', () => {
+  const below = { x: 0, y: 306 };
+  for (const seats of [{ lead: { x: 0, y: 0 } }, {}]) {
+    const plan = { seats: [{ key: 'lead' }, { key: 'added', above: 'lead' }], threads: [{ key: 'moved', participants: [], end: { kind: 'never' } }] };
+    const nodes = placeSheet(plan, { seats, threads: { moved: below } });
+    assert.deepEqual(sheetLayout(nodes).threads.moved, below);
+    assert.deepEqual(overlapping(nodes), []);
+  }
+});
+
+test('a saved position out of bounds is ignored', () => {
+  const far = { x: 1e300, y: 1e300 };
+  const nodes = placeSheet(SUPPORT, { seats: { lead: far, tech: { x: 0, y: -100001 } }, threads: { report: far } });
+  assert.deepEqual(nodes, placeSheet(SUPPORT));
+  assert.deepEqual(sheetLayout(placeSheet(SUPPORT, { seats: { lead: { x: 100000, y: -100000 } } })).seats.lead, { x: 100000, y: -100000 });
+});
+
 test('the largest structure is placed without overlap', () => {
   assert.deepEqual(overlapping(placeSheet(crowded(50, 100), undefined, 'near')), []);
 });

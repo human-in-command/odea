@@ -24,6 +24,7 @@ const GAP_X = 70;
 const GAP_Y = 140;
 const CLEARANCE = 16;
 const SEARCH_STEP = 20;
+const SAVED_MAX = 100_000;
 
 export function nodeId(kind: NodeKind, key = ''): string {
   return key ? `${kind}:${key}` : kind;
@@ -68,7 +69,8 @@ function freeSpot(ideal: Point, size: Size, taken: readonly Box[]): Point {
 
 function savedPoint(saved: Record<string, Point> | undefined, key: string): Point | undefined {
   const point = saved && Object.hasOwn(saved, key) ? saved[key] : undefined;
-  return point && Number.isFinite(point.x) && Number.isFinite(point.y) ? { x: point.x, y: point.y } : undefined;
+  const within = (value: number): boolean => Math.abs(value) <= SAVED_MAX;
+  return point && within(point.x) && within(point.y) ? { x: point.x, y: point.y } : undefined;
 }
 
 function seatTree(seats: SheetPlan['seats']): { order: string[]; parent: Map<string, string>; children: Map<string, string[]> } {
@@ -112,22 +114,22 @@ function tidyTree(tree: ReturnType<typeof seatTree>): Map<string, Point> {
   return points;
 }
 
-function seatPoints(plan: SheetPlan, layout: SheetLayout | undefined): Map<string, Point> {
+function seatPoints(plan: SheetPlan, layout: SheetLayout | undefined, pinned: readonly Box[]): Map<string, Point> {
   const tree = seatTree(plan.seats);
   const saved = new Map<string, Point>();
   for (const key of tree.order) {
     const point = savedPoint(layout?.seats, key);
     if (point) saved.set(key, point);
   }
-  if (!saved.size) return tidyTree(tree);
+  const tidy = saved.size ? undefined : tidyTree(tree);
   const points = new Map(saved);
-  const taken: Box[] = [...saved.values()].map((point) => ({ ...point, ...CARD }));
+  const taken: Box[] = [...pinned, ...[...saved.values()].map((point) => ({ ...point, ...CARD }))];
   for (const key of tree.order.filter((seat) => !saved.has(seat))) {
     const over = points.get(tree.parent.get(key) || '');
     const bounds = [...points.values()];
-    const ideal = over
+    const ideal = tidy?.get(key) || (over
       ? { x: over.x, y: over.y + CARD.height + GAP_Y }
-      : { x: Math.max(...bounds.map((point) => point.x)) + CARD.width + GAP_X, y: Math.min(...bounds.map((point) => point.y)) };
+      : { x: Math.max(...bounds.map((point) => point.x)) + CARD.width + GAP_X, y: Math.min(...bounds.map((point) => point.y)) });
     const point = freeSpot(ideal, CARD, taken);
     points.set(key, point);
     taken.push({ ...point, ...CARD });
@@ -171,20 +173,19 @@ function threadIdeal(thread: SheetThread, plan: SheetPlan, ends: ReadonlyMap<str
 }
 
 export function placeSheet(plan: SheetPlan, layout?: SheetLayout, level: ZoomLevel = 'mid'): SheetNode[] {
-  const points = seatPoints(plan, layout);
-  const seats: SheetNode[] = plan.seats.flatMap((seat) => {
-    const point = points.get(seat.key);
-    return point ? [{ id: nodeId('seat', seat.key), kind: 'seat' as const, key: seat.key, ...point, ...CARD }] : [];
-  });
-  const taken: Box[] = [...seats];
   const threads = sheetThreads(plan);
   const held = new Map<string, Point>();
   for (const { thread } of threads) {
     const point = savedPoint(layout?.threads, thread.key);
-    if (!point) continue;
-    held.set(thread.key, point);
-    taken.push({ ...point, ...THREAD_ROOM });
+    if (point) held.set(thread.key, point);
   }
+  const pinned: Box[] = [...held.values()].map((point) => ({ ...point, ...THREAD_ROOM }));
+  const points = seatPoints(plan, layout, pinned);
+  const seats: SheetNode[] = plan.seats.flatMap((seat) => {
+    const point = points.get(seat.key);
+    return point ? [{ id: nodeId('seat', seat.key), kind: 'seat' as const, key: seat.key, ...point, ...CARD }] : [];
+  });
+  const taken: Box[] = [...seats, ...pinned];
   const parties = partyNodes(plan, points, taken);
   const ends = new Map<string, SheetNode>([...seats, ...parties].map((node) => [node.id, node]));
   const pills: SheetNode[] = threads.map(({ thread }) => {
