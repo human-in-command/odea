@@ -25,7 +25,8 @@ export function paintVersions(panel: HTMLElement, versions: readonly VersionEntr
 }
 
 export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: number | undefined, repositories: Readonly<Record<number, string>>,
-  onChoose: (id: number) => void, onClose: () => void, plan: Plan): void {
+  onChoose: (id: number) => void, onClose: () => void, plan: Plan,
+  planVersion: number | null): void {
   const most = teamCeiling(plan);
   clear(panel);
   appendAll(panel, [
@@ -39,7 +40,7 @@ export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: n
         'aria-pressed': String(crew.id === chosen), onclick: () => onChoose(crew.id),
       },
       title(crew.name, chip(tp(`structures.mode_${crew.mode}`), crew.mode === 'block')),
-      crewLines(crew, repositories).map((line, index) => meta(index ? held(line, most) : line)))))),
+      crewLines(crew, repositories).map((line, index) => meta(index ? held(line, most, crew.version, planVersion) : line)))))),
     crews.length > 1 ? h('p', { class: 'st-note', text: tp('structures.crews_note') }) : null,
   ]);
 }

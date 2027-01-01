@@ -28,6 +28,7 @@ export function shapeLine(plan: Plan): string {
   ].join(' · ');
 }
 
-export function held(inPlace: string, most: number): string {
+export function held(inPlace: string, most: number, crewVersion: number, shownVersion: number | null): string {
+  if (crewVersion !== shownVersion) return inPlace;
   return Number.isFinite(most) ? tp('structures.held_of', { held: inPlace, most }) : tp('structures.held_unlimited', { held: inPlace });
 }

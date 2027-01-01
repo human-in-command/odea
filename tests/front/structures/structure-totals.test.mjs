@@ -30,6 +30,11 @@ test('the totals say each team, all of them, and what the plan is made of', fren
   assert.equal(ceilingLine(10, 0), '10 agents au plus par équipe');
   assert.equal(ceilingLine(Infinity, 2), 'Agents par équipe : sans limite');
   assert.equal(shapeLine(EXAMPLE.structure.plan), '6 postes · 9 fils stables · 1 fil temporaire');
-  assert.equal(held('7 agents en poste', 10), '7 agents en poste, 10 au plus');
-  assert.equal(held('7 agents en poste', Infinity), '7 agents en poste, sans limite');
+  assert.equal(held('7 agents en poste', 10, 3, 3), '7 agents en poste, 10 au plus');
+  assert.equal(held('7 agents en poste', Infinity, 3, 3), '7 agents en poste, sans limite');
+}));
+
+test('a team is lent the ceiling of the shown plan only when it follows it and nothing is unsaved', french(() => {
+  assert.equal(held('7 agents en poste', 10, 2, 3), '7 agents en poste');
+  assert.equal(held('7 agents en poste', 10, 3, null), '7 agents en poste');
 }));

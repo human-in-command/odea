@@ -130,7 +130,7 @@ function paintList(shown: Screen): void {
     shown.view = withCrew(shown.view);
     redrawSheet(shown, shown.view.structure.plan, sheetLayout(shown.sheet.nodes));
     paintList(shown);
-  }, close, shown.view.structure.plan);
+  }, close, shown.view.structure.plan, shown.dirty ? null : version);
 }
 
 async function openStructure(id: number): Promise<void> {
