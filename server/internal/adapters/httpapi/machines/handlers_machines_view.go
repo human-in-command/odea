@@ -62,6 +62,9 @@ func (h *Handler) buildMachineOverviewJSON(
 		launchRules = nil
 	}
 	reposOut, reposToCheck, missingRepos := h.buildMachineRepositories(ctx, actor.UserID, mr.ID, contextMode, instRes.reposByKey, idx, machIdx, unread, launchRules)
+	if launchScopeBlocked(unread.List()) {
+		launchRules = nil
+	}
 	connectorObj, inventoryObj, toConfirmCount := buildMachineConnectorAndInventory(
 		mr.ID, mr.Name, machDecl, accessCut, instRes.maxMeasuredAt, now, instRes, idx,
 	)

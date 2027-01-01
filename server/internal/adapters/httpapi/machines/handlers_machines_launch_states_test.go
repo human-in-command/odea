@@ -2,6 +2,9 @@ package machines
 
 import (
 	"context"
+	"errors"
+	"io"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -90,4 +93,61 @@ func TestMachineOverviewLaunchStatesAbsentWhenRulesUnread(t *testing.T) {
 			t.Fatalf("%s carries a state although the rules are unread", repo.Key)
 		}
 	}
+}
+
+func TestOverviewAssemblyLaunchStatesAbsentWhenSnapshotReadFailed(t *testing.T) {
+	snap, rows, insts := launchStatesFixture()
+	snap.Unread = []apiv3.UnreadPart{apiv3.UnreadPartMachineChoices}
+	snap.LaunchRules = map[int64]*domain.OwnerLaunchRules{
+		7: {Installations: map[int64][]domain.Installation{1: insts}, Available: map[int64][]domain.Installation{1: insts}},
+	}
+	snap.DetailsByMachine = map[int64]machinesapp.MachineOverviewDetail{1: {Machine: snap.Machines[0], Installations: rows}}
+	handler := &Handler{deps: Deps{LoadSessionSpaces: func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
+		return map[int64]domain.SpaceSet{}, nil
+	}}}
+	actor := domain.Actor{UserID: 7, Kind: domain.ActorOperator}
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	machines, _, unread := handler.assembleMachinesOverview(context.Background(), actor, domain.SpaceKeyAll, now, snap, nil)
+	if len(machines) != 1 {
+		t.Fatalf("machines = %d, want 1", len(machines))
+	}
+	out := machines[0]
+	if out.LaunchState != nil || out.LaunchableProjects != nil || out.CountedProjects != nil {
+		t.Fatalf("launch state %v, counts %v/%v, want absent", out.LaunchState, out.LaunchableProjects, out.CountedProjects)
+	}
+	if !containsPart(unread, apiv3.UnreadPartMachineChoices) {
+		t.Fatalf("unread = %v, want the machine choices part named", unread)
+	}
+}
+
+func TestMachineOverviewLaunchStateAbsentWhenProjectIndexUnreadInSpace(t *testing.T) {
+	snap, rows, insts := launchStatesFixture()
+	idx := buildOverviewMachineIndexes(snap)
+	idx.launchRules = map[int64]*domain.OwnerLaunchRules{
+		7: {Installations: map[int64][]domain.Installation{1: insts}, Available: map[int64][]domain.Installation{1: insts}},
+	}
+	handler := &Handler{deps: Deps{LoadProjectIndex: func(context.Context, int64) (*domain.ProjectIndex, error) {
+		return nil, errors.New("project index unavailable")
+	}}}
+	var machIdx *domain.ProjectIndex
+	actor := domain.Actor{UserID: 7, Kind: domain.ActorOperator}
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	detail := machinesapp.MachineOverviewDetail{Machine: snap.Machines[0], Installations: rows}
+	unread := machinesapp.NewUnreadParts(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	out := handler.buildMachineOverviewJSON(context.Background(), actor, "sp-1", now, detail, idx, &machIdx, unread)
+	if out.LaunchState != nil || out.LaunchableProjects != nil || out.CountedProjects != nil {
+		t.Fatalf("launch state %v, counts %v/%v, want absent", out.LaunchState, out.LaunchableProjects, out.CountedProjects)
+	}
+	if !containsPart(unread.List(), apiv3.UnreadPartProjectIndex) {
+		t.Fatalf("unread = %v, want the project index part named", unread.List())
+	}
+}
+
+func containsPart(parts []apiv3.UnreadPart, want apiv3.UnreadPart) bool {
+	for _, p := range parts {
+		if p == want {
+			return true
+		}
+	}
+	return false
 }
