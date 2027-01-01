@@ -5,9 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	toolaccountsports "odea/server/internal/ports/toolaccounts"
+	"odea/shared/apiv3"
 )
 
 type stubModelSelectionQuotasRepo struct {
@@ -97,5 +99,38 @@ func TestModelSelectionSingleSubscriptionParity(t *testing.T) {
 	}, now)
 	if len(st.accViews) != 1 || st.accViews[0].ActiveSessions != 1 || st.accViews[0].IdleSessions != 0 {
 		t.Fatalf("single subscription views = %+v, want 1 active session", st.accViews)
+	}
+}
+
+type idleKeyUsage struct{}
+
+func (idleKeyUsage) ListOwnerKeyUsage(context.Context, int64, []int64, time.Time, time.Time) ([]domain.UsageScreenSessionInput, map[int64]bool, error) {
+	return nil, nil, nil
+}
+
+func TestModelSelectionKeepsARefusalOverAKeyEstimate(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	key := domain.ToolAccount{
+		ID: 301, Provider: "anthropic", Label: "Work key", Type: domain.AccountTypeAPI, BillingTier: domain.BillingTierPaid,
+		UnusedCredit: apiv3.UnusedCreditLost, CreditPerMonthUSD: 100, CreditRenewsOn: "2027-01-01",
+	}
+	full, until := 100.0, now.Add(time.Hour)
+	refusal := domain.QuotaWindow{
+		ToolAccountID: key.ID, WindowName: "5h", Utilization: &full, ResetsAt: &until,
+		MeasuredAt: now, Source: domain.QuotaSourceBackoff,
+	}
+	svc := NewService(nil, Stores{
+		Quotas:    &stubModelSelectionQuotasRepo{lot1aOrchRepo: &lot1aOrchRepo{}},
+		KeyCredit: &shared.KeyCredit{Usage: idleKeyUsage{}},
+	}, nil, nil, nil, ports.NewFakeClock(now))
+
+	state := svc.buildUIToolAccountsState(context.Background(), 7, toolaccountsports.OwnerToolAccountData{
+		Accounts: []domain.ToolAccount{key},
+		Quotas:   []domain.QuotaWindow{refusal},
+	}, now)
+
+	held := state.quotaAccounts[domain.SubscriptionKey(key.ID, key.Provider)]
+	if !held.IsSaturated() {
+		t.Fatalf("refused key read as %+v, want full", held)
 	}
 }

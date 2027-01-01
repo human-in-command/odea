@@ -3,6 +3,7 @@ package toolaccounts
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,7 +47,8 @@ func (s *Service) buildUIToolAccountsState(ctx context.Context, ownerUserID int6
 	for _, window := range choosing[len(data.Quotas):] {
 		for _, acc := range data.Accounts {
 			if acc.ID == window.ToolAccountID {
-				quotaAccounts[domain.SubscriptionKey(acc.ID, acc.Provider)] = domain.BuildScopedQuotaAccount(acc.Provider, []domain.QuotaWindow{window}, now)
+				held := slices.DeleteFunc(slices.Clone(choosing), func(other domain.QuotaWindow) bool { return other.ToolAccountID != acc.ID })
+				quotaAccounts[domain.SubscriptionKey(acc.ID, acc.Provider)] = domain.BuildScopedQuotaAccount(acc.Provider, held, now)
 			}
 		}
 	}
