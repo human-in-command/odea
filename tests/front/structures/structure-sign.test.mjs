@@ -15,6 +15,7 @@ globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, remove
 const { pplChip } = await import('../../../web/js/participants/participants.ts');
 const { holdSigns, originSign, seatSign, structureChip } = await import('../../../web/js/structures/structure-sign.ts');
 const { wakeupsBanner } = await import('../../../web/js/wakeups/wakeups-display.ts');
+const { merge, classifyCard } = await import('../../../web/js/documents/documents-thread-pure.ts');
 setAppLanguage('fr');
 
 const crew = { structure_id: 3, structure_name: 'Support client', crew_id: 5, crew_name: 'Jour' };
@@ -74,6 +75,13 @@ test('a wake-up carries the sign only when the structure set it', () => {
   const [sign] = signsIn(wakeupsBanner([{ ...wakeup, structure_origin: origin('seat') }], () => {}));
   assert.equal(sign.getAttribute('aria-label'), 'Structure Support client');
   assert.equal(originSign({ structure_origin: origin('seat', 9) }).getAttribute('aria-label'), 'Structure');
+});
+
+test('a pinned document keeps its structure origin through the merged list', () => {
+  const deck = { id: 41, title: 'Rules', nature: 'read', pinned_at: '2030-01-02T07:40:00Z' };
+  const [pin] = classifyCard(merge([], null, [{ ...deck, structure_origin: origin('document') }])).epingles;
+  assert.ok(originSign(pin, false));
+  assert.equal(originSign(classifyCard(merge([], null, [deck])).epingles[0], false), null);
 });
 
 test('the link of a retired crew still opens its structure, on a crew that remains', () => {
