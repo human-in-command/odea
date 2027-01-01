@@ -58,7 +58,7 @@ func TestAValidatedVersionReachesEveryCrew(t *testing.T) {
 		t.Fatalf("validated = %+v, %v", shown.Crews, err)
 	}
 	if !slices.Equal(store.kept, []domain.SeatKey{"desk"}) || !strings.Contains(store.told[51], "Greet for Bakery.") || !strings.Contains(store.told[52], `no longer hold the seat "Billing"`) {
-		t.Errorf("kept %v, told %q", store.kept, store.told)
+		t.Errorf("kept %v, told %v", store.kept, store.told)
 	}
 	last := store.changes[len(store.changes)-1]
 	if last.Gesture != domain.CrewChangeValidate || last.Version != 2 || last.Reason != "Billing moved" || len(last.Crews) != 2 || last.Crews[0].FormerVersion != 1 {
