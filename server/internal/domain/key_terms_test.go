@@ -27,3 +27,15 @@ func TestCheckKeyTerms(t *testing.T) {
 		}
 	}
 }
+
+func TestASentCreditAmountIsAboveZeroOrNull(t *testing.T) {
+	zero, some := 0.0, 20.0
+	if CheckSentCreditAmount(&zero) == nil {
+		t.Error("0 is accepted")
+	}
+	for _, amount := range []*float64{nil, &some} {
+		if ref := CheckSentCreditAmount(amount); ref != nil {
+			t.Errorf("%v: %s", amount, ref.Why)
+		}
+	}
+}

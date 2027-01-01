@@ -357,6 +357,7 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 		PromptCacheTTL: reprepareCacheRequest(handoffParams.PromptCacheTTL),
 		Reason:         handoff.Reason,
 		TriggerKind:    handoff.TriggerKind,
+		SetupByOdea:    !handoffParams.RequesterNamed,
 	})
 	if errors.Is(prepErr, domain.ErrUnavailable) {
 		return preparedHandoff{}, prepErr
@@ -394,7 +395,7 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	// A setup the arbitration chose, whose subscription was set aside since the
 	// request (suspended, paused after a usage limit), is arbitrated again at the
 	// same level, as a launch would: one arbitration, not a second rule.
-	rearbitrated, err := s.rearbitrateSetAsideChoice(ctx, sess, handoff, &prep, handoffParams.ToolAccountID, storedLevel)
+	rearbitrated, err := s.rearbitrateSetAsideChoice(ctx, sess, handoff, &prep, handoffParams, storedLevel)
 	if err != nil {
 		return preparedHandoff{}, err
 	}
@@ -540,7 +541,7 @@ func (s *Service) launchHandoffDeposit(ctx context.Context, actor domain.Actor, 
 // subscription is set aside now. It reports whether it did. When nothing else
 // serves the level, the stored setup stays and the suspension check that follows
 // refuses it as before.
-func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.SessionDetail, handoff domain.Handoff, prep *preparedHandoff, storedAccountID int64, level string) (bool, error) {
+func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.SessionDetail, handoff domain.Handoff, prep *preparedHandoff, stored handoffParameters, level string) (bool, error) {
 	if prep.LaunchChoice != domain.ChoiceOdea || sess.OwnerUserID <= 0 {
 		return false, nil
 	}
@@ -549,8 +550,8 @@ func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.Ses
 		return false, err
 	}
 	checkAccountID := targetAccountID
-	if storedAccountID > 0 {
-		id := storedAccountID
+	if stored.ToolAccountID > 0 {
+		id := stored.ToolAccountID
 		checkAccountID = &id
 	}
 	if !domain.StoredChoiceNeedsArbitration(prep.LaunchChoice, checkAccountID, provider, prep.Tool, prep.Model, accounts, s.clock.Now().UTC()) {
@@ -561,6 +562,7 @@ func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.Ses
 		Reason:      handoff.Reason,
 		TriggerKind: handoff.TriggerKind,
 		UnknownRank: domain.StandardRank,
+		SetupByOdea: !stored.RequesterNamed,
 	})
 	if errors.Is(err, domain.ErrUnavailable) {
 		return false, err

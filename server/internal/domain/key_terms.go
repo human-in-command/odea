@@ -30,12 +30,23 @@ func CheckKeyTerms(acc ToolAccount, terms KeyTerms) *Refusal {
 		return InvalidInput(apiv3.CodeInvalidField, "at_zero is not valid.", "Send stops, bills or null.")
 	}
 	if amount := terms.CreditPerMonthUSD; amount != nil && (math.IsNaN(*amount) || *amount < 0 || *amount > maxCreditPerMonthUSD) {
-		return InvalidInput(apiv3.CodeInvalidField, "credit_per_month_usd is not valid.", "Send an amount above 0 or null.")
+		return creditAmountRefusal()
 	}
 	if date := terms.CreditRenewsOn; date != nil && *date != "" && !validRenewalDate(*date) {
 		return InvalidInput(apiv3.CodeInvalidField, "credit_renews_on is not a date.", "Send YYYY-MM-DD or null.")
 	}
 	return nil
+}
+
+func CheckSentCreditAmount(amount *float64) *Refusal {
+	if amount != nil && !(*amount > 0) {
+		return creditAmountRefusal()
+	}
+	return nil
+}
+
+func creditAmountRefusal() *Refusal {
+	return InvalidInput(apiv3.CodeInvalidField, "credit_per_month_usd is not valid.", "Send an amount above 0 or null.")
 }
 
 func ProposedKeyCredit(acc ToolAccount, setting apiv3.SubscriptionSetting, value string) (current, asked string, terms KeyTerms, refusal *Refusal) {
