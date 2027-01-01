@@ -6525,6 +6525,12 @@ export type DomainAttachmentPreviewKind = 'image' | 'pdf' | 'video' | 'zip';
 /** Go: odea/server/internal/domain.AttachmentPreviewState */
 export type DomainAttachmentPreviewState = 'ready' | 'unavailable';
 
+/** Go: odea/server/internal/domain.AttentionKind */
+export type DomainAttentionKind = 'agreement_late' | 'gesture_repeated' | 'request_late' | 'seat_empty' | 'seat_overloaded' | 'thread_crowded';
+
+/** Go: odea/server/internal/domain.AttentionNextStep */
+export type DomainAttentionNextStep = 'answer_agreement' | 'change_structure' | 'launch_session' | 'open_thread' | 'place_session';
+
 /** Go: odea/server/internal/domain.AuditActorKind */
 export type DomainAuditActorKind = 'agent' | 'service' | 'system' | 'user';
 
@@ -8101,6 +8107,9 @@ export type DomainStructureChangeKind = 'added' | 'edited' | 'removed';
 /** Go: odea/server/internal/domain.StructureEffect */
 export type DomainStructureEffect = 'none' | 'tightens' | 'widens';
 
+/** Go: odea/server/internal/domain.StructureGestureKind */
+export type DomainStructureGestureKind = 'alert_above' | 'change_level' | 'close_thread' | 'enter_thread' | 'launch_session' | 'leave_thread' | 'open_thread' | 'question_owner' | 'rename_thread' | 'reopen_thread' | 'reply' | 'wake';
+
 /** Go: odea/server/internal/domain.StructureLayout */
 export interface DomainStructureLayout {
   seats?: Record<string, DomainSheetPosition>;
@@ -9409,6 +9418,21 @@ export interface SpacesListJSON {
   items: SpaceJSON[] | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/structures.attentionJSON */
+export interface StructuresAttentionJSON {
+  kind: DomainAttentionKind;
+  next_step: DomainAttentionNextStep;
+  since: string;
+  crew_id: number;
+  crew_name: string;
+  seat?: string;
+  thread_id?: number;
+  message_id?: number;
+  agreement_id?: number;
+  count?: number;
+  gesture?: DomainStructureGestureKind;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.defaultDocumentJSON */
 export interface StructuresDefaultDocumentJSON {
   id: number;
@@ -9502,6 +9526,7 @@ export interface StructuresStructureJSON {
   documents: Record<string, StructuresDefaultDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;
   crews: StructuresStructureCrewJSON[] | null;
+  attention?: StructuresAttentionJSON[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureLineJSON */
@@ -9512,6 +9537,7 @@ export interface StructuresStructureLineJSON {
   state: DomainStructureVersionState;
   version: number;
   validated_version?: number;
+  attention?: StructuresAttentionJSON[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureListJSON */

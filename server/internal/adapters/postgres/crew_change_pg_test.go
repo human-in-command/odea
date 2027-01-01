@@ -230,4 +230,6 @@ func TestASessionThatArrivesDuringAChangeIsToldPG(t *testing.T) {
 
 type everyThread struct{}
 
-func (everyThread) CanReadThread(context.Context, domain.Actor, int64) (bool, error) { return true, nil }
+func (everyThread) CanReadThread(context.Context, domain.Actor, int64) (bool, error) {
+	return true, nil
+}

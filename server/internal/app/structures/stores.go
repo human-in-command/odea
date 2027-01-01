@@ -18,5 +18,5 @@ type Stores struct {
 	Agreements    structuresports.AgreementRepository
 	Relays        structuresports.RelayRepository
 	Attention     structuresports.AttentionRepository
-	Readable      threadReader
+	Readable      threadAudience
 }

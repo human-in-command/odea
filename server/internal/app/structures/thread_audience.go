@@ -6,6 +6,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-type threadReader interface {
+type threadAudience interface {
 	CanReadThread(ctx context.Context, actor domain.Actor, threadID int64) (bool, error)
 }

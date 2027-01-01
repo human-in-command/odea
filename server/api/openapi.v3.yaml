@@ -50960,6 +50960,63 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SpaceJSON'
+    StructuresAttentionJSON:
+      type: object
+      required:
+        - crew_id
+        - crew_name
+        - kind
+        - next_step
+        - since
+      properties:
+        agreement_id:
+          type: integer
+        count:
+          type: integer
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        gesture:
+          type: string
+          enum:
+            - alert_above
+            - change_level
+            - close_thread
+            - enter_thread
+            - launch_session
+            - leave_thread
+            - open_thread
+            - question_owner
+            - rename_thread
+            - reopen_thread
+            - reply
+            - wake
+        kind:
+          type: string
+          enum:
+            - agreement_late
+            - gesture_repeated
+            - request_late
+            - seat_empty
+            - seat_overloaded
+            - thread_crowded
+        message_id:
+          type: integer
+        next_step:
+          type: string
+          enum:
+            - answer_agreement
+            - change_structure
+            - launch_session
+            - open_thread
+            - place_session
+        seat:
+          type: string
+        since:
+          type: string
+        thread_id:
+          type: integer
     StructuresDefaultDocumentJSON:
       type: object
       required:
@@ -51188,6 +51245,10 @@ components:
         - structure
         - version
       properties:
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/StructuresAttentionJSON'
         crews:
           type:
             - array
@@ -51224,6 +51285,10 @@ components:
         - state
         - version
       properties:
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/StructuresAttentionJSON'
         id:
           type: integer
         name:

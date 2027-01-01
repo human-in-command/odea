@@ -22,7 +22,7 @@ type Service struct {
 	settler       agreementSettler
 	awaited       structuresports.AttentionRepository
 	agreements    structuresports.AgreementRepository
-	readable      threadReader
+	readable      threadAudience
 	clock         ports.Clock
 }
 
