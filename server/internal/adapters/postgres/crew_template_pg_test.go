@@ -175,6 +175,9 @@ func TestAnAwaitedThreadWithNobodyAboveSaysSoOncePG(t *testing.T) {
 	if said := bench.id(`SELECT count(*) FROM messages WHERE thread_id = $1`, thread) - before; said != 1 {
 		t.Errorf("%d lines were written in the quiet thread, want one", said)
 	}
+	if named := bench.id(`SELECT count(*) FROM messages WHERE thread_id = $1 AND event = 'answer_missing'`, thread); named != 1 {
+		t.Errorf("%d lines carry the event of the missing answer, want one", named)
+	}
 
 	ordinary, err := bench.templates().CreateThread(ctx, bench.agent(bench.desk), messagingapp.CreateThreadInput{
 		Subject: "Ordinary work", Participants: []string{"web-claude@laptop#ccccc"},
@@ -184,6 +187,27 @@ func TestAnAwaitedThreadWithNobodyAboveSaysSoOncePG(t *testing.T) {
 	}
 	bench.sweep(bench.now.Add(100 * time.Hour))
 	bench.isOpen(ordinary.ID, false)
+}
+
+func TestASleepingReaderEntersWhenNobodyElseHoldsTheSeatPG(t *testing.T) {
+	_, bench := newReviewBench(t)
+	sleep := func(session int64) {
+		bench.pending(session, "hibernated")
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET ended_at = $2 WHERE id = $1`, session, bench.now)
+	}
+	sleep(bench.busyReader)
+	bench.present(bench.openFrom("plain"), bench.desk, bench.freeReader)
+	sleep(bench.freeReader)
+	bench.present(bench.openFrom("plain"), bench.desk, bench.busyReader)
+}
+
+func TestTheLastMessageOfAThreadFromATemplateDoesNotGoBackPG(t *testing.T) {
+	_, bench := newReviewBench(t)
+	thread := bench.openFrom("plain")
+	last := bench.id(`SELECT max(id) FROM messages WHERE thread_id = $1`, thread)
+	if kept := bench.id(`SELECT last_message_id FROM threads WHERE id = $1`, thread); kept != last {
+		t.Errorf("the last message of the thread is %d, want %d", kept, last)
+	}
 }
 
 func TestTheFollowedVersionSaysWhoEntersAThreadOfATemplatePG(t *testing.T) {

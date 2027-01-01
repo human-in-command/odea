@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ type noAgentWorkerRepo struct {
 	threads   []workerports.ThreadPresence
 	closed    []int64
 	endings   map[int64]domain.ThreadEnding
+	unread    int64
 	told      []int64
 	stopped   []string
 	wakeups   []domain.CancelledWakeup
@@ -35,6 +37,9 @@ func (r *noAgentWorkerRepo) ListThreadPresenceFacts(_ context.Context, only int6
 }
 
 func (r *noAgentWorkerRepo) FindThreadEnding(_ context.Context, id int64) (domain.ThreadEnding, bool, error) {
+	if id == r.unread {
+		return domain.ThreadEnding{}, false, errors.New("the plan does not decrypt")
+	}
 	ending, found := r.endings[id]
 	return ending, found, nil
 }

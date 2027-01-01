@@ -52,23 +52,24 @@ func listSeatedSessions(ctx context.Context, querier Querier, crewID int64) (map
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var seat string
 		var session domain.SeatedSession
-		if err := rows.Scan(&seat, &session.SessionID, &session.AgentID, &session.Address, &session.OpenRequests); err != nil {
+		if err := rows.Scan(&seat, &session.SessionID, &session.AgentID, &session.Address, &session.IsAway, &session.OpenRequests); err != nil {
 			return err
 		}
 		seated[domain.SeatKey(seat)] = append(seated[domain.SeatKey(seat)], session)
 		return nil
 	}, `
-		SELECT h.seat_key, s.id, s.agent_id, a.name || '@' || m.name || '#' || s.code, (
+		SELECT h.seat_key, s.id, s.agent_id, a.name || '@' || m.name || '#' || s.code, s.ended_at IS NOT NULL, (
 			SELECT count(*) FROM request_statuses rs JOIN messages q ON q.id = rs.message_id
 			WHERE rs.session_id = s.id AND q.kind = 'request' AND q.deleted_at IS NULL AND q.withdrawn_at IS NULL
 			  AND `+openRequestRowSQL("q", "rs")+`
 		)
 		FROM seat_holds h
 		JOIN session_lineages l ON l.id = h.lineage_id
-		JOIN sessions s ON s.id = l.current_session_id AND s.ended_at IS NULL
+		JOIN sessions s ON s.id = l.current_session_id
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		WHERE h.crew_id = $1 AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
+		  AND (s.ended_at IS NULL OR EXISTS (SELECT 1 FROM handoffs o WHERE o.session_id = s.id AND o.state IN ('hibernated', 'launch')))
 		ORDER BY h.started_at, h.id
 	`, crewID); err != nil {
 		return nil, fmt.Errorf("list who works in the seats of crew %d: %w", crewID, err)

@@ -88,6 +88,13 @@ export const NOTICE_RENDERERS = {
     return { famille: 'question', ton: null, qui: null, texte: tp('ev.question_reminder', { quand: when }) };
   },
   question_expired: (d: EventDataOf<'question_expired'>) => sysLine('question', null, null, tp(d.answers ? 'ev.question_expired_settled' : 'ev.question_expired', {})),
+  answer_missing: (d: EventDataOf<'answer_missing'>) => {
+    const awaited = (d.seats || []).map((name) => tp('ev.answer_missing_seat', { name }));
+    if (d.owner) awaited.push(tp('ev.answer_missing_owner'));
+    return sysLine('question', 'warn', null, awaited.length
+      ? tp('ev.answer_missing', { n: d.thread_id, qui: awaited.join(tp('ev.answer_missing_or')) })
+      : tp('ev.answer_missing_no_one', { n: d.thread_id }));
+  },
   question_closed: (d: EventDataOf<'question_closed'>) => {
     const who = readableName(actorName(d));
     return sysLine('question', null, who, tp('ev.closed_question', { qui: who }));

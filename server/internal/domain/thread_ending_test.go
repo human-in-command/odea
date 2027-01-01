@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -48,8 +49,26 @@ func TestTheFirstHeldSeatAboveIsTold(t *testing.T) {
 	if above, isHeld := ending.FirstHeldAbove(); !isHeld || above.SessionID != 4 {
 		t.Errorf("above an empty seat = %+v, %v, want session 4", above, isHeld)
 	}
+	ending.Seated["lead"] = []SeatedSession{{SessionID: 2, IsAway: true}}
+	if above, isHeld := ending.FirstHeldAbove(); !isHeld || above.SessionID != 4 {
+		t.Errorf("above a sleeping seat = %+v, %v, want the first awake one", above, isHeld)
+	}
 	ending.Origin.OpenedBy = "head"
 	if above, isHeld := ending.FirstHeldAbove(); isHeld {
 		t.Errorf("above the top seat = %+v, want nobody", above)
+	}
+}
+
+func TestTheEventOfAnAwaitedThreadNamesWhoCanAnswer(t *testing.T) {
+	ending := ThreadEnding{
+		Origin: CrewThreadOrigin{ThreadID: 5, OpenedBy: "dev", End: PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"dev", "reader", "gone"}, Owner: true}},
+		Plan:   StructurePlan{Seats: []Seat{{Key: "dev", Name: "Developer"}, {Key: "reader", Name: "Reader"}}},
+	}
+	if missing := ending.AnswerMissing(); missing.ThreadID != 5 || !missing.Owner || !slices.Equal(missing.Seats, []string{"Reader", "gone"}) {
+		t.Errorf("event = %+v, want the awaited seats without the one that opened", missing)
+	}
+	ending.Origin.End = PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"dev"}}
+	if missing := ending.AnswerMissing(); missing.Owner || len(missing.Seats) != 0 {
+		t.Errorf("event = %+v, want nobody when no one else can answer", missing)
 	}
 }

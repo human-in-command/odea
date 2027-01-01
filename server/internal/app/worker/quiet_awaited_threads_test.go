@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -72,6 +73,33 @@ func TestAQuietThreadThatWaitsForItsAnswerStaysOpenAndIsToldOnce(t *testing.T) {
 	if len(said) != 1 || !strings.Contains(said[0], "#2") {
 		t.Errorf("lines = %v, want one in the thread that nobody above holds", said)
 	}
+	if at := slices.Index(repo.events, "answer_missing"); at < 0 || string(repo.eventData[at]) != `{"thread_id":2,"seats":["reader"]}` {
+		t.Errorf("events = %v, want the awaited seat of thread 2", repo.events)
+	}
+}
+
+func TestAThreadWhoseEndCannotBeReadDoesNotStopTheSweep(t *testing.T) {
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	old := now.Add(-30 * time.Hour)
+	gone := domain.ThreadPresenceFacts{Sessions: []domain.SessionPresence{{EndedAt: &old}}}
+	repo := &noAgentWorkerRepo{unread: 1, threads: []workerports.ThreadPresence{{ThreadID: 1, Facts: gone}, {ThreadID: 2, Facts: gone}}}
+	cold := &coldThreads{due: []int64{1, 2}}
+	var written strings.Builder
+	svc := &Service{
+		tx:     stubTxManager{},
+		logger: slog.New(slog.NewTextHandler(&written, nil)),
+		stores: Stores{ThreadFreshness: cold, AgentlessThreads: repo, ThreadEndings: repo, ThreadOutputs: repo},
+		cfg:    Config{ColdCloseAfter: 72 * time.Hour, ArchiveAfter: 720 * time.Hour, NoAgentCloseAfter: domain.NoAgentCloseAfter},
+	}
+	if _, _, err := svc.sweepThreadFreshness(context.Background(), now); err != nil || !slices.Equal(cold.closed, []int64{2}) {
+		t.Errorf("closed for quiet = %v, %v, want only thread 2", cold.closed, err)
+	}
+	if _, _, err := svc.sweepThreadsWithoutAgent(context.Background(), now); err != nil || !slices.Equal(repo.closed, []int64{2}) {
+		t.Errorf("closed for lack of agents = %v, %v, want only thread 2", repo.closed, err)
+	}
+	if said := strings.Count(written.String(), "thread_id=1"); said != 2 {
+		t.Errorf("thread 1 is logged %d times, want once per sweep", said)
+	}
 }
 
 func TestAnAwaitedThreadIsNotClosedForLackOfAgents(t *testing.T) {
@@ -80,14 +108,19 @@ func TestAnAwaitedThreadIsNotClosedForLackOfAgents(t *testing.T) {
 	gone := domain.ThreadPresenceFacts{Sessions: []domain.SessionPresence{{EndedAt: &old}}}
 	repo := &noAgentWorkerRepo{
 		threads: []workerports.ThreadPresence{{ThreadID: 1, Facts: gone}, {ThreadID: 2, Facts: gone}},
-		endings: map[int64]domain.ThreadEnding{1: awaitedEnding(1, nil)},
+		endings: map[int64]domain.ThreadEnding{1: awaitedEnding(1, map[domain.SeatKey][]domain.SeatedSession{"lead": {{SessionID: 30}}})},
 	}
 	svc := &Service{
 		tx:     stubTxManager{},
 		stores: Stores{AgentlessThreads: repo, ThreadEndings: repo, ThreadOutputs: repo},
 		cfg:    Config{NoAgentCloseAfter: domain.NoAgentCloseAfter},
 	}
-	if _, _, err := svc.sweepThreadsWithoutAgent(context.Background(), now); err != nil || !slices.Equal(repo.closed, []int64{2}) {
-		t.Errorf("closed = %v, %v, want only thread 2", repo.closed, err)
+	for range 2 {
+		if _, _, err := svc.sweepThreadsWithoutAgent(context.Background(), now); err != nil {
+			t.Fatalf("sweep: %v", err)
+		}
+	}
+	if !slices.Equal(repo.closed, []int64{2, 2}) || !slices.Equal(repo.told, []int64{30}) {
+		t.Errorf("closed = %v, told = %v, want thread 1 kept and the seat above told once", repo.closed, repo.told)
 	}
 }

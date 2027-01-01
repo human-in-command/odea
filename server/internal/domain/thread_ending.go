@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 )
@@ -21,7 +22,7 @@ func (ending ThreadEnding) IsAwaited() bool {
 
 func (ending ThreadEnding) FirstHeldAbove() (SeatedSession, bool) {
 	for _, seat := range ending.Plan.seatsAbove(ending.Origin.OpenedBy) {
-		if session, isHeld := leastBusy(ending.Seated[seat]); isHeld {
+		if session, isHeld := leastBusy(ending.Seated[seat]); isHeld && !session.IsAway {
 			return session, true
 		}
 	}
@@ -34,4 +35,16 @@ func (ending ThreadEnding) AwaitedLine() string {
 		return fmt.Sprintf("Thread #%d is quiet and stays open: it waits for an answer that no one else can give, so only the owner closes it.", ending.Origin.ThreadID)
 	}
 	return fmt.Sprintf("Thread #%d is quiet and stays open: it still waits for an answer from %s.", ending.Origin.ThreadID, awaited)
+}
+
+func (ending ThreadEnding) AnswerMissing() AnswerMissingEvent {
+	missing := AnswerMissingEvent{ThreadID: ending.Origin.ThreadID, Owner: ending.Origin.End.Owner}
+	for _, key := range ending.Origin.End.Seats {
+		if key == ending.Origin.OpenedBy {
+			continue
+		}
+		seat, _ := ending.Plan.seat(key)
+		missing.Seats = append(missing.Seats, cmp.Or(seat.Name, string(key)))
+	}
+	return missing
 }

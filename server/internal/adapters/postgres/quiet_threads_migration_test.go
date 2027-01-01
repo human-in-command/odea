@@ -36,4 +36,7 @@ func TestQuietThreadsMigration000174(t *testing.T) {
 	if kept := seed.id(`SELECT count(*) FROM crew_threads WHERE thread_id = $1 AND quiet_told_at IS NULL`, thread); kept != 1 {
 		t.Error("a thread that was open before the migration is missing or already told")
 	}
+	if _, err := pool.Exec(ctx, `INSERT INTO messages (thread_id, owner_user_id, kind, content, event, created_at) VALUES ($1, $2, 'system', 'The thread is quiet.', 'answer_missing', now())`, thread, seed.user); err != nil {
+		t.Errorf("answer_missing line refused by messages_event_check: %v", err)
+	}
 }

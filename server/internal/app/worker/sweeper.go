@@ -230,6 +230,9 @@ func (s *Service) sweepThreadFreshness(ctx context.Context, now time.Time) (int,
 			_, _, err = s.stores.ThreadOutputs.InsertSystemMessage(txCtx, th.ID, "Thread closed automatically after inactivity.", coldEvent, evData, nil, nil, now)
 			return err
 		})
+		if s.skipsUnreadEnding(th.ID, err) {
+			continue
+		}
 		if err != nil {
 			return count, events, err
 		}

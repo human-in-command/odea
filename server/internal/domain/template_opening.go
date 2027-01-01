@@ -62,14 +62,16 @@ func (opening TemplateOpening) EmptySeatsHint() string {
 	if len(opening.EmptySeats) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("Opened without %s: nobody holds this seat now. Invite its session once it is there.", quotedList(opening.EmptySeats))
+	return fmt.Sprintf("Opened without %s: nobody holds this seat now. Its session may enter with `odea join` once it is there.", quotedList(opening.EmptySeats))
 }
 
 func leastBusy(sessions []SeatedSession) (SeatedSession, bool) {
 	if len(sessions) == 0 {
 		return SeatedSession{}, false
 	}
-	return slices.MinFunc(sessions, func(one, other SeatedSession) int { return cmp.Compare(one.OpenRequests, other.OpenRequests) }), true
+	return slices.MinFunc(sessions, func(one, other SeatedSession) int {
+		return cmp.Or(cmp.Compare(one.awayRank(), other.awayRank()), cmp.Compare(one.OpenRequests, other.OpenRequests))
+	}), true
 }
 
 func checkTemplateGoal(key PlanThreadKey, written, given string) *Refusal {

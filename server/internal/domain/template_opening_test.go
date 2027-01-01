@@ -65,11 +65,29 @@ func TestATemplateSaysWhatTheThreadStartsWith(t *testing.T) {
 	if len(opening.Entering) != 1 || opening.Entering[0].SessionID != 21 {
 		t.Errorf("entering = %+v, want the first of the least busy readers", opening.Entering)
 	}
-	if !reflect.DeepEqual(opening.EmptySeats, []string{"Night reader"}) || !strings.Contains(opening.EmptySeatsHint(), `"Night reader"`) {
+	if !reflect.DeepEqual(opening.EmptySeats, []string{"Night reader"}) || !strings.Contains(opening.EmptySeatsHint(), `"Night reader"`) || !strings.Contains(opening.EmptySeatsHint(), "odea join") {
 		t.Errorf("empty seats = %v, hint %q", opening.EmptySeats, opening.EmptySeatsHint())
 	}
 	if len(opening.Pins) != 2 || opening.Pins[0].DocumentID != 80 || opening.Pins[1].DocumentID != 71 {
 		t.Errorf("pins = %+v, want the document of the crew before the one of the structure", opening.Pins)
+	}
+}
+
+func TestASleepingSessionHoldsItsSeatAfterTheAwakeOnes(t *testing.T) {
+	for name, tried := range map[string]struct {
+		readers []SeatedSession
+		enters  int64
+	}{
+		"only asleep":                {[]SeatedSession{{SessionID: 20, IsAway: true}}, 20},
+		"one awake with more to do":  {[]SeatedSession{{SessionID: 20, IsAway: true}, {SessionID: 21, OpenRequests: 3}}, 21},
+		"two asleep, the least busy": {[]SeatedSession{{SessionID: 20, IsAway: true, OpenRequests: 2}, {SessionID: 21, IsAway: true}}, 21},
+	} {
+		opener := reviewOpener()
+		opener.Seated["reader"] = tried.readers
+		opening, err := opener.OpenFrom("review", "", nil, time.Now())
+		if err != nil || len(opening.Entering) != 1 || opening.Entering[0].SessionID != tried.enters || len(opening.EmptySeats) != 1 {
+			t.Errorf("%s: entering %+v, empty %v, %v, want session %d", name, opening.Entering, opening.EmptySeats, err, tried.enters)
+		}
 	}
 }
 
