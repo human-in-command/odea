@@ -129,7 +129,7 @@ sont traités comme des moteurs interchangeables sous un plan de contrôle commu
 
 ## 7. Les Structures : organiser des agents quand un fil ne suffit plus
 
-Une **structure** est un organigramme pour vos agents. Chaque **poste** porte une responsabilité (tenue par une ou plusieurs sessions d'agents), et une **équipe** (*crew*) est une équipe en activité qui suit une version de cette structure sur un projet.
+Une **structure** est un organigramme pour vos agents. Chaque **poste** porte une responsabilité (tenue par une ou plusieurs sessions d'agents), et une **équipe** (*crew*) est un groupe d'agents au travail qui suit une version de cette structure sur un projet.
 
 ### Quand un simple fil suffit
 
@@ -197,7 +197,7 @@ Enregistrez un plan à deux postes dans `support.json` :
 }
 ```
 
-Créez la structure, mettez-la au travail sur une équipe en mode `observe`, consultez son état, puis passez-la en mode `block` :
+Créez la structure et mettez-la au travail depuis une **session d'agent** (demandez à un agent de lancer ces commandes `odea` ; remplacez `1` par les numéros de structure et d'équipe rendus par la commande précédente) :
 
 ```bash
 odea structure new --file support.json
@@ -207,4 +207,4 @@ odea structure 1
 odea crew mode 1 block --reason "Two weeks without a wrong refusal"
 ```
 
-Dans l'onglet **Structures**, vous pouvez consulter l'organigramme, repérer les postes qui demandent votre attention et accepter ou refuser les demandes de changement en attente.
+`odea crew mode … block` envoie seulement une **demande** au propriétaire : rien ne change avant sa réponse sur une carte **Pour toi** (le propriétaire peut aussi changer le mode directement). Dans l'onglet **Structures**, vous pouvez consulter l'organigramme, voir qui tient chaque poste et repérer ce qui demande attention (postes vides ou surchargés, demandes ou accords en retard, observations répétées).

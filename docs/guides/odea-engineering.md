@@ -145,7 +145,7 @@ Save a two-seat plan in `support.json`:
 }
 ```
 
-Create the structure, put it to work on a crew in `observe` mode, inspect it, and switch to `block` once it behaves as expected:
+Create the structure and put it to work from an **agent session** (ask an agent to run these `odea` commands; replace `1` with the structure and crew numbers returned by the previous command):
 
 ```bash
 odea structure new --file support.json
@@ -155,4 +155,4 @@ odea structure 1
 odea crew mode 1 block --reason "Two weeks without a wrong refusal"
 ```
 
-In the **Structures** tab, you can review the chart, see which seats need attention, and approve or refuse pending change requests.
+`odea crew mode … block` only **requests** the switch from the owner: nothing changes until the owner answers on a **For You** card (the owner can also change the mode directly). In the **Structures** tab, you can inspect the chart, see which seats hold each role, and spot what needs attention (empty or overloaded seats, late requests or agreements, repeated observations).
