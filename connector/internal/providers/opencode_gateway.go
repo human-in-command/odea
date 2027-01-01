@@ -54,6 +54,7 @@ type openCodeGateway[K gatewayKind] struct {
 
 	backoff   Backoff
 	transient TransientBackoff
+	refused   refusedCredentials
 
 	cliMu      sync.Mutex
 	cliCached  time.Time
@@ -310,8 +311,13 @@ func (g *openCodeGateway[K]) ReadQuotas(c contract.LocalAccount) (*contract.Quot
 	}
 	g.mu.Unlock()
 
-	token := g.credential().Value
-	status, body, headers, err := g.fetch(endpoint, token.Reveal())
+	token := g.credential().Value.Reveal()
+	return g.refused.read(token, func() (*contract.Quotas, error) { return g.readEndpoint(endpoint, token, now) })
+}
+
+func (g *openCodeGateway[K]) readEndpoint(endpoint, token string, now time.Time) (*contract.Quotas, error) {
+	label := g.spec().label
+	status, body, headers, err := g.fetch(endpoint, token)
 	if err != nil {
 		return nil, &contract.Failure{Reason: label + " quota unreachable", Code: apiv3.QuotaReadReadFailed}
 	}
@@ -328,7 +334,7 @@ func (g *openCodeGateway[K]) ReadQuotas(c contract.LocalAccount) (*contract.Quot
 		}
 		return nil, &contract.Failure{Reason: reason, RetryAfter: retryAfter, Code: apiv3.QuotaReadReadFailed}
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
-		return nil, &contract.Failure{Reason: fmt.Sprintf("credentials refused (%d): token expired or revoked", status), Code: apiv3.QuotaReadAuthFailed}
+		return nil, &contract.Failure{Reason: fmt.Sprintf("credentials refused (%d): token expired or revoked", status), Code: apiv3.QuotaReadAuthFailed, Unauthorized: status == http.StatusUnauthorized}
 	case status >= 400:
 		return nil, &contract.Failure{Reason: fmt.Sprintf("%s quota: HTTP %d", label, status), Code: apiv3.QuotaReadReadFailed}
 	}

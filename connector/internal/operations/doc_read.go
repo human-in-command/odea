@@ -120,7 +120,7 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 			}
 		}
 		g.rememberRead([]apiv3.BlockResponse{*b})
-		lines := formatDocBlock(deckID, pos, b, g.tzLocation())
+		lines := formatDocBlock(deckID, pos, b, g.tzLocation(), g.nowTime())
 		return Output{Text: attached(lines), Raw: raw}, nil
 	}
 	return g.docWhole(thread, deckID, &d, raw), nil
@@ -137,6 +137,10 @@ func (g *Operations) docWhole(thread, deckID string, deck *apiv3.DeckDetailRespo
 			" · " + nBlocks(deck.BlockCount) + " · " + formatWho(deck.Owner) + audienceMark(audienceFromDeck(&deck.DeckResponse, raw)) + ")",
 	}
 	lines = append(lines, docOriginLines(&deck.DeckResponse, rawHasNonNullField(raw, "is_origin"))...)
+	if summary := panelProgressSummary(blocks); summary != "" {
+		lines = append(lines, summary)
+	}
+	now := g.nowTime()
 	if archivedAt != "" {
 		by := ""
 		if p := derefStr(deck.ArchivedBy); p != "" {
@@ -153,7 +157,7 @@ func (g *Operations) docWhole(thread, deckID string, deck *apiv3.DeckDetailRespo
 		b := &blocks[i]
 		pos := blockNumber(b, i)
 		lines = append(lines, "")
-		lines = append(lines, formatDocBlock(deckID, pos, b, loc)...)
+		lines = append(lines, formatDocBlock(deckID, pos, b, loc, now)...)
 	}
 	g.rememberRead(blocks)
 	return Output{Text: attached(lines), Raw: raw}
@@ -358,7 +362,7 @@ func docOriginLines(d *apiv3.DeckResponse, isOriginSet bool) []string {
 	return []string{"shared in: " + strings.Join(shared, ", ")}
 }
 
-func formatDocBlock(deckID, pos string, b *apiv3.BlockResponse, loc *time.Location) []string {
+func formatDocBlock(deckID, pos string, b *apiv3.BlockResponse, loc *time.Location, now time.Time) []string {
 	label := deckID + "." + pos
 	if b.Type == apiv3.BlockTypeSection {
 		head := "══ " + label + " section · " + derefStr(b.Heading) + " · v" +
@@ -376,7 +380,7 @@ func formatDocBlock(deckID, pos string, b *apiv3.BlockResponse, loc *time.Locati
 		}
 		return append(lines, blockRemarks(b, loc)...)
 	}
-	head := "── " + label + " · v" + strconv.Itoa(b.Version) + blockStatus(derefStr(b.Status), choiceLabels(b)) + " · " +
+	head := "── " + label + " · v" + strconv.Itoa(b.Version) + panelProgressMark(b, now) + blockStatus(derefStr(b.Status), choiceLabels(b)) + " · " +
 		formatWho(b.Owner) + " · " + HM(b.ModifiedAt, loc) + choicesMark(b) + placeMark(b) + favoriteMark(b)
 	if b.Archived {
 		head += " · archived"
@@ -384,6 +388,50 @@ func formatDocBlock(deckID, pos string, b *apiv3.BlockResponse, loc *time.Locati
 	head += nRemarks(b)
 	lines := []string{head, blockBody(b)}
 	return append(lines, blockRemarks(b, loc)...)
+}
+
+func panelProgressMark(block *apiv3.BlockResponse, now time.Time) string {
+	if block.Progress == nil {
+		return ""
+	}
+	switch *block.Progress {
+	case apiv3.PanelToWrite:
+		return " · to write"
+	case apiv3.PanelWriting:
+		who := "being written"
+		if block.Writer != nil {
+			who = "being written by " + formatWho(*block.Writer)
+		}
+		if block.WritingSince != nil {
+			if since, err := time.Parse(time.RFC3339Nano, *block.WritingSince); err == nil {
+				minutes := max(0, int(now.Sub(since).Minutes()))
+				who += " for " + strconv.Itoa(minutes) + " min"
+			}
+		}
+		return " · " + who
+	}
+	return ""
+}
+
+func panelProgressSummary(blocks []apiv3.BlockResponse) string {
+	total, written, pending := 0, 0, false
+	for i := range blocks {
+		block := &blocks[i]
+		if block.Archived || block.Progress == nil {
+			continue
+		}
+		total++
+		switch *block.Progress {
+		case apiv3.PanelWritten:
+			written++
+		case apiv3.PanelToWrite, apiv3.PanelWriting:
+			pending = true
+		}
+	}
+	if !pending {
+		return ""
+	}
+	return fmt.Sprintf("%d of %d panels written", written, total)
 }
 
 func matchDeckBlock(blocks []apiv3.BlockResponse, blockRef string) (*apiv3.BlockResponse, string) {

@@ -178,7 +178,7 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 			return Output{}, usage(act+" applies to a whole document, not a single block",
 				"odea doc "+act+" "+thread+" "+deckID)
 		}
-		blockID, pos, ver, _, err := g.resolveBlockForEdit(thread, deckID, blockRef)
+		blockID, pos, ver, _, _, err := g.resolveBlockForEdit(thread, deckID, blockRef)
 		if err != nil {
 			return Output{}, err
 		}

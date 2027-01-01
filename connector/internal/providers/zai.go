@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 type Zai struct {
 	conf             *config.AccountConfig
 	zcodeCredentials string
+	refused          refusedCredentials
 }
 
 func (*Zai) Name() string  { return "zai" }
@@ -189,17 +191,19 @@ func (z *Zai) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 		}
 		return nil, &contract.Failure{Reason: "Z.ai: unreadable plan key in ZCode vault", Code: apiv3.QuotaReadAuthFailed}
 	}
-	address := valueOr(c.Conf.QuotaURL, ZaiQuota)
+	return z.refused.read(key, func() (*contract.Quotas, error) { return readZaiQuota(valueOr(c.Conf.QuotaURL, ZaiQuota), key) })
+}
+
+func readZaiQuota(address, key string) (*contract.Quotas, error) {
 	status, raw, err := api.Request("GET", address, nil, map[string]string{
 		"Authorization": "Bearer " + key, "User-Agent": Agent}, HTTPTimeout, nil)
-	key = ""
 	if err != nil {
 		return nil, &contract.Failure{Reason: "Z.ai: no measurement (quota API unreachable)", Code: apiv3.QuotaReadReadFailed}
 	}
 	snap := ZaiSnapshot(status, raw)
 	fen, reliability := ZaiWindows(snap)
 	if len(fen) == 0 {
-		return nil, &contract.Failure{Reason: ZaiNoWindowReason(snap), Code: apiv3.QuotaReadReadFailed}
+		return nil, &contract.Failure{Reason: ZaiNoWindowReason(snap), Code: apiv3.QuotaReadReadFailed, Unauthorized: status == http.StatusUnauthorized}
 	}
 	return &contract.Quotas{Windows: fen, Plan: snap.Level, Reliability: reliability}, nil
 }

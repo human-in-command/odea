@@ -71,6 +71,7 @@ var agentNews = []AgentNews{
 	{54, "A free subscription now counts as ZDR when its owner marked it so (this corrects \"A free account is never ZDR\"): spawn and handoff for a client project may then use it."},
 	{55, "odea ask --expires-in 5m (2m to 60m) and --urgency blocking|normal|background (newer connector): a timed question closes unanswered at its time, so state your fallback in it. 409 timed_question_already_open, blocking_question_already_open or timed_budget_exceeded: follow what_to_do."},
 	{56, "odea propose-setting <subscription> <mode|preferred_tool|prompt_cache_ttl> <value> --why <text> --thread <id> (newer connector) asks your owner to change a subscription setting: the human decides on a card, nothing changes before."},
+	{57, "odea doc take / release <thread> <n>.<panel>: when several agents write one document, each takes the panels it writes (newer connector). odea doc add <thread> <n> --title \"Costs\" --to-write announces a panel to write; an edit keeps its title; --confirm takes over a panel someone else writes."},
 }
 
 func AgentNewsCatalog() []AgentNews {
