@@ -42,6 +42,7 @@ type oneStructure struct {
 	structuresports.OwnerRepository
 	quietThreads
 	waitingCrew
+	seatedCrew
 	record  domain.StructureRecord
 	version domain.StructureVersion
 	moved   domain.StructureLayout
@@ -153,9 +154,9 @@ func call(store *oneStructure, actor domain.Actor, method, path, body string) *h
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
-		Waiting: store, Places: store, Work: store, ThreadChanges: store,
+		Waiting: store, Places: store, Work: store, ThreadChanges: store, Occupants: store,
 		Agreements: noAgreements{}, Attention: store, Works: store, Readable: store,
-	}, nil, fixedClock{}), nil)
+	}, nil, fixedClock{}), &httpx.ReadModel{Clock: fixedClock{}}, nil)
 	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
 	mux.ServeHTTP(resp, req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor)))
@@ -163,7 +164,7 @@ func call(store *oneStructure, actor domain.Actor, method, path, body string) *h
 }
 
 func TestRegisterNeedsAMuxAndAService(t *testing.T) {
-	if Register(nil, &structuresapp.Service{}, nil) != nil || Register(http.NewServeMux(), nil, nil) != nil {
+	if Register(nil, &structuresapp.Service{}, nil, nil) != nil || Register(http.NewServeMux(), nil, nil, nil) != nil {
 		t.Error("routes are mounted without a mux or a service")
 	}
 }

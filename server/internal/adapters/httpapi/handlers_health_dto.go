@@ -274,7 +274,7 @@ func (rt *Router) registerRoutes() {
 		LoadDeckReaders:            rt.loadDeckReaders,
 	})
 	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), rt.deps.Logger, rt.deps.EventBus)
-	rt.structuresHandler = structureshttp.Register(rt.mux, rt.deps.Structures, rt.deps.Logger)
+	rt.structuresHandler = structureshttp.Register(rt.mux, rt.deps.Structures, rt.reads(), rt.deps.Logger)
 	rt.registerUIRoutes()
 	rt.registerObjectActionRoutes()
 	rt.messagingHandler.RegisterThreadEntryMandateRoutes(rt.mux)

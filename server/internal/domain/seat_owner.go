@@ -15,6 +15,22 @@ func CheckSeatFilledByOwner(actor Actor) *Refusal {
 		"Ask the owner; a session that holds a seat launches into the seat under its own.")
 }
 
+func CheckSeatFreedByOwner(actor Actor) *Refusal {
+	if actor.Kind == ActorOperator && actor.UserID > 0 {
+		return nil
+	}
+	return Forbidden(apiv3.CodeAccessDenied, "Only the owner of a structure takes a session out of its seat.", "Ask the owner.")
+}
+
+func SeatNotHeldBySession() *Refusal {
+	return NotFound(apiv3.CodeNotFound, "This session does not hold this seat.", "Read the crew again: the session may have left its seat.")
+}
+
+func SeatAlreadyStopping() *Refusal {
+	return Conflict(apiv3.CodeAlreadyDone, "The seat of this session left the structure, and the session is already stopping.",
+		"Nothing to do: its place is free once the session has stopped.")
+}
+
 func SeatNotOfCrew(seat SeatKey) *Refusal {
 	return NotFound(apiv3.CodeNotFound, fmt.Sprintf("This crew has no seat %q.", seat), "Read the crew again and name one of its seats.")
 }

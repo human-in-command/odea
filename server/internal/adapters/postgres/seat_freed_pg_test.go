@@ -1,0 +1,186 @@
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"odea/server/internal/adapters/postgres"
+	messagingapp "odea/server/internal/app/messaging"
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
+)
+
+type freedBench struct {
+	*structureBench
+	crew, host, daily, orders int64
+}
+
+func newFreedBench(t *testing.T) (context.Context, *freedBench) {
+	t.Helper()
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	plan := supportPlan("")
+	plan.Threads[0].Documents = nil
+	second := plan.Threads[0]
+	second.Key, second.Name = "orders", "Orders"
+	plan.Threads = append(plan.Threads, second)
+	freed := &freedBench{structureBench: bench, crew: bench.install(plan, nil), host: bench.declare("hhhhh")}
+	bench.seat(freed.crew, freed.host)
+	threads, err := bench.crews.ListStandingThreads(ctx, freed.crew)
+	if err != nil || len(threads) != 2 {
+		t.Fatalf("standing threads: %+v, %v", threads, err)
+	}
+	for _, thread := range threads {
+		if thread.Key == "orders" {
+			freed.orders = thread.ThreadID
+		} else {
+			freed.daily = thread.ThreadID
+		}
+	}
+	return ctx, freed
+}
+
+func (freed *freedBench) invite(thread int64, code string) {
+	freed.t.Helper()
+	if _, err := freed.messaging().InviteParticipant(freed.ctx, freed.agent(freed.host), messagingapp.InviteParticipantInput{
+		ThreadID: thread, AgentRef: "web-claude@laptop#" + code, Reason: "to help",
+	}); err != nil {
+		freed.t.Fatalf("invite %s in thread %d: %v", code, thread, err)
+	}
+}
+
+func (freed *freedBench) place(session int64) {
+	freed.t.Helper()
+	if _, err := freed.service().Place(freed.ctx, freed.owner(), freed.crew, "desk", session); err != nil {
+		freed.t.Fatalf("place session %d: %v", session, err)
+	}
+}
+
+func (freed *freedBench) free(session int64) {
+	freed.t.Helper()
+	if _, err := freed.service().Free(freed.ctx, freed.owner(), freed.crew, "desk", session); err != nil {
+		freed.t.Fatalf("free session %d: %v", session, err)
+	}
+	freed.open(freed.crew, freed.host)
+}
+
+func TestTheFreedSessionStaysOnlyWhereItWasInvitedPG(t *testing.T) {
+	_, bench := newFreedBench(t)
+	invited := bench.declare("aaaaa")
+	bench.invite(bench.daily, "aaaaa")
+	bench.place(invited)
+	bench.present(bench.orders, bench.host, invited)
+	bench.free(invited)
+	bench.present(bench.daily, bench.host, invited)
+	bench.present(bench.orders, bench.host)
+}
+
+func TestAnInvitationFollowsTheSuccessorPG(t *testing.T) {
+	_, bench := newFreedBench(t)
+	invited, successor := bench.declare("aaaaa"), bench.declare("bbbbb")
+	bench.invite(bench.daily, "aaaaa")
+	bench.place(invited)
+	bench.handOver(invited, successor)
+	bench.close(invited, apiv3.SessionEndHandoff)
+	bench.free(invited)
+	bench.present(bench.daily, bench.host, successor)
+	bench.present(bench.orders, bench.host)
+}
+
+func TestWhoeverTheSeatOrALaunchBroughtInLeavesPG(t *testing.T) {
+	ctx, bench := newFreedBench(t)
+	seated, successor := bench.declare("aaaaa"), bench.declare("bbbbb")
+	bench.place(seated)
+	bench.handOver(seated, successor)
+	bench.close(seated, apiv3.SessionEndHandoff)
+	bench.free(successor)
+	bench.present(bench.daily, bench.host)
+	bench.present(bench.orders, bench.host)
+
+	launched := bench.declare("ccccc")
+	_, joined, err := domain.EncodeEventFields(domain.JoinedEvent{Actor: domain.SystemEventActor(), Cause: domain.JoinCauseLaunch, Participant: "web-claude@laptop#ccccc", SessionID: launched})
+	if err != nil {
+		t.Fatalf("encode the entry: %v", err)
+	}
+	if _, _, err := bench.launches().AutoJoinSpawnedSession(ctx, bench.daily, bench.claude, launched, &bench.claude, 0, "joined", joined, bench.now); err != nil {
+		t.Fatalf("launch in the thread: %v", err)
+	}
+	bench.place(launched)
+	bench.free(launched)
+	bench.present(bench.daily, bench.host)
+}
+
+func TestAnExitCancelsTheInvitationPG(t *testing.T) {
+	ctx, bench := newFreedBench(t)
+	session := bench.declare("aaaaa")
+	bench.invite(bench.daily, "aaaaa")
+	if err := bench.crews.LeaveStandingThread(ctx, bench.daily, []int64{session}, time.Now()); err != nil {
+		t.Fatalf("leave: %v", err)
+	}
+	bench.place(session)
+	bench.present(bench.daily, bench.host, session)
+	bench.free(session)
+	bench.present(bench.daily, bench.host)
+}
+
+func TestTheFreedSessionKeepsItsOpenRequestAndItsThreadPG(t *testing.T) {
+	_, bench := newFreedBench(t)
+	session := bench.declare("aaaaa")
+	bench.seat(bench.crew, session)
+	asked := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, answer_mode) VALUES ($1, $2, 'request', $3, 'please', 'any') RETURNING id`, bench.daily, bench.user, bench.gemini)
+	status := bench.id(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3) RETURNING id`, asked, bench.claude, session)
+	bench.free(session)
+	bench.present(bench.daily, bench.host, session)
+	bench.present(bench.orders, bench.host)
+	if open := bench.id(`SELECT count(*) FROM request_statuses WHERE id = $1 AND closed_at IS NULL AND session_id = $2`, status, session); open != 1 {
+		t.Error("the request did not stay open with the session")
+	}
+	bench.told(session, 1)
+}
+
+func TestASleepingSessionIsFreedAndToldPG(t *testing.T) {
+	ctx, bench := newFreedBench(t)
+	sleeper := bench.declare("aaaaa")
+	hold := bench.seat(bench.crew, sleeper)
+	bench.id(`UPDATE sessions SET role = 'Reception' WHERE id = $1 RETURNING id`, sleeper)
+	bench.pending(sleeper, domain.HandoffStateHibernated)
+	bench.close(sleeper, apiv3.SessionEndHibernated)
+	occupants, err := bench.crews.ListSeatOccupants(ctx, []int64{bench.crew})
+	if err != nil || len(occupants) != 2 {
+		t.Fatalf("occupants = %+v, %v", occupants, err)
+	}
+	if host := occupants[0]; host.SessionID != bench.host || host.DisplayName != "hhhhh" || host.IsAsleep || host.EndedAt != nil {
+		t.Errorf("host = %+v", host)
+	}
+	if asleep := occupants[1]; asleep.SessionID != sleeper || asleep.Seat != "desk" || asleep.DisplayName != "Reception" || asleep.Code != "aaaaa" || asleep.Repo != "web" ||
+		asleep.Machine != "laptop" || !asleep.IsAsleep || asleep.EndedAt == nil {
+		t.Errorf("sleeper = %+v", asleep)
+	}
+	bench.free(sleeper)
+	bench.ended(bench.crew, hold, domain.SeatHoldFreedByOwner)
+	bench.told(sleeper, 1)
+}
+
+func TestASessionAlreadyStoppingIsNotFreedPG(t *testing.T) {
+	ctx, bench := newFreedBench(t)
+	if err := bench.crews.StopSeat(ctx, bench.crew, "desk", "", bench.now); err != nil {
+		t.Fatalf("stop the seat: %v", err)
+	}
+	if occupants, err := bench.crews.ListSeatOccupants(ctx, []int64{bench.crew}); err != nil || len(occupants) != 0 {
+		t.Errorf("occupants = %+v, %v", occupants, err)
+	}
+	occupancy := func(session int64) (read domain.SeatOccupancy, err error) {
+		err = postgres.NewTxManager(bench.pool).WithinTx(ctx, func(txCtx context.Context) error {
+			read, err = bench.crews.LockSeatOccupancy(txCtx, bench.crew, session)
+			return err
+		})
+		return read, err
+	}
+	if read, err := occupancy(bench.host); err != nil || !read.IsStopping || read.SessionID != bench.host {
+		t.Errorf("occupancy = %+v, %v", read, err)
+	}
+	if _, err := occupancy(bench.declare("aaaaa")); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("a session without a seat: %v", err)
+	}
+}
