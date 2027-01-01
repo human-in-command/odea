@@ -38,11 +38,39 @@ func (move RequestMove) Moved(receiver RequestReceiver, holder string) MovedRequ
 		key = held
 	}
 	from, _ := move.Work.Situation.Plan.seat(key)
+	if move.hasLeftPlan() {
+		from = Seat{}
+	}
 	holders := 0
 	for _, session := range move.Work.Situation.Sessions {
 		if session.Seat == key {
 			holders++
 		}
 	}
-	return MovedRequest{Request: move.Request.Request, From: from, Holders: holders, Cause: move.Cause, Receiver: receiver, Holder: holder}
+	requester := move.Request.Requester
+	return MovedRequest{
+		Request: move.Request.Request, From: from, Holders: holders, Cause: move.Cause, Receiver: receiver, Holder: holder,
+		IsFromOutside: requester.Account != 0 && requester.Account != move.Work.Situation.Owner,
+	}
+}
+
+func (move RequestMove) hasLeftPlan() bool {
+	_, isPlanned := move.Work.Situation.Plan.seat(move.Request.Wait.Seat)
+	return move.Cause == RequestMoveSessionEnded && (move.Request.IsStopping || !isPlanned)
+}
+
+func (move RequestMove) ClosesUnlessHanded(receiver RequestReceiver) bool {
+	return move.hasLeftPlan() && receiver.Party == PlanPartyOwner
+}
+
+func (move RequestMove) WaitWithoutReceiver() SeatWait {
+	wait := move.Request.Wait
+	wait.LeftSeats = slices.Clone(wait.LeftSeats)
+	if last := len(wait.LeftSeats) - 1; last >= 0 && move.Request.isAtRequester(move.Work.CrewID) {
+		wait.Seat = wait.LeftSeats[last]
+	}
+	if !slices.Contains(wait.LeftSeats, wait.Seat) {
+		wait.LeftSeats = append(wait.LeftSeats, wait.Seat)
+	}
+	return wait
 }

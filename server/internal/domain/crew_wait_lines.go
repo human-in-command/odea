@@ -24,7 +24,7 @@ func (wait CrewWait) whatGoes(key SeatKey) string {
 	case wait.Move.takesSeat(key) && wait.hasReceiver(key):
 		return fmt.Sprintf("Your seat %q is removed: once the change applies, your session is stopped, and the seat above takes over your open requests in the threads it may enter.", seat.Name)
 	case wait.Move.takesSeat(key):
-		return fmt.Sprintf("Your seat %q is removed: once the change applies, your session is stopped. Nobody holds a seat above yours, so your open requests go to no one: answer them first.", seat.Name)
+		return fmt.Sprintf("Your seat %q is removed: once the change applies, your session is stopped. Nobody holds a seat above yours, so your open requests go to the owner: answer them first.", seat.Name)
 	}
 	var lost []string
 	for _, loss := range wait.Move.lossesOf(key) {

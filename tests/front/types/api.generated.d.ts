@@ -4187,6 +4187,7 @@ export interface Apiv3Thread {
   refers_to: number | null;
   participants: Apiv3Participant[] | null;
   hint?: string;
+  reminders?: Apiv3ConductReminder[];
   session_redirects?: Apiv3SessionRedirect[];
 }
 
@@ -7805,7 +7806,7 @@ export interface DomainMandateEvent {
 }
 
 /** Go: odea/server/internal/domain.MessageEvent */
-export type DomainMessageEvent = 'access_changed' | 'answer_automatic' | 'answer_corrected' | 'answer_missing' | 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_expired' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
+export type DomainMessageEvent = 'access_changed' | 'answer_automatic' | 'answer_corrected' | 'answer_missing' | 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_expired' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_unanswered' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
 
 /** Go: odea/server/internal/domain.MessageSecretState */
 export type DomainMessageSecretState = 'erased' | 'pending';
@@ -7982,6 +7983,11 @@ export interface DomainReopenedEvent {
 
 /** Go: odea/server/internal/domain.RepositoryAlertKind */
 export type DomainRepositoryAlertKind = 'conflicting_edits' | 'dispute_unanswered' | 'human_version_modified';
+
+/** Go: odea/server/internal/domain.RequestUnansweredEvent */
+export interface DomainRequestUnansweredEvent {
+  request_id: number;
+}
 
 /** Go: odea/server/internal/domain.RequestWithdrawnEvent */
 export interface DomainRequestWithdrawnEvent {
@@ -8205,7 +8211,7 @@ export interface DomainSubscriptionProperties {
 }
 
 /** Go: odea/server/internal/domain.ThreadEvent */
-export type DomainThreadEvent = DomainAccessChangedEvent | DomainAnswerAutomaticEvent | DomainAnswerCorrectedEvent | DomainAnswerMissingEvent | DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionExpiredEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainStepAddedEvent | DomainStepRemovedEvent | DomainStepStatusEvent | DomainWaitingTurnEvent | DomainWakeEvent;
+export type DomainThreadEvent = DomainAccessChangedEvent | DomainAnswerAutomaticEvent | DomainAnswerCorrectedEvent | DomainAnswerMissingEvent | DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionExpiredEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestUnansweredEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainStepAddedEvent | DomainStepRemovedEvent | DomainStepStatusEvent | DomainWaitingTurnEvent | DomainWakeEvent;
 
 /** Go: odea/server/internal/domain.ThreadSheetState */
 export type DomainThreadSheetState = 'approved' | 'hidden' | 'not_showable' | 'pending';
@@ -8394,6 +8400,7 @@ export interface EventDataByName {
   removed: DomainRemovedEvent;
   renamed: DomainRenamedEvent;
   reopened: DomainReopenedEvent;
+  request_unanswered: DomainRequestUnansweredEvent;
   request_withdrawn: DomainRequestWithdrawnEvent;
   secret_for_human: DomainSecretForHumanEvent;
   step_added: DomainStepAddedEvent;

@@ -138,6 +138,7 @@ export const TEXTS: Record<string, string> = {
   'ev.question_expired_settled': 'La question a atteint sa durée limite : elle est réglée avec les réponses reçues',
   'ev.answer_missing': 'Le fil #{n} est calme et reste ouvert. Réponse encore attendue : {qui}',
   'ev.answer_missing_no_one': 'Le fil #{n} est calme et reste ouvert : personne d’autre ne peut donner la réponse attendue, seul le propriétaire le ferme',
+  'ev.request_unanswered': 'La demande #{n} est fermée sans réponse : le poste qui la tenait n’est plus dans la structure, et personne ne la reprend',
   'ev.answer_missing_seat': 'poste « {name} »',
   'ev.answer_missing_owner': 'propriétaire',
   'ev.answer_missing_or': ' ou ',

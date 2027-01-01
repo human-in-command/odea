@@ -64,6 +64,15 @@ func (facts AttentionFacts) holdersOf(key SeatKey) (int, time.Time) {
 }
 
 func (facts AttentionFacts) missedSince(seat Seat, lostAt time.Time) (time.Time, bool) {
+	var left []time.Time
+	for _, request := range facts.LeftRequests {
+		if request.Seat == seat.Key {
+			left = append(left, request.At)
+		}
+	}
+	if len(left) > 0 {
+		return slices.MinFunc(left, time.Time.Compare), true
+	}
 	if seat.SessionsEnd == SeatSessionEndsWhenDelivered {
 		return time.Time{}, false
 	}

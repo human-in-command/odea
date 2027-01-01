@@ -11,6 +11,9 @@ func (work CrewWork) FollowRequest(request AwaitedRequest, open map[int64]int, n
 	if request.IsStopping {
 		return RequestFollow{Step: SeatWaitNothing}
 	}
+	if request.IsHolderGone && !request.isAtRequester(work.CrewID) {
+		return work.followLeft(request, open)
+	}
 	if work.hasLostTheSeat(request) {
 		return RequestFollow{Step: SeatWaitForget}
 	}
@@ -20,9 +23,18 @@ func (work CrewWork) FollowRequest(request AwaitedRequest, open map[int64]int, n
 	return RequestFollow{Step: work.Situation.Plan.NextWaitStep(request.waitIn(work.CrewID), now), Cause: RequestMoveUnanswered}
 }
 
+func (work CrewWork) followLeft(request AwaitedRequest, open map[int64]int) RequestFollow {
+	move := RequestMove{Work: work, Request: request, Open: open, Cause: RequestMoveSessionEnded}
+	receiver := move.Receiver()
+	if receiver.Party == PlanPartySeat || move.ClosesUnlessHanded(receiver) {
+		return RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSessionEnded}
+	}
+	return RequestFollow{Step: SeatWaitNothing}
+}
+
 func (work CrewWork) hasLostTheSeat(request AwaitedRequest) bool {
 	_, isPlanned := work.Situation.Plan.seat(request.Wait.Seat)
-	return request.Wait.Seat != "" && !isPlanned && request.Holder.memberOf(work.CrewID).Seat == ""
+	return !request.IsHolderGone && request.Wait.Seat != "" && !isPlanned && request.Holder.memberOf(work.CrewID).Seat == ""
 }
 
 func (work CrewWork) hasNewHolder(request AwaitedRequest, open map[int64]int) bool {

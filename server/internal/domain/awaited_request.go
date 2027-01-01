@@ -9,6 +9,7 @@ type AwaitedRequest struct {
 	Requester      GestureActor
 	RequesterPause OwnerPause
 	IsStopping     bool
+	IsHolderGone   bool
 }
 
 func OpenRequestsByLineage(requests []AwaitedRequest) map[int64]int {

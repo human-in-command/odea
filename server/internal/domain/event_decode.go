@@ -96,6 +96,9 @@ func decodeNonThreadEvent(canonical EventKind, raw json.RawMessage, content, cau
 	case EventKindAnswerMissing:
 		var missing AnswerMissingEvent
 		return decodeAnswerEvent(raw, &missing)
+	case EventKindRequestUnanswered:
+		var unanswered RequestUnansweredEvent
+		return decodeAnswerEvent(raw, &unanswered)
 	case EventKindWake:
 		return decodeWakeEvent(raw, content, causedBy)
 	case EventKindWaitingTurn:

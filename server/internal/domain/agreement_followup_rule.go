@@ -7,21 +7,36 @@ import (
 
 func (work CrewWork) FollowAgreement(wait AgreementWait, now time.Time) AgreementFollowup {
 	asked := wait.Agreement.Approver
+	wait = wait.atItsApprover(now)
 	if wait.Agreement.State != CrewAgreementPending || asked.Party != PlanPartySeat || wait.IsOnHold {
-		return AgreementFollowup{Step: SeatWaitNothing, Approver: asked}
+		return AgreementFollowup{Step: SeatWaitNothing, Approver: asked, Wait: wait}
 	}
-	wait.Seat = asked.Seat
 	able := work.Situation.ableToAgree(asked.Seat, wait.Agreement.Asker)
+	told := slices.DeleteFunc(slices.Clone(able), func(lineage int64) bool { return !slices.Contains(wait.Told, lineage) })
 	step := work.Situation.Plan.NextWaitStep(wait.SeatWait, now)
 	if len(able) == 0 || step == SeatWaitMoveUp {
-		approver := work.approverAbove(wait)
-		return AgreementFollowup{Step: SeatWaitMoveUp, Approver: approver, Tell: work.Situation.ableToAgree(approver.Seat, wait.Agreement.Asker)}
+		return work.moveAgreementUp(wait, told, now)
 	}
-	wasTold := slices.ContainsFunc(able, func(lineage int64) bool { return slices.Contains(wait.Told, lineage) })
-	if step == SeatWaitNothing && wasTold {
-		able = nil
+	followup := AgreementFollowup{Step: step, Approver: asked, Tell: able, Wait: wait}
+	if len(told) > 0 {
+		followup.Tell = told
+		if step == SeatWaitNothing {
+			followup.Tell = nil
+		}
 	}
-	return AgreementFollowup{Step: step, Approver: asked, Tell: able}
+	if step == SeatWaitRemind {
+		followup.Wait.RemindedAt = now
+	}
+	return followup
+}
+
+func (work CrewWork) moveAgreementUp(wait AgreementWait, former []int64, now time.Time) AgreementFollowup {
+	approver := work.approverAbove(wait)
+	moved := AgreementWait{SeatWait: wait.PassedTo(RequestReceiver{CrewMember: approver}, now), Agreement: wait.Agreement}
+	moved.Agreement.Approver = approver
+	return AgreementFollowup{
+		Step: SeatWaitMoveUp, Approver: approver, Tell: work.Situation.ableToAgree(approver.Seat, wait.Agreement.Asker), Former: former, Wait: moved,
+	}
 }
 
 func (work CrewWork) approverAbove(wait AgreementWait) CrewMember {
@@ -31,4 +46,8 @@ func (work CrewWork) approverAbove(wait AgreementWait) CrewMember {
 		}
 	}
 	return CrewMember{Party: PlanPartyOwner}
+}
+
+func (followup AgreementFollowup) IsNeeded() bool {
+	return followup.Step != SeatWaitNothing || len(followup.Tell) > 0
 }

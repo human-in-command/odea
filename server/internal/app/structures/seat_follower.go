@@ -12,15 +12,20 @@ import (
 	structuresports "odea/server/internal/ports/structures"
 )
 
-type SeatFollower struct {
-	waits structuresports.SeatWaitRepository
-	works structuresports.CrewWorkRepository
-	bus   ports.EventBus
-	clock ports.Clock
+type agreementFollower interface {
+	FollowAgreements(ctx context.Context, work domain.CrewWork) (int, error)
 }
 
-func NewSeatFollower(waits structuresports.SeatWaitRepository, works structuresports.CrewWorkRepository, bus ports.EventBus, clock ports.Clock) *SeatFollower {
-	return &SeatFollower{waits: waits, works: works, bus: bus, clock: clock}
+type SeatFollower struct {
+	waits      structuresports.SeatWaitRepository
+	works      structuresports.CrewWorkRepository
+	agreements agreementFollower
+	bus        ports.EventBus
+	clock      ports.Clock
+}
+
+func NewSeatFollower(waits structuresports.SeatWaitRepository, works structuresports.CrewWorkRepository, agreements agreementFollower, bus ports.EventBus, clock ports.Clock) *SeatFollower {
+	return &SeatFollower{waits: waits, works: works, agreements: agreements, bus: bus, clock: clock}
 }
 
 func (follower *SeatFollower) FollowSeatWaits(ctx context.Context) (int, error) {
@@ -45,6 +50,15 @@ func (follower *SeatFollower) followCrew(ctx context.Context, crewID int64) (int
 	if err != nil || !isWorking {
 		return 0, err
 	}
+	requests, requestErr := follower.followRequests(ctx, crewID, work)
+	agreements, agreementErr := follower.agreements.FollowAgreements(ctx, work)
+	if agreements > 0 {
+		shared.PublishUserEvent(ctx, follower.bus, follower.clock, work.Situation.Owner, domain.LiveStructuresChanged{})
+	}
+	return requests + agreements, errors.Join(requestErr, agreementErr)
+}
+
+func (follower *SeatFollower) followRequests(ctx context.Context, crewID int64, work domain.CrewWork) (int, error) {
 	now := follower.clock.Now().UTC()
 	awaited, err := follower.waits.ListAwaitedRequests(ctx, crewID)
 	if err != nil {
@@ -76,7 +90,7 @@ func (follower *SeatFollower) followCrew(ctx context.Context, crewID int64) (int
 
 func (follower *SeatFollower) moveUp(ctx context.Context, move domain.RequestMove, now time.Time) (bool, error) {
 	moved, hasMoved, err := follower.waits.MoveRequest(ctx, move, now)
-	if err == nil && hasMoved && moved.Receiver.Party == domain.PlanPartyOwner {
+	if err == nil && moved.IsHanded && moved.Receiver.Party == domain.PlanPartyOwner {
 		shared.PublishUserEvent(ctx, follower.bus, follower.clock, move.Work.Situation.Owner, domain.LiveRequestCreated{
 			ThreadID: moved.Request.ThreadID, MessageID: moved.Request.MessageID, Kind: domain.MessageKindRequest,
 		})

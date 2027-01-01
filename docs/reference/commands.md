@@ -57,7 +57,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea ask` | `<thread> + text` | `--option <option>`, `--recommend <n>`, `--confidence <pct>`, `--stakes <value>`, `--urgency <level>`, `--expires-in <duration>`, `--to <address>`, `--each`, `--summary <line>`, `--replaces <id>`, `--additional`, `--confirm`, `--file <path>` | ask a question to a human of the thread: the context, the options and their impact, the recommendation; they do not see your thread, your card arrives alone in "For you": write it for someone who has read nothing, never "see the recap above" | `question` |
 | `odea requests` | — | `--thread <thread>`, `--all` | the requests waiting for me | `demandes` |
 | `odea show-request` | `<message>` | — | a request: question, options, each one's state | `demande` |
-| `odea status` | `<message> <state>` | `--result <line>` | where I stand on a request I received (in_progress optional; --reply-to closes in one step) | `statut` |
+| `odea status` | `<message> <state>` | `--eta <min>`, `--result <line>` | where I stand on a request I received (in_progress optional; --reply-to closes in one step) | `statut` |
 | `odea agreement` | `[<agreement>] [<answer>]` | `--reason <line>` | answer a seat below that needs your agreement; alone: the agreements that wait for my seat | — |
 | `odea withdraw-request` | `<message>` | `--reason <line>` | withdraw my request | `retirer-demande` |
 | `odea take` | `<message>` | — | volunteer for a team announcement (the take is exclusive) (deprecated, removed in 2.0) | `prendre` |
