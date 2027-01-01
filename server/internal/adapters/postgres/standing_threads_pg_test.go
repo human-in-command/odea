@@ -312,13 +312,9 @@ func TestNoGuestEntersTheOwnersThreadPG(t *testing.T) {
 
 func TestAPlanLetsInWhoItNamesPG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
-	plan := supportPlan("")
-	plan.Seats = append(plan.Seats, nightPlan().Seats...)
-	plan.Threads[0].Participants = []domain.PlanParticipant{
-		{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantPresent}, {Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantMayEnter},
-	}
-	crew := bench.install(plan, nil)
-	thread := bench.standing(crew)
+	crew := bench.install(presentPlan(domain.PlanParticipant{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantPresent},
+		domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantMayEnter}), nil)
+	thread := bench.daily(crew)
 	named, unnamed, free := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
 	bench.hold(crew, "desk", named)
 	bench.hold(crew, "night", unnamed)

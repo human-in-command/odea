@@ -85,7 +85,7 @@ func TestALaunchFromOutsideDoesNotEnterAThreadReservedSincePG(t *testing.T) {
 	desk := domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantPresent}
 	owner := domain.PlanParticipant{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantPresent}
 	crew := bench.install(presentPlan(desk), nil)
-	thread := bench.standing(crew)
+	thread := bench.daily(crew)
 	outside, own := bench.strangerBox(), accountBox{user: bench.user, machine: bench.machine, agent: bench.claude}
 	before, late, mine := bench.launchFrom(outside, thread), bench.launchFrom(outside, thread), bench.launchFrom(own, thread)
 	bench.present(thread, bench.arriveFrom(outside, before, "aaaaa"))
@@ -105,7 +105,7 @@ func TestAReliefFromOutsideDoesNotGetBackAReservedThreadPG(t *testing.T) {
 	desk := domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantPresent}
 	owner := domain.PlanParticipant{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantPresent}
 	crew := bench.install(presentPlan(desk), nil)
-	reserved := bench.standing(crew)
+	reserved := bench.daily(crew)
 	plain := bench.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Plain', $1, 'personal', $2) RETURNING id`, bench.claude, bench.user)
 	outside := bench.strangerBox()
 	original, refused, replacement := bench.declareOn(outside, "aaaaa"), bench.declareOn(outside, "bbbbb"), bench.declareOn(outside, "ccccc")
