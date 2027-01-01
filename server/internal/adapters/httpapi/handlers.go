@@ -321,7 +321,7 @@ func (rt *Router) registerMessagingRoutes() {
 		LookupActionActor:       rt.lookupDeckActor,
 		EnsureHumanAgent:        rt.ensureHumanAgent,
 		RequireUIOperator:       rt.requireUIOperator,
-		WaitingAgreements:       rt.waitingAgreements,
+		WaitingAgreements:       rt.deps.Agreements.WaitingAgreements,
 	})
 }
 

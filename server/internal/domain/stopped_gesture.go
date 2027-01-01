@@ -23,7 +23,7 @@ func (stopped *StoppedGesture) WithoutAgreement() *Refusal {
 func (work CrewWork) Settle(asked AskedGesture, around GestureSurroundings) *StoppedGesture {
 	answer := work.Judge(asked, around)
 	refusal := answer.GestureRefusal()
-	if refusal == nil || (answer.Verdict == StructureVerdictAgreement && asked.IsAgreed) {
+	if refusal == nil || (answer.Verdict == StructureVerdictAgreement && work.isAgreed(asked, around)) {
 		return nil
 	}
 	asker := work.Situation.classify(around.author(asked, work.CrewID))

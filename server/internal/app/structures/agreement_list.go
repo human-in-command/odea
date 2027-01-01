@@ -7,6 +7,9 @@ import (
 )
 
 func (desk *AgreementDesk) WaitingAgreements(ctx context.Context, actor domain.Actor) ([]domain.WaitingAgreement, error) {
+	if desk == nil {
+		return nil, nil
+	}
 	editor, refusal := domain.StructureEditorOf(actor)
 	if refusal != nil {
 		return nil, refusal

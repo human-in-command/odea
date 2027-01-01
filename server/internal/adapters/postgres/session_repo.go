@@ -28,13 +28,14 @@ type SessionRepo struct {
 }
 
 var (
-	_ sessionports.Lifecycle           = (*SessionRepo)(nil)
-	_ sessionports.SessionBindings     = (*SessionRepo)(nil)
-	_ sessionports.Queries             = (*SessionRepo)(nil)
-	_ authports.SessionLookup          = (*SessionRepo)(nil)
-	_ toolaccountsports.SessionStore   = (*SessionRepo)(nil)
-	_ launchports.SessionStore         = (*SessionRepo)(nil)
-	_ launchports.SessionMetadataStore = (*SessionRepo)(nil)
+	_ sessionports.Lifecycle                   = (*SessionRepo)(nil)
+	_ sessionports.SessionBindings             = (*SessionRepo)(nil)
+	_ sessionports.WaitingInvitationRepository = (*SessionRepo)(nil)
+	_ sessionports.Queries                     = (*SessionRepo)(nil)
+	_ authports.SessionLookup                  = (*SessionRepo)(nil)
+	_ toolaccountsports.SessionStore           = (*SessionRepo)(nil)
+	_ launchports.SessionStore                 = (*SessionRepo)(nil)
+	_ launchports.SessionMetadataStore         = (*SessionRepo)(nil)
 )
 
 // NewSessionRepo creates a SessionRepo bound to pool.

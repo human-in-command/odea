@@ -156,3 +156,38 @@ func TestAnAgentNamedWithoutItsSessionIsTheOneAlreadyThere(t *testing.T) {
 		t.Errorf("inviting again a seat already in the thread gives %+v", got)
 	}
 }
+
+func TestAnAgreementAlreadyGivenCoversWhoArrives(t *testing.T) {
+	by := func(seat SeatKey) GivenAgreement {
+		return GivenAgreement{CrewID: observedCrew, By: CrewMember{Party: PlanPartySeat, Seat: seat}}
+	}
+	byOwner := GivenAgreement{CrewID: observedCrew, By: CrewMember{Party: PlanPartyOwner}}
+	elsewhere := byOwner
+	elsewhere.CrewID = 41
+	cases := []struct {
+		name    string
+		given   GivenAgreement
+		arrives GestureActor
+		enters  bool
+	}{
+		{name: "nobody agreed", arrives: strangerActor},
+		{name: "the seat above agreed, a session without a seat arrives", given: by("left"), arrives: strangerActor, enters: true},
+		{name: "a seat higher up agreed", given: by("top"), arrives: strangerActor, enters: true},
+		{name: "the seat that agreed is too low for who arrives", given: by("left"), arrives: rightActor},
+		{name: "the top agreed for a seat under it", given: by("top"), arrives: rightActor, enters: true},
+		{name: "the owner agreed", given: byOwner, arrives: rightActor, enters: true},
+		{name: "the owner agreed in another crew", given: elsewhere, arrives: rightActor},
+		{name: "a no stays a no", given: byOwner, arrives: guestActor},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			work := observedCrewWork()
+			work.Mode = CrewBlocks
+			around := GestureSurroundings{Asked: []GestureActor{lowActor, tc.arrives}, Present: []GestureActor{leftActor, lowActor}, Opener: leftActor}
+			asked := AskedGesture{Kind: StructureGestureEnterThread, Thread: 9, By: lowActor.Asked, Targets: []RecordedActor{tc.arrives.Asked}, Given: tc.given}
+			if stopped := work.Settle(asked, around); (stopped == nil) != tc.enters {
+				t.Errorf("stopped = %+v, want it to enter: %v", stopped, tc.enters)
+			}
+		})
+	}
+}

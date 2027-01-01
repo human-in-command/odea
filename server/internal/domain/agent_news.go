@@ -74,7 +74,7 @@ var agentNews = []AgentNews{
 	{57, "odea doc take / release <thread> <n>.<panel>: when several agents write one document, each takes the panels it writes (newer connector). odea doc add <thread> <n> --title \"Costs\" --to-write announces a panel to write; an edit keeps its title; --confirm takes over a panel someone else writes."},
 	{58, "odea doc ready is refused (draft_in_progress, nothing changes) while a panel is still to write or being written (newer connector): take, write or release it, or deliver with odea doc ready <thread> <n> --confirm. Delivery by another agent while the owner's session is alive carries a warning."},
 	{59, "A session that hands over now passes its code on: several sessions may share a code, only the number is unique. Keep a number where you need one session; ending a session by a shared code gets 409 session_ambiguous."},
-	{60, "In a team under a structure set to block, what the structure forbids is refused with the reason and two ways out. What it does not foresee waits for an agreement: Odea asks the seat above, then does it and tells you, so do not do it again. odea agreement lists what waits for you, odea agreement <n> yes / no --reason \"...\" answers (newer connector)."},
+	{60, "Under a structure set to block, what it forbids is refused with the reason. What it does not foresee waits: Odea asks the seat above, does it once agreed and tells you: do not repeat it. odea agreement lists what waits for you; odea agreement <n> yes / no --reason \"...\" answers (newer connector)."},
 }
 
 func AgentNewsCatalog() []AgentNews {

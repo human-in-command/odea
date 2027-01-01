@@ -53,10 +53,6 @@ func (r *bindStubSessionRepo) CreateSession(_ context.Context, s domain.Session)
 	return s, nil
 }
 
-func (r *bindStubSessionRepo) ListWaitingInvitations(context.Context, int64, time.Time) ([]domain.WaitingInvitation, error) {
-	return nil, nil
-}
-
 func (r *bindStubSessionRepo) AcceptPendingInvitations(context.Context, int64, int64, []int64, time.Time) (int, error) {
 	return 0, nil
 }

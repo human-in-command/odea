@@ -296,6 +296,7 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 		ReadsFrom:      readsFrom,
 		CreatedAt:      now,
 		ExpiresAt:      expires,
+		AgreementID:    shared.AgreementOf(txCtx),
 	})
 	if cErr != nil {
 		return false, cErr

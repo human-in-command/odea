@@ -42,7 +42,7 @@ func (observer *GestureObserver) SetAgreementDesk(desk AgreementDesk) {
 }
 
 func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domain.AskedGesture) error {
-	asked.IsAgreed = isAgreed(ctx)
+	asked.IsAgreed = AgreementOf(ctx) != 0
 	var around domain.GestureSurroundings
 	if err := observer.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
@@ -60,6 +60,9 @@ func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domai
 			if work.StopsUnread(asked) {
 				return domain.Unavailable(err)
 			}
+			continue
+		}
+		if work.CrewID == 0 {
 			continue
 		}
 		if stopped := work.Settle(asked, around); stopped != nil {

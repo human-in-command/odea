@@ -1,5 +1,6 @@
 -- What a crew asked an agreement for: who asked, which seat or owner answers, what was
 -- answered and what came of it. The gesture waits here, encrypted, until the answer (#3515).
+-- An invitation keeps the agreement it was made on, and when a first session was kept out.
 -- Additive, idempotent, single transaction. No existing row is read or changed.
 
 CREATE TABLE IF NOT EXISTS crew_agreements (
@@ -64,3 +65,11 @@ CREATE INDEX IF NOT EXISTS ix_crew_agreements_made_thread
 CREATE INDEX IF NOT EXISTS ix_crew_agreements_made_wakeup
     ON crew_agreements (made_wakeup_id)
     WHERE made_wakeup_id IS NOT NULL;
+
+ALTER TABLE pending_invitations
+    ADD COLUMN IF NOT EXISTS agreement_id BIGINT REFERENCES crew_agreements(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS held_at TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS ix_pending_invitations_agreement
+    ON pending_invitations (agreement_id)
+    WHERE agreement_id IS NOT NULL;

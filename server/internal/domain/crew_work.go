@@ -38,9 +38,10 @@ func (work CrewWork) Observe(asked AskedGesture, around GestureSurroundings) []S
 
 func (work CrewWork) answers(asked AskedGesture, around GestureSurroundings) []StructureObservation {
 	var observed []StructureObservation
+	isAgreed := work.isAgreed(asked, around)
 	for _, gesture := range work.gesturesOf(asked, around) {
 		answer := JudgeStructureGesture(work.Situation, gesture)
-		isMadeOnAgreement := asked.IsAgreed && answer.Verdict == StructureVerdictAgreement
+		isMadeOnAgreement := isAgreed && answer.Verdict == StructureVerdictAgreement
 		if answer.Reason == StructureReasonNotConcerned || isMadeOnAgreement {
 			continue
 		}

@@ -12,6 +12,7 @@ type AskedGesture struct {
 	Repeats     int64
 	OpensThread bool
 	IsAgreed    bool
+	Given       GivenAgreement
 }
 
 func AskGesture(kind StructureGestureKind, threadID int64, actor Actor) AskedGesture {

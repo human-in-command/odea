@@ -176,10 +176,6 @@ func (s *declareHTTPStore) UpdateSessionAttachment(context.Context, int64, *int,
 	return *s.open, nil
 }
 
-func (s *declareHTTPStore) ListWaitingInvitations(context.Context, int64, time.Time) ([]domain.WaitingInvitation, error) {
-	return nil, nil
-}
-
 func (s *declareHTTPStore) AcceptPendingInvitations(context.Context, int64, int64, []int64, time.Time) (int, error) {
 	return 0, nil
 }

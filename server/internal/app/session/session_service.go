@@ -61,6 +61,7 @@ type DeclareSessionResult struct {
 type Stores struct {
 	Lifecycle      sessionports.Lifecycle
 	Bindings       sessionports.SessionBindings
+	Invitations    sessionports.WaitingInvitationRepository
 	Queries        sessionports.Queries
 	Secrets        sessionports.SessionSecrets
 	News           sessionports.AgentNewsRepository

@@ -24,7 +24,7 @@ func (s *Service) heldInvitations(ctx context.Context, agentID, sessionID int64,
 	if s.gestures == nil {
 		return nil, nil
 	}
-	waiting, err := s.stores.Bindings.ListWaitingInvitations(ctx, agentID, now)
+	waiting, err := s.stores.Invitations.ListWaitingInvitations(ctx, agentID, now)
 	if err != nil {
 		return nil, err
 	}
@@ -33,17 +33,34 @@ func (s *Service) heldInvitations(ctx context.Context, agentID, sessionID int64,
 		if invitation.InvitedBy == 0 {
 			continue
 		}
-		asked := domain.AskedGesture{
-			Kind: domain.StructureGestureEnterThread, Thread: invitation.ThreadID, By: domain.RecordedActor{Agent: invitation.InvitedBy},
-			Targets: []domain.RecordedActor{{Agent: agentID, Session: sessionID}},
+		observed := s.gestures.ObserveGesture(ctx, invitation.AskEntry(agentID, sessionID))
+		if observed == nil {
+			continue
 		}
-		if err := s.gestures.ObserveGesture(ctx, asked); err != nil {
-			held = append(held, invitation.ThreadID)
-			var stopped *domain.StoppedGesture
-			if errors.As(err, &stopped) {
-				_ = s.gestures.StopGesture(ctx, stopped, domain.KeptGesture{})
-			}
+		held = append(held, invitation.ThreadID)
+		var stopped *domain.StoppedGesture
+		if !errors.As(observed, &stopped) {
+			continue
+		}
+		if err := s.holdInvitation(ctx, invitation, sessionID, stopped, now); err != nil {
+			return nil, err
 		}
 	}
 	return held, nil
+}
+
+func (s *Service) holdInvitation(ctx context.Context, invitation domain.WaitingInvitation, sessionID int64, stopped *domain.StoppedGesture, now time.Time) error {
+	isFirst, err := s.stores.Invitations.HoldInvitation(ctx, invitation.ID, now)
+	if err != nil || !isFirst {
+		return err
+	}
+	_ = s.gestures.StopGesture(ctx, stopped, domain.KeptGesture{})
+	if invitation.InviterSession == 0 {
+		return nil
+	}
+	arrived, err := s.stores.Queries.GetSessionByID(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	return s.stores.Invitations.TellInviter(ctx, invitation.InviterSession, invitation.HeldLine(arrived.Handle()+"#"+arrived.Code, stopped), now)
 }

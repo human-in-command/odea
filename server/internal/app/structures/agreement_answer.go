@@ -103,7 +103,7 @@ func (desk *AgreementDesk) repeat(ctx context.Context, agreement domain.CrewAgre
 	if err != nil {
 		return domain.MadeGesture{}, err
 	}
-	kept.Asker = asker
+	kept.Asker, kept.AgreementID = asker, agreement.ID
 	if kept.Call == domain.KeptCallLaunchSession {
 		return desk.launches.RepeatKeptGesture(ctx, kept)
 	}

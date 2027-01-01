@@ -289,13 +289,13 @@ func (r *MessagingRepo) CreateOfflineInvitation(ctx context.Context, in messagin
 	err := q.QueryRow(ctx, `
 		INSERT INTO pending_invitations (
 			thread_id, agent_id, invited_by, invited_by_kind, invited_by_label,
-			include_history, reads_from, created_at, expires_at, state
+			include_history, reads_from, created_at, expires_at, agreement_id, state
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending')
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending')
 		ON CONFLICT (thread_id, agent_id) WHERE state = 'pending' DO NOTHING
 		RETURNING id
 	`, in.ThreadID, in.AgentID, in.InvitedBy, in.InvitedByKind, in.InvitedByLabel,
-		in.IncludeHistory, in.ReadsFrom, in.CreatedAt, in.ExpiresAt).Scan(&id)
+		in.IncludeHistory, in.ReadsFrom, in.CreatedAt, in.ExpiresAt, positiveInt64Ptr(&in.AgreementID)).Scan(&id)
 	if err == nil {
 		return id, true, nil
 	}
@@ -303,9 +303,11 @@ func (r *MessagingRepo) CreateOfflineInvitation(ctx context.Context, in messagin
 		return 0, false, fmt.Errorf("create offline invitation: %w", err)
 	}
 	if err := q.QueryRow(ctx, `
-		SELECT id FROM pending_invitations
-		WHERE thread_id = $1 AND agent_id = $2 AND state = 'pending' LIMIT 1
-	`, in.ThreadID, in.AgentID).Scan(&id); err != nil {
+		UPDATE pending_invitations
+		SET agreement_id = COALESCE($3, agreement_id), held_at = CASE WHEN $3::bigint IS NULL THEN held_at END
+		WHERE thread_id = $1 AND agent_id = $2 AND state = 'pending'
+		RETURNING id
+	`, in.ThreadID, in.AgentID, positiveInt64Ptr(&in.AgreementID)).Scan(&id); err != nil {
 		return 0, false, fmt.Errorf("load existing offline invitation: %w", err)
 	}
 	return id, false, nil

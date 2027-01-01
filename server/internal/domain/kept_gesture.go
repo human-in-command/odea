@@ -6,11 +6,12 @@ import (
 )
 
 type KeptGesture struct {
-	Asker   Actor           `json:"-"`
-	Call    KeptCall        `json:"call"`
-	Reason  string          `json:"reason,omitempty"`
-	Subject string          `json:"subject,omitempty"`
-	Input   json.RawMessage `json:"input"`
+	Asker       Actor           `json:"-"`
+	AgreementID int64           `json:"-"`
+	Call        KeptCall        `json:"call"`
+	Reason      string          `json:"reason,omitempty"`
+	Subject     string          `json:"subject,omitempty"`
+	Input       json.RawMessage `json:"input"`
 }
 
 func (kept KeptGesture) Stored() (string, error) {
