@@ -64,6 +64,7 @@ export SCREENS_STATE="${TMP_DIR}/state"
 export SCREENS_CONNECTOR="${TMP_DIR}/odea"
 export SCREENS_CONNECTOR_LOG="${TMP_DIR}/connector.log"
 export SCREENS_OUT="${OUT}"
+export ONLY="network,requests"
 
 ODEA_DATABASE_URL="postgres://odea:odea_recette_pass@127.0.0.1:${PG_PORT}/odea_recette?sslmode=disable" \
     ODEA_LISTEN_ADDR="127.0.0.1:${HTTP_PORT}" ODEA_STATIC_DIR="${REPO_ROOT}/web" \

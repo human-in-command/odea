@@ -86,7 +86,19 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
       const left = collect(await read(), (node) => node.reason === reason);
       note(`${verb}, after the answer: ${JSON.stringify(left.map((card) => [card.state, card.connector_step]))}`);
       if (verb === 'keep') assert.equal(left.length, 0, 'the card still waits');
-      else assert.ok(!left.some((card) => card.state === 'pending'), 'the answer was not recorded');
+      else {
+        assert.ok(!left.some((card) => card.state === 'pending'), 'the answer was not recorded');
+        const answered = page.locator(TOP, { hasText: reason });
+        const presses = [...Array(6).fill('ArrowRight'), ...Array(6).fill('ArrowLeft')];
+        for (const press of presses) {
+          if (await answered.count()) break;
+          await page.evaluate(() => document.activeElement?.blur());
+          await page.keyboard.press(press);
+          await page.waitForTimeout(400);
+        }
+        await shot('end-still-shown');
+        assert.ok(await answered.count(), 'the approved session end is not shown again without a reload');
+      }
     });
   }
 }
