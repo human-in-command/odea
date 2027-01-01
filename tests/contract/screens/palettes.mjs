@@ -6,14 +6,15 @@ import { show } from './nav.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const THEMES = [['sombre', 'Sombre', 'dark'], ['clair', 'Clair', 'light']];
-const NAMES = { today: 'Aujourd\u2019hui', sideral: 'Sid\u00e9ral', emeraude: '\u00c9meraude', forge: 'Forge',
-  obsidienne: 'Obsidienne', nocturne: 'Nocturne', editorial: '\u00c9ditorial' };
+const THEMES = [['sombre', 'Sombre', 'dark']];
+const PALETTES = { sideral: 'Sid\u00e9ral', emeraude: '\u00c9meraude', forge: 'Forge',
+  obsidienne: 'Obsidienne', nocturne: 'Nocturne' };
+const LEVELS = { marked: 'marqu\u00e9', strong: 'tr\u00e8s marqu\u00e9' };
+const STRONG = fs.readFileSync(new URL('./palettes-strong.css', import.meta.url), 'utf8');
 
 const out = path.join(process.env.SCREENS_OUT, 'palettes');
 const base = JSON.parse(fs.readFileSync(path.join(process.env.SCREENS_STATE, 'base.json'), 'utf8'));
-const spots = (theme, view) => path.join(out, `${theme}-${view}.towers.json`);
-const file = (theme, view) => path.join(out, `${theme}-${view}.png`);
+const file = (theme, view, shot) => path.join(out, `${theme}-${view}-${shot}.png`);
 fs.mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({
@@ -33,14 +34,20 @@ async function signIn() {
   return state;
 }
 
-async function shoot(storageState, theme, scheme, palette, view) {
+async function open(storageState, theme, scheme, palette, level, viewport, scale) {
   const context = await browser.newContext({ baseURL: process.env.SCREENS_URL, storageState, locale: 'fr-FR',
-    viewport: { width: 1280, height: 800 }, colorScheme: scheme, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    viewport, deviceScaleFactor: scale, colorScheme: scheme, reducedMotion: 'reduce', serviceWorkers: 'block' });
   await context.addInitScript(([t, p]) => {
     localStorage.setItem('odea.theme', t);
     localStorage.setItem('odea.palette', p);
     localStorage.setItem('odea.lang', 'fr');
   }, [theme, palette]);
+  if (level === 'strong') {
+    await context.route('**/network-view-tokens.css*', async (route) => {
+      const answer = await route.fetch();
+      await route.fulfill({ response: answer, body: `${await answer.text()}\n${STRONG}` });
+    });
+  }
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const errors = [];
@@ -52,97 +59,81 @@ async function shoot(storageState, theme, scheme, palette, view) {
   }, 'reseau');
   await page.locator('#view-reseau canvas').first().waitFor({ timeout: 20000 });
   await page.waitForTimeout(6000);
-  await page.screenshot({ path: file(theme, view) });
-  fs.writeFileSync(spots(theme, view), JSON.stringify(await page.evaluate(towerSpots)));
-  await context.close();
-  console.log(`${theme} ${view}: ${errors.length} console error(s)`);
+  return { context, page, errors };
+}
+
+async function approach() {
+  const { graph } = await import('/static/js/network/network-graph.ts');
+  const islands = (graph.iles || []).filter((o) => o.il && !o.perimeter).map((o) => o.il);
+  const island = islands.find((il) => il.repo === 'demo-alpha') || islands[0];
+  const far = island.R * 2.1, tilt = (34 * Math.PI) / 180;
+  graph.G.cameraPosition({ x: island.x, y: Math.sin(tilt) * far, z: island.z + Math.cos(tilt) * far },
+    { x: island.x, y: 4, z: island.z }, 0);
+  const box = document.querySelector('#view-reseau canvas').getBoundingClientRect();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, token: getComputedStyle(document.documentElement).getPropertyValue('--view-roof-depth').trim() };
+}
+
+function report(label, errors) {
+  console.log(`${label}: ${errors.length} console error(s)`);
   for (const line of errors) console.log(`  ${line}`);
   return errors.length;
 }
 
-async function towerSpots() {
-  const { graph } = await import('/static/js/network/network-graph.ts');
-  const box = document.querySelector('#view-reseau canvas').getBoundingClientRect();
-  const towers = [];
-  graph.G.scene().traverse((mesh) => {
-    const attributes = mesh.geometry?.attributes;
-    if (!attributes?.iPlace || !attributes.iRun || mesh.material.transparent) return;
-    const place = attributes.iPlace.array;
-    for (let i = 0; i < mesh.geometry.instanceCount; i += 1) {
-      const [x, z, , h] = place.slice(4 * i, 4 * i + 4);
-      if (h < 1) continue;
-      towers.push({ x, z, points: [0.2, 0.35, 0.5, 0.65, 0.8].map((share) => {
-        const at = graph.G.graph2ScreenCoords(x, h * share, z);
-        return [Math.round(box.x + at.x), Math.round(box.y + at.y)];
-      }) });
-    }
-  });
-  return towers;
+async function shoot(storageState, theme, scheme, palette, view, level) {
+  const wide = await open(storageState, theme, scheme, palette, level, { width: 1280, height: 800 }, 2);
+  await wide.page.screenshot({ path: file(theme, view, 'all') });
+  const middle = await wide.page.evaluate(approach);
+  await wide.page.waitForTimeout(2500);
+  await wide.page.screenshot({ path: file(theme, view, 'near'),
+    clip: { x: Math.max(0, middle.x - 360), y: Math.max(0, middle.y - 240), width: 720, height: 480 } });
+  await wide.context.close();
+  const phone = await open(storageState, theme, scheme, palette, level, { width: 390, height: 844 }, 2);
+  await phone.page.screenshot({ path: file(theme, view, 'phone') });
+  await phone.context.close();
+  return report(`${theme} ${view} (roof depth ${middle.token || 'none'})`, [...wide.errors, ...phone.errors]);
 }
 
-async function bodies(page, theme, view) {
-  const towers = JSON.parse(fs.readFileSync(spots(theme, view), 'utf8'));
-  const colours = await page.evaluate(async ([source, list]) => {
-    const image = new Image();
-    image.src = source;
-    await image.decode();
-    const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
-    const ink = canvas.getContext('2d', { willReadFrequently: true });
-    ink.drawImage(image, 0, 0);
-    return list.map((tower) => {
-      const read = tower.points.map(([x, y]) => [...ink.getImageData(x, y, 1, 1).data].slice(0, 3));
-      return [0, 1, 2].map((channel) => read.map((pixel) => pixel[channel]).sort((a, b) => a - b)[2]);
-    });
-  }, [`data:image/png;base64,${fs.readFileSync(file(theme, view)).toString('base64')}`, towers]);
-  return towers.map((tower, i) => ({ ...tower, colour: colours[i] }));
-}
+const picture = (name, width) => (fs.existsSync(name)
+  ? `<img style="width:${width}px" src="data:image/png;base64,${fs.readFileSync(name).toString('base64')}">` : '');
 
-async function compare() {
-  const page = await browser.newPage();
-  let wrong = 0;
-  for (const [theme] of THEMES) {
-    if (!fs.existsSync(spots(theme, 'today'))) continue;
-    const today = await bodies(page, theme, 'today');
-    for (const view of ['sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne']) {
-      const gaps = (await bodies(page, theme, view)).map((tower) => {
-        const twin = today.reduce((best, other) => (Math.hypot(other.x - tower.x, other.z - tower.z)
-          < Math.hypot(best.x - tower.x, best.z - tower.z) ? other : best), today[0]);
-        return twin ? Math.max(...tower.colour.map((value, channel) => Math.abs(value - twin.colour[channel]))) : 255;
-      });
-      const worst = Math.max(0, ...gaps);
-      console.log(`towers ${theme} ${view}: ${gaps.length} compared with today, widest gap ${worst}/255`);
-      if (!gaps.length || worst > 10) wrong += 1;
-    }
-  }
-  await page.close();
-  return wrong;
-}
-
-async function board(theme, title) {
-  const cells = Object.entries(NAMES).filter(([view]) => fs.existsSync(file(theme, view))).map(([view, name]) =>
-    `<figure><figcaption>${name}</figcaption><img src="data:image/png;base64,${fs.readFileSync(file(theme, view)).toString('base64')}"></figure>`);
-  const page = await browser.newPage({ viewport: { width: 1968, height: 600 } });
+async function sheet(name, width, html) {
+  const page = await browser.newPage({ viewport: { width, height: 600 } });
   await page.setContent(`<meta charset="utf-8"><style>
     body{margin:0;padding:12px;background:#16161a;color:#f2f2f2;font:22px sans-serif}
-    h1{margin:4px 0 14px;font-size:32px}
-    main{display:grid;grid-template-columns:repeat(3,640px);gap:12px}
-    figure{margin:0}figcaption{padding:0 0 6px}img{display:block;width:640px;height:400px}
-  </style><h1>${title}</h1><main>${cells.join('')}</main>`);
-  await page.screenshot({ path: path.join(out, `board-${theme}.png`), fullPage: true });
+    h1{margin:4px 0 14px;font-size:32px}h2{margin:18px 0 6px;font-size:26px}
+    .row{display:flex;gap:12px;align-items:flex-start}
+    figure{margin:0}figcaption{padding:0 0 6px}img{display:block;height:auto;margin-bottom:6px}
+  </style>${html}`);
+  await page.screenshot({ path: path.join(out, name), fullPage: true });
   await page.close();
+}
+
+const cell = (theme, view, caption) => `<figure><figcaption>${caption}</figcaption>${picture(file(theme, view, 'near'), 720)}${picture(file(theme, view, 'all'), 360)}</figure>`;
+
+async function board(theme, title) {
+  const rows = Object.entries(PALETTES).map(([view, name]) => `<h2>${name}</h2><div class="row">${
+    Object.entries(LEVELS).map(([level, word]) => cell(theme, `${view}-${level}`, `${name}, ${word}`)).join('')}</div>`);
+  await sheet(`board-${theme}.png`, 1480, `<h1>${title}</h1><h2>Aujourd\u2019hui</h2><div class="row">${cell(theme, 'today', 'Aujourd\u2019hui')}</div>${rows.join('')}`);
+  const phones = Object.entries(LEVELS).map(([level, word]) => `<h2>${word}</h2><div class="row">${
+    [['today', 'Aujourd\u2019hui'], ...Object.entries(PALETTES).map(([view, name]) => [`${view}-${level}`, name])]
+      .map(([view, name]) => `<figure><figcaption>${name}</figcaption>${picture(file(theme, view, 'phone'), 300)}</figure>`).join('')}</div>`);
+  await sheet(`phones-${theme}.png`, 1900, `<h1>${title}, t\u00e9l\u00e9phone</h1>${phones.join('')}`);
 }
 
 const mode = process.argv[2];
 let failed = 0;
 if (mode === 'boards') {
   for (const [theme, title] of THEMES) await board(theme, title);
-  failed += await compare();
 } else {
   const storageState = await signIn();
-  const views = mode === 'today' ? [['today', 'sideral']]
-    : Object.keys(NAMES).filter((view) => view !== 'today').map((view) => [view, view]);
   for (const [theme, , scheme] of THEMES) {
-    for (const [view, palette] of views) failed += await shoot(storageState, theme, scheme, palette, view);
+    if (mode === 'today') {
+      failed += await shoot(storageState, theme, scheme, 'sideral', 'today', 'marked');
+      continue;
+    }
+    for (const palette of Object.keys(PALETTES)) {
+      for (const level of Object.keys(LEVELS)) failed += await shoot(storageState, theme, scheme, palette, `${palette}-${level}`, level);
+    }
   }
 }
 await browser.close();

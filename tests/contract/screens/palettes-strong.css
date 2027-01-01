@@ -1,0 +1,43 @@
+:root[data-theme][data-palette="sideral"] {
+  --view-roof-depth: 1.9;
+  --view-tone-chroma: 1.15;
+  --view-tone-light: 0.05;
+  --view-tone-warm: -0.045;
+  --view-track-width: 1.2;
+  --view-ground-rim: 1.4;
+  --view-ground-fill: 2;
+}
+:root[data-theme][data-palette="emeraude"] {
+  --view-roof-depth: 1.8;
+  --view-ground-sides: 6;
+  --view-tone-chroma: 1.35;
+  --view-tone-light: -0.02;
+  --view-ground-rim: 1.4;
+  --view-plate-line: 1.4;
+}
+:root[data-theme][data-palette="forge"] {
+  --view-roof-depth: 1.8;
+  --view-foot-flare: 0.45;
+  --view-ground-sides: 6;
+  --view-tone-chroma: 0.88;
+  --view-tone-warm: 0.05;
+  --view-track-width: 2;
+  --view-ground-rim: 3.6;
+  --view-plate-line: 2.6;
+}
+:root[data-theme][data-palette="obsidienne"] {
+  --view-roof-depth: 2.2;
+  --view-ground-sides: 5;
+  --view-tone-chroma: 0.55;
+  --view-tone-spread: 1.5;
+  --view-track-width: 0.9;
+  --view-ground-fill: 3;
+}
+:root[data-theme][data-palette="nocturne"] {
+  --view-roof-depth: 1.9;
+  --view-tone-chroma: 0.62;
+  --view-tone-light: 0.06;
+  --view-track-width: 0.5;
+  --view-ground-rim: 0.25;
+  --view-plate-shape: pill;
+}
