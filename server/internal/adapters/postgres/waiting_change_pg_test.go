@@ -81,7 +81,10 @@ func TestARemovedSeatIsAwaitedThenStoppedPG(t *testing.T) {
 		t.Fatalf("the first session is ready: %v", err)
 	}
 	bench.handOver(second, heir)
-	if _, err := service.ReadyForAgent(ctx, bench.agent(heir), crew, "", false); err != nil {
+	if _, err := service.ReadyForAgent(ctx, bench.agent(heir), crew, "", false); !errors.As(err, &refusal) || refusal.Code != apiv3.CodeConfirmationRequired {
+		t.Errorf("ready with a thread of the seat left open: %v", err)
+	}
+	if _, err := service.ReadyForAgent(ctx, bench.agent(heir), crew, "", true); err != nil {
 		t.Fatalf("the successor of the second session is ready: %v", err)
 	}
 	bench.waits(crew, true)
