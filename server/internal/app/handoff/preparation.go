@@ -34,6 +34,7 @@ type RequestHandoffInput struct {
 	// UnknownRank is the rank to arbitrate when the session's own rank cannot be
 	// read (no recorded model or effort); 0 keeps the session's tool as it is.
 	UnknownRank int
+	SetupByOdea bool
 	// The warm hibernation sets KeepContinuation: no arbitration nor refusal at the request;
 	// the wake-up checks the setup and arbitrates only when it is unavailable.
 	KeepContinuation bool

@@ -37,8 +37,10 @@ type deckPatchBody struct {
 }
 
 type deckReadyBody struct {
-	_        struct{} `api:"name=DeckReadyIn,optional"`
-	Withdraw bool     `json:"withdraw" api:"default=false"`
+	_            struct{} `api:"name=DeckReadyIn,optional"`
+	Withdraw     bool     `json:"withdraw" api:"default=false"`
+	CheckWriting bool     `json:"check_writing" api:"default=false"`
+	Confirm      bool     `json:"confirm" api:"default=false"`
 }
 
 type detachDeckBody struct {

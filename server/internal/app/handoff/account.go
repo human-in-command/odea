@@ -61,12 +61,18 @@ func inheritsHandoffAccount(sess domain.SessionDetail, request RequestHandoffInp
 	return sess.ToolAccountID != nil && *sess.ToolAccountID > 0 && sameTool && strings.TrimSpace(request.Level) == ""
 }
 
+func requesterNamedSetup(request RequestHandoffInput) bool {
+	tool := strings.TrimSpace(request.Tool)
+	return request.ToolAccountID > 0 || (tool != "" && !strings.EqualFold(tool, "auto")) || strings.TrimSpace(request.Level) != ""
+}
+
 func (s *Service) loadSuccessorProject(ctx context.Context, sess domain.SessionDetail, request RequestHandoffInput, currentTool string) (handoffProject, error) {
 	project, err := s.loadHandoffProject(ctx, sess)
 	if err != nil {
 		return project, err
 	}
-	if sess.OwnerUserID <= 0 || request.ToolAccountID > 0 || !inheritsHandoffAccount(sess, request, currentTool) {
+	leavesKey := request.SetupByOdea || inheritsHandoffAccount(sess, request, currentTool)
+	if sess.OwnerUserID <= 0 || request.ToolAccountID > 0 || sess.ToolAccountID == nil || !leavesKey {
 		return project, nil
 	}
 	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)

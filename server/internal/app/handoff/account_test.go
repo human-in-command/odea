@@ -183,7 +183,8 @@ func TestHandoffChoosesAgainForAKeyWithStatedCredit(t *testing.T) {
 	}
 }
 
-func TestHandoffNeverMovesToAnotherPaidKey(t *testing.T) {
+func newTwoPaidKeysHarness(t *testing.T) *wakeTestHarness {
+	t.Helper()
 	harness := newStatedCreditHarness(t)
 	const otherKeyID = int64(31)
 	other := harness.repo.toolAccounts[len(harness.repo.toolAccounts)-1]
@@ -199,7 +200,39 @@ func TestHandoffNeverMovesToAnotherPaidKey(t *testing.T) {
 		{ToolAccountID: keyedAccountID, WindowName: "5h", Utilization: &full, MeasuredAt: harness.now, ResetsAt: &resets},
 	}
 
-	wantAccount(t, prepareAutoHandoff(t, harness, RequestHandoffInput{}), keyedAccountID)
+	return harness
+}
+
+func TestHandoffNeverMovesToAnotherPaidKey(t *testing.T) {
+	wantAccount(t, prepareAutoHandoff(t, newTwoPaidKeysHarness(t), RequestHandoffInput{}), keyedAccountID)
+}
+
+func TestWakeNeverMovesToAnotherPaidKey(t *testing.T) {
+	harness := newTwoPaidKeysHarness(t)
+	models := []byte(`["claude-sonnet-5-5"]`)
+	harness.repo.installations[0].Accounts = []domain.InstallationAccount{
+		{InstallationID: 1, ToolAccountID: harness.anthID, Models: models},
+		{InstallationID: 1, ToolAccountID: 31, Models: models},
+		{InstallationID: 1, ToolAccountID: keyedAccountID, Models: models},
+	}
+	room, resets := 10.0, harness.now.Add(time.Hour)
+	harness.repo.quotas = append(harness.repo.quotas, domain.QuotaWindow{ToolAccountID: 31, WindowName: "5h", Utilization: &room, MeasuredAt: harness.now, ResetsAt: &resets})
+	stored := handoffParameters{Level: "advanced"}
+	prep, err := harness.svc.wakeSetup(harness.ctx, harness.sess, domain.Handoff{TriggerKind: domain.HandoffTriggerHibernate}, stored)
+	if !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("wake on account %v = %v, want it to stay asleep on its own key", prep.TargetAccountID, err)
+	}
+}
+
+func TestSetAsideChoiceNeverMovesToAnotherPaidKey(t *testing.T) {
+	harness := newTwoPaidKeysHarness(t)
+	prep := preparedHandoff{Tool: keyedOtherTool, Model: "claude-sonnet-5-5", LaunchChoice: domain.ChoiceOdea}
+	stored := handoffParameters{ToolAccountID: harness.anthID}
+	again, err := harness.svc.rearbitrateSetAsideChoice(harness.ctx, harness.sess, domain.Handoff{TriggerKind: domain.HandoffTriggerAuto}, &prep, stored, "standard")
+	if err != nil || !again {
+		t.Fatalf("rearbitrated = %v, %v", again, err)
+	}
+	wantAccount(t, prep, keyedAccountID)
 }
 
 func TestHandoffKeepsANamedKeyWithStatedCredit(t *testing.T) {

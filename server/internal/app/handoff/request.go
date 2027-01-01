@@ -241,6 +241,7 @@ func (s *Service) buildRequestHandoffParams(ctx context.Context, sess domain.Ses
 		PromptCacheOrigin: prep.PromptCacheOrigin,
 		Provider:          prep.Provider,
 		Reasoning:         prep.Reasoning,
+		RequesterNamed:    requesterNamedSetup(in),
 		Tool:              prep.Tool,
 		ToolChanged:       prep.ToolChanged,
 	}

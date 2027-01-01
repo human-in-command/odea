@@ -16,7 +16,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/gateway-proposals/{id}/reject":                                       true,
 		"POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict":                       true,
 		"POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files":                       true,
-		"POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready":                       true,
 		"PATCH /api/v3/threads/{thread_id}/goal":                                              true,
 		"PATCH /api/v3/ui/threads/{thread_id}/goal":                                           true,
 		"POST /api/v3/threads/{thread_id}/goal":                                               true,
