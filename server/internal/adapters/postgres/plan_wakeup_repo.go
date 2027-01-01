@@ -43,6 +43,29 @@ func (r *CrewRepo) FindThreadCrewAudience(ctx context.Context, threadID, session
 	return audience, !isRemoved, nil
 }
 
+func (r *CrewRepo) FindCrewWakeupAccess(ctx context.Context, threadID int64, number int) (domain.CrewWakeupAccess, bool, error) {
+	var (
+		access domain.CrewWakeupAccess
+		mode   string
+	)
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT st.owner_user_id, c.mode, c.removed_at IS NOT NULL
+		FROM wakeups w
+		JOIN crew_wakeups cw ON cw.wakeup_id = w.id
+		JOIN crews c ON c.id = cw.crew_id
+		JOIN structures st ON st.id = c.structure_id
+		WHERE w.thread_id = $1 AND w.number = $2
+	`, threadID, number).Scan(&access.OwnerUserID, &mode, &access.Removed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.CrewWakeupAccess{}, false, nil
+	}
+	if err != nil {
+		return domain.CrewWakeupAccess{}, false, fmt.Errorf("find crew access for wakeup (%d, %d): %w", threadID, number, err)
+	}
+	access.Mode = domain.CrewMode(mode)
+	return access, true, nil
+}
+
 func (r *CrewRepo) ListActivePlanWakeups(ctx context.Context, threadID int64) ([]domain.ActivePlanWakeup, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	rows, err := querier.Query(ctx, `

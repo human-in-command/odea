@@ -287,6 +287,17 @@ func (s *Service) DeleteWakeup(ctx context.Context, actor domain.Actor, threadID
 		if err != nil {
 			return err
 		}
+		if s.stores.PlanWakeups != nil {
+			access, isPlan, err := s.stores.PlanWakeups.FindCrewWakeupAccess(txCtx, th.ID, number)
+			if err != nil {
+				return err
+			}
+			if isPlan {
+				if ref := domain.CheckPlanWakeupWithdraw(actor, access); ref != nil {
+					return ref
+				}
+			}
+		}
 		ident, err := s.resolveActorIdentity(txCtx, actor, now)
 		if err != nil {
 			return err

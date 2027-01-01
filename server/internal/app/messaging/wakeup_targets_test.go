@@ -20,10 +20,16 @@ type stubTargetedWakeupRepo struct {
 	planFound     bool
 	planRemoved   bool
 	planReadCount int
+	planWakeup    domain.CrewWakeupAccess
+	isPlanWakeup  bool
 }
 
 func (r *stubTargetedWakeupRepo) FindThreadCrewAudience(context.Context, int64, int64) (domain.CrewAudience, bool, error) {
 	return r.audience, r.activeCrew, nil
+}
+
+func (r *stubTargetedWakeupRepo) FindCrewWakeupAccess(context.Context, int64, int) (domain.CrewWakeupAccess, bool, error) {
+	return r.planWakeup, r.isPlanWakeup, nil
 }
 
 func (r *stubTargetedWakeupRepo) ListActivePlanWakeups(context.Context, int64) ([]domain.ActivePlanWakeup, error) {
@@ -203,5 +209,71 @@ func TestCreateWakeupSeatMustParticipateInThreadOrTemplate(t *testing.T) {
 	})
 	if !errors.As(err, &ref) || !strings.Contains(ref.WhatToDo, "audit") {
 		t.Fatalf("template non-participant seat: err=%v, want audit listed", err)
+	}
+}
+
+func TestDeletePlanWakeupAccessAndModeRules(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	ownerID := int64(7)
+	otherID := int64(99)
+	teamID := int64(5)
+	sessID := int64(42)
+
+	ownerActor := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID, UserLogin: "alice"}
+	agentActor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: 11, SessionID: sessID, AgentName: "a", MachineName: "m"}
+	foreignActor := domain.Actor{Kind: domain.ActorOperator, UserID: otherID, UserLogin: "bob"}
+	guestSession := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: 12, SessionID: 43, AgentType: "guest", GatewayID: 8}
+	guestGateway := domain.Actor{Kind: domain.ActorGateway, UserID: ownerID, GatewayID: 8, GatewayThreadID: 100}
+
+	for _, tc := range []struct {
+		name     string
+		mode     domain.CrewMode
+		actor    domain.Actor
+		wantOK   bool
+		wantHint string
+	}{
+		{name: "owner in observe", mode: domain.CrewObserves, actor: ownerActor, wantOK: true},
+		{name: "owner in block", mode: domain.CrewBlocks, actor: ownerActor, wantOK: true},
+		{name: "agent in observe", mode: domain.CrewObserves, actor: agentActor, wantOK: true},
+		{name: "agent in block", mode: domain.CrewBlocks, actor: agentActor, wantOK: false, wantHint: "Propose a change to the structure"},
+		{name: "foreign in observe", mode: domain.CrewObserves, actor: foreignActor, wantOK: false, wantHint: "Ask the crew owner"},
+		{name: "foreign in block", mode: domain.CrewBlocks, actor: foreignActor, wantOK: false, wantHint: "Ask the crew owner"},
+		{name: "guest session in observe", mode: domain.CrewObserves, actor: guestSession, wantOK: false, wantHint: "Ask the crew owner"},
+		{name: "guest session in block", mode: domain.CrewBlocks, actor: guestSession, wantOK: false, wantHint: "Ask the crew owner"},
+		{name: "guest gateway in observe", mode: domain.CrewObserves, actor: guestGateway, wantOK: false, wantHint: "Ask the crew owner"},
+		{name: "guest gateway in block", mode: domain.CrewBlocks, actor: guestGateway, wantOK: false, wantHint: "Ask the crew owner"},
+	} {
+		thread := domain.Thread{
+			ID: 100, Subject: "Daily", State: domain.ThreadStateOpen,
+			Scope: domain.ThreadScopeTeam, TeamID: &teamID, OwnerUserID: &ownerID, CreatedBy: 11,
+		}
+		base := &stubLifecycleLeaveRepo{
+			thread:       thread,
+			participants: wakeupAuthorParticipants(ownerID, sessID),
+		}
+		repo := &stubTargetedWakeupRepo{
+			stubLifecycleLeaveRepo: base,
+			isPlanWakeup:           true,
+			planWakeup:             domain.CrewWakeupAccess{OwnerUserID: ownerID, Mode: tc.mode},
+		}
+		svc := newLifecycleLeaveTestService(base, now)
+		svc.stores.Availability = readAccessAvailability{}
+		svc.stores.Wakeups = repo
+		svc.stores.PlanWakeups = repo
+		_, err := svc.DeleteWakeup(context.Background(), tc.actor, 100, 1)
+		if tc.wantOK {
+			if err != nil {
+				t.Fatalf("%s: unexpected error: %v", tc.name, err)
+			}
+			continue
+		}
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != apiv3.CodeAccessDenied {
+			t.Fatalf("%s: got err=%v, want 403 access_denied", tc.name, err)
+		}
+		if tc.wantHint != "" && !strings.Contains(ref.WhatToDo, tc.wantHint) {
+			t.Fatalf("%s: whatToDo=%q, want substring %q", tc.name, ref.WhatToDo, tc.wantHint)
+		}
 	}
 }
