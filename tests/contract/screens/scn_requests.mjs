@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { call, collect } from './calls.mjs';
 
-const TOP = '#view-pourtoi .pt-card.above';
+const TOP = '#view-pourtoi .p2-carousel-stage .pt-fr-sys';
 
 export default async function ({ page, seed, step, shot, open, note, variant }) {
   const data = seed.requests;
@@ -11,14 +11,14 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
 
   const bring = async (marker) => {
     await open('/');
-    for (let turn = 0; turn < 40; turn += 1) {
-      const text = await page.locator(TOP).first().innerText().catch(() => '');
+    for (let turn = 0; turn < 12; turn += 1) {
+      const text = await page.locator(TOP).first().innerText({ timeout: 1000 }).catch(() => '');
       if (text.includes(marker)) return;
       await page.evaluate(() => document.activeElement?.blur());
       await page.keyboard.press('ArrowRight');
       await page.waitForTimeout(400);
     }
-    note(`never reached "${marker}", top card: ${(await page.locator(TOP).first().innerText().catch(() => 'none')).slice(0, 300)}`);
+    note(`never reached "${marker}", top card: ${(await page.locator(TOP).first().innerText({ timeout: 1000 }).catch(() => 'none')).slice(0, 300)}`);
     assert.fail(`no card for ${marker}`);
   };
 

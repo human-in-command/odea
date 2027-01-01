@@ -22,6 +22,7 @@ export async function run() {
   const here = path.dirname(new URL(import.meta.url).pathname);
   const only = (process.env.ONLY || '').split(',').filter(Boolean);
   const screens = fs.readdirSync(here).filter((f) => /^scn_.*\.mjs$/.test(f)).sort()
+    .sort((a, b) => (a === 'scn_requests.mjs') - (b === 'scn_requests.mjs'))
     .map((f) => f.slice(4, -4)).filter((s) => !only.length || only.includes(s));
 
   const browser = await chromium.launch({
