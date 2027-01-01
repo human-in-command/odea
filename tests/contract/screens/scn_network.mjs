@@ -27,6 +27,22 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
     return [name, near.length ? Math.round(Math.min(...near)) : 'gone'];
   }).filter(([, distance]) => distance === 'gone' || distance > 4);
 
+  const outside = () => page.evaluate(async () => {
+    const { graph } = await import('/js/network/network-graph.ts');
+    const round = (value) => Math.round(value);
+    const islands = new Map((graph.g5?.islands || []).map((island) => [island.repo, island]));
+    return [...graph.nodes.values()].filter((node) => node.sess).flatMap((node) => {
+      const repo = graph.g5.sessions.get(node.id) && [...islands.keys()]
+        .find((name) => name.endsWith(node.sess.repo || ''));
+      const island = islands.get(repo);
+      if (!island) return [];
+      const far = Math.hypot(node.x - island.x, node.z - island.z) - island.R;
+      if (far <= 1) return [];
+      return [{ id: node.id, repo, far: round(far), R: round(island.R), at: [round(node.x), round(node.z)],
+        centre: [round(island.x), round(island.z)], aim: node.__g5 && [round(node.__g5.x), round(node.__g5.z)] }];
+    });
+  });
+
   await step('the view opens with its towers', async () => {
     await show(page, open, 'reseau');
     await page.locator('#view-reseau canvas').first().waitFor({ timeout: 20000 });
@@ -43,6 +59,7 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
       const before = await towers();
       const placesBefore = await places();
       await shot('before-arrival');
+      note(`towers outside their project circle before: ${JSON.stringify(await outside())}`);
       const token = { 'X-Odea-Token': seed.base.token };
       const newcomer = await call('POST', '/api/v3/sessions', {
         agent_type: 'codex', adapter: 'codex', name: 'demo-newcomer', repo: 'demo-shop', role: 'Newcomer',
@@ -69,6 +86,9 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
       note(`labels moved while quiet, in pixels: ${JSON.stringify(shifted(settled, await places()))}`);
       note(`all redraws: ${JSON.stringify(redraws)}`);
       await shot('tidied');
+      const strays = await outside();
+      note(`towers outside their project circle after tidying: ${JSON.stringify(strays)}`);
+      assert.equal(strays.length, 0, 'a tower stands outside its project circle');
       assert.ok(redraws.every((event) => event.travel <= 120), 'a tower travelled more than 120 units');
     });
   }
