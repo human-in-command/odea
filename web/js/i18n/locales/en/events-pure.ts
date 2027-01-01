@@ -275,6 +275,7 @@ export const TEXTS: Record<string, string> = {
   'ev.repository_needs_approval': 'Project {repository} is not yet approved on {machine}: approve it in the Machines view, then launch again.',
   'ev.repository_approve_here': 'Project {repository} is not yet approved on {machine}.',
   'ev.account_exhausted': 'The {label} subscription has no credit left for {outil}: let Odea choose with a level, wait for the reset, or confirm the launch anyway.',
+  'ev.untested_major_version': '{tool} {version} on {machine} is a new major version that Odea has not been tested with (tested: {min} to {max}).',
   'ev.account_exhausted_reset': 'It resets at {reset}.',
   'ev.quiet_more_events': 'and {n} more',
   'ev.end_warned': '{qui} has no open thread left and will be terminated in {minutes} min',

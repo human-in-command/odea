@@ -243,7 +243,6 @@ function wireSetupForm(lk: LockCtx): void {
   const setupForm = lk.setupForm;
   if (!setupForm) return;
   const sName = $('#setup-name') as HTMLInputElement | null;
-  const sOrg = $('#setup-org') as HTMLInputElement | null;
   const sEmail = $('#setup-email') as HTMLInputElement | null;
   const sLogin = $('#setup-login') as HTMLInputElement | null;
   const sCode = $('#setup-code') as HTMLInputElement | null;
@@ -268,7 +267,6 @@ function wireSetupForm(lk: LockCtx): void {
         login,
         email,
         display_name: (sName?.value || '').trim() || null,
-        organization_name: (sOrg?.value || '').trim() || null,
         personal_code: code,
       });
       if (sCode) sCode.value = '';

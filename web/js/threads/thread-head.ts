@@ -10,7 +10,6 @@ import { panelGateway } from './thread-gateway.ts';
 import { actionsMenu, backButton, closePanel, closingBanner, goalPanel, joinChip,
   openToTeamPanel, panelAccess, renamePanel, reopenPanel, windowPanel } from './thread-panels.ts';
 import { ic, isTracking, iTakePart, scopePill, threadEssence, threadTagsHead, toggleTracking } from './thread-prefs.ts';
-import { threadDelegationsZone } from './thread-delegations.ts';
 import { threadStepsZone } from './thread-steps.ts';
 import { cardWakeups, closeRail, decisionsBlock, goalCard, guestsBadge, onPhone, openRail, railIdent,
   showAtRail, threadFacts, wakeupBannerOf, wakeupPillOf } from './thread-rail.ts';
@@ -68,9 +67,8 @@ function teamSlot(t: ThreadDetail) {
   return pill ? h('span', { class: 'th-team-slot' }, pill) : null;
 }
 
-export function fillHead(col: HTMLElement, t: ThreadDetail, rail: RailElement, actions: ReturnType<typeof headActions>): HTMLElement {
+export function fillHead(col: HTMLElement, t: ThreadDetail, rail: RailElement, actions: ReturnType<typeof headActions>): void {
   const { closing, reopening, renaming, access, gateway, goalEdit, join, openTeam, follow, menu } = actions;
-  const delegations = threadDelegationsZone();
   const steps = threadStepsZone(t);
   col.appendChild(h('div', { class: 'thread-head' },
     h('div', { class: 'th-line' },
@@ -87,7 +85,6 @@ export function fillHead(col: HTMLElement, t: ThreadDetail, rail: RailElement, a
       threadTagsHead(t, { skipScope: true }),
       h('span', { class: 'thread-essence', text: threadEssence(t) }),
       rail.__jumpDocs),
-    delegations,
     steps,
     isHidden(t) ? h('p', { class: 'thread-vis' },
       h('span', { text: visibilityLine(t) }),
@@ -99,7 +96,6 @@ export function fillHead(col: HTMLElement, t: ThreadDetail, rail: RailElement, a
   }
   const banner = closingBanner(t);
   if (banner) col.appendChild(banner);
-  return delegations;
 }
 
 export function fillRail(rail: RailElement, t: ThreadDetail, { openTeam, goalEdit, menu }: ReturnType<typeof headActions>) {

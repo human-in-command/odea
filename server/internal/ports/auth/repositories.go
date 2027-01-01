@@ -65,7 +65,7 @@ type MachineTokenStore interface {
 
 // SessionLookup resolves and touches active connector sessions during actor resolution.
 type SessionLookup interface {
-	GetSessionByCode(ctx context.Context, code string) (domain.SessionDetail, error)
+	ListRelaysByCode(ctx context.Context, code string) ([]domain.SessionDetail, error)
 	GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error)
 	TouchSession(ctx context.Context, id int64, now time.Time) error
 }

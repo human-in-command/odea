@@ -1,7 +1,6 @@
 
 import { api, clear, errorBox, h, when } from '../core/core.ts';
 import { authorName, renderText } from '../messages/messages.ts';
-import { archivedDocumentMessage } from '../documents/documents-pure.ts';
 import { lengthWarning } from '../composer/composer.ts';
 import { ACK_MS, remarkPath, asksDecision, sendClears, followDraft, remarksLabel, remarkList, replaceBlock, mergeBlockRemark } from './decks-pure.ts';
 import { roundAfterRemark } from './decks-round-pure.ts';
@@ -9,7 +8,7 @@ import { readerGesture } from './decks-answer-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { quoteTooLong, messagesLabel, tooLongLabel, squeeze, remarkBody } from './decks-pure.ts';
 import { IDENTITY_HUMAN, abbreviate } from './decks-screen-shared.ts';
-import { onVersion } from './decks-version-pure.ts';
+import { sendPath } from './decks-version-pure.ts';
 
 export type DeckDeps = import('./decks-screen-shared.ts').DeckDeps;
 
@@ -83,7 +82,7 @@ function drawListOf(ctx: DeckRemarksCtx) {
 }
 
 function drawCompositionOf(ctx: DeckRemarksCtx) {
-  const { state, composition, block, canWrite, words, passageQuote, readingNote, blockChip, pendingPassage, brs, docId, draw, tid, read } = ctx;
+  const { state, composition, block, canWrite, words, passageQuote, readingNote, blockChip, pendingPassage, brs, docId, draw, tid, read, showRefusal } = ctx;
   clear(composition);
   const target = state.target != null ? block(state.target) : null;
   if (state.target != null && !target) state.target = null;
@@ -131,7 +130,7 @@ function drawCompositionOf(ctx: DeckRemarksCtx) {
     clear(error);
     showAck('');
     try {
-      const r: Routes['POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks'] | Routes['POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks'] = await readerGesture(state, read, () => api('POST', onVersion(remarkPath(tid, docId, onBlock ? b.id : null), state.doc?.round),
+      const r: Routes['POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks'] | Routes['POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks'] = await readerGesture(state, read, () => api('POST', sendPath(remarkPath(tid, docId, onBlock ? b.id : null), state.doc?.round, state.toldRound),
         remarkBody(text, passage ? passage.anchor : null)));
       if (passage && state.cardPassage === passage) state.cardPassage = null;
       if (onBlock) {
@@ -155,10 +154,7 @@ function drawCompositionOf(ctx: DeckRemarksCtx) {
       showAck(tp('te.noted_pass'));
       draw();
     } catch (e) {
-      const light = archivedDocumentMessage(e, words());
-      error.appendChild(light
-        ? h('div', { class: 'error-line', role: 'alert', text: light }) : errorBox(e));
-      if (light) read();
+      showRefusal(error, e);
     } finally {
       send.disabled = false;
       if (ta.isConnected) ta.focus({ preventScroll: true });
