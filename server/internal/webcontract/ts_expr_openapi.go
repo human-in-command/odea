@@ -70,6 +70,12 @@ func (b *openAPISchemaBuilder) parseSingleTSTypeForPkg(s string, scopePkg *types
 	case untyped:
 		return emptySchemaNode()
 	}
+	if word, quoted := strings.CutPrefix(s, "'"); quoted {
+		if word, quoted = strings.CutSuffix(word, "'"); quoted && isIdentifier(word) {
+			return mappingNode("type", strNode("string"), "enum", sequenceNode(strNode(word)))
+		}
+		return nil
+	}
 	if strings.HasPrefix(s, "Record<") && strings.HasSuffix(s, ">") {
 		inner := s[len("Record<") : len(s)-1]
 		args := splitTopLevel(inner, ',')

@@ -46,7 +46,9 @@ export function plateTexture(name: unknown, col: string, deck?: number) {
   g.font = `700 ${px}px ${mono}`;
   const wn = g.measureText(text).width, pad = px * 0.32, pr = px * 0.42;
   const wp = deck ? pr * 2 + px * 0.25 : 0;
-  const { H, baseline, badgeY } = plateLayout(px, g.measureText(text).actualBoundingBoxAscent, g.measureText('H').actualBoundingBoxAscent);
+  const label = g.measureText(text), plain = g.measureText('H');
+  const { H, baseline, badgeY } = plateLayout(px, label.actualBoundingBoxAscent, plain.actualBoundingBoxAscent,
+    label.actualBoundingBoxDescent, plain.actualBoundingBoxDescent);
   c.width = Math.ceil(wn + pad * 2 + wp); c.height = H;
   const W = c.width;
   const edge = px / 14;

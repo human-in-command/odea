@@ -205,7 +205,7 @@ function installFakeDom() {
       for (const fn of [...(el.listeners[ev.type] || [])]) fn(ev);
       return true;
     };
-    el.click = () => el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    el.click = () => { if (!el.disabled && el.getAttribute?.('disabled') == null) el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} }); };
     el.focus = () => { fakeDoc.activeElement = el; };
     el.matches = (sel) => matchSelector(el, sel, el);
     el.closest = (sel) => {
@@ -443,6 +443,26 @@ test('diff is hidden by default and the toggle starts off until clicked', async 
 
     top.destroyTop();
   } finally {
+    restore();
+  }
+});
+
+test('the image size selector is labelled in the language of the screen', async () => {
+  const restore = installFakeDom();
+  try {
+    const { createWorkState } = await import('../../../web/js/decks/decks-screen-work.ts');
+    const { createDeckTop } = await import('../../../web/js/decks/decks-screen-top.ts');
+    for (const [lang, group, tip] of [['fr', 'Taille des images', 'Taille d’image M'], ['en', 'Image size', 'Image size M']]) {
+      setAppLanguage(lang);
+      const { sizeBar } = createDeckTop({
+        quit: () => {}, state: createWorkState(), drawMenu: () => {}, draw: () => {},
+        hostName: globalThis.document.createElement('div'),
+      });
+      assert.equal(sizeBar.getAttribute('aria-label'), group);
+      assert.equal(sizeBar.children[1].getAttribute('title'), tip);
+    }
+  } finally {
+    setAppLanguage('en');
     restore();
   }
 });

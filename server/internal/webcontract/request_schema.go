@@ -11,8 +11,8 @@ import (
 )
 
 // requestTypeMethod declares the shape of a type that decodes itself:
-// "string", "integer", "number", "boolean" or "object", with "|null" when null
-// is accepted.
+// "string", "integer", "number", "boolean" or "object", several joined by "|",
+// with a last "|null" when null is accepted.
 const requestTypeMethod = "OpenAPIRequestType"
 
 const requestExamplesMethod = "OpenAPIExamples"

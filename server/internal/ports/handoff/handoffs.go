@@ -16,12 +16,11 @@ type HandoffInventoryRepository interface {
 	GetSessionHandoffMetadata(ctx context.Context, sessionID int64) (model, reasoning string, installationID *int64, err error)
 }
 
-// HandoffLifecycleRepository manages handoff cancellation, parameter updates,
+// HandoffLifecycleRepository manages handoff cancellation
 // and end-state transitions.
 type HandoffLifecycleRepository interface {
 	AbandonHandoff(ctx context.Context, handoffID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error)
 	SilentlyCancelPendingHandoffNotes(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (int64, error)
-	UpdateHandoffParameters(ctx context.Context, handoffID int64, paramsJSON []byte) error
 	SetHandoffEnd(ctx context.Context, handoffID int64, endMode string, endActionID *int64) error
 	SetHandoffPendingEnd(ctx context.Context, handoffID int64, since time.Time) error
 	GetBlockingHandoffStateBySession(ctx context.Context, sessionID int64) (domain.HandoffState, error)
@@ -54,7 +53,7 @@ type HandoffCoreRepository interface {
 // auto-handoff guards, and session breadcrumbs.
 type HandoffRelayRepository interface {
 	UpdateHandoffNoteAndLaunch(ctx context.Context, handoffID int64, note string, actionID int64, depositedAt time.Time) (domain.Handoff, error)
-	SessionRelayRank(ctx context.Context, sessionID int64) (int, error)
+	ReadSuccession(ctx context.Context, predecessorSessionID, successorSessionID int64) (domain.Succession, error)
 	CompleteHandoffAttachment(ctx context.Context, handoffID, predecessorSessionID, successorAgentID, successorSessionID int64, relayContent string, relayEventData []byte, now time.Time) (bool, []domain.HandoffTransferredThread, error)
 	SetAbandonedHandoffSuccessor(ctx context.Context, handoffID, successorSessionID int64) error
 	GetSessionAutoHandoffGuard(ctx context.Context, sessionID int64) (domain.AutoHandoffGuard, error)

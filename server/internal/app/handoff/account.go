@@ -27,6 +27,9 @@ func (s *Service) handoffAccount(ctx context.Context, sess domain.SessionDetail,
 	if !ok && named {
 		return nil, domain.ExplicitAccountNotFoundRefusal(accountID)
 	}
+	if !named && domain.StatesMonthlyCredit(acc) {
+		return nil, nil
+	}
 	keyed := toolaccountsapp.IsAPIKeyAccount(acc)
 	if !ok || (!named && !keyed) {
 		return nil, nil
@@ -56,6 +59,38 @@ func inheritsHandoffAccount(sess domain.SessionDetail, request RequestHandoffInp
 	tool := domain.NormalizeToolAlias(strings.TrimSpace(request.Tool))
 	sameTool := tool == "" || tool == "auto" || strings.EqualFold(tool, currentTool)
 	return sess.ToolAccountID != nil && *sess.ToolAccountID > 0 && sameTool && strings.TrimSpace(request.Level) == ""
+}
+
+func requesterNamedSetup(request RequestHandoffInput) bool {
+	tool := strings.TrimSpace(request.Tool)
+	return request.ToolAccountID > 0 || (tool != "" && !strings.EqualFold(tool, "auto")) || strings.TrimSpace(request.Level) != ""
+}
+
+func (s *Service) loadSuccessorProject(ctx context.Context, sess domain.SessionDetail, request RequestHandoffInput, currentTool string) (handoffProject, error) {
+	project, err := s.loadHandoffProject(ctx, sess)
+	if err != nil {
+		return project, err
+	}
+	leavesKey := request.SetupByOdea || inheritsHandoffAccount(sess, request, currentTool)
+	if sess.OwnerUserID <= 0 || request.ToolAccountID > 0 || sess.ToolAccountID == nil || !leavesKey {
+		return project, nil
+	}
+	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
+	if err != nil {
+		return project, fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err)
+	}
+	closed := domain.PaidKeysClosedTo(accounts, *sess.ToolAccountID)
+	if len(closed) == 0 {
+		return project, nil
+	}
+	machine, err := s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)
+	if err != nil {
+		return project, fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err)
+	}
+	project.closed = closed
+	project.accounts = domain.FilterAccountsForTried(accounts, closed)
+	project.machine = domain.FilterInstallationsForTried(machine, closed)
+	return project, nil
 }
 
 func (s *Service) checkHandoffAccount(ctx context.Context, sess domain.SessionDetail, acc domain.ToolAccount, tool, model string, keyed bool) (*domain.Refusal, error) {

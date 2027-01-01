@@ -24,10 +24,8 @@ import { anyLaunchRight, boardColumns, ignoredRepos, projectRows, toolRows,
 import type { BoardColumn, BoardToolRow } from './machines-board-pure.ts';
 import { captureView, restoreView, titleOf, typingIn } from './machines-redraw.ts';
 import type { SavedState } from './machines-redraw.ts';
-import { filterMachineColumns, machineCounters, MACHINES_PAGE_SIZE, mergeListViewState,
-  paginateMachines, pendingCountByMachine, statusFilterCounts } from './machines-list-pure.ts';
-import { commandsWaiting, firstDecisionTab, withCommandDecisions } from './machines-commands-pure.ts';
-import { wantCommandFocus } from './machines-commands.ts';
+import { filterMachineColumns, MACHINES_PAGE_SIZE, mergeListViewState,
+  paginateMachines, statusFilterCounts } from './machines-list-pure.ts';
 import type { MachineListViewState } from './machines-list-pure.ts';
 import { groupPendingByMachine, reconcilePendingView } from './machines-pending-pure.ts';
 import type { PendingDecisionItem, PendingGroup, PendingViewState } from './machines-pending-pure.ts';
@@ -37,7 +35,14 @@ import { TOOLS_PATH, toolsTarget } from './tool-sheet-pure.ts';
 import { action, groupInv, ignoredLines, machineTools, repoLine, sectionIgnores,
   setDefaultReload, tagConnector } from './machines-inventory.ts';
 import type { ProjectIn } from './machines-inventory.ts';
-import { createMachineCells, machineState, message } from './machines-cells.ts';
+import { createMachineCells, message } from './machines-cells.ts';
+import { navigate } from '../core/core.ts';
+import { cardsOf, createCardCells } from './machines-cards.ts';
+import { createOpenedPage } from './machines-opened.ts';
+import type { Card } from './machines-cards.ts';
+import { openedPath, openedTarget, orderCards } from './machines-cards-pure.ts';
+import type { ActivityMark } from './machines-cards-pure.ts';
+import { duration, indexItems, stateLine } from '../activity/activity-pure.ts';
 import type { BulkErrorInfo } from './machines-cells-parts.ts';
 import { renderDelegationsSection } from './machines-delegations.ts';
 import type { MachineRow } from './machine-connect-pure.ts';
@@ -60,6 +65,7 @@ export type LoadedScreen = {
   enrollments: EnrollmentsRead | null | undefined,
   delegations: UiDecisionDelegationsListJSON | null,
   candidates: SessionCandidatesResponse | null,
+  marks: Array<[number, ActivityMark]> | null,
   announcement: string | null
 };
 
@@ -94,13 +100,14 @@ function saveView(): void {
   try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* private mode: kept in memory */ }
 }
 
-let target: { tool?: string, compare?: boolean } | null = null;
+let target: { tool?: string, compare?: boolean, machine?: string } | null = null;
+let reveal: string | null = null;
 let lit: string | null = null;
 let boardScroll = 0;
 
 export function askMachines(segments: string[], shown: boolean): void {
   // toolsTarget returns a wider value than the two fields read here.
-  const next = (toolsTarget(segments) as { tool?: string, compare?: boolean } | null);
+  const next = (openedTarget(segments) || toolsTarget(segments)) as typeof target;
   const from = target;
   if (JSON.stringify(next) === JSON.stringify(from)) return;
   const page = $('main');
@@ -115,6 +122,7 @@ export function askMachines(segments: string[], shown: boolean): void {
   page.scrollTop = next ? 0 : boardScroll;
   if (next) $('#view-postes h1').focus({ preventScroll: true });
   else if (from && from.tool) focusOn(`sheet|${from.tool}`);
+  else if (from && from.machine) focusOn(`row|${from.machine}`);
 }
 
 function redraw(): void {
@@ -145,20 +153,27 @@ if (PHONE.addEventListener) {
   });
 }
 
-function openMachineTab(machineId: string | number, tab: string = 'tools', then: string | null = null) {
-  show({ openMachine: machineId, openTab: tab });
-  const box = document.getElementById(`ml-detail-${machineId}`);
-  if (!box) return;
-  const b = then ? (box.querySelector(then) as HTMLElement | null) : null;
-  if (b) {
-    const fold = b.closest('details');
-    if (fold) fold.open = true;
-    b.click();
-  }
-  (b || box).scrollIntoView({ block: 'nearest' });
+function openMachine(machineId: string | number, then: string | null = null) {
+  reveal = then;
+  navigate(openedPath(machineId));
+  showRevealed();
 }
 
-const cells = createMachineCells({
+function showRevealed(): void {
+  const wanted = reveal ? $('#view-postes').querySelector(reveal) as HTMLElement | null : null;
+  if (!wanted) return;
+  reveal = null;
+  const fold = wanted.closest('details');
+  if (fold) fold.open = true;
+  wanted.click();
+  wanted.scrollIntoView({ block: 'nearest' });
+}
+
+function save(button: HTMLButtonElement, msg: HTMLElement, call: () => Promise<unknown>) {
+  return action([button], msg, async () => { await call(); focusTarget = button.dataset.key || null; });
+}
+
+const context = {
   getAsking: () => asking,
   setAsking: (k: string | null) => { asking = k; },
   setFocusTarget: (k: string | null) => { focusTarget = k; },
@@ -176,10 +191,16 @@ const cells = createMachineCells({
   examined,
   redraw,
   focusOn,
-  openMachineTab,
+  openMachine,
+  save,
   reload: loadMachineScreen,
   connectView: CONNECT_VIEW,
-});
+};
+
+const cells = createMachineCells(context);
+const cardsContext = { ...context, marks: () => (lastLoaded && lastLoaded.marks ? new Map(lastLoaded.marks) : null) };
+const cards = createCardCells(cardsContext);
+const opened = createOpenedPage(cardsContext);
 
 setDefaultReload(loadMachineScreen);
 
@@ -198,12 +219,13 @@ function placeFocusAfterAction(el: HTMLElement) {
 function pageHeader(columns: BoardColumn[], m: ScreenModel) {
   const total = columns.length;
   const live = columns.filter((c) => c.health === 'live').length;
-  const pendingN = (m.machines || []).reduce((sum, one) => sum + (one.pending_project_commands || 0), pendingDrawn.length);
+  const enrollments = pendingDrawn.filter((item) => item.kind === 'enrollment').length;
+  const pendingN = cardsOf(columns, m, pendingDrawn).reduce((sum, card) => sum + card.decisions, enrollments);
   const noneActive = columns.some((c) => c.health === 'unread') ? null : tp('machines.summary_none_active');
   const noPending = columns.some((c) => pendingUnread(c.unread)) ? null : tp('machines.summary_nothing_pending');
   const summaryParts = [
     tn('machines.summary_machines', total),
-    live ? tn('machines.summary_active', live) : noneActive,
+    live ? tn('machines.summary_on', live) : noneActive,
     pendingN ? tn('machines.to_decide', pendingN) : noPending,
   ].filter(Boolean);
   const hasRights = columns.length >= 2 && (anyLaunchRight(columns, m.machines) || columns.some((c) => trustOf(c.host) || unreadAt('folders', c.unread)));
@@ -263,54 +285,11 @@ function unreadNotice(columns: { unread: string[] }[]) {
     text: tp('machines.unread_notice', { parts: places.map((p) => tp(UNREAD_LABELS[p])).join(', ') }) }) : null;
 }
 
-function openFirstDecision(c: BoardColumn, machines: MachineRow[] | null): void {
-  const waiting = commandsWaiting(machines, c.id);
-  if (waiting) wantCommandFocus(c.id);
-  const kinds = pendingDrawn.filter((item) => String(item.machineId) === String(c.id)).map((item) => item.kind);
-  openMachineTab(c.id, firstDecisionTab(waiting, kinds));
-}
-
-function decideButton(c: BoardColumn, count: number, machines: MachineRow[] | null): HTMLElement {
-  const label = tn('machines.to_decide', count);
-  return h('button', { class: 'ml-gold-pill ml-decide-btn', type: 'button', text: label,
-    'aria-label': `${label} · ${c.name}`, dataset: { key: `decide|${c.id}` }, onclick: () => openFirstDecision(c, machines) });
-}
-
-function machineRow(c: BoardColumn, m: ScreenModel, pendingCount: number) {
-  const isOpen = String(view.openMachine) === String(c.id);
-  const counts = machineCounters(c, machineTools);
-  const consents = c.host ? machineTools(c.host).filter(awaitsConsent).length : 0;
-  const counted = (place: 'tools'|'projects'|'sessions', text: string | null) => (unreadAt(place, c.unread) ? tp('machines.unread_in', { part: tp(UNREAD_LABELS[place]) }) : text);
-  const counters = [
-    counted('tools', tn('machines.count_tools', counts.tools)),
-    consents ? tn('consent.n_waiting', consents) : null,
-    counted('projects', tn('machines.count_projects', counts.projects)),
-    counted('sessions', counts.sessions ? tn('machines.count_sessions', counts.sessions) : null),
-  ].filter(Boolean).join(' · ');
-
-  return h('div', { class: `ml-item ${c.health}${isOpen ? ' open' : ''}`, dataset: { machine: c.name } },
-    h('div', { class: 'ml-row' },
-      h('button', { class: 'ml-row-trigger', type: 'button', 'aria-expanded': String(isOpen),
-        'aria-controls': `ml-detail-${c.id}`, dataset: { key: `row|${c.id}` },
-        onclick: () => show({ openMachine: isOpen ? null : c.id }) },
-        h('span', { class: 'ml-chev', 'aria-hidden': 'true', text: isOpen ? '▾' : '▸' }),
-        h('span', { class: `ml-dot ${c.health}`, 'aria-hidden': 'true' }),
-        h('span', { class: 'ml-name-col' },
-          h('span', { class: 'ml-machine-name', text: c.name }),
-          c.owner ? h('span', { class: 'ml-owner', text: tp('machines.owned_by', { owner: c.owner }) }) : null),
-        machineState(c),
-        h('span', { class: 'ml-counters', text: counters })),
-      h('div', { class: 'ml-row-actions' },
-        pendingCount ? decideButton(c, pendingCount, m.machines) : null,
-        c.health === 'cut' && c.host ? reconnectButton(c.host, CONNECT_VIEW) : null,
-        cells.machineMenu(c, m))),
-    isOpen ? cells.machineDetailDrawer(c, m, counts) : null);
-}
-
 function machinesList(columns: BoardColumn[], m: ScreenModel) {
-  const pendingCounts = withCommandDecisions(pendingCountByMachine(pendingDrawn), m.machines);
+  const all = cardsOf(columns, m, pendingDrawn);
+  const pendingCounts = new Map(all.map((card) => [card.column.id, card.decisions]));
   const bucket = statusFilterCounts(columns, pendingCounts);
-  const listBox = h('div', { class: 'ml-list' });
+  const listBox = h('div', { class: 'mcard-list' });
 
   const drawRows = () => {
     const filtered = filterMachineColumns(columns, {
@@ -320,8 +299,12 @@ function machinesList(columns: BoardColumn[], m: ScreenModel) {
       toolsOf: machineTools,
     });
     const page = paginateMachines(filtered, view.limit);
-    const nodes = page.visible.length
-      ? page.visible.map((c) => machineRow(c, m, pendingCounts.get(c.id) || 0))
+    const shown = new Set(filtered.map((column) => column.id));
+    const ordered = orderCards(all.filter((card) => shown.has(card.column.id)).map((card) => ({ ...card, health: card.column.health })),
+      (card) => card.decisions).slice(0, page.visible.length);
+    const draw = (card: Card) => cards.machineCard(card, m);
+    const nodes: HTMLElement[] = page.visible.length
+      ? [cards.machineColumns(ordered, PHONE.matches, draw)]
       : [h('p', { class: 'ml-empty', text: tp('machines.filter_none') })];
     if (page.remaining > 0) {
       nodes.push(h('div', { class: 'ml-pager' },
@@ -383,8 +366,8 @@ let renderedAt = 0;
 let typingSince: number | null = null;
 
 function renderMachineScreen(el: HTMLElement, loaded: LoadedScreen, rendered: boolean) {
-  const { data, availabilities, directory, tokens, enrollments, delegations, candidates, announcement } = loaded;
-  lastSnapshot = snapshotOf(data, availabilities, directory, tokens, enrollments, delegations, candidates, announcement, contextMode(currentContextFilter()));
+  const { data, availabilities, directory, tokens, enrollments, delegations, candidates, marks, announcement } = loaded;
+  lastSnapshot = snapshotOf(data, availabilities, directory, tokens, enrollments, delegations, candidates, marks, announcement, contextMode(currentContextFilter()));
   renderedAt = Date.now();
   typingSince = null;
   const kept = rendered ? captureView(el) : null;
@@ -409,7 +392,18 @@ function renderMachineScreen(el: HTMLElement, loaded: LoadedScreen, rendered: bo
     codes: new Map(((enrollments && enrollments.pending && enrollments.pending.items) || []).map((e) => [e.user_code, e])),
     tools: toolRows(columns, machineTools, toolName), projects: projectRows(columns),
   };
-  if (target && columns.length) {
+  const shownCard = target && target.machine
+    ? cardsOf(columns, m, pendingDrawn).find((card) => String(card.column.id) === target?.machine) : null;
+  if (shownCard) {
+    el.replaceChildren(h('div', { class: 'machines-page ml-page' },
+      announcement ? h('div', { class: 'ok-line mannouncement', role: 'status', text: announcement }) : null,
+      unreadNotice(columns), openPanels(columns, m), opened.openedPage(shownCard, m)));
+    if (kept) restoreView(el, kept);
+    placeFocusAfterAction(el);
+    showRevealed();
+    return;
+  }
+  if (target && !target.machine && columns.length) {
     const options = { phone: PHONE.matches, toolSwitch: cells.toolSwitch, toolCell: (c: BoardColumn, r: BoardToolRow, msg: HTMLElement) => cells.toolCell(c, r, msg), message, redraw, lit, msg: message() };
     el.replaceChildren(h('div', { class: 'machines-page mb-page tool-page' },
       unreadNotice(columns), target.tool ? toolSheet(target.tool, m, options) : toolComparison(m, options)));
@@ -453,6 +447,17 @@ globalThis.addEventListener('odea:lang', () => {
   if (el && lastLoaded && el.classList.contains('on')) redraw();
 });
 
+function activityMarks(reply: Reply<'GET /api/v3/activity'> | null): Array<[number, ActivityMark]> | null {
+  if (!reply) return null;
+  const now = Date.parse(reply.now);
+  return [...indexItems(reply).parId].flatMap(([id, session]): Array<[number, ActivityMark]> => {
+    const line = stateLine(session, now);
+    if (!line) return [];
+    const since = line.sinceS === null ? null : duration(line.sinceS);
+    return [[id, { working: line.state === 'working', since }]];
+  });
+}
+
 export async function loadMachineScreen(rawOpts?: unknown) {
   // shell/screens.ts hands over its loader options untyped.
   const opts = (rawOpts as ReadOptions | undefined);
@@ -470,6 +475,7 @@ export async function loadMachineScreen(rawOpts?: unknown) {
   let enrollments: EnrollmentsRead | null | undefined = null;
   let delegations: UiDecisionDelegationsListJSON | null = null;
   let candidates: SessionCandidatesResponse | null = null;
+  let marks: Array<[number, ActivityMark]> | null = null;
   const optional = <T>(read: Promise<T>): Promise<T | null> => read.catch((e) => { if (missedTick(e)) throw e; return null; });
   try {
     const machinesRead: Promise<MachinesReply> = api('GET', '/api/v3/machines', undefined, opts);
@@ -479,8 +485,9 @@ export async function loadMachineScreen(rawOpts?: unknown) {
     const enrollmentsRead = optional(readEnrollments(opts));
     const delegationsRead = optional(api('GET', '/api/v3/ui/decision-delegations', undefined, opts));
     const candidatesRead = optional(api('GET', unfilteredPath('/api/v3/ui/candidates'), undefined, opts) as Promise<Reply<'GET /api/v3/ui/candidates'>>);
-    [data, availabilities, directory, tokens, enrollments, delegations, candidates] = await Promise.all([
-      machinesRead, dispositionsRead, optional(projectsRead), adminRead, enrollmentsRead, delegationsRead, candidatesRead,
+    const marksRead = optional(api('GET', unfilteredPath('/api/v3/activity'), undefined, opts) as Promise<Reply<'GET /api/v3/activity'>>).then(activityMarks);
+    [data, availabilities, directory, tokens, enrollments, delegations, candidates, marks] = await Promise.all([
+      machinesRead, dispositionsRead, optional(projectsRead), adminRead, enrollmentsRead, delegationsRead, candidatesRead, marksRead,
     ]);
   } catch (e) {
     if (missedTick(e)) return;
@@ -490,9 +497,9 @@ export async function loadMachineScreen(rawOpts?: unknown) {
   }
   if (enrollments) setBadge(enrollments.pending.items.length);
   const announcement = freshAnnouncement();
-  const loaded = { data, availabilities, directory, tokens, enrollments, delegations, candidates, announcement };
+  const loaded = { data, availabilities, directory, tokens, enrollments, delegations, candidates, marks, announcement };
   lastLoaded = loaded;
-  const snap = snapshotOf(data, availabilities, directory, tokens, enrollments, delegations, candidates, announcement, contextMode(currentContextFilter()));
+  const snap = snapshotOf(data, availabilities, directory, tokens, enrollments, delegations, candidates, marks, announcement, contextMode(currentContextFilter()));
   const rendered = !!el.querySelector('.machines-page');
   if (sameSkip({ tick, rendered, same: sameSnapshot(lastSnapshot, snap), renderedAt, now: Date.now() })) {
     typingSince = null;

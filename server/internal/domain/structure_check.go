@@ -9,20 +9,34 @@ import (
 )
 
 func ValidateStructure(structure Structure) *Refusal {
+	return reviewStructure(structure).first
+}
+
+func CheckStructureDraft(structure Structure) *Refusal {
+	return reviewStructure(structure).wrong
+}
+
+func reviewStructure(structure Structure) planProblems {
+	var problems planProblems
 	if !isFilledLine(structure.Name, StructureNameMax) {
-		return planRefusal("structure", "", "name", "The name of the structure is empty, too long or on several lines.",
-			"Give a name on one line, 100 characters at most.")
+		problems.addWrong(planRefusal("structure", "", "name", "The name of the structure is empty, too long or on several lines.",
+			"Give a name on one line, 100 characters at most."))
 	}
 	if !isFilledLine(structure.Purpose, StructurePurposeMax) {
-		return planRefusal("structure", "", "purpose", "What the structure is for is empty, too long or on several lines.",
-			"Say it on one line, 300 characters at most.")
+		problems.add(planRefusal("structure", "", "purpose", "What the structure is for is empty, too long or on several lines.",
+			"Say it on one line, 300 characters at most."), !isLineWithin(structure.Purpose, StructurePurposeMax))
 	}
-	return ValidateStructurePlan(structure.Plan)
+	reviewStructurePlan(&problems, structure.Plan)
+	return problems
 }
 
 func isFilledLine(text string, limit int) bool {
+	return strings.TrimSpace(text) != "" && isLineWithin(text, limit)
+}
+
+func isLineWithin(text string, limit int) bool {
 	breaks := func(char rune) bool { return unicode.IsControl(char) || char == '\u2028' || char == '\u2029' }
-	return strings.TrimSpace(text) != "" && utf8.RuneCountInString(text) <= limit && strings.IndexFunc(text, breaks) < 0
+	return utf8.RuneCountInString(text) <= limit && strings.IndexFunc(text, breaks) < 0
 }
 
 func isPlanKey(raw string) bool {

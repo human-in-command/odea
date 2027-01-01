@@ -334,8 +334,8 @@ func TestSessionLineagesFollowContinuationsPG(t *testing.T) {
 	}
 	assertLineages(t, lineagesBySession(t, ctx, pool), []int64{pred, winner}, []int64{loser})
 	for relay, want := range map[int64]int{pred: 1, winner: 2} {
-		if rank, err := handoffs.SessionRelayRank(ctx, relay); err != nil || rank != want {
-			t.Errorf("rank of relay %d = %d (%v), want %d", relay, rank, err, want)
+		if next, err := handoffs.ReadSuccession(ctx, relay, relay); err != nil || next.PredecessorRank != want {
+			t.Errorf("rank of relay %d = %d (%v), want %d", relay, next.PredecessorRank, err, want)
 		}
 	}
 	if count := countLineages(t, ctx, pool); count != 2 {

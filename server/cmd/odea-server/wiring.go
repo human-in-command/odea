@@ -27,6 +27,8 @@ import (
 	projectsapp "odea/server/internal/app/projects"
 	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
+	appshared "odea/server/internal/app/shared"
+	structuresapp "odea/server/internal/app/structures"
 	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	uiapp "odea/server/internal/app/ui"
 	workerapp "odea/server/internal/app/worker"
@@ -196,6 +198,8 @@ type repositories struct {
 	conduct        *postgres.ConductRepo
 	decisions      *postgres.MemoryDecisionsRepo
 	memorySearch   *postgres.MemorySearchRepo
+	structures     *postgres.StructureRepo
+	keyCredit      *appshared.KeyCredit
 }
 
 func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncryptionMode, secretKeys domain.SecretKeyRing) repositories {
@@ -217,6 +221,7 @@ func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncrypt
 		conduct:        postgres.NewConductRepo(pool),
 		decisions:      postgres.NewMemoryDecisionsRepo(pool, secretKeys),
 		memorySearch:   postgres.NewMemorySearchRepo(pool, secretKeys),
+		structures:     postgres.NewStructureRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 	}
 }
 
@@ -267,6 +272,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	messagingSvc.SetContentService(contentSvc)
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
 	toolAccountsSvc := newToolAccountsService(logger, clk, repos, st)
+	machineSvc.SetLaunchRules(toolAccountsSvc.LaunchRulesByOwner)
 	launchSvc := newLaunchService(logger, clk, repos, st, messagingSvc, contentSvc, toolAccountsSvc)
 	handoffSvc := newHandoffService(logger, clk, repos, st, messagingSvc, launchSvc)
 	runtimeSvc := newRuntimeService(logger, clk, repos, st, messagingSvc, launchSvc, handoffSvc)
@@ -325,6 +331,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 	workerCfg := newWorkerConfig(cfg)
 	workerCfg.AutoAnswerNotBefore = clk.Now().UTC().Add(domain.AutoAnswerDelay)
 	workerSvc := workerapp.NewService(repos.txMgr, workerapp.Stores{
+		KeyCredit:          repos.keyCredit,
 		Locks:              repos.worker,
 		ThreadOutputs:      repos.worker,
 		Wakeups:            repos.worker,
@@ -432,6 +439,7 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 		return nil, nil, err
 	}
 	repos := newRepositories(pool, cfg.ContentEncryption, secretKeys)
+	repos.keyCredit = &appshared.KeyCredit{Usage: repos.session, Location: cfg.Location, Logger: logger}
 	objStore, err := openObjectStore(ctx, cfg, logger, cleanups)
 	if err != nil {
 		return nil, nil, err
@@ -497,6 +505,7 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
+		Structures:        structuresapp.NewService(repos.txMgr, repos.structures, repos.structures, repos.structures, clk),
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,

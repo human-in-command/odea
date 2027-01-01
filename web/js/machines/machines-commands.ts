@@ -10,25 +10,12 @@ type Refused = { project: string; folder: string; error: unknown };
 
 const known: Map<MachineId, ProjectCommandGroup[]> = new Map();
 const refusals: Map<MachineId, Refused> = new Map();
-const focusWanted: Set<MachineId> = new Set();
 
 async function load(machineId: MachineId): Promise<ProjectCommandGroup[]> {
   const answer = await api('GET', `/api/v3/ui/machines/${machineId}/project-commands`) as MachinesProjectCommandsJSON;
   const groups = projectCommandGroups(answer.projects);
   known.set(machineId, groups);
   return groups;
-}
-
-export function wantCommandFocus(machineId: MachineId): void {
-  focusWanted.add(machineId);
-}
-
-function focusFirstDecision(machineId: MachineId, el: HTMLElement): void {
-  const first = el.querySelector<HTMLButtonElement>('button[data-key^="commands|"]');
-  if (!first || !el.isConnected) return;
-  focusWanted.delete(machineId);
-  first.focus();
-  first.scrollIntoView({ block: 'center' });
 }
 
 function commandList(group: ProjectCommandGroup): HTMLElement {
@@ -73,10 +60,12 @@ function groupRow(machineId: MachineId, group: ProjectCommandGroup, redraw: () =
       commandList(group)));
 }
 
-export function projectCommandsBlock(machine: {id: MachineId, mine?: boolean}, reload: () => unknown): HTMLElement | null {
+export function projectCommandsBlock(machine: {id: MachineId, mine?: boolean}, reload: () => unknown,
+  approvedOnly: boolean = false): HTMLElement | null {
   if (!machine.mine) return null;
   const el = h('div', { class: 'ml-roots-block', hidden: true });
-  const paint = (groups: ProjectCommandGroup[], unread?: unknown) => {
+  const paint = (all: ProjectCommandGroup[], unread?: unknown) => {
+    const groups = approvedOnly ? all.filter((group) => group.canWithdraw) : all;
     const refused = refusals.get(machine.id);
     const row = refused ? refusedRowKey(groups, refused) : null;
     const above = unread || (refused && !row ? refused.error : null);
@@ -93,8 +82,6 @@ export function projectCommandsBlock(machine: {id: MachineId, mine?: boolean}, r
     const parent = el.parentElement;
     if (parent && waiting && parent.firstElementChild !== el) parent.prepend(el);
     if (parent && !waiting && parent.lastElementChild !== el) parent.append(el);
-    if (!waiting) focusWanted.delete(machine.id);
-    else if (focusWanted.has(machine.id)) queueMicrotask(() => focusFirstDecision(machine.id, el));
   };
   const refresh = async (redraw: boolean) => {
     const shown = known.get(machine.id);
@@ -111,5 +98,61 @@ export function projectCommandsBlock(machine: {id: MachineId, mine?: boolean}, r
   };
   paint(known.get(machine.id) || []);
   void refresh(false);
+  return el;
+}
+
+function commandDecision(machineId: MachineId, machine: string, group: ProjectCommandGroup, refused: unknown,
+  decided: () => Promise<unknown>): HTMLElement {
+  const label = tp('machines.commands_approve');
+  const button = h('button', { class: 'btn small primary', type: 'button', text: label,
+    'aria-label': `${label} · ${visibleText(group.shownFolder || group.project)} · ${machine}`,
+    dataset: { key: `commands|${machineId}|${group.key}` } }) as HTMLButtonElement;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    refusals.delete(machineId);
+    try {
+      await api('POST', '/api/v3/ui/machines/project-commands/approve',
+        { machine_id: machineId, folder: group.folder, fingerprint: group.fingerprint });
+    } catch (caught) {
+      refusals.set(machineId, { project: group.project, folder: group.folder, error: caught });
+    }
+    await decided();
+  });
+  return h('div', { class: 'mcard-decision mcard-command' },
+    h('div', { class: 'mcard-decision-what' },
+      h('span', { class: 'ml-kind-tag', text: tp('machines.kind_short_command') }),
+      h('b', { class: 'mcp-command', text: visibleText(group.project) }),
+      group.shownFolder ? h('span', { class: 'mono ml-muted mcp-command', text: visibleText(group.shownFolder) }) : null,
+      h('span', { class: 'ml-muted', text: tp('machines.commands_wants') })),
+    h('div', { class: 'ml-pend-actions' }, button),
+    group.commands.map((one) => h('code', { class: 'mono mcp-command mcard-code',
+      text: visibleText(one.command || one.url) })),
+    refused ? refusalBox(refused) : null);
+}
+
+export function commandDecisions(machine: { id: MachineId, name?: string | null }, reload: () => unknown): HTMLElement {
+  const el = h('div', { class: 'mcard-commands' });
+  const paint = (groups: ProjectCommandGroup[], unread?: unknown) => {
+    const refused = refusals.get(machine.id);
+    const row = refused ? refusedRowKey(groups, refused) : null;
+    const above = unread || (refused && !row ? refused.error : null);
+    clear(el);
+    if (above) el.append(refusalBox(above));
+    el.append(...groups.filter((group) => group.canApprove).map((group) =>
+      commandDecision(machine.id, machine.name || '', group, group.key === row ? refused?.error : null, decided)));
+  };
+  const refresh = async () => {
+    try {
+      paint(await load(machine.id));
+    } catch (caught) {
+      paint(known.get(machine.id) || [], caught);
+    }
+  };
+  const decided = async () => {
+    await refresh();
+    await reload();
+  };
+  paint(known.get(machine.id) || []);
+  void refresh();
   return el;
 }

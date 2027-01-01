@@ -8,7 +8,7 @@ import (
 )
 
 func (g *Operations) proposeSetting(args A, _ *string) (Output, error) {
-	form := "odea propose-setting <subscription> <mode|preferred_tool|prompt_cache_ttl> <value> --why <text> --thread <id>"
+	form := "odea propose-setting <subscription> <mode|preferred_tool|prompt_cache_ttl|credit_per_month_usd|credit_renews_on> <value> --why <text> --thread <id>"
 	body := struct {
 		Setting  apiv3.SubscriptionSetting `json:"setting"`
 		Value    string                    `json:"value"`

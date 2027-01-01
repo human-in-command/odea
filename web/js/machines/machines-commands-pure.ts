@@ -30,16 +30,6 @@ export function projectCommandGroups(rows: MachinesProjectCommandSetJSON[] | nul
     Number(left.canWithdraw) - Number(right.canWithdraw) || left.project.localeCompare(right.project));
 }
 
-export function withCommandDecisions(counts: Map<string | number, number>,
-  machines: { id?: string | number; pending_project_commands?: number }[] | null | undefined): Map<string | number, number> {
-  const total = new Map(counts);
-  for (const machine of machines || []) {
-    const waiting = machine.pending_project_commands || 0;
-    if (waiting && machine.id !== undefined) total.set(machine.id, (total.get(machine.id) || 0) + waiting);
-  }
-  return total;
-}
-
 export function refusedRowKey(groups: ProjectCommandGroup[], refused: { project: string; folder: string }): string | null {
   const same = groups.filter((group) => group.project === refused.project);
   const row = same.find((group) => group.folder === refused.folder) || same[0];
@@ -54,11 +44,4 @@ export function commandsWaiting(machines: { id?: string | number; pending_projec
   machineId: string | number): boolean {
   const machine = (machines || []).find((item) => item.id !== undefined && String(item.id) === String(machineId));
   return !!machine && (machine.pending_project_commands || 0) > 0;
-}
-
-const TAB_OF_KIND: Record<string, string> = { tool: 'tools', root: 'rights', repository: 'projects' };
-
-export function firstDecisionTab(commandsWaiting: boolean, kinds: string[]): string {
-  if (commandsWaiting) return 'tools';
-  return kinds.map((kind) => TAB_OF_KIND[kind]).find((tab) => !!tab) || 'tools';
 }

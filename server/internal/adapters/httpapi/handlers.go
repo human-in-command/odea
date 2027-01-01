@@ -25,6 +25,7 @@ import (
 	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/app/shared"
+	structuresapp "odea/server/internal/app/structures"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -70,6 +71,7 @@ type Dependencies struct {
 	Incidents        *incidentsapp.Service
 	Memory           *memoryapp.Service
 	MemorySearch     *memoryapp.Search
+	Structures       *structuresapp.Service
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
 	UpdateStatus     func(ctx context.Context) (domain.UpdateStatus, error)

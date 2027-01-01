@@ -90,15 +90,15 @@ func TestSessionActionScopeRejectsNonOwnerPlatformAdmin(t *testing.T) {
 	_, _, errAdmCancel := svc.TerminateLaunchAction(ctx, adminOutsider, 701, "nope")
 	assertSameActionRefusal(t, "TerminateLaunchAction", errAdmCancel, errOutCancel)
 
-	_, errOutEffort := svc.SetSessionEffort(ctx, outsider, 200, "low")
-	_, errAdmEffort := svc.SetSessionEffort(ctx, adminOutsider, 200, "low")
+	_, errOutEffort := svc.SetSessionEffort(ctx, outsider, 200, "low", 0)
+	_, errAdmEffort := svc.SetSessionEffort(ctx, adminOutsider, 200, "low", 0)
 	assertSameActionRefusal(t, "SetSessionEffort", errAdmEffort, errOutEffort)
 
 	_, errOutEndCheck := svc.RepositoryEndCheck(ctx, outsider, 200, RepositoryEndCheckInput{})
 	_, errAdmEndCheck := svc.RepositoryEndCheck(ctx, adminOutsider, 200, RepositoryEndCheckInput{})
 	assertSameActionRefusal(t, "RepositoryEndCheck", errAdmEndCheck, errOutEndCheck)
 
-	if _, err := svc.SetSessionEffort(ctx, owner, 200, "low"); err != nil {
+	if _, err := svc.SetSessionEffort(ctx, owner, 200, "low", 0); err != nil {
 		t.Fatalf("owner SetSessionEffort failed: %v", err)
 	}
 	if _, err := svc.TerminateSession(ctx, owner, 200, "done"); err != nil {
