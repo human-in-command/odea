@@ -37,7 +37,7 @@ CREATE INDEX IF NOT EXISTS ix_structure_versions_author
 CREATE TABLE IF NOT EXISTS structure_version_documents (
     version_id   BIGINT NOT NULL REFERENCES structure_versions(id),
     document_key TEXT NOT NULL CHECK (length(document_key) BETWEEN 1 AND 40),
-    document_id  BIGINT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    document_id  BIGINT NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
     PRIMARY KEY (version_id, document_key)
 );
 

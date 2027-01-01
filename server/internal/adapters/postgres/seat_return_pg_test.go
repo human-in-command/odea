@@ -28,7 +28,7 @@ func (bench *structureBench) resume(closed int64, code string, startedAt time.Ti
 
 func (bench *structureBench) launchedBy(launcher int64) int64 {
 	bench.t.Helper()
-	return bench.id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, requester_session_id, depth) VALUES ('session_spawn', $1, 'agent', 'web-claude@laptop', $1, 1) RETURNING id`, launcher)
+	return bench.id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, requester_session_id, depth) VALUES ($1, $2, 'agent', 'web-claude@laptop', $2, 1) RETURNING id`, domain.ActionTypeSessionSpawn, launcher)
 }
 
 func TestSleeperOfARevokedMachineReturnsWhenThereIsRoomPG(t *testing.T) {
