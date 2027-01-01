@@ -2,12 +2,14 @@ package connector
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/shared/apiv3"
 )
@@ -137,12 +139,42 @@ func TestStarterNeedsGitAndLeavesNothingWhenGitFails(t *testing.T) {
 	if _, err := os.Stat(s.statePath); err == nil {
 		t.Fatal("a failed creation was recorded")
 	}
+}
+
+func TestStarterWithoutGitIsAPlainFolderThatGitCompletesLater(t *testing.T) {
+	s, home := fakeStore(t)
 	s.hasGit = func() bool { return false }
-	if s.supported() {
-		t.Fatal("supported without git")
+	s.needsGit = func(tool string) bool { return tool == "needs-git" }
+	if !s.supported() {
+		t.Fatal("not supported without git: the starter folder must still be offered")
 	}
-	if _, err := s.ensure(); err == nil {
-		t.Fatal("ensure without git")
+	path, err := s.ensure()
+	if err != nil {
+		t.Fatalf("ensure without git: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(path, ".git")); err == nil {
+		t.Fatal("a plain starter folder got a repository without git")
+	}
+	if !s.is(path) || filepath.Dir(path) != filepath.Join(home, "Odea") {
+		t.Fatalf("plain starter folder %s not recorded", path)
+	}
+	conn := &Connector{StarterState: s.statePath}
+	conn.starterOnce.Do(func() {})
+	conn.starter = s
+	mode := contract.Yes{Modes: []string{StarterMode}}
+	if _, refusal, err := conn.starterLaunch("plain-tool", mode, apiv3.SpawnParameters{Starter: true}); refusal != nil || err != nil {
+		t.Fatalf("plain tool refused without git: %+v, %v", refusal, err)
+	}
+	_, refusal, _ := conn.starterLaunch("needs-git", mode, apiv3.SpawnParameters{Starter: true})
+	if refusal == nil || refusal.Status != "rejected" || !strings.Contains(fmt.Sprint(refusal.Detail), "install Git") {
+		t.Fatalf("git tool without git = %+v, want a rejection saying to install Git", refusal)
+	}
+	s.hasGit = func() bool { return true }
+	if _, refusal, err := conn.starterLaunch("needs-git", mode, apiv3.SpawnParameters{Starter: true}); refusal != nil || err != nil {
+		t.Fatalf("git tool after git is installed = %+v, %v; want accepted without a restart", refusal, err)
+	}
+	if _, err := os.Lstat(filepath.Join(path, ".git")); err != nil {
+		t.Fatal("the plain starter folder was not made a repository once git was installed")
 	}
 }
 
@@ -184,9 +216,9 @@ func TestStarterDeclaredAsLaunchMode(t *testing.T) {
 
 func TestDiscoveryNeverOffersTheStarterFolder(t *testing.T) {
 	s, home := fakeStore(t)
-	c := &Connector{StarterState: s.statePath}
-	c.starterOnce.Do(func() {})
-	c.starter = s
+	conn := &Connector{StarterState: s.statePath}
+	conn.starterOnce.Do(func() {})
+	conn.starter = s
 	path, err := s.ensure()
 	if err != nil {
 		t.Fatal(err)
@@ -196,11 +228,11 @@ func TestDiscoveryNeverOffersTheStarterFolder(t *testing.T) {
 		{Name: "first-thread", Path: path, Source: "session"},
 		{Name: "app", Path: project, Source: "session"},
 	}
-	got := c.withoutStarter(lines)
+	got := conn.withoutStarter(lines)
 	if len(got) != 1 || got[0].Path != project {
 		t.Fatalf("lines = %v; want only the project", got)
 	}
-	if len(c.withoutStarter(lines[:1])) != 0 {
+	if len(conn.withoutStarter(lines[:1])) != 0 {
 		t.Fatal("the starter folder alone must leave an empty list")
 	}
 	plain := &Connector{}

@@ -27,11 +27,21 @@ type starterStore struct {
 	statePath string // the record: {"path": "<real path>"}
 	gitInit   func(dir string) error
 	hasGit    func() bool
+	needsGit  func(tool string) bool
 }
+
+var starterGitTools = map[string]bool{}
 
 func newStarterStore(home, statePath string) *starterStore {
 	return &starterStore{home: home, goos: runtime.GOOS, statePath: statePath, gitInit: gitInit,
-		hasGit: func() bool { _, err := exec.LookPath("git"); return err == nil }}
+		hasGit: func() bool {
+			p := findGit()
+			if p == "" {
+				return false
+			}
+			return exec.Command(p, "--version").Run() == nil
+		},
+		needsGit: func(tool string) bool { return starterGitTools[tool] }}
 }
 
 func gitInit(dir string) error {
@@ -46,7 +56,7 @@ func gitInit(dir string) error {
 func (s *starterStore) target() string { return filepath.Join(s.home, "Odea", "first-thread") }
 
 func (s *starterStore) supported() bool {
-	return s != nil && filepath.IsAbs(s.home) && s.statePath != "" && s.hasGit()
+	return s != nil && filepath.IsAbs(s.home) && s.statePath != ""
 }
 
 type starterRecord struct {
@@ -88,10 +98,13 @@ func (s *starterStore) is(folder string) bool {
 // Never adopts a folder it did not create: an unrecorded target (folder, file or link) is refused.
 func (s *starterStore) ensure() (string, error) {
 	if !s.supported() {
-		return "", contract.NewRefusal("the starter folder cannot be prepared on this machine (git or the home folder is missing)")
+		return "", contract.NewRefusal("the starter folder cannot be prepared on this machine (the home folder is missing)")
 	}
 	target := s.target()
 	if s.is(target) {
+		s.mu.Lock()
+		_ = s.makeRepository(target)
+		s.mu.Unlock()
 		return s.record(), nil
 	}
 	s.mu.Lock()
@@ -115,7 +128,7 @@ func (s *starterStore) ensure() (string, error) {
 	if err := os.Mkdir(target, 0o700); err != nil {
 		return "", contract.NewFailure("cannot create %s: %v", target, err)
 	}
-	if err := s.gitInit(target); err != nil {
+	if err := s.makeRepository(target); err != nil {
 		_ = os.Remove(target)
 		return "", contract.NewFailure("cannot prepare the starter folder: %v", err)
 	}
@@ -124,6 +137,32 @@ func (s *starterStore) ensure() (string, error) {
 		return "", contract.NewFailure("cannot record the starter folder: %v", err)
 	}
 	return real, nil
+}
+
+func findGit() string {
+	if p, err := exec.LookPath("git"); err == nil {
+		return p
+	}
+	candidates := []string{}
+	if runtime.GOOS == "windows" {
+		candidates = append(candidates, `C:\Program Files\Git\cmd\git.exe`, `C:\Program Files (x86)\Git\cmd\git.exe`)
+	}
+	for _, c := range candidates {
+		if _, err := os.Stat(c); err == nil {
+			return c
+		}
+	}
+	return ""
+}
+
+func (s *starterStore) makeRepository(target string) error {
+	if !s.hasGit() {
+		return nil
+	}
+	if _, err := os.Lstat(filepath.Join(target, ".git")); err == nil {
+		return nil
+	}
+	return s.gitInit(target)
 }
 
 func (s *starterStore) write(real string) error {
@@ -236,6 +275,9 @@ func (c *Connector) starterLaunch(name string, e contract.State, p apiv3.SpawnPa
 	}
 	if y, ok := e.(contract.Yes); !ok || !y.HasMode(StarterMode) {
 		return "", result("rejected", "starter folder not available for "+name+" on this machine"), nil
+	}
+	if s := c.starterStore(); s != nil && s.needsGit(name) && !s.hasGit() {
+		return "", result("rejected", name+" needs Git to start in the starter folder: install Git on this machine, then start again"), nil
 	}
 	real, err := c.EnsureStarter()
 	if err == nil {
