@@ -35,6 +35,13 @@ func TestStructureClosedLists(t *testing.T) {
 	checkPlanList(t, "sheet blocks", AllSheetBlockKinds())
 	checkPlanList(t, "crew modes", AllCrewModes())
 	checkPlanList(t, "hold ends", AllSeatHoldEnds())
+	checkPlanList(t, "gestures", AllStructureGestureKinds())
+	checkPlanList(t, "verdicts", AllStructureVerdicts())
+	checkPlanList(t, "reasons", AllStructureAnswerReasons())
+	checkPlanList(t, "effects", AllStructureEffects())
+	checkPlanList(t, "objects", AllStructureObjects())
+	checkPlanList(t, "changes", AllStructureChangeKinds())
+	checkPlanList(t, "ready sessions", AllStructureReadySessions())
 	if len(AllSeatConstraints()) != 10 || len(AllPlanThreadConstraints()) != 6 {
 		t.Errorf("a seat has 10 constraints and a thread 6, got %d and %d",
 			len(AllSeatConstraints()), len(AllPlanThreadConstraints()))
