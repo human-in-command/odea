@@ -91,10 +91,6 @@ export function pendingItemLabel(x: PendingDecisionItem & {detail?: string | nul
 
 export const noCell = (c: {unread?: string[]}) => (unreadAt('tools', c.unread) ? unreadLine('tools') : h('span', { class: 'ml-cell-none', text: '—' }));
 
-export const unreadTab = (tab: string, c: {unread?: string[]}) => ((tab === 'tools' || tab === 'projects') && unreadAt(tab, c.unread) ? unreadLine(tab, 'ml-empty') : null);
-
-export const tabLabel = (place: 'tools'|'projects', count: number, c: {unread?: string[]}) => `${tp(UNREAD_LABELS[place])}${unreadAt(place, c.unread) ? '' : ` (${count})`}`;
-
 export function machineState(c: BoardColumn): HTMLElement {
   if (c.health === 'unread') return unreadLine('state', 'ml-state');
   if (c.health === 'cut') return h('span', { class: 'ml-state cut', title: tp('machines.access_cut_tip'), text: tp('machines.access_cut') });
@@ -148,7 +144,8 @@ export type CellsContext = {
   examined: Set<string>,
   redraw: () => void,
   focusOn: (key: string) => void,
-  openMachineTab: (machineId: string | number, tab?: string, then?: string | null) => void,
+  openMachine: (machineId: string | number, then?: string | null) => void,
+  save: (button: HTMLButtonElement, msg: HTMLElement, call: () => Promise<unknown>) => unknown,
   reload: () => Promise<void>,
   connectView: View
 };
