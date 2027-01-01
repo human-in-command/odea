@@ -21,23 +21,62 @@ func WriteStructureText(structure Structure) ([]byte, error) {
 
 func ReadStructureText(text []byte) (Structure, *Refusal) {
 	var structure Structure
-	decoder := json.NewDecoder(bytes.NewReader(text))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&structure); err != nil {
-		return Structure{}, structureTextRefusal(err.Error())
+	if refusal := readStructureJSON(text, &structure); refusal != nil {
+		return Structure{}, refusal
 	}
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return Structure{}, structureTextRefusal("something follows the structure")
-	}
-	for index := range structure.Plan.Seats {
-		if structure.Plan.Seats[index].AnswerWithin == 0 {
-			structure.Plan.Seats[index].AnswerWithin = SeatAnswerWithinDefault
-		}
-	}
+	structure.Plan.fillDefaults()
 	return structure, nil
 }
 
+func ReadStructurePlan(text []byte) (StructurePlan, *Refusal) {
+	var plan StructurePlan
+	if refusal := readStructureJSON(text, &plan); refusal != nil {
+		return StructurePlan{}, refusal
+	}
+	plan.fillDefaults()
+	return plan, nil
+}
+
+func (plan *StructurePlan) fillDefaults() {
+	if plan.Seats == nil {
+		plan.Seats = []Seat{}
+	}
+	for index := range plan.Seats {
+		if plan.Seats[index].AnswerWithin == 0 {
+			plan.Seats[index].AnswerWithin = SeatAnswerWithinDefault
+		}
+	}
+	for _, list := range [][]PlanThread{plan.Threads, plan.Templates} {
+		for index := range list {
+			list[index].fillLists()
+		}
+	}
+}
+
+func (thread *PlanThread) fillLists() {
+	if thread.Participants == nil {
+		thread.Participants = []PlanParticipant{}
+	}
+	for index := range thread.Wakeups {
+		if thread.Wakeups[index].Seats == nil {
+			thread.Wakeups[index].Seats = []SeatKey{}
+		}
+	}
+}
+
+func readStructureJSON[T Structure | StructurePlan](text []byte, target *T) *Refusal {
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return structureTextRefusal(err.Error())
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return structureTextRefusal("something follows the structure")
+	}
+	return nil
+}
+
 func structureTextRefusal(problem string) *Refusal {
-	return planRefusal("structure", "", "text", "The text of the structure cannot be read: "+problem+".",
+	return planRefusal(PlanProblemTextUnreadable, "structure", "", "text", "The text of the structure cannot be read: "+problem+".",
 		"Give one structure as JSON, with the fields of its text form only.")
 }

@@ -39,6 +39,7 @@ These rules are guarded by `tests/front/architecture.test.mjs`, which needs no d
 - Polling and SSE refresh reuse DOM nodes: scroll, focus, open menus and active filters survive a refresh. **Never rebuild a subtree the user is interacting with.**
 - A language change emits `odea:lang`; formatters re-render the affected nodes without a reload.
 - Pagination cursors and screen filters are kept across refresh, under screen-scoped storage keys.
+- **A filter sits right above what it filters**, shows what is set and hides a control that could not narrow anything ([filter bar](../web/js/core/filter-bar.ts)). The Documents screen keeps its view but not its filters between visits: a forgotten filter would hide what is waiting.
 
 ## HTML and XSS Hygiene
 

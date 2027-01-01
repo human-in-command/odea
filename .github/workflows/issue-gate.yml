@@ -1,0 +1,23 @@
+name: Issue gate
+
+# Refuses a pull request of the team while the issue it closes has no
+# summary, picture or example. Contributors always pass, and a failure of
+# the check itself blocks nothing. The name of this file is the one the
+# issue template check looks for when it runs a refused gate again.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  merge_group:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  gate:
+    name: Issue gate
+    uses: human-in-command/.github/.github/workflows/issue-gate.yml@e95b37dfd0cb2edfd2f58325085e05182450c80e
+    with:
+      pull-request-number: ${{ github.event.pull_request.number || 0 }}

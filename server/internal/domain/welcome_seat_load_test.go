@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,9 +33,9 @@ func TestWelcomeSheetTellsWhoMayAskForAThread(t *testing.T) {
 		want       string
 		warned     bool
 	}{
-		"the owner only":   {PlanCount{AtMost: 4}, nil, `(2 at most) · may not question Alice`, false},
-		"the other agents": {PlanCount{AtMost: 4}, []SeatThreadRequester{SeatThreadForOwnerAgents}, `(2 at most), at the request of the other agents of Alice ·`, false},
-		"the outside":      {PlanCount{Unlimited: true}, []SeatThreadRequester{SeatThreadForOutside}, `(2 at most), at the request of the outside ·`, true},
+		"the owner only":   {PlanCount{AtMost: 4}, nil, `, 2 at most) · may not question Alice`, false},
+		"the other agents": {PlanCount{AtMost: 4}, []SeatThreadRequester{SeatThreadForOwnerAgents}, `, 2 at most), at the request of the other agents of Alice ·`, false},
+		"the outside":      {PlanCount{Unlimited: true}, []SeatThreadRequester{SeatThreadForOutside}, `, 2 at most), at the request of the outside ·`, true},
 		"no thread at all": {PlanCount{}, AllSeatThreadRequesters(), `opens no thread · may not question Alice`, false},
 	} {
 		data := seatedWelcomeData(now, "desk", nil)
@@ -44,5 +45,14 @@ func TestWelcomeSheetTellsWhoMayAskForAThread(t *testing.T) {
 		if !strings.Contains(sheet, check.want) || strings.Contains(sheet, warning) != check.warned {
 			t.Errorf("%s: want %q, warned %t:\n%s", name, check.want, check.warned, sheet)
 		}
+	}
+}
+
+func TestWelcomeSheetGivesTheKeyOfEachTemplate(t *testing.T) {
+	limit := 3
+	held := &WelcomeSeat{Crew: "Shop", Plan: StructurePlan{Templates: []PlanThread{{Key: "incident", Name: "Ongoing incident"}, {Key: "case", Name: "Case of {name}"}}}}
+	got := welcomeSeatTemplates([]SeatThreadTemplate{{Template: "incident", AtMost: &limit}, {Template: "case"}}, held)
+	if want := []string{`"Ongoing incident" (--template incident, 3 at most)`, `"Case of Shop" (--template case)`}; !slices.Equal(got, want) {
+		t.Errorf("templates = %q, want %q", got, want)
 	}
 }

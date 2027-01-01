@@ -265,13 +265,13 @@ func (r *WorkerRepo) ListWakeupsOnClosedThreads(ctx context.Context) ([]workerpo
 	rows, err := querier.Query(ctx, `
 		SELECT w.id, w.thread_id, w.number, w.body, w.content_key_id, w.first_fire_at,
 		       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at,
-		       w.fire_count, w.set_by_agent, w.set_by_session,
-		       a.name, m.name, COALESCE(a.agent_type, ''),
+		       w.fire_count, COALESCE(w.set_by_agent, 0), w.set_by_session,
+		       COALESCE(a.name, ''), COALESCE(m.name, ''), COALESCE(a.agent_type, ''),
 		       t.state, t.scope, t.owner_user_id, t.team_id
 		FROM wakeups w
 		JOIN threads t ON t.id = w.thread_id
-		JOIN agents a ON a.id = w.set_by_agent
-		JOIN machines m ON m.id = a.machine_id
+		LEFT JOIN agents a ON a.id = w.set_by_agent
+		LEFT JOIN machines m ON m.id = a.machine_id
 		WHERE w.state = 'active' AND t.state <> 'open'
 		ORDER BY w.id ASC
 	`)
@@ -290,17 +290,17 @@ func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit i
 	rows, err := querier.Query(ctx, `
 		SELECT w.id, w.thread_id, w.number, w.body, w.content_key_id, w.first_fire_at,
 		       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at,
-		       w.fire_count, w.set_by_agent, w.set_by_session,
-		       a.name, m.name, COALESCE(a.agent_type, ''),
+		       w.fire_count, COALESCE(w.set_by_agent, 0), w.set_by_session,
+		       COALESCE(a.name, ''), COALESCE(m.name, ''), COALESCE(a.agent_type, ''),
 		       t.state, t.scope, t.owner_user_id, t.team_id
 		FROM wakeups w
 		JOIN threads t ON t.id = w.thread_id
-		JOIN agents a ON a.id = w.set_by_agent
-		JOIN machines m ON m.id = a.machine_id
-		JOIN users u ON u.id = m.owner_user_id
+		LEFT JOIN agents a ON a.id = w.set_by_agent
+		LEFT JOIN machines m ON m.id = a.machine_id
+		LEFT JOIN users u ON u.id = `+wakeupOwnerUserIDSQL+`
 		WHERE w.state = 'active'
 		  AND w.next_fire_at <= $1
-		  AND NOT u.wakeups_paused
+		  AND NOT COALESCE(u.wakeups_paused, FALSE)
 		ORDER BY w.next_fire_at ASC, w.id ASC
 		LIMIT $2
 		FOR UPDATE OF w SKIP LOCKED

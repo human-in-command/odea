@@ -58,8 +58,9 @@ func (*launcherTool) DetectInstallation() (*contract.Installation, error) { retu
 func (*launcherTool) LocalSession(contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	return nil, &contract.No{Reason: "aucune"}
 }
-func (*launcherTool) Version(*contract.LocalSession) string         { return "" }
-func (*launcherTool) LaunchCondition(*contract.Installation) string { return "" }
+func (*launcherTool) PermissionEffect(string) apiv3.PermissionEffect { return apiv3.PermissionFollowed }
+func (*launcherTool) Version(*contract.LocalSession) string          { return "" }
+func (*launcherTool) LaunchCondition(*contract.Installation) string  { return "" }
 func (o *launcherTool) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	o.received = &l
 	return &contract.LaunchedSession{Job: "j1", SessionKey: "j1"}, nil

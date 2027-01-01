@@ -15,12 +15,18 @@ type lateSeats struct {
 	launchports.SeatRepository
 	arrival domain.SeatArrival
 	asked   int
+	entered int
 	lines   map[int64]string
 }
 
 func (f *lateSeats) SeatLaunchedSession(context.Context, int64, int64, time.Time) (domain.SeatArrival, error) {
 	f.asked++
 	return f.arrival, nil
+}
+
+func (f *lateSeats) EnterSeatThreads(context.Context, int64, time.Time) error {
+	f.entered++
+	return nil
 }
 
 func (f *lateSeats) SignalCurrentRelay(_ context.Context, sessionID int64, line string, _ time.Time) error {
@@ -68,7 +74,7 @@ func TestLateSessionIsToldWhereItStands(t *testing.T) {
 			if err := service.AttachDeclaredSession(context.Background(), tc.machine, session, &action); err != nil {
 				t.Fatalf("attach: %v", err)
 			}
-			if seats.asked != tc.asked || len(seats.lines) != tc.told {
+			if seats.asked != tc.asked || seats.entered != tc.asked || len(seats.lines) != tc.told {
 				t.Fatalf("asked %d times, told %v", seats.asked, seats.lines)
 			}
 			if tc.told == 0 {

@@ -87,7 +87,7 @@ func (s *Service) activateGatewayInTx(ctx context.Context, exactHash, legacyHash
 		}
 		return domain.GatewayRecord{}, err
 	}
-	if thread.State != "open" {
+	if thread.State != "open" || domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}) != nil {
 		return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
 	}
 	activated, err := s.stores.GatewayRuntime.ActivateGateway(ctx, rec.ID, tokenHash, now)
@@ -246,7 +246,7 @@ func (s *Service) AskGatewayQuestion(ctx context.Context, actor domain.Actor, in
 		return err
 	})
 	if err != nil {
-		return 0, domain.GatewayRecord{}, err
+		return 0, domain.GatewayRecord{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return msgID, gw, nil
 }
@@ -335,6 +335,9 @@ func (s *Service) appendGatewayQuestion(ctx context.Context, gw domain.GatewayRe
 			"This thread has no human participant to receive the question.",
 			"Ask the operator to join the thread first.",
 		)
+	}
+	if err := s.observeGuestQuestion(ctx, thread.ID, gw.AgentID, humanIDs); err != nil {
+		return 0, err
 	}
 	id, err := s.stores.GatewayMessages.AppendThreadRequest(ctx, thread, gw.AgentID, body, summary, optionsJSON, recommended, humanIDs, now)
 	if err != nil {

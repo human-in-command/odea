@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -134,12 +135,12 @@ func returnToSeat(ctx context.Context, querier Querier, crypto contentCrypto, fo
 	if err := lockOwnedCrew(ctx, querier, former.ownerUserID, former.hold.CrewID); err != nil {
 		return "", false, err
 	}
-	if former.hold.Seat == "" {
-		return returnUnplanned(ctx, querier, former, allowed)
-	}
-	seat, planned, taken, err := readCrewSeat(ctx, querier, crypto, former.ownerUserID, former.hold.CrewID, former.hold.Seat)
+	seat, planned, taken, err := readCrewSeat(ctx, querier, crypto, former.ownerUserID, former.hold.CrewID, cmp.Or(former.hold.Seat, former.hold.CountsFor))
 	if err != nil {
 		return "", false, err
+	}
+	if former.hold.Seat == "" {
+		return returnUnplanned(ctx, querier, former, allowed && planned)
 	}
 	if !planned {
 		return string(former.hold.Seat), false, nil
@@ -155,33 +156,56 @@ func returnToSeat(ctx context.Context, querier Querier, crypto contentCrypto, fo
 }
 
 func readCrewSeat(ctx context.Context, querier Querier, crypto contentCrypto, ownerUserID, crewID int64, key domain.SeatKey) (domain.Seat, bool, int, error) {
-	var stored string
-	var keyID *string
+	plan, found, err := readCrewPlan(ctx, querier, crypto, ownerUserID, crewID)
+	if err != nil || !found {
+		return domain.Seat{}, false, 0, err
+	}
 	var taken int
 	if err := querier.QueryRow(ctx, `
-		SELECT v.plan, v.content_key_id,
-		       (SELECT count(*) FROM seat_holds h WHERE h.crew_id = c.id AND h.seat_key = $2 AND h.ended_at IS NULL)
-		FROM crews c
-		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
-		WHERE c.id = $1
-	`, crewID, string(key)).Scan(&stored, &keyID, &taken); err != nil {
-		return domain.Seat{}, false, 0, fmt.Errorf("read the plan of crew %d: %w", crewID, err)
-	}
-	opened, err := crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), keyID, stored)
-	if err != nil {
-		return domain.Seat{}, false, 0, fmt.Errorf("open the plan of crew %d: %w", crewID, err)
-	}
-	var plan domain.StructurePlan
-	if err := json.Unmarshal([]byte(opened), &plan); err != nil {
-		return domain.Seat{}, false, 0, fmt.Errorf("decode the plan of crew %d: %w", crewID, err)
+		SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND seat_key = $2 AND ended_at IS NULL
+	`, crewID, string(key)).Scan(&taken); err != nil {
+		return domain.Seat{}, false, 0, fmt.Errorf("count who holds seat %s of crew %d: %w", key, crewID, err)
 	}
 	seat, planned := plan.SeatOf(key)
 	return seat, planned, taken, nil
 }
 
+func readCrewPlan(ctx context.Context, querier Querier, crypto contentCrypto, ownerUserID, crewID int64) (domain.StructurePlan, bool, error) {
+	var stored string
+	var keyID *string
+	var plan domain.StructurePlan
+	if err := querier.QueryRow(ctx, `
+		SELECT v.plan, v.content_key_id
+		FROM crews c
+		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
+		WHERE c.id = $1 AND c.removed_at IS NULL
+	`, crewID).Scan(&stored, &keyID); errors.Is(err, pgx.ErrNoRows) {
+		return plan, false, nil
+	} else if err != nil {
+		return plan, false, fmt.Errorf("read the plan of crew %d: %w", crewID, err)
+	}
+	opened, err := crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), keyID, stored)
+	if err != nil {
+		return plan, false, fmt.Errorf("open the plan of crew %d: %w", crewID, err)
+	}
+	if err := json.Unmarshal([]byte(opened), &plan); err != nil {
+		return plan, false, fmt.Errorf("decode the plan of crew %d: %w", crewID, err)
+	}
+	return plan, true, nil
+}
+
 func (r *OrchestrationRepo) RepeatSeatReservation(ctx context.Context, failedActionID, nextActionID int64, now time.Time) error {
+	querier := QuerierFromContext(ctx, r.pool)
+	former, found, err := lastSeatHold(ctx, querier, "h.action_id", failedActionID)
+	if err != nil || !found {
+		return err
+	}
+	_, planned, _, err := readCrewSeat(ctx, querier, r.crypto, former.ownerUserID, former.hold.CrewID, cmp.Or(former.hold.Seat, former.hold.CountsFor))
+	if err != nil || !planned {
+		return err
+	}
 	ends := append(seatHoldEndsGivingBack(), string(domain.SeatHoldLaunchFailed))
-	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+	if _, err := querier.Exec(ctx, `
 		INSERT INTO seat_holds (crew_id, seat_key, counts_for_key, action_id, started_at)
 		SELECT former.crew_id, former.seat_key, former.counts_for_key, $2::bigint, $3::timestamptz
 		FROM (SELECT crew_id, seat_key, counts_for_key, ended_at, end_reason FROM seat_holds WHERE action_id = $1 ORDER BY id DESC LIMIT 1) former

@@ -23,6 +23,9 @@ func completeCallbacks() Deps {
 		LookupActionActor: func(context.Context, domain.Actor) (int64, *int64, string, error) { return 0, nil, "", nil },
 		EnsureHumanAgent:  func(context.Context, domain.Actor) (int64, string, error) { return 0, "", nil },
 		RequireUIOperator: func(*http.Request) (domain.Actor, error) { return domain.Actor{}, nil },
+		ListWaitingAgreements: func(context.Context, domain.Actor) ([]domain.WaitingAgreement, error) {
+			return nil, nil
+		},
 	}
 }
 

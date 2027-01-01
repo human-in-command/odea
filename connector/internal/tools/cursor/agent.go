@@ -17,6 +17,7 @@ import (
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
 
@@ -253,6 +254,10 @@ func (a *Agent) persist() { a.Persist() }
 func (a *Agent) confEnv() map[string]string { return turnspine.ConfEnv(&a.Core) }
 func (a *Agent) confArgs() []string         { return turnspine.ConfArgs(&a.Core) }
 
+func (*Agent) PermissionEffect(permission string) apiv3.PermissionEffect {
+	return contract.UnpromptedOnly(permission)
+}
+
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -303,7 +308,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	sup = append(sup, [2]string{"ODEA_CURSOR_JOB", job}, [2]string{turnKeyVar, job})
 	sup = append(sup, mcpEnv...)
 	a.tightenCursor()
-	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, a.turnEnv(l.Env, l.Role, sup), ""); err != nil {
+	if _, err := turnspine.LaunchTextTurn(&a.Core, c, argv, root, a.turnEnv(l.Env, l.Role, sup), cleanPrompt(prompt)); err != nil {
 		return nil, err
 	}
 	a.journal("launch %s: turn started in %s (session %d%s)", job, root, c.SpineSID(), launchChoice(turn))

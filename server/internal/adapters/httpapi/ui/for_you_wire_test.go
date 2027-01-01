@@ -231,9 +231,11 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		"guide":                   (*domain.NewcomerGuide)(nil),
 		"unapproved_repositories": []map[string]any{},
 		"launch_consents":         []apiv3.LaunchConsentCard{},
+		"agreements":              []apiv3.Agreement{},
 		"secret_approvals":        []ForYouSecretApprovalJSON{},
 		"subscription_requests":   []ForYouSubscriptionRequestJSON{},
 		"session_ends":            []ForYouSessionEndJSON{},
+		"structure_requests":      []httpx.ForYouStructureRequestJSON{},
 	}
 	afterEmpty := ForYouPayloadJSON{
 		AbandonedHandoffs:      []forYouHandoffJSON{},
@@ -255,9 +257,11 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		ProjectAlerts:          []forYouProjectAlertJSON{},
 		Questions:              []ForYouQuestionJSON{},
 		Refs:                   nil,
+		Agreements:             []apiv3.Agreement{},
 		SecretApprovals:        []ForYouSecretApprovalJSON{},
 		SubscriptionRequests:   []ForYouSubscriptionRequestJSON{},
 		SessionEnds:            []ForYouSessionEndJSON{},
+		StructureRequests:      []httpx.ForYouStructureRequestJSON{},
 		ShortCode:              false,
 		Threads:                []forYouThreadJSON{},
 		UnapprovedRepositories: []httpx.ForYouUnapprovedRepoJSON{},
@@ -317,9 +321,11 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		"refs":                    refs,
 		"unapproved_repositories": unapprovedBefore,
 		"launch_consents":         []apiv3.LaunchConsentCard{},
+		"agreements":              []apiv3.Agreement{},
 		"secret_approvals":        []ForYouSecretApprovalJSON{},
 		"subscription_requests":   []ForYouSubscriptionRequestJSON{},
 		"session_ends":            []ForYouSessionEndJSON{},
+		"structure_requests":      []httpx.ForYouStructureRequestJSON{},
 	}
 	afterFull := afterEmpty
 	afterFull.Questions = qs

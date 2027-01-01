@@ -21,6 +21,12 @@ Source: `shared/apiv3/refusals.go`.
 | `locked` | `CodeLocked` |
 | `expired` | `CodeExpired` |
 | `stale_version` | `CodeStaleVersion` |
+| `structure_unchanged` | `CodeStructureUnchanged` |
+| `structure_refuses` | `CodeStructureRefuses` |
+| `structure_agreement_needed` | `CodeStructureAgreement` |
+| `structure_request_pending` | `CodeStructureRequestPending` |
+| `structure_archived` | `CodeStructureArchived` |
+| `structure_followed` | `CodeStructureFollowed` |
 | `rollback` | `CodeRollback` |
 
 ## Validation & input bounds
@@ -87,6 +93,7 @@ Source: `shared/apiv3/refusals.go`.
 | `human_only` | `CodeHumanOnly` |
 | `operator_outside_lan` | `CodeOperatorOutsideLAN` |
 | `setup_already_done` | `CodeSetupAlreadyDone` |
+| `setup_requires_https` | `CodeSetupRequiresHTTPS` |
 | `passkey_already_set` | `CodePasskeyAlreadySet` |
 | `passkey_unavailable` | `CodePasskeyUnavailable` |
 | `passkey_rejected` | `CodePasskeyRejected` |
@@ -182,6 +189,8 @@ Source: `shared/apiv3/refusals.go`.
 | `not_received` | `CodeNotReceived` |
 | `pending_requests` | `CodePendingRequests` |
 | `launch_chain_running` | `CodeLaunchChainRunning` |
+| `paused_session_holds_role` | `CodePausedSessionHoldsRole` |
+| `replaced_session_not_paused` | `CodeReplacedSessionNotPaused` |
 | `no_chain_candidate` | `CodeNoChainCandidate` |
 | `confirmation_required` | `CodeConfirmationRequired` |
 | `self_contained_confirmation_required` | `CodeSelfContainedConfirmReq` |

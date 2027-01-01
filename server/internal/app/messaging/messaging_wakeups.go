@@ -10,7 +10,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in CreateWakeupInput) (CreateWakeupResult, error) {
+func (s *Service) makeWakeup(ctx context.Context, actor domain.Actor, in CreateWakeupInput) (CreateWakeupResult, error) {
 	if !actor.IsAuthenticated() {
 		return CreateWakeupResult{}, domain.ErrUnauthorized
 	}
@@ -69,6 +69,9 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 			return err
 		}
 
+		if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor)); err != nil {
+			return err
+		}
 		nextFire := firstFire
 		wk, err := s.stores.Wakeups.CreateWakeup(txCtx, domain.Wakeup{
 			ThreadID:        th.ID,

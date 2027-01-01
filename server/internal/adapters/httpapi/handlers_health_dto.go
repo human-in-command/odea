@@ -17,6 +17,7 @@ import (
 	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	sessionhttp "odea/server/internal/adapters/httpapi/session"
+	structureshttp "odea/server/internal/adapters/httpapi/structures"
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
@@ -41,6 +42,7 @@ type Router struct {
 	messagingHandler  *messaginghttp.Handler
 	launchHandler     *launchhttp.Handler
 	uiHandler         *uihttp.Handler
+	structuresHandler *structureshttp.Handler
 	healthWriteMu     sync.Mutex
 	healthWriteAt     time.Time
 	healthWriteOK     bool
@@ -272,11 +274,13 @@ func (rt *Router) registerRoutes() {
 		LoadDeckReaders:            rt.loadDeckReaders,
 	})
 	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), rt.deps.Logger, rt.deps.EventBus)
+	rt.structuresHandler = structureshttp.Register(rt.mux, rt.deps.Structures, rt.deps.Logger)
 	rt.registerUIRoutes()
 	rt.registerObjectActionRoutes()
 	rt.messagingHandler.RegisterThreadEntryMandateRoutes(rt.mux)
 	incidentshttp.Register(rt.mux, rt.deps.Incidents, rt.deps.Clock, rt.deps.Logger)
 	memoryhttp.Register(rt.mux, rt.deps.Memory, rt.deps.MemorySearch, rt.reads(), rt.deps.Logger)
+	structureshttp.RegisterAgreements(rt.mux, rt.deps.Agreements, rt.deps.Logger)
 	rt.registerCommandUsageRoutes()
 	rt.registerStaticRoutes()
 }

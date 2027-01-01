@@ -468,6 +468,9 @@ func (s *Service) tryLaunchQueuedDepositedHandoff(
 		}
 		return false, true, nil
 	}
+	if dropped, err := s.cancelIfReplaced(ctx, sess.ID, now); err != nil || dropped {
+		return false, dropped, err
+	}
 	actor := domain.Actor{
 		Kind:        domain.ActorSession,
 		UserID:      sess.OwnerUserID,

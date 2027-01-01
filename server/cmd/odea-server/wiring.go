@@ -28,6 +28,7 @@ import (
 	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
 	appshared "odea/server/internal/app/shared"
+	structuresapp "odea/server/internal/app/structures"
 	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	uiapp "odea/server/internal/app/ui"
 	workerapp "odea/server/internal/app/worker"
@@ -197,6 +198,9 @@ type repositories struct {
 	conduct        *postgres.ConductRepo
 	decisions      *postgres.MemoryDecisionsRepo
 	memorySearch   *postgres.MemorySearchRepo
+	structures     *postgres.StructureRepo
+	crews          *postgres.CrewRepo
+	observations   *postgres.StructureObservationRepo
 	keyCredit      *appshared.KeyCredit
 }
 
@@ -219,6 +223,9 @@ func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncrypt
 		conduct:        postgres.NewConductRepo(pool),
 		decisions:      postgres.NewMemoryDecisionsRepo(pool, secretKeys),
 		memorySearch:   postgres.NewMemorySearchRepo(pool, secretKeys),
+		structures:     postgres.NewStructureRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
+		crews:          postgres.NewCrewRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
+		observations:   postgres.NewStructureObservationRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 	}
 }
 
@@ -235,6 +242,7 @@ type services struct {
 	runtime      *runtimeapp.Service
 	projects     *projectsapp.Service
 	ui           *uiapp.Service
+	agreements   *structuresapp.AgreementDesk
 }
 
 type ephemeralStore interface {
@@ -283,6 +291,15 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	toolAccountsSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(launchSvc)
+	gestures := appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger)
+	gestures.SetCrewThreads(repos.crews)
+	agreements := structuresapp.NewAgreementDesk(repos.txMgr, structuresapp.AgreementStores{
+		Agreements: repos.crews, Relays: repos.crews, Works: repos.observations, Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Callers: repos.crews,
+		Names: repos.messaging,
+	}, clk, logger)
+	agreements.SetGestures(messagingSvc, launchSvc, messagingSvc)
+	gestures.SetAgreementDesk(agreements)
+	observeGestures(gestures, messagingSvc, contentSvc, launchSvc, handoffSvc, sessionSvc)
 	return services{
 		auth:         authSvc,
 		enrollment:   enrollSvc,
@@ -296,6 +313,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		runtime:      runtimeSvc,
 		projects:     newProjectsService(repos.txMgr, repos.projects, clk),
 		ui:           uiSvc,
+		agreements:   agreements,
 	}
 }
 
@@ -348,6 +366,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		WarmHibernate:      repos.worker,
 		ThreadFreshness:    repos.worker,
 		AgentlessThreads:   repos.worker,
+		ThreadEndings:      repos.worker,
 		SessionExpiry:      repos.worker,
 		HandoffSweep:       repos.worker,
 		HandoffActionSweep: repos.worker,
@@ -473,6 +492,9 @@ func newHTTPDependencies(
 	build buildInfo,
 ) httpapi.Dependencies {
 	var autoAnswerNotBefore time.Time
+	structures := newStructuresService(clk, repos, svcs.messaging, st.eventBus)
+	structures.SetSessionStopper(svcs.launches)
+	worker.svc.SetCrewChangeRunner(structures)
 	if worker.svc != nil {
 		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
 	}
@@ -502,6 +524,8 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
+		Structures:        structures,
+		Agreements:        svcs.agreements,
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,
@@ -519,4 +543,14 @@ func newHTTPDependencies(
 
 		AutoAnswerNotBefore: autoAnswerNotBefore,
 	}
+}
+
+func newStructuresService(clk ports.Clock, repos repositories, threads *messagingapp.Service, bus ports.EventBus) *structuresapp.Service {
+	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
+		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures, ThreadAccess: threads,
+		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Loads: repos.crews, Changes: repos.crews, Callers: repos.crews,
+		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, CrewDocuments: repos.crews,
+		Agreements: repos.crews, Relays: repos.crews, Attention: repos.crews, Works: repos.observations, Readable: threads,
+		Waiting: repos.crews, Places: repos.crews, Work: repos.crews, ThreadChanges: repos.crews,
+	}, bus, clk)
 }

@@ -1,0 +1,93 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installFakeDom } from '../decks/fake-dom.mjs';
+import { EXAMPLE } from './structure-example.mjs';
+
+if (!globalThis.document) installFakeDom(() => ({ body: {} }));
+
+const { editSeat } = await import('../../../web/js/structures/structure-edit-pure.ts');
+const { editThread } = await import('../../../web/js/structures/structure-thread-edit-pure.ts');
+const { paintSeatForm } = await import('../../../web/js/structures/structure-seat-form.ts');
+const { paintThreadForm } = await import('../../../web/js/structures/structure-thread-form.ts');
+
+const plan = EXAMPLE.structure.plan;
+const seatOf = (next, key) => next.seats.find((seat) => seat.key === key);
+const threadOf = (next, key) => [...next.threads, ...(next.templates || [])].find((thread) => thread.key === key);
+const seated = (thread) => thread.participants.filter((one) => one.party === 'seat' && one.entry === 'present').length;
+const standing = plan.threads.find((thread) => seated(thread) > 1);
+const template = plan.templates[0];
+const named = (box, tag, field) => box.querySelectorAll(tag).find((node) => node.dataset.field === field);
+
+test('a seat moves under another or under the owner, and its temporary threads and requesters are set', () => {
+  assert.equal(seatOf(editSeat(plan, 'billing', { field: 'above', value: 'intake' }), 'billing').above, 'intake');
+  assert.equal('above' in seatOf(editSeat(plan, 'billing', { field: 'above', value: '' }), 'billing'), false);
+  let next = editSeat({ seats: [{ key: 'one', held_by: 1 }] }, 'one', { field: 'temporary', template: 'rush', value: true });
+  next = editSeat(next, 'one', { field: 'at_most', template: 'rush', value: 3 });
+  next = editSeat(next, 'one', { field: 'requester', requester: 'outside', value: true });
+  assert.deepEqual(seatOf(next, 'one').opens_threads, { total: 1, templates: [{ template: 'rush', at_most: 3 }], on_request_of: ['outside'] });
+  next = editSeat(next, 'one', { field: 'at_most', template: 'rush', value: undefined });
+  assert.deepEqual(seatOf(next, 'one').opens_threads.templates, [{ template: 'rush' }]);
+  next = editSeat(next, 'one', { field: 'temporary', template: 'rush', value: false });
+  assert.deepEqual(seatOf(next, 'one').opens_threads.templates, []);
+});
+
+test('a thread takes a participant, and pins a document once or removes it', () => {
+  const joined = editThread(plan, standing.key, { field: 'joins', party: { party: 'owner_agents' } });
+  assert.ok(threadOf(joined, standing.key).participants.some((one) => one.party === 'owner_agents' && one.entry === 'present'));
+  let next = editThread(plan, standing.key, { field: 'pin', document: 'document-9' });
+  next = editThread(next, standing.key, { field: 'pin', document: 'document-9' });
+  assert.equal(threadOf(next, standing.key).documents.filter((key) => key === 'document-9').length, 1);
+  next = editThread(next, standing.key, { field: 'unpin', document: 'document-9' });
+  assert.equal(threadOf(next, standing.key).documents.includes('document-9'), false);
+});
+
+test('a fixed time wakes several seats on the ticked days, all ticked at first', () => {
+  const panel = document.createElement('aside');
+  const sent = [];
+  paintThreadForm(panel, standing, false, plan, (change) => sent.push(change), () => {}, () => {}, {}, [], () => {});
+  const kind = named(panel, 'select', 'wakeup_kind');
+  kind.value = 'at';
+  kind.dispatchEvent({ type: 'change' });
+  named(panel, 'input', 'wakeup_time').value = '9:00';
+  named(panel, 'input', 'wakeup_text').value = 'Look';
+  for (const seat of panel.querySelectorAll('button').filter((button) => button.dataset.field?.startsWith('wakeup_seat:'))) {
+    if (seat.getAttribute('aria-pressed') === 'false') seat.click();
+  }
+  named(panel, 'button', 'wakeup_add').click();
+  assert.equal(sent[0].value.at, '09:00');
+  assert.equal(sent[0].value.days.length, 7);
+  assert.ok(sent[0].value.seats.length > 1);
+  const tick = (...days) => { for (const day of days) named(panel, 'button', `wakeup_day:${day}`).click(); };
+  tick('tue', 'wed', 'thu', 'sat', 'sun');
+  named(panel, 'button', 'wakeup_add').click();
+  assert.deepEqual(sent[1].value.days, ['mon', 'fri']);
+  tick('mon', 'fri');
+  named(panel, 'button', 'wakeup_add').click();
+  assert.equal(sent.length, 2);
+});
+
+test('the pin list offers the documents not yet pinned on the thread', () => {
+  const panel = document.createElement('aside');
+  const pinned = [];
+  const thread = { ...standing, documents: ['tone'] };
+  paintThreadForm(panel, thread, false, plan, () => {}, () => {}, () => {}, { tone: { id: 1, title: 'Tone' } },
+    [{ id: 1, title: 'Tone' }, { id: 2, title: 'Delays' }], (found) => pinned.push(found.id));
+  const select = named(panel, 'select', 'pin_add');
+  assert.deepEqual(select.querySelectorAll('option').map((option) => option.textContent).slice(1), ['Delays']);
+  select.value = '2';
+  select.dispatchEvent({ type: 'change' });
+  assert.deepEqual(pinned, [2]);
+});
+
+test('a seat panel offers where it sits and the temporary threads it opens', () => {
+  const panel = document.createElement('aside');
+  const sent = [];
+  const seat = plan.seats.find((one) => one.opens_threads?.templates?.some((entry) => entry.template === template.key));
+  paintSeatForm(panel, seat, (change) => sent.push(change), null, () => {}, plan);
+  const above = named(panel, 'select', 'above');
+  assert.equal(above.querySelectorAll('option').length, plan.seats.length);
+  above.value = '';
+  above.dispatchEvent({ type: 'change' });
+  named(panel, 'button', 'temporary:0').click();
+  assert.deepEqual(sent, [{ field: 'above', value: '' }, { field: 'temporary', template: seat.opens_threads.templates[0].template, value: false }]);
+});

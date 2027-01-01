@@ -14,6 +14,7 @@ import (
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
 
@@ -220,6 +221,10 @@ func (a *Agent) turnEnv(extra map[string]string, role string, sup ...[2]string) 
 	return turnspine.TurnEnv(&a.Core, extra, role, allSup...)
 }
 
+func (*Agent) PermissionEffect(permission string) apiv3.PermissionEffect {
+	return contract.UnpromptedOnly(permission)
+}
+
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -275,23 +280,16 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if note != "" {
 		a.journal("launch %s: %s (session %d)", job, note, c.SpineSID())
 	}
-	// The prompt goes to a private 0600 file: a command line is readable by
-	// every local user. Deleted with the turn's outputs.
-	promptFile := ""
-	if pf, err := a.writePromptFile(turnspine.TurnUnitName(Tool, job), prompt); err == nil {
-		promptFile = pf
+	promptFile, err := turnspine.LaunchPrompt(&a.Core, c, cleanPrompt(prompt))
+	if err != nil {
+		return nil, err
 	}
-	turn := Turn{Invite: prompt, PromptFile: promptFile, Folder: root, SessionID: c.SessionUUID, Args: args, Model: model}
+	promptFile.Piped = false
+	turn := Turn{Invite: prompt, PromptFile: promptFile.Path, Folder: root, SessionID: c.SessionUUID, Args: args, Model: model}
 	argv, err := GrokCommand(a.Goos, bin, turn)
 	if err != nil {
-		if promptFile != "" {
-			_ = os.Remove(promptFile)
-		}
-		a.Mu.Lock()
-		c.SetSpineTerminated(true)
-		c.SetSpineAwaitsFirst(false)
-		a.Mu.Unlock()
-		a.Persist()
+		promptFile.Remove()
+		turnspine.Abandon(&a.Core, c)
 		return nil, contract.NewRefusal("%v", err)
 	}
 	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_GROK_JOB", job})

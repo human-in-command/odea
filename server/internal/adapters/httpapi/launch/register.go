@@ -82,6 +82,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/sessions/launch", h.handleUILaunchNewThreadSession)
 	mux.HandleFunc("POST /api/v3/sessions/spawn", h.handleLaunchNewThreadSession)
 	mux.HandleFunc("POST /api/v3/ui/sessions/spawn", h.handleUILaunchNewThreadSession)
+	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/seats/{seat_key}/launch", h.handleUILaunchIntoSeat)
 	mux.HandleFunc("GET /api/v3/sessions/spawn/offers", h.handleLaunchOffers)
 
 	mux.HandleFunc("GET /api/v3/connector/actions", h.handleConnectorActions)

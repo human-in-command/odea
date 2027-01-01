@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -412,96 +411,6 @@ func (s *Service) CancelReconnectStream(ctx context.Context, actor domain.Actor,
 	updated.Code = ""
 	s.PublishReconnectWake(ctx, existing.MachineID, domain.LiveReconnectCancelled{ID: updated.ID, Step: updated.Step, Tool: updated.Tool})
 	return updated, nil
-}
-
-func (s *Service) StartReconnectStream(ctx context.Context, actor domain.Actor, machineID int64, streamID, tool string) (domain.ReconnectStream, error) {
-	if !actor.IsAuthenticated() || actor.Kind != domain.ActorOperator || actor.UserID <= 0 {
-		return domain.ReconnectStream{}, domain.Forbidden(
-			apiv3.CodeNotOperator,
-			"Human operator authentication is required to start a reconnection flow.",
-			"Authenticate as the owning human operator via the web interface.",
-		)
-	}
-	if machineID <= 0 {
-		return domain.ReconnectStream{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"A valid machine is required to start a reconnection flow.",
-			"Provide machine_id.",
-			apiv3.FieldProblem{Name: "machine_id", Problem: "must be a positive machine ID"},
-		)
-	}
-	tool = strings.ToLower(strings.TrimSpace(tool))
-	if tool == "" {
-		return domain.ReconnectStream{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Tool name is required.",
-			"Provide the tool name to reconnect.",
-			apiv3.FieldProblem{Name: "tool", Problem: "required"},
-		)
-	}
-	ownerUserID, retired, err := s.stores.Reconnect.GetMachineOwnership(ctx, machineID)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.ReconnectStream{}, domain.NotFound(
-				apiv3.CodeNoMachine,
-				fmt.Sprintf("Machine %d was not found.", machineID),
-				"Verify the machine identifier.",
-			)
-		}
-		return domain.ReconnectStream{}, err
-	}
-	if ownerUserID != actor.UserID {
-		return domain.ReconnectStream{}, domain.Forbidden(
-			apiv3.CodeAccessDenied,
-			"You cannot start a reconnection flow on a machine belonging to another owner.",
-			"Target a machine within your own workspace.",
-		)
-	}
-	if retired {
-		return domain.ReconnectStream{}, domain.Conflict(
-			apiv3.CodeMachineRetired,
-			fmt.Sprintf("Machine %d is retired and cannot start a reconnection flow.", machineID),
-			"Choose an active machine.",
-		)
-	}
-	if !domain.IsReconnectableTool(tool) {
-		return domain.ReconnectStream{}, domain.Conflict(
-			apiv3.RefusalCode("reconnect_unavailable"),
-			fmt.Sprintf("Tool %q does not support remote reconnection.", tool),
-			"Reconnect the tool directly on the host.",
-		)
-	}
-	if strings.TrimSpace(streamID) == "" {
-		suffix, err := shared.RandomHex(12)
-		if err != nil {
-			return domain.ReconnectStream{}, err
-		}
-		streamID = "rc_" + suffix
-	}
-	now := s.clock.Now().UTC()
-	var created domain.ReconnectStream
-	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		var txErr error
-		created, txErr = s.stores.Reconnect.UpsertReconnectStream(txCtx, domain.ReconnectStream{
-			ID:          streamID,
-			MachineID:   machineID,
-			OwnerUserID: actor.UserID,
-			Tool:        tool,
-			Step:        "request",
-			CreatedAt:   now,
-			UpdatedAt:   now,
-		})
-		return txErr
-	})
-	if err != nil {
-		return domain.ReconnectStream{}, err
-	}
-	if s.bus != nil {
-		// The payload holds strings only: it cannot fail to encode.
-		ev, _ := ports.NewEvent(domain.LiveReconnectRequested{ID: created.ID, Step: created.Step, Tool: created.Tool}, "", now)
-		_ = s.bus.Publish(ctx, reconnectChannel(machineID), ev)
-	}
-	return created, nil
 }
 
 func normalizeReconnectKnown(known string) string {

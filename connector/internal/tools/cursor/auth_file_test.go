@@ -20,7 +20,7 @@ func TestAuthPaths(t *testing.T) {
 		{"windows", `C:\Users\emma`, "", `D:\Profils\Emma`, `D:\Profils\Emma\Cursor\auth.json`},
 	}
 	for _, tt := range tests {
-		if got := authPathFor(tt.goos, tt.home, tt.xdg, tt.appdata); got != tt.expected {
+		if got := authPathFor(tt.goos, tt.home, tt.xdg, tt.appdata); got != filepath.FromSlash(tt.expected) {
 			t.Errorf("%s : %q, attendu %q", tt.goos, got, tt.expected)
 		}
 	}

@@ -25,3 +25,10 @@ func (version StructureVersion) State() StructureVersionState {
 func (version StructureVersion) CanBeValidated(lastValidated int) bool {
 	return version.State() == StructureVersionDraft && version.Number > lastValidated
 }
+
+func (version StructureVersion) Snapshot() StructureSnapshot {
+	return StructureSnapshot{
+		Structure: Structure{Name: version.Name, Purpose: version.Purpose, Plan: version.Plan},
+		Documents: version.Documents,
+	}
+}

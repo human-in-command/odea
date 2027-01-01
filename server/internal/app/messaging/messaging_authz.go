@@ -211,10 +211,16 @@ func (s *Service) findSessionThreadParticipant(ctx context.Context, actor domain
 		}
 	}
 	participantsOnly := th.Scope == domain.ThreadScopeTeam && th.TeamVisibility == "participants"
-	if part == nil && (!allowFreeJoin || th.Access != domain.ThreadAccessFree || participantsOnly) {
-		return nil, s.outsideThreadError(ctx, actor, th)
+	if part != nil || (allowFreeJoin && th.Access == domain.ThreadAccessFree && !participantsOnly) {
+		return part, nil
 	}
-	return part, nil
+	if allowFreeJoin {
+		letsIn, err := s.planLetsIn(ctx, actor, th.ID)
+		if err != nil || letsIn {
+			return nil, err
+		}
+	}
+	return nil, s.outsideThreadError(ctx, actor, th)
 }
 
 func (s *Service) authorizeOperatorThread(ctx context.Context, actor domain.Actor, th domain.Thread, requireWrite bool, notFoundErr func() error) error {

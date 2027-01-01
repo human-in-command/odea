@@ -58,6 +58,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea requests` | — | `--thread <thread>`, `--all` | the requests waiting for me | `demandes` |
 | `odea show-request` | `<message>` | — | a request: question, options, each one's state | `demande` |
 | `odea status` | `<message> <state>` | `--result <line>` | where I stand on a request I received (in_progress optional; --reply-to closes in one step) | `statut` |
+| `odea agreement` | `[<agreement>] [<answer>]` | `--reason <line>` | answer a seat below that needs your agreement; alone: the agreements that wait for my seat | — |
 | `odea withdraw-request` | `<message>` | `--reason <line>` | withdraw my request | `retirer-demande` |
 | `odea take` | `<message>` | — | volunteer for a team announcement (the take is exclusive) (deprecated, removed in 2.0) | `prendre` |
 | `odea release` | `<message>` | — | release an announcement I took: it is to take again (deprecated, removed in 2.0) | `rendre` |
@@ -66,7 +67,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 
 | Command | Arguments | Options | Summary | Former |
 |---|---|---|---|---|
-| `odea open` | `<subject>… [+ message]` | `--with <address>`, `--goal <sentence>`, `--access <free\|invitation>`, `--without-me`, `--file <path>`, `--doc <id>`, `--readonly` | open a thread (free, or --access invitation) | `ouvrir` |
+| `odea open` | `<subject>… [+ message]` | `--with <address>`, `--goal <sentence>`, `--access <free\|invitation>`, `--without-me`, `--file <path>`, `--doc <id>`, `--readonly`, `--template <key>` | open a thread (free, or --access invitation) | `ouvrir` |
 | `odea invite` | `<thread> <addresses>…` | `--no-history`, `--because <reason>` | bring someone into a thread, saying why | `inviter` |
 | `odea remove` | `<thread> <address>` | — | remove a participant | `retirer` |
 | `odea leave` | `<thread> <reason>…` | `--confirm` | leave a thread saying why, your session alone (not the other ones of your agent): you are no longer woken there, the reason shows in the thread, you can be invited again | `quitter` |
@@ -132,13 +133,15 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea pulse` | — | `--machine`, `--agent <name>`, `--project <name>`, `--all`, `--thread <id>` | who is listening | `pouls` |
 | `odea signal` | `<address> <thread> <line>…` | — | signal an agent (Ariane thread) | `signe` |
 | `odea breadcrumbs` | — | `--since <n>` | my recent entries of the Ariane thread | `ariane` |
+| `odea structure` | `[<operation>] [<target>…] [+ json]` | `--version <n>`, `--reason <text>`, `--file <path>` | read the structures of your owner (seats, who holds them, threads, crews) and propose a change | — |
+| `odea crew` | `<operation> <target> [<value>…]` | `--reason <text>`, `--version <n>`, `--name <name>`, `--project <name>`, `--seat <seat>`, `--confirm` | put a structure to work on a crew, ask your owner to change a crew (mode, structure, removal), or say that your seat is ready for a change that waits | — |
 
 ## Machines
 
 | Command | Arguments | Options | Summary | Former |
 |---|---|---|---|---|
 | `odea machines` | — | `--models` | the machines, their tools and their sessions | `postes` |
-| `odea spawn` | `[<thread>] [+ brief]` | `--new-thread <subject>`, `--goal <sentence>`, `--machine <machine>`, `--tool <tool>`, `--level <tier>`, `--account <id>`, `--approved-by <message>`, `--because <reason>`, `--repo, --project <project>`, `--folder <path>`, `--role <role>`, `--model <id>`, `--effort <level>`, `--isolation <worktree\|none>`, `--cache-ttl <5m\|1h>`, `--confirm`, `--confirm-exhausted`, `--confirm-running`, `--confirm-untested-version`, `--file <path>`, `--doc <id>`, `--readonly`, `--output-schema <json\|@file>` | open another session on a machine (use handoff to change your own session's level, model, or tool) | `lancer` |
+| `odea spawn` | `[<thread>] [+ brief]` | `--new-thread <subject>`, `--goal <sentence>`, `--machine <machine>`, `--tool <tool>`, `--level <tier>`, `--account <id>`, `--approved-by <message>`, `--because <reason>`, `--repo, --project <project>`, `--folder <path>`, `--role <role>`, `--model <id>`, `--effort <level>`, `--isolation <worktree\|none>`, `--cache-ttl <5m\|1h>`, `--confirm`, `--confirm-exhausted`, `--confirm-running`, `--confirm-untested-version`, `--replaces <session>`, `--confirm-paused-role`, `--file <path>`, `--doc <id>`, `--readonly`, `--output-schema <json\|@file>` | open another session on a machine (use handoff to change your own session's level, model, or tool) | `lancer` |
 | `odea terminate` | `[<session>]` | `--action <n>`, `--ask-human <reason>` | terminate a spawned session | `terminer` |
 | `odea deliver` | `[+ json]` | `--json <payload>`, `--blocked <reason>`, `--thread <id>`, `--summary <line>`, `--file <path>` | deliver structured JSON output or report an explicit blockage for an ephemeral task worker | `livrer` |
 | `odea handoff` | `<session>` | `--reason <text>`, `--tool <tool>`, `--model <id>`, `--effort <level>`, `--cache-ttl <5m\|1h\|default>`, `--level <tier>`, `--approved-by <message>`, `--confirm`, `--confirm-exhausted` | change a session's level, model, or tool (or hand it over): it writes its handoff note, Odea spawns a relay at the same point which takes over its threads, then stops it | `relais` |

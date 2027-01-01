@@ -7,12 +7,13 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
 	"odea/shared/apiv3"
 )
 
-func (s *Service) InviteParticipant(ctx context.Context, actor domain.Actor, in InviteParticipantInput) (InviteParticipantResult, error) {
+func (s *Service) makeInvitation(ctx context.Context, actor domain.Actor, in InviteParticipantInput) (InviteParticipantResult, error) {
 	if !actor.IsAuthenticated() {
 		return InviteParticipantResult{}, domain.ErrUnauthorized
 	}
@@ -71,6 +72,9 @@ func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor,
 		}
 		if target.redirect != nil {
 			result.redirects = []domain.SessionRedirect{*target.redirect}
+		}
+		if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor), target); err != nil {
+			return err
 		}
 		handled, err := s.resolveInviteAdmission(txCtx, th, actor, inviter, target, in, now, &result)
 		if err != nil {
@@ -134,6 +138,10 @@ func (s *Service) resolveInviteTarget(txCtx context.Context, actor domain.Actor,
 }
 
 func (s *Service) resolveInviteAdmission(txCtx context.Context, th domain.Thread, actor domain.Actor, inviter resolvedActorIdentity, target resolvedTarget, in InviteParticipantInput, now time.Time, result *inviteTxResult) (bool, error) {
+	entrant := domain.OwnerThreadEntrant{AccountID: target.ownerUserID, IsPerson: isHumanAgentType(target.agentType)}
+	if refusal := domain.RefuseOutsideInOwnerThread(th.ReservedTo, entrant); refusal != nil {
+		return false, refusal
+	}
 	admitErr := s.verifyParticipantAdmission(txCtx, th.ID, th.Scope, th.OwnerUserID, th.TeamID, target)
 	if admitErr == nil {
 		return false, nil
@@ -289,6 +297,7 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 		ReadsFrom:      readsFrom,
 		CreatedAt:      now,
 		ExpiresAt:      expires,
+		AgreementID:    shared.AgreementOf(txCtx),
 	})
 	if cErr != nil {
 		return false, cErr

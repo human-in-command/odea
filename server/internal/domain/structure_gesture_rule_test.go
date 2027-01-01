@@ -258,7 +258,14 @@ func TestJudgeCloseThread(t *testing.T) {
 	answeredForOwner.End.Owner = true
 	stuck := openedThread("task")
 	stuck.End.Seats = []SeatKey{"left"}
+	left := openedThread("visit")
+	left.OpenedBy, left.AboveOpener = "gone", []SeatKey{"left", "top"}
+	unanswered := openedThread("task")
+	unanswered.OpenedBy, unanswered.AboveOpener = "gone", []SeatKey{"left"}
 	checkGestures(t, StructureGestureCloseThread, []judgedGesture{
+		{"left by a seat the plan lost, by the seat above", nil, StructureGesture{By: leftMember, Thread: left}, sayYes, StructureReasonForeseen, ""},
+		{"left by a seat the plan lost, by another seat", nil, StructureGesture{By: rightMember, Thread: left}, askAgreement, StructureReasonNotForeseen, "the owner"},
+		{"left by a seat the plan lost, before the answer", nil, StructureGesture{By: leftMember, Thread: unanswered}, sayNo, StructureReasonForbidden, "none was given"},
 		{"that ends freely", nil, StructureGesture{By: leftMember, Thread: openedThread("visit")}, sayYes, StructureReasonForeseen, ""},
 		{"after the answer", nil, StructureGesture{By: leftMember, Thread: answered(lowMember, lowMember)}, sayYes, StructureReasonForeseen, ""},
 		{"after an answer given higher for an empty seat", nil, StructureGesture{By: leftMember, Thread: answered(lowMember, topMember)}, sayYes, StructureReasonForeseen, ""},
@@ -503,6 +510,18 @@ func TestAWakeUpWithoutAReceiverIsForEveryoneInTheThread(t *testing.T) {
 		{"alone with the owner, during a pause", paused, StructureGesture{By: leftMember, Thread: alone}, sayYes, StructureReasonForeseen, ""},
 		{"with another seat, during a pause", paused, StructureGesture{By: leftMember, Thread: openedThread("task", lowMember)}, sayNo, StructureReasonCrewPaused, ""},
 		{"in a thread it takes no part in", nil, StructureGesture{By: rightMember, Thread: openedThread("task")}, askAgreement, StructureReasonNotForeseen, `seat "top"`},
+	})
+}
+
+func TestAPauseNeverStopsARequestBetweenTwoAgentsWithoutASeat(t *testing.T) {
+	asking := CrewMember{Party: PlanPartyOwnerAgents, Account: ownerAccount, Lineage: 801}
+	asked := CrewMember{Party: PlanPartyOwnerAgents, Account: ownerAccount, Lineage: 802}
+	shared := openedThread("", asking, asked)
+	paused := func(crew *CrewSituation) { crew.Absences = []CrewAbsence{{Seat: "right"}} }
+	checkGestures(t, StructureGestureWake, []judgedGesture{
+		{"where a seat takes part", paused, StructureGesture{By: asking, Target: asked, Thread: shared}, sayYes, StructureReasonForeseen, ""},
+		{"to the seat", paused, StructureGesture{By: asking, Target: leftMember, Thread: shared}, sayNo, StructureReasonCrewPaused, ""},
+		{"to everyone", paused, StructureGesture{By: asking, Thread: shared}, sayNo, StructureReasonCrewPaused, ""},
 	})
 }
 

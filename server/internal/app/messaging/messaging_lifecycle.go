@@ -22,7 +22,9 @@ func (s *Service) SetThreadGoal(
 	goal string,
 	requireOperable bool,
 ) (domain.ThreadGoalResult, error) {
-	return s.applyThreadGoal(ctx, actor, threadID, goal, false, requireOperable)
+	kept := domain.KeptGesture{Asker: actor, Call: domain.KeptCallSetThreadGoal, NewGoal: goal}
+	in := threadGoalInput{ThreadID: threadID, Goal: goal, RequireOperable: requireOperable}
+	return shared.MakeGesture(ctx, s.gestures, kept, in, s.makeGoal)
 }
 
 // ConfirmThreadGoal confirms that a thread's current goal still holds without
@@ -95,6 +97,11 @@ func (s *Service) applyThreadGoal(
 		content, rawEventData, err := buildThreadGoalEvent(actor, decision, authorHandle)
 		if err != nil {
 			return err
+		}
+		if !decision.Confirmed {
+			if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureRenameThread, loaded.ID, actor)); err != nil {
+				return err
+			}
 		}
 		sysMsgID, err := s.stores.ThreadLifecycle.ApplyThreadGoal(txCtx, messagingports.ApplyThreadGoalInput{
 			ThreadID:         loaded.ID,
@@ -229,7 +236,7 @@ func buildThreadGoalEvent(actor domain.Actor, decision domain.GoalUpdateDecision
 	return content, rawEventData, nil
 }
 
-func (s *Service) CloseThread(ctx context.Context, actor domain.Actor, in CloseThreadInput) (domain.ThreadDetail, error) {
+func (s *Service) makeClose(ctx context.Context, actor domain.Actor, in CloseThreadInput) (domain.ThreadDetail, error) {
 	if !actor.IsAuthenticated() {
 		return domain.ThreadDetail{}, domain.ErrUnauthorized
 	}
@@ -326,6 +333,9 @@ func (s *Service) closeThreadInTx(ctx context.Context, entry domain.ThreadStateE
 		reason := "voluntary"
 		if actor.Kind == domain.ActorOperator {
 			reason = "operator"
+		}
+		if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureCloseThread, th.ID, actor)); err != nil {
+			return err
 		}
 		updated, err := s.stores.ThreadLifecycle.CloseThread(txCtx, th.ID, ident.agentID, reason, conclusion, now)
 		if err != nil {
@@ -450,7 +460,7 @@ func (s *Service) stopWakeupsOnThreadClose(txCtx context.Context, th domain.Thre
 	return nil
 }
 
-func (s *Service) ReopenThread(ctx context.Context, actor domain.Actor, in ReopenThreadInput) (domain.ThreadDetail, error) {
+func (s *Service) makeReopen(ctx context.Context, actor domain.Actor, in ReopenThreadInput) (domain.ThreadDetail, error) {
 	if !actor.IsAuthenticated() {
 		return domain.ThreadDetail{}, domain.ErrUnauthorized
 	}
@@ -491,6 +501,9 @@ func (s *Service) reopenThreadInTx(ctx context.Context, entry domain.ThreadState
 		}
 		ident, err := s.resolveActorIdentity(txCtx, actor, now)
 		if err != nil {
+			return err
+		}
+		if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureReopenThread, th.ID, actor)); err != nil {
 			return err
 		}
 		updated, err := s.stores.ThreadLifecycle.ReopenThread(txCtx, th.ID, now)

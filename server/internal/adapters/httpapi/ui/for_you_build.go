@@ -17,33 +17,35 @@ type forYouProjectAlertJSON = httpx.ForYouProjectAlertJSON
 // Lists are always [] (never null); guide is null once an agent has replied;
 // refs is absent when there are no questions or no resolved references.
 type ForYouPayloadJSON struct {
-	AbandonedHandoffs      []forYouHandoffJSON              `json:"abandoned_handoffs"`
-	Badge                  int                              `json:"badge"`
-	Compactions            []ForYouCompactionJSON           `json:"compactions"`
-	ContextSessions        []ForYouContextSessionJSON       `json:"context_sessions"`
-	Decks                  []DeckInboxItemJSON              `json:"decks"`
-	Disconnections         []forYouDisconnectionJSON        `json:"disconnections"`
-	Documents              []DeckInboxItemJSON              `json:"documents"`
-	Enrollments            []httpx.EnrollmentJSON           `json:"enrollments"`
-	FactorChanges          []ForYouFactorChangeJSON         `json:"factor_changes"`
-	GatewayProposals       []forYouGatewayProposalJSON      `json:"gateway_proposals"`
-	Guide                  *domain.NewcomerGuide            `json:"guide"`
-	JoinRequests           []ForYouJoinRequestJSON          `json:"join_requests"`
-	LaunchConsents         []apiv3.LaunchConsentCard        `json:"launch_consents"`
-	NewLogins              []forYouLoginJSON                `json:"new_logins"`
-	PendingAgentInvites    []forYouAgentInviteJSON          `json:"pending_agent_invites"`
-	Permissions            []httpx.PermissionCard           `json:"permissions"`
-	ProjectAlerts          []forYouProjectAlertJSON         `json:"project_alerts"`
-	Questions              []ForYouQuestionJSON             `json:"questions"`
-	Refs                   *httpx.TextRefsResponse          `json:"refs,omitempty"`
-	SecretApprovals        []ForYouSecretApprovalJSON       `json:"secret_approvals"`
-	SessionEnds            []ForYouSessionEndJSON           `json:"session_ends"`
-	ShortCode              bool                             `json:"short_code"`
-	SubscriptionRequests   []ForYouSubscriptionRequestJSON  `json:"subscription_requests"`
-	Threads                []forYouThreadJSON               `json:"threads"`
-	Tints                  *apiv3.ThreadTints               `json:"tints,omitempty"`
-	UnapprovedRepositories []httpx.ForYouUnapprovedRepoJSON `json:"unapproved_repositories"`
-	Unread                 []apiv3.UnreadPart               `json:"unread,omitempty"`
+	AbandonedHandoffs      []forYouHandoffJSON                `json:"abandoned_handoffs"`
+	Agreements             []apiv3.Agreement                  `json:"agreements"`
+	Badge                  int                                `json:"badge"`
+	Compactions            []ForYouCompactionJSON             `json:"compactions"`
+	ContextSessions        []ForYouContextSessionJSON         `json:"context_sessions"`
+	Decks                  []DeckInboxItemJSON                `json:"decks"`
+	Disconnections         []forYouDisconnectionJSON          `json:"disconnections"`
+	Documents              []DeckInboxItemJSON                `json:"documents"`
+	Enrollments            []httpx.EnrollmentJSON             `json:"enrollments"`
+	FactorChanges          []ForYouFactorChangeJSON           `json:"factor_changes"`
+	GatewayProposals       []forYouGatewayProposalJSON        `json:"gateway_proposals"`
+	Guide                  *domain.NewcomerGuide              `json:"guide"`
+	JoinRequests           []ForYouJoinRequestJSON            `json:"join_requests"`
+	LaunchConsents         []apiv3.LaunchConsentCard          `json:"launch_consents"`
+	NewLogins              []forYouLoginJSON                  `json:"new_logins"`
+	PendingAgentInvites    []forYouAgentInviteJSON            `json:"pending_agent_invites"`
+	Permissions            []httpx.PermissionCard             `json:"permissions"`
+	ProjectAlerts          []forYouProjectAlertJSON           `json:"project_alerts"`
+	Questions              []ForYouQuestionJSON               `json:"questions"`
+	Refs                   *httpx.TextRefsResponse            `json:"refs,omitempty"`
+	SecretApprovals        []ForYouSecretApprovalJSON         `json:"secret_approvals"`
+	SessionEnds            []ForYouSessionEndJSON             `json:"session_ends"`
+	ShortCode              bool                               `json:"short_code"`
+	StructureRequests      []httpx.ForYouStructureRequestJSON `json:"structure_requests"`
+	SubscriptionRequests   []ForYouSubscriptionRequestJSON    `json:"subscription_requests"`
+	Threads                []forYouThreadJSON                 `json:"threads"`
+	Tints                  *apiv3.ThreadTints                 `json:"tints,omitempty"`
+	UnapprovedRepositories []httpx.ForYouUnapprovedRepoJSON   `json:"unapproved_repositories"`
+	Unread                 []apiv3.UnreadPart                 `json:"unread,omitempty"`
 }
 
 // forYouSections are the lists of the For You payload.
@@ -180,6 +182,7 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 	h.markAutoDepartures(ctx, s.questions)
 	out := ForYouPayloadJSON{
 		AbandonedHandoffs:      s.handoffs,
+		Agreements:             h.forYouAgreements(ctx, actor),
 		Compactions:            s.compactions,
 		ContextSessions:        s.contextSessions,
 		Decks:                  s.decks,
@@ -200,6 +203,7 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 		SubscriptionRequests:   s.subscriptionRequests,
 		SessionEnds:            s.sessionEnds,
 		ShortCode:              false,
+		StructureRequests:      make([]httpx.ForYouStructureRequestJSON, 0),
 		Threads:                s.threads,
 		Tints:                  h.cardTints(ctx, actor.UserID, questionAuthors(s.questions)),
 		UnapprovedRepositories: make([]httpx.ForYouUnapprovedRepoJSON, 0),

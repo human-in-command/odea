@@ -30,7 +30,7 @@ export type ForYouThread = Omit<PayloadThread, PayloadOnlyKey | 'next_wakeup' | 
     last_message_id: number | null, last_visible_message_id?: number | null,
     followed?: boolean};
 /** The last read as the screen keeps it: the payload with every list present. */
-export type ListKey = 'abandoned_handoffs' | 'compactions' | 'context_sessions' | 'decks'
+export type ListKey = 'abandoned_handoffs' | 'agreements' | 'compactions' | 'context_sessions' | 'decks'
   | 'disconnections' | 'documents' | 'enrollments' | 'factor_changes' | 'gateway_proposals'
   | 'join_requests' | 'subscription_requests' | 'launch_consents' | 'new_logins' | 'pending_agent_invites' | 'permissions' | 'project_alerts'
   | 'questions' | 'secret_approvals' | 'session_ends' | 'unapproved_repositories';
@@ -158,6 +158,7 @@ export function forYouTopSignature(d?: Partial<ForYouData> | null, done?: Set<nu
     x.launch_consents || [],
     sessionEndsSignature(x.session_ends || []),
     secretApprovalsSignature(x.secret_approvals || []),
+    x.agreements || [],
     subscriptionRequestsSignature(x.subscription_requests || []),
     (x.disconnections || []).map((d) => [d.id, d.reason]),
     (x.project_alerts || []).map((a) => [a.id, a.kind, a.new_version, a.spaces || [], !!a.all_spaces]),
