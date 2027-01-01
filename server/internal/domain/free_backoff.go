@@ -72,11 +72,15 @@ func AccountBackoffDelay(n int) time.Duration {
 }
 
 func UsageLimitBackoffDelay(n int) time.Duration {
+	return usageLimitDelayUpTo(n, UsageLimitBackoffCap)
+}
+
+func usageLimitDelayUpTo(n int, ceiling time.Duration) time.Duration {
 	d := UsageLimitBackoffBase
 	for i := 1; i < n; i++ {
 		d *= 2
-		if d >= UsageLimitBackoffCap {
-			return UsageLimitBackoffCap
+		if d >= ceiling {
+			return ceiling
 		}
 	}
 	return d
@@ -223,6 +227,10 @@ func StatedReset(reported *time.Time, now time.Time) *time.Time {
 // A reset time the tool gave replaces the curve after a usage limit, earlier or later, since the tool knows better.
 // After any other failure it only lengthens the wait.
 func AdvanceAccountBackoff(prev *AccountBackoff, reason string, now time.Time, statedReset *time.Time) AccountBackoff {
+	return advanceBackoff(BackoffDelayFor, prev, reason, now, statedReset)
+}
+
+func advanceBackoff(delayFor func(string, int) (time.Duration, time.Duration), prev *AccountBackoff, reason string, now time.Time, statedReset *time.Time) AccountBackoff {
 	nowUTC := now.UTC()
 	if prev != nil && prev.N > 0 && nowUTC.Before(prev.Until) && isQuotaPause(prev.Reason) == isQuotaPause(reason) {
 		out := *prev
@@ -232,12 +240,12 @@ func AdvanceAccountBackoff(prev *AccountBackoff, reason string, now time.Time, s
 		return out
 	}
 	n := 1
-	_, window := BackoffDelayFor(reason, 1)
+	_, window := delayFor(reason, 1)
 	if prev != nil && prev.N > 0 && nowUTC.Sub(prev.Until) < window &&
 		isQuotaPause(prev.Reason) == isQuotaPause(reason) {
 		n = prev.N + 1
 	}
-	delay, _ := BackoffDelayFor(reason, n)
+	delay, _ := delayFor(reason, n)
 	until := nowUTC.Add(delay)
 	stated := false
 	if r := StatedReset(statedReset, nowUTC); r != nil && (isQuotaPause(reason) || r.After(until)) {

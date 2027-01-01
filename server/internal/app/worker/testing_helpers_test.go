@@ -366,7 +366,7 @@ func (r *stubWorkerRepo) ListExpiredAvailabilities(context.Context, time.Time) (
 	return nil, nil
 }
 
-func (r *stubWorkerRepo) PurgeOldRecords(context.Context, time.Time, time.Time, time.Time, int) (workerports.PurgeCounts, error) {
+func (r *stubWorkerRepo) PurgeOldRecords(context.Context, time.Time, time.Time, time.Time, int, []int64) (workerports.PurgeCounts, error) {
 	return workerports.PurgeCounts{}, nil
 }
 
@@ -404,4 +404,8 @@ func (r *stubWorkerRepo) ListClientZDROwners(context.Context) ([]int64, error) {
 
 func (r *stubWorkerRepo) ListThreadZDRNotices(context.Context, []int64) ([]domain.ThreadZDRNotice, error) {
 	return nil, nil
+}
+
+func (*stubWorkerRepo) FreeUnclaimedSeats(context.Context, time.Time, time.Time) (int, error) {
+	return 0, nil
 }

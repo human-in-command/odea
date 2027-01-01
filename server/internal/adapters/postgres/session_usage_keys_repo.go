@@ -20,7 +20,7 @@ func (r *SessionRepo) ListOwnerKeyUsage(ctx context.Context, ownerUserID int64, 
 		      FROM sessions s
 		      JOIN agents a ON a.id = s.agent_id
 		      JOIN machines m ON m.id = a.machine_id
-		      JOIN activity_minutes am ON am.session_id = s.id
+		      JOIN `+usageRowsSQL+` am ON am.session_id = s.id
 		      WHERE s.tool_account_id = ta.id AND m.owner_user_id = $1 AND a.agent_type <> 'human'
 		        AND (am.input_tokens + am.output_tokens + am.cache_read_tokens + COALESCE(am.cache_write_tokens, 0) > 0
 		             OR COALESCE(am.requests, 0) > 0))
@@ -55,7 +55,7 @@ func (r *SessionRepo) ListOwnerKeyUsage(ctx context.Context, ownerUserID int64, 
 		JOIN machines m ON m.id = a.machine_id
 		JOIN tool_accounts ta ON ta.id = s.tool_account_id
 		LEFT JOIN session_metrics sm ON sm.session_id = s.id
-		JOIN activity_minutes am ON am.session_id = s.id
+		JOIN `+usageRowsSQL+` am ON am.session_id = s.id
 		WHERE m.owner_user_id = $1 AND a.agent_type <> 'human' AND s.tool_account_id = ANY($2::bigint[])
 		  AND am.minute >= $3 AND am.minute < $4
 		  AND (am.input_tokens + am.output_tokens + am.cache_read_tokens + COALESCE(am.cache_write_tokens, 0) > 0

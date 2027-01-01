@@ -14,6 +14,7 @@ func newToolAccountsService(
 	backends stores,
 ) *toolaccountsapp.Service {
 	toolAccountsSvc := toolaccountsapp.NewService(repos.txMgr, toolaccountsapp.Stores{
+		KeyCredit:          repos.keyCredit,
 		ToolAccounts:       repos.orchestration,
 		Quotas:             repos.orchestration,
 		Installations:      repos.orchestration,

@@ -170,5 +170,30 @@ cas('empty text and blank lines: nothing', () => {
   assert.deepEqual(A('\n\n'), []);
 });
 
+const chunks = (texte) => M.parseMarkdownChunks(texte);
+const fence = (language, content) => ({ type: 'fence', language, content });
+
+cas('block opened with four backticks is closed only by four or more', () => {
+  assert.deepEqual(chunks('````md\nbefore\n```js\nx\n```\nafter\n````\nthen **bold**'),
+    [fence('md', 'before\n```js\nx\n```\nafter'), { type: 'blocks', lines: ['then **bold**'] }]);
+});
+
+cas('closing fence may be longer than the opening one', () => {
+  assert.deepEqual(chunks('```js\nx\n`````'), [fence('js', 'x')]);
+});
+
+cas('backtick line followed by text does not open a block', () => {
+  assert.deepEqual(chunks('```js``` and some text'), [{ type: 'blocks', lines: ['```js``` and some text'] }]);
+});
+
+cas('tilde block is closed only by tildes', () => {
+  assert.deepEqual(chunks('~~~py\n```\nx\n~~~\nafter'),
+    [fence('py', '```\nx'), { type: 'blocks', lines: ['after'] }]);
+});
+
+cas('unclosed block runs to the end', () => {
+  assert.deepEqual(chunks('````\nx\n```'), [fence('', 'x\n```')]);
+});
+
 console.log(`${n - echecs}/${n} cases`);
 if (echecs) throw new Error(`${echecs} failure(s)`);

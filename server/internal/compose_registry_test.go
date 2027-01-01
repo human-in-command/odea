@@ -178,3 +178,42 @@ func TestComposeFilesAvoidUnoverridableDockerHubImages(t *testing.T) {
 		})
 	}
 }
+
+func TestComposeFilesReachTheirOwnServices(t *testing.T) {
+	t.Parallel()
+	root, err := repositoryRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wanted := map[string][]string{
+		"docker-compose.yml": {
+			"aliases: [odea-postgres]", "aliases: [odea-minio]",
+			"ODEA_POSTGRES_HOST: odea-postgres\n", "ODEA_S3_ENDPOINT: odea-minio:9000\n",
+		},
+		"deploy/docker-compose.prod.yml": {
+			"aliases: [odea-postgres]", "aliases: [odea-minio]",
+			"@odea-postgres:5432/", "&require_auth=scram-sha-256\n", "ODEA_S3_ENDPOINT: odea-minio:9000\n",
+		},
+		"server/deploy/docker-compose.solo.yml": {
+			"aliases: [odea-postgres]", "aliases: [odea-minio]",
+			"@odea-postgres:5432/", "&require_auth=scram-sha-256\n", "ODEA_S3_ENDPOINT: odea-minio:9000\n",
+		},
+		"server/deploy/docker-compose.cluster.yml": {
+			"aliases: [odea-valkey]", "ODEA_VALKEY_ADDR: odea-valkey:6379\n",
+			"aliases: [odea-postgres]", "aliases: [odea-minio]",
+			"@odea-postgres:5432/", "&require_auth=scram-sha-256\n", "ODEA_S3_ENDPOINT: odea-minio:9000\n",
+		},
+		"deploy/docker-entrypoint-go.sh": {"?sslmode=disable&require_auth=scram-sha-256\""},
+	}
+	for path, fragments := range wanted {
+		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, fragment := range fragments {
+			if !strings.Contains(string(raw), fragment) {
+				t.Errorf("%s does not contain %q", path, fragment)
+			}
+		}
+	}
+}

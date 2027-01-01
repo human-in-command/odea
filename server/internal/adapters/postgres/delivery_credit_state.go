@@ -132,6 +132,7 @@ func loadDeliveryCredit(ctx context.Context, q Querier, ownerIDs []int64, now ti
 			&acc.Suspended, &acc.Resumed, &acc.SwitchesSessionsSince,
 			&scope, &windowName, &utilization, &resetsAt, &measuredAt,
 			&readings.ShareRead, &readings.Shareless, &readings.UnusedCredit, &readings.AtZero,
+			&readings.CreditPerMonthUSD, &readings.CreditRenewsOn,
 		); err != nil {
 			return nil, fmt.Errorf("scan delivery credit: %w", err)
 		}

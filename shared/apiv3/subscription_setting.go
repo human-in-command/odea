@@ -9,6 +9,8 @@ const (
 	SubscriptionSettingMode           SubscriptionSetting = "mode"
 	SubscriptionSettingPreferredTool  SubscriptionSetting = "preferred_tool"
 	SubscriptionSettingPromptCacheTTL SubscriptionSetting = "prompt_cache_ttl"
+	SubscriptionSettingCreditPerMonth SubscriptionSetting = "credit_per_month_usd"
+	SubscriptionSettingCreditRenewsOn SubscriptionSetting = "credit_renews_on"
 )
 
 func AllSubscriptionSettings() []SubscriptionSetting {
@@ -17,6 +19,8 @@ func AllSubscriptionSettings() []SubscriptionSetting {
 		SubscriptionSettingMode,
 		SubscriptionSettingPreferredTool,
 		SubscriptionSettingPromptCacheTTL,
+		SubscriptionSettingCreditPerMonth,
+		SubscriptionSettingCreditRenewsOn,
 	}
 }
 

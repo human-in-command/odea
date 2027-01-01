@@ -53,6 +53,9 @@ func (s *Service) GetWelcomeWithOptions(ctx context.Context, actor domain.Actor,
 	if err := s.applyWelcomeInstallationCapabilities(ctx, detail, extras, &data); err != nil {
 		return WelcomeSheet{}, err
 	}
+	if err := s.applyWelcomeSeat(ctx, detail, &data); err != nil {
+		return WelcomeSheet{}, err
+	}
 	if err := s.applyWelcomeTail(ctx, actor, detail, &data, extras, now); err != nil {
 		return WelcomeSheet{}, err
 	}
@@ -225,6 +228,18 @@ func (s *Service) applyWelcomeInstallationCapabilities(ctx context.Context, deta
 		folder = repoPaths[detail.Repo]
 	}
 	data.Stale = domain.FilterWelcomeStale(rawStale, folder)
+	return nil
+}
+
+func (s *Service) applyWelcomeSeat(ctx context.Context, detail domain.SessionDetail, data *domain.WelcomeData) error {
+	if s.stores.WelcomeSeats == nil {
+		return nil
+	}
+	seat, err := s.stores.WelcomeSeats.GetWelcomeSeat(ctx, detail.OwnerUserID, detail.ID)
+	if err != nil {
+		return err
+	}
+	domain.ApplyWelcomeSeat(data, seat)
 	return nil
 }
 

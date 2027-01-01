@@ -20,6 +20,7 @@ func newLaunchService(
 	toolAccountsSvc *toolaccountsapp.Service,
 ) *launchapp.Service {
 	launchSvc := launchapp.NewService(repos.txMgr, launchapp.Stores{
+		KeyCredit:           repos.keyCredit,
 		ToolAccounts:        repos.orchestration,
 		Quotas:              repos.orchestration,
 		Installations:       repos.orchestration,
@@ -41,6 +42,7 @@ func newLaunchService(
 		SessionMetadata:     repos.session,
 		ThreadZDR:           repos.orchestration,
 		Relief:              repos.orchestration,
+		Seats:               repos.orchestration,
 	}, toolAccountsSvc, repos.machine, repos.session, messagingSvc, st.eventBus, clk)
 	launchSvc.SetContentService(contentSvc)
 	launchSvc.SetLogger(logger)

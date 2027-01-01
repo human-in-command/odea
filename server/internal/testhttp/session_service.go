@@ -15,6 +15,7 @@ func NewTestSessionService(tx ports.TxManager, repo *postgres.SessionRepo, prese
 		Queries:        repo,
 		News:           repo,
 		WelcomeContext: repo,
+		WelcomeSeats:   repo,
 		WelcomeInbox:   repo,
 		Activity:       repo,
 		Capabilities:   repo,

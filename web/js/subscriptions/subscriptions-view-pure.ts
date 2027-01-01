@@ -35,6 +35,9 @@ export type QuotaTelemetryAccount = {
   usage_7d?: {tokens?: number, sessions?: number, requests?: number, daily?: number[], requests_measure?: string}|null;
   allowances?: Array<{quota_key: string, state: string, retry_at?: string|null, retry_attempt?: number, retry_reason?: string|null}>|null;
   availability?: SubscriptionAccount['availability'];
+  credit_per_month_usd?: number|null;
+  credit_renews_on?: string|null;
+  credit_used_percent?: number|null;
   access_mode?: AccessAccount['access_mode'];
   credential_custody?: AccessAccount['credential_custody'];
   credential_state?: AccessAccount['credential_state'];
@@ -144,12 +147,13 @@ export function mergeQuotaTelemetry(accounts: SubscriptionAccount[]|null|undefin
   });
 }
 
-type AccessFacts = Omit<AccessAccount, 'allowances'|'quota_readable'|'machines'> & Pick<SubscriptionAccount, 'consumption'|'properties'>;
+type AccessFacts = Omit<AccessAccount, 'allowances'|'quota_readable'|'machines'> & Pick<SubscriptionAccount, 'consumption'|'properties'|'credit_per_month_usd'|'credit_renews_on'|'credit_used_percent'>;
 
 export const ACCESS_FACTS = {
   access_mode: true, credential_custody: true, credential_state: true, credential_fingerprint: true, credential_updated_at: true,
   measurement_capabilities: true, machine_access: true, consumption: true, properties: true,
   entrust_stops_tools: true, entrust_from_machines: true, key_entrustment: true,
+  credit_per_month_usd: true, credit_renews_on: true, credit_used_percent: true,
 } satisfies Record<keyof AccessFacts, true>;
 
 function accessFacts(src: QuotaTelemetryAccount): AccessFacts {

@@ -226,6 +226,7 @@ func (s *Service) wakeSetup(
 		Reason:         claimed.Reason,
 		TriggerKind:    claimed.TriggerKind,
 		UnknownRank:    domain.StandardRank,
+		SetupByOdea:    !handoffParams.RequesterNamed,
 	})
 	if err != nil {
 		return preparedHandoff{}, err

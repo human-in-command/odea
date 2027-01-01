@@ -282,6 +282,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 			&ta.SwitchesSessionsSince, &ta.ZDR, &ta.Supervised, &autoPickState,
 			&ta.AccessMode, &ta.CredentialCustody, &ta.CredentialState,
 			&readings.ShareRead, &readings.Shareless, &readings.UnusedCredit, &readings.AtZero,
+			&readings.CreditPerMonthUSD, &readings.CreditRenewsOn,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
@@ -359,6 +360,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState,
 		&ta.AccessMode, &ta.CredentialCustody, &ta.CredentialState,
 		&readings.ShareRead, &readings.Shareless, &readings.UnusedCredit, &readings.AtZero,
+		&readings.CreditPerMonthUSD, &readings.CreditRenewsOn,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

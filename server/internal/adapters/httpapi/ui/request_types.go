@@ -299,6 +299,9 @@ type keyTermsBody struct {
 	_            struct{}            `api:"name=KeyTermsIn"`
 	UnusedCredit *apiv3.UnusedCredit `json:"unused_credit" api:"required,null"`
 	AtZero       *apiv3.AtZero       `json:"at_zero" api:"required,null"`
+
+	CreditPerMonthUSD creditAmountField `json:"credit_per_month_usd"`
+	CreditRenewsOn    renewalField      `json:"credit_renews_on"`
 }
 
 type displayBody struct {

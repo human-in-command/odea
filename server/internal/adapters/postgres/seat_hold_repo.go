@@ -29,18 +29,18 @@ func (r *CrewRepo) LockOpenSeatHolds(ctx context.Context, ownerUserID, crewID in
 		counts[domain.SeatKey(seat)] = count
 		return nil
 	}, `
-		SELECT seat_key, count(*) FROM seat_holds WHERE crew_id = $1 AND ended_at IS NULL GROUP BY seat_key
+		SELECT seat_key, count(*) FROM seat_holds WHERE crew_id = $1 AND seat_key IS NOT NULL AND ended_at IS NULL GROUP BY seat_key
 	`, crewID); err != nil {
 		return nil, fmt.Errorf("count the seat holds of crew %d: %w", crewID, err)
 	}
 	return counts, nil
 }
 
-func (r *CrewRepo) ReserveSeat(ctx context.Context, ownerUserID, crewID int64, seat domain.SeatKey, actionID int64, now time.Time) (int64, error) {
+func (r *CrewRepo) ReserveSeat(ctx context.Context, ownerUserID, crewID int64, seat domain.SeatKey, actionID int64, placement domain.SeatPlacement, now time.Time) (int64, error) {
 	var holdID int64
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
-		if err := lockOwnedCrew(txCtx, querier, ownerUserID, crewID); err != nil {
+		if err := r.openSeat(txCtx, querier, ownerUserID, crewID, seat, placement); err != nil {
 			return err
 		}
 		var launching int64
@@ -61,15 +61,18 @@ func (r *CrewRepo) ReserveSeat(ctx context.Context, ownerUserID, crewID int64, s
 	return holdID, err
 }
 
-func (r *CrewRepo) HoldSeat(ctx context.Context, ownerUserID, crewID int64, seat domain.SeatKey, sessionID int64, now time.Time) (int64, error) {
+func (r *CrewRepo) HoldSeat(ctx context.Context, ownerUserID, crewID int64, seat domain.SeatKey, sessionID int64, placement domain.SeatPlacement, now time.Time) (int64, error) {
 	var holdID int64
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
-		if err := lockOwnedCrew(txCtx, querier, ownerUserID, crewID); err != nil {
+		if err := r.openSeat(txCtx, querier, ownerUserID, crewID, seat, placement); err != nil {
 			return err
 		}
 		lineageID, err := lockSeatHolderLineage(txCtx, querier, ownerUserID, sessionID)
 		if err != nil {
+			return err
+		}
+		if err := endUnplannedHold(txCtx, querier, lineageID, now); err != nil {
 			return err
 		}
 		holdID, err = insertSeatHold(txCtx, querier, domain.SeatHold{CrewID: crewID, Seat: seat, LineageID: &lineageID, StartedAt: now})
@@ -78,50 +81,39 @@ func (r *CrewRepo) HoldSeat(ctx context.Context, ownerUserID, crewID int64, seat
 	return holdID, err
 }
 
-func (r *CrewRepo) FillSeatReservation(ctx context.Context, ownerUserID, actionID, sessionID int64) error {
-	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		querier := QuerierFromContext(txCtx, r.pool)
-		lineageID, err := lockSeatHolderLineage(txCtx, querier, ownerUserID, sessionID)
-		if err != nil {
-			return err
-		}
-		var holdID int64
-		var elsewhere bool
-		err = querier.QueryRow(txCtx, `
-			SELECT h.id, EXISTS (SELECT 1 FROM seat_holds o WHERE o.lineage_id = $3 AND o.ended_at IS NULL)
-			FROM seat_holds h
-			JOIN crews c ON c.id = h.crew_id
-			JOIN structures st ON st.id = c.structure_id
-			WHERE h.action_id = $1 AND st.owner_user_id = $2 AND h.lineage_id IS NULL AND h.ended_at IS NULL
-			FOR NO KEY UPDATE OF h
-		`, actionID, ownerUserID, lineageID).Scan(&holdID, &elsewhere)
-		if errors.Is(err, pgx.ErrNoRows) {
-			err = domain.ErrNotFound
-		} else if err == nil && elsewhere {
-			err = domain.ErrConflict
-		}
-		if err != nil {
-			return fmt.Errorf("fill the place reserved by action %d: %w", actionID, err)
-		}
-		if _, err := querier.Exec(txCtx, `UPDATE seat_holds SET lineage_id = $2 WHERE id = $1`, holdID, lineageID); err != nil {
-			return fmt.Errorf("fill the place reserved by action %d: %w", actionID, err)
-		}
-		return nil
-	})
+func (r *CrewRepo) openSeat(ctx context.Context, querier Querier, ownerUserID, crewID int64, key domain.SeatKey, placement domain.SeatPlacement) error {
+	if err := lockOwnedCrew(ctx, querier, ownerUserID, crewID); err != nil {
+		return err
+	}
+	seat, planned, _, err := readCrewSeat(ctx, querier, r.crypto, ownerUserID, crewID, key)
+	if err != nil {
+		return err
+	}
+	if !planned {
+		return fmt.Errorf("seat %s of crew %d: %w", key, crewID, domain.ErrSeatNotPlanned)
+	}
+	if err := seat.Levels.Admit(placement); err != nil {
+		return fmt.Errorf("seat %s of crew %d: %w", key, crewID, err)
+	}
+	return nil
 }
 
 func lockSeatHolderLineage(ctx context.Context, querier Querier, ownerUserID, sessionID int64) (int64, error) {
 	var lineageID *int64
-	var current bool
+	var current, liaison bool
 	err := querier.QueryRow(ctx, `
 		SELECT held.lineage_id,
-		       NOT EXISTS (SELECT 1 FROM session_lineages l WHERE l.id = held.lineage_id AND l.current_session_id <> held.id)
+		       NOT EXISTS (SELECT 1 FROM session_lineages l WHERE l.id = held.lineage_id AND l.current_session_id <> held.id),
+		       `+liaisonSessionSQL("held.id")+`
 		FROM sessions held
 		WHERE held.id = $1 AND held.ended_at IS NULL AND `+sessionOwnerUserIDSQL("$1")+` = $2
 		FOR NO KEY UPDATE OF held
-	`, sessionID, ownerUserID).Scan(&lineageID, &current)
+	`, sessionID, ownerUserID).Scan(&lineageID, &current, &liaison)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !current) {
 		err = domain.ErrNotFound
+	}
+	if err == nil && liaison {
+		err = domain.ErrSeatForLiaison
 	}
 	if err != nil {
 		return 0, fmt.Errorf("read the lineage of session %d: %w", sessionID, err)
@@ -135,11 +127,11 @@ func lockSeatHolderLineage(ctx context.Context, querier Querier, ownerUserID, se
 func insertSeatHold(ctx context.Context, querier Querier, hold domain.SeatHold) (int64, error) {
 	var holdID int64
 	err := querier.QueryRow(ctx, `
-		INSERT INTO seat_holds (crew_id, seat_key, lineage_id, action_id, started_at)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO seat_holds (crew_id, seat_key, lineage_id, action_id, started_at, counts_for_key)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT DO NOTHING
 		RETURNING id
-	`, hold.CrewID, string(hold.Seat), hold.LineageID, hold.ActionID, hold.StartedAt).Scan(&holdID)
+	`, hold.CrewID, nonEmptyStringPtr(string(hold.Seat)), hold.LineageID, hold.ActionID, hold.StartedAt, nonEmptyStringPtr(string(hold.CountsFor))).Scan(&holdID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = domain.ErrConflict
 	}
@@ -151,11 +143,15 @@ func insertSeatHold(ctx context.Context, querier Querier, hold domain.SeatHold) 
 
 func mergeSeatHolds(ctx context.Context, querier Querier, from, into int64) error {
 	if _, err := querier.Exec(ctx, `
-		UPDATE seat_holds SET ended_at = now(), end_reason = $3
-		WHERE lineage_id = $1 AND ended_at IS NULL
-		  AND EXISTS (SELECT 1 FROM seat_holds kept WHERE kept.lineage_id = $2 AND kept.ended_at IS NULL)
+		UPDATE seat_holds yielding SET ended_at = now(), end_reason = $3
+		FROM seat_holds kept
+		WHERE yielding.lineage_id IN ($1, $2) AND yielding.ended_at IS NULL
+		  AND kept.lineage_id IN ($1, $2) AND kept.ended_at IS NULL AND kept.lineage_id <> yielding.lineage_id
+		  AND CASE WHEN (yielding.seat_key IS NULL) = (kept.seat_key IS NULL)
+		           THEN yielding.lineage_id = $1
+		           ELSE yielding.seat_key IS NULL END
 	`, from, into, string(domain.SeatHoldMerged)); err != nil {
-		return fmt.Errorf("end the place of lineage %d for the one of lineage %d: %w", from, into, err)
+		return fmt.Errorf("end one of the places of lineages %d and %d: %w", from, into, err)
 	}
 	if _, err := querier.Exec(ctx, `UPDATE seat_holds SET lineage_id = $2 WHERE lineage_id = $1`, from, into); err != nil {
 		return fmt.Errorf("move the places of lineage %d to lineage %d: %w", from, into, err)
@@ -187,15 +183,15 @@ func (r *CrewRepo) ListSeatHolds(ctx context.Context, ownerUserID, crewID int64)
 	holds := []domain.SeatHold{}
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		hold := domain.SeatHold{CrewID: crewID}
-		var seat, end string
-		if err := rows.Scan(&hold.ID, &seat, &hold.LineageID, &hold.SessionID, &hold.ActionID, &hold.StartedAt, &hold.EndedAt, &end); err != nil {
+		var seat, countsFor, end string
+		if err := rows.Scan(&hold.ID, &seat, &countsFor, &hold.LineageID, &hold.SessionID, &hold.ActionID, &hold.StartedAt, &hold.EndedAt, &end); err != nil {
 			return err
 		}
-		hold.Seat, hold.End = domain.SeatKey(seat), domain.SeatHoldEnd(end)
+		hold.Seat, hold.CountsFor, hold.End = domain.SeatKey(seat), domain.SeatKey(countsFor), domain.SeatHoldEnd(end)
 		holds = append(holds, hold)
 		return nil
 	}, `
-		SELECT h.id, h.seat_key, h.lineage_id, l.current_session_id, h.action_id, h.started_at, h.ended_at, COALESCE(h.end_reason, '')
+		SELECT h.id, COALESCE(h.seat_key, ''), COALESCE(h.counts_for_key, ''), h.lineage_id, l.current_session_id, h.action_id, h.started_at, h.ended_at, COALESCE(h.end_reason, '')
 		FROM seat_holds h
 		LEFT JOIN session_lineages l ON l.id = h.lineage_id
 		WHERE h.crew_id = $1

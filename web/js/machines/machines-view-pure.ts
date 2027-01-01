@@ -238,7 +238,7 @@ export function pendingActions(machines: MachineView[] | null | undefined, accou
       label: e.machine || e.user_code, detail: e.user_code, at: e.requested_at || null, body: null, enabled: true, reason: null });
   }
   for (const p of machines || []) {
-    if (!isMine(p) || (p.connector && p.connector.alive === false)) continue;
+    if (!isMine(p)) continue;
     const g = gestureState(p);
     const parts = unreadParts(unread, p.unread);
     const base = { machineId: p.id, machine: p.machine, enabled: g.enabled, reason: g.reason };
