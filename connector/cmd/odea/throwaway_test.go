@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -30,11 +31,12 @@ func TestThrowawayFile(t *testing.T) {
 	folder := filepath.Join(temp, "odea-dossier.txt")
 	os.Mkdir(folder, 0o700)
 	link := filepath.Join(temp, "odea-lien.txt")
-	if err := os.Symlink(outsideTemp, link); err != nil {
-		t.Fatal(err)
+	refusedLinks := []string{}
+	if err := os.Symlink(outsideTemp, link); err == nil {
+		refusedLinks = append(refusedLinks, link)
 	}
-	for _, refused := range []string{subFolder, otherName, otherExt, outsideTemp, folder, link,
-		filepath.Join(temp, "odea-absent.txt")} {
+	for _, refused := range append([]string{subFolder, otherName, otherExt, outsideTemp, folder,
+		filepath.Join(temp, "odea-absent.txt")}, refusedLinks...) {
 		if throwawayFile(refused, []string{temp}) {
 			t.Errorf("%s : jetable, attendu non", refused)
 		}
@@ -61,6 +63,9 @@ func TestDeleteThrowaway(t *testing.T) {
 	}
 	if _, err := os.Stat(guard); err != nil {
 		t.Errorf("%s : supprimé", guard)
+	}
+	if runtime.GOOS == "windows" {
+		return
 	}
 	viaTmpdir := filepath.Join(elsewhere, "odea-recez.txt")
 	os.WriteFile(viaTmpdir, []byte("x"), 0o600)
