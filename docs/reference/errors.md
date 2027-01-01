@@ -284,6 +284,7 @@ Source: `shared/apiv3/refusals.go`.
 | `document_archived` | `CodeDocumentArchived` |
 | `document_attachment` | `CodeDocumentAttachment` |
 | `document_not_pinned` | `CodeDocumentNotPinned` |
+| `newer_version_ready` | `CodeNewerVersionReady` |
 | `block_archived` | `CodeBlockArchived` |
 | `block_decided` | `CodeBlockDecided` |
 | `panel_taken` | `CodePanelTaken` |
@@ -357,6 +358,7 @@ Source: `shared/apiv3/refusals.go`.
 | Wire code | Go constant |
 |---|---|
 | `account_exhausted` | `CodeAccountExhausted` |
+| `untested_major_version` | `CodeUntestedMajorVersion` |
 
 ## missing, refused, or unavailable on the target machine (#2324)
 

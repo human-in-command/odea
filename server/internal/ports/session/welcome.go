@@ -58,6 +58,10 @@ type WelcomeContextRepository interface {
 	HasHumanOpenThread(ctx context.Context, agentID, sessionID int64) (bool, error)
 }
 
+type WelcomeSeatRepository interface {
+	GetWelcomeSeat(ctx context.Context, ownerUserID, sessionID int64) (*domain.WelcomeSeat, error)
+}
+
 type WelcomeInboxRepository interface {
 	ListAcceptedInvitations(ctx context.Context, sessionID int64) ([]domain.WelcomeInvitation, error)
 	ListWelcomeOpenThreads(ctx context.Context, agentID, sessionID int64, limit int, briefExclude map[int64]int64) ([]WelcomeOpenThreadRow, error)

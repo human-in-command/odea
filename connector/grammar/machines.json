@@ -151,6 +151,17 @@
           "max": 300
         },
         {
+          "name": "seat",
+          "flags": [
+            "--seat"
+          ],
+          "type": "string",
+          "value": "key",
+          "help": "the seat of your structure the session will hold: one under yours, or your own for a colleague; 40 characters at most",
+          "max": 40,
+          "hidden": true
+        },
+        {
           "name": "repo",
           "former": "depot",
           "flags": [
@@ -273,6 +284,14 @@
           ],
           "type": "flag",
           "help": "launch anyway while Odea is already trying the same role in this thread (refused with 409 launch_chain_running otherwise); separate from --confirm, which approves a long brief"
+        },
+        {
+          "name": "confirm_untested_version",
+          "flags": [
+            "--confirm-untested-version"
+          ],
+          "type": "flag",
+          "help": "launch on a major version of the tool that Odea was not tested with, confirmed once per machine and tool (refused with 409 untested_major_version otherwise)"
         },
         {
           "name": "file",

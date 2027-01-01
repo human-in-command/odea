@@ -15,15 +15,13 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// The first Vibe version known to ship the built-in Mistral models (Vibe 3.1.5 schema). An older or unreadable version is never offered them: the launch would fail.
-const builtinModelsMinVersion = "3.1.5"
-
+// An older or unreadable version is never offered the built-in Mistral models: the launch would fail.
 func builtinModelsKnown(version string) bool {
 	have, err := toolcompat.ParseVersion(version)
 	if err != nil {
 		return false
 	}
-	min, err := toolcompat.ParseVersion(builtinModelsMinVersion)
+	min, err := toolcompat.ParseVersion(toolcompat.Since(Tool, toolcompat.FeatureBuiltinModels))
 	if err != nil {
 		return false
 	}

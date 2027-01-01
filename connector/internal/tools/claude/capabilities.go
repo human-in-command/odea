@@ -16,7 +16,7 @@ func (*Claude) SupportsParallelAccounts() bool { return false }
 var _ contract.ParallelAccounts = (*Claude)(nil)
 
 func (*Claude) TestedRange() toolcompat.VersionRange {
-	return toolcompat.VersionRange{Min: MessagingVersion, Max: "2.9.999"}
+	return toolcompat.Tested(Tool)
 }
 
 // Beyond this size Claude Code shows only a 2 KB preview of the SessionStart hook output
