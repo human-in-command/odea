@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { installFakeDom } from '../decks/fake-dom.mjs';
 import { EXAMPLE } from './structure-example.mjs';
 
-installFakeDom(() => ({ body: {} }));
+if (!globalThis.document) installFakeDom(() => ({ body: {} }));
 
 const { editSeat } = await import('../../../web/js/structures/structure-edit-pure.ts');
 const { editThread } = await import('../../../web/js/structures/structure-thread-edit-pure.ts');
@@ -13,7 +13,8 @@ const { paintThreadForm } = await import('../../../web/js/structures/structure-t
 const plan = EXAMPLE.structure.plan;
 const seatOf = (next, key) => next.seats.find((seat) => seat.key === key);
 const threadOf = (next, key) => [...next.threads, ...(next.templates || [])].find((thread) => thread.key === key);
-const standing = plan.threads[0];
+const seated = (thread) => thread.participants.filter((one) => one.party === 'seat' && one.entry === 'present').length;
+const standing = plan.threads.find((thread) => seated(thread) > 1);
 const template = plan.templates[0];
 const named = (box, tag, field) => box.querySelectorAll(tag).find((node) => node.dataset.field === field);
 
