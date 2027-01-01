@@ -53,19 +53,6 @@ test('mergeListViewState preserves valid fields, drops departed openMachine, and
   }
 });
 
-test('pendingCountByMachine counts per-machine decisions and ignores cross-machine enrollments', () => {
-  const counts = L.pendingCountByMachine([
-    { kind: 'enrollment', machineId: null, key: 'ABC-123' },
-    { kind: 'repository', machineId: 1, key: '/src/a' },
-    { kind: 'tool', machineId: 1, key: 'codex' },
-    { kind: 'root', machineId: 2, key: '/srv/work' },
-  ]);
-  assert.equal(counts.get(1), 2);
-  assert.equal(counts.get(2), 1);
-  assert.equal(counts.get(3), undefined);
-  assert.equal(L.pendingCountByMachine(null).size, 0);
-});
-
 test('machineCounters counts active tools, approved projects, and open sessions cleanly', () => {
   const c = col(1, 'box-a', {
     tools: [

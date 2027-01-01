@@ -12,16 +12,6 @@ export type MachineListViewState = {
   limit: number;
 };
 
-export type PendingDecisionItem = {
-  id: string;
-  kind: string;
-  machineId?: string | number | null;
-  machine: string | undefined;
-  label: string | undefined;
-  enabled?: boolean;
-  body?: MachineChoiceBody | null;
-};
-
 export type MachineToolCell = {
   outil: string;
   etat?: string;
@@ -59,15 +49,6 @@ export function mergeListViewState(prev: MachineListViewState | null | undefined
     showRights: p.showRights === true,
     limit: rawLimit,
   };
-}
-
-export function pendingCountByMachine(pendingList: PendingDecisionItem[] | null): Map<string | number, number> {
-  const counts: Map<string | number, number> = new Map();
-  for (const x of pendingList || []) {
-    if (!x || x.kind === 'enrollment' || x.machineId == null) continue;
-    counts.set(x.machineId, (counts.get(x.machineId) || 0) + 1);
-  }
-  return counts;
 }
 
 export function machineCounters(column: MachineColumn | null | undefined, toolsOf?: ((host: MachineHost) => MachineToolCell[]) | null): { tools: number; totalTools: number; projects: number; totalProjects: number; sessions: number } {
