@@ -403,7 +403,7 @@ test('regression #2714: leaveFor flushes stale updates when target vanishes duri
   }
 });
 
-test('the card room is measured again when the quota ribbon arrives, and the card and its draft stay (#2777)', async () => {
+test('the card room is measured again when the quota ribbon or the content above arrives, and the card and its draft stay (#2777)', async () => {
   const q = (id) => ({ request_id: id, thread_id: 1, thread_subject: `Fil ${id}`, author_handle: 'a@b', content: `Question ${id}?`, created_at: `2026-12-25T10:0${id}:00Z` });
   const header = dom.makeEl('header');
   const ribbon = dom.makeEl('div');
@@ -425,7 +425,7 @@ test('the card room is measured again when the quota ribbon arrives, and the car
     const stage = main.querySelector('.p2-carousel-stage');
     stage.isConnected = true;
     assert.equal(observers.length, 1, 'one room observer while the screen is mounted');
-    assert.deepEqual(observers[0].observed, [header, ribbon], 'watches the header and the quota ribbon');
+    assert.deepEqual(observers[0].observed, [header, ribbon, main], 'watches the header, the ribbon and what stands above the stage');
 
     const vars = {};
     layout.style = { setProperty: (k, v) => { vars[k] = v; }, removeProperty: (k) => { delete vars[k]; } };
@@ -449,6 +449,12 @@ test('the card room is measured again when the quota ribbon arrives, and the car
     top = 142;
     observers[0].cb();
     assert.equal(vars['--p2-card-h'], '742px', 'room comes back when the ribbon folds away');
+
+    top = 425;
+    observers[0].cb();
+    top = 152;
+    observers[0].cb();
+    assert.equal(vars['--p2-card-h'], '732px', 'room comes back once a welcome card above the stage leaves');
 
     forgetFrieze();
     assert.equal(observers[0].disconnected, true, 'forgetFrieze disconnects the room observer');

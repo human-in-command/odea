@@ -225,6 +225,7 @@
 #view-structures .st-hint { color: var(--muted); font-size: 12px; }
 #view-structures .st-lists { display: flex; gap: 8px; margin-left: 8px; pointer-events: auto; }
 #view-structures .st-list-button[aria-pressed="true"] { border-color: var(--accent); }
+#view-structures .st-list-button[hidden] { display: none; }
 #view-structures .st-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 #view-structures .st-card { display: block; box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; }
 #view-structures button.st-card { cursor: pointer; }
@@ -240,6 +241,7 @@
 #view-structures .st-chip-state { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: 11px var(--mono); }
 #view-structures .st-chip-state.st-strong { border-color: var(--text); color: var(--text); }
 #view-structures .st-meta { margin: 4px 0 0; color: var(--muted); font: 11px var(--mono); }
+#view-structures .st-card > .st-meta + .btn { margin-top: 8px; }
 #view-structures .st-reason { margin: 6px 0 0; line-height: 1.4; }
 #view-structures .st-name-button { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; pointer-events: auto; }
 #view-structures .st-pencil { color: var(--muted); font-size: .85em; }
@@ -417,7 +419,7 @@
 
 @media (max-width: 760px) {
   #view-structures .st-title { left: 0; right: 0; top: 0; box-sizing: border-box; min-height: 58px; flex-wrap: wrap; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  #view-structures .st-lists { flex-basis: 100%; margin-left: 0; }
+  #view-structures .st-lists { flex-basis: 100%; flex-wrap: wrap; margin-left: 0; }
   #view-structures .st-zoom { top: auto; right: 16px; bottom: 16px; left: auto; }
   #view-structures .st-grip { display: none; }
   #view-structures .st-save { display: none; }
@@ -425,6 +427,7 @@
   #view-structures .st-notice { bottom: 96px; flex-wrap: wrap; width: calc(100% - 32px); }
   #view-structures .st-panel .st-cells small { font-size: 10px; }
   #view-structures .st-meta { font-size: 12px; }
+  #view-structures .st-panel .btn { min-height: 44px; }
   #view-structures .st-panel .st-cells span { font-size: 15px; }
   #view-structures .st-mini { top: auto; bottom: 16px; width: 104px; height: 64px; }
   #view-structures .st-panel {

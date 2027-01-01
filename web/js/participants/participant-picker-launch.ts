@@ -221,7 +221,7 @@ export function createLaunch(ctx: PickerContext): LaunchApi {
   const updateNote = () => renderNote(ctx, selection.draftNeedsApproval);
   const updateArbitrationUi = () => renderArbitrationUi(ctx, selection.applyLevelCard);
   const onModelEffortChange = () => {
-    updateEffortUi(); updatePlaceholderRole(); updateToolsGrid(); updateArbitrationUi();
+    updateEffortUi(); updatePlaceholderRole(); updateToolsGrid(); updateArbitrationUi(); ctx.updateSentenceAndFooter();
   };
   const updateEffortUi = () => renderEffortUi(ctx, onModelEffortChange);
 
