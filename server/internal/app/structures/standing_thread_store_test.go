@@ -22,8 +22,9 @@ type openedThread struct {
 }
 
 type threadStore struct {
-	opened []*openedThread
-	named  map[int64]map[domain.PlanDocumentKey]int64
+	opened  []*openedThread
+	settled []int64
+	named   map[int64]map[domain.PlanDocumentKey]int64
 }
 
 func (store *threadStore) ListStandingThreads(_ context.Context, crewID int64) ([]domain.CrewThreadOrigin, error) {
@@ -65,6 +66,11 @@ func (store *threadStore) EnterOwner(_ context.Context, threadID, _ int64, _ tim
 
 func (store *threadStore) EnterStandingThread(_ context.Context, threadID int64, sessionIDs []int64, _ time.Time) error {
 	store.opened[threadID-1].entered = append(store.opened[threadID-1].entered, sessionIDs...)
+	return nil
+}
+
+func (store *threadStore) SettleCrewWakes(_ context.Context, crewID int64) error {
+	store.settled = append(store.settled, crewID)
 	return nil
 }
 

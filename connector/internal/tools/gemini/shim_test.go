@@ -3,6 +3,7 @@ package gemini
 import (
 	"bytes"
 	"encoding/json"
+	"odea/connector/internal/machine"
 	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
@@ -46,7 +47,7 @@ func (*fakeShimService) Log(string)               {}
 
 func trialAgent(t *testing.T) *Agent {
 	t.Helper()
-	d := t.TempDir()
+	d := machine.RealPath(t.TempDir())
 	testhome.Set(t, d)
 	a := &Agent{
 		goos:          "linux",

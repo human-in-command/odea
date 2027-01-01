@@ -46,6 +46,9 @@ func TestACrewOpensItsStandingThreadsOnceAndFollowsItsPlan(t *testing.T) {
 	if daily.origin.IsKept || store.opened[1].origin.IsKept || daily.reserved {
 		t.Error("a removed crew keeps its threads")
 	}
+	if !slices.Equal(store.settled, []int64{1, 1, 1}) {
+		t.Errorf("who is woken was settled for crews %v, want once for each change", store.settled)
+	}
 }
 
 func TestACrewNamesAnotherDocument(t *testing.T) {

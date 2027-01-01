@@ -156,3 +156,11 @@ func TestAnAgentNamedWithoutItsSessionIsTheOneAlreadyThere(t *testing.T) {
 		t.Errorf("inviting again a seat already in the thread gives %+v", got)
 	}
 }
+
+func TestAnOpeningIsJudgedWithTheTemplateItNames(t *testing.T) {
+	asked := AskedGesture{Kind: StructureGestureOpenThread, Thread: 9, By: leftActor.Asked, Template: "review"}
+	judged := observedCrewWork().gesturesOf(asked, GestureSurroundings{Asked: []GestureActor{leftActor}})
+	if len(judged) != 1 || judged[0].Template != "review" || judged[0].Thread.ID != 0 {
+		t.Errorf("judged = %+v, want an opening from the template", judged)
+	}
+}

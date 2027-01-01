@@ -214,6 +214,7 @@ type Stores struct {
 	WarmHibernate      workerports.WarmHibernateRepository
 	ThreadFreshness    workerports.ThreadFreshnessRepository
 	AgentlessThreads   workerports.AgentlessThreadRepository
+	ThreadEndings      workerports.ThreadEndingRepository
 	SessionExpiry      workerports.SessionExpiryRepository
 	HandoffSweep       workerports.HandoffSweepRepository
 	HandoffActionSweep workerports.HandoffActionSweepRepository

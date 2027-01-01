@@ -78,6 +78,7 @@ type Stores struct {
 	UIPostContext         messagingports.UIPostContextRepository
 	PublicAgentNames      ports.PublicAgentNameResolver
 	ThreadZDR             ports.ThreadZDRRepository
+	CrewTemplates         messagingports.CrewTemplateRepository
 }
 
 type Service struct {
@@ -157,6 +158,7 @@ type CreateThreadInput struct {
 	DocReadOnly  bool
 	// WithoutMe opens the thread for its participants without its creator entering it.
 	WithoutMe bool
+	Template  string
 }
 
 type ListThreadsInput struct {

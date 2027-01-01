@@ -61,7 +61,7 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 			return err
 		}
 	}
-	return nil
+	return s.threadEntries.SettleCrewWakes(ctx, crew.ID)
 }
 
 func (s *Service) updateKeptThread(ctx context.Context, ownerUserID int64, crew domain.Crew, former, plan domain.StructurePlan,

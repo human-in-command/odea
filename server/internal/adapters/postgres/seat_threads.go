@@ -13,7 +13,7 @@ import (
 
 func (r *OrchestrationRepo) EnterSeatThreads(ctx context.Context, sessionID int64, now time.Time) error {
 	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		return enterSeatThreads(txCtx, QuerierFromContext(txCtx, r.pool), r.crypto, sessionID, now)
+		return takeSeat(txCtx, QuerierFromContext(txCtx, r.pool), r.crypto, sessionID, now)
 	})
 }
 

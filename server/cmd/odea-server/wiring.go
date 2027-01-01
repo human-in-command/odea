@@ -359,6 +359,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		WarmHibernate:      repos.worker,
 		ThreadFreshness:    repos.worker,
 		AgentlessThreads:   repos.worker,
+		ThreadEndings:      repos.worker,
 		SessionExpiry:      repos.worker,
 		HandoffSweep:       repos.worker,
 		HandoffActionSweep: repos.worker,
