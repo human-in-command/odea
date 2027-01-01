@@ -38,7 +38,7 @@ func TestOpenSeatsForListsOnlySeatsOpenToTheAudience(t *testing.T) {
 	}
 }
 
-func TestChooseSeatReceiverForPassesAnUnheldSeatUpward(t *testing.T) {
+func TestChooseSeatReceiverForClimbsPastUnheldSeatsForTheOwnersAgents(t *testing.T) {
 	base := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
 	plan := StructurePlan{Seats: []Seat{
 		{Key: "desk", Name: "Desk", Above: "lead"},
@@ -49,7 +49,7 @@ func TestChooseSeatReceiverForPassesAnUnheldSeatUpward(t *testing.T) {
 		{Seat: "lead", Candidate: SeatReceiverCandidate{Lineage: 7, StartedAt: base}},
 		{Seat: "top", Candidate: SeatReceiverCandidate{Lineage: 8, StartedAt: base}},
 	}
-	all := func(int64) bool { return true }
+	all := func(SeatKey) bool { return true }
 	if got, ok := ChooseSeatReceiverFor(plan, "desk", holds, all); !ok || got != 7 {
 		t.Fatalf("unheld desk = %d, %v; want the lead, 7", got, ok)
 	}
@@ -61,23 +61,37 @@ func TestChooseSeatReceiverForPassesAnUnheldSeatUpward(t *testing.T) {
 	}
 }
 
-func TestChooseSeatReceiverForStopsAtAHeldSeatWithNoReachableHolder(t *testing.T) {
+func TestChooseSeatReceiverForOutsideOnlyReachesAHeldOpenSeat(t *testing.T) {
 	base := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
 	plan := StructurePlan{Seats: []Seat{
 		{Key: "desk", Name: "Desk", Above: "lead"},
 		{Key: "lead", Name: "Lead", Above: "top"},
 		{Key: "top", Name: "Top"},
 	}}
+	// desk open but empty, lead held but closed to the outside, top held and open.
+	openToOutside := func(key SeatKey) bool { return key == "desk" || key == "top" }
 	holds := []SeatReceiverHold{
 		{Seat: "lead", Candidate: SeatReceiverCandidate{Lineage: 7, StartedAt: base}},
 		{Seat: "top", Candidate: SeatReceiverCandidate{Lineage: 8, StartedAt: base}},
 	}
-	onlyTop := func(lineage int64) bool { return lineage == 8 }
-	if _, ok := ChooseSeatReceiverFor(plan, "desk", holds, onlyTop); ok {
-		t.Fatal("lead held but unreachable = ok, want no receiver: the write must not climb past a held seat")
+	if got, ok := ChooseSeatReceiverFor(plan, "desk", holds, openToOutside); !ok || got != 8 {
+		t.Fatalf("outside past a closed held seat = %d, %v; want the open top, 8", got, ok)
 	}
-	noneHeld := []SeatReceiverHold{{Seat: "top", Candidate: SeatReceiverCandidate{Lineage: 8, StartedAt: base}}}
-	if got, ok := ChooseSeatReceiverFor(plan, "desk", noneHeld, onlyTop); !ok || got != 8 {
-		t.Fatalf("unheld desk, reachable top = %d, %v; want 8", got, ok)
+	closedTop := []SeatReceiverHold{{Seat: "lead", Candidate: SeatReceiverCandidate{Lineage: 7, StartedAt: base}}}
+	if _, ok := ChooseSeatReceiverFor(plan, "desk", closedTop, openToOutside); ok {
+		t.Fatal("no open held seat above = ok, want none: nobody receives")
+	}
+}
+
+func TestChooseSeatReceiverForOutsideNeverClimbsToAClosedSeat(t *testing.T) {
+	base := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	plan := StructurePlan{Seats: []Seat{
+		{Key: "desk", Name: "Desk", Above: "top"},
+		{Key: "top", Name: "Top"},
+	}}
+	holds := []SeatReceiverHold{{Seat: "top", Candidate: SeatReceiverCandidate{Lineage: 8, StartedAt: base}}}
+	onlyDesk := func(key SeatKey) bool { return key == "desk" }
+	if _, ok := ChooseSeatReceiverFor(plan, "desk", holds, onlyDesk); ok {
+		t.Fatal("climb to a closed seat = ok, want none")
 	}
 }

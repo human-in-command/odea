@@ -33,25 +33,23 @@ type SeatReceiverHold struct {
 	Candidate SeatReceiverCandidate
 }
 
-// ChooseSeatReceiverFor picks the session that receives a write to an open seat. The
-// write goes up only while a seat has no holder at all. At the first seat that has one,
-// only the holders the writer can already reach compete; with none reachable, there is
-// no receiver and the write goes nowhere.
-func ChooseSeatReceiverFor(plan StructurePlan, open SeatKey, holds []SeatReceiverHold, reachable func(lineage int64) bool) (int64, bool) {
+// ChooseSeatReceiverFor picks the session that receives a write to an open seat. Going
+// up from the requested seat, the first seat that admits the writer and has a holder
+// receives the write; the least loaded holder of that seat wins. For the owner's agents
+// every seat admits them, open or not. For another account only seats open to it do.
+// Nothing is found when no admitted seat above has a holder.
+func ChooseSeatReceiverFor(plan StructurePlan, open SeatKey, holds []SeatReceiverHold, admits func(key SeatKey) bool) (int64, bool) {
 	for key, steps := open, 0; key != "" && steps <= len(plan.Seats); steps++ {
-		var candidates []SeatReceiverCandidate
-		held := false
-		for _, hold := range holds {
-			if hold.Seat != key {
-				continue
+		if admits(key) {
+			var candidates []SeatReceiverCandidate
+			for _, hold := range holds {
+				if hold.Seat == key {
+					candidates = append(candidates, hold.Candidate)
+				}
 			}
-			held = true
-			if reachable(hold.Candidate.Lineage) {
-				candidates = append(candidates, hold.Candidate)
+			if len(candidates) > 0 {
+				return ChooseSeatReceiver(candidates)
 			}
-		}
-		if held {
-			return ChooseSeatReceiver(candidates)
 		}
 		seat, known := plan.seat(key)
 		if !known {
