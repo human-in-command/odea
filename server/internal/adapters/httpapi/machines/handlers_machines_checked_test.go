@@ -41,8 +41,8 @@ func TestMachineRepositoryCheckedFollowsTheLaunchRule(t *testing.T) {
 			name:      "declared under a trusted root that is not confirmed",
 			toApprove: false,
 			choices: []machinesports.MachineInventoryChoiceRow{
-				choice("root", "/srv/trusted", "confirmed"),
-				choice("trusted_root", "/srv/trusted", "detected"),
+				choice("root", "/srv/trusted", "detected"),
+				choice("trusted_root", "/srv/trusted", "confirmed"),
 			},
 			wantChecked: false,
 		},
