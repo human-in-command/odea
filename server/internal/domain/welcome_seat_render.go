@@ -35,7 +35,10 @@ func (seat Seat) isOpenToOutside() bool {
 
 func welcomeSeatLimits(seat Seat, held *WelcomeSeat, humanName string) []string {
 	level := fmt.Sprintf("level %s at most", seat.Levels.Highest)
-	if seat.Levels.Lowest != "" {
+	switch {
+	case seat.Levels.Highest == "":
+		level = "no highest level yet"
+	case seat.Levels.Lowest != "":
 		level = fmt.Sprintf("level from %s to %s", seat.Levels.Lowest, seat.Levels.Highest)
 	}
 	limits := []string{level, "held by " + welcomeLimit(seat.HeldBy, "session")}

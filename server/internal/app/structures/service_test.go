@@ -55,6 +55,8 @@ type memoryStore struct {
 	seated   map[domain.SeatKey][]int64
 	kept     []domain.SeatKey
 	told     map[int64]string
+	loads    map[domain.SeatKey][]domain.SeatHolderLoad
+	weighed  []domain.SeatKey
 }
 
 func (store *memoryStore) CreateStructure(_ context.Context, record domain.StructureRecord, first domain.StructureVersion) (int64, error) {

@@ -1,0 +1,85 @@
+package domain
+
+import (
+	"strings"
+	"testing"
+)
+
+func supportSheet() StructureSheet {
+	structure := supportStructure()
+	repository := int64(12)
+	return StructureSheet{
+		Record: StructureRecord{ID: 5, Name: structure.Name, LastVersion: 4, LastValidated: 3},
+		Version: StructureVersion{
+			StructureID: 5, Number: 4, Name: structure.Name, Purpose: structure.Purpose, Plan: structure.Plan, Documents: map[PlanDocumentKey]int64{"price-list": 7},
+		},
+		DocumentTitles: map[int64]string{7: "Prices"},
+		Crews: []StructureSheetCrew{{
+			Crew: CrewAtWork{Crew: Crew{ID: 8, StructureID: 5, Version: 3, RepositoryID: &repository, Name: "Shop", Mode: CrewObserves}},
+			Plan: structure.Plan, Holders: map[SeatKey][]string{"desk": {"claude@workstation#aaaaa"}}, OwnSeat: "desk",
+			Under: []StructureSeatLoad{{Seat: "billing", Holders: []SeatHolderLoad{{Session: "claude@workstation#bbbbb", OpenRequests: 2, Load: WelcomeSeatLoad{Received: 3}}}}},
+		}},
+		HiddenCrews: 2, ComparedWith: 3, Comparison: &StructureComparison{},
+		Human: WelcomeAskHuman{Name: ptrStr("Alice")},
+	}
+}
+
+func TestRenderStructureSheet(t *testing.T) {
+	sheet := supportSheet()
+	text := RenderStructureSheet(sheet)
+	for _, want := range []string{
+		`Structure #5 "Support": Answer the customers of a shop.`,
+		`version 4, draft; version 3 is validated, and crews follow it`,
+		`, at the top: level`, `, under desk: level from standard to`, `reinforced past 3 open requests per session`,
+		`  brief: Sort the requests of {name}.`,
+		`pinned: price-list (document #7 "Prices")`,
+		`- invoice "One invoice": billing`, `may enter: desk`, `the outside`, `closes after a reply from desk`,
+		"- #8 \"Shop\", project #12, version 3, observe\n  desk: claude@workstation#aaaaa\n  billing: nobody",
+		`  - billing, claude@workstation#bbbbb: 2 open requests · since this place was taken, 3 messages received in the threads it is still in and none sent`,
+		`- crews you may not see: 2`,
+		`Compared with version 3: nothing changes for the crews.`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the sheet lacks %q:\n%s", want, text)
+		}
+	}
+	sheet.Comparison.Changes = []StructureChange{{Kind: StructureChangeEdited, Object: StructureObjectSeat, Key: "desk", Field: "held_by", Effect: StructureEffectTightens}}
+	if text := RenderStructureSheet(sheet); !strings.Contains(text, "Compared with version 3:\n- edited seat desk, held_by (tightens)") {
+		t.Errorf("the change is not told:\n%s", text)
+	}
+}
+
+func TestRenderStructureSaved(t *testing.T) {
+	for name, check := range map[string]struct {
+		change func(*StructureSheet)
+		want   string
+	}{
+		"beside a validated version": {func(*StructureSheet) {}, "Crews stay on version 3 until the owner validates this one."},
+		"followed":                   {func(sheet *StructureSheet) { sheet.Record.LastValidated, sheet.Crews[0].Crew.Version = 0, 4 }, "It already applies to 1 crew."},
+		"alone": {func(sheet *StructureSheet) {
+			sheet.Record.LastValidated, sheet.Crews, sheet.IsInstallable = 0, nil, true
+		}, "odea structure install 5 --version 4"},
+		"with the owner": {func(sheet *StructureSheet) {
+			sheet.Record.LastValidated, sheet.Crews, sheet.AloneRefusal = 0, nil, CheckDraftWithoutOwner(sheet.Version.Plan).ChangeRefusal()
+		}, "it opens the outside"},
+		"unfinished": {func(sheet *StructureSheet) {
+			sheet.Missing = ValidateStructure(Structure{Name: "Support"})
+		}, "Not ready to be put to work: What the structure is for"},
+	} {
+		sheet := supportSheet()
+		check.change(&sheet)
+		if text := RenderStructureSaved(sheet); !strings.Contains(text, check.want) || !strings.Contains(text, "version 4 is saved as a draft") {
+			t.Errorf("%s: want %q:\n%s", name, check.want, text)
+		}
+	}
+}
+
+func TestRenderStructureList(t *testing.T) {
+	text := RenderStructureList([]StructureRecord{{ID: 5, Name: "Support", Purpose: "Answers", LastVersion: 4, LastValidated: 3}, {ID: 6, Name: "Night", LastVersion: 1, LastValidated: 1}})
+	if want := "#5 \"Support\", version 4, draft (version 3 is validated): Answers\n#6 \"Night\", version 1, validated"; text != want {
+		t.Errorf("list = %q, want %q", text, want)
+	}
+	if !strings.Contains(RenderStructureList(nil), "odea structure new") {
+		t.Error("an empty list does not say how to start")
+	}
+}

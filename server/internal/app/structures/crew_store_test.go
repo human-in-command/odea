@@ -94,3 +94,8 @@ func (store *memoryStore) RecordStructureChange(_ context.Context, _ int64, chan
 func (store *memoryStore) ListStructureChanges(context.Context, int64, int64) ([]domain.StructureChangeRecord, error) {
 	return slices.Clone(store.changes), nil
 }
+
+func (store *memoryStore) ListSeatLoads(_ context.Context, _ int64, seats []domain.SeatKey) (map[domain.SeatKey][]domain.SeatHolderLoad, error) {
+	store.weighed = seats
+	return store.loads, nil
+}

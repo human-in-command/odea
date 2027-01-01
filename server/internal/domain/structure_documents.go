@@ -33,3 +33,15 @@ func CheckReadableDocuments(documents map[PlanDocumentKey]int64, readable map[in
 	}
 	return nil
 }
+
+func (plan StructurePlan) KeptDocuments(documents map[PlanDocumentKey]int64) map[PlanDocumentKey]int64 {
+	kept := map[PlanDocumentKey]int64{}
+	for _, thread := range slices.Concat(plan.Threads, plan.Templates) {
+		for _, key := range thread.Documents {
+			if documentID, given := documents[key]; given {
+				kept[key] = documentID
+			}
+		}
+	}
+	return kept
+}

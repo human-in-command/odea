@@ -1,0 +1,107 @@
+package structures
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
+)
+
+func sentBack(t *testing.T, sheet domain.StructureSheet) domain.Structure {
+	t.Helper()
+	text, err := domain.WriteStructureText(sheet.Version.Snapshot().Structure)
+	if err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	read, refusal := domain.ReadStructureText(text)
+	if refusal != nil {
+		t.Fatalf("read: %s", refusal.Why)
+	}
+	return read
+}
+
+func TestWhatAnAgentReadsIsSentBackAsNoChange(t *testing.T) {
+	service, _ := newBench()
+	ctx := context.Background()
+	structure := created(t, service, alice, twoSeatDraft("Réponds à l'équipe <nuit>."))
+	sheet, err := service.Sheet(ctx, helper, structure, 1)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	text := sentBack(t, sheet)
+	_, err = service.SaveText(ctx, helper, structure, 1, text, "Same")
+	wantRefusal(t, "send back what was read", err, apiv3.CodeStructureUnchanged)
+
+	text.Plan.Seats[0].Brief = "Answer."
+	saved, err := service.SaveText(ctx, helper, structure, 1, text, "Shorter")
+	if err != nil || saved.Version.Number != 2 || saved.Version.Documents["rules"] != 7 || saved.ComparedWith != 1 || len(saved.Comparison.Changes) != 1 || !saved.IsInstallable {
+		t.Fatalf("saved = %+v, %v", saved, err)
+	}
+	_, err = service.SaveText(ctx, helper, structure, 1, text, "Late")
+	wantRefusal(t, "send a text written on an older version", err, apiv3.CodeStaleVersion)
+	_, err = service.SaveText(ctx, helper, structure, 9, text, "Ahead")
+	wantRefusal(t, "send a text written on a version to come", err, apiv3.CodeStaleVersion)
+	text.Plan.Seats = slices.Clone(text.Plan.Seats)
+	slices.Reverse(text.Plan.Seats)
+	if moved, err := service.SaveText(ctx, helper, structure, 2, text, "Order"); err != nil || len(moved.Comparison.Changes) != 0 {
+		t.Errorf("another order = %+v, %v", moved.Comparison, err)
+	}
+}
+
+func TestTheHolderOfASeatReadsTheLoadUnderIt(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	structure := created(t, service, alice, twoSeatDraft(""))
+	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	store.loads = map[domain.SeatKey][]domain.SeatHolderLoad{"billing": {{Session: "claude@workstation#bbbbb", OpenRequests: 2}}}
+	store.caller.CrewID, store.caller.Seat = 1, "desk"
+	above, err := service.Sheet(ctx, helper, structure, 0)
+	if err != nil || len(above.Crews) != 1 || len(above.Crews[0].Under) != 1 || above.Crews[0].Under[0].Holders[0].OpenRequests != 2 || !slices.Equal(store.weighed, []domain.SeatKey{"billing"}) {
+		t.Errorf("above = %+v, %v, weighed %v", above.Crews, err, store.weighed)
+	}
+	store.caller.Seat, store.weighed = "billing", nil
+	if below, err := service.Sheet(ctx, helper, structure, 0); err != nil || len(below.Crews[0].Under) != 0 || store.weighed != nil {
+		t.Errorf("below = %+v, %v", below.Crews, err)
+	}
+	store.caller.CrewID, store.caller.Seat = 0, ""
+	apart, err := service.Sheet(ctx, helper, structure, 0)
+	if err != nil || len(apart.Crews) != 0 || apart.HiddenCrews != 1 || !strings.Contains(domain.RenderStructureSheet(apart), "crews you may not see: 1") {
+		t.Errorf("apart = %+v, %v", apart, err)
+	}
+}
+
+func TestACrewSetUpByAnAgentObserves(t *testing.T) {
+	service, store := newBench()
+	structure := created(t, service, helper, twoSeatDraft(""))
+	if _, err := service.InstallForAgent(context.Background(), helper, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewBlocks}); err != nil || store.crews[0].Mode != domain.CrewObserves {
+		t.Errorf("installed = %+v, %v", store.crews, err)
+	}
+}
+
+func TestALiaisonSessionReadsNoStructure(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	structure := created(t, service, alice, twoSeatDraft(""))
+	store.caller.IsLiaison = true
+	text := domain.Structure{Name: "Mine"}
+	for name, call := range map[string]func() error{
+		"list":   func() error { _, err := service.ListForAgent(ctx, helper); return err },
+		"read":   func() error { _, err := service.Sheet(ctx, helper, structure, 0); return err },
+		"create": func() error { _, err := service.CreateFromText(ctx, helper, text, ""); return err },
+		"save":   func() error { _, err := service.SaveText(ctx, helper, structure, 1, text, ""); return err },
+		"install": func() error {
+			_, err := service.InstallForAgent(ctx, helper, CrewSetup{StructureID: structure})
+			return err
+		},
+	} {
+		wantRefusal(t, name, call(), apiv3.CodeAccessDenied)
+	}
+	if len(store.records) != 1 {
+		t.Error("a liaison session wrote a structure")
+	}
+}
