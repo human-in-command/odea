@@ -27,7 +27,12 @@ type Stores struct {
 }
 
 type Service struct {
-	stores Stores
+	stores    Stores
+	spawnable func(ctx context.Context, ownerUserID int64) (map[int64][]domain.Installation, error)
+}
+
+func (s *Service) SetSpawnableInstallations(fn func(ctx context.Context, ownerUserID int64) (map[int64][]domain.Installation, error)) {
+	s.spawnable = fn
 }
 
 func NewService(stores Stores) *Service {

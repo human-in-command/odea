@@ -74,6 +74,7 @@ func (h *Handler) buildMachineOverviewJSON(
 	// Only the owner sets its inventory choices; the platform administrator also sees other
 	// people's machines (`owner` names their owner).
 	mine := mr.OwnerUserID == actor.UserID
+	launchState, launchable, counted := domain.MachineLaunchScopeOf(machineProjects(reposOut), idx.launchableMachines[mr.ID])
 	out := machineOverviewJSON{
 		ID:                  mr.ID,
 		Machine:             mr.Name,
@@ -88,6 +89,9 @@ func (h *Handler) buildMachineOverviewJSON(
 		Installations:       instRes.instsOut,
 		Sessions:            sOut,
 		Repositories:        reposOut,
+		LaunchState:         launchState,
+		LaunchableProjects:  launchable,
+		CountedProjects:     counted,
 		MissingRepositories: missingRepos,
 		RepositoriesToCheck: reposToCheck,
 		ToConfirm:           toConfirmCount,

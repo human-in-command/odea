@@ -154,3 +154,12 @@ test('paginateMachines slices large fleets (150 machines) cleanly into chunks', 
   assert.equal(p2.visible.length, 150);
   assert.equal(p2.remaining, 0);
 });
+
+test('the launch line shows the server rule: all, some, none, no declared folder', () => {
+  assert.deepEqual(L.launchScopeLine({ state: 'all', launchable: 3, projects: 3 }), { key: 'machines.launch_all', n: 3, m: 3 });
+  assert.deepEqual(L.launchScopeLine({ state: 'some', launchable: 1, projects: 4 }), { key: 'machines.launch_some', n: 1, m: 4 });
+  assert.deepEqual(L.launchScopeLine({ state: 'none', launchable: 0, projects: 2 }), { key: 'machines.launch_none', n: 0, m: 0 });
+  assert.deepEqual(L.launchScopeLine({ state: 'none', launchable: 0, projects: 0 }), { key: 'machines.launch_none', n: 0, m: 0 });
+  assert.deepEqual(L.launchScopeLine(null), { key: 'machines.launch_none', n: 0, m: 0 });
+  assert.deepEqual(L.launchScopeLine(undefined), { key: 'machines.launch_none', n: 0, m: 0 });
+});

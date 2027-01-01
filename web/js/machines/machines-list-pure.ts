@@ -134,3 +134,11 @@ export function paginateMachines(columns: MachineColumn[] | null, limit: number 
     total: list.length,
   };
 }
+
+export type LaunchScopeInput = { state: string; launchable: number; projects: number } | null | undefined;
+
+export function launchScopeLine(scope: LaunchScopeInput): { key: 'machines.launch_all' | 'machines.launch_some' | 'machines.launch_none'; n: number; m: number } {
+  if (!scope || scope.state === 'none' || scope.projects === 0) return { key: 'machines.launch_none', n: 0, m: 0 };
+  if (scope.state === 'all') return { key: 'machines.launch_all', n: scope.launchable, m: scope.projects };
+  return { key: 'machines.launch_some', n: scope.launchable, m: scope.projects };
+}

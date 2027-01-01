@@ -24,7 +24,7 @@ import { anyLaunchRight, boardColumns, ignoredRepos, projectRows, toolRows,
 import type { BoardColumn, BoardToolRow } from './machines-board-pure.ts';
 import { captureView, restoreView, titleOf, typingIn } from './machines-redraw.ts';
 import type { SavedState } from './machines-redraw.ts';
-import { filterMachineColumns, machineCounters, MACHINES_PAGE_SIZE, mergeListViewState,
+import { filterMachineColumns, launchScopeLine, machineCounters, MACHINES_PAGE_SIZE, mergeListViewState,
   paginateMachines, pendingCountByMachine, statusFilterCounts } from './machines-list-pure.ts';
 import { commandsWaiting, firstDecisionTab, withCommandDecisions } from './machines-commands-pure.ts';
 import { wantCommandFocus } from './machines-commands.ts';
@@ -281,12 +281,19 @@ function machineRow(c: BoardColumn, m: ScreenModel, pendingCount: number) {
   const counts = machineCounters(c, machineTools);
   const consents = c.host ? machineTools(c.host).filter(awaitsConsent).length : 0;
   const counted = (place: 'tools'|'projects'|'sessions', text: string | null) => (unreadAt(place, c.unread) ? tp('machines.unread_in', { part: tp(UNREAD_LABELS[place]) }) : text);
-  const counters = [
-    counted('tools', tn('machines.count_tools', counts.tools)),
-    consents ? tn('consent.n_waiting', consents) : null,
-    counted('projects', tn('machines.count_projects', counts.projects)),
-    counted('sessions', counts.sessions ? tn('machines.count_sessions', counts.sessions) : null),
-  ].filter(Boolean).join(' · ');
+  const texts = (items: Array<string | null>) => items.filter((text): text is string => !!text).map((text) => h('span', { text }));
+  const launch = launchScopeLine(c.host && c.host.launch_state ? { state: c.host.launch_state, launchable: c.host.launchable_projects ?? 0, projects: c.host.counted_projects ?? 0 } : null);
+  const launchText = tp(launch.key, { n: launch.n, m: launch.m });
+  const launchNode = unreadAt('projects', c.unread)
+    ? h('span', { text: tp('machines.unread_in', { part: tp(UNREAD_LABELS.projects) }) })
+    : h('button', { class: 'ml-launch-btn', type: 'button', text: launchText, 'aria-label': `${launchText} · ${c.name}`,
+        dataset: { key: `launch|${c.id}` }, onclick: () => openMachineTab(c.id, 'rights') });
+  const parts = [
+    ...texts([counted('tools', tn('machines.count_tools', counts.tools)), consents ? tn('consent.n_waiting', consents) : null]),
+    launchNode,
+    ...texts([counted('sessions', counts.sessions ? tn('machines.count_sessions', counts.sessions) : null)]),
+  ];
+  const counters = h('div', { class: 'ml-counters' }, ...parts.flatMap((part, i) => (i ? [h('span', { text: ' · ' }), part] : [part])));
 
   return h('div', { class: `ml-item ${c.health}${isOpen ? ' open' : ''}`, dataset: { machine: c.name } },
     h('div', { class: 'ml-row' },
@@ -298,8 +305,8 @@ function machineRow(c: BoardColumn, m: ScreenModel, pendingCount: number) {
         h('span', { class: 'ml-name-col' },
           h('span', { class: 'ml-machine-name', text: c.name }),
           c.owner ? h('span', { class: 'ml-owner', text: tp('machines.owned_by', { owner: c.owner }) }) : null),
-        machineState(c),
-        h('span', { class: 'ml-counters', text: counters })),
+        machineState(c)),
+      counters,
       h('div', { class: 'ml-row-actions' },
         pendingCount ? decideButton(c, pendingCount, m.machines) : null,
         c.health === 'cut' && c.host ? reconnectButton(c.host, CONNECT_VIEW) : null,

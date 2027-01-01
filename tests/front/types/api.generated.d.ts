@@ -2222,6 +2222,9 @@ export interface Apiv3MachineOverview {
   installations: Apiv3MachineInstallation[] | null;
   sessions: Apiv3MachineSessionItem[] | null;
   repositories: Apiv3MachineRepository[] | null;
+  launch_state: string;
+  launchable_projects: number;
+  counted_projects: number;
   missing_repositories: number;
   repositories_to_check: number;
   to_confirm: number;

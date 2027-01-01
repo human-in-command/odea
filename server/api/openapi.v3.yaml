@@ -30827,10 +30827,13 @@ components:
         - access_cut
         - capabilities
         - connector
+        - counted_projects
         - id
         - installations
         - inventory
         - kind
+        - launch_state
+        - launchable_projects
         - machine
         - mine
         - missing_repositories
@@ -30854,6 +30857,8 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3MachineConnector'
             - type: 'null'
+        counted_projects:
+          type: integer
         global_mcp_policy:
           $ref: '#/components/schemas/Apiv3MachineGlobalMCPPolicy'
         global_mcps:
@@ -30877,6 +30882,10 @@ components:
           enum:
             - application
             - machine
+        launch_state:
+          type: string
+        launchable_projects:
+          type: integer
         launches_elsewhere:
           type: boolean
         load:
