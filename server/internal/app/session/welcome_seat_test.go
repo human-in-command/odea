@@ -18,7 +18,7 @@ func TestWelcomeSheetCarriesTheSeat(t *testing.T) {
 		MachineName: "workstation",
 		OwnerUserID: 1,
 	}, reqTotal: 1}
-	service := NewService(nil, Stores{Queries: repo, WelcomeContext: repo, WelcomeInbox: repo, News: repo, ThreadZDR: repo}, nil, welcomeTestClock{now: now}, "test")
+	service := NewService(nil, Stores{Queries: repo, WelcomeContext: repo, WelcomeSeats: repo, WelcomeInbox: repo, News: repo, ThreadZDR: repo}, nil, welcomeTestClock{now: now}, "test")
 	actor := domain.Actor{Kind: domain.ActorSession, SessionID: 7, AgentID: 11}
 	read := func(short bool) string {
 		t.Helper()

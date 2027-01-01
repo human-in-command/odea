@@ -9,7 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
+	sessionports "odea/server/internal/ports/session"
 )
+
+var _ sessionports.WelcomeSeatRepository = (*SessionRepo)(nil)
 
 func (r *SessionRepo) GetWelcomeSeat(ctx context.Context, ownerUserID, sessionID int64) (*domain.WelcomeSeat, error) {
 	querier := QuerierFromContext(ctx, r.pool)
