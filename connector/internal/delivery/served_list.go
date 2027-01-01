@@ -61,6 +61,7 @@ type Deliverer struct {
 	// OnActivity: notifies SessionsLoop of a handover (`rereadList`
 	// true) or of a delivery / entry of a message (`rereadList` false).
 	OnActivity func(rereadList bool)
+	OnEnded    func(tool, key string, session int64)
 	Use        func(tool string) (release func(), free bool)
 
 	mu          sync.Mutex
@@ -139,6 +140,12 @@ func (l *Deliverer) held(tool string) bool {
 func (l *Deliverer) reportActivity(rereadList bool) {
 	if l.OnActivity != nil {
 		l.OnActivity(rereadList)
+	}
+}
+
+func (l *Deliverer) reportEnded(s *Served) {
+	if l.OnEnded != nil {
+		l.OnEnded(s.Tool, s.Key, s.SessionID)
 	}
 }
 
@@ -303,6 +310,7 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 		// key: /clear, a new conversation. Only one is served (an audit
 		// finding).
 		l.shut(s, fmt.Sprintf("replaced by session %d (same process %d)", sid, pid), false)
+		l.reportEnded(s)
 	}
 	var liv contract.Delivery
 	fresh := false
@@ -428,6 +436,7 @@ func (l *Deliverer) shut(s *Served, why string, detach bool) {
 	}
 	l.mu.Unlock()
 	if detach {
+		l.reportEnded(s)
 		_, err := l.Call("DELETE", fmt.Sprintf("/api/v3/sessions/%d", s.SessionID),
 			detachSessionRequest{Reason: detachReason(why)}, 5*time.Second, s.SessionID)
 		if err == nil {

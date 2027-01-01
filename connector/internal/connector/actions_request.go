@@ -294,6 +294,9 @@ func (c *Connector) performAction(d decodedAction) {
 	c.Journal(fmt.Sprintf("action %s : %s %s", id, res.Status, journalDetail(res)))
 	c.settleAction(id, res)
 	c.reportAction(id, res)
+	if res.ended != nil {
+		c.MarkSessionEnded(res.ended.tool, res.ended.key, res.ended.session)
+	}
 	c.WakeSessions(true)
 }
 

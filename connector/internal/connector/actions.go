@@ -37,6 +37,7 @@ type ActionResult struct {
 	Detail     any    `json:"detail"`
 	ReasonCode string `json:"reason_code,omitempty"`
 	Data       any    `json:"data,omitempty"`
+	ended      *endedSession
 }
 
 type terminateResultData struct {
@@ -517,5 +518,6 @@ func (c *Connector) runTerminateAction(idStr, name string, e contract.State, oc 
 	}
 	res := result("done", detail)
 	res.Data = terminateResultData{Job: rawAny(values["job"])}
+	res.ended = terminated(name, textOf(p.SessionKey), p)
 	return res, nil
 }

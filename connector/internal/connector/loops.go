@@ -239,7 +239,7 @@ func (c *Connector) SessionsLoop() {
 				if err != nil {
 					return err
 				}
-				sessions, readAt = s, time.Now()
+				sessions, readAt = c.closeEndedSessions(s), time.Now()
 				opened := map[string]bool{}
 				for _, x := range sessions {
 					opened[x.idKey] = true

@@ -25,6 +25,7 @@ type entryJSON struct {
 	Pending  string    `json:"pending,omitempty"`
 	Proof    string    `json:"proof,omitempty"`
 	Session  int64     `json:"session,omitempty"`
+	Ended    int64     `json:"ended,omitempty"`
 	LastUsed time.Time `json:"last_used"`
 }
 

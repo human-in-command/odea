@@ -35,6 +35,14 @@ func EndFromParameters(p apiv3.TerminateParameters) contract.EndOutsideLaunch {
 	return f
 }
 
+func terminated(tool, key string, params apiv3.TerminateParameters) *endedSession {
+	ended := &endedSession{tool: tool, key: key}
+	if params.SessionID != nil {
+		ended.session = *params.SessionID
+	}
+	return ended
+}
+
 // terminateOutsideLaunch: the mode must be declared (`modes` of the
 // odea/session.terminate entry, already "oui") and the tool must support
 // it; then the tool checks and stops. Done: the delivery of the session is
@@ -68,6 +76,7 @@ func (c *Connector) terminateOutsideLaunch(idStr string, p apiv3.TerminateParame
 		c.AfterTerminate(name, rendered.Key, "fin rendue par l'action "+idStr)
 	}
 	res := result("done", rendered.Detail)
+	res.ended = terminated(name, rendered.Key, p)
 	res.Data = outsideLaunchResultData{
 		Mode:       ModeOutsideLaunch,
 		Via:        f.By,

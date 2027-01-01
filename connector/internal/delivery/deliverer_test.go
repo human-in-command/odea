@@ -255,6 +255,9 @@ func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 		}
 	}
 
+	var ended []int64
+	l.OnEnded = func(_, _ string, session int64) { ended = append(ended, session) }
+
 	// Died on its own (process gone, no action): still detached.
 	l.Serve(map[string]any{"outil": "zcode", "session_id": int64(85), "cle": "sess_b", "pid": 4242}, 999, true)
 	o.opened[1].alive = false
@@ -263,6 +266,9 @@ func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 	l.OnePulse()
 	if l.ServedOf(85) != nil || len(calls) == 0 || !strings.HasPrefix(calls[0], "DELETE /api/v3/sessions/85") {
 		t.Errorf("morte seule : devrait être détachée : %v", calls)
+	}
+	if len(ended) != 1 || ended[0] != 85 {
+		t.Errorf("ended = %v", ended)
 	}
 }
 

@@ -51,6 +51,7 @@ type Entry struct {
 	Pending  Secret
 	Proof    Secret
 	Session  int64 // 0 until confirmed
+	Ended    int64
 	LastUsed time.Time
 }
 
@@ -87,7 +88,7 @@ func find(es []entryJSON, tool, key string) int {
 
 func toEntry(e entryJSON) Entry {
 	return Entry{Tool: e.Tool, Key: e.Key, Current: Secret(e.Current), Pending: Secret(e.Pending),
-		Proof: Secret(e.Proof), Session: e.Session, LastUsed: e.LastUsed}
+		Proof: Secret(e.Proof), Session: e.Session, Ended: e.Ended, LastUsed: e.LastUsed}
 }
 
 // Prepare returns the pair to declare with. A secret prepared earlier and
@@ -160,8 +161,25 @@ func (s *Store) settle(tool, key string, apply func(*entryJSON)) error {
 		return ErrNothingPrepared
 	}
 	apply(&es[i])
+	es[i].Ended = 0
 	es[i].LastUsed = s.cfg.Now().UTC()
 	return s.save(es)
+}
+
+func (s *Store) MarkEnded(tool, key string, session int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entries, err := load(s.cfg.Path)
+	if err != nil {
+		return err
+	}
+	index := find(entries, tool, key)
+	if index < 0 || entries[index].Session == 0 || (session != 0 && entries[index].Session != session) {
+		return nil
+	}
+	entries[index].Ended = entries[index].Session
+	entries[index].LastUsed = s.cfg.Now().UTC()
+	return s.save(entries)
 }
 
 func (s *Store) Claim(tool, key string, session int64) error {

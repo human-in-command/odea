@@ -550,7 +550,7 @@ func serviceDelivery(c *connector.Connector, conf *config.MachineConfig, ch stat
 	} else {
 		l = delivery.NewDeliverer(call, c.Tools, c.Machine)
 		l.ToolState, l.Journal, l.QuietOutageS, l.WatchUp = c.ToolState, log, quietOutage(), watches.Up
-		l.OnActivity = c.WakeSessions
+		l.OnActivity, l.OnEnded = c.WakeSessions, c.MarkSessionEnded
 		l.Use, c.OnToolReleased = c.UseTool, l.Wakeup.Set
 		if ch.Deliveries != "" {
 			l.File, l.KeepTokens = ch.Deliveries, true
