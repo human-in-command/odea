@@ -43975,6 +43975,19 @@ components:
       properties:
         request_id:
           type: integer
+    DomainAnswerMissingEvent:
+      type: object
+      required:
+        - thread_id
+      properties:
+        owner:
+          type: boolean
+        seats:
+          type: array
+          items:
+            type: string
+        thread_id:
+          type: integer
     DomainBlockRemarkEvent:
       type: object
       required:
@@ -46287,6 +46300,7 @@ components:
         - $ref: '#/components/schemas/DomainAccessChangedEvent'
         - $ref: '#/components/schemas/DomainAnswerAutomaticEvent'
         - $ref: '#/components/schemas/DomainAnswerCorrectedEvent'
+        - $ref: '#/components/schemas/DomainAnswerMissingEvent'
         - $ref: '#/components/schemas/DomainBlockRemarkEvent'
         - $ref: '#/components/schemas/DomainBlockStatusEvent'
         - $ref: '#/components/schemas/DomainClosedColdEvent'
@@ -46991,6 +47005,7 @@ components:
             - access_changed
             - answer_automatic
             - answer_corrected
+            - answer_missing
             - block_remark
             - block_status
             - closed
@@ -47206,6 +47221,7 @@ components:
             - access_changed
             - answer_automatic
             - answer_corrected
+            - answer_missing
             - block_remark
             - block_status
             - closed
