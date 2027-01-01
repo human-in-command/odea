@@ -158,3 +158,47 @@ func TestWhatTheAddressOfASeatRefuses(t *testing.T) {
 		}
 	}
 }
+
+type crewAudiences struct {
+	messagingports.StructureOriginRepository
+	owner int64
+}
+
+func (audiences crewAudiences) GetThreadCrewAudience(context.Context, int64, int64) (*domain.CrewAudience, error) {
+	if audiences.owner == 0 {
+		return nil, nil
+	}
+	return &domain.CrewAudience{OwnerUserID: audiences.owner}, nil
+}
+
+type listeningSession struct {
+	messagingports.AvailabilityRepository
+	session int64
+}
+
+func (listening listeningSession) HasActiveLiaisonAvailability(_ context.Context, _, _ int64, session *int64, direction string) (bool, error) {
+	return session != nil && *session == listening.session && direction == "listen", nil
+}
+
+func TestTheOutsideInvitesOnlyASharedSessionOfTheCrew(t *testing.T) {
+	team, other, liaison := int64(52), int64(222), int64(230)
+	thread := domain.Thread{ID: 3, Scope: domain.ThreadScopeTeam, TeamID: &team}
+	for name, tried := range map[string]struct {
+		crewOwner, targetOwner int64
+		session                *int64
+		isRefused              bool
+	}{
+		"another session of the crew":  {9, 9, &other, true},
+		"no session at all":            {9, 9, nil, true},
+		"the shared liaison":           {9, 9, &liaison, false},
+		"an agent of the writer":       {9, 7, &other, false},
+		"an agent of a third account":  {9, 8, &other, false},
+		"a thread that is not of crew": {0, 9, &other, false},
+	} {
+		svc := &Service{stores: Stores{StructureOrigins: crewAudiences{owner: tried.crewOwner}, Availability: listeningSession{session: liaison}}}
+		err := svc.refuseOtherSessionOfCrew(context.Background(), domain.Actor{UserID: 7}, "bob@m", thread, resolvedTarget{agentID: 21, ownerUserID: tried.targetOwner, sessionID: tried.session})
+		if (err != nil) != tried.isRefused || (err != nil && err.Error() != domain.RefuseUnknownAgent("bob@m").Error()) {
+			t.Errorf("%s: %v, want refused %v", name, err, tried.isRefused)
+		}
+	}
+}
