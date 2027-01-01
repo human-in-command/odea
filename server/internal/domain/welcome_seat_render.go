@@ -14,7 +14,7 @@ func renderWelcomeSeat(held *WelcomeSeat, openRequests int, humanName string) []
 		return nil
 	}
 	lines := []string{fmt.Sprintf("Your seat: %q, in the crew %q of the structure %q.", seat.Name, held.Crew, held.Structure)}
-	if brief := strings.TrimSpace(seat.Brief); brief != "" {
+	if brief := strings.TrimSpace(FillCrewName(seat.Brief, held.Crew)); brief != "" {
 		lines = append(lines, "The brief of your seat:")
 		for _, line := range strings.Split(brief, "\n") {
 			lines = append(lines, "  "+strings.TrimRight(line, " \t\r"))

@@ -14,7 +14,7 @@ func welcomeSeatPlan() StructurePlan {
 			{Key: "top", Name: "Direction", Levels: SeatLevels{Highest: CognitiveLevelMax}, HeldBy: PlanCount{AtMost: 1}, QuestionsOwner: true, AnswerWithin: SeatAnswerWithinDefault, SessionsEnd: SeatSessionEndsWhenStopped},
 			{Key: "lead", Name: "Lead", Above: "top", Levels: SeatLevels{Highest: CognitiveLevelExpert}, HeldBy: PlanCount{AtMost: 1}, AnswerWithin: SeatAnswerWithinDefault, SessionsEnd: SeatSessionEndsWhenStopped},
 			{
-				Key: "desk", Name: "Front desk", Above: "lead", Brief: "Answer the customers.\n\nNever promise a date.",
+				Key: "desk", Name: "Front desk", Above: "lead", Brief: "Answer the customers of {name}.\n\nNever promise a date.",
 				Levels: SeatLevels{Lowest: CognitiveLevelStandard, Highest: CognitiveLevelExpert}, HeldBy: PlanCount{AtMost: 2}, SessionsUnder: &under,
 				OpensThreads: &SeatThreadOpening{Total: &PlanCount{AtMost: 4}, Templates: []SeatThreadTemplate{{Template: "case", AtMost: &twice}}},
 				AnswerWithin: PlanDuration(30 * time.Minute), SessionsEnd: SeatSessionEndsWhenDelivered,
@@ -39,7 +39,7 @@ func TestWelcomeSheetNamesTheSeat(t *testing.T) {
 	want := strings.Join([]string{
 		`Your seat: "Front desk", in the crew "Shop" of the structure "Support".`,
 		`The brief of your seat:`,
-		`  Answer the customers.`,
+		`  Answer the customers of Shop.`,
 		`  `,
 		`  Never promise a date.`,
 		`The limits of your seat: level from standard to expert · held by 2 sessions at most · under it, 3 sessions at most · opens 4 threads at most, from "Customer case" (2 at most) · may not question Alice · answers a request within 30m · its sessions end once their work is delivered.`,
