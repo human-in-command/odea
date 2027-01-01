@@ -500,7 +500,7 @@ func TestContractParityP0Batch2(t *testing.T) {
 		intResp, intOut := doReq(http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
 			"card":       42,
 			"machine_id": machID,
-			"tool":       "codex",
+			"tool":       "claude-code",
 		}, opCookie, nil)
 		if intResp.StatusCode != http.StatusOK {
 			t.Fatalf("POST /api/v3/ui/reconnects with integer card status=%d body=%v", intResp.StatusCode, intOut)
