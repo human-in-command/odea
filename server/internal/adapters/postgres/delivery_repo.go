@@ -58,6 +58,7 @@ var undeliveredMessagesSQL = `
 		            WHERE m.thread_id = tp.thread_id
 		              AND m.id > ` + participationFloorSQL("$2", "$3") + `
 		              AND ` + messageUnreceivedSQL("$2", "$3") + `
+		              AND ($5::boolean OR tp.woken_by_all OR m.id = ANY($6::bigint[]))
 		            ORDER BY m.thread_id, m.id
 		            LIMIT $4
 		        ) unread
@@ -124,18 +125,11 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	}
 	q := QuerierFromContext(ctx, r.pool)
 
-	msgItems, sysMeta, err := r.fetchUndeliveredMessages(ctx, q, st, afterMsgID, limit)
+	page, err := r.readDeliveryPage(ctx, q, st, deliveryRange{afterMsgID, afterBCID, limit})
 	if err != nil {
 		return nil, err
 	}
-	annItems, err := r.fetchAnnouncementItems(ctx, q, st, afterMsgID, limit)
-	if err != nil {
-		return nil, err
-	}
-	msgItems = domain.WithAnnouncements(msgItems, annItems, limit)
-	if err := quietFeedbackForOthers(ctx, q, st, msgItems, sysMeta); err != nil {
-		return nil, err
-	}
+	msgItems, sysMeta := page.messages, page.systemMeta
 	if err := r.attachDeliverySecrets(ctx, q, st.SessionID, msgItems); err != nil {
 		return nil, err
 	}
@@ -148,12 +142,7 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	if err := r.attachDeliveryAnswerProgress(ctx, q, msgItems); err != nil {
 		return nil, err
 	}
-	bcItems, err := r.fetchUndeliveredBreadcrumbs(ctx, q, st, afterBCID, limit)
-	if err != nil {
-		return nil, err
-	}
-
-	items := domain.WithoutLoneQuietItems(domain.MergeDeliveryStreams(msgItems, bcItems, limit))
+	items := page.merged()
 	recipientOwnerID, err := deliveryRecipientOwner(ctx, q, st, len(items))
 	if err != nil {
 		return nil, err
@@ -173,8 +162,9 @@ func (r *OrchestrationRepo) fetchUndeliveredMessages(
 	st domain.DeliverySessionState,
 	afterMsgID int64,
 	limit int,
+	calls quietCalls,
 ) ([]domain.DeliveryItem, map[int64]deliverySystemMeta, error) {
-	msgRows, err := q.Query(ctx, undeliveredMessagesSQL, st.AgentID, st.SessionID, afterMsgID, limit)
+	msgRows, err := q.Query(ctx, undeliveredMessagesSQL, st.AgentID, st.SessionID, afterMsgID, limit, !calls.holdOthers, calls.messageIDs)
 	if err != nil {
 		return nil, nil, fmt.Errorf("fetch undelivered messages for session %d: %w", st.SessionID, err)
 	}
