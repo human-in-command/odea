@@ -76,7 +76,7 @@ function makeDom() {
       const list = this._listeners.get(ev.type) || [];
       for (const fn of list) fn(ev);
     }
-    click() { this.dispatchEvent({ type: 'click', stopPropagation: () => {}, preventDefault: () => {} }); }
+    click() { if (this.disabled || this.getAttribute?.('disabled') != null) return; this.dispatchEvent({ type: 'click', stopPropagation: () => {}, preventDefault: () => {} }); }
     focus() { doc.activeElement = this; }
     contains(other) {
       let cur = other;

@@ -446,7 +446,8 @@ const EXPECTED = {
 const plain = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
 for (const lang of ['fr', 'en']) {
-  test(`event lines are frozen (${lang})`, () => {
+  test(`event lines are frozen (${lang})`, (ctx) => {
+    ctx.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T12:00:00Z') });
     setAppLanguage(lang);
     assert.equal(EXPECTED[lang].length, CASES.length);
     CASES.forEach(([name, members], i) => {

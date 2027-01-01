@@ -15,7 +15,8 @@ const ligne = (reactions, extraData = {}) => ({
   reactions,
 });
 
-test('waiting_turn renders from structured fields without raw server prose', () => {
+test('waiting_turn renders from structured fields without raw server prose', (ctx) => {
+  ctx.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T12:00:00Z') });
   setAppLanguage('fr');
   const r = E.eventRendering(ligne([]));
   assert.equal(r.famille, 'waiting_turn');
