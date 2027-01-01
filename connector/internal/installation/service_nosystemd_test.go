@@ -12,15 +12,12 @@ import (
 	"odea/connector/internal/testhome"
 )
 
-// A service manager that is absent: what the Linux service reports without systemctl.
 type absentService struct{ contract.Service }
 
 func (absentService) Install(string, string, bool) (string, error) {
 	return "", fmt.Errorf("systemctl not found: %w", machine.ErrNoServiceManager)
 }
 
-// A container without systemd: the machine is enrolled, the service cannot be declared, and the
-// message says so and gives the command that serves the machine by hand.
 func TestSetUpServiceWithoutServiceManagerSaysEnrolled(t *testing.T) {
 	home := t.TempDir()
 	testhome.Set(t, home)
@@ -46,7 +43,6 @@ func TestSetUpServiceWithoutServiceManagerSaysEnrolled(t *testing.T) {
 	}
 }
 
-// A failure of another kind keeps its own message.
 func TestSetUpServiceOtherFailureKeepsItsMessage(t *testing.T) {
 	home := t.TempDir()
 	testhome.Set(t, home)

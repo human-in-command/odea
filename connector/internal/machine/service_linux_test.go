@@ -37,7 +37,6 @@ func TestSystemdServiceTextProtectsAgainstOOMD(t *testing.T) {
 	}
 }
 
-// A container without systemd: no unit is written and the refusal is the sentinel the installer reads.
 func TestSystemdInstallWithoutSystemctlWritesNothing(t *testing.T) {
 	home := t.TempDir()
 	testhome.Set(t, home)
