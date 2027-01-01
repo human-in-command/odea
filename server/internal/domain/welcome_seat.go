@@ -13,6 +13,7 @@ type WelcomeSeat struct {
 	Plan      StructurePlan
 	Seat      SeatKey
 	Holders   map[SeatKey][]string
+	Load      WelcomeSeatLoad
 }
 
 func ApplyWelcomeSeat(data *WelcomeData, held *WelcomeSeat) {
