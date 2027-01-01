@@ -22,6 +22,9 @@ func takeSeat(ctx context.Context, querier Querier, crypto contentCrypto, sessio
 	if err := enterSeatThreads(ctx, querier, crypto, sessionID, now); err != nil {
 		return err
 	}
+	if err := openPastToApprovedSeats(ctx, querier, `tp.session_id = $1`, sessionID); err != nil {
+		return err
+	}
 	return settleSessionWakes(ctx, querier, crypto, sessionID)
 }
 

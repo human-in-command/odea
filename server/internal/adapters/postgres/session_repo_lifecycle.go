@@ -21,10 +21,13 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 		       pi.include_history, pi.reads_from, pi.created_at
 		FROM pending_invitations pi
 		JOIN threads t ON t.id = pi.thread_id
+		JOIN agents a ON a.id = pi.agent_id
+		LEFT JOIN machines m ON m.id = a.machine_id
 		WHERE pi.agent_id = $1
 		  AND pi.state = 'pending'
 		  AND pi.expires_at > $2
 		  AND t.state = 'open'
+		  AND NOT (`+outsideAgentSQL("a", "m", "t.owner_user_id")+` AND COALESCE(pi.created_at < `+outsideStoppedAtSQL("t.id")+`, FALSE))
 		ORDER BY pi.id ASC
 	`, agentID, now)
 	if err != nil {

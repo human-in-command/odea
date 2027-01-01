@@ -103,6 +103,8 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("credential_entrustments", "value_before", "value of a closed setting list or a catalog tool name"),
 	clearText("crew_documents", "document_key", "key naming a pinned document of the plan"),
 	clearText("crew_thread_pins", "document_key", "key naming a pinned document of the plan"),
+	clearText("crew_thread_readers", "party", "closed plan party enum"),
+	clearText("crew_thread_readers", "seat_key", "key naming a seat of the plan"),
 	clearText("crew_threads", "opened_by_seat", "key naming a seat of the plan"),
 	clearText("crew_threads", "plan_key", "key naming a thread or a template of the plan"),
 	clearText("crew_threads", "plan_object", "closed structure object enum"),

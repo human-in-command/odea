@@ -47,6 +47,11 @@ func (r *MessagingRepo) FindPlanThreadEntry(ctx context.Context, threadID, sessi
 	if err != nil {
 		return domain.PlanThreadEntry{}, false, fmt.Errorf("read who the plan of thread %d names: %w", threadID, err)
 	}
+	linked, err := readLinkedThreads(ctx, QuerierFromContext(ctx, r.pool), []int64{threadID}, 0)
+	if err != nil {
+		return domain.PlanThreadEntry{}, false, err
+	}
+	entry.Approval = linked[threadID].approval
 	entry.Kind, entry.Key, entry.HeldSeat = domain.StructureObject(kind), domain.PlanThreadKey(key), domain.SeatKey(seat)
 	opened, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", entry.OwnerUserID), planKeyID, stored)
 	if err != nil {

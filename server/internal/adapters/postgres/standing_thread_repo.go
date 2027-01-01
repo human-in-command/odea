@@ -87,6 +87,9 @@ func (r *CrewRepo) LeaveStandingThreads(ctx context.Context, threadIDs []int64, 
 	`, threadIDs, now); err != nil {
 		return fmt.Errorf("leave the standing threads %v: %w", threadIDs, err)
 	}
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `DELETE FROM crew_thread_readers WHERE thread_id = ANY($1::bigint[])`, threadIDs); err != nil {
+		return fmt.Errorf("end the approvals of threads %v: %w", threadIDs, err)
+	}
 	return nil
 }
 
@@ -118,9 +121,9 @@ func (r *CrewRepo) ReserveThreadsToOwner(ctx context.Context, crewID int64, keys
 	return nil
 }
 
-func (r *CrewRepo) EnterStandingThread(ctx context.Context, threadID int64, sessionIDs []int64, now time.Time) error {
+func (r *CrewRepo) EnterStandingThread(ctx context.Context, threadID int64, seat domain.SeatKey, sessionIDs []int64, now time.Time) error {
 	for _, sessionID := range sessionIDs {
-		if err := enterStandingThreads(ctx, QuerierFromContext(ctx, r.pool), r.crypto, sessionID, []int64{threadID}, now); err != nil {
+		if err := enterStandingThreads(ctx, QuerierFromContext(ctx, r.pool), r.crypto, sessionID, seat, []int64{threadID}, now); err != nil {
 			return err
 		}
 	}

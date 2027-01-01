@@ -56,6 +56,7 @@ type threadDetailResponse struct {
 	Spaces             []string                          `json:"spaces"`
 	State              domain.ThreadState                `json:"state"`
 	Steps              apiv3.ThreadSteps                 `json:"steps"`
+	StructureLink      *apiv3.StructureLink              `json:"structure_link,omitempty"`
 	StructureOrigin    *apiv3.StructureOrigin            `json:"structure_origin,omitempty"`
 	Subject            string                            `json:"subject"`
 	SystemMessageID    *int64                            `json:"system_message_id,omitempty"`

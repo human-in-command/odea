@@ -18,6 +18,7 @@ type Service struct {
 	owners        structuresports.OwnerRepository
 	threads       structuresports.StandingThreadRepository
 	threadEntries structuresports.StandingThreadEntryRepository
+	threadLinks   structuresports.ThreadLinkRepository
 	crewDocuments structuresports.CrewDocumentRepository
 	bus           ports.EventBus
 	clock         ports.Clock
@@ -27,6 +28,7 @@ func NewService(txMgr ports.TxManager, stores Stores, bus ports.EventBus, clock 
 	return &Service{
 		txMgr: txMgr, structures: stores.Structures, versions: stores.Versions, documents: stores.Documents,
 		crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, changes: stores.Changes, callers: stores.Callers,
-		owners: stores.Owners, threads: stores.Threads, threadEntries: stores.ThreadEntries, crewDocuments: stores.CrewDocuments, bus: bus, clock: clock,
+		owners: stores.Owners, threads: stores.Threads, threadEntries: stores.ThreadEntries,
+		threadLinks: stores.ThreadLinks, crewDocuments: stores.CrewDocuments, bus: bus, clock: clock,
 	}
 }

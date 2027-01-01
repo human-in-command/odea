@@ -5260,7 +5260,7 @@ paths:
       operationId: get_threads_thread_id
       summary: Get threads/<thread_id>
       description: >-
-        crew, structure_seat and structure_origin are absent unless the reader is the owner or an agent of the crew. crew is the crew of this thread, with the structure it follows now. structure_seat is the seat a participant holds now in that crew. structure_origin is what the structure created, and its version is the version of the structure, not of the crew. On a thread, kind `thread` means the structure opened it; kind `template` means an agent opened it from a template of the structure.
+        crew, structure_seat, structure_origin and structure_link are absent unless the reader is the owner or an agent of the crew. crew is the crew of this thread, with the structure it follows now. structure_seat is the seat a participant holds now in that crew. structure_origin is what the structure created, and its version is the version of the structure, not of the crew. On a thread, kind `thread` means the structure opened it; kind `template` means an agent opened it from a template of the structure. structure_link is on a thread that existed before and that the owner linked to the crew, and its version is the one followed at that moment: a thread never has both structure_link and structure_origin.
       tags:
         - agents
       security:
@@ -9875,6 +9875,80 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PlaceSessionBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link:
+    get:
+      operationId: get_ui_crews_crew_id_threads_thread_key_link
+      summary: Read who will read the past of a thread once it is linked to a crew (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: thread_key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: thread_id
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresThreadLinkJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: post_ui_crews_crew_id_threads_thread_key_link
+      summary: Link an existing thread to a crew once its readers are approved (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: thread_key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkThreadBody'
       responses:
         '201':
           description: Successful response
@@ -15119,7 +15193,7 @@ paths:
       operationId: get_ui_threads_thread_id
       summary: 'Get thread details (UI)'
       description: >-
-        crew, structure_seat and structure_origin are absent unless the reader is the owner or an agent of the crew. crew is the crew of this thread, with the structure it follows now. structure_seat is the seat a participant holds now in that crew. structure_origin is what the structure created, and its version is the version of the structure, not of the crew. On a thread, kind `thread` means the structure opened it; kind `template` means an agent opened it from a template of the structure.
+        crew, structure_seat, structure_origin and structure_link are absent unless the reader is the owner or an agent of the crew. crew is the crew of this thread, with the structure it follows now. structure_seat is the seat a participant holds now in that crew. structure_origin is what the structure created, and its version is the version of the structure, not of the crew. On a thread, kind `thread` means the structure opened it; kind `template` means an agent opened it from a template of the structure. structure_link is on a thread that existed before and that the owner linked to the crew, and its version is the one followed at that moment: a thread never has both structure_link and structure_origin.
       tags:
         - interface
       security: *id005
@@ -26063,6 +26137,52 @@ components:
       additionalProperties: false
       type: object
       title: RefuseStructureRequestBody
+    LinkThreadBody:
+      properties:
+        thread_id:
+          type: integer
+          title: Thread Id
+        structure_id:
+          type: integer
+          title: Structure Id
+        version:
+          type: integer
+          title: Version
+        readers:
+          items:
+            $ref: '#/components/schemas/ThreadReader'
+          type: array
+          title: Readers
+        participants:
+          items:
+            type: integer
+          type: array
+          title: Participants
+      additionalProperties: false
+      type: object
+      required:
+        - thread_id
+        - structure_id
+        - version
+        - readers
+        - participants
+      title: LinkThreadBody
+    ThreadReader:
+      properties:
+        party:
+          type: string
+          enum:
+            - outside
+            - owner
+            - owner_agents
+            - seat
+          title: Party
+        seat:
+          type: string
+          title: Seat
+      additionalProperties: false
+      type: object
+      title: ThreadReader
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -36761,6 +36881,25 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3StructureLink:
+      type: object
+      required:
+        - crew_id
+        - key
+        - linked_at
+        - structure_id
+        - version
+      properties:
+        crew_id:
+          type: integer
+        key:
+          type: string
+        linked_at:
+          type: string
+        structure_id:
+          type: integer
+        version:
+          type: integer
     Apiv3StructureOrigin:
       type: object
       required:
@@ -47903,6 +48042,8 @@ components:
             - open
         steps:
           $ref: '#/components/schemas/Apiv3ThreadSteps'
+        structure_link:
+          $ref: '#/components/schemas/Apiv3StructureLink'
         structure_origin:
           $ref: '#/components/schemas/Apiv3StructureOrigin'
         subject:
@@ -50788,6 +50929,19 @@ components:
           type: integer
         version:
           type: integer
+    StructuresReplacedThreadJSON:
+      type: object
+      required:
+        - closes
+        - id
+        - subject
+      properties:
+        closes:
+          type: boolean
+        id:
+          type: integer
+        subject:
+          type: string
     StructuresStructureChangeAnswerJSON:
       type: object
       required:
@@ -51018,6 +51172,103 @@ components:
           type: string
         why:
           type: string
+    StructuresThreadLinkJSON:
+      type: object
+      required:
+        - access
+        - crew_id
+        - key
+        - lost_invitations
+        - participants
+        - readers
+        - structure_id
+        - subject
+        - thread_id
+        - version
+      properties:
+        access:
+          type: string
+          enum:
+            - free
+            - invitation
+        crew_id:
+          type: integer
+        key:
+          type: string
+        lost_invitations:
+          type: integer
+        participants:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresThreadLinkParticipantJSON'
+        readers:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresThreadLinkReaderJSON'
+        replaced_thread:
+          $ref: '#/components/schemas/StructuresReplacedThreadJSON'
+        structure_id:
+          type: integer
+        subject:
+          type: string
+        thread_id:
+          type: integer
+        version:
+          type: integer
+    StructuresThreadLinkParticipantJSON:
+      type: object
+      required:
+        - foreseen
+        - handle
+        - id
+        - party
+      properties:
+        foreseen:
+          type: boolean
+        handle:
+          type: string
+        id:
+          type: integer
+        party:
+          type: string
+          enum:
+            - outside
+            - owner
+            - owner_agents
+            - seat
+    StructuresThreadLinkReaderJSON:
+      type: object
+      required:
+        - entry
+        - party
+        - sessions
+      properties:
+        entry:
+          type: string
+          enum:
+            - may_enter
+            - present
+        party:
+          type: string
+          enum:
+            - outside
+            - owner
+            - owner_agents
+            - seat
+        seat:
+          type: string
+        seat_name:
+          type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     ThreadSheetItemJSON:
       description: ThreadSheetItemJSON is the wire DTO for an item in UiThreadSheetsPayload.
       type: object

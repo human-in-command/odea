@@ -94,7 +94,7 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 	joiner := newSession("joiner", "prb03")
 	joinedThread := newThread()
 	history := post(joinedThread)
-	join(joinedThread, joiner, history)
+	join(joinedThread, joiner, history+1)
 	check("history before the reading point", joiner, 0, 0, false)
 	post(joinedThread)
 	check("message after the reading point", joiner, 0, 0, true)

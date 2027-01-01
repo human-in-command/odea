@@ -1,6 +1,9 @@
 package domain
 
-import "cmp"
+import (
+	"cmp"
+	"time"
+)
 
 type GestureActor struct {
 	Asked    RecordedActor
@@ -10,6 +13,7 @@ type GestureActor struct {
 	IsPerson bool
 	IsGuest  bool
 	Hold     SeatHold
+	Since    time.Time
 }
 
 func (actor GestureActor) memberOf(crewID int64) CrewMember {

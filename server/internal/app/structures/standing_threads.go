@@ -22,6 +22,14 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	if err := s.threads.LeaveStandingThreads(ctx, change.Left, now); err != nil {
 		return err
 	}
+	for _, origin := range known {
+		if origin.LinkedAt == nil || change.Kept[origin.Key] != origin.ThreadID {
+			continue
+		}
+		if err := s.threadLinks.KeepThreadReaders(ctx, origin.ThreadID, plan.ReadersKept(origin, version.StructureID)); err != nil {
+			return err
+		}
+	}
 	seated, err := s.seats.ListSeatSessions(ctx, crew.ID)
 	if err != nil {
 		return err
@@ -67,7 +75,7 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 
 func (s *Service) enterSeats(ctx context.Context, threadID int64, seats []domain.SeatKey, seated map[domain.SeatKey][]int64, now time.Time) error {
 	for _, seat := range seats {
-		if err := s.threadEntries.EnterStandingThread(ctx, threadID, seated[seat], now); err != nil {
+		if err := s.threadEntries.EnterStandingThread(ctx, threadID, seat, seated[seat], now); err != nil {
 			return err
 		}
 	}

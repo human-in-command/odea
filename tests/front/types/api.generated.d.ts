@@ -4005,6 +4005,15 @@ export interface Apiv3SheetVersion {
   author_machine?: string;
 }
 
+/** Go: odea/shared/apiv3.StructureLink */
+export interface Apiv3StructureLink {
+  crew_id: number;
+  structure_id: number;
+  key: string;
+  version: number;
+  linked_at: string;
+}
+
 /** Go: odea/shared/apiv3.StructureOrigin */
 export interface Apiv3StructureOrigin {
   crew_id: number;
@@ -8737,6 +8746,7 @@ export interface MessagingThreadDetailResponse {
   spaces: string[] | null;
   state: Apiv3ThreadState;
   steps: Apiv3ThreadSteps;
+  structure_link?: Apiv3StructureLink;
   structure_origin?: Apiv3StructureOrigin;
   subject: string;
   system_message_id?: number;
@@ -9488,6 +9498,13 @@ export interface StructureVersionRefJSON {
   version: number;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/structures.replacedThreadJSON */
+export interface StructuresReplacedThreadJSON {
+  id: number;
+  subject: string;
+  closes: boolean;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangeAnswerJSON */
 export interface StructuresStructureChangeAnswerJSON {
   reason?: string;
@@ -9576,6 +9593,38 @@ export interface StructuresStructureMissingJSON {
   id?: string;
   fields: Apiv3FieldProblem[] | null;
   plan_problem: DomainPlanProblem;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.threadLinkJSON */
+export interface StructuresThreadLinkJSON {
+  thread_id: number;
+  subject: string;
+  access: Apiv3ThreadAccess;
+  crew_id: number;
+  structure_id: number;
+  version: number;
+  key: string;
+  readers: StructuresThreadLinkReaderJSON[] | null;
+  participants: StructuresThreadLinkParticipantJSON[] | null;
+  lost_invitations: number;
+  replaced_thread?: StructuresReplacedThreadJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.threadLinkParticipantJSON */
+export interface StructuresThreadLinkParticipantJSON {
+  id: number;
+  handle: string;
+  party: DomainPlanParty;
+  foreseen: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.threadLinkReaderJSON */
+export interface StructuresThreadLinkReaderJSON {
+  party: DomainPlanParty;
+  seat?: string;
+  seat_name?: string;
+  entry: DomainPlanParticipantEntry;
+  sessions: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ThreadSheetItemJSON */
@@ -12752,6 +12801,7 @@ export interface Routes {
   'GET /api/v3/ui/availabilities/{availability_id}/activity': UiAvailabilityActivityJSON;
   'GET /api/v3/ui/candidates': SessionCandidatesResponse;
   'GET /api/v3/ui/catalog': Apiv3ModelCatalogResponse;
+  'GET /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link': StructuresThreadLinkJSON;
   'GET /api/v3/ui/decision-delegations': UiDecisionDelegationsListJSON;
   'GET /api/v3/ui/decks/{deck_id}/thread': UiDeckThreadResponse;
   'GET /api/v3/ui/documents': UiDeckInboxPageJSON;
@@ -13001,6 +13051,7 @@ export interface Routes {
   'POST /api/v3/ui/crews/{crew_id}/replace': StructuresStructureJSON;
   'POST /api/v3/ui/crews/{crew_id}/seats/{seat_key}/launch': Apiv3LaunchResult;
   'POST /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions': StructuresStructureJSON;
+  'POST /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link': StructuresStructureJSON;
   'POST /api/v3/ui/decision-delegations': UiDecisionDelegationItemJSON;
   'POST /api/v3/ui/documents/file': UiFileDocumentsResponseJSON;
   'POST /api/v3/ui/documents/new': UiTakeOutDocumentsResponseJSON;

@@ -7,6 +7,7 @@ type PlanThreadEntry struct {
 	Key          PlanThreadKey
 	HeldSeat     SeatKey
 	HasColleague bool
+	Approval     ThreadApproval
 }
 
 func (entry PlanThreadEntry) LetsIn(actor Actor) bool {
@@ -20,5 +21,5 @@ func (entry PlanThreadEntry) LetsIn(actor Actor) bool {
 	if entry.Kind == StructureObjectTemplate {
 		return !entry.HasColleague && findPlanThread(entry.Plan.Templates, entry.Key).lists(member)
 	}
-	return findPlanThread(entry.Plan.Threads, entry.Key).lists(member)
+	return findPlanThread(entry.Plan.Threads, entry.Key).lists(member) && entry.Approval.opensPastTo(member.reader())
 }
