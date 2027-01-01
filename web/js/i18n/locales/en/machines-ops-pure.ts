@@ -242,6 +242,9 @@ export const TEXTS: Record<string, string> = {
   'machines.update_unsupported_tip': 'Odea cannot update this tool here: update it on the machine.',
   'machines.update_not_owner_tip': 'Only the owner of this machine can update its tools.',
   'machines.major_confirmed': 'Major version {major} confirmed by {who}, {date}.',
+  'machines.permission_ignored': 'Permission setting "{value}" has no effect: this tool acts without asking.',
+  'machines.permission_writes_limited': 'Permission setting "{value}" is not followed: this tool never asks, it only limits what it writes.',
+  'machines.permission_refused': 'Permission setting "{value}" is unknown to this tool: its launches are refused.',
   'machines.update_untested': 'Newer than tested with Odea (from {min} to {max}).',
   'machines.update_untested_open': 'Newer than the last version tested with Odea.',
 };

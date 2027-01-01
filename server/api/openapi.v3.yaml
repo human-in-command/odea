@@ -24263,6 +24263,16 @@ components:
           type: boolean
           title: Untested Major
           default: false
+        permission_effect:
+          anyOf:
+            - type: string
+              enum:
+                - followed
+                - ignored
+                - refused
+                - writes_limited
+            - type: 'null'
+          title: Permission Effect
       additionalProperties: false
       type: object
       required:
