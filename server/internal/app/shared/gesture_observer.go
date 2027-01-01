@@ -9,10 +9,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-type GestureRule interface {
-	ObserveGesture(ctx context.Context, asked domain.AskedGesture)
-}
-
 type observationStore interface {
 	ReadGestureSurroundings(ctx context.Context, asked domain.AskedGesture) (domain.GestureSurroundings, error)
 	ReadCrewWork(ctx context.Context, crewID int64, asked domain.AskedGesture) (domain.CrewWork, bool, error)
