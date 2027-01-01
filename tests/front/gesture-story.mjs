@@ -37,3 +37,12 @@ export function simulatedServer() {
     take() { return calls.splice(0); },
   };
 }
+
+export async function playStory(steps) {
+  const world = {};
+  for (const step of steps) {
+    await step.gesture(world);
+    if (step.expect) step.expect(world);
+  }
+  return world;
+}
