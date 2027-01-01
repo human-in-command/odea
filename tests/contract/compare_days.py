@@ -17,6 +17,7 @@ MASKS = (
     (re.compile(r"127\.0\.0\.1:\d+"), "<server>"),
     (re.compile(r"E2E-RUN:\S+?:([a-z0-9-]+):[A-Za-z0-9+/=]+"), r"E2E-RUN:\1"),
     (re.compile(r"\b\d+(\.\d+)? ?(ms|s|min)\b"), "<span>"),
+    (re.compile(r"^=== turn, resumed True\nOdea — message\(s\) for this conversation;.*\n", re.M), ""),
 )
 
 
