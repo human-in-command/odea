@@ -23,6 +23,7 @@ type MachineOverviewDetail struct {
 type MachinesOverviewSnapshot struct {
 	Machines          []machinesports.OverviewMachineRow
 	LaunchRules       map[int64]*domain.OwnerLaunchRules
+	LaunchRulesUnread map[int64]apiv3.UnreadPart
 	Choices           []machinesports.MachineInventoryChoiceRow
 	IgnoredRepos      []machinesports.MachineIgnoredRepoRow
 	AccountChoices    []machinesports.OverviewToolAccountChoiceRow
@@ -57,11 +58,11 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, userID int64)
 	s.loadPendingProjectCommands(ctx, &snap, userID, unread)
 	snap.Unread = unread.List()
 
-	snap.LaunchRules = s.readLaunchRules(ctx, snap.Machines)
+	snap.LaunchRules, snap.LaunchRulesUnread = s.readLaunchRules(ctx, snap.Machines)
 	for _, mr := range snap.Machines {
 		detail := s.loadMachineOverviewDetail(ctx, mr)
 		if rules, listed := snap.LaunchRules[mr.OwnerUserID]; listed && rules == nil {
-			detail.Unread = appendUnreadPart(detail.Unread, apiv3.UnreadPartInstallations)
+			detail.Unread = appendUnreadPart(detail.Unread, snap.LaunchRulesUnread[mr.OwnerUserID])
 		}
 		snap.DetailsByMachine[mr.ID] = detail
 		for _, sr := range detail.OpenSessions {

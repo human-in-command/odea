@@ -67,11 +67,12 @@ func AggregateMachineLaunch(states []apiv3.ProjectLaunchState) (state apiv3.Mach
 			launchable++
 		}
 	}
-	if launchable == 0 {
+	switch launchable {
+	case 0:
 		state = apiv3.MachineLaunchNone
-	} else if launchable == counted {
+	case counted:
 		state = apiv3.MachineLaunchAll
-	} else {
+	default:
 		state = apiv3.MachineLaunchSome
 	}
 	return state, launchable, counted

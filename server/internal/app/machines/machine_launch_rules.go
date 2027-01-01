@@ -2,6 +2,7 @@ package machines
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"odea/server/internal/domain"
@@ -9,10 +10,11 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (s *Service) readLaunchRules(ctx context.Context, machines []machinesports.OverviewMachineRow) map[int64]*domain.OwnerLaunchRules {
+func (s *Service) readLaunchRules(ctx context.Context, machines []machinesports.OverviewMachineRow) (map[int64]*domain.OwnerLaunchRules, map[int64]apiv3.UnreadPart) {
 	out := make(map[int64]*domain.OwnerLaunchRules)
+	unread := make(map[int64]apiv3.UnreadPart)
 	if s.launchRules == nil {
-		return out
+		return out, unread
 	}
 	for _, mr := range machines {
 		if _, done := out[mr.OwnerUserID]; done {
@@ -20,6 +22,12 @@ func (s *Service) readLaunchRules(ctx context.Context, machines []machinesports.
 		}
 		rules, err := s.launchRules(ctx, mr.OwnerUserID)
 		if err != nil {
+			part := apiv3.UnreadPartInstallations
+			var named interface{ UnreadPart() apiv3.UnreadPart }
+			if errors.As(err, &named) {
+				part = named.UnreadPart()
+			}
+			unread[mr.OwnerUserID] = part
 			logger := s.stores.Logger
 			if logger == nil {
 				logger = slog.Default()
@@ -30,7 +38,7 @@ func (s *Service) readLaunchRules(ctx context.Context, machines []machinesports.
 		}
 		out[mr.OwnerUserID] = &rules
 	}
-	return out
+	return out, unread
 }
 
 func appendUnreadPart(parts []apiv3.UnreadPart, part apiv3.UnreadPart) []apiv3.UnreadPart {

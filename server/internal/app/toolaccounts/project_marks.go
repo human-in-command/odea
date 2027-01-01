@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 // The owner's data marks (domain/data_marks.go) applied to launches and handoffs. A read
@@ -33,7 +34,7 @@ func (s *Service) LaunchRulesByOwner(ctx context.Context, ownerUserID int64) (do
 	}
 	all, err := s.stores.Installations.ListInstallationsByOwner(ctx, ownerUserID)
 	if err != nil {
-		return rules, fmt.Errorf("list installations by owner %d: %w", ownerUserID, err)
+		return rules, launchRulesReadError{apiv3.UnreadPartInstallations, fmt.Errorf("list installations by owner %d: %w", ownerUserID, err)}
 	}
 	for _, inst := range all {
 		rules.Installations[inst.MachineID] = append(rules.Installations[inst.MachineID], inst)
@@ -44,7 +45,7 @@ func (s *Service) LaunchRulesByOwner(ctx context.Context, ownerUserID int64) (do
 	}
 	choicesByMachine, err := s.stores.InventoryChoices.ListInventoryChoicesByMachines(ctx, machineIDs)
 	if err != nil {
-		return rules, fmt.Errorf("list inventory choices for machines of owner %d: %w", ownerUserID, err)
+		return rules, launchRulesReadError{apiv3.UnreadPartMachineChoices, fmt.Errorf("list inventory choices for machines of owner %d: %w", ownerUserID, err)}
 	}
 	for machineID, insts := range rules.Installations {
 		_, available, _ := FilterAvailableInstallations(insts, choicesByMachine[machineID])
@@ -54,12 +55,12 @@ func (s *Service) LaunchRulesByOwner(ctx context.Context, ownerUserID int64) (do
 	}
 	rules.Accounts, err = s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, ownerUserID)
 	if err != nil {
-		return rules, fmt.Errorf("list tool accounts of owner %d: %w", ownerUserID, err)
+		return rules, launchRulesReadError{apiv3.UnreadPartToolAccounts, fmt.Errorf("list tool accounts of owner %d: %w", ownerUserID, err)}
 	}
 	if s.stores.ProjectMarks != nil {
 		rules.Marks, err = s.stores.ProjectMarks.LoadMarkedProjects(ctx, ownerUserID)
 		if err != nil {
-			return rules, fmt.Errorf("load marked projects of owner %d: %w", ownerUserID, err)
+			return rules, launchRulesReadError{apiv3.UnreadPartProjectIndex, fmt.Errorf("load marked projects of owner %d: %w", ownerUserID, err)}
 		}
 	}
 	return rules, nil
@@ -147,3 +148,14 @@ func InstallationsOfTool(insts []domain.Installation, tool string) []domain.Inst
 	}
 	return out
 }
+
+type launchRulesReadError struct {
+	part apiv3.UnreadPart
+	err  error
+}
+
+func (e launchRulesReadError) Error() string { return e.err.Error() }
+
+func (e launchRulesReadError) Unwrap() error { return e.err }
+
+func (e launchRulesReadError) UnreadPart() apiv3.UnreadPart { return e.part }

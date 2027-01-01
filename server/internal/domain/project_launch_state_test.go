@@ -20,7 +20,15 @@ func TestMachineProjectLaunchStateFollowsTheLaunch(t *testing.T) {
 	}
 	confirmed := []InventoryChoice{{MachineID: 10, Kind: "repository", Key: path, State: "confirmed"}}
 	excluded := []InventoryChoice{{MachineID: 10, Kind: "repository", Key: path, State: "excluded"}}
+	trusted := []InventoryChoice{
+		{MachineID: 10, Kind: "root", Key: "/home/dev", State: "confirmed"},
+		{MachineID: 10, Kind: "trusted_root", Key: "/home/dev", State: "confirmed"},
+	}
 	clientMarks := ProjectMarks{Name: "client", ClientZDR: true}
+	suspendedZDR := []ToolAccount{
+		{ID: 1, Provider: "Anthropic", ZDR: ZDRMarkYes, Suspended: true},
+		{ID: 2, Provider: "Cursor", ZDR: ZDRMarkYes, Suspended: true, AtZero: apiv3.AtZeroStops},
+	}
 	noZDR := []ToolAccount{{ID: 1, Provider: "Anthropic", ZDR: ZDRMarkNo}, {ID: 2, Provider: "Cursor", ZDR: ZDRMarkNo}}
 	cursorZDR := []ToolAccount{{ID: 1, Provider: "Anthropic", ZDR: ZDRMarkNo}, {ID: 2, Provider: "Cursor", ZDR: ZDRMarkYes}}
 
@@ -39,6 +47,8 @@ func TestMachineProjectLaunchStateFollowsTheLaunch(t *testing.T) {
 		{"approved, no tool declares it", false, confirmed, nil, ProjectMarks{NoProject: true}, nil, apiv3.ProjectLaunchUnavailable},
 		{"approved, the data rule refuses every tool", false, confirmed, both, clientMarks, noZDR, apiv3.ProjectLaunchUnavailable},
 		{"approved, one tool passes the data rule", false, confirmed, both, clientMarks, cursorZDR, apiv3.ProjectLaunchLaunchable},
+		{"declared to approve under a trusted root still waits", true, trusted, both, ProjectMarks{NoProject: true}, nil, apiv3.ProjectLaunchToApprove},
+		{"a suspended or at-zero subscription does not change it", false, confirmed, both, clientMarks, suspendedZDR, apiv3.ProjectLaunchLaunchable},
 	}
 	for _, tc := range cases {
 		got := MachineProjectLaunchState("app", path, path, tc.toApprove, tc.choices, tc.insts, tc.insts, tc.marks, tc.accounts)
