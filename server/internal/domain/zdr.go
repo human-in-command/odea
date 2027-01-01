@@ -281,7 +281,11 @@ func RepositoryToApprove(tool string, installations []Installation, repo, folder
 // The one decision the launch refusal and the launch offer share.
 // A project the connector declares to approve is lifted only by the owner's confirmation of that project, not by a trusted root covering it.
 func repositoryApproved(aimed *DeclaredRepo, repoKey string, choices []InventoryChoice) bool {
-	if aimed.ToApprove {
+	return RepositoryLaunchApproved(aimed.ToApprove, repoKey, choices)
+}
+
+func RepositoryLaunchApproved(toApprove bool, repoKey string, choices []InventoryChoice) bool {
+	if toApprove {
 		return inventoryChoiceState(cleanRepoPathKey(repoKey), choices) == ChoiceStateConfirmed
 	}
 	approved, _ := CheckRepositoryApproval(repoKey, choices)
