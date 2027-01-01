@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { placeSheet, sheetLayout } from '../../../web/js/structures/structure-placement-pure.ts';
+import { SUPPORT, crowded } from './structure-plans.mjs';
+
+function overlapping(nodes) {
+  const pairs = [];
+  for (const [index, node] of nodes.entries()) {
+    for (const other of nodes.slice(index + 1)) {
+      if (Math.abs(node.x - other.x) < (node.width + other.width) / 2 && Math.abs(node.y - other.y) < (node.height + other.height) / 2) {
+        pairs.push(`${node.id} ${other.id}`);
+      }
+    }
+  }
+  return pairs;
+}
+
+const byId = (nodes) => new Map(nodes.map((node) => [node.id, node]));
+
+test('a plan without positions is placed without overlap at every zoom level', () => {
+  for (const level of ['far', 'mid', 'near']) {
+    const nodes = placeSheet(SUPPORT, undefined, level);
+    assert.equal(nodes.length, 1 + SUPPORT.seats.length + SUPPORT.threads.length + SUPPORT.templates.length);
+    assert.deepEqual(overlapping(nodes), []);
+  }
+});
+
+test('the owner is over the top seat, and a seat is under the one above it', () => {
+  const nodes = byId(placeSheet(SUPPORT));
+  for (const seat of SUPPORT.seats) {
+    const over = nodes.get(seat.above ? `seat:${seat.above}` : 'owner');
+    assert.ok(over.y < nodes.get(`seat:${seat.key}`).y, seat.key);
+  }
+  const report = nodes.get('thread:report');
+  assert.ok(report.y > nodes.get('owner').y && report.y < nodes.get('seat:lead').y);
+});
+
+test('the zoom level changes the size of a thread, never a position', () => {
+  const far = placeSheet(SUPPORT, undefined, 'far');
+  const near = placeSheet(SUPPORT, undefined, 'near');
+  assert.deepEqual(sheetLayout(far), sheetLayout(near));
+  assert.deepEqual([byId(far).get('thread:incident').width, byId(near).get('thread:incident').height], [184, 66]);
+  assert.deepEqual([byId(far).get('seat:lead').width, byId(near).get('seat:lead').width], [270, 270]);
+});
+
+test('saved positions are kept as they are, and the rest is placed around them', () => {
+  const layout = { seats: { lead: { x: 900, y: 400 }, billing: { x: 900, y: 706 } }, threads: { report: { x: 40, y: 40 } } };
+  const nodes = placeSheet(SUPPORT, layout);
+  const saved = sheetLayout(nodes);
+  assert.deepEqual(saved.seats.lead, layout.seats.lead);
+  assert.deepEqual(saved.seats.billing, layout.seats.billing);
+  assert.deepEqual(saved.threads.report, layout.threads.report);
+  assert.deepEqual(overlapping(nodes), []);
+  assert.deepEqual(sheetLayout(placeSheet(SUPPORT, saved)), saved);
+});
+
+test('a seat added under a saved one lands below it', () => {
+  const nodes = byId(placeSheet(SUPPORT, { seats: { lead: { x: 5000, y: 100 } } }));
+  assert.ok(nodes.get('seat:intake').y > 100);
+  assert.ok(Math.abs(nodes.get('seat:intake').x - 5000) < 600);
+});
+
+test('the largest structure is placed without overlap', () => {
+  assert.deepEqual(overlapping(placeSheet(crowded(50, 100), undefined, 'near')), []);
+});
+
+test('an unfinished plan is still placed', () => {
+  const draft = {
+    seats: [{ key: 'one', above: 'two' }, { key: 'two', above: 'one' }, { key: 'lost', above: 'gone' }],
+    threads: [{ key: 'empty', participants: [], end: { kind: 'never' } }],
+  };
+  const nodes = placeSheet(draft, { seats: { one: { x: NaN, y: 0 } } });
+  assert.equal(nodes.length, 5);
+  assert.deepEqual(overlapping(nodes), []);
+});
