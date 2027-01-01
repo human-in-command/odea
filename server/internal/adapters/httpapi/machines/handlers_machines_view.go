@@ -78,20 +78,20 @@ func (h *Handler) buildMachineOverviewJSON(
 	globalMCPs, mcpPolicy := buildMachineGlobalMCPs(machDecl, instRes.instsOut, idx.choicesByMachine[mr.ID]["global_mcp"])
 
 	var newProjState *apiv3.MachineLaunchState
-	trustedFolders, countedFolders := 0, 0
+	var trustedFolders, countedFolders *int
 	if inventoryObj != nil && !folderScopeBlocked(detail.Unread) && !folderScopeBlocked(unread.List()) {
-		state, trusted, counted := domain.NewProjectsStateOf(inventoryObj.Roots)
-		newProjState, trustedFolders, countedFolders = &state, trusted, counted
+		state, trusted, folders := domain.NewProjectsStateOf(inventoryObj.Roots)
+		newProjState, trustedFolders, countedFolders = &state, &trusted, &folders
 	}
 
 	// Only the owner sets its inventory choices; the platform administrator also sees other
 	// people's machines (`owner` names their owner).
 	mine := mr.OwnerUserID == actor.UserID
 	var launchState *apiv3.MachineLaunchState
-	launchable, counted := 0, 0
+	var launchable, counted *int
 	if launchRules != nil {
 		state, launchableCount, countedCount := domain.AggregateMachineLaunch(projectLaunchStates(reposOut))
-		launchState, launchable, counted = &state, launchableCount, countedCount
+		launchState, launchable, counted = &state, &launchableCount, &countedCount
 	}
 	out := machineOverviewJSON{
 		ID:                  mr.ID,

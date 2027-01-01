@@ -30842,13 +30842,10 @@ components:
         - access_cut
         - capabilities
         - connector
-        - counted_folders
-        - counted_projects
         - id
         - installations
         - inventory
         - kind
-        - launchable_projects
         - machine
         - mine
         - missing_repositories
@@ -30859,7 +30856,6 @@ components:
         - system
         - to_confirm
         - tool_accounts
-        - trusted_folders
       properties:
         access_cut:
           type: boolean
