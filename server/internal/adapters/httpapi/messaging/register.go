@@ -87,6 +87,8 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 		return
 	}
 
+	mux.HandleFunc("POST /api/v3/threads/{thread_id}/messages", h.handlePostMessage)
+
 	for _, prefix := range []string{"/api/v3/threads", "/api/v3/ui/threads"} {
 		mux.HandleFunc("GET "+prefix, h.handleListThreads)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}", h.handleGetThread)
@@ -96,7 +98,6 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/close", h.handleCloseThread)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/reopen", h.handleReopenThread)
 
-		mux.HandleFunc("POST "+prefix+"/{thread_id}/messages", h.handlePostMessage)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/messages", h.handleListMessages)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/decisions", h.handleListThreadDecisions)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/requests", h.handleListThreadRequests)
@@ -115,9 +116,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/participants/removal", h.handleRemoveParticipant)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/participants/removal", h.handleUIRemoveParticipant)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/requests", h.handleCreateRequest)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/requests", h.handleUICreateRequest)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions", h.handlePostReaction)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions", h.handleUIPostReaction)
 
 	mux.HandleFunc("GET /api/v3/messages/{message_id}", h.handleGetMessage)
 	mux.HandleFunc("GET /api/v3/me/requests", h.handleListMyRequests)

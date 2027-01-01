@@ -286,31 +286,6 @@ func (r *OrchestrationRepo) RecordAuditLog(ctx context.Context, entry domain.Aud
 	return nil
 }
 
-func (r *OrchestrationRepo) UpsertReconnectStream(ctx context.Context, rs domain.ReconnectStream) (domain.ReconnectStream, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	row := q.QueryRow(ctx, `
-		INSERT INTO reconnect_streams (
-			id, machine_id, owner_user_id, tool, step, url, user_code,
-			awaiting_code, code, message, created_at, updated_at, finished_at
-		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, $10, $10, $11)
-		ON CONFLICT (id) DO UPDATE
-		SET step = EXCLUDED.step,
-		    url = COALESCE(EXCLUDED.url, reconnect_streams.url),
-		    user_code = COALESCE(EXCLUDED.user_code, reconnect_streams.user_code),
-		    awaiting_code = EXCLUDED.awaiting_code,
-		    code = NULL,
-		    message = COALESCE(EXCLUDED.message, reconnect_streams.message),
-		    updated_at = EXCLUDED.updated_at,
-		    finished_at = COALESCE(EXCLUDED.finished_at, reconnect_streams.finished_at)
-		RETURNING id, machine_id, owner_user_id, tool, step, url, user_code,
-		          awaiting_code, code, message, created_at, updated_at, finished_at
-	`, rs.ID, rs.MachineID, rs.OwnerUserID, rs.Tool, rs.Step,
-		nullableText(rs.URL), nullableText(rs.UserCode), rs.AwaitingCode,
-		nullableText(rs.Message), rs.UpdatedAt, rs.FinishedAt)
-	return scanReconnectStream(row)
-}
-
 func (r *OrchestrationRepo) GetActiveReconnectStreamForMachine(ctx context.Context, machineID int64) (domain.ReconnectStream, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	row := q.QueryRow(ctx, `
