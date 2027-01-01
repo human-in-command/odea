@@ -379,3 +379,11 @@ html.frame-window .threads-layout { grid-template-columns: minmax(0, 1fr); }
 .wakeup-compact > .st-sign, .reveil.finished .wakeup-head > .st-sign { display: flex; justify-content: flex-end; }
 .doc-l-m > .st-sign { margin-left: auto; }
 @media (max-width: 640px) { #thread-main .th-structure { margin-left: 46px; } }
+@media (max-width: 640px) {
+  .msg-head:has(.st-sign) { flex-wrap: nowrap; }
+  .msg-head:has(.st-sign) > .msg-who { flex: 1 1 0; flex-wrap: nowrap; }
+  .msg-head:has(.st-sign) > .msg-time { white-space: nowrap; }
+  .msg-head:has(.st-sign) > .msg-who > :not(.st-sign, .sess-dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msg-who > .st-sign { flex: 0 1000 auto; min-width: 14px; }
+  .msg-who .st-sign-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
