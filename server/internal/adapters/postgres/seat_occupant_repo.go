@@ -58,9 +58,9 @@ func (r *CrewRepo) LockSeatOccupancy(ctx context.Context, crewID, sessionID int6
 	var occupancy domain.SeatOccupancy
 	err := querier.QueryRow(ctx, `
 		SELECT l.id, l.current_session_id FROM sessions s JOIN session_lineages l ON l.id = s.lineage_id
-		WHERE s.id = $1
+		WHERE s.id = $1 AND EXISTS (SELECT 1 FROM seat_holds h WHERE h.lineage_id = l.id AND h.crew_id = $2 AND h.ended_at IS NULL)
 		FOR NO KEY UPDATE OF l
-	`, sessionID).Scan(&occupancy.Lineage, &occupancy.SessionID)
+	`, sessionID, crewID).Scan(&occupancy.Lineage, &occupancy.SessionID)
 	if err == nil {
 		var seat string
 		err = querier.QueryRow(ctx, `

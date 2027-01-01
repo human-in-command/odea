@@ -8,6 +8,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	messagingapp "odea/server/internal/app/messaging"
+	structuresapp "odea/server/internal/app/structures"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -52,16 +53,33 @@ func (freed *freedBench) invite(thread int64, code string) {
 
 func (freed *freedBench) place(session int64) {
 	freed.t.Helper()
-	if _, err := freed.service().Place(freed.ctx, freed.owner(), freed.crew, "desk", session); err != nil {
-		freed.t.Fatalf("place session %d: %v", session, err)
+	freed.placeIn(freed.crew, session)
+}
+
+func (freed *freedBench) placeIn(crew, session int64) {
+	freed.t.Helper()
+	if _, err := freed.service().Place(freed.ctx, freed.owner(), crew, "desk", session); err != nil {
+		freed.t.Fatalf("place session %d in crew %d: %v", session, crew, err)
+	}
+}
+
+func (freed *freedBench) release(crew, session int64) {
+	freed.t.Helper()
+	if _, err := freed.service().Free(freed.ctx, freed.owner(), crew, "desk", session); err != nil {
+		freed.t.Fatalf("free session %d from crew %d: %v", session, crew, err)
+	}
+}
+
+func (freed *freedBench) followedBy(message, want int64) {
+	freed.t.Helper()
+	if crew := freed.id(`SELECT COALESCE(max(wait.crew_id), 0) FROM seat_waits wait JOIN request_statuses rs ON rs.id = wait.request_status_id WHERE rs.message_id = $1`, message); crew != want {
+		freed.t.Errorf("request %d is followed by crew %d, want %d", message, crew, want)
 	}
 }
 
 func (freed *freedBench) free(session int64) {
 	freed.t.Helper()
-	if _, err := freed.service().Free(freed.ctx, freed.owner(), freed.crew, "desk", session); err != nil {
-		freed.t.Fatalf("free session %d: %v", session, err)
-	}
+	freed.release(freed.crew, session)
 	freed.open(freed.crew, freed.host)
 }
 
@@ -145,9 +163,7 @@ func TestTheRequestsOfTheCrewPassToAColleaguePG(t *testing.T) {
 	bench.openAt("a thread outside the crew", elsewhere, session, true)
 	bench.present(bench.daily, bench.host)
 	bench.present(side, bench.host, session)
-	if waits := bench.id(`SELECT count(*) FROM seat_waits wait JOIN request_statuses rs ON rs.id = wait.request_status_id WHERE rs.message_id = $1`, elsewhere); waits != 0 {
-		t.Error("the seat still follows a request from outside the crew")
-	}
+	bench.followedBy(elsewhere, 0)
 	bench.told(session, 3+2+1)
 }
 
@@ -169,9 +185,7 @@ func newLoneDesk(t *testing.T) (*freedBench, int64) {
 func TestWithNobodyElseTheRequestsStayWithTheDelayOfTheSeatPG(t *testing.T) {
 	bench, session := newLoneDesk(t)
 	message := bench.asked(bench.daily, nil, session)
-	if _, err := bench.service().Free(bench.ctx, bench.owner(), bench.crew, "desk", session); err != nil {
-		t.Fatalf("free: %v", err)
-	}
+	bench.release(bench.crew, session)
 	bench.openAt("nobody takes it", message, session, true)
 	bench.present(bench.daily, session)
 	for _, step := range []struct {
@@ -190,9 +204,7 @@ func TestWhoeverTakesTheSeatLaterTakesItsRequestsPG(t *testing.T) {
 	bench, session := newLoneDesk(t)
 	next := bench.declare("bbbbb")
 	message, ownQuestion := bench.asked(bench.daily, nil, session), bench.asked(bench.daily, next, session)
-	if _, err := bench.service().Free(bench.ctx, bench.owner(), bench.crew, "desk", session); err != nil {
-		t.Fatalf("free: %v", err)
-	}
+	bench.release(bench.crew, session)
 	bench.place(next)
 	if followed := bench.followWaits(bench.now.Add(time.Hour)); followed != 1 {
 		t.Errorf("followed = %d, want the one request that passes", followed)
@@ -201,6 +213,78 @@ func TestWhoeverTakesTheSeatLaterTakesItsRequestsPG(t *testing.T) {
 	bench.openAt("nobody answers its own question", ownQuestion, session, true)
 	bench.present(bench.daily, session, next)
 	bench.told(session, 2)
+}
+
+func TestAnotherCrewLeavesAKeptRequestToItsSeatPG(t *testing.T) {
+	for _, isReminded := range []bool{false, true} {
+		bench, session := newLoneDesk(t)
+		other := bench.install(ledPlan(true), nil)
+		message := bench.asked(bench.daily, nil, session)
+		bench.release(bench.crew, session)
+		bench.placeIn(other, session)
+		now := bench.now.Add(time.Minute)
+		if isReminded {
+			now = time.Now().Add(3 * time.Hour)
+			if followed := bench.followWaits(now); followed != 1 {
+				t.Errorf("followed = %d, want one reminder, for the seat that was freed", followed)
+			}
+		}
+		bench.followedBy(message, bench.crew)
+		bench.release(other, session)
+		bench.followedBy(message, bench.crew)
+		next := bench.declare("bbbbb")
+		bench.place(next)
+		if followed := bench.followWaits(now.Add(time.Minute)); followed != 1 {
+			t.Errorf("reminded %t: followed = %d once the seat is taken again", isReminded, followed)
+		}
+		bench.openAt("whoever takes the first seat", message, next, true)
+	}
+}
+
+func TestAnotherCrewFollowsARequestWhoseSeatIsGonePG(t *testing.T) {
+	for name, tc := range map[string]struct {
+		leave    func(bench *freedBench)
+		followed int
+	}{
+		"the seat left the structure": {func(bench *freedBench) {
+			next := bench.create(ledPlan(false), nil)
+			if _, err := bench.service().Replace(bench.ctx, bench.owner(), bench.crew, next, 1, structuresapp.Decision{IsAppliedNow: true}); err != nil {
+				bench.t.Fatalf("replace the structure: %v", err)
+			}
+		}, 2},
+		"the crew was removed": {func(bench *freedBench) {
+			pgExec(bench.t, bench.ctx, bench.pool, `UPDATE crews SET removed_at = $2 WHERE id = $1`, bench.crew, bench.now)
+		}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bench, session := newLoneDesk(t)
+			other := bench.install(ledPlan(true), nil)
+			message := bench.asked(bench.daily, nil, session)
+			bench.release(bench.crew, session)
+			tc.leave(bench)
+			bench.placeIn(other, session)
+			if followed := bench.followWaits(time.Now().Add(3 * time.Hour)); followed != tc.followed {
+				t.Errorf("followed = %d, want %d", followed, tc.followed)
+			}
+			bench.followedBy(message, other)
+			bench.openAt("still hers", message, session, true)
+		})
+	}
+}
+
+func TestARemovalCancelsTheInvitationPG(t *testing.T) {
+	ctx, bench := newFreedBench(t)
+	session := bench.declare("aaaaa")
+	bench.invite(bench.daily, "aaaaa")
+	if _, err := bench.messaging().RemoveParticipant(ctx, bench.owner(), bench.daily, "web-claude@laptop#aaaaa"); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	bench.present(bench.daily, bench.host)
+	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
+		bench.daily, bench.claude, session, bench.now)
+	bench.seat(bench.crew, session)
+	bench.free(session)
+	bench.present(bench.daily, bench.host)
 }
 
 func TestASleepingSessionIsFreedAndToldPG(t *testing.T) {

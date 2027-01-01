@@ -27,8 +27,7 @@ func TestARequestIsFollowedWithTheDelayOfTheSeatThatHoldsIt(t *testing.T) {
 	wrote, holderWaits := back, back
 	wrote.RequesterPause.ResumedAt, holderWaits.HolderPause.IsWaiting = seatWaitStart.Add(4*time.Hour), true
 	freed := followedRequest(40, 20, "billing", "", "office")
-	nobody := followedRequest(40, 20, "office", "", "lead")
-	nobody.Wait.Seat = "gone"
+	gone, seated := followedRequest(40, 20, "gone", "", "lead"), followedRequest(10, 20, "gone", "billing", "lead")
 	for _, tc := range []struct {
 		name    string
 		request AwaitedRequest
@@ -42,7 +41,8 @@ func TestARequestIsFollowedWithTheDelayOfTheSeatThatHoldsIt(t *testing.T) {
 		{"back at the seat that asked, which wrote", wrote, RequestFollow{SeatWaitNothing, RequestMoveUnanswered}},
 		{"only the pause of the awaited seat counts", holderWaits, RequestFollow{SeatWaitMoveUp, RequestMoveUnanswered}},
 		{"kept by a freed session, and the seat is taken again", freed, RequestFollow{SeatWaitMoveUp, RequestMoveSeatFreed}},
-		{"kept by a freed session, and nobody took the seat", nobody, RequestFollow{SeatWaitNothing, RequestMoveUnanswered}},
+		{"kept by a freed session, and the seat left the structure", gone, RequestFollow{Step: SeatWaitForget}},
+		{"held by a seat, for one that left the structure", seated, RequestFollow{SeatWaitNothing, RequestMoveUnanswered}},
 	} {
 		if got := work.FollowRequest(tc.request, map[int64]int{}, late); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)

@@ -82,7 +82,9 @@ var awaitedRequestsSQL = `
 	LEFT JOIN seat_holds asking ON asking.crew_id = $1 AND asking.lineage_id = qs.lineage_id AND asking.ended_at IS NULL
 	     AND asking.stops_since IS NULL
 	WHERE EXISTS (SELECT 1 FROM followed) AND ` + openRequestRowSQL("m", "rs") + ` AND rs.left_at IS NULL
-	  AND ((wait.id IS NULL AND held.id IS NOT NULL) OR wait.seat_key IS NOT NULL)
+	  AND (wait.seat_key IS NOT NULL OR (wait.id IS NULL AND held.id IS NOT NULL AND NOT EXISTS (
+	        SELECT 1 FROM seat_waits other JOIN crews following ON following.id = other.crew_id AND following.removed_at IS NULL
+	        WHERE other.request_status_id = rs.id AND other.crew_id <> $1 AND other.seat_key IS NOT NULL)))
 	ORDER BY m.id, rs.id`
 
 func (r *CrewRepo) ListAwaitedRequests(ctx context.Context, crewID int64) ([]domain.AwaitedRequest, error) {
@@ -179,12 +181,12 @@ func (r *CrewRepo) saveRequestWait(ctx context.Context, crewID, statusID int64, 
 	return nil
 }
 
-func (r *CrewRepo) forgetRequestWaits(ctx context.Context, statusIDs []int64) error {
+func (r *CrewRepo) ForgetRequests(ctx context.Context, crewID int64, statusIDs []int64) error {
 	if len(statusIDs) == 0 {
 		return nil
 	}
-	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `DELETE FROM seat_waits WHERE request_status_id = ANY($1::bigint[])`, statusIDs); err != nil {
-		return fmt.Errorf("forget the waits of request statuses %v: %w", statusIDs, err)
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `DELETE FROM seat_waits WHERE request_status_id = ANY($1::bigint[]) AND crew_id = $2`, statusIDs, crewID); err != nil {
+		return fmt.Errorf("forget the waits of request statuses %v in crew %d: %w", statusIDs, crewID, err)
 	}
 	return nil
 }

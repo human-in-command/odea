@@ -58,6 +58,9 @@ func (follower *SeatFollower) followCrew(ctx context.Context, crewID int64) (int
 		case domain.SeatWaitNothing:
 		case domain.SeatWaitRemind:
 			isDone, err = follower.waits.RemindRequest(ctx, crewID, request, now)
+		case domain.SeatWaitForget:
+			err = follower.waits.ForgetRequests(ctx, crewID, []int64{request.StatusID})
+			isDone = err == nil
 		case domain.SeatWaitMoveUp:
 			isDone, err = follower.moveUp(ctx, domain.RequestMove{Work: work, Request: request, Open: open, Cause: follow.Cause}, now)
 		}

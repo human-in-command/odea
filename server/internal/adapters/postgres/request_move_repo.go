@@ -24,7 +24,7 @@ func (r *CrewRepo) PassOnRequests(ctx context.Context, leave domain.SeatLeave, n
 		if err != nil {
 			return err
 		}
-		if err := r.forgetRequestWaits(txCtx, leave.NoLongerAwaited(awaited)); err != nil || !leave.HasRequests(awaited) {
+		if err := r.ForgetRequests(txCtx, leave.CrewID, leave.NoLongerAwaited(awaited)); err != nil || !leave.HasRequests(awaited) {
 			return err
 		}
 		observations := StructureObservationRepo{pool: r.pool, crypto: r.crypto, levels: NewOrchestrationRepo(r.pool)}
