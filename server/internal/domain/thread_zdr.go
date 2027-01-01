@@ -135,6 +135,9 @@ func IsQuietSystemEvent(event string, eventData []byte) bool {
 	if event != "invited" || len(eventData) == 0 {
 		return false
 	}
+	if IsReplacedLine(eventData) {
+		return true
+	}
 	var data struct {
 		By    any `json:"by"`
 		Cause any `json:"cause"`

@@ -158,6 +158,8 @@ export const TEXTS: Record<string, string> = {
   'refusal.interface_header_missing.todo': 'Reload it.',
   'refusal.passkey_rejected': 'The passkey was rejected.',
   'refusal.passkey_rejected.todo': 'Try again with the same or another passkey.',
+  'refusal.setup_requires_https': 'Without HTTPS, you will not stay signed in.',
+  'refusal.setup_requires_https.todo': 'Turn on HTTPS, then reopen Odea with https://.',
   'refusal.attachment_withdrawn': 'This attachment has been withdrawn.',
   'refusal.attachment_withdrawn.todo': 'It is no longer available.',
   'refusal.thumbnail_unavailable': 'The thumbnail is not available.',

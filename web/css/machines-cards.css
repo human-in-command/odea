@@ -99,6 +99,13 @@
 .mcard-search { max-width: none; margin-bottom: 6px; }
 p.mcard-kept { margin: 0; padding: 7px 0 0; border-top: 1px solid var(--line); }
 
+.mcard-enroll { padding: 14px 20px; }
+.mcard-enroll-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
+.mcard-enroll-what { flex: 1 1 320px; min-width: 0; }
+.mcard-enroll-check { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+.mcard-enroll-code { font-size: 22px; font-weight: 600; letter-spacing: .08em; color: var(--text-strong); }
+.mcard-enroll .actions { margin: 0; }
+
 .mcard-opened { display: flex; flex-direction: column; gap: 14px; }
 .mcard-opened .ml-sub-main .tool-icon { width: 16px; height: 16px; }
 .mcard-back { align-self: flex-start; color: var(--muted); font-size: 13.5px; text-decoration: none; }
