@@ -383,11 +383,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		a.persist()
 		return nil, contract.NewCodedRefusal(apiv3.CodeAccountCredentialUnavailable, "%v", err)
 	}
-	input, err := turnspine.LaunchPrompt(&a.Core, c, cleanPrompt(prompt))
-	if err != nil {
-		return nil, err
-	}
-	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, launchEnv, input); err != nil {
+	if _, err := turnspine.LaunchTextTurn(&a.Core, c, argv, root, launchEnv, cleanPrompt(prompt)); err != nil {
 		return nil, err
 	}
 	if c.coldStartMargin > 0 {

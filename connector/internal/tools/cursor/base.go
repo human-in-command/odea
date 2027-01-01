@@ -125,7 +125,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	sup = append(sup, [2]string{turnKeyVar, key})
 	sup = append(sup, mcpEnv...)
 	env := a.turnEnv(a.confEnv(), id.SpineRole(), sup)
-	prompt, err := turnspine.PipePrompt(a.SpineTurnsRoot(), turnspine.TurnUnitName(AgentTool, name), cleanPrompt(invite, a.Goos))
+	prompt, err := turnspine.PipePrompt(a.SpineTurnsRoot(), turnspine.TurnUnitName(AgentTool, name), cleanPrompt(invite))
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}

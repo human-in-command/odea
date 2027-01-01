@@ -58,17 +58,17 @@ var OutputsWait = 5 * time.Second
 
 // Stdin is a file or nothing, never a pipe left open: `opencode run` waits forever on one.
 func newCommand(argv []string, folder string, env []string, input string) (*exec.Cmd, func(), error) {
-	c := exec.Command(argv[0], argv[1:]...)
-	c.Dir, c.Env = folder, env
+	command := exec.Command(argv[0], argv[1:]...)
+	command.Dir, command.Env = folder, env
 	if input == "" {
-		return c, func() {}, nil
+		return command, func() {}, nil
 	}
-	f, err := os.Open(input)
+	file, err := os.Open(input)
 	if err != nil {
 		return nil, nil, err
 	}
-	c.Stdin = f
-	return c, func() { _ = f.Close() }, nil
+	command.Stdin = file
+	return command, func() { _ = file.Close() }, nil
 }
 
 func Start(argv []string, folder string, env []string, input string) (Turn, error) {

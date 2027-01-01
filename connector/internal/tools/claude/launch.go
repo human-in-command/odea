@@ -172,16 +172,16 @@ func execute(cmd []string, folder string, env []string, input string, timeout ti
 	return code, out.String(), errb.String(), nil
 }
 
-func startOn(c *exec.Cmd, input string) error {
+func startOn(command *exec.Cmd, input string) error {
 	if input != "" {
-		f, err := os.Open(input)
+		file, err := os.Open(input)
 		if err != nil {
 			return err
 		}
-		defer f.Close()
-		c.Stdin = f
+		defer func() { _ = file.Close() }()
+		command.Stdin = file
 	}
-	return c.Start()
+	return command.Start()
 }
 
 func (c *Claude) runCLI(cmd []string, folder string, env []string, timeout time.Duration) (int, string, string, error) {

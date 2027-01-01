@@ -132,6 +132,12 @@ func readHelperArgs(argv []string) (helperOptions, []string, error) {
 	return o, run, nil
 }
 
+func relayedRun(bin string, run []string) *exec.Cmd {
+	cmd := exec.Command(bin, run...)
+	cmd.Stdin = os.Stdin
+	return cmd
+}
+
 // The password comes from the environment, never an argument.
 func ServerTurnMain(argv []string) int {
 	o, run, err := readHelperArgs(argv)
@@ -182,8 +188,7 @@ func ServerTurnMain(argv []string) int {
 	if srv != nil {
 		run = attachArgs(run, url)
 	}
-	cmd := exec.Command(o.bin, run...)
-	cmd.Stdin = os.Stdin
+	cmd := relayedRun(o.bin, run)
 	stdout, stderr := maskedWriter(os.Stdout, secrets...), maskedWriter(os.Stderr, secrets...)
 	cmd.Stdout, cmd.Stderr, cmd.Env = stdout, stderr, os.Environ()
 	cmd.WaitDelay = turnspine.OutputsWait // a grandchild holding the pipes does not hold the helper

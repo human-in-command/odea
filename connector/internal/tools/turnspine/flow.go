@@ -71,6 +71,14 @@ func LaunchTurn[C BaseConv](c *Core[C], cv C, argv []string, folder string, env 
 	return t, nil
 }
 
+func LaunchTextTurn[C BaseConv](core *Core[C], conv C, argv []string, folder string, env []string, text string) (Turn, error) {
+	prompt, err := LaunchPrompt(core, conv, text)
+	if err != nil {
+		return nil, err
+	}
+	return LaunchTurn(core, conv, argv, folder, env, prompt)
+}
+
 // A transient first-turn failure is retried, with the same command, before the failure is folded in.
 func FollowFirstTurn[C BaseConv](c *Core[C], cv C, t Turn, argv []string, folder string, env []string, prompt PromptFile, startedAt time.Time) {
 	attempt := 0
@@ -129,11 +137,10 @@ func FollowFirstTurn[C BaseConv](c *Core[C], cv C, t Turn, argv []string, folder
 	c.SpineAfterTurn(cv)
 }
 
-// A retried turn reads the same file: erasing the failed attempt must leave it.
-func keepPrompt[C BaseConv](c *Core[C], cv C) {
-	c.Mu.Lock()
-	defer c.Mu.Unlock()
-	if ev := cv.SpinePersisted(); ev != nil {
+func keepPrompt[C BaseConv](core *Core[C], conv C) {
+	core.Mu.Lock()
+	defer core.Mu.Unlock()
+	if ev := conv.SpinePersisted(); ev != nil {
 		ev.PromptFile = ""
 	}
 }

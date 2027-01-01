@@ -41,21 +41,14 @@ func forbiddenOption(args []string) string {
 	return ""
 }
 
-// Never a leading `-`: the CLI would read it as an option. Neither a straight quote nor a trailing backslash
-// on Windows. It cuts nothing: the limit is enforced in prompt.go.
-func cleanPrompt(text, goos string) string {
+// Never a leading `-`. It cuts nothing: the limit is enforced in prompt.go.
+func cleanPrompt(text string) string {
 	t := strings.ReplaceAll(text, "\x00", "")
 	if strings.TrimSpace(t) == "" {
 		t = "Session opened from Odea."
 	}
 	if strings.HasPrefix(strings.TrimSpace(t), "-") {
 		t = "Consigne : " + t
-	}
-	if goos == "windows" {
-		t = strings.ReplaceAll(t, `"`, "”")
-		if strings.HasSuffix(t, `\`) {
-			t += " "
-		}
 	}
 	return t
 }

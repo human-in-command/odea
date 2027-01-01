@@ -126,11 +126,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		a.abandon(c)
 		return nil, secretRefusal(rerr)
 	}
-	input, err := turnspine.LaunchPrompt(&a.Core, c, turnspine.CleanPrompt(prompt))
-	if err != nil {
-		return nil, err
-	}
-	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, finalEnv, input); err != nil {
+	if _, err := turnspine.LaunchTextTurn(&a.Core, c, argv, root, finalEnv, turnspine.CleanPrompt(prompt)); err != nil {
 		return nil, err
 	}
 	a.SpineJournal("spawn %s: turn started in %s (session %d, model %s)", job, root, c.SID, model)

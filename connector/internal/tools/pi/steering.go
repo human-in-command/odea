@@ -26,7 +26,7 @@ func (a *Agent) turnArgvAndPrompt(goos, bin string, t Turn, unitHint string) ([]
 	}
 	self, err := os.Executable()
 	if err != nil || self == "" {
-		return nil, none, fmt.Errorf("pi not started: the connector cannot locate its own program, which hands pi its text (%v): restart the connector, then retry", err)
+		return nil, none, fmt.Errorf("pi not started: the connector cannot locate its own program, which hands pi its text (%w): restart the connector, then retry", err)
 	}
 	path, err := turnspine.WritePrompt(root, safeName(unitHint), promptLine(t.Invite)+"\n")
 	if err != nil {
