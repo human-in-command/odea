@@ -15960,6 +15960,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckReadyIn'
+        required: false
       responses:
         '200':
           description: Successful response
@@ -24709,6 +24715,14 @@ components:
           type: boolean
           title: Withdraw
           default: false
+        check_writing:
+          type: boolean
+          title: Check Writing
+          default: false
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
       additionalProperties: false
       type: object
       title: DeckReadyIn
@@ -28564,6 +28578,7 @@ components:
             - deck_question_not_shown
             - deck_without_question
             - next_version_in_draft
+            - not_document_owner
             - panel_being_written
             - panels_without_recommended
             - panels_without_title

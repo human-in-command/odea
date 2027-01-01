@@ -21,10 +21,11 @@ type CreateDeckInput struct {
 }
 
 type SetDeckReadyResult struct {
-	Deck   domain.Deck
-	Round  int
-	Blocks int
-	Files  int
+	Deck     domain.Deck
+	Round    int
+	Blocks   int
+	Files    int
+	Warnings []domain.DeckWarning
 }
 
 // CreateDeck creates a new review deck inside threadID. It opens to read; it becomes to
@@ -244,7 +245,7 @@ func filterDeckThreadsForActor(actor domain.Actor, threadID int64, isOrigin bool
 
 // Ready needs an active block in the current round and wakes no agent. Withdrawing to draft is
 // refused with 409 review_started once review activity has occurred.
-func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID, deckID int64, withdraw bool) (SetDeckReadyResult, error) {
+func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID, deckID int64, withdraw, checkWriting, confirm bool, name func(domain.ActorIdentity) string) (SetDeckReadyResult, error) {
 	thread, agentID, sessionID, err := s.requireThreadWriter(ctx, actor, threadID)
 	if err != nil {
 		return SetDeckReadyResult{}, err
@@ -272,7 +273,16 @@ func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID
 			res, err = s.withdrawDeckReady(txCtx, threadID, deckID)
 			return err
 		}
+		if checkWriting && !confirm {
+			if err := s.refuseWhileDrafting(txCtx, deckID, name, now); err != nil {
+				return err
+			}
+		}
 		res, err = s.markDeckReadyAndAnnounce(txCtx, thread, actor, threadID, deckID, agentID, sessionID, whoName, par, now)
+		if err != nil {
+			return err
+		}
+		res.Warnings, err = s.notDocumentOwnerWarnings(txCtx, actor, res.Deck, agentID, sessionID)
 		return err
 	})
 	if err != nil {
