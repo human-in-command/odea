@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import json
 import os
 import re
@@ -542,3 +543,5 @@ if __name__ == "__main__":
             print("\n".join(path.read_text().splitlines()) if path.exists() else "")
             print("::endgroup::")
         server_log("end")
+        if any(row[2] == "FAILS" for row in rows):
+            sys.exit(1)
