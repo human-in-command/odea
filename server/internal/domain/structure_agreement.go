@@ -16,7 +16,7 @@ func (situation CrewSituation) needAgreement(requester CrewMember, ground Struct
 	return StructureAnswer{
 		Verdict: StructureVerdictAgreement, Reason: StructureReasonNotForeseen, Ground: ground, Approver: approver,
 		Why:      why,
-		WhatToDo: fmt.Sprintf("Ask for the agreement of %s. Odea makes the gesture once it is given.", approver.describe()),
+		WhatToDo: fmt.Sprintf("Odea asks %s. Do not do it again: Odea does it once it is agreed, and tells you the answer.", approver.describe()),
 	}
 }
 

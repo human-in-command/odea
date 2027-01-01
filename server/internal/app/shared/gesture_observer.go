@@ -37,7 +37,8 @@ func (observer *GestureObserver) SetCrewThreads(threads crewThreadReader) {
 }
 
 func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domain.AskedGesture) error {
-	var refusal *domain.Refusal
+	var refusal error
+	asked.IsAgreed = isAgreed(ctx)
 	err := observer.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		around, err := observer.surroundings(txCtx, asked)
 		if err != nil {
@@ -53,10 +54,7 @@ func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domai
 	if err != nil {
 		return fmt.Errorf("judge a %s in thread %d: %w", asked.Kind, asked.Thread, err)
 	}
-	if refusal != nil {
-		return refusal
-	}
-	return nil
+	return refusal
 }
 
 func (observer *GestureObserver) surroundings(ctx context.Context, asked domain.AskedGesture) (domain.GestureSurroundings, error) {
@@ -70,7 +68,7 @@ func (observer *GestureObserver) surroundings(ctx context.Context, asked domain.
 	return around, nil
 }
 
-func (observer *GestureObserver) judge(ctx context.Context, crewID int64, asked domain.AskedGesture, around domain.GestureSurroundings) (*domain.Refusal, error) {
+func (observer *GestureObserver) judge(ctx context.Context, crewID int64, asked domain.AskedGesture, around domain.GestureSurroundings) (error, error) {
 	var work domain.CrewWork
 	var isWorking bool
 	err := observer.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
@@ -92,7 +90,7 @@ func (observer *GestureObserver) judge(ctx context.Context, crewID int64, asked 
 		}
 		return observer.observations.RecordObservations(txCtx, observations)
 	}))
-	return work.Judge(asked, around).GestureRefusal(), nil
+	return work.Settle(asked, around), nil
 }
 
 func (observer *GestureObserver) readWork(ctx context.Context, crewID int64, asked domain.AskedGesture) (domain.CrewWork, bool, error) {
