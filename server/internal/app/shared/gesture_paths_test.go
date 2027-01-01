@@ -109,7 +109,6 @@ var sqlOutsideTheGestures = map[string]string{
 	"CreateAction":                          "judged by type of action",
 	"CreateAutoHandoff":                     "automatic handoff",
 	"CreateBrowseAction":                    "reads a folder",
-	"CreateCompactAction":                   "compacts a session",
 	"CreateConsentAction":                   "asks for a consent",
 	"CreateDocument":                        "a document starts without a choice",
 	"CreatePermissionWait":                  "waits for a permission",

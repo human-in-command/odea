@@ -549,7 +549,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 	var seedMsgID int64
 	must("seed msg", pool.QueryRow(ctx, `INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
 		VALUES ($1, $2, 'message', $3, 'hello guest', $4) RETURNING id`, threadID, userID, authorID, now).Scan(&seedMsgID))
-	code, gwCreate := doUI(http.MethodPost, "/api/v3/ui/threads/"+tid+"/gateways", map[string]any{
+	code, gwCreate := doUI(http.MethodPost, "/api/v3/threads/"+tid+"/gateways", map[string]any{
 		"name":        "Guest1",
 		"duration_h":  24,
 		"permissions": "read_write",
