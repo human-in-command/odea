@@ -6,7 +6,7 @@ import { show } from './nav.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const THEMES = [['sombre', 'Sombre', 'dark']];
+const THEMES = [['sombre', 'Sombre', 'dark'], ['clair', 'Clair', 'light']];
 const PALETTES = { sideral: 'Sid\u00e9ral', emeraude: '\u00c9meraude', forge: 'Forge',
   obsidienne: 'Obsidienne', nocturne: 'Nocturne' };
 const LEVELS = { marked: 'marqu\u00e9', strong: 'tr\u00e8s marqu\u00e9' };
@@ -62,15 +62,24 @@ async function open(storageState, theme, scheme, palette, level, viewport, scale
   return { context, page, errors };
 }
 
-async function approach() {
+async function frame() {
   const { graph } = await import('/static/js/network/network-graph.ts');
   const islands = (graph.iles || []).filter((o) => o.il && !o.perimeter).map((o) => o.il);
-  const island = islands.find((il) => il.repo === 'demo-alpha') || islands[0];
-  const far = island.R * 2.1, tilt = (34 * Math.PI) / 180;
-  graph.G.cameraPosition({ x: island.x, y: Math.sin(tilt) * far, z: island.z + Math.cos(tilt) * far },
-    { x: island.x, y: 4, z: island.z }, 0);
+  const island = islands.find((il) => il.repo === 'demo-gamma') || islands[0];
   const box = document.querySelector('#view-reseau canvas').getBoundingClientRect();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2, token: getComputedStyle(document.documentElement).getPropertyValue('--view-roof-depth').trim() };
+  const at = (x, y, z) => graph.G.graph2ScreenCoords(x, y, z);
+  const ring = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => at(island.x + x * island.R * 1.2, 0, island.z + z * island.R * 1.2));
+  const middle = at(island.x, 0, island.z);
+  const wide = Math.max(...ring.map((p) => p.x)) - Math.min(...ring.map((p) => p.x));
+  const width = Math.min(box.width, Math.max(240, wide * 1.15)), height = width * 2 / 3;
+  return {
+    clip: {
+      x: Math.max(0, Math.min(box.x + box.width - width, box.x + middle.x - width / 2)),
+      y: Math.max(0, Math.min(box.y + box.height - height, box.y + middle.y - height * 0.62)),
+      width, height,
+    },
+    token: getComputedStyle(document.documentElement).getPropertyValue('--view-roof-depth').trim(),
+  };
 }
 
 function report(label, errors) {
@@ -80,17 +89,15 @@ function report(label, errors) {
 }
 
 async function shoot(storageState, theme, scheme, palette, view, level) {
-  const wide = await open(storageState, theme, scheme, palette, level, { width: 1280, height: 800 }, 2);
-  await wide.page.screenshot({ path: file(theme, view, 'all') });
-  const middle = await wide.page.evaluate(approach);
-  await wide.page.waitForTimeout(2500);
-  await wide.page.screenshot({ path: file(theme, view, 'near'),
-    clip: { x: Math.max(0, middle.x - 360), y: Math.max(0, middle.y - 240), width: 720, height: 480 } });
+  const wide = await open(storageState, theme, scheme, palette, level, { width: 1280, height: 800 }, 4);
+  await wide.page.screenshot({ path: file(theme, view, 'all'), scale: 'css' });
+  const near = await wide.page.evaluate(frame);
+  await wide.page.screenshot({ path: file(theme, view, 'near'), clip: near.clip });
   await wide.context.close();
   const phone = await open(storageState, theme, scheme, palette, level, { width: 390, height: 844 }, 2);
   await phone.page.screenshot({ path: file(theme, view, 'phone') });
   await phone.context.close();
-  return report(`${theme} ${view} (roof depth ${middle.token || 'none'})`, [...wide.errors, ...phone.errors]);
+  return report(`${theme} ${view} (roof depth ${near.token || 'none'})`, [...wide.errors, ...phone.errors]);
 }
 
 const picture = (name, width) => (fs.existsSync(name)

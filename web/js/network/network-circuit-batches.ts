@@ -132,7 +132,7 @@ function drawTowers(
   const colorOf = (v: VizLike, shaft: ShaftCopy) =>
     towerColor(V, repoG5(v.n) === NO_REPOSITORY ? null : v.n.sess, g.repoTints?.get(repoG5(v.n)) || shaft.color, light, (hex) => projectTone(hex, P.finish.tone, true));
   const lived = liveCircuit(g as unknown as Parameters<typeof liveCircuit>[0], columns as unknown as Parameters<typeof liveCircuit>[1],
-    { then, still, light, V, colorOf } as unknown as Parameters<typeof liveCircuit>[2]) as unknown as { towers: typeof circuit; glows: GlowDrawItem[] };
+    { then, still, light, V, colorOf, slope: P.finish.roof === 'shard' ? P.finish.roofDepth : 0 } as unknown as Parameters<typeof liveCircuit>[2]) as unknown as { towers: typeof circuit; glows: GlowDrawItem[] };
   circuit.push(...lived.towers);
   glow.push(...lived.glows);
   for (const v of g.hviz.values()) {
