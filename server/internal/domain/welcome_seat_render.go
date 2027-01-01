@@ -85,11 +85,11 @@ func welcomeSeatTemplates(entries []SeatThreadTemplate, held *WelcomeSeat) []str
 		if name == "" {
 			name = string(entry.Template)
 		}
-		template := fmt.Sprintf("%q", name)
+		limit := ""
 		if entry.AtMost != nil {
-			template += fmt.Sprintf(" (%d at most)", *entry.AtMost)
+			limit = fmt.Sprintf(", %d at most", *entry.AtMost)
 		}
-		templates = append(templates, template)
+		templates = append(templates, fmt.Sprintf("%q (--template %s%s)", name, entry.Template, limit))
 	}
 	return templates
 }

@@ -19,6 +19,7 @@ type observationStore interface {
 type crewThreadReader interface {
 	FindCrewThread(ctx context.Context, threadID int64) (domain.CrewThreadOrigin, bool, error)
 	ListOpenCrewThreads(ctx context.Context, crewID int64) ([]domain.CrewThreadOrigin, error)
+	ListThreadAnswers(ctx context.Context, crewID, threadID int64) ([]domain.CrewAnswer, error)
 }
 
 type GestureObserver struct {
@@ -56,7 +57,7 @@ func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domai
 	var observed []domain.StructureObservation
 	var refused, unforeseen *domain.StoppedGesture
 	for _, crewID := range around.CrewsTouchedBy(asked) {
-		work, err := observer.work(ctx, crewID, asked)
+		work, err := observer.work(ctx, crewID, asked, around.Origin)
 		if err != nil {
 			observer.logFailure(ctx, asked, err)
 			if work.StopsUnread(asked) {
@@ -112,12 +113,12 @@ func (observer *GestureObserver) surroundings(ctx context.Context, asked domain.
 	return around, nil
 }
 
-func (observer *GestureObserver) work(ctx context.Context, crewID int64, asked domain.AskedGesture) (domain.CrewWork, error) {
+func (observer *GestureObserver) work(ctx context.Context, crewID int64, asked domain.AskedGesture, origin domain.CrewThreadOrigin) (domain.CrewWork, error) {
 	var work domain.CrewWork
 	var isWorking bool
 	err := observer.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
-		work, isWorking, err = observer.readWork(txCtx, crewID, asked)
+		work, isWorking, err = observer.readWork(txCtx, crewID, asked, origin)
 		return err
 	})
 	if err == nil && !isWorking {
@@ -142,10 +143,18 @@ func (observer *GestureObserver) record(ctx context.Context, asked domain.AskedG
 	}))
 }
 
-func (observer *GestureObserver) readWork(ctx context.Context, crewID int64, asked domain.AskedGesture) (domain.CrewWork, bool, error) {
+func (observer *GestureObserver) readWork(ctx context.Context, crewID int64, asked domain.AskedGesture, origin domain.CrewThreadOrigin) (domain.CrewWork, bool, error) {
 	work, isWorking, err := observer.observations.ReadCrewWork(ctx, crewID, asked)
-	if err != nil || !isWorking || observer.threads == nil || !asked.NeedsOpenThreads() {
+	if err != nil || !isWorking || observer.threads == nil {
 		return work, isWorking, err
+	}
+	if asked.NeedsAnswersFor(crewID, origin) {
+		if work.Answers, err = observer.threads.ListThreadAnswers(ctx, crewID, asked.Thread); err != nil {
+			return work, false, fmt.Errorf("list the answers given in thread %d: %w", asked.Thread, err)
+		}
+	}
+	if !asked.NeedsOpenThreads() {
+		return work, true, nil
 	}
 	origins, err := observer.threads.ListOpenCrewThreads(ctx, crewID)
 	if err != nil {

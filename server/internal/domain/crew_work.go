@@ -13,6 +13,7 @@ type CrewWork struct {
 	Situation    CrewSituation
 	Choices      []LevelModelChoice
 	RepeatedSeat SeatKey
+	Answers      []CrewAnswer
 }
 
 func (work *CrewWork) PlaceOpenThreads(origins []CrewThreadOrigin, openingID int64) {
@@ -72,12 +73,16 @@ func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) 
 	gesture := StructureGesture{
 		Kind: asked.Kind, By: around.author(asked, work.CrewID), Thread: around.threadSeenBy(work.CrewID, asked.Thread),
 	}
+	gesture.Thread.Answers = work.Answers
 	switch asked.Kind {
 	case StructureGestureOpenThread:
 		for _, named := range asked.Named {
 			gesture.Named = append(gesture.Named, around.find(named).memberOf(work.CrewID))
 		}
 		gesture.Template, gesture.Thread = gesture.Thread.Key, CrewThread{}
+		if isSeatMember(gesture.By) {
+			gesture.Template = cmp.Or(asked.Template, gesture.Template)
+		}
 		if work.Situation.baseSeat(gesture.By) == "" {
 			gesture.Target = work.Situation.Plan.seatAskedToOpen(gesture.Named)
 		}

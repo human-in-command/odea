@@ -8,6 +8,7 @@ type AskedGesture struct {
 	Targets     []RecordedActor
 	Named       []RecordedActor
 	Seat        SeatKey
+	Template    PlanThreadKey
 	Run         AskedRun
 	Repeats     int64
 	OpensThread bool
@@ -32,6 +33,10 @@ func (asked AskedGesture) NeedsLevels() bool {
 
 func (asked AskedGesture) NeedsOpenThreads() bool {
 	return asked.Kind == StructureGestureOpenThread || asked.Kind == StructureGestureReopenThread || asked.OpensThread
+}
+
+func (asked AskedGesture) NeedsAnswersFor(crewID int64, origin CrewThreadOrigin) bool {
+	return asked.Kind == StructureGestureCloseThread && origin.CrewID == crewID && origin.End.Kind == PlanThreadEndsAfterAnswer
 }
 
 func (asked AskedGesture) concernsOnlyItsActors() bool {

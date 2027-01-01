@@ -90,6 +90,12 @@ func TestACrewObservesTheGesturesThatTouchIt(t *testing.T) {
 			present: []GestureActor{leftActor, topActor}, want: []observedAnswer{yes(StructureGestureLeaveThread)}},
 		{name: "the seat that opened closes", asked: AskedGesture{Kind: StructureGestureCloseThread, Thread: 9, By: leftActor.Asked},
 			present: []GestureActor{topActor}, opener: leftActor, want: []observedAnswer{yes(StructureGestureCloseThread)}},
+		{name: "a seat opens from its template", asked: AskedGesture{Kind: StructureGestureOpenThread, Thread: 9, By: leftActor.Asked, Template: "task", Named: []RecordedActor{lowActor.Asked}},
+			want: []observedAnswer{yes(StructureGestureOpenThread)}},
+		{name: "a seat opens the same thread without a template", asked: AskedGesture{Kind: StructureGestureOpenThread, Thread: 9, By: leftActor.Asked, Named: []RecordedActor{lowActor.Asked}},
+			want: []observedAnswer{agreement(StructureGestureOpenThread)}},
+		{name: "a template of another crew says nothing of this one", asked: AskedGesture{Kind: StructureGestureOpenThread, Thread: 9, By: elsewhere.Asked, Template: "task", Named: []RecordedActor{lowActor.Asked}},
+			want: []observedAnswer{agreement(StructureGestureOpenThread)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

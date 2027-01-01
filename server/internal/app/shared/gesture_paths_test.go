@@ -77,6 +77,7 @@ var notJudged = map[string]string{
 	"messaging.addInviteParticipant CreateBreadcrumb":               "tells the invited about the invitation",
 	"messaging.createReactionBreadcrumb CreateBreadcrumb":           "tells the author about a reaction",
 	"messaging.finalizePendingInviteDecision CreateBreadcrumb":      "tells the invited about the decision",
+	"messaging.installTemplate CreateWakeup":                       "written in the template, whose opening is judged",
 	"messaging.notifyClosedLeaveRequestsInTx CreateBreadcrumb":      "Odea tells who waited for the one who leaves",
 	"messaging.openAnnouncementLiaisonThread AddParticipant":        "thread Odea opens for an announcement",
 	"messaging.openAnnouncementLiaisonThread CreateBreadcrumb":      "thread Odea opens for an announcement",

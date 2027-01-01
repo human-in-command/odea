@@ -23,6 +23,9 @@ func (s *Service) sweepThreadsWithoutAgent(ctx context.Context, now time.Time) (
 			continue
 		}
 		closed, err := s.closeThreadWithoutAgent(ctx, c.ThreadID, now)
+		if s.skipsUnreadEnding(c.ThreadID, err) {
+			continue
+		}
 		if err != nil {
 			return count, events, err
 		}
@@ -47,6 +50,9 @@ func (s *Service) closeThreadWithoutAgent(ctx context.Context, threadID int64, n
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		fresh, err := s.stores.AgentlessThreads.ListThreadPresenceFacts(txCtx, threadID)
 		if err != nil || len(fresh) != 1 || !domain.ShouldCloseForNoAgent(fresh[0].Facts, now, s.cfg.NoAgentCloseAfter) {
+			return err
+		}
+		if isKept, err := s.keepAwaitedThread(txCtx, threadID, now); err != nil || isKept {
 			return err
 		}
 		ok, err := s.stores.AgentlessThreads.CloseThreadNoAgent(txCtx, threadID, now)

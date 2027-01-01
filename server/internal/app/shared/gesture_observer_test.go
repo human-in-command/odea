@@ -50,7 +50,13 @@ func (store *fakeObservations) RecordObservations(_ context.Context, observation
 
 type fakeCrewThreads struct {
 	crewThreadReader
-	origin domain.CrewThreadOrigin
+	origin     domain.CrewThreadOrigin
+	answers    []domain.CrewAnswer
+	unanswered error
+}
+
+func (threads fakeCrewThreads) ListThreadAnswers(context.Context, int64, int64) ([]domain.CrewAnswer, error) {
+	return threads.answers, threads.unanswered
 }
 
 func (threads fakeCrewThreads) FindCrewThread(context.Context, int64) (domain.CrewThreadOrigin, bool, error) {
@@ -158,6 +164,34 @@ func TestAThreadOfThePlanIsJudgedAsPlanned(t *testing.T) {
 	observe(t, store, standingThread(), closing())
 	if len(store.recorded) != 1 || store.recorded[0].Verdict != domain.StructureVerdictNo {
 		t.Errorf("closing a standing thread gives %+v, want a no", store.recorded)
+	}
+}
+
+func TestAThreadThatWaitsForAnAnswerClosesOnceItIsGiven(t *testing.T) {
+	reader := domain.CrewMember{Party: domain.PlanPartySeat, Seat: "reader", Account: 7, Lineage: 5}
+	answer := domain.CrewAnswer{Asked: reader, By: reader}
+	automatic := answer
+	automatic.IsAutomatic = true
+	for name, tried := range map[string]struct {
+		answers             []domain.CrewAnswer
+		failure             error
+		isRefused, isUnread bool
+	}{
+		"no answer":           {isRefused: true},
+		"an automatic answer": {answers: []domain.CrewAnswer{automatic}, isRefused: true},
+		"the awaited answer":  {answers: []domain.CrewAnswer{automatic, answer}},
+		"unreadable answers":  {failure: errors.New("connection lost"), isUnread: true},
+	} {
+		threads := fakeCrewThreads{answers: tried.answers, unanswered: tried.failure, origin: domain.CrewThreadOrigin{
+			ThreadID: 9, CrewID: 40, Kind: domain.StructureObjectTemplate, Key: "review", OpenedBy: "desk",
+			End: domain.PlanThreadEnd{Kind: domain.PlanThreadEndsAfterAnswer, Seats: []domain.SeatKey{"reader"}},
+		}}
+		_, err := judge(blockingCrew(), threads, closing())
+		var refusal *domain.Refusal
+		isRefused := errors.As(err, &refusal) && refusal.Code == apiv3.CodeStructureRefuses
+		if isRefused != tried.isRefused || errors.Is(err, domain.ErrUnavailable) != tried.isUnread || (err != nil) != (tried.isRefused || tried.isUnread) {
+			t.Errorf("%s: closing gives %v", name, err)
+		}
 	}
 }
 
