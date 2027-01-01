@@ -21029,6 +21029,12 @@ components:
           type: boolean
           title: Confirm Untested Version
           default: false
+        seat:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Seat
       additionalProperties: false
       type: object
       required:
@@ -30533,6 +30539,8 @@ components:
           type: string
         rank:
           type: integer
+        seat:
+          $ref: '#/components/schemas/Apiv3LaunchSeat'
         state:
           type: string
           enum:
@@ -30550,6 +30558,18 @@ components:
           type: string
         warning:
           type: string
+    Apiv3LaunchSeat:
+      type: object
+      required:
+        - counts_for
+        - held
+      properties:
+        counts_for:
+          type: string
+        held:
+          type: string
+        level_unknown:
+          type: boolean
     Apiv3LeaveThreadResponse:
       type: object
       required:

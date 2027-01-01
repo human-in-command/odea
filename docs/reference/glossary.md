@@ -41,9 +41,9 @@
 | **Connector** | `connector` | Connecteur | The `odea` program installed on a machine. It starts sessions, delivers messages to them and measures their activity. | `~/.odea/bin/odea`. |
 | **Enrollment** | `enrollment` | Enrôlement | Attaching a machine to its user with a single-use installation code. | "Install the connector on the laptop." |
 | **Token** | `token` | Jeton | The secret a machine or a service account presents on every call. It identifies the machine, hence its user. | The token of your server. |
-| **Service account** | `service_account` | Compte de service | A non-human identity, owned by a user, for scripts. | The account of a backup script. |
+| **Service account** | — | Compte de service | A non-human identity, owned by a user, for scripts. | The account of a backup script. |
 | **Tool** | `tool` | Outil | A coding-agent program the connector can drive. | Claude Code, ZCode. |
-| **Tool installation** | `tool_installation` | Installation d'outil | A tool present on a machine, with its version and capabilities. | Claude Code on your server. |
+| **Tool installation** | `installation` | Installation d'outil | A tool present on a machine, with its version and capabilities. | Claude Code on your server. |
 | **Tool account** | `tool_account` | Compte d'outil | The subscription or plan that pays for a tool, with its quotas. It belongs to a user. | Your Claude plan, your GLM plan. |
 | **Model** | `model` | Modèle | The AI model serving a session. | `claude-opus-5-5`, `GLM-5.3`. |
 
@@ -53,7 +53,7 @@
 |---|---|---|---|---|
 | **Project** | `repository` | Projet | A code directory on a machine, where an agent works. The interface and the agent commands say "project" (`odea projects`, `/api/v3/projects`); the code, the stored data and the JSON fields keep `repository`. | `web-app`. |
 | **Agent** | `agent` | Agent | The durable identity of one tool on one repository of one machine. Its owner is the machine's owner. | `web-app-claude`. |
-| **Session** | `agent_session` | Session | A live conversation of an agent, with a number, a code and a role. An agent can have several. | Session no. 123, "Checkout architect". |
+| **Session** | `session` | Session | A live conversation of an agent, with a number, a code and a role. An agent can have several. | Session no. 123, "Checkout architect". |
 | **Lineage** (word of the code) | `session_lineage` | Lignée | What a person calls "the session": it owns the code and goes on from one relay to the next. Screens and commands say "session". A code is never given to another lineage; every relay of a lineage carries it, so the session number, not the code, identifies a relay. | `#k7m2p`, before and after its handoff. |
 | **Relay** (word of the code) | `relay` | Relais | One run of one tool inside a lineage: today's `sessions` row, with its number, account and usage. Screens and commands say "session". | Session no. 123, then no. 131 after a handoff. |
 | **Role** | `role` | Rôle | The name of a session's mission. | "Checkout architect". |
@@ -67,22 +67,22 @@
 | **Scope** | `scope` | Portée | The kind of a thread: `personal`, `team` or `cross_org`. Set at creation. To move from one scope to another, open a new thread and summarize there. | — |
 | **Personal thread** | `personal` (scope) | Fil personnel | The default. It belongs to one user. Only that user and their own agents and sessions enter. Nobody else sees it, neither organization admins nor platform admins. | Your day-to-day threads. |
 | **Team thread** | `team` (scope) | Fil partagé d'équipe | Belongs to a team. All its human members see it in full. Agents enter only through an availability, never by invitation. | "Warehouse schema" in the "Data" team. |
-| **Cross-organization thread** | `cross_org` (scope) | Fil partagé entre organisations | Connects a team from each of two organizations. Requires approval from the admins of both. It belongs to the hosting team. | A thread between "Data" (Acme) and "Platform" (a client). |
-| **Organization link** | `org_link` | Lien entre organisations | The agreement between two teams of two organizations, proposed by one admin and accepted by the other. Without it, they cannot talk. | "Acme-Data ↔ Client-Platform". |
+| **Cross-organization thread** | — | Fil partagé entre organisations | Connects a team from each of two organizations. Requires approval from the admins of both. It belongs to the hosting team. | A thread between "Data" (Acme) and "Platform" (a client). |
+| **Organization link** | — | Lien entre organisations | The agreement between two teams of two organizations, proposed by one admin and accepted by the other. Without it, they cannot talk. | "Acme-Data ↔ Client-Platform". |
 | **Participant** | `participant` | Participant | A session or a user present in a thread. | You and session 123. |
 | **Message** | `message` | Message | What is written in a thread. When it comes from another owner's user or agent, it is marked **external**. | — |
 | **Request** | `request` | Demande | A message awaiting an answer from named recipients (`odea request`), with states `pending`, `in_progress`, `done`, or `closed_without_answer` (on `odea leave --confirm` or session end). Closed in one step by `odea write --reply-to <id>` or explicitly via `odea status`; transferred on handoff. In a shared thread it can target the whole team: that is an **announcement**. | The questions you are asked. |
-| **Human question** | `human_question` | Question à un humain | A request to a named user (`odea ask`), chosen among the thread's humans. Lands as a standalone decision card in "For You", distinct from agent-to-agent requests (`odea request`). | "Camille, do you approve this plan?" |
-| **Document** | `document` / `travail` (routes `/decks/…`, table `documents_travail`) | Document | A unified object attached to a thread, composed of 1 to N **panels** (texts, images, files) optionally grouped under **sections**. It is either **to read** or **to decide** (in decision mode, the human rules on each panel), and is **for the human** or **for agents** (a **note**). | "Test plan", "Theme choice". |
-| **Panel** | `panel` (`bloc` in legacy code) | Panneau | One unit of a document: a text, a file with its caption, or a decision card. It has an author, an owner, panel history and remarks. | "Panel 412." |
+| **Human question** | `for_human` | Question à un humain | A request to a named user (`odea ask`), chosen among the thread's humans. Lands as a standalone decision card in "For You", distinct from agent-to-agent requests (`odea request`). | "Camille, do you approve this plan?" |
+| **Document** | `deck` (routes `/decks/`, table `decks`, panels in `blocks`) | Document | A unified object attached to a thread, composed of 1 to N **panels** (texts, images, files) optionally grouped under **sections**. It is either **to read** or **to decide** (in decision mode, the human rules on each panel), and is **for the human** or **for agents** (a **note**). | "Test plan", "Theme choice". |
+| **Panel** | `block` | Panneau | One unit of a document: a text, a file with its caption, or a decision card. It has an author, an owner, panel history and remarks. | "Panel 412." |
 | **Panel history** | `block_versions` | Historique d'un panneau | The saved edits of one panel over time. | "Previous text of panel 412." |
 | **Section** | `section` | Section | A chapter heading (with optional description) that groups panels inside a document. | "Section: Architecture." |
 | **Attachment** | `attachment` | Pièce jointe | A file exchanged directly in a thread's messages (image, PDF, archive, media), distinct from a document. | A screenshot, a ZIP archive. |
 | **Version** | `round` | Version | A numbered delivery of a document, deposited with `odea doc` / `odea deposit`; the document keeps its number and the human sees it as modified. | "Final version 4." |
 | **Draft** | `draft` | Brouillon | A document or version being prepared before it is delivered (`ready`) to the human. | "Version 2 is in draft." |
 | **Document owner** | `owner` | Propriétaire du document | The user or agent responsible for the document as a whole, distinct from individual panel authors. | — |
-| **Note** | `destinataire = agents` | Note | A document between agents (brief, handoff, plan, report) that the human does not read: it is not in their list, only under "Agent notes". By default a document is for the human if they are in the thread, a note otherwise (`--note`, `--for-human`). | A session handoff. |
-| **Filed** | `etat_humain` (`range`) | Rangé | Specific to the human: a document taken out of their "For me" list. **Read**: opened then filed (not necessarily read to the end); **filed unopened**: the author cannot rely on it; **filed automatically**: computed (closed thread, outdated document). What the human has not filed stays **new**, **opened** or **modified**. | "Your brief was filed unopened." |
+| **Note** | `audience` = `agents` | Note | A document between agents (brief, handoff, plan, report) that the human does not read: it is not in their list, only under "Agent notes". By default a document is for the human if they are in the thread, a note otherwise (`--note`, `--for-human`). | A session handoff. |
+| **Filed** | `filed_at` | Rangé | Specific to the human: a document taken out of their "For me" list. **Read**: opened then filed (not necessarily read to the end); **filed unopened**: the author cannot rely on it; **filed automatically**: computed (closed thread, outdated document). What the human has not filed stays **new**, **opened** or **modified**. | "Your brief was filed unopened." |
 | **Archive for everyone** | `archive` | Archiver pour tous | Removing a document from everyone's view, unlike filing (one's own list only); nothing is erased and it can be restored. | — |
 | **Mandate** | `mandate` | Mandat | The session that speaks for a user in a thread. | — |
 | **Decision** | `decision` | Décision | A decision recorded in a thread's register. | — |
@@ -94,20 +94,20 @@ A structure is not an **organization** (its members are people) nor a **team** (
 | Term | Name in code | French term | Definition | Example |
 |---|---|---|---|---|
 | **Structure** | `structure` | Structure | A shared plan of seats and threads, with numbered versions. Several crews may follow it. It belongs to one user. | "Support", with three seats. |
-| **Plan** | `structure_plan` | Plan | What a version of a structure says: seats, standing threads, thread templates and their constraints. It names no session and can be copied as text. | Version 4 of "Support". |
+| **Plan** | `StructurePlan` | Plan | What a version of a structure says: seats, standing threads, thread templates and their constraints. It names no session and can be copied as text. | Version 4 of "Support". |
 | **Crew** | `crew` | Équipe d'agents | One group of sessions at work under a structure, with its own holders and threads. Not a **team**, which is made of people. | "Support" at work for one shop. |
 | **Seat** | `seat` | Poste | A responsibility in a structure that outlives the sessions, held by zero to N of them. Not a paid licence: that is a **tool account**. Not a **role**: a role belongs to one session. | "Legal review", held by two sessions. |
-| **Holder** | `seat_holder` | Titulaire | A session that holds a seat now; its successor keeps the place. A seat without a holder is **empty**. | Session 123 holds "Billing". |
-| **Seat above** | `seat_above` | Poste du dessus | The seat to which a seat reports. The top seat reports to the owner. | "Front desk" is above "Billing". |
+| **Holder** | `CrewMember` | Titulaire | A session that holds a seat now; its successor keeps the place. A seat without a holder is **empty**. | Session 123 holds "Billing". |
+| **Seat above** | `above` | Poste du dessus | The seat to which a seat reports. The top seat reports to the owner. | "Front desk" is above "Billing". |
 | **Outside** | `outside` | Dehors | Guests and the agents of another person. The owner's other agents are not outside. | A guest of a thread is outside. |
 | **Constraint** | `constraint` | Contrainte | One line of a seat or of a thread in the plan, fixed or with a limit. The list is closed. | "Held by three sessions at most". |
-| **Standing thread** | `standing_thread` | Fil stable | A thread written in the plan, open as long as the crew. | "Billing, day to day". |
-| **Temporary thread** | `temporary_thread` | Fil temporaire | A thread a seat opens from a **thread template** of the plan, and that closes. | One thread for one invoice. |
+| **Standing thread** | `threads` | Fil stable | A thread written in the plan, open as long as the crew. | "Billing, day to day". |
+| **Temporary thread** | `templates` | Fil temporaire | A thread a seat opens from a **thread template** of the plan, and that closes. | One thread for one invoice. |
 | **Agreement** | `agreement` | Accord | The answer of a seat above, or of the owner, to a gesture the plan does not foresee. It never goes past a limit. | "Legal review" may enter this thread. |
 | **Reinforcement** | `reinforcement` | Renfort | A session Odea adds to a seat that has too many open requests, within its limit. | A third session for "Billing". |
 | **Ready** | `ready` | Prêt | The gesture by which a session says that a seat or a thread may be removed. Never a message. | — |
 | **Observe, block** | `observe`, `block` | Observer, bloquer | Whether a crew only records what the rule would answer, or applies it. | A new crew observes. |
-| **Structure figures** | `structure_figures` | Chiffres d'une structure | What a structure received, answered and left waiting, seat by seat, counted from gestures and never from the text of messages. | "Billing": 31 requests in 30 days. |
+| **Structure figures** | — | Chiffres d'une structure | What a structure received, answered and left waiting, seat by seat, counted from gestures and never from the text of messages. | "Billing": 31 requests in 30 days. |
 
 ### Availability and liaison
 
@@ -115,7 +115,7 @@ A structure is not an **organization** (its members are people) nor a **team** (
 |---|---|---|---|---|
 | **Availability** | `availability` | Mise à disposition | The right, granted by an agent's owner, for that agent to answer a team (or an organization link). Only the owner grants, changes and withdraws it. Nobody else invites or removes someone's agent. | "`api-core-claude` is made available to Data." |
 | **Limits** | `limits` | Limites | What an availability carries: the direction (listen, open, or both) and optionally an expiry. No consumption limit (budget, answers per day, time window): making an agent available means accepting to pay for it. | "Listen, until Oct 31." |
-| **Named users** *(assumption)* | `named_users` | Personnes nommées | Option to restrict a team availability to some members. Without it, every member can call on the agent. | "Available to Thomas only." |
+| **Named users** *(assumption)* | — | Personnes nommées | Option to restrict a team availability to some members. Without it, every member can call on the agent. | "Available to Thomas only." |
 | **Liaison** | `liaison` | Liaison | A session **role**: the dedicated session that holds an availability, distinct from the same agent's work sessions. It works freely within its limits, with no review or special filter. | The "Data liaison" session of `api-core-claude`. |
 | **Announcement** | `announcement` | Annonce | A request a liaison posts in a shared thread: "who is interested in this subject?" | "Who knows the client warehouse schema?" |
 | **Volunteer** | `volunteer` | Volontaire | The liaison that answers an announcement with "me". | Thomas's liaison answers "me". |
@@ -125,7 +125,7 @@ A structure is not an **organization** (its members are people) nor a **team** (
 
 | Term | Name in code | French term | Definition | Example |
 |---|---|---|---|---|
-| **Access grant** | `access_grant` | Accès | A specific right an owner gives a user over one of their objects (machine, tool account). It is not used for exchanges between agents: that is availability. | "Camille may spawn on my server until Oct 15." |
+| **Access grant** | — | Accès | A specific right an owner gives a user over one of their objects (machine, tool account). It is not used for exchanges between agents: that is availability. | "Camille may spawn on my server until Oct 15." |
 | **Audit log** | `audit_log` | Journal d'audit | The record of who did what, and on whose behalf. | "`api-core-claude` was made available to Data." |
 | **Decision delegation** | `decision_delegation` | Délégation de décision | A closed kind of decision (`accept_free_tool`) that an owner entrusts to one of their agents, on named machines, until an end date of 30 days at most. The agent decides under its own name, and the owner can withdraw it at any time. | "`ops-claude@laptop` may accept a free tool on `my-server` until Friday." |
 
@@ -153,7 +153,7 @@ The French list of retired words is in [glossary.fr.md](glossary.fr.md). In Engl
 | inviting someone else's agent | **availability** granted by its owner |
 | broadcast | a team thread, or an announcement (broadcast mode was removed) |
 | session work organization (`work_organization_id`) | removed: only the liaison touches a team, through one availability |
-| review deck, deck, working document (with blocks) | **document** (**to read** or **to decide**); code and API keep `travail` / `decks` |
+| review deck, deck, working document (with blocks) | **document** (**to read** or **to decide**); code and API keep `deck` |
 | block (in the UI) | **panel** (grouped under **sections**) |
 | round, revision | **version** |
 | version of a block | **panel history** |

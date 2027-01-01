@@ -51,7 +51,7 @@ export function createRowCells(ctx: CellsContext) {
   }
 
 
-  async function runBulkApprove(g: PendingGroupView, groupEl: HTMLElement, msg: HTMLElement) {
+  async function runBulkApprove(g: PendingGroup, groupEl: HTMLElement, msg: HTMLElement) {
     const safe = g.safeItems || [];
     if (!safe.length) return;
     const buttons: HTMLButtonElement[] = [...groupEl.querySelectorAll('button')];
@@ -92,21 +92,20 @@ export function createRowCells(ctx: CellsContext) {
   return { pendingChoice, pendingRow, runBulkApprove };
 }
 
+export function bulkErrorBanner(ctx: CellsContext, g: PendingGroup, err: BulkErrorInfo | null): HTMLElement | null {
+  if (!err) return null;
+  return h('div', { class: 'ml-bulk-error', role: 'alert' },
+    h('div', { class: 'ml-bulk-error-head' },
+      h('span', { text: tp('machines.bulk_partial_error', {
+        machine: err.machine || g.machine, ok: err.succeeded, total: err.total, failed: err.failed.length,
+      }) }),
+      h('button', { class: 'btn small', type: 'button', text: tp('common.close'),
+        onclick: () => { ctx.clearBulkError(g.key); ctx.redraw(); } })),
+    err.firstError ? errorBox(err.firstError) : null);
+}
+
 export function createGroupCells(ctx: CellsContext) {
   const { runBulkApprove, pendingRow } = createRowCells(ctx);
-  function bulkErrorBanner(g: PendingGroupView, err: BulkErrorInfo | null): HTMLElement | null {
-    if (!err) return null;
-    return h('div', { class: 'ml-bulk-error', role: 'alert' },
-      h('div', { class: 'ml-bulk-error-head' },
-        h('span', { text: tp('machines.bulk_partial_error', {
-          machine: err.machine || g.machine, ok: err.succeeded, total: err.total, failed: err.failed.length,
-        }) }),
-        h('button', { class: 'btn small', type: 'button', text: tp('common.close'),
-          onclick: () => { ctx.clearBulkError(g.key); ctx.redraw(); } })),
-      err.firstError ? errorBox(err.firstError) : null);
-  }
-
-
   function pendingGroup(g: PendingGroupView, m: ScreenModel, state: PendingViewState): HTMLElement {
     const groupMsg = message();
     const bulkErr = ctx.getBulkError(g.key);
@@ -145,7 +144,7 @@ export function createGroupCells(ctx: CellsContext) {
           h('span', { class: 'ml-pend-group-name', text: g.machine }),
           h('span', { class: 'ml-pend-group-count', text: String(g.total) })),
         bulkBtn),
-      bulkErrorBanner(g, bulkErr),
+      bulkErrorBanner(ctx, g, bulkErr),
       groupMsg,
       ...g.visibleItems.map((x) => pendingRow(x, m, g.key)),
       groupFoot,

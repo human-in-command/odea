@@ -109,14 +109,14 @@ test('pendingActions: someone else\'s machine never awaits me; absent `mine` is 
   assert.deepEqual(ids, ['repository|old|/a/b']);
 });
 
-test('pendingActions: without a connector the gestures are disabled; offline machines have no quick actions', () => {
+test('pendingActions: without a connector the gestures are disabled; a machine that is off keeps its decisions', () => {
   const none = host('mac', { connector: null, repositories: [repo('/p/q')] });
   const asleep = host('mini', { connector: { alive: false }, repositories: [repo('/p/r')] });
-  const [a] = V.pendingActions([none, asleep], new Map(), null);
+  const [a] = V.pendingActions([none], new Map(), null);
   assert.equal(a.enabled, false);
   assert.equal(a.reason, 'machines.no_service_tip');
   assert.equal(a.id, 'repository|mac|/p/q');
-  assert.deepEqual(V.pendingActions([asleep], new Map(), null), []);
+  assert.deepEqual(V.pendingActions([asleep], new Map(), null).map((x) => [x.id, x.enabled]), [['repository|mini|/p/r', true]]);
 });
 
 test('pendingActions: a project its owner unticked is decided, it does not come back', () => {
@@ -193,6 +193,7 @@ test('a list filter is poll-free: busy() ignores it, the Machines view bounds it
       this.children = [];
       this.parentNode = null;
       this._text = '';
+      this.style = {};
     }
     get textContent() {
       return this.nodeType === 3 ? this._text : this._text + this.children.map((c) => c.textContent).join('');
