@@ -54,8 +54,8 @@
 | **Projet** | `repository` | Un dossier de code sur une machine, où un agent travaille. L'interface et les commandes des agents disent « projet » (`odea projects`, `/api/v3/projects`) ; le code, les données stockées et les champs JSON gardent `repository`. | `web-app`. |
 | **Agent** | `agent` | L'identité durable d'un outil sur un dépôt d'une machine. Son propriétaire est celui de la machine. | `web-app-claude`. |
 | **Session** | `agent_session` | Une conversation vivante d'un agent, avec un numéro, un code et un rôle. Un agent peut en avoir plusieurs. | La n° 123 « Architecte paiement ». |
-| **Lignée** (mot du code, défini par l'[ADR 0005](../adr/0005-one-session-code-across-handoffs.md), en anglais) | `session_lineage` | Ce qu'une personne appelle « la session » : elle possède le code et se poursuit d'un relais au suivant. Les écrans et les commandes disent « session ». | `#k7m2p`, avant et après sa passation. |
-| **Relais** (mot du code, défini par l'[ADR 0005](../adr/0005-one-session-code-across-handoffs.md), en anglais) | `relay` | Une exécution d'un outil au sein d'une lignée : la ligne `sessions` d'aujourd'hui, avec son numéro, son compte et sa consommation. Les écrans et les commandes disent « session ». | La session n° 123, puis la n° 131 après une passation. |
+| **Lignée** (mot du code) | `session_lineage` | Ce qu'une personne appelle « la session » : elle possède le code et se poursuit d'un relais au suivant. Les écrans et les commandes disent « session ». Un code n'est jamais donné à une autre lignée ; tous les relais d'une lignée le portent : c'est le numéro de session, et non le code, qui identifie un relais. | `#k7m2p`, avant et après sa passation. |
+| **Relais** (mot du code) | `relay` | Une exécution d'un outil au sein d'une lignée : la ligne `sessions` d'aujourd'hui, avec son numéro, son compte et sa consommation. Les écrans et les commandes disent « session ». | La session n° 123, puis la n° 131 après une passation. |
 | **Rôle** | `role` | Le nom de la mission d'une session. | « Architecte paiement ». |
 | **Lancement** | `launch` | Démarrer une session sur une machine depuis Odea. Seul le propriétaire de la machine, ou celui à qui il a donné ce droit, peut lancer. | « Nouvelle session ZCode sur `web-app`. » |
 
@@ -89,7 +89,7 @@
 
 ### Les structures (facultatif)
 
-Une structure n'est ni une **organisation** (ses membres sont des personnes) ni une **équipe** (des personnes qui partagent des fils) : elle est faite de postes, tenus par les sessions d'une seule personne. Elle ne donne aucun accès. Décision : [ADR 0006](../adr/0006-structures-shared-plan.md), en anglais.
+Une structure n'est ni une **organisation** (ses membres sont des personnes) ni une **équipe** (des personnes qui partagent des fils) : elle est faite de postes, tenus par les sessions d'une seule personne. Elle ne donne aucun accès.
 
 | Terme | Nom dans le code | Définition | Exemple |
 |---|---|---|---|

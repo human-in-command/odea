@@ -182,7 +182,7 @@ func ServerAllowedGlobalMCPs(choices Choices) []string {
 }
 
 // Union of the server decisions and the `allowed_global_mcps` of config.json, which keeps its
-// meaning (ADR 0002). nil only when neither turns the audit on.
+// meaning (docs/reference/public-contract.md). nil only when neither turns the audit on.
 func MachineAllowedGlobalMCPs(conf *config.MachineConfig, choices Choices) []string {
 	var file []string
 	if conf != nil {

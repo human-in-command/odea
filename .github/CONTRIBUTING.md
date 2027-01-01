@@ -17,7 +17,7 @@ We aim to answer within 24 hours.
 
 Not sure where to start? Tell us what you know in [Discussions](https://github.com/human-in-command/odea/discussions).
 
-For repository layout, architecture boundaries, and coding rules (shared by human and AI contributors alike), read **[../docs/reference/architecture.md](../docs/reference/architecture.md)** and [../docs/adr/0002-frozen-public-contract-between-major-versions.md](../docs/adr/0002-frozen-public-contract-between-major-versions.md). AI coding agents instead read [../AGENTS.md](../AGENTS.md), their entry point holding the rules that always apply and the topic guides routing each task.
+For repository layout, architecture boundaries, and coding rules (shared by human and AI contributors alike), read **[../docs/reference/architecture.md](../docs/reference/architecture.md)** and the [public contract](../docs/reference/public-contract.md). Before proposing a feature, read [what Odea is not](../docs/reference/what-odea-is-not.md). AI coding agents instead read [../AGENTS.md](../AGENTS.md), their entry point holding the rules that always apply and the topic guides routing each task.
 
 ## Development Setup
 
@@ -92,7 +92,7 @@ To give a coding agent first-class integration (automatic session discovery, pus
 ## Pull Request Process
 
 1. Fork the repository and create a short, focused branch from `main`. `main` is protected: nothing is pushed to it directly.
-2. Follow the coding rules and the [public contract rule](../docs/adr/0002-frozen-public-contract-between-major-versions.md) in **[../docs/reference/architecture.md](../docs/reference/architecture.md)** and **[../docs/adr/0002-frozen-public-contract-between-major-versions.md](../docs/adr/0002-frozen-public-contract-between-major-versions.md)**.
+2. Follow the coding rules in **[../docs/reference/architecture.md](../docs/reference/architecture.md)** and the **[public contract](../docs/reference/public-contract.md)**.
 3. Add or update unit tests covering your changes (and a PostgreSQL migration test for any schema change under `server/db/migrations/`).
 4. Run `python3 tools/leak_gate.py check`, push your branch and open a pull request titled `<type>[!]: <summary> (#<issue>)` (`type` in `feat`, `fix`, `perf`, `refactor`, `docs`, `ci`, `chore`, `test`; issue required for `feat`, `fix`, `perf`), filling the template (including `## Breaking` when using `!`) and linking the issue with `Fixes #N`.
 5. Keep commits clear and concise, describing *why*. Release notes are generated automatically from merged PR titles when a version is tagged.

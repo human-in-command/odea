@@ -75,7 +75,7 @@ Whoever controls the Odea server can run commands on every connected machine, wi
 - Set a stricter permission mode per tool on the machine. It limits what launched agents do without asking; it does not protect against an update signed by a compromised server.
 
 ### 4. Whoever creates an access link could open it
-An `access_link`, which comes with the administration account ([ADR 0004](../docs/adr/0004-administration-account.md)), lets its opener choose a new code for the target account. Whoever creates an access link — a platform administrator, or an operator running `odea-server recover` on the server — could open it themselves before handing it over.
+An `access_link`, which comes with the administration account, lets its opener choose a new code for the target account. Whoever creates an access link — a platform administrator, or an operator running `odea-server recover` on the server — could open it themselves before handing it over.
 
 **Security boundary impact**:
 - Using an access link replaces the account's code and immediately signs the account holder out of all active sessions everywhere.

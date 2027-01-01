@@ -8,7 +8,7 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-// The contract file is what a client reads (ADR 0002): a list of codes it does
+// The contract file is what a client reads (public contract): a list of codes it does
 // not announce as open is closed until the next major version.
 func TestOpenAPIAnnouncesThatUnreadCanGrow(t *testing.T) {
 	t.Parallel()
