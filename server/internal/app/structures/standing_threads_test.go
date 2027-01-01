@@ -66,6 +66,13 @@ func TestACrewNamesAnotherDocument(t *testing.T) {
 	if shown, err := service.Read(ctx, alice, structure); err != nil || shown.Crews[0].Documents["rules"] != 8 || shown.DocumentTitles[8] != "Rules of the shop" {
 		t.Errorf("shown = %+v, %v", shown.Crews, err)
 	}
+	store.caller.CrewID = 1
+	if _, err := service.Remove(ctx, helper, 1, Decision{Reason: "The shop closed"}); err != nil {
+		t.Fatalf("ask to remove: %v", err)
+	}
+	if cards, err := service.PendingRequests(ctx, alice.UserID); err != nil || len(cards) != 1 || cards[0].Crews[0].Documents["rules"] != 8 || cards[0].DocumentTitles[8] != "Rules of the shop" {
+		t.Errorf("cards = %+v, %v", cards, err)
+	}
 	_, err = service.NameDocuments(ctx, alice, 1, map[domain.PlanDocumentKey]int64{"rules": 9})
 	wantRefusal(t, "a document that the owner cannot read", err, apiv3.CodeInvalidField)
 	_, err = service.NameDocuments(ctx, alice, 1, map[domain.PlanDocumentKey]int64{"other": 8})

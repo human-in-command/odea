@@ -224,6 +224,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllKeyConsumptionStates()),
 			valuesOf(domain.AllStructureVersionStates()),
 			valuesOf(apiv3.AllAgreementStates()),
+			valuesOf(domain.AllStructureChangeStates()),
 		}},
 	}
 	for _, c := range cases {

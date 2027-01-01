@@ -422,6 +422,14 @@ func (rt *Router) uiDeps() uihttp.Deps {
 	if rt.machinesHandler != nil {
 		d.LoadForYouUnapprovedRepositories = rt.machinesHandler.LoadForYouUnapprovedRepositories
 	}
+	if rt.structuresHandler != nil {
+		d.LoadForYouStructureRequests = func(ctx context.Context, ownerUserID int64) ([]httpx.ForYouStructureRequestJSON, []apiv3.UnreadPart) {
+			cards, err := rt.structuresHandler.LoadForYouStructureRequests(ctx, ownerUserID)
+			unread := shared.NewUnreadParts(rt.deps.Logger)
+			unread.Read(ctx, apiv3.UnreadPartStructureRequests, err)
+			return cards, unread.List()
+		}
+	}
 	if rt.messagingHandler != nil {
 		d.ComputeThreadsWorkingState = rt.messagingHandler.ComputeThreadsWorkingState
 	}

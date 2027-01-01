@@ -2,6 +2,8 @@ package structures
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"odea/server/internal/domain"
 )
@@ -32,7 +34,10 @@ func (s *Service) NameDocuments(ctx context.Context, actor domain.Actor, crewID 
 		if err != nil {
 			return err
 		}
-		if err := s.saveDocuments(txCtx, editor, crew.ID, version, documents); err != nil {
+		if err := s.checkCrewDocuments(txCtx, editor, version, documents); err != nil {
+			return err
+		}
+		if err := s.crewDocuments.SaveCrewDocuments(txCtx, crew.ID, documents); err != nil {
 			return err
 		}
 		return s.settleStandingThreads(txCtx, editor.OwnerUserID, crew.Crew, version.Plan, version)
@@ -42,14 +47,22 @@ func (s *Service) NameDocuments(ctx context.Context, actor domain.Actor, crewID 
 	return s.view(ctx, editor, structureID, 0)
 }
 
-func (s *Service) saveDocuments(ctx context.Context, editor domain.StructureEditor, crewID int64, version domain.StructureVersion,
-	documents map[domain.PlanDocumentKey]int64,
-) error {
+func (s *Service) checkCrewDocuments(ctx context.Context, editor domain.StructureEditor, version domain.StructureVersion, documents map[domain.PlanDocumentKey]int64) error {
 	if refusal := editor.CheckCrewDocuments(version.Plan, documents); refusal != nil {
 		return refusal
 	}
-	if err := s.checkDocuments(ctx, editor.OwnerUserID, documents); err != nil {
-		return err
+	return s.checkDocuments(ctx, editor.OwnerUserID, documents)
+}
+
+func (s *Service) loadCrewDocuments(ctx context.Context, crews []domain.CrewAtWork) ([]int64, error) {
+	var documentIDs []int64
+	for index := range crews {
+		named, err := s.crewDocuments.ListCrewDocuments(ctx, crews[index].ID)
+		if err != nil {
+			return nil, err
+		}
+		crews[index].Documents = named
+		documentIDs = slices.AppendSeq(documentIDs, maps.Values(named))
 	}
-	return s.crewDocuments.SaveCrewDocuments(ctx, crewID, documents)
+	return documentIDs, nil
 }

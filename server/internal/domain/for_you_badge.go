@@ -22,6 +22,7 @@ type ForYouBadgeCounts struct {
 	SecretApprovals        int
 	SubscriptionRequests   int
 	Agreements             int
+	StructureRequests      int
 }
 
 func ForYouBadge(counts ForYouBadgeCounts) int {
@@ -45,7 +46,7 @@ func ForYouBadge(counts ForYouBadgeCounts) int {
 		counts.LaunchConsents +
 		counts.UnapprovedRepositories +
 		counts.SessionEnds +
-		counts.SecretApprovals + counts.SubscriptionRequests + counts.Agreements
+		counts.SecretApprovals + counts.SubscriptionRequests + counts.Agreements + counts.StructureRequests
 	if total < 0 {
 		return 0
 	}

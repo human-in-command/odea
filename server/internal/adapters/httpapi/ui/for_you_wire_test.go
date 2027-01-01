@@ -235,6 +235,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		"secret_approvals":        []ForYouSecretApprovalJSON{},
 		"subscription_requests":   []ForYouSubscriptionRequestJSON{},
 		"session_ends":            []ForYouSessionEndJSON{},
+		"structure_requests":      []httpx.ForYouStructureRequestJSON{},
 	}
 	afterEmpty := ForYouPayloadJSON{
 		AbandonedHandoffs:      []forYouHandoffJSON{},
@@ -260,6 +261,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		SecretApprovals:        []ForYouSecretApprovalJSON{},
 		SubscriptionRequests:   []ForYouSubscriptionRequestJSON{},
 		SessionEnds:            []ForYouSessionEndJSON{},
+		StructureRequests:      []httpx.ForYouStructureRequestJSON{},
 		ShortCode:              false,
 		Threads:                []forYouThreadJSON{},
 		UnapprovedRepositories: []httpx.ForYouUnapprovedRepoJSON{},
@@ -323,6 +325,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		"secret_approvals":        []ForYouSecretApprovalJSON{},
 		"subscription_requests":   []ForYouSubscriptionRequestJSON{},
 		"session_ends":            []ForYouSessionEndJSON{},
+		"structure_requests":      []httpx.ForYouStructureRequestJSON{},
 	}
 	afterFull := afterEmpty
 	afterFull.Questions = qs
