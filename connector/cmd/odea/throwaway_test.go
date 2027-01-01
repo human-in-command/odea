@@ -5,11 +5,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"odea/connector/internal/machine"
 )
 
 func TestThrowawayFile(t *testing.T) {
-	temp := t.TempDir()
-	elsewhere := t.TempDir()
+	temp := machine.RealPath(t.TempDir())
+	elsewhere := machine.RealPath(t.TempDir())
 	write := func(path string) string {
 		if err := os.WriteFile(path, []byte("texte"), 0o600); err != nil {
 			t.Fatal(err)
@@ -51,7 +53,8 @@ func TestThrowawayFile(t *testing.T) {
 }
 
 func TestDeleteThrowaway(t *testing.T) {
-	temp, elsewhere := t.TempDir(), t.TempDir()
+	temp := machine.RealPath(t.TempDir())
+	elsewhere := machine.RealPath(t.TempDir())
 	t.Setenv("TEMP", temp)
 	t.Setenv("TMPDIR", elsewhere)
 	good := filepath.Join(temp, "odea-recez.txt")
