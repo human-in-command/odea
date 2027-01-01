@@ -129,6 +129,11 @@ function updateSentenceAndFooter(ctx: PickerContext) {
     : created ? tp('cp.nothing_selected') : tp('cp.pick_or_add');
 
   paintMainButton(ctx, effective, nbLaunch);
+  if (ctx.opts.seat) {
+    summary.textContent = '';
+    ctx.go.textContent = tp('structures.launch');
+    ctx.go.disabled = nbLaunch !== 1 || !!ctx.why(effective);
+  }
 }
 
 export function createCatalog(ctx: PickerContext): CatalogApi {

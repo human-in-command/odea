@@ -62,7 +62,8 @@ import { lengthWarning } from '../composer/composer.ts';
 import { isFirstThread } from '../machines/machines-pure.ts';
 
 export function buildThreadHeader(created: boolean, opts: PickerOptions): HeaderDom {
-  const title = h('h2', { class: 'fp-h2', text: created ? tp('cp.new_thread') : tp('cp.add_here') });
+  const { seat } = opts;
+  const title = h('h2', { class: 'fp-h2', text: seat ? tp('structures.launch_agent') : created ? tp('cp.new_thread') : tp('cp.add_here') });
   const underTitle = h('div', { class: 'fp-under', hidden: !opts.subject, text: opts.subject || '' });
   const closeBtnX = h('button', { type: 'button', class: 'fp-close-x', 'aria-label': tp('cp.close'), title: tp('cp.close_esc'), text: '✕' });
   let openThreadOptions = false;
@@ -104,7 +105,10 @@ export function buildThreadHeader(created: boolean, opts: PickerOptions): Header
       subject,
       scopeBlock,
       teamVisibilityBadge,
-      threadOptionsZone) : null);
+      threadOptionsZone) : null,
+    seat ? h('div', { class: 'fp-seat-target' },
+      h('b', { text: tp('structures.for_seat', { seat: seat.seatName, crew: seat.crewName }) }),
+      h('div', { text: tp('structures.seat_receives') })) : null);
 
   return {
     title, underTitle, closeBtnX, subject, goal, scope, scopeBlock,

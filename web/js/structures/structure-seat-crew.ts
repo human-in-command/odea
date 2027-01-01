@@ -1,0 +1,66 @@
+import { appendAll, clear, h } from '../core/core-dom.ts';
+import { tn, tp } from '../i18n/i18n-pure.ts';
+import type { Crew } from './structure-lists-pure.ts';
+import type { Seat } from './structure-model-pure.ts';
+import { field } from './structure-panel.ts';
+import type { Running } from './structure-source.ts';
+
+export interface SeatActions {
+  launch(): void;
+  running(): Promise<Running[]>;
+  place(session: number): Promise<string>;
+}
+
+const button = (act: string, text: string, onclick: () => void, extra = ''): HTMLButtonElement => h('button', {
+  type: 'button', class: `btn small ${extra}`.trim(), dataset: { act }, text: tp(text), onclick,
+}) as HTMLButtonElement;
+
+const stateText = (state: string): string => tp(state === 'busy' ? 'structures.state_busy' : 'structures.state_idle');
+
+export function crewSeat(crew: Crew, seat: Seat, actions: SeatActions): HTMLElement {
+  const inPlace = crew.holders?.[seat.key] || 0;
+  const full = typeof seat.held_by === 'number' && inPlace >= seat.held_by;
+  const line = tn('structures.in_place', inPlace);
+  const count = typeof seat.held_by === 'number' ? tp('structures.held_of', { held: line, most: seat.held_by }) : tp('structures.held_unlimited', { held: line });
+  const body = h('div', { class: 'st-field' }) as HTMLElement;
+  const closed = (): void => {
+    const launch = button('seat-launch', 'structures.launch_agent', actions.launch, 'primary');
+    const place = button('seat-place', 'structures.place_running', () => void choosing());
+    launch.disabled = full;
+    place.disabled = full;
+    clear(body);
+    appendAll(body, [h('div', { class: 'st-card-acts' }, launch, place), full ? h('p', { class: 'st-note', text: tp('structures.seat_full') }) : null]);
+  };
+  const choosing = async (): Promise<void> => {
+    const note = h('p', { class: 'st-note', role: 'status' }) as HTMLElement;
+    const cancel = button('seat-cancel', 'common.cancel', closed);
+    let running: Running[];
+    try {
+      running = await actions.running();
+    } catch {
+      note.textContent = tp('structures.problem_failed');
+      clear(body);
+      appendAll(body, [note, cancel]);
+      return;
+    }
+    clear(body);
+    appendAll(body, [
+      h('p', { class: 'st-note', text: tp(running.length ? 'structures.which_agent' : 'structures.no_running') }),
+      h('ul', { class: 'st-list' }, running.map((found) => {
+        const pick = button('seat-pick', 'structures.place', () => {
+          pick.disabled = true;
+          note.textContent = '';
+          void actions.place(found.id).then((why) => {
+            note.textContent = why;
+            pick.disabled = false;
+          });
+        });
+        return h('li', { class: 'st-card' }, h('div', { class: 'st-card-head' }, h('strong', { text: found.name }), pick),
+          h('p', { class: 'st-meta', text: [found.repo, found.machine, stateText(found.state)].filter(Boolean).join(' · ') }));
+      })),
+      note, cancel,
+    ]);
+  };
+  closed();
+  return h('div', {}, field(tp('structures.in_crew', { name: crew.name }), h('p', { text: count }), body), h('hr')) as HTMLElement;
+}

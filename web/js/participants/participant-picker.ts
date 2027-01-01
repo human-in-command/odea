@@ -24,7 +24,10 @@ export type Candidates = { sessions: ServedCandidates['sessions'], agents: Serve
   unread?: ServedCandidates['unread'],
   teamAgents?: { ref: string, label: string, human?: boolean, active?: boolean }[] };
 
+export type SeatTarget = { crew: number, crewName: string, seat: string, seatName: string, repository: string };
+
 export type PickerOptions = {
+  seat?: SeatTarget;
   adding?: boolean;
   mode?: string;
   tid?: number;
@@ -237,11 +240,15 @@ export function participantsWindow(opts: PickerOptions): PickerWindow {
   const inThread = opts.inThread || (created ? tp('cp.the_thread') : tp('cp.this_thread'));
 
   const header = buildThreadHeader(created, opts);
-  const place = buildPlaceDom(created);
+  const place = buildPlaceDom(created && !opts.seat);
   const shell = buildModalShell(created, header.headEl);
   const ctx = createPickerContext(opts, { created, inTeam, lines, draft, teamNames, inThread }, header, place, shell);
 
   const launchPanel = buildLaunchPanel(ctx, created, inTeam);
+  if (opts.seat) {
+    shell.partsHead.classList.add('fp-seat-only');
+    ctx.addOther.classList.add('fp-seat-only');
+  }
   const panelSessions = h('div', { class: 'fp-porte-corp' }, ctx.cardsQ, ctx.zoneSessions);
   const panelPeople = h('div', { class: 'fp-porte-corp' }, ctx.peopleZone);
 
@@ -297,7 +304,7 @@ export function participantsWindow(opts: PickerOptions): PickerWindow {
       dlg = openDialog({
         role: 'dialog',
         modal: true,
-        label: created ? tp('cp.new_thread') : tp('cp.add_to_thread'),
+        label: opts.seat ? tp('structures.launch_agent') : created ? tp('cp.new_thread') : tp('cp.add_to_thread'),
         backdropEl: shell.veil,
         panelEl: shell.win,
         mountTo: document.body,
@@ -333,6 +340,18 @@ function resumeAdd(tid: number, lines: Partial<Line>[], message: string, subject
     candidats: () => ((api('GET', `/api/v3/ui/threads/${tid}/candidates`)) as Promise<Candidates>),
     readOffers: () => ((api('GET', `/api/v3/ui/threads/${tid}/launch`)) as Promise<OffersData>),
     launch: (body) => api('POST', `/api/v3/ui/threads/${tid}/launch`, body),
+  }).open();
+}
+
+export function openSeatLaunch(seat: SeatTarget, launched: () => void) {
+  participantsWindow({
+    seat,
+    initialRepo: seat.repository,
+    initialDoor: 'lancer',
+    candidats: () => ((api('GET', '/api/v3/ui/candidates')) as Promise<Candidates>),
+    readOffers: () => ((api('GET', seat.repository
+      ? `/api/v3/ui/launch?keep_repo=${encodeURIComponent(seat.repository)}` : '/api/v3/ui/launch')) as Promise<OffersData>).catch(() => null),
+    onLaunched: launched,
   }).open();
 }
 

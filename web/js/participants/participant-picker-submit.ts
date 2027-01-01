@@ -112,10 +112,35 @@ function checkedCreation(ctx: PickerContext): { team: number | null, subject: st
   return { team, subject: s };
 }
 
+async function fillSeat(ctx: PickerContext, subject: string) {
+  const { opts, status, go, lines } = ctx;
+  const { crew, seat } = opts.seat as NonNullable<typeof opts.seat>;
+  const line = lines.find((held) => held.state === 'nouvelle');
+  if (!line) return;
+  go.disabled = true;
+  status.textContent = '';
+  const body = ctx.launchBody(line);
+  try {
+    await api('POST', `/api/v3/ui/crews/${crew}/seats/${encodeURIComponent(seat)}/launch`, { ...body, new_thread: { subject } });
+  } catch (e) {
+    const err = (e as ApiFailure);
+    if (err.status === 401) return;
+    const ask = confirmableRefusal(err);
+    const approval = approvalRequested(err);
+    if (ask) ctx.askConfirmation(line.id, ask);
+    else ctx.mark(line.id, refusalText(err, body, !!approval) || tp('cp.launch_refused'), approval);
+    ctx.paintAll();
+    return;
+  }
+  ctx.close();
+  if (opts.onLaunched) opts.onLaunched();
+}
+
 async function create(ctx: PickerContext) {
   const { opts, status, go, msgInitial, initialMsgBlock } = ctx;
   const checked = checkedCreation(ctx);
   if (!checked) return;
+  if (opts.seat) return fillSeat(ctx, checked.subject);
   go.disabled = true;
   status.textContent = '';
   const { reqBody, launches } = threadRequest(ctx, checked.subject, checked.team);

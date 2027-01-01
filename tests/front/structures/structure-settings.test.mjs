@@ -8,6 +8,7 @@ if (!globalThis.document) installFakeDom(() => ({ body: {} }));
 const { editSeat } = await import('../../../web/js/structures/structure-edit-pure.ts');
 const { editThread } = await import('../../../web/js/structures/structure-thread-edit-pure.ts');
 const { paintSeatForm } = await import('../../../web/js/structures/structure-seat-form.ts');
+const { crewSeat } = await import('../../../web/js/structures/structure-seat-crew.ts');
 const { paintThreadForm } = await import('../../../web/js/structures/structure-thread-form.ts');
 
 const plan = EXAMPLE.structure.plan;
@@ -90,4 +91,22 @@ test('a seat panel offers where it sits and the temporary threads it opens', () 
   above.dispatchEvent({ type: 'change' });
   named(panel, 'button', 'temporary:0').click();
   assert.deepEqual(sent, [{ field: 'above', value: '' }, { field: 'temporary', template: seat.opens_threads.templates[0].template, value: false }]);
+});
+
+test('a seat of a crew takes an agent until it is full, and a running one can be placed in it', async () => {
+  const seat = { key: 'billing', held_by: 2 };
+  const crew = { id: 4, name: 'Shop', version: 1, holders: { billing: 2 } };
+  const picked = [];
+  const actions = { launch() {}, running: async () => [{ id: 9, name: 'codex', repo: 'demo', machine: 'box', state: 'busy' }],
+    place: async (session) => { picked.push(session); return ''; } };
+  const act = (box, name) => box.querySelectorAll('button').find((button) => button.dataset.act === name);
+  const full = crewSeat(crew, seat, actions);
+  assert.equal(act(full, 'seat-launch').disabled, true);
+  assert.equal(act(full, 'seat-place').disabled, true);
+  const open = crewSeat({ ...crew, holders: {} }, seat, actions);
+  assert.equal(act(open, 'seat-launch').disabled, false);
+  act(open, 'seat-place').click();
+  await new Promise((done) => setImmediate(done));
+  act(open, 'seat-pick').click();
+  assert.deepEqual(picked, [9]);
 });

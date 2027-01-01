@@ -25,6 +25,8 @@ import type { Party } from './structure-plan-pure.ts';
 import { createSheet } from './structure-sheet.ts';
 import type { Sheet } from './structure-sheet.ts';
 import { paintSeatForm } from './structure-seat-form.ts';
+import { crewSeat } from './structure-seat-crew.ts';
+import { seatActions } from './structure-seat-actions.ts';
 import { source } from './structure-source.ts';
 import type { Flaw, Loaded, Pinnable } from './structure-source.ts';
 import { editThread } from './structure-thread-edit-pure.ts';
@@ -292,11 +294,18 @@ function paintSeatPanel(shown: Screen, key: string): void {
   const close = (): void => choose(shown, null);
   const { plan } = shown.view.structure;
   if (!editable()) return paintPanel(shown.panel, seat, shown.view.holders, plan, close);
+  const crew = chosenCrew(shown.view.crews, crewShown);
   paintSeatForm(shown.panel, seat, (change) => {
     const typed = change.field === 'brief' || change.field === 'name' || change.field === 'answer_within'
       || change.field === 'reinforce_at' || change.field === 'sessions_under';
     apply(shown, editSeat(shown.view.structure.plan, key, change), !typed);
-  }, removableSeat(plan, key) ? () => remove(shown, removeSeat(shown.view.structure.plan, key, tp('structures.new_thread'))) : null, close, plan);
+  }, removableSeat(plan, key) ? () => remove(shown, removeSeat(shown.view.structure.plan, key, tp('structures.new_thread'))) : null, close, plan,
+  crew ? crewSeat(crew, seat, seatActions(crew, seat, () => seatFilled(key))) : null);
+}
+
+async function seatFilled(key: string): Promise<void> {
+  await loadStructures();
+  if (screen && screen.selected === `seat:${key}`) paintChosen(screen);
 }
 
 function paintThread(shown: Screen, key: string): void {
