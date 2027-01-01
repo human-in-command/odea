@@ -41,7 +41,7 @@ test('a thread takes a participant, and pins a document once or removes it', () 
   assert.equal(threadOf(next, standing.key).documents.includes('document-9'), false);
 });
 
-test('a fixed time wakes several seats, on the ticked days or on every day', () => {
+test('a fixed time wakes several seats on the ticked days, all ticked at first', () => {
   const panel = document.createElement('aside');
   const sent = [];
   paintThreadForm(panel, standing, false, plan, (change) => sent.push(change), () => {}, () => {}, {}, [], () => {});
@@ -57,10 +57,13 @@ test('a fixed time wakes several seats, on the ticked days or on every day', () 
   assert.equal(sent[0].value.at, '09:00');
   assert.equal(sent[0].value.days.length, 7);
   assert.ok(sent[0].value.seats.length > 1);
-  named(panel, 'button', 'wakeup_day:fri').click();
-  named(panel, 'button', 'wakeup_day:mon').click();
+  const tick = (...days) => { for (const day of days) named(panel, 'button', `wakeup_day:${day}`).click(); };
+  tick('tue', 'wed', 'thu', 'sat', 'sun');
   named(panel, 'button', 'wakeup_add').click();
   assert.deepEqual(sent[1].value.days, ['mon', 'fri']);
+  tick('mon', 'fri');
+  named(panel, 'button', 'wakeup_add').click();
+  assert.equal(sent.length, 2);
 });
 
 test('the pin list offers the documents not yet pinned on the thread', () => {

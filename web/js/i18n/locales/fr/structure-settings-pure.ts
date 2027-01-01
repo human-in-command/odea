@@ -8,7 +8,7 @@ export const TEXTS: Record<string, string> = {
   'structures.add_participant': 'Ajouter un participant',
   'structures.pin_document': 'Épingler un document',
   'structures.wakeup_fixed': 'à heure fixe',
-  'structures.which_days': 'Quels jours (aucun coché : tous les jours)',
+  'structures.which_days': 'Quels jours',
   'structures.whom_to_wake': 'Qui réveiller',
   'structures.day_short_mon': 'lu',
   'structures.day_short_tue': 'ma',

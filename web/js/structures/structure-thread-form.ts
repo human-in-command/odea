@@ -31,7 +31,7 @@ function wakeupForm(thread: PlanThread, temporary: boolean, plan: Plan, send: Se
       text: tp(kind === 'at' ? 'structures.wakeup_fixed' : `structures.wakeup_kind_${kind}`) }))) as HTMLSelectElement;
   when.value = temporary ? 'after' : 'every';
   const time = entry('wakeup_time', '', tp('structures.wakeup_time'), (text) => text);
-  const days = new Set<string>();
+  const days = new Set<string>(WEEKDAYS);
   const weekly = h('div', { class: 'st-field', hidden: true }, h('span', { class: 'st-note', text: tp('structures.which_days') }),
     toggles('wakeup_day', WEEKDAYS.map((day) => [day, tp(`structures.day_short_${day}`)]), days)) as HTMLElement;
   when.addEventListener('change', () => { weekly.hidden = when.value !== 'at'; });
@@ -44,7 +44,7 @@ function wakeupForm(thread: PlanThread, temporary: boolean, plan: Plan, send: Se
     const clock = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(time.value.trim());
     const delay = readDuration(time.value);
     const moment = when.value === 'at'
-      ? clock && { at: `${clock[1]?.padStart(2, '0')}:${clock[2]}`, days: days.size ? WEEKDAYS.filter((day) => days.has(day)) : WEEKDAYS }
+      ? clock && days.size > 0 && { at: `${clock[1]?.padStart(2, '0')}:${clock[2]}`, days: WEEKDAYS.filter((day) => days.has(day)) }
       : delay && { [when.value]: delay };
     const seats = present.map((participant) => participant.seat || '').filter((seat) => who.has(seat));
     if (!moment || !seats.length || !text.value.trim()) return;

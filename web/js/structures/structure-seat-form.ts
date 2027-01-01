@@ -78,6 +78,7 @@ function temporaryRows(seat: Seat, plan: Plan, send: Send): unknown[] {
         send({ field: 'at_most', template, value: read });
         return read === undefined ? '' : String(read);
       });
+      count.placeholder = tp('structures.unlimited');
       return h('div', { class: 'st-line-of st-tight st-temporary' }, h('span', { class: 'st-grow', text: nameOf(template) }),
         h('span', { text: tp('structures.at_most') }), count,
         removal(`temporary:${index}`, `${tp('structures.remove')} ${nameOf(template)}`, () => send({ field: 'temporary', template, value: false })));
