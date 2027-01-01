@@ -233,7 +233,7 @@ func (h *Handler) addUIBlockRemark(writer http.ResponseWriter, request *http.Req
 		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return blockRemarkCreatedResponse{}, deckGesture{}, false
 	}
-	return h.finishAddBlockRemark(writer, request, path, body.Body, body.Anchor, body.AnchorVersion, body.ReplyRef, body.ReplyRef)
+	return h.finishAddBlockRemark(writer, request, path, body.Body, body.Anchor, nil, body.ReplyRef, body.ReplyRef)
 }
 
 func (h *Handler) finishAddBlockRemark(writer http.ResponseWriter, request *http.Request, path blockRemarkPath, bodyText string, rawAnchor json.RawMessage, anchorVersion *int, replyRef, replyTo *int64) (blockRemarkCreatedResponse, deckGesture, bool) {

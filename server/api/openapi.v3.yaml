@@ -21582,6 +21582,16 @@ components:
               maxLength: 40
             - type: 'null'
           title: Seat
+        replaces:
+          anyOf:
+            - type: string
+              maxLength: 60
+            - type: 'null'
+          title: Replaces
+        confirm_paused_role:
+          type: boolean
+          title: Confirm Paused Role
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -25638,6 +25648,16 @@ components:
         confirm_untested_version:
           type: boolean
           title: Confirm Untested Version
+          default: false
+        replaces:
+          anyOf:
+            - type: string
+              maxLength: 60
+            - type: 'null'
+          title: Replaces
+        confirm_paused_role:
+          type: boolean
+          title: Confirm Paused Role
           default: false
       additionalProperties: false
       type: object

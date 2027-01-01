@@ -72,6 +72,12 @@ func TeamThreadSystemLine(event, content string, data []byte) (line string, line
 		if line, out, ok := teamCreditLine(d); ok {
 			return line, out, true
 		}
+		if IsReplacedLine(data) {
+			content, shared := SharedHandoffLine(data)
+			if _, out, err := EncodeThreadEvent(shared); err == nil {
+				return content, out, true
+			}
+		}
 		session, sessionID, ok := wakeFailedSession(d)
 		if !ok {
 			break

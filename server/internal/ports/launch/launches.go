@@ -12,6 +12,7 @@ type LaunchRepository interface {
 	PostLaunchBriefMessage(ctx context.Context, threadID, ownerUserID int64, actor domain.Actor, brief, summary string, now time.Time) (int64, error)
 	CreateAction(ctx context.Context, a domain.Action) (domain.Action, error)
 	FindAliveChainLaunch(ctx context.Context, requesterKind domain.RequesterKind, requesterAgentID, requesterSessionID *int64, threadID int64, role string, now time.Time) (domain.Action, bool, error)
+	ListRoleHolders(ctx context.Context, ownerUserID, threadID int64, role string) ([]domain.RoleHolder, error)
 }
 
 type LaunchApprovalRepository interface {

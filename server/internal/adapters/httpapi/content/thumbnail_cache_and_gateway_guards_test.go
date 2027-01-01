@@ -490,9 +490,8 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 	}
 
 	code, body := doUI(http.MethodPost, "/api/v3/ui/threads/"+tid+"/blocks/"+bid+"/remarks", map[string]any{
-		"body":           "keep this phrase",
-		"anchor":         map[string]any{"quote": "quoted phrase"},
-		"anchor_version": 1,
+		"body":   "keep this phrase",
+		"anchor": map[string]any{"quote": "quoted phrase"},
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("add block remark status=%d body=%v", code, body)
