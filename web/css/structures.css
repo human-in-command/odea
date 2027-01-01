@@ -41,6 +41,20 @@
 #view-structures .st-head-arrow { fill: var(--text); }
 #view-structures .st-hot .st-head-arrow { fill: var(--accent); }
 #view-structures .st-port { fill: var(--bg); stroke: var(--muted); stroke-width: 2; }
+#view-structures .st-grip { fill: transparent; pointer-events: all; cursor: crosshair; }
+#view-structures .st-drawn { color: var(--accent); }
+#view-structures .st-draft {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 10px 28px;
+  border: 1px dashed var(--accent);
+  border-radius: 999px;
+  background: var(--panel);
+  font: 700 11px var(--mono);
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 #view-structures .st-node {
   position: absolute;
@@ -350,6 +364,7 @@
 @media (max-width: 760px) {
   #view-structures .st-title { left: 0; right: 0; top: 0; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
   #view-structures .st-zoom { top: auto; right: 16px; bottom: 16px; left: auto; }
+  #view-structures .st-grip { display: none; }
   #view-structures .st-mini { top: auto; bottom: 16px; width: 104px; height: 64px; }
   #view-structures .st-panel {
     top: auto;

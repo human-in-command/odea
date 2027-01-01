@@ -1,12 +1,12 @@
 import { h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { paintSeat, paintThread } from './structure-card.ts';
-import { sheetLines } from './structure-lines-pure.ts';
+import { draftLine, sheetLines } from './structure-lines-pure.ts';
 import { litNodes } from './structure-model-pure.ts';
 import type { PlanThread, Seat, StructureView } from './structure-model-pure.ts';
 import { placeSheet, sheetThreads, threadSize } from './structure-placement-pure.ts';
 import type { SheetNode } from './structure-placement-pure.ts';
-import type { Camera, ZoomLevel } from './structure-zoom-pure.ts';
+import type { Camera, Point, ZoomLevel } from './structure-zoom-pure.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -20,6 +20,7 @@ export interface Sheet {
   setLevel(level: ZoomLevel): void;
   select(id: string | null): void;
   redraw(): void;
+  draft(from: string, to: Point | null, label: string): void;
 }
 
 function shape(tag: string, attributes: Record<string, string>): SVGElement {
@@ -96,8 +97,25 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
         group.appendChild(shape('path', { class: 'st-head-arrow', d: `M${tip.x} ${tip.y} L${left.x} ${left.y} L${right.x} ${right.y}z` }));
       }
       group.appendChild(shape('circle', { class: 'st-port', cx: String(line.port.x), cy: String(line.port.y), r: '3.5' }));
+      group.appendChild(shape('circle', { class: 'st-grip', cx: String(line.port.x), cy: String(line.port.y), r: '11', 'data-port': line.node }));
       links.appendChild(group);
     }
+  }
+
+  let drafted: Element[] = [];
+  function draft(from: string, to: Point | null, label: string): void {
+    for (const element of drafted) element.remove();
+    drafted = [];
+    const node = nodes.find((candidate) => candidate.id === from);
+    if (!to || !node) return;
+    const { port, path } = draftLine(node, to);
+    const line = shape('path', { class: 'st-stroke st-dashed st-drawn', d: path });
+    const pill = h('div', { class: 'st-draft', text: label }) as HTMLElement;
+    pill.style.setProperty('left', `${(port.x + to.x) / 2}px`);
+    pill.style.setProperty('top', `${(port.y + to.y) / 2}px`);
+    links.appendChild(line);
+    world.appendChild(pill);
+    drafted = [line, pill];
   }
 
   paint();
@@ -120,5 +138,6 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
       redraw();
     },
     redraw,
+    draft,
   };
 }

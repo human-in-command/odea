@@ -150,7 +150,7 @@ function remove(shown: Screen, plan: Plan): void {
 }
 
 function newSeat(shown: Screen, at: Point | null): void {
-  const spot = at && { x: (at.x - shown.camera.x) / shown.camera.scale, y: (at.y - shown.camera.y) / shown.camera.scale };
+  const spot = at && toWorld(shown.camera, at);
   const under = spot ? nodeAt(shown.sheet.nodes, spot)?.id : shown.selected;
   const added = addSeat(shown.view.structure.plan, { seat: tp('structures.new_seat'), thread: tp('structures.new_thread') },
     under?.startsWith('seat:') ? under.slice(5) : undefined);
@@ -186,6 +186,16 @@ function link(shown: Screen, id: string): void {
   setLinking(shown, null);
   redrawSheet(shown, next, sheetLayout(shown.sheet.nodes));
   choose(shown, chosen);
+}
+
+const toWorld = (camera: Camera, at: Point): Point => ({ x: (at.x - camera.x) / camera.scale, y: (at.y - camera.y) / camera.scale });
+
+function linkDropped(shown: Screen, from: string, at: Point): void {
+  const target = nodeAt(shown.sheet.nodes, toWorld(shown.camera, at));
+  if (!target || target.id === from) return;
+  shown.linking = [from];
+  link(shown, target.id);
+  setLinking(shown, null);
 }
 
 async function start(): Promise<void> {
@@ -231,6 +241,9 @@ function build(el: HTMLElement, view: StructureView, signature: string): Screen 
     drawNodes: () => { shown.sheet.redraw(); paintOverview(shown); },
     dropped: () => void source.saveLayout(sheetLayout(shown.sheet.nodes)),
     pressed: (id) => (shown.linking && id ? link(shown, id) : choose(shown, id)),
+    draws: (_, fromPort) => editable(shown.view) && (fromPort || !!shown.linking),
+    draft: (from, at) => shown.sheet.draft(from, at && toWorld(shown.camera, at), tp('structures.new_thread')),
+    linked: (from, at) => linkDropped(shown, from, at),
   });
   el.onkeydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && shown.linking) setLinking(shown, null);

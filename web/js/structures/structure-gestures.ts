@@ -10,9 +10,12 @@ export interface GestureHost {
   drawNodes(): void;
   dropped(): void;
   pressed(id: string | null): void;
+  draws(id: string, fromPort: boolean): boolean;
+  draft(from: string, at: Point | null): void;
+  linked(from: string, at: Point): void;
 }
 
-interface Press { from: Point; camera: Camera; node?: SheetNode; start?: Point; id: string | null; dragged: boolean }
+interface Press { from: Point; camera: Camera; node?: SheetNode; start?: Point; id: string | null; dragged: boolean; line: boolean }
 
 export function wireGestures(stage: HTMLElement, host: GestureHost): void {
   const pointers = new Map<number, Point>();
@@ -25,18 +28,27 @@ export function wireGestures(stage: HTMLElement, host: GestureHost): void {
   const idOf = (target: EventTarget | null): string | null =>
     (target as Element | null)?.closest?.('[data-node]')?.getAttribute('data-node') ?? null;
 
+  const portOf = (target: EventTarget | null): string | null =>
+    (target as Element | null)?.closest?.('[data-port]')?.getAttribute('data-port') ?? null;
+  const dropDraft = (): void => {
+    if (press?.line && press.id) host.draft(press.id, null);
+  };
+
   stage.addEventListener('pointerdown', (event: PointerEvent) => {
     if (event.button !== 0) return;
     stage.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, at(event));
     if (pointers.size > 1) {
+      dropDraft();
       press = null;
       return;
     }
-    const id = idOf(event.target);
+    const port = portOf(event.target);
+    const id = port ?? idOf(event.target);
     const node = id ? host.node(id) : undefined;
-    const movable = host.movable() && node && (node.kind === 'seat' || node.kind === 'thread');
-    press = { from: at(event), camera: host.camera(), id, dragged: false, ...(movable ? { node, start: { x: node.x, y: node.y } } : {}) };
+    const line = !!id && host.draws(id, !!port);
+    const movable = !line && host.movable() && node && (node.kind === 'seat' || node.kind === 'thread');
+    press = { from: at(event), camera: host.camera(), id, dragged: false, line, ...(movable ? { node, start: { x: node.x, y: node.y } } : {}) };
   });
 
   stage.addEventListener('pointermove', (event: PointerEvent) => {
@@ -51,6 +63,10 @@ export function wireGestures(stage: HTMLElement, host: GestureHost): void {
     }
     if (!press || (!press.dragged && !isDrag(press.from, now))) return;
     press.dragged = true;
+    if (press.line && press.id) {
+      host.draft(press.id, now);
+      return;
+    }
     if (press.node && press.start) {
       Object.assign(press.node, moved(press.start, press.camera, press.from, now));
       host.drawNodes();
@@ -62,7 +78,9 @@ export function wireGestures(stage: HTMLElement, host: GestureHost): void {
   const release = (event: PointerEvent): void => {
     if (!pointers.delete(event.pointerId) || !press) return;
     const done = press;
+    dropDraft();
     press = null;
+    if (done.line && done.dragged && done.id && event.type === 'pointerup') host.linked(done.id, at(event));
     if (done.dragged && done.node) host.dropped();
     if (!done.dragged && event.type === 'pointerup') host.pressed(done.id);
   };
