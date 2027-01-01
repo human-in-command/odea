@@ -158,7 +158,7 @@ func TestAnAgentNamedWithoutItsSessionIsTheOneAlreadyThere(t *testing.T) {
 }
 
 func TestAnAgreementAlreadyGivenCoversWhoArrives(t *testing.T) {
-	by := func(seat SeatKey) GivenAgreement {
+	seatAgreed := func(seat SeatKey) GivenAgreement {
 		return GivenAgreement{CrewID: observedCrew, By: CrewMember{Party: PlanPartySeat, Seat: seat}}
 	}
 	byOwner := GivenAgreement{CrewID: observedCrew, By: CrewMember{Party: PlanPartyOwner}}
@@ -171,10 +171,10 @@ func TestAnAgreementAlreadyGivenCoversWhoArrives(t *testing.T) {
 		enters  bool
 	}{
 		{name: "nobody agreed", arrives: strangerActor},
-		{name: "the seat above agreed, a session without a seat arrives", given: by("left"), arrives: strangerActor, enters: true},
-		{name: "a seat higher up agreed", given: by("top"), arrives: strangerActor, enters: true},
-		{name: "the seat that agreed is too low for who arrives", given: by("left"), arrives: rightActor},
-		{name: "the top agreed for a seat under it", given: by("top"), arrives: rightActor, enters: true},
+		{name: "the seat above agreed, a session without a seat arrives", given: seatAgreed("left"), arrives: strangerActor, enters: true},
+		{name: "a seat higher up agreed", given: seatAgreed("top"), arrives: strangerActor, enters: true},
+		{name: "the seat that agreed is too low for who arrives", given: seatAgreed("left"), arrives: rightActor},
+		{name: "the top agreed for a seat under it", given: seatAgreed("top"), arrives: rightActor, enters: true},
 		{name: "the owner agreed", given: byOwner, arrives: rightActor, enters: true},
 		{name: "the owner agreed in another crew", given: elsewhere, arrives: rightActor},
 		{name: "a no stays a no", given: byOwner, arrives: guestActor},
