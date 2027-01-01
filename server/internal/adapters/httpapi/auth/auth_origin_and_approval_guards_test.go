@@ -202,6 +202,15 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		return resp, out
 	}
 
+	httpOnlyResp, httpOnlyBody := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
+		"login":         "adminuser",
+		"email":         "admin@example.com",
+		"display_name":  "Admin User",
+		"personal_code": "super-secret-code-1234",
+	}, map[string]string{"X-Odea-Interface": "1", "Origin": "http://odea.example.com"}, nil)
+	if httpOnlyResp.StatusCode != http.StatusConflict || httpOnlyBody["error"] != "setup_requires_https" {
+		t.Fatalf("setup over plain http status=%d body=%v", httpOnlyResp.StatusCode, httpOnlyBody)
+	}
 	setupResp, setupBody := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":         "adminuser",
 		"email":         "admin@example.com",
