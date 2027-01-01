@@ -23,6 +23,9 @@ func prepareTemplateInput(input CreateThreadInput) (CreateThreadInput, error) {
 }
 
 func (s *Service) readTemplateOpening(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, input CreateThreadInput, goal string, now time.Time) (domain.TemplateOpening, error) {
+	if input.Template == "" {
+		return domain.TemplateOpening{Goal: goal}, nil
+	}
 	if creator.sessionID == nil {
 		return domain.TemplateOpening{}, domain.RefuseTemplateWithoutSeat()
 	}
@@ -55,6 +58,9 @@ func withTemplateParticipants(input CreateThreadInput, opening domain.TemplateOp
 }
 
 func (s *Service) installTemplate(ctx context.Context, thread domain.Thread, opening domain.TemplateOpening, last domain.Message, now time.Time) (domain.Message, error) {
+	if opening.Origin.Key == "" {
+		return last, nil
+	}
 	opening.Origin.ThreadID = thread.ID
 	if err := s.stores.CrewTemplates.RecordCrewThread(ctx, opening.Origin); err != nil {
 		return last, err

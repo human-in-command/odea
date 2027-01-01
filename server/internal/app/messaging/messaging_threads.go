@@ -103,22 +103,18 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		}
 		createdOut.creatorAgentID = creator.agentID
 		createdOut.creatorSessionID = creator.sessionID
-		var opening domain.TemplateOpening
-		if in.Template != "" {
-			if opening, err = s.readTemplateOpening(txCtx, actor, creator, in, goal, now); err != nil {
-				return err
-			}
-			goal, in = opening.Goal, withTemplateParticipants(in, opening)
-			createdOut.hint = opening.EmptySeatsHint()
+		opening, err := s.readTemplateOpening(txCtx, actor, creator, in, goal, now)
+		if err != nil {
+			return err
 		}
+		goal, in = opening.Goal, withTemplateParticipants(in, opening)
+		createdOut.hint = opening.EmptySeatsHint()
 		scope, ownerUserID, teamID, err := s.resolveCreatedThreadScope(txCtx, actor, in, creator)
 		if err != nil {
 			return err
 		}
-		if in.RefersTo != nil && *in.RefersTo > 0 {
-			if err := s.verifyRefersToVisible(txCtx, actor, creator, *in.RefersTo); err != nil {
-				return err
-			}
+		if err := s.checkCreatedThreadReference(txCtx, actor, creator, in.RefersTo); err != nil {
+			return err
 		}
 		targets, redirects, err := s.resolveCreateThreadTargets(txCtx, actor, in, creator, scope, ownerUserID, teamID)
 		if err != nil {
@@ -162,10 +158,8 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		if err != nil {
 			return err
 		}
-		if in.Template != "" {
-			if sysMsg, err = s.installTemplate(txCtx, thread, opening, sysMsg, now); err != nil {
-				return err
-			}
+		if sysMsg, err = s.installTemplate(txCtx, thread, opening, sysMsg, now); err != nil {
+			return err
 		}
 		thread.LastMessageID = &sysMsg.ID
 		thread.LastActivityAt = now
@@ -183,6 +177,13 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		return nil
 	})
 	return createdOut, err
+}
+
+func (s *Service) checkCreatedThreadReference(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, refersTo *int64) error {
+	if refersTo == nil || *refersTo <= 0 {
+		return nil
+	}
+	return s.verifyRefersToVisible(ctx, actor, creator, *refersTo)
 }
 
 func (s *Service) finishCreateThreadInTx(txCtx context.Context, actor domain.Actor, thread domain.Thread, creator resolvedActorIdentity, sysMsg domain.Message, in CreateThreadInput, now time.Time) (domain.Thread, error) {
