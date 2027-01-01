@@ -51036,6 +51036,8 @@ components:
           type: string
         thread_id:
           type: integer
+        thread_subject:
+          type: string
     StructuresDefaultDocumentJSON:
       type: object
       required:

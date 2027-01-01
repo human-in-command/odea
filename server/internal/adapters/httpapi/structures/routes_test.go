@@ -224,6 +224,10 @@ func (store *oneStructure) ReadCrewWork(context.Context, int64, domain.AskedGest
 	return domain.CrewWork{}, false, nil
 }
 
+func (store *oneStructure) LoadThread(context.Context, int64) (domain.Thread, error) {
+	return domain.Thread{}, nil
+}
+
 func (store *oneStructure) CanReadThread(context.Context, domain.Actor, int64) (bool, error) {
 	return true, nil
 }

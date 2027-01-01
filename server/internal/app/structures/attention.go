@@ -60,10 +60,10 @@ func (s *Service) crewAttention(ctx context.Context, editor domain.StructureEdit
 		return nil, err
 	}
 	found := facts.Attention(s.clock.Now())
-	if editor.SessionID == nil {
-		return found, nil
+	if editor.SessionID != nil {
+		found = facts.Plan.AttentionSeenFrom(seat, found)
 	}
-	return s.withReadableThreads(ctx, editor.Actor, facts.Plan.AttentionSeenFrom(seat, found))
+	return s.withReadableThreads(ctx, editor.Actor, found)
 }
 
 func (s *Service) attentionFacts(ctx context.Context, ownerUserID int64, crew domain.Crew) (domain.AttentionFacts, error) {
@@ -95,7 +95,13 @@ func (s *Service) withReadableThreads(ctx context.Context, actor domain.Actor, f
 		}
 		if !isReadable {
 			found[index].ThreadID, found[index].MessageID = 0, 0
+			continue
 		}
+		thread, err := s.readable.LoadThread(ctx, found[index].ThreadID)
+		if err != nil {
+			return nil, err
+		}
+		found[index].ThreadSubject = thread.Subject
 	}
 	return found, nil
 }

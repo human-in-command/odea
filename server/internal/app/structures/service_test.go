@@ -45,7 +45,8 @@ func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error
 }
 
 type memoryStore struct {
-	awaited domain.AttentionFacts
+	awaited    domain.AttentionFacts
+	isReadable bool
 	threadStore
 	records  []domain.StructureRecord
 	versions map[int64][]domain.StructureVersion

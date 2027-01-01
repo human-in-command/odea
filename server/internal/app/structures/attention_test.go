@@ -13,7 +13,11 @@ func (store *memoryStore) ReadAttentionFacts(context.Context, int64, int64, time
 }
 
 func (store *memoryStore) CanReadThread(context.Context, domain.Actor, int64) (bool, error) {
-	return false, nil
+	return store.isReadable, nil
+}
+
+func (store *memoryStore) LoadThread(context.Context, int64) (domain.Thread, error) {
+	return domain.Thread{Subject: "Launch plan"}, nil
 }
 
 func TestWhatNeedsAttentionIsReadWithTheStructureAndItsList(t *testing.T) {
@@ -29,6 +33,13 @@ func TestWhatNeedsAttentionIsReadWithTheStructureAndItsList(t *testing.T) {
 	shown, err := service.Read(ctx, alice, structure)
 	if err != nil || len(shown.Attention) != 1 || shown.Attention[0].Kind != domain.AttentionRequestLate || shown.Attention[0].CrewName != "Shop" {
 		t.Fatalf("attention = %+v, %v", shown.Attention, err)
+	}
+	if shown.Attention[0].ThreadID != 0 || shown.Attention[0].ThreadSubject != "" || shown.Attention[0].MessageID != 0 {
+		t.Errorf("a reader who cannot read the thread is told %+v", shown.Attention[0])
+	}
+	store.isReadable = true
+	if read, err := service.Read(ctx, alice, structure); err != nil || read.Attention[0].ThreadID != 12 || read.Attention[0].ThreadSubject != "Launch plan" {
+		t.Errorf("a reader of the thread is told %+v, %v", read.Attention, err)
 	}
 	listed, err := service.ListedAttention(ctx, alice, []domain.StructureRecord{shown.Record})
 	if err != nil || len(listed[structure]) != 1 {

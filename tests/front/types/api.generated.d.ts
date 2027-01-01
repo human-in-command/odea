@@ -9427,6 +9427,7 @@ export interface StructuresAttentionJSON {
   crew_name: string;
   seat?: string;
   thread_id?: number;
+  thread_subject?: string;
   message_id?: number;
   agreement_id?: number;
   count?: number;
