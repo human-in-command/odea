@@ -321,38 +321,7 @@ func (s *Service) DeleteWakeup(ctx context.Context, actor domain.Actor, threadID
 			return err
 		}
 
-		var wakeActor domain.EventActor
-		if th.TeamID == nil {
-			wakeActor = domain.EventActorOf(actor, ident.handle)
-		} else {
-			wakeActor = domain.SystemEventActor()
-		}
-		wakeEvent, wakeData, err := domain.EncodeEventFields(domain.WakeEvent{
-			Actor:     wakeActor,
-			HasNumber: true,
-			Number:    number,
-			Reason:    "withdrawn",
-			What:      domain.WakeWhatStop,
-		})
-		if err != nil {
-			return err
-		}
-		content := fmt.Sprintf("Wakeup #%d withdrawn.", number)
-		if th.TeamID == nil && ident.handle != "" {
-			content = fmt.Sprintf("Wakeup #%d withdrawn by %s.", number, ident.handle)
-		}
-		sysMsg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
-			ThreadID:        th.ID,
-			OwnerUserID:     th.OwnerUserID,
-			TeamID:          th.TeamID,
-			Kind:            domain.MessageKindSystem,
-			CausedByAgent:   &ident.agentID,
-			CausedBySession: ident.sessionID,
-			Content:         content,
-			Event:           wakeEvent,
-			EventData:       wakeData,
-			CreatedAt:       now,
-		})
+		sysMsg, err := s.postWakeupWithdrawnLine(txCtx, th, actor, ident, number, now)
 		if err != nil {
 			return err
 		}
@@ -382,4 +351,37 @@ func (s *Service) DeleteWakeup(ctx context.Context, actor domain.Actor, threadID
 		Number:          number,
 		SystemMessageID: sysMsgID,
 	}, nil
+}
+
+func (s *Service) postWakeupWithdrawnLine(txCtx context.Context, th domain.Thread, actor domain.Actor, ident resolvedActorIdentity, number int, now time.Time) (domain.Message, error) {
+	wakeActor := domain.SystemEventActor()
+	if th.TeamID == nil {
+		wakeActor = domain.EventActorOf(actor, ident.handle)
+	}
+	wakeEvent, wakeData, err := domain.EncodeEventFields(domain.WakeEvent{
+		Actor:     wakeActor,
+		HasNumber: true,
+		Number:    number,
+		Reason:    "withdrawn",
+		What:      domain.WakeWhatStop,
+	})
+	if err != nil {
+		return domain.Message{}, err
+	}
+	content := fmt.Sprintf("Wakeup #%d withdrawn.", number)
+	if th.TeamID == nil && ident.handle != "" {
+		content = fmt.Sprintf("Wakeup #%d withdrawn by %s.", number, ident.handle)
+	}
+	return s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
+		ThreadID:        th.ID,
+		OwnerUserID:     th.OwnerUserID,
+		TeamID:          th.TeamID,
+		Kind:            domain.MessageKindSystem,
+		CausedByAgent:   &ident.agentID,
+		CausedBySession: ident.sessionID,
+		Content:         content,
+		Event:           wakeEvent,
+		EventData:       wakeData,
+		CreatedAt:       now,
+	})
 }
