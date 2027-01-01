@@ -112,7 +112,7 @@
         "  participants: [{\"party\": seat, owner, owner_agents or outside, \"seat\": its key when the party is a seat, \"entry\": present or may_enter, \"woken_by_all\": true when every message wakes it}]",
         "  wakeups: [{\"seats\": [keys], \"text\": …, and one of \"every\": \"2h\", \"days\": [\"mon\", \"fri\"] with \"at\": \"09:00\" (standing threads), \"after\": \"1d\" (templates)}]",
         "  documents: the keys of its pinned documents; the owner chooses the document behind a key. A text you write cannot pin a document you cannot read; a pin that was already there may stay, as long as you let nobody else into its thread.",
-        "  end: {\"kind\": \"never\"} for a standing thread; {\"kind\": \"freely\"} or {\"kind\": \"after_answer\", \"seats\": [keys], \"owner\": true} for a template. After an answer, Odea checks that a reply was given, not that it is an approval.",
+        "  end: {\"kind\": \"never\"} for a standing thread; {\"kind\": \"freely\"} or {\"kind\": \"after_answer\", \"seats\": [keys], \"owner\": true} for a template. After an answer, Odea checks that an answer was given, not that it says yes.",
         "Every seat shares a standing thread with the seat above it, and the top seat with the owner, both present from the start.",
         "Example:",
         "  {\"name\": \"Support\", \"purpose\": \"Answers the customers of a shop.\", \"plan\": {",
