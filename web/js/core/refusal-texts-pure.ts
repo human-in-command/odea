@@ -3,8 +3,8 @@ import { tp } from '../i18n/i18n-pure.ts';
 export type RefusalBody = { error?: string; why?: string; what_to_do?: string };
 
 export const REFUSAL_CODES = ['service_unavailable', 'missing_token', 'not_operator', 'not_platform_admin',
-  'interface_header_missing', 'access_denied', 'passkey_rejected', 'browse_refused', 'attachment_withdrawn',
-  'thumbnail_unavailable', 'unknown_token', 'invalid_fields', 'internal_error', 'http_error'];
+  'interface_header_missing', 'passkey_rejected', 'attachment_withdrawn',
+  'thumbnail_unavailable', 'unknown_token', 'internal_error', 'http_error'];
 
 const SETTING_CHANGED = { why: 'This setting changed since the request.', todo: 'Nothing changed. Reload For You.' };
 
