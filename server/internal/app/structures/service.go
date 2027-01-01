@@ -17,6 +17,7 @@ type Service struct {
 	callers       structuresports.CallerRepository
 	owners        structuresports.OwnerRepository
 	threads       structuresports.StandingThreadRepository
+	threadEntries structuresports.StandingThreadEntryRepository
 	crewDocuments structuresports.CrewDocumentRepository
 	clock         ports.Clock
 }
@@ -25,6 +26,6 @@ func NewService(txMgr ports.TxManager, stores Stores, clock ports.Clock) *Servic
 	return &Service{
 		txMgr: txMgr, structures: stores.Structures, versions: stores.Versions, documents: stores.Documents,
 		crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, changes: stores.Changes, callers: stores.Callers,
-		owners: stores.Owners, threads: stores.Threads, crewDocuments: stores.CrewDocuments, clock: clock,
+		owners: stores.Owners, threads: stores.Threads, threadEntries: stores.ThreadEntries, crewDocuments: stores.CrewDocuments, clock: clock,
 	}
 }
