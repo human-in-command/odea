@@ -1,0 +1,176 @@
+package postgres_test
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
+)
+
+type sharedSeatBench struct {
+	*structureBench
+	crew, thread   int64
+	elder, younger int64
+	human          int64
+}
+
+func newSharedSeatBench(t *testing.T, isWokenByAll bool) *sharedSeatBench {
+	t.Helper()
+	_, seats := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	bench := &sharedSeatBench{structureBench: seats}
+	bench.crew = bench.install(presentPlan(domain.PlanParticipant{
+		Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantPresent, WokenByAll: isWokenByAll,
+	}), nil)
+	bench.thread = bench.daily(bench.crew)
+	bench.elder, bench.younger = bench.declare("aaaaa"), bench.declare("bbbbb")
+	pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET started_at = $2 WHERE id = $1`, bench.elder, bench.now.Add(-time.Hour))
+	bench.hold(bench.crew, "desk", bench.younger)
+	bench.hold(bench.crew, "desk", bench.elder)
+	bench.human = bench.id(`INSERT INTO agents (machine_id, agent_type, name, repo, user_id) VALUES ($1, 'human', 'alice', '', $2) RETURNING id`, bench.machine, bench.user)
+	return bench
+}
+
+func (bench *sharedSeatBench) write(author int64, session, replyTo *int64) int64 {
+	bench.t.Helper()
+	return bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, reply_to, created_at)
+		VALUES ($1, $2, 'message', $3, $4, 'hello', $5, $6) RETURNING id`, bench.thread, bench.user, author, session, replyTo, bench.now.Add(time.Minute))
+}
+
+func (bench *sharedSeatBench) asks(session int64) int64 {
+	bench.t.Helper()
+	message := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
+		VALUES ($1, $2, 'request', $3, 'please', $4) RETURNING id`, bench.thread, bench.user, bench.gemini, bench.now.Add(time.Minute))
+	bench.id(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3) RETURNING id`, message, bench.claude, session)
+	return message
+}
+
+func (bench *sharedSeatBench) rings() int64 {
+	bench.t.Helper()
+	return bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, content, event, event_data, created_at)
+		VALUES ($1, $2, 'system', 'line', 'wake', '{"what":"occurrence","number":1}', $3) RETURNING id`, bench.thread, bench.user, bench.now.Add(time.Minute))
+}
+
+func (bench *sharedSeatBench) wakes(moment string, session, message int64, want bool) {
+	bench.t.Helper()
+	state, err := bench.launches().GetDeliverySessionState(bench.ctx, session)
+	if err != nil {
+		bench.t.Fatalf("%s: read the session: %v", moment, err)
+	}
+	items, err := bench.launches().FetchUndeliveredItems(bench.ctx, state, state.InboxMsgCursor, state.InboxBCCursor, 50)
+	if err != nil {
+		bench.t.Fatalf("%s: fetch: %v", moment, err)
+	}
+	got := slices.ContainsFunc(items, func(item domain.DeliveryItem) bool { return item.MessageID == message })
+	if got != want {
+		bench.t.Errorf("%s: session %d is woken = %v, want %v", moment, session, got, want)
+	}
+}
+
+func (bench *sharedSeatBench) receive(session, upto int64) {
+	bench.t.Helper()
+	if _, _, err := bench.launches().AdvanceDeliveryCursor(bench.ctx, session, upto, 0, domain.WakeModePush, bench.now); err != nil {
+		bench.t.Fatalf("session %d receives: %v", session, err)
+	}
+}
+
+func TestAMessageWakesOneSessionOfTheSeatPG(t *testing.T) {
+	for name, tried := range map[string]struct {
+		isWokenByAll           bool
+		write                  func(*sharedSeatBench) int64
+		wantElder, wantYounger bool
+	}{
+		"a message to nobody": {true, func(bench *sharedSeatBench) int64 { return bench.write(bench.gemini, nil, nil) }, true, false},
+		"a message to nobody, in a seat left asleep": {false, func(bench *sharedSeatBench) int64 {
+			return bench.write(bench.gemini, nil, nil)
+		}, false, false},
+		"the owner":                          {true, func(bench *sharedSeatBench) int64 { return bench.write(bench.human, nil, nil) }, true, false},
+		"the owner, in a seat left asleep":   {false, func(bench *sharedSeatBench) int64 { return bench.write(bench.human, nil, nil) }, true, false},
+		"a wake-up":                          {true, (*sharedSeatBench).rings, true, false},
+		"a wake-up, in a seat left asleep":   {false, (*sharedSeatBench).rings, true, false},
+		"a request to the younger":           {true, func(bench *sharedSeatBench) int64 { return bench.asks(bench.younger) }, false, true},
+		"a request to the elder":             {true, func(bench *sharedSeatBench) int64 { return bench.asks(bench.elder) }, true, false},
+		"a message of the younger to nobody": {true, func(bench *sharedSeatBench) int64 { return bench.write(bench.claude, &bench.younger, nil) }, true, false},
+		"a message of the elder to nobody":   {true, func(bench *sharedSeatBench) int64 { return bench.write(bench.claude, &bench.elder, nil) }, false, false},
+		"an answer to the younger": {true, func(bench *sharedSeatBench) int64 {
+			theirs := bench.write(bench.claude, &bench.younger, nil)
+			bench.receive(bench.elder, theirs)
+			return bench.write(bench.gemini, nil, &theirs)
+		}, false, true},
+		"the owner answers the younger, in a seat left asleep": {false, func(bench *sharedSeatBench) int64 {
+			theirs := bench.write(bench.claude, &bench.younger, nil)
+			return bench.write(bench.human, nil, &theirs)
+		}, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bench := newSharedSeatBench(t, tried.isWokenByAll)
+			message := tried.write(bench)
+			bench.wakes(name, bench.elder, message, tried.wantElder)
+			bench.wakes(name, bench.younger, message, tried.wantYounger)
+		})
+	}
+}
+
+func TestWhatOneSessionDidNotWakeForIsReadLaterPG(t *testing.T) {
+	bench := newSharedSeatBench(t, true)
+	held := bench.write(bench.gemini, nil, nil)
+	bench.wakes("before its request", bench.younger, held, false)
+	asked := bench.asks(bench.younger)
+	bench.wakes("with its request", bench.younger, held, true)
+	bench.receive(bench.younger, asked)
+	bench.wakes("read by the younger first", bench.elder, held, true)
+}
+
+func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
+	t.Run("the elder is stopping", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		read := bench.write(bench.gemini, nil, nil)
+		bench.receive(bench.elder, read)
+		bench.id(`INSERT INTO actions (type, state, requester_kind, requester_handle, target_session_id, depth)
+			VALUES ($1, 'requested', 'operator', 'alice', $2, 1) RETURNING id`, domain.ActionTypeSessionTerminate, bench.elder)
+		bench.wakes("what the elder already has", bench.younger, read, false)
+		message := bench.write(bench.gemini, nil, nil)
+		bench.wakes("the one being stopped", bench.elder, message, false)
+		bench.wakes("its colleague", bench.younger, message, true)
+	})
+	t.Run("the elder ended", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		read := bench.write(bench.gemini, nil, nil)
+		bench.receive(bench.elder, read)
+		bench.close(bench.elder, apiv3.SessionEndStopRequested)
+		bench.wakes("what the elder already had", bench.younger, read, false)
+		bench.wakes("a new message", bench.younger, bench.write(bench.gemini, nil, nil), true)
+	})
+	t.Run("the elder left the thread", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		if _, err := bench.messaging().LeaveThread(bench.ctx, bench.agent(bench.elder), bench.thread, "done here", true); err != nil {
+			t.Fatalf("leave: %v", err)
+		}
+		bench.wakes("the one who stays", bench.younger, bench.write(bench.gemini, nil, nil), true)
+	})
+	t.Run("the elder was relayed", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		heir := bench.declare("ccccc")
+		bench.handOver(bench.elder, heir)
+		message := bench.write(bench.gemini, nil, nil)
+		bench.wakes("the relay", heir, message, true)
+		bench.wakes("its colleague", bench.younger, message, false)
+	})
+}
+
+func TestASleepingSessionWakesOnlyInItsTurnPG(t *testing.T) {
+	bench := newSharedSeatBench(t, true)
+	sleeping := func(moment string, handoff int64, want domain.SleepingParticipation) {
+		t.Helper()
+		if got, err := bench.launches().ReadSleepingParticipation(bench.ctx, bench.thread, handoff); err != nil || got != want {
+			t.Errorf("%s: %q, %v, want %q", moment, got, err, want)
+		}
+	}
+	elder, younger := bench.pending(bench.elder, string(domain.HandoffStateHibernated)), bench.pending(bench.younger, string(domain.HandoffStateHibernated))
+	bench.write(bench.gemini, nil, nil)
+	sleeping("the elder", elder, domain.SleepingParticipationOrdinary)
+	sleeping("the younger", younger, domain.SleepingParticipationQuiet)
+	bench.asks(bench.younger)
+	sleeping("the younger, asked", younger, domain.SleepingParticipationOrdinary)
+}
