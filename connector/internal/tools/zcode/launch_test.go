@@ -169,3 +169,12 @@ func TestUnknownPermissionIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestRefusalNamesTheSettingAndItsValues(t *testing.T) {
+	z, _ := outageBench(t)
+	_, err := z.Launch(contract.Launch{Folder: t.TempDir(), Instruction: "x", Binary: "/x/zcode", Permission: "acceptEdits"})
+	want := `tools.zcode.permission "acceptEdits" is unknown: set it to build, edit, plan, yolo or bypassPermissions, or remove it`
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("refusal %v, want %q", err, want)
+	}
+}
