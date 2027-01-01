@@ -42,17 +42,8 @@ func (s *Service) makeEntry(ctx context.Context, actor domain.Actor, input threa
 		if err != nil {
 			return err
 		}
-		if actor.Kind == domain.ActorSession {
-			if refusal := domain.RefuseOutsideInOwnerThread(th.ReservedTo, domain.OwnerThreadEntrant{AccountID: actor.UserID}); refusal != nil {
-				return refusal
-			}
-			if err := s.verifyParticipantAdmission(txCtx, th.ID, th.Scope, th.OwnerUserID, th.TeamID, resolvedTarget{
-				agentID:     me.agentID,
-				sessionID:   me.sessionID,
-				ownerUserID: actor.UserID,
-			}); err != nil {
-				return err
-			}
+		if err := s.checkJoinAdmission(txCtx, actor, th, me); err != nil {
+			return err
 		}
 		if part == nil {
 			if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor)); err != nil {
@@ -94,6 +85,20 @@ func (s *Service) makeEntry(ctx context.Context, actor domain.Actor, input threa
 		Participant: participant,
 		Added:       added,
 	}, nil
+}
+
+func (s *Service) checkJoinAdmission(txCtx context.Context, actor domain.Actor, thread domain.Thread, joiner resolvedActorIdentity) error {
+	if actor.Kind != domain.ActorSession {
+		return nil
+	}
+	if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{AccountID: actor.UserID}); refusal != nil {
+		return refusal
+	}
+	return s.verifyParticipantAdmission(txCtx, thread.ID, thread.Scope, thread.OwnerUserID, thread.TeamID, resolvedTarget{
+		agentID:     joiner.agentID,
+		sessionID:   joiner.sessionID,
+		ownerUserID: actor.UserID,
+	})
 }
 
 func (s *Service) addJoinThreadParticipant(txCtx context.Context, th domain.Thread, me resolvedActorIdentity, actor domain.Actor, reason string, alreadyParticipant bool, now time.Time) (domain.ThreadParticipant, bool, int64, error) {

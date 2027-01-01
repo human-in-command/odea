@@ -121,13 +121,7 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 			return err
 		}
 		createdOut.redirects = redirects
-		var goalReviewedAt *time.Time
-		var goalReviewedBy string
-		if goal != "" {
-			reviewedNow := now
-			goalReviewedAt = &reviewedNow
-			goalReviewedBy = creator.handle
-		}
+		goalReviewedAt, goalReviewedBy := reviewOpeningGoal(goal, creator.handle, now)
 		thread, err := s.stores.ThreadWrites.CreateThread(txCtx, domain.Thread{
 			Type:           "closed",
 			Subject:        subject,
@@ -180,6 +174,13 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		return nil
 	})
 	return createdOut, err
+}
+
+func reviewOpeningGoal(goal, handle string, now time.Time) (*time.Time, string) {
+	if goal == "" {
+		return nil, ""
+	}
+	return &now, handle
 }
 
 func (s *Service) checkCreatedThreadReference(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, refersTo *int64) error {
