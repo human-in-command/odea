@@ -35,6 +35,9 @@ export type ToolRow = {
   updateCapability?: CapabilityIn | null,
   decidedBy?: string | null,
   decidedAt?: string | null,
+  major?: string | null,
+  majorConfirmedBy?: string | null,
+  majorConfirmedAt?: string | null,
 };
 export type AccountIn = {
   id?: string | number,
@@ -181,6 +184,7 @@ export function machineTools(p: InvMachine): ToolRow[] {
       consent: i.launch_consent, consentRequest: i.consent_request,
       compat: i.compat_status || null, testedMin: i.tested_min_version || null, testedMax: i.tested_max_version || null,
       decidedBy: i.decided_by || null, decidedAt: i.decided_at || null,
+      major: i.version_major || null, majorConfirmedBy: i.major_confirmed_by || null, majorConfirmedAt: i.major_confirmed_at || null,
       available: i.available_version || null, availableCompat: i.available_compat_status || null,
       update: i.update || null, updateCapability: i.capabilities?.['odea/host.tool.update'] || null });
   }

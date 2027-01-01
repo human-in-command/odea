@@ -52,10 +52,10 @@ The list is closed. Each constraint is a value, fixed or with a limit.
 | how long it has to answer | |
 | when its sessions end | |
 
-- A number may be `unlimited`. It counts for the seat, not for each of its sessions.
+- A number may be `unlimited`. For the threads a seat may open and the sessions under it, zero means never, even with an agreement. A number counts for the seat, not for each of its sessions.
 - Two seats may talk when they share a thread. There is no list of allowed pairs.
 - A request to a seat goes to one of its sessions, the one with the fewest open requests, and the exchange stays with it. One session of a seat is in a temporary thread. All are in a standing thread, and a message wakes one at most: the one it asks or answers, otherwise the oldest.
-- A thread that ends "after an answer from" a seat needs a request made to that seat in that thread, and answered. Odea sees an exchange, not an approval.
+- A thread that ends "after an answer from" a seat needs a request made to that seat in that thread, and answered. Odea sees an exchange, not an approval. The answer may be asked from the owner. An answer from the seat that opened the thread does not count.
 
 ### One rule, three answers
 
@@ -65,7 +65,7 @@ One pure function takes a gesture and the current situation, and answers:
 - **agreement** of the first seat above both: the plan does not foresee it;
 - **no**: it is forbidden, or the limit is reached. The refusal is a `409` that says why and what to do instead.
 
-An agreement never goes past a limit. Nobody approves a request from their own seat, nor from a session they launched. What comes from outside and is not foreseen is refused, never submitted for agreement. Once an agreement is given, Odea makes the gesture itself and checks it again at that moment.
+An agreement never goes past a limit. Nobody approves their own request: neither their seat nor a session they launched may accept it. A session without a seat counts as the seat that launched it, so its request goes to the seat above that one. The seat above may accept a request from a seat under it, even when it launched the session that asks. What comes from outside and is not foreseen is refused, never submitted for agreement. Once an agreement is given, Odea makes the gesture itself and checks it again at that moment.
 
 The function is called on ten gestures: open a thread; enter or invite; leave or remove; launch a session; question the owner; close; wake, or schedule a wake-up for another seat; rename or change the goal; reopen; change level, in a handoff too.
 
@@ -81,7 +81,7 @@ A session that writes elsewhere or closes a thread while a request waits for it 
 
 ### When no agent reaches the lowest level
 
-Odea never goes below it. When such a seat has no session left and no agent can take it, the whole crew pauses: the current turn is finished, nothing new starts. Replying, raising an alert, closing and handing off go on. The crew starts again when an agent fits, or when the owner lowers the level or lifts the pause.
+Odea never goes below it. When such a seat has no session left and no agent can take it, the whole crew pauses: the current turn is finished, nothing new starts. Replying, raising an alert, closing and handing off go on. The crew starts again when an agent fits, or when the owner lowers the level or lifts the pause. When the pause is lifted and the seat is still empty, the crew does not pause again for that same absence.
 
 ### Who may do what
 

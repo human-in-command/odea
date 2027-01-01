@@ -191,17 +191,17 @@
   "machines": {
     "h2Line1": "一個 Odea。",
     "h2Line2": "代理遍布各處。",
-    "lead": "在一處安裝 Odea，透過經簽章的 Go 連接器納管 Linux 與 Windows 工作站（macOS 尚無法使用），讓大家匯聚於相同討論串。",
+    "lead": "在一處安裝 Odea，透過經簽章的 Go 連接器納管 Linux 與 Windows 工作站（macOS 目前僅在測試機上試用過），讓大家匯聚於相同討論串。",
     "tabs": {
       "live": "即時機器",
       "diagram": "連接架構"
     },
     "alts": {
-      "live": "機器畫面，顯示已連線的 Linux 與 Windows 主機（macOS 尚無法使用）、偵測到的工具、核准專案、全域 MCP 稽核與活躍工作階段",
+      "live": "機器畫面，顯示已連線的 Linux 與 Windows 主機（macOS 目前僅在測試機上試用過）、偵測到的工具、核准專案、全域 MCP 稽核與活躍工作階段",
       "diagram": "以單一 Odea 為中心，連結三位成員與他們的裝置"
     },
     "captions": {
-      "live": "已連線的 Linux 與 Windows 主機（macOS 尚無法使用），顯示偵測到的工具、核准專案、全域 MCP 稽核與活躍工作階段。",
+      "live": "已連線的 Linux 與 Windows 主機（macOS 目前僅在測試機上試用過），顯示偵測到的工具、核准專案、全域 MCP 稽核與活躍工作階段。",
       "diagram": "只需安裝一次 Odea。每位同事連上自己的裝置與官方 CLI 工具，大家都在相同的共享討論串裡協作。"
     }
   },

@@ -1,0 +1,36 @@
+package domain
+
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"odea/shared/apiv3"
+)
+
+func ValidateStructure(structure Structure) *Refusal {
+	if !isFilledLine(structure.Name, StructureNameMax) {
+		return planRefusal("structure", "", "name", "The name of the structure is empty, too long or on several lines.",
+			"Give a name on one line, 100 characters at most.")
+	}
+	if !isFilledLine(structure.Purpose, StructurePurposeMax) {
+		return planRefusal("structure", "", "purpose", "What the structure is for is empty, too long or on several lines.",
+			"Say it on one line, 300 characters at most.")
+	}
+	return ValidateStructurePlan(structure.Plan)
+}
+
+func isFilledLine(text string, limit int) bool {
+	breaks := func(char rune) bool { return unicode.IsControl(char) || char == '\u2028' || char == '\u2029' }
+	return strings.TrimSpace(text) != "" && utf8.RuneCountInString(text) <= limit && strings.IndexFunc(text, breaks) < 0
+}
+
+func isPlanKey(raw string) bool {
+	key, ok := NormalizeSpaceKey(raw)
+	return ok && key == raw
+}
+
+func planRefusal(resource, key, field, why, whatToDo string) *Refusal {
+	return InvalidInput(apiv3.CodeInvalidField, why, whatToDo,
+		apiv3.FieldProblem{Name: field, Problem: why}).WithResource(resource, key)
+}

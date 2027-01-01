@@ -35,6 +35,7 @@ type AddBlockRemarkInput struct {
 	AnchorVersion *int
 	ReplyTo       *int64
 	Round         *int
+	RefuseOlder   bool
 }
 
 type CreateBlockProposalInput struct {
@@ -296,6 +297,11 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 				return derr
 			}
 			draftDeck = &draft
+		}
+		if in.RefuseOlder {
+			if err := domain.RefuseOlderVersion(string(ver.State), ver.Round, in.Round); err != nil {
+				return err
+			}
 		}
 		remarkRound, err := s.remarkRound(txCtx, threadID, blk, in.Round)
 		if err != nil {

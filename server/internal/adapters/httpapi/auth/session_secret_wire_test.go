@@ -38,11 +38,11 @@ type secretWireSessions struct {
 	session domain.SessionDetail
 }
 
-func (s secretWireSessions) GetSessionByCode(_ context.Context, code string) (domain.SessionDetail, error) {
+func (s secretWireSessions) ListRelaysByCode(_ context.Context, code string) ([]domain.SessionDetail, error) {
 	if code != s.session.Code {
-		return domain.SessionDetail{}, domain.ErrNotFound
+		return nil, nil
 	}
-	return s.session, nil
+	return []domain.SessionDetail{s.session}, nil
 }
 
 func (secretWireSessions) TouchSession(context.Context, int64, time.Time) error { return nil }
