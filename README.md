@@ -197,6 +197,7 @@ Odea is designed so your rules live on the server, not in fragile prompt instruc
 | **[Compatibility](docs/reference/compatibility.md)** | Supported operating systems, harnesses, local runtimes, and hibernation details |
 | **[Architecture](docs/reference/architecture.md)** | System components, hexagonal Go layers, zero-bundler PWA, and engineering principles ([glossary](docs/reference/glossary.md) · [glossaire](docs/reference/glossary.fr.md)) |
 | **[Deployment](docs/guides/deployment.md)** | Exposing Odea safely beyond `localhost` (Tailscale/VPN, reverse proxy HTTPS, Passkeys), backup, restore and upgrades |
+| **[Separate Your Agents](docs/guides/separate-agents.md)** | Keep agents apart with a container or a second Linux account |
 | **[Provider Terms & Team Use](docs/reference/providers-terms.md)** | Own-account architecture, no credential pooling, and links to each provider's terms |
 | **[Security & Limitations](.github/SECURITY.md)** | Threat model, private security reporting, [known limitations](docs/reference/limitations.md), and [roadmap](docs/guides/ROADMAP.md) |
 | **[Contributing](.github/CONTRIBUTING.md)** | Development setup, test suites, adding an adapter, and [CHANGELOG.md](CHANGELOG.md) |
