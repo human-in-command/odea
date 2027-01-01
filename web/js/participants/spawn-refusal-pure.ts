@@ -24,6 +24,7 @@ export type RefusalData = {
 
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { formatDateTime } from '../core/formats-pure.ts';
+import { toolDisplayName } from '../core/tools.ts';
 
 export function formatSpawnRefusalHeadline(d: RefusalData) {
   const failed = d.state === 'failed';
@@ -42,13 +43,13 @@ export function formatSpawnRefusalHeadline(d: RefusalData) {
 
 function untestedText(facts: { tool?: string, tool_version?: string, machine?: string, tested_min?: string, tested_max?: string }) {
   return tp('ev.untested_major_version', {
-    tool: facts.tool || '', version: facts.tool_version || '', machine: facts.machine || '',
+    tool: toolDisplayName(facts.tool), version: facts.tool_version || '', machine: facts.machine || '',
     min: facts.tested_min || '', max: facts.tested_max || '',
   });
 }
 
 function exhaustedFailureText(d: RefusalData) {
-  const main = tp('ev.account_exhausted', { label: String(d.label || d.provider || '').trim(), outil: String(d.tool || '').trim() });
+  const main = tp('ev.account_exhausted', { label: String(d.label || d.provider || '').trim(), outil: toolDisplayName(d.tool) });
   const reset = d.resets_at ? new Date(d.resets_at) : null;
   if (reset && Number.isFinite(reset.getTime())) {
     return `${main} ${tp('ev.account_exhausted_reset', { reset: formatDateTime(reset, currentAppLanguage()) })}`;
