@@ -1206,6 +1206,10 @@ paths:
       responses:
         '200':
           description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AgreementsResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1233,10 +1237,14 @@ paths:
         content:
           application/json:
             schema:
-              type: object
+              $ref: '#/components/schemas/AnswerAgreementBody'
       responses:
         '200':
           description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3Agreement'
         4XX:
           description: Domain or validation refusal
           content:
@@ -26237,6 +26245,23 @@ components:
       required:
         - documents
       title: NameCrewDocumentsBody
+    AnswerAgreementBody:
+      properties:
+        answer:
+          type: string
+          enum:
+            - yes
+            - no
+          title: Answer
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+        - answer
+      title: AnswerAgreementBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -26633,6 +26658,84 @@ components:
             - 'null'
         tool_account_id:
           type: integer
+    Apiv3Agreement:
+      type: object
+      required:
+        - act
+        - approver
+        - created_at
+        - crew_id
+        - gesture
+        - id
+        - state
+        - structure_id
+        - why
+      properties:
+        act:
+          type: string
+        answer_reason:
+          type: string
+        approver:
+          type: string
+          enum:
+            - owner
+            - seat
+        approver_seat:
+          type: string
+        asked_by:
+          type: string
+        asker_reason:
+          type: string
+        asker_seat:
+          type: string
+        created_at:
+          type: string
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        gesture:
+          type: string
+          enum:
+            - close_thread
+            - enter_thread
+            - launch_session
+            - leave_thread
+            - open_thread
+            - rename_thread
+            - reopen_thread
+            - wake
+        id:
+          type: integer
+        made_thread_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - accepted
+            - made
+            - not_made
+            - pending
+            - refused
+        structure_id:
+          type: integer
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
+        why:
+          type: string
+    Apiv3AgreementsResponse:
+      type: object
+      required:
+        - agreements
+      properties:
+        agreements:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Agreement'
     Apiv3Announcement:
       type: object
       required:
@@ -33385,6 +33488,10 @@ components:
         - next_cursor
         - total
       properties:
+        agreements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3Agreement'
         has_more:
           type: boolean
         items:
@@ -36932,6 +37039,35 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3StructureAgreement:
+      type: object
+      required:
+        - accepted_as
+        - accepted_by
+        - asked_by
+        - crew_id
+        - structure_id
+        - version
+      properties:
+        accepted_as:
+          type: string
+          enum:
+            - owner
+            - seat
+        accepted_by:
+          type: string
+        accepted_seat:
+          type: string
+        asked_by:
+          type: string
+        asker_seat:
+          type: string
+        crew_id:
+          type: integer
+        structure_id:
+          type: integer
+        version:
+          type: integer
     Apiv3StructureOrigin:
       type: object
       required:
@@ -38300,6 +38436,10 @@ components:
             - done
             - stopped
             - withdrawn
+        structure_agreements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3StructureAgreement'
         structure_origin:
           $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
@@ -47906,6 +48046,10 @@ components:
             - open
         steps:
           $ref: '#/components/schemas/Apiv3ThreadSteps'
+        structure_agreements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3StructureAgreement'
         structure_origin:
           $ref: '#/components/schemas/Apiv3StructureOrigin'
         subject:
@@ -54496,6 +54640,7 @@ components:
       type: object
       required:
         - abandoned_handoffs
+        - agreements
         - badge
         - compactions
         - context_sessions
@@ -54526,6 +54671,12 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiForYouHandoffJSON'
+        agreements:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Agreement'
         badge:
           type: integer
         compactions:
