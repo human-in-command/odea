@@ -153,9 +153,9 @@ func (s *Service) applyRearmGateway(ctx context.Context, actor domain.Actor, thr
 		}
 		formattedCode = "agp-" + strings.ToLower(rawCode)
 	}
-	var gw domain.GatewayRecord
+	var rearmed domain.GatewayRecord
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		gw, err = s.rearmGatewayInTx(txCtx, actor, threadID, gwID, rearmGatewayParams{
+		rearmed, err = s.rearmGatewayInTx(txCtx, actor, threadID, gwID, rearmGatewayParams{
 			salt: salt, codeHash: shared.SHA256Hex(formattedCode), dur: gatewayDuration(durationHours), includeHistory: includeHistory,
 		})
 		return err
@@ -164,10 +164,10 @@ func (s *Service) applyRearmGateway(ctx context.Context, actor domain.Actor, thr
 		return CreateGatewayResult{}, err
 	}
 	s.pendingCodesMu.Lock()
-	s.pendingCodes[gw.ID] = formattedCode
+	s.pendingCodes[rearmed.ID] = formattedCode
 	s.pendingCodesMu.Unlock()
 	return CreateGatewayResult{
-		Gateway: gw,
+		Gateway: rearmed,
 		Code:    formattedCode,
 		Action:  "rearm",
 	}, nil
@@ -193,12 +193,12 @@ func (s *Service) rearmGatewayInTx(ctx context.Context, actor domain.Actor, thre
 		sinceMsgID = thread.LastMessageID
 	}
 	now := s.clock.Now().UTC()
-	gw, err := s.stores.GatewayManage.RearmGateway(ctx, threadID, gwID, params.salt, params.codeHash, now.Add(params.dur), params.includeHistory, sinceMsgID, actor.UserID)
+	rearmed, err := s.stores.GatewayManage.RearmGateway(ctx, threadID, gwID, params.salt, params.codeHash, now.Add(params.dur), params.includeHistory, sinceMsgID, actor.UserID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return domain.GatewayRecord{}, domain.NotFound(apiv3.CodeNotFound, "Gateway not found.", "Verify the gateway ID.")
 	}
 	if err != nil {
 		return domain.GatewayRecord{}, err
 	}
-	return gw, s.enterGuest(ctx, actor, threadID, gw.AgentID, now)
+	return rearmed, s.enterGuest(ctx, actor, threadID, rearmed.AgentID, now)
 }
