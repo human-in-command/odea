@@ -1,15 +1,16 @@
 package domain
 
 type AskedGesture struct {
-	Kind    StructureGestureKind
-	Thread  int64
-	By      RecordedActor
-	Person  int64
-	Targets []RecordedActor
-	Named   []RecordedActor
-	Seat    SeatKey
-	Run     AskedRun
-	Repeats int64
+	Kind     StructureGestureKind
+	Thread   int64
+	By       RecordedActor
+	Person   int64
+	Targets  []RecordedActor
+	Named    []RecordedActor
+	Seat     SeatKey
+	Template PlanThreadKey
+	Run      AskedRun
+	Repeats  int64
 }
 
 func AskGesture(kind StructureGestureKind, threadID int64, actor Actor) AskedGesture {

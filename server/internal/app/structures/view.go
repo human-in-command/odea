@@ -49,11 +49,11 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 		shown.Missing = domain.ValidateStructure(version.Snapshot().Structure)
 	}
 	if shown.Crews, shown.HiddenCrews, err = s.seenCrews(ctx, editor, structureID); err != nil {
-		return StructureView{}, err
+		return shown, err
 	}
 	documents, err := s.loadCrewDocuments(ctx, shown.Crews)
 	if err != nil {
-		return StructureView{}, err
+		return shown, err
 	}
 	documents = slices.AppendSeq(documents, maps.Values(version.Documents))
 	shown.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, editor.OwnerUserID, documents)

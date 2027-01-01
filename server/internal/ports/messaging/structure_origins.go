@@ -8,4 +8,6 @@ import (
 
 type StructureOriginRepository interface {
 	ListStructureOrigins(ctx context.Context, threadID, sessionID int64) ([]domain.StructureOriginReading, error)
+	GetThreadCrewAudience(ctx context.Context, threadID, sessionID int64) (*domain.CrewAudience, error)
+	GetThreadCrew(ctx context.Context, threadID int64) (*domain.ThreadCrew, error)
 }

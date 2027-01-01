@@ -21,7 +21,7 @@ func (r *CrewRepo) RecordCrewThread(ctx context.Context, origin domain.CrewThrea
 		nonEmptyStringPtr(string(origin.OpenedBy))); err != nil {
 		return fmt.Errorf("record the origin of thread %d: %w", origin.ThreadID, err)
 	}
-	return nil
+	return settleCrewWakes(ctx, QuerierFromContext(ctx, r.pool), r.crypto, `ct.thread_id = $1`, origin.ThreadID)
 }
 
 func (r *CrewRepo) FindCrewThread(ctx context.Context, threadID int64) (domain.CrewThreadOrigin, bool, error) {

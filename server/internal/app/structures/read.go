@@ -2,7 +2,6 @@ package structures
 
 import (
 	"context"
-	"slices"
 
 	"odea/server/internal/domain"
 )

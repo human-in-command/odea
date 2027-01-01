@@ -92,6 +92,7 @@ const DIRECT_EVENT_ICONS: Record<string, EventIconKind> = {
   request_withdrawn: 'question',
   answer_automatic: 'question',
   answer_corrected: 'question',
+  answer_missing: 'question',
   block_status: 'block_decision',
   block_remark: 'feedback',
   document_remark: 'feedback',

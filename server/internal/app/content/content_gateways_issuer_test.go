@@ -13,8 +13,16 @@ import (
 type gatewayIssuerStubRepo struct {
 	*gatewayRuntimeStubRepo
 	contentports.GatewayManageRepository
+	contentports.ThreadAgentRepository
 	activated     bool
 	rearmedIssuer int64
+	enteredThread int64
+	enteredAgent  int64
+}
+
+func (r *gatewayIssuerStubRepo) AddThreadParticipant(_ context.Context, threadID, agentID int64, _ *int64, _ string, _ time.Time) error {
+	r.enteredThread, r.enteredAgent = threadID, agentID
+	return nil
 }
 
 func (r *gatewayIssuerStubRepo) GetGatewayByCodeHash(context.Context, string) (domain.GatewayRecord, error) {
@@ -47,6 +55,7 @@ func newGatewayIssuerTestService() (*Service, *gatewayIssuerStubRepo) {
 	return NewService(gatewayRuntimeStubTx{}, Stores{
 		GatewayRuntime:  repo,
 		GatewayManage:   repo,
+		ThreadAgents:    repo,
 		Threads:         repo,
 		ThreadMessages:  repo,
 		GatewayMessages: repo,
@@ -114,5 +123,17 @@ func TestRearmGatewayRecordsItsOperator(t *testing.T) {
 	operator := domain.Actor{Kind: domain.ActorOperator, UserID: 8, UserLogin: "second"}
 	if _, err := svc.RearmGateway(context.Background(), operator, 10, 1, 24, nil); err != nil || repo.rearmedIssuer != 8 {
 		t.Fatalf("rearmed issuer = %d, err = %v, want 8", repo.rearmedIssuer, err)
+	}
+}
+
+func TestARearmedGuestIsAParticipantAgain(t *testing.T) {
+	t.Parallel()
+	svc, repo := newGatewayIssuerTestService()
+	operator := domain.Actor{Kind: domain.ActorOperator, UserID: 8, UserLogin: "second"}
+	if _, err := svc.RearmGateway(context.Background(), operator, 10, 1, 24, nil); err != nil {
+		t.Fatalf("rearm: %v", err)
+	}
+	if repo.enteredThread != 10 || repo.enteredAgent != 50 {
+		t.Fatalf("agent %d entered thread %d, want the guest 50 in thread 10", repo.enteredAgent, repo.enteredThread)
 	}
 }
