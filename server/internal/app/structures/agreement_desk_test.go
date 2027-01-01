@@ -290,6 +290,7 @@ func askTwoCrews(t *testing.T) (*AgreementDesk, *agreementStore, *gestureMaker) 
 	desk, store, maker := newDesk(t)
 	other := bySeat()
 	other.CrewID = 2
+	store.crews = append(store.crews, domain.CrewAtWork{Crew: domain.Crew{ID: 2, StructureID: 1}})
 	maker.next = func(kept domain.KeptGesture) error {
 		if slices.ContainsFunc(kept.Given, func(given domain.GivenAgreement) bool { return given.CrewID == other.CrewID }) {
 			return nil
