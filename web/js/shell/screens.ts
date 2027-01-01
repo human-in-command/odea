@@ -169,6 +169,7 @@ export const SCREEN_LOADERS: Record<string, (ctx: { full: boolean; opts?: ReadOp
   sessions: ({ full, opts }) => import('../sessions/sessions.ts').then((m) => m.loadSessions(full, opts)),
   consommation: ({ full, opts }) => import('../usage/usage.ts').then((m) => m.loadUsage(full, opts)),
   personnes: ({ opts }) => import('../people/people.ts').then((m) => m.loadPeople(opts)),
+  structures: () => import('../structures/structures.ts').then((m) => m.loadStructures()),
   account: ({ opts }) => import('../account/account.ts').then((m) => m.loadAccount(opts)),
 };
 

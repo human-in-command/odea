@@ -103,6 +103,7 @@
 <link rel="stylesheet" href="/static/css/session-actions.css">
 <link rel="stylesheet" href="/static/css/reactions.css">
 <link rel="stylesheet" href="/static/css/boot.css">
+<link rel="stylesheet" href="/static/css/structures.css">
 <!-- The theme (Halo dark or light), set before the first render: a classic, synchronous
      script, after the stylesheet (it reads its tokens for the theme-color meta); the CSP
      allows no inline. -->
@@ -193,6 +194,7 @@
       <button class="tab" type="button" data-view="documents">Documents</button>
       <button class="tab" type="button" data-view="reseau">Réseau</button>
       <button class="tab" type="button" data-view="personnes">Équipes</button>
+      <button class="tab" type="button" data-view="structures">Structures</button>
       <!-- Consumption: who burned what (js/usage/usage.ts). -->
       <button class="tab" type="button" data-view="consommation"><span class="long">Consommation</span><span class="short">Conso.</span></button>
       <!-- All sessions, to end them by hand. -->
@@ -215,6 +217,7 @@
       <button class="menu-item more-item" type="button" data-view="depots" role="menuitem">Projets<span class="badge" data-plus-ligne hidden></span></button>
       <button class="menu-item more-item" type="button" data-view="reseau" role="menuitem">Réseau<span class="badge" data-plus-ligne hidden></span></button>
       <button class="menu-item more-item" type="button" data-view="personnes" role="menuitem">Équipes<span class="badge" data-plus-ligne hidden></span></button>
+      <button class="menu-item more-item" type="button" data-view="structures" role="menuitem">Structures<span class="badge" data-plus-ligne hidden></span></button>
       <button class="menu-item more-item" type="button" data-view="consommation" role="menuitem">Consommation<span class="badge" data-plus-ligne hidden></span></button>
       <button class="menu-item more-item" type="button" data-view="abonnements" role="menuitem">Abonnements<span class="badge" data-plus-ligne hidden></span></button>
       <button class="menu-item more-item" type="button" data-view="postes" role="menuitem">Machines<span class="badge" data-plus-ligne hidden></span></button>
@@ -367,6 +370,8 @@
          640 px, with Conso on screen). On desktop they stay in the header. -->
     <div class="forfaits-conso" id="forfaits-conso" aria-label="Forfaits" hidden></div>
     <!-- "Consumption" (a separate menu entry): rendered by js/usage/usage.ts. -->
+    <section class="view" id="view-structures" aria-label="Structures"></section>
+
     <section class="view" id="view-consommation" aria-label="Consommation"></section>
 
     <!-- "Sessions": rendered by js/sessions/sessions.js. -->
