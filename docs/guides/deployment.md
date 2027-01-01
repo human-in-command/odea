@@ -38,6 +38,19 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 
 Two scripts in `deploy/` back up and restore an installation made with `docker-compose.yml`. Run them from your checkout, in a shell with Bash (Linux, macOS or WSL).
 
+### Without a clone
+
+If you installed Odea from `docker-compose.yml` alone, as in the [README](../../README.md#quickstart), get the two scripts once. Run this in the folder that holds `docker-compose.yml`:
+
+```bash
+mkdir -p deploy
+curl -fsSL https://raw.githubusercontent.com/human-in-command/odea/main/deploy/backup.sh -o deploy/backup.sh
+curl -fsSL https://raw.githubusercontent.com/human-in-command/odea/main/deploy/restore.sh -o deploy/restore.sh
+chmod +x deploy/backup.sh deploy/restore.sh
+```
+
+The commands below then work from that folder as they are. Keep the scripts in `deploy/`: they look for `docker-compose.yml` in the folder above them.
+
 ### Back up
 
 ```bash
@@ -61,6 +74,13 @@ This works on the same machine or on another one with the same processor archite
    ```bash
    git clone https://github.com/human-in-command/odea.git
    cd odea
+   ```
+
+   Without Git, create the folder, download `docker-compose.yml`, then [get the scripts](#without-a-clone):
+
+   ```bash
+   mkdir -p odea && cd odea
+   curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
    ```
 
 2. Copy the archive and its `.sha256` file to this machine, then name the archive:
@@ -216,7 +236,7 @@ The [backup and restore](#backup-and-restore) scripts run their one-off containe
 
 ## Settings to check
 
-- `ODEA_TIMEZONE` is the IANA name of your time zone, such as `America/Montreal` (default `UTC`). The server reads wake-up times and weekdays, and writes local times, in that zone. Every server of a cluster must share it. An unknown name stops the startup.
+- `ODEA_TIMEZONE` is the IANA name of your time zone, such as `America/Montreal` (default `UTC`). The server reads wake-up times and weekdays, and writes local times, in that zone. Every server of a cluster must share it. An unknown name stops the startup. Write it in `.env`, next to `docker-compose.yml`, then run `docker compose up -d`.
 - `ODEA_UPDATE_CHECK` (default `false`) tells the administration screen when a newer version exists. When on, the server sends GitHub one ordinary web request a day for the latest stable release, carrying nothing about the instance, and nothing installs by itself. Every server of a cluster must share it; the cluster asks once.
 - `ODEA_GOAL_REVIEW_REFUSE_AT` is the number of ignored stale goal reminders after which the messages and requests of the thread's pilot are refused until the goal is changed or confirmed (default `10`, `0` turns the refusal off).
 - Every setting is an `ODEA_*` environment variable. The reference list is the settings table of the [server reference](../reference/server.md).
@@ -257,6 +277,15 @@ When a name appears twice in `.env`, its last line wins. `1.2.0` stays on that e
 
    ```bash
    git pull &&
+   printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0\n' >> .env &&
+   docker compose pull &&
+   docker compose up -d
+   ```
+
+   Without a clone, download the Compose file of that version instead of `git pull`. This replaces `docker-compose.yml`: your own changes belong in `.env` or `docker-compose.override.yml`.
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/v1.2.0/docker-compose.yml &&
    printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0\n' >> .env &&
    docker compose pull &&
    docker compose up -d
