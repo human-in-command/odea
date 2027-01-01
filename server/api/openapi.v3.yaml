@@ -46663,6 +46663,16 @@ components:
             $ref: '#/components/schemas/DomainCrewHeldSeats'
         id:
           type: integer
+        mode_after:
+          type: string
+          enum:
+            - block
+            - observe
+        mode_before:
+          type: string
+          enum:
+            - block
+            - observe
         open_threads:
           type:
             - array
@@ -51113,6 +51123,7 @@ components:
       required:
         - crews
         - documents
+        - followed_version
         - id
         - state
         - structure
@@ -51130,10 +51141,14 @@ components:
             - 'null'
           additionalProperties:
             $ref: '#/components/schemas/StructureDocumentJSON'
+        followed_version:
+          type: integer
         id:
           type: integer
         missing:
           $ref: '#/components/schemas/StructuresStructureMissingJSON'
+        request:
+          $ref: '#/components/schemas/StructuresStructureChangeJSON'
         state:
           type: string
           enum:

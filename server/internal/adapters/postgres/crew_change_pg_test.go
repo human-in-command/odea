@@ -18,7 +18,7 @@ func (bench *structureBench) service() *structuresapp.Service {
 		Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Changes: bench.crews, Callers: bench.crews,
 		Owners: bench.sessionRepo(), Threads: bench.crews, ThreadEntries: bench.crews, CrewDocuments: bench.crews,
 		Agreements: bench.crews, Relays: bench.crews,
-	}, ports.RealClock{})
+	}, nil, ports.RealClock{})
 }
 
 func (bench *structureBench) hold(crew int64, seat domain.SeatKey, session int64) int64 {

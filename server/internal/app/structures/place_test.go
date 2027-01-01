@@ -107,3 +107,17 @@ func TestTheCrewOfAnotherAccountIsNotFound(t *testing.T) {
 		t.Errorf("err = %v, places = %+v", err, store.places)
 	}
 }
+
+func TestTheScreensAreToldWhenASessionIsPlaced(t *testing.T) {
+	service, store := installedCrew(t)
+	store.signals = nil
+	if _, err := service.Place(context.Background(), alice, 1, "gone", 51); err == nil || len(store.signals) != 0 {
+		t.Errorf("refused: %v, signals %v", err, store.signals)
+	}
+	if _, err := service.Place(context.Background(), alice, 1, "desk", 51); err != nil {
+		t.Fatalf("place: %v", err)
+	}
+	if !slices.Equal(store.signals, []string{"user_1 structures.changed"}) {
+		t.Errorf("signals = %v", store.signals)
+	}
+}

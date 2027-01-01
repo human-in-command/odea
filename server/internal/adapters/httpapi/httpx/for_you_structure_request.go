@@ -20,6 +20,8 @@ type ForYouStructureRequestJSON struct {
 	Comparison     StructureComparisonJSON   `json:"comparison"`
 	SessionsBefore domain.PlanCount          `json:"sessions_before"`
 	SessionsAfter  domain.PlanCount          `json:"sessions_after"`
+	ModeBefore     domain.CrewMode           `json:"mode_before,omitempty"`
+	ModeAfter      domain.CrewMode           `json:"mode_after,omitempty"`
 	Crews          []StructureCrewJSON       `json:"crews"`
 	HeldSeats      []domain.CrewHeldSeats    `json:"held_seats"`
 	OpenThreads    []StructureOpenThreadJSON `json:"open_threads"`
