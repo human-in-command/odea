@@ -15,6 +15,13 @@ type StructureView struct {
 	Missing        *domain.Refusal
 	Crews          []domain.CrewAtWork
 	HiddenCrews    int
+	Request        *domain.StructureChangeRecord
+}
+
+func (s *Service) viewAfter(ctx context.Context, editor domain.StructureEditor, structureID int64, number int, request *domain.StructureChangeRecord) (StructureView, error) {
+	shown, err := s.view(ctx, editor, structureID, number)
+	shown.Request = request
+	return shown, err
 }
 
 func (s *Service) view(ctx context.Context, editor domain.StructureEditor, structureID int64, number int) (StructureView, error) {
