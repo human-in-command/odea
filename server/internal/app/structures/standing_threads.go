@@ -66,7 +66,7 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 		if err := s.threads.PinThreadDocuments(ctx, threadID, version.PinsOf(thread, chosen), now); err != nil {
 			return err
 		}
-		if err := s.settleStandingThreadWakeups(ctx, crew.ID, version, threadID, thread, now); err != nil {
+		if err := s.settleStandingThreadWakeups(ctx, crew.ID, former, version, threadID, thread, now); err != nil {
 			return err
 		}
 	}
@@ -96,17 +96,17 @@ func (s *Service) updateKeptThread(ctx context.Context, ownerUserID int64, crew 
 	return s.enterSeats(ctx, threadID, entrants.Seats, seated, now)
 }
 
-func (s *Service) settleStandingThreadWakeups(ctx context.Context, crewID int64, version domain.StructureVersion,
+func (s *Service) settleStandingThreadWakeups(ctx context.Context, crewID int64, former domain.StructurePlan, version domain.StructureVersion,
 	threadID int64, thread domain.PlanThread, now time.Time,
 ) error {
 	if s.planWakeups == nil || threadID <= 0 {
 		return nil
 	}
-	existing, err := s.planWakeups.ListActivePlanWakeups(ctx, threadID)
+	existing, err := s.planWakeups.ListPlanWakeups(ctx, threadID)
 	if err != nil {
 		return err
 	}
-	change := domain.SettlePlanWakeups(crewID, threadID, existing, thread.Wakeups, now, s.location)
+	change := domain.SettlePlanWakeups(crewID, threadID, existing, former.ThreadWakeups(thread.Key), thread.Wakeups, now, s.location)
 	if err := s.planWakeups.StopPlanWakeups(ctx, change.StopIDs, "plan_changed", now); err != nil {
 		return err
 	}

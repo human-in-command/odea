@@ -49,6 +49,10 @@ func (plan StructurePlan) ThreadsPresentToSeat(seat SeatKey) []PlanThreadKey {
 	return keys
 }
 
+func (plan StructurePlan) ThreadWakeups(key PlanThreadKey) []PlanWakeup {
+	return findPlanThread(plan.Threads, key).Wakeups
+}
+
 func (plan StructurePlan) ThreadsOfOwner() []PlanThreadKey {
 	var keys []PlanThreadKey
 	for _, thread := range plan.Threads {

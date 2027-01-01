@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -79,5 +80,52 @@ func TestACrewNamesAnotherDocument(t *testing.T) {
 	wantRefusal(t, "a key that the plan does not have", err, apiv3.CodeInvalidField)
 	if _, err := service.NameDocuments(ctx, alice, 1, nil); err != nil || store.opened[0].pins[0].DocumentID != 7 || store.records[0].LastVersion != 1 {
 		t.Errorf("back to the default document = %+v, %v", store.opened[0].pins, err)
+	}
+}
+
+func TestWithdrawnPlanWakeupStaysWithdrawnUntilVersionChangesIt(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	store.titles[8] = "Other rules"
+	draft := supportDraft()
+	draft.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
+		{Every: domain.PlanDuration(2 * time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Check queue"},
+	}
+	structure := created(t, service, alice, draft)
+	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	if len(store.wakeups) != 1 || store.wakeups[0].State != string(domain.WakeupStateActive) {
+		t.Fatalf("initial wakeups = %+v", store.wakeups)
+	}
+	store.wakeups[0].State = string(domain.WakeupStateWithdrawn)
+
+	if _, err := service.NameDocuments(ctx, alice, 1, map[domain.PlanDocumentKey]int64{"rules": 8}); err != nil {
+		t.Fatalf("NameDocuments: %v", err)
+	}
+	if len(store.wakeups) != 1 {
+		t.Fatalf("NameDocuments recreated withdrawn wakeup: %+v", store.wakeups)
+	}
+
+	v2 := draft
+	v2.Plan.Seats = slices.Clone(draft.Plan.Seats)
+	v2.Plan.Seats[0].Brief = "Greet nicely."
+	if _, err := service.Save(ctx, alice, structure, 1, v2, false); err != nil {
+		t.Fatalf("Save v2: %v", err)
+	}
+	if len(store.wakeups) != 1 {
+		t.Fatalf("unchanged wakeup recreated in v2: %+v", store.wakeups)
+	}
+
+	v3 := v2
+	v3.Plan.Threads = slices.Clone(v2.Plan.Threads)
+	v3.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
+		{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Check queue"},
+	}
+	if _, err := service.Save(ctx, alice, structure, 2, v3, false); err != nil {
+		t.Fatalf("Save v3: %v", err)
+	}
+	if len(store.wakeups) != 2 || store.wakeups[1].State != string(domain.WakeupStateActive) {
+		t.Fatalf("changed wakeup not created in v3: %+v", store.wakeups)
 	}
 }

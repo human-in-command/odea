@@ -25,6 +25,7 @@ type threadStore struct {
 	opened  []*openedThread
 	settled []int64
 	named   map[int64]map[domain.PlanDocumentKey]int64
+	wakeups []domain.Wakeup
 }
 
 func (store *threadStore) ListStandingThreads(_ context.Context, crewID int64) ([]domain.CrewThreadOrigin, error) {
@@ -85,5 +86,47 @@ func (store *threadStore) ListCrewDocuments(_ context.Context, crewID int64) (ma
 
 func (store *threadStore) SaveCrewDocuments(_ context.Context, crewID int64, documents map[domain.PlanDocumentKey]int64) error {
 	store.named[crewID] = maps.Clone(documents)
+	return nil
+}
+
+func (store *threadStore) ListPlanWakeups(_ context.Context, threadID int64) ([]domain.PlanWakeupRecord, error) {
+	var out []domain.PlanWakeupRecord
+	for i := len(store.wakeups) - 1; i >= 0; i-- {
+		w := store.wakeups[i]
+		if w.ThreadID != threadID || (w.State != string(domain.WakeupStateActive) && w.State != string(domain.WakeupStateWithdrawn) && w.State != string(domain.WakeupStateStopped)) {
+			continue
+		}
+		out = append(out, domain.PlanWakeupRecord{
+			ID: w.ID, Body: w.Body, FirstFireAt: w.FirstFireAt, IntervalSeconds: w.IntervalSeconds,
+			Days: w.Days, Seats: w.TargetSeats, State: domain.WakeupState(w.State),
+		})
+	}
+	return out, nil
+}
+
+func (store *threadStore) CreatePlanWakeups(_ context.Context, _ domain.CrewThreadOrigin, wakeups []domain.Wakeup) error {
+	for _, w := range wakeups {
+		w.ID = int64(len(store.wakeups) + 1)
+		w.State = string(domain.WakeupStateActive)
+		store.wakeups = append(store.wakeups, w)
+	}
+	return nil
+}
+
+func (store *threadStore) StopPlanWakeups(_ context.Context, wakeupIDs []int64, _ string, _ time.Time) error {
+	for i := range store.wakeups {
+		if slices.Contains(wakeupIDs, store.wakeups[i].ID) && store.wakeups[i].State == string(domain.WakeupStateActive) {
+			store.wakeups[i].State = string(domain.WakeupStateStopped)
+		}
+	}
+	return nil
+}
+
+func (store *threadStore) StopCrewThreadWakeups(_ context.Context, threadIDs []int64, _ string, _ time.Time) error {
+	for i := range store.wakeups {
+		if slices.Contains(threadIDs, store.wakeups[i].ThreadID) && store.wakeups[i].State == string(domain.WakeupStateActive) {
+			store.wakeups[i].State = string(domain.WakeupStateStopped)
+		}
+	}
 	return nil
 }

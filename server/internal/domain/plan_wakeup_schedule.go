@@ -9,13 +9,14 @@ import (
 	"time"
 )
 
-type ActivePlanWakeup struct {
+type PlanWakeupRecord struct {
 	ID              int64
 	Body            string
 	FirstFireAt     time.Time
 	IntervalSeconds *int
 	Days            string
 	Seats           []SeatKey
+	State           WakeupState
 }
 
 type PlanWakeupsChange struct {
@@ -91,7 +92,7 @@ func ScheduleStandingPlanWakeup(crewID, threadID int64, pw PlanWakeup, now time.
 	}
 }
 
-func isSameActivePlanWakeup(existing ActivePlanWakeup, desired PlanWakeup, loc *time.Location) bool {
+func isSamePlanWakeup(existing PlanWakeupRecord, desired PlanWakeup, loc *time.Location) bool {
 	if existing.Body != desired.Text || !isSameSet(existing.Seats, desired.Seats) {
 		return false
 	}
@@ -113,28 +114,76 @@ func isSameActivePlanWakeup(existing ActivePlanWakeup, desired PlanWakeup, loc *
 	return false
 }
 
-func SettlePlanWakeups(crewID, threadID int64, existing []ActivePlanWakeup, desired []PlanWakeup, now time.Time, loc *time.Location) PlanWakeupsChange {
+func isSamePlanWakeupSpec(a, b PlanWakeup) bool {
+	if a.Text != b.Text || !isSameSet(a.Seats, b.Seats) {
+		return false
+	}
+	if a.Every != 0 || b.Every != 0 {
+		return a.Every != 0 && b.Every != 0 &&
+			int(time.Duration(a.Every).Seconds()) == int(time.Duration(b.Every).Seconds()) &&
+			len(a.Days) == 0 && len(b.Days) == 0
+	}
+	if len(a.Days) > 0 && len(b.Days) > 0 {
+		if PlanWeekdayCSV(a.Days) != PlanWeekdayCSV(b.Days) {
+			return false
+		}
+		ha, ma, oka := parseClockHHMM(a.At)
+		hb, mb, okb := parseClockHHMM(b.At)
+		return oka && okb && ha == hb && ma == mb
+	}
+	return false
+}
+
+func SettlePlanWakeups(crewID, threadID int64, existing []PlanWakeupRecord, former, desired []PlanWakeup, now time.Time, loc *time.Location) PlanWakeupsChange {
 	var change PlanWakeupsChange
 	matchedDesired := make([]bool, len(desired))
-	for _, cur := range existing {
+	usedExisting := make([]bool, len(existing))
+	for j, cur := range existing {
+		if cur.State != WakeupStateActive {
+			continue
+		}
 		found := -1
 		for i, want := range desired {
-			if !matchedDesired[i] && isSameActivePlanWakeup(cur, want, loc) {
+			if !matchedDesired[i] && isSamePlanWakeup(cur, want, loc) {
 				found = i
 				break
 			}
 		}
 		if found >= 0 {
 			matchedDesired[found] = true
+			usedExisting[j] = true
 			change.KeepIDs = append(change.KeepIDs, cur.ID)
 		} else {
 			change.StopIDs = append(change.StopIDs, cur.ID)
 		}
 	}
+	matchedFormer := make([]bool, len(former))
 	for i, want := range desired {
-		if !matchedDesired[i] {
-			change.Create = append(change.Create, ScheduleStandingPlanWakeup(crewID, threadID, want, now, loc))
+		if matchedDesired[i] {
+			continue
 		}
+		wasInFormer := false
+		for f, prev := range former {
+			if !matchedFormer[f] && isSamePlanWakeupSpec(prev, want) {
+				matchedFormer[f] = true
+				wasInFormer = true
+				break
+			}
+		}
+		if wasInFormer {
+			withdrawn := false
+			for j, cur := range existing {
+				if !usedExisting[j] && isSamePlanWakeup(cur, want, loc) {
+					usedExisting[j] = true
+					withdrawn = cur.State == WakeupStateWithdrawn
+					break
+				}
+			}
+			if withdrawn {
+				continue
+			}
+		}
+		change.Create = append(change.Create, ScheduleStandingPlanWakeup(crewID, threadID, want, now, loc))
 	}
 	return change
 }

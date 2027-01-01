@@ -66,34 +66,36 @@ func (r *CrewRepo) FindCrewWakeupAccess(ctx context.Context, threadID int64, num
 	return access, true, nil
 }
 
-func (r *CrewRepo) ListActivePlanWakeups(ctx context.Context, threadID int64) ([]domain.ActivePlanWakeup, error) {
+func (r *CrewRepo) ListPlanWakeups(ctx context.Context, threadID int64) ([]domain.PlanWakeupRecord, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	rows, err := querier.Query(ctx, `
-		SELECT w.id, w.body, w.content_key_id, w.first_fire_at, w.interval_seconds, COALESCE(w.days, ''), w.target_seats
+		SELECT w.id, w.body, w.content_key_id, w.first_fire_at, w.interval_seconds, COALESCE(w.days, ''), w.target_seats, w.state
 		FROM wakeups w
 		JOIN crew_wakeups cw ON cw.wakeup_id = w.id
-		WHERE w.thread_id = $1 AND w.state = 'active'
-		ORDER BY w.number ASC
+		WHERE w.thread_id = $1 AND w.state IN ('active', 'withdrawn', 'stopped')
+		ORDER BY w.number DESC
 	`, threadID)
 	if err != nil {
-		return nil, fmt.Errorf("list active plan wakeups in thread %d: %w", threadID, err)
+		return nil, fmt.Errorf("list plan wakeups in thread %d: %w", threadID, err)
 	}
 	defer rows.Close()
 
-	var out []domain.ActivePlanWakeup
+	var out []domain.PlanWakeupRecord
 	for rows.Next() {
 		var (
-			item  domain.ActivePlanWakeup
+			item  domain.PlanWakeupRecord
 			keyID *string
 			seats []string
+			state string
 		)
-		if err := rows.Scan(&item.ID, &item.Body, &keyID, &item.FirstFireAt, &item.IntervalSeconds, &item.Days, &seats); err != nil {
-			return nil, fmt.Errorf("scan active plan wakeup: %w", err)
+		if err := rows.Scan(&item.ID, &item.Body, &keyID, &item.FirstFireAt, &item.IntervalSeconds, &item.Days, &seats, &state); err != nil {
+			return nil, fmt.Errorf("scan plan wakeup: %w", err)
 		}
 		if item.Body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", threadID), keyID, item.Body); err != nil {
 			return nil, fmt.Errorf("open plan wakeup %d body: %w", item.ID, err)
 		}
 		item.Seats = seatKeysFromText(seats)
+		item.State = domain.WakeupState(state)
 		out = append(out, item)
 	}
 	return out, rows.Err()

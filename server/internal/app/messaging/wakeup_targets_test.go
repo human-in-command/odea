@@ -25,6 +25,8 @@ type stubTargetedWakeupRepo struct {
 	planReadCount int
 	planWakeup    domain.CrewWakeupAccess
 	isPlanWakeup  bool
+	planRecords   []domain.PlanWakeupRecord
+	createdPlan   []domain.Wakeup
 }
 
 func (r *stubTargetedWakeupRepo) FindThreadCrewAudience(context.Context, int64, int64) (domain.CrewAudience, bool, error) {
@@ -35,11 +37,12 @@ func (r *stubTargetedWakeupRepo) FindCrewWakeupAccess(context.Context, int64, in
 	return r.planWakeup, r.isPlanWakeup, nil
 }
 
-func (r *stubTargetedWakeupRepo) ListActivePlanWakeups(context.Context, int64) ([]domain.ActivePlanWakeup, error) {
-	return nil, nil
+func (r *stubTargetedWakeupRepo) ListPlanWakeups(context.Context, int64) ([]domain.PlanWakeupRecord, error) {
+	return r.planRecords, nil
 }
 
-func (r *stubTargetedWakeupRepo) CreatePlanWakeups(context.Context, domain.CrewThreadOrigin, []domain.Wakeup) error {
+func (r *stubTargetedWakeupRepo) CreatePlanWakeups(_ context.Context, _ domain.CrewThreadOrigin, wakeups []domain.Wakeup) error {
+	r.createdPlan = append(r.createdPlan, wakeups...)
 	return nil
 }
 
@@ -303,5 +306,41 @@ func TestDeletePlanWakeupAccessAndModeRules(t *testing.T) {
 		if tc.wantHint != "" && !strings.Contains(ref.WhatToDo, tc.wantHint) {
 			t.Fatalf("%s: whatToDo=%q, want substring %q", tc.name, ref.WhatToDo, tc.wantHint)
 		}
+	}
+}
+
+func TestRestoreStandingThreadWakeupsOnReopenKeepsWithdrawn(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	everySec := 3600
+	plan := domain.StructurePlan{
+		Seats: []domain.Seat{{Key: "desk"}},
+		Threads: []domain.PlanThread{{
+			Key: "daily",
+			Wakeups: []domain.PlanWakeup{
+				{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Withdrawn wake"},
+				{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Stopped wake"},
+			},
+		}},
+	}
+	base := &stubLifecycleLeaveRepo{}
+	repo := &stubTargetedWakeupRepo{
+		stubLifecycleLeaveRepo: base,
+		origin:                 domain.CrewThreadOrigin{ThreadID: 100, CrewID: 3, Kind: domain.StructureObjectThread, Key: "daily", IsKept: true},
+		plan:                   plan,
+		planFound:              true,
+		planRecords: []domain.PlanWakeupRecord{
+			{ID: 1, Body: "Withdrawn wake", IntervalSeconds: &everySec, Seats: []domain.SeatKey{"desk"}, State: domain.WakeupStateWithdrawn},
+			{ID: 2, Body: "Stopped wake", IntervalSeconds: &everySec, Seats: []domain.SeatKey{"desk"}, State: domain.WakeupStateStopped},
+		},
+	}
+	svc := newLifecycleLeaveTestService(base, now)
+	svc.stores.Wakeups = repo
+	svc.stores.PlanWakeups = repo
+	if err := svc.restoreStandingThreadWakeupsOnReopen(context.Background(), 100, now); err != nil {
+		t.Fatalf("restoreStandingThreadWakeupsOnReopen: %v", err)
+	}
+	if len(repo.createdPlan) != 1 || repo.createdPlan[0].Body != "Stopped wake" {
+		t.Fatalf("createdPlan = %+v, want only Stopped wake", repo.createdPlan)
 	}
 }

@@ -195,7 +195,7 @@ func newBench() (*Service, *memoryStore) {
 	store.caller.Sessions = []int64{helper.SessionID}
 	return NewService(memoryTx{store: store}, Stores{
 		Structures: store, Versions: store, Documents: store, ThreadAccess: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
-		Waiting: store, Places: store, Work: store, ThreadChanges: store,
+		PlanWakeups: store, Waiting: store, Places: store, Work: store, ThreadChanges: store,
 	}, store, fixedClock{}), store
 }
 
