@@ -113,14 +113,13 @@ func TestCreditDoesNotRelaunchUntargetedSessionForWakePG(t *testing.T) {
 	}
 
 	worker := postgres.NewWorkerRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
-	wakeEvent, evBytes, err := domain.EncodeEventFields(domain.WakeEvent{
-		HasNumber:      true,
-		Number:         1,
-		Seats:          []domain.SeatKey{"desk"},
-		TargetLineages: []int64{targetedLineage},
-		Text:           "Wake desk only",
-		What:           domain.WakeWhatOccurrence,
-	})
+	wakeEvent, evBytes, err := domain.EncodeStoredWake(domain.WakeEvent{
+		HasNumber: true,
+		Number:    1,
+		Seats:     []domain.SeatKey{"desk"},
+		Text:      "Wake desk only",
+		What:      domain.WakeWhatOccurrence,
+	}, []int64{targetedLineage})
 	if err != nil {
 		t.Fatalf("encode targeted wake: %v", err)
 	}

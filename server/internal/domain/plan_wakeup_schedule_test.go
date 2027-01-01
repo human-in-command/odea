@@ -61,7 +61,7 @@ func TestWakeEventReachesLineage(t *testing.T) {
 		t.Fatal("untargeted wakeup must reach any lineage")
 	}
 
-	targeted, err := json.Marshal(WakeEvent{What: WakeWhatOccurrence, Seats: []SeatKey{"desk"}, TargetLineages: []int64{10, 20}, Text: "ping"})
+	_, targeted, err := EncodeStoredWake(WakeEvent{HasNumber: true, Number: 1, Seats: []SeatKey{"desk"}, Text: "ping", What: WakeWhatOccurrence}, []int64{10, 20})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -220,13 +220,14 @@ func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, 
 		Text:        w.Body,
 		What:        domain.WakeWhatOccurrence,
 	}
-	if rec.Targeted {
-		occurrence.TargetLineages = lineageIDs
-	}
 	if nextFire != nil {
 		occurrence.NextFireAt = nextFire.UTC().Format(time.RFC3339)
 	}
-	wakeEvent, evBytes, err := domain.EncodeEventFields(occurrence)
+	var targetLineages []int64
+	if rec.Targeted {
+		targetLineages = lineageIDs
+	}
+	wakeEvent, evBytes, err := domain.EncodeStoredWake(occurrence, targetLineages)
 	if err != nil {
 		return dueWakeupOutcome{}, err
 	}

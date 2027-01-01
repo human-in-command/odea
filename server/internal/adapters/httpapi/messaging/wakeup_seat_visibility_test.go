@@ -211,14 +211,14 @@ func TestListWakeupsRouteFiltersSeatsByCrewAudience(t *testing.T) {
 func TestMessagesPageFiltersWakeEventSeatsByCrewAudience(t *testing.T) {
 	t.Parallel()
 	h := newSeatVisibilityHandler()
-	_, raw, err := domain.EncodeEventFields(domain.WakeEvent{
+	_, raw, err := domain.EncodeStoredWake(domain.WakeEvent{
 		Actor:     domain.SystemEventActor(),
 		HasNumber: true,
 		Number:    1,
 		Seats:     []domain.SeatKey{"desk", "billing"},
 		Text:      "check",
 		What:      domain.WakeWhatOccurrence,
-	})
+	}, []int64{77, 88})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,6 +242,9 @@ func TestMessagesPageFiltersWakeEventSeatsByCrewAudience(t *testing.T) {
 		var got map[string]any
 		if err := json.Unmarshal(resp.Items[0].EventData, &got); err != nil {
 			t.Fatalf("%s: unmarshal event_data: %v", tc.name, err)
+		}
+		if _, hasTL := got["target_lineages"]; hasTL {
+			t.Errorf("%s: target_lineages must never be served: %v", tc.name, got)
 		}
 		seatsRaw, hasSeats := got["seats"]
 		if tc.want {

@@ -46746,10 +46746,6 @@ components:
             type: string
         self:
           type: boolean
-        target_lineages:
-          type: array
-          items:
-            type: integer
         text:
           type: string
         what:

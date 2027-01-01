@@ -8227,7 +8227,6 @@ export interface DomainWakeEvent {
   reason?: string;
   seats?: string[];
   self?: boolean;
-  target_lineages?: number[];
   text?: string;
   what?: DomainWakeWhat;
 }

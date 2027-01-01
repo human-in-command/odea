@@ -25,6 +25,6 @@ func isWakeUpRinging(event string, eventData []byte, lineageID int64) bool {
 	if event != string(EventKindWake) || len(eventData) == 0 {
 		return false
 	}
-	var ring WakeEvent
-	return json.Unmarshal(eventData, &ring) == nil && ring.What == WakeWhatOccurrence && ring.ReachesLineage(lineageID)
+	var ring storedWakeTargets
+	return json.Unmarshal(eventData, &ring) == nil && ring.What == WakeWhatOccurrence && ring.reachesLineage(lineageID)
 }
