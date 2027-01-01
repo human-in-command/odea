@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 
@@ -48,7 +47,6 @@ after(() => {
 const { createToolCells, createRightCells } = await import(STATIC + 'js/machines/machines-cells-switches.ts');
 const { setDefaultReload } = await import(STATIC + 'js/machines/machines-inventory.ts');
 setDefaultReload(async () => {});
-setAppLanguage('en');
 
 const ctx = { getAsking: () => null, setAsking: () => {}, redraw: () => {}, focusOn: () => {}, setFocusTarget: () => {} };
 const column = { id: 1, name: 'alpha', mine: true, host: { connector: {}, sessions: [], inventory: { roots: [] } } };
