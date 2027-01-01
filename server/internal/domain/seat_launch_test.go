@@ -52,7 +52,7 @@ func TestSeatLaunchRefusalSaysWhatToDo(t *testing.T) {
 	if err := domain.SeatLaunchRefusal("desk", nil); err != nil {
 		t.Errorf("no error became %v", err)
 	}
-	if err := domain.SeatLaunchRefusal("desk", domain.ErrConflict); err != domain.ErrConflict {
+	if err := domain.SeatLaunchRefusal("desk", domain.ErrConflict); !errors.Is(err, domain.ErrConflict) {
 		t.Errorf("another error became %v", err)
 	}
 }

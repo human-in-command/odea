@@ -46,12 +46,7 @@ func (r *OrchestrationRepo) SeatLaunchedSession(ctx context.Context, actionID, s
 	var arrival domain.SeatArrival
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
-		reserved, found, err := lastSeatHold(txCtx, querier, "h.action_id", actionID)
-		if err == nil && !found {
-			if err = reserveForLateRelief(txCtx, querier, actionID, now); err == nil {
-				reserved, found, err = lastSeatHold(txCtx, querier, "h.action_id", actionID)
-			}
-		}
+		reserved, found, err := reservationOfLaunch(txCtx, querier, actionID, now)
 		if err != nil || !found || reserved.hold.LineageID != nil {
 			return err
 		}
@@ -84,6 +79,17 @@ func (r *OrchestrationRepo) SeatLaunchedSession(ctx context.Context, actionID, s
 		return nil
 	})
 	return arrival, err
+}
+
+func reservationOfLaunch(ctx context.Context, querier Querier, actionID int64, now time.Time) (formerSeatHold, bool, error) {
+	reserved, found, err := lastSeatHold(ctx, querier, "h.action_id", actionID)
+	if err != nil || found {
+		return reserved, found, err
+	}
+	if err := reserveForLateRelief(ctx, querier, actionID, now); err != nil {
+		return formerSeatHold{}, false, err
+	}
+	return lastSeatHold(ctx, querier, "h.action_id", actionID)
 }
 
 func fillSeatReservation(ctx context.Context, querier Querier, holdID, lineageID int64, now time.Time) (bool, error) {
