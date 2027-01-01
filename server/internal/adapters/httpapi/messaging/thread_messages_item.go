@@ -206,6 +206,9 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 	}
 	item.Event = domain.MessageEvent(normEvent)
 	if normData != nil {
+		if normEvent == string(domain.EventKindWake) && !d.showWakeSeats {
+			delete(normData, "seats")
+		}
 		data := sanitizeSystemEventDataWithMasks(normData, masks)
 		item.EventData = httpx.ServedEventData(httpx.RawJSONOrNull(data))
 		domain.AddSessionRefs(sessionRefs, data)

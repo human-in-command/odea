@@ -169,6 +169,8 @@ func decodeWakeEvent(raw json.RawMessage, content, causedBy string) (WakeEvent, 
 		NextFireAt     string    `json:"next_fire_at"`
 		Number         *int      `json:"number"`
 		Reason         string    `json:"reason"`
+		Seats          []SeatKey `json:"seats"`
+		Self           bool      `json:"self"`
 		Text           string    `json:"text"`
 		What           string    `json:"what"`
 		Who            string    `json:"who"`
@@ -194,6 +196,8 @@ func decodeWakeEvent(raw json.RawMessage, content, causedBy string) (WakeEvent, 
 		DeliveredTo: deliv,
 		NextFireAt:  firstNonEmpty(r.NextFireAt, r.AltNextFireAt),
 		Reason:      reason,
+		Seats:       r.Seats,
+		Self:        r.Self,
 		Text:        firstNonEmpty(r.AltText, r.Text, r.Body),
 		What:        parseWakeWhat(firstNonEmpty(r.AltWhat, r.What), reason != ""),
 	}

@@ -251,12 +251,29 @@ func (s *Service) ListWakeups(ctx context.Context, actor domain.Actor, threadID 
 	if err != nil {
 		return nil, err
 	}
-	if th.TeamID != nil {
-		for i := range items {
+	hasSeats := false
+	for _, it := range items {
+		if len(it.TargetSeats) > 0 {
+			hasSeats = true
+			break
+		}
+	}
+	showSeats := false
+	if hasSeats {
+		showSeats, err = s.IsThreadCrewAudience(ctx, actor, th.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for i := range items {
+		if th.TeamID != nil {
 			items[i].WithdrawnByAgent = 0
 			items[i].WithdrawnByName = ""
 			items[i].WithdrawnByMachine = ""
 			items[i].WithdrawnByType = ""
+		}
+		if !showSeats {
+			items[i].TargetSeats = nil
 		}
 	}
 	return items, nil

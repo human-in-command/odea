@@ -56,6 +56,7 @@ type messagesPageData struct {
 	announcementsByMsg map[int64]httpx.AnnouncementResponse
 	delivery           map[string]messageDeliveryResponse
 	threadTeamName     string
+	showWakeSeats      bool
 }
 
 // messagePageIDs are the ids a page of messages needs resolved.
@@ -188,6 +189,12 @@ func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 	}
 
 	timer.Mark("team_name")
+	if h.deps.Messaging != nil && hasWakeSystemMessage(page.Items) {
+		d.showWakeSeats, err = h.deps.Messaging.IsThreadCrewAudience(ctx, actor, threadID)
+		if err != nil {
+			return messagesPageResponse{}, err
+		}
+	}
 	items := make([]messageItemResponse, 0, len(page.Items))
 	reactionsMap := make(map[string][]httpx.ReactionGroupJSON)
 	sessionRefs := map[string]string{}
@@ -249,6 +256,15 @@ func (h *Handler) loadMessagePageContents(ctx context.Context, actor domain.Acto
 	}
 	timer.Mark("secrets")
 	return nil
+}
+
+func hasWakeSystemMessage(items []domain.Message) bool {
+	for _, m := range items {
+		if m.Kind == domain.MessageKindSystem && m.Event == string(domain.EventKindWake) {
+			return true
+		}
+	}
+	return false
 }
 
 func messageRefTexts(items []messageItemResponse) []string {

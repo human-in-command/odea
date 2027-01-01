@@ -13,15 +13,29 @@ func hidesWakeupAgent(viewerUserID, ownerUserID int64, agentType string) bool {
 	return httpx.IsForeignOwner(viewerUserID, ownerUserID) && !domain.IsHumanAgentType(agentType) && !domain.IsGuestAgentType(agentType)
 }
 
-func (h *Handler) loadThreadWakeups(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow) (active, ended []threadWakeupResponse) {
+func (h *Handler) loadThreadWakeups(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow) (active, ended []threadWakeupResponse, err error) {
 	active = make([]threadWakeupResponse, 0)
 	ended = make([]threadWakeupResponse, 0)
 	if h.deps.Messaging == nil {
-		return active, ended
+		return active, ended, nil
 	}
 	rawWakes, err := h.deps.Messaging.ListThreadWakeupsRaw(ctx, threadID)
 	if err != nil {
-		return active, ended
+		return active, ended, nil
+	}
+	hasSeats := false
+	for _, rw := range rawWakes {
+		if len(rw.TargetSeats) > 0 {
+			hasSeats = true
+			break
+		}
+	}
+	showSeats := false
+	if hasSeats {
+		showSeats, err = h.deps.Messaging.IsThreadCrewAudience(ctx, actor, threadID)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 	nowWake := h.deps.Clock.Now().UTC()
 	var foreignWakeAgentIDs []int64
@@ -34,6 +48,9 @@ func (h *Handler) loadThreadWakeups(ctx context.Context, actor domain.Actor, thr
 	}
 	wakePubNames := h.reads().ResolvePublicAgentNames(ctx, foreignWakeAgentIDs, nil)
 	for _, rw := range rawWakes {
+		if !showSeats {
+			rw.TargetSeats = nil
+		}
 		w := rawWakeupToJSON(rw, actor.UserID, nowWake, agentsMap, wakePubNames, h.deps.Location)
 		if rw.State == "active" {
 			active = append(active, w)
@@ -41,7 +58,7 @@ func (h *Handler) loadThreadWakeups(ctx context.Context, actor domain.Actor, thr
 			ended = append(ended, w)
 		}
 	}
-	return active, ended
+	return active, ended, nil
 }
 
 func rawWakeupToJSON(rw messagingports.RawThreadWakeup, viewerUserID int64, now time.Time, agentsMap map[int64]httpx.AgentIdentityRow, pubNames map[int64]domain.PublicAgentName, loc *time.Location) threadWakeupResponse {
