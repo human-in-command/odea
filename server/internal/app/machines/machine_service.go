@@ -27,7 +27,12 @@ type Stores struct {
 }
 
 type Service struct {
-	stores Stores
+	stores      Stores
+	launchRules func(ctx context.Context, ownerUserID int64) (domain.OwnerLaunchRules, error)
+}
+
+func (s *Service) SetLaunchRules(fn func(ctx context.Context, ownerUserID int64) (domain.OwnerLaunchRules, error)) {
+	s.launchRules = fn
 }
 
 func NewService(stores Stores) *Service {

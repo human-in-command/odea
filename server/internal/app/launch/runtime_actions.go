@@ -253,62 +253,16 @@ func (s *Service) resolveActiveLineageTarget(ctx context.Context, originSID int6
 // SetSessionEffort dispatches an effort action to the session's connector. The
 // session keeps its effort until the connector confirms the change
 // (ReportActionResult).
-func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sessionID int64, reasoning string) (domain.Action, error) {
-	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		return domain.Action{}, domain.Forbidden(
-			apiv3.CodeAccessDenied,
-			"Authentication is required to change session effort.",
-			"Authenticate as the owning session or operator.",
-		)
-	}
-	if actor.Kind == domain.ActorSession && actor.SessionID != sessionID {
-		return domain.Action{}, domain.Forbidden(
-			apiv3.CodeForeignSession,
-			"A session may only change its own reasoning effort.",
-			"Target your own session identifier.",
-		)
-	}
+func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sessionID int64, reasoning string, approvedBy int64) (domain.Action, error) {
 	level := strings.TrimSpace(reasoning)
-	if level == "" || len(level) > 40 {
-		return domain.Action{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Reasoning level must be between 1 and 40 characters.",
-			"Provide a valid reasoning level (e.g., low, medium, high, xhigh).",
-			apiv3.FieldProblem{Name: "reasoning", Problem: "must be between 1 and 40 characters"},
-		)
-	}
-
-	sess, err := s.sessions.GetSessionByID(ctx, sessionID)
+	sess, err := s.sessionForEffortChange(ctx, actor, sessionID, level)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Action{}, domain.NotFound(
-				apiv3.CodeUnknownSession,
-				fmt.Sprintf("Session %d was not found.", sessionID),
-				"Verify the session identifier.",
-			)
-		}
 		return domain.Action{}, err
 	}
-	if !domain.CanPerformSessionAction(domain.SessionActionChangeEffort, domain.SessionActionRelation{
-		Owner: sess.OwnerUserID == actor.UserID,
-	}) {
-		return domain.Action{}, domain.Forbidden(
-			apiv3.CodeForeignSession,
-			"Session belongs to another owner.",
-			"Target a session within your own workspace.",
-		)
+	spent, err := s.checkEffortMaxLevel(ctx, actor, sess, level, approvedBy)
+	if err != nil {
+		return domain.Action{}, err
 	}
-	if ref := domain.CheckSessionScope(actor, sess.MachineID); ref != nil {
-		return domain.Action{}, ref
-	}
-	if sess.EndedAt != nil {
-		return domain.Action{}, domain.Conflict(
-			apiv3.CodeSessionEnded,
-			fmt.Sprintf("Session %d has already ended.", sessionID),
-			"Ended sessions cannot change reasoning effort.",
-		)
-	}
-
 	now := s.clock.Now().UTC()
 	paramsJSON, _ := json.Marshal(apiv3.EffortParameters{
 		MachineID:  sess.MachineID,
@@ -347,7 +301,10 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 			Parameters:         paramsJSON,
 			RequestedAt:        now,
 		})
-		return txErr
+		if txErr != nil {
+			return txErr
+		}
+		return s.ConsumeMaxLevelApproval(txCtx, actor, spent, "effort", &created.ID, nil)
 	})
 	if err != nil {
 		return domain.Action{}, err
@@ -359,6 +316,64 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 		Type:      created.Type,
 	})
 	return created, nil
+}
+
+func (s *Service) sessionForEffortChange(ctx context.Context, actor domain.Actor, sessionID int64, level string) (domain.SessionDetail, error) {
+	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
+		return domain.SessionDetail{}, domain.Forbidden(
+			apiv3.CodeAccessDenied,
+			"Authentication is required to change session effort.",
+			"Authenticate as the owning session or operator.",
+		)
+	}
+	if actor.Kind == domain.ActorSession && actor.SessionID != sessionID {
+		return domain.SessionDetail{}, domain.Forbidden(
+			apiv3.CodeForeignSession,
+			"A session may only change its own reasoning effort.",
+			"Target your own session identifier.",
+		)
+	}
+	if level == "" || len(level) > 40 {
+		return domain.SessionDetail{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Reasoning level must be between 1 and 40 characters.",
+			"Provide a valid reasoning level (e.g., low, medium, high, xhigh).",
+			apiv3.FieldProblem{Name: "reasoning", Problem: "must be between 1 and 40 characters"},
+		)
+	}
+
+	sess, err := s.sessions.GetSessionByID(ctx, sessionID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.SessionDetail{}, domain.NotFound(
+				apiv3.CodeUnknownSession,
+				fmt.Sprintf("Session %d was not found.", sessionID),
+				"Verify the session identifier.",
+			)
+		}
+		return domain.SessionDetail{}, err
+	}
+	if !domain.CanPerformSessionAction(domain.SessionActionChangeEffort, domain.SessionActionRelation{
+		Owner: sess.OwnerUserID == actor.UserID,
+	}) {
+		return domain.SessionDetail{}, domain.Forbidden(
+			apiv3.CodeForeignSession,
+			"Session belongs to another owner.",
+			"Target a session within your own workspace.",
+		)
+	}
+	if ref := domain.CheckSessionScope(actor, sess.MachineID); ref != nil {
+		return domain.SessionDetail{}, ref
+	}
+	if sess.EndedAt != nil {
+		return domain.SessionDetail{}, domain.Conflict(
+			apiv3.CodeSessionEnded,
+			fmt.Sprintf("Session %d has already ended.", sessionID),
+			"Ended sessions cannot change reasoning effort.",
+		)
+	}
+
+	return sess, nil
 }
 
 func parsePositiveInt64Value(raw any) int64 {

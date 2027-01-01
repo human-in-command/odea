@@ -378,7 +378,7 @@ func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c cred
 			handoffID = created.ID
 		}
 		spawn.HandoffID = &handoffID
-		resolvedAcc := launchapp.ResolveFailoverTargetAccount(*targetInst, target, chosen.accounts, inputs.quotas, arbiterCtx.activeByAccount, now)
+		resolvedAcc := launchapp.ResolveFailoverTargetAccount(*targetInst, target, chosen.accounts, chosen.quotas, arbiterCtx.activeByAccount, now)
 		if resolvedAcc.Suspended != nil || resolvedAcc.OutOfCatalog != nil {
 			return domain.ErrConflict
 		}

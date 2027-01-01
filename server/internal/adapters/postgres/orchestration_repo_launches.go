@@ -314,7 +314,7 @@ func (r *OrchestrationRepo) PostThreadSystemMessage(
 	return r.insertLaunchSystemMessage(ctx, query, threadID, thOwner, thTeam, content, evPtr, trimmed, eventData, now)
 }
 
-func (r *OrchestrationRepo) LinkAvailabilityLiaison(ctx context.Context, availabilityID, sessionID int64) error {
+func (r *OrchestrationRepo) LinkAvailabilityLiaison(ctx context.Context, availabilityID, sessionID int64, now time.Time) error {
 	query := QuerierFromContext(ctx, r.pool)
 	if _, err := query.Exec(ctx, `
 		UPDATE availabilities
@@ -332,7 +332,7 @@ func (r *OrchestrationRepo) LinkAvailabilityLiaison(ctx context.Context, availab
 	`, availabilityID, sessionID); err != nil {
 		return fmt.Errorf("link availability %d liaison session %d: %w", availabilityID, sessionID, err)
 	}
-	return nil
+	return freeSeatOfLiaison(ctx, query, &sessionID, now)
 }
 
 func (r *OrchestrationRepo) AutoJoinSpawnedSession(

@@ -393,6 +393,9 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 		lines = append(lines, WelcomeBaseLine(d.BaseRules))
 	}
 
+	humanHandle, humanName := welcomeHumanNames(d.QuestionHuman)
+	lines = append(lines, renderWelcomeSeat(d.Seat, d.Requests.Total, humanName)...)
+
 	lines = append(lines, renderWelcomeNews(d.News)...)
 
 	lines = append(lines, renderWelcomeGaps(d.Gaps)...)
@@ -406,14 +409,6 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 
 	lines = append(lines, renderWelcomeStale(d.Stale, bound)...)
 
-	humanHandle := "<human>"
-	if d.QuestionHuman.Handle != nil && *d.QuestionHuman.Handle != "" {
-		humanHandle = *d.QuestionHuman.Handle
-	}
-	humanName := strings.SplitN(humanHandle, "@", 2)[0]
-	if d.QuestionHuman.Name != nil && *d.QuestionHuman.Name != "" {
-		humanName = *d.QuestionHuman.Name
-	}
 	if d.Profile != WelcomeProfileWorker {
 		lines = append(lines, renderWelcomeAskHuman(d, cmd, ps, humanName, humanHandle, tok, header, psPath)...)
 	}

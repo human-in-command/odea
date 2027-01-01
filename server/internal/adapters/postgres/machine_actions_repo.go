@@ -56,6 +56,9 @@ func revokeMachineTokensAndSessions(ctx context.Context, q Querier, machineID in
 	if err := expirePendingEntryRequestsForMachine(ctx, q, machineID, now); err != nil {
 		return 0, err
 	}
+	if err := freeEndedSeatsOfMachine(ctx, q, machineID, now); err != nil {
+		return 0, err
+	}
 	return sessTag.RowsAffected(), nil
 }
 

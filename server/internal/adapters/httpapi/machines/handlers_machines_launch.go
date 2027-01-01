@@ -16,7 +16,7 @@ func (h *Handler) LaunchMachineFacts(ctx context.Context, ownerUserID int64) ([]
 	if h.deps.Machines == nil {
 		return nil, domain.Unavailable(nil)
 	}
-	snap, err := h.deps.Machines.GetMachinesOverviewSnapshot(ctx, ownerUserID)
+	snap, err := h.deps.Machines.GetMachinesLaunchFactsSnapshot(ctx, ownerUserID)
 	if err != nil {
 		return nil, domain.ReadFailed(err)
 	}

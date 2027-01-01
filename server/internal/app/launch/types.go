@@ -3,6 +3,7 @@ package launch
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -59,6 +60,7 @@ type LaunchSessionInput struct {
 	Because string
 	// OutputSchema activates ephemeral task worker mode when non-empty (agents only).
 	OutputSchema json.RawMessage
+	Seat         string
 }
 
 type LaunchSessionResult struct {
@@ -75,6 +77,7 @@ type LaunchSessionResult struct {
 	Warning      string
 	AttachedDocs []domain.AttachedDocSummary
 	TaskContract *domain.TaskContract
+	Seat         *domain.LaunchedSeat
 }
 
 type ActionResultInput struct {
@@ -154,6 +157,30 @@ func (s *Service) CheckMaxLevelApproval(ctx context.Context, actor domain.Actor,
 	return approvedBy, nil
 }
 
+func (s *Service) checkEffortMaxLevel(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, effort string, approvedBy int64) (int64, error) {
+	if !domain.RequiresMaxLevelApproval(actor, domain.MaxRank) {
+		return 0, nil
+	}
+	choices, legacy, err := s.accounts.LevelConfigOf(ctx, sess.OwnerUserID)
+	if err != nil {
+		return 0, err
+	}
+	model, current, err := s.handoffs.CurrentSetup(ctx, sess)
+	if err != nil {
+		return 0, err
+	}
+	var rank int
+	if domain.EffortRisesToMax(domain.InferSessionTool(sess.Adapter, sess.AgentType), model, current, effort, choices, legacy) {
+		rank = domain.MaxRank
+	}
+	spent, err := s.CheckMaxLevelApproval(ctx, actor, approvedBy, "", rank)
+	var ref *domain.Refusal
+	if errors.As(err, &ref) && ref.Code == domain.CodeHumanApprovalRequired {
+		ref.WhatToDo = "Run 'odea effort' again with --approved-by <id of the message where the human asks for max> (newer connector), or choose a lower effort."
+	}
+	return spent, err
+}
+
 // ConsumeMaxLevelApproval spends the approval message inside the transaction
 // that records the launch or the handoff: a second use of the same message
 // is refused with 409 approval_already_used and rolls the write back.
@@ -187,5 +214,6 @@ type launchFinalized struct {
 	warning       string
 	resolvedRepo  string
 	resolvedCWD   string
+	level         domain.CognitiveLevel
 	confirmMajor  *domain.Installation
 }

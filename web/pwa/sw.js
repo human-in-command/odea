@@ -621,6 +621,7 @@ const MODULES = [
   'shell/theme-pure.ts',
   'shell/theme.ts',
   'subscriptions/key-consumption.ts',
+  'subscriptions/key-credit-pure.ts',
   'subscriptions/key-terms.ts',
   'subscriptions/machine-access-pure.ts',
   'subscriptions/machine-access.ts',
