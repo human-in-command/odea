@@ -1,5 +1,7 @@
 package domain
 
+import "odea/shared/apiv3"
+
 type SeatHoldEnd string
 
 const (
@@ -21,3 +23,25 @@ func AllSeatHoldEnds() []SeatHoldEnd {
 }
 
 func (value SeatHoldEnd) Valid() bool { return inList(value, AllSeatHoldEnds()) }
+
+func SeatHoldEndsGivingBack() []SeatHoldEnd {
+	return []SeatHoldEnd{
+		SeatHoldStopped, SeatHoldEndedByItself, SeatHoldExpired, SeatHoldMachineRevoked, SeatHoldHandoffAbandoned,
+	}
+}
+
+func SeatHoldEndOfSession(reason SessionEndReason, handoffAbandoned bool) SeatHoldEnd {
+	if handoffAbandoned {
+		return SeatHoldHandoffAbandoned
+	}
+	switch reason {
+	case apiv3.SessionEndSessionLeft, apiv3.SessionEndDetached:
+		return SeatHoldEndedByItself
+	case apiv3.SessionEndExpired:
+		return SeatHoldExpired
+	case apiv3.SessionEndTokenRevoked:
+		return SeatHoldMachineRevoked
+	default:
+		return SeatHoldStopped
+	}
+}

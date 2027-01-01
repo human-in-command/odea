@@ -36,11 +36,11 @@ func (r *CrewRepo) LockOpenSeatHolds(ctx context.Context, ownerUserID, crewID in
 	return counts, nil
 }
 
-func (r *CrewRepo) ReserveSeat(ctx context.Context, ownerUserID, crewID int64, seat domain.SeatKey, actionID int64, now time.Time) (int64, error) {
+func (r *CrewRepo) ReserveSeat(ctx context.Context, ownerUserID, crewID int64, seat domain.SeatKey, actionID int64, placement domain.SeatPlacement, now time.Time) (int64, error) {
 	var holdID int64
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
-		if err := lockOwnedCrew(txCtx, querier, ownerUserID, crewID); err != nil {
+		if err := r.openSeat(txCtx, querier, ownerUserID, crewID, seat, placement); err != nil {
 			return err
 		}
 		var launching int64
@@ -61,11 +61,11 @@ func (r *CrewRepo) ReserveSeat(ctx context.Context, ownerUserID, crewID int64, s
 	return holdID, err
 }
 
-func (r *CrewRepo) HoldSeat(ctx context.Context, ownerUserID, crewID int64, seat domain.SeatKey, sessionID int64, now time.Time) (int64, error) {
+func (r *CrewRepo) HoldSeat(ctx context.Context, ownerUserID, crewID int64, seat domain.SeatKey, sessionID int64, placement domain.SeatPlacement, now time.Time) (int64, error) {
 	var holdID int64
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
-		if err := lockOwnedCrew(txCtx, querier, ownerUserID, crewID); err != nil {
+		if err := r.openSeat(txCtx, querier, ownerUserID, crewID, seat, placement); err != nil {
 			return err
 		}
 		lineageID, err := lockSeatHolderLineage(txCtx, querier, ownerUserID, sessionID)
@@ -78,50 +78,36 @@ func (r *CrewRepo) HoldSeat(ctx context.Context, ownerUserID, crewID int64, seat
 	return holdID, err
 }
 
-func (r *CrewRepo) FillSeatReservation(ctx context.Context, ownerUserID, actionID, sessionID int64) error {
-	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		querier := QuerierFromContext(txCtx, r.pool)
-		lineageID, err := lockSeatHolderLineage(txCtx, querier, ownerUserID, sessionID)
-		if err != nil {
-			return err
-		}
-		var holdID int64
-		var elsewhere bool
-		err = querier.QueryRow(txCtx, `
-			SELECT h.id, EXISTS (SELECT 1 FROM seat_holds o WHERE o.lineage_id = $3 AND o.ended_at IS NULL)
-			FROM seat_holds h
-			JOIN crews c ON c.id = h.crew_id
-			JOIN structures st ON st.id = c.structure_id
-			WHERE h.action_id = $1 AND st.owner_user_id = $2 AND h.lineage_id IS NULL AND h.ended_at IS NULL
-			FOR NO KEY UPDATE OF h
-		`, actionID, ownerUserID, lineageID).Scan(&holdID, &elsewhere)
-		if errors.Is(err, pgx.ErrNoRows) {
-			err = domain.ErrNotFound
-		} else if err == nil && elsewhere {
-			err = domain.ErrConflict
-		}
-		if err != nil {
-			return fmt.Errorf("fill the place reserved by action %d: %w", actionID, err)
-		}
-		if _, err := querier.Exec(txCtx, `UPDATE seat_holds SET lineage_id = $2 WHERE id = $1`, holdID, lineageID); err != nil {
-			return fmt.Errorf("fill the place reserved by action %d: %w", actionID, err)
-		}
-		return nil
-	})
+func (r *CrewRepo) openSeat(ctx context.Context, querier Querier, ownerUserID, crewID int64, key domain.SeatKey, placement domain.SeatPlacement) error {
+	if err := lockOwnedCrew(ctx, querier, ownerUserID, crewID); err != nil {
+		return err
+	}
+	seat, _, _, err := readCrewSeat(ctx, querier, r.crypto, ownerUserID, crewID, key)
+	if err != nil {
+		return err
+	}
+	if err := seat.Levels.Admit(placement); err != nil {
+		return fmt.Errorf("seat %s of crew %d: %w", key, crewID, err)
+	}
+	return nil
 }
 
 func lockSeatHolderLineage(ctx context.Context, querier Querier, ownerUserID, sessionID int64) (int64, error) {
 	var lineageID *int64
-	var current bool
+	var current, liaison bool
 	err := querier.QueryRow(ctx, `
 		SELECT held.lineage_id,
-		       NOT EXISTS (SELECT 1 FROM session_lineages l WHERE l.id = held.lineage_id AND l.current_session_id <> held.id)
+		       NOT EXISTS (SELECT 1 FROM session_lineages l WHERE l.id = held.lineage_id AND l.current_session_id <> held.id),
+		       `+liaisonSessionSQL("held.id")+`
 		FROM sessions held
 		WHERE held.id = $1 AND held.ended_at IS NULL AND `+sessionOwnerUserIDSQL("$1")+` = $2
 		FOR NO KEY UPDATE OF held
-	`, sessionID, ownerUserID).Scan(&lineageID, &current)
+	`, sessionID, ownerUserID).Scan(&lineageID, &current, &liaison)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !current) {
 		err = domain.ErrNotFound
+	}
+	if err == nil && liaison {
+		err = domain.ErrSeatForLiaison
 	}
 	if err != nil {
 		return 0, fmt.Errorf("read the lineage of session %d: %w", sessionID, err)

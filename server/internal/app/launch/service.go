@@ -35,6 +35,7 @@ type Stores struct {
 	SessionMetadata     launchports.SessionMetadataStore
 	ThreadZDR           ports.ThreadZDRRepository
 	Relief              launchports.ReliefRepository
+	Seats               launchports.SeatRepository
 }
 
 type livenessStore interface {

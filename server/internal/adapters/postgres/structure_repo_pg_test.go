@@ -95,8 +95,14 @@ func (bench *structureBench) handOver(pred, succ int64) {
 	if err != nil {
 		bench.t.Fatalf("request the handoff of %d: %v", pred, err)
 	}
+	bench.attach(request.ID, pred, succ)
+}
+
+func (bench *structureBench) attach(handoff, pred, succ int64) {
+	bench.t.Helper()
+	handoffs := bench.launches()
 	if err := postgres.NewTxManager(bench.pool).WithinTx(bench.ctx, func(txCtx context.Context) error {
-		done, _, err := handoffs.CompleteHandoffAttachment(txCtx, request.ID, pred, bench.claude, succ, "relay", nil, bench.now)
+		done, _, err := handoffs.CompleteHandoffAttachment(txCtx, handoff, pred, bench.claude, succ, "relay", nil, bench.now)
 		if err == nil && !done {
 			err = errors.New("the handoff did not complete")
 		}
@@ -244,7 +250,7 @@ func TestStructureOfAnotherUserIsNotFoundPG(t *testing.T) {
 		t.Fatalf("create a crew: %v", err)
 	}
 	session := bench.declare("aaaaa")
-	hold, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, bench.now)
+	hold, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, domain.SeatPlacement{ByOwner: true}, bench.now)
 	if err != nil {
 		t.Fatalf("hold a seat: %v", err)
 	}
@@ -273,7 +279,7 @@ func TestStructureOfAnotherUserIsNotFoundPG(t *testing.T) {
 		},
 		"read a crew": func() error { _, err := bench.crews.GetCrew(ctx, stranger, crew); return err },
 		"hold a seat": func() error {
-			_, err := bench.crews.HoldSeat(ctx, stranger, crew, "desk", session, bench.now)
+			_, err := bench.crews.HoldSeat(ctx, stranger, crew, "desk", session, domain.SeatPlacement{ByOwner: true}, bench.now)
 			return err
 		},
 		"count the holds": func() error { _, err := bench.count(stranger, crew); return err },
@@ -296,14 +302,11 @@ func TestStructureOfAnotherUserIsNotFoundPG(t *testing.T) {
 	}
 
 	action := bench.launch(bench.declare("bbbbb"))
-	if _, err := bench.crews.ReserveSeat(ctx, stranger, crew, "desk", action, bench.now); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := bench.crews.ReserveSeat(ctx, stranger, crew, "desk", action, domain.SeatPlacement{ByOwner: true}, bench.now); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("reserve a place as another user: %v, want not found", err)
 	}
-	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", action, bench.now); err != nil {
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", action, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
 		t.Errorf("reserve a place as the owner: %v", err)
-	}
-	if err := bench.crews.FillSeatReservation(ctx, stranger, action, session); !errors.Is(err, domain.ErrNotFound) {
-		t.Errorf("fill a place as another user: %v, want not found", err)
 	}
 
 	theirs := bench.id(`INSERT INTO repositories (owner_user_id, canonical_key, display_name) VALUES ($1, 'example/shop', 'shop') RETURNING id`, stranger)

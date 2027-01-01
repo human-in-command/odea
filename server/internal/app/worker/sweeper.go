@@ -55,6 +55,12 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 		effects += n
 		threadEvents = append(threadEvents, te...)
 
+		freed, err := s.stores.Actions.FreeUnclaimedSeats(lockCtx, now.Add(-s.cfg.OrphanInProgressTimeout), now)
+		if err != nil {
+			return err
+		}
+		effects += freed
+
 		cancelledCompactions, cErr := s.stores.Cleanup.CancelCompactionsOfEndedSessions(lockCtx, now)
 		if cErr != nil {
 			return cErr

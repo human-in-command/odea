@@ -316,7 +316,11 @@ func (r *SessionRepo) FindResumableSession(ctx context.Context, agentID int64, s
 
 func (r *SessionRepo) LinkResumedSession(ctx context.Context, closedID, newSessionID int64, now time.Time) error {
 	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		return linkResumedSession(txCtx, QuerierFromContext(txCtx, r.pool), closedID, newSessionID, now)
+		querier := QuerierFromContext(txCtx, r.pool)
+		if err := linkResumedSession(txCtx, querier, closedID, newSessionID, now); err != nil {
+			return err
+		}
+		return returnLineageToSeat(txCtx, querier, r.crypto, newSessionID, now)
 	})
 }
 
