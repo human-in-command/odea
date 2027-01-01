@@ -32,7 +32,7 @@ func callAsAgent(store *oneStructure, method, path, body string) *httptest.Respo
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store,
-		Threads: store, ThreadEntries: store, CrewDocuments: store, Waiting: store, Places: store, Work: store, ThreadChanges: store, Occupants: store,
+		Threads: store, ThreadEntries: store, CrewDocuments: store, Waiting: store, Places: store, Work: store, ThreadChanges: store, Occupants: store, Releases: store,
 		Agreements: noAgreements{}, Attention: store, Works: store, Readable: store,
 	}, nil, fixedClock{}), &httpx.ReadModel{Clock: fixedClock{}}, nil)
 	req := httptest.NewRequest(method, "/api/v3"+path, strings.NewReader(body))

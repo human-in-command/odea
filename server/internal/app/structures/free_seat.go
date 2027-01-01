@@ -44,7 +44,7 @@ func (s *Service) freeOccupancy(ctx context.Context, ownerUserID int64, crew dom
 	if err != nil {
 		return err
 	}
-	threads, err := s.occupants.ListSeatStandingThreads(ctx, crew.ID, occupancy.SessionID)
+	threads, err := s.releases.ListSeatStandingThreads(ctx, crew.ID, occupancy.SessionID)
 	if err != nil {
 		return err
 	}
@@ -60,18 +60,18 @@ func (s *Service) freeOccupancy(ctx context.Context, ownerUserID int64, crew dom
 			return err
 		}
 	}
-	if err := s.occupants.EndSeatHold(ctx, ownerUserID, occupancy.HoldID, domain.SeatHoldFreedByOwner, now); err != nil {
+	if err := s.releases.EndSeatHold(ctx, ownerUserID, occupancy.HoldID, domain.SeatHoldFreedByOwner, now); err != nil {
 		return err
 	}
 	human, err := s.owners.GetOwnerHuman(ctx, ownerUserID)
 	if err != nil {
 		return err
 	}
-	return s.occupants.TellFreedSession(ctx, occupancy.SessionID, freed.LineToSession(human), now)
+	return s.releases.TellFreedSession(ctx, occupancy.SessionID, freed.LineToSession(human), now)
 }
 
 func (s *Service) passOnRequests(ctx context.Context, crewID int64, occupancy domain.SeatOccupancy, now time.Time) ([]domain.SeatWorkRequest, error) {
-	opened, err := s.occupants.ListOpenCrewThreads(ctx, crewID)
+	opened, err := s.releases.ListOpenCrewThreads(ctx, crewID)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (s *Service) passOnRequests(ctx context.Context, crewID int64, occupancy do
 	for _, thread := range opened {
 		threadIDs = append(threadIDs, thread.ThreadID)
 	}
-	if _, err := s.occupants.PassOnRequests(ctx, domain.SeatLeave{
+	if _, err := s.releases.PassOnRequests(ctx, domain.SeatLeave{
 		CrewID: crewID, Lineages: []int64{occupancy.Lineage}, Cause: domain.RequestMoveSeatFreed, Threads: threadIDs,
 	}, now); err != nil {
 		return nil, err

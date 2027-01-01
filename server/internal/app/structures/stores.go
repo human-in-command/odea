@@ -27,4 +27,5 @@ type Stores struct {
 	Work          structuresports.SeatWorkRepository
 	ThreadChanges structuresports.StandingThreadChangeRepository
 	Occupants     structuresports.SeatOccupantRepository
+	Releases      structuresports.SeatReleaseRepository
 }

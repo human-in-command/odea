@@ -13,7 +13,10 @@ import (
 	structuresports "odea/server/internal/ports/structures"
 )
 
-var _ structuresports.SeatOccupantRepository = (*CrewRepo)(nil)
+var (
+	_ structuresports.SeatOccupantRepository = (*CrewRepo)(nil)
+	_ structuresports.SeatReleaseRepository  = (*CrewRepo)(nil)
+)
 
 func (r *CrewRepo) ListSeatOccupants(ctx context.Context, crewIDs []int64) ([]domain.SeatOccupant, error) {
 	var occupants []domain.SeatOccupant
