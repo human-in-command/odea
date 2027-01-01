@@ -60,9 +60,11 @@ func supportPlan(brief string) domain.StructurePlan {
 func (bench *structureBench) create(plan domain.StructurePlan, documents map[domain.PlanDocumentKey]int64) int64 {
 	bench.t.Helper()
 	id, err := bench.structures.CreateStructure(bench.ctx, domain.StructureRecord{
-		OwnerUserID: bench.user, Name: "Support", Purpose: "Answers customers", CreatedAt: bench.now,
+		OwnerUserID: bench.user, CreatedAt: bench.now,
 		Layout: domain.StructureLayout{Seats: map[domain.SeatKey]domain.SheetPosition{"desk": {X: 10, Y: 20.5}}},
-	}, domain.StructureVersion{Plan: plan, Documents: documents, Reason: "First draft", CreatedAt: bench.now})
+	}, domain.StructureVersion{
+		Name: "Support", Purpose: "Answers customers", Plan: plan, Documents: documents, Reason: "First draft", CreatedAt: bench.now,
+	})
 	if err != nil {
 		bench.t.Fatalf("create a structure: %v", err)
 	}
@@ -113,7 +115,7 @@ func TestStructureVersionsPG(t *testing.T) {
 	structure := bench.create(plan, map[domain.PlanDocumentKey]int64{"rules": rules})
 
 	var name, purpose, storedPlan, reason string
-	if err := bench.pool.QueryRow(ctx, `SELECT st.name, st.purpose, v.plan, v.reason FROM structures st JOIN structure_versions v ON v.structure_id = st.id`).Scan(&name, &purpose, &storedPlan, &reason); err != nil {
+	if err := bench.pool.QueryRow(ctx, `SELECT name, purpose, plan, reason FROM structure_versions`).Scan(&name, &purpose, &storedPlan, &reason); err != nil {
 		t.Fatalf("read the stored texts: %v", err)
 	}
 	for _, stored := range []string{name, purpose, storedPlan, reason} {
@@ -125,14 +127,35 @@ func TestStructureVersionsPG(t *testing.T) {
 	}
 
 	second, err := bench.structures.AddStructureVersion(ctx, bench.user, domain.StructureVersion{
-		StructureID: structure, Plan: supportPlan("Greet and sort"), AuthorSessionID: &author, CreatedAt: bench.now,
+		StructureID: structure, Name: "Front office", Purpose: "Sorts requests", Plan: supportPlan("Greet and sort"), AuthorSessionID: &author, CreatedAt: bench.now,
 	})
 	if err != nil || second != 2 {
 		t.Fatalf("second version = %d, %v", second, err)
 	}
+	crew, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves, CreatedAt: bench.now})
+	if err != nil {
+		t.Fatalf("create a crew on version 1: %v", err)
+	}
+	shown := func(moment, name, purpose string) {
+		t.Helper()
+		record, err := bench.structures.GetStructure(ctx, bench.user, structure)
+		if err != nil || record.Name != name || record.Purpose != purpose {
+			t.Errorf("%s, the structure is shown as %q, %q (%v), want %q, %q", moment, record.Name, record.Purpose, err, name, purpose)
+		}
+		working, err := bench.crews.GetCrew(ctx, bench.user, crew)
+		if err != nil {
+			t.Fatalf("%s, read the crew: %v", moment, err)
+		}
+		applied, err := bench.structures.GetStructureVersion(ctx, bench.user, structure, working.Version)
+		if err != nil || applied.Number != 1 || applied.Name != "Support" || applied.Purpose != "Answers customers" {
+			t.Errorf("%s, the crew works under %+v, %v", moment, applied, err)
+		}
+	}
+	shown("with two drafts", "Front office", "Sorts requests")
 	if err := bench.structures.ValidateStructureVersion(ctx, bench.user, structure, 2, bench.now); err != nil {
 		t.Fatalf("validate version 2: %v", err)
 	}
+	shown("once version 2 is validated", "Front office", "Sorts requests")
 	for _, number := range []int{1, 2} {
 		if err := bench.structures.ValidateStructureVersion(ctx, bench.user, structure, number, bench.now); !errors.Is(err, domain.ErrConflict) {
 			t.Errorf("validate version %d after version 2: %v, want a conflict", number, err)
@@ -157,7 +180,7 @@ func TestStructureVersionsPG(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the structure: %v", err)
 	}
-	if record.Name != "Support" || record.Purpose != "Answers customers" || record.LastVersion != 2 || record.LastValidated != 2 || !reflect.DeepEqual(record.Layout, moved) {
+	if record.LastVersion != 2 || record.LastValidated != 2 || !reflect.DeepEqual(record.Layout, moved) {
 		t.Errorf("structure = %+v", record)
 	}
 
@@ -179,6 +202,37 @@ func TestStructureVersionsPG(t *testing.T) {
 	erased, err := bench.structures.GetStructureVersion(ctx, bench.user, structure, 1)
 	if err != nil || len(erased.Documents) != 0 || !reflect.DeepEqual(erased.Plan, plan) {
 		t.Errorf("version 1 after its document is erased = %+v, %v", erased, err)
+	}
+}
+
+func TestDraftDoesNotRenameTheStructurePG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	structure := bench.create(supportPlan(""), nil)
+	shown := func(moment, name, purpose string) {
+		t.Helper()
+		record, err := bench.structures.GetStructure(ctx, bench.user, structure)
+		if err != nil || record.Name != name || record.Purpose != purpose {
+			t.Errorf("%s: shown as %q, %q (%v), want %q, %q", moment, record.Name, record.Purpose, err, name, purpose)
+		}
+	}
+	validate := func(number int) {
+		t.Helper()
+		if err := bench.structures.ValidateStructureVersion(ctx, bench.user, structure, number, bench.now); err != nil {
+			t.Fatalf("validate version %d: %v", number, err)
+		}
+	}
+	validate(1)
+	if _, err := bench.structures.AddStructureVersion(ctx, bench.user, domain.StructureVersion{
+		StructureID: structure, Name: "Front office", Purpose: "Sorts requests", Plan: supportPlan(""), CreatedAt: bench.now,
+	}); err != nil {
+		t.Fatalf("add version 2: %v", err)
+	}
+	shown("version 2 is a draft", "Support", "Answers customers")
+	validate(2)
+	shown("version 2 is validated", "Front office", "Sorts requests")
+	first, err := bench.structures.GetStructureVersion(ctx, bench.user, structure, 1)
+	if err != nil || first.Name != "Support" || first.Purpose != "Answers customers" {
+		t.Errorf("version 1 after version 2 = %+v, %v", first, err)
 	}
 }
 
@@ -222,7 +276,7 @@ func TestStructureOfAnotherUserIsNotFoundPG(t *testing.T) {
 			_, err := bench.crews.HoldSeat(ctx, stranger, crew, "desk", session, bench.now)
 			return err
 		},
-		"count the holds": func() error { _, err := bench.crews.LockOpenSeatHolds(ctx, stranger, crew); return err },
+		"count the holds": func() error { _, err := bench.count(stranger, crew); return err },
 		"list the holds":  func() error { _, err := bench.crews.ListSeatHolds(ctx, stranger, crew); return err },
 		"end a hold": func() error {
 			return bench.crews.EndSeatHold(ctx, stranger, hold, domain.SeatHoldFreedByOwner, bench.now)
@@ -264,7 +318,7 @@ func TestStructureTextsChangeKeyPG(t *testing.T) {
 	ctx, bench := newStructureBench(t, former)
 	plan := supportPlan("Greet everyone")
 	structure := bench.create(plan, nil)
-	if _, err := bench.structures.AddStructureVersion(ctx, bench.user, domain.StructureVersion{StructureID: structure, Plan: plan, CreatedAt: bench.now}); err != nil {
+	if _, err := bench.structures.AddStructureVersion(ctx, bench.user, domain.StructureVersion{StructureID: structure, Name: "Support", Purpose: "Answers customers", Plan: plan, CreatedAt: bench.now}); err != nil {
 		t.Fatalf("add a version without a reason: %v", err)
 	}
 	crew, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewBlocks, CreatedAt: bench.now})
@@ -274,7 +328,7 @@ func TestStructureTextsChangeKeyPG(t *testing.T) {
 
 	rewrite := func(target domain.ContentReencryptTarget, ring domain.SecretKeyRing, keyID *string) {
 		t.Helper()
-		for table, rows := range map[string]int{"structures": 1, "structure_versions": 2, "crews": 1} {
+		for table, rows := range map[string]int{"structure_versions": 2, "crews": 1} {
 			res, err := postgres.NewContentRepo(bench.pool).ReencryptTableBatch(ctx, table, target, ring, contentports.ContentBatchCursor{}, 10, true)
 			if err != nil || res.Resealed+res.Decrypted != rows || res.Unreadable != 0 {
 				t.Fatalf("rewrite %s: %+v, %v, want %d rows", table, res, err, rows)
@@ -290,7 +344,7 @@ func TestStructureTextsChangeKeyPG(t *testing.T) {
 			t.Errorf("structure = %+v, %v", record, err)
 		}
 		versions, err := structures.ListStructureVersions(ctx, bench.user, structure)
-		if err != nil || len(versions) != 2 || versions[0].Reason != "First draft" || versions[1].Reason != "" || !reflect.DeepEqual(versions[0].Plan, plan) {
+		if err != nil || len(versions) != 2 || versions[0].Name != "Support" || versions[0].Purpose != "Answers customers" || versions[0].Reason != "First draft" || versions[1].Reason != "" || !reflect.DeepEqual(versions[0].Plan, plan) {
 			t.Errorf("versions = %+v, %v", versions, err)
 		}
 		if found, err := crews.GetCrew(ctx, bench.user, crew); err != nil || found.Name != "Shop" {

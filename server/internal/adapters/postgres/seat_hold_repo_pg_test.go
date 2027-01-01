@@ -28,6 +28,14 @@ func (bench *structureBench) crew(name string) int64 {
 	return crew
 }
 
+func (bench *structureBench) count(owner, crew int64) (counts map[domain.SeatKey]int, err error) {
+	err = postgres.NewTxManager(bench.pool).WithinTx(bench.ctx, func(txCtx context.Context) error {
+		counts, err = bench.crews.LockOpenSeatHolds(txCtx, owner, crew)
+		return err
+	})
+	return counts, err
+}
+
 func (bench *structureBench) open(crew int64, want ...int64) {
 	bench.t.Helper()
 	holds, err := bench.crews.ListSeatHolds(bench.ctx, bench.user, crew)
@@ -131,7 +139,7 @@ func TestSuccessorKeepsOnePlacePG(t *testing.T) {
 	bench.open(shop, heir)
 	bench.open(night)
 	ended, err := bench.crews.ListSeatHolds(ctx, bench.user, night)
-	if err != nil || len(ended) != 1 || ended[0].ID != dropped || ended[0].End != domain.SeatHoldHandoffMerged || *ended[0].SessionID != heir {
+	if err != nil || len(ended) != 1 || ended[0].ID != dropped || ended[0].End != domain.SeatHoldMerged || *ended[0].SessionID != heir {
 		t.Errorf("the own place of the successor = %+v, %v", ended, err)
 	}
 
@@ -141,11 +149,15 @@ func TestSuccessorKeepsOnePlacePG(t *testing.T) {
 	bench.open(night, launched)
 
 	resumed := bench.declare("eeeee")
-	hold(shop, resumed)
+	given := hold(shop, resumed)
 	if err := postgres.NewSessionRepo(bench.pool).LinkResumedSession(ctx, heir, resumed, bench.now); err != nil {
 		t.Fatalf("resume a session that holds a seat: %v", err)
 	}
 	bench.open(shop, resumed)
+	held, err := bench.crews.ListSeatHolds(ctx, bench.user, shop)
+	if err != nil || len(held) != 2 || held[1].ID != given || held[1].End != domain.SeatHoldMerged {
+		t.Errorf("the own place of the resumed session = %+v, %v", held, err)
+	}
 
 	stale := bench.declare("fffff")
 	if err := postgres.NewSessionRepo(bench.pool).LinkResumedSession(ctx, seated, stale, bench.now); err != nil {
@@ -166,9 +178,12 @@ func TestLaunchReservesAPlacePG(t *testing.T) {
 	if _, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", action, bench.now); !errors.Is(err, domain.ErrConflict) {
 		t.Errorf("reserve twice for one launch: %v, want a conflict", err)
 	}
-	counts, err := bench.crews.LockOpenSeatHolds(ctx, bench.user, shop)
+	counts, err := bench.count(bench.user, shop)
 	if err != nil || counts["desk"] != 1 {
 		t.Errorf("a reserved place counts as %v, %v", counts, err)
+	}
+	if counts, err := bench.crews.LockOpenSeatHolds(ctx, bench.user, shop); err == nil {
+		t.Errorf("counting without a transaction locks nothing, yet it answers %v", counts)
 	}
 
 	arrived := bench.declare("bbbbb")
@@ -209,6 +224,15 @@ func TestLaunchReservesAPlacePG(t *testing.T) {
 		t.Errorf("a late session takes a free place: %v", err)
 	}
 
+	silent := bench.launch(launcher)
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "billing", silent, bench.now); err != nil {
+		t.Fatalf("reserve a place in another seat: %v", err)
+	}
+	pgExec(t, ctx, bench.pool, `UPDATE actions SET state = 'done', finished_at = $2 WHERE id = $1`, silent, bench.now)
+	if counts, err := bench.count(bench.user, shop); err != nil || counts["billing"] != 1 {
+		t.Errorf("a launch done without a session keeps its place, got %v, %v", counts, err)
+	}
+
 	unrelated := bench.session(bench.claude, "", nil)
 	if _, err := bench.crews.HoldSeat(ctx, bench.user, shop, "desk", unrelated, bench.now); err != nil {
 		t.Errorf("a session without a lineage takes a place: %v", err)
@@ -238,7 +262,7 @@ func TestCountingPlacesWaitsForTheCrewPG(t *testing.T) {
 	if err := errors.Join(failures...); err != nil {
 		t.Fatalf("launch at the same time: %v", err)
 	}
-	counts, err := bench.crews.LockOpenSeatHolds(ctx, bench.user, shop)
+	counts, err := bench.count(bench.user, shop)
 	if err != nil || counts["desk"] != 1 {
 		t.Errorf("one place at most, got %v, %v", counts, err)
 	}

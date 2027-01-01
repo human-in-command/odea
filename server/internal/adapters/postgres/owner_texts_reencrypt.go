@@ -19,13 +19,9 @@ type ownerTextTable struct {
 }
 
 var (
-	structureTexts = ownerTextTable{
-		name: "structures", fromSQL: "structures t", ownerSQL: "t.owner_user_id",
-		columns: []string{"name", "purpose"},
-	}
 	structureVersionTexts = ownerTextTable{
 		name: "structure_versions", fromSQL: "structure_versions t JOIN structures st ON st.id = t.structure_id",
-		ownerSQL: "st.owner_user_id", columns: []string{"plan", "reason"},
+		ownerSQL: "st.owner_user_id", columns: []string{"name", "purpose", "plan", "reason"},
 	}
 	crewTexts = ownerTextTable{
 		name: "crews", fromSQL: "crews t JOIN structures st ON st.id = t.structure_id",

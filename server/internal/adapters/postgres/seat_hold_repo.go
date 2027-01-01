@@ -12,7 +12,10 @@ import (
 )
 
 func (r *CrewRepo) LockOpenSeatHolds(ctx context.Context, ownerUserID, crewID int64) (map[domain.SeatKey]int, error) {
-	querier := QuerierFromContext(ctx, r.pool)
+	querier, locking := TxFromContext(ctx)
+	if !locking {
+		return nil, fmt.Errorf("count the seat holds of crew %d: the lock needs a transaction", crewID)
+	}
 	if err := lockOwnedCrew(ctx, querier, ownerUserID, crewID); err != nil {
 		return nil, err
 	}
@@ -151,7 +154,7 @@ func mergeSeatHolds(ctx context.Context, querier Querier, from, into int64) erro
 		UPDATE seat_holds SET ended_at = now(), end_reason = $3
 		WHERE lineage_id = $1 AND ended_at IS NULL
 		  AND EXISTS (SELECT 1 FROM seat_holds kept WHERE kept.lineage_id = $2 AND kept.ended_at IS NULL)
-	`, from, into, string(domain.SeatHoldHandoffMerged)); err != nil {
+	`, from, into, string(domain.SeatHoldMerged)); err != nil {
 		return fmt.Errorf("end the place of lineage %d for the one of lineage %d: %w", from, into, err)
 	}
 	if _, err := querier.Exec(ctx, `UPDATE seat_holds SET lineage_id = $2 WHERE lineage_id = $1`, from, into); err != nil {

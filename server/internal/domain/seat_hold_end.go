@@ -10,13 +10,13 @@ const (
 	SeatHoldFreedByOwner     SeatHoldEnd = "freed_by_owner"
 	SeatHoldLaunchFailed     SeatHoldEnd = "launch_failed"
 	SeatHoldHandoffAbandoned SeatHoldEnd = "handoff_abandoned"
-	SeatHoldHandoffMerged    SeatHoldEnd = "handoff_merged"
+	SeatHoldMerged           SeatHoldEnd = "merged"
 )
 
 func AllSeatHoldEnds() []SeatHoldEnd {
 	return []SeatHoldEnd{
 		SeatHoldStopped, SeatHoldEndedByItself, SeatHoldExpired, SeatHoldMachineRevoked,
-		SeatHoldFreedByOwner, SeatHoldLaunchFailed, SeatHoldHandoffAbandoned, SeatHoldHandoffMerged,
+		SeatHoldFreedByOwner, SeatHoldLaunchFailed, SeatHoldHandoffAbandoned, SeatHoldMerged,
 	}
 }
 

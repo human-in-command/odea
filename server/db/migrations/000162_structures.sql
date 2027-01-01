@@ -3,23 +3,22 @@
 -- Additive, idempotent, single transaction. No existing row is read or changed.
 
 CREATE TABLE IF NOT EXISTS structures (
-    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    owner_user_id  BIGINT NOT NULL REFERENCES users(id),
-    name           TEXT NOT NULL,
-    purpose        TEXT NOT NULL,
-    content_key_id TEXT CHECK (content_key_id IS NULL OR length(btrim(content_key_id)) BETWEEN 1 AND 64),
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    owner_user_id BIGINT NOT NULL REFERENCES users(id),
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS ix_structures_owner
     ON structures (owner_user_id);
 
--- A version is a draft until validated_at is set. Its plan is never rewritten:
--- a change is another version.
+-- A version is a draft until validated_at is set. Its name, purpose and plan are
+-- never rewritten: a change is another version.
 CREATE TABLE IF NOT EXISTS structure_versions (
     id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     structure_id      BIGINT NOT NULL REFERENCES structures(id),
     number            INTEGER NOT NULL CHECK (number > 0),
+    name              TEXT NOT NULL,
+    purpose           TEXT NOT NULL,
     plan              TEXT NOT NULL,
     reason            TEXT,
     content_key_id    TEXT CHECK (content_key_id IS NULL OR length(btrim(content_key_id)) BETWEEN 1 AND 64),
@@ -84,7 +83,7 @@ CREATE TABLE IF NOT EXISTS seat_holds (
     started_at TIMESTAMPTZ NOT NULL,
     ended_at   TIMESTAMPTZ,
     end_reason TEXT CHECK (end_reason IN ('stopped', 'ended_by_itself', 'expired', 'machine_revoked',
-                   'freed_by_owner', 'launch_failed', 'handoff_abandoned', 'handoff_merged')),
+                   'freed_by_owner', 'launch_failed', 'handoff_abandoned', 'merged')),
     CHECK (lineage_id IS NOT NULL OR action_id IS NOT NULL),
     CHECK ((ended_at IS NULL) = (end_reason IS NULL))
 );
@@ -112,7 +111,8 @@ CREATE INDEX IF NOT EXISTS ix_seat_holds_action
     ON seat_holds (action_id)
     WHERE action_id IS NOT NULL;
 
--- Several paths end a launch. Whichever does, a place still waiting for its session is freed.
+-- A launch that fails, is refused or is cancelled frees the place still waiting for its session.
+-- A launch reported done without a session keeps its reservation.
 CREATE OR REPLACE FUNCTION fn_actions_end_seat_reservation()
 RETURNS TRIGGER AS $$
 BEGIN

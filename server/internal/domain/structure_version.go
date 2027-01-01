@@ -5,6 +5,8 @@ import "time"
 type StructureVersion struct {
 	StructureID     int64
 	Number          int
+	Name            string
+	Purpose         string
 	Plan            StructurePlan
 	Documents       map[PlanDocumentKey]int64
 	Reason          string

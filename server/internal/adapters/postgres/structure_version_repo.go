@@ -81,6 +81,14 @@ func (r *StructureRepo) insertStructureVersion(ctx context.Context, querier Quer
 	if err != nil {
 		return fmt.Errorf("encode the plan of structure %d: %w", version.StructureID, err)
 	}
+	name, _, err := r.crypto.sealContentText(domain.OwnerContentScope("structure_versions", "name", ownerUserID), version.Name)
+	if err != nil {
+		return fmt.Errorf("seal structure_versions.name: %w", err)
+	}
+	purpose, _, err := r.crypto.sealContentText(domain.OwnerContentScope("structure_versions", "purpose", ownerUserID), version.Purpose)
+	if err != nil {
+		return fmt.Errorf("seal structure_versions.purpose: %w", err)
+	}
 	plan, keyID, err := r.crypto.sealContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), string(encoded))
 	if err != nil {
 		return fmt.Errorf("seal structure_versions.plan: %w", err)
@@ -91,10 +99,10 @@ func (r *StructureRepo) insertStructureVersion(ctx context.Context, querier Quer
 	}
 	var versionID int64
 	if err := querier.QueryRow(ctx, `
-		INSERT INTO structure_versions (structure_id, number, plan, reason, content_key_id, author_session_id, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO structure_versions (structure_id, number, name, purpose, plan, reason, content_key_id, author_session_id, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		RETURNING id
-	`, version.StructureID, version.Number, plan, reason, keyID, version.AuthorSessionID, version.CreatedAt).Scan(&versionID); err != nil {
+	`, version.StructureID, version.Number, name, purpose, plan, reason, keyID, version.AuthorSessionID, version.CreatedAt).Scan(&versionID); err != nil {
 		return fmt.Errorf("insert version %d of structure %d: %w", version.Number, version.StructureID, err)
 	}
 	if len(version.Documents) == 0 {
@@ -119,12 +127,19 @@ func (r *StructureRepo) listStructureVersions(ctx context.Context, ownerUserID, 
 	var versions []domain.StructureVersion
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		version := domain.StructureVersion{StructureID: structureID}
-		var plan string
+		var name, purpose, plan string
 		var reason, keyID *string
 		var documents []byte
-		if err := rows.Scan(&version.Number, &plan, &reason, &keyID, &version.AuthorSessionID,
+		if err := rows.Scan(&version.Number, &name, &purpose, &plan, &reason, &keyID, &version.AuthorSessionID,
 			&version.CreatedAt, &version.ValidatedAt, &documents); err != nil {
 			return err
+		}
+		var err error
+		if version.Name, err = r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "name", ownerUserID), keyID, name); err != nil {
+			return fmt.Errorf("open structure_versions.name: %w", err)
+		}
+		if version.Purpose, err = r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "purpose", ownerUserID), keyID, purpose); err != nil {
+			return fmt.Errorf("open structure_versions.purpose: %w", err)
 		}
 		opened, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), keyID, plan)
 		if err != nil {
@@ -142,7 +157,7 @@ func (r *StructureRepo) listStructureVersions(ctx context.Context, ownerUserID, 
 		versions = append(versions, version)
 		return nil
 	}, `
-		SELECT v.number, v.plan, v.reason, v.content_key_id, v.author_session_id, v.created_at, v.validated_at,
+		SELECT v.number, v.name, v.purpose, v.plan, v.reason, v.content_key_id, v.author_session_id, v.created_at, v.validated_at,
 		       (SELECT COALESCE(jsonb_object_agg(d.document_key, d.document_id), '{}'::jsonb)
 		        FROM structure_version_documents d WHERE d.version_id = v.id)
 		FROM structure_versions v

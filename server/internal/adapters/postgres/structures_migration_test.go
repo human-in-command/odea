@@ -33,8 +33,8 @@ func TestStructuresMigration000162(t *testing.T) {
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
 		t.Fatalf("migrate 000162: %v", err)
 	}
-	structure := seed.id(`INSERT INTO structures (owner_user_id, name, purpose) VALUES ($1, 'Support', 'Answers customers') RETURNING id`, seed.user)
-	pgExec(t, ctx, pool, `INSERT INTO structure_versions (structure_id, number, plan) VALUES ($1, 1, '{}')`, structure)
+	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
+	pgExec(t, ctx, pool, `INSERT INTO structure_versions (structure_id, number, name, purpose, plan) VALUES ($1, 1, 'Support', 'Answers customers', '{}')`, structure)
 	body, err := fs.ReadFile(migrations.FS, "000162_structures.sql")
 	if err != nil {
 		t.Fatalf("read 000162: %v", err)
@@ -50,8 +50,8 @@ func TestStructuresMigration000162(t *testing.T) {
 			t.Errorf("%s is accepted", name)
 		}
 	}
-	refused("a second version 1", `INSERT INTO structure_versions (structure_id, number, plan) VALUES ($1, 1, '{}')`, structure)
-	refused("a version 0", `INSERT INTO structure_versions (structure_id, number, plan) VALUES ($1, 0, '{}')`, structure)
+	refused("a second version 1", `INSERT INTO structure_versions (structure_id, number, name, purpose, plan) VALUES ($1, 1, 'Support', 'Answers customers', '{}')`, structure)
+	refused("a version 0", `INSERT INTO structure_versions (structure_id, number, name, purpose, plan) VALUES ($1, 0, 'Support', 'Answers customers', '{}')`, structure)
 	position := `INSERT INTO structure_positions (structure_id, block_kind, block_key, x, y) VALUES ($1, $2, 'desk', $3::float8, 0)`
 	refused("a position that is not a number", position, structure, "seat", "NaN")
 	refused("an endless position", position, structure, "seat", "Infinity")

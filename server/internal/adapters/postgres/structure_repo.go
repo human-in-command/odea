@@ -26,22 +26,12 @@ func (r *StructureRepo) WithContentEncryption(mode domain.ContentEncryptionMode,
 }
 
 func (r *StructureRepo) CreateStructure(ctx context.Context, structure domain.StructureRecord, first domain.StructureVersion) (int64, error) {
-	name, keyID, err := r.crypto.sealContentText(domain.OwnerContentScope("structures", "name", structure.OwnerUserID), structure.Name)
-	if err != nil {
-		return 0, fmt.Errorf("seal structures.name: %w", err)
-	}
-	purpose, _, err := r.crypto.sealContentText(domain.OwnerContentScope("structures", "purpose", structure.OwnerUserID), structure.Purpose)
-	if err != nil {
-		return 0, fmt.Errorf("seal structures.purpose: %w", err)
-	}
 	var structureID int64
-	err = withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
 		if err := querier.QueryRow(txCtx, `
-			INSERT INTO structures (owner_user_id, name, purpose, content_key_id, created_at)
-			VALUES ($1, $2, $3, $4, $5)
-			RETURNING id
-		`, structure.OwnerUserID, name, purpose, keyID, structure.CreatedAt).Scan(&structureID); err != nil {
+			INSERT INTO structures (owner_user_id, created_at) VALUES ($1, $2) RETURNING id
+		`, structure.OwnerUserID, structure.CreatedAt).Scan(&structureID); err != nil {
 			return fmt.Errorf("insert structure: %w", err)
 		}
 		if err := saveStructurePositions(txCtx, querier, structureID, structure.Layout); err != nil {
@@ -83,22 +73,24 @@ func (r *StructureRepo) listStructures(ctx context.Context, ownerUserID int64, s
 			return err
 		}
 		var err error
-		if structure.Name, err = r.crypto.readContentText(domain.OwnerContentScope("structures", "name", ownerUserID), keyID, name); err != nil {
-			return fmt.Errorf("open structures.name %d: %w", structure.ID, err)
+		if structure.Name, err = r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "name", ownerUserID), keyID, name); err != nil {
+			return fmt.Errorf("open structure_versions.name of structure %d: %w", structure.ID, err)
 		}
-		if structure.Purpose, err = r.crypto.readContentText(domain.OwnerContentScope("structures", "purpose", ownerUserID), keyID, purpose); err != nil {
-			return fmt.Errorf("open structures.purpose %d: %w", structure.ID, err)
+		if structure.Purpose, err = r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "purpose", ownerUserID), keyID, purpose); err != nil {
+			return fmt.Errorf("open structure_versions.purpose of structure %d: %w", structure.ID, err)
 		}
 		structures = append(structures, structure)
 		return nil
 	}, `
-		SELECT st.id, st.owner_user_id, st.name, st.purpose, st.content_key_id, st.created_at,
-		       COALESCE(numbers.last, 0), COALESCE(numbers.last_validated, 0)
+		SELECT st.id, st.owner_user_id, shown.name, shown.purpose, shown.content_key_id, st.created_at,
+		       numbers.last, COALESCE(numbers.last_validated, 0)
 		FROM structures st
-		LEFT JOIN LATERAL (
+		CROSS JOIN LATERAL (
 			SELECT max(v.number) AS last, max(v.number) FILTER (WHERE v.validated_at IS NOT NULL) AS last_validated
 			FROM structure_versions v WHERE v.structure_id = st.id
-		) numbers ON TRUE
+		) numbers
+		JOIN structure_versions shown
+		  ON shown.structure_id = st.id AND shown.number = COALESCE(numbers.last_validated, numbers.last)
 		WHERE st.owner_user_id = $1 AND ($2::bigint IS NULL OR st.id = $2)
 		ORDER BY st.id
 	`, ownerUserID, structureID); err != nil {
