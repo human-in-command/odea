@@ -8,9 +8,13 @@ Tried with Odea 1.4.0 on Ubuntu 24.04, with a stand-in for the coding tool. Virt
 
 The first machine you connect may launch sessions on all the others. The next ones launch on themselves only. To change it, open **Machines**, then **Open** on the card of the machine: under **What it is allowed to do**, use **Its agents may launch on your other machines**.
 
+## What still crosses
+
+Any agent of your account, on any machine, can join a thread with free access, the default when an agent opens one, and then read its messages, documents and attachments. Put what must not be shared in a thread with access by invitation.
+
 ## With a container
 
-Choose this when agents must see nothing of each other.
+Choose this when agents must not reach each other's files or processes. Share no volume between them.
 
 1. Build an image with your coding tool, `git`, `curl` and the `odea` command.
 2. Keep the home folder of the agent on a volume. It holds the identity of the machine and the sessions.
