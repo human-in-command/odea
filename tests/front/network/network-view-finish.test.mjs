@@ -7,7 +7,7 @@ test('without tokens the view keeps its finish and lights', () => {
   const plain = viewFinish(() => '', false);
   for (const key of ['rough', 'metal', 'env', 'glow', 'trackWidth', 'groundFill', 'groundRim', 'plateLine']) assert.equal(plain[key], 1, key);
   assert.equal(plain.towerEdgeMix, 0);
-  assert.equal(plain.towerShadeMix, 0);
+  assert.equal(plain.towerLine, 1);
   assert.equal(plain.cross, '');
   assert.deepEqual(plain.lights, VIEW_LIGHTS.dark);
   assert.deepEqual(viewFinish(() => '', true).lights, VIEW_LIGHTS.light);

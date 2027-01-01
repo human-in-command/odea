@@ -12,10 +12,6 @@ export interface ViewFinish {
   groundRim: number;
   plateLine: number;
   towerEdgeMix: number;
-  towerShadeMix: number;
-  towerSheen: number;
-  towerFlat: number;
-  towerHollow: number;
   towerLine: number;
   cross: string;
   lights: ViewLights;
@@ -39,10 +35,6 @@ export function viewFinish(readVar: (name: string) => string, clair: boolean): V
     groundRim: num('ground-rim', 1, 4),
     plateLine: num('plate-line', 1, 3),
     towerEdgeMix: num('tower-edge-mix', 0, 1),
-    towerShadeMix: num('tower-shade-mix', 0, 1),
-    towerSheen: num('tower-sheen', 0, 1),
-    towerFlat: num('tower-flat', 0, 1),
-    towerHollow: num('tower-hollow', 0, 0.7),
     towerLine: num('tower-line', 1, 2.5),
     cross: ink('cross', ''),
     lights: {

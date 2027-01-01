@@ -80,14 +80,13 @@ export const VIEW_LIGHTS = {
   light: { key: '#fff1d6', rim: '#d8e6ff', sky: '#fbf8f0', floor: '#8f887c' },
 };
 
-export const PLAIN_SKIN = { towerEdgeMix: 0, towerShadeMix: 0, towerSheen: 0, towerFlat: 0, towerHollow: 0, towerLine: 1 };
+export const PLAIN_SKIN = { towerEdgeMix: 0, towerLine: 1 };
 
-export function towerPaper(fond: string, editorial: boolean): string {
-  const found = /^#([0-9a-f]{6})$/i.exec(fond);
-  if (editorial || !found) return fond;
-  const bits = parseInt(found[1], 16);
-  const grey = Math.round(0.2126 * (bits >> 16) + 0.7152 * ((bits >> 8) & 255) + 0.0722 * (bits & 255));
-  return '#' + grey.toString(16).padStart(2, '0').repeat(3);
+export const TOWER_PAPER = { dark: '#03050b', light: '#f4f5fb' };
+
+export function towerPaper(fond: string, clair: boolean, editorial: boolean): string {
+  if (editorial) return fond;
+  return clair ? TOWER_PAPER.light : TOWER_PAPER.dark;
 }
 
 export const EDITORIAL_METAL_DEFAULTS = Object.freeze({
