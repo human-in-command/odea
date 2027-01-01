@@ -331,11 +331,13 @@ function drawStates(z: Zones, sessions: SessionRow[], columns: string[]) {
   const chip = (id: string, label: string, n: number) => h('button', { class: `fb-chip${stateShown === id ? ' on' : ''}`,
     type: 'button', dataset: { fb: `state:${id}` }, 'aria-pressed': stateShown === id ? 'true' : 'false',
     onclick: () => { stateShown = id; render(); } }, id ? glyph(id) : null, label, h('span', { class: 'fb-n', text: String(n) }));
+  const scrolled = z.states.firstElementChild?.scrollLeft || 0;
   appendAll(clear(z.states), ended ? [] : [
     h('div', { class: 'fb-seg', role: 'group', 'aria-label': tp('sb.states_aria') },
       chip('', tp('sb.all'), sessions.length),
       counts(sessions, columns).map(({ column, n }) => chip(column, shortLabel(column), n))),
   ]);
+  if (scrolled && z.states.firstElementChild) z.states.firstElementChild.scrollLeft = scrolled;
 }
 
 function render() {

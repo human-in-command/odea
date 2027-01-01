@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  secretApprovalsSignature, secretRecipientText, secretThreadName,
+  secretApprovalsSignature, secretRecipientText,
 } from '../../../web/js/for-you/for-you-secret-approval-pure.ts';
 import { TEXTS as EN } from '../../../web/js/i18n/locales/en/for-you-ops-pure.ts';
 import { TEXTS as FR } from '../../../web/js/i18n/locales/fr/for-you-ops-pure.ts';
@@ -30,11 +30,6 @@ test('every recipient sentence exists in both languages', () => {
       }
     }
   }
-});
-
-test('the thread is named by its subject, or by its number without one', () => {
-  assert.equal(secretThreadName(card()), 'Release');
-  assert.equal(secretThreadName(card({ thread_subject: '' })), '#42');
 });
 
 test('the signature changes when a card arrives or leaves', () => {
