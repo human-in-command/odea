@@ -47,6 +47,9 @@ func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error
 }
 
 type memoryStore struct {
+	awaited    domain.AttentionFacts
+	unread     error
+	isReadable bool
 	threadStore
 	records  []domain.StructureRecord
 	versions map[int64][]domain.StructureVersion
@@ -164,7 +167,7 @@ func newBench() (*Service, *memoryStore) {
 	store.caller.Sessions = []int64{helper.SessionID}
 	agreements := &agreementStore{memoryStore: store}
 	return NewService(memoryTx{store: store}, Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store, Agreements: agreements, Relays: agreements,
+		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store, Agreements: agreements, Relays: agreements, Attention: store, Works: agreements, Readable: store,
 	}, store, fixedClock{}), store
 }
 

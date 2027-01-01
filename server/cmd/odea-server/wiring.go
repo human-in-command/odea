@@ -521,7 +521,7 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
-		Structures:        newStructuresService(clk, repos, st.eventBus),
+		Structures:        newStructuresService(clk, repos, st.eventBus, svcs.messaging),
 		Agreements:        svcs.agreements,
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
@@ -542,11 +542,11 @@ func newHTTPDependencies(
 	}
 }
 
-func newStructuresService(clk ports.Clock, repos repositories, bus ports.EventBus) *structuresapp.Service {
+func newStructuresService(clk ports.Clock, repos repositories, bus ports.EventBus, messaging *messagingapp.Service) *structuresapp.Service {
 	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
 		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures,
 		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
 		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, CrewDocuments: repos.crews,
-		Agreements: repos.crews, Relays: repos.crews,
+		Agreements: repos.crews, Relays: repos.crews, Attention: repos.crews, Works: repos.observations, Readable: messaging,
 	}, bus, clk)
 }
