@@ -8322,6 +8322,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/messages/{message_id}/reactions:
     post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReactionIn'
+        required: false
       operationId: post_threads_thread_id_messages_message_id_reactions
       summary: "Add reaction to message"
       tags:
@@ -9018,6 +9024,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestIn'
+        required: false
       operationId: post_threads_thread_id_requests
       summary: "Create a thread request"
       tags:
@@ -20232,6 +20244,14 @@ components:
           title: Previous Session Secret
           description: Secret already known for this session_key. It proves the right to attach to its open session or to resume its last closed one.
           writeOnly: true
+        wake_mode:
+          anyOf:
+            - type: string
+              enum:
+                - poll
+                - push
+            - type: 'null'
+          title: Wake Mode
       type: object
       title: DeclareBody
       examples:
@@ -21971,6 +21991,17 @@ components:
           maxLength: 20
           title: Status
           default: active
+        spaces:
+          anyOf:
+            - items:
+                type: string
+              type: array
+            - type: 'null'
+          title: Spaces
+        all_spaces:
+          type: boolean
+          title: All Spaces
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -22144,6 +22175,11 @@ components:
           maxLength: 200
           title: Audience Target
           default: ''
+        description:
+          type: string
+          maxLength: 4000
+          title: Description
+          default: ""
       additionalProperties: false
       type: object
       required:
@@ -25012,6 +25048,47 @@ components:
       additionalProperties: false
       type: object
       title: DoneBody
+    ReactionIn:
+      properties:
+        emoji:
+          type: string
+          title: Emoji
+      additionalProperties: false
+      type: object
+      title: ReactionIn
+    RequestIn:
+      properties:
+        content:
+          type: string
+          title: Content
+        summary:
+          type: string
+          title: Summary
+        reply_to:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Reply To
+        recipients:
+          items:
+            type: string
+          type: array
+          title: Recipients
+        options:
+          items:
+            anyOf:
+              - type: string
+              - type: object
+          type: array
+          title: Options
+        recommended:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Recommended
+      additionalProperties: false
+      type: object
+      title: RequestIn
     AttachmentIn:
       properties:
         name:

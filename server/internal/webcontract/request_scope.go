@@ -20,8 +20,6 @@ var repositoryRequests = requestScope{
 		"PATCH /api/v3/threads/{thread_id}/goal":                                              true,
 		"PATCH /api/v3/ui/threads/{thread_id}/goal":                                           true,
 		"POST /api/v3/threads/{thread_id}/goal":                                               true,
-		"POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions":                    true,
-		"POST /api/v3/threads/{thread_id}/requests":                                           true,
 		"POST /api/v3/ui/threads/{thread_id}/goal":                                            true,
 		"POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions":                 true,
 		"POST /api/v3/ui/threads/{thread_id}/requests":                                        true,
