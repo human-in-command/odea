@@ -153,6 +153,7 @@ type Action struct {
 	Parameters           []byte
 	Result               []byte
 	ResultSessionID      *int64
+	ReplacesSessionID    *int64
 	RequestedAt          time.Time
 	FinishedAt           *time.Time
 }

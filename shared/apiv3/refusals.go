@@ -160,6 +160,8 @@ const (
 	CodeNotReceived              RefusalCode = "not_received"
 	CodePendingRequests          RefusalCode = "pending_requests"
 	CodeLaunchChainRunning       RefusalCode = "launch_chain_running"
+	CodePausedSessionHoldsRole   RefusalCode = "paused_session_holds_role"
+	CodeReplacedSessionNotPaused RefusalCode = "replaced_session_not_paused"
 	CodeNoChainCandidate         RefusalCode = "no_chain_candidate"
 	CodeConfirmationRequired     RefusalCode = "confirmation_required"
 	CodeSelfContainedConfirmReq  RefusalCode = "self_contained_confirmation_required"
