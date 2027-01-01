@@ -7,12 +7,16 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (s *Service) List(ctx context.Context, actor domain.Actor) ([]domain.StructureRecord, error) {
+func (s *Service) List(ctx context.Context, actor domain.Actor, includesArchived bool) ([]domain.StructureRecord, error) {
 	editor, refusal := domain.StructureEditorOf(actor)
 	if refusal != nil {
 		return nil, refusal
 	}
-	return s.structures.ListStructures(ctx, editor.OwnerUserID)
+	records, err := s.structures.ListStructures(ctx, editor.OwnerUserID)
+	if err != nil || includesArchived {
+		return records, err
+	}
+	return slices.DeleteFunc(records, func(record domain.StructureRecord) bool { return record.ArchivedAt != nil }), nil
 }
 
 func (s *Service) Read(ctx context.Context, actor domain.Actor, structureID int64) (StructureView, error) {

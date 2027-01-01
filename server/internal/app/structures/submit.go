@@ -78,6 +78,10 @@ func (s *Service) apply(ctx context.Context, editor domain.StructureEditor, call
 	record := change.record
 	record.Crews = change.touched()
 	switch record.Gesture {
+	case domain.CrewChangeArchive:
+		if err := s.archive(ctx, editor.OwnerUserID, caller, record); err != nil {
+			return err
+		}
 	case domain.CrewChangeInstall:
 		crewID, err := s.crews.CreateCrew(ctx, editor.OwnerUserID, domain.Crew{
 			StructureID: record.StructureID, Version: record.Version, RepositoryID: record.Setup.RepositoryID,

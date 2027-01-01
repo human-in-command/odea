@@ -21,6 +21,8 @@ const (
 	CodeStaleVersion            RefusalCode = "stale_version"
 	CodeStructureUnchanged      RefusalCode = "structure_unchanged"
 	CodeStructureRequestPending RefusalCode = "structure_request_pending"
+	CodeStructureArchived       RefusalCode = "structure_archived"
+	CodeStructureFollowed       RefusalCode = "structure_followed"
 	CodeRollback                RefusalCode = "rollback"
 
 	// Validation & input bounds.

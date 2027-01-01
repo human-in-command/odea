@@ -36,6 +36,9 @@ func OutdatedStructureRequest() *Refusal {
 }
 
 func (change StructureChangeRecord) StillStands(target StructureRecord, crews map[int64]Crew) bool {
+	if target.ArchivedAt != nil {
+		return false
+	}
 	switch change.Gesture {
 	case CrewChangeEditDraft:
 		return target.LastValidated == 0 && target.LastVersion == change.Version && target.FollowedVersion() == change.BaseVersion
@@ -47,6 +50,8 @@ func (change StructureChangeRecord) StillStands(target StructureRecord, crews ma
 		return target.FollowedVersion() == change.Version && change.findsItsCrews(crews)
 	case CrewChangeRemove:
 		return change.findsItsCrews(crews)
+	case CrewChangeArchive:
+		return true
 	}
 	return false
 }
@@ -62,6 +67,8 @@ func (change StructureChangeRecord) competesWith(other StructureChangeRecord) bo
 	switch change.Gesture {
 	case CrewChangeEditDraft, CrewChangeValidate:
 		return other.StructureID == change.StructureID && (other.Gesture == CrewChangeEditDraft || other.Gesture == CrewChangeValidate)
+	case CrewChangeArchive:
+		return other.StructureID == change.StructureID && other.Gesture == CrewChangeArchive
 	case CrewChangeInstall:
 		return other.StructureID == change.StructureID && other.Setup != nil && change.Setup != nil &&
 			sameOptionalID(other.Setup.RepositoryID, change.Setup.RepositoryID)
@@ -143,6 +150,10 @@ func (change StructureChangeRecord) whatWasApplied() string {
 		return "the crew now follows this structure"
 	case CrewChangeRemove:
 		return "the crew is removed"
+	case CrewChangeArchive:
+		return "the structure is archived"
+	case CrewChangeRestore:
+		return "the structure is restored"
 	}
 	return "it applies now"
 }

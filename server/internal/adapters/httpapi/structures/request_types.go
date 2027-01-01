@@ -37,6 +37,14 @@ type validateStructureBody struct {
 	ValidatedVersion int `json:"validated_version" api:"required"`
 }
 
+type archiveStructureBody struct {
+	Reason string `json:"reason" api:"max=500"`
+}
+
+type restoreStructureBody struct {
+	Reason string `json:"reason" api:"max=500"`
+}
+
 type decisionBody struct {
 	Reason  string `json:"reason" api:"max=500"`
 	Confirm bool   `json:"confirm"`
