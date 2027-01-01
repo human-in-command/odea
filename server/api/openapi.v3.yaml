@@ -13,6 +13,9 @@ info:
     - Canonical routes in `paths` are the target contract for the Go server implementation.
 
 
+    - `session_id` is unique. A `code` is not: the sessions that succeed each other through handoffs share it. Ending a session by a code two open sessions share answers `409 session_ambiguous`.
+
+
     - Operator UI routes that mirror an agent endpoint carry `x-odea-ui-mirror-of` so both can share a single domain handler with distinct auth contexts.
 
     - Review decks (/decks/*) and single markdown documents (/documents/*) are distinct resources; their parallel lifecycle actions (archive, restore, pin, unpin) carry `x-odea-parallel-of`.
@@ -7993,6 +7996,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LaunchIn'
       responses:
         '201':
           description: Successful response
@@ -9183,7 +9192,7 @@ paths:
             type: integer
             title: Thread Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -19138,7 +19147,7 @@ components:
       type: apiKey
       in: header
       name: X-Odea-Session
-      description: Active agent session identifier or code. A session declared with a session_secret also sends it in X-Odea-Session-Secret.
+      description: Active agent session identifier or code. A session declared with a session_secret also sends it in X-Odea-Session-Secret. A code shared by several open sessions names the one the secret proves, and the current relay without a secret.
     SessionSecretHeader:
       type: apiKey
       in: header
@@ -21016,6 +21025,10 @@ components:
         origin_thread_id:
           type: integer
           title: Origin Thread Id
+        confirm_untested_version:
+          type: boolean
+          title: Confirm Untested Version
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -22952,6 +22965,10 @@ components:
           type: boolean
           title: Confirm Running
           default: false
+        confirm_untested_version:
+          type: boolean
+          title: Confirm Untested Version
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -23636,6 +23653,16 @@ components:
             - type: boolean
             - type: 'null'
           title: Parallel Accounts
+        version_major:
+          anyOf:
+            - type: string
+              maxLength: 20
+            - type: 'null'
+          title: Version Major
+        untested_major:
+          type: boolean
+          title: Untested Major
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -23912,6 +23939,10 @@ components:
         confirm_exhausted:
           type: boolean
           title: Confirm Exhausted
+          default: false
+        confirm_untested_version:
+          type: boolean
+          title: Confirm Untested Version
           default: false
       additionalProperties: false
       type: object
@@ -25048,6 +25079,10 @@ components:
               maxLength: 20
             - type: 'null'
           title: Mode
+        confirm_untested_version:
+          type: boolean
+          title: Confirm Untested Version
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -30715,6 +30750,10 @@ components:
           $ref: '#/components/schemas/Apiv3LaunchConsent'
         level:
           type: integer
+        major_confirmed_at:
+          type: string
+        major_confirmed_by:
+          type: string
         mcp:
           $ref: '#/components/schemas/Apiv3InstallationMCP'
         measured_at:
@@ -30749,12 +30788,16 @@ components:
           type:
             - integer
             - 'null'
+        untested_major:
+          type: boolean
         update:
           $ref: '#/components/schemas/Apiv3ToolUpdateProgress'
         version:
           type:
             - string
             - 'null'
+        version_major:
+          type: string
     Apiv3MachineInventory:
       type: object
       required:
@@ -43982,7 +44025,13 @@ components:
             - rejected
         target_thread_id:
           type: integer
+        tested_max:
+          type: string
+        tested_min:
+          type: string
         tool:
+          type: string
+        tool_version:
           type: string
     DomainLeftEvent:
       type: object

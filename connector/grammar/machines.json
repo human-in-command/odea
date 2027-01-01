@@ -275,6 +275,14 @@
           "help": "launch anyway while Odea is already trying the same role in this thread (refused with 409 launch_chain_running otherwise); separate from --confirm, which approves a long brief"
         },
         {
+          "name": "confirm_untested_version",
+          "flags": [
+            "--confirm-untested-version"
+          ],
+          "type": "flag",
+          "help": "launch on a major version of the tool that Odea was not tested with, confirmed once per machine and tool (refused with 409 untested_major_version otherwise)"
+        },
+        {
           "name": "file",
           "former": "fichier",
           "flags": [

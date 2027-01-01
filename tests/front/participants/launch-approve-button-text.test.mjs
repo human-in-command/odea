@@ -50,7 +50,7 @@ test('a line refused for approval, with its button, does not send to the Machine
     candidats: async () => ({ sessions: [], agents: [], equipe: [] }), readOffers: NO_DATA,
     launch, onLaunched: NO_DATA, afterLaunches: NO_DATA,
     lines: [{ state: 'nouvelle', role: 'dev', machine: 'host', tool: 'claude-code', error: 'before',
-      approval: { machine_id: 10, machine: 'host', key: '/home/dev/app', path: '/home/dev/app' }, exhausted: null }],
+      approval: { machine_id: 10, machine: 'host', key: '/home/dev/app', path: '/home/dev/app' }, pending: null }],
   }).open();
   const group = all(doc.body).find((n) => String(n.className).includes('cp-request'));
   const button = group && all(group).find((n) => n.tagName === 'BUTTON' && String(n.className).includes('primary'));

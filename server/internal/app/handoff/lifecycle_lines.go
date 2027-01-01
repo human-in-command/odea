@@ -54,16 +54,13 @@ func (s *Service) handoffEventData(ctx context.Context, h domain.Handoff, old do
 	return domain.HandoffEventData(h, requester, before, after, params.CreditSwitch)
 }
 
-func (s *Service) successorRelayRank(ctx context.Context, handoff domain.Handoff) int {
-	var rank int
-	s.readForLine(ctx, handoff.ID, "relay rank", func(readCtx context.Context) error {
-		before, err := s.stores.HandoffRelay.SessionRelayRank(readCtx, handoff.SessionID)
-		if err == nil && before > 0 {
-			rank = before + 1
-		}
+func (s *Service) readSuccession(ctx context.Context, handoff domain.Handoff, successorID int64) domain.Succession {
+	var next domain.Succession
+	s.readForLine(ctx, handoff.ID, "succession", func(readCtx context.Context) (err error) {
+		next, err = s.stores.HandoffRelay.ReadSuccession(readCtx, handoff.SessionID, successorID)
 		return err
 	})
-	return rank
+	return next
 }
 
 // readForLine runs a read made only for a thread line inside its own savepoint:

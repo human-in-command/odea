@@ -143,7 +143,7 @@ func (s *Service) rescueHandoffSetup(
 		(!prep.ToolChanged || domain.ToolSupportsIsolation(prep.Tool)) {
 		prep.Isolation = iso
 	}
-	consent, err := s.handoffConsentRefusal(ctx, domain.ActorOperator, sess, prep.Tool)
+	consent, err := s.handoffSetupRefusal(ctx, domain.ActorOperator, sess, prep.Tool)
 	if err != nil {
 		return preparedHandoff{}, err
 	}

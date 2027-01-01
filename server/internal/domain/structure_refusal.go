@@ -5,15 +5,15 @@ import (
 	"strings"
 )
 
-func (situation CrewSituation) refuseFixed(requester CrewMember, why string) StructureAnswer {
-	return refuseGesture(StructureReasonForbidden, why, situation.changeOrTellAbove(requester))
+func (situation CrewSituation) refuseFixed(requester CrewMember, ground StructureGround, why string) StructureAnswer {
+	return refuseGesture(StructureReasonForbidden, ground, why, situation.changeOrTellAbove(requester))
 }
 
-func (situation CrewSituation) refuseLimit(requester CrewMember, why string) StructureAnswer {
+func (situation CrewSituation) refuseLimit(requester CrewMember, ground StructureGround, why string) StructureAnswer {
 	if requester.Party == PlanPartyOutside {
-		return refuseGesture(StructureReasonLimitReached, "No other thread can be opened there now.", outsideWaits)
+		return refuseGesture(StructureReasonLimitReached, ground, "No other thread can be opened there now.", outsideWaits)
 	}
-	return refuseGesture(StructureReasonLimitReached, why, situation.changeOrTellAbove(requester))
+	return refuseGesture(StructureReasonLimitReached, ground, why, situation.changeOrTellAbove(requester))
 }
 
 const outsideWaits = "Try again later, or reply in a thread you already take part in."
@@ -34,29 +34,29 @@ func (situation CrewSituation) tellAbove(requester CrewMember) CrewMember {
 	return CrewMember{Party: PlanPartySeat, Seat: above}
 }
 
-func (situation CrewSituation) refuseOutside(requester CrewMember, why string) StructureAnswer {
+func (situation CrewSituation) refuseOutside(requester CrewMember, ground StructureGround, why string) StructureAnswer {
 	switch {
 	case requester.Party == PlanPartyOwner:
-		return refuseGesture(StructureReasonOutside, why, "Invite them into another thread.")
+		return refuseGesture(StructureReasonOutside, ground, why, "Invite them into another thread.")
 	case requester.Party != PlanPartyOutside:
-		return refuseGesture(StructureReasonOutside, why, situation.changeOrTellAbove(requester))
+		return refuseGesture(StructureReasonOutside, ground, why, situation.changeOrTellAbove(requester))
 	}
 	for _, seat := range situation.Plan.Seats {
 		if seat.OpensThreads.opensFor(PlanPartyOutside) && !seat.OpensThreads.isNever() {
-			answer := refuseGesture(StructureReasonOutside, why,
+			answer := refuseGesture(StructureReasonOutside, ground, why,
 				fmt.Sprintf("Ask seat %q for a thread: it opens them at the request of the outside.", seat.Key))
 			answer.OpenSeat = seat.Key
 			return answer
 		}
 	}
-	return refuseGesture(StructureReasonOutside, why, "Nothing here is open to the outside. Ask the person this thread belongs to.")
+	return refuseGesture(StructureReasonOutside, ground, why, "Nothing here is open to the outside. Ask the person this thread belongs to.")
 }
 
 func (situation CrewSituation) refusePaused(requester CrewMember) StructureAnswer {
 	if requester.Party == PlanPartyOutside {
-		return refuseGesture(StructureReasonCrewPaused, "Nothing new can start here now.", outsideWaits)
+		return refuseGesture(StructureReasonCrewPaused, StructureGround{}, "Nothing new can start here now.", outsideWaits)
 	}
-	return refuseGesture(StructureReasonCrewPaused,
+	return refuseGesture(StructureReasonCrewPaused, StructureGround{},
 		fmt.Sprintf("The crew is paused until an agent at the right level holds %s. Nothing new starts.",
 			quotedSeats(situation.pausingSeats())),
 		fmt.Sprintf("Finish, reply, close or hand off what is in progress. If this cannot wait, tell %s.",

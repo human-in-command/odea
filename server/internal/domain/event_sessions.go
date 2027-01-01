@@ -63,6 +63,9 @@ type LaunchFailedEvent struct {
 	State          LaunchFailureState `json:"state,omitempty"`
 	TargetThreadID int64              `json:"target_thread_id,omitempty"`
 	Tool           string             `json:"tool,omitempty"`
+	TestedMax      string             `json:"tested_max,omitempty"`
+	TestedMin      string             `json:"tested_min,omitempty"`
+	ToolVersion    string             `json:"tool_version,omitempty"`
 }
 
 func (LaunchFailedEvent) Kind() EventKind { return EventKindLaunchFailed }

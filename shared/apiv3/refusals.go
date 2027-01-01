@@ -309,7 +309,8 @@ const (
 
 	// A spawn aimed at a subscription with no credit left (#912): the
 	// interface writes its sentence from the structured details.
-	CodeAccountExhausted RefusalCode = "account_exhausted"
+	CodeAccountExhausted     RefusalCode = "account_exhausted"
+	CodeUntestedMajorVersion RefusalCode = "untested_major_version"
 
 	// An explicit launch or wake aimed at an account whose credential/key is
 	// missing, refused, or unavailable on the target machine (#2324).
@@ -358,6 +359,8 @@ func NormalizeLaunchReasonCode(raw string) RefusalCode {
 		return CodeProjectCommandsNotApproved
 	case CodeAccountExhausted:
 		return CodeAccountExhausted
+	case CodeUntestedMajorVersion:
+		return CodeUntestedMajorVersion
 	case CodeAccountCredentialUnavailable:
 		return CodeAccountCredentialUnavailable
 	case CodeExplicitAccountRequired:

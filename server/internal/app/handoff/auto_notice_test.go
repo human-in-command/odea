@@ -235,6 +235,10 @@ func (r *autoNoticeTestRepo) SetHandoffEnd(_ context.Context, handoffID int64, e
 	return nil
 }
 
+func (r *autoNoticeTestRepo) ReadSuccession(context.Context, int64, int64) (domain.Succession, error) {
+	return domain.Succession{}, nil
+}
+
 func (r *autoNoticeTestRepo) CompleteHandoffAttachment(
 	_ context.Context,
 	handoffID, _, _, successorSessionID int64,

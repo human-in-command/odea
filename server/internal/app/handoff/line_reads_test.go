@@ -115,6 +115,10 @@ type lineRelay struct {
 	store *lineStore
 }
 
+func (r lineRelay) ReadSuccession(context.Context, int64, int64) (domain.Succession, error) {
+	return domain.Succession{}, nil
+}
+
 func (r lineRelay) CompleteHandoffAttachment(_ context.Context, _, _, _, _ int64, _ string, data []byte, _ time.Time) (bool, []domain.HandoffTransferredThread, error) {
 	r.store.lines = append(r.store.lines, data)
 	return true, nil, nil
@@ -244,7 +248,9 @@ func (abandonedRelay) SetAbandonedHandoffSuccessor(context.Context, int64, int64
 
 type rankedRelay struct{ lineRelay }
 
-func (rankedRelay) SessionRelayRank(context.Context, int64) (int, error) { return 6, nil }
+func (rankedRelay) ReadSuccession(context.Context, int64, int64) (domain.Succession, error) {
+	return domain.Succession{PredecessorRank: 6}, nil
+}
 
 func TestHandoffLineCountsTheRelayOnlyWhenTheCodeIsKept(t *testing.T) {
 	for _, kept := range []bool{true, false} {

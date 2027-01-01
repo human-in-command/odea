@@ -275,6 +275,7 @@ export const TEXTS: Record<string, string> = {
   'ev.repository_needs_approval': 'Le projet {repository} n’est pas encore approuvé sur {machine} : approuve-le dans la vue Machines, puis relance.',
   'ev.repository_approve_here': 'Le projet {repository} n’est pas encore approuvé sur {machine}.',
   'ev.account_exhausted': 'L’abonnement {label} n’a plus de crédit pour {outil} : laisse Odea choisir avec un niveau, attends la remise à zéro, ou confirme le lancement malgré l’épuisement.',
+  'ev.untested_major_version': '{tool} {version} sur {machine} est une nouvelle version majeure qu’Odea n’a pas essayée (essayées : {min} à {max}).',
   'ev.account_exhausted_reset': 'Remise à {reset}.',
   'ev.quiet_more_events': 'et {n} autres',
   'ev.end_warned': '{qui} n’a plus de fil ouvert et sera terminée dans {minutes} min',

@@ -15,11 +15,11 @@ type sessionRefStubRepo struct {
 	byID   map[int64]domain.SessionDetail
 }
 
-func (r *sessionRefStubRepo) GetSessionByCode(_ context.Context, code string) (domain.SessionDetail, error) {
+func (r *sessionRefStubRepo) ListRelaysByCode(_ context.Context, code string) ([]domain.SessionDetail, error) {
 	if s, ok := r.byCode[code]; ok {
-		return s, nil
+		return []domain.SessionDetail{s}, nil
 	}
-	return domain.SessionDetail{}, domain.ErrNotFound
+	return nil, nil
 }
 
 func (r *sessionRefStubRepo) GetSessionByID(_ context.Context, id int64) (domain.SessionDetail, error) {
@@ -52,9 +52,12 @@ func TestResolveSessionRefCodeBeforeID(t *testing.T) {
 	}, nil)
 
 	ctx := context.Background()
+	resolve := func(ref string) (domain.SessionDetail, error) {
+		return svc.resolveSessionRef(ctx, authports.AuthCredentials{SessionRef: ref}, 0)
+	}
 
 	// All-digit 5-character code must resolve by code even when a session with that numeric ID also exists.
-	got, err := svc.resolveSessionRef(ctx, "23456")
+	got, err := resolve("23456")
 	if err != nil {
 		t.Fatalf("resolveSessionRef(23456): %v", err)
 	}
@@ -63,7 +66,7 @@ func TestResolveSessionRefCodeBeforeID(t *testing.T) {
 	}
 
 	// Plain numeric session ID without a matching code falls back to GetSessionByID.
-	got, err = svc.resolveSessionRef(ctx, "42")
+	got, err = resolve("42")
 	if err != nil {
 		t.Fatalf("resolveSessionRef(42): %v", err)
 	}
@@ -72,14 +75,14 @@ func TestResolveSessionRefCodeBeforeID(t *testing.T) {
 	}
 
 	// Unknown numeric ref returns 401 unknown_session.
-	if _, err := svc.resolveSessionRef(ctx, "99999"); err == nil {
+	if _, err := resolve("99999"); err == nil {
 		t.Fatal("expected error for unknown numeric ref")
 	} else if status, env := domain.ToErrorResponse(err); status != 401 || env.Error != apiv3.CodeUnknownSession {
 		t.Fatalf("unknown numeric ref: status=%d code=%s, want 401/unknown_session", status, env.Error)
 	}
 
 	// Unknown non-numeric code returns 401 unknown_session.
-	if _, err := svc.resolveSessionRef(ctx, "zzzzz"); err == nil {
+	if _, err := resolve("zzzzz"); err == nil {
 		t.Fatal("expected error for unknown code")
 	} else if status, env := domain.ToErrorResponse(err); status != 401 || env.Error != apiv3.CodeUnknownSession {
 		t.Fatalf("unknown code: status=%d code=%s, want 401/unknown_session", status, env.Error)
