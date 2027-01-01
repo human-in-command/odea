@@ -319,7 +319,7 @@ export const TEXTS: Record<string, string> = {
   'structures.req_what_install_unread': 'A crew “{crew}” would be created on “{structure}”, for a repository whose name could not be read.',
   'structures.req_seat_count': '{seat} ({count})',
   'structures.req_seats_in': '{seats} in {crew}',
-  'structures.req_held': 'These seats are held and lose something: {list}. What they lose waits until they are ready.',
+  'structures.req_held': 'These seats are held and lose something: {list}. Their crew does not change until they are ready.',
   'structures.req_open_thread': 'The outside may enter the thread “{thread}”. Pinned documents: {documents}.',
   'structures.req_open_thread_bare': 'The outside may enter the thread “{thread}”.',
   'structures.req_field_holders': 'Agents at the {seat} seat, at most',

@@ -97,7 +97,9 @@ function heldText(card: StructureRequestCard): string {
 }
 
 function goneSeats(card: StructureRequestCard): string {
-  if (card.gesture !== 'replace') return '';
+  const stops = card.gesture === 'replace'
+    || ((card.gesture === 'validate' || card.gesture === 'edit_draft') && (card.crews || []).length > 0);
+  if (!stops) return '';
   const gone = (card.comparison.changes || []).filter((change) => change.object === 'seat' && change.kind === 'removed' && !change.field)
     .map((change) => nameIn(card, change));
   return gone.length ? tn('structures.req_seats_gone', gone.length, { seats: listed(gone) }) : '';
