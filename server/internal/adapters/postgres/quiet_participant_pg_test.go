@@ -169,6 +169,19 @@ func TestWhatCallsAQuietParticipantPG17(t *testing.T) {
 	}
 }
 
+func TestTheOwnerOfTheThreadCallsTheAgentOfAnotherAccountPG17(t *testing.T) {
+	bench := newQuietBench(t)
+	person := bench.id(`INSERT INTO users (login, display_name, email) VALUES ('bob', 'Bob', 'bob@example.test') RETURNING id`)
+	machine := bench.id(`INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'box-bob', 'machine') RETURNING id`, person)
+	agent := bench.id(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'visitor', 'codex', '') RETURNING id`, machine)
+	visitor := bench.session(agent, "", nil)
+	bench.join(bench.thread, agent, visitor, false)
+	held := bench.post(bench.thread, "message", nil)
+	bench.expect("an ordinary message", visitor)
+	calling := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content) VALUES ($1, $2, 'message', $3, 'hello') RETURNING id`, bench.thread, bench.user, bench.owner)
+	bench.expect("the owner of the thread", visitor, held, calling)
+}
+
 func TestAHeldMessageIsNotReportedAsNotReceivedPG17(t *testing.T) {
 	bench := newQuietBench(t)
 	worker := postgres.NewWorkerRepo(bench.pool)

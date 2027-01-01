@@ -35,6 +35,7 @@ const quietMessageFactsSQL = `
 	     AND (tp.session_id IS NULL OR tp.session_id = s.id)
 	     AND NOT tp.woken_by_all
 	LEFT JOIN thread_receipts tr ON tr.session_id = s.id AND tr.thread_id = tp.thread_id
+	JOIN threads th ON th.id = tp.thread_id
 	JOIN messages m ON m.thread_id = tp.thread_id
 	     AND m.id > GREATEST(tp.reads_from, COALESCE(tr.received_upto, 0))
 	CROSS JOIN LATERAL (
@@ -43,7 +44,7 @@ const quietMessageFactsSQL = `
 	               LEFT JOIN machines author_machine ON author_machine.id = author.machine_id
 	               WHERE author.id = m.author_agent
 	                 AND author.agent_type = 'human'
-	                 AND COALESCE(author.user_id, author_machine.owner_user_id) = COALESCE(sa.user_id, sm.owner_user_id)
+	                 AND COALESCE(author.user_id, author_machine.owner_user_id) IN (th.owner_user_id, COALESCE(sa.user_id, sm.owner_user_id))
 	           ) AS from_owner,
 	           m.withdrawn_at IS NULL AND EXISTS (
 	               SELECT 1 FROM request_statuses rs
@@ -221,9 +222,14 @@ func keepQuietParticipation(ctx context.Context, querier Querier, threadID, pred
 	if _, err := querier.Exec(ctx, `
 		UPDATE thread_participants successor
 		SET woken_by_all = FALSE
-		FROM thread_participants predecessor
-		WHERE predecessor.thread_id = $1 AND predecessor.session_id = $2 AND NOT predecessor.woken_by_all
-		  AND successor.thread_id = $1 AND successor.session_id = $3
+		WHERE successor.thread_id = $1 AND successor.session_id = $3
+		  AND NOT COALESCE(
+		      (SELECT bool_or(predecessor.woken_by_all) FROM thread_participants predecessor
+		       WHERE predecessor.thread_id = $1 AND predecessor.session_id = $2),
+		      (SELECT NOT former.left_quiet FROM thread_receipts former
+		       WHERE former.thread_id = $1 AND former.session_id = $2),
+		      TRUE
+		  )
 	`, threadID, predecessorSessionID, successorSessionID); err != nil {
 		return fmt.Errorf("keep quiet participation %d -> %d in thread %d: %w", predecessorSessionID, successorSessionID, threadID, err)
 	}

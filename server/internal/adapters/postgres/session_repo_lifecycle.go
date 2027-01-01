@@ -236,7 +236,7 @@ func cleanupEndedSessionThread(ctx context.Context, q Querier, th endedSessionTh
 			return err
 		}
 	}
-	if err := removeEndedSessionParticipant(ctx, q, th.id, sessionID); err != nil {
+	if err := removeEndedSessionParticipant(ctx, q, th.id, sessionID, now); err != nil {
 		return err
 	}
 	if th.state != domain.ThreadStateOpen {
@@ -418,11 +418,24 @@ func liftEndedSessionMandate(ctx context.Context, q Querier, threadID int64) err
 	return nil
 }
 
-func removeEndedSessionParticipant(ctx context.Context, q Querier, threadID, sessionID int64) error {
-	if _, err := q.Exec(ctx, `
-		DELETE FROM thread_participants
-		WHERE thread_id = $1 AND session_id = $2
-	`, threadID, sessionID); err != nil {
+func removeEndedSessionParticipant(ctx context.Context, querier Querier, threadID, sessionID int64, now time.Time) error {
+	if _, err := querier.Exec(ctx, `
+		WITH gone AS (
+			DELETE FROM thread_participants
+			WHERE thread_id = $1 AND session_id = $2
+			RETURNING session_id, thread_id, reads_from, woken_by_all
+		)
+		INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode, left_quiet)
+		SELECT gone.session_id, gone.thread_id, gone.reads_from, $3::timestamptz, 'push', NOT gone.woken_by_all
+		FROM gone
+		WHERE NOT gone.woken_by_all OR EXISTS (
+			SELECT 1 FROM thread_receipts former
+			WHERE former.session_id = gone.session_id AND former.thread_id = gone.thread_id AND former.left_quiet
+		)
+		ON CONFLICT (session_id, thread_id) DO UPDATE
+		SET left_quiet = EXCLUDED.left_quiet,
+		    received_upto = GREATEST(thread_receipts.received_upto, EXCLUDED.received_upto)
+	`, threadID, sessionID, now); err != nil {
 		return fmt.Errorf("remove session %d from thread %d: %w", sessionID, threadID, err)
 	}
 	return nil
