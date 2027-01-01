@@ -40,7 +40,7 @@ func TestMachineProjectLaunchStateAgreesWithTheLaunch(t *testing.T) {
 				launchable = true
 			}
 		}
-		got := domain.MachineProjectLaunchState("app", path, path, tc.toApprove, tc.choices, insts, insts, tc.marks, accounts)
+		got := domain.MachineProjectLaunchState("app", path, path, tc.toApprove, tc.choices, domain.PrepareDeclarations(insts), insts, tc.marks, accounts)
 		if (got == apiv3.ProjectLaunchLaunchable) != launchable {
 			t.Errorf("%s: screen says %q, the launch says launchable=%v", tc.name, got, launchable)
 		}

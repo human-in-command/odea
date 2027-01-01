@@ -51,7 +51,7 @@ func TestMachineProjectLaunchStateFollowsTheLaunch(t *testing.T) {
 		{"a suspended or at-zero subscription does not change it", false, confirmed, both, clientMarks, suspendedZDR, apiv3.ProjectLaunchLaunchable},
 	}
 	for _, tc := range cases {
-		got := MachineProjectLaunchState("app", path, path, tc.toApprove, tc.choices, tc.insts, tc.insts, tc.marks, tc.accounts)
+		got := MachineProjectLaunchState("app", path, path, tc.toApprove, tc.choices, PrepareDeclarations(tc.insts), tc.insts, tc.marks, tc.accounts)
 		if got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
 		}

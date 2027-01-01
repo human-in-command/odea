@@ -17,6 +17,7 @@ type DeclaredRepo struct {
 	Name      string
 	Path      string
 	ToApprove bool
+	Tool      string
 }
 
 type UnapprovedRepository struct {
@@ -225,26 +226,35 @@ func ExtractDeclaredRepos(rawCaps []byte) []DeclaredRepo {
 	return out
 }
 
-func DeclaredRepositoryPaths(installations []Installation, repo string) []string {
+func PrepareDeclarations(installations []Installation) []DeclaredRepo {
+	var out []DeclaredRepo
+	for _, inst := range installations {
+		for _, entry := range ExtractDeclaredRepos(inst.Capabilities) {
+			entry.Tool = inst.Tool
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
+func DeclaredRepositoryPaths(declared []DeclaredRepo, repo string) []string {
 	targetKey := normalizeRepoNameKey(repo)
 	if targetKey == "" {
 		return nil
 	}
 	var found []string
 	seen := make(map[string]struct{})
-	for _, inst := range installations {
-		for _, entry := range ExtractDeclaredRepos(inst.Capabilities) {
-			if normalizeRepoNameKey(entry.Name) != targetKey {
-				continue
-			}
-			key := CanonicalRepoPathKey(entry.Path)
-			if key == "" {
-				continue
-			}
-			if _, ok := seen[key]; !ok {
-				seen[key] = struct{}{}
-				found = append(found, key)
-			}
+	for _, entry := range declared {
+		if normalizeRepoNameKey(entry.Name) != targetKey {
+			continue
+		}
+		key := CanonicalRepoPathKey(entry.Path)
+		if key == "" {
+			continue
+		}
+		if _, ok := seen[key]; !ok {
+			seen[key] = struct{}{}
+			found = append(found, key)
 		}
 	}
 	return found
@@ -264,7 +274,7 @@ func lexicalPath(raw string) string {
 // The folder designates the project when both are given, as it does on the machine.
 // A project neither declared nor decided on is unknown here (nil): the machine judges it.
 func RepositoryToApprove(tool string, installations []Installation, repo, folder string, choices []InventoryChoice) *UnapprovedRepository {
-	aimed, repoKey := aimedRepository(tool, installations, repo, folder, choices)
+	aimed, repoKey := aimedRepository(tool, PrepareDeclarations(installations), repo, folder, choices)
 	if aimed == nil {
 		return nil
 	}
@@ -292,16 +302,15 @@ func RepositoryLaunchApproved(toApprove bool, repoKey string, choices []Inventor
 	return approved
 }
 
-func aimedRepository(tool string, installations []Installation, repo, folder string, choices []InventoryChoice) (*DeclaredRepo, string) {
+func aimedRepository(tool string, declared []DeclaredRepo, repo, folder string, choices []InventoryChoice) (*DeclaredRepo, string) {
 	// The launched tool's own names come first: they resolve the project on the machine.
 	normTool := strings.ToLower(NormalizeToolAlias(tool))
 	var known, others []DeclaredRepo
-	for _, inst := range installations {
-		declared := ExtractDeclaredRepos(inst.Capabilities)
-		if strings.EqualFold(NormalizeToolAlias(inst.Tool), normTool) {
-			known = append(known, declared...)
+	for _, entry := range declared {
+		if strings.EqualFold(NormalizeToolAlias(entry.Tool), normTool) {
+			known = append(known, entry)
 		} else {
-			others = append(others, declared...)
+			others = append(others, entry)
 		}
 	}
 	known = append(known, others...)

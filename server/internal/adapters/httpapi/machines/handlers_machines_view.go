@@ -350,9 +350,11 @@ func (h *Handler) buildMachineRepositories(
 	choices := inventoryChoicesOf(machineID, idx.choicesByMachine[machineID])
 	reposOut := make([]machineRepositoryJSON, 0, len(repoKeys))
 	launchOK := rules != nil
-	var declaredInsts, availableInsts []domain.Installation
+	var prepared []domain.DeclaredRepo
+	var availableInsts []domain.Installation
 	if launchOK {
-		declaredInsts, availableInsts = rules.Installations[machineID], rules.Available[machineID]
+		prepared = domain.PrepareDeclarations(rules.Installations[machineID])
+		availableInsts = rules.Available[machineID]
 	}
 	reposToCheck := 0
 	missingRepos := 0
@@ -381,8 +383,8 @@ func (h *Handler) buildMachineRepositories(
 		}
 		var launch *apiv3.ProjectLaunchState
 		if declared && !ignored && !missing && launchOK {
-			marks := domain.LaunchProjectMarksOf(rules.Marks, machineID, acc.name, acc.path, declaredInsts)
-			state := domain.MachineProjectLaunchState(acc.name, acc.path, key, acc.toApprove, choices, declaredInsts, availableInsts, marks, rules.Accounts)
+			marks := domain.LaunchProjectMarksOf(rules.Marks, machineID, acc.name, acc.path, prepared)
+			state := domain.MachineProjectLaunchState(acc.name, acc.path, key, acc.toApprove, choices, prepared, availableInsts, marks, rules.Accounts)
 			launch = &state
 		}
 		reposOut = append(reposOut, machineRepositoryJSON{

@@ -24,7 +24,7 @@ func (s *Service) LaunchProjectMarks(ctx context.Context, ownerUserID, machineID
 	if err != nil || index == nil {
 		return domain.ProjectMarks{NoProject: true}, err
 	}
-	return domain.LaunchProjectMarksOf(index, machineID, repo, cwd, installations), nil
+	return domain.LaunchProjectMarksOf(index, machineID, repo, cwd, domain.PrepareDeclarations(installations)), nil
 }
 
 func (s *Service) LaunchRulesByOwner(ctx context.Context, ownerUserID int64) (domain.OwnerLaunchRules, error) {
