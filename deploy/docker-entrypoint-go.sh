@@ -27,7 +27,7 @@ if [ -z "${ODEA_DATABASE_URL:-}" ] && [ -n "${ODEA_POSTGRES_HOST:-}" ]; then
   if [ -z "$PG_PASS" ] && [ -f "$SECRETS/postgres_password" ]; then
     PG_PASS="$(tr -d '\r\n' < "$SECRETS/postgres_password")"
   fi
-  export ODEA_DATABASE_URL="postgres://${PG_USER}:${PG_PASS}@${ODEA_POSTGRES_HOST}:${ODEA_POSTGRES_PORT:-5432}/${PG_DB}?sslmode=disable"
+  export ODEA_DATABASE_URL="postgres://${PG_USER}:${PG_PASS}@${ODEA_POSTGRES_HOST}:${ODEA_POSTGRES_PORT:-5432}/${PG_DB}?sslmode=disable&require_auth=scram-sha-256"
 fi
 
 if [ -z "${ODEA_S3_SECRET_KEY:-}" ] && [ -f "$SECRETS/minio_password" ]; then

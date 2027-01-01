@@ -55,30 +55,6 @@ func (r *OrchestrationRepo) SilentlyCancelPendingHandoffNotes(ctx context.Contex
 	return n, nil
 }
 
-func (r *OrchestrationRepo) UpdateHandoffParameters(ctx context.Context, handoffID int64, paramsJSON []byte) error {
-	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		q := QuerierFromContext(txCtx, r.pool)
-		locked, found, err := r.crypto.lockHandoffForUpdate(txCtx, q, `h.id = $1`, handoffID)
-		if err != nil || !found {
-			return err
-		}
-		sealed, err := r.crypto.sealHandoffFields(locked.ownerUserID, locked.keyID, locked.handoffNote, locked.reason, paramsJSON)
-		if err != nil {
-			return err
-		}
-		_, err = q.Exec(txCtx, `
-			UPDATE handoffs
-			SET handoff_note = $2, reason = $3, parameters = $4, content_key_id = $5
-			WHERE id = $1
-		`, handoffID, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID)
-		return err
-	})
-	if err != nil {
-		return fmt.Errorf("update handoff %d parameters: %w", handoffID, err)
-	}
-	return nil
-}
-
 func (r *OrchestrationRepo) SetHandoffEnd(ctx context.Context, handoffID int64, endMode string, endActionID *int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
