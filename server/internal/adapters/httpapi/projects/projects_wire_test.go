@@ -77,12 +77,13 @@ func TestProjectsSharedWireParity(t *testing.T) {
 				Machines:      []domain.RepoMachineSummary{{Machine: "box1", Online: true}},
 				ReferredBy:    []string{},
 			}},
-			Hint: nil,
+			Hint:      nil,
+			OpenSeats: []domain.OpenSeatEntry{},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := `{"topic":"proxy","results":[{"repository_id":7,"display_name":"infra/proxy","title":"Proxy","mission":"Routes HTTPS.","match_kind":"handles","score":10,"activity_score":2,"machines":[{"machine":"box1","online":true}],"referred_by":[]}],"hint":null}`
+		want := `{"topic":"proxy","results":[{"repository_id":7,"display_name":"infra/proxy","title":"Proxy","mission":"Routes HTTPS.","match_kind":"handles","score":10,"activity_score":2,"machines":[{"machine":"box1","online":true}],"referred_by":[]}],"hint":null,"open_seats":[]}`
 		if string(got) != want {
 			t.Fatalf("got %s, want %s", got, want)
 		}

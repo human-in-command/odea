@@ -440,6 +440,12 @@ func (s *Service) WhoHandles(ctx context.Context, actor domain.Actor, topic stri
 	}
 	res := domain.RankWhoHandles(entries, topic)
 	res.ConfidentialityNotice = listed.ConfidentialityNotice
+	res.OpenSeats = []domain.OpenSeatEntry{}
+	if s.stores.OpenSeats != nil && actor.UserID > 0 {
+		if res.OpenSeats, err = s.stores.OpenSeats.ReadOpenSeatsOf(ctx, actor.UserID); err != nil {
+			return domain.WhoHandlesResponse{}, err
+		}
+	}
 	return res, nil
 }
 

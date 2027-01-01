@@ -311,7 +311,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		toolAccounts: toolAccountsSvc,
 		handoffs:     handoffSvc,
 		runtime:      runtimeSvc,
-		projects:     newProjectsService(repos.txMgr, repos.projects, clk),
+		projects:     newProjectsService(repos.txMgr, repos.projects, repos.observations, clk),
 		ui:           uiSvc,
 		agreements:   agreements,
 	}

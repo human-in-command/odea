@@ -2743,6 +2743,15 @@ export interface Apiv3OnboardingVersions {
   targets: Record<string, Apiv3OnboardingTarget> | null;
 }
 
+/** Go: odea/shared/apiv3.OpenSeatEntry */
+export interface Apiv3OpenSeatEntry {
+  address: string;
+  seat: string;
+  seat_name: string;
+  crew_name: string;
+  structure_purpose?: string;
+}
+
 /** Go: odea/shared/apiv3.OutOfCreditResponse */
 export interface Apiv3OutOfCreditResponse {
   recorded: boolean;
@@ -5369,6 +5378,7 @@ export interface Apiv3WhoHandlesResponse {
   results: Apiv3WhoHandlesResult[] | null;
   hint: string | null;
   confidentiality_notice?: string;
+  open_seats: Apiv3OpenSeatEntry[] | null;
 }
 
 /** Go: odea/shared/apiv3.WhoHandlesResult */

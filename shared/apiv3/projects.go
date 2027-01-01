@@ -235,6 +235,7 @@ type WhoHandlesResponse struct {
 	Results               []WhoHandlesResult `json:"results"`
 	Hint                  *string            `json:"hint"`
 	ConfidentialityNotice string             `json:"confidentiality_notice,omitempty"`
+	OpenSeats             []OpenSeatEntry    `json:"open_seats"`
 }
 
 // ProjectView is the wire DTO for a project view.

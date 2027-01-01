@@ -33848,6 +33848,24 @@ components:
             $ref: '#/components/schemas/Apiv3OnboardingTarget'
         version:
           type: string
+    Apiv3OpenSeatEntry:
+      type: object
+      required:
+        - address
+        - crew_name
+        - seat
+        - seat_name
+      properties:
+        address:
+          type: string
+        crew_name:
+          type: string
+        seat:
+          type: string
+        seat_name:
+          type: string
+        structure_purpose:
+          type: string
     Apiv3OutOfCreditResponse:
       type: object
       required:
@@ -41422,6 +41440,7 @@ components:
       type: object
       required:
         - hint
+        - open_seats
         - results
         - topic
       properties:
@@ -41431,6 +41450,12 @@ components:
           type:
             - string
             - 'null'
+        open_seats:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3OpenSeatEntry'
         results:
           type:
             - array
