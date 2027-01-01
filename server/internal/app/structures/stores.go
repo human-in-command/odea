@@ -13,5 +13,6 @@ type Stores struct {
 	Callers       structuresports.CallerRepository
 	Owners        structuresports.OwnerRepository
 	Threads       structuresports.StandingThreadRepository
+	ThreadEntries structuresports.StandingThreadEntryRepository
 	CrewDocuments structuresports.CrewDocumentRepository
 }

@@ -29,7 +29,7 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	for key, threadID := range change.Kept {
 		entrants := plan.EntrantsSince(former, key)
 		if entrants.Owner {
-			if err := s.threads.EnterOwner(ctx, threadID, ownerUserID, now); err != nil {
+			if err := s.threadEntries.EnterOwner(ctx, threadID, ownerUserID, now); err != nil {
 				return err
 			}
 		}
@@ -67,7 +67,7 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 
 func (s *Service) enterSeats(ctx context.Context, threadID int64, seats []domain.SeatKey, seated map[domain.SeatKey][]int64, now time.Time) error {
 	for _, seat := range seats {
-		if err := s.threads.EnterStandingThread(ctx, threadID, seated[seat], now); err != nil {
+		if err := s.threadEntries.EnterStandingThread(ctx, threadID, seated[seat], now); err != nil {
 			return err
 		}
 	}

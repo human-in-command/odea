@@ -11,7 +11,10 @@ import (
 	structuresports "odea/server/internal/ports/structures"
 )
 
-var _ structuresports.StandingThreadRepository = (*CrewRepo)(nil)
+var (
+	_ structuresports.StandingThreadRepository      = (*CrewRepo)(nil)
+	_ structuresports.StandingThreadEntryRepository = (*CrewRepo)(nil)
+)
 
 func (r *CrewRepo) ListStandingThreads(ctx context.Context, crewID int64) ([]domain.CrewThreadOrigin, error) {
 	return r.listCrewThreads(ctx, `ct.crew_id = $1 AND ct.plan_object = 'thread' AND ct.left_plan_at IS NULL`, crewID)
