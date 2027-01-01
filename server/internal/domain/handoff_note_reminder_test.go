@@ -165,4 +165,13 @@ func TestBuildHandoffNoteReminderLine(t *testing.T) {
 	if strings.Contains(zeroLine, "before") || !strings.HasSuffix(zeroLine, ".") {
 		t.Fatalf("zero due line = %q, want no deadline clause", zeroLine)
 	}
+	if got := BuildHandoffNoteReminderLine("", "", "manual", due); !strings.HasPrefix(got, "Handoff reminder:") {
+		t.Fatalf("empty code+role reminder = %q, want prefix %q", got, "Handoff reminder:")
+	}
+	if got := BuildHandoffNoteReminderLine("code", "", "manual", due); !strings.HasPrefix(got, "code: handoff note requested, you write it. Handoff reminder:") {
+		t.Fatalf("empty role reminder = %q", got)
+	}
+	if got := BuildHandoffNoteReminderLine("", "role", "manual", due); !strings.HasPrefix(got, "role: handoff note requested, you write it. Handoff reminder:") {
+		t.Fatalf("empty code reminder = %q", got)
+	}
 }
