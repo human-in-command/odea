@@ -302,7 +302,7 @@ func CommandOutsideGroup(offService func(cmd []string, unit string) []string, ar
 	return cmd, true
 }
 
-func LaunchProcess[C Conv](s Spine[C], argv []string, folder string, env []string, unit string) (Turn, string, error) {
+func LaunchProcess[C Conv](s Spine[C], argv []string, folder string, env []string, unit, input string) (Turn, string, error) {
 	argv = s.SpineWrap()(argv, &env)
 	cmd, detached := CommandOutsideGroup(s.SpineOffService(), argv, unit)
 	scope := ""
@@ -310,14 +310,14 @@ func LaunchProcess[C Conv](s Spine[C], argv []string, folder string, env []strin
 		scope = machine.UnitName(unit)
 	}
 	if s.SpineLaunchFile() == nil {
-		t, err := s.SpineStart()(cmd, folder, env)
+		t, err := s.SpineStart()(cmd, folder, env, input)
 		return t, scope, err
 	}
 	so, se, err := OutputPaths(s.SpineTurnsRoot(), unit)
 	if err != nil {
 		return nil, "", err
 	}
-	t, err := s.SpineLaunchFile()(cmd, folder, env, so, se)
+	t, err := s.SpineLaunchFile()(cmd, folder, env, input, so, se)
 	if err != nil {
 		return nil, "", err
 	}

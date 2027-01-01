@@ -2,8 +2,7 @@ import type { MachineChoiceBody } from './machines-view-pure.ts';
 import type { BoardColumn, BoardHost } from './machines-board-pure.ts';
 
 export type MachineListViewState = {
-  openMachine: string | number | null;
-  openTab: string;
+  openRights: Record<string, string>;
   machineQuery: string;
   projectQuery: string;
   projectFilterShown: boolean;
@@ -23,7 +22,7 @@ export type MachineColumn = BoardColumn;
 
 import { foldCard } from './machines-pure.ts';
 
-const MACHINE_TABS = ['tools', 'projects', 'rights', 'advanced'];
+const MACHINE_RIGHTS = ['launch', 'elsewhere', 'new'];
 
 const MACHINE_STATUS_FILTERS = ['all', 'live', 'away', 'pending'];
 
@@ -36,35 +35,18 @@ export const MACHINES_PAGE_SIZE = 25;
 export function mergeListViewState(prev: MachineListViewState | null | undefined, ids?: Array<string | number> | null): MachineListViewState {
   const p: Partial<MachineListViewState> = prev && typeof prev === 'object' ? prev : {};
   const here = (id: string | number | null | undefined) => id != null && (ids == null || ids.some((x) => String(x) === String(id)));
-  const openTab = isOneOf(MACHINE_TABS, p.openTab) ? p.openTab : 'tools';
+  const openRights = Object.fromEntries(Object.entries(p.openRights && typeof p.openRights === 'object' ? p.openRights : {})
+    .filter(([id, kind]) => here(id) && isOneOf(MACHINE_RIGHTS, kind)));
   const status = isOneOf(MACHINE_STATUS_FILTERS, p.status) ? p.status : 'all';
   const rawLimit = typeof p.limit === 'number' && Number.isInteger(p.limit) && p.limit >= MACHINES_PAGE_SIZE ? p.limit : MACHINES_PAGE_SIZE;
   return {
-    openMachine: here(p.openMachine) && p.openMachine != null ? p.openMachine : null,
-    openTab,
+    openRights,
     machineQuery: typeof p.machineQuery === 'string' ? p.machineQuery : '',
     projectQuery: typeof p.projectQuery === 'string' ? p.projectQuery : '',
     projectFilterShown: p.projectFilterShown === true,
     status,
     showRights: p.showRights === true,
     limit: rawLimit,
-  };
-}
-
-export function machineCounters(column: MachineColumn | null | undefined, toolsOf?: ((host: MachineHost) => MachineToolCell[]) | null): { tools: number; totalTools: number; projects: number; totalProjects: number; sessions: number } {
-  const host = column && column.host;
-  if (!host) return { tools: 0, totalTools: 0, projects: 0, totalProjects: 0, sessions: 0 };
-  const allTools = toolsOf ? toolsOf(host).filter((o) => !!o && !new Set(['absent', 'removed']).has(o.etat || '')) : [];
-  const activeTools = allTools.filter((o) => o.etat !== 'excluded');
-  const repos = host.repositories || [];
-  const visibleRepos = repos.filter((d) => !d.missing && !(d.ignored && !d.checked));
-  const approvedRepos = visibleRepos.filter((d) => !!d.checked);
-  return {
-    tools: activeTools.length,
-    totalTools: allTools.length,
-    projects: approvedRepos.length,
-    totalProjects: visibleRepos.length,
-    sessions: (host.sessions || []).length,
   };
 }
 

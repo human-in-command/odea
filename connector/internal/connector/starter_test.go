@@ -2,12 +2,15 @@ package connector
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/shared/apiv3"
 )
@@ -137,12 +140,42 @@ func TestStarterNeedsGitAndLeavesNothingWhenGitFails(t *testing.T) {
 	if _, err := os.Stat(s.statePath); err == nil {
 		t.Fatal("a failed creation was recorded")
 	}
+}
+
+func TestStarterWithoutGitIsAPlainFolderThatGitCompletesLater(t *testing.T) {
+	s, home := fakeStore(t)
 	s.hasGit = func() bool { return false }
-	if s.supported() {
-		t.Fatal("supported without git")
+	s.needsGit = func(tool string) bool { return tool == "needs-git" }
+	if !s.supported() {
+		t.Fatal("not supported without git: the starter folder must still be offered")
 	}
-	if _, err := s.ensure(); err == nil {
-		t.Fatal("ensure without git")
+	path, err := s.ensure()
+	if err != nil {
+		t.Fatalf("ensure without git: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(path, ".git")); err == nil {
+		t.Fatal("a plain starter folder got a repository without git")
+	}
+	if !s.is(path) || filepath.Dir(path) != filepath.Join(home, "Odea") {
+		t.Fatalf("plain starter folder %s not recorded", path)
+	}
+	conn := &Connector{StarterState: s.statePath}
+	conn.starterOnce.Do(func() {})
+	conn.starter = s
+	mode := contract.Yes{Modes: []string{StarterMode}}
+	if _, refusal, err := conn.starterLaunch("plain-tool", mode, apiv3.SpawnParameters{Starter: true}); refusal != nil || err != nil {
+		t.Fatalf("plain tool refused without git: %+v, %v", refusal, err)
+	}
+	_, refusal, _ := conn.starterLaunch("needs-git", mode, apiv3.SpawnParameters{Starter: true})
+	if refusal == nil || refusal.Status != "rejected" || !strings.Contains(fmt.Sprint(refusal.Detail), "install Git") {
+		t.Fatalf("git tool without git = %+v, want a rejection saying to install Git", refusal)
+	}
+	s.hasGit = func() bool { return true }
+	if _, refusal, err := conn.starterLaunch("needs-git", mode, apiv3.SpawnParameters{Starter: true}); refusal != nil || err != nil {
+		t.Fatalf("git tool after git is installed = %+v, %v; want accepted without a restart", refusal, err)
+	}
+	if _, err := os.Lstat(filepath.Join(path, ".git")); err != nil {
+		t.Fatal("the plain starter folder was not made a repository once git was installed")
 	}
 }
 
@@ -184,9 +217,9 @@ func TestStarterDeclaredAsLaunchMode(t *testing.T) {
 
 func TestDiscoveryNeverOffersTheStarterFolder(t *testing.T) {
 	s, home := fakeStore(t)
-	c := &Connector{StarterState: s.statePath}
-	c.starterOnce.Do(func() {})
-	c.starter = s
+	conn := &Connector{StarterState: s.statePath}
+	conn.starterOnce.Do(func() {})
+	conn.starter = s
 	path, err := s.ensure()
 	if err != nil {
 		t.Fatal(err)
@@ -196,11 +229,11 @@ func TestDiscoveryNeverOffersTheStarterFolder(t *testing.T) {
 		{Name: "first-thread", Path: path, Source: "session"},
 		{Name: "app", Path: project, Source: "session"},
 	}
-	got := c.withoutStarter(lines)
+	got := conn.withoutStarter(lines)
 	if len(got) != 1 || got[0].Path != project {
 		t.Fatalf("lines = %v; want only the project", got)
 	}
-	if len(c.withoutStarter(lines[:1])) != 0 {
+	if len(conn.withoutStarter(lines[:1])) != 0 {
 		t.Fatal("the starter folder alone must leave an empty list")
 	}
 	plain := &Connector{}
@@ -381,3 +414,42 @@ func TestResolveLaunchFolderHiddenOrExcludedWindows(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
+
+func TestRecordedStarterWithoutRepositoryFailsWhenGitInitFails(t *testing.T) {
+	store, _ := fakeStore(t)
+	path, err := store.ensure()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(path, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	store.gitInit = func(string) error { return errors.New("boom") }
+	if _, err := store.ensure(); err == nil {
+		t.Fatal("a recorded starter folder without its repository was accepted")
+	}
+	if !store.is(path) || !isRealDir(path) {
+		t.Fatal("the recorded starter folder was removed or no longer recognised")
+	}
+}
+
+func TestFindGitFallsBackToWindowsInstallPaths(t *testing.T) {
+	installed := `C:\Program Files (x86)\Git\cmd\git.exe`
+	noPath := func(string) (string, error) { return "", exec.ErrNotFound }
+	stat := func(name string) (os.FileInfo, error) {
+		if name == installed {
+			return nil, nil
+		}
+		return nil, os.ErrNotExist
+	}
+	if got := findGitIn("windows", noPath, stat); got != installed {
+		t.Fatalf("windows fallback = %q, want %q", got, installed)
+	}
+	if got := findGitIn("linux", noPath, stat); got != "" {
+		t.Fatalf("linux without git = %q, want none", got)
+	}
+	found := func(string) (string, error) { return "/usr/bin/git", nil }
+	if got := findGitIn("windows", found, stat); got != "/usr/bin/git" {
+		t.Fatalf("git on PATH = %q, want the PATH one", got)
+	}
+}

@@ -143,7 +143,6 @@ func (h *Handler) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 		CurrentUserID: currentUserID,
 		Login:         body.Login,
 		DisplayName:   body.DisplayName,
-		Email:         body.Email,
 		PersonalCode:  body.PersonalCode,
 		IsHTTPS:       httpx.IsHTTPSRequest(r),
 		ClientIP:      httpx.ClientIP(r),

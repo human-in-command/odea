@@ -21,6 +21,7 @@ Source: `shared/apiv3/refusals.go`.
 | `locked` | `CodeLocked` |
 | `expired` | `CodeExpired` |
 | `stale_version` | `CodeStaleVersion` |
+| `structure_unchanged` | `CodeStructureUnchanged` |
 | `rollback` | `CodeRollback` |
 
 ## Validation & input bounds

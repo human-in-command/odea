@@ -33,8 +33,7 @@ func TestPiCommand(t *testing.T) {
 	}
 	got := strings.Join(argv, " ")
 	want := "/usr/local/bin/pi --mode json --no-approve --session-dir /state/pi-sessions " +
-		"--session-id pi-1766000000-1 --model openrouter/google/gemma-4-26b-a4b-it:free --thinking medium " +
-		"-- hello"
+		"--session-id pi-1766000000-1 --model openrouter/google/gemma-4-26b-a4b-it:free --thinking medium"
 	if got != want {
 		t.Fatalf("argv:\n got %s\nwant %s", got, want)
 	}
@@ -44,8 +43,8 @@ func TestPiCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasSuffix(strings.Join(argv, " "), "-- Instruction: -rm something") {
-		t.Fatalf("dangerous prompt not neutralized: %v", argv)
+	if strings.Contains(strings.Join(argv, " "), "something") {
+		t.Fatalf("argv %v", argv)
 	}
 
 	if _, err := PiCommand("linux", "pi", Turn{Invite: "x", SessionID: "../evil", SessionDir: "/s"}); err == nil {

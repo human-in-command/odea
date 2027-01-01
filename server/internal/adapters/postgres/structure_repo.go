@@ -9,6 +9,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
+	structuresports "odea/server/internal/ports/structures"
+)
+
+var (
+	_ structuresports.StructureRepository = (*StructureRepo)(nil)
+	_ structuresports.VersionRepository   = (*StructureRepo)(nil)
+	_ structuresports.DocumentRepository  = (*StructureRepo)(nil)
 )
 
 type StructureRepo struct {
@@ -110,6 +117,10 @@ func (r *StructureRepo) SaveStructureLayout(ctx context.Context, ownerUserID, st
 		}
 		return saveStructurePositions(txCtx, querier, structureID, layout)
 	})
+}
+
+func (r *StructureRepo) LockStructure(ctx context.Context, ownerUserID, structureID int64) error {
+	return lockOwnedStructure(ctx, QuerierFromContext(ctx, r.pool), ownerUserID, structureID)
 }
 
 func lockOwnedStructure(ctx context.Context, querier Querier, ownerUserID, structureID int64) error {

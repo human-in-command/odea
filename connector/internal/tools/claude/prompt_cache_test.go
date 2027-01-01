@@ -28,7 +28,6 @@ func TestPromptCacheUnsetIsZeroChange(t *testing.T) {
 		"/x/claude", "--bg", "--permission-mode", "bypassPermissions", "-n", "odea-12-dev",
 		"--model", "claude-opus-5-5", "--effort", "high",
 		"--settings", settingsWithoutIsolation,
-		"brief",
 	}
 	if !reflect.DeepEqual(cmdNoIso, wantNoIso) {
 		t.Fatalf("unset no-isolation command = %q, want %q", cmdNoIso, wantNoIso)
@@ -43,7 +42,6 @@ func TestPromptCacheUnsetIsZeroChange(t *testing.T) {
 	wantWorktree := []string{
 		"/x/claude", "--bg", "--permission-mode", "bypassPermissions", "-n", "odea-12-dev",
 		"--model", "claude-opus-5-5", "--effort", "high",
-		"brief",
 	}
 	if !reflect.DeepEqual(cmdWorktree, wantWorktree) {
 		t.Fatalf("unset worktree command = %q, want %q", cmdWorktree, wantWorktree)
@@ -107,7 +105,7 @@ func TestPromptCachePersistedAndRepeatedOnBgWake(t *testing.T) {
 		t.Fatalf("reloaded conversation = %+v, want prompt_cache_ttl=5m isolation=aucune", conv)
 	}
 
-	cmd := BgResumeCommand("/x/claude", key, "bypassPermissions", "Cache 5m", "", "", conv.Isolation, conv.PromptCacheTTL, "hello")
+	cmd := BgResumeCommand("/x/claude", key, "bypassPermissions", "Cache 5m", "", "", conv.Isolation, conv.PromptCacheTTL)
 	idx := slices.Index(cmd, "--settings")
 	if idx < 0 || idx+1 >= len(cmd) || cmd[idx+1] != `{"promptCacheTtl":"5m","worktree":{"bgIsolation":"none"}}` {
 		t.Fatalf("BgResumeCommand = %q", cmd)

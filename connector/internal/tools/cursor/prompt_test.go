@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/apiv3"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -30,8 +31,8 @@ func TestBoundPerSystem(t *testing.T) {
 		t.Fatal(err)
 	}
 	argv, _, _ := AgentCommand("linux", "/b/cursor-agent", Turn{Invite: strings.Repeat("x", 30_000), Folder: "/d"})
-	if argv[2] != strings.Repeat("x", 30_000) {
-		t.Fatal("rien n'est tronqué sous la borne")
+	if slices.Contains(argv, strings.Repeat("x", 30_000)) {
+		t.Fatalf("argv %q", argv)
 	}
 }
 

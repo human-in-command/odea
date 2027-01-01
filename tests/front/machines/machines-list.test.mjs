@@ -23,10 +23,9 @@ const col = (id, name, { health = 'live', owner = null, tools = [], repos = [], 
 
 const toolsOf = (host) => (host && host._tools) || [];
 
-test('mergeListViewState preserves valid fields, drops departed openMachine, and falls back safely', () => {
+test('mergeListViewState preserves valid fields, drops the unfolded right of a departed machine, and falls back safely', () => {
   const saved = {
-    openMachine: 2,
-    openTab: 'projects',
+    openRights: { 2: 'launch' },
     machineQuery: 'gpu',
     projectQuery: 'odea',
     projectFilterShown: true,
@@ -36,11 +35,10 @@ test('mergeListViewState preserves valid fields, drops departed openMachine, and
   };
   assert.deepEqual(L.mergeListViewState(saved, [1, 2]), saved);
   assert.deepEqual(L.mergeListViewState(saved, null), saved);
-  assert.equal(L.mergeListViewState(saved, [1]).openMachine, null);
+  assert.deepEqual(L.mergeListViewState(saved, [1]).openRights, {});
 
   const defaults = {
-    openMachine: null,
-    openTab: 'tools',
+    openRights: {},
     machineQuery: '',
     projectQuery: '',
     projectFilterShown: false,
@@ -48,49 +46,9 @@ test('mergeListViewState preserves valid fields, drops departed openMachine, and
     showRights: false,
     limit: L.MACHINES_PAGE_SIZE,
   };
-  for (const bad of [null, 42, { openTab: 'bogus', status: 'bogus', limit: 3 }]) {
+  for (const bad of [null, 42, { openRights: { 1: 'bogus' }, status: 'bogus', limit: 3 }]) {
     assert.deepEqual(L.mergeListViewState(bad, [1]), defaults);
   }
-});
-
-test('machineCounters counts active tools, approved projects, and open sessions cleanly', () => {
-  const c = col(1, 'box-a', {
-    tools: [
-      { outil: 'claude-code', etat: 'confirmed' },
-      { outil: 'codex', etat: 'detected' },
-      { outil: 'cursor-ide', etat: 'excluded' },
-      { outil: 'old-tool', etat: 'absent' },
-    ],
-    repos: [
-      { name: 'alpha', path: '/src/alpha', checked: true, ignored: false },
-      { name: 'beta', path: '/src/beta', checked: false, ignored: false },
-      { name: 'skip', path: '/src/skip', checked: false, ignored: true },
-    ],
-    sessions: [{ id: 10 }, { id: 11 }],
-  });
-  assert.deepEqual(L.machineCounters(c, toolsOf), {
-    tools: 2,
-    totalTools: 3,
-    projects: 1,
-    totalProjects: 2,
-    sessions: 2,
-  });
-  assert.deepEqual(L.machineCounters({ id: 9, host: null }, toolsOf), {
-    tools: 0, totalTools: 0, projects: 0, totalProjects: 0, sessions: 0,
-  });
-});
-
-test('machineCounters leaves out missing repositories and counts one per row', () => {
-  const c = col(1, 'box-a', {
-    repos: [
-      { name: 'alpha', path: '/src/alpha', checked: true },
-      { name: 'alpha', path: '/old/alpha', checked: true },
-      { name: 'gone', path: '/src/gone', checked: true, missing: true },
-      { name: 'beta', path: '/src/beta', checked: false },
-    ],
-  });
-  const { projects, totalProjects } = L.machineCounters(c, toolsOf);
-  assert.deepEqual({ projects, totalProjects }, { projects: 2, totalProjects: 3 });
 });
 
 test('statusFilterCounts tallies total, live, away (incl. cut), and pending machines', () => {
