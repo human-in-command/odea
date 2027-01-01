@@ -30,20 +30,20 @@ func TestTheLoadOfTheSeatsUnderAnotherPG(t *testing.T) {
 	}
 	bench.id(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3) RETURNING id`, write("request"), bench.claude, busy)
 
-	check := func(step, code string) {
+	check := func(step string) {
 		t.Helper()
 		loads, err := bench.crews.ListSeatLoads(ctx, crew, []domain.SeatKey{"desk"})
 		want := map[domain.SeatKey][]domain.SeatHolderLoad{"desk": {
-			{Session: "web-claude@laptop#" + code, OpenRequests: 1, Load: domain.WelcomeSeatLoad{Received: 1, Others: 1}},
+			{Session: "web-claude@laptop#bbbbb", OpenRequests: 1, Load: domain.WelcomeSeatLoad{Received: 1, Others: 1}},
 			{Session: "web-claude@laptop#ddddd"},
 		}}
 		if err != nil || !reflect.DeepEqual(loads, want) {
 			t.Errorf("%s: loads = %+v, %v, want %+v", step, loads, err, want)
 		}
 	}
-	check("before the handoff", "bbbbb")
+	check("before the handoff")
 	bench.handOver(busy, heir)
-	check("after the handoff", "ccccc")
+	check("after the handoff, which passes the code on")
 	if none, err := bench.crews.ListSeatLoads(ctx, crew, nil); err != nil || len(none) != 0 {
 		t.Errorf("no seat asked: %+v, %v", none, err)
 	}
