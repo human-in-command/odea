@@ -37863,6 +37863,10 @@ components:
           type:
             - integer
             - 'null'
+        reminders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3ConductReminder'
         reopened_at:
           type:
             - string

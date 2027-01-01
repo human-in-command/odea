@@ -79,6 +79,7 @@ type Stores struct {
 	PublicAgentNames      ports.PublicAgentNameResolver
 	ThreadZDR             ports.ThreadZDRRepository
 	CrewTemplates         messagingports.CrewTemplateRepository
+	SeatRequests          messagingports.SeatRequestRepository
 }
 
 type Service struct {

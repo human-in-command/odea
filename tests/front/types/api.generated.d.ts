@@ -4187,6 +4187,7 @@ export interface Apiv3Thread {
   refers_to: number | null;
   participants: Apiv3Participant[] | null;
   hint?: string;
+  reminders?: Apiv3ConductReminder[];
   session_redirects?: Apiv3SessionRedirect[];
 }
 
