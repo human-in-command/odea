@@ -175,6 +175,7 @@ const MODULES = [
   'events/handoff-events-pure.ts',
   'for-you/auto-answers-pure.ts',
   'for-you/auto-answers.ts',
+  'for-you/for-you-agreement-pure.ts',
   'for-you/for-you-alerts.ts',
   'for-you/for-you-cadence-pure.ts',
   'for-you/for-you-cadence.ts',
