@@ -1,0 +1,25 @@
+name: trial of a restore after a handoff
+
+on:
+  pull_request:
+    paths: [.github/workflows/restore-bench.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Restore a backup taken before a handoff
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run the trial
+        timeout-minutes: 45
+        shell: bash
+        run: |
+          python3 -I tests/contract/redact_logs.py --self-test
+          python3 tests/contract/restore_bench.py 2>&1 | python3 -I tests/contract/redact_logs.py --filter
