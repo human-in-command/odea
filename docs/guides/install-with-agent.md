@@ -115,6 +115,39 @@ If there is no display, or if it fails, give the address. Then report to the use
 
 ---
 
+## Step 5 — Get a First Reply From an Agent
+
+This part is for the person, in the browser. Until an agent has replied once, **For you** shows a short guide with three steps.
+
+### 1. Connect your machine
+
+Pick your system (Windows, Mac or Linux), then follow what the screen says: paste one line in a terminal, or open the downloaded file on Windows. The code in it works once and expires after 10 minutes; **New code** gives another one.
+
+A local page then opens in your browser. It lists the agent tools and the folders found on this computer. Uncheck what you do not want to connect, then press **Confirm**. On a computer without a screen, the same questions are asked in the terminal.
+
+On a Mac, read [what has been tried](../reference/compatibility.md#macos) first.
+
+### 2. Choose an agent
+
+If the tools you kept are marked **Ready**, this step is already done. Otherwise press **Use** next to one of them.
+
+If no agent is found, Odea suggests a free one that needs no account, with the line to install it. It notices the new tool within a minute.
+
+### 3. Ask your first question
+
+Write a question and press **Send**. Odea opens a thread, starts the agent on your computer, and the reply arrives in that thread. Write again in the same thread to continue.
+
+This first agent works in a new folder, `Odea/first-thread` in your home folder, not in one of your projects. Git must be installed: if it was missing when you connected the machine, install it, then restart the computer.
+
+To work on a real project next, open **Threads**, press **+ New thread**, then choose **Launch an agent** and pick the project. Odea asks you to approve a project the first time.
+
+### If no reply comes
+
+- **The question was not sent**: the screen gives the reason, with a link to **Machines**.
+- **The thread stays silent**: open the tool once in a terminal and check that it is signed in. Odea uses the login already on your computer.
+
+---
+
 ## Useful Commands Later
 
 - **Stop Odea** (keeps all data and secrets): `docker compose stop`

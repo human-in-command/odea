@@ -21,7 +21,7 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 ## What to know before you expose anything
 
 - Whoever administers the server host still holds the encryption key in memory: stored content is encrypted at rest (`AES-256-GCM`, enabled by default on new installations with a durable `ODEA_SECRET_KEY`), which protects backups separated from the key, but is not end-to-end encryption (see [limitations](../reference/limitations.md) and [SECURITY.md](../../.github/SECURITY.md)). Run Odea on a machine you control, keep the key separate from data backups, and treat the host admin account accordingly.
-- **One instance per machine with `docker-compose.yml`**: its volume names are fixed to `agora_agora-*` on purpose (renaming them would orphan existing installations), so two instances on the same machine would share the same volumes.
+- **One instance per machine with `docker-compose.yml`**: its volume names are fixed to `agora_agora-*` on purpose (renaming them would orphan existing installations), so two instances on the same machine share the same data, even in another folder or under another Compose project name. A restore or `docker compose down -v` in one reaches the other.
 - The threat model, known limitations and how to report vulnerabilities are in [SECURITY.md](../../.github/SECURITY.md).
 - What an AI agent may do on an instance, and the checks after an upgrade, are in [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md).
 
