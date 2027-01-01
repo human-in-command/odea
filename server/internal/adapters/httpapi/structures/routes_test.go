@@ -104,7 +104,7 @@ func (store *oneStructure) ReadableDocumentTitles(context.Context, int64, []int6
 func call(store *oneStructure, actor domain.Actor, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
+		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store, Agreements: noAgreements{}, Attention: store, Readable: store,
 	}, fixedClock{}), nil)
 	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
@@ -214,4 +214,20 @@ func TestNamingTheDocumentsOfACrewNeedsThem(t *testing.T) {
 	if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "empty object") {
 		t.Errorf("no documents = %d %s", got.Code, got.Body)
 	}
+}
+
+func (store *oneStructure) ReadAttentionFacts(context.Context, int64, int64, time.Time) (domain.AttentionFacts, error) {
+	return domain.AttentionFacts{}, nil
+}
+
+func (store *oneStructure) CanReadThread(context.Context, domain.Actor, int64) (bool, error) {
+	return true, nil
+}
+
+type noAgreements struct {
+	structuresports.AgreementRepository
+}
+
+func (noAgreements) ListPendingAgreements(context.Context, int64) ([]domain.CrewAgreement, error) {
+	return nil, nil
 }
