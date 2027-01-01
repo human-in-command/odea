@@ -183,3 +183,23 @@ func TestExclusiveLock(t *testing.T) {
 	}
 	var _ contract.Lock = v1
 }
+
+func TestDiscoveryConfExcludesDriveRoot(t *testing.T) {
+	d := RealPath(t.TempDir())
+	t.Chdir(d)
+	realDir := filepath.Join(d, "projects")
+	for _, p := range []string{realDir, filepath.Join(d, `C:\`), filepath.Join(d, "C:")} {
+		if err := os.MkdirAll(p, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conf := &config.MachineConfig{
+		Discovery: &config.DiscoveryConfig{
+			Roots: []string{`C:\`, `C:/`, realDir},
+		},
+	}
+	r := DiscoveryConf(conf)
+	if r == nil || len(r.Roots) != 1 || r.Roots[0] != realDir {
+		t.Fatalf("expected only %q, got %+v", realDir, r)
+	}
+}
