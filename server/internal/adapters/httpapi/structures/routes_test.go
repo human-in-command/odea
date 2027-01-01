@@ -154,7 +154,7 @@ func TestEveryRouteIsForTheOwnerAlone(t *testing.T) {
 		{http.MethodGet, "/structures"}, {http.MethodPost, "/structures"}, {http.MethodGet, "/structures/5"}, {http.MethodPut, "/structures/5/layout"}, {http.MethodPost, "/structures/5/duplicate"},
 		{http.MethodGet, "/structures/5/versions"}, {http.MethodPost, "/structures/5/versions"}, {http.MethodGet, "/structures/5/versions/1"}, {http.MethodPost, "/structures/5/versions/1/validate"},
 		{http.MethodGet, "/structures/5/versions/2/comparison?from_version=1"}, {http.MethodGet, "/structures/5/changes"}, {http.MethodPost, "/structures/5/crews"},
-		{http.MethodPost, "/crews/8/replace"}, {http.MethodPost, "/crews/8/remove"}, {http.MethodPost, "/crews/8/mode"},
+		{http.MethodPost, "/crews/8/replace"}, {http.MethodPost, "/crews/8/remove"}, {http.MethodPost, "/crews/8/mode"}, {http.MethodPut, "/crews/8/documents"},
 	} {
 		if got := call(&oneStructure{}, agent, route.method, route.path, "{}"); got.Code != http.StatusForbidden {
 			t.Errorf("%s %s by an agent = %d %s", route.method, route.path, got.Code, got.Body)
@@ -206,5 +206,12 @@ func TestAnInstalledCrewIsShownWithItsHistory(t *testing.T) {
 	}
 	if got := call(store, owner, http.MethodGet, "/structures/5/versions/1/comparison", ""); got.Code != http.StatusUnprocessableEntity {
 		t.Errorf("a comparison with nothing = %d %s", got.Code, got.Body)
+	}
+}
+
+func TestNamingTheDocumentsOfACrewNeedsThem(t *testing.T) {
+	got := call(&oneStructure{}, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, http.MethodPut, "/crews/8/documents", "{}")
+	if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "empty object") {
+		t.Errorf("no documents = %d %s", got.Code, got.Body)
 	}
 }

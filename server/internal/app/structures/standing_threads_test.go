@@ -60,6 +60,9 @@ func TestACrewNamesAnotherDocument(t *testing.T) {
 	if _, err := service.Install(ctx, alice, setup); err != nil || store.opened[0].pins[0].DocumentID != 8 {
 		t.Fatalf("install with another document: %v", err)
 	}
+	if shown, err := service.Read(ctx, alice, structure); err != nil || shown.Crews[0].Documents["rules"] != 8 || shown.DocumentTitles[8] != "Rules of the shop" {
+		t.Errorf("shown = %+v, %v", shown.Crews, err)
+	}
 	_, err = service.NameDocuments(ctx, alice, 1, map[domain.PlanDocumentKey]int64{"rules": 9})
 	wantRefusal(t, "a document that the owner cannot read", err, apiv3.CodeInvalidField)
 	_, err = service.NameDocuments(ctx, alice, 1, map[domain.PlanDocumentKey]int64{"other": 8})
