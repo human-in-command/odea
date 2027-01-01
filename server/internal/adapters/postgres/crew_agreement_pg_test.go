@@ -1,0 +1,168 @@
+package postgres_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"odea/server/internal/domain"
+	messagingports "odea/server/internal/ports/messaging"
+)
+
+func (bench *observingBench) keep(crew, thread, asker int64, approver domain.CrewMember) domain.CrewAgreement {
+	bench.t.Helper()
+	working, err := bench.crews.GetCrew(bench.ctx, bench.user, crew)
+	if err != nil {
+		bench.t.Fatalf("read crew %d: %v", crew, err)
+	}
+	agreement := domain.CrewAgreement{
+		NeededAgreement: domain.NeededAgreement{
+			OwnerUserID: bench.user, CrewID: crew, StructureID: working.StructureID, Version: working.Version,
+			Gesture: domain.StructureGestureEnterThread, Ground: domain.StructureGround{Thread: domain.PlanThreadConstraintParticipants}, Thread: thread,
+			Asker: domain.CrewMember{Party: domain.PlanPartySeat, Seat: "desk"}, Approver: approver, Why: "The plan does not foresee it.",
+		},
+		AskerSession: asker, Request: `{"call":"invite_participant","input":{}}`, State: domain.CrewAgreementPending, CreatedAt: bench.now,
+	}
+	if agreement.ID, err = bench.crews.KeepAgreement(bench.ctx, agreement); err != nil {
+		bench.t.Fatalf("keep an agreement: %v", err)
+	}
+	return agreement
+}
+
+func (bench *observingBench) agree(agreement domain.CrewAgreement, session, person int64) {
+	bench.t.Helper()
+	agreement.State, agreement.AnsweredAt = domain.CrewAgreementAccepted, bench.now
+	agreement.AnsweredBySession, agreement.AnsweredByUser = session, person
+	if err := bench.crews.SettleAgreement(bench.ctx, agreement); err != nil {
+		bench.t.Fatalf("settle agreement %d: %v", agreement.ID, err)
+	}
+}
+
+func TestAnAgreementIsKeptSealedAndSettledPG(t *testing.T) {
+	ctx, bench := newObservingBench(t)
+	lead, desk := bench.declare("aaaaa"), bench.declare("bbbbb")
+	crew := bench.team()
+	bench.hold(crew, lead, "lead")
+	bench.hold(crew, desk, "desk")
+	thread := bench.thread("One task", desk, desk)
+	toLead := bench.keep(crew, thread, desk, domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"})
+	toOwner := bench.keep(crew, thread, desk, domain.CrewMember{Party: domain.PlanPartyOwner})
+
+	var request, why string
+	if err := bench.pool.QueryRow(ctx, `SELECT request, why FROM crew_agreements WHERE id = $1`, toLead.ID).Scan(&request, &why); err != nil {
+		t.Fatalf("read the stored texts: %v", err)
+	}
+	if strings.Contains(request, "invite") || strings.Contains(why, "foresee") {
+		t.Errorf("the stored texts are readable: %q, %q", request, why)
+	}
+	numbers := func(agreements []domain.CrewAgreement, err error) []int64 {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("list the agreements: %v", err)
+		}
+		found := []int64{}
+		for _, agreement := range agreements {
+			found = append(found, agreement.ID)
+		}
+		return found
+	}
+	if got := numbers(bench.crews.ListPendingAgreements(ctx, crew)); !slices.Equal(got, []int64{toLead.ID, toOwner.ID}) {
+		t.Errorf("the crew waits for %v", got)
+	}
+	if got := numbers(bench.crews.ListPendingOwnerAgreements(ctx, bench.user)); !slices.Equal(got, []int64{toOwner.ID}) {
+		t.Errorf("the owner is waited for by %v", got)
+	}
+	if got := numbers(bench.crews.ListPendingOwnerAgreements(ctx, bench.stranger)); len(got) != 0 {
+		t.Errorf("another account is shown %v", got)
+	}
+
+	toLead.State, toLead.AnswerReason, toLead.AnsweredBySession, toLead.AnsweredAt = domain.CrewAgreementRefused, "Still in use.", lead, bench.now
+	if err := bench.crews.SettleAgreement(ctx, toLead); err != nil {
+		t.Fatalf("refuse: %v", err)
+	}
+	kept, err := bench.crews.FindAgreement(ctx, toLead.ID)
+	if err != nil || kept.State != domain.CrewAgreementRefused || kept.AnswerReason != "Still in use." || kept.AnsweredBySession != lead ||
+		kept.Request != toLead.Request || kept.Why != toLead.Why || kept.Approver != toLead.Approver || kept.Asker.Seat != "desk" || kept.Thread != thread {
+		t.Errorf("kept = %+v, err = %v", kept, err)
+	}
+	if got := numbers(bench.crews.ListPendingAgreements(ctx, crew)); !slices.Equal(got, []int64{toOwner.ID}) {
+		t.Errorf("after the answer, the crew waits for %v", got)
+	}
+
+	relief := bench.declare("ccccc")
+	bench.handOver(desk, relief)
+	actor, isPresent, err := bench.crews.ReadRelayActor(ctx, desk)
+	if err != nil || !isPresent || actor.SessionID != relief || actor.UserID != bench.user {
+		t.Errorf("after a handoff, the one who asked is %+v, %v, %v", actor, isPresent, err)
+	}
+}
+
+func TestAnInvitationKeepsTheAgreementItWasMadeOnPG(t *testing.T) {
+	ctx, bench := newObservingBench(t)
+	lead, desk := bench.declare("aaaaa"), bench.declare("bbbbb")
+	crew := bench.team()
+	bench.hold(crew, lead, "lead")
+	bench.hold(crew, desk, "desk")
+	thread := bench.thread("One task", desk, desk)
+	invite := func(agreementID int64) (int64, bool) {
+		t.Helper()
+		invitation, created, err := bench.messages().CreateOfflineInvitation(ctx, messagingports.OfflineInvitationInput{
+			ThreadID: thread, AgentID: bench.gemini, InvitedBy: &bench.claude, InvitedByKind: "agent", InvitedByLabel: "web-claude@laptop",
+			CreatedAt: bench.now, ExpiresAt: bench.now.Add(time.Hour), AgreementID: agreementID,
+		})
+		if err != nil {
+			t.Fatalf("invite: %v", err)
+		}
+		return invitation, created
+	}
+	waiting := func() domain.WaitingInvitation {
+		t.Helper()
+		found, err := bench.sessionRepo().ListWaitingInvitations(ctx, bench.gemini, bench.now)
+		if err != nil || len(found) != 1 {
+			t.Fatalf("%d invitations wait, want one: %v", len(found), err)
+		}
+		return found[0]
+	}
+	hold := func(want bool) {
+		t.Helper()
+		if isFirst, err := bench.sessionRepo().HoldInvitation(ctx, waiting().ID, bench.now); err != nil || isFirst != want {
+			t.Errorf("held for the first time: %v, %v, want %v", isFirst, err, want)
+		}
+	}
+
+	invitation, _ := invite(0)
+	line := bench.say(thread, "invited")
+	pgExec(t, ctx, bench.pool, `UPDATE messages SET caused_by_session = $2 WHERE id = $1`, line, desk)
+	if err := bench.messages().SetOfflineInvitationMessage(ctx, invitation, line); err != nil {
+		t.Fatalf("link the invitation: %v", err)
+	}
+	if got := waiting(); got != (domain.WaitingInvitation{ID: invitation, ThreadID: thread, InvitedBy: bench.claude, InviterSession: desk}) {
+		t.Errorf("without an agreement, waiting = %+v", got)
+	}
+	hold(true)
+	hold(false)
+
+	bySeat := bench.keep(crew, thread, desk, domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"})
+	bench.agree(bySeat, lead, 0)
+	if again, created := invite(bySeat.ID); again != invitation || created {
+		t.Errorf("inviting again gives invitation %d, created %v", again, created)
+	}
+	if got := waiting().Given; got != (domain.GivenAgreement{CrewID: crew, By: domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"}}) {
+		t.Errorf("agreed by the seat above, given = %+v", got)
+	}
+	hold(true)
+
+	answeredByOwner := bench.keep(crew, thread, desk, domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"})
+	bench.agree(answeredByOwner, 0, bench.user)
+	invite(answeredByOwner.ID)
+	invite(0)
+	if got := waiting().Given; got != (domain.GivenAgreement{CrewID: crew, By: domain.CrewMember{Party: domain.PlanPartyOwner}}) {
+		t.Errorf("agreed by the owner, given = %+v", got)
+	}
+
+	if err := bench.sessionRepo().TellInviter(ctx, desk, "kept out", bench.now); err != nil {
+		t.Fatalf("tell the one who invited: %v", err)
+	}
+	bench.told(desk, 1)
+}
