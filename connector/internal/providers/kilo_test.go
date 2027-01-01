@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,6 +25,11 @@ func writeKiloHomeFile(t *testing.T, home, rel, content string) string {
 		t.Fatal(err)
 	}
 	return p
+}
+
+func jsonEscapeKilo(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)[1 : len(b)-1]
 }
 
 func TestKiloDetection(t *testing.T) {
@@ -71,7 +77,7 @@ func TestKiloDetection(t *testing.T) {
 		keyPath := writeKiloHomeFile(t, home, filepath.Join("secrets", "kilo.key"), kiloTestSecret+"\n")
 		cfg := `{
   // Kilo Gateway (Free)
-  "provider": {"kilo": {"options": {"apiKey": "{file:` + keyPath + `}"}}}
+  "provider": {"kilo": {"options": {"apiKey": "{file:` + jsonEscapeKilo(keyPath) + `}"}}}
 }`
 		writeKiloHomeFile(t, home, filepath.Join(".config", "opencode", "opencode.jsonc"), cfg)
 		p := &Kilo{home: home, dataHome: filepath.Join(home, "xdg")}

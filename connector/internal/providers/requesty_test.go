@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,6 +25,11 @@ func writeRequestyHomeFile(t *testing.T, home, rel, content string) string {
 		t.Fatal(err)
 	}
 	return p
+}
+
+func jsonEscapeRequesty(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)[1 : len(b)-1]
 }
 
 func TestRequestyDetection(t *testing.T) {
@@ -71,7 +77,7 @@ func TestRequestyDetection(t *testing.T) {
 		keyPath := writeRequestyHomeFile(t, home, filepath.Join("secrets", "requesty.key"), requestyTestSecret+"\n")
 		cfg := `{
   // Requesty (Free)
-  "provider": {"requesty": {"options": {"apiKey": "{file:` + keyPath + `}"}, "whitelist": ["google/gemma-4-31b-it"]}}
+  "provider": {"requesty": {"options": {"apiKey": "{file:` + jsonEscapeRequesty(keyPath) + `}"}, "whitelist": ["google/gemma-4-31b-it"]}}
 }`
 		writeRequestyHomeFile(t, home, filepath.Join(".config", "opencode", "opencode.jsonc"), cfg)
 		p := &Requesty{home: home, dataHome: filepath.Join(home, "xdg")}
