@@ -11,9 +11,25 @@ import (
 
 func presentPlan(parties ...domain.PlanParticipant) domain.StructurePlan {
 	plan := supportPlan("")
-	plan.Seats = append(plan.Seats, nightPlan().Seats...)
+	night := nightPlan().Seats[0]
+	night.Above = "desk"
+	plan.Seats = append(plan.Seats, night)
+	everyone := plan.Threads[0]
+	everyone.Key, everyone.Name, everyone.Documents = "everyone", "Everyone", nil
+	everyone.Participants = append(slices.Clone(everyone.Participants), domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: "night", Entry: domain.PlanParticipantPresent})
 	plan.Threads[0].Participants = parties
+	plan.Threads = append(plan.Threads, everyone)
 	return plan
+}
+
+func (bench *structureBench) daily(crew int64) int64 {
+	bench.t.Helper()
+	threads, err := bench.crews.ListStandingThreads(bench.ctx, crew)
+	at := slices.IndexFunc(threads, func(thread domain.CrewThreadOrigin) bool { return thread.Key == "daily" })
+	if err != nil || at < 0 {
+		bench.t.Fatalf("the daily thread of crew %d is not in %+v, %v", crew, threads, err)
+	}
+	return threads[at].ThreadID
 }
 
 func (bench *structureBench) owners(thread int64) int64 {
@@ -26,7 +42,7 @@ func TestWhoIsAddedEntersAKeptThreadPG(t *testing.T) {
 	desk := domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantPresent}
 	night := domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: "night", Entry: domain.PlanParticipantPresent}
 	crew := bench.install(presentPlan(desk), nil)
-	thread := bench.standing(crew)
+	thread := bench.daily(crew)
 	stays, leaver, added := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
 	bench.hold(crew, "desk", stays)
 	bench.hold(crew, "desk", leaver)
@@ -40,7 +56,7 @@ func TestWhoIsAddedEntersAKeptThreadPG(t *testing.T) {
 	}
 
 	bench.follow(crew, bench.create(presentPlan(desk, night), nil))
-	if bench.standing(crew) != thread {
+	if bench.daily(crew) != thread {
 		t.Fatal("the same key opened another thread")
 	}
 	bench.present(thread, stays, added)
@@ -58,7 +74,7 @@ func TestTheOutsideLeavesAThreadThatBecomesTheOwnersPG(t *testing.T) {
 	owner := domain.PlanParticipant{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantPresent}
 	plain := presentPlan(desk)
 	crew := bench.install(plain, nil)
-	thread := bench.standing(crew)
+	thread := bench.daily(crew)
 	seated, helper := bench.declare("aaaaa"), bench.declare("bbbbb")
 	bench.hold(crew, "desk", seated)
 	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`, thread, bench.claude, helper)
