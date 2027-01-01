@@ -4,7 +4,7 @@ type Point = { x: number; z: number };
 import { CIRCUIT_HUMAN, CIRCUIT_VIA, chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, heatTier, tierFinish, tierPadOpacity, tierTrackOpacity, trackHeat, trackLift, trackOpacity, ribbonMemory } from './network-circuit-tracks-pure.ts';
 import type { HeatTier } from './network-circuit-tracks-pure.ts';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, CIRCUIT_SILVER_EDGE } from './network-palette-pure.ts';
-import { SLOT_COLORS_LIGHT } from '../core/tints-pure.ts';
+import { SLOT_COLORS_LIGHT, groundShade } from '../core/tints-pure.ts';
 import { lightProjectOf } from './network-view-colors-pure.ts';
 import { repoG5 } from './network-g5-facts.ts';
 import { THREAD_LIFT, groundRing } from './network-circuit-threads-pure.ts';
@@ -174,10 +174,16 @@ function pbrMesh(
   return mesh;
 }
 
-export const circuitGround = (V: TrackVendor, island: { x: number; z: number; R: number }, color: unknown, light: boolean, { groundFill, groundRim } = { groundFill: 1, groundRim: 1 }) => [
-  flatUnlit(V, groundRing(island, island.R, 0.2, 0, 96), new V.THREE.Color(color), (light ? 0.055 : 0.1) * groundFill, -2),
-  flatUnlit(V, groundRing(island, island.R, 0.4, (island.R - 1.6 * groundRim) / island.R, 160), new V.THREE.Color(color), light ? 0.75 : 0.6, -1),
-];
+export const circuitGround = (V: TrackVendor, island: { x: number; z: number; R: number }, color: unknown, light: boolean, { groundFill, groundRim } = { groundFill: 1, groundRim: 1 }, under?: string) => {
+  const disc = (points: number[], share: number, order: number) => {
+    const solid = under ? groundShade(color, under, share) : null;
+    return flatUnlit(V, points, new V.THREE.Color(solid || color), solid ? 1 : share, order);
+  };
+  return [
+    disc(groundRing(island, island.R, 0.2, 0, 96), (light ? 0.055 : 0.1) * groundFill, -2),
+    disc(groundRing(island, island.R, 0.4, (island.R - 1.6 * groundRim) / island.R, 160), light ? 0.75 : 0.6, -1),
+  ];
+};
 
 export function projectTints(g: TrackGraph, V: TrackVendor): (repo: string) => TrackColor {
   const P = paletteScene(), slots = !P.clair ? null : SLOT_COLORS_LIGHT;
