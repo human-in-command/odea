@@ -15,7 +15,7 @@ case "${1:-}" in
     exit 0
     ;;
 --help)
-    echo "usage: vibe --prompt TEXT [--output MODE] [--output-dir DIR] [--model NAME] [--thinking LEVEL]"
+    echo "usage: vibe --prompt [TEXT] [--output MODE] [--output-dir DIR] [--model NAME] [--thinking LEVEL]"
     exit 0
     ;;
 esac
@@ -23,7 +23,13 @@ esac
 prompt="" session="" out="" resumed=0
 while (($#)); do
     case "$1" in
-    --prompt) prompt="${2:-}" && shift ;;
+    --prompt)
+        if [[ "${2:---}" == --* ]]; then
+            prompt="$(cat)"
+        else
+            prompt="$2" && shift
+        fi
+        ;;
     --resume) session="${2:-}" resumed=1 && shift ;;
     --output-dir) out="${2:-}" && shift ;;
     --output | --workdir | --model | --thinking | --max-price) shift ;;
