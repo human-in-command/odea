@@ -83,6 +83,7 @@ const MODULES = [
   'core/poll.ts',
   'core/reconnect-pure.ts',
   'core/refs-pure.ts',
+  'core/refusal-texts-pure.ts',
   'core/session-values-pure.ts',
   'core/sse-pure.ts',
   'core/sse-shared-pure.ts',
