@@ -32,10 +32,11 @@ func NewMemorySearchRepo(pool *pgxpool.Pool, secretKeys domain.SecretKeyRing) *M
 const memorySearchFirstTermArg = 7
 
 // Picks the read point among the caller's participations the way FindParticipant does.
-const memorySearchReads = `
+var memorySearchReads = `
 	SELECT t.id AS thread_id, t.subject, t.content_key_id AS thread_key_id,
 	       COALESCE(t.owner_user_id, 0) AS owner_user_id, COALESCE(t.team_id, 0) AS team_id,
-	       t.last_activity_at, COALESCE(p.reads_from, 0) AS reads_from
+	       t.last_activity_at, COALESCE(p.reads_from, 0) AS reads_from,
+	       ` + itemsSinceSQL("t.id", "$3::bigint", "$4::bigint") + ` AS items_since
 	FROM threads t
 	LEFT JOIN LATERAL (
 		SELECT tp.reads_from
@@ -54,7 +55,7 @@ const memorySearchReads = `
 const memorySearchJoinable = `
 	SELECT t.id AS thread_id, t.subject, t.content_key_id AS thread_key_id,
 	       COALESCE(t.owner_user_id, 0) AS owner_user_id, COALESCE(t.team_id, 0) AS team_id,
-	       t.last_activity_at, 0::bigint AS reads_from
+	       t.last_activity_at, 0::bigint AS reads_from, NULL::timestamptz AS items_since
 	FROM threads t
 	WHERE t.id = ANY($1::bigint[])
 	  AND ($2::bigint = 0 OR t.id = $2)
@@ -71,11 +72,11 @@ const memorySearchJoinable = `
 const (
 	memorySearchOneLink = `
 		SELECT DISTINCT ON (dt.deck_id) dt.deck_id, s.thread_id, s.subject, s.thread_key_id, s.last_activity_at
-		FROM deck_threads dt JOIN searched s ON s.thread_id = dt.thread_id
+		FROM deck_threads dt JOIN searched s ON s.thread_id = dt.thread_id AND (s.items_since IS NULL OR dt.attached_at >= s.items_since)
 		ORDER BY dt.deck_id, dt.is_origin DESC, dt.thread_id`
 	memorySearchEveryLink = `
 		SELECT dt.deck_id, s.thread_id, s.subject, s.thread_key_id, s.last_activity_at
-		FROM deck_threads dt JOIN searched s ON s.thread_id = dt.thread_id`
+		FROM deck_threads dt JOIN searched s ON s.thread_id = dt.thread_id AND (s.items_since IS NULL OR dt.attached_at >= s.items_since)`
 )
 
 func memorySearchThreadsSQL(match string) string {

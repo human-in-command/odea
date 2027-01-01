@@ -16,6 +16,7 @@ func newContentService(clk ports.Clock, repos repositories, st stores) *contenta
 		AttachmentShare:    repos.content,
 		Decks:              repos.content,
 		CrewPins:           repos.content,
+		ThreadItems:        repos.content,
 		DeckBulk:           repos.content,
 		DeckLifecycle:      repos.content,
 		DeckMetadata:       repos.content,

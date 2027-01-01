@@ -48,6 +48,7 @@ func (handler *Handler) handleLinkThread(resp http.ResponseWriter, req *http.Req
 	}
 	view, err := handler.svc.LinkThread(req.Context(), actor, crewID, key, domain.ThreadLinkApproval{
 		ThreadID: body.ThreadID, StructureID: body.StructureID, Version: body.Version, Readers: body.Readers, Participants: body.Participants,
+		LostInvitations: body.LostInvitations,
 	})
 	handler.answer(resp, req, http.StatusCreated, view, err)
 }

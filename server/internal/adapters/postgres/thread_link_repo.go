@@ -38,7 +38,7 @@ func (r *CrewRepo) FindThreadToLink(ctx context.Context, ownerUserID, threadID i
 			  AND `+outsideAgentSQL("a", "m", "$2::bigint")+`
 		) + (
 			SELECT count(*) FROM gateways g
-			WHERE g.thread_id = t.id AND g.activated_at IS NULL AND g.revoked_at IS NULL AND g.expires_at > now()
+			WHERE g.thread_id = t.id AND g.last_seen_at IS NULL AND g.revoked_at IS NULL AND g.expires_at > now()
 		)
 		FROM threads t
 		WHERE t.id = $1 AND t.owner_user_id = $2
@@ -60,7 +60,7 @@ func (r *CrewRepo) ListThreadLinkPeople(ctx context.Context, crewID, threadID in
 		var seat string
 		actor := &person.Actor
 		if err := rows.Scan(&person.ParticipantID, &person.Handle, &actor.Asked.Agent, &actor.Asked.Session, &actor.Account,
-			&actor.IsPerson, &actor.IsGuest, &actor.Lineage, &seat); err != nil {
+			&actor.IsPerson, &actor.IsGuest, &actor.Lineage, &seat, &person.ReadsFrom); err != nil {
 			return err
 		}
 		actor.Session, actor.Hold = actor.Asked.Session, domain.SeatHold{CrewID: crewID, Seat: domain.SeatKey(seat)}
@@ -75,22 +75,22 @@ func (r *CrewRepo) ListThreadLinkPeople(ctx context.Context, crewID, threadID in
 			FROM seat_holds h JOIN session_lineages l ON l.id = h.lineage_id
 			WHERE h.crew_id = $1 AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
 		), person AS (
-			SELECT p.id, p.agent_id, p.session_id FROM thread_participants p WHERE p.thread_id = $2
+			SELECT p.id, p.agent_id, p.session_id, p.reads_from FROM thread_participants p WHERE p.thread_id = $2
 			UNION ALL
-			SELECT 0, s.agent_id, s.id FROM seated JOIN sessions s ON s.id = seated.session_id AND s.ended_at IS NULL
+			SELECT 0, s.agent_id, s.id, 0 FROM seated JOIN sessions s ON s.id = seated.session_id AND s.ended_at IS NULL
 			WHERE NOT EXISTS (SELECT 1 FROM thread_participants p WHERE p.thread_id = $2 AND p.session_id = s.id)
 		)
 		SELECT person.id,
 		       CASE WHEN a.agent_type IN ('human', 'guest') THEN a.name ELSE a.name || COALESCE('@' || m.name, '') || COALESCE('#' || s.code, '') END,
 		       a.id, COALESCE(s.id, 0), COALESCE(a.user_id, m.owner_user_id, 0), a.agent_type = 'human', a.agent_type = 'guest',
-		       COALESCE(s.lineage_id, -s.id, 0), COALESCE(seated.seat_key, '')
+		       COALESCE(s.lineage_id, -s.id, 0), COALESCE(seated.seat_key, ''), person.reads_from
 		FROM person
 		JOIN agents a ON a.id = person.agent_id
 		LEFT JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = person.session_id
 		LEFT JOIN seated ON seated.session_id = person.session_id
 		WHERE a.agent_type <> 'guest' OR NOT EXISTS (
-			SELECT 1 FROM gateways g WHERE g.thread_id = $2 AND g.agent_id = a.id AND g.activated_at IS NULL
+			SELECT 1 FROM gateways g WHERE g.thread_id = $2 AND g.agent_id = a.id AND g.last_seen_at IS NULL
 		)
 		ORDER BY person.id, a.id, s.id
 	`, crewID, threadID); err != nil {

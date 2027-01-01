@@ -25,6 +25,19 @@ func outsideStoppedAtSQL(threadIDColumn string) string {
 	)`
 }
 
+var invitedReadsFromSQL = `CASE WHEN EXISTS (
+			SELECT 1 FROM crew_threads linked
+			WHERE linked.thread_id = t.id AND linked.linked_at IS NOT NULL AND linked.left_plan_at IS NULL
+			  AND NOT (pi.invited_by_kind = 'operator' AND pi.created_at >= linked.linked_at AND EXISTS (
+				SELECT 1 FROM agents inviter WHERE inviter.id = pi.invited_by AND inviter.agent_type = 'human' AND inviter.user_id = t.owner_user_id
+			  ))
+			  AND NOT EXISTS (
+				SELECT 1 FROM crew_thread_readers approved
+				WHERE approved.thread_id = linked.thread_id
+				  AND approved.party = CASE WHEN ` + outsideAgentSQL("a", "m", "t.owner_user_id") + ` THEN 'outside' ELSE 'owner_agents' END
+			  )
+		) THEN GREATEST(pi.reads_from, COALESCE((SELECT max(said.id) FROM messages said WHERE said.thread_id = t.id), 0) + 1) ELSE pi.reads_from END`
+
 func readLinkedThreads(ctx context.Context, querier Querier, threadIDs []int64, briefMessageID int64) (map[int64]linkedThread, error) {
 	linked := map[int64]linkedThread{}
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
@@ -53,7 +66,36 @@ func readLinkedThreads(ctx context.Context, querier Querier, threadIDs []int64, 
 	return linked, nil
 }
 
+const leftLinkedThreadUnapprovedSQL = `EXISTS (
+	SELECT 1 FROM crew_threads linked
+	LEFT JOIN LATERAL (
+		SELECT held.seat_key FROM seat_holds held JOIN sessions gone ON gone.lineage_id = held.lineage_id
+		WHERE gone.id = $1 AND held.crew_id = linked.crew_id AND held.seat_key IS NOT NULL AND held.ended_at IS NULL
+		LIMIT 1
+	) mine ON TRUE
+	WHERE linked.thread_id = t.id AND linked.linked_at IS NOT NULL AND linked.left_plan_at IS NULL AND NOT EXISTS (
+		SELECT 1 FROM crew_thread_readers approved
+		WHERE approved.thread_id = linked.thread_id
+		  AND approved.party = CASE WHEN mine.seat_key IS NULL THEN 'owner_agents' ELSE 'seat' END
+		  AND approved.seat_key = COALESCE(mine.seat_key, '')
+	)
+)`
+
+func enteredAtSQL(at, thread string) string {
+	return `GREATEST(` + at + `::timestamptz, (SELECT linked.linked_at FROM crew_threads linked WHERE linked.thread_id = ` + thread + `))`
+}
+
+func holdThreads(ctx context.Context, querier Querier, whereSQL string, scopeID int64) error {
+	if _, err := querier.Exec(ctx, `SELECT id FROM threads WHERE `+whereSQL+` ORDER BY id FOR KEY SHARE`, scopeID); err != nil {
+		return fmt.Errorf("hold the threads somebody enters: %w", err)
+	}
+	return nil
+}
+
 func launchedReadsFrom(ctx context.Context, querier Querier, threadID, sessionID, briefMessageID int64) (int64, error) {
+	if err := holdThreads(ctx, querier, `id = $1`, threadID); err != nil {
+		return 0, err
+	}
 	linked, err := readLinkedThreads(ctx, querier, []int64{threadID}, briefMessageID)
 	if err != nil {
 		return 0, err

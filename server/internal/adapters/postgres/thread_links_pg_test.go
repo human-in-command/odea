@@ -51,7 +51,7 @@ func (links *linkBench) card() domain.ThreadLinkCard {
 }
 
 func approvalOf(card domain.ThreadLinkCard) domain.ThreadLinkApproval {
-	approval := domain.ThreadLinkApproval{ThreadID: card.ThreadID, StructureID: card.StructureID, Version: card.Version, Readers: card.PastReaders()}
+	approval := domain.ThreadLinkApproval{ThreadID: card.ThreadID, StructureID: card.StructureID, Version: card.Version, Readers: card.PastReaders(), LostInvitations: card.LostInvitations}
 	for _, participant := range card.Participants {
 		approval.Participants = append(approval.Participants, participant.ID)
 	}

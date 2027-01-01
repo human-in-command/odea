@@ -18,7 +18,7 @@ func (r *MessagingRepo) AddParticipant(ctx context.Context, p domain.ThreadParti
 	)
 	err := q.QueryRow(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		VALUES ($1, $2, $3, $4, `+enteredAtSQL("$5", "$1")+`, $6, $7)
 		ON CONFLICT (thread_id, agent_id, COALESCE(session_id, 0)) DO NOTHING
 		RETURNING id, thread_id, agent_id, session_id, role, joined_at, added_by, reads_from
 	`, p.ThreadID, p.AgentID, p.SessionID, p.Role, p.JoinedAt, p.AddedBy, p.ReadsFrom).Scan(
@@ -295,10 +295,14 @@ func (r *MessagingRepo) CreateOfflineInvitation(ctx context.Context, in messagin
 			include_history, reads_from, created_at, expires_at, state
 		)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending')
-		ON CONFLICT (thread_id, agent_id) WHERE state = 'pending' DO NOTHING
+		ON CONFLICT (thread_id, agent_id) WHERE state = 'pending' DO UPDATE
+		SET invited_by = EXCLUDED.invited_by, invited_by_kind = EXCLUDED.invited_by_kind, invited_by_label = EXCLUDED.invited_by_label,
+		    include_history = EXCLUDED.include_history, reads_from = EXCLUDED.reads_from,
+		    created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at
+		WHERE $10
 		RETURNING id
 	`, in.ThreadID, in.AgentID, in.InvitedBy, in.InvitedByKind, in.InvitedByLabel,
-		in.IncludeHistory, in.ReadsFrom, in.CreatedAt, in.ExpiresAt).Scan(&id)
+		in.IncludeHistory, in.ReadsFrom, in.CreatedAt, in.ExpiresAt, in.ReplacesWaiting).Scan(&id)
 	if err == nil {
 		return id, true, nil
 	}

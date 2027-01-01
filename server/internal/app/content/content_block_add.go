@@ -85,9 +85,12 @@ func (s *Service) addBlockDeck(ctx context.Context, actor domain.Actor, threadID
 	return deck, nil
 }
 
-func (s *Service) ensureAddBlockAttachment(ctx context.Context, threadID int64, attIDPtr *int64) error {
+func (s *Service) ensureAddBlockAttachment(ctx context.Context, actor domain.Actor, threadID int64, attIDPtr *int64) error {
 	if attIDPtr == nil {
 		return nil
+	}
+	if err := s.CheckThreadItem(ctx, actor, domain.ThreadItemRef{ThreadID: threadID, Kind: domain.ThreadItemFile, ID: *attIDPtr}, false); err != nil {
+		return err
 	}
 	if _, err := s.stores.Attachments.GetAttachment(ctx, threadID, *attIDPtr); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {

@@ -94,6 +94,7 @@ func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Act
 		       doc.thread_id, doc.content, doc.content_key_id
 		FROM (
 			SELECT deck_id FROM deck_threads WHERE thread_id = $1 AND pinned_at IS NOT NULL
+			  AND attached_at >= COALESCE(`+itemsSinceSQL("$1::bigint", "$3::bigint", "$4::bigint")+`, '-infinity')
 			UNION
 			SELECT unnest($2::bigint[])
 		) pinned
@@ -104,7 +105,7 @@ func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Act
 			ORDER BY id DESC LIMIT 1
 		) doc ON true
 		WHERE d.archived_at IS NULL
-	`+handed, threadID, pinnedByCrew)
+	`+handed, threadID, pinnedByCrew, actor.AgentID, actor.SessionID)
 	if err != nil {
 		return nil, fmt.Errorf("list pinned documents: %w", err)
 	}

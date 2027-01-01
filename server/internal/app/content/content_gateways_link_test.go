@@ -34,3 +34,17 @@ func TestACodeFromBeforeTheLinkOpensNothing(t *testing.T) {
 		t.Errorf("rearm a guest invited after the link: %v", err)
 	}
 }
+
+func TestAGuestWhoCameInBeforeTheLinkIsLetInAgain(t *testing.T) {
+	t.Parallel()
+	ctx, owner := context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 8, UserLogin: "alice"}
+	svc, repo := newGatewayIssuerTestService()
+	linkedAt := repo.gw.ExpiresAt
+	repo.thread.OutsideStoppedAt, repo.gw.LastSeenAt = &linkedAt, &repo.gw.CreatedAt
+	if _, err := svc.RearmGateway(ctx, owner, 10, 1, 24, nil); err != nil || repo.rearmedIssuer != 8 {
+		t.Errorf("rearm: %v", err)
+	}
+	if _, err := svc.ActivateGateway(ctx, "agp-test-code"); err != nil || !repo.activated {
+		t.Errorf("the new code: %v", err)
+	}
+}

@@ -42,6 +42,7 @@ func linkCard(plan StructurePlan) ThreadLinkCard {
 		{ParticipantID: 12, Handle: "web@laptop#ccccc", Actor: seated(3, "night")},
 		{ParticipantID: 13, Handle: "Visitor", Actor: guestActor},
 		{ParticipantID: 14, Handle: "web@laptop#ddddd", Actor: seated(4, "billing")},
+		{ParticipantID: 15, Handle: "web@laptop#eeeee", Actor: seated(5, "night"), ReadsFrom: 40},
 	})
 }
 
@@ -58,7 +59,7 @@ func TestTheCardNamesWhoWillReadThePastAndWhoIsThere(t *testing.T) {
 	}
 	want := []line{
 		{ThreadReader{PlanPartySeat, "desk"}, "Front desk", "web@laptop#aaaaa"},
-		{ThreadReader{PlanPartySeat, "night"}, "Night desk", ""},
+		{ThreadReader{PlanPartySeat, "night"}, "Night desk", "web@laptop#eeeee"},
 		{ThreadReader{PlanPartyOwnerAgents, ""}, "", ""},
 	}
 	if !slices.Equal(got, want) {
@@ -69,6 +70,7 @@ func TestTheCardNamesWhoWillReadThePastAndWhoIsThere(t *testing.T) {
 		{12, "web@laptop#ccccc", PlanPartySeat, true},
 		{13, "Visitor", PlanPartyOutside, false},
 		{14, "web@laptop#ddddd", PlanPartySeat, false},
+		{15, "web@laptop#eeeee", PlanPartySeat, true},
 	}
 	if !slices.Equal(card.Participants, there) {
 		t.Errorf("participants = %+v, want %+v", card.Participants, there)
@@ -85,7 +87,7 @@ func TestTheCardNamesWhoWillReadThePastAndWhoIsThere(t *testing.T) {
 
 func TestOnlyTheListTheOwnerSawIsApproved(t *testing.T) {
 	card := linkCard(linkPlan())
-	approved := ThreadLinkApproval{ThreadID: linkedThreadID, StructureID: 4, Version: 2, Readers: card.PastReaders(), Participants: []int64{14, 13, 12, 11}}
+	approved := ThreadLinkApproval{ThreadID: linkedThreadID, StructureID: 4, Version: 2, Readers: card.PastReaders(), Participants: []int64{15, 14, 13, 12, 11}, LostInvitations: 2}
 	if refusal := card.CheckApproval(approved); refusal != nil {
 		t.Errorf("the list as shown, in another order: %v", refusal)
 	}
@@ -99,7 +101,8 @@ func TestOnlyTheListTheOwnerSawIsApproved(t *testing.T) {
 		"a participant less":   func(approval *ThreadLinkApproval) { approval.Participants = approval.Participants[1:] },
 		"another version":      func(approval *ThreadLinkApproval) { approval.Version = 1 },
 		"another structure":    func(approval *ThreadLinkApproval) { approval.StructureID = 5 },
-		"a participant before": func(approval *ThreadLinkApproval) { approval.Participants = append(approval.Participants, 15) },
+		"a participant before": func(approval *ThreadLinkApproval) { approval.Participants = append(approval.Participants, 16) },
+		"an invitation since":  func(approval *ThreadLinkApproval) { approval.LostInvitations = 1 },
 	} {
 		stale := approved
 		stale.Readers, stale.Participants = slices.Clone(approved.Readers), slices.Clone(approved.Participants)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -28,6 +29,7 @@ func (s *Service) LinkThread(ctx context.Context, actor domain.Actor, crewID int
 		return StructureView{}, refusal
 	}
 	var structureID int64
+	var replaced *domain.ReplacedThread
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		crew, err := s.lockCrew(txCtx, actor.UserID, crewID, 0)
 		if err != nil {
@@ -41,6 +43,9 @@ func (s *Service) LinkThread(ctx context.Context, actor domain.Actor, crewID int
 		if err := s.threadLinks.LockThreadToLink(txCtx, actor.UserID, approval.ThreadID); err != nil {
 			return threadToLinkRefusal(err, approval.ThreadID)
 		}
+		if err := s.lockReplacedThread(txCtx, actor.UserID, crewID, key); err != nil {
+			return err
+		}
 		card, err := s.threadLinkCard(txCtx, actor.UserID, crew.Crew, version.Plan, key, approval.ThreadID)
 		if err != nil {
 			return err
@@ -48,11 +53,35 @@ func (s *Service) LinkThread(ctx context.Context, actor domain.Actor, crewID int
 		if refusal := card.CheckApproval(approval); refusal != nil {
 			return refusal
 		}
+		replaced = card.Replaced
 		return s.applyThreadLink(txCtx, actor.UserID, crew.Crew, version, card)
 	}); err != nil {
 		return StructureView{}, err
 	}
+	s.tellThreadClosed(ctx, actor.UserID, replaced)
 	return s.tellAndView(ctx, domain.StructureEditor{OwnerUserID: actor.UserID}, structureID, 0, nil)
+}
+
+func (s *Service) lockReplacedThread(ctx context.Context, ownerUserID, crewID int64, key domain.PlanThreadKey) error {
+	standing, err := s.threads.ListStandingThreads(ctx, crewID)
+	if err != nil {
+		return err
+	}
+	for _, origin := range standing {
+		if origin.Key == key {
+			return s.threadLinks.LockThreadToLink(ctx, ownerUserID, origin.ThreadID)
+		}
+	}
+	return nil
+}
+
+func (s *Service) tellThreadClosed(ctx context.Context, ownerUserID int64, replaced *domain.ReplacedThread) {
+	if replaced == nil || !replaced.Closes {
+		return
+	}
+	live := domain.LiveThreadStateChanged{ThreadID: replaced.ID, State: domain.ThreadStateClosed}
+	shared.PublishUserEvent(ctx, s.bus, s.clock, ownerUserID, live)
+	shared.PublishThreadEvent(ctx, s.bus, s.clock, replaced.ID, live)
 }
 
 func (s *Service) threadLinkCard(ctx context.Context, ownerUserID int64, crew domain.Crew, plan domain.StructurePlan,

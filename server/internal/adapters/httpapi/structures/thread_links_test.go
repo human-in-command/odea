@@ -10,7 +10,7 @@ import (
 )
 
 func TestOnlyASignedInOwnerLinksAThread(t *testing.T) {
-	const path, body = "/crews/8/threads/daily/link", `{"thread_id":9,"structure_id":5,"version":1,"readers":[],"participants":[]}`
+	const path, body = "/crews/8/threads/daily/link", `{"thread_id":9,"structure_id":5,"version":1,"readers":[],"participants":[],"lost_invitations":0}`
 	for name, tc := range map[string]struct {
 		actor domain.Actor
 		want  int

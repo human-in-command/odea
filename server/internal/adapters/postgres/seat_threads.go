@@ -88,7 +88,7 @@ func enterStandingThreads(ctx context.Context, querier Querier, crypto contentCr
 			WHERE s.id = $1 AND s.ended_at IS NULL
 		), entered AS (
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-			SELECT t.id, entrant.agent_id, entrant.id, 'member', $3::timestamptz, NULL, entry.reads_from
+			SELECT t.id, entrant.agent_id, entrant.id, 'member', `+enteredAtSQL("$3", "t.id")+`, NULL, entry.reads_from
 			FROM unnest($2::bigint[], $4::bigint[]) AS entry (thread_id, reads_from)
 			JOIN threads t ON t.id = entry.thread_id CROSS JOIN entrant
 			WHERE t.state = 'open'

@@ -39,8 +39,10 @@ func (found ThreadToLink) CardFor(crew Crew, plan StructurePlan, key PlanThreadK
 	arriving := map[ThreadReader][]string{}
 	for _, person := range people {
 		member := situation.classify(person.Actor.memberOf(crew.ID))
-		if person.ParticipantID == 0 {
+		if person.ParticipantID == 0 || (person.ReadsFrom > 0 && member.Party == PlanPartySeat) {
 			arriving[member.reader()] = append(arriving[member.reader()], person.Handle)
+		}
+		if person.ParticipantID == 0 {
 			continue
 		}
 		card.Participants = append(card.Participants, ThreadLinkParticipant{
@@ -76,7 +78,7 @@ func (card ThreadLinkCard) CheckApproval(approval ThreadLinkApproval) *Refusal {
 	seen := slices.Clone(approval.Participants)
 	slices.Sort(present)
 	slices.Sort(seen)
-	isSamePlan := card.StructureID == approval.StructureID && card.Version == approval.Version
+	isSamePlan := card.StructureID == approval.StructureID && card.Version == approval.Version && card.LostInvitations == approval.LostInvitations
 	if isSamePlan && areSameReaders(card.PastReaders(), approval.Readers) && slices.Equal(present, slices.Compact(seen)) {
 		return nil
 	}

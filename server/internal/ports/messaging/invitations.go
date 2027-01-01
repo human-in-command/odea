@@ -8,15 +8,16 @@ import (
 )
 
 type OfflineInvitationInput struct {
-	ThreadID       int64
-	AgentID        int64
-	InvitedBy      *int64
-	InvitedByKind  string
-	InvitedByLabel string
-	IncludeHistory bool
-	ReadsFrom      int64
-	CreatedAt      time.Time
-	ExpiresAt      time.Time
+	ThreadID        int64
+	AgentID         int64
+	InvitedBy       *int64
+	InvitedByKind   string
+	InvitedByLabel  string
+	IncludeHistory  bool
+	ReadsFrom       int64
+	CreatedAt       time.Time
+	ExpiresAt       time.Time
+	ReplacesWaiting bool
 }
 
 type PendingAgentInviteRepository interface {

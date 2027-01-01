@@ -15,10 +15,13 @@ import (
 
 func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, sessionID int64, now time.Time) (int, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	if err := holdThreads(ctx, q, `id IN (SELECT waiting.thread_id FROM pending_invitations waiting WHERE waiting.agent_id = $1 AND waiting.state = 'pending')`, agentID); err != nil {
+		return 0, err
+	}
 	rows, err := q.Query(ctx, `
 		SELECT pi.id, pi.thread_id, t.owner_user_id, t.team_id,
 		       pi.invited_by, pi.invited_by_kind, pi.invited_by_label,
-		       pi.include_history, pi.reads_from, pi.created_at
+		       pi.include_history, `+invitedReadsFromSQL+`, pi.created_at
 		FROM pending_invitations pi
 		JOIN threads t ON t.id = pi.thread_id
 		JOIN agents a ON a.id = pi.agent_id
@@ -64,7 +67,7 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 	for _, p := range pending {
 		tag, err := q.Exec(ctx, `
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-			VALUES ($1, $2, $3, 'member', $4, $5, $6)
+			VALUES ($1, $2, $3, 'member', `+enteredAtSQL("$4", "$1")+`, $5, $6)
 			ON CONFLICT DO NOTHING
 		`, p.threadID, agentID, sessionID, now, p.invitedBy, p.readsFrom)
 		if err != nil {

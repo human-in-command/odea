@@ -3,11 +3,12 @@ package structures
 import "odea/server/internal/domain"
 
 type linkThreadBody struct {
-	ThreadID     int64                 `json:"thread_id" api:"required"`
-	StructureID  int64                 `json:"structure_id" api:"required"`
-	Version      int                   `json:"version" api:"required"`
-	Readers      []domain.ThreadReader `json:"readers" api:"required"`
-	Participants []int64               `json:"participants" api:"required"`
+	ThreadID        int64                 `json:"thread_id" api:"required"`
+	StructureID     int64                 `json:"structure_id" api:"required"`
+	Version         int                   `json:"version" api:"required"`
+	Readers         []domain.ThreadReader `json:"readers" api:"required"`
+	Participants    []int64               `json:"participants" api:"required"`
+	LostInvitations int                   `json:"lost_invitations" api:"required"`
 }
 
 type threadLinkJSON struct {

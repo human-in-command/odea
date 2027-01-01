@@ -63,6 +63,9 @@ func isRefusedReliefBeingReplaced(ctx context.Context, q Querier, sessionID int6
 var leftReliefThreadsSQL = `
 	SELECT t.id, 'member', t.owner_user_id, t.team_id,
 	       CASE
+	           WHEN ` + leftLinkedThreadUnapprovedSQL + ` THEN GREATEST(
+	               received.received_upto, CASE WHEN received.received_upto > 0 THEN 0 ELSE (SELECT COALESCE(MAX(shown.id), 0) FROM messages shown WHERE shown.thread_id = t.id) END
+	           ) + 1
 	           WHEN t.owner_user_id = (SELECT m.owner_user_id FROM agents a JOIN machines m ON m.id = a.machine_id WHERE a.id = $2) THEN 0
 	           WHEN received.received_upto > 0 OR received.left_quiet THEN received.received_upto
 	           ELSE (SELECT COALESCE(MAX(shown.id), 0) + 1 FROM messages shown WHERE shown.thread_id = t.id)

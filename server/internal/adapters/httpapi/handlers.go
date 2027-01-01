@@ -570,6 +570,9 @@ func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Reque
 		httpx.WriteError(writer, request, rt.deps.Logger, refusal)
 		return
 	}
+	if rt.contentHandler != nil && !rt.contentHandler.LetsThreadItemThrough(writer, request) {
+		return
+	}
 	rt.mux.ServeHTTP(writer, request)
 }
 

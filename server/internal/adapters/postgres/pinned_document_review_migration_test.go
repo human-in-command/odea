@@ -93,7 +93,7 @@ func TestPinnedDocumentReviewMigration000137(t *testing.T) {
 		t.Fatalf("re-run 000137: %v", err)
 	}
 
-	docs, err := postgres.NewMessagingRepo(pool).ListPinnedDocFreshness(ctx, threadID)
+	docs, err := postgres.NewMessagingRepo(pool).ListPinnedDocFreshness(ctx, threadID, 0, 0)
 	if err != nil || len(docs) != 3 {
 		t.Fatalf("ListPinnedDocFreshness = %+v, err=%v", docs, err)
 	}

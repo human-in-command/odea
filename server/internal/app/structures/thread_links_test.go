@@ -26,7 +26,7 @@ func linkBench(t *testing.T) (*Service, *memoryStore) {
 }
 
 func approvalOf(card domain.ThreadLinkCard) domain.ThreadLinkApproval {
-	approval := domain.ThreadLinkApproval{ThreadID: card.ThreadID, StructureID: card.StructureID, Version: card.Version, Readers: card.PastReaders()}
+	approval := domain.ThreadLinkApproval{ThreadID: card.ThreadID, StructureID: card.StructureID, Version: card.Version, Readers: card.PastReaders(), LostInvitations: card.LostInvitations}
 	for _, participant := range card.Participants {
 		approval.Participants = append(approval.Participants, participant.ID)
 	}
@@ -57,8 +57,12 @@ func TestTheOwnerLinksAThreadOnceTheListIsApproved(t *testing.T) {
 		if !slices.Equal(linked.entered, []int64{51, 52}) || !linked.withOwner || !linked.reserved || len(linked.pins) != 1 || len(linked.approved) != 2 {
 			t.Errorf("the linked thread = %+v", linked)
 		}
-		if len(store.opened) != 2 || len(store.settled) == 0 || !slices.Equal(store.signals, []string{"user_1 structures.changed"}) {
-			t.Errorf("%d threads, settled %v, signals %v", len(store.opened), store.settled, store.signals)
+		signals := []string{"user_1 structures.changed"}
+		if !isWritten {
+			signals = []string{"user_1 thread_state_changed", "thread_1 thread_state_changed", "user_1 structures.changed"}
+		}
+		if len(store.opened) != 2 || len(store.settled) == 0 || !slices.Equal(store.signals, signals) || !slices.Equal(store.links.locked, []int64{orders, 1}) {
+			t.Errorf("%d threads, settled %v, signals %v, locked %v", len(store.opened), store.settled, store.signals, store.links.locked)
 		}
 		_, err = service.LinkThread(context.Background(), alice, 1, "daily", approvalOf(card))
 		wantRefusal(t, "a second time", err, apiv3.CodeAlreadyTaken)

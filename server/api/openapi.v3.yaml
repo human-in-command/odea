@@ -26158,6 +26158,9 @@ components:
             type: integer
           type: array
           title: Participants
+        lost_invitations:
+          type: integer
+          title: Lost Invitations
       additionalProperties: false
       type: object
       required:
@@ -26166,6 +26169,7 @@ components:
         - version
         - readers
         - participants
+        - lost_invitations
       title: LinkThreadBody
     ThreadReader:
       properties:

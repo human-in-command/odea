@@ -37,7 +37,7 @@ func (s *Service) proposeGatewayAction(ctx context.Context, actor domain.Actor, 
 		if gw.ThreadID != threadID {
 			return domain.NotFound(apiv3.CodeNotFound, "Gateway not found.", "Verify the gateway ID.")
 		}
-		if refusal := thread.CheckOutsideInvitedAt(gw.CreatedAt); refusal != nil && action == domain.GatewayProposalActionRearm {
+		if refusal := thread.CheckGuestCode(gw); refusal != nil && action == domain.GatewayProposalActionRearm {
 			return refusal
 		}
 		if (action == domain.GatewayProposalActionExtend || action == domain.GatewayProposalActionRevoke) && gw.RevokedAt != nil {
@@ -220,7 +220,7 @@ func (s *Service) checkGuestInvitedAfterLink(ctx context.Context, thread domain.
 	if err != nil {
 		return err
 	}
-	if refusal := thread.CheckOutsideInvitedAt(guest.CreatedAt); refusal != nil {
+	if refusal := thread.CheckGuestCode(guest); refusal != nil {
 		return refusal
 	}
 	return nil

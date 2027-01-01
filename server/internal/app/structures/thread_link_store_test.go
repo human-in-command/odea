@@ -17,6 +17,9 @@ type linkStore struct {
 
 func (store *threadStore) LockThreadToLink(ctx context.Context, ownerUserID, threadID int64) error {
 	store.links.locked = append(store.links.locked, threadID)
+	if threadID <= int64(len(store.opened)) {
+		return nil
+	}
 	_, err := store.FindThreadToLink(ctx, ownerUserID, threadID)
 	return err
 }
