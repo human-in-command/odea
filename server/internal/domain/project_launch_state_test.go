@@ -20,7 +20,15 @@ func TestMachineProjectLaunchStateFollowsTheLaunch(t *testing.T) {
 	}
 	confirmed := []InventoryChoice{{MachineID: 10, Kind: "repository", Key: path, State: "confirmed"}}
 	excluded := []InventoryChoice{{MachineID: 10, Kind: "repository", Key: path, State: "excluded"}}
+	trusted := []InventoryChoice{
+		{MachineID: 10, Kind: "root", Key: "/home/dev", State: "confirmed"},
+		{MachineID: 10, Kind: "trusted_root", Key: "/home/dev", State: "confirmed"},
+	}
 	clientMarks := ProjectMarks{Name: "client", ClientZDR: true}
+	suspendedZDR := []ToolAccount{
+		{ID: 1, Provider: "Anthropic", ZDR: ZDRMarkYes, Suspended: true},
+		{ID: 2, Provider: "Cursor", ZDR: ZDRMarkYes, Suspended: true, AtZero: apiv3.AtZeroStops},
+	}
 	noZDR := []ToolAccount{{ID: 1, Provider: "Anthropic", ZDR: ZDRMarkNo}, {ID: 2, Provider: "Cursor", ZDR: ZDRMarkNo}}
 	cursorZDR := []ToolAccount{{ID: 1, Provider: "Anthropic", ZDR: ZDRMarkNo}, {ID: 2, Provider: "Cursor", ZDR: ZDRMarkYes}}
 
@@ -39,9 +47,11 @@ func TestMachineProjectLaunchStateFollowsTheLaunch(t *testing.T) {
 		{"approved, no tool declares it", false, confirmed, nil, ProjectMarks{NoProject: true}, nil, apiv3.ProjectLaunchUnavailable},
 		{"approved, the data rule refuses every tool", false, confirmed, both, clientMarks, noZDR, apiv3.ProjectLaunchUnavailable},
 		{"approved, one tool passes the data rule", false, confirmed, both, clientMarks, cursorZDR, apiv3.ProjectLaunchLaunchable},
+		{"declared to approve under a trusted root still waits", true, trusted, both, ProjectMarks{NoProject: true}, nil, apiv3.ProjectLaunchToApprove},
+		{"a suspended or at-zero subscription does not change it", false, confirmed, both, clientMarks, suspendedZDR, apiv3.ProjectLaunchLaunchable},
 	}
 	for _, tc := range cases {
-		got := MachineProjectLaunchState("app", path, path, tc.toApprove, tc.choices, tc.insts, tc.insts, tc.marks, tc.accounts)
+		got := MachineProjectLaunchState("app", path, path, tc.toApprove, tc.choices, PrepareDeclarations(tc.insts), tc.insts, tc.marks, tc.accounts)
 		if got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
 		}
@@ -78,8 +88,9 @@ func TestNewProjectsStateCountsOnlyTheFoldersThatCount(t *testing.T) {
 		wantCounted int
 	}{
 		{"no folder", nil, apiv3.MachineLaunchNone, 0, 0},
-		{"every folder trusts", []apiv3.InventoryRoot{{State: "confirmed", TrustNew: true}, {State: "detected", TrustNew: true}}, apiv3.MachineLaunchAll, 2, 2},
+		{"every folder trusts", []apiv3.InventoryRoot{{State: "confirmed", TrustNew: true}, {State: "confirmed", TrustNew: true}}, apiv3.MachineLaunchAll, 2, 2},
 		{"some folders trust", []apiv3.InventoryRoot{{State: "confirmed", TrustNew: true}, {State: "detected"}}, apiv3.MachineLaunchSome, 1, 2},
+		{"a detected folder that trusts does not open at launch", []apiv3.InventoryRoot{{State: "detected", TrustNew: true}}, apiv3.MachineLaunchNone, 0, 1},
 		{"an excluded folder counts nowhere", []apiv3.InventoryRoot{{State: "excluded", TrustNew: true}, {State: "confirmed"}}, apiv3.MachineLaunchNone, 0, 1},
 	}
 	for _, tc := range cases {

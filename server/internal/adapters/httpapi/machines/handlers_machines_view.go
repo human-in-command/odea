@@ -62,6 +62,9 @@ func (h *Handler) buildMachineOverviewJSON(
 		launchRules = nil
 	}
 	reposOut, reposToCheck, missingRepos := h.buildMachineRepositories(ctx, actor.UserID, mr.ID, contextMode, instRes.reposByKey, idx, machIdx, unread, launchRules)
+	if launchScopeBlocked(unread.List()) {
+		launchRules = nil
+	}
 	connectorObj, inventoryObj, toConfirmCount := buildMachineConnectorAndInventory(
 		mr.ID, mr.Name, machDecl, accessCut, instRes.maxMeasuredAt, now, instRes, idx,
 	)
@@ -78,20 +81,20 @@ func (h *Handler) buildMachineOverviewJSON(
 	globalMCPs, mcpPolicy := buildMachineGlobalMCPs(machDecl, instRes.instsOut, idx.choicesByMachine[mr.ID]["global_mcp"])
 
 	var newProjState *apiv3.MachineLaunchState
-	trustedFolders, countedFolders := 0, 0
+	var trustedFolders, countedFolders *int
 	if inventoryObj != nil && !folderScopeBlocked(detail.Unread) && !folderScopeBlocked(unread.List()) {
-		state, trusted, counted := domain.NewProjectsStateOf(inventoryObj.Roots)
-		newProjState, trustedFolders, countedFolders = &state, trusted, counted
+		state, trusted, folders := domain.NewProjectsStateOf(inventoryObj.Roots)
+		newProjState, trustedFolders, countedFolders = &state, &trusted, &folders
 	}
 
 	// Only the owner sets its inventory choices; the platform administrator also sees other
 	// people's machines (`owner` names their owner).
 	mine := mr.OwnerUserID == actor.UserID
 	var launchState *apiv3.MachineLaunchState
-	launchable, counted := 0, 0
+	var launchable, counted *int
 	if launchRules != nil {
 		state, launchableCount, countedCount := domain.AggregateMachineLaunch(projectLaunchStates(reposOut))
-		launchState, launchable, counted = &state, launchableCount, countedCount
+		launchState, launchable, counted = &state, &launchableCount, &countedCount
 	}
 	out := machineOverviewJSON{
 		ID:                  mr.ID,
@@ -351,9 +354,11 @@ func (h *Handler) buildMachineRepositories(
 	choices := inventoryChoicesOf(machineID, idx.choicesByMachine[machineID])
 	reposOut := make([]machineRepositoryJSON, 0, len(repoKeys))
 	launchOK := rules != nil
-	var declaredInsts, availableInsts []domain.Installation
+	var prepared []domain.DeclaredRepo
+	var availableInsts []domain.Installation
 	if launchOK {
-		declaredInsts, availableInsts = rules.Installations[machineID], rules.Available[machineID]
+		prepared = domain.PrepareDeclarations(rules.Installations[machineID])
+		availableInsts = rules.Available[machineID]
 	}
 	reposToCheck := 0
 	missingRepos := 0
@@ -382,8 +387,8 @@ func (h *Handler) buildMachineRepositories(
 		}
 		var launch *apiv3.ProjectLaunchState
 		if declared && !ignored && !missing && launchOK {
-			marks := domain.LaunchProjectMarksOf(rules.Marks, machineID, acc.name, acc.path, declaredInsts)
-			state := domain.MachineProjectLaunchState(acc.name, acc.path, key, acc.toApprove, choices, declaredInsts, availableInsts, marks, rules.Accounts)
+			marks := domain.LaunchProjectMarksOf(rules.Marks, machineID, acc.name, acc.path, prepared)
+			state := domain.MachineProjectLaunchState(acc.name, acc.path, key, acc.toApprove, choices, prepared, availableInsts, marks, rules.Accounts)
 			launch = &state
 		}
 		reposOut = append(reposOut, machineRepositoryJSON{

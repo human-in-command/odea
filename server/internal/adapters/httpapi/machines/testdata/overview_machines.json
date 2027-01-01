@@ -570,8 +570,6 @@
         "missing": false
       }
     ],
-    "launchable_projects": 0,
-    "counted_projects": 0,
     "new_projects_state": "some",
     "trusted_folders": 1,
     "counted_folders": 2,
@@ -654,10 +652,6 @@
     "installations": [],
     "sessions": [],
     "repositories": [],
-    "launchable_projects": 0,
-    "counted_projects": 0,
-    "trusted_folders": 0,
-    "counted_folders": 0,
     "missing_repositories": 0,
     "repositories_to_check": 0,
     "to_confirm": 0,
@@ -701,8 +695,6 @@
     "installations": [],
     "sessions": [],
     "repositories": [],
-    "launchable_projects": 0,
-    "counted_projects": 0,
     "new_projects_state": "none",
     "trusted_folders": 0,
     "counted_folders": 0,

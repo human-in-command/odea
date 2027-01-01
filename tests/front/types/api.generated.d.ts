@@ -2233,11 +2233,11 @@ export interface Apiv3MachineOverview {
   sessions: Apiv3MachineSessionItem[] | null;
   repositories: Apiv3MachineRepository[] | null;
   launch_state?: Apiv3MachineLaunchState;
-  launchable_projects: number;
-  counted_projects: number;
+  launchable_projects?: number;
+  counted_projects?: number;
   new_projects_state?: Apiv3MachineLaunchState;
-  trusted_folders: number;
-  counted_folders: number;
+  trusted_folders?: number;
+  counted_folders?: number;
   missing_repositories: number;
   repositories_to_check: number;
   to_confirm: number;

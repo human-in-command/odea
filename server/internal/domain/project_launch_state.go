@@ -13,7 +13,7 @@ type OwnerLaunchRules struct {
 	Marks         *ProjectIndex
 }
 
-func MachineProjectLaunchState(name, path, key string, toApprove bool, choices []InventoryChoice, declared, available []Installation, marks ProjectMarks, accounts []ToolAccount) apiv3.ProjectLaunchState {
+func MachineProjectLaunchState(name, path, key string, toApprove bool, choices []InventoryChoice, declared []DeclaredRepo, available []Installation, marks ProjectMarks, accounts []ToolAccount) apiv3.ProjectLaunchState {
 	if inventoryChoiceState(cleanRepoPathKey(key), choices) == ChoiceStateExcluded {
 		return apiv3.ProjectLaunchExcluded
 	}
@@ -21,7 +21,7 @@ func MachineProjectLaunchState(name, path, key string, toApprove bool, choices [
 		return apiv3.ProjectLaunchToApprove
 	}
 	for _, inst := range available {
-		if LaunchProjectStateOf(inst.Tool, declared, name, path, "", choices) != apiv3.LaunchProjectApproved {
+		if launchProjectStateDeclared(inst.Tool, declared, name, path, "", choices) != apiv3.LaunchProjectApproved {
 			continue
 		}
 		if CheckProjectTool(marks, inst.Tool, available, accounts) == nil {
@@ -31,13 +31,13 @@ func MachineProjectLaunchState(name, path, key string, toApprove bool, choices [
 	return apiv3.ProjectLaunchUnavailable
 }
 
-func LaunchProjectMarksOf(index *ProjectIndex, machineID int64, repo, cwd string, installations []Installation) ProjectMarks {
+func LaunchProjectMarksOf(index *ProjectIndex, machineID int64, repo, cwd string, declared []DeclaredRepo) ProjectMarks {
 	if index == nil || (strings.TrimSpace(repo) == "" && strings.TrimSpace(cwd) == "") {
 		return ProjectMarks{NoProject: true}
 	}
 	folders := []string{cwd}
 	if strings.TrimSpace(cwd) == "" {
-		folders = append(DeclaredRepositoryPaths(installations, repo), "")
+		folders = append(DeclaredRepositoryPaths(declared, repo), "")
 	}
 	found := ProjectMarks{NoProject: true}
 	for _, folder := range folders {
@@ -67,11 +67,12 @@ func AggregateMachineLaunch(states []apiv3.ProjectLaunchState) (state apiv3.Mach
 			launchable++
 		}
 	}
-	if launchable == 0 {
+	switch launchable {
+	case 0:
 		state = apiv3.MachineLaunchNone
-	} else if launchable == counted {
+	case counted:
 		state = apiv3.MachineLaunchAll
-	} else {
+	default:
 		state = apiv3.MachineLaunchSome
 	}
 	return state, launchable, counted
@@ -83,7 +84,7 @@ func NewProjectsStateOf(roots []apiv3.InventoryRoot) (state apiv3.MachineLaunchS
 			continue
 		}
 		counted++
-		if root.TrustNew {
+		if root.State == "confirmed" && root.TrustNew {
 			trusted++
 		}
 	}

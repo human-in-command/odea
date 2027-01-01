@@ -296,11 +296,11 @@ type MachineOverview struct {
 	Sessions            []MachineSessionItem       `json:"sessions"`
 	Repositories        []MachineRepository        `json:"repositories"`
 	LaunchState         *MachineLaunchState        `json:"launch_state,omitempty"`
-	LaunchableProjects  int                        `json:"launchable_projects"`
-	CountedProjects     int                        `json:"counted_projects"`
+	LaunchableProjects  *int                       `json:"launchable_projects,omitempty"`
+	CountedProjects     *int                       `json:"counted_projects,omitempty"`
 	NewProjectsState    *MachineLaunchState        `json:"new_projects_state,omitempty"`
-	TrustedFolders      int                        `json:"trusted_folders"`
-	CountedFolders      int                        `json:"counted_folders"`
+	TrustedFolders      *int                       `json:"trusted_folders,omitempty"`
+	CountedFolders      *int                       `json:"counted_folders,omitempty"`
 	MissingRepositories int                        `json:"missing_repositories"`
 	RepositoriesToCheck int                        `json:"repositories_to_check"`
 	ToConfirm           int                        `json:"to_confirm"`

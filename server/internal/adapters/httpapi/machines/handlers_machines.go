@@ -134,6 +134,7 @@ func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Act
 	machinesOut := make([]machineOverviewJSON, 0, len(snap.Machines))
 	var machIdx *domain.ProjectIndex
 	unread := machinesapp.NewUnreadParts(h.deps.Logger)
+	unread.Add(snap.Unread...)
 	for _, mr := range snap.Machines {
 		detail := snap.DetailsByMachine[mr.ID]
 		machinesOut = append(machinesOut, h.buildMachineOverviewJSON(ctx, actor, contextMode, now, detail, idx, &machIdx, unread))

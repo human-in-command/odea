@@ -43,7 +43,11 @@ func refusesField(ref *Refusal, name string) bool {
 
 // A folder no known project contains is unknown, not absent, unlike a project name.
 func LaunchProjectStateOf(tool string, installations []Installation, repo, folder, askedFolder string, choices []InventoryChoice) apiv3.LaunchProjectState {
-	aimed, key := aimedRepository(tool, installations, repo, folder, choices)
+	return launchProjectStateDeclared(tool, PrepareDeclarations(installations), repo, folder, askedFolder, choices)
+}
+
+func launchProjectStateDeclared(tool string, declared []DeclaredRepo, repo, folder, askedFolder string, choices []InventoryChoice) apiv3.LaunchProjectState {
+	aimed, key := aimedRepository(tool, declared, repo, folder, choices)
 	if aimed == nil {
 		if strings.TrimSpace(askedFolder) != "" {
 			return apiv3.LaunchProjectUnknown
