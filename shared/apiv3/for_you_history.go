@@ -16,6 +16,7 @@ const (
 	ForYouHistoryKindSubscriptionRequest ForYouHistoryKind = "subscription_request"
 	ForYouHistoryKindSecretApproval      ForYouHistoryKind = "secret_approval"
 	ForYouHistoryKindSessionEnd          ForYouHistoryKind = "session_end"
+	ForYouHistoryKindStructureRequest    ForYouHistoryKind = "structure_request"
 )
 
 func AllForYouHistoryKinds() []ForYouHistoryKind {
@@ -31,6 +32,7 @@ func AllForYouHistoryKinds() []ForYouHistoryKind {
 		ForYouHistoryKindSubscriptionRequest,
 		ForYouHistoryKindSecretApproval,
 		ForYouHistoryKindSessionEnd,
+		ForYouHistoryKindStructureRequest,
 	}
 }
 
@@ -52,6 +54,7 @@ const (
 	ForYouHistoryOutcomeKept              ForYouHistoryOutcome = "kept"
 	ForYouHistoryOutcomeRestored          ForYouHistoryOutcome = "restored"
 	ForYouHistoryOutcomeSuperseded        ForYouHistoryOutcome = "superseded"
+	ForYouHistoryOutcomeClosed            ForYouHistoryOutcome = "closed"
 )
 
 func AllForYouHistoryOutcomes() []ForYouHistoryOutcome {
@@ -67,6 +70,7 @@ func AllForYouHistoryOutcomes() []ForYouHistoryOutcome {
 		ForYouHistoryOutcomeKept,
 		ForYouHistoryOutcomeRestored,
 		ForYouHistoryOutcomeSuperseded,
+		ForYouHistoryOutcomeClosed,
 	}
 }
 
