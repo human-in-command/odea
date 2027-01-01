@@ -115,6 +115,10 @@ func checkGestures(t *testing.T, kind StructureGestureKind, cases []judgedGestur
 			if answer.Verdict != StructureVerdictYes && (answer.Why == "" || answer.WhatToDo == "") {
 				t.Errorf("no reason or no way out in %+v", answer)
 			}
+			hasNoGround := answer.Reason == StructureReasonCrewPaused || !tc.gesture.Kind.Valid() || answer.Verdict == StructureVerdictYes
+			if (answer.Ground.String() == "") != hasNoGround {
+				t.Errorf("the constraint is %q in %+v", answer.Ground, answer)
+			}
 			if answer.Verdict == StructureVerdictAgreement && answer.Approver.describe() != tc.detail {
 				t.Errorf("approver = %s, want %s", answer.Approver.describe(), tc.detail)
 			}
