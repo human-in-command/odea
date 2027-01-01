@@ -55,6 +55,7 @@ export type Line = {
   error?: string | null;
   approval?: Approval | null;
   exhausted?: string | null;
+  chainRunning?: boolean;
   open?: boolean;
 };
 
@@ -96,6 +97,15 @@ export function exhaustedRefusal(err: unknown): { why: string } | null {
   return { why: launchRefusalText(err) || (typeof body.why === 'string' ? body.why : '') };
 }
 
+export function chainRunningRefusal(err: unknown): boolean {
+  const { status, body } = errorInfo(err);
+  return status === 409 && !!body && body.error === 'launch_chain_running';
+}
+
+export function withChainConfirm(body: LaunchBody): LaunchBody {
+  return { ...body, confirm_running: true };
+}
+
 export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBody: (l: Line) => LaunchBody, autoRole: (l: Line) => string }): LaunchRequest {
   const out: LaunchRequest = { participants: [], entries: [], launches: [] };
   for (const l of list) {
@@ -108,7 +118,7 @@ export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBo
           state: 'nouvelle', machine: l.machine, tool: l.tool, repo: l.repo,
           folder: l.folder, role, brief: l.brief, model: l.model,
           modelKey: l.modelKey, level: l.level, effort: l.effort, effortKey: l.effortKey,
-          exhausted: l.exhausted || null,
+          exhausted: l.exhausted || null, chainRunning: !!l.chainRunning,
         },
       });
       continue;

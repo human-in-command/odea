@@ -22985,6 +22985,11 @@ components:
             - type: integer
             - type: 'null'
           title: Tool Account Id
+        confirm_running:
+          description: ConfirmRunning approves the launch while a chain of this requester is still alive for the same thread and role (#1007 C).
+          type: boolean
+          title: Confirm Running
+          default: false
       additionalProperties: false
       type: object
       required:

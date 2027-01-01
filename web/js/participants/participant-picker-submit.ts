@@ -18,7 +18,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { formatApiError } from '../core/core-pure.ts';
 import { api, clear, errorBox, h } from '../core/core.ts';
 import { approvalRequested } from '../machines/machines-pure.ts';
-import { exhaustedRefusal, launchRequest } from './participant-picker-pure.ts';
+import { chainRunningRefusal, exhaustedRefusal, launchRequest } from './participant-picker-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
 function materializeDraftIfNeed(ctx: PickerContext) {
@@ -72,10 +72,11 @@ async function launchInNewThread(threadId: number, launches: import('./participa
     } catch (e) {
       const err = (e as ApiFailure);
       const ex = exhaustedRefusal(err);
+      const chain = chainRunningRefusal(err);
       const approval = approvalRequested(err);
       refused.push({
-        ...l.resume, approval, exhausted: ex ? ex.why : null,
-        error: ex ? ex.why : refusalText(err, l.body, !!approval)
+        ...l.resume, approval, exhausted: ex ? ex.why : null, chainRunning: chain,
+        error: ex ? ex.why : chain ? '' : refusalText(err, l.body, !!approval)
           || (err.status === 401 ? tp('cp.session_expired') : tp('cp.launch_refused')),
       });
     }
@@ -168,6 +169,7 @@ async function addLaunches(ctx: PickerContext, launches: { line: number, body: L
       if (err.status === 401) return null;
       const ex = exhaustedRefusal(err);
       if (ex) { ctx.markExhausted(l.line, ex.why); refusal += 1; continue; }
+      if (chainRunningRefusal(err)) { ctx.markChainRunning(l.line); toApprove += 1; continue; }
       const a = approvalRequested(err);
       if (a) toApprove += 1; else refusal += 1;
       ctx.mark(l.line, refusalText(err, l.body, !!(a && ctx.opts.launch)) || tp('cp.launch_refused'), a);

@@ -22,6 +22,7 @@ export type ModelsApi = {
   withdraw: (id: number) => void;
   mark: (id: number, error: string, approval: Approval | null) => void;
   markExhausted: (id: number, why: string) => void;
+  markChainRunning: (id: number) => void;
   setLines: (xs: Partial<Line>[]) => void;
   launchBody: (l: LaunchSpec) => LaunchBody;
   embeddedDraft: () => boolean;
@@ -128,7 +129,8 @@ function createLineEdits(ctx: PickerContext) {
     l.level = l.level || '';
     l.effort = l.effort || '';
     l.effortKey = l.effortKey || null;
-    l.open = !!(l.error || l.approval || l.exhausted);
+    l.chainRunning = !!l.chainRunning;
+    l.open = !!(l.error || l.approval || l.exhausted || l.chainRunning);
     lines.push(l);
   }
 
@@ -144,6 +146,7 @@ function createLineEdits(ctx: PickerContext) {
     if (!l) return;
     l.error = error;
     l.approval = (l.state === 'nouvelle' && approval) || null;
+    l.chainRunning = false;
     l.open = !!(l.error || l.approval);
     ctx.paintAll();
   }
@@ -154,6 +157,18 @@ function createLineEdits(ctx: PickerContext) {
     l.error = why;
     l.exhausted = why;
     l.approval = null;
+    l.chainRunning = false;
+    l.open = true;
+    ctx.paintAll();
+  }
+
+  function markChainRunning(id: Parameters<ModelsApi['markChainRunning']>[0]): ReturnType<ModelsApi['markChainRunning']> {
+    const l = lines.find((x) => x.id === id);
+    if (!l) return;
+    l.error = null;
+    l.approval = null;
+    l.exhausted = null;
+    l.chainRunning = true;
     l.open = true;
     ctx.paintAll();
   }
@@ -168,7 +183,7 @@ function createLineEdits(ctx: PickerContext) {
     }
   }
 
-  return { setLine, withdraw, mark, markExhausted, setLines };
+  return { setLine, withdraw, mark, markExhausted, markChainRunning, setLines };
 }
 
 export function createModels(ctx: PickerContext): ModelsApi {
