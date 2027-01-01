@@ -35,7 +35,6 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	machinesports "odea/server/internal/ports/machines"
-	structuresports "odea/server/internal/ports/structures"
 )
 
 type buildInfo struct {

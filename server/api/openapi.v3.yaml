@@ -51692,6 +51692,84 @@ components:
             $ref: '#/components/schemas/StructuresStructureLineJSON'
         text:
           type: string
+    StructuresAttentionJSON:
+      type: object
+      required:
+        - crew_id
+        - crew_name
+        - kind
+        - next_step
+        - since
+      properties:
+        agreement_id:
+          type: integer
+        constraint:
+          type: string
+          enum:
+            - answer_within
+            - brief
+            - documents
+            - end
+            - goal
+            - held_by
+            - levels
+            - opens_threads
+            - participants
+            - place
+            - questions_owner
+            - reinforce_at
+            - sessions_end
+            - sessions_under
+            - wakeups
+            - woken_by_all
+        count:
+          type: integer
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        gesture:
+          type: string
+          enum:
+            - alert_above
+            - change_level
+            - close_thread
+            - enter_thread
+            - launch_session
+            - leave_thread
+            - open_thread
+            - question_owner
+            - rename_thread
+            - reopen_thread
+            - reply
+            - wake
+        kind:
+          type: string
+          enum:
+            - agreement_late
+            - gesture_repeated
+            - request_late
+            - seat_empty
+            - seat_overloaded
+            - thread_crowded
+        message_id:
+          type: integer
+        next_step:
+          type: string
+          enum:
+            - answer_agreement
+            - change_structure
+            - launch_session
+            - open_thread
+            - place_session
+        seat:
+          type: string
+        since:
+          type: string
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
     StructuresStructureChangeAnswerJSON:
       type: object
       required:

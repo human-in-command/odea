@@ -73,6 +73,10 @@ func (store *oneStructure) EndOtherSeatHolds(context.Context, int64, []domain.Se
 	return map[domain.SeatKey][]int64{}, nil
 }
 
+func (store *oneStructure) GetSessionSeat(context.Context, int64, int64) (domain.SeatKey, int64, error) {
+	return store.ofSeat, store.ofCrew, nil
+}
+
 func benchWithARemovalThatWaits() *oneStructure {
 	return &oneStructure{
 		record: domain.StructureRecord{ID: 5, OwnerUserID: 1, LastVersion: 1, LastOpen: 1},

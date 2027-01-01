@@ -9634,6 +9634,23 @@ export interface StructuresAgentStructureListJSON {
   text: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/structures.attentionJSON */
+export interface StructuresAttentionJSON {
+  kind: DomainAttentionKind;
+  next_step: DomainAttentionNextStep;
+  since: string;
+  crew_id: number;
+  crew_name: string;
+  seat?: string;
+  thread_id?: number;
+  thread_subject?: string;
+  message_id?: number;
+  agreement_id?: number;
+  count?: number;
+  gesture?: DomainStructureGestureKind;
+  constraint?: Apiv3StructureOriginConstraint;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangeAnswerJSON */
 export interface StructuresStructureChangeAnswerJSON {
   reason?: string;
