@@ -231,7 +231,7 @@ func TestOnboardingVersionsAndDownloads(t *testing.T) {
 	})
 }
 
-// Self-update is the one interface that never breaks (ADR 0001): binaries already installed
+// Self-update is the one interface that never breaks (public contract): binaries already installed
 // read these addresses and names. Extend this test, never edit a line.
 func TestSelfUpdateInterfaceNeverBreaks(t *testing.T) {
 	t.Parallel()
