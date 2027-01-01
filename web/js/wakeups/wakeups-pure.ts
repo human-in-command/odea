@@ -144,7 +144,7 @@ export function terminatedLine(r: WakeupLine): string {
 
 export function wakeupsSig(list: WakeupLine[]|null|undefined, terminatedOnes?: WakeupLine[]|null|undefined): string {
   const line = (r: WakeupLine) => [r.number, r.body, r.next_label, r.cadence, r.times, r.set_by,
-    r.set_by_session, r.end_label, r.finished_label];
+    r.set_by_session, r.end_label, r.finished_label, 'structure_origin' in r];
   return JSON.stringify([(list || []).map(line), (terminatedOnes || []).map(line)]);
 }
 
