@@ -15,7 +15,7 @@ type launcherSeat struct {
 	crewID      int64
 	ownerUserID int64
 	seat        domain.SeatKey
-	countedFor  domain.SeatKey
+	countsFor   domain.SeatKey
 }
 
 func (r *OrchestrationRepo) CheckLaunchedSeat(ctx context.Context, launch domain.SeatLaunch) error {
@@ -24,12 +24,12 @@ func (r *OrchestrationRepo) CheckLaunchedSeat(ctx context.Context, launch domain
 	if err != nil || !seated {
 		return err
 	}
-	_, err = seatLaunchedInto(ctx, querier, r.crypto, launcher, launch)
+	_, _, err = seatLaunchedInto(ctx, querier, r.crypto, launcher, launch)
 	return err
 }
 
-func (r *OrchestrationRepo) ReserveLaunchedSeat(ctx context.Context, launch domain.SeatLaunch, now time.Time) (*domain.SeatHold, error) {
-	var reserved *domain.SeatHold
+func (r *OrchestrationRepo) ReserveLaunchedSeat(ctx context.Context, launch domain.SeatLaunch, now time.Time) (*domain.LaunchedSeat, error) {
+	var reserved *domain.LaunchedSeat
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
 		launcher, seated, err := seatOfLauncher(txCtx, querier, launch.LauncherSessionID)
@@ -39,14 +39,17 @@ func (r *OrchestrationRepo) ReserveLaunchedSeat(ctx context.Context, launch doma
 		if err := lockOwnedCrew(txCtx, querier, launcher.ownerUserID, launcher.crewID); err != nil {
 			return err
 		}
-		hold := domain.SeatHold{CrewID: launcher.crewID, LaunchedBy: launcher.countedFor, ActionID: &launch.ActionID, StartedAt: now}
-		if hold.Seat, err = seatLaunchedInto(txCtx, querier, r.crypto, launcher, launch); err != nil {
+		launched := domain.LaunchedSeat{SeatHold: domain.SeatHold{CrewID: launcher.crewID, ActionID: &launch.ActionID, StartedAt: now}}
+		if launched.Seat, launched.LevelUnknown, err = seatLaunchedInto(txCtx, querier, r.crypto, launcher, launch); err != nil {
 			return err
 		}
-		if hold.ID, err = insertSeatHold(txCtx, querier, hold); err != nil {
+		if launched.Seat == "" {
+			launched.CountsFor = launcher.countsFor
+		}
+		if launched.ID, err = insertSeatHold(txCtx, querier, launched.SeatHold); err != nil {
 			return err
 		}
-		reserved = &hold
+		reserved = &launched
 		return nil
 	})
 	return reserved, err
@@ -54,51 +57,53 @@ func (r *OrchestrationRepo) ReserveLaunchedSeat(ctx context.Context, launch doma
 
 func seatOfLauncher(ctx context.Context, querier Querier, sessionID int64) (launcherSeat, bool, error) {
 	var launcher launcherSeat
-	var seat, countedFor string
+	var seat, countsFor string
 	err := querier.QueryRow(ctx, `
-		SELECT h.crew_id, st.owner_user_id, COALESCE(h.seat_key, ''), COALESCE(h.seat_key, h.launched_by_key)
+		SELECT h.crew_id, st.owner_user_id, COALESCE(h.seat_key, ''), COALESCE(h.seat_key, h.counts_for_key)
 		FROM sessions launcher
 		JOIN seat_holds h ON h.lineage_id = launcher.lineage_id AND h.ended_at IS NULL
 		JOIN crews c ON c.id = h.crew_id
 		JOIN structures st ON st.id = c.structure_id
 		WHERE launcher.id = $1
-	`, sessionID).Scan(&launcher.crewID, &launcher.ownerUserID, &seat, &countedFor)
+	`, sessionID).Scan(&launcher.crewID, &launcher.ownerUserID, &seat, &countsFor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return launcherSeat{}, false, nil
 	}
 	if err != nil {
 		return launcherSeat{}, false, fmt.Errorf("read the seat of session %d: %w", sessionID, err)
 	}
-	launcher.seat, launcher.countedFor = domain.SeatKey(seat), domain.SeatKey(countedFor)
+	launcher.seat, launcher.countsFor = domain.SeatKey(seat), domain.SeatKey(countsFor)
 	return launcher, true, nil
 }
 
-func seatLaunchedInto(ctx context.Context, querier Querier, crypto contentCrypto, launcher launcherSeat, launch domain.SeatLaunch) (domain.SeatKey, error) {
+func seatLaunchedInto(ctx context.Context, querier Querier, crypto contentCrypto, launcher launcherSeat, launch domain.SeatLaunch) (key domain.SeatKey, levelUnknown bool, err error) {
 	if launch.Seat == "" {
-		return "", nil
+		return "", false, nil
 	}
 	seat, _, _, err := readCrewSeat(ctx, querier, crypto, launcher.ownerUserID, launcher.crewID, launch.Seat)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	taken, err := seat.TakesLaunch(launcher.seat, launch.Level)
-	if err != nil {
-		return "", fmt.Errorf("seat %s of crew %d: %w", launch.Seat, launcher.crewID, err)
+	switch {
+	case errors.Is(err, domain.ErrSeatLevelUnknown):
+		return "", true, nil
+	case err != nil:
+		return "", false, fmt.Errorf("seat %s of crew %d: %w", launch.Seat, launcher.crewID, err)
+	case !taken:
+		return "", false, nil
 	}
-	if !taken {
-		return "", nil
-	}
-	return seat.Key, nil
+	return seat.Key, false, nil
 }
 
 func reserveForLateRelief(ctx context.Context, querier Querier, actionID int64, now time.Time) error {
 	if _, err := querier.Exec(ctx, `
-		INSERT INTO seat_holds (crew_id, seat_key, launched_by_key, action_id, started_at, ended_at, end_reason)
-		SELECT former.crew_id, former.seat_key, former.launched_by_key, $1::bigint, $2::timestamptz, $2::timestamptz, $3::text
+		INSERT INTO seat_holds (crew_id, seat_key, counts_for_key, action_id, started_at, ended_at, end_reason)
+		SELECT former.crew_id, former.seat_key, former.counts_for_key, $1::bigint, $2::timestamptz, $2::timestamptz, $3::text
 		FROM handoffs ho
 		JOIN sessions pred ON pred.id = ho.session_id
 		CROSS JOIN LATERAL (
-			SELECT h.crew_id, h.seat_key, h.launched_by_key, h.ended_at, h.end_reason
+			SELECT h.crew_id, h.seat_key, h.counts_for_key, h.ended_at, h.end_reason
 			FROM seat_holds h
 			WHERE h.lineage_id = pred.lineage_id
 			ORDER BY h.ended_at IS NULL DESC, h.ended_at DESC, h.id DESC

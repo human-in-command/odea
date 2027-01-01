@@ -2071,7 +2071,8 @@ export interface Apiv3LaunchResult {
 /** Go: odea/shared/apiv3.LaunchSeat */
 export interface Apiv3LaunchSeat {
   held: string;
-  launched_by: string;
+  counts_for: string;
+  level_unknown?: boolean;
 }
 
 /** Go: odea/shared/apiv3.LeaveThreadResponse */

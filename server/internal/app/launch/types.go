@@ -75,7 +75,7 @@ type LaunchSessionResult struct {
 	Warning      string
 	AttachedDocs []domain.AttachedDocSummary
 	TaskContract *domain.TaskContract
-	Seat         *domain.SeatHold
+	Seat         *domain.LaunchedSeat
 }
 
 type ActionResultInput struct {

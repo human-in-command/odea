@@ -14,9 +14,10 @@ func TestSpawnNamesTheSeat(t *testing.T) {
 		sent bool
 		want string
 	}{
-		{"held", []string{"--seat", "desk"}, map[string]any{"held": "desk", "launched_by": "lead"}, true, `it will hold the seat "desk"`},
-		{"not reachable", []string{"--seat", "desk"}, map[string]any{"held": "", "launched_by": "lead"}, true, `"desk" is not a seat you can launch into`},
-		{"none named", nil, map[string]any{"held": "", "launched_by": "lead"}, false, `it counts for the seat "lead"`},
+		{"held", []string{"--seat", "desk"}, map[string]any{"held": "desk", "counts_for": "desk"}, true, `it will hold the seat "desk"`},
+		{"not reachable", []string{"--seat", "desk"}, map[string]any{"held": "", "counts_for": "lead"}, true, `"desk" is not a seat you can launch into`},
+		{"level not known", []string{"--seat", "desk"}, map[string]any{"held": "", "counts_for": "lead", "level_unknown": true}, true, `it will hold no seat: its level is not known, and the seat "desk" limits levels; it counts for the seat "lead"`},
+		{"none named", nil, map[string]any{"held": "", "counts_for": "lead"}, false, `it counts for the seat "lead"`},
 		{"launcher without a seat", []string{"--seat", "desk"}, nil, true, "--seat had no effect"},
 		{"no structure", nil, nil, false, ""},
 	} {

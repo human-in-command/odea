@@ -22,9 +22,9 @@ func (f *askedSeats) CheckLaunchedSeat(_ context.Context, launch domain.SeatLaun
 	return f.refusal
 }
 
-func (f *askedSeats) ReserveLaunchedSeat(_ context.Context, launch domain.SeatLaunch, _ time.Time) (*domain.SeatHold, error) {
+func (f *askedSeats) ReserveLaunchedSeat(_ context.Context, launch domain.SeatLaunch, _ time.Time) (*domain.LaunchedSeat, error) {
 	f.launches = append(f.launches, launch)
-	return &domain.SeatHold{Seat: launch.Seat}, f.refusal
+	return &domain.LaunchedSeat{SeatHold: domain.SeatHold{Seat: launch.Seat}}, f.refusal
 }
 
 func TestOnlyASessionLaunchesIntoASeat(t *testing.T) {
@@ -63,19 +63,18 @@ func TestASeatIsRefusedBeforeAnythingIsCreated(t *testing.T) {
 		refused bool
 	}{
 		"a seat out of the plan":  {session, " desk ", domain.ErrSeatNotPlanned, 1, true},
-		"a level out of limits":   {session, "desk", domain.ErrSeatLevelOutside, 1, true},
 		"a seat that takes it":    {session, "desk", nil, 1, false},
 		"no seat named":           {session, " ", domain.ErrSeatNotPlanned, 0, false},
 		"a launch from the owner": {domain.Actor{Kind: domain.ActorOperator}, "desk", domain.ErrSeatNotPlanned, 0, false},
 	} {
 		seats := &askedSeats{refusal: tc.refusal}
 		service := &Service{stores: Stores{Seats: seats}}
-		err := service.checkLaunchedSeat(context.Background(), tc.actor, tc.asked, domain.CognitiveLevelBasic)
+		err := service.checkLaunchedSeat(context.Background(), tc.actor, tc.asked)
 		var refusal *domain.Refusal
 		if len(seats.checked) != tc.checked || errors.As(err, &refusal) != tc.refused || (err != nil) != tc.refused {
 			t.Errorf("%s: %v, checked %+v", name, err, seats.checked)
 		}
-		if tc.checked == 1 && seats.checked[0] != (domain.SeatLaunch{LauncherSessionID: 5, Seat: "desk", Level: domain.CognitiveLevelBasic}) {
+		if tc.checked == 1 && seats.checked[0] != (domain.SeatLaunch{LauncherSessionID: 5, Seat: "desk"}) {
 			t.Errorf("%s: checked %+v", name, seats.checked[0])
 		}
 	}
