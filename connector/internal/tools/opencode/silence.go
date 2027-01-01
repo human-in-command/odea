@@ -51,8 +51,10 @@ func refusalLine(line string) (string, turnwatch.Verdict) {
 	switch {
 	case isBusyModel(s):
 		return "", turnwatch.Ignore
-	case endpointGone(s) || OutOfCreditSign(s) && planExhausted(s):
+	case endpointGone(s) || OutOfCreditSign(s) && planExhausted(s) && !isShortWait(retryInText(s)):
 		return summary(quoted, "refused"), turnwatch.Stop
+	case OutOfCreditSign(s) && isShortWait(retryInText(s)):
+		return "the provider asks to retry in " + retryInText(s).String(), turnwatch.Refused
 	case OutOfCreditSign(s):
 		return summary(quoted, "refused"), turnwatch.Refused
 	}

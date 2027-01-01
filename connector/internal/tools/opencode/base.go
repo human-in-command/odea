@@ -50,6 +50,7 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 	errMessage := a.maskConvSecrets(c, r.ErrMessage)
 	text := a.maskConvSecrets(c, r.Text)
 	maskedErrs := a.maskConvSecrets(c, errs)
+	wait := r.ShortWait()
 	f := turnspine.Facts{
 		Tool:        Tool,
 		Session:     r.Session,
@@ -59,12 +60,13 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 		ErrMessage:  errMessage,
 		ErrStatus:   r.ErrStatus,
 		RateLimited: r.RateLimited(),
+		ShortWait:   wait,
 		Transient:   r.TransientUnavailable(),
 		Provider:    a.turnProvider(c),
-		RetryAfter:  r.RetryAfter,
+		RetryAfter:  r.AnnouncedDelay(),
 		// the stop of the adapter states the plan; the words are not read again
 		PlanExhausted: stoppedOnPlan(errMessage) ||
-			(r.RateLimited() && c.SpineAccess().HoldsAPIKey() && !isBusyModel(strings.ToLower(errMessage))),
+			(r.RateLimited() && c.SpineAccess().HoldsAPIKey() && !isBusyModel(strings.ToLower(errMessage)) && !wait),
 	}
 	if r.Err() != nil {
 		f.Outcome = "error"
@@ -73,7 +75,7 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 	}
 	// A turn stopped by the silence watcher re-pushes after the hour, not on
 	// the default progression: the fact travels with the result.
-	if s := strings.ToLower(r.ErrMessage); strings.HasPrefix(s, stoppedByConnector) && (contract.ModelGone(s) || planExhausted(s)) {
+	if s := strings.ToLower(r.ErrMessage); strings.HasPrefix(s, stoppedByConnector) && (contract.ModelGone(s) || planExhausted(s) && !wait) {
 		f.RetryAfter = stoppedTurnRetry
 	}
 	return f
@@ -84,7 +86,7 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 func stoppedOnPlan(message string) bool {
 	s := strings.ToLower(strings.TrimSpace(message))
 	return strings.HasPrefix(s, stoppedByConnector) && s != strings.ToLower(silentTurnMessage) &&
-		!contract.ModelGone(s) && planExhausted(s)
+		!contract.ModelGone(s) && planExhausted(s) && !isShortWait(retryInText(s))
 }
 
 func (a *Agent) turnProvider(c *conversation) string {
@@ -153,10 +155,16 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 // A transient 502/503 while the endpoint warms up is retried with the same
 // command, within the cold-start margin.
 func (a *Agent) firstRetry(c *conversation, output, _ string, attempt int, startedAt time.Time) time.Duration {
-	if c == nil || c.coldStartMargin <= 0 {
+	if c == nil {
 		return 0
 	}
 	r := ParseOutput(output)
+	if r.ShortWait() {
+		return r.AnnouncedDelay()
+	}
+	if c.coldStartMargin <= 0 {
+		return 0
+	}
 	if r.Err() == nil || !r.TransientUnavailable() {
 		return 0
 	}
@@ -177,5 +185,5 @@ func (a *Agent) watchTurnHook(c *conversation, ev *persistedTurn) {
 }
 
 func (a *Agent) quotaReportHook(c *conversation, f turnspine.Facts) (string, string, time.Time, string, bool) {
-	return quotaReport(c, f.RateLimited, f.ErrMessage, time.Now())
+	return quotaReport(c, f.RateLimited && !f.ShortWait, f.ErrMessage, time.Now())
 }
