@@ -23,6 +23,8 @@ Source: `shared/apiv3/refusals.go`.
 | `stale_version` | `CodeStaleVersion` |
 | `structure_unchanged` | `CodeStructureUnchanged` |
 | `structure_request_pending` | `CodeStructureRequestPending` |
+| `structure_archived` | `CodeStructureArchived` |
+| `structure_followed` | `CodeStructureFollowed` |
 | `rollback` | `CodeRollback` |
 
 ## Validation & input bounds

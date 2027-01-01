@@ -14501,6 +14501,13 @@ paths:
         - interface
       security:
         - InterfaceCookie: []
+      parameters:
+        - name: archived
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Successful response
@@ -14554,6 +14561,39 @@ paths:
           required: true
           schema:
             type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/archive:
+    post:
+      operationId: post_ui_structures_structure_id_archive
+      summary: Archive a structure, which keeps its versions and history (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveStructureBody'
       responses:
         '200':
           description: Successful response
@@ -14683,6 +14723,39 @@ paths:
       responses:
         '204':
           description: The positions are saved
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/restore:
+    post:
+      operationId: post_ui_structures_structure_id_restore
+      summary: Restore an archived structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreStructureBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -26063,6 +26136,24 @@ components:
       additionalProperties: false
       type: object
       title: RefuseStructureRequestBody
+    ArchiveStructureBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+      additionalProperties: false
+      type: object
+      title: ArchiveStructureBody
+    RestoreStructureBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+      additionalProperties: false
+      type: object
+      title: RestoreStructureBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -46451,10 +46542,12 @@ components:
         gesture:
           type: string
           enum:
+            - archive
             - edit_draft
             - install
             - remove
             - replace
+            - restore
             - switch_mode
             - validate
         held_seats:
@@ -50848,10 +50941,12 @@ components:
         gesture:
           type: string
           enum:
+            - archive
             - edit_draft
             - install
             - remove
             - replace
+            - restore
             - switch_mode
             - validate
         id:
@@ -50927,6 +51022,8 @@ components:
         - structure
         - version
       properties:
+        archived_at:
+          type: string
         crews:
           type:
             - array
@@ -50967,6 +51064,8 @@ components:
         - state
         - version
       properties:
+        archived_at:
+          type: string
         id:
           type: integer
         name:
@@ -54130,10 +54229,12 @@ components:
         gesture:
           type: string
           enum:
+            - archive
             - edit_draft
             - install
             - remove
             - replace
+            - restore
             - switch_mode
             - validate
         id:
