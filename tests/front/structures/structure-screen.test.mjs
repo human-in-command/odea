@@ -238,3 +238,69 @@ test('the lists open in the panel, and a chosen crew shows its holders', async (
   assert.equal(shownPanel().hidden, true);
   Object.assign(source, { load, versions, repositories });
 });
+
+const freshSheet = async () => {
+  view.textContent = '';
+  await loadStructures();
+};
+const named = (name) => view.querySelectorAll('button').find((button) => button.dataset.list === name);
+const act = (name) => view.querySelectorAll('button').find((button) => button.dataset.act === name);
+const tick = () => new Promise((done) => setImmediate(done));
+
+test('a refresh keeps the panel open while agents come and go', async () => {
+  await freshSheet();
+  const { load } = source;
+  press(node('seat:billing'));
+  assert.equal(view.querySelector('.st-panel').hidden, false);
+  source.load = async () => ({ ...server.view, crews: [{ id: 1, name: 'North', mode: 'block', version: 1, holders: { billing: 1 } }] });
+  const stageBefore = view.querySelector('.st-stage');
+  await loadStructures();
+  assert.equal(view.querySelector('.st-stage'), stageBefore);
+  assert.equal(view.querySelector('.st-panel').hidden, false);
+  assert.match(node('seat:billing').textContent, /1\//);
+  source.load = load;
+});
+
+test('saving twice sends once, and then sends the positions', async () => {
+  await freshSheet();
+  const { save } = source;
+  let sent = 0;
+  let release;
+  source.save = (loaded) => {
+    sent += 1;
+    return new Promise((done) => { release = () => done(save(loaded)); });
+  };
+  server.calls.length = 0;
+  press(node('seat:billing'));
+  view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2').click();
+  assert.equal(view.querySelector('.st-status').textContent, 'brouillon');
+  act('save').click();
+  act('save').click();
+  assert.equal(act('save').disabled, true);
+  assert.equal(sent, 1);
+  release();
+  await tick();
+  await tick();
+  assert.deepEqual(server.calls, ['layout']);
+  source.save = save;
+});
+
+test('the name opens the panel of the structure, and an empty purpose is shown there', async () => {
+  await freshSheet();
+  const { load } = source;
+  const missing = { why: 'x', what_to_do: 'y', resource: 'structure', plan_problem: { code: 'structure_purpose' } };
+  source.load = async () => ({ ...server.view, structure: { ...server.view.structure, purpose: '' }, missing });
+  await freshSheet();
+  act('show').click();
+  const panel = view.querySelector('.st-panel');
+  assert.equal(panel.hidden, false);
+  assert.match(panel.textContent, /Structure.*À quoi elle sert/);
+  const name = panel.querySelector('input');
+  name.value = 'Help desk';
+  name.dispatchEvent({ type: 'change' });
+  assert.match(view.querySelector('.st-title').textContent, /Help desk/);
+  assert.equal(view.querySelector('.st-status').textContent, 'brouillon');
+  named('about').click();
+  assert.equal(panel.hidden, true);
+  source.load = load;
+});

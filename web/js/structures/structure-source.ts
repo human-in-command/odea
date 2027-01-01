@@ -1,10 +1,11 @@
 import type {
   Apiv3ProjectListResponse, StructuresStructureHistoryJSON, StructuresStructureJSON, StructuresStructureListJSON,
 } from '../../../tests/front/types/api.generated.js';
+import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { api } from '../core/core.ts';
 import type { Crew, VersionEntry } from './structure-lists-pure.ts';
 import type { Flaw } from './structure-problem-pure.ts';
-import type { Plan, Structure, StructureView } from './structure-model-pure.ts';
+import type { Documents, Plan, Structure, StructureView } from './structure-model-pure.ts';
 import type { SheetLayout } from './structure-placement-pure.ts';
 
 export type { Flaw };
@@ -12,7 +13,7 @@ export interface Loaded extends StructureView {
   id: number;
   version: number;
   validated_version?: number;
-  documents: Record<string, { id: number; title?: string }>;
+  documents: Documents;
   missing?: Flaw;
   crews: Crew[];
 }
@@ -72,7 +73,7 @@ export const source: StructureSource = {
     return answer.versions || [];
   },
   repositories: async () => {
-    const answer: Apiv3ProjectListResponse = await api('GET', '/api/v3/ui/projects');
+    const answer: Apiv3ProjectListResponse = await api('GET', unfilteredPath('/api/v3/ui/projects'));
     return Object.fromEntries((answer.items || []).map((project) => [project.id, project.display_name]));
   },
 };

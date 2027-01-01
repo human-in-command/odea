@@ -618,6 +618,7 @@ const MODULES = [
   'shell/state.ts',
   'shell/theme-pure.ts',
   'shell/theme.ts',
+  'structures/structure-about.ts',
   'structures/structure-acts.ts',
   'structures/structure-card.ts',
   'structures/structure-edit-pure.ts',

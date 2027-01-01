@@ -14,7 +14,7 @@ export interface Seat {
   held_by: number | 'unlimited';
   reinforce_at?: number;
   sessions_under?: number;
-  opens_threads?: { total: number | 'unlimited'; templates?: { template: string }[]; on_request_of?: ('owner_agents' | 'outside')[] };
+  opens_threads?: { total: number | 'unlimited'; templates?: { template: string; at_most?: number }[]; on_request_of?: ('owner_agents' | 'outside')[] };
   questions_owner: boolean;
   answer_within: string;
   sessions_end: 'when_stopped' | 'when_delivered';
@@ -31,6 +31,9 @@ export interface PlanThread extends SheetThread {
   end: { kind: 'never' | 'freely' | 'after_answer'; seats?: string[]; owner?: boolean };
 }
 export interface Plan extends SheetPlan { seats: readonly Seat[]; threads?: readonly PlanThread[]; templates?: readonly PlanThread[] }
+export type Documents = Readonly<Record<string, { id: number; title?: string }>>;
+export const documentName = (key: string, documents: Documents): string => documents[key]?.title || key;
+
 export interface Structure { name: string; purpose: string; plan: Plan; layout?: SheetLayout }
 export interface StructureView { structure: Structure; state: 'draft' | 'validated'; holders?: Record<string, number> }
 
@@ -96,9 +99,8 @@ export function closing(thread: PlanThread, plan: Plan): string {
   return tp('structures.closes_after', { names: names.join(', ') });
 }
 
-export function openers(thread: PlanThread, plan: Plan): string[] {
-  return plan.seats.filter((seat) => seat.opens_threads?.total !== 0 && seat.opens_threads?.templates?.some((entry) => entry.template === thread.key))
-    .map((seat) => seat.name);
+export function openers(thread: PlanThread, plan: Plan): Seat[] {
+  return plan.seats.filter((seat) => seat.opens_threads?.total !== 0 && seat.opens_threads?.templates?.some((entry) => entry.template === thread.key));
 }
 
 function wakeupMoment(wakeup: Wakeup): string {

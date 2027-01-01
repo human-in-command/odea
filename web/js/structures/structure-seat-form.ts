@@ -4,8 +4,8 @@ import { readCount, readDuration } from './structure-edit-pure.ts';
 import type { SeatChange } from './structure-edit-pure.ts';
 import { choice, entry } from './structure-fields.ts';
 import { LEVELS, duration } from './structure-model-pure.ts';
-import type { Level, Seat } from './structure-model-pure.ts';
-import { field, head } from './structure-panel.ts';
+import type { Level, Plan, Seat } from './structure-model-pure.ts';
+import { field, head, requested } from './structure-panel.ts';
 
 type Send = (change: SeatChange) => void;
 
@@ -54,7 +54,7 @@ function opens(seat: Seat, send: Send): HTMLElement {
     }) : null);
 }
 
-export function paintSeatForm(panel: HTMLElement, seat: Seat, send: Send, onRemove: (() => void) | null, onClose: () => void): void {
+export function paintSeatForm(panel: HTMLElement, seat: Seat, send: Send, onRemove: (() => void) | null, onClose: () => void, plan: Plan): void {
   clear(panel);
   const brief = h('textarea', { class: 'st-entry', rows: '4', maxlength: '1500', dataset: { field: 'brief' }, 'aria-label': tp('structures.brief') }) as HTMLTextAreaElement;
   brief.value = seat.brief || '';
@@ -75,7 +75,7 @@ export function paintSeatForm(panel: HTMLElement, seat: Seat, send: Send, onRemo
     seat.held_by === 1 ? null : field(tp('structures.boost_optional'), h('div', { class: 'st-line-of' },
       tp('structures.boost_before'), counter('reinforce_at', seat, 1, tp('structures.boost_optional'), send), tp('structures.boost_after'))),
     h('hr'),
-    field(tp('structures.opens_threads'), opens(seat, send)),
+    field(tp('structures.opens_threads'), opens(seat, send), requested(seat, plan)),
     h('div', { class: 'st-line-of' }, tp('structures.under_before'),
       counter('sessions_under', seat, 0, tp('structures.cell_under'), send), tp('structures.under_after')),
     h('div', { class: 'st-line-of' }, tp('structures.asks_you'),

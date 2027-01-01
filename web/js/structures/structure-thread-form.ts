@@ -2,8 +2,8 @@ import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { readDuration } from './structure-edit-pure.ts';
 import { choice, entry } from './structure-fields.ts';
-import { openers, partyName, wakeupLabel } from './structure-model-pure.ts';
-import type { Participant, Plan, PlanThread, Wakeup } from './structure-model-pure.ts';
+import { documentName, openers, partyName, wakeupLabel } from './structure-model-pure.ts';
+import type { Documents, Participant, Plan, PlanThread, Wakeup } from './structure-model-pure.ts';
 import { field, head } from './structure-panel.ts';
 import { sameParty } from './structure-plan-pure.ts';
 import type { Party } from './structure-plan-pure.ts';
@@ -29,6 +29,7 @@ function chips(name: string, items: readonly (readonly [string, () => void])[], 
 }
 
 const seatParty = (seat: string): Party => ({ party: 'seat', seat });
+const partyIn = ({ party, seat }: Participant): Party => ({ party, ...(seat ? { seat } : {}) });
 
 function candidates(plan: Plan, thread: PlanThread): [string, string][] {
   return plan.seats.filter((seat) => !thread.participants.some((participant) => participant.seat === seat.key))
@@ -77,7 +78,7 @@ function endFields(thread: PlanThread, temporary: boolean, plan: Plan, send: Sen
 }
 
 function presentRow(participant: Participant, index: number, plan: Plan, send: Send): HTMLElement {
-  const party: Party = { party: participant.party, ...(participant.seat ? { seat: participant.seat } : {}) };
+  const party = partyIn(participant);
   const name = partyName(participant, plan);
   return h('li', {}, h('span', { text: name }), h('span', { class: 'st-line-of' },
     participant.party === 'owner' ? null : choice(`woken${index}`, [[tp('structures.yes'), true], [tp('structures.no'), false]] as const,
@@ -85,7 +86,7 @@ function presentRow(participant: Participant, index: number, plan: Plan, send: S
     removal(`present:${index}`, `${tp('structures.remove')} ${name}`, () => send({ field: 'leaves', party }))));
 }
 
-export function paintThreadForm(panel: HTMLElement, thread: PlanThread, temporary: boolean, plan: Plan, send: Send, onRemove: () => void, onClose: () => void): void {
+export function paintThreadForm(panel: HTMLElement, thread: PlanThread, temporary: boolean, plan: Plan, send: Send, onRemove: () => void, onClose: () => void, documents: Documents = {}): void {
   clear(panel);
   const name = entry('name', thread.name, tp('structures.thread_name'), (typed) => {
     send({ field: 'name', value: typed });
@@ -104,18 +105,19 @@ export function paintThreadForm(panel: HTMLElement, thread: PlanThread, temporar
     field(tp('structures.sort'), choice('temporary', [[tp('structures.stable'), false], [tp('structures.temporary'), true]] as const, temporary,
       (value) => send({ field: 'temporary', value }))),
     temporary ? field(tp('structures.opened_by'), chips('opener',
-      plan.seats.filter((seat) => opening.includes(seat.name)).map((seat) => [seat.name, () => send({ field: 'opener', seat: seat.key, value: false })] as const),
-      adder('opener_add', tp('structures.add_seat_short'), plan.seats.filter((seat) => !opening.includes(seat.name)).map((seat) => [seat.key, seat.name]),
+      opening.map((seat) => [seat.name, () => send({ field: 'opener', seat: seat.key, value: false })] as const),
+      adder('opener_add', tp('structures.add_seat_short'),
+        plan.seats.filter((seat) => !opening.some((held) => held.key === seat.key)).map((seat) => [seat.key, seat.name]),
         (seat) => send({ field: 'opener', seat, value: true })))) : null,
     field(tp('structures.woken_by_all'), h('ul', { class: 'st-answers' }, present.map((participant, index) => presentRow(participant, index, plan, send)))),
     field(tp('structures.may_enter'), chips('enters',
-      entering.map((participant) => [partyName(participant, plan), () => send({ field: 'leaves', party: seatParty(participant.seat || '') })] as const),
+      entering.map((participant) => [partyName(participant, plan), () => send({ field: 'leaves', party: partyIn(participant) })] as const),
       adder('enters_add', tp('structures.add_seat_short'), candidates(plan, thread), (seat) => send({ field: 'enters', party: seatParty(seat) })))),
     h('hr'),
     field(tp('structures.wakeups_planned'),
       chips('wakeup', (thread.wakeups || []).map((wakeup, index) => [wakeupLabel(wakeup, plan), () => send({ field: 'wakeup_remove', index })] as const), null),
       wakeupForm(thread, temporary, plan, send)),
-    field(tp('structures.documents_pinned'), h('span', { text: (thread.documents || []).join(', ') || '—' })),
+    field(tp('structures.documents_pinned'), h('span', { text: (thread.documents || []).map((key) => documentName(key, documents)).join(', ') || '—' })),
     endFields(thread, temporary, plan, send),
     h('button', { type: 'button', class: 'btn small danger', dataset: { field: 'remove' }, text: tp('structures.remove_thread'), onclick: onRemove }),
   ]);

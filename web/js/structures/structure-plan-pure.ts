@@ -88,6 +88,8 @@ export function removeSeat(plan: Plan, key: string, threadName: string): Plan {
     const left = withoutParty(thread, { party: 'seat', seat: key });
     return left.participants.length > 1 ? left : null;
   });
+  const kept = new Set(allThreads(next).map((thread) => thread.key));
+  for (const gone of allThreads(plan).map((thread) => thread.key).filter((held) => !kept.has(held))) next = removeThread(next, gone);
   const over: Party = above ? { party: 'seat', seat: above } : { party: 'owner' };
   for (const orphan of orphans) {
     const child: Party = { party: 'seat', seat: orphan };

@@ -10,6 +10,8 @@ export interface Acts {
 }
 
 export function flawNode(flaw: Flaw | undefined | null): string | null {
+  const code = flaw?.plan_problem?.code;
+  if (code === 'structure_name' || code === 'structure_purpose') return `about:${code === 'structure_name' ? 'name' : 'purpose'}`;
   return flaw?.id && (flaw.resource === 'seat' || flaw.resource === 'thread') ? `${flaw.resource}:${flaw.id}` : null;
 }
 

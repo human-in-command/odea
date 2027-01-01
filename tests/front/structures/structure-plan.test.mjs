@@ -49,3 +49,15 @@ test('threads are added, joined once and removed', () => {
   assert.deepEqual(parties(joined.threads.at(-1)), ['seat-1', 'seat-3', 'seat-2']);
   assert.equal(removeThread(joined, added.key).threads.length, 3);
 });
+
+test('removing a seat leaves no seat opening a temporary thread that went with it', () => {
+  const seats = [
+    { key: 'lead', name: 'Lead', opens_threads: { total: 1, templates: [{ template: 'duo' }] } },
+    { key: 'dev', name: 'Dev', above: 'lead' },
+  ];
+  const party = (seat) => ({ party: 'seat', seat, entry: 'present', woken_by_all: false });
+  const plan = { seats, templates: [{ key: 'duo', name: 'Duo', participants: [party('lead'), party('dev')], end: { kind: 'freely' } }] };
+  const next = removeSeat(plan, 'dev', 'New');
+  assert.deepEqual(next.templates, []);
+  assert.deepEqual(next.seats[0].opens_threads.templates, []);
+});
