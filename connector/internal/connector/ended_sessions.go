@@ -40,7 +40,7 @@ func (c *Connector) closeEndedSession(one ServedSession) bool {
 		return false
 	}
 	entry, ok, err := c.Secrets.ByKey(one.AgentType, derefString(one.SessionKey))
-	if err != nil || !ok || entry.Ended != one.SessionID {
+	if err != nil || !ok || !entry.Pending.Empty() || one.SessionID > entry.Ended {
 		return false
 	}
 	_, err = c.CallRaw(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", one.SessionID),

@@ -310,7 +310,6 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 		// key: /clear, a new conversation. Only one is served (an audit
 		// finding).
 		l.shut(s, fmt.Sprintf("replaced by session %d (same process %d)", sid, pid), false)
-		l.reportEnded(s)
 	}
 	var liv contract.Delivery
 	fresh := false

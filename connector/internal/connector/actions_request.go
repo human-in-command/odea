@@ -293,8 +293,7 @@ func (c *Connector) performAction(d decodedAction) {
 	res := runOnDecoded(c, d)
 	c.Journal(fmt.Sprintf("action %s : %s %s", id, res.Status, journalDetail(res)))
 	c.settleAction(id, res)
-	c.reportAction(id, res)
-	if res.ended != nil {
+	if c.reportAction(id, res) && res.ended != nil {
 		c.MarkSessionEnded(res.ended.tool, res.ended.key, res.ended.session)
 	}
 	c.WakeSessions(true)
@@ -320,14 +319,14 @@ func journalDetail(res *ActionResult) string {
 // increasing back-off (like Loop) until it succeeds — the action is ours
 // alone as long as it is `en_cours`; abandoning it at the first network
 // failure would leave it en_cours forever.
-func (c *Connector) reportAction(id string, res *ActionResult) {
+func (c *Connector) reportAction(id string, res *ActionResult) bool {
 	pause := time.Second
 	start := time.Now()
 	for {
 		raw, err := c.callRaw("POST", "/api/v3/connector/actions/"+id+"/result", res)
 		if err == nil {
 			_, _ = decodeConnectorActionResultResponse(raw)
-			return
+			return true
 		}
 		// A 4xx refusal from Odea is permanent (for example the action has
 		// already been expired by the server sweeper — "already_closed_request").
@@ -335,12 +334,12 @@ func (c *Connector) reportAction(id string, res *ActionResult) {
 		var r *api.Refusal
 		if errors.As(err, &r) && r.Code >= 400 && r.Code < 500 {
 			c.Journal(fmt.Sprintf("action %s: report refused (%v); giving up, no retry", id, err))
-			return
+			return false
 		}
 		if time.Since(start) >= maxReportS {
 			c.Journal(fmt.Sprintf("action %s: report still failing after %s (%v); giving up — server sweeper will recover it",
 				id, maxReportS, err))
-			return
+			return false
 		}
 		c.Journal(fmt.Sprintf("action %s: report failed (%v); retrying in %.0f s", id, err, pause.Seconds()))
 		time.Sleep(pause)

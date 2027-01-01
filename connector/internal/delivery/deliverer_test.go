@@ -158,10 +158,15 @@ func TestDelivererServeDepositAck(t *testing.T) {
 		ackBody.Accuses[0].SessionID != 61 || ackBody.Accuses[0].Jusqua != "12.0" {
 		t.Errorf("accusé : %s", last)
 	}
+	var marked []int64
+	l.OnEnded = func(_, _ string, session int64) { marked = append(marked, session) }
 	// another key of the same process replaces the session (Claude) ...
 	l.Serve(map[string]any{"outil": "claude-code", "session_id": int64(63), "cle": "k3", "pid": 4242}, 999, true)
 	if !liv.closed || l.ServedOf(61) != nil {
 		t.Error("même processus : l'ancienne session est remplacée")
+	}
+	if len(marked) != 0 {
+		t.Errorf("replaced in the same process: marked = %v", marked)
 	}
 	// ... not for ZCode (one process, several sessions)
 	z := &fakeTool{name: "zcode", multi: true}

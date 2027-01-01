@@ -33,6 +33,7 @@ func TestSessionEndedByActionIsClosedWhenOdeaListsItAgain(t *testing.T) {
 	declare("untouched", 43)
 
 	var deleted []*http.Request
+	reportStatus := http.StatusConflict
 	closing := make(chan struct{}, 4)
 	before := api.Transport
 	api.Transport = &http.Transport{}
@@ -48,8 +49,12 @@ func TestSessionEndedByActionIsClosedWhenOdeaListsItAgain(t *testing.T) {
 				`{"session_id":42,"session_key":"` + replaced + `","agent_type":"claude-code"},` +
 				`{"session_id":43,"session_key":"untouched","agent_type":"claude-code"}]}`
 		}
+		status := http.StatusOK
+		if strings.HasSuffix(request.URL.Path, "/result") {
+			status = reportStatus
+		}
 		return &http.Response{
-			StatusCode: http.StatusOK,
+			StatusCode: status,
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
 			Body:       io.NopCloser(strings.NewReader(body)),
 		}, nil
@@ -75,7 +80,13 @@ func TestSessionEndedByActionIsClosedWhenOdeaListsItAgain(t *testing.T) {
 	end.Parameters = []byte(strings.Replace(string(end.Parameters), "{", `{"session_id":42,`, 1))
 	served := claudeConnector(t, fakeOutsideEndTool{tool})
 	served.Secrets, served.URL = store, service.URL
-	served.performAction(decodedAction{idStr: "7", idNum: 7, hasID: true, typ: apiv3.ActionSessionTerminate, params: end.Parameters})
+	terminate := decodedAction{idStr: "7", idNum: 7, hasID: true, typ: apiv3.ActionSessionTerminate, params: end.Parameters}
+	served.performAction(terminate)
+	if open := round(); len(open) != 2 || len(deleted) != 0 {
+		t.Fatalf("report refused: open = %d, deleted = %d", len(open), len(deleted))
+	}
+	reportStatus = http.StatusOK
+	served.performAction(terminate)
 
 	hour := 3600.0
 	service.Metrics = &hour
@@ -89,8 +100,21 @@ func TestSessionEndedByActionIsClosedWhenOdeaListsItAgain(t *testing.T) {
 		t.Fatalf("closing call = %s %v", got.URL.Path, got.Header)
 	}
 
-	declare(replaced, 42)
+	if _, err := store.Prepare("claude-code", replaced); err != nil {
+		t.Fatal(err)
+	}
 	if open := round(); len(open) != 2 || len(deleted) != 1 {
+		t.Fatalf("declaration in flight: open = %d, deleted = %d", len(open), len(deleted))
+	}
+
+	declare(replaced, 45)
+	service.MarkSessionEnded("claude-code", replaced, 45)
+	if open := round(); len(open) != 1 || len(deleted) != 2 {
+		t.Fatalf("earlier number of an ended conversation: open = %d, deleted = %d", len(open), len(deleted))
+	}
+
+	declare(replaced, 42)
+	if open := round(); len(open) != 2 || len(deleted) != 2 {
 		t.Fatalf("declared again: open = %d, deleted = %d", len(open), len(deleted))
 	}
 }
