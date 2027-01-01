@@ -14,7 +14,7 @@ import (
 
 func (bench *structureBench) launch(target int64) int64 {
 	bench.t.Helper()
-	return bench.id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth) VALUES ('session_spawn', $1, 'human', 'alice', 1) RETURNING id`, target)
+	return bench.id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth) VALUES ($1, $2, 'human', 'alice', 1) RETURNING id`, domain.ActionTypeSessionSpawn, target)
 }
 
 func (bench *structureBench) crew(name string) int64 {
