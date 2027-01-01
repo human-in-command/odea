@@ -9,6 +9,10 @@ export function signInNeedsHttps(protocol: string, hostname: string): boolean {
   return protocol === 'http:' && !isLoopbackHost(hostname);
 }
 
+export function creatingNeedsHttps(createsAccount: boolean, protocol: string, hostname: string): boolean {
+  return createsAccount && signInNeedsHttps(protocol, hostname);
+}
+
 export function httpsNeededLine(): string {
   return `${tp('refusal.setup_requires_https')} ${tp('refusal.setup_requires_https.todo')}`;
 }

@@ -201,6 +201,7 @@ type repositories struct {
 	memorySearch   *postgres.MemorySearchRepo
 	structures     *postgres.StructureRepo
 	crews          *postgres.CrewRepo
+	observations   *postgres.StructureObservationRepo
 	keyCredit      *appshared.KeyCredit
 }
 
@@ -225,6 +226,7 @@ func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncrypt
 		memorySearch:   postgres.NewMemorySearchRepo(pool, secretKeys),
 		structures:     postgres.NewStructureRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		crews:          postgres.NewCrewRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
+		observations:   postgres.NewStructureObservationRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 	}
 }
 
@@ -289,6 +291,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	toolAccountsSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(launchSvc)
+	observeGestures(appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger), messagingSvc, contentSvc, launchSvc, handoffSvc)
 	return services{
 		auth:         authSvc,
 		enrollment:   enrollSvc,
