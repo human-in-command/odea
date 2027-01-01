@@ -186,8 +186,10 @@ type MergeResult struct {
 	Source ProjectView
 }
 
-func (s *Service) ListOpenSeats(ctx context.Context, actor domain.Actor) ([]domain.OpenSeatEntry, error) {
-	return shared.ReadOpenSeats(ctx, s.stores.OpenSeats, actor)
+func (s *Service) ListOpenSeats(ctx context.Context, actor domain.Actor) ([]domain.OpenSeatEntry, []apiv3.UnreadPart) {
+	unread := shared.NewUnreadParts(nil)
+	seats := shared.ReadOpenSeats(ctx, s.stores.OpenSeats, actor, unread)
+	return seats, unread.List()
 }
 
 func (s *Service) isLiaison(ctx context.Context, actor domain.Actor) (bool, error) {

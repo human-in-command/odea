@@ -440,8 +440,8 @@ func (s *Service) WhoHandles(ctx context.Context, actor domain.Actor, topic stri
 	}
 	res := domain.RankWhoHandles(entries, topic)
 	res.ConfidentialityNotice = listed.ConfidentialityNotice
-	res.OpenSeats, err = s.ListOpenSeats(ctx, actor)
-	return res, err
+	res.OpenSeats, res.Unread = s.ListOpenSeats(ctx, actor)
+	return res, nil
 }
 
 type summaryState struct {

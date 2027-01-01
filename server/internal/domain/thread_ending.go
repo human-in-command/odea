@@ -41,6 +41,13 @@ func (ending ThreadEnding) AwaitedLine() string {
 	return fmt.Sprintf("Thread #%d is quiet and stays open: it still waits for an answer from %s.", ending.Origin.ThreadID, awaited)
 }
 
+func (ending ThreadEnding) LineToSessionAbove() string {
+	if ending.IsForOutside {
+		return ending.AwaitedLine() + outsideIsInformation
+	}
+	return ending.AwaitedLine()
+}
+
 func (ending ThreadEnding) LineInThread() string {
 	if ending.IsForOutside {
 		return fmt.Sprintf("Thread #%d is quiet and stays open: it still waits for an answer.", ending.Origin.ThreadID)

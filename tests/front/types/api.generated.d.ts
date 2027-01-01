@@ -3025,6 +3025,7 @@ export interface Apiv3ProjectListResponse {
   machines?: Apiv3ProjectMachine[];
   confidentiality_notice?: string;
   open_seats?: Apiv3OpenSeatEntry[];
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.ProjectListSummary */
@@ -5395,6 +5396,7 @@ export interface Apiv3WhoHandlesResponse {
   hint: string | null;
   confidentiality_notice?: string;
   open_seats?: Apiv3OpenSeatEntry[];
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.WhoHandlesResult */

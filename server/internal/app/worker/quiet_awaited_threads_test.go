@@ -94,6 +94,9 @@ func TestTheSeatAboveEntersAQuietThreadOpenedFromOutside(t *testing.T) {
 	if !slices.Equal(repo.climbed, [][2]int64{{1, 30}}) || !slices.Equal(repo.told, []int64{30}) {
 		t.Errorf("entered = %v, told = %v, want the session above in thread 1", repo.climbed, repo.told)
 	}
+	if !slices.Equal(repo.toldLines, []string{held.LineToSessionAbove()}) {
+		t.Errorf("the session above read %q, want the line of a thread from outside", repo.toldLines)
+	}
 	if at := slices.Index(repo.events, "answer_missing"); at < 0 || string(repo.eventData[at]) != `{"thread_id":2}` || strings.Contains(strings.Join(repo.lines, " "), "reader") {
 		t.Errorf("lines = %v, want one that does not name the awaited seat", repo.lines)
 	}

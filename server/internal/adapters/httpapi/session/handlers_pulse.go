@@ -114,7 +114,7 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 			hiddenListeningSessions = &hl
 		}
 		scheduledWakeups = h.assemblePulseScheduledWakeups(r.Context(), actor, contextMode, scope, projectFilter, threadID, now, built, treeRes, unread)
-		if threadID == 0 {
+		if threadID == 0 && actor.Kind == domain.ActorSession {
 			openSeats = h.deps.Sessions.ListOpenSeats(r.Context(), actor, unread)
 		}
 		unreadParts = append(snap.Unread, unread.List()...)

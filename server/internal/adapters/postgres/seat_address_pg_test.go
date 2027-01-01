@@ -330,11 +330,23 @@ func TestOnlyTheAgentsOfTheOwnerListItsOpenSeatsPG(t *testing.T) {
 	if err != nil || len(seats) != 2 || seats[0].Address != bench.address("desk") || seats[0].StructurePurpose != "Answers customers" || seats[1].Seat != "lead" {
 		t.Errorf("the owner lists %+v, %v, want the desk and the top", seats, err)
 	}
+	if sealed := bench.id(`SELECT count(*) FROM crews WHERE id = $1 AND content_key_id IS NOT NULL AND name <> 'Shop'`, bench.crew); sealed != 1 {
+		t.Error("the name of the crew is not encrypted, so the list proves nothing")
+	}
+	for _, seat := range seats {
+		if seat.CrewName != "Shop" {
+			t.Errorf("seat %s is listed in crew %q, want the readable name", seat.Seat, seat.CrewName)
+		}
+	}
 	if none, err := observations.ReadOpenSeatsOf(ctx, bench.stranger, bench.writer); err != nil || len(none) != 0 {
 		t.Errorf("another account lists %+v, %v", none, err)
 	}
 	pgExec(t, ctx, bench.pool, `UPDATE availabilities SET liaison_session_id = $2 WHERE id = $1`, bench.shared, bench.desk)
 	if none, err := observations.ReadOpenSeatsOf(ctx, bench.user, bench.desk); err != nil || len(none) != 0 {
 		t.Errorf("a liaison lists %+v, %v", none, err)
+	}
+	pgExec(t, ctx, bench.pool, `UPDATE availabilities SET revoked_at = now(), revoked_by = granted_by WHERE id = $1`, bench.shared)
+	if again, err := observations.ReadOpenSeatsOf(ctx, bench.user, bench.desk); err != nil || len(again) != 2 {
+		t.Errorf("a session whose sharing was revoked lists %+v, %v, want both seats again", again, err)
 	}
 }

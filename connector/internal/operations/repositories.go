@@ -242,7 +242,7 @@ func (g *Operations) reposList(query, status string) (Output, error) {
 	if t == "" {
 		t = "no projects"
 	}
-	t = prependConfidentialityNotice(appendOpenSeats(t, resp.OpenSeats), resp.ConfidentialityNotice)
+	t = prependConfidentialityNotice(appendOpenSeats(t, resp.OpenSeats, resp.Unread), resp.ConfidentialityNotice)
 	return Output{Text: t, Raw: raw}, nil
 }
 

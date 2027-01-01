@@ -1,8 +1,15 @@
 package operations
 
-import "odea/shared/apiv3"
+import (
+	"slices"
 
-func appendOpenSeats(text string, seats []apiv3.OpenSeatEntry) string {
+	"odea/shared/apiv3"
+)
+
+func appendOpenSeats(text string, seats []apiv3.OpenSeatEntry, unread []apiv3.UnreadPart) string {
+	if slices.Contains(unread, apiv3.UnreadPartOpenSeats) {
+		return text + "\n\nThe seats you can open a thread with could not be read."
+	}
 	if len(seats) == 0 {
 		return text
 	}

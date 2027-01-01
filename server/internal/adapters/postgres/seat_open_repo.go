@@ -15,23 +15,27 @@ func (r *StructureObservationRepo) ReadOpenSeatsOf(ctx context.Context, ownerUse
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var crewID int64
 		var crewName, storedPlan, storedPurpose string
-		var keyID *string
-		if err := rows.Scan(&crewID, &crewName, &storedPlan, &storedPurpose, &keyID); err != nil {
+		var crewKeyID, versionKeyID *string
+		if err := rows.Scan(&crewID, &crewName, &crewKeyID, &storedPlan, &storedPurpose, &versionKeyID); err != nil {
 			return err
 		}
-		plan, purpose, err := r.openFollowedVersion(ownerUserID, keyID, storedPlan, storedPurpose)
+		openedName, err := r.crypto.readContentText(domain.OwnerContentScope("crews", "name", ownerUserID), crewKeyID, crewName)
+		if err != nil {
+			return fmt.Errorf("open crews.name %d: %w", crewID, err)
+		}
+		plan, purpose, err := r.openFollowedVersion(ownerUserID, versionKeyID, storedPlan, storedPurpose)
 		if err != nil {
 			return fmt.Errorf("open the version followed by crew %d: %w", crewID, err)
 		}
-		entries = append(entries, domain.OpenSeatsFor(crewID, crewName, purpose, plan, domain.PlanPartyOwnerAgents)...)
+		entries = append(entries, domain.OpenSeatsFor(crewID, openedName, purpose, plan, domain.PlanPartyOwnerAgents)...)
 		return nil
 	}, `
-		SELECT c.id, c.name, v.plan, v.purpose, v.content_key_id
+		SELECT c.id, c.name, c.content_key_id, v.plan, v.purpose, v.content_key_id
 		FROM crews c
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE st.owner_user_id = $1 AND c.removed_at IS NULL
-		  AND NOT EXISTS (SELECT 1 FROM availabilities WHERE liaison_session_id = $2)
+		  AND NOT EXISTS (SELECT 1 FROM availabilities WHERE liaison_session_id = $2 AND revoked_at IS NULL)
 		ORDER BY c.id
 	`, ownerUserID, readerSessionID); err != nil {
 		return nil, fmt.Errorf("read the open seats of owner %d: %w", ownerUserID, err)

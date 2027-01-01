@@ -33,7 +33,7 @@ func (s *Service) keepAwaitedThread(ctx context.Context, threadID int64, now tim
 				return true, err
 			}
 		}
-		return true, s.stores.ThreadEndings.TellSession(ctx, above.SessionID, ending.AwaitedLine(), now)
+		return true, s.stores.ThreadEndings.TellSession(ctx, above.SessionID, ending.LineToSessionAbove(), now)
 	}
 	event, eventData, err := domain.EncodeEventFields(ending.AnswerMissing())
 	if err != nil {

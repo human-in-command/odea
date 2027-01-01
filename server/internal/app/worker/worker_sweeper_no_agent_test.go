@@ -18,6 +18,7 @@ type noAgentWorkerRepo struct {
 	unread    int64
 	climbed   [][2]int64
 	told      []int64
+	toldLines []string
 	stopped   []string
 	wakeups   []domain.CancelledWakeup
 	lines     []string
@@ -58,7 +59,8 @@ func (r *noAgentWorkerRepo) EnterForRequest(_ context.Context, threadID, session
 	return nil
 }
 
-func (r *noAgentWorkerRepo) TellSession(_ context.Context, sessionID int64, _ string, _ time.Time) error {
+func (r *noAgentWorkerRepo) TellSession(_ context.Context, sessionID int64, line string, _ time.Time) error {
+	r.toldLines = append(r.toldLines, line)
 	r.told = append(r.told, sessionID)
 	return nil
 }

@@ -34,7 +34,7 @@
           ],
           "type": "string",
           "value": "address",
-          "help": "participant (repeatable)",
+          "help": "participant (repeatable), or one open seat alone by its address, crew:<n>/<seat> (those of your account: odea projects)",
           "multiple": true
         },
         {
