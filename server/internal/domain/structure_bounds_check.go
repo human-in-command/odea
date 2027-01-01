@@ -33,6 +33,9 @@ func validatePlanBounds(plan StructurePlan) *Refusal {
 }
 
 func (seat Seat) checkBounds() *Refusal {
+	if count := len(seat.Key); count > SpaceKeyMax {
+		return boundRefusal("seat", "", string(SeatConstraintPlace), "characters in the key of a seat", count, SpaceKeyMax)
+	}
 	if seat.OpensThreads == nil {
 		return nil
 	}
@@ -50,6 +53,9 @@ func (thread PlanThread) checkBounds() *Refusal {
 	type bound struct {
 		field, what string
 		count, most int
+	}
+	if count := len(thread.Key); count > SpaceKeyMax {
+		return boundRefusal("thread", "", "key", "characters in the key of a thread", count, SpaceKeyMax)
 	}
 	bounds := []bound{
 		{string(PlanThreadConstraintParticipants), "participants in a thread", len(thread.Participants), PlanParticipantsMax},

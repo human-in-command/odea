@@ -239,6 +239,8 @@ func TestValidateStructureRefusesABrokenThread(t *testing.T) {
 		{"too many documents", func(s *Structure) {
 			daily(s).Documents = make([]PlanDocumentKey, PlanDocumentsMax+1)
 		}, "documents", "more than"},
+		{"endless key of a seat", func(s *Structure) { seatAt(s, 1).Key = SeatKey(strings.Repeat("a", 41)) }, "place", "41 characters"},
+		{"endless key of a thread", func(s *Structure) { daily(s).Key = PlanThreadKey(strings.Repeat("a", 41)) }, "key", "41 characters"},
 		{"too many seats ending a thread", func(s *Structure) { invoice(s).End.Seats = make([]SeatKey, StructureSeatsMax+1) }, "end", "51 seats whose answer"},
 		{"too many seats woken", func(s *Structure) { wakeup(s).Seats = make([]SeatKey, StructureSeatsMax+1) }, "wakeups", "51 seats in a wake-up"},
 		{"too many days", func(s *Structure) { wakeup(s).Days = make([]PlanWeekday, 8) }, "wakeups", "8 days in a wake-up"},
