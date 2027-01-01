@@ -52,7 +52,7 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 }
 
 func (s *Service) versionToFollow(ctx context.Context, ownerUserID, structureID int64, number int) (domain.StructureVersion, error) {
-	record, err := s.structures.GetStructure(ctx, ownerUserID, structureID)
+	record, err := s.activeStructure(ctx, ownerUserID, structureID)
 	if err != nil {
 		return domain.StructureVersion{}, err
 	}

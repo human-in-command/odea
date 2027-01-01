@@ -12,7 +12,7 @@ func (handler *Handler) handleList(resp http.ResponseWriter, req *http.Request) 
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	records, err := handler.svc.List(req.Context(), actor)
+	records, err := handler.svc.List(req.Context(), actor, httpx.QueryBool(req, "archived"))
 	if err != nil {
 		httpx.WriteError(resp, req, handler.logger, err)
 		return

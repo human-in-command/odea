@@ -6696,7 +6696,7 @@ export interface DomainCreditMovedDetail {
 }
 
 /** Go: odea/server/internal/domain.CrewChangeGesture */
-export type DomainCrewChangeGesture = 'edit_draft' | 'install' | 'remove' | 'replace' | 'switch_mode' | 'validate';
+export type DomainCrewChangeGesture = 'archive' | 'edit_draft' | 'install' | 'remove' | 'replace' | 'restore' | 'switch_mode' | 'validate';
 
 /** Go: odea/server/internal/domain.CrewMode */
 export type DomainCrewMode = 'block' | 'observe';
@@ -9413,6 +9413,7 @@ export interface StructuresStructureJSON {
   documents: Record<string, StructuresDefaultDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;
   crews: StructuresStructureCrewJSON[] | null;
+  archived_at?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureLineJSON */
@@ -9423,6 +9424,7 @@ export interface StructuresStructureLineJSON {
   state: DomainStructureVersionState;
   version: number;
   validated_version?: number;
+  archived_at?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureListJSON */
@@ -12957,8 +12959,10 @@ export interface Routes {
   'POST /api/v3/ui/setup': AuthUiSetupResponseJSON;
   'POST /api/v3/ui/spaces': SpaceJSON;
   'POST /api/v3/ui/structures': StructuresStructureJSON;
+  'POST /api/v3/ui/structures/{structure_id}/archive': StructuresStructureJSON;
   'POST /api/v3/ui/structures/{structure_id}/crews': StructuresStructureJSON;
   'POST /api/v3/ui/structures/{structure_id}/duplicate': StructuresStructureJSON;
+  'POST /api/v3/ui/structures/{structure_id}/restore': StructuresStructureJSON;
   'POST /api/v3/ui/structures/{structure_id}/versions': StructuresStructureJSON;
   'POST /api/v3/ui/structures/{structure_id}/versions/{number}/validate': StructuresStructureJSON;
   'POST /api/v3/ui/subscription-requests/{request_id}/approve': Apiv3SubscriptionRequestRecorded;

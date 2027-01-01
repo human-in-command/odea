@@ -18,7 +18,7 @@ func (s *Service) Validate(ctx context.Context, actor domain.Actor, structureID 
 		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
 			return err
 		}
-		record, err := s.structures.GetStructure(txCtx, editor.OwnerUserID, structureID)
+		record, err := s.activeStructure(txCtx, editor.OwnerUserID, structureID)
 		if err != nil {
 			return err
 		}
