@@ -40,15 +40,18 @@ const GLOBALS = ['document', 'window', 'Node', 'localStorage', 'fetch', 'dispatc
 const saved = new Map(GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 const calls = [];
 let refusal = null;
-globalThis.document = { createElement: (tag) => new FakeNode(tag), createTextNode: textNode, querySelector: () => null };
-globalThis.window = { addEventListener: () => {}, dispatchEvent: () => {}, matchMedia: () => ({ matches: false, addEventListener: () => {} }) };
-globalThis.dispatchEvent = () => {};
-globalThis.Node = FakeNode;
-globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-globalThis.fetch = async (url, options) => {
-  calls.push({ url: String(url), body: options && options.body ? JSON.parse(options.body) : null });
-  return { ok: !refusal, status: refusal ? 409 : 200, headers: { get: () => 'application/json' }, json: async () => refusal || {} };
-};
+function install() {
+  globalThis.document = { createElement: (tag) => new FakeNode(tag), createTextNode: textNode, querySelector: () => null };
+  globalThis.window = { addEventListener: () => {}, dispatchEvent: () => {}, matchMedia: () => ({ matches: false, addEventListener: () => {} }) };
+  globalThis.dispatchEvent = () => {};
+  globalThis.Node = FakeNode;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), body: options && options.body ? JSON.parse(options.body) : null });
+    return { ok: !refusal, status: refusal ? 409 : 200, headers: { get: () => 'application/json' }, json: async () => refusal || {} };
+  };
+}
+install();
 after(() => {
   for (const [name, descriptor] of saved) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -64,6 +67,7 @@ setDefaultReload(async () => {});
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 function panel({ mine = true, alive = true, sessions = [] } = {}) {
+  install();
   calls.length = 0;
   refusal = null;
   forgetOrder(1);
