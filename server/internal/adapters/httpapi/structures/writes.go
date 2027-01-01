@@ -48,7 +48,7 @@ func (handler *Handler) handleSave(resp http.ResponseWriter, req *http.Request) 
 		httpx.WriteError(resp, req, handler.logger, refusal)
 		return
 	}
-	view, err := handler.svc.Save(req.Context(), actor, structureID, body.BaseVersion, draft, body.Confirm)
+	view, err := handler.svc.Save(req.Context(), actor, structureID, body.BaseVersion, draft, body.ApplyNow)
 	handler.answer(resp, req, http.StatusCreated, view, err)
 }
 

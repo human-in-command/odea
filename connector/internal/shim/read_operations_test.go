@@ -33,6 +33,13 @@ func TestSubagentReadOperations(t *testing.T) {
 		{"odea bloc lire", true}, // unreadable: fail closed, like a write
 		{"odea fil 88", false},
 		{"odea message 335624", false},
+		{"odea structure", false},
+		{"odea structure 5 --json", false},
+		{"odea structure \"Night edit\" --version 3", false},
+		{"odea structure new --file plan.json", true},
+		{"odea structure edit 5 --version 3 --reason why --file plan.json", true},
+		{"odea structure validate 5 --version 3 --reason why", true},
+		{"odea crew install 5 --version 3 --name Shop", true},
 		{"odea ecrire 88 <<'FIN'\nx\nFIN", true},
 	} {
 		in := subagentInput{AgentID: "a1", ToolName: "Bash", ToolInput: subagentToolInput{Command: c.cmd}}

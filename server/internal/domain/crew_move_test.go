@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"odea/shared/apiv3"
 )
 
 func crewMovePlan(seats ...Seat) StructureSnapshot {
@@ -22,43 +20,39 @@ func TestWhatACrewMoveTellsTheSeats(t *testing.T) {
 		After: crewMovePlan(Seat{Key: "desk", Name: "Front desk", Brief: "Greet for {name}.\n"}, Seat{Key: "stock", Name: "Stock"},
 			Seat{Key: "lead", Name: "Lead", Brief: "Lead. "}, Seat{Key: "night", Name: "Night", Brief: "Watch."}),
 	}
+	move.TakenOver = map[SeatKey]int{"billing": 2}
 	want := map[SeatKey]string{
 		"desk":    "The brief of your seat \"Front desk\" changed. This one replaces it:\nGreet for Shop.",
-		"billing": `You no longer hold the seat "Billing" of the crew "Shop". Its brief and its limits no longer apply to you. Go on with your task.`,
+		"billing": `Your seat "Billing" left the structure of the crew "Shop": 2 open requests went to the seat above, and your session is being stopped.`,
 		"stock":   `The brief of your seat "Stock" was removed: it no longer applies.`,
 	}
 	if got := move.LinesToSeats(nil, WelcomeAskHuman{}); !maps.Equal(got, want) {
 		t.Errorf("lines = %q", got)
+	}
+	move.TakenOver = nil
+	if got := move.LinesToSeats(nil, WelcomeAskHuman{})["billing"]; got != `Your seat "Billing" left the structure of the crew "Shop": your session is being stopped.` {
+		t.Errorf("nobody takes its requests: %q", got)
 	}
 	if kept := move.KeptSeats(); !slices.Equal(kept, []SeatKey{"desk", "stock", "lead", "night"}) {
 		t.Errorf("kept = %v", kept)
 	}
 }
 
-func TestTakingSomethingAwayFromAHeldSeatIsConfirmed(t *testing.T) {
+func TestTheCardNamesTheHeldSeatsThatLoseSomething(t *testing.T) {
 	both := crewMovePlan(Seat{Key: "desk", Name: "Front desk"}, Seat{Key: "billing", Name: "Billing"})
 	held := CrewAtWork{Crew: Crew{ID: 4, Name: "Shop"}, Held: map[SeatKey]int{"billing": 1}}
 	removed := CrewMove{Crew: held, Before: both, After: crewMovePlan(Seat{Key: "desk", Name: "Front desk"})}
-	refusal := (StructureCaller{IsOwner: true}).CheckCrewMoves([]CrewMove{removed}, false)
-	if refusal == nil || refusal.Code != apiv3.CodeConfirmationRequired || !strings.Contains(refusal.Why, `crew "Shop": "Billing"`) {
-		t.Errorf("refusal = %+v", refusal)
-	}
 	want := []CrewHeldSeats{{CrewID: 4, CrewName: "Shop", Seats: []CrewHeldSeat{{Key: "billing", Name: "Billing", Sessions: 1}}}}
-	if refusal != nil && !reflect.DeepEqual(refusal.Details["held_seats"], want) {
-		t.Errorf("held seats = %+v", refusal.Details["held_seats"])
+	if got := HeldSeatsOf([]CrewMove{removed}); !reflect.DeepEqual(got, want) {
+		t.Errorf("held seats = %+v", got)
 	}
-	if refusal := (StructureCaller{IsOwner: true}).CheckCrewMoves([]CrewMove{{Crew: held, Before: both}}, false); refusal == nil {
-		t.Error("a held crew is removed without a confirmation")
+	if got := HeldSeatsOf([]CrewMove{{Crew: held, Before: both, IsRemoval: true}}); len(got) != 1 {
+		t.Errorf("a held crew is removed = %+v", got)
 	}
 	empty := removed
 	empty.Crew.Held = map[SeatKey]int{"desk": 2}
-	for name, moves := range map[string][]CrewMove{"nobody there": {empty}, "nothing removed": {{Crew: held, Before: both, After: both}}, "no crew": nil} {
-		if refusal := (StructureCaller{IsOwner: true}).CheckCrewMoves(moves, false); refusal != nil {
-			t.Errorf("%s: %s", name, refusal.Why)
-		}
-	}
-	if refusal := (StructureCaller{IsOwner: true}).CheckCrewMoves([]CrewMove{removed}, true); refusal != nil {
-		t.Errorf("confirmed: %s", refusal.Why)
+	if got := HeldSeatsOf([]CrewMove{empty, {Crew: held, Before: both, After: both}}); len(got) != 0 {
+		t.Errorf("nobody there, or nothing removed = %+v", got)
 	}
 }
 
@@ -94,23 +88,5 @@ func TestAKeptSeatHearsOfItsLimitsAndOfTheSeatAbove(t *testing.T) {
 	opened := CrewMove{Crew: CrewAtWork{Crew: Crew{Name: "Shop"}}, Before: closed, After: before}
 	if got := opened.LinesToSeats(holders, human)["desk"]; !strings.HasSuffix(got, "\n"+welcomeSeatOutside) {
 		t.Errorf("a seat that opens to the outside: %q", got)
-	}
-}
-
-func TestAnAgentIsRefusedWhatAHeldSeatLoses(t *testing.T) {
-	seats := crewMovePlan(Seat{Key: "desk", Name: "Front desk"})
-	agent := StructureCaller{Sessions: []int64{7}, CrewID: 4}
-	mine := CrewMove{Crew: CrewAtWork{Crew: Crew{ID: 4, Name: "Shop"}, Held: map[SeatKey]int{"desk": 1}}, Before: seats}
-	hidden := CrewMove{Crew: CrewAtWork{Crew: Crew{ID: 5, Name: "Bakery"}, Held: map[SeatKey]int{"desk": 1}}, Before: seats}
-	for _, isConfirmed := range []bool{false, true} {
-		refusal := agent.CheckCrewMoves([]CrewMove{mine, hidden}, isConfirmed)
-		if refusal == nil || refusal.Code != apiv3.CodeNotOwner || !strings.Contains(refusal.Why, `(crew "Shop": "Front desk"; crews you may not see: 1)`) ||
-			strings.Contains(refusal.Why, "Bakery") || !strings.Contains(refusal.WhatToDo, "the owner, who may apply it now") || len(refusal.Details["held_seats"].([]CrewHeldSeats)) != 1 {
-			t.Errorf("confirmed %t: %+v", isConfirmed, refusal)
-		}
-	}
-	mine.Crew.Held = nil
-	if refusal := agent.CheckCrewMoves([]CrewMove{mine}, false); refusal != nil {
-		t.Errorf("an empty seat: %s", refusal.Why)
 	}
 }

@@ -50,8 +50,8 @@ func TestAChangeThatChangesNothingIsSaid(t *testing.T) {
 		"same mode":         {CheckCrewModeChange(crew, CrewObserves), false},
 		"unknown mode":      {CheckCrewModeChange(crew, "warn"), false},
 		"other mode":        {CheckCrewModeChange(crew, CrewBlocks), true},
-		"same structure":    {CheckReplacement(crew, 5), false},
-		"another structure": {CheckReplacement(crew, 6), true},
+		"same structure":    {CheckReplacement(crew, 5, false), false},
+		"another structure": {CheckReplacement(crew, 6, false), true},
 	} {
 		if (example.refusal == nil) != example.want {
 			t.Errorf("%s: %v", name, example.refusal)

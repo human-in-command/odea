@@ -11,5 +11,6 @@ type CrewRepository interface {
 	GetCrew(ctx context.Context, ownerUserID, crewID int64) (domain.Crew, error)
 	GetCrewAtWork(ctx context.Context, ownerUserID, crewID int64) (domain.CrewAtWork, error)
 	ListStructureCrews(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error)
+	ListCrewsHeadingTo(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error)
 	UpdateCrew(ctx context.Context, crew domain.Crew) error
 }

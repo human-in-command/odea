@@ -6419,6 +6419,25 @@ export interface ContentUiGlobalRemarkCreatedResponse {
   reader?: Apiv3DeckReaderDetail;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/httpx.CrewAwaitedSeatJSON */
+export interface CrewAwaitedSeatJSON {
+  seat: string;
+  name: string;
+  sessions: DomainStructureReadySessions;
+  ready: number;
+  expected: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.CrewWaitingChangeJSON */
+export interface CrewWaitingChangeJSON {
+  change_id: number;
+  gesture: DomainWaitingGesture;
+  structure_id: number;
+  version: number;
+  since: string;
+  seats: CrewAwaitedSeatJSON[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/httpx.DeckNewsJSON */
 export interface DeckNewsJSON {
   added: number;
@@ -6742,6 +6761,9 @@ export interface DomainCreditMovedDetail {
 
 /** Go: odea/server/internal/domain.CrewChangeGesture */
 export type DomainCrewChangeGesture = 'archive' | 'edit_draft' | 'install' | 'remove' | 'replace' | 'restore' | 'switch_mode' | 'validate';
+
+/** Go: odea/server/internal/domain.CrewChangeState */
+export type DomainCrewChangeState = 'applied' | 'replaced' | 'waiting';
 
 /** Go: odea/server/internal/domain.CrewHeldSeat */
 export interface DomainCrewHeldSeat {
@@ -8102,6 +8124,11 @@ export interface DomainStructurePlan {
 /** Go: odea/server/internal/domain.StructureReadySessions */
 export type DomainStructureReadySessions = 'every' | 'one';
 
+/** Go: odea/server/internal/domain.StructureRefusalDetails */
+export interface DomainStructureRefusalDetails {
+  plan_problem?: DomainPlanProblem;
+}
+
 /** Go: odea/server/internal/domain.StructureVersionState */
 export type DomainStructureVersionState = 'draft' | 'validated';
 
@@ -8173,6 +8200,9 @@ export interface DomainUsageReasoningSlice {
   requests_measure: Apiv3MeasureState;
   bars: [number, number, number, number, number][] | null;
 }
+
+/** Go: odea/server/internal/domain.WaitingGesture */
+export type DomainWaitingGesture = 'edit_draft' | 'remove' | 'replace' | 'validate';
 
 /** Go: odea/server/internal/domain.WaitingTurnEvent */
 export interface DomainWaitingTurnEvent {
@@ -9438,6 +9468,7 @@ export interface StructureCrewJSON {
   mode: DomainCrewMode;
   holders: Record<string, number> | null;
   documents?: Record<string, StructureDocumentJSON>;
+  waiting_change?: CrewWaitingChangeJSON;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.StructureCrewSetupJSON */
@@ -9488,6 +9519,58 @@ export interface StructureVersionRefJSON {
   version: number;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/structures.agentCrewJSON */
+export interface StructuresAgentCrewJSON {
+  id: number;
+  name: string;
+  repository_id?: number;
+  version: number;
+  mode: DomainCrewMode;
+  holders: Record<string, string[] | null> | null;
+  own_seat?: string;
+  seats_under?: StructuresAgentSeatLoadJSON[];
+  waiting_change?: CrewWaitingChangeJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentHolderLoadJSON */
+export interface StructuresAgentHolderLoadJSON {
+  session: string;
+  open_requests: number;
+  received: number;
+  sent: number;
+  others: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentSeatLoadJSON */
+export interface StructuresAgentSeatLoadJSON {
+  seat: string;
+  holders: StructuresAgentHolderLoadJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentStructureJSON */
+export interface StructuresAgentStructureJSON {
+  id: number;
+  version: number;
+  state: DomainStructureVersionState;
+  validated_version?: number;
+  structure: DomainStructure;
+  documents: Record<string, StructureDocumentJSON> | null;
+  missing?: StructuresStructureMissingJSON;
+  crews: StructuresAgentCrewJSON[] | null;
+  hidden_crews: number;
+  compared_with?: number;
+  comparison?: StructureComparisonJSON;
+  followed_version: number;
+  request?: StructuresStructureChangeJSON;
+  text: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentStructureListJSON */
+export interface StructuresAgentStructureListJSON {
+  structures: StructuresStructureLineJSON[] | null;
+  text: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangeAnswerJSON */
 export interface StructuresStructureChangeAnswerJSON {
   reason?: string;
@@ -9502,6 +9585,8 @@ export interface StructuresStructureChangeCrewJSON {
   former_version?: number;
   former_mode?: DomainCrewMode;
   mode: DomainCrewMode;
+  state?: DomainCrewChangeState;
+  settled_at?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangeJSON */
@@ -9517,6 +9602,7 @@ export interface StructuresStructureChangeJSON {
   setup?: StructureCrewSetupJSON;
   answer?: StructuresStructureChangeAnswerJSON;
   crews: StructuresStructureChangeCrewJSON[] | null;
+  hidden_crews?: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangesJSON */
@@ -12723,6 +12809,8 @@ export interface Routes {
   'GET /api/v3/sessions/{session_id}/capabilities': Apiv3SessionCapabilitiesResponse;
   'GET /api/v3/sessions/{session_id}/served-welcome': Apiv3SessionServedWelcomeResponse;
   'GET /api/v3/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
+  'GET /api/v3/structures': StructuresAgentStructureListJSON;
+  'GET /api/v3/structures/{structure_id}': StructuresAgentStructureJSON;
   'GET /api/v3/threads': Apiv3ThreadListResponse;
   'GET /api/v3/threads/{thread_id}': MessagingThreadDetailResponse;
   'GET /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentListResponse;
@@ -12891,6 +12979,10 @@ export interface Routes {
   'POST /api/v3/connector/turn-success': Apiv3TurnSuccessResponse;
   'POST /api/v3/connector/usage': Apiv3CommandUsageAcceptedResponse;
   'POST /api/v3/connector/wait': RuntimeConnectorWaitResponseJSON;
+  'POST /api/v3/crews/{crew_id}/mode': StructuresAgentStructureJSON;
+  'POST /api/v3/crews/{crew_id}/ready': StructuresAgentStructureJSON;
+  'POST /api/v3/crews/{crew_id}/remove': StructuresAgentStructureJSON;
+  'POST /api/v3/crews/{crew_id}/replace': StructuresAgentStructureJSON;
   'POST /api/v3/enroll': Apiv3EnrollResponse;
   'POST /api/v3/enroll/installation': Apiv3InstallationEnrollResponse;
   'POST /api/v3/enroll/installation/verify': Apiv3InstallationVerifyResponse;
@@ -12925,6 +13017,10 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/repository-end-check': Apiv3RepositoryEndCheckResponse;
   'POST /api/v3/sessions/{session_id}/terminate': Apiv3TerminateSessionResponse;
   'POST /api/v3/sessions/{session_id}/termination-requests': Apiv3SessionTerminationRequestRecorded;
+  'POST /api/v3/structures': StructuresAgentStructureJSON;
+  'POST /api/v3/structures/{structure_id}/crews': StructuresAgentStructureJSON;
+  'POST /api/v3/structures/{structure_id}/versions': StructuresAgentStructureJSON;
+  'POST /api/v3/structures/{structure_id}/versions/{number}/validate': StructuresAgentStructureJSON;
   'POST /api/v3/threads': Apiv3Thread;
   'POST /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentUploadResponse;
   'POST /api/v3/threads/{thread_id}/attachments/shared': Apiv3AttachmentUploadResponse;
@@ -12998,6 +13094,7 @@ export interface Routes {
   'POST /api/v3/ui/answer': UiQuestionAnswerJSON;
   'POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen': AuthPasskeyAlertSeenJSON;
   'POST /api/v3/ui/availabilities': UiAvailabilityWithLaunchJSON;
+  'POST /api/v3/ui/crews/{crew_id}/apply': StructuresStructureJSON;
   'POST /api/v3/ui/crews/{crew_id}/mode': StructuresStructureJSON;
   'POST /api/v3/ui/crews/{crew_id}/remove': StructuresStructureJSON;
   'POST /api/v3/ui/crews/{crew_id}/replace': StructuresStructureJSON;
@@ -13074,6 +13171,7 @@ export interface Routes {
   'POST /api/v3/ui/sessions/{session_id}/terminate': Apiv3TerminateSessionResponse;
   'POST /api/v3/ui/setup': AuthUiSetupResponseJSON;
   'POST /api/v3/ui/spaces': SpaceJSON;
+  'POST /api/v3/ui/structure-requests/{request_id}/accept': StructuresStructureJSON;
   'POST /api/v3/ui/structures': StructuresStructureJSON;
   'POST /api/v3/ui/structures/{structure_id}/archive': StructuresStructureJSON;
   'POST /api/v3/ui/structures/{structure_id}/crews': StructuresStructureJSON;

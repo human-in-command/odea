@@ -91,8 +91,25 @@ func TestArchivingClosesTheRequestsThatWaited(t *testing.T) {
 	if cards, err := service.PendingRequests(ctx, alice.UserID); err != nil || len(cards) != 0 {
 		t.Errorf("cards = %+v, %v", cards, err)
 	}
-	wantRefusal(t, "accept on an archived structure", service.Accept(ctx, alice, 3, Decision{}), apiv3.CodeAlreadyResolved)
+	_, err := service.Accept(ctx, alice, 3, Decision{})
+	wantRefusal(t, "accept on an archived structure", err, apiv3.CodeAlreadyResolved)
 	if store.records[0].ArchivedAt == nil {
 		t.Error("the structure is not archived")
+	}
+}
+
+func TestAStructureIsNotArchivedWhileACrewWaitsToLeaveItOrToFollowIt(t *testing.T) {
+	service, _ := benchWithAHeldCrew(t)
+	ctx := context.Background()
+	other := created(t, service, alice, withoutBilling())
+	if shown, err := service.Replace(ctx, alice, 1, other, 1, Decision{}); err != nil || shown.Crews[0].Waiting == nil {
+		t.Fatalf("replace = %+v, %v", shown.Crews, err)
+	}
+	for name, structure := range map[string]int64{"the structure it follows": 1, "the structure it waits for": other} {
+		_, err := service.Archive(ctx, alice, structure, "Unused")
+		wantRefusal(t, name, err, apiv3.CodeStructureFollowed)
+		if !strings.Contains(err.Error(), `"Shop"`) || strings.Count(err.Error(), `"Shop"`) != 1 {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

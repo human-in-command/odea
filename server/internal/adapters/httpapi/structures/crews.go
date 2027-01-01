@@ -72,6 +72,21 @@ func (handler *Handler) handleRemove(resp http.ResponseWriter, req *http.Request
 	handler.answer(resp, req, http.StatusOK, view, err)
 }
 
+func (handler *Handler) handleApplyWaiting(resp http.ResponseWriter, req *http.Request) {
+	actor, err := httpx.RequireUIOperator(req)
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	crewID, err := httpx.ParsePositiveID(req.PathValue("crew_id"), "crew_id")
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	view, err := handler.svc.ApplyWaiting(req.Context(), actor, crewID)
+	handler.answer(resp, req, http.StatusOK, view, err)
+}
+
 func (handler *Handler) handleSwitchMode(resp http.ResponseWriter, req *http.Request) {
 	actor, err := httpx.RequireUIOperator(req)
 	if err != nil {

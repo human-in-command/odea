@@ -35,6 +35,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	machinesports "odea/server/internal/ports/machines"
+	structuresports "odea/server/internal/ports/structures"
 )
 
 type buildInfo struct {
@@ -484,6 +485,9 @@ func newHTTPDependencies(
 	build buildInfo,
 ) httpapi.Dependencies {
 	var autoAnswerNotBefore time.Time
+	structures := newStructuresService(clk, repos, svcs.messaging, st.eventBus)
+	structures.SetSessionStopper(svcs.launches)
+	worker.svc.SetCrewChangeRunner(structures)
 	if worker.svc != nil {
 		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
 	}
@@ -513,7 +517,7 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
-		Structures:        newStructuresService(clk, repos, st.eventBus),
+		Structures:        structures,
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,
@@ -533,10 +537,11 @@ func newHTTPDependencies(
 	}
 }
 
-func newStructuresService(clk ports.Clock, repos repositories, bus ports.EventBus) *structuresapp.Service {
+func newStructuresService(clk ports.Clock, repos repositories, threads structuresports.ThreadReader, bus ports.EventBus) *structuresapp.Service {
 	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
-		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures,
-		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
+		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures, ThreadAccess: threads,
+		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Loads: repos.crews, Changes: repos.crews, Callers: repos.crews,
 		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, CrewDocuments: repos.crews,
+		Waiting: repos.crews, Places: repos.crews, Work: repos.crews, ThreadChanges: repos.crews,
 	}, bus, clk)
 }

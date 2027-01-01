@@ -37,3 +37,20 @@ func (r *StructureRepo) ReadableDocumentTitles(ctx context.Context, userID int64
 	}
 	return titles, nil
 }
+
+func (r *StructureRepo) ListDocumentThreads(ctx context.Context, documentIDs []int64) (map[int64][]int64, error) {
+	threads := make(map[int64][]int64, len(documentIDs))
+	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
+		var documentID, threadID int64
+		if err := rows.Scan(&documentID, &threadID); err != nil {
+			return err
+		}
+		threads[documentID] = append(threads[documentID], threadID)
+		return nil
+	}, `
+		SELECT deck_id, thread_id FROM deck_threads WHERE deck_id = ANY($1::bigint[]) ORDER BY deck_id, thread_id
+	`, documentIDs); err != nil {
+		return nil, fmt.Errorf("list the threads of documents: %w", err)
+	}
+	return threads, nil
+}

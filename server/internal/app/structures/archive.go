@@ -2,6 +2,7 @@ package structures
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"odea/server/internal/domain"
@@ -51,7 +52,7 @@ func (s *Service) shelve(ctx context.Context, actor domain.Actor, structureID in
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.tellAndView(ctx, editor, structureID, 0, nil)
+	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: structureID}, nil)
 }
 
 func (s *Service) checkShelving(ctx context.Context, record domain.StructureRecord, gesture domain.CrewChangeGesture,
@@ -67,6 +68,13 @@ func (s *Service) checkShelving(ctx context.Context, record domain.StructureReco
 	if err != nil {
 		return nil, err
 	}
+	followers, err := s.crews.ListStructureCrews(ctx, record.OwnerUserID, record.ID)
+	if err != nil {
+		return nil, err
+	}
+	crews = append(crews, slices.DeleteFunc(followers, func(follower domain.CrewAtWork) bool {
+		return slices.ContainsFunc(crews, func(crew domain.CrewAtWork) bool { return crew.ID == follower.ID })
+	})...)
 	if refusal := domain.CheckStructureArchive(record, crews, reason); refusal != nil {
 		return nil, refusal
 	}
