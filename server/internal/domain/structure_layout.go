@@ -38,7 +38,7 @@ func (layout StructureLayout) Within(plan StructurePlan) StructureLayout {
 
 func checkPositions[Key SeatKey | PlanThreadKey](resource string, positions map[Key]SheetPosition, most int) *Refusal {
 	if len(positions) > most {
-		return boundRefusal("structure", "", "positions", len(positions), most)
+		return boundRefusal("structure", "", "positions", "positions", len(positions), most)
 	}
 	for _, key := range slices.Sorted(maps.Keys(positions)) {
 		if !isPlanKey(string(key)) {
