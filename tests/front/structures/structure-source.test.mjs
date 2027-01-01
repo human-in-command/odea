@@ -1,16 +1,18 @@
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const sent = [];
 const answer = { id: 7, version: 3, state: 'draft', validated_version: 2, documents: { guide: { id: 12 }, old: { id: 13 } }, crews: [],
   structure: { name: 'Support', purpose: 'Help.', plan: { seats: [], threads: [{ key: 'talk', documents: ['guide'] }] } } };
-globalThis.location = { pathname: '/', search: '', hash: '' };
-globalThis.fetch = async (path, options) => {
+const kept = { fetch: globalThis.fetch, location: globalThis.location };
+const served = async (path, options) => {
   sent.push({ method: options.method, path: path.split('?')[0], body: options.body && JSON.parse(options.body) });
   const body = path.split('?')[0].endsWith('/structures') && options.method === 'GET' ? { structures: [{ id: 7 }] } : answer;
   return { ok: true, status: 200, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) };
 };
-const { source } = await import('../../../web/js/structures/structure-source.ts');
+before(() => Object.assign(globalThis, { fetch: served, location: { pathname: '/', search: '', hash: '' } }));
+after(() => Object.assign(globalThis, kept));
+const { source } = await import('../../../web/js/structures/structure-source.ts?real');
 
 test('the screen reads the first structure of the list', async () => {
   const view = await source.load();
