@@ -149,7 +149,7 @@ func (s *Service) sheetCrew(ctx context.Context, caller domain.StructureCaller, 
 	if len(under) == 0 {
 		return shown, nil
 	}
-	loads, err := s.seats.ListSeatLoads(ctx, crew.ID, under)
+	loads, err := s.loads.ListSeatLoads(ctx, crew.ID, under)
 	if err != nil {
 		return shown, err
 	}

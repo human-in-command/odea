@@ -534,7 +534,7 @@ func newHTTPDependencies(
 func newStructuresService(clk ports.Clock, repos repositories, threads structuresports.ThreadReader, bus ports.EventBus) *structuresapp.Service {
 	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
 		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures, Threads: threads,
-		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
+		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Loads: repos.crews, Changes: repos.crews, Callers: repos.crews,
 		Owners: repos.session,
 	}, bus, clk)
 }
