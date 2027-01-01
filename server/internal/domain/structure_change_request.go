@@ -45,7 +45,7 @@ func (caller StructureCaller) askInstall(request StructureChangeRequest) Structu
 	case isDraft && !caller.isOneOf(request.Version.AuthorSessionID):
 		return askOwner("This version is a draft written by someone else, and nobody validated it.")
 	case request.Mode != CrewObserves:
-		return refuseGesture(StructureReasonForbidden, "A crew set up by an agent starts in observe.",
+		return refuseGesture(StructureReasonForbidden, StructureGround{}, "A crew set up by an agent starts in observe.",
 			"Install it in observe. The owner may then switch it to block.")
 	case isDraft:
 		return CheckDraftWithoutOwner(request.Version.Plan)
@@ -65,33 +65,33 @@ func (caller StructureCaller) askEditDraft(request StructureChangeRequest) Struc
 
 func CheckDraftWithoutOwner(plan StructurePlan) StructureAnswer {
 	const propose = "Propose the structure to the owner, who may validate it."
-	if where := plan.opensOutside(); where != "" {
-		return refuseGesture(StructureReasonOutside,
+	if ground, where := plan.opensOutside(); where != "" {
+		return refuseGesture(StructureReasonOutside, ground,
 			fmt.Sprintf("You cannot put this draft to work yourself: it opens the outside (%s).", where), propose)
 	}
 	for _, seat := range plan.Seats {
 		if seat.Levels.Highest == CognitiveLevelMax {
-			return refuseGesture(StructureReasonForbidden,
+			return refuseGesture(StructureReasonForbidden, onSeat(SeatConstraintLevels),
 				fmt.Sprintf("You cannot put this draft to work yourself: the seat %q allows the level max.", seat.Name), propose)
 		}
 	}
 	return allowGesture(StructureReasonForeseen)
 }
 
-func (plan StructurePlan) opensOutside() string {
+func (plan StructurePlan) opensOutside() (StructureGround, string) {
 	for _, list := range [][]PlanThread{plan.Threads, plan.Templates} {
 		for _, thread := range list {
 			if thread.hasParty(PlanPartyOutside) {
-				return fmt.Sprintf("thread %q", thread.Name)
+				return onThread(PlanThreadConstraintParticipants), fmt.Sprintf("thread %q", thread.Name)
 			}
 		}
 	}
 	for _, seat := range plan.Seats {
 		if seat.OpensThreads.opensFor(PlanPartyOutside) {
-			return fmt.Sprintf("seat %q", seat.Name)
+			return onSeat(SeatConstraintOpensThreads), fmt.Sprintf("seat %q", seat.Name)
 		}
 	}
-	return ""
+	return StructureGround{}, ""
 }
 
 func askOwner(why string) StructureAnswer {
