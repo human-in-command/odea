@@ -57,7 +57,11 @@ func (s *Service) replaceWait(ctx context.Context, former heldWait, next domain.
 		return nil
 	}
 	for _, place := range next.PlacesToTellAgain(former.wait.Move) {
-		if err := s.seats.TellSession(ctx, place.SessionID, next.LineToTellAgain(place), s.clock.Now()); err != nil {
+		hasPastRequests, err := s.hasPastRequests(ctx, next.Move, place)
+		if err != nil {
+			return err
+		}
+		if err := s.seats.TellSession(ctx, place.SessionID, next.LineToTellAgain(place, hasPastRequests), s.clock.Now()); err != nil {
 			return err
 		}
 	}
@@ -123,11 +127,23 @@ func (s *Service) askSeats(ctx context.Context, changeID int64, wait domain.Crew
 		return err
 	}
 	for _, place := range places {
-		if err := s.seats.TellSession(ctx, place.SessionID, wait.LineToAsk(place.Seat), s.clock.Now()); err != nil {
+		hasPastRequests, err := s.hasPastRequests(ctx, wait.Move, place)
+		if err != nil {
+			return err
+		}
+		if err := s.seats.TellSession(ctx, place.SessionID, wait.LineToAsk(place.Seat, hasPastRequests), s.clock.Now()); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (s *Service) hasPastRequests(ctx context.Context, move domain.CrewMove, place domain.SeatPlace) (bool, error) {
+	if !slices.Contains(move.SeatsToStop(), place.Seat) {
+		return false, nil
+	}
+	requests, err := s.work.ListOpenRequests(ctx, []int64{place.SessionID}, nil)
+	return len(domain.SeatWork{Requests: requests}.RequestsBeforeLink()) > 0, err
 }
 
 func (s *Service) finish(ctx context.Context, ownerUserID int64, held heldWait) error {

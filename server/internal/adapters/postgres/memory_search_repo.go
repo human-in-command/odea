@@ -52,10 +52,11 @@ var memorySearchReads = `
 	  AND ($2::bigint = 0 OR t.id = $2)`
 
 // An archived thread takes no new participant.
-const memorySearchJoinable = `
+var memorySearchJoinable = `
 	SELECT t.id AS thread_id, t.subject, t.content_key_id AS thread_key_id,
 	       COALESCE(t.owner_user_id, 0) AS owner_user_id, COALESCE(t.team_id, 0) AS team_id,
-	       t.last_activity_at, 0::bigint AS reads_from, NULL::timestamptz AS items_since
+	       t.last_activity_at, COALESCE((` + itemBoundSQL("reader.reads_from", "t.id", "$3::bigint", "$4::bigint") + `), 0) AS reads_from,
+	       ` + itemsSinceSQL("t.id", "$3::bigint", "$4::bigint") + ` AS items_since
 	FROM threads t
 	WHERE t.id = ANY($1::bigint[])
 	  AND ($2::bigint = 0 OR t.id = $2)

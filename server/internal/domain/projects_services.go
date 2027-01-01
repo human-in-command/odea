@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"odea/shared/apiv3"
 )
@@ -74,10 +75,10 @@ func ValidateServiceFields(publicName, description, audienceKind, audienceTarget
 	var problems []apiv3.FieldProblem
 	if name == "" {
 		problems = append(problems, apiv3.FieldProblem{Name: "public_name", Problem: "public_name is required"})
-	} else if len(name) > ServiceNameMax {
+	} else if utf8.RuneCountInString(name) > ServiceNameMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "public_name", Problem: fmt.Sprintf("at most %d characters", ServiceNameMax)})
 	}
-	if len(desc) > ServiceDescMax {
+	if utf8.RuneCountInString(desc) > ServiceDescMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "description", Problem: fmt.Sprintf("at most %d characters", ServiceDescMax)})
 	}
 	if !validAudienceKinds[kind] {
@@ -85,7 +86,7 @@ func ValidateServiceFields(publicName, description, audienceKind, audienceTarget
 	}
 	if (kind == "team" || kind == "link") && target == "" {
 		problems = append(problems, apiv3.FieldProblem{Name: "audience_target", Problem: fmt.Sprintf("required for audience_kind '%s'", kind)})
-	} else if len(target) > ServiceTargetMax {
+	} else if utf8.RuneCountInString(target) > ServiceTargetMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "audience_target", Problem: fmt.Sprintf("at most %d characters", ServiceTargetMax)})
 	}
 	if len(problems) > 0 {
@@ -137,10 +138,7 @@ func NormalizeExposurePayload(in ServiceExposure) (ServiceExposure, *Refusal) {
 		if len(endpoints) >= ExposureEndpointsMax {
 			break
 		}
-		val := strings.TrimSpace(raw)
-		if len(val) > ExposureEndpointMax {
-			val = val[:ExposureEndpointMax]
-		}
+		val := TruncateRunes(strings.TrimSpace(raw), ExposureEndpointMax)
 		if val == "" {
 			continue
 		}
@@ -150,10 +148,7 @@ func NormalizeExposurePayload(in ServiceExposure) (ServiceExposure, *Refusal) {
 			endpoints = append(endpoints, val)
 		}
 	}
-	notes := strings.TrimSpace(in.Notes)
-	if len(notes) > ExposureNotesMax {
-		notes = notes[:ExposureNotesMax]
-	}
+	notes := TruncateRunes(strings.TrimSpace(in.Notes), ExposureNotesMax)
 	return ServiceExposure{
 		Public:       pub,
 		AuthRequired: in.AuthRequired,
@@ -194,10 +189,10 @@ func ValidateMandateFields(scope, exceptions string) (string, string, *Refusal) 
 	var problems []apiv3.FieldProblem
 	if cleanScope == "" {
 		problems = append(problems, apiv3.FieldProblem{Name: "scope", Problem: "scope is required"})
-	} else if len(cleanScope) > MandateScopeMax {
+	} else if utf8.RuneCountInString(cleanScope) > MandateScopeMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "scope", Problem: fmt.Sprintf("at most %d characters", MandateScopeMax)})
 	}
-	if len(cleanExc) > MandateExceptionsMax {
+	if utf8.RuneCountInString(cleanExc) > MandateExceptionsMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "exceptions", Problem: fmt.Sprintf("at most %d characters", MandateExceptionsMax)})
 	}
 	if len(problems) > 0 {

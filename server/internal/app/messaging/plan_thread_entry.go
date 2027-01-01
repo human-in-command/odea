@@ -40,11 +40,18 @@ func (s *Service) planLetsIn(ctx context.Context, actor domain.Actor, threadID i
 }
 
 func (s *Service) joinedReadsFrom(ctx context.Context, actor domain.Actor, threadID int64, present *domain.ThreadParticipant) (int64, error) {
-	if present == nil || actor.Kind != domain.ActorSession {
+	if s.stores.PlanThreadEntries == nil || actor.Kind != domain.ActorSession {
 		return 0, nil
 	}
 	entry, err := s.planThreadEntry(ctx, threadID, actor.SessionID)
-	return entry.JoinedReadsFrom(actor, present), err
+	if err != nil || entry.Approval.IsLinked {
+		return entry.JoinedReadsFrom(actor, present), err
+	}
+	readsFrom, err := s.stores.PlanThreadEntries.FindAgentReadsFrom(ctx, threadID, actor.AgentID, actor.SessionID)
+	if err != nil {
+		return 0, domain.Unavailable(err)
+	}
+	return readsFrom, nil
 }
 
 func (s *Service) invitedReading(ctx context.Context, actor domain.Actor, thread domain.Thread, target resolvedTarget, hasHistory bool) (invitedReading, error) {

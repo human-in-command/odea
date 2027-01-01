@@ -19,7 +19,7 @@ func (r *CrewRepo) ListOpenRequests(ctx context.Context, sessionIDs, threadIDs [
 		var request domain.SeatWorkRequest
 		var subject string
 		var keyID *string
-		if err := rows.Scan(&request.MessageID, &request.ThreadID, &subject, &keyID); err != nil {
+		if err := rows.Scan(&request.MessageID, &request.ThreadID, &subject, &keyID, &request.IsBeforeLink); err != nil {
 			return err
 		}
 		var err error
@@ -27,7 +27,7 @@ func (r *CrewRepo) ListOpenRequests(ctx context.Context, sessionIDs, threadIDs [
 		requests = append(requests, request)
 		return err
 	}, `
-		SELECT DISTINCT m.id, t.id, t.subject, t.content_key_id
+		SELECT DISTINCT m.id, t.id, t.subject, t.content_key_id, `+askedBeforeLinkSQL("m")+`
 		FROM request_statuses rs
 		JOIN messages m ON m.id = rs.message_id
 		JOIN threads t ON t.id = m.thread_id
@@ -64,6 +64,24 @@ func (r *CrewRepo) ListOpenedThreads(ctx context.Context, crewID int64, seat dom
 		return nil, fmt.Errorf("list the threads opened by seat %s of crew %d: %w", seat, crewID, err)
 	}
 	return threads, nil
+}
+
+func (r *CrewRepo) ListRequestReaders(ctx context.Context, messageIDs, sessionIDs []int64) (map[int64][]int64, error) {
+	readers := map[int64][]int64{}
+	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
+		var messageID, sessionID int64
+		err := rows.Scan(&messageID, &sessionID)
+		readers[messageID] = append(readers[messageID], sessionID)
+		return err
+	}, `
+		SELECT m.id, holder.id
+		FROM messages m JOIN sessions holder ON holder.id = ANY($2::bigint[])
+		WHERE m.id = ANY($1::bigint[]) AND NOT `+pastRequestClosedSQL("m", "holder")+`
+		ORDER BY m.id, holder.id
+	`, messageIDs, sessionIDs); err != nil {
+		return nil, fmt.Errorf("list which of the sessions %v may read the requests %v: %w", sessionIDs, messageIDs, err)
+	}
+	return readers, nil
 }
 
 func (r *CrewRepo) PassRequests(ctx context.Context, pass domain.SeatRequestPass, now time.Time) ([]int64, error) {
@@ -121,6 +139,7 @@ func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRe
 		JOIN sessions holder ON holder.id = $3
 		LEFT JOIN sessions author ON author.id = m.author_session
 		WHERE m.id = ANY($1::bigint[]) AND author.lineage_id IS DISTINCT FROM holder.lineage_id
+		  AND NOT `+pastRequestClosedSQL("m", "holder")+`
 		  AND EXISTS (SELECT 1 FROM request_statuses rs WHERE rs.message_id = m.id AND rs.session_id = ANY($2::bigint[]) AND `+openRequestRowSQL("m", "rs")+`)
 		  AND NOT EXISTS (SELECT 1 FROM request_statuses rs WHERE rs.message_id = m.id AND rs.session_id = holder.id AND NOT `+openRequestRowSQL("m", "rs")+`)
 		  AND ((t.scope = 'personal' AND t.owner_user_id = $4)

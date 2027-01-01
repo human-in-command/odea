@@ -42,7 +42,7 @@ func thereBeforeLinkSQL(participant string) string {
 	)`
 }
 
-var invitedReadsFromSQL = `CASE WHEN EXISTS (
+var invitedBeforeLinkSQL = `EXISTS (
 			SELECT 1 FROM crew_threads linked
 			WHERE linked.thread_id = t.id AND pi.created_at < linked.linked_at AND linked.left_plan_at IS NULL
 			  AND NOT EXISTS (
@@ -50,7 +50,10 @@ var invitedReadsFromSQL = `CASE WHEN EXISTS (
 				WHERE approved.thread_id = linked.thread_id
 				  AND approved.party = CASE WHEN ` + outsideAgentSQL("a", "m", "t.owner_user_id") + ` THEN 'outside' ELSE 'owner_agents' END
 			  )
-		) THEN GREATEST(pi.reads_from, COALESCE((SELECT max(said.id) FROM messages said WHERE said.thread_id = t.id), 0) + 1) ELSE pi.reads_from END`
+		)`
+
+var invitedReadsFromSQL = `CASE WHEN ` + invitedBeforeLinkSQL + `
+		THEN GREATEST(pi.reads_from, COALESCE((SELECT max(said.id) FROM messages said WHERE said.thread_id = t.id), 0) + 1) ELSE pi.reads_from END`
 
 func readLinkedThreads(ctx context.Context, querier Querier, threadIDs []int64, briefMessageID int64) (map[int64]linkedThread, error) {
 	linked := map[int64]linkedThread{}
@@ -80,20 +83,41 @@ func readLinkedThreads(ctx context.Context, querier Querier, threadIDs []int64, 
 	return linked, nil
 }
 
-const leftLinkedThreadUnapprovedSQL = `EXISTS (
+var leftLinkedThreadUnapprovedSQL = unapprovedInLinkedThreadSQL("$1", "t.id")
+
+func unapprovedInLinkedThreadSQL(session, thread string) string {
+	return `EXISTS (
 	SELECT 1 FROM crew_threads linked
 	LEFT JOIN LATERAL (
 		SELECT held.seat_key FROM seat_holds held JOIN sessions gone ON gone.lineage_id = held.lineage_id
-		WHERE gone.id = $1 AND held.crew_id = linked.crew_id AND held.seat_key IS NOT NULL AND held.ended_at IS NULL
+		WHERE gone.id = ` + session + ` AND held.crew_id = linked.crew_id AND held.seat_key IS NOT NULL AND held.ended_at IS NULL
 		LIMIT 1
 	) mine ON TRUE
-	WHERE linked.thread_id = t.id AND linked.linked_at IS NOT NULL AND linked.left_plan_at IS NULL AND NOT EXISTS (
+	WHERE linked.thread_id = ` + thread + ` AND linked.linked_at IS NOT NULL AND linked.left_plan_at IS NULL AND NOT EXISTS (
 		SELECT 1 FROM crew_thread_readers approved
 		WHERE approved.thread_id = linked.thread_id
 		  AND approved.party = CASE WHEN mine.seat_key IS NULL THEN 'owner_agents' ELSE 'seat' END
 		  AND approved.seat_key = COALESCE(mine.seat_key, '')
 	)
 )`
+}
+
+func askedBeforeLinkSQL(message string) string {
+	return `EXISTS (
+		SELECT 1 FROM crew_threads linked
+		WHERE linked.thread_id = ` + message + `.thread_id AND ` + message + `.created_at < linked.linked_at AND linked.left_plan_at IS NULL
+	)`
+}
+
+func pastRequestClosedSQL(message, reader string) string {
+	return `(` + askedBeforeLinkSQL(message) + `
+		AND ` + unapprovedInLinkedThreadSQL(reader+".id", message+".thread_id") + `
+		AND NOT EXISTS (
+			SELECT 1 FROM thread_participants present
+			WHERE present.thread_id = ` + message + `.thread_id AND present.agent_id = ` + reader + `.agent_id
+			  AND (present.session_id IS NULL OR present.session_id = ` + reader + `.id) AND present.reads_from <= ` + message + `.id
+		))`
+}
 
 func enteredAtSQL(at, thread string) string {
 	return `GREATEST(` + at + `::timestamptz, (SELECT linked.linked_at FROM crew_threads linked WHERE linked.thread_id = ` + thread + `))`

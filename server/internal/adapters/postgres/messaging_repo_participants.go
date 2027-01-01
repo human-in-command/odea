@@ -298,8 +298,14 @@ func (r *MessagingRepo) CreateOfflineInvitation(ctx context.Context, in messagin
 		ON CONFLICT (thread_id, agent_id) WHERE state = 'pending' DO UPDATE
 		SET invited_by = EXCLUDED.invited_by, invited_by_kind = EXCLUDED.invited_by_kind, invited_by_label = EXCLUDED.invited_by_label,
 		    include_history = EXCLUDED.include_history, reads_from = EXCLUDED.reads_from,
-		    created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at, agreement_id = EXCLUDED.agreement_id, held_at = NULL
-		WHERE $10
+		    created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at,
+		    agreement_id = CASE WHEN $10 THEN EXCLUDED.agreement_id ELSE COALESCE(EXCLUDED.agreement_id, pending_invitations.agreement_id) END,
+		    held_at = CASE WHEN NOT $10 AND EXCLUDED.agreement_id IS NULL THEN pending_invitations.held_at END
+		WHERE $10 OR EXISTS (
+			SELECT 1 FROM pending_invitations pi JOIN threads t ON t.id = pi.thread_id
+			JOIN agents a ON a.id = pi.agent_id LEFT JOIN machines m ON m.id = a.machine_id
+			WHERE pi.id = pending_invitations.id AND `+invitedBeforeLinkSQL+`
+		)
 		RETURNING id
 	`, in.ThreadID, in.AgentID, in.InvitedBy, in.InvitedByKind, in.InvitedByLabel,
 		in.IncludeHistory, in.ReadsFrom, in.CreatedAt, in.ExpiresAt, in.ReplacesWaiting, positiveInt64Ptr(&in.AgreementID)).Scan(&waiting.ID)

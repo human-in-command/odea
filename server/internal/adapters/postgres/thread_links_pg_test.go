@@ -29,8 +29,13 @@ type linkBench struct {
 
 func newLinkBench(t *testing.T, parties ...domain.PlanParticipant) (context.Context, *linkBench) {
 	t.Helper()
+	return newLinkBenchOn(t, presentPlan(parties...))
+}
+
+func newLinkBenchOn(t *testing.T, plan domain.StructurePlan) (context.Context, *linkBench) {
+	t.Helper()
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
-	structure := bench.create(presentPlan(parties...), nil)
+	structure := bench.create(plan, nil)
 	view, err := bench.service().Install(ctx, bench.owner(), structuresapp.CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves})
 	if err != nil {
 		t.Fatalf("install: %v", err)
