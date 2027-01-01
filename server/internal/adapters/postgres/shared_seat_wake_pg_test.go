@@ -29,6 +29,9 @@ func newSharedSeatBench(t *testing.T, isWokenByAll bool) *sharedSeatBench {
 	bench.hold(bench.crew, "desk", bench.younger)
 	bench.hold(bench.crew, "desk", bench.elder)
 	bench.human = bench.id(`INSERT INTO agents (machine_id, agent_type, name, repo, user_id) VALUES ($1, 'human', 'alice', '', $2) RETURNING id`, bench.machine, bench.user)
+	entries := bench.id(`SELECT max(id) FROM messages`)
+	bench.receive(bench.elder, entries)
+	bench.receive(bench.younger, entries)
 	return bench
 }
 
@@ -139,6 +142,7 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 		read := bench.write(bench.gemini, nil, nil)
 		bench.receive(bench.elder, read)
 		bench.close(bench.elder, apiv3.SessionEndStopRequested)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE messages SET silent = TRUE WHERE kind = 'system'`)
 		bench.wakes("what the elder already had", bench.younger, read, false)
 		bench.wakes("a new message", bench.younger, bench.write(bench.gemini, nil, nil), true)
 	})
