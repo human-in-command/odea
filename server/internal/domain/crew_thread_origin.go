@@ -3,6 +3,7 @@ package domain
 type CrewThreadOrigin struct {
 	ThreadID    int64
 	CrewID      int64
+	CrewName    string
 	StructureID int64
 	Version     int
 	Kind        StructureObject

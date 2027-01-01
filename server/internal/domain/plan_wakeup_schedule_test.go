@@ -94,7 +94,7 @@ func TestScheduleAndSettlePlanWakeups(t *testing.T) {
 		{Days: []PlanWeekday{PlanMonday, PlanThursday}, At: "09:00", Seats: []SeatKey{"billing"}, Text: "Weekly bill"},
 	}
 
-	w0 := ScheduleStandingPlanWakeup(7, 100, planWakeups[0], now, time.UTC)
+	w0 := ScheduleStandingPlanWakeup(7, 100, "Shop", planWakeups[0], now, time.UTC)
 	if w0.EndsAt != nil || w0.IntervalSeconds == nil || *w0.IntervalSeconds != 7200 {
 		t.Fatalf("w0 = %+v", w0)
 	}
@@ -102,7 +102,7 @@ func TestScheduleAndSettlePlanWakeups(t *testing.T) {
 		t.Fatalf("w0 timing/seats = %+v", w0)
 	}
 
-	w1 := ScheduleStandingPlanWakeup(7, 100, planWakeups[1], now, time.UTC)
+	w1 := ScheduleStandingPlanWakeup(7, 100, "Shop", planWakeups[1], now, time.UTC)
 	wantMon := time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
 	if w1.EndsAt != nil || w1.Days != "1,4" || !w1.FirstFireAt.Equal(wantMon) {
 		t.Fatalf("w1 = %+v", w1)
@@ -117,7 +117,7 @@ func TestScheduleAndSettlePlanWakeups(t *testing.T) {
 		planWakeups[0],
 		{Days: []PlanWeekday{PlanMonday, PlanThursday}, At: "09:00", Seats: []SeatKey{"desk", "billing"}, Text: "Weekly bill"},
 	}
-	change := SettlePlanWakeups(7, 100, existing, planWakeups, nextDesired, now, time.UTC)
+	change := SettlePlanWakeups(7, 100, "Shop", existing, planWakeups, nextDesired, now, time.UTC)
 	if !slices.Equal(change.KeepIDs, []int64{1}) || !slices.Equal(change.StopIDs, []int64{2, 3}) || len(change.Create) != 1 {
 		t.Fatalf("change = %+v", change)
 	}
@@ -126,12 +126,28 @@ func TestScheduleAndSettlePlanWakeups(t *testing.T) {
 	}
 }
 
+func TestSettlePlanWakeupsFillsAndComparesCrewName(t *testing.T) {
+	now := time.Date(2027, 1, 4, 8, 0, 0, 0, time.UTC)
+	pw := PlanWakeup{Every: PlanDuration(2 * time.Hour), Seats: []SeatKey{"desk"}, Text: "Check {name} queue"}
+	sched := ScheduleStandingPlanWakeup(7, 100, "Shop", pw, now, time.UTC)
+	if sched.Body != "Check Shop queue" {
+		t.Fatalf("scheduled body = %q, want filled crew name", sched.Body)
+	}
+	existing := []PlanWakeupRecord{
+		{ID: 1, Body: "Check Shop queue", FirstFireAt: sched.FirstFireAt, IntervalSeconds: sched.IntervalSeconds, Seats: []SeatKey{"desk"}, State: WakeupStateActive},
+	}
+	ch := SettlePlanWakeups(7, 100, "Shop", existing, []PlanWakeup{pw}, []PlanWakeup{pw}, now, time.UTC)
+	if !slices.Equal(ch.KeepIDs, []int64{1}) || len(ch.StopIDs) != 0 || len(ch.Create) != 0 {
+		t.Fatalf("filled {name} wakeup should be kept unchanged: %+v", ch)
+	}
+}
+
 func TestSettlePlanWakeupsKeepsWithdrawnUntilChanged(t *testing.T) {
 	now := time.Date(2027, 1, 4, 8, 0, 0, 0, time.UTC)
 	wCheck := PlanWakeup{Every: PlanDuration(2 * time.Hour), Seats: []SeatKey{"desk"}, Text: "Check queue"}
 	wBill := PlanWakeup{Days: []PlanWeekday{PlanMonday}, At: "09:00", Seats: []SeatKey{"billing"}, Text: "Weekly bill"}
-	checkSched := ScheduleStandingPlanWakeup(7, 100, wCheck, now, time.UTC)
-	billSched := ScheduleStandingPlanWakeup(7, 100, wBill, now, time.UTC)
+	checkSched := ScheduleStandingPlanWakeup(7, 100, "Shop", wCheck, now, time.UTC)
+	billSched := ScheduleStandingPlanWakeup(7, 100, "Shop", wBill, now, time.UTC)
 
 	existing := []PlanWakeupRecord{
 		{ID: 12, Body: "Check queue", FirstFireAt: checkSched.FirstFireAt, IntervalSeconds: checkSched.IntervalSeconds, Seats: []SeatKey{"desk"}, State: WakeupStateWithdrawn},
@@ -139,7 +155,7 @@ func TestSettlePlanWakeupsKeepsWithdrawnUntilChanged(t *testing.T) {
 		{ID: 10, Body: "Check queue", FirstFireAt: checkSched.FirstFireAt, IntervalSeconds: checkSched.IntervalSeconds, Seats: []SeatKey{"desk"}, State: WakeupStateStopped},
 	}
 
-	reopen := SettlePlanWakeups(7, 100, existing, []PlanWakeup{wCheck, wBill}, []PlanWakeup{wCheck, wBill}, now, time.UTC)
+	reopen := SettlePlanWakeups(7, 100, "Shop", existing, []PlanWakeup{wCheck, wBill}, []PlanWakeup{wCheck, wBill}, now, time.UTC)
 	if len(reopen.Create) != 1 || reopen.Create[0].Body != "Weekly bill" {
 		t.Fatalf("unchanged/reopen create = %+v, want only stopped Weekly bill", reopen.Create)
 	}
@@ -155,13 +171,13 @@ func TestSettlePlanWakeupsKeepsWithdrawnUntilChanged(t *testing.T) {
 		"text":  changedText,
 		"seats": changedSeats,
 	} {
-		ch := SettlePlanWakeups(7, 100, existing, []PlanWakeup{wCheck}, []PlanWakeup{next}, now, time.UTC)
+		ch := SettlePlanWakeups(7, 100, "Shop", existing, []PlanWakeup{wCheck}, []PlanWakeup{next}, now, time.UTC)
 		if len(ch.Create) != 1 || ch.Create[0].Body != next.Text {
 			t.Fatalf("%s change: create = %+v, want recreated %q", name, ch.Create, next.Text)
 		}
 	}
 
-	readded := SettlePlanWakeups(7, 100, existing, nil, []PlanWakeup{wCheck}, now, time.UTC)
+	readded := SettlePlanWakeups(7, 100, "Shop", existing, nil, []PlanWakeup{wCheck}, now, time.UTC)
 	if len(readded.Create) != 1 || readded.Create[0].Body != "Check queue" {
 		t.Fatalf("re-added wakeup create = %+v, want Check queue", readded.Create)
 	}

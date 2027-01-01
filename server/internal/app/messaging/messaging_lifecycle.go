@@ -586,7 +586,7 @@ func (s *Service) restoreStandingThreadWakeupsOnReopen(ctx context.Context, thre
 	if err != nil {
 		return err
 	}
-	change := domain.SettlePlanWakeups(origin.CrewID, threadID, existing, desired, desired, now, s.location)
+	change := domain.SettlePlanWakeups(origin.CrewID, threadID, origin.CrewName, existing, desired, desired, now, s.location)
 	if err := s.stores.PlanWakeups.StopPlanWakeups(ctx, change.StopIDs, "plan_changed", now); err != nil {
 		return err
 	}

@@ -56,17 +56,18 @@ func PlanWeekdayCSV(days []PlanWeekday) string {
 	return csv
 }
 
-func ScheduleStandingPlanWakeup(crewID, threadID int64, pw PlanWakeup, now time.Time, loc *time.Location) Wakeup {
+func ScheduleStandingPlanWakeup(crewID, threadID int64, crewName string, pw PlanWakeup, now time.Time, loc *time.Location) Wakeup {
 	nowUTC := now.UTC()
 	loc = LocationOrUTC(loc)
 	seats := slices.Clone(pw.Seats)
+	body := FillCrewName(pw.Text, crewName)
 	if pw.Every != 0 {
 		sec := int(time.Duration(pw.Every).Seconds())
 		firstFire := nowUTC.Add(time.Duration(pw.Every))
 		nextFire := firstFire
 		return Wakeup{
 			ThreadID:        threadID,
-			Body:            pw.Text,
+			Body:            body,
 			FirstFireAt:     firstFire,
 			IntervalSeconds: &sec,
 			NextFireAt:      &nextFire,
@@ -81,7 +82,7 @@ func ScheduleStandingPlanWakeup(crewID, threadID int64, pw PlanWakeup, now time.
 	nextFire := firstFire
 	return Wakeup{
 		ThreadID:     threadID,
-		Body:         pw.Text,
+		Body:         body,
 		FirstFireAt:  firstFire,
 		Days:         daysCSV,
 		NextFireAt:   &nextFire,
@@ -92,8 +93,8 @@ func ScheduleStandingPlanWakeup(crewID, threadID int64, pw PlanWakeup, now time.
 	}
 }
 
-func isSamePlanWakeup(existing PlanWakeupRecord, desired PlanWakeup, loc *time.Location) bool {
-	if existing.Body != desired.Text || !isSameSet(existing.Seats, desired.Seats) {
+func isSamePlanWakeup(existing PlanWakeupRecord, desired PlanWakeup, crewName string, loc *time.Location) bool {
+	if existing.Body != FillCrewName(desired.Text, crewName) || !isSameSet(existing.Seats, desired.Seats) {
 		return false
 	}
 	if desired.Every != 0 {
@@ -114,8 +115,8 @@ func isSamePlanWakeup(existing PlanWakeupRecord, desired PlanWakeup, loc *time.L
 	return false
 }
 
-func isSamePlanWakeupSpec(a, b PlanWakeup) bool {
-	if a.Text != b.Text || !isSameSet(a.Seats, b.Seats) {
+func isSamePlanWakeupSpec(a, b PlanWakeup, crewName string) bool {
+	if FillCrewName(a.Text, crewName) != FillCrewName(b.Text, crewName) || !isSameSet(a.Seats, b.Seats) {
 		return false
 	}
 	if a.Every != 0 || b.Every != 0 {
@@ -134,7 +135,7 @@ func isSamePlanWakeupSpec(a, b PlanWakeup) bool {
 	return false
 }
 
-func SettlePlanWakeups(crewID, threadID int64, existing []PlanWakeupRecord, former, desired []PlanWakeup, now time.Time, loc *time.Location) PlanWakeupsChange {
+func SettlePlanWakeups(crewID, threadID int64, crewName string, existing []PlanWakeupRecord, former, desired []PlanWakeup, now time.Time, loc *time.Location) PlanWakeupsChange {
 	var change PlanWakeupsChange
 	matchedDesired := make([]bool, len(desired))
 	usedExisting := make([]bool, len(existing))
@@ -144,7 +145,7 @@ func SettlePlanWakeups(crewID, threadID int64, existing []PlanWakeupRecord, form
 		}
 		found := -1
 		for i, want := range desired {
-			if !matchedDesired[i] && isSamePlanWakeup(cur, want, loc) {
+			if !matchedDesired[i] && isSamePlanWakeup(cur, want, crewName, loc) {
 				found = i
 				break
 			}
@@ -164,7 +165,7 @@ func SettlePlanWakeups(crewID, threadID int64, existing []PlanWakeupRecord, form
 		}
 		wasInFormer := false
 		for f, prev := range former {
-			if !matchedFormer[f] && isSamePlanWakeupSpec(prev, want) {
+			if !matchedFormer[f] && isSamePlanWakeupSpec(prev, want, crewName) {
 				matchedFormer[f] = true
 				wasInFormer = true
 				break
@@ -173,7 +174,7 @@ func SettlePlanWakeups(crewID, threadID int64, existing []PlanWakeupRecord, form
 		if wasInFormer {
 			withdrawn := false
 			for j, cur := range existing {
-				if !usedExisting[j] && isSamePlanWakeup(cur, want, loc) {
+				if !usedExisting[j] && isSamePlanWakeup(cur, want, crewName, loc) {
 					usedExisting[j] = true
 					withdrawn = cur.State == WakeupStateWithdrawn
 					break
@@ -183,7 +184,7 @@ func SettlePlanWakeups(crewID, threadID int64, existing []PlanWakeupRecord, form
 				continue
 			}
 		}
-		change.Create = append(change.Create, ScheduleStandingPlanWakeup(crewID, threadID, want, now, loc))
+		change.Create = append(change.Create, ScheduleStandingPlanWakeup(crewID, threadID, crewName, want, now, loc))
 	}
 	return change
 }

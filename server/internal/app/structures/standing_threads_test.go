@@ -89,13 +89,13 @@ func TestWithdrawnPlanWakeupStaysWithdrawnUntilVersionChangesIt(t *testing.T) {
 	store.titles[8] = "Other rules"
 	draft := supportDraft()
 	draft.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
-		{Every: domain.PlanDuration(2 * time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Check queue"},
+		{Every: domain.PlanDuration(2 * time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Check {name} queue"},
 	}
 	structure := created(t, service, alice, draft)
 	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
 		t.Fatalf("install: %v", err)
 	}
-	if len(store.wakeups) != 1 || store.wakeups[0].State != string(domain.WakeupStateActive) {
+	if len(store.wakeups) != 1 || store.wakeups[0].State != string(domain.WakeupStateActive) || store.wakeups[0].Body != "Check Shop queue" {
 		t.Fatalf("initial wakeups = %+v", store.wakeups)
 	}
 	store.wakeups[0].State = string(domain.WakeupStateWithdrawn)

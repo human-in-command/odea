@@ -311,12 +311,14 @@ func (r *MessagingRepo) FindThreadCrewPlan(ctx context.Context, threadID int64) 
 		origin        domain.CrewThreadOrigin
 		kind, key     string
 		seat          string
+		crewName      string
+		crewKeyID     *string
 		ownerUserID   int64
 		stored, keyID *string
 		isRemoved     bool
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		SELECT ct.thread_id, ct.crew_id, ct.structure_id, c.version_number, ct.plan_object, ct.plan_key,
+		SELECT ct.thread_id, ct.crew_id, c.name, c.content_key_id, ct.structure_id, c.version_number, ct.plan_object, ct.plan_key,
 		       COALESCE(ct.opened_by_seat, ''), ct.plan_object = 'thread' AND ct.left_plan_at IS NULL,
 		       c.removed_at IS NOT NULL, st.owner_user_id, v.plan, v.content_key_id
 		FROM crew_threads ct
@@ -324,12 +326,15 @@ func (r *MessagingRepo) FindThreadCrewPlan(ctx context.Context, threadID int64) 
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE ct.thread_id = $1
-	`, threadID).Scan(&origin.ThreadID, &origin.CrewID, &origin.StructureID, &origin.Version, &kind, &key, &seat, &origin.IsKept, &isRemoved, &ownerUserID, &stored, &keyID)
+	`, threadID).Scan(&origin.ThreadID, &origin.CrewID, &crewName, &crewKeyID, &origin.StructureID, &origin.Version, &kind, &key, &seat, &origin.IsKept, &isRemoved, &ownerUserID, &stored, &keyID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.CrewThreadOrigin{}, domain.StructurePlan{}, false, false, nil
 	}
 	if err != nil {
 		return domain.CrewThreadOrigin{}, domain.StructurePlan{}, false, false, fmt.Errorf("find crew plan of thread %d: %w", threadID, err)
+	}
+	if origin.CrewName, err = r.crypto.readContentText(domain.OwnerContentScope("crews", "name", ownerUserID), crewKeyID, crewName); err != nil {
+		return domain.CrewThreadOrigin{}, domain.StructurePlan{}, false, false, fmt.Errorf("open crew name of thread %d: %w", threadID, err)
 	}
 	origin.Kind = domain.StructureObject(kind)
 	origin.Key = domain.PlanThreadKey(key)

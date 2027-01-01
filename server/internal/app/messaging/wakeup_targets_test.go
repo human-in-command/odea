@@ -318,20 +318,20 @@ func TestRestoreStandingThreadWakeupsOnReopenKeepsWithdrawn(t *testing.T) {
 		Threads: []domain.PlanThread{{
 			Key: "daily",
 			Wakeups: []domain.PlanWakeup{
-				{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Withdrawn wake"},
-				{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Stopped wake"},
+				{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Withdrawn {name} wake"},
+				{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Stopped {name} wake"},
 			},
 		}},
 	}
 	base := &stubLifecycleLeaveRepo{}
 	repo := &stubTargetedWakeupRepo{
 		stubLifecycleLeaveRepo: base,
-		origin:                 domain.CrewThreadOrigin{ThreadID: 100, CrewID: 3, Kind: domain.StructureObjectThread, Key: "daily", IsKept: true},
+		origin:                 domain.CrewThreadOrigin{ThreadID: 100, CrewID: 3, CrewName: "Shop", Kind: domain.StructureObjectThread, Key: "daily", IsKept: true},
 		plan:                   plan,
 		planFound:              true,
 		planRecords: []domain.PlanWakeupRecord{
-			{ID: 1, Body: "Withdrawn wake", IntervalSeconds: &everySec, Seats: []domain.SeatKey{"desk"}, State: domain.WakeupStateWithdrawn},
-			{ID: 2, Body: "Stopped wake", IntervalSeconds: &everySec, Seats: []domain.SeatKey{"desk"}, State: domain.WakeupStateStopped},
+			{ID: 1, Body: "Withdrawn Shop wake", IntervalSeconds: &everySec, Seats: []domain.SeatKey{"desk"}, State: domain.WakeupStateWithdrawn},
+			{ID: 2, Body: "Stopped Shop wake", IntervalSeconds: &everySec, Seats: []domain.SeatKey{"desk"}, State: domain.WakeupStateStopped},
 		},
 	}
 	svc := newLifecycleLeaveTestService(base, now)
@@ -340,7 +340,7 @@ func TestRestoreStandingThreadWakeupsOnReopenKeepsWithdrawn(t *testing.T) {
 	if err := svc.restoreStandingThreadWakeupsOnReopen(context.Background(), 100, now); err != nil {
 		t.Fatalf("restoreStandingThreadWakeupsOnReopen: %v", err)
 	}
-	if len(repo.createdPlan) != 1 || repo.createdPlan[0].Body != "Stopped wake" {
-		t.Fatalf("createdPlan = %+v, want only Stopped wake", repo.createdPlan)
+	if len(repo.createdPlan) != 1 || repo.createdPlan[0].Body != "Stopped Shop wake" {
+		t.Fatalf("createdPlan = %+v, want only Stopped Shop wake", repo.createdPlan)
 	}
 }
