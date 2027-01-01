@@ -40,5 +40,5 @@ func RepeatGesture[Input, Result any](
 		var none Result
 		return none, fmt.Errorf("read the input of the kept gesture %s: %w", kept.Call, err)
 	}
-	return MakeGesture(WithAgreedGesture(ctx, kept.AgreementID), rule, domain.KeptGesture{Asker: kept.Asker}, input, apply)
+	return MakeGesture(withAgreedGesture(ctx, kept), rule, kept, input, apply)
 }

@@ -5,6 +5,7 @@ import "time"
 type CrewAgreement struct {
 	NeededAgreement
 	ID                int64
+	Follows           int64
 	AskerSession      int64
 	Request           string
 	State             CrewAgreementState

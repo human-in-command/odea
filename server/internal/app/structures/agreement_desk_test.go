@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,10 +47,13 @@ func (store *agreementStore) SettleAgreement(_ context.Context, agreement domain
 	return nil
 }
 
-func (store *agreementStore) ListPendingAgreements(context.Context, int64) ([]domain.CrewAgreement, error) {
+func (store *agreementStore) ListPendingAgreements(_ context.Context, crewID int64) ([]domain.CrewAgreement, error) {
 	var pending []domain.CrewAgreement
 	for _, agreement := range store.agreements {
-		if agreement.State == domain.CrewAgreementPending {
+		isFollowed := slices.ContainsFunc(store.agreements, func(next domain.CrewAgreement) bool {
+			return next.Follows == agreement.ID && next.State == domain.CrewAgreementPending
+		})
+		if (crewID == 0 || crewID == agreement.CrewID) && (agreement.State == domain.CrewAgreementPending || isFollowed) {
 			pending = append(pending, agreement)
 		}
 	}
@@ -91,9 +95,15 @@ func (store *agreementStore) ReadCrewWork(context.Context, int64, domain.AskedGe
 type gestureMaker struct {
 	made []domain.KeptGesture
 	err  error
+	next func(domain.KeptGesture) error
 }
 
 func (maker *gestureMaker) RepeatKeptGesture(_ context.Context, kept domain.KeptGesture) (domain.MadeGesture, error) {
+	if maker.next != nil {
+		if err := maker.next(kept); err != nil {
+			return domain.MadeGesture{}, err
+		}
+	}
 	maker.made = append(maker.made, kept)
 	return domain.MadeGesture{}, maker.err
 }
@@ -272,5 +282,62 @@ func TestTheTitleIsShownOnlyToWhoReadsTheThread(t *testing.T) {
 				t.Errorf("the one who asks sees %d agreements to answer (%v)", len(mine), err)
 			}
 		})
+	}
+}
+
+func askTwoCrews(t *testing.T) (*AgreementDesk, *agreementStore, *gestureMaker) {
+	t.Helper()
+	desk, store, maker := newDesk(t)
+	other := bySeat()
+	other.CrewID = 2
+	maker.next = func(kept domain.KeptGesture) error {
+		if slices.ContainsFunc(kept.Given, func(given domain.GivenAgreement) bool { return given.CrewID == other.CrewID }) {
+			return nil
+		}
+		return desk.AskAgreement(context.Background(), other, kept)
+	}
+	_ = desk.AskAgreement(context.Background(), bySeat(), closer)
+	first, err := desk.AnswerAgreement(context.Background(), lead, 1, domain.AgreementAnswer{IsAccepted: true})
+	if err != nil || first.State != domain.CrewAgreementAccepted || len(maker.made) != 0 || len(store.agreements) != 2 || store.agreements[1].Follows != 1 {
+		t.Fatalf("after the first yes: %+v, %v, %d made, %d agreements", first, err, len(maker.made), len(store.agreements))
+	}
+	if !strings.Contains(store.told[40], "agreed by one crew. Odea now asks the other crew") {
+		t.Errorf("the one who asked reads %q", store.told[40])
+	}
+	return desk, store, maker
+}
+
+func TestAGestureOfTwoCrewsIsMadeOnceBothAgree(t *testing.T) {
+	desk, store, maker := askTwoCrews(t)
+	var refusal *domain.Refusal
+	if err := desk.AskAgreement(context.Background(), bySeat(), closer); !errors.As(err, &refusal) || !strings.Contains(refusal.Why, "given by one crew") || len(store.agreements) != 2 {
+		t.Errorf("asking again gives %v and %d agreements", err, len(store.agreements))
+	}
+	if _, err := desk.AnswerAgreement(context.Background(), alice, 2, domain.AgreementAnswer{IsAccepted: true}); err != nil {
+		t.Fatalf("the second yes: %v", err)
+	}
+	given := []domain.GivenAgreement{
+		{CrewID: 1, By: domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"}}, {CrewID: 2, By: domain.CrewMember{Party: domain.PlanPartyOwner}},
+	}
+	if len(maker.made) != 1 || !slices.Equal(maker.made[0].Given, given) {
+		t.Errorf("made = %+v", maker.made)
+	}
+	for _, agreement := range store.agreements {
+		if agreement.State != domain.CrewAgreementMade {
+			t.Errorf("agreement %d is %s", agreement.ID, agreement.State)
+		}
+	}
+}
+
+func TestANoOfTheSecondCrewStopsTheGesture(t *testing.T) {
+	desk, store, maker := askTwoCrews(t)
+	if _, err := desk.AnswerAgreement(context.Background(), lead, 2, domain.AgreementAnswer{Reason: "Not this week."}); err != nil {
+		t.Fatalf("the no: %v", err)
+	}
+	if len(maker.made) != 0 || store.agreements[0].State != domain.CrewAgreementNotMade || store.agreements[1].State != domain.CrewAgreementRefused {
+		t.Errorf("made = %d, agreements = %s then %s", len(maker.made), store.agreements[0].State, store.agreements[1].State)
+	}
+	if !strings.Contains(store.told[40], "refused. Not this week.") || !strings.Contains(store.told[50], "Another crew refused: Not this week.") {
+		t.Errorf("the one who asked reads %q, the first crew reads %q", store.told[40], store.told[50])
 	}
 }

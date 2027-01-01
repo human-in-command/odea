@@ -3,6 +3,7 @@ package shared
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"strings"
@@ -211,5 +212,75 @@ func TestAnUnreadableRuleStopsOnlyWhatACrewInBlockMayForbid(t *testing.T) {
 		if !strings.Contains(log, "connection lost") {
 			t.Errorf("%s: log %q misses the cause", tc.name, log)
 		}
+	}
+}
+
+type askedDesk struct{ needed []domain.NeededAgreement }
+
+func (desk *askedDesk) AskAgreement(_ context.Context, needed domain.NeededAgreement, _ domain.KeptGesture) error {
+	desk.needed = append(desk.needed, needed)
+	return domain.Conflict(apiv3.CodeStructureAgreement, needed.Why, "Wait.")
+}
+
+func twoCrews(other domain.CrewMode) *fakeObservations {
+	store := blockingCrew()
+	stranger := seatedActor()
+	stranger.Asked, stranger.Session, stranger.Lineage = domain.RecordedActor{Agent: 1, Session: 5}, 5, 6
+	stranger.Hold = domain.SeatHold{CrewID: 41, Seat: "desk"}
+	store.around.Asked = append(store.around.Asked, stranger)
+	work := store.works[40]
+	work.CrewID, work.Mode = 41, other
+	store.works[41] = work
+	return store
+}
+
+func TestAGestureOfTwoCrewsReadsBothBeforeItAsks(t *testing.T) {
+	waking := closing()
+	waking.Kind, waking.Targets = domain.StructureGestureWake, []domain.RecordedActor{{Agent: 1, Session: 5}}
+	byOwnerOf := func(crewIDs ...int64) []domain.GivenAgreement {
+		var given []domain.GivenAgreement
+		for _, crewID := range crewIDs {
+			given = append(given, domain.GivenAgreement{CrewID: crewID, By: domain.CrewMember{Party: domain.PlanPartyOwner}})
+		}
+		return given
+	}
+	paused := twoCrews(domain.CrewBlocks)
+	work := paused.works[41]
+	work.Situation.Absences = []domain.CrewAbsence{{Seat: "desk"}}
+	paused.works[41] = work
+	for _, tc := range []struct {
+		name  string
+		store *fakeObservations
+		given []domain.GivenAgreement
+		asks  int64
+		stops bool
+	}{
+		{name: "neither foresees it", store: twoCrews(domain.CrewBlocks), asks: 40, stops: true},
+		{name: "the first agreed", store: twoCrews(domain.CrewBlocks), given: byOwnerOf(40), asks: 41, stops: true},
+		{name: "the second agreed", store: twoCrews(domain.CrewBlocks), given: byOwnerOf(41), asks: 40, stops: true},
+		{name: "both agreed", store: twoCrews(domain.CrewBlocks), given: byOwnerOf(40, 41)},
+		{name: "the other one only observes", store: twoCrews(domain.CrewObserves), given: byOwnerOf(40)},
+		{name: "the other one says no", store: paused, stops: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			desk := &askedDesk{}
+			service := NewGestureObserver(directTx{}, tc.store, fixedClock{}, slog.New(slog.DiscardHandler))
+			service.SetAgreementDesk(desk)
+			input, err := json.Marshal(waking)
+			if err != nil {
+				t.Fatal(err)
+			}
+			kept := domain.KeptGesture{Asker: domain.Actor{SessionID: 2}, Call: domain.KeptCallSendSignal, Input: input, Given: tc.given}
+			_, err = RepeatGesture(context.Background(), service, kept, func(ctx context.Context, _ domain.Actor, asked domain.AskedGesture) (bool, error) {
+				return true, service.ObserveGesture(ctx, asked)
+			})
+			var asked int64
+			if len(desk.needed) > 0 {
+				asked = desk.needed[0].CrewID
+			}
+			if (err != nil) != tc.stops || asked != tc.asks || len(desk.needed) > 1 {
+				t.Errorf("err = %v, asked %+v, want crew %d asked and stopped %v", err, desk.needed, tc.asks, tc.stops)
+			}
+		})
 	}
 }

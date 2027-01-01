@@ -10,21 +10,27 @@ type GivenAgreement struct {
 	By     CrewMember
 }
 
-func (work CrewWork) isAgreed(asked AskedGesture, around GestureSurroundings) bool {
-	given := asked.Given
-	switch {
-	case asked.IsAgreed:
-		return true
-	case given.CrewID != work.CrewID:
-		return false
-	case given.By.Party == PlanPartyOwner:
-		return true
-	case given.By.Seat == "":
-		return false
+func (agreement CrewAgreement) Given() GivenAgreement {
+	given := GivenAgreement{CrewID: agreement.CrewID, By: CrewMember{Party: PlanPartySeat, Seat: agreement.Approver.Seat}}
+	if agreement.AnsweredByUser != 0 {
+		given.By = CrewMember{Party: PlanPartyOwner}
 	}
-	work.Situation.Sessions = append(slices.Clone(work.Situation.Sessions), CrewSession{Lineage: math.MinInt64, Seat: given.By.Seat, CanAnswer: true})
-	answer := JudgeStructureGestures(work.Situation, work.gesturesOf(asked, around))
+	return given
+}
+
+func (work CrewWork) isAgreed(asked AskedGesture, around GestureSurroundings) bool {
+	return slices.ContainsFunc(asked.Given, func(given GivenAgreement) bool {
+		return given.CrewID == work.CrewID && work.isCoveredBy(given.By, asked, around)
+	})
+}
+
+func (work CrewWork) isCoveredBy(approver CrewMember, asked AskedGesture, around GestureSurroundings) bool {
+	if approver.Party == PlanPartyOwner {
+		return true
+	}
+	work.Situation.Sessions = append(slices.Clone(work.Situation.Sessions), CrewSession{Lineage: math.MinInt64, Seat: approver.Seat, CanAnswer: true})
+	answer := work.judgeBlocking(asked, around)
 	lowest := answer.Approver
-	return answer.Verdict == StructureVerdictAgreement && lowest.Party == PlanPartySeat &&
-		(lowest.Seat == given.By.Seat || work.Situation.Plan.isAbove(given.By.Seat, lowest.Seat))
+	return approver.Seat != "" && answer.Verdict == StructureVerdictAgreement && lowest.Party == PlanPartySeat &&
+		(lowest.Seat == approver.Seat || work.Situation.Plan.isAbove(approver.Seat, lowest.Seat))
 }

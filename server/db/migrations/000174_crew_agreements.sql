@@ -1,5 +1,6 @@
 -- What a crew asked an agreement for: who asked, which seat or owner answers, what was
 -- answered and what came of it. The gesture waits here, encrypted, until the answer (#3515).
+-- A gesture that touches several crews asks them one after the other: each row follows the one before.
 -- An invitation keeps the agreement it was made on, and when a first session was kept out.
 -- Additive, idempotent, single transaction. No existing row is read or changed.
 
@@ -25,6 +26,7 @@ CREATE TABLE IF NOT EXISTS crew_agreements (
     answered_by_user    BIGINT REFERENCES users(id),
     made_thread_id      BIGINT REFERENCES threads(id) ON DELETE SET NULL,
     made_wakeup_id      BIGINT REFERENCES wakeups(id) ON DELETE SET NULL,
+    follows_id          BIGINT REFERENCES crew_agreements(id) ON DELETE SET NULL,
     created_at          TIMESTAMPTZ NOT NULL,
     answered_at         TIMESTAMPTZ,
     CHECK (num_nonnulls(seat_constraint, thread_constraint) <= 1),
@@ -65,6 +67,10 @@ CREATE INDEX IF NOT EXISTS ix_crew_agreements_made_thread
 CREATE INDEX IF NOT EXISTS ix_crew_agreements_made_wakeup
     ON crew_agreements (made_wakeup_id)
     WHERE made_wakeup_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS ix_crew_agreements_follows
+    ON crew_agreements (follows_id)
+    WHERE follows_id IS NOT NULL;
 
 ALTER TABLE pending_invitations
     ADD COLUMN IF NOT EXISTS agreement_id BIGINT REFERENCES crew_agreements(id) ON DELETE SET NULL,

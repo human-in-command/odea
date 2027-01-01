@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (desk *AgreementDesk) AnswerAgreement(ctx context.Context, actor domain.Actor, agreementID int64, answer domain.AgreementAnswer) (domain.CrewAgreement, error) {
@@ -72,38 +73,85 @@ func (desk *AgreementDesk) decide(ctx context.Context, actor domain.Actor, found
 	default:
 		agreement.State = domain.CrewAgreementAccepted
 	}
-	if err := desk.agreements.SettleAgreement(ctx, agreement); err != nil || agreement.State != domain.CrewAgreementRefused {
+	if agreement.State == domain.CrewAgreementAccepted {
+		return agreement, asker, desk.agreements.SettleAgreement(ctx, agreement)
+	}
+	before, err := desk.agreementsBefore(ctx, agreement)
+	if err != nil {
 		return agreement, asker, err
 	}
-	return agreement, asker, desk.seats.TellSession(ctx, agreement.AskerSession, agreement.AnswerLine(), agreement.AnsweredAt)
+	return agreement, asker, desk.settle(ctx, agreement, before)
 }
 
 func (desk *AgreementDesk) makeAgreed(ctx context.Context, agreement domain.CrewAgreement, asker domain.Actor) (domain.CrewAgreement, error) {
-	made, err := desk.repeat(ctx, agreement, asker)
+	before, err := desk.agreementsBefore(ctx, agreement)
+	if err != nil {
+		return agreement, err
+	}
+	made, err := desk.repeat(ctx, agreement, before, asker)
+	var refusal *domain.Refusal
+	isRefused := errors.As(err, &refusal)
+	if isRefused && refusal.Code == apiv3.CodeStructureAgreement {
+		return agreement, desk.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
+			return desk.seats.TellSession(txCtx, agreement.AskerSession, agreement.AnswerLine(), desk.clock.Now().UTC())
+		})
+	}
 	agreement.State, agreement.Made = domain.CrewAgreementMade, made
 	if err != nil {
 		agreement.State = domain.CrewAgreementNotMade
 		agreement.AnswerReason = "Odea could not do it: try it again later."
-		var refusal *domain.Refusal
-		if errors.As(err, &refusal) {
+		if isRefused {
 			agreement.AnswerReason = strings.TrimSpace(refusal.Why + " " + refusal.WhatToDo)
 		}
 		desk.logger.WarnContext(ctx, "an agreed gesture was not made", slog.Int64("agreement_id", agreement.ID), slog.Any("error", err))
 	}
-	return agreement, desk.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := desk.agreements.SettleAgreement(txCtx, agreement); err != nil {
-			return err
-		}
-		return desk.seats.TellSession(txCtx, agreement.AskerSession, agreement.AnswerLine(), desk.clock.Now().UTC())
-	})
+	return agreement, desk.txMgr.WithinTx(ctx, func(txCtx context.Context) error { return desk.settle(txCtx, agreement, before) })
 }
 
-func (desk *AgreementDesk) repeat(ctx context.Context, agreement domain.CrewAgreement, asker domain.Actor) (domain.MadeGesture, error) {
+func (desk *AgreementDesk) agreementsBefore(ctx context.Context, agreement domain.CrewAgreement) ([]domain.CrewAgreement, error) {
+	var before []domain.CrewAgreement
+	for follows := agreement.Follows; follows != 0; {
+		earlier, err := desk.agreements.FindAgreement(ctx, follows)
+		if err != nil {
+			return nil, err
+		}
+		before, follows = append(before, earlier), earlier.Follows
+	}
+	return before, nil
+}
+
+func (desk *AgreementDesk) settle(ctx context.Context, agreement domain.CrewAgreement, before []domain.CrewAgreement) error {
+	now := desk.clock.Now().UTC()
+	if err := desk.agreements.SettleAgreement(ctx, agreement); err != nil {
+		return err
+	}
+	for _, earlier := range before {
+		earlier.State, earlier.Made = domain.CrewAgreementMade, agreement.Made
+		if agreement.State != domain.CrewAgreementMade {
+			earlier.State, earlier.AnswerReason = domain.CrewAgreementNotMade, agreement.ReasonForOthers()
+		}
+		if err := desk.agreements.SettleAgreement(ctx, earlier); err != nil {
+			return err
+		}
+		if earlier.State == domain.CrewAgreementMade || earlier.AnsweredBySession == 0 {
+			continue
+		}
+		if err := desk.seats.TellSession(ctx, earlier.AnsweredBySession, earlier.AnswerLine(), now); err != nil {
+			return err
+		}
+	}
+	return desk.seats.TellSession(ctx, agreement.AskerSession, agreement.AnswerLine(), now)
+}
+
+func (desk *AgreementDesk) repeat(ctx context.Context, agreement domain.CrewAgreement, before []domain.CrewAgreement, asker domain.Actor) (domain.MadeGesture, error) {
 	kept, err := domain.ReadKeptGesture(agreement.Request)
 	if err != nil {
 		return domain.MadeGesture{}, err
 	}
-	kept.Asker, kept.AgreementID = asker, agreement.ID
+	kept.Asker, kept.Follows = asker, agreement.ID
+	for _, given := range append(before, agreement) {
+		kept.Given = append(kept.Given, given.Given())
+	}
 	if kept.Call == domain.KeptCallLaunchSession {
 		return desk.launches.RepeatKeptGesture(ctx, kept)
 	}

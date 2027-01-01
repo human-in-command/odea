@@ -11,8 +11,7 @@ type AskedGesture struct {
 	Run         AskedRun
 	Repeats     int64
 	OpensThread bool
-	IsAgreed    bool
-	Given       GivenAgreement
+	Given       []GivenAgreement
 }
 
 func AskGesture(kind StructureGestureKind, threadID int64, actor Actor) AskedGesture {

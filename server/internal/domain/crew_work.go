@@ -60,6 +60,10 @@ func (work CrewWork) Judge(asked AskedGesture, around GestureSurroundings) Struc
 	if work.Mode != CrewBlocks || asked.Repeats != 0 {
 		return allowGesture(StructureReasonNotConcerned)
 	}
+	return work.judgeBlocking(asked, around)
+}
+
+func (work CrewWork) judgeBlocking(asked AskedGesture, around GestureSurroundings) StructureAnswer {
 	blocking := slices.DeleteFunc(work.gesturesOf(asked, around), func(gesture StructureGesture) bool { return gesture.Kind.isOnlyObserved() })
 	return JudgeStructureGestures(work.Situation, blocking)
 }

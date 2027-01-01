@@ -45,7 +45,12 @@ func (value StructureGestureKind) asAct(threadID int64) string {
 
 func (agreement CrewAgreement) Act() string { return agreement.Gesture.asAct(agreement.Thread) }
 
+const otherCrewAsked = "Odea now asks the other crew that this gesture touches. Do not do it again: Odea does it once it is agreed, and tells you the answer."
+
 func (agreement CrewAgreement) Waits() *Refusal {
+	if agreement.State == CrewAgreementAccepted {
+		return Conflict(apiv3.CodeStructureAgreement, fmt.Sprintf("Agreement %d is given by one crew.", agreement.ID), otherCrewAsked)
+	}
 	return Conflict(apiv3.CodeStructureAgreement, agreement.Why, fmt.Sprintf(
 		"Agreement %d waits for the answer of %s. Do not do it again: Odea does it once it is agreed, and tells you the answer.",
 		agreement.ID, agreement.Approver.describe()))
@@ -60,6 +65,13 @@ func (agreement CrewAgreement) AskLine(asker, reason string) string {
 	return TruncateRunes(line, agreementLineMax) + fmt.Sprintf("\nAnswer with `odea agreement %d yes` or `odea agreement %d no --reason \"...\"`.", agreement.ID, agreement.ID)
 }
 
+func (agreement CrewAgreement) ReasonForOthers() string {
+	if agreement.State == CrewAgreementRefused {
+		return "Another crew refused: " + agreement.AnswerReason
+	}
+	return agreement.AnswerReason
+}
+
 func (agreement CrewAgreement) AnswerLine() string {
 	line := fmt.Sprintf("Agreement %d, to %s: ", agreement.ID, agreement.Act())
 	switch agreement.State {
@@ -72,8 +84,10 @@ func (agreement CrewAgreement) AnswerLine() string {
 		line += "refused."
 	case CrewAgreementNotMade:
 		line += "accepted, but not done."
-	case CrewAgreementPending, CrewAgreementAccepted:
-		line += "accepted."
+	case CrewAgreementAccepted:
+		line += "agreed by one crew. " + otherCrewAsked
+	case CrewAgreementPending:
+		line += "waiting."
 	}
 	if agreement.AnswerReason != "" {
 		line += " " + agreement.AnswerReason

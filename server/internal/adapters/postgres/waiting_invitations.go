@@ -12,35 +12,60 @@ import (
 
 func (r *SessionRepo) ListWaitingInvitations(ctx context.Context, agentID int64, now time.Time) ([]domain.WaitingInvitation, error) {
 	var waiting []domain.WaitingInvitation
+	var agreements []int64
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var invitation domain.WaitingInvitation
-		var isByOwner bool
-		var seat string
-		if err := rows.Scan(&invitation.ID, &invitation.ThreadID, &invitation.InvitedBy, &invitation.InviterSession,
-			&invitation.Given.CrewID, &isByOwner, &seat); err != nil {
+		var agreementID int64
+		if err := rows.Scan(&invitation.ID, &invitation.ThreadID, &invitation.InvitedBy, &invitation.InviterSession, &agreementID); err != nil {
 			return err
 		}
-		switch {
-		case isByOwner:
-			invitation.Given.By = domain.CrewMember{Party: domain.PlanPartyOwner}
-		case seat != "":
-			invitation.Given.By = domain.CrewMember{Party: domain.PlanPartySeat, Seat: domain.SeatKey(seat)}
-		}
-		waiting = append(waiting, invitation)
+		waiting, agreements = append(waiting, invitation), append(agreements, agreementID)
 		return nil
 	}, `
-		SELECT pi.id, pi.thread_id, COALESCE(pi.invited_by, 0), COALESCE(invited.caused_by_session, 0),
-		       COALESCE(ag.crew_id, 0), ag.answered_by_user IS NOT NULL, COALESCE(ag.approver_seat_key, '')
+		SELECT pi.id, pi.thread_id, COALESCE(pi.invited_by, 0), COALESCE(invited.caused_by_session, 0), COALESCE(pi.agreement_id, 0)
 		FROM pending_invitations pi
 		JOIN threads t ON t.id = pi.thread_id
 		LEFT JOIN messages invited ON invited.id = pi.message_id
-		LEFT JOIN crew_agreements ag ON ag.id = pi.agreement_id
 		WHERE pi.agent_id = $1 AND pi.state = 'pending' AND pi.expires_at > $2 AND t.state = 'open'
 		ORDER BY pi.id
 	`, agentID, now); err != nil {
 		return nil, fmt.Errorf("list the invitations that wait for agent %d: %w", agentID, err)
 	}
+	for index, agreementID := range agreements {
+		if agreementID == 0 {
+			continue
+		}
+		var err error
+		if waiting[index].Given, err = readGivenAgreements(ctx, QuerierFromContext(ctx, r.pool), agreementID); err != nil {
+			return nil, err
+		}
+	}
 	return waiting, nil
+}
+
+func readGivenAgreements(ctx context.Context, querier Querier, agreementID int64) ([]domain.GivenAgreement, error) {
+	var given []domain.GivenAgreement
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var agreement domain.CrewAgreement
+		var seat string
+		if err := rows.Scan(&agreement.CrewID, &agreement.AnsweredByUser, &seat); err != nil {
+			return err
+		}
+		agreement.Approver.Seat = domain.SeatKey(seat)
+		given = append(given, agreement.Given())
+		return nil
+	}, `
+		WITH RECURSIVE chain AS (
+			SELECT id, follows_id, crew_id, answered_by_user, approver_seat_key FROM crew_agreements WHERE id = $1
+			UNION
+			SELECT ag.id, ag.follows_id, ag.crew_id, ag.answered_by_user, ag.approver_seat_key
+			FROM crew_agreements ag JOIN chain ON ag.id = chain.follows_id
+		)
+		SELECT crew_id, COALESCE(answered_by_user, 0), COALESCE(approver_seat_key, '') FROM chain ORDER BY id
+	`, agreementID); err != nil {
+		return nil, fmt.Errorf("read who agreed in agreement %d: %w", agreementID, err)
+	}
+	return given, nil
 }
 
 func (r *SessionRepo) HoldInvitation(ctx context.Context, invitationID int64, now time.Time) (bool, error) {

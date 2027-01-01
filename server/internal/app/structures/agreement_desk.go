@@ -54,7 +54,7 @@ func (desk *AgreementDesk) AskAgreement(ctx context.Context, needed domain.Neede
 		return err
 	}
 	agreement := domain.CrewAgreement{
-		NeededAgreement: needed, AskerSession: kept.Asker.SessionID, Request: request, State: domain.CrewAgreementPending, CreatedAt: desk.clock.Now().UTC(),
+		NeededAgreement: needed, Follows: kept.Follows, AskerSession: kept.Asker.SessionID, Request: request, State: domain.CrewAgreementPending, CreatedAt: desk.clock.Now().UTC(),
 	}
 	if err := desk.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		if _, err := desk.locks.LockCrew(txCtx, needed.OwnerUserID, needed.CrewID); err != nil {

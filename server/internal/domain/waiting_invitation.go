@@ -7,7 +7,7 @@ type WaitingInvitation struct {
 	ThreadID       int64
 	InvitedBy      int64
 	InviterSession int64
-	Given          GivenAgreement
+	Given          []GivenAgreement
 }
 
 func (invitation WaitingInvitation) AskEntry(agentID, sessionID int64) AskedGesture {

@@ -20,20 +20,21 @@ func (r *CrewRepo) KeepAgreement(ctx context.Context, agreement domain.CrewAgree
 	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		INSERT INTO crew_agreements
 			(crew_id, structure_id, version_number, gesture, seat_constraint, thread_constraint, thread_id,
-			 asker_session_id, asker_seat_key, approver_seat_key, request, why, content_key_id, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, (SELECT id FROM threads WHERE id = $7), $8, $9, $10, $11, $12, $13, $14)
+			 asker_session_id, asker_seat_key, approver_seat_key, request, why, content_key_id, created_at, follows_id)
+		VALUES ($1, $2, $3, $4, $5, $6, (SELECT id FROM threads WHERE id = $7), $8, $9, $10, $11, $12, $13, $14, $15)
 		RETURNING id
 	`, agreement.CrewID, agreement.StructureID, agreement.Version, string(agreement.Gesture),
 		nonEmptyStringPtr(string(agreement.Ground.Seat)), nonEmptyStringPtr(string(agreement.Ground.Thread)), positiveInt64Ptr(&agreement.Thread),
 		agreement.AskerSession, nonEmptyStringPtr(string(agreement.Asker.Seat)), nonEmptyStringPtr(string(agreement.Approver.Seat)),
-		texts.values[0], texts.values[1], texts.keyID, agreement.CreatedAt).Scan(&agreementID); err != nil {
+		texts.values[0], texts.values[1], texts.keyID, agreement.CreatedAt, positiveInt64Ptr(&agreement.Follows)).Scan(&agreementID); err != nil {
 		return 0, fmt.Errorf("keep an agreement of crew %d: %w", agreement.CrewID, err)
 	}
 	return agreementID, nil
 }
 
 func (r *CrewRepo) ListPendingAgreements(ctx context.Context, crewID int64) ([]domain.CrewAgreement, error) {
-	agreements, err := r.readAgreements(ctx, `ag.crew_id = $1 AND ag.state = 'pending' ORDER BY ag.id`, crewID)
+	agreements, err := r.readAgreements(ctx, `ag.crew_id = $1 AND (ag.state = 'pending' OR (ag.state = 'accepted' AND EXISTS (
+		SELECT 1 FROM crew_agreements next WHERE next.follows_id = ag.id AND next.state IN ('pending', 'accepted')))) ORDER BY ag.id`, crewID)
 	if err != nil {
 		return nil, fmt.Errorf("list the agreements that wait in crew %d: %w", crewID, err)
 	}
@@ -140,7 +141,7 @@ func (r *CrewRepo) readAgreements(ctx context.Context, whereSQL string, scopeID 
 		agreements = append(agreements, agreement)
 		return nil
 	}, `
-		SELECT ag.id, ag.crew_id, ag.structure_id, ag.version_number, st.owner_user_id, ag.gesture,
+		SELECT ag.id, COALESCE(ag.follows_id, 0), ag.crew_id, ag.structure_id, ag.version_number, st.owner_user_id, ag.gesture,
 		       COALESCE(ag.seat_constraint, ''), COALESCE(ag.thread_constraint, ''), COALESCE(ag.thread_id, 0),
 		       ag.asker_session_id, COALESCE(asker.lineage_id, -asker.id), COALESCE(ag.asker_seat_key, ''), COALESCE(ag.approver_seat_key, ''),
 		       ag.state, COALESCE(ag.answered_by_session, 0), COALESCE(ag.answered_by_user, 0),
@@ -158,7 +159,7 @@ func (r *CrewRepo) scanAgreement(rows pgx.Rows) (domain.CrewAgreement, error) {
 	var gesture, seatGround, threadGround, askerSeat, approverSeat, state string
 	var answeredAt *time.Time
 	var texts ownerTextRow
-	if err := rows.Scan(&agreement.ID, &agreement.CrewID, &agreement.StructureID, &agreement.Version, &agreement.OwnerUserID, &gesture,
+	if err := rows.Scan(&agreement.ID, &agreement.Follows, &agreement.CrewID, &agreement.StructureID, &agreement.Version, &agreement.OwnerUserID, &gesture,
 		&seatGround, &threadGround, &agreement.Thread, &agreement.AskerSession, &agreement.Asker.Lineage, &askerSeat, &approverSeat,
 		&state, &agreement.AnsweredBySession, &agreement.AnsweredByUser, &agreement.Made.ThreadID, &agreement.Made.WakeupID,
 		&agreement.CreatedAt, &answeredAt, &texts.keyID, &texts.values); err != nil {

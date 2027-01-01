@@ -1,14 +1,23 @@
 package shared
 
-import "context"
+import (
+	"context"
+
+	"odea/server/internal/domain"
+)
 
 type agreedGesture struct{}
 
-func WithAgreedGesture(ctx context.Context, agreementID int64) context.Context {
-	return context.WithValue(ctx, agreedGesture{}, agreementID)
+func withAgreedGesture(ctx context.Context, kept domain.KeptGesture) context.Context {
+	return context.WithValue(ctx, agreedGesture{}, kept)
 }
 
 func AgreementOf(ctx context.Context) int64 {
-	agreementID, _ := ctx.Value(agreedGesture{}).(int64)
-	return agreementID
+	kept, _ := ctx.Value(agreedGesture{}).(domain.KeptGesture)
+	return kept.Follows
+}
+
+func agreementsGivenTo(ctx context.Context) []domain.GivenAgreement {
+	kept, _ := ctx.Value(agreedGesture{}).(domain.KeptGesture)
+	return kept.Given
 }

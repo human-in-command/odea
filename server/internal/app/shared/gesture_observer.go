@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -42,7 +43,7 @@ func (observer *GestureObserver) SetAgreementDesk(desk AgreementDesk) {
 }
 
 func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domain.AskedGesture) error {
-	asked.IsAgreed = AgreementOf(ctx) != 0
+	asked.Given = append(asked.Given, agreementsGivenTo(ctx)...)
 	var around domain.GestureSurroundings
 	if err := observer.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
@@ -53,6 +54,7 @@ func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domai
 		return nil
 	}
 	var observed []domain.StructureObservation
+	var refused, unforeseen *domain.StoppedGesture
 	for _, crewID := range around.CrewsTouchedBy(asked) {
 		work, err := observer.work(ctx, crewID, asked)
 		if err != nil {
@@ -65,11 +67,24 @@ func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domai
 		if work.CrewID == 0 {
 			continue
 		}
-		if stopped := work.Settle(asked, around); stopped != nil {
-			stopped.Observed = append(observed, observer.dated(stopped.Observed)...)
-			return stopped
+		stopped := work.Settle(asked, around)
+		switch {
+		case stopped == nil:
+			observed = append(observed, observer.dated(work.Observe(asked, around))...)
+		case stopped.Needed == nil:
+			refused = cmp.Or(refused, stopped)
+			observed = append(observed, observer.dated(stopped.Observed)...)
+		default:
+			unforeseen = cmp.Or(unforeseen, stopped)
 		}
-		observed = append(observed, observer.dated(work.Observe(asked, around))...)
+	}
+	switch {
+	case refused != nil:
+		refused.Observed = observed
+		return refused
+	case unforeseen != nil:
+		unforeseen.Observed = observer.dated(unforeseen.Observed)
+		return unforeseen
 	}
 	observer.record(ctx, asked, observed)
 	return nil

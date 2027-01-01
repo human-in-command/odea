@@ -184,7 +184,7 @@ func TestAnAgreementAlreadyGivenCoversWhoArrives(t *testing.T) {
 			work := observedCrewWork()
 			work.Mode = CrewBlocks
 			around := GestureSurroundings{Asked: []GestureActor{lowActor, tc.arrives}, Present: []GestureActor{leftActor, lowActor}, Opener: leftActor}
-			asked := AskedGesture{Kind: StructureGestureEnterThread, Thread: 9, By: lowActor.Asked, Targets: []RecordedActor{tc.arrives.Asked}, Given: tc.given}
+			asked := AskedGesture{Kind: StructureGestureEnterThread, Thread: 9, By: lowActor.Asked, Targets: []RecordedActor{tc.arrives.Asked}, Given: []GivenAgreement{tc.given}}
 			if stopped := work.Settle(asked, around); (stopped == nil) != tc.enters {
 				t.Errorf("stopped = %+v, want it to enter: %v", stopped, tc.enters)
 			}

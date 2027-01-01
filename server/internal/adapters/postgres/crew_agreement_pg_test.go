@@ -137,27 +137,35 @@ func TestAnInvitationKeepsTheAgreementItWasMadeOnPG(t *testing.T) {
 	if err := bench.messages().SetOfflineInvitationMessage(ctx, invitation, line); err != nil {
 		t.Fatalf("link the invitation: %v", err)
 	}
-	if got := waiting(); got != (domain.WaitingInvitation{ID: invitation, ThreadID: thread, InvitedBy: bench.claude, InviterSession: desk}) {
+	if got := waiting(); got.ID != invitation || got.ThreadID != thread || got.InvitedBy != bench.claude || got.InviterSession != desk || len(got.Given) != 0 {
 		t.Errorf("without an agreement, waiting = %+v", got)
 	}
 	hold(true)
 	hold(false)
 
-	bySeat := bench.keep(crew, thread, desk, domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"})
+	bySeatAbove := domain.GivenAgreement{CrewID: crew, By: domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"}}
+	bySeat := bench.keep(crew, thread, desk, bySeatAbove.By)
 	bench.agree(bySeat, lead, 0)
 	if again, created := invite(bySeat.ID); again != invitation || created {
 		t.Errorf("inviting again gives invitation %d, created %v", again, created)
 	}
-	if got := waiting().Given; got != (domain.GivenAgreement{CrewID: crew, By: domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"}}) {
+	if got := waiting().Given; !slices.Equal(got, []domain.GivenAgreement{bySeatAbove}) {
 		t.Errorf("agreed by the seat above, given = %+v", got)
 	}
 	hold(true)
 
-	answeredByOwner := bench.keep(crew, thread, desk, domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"})
+	if got, err := bench.crews.ListPendingAgreements(ctx, crew); err != nil || len(got) != 0 {
+		t.Errorf("once given, %d agreements wait, %v", len(got), err)
+	}
+	answeredByOwner := bench.keep(crew, thread, desk, bySeatAbove.By)
+	pgExec(t, ctx, bench.pool, `UPDATE crew_agreements SET follows_id = $2 WHERE id = $1`, answeredByOwner.ID, bySeat.ID)
+	if got, err := bench.crews.ListPendingAgreements(ctx, crew); err != nil || len(got) != 2 || got[1].Follows != bySeat.ID {
+		t.Errorf("an agreement that waits for another crew gives %+v, %v", got, err)
+	}
 	bench.agree(answeredByOwner, 0, bench.user)
 	invite(answeredByOwner.ID)
 	invite(0)
-	if got := waiting().Given; got != (domain.GivenAgreement{CrewID: crew, By: domain.CrewMember{Party: domain.PlanPartyOwner}}) {
+	if got := waiting().Given; !slices.Equal(got, []domain.GivenAgreement{bySeatAbove, {CrewID: crew, By: domain.CrewMember{Party: domain.PlanPartyOwner}}}) {
 		t.Errorf("agreed by the owner, given = %+v", got)
 	}
 
