@@ -128,8 +128,9 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	for _, e := range batch {
 		parts = append(parts, e.Text)
 	}
+	invite := strings.Join(parts, "\n\n")
 	argv, err := DshCommand(a.Goos, bin, Turn{
-		Invite:    strings.Join(parts, "\n\n"),
+		Invite:    invite,
 		Folder:    folder,
 		SessionID: id.SessionID, // always set here: a delivered turn resumes the session
 		Patch:     patch,
@@ -138,7 +139,11 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: guardEnv}, 0, true
+	prompt, err := turnspine.PipePrompt(a.SpineTurnsRoot(), turnspine.TurnUnitName(Tool, name), turnspine.CleanPrompt(invite))
+	if err != nil {
+		return empty, turnspine.TurnRefused(&a.Core, key, err), false
+	}
+	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: guardEnv, PromptFile: prompt}, 0, true
 }
 
 func (a *Agent) renderFirstTurn(c *conversation, output string, errTurn error, errs string, startedAt time.Time) {

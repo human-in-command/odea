@@ -55,5 +55,5 @@ func (handler *Handler) handleCompare(resp http.ResponseWriter, req *http.Reques
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	httpx.WriteJSON(resp, http.StatusOK, comparisonToJSON(comparison))
+	httpx.WriteJSON(resp, http.StatusOK, httpx.StructureComparisonOf(comparison))
 }

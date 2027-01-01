@@ -125,10 +125,10 @@ func (h *fakeHooks) SpineOffService() func([]string, string) []string {
 func (h *fakeHooks) SpineWrap() func([]string, *[]string) []string {
 	return func(argv []string, _ *[]string) []string { return argv }
 }
-func (h *fakeHooks) SpineStart() func([]string, string, []string) (Turn, error) {
+func (h *fakeHooks) SpineStart() func([]string, string, []string, string) (Turn, error) {
 	return nil
 }
-func (h *fakeHooks) SpineLaunchFile() func([]string, string, []string, string, string) (Turn, error) {
+func (h *fakeHooks) SpineLaunchFile() func([]string, string, []string, string, string, string) (Turn, error) {
 	return nil
 }
 func (h *fakeHooks) SpineConvs() []*fakeConv {

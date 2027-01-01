@@ -1,7 +1,6 @@
 package pi
 
 import (
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -106,15 +105,11 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		env, err = a.accessEnv(turnspine.ConfEnv(&a.Core), id.Role, id.SpineAccess(), lease, turnspine.Identity(&a.Core, &id)...)
 	}
 	if err != nil {
-		if promptFile != "" {
-			_ = os.Remove(promptFile)
-		}
+		promptFile.Remove()
 		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
 	}
 	if err := a.checkGlobalMCP(env); err != nil {
-		if promptFile != "" {
-			_ = os.Remove(promptFile)
-		}
+		promptFile.Remove()
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
 	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env, PromptFile: promptFile}, 0, true
