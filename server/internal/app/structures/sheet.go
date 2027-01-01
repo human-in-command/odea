@@ -74,24 +74,6 @@ func (s *Service) SaveText(ctx context.Context, actor domain.Actor, structureID 
 	return s.sheetOf(ctx, actor, editor, caller, view, compared)
 }
 
-func (s *Service) InstallForAgent(ctx context.Context, actor domain.Actor, setup CrewSetup) (domain.StructureSheet, error) {
-	editor, caller, err := s.agentCaller(ctx, actor)
-	if err != nil {
-		return domain.StructureSheet{}, err
-	}
-	setup.Mode = domain.CrewObserves
-	installed, err := s.Install(ctx, actor, setup)
-	if err != nil {
-		return domain.StructureSheet{}, err
-	}
-	view, err := s.view(ctx, editor, setup.StructureID, setup.Version)
-	if err != nil {
-		return domain.StructureSheet{}, err
-	}
-	view.Request = installed.Request
-	return s.sheetOf(ctx, actor, editor, caller, view, setup.Version)
-}
-
 func (s *Service) ValidateForAgent(ctx context.Context, actor domain.Actor, structureID int64, number int, reason string) (domain.StructureSheet, error) {
 	editor, caller, err := s.agentCaller(ctx, actor)
 	if err != nil {

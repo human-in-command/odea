@@ -2,6 +2,7 @@ package structures
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -142,6 +143,47 @@ func TestAnAgentAsksTheOwnerToValidate(t *testing.T) {
 	}
 }
 
+func TestAnAgentAsksAboutItsCrew(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	first, second := created(t, service, alice, twoSeatDraft("")), created(t, service, alice, supportDraft())
+	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: first, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	_, err := service.RemoveForAgent(ctx, helper, 1, "The shop closed")
+	if !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("a crew it may not see: %v", err)
+	}
+	store.caller.CrewID = 1
+	var last int64
+	for name, ask := range map[string]func() (domain.StructureSheet, error){
+		"remove": func() (domain.StructureSheet, error) {
+			return service.RemoveForAgent(ctx, helper, 1, "The shop closed")
+		},
+		"replace": func() (domain.StructureSheet, error) {
+			return service.ReplaceForAgent(ctx, helper, 1, second, "Simpler")
+		},
+		"mode": func() (domain.StructureSheet, error) {
+			return service.SwitchModeForAgent(ctx, helper, 1, domain.CrewBlocks, "Two weeks without a wrong refusal")
+		},
+	} {
+		asked, err := ask()
+		if err != nil || asked.Request == nil || asked.Request.State != domain.StructureChangePending {
+			t.Fatalf("%s = %+v, %v", name, asked.Request, err)
+		}
+		waiting, err := service.PendingRequests(ctx, alice.UserID)
+		if err != nil || len(waiting) != 1 || waiting[0].Request.ID != asked.Request.ID || asked.Request.ID == last {
+			t.Errorf("%s: one request waits for a crew, got %+v, %v", name, waiting, err)
+		}
+		last = asked.Request.ID
+	}
+	if crew := store.crews[0]; crew.Mode != domain.CrewObserves || crew.StructureID != first || crew.RemovedAt != nil {
+		t.Errorf("a request changed the crew: %+v", crew)
+	}
+	_, err = service.SwitchModeForAgent(ctx, helper, 1, domain.CrewBlocks, "")
+	wantRefusal(t, "ask without a reason", err, apiv3.CodeInvalidField)
+}
+
 func TestALiaisonSessionReadsNoStructure(t *testing.T) {
 	service, store := newBench()
 	ctx := context.Background()
@@ -149,10 +191,16 @@ func TestALiaisonSessionReadsNoStructure(t *testing.T) {
 	store.caller.IsLiaison = true
 	text := domain.Structure{Name: "Mine"}
 	for name, call := range map[string]func() error{
-		"list":     func() error { _, err := service.ListForAgent(ctx, helper); return err },
-		"read":     func() error { _, err := service.Sheet(ctx, helper, structure, 0); return err },
-		"create":   func() error { _, err := service.CreateFromText(ctx, helper, text, ""); return err },
-		"save":     func() error { _, err := service.SaveText(ctx, helper, structure, 1, text, ""); return err },
+		"list":   func() error { _, err := service.ListForAgent(ctx, helper); return err },
+		"read":   func() error { _, err := service.Sheet(ctx, helper, structure, 0); return err },
+		"create": func() error { _, err := service.CreateFromText(ctx, helper, text, ""); return err },
+		"save":   func() error { _, err := service.SaveText(ctx, helper, structure, 1, text, ""); return err },
+		"mode": func() error {
+			_, err := service.SwitchModeForAgent(ctx, helper, 1, domain.CrewBlocks, "Ready")
+			return err
+		},
+		"replace":  func() error { _, err := service.ReplaceForAgent(ctx, helper, 1, structure, "Ready"); return err },
+		"remove":   func() error { _, err := service.RemoveForAgent(ctx, helper, 1, "Ready"); return err },
 		"validate": func() error { _, err := service.ValidateForAgent(ctx, helper, structure, 1, "Ready"); return err },
 		"install": func() error {
 			_, err := service.InstallForAgent(ctx, helper, CrewSetup{StructureID: structure})

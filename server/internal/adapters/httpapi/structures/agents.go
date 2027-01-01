@@ -81,24 +81,6 @@ func (handler *Handler) handleAgentSave(resp http.ResponseWriter, req *http.Requ
 	handler.answerAgent(resp, req, http.StatusCreated, sheet, err, domain.RenderStructureSaved)
 }
 
-func (handler *Handler) handleAgentInstall(resp http.ResponseWriter, req *http.Request) {
-	actor, _ := httpx.ActorFromContext(req.Context())
-	structureID, err := httpx.ParsePositiveID(req.PathValue("structure_id"), "structure_id")
-	if err != nil {
-		httpx.WriteError(resp, req, handler.logger, err)
-		return
-	}
-	var body agentInstallCrewBody
-	if err := httpx.DecodeJSON(resp, req, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(resp, req, handler.logger, err)
-		return
-	}
-	sheet, err := handler.svc.InstallForAgent(req.Context(), actor, structuresapp.CrewSetup{
-		StructureID: structureID, Version: body.Version, RepositoryID: body.RepositoryID, Name: body.Name, Reason: body.Reason,
-	})
-	handler.answerAgent(resp, req, http.StatusCreated, sheet, err, domain.RenderStructureInstalled)
-}
-
 func (handler *Handler) handleAgentValidate(resp http.ResponseWriter, req *http.Request) {
 	actor, _ := httpx.ActorFromContext(req.Context())
 	structureID, number, err := versionPath(req)
@@ -106,7 +88,7 @@ func (handler *Handler) handleAgentValidate(resp http.ResponseWriter, req *http.
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	var body agentValidateStructureBody
+	var body agentReasonBody
 	if err := httpx.DecodeJSON(resp, req, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(resp, req, handler.logger, err)
 		return

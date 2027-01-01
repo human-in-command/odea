@@ -16,7 +16,6 @@ const (
 	structureTextHelp    = "odea help structure-text says how to write it; odea structure <n> --json prints one to start from"
 	structureEditUsage   = `odea structure edit <n> --version <n> --reason "<why>" --file <path>`
 	structureValidateUse = `odea structure validate <n> --version <n> --reason "<why>"`
-	structureInstallForm = `odea structure install <n> --version <n> --name "<crew name>" [--project <project>] [--reason "<why>"]`
 )
 
 var structureOptions = map[string][]string{
@@ -24,7 +23,6 @@ var structureOptions = map[string][]string{
 	"new":      {"reason"},
 	"edit":     {"version", "reason"},
 	"validate": {"version", "reason"},
-	"install":  {"version", "reason", "name", "project"},
 }
 
 type structureWriteBody struct {
@@ -35,13 +33,6 @@ type structureWriteBody struct {
 
 type structureValidateBody struct {
 	Reason string `json:"reason"`
-}
-
-type structureInstallBody struct {
-	Name         string `json:"name"`
-	Version      int64  `json:"version"`
-	RepositoryID *int64 `json:"repository_id,omitempty"`
-	Reason       string `json:"reason"`
 }
 
 type structureReply struct {
@@ -72,8 +63,6 @@ func (g *Operations) structure(args A, text *string) (Output, error) {
 		return g.structureEdit(target, args, text)
 	case "validate":
 		return g.structureValidate(target, args)
-	case "install":
-		return g.structureInstall(target, args)
 	}
 	if target == "" {
 		return g.structureCall("GET", structuresPath, nil)
@@ -83,7 +72,7 @@ func (g *Operations) structure(args A, text *string) (Output, error) {
 
 func checkStructureOptions(args A, operation, target string, allowed []string) error {
 	shown := strings.TrimSpace("odea structure " + operation)
-	for _, option := range []string{"version", "reason", "name", "project"} {
+	for _, option := range []string{"version", "reason"} {
 		if args.Has(option) && !slices.Contains(allowed, option) {
 			return usage("--"+option+" has no use with "+shown, "odea help structure")
 		}
@@ -169,27 +158,6 @@ func (g *Operations) structureValidate(target string, args A) (Output, error) {
 	return g.structureCall("POST", path+"/versions/"+strconv.FormatInt(version, 10)+"/validate", structureValidateBody{Reason: reason})
 }
 
-func (g *Operations) structureInstall(target string, args A) (Output, error) {
-	version, given := args.Int64("version")
-	name := strings.TrimSpace(args.String("name"))
-	if !given || name == "" {
-		return Output{}, usage("--version and --name are both needed: the version the crew follows, and its name", structureInstallForm)
-	}
-	path, err := g.structurePath(target)
-	if err != nil {
-		return Output{}, err
-	}
-	body := structureInstallBody{Name: name, Version: version, Reason: args.String("reason")}
-	if project := strings.TrimSpace(args.String("project")); project != "" {
-		found, _, _, err := g.resolveRepo(project)
-		if err != nil {
-			return Output{}, err
-		}
-		body.RepositoryID = &found.ID
-	}
-	return g.structureCall("POST", path+"/crews", body)
-}
-
 func (g *Operations) structurePath(target string) (string, error) {
 	if number, err := strconv.ParseInt(strings.TrimPrefix(target, "#"), 10, 64); err == nil && number > 0 {
 		return structuresPath + "/" + strconv.FormatInt(number, 10), nil
@@ -206,7 +174,7 @@ func (g *Operations) structurePath(target string) (string, error) {
 	}
 	switch len(found) {
 	case 0:
-		return "", usage(fmt.Sprintf("no structure is called %q", target), "odea structure lists them; new, edit, validate and install write")
+		return "", usage(fmt.Sprintf("no structure is called %q", target), "odea structure lists them; new, edit and validate write")
 	case 1:
 		return structuresPath + "/" + found[0], nil
 	}

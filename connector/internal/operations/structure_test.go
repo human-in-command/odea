@@ -20,6 +20,8 @@ type sentStructure struct {
 	Name         string          `json:"name"`
 	Version      int             `json:"version"`
 	RepositoryID int64           `json:"repository_id"`
+	Mode         string          `json:"mode"`
+	StructureID  int64           `json:"structure_id"`
 }
 
 func structureService(t *testing.T) (*Service, *[]recordedHTTP) {
@@ -50,8 +52,11 @@ func TestStructureCallsTheRightRoute(t *testing.T) {
 			sentStructure{BaseVersion: 3, Reason: "Forty requests wait"}},
 		{[]string{"structure", "validate", "5", "--version", "4", "--reason", "It held two weeks"}, nil, "POST /api/v3/structures/5/versions/4/validate",
 			sentStructure{Reason: "It held two weeks"}},
-		{[]string{"structure", "install", "#5", "--version", "3", "--name", "Shop", "--project", "shop"}, nil, "POST /api/v3/structures/5/crews",
+		{[]string{"crew", "install", "#5", "--version", "3", "--name", "Shop", "--project", "shop"}, nil, "POST /api/v3/structures/5/crews",
 			sentStructure{Version: 3, Name: "Shop", RepositoryID: 12}},
+		{[]string{"crew", "mode", "#8", "block", "--reason", "No wrong refusal"}, nil, "POST /api/v3/crews/8/mode", sentStructure{Mode: "block", Reason: "No wrong refusal"}},
+		{[]string{"crew", "replace", "8", "Night", "desk", "--reason", "Night orders"}, nil, "POST /api/v3/crews/8/replace", sentStructure{StructureID: 5, Reason: "Night orders"}},
+		{[]string{"crew", "remove", "8", "--reason", "Closed"}, nil, "POST /api/v3/crews/8/remove", sentStructure{Reason: "Closed"}},
 	} {
 		service, seen := structureService(t)
 		answer := runCLI(t, service, tc.argv, tc.text)
@@ -78,7 +83,8 @@ func TestStructureCallsTheRightRoute(t *testing.T) {
 			t.Errorf("%q sends the text %s", tc.argv, sent.Structure)
 		}
 		sent.Structure = nil
-		if sent.BaseVersion != tc.sent.BaseVersion || sent.Reason != tc.sent.Reason || sent.Name != tc.sent.Name || sent.Version != tc.sent.Version || sent.RepositoryID != tc.sent.RepositoryID {
+		if sent.BaseVersion != tc.sent.BaseVersion || sent.Reason != tc.sent.Reason || sent.Name != tc.sent.Name || sent.Version != tc.sent.Version || sent.RepositoryID != tc.sent.RepositoryID ||
+			sent.Mode != tc.sent.Mode || sent.StructureID != tc.sent.StructureID {
 			t.Errorf("%q sends %s", tc.argv, last.RawBody)
 		}
 	}
@@ -99,7 +105,14 @@ func TestStructureRefusesBeforeItCalls(t *testing.T) {
 		"edit of nothing":       {[]string{"structure", "edit", "--version", "3", "--reason", "why"}, &plan, "odea structure lists them"},
 		"validate, no reason":   {[]string{"structure", "validate", "5", "--version", "3"}, nil, "--version and --reason"},
 		"validate nothing":      {[]string{"structure", "validate", "--version", "3", "--reason", "why"}, nil, "odea structure lists them"},
-		"install without name":  {[]string{"structure", "install", "5", "--version", "3"}, nil, "--version and --name"},
+		"install, no structure": {[]string{"crew", "install", " ", "--version", "3", "--name", "Shop"}, nil, "odea structure lists them"},
+		"crew by name":          {[]string{"crew", "remove", "Shop", "--reason", "why"}, nil, "a crew is given by its number"},
+		"crew, no reason":       {[]string{"crew", "mode", "8", "block"}, nil, "--reason is missing"},
+		"unknown mode":          {[]string{"crew", "mode", "8", "watch", "--reason", "why"}, nil, "the mode is observe or block"},
+		"replace by nothing":    {[]string{"crew", "replace", "8", "--reason", "why"}, nil, "the new structure is missing"},
+		"remove two":            {[]string{"crew", "remove", "8", "9", "--reason", "why"}, nil, "remove takes one crew"},
+		"mode with a version":   {[]string{"crew", "mode", "8", "block", "--version", "2", "--reason", "why"}, nil, "--version goes with odea crew install only"},
+		"install without name":  {[]string{"crew", "install", "5", "--version", "3"}, nil, "--version and --name"},
 		"a reason when reading": {[]string{"structure", "5", "--reason", "why"}, nil, "--reason has no use with odea structure"},
 		"version zero":          {[]string{"structure", "5", "--version", "0"}, nil, "a number from 1"},
 	} {

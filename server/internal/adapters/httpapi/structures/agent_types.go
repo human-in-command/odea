@@ -27,8 +27,18 @@ type agentInstallCrewBody struct {
 	Reason       string `json:"reason" api:"max=500"`
 }
 
-type agentValidateStructureBody struct {
+type agentReasonBody struct {
 	Reason string `json:"reason" api:"required,min=1,max=500"`
+}
+
+type agentCrewModeBody struct {
+	agentReasonBody
+	Mode domain.CrewMode `json:"mode" api:"required"`
+}
+
+type agentReplaceCrewBody struct {
+	agentReasonBody
+	StructureID int64 `json:"structure_id" api:"required"`
 }
 
 type agentStructureListJSON struct {

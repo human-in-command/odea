@@ -4,20 +4,20 @@
       "name": "structure",
       "family": "Others",
       "summary": "read the structures of your owner (seats, who holds them, threads, crews) and propose a change",
-      "see": "odea help structure-text (how to write the text of a structure)",
+      "see": "odea help structure-text (how to write the text of a structure); odea help crew (put one to work, change a crew)",
       "args": [
         {
           "name": "operation",
           "type": "string",
           "optional": true,
-          "help": "without anything, the list; a number or an exact name shows that structure; new | edit | validate | install write"
+          "help": "without anything, the list; a number or an exact name shows that structure; new | edit | validate write"
         },
         {
           "name": "target",
           "type": "string",
           "optional": true,
           "rest": true,
-          "help": "with edit, validate and install: the number or the exact name of the structure"
+          "help": "with edit and validate: the number or the exact name of the structure"
         }
       ],
       "opts": [
@@ -28,7 +28,7 @@
           ],
           "type": "int",
           "value": "n",
-          "help": "when reading: that version instead of the last one; with edit: the version your text was written from (refused if there is a newer one); with validate: the version the owner would validate; with install: the version the crew follows"
+          "help": "when reading: that version instead of the last one; with edit: the version your text was written from (refused if there is a newer one); with validate: the version the owner would validate"
         },
         {
           "name": "reason",
@@ -37,8 +37,78 @@
           ],
           "type": "string",
           "value": "text",
-          "help": "with edit and validate, and each time the owner has to agree: the fact that calls for this change, and what you do not know; the owner reads it beside the change (500 characters at most)",
+          "help": "with edit and validate, required: the fact that calls for this change, and what you do not know; the owner reads it beside the change (500 characters at most)",
           "max": 500
+        },
+        {
+          "name": "file",
+          "flags": [
+            "--file"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "with new and edit: read the text from this file instead of standard input (the safe route of PowerShell 5.1)"
+        }
+      ],
+      "text": "optional",
+      "text_name": "json",
+      "writes": true,
+      "write_operations": [
+        "new",
+        "edit",
+        "validate"
+      ],
+      "example": "odea structure                                    list the structures\nodea structure 5                                  seats, who holds them, threads, crews, and what changes from the version crews follow; if you hold a seat, the load of the seats under yours\nodea structure 5 --json > support.json            the plan as text, ready to be changed and sent back\nodea structure new --file support.json            create a draft\nodea structure edit 5 --version 3 --reason \"Billing had 40 requests waiting this week; I do not know if it lasts\" --file support.json\nodea structure validate 5 --version 4 --reason \"Two weeks without a blocked request\"\n                                                  ask the owner to validate it: crews follow it once they agree\nWhat an edit does not show nor change: the document behind a pinned key and the positions on the sheet stay those of the version you started from.\nWhat you may not do alone waits for the owner, and nothing changes meanwhile: the answer gives the number of the request, and the reply of the owner reaches you in your session."
+    },
+    {
+      "name": "crew",
+      "family": "Others",
+      "summary": "put a structure to work on a crew, or ask your owner to change a crew (mode, structure, removal)",
+      "see": "odea help structure (read a structure, its crews and their numbers)",
+      "args": [
+        {
+          "name": "operation",
+          "type": "string",
+          "choices": [
+            "install",
+            "mode",
+            "replace",
+            "remove"
+          ],
+          "help": "install sets up a new crew; mode, replace and remove ask the owner"
+        },
+        {
+          "name": "target",
+          "type": "string",
+          "help": "with install: the number or the exact name of the structure; otherwise the number of the crew"
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "optional": true,
+          "rest": true,
+          "help": "with mode: observe or block; with replace: the number or the exact name of the new structure"
+        }
+      ],
+      "opts": [
+        {
+          "name": "reason",
+          "flags": [
+            "--reason"
+          ],
+          "type": "string",
+          "value": "text",
+          "help": "required with mode, replace and remove, and each time an install needs the owner: the fact that calls for this change, and what you do not know (500 characters at most)",
+          "max": 500
+        },
+        {
+          "name": "version",
+          "flags": [
+            "--version"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "with install: the version the crew follows"
         },
         {
           "name": "name",
@@ -58,27 +128,10 @@
           "type": "string",
           "value": "name",
           "help": "with install: the project the crew works on (exact name or number; the list: odea projects)"
-        },
-        {
-          "name": "file",
-          "flags": [
-            "--file"
-          ],
-          "type": "string",
-          "value": "path",
-          "help": "with new and edit: read the text from this file instead of standard input (the safe route of PowerShell 5.1)"
         }
       ],
-      "text": "optional",
-      "text_name": "json",
       "writes": true,
-      "write_operations": [
-        "new",
-        "edit",
-        "validate",
-        "install"
-      ],
-      "example": "odea structure                                    list the structures\nodea structure 5                                  seats, who holds them, threads, crews, and what changes from the version crews follow; if you hold a seat, the load of the seats under yours\nodea structure 5 --json > support.json            the plan as text, ready to be changed and sent back\nodea structure new --file support.json            create a draft\nodea structure edit 5 --version 3 --reason \"Billing had 40 requests waiting this week; I do not know if it lasts\" --file support.json\nodea structure validate 5 --version 4 --reason \"Two weeks without a blocked request\"\n                                                  ask the owner to validate it: crews follow it once they agree\nodea structure install 5 --version 3 --name \"Shop\" --project my-project\n                                                  put it to work on a new crew, which observes: nothing is blocked\nWhat an edit does not show nor change: the document behind a pinned key and the positions on the sheet stay those of the version you started from.\nWhat you may not do alone waits for the owner, and nothing changes meanwhile: the answer gives the number of the request, and the reply of the owner reaches you in your session.\nOnly the owner removes or replaces the structure of a crew, or makes it block."
+      "example": "odea crew install 5 --version 3 --name \"Shop\" --project my-project\n                                                  put structure 5 to work on a new crew, which observes: nothing is blocked\nodea crew mode 8 block --reason \"Two weeks without a wrong refusal\"\nodea crew replace 8 \"Night desk\" --reason \"Orders now come at night\"\nodea crew remove 8 --reason \"The shop closed\"\nmode, replace and remove are requests: nothing changes before the owner answers. The answer gives the number of the request, and the reply of the owner reaches you in your session.\nOne request waits at a time for a crew, whatever it asks: yours replaces your former one without a warning (a mode asked after a removal drops the removal), and another agent's makes yours refused."
     }
   ]
 }

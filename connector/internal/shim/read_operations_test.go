@@ -39,7 +39,7 @@ func TestSubagentReadOperations(t *testing.T) {
 		{"odea structure new --file plan.json", true},
 		{"odea structure edit 5 --version 3 --reason why --file plan.json", true},
 		{"odea structure validate 5 --version 3 --reason why", true},
-		{"odea structure install 5 --version 3 --name Shop", true},
+		{"odea crew install 5 --version 3 --name Shop", true},
 		{"odea ecrire 88 <<'FIN'\nx\nFIN", true},
 	} {
 		in := subagentInput{AgentID: "a1", ToolName: "Bash", ToolInput: subagentToolInput{Command: c.cmd}}

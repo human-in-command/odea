@@ -102,7 +102,7 @@ var Table = map[string]action{
 	"propose-setting": (*Operations).proposeSetting,
 	"handoff":         (*Operations).handoff, "handoff-note": (*Operations).handoffNote,
 	"projects": (*Operations).projects, "who-handles": (*Operations).whoHandles,
-	"usage": (*Operations).usageCmd, "structure": (*Operations).structure,
+	"usage": (*Operations).usageCmd, "structure": (*Operations).structure, "crew": (*Operations).crew,
 }
 
 type OperationError struct{ Type string }

@@ -2449,6 +2449,114 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/crews/{crew_id}/mode:
+    post:
+      operationId: post_crews_crew_id_mode
+      summary: Ask the owner to switch the mode of a crew
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentCrewModeBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/crews/{crew_id}/remove:
+    post:
+      operationId: post_crews_crew_id_remove
+      summary: Ask the owner to remove a crew
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentReasonBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/crews/{crew_id}/replace:
+    post:
+      operationId: post_crews_crew_id_replace
+      summary: Ask the owner to give a crew another structure
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentReplaceCrewBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/enroll:
     post:
       operationId: post_enroll
@@ -5323,7 +5431,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AgentValidateStructureBody'
+              $ref: '#/components/schemas/AgentReasonBody'
       responses:
         '201':
           description: Successful response
@@ -26452,7 +26560,7 @@ components:
         - name
         - version
       title: AgentInstallCrewBody
-    AgentValidateStructureBody:
+    AgentReasonBody:
       properties:
         reason:
           type: string
@@ -26463,7 +26571,42 @@ components:
       type: object
       required:
         - reason
-      title: AgentValidateStructureBody
+      title: AgentReasonBody
+    AgentCrewModeBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+        mode:
+          type: string
+          enum:
+            - observe
+            - block
+          title: Mode
+      additionalProperties: false
+      type: object
+      required:
+        - reason
+        - mode
+      title: AgentCrewModeBody
+    AgentReplaceCrewBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+        structure_id:
+          type: integer
+          title: Structure Id
+      additionalProperties: false
+      type: object
+      required:
+        - reason
+        - structure_id
+      title: AgentReplaceCrewBody
     AgentSaveStructureBody:
       properties:
         structure:

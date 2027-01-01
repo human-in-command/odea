@@ -71,8 +71,9 @@ func TestAnAgentAsksForAValidation(t *testing.T) {
 		`{"party":"owner","entry":"present","woken_by_all":true},{"party":"seat","seat":"desk","entry":"present","woken_by_all":true}]}]}`
 	ready := strings.Replace(strings.Replace(draftText, `"purpose":""`, `"purpose":"Answers customers"`, 1), "]}", withOwner, 1)
 	callAsAgent(store, http.MethodPost, "/structures", `{"structure":{`+ready+`}}`)
+	store.crews = []domain.CrewAtWork{{Crew: domain.Crew{ID: 8, StructureID: 5, Version: 1, Name: "Shop", Mode: domain.CrewObserves}}}
 	asked := callAsAgent(store, http.MethodPost, "/structures/5/versions/1/validate", `{"reason":"It held two weeks"}`)
-	if got := asked.Body.String(); asked.Code != http.StatusCreated || !strings.Contains(got, `"gesture":"validate","structure_id":5,"version":1,"state":"pending"`) || !strings.Contains(got, `"text":"Request #`) {
+	if got := asked.Body.String(); asked.Code != http.StatusCreated || !strings.Contains(got, `"gesture":"validate","structure_id":5,"version":1,"state":"pending"`) || !strings.Contains(got, `"text":"Asked, and the owner decides: request #`) {
 		t.Errorf("asked = %d %s", asked.Code, got)
 	}
 	if bare := callAsAgent(store, http.MethodPost, "/structures/5/versions/1/validate", `{}`); bare.Code != http.StatusUnprocessableEntity {
