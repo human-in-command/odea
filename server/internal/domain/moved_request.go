@@ -4,7 +4,7 @@ type MovedRequest struct {
 	Request  RequestFollowupRequest
 	From     Seat
 	Holders  int
-	IsEnded  bool
+	Cause    RequestMoveCause
 	Receiver RequestReceiver
 	Holder   string
 }

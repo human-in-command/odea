@@ -11,8 +11,12 @@ func (moved MovedRequest) fromSeat() string {
 }
 
 func (moved MovedRequest) why() string {
-	if moved.IsEnded {
+	switch moved.Cause {
+	case RequestMoveSessionEnded:
 		return fmt.Sprintf("the session of %s that held it has ended", moved.fromSeat())
+	case RequestMoveSeatFreed:
+		return fmt.Sprintf("the owner took the session that held it out of %s", moved.fromSeat())
+	case RequestMoveUnanswered:
 	}
 	return fmt.Sprintf("%s was reminded and has not answered", moved.fromSeat())
 }
@@ -28,7 +32,7 @@ func (moved MovedRequest) LineToRequester() string {
 		return fmt.Sprintf("Odea: your %s is now held by %s: %s.", name, moved.Holder, moved.why())
 	}
 	holder := "nobody holds it any more"
-	if !moved.IsEnded {
+	if moved.Cause != RequestMoveSessionEnded {
 		holder = fmt.Sprintf("it is still held by %s", moved.Holder)
 	}
 	line := fmt.Sprintf("Odea: your %s has no answer: %s, and %s. ", name, moved.why(), holder)
