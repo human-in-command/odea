@@ -10,6 +10,7 @@ document.body.appendChild(view);
 const { loadStructures } = await import('../../../web/js/structures/structures.ts');
 const { source } = await import('../../../web/js/structures/structure-source.ts');
 const { server } = await import('./structure-memory.mjs');
+const { tp } = await import('../../../web/js/i18n/i18n-pure.ts');
 
 await loadStructures();
 const stage = view.querySelector('.st-stage');
@@ -412,4 +413,29 @@ test('a structure a crew follows cannot be archived, and one no crew follows sen
   button('archive').click();
   await tick();
   assert.ok(server.calls.includes(`archive ${server.view.id} Replaced`));
+});
+
+test('a version with a request shows the request, and cannot be validated', async () => {
+  const { load } = source;
+  const status = () => view.querySelector('.st-status').textContent;
+  let request = { state: 'pending' };
+  source.load = async () => ({ ...server.view, state: 'draft', request });
+  await freshSheet();
+  assert.equal(status(), tp('structures.request_pending'));
+  assert.equal(act('validate').disabled, true);
+  request = { state: 'refused', reason: 'Too many seats.' };
+  await loadStructures();
+  assert.equal(status(), tp('structures.request_refused'));
+  assert.match(view.querySelector('.st-notice').textContent, /Too many seats\./);
+  press(node('seat:billing'));
+  const brief = view.querySelector('.st-panel').querySelector('textarea');
+  brief.value = 'Typed while asked';
+  brief.dispatchEvent({ type: 'change' });
+  request = { state: 'outdated' };
+  await loadStructures();
+  assert.equal(status(), tp('structures.request_outdated'));
+  assert.equal(view.querySelector('.st-panel').querySelector('textarea').value, 'Typed while asked');
+  act('save').click();
+  await tick();
+  source.load = load;
 });

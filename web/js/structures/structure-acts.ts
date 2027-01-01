@@ -32,10 +32,12 @@ export function acts(on: { save(): void; validate(): void; reload(): void; confi
     notice,
     paint: (view, dirty, refusal) => {
       save.disabled = !dirty;
-      validate.disabled = dirty || view.state !== 'draft' || !!view.missing;
+      validate.disabled = dirty || view.state !== 'draft' || !!view.missing || !!view.request;
       const flaw = refusal || (dirty ? null : view.missing);
-      notice.hidden = !flaw;
+      const reason = view.request?.reason;
+      notice.hidden = !flaw && !reason;
       clear(notice);
+      if (reason) appendAll(notice, [h('span', { text: tp('structures.request_reason', { reason }) })]);
       if (!flaw) return;
       const node = flawNode(flaw);
       appendAll(notice, [

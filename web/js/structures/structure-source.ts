@@ -1,5 +1,5 @@
 import type {
-  Apiv3ProjectListResponse, Routes, StructuresStructureChangesJSON, StructuresStructureHistoryJSON, StructuresStructureJSON, StructuresStructureListJSON,
+  Apiv3ProjectListResponse, DomainStructureChangeState, Routes, StructuresStructureChangesJSON, StructuresStructureHistoryJSON, StructuresStructureJSON, StructuresStructureListJSON,
 } from '../../../tests/front/types/api.generated.js';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { api } from '../core/core.ts';
@@ -16,6 +16,7 @@ export interface Loaded extends StructureView {
   validated_version?: number;
   documents: Documents;
   missing?: Flaw;
+  request?: { state: DomainStructureChangeState; reason?: string } | undefined;
   crews: Crew[];
 }
 
@@ -38,6 +39,9 @@ export interface Pinnable { id: number; title: string }
 
 const ROOT = '/api/v3/ui/structures';
 
+const asked = ({ state, answer }: NonNullable<StructuresStructureJSON['request']>): Loaded['request'] =>
+  ({ state, ...(answer?.reason ? { reason: answer.reason } : {}) });
+
 function read(answer: StructuresStructureJSON): Loaded {
   return {
     id: answer.id,
@@ -47,6 +51,7 @@ function read(answer: StructuresStructureJSON): Loaded {
     documents: answer.documents || {},
     ...(answer.validated_version ? { validated_version: answer.validated_version } : {}),
     ...(answer.missing ? { missing: answer.missing } : {}),
+    ...(answer.request ? { request: asked(answer.request) } : {}),
     crews: answer.crews || [],
   };
 }

@@ -221,6 +221,7 @@ function makeRoom(shown: Screen): void {
 }
 
 const statusOf = (shown: Screen): string => {
+  if (shown.view.request) return tp(`structures.request_${shown.view.request.state}`);
   if (shown.dirty) return tp('structures.status_draft');
   return tp(shown.view.state === 'draft' && !phone() ? 'structures.status_saved' : `structures.status_${shown.view.state}`);
 };
@@ -339,7 +340,7 @@ function paintChosen(shown: Screen): void {
 }
 
 const signatureOf = (view: Loaded): string =>
-  JSON.stringify([view.id, view.version, view.state, view.structure.name, view.structure.plan, view.holders, view.crews, view.missing, structureLines(), archivedLines(), document.documentElement.lang]);
+  JSON.stringify([view.id, view.version, view.state, view.structure.name, view.structure.plan, view.holders, view.crews, view.missing, view.request, structureLines(), archivedLines(), document.documentElement.lang]);
 
 function redrawSheet(shown: Screen, plan: Plan, layout: SheetLayout): void {
   shown.view = { ...shown.view, structure: { ...shown.view.structure, plan, layout } };
@@ -534,6 +535,10 @@ export async function loadStructures(): Promise<void> {
       paintActs(screen);
     }
     screen.facts = facts;
+    if (view.version === screen.view.version) {
+      screen.view = { ...screen.view, request: view.request };
+      paintActs(screen);
+    }
     return;
   }
   if (!loaded) {
