@@ -1,8 +1,5 @@
 package update
 
-// The update waits for the end of the turns in flight before restarting the
-// service — simulated clock (no real wait).
-
 import (
 	"fmt"
 	"strings"
@@ -26,17 +23,12 @@ func (b *waitBench) sleep(d time.Duration) {
 }
 func (b *waitBench) journal(l string) { b.lines = append(b.lines, l) }
 
-// awaitAndRestart: the sequence of the update — wait, then restart (here:
-// note the restart and what is still in flight at that moment).
 func (b *waitBench) awaitAndRestart() (force bool, inFlightAtRestart []string) {
 	force = AwaitTurns(b.inFlight, MaxTurnsWait, TurnsWaitStep, b.sleep, b.journal)
 	b.restart = true
 	return force, b.inFlightDays(b.elapsed)
 }
 
-// Positive proof: a turn in flight → the update waits; once the turn is done
-// → it restarts, with no turn cut. (The wait is bounded to 60 s — here the
-// turn ends at 30 s.)
 func TestAwaitTurnsUntilEnd(t *testing.T) {
 	b := &waitBench{inFlightDays: func(e time.Duration) []string {
 		if e < 30*time.Second {
@@ -57,7 +49,6 @@ func TestAwaitTurnsUntilEnd(t *testing.T) {
 	}
 }
 
-// Delay exceeded: the update restarts anyway, and logs it.
 func TestAwaitTurnsTimeout(t *testing.T) {
 	b := &waitBench{inFlightDays: func(time.Duration) []string {
 		return []string{"conversation tenue sess_y"}
@@ -77,8 +68,6 @@ func TestAwaitTurnsTimeout(t *testing.T) {
 	}
 }
 
-// Negative proof: without a turn in flight, no wait — neither pause, nor
-// line.
 func TestAwaitTurnsWithoutTurn(t *testing.T) {
 	b := &waitBench{inFlightDays: func(time.Duration) []string { return nil }}
 	force, _ := b.awaitAndRestart()
@@ -87,7 +76,6 @@ func TestAwaitTurnsWithoutTurn(t *testing.T) {
 	}
 }
 
-// --forcer: the cut turns are named; without a turn, nothing is said.
 func TestForceTurns(t *testing.T) {
 	var lines []string
 	j := func(l string) { lines = append(lines, l) }
@@ -104,9 +92,6 @@ func TestForceTurns(t *testing.T) {
 	}
 }
 
-// WithoutTurnOf: the first defect of the drain — the calling session's turn
-// leaves the awaited list (ZCode and Cursor designations), the others
-// remain; key missing or empty: the list as is.
 func TestWithoutTurnOf(t *testing.T) {
 	turns := []string{"conversation tenue sess_autre", "conversation tenue sess_appelante", "tour cursor-agent job-12"}
 	filters, yes := WithoutTurnOf(turns, "sess_appelante")

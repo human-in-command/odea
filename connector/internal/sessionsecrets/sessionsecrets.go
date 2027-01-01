@@ -1,15 +1,6 @@
-// Package sessionsecrets keeps, on this machine, the secret of each session
-// and the proof its terminals carry, in one file of the connector state
-// folder. It makes no network call.
-//
-// The file is written with mode 0600, so it protects against other system
-// users of the machine. It does not protect against other sessions of the
-// same user, which can read the same file.
-//
-// Within one process every operation is serialized, so two simultaneous
-// preparations of one key return the same pair. There is no lock between
-// processes: only the connector service writes the file; other processes
-// only read it, and a read sees either the old or the new file.
+// The file is written with mode 0600: it protects against other system users, but not against other sessions of the same user.
+// Operations are serialized within one process only: no lock exists between processes, so only the connector service writes the file.
+// Other processes only read it, and a read sees either the old or the new file.
 package sessionsecrets
 
 import (
@@ -22,40 +13,32 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// RetentionDays: an entry unused for this long is removed by Purge, unless
-// its session is open.
 const RetentionDays = 90
 
 const retention = RetentionDays * 24 * time.Hour
 
-// Config: where the file is and what the store reads from outside, so that
-// tests need neither the real folder, the real clock nor real randomness.
 type Config struct {
-	Path string           // the file, normally state.Paths.Secrets
-	Now  func() time.Time // defaults to time.Now
-	Rand io.Reader        // defaults to crypto/rand
+	Path string
+	Now  func() time.Time
+	Rand io.Reader
 }
 
-// Pair is what a declaration sends: the secret already in force for the key
-// (empty when none) and the one prepared for this declaration.
 type Pair struct {
 	Previous Secret
 	Next     Secret
 }
 
-// Entry is a copy of what is kept for one conversation key of one tool.
 type Entry struct {
 	Tool     string
 	Key      string
 	Current  Secret
 	Pending  Secret
 	Proof    Secret
-	Session  int64 // 0 until confirmed
+	Session  int64
 	Ended    int64
 	LastUsed time.Time
 }
 
-// Store is the secrets file of one machine.
 type Store struct {
 	cfg   Config
 	mu    sync.Mutex
@@ -66,7 +49,6 @@ func (s *Store) save(entries []entryJSON) error {
 	return save(s.cfg.Path, entries, s.write)
 }
 
-// Open returns a store on cfg.Path. The file is not read until used.
 func Open(cfg Config) *Store {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
@@ -74,7 +56,6 @@ func Open(cfg Config) *Store {
 	return &Store{cfg: cfg, write: machine.WriteAtomic}
 }
 
-// ErrNothingPrepared: Confirm or Abandon found no prepared secret for this key.
 var ErrNothingPrepared = errors.New("sessionsecrets: nothing prepared for this key")
 
 func find(es []entryJSON, tool, key string) int {
@@ -91,10 +72,8 @@ func toEntry(e entryJSON) Entry {
 		Proof: Secret(e.Proof), Session: e.Session, Ended: e.Ended, LastUsed: e.LastUsed}
 }
 
-// Prepare returns the pair to declare with. A secret prepared earlier and
-// not yet confirmed or abandoned is returned unchanged, so a repeated
-// declaration sends the same pair. A new pair is written to disk before it
-// is returned. The terminal proof of the key is created with its entry.
+// The new pair is written to disk before it is returned, so a crash after the return cannot lose it.
+// A prepared secret not yet confirmed or abandoned is returned unchanged, so a repeated declaration sends the same pair.
 func (s *Store) Prepare(tool, key string) (Pair, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -129,17 +108,13 @@ func (s *Store) Prepare(tool, key string) (Pair, error) {
 	return Pair{Previous: Secret(es[i].Current), Next: next}, nil
 }
 
-// Confirm makes the prepared secret the current one, for this session (the
-// server adopted it).
 func (s *Store) Confirm(tool, key string, session int64) error {
 	return s.settle(tool, key, func(e *entryJSON) {
 		e.Current, e.Pending, e.Session = e.Pending, "", session
 	})
 }
 
-// Abandon drops the prepared secret and keeps the current one (the server
-// kept the previous secret, or does not protect sessions). A non-zero
-// session number is recorded.
+// Abandon is used when the server kept the previous secret, or does not protect sessions at all.
 func (s *Store) Abandon(tool, key string, session int64) error {
 	return s.settle(tool, key, func(e *entryJSON) {
 		e.Pending = ""
@@ -201,7 +176,6 @@ func (s *Store) Claim(tool, key string, session int64) error {
 	return s.save(entries)
 }
 
-// ByKey returns a copy of the entry for a conversation key.
 func (s *Store) ByKey(tool, key string) (Entry, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -215,7 +189,6 @@ func (s *Store) ByKey(tool, key string) (Entry, bool, error) {
 	return Entry{}, false, nil
 }
 
-// BySession returns a copy of the entry confirmed for a session number.
 func (s *Store) BySession(session int64) (Entry, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -269,8 +242,6 @@ func (s *Store) Touch(session int64) error {
 	return nil
 }
 
-// Purge removes the entries unused for RetentionDays or more, except those
-// whose session open reports as open. It returns how many were removed.
 func (s *Store) Purge(open func(session int64) bool) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

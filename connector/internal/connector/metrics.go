@@ -1,6 +1,3 @@
-// The sobriety of session sends: the measurement of a session (context,
-// model, turn), and the pure rules that decide whether it is worth sending
-// again to Odea.
 package connector
 
 import (
@@ -9,7 +6,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// MetricsView is the typed JSON wire form of Metrics.
 type MetricsView struct {
 	ContextUsed *int64  `json:"context_used,omitempty"`
 	ContextMax  *int64  `json:"context_max,omitempty"`
@@ -22,7 +18,6 @@ type MetricsView struct {
 	Reason      *string `json:"reason,omitempty"`
 }
 
-// ItemView is the typed JSON wire form of Item.
 type ItemView struct {
 	SessionID *int64  `json:"session_id"`
 	Tool      string  `json:"tool"`
@@ -32,19 +27,16 @@ type ItemView struct {
 	Metrics *MetricsView `json:"metrics"`
 }
 
-// Metrics: the measurement of a session (absent fields: nil).
 type Metrics struct {
 	Model       *string
 	ContextUsed *int64
 	ContextMax  *int64
 	InTurn      *bool
-	MeasuredAt  *string // when the value was taken (ISO)
-	// Reasoning: the served reasoning level (ZCode), which the successor
-	// of a session takes up.
+	MeasuredAt  *string
+	// Served reasoning level (ZCode), which a session's successor takes up.
 	Reasoning *string
-	// the nature of the value (fill, total — a total is not compared to a
-	// window) and the said failure (state failed + reason): a failing
-	// measurement shows instead of disappearing.
+	// The nature of the value (fill, or total: a total is not compared to a window). A failing
+	// measurement is sent as failed with its reason, so that it shows instead of disappearing.
 	Nature *string
 	State  *string
 	Reason *string
@@ -56,7 +48,6 @@ func (m *Metrics) empty() bool {
 		m.Nature == nil && m.State == nil && m.Reason == nil)
 }
 
-// BoundReason: the failure sentence, kept short.
 func BoundReason(r string) string {
 	if len([]rune(r)) <= 200 {
 		return r
@@ -64,7 +55,6 @@ func BoundReason(r string) string {
 	return string([]rune(r)[:200]) + "…"
 }
 
-// View: the sent form, in the order of the Python.
 func (m *Metrics) View() *MetricsView {
 	if m == nil {
 		return &MetricsView{}
@@ -88,7 +78,6 @@ func egI(a, b *int64) bool { return (a == nil) == (b == nil) && (a == nil || *a 
 
 func egB(a, b *bool) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
-// MetricToSend follows `mesure_a_envoyer` (pure).
 func MetricToSend(lastOne, fresh *Metrics, sinceS float64) bool {
 	if fresh.empty() {
 		return false
@@ -118,7 +107,6 @@ func MetricToSend(lastOne, fresh *Metrics, sinceS float64) bool {
 	return fresh.InTurn != nil && *fresh.InTurn && sinceS >= MetricReminderS
 }
 
-// Item: the element of an open session (`element`).
 type Item struct {
 	SessionID    *int64
 	Tool         string
@@ -127,11 +115,9 @@ type Item struct {
 	Missing      *OrderedMap[string]
 	MissingKinds *OrderedMap[string]
 	Metrics      *Metrics
-	// Activity: sent apart, by PUT /api/v3/connector/activity.
-	Activity *SessionActivity
+	Activity     *SessionActivity
 }
 
-// View: the sent form.
 func (e *Item) View() *ItemView {
 	out := &ItemView{
 		SessionID: e.SessionID,
@@ -148,7 +134,6 @@ func (e *Item) View() *ItemView {
 	return out
 }
 
-// ToRepeat follows `a_redire` (pure).
 func ToRepeat(lastOne *Item, fresh *Item, sinceS float64) bool {
 	if lastOne == nil || sinceS >= RepeatS {
 		return true

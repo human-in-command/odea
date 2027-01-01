@@ -8,9 +8,7 @@ import (
 	"odea/connector/internal/grammar"
 )
 
-// Invalid --output-schema (malformed JSON or missing @file) is rejected locally
-// by the CLI before any socket connection — passing nil machine proves nothing
-// was sent to the connector or server.
+// Rejected locally before any socket call: the machine is nil, so a send would panic.
 func TestSpawnOutputSchemaRejectedBeforeSend(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "does-not-exist.json")
 	cases := []struct {

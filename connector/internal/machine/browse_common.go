@@ -1,9 +1,5 @@
 package machine
 
-// What the folder browser (`odea/host.fs.browse`) has in common between
-// Linux (ListDir) and Windows (ListWindowsDir): the condition of
-// the capability, and the name of a read error.
-
 import (
 	"os"
 	"strings"
@@ -11,7 +7,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// browseCondition follows `condition_parcourir`.
 func browseCondition(r *contract.Rules) string {
 	if r == nil {
 		return "browsing disabled on this machine (\"discovery\": false in configuration)"
@@ -29,7 +24,6 @@ func browseCondition(r *contract.Rules) string {
 	return ""
 }
 
-// errorName: the `type(e).__name__` of a file error.
 func errorName(err error) string {
 	switch {
 	case os.IsNotExist(err):

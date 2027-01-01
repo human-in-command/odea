@@ -52045,6 +52045,8 @@ components:
             - launch_consent
             - permission
             - project_alert
+            - secret_approval
+            - session_end
             - subscription_request
         machine_id:
           type: integer

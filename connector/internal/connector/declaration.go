@@ -1,6 +1,3 @@
-// Declaration to Odea (PUT /api/v3/connector/installations): the fingerprint of the
-// binary, the body of the declaration and its formatting (capabilities,
-// spawned sessions, tree).
 package connector
 
 import (
@@ -23,10 +20,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Fingerprint: the short fingerprint of the binary (12 characters of its
-// sha256). The installed binary is read again at its fixed path
-// (~/.odea/bin/odea): an update replaces it by rename, and /proc/self/exe
-// would then follow the old file, now odea.precedent.
+// Reads the installed binary at its fixed path (~/.odea/bin/odea), not /proc/self/exe: an update
+// replaces it by rename, and /proc/self/exe would then follow the old file, now `odea.precedent`.
 func Fingerprint() string {
 	h := sha256.New()
 	exe, err := os.Executable()
@@ -57,11 +52,8 @@ func machineDecl(p *OrderedMap[PresentCapability], a, mk *OrderedMap[string]) Ma
 	return out
 }
 
-// modelsView: the declared form of a catalogue — a bare string for a bare
-// entry (the usual case), the described object `{id, label?, default?,
-// window?}` otherwise: NO other field, the server route is `extra=forbid`
-// (the pattern of the `modes` incident). The context window when the tool's
-// source says it (0: the field stays absent). contract.MaxModels at most.
+// Declared form of a model: a bare string, or the object `{id, label?, default?, window?}`. No other
+// field: the server route rejects unknown fields (`extra=forbid`).
 func modelsView(l []contract.CatalogModel) []any {
 	out := []any{}
 	for i, m := range l {
@@ -164,7 +156,6 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 	return entry
 }
 
-// DeclarationBody follows `corps_declaration`.
 func (c *Connector) DeclarationBody() *DeclarationBodyPayload {
 	inst := []DeclarationInstallation{}
 	c.mu.Lock()
@@ -202,10 +193,8 @@ func (c *Connector) DeclarationBody() *DeclarationBodyPayload {
 	}
 }
 
-// localAllowedGlobalMCPs reads config.json's `allowed_global_mcps` for the
-// declaration: nil when the key is absent, otherwise a (possibly empty) list
-// of the names Odea accepts. A name Odea would refuse is left out here and
-// stays allowed locally.
+// Nil when config.json has no `allowed_global_mcps` key. A name Odea would refuse is left out
+// here and stays allowed locally.
 func (c *Connector) localAllowedGlobalMCPs() *[]string {
 	list := mcpconf.ReadAllowedGlobals(c.Conf.GlobalMCPs())
 	if list == nil {
@@ -293,7 +282,6 @@ func decodeDeclaredInstallations(raw []byte) (lines, ignored []string) {
 	return lines, ignored
 }
 
-// Declare follows `declarer`.
 func (c *Connector) Declare() error {
 	c.declareMu.Lock()
 	defer c.declareMu.Unlock()
@@ -317,7 +305,6 @@ func (c *Connector) Declare() error {
 	return nil
 }
 
-// sortList: the keys of a declaration, sorted (`sorted(presentes)`).
 func sortList(o *OrderedMap[PresentCapability]) []string {
 	k := o.Keys()
 	sort.Strings(k)
@@ -327,16 +314,11 @@ func sortList(o *OrderedMap[PresentCapability]) []string {
 	return k
 }
 
-// ToOrderedDeclaration: like contract.ToDeclaration, as ordered objects in
-// the order of the vocabulary (the order of the methods of the Python
-// interface): `{"present": {...}, "missing": {...}}`.
 func ToOrderedDeclaration(states map[string]contract.State) (present *OrderedMap[PresentCapability], missing *OrderedMap[string]) {
 	present, missing, _ = ToOrderedDeclarationWithKinds(states)
 	return present, missing
 }
 
-// ToOrderedDeclarationWithKinds returns ordered present, missing, and
-// missing_kinds objects in vocabulary order.
 func ToOrderedDeclarationWithKinds(states map[string]contract.State) (present *OrderedMap[PresentCapability], missing, missingKinds *OrderedMap[string]) {
 	present = NewOrderedMap[PresentCapability]()
 	missing = NewOrderedMap[string]()
@@ -349,7 +331,6 @@ func ToOrderedDeclarationWithKinds(states map[string]contract.State) (present *O
 				Reliability: v.Reliability,
 				Precision:   v.Precision,
 			}
-			// the sub-capabilities, in the entry itself.
 			if len(v.Modes) > 0 {
 				entry.Modes = append([]string(nil), v.Modes...)
 			}
@@ -365,7 +346,6 @@ func ToOrderedDeclarationWithKinds(states map[string]contract.State) (present *O
 	return present, missing, missingKinds
 }
 
-// launchedData follows `LaunchedSession.donnees`: the known fields only.
 func launchedData(s *contract.LaunchedSession) LaunchedData {
 	return LaunchedData{
 		Job:        s.Job,
@@ -377,8 +357,6 @@ func launchedData(s *contract.LaunchedSession) LaunchedData {
 	}
 }
 
-// treeView: the JSON form of contract.Tree (Browse), empty fields omitted
-// as in the former direct formatting as pyjson.Object.
 func treeView(a *contract.Tree) TreeView {
 	entries := make([]TreeEntryView, 0, len(a.Entries))
 	for _, e := range a.Entries {
@@ -407,8 +385,6 @@ func treeView(a *contract.Tree) TreeView {
 	return out
 }
 
-// gapsView: the deviations the tool's adapter declares
-// (contract.ToolGaps), `[]` without them.
 func gapsView(o contract.Tool) []DeclarationGap {
 	out := []DeclarationGap{}
 	if e, ok := o.(contract.ToolGaps); ok {
@@ -423,8 +399,6 @@ func gapsView(o contract.Tool) []DeclarationGap {
 	return out
 }
 
-// compatibilityView returns the wire-ready /api/v3/ compatibility payload for
-// an installation, or nil when the tool is absent or declares no tested range.
 func compatibilityView(o contract.Tool, inst *contract.Installation) *contract.Compatibility {
 	if o == nil || inst == nil {
 		return nil

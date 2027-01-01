@@ -33,7 +33,7 @@ func TestRemovedToolSkippedUntilReinstalled(t *testing.T) {
 		t.Fatalf("Inventory.Tools while removed = %+v", bodyAbsent.Inventory.Tools)
 	}
 
-	// Tool is reinstalled on disk: DeclarationBody includes it so the server can reset removed -> detected.
+	// DeclarationBody includes a reinstalled tool so the server can reset removed -> detected.
 	conn.mu.Lock()
 	conn.installations[tool.Name()] = &contract.Installation{Binary: "/usr/local/bin/cursor-agent", Version: "1.0"}
 	conn.mu.Unlock()

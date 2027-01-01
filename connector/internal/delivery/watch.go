@@ -1,11 +1,7 @@
 package delivery
 
-// The idle watch of a ZCode session, service side: `odea attendre` holds a
-// connection open on the service socket; as long as it holds it, the service
-// says the session is "listening" in its stream (the watch no longer beats
-// to Odea with the token, which removes an audit finding). The watch reads
-// the mailbox itself (same atomic rename unread/ → read/ as ZCode: a single
-// way delivers a message); the service only serves to know it is up.
+// The watch holds a connection on the service socket, so the session counts as listening; it sends no token to Odea (an audit finding).
+// It reads the mailbox with the same atomic rename unread/ → read/ as ZCode, so a message is delivered one way only.
 
 import (
 	"encoding/json"
@@ -105,7 +101,7 @@ func (v *Watches) Wait(l *Deliverer, protocol int) local.RawLongCommand {
 			v.change(k, -1)
 			l.journal(fmt.Sprintf("watch for session %d stopped", s.SessionID))
 		}()
-		_, _ = io.Copy(io.Discard, c) // until the watch leaves (or the service stops)
+		_, _ = io.Copy(io.Discard, c)
 		return nil
 	}
 }

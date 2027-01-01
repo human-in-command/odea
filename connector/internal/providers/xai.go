@@ -1,20 +1,8 @@
 package providers
 
-// The xAI account used by Grok Build (`grok`).
-//
-// An account is declared ONLY when a readable credential source is present
-// (Grok Build's `~/.grok/auth.json` with an active token/key, a configured key
-// file `cle_fichier`, or `GROK_CODE_XAI_API_KEY` / `XAI_API_KEY` in the
-// environment) AND yields a stable identifier. Secrets (API keys, OAuth access
-// or refresh tokens, raw email addresses) never leave this package: the
-// identifier is either an explicit account/team ID (`xai:account:…`), a short
-// SHA-256 digest of the normalized email (`xai:user:…`), or a short SHA-256
-// digest of an API key (`xai:key:…`), never the secret itself nor its prefix.
-//
-// No quota endpoint of its own: the plan period is asked to Grok Build
-// itself (contract.PlanQuotas, wired by the connector), which gives no share
-// used. A 429 / quota-exhausted refusal during a turn is reported at once by
-// the `grok` tool adapter (`OnPlanExhausted`).
+// Secrets (API keys, OAuth tokens, raw emails) never leave this package: the identifier is an explicit account or team ID, or a short SHA-256 digest of the normalized email or of the API key, never the secret nor its prefix.
+// Grok Build has no quota endpoint of its own: the plan period is asked to Grok Build itself, which gives no share used.
+// A 429 or quota-exhausted refusal is reported at once by the grok tool adapter (OnPlanExhausted).
 
 import (
 	"crypto/sha256"
@@ -40,13 +28,11 @@ const xaiMaxKeyLen = 256
 
 var reXAISegment = regexp.MustCompile(`^[A-Za-z0-9._-]{1,80}$`)
 
-// XAI: the machine's xAI account (Grok Build).
 type XAI struct {
 	conf   *config.AccountConfig
 	home   string
 	getenv func(string) string
-	// Plan reads the plan period; nil: no tool adapter offers it.
-	Plan contract.PlanQuotas
+	Plan   contract.PlanQuotas
 }
 
 func newXAI(conf *config.AccountConfig) *XAI {
@@ -66,8 +52,7 @@ func (*XAI) AllMeans() map[string]contract.Means {
 	}
 }
 
-// ReadQuotasCondition: contract.ReadsQuotas. The plan period is that of the
-// login `grok` uses: no other account may receive it.
+// The plan period is that of the login `grok` uses: no other account may receive it.
 func (x *XAI) ReadQuotasCondition(c contract.LocalAccount) string {
 	if x.Plan == nil {
 		return "no Grok Build plan reader"
@@ -84,17 +69,13 @@ func (x *XAI) ReadQuotasCondition(c contract.LocalAccount) string {
 	return ""
 }
 
-// planLogin identifies what the plan client signs in with: the login of its
-// auth.json, else the API key of its environment. "" when it cannot be told:
-// a login that exists but cannot be read is never replaced by the key.
+// A login that exists but cannot be read is never replaced by the environment key.
 func (x *XAI) planLogin() string {
 	env := make(map[string]string)
 	for _, kv := range x.Plan.PlanQuotasEnv() {
 		k, v, _ := strings.Cut(kv, "=")
 		env[k] = v
 	}
-	// No configuration section: the client knows nothing of `credentials` or
-	// `key_file`.
 	client := &XAI{home: x.home, getenv: func(k string) string { return env[k] }}
 	if p := client.authPath(); p != "" {
 		raw, err := os.ReadFile(p)
@@ -117,7 +98,6 @@ func (x *XAI) planLogin() string {
 	return ""
 }
 
-// ReadQuotasConditionCode: contract.ReadsQuotasWithCode.
 func (x *XAI) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
 	if x.ReadQuotasCondition(c) != "" {
 		return apiv3.QuotaReadReadFailed
@@ -125,7 +105,6 @@ func (x *XAI) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCo
 	return ""
 }
 
-// ReadQuotas: contract.ReadsQuotas — the current plan period, share unknown.
 func (x *XAI) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	if why := x.ReadQuotasCondition(c); why != "" {
 		return nil, &contract.Failure{Reason: why, Code: apiv3.QuotaReadReadFailed}
@@ -133,8 +112,6 @@ func (x *XAI) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	return x.Plan.ReadPlanQuotas()
 }
 
-// authPath: where Grok Build stores its OAuth/login credentials (`~/.grok/auth.json`,
-// `$GROK_HOME/auth.json`, or the section's `credentials` / `identifiants`).
 func (x *XAI) authPath() string {
 	if x.conf != nil && !x.conf.Disabled && x.conf.Credentials != "" {
 		return machine.Expand(x.conf.Credentials)
@@ -150,7 +127,6 @@ func (x *XAI) authPath() string {
 	return filepath.Join(x.home, ".grok", "auth.json")
 }
 
-// keyFilePath: an optional file holding an xAI API key (`key_file` / `cle_fichier`).
 func (x *XAI) keyFilePath() string {
 	if x.conf != nil && !x.conf.Disabled && x.conf.KeyFile != "" {
 		return machine.Expand(x.conf.KeyFile)
@@ -158,8 +134,6 @@ func (x *XAI) keyFilePath() string {
 	return ""
 }
 
-// credential reads an API key: the configured key file, then Grok Build's
-// dedicated variable, then the standard `XAI_API_KEY`.
 func (x *XAI) credential() CredentialResult {
 	return FindCredential(keyFormat(xaiMaxKeyLen),
 		fileSource("key_file", x.keyFilePath()),
@@ -242,16 +216,8 @@ func (r *xaiRecord) first(getters ...func(*xaiRecordFields) jsonString) string {
 	return ""
 }
 
-// XAIAuthIdentifier (pure): derives a stable, secret-free account identifier
-// from the contents of Grok Build's `auth.json` ("" if no active credential or
-// no stable identifier is present). Neither tokens nor keys nor raw email
-// addresses are returned.
-//
-// The document is read at its root first. When the root yields nothing, every
-// nested object is read as a credential record of its own: recent Grok Build
-// versions store the record under a dynamic key (`"<oidc_issuer>::<uuid>"`)
-// that cannot be listed in advance. Records are visited in key order, so the
-// result of a file never depends on the order its keys were written in.
+// Records are read in key order, so the result never depends on the order the keys were written in.
+// Recent Grok Build versions store the login record under a dynamic key (`<oidc_issuer>::<uuid>`) that cannot be listed in advance: when the root yields nothing, each nested object is read as a record.
 func XAIAuthIdentifier(raw []byte) string {
 	var root xaiRecord
 	if json.Unmarshal(raw, &root) == nil {
@@ -274,9 +240,6 @@ func XAIAuthIdentifier(raw []byte) string {
 	return ""
 }
 
-// xaiRecordIdentifier: the identifier of one credential record, read at its
-// root and inside its common nested objects; "" without an active credential
-// or without a stable identifier.
 func xaiRecordIdentifier(doc *xaiRecord) string {
 	credGetters := []func(*xaiRecordFields) jsonString{
 		func(f *xaiRecordFields) jsonString { return f.AccessToken },
@@ -319,9 +282,7 @@ func xaiRecordIdentifier(doc *xaiRecord) string {
 	if team != "" {
 		return "xai:account:" + team
 	}
-	// `key` is the JWT of a record stored under a dynamic key. It is never
-	// digested as an API key: a JWT that yields no subject rotates at each
-	// refresh, so the record is refused rather than declared unstable.
+	// A JWT under a dynamic key is never digested as an API key: without a subject it rotates at each refresh, so the record is refused.
 	for _, tkGet := range []func(*xaiRecordFields) jsonString{
 		func(f *xaiRecordFields) jsonString { return f.IDToken },
 		func(f *xaiRecordFields) jsonString { return f.IDTokenCC },
@@ -368,8 +329,7 @@ func sanitizeSegment(s string) string {
 	return s
 }
 
-// jwtSubject extracts sanitized `sub` and optional `org_id`/`team_id` claims
-// from a JWT payload without verifying or returning the token itself.
+// The JWT payload is read without verifying its signature, and the token itself is never returned.
 func jwtSubject(tok string) (sub, org string) {
 	parts := strings.Split(tok, ".")
 	if len(parts) != 3 || parts[1] == "" {
@@ -396,8 +356,6 @@ func jwtSubject(tok string) (sub, org string) {
 	return sub, org
 }
 
-// detectIdentifier resolves a stable identifier from local xAI credentials
-// (auth.json, configured key file, or environment key), returning "" if absent.
 func (x *XAI) detectIdentifier() string {
 	if p := x.authPath(); p != "" && machine.IsRegularFile(p) {
 		if raw, err := os.ReadFile(p); err == nil {
@@ -412,8 +370,6 @@ func (x *XAI) detectIdentifier() string {
 	return ""
 }
 
-// MachineAccounts declares one xAI account only when a readable credential
-// source yields a stable identifier (never the secret itself).
 func (x *XAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	ident := x.detectIdentifier()
 	if ident == "" {
@@ -441,8 +397,6 @@ func (x *XAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	}}, nil
 }
 
-// Identifier returns the stable, secret-free identifier (`xai:account:…`,
-// `xai:user:…`, or `xai:key:<digest>`).
 func (*XAI) Identifier(c contract.LocalAccount) string {
 	s := c.Conf.IdentityKey
 	return s

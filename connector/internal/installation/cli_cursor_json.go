@@ -12,8 +12,8 @@ type orderedEntry struct {
 	Value json.RawMessage
 }
 
-// orderedObject preserves JSON object key order and raw value bytes (including
-// large integers and nested formatting) across read-modify-write passes.
+// Keeps key order and raw value bytes (large integers, nested formatting): the other
+// fields must come back unchanged after a read-modify-write.
 type orderedObject struct {
 	entries []orderedEntry
 	index   map[string]int

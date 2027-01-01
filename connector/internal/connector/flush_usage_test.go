@@ -13,8 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestFlushTarget: the session a terminate action names, read from its
-// parameters (key required, server id carried when present).
 func TestFlushTarget(t *testing.T) {
 	int64Ptr := func(v int64) *int64 { return &v }
 	cases := []struct {
@@ -47,13 +45,12 @@ func TestFlushTarget(t *testing.T) {
 	}
 }
 
-// TestSessionIDOfKey: the server id of a session key among the served ones.
 func TestSessionIDOfKey(t *testing.T) {
 	list := []ServedSession{
 		{Session: apiv3.Session{SessionID: 5, SessionKey: s("a")}, hasIntID: true, idKey: "5"},
 		{Session: apiv3.Session{SessionID: 7, SessionKey: s("b")}, hasIntID: true, idKey: "7"},
 		{Session: apiv3.Session{SessionID: 0, SessionKey: s("z")}, hasIntID: true, idKey: "0"},
-		{Session: apiv3.Session{SessionKey: s("c")}}, // no id: not usable
+		{Session: apiv3.Session{SessionKey: s("c")}},
 	}
 	cases := []struct {
 		name     string
@@ -78,8 +75,6 @@ func TestSessionIDOfKey(t *testing.T) {
 	}
 }
 
-// TestServedSessions: the filter of the GET /api/v3/connector/sessions
-// answer (same as ReadSessions).
 func TestServedSessions(t *testing.T) {
 	got := servedSessions([]byte(`{"sessions":[{"session_id":1},{"session_key":"x"},3,"noise"]}`))
 	if len(got) != 1 {
@@ -126,10 +121,6 @@ func (t *stubActivityTool) ReadTokens(*contract.LocalSession) (*contract.Tokens,
 }
 func (t *stubActivityTool) ReadTokensCondition(*contract.LocalSession) string { return "" }
 
-// TestFlushSessionUsageInterleavedWithSessionsRound reproduces the handoff
-// race where FlushSessionUsage runs while SessionsRound is in flight, and
-// verifies that no stale or duplicate PUT /api/v3/connector/activity is sent,
-// while a newer reading at flush time is never dropped.
 func TestFlushSessionUsageInterleavedWithSessionsRound(t *testing.T) {
 	before := api.Transport
 	api.Transport = &http.Transport{}
@@ -174,8 +165,6 @@ func TestFlushSessionUsageInterleavedWithSessionsRound(t *testing.T) {
 		activities: map[string]activitySend{},
 	}
 
-	// While SessionsRound is reading the session, a handoff terminate triggers
-	// FlushSessionUsage with newer state/tokens.
 	tool.mu.Lock()
 	tool.onReadTokens = func() {
 		tool.mu.Lock()
@@ -211,7 +200,6 @@ func TestFlushSessionUsageInterleavedWithSessionsRound(t *testing.T) {
 		t.Fatalf("expected flushed newer tokens (120), got %s", firstBody)
 	}
 
-	// Flushing again with the exact same reading skips the duplicate send.
 	sid := int64(7)
 	c.FlushSessionUsage(tool.Name(), "k1", &sid)
 	putMu.Lock()
@@ -221,7 +209,6 @@ func TestFlushSessionUsageInterleavedWithSessionsRound(t *testing.T) {
 		t.Fatalf("PUT /activity count after identical flush = %d, want 1", gotCount)
 	}
 
-	// Flushing after new tokens arrived never drops the last reading.
 	tool.mu.Lock()
 	tool.tokens.Input = 150
 	tool.tokens.Requests = 3
@@ -304,9 +291,6 @@ func TestTerminateAfterFlushTolerance(t *testing.T) {
 	}
 }
 
-// Only an end that leaves nobody to take over stops what the session left: a
-// handoff and a hibernation have a successor, and a reason that is absent or
-// unknown stops nothing.
 func TestStopsLeftoversByEndReason(t *testing.T) {
 	want := map[apiv3.SessionEndReason]bool{apiv3.SessionEndStopRequested: true, apiv3.SessionEndFailed: true}
 	for _, r := range apiv3.AllSessionEndReasons() {

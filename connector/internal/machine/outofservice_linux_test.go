@@ -9,16 +9,11 @@ import (
 	"testing"
 )
 
-// probeTrial: a fake probeScope (injected variable) that counts its calls
-// and captures the environment the real probe would pass (userSystemdEnv),
-// answering a scripted sequence — no process is started.
 type probeTrial struct {
 	calls int
 	envs  [][]string
 }
 
-// trialProbe: no XDG_RUNTIME_DIR in the connector's environment, a user
-// runtime dir that exists, binaries found, and the fake probe above.
 func trialProbe(t *testing.T, answers []scopeSupport) (*probeTrial, string) {
 	t.Helper()
 	t.Setenv("XDG_RUNTIME_DIR", "")
@@ -61,8 +56,6 @@ func TestOutsideServiceSameXdgRuntimeDirAsProbe(t *testing.T) {
 	tr, run := trialProbe(t, []scopeSupport{scopeWithOOMD, scopeWithOOMD})
 	tool := []string{"vibe", "--prompt"}
 
-	// Without XDG_RUNTIME_DIR: the launch carries the addition (env prefix —
-	// env execs, same PID) and the probe's environment carries the same value.
 	got := OutsideService(tool, "odea-vibe-test-a")
 	want := []string{"/usr/bin/env", "XDG_RUNTIME_DIR=" + run, "/usr/bin/systemd-run",
 		"--user", "--scope", "--collect", "--quiet",
@@ -78,8 +71,6 @@ func TestOutsideServiceSameXdgRuntimeDirAsProbe(t *testing.T) {
 		t.Errorf("probe environment carries no XDG_RUNTIME_DIR=%s while the launch prefix does: %q", run, tr.envs[0])
 	}
 
-	// With XDG_RUNTIME_DIR set: no addition on either side — the probe
-	// inherits the variable, the launch carries no prefix.
 	t.Setenv("XDG_RUNTIME_DIR", "/custom/run")
 	got = OutsideService(tool, "odea-vibe-test-b")
 	want = []string{"/usr/bin/systemd-run", "--user", "--scope", "--collect", "--quiet",
@@ -93,7 +84,6 @@ func TestOutsideServiceSameXdgRuntimeDirAsProbe(t *testing.T) {
 	}
 }
 
-// Fallback to dedicated slice when ManagedOOMMemoryPressure=kill is unsupported.
 func TestOutsideServiceFallbackWithoutOOMProperty(t *testing.T) {
 	trial, run := trialProbe(t, []scopeSupport{scopeSliceOnly})
 	tool := []string{"vibe", "--prompt"}
@@ -111,8 +101,6 @@ func TestOutsideServiceFallbackWithoutOOMProperty(t *testing.T) {
 	}
 }
 
-// The env binary is looked up before the probe: when the addition cannot be
-// carried, the command goes as is and the probe is not run for nothing.
 func TestOutsideServiceEnvLookupBeforeProbe(t *testing.T) {
 	tr, _ := trialProbe(t, []scopeSupport{scopeWithOOMD})
 	lookPathFunc = func(name string) (string, error) {
@@ -122,7 +110,7 @@ func TestOutsideServiceEnvLookupBeforeProbe(t *testing.T) {
 		case "vibe":
 			return "/usr/bin/vibe", nil
 		}
-		return "", fmt.Errorf("not found: %s", name) // no "env"
+		return "", fmt.Errorf("not found: %s", name)
 	}
 	tool := []string{"vibe", "--prompt"}
 	if got := OutsideService(tool, "odea-vibe-test-c"); !reflect.DeepEqual(got, tool) {
@@ -133,15 +121,10 @@ func TestOutsideServiceEnvLookupBeforeProbe(t *testing.T) {
 	}
 }
 
-// #1069: a systemd-run that fails after a successful probe. The fake probe
-// succeeds for the first launch, then fails: the next launch re-probes and
-// the command goes as is — a systemd-run failure is never read as the
-// tool's error — and the probe is replayed again before the following one.
 func TestOutsideServiceReprobesBeforeEveryLaunch(t *testing.T) {
 	tr, _ := trialProbe(t, []scopeSupport{scopeWithOOMD, scopeUnsupported, scopeSliceOnly})
 	tool := []string{"vibe", "--prompt"}
 
-	// Launch 1: the probe succeeds → wrapped.
 	if got := OutsideService(tool, "odea-vibe-test-1"); len(got) == len(tool) {
 		t.Errorf("probe succeeded: want the wrapped command, got %q", got)
 	}
@@ -149,8 +132,6 @@ func TestOutsideServiceReprobesBeforeEveryLaunch(t *testing.T) {
 		t.Fatalf("probe calls: %d, want 1", tr.calls)
 	}
 
-	// systemd-run fails after the successful probe: the next launch
-	// re-probes and goes as is.
 	if got := OutsideService(tool, "odea-vibe-test-2"); !reflect.DeepEqual(got, tool) {
 		t.Errorf("failing systemd-run: got %q, want the command as is %q", got, tool)
 	}
@@ -158,7 +139,6 @@ func TestOutsideServiceReprobesBeforeEveryLaunch(t *testing.T) {
 		t.Errorf("probe calls: %d, want 2 (replayed before the next launch)", tr.calls)
 	}
 
-	// The probe is replayed again before the following launch.
 	if got := OutsideService(tool, "odea-vibe-test-3"); len(got) == len(tool) {
 		t.Errorf("probe succeeded again: want the wrapped command, got %q", got)
 	}
@@ -167,8 +147,6 @@ func TestOutsideServiceReprobesBeforeEveryLaunch(t *testing.T) {
 	}
 }
 
-// prefixEnv: the addition travels in the command line; env execs the
-// command (same PID, same outputs) and the input slice is not mutated.
 func TestPrefixEnv(t *testing.T) {
 	argv := []string{"/usr/bin/systemd-run", "--user", "--scope", "--", "vibe", "--prompt"}
 	got := prefixEnv("/usr/bin/env", argv, "/run/user/1000")

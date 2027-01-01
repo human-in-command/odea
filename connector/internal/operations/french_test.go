@@ -8,7 +8,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// The service counts the French words the command says it was called with.
 func TestServiceCountsFrenchWords(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {

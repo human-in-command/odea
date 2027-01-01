@@ -1,7 +1,6 @@
 package stale
 
-// Fixtures faithful to two real findings. Everything happens in throwaway folders
-// (t.TempDir), never in the real ~/.claude.
+// Everything happens in throwaway folders (t.TempDir), never in the real ~/.claude.
 
 import (
 	"os"
@@ -11,7 +10,7 @@ import (
 	"testing"
 )
 
-// NomadSkill: a skill found on one laptop. It quotes `/v2/`, which V1Skill lets pass.
+// Quotes `/v2/`, which V1Skill must let pass.
 const NomadSkill = `---
 name: agora
 description: Agora v2, la messagerie des agents
@@ -103,7 +102,6 @@ func TestUserSkills(t *testing.T) {
 	h := t.TempDir()
 	skills := filepath.Join(h, "skills")
 	write(t, filepath.Join(skills, "mon-skill", "SKILL.md"), "---\nname: mon-skill\n---\nagora aide\n")
-	// None is installed any more: a skill named `agora` is reported even without a pattern.
 	write(t, filepath.Join(skills, "agora", "SKILL.md"), "# Agora\nagora aide\n")
 	write(t, filepath.Join(skills, "messagerie", "SKILL.md"), "lancer agora-watch\n")
 	write(t, filepath.Join(skills, "vide", "README.md"), "agora-watch\n")
@@ -148,7 +146,6 @@ func TestRootAndParentGuides(t *testing.T) {
 	repo := filepath.Join(projects, "perso", "agora")
 	write(t, filepath.Join(repo, ".claude", "CLAUDE.md"), "export AGORA_MUTE=1\n")
 	write(t, filepath.Join(repo, "CLAUDE.md"), "agora aide\n")
-	// The lobby (`~/projects/AGENTS.md`) is read by all repositories below.
 	write(t, filepath.Join(projects, "AGENTS.md"), "en-tête X-Agora-Agent\n")
 	write(t, filepath.Join(h, "AGENTS.md"), "agora-relay\n")
 	other := filepath.Join(projects, "pro", "x")
@@ -191,7 +188,6 @@ func TestImportOutsideRepositoryNotFollowed(t *testing.T) {
 	}
 }
 
-// One level only; neither code, nor an address.
 func TestImportsOneLevel(t *testing.T) {
 	h := t.TempDir()
 	repo := filepath.Join(h, "depot")

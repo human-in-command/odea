@@ -122,7 +122,7 @@ func TestAvailableVersionReadings(t *testing.T) {
 		name    string
 		version string
 		err     error
-		want    string // "": unknown
+		want    string
 	}{
 		{"newer", "2.0.0", nil, "2.0.0"},
 		{"same", "1.0.0", nil, "1.0.0"},

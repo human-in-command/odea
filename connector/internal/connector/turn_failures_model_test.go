@@ -26,7 +26,6 @@ func TestTurnCutByUsageLimitIsReportedAtOnce(t *testing.T) {
 	if !troubles.due("claude|a", contract.TurnResult{Key: "a", Cause: cut}, now) {
 		t.Fatal("a turn cut by a usage limit is said at once")
 	}
-	// A momentary rate limit is not a cut: it waits for the next failures.
 	if troubles.due("claude|b", contract.TurnResult{Key: "b", Cause: "rate limit exceeded, retry later"}, now) {
 		t.Fatal("a rate limit is not a usage limit")
 	}

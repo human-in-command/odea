@@ -25,8 +25,6 @@ func (in *installation) apply(d *Detection, dc Decisions, av *Progress) {
 	av.Finish(code)
 }
 
-// applySteps: the steps in order; a failed step that the next ones depend on
-// ends the application.
 func (in *installation) applySteps(d *Detection, dc Decisions, av *Progress) int {
 	for _, l := range Summarize(d, dc) {
 		av.Report("choice: " + l)
@@ -74,8 +72,7 @@ func runStep(av *Progress, name string, step func() error) bool {
 	return true
 }
 
-// cleanUpPreviousInstall: the old installation, only what the user ticked —
-// before enrollment (an old token of this name is revoked first).
+// Only what the user ticked is cleaned, before enrollment: an old token of this name is revoked first.
 func (in *installation) cleanUpPreviousInstall(d *Detection, dc Decisions, av *Progress) {
 	if !dc.CleanupRequested(d) {
 		return
@@ -87,8 +84,6 @@ func (in *installation) cleanUpPreviousInstall(d *Detection, dc Decisions, av *P
 	av.Succeed()
 }
 
-// enrollmentStep: a machine already enrolled keeps its token; another one is
-// enrolled.
 func (in *installation) enrollmentStep(dc Decisions, av *Progress) bool {
 	av.Start("Enrollment")
 	if in.token == "" {
@@ -105,8 +100,6 @@ func (in *installation) enrollmentStep(dc Decisions, av *Progress) bool {
 	return true
 }
 
-// enroll: the token obtained from Odea and written, the name and the
-// publication key kept.
 func (in *installation) enroll(machineName string, av *Progress) bool {
 	tok, name, pubKey, err := in.requestToken(machineName, av)
 	if err == nil {
@@ -125,9 +118,6 @@ func (in *installation) enroll(machineName string, av *Progress) bool {
 	return true
 }
 
-// requestToken: by the installation code when there is one, else by the short
-// code confirmed in Odea. Returns the token, the machine name and the
-// publication key.
 func (in *installation) requestToken(machineName string, av *Progress) (string, string, string, error) {
 	if in.o.Code == "" {
 		return EnrollShortCode(in.url, machineName, in.account(), av.Row)
@@ -136,8 +126,6 @@ func (in *installation) requestToken(machineName string, av *Progress) (string, 
 	return tok, name, pubKey, explainCodeRefusal(err, machineName, in.startAgain())
 }
 
-// explainCodeRefusal: the refusals of an installation code that the person can
-// act on, in words; any other error as is. Pure.
 func explainCodeRefusal(err error, machineName, startAgain string) error {
 	if r := (enrollmentRefusal{}); errors.As(err, &r) {
 		switch r.ErrorName {
@@ -150,8 +138,7 @@ func explainCodeRefusal(err error, machineName, startAgain string) error {
 	return err
 }
 
-// sendChoices: the choices sent to Odea; a failure does not stop the
-// installation.
+// Sending the choices is not fatal: a failure does not stop the installation.
 func (in *installation) sendChoices(d *Detection, dc Decisions, av *Progress) {
 	av.Start("Choices sent to Odea")
 	body := ChoicesBody(d, dc)
@@ -180,11 +167,9 @@ func choicesSummary(body map[string]map[string]string) string {
 	return fmt.Sprintf("%s, %d root(s), %d account(s)", toolsSummary, len(body["roots"]), len(body["tool_accounts"]))
 }
 
-// wireTools: the hooks, the cursor-agent permission and the PATH link.
 func (in *installation) wireTools(d *Detection, dc Decisions, av *Progress) bool {
 	hooks := func() error { return in.installHooks(dc.RetainedTools(d), av) }
-	// Shell(odea) in cli-config.json, if cursor-agent is selected.
-	// Unreadable or malformed file: we warn and continue.
+	// An unreadable or malformed cli-config.json only warns: the installation goes on.
 	permission := func() error {
 		line, fatal := permissionFollowUp(in.setCLIPermission(dc.RetainedTools(d)))
 		if fatal == nil {
@@ -223,24 +208,19 @@ func (in *installation) retainedBinaries(d *Detection, dc Decisions) map[string]
 	return out
 }
 
-// VerificationWait: the time left to the service to read Odea's choices
-// before judging its capabilities.
+// Time for the service to read the choices sent to it before its capabilities are judged.
 var VerificationWait = 20 * time.Second
 
-// choicesNotYetRead: the service has not applied yet the choices just sent
-// back. "à confirmer", or still "exclu" for a selected tool (ticking
-// cursor-ide again made the check fail before this application). Another
-// reason (binary not found…) is already the judgement, we do not repeat it.
+// The service has not applied the choices just sent back yet: a tool ticked again still reads
+// `exclu` (or `à confirmer`) until it does. Any other reason is already the verdict.
 func choicesNotYetRead(lines []string) bool {
 	s := strings.Join(lines, "\n")
 	return strings.Contains(s, connector.DecisionSentence(connector.ToConfirm)) ||
 		strings.Contains(s, connector.DecisionSentence(connector.IsExcluded))
 }
 
-// verify: can each selected tool spawn and terminate a session, seen from
-// the SERVICE (its PATH, its choices)? Yes or no, with the reason and the
-// action. As long as the service has not read again the choices just sent
-// back, we wait (to be confirmed, or still excluded).
+// Checked from the service, not the installer: its PATH and its choices decide. The check
+// waits while the service has not read the choices just sent back.
 func (in *installation) verify(retained map[string]bool, av *Progress) {
 	if len(retained) == 0 {
 		return
@@ -307,8 +287,6 @@ func toolSignal(m contract.Machine, socket string) ([]connector.ToolView, error)
 	return connector.ToolsFromResponse(toolsRaw), nil
 }
 
-// setUpFolder: ~/.odea (0700) and its subfolders; the binary in place if
-// it runs from elsewhere.
 func (in *installation) setUpFolder() (bool, error) {
 	for _, d := range []string{in.c.Folder, in.c.Bin, in.c.State, in.c.Run, filepath.Dir(in.c.Journal), in.c.Backups} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -318,7 +296,7 @@ func (in *installation) setUpFolder() (bool, error) {
 	if err := os.Chmod(in.c.Folder, 0o700); err != nil {
 		return false, err
 	}
-	if err := machine.ProtectDir(in.c.Folder); err != nil { // Windows: user-only ACL
+	if err := machine.ProtectDir(in.c.Folder); err != nil {
 		return false, fmt.Errorf("%s: cannot set user-only ACL (%v)", in.c.Folder, err)
 	}
 	exe, err := os.Executable()
@@ -336,7 +314,7 @@ func (in *installation) setUpFolder() (bool, error) {
 		if sameContents(exe, in.c.Binary) {
 			return false, nil
 		}
-		if err := update.Release(in.c.Previous); err != nil { // Windows: an old binary still running
+		if err := update.Release(in.c.Previous); err != nil {
 			return false, err
 		}
 		if err := os.Rename(in.c.Binary, in.c.Previous); err != nil {
@@ -355,8 +333,6 @@ func sameContents(a, b string) bool {
 	return err1 == nil && err2 == nil && string(x) == string(y)
 }
 
-// configure: config.json with the address and the exclusions (created if
-// missing; a backup if it changes).
 func (in *installation) configure(exclusions []string, binaries map[string]string, av *Progress) error {
 	conf, err := readConf(in.c.Config)
 	if err != nil {
@@ -411,8 +387,6 @@ func (in *installation) configure(exclusions []string, binaries map[string]strin
 	return nil
 }
 
-// installHooks: the hooks of the selected tools (contrat.Hooks); those of the
-// others removed. A tool without this capability simply has nothing to set.
 func (in *installation) installHooks(retained map[string]bool, av *Progress) error {
 	for _, o := range theTools(in.o.Computer) {
 		h, ok := o.(contract.Hooks)
@@ -434,7 +408,6 @@ func (in *installation) installHooks(retained map[string]bool, av *Progress) err
 	return nil
 }
 
-// setUpService: the unit (launchd, task), enabled, then the socket awaited.
 func (in *installation) setUpService(av *Progress, restart bool) error {
 	if err := update.ClearTrial(in.c.Update); err != nil {
 		return err

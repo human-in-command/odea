@@ -7,8 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// warningLines formats each warning of a write with the command that fixes it,
-// using only the panels carried by the server's warning.
 func warningLines(thread, docID string, warnings []apiv3.DeckWarning) []string {
 	var out []string
 	for _, w := range warnings {
@@ -76,7 +74,6 @@ func (g *Operations) shownDocLines(thread, docID string, warnings []apiv3.DeckWa
 	return lines
 }
 
-// appendWarnings adds the warning lines under what the human will see, if any.
 func appendWarnings(out string, lines []string) string {
 	if len(lines) == 0 {
 		return out

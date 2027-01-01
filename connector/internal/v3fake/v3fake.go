@@ -1,8 +1,5 @@
-// Package v3fake holds the fake of the server's API that the connector tests
-// answer with. A call to a route the server does not list fails the test, and
-// a reply or a request body that the shared type of its route cannot hold
-// fails it too. Only
-// tests import it.
+// Package v3fake answers the connector tests from the server's API contract: a call to a route the server does not list,
+// or a reply or request body its shared type cannot hold, fails the test.
 package v3fake
 
 import (
@@ -54,8 +51,6 @@ var routes = func() []route {
 	return out
 }()
 
-// match returns the listed template that serves a call, parameters written
-// `{}`; the template with the fewest of them wins.
 func match(method, path string) (string, error) {
 	bare, _, _ := strings.Cut(path, "?")
 	segments := strings.Split(bare, "/")
@@ -100,8 +95,6 @@ type unserved struct {
 // and the code under test receives the whole of it.
 func Unserved(reply any, fields ...string) any { return unserved{reply: reply, fields: fields} }
 
-// OffContract is a reply the server's type of the route cannot hold: nothing
-// but the route is checked.
 func OffContract(reply any) any { return unserved{reply: reply, whole: true} }
 
 func split(reply any) (received, checked any, err error) {
@@ -128,7 +121,6 @@ func split(reply any) (received, checked any, err error) {
 	return u.reply, tree, nil
 }
 
-// drop removes a key everywhere in a decoded JSON tree.
 func drop(tree any, key string) {
 	switch node := tree.(type) {
 	case []any:
@@ -147,16 +139,14 @@ func drop(tree any, key string) {
 	}
 }
 
-// sent holds a request body against the server's type of its route, when the
-// route has one: a body the type cannot hold fails the test, and the fake is
-// not called. A json.RawMessage is a body written off the contract on purpose.
+// A json.RawMessage body is written off the contract on purpose: it is not checked.
 func sent(t testing.TB, method, path string, body any) error {
 	if t != nil {
 		t.Helper()
 	}
 	served, err := match(method, path)
 	if err != nil {
-		return nil // the route check reports it with the reply
+		return nil
 	}
 	shape, named := requests[served]
 	if !named {
@@ -177,8 +167,7 @@ func sent(t testing.TB, method, path string, body any) error {
 	return nil
 }
 
-// check holds a call and its reply against the server. A json.RawMessage is a
-// reply a test writes off the contract on purpose: it is not checked.
+// A json.RawMessage reply is written off the contract on purpose: it is not checked.
 func check(method, path string, reply any) error {
 	served, err := match(method, path)
 	if err != nil {
@@ -220,7 +209,6 @@ func fail(t testing.TB, err error) error {
 	return err
 }
 
-// Route fails the test when the server lists no such route.
 func Route(t testing.TB, method, path string) {
 	if t != nil {
 		t.Helper()
@@ -230,8 +218,6 @@ func Route(t testing.TB, method, path string) {
 	}
 }
 
-// Reply is v as the client returns it: the reply of `route`, such as
-// "GET /api/v3/pulse", for a test that hands it to a formatting function.
 func Reply(t testing.TB, route string, v any) any {
 	if t != nil {
 		t.Helper()
@@ -247,7 +233,6 @@ func Reply(t testing.TB, route string, v any) any {
 	return received
 }
 
-// JSON is a shared value as the client returns it, keys in order.
 func JSON(v any) *pyjson.Object {
 	raw, err := json.Marshal(v)
 	if err != nil {
@@ -280,7 +265,6 @@ func answer(t testing.TB, method, path string, reply any, err error) (any, error
 	return received, nil
 }
 
-// Deposit wraps a fake of a binary POST `(path, bytes)`.
 func Deposit(test testing.TB, fake func(path string, bytesList []byte) (any, error)) func(path string, bytesList []byte) (json.RawMessage, error) {
 	return func(path string, bytesList []byte) (json.RawMessage, error) {
 		reply, err := fake(path, bytesList)
@@ -292,7 +276,6 @@ func Deposit(test testing.TB, fake func(path string, bytesList []byte) (any, err
 	}
 }
 
-// Download wraps a fake of a binary GET `(path)`.
 func Download(t testing.TB, fake func(path string) (*api.File, error)) func(path string) (*api.File, error) {
 	return func(path string) (*api.File, error) {
 		Route(t, "GET", path)
@@ -300,7 +283,6 @@ func Download(t testing.TB, fake func(path string) (*api.File, error)) func(path
 	}
 }
 
-// Call wraps a fake of the shape `(method, path, body)`.
 func Call(t testing.TB, fake func(method, path string, body any) (any, error)) func(method, path string, body any) (any, error) {
 	return func(method, path string, body any) (any, error) {
 		if err := sent(t, method, path, body); err != nil {
@@ -311,7 +293,6 @@ func Call(t testing.TB, fake func(method, path string, body any) (any, error)) f
 	}
 }
 
-// SessionCall wraps a fake of the shape `(method, path, body, session)`.
 func SessionCall(t testing.TB, fake func(method, path string, body any, session int64) (any, error)) func(method, path string, body any, session int64) (any, error) {
 	return func(method, path string, body any, session int64) (any, error) {
 		if err := sent(t, method, path, body); err != nil {
@@ -322,7 +303,6 @@ func SessionCall(t testing.TB, fake func(method, path string, body any, session 
 	}
 }
 
-// TimedCall wraps a fake of the shape `(method, path, body, timeout, session)`.
 func TimedCall(t testing.TB, fake func(method, path string, body any, timeout time.Duration, session int64) (any, error)) func(method, path string, body any, timeout time.Duration, session int64) (any, error) {
 	return func(method, path string, body any, timeout time.Duration, session int64) (any, error) {
 		if err := sent(t, method, path, body); err != nil {

@@ -2,11 +2,8 @@
 
 package update
 
-// On Windows, a running executable can be RENAMED but neither deleted nor
-// replaced: `rename` onto a running target fails. Before renaming onto
-// `chemin`, we set it aside: deleted if it is free, otherwise renamed next
-// to it (`<chemin>.ancien-<n>`), deleted in a later pass once nothing holds
-// it any more.
+// On Windows a running executable can be renamed but neither deleted nor replaced: a rename onto it fails.
+// So the old file is set aside: deleted if free, else renamed to `<path>.ancien-<n>` and deleted in a later pass.
 
 import (
 	"os"
@@ -15,12 +12,10 @@ import (
 	"time"
 )
 
-// Release: `chemin` no longer exists (deleted or set aside); nil if it did
-// not exist.
 func Release(path string) error {
 	oldOnes, _ := filepath.Glob(path + ".ancien-*")
 	for _, a := range oldOnes {
-		_ = os.Remove(a) // those that nothing holds any more
+		_ = os.Remove(a)
 	}
 	if _, err := os.Lstat(path); os.IsNotExist(err) {
 		return nil

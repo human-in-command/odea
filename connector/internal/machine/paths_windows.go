@@ -2,11 +2,6 @@
 
 package machine
 
-// Windows paths: equivalents of paths_unix.go, based on `path/filepath`
-// (which already knows `\` and drive letters) rather than on the POSIX
-// version ported from Python. Repository discovery has its own normalized
-// paths (WindowsPath, discovery_windows_pure.go).
-
 import "path/filepath"
 
 func RealPath(path string) string {
@@ -20,8 +15,6 @@ func RealPath(path string) string {
 	return filepath.Clean(abs)
 }
 
-// Base follows filepath.Base (os.path.basename, native Windows).
 func Base(p string) string { return filepath.Base(p) }
 
-// Dir follows filepath.Dir (os.path.dirname, native Windows).
 func Dir(p string) string { return filepath.Dir(p) }

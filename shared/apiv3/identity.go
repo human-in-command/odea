@@ -3,7 +3,6 @@ package apiv3
 // ActorKind identifies the authentication class of an incoming request.
 type ActorKind string
 
-// Actor kinds.
 const (
 	ActorAnonymous ActorKind = "anonymous"
 	ActorMachine   ActorKind = "machine"
@@ -12,7 +11,6 @@ const (
 	ActorGateway   ActorKind = "gateway"
 )
 
-// AllActorKinds returns every actor kind.
 func AllActorKinds() []ActorKind {
 	return []ActorKind{
 		ActorAnonymous,
@@ -23,7 +21,6 @@ func AllActorKinds() []ActorKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k ActorKind) Valid() bool {
 	switch k {
 	case ActorAnonymous, ActorMachine, ActorSession, ActorOperator, ActorGateway:
@@ -36,18 +33,15 @@ func (k ActorKind) Valid() bool {
 // MessageDisplay is the display size hint of a thread message.
 type MessageDisplay string
 
-// Message display modes.
 const (
 	MessageDisplayInline MessageDisplay = "inline"
 	MessageDisplayLarge  MessageDisplay = "large"
 )
 
-// AllMessageDisplays returns every message display mode.
 func AllMessageDisplays() []MessageDisplay {
 	return []MessageDisplay{MessageDisplayInline, MessageDisplayLarge}
 }
 
-// Valid reports whether d is one of the closed list.
 func (d MessageDisplay) Valid() bool {
 	switch d {
 	case MessageDisplayInline, MessageDisplayLarge:

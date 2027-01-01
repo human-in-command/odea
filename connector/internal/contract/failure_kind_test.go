@@ -12,23 +12,19 @@ func TestClassifyFailure(t *testing.T) {
 		cause string
 		want  apiv3.TurnFailureKind
 	}{
-		// the real sentence, model id in the middle of it — including a dotted id
 		{"Not Found: The requested model demo-7b does not exist (HTTP 404)", apiv3.TurnFailureModelGone},
 		{"The requested model lab/some-model does not exist", apiv3.TurnFailureModelGone},
 		{"The requested model lab/some-1.1:free does not exist", apiv3.TurnFailureModelGone},
 		{"Not Found: The requested model lab/some-1.1:free does not exist. Please use an exact model id as listed on the provider's page (HTTP 404)", apiv3.TurnFailureModelGone},
 		{"openrouter: model_not_found", apiv3.TurnFailureModelGone},
 		{"unknown model: demo-7b", apiv3.TurnFailureModelGone},
-		// quoted ids and the was/is/has been forms
 		{"The model `some-1.1` does not exist", apiv3.TurnFailureModelGone},
 		{"The model `some-1.1` was not found", apiv3.TurnFailureModelGone},
 		{"model some-1.1 was not found", apiv3.TurnFailureModelGone},
 		{"model x is no longer available", apiv3.TurnFailureModelGone},
 		{"model x has been retired", apiv3.TurnFailureModelGone},
-		// a 404 that has nothing to do with a model must NOT be a missing model
 		{"Not Found: /api/v1/files/abc123 (HTTP 404)", apiv3.TurnFailureOther},
 		{"404 page not found", apiv3.TurnFailureOther},
-		// "model" present but the verb is not about the model
 		{"The model called a tool and the file notes was not found", apiv3.TurnFailureOther},
 		{"model file not found", apiv3.TurnFailureOther},
 		{"Authentication required.", apiv3.TurnFailureSignIn},

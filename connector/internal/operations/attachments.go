@@ -1,14 +1,5 @@
-// The attachment operations.
-//
-// `odea attachment <thread> <n> [--to <path>]`. A "pull" model: the carrier
-// message announces the attachment and this command; the agent fetches it
-// when it wants. The connector downloads it (machine token, on behalf of the
-// session: the thread's scope applies), writes it and returns its path — it
-// pushes nothing on its own.
-//
-// `odea attach <thread> <path>` (at the end of the file): the agent drops a
-// local file like the human at the interface; the connector reads it and
-// sends it on behalf of the session.
+// Pull model: the carrier message announces the attachment; the connector downloads it on the session's behalf (its scope applies)
+// and pushes nothing itself.
 package operations
 
 import (
@@ -28,14 +19,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TempKey: the private argument Handle adds to the validated arguments —
-// the command's temporary folder (its TMPDIR, not the connector's).
+// Private argument Handle adds: the command's TMPDIR, never the connector's.
 const TempKey = "_tmp"
 
 var extensions = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif",
 	"image/webp": ".webp", "application/pdf": ".pdf", "application/zip": ".zip"}
 
-// Download: a binary GET on behalf of the session (injected by Handle).
 type Download func(path string) (*api.File, error)
 
 type attachmentOutputRaw struct {
@@ -52,9 +41,7 @@ type uploadMessageRaw struct {
 	Message json.RawMessage `json:"message"`
 }
 
-// SafeName: the file name of an attachment — last segment (/ or \), without
-// control characters or path punctuation, without a leading dot, bounded;
-// `piece-<n>.<ext>` if nothing remains.
+// Attachment names come from outside: keep only the last segment, no control characters, no leading dot.
 func SafeName(name, n, typ string) string {
 	name = strings.ReplaceAll(name, "\\", "/")
 	if i := strings.LastIndexByte(name, '/'); i >= 0 {
@@ -81,9 +68,7 @@ func SafeName(name, n, typ string) string {
 	return name
 }
 
-// AbsolutePath: `--vers` made absolute from the command's current folder
-// (the connector runs elsewhere); a final separator ("a folder") is kept.
-// Empty: empty.
+// Made absolute from the command's folder, since the connector runs elsewhere. A trailing separator (a folder) is kept.
 func AbsolutePath(toPath, current string) string {
 	if toPath == "" || filepath.IsAbs(toPath) {
 		return toPath
@@ -100,9 +85,6 @@ func isDir(p string) bool {
 	return err == nil && fi.IsDir()
 }
 
-// destination: the file to write. Without `vers`, a new temporary folder
-// under `tmp`; a folder (existing, or noted with a final separator) receives
-// the attachment's name; otherwise `vers` is the file itself.
 func destination(toPath, tmp, name string) (string, error) {
 	if toPath == "" {
 		if tmp == "" || !filepath.IsAbs(tmp) {
@@ -225,8 +207,6 @@ func checkOverwriteTarget(path string) error {
 
 func advice(typ string) string {
 	if typ == "application/octet-stream" {
-		// a file Odea does not recognize by its content (text, Markdown,
-		// other archive…), written as is.
 		return "A file written as is: Odea does not open it. Read it with the right tool " +
 			"(Claude Code: Read on this path for text)."
 	}
@@ -285,19 +265,13 @@ func (g *Operations) attachment(a A, _ *string) (Output, error) {
 		f.Type + " → " + path + "\n" + advice(f.Type), Raw: raw}, nil
 }
 
-// RepositoryType: the Content-Type of a deposit. Odea reads the type from the
-// first bytes, never from this header or from the name.
+// Odea reads the type from the first bytes, never from this header or from the name.
 const RepositoryType = "application/octet-stream"
 
-// Deposit: a binary POST on behalf of the session (injected by Handle);
-// returns Odea's JSON response.
 type Deposit func(path string, bytesList []byte) (json.RawMessage, error)
 
-// ReadFile: the file to attach, `path` absolute (the command completes
-// it from its current folder). Local refusals, before any send: not found,
-// not a file, unreadable, bigger than `max` (the connector's cap; Odea's,
-// lower, is said in its refusal). An empty file leaves: Odea refuses it as
-// `piece_vide`, as at the interface.
+// Refused before any send: missing, not a file, unreadable, over max (the connector's cap; Odea's lower cap comes in its refusal).
+// An empty file is sent: Odea refuses it as piece_vide.
 func ReadFile(path string, max int64) ([]byte, error) {
 	if !filepath.IsAbs(path) {
 		return nil, usage("file path must be absolute (got: "+path+")",
@@ -339,11 +313,7 @@ func ReadFile(path string, max int64) ([]byte, error) {
 	return bytesList, nil
 }
 
-// joinPath: the file dropped as an attachment (same route, same rules as the
-// interface: type read from the content, cap, cleaned name, guard, carrier
-// message), then the text, if any, as an ordinary message — the interface's
-// order. A refused text does not cancel the attachment: the output says
-// both.
+// Same order as the interface: the attachment, then the text. A refused text does not cancel the attachment.
 func (g *Operations) joinPath(a A, text *string) (Output, error) {
 	if g.depositFile == nil {
 		return Output{}, &OperationError{"DepotIndisponible"}
@@ -404,11 +374,7 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
-// `odea archive-file <thread> <document|attachment> <n>` and `restore-file`
-// (they replace deletion): nothing is erased. A document goes through
-// document archiving; an attachment, a POST without a body that the server
-// judges (403 `pas_deposant` for another's attachment) and which says
-// `already`.
+// Nothing is erased: archive-file and restore-file replace deletion. The server judges an attachment's POST (403 `pas_deposant` for another's attachment).
 func (g *Operations) archiveFile(a A, _ *string) (Output, error) {
 	return g.setFileArchive(a, "archiver")
 }

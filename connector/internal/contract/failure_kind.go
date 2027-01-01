@@ -6,16 +6,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// modelGoneRes: anchored on the word "model", then ONE optional id (no space),
-// then the verb, optionally through "was / is / has been". Two shapes:
-//   - direct verb: the id must be quoted (backtick or quote) or carry a
-//     separator or a digit, so "model file not found" never matches;
-//   - through was/is/has been: any single-token id, so "model x is no longer
-//     available" matches.
-//
-// Either way the real sentences match ("The requested model lab/some-1.1:free
-// does not exist … (HTTP 404)"), and a 404 on a file or a page — or "the
-// model called a tool … was not found" — never does.
+// Matches a model that no longer exists: 'model', then one id, then the verb. A bare verb needs a quoted id or one with a separator or a digit, so 'model file not found' never matches.
+// Also after 'was / is / has been' with any single-token id. A 404 on a file, or 'the model called a tool ... not found', never matches.
 var modelGoneRes = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)\bmodel\b\s+(?:` + "`[^`\\s]{1,120}`" + `|["'][^"'\s]{1,120}["']|[\w./:@~+-]*[./:@~+-][\w./:@~+-]*|[\w./:@~+-]*[0-9][\w./:@~+-]*)?\s*(?:does not exist|not found|no longer (?:exists|available)|withdrawn|retired)\b`),
 	regexp.MustCompile(`(?i)\bmodel\b\s+(?:` + "`[^`\\s]{1,120}`" + `|["'][^"'\s]{1,120}["']|[\w./:@~+-]{1,120})\s+(?:was|is|has been)\s+(?:does not exist|not found|no longer (?:exists|available)|withdrawn|retired)\b`),
@@ -24,8 +16,6 @@ var modelGoneRes = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)\bcannot use this model\b`),
 }
 
-// quotaRe / networkRe: the passable causes — the turn is retried at the
-// queue's pace, the state shows meanwhile.
 var (
 	quotaRe = regexp.MustCompile(`(?i)rate[-_ ]?limit|quota|usage limit|hit your limit|weekly limit|` +
 		`out of credits|insufficient credits|credit balance|too many requests|free-models-per-day|` +
@@ -35,21 +25,16 @@ var (
 		`tls handshake|broken pipe|socket hang up|\bnetwork\b`)
 )
 
-// usageLimitRe: the quota causes that mean the plan itself ran out, not one busy
-// model or a momentary rate limit.
+// Quota causes that mean the plan itself ran out, not one busy model or a momentary rate limit.
 var usageLimitRe = regexp.MustCompile(`(?i)quota|usage limit|hit your limit|weekly limit|` +
 	`out of credits|insufficient credits|credit balance|free-models-per-day`)
 
-// CutByLimit (pure): does this error say that a usage limit cut the turn? Odea hears
-// of it at once: the session has unfinished work and must not wait for a third
-// failure in a row.
+// Odea hears of a cut by a usage limit at once: the session has unfinished work and must not wait for a third failure in a row.
 func CutByLimit(cause string) bool {
 	return ClassifyFailure(cause) == apiv3.TurnFailureQuota && usageLimitRe.MatchString(cause)
 }
 
-// ClassifyFailure (pure): the closed kind of a failed turn. Derived once
-// here from the cause text and sent with the turn-failure report; the server
-// validates the value against the closed list, it never re-classifies.
+// Derived here once and sent with the turn-failure report: the server validates the value against the closed list and never re-classifies it.
 func ClassifyFailure(cause string) apiv3.TurnFailureKind {
 	if ModelGone(cause) {
 		return apiv3.TurnFailureModelGone
@@ -66,8 +51,7 @@ func ClassifyFailure(cause string) apiv3.TurnFailureKind {
 	return apiv3.TurnFailureOther
 }
 
-// ModelGone (pure): does this error say that the model no longer exists?
-// Another attempt cannot help, so Odea hears of it at once.
+// Odea hears of a gone model at once: another attempt cannot help.
 func ModelGone(cause string) bool {
 	for _, re := range modelGoneRes {
 		if re.MatchString(cause) {

@@ -1,10 +1,8 @@
 package installation
 
-// The installation code as it arrives: pasted from the interface, it can
-// drag a leftover of the terminal (in a beta test: `YMF8-KRET~`, the end of
-// a bracketed paste, `ESC[201~`). The client cleans what surrounds the code,
-// and refuses what remains malformed while naming the character — rather
-// than sending the server a code it can only call "unknown".
+// A pasted code can carry terminal leftovers (the end of a bracketed paste, `ESC[201~`,
+// or a stray `~`). The client cleans them and names any malformed character, instead of
+// sending the server a code it can only call unknown.
 
 import (
 	"fmt"
@@ -12,17 +10,11 @@ import (
 	"unicode"
 )
 
-// CodeAlphabet: the alphabet of installation codes (`ALPHABET` of the
-// server, domain/installation.py): unambiguous digits and capitals.
+// Must match the server's `ALPHABET` (domain/installation.py), the same characters.
 const CodeAlphabet = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-// CodeLength: 8 characters, shown as `K7QM-2XPA`.
 const CodeLength = 8
 
-// CleanCode: the code as shown (`K7QM-2XPA`), or an error "code mal formé
-// : …". Removes the terminal's paste sequences and everything that is
-// neither letter nor digit at both ends; inside, dash, spaces and case are
-// indifferent.
 func CleanCode(raw string) (string, error) {
 	s := strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(raw)
 	s = strings.TrimFunc(s, func(r rune) bool { return r > unicode.MaxASCII || !(unicode.IsLetter(r) || unicode.IsDigit(r)) })

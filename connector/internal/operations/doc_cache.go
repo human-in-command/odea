@@ -8,9 +8,6 @@ import (
 	"sync"
 )
 
-// BlockVersionEntry holds the last-read version and text content of a block
-// for a given session, so `odea doc edit` can send the expected version
-// automatically and compute a diff on stale_version conflicts.
 type BlockVersionEntry struct {
 	Version int64  `json:"version"`
 	Content string `json:"content,omitempty"`
@@ -20,8 +17,6 @@ type sessionBlockCache struct {
 	Blocks map[string]BlockVersionEntry `json:"blocks"`
 }
 
-// BlockVersionCache stores per-session block versions in memory and optionally
-// persists them to a JSON file in the connector state directory.
 type BlockVersionCache struct {
 	mu       sync.Mutex
 	filePath string
@@ -29,7 +24,6 @@ type BlockVersionCache struct {
 	sessions map[string]*sessionBlockCache
 }
 
-// NewBlockVersionCache creates a cache backed by filePath (empty: memory only).
 func NewBlockVersionCache(filePath string) *BlockVersionCache {
 	return &BlockVersionCache{
 		filePath: filePath,

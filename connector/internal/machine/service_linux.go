@@ -2,12 +2,6 @@
 
 package machine
 
-// Pointer 1 on Linux: the systemd user unit `odea.service`.
-//
-// ODEA_NO_SYSTEMCTL=1: no call to systemctl (trials in a temporary HOME);
-// each start/restart call returns ErrNoSystemctl, setting/removal only
-// write the file.
-
 import (
 	"errors"
 	"fmt"
@@ -27,10 +21,8 @@ type systemdService struct{}
 
 func (linux) Service() contract.Service { return systemdService{} }
 
-// ErrNoSystemctl: ODEA_NO_SYSTEMCTL=1, systemctl is not called.
 var ErrNoSystemctl = errors.New("systemctl not called (ODEA_NO_SYSTEMCTL=1)")
 
-// NoSystemctl: do the trials ask never to call systemctl?
 func NoSystemctl() bool { return WithoutActivation() }
 
 func Systemctl(args ...string) (string, error) { return systemctl(args...) }
@@ -74,7 +66,6 @@ func (systemdService) Restart() error {
 
 var reUnitSafe = regexp.MustCompile(`^[A-Za-z0-9/._+@:~-]+$`)
 
-// homeRelative: `%h/…` if `p` is under the home directory (systemd unit).
 func homeRelative(p, home string) string {
 	h := strings.TrimRight(home, "/")
 	if h != "" && strings.HasPrefix(p, h+"/") {
@@ -94,9 +85,7 @@ func (systemd systemdService) Path() string {
 	return filepath.Join(systemdConfigDir(), "systemd", "user", SystemdUnit)
 }
 
-// Text: the unit, with the rollback of an update that does not start:
-// ExecStopPost runs the PREVIOUS version, known good, which counts the crash
-// and restores that binary if needed.
+// ExecStopPost runs the PREVIOUS binary, known good: it counts the crash and restores that binary if an update does not start.
 func (systemdService) Text(binary string) (string, error) {
 	h := PersonalFolder()
 	bin := homeRelative(binary, h)
@@ -204,6 +193,4 @@ func (s systemdService) State() string {
 	return fmt.Sprintf("service: %s, %s (%s)", a, e, s.Path())
 }
 
-// indiceJournal: where to read the service log (odea etat, "connecteur
-// injoignable" messages).
 func (linux) LogHint() string { return "journalctl --user -u odea -n 30" }

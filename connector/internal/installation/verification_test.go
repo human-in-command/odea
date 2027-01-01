@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// The response of POST /v2/enroll/installation/verifier, read into what the
-// page and the text say before validation.
 func TestReadVerification(t *testing.T) {
 	cases := []struct {
 		status       int
@@ -33,7 +31,6 @@ func TestReadVerification(t *testing.T) {
 	}
 }
 
-// A name taken: the list says the two ways out, and no other.
 func TestListWithExistingMachine(t *testing.T) {
 	d := &Detection{MachineName: "p52", Verification: &NameCheck{Machine: "p52", State: NameExists, Message: NameTaken("p52")}}
 	l := List(d, DefaultDecisions(d))
@@ -45,8 +42,6 @@ func TestListWithExistingMachine(t *testing.T) {
 	}
 }
 
-// The name of a retired machine: refused, with the way to bring it back; one merged
-// into another has none.
 func TestRetiredName(t *testing.T) {
 	v := readVerification("box", 200, []byte(`{"state":"retired","merged_into":null}`))
 	if v.State != NameRetired || !v.refused() || !strings.Contains(v.Message, "Reconnect") {
@@ -65,7 +60,6 @@ func TestRetiredName(t *testing.T) {
 	}
 }
 
-// Confirming a name taken changes nothing and leaves the page open.
 func TestPageNameTaken(t *testing.T) {
 	state := NameExists
 	d := &Detection{MachineName: "p52", verify: func(name string) *NameCheck { return &NameCheck{Machine: name, State: state, Message: NameTaken(name)} }}

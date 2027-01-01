@@ -20,8 +20,6 @@ func about(err error, name string) error {
 	return err
 }
 
-// aboutOption is about for the value of an option: what reads as a missing
-// argument is there a missing value.
 func aboutOption(err error, name string) error {
 	var u *UsageError
 	if errors.As(err, &u) && u.Code == apiv3.UsageArgumentMissing {

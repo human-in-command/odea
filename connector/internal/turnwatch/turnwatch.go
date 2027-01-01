@@ -1,5 +1,3 @@
-// Package turnwatch follows the error output of a running turn, for the tools
-// that report a refusal there and then keep waiting.
 package turnwatch
 
 import (
@@ -9,39 +7,28 @@ import (
 	"time"
 )
 
-// maxRead bounds one reading; the rest is read the next time.
 const maxRead = 256 << 10
 
 type Verdict int
 
 const (
-	// Ignore: nothing to do with the fate of the turn.
 	Ignore Verdict = iota
-	// Stop: the turn cannot succeed.
 	Stop
-	// Refused: a refusal the tool may get past by itself, such as a short rate
-	// limit.
 	Refused
 )
 
-// Patience: how long refusals may keep coming, without the turn writing
-// anything, before it is given up.
 const Patience = 2 * time.Minute
 
 type Watch struct {
-	Path string
-	// Match says what a line means for the turn, and why.
+	Path  string
 	Match func(line string) (reason string, verdict Verdict)
 
-	offset int64
-	rest   []byte
-	// the first refusal of the current series, and what the turn had written then.
+	offset       int64
+	rest         []byte
 	refusedSince time.Time
 	written      int64
 }
 
-// Next reads what was logged since the last call; written is the size of the
-// turn's output. It returns the reason of the line that dooms the turn.
 func (w *Watch) Next(written int64, now time.Time) (string, bool) {
 	if written > w.written {
 		w.refusedSince = time.Time{}
@@ -57,7 +44,6 @@ func (w *Watch) Next(written int64, now time.Time) (string, bool) {
 	}
 	w.offset += int64(len(data))
 	lines := bytes.Split(append(w.rest, data...), []byte("\n"))
-	// The last piece is not finished; a line longer than a reading is dropped.
 	w.rest = lines[len(lines)-1]
 	if len(w.rest) > maxRead {
 		w.rest = nil

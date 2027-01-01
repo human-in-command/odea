@@ -88,7 +88,7 @@ func TestWriteObjectLeavesNoTemporaryFile(t *testing.T) {
 func TestWriteObjectFailureRemovesTemporaryFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "mcp.json")
-	if err := os.Mkdir(path, 0o700); err != nil { // rename onto a directory fails
+	if err := os.Mkdir(path, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := WriteObject(path, CursorDoc{Mark: CursorMark}); err == nil {

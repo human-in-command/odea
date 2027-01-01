@@ -1,16 +1,7 @@
 package machine
 
-// Repository discovery on Windows, according to the specification measured
-// on a real Windows machine: pure logic on Windows paths, the disk and git
-// injected (WindowsDisk) — compiled everywhere, and tested on Linux.
-// discovery_windows.go plugs it into the real disk.
-//
-//   - roots: %USERPROFILE% and, if it exists, <system drive>\Sources, plus those of `decouverte.racines` in config.json; never all drives, never a volume whose name suggests the cloud;
-//   - pruning: the common exclusions and the Windows ones (WindowsExclusions), the OneDrive folders of the environment, reparse points (junctions, links);
-//   - depth WindowsDepth; we do not go down into a folder that has a `.git` (folder or file);
-//   - validation by `git rev-parse --show-toplevel --git-common-dir`; a worktree is a repository of its own, attached to its main one;
-//   - normalized paths (WindowsPath), compared without case (WindowsKey), displayed with the disk's spelling;
-//   - names: Name, as on Unix (`parent-name` in case of duplicate).
+// Repository discovery on Windows, following the spec measured on a real Windows machine: pure logic on Windows paths, with the disk and git injected (WindowsDisk).
+// Compiled everywhere and tested on Linux; discovery_windows.go plugs it into the real disk.
 
 import (
 	"fmt"
@@ -23,26 +14,15 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// WindowsDepth: the default depth on Windows (measured on a real
-// machine: 6 finds as many repositories as 12, in 1.5 s instead of 7.5 s).
+// Measured on a real machine: depth 6 finds as many repositories as 12, in 1.5 s instead of 7.5 s.
 const WindowsDepth = 6
 
-// WindowsExclusions: added to the common exclusions on Windows. The patterns
-// with `~\` are under the profile (the repositories of tools: Scoop, Cargo,
-// Go modules); the others are folder names, compared without case.
+// Patterns under the profile (a tilde prefix) cover where tools keep their repositories (Scoop, Cargo, Go modules); the others are folder names, compared without case.
 var WindowsExclusions = []string{"AppData", "$RECYCLE.BIN", "System Volume Information", ".venv",
 	"OneDrive*", "Google Drive*", "Dropbox*", "iCloud*", `~\scoop`, `~\.cargo`, `~\go\pkg`}
 
-// OneDriveVariables: the OneDrive folders Windows announces in the
-// environment, always excluded.
 var OneDriveVariables = []string{"OneDrive", "OneDriveConsumer", "OneDriveCommercial"}
 
-// WindowsPath: the normalized spelling of an absolute Windows path with a
-// drive letter, wherever it comes from — `C:\…` (Windows), `C:/…` (git),
-// `/c/…` (Git Bash), `/c:/…` (Cursor URI): `\` separators, uppercase letter,
-// no final `\` (except `C:\`), no empty or `.` component; the case of the
-// rest kept. "" if it is not one (relative, `C:relative`, `\\server\…`,
-// `\\?\…`, `..`, null character).
 func WindowsPath(p string) string {
 	var letter byte
 	var rest string
@@ -74,15 +54,9 @@ func WindowsPath(p string) string {
 
 func isLetter(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
 
-// WindowsKey: the comparison key of a Windows path (NTFS ignores case); ""
-// if it is not one.
 func WindowsKey(p string) string { return strings.ToLower(WindowsPath(p)) }
 
-// RepositoryKey: the key of a repository in the machine's choices, the same as
-// the server's `cle_depot` — a POSIX path cleaned, a Windows path through
-// WindowsKey (without case); never `/` nor a drive root; "" if it is not an
-// absolute path. A path with `/` stays POSIX (no Git Bash `/c/…` reading:
-// the key does not depend on the machine that computes it).
+// Same key as the server's `cle_depot` on any machine: a path with `/` stays POSIX, never read as a Git Bash `/c/` path.
 func RepositoryKey(p string) string {
 	if strings.HasPrefix(p, "/") {
 		if strings.ContainsRune(p, 0) {
@@ -99,10 +73,6 @@ func RepositoryKey(p string) string {
 	return ""
 }
 
-// UnderRepositoryRoot (B): the root (among `racines`, as Odea names them) that
-// contains repository `depot`, by components, on any machine: POSIX as is,
-// Windows without case; a POSIX path is never under a Windows root, nor the
-// reverse. The counterpart of the server's `sous_racine`.
 func UnderRepositoryRoot(repo string, roots []string) (string, bool) {
 	k := RepositoryKey(repo)
 	if k == "" {
@@ -150,8 +120,6 @@ func subKey(key, root string) bool {
 	return key == root || strings.HasPrefix(key, strings.TrimSuffix(root, `\`)+`\`)
 }
 
-// UnderWindowsRoot follows UnderRoot: the root that contains `chemin`,
-// without case, by components; "" otherwise.
 func UnderWindowsRoot(path string, roots []string) (string, bool) {
 	c := WindowsKey(path)
 	if c == "" {
@@ -165,7 +133,6 @@ func UnderWindowsRoot(path string, roots []string) (string, bool) {
 	return "", false
 }
 
-// expandWindows: `~`, `~\…` and `~/…` under the profile.
 func expandWindows(p, profile string) string {
 	if p == "~" || strings.HasPrefix(p, `~\`) || strings.HasPrefix(p, "~/") {
 		return profile + p[1:]
@@ -173,9 +140,6 @@ func expandWindows(p, profile string) string {
 	return p
 }
 
-// IsExcludedWindows follows IsExcluded: hidden (name with `.`, except caches), name
-// matching a pattern (without case), or path under an absolute exclusion
-// (`C:\…`, `~\…`).
 func IsExcludedWindows(path string, r *contract.Rules, hidden bool, profile string) bool {
 	name := windowsBase(WindowsPath(path))
 	if strings.HasPrefix(name, ".") && !hidden {
@@ -194,9 +158,7 @@ func IsExcludedWindows(path string, r *contract.Rules, hidden bool, profile stri
 	return false
 }
 
-// CloudVolume: does the name of a volume suggest a cloud drive? (Google
-// Drive for desktop calls itself a "fixed disk": only its name gives it
-// away.)
+// Google Drive for desktop reports itself as a fixed disk: only the volume name gives it away.
 func CloudVolume(name string) bool {
 	n := strings.ToLower(name)
 	for _, x := range []string{"google drive", "onedrive", "dropbox", "icloud"} {
@@ -208,17 +170,13 @@ func CloudVolume(name string) bool {
 }
 
 type WindowsEnv struct {
-	Profile string              // %USERPROFILE%
-	Drive   string              // %SystemDrive% ("C:")
-	Exists  func(string) bool   // a folder
-	Cloud   func(string) bool   // on a cloud volume (CloudVolume)
-	Env     func(string) string // os.Getenv
+	Profile string
+	Drive   string
+	Exists  func(string) bool
+	Cloud   func(string) bool
+	Env     func(string) string
 }
 
-// WindowsDiscoveryConf follows DiscoveryConf on Windows: nil if
-// `"discovery": false` (`"decouverte": false`). The roots of the configuration
-// are ADDED to the default roots; past sessions are not used (not ported); the
-// period is that of Unix.
 func WindowsDiscoveryConf(conf *config.MachineConfig, e WindowsEnv) *contract.Rules {
 	var d *config.DiscoveryConfig
 	if conf != nil {
@@ -283,10 +241,7 @@ type WindowsEntry struct {
 	Reparse bool
 }
 
-// WindowsDisk: the disk and git, injected. Git nil: no git on this
-// machine, each folder with `.git` counts, without attachment. Stat (lstat,
-// without following a reparse point) is only used by the browser
-// (ListWindowsDir); nil: no folder is said to be a repository there.
+// Stat (lstat: reparse points are not followed) is used only by the browser; nil means no folder is a repository there.
 type WindowsDisk struct {
 	Read func(folder string) ([]WindowsEntry, error)
 	Git  func(folder string) (toplevel, common string, err error)
@@ -298,17 +253,11 @@ type WindowsRepository struct {
 	Main string
 }
 
-// WindowsGitArguments: the command that validates a repository, the path as
-// ONE argument (never in a concatenated line: 22 repositories out of 37 on a
-// real machine had a space in their path).
+// The path is ONE argument, never a concatenated line: 22 of 37 repositories on a real machine had a space in their path.
 func WindowsGitArguments(folder string) []string {
 	return []string{"-C", folder, "rev-parse", "--show-toplevel", "--git-common-dir"}
 }
 
-// FindWindowsRepositories follows FindRepositories: breadth first, to a bounded
-// depth, without following reparse points or going down into a folder with
-// `.git`, bounded to MaxVisits folders read; then validated by git. Sorted
-// (without case).
 func FindWindowsRepositories(r *contract.Rules, profile string, d WindowsDisk, journal func(string)) []WindowsRepository {
 	type step struct {
 		d    string
@@ -387,9 +336,6 @@ func FindWindowsRepositories(r *contract.Rules, profile string, d WindowsDisk, j
 	return out
 }
 
-// windowsPrincipal: the main repository of a worktree according to its
-// `--git-common-dir` (relative to the repository, or absolute); "" for a
-// main repository.
 func windowsPrincipal(path, common string) string {
 	common = strings.TrimSpace(common)
 	c := WindowsPath(common)
@@ -406,9 +352,7 @@ func windowsPrincipal(path, common string) string {
 	return p
 }
 
-// DiscoverWindows follows Discover: the configuration (`resoudre`: the
-// real path of an existing folder), then confirmed choices, then the roots; a
-// path (without case) only appears once. The attached worktrees are said in the log.
+// Order matters, as on Unix: configuration, then confirmed choices, then the roots; a path (without case) appears once.
 func DiscoverWindows(r *contract.Rules, profile string, d WindowsDisk, explicitList []Pair,
 	confirmedChoices []string, resolve func(string) (string, bool), journal func(string)) []Row {
 	seenSet := map[string]bool{}

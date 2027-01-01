@@ -1,5 +1,3 @@
-// Writing: Dumps follows `json.dumps(..., ensure_ascii=False, indent=…)`
-// byte for byte.
 package pyjson
 
 import (
@@ -10,8 +8,6 @@ import (
 	"unicode/utf8"
 )
 
-// Dumps: `json.dumps(v, ensure_ascii=False, indent=indent)`; indent < 0: no
-// indentation (the Python's separators `, ` and `: `).
 func Dumps(v any, indent int) string {
 	var b strings.Builder
 	write(&b, v, indent, 0)
@@ -99,9 +95,9 @@ func write(b *strings.Builder, v any, indent, level int) {
 		}
 		nl(level)
 		b.WriteByte('}')
-	case map[string]any: // free JSON by nature: a Python dict holds any value
+	case map[string]any:
 		write(b, sorted(x), indent, level)
-	case []map[string]any: // free JSON by nature, see the case above
+	case []map[string]any:
 		l := make([]any, len(x))
 		for i, m := range x {
 			l[i] = m
@@ -122,8 +118,6 @@ func write(b *strings.Builder, v any, indent, level int) {
 	}
 }
 
-// WriteString: a JSON string as `json.dumps(ensure_ascii=False)`: only `"`, `\`
-// and controls < 0x20 are escaped.
 func WriteString(b *strings.Builder, s string) {
 	b.WriteByte('"')
 	for i := 0; i < len(s); {
@@ -155,12 +149,10 @@ func WriteString(b *strings.Builder, s string) {
 	b.WriteByte('"')
 }
 
-// Thousands: the Python's `f"{n:,}"` for an integer.
 func Thousands(v any) string {
 	s := Str(v)
 	if _, ok := Int(v); !ok {
 		if n, ok := v.(json.Number); !ok || !IsInt(n) {
-			// a float: `f"{x:,}"` keeps the decimal part
 			if f, ok := Number(v); ok {
 				ent, dec, _ := strings.Cut(Float(f), ".")
 				return milliers(ent) + "." + dec

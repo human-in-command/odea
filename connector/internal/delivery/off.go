@@ -1,8 +1,7 @@
 package delivery
 
-// `odea off` on the service side: the session stops receiving messages, nothing is dropped in it, then it is detached at Odea.
-// The unsubscription mark (one per session key, read by the hook shim at startup) is set by the command itself, which needs no service.
-// `odea on` erases it.
+// The unsubscription mark (one per session key, read by the hook shim at startup) is written by the command itself, which needs no service.
+// odea on erases it.
 
 import (
 	"encoding/json"
@@ -16,7 +15,7 @@ import (
 
 type Unsubscription struct {
 	Call       Call
-	Deliverer  *Deliverer // nil: delivery turned off
+	Deliverer  *Deliverer
 	Welcome    *Welcome
 	Sessions   func() ([]local.SessionEntry, error)
 	Identifier func(pid int, aPID bool, indices map[string]string, explicit string) (*local.Identification, error)

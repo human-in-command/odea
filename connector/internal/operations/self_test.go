@@ -1,7 +1,5 @@
 package operations
 
-// `odea contexte` also says the effort, the tokens and the quota.
-
 import (
 	"odea/connector/internal/v3fake"
 	"strings"
@@ -21,7 +19,6 @@ func object(t *testing.T, j string) *pyjson.Object {
 	return pyjson.Obj(v)
 }
 
-// sheet: the route that serves the fixtures of these formatting tests.
 const sheet = "GET /api/v3/sessions/61/capabilities"
 
 func TestEffortMetricLine(t *testing.T) {

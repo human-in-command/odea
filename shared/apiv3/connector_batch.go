@@ -3,14 +3,12 @@ package apiv3
 // ConnectorAckCode is the rejection reason code for a connector metrics/activity entry.
 type ConnectorAckCode string
 
-// Connector acknowledgment rejection codes.
 const (
 	ConnectorAckForeignMachine ConnectorAckCode = "foreign_machine"
 	ConnectorAckSessionEnded   ConnectorAckCode = "session_ended"
 	ConnectorAckUnknown        ConnectorAckCode = "unknown"
 )
 
-// AllConnectorAckCodes returns every connector acknowledgment rejection code.
 func AllConnectorAckCodes() []ConnectorAckCode {
 	return []ConnectorAckCode{
 		ConnectorAckForeignMachine,
@@ -19,7 +17,6 @@ func AllConnectorAckCodes() []ConnectorAckCode {
 	}
 }
 
-// Valid reports whether c is one of the closed list.
 func (c ConnectorAckCode) Valid() bool {
 	switch c {
 	case ConnectorAckForeignMachine, ConnectorAckSessionEnded, ConnectorAckUnknown:

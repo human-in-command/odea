@@ -55,8 +55,7 @@ func pyRepr(s string) string {
 	return b.String()
 }
 
-// pyPrintable follows `str.isprintable()`: no control, no separator other
-// than the ASCII space, no format, no unassigned, no private.
+// Follows Python's `str.isprintable()`: `pyRepr` must escape the same characters.
 func pyPrintable(r rune) bool {
 	if r == ' ' {
 		return true
@@ -69,10 +68,9 @@ func pyPrintable(r rune) bool {
 
 func pySpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }
 
-// pyInt follows Python's `int(text)` in base 10: surrounding blanks,
-// sign, underscores between digits. ASCII digits only (Python also accepts
-// decimal digits of other scripts: an accepted deviation). Returns an int64,
-// or a json.Number if the value overflows (Python has no limit).
+// Follows Python's `int(text)` in base 10 (blanks, sign, underscores). ASCII digits
+// only: Python also accepts other scripts' digits, an accepted deviation. Overflow
+// returns a json.Number, as Python has no limit.
 func pyInt(text string) (any, bool) {
 	t := strings.TrimFunc(text, pySpace)
 	sign := ""
@@ -110,7 +108,6 @@ func pyInt(text string) (any, bool) {
 
 func stripPy(s string) string { return strings.TrimFunc(s, pySpace) }
 
-// negative: a negative number is a positional, not an option.
 func negative(t string) bool {
 	if len(t) < 2 || t[0] != '-' {
 		return false

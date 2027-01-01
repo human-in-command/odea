@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// fakeReader: a provider that counts its quota readings.
 type fakeReader struct{ readings int }
 
 func (*fakeReader) Name() string  { return "anthropic" }
@@ -27,9 +26,6 @@ func (*fakeReader) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{CapQuota: {Via: "faux", Reliability: contract.Observed}}
 }
 
-// At startup, the machine does not yet know when Odea allows it to read
-// again (shared back-off after a 429): the probe reads nothing and pushes
-// `differe`; the reading only comes after Odea's response.
 func TestProbeDoesNotRead(t *testing.T) {
 	f := &fakeReader{}
 	c := &Connector{QuotasS: 600, Providers: []contract.Provider{f}}
@@ -56,9 +52,6 @@ func TestProbeDoesNotRead(t *testing.T) {
 	}
 }
 
-// At the first probe of a provider, a 401 is said "première sonde refusée,
-// nouvel essai…" (the tool's token often renews on its own); from the second
-// on, a lasting failure keeps the full message.
 func TestAccountErrorText(t *testing.T) {
 	const e401 = "credentials refused (401): token expired or revoked"
 	for _, c := range []struct {
@@ -87,9 +80,6 @@ func TestProbeDoneOnce(t *testing.T) {
 	}
 }
 
-// Odea returns the time from which an account can be read again; before it,
-// the machine does not read (it pushes `differe`), and its loop wakes at
-// that time if it falls before the normal pace.
 func TestSharedReading(t *testing.T) {
 	c := &Connector{QuotasS: 600}
 	now := time.Date(2026, 10, 23, 14, 0, 0, 0, time.UTC)

@@ -1,9 +1,5 @@
 package connector
 
-// odea/session.terminate outside spawn, by the connector. No claude: a
-// throwaway registry (temporary HOME) and, for the real operation, a `sleep`
-// started by the trial, killed by it.
-
 import (
 	"encoding/json"
 	"odea/connector/internal/testhome"
@@ -73,12 +69,10 @@ func TestDeclarationModes(t *testing.T) {
 	}
 }
 
-// modelessTool: terminates what it spawns, declares no mode.
 type modelessTool struct{ *claude.Claude }
 
 func (modelessTool) Modes(string, any) []string { return nil }
 
-// Proof by the negative: without the declared mode, refusal before the tool.
 func TestEndOutsideLaunchWithoutModeRefused(t *testing.T) {
 	cl, _ := throwawayClaude(t)
 	c := claudeConnector(t, modelessTool{cl})
@@ -91,7 +85,6 @@ func TestEndOutsideLaunchWithoutModeRefused(t *testing.T) {
 	if res.Status != "rejected" {
 		t.Fatalf("par inconnu : %+v", res)
 	}
-	// session unknown to the machine
 	res, _ = c.Run(endAction("key", "44444444-dddd-4ddd-8ddd-444444444444", nil, nil))
 	if res.Status != "rejected" || !strings.Contains(anyStr(res.Detail), "session unknown") {
 		t.Fatalf("inconnue : %+v", res)

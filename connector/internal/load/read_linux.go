@@ -11,7 +11,6 @@ func SystemReader() contract.LoadReader {
 	return reader{procReader{os.DirFS("/")}, newNvidiaSMI()}
 }
 
-// sleepingGPU tells whether a graphics card of this machine sleeps.
 func sleepingGPU() bool { return suspendedNVIDIA(os.DirFS("/sys/bus/pci/devices")) }
 
 type procReader struct{ root fs.FS }

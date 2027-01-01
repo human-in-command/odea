@@ -9,8 +9,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The agreement with the server: shared/capabilities.yaml (a flat file, read by
-// regular expressions, without a YAML library), in both directions.
+// Agreement with the server's shared/capabilities.yaml, checked both ways.
+// The file is flat and read by regex, without a YAML library.
 func TestAgreementWithCapabilitiesYaml(t *testing.T) {
 	b, err := os.ReadFile("../../../shared/capabilities.yaml")
 	if err != nil {
@@ -94,7 +94,7 @@ func (headlessCatalogTool) NotApplicable() map[string]string {
 
 func TestCapabilitiesOf(t *testing.T) {
 	e := CapabilitiesOf(bareTool{}, LevelTool, "", nil)
-	if len(e) != 15 { // 8 session + 7 installation
+	if len(e) != 15 {
 		t.Fatalf("%d tool capabilities, 15 expected", len(e))
 	}
 	if n, ok := e["odea/session.context.read"].(No); !ok || n.Reason != "adapter nu does not implement lire_contexte()" || n.Kind != apiv3.CapabilityUnsupported {
@@ -127,7 +127,6 @@ func TestCapabilitiesOf(t *testing.T) {
 		t.Errorf("missing_kinds compact.trigger = %q, want unsupported", d.MissingKinds["odea/session.compact.trigger"])
 	}
 
-	// StaticCapabilitiesOf skips live preconditions (even panicking ones).
 	static := StaticCapabilitiesOf(readerTool{}, LevelTool, ScopeSession)
 	if o, ok := static["odea/session.context.read"].(Yes); !ok || o.Via != "transcript" {
 		t.Errorf("static context.read = %#v, want Yes", static["odea/session.context.read"])
@@ -136,7 +135,6 @@ func TestCapabilitiesOf(t *testing.T) {
 		t.Errorf("static model.read = %#v, want Yes", static["odea/session.model.read"])
 	}
 
-	// NotApplicable and ModelCatalog (odea/host.models.list).
 	hc := CapabilitiesOf(headlessCatalogTool{}, LevelTool, "", nil)
 	if _, ok := hc["odea/host.models.list"].(Yes); !ok {
 		t.Errorf("host.models.list = %#v, want Yes", hc["odea/host.models.list"])

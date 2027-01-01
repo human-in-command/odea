@@ -18,10 +18,8 @@ import (
 
 func s(v any) string { return pyjson.Str(v) }
 
-// The witnesses: the Python's `ServeurLocal.traiter`, produced once, with a
-// scripted fake API (testdata/temoins_python.json). Each case is replayed:
-// same calls to Odea (method, path, body, session), same response, byte for
-// byte. The file is immutable: no test writes it.
+// Replays the frozen witnesses in testdata/temoins_python.json: the file is immutable,
+// so no test writes it.
 
 type fakeMachine struct{ parents map[int]int }
 
@@ -37,8 +35,6 @@ func (fakeMachine) Service() contract.Service                { return nil }
 func (fakeMachine) PointerPath() contract.Pointer            { return nil }
 func (fakeMachine) LogHint() string                          { return "" }
 
-// Capabilities: not exercised by these witnesses, neutral values are enough
-// to satisfy contrat.Machine.
 func (fakeMachine) ACLProtection() bool            { return false }
 func (fakeMachine) GraphicalDisplay() bool         { return true }
 func (fakeMachine) ReliableHomeVariable() bool     { return true }
@@ -67,13 +63,9 @@ func (fakeTool) ProcessSessions() map[int]string {
 	return map[int]string{1000: "cle-61", 3000: "cle-off"}
 }
 
-// commandArgs holds the arguments of one command. It stays free JSON by
-// nature: the keys come from the command's grammar and each handler reads its
-// own, so no single struct covers them all.
+// Free JSON on purpose: the keys come from each command's grammar, and no single struct covers them all.
 type commandArgs map[string]any
 
-// wireRequest is the request Handle reads: the protocol version,
-// the command, its arguments and the caller's hints.
 type wireRequest struct {
 	V       int64             `json:"v"`
 	Command string            `json:"command"`
@@ -82,7 +74,6 @@ type wireRequest struct {
 	French  []any             `json:"french,omitempty"`
 }
 
-// toWireBody decodes a value that must be a JSON object into a wireBody.
 func toWireBody(t *testing.T, v any) wireBody {
 	t.Helper()
 	var out wireBody
@@ -122,12 +113,8 @@ func toMap(t *testing.T, v any) any {
 	return out
 }
 
-// The frozen witnesses whose replies the server's types cannot hold: they keep
-// the route check, not the reply check. Each entry is a deviation that the reply
-// check reveals in the Python witness (testdata/temoins_python.json), named
-// with the field or value that the shared type of its route does not hold. The
-// witness file is immutable, so a deviation stays declared until the server's
-// types change.
+// Frozen witnesses whose replies the server's types cannot hold: only their route is checked.
+// The witness file is immutable, so each deviation stays declared until the server's types change.
 var offContractWitnesses = map[string]bool{
 	"fils":                true, // GET threads: "muted" is not in the thread list
 	"fil":                 true, // GET thread: "steps" is not in the thread detail
@@ -233,8 +220,6 @@ func TestPythonWitnesses(t *testing.T) {
 	}
 }
 
-// Each command of the grammar has its operation, and vice versa (`aide` is
-// served without a session).
 func TestGrammarOperationsAgreement(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {
@@ -266,9 +251,8 @@ func names() []string {
 	return out
 }
 
-// The ping says the version of the binary in "version" (semver),
-// "connecteur" remains the version of the local socket ("1"); without
-// BinaryVersion, the response of the Python witness.
+// "connecteur" stays the local socket version ("1"): a wire contract.
+// "version" carries the binary's semver.
 func TestPingBinaryVersion(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {

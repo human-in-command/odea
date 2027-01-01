@@ -1,15 +1,6 @@
-// "Reconnect" from the "For You" card. During an outage of a tool that can
-// redo its login (contract.Reconnection), or during a login in progress, the
-// connector waits for Odea (`GET /api/v3/connector/reconnect`, long wait):
-//
-//   - `request`: it runs the tool's login and returns the link (`POST /api/v3/connector/reconnect/{id}` `{step: link, url, awaiting_code}`);
-//   - `code`: it writes into the login the code pasted by the human;
-//   - the outcome of the login: `{step: done|failed, message}`;
-//   - a flow finished on the Odea side (cancelled, expired) or gone: it abandons the login in progress.
-//
-// The code only goes through memory: never to the log, never to disk.
-// Outside an outage and without a login in progress, nothing is asked of
-// Odea. An older Odea (404, 405): a new try every ConnectionsAgeS.
+// Reconnect from the "For You" card: during an outage of a tool that can redo its login, the connector
+// runs the login as Odea asks (long wait). The pasted code goes through memory only: never to the log
+// nor to disk. Outside an outage nothing is asked of Odea; an older Odea (404, 405) is retried every ConnectionsAgeS.
 package connector
 
 import (
@@ -24,7 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ReconnectionWaitS: the long wait (a variable: trials).
 var ReconnectionWaitS = 25
 
 type loginRunning struct {
@@ -117,7 +107,6 @@ func finalRefusal(err error) bool {
 	return errors.As(err, &r) && r.Code >= 400 && r.Code < 500
 }
 
-// ReconnectionLoop: see the header.
 func (c *Connector) ReconnectionLoop() {
 	var en *loginRunning
 	var agedAt time.Time
@@ -181,8 +170,6 @@ func (c *Connector) ReconnectionLoop() {
 				code = *f.Code
 			}
 			if en == nil {
-				// The login of this flow is no longer there (connector
-				// restarted).
 				msg := "login is no longer running on this machine: restart reconnection"
 				_ = c.reportReconnection(id, reconnectStepBody{Step: string(apiv3.ReconnectStepFailed), Message: &msg})
 				continue
@@ -198,12 +185,11 @@ func (c *Connector) ReconnectionLoop() {
 				_ = c.reportReconnection(id, reconnectStepBody{Step: string(apiv3.ReconnectStepFailed), Message: &msg})
 			}
 		case apiv3.ReconnectStepDone, apiv3.ReconnectStepFailed:
-			// The outcome is reported (by us): the login is over.
 			if en != nil && en.id == id {
-				en.login.Abandon() // no effect on a finished login
+				en.login.Abandon()
 				en = nil
 			}
-		default: // expired, cancelled
+		default:
 			if en != nil && en.id == id {
 				abandon("reconnect " + string(step))
 			}
@@ -211,9 +197,6 @@ func (c *Connector) ReconnectionLoop() {
 	}
 }
 
-// startReconnection: the tool's login, its link returned to Odea, and the
-// follow-up of its outcome. Nil if nothing is in progress afterwards
-// (failure, refusal).
 func (c *Connector) startReconnection(id, tool string) *loginRunning {
 	rc := c.reconnectableTool(tool)
 	if rc == nil {

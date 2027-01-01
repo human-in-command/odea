@@ -39,7 +39,6 @@ type SessionMetricsMeasured struct {
 
 func (SessionMetricsMeasured) isSessionMetricsView() {}
 
-// MetricsPercent returns the measured context fill percentage, if known.
 func (m SessionMetricsMeasured) MetricsPercent() *int { return m.Percent }
 
 // SessionMetricsFailed is the failed shape: only the eight shared keys appear.
@@ -56,7 +55,6 @@ type SessionMetricsFailed struct {
 
 func (SessionMetricsFailed) isSessionMetricsView() {}
 
-// MetricsPercent returns the context fill percentage (nil on failed readings).
 func (m SessionMetricsFailed) MetricsPercent() *int { return m.Percent }
 
 func unmarshalSessionMetricsView(raw json.RawMessage) (SessionMetricsView, error) {
@@ -100,7 +98,6 @@ type CapabilityEntry struct {
 	Modes       json.RawMessage   `json:"modes,omitempty"`
 }
 
-// ReasonText is the reason as text; "" when it is null.
 func (e CapabilityEntry) ReasonText() string {
 	if e.Reason == nil {
 		return ""
@@ -210,7 +207,6 @@ type SessionCapabilitiesResponse struct {
 	Wakeup            SessionWakeupSummary       `json:"wakeup"`
 }
 
-// UnmarshalJSON decodes SessionCapabilitiesResponse including its polymorphic Metrics view.
 func (r *SessionCapabilitiesResponse) UnmarshalJSON(data []byte) error {
 	type alias SessionCapabilitiesResponse
 	aux := struct {

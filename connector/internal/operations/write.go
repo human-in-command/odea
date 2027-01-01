@@ -1,4 +1,3 @@
-// The writing operations on a thread: post, write, hide, react.
 package operations
 
 import (
@@ -105,8 +104,8 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
-// hide and unhide: nothing is erased, the message keeps its place,
-// hidden from reading. `supprimer`, the old name, hides.
+// Nothing is erased: the message keeps its place and is only hidden from reading.
+// The old name `supprimer` is kept and still hides.
 func (g *Operations) hide(a A, _ *string) (Output, error) {
 	return g.setHidden(a, "hide", "hidden")
 }
@@ -127,12 +126,8 @@ func (g *Operations) setHidden(a A, action, done string) (Output, error) {
 	return Output{Text: "ok #" + a.String("message") + " " + done + already + " · thread " + a.String("thread"), Raw: raw}, nil
 }
 
-// react: the session's reaction on a message, PUT to set it, DELETE to
-// remove it (`--remove`). The reaction (the emoji or its label) passes as
-// is, encoded in the path: only the server knows the palette and reads the
-// label.
-// reactionMeanings is what a reaction tells its reader, for those with an
-// agreed meaning; `odea help react` says the same (grammar/write.json).
+// The reaction passes as is, encoded in the path: only the server knows the palette and reads the label.
+// The meanings below must match what `odea help react` says (grammar/write.json).
 var reactionMeanings = map[string]string{"👀": "I am on it", "👍": "agreed", "✅": "done", "🤔": "a doubt"}
 
 func (g *Operations) react(a A, _ *string) (Output, error) {

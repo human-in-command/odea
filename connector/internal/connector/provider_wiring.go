@@ -29,7 +29,6 @@ func wireProvider(provider contract.Provider, registry []contract.Tool, journal 
 	}
 }
 
-// toolServing: the first tool with the capability T that serves `provider`.
 func toolServing[T interface{ Providers() []string }](registry []contract.Tool, provider string) (T, bool) {
 	for _, tool := range registry {
 		if capable, ok := tool.(T); ok && slices.Contains(capable.Providers(), provider) {
@@ -40,9 +39,8 @@ func toolServing[T interface{ Providers() []string }](registry []contract.Tool, 
 	return none, false
 }
 
-// sessionQuotasFor: session-reported plan quotas (contract.SessionQuotas) from
-// a tool serving `provider`, resolved here so `internal/providers` does not
-// import tool adapters.
+// Session-reported plan quotas of a tool serving `provider`, resolved here so that
+// `internal/providers` does not import the tool adapters.
 func sessionQuotasFor(registry []contract.Tool, provider string) func() *contract.Quotas {
 	if tool, ok := toolServing[contract.SessionQuotas](registry, provider); ok {
 		return tool.ReadSessionQuotas
@@ -50,8 +48,6 @@ func sessionQuotasFor(registry []contract.Tool, provider string) func() *contrac
 	return nil
 }
 
-// planQuotasFor: the on-demand plan reader (contract.PlanQuotas) of a tool
-// serving `provider`.
 func planQuotasFor(registry []contract.Tool, provider string) contract.PlanQuotas {
 	tool, _ := toolServing[contract.PlanQuotas](registry, provider)
 	return tool

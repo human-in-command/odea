@@ -28,9 +28,7 @@ func childrenOf(parent int) []int {
 	return out
 }
 
-// Stat: the parent and the state (R, S, Z…) of the process, read from
-// `/proc/<pid>/stat`; the name can contain spaces and parentheses: we read
-// after the last ")".
+// The command name can contain spaces and parentheses: the fields are read after the last `)`.
 func Stat(pid int) (parent int, currentState string, ok bool) {
 	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 	if err != nil {
@@ -52,9 +50,7 @@ func Stat(pid int) (parent int, currentState string, ok bool) {
 	return parent, fields[0], true
 }
 
-// waitNonBlocking: `wait4(pid, WNOHANG)`. True if the child is reaped,
-// or if it is no longer ours (ECHILD: already reaped elsewhere) — removed
-// silently; false if it is still alive.
+// ECHILD means the child was already reaped elsewhere: it is removed silently.
 func waitNonBlocking(pid int) bool {
 	var ws syscall.WaitStatus
 	for {

@@ -1,7 +1,5 @@
-// Package load reads the load of the machine — processor, memory, graphics
-// cards — and folds the readings into one value per UTC minute. The system
-// counters are read without starting a process. An unreadable value is absent,
-// never zero.
+// Package load reads the machine's load (processor, memory, graphics cards) into one value per UTC minute.
+// The system counters are read without starting a process; an unreadable value is absent, never zero.
 package load
 
 import (
@@ -14,10 +12,8 @@ import (
 
 var errUnreadable = errors.New("unreadable counters")
 
-// parseProcStat: the first line of /proc/stat ("cpu user nice system idle
-// iowait irq softirq steal guest guest_nice"), idle and iowait being idle time.
-// guest is already part of user: only the first eight columns are added. The
-// processors are counted from the "cpuN" lines.
+// guest is already counted in user: only the first eight columns of the cpu line are summed, or guest time is counted twice.
+// idle and iowait both count as idle time.
 func parseProcStat(text string) (contract.CPUCounters, error) {
 	var out contract.CPUCounters
 	var idle uint64
@@ -40,7 +36,7 @@ func parseProcStat(text string) (contract.CPUCounters, error) {
 				return contract.CPUCounters{}, errUnreadable
 			}
 			out.Total += value
-			if i == 3 || i == 4 { // idle, iowait
+			if i == 3 || i == 4 {
 				idle += value
 			}
 		}
@@ -53,8 +49,7 @@ func parseProcStat(text string) (contract.CPUCounters, error) {
 	return out, nil
 }
 
-// parseMeminfo: /proc/meminfo; used = MemTotal − MemAvailable. Without
-// MemAvailable (very old kernel), only the total is known.
+// used = MemTotal - MemAvailable; a very old kernel without MemAvailable gives only the total.
 func parseMeminfo(text string) (contract.MemoryCounters, error) {
 	values := map[string]int64{}
 	for _, line := range strings.Split(text, "\n") {
@@ -67,7 +62,7 @@ func parseMeminfo(text string) (contract.MemoryCounters, error) {
 			continue
 		}
 		if value, err := strconv.ParseInt(fields[0], 10, 53); err == nil && value >= 0 {
-			values[name] = value * 1024 // kB
+			values[name] = value * 1024
 		}
 	}
 	total := values["MemTotal"]

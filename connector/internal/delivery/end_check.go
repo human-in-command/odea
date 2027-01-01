@@ -1,7 +1,7 @@
 package delivery
 
-// Records each session's initial main-branch commit at startup, once, never overwritten on re-attach.
-// When a turn ends or the session detaches after merged work, asks Odea's at-most-once `/api/v3/sessions/{id}/repository-end-check`.
+// The baseline is recorded once at startup, never overwritten on re-attach.
+// Odea's repository-end-check route is at-most-once: the end check is asked once per session.
 
 import (
 	"encoding/json"
@@ -141,8 +141,6 @@ func decodeRepositoryEndCheck(raw []byte) (bool, string) {
 	return true, question
 }
 
-// Returns `(false, "")` immediately without any HTTP call if no baseline exists,
-// the session was already checked, or the main branch has not advanced.
 func (a *Welcome) EndCheckForSession(sid int64, key string) (bool, string) {
 	if a.Merged == nil || a.Call == nil {
 		return false, ""

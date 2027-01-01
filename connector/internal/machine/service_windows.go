@@ -2,8 +2,6 @@
 
 package machine
 
-// Pointer 1 on Windows: the "Odea" scheduled task, run and read by schtasks.
-
 import (
 	"errors"
 	"fmt"
@@ -26,10 +24,8 @@ type taskService struct{}
 
 func (machineWindows) Service() contract.Service { return taskService{} }
 
-// ErrNoSchtasks: ODEA_NO_SYSTEMCTL=1, schtasks is not called.
 var ErrNoSchtasks = errors.New("schtasks not called (ODEA_NO_SYSTEMCTL=1)")
 
-// Schtasks: `schtasks <args>`, combined output (without a window).
 func Schtasks(args ...string) (string, error) {
 	if WithoutActivation() {
 		return "", ErrNoSchtasks
@@ -44,8 +40,6 @@ func (taskService) Path() string {
 	return filepath.Join(PersonalFolder(), ".odea", "odea-tache.xml")
 }
 
-// conhost: `%SystemRoot%\System32\conhost.exe` if it exists ("" otherwise:
-// direct run).
 func conhost() string {
 	root := os.Getenv("SystemRoot")
 	if root == "" {
@@ -58,7 +52,6 @@ func conhost() string {
 	return ""
 }
 
-// Text: the XML of the task (text, before UTF-16 encoding).
 func (taskService) Text(binary string) (string, error) {
 	sid, err := CurrentSID()
 	if err != nil {
@@ -83,9 +76,8 @@ func (t taskService) Install(binary, backups string, restart bool) (string, erro
 		return "", fmt.Errorf("schtasks /Create : %v (%s)", err, out)
 	}
 	if change || restart {
-		_, _ = Schtasks("/End", "/TN", taskName) // a single instance: the old one first
+		_, _ = Schtasks("/End", "/TN", taskName)
 	}
-	// IgnoreNew: no effect if it is already running.
 	if out, err := Schtasks("/Run", "/TN", taskName); err != nil {
 		return "", fmt.Errorf("schtasks /Run : %v (%s)", err, out)
 	}
@@ -121,7 +113,6 @@ func (s taskService) Restart() error {
 	return s.Start()
 }
 
-// State: the status of the task (Running, Ready…), read as CSV.
 func (taskService) State() string {
 	if WithoutActivation() {
 		return "service: scheduled task (status not read, ODEA_NO_SYSTEMCTL=1)"
