@@ -4,10 +4,13 @@ import (
 	"context"
 
 	"odea/server/internal/domain"
-	structuresports "odea/server/internal/ports/structures"
 )
 
-func ReadOpenSeats(ctx context.Context, seats structuresports.OpenSeatReader, actor domain.Actor) ([]domain.OpenSeatEntry, error) {
+type OpenSeatReader interface {
+	ReadOpenSeatsOf(ctx context.Context, ownerUserID, readerSessionID int64) ([]domain.OpenSeatEntry, error)
+}
+
+func ReadOpenSeats(ctx context.Context, seats OpenSeatReader, actor domain.Actor) ([]domain.OpenSeatEntry, error) {
 	if seats == nil || actor.UserID <= 0 || actor.Kind == domain.ActorGateway {
 		return nil, nil
 	}
