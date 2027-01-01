@@ -55,6 +55,8 @@ type UIForYouHistoryEntryRow struct {
 	ThreadID           *int64
 	ThreadSubject      string
 	SessionID          *int64
+	StructureID        *int64
+	Gesture            domain.CrewChangeGesture
 	RepositoryID       *int64
 	RepositoryKey      string
 	Spaces             []string
