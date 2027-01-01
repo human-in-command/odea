@@ -278,6 +278,24 @@ func TestReplayJudgesTheLevelASessionRuns(t *testing.T) {
 	checkAnswers(t, report, countedAnswer{StructureGestureLaunchSession, sayNo, "seat levels", 1})
 }
 
+func TestReplayKeepsTheLevelASessionChangedTo(t *testing.T) {
+	change := func(minute int, level CognitiveLevel) RecordedGesture {
+		return RecordedGesture{
+			At: replayMinute(minute), Kind: StructureGestureChangeLevel, By: replayActor(sessionTop),
+			Target: replayActor(sessionLeft), Level: level,
+		}
+	}
+	activity := recordedCrew(
+		change(-5, CognitiveLevelExpert), change(5, CognitiveLevelExpert),
+		change(6, CognitiveLevelBasic), change(7, CognitiveLevelStandard),
+	)
+	report := replayed(t, activity, replaySeats(nil))
+	checkAnswers(t, report,
+		countedAnswer{StructureGestureChangeLevel, sayNo, "seat levels", 1},
+		countedAnswer{StructureGestureChangeLevel, sayYes, "", 1},
+	)
+}
+
 func TestReplayLeavesOutTheOwnerAndWhatOdeaDoes(t *testing.T) {
 	entry := replayEntry(2, 101, sessionRight, sessionRight)
 	entry.IsAutomatic = true
@@ -365,7 +383,7 @@ func TestReplayRefusesAMappingThatDoesNotFitTheActivity(t *testing.T) {
 	}{
 		{"an unknown session", "nobody", 101, "No session has the code"},
 		{"a session of another person", "zzzz1", 101, "belongs to another person"},
-		{"an unknown thread", "bbbb1", 999, "no thread 999"},
+		{"an unknown thread", "bbbb1", 999, "Thread 999 was not active"},
 		{"a liaison thread", "bbbb1", 102, "opened by Odea"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

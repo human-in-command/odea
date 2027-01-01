@@ -33,6 +33,7 @@ func ReplayStructure(plan StructurePlan, mapping StructureReplayMapping, activit
 			replay.judge(gesture)
 		}
 		threads.apply(gesture, lineages)
+		lineages.apply(gesture)
 	}
 	report := StructureReplayReport{
 		Since: activity.Since, Until: activity.Until,
@@ -84,5 +85,6 @@ func (lineages replayLineages) takeSeats(mapping StructureReplayMapping) (int64,
 		}
 		owner, lineage.seat = account, seat
 	}
+	lineages.placeUnderSeats()
 	return owner, nil
 }

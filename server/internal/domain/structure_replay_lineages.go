@@ -17,11 +17,13 @@ type replayLineages struct {
 	agents    map[int64]RecordedAgent
 	byID      map[int64]*replayLineage
 	ofSession map[int64]int64
+	bases     map[int64]SeatKey
 }
 
 func newReplayLineages(activity RecordedActivity) replayLineages {
 	lineages := replayLineages{
-		agents: map[int64]RecordedAgent{}, byID: map[int64]*replayLineage{}, ofSession: map[int64]int64{},
+		agents: map[int64]RecordedAgent{}, byID: map[int64]*replayLineage{},
+		ofSession: map[int64]int64{}, bases: map[int64]SeatKey{},
 	}
 	for _, agent := range activity.Agents {
 		lineages.agents[agent.ID] = agent
@@ -77,9 +79,31 @@ func (lineage *replayLineage) relayAt(moment time.Time) RecordedSession {
 	return current
 }
 
+func (lineages replayLineages) apply(gesture RecordedGesture) {
+	lineage := lineages.byID[lineages.ofSession[gesture.Target.Session]]
+	if gesture.Kind != StructureGestureChangeLevel || lineage == nil {
+		return
+	}
+	for index := range lineage.relays {
+		if lineage.relays[index].ID == gesture.Target.Session {
+			lineage.relays[index].Level = gesture.Level
+		}
+	}
+}
+
 func (lineage *replayLineage) agentAt(moment time.Time) int64 { return lineage.relayAt(moment).Agent }
 
-func (lineages replayLineages) baseSeat(id int64) SeatKey {
+func (lineages replayLineages) baseSeat(id int64) SeatKey { return lineages.bases[id] }
+
+func (lineages replayLineages) placeUnderSeats() {
+	for id := range lineages.byID {
+		if base := lineages.seatAbove(id); base != "" {
+			lineages.bases[id] = base
+		}
+	}
+}
+
+func (lineages replayLineages) seatAbove(id int64) SeatKey {
 	visited := map[int64]bool{}
 	for lineage := lineages.byID[id]; lineage != nil && !visited[lineage.id]; lineage = lineages.byID[lineage.launchedBy] {
 		if lineage.seat != "" {
@@ -92,9 +116,9 @@ func (lineages replayLineages) baseSeat(id int64) SeatKey {
 
 func (lineages replayLineages) sessionsAt(moment time.Time) []CrewSession {
 	var sessions []CrewSession
-	for id, lineage := range lineages.byID {
-		base := lineages.baseSeat(id)
-		if base == "" || !lineage.isAlive(moment) {
+	for id, base := range lineages.bases {
+		lineage := lineages.byID[id]
+		if !lineage.isAlive(moment) {
 			continue
 		}
 		session := CrewSession{

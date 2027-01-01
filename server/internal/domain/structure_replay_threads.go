@@ -43,7 +43,7 @@ func (threads replayThreads) checkMapped(mapping StructureReplayMapping) *Refusa
 	for _, id := range slices.Sorted(maps.Keys(mapping.Threads)) {
 		switch thread := threads[id]; {
 		case thread == nil:
-			return mappingRefusal(fmt.Sprintf("There is no thread %d that the owner of these sessions could read.", id))
+			return mappingRefusal(fmt.Sprintf("Thread %d was not active in this period, or the owner of these sessions takes no part in it.", id))
 		case thread.isLiaison:
 			return mappingRefusal(fmt.Sprintf("Thread %d was opened by Odea for an announcement: the structure does not rule it.", id))
 		}
@@ -72,20 +72,13 @@ func (threads replayThreads) apply(gesture RecordedGesture, lineages replayLinea
 	case StructureGestureCloseThread:
 		thread.isOpen, thread.closedAt = false, gesture.At
 	case StructureGestureEnterThread:
-		thread.enter(lineages.identify(targetOrAuthor(gesture), nil, gesture.At))
+		thread.enter(lineages.identify(gesture.Target, nil, gesture.At))
 	case StructureGestureLeaveThread:
-		leaving := lineages.identify(targetOrAuthor(gesture), thread, gesture.At)
+		leaving := lineages.identify(gesture.Target, thread, gesture.At)
 		thread.present = slices.DeleteFunc(slices.Clone(thread.present), leaving.isSame)
 	case StructureGestureLaunchSession, StructureGestureQuestionOwner, StructureGestureWake,
 		StructureGestureRenameThread, StructureGestureChangeLevel, StructureGestureReply, StructureGestureAlertAbove:
 	}
-}
-
-func targetOrAuthor(gesture RecordedGesture) RecordedActor {
-	if gesture.Target == (RecordedActor{}) {
-		return gesture.By
-	}
-	return gesture.Target
 }
 
 func (thread *replayThread) enter(member CrewMember) {
@@ -123,11 +116,12 @@ func (thread *replayThread) answersAt(lineages replayLineages, moment time.Time)
 
 func (threads replayThreads) openAt(plan StructurePlan, lineages replayLineages, moment time.Time) []CrewThread {
 	var open []CrewThread
-	for _, id := range slices.Sorted(maps.Keys(threads)) {
-		if thread := threads[id]; thread.isOpen && thread.isClassified {
+	for _, thread := range threads {
+		if thread.isOpen && thread.isClassified {
 			open = append(open, thread.asCrewThread(plan, lineages, moment))
 		}
 	}
+	slices.SortFunc(open, func(left, right CrewThread) int { return cmp.Compare(left.ID, right.ID) })
 	return open
 }
 

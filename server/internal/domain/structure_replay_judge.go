@@ -53,7 +53,9 @@ func (replay structureReplay) judge(recorded RecordedGesture) {
 }
 
 func needsTarget(kind StructureGestureKind) bool {
-	return kind == StructureGestureLaunchSession || kind == StructureGestureLeaveThread || kind == StructureGestureChangeLevel
+	return slices.Contains([]StructureGestureKind{
+		StructureGestureLaunchSession, StructureGestureEnterThread, StructureGestureLeaveThread, StructureGestureChangeLevel,
+	}, kind)
 }
 
 func (replay structureReplay) isOwner(member CrewMember) bool {
