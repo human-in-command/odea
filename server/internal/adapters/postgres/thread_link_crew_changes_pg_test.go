@@ -59,15 +59,28 @@ func TestAPassedRequestOpensALinkedThreadFromItselfPG(t *testing.T) {
 	}
 }
 
+func (links *linkBench) linkAnotherInItsPlace() {
+	links.t.Helper()
+	former := links.thread
+	links.thread = links.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Orders of May', $1, 'personal', $2) RETURNING id`, links.gemini, links.user)
+	links.link()
+	links.thread = former
+}
+
 func TestARequestFromBeforeTheLinkOnlyGoesToWhoMayReadItPG(t *testing.T) {
+	deskMayEnter := domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantMayEnter}
 	for name, tc := range map[string]struct {
 		parties          []domain.PlanParticipant
 		isNeighbourThere bool
+		isReplaced       bool
 		want             string
 	}{
-		"the seat above the next one is approved": {[]domain.PlanParticipant{ownerThere, deskThere}, false, "desk"},
-		"nobody is approved":                      {[]domain.PlanParticipant{ownerThere}, false, "till"},
-		"a neighbour was there before the link":   {[]domain.PlanParticipant{ownerThere}, true, "neighbour"},
+		"the seat above the next one is approved":               {[]domain.PlanParticipant{ownerThere, deskThere}, false, false, "desk"},
+		"an approved seat that is not in the thread":            {[]domain.PlanParticipant{ownerThere, deskMayEnter}, false, false, "desk"},
+		"nobody is approved":                                    {[]domain.PlanParticipant{ownerThere}, false, false, "till"},
+		"a neighbour was there before the link":                 {[]domain.PlanParticipant{ownerThere}, true, false, "neighbour"},
+		"thread replaced, the approved seat never came in":      {[]domain.PlanParticipant{ownerThere, deskMayEnter}, false, true, "till"},
+		"thread replaced, a neighbour was there from the start": {[]domain.PlanParticipant{ownerThere}, true, true, "neighbour"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			after := presentPlan(tc.parties...)
@@ -88,6 +101,9 @@ func TestARequestFromBeforeTheLinkOnlyGoesToWhoMayReadItPG(t *testing.T) {
 			pgExec(t, ctx, links.pool, `UPDATE messages SET created_at = $2 WHERE id = $1`, early, time.Now().Add(-time.Minute))
 			links.link()
 			late := links.request(sessions["till"])
+			if tc.isReplaced {
+				links.linkAnotherInItsPlace()
+			}
 			open, err := links.crews.ListOpenRequests(ctx, []int64{sessions["till"]}, nil)
 			if err != nil || len(open) != 2 || !open[0].IsBeforeLink || open[1].IsBeforeLink {
 				t.Fatalf("open requests = %+v, %v", open, err)

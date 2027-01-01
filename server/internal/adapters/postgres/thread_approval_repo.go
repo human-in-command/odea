@@ -83,9 +83,9 @@ func readLinkedThreads(ctx context.Context, querier Querier, threadIDs []int64, 
 	return linked, nil
 }
 
-var leftLinkedThreadUnapprovedSQL = unapprovedInLinkedThreadSQL("$1", "t.id")
+var leftLinkedThreadUnapprovedSQL = unapprovedInLinkedThreadSQL("$1", "t.id", " AND linked.left_plan_at IS NULL")
 
-func unapprovedInLinkedThreadSQL(session, thread string) string {
+func unapprovedInLinkedThreadSQL(session, thread, whileLinkedSQL string) string {
 	return `EXISTS (
 	SELECT 1 FROM crew_threads linked
 	LEFT JOIN LATERAL (
@@ -93,7 +93,7 @@ func unapprovedInLinkedThreadSQL(session, thread string) string {
 		WHERE gone.id = ` + session + ` AND held.crew_id = linked.crew_id AND held.seat_key IS NOT NULL AND held.ended_at IS NULL
 		LIMIT 1
 	) mine ON TRUE
-	WHERE linked.thread_id = ` + thread + ` AND linked.linked_at IS NOT NULL AND linked.left_plan_at IS NULL AND NOT EXISTS (
+	WHERE linked.thread_id = ` + thread + ` AND linked.linked_at IS NOT NULL` + whileLinkedSQL + ` AND NOT EXISTS (
 		SELECT 1 FROM crew_thread_readers approved
 		WHERE approved.thread_id = linked.thread_id
 		  AND approved.party = CASE WHEN mine.seat_key IS NULL THEN 'owner_agents' ELSE 'seat' END
@@ -105,13 +105,13 @@ func unapprovedInLinkedThreadSQL(session, thread string) string {
 func askedBeforeLinkSQL(message string) string {
 	return `EXISTS (
 		SELECT 1 FROM crew_threads linked
-		WHERE linked.thread_id = ` + message + `.thread_id AND ` + message + `.created_at < linked.linked_at AND linked.left_plan_at IS NULL
+		WHERE linked.thread_id = ` + message + `.thread_id AND ` + message + `.created_at < linked.linked_at
 	)`
 }
 
 func pastRequestClosedSQL(message, reader string) string {
 	return `(` + askedBeforeLinkSQL(message) + `
-		AND ` + unapprovedInLinkedThreadSQL(reader+".id", message+".thread_id") + `
+		AND ` + unapprovedInLinkedThreadSQL(reader+".id", message+".thread_id", "") + `
 		AND NOT EXISTS (
 			SELECT 1 FROM thread_participants present
 			WHERE present.thread_id = ` + message + `.thread_id AND present.agent_id = ` + reader + `.agent_id
