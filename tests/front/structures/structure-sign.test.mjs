@@ -82,9 +82,4 @@ test('the link of a retired crew still opens its structure, on a crew that remai
   assert.equal(chosenCrew([{ id: 6 }], crew.crew_id).id, 6);
 });
 
-test('the Structures screen cannot open an archived structure: it shows a live one instead', () => {
-  chooseStructure(crew.structure_id);
-  assert.equal(shownStructure([{ id: 2 }, { id: 3, archived_at: '2027-01-01T00:00:00Z' }]).id, 2);
-});
-
 after(() => restore());

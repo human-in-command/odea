@@ -2,7 +2,7 @@ import { appendAll, clear, h } from '../core/core-dom.ts';
 import { paintAbout } from './structure-about.ts';
 import type { Archiving } from './structure-about.ts';
 import { archivedSection, paintStructures } from './structure-catalog.ts';
-import { forgetReason, shelfOf } from './structure-shelf.ts';
+import { aimShelf, forgetReason, shelfOf, unfoldAimed } from './structure-shelf.ts';
 import type { ShelfHost } from './structure-shelf.ts';
 import { archivedLines, chooseStructure, structureLines } from './structure-catalog-pure.ts';
 import type { About } from './structure-about.ts';
@@ -171,6 +171,7 @@ async function openStructure(id: number): Promise<void> {
 export function aimStructure(id: number, crew: number): void {
   if (screen?.dirty) return;
   chooseStructure(id);
+  aimShelf(id);
   crewShown = crew;
 }
 
@@ -557,6 +558,7 @@ export async function loadStructures(): Promise<void> {
     }
     return;
   }
+  const reveal = unfoldAimed();
   if (!loaded) {
     screen = null;
     const paintEmpty = (): void => {
@@ -564,9 +566,14 @@ export async function loadStructures(): Promise<void> {
       appendAll(clear(el), [emptySheet(phone() ? null : () => start(el), archivedSection(shelfOf(shelfHost, paintEmpty), false))]);
     };
     paintEmpty();
+    reveal?.(paintEmpty, el);
     return;
   }
   show(el, loaded);
+  if (!reveal || !screen) return;
+  const shown: Screen = screen;
+  openList(shown, 'structures');
+  reveal(() => paintList(shown), el);
 }
 
 function show(el: HTMLElement, loaded: Loaded): void {
