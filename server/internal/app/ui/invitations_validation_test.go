@@ -12,11 +12,14 @@ import (
 	"odea/shared/apiv3"
 )
 
-func acceptForTest(in UIAcceptInvitationInput, isHTTPS bool) (UIAcceptInvitationResult, error) {
+func acceptForTest(in UIAcceptInvitationInput, isHTTPS bool, invited ...string) (UIAcceptInvitationResult, error) {
 	now := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
 	repo := &stubUIInvitationsRepo{
 		statusRow: uiports.InvitationStatusRow{OrganizationState: "active", ExpiresAt: now.Add(time.Hour)},
 		lockedInv: uiports.LockedInvitationRow{ID: 1, OrganizationID: 2, OrganizationState: "active", Role: "member", ExpiresAt: now.Add(time.Hour)},
+	}
+	if len(invited) > 0 {
+		repo.lockedInv.Email = &invited[0]
 	}
 	in.Code, in.IsHTTPS = "0123-4567-89AB-CDEF", isHTTPS
 	return NewService(Stores{Invitations: repo}, ports.NewFakeClock(now), "test").AcceptInvitation(context.Background(), in)
@@ -52,19 +55,16 @@ func TestAcceptInvitationPersonalCode(t *testing.T) {
 func TestAcceptInvitationLoginAndEmail(t *testing.T) {
 	t.Parallel()
 
-	code, login, email := "correct-horse-battery", " Emma ", " Emma@Example.com "
-	res, err := acceptForTest(UIAcceptInvitationInput{Login: &login, Email: &email, PersonalCode: &code}, false)
+	code, login := "correct-horse-battery", " Emma "
+	res, err := acceptForTest(UIAcceptInvitationInput{Login: &login, PersonalCode: &code}, false, " Emma@Example.com ")
 	if err != nil || res.Login != "emma" || res.Email != "emma@example.com" {
 		t.Fatalf("got %q, %q, %v", res.Login, res.Email, err)
 	}
-	badLogin, badEmail := "zoé", "emma@localhost"
-	for _, in := range []UIAcceptInvitationInput{
-		{Login: &badLogin, PersonalCode: &code},
-		{Email: &badEmail, PersonalCode: &code},
-	} {
-		_, err := acceptForTest(in, false)
-		assertInvitationRefusal(t, err, 422, apiv3.CodeInvalidField)
-	}
+	badLogin := "zoé"
+	_, err = acceptForTest(UIAcceptInvitationInput{Login: &badLogin, PersonalCode: &code}, false)
+	assertInvitationRefusal(t, err, 422, apiv3.CodeInvalidField)
+	_, err = acceptForTest(UIAcceptInvitationInput{PersonalCode: &code}, false, "emma@localhost")
+	assertInvitationRefusal(t, err, 409, apiv3.CodeInvitationWithoutAddress)
 }
 
 func TestAcceptInvitationSessionDuration(t *testing.T) {

@@ -41,21 +41,14 @@ func forbiddenOption(args []string) string {
 	return ""
 }
 
-// Never a leading `-`: the CLI would read it as an option. Neither a straight quote nor a trailing backslash
-// on Windows. It cuts nothing: the limit is enforced in prompt.go.
-func cleanPrompt(text, goos string) string {
+// Never a leading `-`. It cuts nothing: the limit is enforced in prompt.go.
+func cleanPrompt(text string) string {
 	t := strings.ReplaceAll(text, "\x00", "")
 	if strings.TrimSpace(t) == "" {
 		t = "Session opened from Odea."
 	}
 	if strings.HasPrefix(strings.TrimSpace(t), "-") {
 		t = "Consigne : " + t
-	}
-	if goos == "windows" {
-		t = strings.ReplaceAll(t, `"`, "”")
-		if strings.HasSuffix(t, `\`) {
-			t += " "
-		}
 	}
 	return t
 }
@@ -80,8 +73,8 @@ func argsWithoutBypass(args []string) []string {
 }
 
 // turnArgs: the CLI arguments, in the measured order.
-func turnArgs(t Turn, goos string) []string {
-	a := []string{"-p", cleanPrompt(t.Invite, goos), "--output-format", "json", "--workspace", t.Folder,
+func turnArgs(t Turn) []string {
+	a := []string{"-p", "--output-format", "json", "--workspace", t.Folder,
 		"--force", "--approve-mcps"}
 	if t.Trust {
 		a = append(a, "--trust")
@@ -107,7 +100,7 @@ func AgentCommand(goos, bin string, t Turn) ([]string, [][2]string, error) {
 		return nil, nil, fmt.Errorf("prompt of %d %s exceeds limit of %d (%s): never truncated silently",
 			n, promptUnit(goos), max, goos)
 	}
-	args := turnArgs(t, goos)
+	args := turnArgs(t)
 	if goos != "windows" {
 		return append([]string{bin}, args...), nil, nil
 	}

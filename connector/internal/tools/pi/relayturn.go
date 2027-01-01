@@ -79,9 +79,9 @@ func (t *relayTurn) Stop() error {
 }
 
 // Without `--socket` (Windows, the former mode) the engine runs as a plain process on files.
-func (a *Agent) launchTurnFile(argv []string, folder string, env []string, output, errs string) (turnspine.Turn, error) {
+func (a *Agent) launchTurnFile(argv []string, folder string, env []string, input, output, errs string) (turnspine.Turn, error) {
 	if !isRelayLaunch(argv) {
-		return turnspine.StartOnFiles(argv, folder, env, output, errs)
+		return turnspine.StartOnFiles(argv, folder, env, input, output, errs)
 	}
 	argv, socket := fillRelayPaths(argv, errs)
 	if f, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|os.O_APPEND, 0o600); err != nil {

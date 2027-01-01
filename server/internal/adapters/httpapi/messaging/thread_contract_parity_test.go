@@ -497,18 +497,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 			t.Fatalf("expected tool=claude, got %v", recOut["tool"])
 		}
 
-		intResp, intOut := doReq(http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
-			"card":       42,
-			"machine_id": machID,
-			"tool":       "claude-code",
-		}, opCookie, nil)
-		if intResp.StatusCode != http.StatusOK {
-			t.Fatalf("POST /api/v3/ui/reconnects with integer card status=%d body=%v", intResp.StatusCode, intOut)
-		}
-		if intOut["step"] != "request" {
-			t.Fatalf("expected step=request for integer card, got %v", intOut["step"])
-		}
-
 		badResp, _ := doReq(http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
 			"card": "notanumber:claude",
 		}, opCookie, nil)

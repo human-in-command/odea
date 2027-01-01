@@ -89,7 +89,7 @@ func newKeyBench(t *testing.T) *keyBench {
 	return b
 }
 
-func (b *keyBench) start(argv []string, _ string, env []string) (turnspine.Turn, error) {
+func (b *keyBench) start(argv []string, _ string, env []string, _ string) (turnspine.Turn, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.argvs, b.envs = append(b.argvs, argv), append(b.envs, env)
