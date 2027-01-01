@@ -26,14 +26,8 @@ type RoleHolder struct {
 	LaunchedByAgora bool
 }
 
-type RoleTakeover struct {
-	Role      string
-	Replaces  string
-	Confirmed bool
-}
-
-func CheckRoleTakeover(take RoleTakeover, holders []RoleHolder) (int64, *Refusal) {
-	replaces := strings.TrimSpace(take.Replaces)
+func CheckRoleTakeover(role, replaces string, confirmed bool, holders []RoleHolder) (int64, *Refusal) {
+	replaces = strings.TrimSpace(replaces)
 	for _, holder := range holders {
 		if !holder.Paused || holder.Replaced {
 			continue
@@ -44,10 +38,10 @@ func CheckRoleTakeover(take RoleTakeover, holders []RoleHolder) (int64, *Refusal
 			}
 			continue
 		}
-		if !take.Confirmed && holder.LaunchedByAgora {
+		if !confirmed && holder.LaunchedByAgora {
 			return 0, PreFlightRequired(
 				apiv3.CodePausedSessionHoldsRole,
-				fmt.Sprintf("Session %s already holds the role %s in this thread. It is paused because no subscription can serve it now, and Odea will relaunch it by itself as soon as one can: two sessions would then do the same work.", holder.Code, take.Role),
+				fmt.Sprintf("Session %s already holds the role %s in this thread. It is paused because no subscription can serve it now, and Odea will relaunch it by itself as soon as one can: two sessions would then do the same work.", holder.Code, role),
 				fmt.Sprintf("If the new session takes over its work, retry with --replaces %s. To keep both, retry with --confirm-paused-role.", holder.Code),
 			)
 		}
@@ -57,7 +51,7 @@ func CheckRoleTakeover(take RoleTakeover, holders []RoleHolder) (int64, *Refusal
 	}
 	return 0, Conflict(
 		apiv3.CodeReplacedSessionNotPaused,
-		fmt.Sprintf("Session %s cannot be replaced: it is not a paused session of this thread with the role %s.", replaces, take.Role),
+		fmt.Sprintf("Session %s cannot be replaced: it is not a paused session of this thread with the role %s.", replaces, role),
 		"Name the paused session of this thread that holds this role, or remove --replaces.",
 	)
 }

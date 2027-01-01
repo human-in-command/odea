@@ -34,22 +34,23 @@ func TestCheckRoleTakeover(t *testing.T) {
 	paused := RoleHolder{SessionID: 7, Code: "k7m2p", Paused: true, LaunchedByAgora: true}
 	byHand := RoleHolder{SessionID: 7, Code: "k7m2p", Paused: true}
 	for name, tc := range map[string]struct {
-		take    RoleTakeover
-		holders []RoleHolder
-		wantID  int64
-		refusal apiv3.RefusalCode
+		replaces  string
+		confirmed bool
+		holders   []RoleHolder
+		wantID    int64
+		refusal   apiv3.RefusalCode
 	}{
 		"paused holder refuses":           {holders: []RoleHolder{paused}, refusal: apiv3.CodePausedSessionHoldsRole},
 		"one Odea never relaunches":       {holders: []RoleHolder{byHand}},
-		"which can still be replaced":     {take: RoleTakeover{Replaces: "k7m2p"}, holders: []RoleHolder{byHand}, wantID: 7},
-		"confirmed launches both":         {take: RoleTakeover{Confirmed: true}, holders: []RoleHolder{paused}},
-		"replaces the paused one":         {take: RoleTakeover{Replaces: "K7M2P"}, holders: []RoleHolder{paused}, wantID: 7},
+		"which can still be replaced":     {replaces: "k7m2p", holders: []RoleHolder{byHand}, wantID: 7},
+		"confirmed launches both":         {confirmed: true, holders: []RoleHolder{paused}},
+		"replaces the paused one":         {replaces: "K7M2P", holders: []RoleHolder{paused}, wantID: 7},
 		"working holder is no obstacle":   {holders: []RoleHolder{{SessionID: 7, Code: "k7m2p"}}},
 		"already replaced is no obstacle": {holders: []RoleHolder{{SessionID: 7, Code: "k7m2p", Paused: true, Replaced: true}}},
-		"working one cannot be replaced":  {take: RoleTakeover{Replaces: "k7m2p"}, holders: []RoleHolder{{SessionID: 7, Code: "k7m2p"}}, refusal: apiv3.CodeReplacedSessionNotPaused},
-		"unknown one cannot be replaced":  {take: RoleTakeover{Replaces: "zzzzz", Confirmed: true}, holders: []RoleHolder{paused}, refusal: apiv3.CodeReplacedSessionNotPaused},
+		"working one cannot be replaced":  {replaces: "k7m2p", holders: []RoleHolder{{SessionID: 7, Code: "k7m2p"}}, refusal: apiv3.CodeReplacedSessionNotPaused},
+		"unknown one cannot be replaced":  {replaces: "zzzzz", confirmed: true, holders: []RoleHolder{paused}, refusal: apiv3.CodeReplacedSessionNotPaused},
 	} {
-		got, ref := CheckRoleTakeover(tc.take, tc.holders)
+		got, ref := CheckRoleTakeover("lot", tc.replaces, tc.confirmed, tc.holders)
 		code := apiv3.RefusalCode("")
 		if ref != nil {
 			code = ref.Code

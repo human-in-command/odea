@@ -46,8 +46,8 @@ func replacedSessions(ctx context.Context, querier Querier, crypto contentCrypto
 }
 
 func (r *OrchestrationRepo) ListRoleHolders(ctx context.Context, ownerUserID, threadID int64, role string) ([]domain.RoleHolder, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
+	querier := QuerierFromContext(ctx, r.pool)
+	rows, err := querier.Query(ctx, `
 		SELECT DISTINCT s.id, COALESCE(s.code, ''), ag.machine_id, COALESCE(s.adapter, ''), ag.agent_type,
 		       COALESCE(s.model, ''), s.tool_account_id, s.installation_id
 		FROM thread_participants tp
@@ -84,7 +84,7 @@ func (r *OrchestrationRepo) ListRoleHolders(ctx context.Context, ownerUserID, th
 	if err := r.applyDeliveryCredit(ctx, metas); err != nil {
 		return nil, fmt.Errorf("read role holders credit: %w", err)
 	}
-	replaced, err := replacedSessions(ctx, q, r.crypto, ids)
+	replaced, err := replacedSessions(ctx, querier, r.crypto, ids)
 	if err != nil {
 		return nil, err
 	}
