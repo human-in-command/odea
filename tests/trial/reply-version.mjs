@@ -68,6 +68,14 @@ async function open(viewport, name) {
 const forYou = async (page) => { await page.click('.tab[data-view="pourtoi"]'); };
 const card = (page, doc) => page.locator('#view-pourtoi .pt-card', { hasText: doc.title });
 async function openCard(page, doc) {
+  const t0 = Date.now();
+  const view = await call('GET', '/api/v3/ui/for-you', null, human()).then((r) => JSON.stringify(r).includes(doc.title), (e) => e.message);
+  await card(page, doc).locator('.pt-dk-open').first().waitFor({ timeout: 150000 }).catch(async () => {
+    console.log(`[${doc.title}] card absent after 150s, reloading`);
+    await page.reload();
+    await page.waitForSelector('#app:not([hidden])');
+  });
+  console.log(`[${doc.title}] card wait ${Date.now() - t0} ms, server lists it: ${view}`);
   await card(page, doc).locator('.pt-dk-open').first().click({ timeout: 30000 });
   await page.waitForSelector('.layer-doc .trv-ans-send', { state: 'attached', timeout: 15000 });
   await sleep(2000);
@@ -83,9 +91,9 @@ async function remark(page, text) {
   await sleep(3000);
 }
 
-async function scenario(name, title, steps) {
+async function scenario(name, title, steps, viewport = { width: 1440, height: 900 }) {
   const doc = await seed(title);
-  const ui = await open({ width: 1440, height: 900 }, name);
+  const ui = await open(viewport, name);
   const say = async (label, extra) => {
     console.log(`[${name}] ${label}: ${JSON.stringify(extra ?? await onScreen(ui.page))}`);
     console.log(`[${name}]   requests: ${ui.log.splice(0).join(' | ')}`);
@@ -136,8 +144,10 @@ await scenario('C-stayed-open', 'Trial C stayed', async (page, doc, say) => {
   await openCard(page, doc);
   await page.fill('.layer-doc .trv-ans-text', 'Being written while the next version arrives.');
   await nextVersion(doc);
-  await sleep(30000);
-  await say('page-left-open');
+  await sleep(15000);
+  await say('page-left-open-15s');
+  await sleep(45000);
+  await say('page-left-open-60s');
   await page.click('.layer-doc .trv-ans-send');
   await sleep(3000);
   await say('after-send');
@@ -156,6 +166,17 @@ await scenario('D-sent-v2-while-open', 'Trial D quick', async (page, doc, say) =
   await say('card-v2-opens');
   await remark(page, 'Second remark, no choice.');
   await say('after-second-send');
+});
+
+await scenario('E-remark-not-sent', 'Trial E comment', async (page, doc, say) => {
+  await openCard(page, doc);
+  await call('POST', `/api/v3/ui/threads/${doc.tid}/decks/${doc.id}/remarks?round=1`, { body: 'Comment kept, not sent.' }, human());
+  await sleep(10000);
+  await forYou(page);
+  await nextVersion(doc);
+  await sleep(6000);
+  await openCard(page, doc);
+  await say('card-v2-opens');
 });
 
 await browser.close();
