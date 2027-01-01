@@ -190,21 +190,32 @@ func (r *WorkerRepo) ExpireAvailability(ctx context.Context, av workerports.Expi
 	return tids, true, nil
 }
 
+func purgeActivity(ctx context.Context, q Querier, cutoff time.Time, keyUsage domain.KeyUsageRetention) (int64, error) {
+	var gone int64
+	if err := q.QueryRow(ctx, purgeActivityMinutesSQL, cutoff, keyUsage.PromptThresholds).Scan(&gone); err != nil {
+		return 0, fmt.Errorf("purge activity_minutes: %w", err)
+	}
+	if _, err := q.Exec(ctx, `DELETE FROM key_usage_hours WHERE hour < $1`, keyUsage.Since); err != nil {
+		return 0, fmt.Errorf("purge key_usage_hours: %w", err)
+	}
+	return gone, nil
+}
+
 func (r *WorkerRepo) PurgeOldRecords(
 	ctx context.Context,
 	activityCutoff, authCutoff, loadCutoff time.Time,
 	maxRowsPerTable int,
+	keyUsage domain.KeyUsageRetention,
 ) (workerports.PurgeCounts, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var counts workerports.PurgeCounts
 
-	tag, err := q.Exec(ctx, `DELETE FROM activity_minutes WHERE minute < $1`, activityCutoff)
+	activity, err := purgeActivity(ctx, q, activityCutoff, keyUsage)
 	if err != nil {
-		return counts, fmt.Errorf("purge activity_minutes: %w", err)
+		return counts, err
 	}
-	counts.ActivityMinutes = tag.RowsAffected()
-
-	tag, err = q.Exec(ctx, `DELETE FROM auth_refusals WHERE last_at < $1`, authCutoff)
+	counts.ActivityMinutes = activity
+	tag, err := q.Exec(ctx, `DELETE FROM auth_refusals WHERE last_at < $1`, authCutoff)
 	if err != nil {
 		return counts, fmt.Errorf("purge auth_refusals by age: %w", err)
 	}
