@@ -433,7 +433,7 @@ test('a version with a request shows the request, and cannot be validated', asyn
   brief.dispatchEvent({ type: 'change' });
   request = { state: 'outdated' };
   await loadStructures();
-  assert.equal(status(), tp('structures.request_outdated'));
+  assert.equal(status(), tp('structures.status_draft'));
   assert.equal(view.querySelector('.st-panel').querySelector('textarea').value, 'Typed while asked');
   act('save').click();
   await tick();
@@ -521,5 +521,16 @@ test('a crew that follows an earlier version is counted and limited by it', asyn
   assert.equal(Boolean(inPanel('seat-launch')), false);
   assert.match(view.querySelector('.st-panel').textContent, /L’équipe suit la version 8, qui n’a pas ce poste\./);
   delete server.followed;
+  source.load = load;
+});
+
+test('only a pending request keeps Validate off, and says where to answer', async () => {
+  const { load } = source;
+  for (const state of ['pending', 'refused', 'closed', 'outdated']) {
+    source.load = async () => ({ ...server.view, state: 'draft', request: { state } });
+    await freshSheet();
+    assert.equal(act('validate').disabled, state === 'pending', state);
+    assert.equal(view.querySelector('.st-notice').textContent.includes(tp('structures.request_answer')), state === 'pending', state);
+  }
   source.load = load;
 });

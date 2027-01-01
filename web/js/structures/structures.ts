@@ -222,8 +222,8 @@ function makeRoom(shown: Screen): void {
 }
 
 const statusOf = (shown: Screen): string => {
-  if (shown.view.request) return tp(`structures.request_${shown.view.request.state}`);
   if (shown.dirty) return tp('structures.status_draft');
+  if (shown.view.request) return tp(`structures.request_${shown.view.request.state}`);
   return tp(shown.view.state === 'draft' && !phone() ? 'structures.status_saved' : `structures.status_${shown.view.state}`);
 };
 

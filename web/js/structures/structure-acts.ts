@@ -37,11 +37,13 @@ export function acts(on: { save(): void; validate(): void; reload(): void; confi
         else validate.remove();
       }
       save.disabled = !dirty;
-      validate.disabled = dirty || view.state !== 'draft' || !!view.missing || !!view.request;
+      validate.disabled = dirty || view.state !== 'draft' || !!view.missing || view.request?.state === 'pending';
       const flaw = refusal || (dirty ? null : view.missing);
       const reason = view.request?.reason;
-      notice.hidden = !flaw && !reason;
+      const pending = view.request?.state === 'pending';
+      notice.hidden = !flaw && !reason && !pending;
       clear(notice);
+      if (pending) appendAll(notice, [h('span', { text: tp('structures.request_answer') })]);
       if (reason) appendAll(notice, [h('span', { text: tp('structures.request_reason', { reason }) })]);
       if (!flaw) return;
       const node = flawNode(flaw);
