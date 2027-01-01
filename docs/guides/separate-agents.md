@@ -6,7 +6,7 @@ Tried with Odea 1.4.0 on Ubuntu 24.04, with a stand-in for the coding tool. Virt
 
 ## Connect the machine you trust first
 
-The first machine you connect may launch sessions on all the others. The next ones launch on themselves only. To change it, open **Machines**, choose the machine, then **Rights & folders**, **Permissions**, **Launch on the other machines**.
+The first machine you connect may launch sessions on all the others. The next ones launch on themselves only. To change it, open **Machines**, then **Open** on the card of the machine: under **What it is allowed to do**, use **Its agents may launch on your other machines**.
 
 ## With a container
 
