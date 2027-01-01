@@ -9,20 +9,20 @@ import (
 	"odea/server/internal/domain"
 )
 
-func prepareTemplateInput(in CreateThreadInput) (CreateThreadInput, error) {
-	if in.Template == "" {
-		return in, nil
+func prepareTemplateInput(input CreateThreadInput) (CreateThreadInput, error) {
+	if input.Template == "" {
+		return input, nil
 	}
-	if refusal := domain.RefuseTemplateMix(in.WithoutMe, in.TeamID != nil && *in.TeamID > 0); refusal != nil {
-		return in, refusal
+	if refusal := domain.RefuseTemplateMix(input.WithoutMe, input.TeamID != nil && *input.TeamID > 0); refusal != nil {
+		return input, refusal
 	}
-	if in.Access == "" {
-		in.Access = domain.ThreadAccessInvitation
+	if input.Access == "" {
+		input.Access = domain.ThreadAccessInvitation
 	}
-	return in, nil
+	return input, nil
 }
 
-func (s *Service) readTemplateOpening(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, in CreateThreadInput, goal string, now time.Time) (domain.TemplateOpening, error) {
+func (s *Service) readTemplateOpening(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, input CreateThreadInput, goal string, now time.Time) (domain.TemplateOpening, error) {
 	if creator.sessionID == nil {
 		return domain.TemplateOpening{}, domain.RefuseTemplateWithoutSeat()
 	}
@@ -34,7 +34,7 @@ func (s *Service) readTemplateOpening(ctx context.Context, actor domain.Actor, c
 		return domain.TemplateOpening{}, domain.RefuseTemplateWithoutSeat()
 	}
 	var named []int64
-	for _, raw := range in.Participants {
+	for _, raw := range input.Participants {
 		target, err := s.resolveTargetInScope(ctx, actor, raw, 0, nil)
 		if err != nil {
 			return domain.TemplateOpening{}, err
@@ -43,13 +43,13 @@ func (s *Service) readTemplateOpening(ctx context.Context, actor domain.Actor, c
 			named = append(named, *target.sessionID)
 		}
 	}
-	return opener.OpenFrom(domain.PlanThreadKey(in.Template), goal, named, now)
+	return opener.OpenFrom(domain.PlanThreadKey(input.Template), goal, named, now)
 }
 
-func withTemplateParticipants(in CreateThreadInput, opening domain.TemplateOpening) CreateThreadInput {
-	in.Participants = slices.Clone(in.Participants)
+func withTemplateParticipants(input CreateThreadInput, opening domain.TemplateOpening) CreateThreadInput {
+	input.Participants = slices.Clone(input.Participants)
 	for _, entering := range opening.Entering {
-		in.Participants = append(in.Participants, entering.Address)
+		input.Participants = append(input.Participants, entering.Address)
 	}
 	return in
 }

@@ -2,7 +2,6 @@ package domain
 
 import "time"
 
-// A repeated wake-up of a template lasts as long as its thread; the table wants an end.
 const templateWakeupHorizon = 10 * 365 * 24 * time.Hour
 
 func (wakeup PlanWakeup) countedFrom(opening time.Time, crew string) Wakeup {

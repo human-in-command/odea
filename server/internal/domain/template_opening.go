@@ -10,23 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-type SeatedSession struct {
-	SessionID    int64
-	AgentID      int64
-	Address      string
-	OpenRequests int
-}
-
-type SeatedOpener struct {
-	Crew        Crew
-	OwnerUserID int64
-	Seat        SeatKey
-	SessionID   int64
-	Version     StructureVersion
-	Seated      map[SeatKey][]SeatedSession
-	Documents   map[PlanDocumentKey]int64
-}
-
 type TemplateOpening struct {
 	Origin     CrewThreadOrigin
 	Goal       string
