@@ -277,6 +277,7 @@
 #view-abonnements .sp-dr-terms .sp-seg { justify-self: start; }
 #view-abonnements .sp-dr-terms .wh-input { width: 160px; max-width: 100%; justify-self: start; }
 #view-abonnements .sp-dr-terms .wh-actions { grid-column: -2 / -1; margin: 0; }
+#view-abonnements .sp-dr-terms .sp-credit { margin: 0; font-size: 12px; }
 @media (max-width: 640px) {
   #view-abonnements .sp-dr-terms { grid-template-columns: minmax(0, 1fr); }
 }

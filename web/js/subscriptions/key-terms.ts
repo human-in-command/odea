@@ -89,7 +89,7 @@ function creditForm(c: SubAccount, name: string, all: Array<HTMLButtonElement|HT
 
 function creditLine(c: SubAccount): HTMLElement {
   const {key, percent} = creditStatus(c);
-  return h('p', { class: 'faint', role: 'note', 'data-credit': '', text: tp(key, {pct: percent == null ? '' : formatPercent(percent, 0)}) });
+  return h('p', { class: 'faint sp-credit', role: 'note', 'data-credit': '', text: tp(key, {pct: percent == null ? '' : formatPercent(percent, 0)}) });
 }
 
 export function keyTermsSection(c: SubAccount, all: SubAccount[], msg: HTMLElement, onReload: () => Promise<void>): HTMLElement|null {
