@@ -184,7 +184,6 @@ func TestCreateWakeupSeatMustParticipateInThreadOrTemplate(t *testing.T) {
 	if !errors.As(err, &ref) || !strings.Contains(ref.WhatToDo, "desk, lead") {
 		t.Fatalf("standing non-participant seat: err=%v, want allowed seats listed", err)
 	}
-	// Non-audience actor must not see the allowed seats list even when targeting an invalid seat.
 	_, err = svc.CreateWakeup(context.Background(), foreignActor, CreateWakeupInput{
 		ThreadID: 100, Body: "ping", In: "1h", Seats: []string{"audit"},
 	})
