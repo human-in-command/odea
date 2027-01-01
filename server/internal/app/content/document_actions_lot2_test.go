@@ -317,7 +317,7 @@ func TestAddDeckGlobalRemarkRefusesArchivedAndWakesAfterCommit(t *testing.T) {
 			deck: domain.Deck{ID: 9, ThreadID: 10, OwnerAgent: 5, Audience: "agents", ArchivedAt: &archived},
 		}
 		svc := newRemarksTestService(&commitTx{}, repo, ports.NewFakeClock(now))
-		_, err := svc.AddDeckGlobalRemark(context.Background(), operator, 9, 10, "hello", nil, nil)
+		_, err := svc.AddDeckGlobalRemark(context.Background(), operator, 9, 10, "hello", nil, false, nil)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 409 {
 			t.Fatalf("expected 409 on archived deck, got %v", err)
@@ -352,7 +352,7 @@ func TestAddDeckGlobalRemarkRefusesArchivedAndWakesAfterCommit(t *testing.T) {
 				Breadcrumbs:        bread,
 			}, nil, ports.NewFakeClock(now), domain.SecretKeyRing{})
 
-			res, err := svc.AddDeckGlobalRemark(context.Background(), operator, 9, 10, "looks good", nil, nil)
+			res, err := svc.AddDeckGlobalRemark(context.Background(), operator, 9, 10, "looks good", nil, false, nil)
 			if err != nil {
 				t.Fatalf("audience=%s: unexpected error: %v", tc.audience, err)
 			}

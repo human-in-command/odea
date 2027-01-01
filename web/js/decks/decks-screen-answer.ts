@@ -1,6 +1,7 @@
 
 import { appendAll, clear, h, textNotice, when } from '../core/core.ts';
 import { threadBannerState } from './decks-pure.ts';
+import { releaseHeld } from './decks-version-pure.ts';
 import { answerCount, answerElsewhere, answerIsSent, answerLabels, answerLines, answerOf, sendButton, sentElsewhere, typedBlockIds } from './decks-answer-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { shortName } from './decks-screen-shared.ts';
@@ -137,6 +138,12 @@ function drawPreparationAnswer(ctx: AnswerContext, nodes: AnswerNodes) {
   drawPrepSend(ctx, nodes);
 }
 
+function newerLine({ state, read }: AnswerContext) {
+  const see = h('button', { class: 'trv-ans-file', type: 'button', text: tp('te.version_see') });
+  see.addEventListener('click', () => { releaseHeld(state); read(); });
+  return [h('span', { text: `${tp('te.version_newer')} ` }), see];
+}
+
 function drawSend(ctx: AnswerContext, nodes: AnswerNodes) {
   const { field, send, outcome } = nodes;
   const { state } = ctx;
@@ -150,7 +157,8 @@ function drawSend(ctx: AnswerContext, nodes: AnswerNodes) {
   send.textContent = button.label;
   send.disabled = button.disabled;
   send.title = button.hint;
-  outcome.textContent = button.hint;
+  if (state.toldRound && state.toldRound === d.round) clear(outcome).append(...newerLine(ctx));
+  else outcome.textContent = button.hint;
   field.classList.toggle('mine', button.mine);
 }
 

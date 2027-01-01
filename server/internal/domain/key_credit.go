@@ -125,34 +125,3 @@ func PauseBeforeRenewal(acc ToolAccount, pause AccountBackoff, now time.Time, lo
 	}
 	return pause
 }
-
-const keyUsageRetentionDays = 32
-
-type KeyUsageRetention struct {
-	Since            time.Time
-	PromptThresholds []int64
-}
-
-func KeyUsageRetentionAt(now time.Time) KeyUsageRetention {
-	return KeyUsageRetention{Since: now.AddDate(0, 0, -keyUsageRetentionDays), PromptThresholds: ActiveModelCatalog().promptThresholds()}
-}
-
-func (c *ModelCatalog) promptThresholds() []int64 {
-	thresholds := []int64{}
-	add := func(pricing *ModelPricingSpec) {
-		if pricing == nil {
-			return
-		}
-		for _, tier := range pricing.PromptTiers {
-			thresholds = append(thresholds, int64(tier.AboveTokens))
-		}
-	}
-	for _, model := range c.Models {
-		add(model.Pricing)
-	}
-	for _, family := range c.Families {
-		add(family.DefaultPricing)
-	}
-	slices.Sort(thresholds)
-	return slices.Compact(thresholds)
-}

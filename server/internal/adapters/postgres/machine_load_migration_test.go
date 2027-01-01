@@ -9,7 +9,6 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/domain"
 )
 
 func TestMachineLoadMigration000082(t *testing.T) {
@@ -67,7 +66,7 @@ func TestMachineLoadMigration000082(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO machine_load (machine_id, minute) VALUES ($1, $2)`, machineID, old); err != nil {
 		t.Fatalf("insert old minute: %v", err)
 	}
-	purged, err := postgres.NewWorkerRepo(pool).PurgeOldRecords(ctx, minute.AddDate(0, 0, -7), minute.AddDate(0, 0, -90), minute.AddDate(0, 0, -30), 1000, domain.KeyUsageRetention{})
+	purged, err := postgres.NewWorkerRepo(pool).PurgeOldRecords(ctx, minute.AddDate(0, 0, -7), minute.AddDate(0, 0, -90), minute.AddDate(0, 0, -30), 1000, nil)
 	if err != nil || purged.MachineLoad != 1 {
 		t.Fatalf("purge machine load: %+v err=%v, want 1 minute purged", purged, err)
 	}
