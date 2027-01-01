@@ -38,13 +38,24 @@ test('the sheet draws every block, its links and the zoom', () => {
 test('a click on a seat opens its panel and fades what it does not touch', () => {
   click(node('seat:billing'));
   assert.equal(panel.hidden, false);
-  assert.match(panel.textContent, /You handle invoices and refunds/);
+  assert.equal(panel.querySelector('textarea').value.startsWith('You handle invoices'), true);
   assert.ok(node('seat:billing').classList.contains('st-chosen'));
   assert.ok(node('seat:quality').classList.contains('st-dim'));
   assert.ok(!node('seat:lead').classList.contains('st-dim'));
   view.querySelector('.st-close').click();
   assert.equal(panel.hidden, true);
   assert.ok(!node('seat:quality').classList.contains('st-dim'));
+});
+
+test('editing a seat redraws its block and keeps it chosen', async () => {
+  click(node('seat:billing'));
+  const unlimited = panel.querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2');
+  unlimited.click();
+  assert.match(node('seat:billing').textContent, /∞/);
+  assert.ok(node('seat:billing').classList.contains('st-chosen'));
+  const { plan } = (await source.load()).structure;
+  assert.equal(plan.seats.find((seat) => seat.key === 'billing').held_by, 'unlimited');
+  view.querySelector('.st-close').click();
 });
 
 test('a click on a thread shows who wakes, who enters and how it ends', () => {

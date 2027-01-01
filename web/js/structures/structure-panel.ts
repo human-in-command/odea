@@ -4,11 +4,11 @@ import { gauge } from './structure-card.ts';
 import { levelRange, occupancy, openers, partyName, seatFacts, wakeupLabel } from './structure-model-pure.ts';
 import type { Plan, PlanThread, Seat } from './structure-model-pure.ts';
 
-function field(label: string, ...content: unknown[]): HTMLElement {
+export function field(label: string, ...content: unknown[]): HTMLElement {
   return h('div', { class: 'st-field' }, h('b', { text: label }), content);
 }
 
-function head(title: string, onClose: () => void): HTMLElement {
+export function head(title: string, onClose: () => void): HTMLElement {
   return h('div', { class: 'st-panel-head' },
     h('h2', { text: title }),
     h('button', { class: 'st-close', type: 'button', title: tp('common.close'), 'aria-label': tp('common.close'), text: '×', onclick: onClose }));

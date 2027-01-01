@@ -254,6 +254,12 @@
 #view-structures .st-answers { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 #view-structures .st-answers li { display: flex; justify-content: space-between; gap: 8px; }
 
+#view-structures .st-line-of { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#view-structures .st-line-of label { display: inline-flex; align-items: center; gap: 6px; }
+#view-structures .st-entry { box-sizing: border-box; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); color: var(--text); font: inherit; }
+#view-structures input.st-entry { width: 72px; text-align: center; }
+#view-structures textarea.st-entry { width: 100%; resize: vertical; line-height: 1.4; }
+
 #view-structures .st-blank {
   position: absolute;
   inset: 0;
