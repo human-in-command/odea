@@ -59,6 +59,62 @@ func TestAPassedRequestOpensALinkedThreadFromItselfPG(t *testing.T) {
 	}
 }
 
+func TestARequestFromBeforeTheLinkOnlyGoesToWhoMayReadItPG(t *testing.T) {
+	for name, tc := range map[string]struct {
+		parties          []domain.PlanParticipant
+		isNeighbourThere bool
+		want             string
+	}{
+		"the seat above the next one is approved": {[]domain.PlanParticipant{ownerThere, deskThere}, false, "desk"},
+		"nobody is approved":                      {[]domain.PlanParticipant{ownerThere}, false, "till"},
+		"a neighbour was there before the link":   {[]domain.PlanParticipant{ownerThere}, true, "neighbour"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			after := presentPlan(tc.parties...)
+			plan := presentPlan(tc.parties...)
+			till := plan.Seats[1]
+			till.Key, till.Name, till.Above = "till", "Till", "night"
+			plan.Seats = append(plan.Seats, till)
+			ctx, links := newLinkBenchOn(t, plan)
+			sessions := map[string]int64{"desk": links.declare("aaaaa"), "night": links.declare("bbbbb"), "neighbour": links.declare("ccccc"), "till": links.declare("ddddd")}
+			links.join(sessions["till"], time.Now().Add(-time.Hour))
+			if tc.isNeighbourThere {
+				links.join(sessions["neighbour"], time.Now().Add(-time.Hour))
+			}
+			for _, held := range []struct{ seat, session string }{{"desk", "desk"}, {"night", "night"}, {"night", "neighbour"}, {"till", "till"}} {
+				links.hold(links.crew, domain.SeatKey(held.seat), sessions[held.session])
+			}
+			early := links.request(sessions["till"])
+			pgExec(t, ctx, links.pool, `UPDATE messages SET created_at = $2 WHERE id = $1`, early, time.Now().Add(-time.Minute))
+			links.link()
+			late := links.request(sessions["till"])
+			open, err := links.crews.ListOpenRequests(ctx, []int64{sessions["till"]}, nil)
+			if err != nil || len(open) != 2 || !open[0].IsBeforeLink || open[1].IsBeforeLink {
+				t.Fatalf("open requests = %+v, %v", open, err)
+			}
+
+			links.follow(links.crew, links.create(after, nil))
+			for request, want := range map[int64]int64{early: sessions[tc.want], late: sessions["night"]} {
+				if got := links.id(`SELECT session_id FROM request_statuses WHERE message_id = $1`, request); got != want {
+					t.Errorf("request %d is with session %d, want %d", request, got, want)
+				}
+			}
+			links.reads(name, sessions["night"], late, true)
+			links.reads(name, sessions["night"], early, false)
+			links.reads(name, sessions["night"], links.past, false)
+			if tc.want != "till" {
+				links.reads(name, sessions[tc.want], early, true)
+			}
+			again, err := links.crews.PassRequests(ctx, domain.SeatRequestPass{
+				OwnerUserID: links.user, MessageIDs: []int64{early}, FromSessions: []int64{sessions[tc.want]}, ToSession: sessions["night"],
+			}, time.Now())
+			if err != nil || len(again) != 0 {
+				t.Errorf("passed to the seat that may not read it: %v, %v", again, err)
+			}
+		})
+	}
+}
+
 func TestASeatTheChangeTakesOutKeepsWhoWasThereBeforeTheLinkPG(t *testing.T) {
 	_, links := newLinkBench(t, ownerThere, deskThere)
 	silent, speaker := links.declare("aaaaa"), links.declare("bbbbb")
