@@ -198,8 +198,9 @@ func TestALineageThatGoesAwayLeavesItsObservationsPG(t *testing.T) {
 	crew, lead := bench.team(), bench.declare("aaaaa")
 	bench.hold(crew, lead, "lead")
 	bench.service.ObserveGesture(ctx, bench.ask(domain.StructureGestureCloseThread, bench.thread("One task", lead, lead), lead))
-	gone := bench.id(`INSERT INTO session_lineages (current_session_id) VALUES ($1) RETURNING id`, bench.declare("bbbbb"))
+	gone := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, bench.declare("bbbbb"))
 	pgExec(t, ctx, bench.pool, `UPDATE structure_observations SET author_lineage_id = $1`, gone)
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET lineage_id = NULL WHERE lineage_id = $1`, gone)
 	pgExec(t, ctx, bench.pool, `DELETE FROM session_lineages WHERE id = $1`, gone)
 	if kept := bench.id(`SELECT count(*) FROM structure_observations WHERE author_lineage_id IS NULL AND author_seat_key = 'lead'`); kept != 1 {
 		t.Errorf("%d observations kept without their lineage, want 1", kept)
