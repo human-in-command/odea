@@ -229,6 +229,9 @@
 #view-structures .st-card { display: block; box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; }
 #view-structures button.st-card { cursor: pointer; }
 #view-structures button.st-card:disabled { cursor: default; opacity: .55; }
+#view-structures .st-card-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#view-structures .st-shelf { margin: 8px 0; width: 100%; }
+#view-structures .st-shelved { width: 100%; max-width: 420px; margin-top: 16px; }
 #view-structures .st-totals { margin-bottom: 10px; line-height: 1.5; }
 #view-structures .st-totals b { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
 #view-structures .st-totals p { margin: 4px 0 0; font-size: 13px; }

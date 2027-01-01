@@ -394,3 +394,22 @@ test('a confirmation stays when the crews moved before the change was sent', asy
   assert.ok(act('confirm'));
   Object.assign(source, { load, save });
 });
+
+test('a structure a crew follows cannot be archived, and one no crew follows sends its reason', async () => {
+  const within = (tag) => view.querySelector('.st-panel').querySelectorAll(tag);
+  const button = (name) => within('button').find((entry) => entry.dataset.act === name);
+  const opened = async (crews) => {
+    server.view = { ...server.view, crews };
+    await freshSheet();
+    named('about').click();
+  };
+  await opened([{ id: 1, name: 'Shop', version: 1, mode: 'observes' }]);
+  assert.equal(button('archive-open').disabled, true);
+  assert.match(view.querySelector('.st-panel').textContent, /Shop/);
+  await opened([]);
+  button('archive-open').click();
+  within('input').find((input) => input.dataset.field === 'about:archive').value = ' Replaced ';
+  button('archive').click();
+  await tick();
+  assert.ok(server.calls.includes(`archive ${server.view.id} Replaced`));
+});

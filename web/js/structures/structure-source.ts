@@ -1,5 +1,5 @@
 import type {
-  Apiv3ProjectListResponse, StructuresStructureHistoryJSON, StructuresStructureJSON, StructuresStructureListJSON,
+  Apiv3ProjectListResponse, StructuresStructureChangesJSON, StructuresStructureHistoryJSON, StructuresStructureJSON, StructuresStructureListJSON,
 } from '../../../tests/front/types/api.generated.js';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { api } from '../core/core.ts';
@@ -27,6 +27,10 @@ export interface StructureSource {
   saveLayout(view: Loaded, layout: Required<SheetLayout>): Promise<void>;
   versions(view: Loaded): Promise<VersionEntry[]>;
   repositories(): Promise<Record<number, string>>;
+  archive(id: number, reason: string): Promise<void>;
+  restore(id: number): Promise<void>;
+  duplicate(id: number, name: string): Promise<Loaded>;
+  archiveReason(id: number): Promise<string>;
 }
 
 const ROOT = '/api/v3/ui/structures';
@@ -55,7 +59,7 @@ const body = ({ name, purpose, plan }: Structure): Pick<Structure, 'name' | 'pur
 
 export const source: StructureSource = {
   load: async () => {
-    const list: StructuresStructureListJSON = await api('GET', ROOT);
+    const list: StructuresStructureListJSON = await api('GET', `${ROOT}?archived=true`);
     const shown = shownStructure(list.structures);
     return shown ? read(await api('GET', `${ROOT}/${shown.id}`)) : null;
   },
@@ -76,5 +80,16 @@ export const source: StructureSource = {
   repositories: async () => {
     const answer: Apiv3ProjectListResponse = await api('GET', unfilteredPath('/api/v3/ui/projects'));
     return Object.fromEntries((answer.items || []).map((project) => [project.id, project.display_name]));
+  },
+  archive: async (id, reason) => {
+    await api('POST', `${ROOT}/${id}/archive`, { reason });
+  },
+  restore: async (id) => {
+    await api('POST', `${ROOT}/${id}/restore`, {});
+  },
+  duplicate: async (id, name) => read(await api('POST', `${ROOT}/${id}/duplicate`, { name })),
+  archiveReason: async (id) => {
+    const answer: StructuresStructureChangesJSON = await api('GET', `${ROOT}/${id}/changes`);
+    return answer.changes?.find((change) => change.gesture === 'archive')?.reason || '';
   },
 };

@@ -1,5 +1,6 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
-import { tp } from '../i18n/i18n-pure.ts';
+import { tn, tp } from '../i18n/i18n-pure.ts';
+import { listed } from './structure-lists-pure.ts';
 import { field, head } from './structure-panel.ts';
 
 export interface About { name: string; purpose: string }
@@ -7,8 +8,47 @@ export type AboutField = keyof About;
 
 const NAME_MAX = 100;
 const PURPOSE_MAX = 300;
+const REASON_MAX = 500;
 
-export function paintAbout(panel: HTMLElement, about: About, editable: boolean, change: (next: About) => void, onClose: () => void): void {
+export interface Archiving {
+  followers: readonly string[];
+  unsaved: boolean;
+  send(reason: string): Promise<string>;
+}
+
+function archiving(on: Archiving): HTMLElement {
+  const box = h('div', { class: 'st-field' }) as HTMLElement;
+  const blocked = on.followers.length ? tn('structures.archive_followed', on.followers.length, { names: listed(on.followers) })
+    : on.unsaved ? tp('structures.catalog_save_first') : '';
+  const button = (act: string, text: string, onclick: () => void, disabled = false): HTMLButtonElement =>
+    h('button', { type: 'button', class: 'btn', dataset: { act }, text: tp(text), disabled, onclick }) as HTMLButtonElement;
+  const closed = (): void => {
+    clear(box);
+    appendAll(box, [button('archive-open', 'structures.archive', asked, !!blocked), blocked ? h('p', { class: 'st-note', text: blocked }) : null]);
+  };
+  const asked = (): void => {
+    const reason = h('input', { class: 'st-entry st-grow', type: 'text', maxlength: String(REASON_MAX), dataset: { field: 'about:archive' },
+      placeholder: tp('structures.archive_example'), 'aria-label': tp('structures.archive_why') }) as HTMLInputElement;
+    const failed = h('p', { class: 'st-note', role: 'status' }) as HTMLElement;
+    const confirm = button('archive', 'structures.archive_confirm', () => {
+      confirm.disabled = true;
+      failed.textContent = '';
+      void on.send(reason.value.trim()).then((why) => {
+        failed.textContent = why;
+        confirm.disabled = false;
+      });
+    });
+    clear(box);
+    appendAll(box, [h('b', { text: tp('structures.archive') }), reason,
+      h('div', { class: 'st-card-acts' }, confirm, button('archive-cancel', 'common.cancel', closed)), failed]);
+    reason.focus();
+  };
+  closed();
+  return box;
+}
+
+export function paintAbout(panel: HTMLElement, about: About, editable: boolean, change: (next: About) => void, onClose: () => void,
+  archive: Archiving | null): void {
   clear(panel);
   const held = { ...about };
   const name = h('input', { class: 'st-entry st-grow', type: 'text', maxlength: String(NAME_MAX), value: about.name,
@@ -32,5 +72,6 @@ export function paintAbout(panel: HTMLElement, about: About, editable: boolean, 
     head(tp('structures.about_title'), onClose),
     field(tp('structures.about_name'), editable ? name : shown(about.name)),
     field(tp('structures.purpose'), editable ? purpose : shown(about.purpose)),
+    ...(archive ? [h('hr'), archiving(archive)] : []),
   ]);
 }

@@ -23,10 +23,11 @@ function adding(onAdd: () => Promise<void>): unknown[] {
   return [button, failed];
 }
 
-export function emptySheet(onAdd: (() => Promise<void>) | null): HTMLElement {
+export function emptySheet(onAdd: (() => Promise<void>) | null, shelf: readonly unknown[] = []): HTMLElement {
+  const archived = shelf.length ? h('div', { class: 'st-shelved' }, ...shelf) : null;
   const title = h('div', { class: 'st-title' }, h('h1', { text: tp('structures.new_name') }),
     h('span', { class: 'st-status', text: tp('structures.status_draft') }));
-  if (!onAdd) return h('div', { class: 'st-blank' }, title, h('p', { class: 'st-note', text: tp('structures.desktop_only') }));
+  if (!onAdd) return h('div', { class: 'st-blank' }, title, h('p', { class: 'st-note', text: tp('structures.desktop_only') }), archived);
   return h('div', { class: 'st-blank' }, title,
     h('div', { class: 'st-acts' }, waiting('structures.save', 'small'), waiting('structures.validate', 'small')),
     h('div', { class: 'st-start' },
@@ -39,5 +40,5 @@ export function emptySheet(onAdd: (() => Promise<void>) | null): HTMLElement {
     h('ol', { class: 'st-steps' }, STEPS.map((step, index) => h('li', {},
       h('b', { 'aria-hidden': 'true', text: String(index + 1) }),
       h('span', {}, h('strong', { text: tp(`structures.step_${step}`) }), ` ${tp(`structures.step_${step}_text`)}`)))),
-    waiting('structures.paste_plan', 'st-paste'));
+    waiting('structures.paste_plan', 'st-paste'), archived);
 }

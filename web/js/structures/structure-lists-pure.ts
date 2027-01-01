@@ -28,12 +28,14 @@ export function authorName(entry: VersionEntry): string {
   return author.role ? `${author.agent}, ${author.role}` : author.agent;
 }
 
+export function listed(names: readonly string[]): string {
+  const last = names[names.length - 1] || '';
+  return names.length > 1 ? tp('structures.listed_and', { first: names.slice(0, -1).join(', '), last }) : last;
+}
+
 export function followedBy(version: number, crews: readonly Crew[]): string {
   const names = crews.filter((crew) => crew.version === version).map((crew) => crew.name);
-  const last = names.pop();
-  if (last === undefined) return '';
-  const listed = names.length ? tp('structures.listed_and', { first: names.join(', '), last }) : last;
-  return tp('structures.followed_by', { names: listed });
+  return names.length ? tp('structures.followed_by', { names: listed(names) }) : '';
 }
 
 export function crewLines(crew: Crew, repositories: Readonly<Record<number, string>>): string[] {
