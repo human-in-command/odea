@@ -14,39 +14,10 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 	if !actor.IsAuthenticated() {
 		return CreateWakeupResult{}, domain.ErrUnauthorized
 	}
-	body, ref := domain.ValidateWakeupBody(in.Body)
+	body, targetSeats, targetSelf, sched, ref := s.validateCreateWakeupInput(actor, in)
 	if ref != nil {
 		return CreateWakeupResult{}, ref
 	}
-	targetSeats, targetSelf, ref := domain.ValidateWakeupTargets(in.Seats, in.Self)
-	if ref != nil {
-		return CreateWakeupResult{}, ref
-	}
-	if targetSelf && (actor.Kind != domain.ActorSession || actor.SessionID <= 0) {
-		return CreateWakeupResult{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Only an agent session can schedule a wake-up for itself ('self').",
-			"Run this from an agent session, or omit 'self'.",
-			apiv3.FieldProblem{Name: "self", Problem: "requires an agent session"},
-		)
-	}
-	now := s.clock.Now().UTC()
-	sched, ref := domain.ParseWakeupScheduleSpec(domain.WakeupScheduleSpec{
-		In:            in.In,
-		To:            in.To,
-		At:            in.At,
-		Every:         in.Every,
-		EveryInterval: in.EveryInterval,
-		Until:         in.Until,
-		Times:         in.Times,
-		Location:      s.location,
-	}, now)
-	if ref != nil {
-		return CreateWakeupResult{}, ref
-	}
-	firstFire := sched.FirstFireAt
-	intervalSec := sched.IntervalSeconds
-	endsAt := sched.EndsAt
 
 	var (
 		thread      domain.Thread
@@ -57,78 +28,36 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 	)
 
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		now := s.clock.Now().UTC()
 		th, _, err := s.loadAuthorizedThread(txCtx, actor, in.ThreadID, true)
 		if err != nil {
 			return err
 		}
-		if th.State == domain.ThreadStateClosed {
-			return domain.Conflict(
-				apiv3.CodeThreadClosed,
-				"Cannot schedule a wakeup on a closed thread.",
-				"Reopen the thread first.",
-			)
+		if ref := checkWakeupThreadState(th); ref != nil {
+			return ref
 		}
-		if th.State == domain.ThreadStateArchived {
-			return domain.Conflict(
-				apiv3.CodeThreadArchived,
-				"Cannot schedule a wakeup on an archived thread.",
-				"Open a new thread instead.",
-			)
-		}
-
 		ident, err := s.resolveActorIdentity(txCtx, actor, now)
 		if err != nil {
 			return err
 		}
-
-		var (
-			targetCrewID    *int64
-			targetLineageID *int64
-		)
-		if targetSelf {
-			lid, lidErr := s.stores.Wakeups.ResolveSessionLineageID(txCtx, actor.SessionID)
-			if lidErr != nil {
-				return lidErr
-			}
-			if lid <= 0 {
-				return domain.InvalidInput(
-					apiv3.CodeInvalidField,
-					"This session has no lineage to target with 'self'.",
-					"Omit 'self' or restart the session.",
-					apiv3.FieldProblem{Name: "self", Problem: "session has no lineage"},
-				)
-			}
-			targetLineageID = &lid
-		}
-		if len(targetSeats) > 0 {
-			origin, plan, isRemoved, found, crewErr := s.stores.Wakeups.FindThreadCrewPlan(txCtx, th.ID)
-			if crewErr != nil {
-				return crewErr
-			}
-			if !found || isRemoved {
-				return domain.InvalidInput(
-					apiv3.CodeInvalidField,
-					"Seat-targeted wake-ups are only available in open crew threads.",
-					"Omit 'seats', or schedule the wake-up in a thread of an active crew.",
-					apiv3.FieldProblem{Name: "seats", Problem: "thread does not belong to an active crew"},
-				)
-			}
-			if seatRef := domain.ValidateWakeupSeatsInPlan(targetSeats, plan); seatRef != nil {
-				return seatRef
-			}
-			targetCrewID = &origin.CrewID
+		targetCrewID, targetLineageID, err := s.resolveWakeupScopeTargets(txCtx, th.ID, actor, targetSeats, targetSelf)
+		if err != nil {
+			return err
 		}
 
 		asked := domain.AskGesture(domain.StructureGestureWake, th.ID, actor)
 		asked.Self = targetSelf
 		asked.TargetSeats = targetSeats
 		s.observeGesture(txCtx, asked)
+
+		firstFire := sched.FirstFireAt
+		endsAt := sched.EndsAt
 		nextFire := firstFire
 		wk, err := s.stores.Wakeups.CreateWakeup(txCtx, domain.Wakeup{
 			ThreadID:        th.ID,
 			Body:            body,
 			FirstFireAt:     firstFire,
-			IntervalSeconds: intervalSec,
+			IntervalSeconds: sched.IntervalSeconds,
 			Days:            sched.Days,
 			EndsAt:          &endsAt,
 			NextFireAt:      &nextFire,
@@ -143,7 +72,6 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 		if err != nil {
 			return err
 		}
-
 		sysMsg, err := s.postWakeupSetLine(txCtx, th, actor, ident, wk, body, now)
 		if err != nil {
 			return err
@@ -151,7 +79,6 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 		if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 			return err
 		}
-
 		parts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		if err != nil {
 			return err
@@ -168,12 +95,100 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 
 	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, domain.LiveWakeupScheduled{
 		ThreadID: thread.ID, Number: created.Number,
-	}, now)
+	}, s.clock.Now().UTC())
 
 	return CreateWakeupResult{
 		Wakeup:          created,
 		SystemMessageID: sysMsgID,
 	}, nil
+}
+
+func (s *Service) validateCreateWakeupInput(actor domain.Actor, in CreateWakeupInput) (string, []domain.SeatKey, bool, domain.WakeupScheduleResult, *domain.Refusal) {
+	body, ref := domain.ValidateWakeupBody(in.Body)
+	if ref != nil {
+		return "", nil, false, domain.WakeupScheduleResult{}, ref
+	}
+	targetSeats, targetSelf, ref := domain.ValidateWakeupTargets(in.Seats, in.Self)
+	if ref != nil {
+		return "", nil, false, domain.WakeupScheduleResult{}, ref
+	}
+	if targetSelf && (actor.Kind != domain.ActorSession || actor.SessionID <= 0) {
+		return "", nil, false, domain.WakeupScheduleResult{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Only an agent session can schedule a wake-up for itself ('self').",
+			"Run this from an agent session, or omit 'self'.",
+			apiv3.FieldProblem{Name: "self", Problem: "requires an agent session"},
+		)
+	}
+	sched, ref := domain.ParseWakeupScheduleSpec(domain.WakeupScheduleSpec{
+		In:            in.In,
+		To:            in.To,
+		At:            in.At,
+		Every:         in.Every,
+		EveryInterval: in.EveryInterval,
+		Until:         in.Until,
+		Times:         in.Times,
+		Location:      s.location,
+	}, s.clock.Now().UTC())
+	if ref != nil {
+		return "", nil, false, domain.WakeupScheduleResult{}, ref
+	}
+	return body, targetSeats, targetSelf, sched, nil
+}
+
+func checkWakeupThreadState(th domain.Thread) error {
+	if th.State == domain.ThreadStateClosed {
+		return domain.Conflict(
+			apiv3.CodeThreadClosed,
+			"Cannot schedule a wakeup on a closed thread.",
+			"Reopen the thread first.",
+		)
+	}
+	if th.State == domain.ThreadStateArchived {
+		return domain.Conflict(
+			apiv3.CodeThreadArchived,
+			"Cannot schedule a wakeup on an archived thread.",
+			"Open a new thread instead.",
+		)
+	}
+	return nil
+}
+
+func (s *Service) resolveWakeupScopeTargets(ctx context.Context, threadID int64, actor domain.Actor, targetSeats []domain.SeatKey, targetSelf bool) (*int64, *int64, error) {
+	if targetSelf {
+		lid, err := s.stores.Wakeups.ResolveSessionLineageID(ctx, actor.SessionID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if lid <= 0 {
+			return nil, nil, domain.InvalidInput(
+				apiv3.CodeInvalidField,
+				"This session has no lineage to target with 'self'.",
+				"Omit 'self' or restart the session.",
+				apiv3.FieldProblem{Name: "self", Problem: "session has no lineage"},
+			)
+		}
+		return nil, &lid, nil
+	}
+	if len(targetSeats) > 0 {
+		origin, plan, isRemoved, found, err := s.stores.Wakeups.FindThreadCrewPlan(ctx, threadID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !found || isRemoved {
+			return nil, nil, domain.InvalidInput(
+				apiv3.CodeInvalidField,
+				"Seat-targeted wake-ups are only available in open crew threads.",
+				"Omit 'seats', or schedule the wake-up in a thread of an active crew.",
+				apiv3.FieldProblem{Name: "seats", Problem: "thread does not belong to an active crew"},
+			)
+		}
+		if seatRef := domain.ValidateWakeupSeatsInPlan(targetSeats, plan); seatRef != nil {
+			return nil, nil, seatRef
+		}
+		return &origin.CrewID, nil, nil
+	}
+	return nil, nil, nil
 }
 
 func wakeupSetContent(th domain.Thread, wk domain.Wakeup, handle string) string {

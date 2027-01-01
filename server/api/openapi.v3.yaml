@@ -22692,6 +22692,18 @@ components:
           type: string
           maxLength: 200000
           title: Body
+        seats:
+          anyOf:
+            - items:
+                type: string
+                maxLength: 40
+                minLength: 1
+              type: array
+            - type: 'null'
+          title: Seats
+        self:
+          type: boolean
+          title: Self
       additionalProperties: false
       type: object
       required:
@@ -38106,6 +38118,12 @@ components:
             - 'null'
         number:
           type: integer
+        seats:
+          type: array
+          items:
+            type: string
+        self:
+          type: boolean
         set_by:
           type:
             - string
@@ -40196,6 +40214,12 @@ components:
             - 'null'
         number:
           type: integer
+        seats:
+          type: array
+          items:
+            type: string
+        self:
+          type: boolean
         set_at:
           type: string
         set_by:
@@ -46017,6 +46041,16 @@ components:
           type: integer
         reason:
           type: string
+        seats:
+          type: array
+          items:
+            type: string
+        self:
+          type: boolean
+        target_lineages:
+          type: array
+          items:
+            type: integer
         text:
           type: string
         what:

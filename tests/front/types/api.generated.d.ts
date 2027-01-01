@@ -4448,6 +4448,8 @@ export interface Apiv3ThreadWakeup {
   next_at: string | null;
   next_label: string | null;
   number: number;
+  seats?: string[];
+  self?: boolean;
   set_by: string | null;
   set_by_session: string | null;
   set_on: string;
@@ -5083,6 +5085,8 @@ export interface Apiv3Wakeup {
   state: Apiv3WakeupState;
   end_reason: string | null;
   finished_at: string | null;
+  seats?: string[];
+  self?: boolean;
 }
 
 /** Go: odea/shared/apiv3.WakeupSource */
@@ -8166,6 +8170,9 @@ export interface DomainWakeEvent {
   next_fire_at?: string;
   number?: number;
   reason?: string;
+  seats?: string[];
+  self?: boolean;
+  target_lineages?: number[];
   text?: string;
   what?: DomainWakeWhat;
 }

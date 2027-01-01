@@ -63,7 +63,7 @@ func TestWakeEventReachesLineage(t *testing.T) {
 }
 
 func TestScheduleAndSettlePlanWakeups(t *testing.T) {
-	now := time.Date(2027, 1, 4, 8, 0, 0, 0, time.UTC) // Monday
+	now := time.Date(2027, 1, 4, 8, 0, 0, 0, time.UTC)
 	planWakeups := []PlanWakeup{
 		{Every: PlanDuration(2 * time.Hour), Seats: []SeatKey{"desk"}, Text: "Check queue"},
 		{Days: []PlanWeekday{PlanMonday, PlanThursday}, At: "09:00", Seats: []SeatKey{"billing"}, Text: "Weekly bill"},

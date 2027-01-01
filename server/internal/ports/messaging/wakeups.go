@@ -15,3 +15,9 @@ type WakeupRepository interface {
 	ResolveSessionLineageID(ctx context.Context, sessionID int64) (int64, error)
 	FindThreadCrewPlan(ctx context.Context, threadID int64) (domain.CrewThreadOrigin, domain.StructurePlan, bool, bool, error)
 }
+
+type PlanWakeupRepository interface {
+	ListActivePlanWakeups(ctx context.Context, threadID int64) ([]domain.ActivePlanWakeup, error)
+	CreatePlanWakeups(ctx context.Context, origin domain.CrewThreadOrigin, wakeups []domain.Wakeup) error
+	StopPlanWakeups(ctx context.Context, wakeupIDs []int64, reason string, at time.Time) error
+}

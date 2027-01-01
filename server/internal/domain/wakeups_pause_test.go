@@ -164,7 +164,7 @@ func TestComputeNextWakeupFireEndlessResumesAfterLongOutage(t *testing.T) {
 		t.Fatalf("load Europe/Paris: %v", err)
 	}
 	firstWeekday := time.Date(2026, 1, 5, 9, 0, 0, 0, paris).UTC()
-	afterOutage := time.Date(2026, 8, 12, 10, 0, 0, 0, paris).UTC() // Wednesday
+	afterOutage := time.Date(2026, 8, 12, 10, 0, 0, 0, paris).UTC()
 	nextDays := ComputeNextWakeupFire(firstWeekday, nil, "1,4", nil, afterOutage, paris)
 	wantThu := time.Date(2026, 8, 13, 9, 0, 0, 0, paris).UTC()
 	if nextDays == nil || !nextDays.Equal(wantThu) {

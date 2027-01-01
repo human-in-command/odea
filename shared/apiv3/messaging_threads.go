@@ -363,7 +363,6 @@ type Wakeup struct {
 	FirstAtTime     string      `json:"first_at_time"`
 	IntervalSeconds *int        `json:"interval_seconds"`
 	Days            *string `json:"days"`
-	// Empty when the wake-up is endless (while the thread is open).
 	EndsAt          string   `json:"ends_at"`
 	NextFireAt      *string  `json:"next_fire_at"`
 	NextAt          *string  `json:"next_at"`
@@ -384,10 +383,8 @@ type Wakeup struct {
 	State           WakeupState `json:"state"`
 	EndReason       *string  `json:"end_reason"`
 	FinishedAt      *string  `json:"finished_at"`
-	// Seat keys targeted by this wake-up in a crew; omitted when untargeted.
-	Seats []string `json:"seats,omitempty"`
-	// True when this wake-up targets only its setter's session lineage.
-	Self bool `json:"self,omitempty"`
+	Seats           []string `json:"seats,omitempty"`
+	Self            bool     `json:"self,omitempty"`
 }
 
 // CreateWakeupResponse is returned by POST /api/v3/threads/{thread_id}/wakeups.
