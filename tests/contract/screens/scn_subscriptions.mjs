@@ -66,6 +66,7 @@ export default async function ({ page, seed, step, shot, open, note }) {
     assert.equal((await account('Essai Team')).mode, 'suspended');
     await show(page, open, 'abonnements');
     const sheet = page.locator('#view-abonnements .sp-card', { hasText: 'Essai Team' }).first();
+    await page.locator('#view-abonnements details.sp-inactive-fold:not([open]) > summary').click();
     await sheet.waitFor();
     await sheet.scrollIntoViewIfNeeded();
     note(`changed sheet: ${await sheet.getAttribute('class')} :: ${(await sheet.innerText()).slice(0, 400)}`);
