@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitsDecision, commandsWaiting, firstDecisionTab, projectCommandGroups, refusedRowKey, visibleText, withCommandDecisions } from '../../../web/js/machines/machines-commands-pure.ts';
+import { awaitsDecision, commandsWaiting, projectCommandGroups, refusedRowKey, visibleText } from '../../../web/js/machines/machines-commands-pure.ts';
 
 const row = (folder, state, fingerprint = 'f1', command = 'print-key') => ({
   project: '/repo', folder, state, fingerprint, approved_at: null,
@@ -19,12 +19,6 @@ test('a row away from the project folder names it, the project folder wins its g
   assert.deepEqual(groups.map((group) => [group.folder, group.shownFolder]), [['/repo/w2', '/repo/w2'], ['/repo', '']]);
 });
 
-test('commands waiting for approval count with the other decisions of their machine', () => {
-  const total = withCommandDecisions(new Map([[1, 2]]),
-    [{ id: 1, pending_project_commands: 1 }, { id: 2, pending_project_commands: 3 }, { id: 3 }]);
-  assert.deepEqual([...total], [[1, 3], [2, 3]]);
-});
-
 test('a refusal stays on the row of its project, or above the list once it is gone', () => {
   const groups = projectCommandGroups([row('/repo', 'approved'), row('/repo/w1', 'changed', 'f2')]);
   assert.equal(refusedRowKey(groups, { project: '/repo', folder: '/repo/w1' }), groups[0].key);
@@ -37,13 +31,9 @@ test('a changed set can only be approved again', () => {
   assert.deepEqual([group.canApprove, group.canWithdraw, group.stateKey], [true, false, 'machines.commands_state_changed']);
 });
 
-test('a machine with commands to approve shows them first, else the tab of its first other decision', () => {
+test('only a set to approve or approve again awaits a decision', () => {
   assert.equal(awaitsDecision(projectCommandGroups([row('/repo', 'approved')])), false);
   assert.equal(awaitsDecision(projectCommandGroups([row('/repo', 'changed')])), true);
-  assert.equal(firstDecisionTab(true, ['root']), 'tools');
-  assert.equal(firstDecisionTab(false, ['enrollment', 'root', 'tool']), 'rights');
-  assert.equal(firstDecisionTab(false, ['repository']), 'projects');
-  assert.equal(firstDecisionTab(false, []), 'tools');
 });
 
 test('commands waiting are read from the server count, even when no project list was loaded yet', () => {

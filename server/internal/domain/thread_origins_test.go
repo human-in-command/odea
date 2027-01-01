@@ -1,6 +1,10 @@
 package domain
 
-import "testing"
+import (
+	"testing"
+
+	"odea/shared/apiv3"
+)
 
 func TestOnlyTheOwnerAndTheCrewSeeAnOrigin(t *testing.T) {
 	origin := StructureOrigin{CrewID: 3, StructureID: 2, Version: 1, Kind: StructureObjectThread, Key: "daily"}
@@ -31,6 +35,21 @@ func TestOnlyTheOwnerAndTheCrewSeeAnOrigin(t *testing.T) {
 	for _, kind := range []StructureObject{StructureObjectSeat, StructureObjectThread, StructureObjectTemplate} {
 		if shown := (&StructureOrigin{Kind: kind}).Shown(); !shown.Kind.Valid() {
 			t.Errorf("kind %q is not in the contract", kind)
+		}
+	}
+	var constraints []string
+	for _, constraint := range AllSeatConstraints() {
+		constraints = append(constraints, string(constraint))
+	}
+	for _, constraint := range AllPlanThreadConstraints() {
+		constraints = append(constraints, string(constraint))
+	}
+	if len(constraints) != len(apiv3.AllStructureOriginConstraints()) {
+		t.Errorf("%d settings of a plan, %d in the contract", len(constraints), len(apiv3.AllStructureOriginConstraints()))
+	}
+	for _, constraint := range constraints {
+		if shown := (&StructureOrigin{Constraint: constraint}).Shown(); !shown.Constraint.Valid() {
+			t.Errorf("setting %q is not in the contract", constraint)
 		}
 	}
 }

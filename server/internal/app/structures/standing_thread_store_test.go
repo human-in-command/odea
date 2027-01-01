@@ -46,12 +46,17 @@ func (store *threadStore) LeaveStandingThreads(_ context.Context, threadIDs []in
 	return nil
 }
 
-func (store *threadStore) ReserveThreadsToOwner(_ context.Context, crewID int64, keys []domain.PlanThreadKey) error {
+func (store *threadStore) ReserveThreadsToOwner(_ context.Context, crewID int64, keys []domain.PlanThreadKey, _ time.Time) error {
 	for _, opened := range store.opened {
 		if opened.origin.CrewID == crewID {
 			opened.reserved = slices.Contains(keys, opened.origin.Key)
 		}
 	}
+	return nil
+}
+
+func (store *threadStore) EnterOwner(_ context.Context, threadID, _ int64, _ time.Time) error {
+	store.opened[threadID-1].withOwner = true
 	return nil
 }
 

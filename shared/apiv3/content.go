@@ -149,8 +149,7 @@ type BlockEditedResponse struct {
 	Warnings           []DeckWarning `json:"warnings"`
 }
 
-// DeckWrittenResponse is a deck returned by a write (create, edit), with the warnings
-// it now carries, [] when none.
+// DeckWrittenResponse is a deck returned by a write (create, edit), with the warnings it now carries, [] when none.
 type DeckWrittenResponse struct {
 	DeckResponse
 	HumanSeesChangeNow bool          `json:"human_sees_change_now"`

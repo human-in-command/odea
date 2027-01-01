@@ -5259,6 +5259,7 @@ paths:
     get:
       operationId: get_threads_thread_id
       summary: Get threads/<thread_id>
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - agents
       security:
@@ -6410,6 +6411,7 @@ paths:
     get:
       operationId: get_threads_thread_id_decks
       summary: Get threads/<thread_id>/decks
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - agents
       security:
@@ -6514,6 +6516,7 @@ paths:
     get:
       operationId: get_threads_thread_id_decks_document_id
       summary: Get threads/<thread_id>/decks/<document_id>
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - agents
       security:
@@ -15037,6 +15040,7 @@ paths:
     get:
       operationId: get_ui_threads_thread_id
       summary: 'Get thread details (UI)'
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - interface
       security: *id005
@@ -16033,6 +16037,7 @@ paths:
     get:
       operationId: get_ui_threads_thread_id_decks
       summary: "List thread decks (UI)"
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - interface
       security:
@@ -16061,6 +16066,7 @@ paths:
     get:
       operationId: get_ui_threads_thread_id_decks_document_id
       summary: "Get thread deck (UI)"
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - interface
       security:
@@ -36873,6 +36879,23 @@ components:
       properties:
         constraint:
           type: string
+          enum:
+            - answer_within
+            - brief
+            - documents
+            - end
+            - goal
+            - held_by
+            - levels
+            - opens_threads
+            - participants
+            - place
+            - questions_owner
+            - reinforce_at
+            - sessions_end
+            - sessions_under
+            - wakeups
+            - woken_by_all
         crew_id:
           type: integer
         key:
