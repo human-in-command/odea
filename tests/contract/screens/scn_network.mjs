@@ -28,7 +28,7 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
   }).filter(([, distance]) => distance === 'gone' || distance > 4);
 
   const outside = () => page.evaluate(async () => {
-    const { graph } = await import('/js/network/network-graph.ts');
+    const { graph } = await import('/static/js/network/network-graph.ts');
     const round = (value) => Math.round(value);
     const islands = new Map((graph.g5?.islands || []).map((island) => [island.repo, island]));
     return [...graph.nodes.values()].filter((node) => node.sess).flatMap((node) => {
