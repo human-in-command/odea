@@ -42,7 +42,7 @@ func thereBeforeLinkSQL(participant string) string {
 	)`
 }
 
-var invitedReadsFromSQL = `CASE WHEN EXISTS (
+var invitedBeforeLinkSQL = `EXISTS (
 			SELECT 1 FROM crew_threads linked
 			WHERE linked.thread_id = t.id AND pi.created_at < linked.linked_at AND linked.left_plan_at IS NULL
 			  AND NOT EXISTS (
@@ -50,7 +50,10 @@ var invitedReadsFromSQL = `CASE WHEN EXISTS (
 				WHERE approved.thread_id = linked.thread_id
 				  AND approved.party = CASE WHEN ` + outsideAgentSQL("a", "m", "t.owner_user_id") + ` THEN 'outside' ELSE 'owner_agents' END
 			  )
-		) THEN GREATEST(pi.reads_from, COALESCE((SELECT max(said.id) FROM messages said WHERE said.thread_id = t.id), 0) + 1) ELSE pi.reads_from END`
+		)`
+
+var invitedReadsFromSQL = `CASE WHEN ` + invitedBeforeLinkSQL + `
+		THEN GREATEST(pi.reads_from, COALESCE((SELECT max(said.id) FROM messages said WHERE said.thread_id = t.id), 0) + 1) ELSE pi.reads_from END`
 
 func readLinkedThreads(ctx context.Context, querier Querier, threadIDs []int64, briefMessageID int64) (map[int64]linkedThread, error) {
 	linked := map[int64]linkedThread{}

@@ -79,6 +79,7 @@ func TestAWaitingInvitationKeepsThePastOnlyFromTheOwnerPG(t *testing.T) {
 		"owner-late":       {nil, []domain.Actor{owner}, true},
 		"owner-after-it":   {nil, []domain.Actor{agent, owner}, true},
 		"owner-once-again": {[]domain.Actor{owner}, []domain.Actor{owner}, true},
+		"agent-once-again": {[]domain.Actor{agent}, []domain.Actor{agent}, false},
 		"agent-after-it":   {nil, []domain.Actor{owner, agent}, true},
 	}
 	boxes := map[string]accountBox{}
@@ -163,7 +164,22 @@ func (links *linkBench) removeCrew() {
 	}
 }
 
+func (links *linkBench) replaceThread() {
+	links.t.Helper()
+	former := links.thread
+	links.thread = links.id(`INSERT INTO threads (subject, created_by, scope, access, owner_user_id) VALUES ('Orders again', $1, 'personal', 'free', $2) RETURNING id`, links.gemini, links.user)
+	links.link()
+	links.thread = former
+}
+
 func TestABoundHoldsOnceTheThreadLeftItsPlanPG(t *testing.T) {
+	for name, leave := range map[string]func(*linkBench){"the crew is removed": (*linkBench).removeCrew, "another thread takes its place": (*linkBench).replaceThread} {
+		t.Run(name, func(t *testing.T) { checkBoundOnceLeft(t, leave) })
+	}
+}
+
+func checkBoundOnceLeft(t *testing.T, leave func(*linkBench)) {
+	t.Helper()
 	ctx, links := newLinkBench(t, ownerThere, deskThere)
 	box := links.strangerBox()
 	helper := accountBox{user: links.user, machine: links.machine, agent: links.id(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'helper', 'codex', 'example/repo') RETURNING id`, links.machine)}
@@ -185,7 +201,7 @@ func TestABoundHoldsOnceTheThreadLeftItsPlanPG(t *testing.T) {
 	enter(own, time.Now(), firstNew)
 	after := links.attachPair("Planning")
 	links.opensAs("another session, in the plan", theirsOut, after, false)
-	links.removeCrew()
+	leave(links)
 
 	for name, tc := range map[string]struct {
 		actor     domain.Actor
@@ -221,19 +237,24 @@ func TestABoundHoldsOnceTheThreadLeftItsPlanPG(t *testing.T) {
 }
 
 func TestWhoIsAwaitedReadsTheRequestThatBringsItInPG(t *testing.T) {
-	ctx, links := newLinkBench(t, ownerThere, deskThere)
-	inviter := links.declare("aaaaa")
-	links.join(inviter, time.Now().Add(-time.Minute))
-	links.link()
-	absent := accountBox{user: links.user, machine: links.machine, agent: links.id(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'helper', 'codex', 'example/repo') RETURNING id`, links.machine)}
-	links.invite(links.agent(inviter), "helper@laptop")
-	request := links.say(links.thread, "Please check the till")
-	session := links.declareOn(absent, "bbbbb")
-	if accepted, err := links.sessionRepo().AcceptPendingInvitations(ctx, absent.agent, session, nil, time.Now()); err != nil || accepted != 1 {
-		t.Fatalf("%d invitations accepted, %v", accepted, err)
-	}
-	from := links.id(`SELECT reads_from FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, links.thread, session)
-	if from <= links.past || from > request {
-		t.Errorf("reads from %d, want after the past %d and up to the request %d", from, links.past, request)
+	for name, isInvitedBefore := range map[string]bool{"invited since the link": false, "invited before the link, then again": true} {
+		ctx, links := newLinkBench(t, ownerThere, deskThere)
+		inviter := links.declare("aaaaa")
+		links.join(inviter, time.Now().Add(-time.Minute))
+		absent := accountBox{user: links.user, machine: links.machine, agent: links.id(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'helper', 'codex', 'example/repo') RETURNING id`, links.machine)}
+		if isInvitedBefore {
+			links.invite(links.agent(inviter), "helper@laptop")
+		}
+		links.link()
+		links.invite(links.agent(inviter), "helper@laptop")
+		request := links.say(links.thread, "Please check the till")
+		session := links.declareOn(absent, "bbbbb")
+		if accepted, err := links.sessionRepo().AcceptPendingInvitations(ctx, absent.agent, session, nil, time.Now()); err != nil || accepted != 1 {
+			t.Fatalf("%s: %d invitations accepted, %v", name, accepted, err)
+		}
+		from := links.id(`SELECT reads_from FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, links.thread, session)
+		if from <= links.past || from > request {
+			t.Errorf("%s: reads from %d, want after the past %d and up to the request %d", name, from, links.past, request)
+		}
 	}
 }
