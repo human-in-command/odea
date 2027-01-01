@@ -4,7 +4,7 @@ import "testing"
 
 func TestWhoReadsThroughAPin(t *testing.T) {
 	owner, agent := Actor{Kind: ActorOperator, UserID: 1}, Actor{Kind: ActorSession, UserID: 1, SessionID: 5}
-	open := CrewPinReading{DocumentID: 9, OwnerUserID: 1, IsKept: true, IsReadByOwner: true, HoldsSeat: true, TakesPart: true}
+	open := CrewPinReading{DocumentID: 9, Audience: CrewAudience{OwnerUserID: 1, HoldsSeat: true}, IsKept: true, IsReadByOwner: true, TakesPart: true}
 	with := func(change func(*CrewPinReading)) CrewPinReading {
 		changed := open
 		change(&changed)
@@ -16,8 +16,8 @@ func TestWhoReadsThroughAPin(t *testing.T) {
 		want    bool
 	}{
 		"an agent in its seat and in the thread": {open, agent, true},
-		"the owner":                              {with(func(r *CrewPinReading) { r.HoldsSeat, r.TakesPart = false, false }), owner, true},
-		"an agent without a seat":                {with(func(r *CrewPinReading) { r.HoldsSeat = false }), agent, false},
+		"the owner":                              {with(func(r *CrewPinReading) { r.Audience.HoldsSeat, r.TakesPart = false, false }), owner, true},
+		"an agent without a seat":                {with(func(r *CrewPinReading) { r.Audience.HoldsSeat = false }), agent, false},
 		"an agent that left the thread":          {with(func(r *CrewPinReading) { r.TakesPart = false }), agent, false},
 		"a thread out of the plan":               {with(func(r *CrewPinReading) { r.IsKept = false }), agent, false},
 		"a thread out of the plan, the owner":    {with(func(r *CrewPinReading) { r.IsKept = false }), owner, false},

@@ -1022,6 +1022,7 @@ export interface Apiv3DeckDetailResponse {
   pinned: boolean;
   pinned_at: string | null;
   pinned_by: string | null;
+  structure_origin?: Apiv3StructureOrigin;
   block_count: number;
   blocks?: Apiv3BlockResponse[];
   rounds?: Apiv3DeckRoundResponse[];
@@ -1091,6 +1092,7 @@ export interface Apiv3DeckLifecycleResponse {
   pinned: boolean;
   pinned_at: string | null;
   pinned_by: string | null;
+  structure_origin?: Apiv3StructureOrigin;
   block_count: number;
   blocks?: Apiv3BlockResponse[];
   rounds?: Apiv3DeckRoundResponse[];
@@ -1130,6 +1132,7 @@ export interface Apiv3DeckListItemResponse {
   pinned: boolean;
   pinned_at: string | null;
   pinned_by: string | null;
+  structure_origin?: Apiv3StructureOrigin;
   block_count: number;
   blocks?: Apiv3BlockResponse[];
   rounds?: Apiv3DeckRoundResponse[];
@@ -1234,6 +1237,7 @@ export interface Apiv3DeckResponse {
   pinned: boolean;
   pinned_at: string | null;
   pinned_by: string | null;
+  structure_origin?: Apiv3StructureOrigin;
   block_count: number;
   blocks?: Apiv3BlockResponse[];
   rounds?: Apiv3DeckRoundResponse[];
@@ -1330,6 +1334,7 @@ export interface Apiv3DeckWrittenResponse {
   pinned: boolean;
   pinned_at: string | null;
   pinned_by: string | null;
+  structure_origin?: Apiv3StructureOrigin;
   block_count: number;
   blocks?: Apiv3BlockResponse[];
   rounds?: Apiv3DeckRoundResponse[];
@@ -4000,6 +4005,19 @@ export interface Apiv3SheetVersion {
   author_machine?: string;
 }
 
+/** Go: odea/shared/apiv3.StructureOrigin */
+export interface Apiv3StructureOrigin {
+  crew_id: number;
+  structure_id: number;
+  version: number;
+  kind: Apiv3StructureOriginKind;
+  key: string;
+  constraint?: string;
+}
+
+/** Go: odea/shared/apiv3.StructureOriginKind */
+export type Apiv3StructureOriginKind = 'seat' | 'template' | 'thread';
+
 /** Go: odea/shared/apiv3.SubscriptionMode */
 export type Apiv3SubscriptionMode = 'auto' | 'manual' | 'suspended';
 
@@ -4431,6 +4449,7 @@ export interface Apiv3ThreadWakeup {
   set_by_session: string | null;
   set_on: string;
   state: Apiv3WakeupState;
+  structure_origin?: Apiv3StructureOrigin;
   thread_id: number;
   times: number;
 }
@@ -4520,6 +4539,7 @@ export interface Apiv3UIDeckDetailResponse {
   pinned: boolean;
   pinned_at: string | null;
   pinned_by: string | null;
+  structure_origin?: Apiv3StructureOrigin;
   block_count: number;
   blocks?: Apiv3BlockResponse[];
   rounds?: Apiv3DeckRoundResponse[];
@@ -6348,6 +6368,7 @@ export interface ContentUiDeckListItemResponse {
   pinned: boolean;
   pinned_at: string | null;
   pinned_by: string | null;
+  structure_origin?: Apiv3StructureOrigin;
   block_count: number;
   blocks?: Apiv3BlockResponse[];
   rounds?: Apiv3DeckRoundResponse[];
@@ -8646,6 +8667,7 @@ export interface MessagingThreadDetailResponse {
   spaces: string[] | null;
   state: Apiv3ThreadState;
   steps: Apiv3ThreadSteps;
+  structure_origin?: Apiv3StructureOrigin;
   subject: string;
   system_message_id?: number;
   team: Apiv3ThreadTeam | null;
@@ -9377,6 +9399,7 @@ export interface StructuresStructureCrewJSON {
   version: number;
   mode: DomainCrewMode;
   holders: Record<string, number> | null;
+  documents?: Record<string, StructuresDefaultDocumentJSON>;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureDifferenceJSON */
@@ -13061,6 +13084,7 @@ export interface Routes {
   'PUT /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
   'PUT /api/v3/threads/{thread_id}/steps': Apiv3ReplaceThreadStepsResponse;
   'PUT /api/v3/ui/auto-answers': Apiv3AutoAnswerSettingsResponse;
+  'PUT /api/v3/ui/crews/{crew_id}/documents': StructuresStructureJSON;
   'PUT /api/v3/ui/machines/{id}/launches-elsewhere': UiMachineLaunchesElsewhereResponse;
   'PUT /api/v3/ui/me/display': Apiv3DisplayPreferenceResponse;
   'PUT /api/v3/ui/model-selection/levels': ToolaccountsModelSelectionViewJSON;

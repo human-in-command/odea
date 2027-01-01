@@ -42,6 +42,7 @@ type Stores struct {
 	Announcements         messagingports.AnnouncementRepository
 	Reactions             messagingports.ReactionRepository
 	Wakeups               messagingports.WakeupRepository
+	StructureOrigins      messagingports.StructureOriginRepository
 	Receipts              messagingports.ReceiptRepository
 	MessageDelivery       messagingports.MessageDeliveryRepository
 	Conduct               messagingports.GovernanceConductRepository

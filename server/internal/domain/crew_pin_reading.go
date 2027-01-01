@@ -9,18 +9,16 @@ type CrewPinReading struct {
 	DocumentID     int64
 	SourceThreadID int64
 	PinnedAt       time.Time
-	OwnerUserID    int64
+	Origin         StructureOrigin
+	Audience       CrewAudience
 	IsKept         bool
 	IsReadByOwner  bool
-	HoldsSeat      bool
 	TakesPart      bool
 }
 
 func (reading CrewPinReading) IsOpenTo(actor Actor) bool {
-	if actor.UserID <= 0 || actor.UserID != reading.OwnerUserID || !reading.IsKept || !reading.IsReadByOwner {
-		return false
-	}
-	return actor.Kind == ActorOperator || (actor.Kind == ActorSession && reading.HoldsSeat && reading.TakesPart)
+	return reading.IsKept && reading.IsReadByOwner && reading.Audience.Includes(actor) &&
+		(actor.Kind == ActorOperator || reading.TakesPart)
 }
 
 func OpenCrewPins(readings []CrewPinReading, actor Actor) []CrewPinReading {
@@ -41,9 +39,9 @@ func BlocksCarryAttachment(blocks []Block, attachmentID int64) bool {
 }
 
 func (reading CrewPinReading) AsReadOnly(deck Deck) Deck {
-	pinnedAt := reading.PinnedAt
+	pinnedAt, origin := reading.PinnedAt, reading.Origin
 	deck.IsOrigin, deck.AccessMode = false, DeckAccessModeRead
-	deck.PinnedAt, deck.PinnedBy = &pinnedAt, ""
+	deck.PinnedAt, deck.PinnedBy, deck.StructureOrigin = &pinnedAt, "", &origin
 	return deck
 }
 

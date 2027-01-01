@@ -63,6 +63,7 @@ func NewWithCrews(tx ports.TxManager, repo *postgres.MessagingRepo, templates me
 		MessagePayloadData:    repo,
 		ThreadRead:            repo,
 		ThreadView:            repo,
+		StructureOrigins:      repo,
 		UIPostRecipient:       repo,
 		UIPostContext:         repo,
 		PublicAgentNames:      repo,
