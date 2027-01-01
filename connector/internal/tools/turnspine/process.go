@@ -56,16 +56,27 @@ type Process struct {
 
 var OutputsWait = 5 * time.Second
 
-// Stdin stays nil on purpose: `opencode run` waits forever when its stdin stays open.
-func newCommand(argv []string, folder string, env []string) *exec.Cmd {
-	c := exec.Command(argv[0], argv[1:]...)
-	c.Dir, c.Env = folder, env
-	c.Stdin = nil
-	return c
+// Stdin is a file or nothing, never a pipe left open: `opencode run` waits forever on one.
+func newCommand(argv []string, folder string, env []string, input string) (*exec.Cmd, func(), error) {
+	command := exec.Command(argv[0], argv[1:]...)
+	command.Dir, command.Env = folder, env
+	if input == "" {
+		return command, func() {}, nil
+	}
+	file, err := os.Open(input)
+	if err != nil {
+		return nil, nil, err
+	}
+	command.Stdin = file
+	return command, func() { _ = file.Close() }, nil
 }
 
-func Start(argv []string, folder string, env []string) (Turn, error) {
-	c := newCommand(argv, folder, env)
+func Start(argv []string, folder string, env []string, input string) (Turn, error) {
+	c, closeInput, err := newCommand(argv, folder, env, input)
+	if err != nil {
+		return nil, err
+	}
+	defer closeInput()
 	c.WaitDelay = OutputsWait
 	t := &Process{cmd: c, output: &Bounded{max: 1 << 20, notify: make(chan struct{}, 1)},
 		errs: &Bounded{max: 64 << 10}, done: make(chan struct{})}
@@ -81,7 +92,7 @@ func Start(argv []string, folder string, env []string) (Turn, error) {
 	return t, nil
 }
 
-func StartOnFiles(argv []string, folder string, env []string, output, errs string) (Turn, error) {
+func StartOnFiles(argv []string, folder string, env []string, input, output, errs string) (Turn, error) {
 	// O_APPEND with O_TRUNC: a late writer cannot overwrite what was appended.
 	so, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|os.O_APPEND, 0o600)
 	if err != nil {
@@ -92,7 +103,15 @@ func StartOnFiles(argv []string, folder string, env []string, output, errs strin
 		_ = so.Close()
 		return nil, err
 	}
-	c := newCommand(argv, folder, env)
+	c, closeInput, err := newCommand(argv, folder, env, input)
+	if err != nil {
+		_ = so.Close()
+		_ = se.Close()
+		_ = os.Remove(output)
+		_ = os.Remove(errs)
+		return nil, err
+	}
+	defer closeInput()
 	c.Stdout, c.Stderr = so, se
 	t := &Process{cmd: c, outputPath: output, errorsPath: errs, done: make(chan struct{})}
 	Prepare(c)
