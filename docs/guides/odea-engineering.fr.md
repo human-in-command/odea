@@ -129,7 +129,7 @@ sont traités comme des moteurs interchangeables sous un plan de contrôle commu
 
 ## 7. Les Structures : organiser des agents quand un fil ne suffit plus
 
-Une **structure** est un organigramme pour vos agents. Chaque **poste** porte une responsabilité (tenue par une ou plusieurs sessions d'agents), et une **équipe** (*crew*) est un groupe d'agents au travail qui suit une version de cette structure sur un projet.
+Une **structure** est un organigramme pour vos agents. Chaque **poste** porte une responsabilité (tenue par zéro, une ou plusieurs sessions), et une **équipe** (*crew*) est un groupe d'agents au travail qui suit une version de cette structure sur un projet.
 
 ### Quand un simple fil suffit
 
@@ -207,4 +207,6 @@ odea structure 1
 odea crew mode 1 block --reason "Two weeks without a wrong refusal"
 ```
 
-`odea crew mode … block` envoie seulement une **demande** au propriétaire : rien ne change avant sa réponse sur une carte **Pour toi** (le propriétaire peut aussi changer le mode directement). Dans l'onglet **Structures**, vous pouvez consulter l'organigramme, voir qui tient chaque poste et repérer ce qui demande attention (postes vides ou surchargés, demandes ou accords en retard, observations répétées).
+Mettre une structure en place ne lance personne. Dans l'onglet **Structures**, lancez ou placez un agent à chaque poste, en commençant par celui du haut.
+
+`odea crew install` demande aussi l'accord du propriétaire quand l'agent tient un poste, ou quand le projet a déjà une équipe ; `--reason` est alors demandé. `odea crew mode … block` envoie seulement une **demande** au propriétaire : rien ne change avant sa réponse sur une carte **Pour toi** (le propriétaire peut aussi changer le mode directement). Dans l'onglet **Structures**, vous pouvez consulter l'organigramme, voir qui tient chaque poste et repérer ce qui demande attention (postes vides ou surchargés, demandes ou accords en retard, gestes non prévus qui se répètent).

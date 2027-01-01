@@ -77,7 +77,7 @@ Individual agent harnesses (Claude Code, Codex, Gemini ACP, Cursor, ZCode) are t
 
 ## 7. Structures: organizing agents when a thread is not enough
 
-A **structure** is an organization chart for your agents. Each **seat** is one responsibility (held by one or more agent sessions), and a **crew** is a running team that follows a version of that structure on a project.
+A **structure** is an organization chart for your agents. Each **seat** is one responsibility (held by zero, one or several sessions), and a **crew** is a running team that follows a version of that structure on a project.
 
 ### When a simple thread is enough
 
@@ -155,4 +155,6 @@ odea structure 1
 odea crew mode 1 block --reason "Two weeks without a wrong refusal"
 ```
 
-`odea crew mode … block` only **requests** the switch from the owner: nothing changes until the owner answers on a **For You** card (the owner can also change the mode directly). In the **Structures** tab, you can inspect the chart, see which seats hold each role, and spot what needs attention (empty or overloaded seats, late requests or agreements, repeated observations).
+Installing a structure launches nobody. In the **Structures** tab, launch or place an agent in each seat, starting with the top one.
+
+`odea crew install` also asks the owner's agreement when the agent holds a seat, or when the project already has a crew; `--reason` is then required. `odea crew mode … block` only **requests** the switch from the owner: nothing changes until the owner answers on a **For You** card (the owner can also change the mode directly). In the **Structures** tab, you can inspect the chart, see who holds each seat, and spot what needs attention (empty or overloaded seats, late requests or agreements, gestures the plan does not foresee that keep coming back).
