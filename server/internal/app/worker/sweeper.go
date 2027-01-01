@@ -213,6 +213,9 @@ func (s *Service) sweepThreadFreshness(ctx context.Context, now time.Time) (int,
 	for _, th := range staleThreads {
 		var closed bool
 		err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+			if isKept, err := s.keepAwaitedThread(txCtx, th.ID, now); err != nil || isKept {
+				return err
+			}
 			ok, err := s.stores.ThreadFreshness.ColdCloseThread(txCtx, th.ID, coldCutoff, now)
 			if err != nil || !ok {
 				return err

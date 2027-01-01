@@ -245,6 +245,7 @@ type ThreadDetail struct {
 	CreatedByHandle  string
 	ClosedByHandle   string
 	SessionRedirects []SessionRedirect
+	OpeningHint      string
 }
 
 type ThreadFilter struct {

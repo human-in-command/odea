@@ -49,6 +49,9 @@ func (s *Service) closeThreadWithoutAgent(ctx context.Context, threadID int64, n
 		if err != nil || len(fresh) != 1 || !domain.ShouldCloseForNoAgent(fresh[0].Facts, now, s.cfg.NoAgentCloseAfter) {
 			return err
 		}
+		if isAwaited, err := s.isThreadAwaited(txCtx, threadID); err != nil || isAwaited {
+			return err
+		}
 		ok, err := s.stores.AgentlessThreads.CloseThreadNoAgent(txCtx, threadID, now)
 		if err != nil || !ok {
 			return err
