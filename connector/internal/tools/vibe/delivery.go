@@ -66,6 +66,7 @@ type batchPlan struct {
 	argv      []string
 	unit      string
 	outputDir string
+	invite    string
 	sup       [][2]string
 	env       []string
 	lease     contract.LeasedCredential
@@ -125,8 +126,9 @@ func (a *Agent) planBatch(key string, file []entry) (plan batchPlan, outcome int
 	if caps.OutputDir {
 		outputDir = a.exportDirFor(unit)
 	}
+	invite := strings.Join(parts, "\n\n")
 	argv, err := VibeCommand(a.goos, bin, Turn{
-		Invite:               strings.Join(parts, "\n\n"),
+		Invite:               invite,
 		Folder:               folder,
 		Resumption:           resumed,
 		Args:                 a.confArgs(),
@@ -157,7 +159,7 @@ func (a *Agent) planBatch(key string, file []entry) (plan batchPlan, outcome int
 		return batchPlan{}, a.refused(key, err), false
 	}
 	return batchPlan{c: c, id: id, resumed: resumed, role: role, argv: argv, unit: unit, outputDir: outputDir,
-		sup: sup, env: a.accessEnv(env, lease), lease: lease}, 0, true
+		sup: sup, env: a.accessEnv(env, lease), lease: lease, invite: invite}, 0, true
 }
 
 func (a *Agent) refused(key string, err error) int {
@@ -180,8 +182,14 @@ func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 	c := plan.c
 	a.keepCredential(c, plan.lease)
 	startedAt := time.Now()
-	t, scope, err := a.launchProcess(plan.argv, c.Folder, plan.env, plan.unit)
+	input, err := turnspine.WritePrompt(a.turnsRoot(), plan.unit, cleanPrompt(plan.invite))
+	var t currentTurn
+	var scope string
+	if err == nil {
+		t, scope, err = a.launchProcess(plan.argv, c.Folder, plan.env, plan.unit, input)
+	}
 	if err != nil {
+		turnspine.PromptFile{Path: input}.Remove()
 		if plan.outputDir != "" {
 			_ = os.RemoveAll(plan.outputDir)
 		}
@@ -194,6 +202,7 @@ func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 		a.mu.Unlock()
 		_ = t.Stop()
 		abandonFiles(t, plan.outputDir)
+		turnspine.PromptFile{Path: input}.Remove()
 		return turnspine.TurnWaiting
 	}
 	a.mu.Unlock()
@@ -203,7 +212,7 @@ func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 			ids = append(ids, e.id)
 		}
 	}
-	a.memorize(c, t, scope, false, ids, plan.outputDir, startedAt)
+	a.memorize(c, t, scope, false, ids, plan.outputDir, input, startedAt)
 	defer a.eraseTurn(c, t)
 	a.journal("conversation %s: resume turn started (session %s)", key, plan.resumed)
 	stopWatch := turnspine.StartEntryWatch(a, c, t, key, ids)

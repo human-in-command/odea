@@ -12,7 +12,7 @@ import (
 
 // Outside Linux: no detached resume turn (the failure is judged in piloter).
 
-func startDetached([]string, string, []string, string, string) (int, error) {
+func startDetached([]string, string, []string, string, string, string) (int, error) {
 	return 0, contract.NotSupported("detached resume of claude")
 }
 

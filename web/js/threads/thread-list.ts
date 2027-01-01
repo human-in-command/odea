@@ -352,12 +352,10 @@ function threadDiamond(t: ThreadRow, state: 'actif' | 'pause' | 'eteint') {
 
 function threadRowState(t: ListedThread, lang: string) {
   const spaceBadge = spaceBadgeView(t, 'thread-list', currentSpaces());
-  // activity/ types threadId from null until that folder is typed.
-  const threadKeyId = ((t.id as unknown) as null);
-  const isWorking = threadHasWorking(t.participants, threadKeyId, !!t.has_working_agent);
+  const isWorking = threadHasWorking(t.participants, t.id, !!t.has_working_agent);
   const bgInfo = threadBackgroundJobInfo(t);
   const liveBg = threadBackgroundJobState(t.id);
-  const isBgJob = !isWorking && threadHasBackgroundJob(t.participants, threadKeyId, bgInfo.active);
+  const isBgJob = !isWorking && threadHasBackgroundJob(t.participants, t.id, bgInfo.active);
   const bgLabel = (liveBg ? backgroundJobLabel(liveBg) : bgInfo.label) || tp('act.thread_bg_job');
   const diamondState = threadDiamondState(t, threadThresholds);
   const ageText = t.state === 'open' ? ago(t.last_activity_at).replace(/^il y a | ago$/, '')

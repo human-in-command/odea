@@ -237,9 +237,9 @@ func TestLaunchTurnRecordsPromptFile(t *testing.T) {
 	conv.SetSpineAwaitsFirst(true)
 	core.Convs["k1"] = conv
 	bt := &blockingTurn{done: make(chan struct{})}
-	core.Start = func(_ []string, _ string, _ []string) (Turn, error) { return bt, nil }
+	core.Start = func(_ []string, _ string, _ []string, _ string) (Turn, error) { return bt, nil }
 	core.LaunchFile = nil
-	if _, err := LaunchTurn(&core, conv, []string{"/bin/tool"}, tmp, nil, pf); err != nil {
+	if _, err := LaunchTurn(&core, conv, []string{"/bin/tool"}, tmp, nil, PromptFile{Path: pf}); err != nil {
 		t.Fatal(err)
 	}
 	ev := conv.SpinePersisted()
@@ -262,9 +262,9 @@ func TestRunBatchDeletesPromptFileOnFailure(t *testing.T) {
 	conv := &recConv{Record: Record{Key: "k1", Job: "k1", FirstDone: make(chan struct{})}}
 	core.Convs["k1"] = conv
 	core.PrepareTurn = func(key string, batch []Entry) (TurnPrep[*recConv], int, bool) {
-		return TurnPrep[*recConv]{Conv: conv, Folder: tmp, Argv: []string{"/bin/tool"}, PromptFile: pf}, 0, true
+		return TurnPrep[*recConv]{Conv: conv, Folder: tmp, Argv: []string{"/bin/tool"}, PromptFile: PromptFile{Path: pf}}, 0, true
 	}
-	core.Start = func(_ []string, _ string, _ []string) (Turn, error) { return nil, errors.New("no binary") }
+	core.Start = func(_ []string, _ string, _ []string, _ string) (Turn, error) { return nil, errors.New("no binary") }
 	core.LaunchFile = nil
 	r := RunBatch(&core, "k1", []Entry{{ID: "1", Text: "hi"}})
 	if r.Outcome != TurnFailed {

@@ -60,10 +60,12 @@ function groupRow(machineId: MachineId, group: ProjectCommandGroup, redraw: () =
       commandList(group)));
 }
 
-export function projectCommandsBlock(machine: {id: MachineId, mine?: boolean}, reload: () => unknown): HTMLElement | null {
+export function projectCommandsBlock(machine: {id: MachineId, mine?: boolean}, reload: () => unknown,
+  approvedOnly: boolean = false): HTMLElement | null {
   if (!machine.mine) return null;
   const el = h('div', { class: 'ml-roots-block', hidden: true });
-  const paint = (groups: ProjectCommandGroup[], unread?: unknown) => {
+  const paint = (all: ProjectCommandGroup[], unread?: unknown) => {
+    const groups = approvedOnly ? all.filter((group) => group.canWithdraw) : all;
     const refused = refusals.get(machine.id);
     const row = refused ? refusedRowKey(groups, refused) : null;
     const above = unread || (refused && !row ? refused.error : null);

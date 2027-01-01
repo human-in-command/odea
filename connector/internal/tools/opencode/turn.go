@@ -81,8 +81,7 @@ func turnArgs(t Turn) []string {
 		if t.Model != "" {
 			a = append(a, "-m", t.Model)
 		}
-		a = append(a, argsWithoutPlaced(t.Args)...)
-		return append(a, cleanPrompt(t.Invite))
+		return append(a, argsWithoutPlaced(t.Args)...)
 	}
 	a := []string{"run", "--format", "json", "--print-logs", "--log-level", "ERROR", "--dir", t.Folder, "--auto"}
 	if t.Resumption != "" {
@@ -94,8 +93,7 @@ func turnArgs(t Turn) []string {
 	if t.Variant != "" {
 		a = append(a, "--variant", t.Variant)
 	}
-	a = append(a, argsWithoutPlaced(t.Args)...)
-	return append(a, cleanPrompt(t.Invite))
+	return append(a, argsWithoutPlaced(t.Args)...)
 }
 
 func OpenCodeCommand(goos, bin string, t Turn) ([]string, error) {

@@ -230,58 +230,87 @@ export function filterAndSortTable(lines: SheetLine[] | null | undefined, search
 
 export function parseDiff(text: unknown): DiffFile[] {
   const rawLines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  if (rawLines.at(-1) === '') rawLines.pop();
   const files: DiffFile[] = [];
   let current: DiffFile | null = null;
-  let anchorRef = 0;
-  let newOne = 0;
+  let oldLine = 0;
+  let newLine = 0;
+  let oldRemaining = 0;
+  let newRemaining = 0;
+  let hasFileHeader = false;
+  let hasHunk = false;
 
-  const ensure = (name: string = tp('lect.diff_default')): DiffFile => {
-    if (!current) {
-      current = { fichier: name.trim(), ajouts: 0, retraits: 0, lignes: [] };
-      files.push(current);
-    }
+  const startFile = (name: string): DiffFile => {
+    current = { fichier: name.trim(), ajouts: 0, retraits: 0, lignes: [] };
+    files.push(current);
+    oldLine = newLine = oldRemaining = newRemaining = 0;
+    hasFileHeader = hasHunk = false;
     return current;
+  };
+  const ensure = (name: string = tp('lect.diff_default')): DiffFile => current ?? startFile(name);
+  const headerName = (line: string): string => line.slice(4).replace(/^[ab]\//, '').split('\t')[0].trim();
+  const meta = (line: string): void => {
+    ensure().lignes.push({ type: 'meta', ancien: '', nouveau: '', texte: line });
+  };
+  const takeOld = (): string => {
+    if (oldRemaining <= 0) return '';
+    oldRemaining--;
+    return String(oldLine++);
+  };
+  const takeNew = (): string => {
+    if (newRemaining <= 0) return '';
+    newRemaining--;
+    return String(newLine++);
   };
 
   for (const l of rawLines) {
     if (l.startsWith('diff --git ')) {
       const m = /^diff --git a\/(.+?) b\/(.+)$/.exec(l);
-      current = { fichier: m ? m[2] : l.slice(11), ajouts: 0, retraits: 0, lignes: [] };
-      files.push(current);
+      startFile(m ? m[2] : l.slice(11));
       continue;
     }
-    if (l.startsWith('--- ') || l.startsWith('+++ ')) {
-      if (l.startsWith('+++ ')) {
-        const name = l.slice(4).replace(/^[ab]\//, '').split('\t')[0].trim();
-        if (!current) ensure(name);
-        else if (name && name !== '/dev/null') current.fichier = name;
-      }
-      ensure().lignes.push({ type: 'meta', ancien: '', nouveau: '', texte: l });
-      continue;
-    }
-    const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(l);
+    const h = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/.exec(l);
     if (h) {
-      anchorRef = Number(h[1]);
-      newOne = Number(h[2]);
-      ensure().lignes.push({ type: 'hunk', ancien: '…', nouveau: '…', texte: l });
+      const f = ensure();
+      oldLine = Number(h[1]);
+      oldRemaining = Number(h[2] ?? 1);
+      newLine = Number(h[3]);
+      newRemaining = Number(h[4] ?? 1);
+      hasHunk = true;
+      f.lignes.push({ type: 'hunk', ancien: '…', nouveau: '…', texte: l });
+      continue;
+    }
+    if (l === '\\ No newline at end of file') {
+      meta(l);
+      continue;
+    }
+    const inHunk = oldRemaining > 0 || newRemaining > 0;
+    if (!inHunk && l.startsWith('--- ')) {
+      if (!current || hasFileHeader || hasHunk) startFile(headerName(l));
+      hasFileHeader = true;
+      meta(l);
+      continue;
+    }
+    if (!inHunk && l.startsWith('+++ ')) {
+      const name = headerName(l);
+      const f = ensure(name);
+      if (name && name !== '/dev/null') f.fichier = name;
+      meta(l);
       continue;
     }
     if (!current && !l.trim()) continue;
     if (l.startsWith('+')) {
       const f = ensure();
       f.ajouts += 1;
-      f.lignes.push({ type: 'add', ancien: '', nouveau: newOne ? String(newOne++) : '+', texte: l.slice(1) });
+      f.lignes.push({ type: 'add', ancien: '', nouveau: takeNew() || '+', texte: l.slice(1) });
     } else if (l.startsWith('-')) {
       const f = ensure();
       f.retraits += 1;
-      f.lignes.push({ type: 'del', ancien: anchorRef ? String(anchorRef++) : '−', nouveau: '', texte: l.slice(1) });
-    } else if (l.startsWith(' ') || current) {
-      ensure().lignes.push({
-        type: 'ctx',
-        ancien: anchorRef ? String(anchorRef++) : '',
-        nouveau: newOne ? String(newOne++) : '',
-        texte: l.startsWith(' ') ? l.slice(1) : l,
-      });
+      f.lignes.push({ type: 'del', ancien: takeOld() || '−', nouveau: '', texte: l.slice(1) });
+    } else if (l.startsWith(' ') || (l === '' && oldRemaining > 0 && newRemaining > 0)) {
+      ensure().lignes.push({ type: 'ctx', ancien: takeOld(), nouveau: takeNew(), texte: l.slice(1) });
+    } else if (current) {
+      meta(l);
     }
   }
   return files;
