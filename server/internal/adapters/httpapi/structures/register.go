@@ -27,6 +27,12 @@ func Register(mux *http.ServeMux, svc *structuresapp.Service, logger *slog.Logge
 	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/versions", handler.handleSave)
 	mux.HandleFunc("GET /api/v3/ui/structures/{structure_id}/versions/{number}", handler.handleReadVersion)
 	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/versions/{number}/validate", handler.handleValidate)
+	mux.HandleFunc("GET /api/v3/ui/structures/{structure_id}/versions/{number}/comparison", handler.handleCompare)
+	mux.HandleFunc("GET /api/v3/ui/structures/{structure_id}/changes", handler.handleChanges)
+	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/crews", handler.handleInstall)
+	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/replace", handler.handleReplace)
+	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/remove", handler.handleRemove)
+	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/mode", handler.handleSwitchMode)
 	return handler
 }
 

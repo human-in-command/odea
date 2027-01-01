@@ -35,3 +35,7 @@ func CheckStructureValidation(version StructureVersion, lastValidated, knownVali
 func staleStructure(why string) *Refusal {
 	return Conflict(apiv3.CodeStaleVersion, why, "Read the structure again, then make the change on its last version.")
 }
+
+func CrewMovedMeanwhile() *Refusal {
+	return Conflict(apiv3.CodeStaleVersion, "This crew was given another structure in the meantime.", "Read the crew again, then make the change.")
+}

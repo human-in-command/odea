@@ -22,6 +22,7 @@ func Stores(repo *postgres.OrchestrationRepo) launchapp.Stores {
 		ToolAccounts:        repo,
 		Quotas:              repo,
 		Installations:       repo,
+		MajorConfirmations:  repo,
 		Launches:            repo,
 		SpawnAttach:         repo,
 		LaunchApprovals:     repo,

@@ -33,6 +33,7 @@ func newLaunchService(
 		WarmHibernateCancel: repos.orchestration,
 		ConnectorConfig:     repos.orchestration,
 		TerminationRequests: repos.orchestration,
+		MajorConfirmations:  repos.orchestration,
 		ToolConnections:     repos.orchestration,
 		DeliveryState:       repos.orchestration,
 		Authz:               repos.orchestration,

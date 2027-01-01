@@ -27,6 +27,10 @@ var (
 		name: "crews", fromSQL: "crews t JOIN structures st ON st.id = t.structure_id",
 		ownerSQL: "st.owner_user_id", columns: []string{"name"},
 	}
+	structureChangeTexts = ownerTextTable{
+		name: "structure_changes", fromSQL: "structure_changes t JOIN structures st ON st.id = t.structure_id",
+		ownerSQL: "st.owner_user_id", columns: []string{"reason"},
+	}
 )
 
 func ownerTextProbeSpec(table ownerTextTable) contentProbeSpec {

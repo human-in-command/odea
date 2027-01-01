@@ -6,6 +6,7 @@ type SeatHold struct {
 	ID        int64
 	CrewID    int64
 	Seat      SeatKey
+	CountsFor SeatKey
 	LineageID *int64
 	SessionID *int64
 	ActionID  *int64

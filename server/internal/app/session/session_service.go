@@ -65,6 +65,7 @@ type Stores struct {
 	Secrets        sessionports.SessionSecrets
 	News           sessionports.AgentNewsRepository
 	WelcomeContext sessionports.WelcomeContextRepository
+	WelcomeSeats   sessionports.WelcomeSeatRepository
 	WelcomeInbox   sessionports.WelcomeInboxRepository
 	Activity       sessionports.SessionActivityRepository
 	Capabilities   sessionports.SessionCapabilitiesRepository

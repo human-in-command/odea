@@ -37,6 +37,6 @@ func validatePlanBounds(plan StructurePlan) *Refusal {
 }
 
 func boundRefusal(resource, key, field string, count, most int) *Refusal {
-	return planRefusal(resource, key, field, fmt.Sprintf("There are %d %s, more than %d.", count, field, most),
+	return planRefusal(PlanProblemTooMany, resource, key, field, fmt.Sprintf("There are %d %s, more than %d.", count, field, most),
 		fmt.Sprintf("Keep %d at most.", most))
 }

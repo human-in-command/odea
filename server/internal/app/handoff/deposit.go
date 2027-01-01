@@ -421,12 +421,12 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	if err := s.settlePromptCache(ctx, sess, &prep, handoffParams); err != nil {
 		return preparedHandoff{}, err
 	}
-	consent, err := s.handoffConsentRefusal(ctx, actor.Kind, sess, prep.Tool)
+	consent, err := s.handoffSetupRefusal(ctx, actor.Kind, sess, prep.Tool)
 	if err != nil {
 		return preparedHandoff{}, err
 	}
 	if consent != nil {
-		return preparedHandoff{}, depositConsentRefusal(consent, actor.Kind)
+		return preparedHandoff{}, depositRefusal(consent, actor.Kind)
 	}
 	return prep, nil
 }

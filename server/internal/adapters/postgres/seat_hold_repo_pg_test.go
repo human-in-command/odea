@@ -232,12 +232,15 @@ func TestLaunchReservesAPlacePG(t *testing.T) {
 	bench.ended(shop, second, domain.SeatHoldMerged)
 	bench.open(shop, arrived, latecomer)
 
-	silent := bench.launch(launcher)
-	if _, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "billing", silent, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
-		t.Fatalf("reserve a place in another seat: %v", err)
+	silent, office := bench.launch(launcher), bench.crew("Office")
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "billing", silent, domain.SeatPlacement{ByOwner: true}, bench.now); !errors.Is(err, domain.ErrSeatNotPlanned) {
+		t.Errorf("reserve a seat out of the plan: %v, want a refusal", err)
+	}
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, office, "desk", silent, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
+		t.Fatalf("reserve a place in another crew: %v", err)
 	}
 	pgExec(t, ctx, bench.pool, `UPDATE actions SET state = 'done', finished_at = $2 WHERE id = $1`, silent, bench.now)
-	if counts, err := bench.count(bench.user, shop); err != nil || counts["billing"] != 1 {
+	if counts, err := bench.count(bench.user, office); err != nil || counts["desk"] != 1 {
 		t.Errorf("a launch done without a session keeps its place, got %v, %v", counts, err)
 	}
 	for _, sweep := range []struct {

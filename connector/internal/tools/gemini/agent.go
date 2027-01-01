@@ -178,7 +178,7 @@ func (*Agent) ShortName() string { return Tool }
 func (*Agent) Label() string     { return "Gemini (Antigravity CLI)" }
 
 func (*Agent) TestedRange() toolcompat.VersionRange {
-	return toolcompat.VersionRange{Min: "1.5.0", Max: "1.99.99"}
+	return toolcompat.Tested(Tool)
 }
 
 func (a *Agent) WireTrust(judge func(folder string) bool) {

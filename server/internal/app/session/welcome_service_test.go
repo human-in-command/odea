@@ -31,6 +31,7 @@ type welcomeMockSessionRepo struct {
 	repoInput      *domain.WelcomeRepoInput
 	sharedThreads  []int64
 	hasHumanThread bool
+	seat           *domain.WelcomeSeat
 
 	lastBriefExclude map[int64]int64
 	lastReqMode      string
@@ -84,6 +85,9 @@ func (m *welcomeMockSessionRepo) GetOwnerHuman(context.Context, int64) (domain.W
 }
 func (m *welcomeMockSessionRepo) GetWelcomeRepositoryInput(context.Context, int64, int64, *int64, string, string) (*domain.WelcomeRepoInput, error) {
 	return m.repoInput, nil
+}
+func (m *welcomeMockSessionRepo) GetWelcomeSeat(context.Context, int64, int64) (*domain.WelcomeSeat, error) {
+	return m.seat, nil
 }
 func (m *welcomeMockSessionRepo) HasHumanOpenThread(context.Context, int64, int64) (bool, error) {
 	return m.hasHumanThread, nil

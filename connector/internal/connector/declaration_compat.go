@@ -13,6 +13,8 @@ func applyTestedRange(entry *DeclarationInstallation, comp *contract.Compatibili
 	entry.TestedMinVersion = nonEmptyString(comp.TestedRange.Min)
 	entry.TestedMaxVersion = nonEmptyString(comp.TestedRange.Max)
 	entry.CompatStatus = declaredCompatStatus(comp.Status)
+	entry.VersionMajor = comp.Major
+	entry.UntestedMajor = comp.NewMajor
 }
 
 func declaredCompatStatus(s toolcompat.Status) apiv3.CompatStatus {

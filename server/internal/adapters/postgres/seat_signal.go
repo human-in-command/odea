@@ -14,7 +14,7 @@ import (
 func holdsNoSeat(ctx context.Context, querier Querier, lineageID int64) (bool, error) {
 	var none bool
 	if err := querier.QueryRow(ctx, `
-		SELECT NOT EXISTS (SELECT 1 FROM seat_holds WHERE lineage_id = $1 AND ended_at IS NULL)
+		SELECT NOT EXISTS (SELECT 1 FROM seat_holds WHERE lineage_id = $1 AND seat_key IS NOT NULL AND ended_at IS NULL)
 	`, lineageID).Scan(&none); err != nil {
 		return false, fmt.Errorf("read the seat of lineage %d: %w", lineageID, err)
 	}

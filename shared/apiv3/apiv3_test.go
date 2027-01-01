@@ -133,6 +133,7 @@ func TestNormalizeLaunchReasonCodeTranslatedCodes(t *testing.T) {
 		"repository_needs_approval":      CodeRepositoryNeedsApproval,
 		"repository_not_approved":        CodeRepositoryNotApproved,
 		"account_exhausted":              CodeAccountExhausted,
+		"untested_major_version":         CodeUntestedMajorVersion,
 		"account_credential_unavailable": CodeAccountCredentialUnavailable,
 		"explicit_account_required":      CodeExplicitAccountRequired,
 		" Repository_Needs_Approval ":    CodeRepositoryNeedsApproval,

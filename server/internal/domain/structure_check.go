@@ -19,11 +19,11 @@ func CheckStructureDraft(structure Structure) *Refusal {
 func reviewStructure(structure Structure) planProblems {
 	var problems planProblems
 	if !isFilledLine(structure.Name, StructureNameMax) {
-		problems.addWrong(planRefusal("structure", "", "name", "The name of the structure is empty, too long or on several lines.",
+		problems.addWrong(planRefusal(PlanProblemStructureName, "structure", "", "name", "The name of the structure is empty, too long or on several lines.",
 			"Give a name on one line, 100 characters at most."))
 	}
 	if !isFilledLine(structure.Purpose, StructurePurposeMax) {
-		problems.add(planRefusal("structure", "", "purpose", "What the structure is for is empty, too long or on several lines.",
+		problems.add(planRefusal(PlanProblemStructurePurpose, "structure", "", "purpose", "What the structure is for is empty, too long or on several lines.",
 			"Say it on one line, 300 characters at most."), !isLineWithin(structure.Purpose, StructurePurposeMax))
 	}
 	reviewStructurePlan(&problems, structure.Plan)
@@ -44,7 +44,8 @@ func isPlanKey(raw string) bool {
 	return ok && key == raw
 }
 
-func planRefusal(resource, key, field, why, whatToDo string) *Refusal {
+func planRefusal(code PlanProblemCode, resource, key, field, why, whatToDo string) *Refusal {
 	return InvalidInput(apiv3.CodeInvalidField, why, whatToDo,
-		apiv3.FieldProblem{Name: field, Problem: why}).WithResource(resource, key)
+		apiv3.FieldProblem{Name: field, Problem: why}).WithResource(resource, key).
+		WithDetail(planProblemDetail, PlanProblem{Code: code})
 }

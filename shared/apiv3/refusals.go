@@ -250,6 +250,7 @@ const (
 	CodeDocumentArchived            RefusalCode = "document_archived"
 	CodeDocumentAttachment          RefusalCode = "document_attachment"
 	CodeDocumentNotPinned           RefusalCode = "document_not_pinned"
+	CodeNewerVersionReady           RefusalCode = "newer_version_ready"
 	CodeBlockArchived               RefusalCode = "block_archived"
 	CodeBlockDecided                RefusalCode = "block_decided"
 	CodePanelTaken                  RefusalCode = "panel_taken"
@@ -309,7 +310,8 @@ const (
 
 	// A spawn aimed at a subscription with no credit left (#912): the
 	// interface writes its sentence from the structured details.
-	CodeAccountExhausted RefusalCode = "account_exhausted"
+	CodeAccountExhausted     RefusalCode = "account_exhausted"
+	CodeUntestedMajorVersion RefusalCode = "untested_major_version"
 
 	// An explicit launch or wake aimed at an account whose credential/key is
 	// missing, refused, or unavailable on the target machine (#2324).
@@ -358,6 +360,8 @@ func NormalizeLaunchReasonCode(raw string) RefusalCode {
 		return CodeProjectCommandsNotApproved
 	case CodeAccountExhausted:
 		return CodeAccountExhausted
+	case CodeUntestedMajorVersion:
+		return CodeUntestedMajorVersion
 	case CodeAccountCredentialUnavailable:
 		return CodeAccountCredentialUnavailable
 	case CodeExplicitAccountRequired:

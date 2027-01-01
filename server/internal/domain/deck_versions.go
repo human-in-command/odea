@@ -3,6 +3,8 @@ package domain
 import (
 	"fmt"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // Round 0: the message names no version and covers them all.
@@ -42,6 +44,14 @@ func ReaderRound(state string, round int, named *int) int {
 		return read
 	}
 	return *named
+}
+
+func RefuseOlderVersion(state string, round int, named *int) error {
+	if named == nil || *named <= 0 || *named >= ReaderRound(state, round, nil) {
+		return nil
+	}
+	return Conflict(apiv3.CodeNewerVersionReady, "A newer version of this document is ready.",
+		"Read the newer version, or send again with keep_version=true.")
 }
 
 func GestureMovesDeck(state string, round, sent int) bool {

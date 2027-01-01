@@ -39,15 +39,15 @@ test('children launched by a delegated session are named too, once each', () => 
   assert.deepEqual(line.rows.map((r) => r.sessionId), [4, 2, 5]);
 });
 
-test('counts are tails, never names: finished, hidden, then more', () => {
+test('counts are tails, never names: hidden, then more; finished ones are not counted', () => {
   withLang('en', () => {
     const line = delegationLine({ sessions: [node(1)], ended: 2, hidden: 3, omitted: 4 });
     assert.equal(line.rows.length, 1);
-    assert.deepEqual(line.tails, ['+2 finished', '+3 hidden', '+4 more']);
+    assert.deepEqual(line.tails, ['+3 hidden', '+4 more']);
   });
 });
 
-test('only finished sessions: no line at all, even with a count of finished ones', () => {
+test('no open session: finished ones give no line at all', () => {
   assert.equal(delegationLine({ sessions: [], ended: 1, hidden: 0, omitted: 0 }), null);
   assert.equal(delegationLine({ sessions: [], ended: 4, hidden: 0, omitted: 0 }), null);
 });
@@ -61,11 +61,11 @@ test('a line signature changes with the content and is empty without a line', ()
   assert.equal(delegationSig(null), '');
 });
 
-test('hidden sessions with finished ones: the line stays, with both counts', () => {
+test('hidden sessions with finished ones: the line stays, with the hidden count only', () => {
   withLang('en', () => {
     const line = delegationLine({ sessions: [], ended: 2, hidden: 1, omitted: 0 });
     assert.deepEqual(line.rows, []);
-    assert.deepEqual(line.tails, ['+2 finished', '+1 hidden']);
+    assert.deepEqual(line.tails, ['+1 hidden']);
   });
 });
 
@@ -144,8 +144,8 @@ test('labels in French', () => {
     assert.equal(delegationStateLabel('busy', false), 'en travail');
     assert.equal(delegationStateLabel('listening', true), 'en veille');
     const one = delegationLine({ sessions: [], ended: 1, hidden: 1, omitted: 1 });
-    assert.deepEqual(one.tails, ['+1 terminée', '+1 masquée', '+1 de plus']);
+    assert.deepEqual(one.tails, ['+1 masquée', '+1 de plus']);
     const many = delegationLine({ sessions: [], ended: 2, hidden: 3, omitted: 0 });
-    assert.deepEqual(many.tails, ['+2 terminées', '+3 masquées']);
+    assert.deepEqual(many.tails, ['+3 masquées']);
   });
 });

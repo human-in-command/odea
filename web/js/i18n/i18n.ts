@@ -106,8 +106,7 @@ function applySetupLanguage() {
   const setupTitle = $('#setup-form .lock-title');
   if (setupTitle) setupTitle.textContent = t('setup.title');
   const setupFields = [
-    ['#setup-name', 'setup.name'], ['#setup-org', 'setup.org'],
-    ['#setup-email', 'setup.email'], ['#setup-login', 'setup.login'],
+    ['#setup-name', 'setup.name'], ['#setup-email', 'setup.email'], ['#setup-login', 'setup.login'],
     ['#setup-code', 'setup.code'], ['#setup-code2', 'setup.code2'],
   ];
   for (const [sel, key] of setupFields) {

@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -9,6 +10,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
+	structuresports "odea/server/internal/ports/structures"
+)
+
+var (
+	_ structuresports.CrewRepository     = (*CrewRepo)(nil)
+	_ structuresports.CrewLockRepository = (*CrewRepo)(nil)
+	_ structuresports.CrewSeatRepository = (*CrewRepo)(nil)
+	_ structuresports.ChangeRepository   = (*CrewRepo)(nil)
+	_ structuresports.CallerRepository   = (*CrewRepo)(nil)
 )
 
 type CrewRepo struct {
@@ -51,43 +61,66 @@ func (r *CrewRepo) CreateCrew(ctx context.Context, ownerUserID int64, crew domai
 }
 
 func (r *CrewRepo) GetCrew(ctx context.Context, ownerUserID, crewID int64) (domain.Crew, error) {
-	found, err := r.listCrews(ctx, ownerUserID, &crewID)
+	found, err := r.listCrews(ctx, ownerUserID, &crewID, nil)
 	if err != nil {
 		return domain.Crew{}, err
 	}
 	if len(found) == 0 {
 		return domain.Crew{}, fmt.Errorf("crew %d: %w", crewID, domain.ErrNotFound)
 	}
-	return found[0], nil
+	return found[0].Crew, nil
 }
 
 func (r *CrewRepo) ListCrews(ctx context.Context, ownerUserID int64) ([]domain.Crew, error) {
-	return r.listCrews(ctx, ownerUserID, nil)
+	found, err := r.listCrews(ctx, ownerUserID, nil, nil)
+	crews := make([]domain.Crew, 0, len(found))
+	for _, crew := range found {
+		crews = append(crews, crew.Crew)
+	}
+	return crews, err
 }
 
-func (r *CrewRepo) listCrews(ctx context.Context, ownerUserID int64, crewID *int64) ([]domain.Crew, error) {
-	crews := []domain.Crew{}
+func (r *CrewRepo) ListStructureCrews(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error) {
+	return r.listCrews(ctx, ownerUserID, nil, &structureID)
+}
+
+func (r *CrewRepo) listCrews(ctx context.Context, ownerUserID int64, crewID, structureID *int64) ([]domain.CrewAtWork, error) {
+	crews := []domain.CrewAtWork{}
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
-		var crew domain.Crew
+		var crew domain.CrewAtWork
 		var name, mode string
 		var keyID *string
-		if err := rows.Scan(&crew.ID, &crew.StructureID, &crew.Version, &crew.RepositoryID, &name, &keyID, &mode, &crew.CreatedAt); err != nil {
+		var held []byte
+		if err := rows.Scan(&crew.ID, &crew.StructureID, &crew.Version, &crew.RepositoryID, &name, &keyID, &mode, &crew.CreatedAt,
+			&held, &crew.InstalledBy); err != nil {
 			return err
 		}
 		var err error
 		if crew.Name, err = r.crypto.readContentText(domain.OwnerContentScope("crews", "name", ownerUserID), keyID, name); err != nil {
 			return fmt.Errorf("open crews.name %d: %w", crew.ID, err)
 		}
+		if err := json.Unmarshal(held, &crew.Held); err != nil {
+			return fmt.Errorf("decode the held seats of crew %d: %w", crew.ID, err)
+		}
 		crew.Mode = domain.CrewMode(mode)
 		crews = append(crews, crew)
 		return nil
 	}, `
-		SELECT c.id, c.structure_id, c.version_number, c.repository_id, c.name, c.content_key_id, c.mode, c.created_at
+		SELECT c.id, c.structure_id, c.version_number, c.repository_id, c.name, c.content_key_id, c.mode, c.created_at,
+		       (SELECT COALESCE(jsonb_object_agg(held.seat_key, held.total), '{}'::jsonb)
+		        FROM (SELECT h.seat_key, count(*) AS total FROM seat_holds h
+		              WHERE h.crew_id = c.id AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
+		              GROUP BY h.seat_key) held),
+		       (SELECT ch.author_session_id
+		        FROM structure_change_crews touched JOIN structure_changes ch ON ch.id = touched.change_id
+		        WHERE touched.crew_id = c.id AND ch.gesture = 'install'
+		        ORDER BY ch.id LIMIT 1)
 		FROM crews c
 		JOIN structures st ON st.id = c.structure_id
-		WHERE st.owner_user_id = $1 AND ($2::bigint IS NULL OR c.id = $2)
+		WHERE st.owner_user_id = $1 AND c.removed_at IS NULL
+		  AND ($2::bigint IS NULL OR c.id = $2) AND ($3::bigint IS NULL OR c.structure_id = $3)
 		ORDER BY c.id
-	`, ownerUserID, crewID); err != nil {
+	`, ownerUserID, crewID, structureID); err != nil {
 		return nil, fmt.Errorf("list crews: %w", err)
 	}
 	return crews, nil

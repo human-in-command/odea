@@ -2051,6 +2051,9 @@ export interface Apiv3LaunchRefusalDetails {
   resets_at?: string;
   tool?: string;
   window?: string;
+  tool_version?: string;
+  tested_min?: string;
+  tested_max?: string;
 }
 
 /** Go: odea/shared/apiv3.LaunchResult */
@@ -2071,6 +2074,14 @@ export interface Apiv3LaunchResult {
   account_label?: string;
   task_contract?: Apiv3TaskContract;
   warning?: string;
+  seat?: Apiv3LaunchSeat;
+}
+
+/** Go: odea/shared/apiv3.LaunchSeat */
+export interface Apiv3LaunchSeat {
+  held: string;
+  counts_for: string;
+  level_unknown?: boolean;
 }
 
 /** Go: odea/shared/apiv3.LeaveThreadResponse */
@@ -2147,6 +2158,10 @@ export interface Apiv3MachineInstallation {
   tested_min_version: string | null;
   tested_max_version: string | null;
   compat_status: string;
+  version_major?: string;
+  untested_major?: boolean;
+  major_confirmed_by?: string;
+  major_confirmed_at?: string;
   family: string;
   level: number;
   deprecated: boolean;
@@ -6665,6 +6680,9 @@ export interface DomainCreditMovedDetail {
   tool?: string;
 }
 
+/** Go: odea/server/internal/domain.CrewChangeGesture */
+export type DomainCrewChangeGesture = 'edit_draft' | 'install' | 'remove' | 'replace' | 'switch_mode' | 'validate';
+
 /** Go: odea/server/internal/domain.CrewMode */
 export type DomainCrewMode = 'block' | 'observe';
 
@@ -7086,6 +7104,9 @@ export interface DomainLaunchFailedEvent {
   state?: DomainLaunchFailureState;
   target_thread_id?: number;
   tool?: string;
+  tested_max?: string;
+  tested_min?: string;
+  tool_version?: string;
 }
 
 /** Go: odea/server/internal/domain.LaunchFailureState */
@@ -7678,6 +7699,16 @@ export type DomainPlanParticipantEntry = 'may_enter' | 'present';
 /** Go: odea/server/internal/domain.PlanParty */
 export type DomainPlanParty = 'outside' | 'owner' | 'owner_agents' | 'seat';
 
+/** Go: odea/server/internal/domain.PlanProblem */
+export interface DomainPlanProblem {
+  code: DomainPlanProblemCode;
+  other_seats?: string[];
+  other_threads?: string[];
+}
+
+/** Go: odea/server/internal/domain.PlanProblemCode */
+export type DomainPlanProblemCode = 'crew_mode' | 'crew_name' | 'document_not_found' | 'document_unnamed' | 'end_answerers' | 'end_missing' | 'end_only_opener' | 'end_owner_absent' | 'end_seat_absent' | 'end_seat_repeated' | 'end_unfit' | 'no_top_seat' | 'opening_template_number' | 'opening_template_repeated' | 'opening_template_unknown' | 'opening_total' | 'owner_thread_outside' | 'participant_kind' | 'participant_repeated' | 'participant_seat_needless' | 'participant_seat_unknown' | 'position_key' | 'position_outside' | 'reason_too_long' | 'requester_list' | 'requester_several_templates' | 'requester_without_template' | 'seat_above_unknown' | 'seat_answer_within' | 'seat_apart_from_owner' | 'seat_apart_from_seat_above' | 'seat_brief_too_long' | 'seat_held_by' | 'seat_key' | 'seat_key_taken' | 'seat_levels' | 'seat_loop' | 'seat_name' | 'seat_reinforce_at' | 'seat_sessions_end' | 'seat_sessions_under' | 'structure_name' | 'structure_purpose' | 'text_unreadable' | 'thread_document' | 'thread_goal' | 'thread_key' | 'thread_key_taken' | 'thread_name' | 'too_many' | 'two_top_seats' | 'wakeup_after_in_standing' | 'wakeup_days' | 'wakeup_days_in_template' | 'wakeup_delay' | 'wakeup_moment' | 'wakeup_no_seat' | 'wakeup_seat_absent' | 'wakeup_seat_repeated' | 'wakeup_text';
+
 /** Go: odea/server/internal/domain.PlanThread */
 export interface DomainPlanThread {
   key: string;
@@ -7965,11 +7996,20 @@ export interface DomainStructure {
   layout?: DomainStructureLayout;
 }
 
+/** Go: odea/server/internal/domain.StructureChangeKind */
+export type DomainStructureChangeKind = 'added' | 'edited' | 'removed';
+
+/** Go: odea/server/internal/domain.StructureEffect */
+export type DomainStructureEffect = 'none' | 'tightens' | 'widens';
+
 /** Go: odea/server/internal/domain.StructureLayout */
 export interface DomainStructureLayout {
   seats?: Record<string, DomainSheetPosition>;
   threads?: Record<string, DomainSheetPosition>;
 }
+
+/** Go: odea/server/internal/domain.StructureObject */
+export type DomainStructureObject = 'document' | 'seat' | 'structure' | 'template' | 'thread';
 
 /** Go: odea/server/internal/domain.StructurePlan */
 export interface DomainStructurePlan {
@@ -7977,6 +8017,9 @@ export interface DomainStructurePlan {
   threads?: DomainPlanThread[];
   templates?: DomainPlanThread[];
 }
+
+/** Go: odea/server/internal/domain.StructureReadySessions */
+export type DomainStructureReadySessions = 'every' | 'one';
 
 /** Go: odea/server/internal/domain.StructureVersionState */
 export type DomainStructureVersionState = 'draft' | 'validated';
@@ -9277,13 +9320,57 @@ export interface StructuresStructureAuthorJSON {
   agent: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/structures.structureChangeCrewJSON */
+export interface StructuresStructureChangeCrewJSON {
+  id: number;
+  name: string;
+  former_structure_id?: number;
+  former_version?: number;
+  former_mode?: DomainCrewMode;
+  mode: DomainCrewMode;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.structureChangeJSON */
+export interface StructuresStructureChangeJSON {
+  id: number;
+  gesture: DomainCrewChangeGesture;
+  structure_id: number;
+  version: number;
+  created_at: string;
+  reason?: string;
+  author?: StructuresStructureAuthorJSON;
+  crews: StructuresStructureChangeCrewJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.structureChangesJSON */
+export interface StructuresStructureChangesJSON {
+  changes: StructuresStructureChangeJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.structureComparisonJSON */
+export interface StructuresStructureComparisonJSON {
+  effect: DomainStructureEffect;
+  changes: StructuresStructureDifferenceJSON[] | null;
+  ready: StructuresStructureReadySeatJSON[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.structureCrewJSON */
 export interface StructuresStructureCrewJSON {
   id: number;
   name: string;
+  repository_id?: number;
   version: number;
   mode: DomainCrewMode;
   holders: Record<string, number> | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.structureDifferenceJSON */
+export interface StructuresStructureDifferenceJSON {
+  kind: DomainStructureChangeKind;
+  object: DomainStructureObject;
+  key?: string;
+  field?: string;
+  effect: DomainStructureEffect;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureHistoryEntryJSON */
@@ -9335,6 +9422,13 @@ export interface StructuresStructureMissingJSON {
   resource: string;
   id?: string;
   fields: Apiv3FieldProblem[] | null;
+  plan_problem: DomainPlanProblem;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.structureReadySeatJSON */
+export interface StructuresStructureReadySeatJSON {
+  seat: string;
+  sessions: DomainStructureReadySessions;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ThreadSheetItemJSON */
@@ -12569,8 +12663,10 @@ export interface Routes {
   'GET /api/v3/ui/spaces': SpacesListJSON;
   'GET /api/v3/ui/structures': StructuresStructureListJSON;
   'GET /api/v3/ui/structures/{structure_id}': StructuresStructureJSON;
+  'GET /api/v3/ui/structures/{structure_id}/changes': StructuresStructureChangesJSON;
   'GET /api/v3/ui/structures/{structure_id}/versions': StructuresStructureHistoryJSON;
   'GET /api/v3/ui/structures/{structure_id}/versions/{number}': StructuresStructureJSON;
+  'GET /api/v3/ui/structures/{structure_id}/versions/{number}/comparison': StructuresStructureComparisonJSON;
   'GET /api/v3/ui/teams/{team_id}/agents': UiTeamAgentsJSON;
   'GET /api/v3/ui/telemetry': UiTelemetrySnapshot;
   'GET /api/v3/ui/threads': Apiv3ThreadListResponse;
@@ -12765,6 +12861,9 @@ export interface Routes {
   'POST /api/v3/ui/answer': UiQuestionAnswerJSON;
   'POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen': AuthPasskeyAlertSeenJSON;
   'POST /api/v3/ui/availabilities': UiAvailabilityWithLaunchJSON;
+  'POST /api/v3/ui/crews/{crew_id}/mode': StructuresStructureJSON;
+  'POST /api/v3/ui/crews/{crew_id}/remove': StructuresStructureJSON;
+  'POST /api/v3/ui/crews/{crew_id}/replace': StructuresStructureJSON;
   'POST /api/v3/ui/decision-delegations': UiDecisionDelegationItemJSON;
   'POST /api/v3/ui/documents/file': UiFileDocumentsResponseJSON;
   'POST /api/v3/ui/documents/new': UiTakeOutDocumentsResponseJSON;
@@ -12840,6 +12939,7 @@ export interface Routes {
   'POST /api/v3/ui/setup': AuthUiSetupResponseJSON;
   'POST /api/v3/ui/spaces': SpaceJSON;
   'POST /api/v3/ui/structures': StructuresStructureJSON;
+  'POST /api/v3/ui/structures/{structure_id}/crews': StructuresStructureJSON;
   'POST /api/v3/ui/structures/{structure_id}/duplicate': StructuresStructureJSON;
   'POST /api/v3/ui/structures/{structure_id}/versions': StructuresStructureJSON;
   'POST /api/v3/ui/structures/{structure_id}/versions/{number}/validate': StructuresStructureJSON;

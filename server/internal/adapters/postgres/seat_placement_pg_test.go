@@ -18,7 +18,8 @@ func (bench *structureBench) supportTeam() int64 {
 func (bench *structureBench) designate(session int64) {
 	bench.t.Helper()
 	team := bench.supportTeam()
-	if err := postgres.NewMessagingRepo(bench.pool).UpsertTeamAvailability(bench.ctx, bench.claude, team, "both", bench.user, &session, bench.now); err != nil {
+	messaging := postgres.NewMessagingRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
+	if err := messaging.UpsertTeamAvailability(bench.ctx, bench.claude, team, "both", bench.user, &session, bench.now); err != nil {
 		bench.t.Fatalf("make session %d a liaison: %v", session, err)
 	}
 }
@@ -29,6 +30,7 @@ func TestLiaisonNeverHoldsASeatPG(t *testing.T) {
 	hold := bench.seat(crew, liaison)
 	bench.designate(liaison)
 	bench.ended(crew, hold, domain.SeatHoldFreedByOwner)
+	bench.told(liaison, 1)
 
 	if _, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", liaison, domain.SeatPlacement{ByOwner: true}, bench.now); !errors.Is(err, domain.ErrSeatForLiaison) {
 		t.Errorf("seat a liaison: %v, want a refusal", err)
@@ -69,6 +71,12 @@ func TestUnknownLevelHoldsNoLimitedSeatPG(t *testing.T) {
 	}
 	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", action, unknown, bench.now); !errors.Is(err, domain.ErrSeatLevelUnknown) {
 		t.Errorf("reserve for an unknown level: %v, want a refusal", err)
+	}
+	if _, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", bench.declare("bbbbb"), domain.SeatPlacement{Level: domain.CognitiveLevelMax}, bench.now); err != nil {
+		t.Errorf("seat a level above the highest: %v", err)
+	}
+	if _, err := bench.crews.HoldSeat(ctx, bench.user, crew, "billing", session, domain.SeatPlacement{ByOwner: true}, bench.now); !errors.Is(err, domain.ErrSeatNotPlanned) {
+		t.Errorf("the owner seats a session out of the plan: %v, want a refusal", err)
 	}
 	if _, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, known, bench.now); err != nil {
 		t.Errorf("seat a known level: %v", err)

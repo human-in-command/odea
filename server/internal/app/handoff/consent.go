@@ -7,11 +7,12 @@ import (
 
 	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// handoffConsentRefusal applies a launch's consent rule to the successor (#2087): a note deposit and
-// an emergency relaunch both ask it of the setup about to be launched, a stored fallback included.
-func (s *Service) handoffConsentRefusal(ctx context.Context, actorKind domain.ActorKind, sess domain.SessionDetail, tool string) (*domain.Refusal, error) {
+// handoffSetupRefusal applies a launch's consent and major version rules to the successor (#2087): a note
+// deposit and an emergency relaunch both ask it of the setup about to be launched, a stored fallback included.
+func (s *Service) handoffSetupRefusal(ctx context.Context, actorKind domain.ActorKind, sess domain.SessionDetail, tool string) (*domain.Refusal, error) {
 	if sess.OwnerUserID <= 0 || sess.MachineID <= 0 || strings.TrimSpace(tool) == "" {
 		return nil, nil
 	}
@@ -24,7 +25,10 @@ func (s *Service) handoffConsentRefusal(ctx context.Context, actorKind domain.Ac
 		return nil, domain.ReadFailed(fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, err))
 	}
 	declared, available, _ := toolaccountsapp.FilterAvailableInstallations(installations, choices)
-	if toolaccountsapp.MatchInstalledTool(tool, domain.NormalizeToolAlias(tool), available) != nil {
+	if inst := toolaccountsapp.MatchInstalledTool(tool, domain.NormalizeToolAlias(tool), available); inst != nil {
+		if domain.InstallationAwaitsMajorConfirmation(*inst) {
+			return domain.HandoffUntestedMajorRefusal(*inst, sess.MachineName), nil
+		}
 		return nil, nil
 	}
 	if inst := toolaccountsapp.ConsentBlockedInstallation(tool, declared, choices); inst != nil {
@@ -33,9 +37,11 @@ func (s *Service) handoffConsentRefusal(ctx context.Context, actorKind domain.Ac
 	return nil, nil
 }
 
-// A refused deposit stores nothing: the note is still the caller's to deposit once consent is given.
-func depositConsentRefusal(ref *domain.Refusal, actorKind domain.ActorKind) *domain.Refusal {
-	if actorKind == domain.ActorSession {
+// A refused deposit stores nothing: the note is still the caller's to deposit once the refusal is lifted.
+func depositRefusal(ref *domain.Refusal, actorKind domain.ActorKind) *domain.Refusal {
+	if ref.Code == apiv3.CodeUntestedMajorVersion {
+		ref.WhatToDo = "Launch a session with it once using --confirm-untested-version, then deposit the note again: a refused deposit stores nothing."
+	} else if actorKind == domain.ActorSession {
 		ref.WhatToDo = "Only the human owner can give it, on the Machines page. Keep working; once it is given, run odea handoff-note again with your note: a refused deposit stores nothing."
 	} else {
 		ref.WhatToDo = "Give it on the Machines page, then deposit the note again: a refused deposit stores nothing."
