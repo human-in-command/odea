@@ -309,6 +309,7 @@ type folderEnv struct {
 	allowedFolder func(string) (string, bool)
 	declaredRepo  func(name string, p apiv3.SpawnParameters) (string, *ActionResult, error)
 	approvedRepo  func(string) bool
+	journal       func(string)
 }
 
 func (c *Connector) defaultFolderEnv() folderEnv {
@@ -321,6 +322,7 @@ func (c *Connector) defaultFolderEnv() folderEnv {
 		allowedFolder: c.AllowedFolder,
 		declaredRepo:  c.declaredRepoPath,
 		approvedRepo:  c.ApprovedForLaunch,
+		journal:       c.Journal,
 	}
 }
 
@@ -351,13 +353,26 @@ func resolveLaunchFolder(name string, params apiv3.SpawnParameters, env folderEn
 	if env.isAbs(folder) && !env.isDir(folder) {
 		// a vanished folder (worktree deleted before the successor)
 		// is not "outside the roots": say it as it is.
-		if textOf(params.Repository) != "" {
+		repoName := textOf(params.Repository)
+		reason := "no repository in launch parameters"
+		if repoName != "" {
 			repoPath, res, repoErr := env.declaredRepo(name, params)
-			if repoErr == nil && repoPath != "" && res == nil {
+			switch {
+			case repoErr != nil:
+				reason = fmt.Sprintf("declared repository %q lookup failed: %v", repoName, repoErr)
+			case res != nil:
+				reason = fmt.Sprintf("declared repository %q rejected: %v", repoName, res.Detail)
+			case repoPath == "":
+				reason = fmt.Sprintf("repository %q not found on this machine", repoName)
+			default:
 				if _, under := env.underRoot(folder, []string{repoPath}); under {
 					return repoPath, folderFallback{kind: folderFallbackVanished}, nil, nil
 				}
+				reason = fmt.Sprintf("folder %q is outside repository %q (%q)", folder, repoName, repoPath)
 			}
+		}
+		if env.journal != nil {
+			env.journal(fmt.Sprintf("%s: vanished folder %q fallback to repository root skipped (%s)", name, folder, reason))
 		}
 		return "", folderFallback{}, result("rejected", "folder "+folder+" missing on this machine (deleted?)"), nil
 	}
