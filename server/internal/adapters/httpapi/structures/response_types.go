@@ -94,7 +94,8 @@ func structuresToJSON(records []domain.StructureRecord, attention map[int64][]do
 	for _, record := range records {
 		lines = append(lines, structureLineJSON{
 			ID: record.ID, Name: record.Name, Purpose: record.Purpose, State: record.State(),
-			Version: record.LastVersion, ValidatedVersion: record.LastValidated, Attention: attentionToJSON(attention[record.ID]), ArchivedAt: utcOrNil(record.ArchivedAt),
+			Version: record.LastVersion, ValidatedVersion: record.LastValidated, Attention: attentionToJSON(attention[record.ID]),
+			ArchivedAt: utcOrNil(record.ArchivedAt),
 		})
 	}
 	return structureListJSON{Structures: lines}
