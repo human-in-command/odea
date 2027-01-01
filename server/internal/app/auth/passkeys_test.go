@@ -223,6 +223,9 @@ func TestPasskeyLifecycle_ProfileRegisterRenameWithdrawAlert(t *testing.T) {
 	if err != nil || gotLbl != "Desk Key" {
 		t.Fatalf("rename failed: %q %v", gotLbl, err)
 	}
+	if _, err := svc.RenamePasskey(ctx, 10, 42, strings.Repeat("é", 31)); err != nil {
+		t.Fatalf("31 two-byte characters are within 60: %v", err)
+	}
 	_, err = svc.RenamePasskey(ctx, 10, 42, strings.Repeat("a", 61))
 	assertPasskeyRefusal(t, err, 422, apiv3.CodeInvalidField)
 	_, err = svc.RenamePasskey(ctx, 10, 42, "bad\nline")
