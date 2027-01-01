@@ -244,17 +244,17 @@ type MachineInstallation struct {
 
 // MachineRepository describes one repository entry on a machine in GET /api/v3/machines.
 type MachineRepository struct {
-	Key       string           `json:"key"`
-	Path      string           `json:"path"`
-	Name      string           `json:"name"`
-	Tools     []string         `json:"tools"`
-	State     ToolAccountState `json:"state"`
-	Checked     bool               `json:"checked"`
+	Key         string              `json:"key"`
+	Path        string              `json:"path"`
+	Name        string              `json:"name"`
+	Tools       []string            `json:"tools"`
+	State       ToolAccountState    `json:"state"`
+	Checked     bool                `json:"checked"`
 	LaunchState *ProjectLaunchState `json:"launch_state,omitempty"`
-	UnderRoot   *string            `json:"under_root"`
-	Declared  bool             `json:"declared"`
-	Ignored   bool             `json:"ignored"`
-	Missing   bool             `json:"missing"`
+	UnderRoot   *string             `json:"under_root"`
+	Declared    bool                `json:"declared"`
+	Ignored     bool                `json:"ignored"`
+	Missing     bool                `json:"missing"`
 }
 
 // MachineGlobalMCP describes one global MCP server known on a machine

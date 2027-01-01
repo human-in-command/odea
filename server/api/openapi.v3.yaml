@@ -30842,10 +30842,13 @@ components:
         - access_cut
         - capabilities
         - connector
+        - counted_folders
+        - counted_projects
         - id
         - installations
         - inventory
         - kind
+        - launchable_projects
         - machine
         - mine
         - missing_repositories
@@ -30856,6 +30859,7 @@ components:
         - system
         - to_confirm
         - tool_accounts
+        - trusted_folders
       properties:
         access_cut:
           type: boolean
@@ -30869,6 +30873,10 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3MachineConnector'
             - type: 'null'
+        counted_folders:
+          type: integer
+        counted_projects:
+          type: integer
         global_mcp_policy:
           $ref: '#/components/schemas/Apiv3MachineGlobalMCPPolicy'
         global_mcps:
@@ -30892,6 +30900,14 @@ components:
           enum:
             - application
             - machine
+        launch_state:
+          type: string
+          enum:
+            - all
+            - none
+            - some
+        launchable_projects:
+          type: integer
         launches_elsewhere:
           type: boolean
         load:
@@ -30902,6 +30918,12 @@ components:
           type: boolean
         missing_repositories:
           type: integer
+        new_projects_state:
+          type: string
+          enum:
+            - all
+            - none
+            - some
         owner:
           type: string
         pending_project_commands:
@@ -30937,6 +30959,8 @@ components:
             - 'null'
           items:
             type: integer
+        trusted_folders:
+          type: integer
         unread:
           type: array
           items:
@@ -31007,6 +31031,13 @@ components:
           type: boolean
         key:
           type: string
+        launch_state:
+          type: string
+          enum:
+            - excluded
+            - launchable
+            - to_approve
+            - unavailable
         missing:
           type: boolean
         name:

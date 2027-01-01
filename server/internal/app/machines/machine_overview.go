@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"odea/server/internal/app/shared"
+	"odea/server/internal/domain"
 	machinesports "odea/server/internal/ports/machines"
 	"odea/shared/apiv3"
 )
@@ -21,6 +22,7 @@ type MachineOverviewDetail struct {
 
 type MachinesOverviewSnapshot struct {
 	Machines          []machinesports.OverviewMachineRow
+	LaunchRules       map[int64]*domain.OwnerLaunchRules
 	Choices           []machinesports.MachineInventoryChoiceRow
 	IgnoredRepos      []machinesports.MachineIgnoredRepoRow
 	AccountChoices    []machinesports.OverviewToolAccountChoiceRow
@@ -55,8 +57,12 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, userID int64)
 	s.loadPendingProjectCommands(ctx, &snap, userID, unread)
 	snap.Unread = unread.List()
 
+	snap.LaunchRules = s.readLaunchRules(ctx, snap.Machines)
 	for _, mr := range snap.Machines {
 		detail := s.loadMachineOverviewDetail(ctx, mr)
+		if rules, listed := snap.LaunchRules[mr.OwnerUserID]; listed && rules == nil {
+			detail.Unread = appendUnreadPart(detail.Unread, apiv3.UnreadPartInstallations)
+		}
 		snap.DetailsByMachine[mr.ID] = detail
 		for _, sr := range detail.OpenSessions {
 			if sr.SessionID > 0 {

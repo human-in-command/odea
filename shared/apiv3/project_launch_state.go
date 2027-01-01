@@ -5,7 +5,7 @@ type ProjectLaunchState string
 const (
 	ProjectLaunchLaunchable  ProjectLaunchState = "launchable"
 	ProjectLaunchToApprove   ProjectLaunchState = "to_approve"
-	ProjectLaunchExcluded     ProjectLaunchState = "excluded"
+	ProjectLaunchExcluded    ProjectLaunchState = "excluded"
 	ProjectLaunchUnavailable ProjectLaunchState = "unavailable"
 )
 

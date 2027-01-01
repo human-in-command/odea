@@ -267,6 +267,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	messagingSvc.SetContentService(contentSvc)
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
 	toolAccountsSvc := newToolAccountsService(logger, clk, repos, st)
+	machineSvc.SetLaunchRules(toolAccountsSvc.LaunchRulesByOwner)
 	launchSvc := newLaunchService(logger, clk, repos, st, messagingSvc, contentSvc, toolAccountsSvc)
 	handoffSvc := newHandoffService(logger, clk, repos, st, messagingSvc, launchSvc)
 	runtimeSvc := newRuntimeService(logger, clk, repos, st, messagingSvc, launchSvc, handoffSvc)
