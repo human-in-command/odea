@@ -66,6 +66,21 @@ ask() {
 }
 ask "${prompt}"
 ask "${pending}"
+
+guide() {
+    [[ "$1" == *E2E-GUIDE* && -e "${state}/guide-commands.sh" ]] || return 0
+    once guide || return 0
+    local line
+    while IFS= read -r line; do
+        [[ -n "${line}" ]] || continue
+        printf '$ %s\n' "${line}" >>"${log}"
+        (cd "${HOME}/work/demo" && bash -c "${line}") </dev/null >>"${log}" 2>&1
+        printf 'guide rc=%s\n' "$?" >>"${log}"
+    done <"${state}/guide-commands.sh"
+    printf 'guide done sid=%s\n' "${sid}" >>"${log}"
+}
+guide "${prompt}"
+guide "${pending}"
 answer prompt "${prompt}"
 answer requests "${pending}"
 

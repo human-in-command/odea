@@ -344,6 +344,26 @@ def open_request(witness, requester, target, word):
     return thread
 
 
+def guide_commands(witness, session):
+    def run():
+        trial = ROOT / "tests/contract/guide_trial"
+        shutil.copy(trial / "support.json", REPO / "support.json")
+        shutil.copy(trial / "commands.sh", STATE / "guide-commands.sh")
+        since = mark()
+        thread = call("POST", "/api/v3/threads", session=witness, body={
+            "subject": "guide", "participants": ["#" + session["code"]]})["id"]
+        call("POST", f"/api/v3/threads/{thread}/requests", session=witness, body={
+            "content": "E2E-GUIDE", "recipients": ["#" + session["code"]]})
+        await_("the commands of the guide", lambda: "guide done sid=" in turns(since), 300)
+        print("::group::the commands of the guide")
+        print(turns(since))
+        print("::endgroup::")
+        codes = re.findall(r"^guide rc=(\d+)$", turns(since), re.M)
+        assert len(codes) == 5 and set(codes) == {"0"}, f"return codes of the five commands: {codes}"
+        return "the five commands returned 0"
+    return run
+
+
 def main():
     sh("docker", "pull", image(VERSION))
     ctx["phase"] = "A. before the backup"
@@ -403,6 +423,10 @@ def main():
     print("::endgroup::")
     check("control: the untouched session answers", answers(kept, "d-kept"))
     server_log("after the restore")
+
+    ctx["phase"] = "E. guide, section 7, as written"
+    check("the five commands from an agent session", guide_commands(witness, kept))
+    server_log("after the guide")
 
 
 def report():
