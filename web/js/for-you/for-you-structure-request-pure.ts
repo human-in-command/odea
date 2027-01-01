@@ -103,9 +103,29 @@ function goneSeats(card: StructureRequestCard): string {
   return gone.length ? tn('structures.req_seats_gone', gone.length, { seats: listed(gone) }) : '';
 }
 
+type Pinned = { key: string; id?: number; title?: string };
+
+function chosenBy(card: StructureRequestCard, pinned: Pinned): Pinned[] {
+  const own = (card.crews || []).map((crew) => {
+    const chosen = crew.documents?.[pinned.key];
+    return chosen ? { key: pinned.key, id: chosen.id, title: chosen.title || `#${chosen.id}` } : pinned;
+  });
+  return own.length ? own : [pinned];
+}
+
+function pinnedNames(card: StructureRequestCard, pinned: Pinned[]): string {
+  const read = pinned.flatMap((item) => chosenBy(card, item));
+  const distinct = [...new Map(read.map((item) => [`${item.key}:${item.id ?? item.title}`, item])).values()];
+  const names = distinct.map((item) => item.title || item.key);
+  return distinct.map((item, at) => {
+    const namesake = names.indexOf(names[at]) !== names.lastIndexOf(names[at]);
+    return namesake && item.id !== undefined ? `${names[at]} (#${item.id})` : names[at];
+  }).join(', ');
+}
+
 export function requestLines(card: StructureRequestCard): string[] {
   const open = (card.open_threads || []).map((thread) => {
-    const documents = (thread.documents || []).map((pinned) => pinned.title || pinned.key).join(', ');
+    const documents = pinnedNames(card, thread.documents || []);
     return tp(documents ? 'structures.req_open_thread' : 'structures.req_open_thread_bare', { thread: thread.name, documents });
   }).join(' ');
   return [`${whatChanges(card)} ${whatAccepting(card)}`, goneSeats(card), heldText(card), open].filter(Boolean);

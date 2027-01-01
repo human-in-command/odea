@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.ts';
-import { plansMissing, requestLines, requestRows, requestTitle, sendAnswer } from '../../../web/js/for-you/for-you-structure-request-pure.ts';
+import nodeTest from 'node:test';
+import { currentAppLanguage, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.ts';
+import { plansMissing, requestLines, requestRows, requestTitle, sendAnswer, heldSignature } from '../../../web/js/for-you/for-you-structure-request-pure.ts';
 import { entryText, entryTitle, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 import { systemViews } from '../../../web/js/for-you/for-you-system-pure.ts';
 
-setAppLanguage('en');
+const test = (name, body) => nodeTest(name, async () => {
+  const previous = currentAppLanguage();
+  setAppLanguage('en');
+  try {
+    await body();
+  } finally {
+    setAppLanguage(previous);
+  }
+});
 
 const version = (plan, more = {}) => ({ plan, name: 'Support', purpose: 'Answers', documents: {}, ...more });
 const plan = (heldBy) => version({ seats: [{ key: 'dev', name: 'Developer', held_by: heldBy }], threads: [], templates: [] });
@@ -89,6 +97,17 @@ test('held seats are said once, and nothing waits for a seat', () => {
   const comparison = { effect: '', changes: [limit], ready: [{ seat: 'dev' }] };
   assert.deepEqual(requestLines(card({ held_seats, comparison })).slice(1),
     ['These seats are held and lose something: Developer (1) and Lead (1) in Shop. What they lose waits until they are ready.']);
+});
+
+test('the documents a crew chose replace the defaults, and crews that differ are both named', () => {
+  const open_threads = [{ key: 'daily', name: 'Daily', documents: [{ key: 'rules', id: 7, title: 'Rules' }] }];
+  const line = (crews) => requestLines(card({ open_threads, crews })).at(-1);
+  const crew = (id, documents) => ({ id, name: `Crew ${id}`, documents });
+  const opening = 'The outside may enter the thread “Daily”. Pinned documents: ';
+  assert.equal(line([crew(1, { rules: { id: 9, title: 'Shop rules' } })]), `${opening}Shop rules.`);
+  assert.equal(line([crew(1, { rules: { id: 9, title: 'Shop rules' } }), crew(2)]), `${opening}Shop rules, Rules.`);
+  assert.equal(line([crew(1, { rules: { id: 9, title: 'Rules' } }), crew(2)]), `${opening}Rules (#9), Rules (#7).`);
+  assert.equal(line([crew(1, { rules: { id: 9 } }), crew(2, { rules: { id: 9 } })]), `${opening}#9.`);
 });
 
 test('the outside may enter a thread, which gives it nothing to read', () => {
