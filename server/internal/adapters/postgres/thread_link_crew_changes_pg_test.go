@@ -47,24 +47,16 @@ func TestAPassedRequestOpensALinkedThreadFromItselfPG(t *testing.T) {
 			if err != nil || !slices.Equal(passed, []int64{request}) {
 				t.Fatalf("pass: %v, %v", passed, err)
 			}
-			links.reads(name, above, request, true)
-			links.reads(name, above, justBefore, tc.readsPast)
-			links.reads(name, above, links.past, tc.readsPast)
 			links.received(above, links.thread, request-1)
 			pulled, _, err := links.messages().ListUnreceivedMessages(ctx, above, links.claude, links.now.Add(-time.Hour), links.thread, request, request-1, 10)
 			if err != nil || slices.ContainsFunc(pulled, func(message domain.UnreceivedMessage) bool { return message.ID < request }) {
 				t.Errorf("delivered with the request: %+v, %v", pulled, err)
 			}
+			links.reads(name, above, request, true)
+			links.reads(name, above, justBefore, tc.readsPast)
+			links.reads(name, above, links.past, tc.readsPast)
 		})
 	}
-}
-
-func (links *linkBench) linkAnotherInItsPlace() {
-	links.t.Helper()
-	former := links.thread
-	links.thread = links.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Orders of May', $1, 'personal', $2) RETURNING id`, links.gemini, links.user)
-	links.link()
-	links.thread = former
 }
 
 func TestARequestFromBeforeTheLinkOnlyGoesToWhoMayReadItPG(t *testing.T) {
@@ -88,6 +80,7 @@ func TestARequestFromBeforeTheLinkOnlyGoesToWhoMayReadItPG(t *testing.T) {
 			till := plan.Seats[1]
 			till.Key, till.Name, till.Above = "till", "Till", "night"
 			plan.Seats = append(plan.Seats, till)
+			plan.Threads[1].Participants = append(plan.Threads[1].Participants, domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: "till", Entry: domain.PlanParticipantPresent})
 			ctx, links := newLinkBenchOn(t, plan)
 			sessions := map[string]int64{"desk": links.declare("aaaaa"), "night": links.declare("bbbbb"), "neighbour": links.declare("ccccc"), "till": links.declare("ddddd")}
 			links.join(sessions["till"], time.Now().Add(-time.Hour))
@@ -102,7 +95,7 @@ func TestARequestFromBeforeTheLinkOnlyGoesToWhoMayReadItPG(t *testing.T) {
 			links.link()
 			late := links.request(sessions["till"])
 			if tc.isReplaced {
-				links.linkAnotherInItsPlace()
+				links.replaceThread()
 			}
 			open, err := links.crews.ListOpenRequests(ctx, []int64{sessions["till"]}, nil)
 			if err != nil || len(open) != 2 || !open[0].IsBeforeLink || open[1].IsBeforeLink {
@@ -196,6 +189,7 @@ func TestWhoWasThereWritesOnceTheCrewBlocksPG(t *testing.T) {
 	service.SetGestureObserver(rule)
 	writes := func(moment string, session int64) {
 		t.Helper()
+		links.reads(moment, session, links.past, true)
 		in := messagingapp.PostMessageInput{ThreadID: links.thread, Content: "Can you check this, " + moment + "?", IsRequest: true, RequestRecipients: []string{"web-claude@laptop#bbbbb"}}
 		if _, err := service.PostMessage(ctx, links.agent(session), in); err != nil {
 			t.Errorf("%s: %v", moment, err)

@@ -21,7 +21,9 @@ type attachedPair struct {
 
 func (links *linkBench) attachPair(title string) attachedPair {
 	links.t.Helper()
-	document, err := links.content().DepositDocument(links.ctx, links.owner(), links.thread, contentapp.DepositDocumentInput{Title: title, Content: "The " + title, Audience: "agents", Pinned: true})
+	deposited := domain.Document{ThreadID: links.thread, Title: title, Content: "The " + title, CreatedBy: links.gemini, Audience: "agents"}
+	repo := postgres.NewContentRepo(links.pool).WithContentEncryption(domain.ContentEncryptionOn, links.ring)
+	document, err := repo.CreateDocument(links.ctx, deposited, true, "web-gemini@laptop", time.Now())
 	if err != nil || document.DeckID == nil {
 		links.t.Fatalf("attach %s: %+v, %v", title, document, err)
 	}
@@ -160,7 +162,7 @@ func TestAReliefRefusedForCreditDoesNotOpenThePastPG(t *testing.T) {
 }
 
 func TestAGuestWhoCameInBeforeTheLinkComesBackPG(t *testing.T) {
-	ctx, links := newLinkBench(t, ownerThere, deskThere)
+	ctx, links := newLinkBench(t, deskThere)
 	content := links.content()
 	codes := map[string]contentapp.CreateGatewayResult{}
 	for _, name := range []string{"Visitor", "Later"} {
