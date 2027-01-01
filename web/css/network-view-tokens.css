@@ -171,6 +171,7 @@
   --view-light-sky: #e8fbf3;
   --view-light-floor: #6d9486;
   --view-project-name-bg: #f2fcf7;
+  --view-ground-solid: 1;
 }
 :root[data-theme="clair"][data-palette="forge"] {
   --view-finish-rough: 2.2;
