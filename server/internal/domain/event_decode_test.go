@@ -92,7 +92,7 @@ func TestDecodeAndEncodeAllEventKinds(t *testing.T) {
 		{"question_expired", `{"request_id":12,"answers":1,"recipients":[{"agent_id":4,"session_id":5}]}`, "", "", EventKindQuestionExpired},
 		{"answer_automatic", `{"request_id":12}`, "", "", EventKindAnswerAutomatic},
 		{"answer_corrected", `{"request_id":12}`, "", "", EventKindAnswerCorrected},
-		{"answer_missing", `{"thread_id":5,"seats":["Reader"],"owner":true}`, "", "", EventKindAnswerMissing},
+		{"answer_missing", `{"thread_id":5,"seats":["Reader"],"owner_awaited":true}`, "", "", EventKindAnswerMissing},
 		{"reveil", `{"quoi":"pose","n":4,"qui":"op@a","texte":"Ping","cadence":"1h"}`, "", "", EventKindWake},
 		{"attente_tour", `{"session":"a@m#1","message_ids":[1,2]}`, "", "", EventKindWaitingTurn},
 		{"secret_for_human", `{"secret_id":5,"label":"API Key","qui":"a@m"}`, "", "", EventKindSecretForHuman},

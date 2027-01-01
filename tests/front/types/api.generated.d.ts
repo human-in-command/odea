@@ -6460,7 +6460,7 @@ export interface DomainAnswerCorrectedEvent {
 export interface DomainAnswerMissingEvent {
   thread_id: number;
   seats?: string[];
-  owner?: boolean;
+  owner_awaited?: boolean;
 }
 
 /** Go: odea/server/internal/domain.ArbitrationKind */

@@ -64,11 +64,11 @@ func TestTheEventOfAnAwaitedThreadNamesWhoCanAnswer(t *testing.T) {
 		Origin: CrewThreadOrigin{ThreadID: 5, OpenedBy: "dev", End: PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"dev", "reader", "gone"}, Owner: true}},
 		Plan:   StructurePlan{Seats: []Seat{{Key: "dev", Name: "Developer"}, {Key: "reader", Name: "Reader"}}},
 	}
-	if missing := ending.AnswerMissing(); missing.ThreadID != 5 || !missing.Owner || !slices.Equal(missing.Seats, []string{"Reader", "gone"}) {
+	if missing := ending.AnswerMissing(); missing.ThreadID != 5 || !missing.OwnerAwaited || !slices.Equal(missing.Seats, []string{"Reader", "gone"}) {
 		t.Errorf("event = %+v, want the awaited seats without the one that opened", missing)
 	}
 	ending.Origin.End = PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"dev"}}
-	if missing := ending.AnswerMissing(); missing.Owner || len(missing.Seats) != 0 {
+	if missing := ending.AnswerMissing(); missing.OwnerAwaited || len(missing.Seats) != 0 {
 		t.Errorf("event = %+v, want nobody when no one else can answer", missing)
 	}
 }

@@ -38,7 +38,7 @@ func (ending ThreadEnding) AwaitedLine() string {
 }
 
 func (ending ThreadEnding) AnswerMissing() AnswerMissingEvent {
-	missing := AnswerMissingEvent{ThreadID: ending.Origin.ThreadID, Owner: ending.Origin.End.Owner}
+	missing := AnswerMissingEvent{ThreadID: ending.Origin.ThreadID, OwnerAwaited: ending.Origin.End.Owner}
 	for _, key := range ending.Origin.End.Seats {
 		if key == ending.Origin.OpenedBy {
 			continue

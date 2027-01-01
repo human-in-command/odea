@@ -90,7 +90,7 @@ export const NOTICE_RENDERERS = {
   question_expired: (d: EventDataOf<'question_expired'>) => sysLine('question', null, null, tp(d.answers ? 'ev.question_expired_settled' : 'ev.question_expired', {})),
   answer_missing: (d: EventDataOf<'answer_missing'>) => {
     const awaited = (d.seats || []).map((name) => tp('ev.answer_missing_seat', { name }));
-    if (d.owner) awaited.push(tp('ev.answer_missing_owner'));
+    if (d.owner_awaited) awaited.push(tp('ev.answer_missing_owner'));
     return sysLine('question', 'warn', null, awaited.length
       ? tp('ev.answer_missing', { n: d.thread_id, qui: awaited.join(tp('ev.answer_missing_or')) })
       : tp('ev.answer_missing_no_one', { n: d.thread_id }));

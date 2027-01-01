@@ -113,7 +113,7 @@ const CASES = [
   ['question_reminder bad', [ev('question_reminder', { remind_at: 'nope' })]],
   ['question_reminder none', [ev('question_reminder', {})]],
   ['question_expired', [ev('question_expired', { request_id: 12 })]],
-  ['answer_missing', [ev('answer_missing', { thread_id: 5, seats: ['Reader', 'Lead'], owner: true })]],
+  ['answer_missing', [ev('answer_missing', { thread_id: 5, seats: ['Reader', 'Lead'], owner_awaited: true })]],
   ['answer_missing no one else', [ev('answer_missing', { thread_id: 5 })]],
   ['question_closed', [ev('question_closed', { actor: { name: 'emma@odea' } })]],
   ['mandate', [ev('mandate', { actor: { name: 'emma@odea' } })]],

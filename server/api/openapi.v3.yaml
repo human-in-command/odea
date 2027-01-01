@@ -43980,7 +43980,7 @@ components:
       required:
         - thread_id
       properties:
-        owner:
+        owner_awaited:
           type: boolean
         seats:
           type: array
