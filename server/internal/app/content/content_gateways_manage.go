@@ -375,7 +375,9 @@ func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, thre
 	if err != nil {
 		return domain.GatewayRecord{}, err
 	}
-	s.observeGuestEntry(ctx, actor, threadID, guestAgentID)
+	if err := s.observeGuestEntry(ctx, actor, threadID, guestAgentID); err != nil {
+		return domain.GatewayRecord{}, err
+	}
 	if err := s.stores.ThreadAgents.AddThreadParticipant(ctx, threadID, guestAgentID, nil, "member", p.now); err != nil {
 		return domain.GatewayRecord{}, err
 	}

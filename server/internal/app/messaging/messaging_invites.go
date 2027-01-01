@@ -55,7 +55,9 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 			}
 		}
 		if part == nil {
-			s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor))
+			if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor)); err != nil {
+				return err
+			}
 		}
 		// Keep reads_from = 0 for history; seed receipt before sysMsg (#2374).
 		p, wasAdded, joinMsgID, err := s.addJoinThreadParticipant(txCtx, th, me, actor, reason, part != nil, now)

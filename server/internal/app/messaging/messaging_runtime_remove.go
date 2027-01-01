@@ -357,7 +357,9 @@ func (s *Service) removeParticipantInTx(txCtx context.Context, actor domain.Acto
 			"Close the thread instead.",
 		)
 	}
-	s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureLeaveThread, threadID, actor), resolvedTarget{agentID: target.agentID, sessionID: target.sessionID})
+	if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureLeaveThread, threadID, actor), resolvedTarget{agentID: target.agentID, sessionID: target.sessionID}); err != nil {
+		return domain.Message{}, nil, err
+	}
 	removed, err := s.stores.ParticipantWrites.RemoveParticipant(txCtx, threadID, target.agentID, target.sessionID)
 	if err != nil {
 		return domain.Message{}, nil, err

@@ -94,44 +94,45 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 func (r *StructureObservationRepo) ReadCrewWork(ctx context.Context, crewID int64, asked domain.AskedGesture) (domain.CrewWork, bool, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	work := domain.CrewWork{CrewID: crewID}
-	var stored string
+	var stored, mode string
 	var keyID *string
 	err := querier.QueryRow(ctx, `
-		SELECT c.structure_id, c.version_number, st.owner_user_id, v.plan, v.content_key_id
+		SELECT c.structure_id, c.version_number, c.mode, st.owner_user_id, v.plan, v.content_key_id
 		FROM crews c
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE c.id = $1 AND c.removed_at IS NULL
-	`, crewID).Scan(&work.StructureID, &work.Version, &work.Situation.Owner, &stored, &keyID)
+	`, crewID).Scan(&work.StructureID, &work.Version, &mode, &work.Situation.Owner, &stored, &keyID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.CrewWork{}, false, nil
 	}
 	if err != nil {
 		return domain.CrewWork{}, false, fmt.Errorf("read the plan of crew %d: %w", crewID, err)
 	}
+	work.Mode = domain.CrewMode(mode)
 	opened, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", work.Situation.Owner), keyID, stored)
 	if err != nil {
-		return domain.CrewWork{}, false, fmt.Errorf("open the plan of crew %d: %w", crewID, err)
+		return work, false, fmt.Errorf("open the plan of crew %d: %w", crewID, err)
 	}
 	if err := json.Unmarshal([]byte(opened), &work.Situation.Plan); err != nil {
-		return domain.CrewWork{}, false, fmt.Errorf("decode the plan of crew %d: %w", crewID, err)
+		return work, false, fmt.Errorf("decode the plan of crew %d: %w", crewID, err)
 	}
 	if asked.NeedsLevels() {
 		if work.Choices, err = r.levels.ListUserLevelModelChoices(ctx, work.Situation.Owner); err != nil {
-			return domain.CrewWork{}, false, err
+			return work, false, err
 		}
 	}
 	if asked.Repeats != 0 {
 		if work.RepeatedSeat, err = readRepeatedSeat(ctx, querier, crewID, asked.Repeats); err != nil {
-			return domain.CrewWork{}, false, err
+			return work, false, err
 		}
 	}
 	if work.Situation.Sessions, err = readCrewSessions(ctx, querier, crewID, asked.Repeats, work.Choices); err != nil {
-		return domain.CrewWork{}, false, err
+		return work, false, err
 	}
 	if asked.NeedsOpenThreads() {
 		if work.Situation.Threads, err = readCrewOpenThreads(ctx, querier, crewID, asked.Thread); err != nil {
-			return domain.CrewWork{}, false, err
+			return work, false, err
 		}
 	}
 	return work, true, nil

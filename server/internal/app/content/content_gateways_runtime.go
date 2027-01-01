@@ -336,7 +336,9 @@ func (s *Service) appendGatewayQuestion(ctx context.Context, gw domain.GatewayRe
 			"Ask the operator to join the thread first.",
 		)
 	}
-	s.observeGuestQuestion(ctx, thread.ID, gw.AgentID, humanIDs)
+	if err := s.observeGuestQuestion(ctx, thread.ID, gw.AgentID, humanIDs); err != nil {
+		return 0, err
+	}
 	id, err := s.stores.GatewayMessages.AppendThreadRequest(ctx, thread, gw.AgentID, body, summary, optionsJSON, recommended, humanIDs, now)
 	if err != nil {
 		return 0, err

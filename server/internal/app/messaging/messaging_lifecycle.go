@@ -97,7 +97,9 @@ func (s *Service) applyThreadGoal(
 			return err
 		}
 		if !decision.Confirmed {
-			s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureRenameThread, loaded.ID, actor))
+			if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureRenameThread, loaded.ID, actor)); err != nil {
+				return err
+			}
 		}
 		sysMsgID, err := s.stores.ThreadLifecycle.ApplyThreadGoal(txCtx, messagingports.ApplyThreadGoalInput{
 			ThreadID:         loaded.ID,
@@ -330,7 +332,9 @@ func (s *Service) closeThreadInTx(ctx context.Context, entry domain.ThreadStateE
 		if actor.Kind == domain.ActorOperator {
 			reason = "operator"
 		}
-		s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureCloseThread, th.ID, actor))
+		if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureCloseThread, th.ID, actor)); err != nil {
+			return err
+		}
 		updated, err := s.stores.ThreadLifecycle.CloseThread(txCtx, th.ID, ident.agentID, reason, conclusion, now)
 		if err != nil {
 			return err
@@ -497,7 +501,9 @@ func (s *Service) reopenThreadInTx(ctx context.Context, entry domain.ThreadState
 		if err != nil {
 			return err
 		}
-		s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureReopenThread, th.ID, actor))
+		if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureReopenThread, th.ID, actor)); err != nil {
+			return err
+		}
 		updated, err := s.stores.ThreadLifecycle.ReopenThread(txCtx, th.ID, now)
 		if err != nil {
 			return err

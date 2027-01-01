@@ -72,7 +72,9 @@ func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor,
 		if target.redirect != nil {
 			result.redirects = []domain.SessionRedirect{*target.redirect}
 		}
-		s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor), target)
+		if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor), target); err != nil {
+			return err
+		}
 		handled, err := s.resolveInviteAdmission(txCtx, th, actor, inviter, target, in, now, &result)
 		if err != nil {
 			return err

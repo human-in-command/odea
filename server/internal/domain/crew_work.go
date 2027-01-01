@@ -9,6 +9,7 @@ type CrewWork struct {
 	CrewID       int64
 	StructureID  int64
 	Version      int
+	Mode         CrewMode
 	Situation    CrewSituation
 	Choices      []LevelModelChoice
 	RepeatedSeat SeatKey
@@ -30,6 +31,9 @@ func (work *CrewWork) PlaceOpenThreads(origins []CrewThreadOrigin, openingID int
 
 func (work CrewWork) Observe(asked AskedGesture, around GestureSurroundings) []StructureObservation {
 	var observed []StructureObservation
+	if asked.OpensThread {
+		return nil
+	}
 	for _, gesture := range work.gesturesOf(asked, around) {
 		answer := JudgeStructureGesture(work.Situation, gesture)
 		if answer.Reason == StructureReasonNotConcerned {
@@ -44,6 +48,14 @@ func (work CrewWork) Observe(asked AskedGesture, around GestureSurroundings) []S
 		})
 	}
 	return observed
+}
+
+func (work CrewWork) Judge(asked AskedGesture, around GestureSurroundings) StructureAnswer {
+	if work.Mode != CrewBlocks || asked.Repeats != 0 {
+		return allowGesture(StructureReasonNotConcerned)
+	}
+	blocking := slices.DeleteFunc(work.gesturesOf(asked, around), func(gesture StructureGesture) bool { return gesture.Kind.isOnlyObserved() })
+	return JudgeStructureGestures(work.Situation, blocking)
 }
 
 func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) []StructureGesture {
@@ -100,6 +112,13 @@ func (work CrewWork) launching(asked AskedGesture, launch StructureGesture) []St
 	}
 	entry.Target = launched
 	var gestures []StructureGesture
+	if asked.OpensThread && isOurs {
+		opening := StructureGesture{Kind: StructureGestureOpenThread, By: launch.By}
+		entry.Thread = CrewThread{
+			OpenedBy: work.Situation.baseSeat(launch.By), End: PlanThreadEnd{Kind: PlanThreadEndsFreely}, Present: []CrewMember{launch.By},
+		}
+		gestures = append(gestures, opening)
+	}
 	if isOurs {
 		gestures = append(gestures, launch)
 	}

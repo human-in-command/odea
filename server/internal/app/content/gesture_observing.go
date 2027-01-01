@@ -9,22 +9,24 @@ import (
 
 func (s *Service) SetGestureObserver(observer shared.GestureRule) { s.gestures = observer }
 
-func (s *Service) observeGesture(ctx context.Context, asked domain.AskedGesture) {
-	if s.gestures != nil {
-		s.gestures.ObserveGesture(ctx, asked)
+func (s *Service) observeGesture(ctx context.Context, asked domain.AskedGesture) error {
+	if s.gestures == nil {
+		return nil
 	}
+	return s.gestures.ObserveGesture(ctx, asked)
 }
 
-func (s *Service) observeGuestEntry(ctx context.Context, actor domain.Actor, threadID, guestAgentID int64) {
+func (s *Service) observeGuestEntry(ctx context.Context, actor domain.Actor, threadID, guestAgentID int64) error {
 	asked := domain.AskGesture(domain.StructureGestureEnterThread, threadID, actor)
 	asked.Targets = []domain.RecordedActor{{Agent: guestAgentID}}
-	s.observeGesture(ctx, asked)
+	return s.observeGesture(ctx, asked)
 }
 
-func (s *Service) observeDocumentQuestion(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) {
-	if deck.Audience == domain.DeckAudienceHuman && deck.Nature == string(domain.DeckNatureDecide) {
-		s.observeGesture(ctx, domain.AskGesture(domain.StructureGestureQuestionOwner, threadID, actor))
+func (s *Service) observeDocumentQuestion(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) error {
+	if deck.Audience != domain.DeckAudienceHuman || deck.Nature != string(domain.DeckNatureDecide) {
+		return nil
 	}
+	return s.observeGesture(ctx, domain.AskGesture(domain.StructureGestureQuestionOwner, threadID, actor))
 }
 
 func (s *Service) observeAskedChoice(ctx context.Context, actor domain.Actor, threadID, deckID int64, choices []domain.DeckChoice) error {
@@ -36,7 +38,7 @@ func (s *Service) observeAskedChoice(ctx context.Context, actor domain.Actor, th
 		return err
 	}
 	if version.State == domain.DeckStateReady && !version.Seen.ForAgents {
-		s.observeGesture(ctx, domain.AskGesture(domain.StructureGestureQuestionOwner, threadID, actor))
+		return s.observeGesture(ctx, domain.AskGesture(domain.StructureGestureQuestionOwner, threadID, actor))
 	}
 	return nil
 }
@@ -52,10 +54,10 @@ func (s *Service) observeRestoredChoice(ctx context.Context, actor domain.Actor,
 	return s.observeAskedChoice(ctx, actor, threadID, deckID, restored.Choices)
 }
 
-func (s *Service) observeGuestQuestion(ctx context.Context, threadID, guestAgentID int64, people []int64) {
+func (s *Service) observeGuestQuestion(ctx context.Context, threadID, guestAgentID int64, people []int64) error {
 	asked := domain.AskedGesture{Kind: domain.StructureGestureWake, Thread: threadID, By: domain.RecordedActor{Agent: guestAgentID}}
 	for _, person := range people {
 		asked.Targets = append(asked.Targets, domain.RecordedActor{Agent: person})
 	}
-	s.observeGesture(ctx, asked)
+	return s.observeGesture(ctx, asked)
 }

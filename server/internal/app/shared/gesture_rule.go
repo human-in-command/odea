@@ -7,5 +7,5 @@ import (
 )
 
 type GestureRule interface {
-	ObserveGesture(ctx context.Context, asked domain.AskedGesture)
+	ObserveGesture(ctx context.Context, asked domain.AskedGesture) error
 }

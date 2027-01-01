@@ -12,8 +12,9 @@ import (
 
 type recordedRule struct{ asked []domain.AskedGesture }
 
-func (rule *recordedRule) ObserveGesture(_ context.Context, asked domain.AskedGesture) {
+func (rule *recordedRule) ObserveGesture(_ context.Context, asked domain.AskedGesture) error {
 	rule.asked = append(rule.asked, asked)
+	return nil
 }
 
 type choicePanel struct{ *panelStub }

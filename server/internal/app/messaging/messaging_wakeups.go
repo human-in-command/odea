@@ -69,7 +69,9 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 			return err
 		}
 
-		s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor))
+		if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor)); err != nil {
+			return err
+		}
 		nextFire := firstFire
 		wk, err := s.stores.Wakeups.CreateWakeup(txCtx, domain.Wakeup{
 			ThreadID:        th.ID,

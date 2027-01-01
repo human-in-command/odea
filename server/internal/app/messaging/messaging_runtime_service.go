@@ -81,11 +81,6 @@ func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in Sen
 			"Address a request or question card to a human instead.",
 		)
 	}
-	targetAgentID := target.agentID
-	targetSessionID := target.sessionID
-	targetMachineID := target.machineID
-	targetHandle := target.handle
-
 	now := s.clock.Now().UTC()
 	var fromAgent *int64
 	if actor.AgentID > 0 {
@@ -96,10 +91,12 @@ func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in Sen
 	var created domain.Breadcrumb
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var txErr error
-		s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureAlertAbove, tid, actor), target)
+		if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureAlertAbove, tid, actor), target); err != nil {
+			return err
+		}
 		created, txErr = s.stores.Conduct.CreateBreadcrumb(txCtx, domain.Breadcrumb{
-			ToAgent:   targetAgentID,
-			ToSession: targetSessionID,
+			ToAgent:   target.agentID,
+			ToSession: target.sessionID,
 			ThreadID:  &tid,
 			Kind:      "signal",
 			Line:      line,
@@ -112,14 +109,14 @@ func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in Sen
 		return SendBreadcrumbResult{}, err
 	}
 
-	if targetMachineID > 0 {
-		s.publishThreadEvent(ctx, th, []int64{targetMachineID}, nil, domain.LiveBreadcrumbCreated{
-			BreadcrumbID: created.ID, ThreadID: th.ID, ToAgentID: targetAgentID,
+	if target.machineID > 0 {
+		s.publishThreadEvent(ctx, th, []int64{target.machineID}, nil, domain.LiveBreadcrumbCreated{
+			BreadcrumbID: created.ID, ThreadID: th.ID, ToAgentID: target.agentID,
 		}, now)
 	}
 	return SendBreadcrumbResult{
 		Breadcrumb: created,
-		ToHandle:   targetHandle,
+		ToHandle:   target.handle,
 	}, nil
 }
 
@@ -243,7 +240,9 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 	result.closedRequests = closedReqs
 	coversCreator := leaveCoversCreator(th, ident, leavingMode, leavingRows, agentStillPresent)
 	coversMandate := leaveCoversMandate(th, ident, leavingMode, agentStillPresent)
-	s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureLeaveThread, threadID, actor))
+	if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureLeaveThread, threadID, actor)); err != nil {
+		return result, err
+	}
 	if _, err := s.stores.ParticipantWrites.RemoveParticipant(txCtx, threadID, ident.agentID, ident.sessionID); err != nil {
 		return result, err
 	}
