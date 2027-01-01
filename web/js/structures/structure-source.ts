@@ -1,7 +1,8 @@
 import type {
-  StructuresStructureJSON, StructuresStructureListJSON,
+  Apiv3ProjectListResponse, StructuresStructureHistoryJSON, StructuresStructureJSON, StructuresStructureListJSON,
 } from '../../../tests/front/types/api.generated.js';
 import { api } from '../core/core.ts';
+import type { Crew, VersionEntry } from './structure-lists-pure.ts';
 import type { Flaw } from './structure-problem-pure.ts';
 import type { Plan, Structure, StructureView } from './structure-model-pure.ts';
 import type { SheetLayout } from './structure-placement-pure.ts';
@@ -13,6 +14,7 @@ export interface Loaded extends StructureView {
   validated_version?: number;
   documents: Record<string, { id: number; title?: string }>;
   missing?: Flaw;
+  crews: Crew[];
 }
 
 export interface StructureSource {
@@ -21,13 +23,13 @@ export interface StructureSource {
   save(view: Loaded, confirm?: boolean): Promise<Loaded>;
   validate(view: Loaded, confirm?: boolean): Promise<Loaded>;
   saveLayout(view: Loaded, layout: Required<SheetLayout>): Promise<void>;
+  versions(view: Loaded): Promise<VersionEntry[]>;
+  repositories(): Promise<Record<number, string>>;
 }
 
 const ROOT = '/api/v3/ui/structures';
 
 function read(answer: StructuresStructureJSON): Loaded {
-  const crews = answer.crews || [];
-  const holders = crews.length === 1 ? crews[0]?.holders : null;
   return {
     id: answer.id,
     version: answer.version,
@@ -36,7 +38,7 @@ function read(answer: StructuresStructureJSON): Loaded {
     documents: answer.documents || {},
     ...(answer.validated_version ? { validated_version: answer.validated_version } : {}),
     ...(answer.missing ? { missing: answer.missing } : {}),
-    ...(holders ? { holders } : {}),
+    crews: answer.crews || [],
   };
 }
 
@@ -64,5 +66,13 @@ export const source: StructureSource = {
   })),
   saveLayout: async (view, layout) => {
     await api('PUT', `${ROOT}/${view.id}/layout`, layout);
+  },
+  versions: async (view) => {
+    const answer: StructuresStructureHistoryJSON = await api('GET', `${ROOT}/${view.id}/versions`);
+    return answer.versions || [];
+  },
+  repositories: async () => {
+    const answer: Apiv3ProjectListResponse = await api('GET', '/api/v3/ui/projects');
+    return Object.fromEntries((answer.items || []).map((project) => [project.id, project.display_name]));
   },
 };

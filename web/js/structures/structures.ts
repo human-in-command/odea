@@ -8,6 +8,9 @@ import { wireGestures } from './structure-gestures.ts';
 import type { Plan } from './structure-model-pure.ts';
 import { nodeAt } from './structure-lines-pure.ts';
 import { paintPanel, paintThreadPanel } from './structure-panel.ts';
+import { paintCrews, paintVersions } from './structure-lists.ts';
+import { chosenCrew } from './structure-lists-pure.ts';
+import type { VersionEntry } from './structure-lists-pure.ts';
 import { sheetLayout, spotBetween } from './structure-placement-pure.ts';
 import type { SheetLayout } from './structure-placement-pure.ts';
 import { addSeat, addThread, join, partyOf, removableSeat, removeSeat, removeThread, sameParty } from './structure-plan-pure.ts';
@@ -28,6 +31,8 @@ import type { Box, Camera, Point, Size } from './structure-zoom-pure.ts';
 const PHONE = '(max-width: 760px)';
 const OVERVIEW: Size = { width: 156, height: 96 };
 
+type List = 'versions' | 'crews';
+
 interface Screen {
   sheet: Sheet;
   stage: HTMLElement;
@@ -46,9 +51,16 @@ interface Screen {
   selected: string | null;
   linking: string[] | null;
   tools: Toolbar | null;
+  list: List | null;
+  lists: Record<List, HTMLElement>;
+  versions: VersionEntry[] | null;
+  versionsFailed: boolean;
+  repositories: Record<number, string>;
+  title: HTMLElement;
 }
 
 let screen: Screen | null = null;
+let crewShown: number | null = null;
 
 const phone = (): boolean => matchMedia(PHONE).matches;
 const viewSize = (stage: HTMLElement): Size => ({ width: stage.clientWidth, height: stage.clientHeight });
@@ -81,7 +93,48 @@ function setCamera(shown: Screen, camera: Camera): void {
   paintOverview(shown);
 }
 
+function withCrew(view: Loaded): Loaded {
+  const holders = chosenCrew(view.crews, crewShown)?.holders;
+  return holders ? { ...view, holders } : view;
+}
+
+function paintList(shown: Screen): void {
+  for (const [name, button] of Object.entries(shown.lists)) button.setAttribute('aria-pressed', String(shown.list === name));
+  if (!shown.list) return;
+  const close = (): void => openList(shown, null);
+  const { crews, version } = shown.view;
+  if (shown.list === 'versions') return paintVersions(shown.panel, shown.versions, crews, version, shown.versionsFailed, close);
+  paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => {
+    crewShown = id;
+    shown.view = withCrew(shown.view);
+    redrawSheet(shown, shown.view.structure.plan, sheetLayout(shown.sheet.nodes));
+    paintList(shown);
+  }, close);
+}
+
+async function loadList(shown: Screen, name: List): Promise<void> {
+  try {
+    if (name === 'versions') shown.versions = await source.versions(shown.view);
+    else shown.repositories = await source.repositories();
+  } catch {
+    if (name === 'versions') shown.versionsFailed = true;
+  }
+  if (shown.list === name) paintList(shown);
+}
+
+function openList(shown: Screen, name: List | null): void {
+  if (name) choose(shown, null);
+  shown.list = name;
+  shown.panel.hidden = !name;
+  shown.versionsFailed = false;
+  paintList(shown);
+  makeRoom(shown);
+  if (name) void loadList(shown, name);
+}
+
 function choose(shown: Screen, id: string | null): void {
+  shown.list = null;
+  for (const button of Object.values(shown.lists)) button.setAttribute('aria-pressed', 'false');
   shown.selected = id && (id.startsWith('seat:') || id.startsWith('thread:')) ? id : null;
   shown.sheet.select(shown.selected);
   const seat = shown.selected?.startsWith('seat:') ? shown.sheet.seat(shown.selected.slice(5)) : undefined;
@@ -112,6 +165,8 @@ const statusOf = (shown: Screen): string =>
 function paintActs(shown: Screen): void {
   shown.acts.paint(shown.view, shown.dirty, shown.refusal);
   shown.status.textContent = statusOf(shown);
+  shown.lists.versions.textContent = `${tp('structures.versions')} · ${shown.view.version}`;
+  shown.lists.crews.textContent = `${tp('structures.crews')} · ${shown.view.crews.length}`;
   makeRoom(shown);
   const flawed = flawNode(shown.refusal || (shown.dirty ? null : shown.view.missing));
   for (const node of shown.sheet.nodes) shown.sheet.box(node.id)?.classList.toggle('st-missing', node.id === flawed);
@@ -123,10 +178,12 @@ async function send(shown: Screen, request: (view: Loaded, confirm?: boolean) =>
     const answer = await request(sent, confirm);
     const edited = shown.view.structure.plan !== sent.structure.plan;
     const { plan, layout } = shown.view.structure;
-    shown.view = edited ? { ...answer, structure: { ...answer.structure, plan, ...(layout ? { layout } : {}) } } : answer;
+    shown.view = withCrew(edited ? { ...answer, structure: { ...answer.structure, plan, ...(layout ? { layout } : {}) } } : answer);
     shown.dirty = edited;
     shown.refusal = null;
+    shown.versions = null;
     redrawSheet(shown, shown.view.structure.plan, sheetLayout(shown.sheet.nodes));
+    if (shown.list) void loadList(shown, shown.list);
   } catch (error) {
     if ((error as { body?: { error?: string } })?.body?.error === 'structure_unchanged') shown.dirty = false;
     else shown.refusal = flawOf(error);
@@ -172,7 +229,7 @@ function paintChosen(shown: Screen): void {
 }
 
 const signatureOf = (view: Loaded): string =>
-  JSON.stringify([view.id, view.version, view.state, view.structure.name, view.structure.plan, view.holders, view.missing, document.documentElement.lang]);
+  JSON.stringify([view.id, view.version, view.state, view.structure.name, view.structure.plan, view.holders, view.crews, view.missing, document.documentElement.lang]);
 
 function redrawSheet(shown: Screen, plan: Plan, layout: SheetLayout): void {
   shown.view = { ...shown.view, structure: { ...shown.view.structure, plan, layout } };
@@ -265,7 +322,16 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
   const percent = h('span', { class: 'st-percent', 'aria-live': 'polite' }) as HTMLElement;
   const mini = h('div', { class: 'st-mini', 'aria-hidden': 'true' }) as HTMLElement;
   const status = h('span', { class: 'st-status' }) as HTMLElement;
-  const shown: Screen = { sheet, stage, panel, percent, mini, status, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, retry: null, acts: acts({
+  const titleBar = h('div', { class: 'st-title' }) as HTMLElement;
+  const listButton = (name: List): HTMLElement => h('button', {
+    type: 'button', class: 'btn small st-list-button', dataset: { list: name }, 'aria-pressed': 'false',
+    onclick: () => openList(shown, shown.list === name ? null : name),
+  }) as HTMLElement;
+  const lists = {
+    versions: listButton('versions'),
+    crews: listButton('crews'),
+  };
+  const shown: Screen = { sheet, stage, panel, percent, mini, status, lists, list: null, versions: null, versionsFailed: false, repositories: {}, title: titleBar, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, retry: null, acts: acts({
     save: () => void send(shown, source.save),
     validate: () => void send(shown, source.validate),
     reload: () => { shown.dirty = false; screen = null; void loadStructures(); },
@@ -275,14 +341,14 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
   if (editable()) {
     shown.tools = toolbar(stage, (at) => newSeat(shown, at), () => setLinking(shown, shown.linking ? null : []));
   }
+  appendAll(titleBar, [h('h1', { text: view.structure.name }), status, shown.tools?.bar,
+    h('div', { class: 'st-lists' }, lists.versions, lists.crews)]);
   const middle = () => ({ x: stage.clientWidth / 2, y: stage.clientHeight / 2 });
   const button = (text: string, label: string, onclick: () => void): HTMLElement =>
     h('button', { type: 'button', text, title: label, 'aria-label': label, onclick });
   appendAll(clear(el), [
     stage,
-    h('div', { class: 'st-title' }, h('h1', { text: view.structure.name }),
-      status,
-      shown.tools?.bar),
+    titleBar,
     h('div', { class: 'st-zoom' },
       button('−', tp('structures.zoom_out'), () => setCamera(shown, zoomStep(shown.camera, middle(), -1))),
       percent,
@@ -324,7 +390,8 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
 export async function loadStructures(): Promise<void> {
   const el = document.querySelector<HTMLElement>('#view-structures');
   if (!el) return;
-  const view = await source.load();
+  const loaded = await source.load();
+  const view = loaded && withCrew(loaded);
   if (screen?.dirty && el.contains(screen.stage) && screen.view.id === view?.id) return;
   if (!view) {
     screen = null;
@@ -339,7 +406,10 @@ export async function loadStructures(): Promise<void> {
   if (!screen.opened && screen.stage.clientWidth) {
     screen.opened = true;
     makeRoom(screen);
-    setCamera(screen, openingCamera(screen.sheet.nodes, viewSize(screen.stage), phone()));
+    const top = screen.title.offsetTop + screen.title.offsetHeight || 0;
+    const size = viewSize(screen.stage);
+    const camera = openingCamera(screen.sheet.nodes, { width: size.width, height: size.height - top }, phone());
+    setCamera(screen, { ...camera, y: camera.y + top });
   }
 }
 

@@ -212,3 +212,29 @@ test('a change that takes from held seats is applied only once confirmed', async
   assert.equal(act('confirm'), undefined);
   source.save = save;
 });
+
+test('the lists open in the panel, and a chosen crew shows its holders', async () => {
+  view.textContent = '';
+  const { load, versions, repositories } = source;
+  const crew = (id, name, mode, held) => ({ id, name, mode, version: 1, repository_id: 7, holders: { billing: held } });
+  source.load = async () => ({ ...server.view, holders: undefined, crews: [crew(1, 'North', 'block', 1), crew(2, 'South', 'observe', 2)] });
+  source.versions = async () => [{ number: 1, state: 'validated', created_at: '2020-01-02T03:04:00Z', reason: 'First.' }];
+  source.repositories = async () => ({ 7: 'demo-shop' });
+  await loadStructures();
+  const button = (name) => view.querySelectorAll('button').find((found) => found.dataset.list === name);
+  const shownPanel = () => view.querySelector('.st-panel');
+  assert.match(button('versions').textContent, /Versions · \d/);
+  assert.match(button('crews').textContent, /· 2/);
+  button('versions').click();
+  await new Promise((done) => setImmediate(done));
+  assert.match(shownPanel().textContent, /Version 1.*validée.*Toi.*suivie par North et South.*First\./);
+  button('crews').click();
+  await new Promise((done) => setImmediate(done));
+  assert.match(shownPanel().textContent, /North.*bloque.*dépôt demo-shop.*1 agent en poste/);
+  assert.match(node('seat:billing').textContent, /1\/∞/);
+  view.querySelectorAll('button').find((found) => String(found.dataset.crew) === '2').click();
+  assert.match(node('seat:billing').textContent, /2\/∞/);
+  button('crews').click();
+  assert.equal(shownPanel().hidden, true);
+  Object.assign(source, { load, versions, repositories });
+});
