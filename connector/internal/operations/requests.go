@@ -227,6 +227,9 @@ func (g *Operations) requests(a A, _ *string) (Output, error) {
 	if rest := int64(r.Total) - int64(len(r.Items)); rest > 0 {
 		lines = append(lines, fmt.Sprintf("+%d more", rest))
 	}
+	for _, waiting := range r.Agreements {
+		lines = append(lines, g.agreementLine(waiting))
+	}
 	t := attached(lines)
 	if t == "" {
 		t = "no requests"

@@ -108,11 +108,11 @@ func TestAStructureIsNotArchivedWhileACrewWaitsToLeaveItOrToFollowIt(t *testing.
 	if shown, err := service.Replace(ctx, alice, 1, other, 1, Decision{}); err != nil || shown.Crews[0].Waiting == nil {
 		t.Fatalf("replace = %+v, %v", shown.Crews, err)
 	}
-	for name, structure := range map[string]int64{"the structure it follows": 1, "the structure it waits for": other} {
+	for structure, want := range map[int64]string{1: "once their seats are ready", other: "followed, or about to be followed, by"} {
 		_, err := service.Archive(ctx, alice, structure, "Unused")
-		wantRefusal(t, name, err, apiv3.CodeStructureFollowed)
-		if !strings.Contains(err.Error(), `"Shop"`) || strings.Count(err.Error(), `"Shop"`) != 1 {
-			t.Errorf("%s: %v", name, err)
+		wantRefusal(t, want, err, apiv3.CodeStructureFollowed)
+		if !strings.Contains(err.Error(), want) || strings.Count(err.Error(), `"Shop"`) != 1 {
+			t.Errorf("structure %d: %v", structure, err)
 		}
 	}
 }

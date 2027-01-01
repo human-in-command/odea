@@ -80,7 +80,7 @@ func (f *proofSessions) UpdateSessionAttachment(ctx context.Context, id int64, _
 	return f.GetSessionByID(ctx, id)
 }
 
-func (f *proofSessions) AcceptPendingInvitations(context.Context, int64, int64, time.Time) (int, error) {
+func (f *proofSessions) AcceptPendingInvitations(context.Context, int64, int64, []int64, time.Time) (int, error) {
 	return 0, nil
 }
 

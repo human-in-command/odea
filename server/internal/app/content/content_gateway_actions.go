@@ -137,7 +137,8 @@ func (s *Service) RearmGateway(ctx context.Context, actor domain.Actor, threadID
 			"Authenticate as an operator.",
 		)
 	}
-	return s.applyRearmGateway(ctx, actor, threadID, gwID, durationHours, includeHistory)
+	rearmed, err := s.applyRearmGateway(ctx, actor, threadID, gwID, durationHours, includeHistory)
+	return rearmed, shared.TraceStoppedGesture(ctx, s.gestures, err)
 }
 
 func (s *Service) applyRearmGateway(ctx context.Context, actor domain.Actor, threadID, gwID int64, durationHours int, includeHistory *bool) (CreateGatewayResult, error) {

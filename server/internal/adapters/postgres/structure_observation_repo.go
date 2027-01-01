@@ -37,12 +37,13 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 	var around domain.GestureSurroundings
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var actor domain.GestureActor
-		var part, seat, countsFor string
+		var part, seat, countsFor, name, machine, code, login string
 		if err := rows.Scan(&part, &actor.Asked.Agent, &actor.Asked.Session, &actor.Session, &actor.Account, &actor.IsPerson, &actor.IsGuest,
-			&actor.Lineage, &actor.Hold.CrewID, &seat, &countsFor); err != nil {
+			&actor.Lineage, &actor.Hold.CrewID, &seat, &countsFor, &name, &machine, &code, &login); err != nil {
 			return err
 		}
 		actor.Hold.Seat, actor.Hold.CountsFor = domain.SeatKey(seat), domain.SeatKey(countsFor)
+		actor.Address = domain.GestureAddress(actor, name, machine, code, login)
 		switch part {
 		case "asked":
 			around.Asked = append(around.Asked, actor)
@@ -67,7 +68,8 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 		)
 		SELECT actor.part, actor.agent_id, actor.session_id, COALESCE(s.id, 0), COALESCE(a.user_id, m.owner_user_id, 0),
 		       COALESCE(a.agent_type = 'human', FALSE), COALESCE(a.agent_type = 'guest', FALSE),
-		       COALESCE(s.lineage_id, -s.id, 0), COALESCE(held.crew_id, 0), COALESCE(held.seat_key, ''), COALESCE(held.counts_for_key, '')
+		       COALESCE(s.lineage_id, -s.id, 0), COALESCE(held.crew_id, 0), COALESCE(held.seat_key, ''), COALESCE(held.counts_for_key, ''),
+		       COALESCE(a.name, ''), COALESCE(m.name, ''), COALESCE(s.code, ''), COALESCE(person.login, '')
 		FROM actor
 		LEFT JOIN sessions s ON s.id = CASE
 			WHEN actor.session_id <> 0 THEN actor.session_id
@@ -75,6 +77,7 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 		END
 		LEFT JOIN agents a ON a.id = COALESCE(s.agent_id, actor.agent_id)
 		LEFT JOIN machines m ON m.id = a.machine_id
+		LEFT JOIN users person ON person.id = a.user_id
 		LEFT JOIN LATERAL (
 			SELECT h.crew_id, h.seat_key, h.counts_for_key
 			FROM seat_holds h
@@ -94,44 +97,45 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 func (r *StructureObservationRepo) ReadCrewWork(ctx context.Context, crewID int64, asked domain.AskedGesture) (domain.CrewWork, bool, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	work := domain.CrewWork{CrewID: crewID}
-	var stored string
+	var stored, mode string
 	var keyID *string
 	err := querier.QueryRow(ctx, `
-		SELECT c.structure_id, c.version_number, st.owner_user_id, v.plan, v.content_key_id
+		SELECT c.structure_id, c.version_number, c.mode, st.owner_user_id, v.plan, v.content_key_id
 		FROM crews c
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE c.id = $1 AND c.removed_at IS NULL
-	`, crewID).Scan(&work.StructureID, &work.Version, &work.Situation.Owner, &stored, &keyID)
+	`, crewID).Scan(&work.StructureID, &work.Version, &mode, &work.Situation.Owner, &stored, &keyID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.CrewWork{}, false, nil
 	}
 	if err != nil {
 		return domain.CrewWork{}, false, fmt.Errorf("read the plan of crew %d: %w", crewID, err)
 	}
+	work.Mode = domain.CrewMode(mode)
 	opened, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", work.Situation.Owner), keyID, stored)
 	if err != nil {
-		return domain.CrewWork{}, false, fmt.Errorf("open the plan of crew %d: %w", crewID, err)
+		return work, false, fmt.Errorf("open the plan of crew %d: %w", crewID, err)
 	}
 	if err := json.Unmarshal([]byte(opened), &work.Situation.Plan); err != nil {
-		return domain.CrewWork{}, false, fmt.Errorf("decode the plan of crew %d: %w", crewID, err)
+		return work, false, fmt.Errorf("decode the plan of crew %d: %w", crewID, err)
 	}
 	if asked.NeedsLevels() {
 		if work.Choices, err = r.levels.ListUserLevelModelChoices(ctx, work.Situation.Owner); err != nil {
-			return domain.CrewWork{}, false, err
+			return work, false, err
 		}
 	}
 	if asked.Repeats != 0 {
 		if work.RepeatedSeat, err = readRepeatedSeat(ctx, querier, crewID, asked.Repeats); err != nil {
-			return domain.CrewWork{}, false, err
+			return work, false, err
 		}
 	}
 	if work.Situation.Sessions, err = readCrewSessions(ctx, querier, crewID, asked.Repeats, work.Choices); err != nil {
-		return domain.CrewWork{}, false, err
+		return work, false, err
 	}
 	if asked.NeedsOpenThreads() {
 		if work.Situation.Threads, err = readCrewOpenThreads(ctx, querier, crewID, asked.Thread); err != nil {
-			return domain.CrewWork{}, false, err
+			return work, false, err
 		}
 	}
 	return work, true, nil
@@ -167,12 +171,13 @@ func readCrewSessions(ctx context.Context, querier Querier, crewID, repeatedActi
 		var session domain.CrewSession
 		var seat, under string
 		var run, launcher crewSessionRun
+		var isAwake bool
 		err := rows.Scan(&session.Lineage, &seat, &under, &run.tool, &run.model, &run.reasoning, &run.parameters,
-			&session.LaunchedBy, &launcher.tool, &launcher.model, &launcher.reasoning, &launcher.parameters)
+			&session.LaunchedBy, &launcher.tool, &launcher.model, &launcher.reasoning, &launcher.parameters, &isAwake)
 		if err != nil {
 			return err
 		}
-		session.Seat, session.Under, session.CanAnswer = domain.SeatKey(seat), domain.SeatKey(under), session.Lineage != 0
+		session.Seat, session.Under, session.CanAnswer = domain.SeatKey(seat), domain.SeatKey(under), session.Lineage != 0 && isAwake
 		if session.Level, err = run.level(choices); err != nil {
 			return err
 		}
@@ -187,7 +192,8 @@ func readCrewSessions(ctx context.Context, querier Querier, crewID, repeatedActi
 		SELECT COALESCE(h.lineage_id, 0), COALESCE(h.seat_key, ''), COALESCE(h.counts_for_key, ''),
 		       COALESCE(holder.agent_type, ''), COALESCE(relay.model, ''), COALESCE(relay.reasoning, ''), `+replayKeysSQL("spawn.parameters", replayLaunchKeys)+`,
 		       COALESCE(launcher.lineage_id, -launcher.id, 0),
-		       COALESCE(launching.agent_type, ''), COALESCE(launcher.model, ''), COALESCE(launcher.reasoning, ''), `+replayKeysSQL("launcher_spawn.parameters", replayLaunchKeys)+`
+		       COALESCE(launching.agent_type, ''), COALESCE(launcher.model, ''), COALESCE(launcher.reasoning, ''), `+replayKeysSQL("launcher_spawn.parameters", replayLaunchKeys)+`,
+		       relay.id IS NOT NULL AND relay.ended_at IS NULL
 		FROM seat_holds h
 		LEFT JOIN session_lineages l ON l.id = h.lineage_id
 		LEFT JOIN sessions relay ON relay.id = l.current_session_id
@@ -245,7 +251,7 @@ func (r *StructureObservationRepo) RecordObservations(ctx context.Context, obser
 			INSERT INTO structure_observations
 				(crew_id, structure_id, version_number, gesture, verdict, reason, seat_constraint, thread_constraint,
 				 author_party, author_seat_key, author_lineage_id, thread_id, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, (SELECT id FROM threads WHERE id = $12), $13)
 		`, observed.CrewID, observed.StructureID, observed.Version, string(observed.Gesture), string(observed.Verdict), string(observed.Reason),
 			nonEmptyStringPtr(string(observed.Ground.Seat)), nonEmptyStringPtr(string(observed.Ground.Thread)),
 			string(observed.AuthorParty), nonEmptyStringPtr(string(observed.AuthorSeat)), positiveInt64Ptr(&observed.AuthorLineage),

@@ -62,6 +62,9 @@ func TestARemovedSeatIsReadyThenLeaves(t *testing.T) {
 		Requests: []domain.SeatWorkRequest{{MessageID: 900, ThreadID: 1, Subject: "Day to day"}, {MessageID: unreadableRequest, ThreadID: 2, Subject: "Private"}},
 		Threads:  []domain.SeatWorkThread{{ThreadID: 40, Subject: "Invoice"}},
 	}
+	waiting, _ := service.settler.agreements.(*agreementStore)
+	toBilling := domain.CrewMember{Party: domain.PlanPartySeat, Seat: "billing"}
+	waiting.agreements = []domain.CrewAgreement{{ID: 1, State: domain.CrewAgreementPending, NeededAgreement: domain.NeededAgreement{CrewID: 1, Approver: toBilling}}}
 	first := store.actAs(1, "billing", 52)
 	_, err := service.ReadyForAgent(ctx, first, 1, "", false)
 	wantRefusal(t, "work is left", err, apiv3.CodeConfirmationRequired)
@@ -75,9 +78,15 @@ func TestARemovedSeatIsReadyThenLeaves(t *testing.T) {
 	if _, err := service.ReadyForAgent(ctx, store.actAs(1, "desk", 51), 1, "", true); err != nil {
 		t.Fatalf("the neighbour: %v", err)
 	}
+	if waiting.agreements[0].Approver != toBilling {
+		t.Errorf("an agreement climbs before the seat leaves: %+v", waiting.agreements[0].Approver)
+	}
 	store.told = map[int64]string{}
 	if _, err := service.ReadyForAgent(ctx, store.actAs(1, "billing", 53), 1, "", true); err != nil || store.crews[0].Version != 2 {
 		t.Fatalf("the last session: %v, crew %+v", err, store.crews[0])
+	}
+	if climbed := waiting.agreements[0]; climbed.Approver.Seat != "desk" || climbed.State != domain.CrewAgreementPending {
+		t.Errorf("the agreement of the removed seat waits for %+v, %s", climbed.Approver, climbed.State)
 	}
 	if !slices.Equal(store.passed[51], []int64{900}) || !strings.Contains(store.told[51], `#900 in thread #1 "Day to day"`) || !strings.Contains(store.told[51], "1 open thread (#40)") ||
 		!strings.Contains(store.told[51], "1 other open request not passed") || strings.Contains(store.told[51], "Private") || !strings.Contains(store.told[53], "1 open request went to the seat above") {

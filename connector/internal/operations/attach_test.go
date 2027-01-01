@@ -6,7 +6,6 @@ import (
 	"odea/connector/internal/v3fake"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -183,7 +182,7 @@ func TestReadFileLocalRefusals(t *testing.T) {
 			t.Errorf("%s : %v (attendu %s)", c.path, err, c.code)
 		}
 	}
-	if runtime.GOOS != "windows" && os.Geteuid() != 0 {
+	if os.Geteuid() != 0 {
 		unreadable := testFilePath(t, "secret.pdf", "%PDF-")
 		os.Chmod(unreadable, 0)
 		_, err := ReadFile(unreadable, 1024)

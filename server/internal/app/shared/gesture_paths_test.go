@@ -51,7 +51,7 @@ type callerGesture struct{ caller, gesture string }
 var observedByCaller = map[string]callerGesture{
 	"messaging.addCreateThreadParticipants AddParticipant":       {"createThreadInTx", "StructureGestureOpenThread"},
 	"messaging.addInviteParticipant AddParticipant":              {"inviteParticipantInTx", "StructureGestureEnterThread"},
-	"messaging.addJoinThreadParticipant AddParticipant":          {"JoinThread", "StructureGestureEnterThread"},
+	"messaging.addJoinThreadParticipant AddParticipant":          {"makeEntry", "StructureGestureEnterThread"},
 	"messaging.addPostAuthorParticipant AddParticipant":          {"postMessageInTx", "StructureGestureEnterThread"},
 	"messaging.createPostMessageRecord CreateRequestStatus":      {"postMessageInTx", "StructureGestureWake"},
 	"messaging.matchHumanPostParticipant AddParticipant":         {"postMessageInTx", "StructureGestureWake"},
@@ -100,7 +100,7 @@ var gestureSQL = map[string]*regexp.Regexp{
 }
 
 var sqlOutsideTheGestures = map[string]string{
-	"AcceptPendingInvitations":              "invitations judged when they were sent",
+	"AcceptPendingInvitations":              "invitations judged again by the session that enters",
 	"ApplyAcceptedProposalToBlock":          "the choices of the panel stay the same",
 	"ArchivePanelContents":                  "the contents of a panel carry no choice",
 	"ArchiveThread":                         "Odea archives",
@@ -133,11 +133,11 @@ var sqlOutsideTheGestures = map[string]string{
 	"notifySoleRemainingParticipant":        "Odea signals",
 	"reencryptThreadsBatch":                 "changes the key, not the text",
 	"removeEndedSessionParticipant":         "the session has ended",
-	"removeOrgParticipationsAndAnnounceTx":  "the person has left the organisation",
 	"removeOutsideAgents":                   "the owner keeps a thread of the plan to the crew",
+	"removeOrgParticipationsAndAnnounceTx":  "the person has left the organisation",
 	"removeTeamParticipationsAndAnnounceTx": "the person has left the team",
 	"settleOlderReadBlocks":                 "writes down that an older block has no choice",
-	"signalCurrentRelay":                    "Odea signals",
+	"signalRelay":                           "Odea signals",
 	"transferHandoffThread":                 "the successor takes the place of its predecessor",
 }
 

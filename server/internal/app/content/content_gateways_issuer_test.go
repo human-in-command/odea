@@ -2,12 +2,14 @@ package content
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	contentports "odea/server/internal/ports/content"
+	"odea/shared/apiv3"
 )
 
 type gatewayIssuerStubRepo struct {
@@ -23,6 +25,10 @@ type gatewayIssuerStubRepo struct {
 func (r *gatewayIssuerStubRepo) AddThreadParticipant(_ context.Context, threadID, agentID int64, _ *int64, _ string, _ time.Time) error {
 	r.enteredThread, r.enteredAgent = threadID, agentID
 	return nil
+}
+
+func (r *gatewayIssuerStubRepo) EnsureGuestAgent(context.Context, int64, string, time.Time) (int64, error) {
+	return r.gw.AgentID, nil
 }
 
 func (r *gatewayIssuerStubRepo) GetGatewayByCodeHash(context.Context, string) (domain.GatewayRecord, error) {
@@ -135,5 +141,45 @@ func TestARearmedGuestIsAParticipantAgain(t *testing.T) {
 	}
 	if repo.enteredThread != 10 || repo.enteredAgent != 50 {
 		t.Fatalf("agent %d entered thread %d, want the guest 50 in thread 10", repo.enteredAgent, repo.enteredThread)
+	}
+}
+
+type closedEntry struct{ recordedRule }
+
+func (rule *closedEntry) ObserveGesture(ctx context.Context, asked domain.AskedGesture) error {
+	return errors.Join(rule.recordedRule.ObserveGesture(ctx, asked), &domain.StoppedGesture{
+		Refusal: domain.Conflict(apiv3.CodeStructureAgreement, "Not foreseen.", "Wait."), Needed: &domain.NeededAgreement{Why: "Not foreseen."},
+	})
+}
+
+func (*closedEntry) StopGesture(_ context.Context, stopped *domain.StoppedGesture, _ domain.KeptGesture) error {
+	return stopped.WithoutAgreement()
+}
+
+func TestAGuestTheStructureStopsGetsNoAccess(t *testing.T) {
+	t.Parallel()
+	ctx, operator := context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 8, UserLogin: "second"}
+	for name, enter := range map[string]func(*Service) (CreateGatewayResult, error){
+		"created": func(svc *Service) (CreateGatewayResult, error) {
+			return svc.CreateGateway(ctx, operator, 10, CreateGatewayInput{Name: "Visitor"})
+		},
+		"re-armed": func(svc *Service) (CreateGatewayResult, error) {
+			return svc.RearmGateway(ctx, operator, 10, 1, 24, nil)
+		},
+	} {
+		svc, repo := newGatewayIssuerTestService()
+		rule := &closedEntry{}
+		svc.SetGestureObserver(rule)
+		given, err := enter(svc)
+		var refusal *domain.Refusal
+		if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeStructureRefuses {
+			t.Errorf("%s: %v, want the refusal of the structure", name, err)
+		}
+		if repo.enteredAgent != 0 || given.Code != "" || len(svc.pendingCodes) != 0 {
+			t.Errorf("%s: agent %d entered, code %q, %d codes kept", name, repo.enteredAgent, given.Code, len(svc.pendingCodes))
+		}
+		if len(rule.asked) != 1 || rule.asked[0].Kind != domain.StructureGestureEnterThread || rule.asked[0].Thread != 10 {
+			t.Errorf("%s: asked %+v, want one entry", name, rule.asked)
+		}
 	}
 }

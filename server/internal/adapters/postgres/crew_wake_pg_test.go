@@ -79,7 +79,7 @@ func TestEveryEntryInAThreadOfTheCrewTakesItsSettingPG(t *testing.T) {
 			thread, bench.elsewhere, bench.now.Add(time.Hour))
 	}
 	arrived := bench.session(bench.elsewhere, "", nil)
-	if accepted, err := bench.sessionRepo().AcceptPendingInvitations(ctx, bench.elsewhere, arrived, bench.now); err != nil || accepted != 2 {
+	if accepted, err := bench.sessionRepo().AcceptPendingInvitations(ctx, bench.elsewhere, arrived, nil, bench.now); err != nil || accepted != 2 {
 		t.Fatalf("accept the waiting invitations: %d, %v", accepted, err)
 	}
 	bench.wokenByAll("an invitation accepted on arrival", opened, arrived, false)

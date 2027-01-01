@@ -15,7 +15,7 @@ import (
 
 // Claude Code only spawns, and only receives a directory's trust, in a repository ticked in Odea.
 func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
-	d := machine.RealPath(t.TempDir())
+	d := t.TempDir()
 	testhome.Set(t, d)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	f := filepath.Join(d, ".claude.json")

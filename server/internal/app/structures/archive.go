@@ -78,10 +78,10 @@ func (s *Service) checkShelving(ctx context.Context, caller domain.StructureCall
 	if err != nil {
 		return nil, err
 	}
-	crews = append(crews, slices.DeleteFunc(followers, func(follower domain.CrewAtWork) bool {
+	leaving := slices.DeleteFunc(followers, func(follower domain.CrewAtWork) bool {
 		return slices.ContainsFunc(crews, func(crew domain.CrewAtWork) bool { return crew.ID == follower.ID })
-	})...)
-	if refusal := caller.CheckStructureArchive(record, crews, reason); refusal != nil {
+	})
+	if refusal := caller.CheckStructureArchive(record, crews, leaving, reason); refusal != nil {
 		return nil, refusal
 	}
 	now := s.clock.Now()

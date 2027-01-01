@@ -170,6 +170,7 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 	return domain.ForYouBadgeCounts{
 		SessionEnds:            sessionEnds,
 		SecretApprovals:        len(payload.SecretApprovals),
+		Agreements:             len(payload.Agreements),
 		SubscriptionRequests:   subscriptionRequests,
 		Questions:              len(payload.Questions),
 		AutoDepartingQuestions: autoDeparting,

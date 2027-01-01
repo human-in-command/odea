@@ -9,6 +9,7 @@ import (
 type StructureCaller struct {
 	IsOwner      bool
 	Sessions     []int64
+	Lineage      int64
 	CrewID       int64
 	Seat         SeatKey
 	IsLiaison    bool

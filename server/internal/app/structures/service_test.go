@@ -47,6 +47,9 @@ func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error
 }
 
 type memoryStore struct {
+	awaited         domain.AttentionFacts
+	unreadAttention error
+	isReadable      bool
 	threadStore
 	waitStore
 	records  []domain.StructureRecord
@@ -193,9 +196,11 @@ func (store *memoryStore) ThreadReadAccess(_ context.Context, actor domain.Actor
 func newBench() (*Service, *memoryStore) {
 	store := &memoryStore{versions: map[int64][]domain.StructureVersion{}, titles: map[int64]string{7: "House rules"}, told: map[int64]string{}, sessions: map[int64]int64{}, places: map[int64]heldPlace{}, threadStore: threadStore{named: map[int64]map[domain.PlanDocumentKey]int64{}}}
 	store.caller.Sessions = []int64{helper.SessionID}
+	agreements := &agreementStore{memoryStore: store}
 	return NewService(memoryTx{store: store}, Stores{
 		Structures: store, Versions: store, Documents: store, ThreadAccess: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
 		Waiting: store, Places: store, Work: store, ThreadChanges: store,
+		Agreements: agreements, Relays: agreements, Attention: store, Works: agreements, Readable: store,
 	}, store, fixedClock{}), store
 }
 
