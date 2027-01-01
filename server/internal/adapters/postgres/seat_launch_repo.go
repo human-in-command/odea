@@ -39,6 +39,10 @@ func (r *OrchestrationRepo) ReserveLaunchedSeat(ctx context.Context, launch doma
 		if err := lockOwnedCrew(txCtx, querier, launcher.ownerUserID, launcher.crewID); err != nil {
 			return err
 		}
+		lockedID := launcher.crewID
+		if launcher, seated, err = seatOfLauncher(txCtx, querier, launch.LauncherSessionID); err != nil || !seated || launcher.crewID != lockedID {
+			return err
+		}
 		launched := domain.LaunchedSeat{SeatHold: domain.SeatHold{CrewID: launcher.crewID, ActionID: &launch.ActionID, StartedAt: now}}
 		if launched.Seat, launched.LevelUnknown, err = seatLaunchedInto(txCtx, querier, r.crypto, launcher, launch); err != nil {
 			return err

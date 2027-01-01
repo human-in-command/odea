@@ -21,7 +21,7 @@ func reviewStructurePlan(problems *planProblems, plan StructurePlan) {
 	seats := make(map[SeatKey]Seat, len(plan.Seats))
 	for _, seat := range plan.Seats {
 		if _, taken := seats[seat.Key]; taken {
-			problems.addWrong(seatRefusal(seat.Key, SeatConstraintPlace, fmt.Sprintf("Two seats have the key %q.", seat.Key),
+			problems.addWrong(seatRefusal(PlanProblemSeatKeyTaken, seat.Key, SeatConstraintPlace, fmt.Sprintf("Two seats have the key %q.", seat.Key),
 				"Give each seat its own key."))
 		}
 		seats[seat.Key] = seat
@@ -47,19 +47,19 @@ func reviewSeatTree(problems *planProblems, ordered []Seat, seats map[SeatKey]Se
 			continue
 		}
 		if _, known := seats[seat.Above]; !known {
-			problems.addWrong(seatRefusal(seat.Key, SeatConstraintPlace,
+			problems.addWrong(seatRefusal(PlanProblemSeatAboveUnknown, seat.Key, SeatConstraintPlace,
 				fmt.Sprintf("Seat %q is placed under %q, which is not a seat of this plan.", seat.Key, seat.Above),
-				"Place it under a seat of the plan, or under the owner."))
+				"Place it under a seat of the plan, or under the owner.").alsoNamingSeats(seat.Above))
 		}
 	}
 	switch {
 	case len(tops) == 0:
-		problems.addUnfinished(planRefusal("structure", "", string(SeatConstraintPlace), "No seat is placed under the owner.",
+		problems.addUnfinished(planRefusal(PlanProblemNoTopSeat, "structure", "", string(SeatConstraintPlace), "No seat is placed under the owner.",
 			"Leave exactly one seat without a seat above."))
 	case len(tops) > 1:
-		problems.addUnfinished(seatRefusal(tops[1], SeatConstraintPlace,
+		problems.addUnfinished(seatRefusal(PlanProblemTwoTopSeats, tops[1], SeatConstraintPlace,
 			fmt.Sprintf("Seats %q and %q are both placed under the owner.", tops[0], tops[1]),
-			"Keep one top seat and place the other under a seat of the plan."))
+			"Keep one top seat and place the other under a seat of the plan.").alsoNamingSeats(tops[0]))
 	}
 	problems.addWrong(validateSeatLoops(ordered, seats))
 }
@@ -69,9 +69,9 @@ func validateSeatLoops(ordered []Seat, seats map[SeatKey]Seat) *Refusal {
 		var path []SeatKey
 		for key := seat.Key; key != ""; key = seats[key].Above {
 			if start := slices.Index(path, key); start >= 0 {
-				return seatRefusal(key, SeatConstraintPlace,
+				return seatRefusal(PlanProblemSeatLoop, key, SeatConstraintPlace,
 					fmt.Sprintf("These seats are placed under each other in a loop: %q.", path[start:]),
-					"Place one of them under a seat outside the loop.")
+					"Place one of them under a seat outside the loop.").alsoNamingSeats(path[start+1:]...)
 			}
 			path = append(path, key)
 		}
@@ -81,18 +81,19 @@ func validateSeatLoops(ordered []Seat, seats map[SeatKey]Seat) *Refusal {
 
 func validateSharedThreads(plan StructurePlan) *Refusal {
 	for _, seat := range plan.Seats {
-		above := PlanParticipant{Party: PlanPartySeat, Seat: seat.Above}
-		whom := fmt.Sprintf("seat %q", seat.Above)
+		above, others := PlanParticipant{Party: PlanPartySeat, Seat: seat.Above}, []SeatKey{seat.Above}
+		code, whom := PlanProblemSeatApartFromSeatAbove, fmt.Sprintf("seat %q", seat.Above)
 		if seat.Above == "" {
-			above, whom = PlanParticipant{Party: PlanPartyOwner}, "the owner"
+			above, others = PlanParticipant{Party: PlanPartyOwner}, nil
+			code, whom = PlanProblemSeatApartFromOwner, "the owner"
 		}
 		shared := slices.ContainsFunc(plan.Threads, func(thread PlanThread) bool {
 			return thread.hasPresent(PlanParticipant{Party: PlanPartySeat, Seat: seat.Key}) && thread.hasPresent(above)
 		})
 		if !shared {
-			return seatRefusal(seat.Key, SeatConstraintPlace,
+			return seatRefusal(code, seat.Key, SeatConstraintPlace,
 				fmt.Sprintf("Seat %q shares no standing thread with %s.", seat.Key, whom),
-				"Add a standing thread where both are present from the start.")
+				"Add a standing thread where both are present from the start.").alsoNamingSeats(others...)
 		}
 	}
 	return nil

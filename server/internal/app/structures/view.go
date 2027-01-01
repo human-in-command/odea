@@ -13,21 +13,23 @@ type StructureView struct {
 	Version        domain.StructureVersion
 	DocumentTitles map[int64]string
 	Missing        *domain.Refusal
+	Crews          []domain.CrewAtWork
+	HiddenCrews    int
 }
 
-func (s *Service) view(ctx context.Context, ownerUserID, structureID int64, number int) (StructureView, error) {
-	record, err := s.structures.GetStructure(ctx, ownerUserID, structureID)
+func (s *Service) view(ctx context.Context, editor domain.StructureEditor, structureID int64, number int) (StructureView, error) {
+	record, err := s.structures.GetStructure(ctx, editor.OwnerUserID, structureID)
 	if err != nil {
 		return StructureView{}, err
 	}
 	if number == 0 {
 		number = record.LastVersion
 	}
-	version, err := s.versions.GetStructureVersion(ctx, ownerUserID, structureID, number)
+	version, err := s.versions.GetStructureVersion(ctx, editor.OwnerUserID, structureID, number)
 	if err != nil {
 		return StructureView{}, err
 	}
-	titles, err := s.documents.ReadableDocumentTitles(ctx, ownerUserID, slices.Collect(maps.Values(version.Documents)))
+	titles, err := s.documents.ReadableDocumentTitles(ctx, editor.OwnerUserID, slices.Collect(maps.Values(version.Documents)))
 	if err != nil {
 		return StructureView{}, err
 	}
@@ -35,5 +37,24 @@ func (s *Service) view(ctx context.Context, ownerUserID, structureID int64, numb
 	if version.State() == domain.StructureVersionDraft {
 		shown.Missing = domain.ValidateStructure(version.Snapshot().Structure)
 	}
-	return shown, nil
+	shown.Crews, shown.HiddenCrews, err = s.seenCrews(ctx, editor, structureID)
+	return shown, err
+}
+
+func (s *Service) seenCrews(ctx context.Context, editor domain.StructureEditor, structureID int64) ([]domain.CrewAtWork, int, error) {
+	every, err := s.crews.ListStructureCrews(ctx, editor.OwnerUserID, structureID)
+	if err != nil || len(every) == 0 {
+		return every, 0, err
+	}
+	caller, err := s.callerOf(ctx, editor)
+	if err != nil {
+		return nil, 0, err
+	}
+	seen := make([]domain.CrewAtWork, 0, len(every))
+	for _, crew := range every {
+		if caller.Sees(crew) {
+			seen = append(seen, crew)
+		}
+	}
+	return seen, len(every) - len(seen), nil
 }

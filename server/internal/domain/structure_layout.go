@@ -42,10 +42,10 @@ func checkPositions[Key SeatKey | PlanThreadKey](resource string, positions map[
 	}
 	for _, key := range slices.Sorted(maps.Keys(positions)) {
 		if !isPlanKey(string(key)) {
-			return planRefusal(resource, string(key), "layout", fmt.Sprintf("A position is given for %q, which is not a key.", key), planKeyAdvice)
+			return planRefusal(PlanProblemPositionKey, resource, string(key), "layout", fmt.Sprintf("A position is given for %q, which is not a key.", key), planKeyAdvice)
 		}
 		if !positions[key].Valid() {
-			return planRefusal(resource, string(key), "layout", fmt.Sprintf("The position of %s %q is outside the sheet.", resource, key),
+			return planRefusal(PlanProblemPositionOutside, resource, string(key), "layout", fmt.Sprintf("The position of %s %q is outside the sheet.", resource, key),
 				fmt.Sprintf("Keep both coordinates between -%d and %d.", MaxSheetCoordinate, MaxSheetCoordinate))
 		}
 	}
