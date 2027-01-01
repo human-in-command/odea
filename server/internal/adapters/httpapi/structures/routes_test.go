@@ -37,6 +37,7 @@ type oneStructure struct {
 	structuresports.ChangeRepository
 	structuresports.CallerRepository
 	structuresports.OwnerRepository
+	quietThreads
 	record  domain.StructureRecord
 	version domain.StructureVersion
 	moved   domain.StructureLayout
@@ -103,7 +104,7 @@ func (store *oneStructure) ReadableDocumentTitles(context.Context, int64, []int6
 func call(store *oneStructure, actor domain.Actor, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store,
+		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, CrewDocuments: store,
 	}, fixedClock{}), nil)
 	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
@@ -153,7 +154,7 @@ func TestEveryRouteIsForTheOwnerAlone(t *testing.T) {
 		{http.MethodGet, "/structures"}, {http.MethodPost, "/structures"}, {http.MethodGet, "/structures/5"}, {http.MethodPut, "/structures/5/layout"}, {http.MethodPost, "/structures/5/duplicate"},
 		{http.MethodGet, "/structures/5/versions"}, {http.MethodPost, "/structures/5/versions"}, {http.MethodGet, "/structures/5/versions/1"}, {http.MethodPost, "/structures/5/versions/1/validate"},
 		{http.MethodGet, "/structures/5/versions/2/comparison?from_version=1"}, {http.MethodGet, "/structures/5/changes"}, {http.MethodPost, "/structures/5/crews"},
-		{http.MethodPost, "/crews/8/replace"}, {http.MethodPost, "/crews/8/remove"}, {http.MethodPost, "/crews/8/mode"},
+		{http.MethodPost, "/crews/8/replace"}, {http.MethodPost, "/crews/8/remove"}, {http.MethodPost, "/crews/8/mode"}, {http.MethodPut, "/crews/8/documents"},
 	} {
 		if got := call(&oneStructure{}, agent, route.method, route.path, "{}"); got.Code != http.StatusForbidden {
 			t.Errorf("%s %s by an agent = %d %s", route.method, route.path, got.Code, got.Body)
@@ -205,5 +206,12 @@ func TestAnInstalledCrewIsShownWithItsHistory(t *testing.T) {
 	}
 	if got := call(store, owner, http.MethodGet, "/structures/5/versions/1/comparison", ""); got.Code != http.StatusUnprocessableEntity {
 		t.Errorf("a comparison with nothing = %d %s", got.Code, got.Body)
+	}
+}
+
+func TestNamingTheDocumentsOfACrewNeedsThem(t *testing.T) {
+	got := call(&oneStructure{}, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, http.MethodPut, "/crews/8/documents", "{}")
+	if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "empty object") {
+		t.Errorf("no documents = %d %s", got.Code, got.Body)
 	}
 }

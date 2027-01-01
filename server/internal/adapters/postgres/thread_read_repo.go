@@ -20,7 +20,7 @@ func (r *MessagingRepo) LoadVisibleThread(ctx context.Context, threadID, viewerU
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT t.id, t.subject, t.goal, t.content_key_id, t.state, t.scope, t.owner_user_id,
-		       t.team_id, t.team_visibility, t.access, t.created_by
+		       t.team_id, t.team_visibility, t.access, COALESCE(t.created_by, 0)
 		FROM threads t
 		WHERE t.id = $1
 		  AND `+uiUserSeesThreadSQLParam("$2")+`

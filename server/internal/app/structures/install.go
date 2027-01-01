@@ -43,6 +43,12 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 		if crew.ID, err = s.crews.CreateCrew(txCtx, editor.OwnerUserID, crew); err != nil {
 			return err
 		}
+		if err := s.saveDocuments(txCtx, editor, crew.ID, version, setup.Documents); err != nil {
+			return err
+		}
+		if err := s.settleStandingThreads(txCtx, editor.OwnerUserID, crew, version); err != nil {
+			return err
+		}
 		installed := domain.StructureChangeCrew{CrewID: crew.ID, Mode: crew.Mode}
 		return s.record(txCtx, editor, domain.CrewChangeInstall, version, setup.Reason, installed)
 	}); err != nil {

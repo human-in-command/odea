@@ -119,7 +119,11 @@ func (s *Service) ListDecks(ctx context.Context, actor domain.Actor, threadID in
 			return nil, err
 		}
 	}
-	return decks, nil
+	pinned, err := s.listPinnedDecks(ctx, actor, threadID, decks, includeArchived)
+	if err != nil {
+		return nil, err
+	}
+	return append(decks, pinned...), nil
 }
 
 func (s *Service) GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, includeArchived bool) (domain.Deck, error) {
@@ -141,6 +145,7 @@ func (s *Service) GetDeckForRound(ctx context.Context, actor domain.Actor, threa
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return domain.Deck{}, nil, err
 	}
+	named := []int64{deckID}
 	deck, rounds, err := s.stores.Decks.GetDeckForRound(ctx, threadID, deckID, includeArchived, round)
 	if errors.Is(err, domain.ErrNotFound) {
 		resolved, rErr := s.stores.DeckThreadPolicies.ResolveLegacyDocumentDeckID(ctx, deckID)
@@ -148,12 +153,13 @@ func (s *Service) GetDeckForRound(ctx context.Context, actor domain.Actor, threa
 			return domain.Deck{}, nil, domain.Unavailable(rErr)
 		}
 		if rErr == nil && resolved != deckID {
+			named = append(named, resolved)
 			deck, rounds, err = s.stores.Decks.GetDeckForRound(ctx, threadID, resolved, includeArchived, round)
 		}
 	}
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Deck{}, nil, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
+			return s.pinnedDeckForRound(ctx, actor, threadID, named, includeArchived, round)
 		}
 		return domain.Deck{}, nil, err
 	}

@@ -59,6 +59,7 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 		MessagePayloadData:    repos.messaging,
 		ThreadRead:            repos.messaging,
 		ThreadView:            repos.messaging,
+		StructureOrigins:      repos.messaging,
 		UIPostRecipient:       repos.messaging,
 		UIPostContext:         repos.messaging,
 		PublicAgentNames:      repos.messaging,

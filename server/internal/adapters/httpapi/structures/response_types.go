@@ -34,12 +34,13 @@ type structureMissingJSON struct {
 }
 
 type structureCrewJSON struct {
-	ID           int64                  `json:"id"`
-	Name         string                 `json:"name"`
-	RepositoryID *int64                 `json:"repository_id,omitempty"`
-	Version      int                    `json:"version"`
-	Mode         domain.CrewMode        `json:"mode"`
-	Holders      map[domain.SeatKey]int `json:"holders"`
+	ID           int64                                          `json:"id"`
+	Name         string                                         `json:"name"`
+	RepositoryID *int64                                         `json:"repository_id,omitempty"`
+	Version      int                                            `json:"version"`
+	Mode         domain.CrewMode                                `json:"mode"`
+	Holders      map[domain.SeatKey]int                         `json:"holders"`
+	Documents    map[domain.PlanDocumentKey]defaultDocumentJSON `json:"documents,omitempty"`
 }
 
 type structureListJSON struct {
@@ -78,13 +79,10 @@ type structureAuthorJSON struct {
 func structureToJSON(view structuresapp.StructureView) structureJSON {
 	shown := view.Version.Snapshot().Structure
 	shown.Layout = &view.Record.Layout
-	documents := make(map[domain.PlanDocumentKey]defaultDocumentJSON, len(view.Version.Documents))
-	for key, documentID := range view.Version.Documents {
-		documents[key] = defaultDocumentJSON{ID: documentID, Title: view.DocumentTitles[documentID]}
-	}
 	return structureJSON{
 		ID: view.Record.ID, Version: view.Version.Number, State: view.Version.State(), ValidatedVersion: view.Record.LastValidated,
-		Structure: shown, Documents: documents, Missing: missingToJSON(view.Missing), Crews: crewsToJSON(view.Crews),
+		Structure: shown, Documents: documentsToJSON(view.Version.Documents, view.DocumentTitles), Missing: missingToJSON(view.Missing),
+		Crews: crewsToJSON(view.Crews, view.DocumentTitles),
 	}
 }
 
@@ -133,11 +131,20 @@ func authorToJSON(author *domain.StructureAuthor) *structureAuthorJSON {
 	return &structureAuthorJSON{SessionID: author.SessionID, SessionCode: author.SessionCode, Role: author.Role, Agent: author.Agent}
 }
 
-func crewsToJSON(crews []domain.CrewAtWork) []structureCrewJSON {
+func documentsToJSON(documents map[domain.PlanDocumentKey]int64, titles map[int64]string) map[domain.PlanDocumentKey]defaultDocumentJSON {
+	shown := make(map[domain.PlanDocumentKey]defaultDocumentJSON, len(documents))
+	for key, documentID := range documents {
+		shown[key] = defaultDocumentJSON{ID: documentID, Title: titles[documentID]}
+	}
+	return shown
+}
+
+func crewsToJSON(crews []domain.CrewAtWork, titles map[int64]string) []structureCrewJSON {
 	shown := make([]structureCrewJSON, 0, len(crews))
 	for _, crew := range crews {
 		shown = append(shown, structureCrewJSON{
 			ID: crew.ID, Name: crew.Name, RepositoryID: crew.RepositoryID, Version: crew.Version, Mode: crew.Mode, Holders: crew.Held,
+			Documents: documentsToJSON(crew.Documents, titles),
 		})
 	}
 	return shown

@@ -304,6 +304,7 @@ type DeckResponse struct {
 	Pinned                 bool                     `json:"pinned"`
 	PinnedAt               *string                  `json:"pinned_at"`
 	PinnedBy               *string                  `json:"pinned_by"`
+	StructureOrigin        *StructureOrigin         `json:"structure_origin,omitempty"`
 	BlockCount             int                      `json:"block_count"`
 	Blocks                 *[]BlockResponse         `json:"blocks,omitempty"`
 	Rounds                 *[]DeckRoundResponse     `json:"rounds,omitempty"`

@@ -9676,6 +9676,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/documents:
+    put:
+      operationId: put_ui_crews_crew_id_documents
+      summary: Name the documents of a crew in place of those of its structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameCrewDocumentsBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/crews/{crew_id}/mode:
     post:
       operationId: post_ui_crews_crew_id_mode
@@ -26054,6 +26087,11 @@ components:
           type: string
           maxLength: 500
           title: Reason
+        documents:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Documents
       additionalProperties: false
       type: object
       required:
@@ -26111,6 +26149,18 @@ components:
       required:
         - mode
       title: SwitchCrewModeBody
+    NameCrewDocumentsBody:
+      properties:
+        documents:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Documents
+      additionalProperties: false
+      type: object
+      required:
+        - documents
+      title: NameCrewDocumentsBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -28738,6 +28788,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -28938,6 +28990,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -29130,6 +29184,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -29406,6 +29462,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -29705,6 +29763,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -36796,6 +36856,31 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3StructureOrigin:
+      type: object
+      required:
+        - crew_id
+        - key
+        - kind
+        - structure_id
+        - version
+      properties:
+        constraint:
+          type: string
+        crew_id:
+          type: integer
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+            - seat
+            - template
+            - thread
+        structure_id:
+          type: integer
+        version:
+          type: integer
     Apiv3SubscriptionRequest:
       type: object
       required:
@@ -38122,6 +38207,8 @@ components:
             - done
             - stopped
             - withdrawn
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         times:
@@ -38429,6 +38516,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -43727,6 +43816,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -47722,6 +47813,8 @@ components:
             - open
         steps:
           $ref: '#/components/schemas/Apiv3ThreadSteps'
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         subject:
           type: string
         system_message_id:
@@ -50549,6 +50642,10 @@ components:
         - name
         - version
       properties:
+        documents:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
         holders:
           type:
             - object

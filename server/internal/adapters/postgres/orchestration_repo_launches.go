@@ -250,9 +250,9 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 	return msgID, nil
 }
 
-func (r *OrchestrationRepo) insertLaunchSystemMessage(ctx context.Context, query Querier, threadID int64, ownerID, teamID *int64, content string, evPtr *string, eventName string, eventData []byte, now time.Time) (int64, error) {
+func insertLaunchSystemMessage(ctx context.Context, query Querier, crypto contentCrypto, threadID int64, ownerID, teamID *int64, content string, evPtr *string, eventName string, eventData []byte, now time.Time) (int64, error) {
 	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, eventName, eventData)
-	sealedContent, sealedEventData, contentKeyID, err := r.crypto.sealSystemMessage(threadID, content, eventData, false)
+	sealedContent, sealedEventData, contentKeyID, err := crypto.sealSystemMessage(threadID, content, eventData, false)
 	if err != nil {
 		return 0, err
 	}
@@ -311,7 +311,7 @@ func (r *OrchestrationRepo) PostThreadSystemMessage(
 	if trimmed != "" {
 		evPtr = &trimmed
 	}
-	return r.insertLaunchSystemMessage(ctx, query, threadID, thOwner, thTeam, content, evPtr, trimmed, eventData, now)
+	return insertLaunchSystemMessage(ctx, query, r.crypto, threadID, thOwner, thTeam, content, evPtr, trimmed, eventData, now)
 }
 
 func (r *OrchestrationRepo) LinkAvailabilityLiaison(ctx context.Context, availabilityID, sessionID int64, now time.Time) error {
@@ -408,7 +408,7 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	}
 
 	joinedEv := string(domain.MessageEventJoined)
-	msgID, err := r.insertLaunchSystemMessage(ctx, query, threadID, thOwner, thTeam, systemContent, &joinedEv, joinedEv, eventData, now)
+	msgID, err := insertLaunchSystemMessage(ctx, query, r.crypto, threadID, thOwner, thTeam, systemContent, &joinedEv, joinedEv, eventData, now)
 	if err != nil {
 		return false, 0, err
 	}

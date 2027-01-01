@@ -335,6 +335,7 @@ func (r *WorkerRepo) ListThreadsDueForColdClose(ctx context.Context, cutoff time
 		FROM threads t
 		WHERE t.state = 'open'
 		  AND t.last_activity_at <= $1
+		  AND NOT `+keptThreadSQL("t.id")+`
 		  AND NOT EXISTS (
 		      SELECT 1
 		      FROM messages q
@@ -386,6 +387,7 @@ func (r *WorkerRepo) ColdCloseThread(ctx context.Context, threadID int64, cutoff
 		WHERE t.id = $2
 		  AND t.state = 'open'
 		  AND t.last_activity_at <= $3
+		  AND NOT `+keptThreadSQL("t.id")+`
 		  AND NOT EXISTS (
 		      SELECT 1
 		      FROM messages q
