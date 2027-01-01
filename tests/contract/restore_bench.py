@@ -115,7 +115,212 @@ def name_image(version):
 
 
 def ready():
-    def seen(label, witness, thread):
+    def probe():
+        with urllib.request.urlopen(BASE + "/readyz", timeout=5) as response:
+            return response.status == 200
+    await_("/readyz", probe, 180)
+
+
+def running_version():
+    return sh("docker", "compose", "exec", "-T", "odea", "printenv", "ODEA_VERSION").strip()
+
+
+def start(version, served=None):
+    name_image(version)
+    sh("docker", "compose", "up", "-d", "--no-build")
+    ready()
+    got = running_version()
+    assert got == version, f"running {got}"
+    manifest = call("GET", "/api/v3/onboarding/agora/versions", anonymous=True)
+    assert manifest["version"] == (served or version), f"connector served: {manifest['version']}"
+    return f"server {got}, connector served {manifest['version']}"
+
+
+def sql(query):
+    return sh("docker", "compose", "exec", "-T", "postgres", "psql", "-U", "agora", "-d", "agora", "-At", "-c", query).strip()
+
+
+def server_log(label):
+    logs = sh("docker", "compose", "logs", "--no-color", "odea", check=False)
+    bad = [line for line in logs.splitlines() if re.search(r'"level":"(ERROR|WARN)"|level=(ERROR|WARN)|panic', line)]
+    print(f"::group::server warnings and errors, {label} ({len(bad)})")
+    print("\n".join(line[:600] for line in bad[-80:]))
+    print("::endgroup::")
+
+
+
+def connector_version():
+    return sh(str(ODEA / "bin/odea"), "version", "--verifier").strip()
+
+
+def stop_daemon():
+    daemon = ctx["daemon"]
+    if daemon:
+        daemon.kill()
+        daemon.wait()
+        ctx["daemon"] = None
+
+
+def start_daemon(updates):
+    stop_daemon()
+    env = {
+        "HOME": str(HOME), "PATH": f"{ODEA / 'bin'}:/usr/bin:/bin",
+        "ODEA_SOCKET": str(HOME / "s.sock"), "ODEA_URL": BASE,
+        "ODEA_NO_SYSTEMCTL": "1", "ODEA_NO_DOCKER": "1", "ODEA_NO_STARTUP": "1", "ODEA_BROWSER": "none",
+    }
+    if not updates:
+        env["ODEA_NO_UPDATE"] = "1"
+    log = open(CONNECTOR_LOG, "a")
+    ctx["daemon"] = subprocess.Popen(
+        [str(ODEA / "bin/odea"), "connector", "--config", str(ODEA / "config.json")],
+        env=env, stdout=log, stderr=log)
+
+
+def install_binary(version):
+    container = sh("docker", "compose", "ps", "-q", "odea").strip()
+    stop_daemon()
+    (ODEA / "bin").mkdir(parents=True, exist_ok=True)
+    sh("docker", "cp", f"{container}:/data/poste/{version}/odea-linux-amd64", str(ODEA / "bin/odea"))
+    (ODEA / "bin/odea").chmod(0o755)
+    assert connector_version() == version, connector_version()
+
+
+def auto_update(wanted):
+    start_daemon(updates=True)
+    await_(f"the connector to move to {wanted}", lambda: connector_version() == wanted, 420)
+    time.sleep(20)
+    assert ctx["daemon"].poll() is None, f"the connector exited with {ctx['daemon'].returncode}"
+    return f"moved by itself to {connector_version()}"
+
+
+def turns(since=0):
+    return TURNS.read_text()[since:] if TURNS.exists() else ""
+
+
+def mark():
+    return len(turns())
+
+
+def machine_view():
+    for machine in call("GET", "/api/v3/machines")["machines"]:
+        if machine["machine"] == ctx["machine"]:
+            return machine
+    raise AssertionError("machine not listed")
+
+
+def sessions_of(role):
+    return [(s["session_id"], s["code"]) for s in machine_view()["sessions"] if s.get("role") == role]
+
+
+def declare():
+    name = "witness-" + uuid.uuid4().hex[:8]
+    return call("POST", "/api/v3/sessions", machine=True, body={
+        "agent_type": "claude-code", "adapter": "claude-code", "name": name, "repo": "demo",
+        "role": "witness", "session_key": name})["session_id"]
+
+
+def launch(role):
+    since = mark()
+    created = call("POST", "/api/v3/sessions/launch", {
+        "new_thread": {"subject": f"launch {role}"}, "machine": ctx["machine"], "tool": "vibe",
+        "model": "e2e-model", "folder": str(REPO), "role": role,
+        "brief": "Wait for the instructions written in your threads."})
+    def done():
+        found = sessions_of(role)
+        return len(found) == 1 and f"turn end sid={found[0][0]}\n" in turns(since) and found[0]
+    sid, code = await_(f"the first turn of {role}", done)
+    return {"sid": sid, "code": code, "role": role, "thread": created["thread_id"]}
+
+
+def ask(code, word):
+    witness = declare()
+    since = mark()
+    status, opened = call("POST", "/api/v3/threads", session=witness, ok=False,
+                          body={"subject": f"to {word}", "participants": ["#" + code]})
+    assert status < 300, f"thread to #{code} refused: {status} {str(opened)[:250]}"
+    thread = opened["id"]
+    status, got = call("POST", f"/api/v3/threads/{thread}/requests", session=witness, ok=False,
+                       body={"content": f"E2E-DO:write:{thread}:{word}", "recipients": ["#" + code]})
+    assert status < 300, f"request to #{code} refused: {status} {str(got)[:250]}"
+    line = await_(f"an answer to {word} from #{code}", lambda: re.search(
+        rf"answered {word} sid=(\d+) tool=\w+ via=\w+ rc=(\d+)", turns(since)))
+    assert line[2] == "0", f"odea write failed: {turns(since)[-400:]}"
+    await_("the reply in the thread", lambda: f"reply:{word}" in json.dumps(
+        call("GET", f"/api/v3/threads/{thread}/messages", session=witness)))
+    return int(line[1])
+
+
+def answers(session, word, expected=None):
+    def run():
+        got = ask(session["code"], word)
+        assert got == (expected or session["sid"]), f"answered by session {got}, expected {expected or session['sid']}"
+        return f"#{session['code']} answered by session {got}"
+    return run
+
+
+def handoff(session):
+    since = mark()
+    call("POST", f"/api/v3/ui/sessions/{session['sid']}/handoffs",
+         {"reason": "trial", "tool": "vibe", "model": "e2e-model"})
+    def done():
+        found = [s for s in sessions_of(session["role"]) if s[0] != session["sid"]]
+        return len(found) == 1 and f"turn end sid={found[0][0]}\n" in turns(since) and found[0]
+    sid, code = await_("the successor", done, 180)
+    return dict(session, sid=sid, code=code)
+
+
+
+def setup_machine():
+    for folder in (REPO, ODEA / "bin", STATE, HOME / ".vibe"):
+        folder.mkdir(parents=True, exist_ok=True)
+    sh("git", "init", "--quiet", str(REPO))
+    sh("git", "-C", str(REPO), "-c", "user.name=e2e", "-c", "user.email=e2e@example.com",
+       "commit", "--quiet", "--allow-empty", "-m", "init")
+    (HOME / ".vibe/.env").write_text("MISTRAL_API_KEY=placeholder\n")
+    ctx["machine"] = "bench-host"
+    granted = call("POST", "/api/v3/enroll", {"machine": ctx["machine"], "account": "admin"}, anonymous=True)
+    call("POST", f"/api/v3/admin/enrollments/{granted['user_code']}/approve", {})
+    ctx["token"] = call("POST", "/api/v3/enroll/token", {"device_code": granted["device_code"]}, anonymous=True)["token"]
+    (ODEA / "token").write_text(ctx["token"] + "\n")
+    manifest = call("GET", "/api/v3/onboarding/agora/versions", anonymous=True)
+    (ODEA / "config.json").write_text(json.dumps({
+        "url": BASE, "token_file": str(ODEA / "token"), "publication_key": manifest["public_key"],
+        "discovery": {"roots": [str(REPO.parent)]},
+        "tools": {"vibe": {"binary": str(FAKES / "vibe"), "models": ["e2e-model"]}},
+    }))
+
+
+def choose():
+    def declared():
+        return any(i["tool"] == "vibe" and i.get("credential_missing") is not True for i in machine_view()["installations"])
+    await_("the fake tool to be declared", declared)
+    machine = machine_view()["id"]
+    for kind, key in (("tool", "vibe"), ("root", str(REPO.parent)), ("repository", str(REPO))):
+        call("POST", "/api/v3/ui/machines/choices", {"machine_id": machine, "kind": kind, "key": key, "state": "confirmed"})
+    await_("the connector to apply the choices", lambda: re.search(
+        r"owner choices applied .*: 1 tool\(s\), 1 root\(s\)", CONNECTOR_LOG.read_text()))
+
+def snapshot_sessions(label):
+    print(f"::group::machine sessions, {label}")
+    print(json.dumps(machine_view()["sessions"], ensure_ascii=False, indent=1))
+    print("::endgroup::")
+    got = sql("SELECT id||' '||code FROM sessions ORDER BY id")
+    return "sessions in the database: " + got.replace("\n", ", ")
+
+
+def first_commands(sid):
+    def run():
+        log = turns()
+        blocks = re.findall(rf"--- turn start sid={sid} .*?\nturn end sid={sid}\n", log, re.S)
+        assert blocks, f"no turn of session {sid}"
+        refused = [line for block in blocks for line in block.splitlines()
+                   if "session_proof_required" in line or "session_required" in line]
+        assert not refused, f"{len(refused)} refused line(s): {refused[0][:200]}"
+        return f"{len(blocks)} turn(s), no refused command"
+    return run
+
+
+def seen(label, witness, thread):
     def run():
         for what in ("messages", "requests"):
             got = call("GET", f"/api/v3/threads/{thread}/{what}", session=witness)
