@@ -23,7 +23,7 @@ for (const [language, noCredit, reset, approve] of /** @type {const} */ ([
     setAppLanguage(language);
     const text = launchRefusalText(refusal('account_exhausted', exhausted), { tool: 'asked-tool', provider: 'asked' });
     assert.match(String(text), /Anthropic Pro/);
-    assert.match(String(text), /claude-code/);
+    assert.match(String(text), /Claude Code/);
     assert.match(String(text), noCredit);
     assert.match(String(text), reset);
   });
@@ -56,3 +56,13 @@ for (const [language, noCredit, reset, approve] of /** @type {const} */ ([
     assert.match(String(text), /\/asked/);
   });
 }
+
+test('a refusal on a new major version asks its own confirmation', async () => {
+  const { confirmableRefusal } = await import('../../../web/js/participants/participant-picker-pure.ts');
+  const ask = confirmableRefusal({ status: 409, body: { error: 'untested_major_version', why: 'w', details: {
+    tool: 'opencode', tool_version: '2.7.0', machine: 'host', tested_min: '1.0.0', tested_max: '1.99.99' } } });
+  assert.equal(ask.kind, 'untested');
+  assert.match(ask.why, /^OpenCode 2\.7\.0/);
+  assert.match(ask.why, /2\.7\.0/);
+  assert.equal(confirmableRefusal({ status: 409, body: { error: 'other' } }), null);
+});

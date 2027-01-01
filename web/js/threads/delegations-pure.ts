@@ -51,7 +51,6 @@ function toRow(node: TeamNode): DelegatedRow {
 
 export function delegationLine(team: TeamLaunches | null | undefined): DelegationLine | null {
   if (!team) return null;
-  const ended = team.ended || 0;
   const hidden = team.hidden || 0;
   const omitted = team.omitted || 0;
   const nodes = [...namedSessions(team.sessions, new Map()).values()]
@@ -59,7 +58,6 @@ export function delegationLine(team: TeamLaunches | null | undefined): Delegatio
   if (nodes.length === 0 && hidden === 0) return null;
   const rows = nodes.map(toRow).sort((a, b) => Number(b.busy) - Number(a.busy));
   const tails: string[] = [];
-  if (ended > 0) tails.push(tn('dlg.finished', ended));
   if (hidden > 0) tails.push(tn('dlg.hidden', hidden));
   if (omitted > 0) tails.push(tp('dlg.more', { n: omitted }));
   return { rows, tails };

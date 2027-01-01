@@ -45,11 +45,12 @@ type LaunchSessionInput struct {
 	// alive for the same thread and role, refused with 409 launch_chain_running
 	// otherwise (#1007 C). Separate from Confirm, which approves a long brief:
 	// confirming one never confirms the other.
-	ConfirmRunning bool
-	AvailabilityID *int64
-	ToolAccountID  *int64
-	DocIDs         []int64
-	DocReadOnly    bool
+	ConfirmRunning         bool
+	ConfirmUntestedVersion bool
+	AvailabilityID         *int64
+	ToolAccountID          *int64
+	DocIDs                 []int64
+	DocReadOnly            bool
 	// ApprovedBy is the id of the human message approving a max-tier launch
 	// requested by an agent (--approved-by); 0 when none is cited.
 	ApprovedBy int64
@@ -179,4 +180,15 @@ func (s *Service) ConsumeMaxLevelApproval(ctx context.Context, actor domain.Acto
 		return domain.ApprovalAlreadyUsed(approvedBy)
 	}
 	return nil
+}
+
+type launchFinalized struct {
+	sel           launchSelection
+	levelFallback *domain.LevelFallback
+	approvedBy    int64
+	warning       string
+	resolvedRepo  string
+	resolvedCWD   string
+	level         domain.CognitiveLevel
+	confirmMajor  *domain.Installation
 }

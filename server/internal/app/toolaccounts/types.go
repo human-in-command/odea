@@ -40,6 +40,8 @@ type InstallationItemInput struct {
 	TestedMinVersion string
 	TestedMaxVersion string
 	CompatStatus     string
+	VersionMajor     string
+	UntestedMajor    bool
 
 	AvailableVersion   string
 	AvailableCheckedAt string

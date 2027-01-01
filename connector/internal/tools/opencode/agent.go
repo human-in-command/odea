@@ -122,7 +122,7 @@ func (*Agent) Label() string     { return "OpenCode" }
 func (*Agent) SupportsParallelAccounts() bool { return true }
 
 func (*Agent) TestedRange() toolcompat.VersionRange {
-	return toolcompat.VersionRange{Min: "1.0.0", Max: "1.99.99"}
+	return toolcompat.Tested(Tool)
 }
 
 func (a *Agent) WireTrust(judge func(folder string) bool) {

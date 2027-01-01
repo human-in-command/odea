@@ -354,20 +354,21 @@ func (h *Handler) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 	}
 	if h.deps.LaunchSession != nil {
 		res, err := h.deps.LaunchSession(r.Context(), actor, LaunchSessionInput{
-			ThreadID:         threadID,
-			Machine:          body.Machine,
-			Tool:             body.Tool,
-			Repo:             body.Repository,
-			CWD:              body.Folder,
-			Role:             body.Role,
-			Brief:            body.Brief,
-			Model:            body.Model,
-			Level:            body.Level,
-			ToolAccountID:    body.ToolAccountID,
-			Reasoning:        body.Reasoning,
-			Isolation:        body.Isolation,
-			ConfirmExhausted: body.ConfirmExhausted,
-			ConfirmRunning:   body.ConfirmRunning,
+			ThreadID:               threadID,
+			Machine:                body.Machine,
+			Tool:                   body.Tool,
+			Repo:                   body.Repository,
+			CWD:                    body.Folder,
+			Role:                   body.Role,
+			Brief:                  body.Brief,
+			Model:                  body.Model,
+			Level:                  body.Level,
+			ToolAccountID:          body.ToolAccountID,
+			Reasoning:              body.Reasoning,
+			Isolation:              body.Isolation,
+			ConfirmExhausted:       body.ConfirmExhausted,
+			ConfirmUntestedVersion: body.ConfirmUntestedVersion,
+			ConfirmRunning:         body.ConfirmRunning,
 		})
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)

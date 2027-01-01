@@ -24,6 +24,9 @@ func (r *Refusal) WithLaunchDetails(d apiv3.LaunchRefusalDetails) *Refusal {
 	putDetail(cp.Details, "resets_at", d.ResetsAt)
 	putDetail(cp.Details, "tool", d.Tool)
 	putDetail(cp.Details, "window", d.Window)
+	putDetail(cp.Details, "tool_version", d.ToolVersion)
+	putDetail(cp.Details, "tested_min", d.TestedMin)
+	putDetail(cp.Details, "tested_max", d.TestedMax)
 	if len(d.AvailableModels) > 0 {
 		cp.Details["available_models"] = d.AvailableModels
 	}

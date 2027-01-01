@@ -11,7 +11,8 @@ import { connectableTools } from '../core/tools.ts';
 import { doOpenMenu } from '../sessions/session-actions.ts';
 import { machineLentSummaryLine } from '../core/layouts.ts';
 import type { MenuItemSpec } from '../core/menu-pure.ts';
-import { noticeText, tn, tp } from '../i18n/i18n-pure.ts';
+import { currentAppLanguage, noticeText, tn, tp } from '../i18n/i18n-pure.ts';
+import { formatDateTime } from '../core/formats-pure.ts';
 import { mergeCandidates } from './machines-pure.ts';
 import { machineSessionsPath } from '../sessions/sessions-pure.ts';
 import { filterItems, filterVisible, unreadAt } from './machines-view-pure.ts';
@@ -99,6 +100,12 @@ export function createTabCells(ctx: CellsContext) {
       if (update) line.appendChild(update);
       const trace = formatToolDecisionTrace({ state: st, decidedBy: o.decidedBy, decidedAt: o.decidedAt });
       if (trace) line.appendChild(h('div', { class: 'ml-tool-trace', text: trace.text }));
+      if (o.majorConfirmedBy && o.majorConfirmedAt) {
+        line.appendChild(h('div', { class: 'ml-tool-trace', text: tp('machines.major_confirmed', {
+          major: o.major || '', who: o.majorConfirmedBy,
+          date: formatDateTime(new Date(o.majorConfirmedAt), currentAppLanguage()),
+        }) }));
+      }
       if (awaitsConsent(o)) {
         line.appendChild(launchConsentBlock({ machineId: c.id, machine: c.name || '', toolId: o.outil,
           tool: toolName(o.outil), kind: o.consent?.kind || '', request: o.consentRequest, mine: c.mine }, ctx.reload));
