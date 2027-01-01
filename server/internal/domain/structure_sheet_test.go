@@ -43,6 +43,10 @@ func TestRenderStructureSheet(t *testing.T) {
 			t.Errorf("the sheet lacks %q:\n%s", want, text)
 		}
 	}
+	sheet.Crews[0].Under[0].Holders = nil
+	if text := RenderStructureSheet(sheet); !strings.Contains(text, "  The load of the seats under your seat desk:\n  - nobody holds them") {
+		t.Errorf("empty seats are not told:\n%s", text)
+	}
 	sheet.Comparison.Changes = []StructureChange{{Kind: StructureChangeEdited, Object: StructureObjectSeat, Key: "desk", Field: "held_by", Effect: StructureEffectTightens}}
 	if text := RenderStructureSheet(sheet); !strings.Contains(text, "Compared with version 3:\n- edited seat desk, held_by (tightens)") {
 		t.Errorf("the change is not told:\n%s", text)

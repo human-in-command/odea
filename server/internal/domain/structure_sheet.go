@@ -12,5 +12,7 @@ type StructureSheet struct {
 	Install        StructureAnswer
 	Request        *StructureChangeRecord
 	VersionRequest *StructureChangeRecord
+	Installed      *Crew
+	Unread         error
 	Human          WelcomeAskHuman
 }

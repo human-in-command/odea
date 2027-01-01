@@ -36,10 +36,7 @@ func (s *Service) CreateFromText(ctx context.Context, actor domain.Actor, text d
 		layout = *text.Layout
 	}
 	view, err := s.Create(ctx, actor, Draft{Name: text.Name, Purpose: text.Purpose, Plan: text.Plan, Reason: reason}, layout)
-	if err != nil {
-		return domain.StructureSheet{}, err
-	}
-	return s.sheetOf(ctx, actor, editor, caller, view, view.Version.Number)
+	return s.writtenSheet(ctx, actor, editor, caller, view, view.Version.Number, err)
 }
 
 func (s *Service) SaveText(ctx context.Context, actor domain.Actor, structureID int64, baseVersion int, text domain.Structure, reason string) (domain.StructureSheet, error) {
@@ -61,9 +58,6 @@ func (s *Service) SaveText(ctx context.Context, actor domain.Actor, structureID 
 		return domain.StructureSheet{}, refusal
 	}
 	view, err := s.Save(ctx, actor, structureID, baseVersion, draft, false)
-	if err != nil {
-		return domain.StructureSheet{}, err
-	}
 	compared := view.Record.LastValidated
 	if view.Request != nil {
 		compared = view.Request.BaseVersion
@@ -71,7 +65,7 @@ func (s *Service) SaveText(ctx context.Context, actor domain.Actor, structureID 
 	if compared == 0 {
 		compared = baseVersion
 	}
-	return s.sheetOf(ctx, actor, editor, caller, view, compared)
+	return s.writtenSheet(ctx, actor, editor, caller, view, compared, err)
 }
 
 func (s *Service) ValidateForAgent(ctx context.Context, actor domain.Actor, structureID int64, number int, reason string) (domain.StructureSheet, error) {
@@ -84,10 +78,7 @@ func (s *Service) ValidateForAgent(ctx context.Context, actor domain.Actor, stru
 		return domain.StructureSheet{}, err
 	}
 	view, err := s.Validate(ctx, actor, structureID, number, record.LastValidated, Decision{Reason: reason})
-	if err != nil {
-		return domain.StructureSheet{}, err
-	}
-	return s.sheetOf(ctx, actor, editor, caller, view, view.Record.FollowedVersion())
+	return s.writtenSheet(ctx, actor, editor, caller, view, view.Record.FollowedVersion(), err)
 }
 
 func (s *Service) agentCaller(ctx context.Context, actor domain.Actor) (domain.StructureEditor, domain.StructureCaller, error) {

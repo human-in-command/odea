@@ -60,6 +60,7 @@ type memoryStore struct {
 	loads    map[domain.SeatKey][]domain.SeatHolderLoad
 	weighed  []domain.SeatKey
 	closed   bool
+	unread   error
 
 	ports.EventBus
 	isWriting bool

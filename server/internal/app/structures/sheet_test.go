@@ -120,8 +120,48 @@ func TestTheHolderOfASeatReadsTheLoadUnderIt(t *testing.T) {
 func TestACrewSetUpByAnAgentObserves(t *testing.T) {
 	service, store := newBench()
 	structure := created(t, service, helper, twoSeatDraft(""))
-	if _, err := service.InstallForAgent(context.Background(), helper, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewBlocks}); err != nil || store.crews[0].Mode != domain.CrewObserves {
+	sheet, err := service.InstallForAgent(context.Background(), helper, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewBlocks})
+	if err != nil || store.crews[0].Mode != domain.CrewObserves {
 		t.Errorf("installed = %+v, %v", store.crews, err)
+	}
+	if text := domain.RenderStructureInstalled(sheet); !strings.HasPrefix(text, "The crew \"Shop\" (#1) is installed, and observes.\n\nStructure #1 ") {
+		t.Errorf("the answer does not start with the crew:\n%s", text)
+	}
+}
+
+func TestWhatIsWrittenIsToldEvenWhenItIsNotReadBack(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	store.unread = errors.New("the database went away")
+	draft := twoSeatDraft("")
+	text := domain.Structure{Name: draft.Name, Purpose: draft.Purpose, Plan: draft.Plan}
+	for index := range text.Plan.Threads {
+		text.Plan.Threads[index].Documents = nil
+	}
+	const done = "This is done, so do not send it again. Only reading it back failed: odea structure 1 shows it."
+	first, err := service.CreateFromText(ctx, helper, text, "")
+	if told := domain.RenderStructureSaved(first); err != nil || first.Record.ID != 1 || !strings.Contains(told, "version 1 is saved as a draft.\n"+done) {
+		t.Fatalf("created = %v\n%s", err, told)
+	}
+	text.Purpose = "Answers at night"
+	second, err := service.SaveText(ctx, helper, 1, 1, text, "Nights")
+	if told := domain.RenderStructureSaved(second); err != nil || second.Version.Purpose != text.Purpose || !strings.Contains(told, "version 2 is saved as a draft.\n"+done) {
+		t.Errorf("saved = %v\n%s", err, told)
+	}
+	installed, err := service.InstallForAgent(ctx, helper, CrewSetup{StructureID: 1, Version: 2, Name: "Shop"})
+	if told := domain.RenderStructureInstalled(installed); err != nil || len(store.crews) != 1 || told != "The crew \"Shop\" (#1) is installed, and observes.\n\n"+done {
+		t.Errorf("installed = %v\n%s", err, told)
+	}
+	store.caller.CrewID = 1
+	asked, err := service.RemoveForAgent(ctx, helper, 1, "The shop closed")
+	if told := domain.RenderStructureInstalled(asked); err != nil || asked.Request == nil || !strings.Contains(told, "request #") {
+		t.Errorf("asked = %v\n%s", err, told)
+	}
+	if _, err := service.SaveText(ctx, helper, 1, 1, text, "Late"); err == nil {
+		t.Error("a refusal is told as done")
+	}
+	if _, err := service.Create(ctx, alice, twoSeatDraft(""), domain.StructureLayout{}); !errors.Is(err, store.unread) {
+		t.Errorf("the screen is told %v", err)
 	}
 }
 

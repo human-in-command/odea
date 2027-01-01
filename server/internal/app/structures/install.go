@@ -18,6 +18,7 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 		return StructureView{}, refusal
 	}
 	var request *domain.StructureChangeRecord
+	var installed *domain.Crew
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, setup.StructureID); err != nil {
 			return err
@@ -43,12 +44,15 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 		}
 		change := crewChange{record: s.newChange(editor, domain.CrewChangeInstall, version, version.Number, setup.Reason), target: version}
 		change.record.Setup = &domain.StructureChangeSetup{Name: setup.Name, RepositoryID: setup.RepositoryID, Mode: setup.Mode}
+		change.onInstall = func(crew domain.Crew) { installed = &crew }
 		request, err = s.submit(txCtx, editor, caller, caller.AskChange(asked), change, false)
 		return err
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.tellAndView(ctx, editor, setup.StructureID, 0, request)
+	shown, err := s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: setup.StructureID}, request)
+	shown.Installed = installed
+	return shown, err
 }
 
 func (s *Service) versionToFollow(ctx context.Context, ownerUserID, structureID int64, number int) (domain.StructureVersion, bool, error) {

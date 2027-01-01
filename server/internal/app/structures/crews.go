@@ -87,7 +87,7 @@ func (s *Service) changeCrew(ctx context.Context, actor domain.Actor, crewID, ta
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.tellAndView(ctx, editor, shownID, 0, request)
+	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: shownID}, request)
 }
 
 func (s *Service) lockCrew(ctx context.Context, ownerUserID, crewID, targetID int64) (domain.CrewAtWork, error) {

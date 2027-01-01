@@ -19,15 +19,16 @@ type StructureView struct {
 	HiddenCrews    int
 	Request        *domain.StructureChangeRecord
 	VersionRequest *domain.StructureChangeRecord
+	Installed      *domain.Crew
 }
 
 func (s *Service) tellScreens(ctx context.Context, ownerUserID int64) {
 	shared.PublishUserEvent(ctx, s.bus, s.clock, ownerUserID, domain.LiveStructuresChanged{})
 }
 
-func (s *Service) tellAndView(ctx context.Context, editor domain.StructureEditor, structureID int64, number int, request *domain.StructureChangeRecord) (StructureView, error) {
+func (s *Service) tellAndView(ctx context.Context, editor domain.StructureEditor, written domain.StructureVersion, request *domain.StructureChangeRecord) (StructureView, error) {
 	s.tellScreens(ctx, editor.OwnerUserID)
-	shown, err := s.view(ctx, editor, structureID, number)
+	shown, err := s.viewWritten(ctx, editor, written)
 	shown.Request = request
 	return shown, err
 }

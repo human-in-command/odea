@@ -70,11 +70,13 @@ func (s *Service) create(ctx context.Context, editor domain.StructureEditor, dra
 		return StructureView{}, err
 	}
 	record := domain.StructureRecord{OwnerUserID: editor.OwnerUserID, Layout: layout, CreatedAt: s.clock.Now()}
-	structureID, err := s.structures.CreateStructure(ctx, record, s.newVersion(editor, 0, draft))
+	first := s.newVersion(editor, 0, draft)
+	structureID, err := s.structures.CreateStructure(ctx, record, first)
 	if err != nil {
 		return StructureView{}, err
 	}
-	return s.tellAndView(ctx, editor, structureID, 1, nil)
+	first.StructureID, first.Number = structureID, 1
+	return s.tellAndView(ctx, editor, first, nil)
 }
 
 func (s *Service) Duplicate(ctx context.Context, actor domain.Actor, structureID int64, name string) (StructureView, error) {
@@ -98,7 +100,7 @@ func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int6
 	if refusal := draft.check(); refusal != nil {
 		return StructureView{}, refusal
 	}
-	var number int
+	next := s.newVersion(editor, structureID, draft)
 	var request *domain.StructureChangeRecord
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
@@ -122,11 +124,9 @@ func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int6
 		if err != nil {
 			return err
 		}
-		next := s.newVersion(editor, structureID, draft)
-		if number, err = s.versions.AddStructureVersion(txCtx, editor.OwnerUserID, next); err != nil {
+		if next.Number, err = s.versions.AddStructureVersion(txCtx, editor.OwnerUserID, next); err != nil {
 			return err
 		}
-		next.Number = number
 		change := crewChange{record: s.newChange(editor, domain.CrewChangeEditDraft, next, record.FollowedVersion(), draft.Reason), target: next}
 		if len(crews) == 0 {
 			return s.closeOutdated(txCtx, editor.OwnerUserID, change)
@@ -136,7 +136,7 @@ func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int6
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.tellAndView(ctx, editor, structureID, number, request)
+	return s.tellAndView(ctx, editor, next, request)
 }
 
 func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, crews []domain.CrewAtWork, change crewChange, isConfirmed bool) (*domain.StructureChangeRecord, error) {

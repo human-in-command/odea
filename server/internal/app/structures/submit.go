@@ -81,14 +81,18 @@ func (s *Service) apply(ctx context.Context, editor domain.StructureEditor, call
 	record.Crews = change.touched()
 	switch record.Gesture {
 	case domain.CrewChangeInstall:
-		crewID, err := s.crews.CreateCrew(ctx, editor.OwnerUserID, domain.Crew{
+		crew := domain.Crew{
 			StructureID: record.StructureID, Version: record.Version, RepositoryID: record.Setup.RepositoryID,
 			Name: record.Setup.Name, Mode: record.Setup.Mode, CreatedAt: s.clock.Now(),
-		})
-		if err != nil {
+		}
+		var err error
+		if crew.ID, err = s.crews.CreateCrew(ctx, editor.OwnerUserID, crew); err != nil {
 			return err
 		}
-		record.Crews = []domain.StructureChangeCrew{{CrewID: crewID, CrewName: record.Setup.Name, Mode: record.Setup.Mode}}
+		if change.onInstall != nil {
+			change.onInstall(crew)
+		}
+		record.Crews = []domain.StructureChangeCrew{{CrewID: crew.ID, CrewName: crew.Name, Mode: crew.Mode}}
 	case domain.CrewChangeValidate:
 		if err := s.versions.ValidateStructureVersion(ctx, editor.OwnerUserID, record.StructureID, record.Version, s.clock.Now()); err != nil {
 			return err

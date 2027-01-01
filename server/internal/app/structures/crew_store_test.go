@@ -36,6 +36,9 @@ func (store *memoryStore) GetCrew(ctx context.Context, ownerUserID, crewID int64
 }
 
 func (store *memoryStore) ListStructureCrews(_ context.Context, _, structureID int64) ([]domain.CrewAtWork, error) {
+	if store.unread != nil && !store.isWriting {
+		return nil, store.unread
+	}
 	return slices.DeleteFunc(slices.Clone(store.crews), func(crew domain.CrewAtWork) bool {
 		return crew.StructureID != structureID || crew.RemovedAt != nil
 	}), nil

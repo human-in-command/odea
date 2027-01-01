@@ -192,11 +192,16 @@ func (crew StructureSheetCrew) lines() []string {
 	if len(crew.Under) == 0 {
 		return lines
 	}
-	lines = append(lines, fmt.Sprintf("  The load under your seat %s:", crew.OwnSeat))
+	lines = append(lines, fmt.Sprintf("  The load of the seats under your seat %s:", crew.OwnSeat))
+	isHeld := false
 	for _, load := range crew.Under {
 		for _, holder := range load.Holders {
+			isHeld = true
 			lines = append(lines, fmt.Sprintf("  - %s, %s: %s", load.Seat, holder.Session, seatLoadText(holder.OpenRequests, holder.Load, "it is")))
 		}
+	}
+	if !isHeld {
+		lines = append(lines, "  - nobody holds them")
 	}
 	return lines
 }
@@ -229,6 +234,8 @@ func RenderStructureSaved(sheet StructureSheet) string {
 	switch {
 	case sheet.Request != nil:
 		lines = append(lines, sheet.Request.waitingLine())
+	case sheet.Unread != nil:
+		lines = append(lines, sheet.unreadLine())
 	case sheet.Record.LastValidated > 0:
 		line := fmt.Sprintf("Crews stay on version %d until the owner validates this one.", sheet.Record.LastValidated)
 		if sheet.Missing == nil {
@@ -254,12 +261,31 @@ func RenderStructureInstalled(sheet StructureSheet) string {
 	if sheet.Request != nil {
 		return sheet.Request.waitingLine()
 	}
+	shown := sheet.doneText()
+	if sheet.Installed == nil {
+		return shown
+	}
+	verb := "observes"
+	if sheet.Installed.Mode == CrewBlocks {
+		verb = "blocks"
+	}
+	return fmt.Sprintf("The crew %q (#%d) is installed, and %s.\n\n%s", sheet.Installed.Name, sheet.Installed.ID, verb, shown)
+}
+
+func (sheet StructureSheet) doneText() string {
+	if sheet.Unread != nil {
+		return sheet.unreadLine()
+	}
 	return RenderStructureSheet(sheet)
+}
+
+func (sheet StructureSheet) unreadLine() string {
+	return fmt.Sprintf("This is done, so do not send it again. Only reading it back failed: odea structure %d shows it.", sheet.Record.ID)
 }
 
 func RenderStructureAsked(sheet StructureSheet) string {
 	if sheet.Request == nil {
-		return RenderStructureSheet(sheet)
+		return sheet.doneText()
 	}
 	return strings.Join(append([]string{sheet.Request.waitingLine()}, sheet.comparisonLines()...), "\n")
 }

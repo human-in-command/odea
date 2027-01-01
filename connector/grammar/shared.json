@@ -103,7 +103,7 @@
         "  held_by: how many sessions may hold it, a number or \"unlimited\"",
         "  reinforce_at: open requests per session past which the seat is reinforced, on a seat several sessions may hold (may be left out)",
         "  sessions_under: how many sessions all the seats under it may have, 0 for never (left out: no total)",
-        "  opens_threads: {\"total\": a number, 0 for never, or \"unlimited\", \"templates\": [{\"template\": key, \"at_most\": n}], \"on_request_of\": [\"owner_agents\", \"outside\"]} (may be left out)",
+        "  opens_threads: {\"total\": a number, 0 for never, or \"unlimited\", \"templates\": [{\"template\": key, \"at_most\": n}], \"on_request_of\": [\"owner_agents\", \"outside\"]} (left out: nothing is planned, so each opening needs an agreement; total 0 for never)",
         "  questions_owner: true when it may ask the owner questions",
         "  answer_within: the delay to answer, in whole minutes: 30m, 2h, 1d (2h when left out)",
         "  sessions_end: when_stopped or when_delivered",

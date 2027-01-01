@@ -1,6 +1,7 @@
 package structures
 
 import (
+	"log/slog"
 	"net/http"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -11,6 +12,9 @@ func (handler *Handler) answerAgent(resp http.ResponseWriter, req *http.Request,
 	if err != nil {
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
+	}
+	if sheet.Unread != nil && handler.logger != nil {
+		handler.logger.Warn("structure written but not read back", slog.Int64("structure_id", sheet.Record.ID), slog.Any("error", sheet.Unread))
 	}
 	httpx.WriteJSON(resp, status, sheetToJSON(sheet, render(sheet)))
 }

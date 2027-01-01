@@ -13,15 +13,12 @@ func (s *Service) InstallForAgent(ctx context.Context, actor domain.Actor, setup
 	}
 	setup.Mode = domain.CrewObserves
 	installed, err := s.Install(ctx, actor, setup)
-	if err != nil {
+	if !isWritten(err) {
 		return domain.StructureSheet{}, err
 	}
-	view, err := s.view(ctx, editor, setup.StructureID, setup.Version)
-	if err != nil {
-		return domain.StructureSheet{}, err
-	}
-	view.Request = installed.Request
-	return s.sheetOf(ctx, actor, editor, caller, view, setup.Version)
+	view, err := s.viewWritten(ctx, editor, domain.StructureVersion{StructureID: setup.StructureID, Number: setup.Version})
+	view.Request, view.Installed = installed.Request, installed.Installed
+	return s.writtenSheet(ctx, actor, editor, caller, view, setup.Version, err)
 }
 
 func (s *Service) SwitchModeForAgent(ctx context.Context, actor domain.Actor, crewID int64, mode domain.CrewMode, reason string) (domain.StructureSheet, error) {
@@ -52,8 +49,5 @@ func (s *Service) changeForAgent(ctx context.Context, actor domain.Actor, change
 		return domain.StructureSheet{}, err
 	}
 	view, err := change(editor)
-	if err != nil {
-		return domain.StructureSheet{}, err
-	}
-	return s.sheetOf(ctx, actor, editor, caller, view, view.Version.Number)
+	return s.writtenSheet(ctx, actor, editor, caller, view, view.Version.Number, err)
 }
