@@ -1,9 +1,11 @@
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 TOOL = "claude-code"
 ACCOUNT = "Essai Team"
 PROJECTS = ["boutique", "facturation", "catalogue", "vitrine", "relances", "portail"]
 FLEET = [("atelier", 3, 3), ("chantier", 30, 6), ("calcul", 70, 11)]
+WORKING = {"atelier": 2, "chantier": 7, "calcul": 12}
 ROLES = ["Development", "Review", "Catalogue pictures", "Tests", "Documentation"]
 
 
@@ -14,14 +16,18 @@ def seed(api):
         token = base["token"] if name == base["machine"] else enroll(api, name)
         root = base["root"] if name == base["machine"] else f"/home/bench/{name}"
         repos = [str(Path(root) / project) for project in names[:projects]]
-        declare(api, token, root, repos)
+        folders = [root, f"/home/bench/{name}-annexe"] if name == "calcul" else [root]
+        declare(api, token, folders, repos)
         machine_id = api.wait(f"{name} to declare", lambda: declared(api, name))["id"]
-        choices = [("tool", TOOL), ("root", root), *[("repository", repo) for repo in repos]]
+        trusted = [] if name == "chantier" else [("trusted_root", root)]
+        choices = [("tool", TOOL), *[("root", folder) for folder in folders], *trusted,
+                   *[("repository", repo) for repo in repos]]
         for kind, key in choices[:-1] if name == "chantier" else choices:
             api.call("POST", "/api/v3/ui/machines/choices",
                      {"machine_id": machine_id, "kind": kind, "key": key, "state": "confirmed"}, api.owner)
-        for at in range(sessions):
-            open_session(api, token, f"{name}-{at}", names[(at * at) % projects], ROLES[at % len(ROLES)])
+        opened = [open_session(api, token, f"{name}-{at}", names[(at * at) % projects], ROLES[at % len(ROLES)])
+                  for at in range(sessions)]
+        at_work(api, token, opened[:WORKING[name]])
     api.call("POST", "/api/v3/enroll", {"machine": "bureau", "account": "admin"})
     return {}
 
@@ -32,14 +38,16 @@ def enroll(api, name):
     return api.call("POST", "/api/v3/enroll/token", {"device_code": asked["device_code"]})["token"]
 
 
-def declare(api, token, root, repos):
+def declare(api, token, folders, repos):
     machine = {"X-Odea-Token": token}
     api.call("PUT", "/api/v3/connector/tool-accounts", {"tool_accounts": [
         {"provider": "anthropic", "label": ACCOUNT, "type": "subscription", "identifier": f"essai:{ACCOUNT}",
          "state": "confirmed", "tools": [TOOL], "reliability": "official",
          "quotas": [{"scope": "", "window": "5h", "utilization": 35.0}]}]}, machine)
     api.call("PUT", "/api/v3/connector/installations", {
-        "roots": [root],
+        "roots": folders,
+        "inventory": {"tools": [], "roots": [{"path": folder, "state": "detected"} for folder in folders],
+                      "tool_accounts": []},
         "installations": [{"tool": TOOL, "version": "1.0", "available_version": "1.1",
                            "repositories": [{"name": Path(repo).name, "path": repo} for repo in repos],
                            "accounts": [{"provider": "anthropic", "account_key": f"essai:{ACCOUNT}",
@@ -55,7 +63,14 @@ def declared(api, name):
 
 
 def open_session(api, token, name, repo, role):
-    api.call("POST", "/api/v3/sessions", {
+    return api.call("POST", "/api/v3/sessions", {
         "agent_type": TOOL, "adapter": TOOL, "name": name, "repo": repo, "role": role,
         "session_key": f"bench-{name}",
-    }, {"X-Odea-Token": token})
+    }, {"X-Odea-Token": token})["session_id"]
+
+
+def at_work(api, token, session_ids):
+    since = (datetime.now(timezone.utc) - timedelta(minutes=7)).isoformat()
+    api.call("PUT", "/api/v3/connector/activity", {"sessions": [
+        {"session_id": session_id, "activity": {"state": "working", "since": since}}
+        for session_id in session_ids]}, {"X-Odea-Token": token})
