@@ -127,10 +127,6 @@ func (r *CrewRepo) EnterStandingThread(ctx context.Context, threadID int64, sess
 	return nil
 }
 
-func (r *CrewRepo) SettlePlanWake(ctx context.Context, threadID int64, rule domain.PlanWakeRule) error {
-	return settlePlanWake(ctx, QuerierFromContext(ctx, r.pool), threadID, rule)
-}
-
 func (r *CrewRepo) PinThreadDocuments(ctx context.Context, threadID int64, pins []domain.CrewPin, now time.Time) error {
 	querier := QuerierFromContext(ctx, r.pool)
 	keys := make([]string, 0, len(pins))

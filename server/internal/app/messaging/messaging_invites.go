@@ -115,11 +115,6 @@ func (s *Service) addJoinThreadParticipant(txCtx context.Context, th domain.Thre
 			return domain.ThreadParticipant{}, false, 0, err
 		}
 	}
-	if actor.Kind == domain.ActorSession {
-		if err := s.settleEntrantWake(txCtx, th.ID, actor.UserID, me.sessionID); err != nil {
-			return domain.ThreadParticipant{}, false, 0, err
-		}
-	}
 	msgID, err := s.postJoinThreadMessage(txCtx, th, me, actor, reason, now)
 	if err != nil {
 		return domain.ThreadParticipant{}, false, 0, err

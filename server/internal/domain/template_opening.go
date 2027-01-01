@@ -18,7 +18,6 @@ type TemplateOpening struct {
 	HasOwner   bool
 	Pins       []CrewPin
 	Wakeups    []Wakeup
-	WakeRule   PlanWakeRule
 }
 
 func (opener SeatedOpener) OpenFrom(key PlanThreadKey, goal string, named []int64, now time.Time) (TemplateOpening, error) {
@@ -36,7 +35,7 @@ func (opener SeatedOpener) OpenFrom(key PlanThreadKey, goal string, named []int6
 			Kind: StructureObjectTemplate, Key: key, OpenedBy: opener.Seat, End: template.End,
 		},
 		Goal: cmp.Or(written, goal), HasOwner: template.HasOwnerPresent(),
-		Pins: opener.Version.PinsOf(template, opener.Documents), WakeRule: template.WakeRuleOf(opener.seatedSessions()),
+		Pins: opener.Version.PinsOf(template, opener.Documents),
 	}
 	for _, seat := range template.PresentSeats() {
 		isThere := func(session SeatedSession) bool {

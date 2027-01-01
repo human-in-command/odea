@@ -16,14 +16,3 @@ func (s *Service) planLetsIn(ctx context.Context, actor domain.Actor, threadID i
 	}
 	return found && entry.LetsIn(actor), nil
 }
-
-func (s *Service) settleEntrantWake(ctx context.Context, threadID, accountID int64, sessionID *int64) error {
-	if s.stores.PlanThreadEntries == nil || sessionID == nil || *sessionID <= 0 {
-		return nil
-	}
-	entry, found, err := s.stores.PlanThreadEntries.FindPlanThreadEntry(ctx, threadID, *sessionID)
-	if err != nil || !found {
-		return err
-	}
-	return s.stores.PlanThreadEntries.SettlePlanWake(ctx, threadID, entry.WakeRuleOf(accountID, *sessionID))
-}
