@@ -795,6 +795,21 @@ cas('3D towers keep today\'s body in every palette: a finish only weighs the roo
   for (const line of uses) assert.match(line, /(rim|foot).*uLine|uLine.*(rim|foot)|uEdgeMix\*max\(rim,foot\)/, line);
 });
 
+cas('3D project grounds: drawn solid in light Emerald only, and there they keep the hue of their project', () => {
+  const solid = TOUTES_PALETTES.filter(([, j]) => Number(j['view-ground-solid']) === 1);
+  assert.equal(solid.length, 1, solid.map(([nom]) => nom).join());
+  const [[nom, j]] = solid;
+  assert.equal(j, EMERAUDE_CLAIR, nom);
+  const fill = 0.055 * Number(j['view-ground-fill']);
+  for (const project of [...T.SLOT_COLORS, ...T.SLOT_COLORS_LIGHT]) {
+    for (const share of [fill, 0.75]) {
+      const drawn = T.groundShade(project, hex6(j['scene-fond']), share);
+      const gap = Math.abs(((T.tintOk(drawn) - T.tintOk(project) + 540) % 360) - 180);
+      assert.ok(gap <= 15, `${project} at ${share}: ${drawn} is ${gap.toFixed(0)} degrees away`);
+    }
+  }
+});
+
 cas('no project wears gold, which is the human\'s, and no two projects look alike, in any palette', () => {
   for (const [name, tokens] of TOUTES_PALETTES) {
     const repos = T.SLOT_COLORS.map((_, i) => hex6(tokens[`scene-depot-${i}`]));

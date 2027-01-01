@@ -10,6 +10,7 @@ export interface ViewFinish {
   trackWidth: number;
   groundFill: number;
   groundRim: number;
+  groundSolid: number;
   plateLine: number;
   towerEdgeMix: number;
   towerLine: number;
@@ -33,6 +34,7 @@ export function viewFinish(readVar: (name: string) => string, clair: boolean): V
     trackWidth: num('track-width', 1, 2),
     groundFill: num('ground-fill', 1, 5),
     groundRim: num('ground-rim', 1, 4),
+    groundSolid: num('ground-solid', 0, 1),
     plateLine: num('plate-line', 1, 3),
     towerEdgeMix: num('tower-edge-mix', 0, 1),
     towerLine: num('tower-line', 1, 2.5),
