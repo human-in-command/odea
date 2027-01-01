@@ -66,3 +66,9 @@ export function overview(boxes: readonly Box[], camera: Camera, view: Size, fram
   const small = (box: Box): Box => ({ ...toScreen(mini, box), width: box.width * scale, height: box.height * scale });
   return { boxes: boxes.map(small), window: small(seen), camera: mini };
 }
+
+export function nodeAt<Node extends Box>(nodes: readonly Node[], camera: Camera, point: Point): Node | undefined {
+  const x = (point.x - camera.x) / camera.scale;
+  const y = (point.y - camera.y) / camera.scale;
+  return nodes.find((node) => Math.abs(node.x - x) <= node.width / 2 && Math.abs(node.y - y) <= node.height / 2);
+}

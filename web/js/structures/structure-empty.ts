@@ -6,7 +6,7 @@ const STEPS = ['seats', 'lines', 'validate'] as const;
 const waiting = (key: string, extra: string): HTMLElement =>
   h('button', { type: 'button', class: `btn ${extra}`.trim(), disabled: true, text: tp(key) });
 
-export function emptySheet(): HTMLElement {
+export function emptySheet(onAdd: (() => void) | null): HTMLElement {
   return h('div', { class: 'st-blank' },
     h('div', { class: 'st-title' }, h('h1', { text: tp('structures.new_name') }),
       h('span', { class: 'st-status', text: tp('structures.status_draft') })),
@@ -17,7 +17,7 @@ export function emptySheet(): HTMLElement {
       h('div', { class: 'st-start-seat' },
         h('h2', { text: tp('structures.first_seat') }),
         h('p', { text: tp('structures.first_seat_note') }),
-        waiting('structures.add_seat', 'primary'))),
+        h('button', { type: 'button', class: 'btn primary', disabled: !onAdd, text: tp('structures.add_seat'), onclick: () => onAdd?.() }))),
     h('ol', { class: 'st-steps' }, STEPS.map((step, index) => h('li', {},
       h('b', { 'aria-hidden': 'true', text: String(index + 1) }),
       h('span', {}, h('strong', { text: tp(`structures.step_${step}`) }), ` ${tp(`structures.step_${step}_text`)}`)))),

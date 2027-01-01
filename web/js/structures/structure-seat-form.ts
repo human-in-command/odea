@@ -2,24 +2,12 @@ import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { readCount, readDuration } from './structure-edit-pure.ts';
 import type { SeatChange } from './structure-edit-pure.ts';
+import { choice, entry } from './structure-fields.ts';
 import { LEVELS, duration } from './structure-model-pure.ts';
 import type { Level, Seat } from './structure-model-pure.ts';
 import { field, head } from './structure-panel.ts';
 
 type Send = (change: SeatChange) => void;
-
-function choice<Value>(name: string, options: readonly (readonly [string, Value])[], current: Value, pick: (value: Value) => void): HTMLElement {
-  return h('div', { class: 'seg' }, options.map(([text, value], index) => h('button', {
-    type: 'button', text, class: value === current ? 'on' : '', 'aria-pressed': String(value === current),
-    dataset: { field: `${name}:${index}` }, onclick: () => pick(value),
-  })));
-}
-
-function entry(name: string, value: string, label: string, take: (text: string) => string): HTMLInputElement {
-  const input = h('input', { class: 'st-entry', type: 'text', value, dataset: { field: name }, 'aria-label': label }) as HTMLInputElement;
-  input.addEventListener('change', () => { input.value = take(input.value); });
-  return input;
-}
 
 function counter(name: 'reinforce_at' | 'sessions_under', seat: Seat, least: number, label: string, send: Send): HTMLInputElement {
   return entry(name, seat[name] === undefined ? '' : String(seat[name]), label, (text) => {
@@ -66,14 +54,20 @@ function opens(seat: Seat, send: Send): HTMLElement {
     }) : null);
 }
 
-export function paintSeatForm(panel: HTMLElement, seat: Seat, send: Send, onClose: () => void): void {
+export function paintSeatForm(panel: HTMLElement, seat: Seat, send: Send, onRemove: (() => void) | null, onClose: () => void): void {
   clear(panel);
   const brief = h('textarea', { class: 'st-entry', rows: '4', maxlength: '1500', dataset: { field: 'brief' }, 'aria-label': tp('structures.brief') }) as HTMLTextAreaElement;
   brief.value = seat.brief || '';
   brief.addEventListener('change', () => send({ field: 'brief', value: brief.value }));
   let within = seat.answer_within;
+  const name = entry('name', seat.name, tp('structures.seat_name'), (typed) => {
+    send({ field: 'name', value: typed });
+    return typed.trim() || seat.name;
+  });
+  name.classList.add('st-grow');
   appendAll(panel, [
     head(seat.name, onClose),
+    field(tp('structures.seat_name'), name),
     field(tp('structures.brief'), brief, h('p', { class: 'st-note', text: tp('structures.brief_note') })),
     field(tp('structures.level'), h('div', { class: 'st-line-of' },
       levelSelect('lowest', seat.levels.lowest || '', send), levelSelect('highest', seat.levels.highest, send))),
@@ -99,5 +93,7 @@ export function paintSeatForm(panel: HTMLElement, seat: Seat, send: Send, onClos
     field(tp('structures.cell_end'), choice('sessions_end',
       [[tp('structures.ends_stopped'), 'when_stopped'], [tp('structures.ends_delivered'), 'when_delivered']] as const, seat.sessions_end,
       (value) => send({ field: 'sessions_end', value }))),
+    h('button', { type: 'button', class: 'btn small danger', dataset: { field: 'remove' }, disabled: !onRemove, text: tp('structures.remove_seat'),
+      title: onRemove ? '' : tp('structures.remove_top'), onclick: () => onRemove?.() }),
   ]);
 }

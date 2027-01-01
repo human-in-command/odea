@@ -6,9 +6,11 @@ export interface StructureSource {
   load(): Promise<StructureView | null>;
   saveLayout(layout: Required<SheetLayout>): Promise<void>;
   savePlan(plan: Plan): Promise<void>;
+  create(view: StructureView): Promise<void>;
 }
 
 let shown: StructureView = EXAMPLE;
+
 
 export const source: StructureSource = {
   load: async () => shown,
@@ -17,5 +19,8 @@ export const source: StructureSource = {
   },
   savePlan: async (plan) => {
     shown = { ...shown, structure: { ...shown.structure, plan } };
+  },
+  create: async (view) => {
+    shown = view;
   },
 };

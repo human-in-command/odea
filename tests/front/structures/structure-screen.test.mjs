@@ -61,10 +61,10 @@ test('editing a seat redraws its block and keeps it chosen', async () => {
 test('a click on a thread shows who wakes, who enters and how it ends', () => {
   click(node('thread:incident'));
   assert.equal(panel.hidden, false);
-  assert.match(panel.textContent, /Ongoing incident/);
+  assert.equal(panel.querySelector('input').getAttribute('value'), 'Ongoing incident');
   assert.match(panel.textContent, /après l’ouverture · Technical/);
   assert.match(panel.textContent, /Quality/);
-  assert.equal(panel.querySelectorAll('li').length > 3, true);
+  assert.equal(panel.querySelectorAll('li').length, 3);
   view.querySelector('.st-close').click();
   assert.equal(panel.hidden, true);
 });
@@ -94,6 +94,25 @@ test('a dragged block is saved with every position shown', async () => {
   assert.equal(panel.hidden, true);
 });
 
+test('a seat and a thread are added from the tools, then removed', async () => {
+  await loadStructures();
+  const tool = (name) => view.querySelectorAll('button').find((button) => button.dataset.tool === name);
+  const removeIt = () => panel.querySelectorAll('button').find((button) => button.dataset.field === 'remove').click();
+  const count = () => view.querySelectorAll('.st-node').length;
+  const before = count();
+  tool('seat').click();
+  assert.equal(count(), before + 2);
+  removeIt();
+  assert.equal(count(), before);
+  tool('thread').click();
+  click(node('seat:billing'));
+  click(node('seat:quality'));
+  assert.equal(count(), before + 1);
+  assert.equal(panel.hidden, false);
+  removeIt();
+  assert.equal(count(), before);
+});
+
 test('without a structure the tab shows how to start, with nothing to press yet', async () => {
   const { load } = source;
   source.load = async () => null;
@@ -103,5 +122,5 @@ test('without a structure the tab shows how to start, with nothing to press yet'
   assert.equal(view.querySelectorAll('li').length, 3);
   const buttons = view.querySelectorAll('button');
   assert.equal(buttons.length, 4);
-  assert.ok(buttons.every((button) => button.disabled));
+  assert.equal(buttons.filter((button) => !button.disabled).length, 1);
 });

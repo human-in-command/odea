@@ -2,7 +2,7 @@ import { LEVELS } from './structure-model-pure.ts';
 import type { Level, Plan, Seat } from './structure-model-pure.ts';
 
 export type SeatChange =
-  | { field: 'brief'; value: string }
+  | { field: 'name' | 'brief'; value: string }
   | { field: 'lowest'; value: Level | '' }
   | { field: 'highest'; value: Level }
   | { field: 'held_by'; value: Seat['held_by'] }
@@ -12,6 +12,7 @@ export type SeatChange =
   | { field: 'answer_within'; value: string }
   | { field: 'sessions_end'; value: Seat['sessions_end'] };
 
+const NAME_MAX = 100;
 const BRIEF_MAX = 1500;
 const UNITS: Record<string, string> = { m: 'm', min: 'm', h: 'h', d: 'd', j: 'd' };
 
@@ -31,6 +32,9 @@ const rank = (level: Level): number => LEVELS.indexOf(level);
 function changed(seat: Seat, change: SeatChange): Seat {
   const next = { ...seat };
   switch (change.field) {
+    case 'name':
+      next.name = change.value.trim().slice(0, NAME_MAX) || seat.name;
+      break;
     case 'brief':
       next.brief = change.value.slice(0, BRIEF_MAX);
       break;
