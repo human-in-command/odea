@@ -95,8 +95,14 @@ func (bench *structureBench) handOver(pred, succ int64) {
 	if err != nil {
 		bench.t.Fatalf("request the handoff of %d: %v", pred, err)
 	}
+	bench.attach(request.ID, pred, succ)
+}
+
+func (bench *structureBench) attach(handoff, pred, succ int64) {
+	bench.t.Helper()
+	handoffs := bench.launches()
 	if err := postgres.NewTxManager(bench.pool).WithinTx(bench.ctx, func(txCtx context.Context) error {
-		done, _, err := handoffs.CompleteHandoffAttachment(txCtx, request.ID, pred, bench.claude, succ, "relay", nil, bench.now)
+		done, _, err := handoffs.CompleteHandoffAttachment(txCtx, handoff, pred, bench.claude, succ, "relay", nil, bench.now)
 		if err == nil && !done {
 			err = errors.New("the handoff did not complete")
 		}

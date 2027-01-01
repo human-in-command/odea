@@ -21,7 +21,7 @@ func TestSpawnNamesTheSeat(t *testing.T) {
 		{"no structure", nil, nil, false, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			sv, seen := mockService(t, func(recordedHTTP, *http.Request) *http.Response {
+			service, seen := mockService(t, func(recordedHTTP, *http.Request) *http.Response {
 				answer := map[string]any{"id": 7, "state": "requested"}
 				if tc.seat != nil {
 					answer["seat"] = tc.seat
@@ -29,7 +29,7 @@ func TestSpawnNamesTheSeat(t *testing.T) {
 				return jsonResp(200, answer)
 			})
 			argv := append([]string{"spawn", "42", "--machine", "alpha", "--project", "app", "--role", "Lot", "--level", "standard"}, tc.argv...)
-			out, _ := runCLI(t, sv, argv, nil).Get("output").(string)
+			out, _ := runCLI(t, service, argv, nil).Get("output").(string)
 			if len(*seen) != 1 || strings.Contains(string((*seen)[0].RawBody), `"seat":"desk"`) != tc.sent {
 				t.Fatalf("calls: %+v", *seen)
 			}
@@ -41,12 +41,12 @@ func TestSpawnNamesTheSeat(t *testing.T) {
 }
 
 func TestSpawnAgainKeepsTheSeat(t *testing.T) {
-	sv, _ := mockService(t, func(recordedHTTP, *http.Request) *http.Response {
+	service, _ := mockService(t, func(recordedHTTP, *http.Request) *http.Response {
 		return jsonResp(200, map[string]any{"offers": []any{map[string]any{
 			"machine": "alpha", "tools": []any{"codex"}, "project": "approved", "missing": []any{},
 		}}})
 	})
-	out, _ := runCLI(t, sv, []string{"spawn", "42", "--project", "app", "--role", "Lot", "--seat", "desk"}, nil).Get("output").(string)
+	out, _ := runCLI(t, service, []string{"spawn", "42", "--project", "app", "--role", "Lot", "--seat", "desk"}, nil).Get("output").(string)
 	if !strings.Contains(out, "--seat desk") {
 		t.Errorf("--seat lost in: %s", out)
 	}

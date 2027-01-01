@@ -11,30 +11,39 @@ import (
 )
 
 func freeEndedSeats(ctx context.Context, querier Querier, now time.Time, sessionIDs ...int64) error {
+	return freeSeatsOfEnded(ctx, querier, now, sessionIDs, false)
+}
+
+func freeSeatsOfEnded(ctx context.Context, querier Querier, now time.Time, sessionIDs []int64, asleepToo bool) error {
 	ends := map[int64]domain.SeatHoldEnd{}
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var holdID int64
 		var reason string
-		var abandoned bool
-		if err := rows.Scan(&holdID, &reason, &abandoned); err != nil {
+		var abandoned, asleep bool
+		if err := rows.Scan(&holdID, &reason, &abandoned, &asleep); err != nil {
 			return err
 		}
 		ends[holdID] = domain.SeatHoldEndOfSession(domain.SessionEndReason(reason), abandoned)
+		if asleep {
+			ends[holdID] = domain.SeatHoldMachineRevoked
+		}
 		return nil
 	}, `
 		SELECT h.id, held.end_reason,
 		       EXISTS (SELECT 1 FROM handoffs gone
 		               WHERE gone.session_id = held.id AND gone.state = 'abandoned' AND gone.abandoned_at > held.ended_at
-		                 AND COALESCE(gone.abandon_cause, '') <> ALL($2::text[]))
+		                 AND COALESCE(gone.abandon_cause, '') <> ALL($2::text[])),
+		       EXISTS (SELECT 1 FROM handoffs asleep WHERE asleep.session_id = held.id AND asleep.state = 'hibernated')
 		FROM seat_holds h
 		JOIN session_lineages l ON l.id = h.lineage_id
 		JOIN sessions held ON held.id = l.current_session_id
 		WHERE h.ended_at IS NULL AND held.ended_at IS NOT NULL AND held.id = ANY($1::bigint[])
 		  AND NOT EXISTS (SELECT 1 FROM handoffs next
-		                  WHERE next.session_id = held.id AND next.state IN ('handoff_note', 'launch', 'hibernated'))
+		                  WHERE next.session_id = held.id
+		                    AND (next.state IN ('handoff_note', 'launch') OR (next.state = 'hibernated' AND NOT $3::boolean)))
 		ORDER BY h.id
 		FOR NO KEY UPDATE OF h
-	`, sessionIDs, []string{string(domain.HandoffAbandonSessionEnded), string(domain.HandoffAbandonSleepCancelled)}); err != nil {
+	`, sessionIDs, []string{string(domain.HandoffAbandonSessionEnded), string(domain.HandoffAbandonSleepCancelled)}, asleepToo); err != nil {
 		return fmt.Errorf("find the places left by sessions %v: %w", sessionIDs, err)
 	}
 	for holdID, end := range ends {
@@ -48,6 +57,14 @@ func freeEndedSeats(ctx context.Context, querier Querier, now time.Time, session
 }
 
 func freeEndedSeatsOfMachine(ctx context.Context, querier Querier, machineID int64, now time.Time) error {
+	sessionIDs, err := seatedEndedSessions(ctx, querier, `a.machine_id = $1`, machineID)
+	if err != nil {
+		return fmt.Errorf("machine %d: %w", machineID, err)
+	}
+	return freeSeatsOfEnded(ctx, querier, now, sessionIDs, true)
+}
+
+func seatedEndedSessions(ctx context.Context, querier Querier, conditionSQL string, args ...any) ([]int64, error) {
 	var sessionIDs []int64
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var sessionID int64
@@ -62,15 +79,16 @@ func freeEndedSeatsOfMachine(ctx context.Context, querier Querier, machineID int
 		JOIN session_lineages l ON l.id = h.lineage_id
 		JOIN sessions held ON held.id = l.current_session_id
 		JOIN agents a ON a.id = held.agent_id
-		WHERE h.ended_at IS NULL AND held.ended_at IS NOT NULL AND a.machine_id = $1
-	`, machineID); err != nil {
-		return fmt.Errorf("find the seated sessions of machine %d: %w", machineID, err)
+		WHERE h.ended_at IS NULL AND held.ended_at IS NOT NULL AND `+conditionSQL+`
+	`, args...); err != nil {
+		return nil, fmt.Errorf("find the ended sessions that hold a seat: %w", err)
 	}
-	return freeEndedSeats(ctx, querier, now, sessionIDs...)
+	return sessionIDs, nil
 }
 
 func (r *WorkerRepo) FreeUnclaimedSeats(ctx context.Context, finishedBefore, now time.Time) (int, error) {
-	tag, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+	querier := QuerierFromContext(ctx, r.pool)
+	tag, err := querier.Exec(ctx, `
 		UPDATE seat_holds h
 		SET ended_at = $2, end_reason = $3
 		FROM actions act
@@ -80,5 +98,15 @@ func (r *WorkerRepo) FreeUnclaimedSeats(ctx context.Context, finishedBefore, now
 	if err != nil {
 		return 0, fmt.Errorf("free the places of launches that brought no session: %w", err)
 	}
-	return int(tag.RowsAffected()), nil
+	forgotten, err := seatedEndedSessions(ctx, querier, `NOT EXISTS (SELECT 1 FROM handoffs next
+		WHERE next.session_id = held.id AND next.state IN ('handoff_note', 'launch', 'hibernated'))`)
+	if err != nil {
+		return 0, err
+	}
+	if len(forgotten) > 0 {
+		if err := freeEndedSeats(ctx, querier, now, forgotten...); err != nil {
+			return 0, err
+		}
+	}
+	return int(tag.RowsAffected()) + len(forgotten), nil
 }

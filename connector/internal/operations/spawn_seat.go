@@ -11,7 +11,7 @@ func spawnSeatLine(asked string, seat *apiv3.LaunchSeat) string {
 	case seat != nil && seat.Held != "":
 		return fmt.Sprintf("it will hold the seat %q", seat.Held)
 	case seat != nil && asked != "":
-		return fmt.Sprintf("it will hold no seat: %q is not a seat you can launch into at this level; it counts for the seat %q", asked, seat.LaunchedBy)
+		return fmt.Sprintf("it will hold no seat: %q is not a seat you can launch into; it counts for the seat %q", asked, seat.LaunchedBy)
 	case seat != nil:
 		return fmt.Sprintf("it will hold no planned seat; it counts for the seat %q (--seat <key> names one)", seat.LaunchedBy)
 	case asked != "":

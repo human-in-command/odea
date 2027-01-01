@@ -17,21 +17,21 @@ type formerSeatHold struct {
 	id          int64
 	ownerUserID int64
 	hold        domain.SeatHold
-	open        bool
+	endedAt     *time.Time
 }
 
 func lastSeatHold(ctx context.Context, querier Querier, whereSQL string, id int64) (formerSeatHold, bool, error) {
 	var former formerSeatHold
 	var seat, launchedBy, end string
 	err := querier.QueryRow(ctx, `
-		SELECT h.id, st.owner_user_id, h.crew_id, COALESCE(h.seat_key, ''), COALESCE(h.launched_by_key, ''), h.lineage_id, h.action_id, h.ended_at IS NULL, COALESCE(h.end_reason, '')
+		SELECT h.id, st.owner_user_id, h.crew_id, COALESCE(h.seat_key, ''), COALESCE(h.launched_by_key, ''), h.lineage_id, h.action_id, h.ended_at, COALESCE(h.end_reason, '')
 		FROM seat_holds h
 		JOIN crews c ON c.id = h.crew_id
 		JOIN structures st ON st.id = c.structure_id
 		WHERE `+whereSQL+` = $1
-		ORDER BY h.ended_at IS NULL DESC, h.id DESC
+		ORDER BY h.ended_at IS NULL DESC, h.ended_at DESC, h.id DESC
 		LIMIT 1
-	`, id).Scan(&former.id, &former.ownerUserID, &former.hold.CrewID, &seat, &launchedBy, &former.hold.LineageID, &former.hold.ActionID, &former.open, &end)
+	`, id).Scan(&former.id, &former.ownerUserID, &former.hold.CrewID, &seat, &launchedBy, &former.hold.LineageID, &former.hold.ActionID, &former.endedAt, &end)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return formerSeatHold{}, false, nil
 	}
@@ -47,6 +47,11 @@ func (r *OrchestrationRepo) SeatLaunchedSession(ctx context.Context, actionID, s
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
 		reserved, found, err := lastSeatHold(txCtx, querier, "h.action_id", actionID)
+		if err == nil && !found {
+			if err = reserveForLateRelief(txCtx, querier, actionID, now); err == nil {
+				reserved, found, err = lastSeatHold(txCtx, querier, "h.action_id", actionID)
+			}
+		}
 		if err != nil || !found || reserved.hold.LineageID != nil {
 			return err
 		}
@@ -63,9 +68,13 @@ func (r *OrchestrationRepo) SeatLaunchedSession(ctx context.Context, actionID, s
 		}
 		reserved.hold.LineageID, reserved.hold.StartedAt = &lineageID, now
 		arrival.SeatName, held, err = returnToSeat(txCtx, querier, r.crypto, reserved, reserved.hold.End == domain.SeatHoldLaunchFailed)
-		arrival.Lost = !held && reserved.hold.Seat != ""
 		if err != nil {
 			return err
+		}
+		if !held && reserved.hold.Seat != "" {
+			if arrival.Lost, err = holdsNoSeat(txCtx, querier, lineageID); err != nil {
+				return err
+			}
 		}
 		if _, err := querier.Exec(txCtx, `
 			UPDATE seat_holds SET lineage_id = $2 WHERE id = $1 AND lineage_id IS NULL
@@ -104,12 +113,15 @@ func returnLineageToSeat(ctx context.Context, querier Querier, crypto contentCry
 		return nil
 	}
 	former, found, err := lastSeatHold(ctx, querier, "h.lineage_id", *lineageID)
-	if err != nil || !found || former.open || !slices.Contains(domain.SeatHoldEndsGivingBack(), former.hold.End) {
+	if err != nil || !found || former.endedAt == nil || !slices.Contains(domain.SeatHoldEndsGivingBack(), former.hold.End) {
 		return err
 	}
 	former.hold.ActionID, former.hold.StartedAt = nil, now
-	_, _, err = returnToSeat(ctx, querier, crypto, former, true)
-	return err
+	seatName, held, err := returnToSeat(ctx, querier, crypto, former, true)
+	if err != nil || held || former.hold.Seat == "" {
+		return err
+	}
+	return tellPlaceIsGone(ctx, querier, crypto, sessionID, *lineageID, *former.endedAt, domain.SeatArrival{SeatName: seatName, Lost: true}, now)
 }
 
 func returnToSeat(ctx context.Context, querier Querier, crypto contentCrypto, former formerSeatHold, allowed bool) (string, bool, error) {
@@ -162,10 +174,7 @@ func readCrewSeat(ctx context.Context, querier Querier, crypto contentCrypto, ow
 }
 
 func (r *OrchestrationRepo) RepeatSeatReservation(ctx context.Context, failedActionID, nextActionID int64, now time.Time) error {
-	ends := []string{string(domain.SeatHoldLaunchFailed)}
-	for _, end := range domain.SeatHoldEndsGivingBack() {
-		ends = append(ends, string(end))
-	}
+	ends := append(seatHoldEndsGivingBack(), string(domain.SeatHoldLaunchFailed))
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		INSERT INTO seat_holds (crew_id, seat_key, launched_by_key, action_id, started_at)
 		SELECT former.crew_id, former.seat_key, former.launched_by_key, $2::bigint, $3::timestamptz
@@ -174,35 +183,6 @@ func (r *OrchestrationRepo) RepeatSeatReservation(ctx context.Context, failedAct
 		ON CONFLICT DO NOTHING
 	`, failedActionID, nextActionID, now, ends); err != nil {
 		return fmt.Errorf("keep the place of launch %d for launch %d: %w", failedActionID, nextActionID, err)
-	}
-	return nil
-}
-
-func (r *OrchestrationRepo) SignalCurrentRelay(ctx context.Context, sessionID int64, line string, now time.Time) error {
-	querier := QuerierFromContext(ctx, r.pool)
-	var relayID, agentID int64
-	err := querier.QueryRow(ctx, `
-		SELECT relay.id, relay.agent_id
-		FROM sessions s
-		LEFT JOIN session_lineages l ON l.id = s.lineage_id
-		JOIN sessions relay ON relay.id = COALESCE(l.current_session_id, s.id)
-		WHERE s.id = $1 AND relay.ended_at IS NULL
-	`, sessionID).Scan(&relayID, &agentID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("find the current relay of session %d: %w", sessionID, err)
-	}
-	sealed, keyID, err := r.crypto.sealBreadcrumbLine(ctx, querier, agentID, nil, line)
-	if err != nil {
-		return fmt.Errorf("seal a signal for session %d: %w", relayID, err)
-	}
-	if _, err := querier.Exec(ctx, `
-		INSERT INTO breadcrumbs (to_agent, to_session, kind, line, created_at, content_key_id)
-		VALUES ($1, $2, 'signal', $3, $4, $5)
-	`, agentID, relayID, sealed, now, keyID); err != nil {
-		return fmt.Errorf("signal session %d: %w", relayID, err)
 	}
 	return nil
 }

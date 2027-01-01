@@ -9,10 +9,15 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (bench *structureBench) designate(session int64) {
+func (bench *structureBench) supportTeam() int64 {
 	bench.t.Helper()
 	organization := bench.id(`INSERT INTO organizations (name) VALUES ('example') RETURNING id`)
-	team := bench.id(`INSERT INTO teams (organization_id, name, is_default) VALUES ($1, 'support', TRUE) RETURNING id`, organization)
+	return bench.id(`INSERT INTO teams (organization_id, name, is_default) VALUES ($1, 'support', TRUE) RETURNING id`, organization)
+}
+
+func (bench *structureBench) designate(session int64) {
+	bench.t.Helper()
+	team := bench.supportTeam()
 	if err := postgres.NewMessagingRepo(bench.pool).UpsertTeamAvailability(bench.ctx, bench.claude, team, "both", bench.user, &session, bench.now); err != nil {
 		bench.t.Fatalf("make session %d a liaison: %v", session, err)
 	}
@@ -43,6 +48,17 @@ func TestLiaisonNeverHoldsASeatPG(t *testing.T) {
 	bench.open(crew)
 }
 
+func TestLaunchedLiaisonLosesItsSeatPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew, liaison := bench.crewOf(1), bench.declare("aaaaa")
+	hold := bench.seat(crew, liaison)
+	availability := bench.id(`INSERT INTO availabilities (agent_id, team_id, direction, granted_by) VALUES ($1, $2, 'both', $3) RETURNING id`, bench.claude, bench.supportTeam(), bench.user)
+	if err := bench.launches().LinkAvailabilityLiaison(ctx, availability, liaison, bench.now); err != nil {
+		t.Fatalf("link the liaison: %v", err)
+	}
+	bench.ended(crew, hold, domain.SeatHoldFreedByOwner)
+}
+
 func TestUnknownLevelHoldsNoLimitedSeatPG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	crew, session := bench.crewOf(2), bench.declare("aaaaa")
@@ -53,6 +69,12 @@ func TestUnknownLevelHoldsNoLimitedSeatPG(t *testing.T) {
 	}
 	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", action, unknown, bench.now); !errors.Is(err, domain.ErrSeatLevelUnknown) {
 		t.Errorf("reserve for an unknown level: %v, want a refusal", err)
+	}
+	if _, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, domain.SeatPlacement{Level: domain.CognitiveLevelMax}, bench.now); !errors.Is(err, domain.ErrSeatLevelOutside) {
+		t.Errorf("seat a level above the highest: %v, want a refusal", err)
+	}
+	if _, err := bench.crews.HoldSeat(ctx, bench.user, crew, "billing", session, domain.SeatPlacement{ByOwner: true}, bench.now); !errors.Is(err, domain.ErrSeatNotPlanned) {
+		t.Errorf("the owner seats a session out of the plan: %v, want a refusal", err)
 	}
 	if _, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, known, bench.now); err != nil {
 		t.Errorf("seat a known level: %v", err)

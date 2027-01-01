@@ -279,11 +279,6 @@ type LaunchResult struct {
 	Seat    *LaunchSeat `json:"seat,omitempty"`
 }
 
-type LaunchSeat struct {
-	Held       string `json:"held"`
-	LaunchedBy string `json:"launched_by"`
-}
-
 // TerminateLaunchActionResponse is returned by POST /api/v3/actions/{action_id}/terminate.
 type TerminateLaunchActionResponse struct {
 	Action    Action `json:"action"`

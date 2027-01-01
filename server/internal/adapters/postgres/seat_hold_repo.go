@@ -85,9 +85,12 @@ func (r *CrewRepo) openSeat(ctx context.Context, querier Querier, ownerUserID, c
 	if err := lockOwnedCrew(ctx, querier, ownerUserID, crewID); err != nil {
 		return err
 	}
-	seat, _, _, err := readCrewSeat(ctx, querier, r.crypto, ownerUserID, crewID, key)
+	seat, planned, _, err := readCrewSeat(ctx, querier, r.crypto, ownerUserID, crewID, key)
 	if err != nil {
 		return err
+	}
+	if !planned {
+		return fmt.Errorf("seat %s of crew %d: %w", key, crewID, domain.ErrSeatNotPlanned)
 	}
 	if err := seat.Levels.Admit(placement); err != nil {
 		return fmt.Errorf("seat %s of crew %d: %w", key, crewID, err)

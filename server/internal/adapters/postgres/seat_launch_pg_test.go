@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -70,13 +71,96 @@ func TestLaunchedSessionHoldsTheNamedSeatPG(t *testing.T) {
 	}{
 		"a colleague":      {desk, "desk", domain.SeatHold{Seat: "desk", LaunchedBy: "desk"}},
 		"the seat above":   {desk, "lead", domain.SeatHold{LaunchedBy: "desk"}},
-		"an unknown seat":  {heir, "nowhere", domain.SeatHold{LaunchedBy: "lead"}},
 		"no seat named":    {heir, "", domain.SeatHold{LaunchedBy: "lead"}},
 		"outside the plan": {bench.declare("zzzzz"), "desk", domain.SeatHold{}},
 	} {
 		_, got := bench.launchInto(launch.launcher, launch.seat)
 		if (got == nil) != (launch.want.LaunchedBy == "") || (got != nil && (got.Seat != launch.want.Seat || got.LaunchedBy != launch.want.LaunchedBy || got.CrewID != crew)) {
 			t.Errorf("%s: %+v, want %+v", name, got, launch.want)
+		}
+	}
+}
+
+func TestLaunchIntoASeatThatCannotTakeItIsRefusedPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew, lead, outsider := bench.team(), bench.declare("aaaaa"), bench.declare("zzzzz")
+	if _, err := bench.crews.HoldSeat(ctx, bench.user, crew, "lead", lead, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
+		t.Fatalf("seat the lead: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		launch domain.SeatLaunch
+		want   error
+	}{
+		"a seat out of the plan":    {domain.SeatLaunch{LauncherSessionID: lead, Seat: "nowhere", Level: domain.CognitiveLevelStandard}, domain.ErrSeatNotPlanned},
+		"a level above the highest": {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk", Level: domain.CognitiveLevelMax}, domain.ErrSeatLevelOutside},
+		"a level not known":         {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk"}, domain.ErrSeatLevelUnknown},
+		"the seat below":            {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk", Level: domain.CognitiveLevelStandard}, nil},
+		"outside the structure":     {domain.SeatLaunch{LauncherSessionID: outsider, Seat: "nowhere"}, nil},
+	} {
+		if err := bench.launches().CheckLaunchedSeat(ctx, tc.launch); !errors.Is(err, tc.want) {
+			t.Errorf("%s, checked: %v, want %v", name, err, tc.want)
+		}
+		if tc.want == nil {
+			continue
+		}
+		tc.launch.ActionID = bench.launch(lead)
+		if hold, err := bench.launches().ReserveLaunchedSeat(ctx, tc.launch, bench.now); hold != nil || !errors.Is(err, tc.want) {
+			t.Errorf("%s, reserved: %+v, %v, want %v", name, hold, err, tc.want)
+		}
+	}
+	bench.open(crew, lead)
+}
+
+func TestReliefArrivedTooLatePG(t *testing.T) {
+	for name, tc := range map[string]struct {
+		end  apiv3.SessionEndReason
+		full bool
+		free bool
+		lost bool
+		back bool
+	}{
+		"a wake-up, its place is taken":      {end: apiv3.SessionEndHibernated, full: true, lost: true},
+		"a wake-up, its place is still free": {end: apiv3.SessionEndHibernated, back: true},
+		"a handoff, its place is taken":      {end: apiv3.SessionEndHandoff, full: true, lost: true},
+		"the owner had freed the place":      {end: apiv3.SessionEndHibernated, free: true},
+	} {
+		ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+		crew, former := bench.crewOf(1), bench.declare("aaaaa")
+		hold := bench.seat(crew, former)
+		action, handoff := bench.launch(former), bench.pending(former, domain.HandoffStateLaunch)
+		pgExec(t, ctx, bench.pool, `UPDATE handoffs SET action_id = $2 WHERE id = $1`, handoff, action)
+		bench.close(former, tc.end)
+		if tc.free {
+			if err := bench.crews.EndSeatHold(ctx, bench.user, hold, domain.SeatHoldFreedByOwner, bench.now); err != nil {
+				t.Fatalf("%s: free the place: %v", name, err)
+			}
+		}
+		if failed, err := bench.launches().FailSpawnAction(ctx, action, []byte(`{"expired":true}`), bench.now); err != nil || !failed {
+			t.Fatalf("%s: expire the launch: %v, %v", name, failed, err)
+		}
+		later := bench.now.Add(time.Minute)
+		if _, err := postgres.NewWorkerRepo(bench.pool).AbandonHandoff(ctx, handoff, domain.HandoffAbandonLaunchFailed, "expired", later); err != nil {
+			t.Fatalf("%s: abandon the relief: %v", name, err)
+		}
+		bench.open(crew)
+		other := bench.declare("bbbbb")
+		if tc.full {
+			bench.seat(crew, other)
+		}
+		late := bench.declare("ccccc")
+		for _, lost := range []bool{tc.lost, false} {
+			arrival, err := bench.launches().SeatLaunchedSession(ctx, action, late, later)
+			if err != nil || arrival.Lost != lost || (lost && arrival.SeatName != "Front desk") {
+				t.Errorf("%s: late arrival = %+v, %v, want lost %v: it is said once", name, arrival, err, lost)
+			}
+		}
+		switch {
+		case tc.full:
+			bench.open(crew, other)
+		case tc.back:
+			bench.open(crew, late)
+		default:
+			bench.open(crew)
 		}
 	}
 }
