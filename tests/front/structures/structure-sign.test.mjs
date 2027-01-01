@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+
+import { installDom } from '../for-you/for-you-fake-dom.mjs';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
+import { seatMark, seatsBySession, signsSig, structureChipTipKey } from '../../../web/js/structures/structure-sign-pure.ts';
+
+const { restore } = installDom();
+globalThis.addEventListener ??= () => {};
+globalThis.removeEventListener ??= () => {};
+globalThis.dispatchEvent ??= () => true;
+globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+const { pplChip } = await import('../../../web/js/participants/participants.ts');
+const { holdSigns, originSign, seatSign, structureChip } = await import('../../../web/js/structures/structure-sign.ts');
+const { wakeupsBanner } = await import('../../../web/js/wakeups/wakeups-display.ts');
+setAppLanguage('fr');
+
+const structure = { structure_id: 3, structure_name: 'Support client', crew_id: 5, crew_name: 'Jour' };
+const origin = (kind, structureId = 3) => ({ crew_id: 5, structure_id: structureId, version: 1, kind, key: 'k' });
+const seated = { session_id: 7, agent_type: 'claude', session_code: 'ab12', handle: 'd@odea', repo: 'odea',
+  name: 'Diagnostic', session_role: 'Diagnostic', structure_seat: { key: 'tech', name: 'Technique' } };
+const thread = { id: 12, structure, structure_origin: origin('thread'), participants: [seated, { session_id: 8 }] };
+
+function descendants(node, out = []) {
+  for (const child of node.children || []) { out.push(child); descendants(child, out); }
+  return out;
+}
+const signsIn = (node) => descendants(node).filter((child) => child.classList?.contains('st-sign'));
+
+test('only a thread the structure created says so; an attached one says it was attached', () => {
+  assert.equal(structureChipTipKey(thread), 'fil.structure_created');
+  assert.equal(structureChipTipKey({ structure }), 'fil.structure_attached');
+  assert.equal(structureChipTipKey({ structure, structure_origin: origin('template') }), null);
+  assert.equal(structureChipTipKey({}), null);
+});
+
+test('the seat name is written only when it differs from the name shown', () => {
+  assert.deepEqual(seatMark({ key: 'a', name: 'Accueil' }, 'Support client', 'accueil '),
+    { label: '', tip: 'Accueil, Support client' });
+  assert.equal(seatMark({ key: 't', name: 'Technique' }, 'Support client', 'Diagnostic').label, 'Technique');
+});
+
+test('no seat is read on a thread outside any structure', () => {
+  assert.equal(seatsBySession({ participants: [seated] }).size, 0);
+  assert.deepEqual([...seatsBySession(thread).keys()], [7]);
+  assert.notEqual(signsSig(thread), signsSig({ participants: [seated] }));
+});
+
+test('a thread without a structure gets no chip, no seat and no sign', () => {
+  holdSigns({ participants: [{ session_id: 7 }] });
+  assert.equal(structureChip({}), null);
+  assert.equal(seatSign(seated, 'Diagnostic'), null);
+  assert.equal(originSign({ body: 'by hand' }), null);
+  assert.equal(signsIn(pplChip({ ...seated, structure_seat: undefined }, null, () => {}, false, false, null)).length, 0);
+});
+
+test('a structure thread names the structure, and marks the seat of each agent', () => {
+  holdSigns(thread);
+  assert.equal(structureChip(thread).textContent, 'Structure Support client');
+  const [sign] = signsIn(pplChip(seated, null, () => {}, false, false, null));
+  assert.equal(sign.textContent, 'Technique');
+  assert.equal(sign.getAttribute('aria-label'), 'Technique, Support client');
+  assert.equal(seatSign({ session_id: 8 }, 'Relevés'), null);
+  assert.equal(seatSign(seated, 'Diagnostic', 99), null);
+  assert.equal(seatSign(seated, 'Technique', 12).textContent, '');
+});
+
+test('a wake-up carries the sign only when the structure set it', () => {
+  holdSigns(thread);
+  const wakeup = { number: 1, body: 'check', next_at: '2030-01-02T07:40:00Z' };
+  assert.equal(signsIn(wakeupsBanner([wakeup], () => {})).length, 0);
+  const [sign] = signsIn(wakeupsBanner([{ ...wakeup, structure_origin: origin('seat') }], () => {}));
+  assert.equal(sign.getAttribute('aria-label'), 'Structure Support client');
+  assert.equal(originSign({ structure_origin: origin('seat', 9) }).getAttribute('aria-label'), 'Structure');
+});
+
+after(() => restore());

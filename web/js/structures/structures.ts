@@ -168,6 +168,12 @@ async function openStructure(id: number): Promise<void> {
   if (screen) openList(screen, 'structures');
 }
 
+export function aimStructure(id: number): void {
+  if (screen?.dirty) return;
+  chooseStructure(id);
+  crewShown = null;
+}
+
 async function loadList(shown: Screen, name: List): Promise<void> {
   if (name === 'about' || name === 'structures') return;
   try {

@@ -13,6 +13,7 @@ import { layerPath, validRef } from './documents-screen-pure.ts';
 import { icon, pinIcon } from '../attachments/attachments.ts';
 import { recordImages } from '../viewer/viewer.ts';
 import { authorName, refreshPillsDocuments } from '../messages/messages.ts';
+import { originSign } from '../structures/structure-sign.ts';
 
 export type DocLine = { key?: string, id?: number, genre?: string, title?: string,
    created_at?: string, seen_at?: string | null, state?: string | null,
@@ -288,7 +289,8 @@ function documentLine(tid: number, l: DocLine, summary: { total?: number } | und
     h('span', { class: 'doc-l-m' },
       modifiedTagInMeta ? h('span', { class: 'doc-l-mod', text: tp('docs.state_modifie'), title: fresh }) : null,
       h('span', { class: 'doc-l-m-txt', text: account }),
-      timestamp ? h('span', { class: 'doc-l-m-dt', text: timestamp }) : null)));
+      timestamp ? h('span', { class: 'doc-l-m-dt', text: timestamp }) : null,
+      group === 'epingle' ? originSign(l, false) : null)));
   const actions: HTMLElement[] = [];
   if (togglePin && !l.archived_at && group !== 'prep') {
     const pin = h('button', {

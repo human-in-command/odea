@@ -11,6 +11,7 @@ import { clockIcon, threadPill, wakeupsBanner } from '../wakeups/wakeups-display
 import { dateTime, sortActiveWakeups } from '../wakeups/wakeups-display-pure.ts';
 import { cardSummary, setBy, terminatedLine, wakeupLine, wakeupsSig } from '../wakeups/wakeups-pure.ts';
 import { formWakeup } from '../wakeups/wakeups-ui.ts';
+import { originSign } from '../structures/structure-sign.ts';
 import { ic, isTeamThread, teamScopeLabel, threadEssence, threadTagsHead } from './thread-prefs.ts';
 
 export type ThreadDetail = import('./thread-prefs.ts').ThreadDetail;
@@ -165,6 +166,7 @@ function activeWakeup(t: ThreadDetail, r: Wakeup) {
       h('span', { class: 'pt-fill' }),
       withdraw),
     txtEl,
+    originSign(r),
     status);
 }
 
@@ -199,7 +201,8 @@ export function updateWakeups(card: HTMLElement, t: ThreadDetail) {
       terminatedOnes.map((r: Wakeup) => h('div', { class: 'reveil finished', dataset: { n: r.number } },
         h('div', { class: 'wakeup-head' },
           h('span', { class: 'wakeup-text' }, clockIcon(),
-            h('span', { text: ` ${r.number} · ${r.body}` }))),
+            h('span', { text: ` ${r.number} · ${r.body}` })),
+          originSign(r)),
         h('div', { class: 'meta', text: terminatedLine(r) }),
         setBy(r) ? h('div', { class: 'meta', text: setBy(r) }) : null))));
   }

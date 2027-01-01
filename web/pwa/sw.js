@@ -651,6 +651,8 @@ const MODULES = [
   'structures/structure-seat-form.ts',
   'structures/structure-sheet.ts',
   'structures/structure-shelf.ts',
+  'structures/structure-sign-pure.ts',
+  'structures/structure-sign.ts',
   'structures/structure-source.ts',
   'structures/structure-thread-edit-pure.ts',
   'structures/structure-thread-form.ts',

@@ -19,6 +19,7 @@ import { messageRenderSig } from './message-diff-pure.ts';
 import { secretEl } from './secret.ts';
 import { getCurrentUser } from '../shell/state.ts';
 import { isSummaryFlipEligible, shouldCollapseRestoreScroll, shouldFlipOnKey } from './summary-flip-pure.ts';
+import { seatSign } from '../structures/structure-sign.ts';
 import { chevronDownIcon, chevronUpIcon, focusExpandIcon, openFocusSheet } from './summary-focus-sheet.ts';
 import { questionOptionTexts, matchReplyOptions, isPureChoiceReply, pillDoc, evidenceEl, messageFilesEl, carrierCapsuleEl, requestOptionsEl, requestEachAnswersEl, stakesEl } from './messages-card-parts.ts';
 
@@ -88,6 +89,7 @@ function msgHead(m: CardMessage, deleteBtn?: HTMLElement | null) {
       col ? h('span', { class: 'sess-dot', style: col, 'aria-hidden': 'true' }) : null,
       human || !a || !a.session_code ? h('span', { class: 'msg-name', text: authorName(a) })
         : h('span', { class: 'msg-name', style: col, text: doSessionName(a) }),
+      human || !a ? null : seatSign(a, doSessionName(a), m.thread_id),
       lentOwner ? h('span', { class: 'msg-lent', text: tp('disp.lent_by', { qui: lentOwner }) }) : null,
       m.for ? h('span', { class: 'msg-for', title: forTitle(m.for),
         text: tp('msg.for_x', { nom: forName(m.for) }) }) : null,
