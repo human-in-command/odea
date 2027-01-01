@@ -23,9 +23,9 @@ func TestChooseSeatReceiverPrefersFewestOpenRequestsThenOldest(t *testing.T) {
 
 func TestOpenSeatsForListsOnlySeatsOpenToTheAudience(t *testing.T) {
 	plan := StructurePlan{Seats: []Seat{
-		{Key: "billing", Name: "Billing", OpensThreads: &SeatThreadOpening{OnRequestOf: []SeatThreadRequester{SeatThreadForOutside}}},
-		{Key: "agents", Name: "Agents", OpensThreads: &SeatThreadOpening{OnRequestOf: []SeatThreadRequester{SeatThreadForOwnerAgents}}},
-		{Key: "closed", Name: "Closed"},
+		{Key: "billing", Name: "Billing", Above: "top", OpensThreads: &SeatThreadOpening{OnRequestOf: []SeatThreadRequester{SeatThreadForOutside}}},
+		{Key: "agents", Name: "Agents", Above: "top", OpensThreads: &SeatThreadOpening{OnRequestOf: []SeatThreadRequester{SeatThreadForOwnerAgents}}},
+		{Key: "closed", Name: "Closed", Above: "top"},
 		{Key: "top", Name: "Top"},
 	}}
 	outside := OpenSeatsFor(9, "Support", "Keep the desk", plan, PlanPartyOutside)
