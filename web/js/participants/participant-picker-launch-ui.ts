@@ -227,7 +227,7 @@ export function renderEffortUi(ctx: PickerContext, onModelEffortChange: () => vo
           text: opt.txt,
           onclick: () => {
             draft.effort = opt.id; draft.level = ''; draft.touched = true;
-            renderEffortUi(ctx, onModelEffortChange); ctx.updateArbitrationUi();
+            renderEffortUi(ctx, onModelEffortChange); ctx.updateArbitrationUi(); ctx.updateSentenceAndFooter();
           },
         }))),
     );

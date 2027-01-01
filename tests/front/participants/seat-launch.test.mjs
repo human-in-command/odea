@@ -22,7 +22,7 @@ async function openSeat(answers) {
         body = answers.shift() || {};
         status = body.status || 200;
       } else if (path.includes('/candidates')) body = { sessions: [], agents: [] };
-      else if (path.includes('/launch')) body = { active: true, offers: [{ machine: 'box', tool: 'opencode', repositories: ['app'], models: [{ id: 'm1', default: true }] }], unavailable: [] };
+      else if (path.includes('/launch')) body = { active: true, offers: [{ machine: 'box', tool: 'opencode', repositories: ['app'], efforts: ['low', 'high'], models: [{ id: 'm1', default: true }] }], unavailable: [] };
       return { ok: status < 400, status, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) };
     },
   });
@@ -91,4 +91,14 @@ test('editing the form withdraws the question, and Launch sends what is on scree
   assert.equal(posts[1].body.brief, 'Check the totals');
   assert.equal(posts[1].body.confirm_exhausted, undefined);
   assert.equal(launched(), 1);
+});
+
+test('another effort withdraws the question', async () => {
+  const { one, go } = await openSeat([exhausted]);
+  go().dispatchEvent({ type: 'click' });
+  await tick();
+  const asked = () => document.body.querySelectorAll('.cp-request').filter((box) => !box.hidden).length;
+  assert.equal(asked(), 1);
+  one('.fp-effort-seg').querySelectorAll('button').find((button) => button.textContent === 'high').dispatchEvent({ type: 'click' });
+  assert.equal(asked(), 0);
 });
