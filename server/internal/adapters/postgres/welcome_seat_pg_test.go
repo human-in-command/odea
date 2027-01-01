@@ -48,7 +48,7 @@ func TestSuccessorReadsTheSameSeatPG(t *testing.T) {
 
 	bench.handOver(seated, heir)
 	after := read(bench.user, heir)
-	if after == nil || after.Seat != before.Seat || !reflect.DeepEqual(after.Plan, before.Plan) || reflect.DeepEqual(after.Holders["desk"], before.Holders["desk"]) {
+	if after == nil || after.Seat != before.Seat || !reflect.DeepEqual(after.Plan, before.Plan) || !reflect.DeepEqual(after.Holders, before.Holders) {
 		t.Errorf("the seat of the successor = %+v, want the one of %+v", after, before)
 	}
 	if read(bench.user, seated) != nil {
