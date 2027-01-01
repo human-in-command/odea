@@ -1,0 +1,69 @@
+package postgres_test
+
+import (
+	"testing"
+
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
+)
+
+func TestTheSeatsOfAThreadAreShownToTheOwnerAndTheCrewPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.install(supportPlan(""), nil)
+	first := bench.id(`SELECT structure_id FROM crews WHERE id = $1`, crew)
+	thread := bench.standing(crew)
+	seated, outsider := bench.declare("aaaaa"), bench.declare("bbbbb")
+	bench.hold(crew, "desk", seated)
+	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`, thread, bench.claude, outsider)
+	ordinary := bench.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Support', $1, 'personal', $2) RETURNING id`, bench.claude, bench.user)
+	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`, ordinary, bench.claude, seated)
+
+	shows := func(moment string, actor domain.Actor, shownThread, structure int64, seatName string) {
+		t.Helper()
+		found, err := bench.messaging().GetThreadCrew(ctx, actor, shownThread)
+		if err != nil {
+			t.Errorf("%s: %v", moment, err)
+			return
+		}
+		shown, seat := found.Shown(), found.SeatShownFor(&seated)
+		if (shown != nil) != (structure != 0) || (seat != nil) != (seatName != "") || found.SeatShownFor(&outsider) != nil {
+			t.Errorf("%s: %+v, seat %+v, want structure %d and seat %q", moment, shown, seat, structure, seatName)
+			return
+		}
+		if shown != nil && *shown != (apiv3.ThreadCrew{CrewID: crew, CrewName: "Shop", StructureID: structure, StructureName: "Support"}) {
+			t.Errorf("%s: %+v, want structure %d", moment, shown, structure)
+		}
+		if seat != nil && *seat != (apiv3.ThreadStructureSeat{Key: "desk", Name: seatName}) {
+			t.Errorf("%s: seat %+v, want %q", moment, seat, seatName)
+		}
+	}
+	shows("the owner", bench.owner(), thread, first, "Front desk")
+	shows("an agent of the crew", bench.agent(seated), thread, first, "Front desk")
+	shows("an agent without a seat", bench.agent(outsider), thread, 0, "")
+	shows("another account", domain.Actor{Kind: domain.ActorOperator, UserID: bench.stranger}, thread, 0, "")
+	shows("a guest", domain.Actor{Kind: domain.ActorGateway, GatewayThreadID: thread}, thread, 0, "")
+	shows("an ordinary thread", bench.owner(), ordinary, 0, "")
+	shows("an ordinary thread, its seated agent", bench.agent(seated), ordinary, 0, "")
+
+	renamed := supportPlan("")
+	renamed.Seats[0].Name = "Welcome desk"
+	second := bench.create(renamed, nil)
+	bench.follow(crew, second)
+	shows("once the crew follows another structure", bench.owner(), thread, second, "Welcome desk")
+	origins, err := bench.messaging().ListStructureOrigins(ctx, bench.owner(), thread)
+	if err != nil || origins.Thread == nil || origins.Thread.StructureID == second {
+		t.Errorf("the origin of the thread: %+v, %v, want the structure that opened it", origins.Thread, err)
+	}
+
+	pgExec(t, ctx, bench.pool, `UPDATE crew_threads SET left_plan_at = $2 WHERE thread_id = $1`, thread, bench.now)
+	shows("once the plan no longer names the thread", bench.agent(seated), thread, second, "Welcome desk")
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET content_key_id = 'lost' WHERE id = $1`, crew)
+	shows("an unreadable crew, another account", domain.Actor{Kind: domain.ActorOperator, UserID: bench.stranger}, thread, 0, "")
+	if _, err := bench.messaging().GetThreadCrew(ctx, bench.owner(), thread); err == nil {
+		t.Error("the owner is not told that the crew is unreadable")
+	}
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET content_key_id = 'v1' WHERE id = $1`, crew)
+	bench.remove(crew)
+	shows("once the crew is removed, the owner", bench.owner(), thread, second, "")
+	shows("once the crew is removed, its former agent", bench.agent(seated), thread, 0, "")
+}

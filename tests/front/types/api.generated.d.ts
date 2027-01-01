@@ -4210,6 +4210,14 @@ export interface Apiv3ThreadCaller {
 /** Go: odea/shared/apiv3.ThreadClosedReason */
 export type Apiv3ThreadClosedReason = 'cold' | 'no_agent' | 'operator' | 'voluntary';
 
+/** Go: odea/shared/apiv3.ThreadCrew */
+export interface Apiv3ThreadCrew {
+  crew_id: number;
+  crew_name: string;
+  structure_id: number;
+  structure_name: string;
+}
+
 /** Go: odea/shared/apiv3.ThreadDecision */
 export interface Apiv3ThreadDecision {
   author: string | null;
@@ -4447,6 +4455,12 @@ export interface Apiv3ThreadSteps {
   updated_at: string | null;
   version: string;
   visible: Apiv3ThreadStep[] | null;
+}
+
+/** Go: odea/shared/apiv3.ThreadStructureSeat */
+export interface Apiv3ThreadStructureSeat {
+  key: string;
+  name: string;
 }
 
 /** Go: odea/shared/apiv3.ThreadTeam */
@@ -8713,6 +8727,7 @@ export interface MessagingThreadDetailParticipantResponse {
   session_id: number | null;
   session_role: string | null;
   state: Apiv3SessionState | null;
+  structure_seat?: Apiv3ThreadStructureSeat;
   takeover_of: string | null;
   tool_account_id?: number;
   user_id?: number;
@@ -8739,6 +8754,7 @@ export interface MessagingThreadDetailResponse {
   created_at: string;
   created_by: Apiv3AgentIdentity | null;
   created_by_me: boolean;
+  crew?: Apiv3ThreadCrew;
   decisions: Apiv3ThreadDecision[] | null;
   decisions_total: number;
   ended_wakeups: Apiv3ThreadWakeup[] | null;
