@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 
@@ -65,7 +64,6 @@ setDefaultReload(async () => {});
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 function panel({ mine = true, alive = true, sessions = [] } = {}) {
-  setAppLanguage('en');
   calls.length = 0;
   refusal = null;
   forgetOrder(1);
