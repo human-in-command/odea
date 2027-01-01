@@ -136,6 +136,9 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		if err == nil {
 			caps, err = withAcceptedAccess(caps, it.AcceptedAccess)
 		}
+		if err == nil {
+			caps, err = withPermissionEffect(caps, it.PermissionEffect)
+		}
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
 				apiv3.CodeInvalidField,
@@ -199,6 +202,7 @@ type rawInstallation struct {
 	Subscription       string                       `json:"subscription" api:"null"`
 	Repositories       []json.RawMessage            `json:"repositories" api:"max=500,items=string|@repositoryShape"`
 	Permission         string                       `json:"permission" api:"null,max=40"`
+	PermissionEffect   apiv3.PermissionEffect       `json:"permission_effect" api:"null"`
 	Stale              []json.RawMessage            `json:"stale" api:"max=50,items=@staleShape"`
 	Gaps               []json.RawMessage            `json:"gaps" api:"max=10,items=@gapShape"`
 	TestedMinVersion   string                       `json:"tested_min_version" api:"null"`

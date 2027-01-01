@@ -28,6 +28,7 @@ func newHandoffService(
 		AutoHandoffQueue:   repos.orchestration,
 		AutoHandoffNotices: repos.orchestration,
 		WarmHibernate:      repos.orchestration,
+		Sleeping:           repos.orchestration,
 		Launches:           repos.orchestration,
 		Actions:            repos.orchestration,
 		Installations:      repos.orchestration,

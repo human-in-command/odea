@@ -35,7 +35,7 @@ func AgentTypeNature(agentType string) AgentNature {
 	}
 }
 
-// The public API keeps accepting the former names (ADR 0002), so they are converted here, on input only.
+// The public API keeps accepting the former names (public contract), so they are converted here, on input only.
 // No query or rule knows them.
 func CanonicalAgentType(agentType string) string {
 	trimmed := strings.TrimSpace(agentType)

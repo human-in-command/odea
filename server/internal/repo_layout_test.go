@@ -15,7 +15,7 @@ var localRootArtifacts = map[string]bool{
 var rootFileAllowlist = map[string]string{
 	"README.md": "", "CHANGELOG.md": "", "LICENSE": "", "NOTICE": "",
 	"AGENTS.md": "", "CLAUDE.md": "", "Dockerfile": "", "docker-compose.yml": "",
-	"go.work": "", ".gitignore": "", ".dockerignore": "", ".golangci.yml": "",
+	"go.work": "", ".gitattributes": "", ".gitignore": "", ".dockerignore": "", ".golangci.yml": "",
 }
 
 var rootDirAllowlist = map[string]bool{

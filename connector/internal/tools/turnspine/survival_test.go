@@ -121,7 +121,7 @@ func TestOutputPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := filepath.Join(d, "pi-tours")
-	if so != base+"/odea-pi-a_b-1.out" || se != base+"/odea-pi-a_b-1.err" {
+	if so != filepath.Join(base, "odea-pi-a_b-1.out") || se != filepath.Join(base, "odea-pi-a_b-1.err") {
 		t.Fatalf("paths: %q %q", so, se)
 	}
 	if _, err := os.Stat(base); err != nil {
