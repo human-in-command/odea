@@ -53,6 +53,11 @@ func (s *Service) GetWelcomeWithOptions(ctx context.Context, actor domain.Actor,
 	if err := s.applyWelcomeInstallationCapabilities(ctx, detail, extras, &data); err != nil {
 		return WelcomeSheet{}, err
 	}
+	seat, err := s.stores.WelcomeContext.GetWelcomeSeat(ctx, detail.OwnerUserID, detail.ID)
+	if err != nil {
+		return WelcomeSheet{}, err
+	}
+	domain.ApplyWelcomeSeat(&data, seat)
 	if err := s.applyWelcomeTail(ctx, actor, detail, &data, extras, now); err != nil {
 		return WelcomeSheet{}, err
 	}

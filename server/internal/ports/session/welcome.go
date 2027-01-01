@@ -55,6 +55,7 @@ type WelcomeContextRepository interface {
 	GetAttachedLaunchAction(ctx context.Context, sessionID, agentID int64) (*WelcomeLaunchAction, error)
 	GetOwnerHuman(ctx context.Context, ownerUserID int64) (domain.WelcomeAskHuman, error)
 	GetWelcomeRepositoryInput(ctx context.Context, ownerUserID, machineID int64, repositoryID *int64, repoName, cwd string) (*domain.WelcomeRepoInput, error)
+	GetWelcomeSeat(ctx context.Context, ownerUserID, sessionID int64) (*domain.WelcomeSeat, error)
 	HasHumanOpenThread(ctx context.Context, agentID, sessionID int64) (bool, error)
 }
 

@@ -1,0 +1,131 @@
+package domain
+
+import (
+	"fmt"
+	"strings"
+)
+
+func renderWelcomeSeat(held *WelcomeSeat, openRequests int, humanName string) []string {
+	if held == nil {
+		return nil
+	}
+	seat, planned := held.Plan.SeatOf(held.Seat)
+	if !planned {
+		return nil
+	}
+	lines := []string{fmt.Sprintf("Your seat: %q, in the crew %q of the structure %q.", seat.Name, held.Crew, held.Structure)}
+	if brief := strings.TrimSpace(seat.Brief); brief != "" {
+		lines = append(lines, "The brief of your seat:")
+		for _, line := range strings.Split(brief, "\n") {
+			lines = append(lines, "  "+strings.TrimRight(line, " \t\r"))
+		}
+	}
+	load := "no open request"
+	if openRequests > 0 {
+		load = welcomeCounted(openRequests, "open request")
+	}
+	return append(lines,
+		"The limits of your seat: "+strings.Join(welcomeSeatLimits(seat, held.Plan, humanName), " · ")+".",
+		welcomeSeatAbove(held, humanName),
+		"Your load: "+load+".")
+}
+
+func welcomeSeatLimits(seat Seat, plan StructurePlan, humanName string) []string {
+	level := fmt.Sprintf("level %s at most", seat.Levels.Highest)
+	if seat.Levels.Lowest != "" {
+		level = fmt.Sprintf("level from %s to %s", seat.Levels.Lowest, seat.Levels.Highest)
+	}
+	limits := []string{level, "held by " + welcomeLimit(seat.HeldBy, "session")}
+	if seat.SessionsUnder != nil {
+		limits = append(limits, "under it, "+welcomeLimit(PlanCount{AtMost: *seat.SessionsUnder}, "session"))
+	}
+	limits = append(limits, welcomeSeatOpening(seat.OpensThreads, plan))
+	question := "may question " + humanName
+	if !seat.QuestionsOwner {
+		question = "may not question " + humanName
+	}
+	end := "its sessions end when they are stopped"
+	if seat.SessionsEnd == SeatSessionEndsWhenDelivered {
+		end = "its sessions end once their work is delivered"
+	}
+	return append(limits, question, fmt.Sprintf("answers a request within %s", seat.AnswerWithin), end)
+}
+
+func welcomeSeatOpening(opening *SeatThreadOpening, plan StructurePlan) string {
+	if opening == nil || opening.Total == nil {
+		return "no thread to open is planned"
+	}
+	text := "opens " + welcomeLimit(*opening.Total, "thread")
+	if opening.isNever() || len(opening.Templates) == 0 {
+		return text
+	}
+	templates := make([]string, 0, len(opening.Templates))
+	for _, entry := range opening.Templates {
+		name := findPlanThread(plan.Templates, entry.Template).Name
+		if name == "" {
+			name = string(entry.Template)
+		}
+		template := fmt.Sprintf("%q", name)
+		if entry.AtMost != nil {
+			template += fmt.Sprintf(" (%d at most)", *entry.AtMost)
+		}
+		templates = append(templates, template)
+	}
+	return text + ", from " + strings.Join(templates, ", ")
+}
+
+func welcomeLimit(count PlanCount, word string) string {
+	switch {
+	case count.Unlimited:
+		return "any number of " + word + "s"
+	case count.AtMost == 0:
+		return "no " + word
+	default:
+		return welcomeCounted(count.AtMost, word) + " at most"
+	}
+}
+
+func welcomeCounted(count int, word string) string {
+	return fmt.Sprintf("%d %s", count, welcomePlural(count, word))
+}
+
+func welcomeSeatAbove(held *WelcomeSeat, humanName string) string {
+	above := held.Plan.seatsAbove(held.Seat)
+	if len(above) == 0 {
+		return fmt.Sprintf("Above you: %s; your seat is at the top.", humanName)
+	}
+	nearest, _ := held.Plan.SeatOf(above[0])
+	for rank, key := range above {
+		holders := held.Holders[key]
+		if len(holders) == 0 {
+			continue
+		}
+		if rank == 0 {
+			return fmt.Sprintf("Above you: %q, held by %s.", nearest.Name, welcomeSeatHolders(holders))
+		}
+		seat, _ := held.Plan.SeatOf(key)
+		return fmt.Sprintf("Above you: %q, held by nobody; turn to %q, held by %s.", nearest.Name, seat.Name, welcomeSeatHolders(holders))
+	}
+	return fmt.Sprintf("Above you: %q, held by nobody, like every seat above it; turn to %s.", nearest.Name, humanName)
+}
+
+func welcomeSeatHolders(holders []string) string {
+	shown := welcomeSliceBound(holders, WelcomeShownMarks)
+	text := strings.Join(shown, ", ")
+	if hidden := len(holders) - len(shown); hidden > 0 {
+		text += fmt.Sprintf(" and %d more", hidden)
+	}
+	return text
+}
+
+func welcomeHumanNames(human WelcomeAskHuman) (handle, name string) {
+	handle = "<human>"
+	if human.Handle != nil && *human.Handle != "" {
+		handle = *human.Handle
+	}
+	name = strings.SplitN(handle, "@", 2)[0]
+	if human.Name != nil && *human.Name != "" {
+		name = *human.Name
+	}
+	return handle, name
+}
