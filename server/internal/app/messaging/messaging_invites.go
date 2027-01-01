@@ -43,6 +43,9 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 			return err
 		}
 		if actor.Kind == domain.ActorSession {
+			if refusal := domain.RefuseOutsideInOwnerThread(th.ReservedTo, domain.OwnerThreadEntrant{AccountID: actor.UserID}); refusal != nil {
+				return refusal
+			}
 			if err := s.verifyParticipantAdmission(txCtx, th.ID, th.Scope, th.OwnerUserID, th.TeamID, resolvedTarget{
 				agentID:     me.agentID,
 				sessionID:   me.sessionID,
@@ -50,6 +53,9 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 			}); err != nil {
 				return err
 			}
+		}
+		if part == nil {
+			s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor))
 		}
 		// Keep reads_from = 0 for history; seed receipt before sysMsg (#2374).
 		p, wasAdded, joinMsgID, err := s.addJoinThreadParticipant(txCtx, th, me, actor, reason, part != nil, now)
@@ -425,6 +431,9 @@ func (s *Service) addInviteDecisionParticipant(txCtx context.Context, th domain.
 }
 
 func (s *Service) addInviteeParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time) (domain.ThreadParticipant, error) {
+	if refusal := domain.RefuseOutsideInOwnerThread(th.ReservedTo, domain.OwnerThreadEntrant{AccountID: inv.OwnerUserID}); refusal != nil {
+		return domain.ThreadParticipant{}, refusal
+	}
 	alreadyParticipant := false
 	if inv.TargetSessionID != nil && *inv.TargetSessionID > 0 {
 		_, already, err := s.stores.ParticipantReads.FindParticipant(txCtx, th.ID, inv.TargetAgentID, inv.TargetSessionID)

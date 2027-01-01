@@ -2,31 +2,32 @@ package apiv3
 
 // ThreadWakeup is one wakeup included in a thread detail response.
 type ThreadWakeup struct {
-	Body               string      `json:"body"`
-	Cadence            string      `json:"cadence"`
-	Days               *string     `json:"days"`
-	EndLabel           string      `json:"end_label"`
-	EndReason          *string     `json:"end_reason"`
-	EndsAt             string      `json:"ends_at"`
-	FinishedAt         *string     `json:"finished_at"`
-	FinishedLabel      *string     `json:"finished_label"`
-	FireCount          int         `json:"fire_count"`
-	FirstAtTime        string      `json:"first_at_time"`
-	IntervalSeconds    *int        `json:"interval_seconds"`
-	LastAtTime         *string     `json:"last_at_time"`
-	LastDeliveredAt    *string     `json:"last_delivered_at"`
-	LastDeliveredCount *int        `json:"last_delivered_count"`
-	MaxFires           int         `json:"max_fires"`
-	MaxTimes           int         `json:"max_times"`
-	NextAt             *string     `json:"next_at"`
-	NextLabel          *string     `json:"next_label"`
-	Number             int64       `json:"number"`
-	SetBy              *string     `json:"set_by"`
-	SetBySession       *string     `json:"set_by_session"`
-	SetOn              string      `json:"set_on"`
-	State              WakeupState `json:"state"`
-	ThreadID           int64       `json:"thread_id"`
-	Times              int         `json:"times"`
+	Body               string           `json:"body"`
+	Cadence            string           `json:"cadence"`
+	Days               *string          `json:"days"`
+	EndLabel           string           `json:"end_label"`
+	EndReason          *string          `json:"end_reason"`
+	EndsAt             string           `json:"ends_at"`
+	FinishedAt         *string          `json:"finished_at"`
+	FinishedLabel      *string          `json:"finished_label"`
+	FireCount          int              `json:"fire_count"`
+	FirstAtTime        string           `json:"first_at_time"`
+	IntervalSeconds    *int             `json:"interval_seconds"`
+	LastAtTime         *string          `json:"last_at_time"`
+	LastDeliveredAt    *string          `json:"last_delivered_at"`
+	LastDeliveredCount *int             `json:"last_delivered_count"`
+	MaxFires           int              `json:"max_fires"`
+	MaxTimes           int              `json:"max_times"`
+	NextAt             *string          `json:"next_at"`
+	NextLabel          *string          `json:"next_label"`
+	Number             int64            `json:"number"`
+	SetBy              *string          `json:"set_by"`
+	SetBySession       *string          `json:"set_by_session"`
+	SetOn              string           `json:"set_on"`
+	State              WakeupState      `json:"state"`
+	StructureOrigin    *StructureOrigin `json:"structure_origin,omitempty"`
+	ThreadID           int64            `json:"thread_id"`
+	Times              int              `json:"times"`
 }
 
 // PendingInvite is an invitation awaiting an answer in a thread detail response.
@@ -153,6 +154,7 @@ type ThreadDetail struct {
 	Spaces             []string                  `json:"spaces"`
 	State              ThreadState               `json:"state"`
 	Steps              ThreadSteps               `json:"steps"`
+	StructureOrigin    *StructureOrigin          `json:"structure_origin,omitempty"`
 	Subject            string                    `json:"subject"`
 	SystemMessageID    *int64                    `json:"system_message_id,omitempty"`
 	Team               *ThreadTeam               `json:"team"`

@@ -52,7 +52,6 @@ func Register(mux *http.ServeMux, deps Deps) {
 	mux.HandleFunc("POST /api/v3/connector/sessions/{session_id}/pending/{line_id}/delivered", h.handleConnectorPendingDelivered)
 	mux.HandleFunc("PUT /api/v3/connector/sessions/{session_id}/welcome", h.handlePutServedWelcome)
 	mux.HandleFunc("POST /api/v3/ui/permissions/{id}/answer", h.handleDecidePermission)
-	mux.HandleFunc("POST /api/v3/ui/reconnect", h.handleStartReconnect)
 	mux.HandleFunc("POST /api/v3/sessions/me/deliver", h.handleDeliverTask)
 }
 

@@ -200,7 +200,7 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	if txErr != nil {
 		return result, txErr
 	}
-	return result, nil
+	return result, s.enterSeatThreadsInTx(txCtx, sess, now)
 }
 
 func (s *Service) joinSpawnedSessionThreadInTx(

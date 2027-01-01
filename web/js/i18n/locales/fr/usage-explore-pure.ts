@@ -161,6 +161,8 @@ export const TEXTS: Record<string, string> = {
   'usage_explore.sessions_title': 'Sessions marquantes',
   'usage_explore.sessions_count_one': '{n} session',
   'usage_explore.sessions_count_many': '{n} sessions',
+  'usage_explore.sessions_omitted_one': '{n} autre session, comptée dans les totaux',
+  'usage_explore.sessions_omitted_many': '{n} autres sessions, comptées dans les totaux',
   'usage_explore.sessions_shown_of': 'Affichage de {shown} sur {total}',
   'usage_explore.sessions_show_more_one': 'Afficher {n} session restante',
   'usage_explore.sessions_show_more_many': 'Afficher {step} de plus ({n} restantes)',

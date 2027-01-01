@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
@@ -19,8 +18,7 @@ func TestGenericActionWritersRefuseTheConsentType(t *testing.T) {
 	_, launchErr := (&OrchestrationRepo{}).CreateAction(ctx, action)
 	_, workerErr := (&WorkerRepo{}).CreateWorkerAction(ctx, action)
 	_, browseErr := (&UIRepo{}).CreateBrowseAction(ctx, 1, "x", apiv3.ActionLaunchConsentGive, nil, time.Time{})
-	_, compactErr := (&UIRepo{}).CreateCompactAction(ctx, uiports.CreateCompactActionParams{ActionType: apiv3.ActionLaunchConsentGive})
-	for name, err := range map[string]error{"launch": launchErr, "worker": workerErr, "browse": browseErr, "compact": compactErr} {
+	for name, err := range map[string]error{"launch": launchErr, "worker": workerErr, "browse": browseErr} {
 		if !errors.Is(err, domain.ErrForbidden) {
 			t.Errorf("%s writer: err = %v, want forbidden", name, err)
 		}

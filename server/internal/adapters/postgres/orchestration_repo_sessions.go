@@ -117,17 +117,19 @@ func (r *OrchestrationRepo) RemoveSessionFromOpenThreads(ctx context.Context, se
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
-		DELETE FROM thread_participants tp
-		USING threads t
-		WHERE tp.thread_id = t.id
-		  AND t.state = 'open'
-		  AND tp.session_id = $1
-		  AND NOT EXISTS (
-		      SELECT 1 FROM handoffs h
-		      WHERE h.session_id = tp.session_id
-		        AND h.state = 'hibernated'
-		  )
-	`, sessionID); err != nil {
+		WITH gone AS (
+			DELETE FROM thread_participants tp
+			USING threads t
+			WHERE tp.thread_id = t.id
+			  AND t.state = 'open'
+			  AND tp.session_id = $1
+			  AND NOT EXISTS (
+			      SELECT 1 FROM handoffs h
+			      WHERE h.session_id = tp.session_id
+			        AND h.state = 'hibernated'
+			  )
+			RETURNING tp.session_id, tp.thread_id, tp.reads_from, tp.woken_by_all
+		)`+noteLeftQuietSQL("now()"), sessionID); err != nil {
 		return fmt.Errorf("remove session %d from open threads: %w", sessionID, err)
 	}
 	return nil

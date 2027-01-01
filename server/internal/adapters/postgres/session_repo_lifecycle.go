@@ -236,7 +236,7 @@ func cleanupEndedSessionThread(ctx context.Context, q Querier, th endedSessionTh
 			return err
 		}
 	}
-	if err := removeEndedSessionParticipant(ctx, q, th.id, sessionID); err != nil {
+	if err := removeEndedSessionParticipant(ctx, q, th.id, sessionID, now); err != nil {
 		return err
 	}
 	if th.state != domain.ThreadStateOpen {
@@ -295,7 +295,7 @@ func endedSessionLabel(sess domain.SessionDetail) string {
 func listEndedSessionThreads(ctx context.Context, q Querier, crypto contentCrypto, sessionID int64) ([]endedSessionThreadRow, error) {
 	tRows, err := q.Query(ctx, `
 		SELECT t.id, t.subject, t.content_key_id, t.state, t.owner_user_id, t.team_id,
-		       t.created_by, t.created_session, t.mandate_holder, t.mandate_session
+		       COALESCE(t.created_by, 0), t.created_session, t.mandate_holder, t.mandate_session
 		FROM threads t
 		WHERE t.state <> 'archived'
 		  AND EXISTS (
@@ -418,11 +418,13 @@ func liftEndedSessionMandate(ctx context.Context, q Querier, threadID int64) err
 	return nil
 }
 
-func removeEndedSessionParticipant(ctx context.Context, q Querier, threadID, sessionID int64) error {
-	if _, err := q.Exec(ctx, `
-		DELETE FROM thread_participants
-		WHERE thread_id = $1 AND session_id = $2
-	`, threadID, sessionID); err != nil {
+func removeEndedSessionParticipant(ctx context.Context, querier Querier, threadID, sessionID int64, now time.Time) error {
+	if _, err := querier.Exec(ctx, `
+		WITH gone AS (
+			DELETE FROM thread_participants
+			WHERE thread_id = $1 AND session_id = $2
+			RETURNING session_id, thread_id, reads_from, woken_by_all
+		)`+noteLeftQuietSQL("$3::timestamptz"), threadID, sessionID, now); err != nil {
 		return fmt.Errorf("remove session %d from thread %d: %w", sessionID, threadID, err)
 	}
 	return nil

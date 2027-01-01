@@ -112,10 +112,13 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess w
 		return nil, err
 	}
 	rows, err := q.Query(ctx, `
-		DELETE FROM thread_participants
-		WHERE session_id = $1
-		RETURNING thread_id
-	`, sess.SessionID)
+		WITH gone AS (
+			DELETE FROM thread_participants
+			WHERE session_id = $1
+			RETURNING session_id, thread_id, reads_from, woken_by_all
+		), noted AS (`+noteLeftQuietSQL("$2::timestamptz")+`)
+		SELECT thread_id FROM gone
+	`, sess.SessionID, now)
 	if err != nil {
 		return nil, fmt.Errorf("remove expired session %d from threads: %w", sess.SessionID, err)
 	}

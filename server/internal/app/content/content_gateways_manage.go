@@ -79,6 +79,9 @@ func (s *Service) proposeGateway(ctx context.Context, actor domain.Actor, thread
 		if thread.State != "open" {
 			return domain.Conflict(apiv3.CodeThreadClosed, "Cannot propose a gateway on a closed thread.", "Reopen the thread first.")
 		}
+		if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}); refusal != nil {
+			return refusal
+		}
 		agentID, sessionID := actor.AgentID, actor.SessionID
 		out, err = s.stores.GatewayProposals.CreateGatewayProposal(txCtx, domain.GatewayProposal{
 			ThreadID:         threadID,
@@ -355,6 +358,9 @@ func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, thre
 	if thread.State != "open" {
 		return domain.GatewayRecord{}, domain.Conflict(apiv3.CodeThreadClosed, "Cannot create a gateway on a closed thread.", "Reopen the thread first.")
 	}
+	if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}); refusal != nil {
+		return domain.GatewayRecord{}, refusal
+	}
 	ownerID := actor.UserID
 	if ownerID <= 0 && thread.OwnerUserID != nil {
 		ownerID = *thread.OwnerUserID
@@ -363,6 +369,7 @@ func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, thre
 	if err != nil {
 		return domain.GatewayRecord{}, err
 	}
+	s.observeGuestEntry(ctx, actor, threadID, guestAgentID)
 	if err := s.stores.ThreadAgents.AddThreadParticipant(ctx, threadID, guestAgentID, nil, "member", p.now); err != nil {
 		return domain.GatewayRecord{}, err
 	}

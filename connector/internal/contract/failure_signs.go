@@ -150,6 +150,7 @@ var failureSigns = map[string][]FailureSign{
 		refusal("insufficient_quota", "cursor-insufficient-quota-code"),
 		refusal("insufficient quota", "cursor-insufficient-quota"),
 		refusal("exceeded your current quota", "current-quota"),
+		refusal("exceeded your current quota", "google-quota-retry"),
 		refusal("exceeded your quota", "your-quota"),
 		refusal("insufficient credits", "insufficient-credits"),
 		refusal("insufficient credit", "insufficient-credit"),

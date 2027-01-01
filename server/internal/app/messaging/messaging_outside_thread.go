@@ -14,6 +14,10 @@ func (s *Service) RefuseOutsideThread(ctx context.Context, actor domain.Actor, t
 	if err != nil {
 		return nil, err
 	}
+	letsIn, err := s.planLetsIn(ctx, actor, th.ID)
+	if err != nil {
+		return nil, err
+	}
 	return domain.RefuseNotParticipant(domain.OutsideThread{
 		ID:             th.ID,
 		State:          th.State,
@@ -21,6 +25,8 @@ func (s *Service) RefuseOutsideThread(ctx context.Context, actor domain.Actor, t
 		Access:         th.Access,
 		TeamVisibility: th.TeamVisibility,
 		Admitted:       admitted,
+		IsAuthorless:   th.CreatedBy == 0,
+		LetsIn:         letsIn,
 	}, notFound), nil
 }
 

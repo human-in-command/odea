@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contentapp "odea/server/internal/app/content"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	messagingports "odea/server/internal/ports/messaging"
@@ -42,6 +43,8 @@ type Stores struct {
 	Announcements         messagingports.AnnouncementRepository
 	Reactions             messagingports.ReactionRepository
 	Wakeups               messagingports.WakeupRepository
+	StructureOrigins      messagingports.StructureOriginRepository
+	PlanThreadEntries     messagingports.PlanThreadEntryRepository
 	Receipts              messagingports.ReceiptRepository
 	MessageDelivery       messagingports.MessageDeliveryRepository
 	Conduct               messagingports.GovernanceConductRepository
@@ -91,6 +94,7 @@ type Service struct {
 	logger          *slog.Logger
 	location        *time.Location
 	secretKeys      domain.SecretKeyRing
+	gestures        shared.GestureRule
 }
 
 func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {

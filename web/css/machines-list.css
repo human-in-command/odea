@@ -158,6 +158,7 @@
 .ml-tool-update.is-waiting, .ml-tool-update.is-done { color: var(--muted); }
 .ml-tool-update.is-failed { color: var(--warn-strong); }
 .ml-tool-update-warn { flex-basis: 100%; color: var(--warn); }
+.ml-tool-permission { flex-basis: 100%; color: var(--warn); }
 .ml-cell-none, .ml-cell-txt { font-size: 12.5px; color: var(--muted); }
 
 .ml-roots-block { display: flex; flex-direction: column; gap: 4px; }
