@@ -16,8 +16,23 @@ import (
 type rescueTestOrchRepo struct {
 	*stubOrchRepo
 	conflictOnUpdate bool
+	replaced         bool
 	accounts         []domain.ToolAccount
 	installations    []domain.Installation
+}
+
+func (r *rescueTestOrchRepo) GetSessionAutoHandoffGuard(context.Context, int64) (domain.AutoHandoffGuard, error) {
+	return domain.AutoHandoffGuard{Replaced: r.replaced}, nil
+}
+
+func (r *rescueTestOrchRepo) AbandonHandoff(_ context.Context, handoffID int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (bool, error) {
+	for sessionID, handoff := range r.handoffs {
+		if handoff.ID == handoffID {
+			handoff.State = domain.HandoffStateAbandoned
+			r.handoffs[sessionID] = handoff
+		}
+	}
+	return true, nil
 }
 
 func (r *rescueTestOrchRepo) ListToolAccountsByOwner(context.Context, int64) ([]domain.ToolAccount, error) {
@@ -265,5 +280,22 @@ func TestDepositHandoffNote_RejectsDoneHandoffWith409(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "handoff_completed") {
 		t.Fatalf("expected handoff_completed refusal, got %v", err)
+	}
+}
+
+func TestRescueExpiredHandoff_ReplacedSessionIsNotRelaunched(t *testing.T) {
+	past := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
+	svc, repo := rescueTestService(t, domain.Handoff{
+		ID: 9, SessionID: 201, AgentID: 11,
+		State: domain.HandoffStateNote, TriggerKind: domain.HandoffTriggerAuto, DueAt: &past,
+	}, false, false)
+	repo.replaced = true
+
+	rescued, err := svc.RescueExpiredHandoff(context.Background(), 9)
+	if err != nil || rescued || len(repo.created) != 0 {
+		t.Fatalf("rescued=%v err=%v spawns=%d, want no successor", rescued, err, len(repo.created))
+	}
+	if got := repo.handoffs[201].State; got != domain.HandoffStateAbandoned {
+		t.Fatalf("handoff state = %q, want abandoned", got)
 	}
 }

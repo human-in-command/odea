@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,5 +80,31 @@ func TestActionReplacesSessionMigration000160(t *testing.T) {
 	}
 	if !holder().Replaced {
 		t.Fatal("a session whose successor opened then ended is no longer replaced")
+	}
+	replacedLine := domain.HandoffReplacedContent("new", "old")
+	lineData := []byte(`{"cause":"handoff","handoff":{"stage":"replaced","predecessor":"old","successor":"new"}}`)
+	lineID, err := repo.PostThreadSystemMessage(ctx, thread, replacedLine, "invited", lineData, time.Now())
+	if err != nil || lineID == 0 {
+		t.Fatalf("post the replacement line: %d %v", lineID, err)
+	}
+	held := insert(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
+		VALUES ($1, $2, 'message', $3, $4, 'held while paused', now()) RETURNING id`, thread, alice, otherAgent, otherSession)
+	if _, err := repo.InsertSessionBreadcrumb(ctx, aliceAgent, &aliceSession, domain.BreadcrumbKindSignal, replacedLine, time.Now()); err != nil {
+		t.Fatalf("signal the replaced session: %v", err)
+	}
+	items, err := repo.FetchUndeliveredItems(ctx, domain.DeliverySessionState{SessionID: aliceSession, AgentID: aliceAgent}, 0, 0, 100)
+	if err != nil {
+		t.Fatalf("fetch the held items: %v", err)
+	}
+	var gotHeld, gotSignal bool
+	for _, item := range items {
+		gotHeld = gotHeld || item.MessageID == held
+		gotSignal = gotSignal || strings.Contains(item.Content, replacedLine)
+		if item.MessageID == lineID {
+			t.Error("the silent thread line is pushed")
+		}
+	}
+	if !gotHeld || !gotSignal {
+		t.Fatalf("held message %v, replacement signal %v: %+v", gotHeld, gotSignal, items)
 	}
 }

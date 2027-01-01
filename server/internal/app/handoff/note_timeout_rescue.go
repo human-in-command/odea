@@ -44,6 +44,9 @@ func (s *Service) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bo
 	if sess.EndedAt != nil {
 		return false, nil
 	}
+	if dropped, err := s.abandonIfReplaced(ctx, sess.ID, handoff.ID, now); err != nil || dropped {
+		return false, err
+	}
 	handoffParams := readHandoffParameters(handoff.Parameters)
 	prep, err := s.rescueHandoffSetup(ctx, sess, handoff, handoffParams)
 	if err != nil {

@@ -82,6 +82,16 @@ export function renderHandoffEvent(d: HandoffEventData, readableName: (name: str
     };
   }
 
+  if (d.stage === 'replaced') {
+    const who = readableName(String(d.successor || ''));
+    return {
+      famille: 'arrivee',
+      ton: null,
+      qui: who,
+      texte: tp('ev.handoff_replaced', { qui: who, ancien: readableName(prev) }),
+    };
+  }
+
   // Legacy rows and Stage 3 takeover: keep session name once.
   const next = String(d.successor || '');
   const same = readableName(next) === readableName(prev);

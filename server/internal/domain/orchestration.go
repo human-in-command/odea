@@ -202,6 +202,7 @@ type AutoHandoffGuard struct {
 	LaunchedByAgora     bool
 	HasActiveHandoff    bool
 	AlreadyRelayed      bool
+	Replaced            bool
 	HasPendingTerminate bool
 	AbandonedCount      int
 	LastAbandonedAt     *time.Time

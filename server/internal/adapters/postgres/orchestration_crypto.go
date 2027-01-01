@@ -238,7 +238,8 @@ func actionSelectColumns(alias string) string {
 	return p + `id, ` + p + `type, ` + p + `target_session_id, ` + p + `target_installation_id, ` + p + `target_tool_account_id,
 		` + p + `requester_kind, ` + p + `requester_agent_id, ` + p + `requester_session_id, ` + p + `requester_handle,
 		` + p + `origin_thread_id, ` + p + `parent_action_id, ` + p + `depth, ` + p + `state, ` + p + `parameters, ` + p + `result,
-		` + p + `result_session_id, ` + p + `requested_at, ` + p + `finished_at, ` + p + `content_key_id, ` + actionOwnerUserIDSQL(alias)
+		` + p + `result_session_id, ` + p + `requested_at, ` + p + `finished_at, ` + p + `replaces_session_id,
+		` + p + `content_key_id, ` + actionOwnerUserIDSQL(alias)
 }
 
 func (c contentCrypto) scanActionRow(row rowScanner) (domain.Action, error) {
@@ -251,7 +252,7 @@ func (c contentCrypto) scanActionRow(row rowScanner) (domain.Action, error) {
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt, &keyID, &ownerUserID,
+		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt, &out.ReplacesSessionID, &keyID, &ownerUserID,
 	); err != nil {
 		return domain.Action{}, err
 	}

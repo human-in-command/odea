@@ -311,7 +311,7 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 	for _, cs := range out {
 		ids = append(ids, cs.SessionID)
 	}
-	replaced, err := replacedSessions(ctx, q, ids)
+	replaced, err := replacedSessions(ctx, q, r.crypto, ids)
 	if err != nil {
 		return nil, err
 	}

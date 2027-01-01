@@ -8,18 +8,22 @@ import (
 )
 
 // A replaced session whose successor once opened stays replaced for good: its work was taken over (#2749).
-func ReplacementHolds(launch ActionState, successorOpened bool) bool {
+func ReplacementHolds(launch ActionState, successorOpened bool, result []byte) bool {
 	if successorOpened {
 		return true
+	}
+	if LaunchCompletedWithoutSession(string(launch), result) {
+		return false
 	}
 	return launch != ActionStateFailed && launch != ActionStateCancelled && launch != ActionStateRejected
 }
 
 type RoleHolder struct {
-	SessionID int64
-	Code      string
-	Paused    bool
-	Replaced  bool
+	SessionID       int64
+	Code            string
+	Paused          bool
+	Replaced        bool
+	LaunchedByAgora bool
 }
 
 type RoleTakeover struct {
@@ -40,7 +44,7 @@ func CheckRoleTakeover(take RoleTakeover, holders []RoleHolder) (int64, *Refusal
 			}
 			continue
 		}
-		if !take.Confirmed {
+		if !take.Confirmed && holder.LaunchedByAgora {
 			return 0, PreFlightRequired(
 				apiv3.CodePausedSessionHoldsRole,
 				fmt.Sprintf("Session %s already holds the role %s in this thread. It is paused because no subscription can serve it now, and Odea will relaunch it by itself as soon as one can: two sessions would then do the same work.", holder.Code, take.Role),

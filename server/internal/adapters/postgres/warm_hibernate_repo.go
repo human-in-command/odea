@@ -194,7 +194,7 @@ func (r *WorkerRepo) ListWarmHibernateCandidates(ctx context.Context) ([]workerp
 	for _, row := range out {
 		ids = append(ids, row.SessionID)
 	}
-	replaced, err := replacedSessions(ctx, q, ids)
+	replaced, err := replacedSessions(ctx, q, r.crypto, ids)
 	if err != nil {
 		return nil, err
 	}

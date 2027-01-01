@@ -7,13 +7,14 @@ import (
 	"odea/server/internal/domain"
 )
 
-func replacedSessions(ctx context.Context, q Querier, sessionIDs []int64) (map[int64]bool, error) {
+func replacedSessions(ctx context.Context, querier Querier, crypto contentCrypto, sessionIDs []int64) (map[int64]bool, error) {
 	out := make(map[int64]bool)
 	if len(sessionIDs) == 0 {
 		return out, nil
 	}
-	rows, err := q.Query(ctx, `
-		SELECT a.replaces_session_id, a.state, a.result_session_id IS NOT NULL
+	rows, err := querier.Query(ctx, `
+		SELECT a.replaces_session_id, a.state, a.result_session_id IS NOT NULL,
+		       a.result, a.content_key_id, `+actionOwnerUserIDSQL("a")+`
 		FROM actions a
 		WHERE a.replaces_session_id = ANY($1)
 		  AND a.type = $2
@@ -27,11 +28,17 @@ func replacedSessions(ctx context.Context, q Querier, sessionIDs []int64) (map[i
 			sessionID int64
 			state     domain.ActionState
 			opened    bool
+			result    []byte
+			keyID     *string
+			ownerID   int64
 		)
-		if err := rows.Scan(&sessionID, &state, &opened); err != nil {
+		if err := rows.Scan(&sessionID, &state, &opened, &result, &keyID, &ownerID); err != nil {
 			return nil, fmt.Errorf("scan replacing launch: %w", err)
 		}
-		if domain.ReplacementHolds(state, opened) {
+		if result, err = crypto.openActionJSON(ownerID, "result", keyID, result); err != nil {
+			return nil, fmt.Errorf("open replacing launch result: %w", err)
+		}
+		if domain.ReplacementHolds(state, opened, result) {
 			out[sessionID] = true
 		}
 	}
@@ -77,18 +84,26 @@ func (r *OrchestrationRepo) ListRoleHolders(ctx context.Context, ownerUserID, th
 	if err := r.applyDeliveryCredit(ctx, metas); err != nil {
 		return nil, fmt.Errorf("read role holders credit: %w", err)
 	}
-	replaced, err := replacedSessions(ctx, q, ids)
+	replaced, err := replacedSessions(ctx, q, r.crypto, ids)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]domain.RoleHolder, 0, len(states))
 	for _, state := range states {
-		out = append(out, domain.RoleHolder{
+		holder := domain.RoleHolder{
 			SessionID: state.SessionID,
 			Code:      state.Code,
 			Paused:    state.CreditPaused || state.Suspended,
 			Replaced:  replaced[state.SessionID],
-		})
+		}
+		if holder.Paused && !holder.Replaced {
+			guard, err := r.GetSessionAutoHandoffGuard(ctx, holder.SessionID)
+			if err != nil {
+				return nil, err
+			}
+			holder.LaunchedByAgora = guard.LaunchedByAgora
+		}
+		out = append(out, holder)
 	}
 	return out, nil
 }

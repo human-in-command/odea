@@ -116,6 +116,14 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 	}
 	loaded := s.loadHandoffContext(ctx, predecessor, now)
 
+	replaced, err := s.sessionReplaced(ctx, predecessor.ID)
+	if err != nil {
+		return false, err
+	}
+	if replaced {
+		return false, nil
+	}
+
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		claimed, claimErr := s.stores.WarmHibernate.ClaimHibernatedHandoffForLaunch(txCtx, handoffID, dueAt)
 		if claimErr != nil {

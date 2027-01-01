@@ -94,6 +94,8 @@ type spawnAttachResult struct {
 	threadID           int64
 	handoffCompleted   bool
 	completedHandoffID int64
+	replacedThreadID   int64
+	replacedMsgID      int64
 	transferredThreads []domain.HandoffTransferredThread
 }
 
@@ -147,6 +149,11 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	result.handoffCompleted, result.completedHandoffID, result.transferredThreads, txErr = s.handoffs.CompleteHandoffInAttachTx(
 		txCtx, act, sess, params.HandoffID, now,
 	)
+	if txErr != nil {
+		return result, txErr
+	}
+	result.replacedThreadID = threadID
+	result.replacedMsgID, txErr = s.sayReplacedInTx(txCtx, act, sess, threadID, now)
 	if txErr != nil {
 		return result, txErr
 	}
@@ -274,6 +281,10 @@ func (s *Service) publishSpawnAttachNotifications(ctx context.Context, act domai
 		s.publishThreadParticipantJoined(ctx, result.threadID, domain.LiveParticipantJoined(joined), now)
 	}
 	s.publishTransferredThreadJoins(ctx, act, sess, result, now)
+	if result.replacedMsgID > 0 {
+		said := domain.LiveMessageCreated{ThreadID: result.replacedThreadID, MessageID: result.replacedMsgID, Event: "invited"}
+		s.messaging.PublishThreadScreensEvent(ctx, result.replacedThreadID, said, now)
+	}
 }
 
 func (s *Service) publishSessionJoined(ctx context.Context, sess domain.SessionDetail, joined domain.LiveSessionJoined, now time.Time) {

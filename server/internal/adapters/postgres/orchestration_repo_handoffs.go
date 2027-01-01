@@ -330,11 +330,12 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		}
 		return domain.AutoHandoffGuard{}, fmt.Errorf("get auto handoff guard for session %d: %w", sessionID, err)
 	}
-	replaced, err := replacedSessions(ctx, q, []int64{sessionID})
+	replaced, err := replacedSessions(ctx, q, r.crypto, []int64{sessionID})
 	if err != nil {
 		return domain.AutoHandoffGuard{}, err
 	}
-	out.AlreadyRelayed = out.AlreadyRelayed || replaced[sessionID]
+	out.Replaced = replaced[sessionID]
+	out.AlreadyRelayed = out.AlreadyRelayed || out.Replaced
 	return out, nil
 }
 

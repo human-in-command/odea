@@ -14,6 +14,7 @@ const HandoffReasonMax = 120
 const (
 	HandoffLineStageNoteDeposited   = "note_deposited"
 	HandoffLineStageLaunchRequested = "launch_requested"
+	HandoffLineStageReplaced        = "replaced"
 )
 
 func CheckHandoffReason(actor Actor, session, tool, model, effort, level string, approvedBy int64, reason string) error {
@@ -95,6 +96,12 @@ func readHandoffLine(data []byte) handoffLine {
 	return l
 }
 
+func (l handoffLine) stage() string {
+	var detail HandoffDetail
+	_ = json.Unmarshal(l.Handoff, &detail)
+	return detail.Stage
+}
+
 func IsHandoffLine(data []byte) bool {
 	return readHandoffLine(data).Cause == InviteCauseHandoff
 }
@@ -138,6 +145,8 @@ func SharedHandoffLine(data []byte) (content string, shared InvitedEvent) {
 		return HandoffNoteDepositedContent(pred, kept.Hibernated), shared
 	case HandoffLineStageLaunchRequested:
 		return HandoffLaunchRequestedContent(pred), shared
+	case HandoffLineStageReplaced:
+		return HandoffReplacedContent(text(kept.Successor), pred), shared
 	default:
 		named := kept
 		named.Predecessor, named.Successor = pred, text(kept.Successor)
@@ -169,6 +178,10 @@ func HandoffNoteDepositedContent(predecessor string, hibernated bool) string {
 
 func HandoffLaunchRequestedContent(predecessor string) string {
 	return fmt.Sprintf("handoff: successor launched for %s", predecessor)
+}
+
+func HandoffReplacedContent(successor, predecessor string) string {
+	return fmt.Sprintf("handoff: %s took over from %s, which was paused", successor, predecessor)
 }
 
 func HandoffRequestLine(handoff Handoff) string {
