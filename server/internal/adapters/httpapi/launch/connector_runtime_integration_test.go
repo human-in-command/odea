@@ -25,6 +25,7 @@ import (
 	"odea/server/internal/testhttp"
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
@@ -94,6 +95,8 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(eph)
 
+	uiSvc := testui.New(postgres.NewUIRepo(pool), clk, "test-runtime")
+
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral:  eph,
@@ -108,6 +111,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		Launches:   orchSvc,
 		Handoffs:   handoffSvc,
 		Runtime:    runtimeSvc,
+		UI:         uiSvc,
 		EventBus:   bus,
 	})
 
