@@ -84,9 +84,10 @@ func TestAdaptersTestedRanges(t *testing.T) {
 			unknown:   []string{"", "bad"},
 		},
 		{
-			tool:      "opencode",
-			supported: []string{"1.0.0", "1.19.6"},
-			belowMin:  "0.9.9",
+			tool: "opencode",
+			// 1.17.12 is the first release that accepts --dir and --auto (tried without a message).
+			supported: []string{"1.17.12", "1.19.6"},
+			belowMin:  "1.17.11",
 			aboveMax:  "2.0.0",
 			unknown:   []string{"", "git-main"},
 		},
