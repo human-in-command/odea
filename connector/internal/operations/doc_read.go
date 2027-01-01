@@ -171,33 +171,50 @@ func (g *Operations) docReadChanged(thread, rawTarget string) (Output, error) {
 			"odea doc "+thread+" "+deckID+" --changed")
 	}
 	var deck apiv3.DeckDetailResponse
-	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+deckID, &deck)
+	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+deckID+"?archived=true", &deck)
 	if err != nil {
 		return Output{}, err
 	}
-	g.cacheDeckBlocks(&deck.DeckResponse)
-	blocks := deckBlocks(&deck.DeckResponse)
-	if !g.hasReadAnyBlock(blocks) {
+	all := deckBlocks(&deck.DeckResponse)
+	visible := visibleBlocks(all)
+	view := deck.DeckResponse
+	view.Blocks = &visible
+	g.cacheDeckBlocks(&view)
+	if !g.hasReadAnyBlock(all) {
+		deck.Blocks = &visible
 		whole := g.docWhole(thread, deckID, &deck, raw)
 		return Output{Text: "never read by this session: the whole document\n" + whole.Text, Raw: raw}, nil
 	}
 	loc := g.tzLocation()
 	var lines []string
 	unchanged := 0
-	for i := range blocks {
-		block := &blocks[i]
+	for i := range all {
+		block := &all[i]
 		previous, known := g.blockCache.LookupRead(g.sid, strconv.FormatInt(block.ID, 10))
-		if known && previous.Version == int64(block.Version) && (!block.Archived || previous.Archived) {
+		if block.Archived && (!known || previous.Archived) {
+			continue
+		}
+		if !block.Archived && known && !previous.Archived && previous.Version == int64(block.Version) {
 			unchanged++
 			continue
 		}
 		lines = append(lines, panelChangeLines(thread, deckID, blockNumber(block, i), block, previous, known, loc)...)
 	}
-	g.rememberRead(blocks)
+	g.rememberRead(all)
 	if len(lines) == 0 {
 		lines = append(lines, "no change since your last read")
 	}
 	return Output{Text: attached(append(lines, unchangedLine(unchanged))), Raw: raw}, nil
+}
+
+func visibleBlocks(blocks []apiv3.BlockResponse) []apiv3.BlockResponse {
+	var visible []apiv3.BlockResponse
+	for i := range blocks {
+		if !blocks[i].Archived {
+			visible = append(visible, blocks[i])
+		}
+	}
+	return visible
 }
 
 func (g *Operations) hasReadAnyBlock(blocks []apiv3.BlockResponse) bool {

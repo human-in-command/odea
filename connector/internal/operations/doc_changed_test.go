@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -18,9 +19,12 @@ type changedFixture struct {
 	archived bool
 }
 
-func changedDeckJSON(blocks []changedFixture) string {
+func changedDeckJSON(blocks []changedFixture, includeArchived bool) string {
 	parts := make([]string, 0, len(blocks))
 	for index, block := range blocks {
+		if block.archived && !includeArchived {
+			continue
+		}
 		parts = append(parts, fmt.Sprintf(`{"id":%d,"position":%d,"version":%d,"type":"text","content":%s,"archived":%t,"owner":{"handle":"agent@host"},"modified_by":{"handle":"peer@host"},"modified_at":"2026-12-03T11:04:00Z"}`,
 			block.id, index+1, block.version, jsonOf(block.content), block.archived))
 	}
@@ -32,7 +36,8 @@ func changedService(t *testing.T, blocks *[]changedFixture) *Service {
 	t.Helper()
 	service, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		if rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/9" {
-			return jsonResp(200, json.RawMessage(changedDeckJSON(*blocks)))
+			query, _ := url.ParseQuery(rec.Query)
+			return jsonResp(200, json.RawMessage(changedDeckJSON(*blocks, query.Get("archived") == "true")))
 		}
 		t.Errorf("unexpected HTTP call: %s %s", rec.Method, rec.Path)
 		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
@@ -101,6 +106,41 @@ func TestDocReadChangedReportsOnlyChangedAddedAndArchivedPanels(t *testing.T) {
 	}
 	if !strings.Contains(out, "2 unchanged panels") {
 		t.Errorf("expected panels 9.1 and 9.2 counted as unchanged, got:\n%s", out)
+	}
+}
+
+func TestDocReadChangedArchivedPanelsAreSeenOnlyWhenKnownVisible(t *testing.T) {
+	blocks := []changedFixture{{901, 1, "one", false}, {902, 1, "two", false}, {903, 1, "three", true}}
+	service := changedService(t, &blocks)
+
+	never := changedOutput(t, service, []string{"doc", "42", "9", "--changed"})
+	if strings.Contains(never, "three") || strings.Contains(never, "9.3") {
+		t.Errorf("a never-read archived panel must not be printed, got:\n%s", never)
+	}
+	if !strings.Contains(never, "9.1") || !strings.Contains(never, "9.2") {
+		t.Errorf("never-read fallback must print the visible panels, got:\n%s", never)
+	}
+
+	quiet := changedOutput(t, service, []string{"doc", "42", "9", "--changed"})
+	if !strings.Contains(quiet, "no change since your last read") || !strings.Contains(quiet, "2 unchanged panels") {
+		t.Errorf("a never-read archived panel must not be counted as unchanged, got:\n%s", quiet)
+	}
+
+	blocks[1] = changedFixture{902, 2, "two", true}
+	archived := changedOutput(t, service, []string{"doc", "42", "9", "--changed"})
+	if !strings.Contains(archived, "── 9.2 · v1 → v2 · changed · archived") {
+		t.Errorf("a panel the session saw visible, now archived, must be reported, got:\n%s", archived)
+	}
+	if !strings.Contains(archived, "1 unchanged panel") || strings.Contains(archived, "9.3") {
+		t.Errorf("expected only 9.2 reported and 9.1 counted, got:\n%s", archived)
+	}
+
+	seenArchived := changedOutput(t, service, []string{"doc", "42", "9", "--changed"})
+	if strings.Contains(seenArchived, "9.2") || strings.Contains(seenArchived, "9.3") {
+		t.Errorf("an archived panel already seen archived must not be printed, got:\n%s", seenArchived)
+	}
+	if !strings.Contains(seenArchived, "1 unchanged panel") {
+		t.Errorf("an archived panel already seen archived must not be counted, got:\n%s", seenArchived)
 	}
 }
 
