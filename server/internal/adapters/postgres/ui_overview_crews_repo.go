@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +12,7 @@ import (
 
 func (r *UIRepo) ListOverviewCrews(ctx context.Context, ownerUserID int64, threadIDs, sessionIDs []int64) ([]domain.SeenCrew, error) {
 	var crews []domain.SeenCrew
+	var unreadable []error
 	err := eachRow(ctx, r.q(ctx), func(rows pgx.Rows) error {
 		seen := domain.SeenCrew{Audience: domain.CrewAudience{OwnerUserID: ownerUserID}}
 		var sealed sealedCrew
@@ -21,7 +23,8 @@ func (r *UIRepo) ListOverviewCrews(ctx context.Context, ownerUserID int64, threa
 			return err
 		}
 		if err := r.crypto.openCrew(&seen.Crew, ownerUserID, sealed); err != nil {
-			return err
+			unreadable = append(unreadable, err)
+			return nil
 		}
 		seen.Crew.HeldSeats = make(map[int64]domain.SeatKey, len(holderIDs))
 		for index, holderID := range holderIDs {
@@ -45,7 +48,7 @@ func (r *UIRepo) ListOverviewCrews(ctx context.Context, ownerUserID int64, threa
 			       array_agg(h.seat_key ORDER BY h.id) AS seat_keys
 			FROM seat_holds h
 			JOIN session_lineages relay ON relay.id = h.lineage_id
-			WHERE h.crew_id = c.id AND c.removed_at IS NULL AND h.ended_at IS NULL
+			WHERE h.crew_id = c.id AND c.removed_at IS NULL AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
 			  AND relay.current_session_id = ANY($3)
 		) held
 		WHERE st.owner_user_id = $1 AND (shown.thread_ids IS NOT NULL OR held.session_ids IS NOT NULL)
@@ -54,5 +57,5 @@ func (r *UIRepo) ListOverviewCrews(ctx context.Context, ownerUserID int64, threa
 	if err != nil {
 		return nil, fmt.Errorf("list the crews shown in the overview of user %d: %w", ownerUserID, err)
 	}
-	return crews, nil
+	return crews, errors.Join(unreadable...)
 }

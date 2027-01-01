@@ -12,8 +12,5 @@ func (s *Service) OverviewCrews(ctx context.Context, actor domain.Actor, threadI
 		return domain.SeenCrews{}, err
 	}
 	crews, err := s.stores.OverviewCrews.ListOverviewCrews(ctx, userID, threadIDs, sessionIDs)
-	if err != nil {
-		return domain.SeenCrews{}, err
-	}
-	return domain.ShowCrews(actor, crews), nil
+	return domain.ShowCrews(actor, crews), err
 }
