@@ -49,8 +49,8 @@ CREATE TABLE IF NOT EXISTS structure_positions (
     structure_id BIGINT NOT NULL REFERENCES structures(id),
     block_kind   TEXT NOT NULL CHECK (block_kind IN ('seat', 'thread')),
     block_key    TEXT NOT NULL CHECK (length(block_key) BETWEEN 1 AND 40),
-    x            DOUBLE PRECISION NOT NULL CHECK (x > '-Infinity' AND x < 'Infinity'),
-    y            DOUBLE PRECISION NOT NULL CHECK (y > '-Infinity' AND y < 'Infinity'),
+    x            DOUBLE PRECISION NOT NULL CHECK (x BETWEEN -100000 AND 100000),
+    y            DOUBLE PRECISION NOT NULL CHECK (y BETWEEN -100000 AND 100000),
     PRIMARY KEY (structure_id, block_kind, block_key)
 );
 

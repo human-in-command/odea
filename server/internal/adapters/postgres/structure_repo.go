@@ -135,6 +135,9 @@ func lockOwnedStructure(ctx context.Context, querier Querier, ownerUserID, struc
 }
 
 func saveStructurePositions(ctx context.Context, querier Querier, structureID int64, layout domain.StructureLayout) error {
+	if err := layout.Check(); err != nil {
+		return fmt.Errorf("save the positions of structure %d: %w", structureID, err)
+	}
 	var kinds, keys []string
 	var across, down []float64
 	add := func(kind domain.SheetBlockKind, key string, position domain.SheetPosition) {

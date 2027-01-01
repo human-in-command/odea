@@ -146,6 +146,10 @@ func TestStructureVersionsPG(t *testing.T) {
 		Seats:   map[domain.SeatKey]domain.SheetPosition{"desk": {X: -4, Y: 8}},
 		Threads: map[domain.PlanThreadKey]domain.SheetPosition{"daily": {X: 1, Y: 2}},
 	}
+	far := domain.StructureLayout{Seats: map[domain.SeatKey]domain.SheetPosition{"desk": {X: 1e300}}}
+	if err := bench.structures.SaveStructureLayout(ctx, bench.user, structure, far); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Errorf("save a position outside the sheet: %v, want invalid input", err)
+	}
 	if err := bench.structures.SaveStructureLayout(ctx, bench.user, structure, moved); err != nil {
 		t.Fatalf("move the blocks: %v", err)
 	}

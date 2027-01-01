@@ -55,9 +55,11 @@ func TestStructuresMigration000162(t *testing.T) {
 	position := `INSERT INTO structure_positions (structure_id, block_kind, block_key, x, y) VALUES ($1, $2, 'desk', $3::float8, 0)`
 	refused("a position that is not a number", position, structure, "seat", "NaN")
 	refused("an endless position", position, structure, "seat", "Infinity")
+	refused("a position outside the sheet", position, structure, "seat", "1e300")
+	refused("a position just outside the sheet", position, structure, "seat", "-100000.5")
 	refused("an unknown block", position, structure, "door", "1")
 	for _, kind := range domain.AllSheetBlockKinds() {
-		pgExec(t, ctx, pool, position, structure, string(kind), "1")
+		pgExec(t, ctx, pool, position, structure, string(kind), "100000")
 	}
 
 	crewQuery := `INSERT INTO crews (structure_id, version_number, name, mode) VALUES ($1, $2, 'Shop', $3) RETURNING id`
