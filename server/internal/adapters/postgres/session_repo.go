@@ -203,11 +203,11 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 	return out, nil
 }
 
-func recordSessionToolVersion(ctx context.Context, q Querier, sessionID int64, installationID *int64) error {
+func recordSessionToolVersion(ctx context.Context, querier Querier, sessionID int64, installationID *int64) error {
 	if installationID == nil {
 		return nil
 	}
-	if _, err := q.Exec(ctx, `
+	if _, err := querier.Exec(ctx, `
 		UPDATE sessions s
 		SET tool_version = i.version, tool_version_major = i.version_major
 		FROM installations i
