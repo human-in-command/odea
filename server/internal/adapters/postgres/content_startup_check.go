@@ -152,6 +152,8 @@ func threadProbeSpec(table string, cols ...string) contentProbeSpec {
 }
 
 var contentProbeSpecs = map[string]contentProbeSpec{
+	"crews":              ownerTextProbeSpec(crewTexts),
+	"structure_versions": ownerTextProbeSpec(structureVersionTexts),
 	"project_command_sets": {
 		fromSQL:     "project_command_sets",
 		scopeKind:   domain.ContentScopeOwner,

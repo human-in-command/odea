@@ -98,6 +98,10 @@ type OverviewInstallationRow struct {
 	TestedMinVersion *string
 	TestedMaxVersion *string
 	CompatStatus     string
+	VersionMajor     *string
+	UntestedMajor    bool
+	MajorConfirmedBy *string
+	MajorConfirmedAt *time.Time
 
 	AvailableVersion   *string
 	AvailableCheckedAt *time.Time

@@ -79,6 +79,13 @@ func TestWakeExplicitAPIAccountSetup_PreservesKeyAndNeverSwitches(t *testing.T) 
 		t.Fatalf("expected ErrConflict when API key unavailable on wake, got %v", err)
 	}
 
+	unknownMajor := newSvc(healthyAPI)
+	installations, _ := unknownMajor.stores.Installations.ListInstallationsByMachine(ctx, 10)
+	installations[0].UntestedMajor = true
+	if _, err = unknownMajor.wakeSetup(ctx, sess, claimed, handoffParams); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("a wake-up must not start an unconfirmed major, got %v", err)
+	}
+
 	autoAPI := healthyAPI
 	autoAPI.ManualOnly = false
 	if _, handled, err := newSvc(autoAPI).wakeExplicitAPIAccountSetup(ctx, sess, handoffParams); handled || err != nil {

@@ -115,7 +115,7 @@ function installFakeDom(fetchHandler) {
     removeEventListener(t, fn) {
       if (this.listeners[t]) this.listeners[t] = this.listeners[t].filter((f) => f !== fn);
     }
-    click() {
+    click() { if (this.disabled || this.getAttribute?.('disabled') != null) return;
       for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, preventDefault() {}, target: this, currentTarget: this });
     }
     contains(other) {

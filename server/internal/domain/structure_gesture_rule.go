@@ -10,7 +10,7 @@ func judgeWhileFilling(situation CrewSituation, gesture StructureGesture, filled
 	case gesture.Kind == StructureGestureEnterThread && gesture.Thread.has(gesture.subject()):
 		return allowGesture(StructureReasonForeseen)
 	case situation.letsOutsideIntoOwnerThread(gesture):
-		return situation.refuseOutside(gesture.By, "This is a thread of the owner: no one from outside enters it.")
+		return situation.refuseOutside(gesture.By, onThread(PlanThreadConstraintParticipants), "This is a thread of the owner: no one from outside enters it.")
 	case gesture.By.Party == PlanPartyOwner, gesture.Kind == StructureGestureReply, situation.alertsAbove(gesture):
 		return allowGesture(StructureReasonNeverRefused)
 	case situation.isStoppedByPause(gesture, filled):
@@ -42,7 +42,7 @@ func judgeWhileFilling(situation CrewSituation, gesture StructureGesture, filled
 		return judgeChangeLevel(situation, gesture)
 	case StructureGestureReply:
 	}
-	return situation.refuseFixed(gesture.By, "The structure does not know this gesture.")
+	return situation.refuseFixed(gesture.By, StructureGround{}, "The structure does not know this gesture.")
 }
 
 func (situation CrewSituation) isOwnerThread(thread CrewThread) bool {

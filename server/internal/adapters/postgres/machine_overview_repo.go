@@ -275,9 +275,11 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 		       i.launch_consent_kind, i.launch_consent_state, i.measured_at,
 		       i.tested_min_version, i.tested_max_version, i.compat_status,
 		       i.available_version, i.available_checked_at,
+		       i.version_major, i.untested_major, c.confirmed_by, c.confirmed_at,
 		       m.owner_user_id, u.id, u.state, u.result, u.content_key_id
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
+		`+installationMajorJoinSQL+`
 		LEFT JOIN LATERAL (
 			SELECT a.id, a.state, a.result, a.content_key_id
 			FROM actions a
@@ -310,6 +312,7 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 			&consentKind, &consentState,
 			&row.MeasuredAt, &row.TestedMinVersion, &row.TestedMaxVersion, &row.CompatStatus,
 			&row.AvailableVersion, &row.AvailableCheckedAt,
+			&row.VersionMajor, &row.UntestedMajor, &row.MajorConfirmedBy, &row.MajorConfirmedAt,
 			&ownerUserID, &updateID, &updateState, &updateResult, &updateKeyID,
 		); err != nil {
 			return nil, fmt.Errorf("scan machine overview installation: %w", err)

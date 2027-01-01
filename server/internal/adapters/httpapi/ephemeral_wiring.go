@@ -319,21 +319,22 @@ func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
 	}
 	d.LaunchSession = func(ctx context.Context, actor domain.Actor, in uihttp.LaunchSessionInput) (uihttp.LaunchSessionResult, error) {
 		res, err := rt.deps.Launches.LaunchSession(ctx, actor, launchapp.LaunchSessionInput{
-			ThreadID:         in.ThreadID,
-			Machine:          in.Machine,
-			Tool:             in.Tool,
-			Repo:             in.Repo,
-			CWD:              in.CWD,
-			Role:             in.Role,
-			Brief:            in.Brief,
-			Model:            in.Model,
-			Level:            in.Level,
-			ToolAccountID:    in.ToolAccountID,
-			Reasoning:        in.Reasoning,
-			Isolation:        in.Isolation,
-			AvailabilityID:   in.AvailabilityID,
-			ConfirmExhausted: in.ConfirmExhausted,
-			ConfirmRunning:   in.ConfirmRunning,
+			ThreadID:               in.ThreadID,
+			Machine:                in.Machine,
+			Tool:                   in.Tool,
+			Repo:                   in.Repo,
+			CWD:                    in.CWD,
+			Role:                   in.Role,
+			Brief:                  in.Brief,
+			Model:                  in.Model,
+			Level:                  in.Level,
+			ToolAccountID:          in.ToolAccountID,
+			Reasoning:              in.Reasoning,
+			Isolation:              in.Isolation,
+			AvailabilityID:         in.AvailabilityID,
+			ConfirmExhausted:       in.ConfirmExhausted,
+			ConfirmUntestedVersion: in.ConfirmUntestedVersion,
+			ConfirmRunning:         in.ConfirmRunning,
 		})
 		if err != nil {
 			return uihttp.LaunchSessionResult{}, err

@@ -18,6 +18,7 @@ type Stores struct {
 	ToolAccounts        launchports.ToolAccountRepository
 	Quotas              launchports.QuotaArbitrationRepository
 	Installations       launchports.InstallationRepository
+	MajorConfirmations  launchports.MajorConfirmationRepository
 	Launches            launchports.LaunchRepository
 	SpawnAttach         launchports.SpawnAttachRepository
 	LaunchApprovals     launchports.LaunchApprovalRepository

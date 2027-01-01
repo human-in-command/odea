@@ -1,6 +1,9 @@
 package toolcompat
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func TestListVersionsParse(t *testing.T) {
 	for tool, line := range list {
@@ -25,5 +28,40 @@ func TestSince(t *testing.T) {
 	}
 	if got := Since("vibe", FeatureMessaging); got != "" {
 		t.Errorf("Since without line = %q", got)
+	}
+	if got := Since("claude-code", FeatureMessaging); got != "2.1.224" {
+		t.Errorf("Since(claude-code) = %q", got)
+	}
+}
+
+func TestUpdateWithinATestedMajorIsNotANewMajor(t *testing.T) {
+	for tool, line := range list {
+		tested, err := ParseVersion(line.Tested.Max)
+		if err != nil {
+			t.Fatalf("%s: %v", tool, err)
+		}
+		later := fmt.Sprintf("%d.%d.%d", tested.Major, tested.Minor+1000, tested.Patch)
+		if NewMajor(tool, later) {
+			t.Errorf("%s %s is taken for a new major", tool, later)
+		}
+		next := fmt.Sprintf("%d.0.0", tested.Major+1)
+		if NewMajor(tool, next) == line.SingleMajor {
+			t.Errorf("%s %s: new major = %v", tool, next, !line.SingleMajor)
+		}
+	}
+}
+
+func TestMajor(t *testing.T) {
+	cases := []struct{ tool, version, want string }{
+		{"codex", "0.200.0", "0"},
+		{"opencode", "2.7.0", "2"},
+		{"cursor-agent", "2027.1.1", "all"},
+		{"opencode", "dev", ""},
+		{"unlisted", "1.0.0", ""},
+	}
+	for _, tc := range cases {
+		if got := Major(tc.tool, tc.version); got != tc.want {
+			t.Errorf("Major(%s, %s) = %q, want %q", tc.tool, tc.version, got, tc.want)
+		}
 	}
 }
