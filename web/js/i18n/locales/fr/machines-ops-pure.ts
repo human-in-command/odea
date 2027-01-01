@@ -242,6 +242,9 @@ export const TEXTS: Record<string, string> = {
   'machines.update_unsupported_tip': 'Odea ne peut pas mettre à jour cet outil ici : faites-le sur la machine.',
   'machines.update_not_owner_tip': 'Seul le propriétaire de cette machine peut mettre à jour ses outils.',
   'machines.major_confirmed': 'Version majeure {major} confirmée par {who}, le {date}.',
+  'machines.permission_ignored': 'Réglage d\'autorisation « {value} » sans effet : cet outil agit sans demander.',
+  'machines.permission_writes_limited': 'Réglage d\'autorisation « {value} » non suivi : cet outil ne demande jamais, il limite seulement ses écritures.',
+  'machines.permission_refused': 'Réglage d\'autorisation « {value} » inconnu de cet outil : ses lancements sont refusés.',
   'machines.update_untested': 'Plus récent que les versions testées avec Odea (de {min} à {max}).',
   'machines.update_untested_open': 'Plus récent que la dernière version testée avec Odea.',
 };

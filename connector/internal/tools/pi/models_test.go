@@ -199,7 +199,7 @@ func TestAgentDirFromEnv(t *testing.T) {
 		t.Fatalf("agentDir: %q", d)
 	}
 	a.getenv = func(string) string { return "" }
-	if d := a.agentDir(); d != "/home/tester/.pi/agent" {
+	if d := a.agentDir(); d != filepath.FromSlash("/home/tester/.pi/agent") {
 		t.Fatalf("default agentDir: %q", d)
 	}
 }

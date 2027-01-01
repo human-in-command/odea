@@ -692,7 +692,7 @@ func TestE2EFullRecette(t *testing.T) {
 		)
 		rAgentVerdict.RequireErrorEnvelope(t, http.StatusForbidden, "")
 
-		rHumanVerdict := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/verdict", threadID, blockID),
+		rHumanVerdict := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/status", threadID, blockID),
 			c.authOperator(t),
 			withJSON(t, map[string]any{"status": verdictKey}),
 		)
@@ -1419,23 +1419,12 @@ func TestE2EFullRecette(t *testing.T) {
 		if connMachID <= 0 {
 			t.Fatalf("machine %q not found in /api/v3/ui/machines: %s", connMachine, string(rMachines.Body))
 		}
-		rStartReconn := c.do(t, http.MethodPost, "/api/v3/ui/reconnect",
+		rStartReconn := c.do(t, http.MethodPost, "/api/v3/ui/reconnects",
 			c.authOperator(t),
-			withJSON(t, map[string]any{
-				"machine_id": connMachID,
-				"tool":       "claude-code",
-			}),
+			withJSON(t, map[string]any{"card": fmt.Sprintf("%d:claude-code", connMachID)}),
 		)
-		if rStartReconn.Status != http.StatusOK && rStartReconn.Status != http.StatusCreated {
-			t.Fatalf("POST /api/v3/ui/reconnect: status=%d body=%s", rStartReconn.Status, string(rStartReconn.Body))
-		}
-		reconnMap := rStartReconn.JSONMap(t)
-		var reconnID string
-		if flowObj, ok := reconnMap["flow"].(map[string]any); ok {
-			reconnID = mustString(t, flowObj, "id")
-		} else {
-			reconnID = mustString(t, reconnMap, "id")
-		}
+		rStartReconn.RequireStatus(t, http.StatusOK)
+		reconnID := mustString(t, rStartReconn.JSONMap(t), "id")
 
 		rPollReconn := c.do(t, http.MethodGet, "/api/v3/connector/reconnect?wait=2", authConn())
 		rPollReconn.RequireStatus(t, http.StatusOK)

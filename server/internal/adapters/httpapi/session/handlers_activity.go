@@ -319,7 +319,7 @@ func parseActivityHistoryParams(r *http.Request) (sinceMin, stepMin int, machine
 	rawSince := strings.TrimSpace(r.URL.Query().Get("since"))
 	if rawSince == "" {
 		// "depuis" is the former name of "since" on this public route: it stays
-		// until the next major version (ADR 0002).
+		// until the next major version (public contract).
 		rawSince = strings.TrimSpace(r.URL.Query().Get("depuis"))
 	}
 	if rawSince != "" {

@@ -56,7 +56,7 @@ func TestAnsweredDocumentVersionIsTheNextRound(t *testing.T) {
 	} {
 		lifecycle := &answeredLifecycleStub{version: c.version}
 		svc := NewService(nil, Stores{DeckLifecycle: lifecycle, Documents: documentWriteStub{}}, nil, nil, domain.SecretKeyRing{})
-		if _, err := svc.writeDocumentVersion(context.Background(), cur, 1, cur.Title, c.content, nil, 2, 3, "author", time.Now()); err != nil {
+		if _, err := svc.writeDocumentVersion(context.Background(), cur, 1, cur.Title, c.content, nil, theAuthor, time.Now()); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		if lifecycle.opened != c.next || lifecycle.redelivered != c.next {

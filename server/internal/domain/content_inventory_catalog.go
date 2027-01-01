@@ -1,44 +1,5 @@
 package domain
 
-func contentText(table, column string) StoredTextColumn {
-	return StoredTextColumn{
-		Table:   table,
-		Column:  column,
-		SQLType: StoredColumnText,
-		Class:   ColumnClassContent,
-	}
-}
-
-func contentJSONB(table, column string, clearKeys ...string) StoredTextColumn {
-	return StoredTextColumn{
-		Table:     table,
-		Column:    column,
-		SQLType:   StoredColumnJSONB,
-		Class:     ColumnClassContent,
-		ClearKeys: clearKeys,
-	}
-}
-
-func clearText(table, column, reason string) StoredTextColumn {
-	return StoredTextColumn{
-		Table:       table,
-		Column:      column,
-		SQLType:     StoredColumnText,
-		Class:       ColumnClassClear,
-		ClearReason: reason,
-	}
-}
-
-func clearJSONB(table, column, reason string) StoredTextColumn {
-	return StoredTextColumn{
-		Table:       table,
-		Column:      column,
-		SQLType:     StoredColumnJSONB,
-		Class:       ColumnClassClear,
-		ClearReason: reason,
-	}
-}
-
 var storedTextInventory = []StoredTextColumn{
 	clearText("access_links", "token_hash", "SHA-256 hash of a one-time access link code"),
 	clearText("actions", "content_key_id", "active encryption key identifier for encrypted action content"),
@@ -140,6 +101,14 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("credential_entrustments", "state", "closed entrustment state enum"),
 	clearText("credential_entrustments", "value_asked", "value of a closed setting list or a catalog tool name"),
 	clearText("credential_entrustments", "value_before", "value of a closed setting list or a catalog tool name"),
+	clearText("crew_documents", "document_key", "key naming a pinned document of the plan"),
+	clearText("crew_thread_pins", "document_key", "key naming a pinned document of the plan"),
+	clearText("crew_threads", "opened_by_seat", "key naming a seat of the plan"),
+	clearText("crew_threads", "plan_key", "key naming a thread or a template of the plan"),
+	clearText("crew_threads", "plan_object", "closed structure object enum"),
+	clearText("crew_wakeups", "plan_constraint", "closed seat or thread constraint enum"),
+	clearText("crew_wakeups", "plan_key", "key naming a seat, a thread or a template of the plan"),
+	clearText("crew_wakeups", "plan_object", "closed structure object enum"),
 	clearText("crews", "content_key_id", "active encryption key identifier for an encrypted crew name"),
 	clearText("crews", "mode", "closed crew mode enum"),
 	contentText("crews", "name"),
@@ -472,6 +441,13 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("structure_changes", "gesture", "closed crew change gesture enum"),
 	contentText("structure_changes", "reason"),
 	clearText("structure_changes", "state", "closed structure change state enum"),
+	clearText("structure_observations", "author_party", "closed plan party enum"),
+	clearText("structure_observations", "author_seat_key", "key naming a seat of the plan"),
+	clearText("structure_observations", "gesture", "closed structure gesture enum"),
+	clearText("structure_observations", "reason", "closed structure answer reason enum"),
+	clearText("structure_observations", "seat_constraint", "closed seat constraint enum"),
+	clearText("structure_observations", "thread_constraint", "closed thread constraint enum"),
+	clearText("structure_observations", "verdict", "closed structure verdict enum"),
 	clearText("structure_positions", "block_key", "key naming a seat or a thread of the plan"),
 	clearText("structure_positions", "block_kind", "closed sheet block kind enum"),
 	clearText("structure_version_documents", "document_key", "key naming a pinned document of the plan"),

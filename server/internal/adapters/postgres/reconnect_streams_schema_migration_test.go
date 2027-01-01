@@ -10,7 +10,6 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
 )
 
@@ -153,15 +152,11 @@ func TestReconnectStreamsSchemaMigration000111(t *testing.T) {
 		}
 
 		orchRepo := postgres.NewOrchestrationRepo(pool)
-		if _, err := orchRepo.UpsertReconnectStream(ctx, domain.ReconnectStream{
-			ID:          "rc-orch",
-			MachineID:   machineID,
-			OwnerUserID: userID,
-			Tool:        "codex",
-			Step:        "request",
-			UpdatedAt:   now,
-		}); err != nil {
-			t.Fatalf("UpsertReconnectStream: %v", err)
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO reconnect_streams (id, machine_id, owner_user_id, tool, step)
+			VALUES ('rc-orch', $1, $2, 'codex', 'request')
+		`, machineID, userID); err != nil {
+			t.Fatalf("insert rc-orch: %v", err)
 		}
 		if orchView, err := uiRepo.GetReconnectStream(ctx, "rc-orch", userID); err != nil || orchView.ExpiresAt.IsZero() {
 			t.Fatalf("GetReconnectStream(rc-orch) = %+v, err=%v", orchView, err)

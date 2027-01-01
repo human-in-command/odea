@@ -75,6 +75,9 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 		}
 		transferred = append(transferred, transferredThread)
 	}
+	if err := rewindToHeldMessages(ctx, q, successorSessionID, now); err != nil {
+		return false, nil, err
+	}
 	if err := transferHandoffRequestStatuses(ctx, q, predAgentID, predecessorSessionID, successorAgentID, successorSessionID); err != nil {
 		return false, nil, err
 	}
@@ -87,6 +90,9 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 		return false, nil, err
 	}
 	if err := freeSeatOfLiaison(ctx, q, r.crypto, &successorSessionID, now); err != nil {
+		return false, nil, err
+	}
+	if err := enterSeatThreads(ctx, q, r.crypto, successorSessionID, now); err != nil {
 		return false, nil, err
 	}
 	return true, transferred, nil
@@ -186,7 +192,7 @@ func listPredecessorOpenThreads(ctx context.Context, q Querier, handoffID, prede
 		SELECT DISTINCT ON (tp.thread_id)
 		       tp.thread_id, tp.role, t.owner_user_id, t.team_id,
 		       COALESCE(tp.reads_from, 0) AS reads_from,
-		       t.created_by, t.created_session,
+		       COALESCE(t.created_by, 0), t.created_session,
 		       t.mandate_holder, t.mandate_session,
 		       EXISTS (
 		           SELECT 1 FROM thread_participants other
@@ -279,6 +285,9 @@ func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadR
 	`, ot.threadID, successorAgentID, successorSessionID, succRole, now, ot.readsFrom)
 	if err != nil {
 		return domain.HandoffTransferredThread{}, fmt.Errorf("transfer thread %d to successor %d: %w", ot.threadID, successorSessionID, err)
+	}
+	if err := keepQuietParticipation(ctx, q, ot.threadID, predecessorSessionID, successorSessionID); err != nil {
+		return domain.HandoffTransferredThread{}, err
 	}
 	if rights.TransferCreator {
 		if _, err := q.Exec(ctx, `

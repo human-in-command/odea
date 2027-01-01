@@ -79,7 +79,7 @@ func publicGatewayHandler(publicURL string) *Handler {
 // forgedRequest is a request whose Host and forwarded protocol an attacker or a
 // stray proxy chose.
 func forgedRequest() *http.Request {
-	req := httptest.NewRequest(http.MethodPost, "http://forged.example.net:9/api/v3/ui/threads/1/gateways", nil)
+	req := httptest.NewRequest(http.MethodPost, "http://forged.example.net:9/api/v3/threads/1/gateways", nil)
 	req.Host = "forged.example.net:9"
 	req.Header.Set("X-Forwarded-Proto", "http")
 	req.Header.Set("X-Forwarded-Host", "forged.example.net")

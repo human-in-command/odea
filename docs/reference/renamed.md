@@ -1,6 +1,6 @@
 # Names that 2.0 will remove
 
-This page lists every name that Odea accepts today and that the next major version, **2.0**, will remove. Scripts, agents and documents that use them keep working until 2.0 ([ADR 0002](../adr/0002-frozen-public-contract-between-major-versions.md)). Nothing listed here is removed before that version, and each row says which name to use instead.
+This page lists every name that Odea accepts today and that the next major version, **2.0**, will remove. Scripts, agents and documents that use them keep working until 2.0 ([public contract](public-contract.md)). Nothing listed here is removed before that version, and each row says which name to use instead.
 
 ## How to read this page
 

@@ -17,6 +17,7 @@ import (
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
 
@@ -252,6 +253,10 @@ func (a *Agent) persist() { a.Persist() }
 
 func (a *Agent) confEnv() map[string]string { return turnspine.ConfEnv(&a.Core) }
 func (a *Agent) confArgs() []string         { return turnspine.ConfArgs(&a.Core) }
+
+func (*Agent) PermissionEffect(permission string) apiv3.PermissionEffect {
+	return contract.UnpromptedOnly(permission)
+}
 
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)

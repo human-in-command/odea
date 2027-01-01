@@ -13,6 +13,7 @@ import (
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 type movedClock struct{ at, real time.Time }
@@ -322,4 +323,13 @@ func TestReadyDaemonWakesClientHeldInBackoff(t *testing.T) {
 		t.Fatalf("err=%v", err)
 	}
 	joinedComplete(t, d)
+}
+
+func TestDeclaredPermissionMatchesSandbox(t *testing.T) {
+	for _, value := range []string{"bypassPermissions", "full-access", "plan", "default", "nonsense"} {
+		followed := (&Codex{}).PermissionEffect(value) == apiv3.PermissionFollowed
+		if open := sandboxPolicy("/work/repo", value).Type == "dangerFullAccess"; open != followed {
+			t.Errorf("%q: declared followed=%v, full access=%v", value, followed, open)
+		}
+	}
 }

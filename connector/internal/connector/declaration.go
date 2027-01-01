@@ -1,7 +1,6 @@
 package connector
 
 import (
-	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -129,7 +128,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 		Version:      ver,
 		State:        textOrNonePtr(currentState),
 		Repositories: depL,
-		Permission:   cmp.Or(oc.Permission, "bypassPermissions"),
+		Permission:   c.LaunchPermission(name),
 		Models:       modelList,
 		Stale:        staleList,
 		Gaps:         gapList,
@@ -139,6 +138,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 		OrderedCapabilities: OrderedCapabilities{Present: p, Missing: a},
 	}
 	entry.MCP = mcp
+	entry.PermissionEffect = c.permissionEffect(name)
 	entry.ParallelAccounts = parallelAccountsDeclared(c.tool(name))
 	entry.AcceptedAccess = acceptedAccessDeclared(c.tool(name))
 	entry.LaunchConsent = consent
