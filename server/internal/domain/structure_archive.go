@@ -12,7 +12,7 @@ func CheckStructureActive(record StructureRecord) *Refusal {
 		return nil
 	}
 	return Conflict(apiv3.CodeStructureArchived, "This structure is archived: it cannot be changed, validated or installed.",
-		"Restore it first, or duplicate it and work on the copy.")
+		"Ask the owner to restore it, or duplicate it and work on the copy.")
 }
 
 func CheckStructureArchive(record StructureRecord, crews []CrewAtWork, reason string) *Refusal {
@@ -27,9 +27,6 @@ func CheckStructureArchive(record StructureRecord, crews []CrewAtWork, reason st
 		return Conflict(apiv3.CodeStructureFollowed,
 			fmt.Sprintf("This structure is still followed by: %s.", strings.Join(names, ", ")),
 			"Remove these crews or give them another structure, then archive it.")
-	case strings.TrimSpace(reason) == "":
-		return InvalidInput(apiv3.CodeReasonRequired, "A structure is archived with a reason.", "Say why it is archived.",
-			apiv3.FieldProblem{Name: "reason", Problem: "A reason is required."})
 	}
 	return CheckStructureReason(reason)
 }

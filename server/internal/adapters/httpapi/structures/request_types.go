@@ -38,7 +38,7 @@ type validateStructureBody struct {
 }
 
 type archiveStructureBody struct {
-	Reason string `json:"reason" api:"required,min=1,max=500"`
+	Reason string `json:"reason" api:"max=500"`
 }
 
 type restoreStructureBody struct {

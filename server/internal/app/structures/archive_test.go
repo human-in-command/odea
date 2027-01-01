@@ -16,8 +16,9 @@ func TestAStructureIsArchivedAndRestoredWithNothingLost(t *testing.T) {
 
 	_, err := service.Archive(ctx, helper, structure, "Unused")
 	wantRefusal(t, "an agent on its own draft", err, apiv3.CodeNotOwner)
-	_, err = service.Archive(ctx, alice, structure, "  ")
-	wantRefusal(t, "no reason", err, apiv3.CodeReasonRequired)
+	if _, err = service.Archive(ctx, alice, structure, strings.Repeat("a", domain.StructureReasonMax+1)); err == nil {
+		t.Error("a reason that is too long is accepted")
+	}
 	_, err = service.Restore(ctx, alice, structure, "")
 	wantRefusal(t, "restore a structure in use", err, apiv3.CodeAlreadyDone)
 
@@ -53,8 +54,18 @@ func TestAStructureIsArchivedAndRestoredWithNothingLost(t *testing.T) {
 	wantRefusal(t, "a validation", err, apiv3.CodeStructureArchived)
 	_, err = service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves})
 	wantRefusal(t, "an installation", err, apiv3.CodeStructureArchived)
+	other := created(t, service, alice, supportDraft())
+	installed, err := service.Install(ctx, alice, CrewSetup{StructureID: other, Version: 1, Name: "Bakery", Mode: domain.CrewObserves})
+	if err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	_, err = service.Replace(ctx, alice, installed.Crews[0].ID, structure, 1, Decision{})
+	wantRefusal(t, "a replacement by an archived structure", err, apiv3.CodeStructureArchived)
 	if _, err := service.Duplicate(ctx, alice, structure, "Copy"); err != nil {
 		t.Errorf("duplicate an archived structure: %v", err)
+	}
+	if _, err := service.Archive(ctx, alice, created(t, service, alice, supportDraft()), ""); err != nil {
+		t.Errorf("archive without a reason: %v", err)
 	}
 
 	shown, err = service.Restore(ctx, alice, structure, "")

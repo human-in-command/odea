@@ -26189,12 +26189,9 @@ components:
         reason:
           type: string
           maxLength: 500
-          minLength: 1
           title: Reason
       additionalProperties: false
       type: object
-      required:
-        - reason
       title: ArchiveStructureBody
     RestoreStructureBody:
       properties:
