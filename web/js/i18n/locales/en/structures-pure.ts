@@ -268,6 +268,8 @@ export const TEXTS: Record<string, string> = {
   'structures.req_what_replace': '{crews} would move to “{structure}”.',
   'structures.req_what_remove': '{crews}: crew removed.',
   'structures.req_what_switch_mode': 'The mode of {crews} changes.',
+  'structures.req_mode_change': 'The mode of {crews} goes from “{before}” to “{after}”.',
+  'structures.req_mode_label': 'Mode',
   'structures.req_mode_observe': 'It observes: nothing is refused.',
   'structures.req_mode_block': 'It blocks what leaves the plan.',
   'structures.req_accept_edit_draft': 'The crews {crews} will follow version {version}. The structure stays a draft.',

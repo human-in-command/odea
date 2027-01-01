@@ -31,6 +31,13 @@ test('the rows give the total per crew and for every crew', () => {
   assert.equal(requestRows(card({ crews: [] })).length, 2);
 });
 
+test('a change of mode says both modes and what the new one does', () => {
+  const mode = card({ gesture: 'switch_mode', mode_before: 'observe', mode_after: 'block',
+    comparison: { effect: '', changes: [], ready: [] }, crews: [{ id: 1, name: 'Shop' }] });
+  assert.equal(requestLines(mode)[0], 'The mode of Shop goes from “observes” to “blocks”. It blocks what leaves the plan.');
+  assert.deepEqual(requestRows(mode)[0], { label: 'Mode', before: 'observes', after: 'blocks' });
+});
+
 test('lost seats and threads opened to the outside are said', () => {
   const open_threads = [{ key: 'daily', name: 'Daily', documents: [{ key: 'rules', id: 7, title: 'House rules' }] }];
   assert.deepEqual(requestLines(card({ held_seats: held(2), open_threads })).slice(1), [

@@ -268,6 +268,8 @@ export const TEXTS: Record<string, string> = {
   'structures.req_what_replace': '{crews} passeraient sur « {structure} ».',
   'structures.req_what_remove': '{crews} : équipe retirée.',
   'structures.req_what_switch_mode': 'Le mode de {crews} change.',
+  'structures.req_mode_change': 'Le mode de {crews} passe de « {before} » à « {after} ».',
+  'structures.req_mode_label': 'Mode',
   'structures.req_mode_observe': 'Elle observe : rien n’est refusé.',
   'structures.req_mode_block': 'Elle bloque ce qui sort du plan.',
   'structures.req_accept_edit_draft': 'Les équipes {crews} suivront la version {version}. La structure reste un brouillon.',

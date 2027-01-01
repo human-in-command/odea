@@ -49,9 +49,16 @@ export function requestTitle(card: StructureRequestCard): string {
   return tp(`structures.req_title_${card.gesture}`, values(card));
 }
 
+function modeNames(card: StructureRequestCard): { before: string; after: string } | null {
+  const { mode_before: before, mode_after: after } = card;
+  return before && after ? { before: tp(`structures.mode_${before}`), after: tp(`structures.mode_${after}`) } : null;
+}
+
 function whatChanges(card: StructureRequestCard): string {
   const limit = onlyLimit(card);
   if (limit) return tp('structures.req_limit', limit);
+  const modes = modeNames(card);
+  if (modes) return tp('structures.req_mode_change', { ...values(card), ...modes });
   if (card.gesture === 'edit_draft' || card.gesture === 'validate') {
     return tn('structures.req_changes', (card.comparison.changes || []).length);
   }
@@ -61,7 +68,7 @@ function whatChanges(card: StructureRequestCard): string {
 function whatAccepting(card: StructureRequestCard): string {
   const followed = (card.crews || []).length > 0;
   if (card.gesture === 'install') return tp(`structures.req_mode_${card.setup?.mode || 'observe'}`);
-  if (card.gesture === 'switch_mode') return '';
+  if (card.gesture === 'switch_mode') return card.mode_after ? tp(`structures.req_mode_${card.mode_after}`) : '';
   const alone = !followed && (card.gesture === 'edit_draft' || card.gesture === 'validate');
   return tp(`structures.req_accept_${card.gesture}${alone ? '_alone' : ''}`, values(card));
 }
@@ -100,6 +107,8 @@ function changeRow(card: StructureRequestCard, change: StructureDifferenceJSON):
 
 export function requestRows(card: StructureRequestCard): ChangeRow[] {
   const rows = (card.comparison.changes || []).map((change) => changeRow(card, change));
+  const modes = modeNames(card);
+  if (modes) rows.push({ label: tp('structures.req_mode_label'), ...modes });
   const { sessions_before: before, sessions_after: after } = card;
   rows.push({ label: tp('structures.req_per_crew'), before: count(before), after: count(after) });
   const crews = (card.crews || []).length;
