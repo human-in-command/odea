@@ -30,7 +30,6 @@ test('mergeListViewState preserves valid fields, drops the unfolded right of a d
     projectQuery: 'odea',
     projectFilterShown: true,
     status: 'pending',
-    showRights: true,
     limit: 50,
   };
   assert.deepEqual(L.mergeListViewState(saved, [1, 2]), saved);
@@ -43,12 +42,16 @@ test('mergeListViewState preserves valid fields, drops the unfolded right of a d
     projectQuery: '',
     projectFilterShown: false,
     status: 'all',
-    showRights: false,
     limit: L.MACHINES_PAGE_SIZE,
   };
   for (const bad of [null, 42, { openRights: { 1: 'bogus' }, status: 'bogus', limit: 3 }]) {
     assert.deepEqual(L.mergeListViewState(bad, [1]), defaults);
   }
+});
+
+test('the machine search and its filters show from eight machines', () => {
+  assert.equal(L.showsMachineSearch(7), false);
+  assert.equal(L.showsMachineSearch(8), true);
 });
 
 test('statusFilterCounts tallies total, live, away (incl. cut), and pending machines', () => {

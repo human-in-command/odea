@@ -48,6 +48,9 @@ type LaunchSessionInput struct {
 	// confirming one never confirms the other.
 	ConfirmRunning         bool
 	ConfirmUntestedVersion bool
+	GuardPausedRole        bool
+	Replaces               string
+	ConfirmPausedRole      bool
 	AvailabilityID         *int64
 	ToolAccountID          *int64
 	DocIDs                 []int64

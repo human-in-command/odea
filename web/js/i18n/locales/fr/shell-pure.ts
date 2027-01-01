@@ -158,6 +158,8 @@ export const TEXTS: Record<string, string> = {
   'refusal.interface_header_missing.todo': 'Recharge-la.',
   'refusal.passkey_rejected': 'La clé d\'accès a été refusée.',
   'refusal.passkey_rejected.todo': 'Réessaie avec la même clé ou une autre.',
+  'refusal.setup_requires_https': 'Sans HTTPS, la connexion ne tiendra pas.',
+  'refusal.setup_requires_https.todo': 'Active HTTPS, puis rouvre Odea en https://.',
   'refusal.attachment_withdrawn': 'Cette pièce jointe a été retirée.',
   'refusal.attachment_withdrawn.todo': 'Elle n\'est plus disponible.',
   'refusal.thumbnail_unavailable': 'L\'aperçu n\'est pas disponible.',
