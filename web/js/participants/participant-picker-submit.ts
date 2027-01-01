@@ -77,7 +77,7 @@ async function launchInNewThread(threadId: number, launches: import('./participa
       const approval = approvalRequested(err);
       refused.push({
         ...l.resume, approval, pending: ask,
-        error: ask ? ask.why : refusalText(err, l.body, !!approval)
+        error: ask ? '' : refusalText(err, l.body, !!approval)
           || (err.status === 401 ? tp('cp.session_expired') : tp('cp.launch_refused')),
       });
     }
