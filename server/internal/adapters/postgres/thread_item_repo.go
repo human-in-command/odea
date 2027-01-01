@@ -17,13 +17,16 @@ var _ contentports.ThreadItemRepository = (*ContentRepo)(nil)
 func itemBoundSQL(columns, thread, agent, session string) string {
 	return `
 		SELECT ` + columns + `
-		FROM (
+		FROM crew_threads linked
+		LEFT JOIN LATERAL (
 			SELECT entered.thread_id, entered.joined_at, entered.reads_from FROM thread_participants entered
-			WHERE entered.thread_id = ` + thread + ` AND entered.agent_id = ` + agent + ` AND (entered.session_id IS NULL OR entered.session_id = ` + session + `)
+			WHERE entered.thread_id = linked.thread_id AND entered.agent_id = ` + agent + ` AND (entered.session_id IS NULL OR entered.session_id = ` + session + `)
 			ORDER BY (entered.session_id IS NOT NULL) DESC, entered.id LIMIT 1
-		) reader
-		JOIN crew_threads linked ON linked.thread_id = reader.thread_id
-		WHERE reader.reads_from > 0 AND linked.linked_at IS NOT NULL AND reader.joined_at >= linked.linked_at`
+		) reader ON TRUE
+		WHERE linked.thread_id = ` + thread + ` AND linked.linked_at IS NOT NULL AND CASE
+			WHEN reader.thread_id IS NULL THEN linked.left_plan_at IS NULL
+				AND EXISTS (SELECT 1 FROM agents absent WHERE absent.id = ` + agent + ` AND absent.agent_type <> 'human')
+			ELSE reader.reads_from > 0 AND reader.joined_at >= linked.linked_at END`
 }
 
 const itemsSinceColumn = `LEAST(reader.joined_at, (
@@ -32,7 +35,7 @@ const itemsSinceColumn = `LEAST(reader.joined_at, (
 		))`
 
 func itemsSinceSQL(thread, agent, session string) string {
-	return `(` + itemBoundSQL(itemsSinceColumn, thread, agent, session) + `)`
+	return `(` + itemBoundSQL(`COALESCE(`+itemsSinceColumn+`, 'infinity')`, thread, agent, session) + `)`
 }
 
 func (r *ContentRepo) FindThreadItemBound(ctx context.Context, threadID, agentID, sessionID int64) (domain.ThreadItemBound, error) {
@@ -41,10 +44,14 @@ func (r *ContentRepo) FindThreadItemBound(ctx context.Context, threadID, agentID
 
 func findThreadItemBound(ctx context.Context, querier Querier, threadID, agentID, sessionID int64) (domain.ThreadItemBound, error) {
 	var bound domain.ThreadItemBound
-	err := querier.QueryRow(ctx, itemBoundSQL(itemsSinceColumn+`, reader.reads_from`, "$1::bigint", "$2::bigint", "$3::bigint"),
-		threadID, agentID, sessionID).Scan(&bound.Since, &bound.FirstMessageID)
+	var since *time.Time
+	err := querier.QueryRow(ctx, itemBoundSQL(itemsSinceColumn+`, COALESCE(reader.reads_from, 0), reader.thread_id IS NULL`, "$1::bigint", "$2::bigint", "$3::bigint"),
+		threadID, agentID, sessionID).Scan(&since, &bound.FirstMessageID, &bound.IsClosed)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return domain.ThreadItemBound{}, fmt.Errorf("read since when session %d sees what thread %d holds: %w", sessionID, threadID, err)
+	}
+	if since != nil {
+		bound.Since = *since
 	}
 	return bound, nil
 }

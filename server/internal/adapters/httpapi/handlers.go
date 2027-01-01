@@ -72,6 +72,7 @@ type Dependencies struct {
 	Memory           *memoryapp.Service
 	MemorySearch     *memoryapp.Search
 	Structures       *structuresapp.Service
+	Agreements       *structuresapp.AgreementDesk
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
 	UpdateStatus     func(ctx context.Context) (domain.UpdateStatus, error)
@@ -320,6 +321,7 @@ func (rt *Router) registerMessagingRoutes() {
 		LookupActionActor:       rt.lookupDeckActor,
 		EnsureHumanAgent:        rt.ensureHumanAgent,
 		RequireUIOperator:       rt.requireUIOperator,
+		ListWaitingAgreements:   rt.deps.Agreements.ListWaitingAgreements,
 	})
 }
 
@@ -395,6 +397,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		StaticAssetVersion:    rt.staticAssetVersion,
 		ListStaticStylesheets: rt.listStaticStylesheets,
 		ListStaticModules:     rt.listStaticModules,
+		ListWaitingAgreements: rt.deps.Agreements.ListWaitingAgreements,
 		LoadForYouProjectAlerts: func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON {
 			var lookup projectshttp.UIForYouAlertsLookup
 			if rt.deps.UI != nil {
@@ -562,18 +565,6 @@ func (rt *Router) publishSessionTeamUIEventAsync(ctx context.Context, sids []int
 }
 func (rt *Router) publishUIEvent(ctx context.Context, tid int64, live domain.LiveEvent) {
 	rt.ui().PublishUIEvent(ctx, tid, live)
-}
-
-func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Request, pattern string) {
-	actor, _ := httpx.ActorFromContext(request.Context())
-	if refusal := actor.AccountKind.AreaRefusal(httpx.AccountAreaOf(pattern)); refusal != nil {
-		httpx.WriteError(writer, request, rt.deps.Logger, refusal)
-		return
-	}
-	if rt.contentHandler != nil && !rt.contentHandler.LetsThreadItemThrough(writer, request) {
-		return
-	}
-	rt.mux.ServeHTTP(writer, request)
 }
 
 func (rt *Router) toolAccounts() *toolaccountsapp.Service {

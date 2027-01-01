@@ -10,6 +10,7 @@ func newSessionService(clk ports.Clock, txMgr ports.TxManager, repo *postgres.Se
 	return sessionapp.NewService(txMgr, sessionapp.Stores{
 		Lifecycle:      repo,
 		Bindings:       repo,
+		Invitations:    repo,
 		Queries:        repo,
 		Secrets:        secrets,
 		News:           repo,

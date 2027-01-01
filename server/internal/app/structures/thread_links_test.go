@@ -134,7 +134,7 @@ func TestAnApprovalEndsWhenTheCrewFollowsAnotherStructure(t *testing.T) {
 		t.Fatalf("link: %v", err)
 	}
 	other := created(t, service, alice, twoSeatDraft("Greet again."))
-	if _, err := service.Replace(context.Background(), alice, 1, other, 1, Decision{IsConfirmed: true}); err != nil {
+	if _, err := service.Replace(context.Background(), alice, 1, other, 1, Decision{IsAppliedNow: true}); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
 	if linked := store.opened[1]; !linked.origin.IsKept || len(linked.approved) != 0 {
@@ -150,11 +150,11 @@ func TestASeatAddedByAVersionIsNotApproved(t *testing.T) {
 		if _, err := service.Save(context.Background(), alice, 1, number-1, draft, true); err != nil {
 			t.Fatalf("save version %d: %v", number, err)
 		}
-		if _, err := service.Validate(context.Background(), alice, 1, number, number-1, Decision{IsConfirmed: true}); err != nil {
+		if _, err := service.Validate(context.Background(), alice, 1, number, number-1, Decision{IsAppliedNow: true}); err != nil {
 			t.Fatalf("validate version %d: %v", number, err)
 		}
 	}
-	if _, err := service.Validate(context.Background(), alice, 1, 1, 0, Decision{IsConfirmed: true}); err != nil {
+	if _, err := service.Validate(context.Background(), alice, 1, 1, 0, Decision{IsAppliedNow: true}); err != nil {
 		t.Fatalf("validate version 1: %v", err)
 	}
 	card, err := service.ReadThreadLinkCard(context.Background(), alice, 1, "daily", orders)
@@ -177,5 +177,32 @@ func TestASeatAddedByAVersionIsNotApproved(t *testing.T) {
 	follow(3, twoSeatDraft("Greet again."))
 	if store.crews[0].Version != 3 || !slices.Equal(linked.approved, []domain.ThreadReader{desk}) {
 		t.Errorf("the crew follows version %d; a seat that left and came back is approved: %+v", store.crews[0].Version, linked.approved)
+	}
+}
+
+func TestALinkedThreadThatThePlanDropsIsNamedThenCloses(t *testing.T) {
+	service, store := linkBench(t)
+	ctx := context.Background()
+	card, err := service.ReadThreadLinkCard(ctx, alice, 1, "daily", orders)
+	if err != nil {
+		t.Fatalf("card: %v", err)
+	}
+	if _, err := service.LinkThread(ctx, alice, 1, "daily", approvalOf(card)); err != nil {
+		t.Fatalf("link: %v", err)
+	}
+	draft := twoSeatDraft("")
+	draft.Plan.Threads[0].Key = "evening"
+	other := created(t, service, alice, draft)
+	before, next := store.versions[store.crews[0].StructureID][0], store.versions[other][0]
+	if changes := domain.CompareStructures(before.Snapshot(), next.Snapshot()).Changes; !slices.ContainsFunc(changes, func(change domain.StructureChange) bool {
+		return change.Kind == domain.StructureChangeRemoved && change.Object == domain.StructureObjectThread && change.Key == string(store.opened[1].origin.Key)
+	}) {
+		t.Errorf("the change does not name the linked thread: %+v", changes)
+	}
+	if _, err := service.Replace(ctx, alice, 1, other, 1, Decision{IsAppliedNow: true}); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	if linked := store.opened[1]; linked.origin.IsKept || !linked.isClosed {
+		t.Errorf("the linked thread = %+v, want it closed", linked)
 	}
 }

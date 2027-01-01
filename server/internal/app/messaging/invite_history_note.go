@@ -1,14 +1,7 @@
 package messaging
 
-import (
-	"strings"
-
-	"odea/server/internal/domain"
-)
+import "strings"
 
 func (result inviteTxResult) withHistoryNote(warning string) string {
-	if !result.isHistoryWithheld {
-		return warning
-	}
-	return strings.TrimSpace(domain.InviteHistoryWithheld + " " + warning)
+	return strings.TrimSpace(result.historyNote + " " + warning)
 }

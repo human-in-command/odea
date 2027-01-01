@@ -9,7 +9,7 @@ import (
 
 type invitedReading struct {
 	from            int64
-	isWithheld      bool
+	note            string
 	replacesWaiting bool
 }
 
@@ -70,5 +70,5 @@ func (s *Service) invitedReading(ctx context.Context, actor domain.Actor, thread
 		invitation.Present = &present
 	}
 	from := entry.InvitedReadsFrom(invitation)
-	return invitedReading{from: from, isWithheld: hasHistory && from > 0, replacesWaiting: invitation.IsFromOwner}, nil
+	return invitedReading{from: from, note: invitation.HistoryNote(from), replacesWaiting: invitation.IsFromOwner}, nil
 }

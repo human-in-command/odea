@@ -9,57 +9,59 @@ import (
 
 func (s *Service) movesTo(ctx context.Context, ownerUserID int64, crews []domain.CrewAtWork, target domain.StructureVersion) ([]domain.CrewMove, error) {
 	moves := make([]domain.CrewMove, 0, len(crews))
-	former := map[int]domain.StructureSnapshot{}
+	former := map[VersionRef]domain.StructureSnapshot{}
 	for _, crew := range crews {
-		if _, known := former[crew.Version]; !known {
+		followed := VersionRef{StructureID: crew.StructureID, Number: crew.Version}
+		if _, known := former[followed]; !known {
 			before, err := s.versions.GetStructureVersion(ctx, ownerUserID, crew.StructureID, crew.Version)
 			if err != nil {
 				return nil, err
 			}
-			former[crew.Version] = before.Snapshot()
+			former[followed] = before.Snapshot()
 		}
-		moves = append(moves, domain.CrewMove{Crew: crew, Before: former[crew.Version], After: target.Snapshot()})
+		moves = append(moves, domain.CrewMove{
+			Crew: crew, Before: former[followed], After: target.Snapshot(), IsReplacement: crew.StructureID != target.StructureID,
+		})
 	}
 	return moves, nil
 }
 
-func (s *Service) move(ctx context.Context, ownerUserID int64, change crewChange) error {
-	if len(change.moves) == 0 {
-		return nil
+func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.CrewChangeGesture, move domain.CrewMove, target domain.StructureVersion) error {
+	next := move.Crew.Crew
+	switch gesture {
+	case domain.CrewChangeSwitchMode:
+		next.Mode = move.NextMode()
+	case domain.CrewChangeRemove:
+		removedAt := s.clock.Now()
+		next.RemovedAt = &removedAt
+	default:
+		next.StructureID, next.Version = target.StructureID, target.Number
 	}
+	if err := s.crews.UpdateCrew(ctx, next); err != nil || gesture == domain.CrewChangeSwitchMode {
+		return err
+	}
+	if err := s.settleSeats(ctx, ownerUserID, move); err != nil {
+		return err
+	}
+	if err := s.settleStandingThreads(ctx, ownerUserID, next, move.Before.Structure.Plan, target); err != nil {
+		return err
+	}
+	if gesture == domain.CrewChangeRemove {
+		return s.settler.dropPending(ctx, next.ID)
+	}
+	return s.settler.raisePending(ctx, move)
+}
+
+func (s *Service) settleSeats(ctx context.Context, ownerUserID int64, move domain.CrewMove) error {
 	human, err := s.owners.GetOwnerHuman(ctx, ownerUserID)
 	if err != nil {
 		return err
 	}
-	for _, move := range change.moves {
-		next := move.Crew.Crew
-		switch change.record.Gesture {
-		case domain.CrewChangeSwitchMode:
-			next.Mode = move.NextMode()
-		case domain.CrewChangeRemove:
-			removedAt := s.clock.Now()
-			next.RemovedAt = &removedAt
-		default:
-			next.StructureID, next.Version = change.record.StructureID, change.record.Version
-		}
-		if err := s.crews.UpdateCrew(ctx, next); err != nil {
-			return err
-		}
-		if change.record.Gesture == domain.CrewChangeSwitchMode {
-			continue
-		}
-		if err := s.settleSeats(ctx, move, human); err != nil {
-			return err
-		}
-		if err := s.settleStandingThreads(ctx, ownerUserID, next, move.Before.Structure.Plan, change.target); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *Service) settleSeats(ctx context.Context, move domain.CrewMove, human domain.WelcomeAskHuman) error {
 	holders, err := s.seats.ListSeatHolders(ctx, move.Crew.ID)
+	if err != nil {
+		return err
+	}
+	stopped, takenOver, err := s.stopSeats(ctx, ownerUserID, move)
 	if err != nil {
 		return err
 	}
@@ -71,11 +73,85 @@ func (s *Service) settleSeats(ctx context.Context, move domain.CrewMove, human d
 	if err != nil {
 		return err
 	}
+	move.TakenOver = takenOver
 	for seat, line := range move.LinesToSeats(holders, human) {
-		for _, sessionID := range slices.Concat(freed[seat], seated[seat]) {
-			if err := s.seats.TellSession(ctx, sessionID, line, s.clock.Now()); err != nil {
-				return err
+		told := slices.Concat(stopped[seat], freed[seat])
+		if len(told) == 0 {
+			told = seated[seat]
+		}
+		if err := s.tellSessions(ctx, told, line); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) stopSeats(ctx context.Context, ownerUserID int64, move domain.CrewMove) (map[domain.SeatKey][]int64, map[domain.SeatKey]int, error) {
+	stopped := map[domain.SeatKey][]int64{}
+	leaving := move.SeatsToStop()
+	if len(leaving) == 0 {
+		return stopped, nil, nil
+	}
+	loads, err := s.places.ListSeatPlaceLoads(ctx, move.Crew.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	takenOver := map[domain.SeatKey]int{}
+	for _, load := range loads {
+		if load.SessionID != 0 && slices.Contains(leaving, load.Seat) {
+			stopped[load.Seat] = append(stopped[load.Seat], load.SessionID)
+		}
+	}
+	for _, seat := range leaving {
+		if receiver, held := move.ReceiverOf(seat, loads); held {
+			passed, err := s.passWork(ctx, ownerUserID, move, seat, stopped[seat], receiver.SessionID)
+			if err != nil {
+				return nil, nil, err
 			}
+			if passed > 0 {
+				takenOver[seat] = passed
+			}
+			for index := range loads {
+				if loads[index].HoldID == receiver.HoldID {
+					loads[index].OpenRequests += passed
+				}
+			}
+		}
+		if err := s.places.StopSeat(ctx, move.Crew.ID, seat, move.SeatToCountFor(seat), s.clock.Now()); err != nil {
+			return nil, nil, err
+		}
+	}
+	return stopped, takenOver, nil
+}
+
+func (s *Service) passWork(ctx context.Context, ownerUserID int64, move domain.CrewMove, seat domain.SeatKey, sessions []int64, receiver int64) (int, error) {
+	work, err := s.workOf(ctx, move.Crew.ID, seat, sessions)
+	if err != nil || work.IsEmpty() {
+		return 0, err
+	}
+	passed, err := s.work.PassRequests(ctx, domain.SeatRequestPass{
+		OwnerUserID: ownerUserID, MessageIDs: work.RequestIDs(), FromSessions: sessions, ToSession: receiver,
+	}, s.clock.Now())
+	if err != nil {
+		return 0, err
+	}
+	return len(passed), s.seats.TellSession(ctx, receiver, work.PassedOnly(passed).LineToReceiver(move.Before.Structure.Plan.NameOfSeat(seat), move.Crew.Name), s.clock.Now())
+}
+
+func (s *Service) workOf(ctx context.Context, crewID int64, seat domain.SeatKey, sessions []int64) (domain.SeatWork, error) {
+	var work domain.SeatWork
+	var err error
+	if work.Requests, err = s.work.ListOpenRequests(ctx, sessions, nil); err != nil {
+		return work, err
+	}
+	work.Threads, err = s.work.ListOpenedThreads(ctx, crewID, seat)
+	return work, err
+}
+
+func (s *Service) tellSessions(ctx context.Context, sessions []int64, line string) error {
+	for _, sessionID := range sessions {
+		if err := s.seats.TellSession(ctx, sessionID, line, s.clock.Now()); err != nil {
+			return err
 		}
 	}
 	return nil

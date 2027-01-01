@@ -91,7 +91,7 @@ func (links *linkBench) addNightDesk() {
 	if _, err := links.service().Save(links.ctx, links.owner(), links.structure, 1, draft, true); err != nil {
 		links.t.Fatalf("save version 2: %v", err)
 	}
-	if _, err := links.service().Validate(links.ctx, links.owner(), links.structure, 2, 0, structuresapp.Decision{IsConfirmed: true}); err != nil {
+	if _, err := links.service().Validate(links.ctx, links.owner(), links.structure, 2, 0, structuresapp.Decision{IsAppliedNow: true}); err != nil {
 		links.t.Fatalf("validate version 2: %v", err)
 	}
 }
@@ -292,7 +292,7 @@ func TestTheOutsideAlreadyThereStaysPG(t *testing.T) {
 	if _, err := content.ActivateGateway(ctx, waiting.Code); err == nil {
 		t.Error("a code from before the link still works")
 	}
-	if accepted, err := links.sessionRepo().AcceptPendingInvitations(ctx, box.agent, visit, time.Now()); err != nil || accepted != 0 {
+	if accepted, err := links.sessionRepo().AcceptPendingInvitations(ctx, box.agent, visit, nil, time.Now()); err != nil || accepted != 0 {
 		t.Errorf("an invitation from before the link lets %d in, %v", accepted, err)
 	}
 	if kept := links.id(`SELECT (SELECT count(*) FROM pending_invitations WHERE thread_id = $1 AND state = 'pending') + (SELECT count(*) FROM gateways WHERE thread_id = $1 AND revoked_at IS NULL)`, links.thread); kept != 3 {

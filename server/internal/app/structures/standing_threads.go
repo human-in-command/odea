@@ -22,6 +22,11 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	if err := s.threads.LeaveStandingThreads(ctx, change.Left, now); err != nil {
 		return err
 	}
+	if crew.RemovedAt == nil && len(change.Left) > 0 {
+		if err := s.threadChanges.CloseStandingThreads(ctx, change.Left, now); err != nil {
+			return err
+		}
+	}
 	for _, origin := range known {
 		if origin.LinkedAt == nil || change.Kept[origin.Key] != origin.ThreadID {
 			continue
@@ -35,13 +40,7 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 		return err
 	}
 	for key, threadID := range change.Kept {
-		entrants := plan.EntrantsSince(former, key)
-		if entrants.Owner {
-			if err := s.threadEntries.EnterOwner(ctx, threadID, ownerUserID, now); err != nil {
-				return err
-			}
-		}
-		if err := s.enterSeats(ctx, threadID, entrants.Seats, seated, now); err != nil {
+		if err := s.updateKeptThread(ctx, ownerUserID, crew, former, plan, key, threadID, seated); err != nil {
 			return err
 		}
 	}
@@ -71,6 +70,29 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 		}
 	}
 	return s.threadEntries.SettleCrewWakes(ctx, crew.ID)
+}
+
+func (s *Service) updateKeptThread(ctx context.Context, ownerUserID int64, crew domain.Crew, former, plan domain.StructurePlan,
+	key domain.PlanThreadKey, threadID int64, seated map[domain.SeatKey][]int64,
+) error {
+	now := s.clock.Now()
+	if text := plan.TextChangedSince(former, key, crew.Name); !text.IsEmpty() {
+		if err := s.threadChanges.RewriteStandingThread(ctx, threadID, text, now); err != nil {
+			return err
+		}
+	}
+	for _, seat := range plan.SeatsLeaving(former, key) {
+		if err := s.threadChanges.LeaveStandingThread(ctx, threadID, seated[seat], now); err != nil {
+			return err
+		}
+	}
+	entrants := plan.EntrantsSince(former, key)
+	if entrants.Owner {
+		if err := s.threadEntries.EnterOwner(ctx, threadID, ownerUserID, now); err != nil {
+			return err
+		}
+	}
+	return s.enterSeats(ctx, threadID, entrants.Seats, seated, now)
 }
 
 func (s *Service) enterSeats(ctx context.Context, threadID int64, seats []domain.SeatKey, seated map[domain.SeatKey][]int64, now time.Time) error {

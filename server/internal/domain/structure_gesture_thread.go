@@ -75,11 +75,16 @@ func judgeCloseThread(situation CrewSituation, gesture StructureGesture) Structu
 		return refuseGesture(StructureReasonForbidden, onThread(PlanThreadConstraintEnd),
 			fmt.Sprintf("This thread ends after an answer from %s, and none was given.", awaited),
 			fmt.Sprintf("Make a request to %s in this thread, and close it once it is answered.", awaited))
-	case thread.reaches(gesture.By), isSeatMember(gesture.By) && gesture.By.Seat == thread.OpenedBy:
+	case thread.reaches(gesture.By), isSeatMember(gesture.By) && gesture.By.Seat == thread.OpenedBy, situation.inherits(gesture.By, thread):
 		return allowGesture(StructureReasonForeseen)
 	}
 	return situation.needAgreement(gesture.By, onThread(PlanThreadConstraintParticipants), agreementScope{atOrAbove: situation.threadSeats(thread)},
 		"The plan does not foresee that someone who takes no part in this thread closes it.")
+}
+
+func (situation CrewSituation) inherits(member CrewMember, thread CrewThread) bool {
+	_, isPlanned := situation.Plan.seat(thread.OpenedBy)
+	return isSeatMember(member) && !isPlanned && slices.Contains(thread.AboveOpener, member.Seat)
 }
 
 func (end PlanThreadEnd) awaitedBy(opener SeatKey) []string {

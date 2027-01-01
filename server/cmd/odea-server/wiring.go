@@ -242,6 +242,7 @@ type services struct {
 	runtime      *runtimeapp.Service
 	projects     *projectsapp.Service
 	ui           *uiapp.Service
+	agreements   *structuresapp.AgreementDesk
 }
 
 type ephemeralStore interface {
@@ -292,7 +293,13 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	sessionSvc.SetSpawnAttacher(launchSvc)
 	gestures := appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger)
 	gestures.SetCrewThreads(repos.crews)
-	observeGestures(gestures, messagingSvc, contentSvc, launchSvc, handoffSvc)
+	agreements := structuresapp.NewAgreementDesk(repos.txMgr, structuresapp.AgreementStores{
+		Agreements: repos.crews, Relays: repos.crews, Works: repos.observations, Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Callers: repos.crews,
+		Names: repos.messaging,
+	}, clk, logger)
+	agreements.SetGestures(messagingSvc, launchSvc, messagingSvc)
+	gestures.SetAgreementDesk(agreements)
+	observeGestures(gestures, messagingSvc, contentSvc, launchSvc, handoffSvc, sessionSvc)
 	return services{
 		auth:         authSvc,
 		enrollment:   enrollSvc,
@@ -306,6 +313,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		runtime:      runtimeSvc,
 		projects:     newProjectsService(repos.txMgr, repos.projects, clk),
 		ui:           uiSvc,
+		agreements:   agreements,
 	}
 }
 
@@ -484,6 +492,9 @@ func newHTTPDependencies(
 	build buildInfo,
 ) httpapi.Dependencies {
 	var autoAnswerNotBefore time.Time
+	structures := newStructuresService(clk, repos, svcs.messaging, st.eventBus)
+	structures.SetSessionStopper(svcs.launches)
+	worker.svc.SetCrewChangeRunner(structures)
 	if worker.svc != nil {
 		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
 	}
@@ -513,7 +524,8 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
-		Structures:        newStructuresService(clk, repos, st.eventBus),
+		Structures:        structures,
+		Agreements:        svcs.agreements,
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,
@@ -533,10 +545,12 @@ func newHTTPDependencies(
 	}
 }
 
-func newStructuresService(clk ports.Clock, repos repositories, bus ports.EventBus) *structuresapp.Service {
+func newStructuresService(clk ports.Clock, repos repositories, threads *messagingapp.Service, bus ports.EventBus) *structuresapp.Service {
 	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
-		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures,
-		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
+		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures, ThreadAccess: threads,
+		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Loads: repos.crews, Changes: repos.crews, Callers: repos.crews,
 		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, ThreadLinks: repos.crews, CrewDocuments: repos.crews,
+		Agreements: repos.crews, Relays: repos.crews, Attention: repos.crews, Works: repos.observations, Readable: threads,
+		Waiting: repos.crews, Places: repos.crews, Work: repos.crews, ThreadChanges: repos.crews,
 	}, bus, clk)
 }

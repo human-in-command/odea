@@ -41,7 +41,9 @@ func (s *Service) writeThreadRename(ctx context.Context, actor domain.Actor, cha
 	now := s.clock.Now().UTC()
 	var messageID int64
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureRenameThread, change.threadID, actor))
+		if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureRenameThread, change.threadID, actor)); err != nil {
+			return err
+		}
 		if err := s.stores.ThreadMetadataActions.RenameThreadSubject(txCtx, change.threadID, change.subject); err != nil {
 			return err
 		}

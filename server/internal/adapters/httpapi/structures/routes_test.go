@@ -36,10 +36,12 @@ type oneStructure struct {
 	structuresports.CrewRepository
 	structuresports.CrewLockRepository
 	structuresports.CrewSeatRepository
+	structuresports.SeatLoadRepository
 	structuresports.ChangeRepository
 	structuresports.CallerRepository
 	structuresports.OwnerRepository
 	quietThreads
+	waitingCrew
 	record  domain.StructureRecord
 	version domain.StructureVersion
 	moved   domain.StructureLayout
@@ -88,9 +90,16 @@ func (store *oneStructure) ListStructureCrews(context.Context, int64, int64) ([]
 	return store.crews, nil
 }
 
+func (store *oneStructure) ListCrewsHeadingTo(context.Context, int64, int64) ([]domain.CrewAtWork, error) {
+	return store.crews, nil
+}
+
 func (store *oneStructure) RecordStructureChange(_ context.Context, _ int64, change domain.StructureChangeRecord) (int64, error) {
 	change.ID = 3
 	change.Crews[0].CrewName = "Shop"
+	if change.Crews[0].State == domain.CrewChangeApplied {
+		change.Crews[0].SettledAt = &written
+	}
 	store.changes = append(store.changes, change)
 	return change.ID, nil
 }
@@ -136,10 +145,16 @@ func (store *oneStructure) ReadableDocumentTitles(context.Context, int64, []int6
 	return map[int64]string{}, nil
 }
 
+func (store *oneStructure) ListDocumentThreads(context.Context, []int64) (map[int64][]int64, error) {
+	return nil, nil
+}
+
 func call(store *oneStructure, actor domain.Actor, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, ThreadLinks: store, CrewDocuments: store,
+		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, ThreadLinks: store, CrewDocuments: store,
+		Waiting: store, Places: store, Work: store, ThreadChanges: store,
+		Agreements: noAgreements{}, Attention: store, Works: store, Readable: store,
 	}, nil, fixedClock{}), nil)
 	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
@@ -191,6 +206,7 @@ func TestEveryRouteIsForTheOwnerAlone(t *testing.T) {
 		{http.MethodGet, "/structures/5/versions/2/comparison?from_version=1"}, {http.MethodGet, "/structures/5/changes"}, {http.MethodPost, "/structures/5/crews"},
 		{http.MethodPost, "/crews/8/replace"}, {http.MethodPost, "/crews/8/remove"}, {http.MethodPost, "/crews/8/mode"}, {http.MethodPut, "/crews/8/documents"},
 		{http.MethodPost, "/structure-requests/3/accept"}, {http.MethodPost, "/structure-requests/3/refuse"}, {http.MethodPost, "/structure-requests/3/close"},
+		{http.MethodPost, "/structures/5/archive"}, {http.MethodPost, "/structures/5/restore"},
 	} {
 		if got := call(&oneStructure{}, agent, route.method, route.path, "{}"); got.Code != http.StatusForbidden {
 			t.Errorf("%s %s by an agent = %d %s", route.method, route.path, got.Code, got.Body)
@@ -232,7 +248,7 @@ func TestAnInstalledCrewIsShownWithItsHistory(t *testing.T) {
 		t.Errorf("installed = %d %s", installed.Code, installed.Body)
 	}
 	const want = `{"changes":[{"id":3,"gesture":"install","structure_id":5,"version":1,"state":"applied","created_at":"2027-01-04T09:00:00Z","reason":"Opening",` +
-		`"setup":{"name":"Shop","mode":"block"},"crews":[{"id":8,"name":"Shop","mode":"block"}]}]}`
+		`"setup":{"name":"Shop","mode":"block"},"crews":[{"id":8,"name":"Shop","mode":"block","state":"applied","settled_at":"2027-01-04T09:00:00Z"}]}]}`
 	if got := call(store, owner, http.MethodGet, "/structures/5/changes", ""); got.Code != http.StatusOK || strings.TrimSpace(got.Body.String()) != want {
 		t.Errorf("changes = %d %s\nwant %s", got.Code, got.Body, want)
 	}
@@ -263,7 +279,7 @@ func TestTheOwnerAnswersARequest(t *testing.T) {
 	}{
 		{"refuse", `{"reason":"Too many"}`, http.StatusNoContent, domain.StructureChangeRefused, `"answer":{"reason":"Too many","answered_at":"2027-01-04T09:00:00Z"}`},
 		{"close", ``, http.StatusNoContent, domain.StructureChangeClosed, `"answer":{"answered_at":"2027-01-04T09:00:00Z"}`},
-		{"accept", `{"reason":"Fine","confirm":true}`, http.StatusNoContent, domain.StructureChangeApplied, `"answer":{"reason":"Fine","answered_at":"2027-01-04T09:00:00Z"}`},
+		{"accept", `{"reason":"Fine","apply_now":true}`, http.StatusOK, domain.StructureChangeApplied, `"answer":{"reason":"Fine","answered_at":"2027-01-04T09:00:00Z"}`},
 	} {
 		store := &oneStructure{
 			record:  domain.StructureRecord{ID: 5, OwnerUserID: 1, LastVersion: 1, LastOpen: 1},
@@ -318,4 +334,28 @@ func TestARefusedProposalIsReadWithItsAnswer(t *testing.T) {
 	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), want) {
 		t.Errorf("read = %d %s\nwant %s", got.Code, got.Body, want)
 	}
+}
+
+func (store *oneStructure) ReadAttentionFacts(context.Context, int64, int64, time.Time) (domain.AttentionFacts, error) {
+	return domain.AttentionFacts{}, nil
+}
+
+func (store *oneStructure) ReadCrewWork(context.Context, int64, domain.AskedGesture) (domain.CrewWork, bool, error) {
+	return domain.CrewWork{}, false, nil
+}
+
+func (store *oneStructure) LoadThread(context.Context, int64) (domain.Thread, error) {
+	return domain.Thread{}, nil
+}
+
+func (store *oneStructure) CanReadThread(context.Context, domain.Actor, int64) (bool, error) {
+	return true, nil
+}
+
+type noAgreements struct {
+	structuresports.AgreementRepository
+}
+
+func (noAgreements) ListPendingAgreements(context.Context, int64) ([]domain.CrewAgreement, error) {
+	return nil, nil
 }

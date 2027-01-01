@@ -2,7 +2,10 @@ package domain
 
 import "odea/shared/apiv3"
 
-const InviteHistoryWithheld = "This thread is linked to a crew: the agent you invited reads from its entry, without the history. Only the owner of the thread can open the past, by inviting it."
+const (
+	InviteHistoryWithheld = "This thread is linked to a crew: the agent you invited reads from its entry, without the history. Only the owner of the thread can open the past, by inviting it."
+	InviteAlreadyThere    = "This agent is already in the thread and still reads from its entry. To open the past, the owner removes it from the thread, then invites it again."
+)
 
 type ThreadInvitation struct {
 	IsFromOwner       bool
@@ -38,6 +41,17 @@ func (entry PlanThreadEntry) InvitedReadsFrom(invitation ThreadInvitation) int64
 		return 0
 	default:
 		return invitation.FirstNewMessageID
+	}
+}
+
+func (invitation ThreadInvitation) HistoryNote(readsFrom int64) string {
+	switch {
+	case !invitation.HasHistory || readsFrom == 0:
+		return ""
+	case invitation.Present != nil:
+		return InviteAlreadyThere
+	default:
+		return InviteHistoryWithheld
 	}
 }
 

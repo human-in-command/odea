@@ -286,36 +286,40 @@ func (r *MessagingRepo) CancelPendingAgentInvitesForThread(ctx context.Context, 
 }
 
 // Idempotent per (thread, agent) while one is still pending.
-func (r *MessagingRepo) CreateOfflineInvitation(ctx context.Context, in messagingports.OfflineInvitationInput) (int64, bool, error) {
+func (r *MessagingRepo) CreateOfflineInvitation(ctx context.Context, in messagingports.OfflineInvitationInput) (messagingports.OfflineInvitation, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var id int64
+	waiting := messagingports.OfflineInvitation{ReadsFrom: in.ReadsFrom, IsCreated: true}
 	err := q.QueryRow(ctx, `
 		INSERT INTO pending_invitations (
 			thread_id, agent_id, invited_by, invited_by_kind, invited_by_label,
-			include_history, reads_from, created_at, expires_at, state
+			include_history, reads_from, created_at, expires_at, agreement_id, state
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending')
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, 'pending')
 		ON CONFLICT (thread_id, agent_id) WHERE state = 'pending' DO UPDATE
 		SET invited_by = EXCLUDED.invited_by, invited_by_kind = EXCLUDED.invited_by_kind, invited_by_label = EXCLUDED.invited_by_label,
 		    include_history = EXCLUDED.include_history, reads_from = EXCLUDED.reads_from,
-		    created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at
+		    created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at, agreement_id = EXCLUDED.agreement_id, held_at = NULL
 		WHERE $10
 		RETURNING id
 	`, in.ThreadID, in.AgentID, in.InvitedBy, in.InvitedByKind, in.InvitedByLabel,
-		in.IncludeHistory, in.ReadsFrom, in.CreatedAt, in.ExpiresAt, in.ReplacesWaiting).Scan(&id)
+		in.IncludeHistory, in.ReadsFrom, in.CreatedAt, in.ExpiresAt, in.ReplacesWaiting, positiveInt64Ptr(&in.AgreementID)).Scan(&waiting.ID)
 	if err == nil {
-		return id, true, nil
+		return waiting, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, fmt.Errorf("create offline invitation: %w", err)
+		return messagingports.OfflineInvitation{}, fmt.Errorf("create offline invitation: %w", err)
 	}
 	if err := q.QueryRow(ctx, `
-		SELECT id FROM pending_invitations
-		WHERE thread_id = $1 AND agent_id = $2 AND state = 'pending' LIMIT 1
-	`, in.ThreadID, in.AgentID).Scan(&id); err != nil {
-		return 0, false, fmt.Errorf("load existing offline invitation: %w", err)
+		UPDATE pending_invitations pi
+		SET agreement_id = COALESCE($3, pi.agreement_id), held_at = CASE WHEN $3::bigint IS NULL THEN pi.held_at END
+		FROM threads t, agents a LEFT JOIN machines m ON m.id = a.machine_id
+		WHERE pi.thread_id = $1 AND pi.agent_id = $2 AND pi.state = 'pending' AND t.id = pi.thread_id AND a.id = pi.agent_id
+		RETURNING pi.id, `+invitedReadsFromSQL+`
+	`, in.ThreadID, in.AgentID, positiveInt64Ptr(&in.AgreementID)).Scan(&waiting.ID, &waiting.ReadsFrom); err != nil {
+		return messagingports.OfflineInvitation{}, fmt.Errorf("load existing offline invitation: %w", err)
 	}
-	return id, false, nil
+	waiting.IsCreated = false
+	return waiting, nil
 }
 
 func (r *MessagingRepo) SetOfflineInvitationMessage(ctx context.Context, id, messageID int64) error {

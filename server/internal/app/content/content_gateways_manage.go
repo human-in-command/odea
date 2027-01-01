@@ -41,7 +41,8 @@ func (s *Service) CreateGateway(ctx context.Context, actor domain.Actor, threadI
 			"Authenticate as an operator to issue a guest gateway.",
 		)
 	}
-	return s.issueGateway(ctx, actor, threadID, in)
+	issued, err := s.issueGateway(ctx, actor, threadID, in)
+	return issued, shared.TraceStoppedGesture(ctx, s.gestures, err)
 }
 
 func gatewayDuration(hours int) time.Duration {
@@ -151,7 +152,7 @@ func (s *Service) ApproveGatewayProposal(ctx context.Context, actor domain.Actor
 		res = applied
 		return nil
 	})
-	return res, err
+	return res, shared.TraceStoppedGesture(ctx, s.gestures, err)
 }
 
 func (s *Service) applyGatewayProposal(ctx context.Context, actor domain.Actor, prop domain.GatewayProposal) (CreateGatewayResult, error) {
@@ -404,7 +405,9 @@ func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, thre
 }
 
 func (s *Service) enterGuest(ctx context.Context, actor domain.Actor, threadID, guestAgentID int64, now time.Time) error {
-	s.observeGuestEntry(ctx, actor, threadID, guestAgentID)
+	if err := s.observeGuestEntry(ctx, actor, threadID, guestAgentID); err != nil {
+		return err
+	}
 	return s.stores.ThreadAgents.AddThreadParticipant(ctx, threadID, guestAgentID, nil, "member", now)
 }
 

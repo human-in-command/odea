@@ -248,6 +248,7 @@ func (rt *Router) registerSPARoutes(indexHandler http.Handler) {
 		"consumption",
 		"sessions",
 		"subscriptions",
+		"structures",
 		"machines",
 		"people",
 		"logins",

@@ -70,3 +70,36 @@ func TestAnObservationSaysWhenItComesFromTheMove(t *testing.T) {
 		t.Errorf("a foreseen gesture is a gap of the move: %+v", got)
 	}
 }
+
+func TestWhoWasThereBeforeTheLinkStaysFreeWhereTheCrewBlocks(t *testing.T) {
+	linkedAt := time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
+	work := observedCrewWork()
+	work.Mode = CrewBlocks
+	work.Situation.Plan.Threads = []PlanThread{standingThread("daily", presentSeat("left"))}
+	relay := strangerActor
+	relay.Asked = RecordedActor{Agent: strangerActor.Asked.Agent, Session: 900}
+	relay.Session = relay.Asked.Session
+	for name, tc := range map[string]struct {
+		author    GestureActor
+		present   []GestureActor
+		isStopped bool
+	}{
+		"an agent the plan does not foresee": {strangerActor, []GestureActor{leftActor, strangerActor}, false},
+		"the relay of this agent":            {relay, []GestureActor{leftActor, relay}, false},
+		"a guest":                            {guestActor, []GestureActor{leftActor, guestActor}, false},
+		"an agent who was not there":         {strangerActor, []GestureActor{leftActor}, true},
+	} {
+		around := GestureSurroundings{
+			Asked: []GestureActor{leftActor, tc.author}, Present: tc.present, Opener: GestureActor{Since: linkedAt.Add(-time.Hour)},
+			Origin: CrewThreadOrigin{ThreadID: 9, CrewID: observedCrew, Kind: StructureObjectThread, Key: "daily", LinkedAt: &linkedAt, IsKept: true}.PlannedIn(work.Situation.Plan),
+		}
+		asked := AskedGesture{Kind: StructureGestureEnterThread, Thread: 9, By: tc.author.Asked}
+		if stopped := work.Settle(asked, around); (stopped != nil) != tc.isStopped {
+			t.Errorf("%s writes: stopped %+v, want %v", name, stopped, tc.isStopped)
+		}
+		asked.Kind, asked.Targets = StructureGestureWake, []RecordedActor{leftActor.Asked}
+		if stopped := work.Settle(asked, around); (stopped != nil) != tc.isStopped {
+			t.Errorf("%s asks a seat: stopped %+v, want %v", name, stopped, tc.isStopped)
+		}
+	}
+}

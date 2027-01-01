@@ -25,12 +25,26 @@ func outsideStoppedAtSQL(threadIDColumn string) string {
 	)`
 }
 
+var stoppedByLinkSQL = `(` + outsideAgentSQL("a", "m", "t.owner_user_id") + ` AND COALESCE(pi.created_at < ` + outsideStoppedAtSQL("t.id") + `, FALSE))`
+
+func thereBeforeLinkSQL(participant string) string {
+	return `EXISTS (
+		SELECT 1 FROM crew_threads linked
+		WHERE linked.thread_id = ` + participant + `.thread_id AND linked.linked_at IS NOT NULL AND (
+			` + participant + `.joined_at < linked.linked_at
+			OR EXISTS (
+				SELECT 1 FROM sessions mine
+				JOIN sessions relay ON relay.lineage_id = mine.lineage_id
+				JOIN messages said ON said.author_session = relay.id AND said.thread_id = linked.thread_id
+				WHERE mine.id = ` + participant + `.session_id AND said.created_at < linked.linked_at
+			)
+		)
+	)`
+}
+
 var invitedReadsFromSQL = `CASE WHEN EXISTS (
 			SELECT 1 FROM crew_threads linked
-			WHERE linked.thread_id = t.id AND linked.linked_at IS NOT NULL AND linked.left_plan_at IS NULL
-			  AND NOT (pi.invited_by_kind = 'operator' AND pi.created_at >= linked.linked_at AND EXISTS (
-				SELECT 1 FROM agents inviter WHERE inviter.id = pi.invited_by AND inviter.agent_type = 'human' AND inviter.user_id = t.owner_user_id
-			  ))
+			WHERE linked.thread_id = t.id AND pi.created_at < linked.linked_at AND linked.left_plan_at IS NULL
 			  AND NOT EXISTS (
 				SELECT 1 FROM crew_thread_readers approved
 				WHERE approved.thread_id = linked.thread_id
@@ -85,8 +99,8 @@ func enteredAtSQL(at, thread string) string {
 	return `GREATEST(` + at + `::timestamptz, (SELECT linked.linked_at FROM crew_threads linked WHERE linked.thread_id = ` + thread + `))`
 }
 
-func holdThreads(ctx context.Context, querier Querier, whereSQL string, scopeID int64) error {
-	if _, err := querier.Exec(ctx, `SELECT id FROM threads WHERE `+whereSQL+` ORDER BY id FOR KEY SHARE`, scopeID); err != nil {
+func holdThreads[Scope int64 | []int64](ctx context.Context, querier Querier, whereSQL string, scope Scope) error {
+	if _, err := querier.Exec(ctx, `SELECT id FROM threads WHERE `+whereSQL+` ORDER BY id FOR KEY SHARE`, scope); err != nil {
 		return fmt.Errorf("hold the threads somebody enters: %w", err)
 	}
 	return nil

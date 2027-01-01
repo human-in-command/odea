@@ -58,6 +58,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea requests` | — | `--thread <thread>`, `--all` | the requests waiting for me | `demandes` |
 | `odea show-request` | `<message>` | — | a request: question, options, each one's state | `demande` |
 | `odea status` | `<message> <state>` | `--result <line>` | where I stand on a request I received (in_progress optional; --reply-to closes in one step) | `statut` |
+| `odea agreement` | `[<agreement>] [<answer>]` | `--reason <line>` | answer a seat below that needs your agreement; alone: the agreements that wait for my seat | — |
 | `odea withdraw-request` | `<message>` | `--reason <line>` | withdraw my request | `retirer-demande` |
 | `odea take` | `<message>` | — | volunteer for a team announcement (the take is exclusive) (deprecated, removed in 2.0) | `prendre` |
 | `odea release` | `<message>` | — | release an announcement I took: it is to take again (deprecated, removed in 2.0) | `rendre` |
@@ -132,6 +133,8 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea pulse` | — | `--machine`, `--agent <name>`, `--project <name>`, `--all`, `--thread <id>` | who is listening | `pouls` |
 | `odea signal` | `<address> <thread> <line>…` | — | signal an agent (Ariane thread) | `signe` |
 | `odea breadcrumbs` | — | `--since <n>` | my recent entries of the Ariane thread | `ariane` |
+| `odea structure` | `[<operation>] [<target>…] [+ json]` | `--version <n>`, `--reason <text>`, `--file <path>` | read the structures of your owner (seats, who holds them, threads, crews) and propose a change | — |
+| `odea crew` | `<operation> <target> [<value>…]` | `--reason <text>`, `--version <n>`, `--name <name>`, `--project <name>`, `--seat <seat>`, `--confirm` | put a structure to work on a crew, ask your owner to change a crew (mode, structure, removal), or say that your seat is ready for a change that waits | — |
 
 ## Machines
 

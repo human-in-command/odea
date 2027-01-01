@@ -2,6 +2,7 @@ package operations
 
 import (
 	"encoding/json"
+	"runtime"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ type Operations struct {
 	location     func() *time.Location
 	clock        func() time.Time
 	startProgram programStarter
+	asciiJSON    bool
 }
 
 func (g *Operations) tzLocation() *time.Location {
@@ -52,7 +54,7 @@ func (g *Operations) hm(iso string) string { return HM(iso, g.tzLocation()) }
 func (g *Operations) humanTime(value string) string { return HumanTime(value, g.tzLocation()) }
 
 func NewOnes(raw RawCall, ident *local.Identification, g *grammar.Grammar) *Operations {
-	return &Operations{raw: raw, ident: ident, sid: ident.SessionID, g: g, startProgram: execProgram}
+	return &Operations{raw: raw, ident: ident, sid: ident.SessionID, g: g, startProgram: execProgram, asciiJSON: runtime.GOOS == "windows"}
 }
 
 type A = grammar.Args
@@ -67,8 +69,8 @@ var Table = map[string]action{
 	"react": (*Operations).react, "secret": (*Operations).secret, "secret-use": (*Operations).secretUse, "feedback": (*Operations).feedback,
 	"request": (*Operations).ask, "ask": (*Operations).question,
 	"requests": (*Operations).requests, "show-request": (*Operations).requested, "status": (*Operations).status,
-	"withdraw-request": (*Operations).withdrawRequest,
-	"take":             (*Operations).take, "release": (*Operations).release,
+	"withdraw-request": (*Operations).withdrawRequest, "agreement": (*Operations).agreement,
+	"take": (*Operations).take, "release": (*Operations).release,
 	"open": (*Operations).open, "invite": (*Operations).invite, "remove": (*Operations).remove,
 	"leave": (*Operations).leave,
 	"join":  (*Operations).join, "request-join": (*Operations).askEntry,
@@ -100,7 +102,7 @@ var Table = map[string]action{
 	"propose-setting": (*Operations).proposeSetting,
 	"handoff":         (*Operations).handoff, "handoff-note": (*Operations).handoffNote,
 	"projects": (*Operations).projects, "who-handles": (*Operations).whoHandles,
-	"usage": (*Operations).usageCmd,
+	"usage": (*Operations).usageCmd, "structure": (*Operations).structure, "crew": (*Operations).crew,
 }
 
 type OperationError struct{ Type string }

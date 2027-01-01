@@ -24,9 +24,18 @@ func (around GestureSurroundings) CrewsTouchedBy(asked AskedGesture) []int64 {
 	return slices.DeleteFunc(slices.Compact(touched), func(crewID int64) bool { return crewID == 0 })
 }
 
+func (around GestureSurroundings) CrewsOfThread() []int64 {
+	crews := []int64{around.Opener.Hold.CrewID, around.Origin.CrewID}
+	slices.Sort(crews)
+	return slices.DeleteFunc(slices.Compact(crews), func(crewID int64) bool { return crewID == 0 })
+}
+
 func (around GestureSurroundings) author(asked AskedGesture, crewID int64) CrewMember {
 	if asked.Person != 0 {
 		return CrewMember{Party: PlanPartyOwner, Account: asked.Person}
+	}
+	if asked.Machine != 0 {
+		return CrewMember{Party: PlanPartyOwnerAgents, Account: asked.Machine}
 	}
 	return around.find(asked.By).memberOf(crewID)
 }
@@ -52,6 +61,22 @@ func (around GestureSurroundings) find(asked RecordedActor) GestureActor {
 	return found
 }
 
+func (around GestureSurroundings) targetsOf(asked AskedGesture, ownerUserID int64) []AgreementTarget {
+	var targets []AgreementTarget
+	for _, touched := range slices.Concat(asked.Targets, asked.Named) {
+		found := around.find(touched)
+		if found.Address == "" || touched == asked.By {
+			continue
+		}
+		target := AgreementTarget{Asked: touched, Address: found.Address}
+		if !found.IsPerson && !found.IsGuest && found.Account != ownerUserID {
+			target.Address, target.IsForeign = "", true
+		}
+		targets = append(targets, target)
+	}
+	return targets
+}
+
 func (around GestureSurroundings) threadSeenBy(crewID, threadID int64) CrewThread {
 	if threadID == 0 {
 		return CrewThread{}
@@ -67,5 +92,5 @@ func (around GestureSurroundings) threadSeenBy(crewID, threadID int64) CrewThrea
 }
 
 func (origin CrewThreadOrigin) crewThread() CrewThread {
-	return CrewThread{ID: origin.ThreadID, Key: origin.Key, OpenedBy: origin.OpenedBy, End: origin.End}
+	return CrewThread{ID: origin.ThreadID, Key: origin.Key, OpenedBy: origin.OpenedBy, AboveOpener: origin.AboveOpener, End: origin.End}
 }

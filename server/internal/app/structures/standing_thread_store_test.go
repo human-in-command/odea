@@ -18,6 +18,8 @@ type openedThread struct {
 	reserved  bool
 	approved  []domain.ThreadReader
 	isClosed  bool
+	left      []int64
+	rewritten []string
 }
 
 type threadStore struct {

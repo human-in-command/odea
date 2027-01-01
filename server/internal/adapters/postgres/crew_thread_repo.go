@@ -36,6 +36,10 @@ func (r *CrewRepo) ListOpenCrewThreads(ctx context.Context, crewID int64) ([]dom
 	return r.listCrewThreads(ctx, `ct.crew_id = $1 AND EXISTS (SELECT 1 FROM threads t WHERE t.id = ct.thread_id AND t.state = 'open')`, crewID)
 }
 
+func (r *CrewRepo) ListThreadAnswers(ctx context.Context, crewID, threadID int64) ([]domain.CrewAnswer, error) {
+	return listThreadAnswers(ctx, QuerierFromContext(ctx, r.pool), crewID, threadID)
+}
+
 func (r *CrewRepo) listCrewThreads(ctx context.Context, whereSQL string, id int64) ([]domain.CrewThreadOrigin, error) {
 	origins := []domain.CrewThreadOrigin{}
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
@@ -77,6 +81,5 @@ func (r *CrewRepo) scanCrewThread(rows pgx.Rows) (domain.CrewThreadOrigin, error
 			return origin, fmt.Errorf("decode the plan of thread %d: %w", origin.ThreadID, err)
 		}
 	}
-	origin.End = plan.EndOfThread(origin.Kind, origin.Key)
-	return origin, nil
+	return origin.PlannedIn(plan), nil
 }

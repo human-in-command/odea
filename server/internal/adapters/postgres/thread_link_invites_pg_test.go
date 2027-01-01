@@ -48,11 +48,18 @@ func TestWhoInvitesIntoALinkedThreadDecidesThePastPG(t *testing.T) {
 	links.reads("invited by the owner", byOwner, links.past, true)
 	links.opens("invited by the owner", byOwner, before, true)
 
-	if invited := links.invite(links.owner(), "web-claude@laptop#bbbbb"); invited.Added || !says(invited) {
+	if invited := links.invite(links.owner(), "web-claude@laptop#bbbbb"); invited.Added || says(invited) || !strings.Contains(invited.Warning, domain.InviteAlreadyThere) {
 		t.Errorf("invited again: %+v", invited)
 	}
 	links.reads("invited again", byAgent, links.past, false)
 	links.reads("invited again", byAgent, links.say(links.thread, "Since then"), true)
+	if _, err := links.messaging().RemoveParticipant(ctx, links.owner(), links.thread, "web-claude@laptop#bbbbb"); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if invited := links.invite(links.owner(), "web-claude@laptop#bbbbb"); !invited.Added || says(invited) {
+		t.Errorf("removed, then invited by the owner: %+v", invited)
+	}
+	links.reads("removed, then invited by the owner", byAgent, links.past, true)
 }
 
 func TestAWaitingInvitationKeepsThePastOnlyFromTheOwnerPG(t *testing.T) {
@@ -83,7 +90,10 @@ func TestAWaitingInvitationKeepsThePastOnlyFromTheOwnerPG(t *testing.T) {
 	links.link()
 	for name, tc := range cases {
 		for _, actor := range tc.after {
-			links.invite(actor, name+"@laptop")
+			invited := links.invite(actor, name+"@laptop")
+			if isWithheld := strings.Contains(invited.Warning, domain.InviteHistoryWithheld); isWithheld != (actor.Kind == domain.ActorSession && !tc.want) {
+				t.Errorf("%s: the inviter reads %q, and the history is given: %v", name, invited.Warning, tc.want)
+			}
 		}
 		if waiting := links.id(`SELECT count(*) FROM pending_invitations WHERE thread_id = $1 AND agent_id = $2`, links.thread, boxes[name].agent); waiting != 1 {
 			t.Errorf("%s: %d invitations wait, want one", name, waiting)
@@ -93,7 +103,7 @@ func TestAWaitingInvitationKeepsThePastOnlyFromTheOwnerPG(t *testing.T) {
 	for name, tc := range cases {
 		session := links.declareOn(boxes[name], strings.Repeat(string(code), 5))
 		code++
-		if accepted, err := links.sessionRepo().AcceptPendingInvitations(ctx, boxes[name].agent, session, time.Now()); err != nil || accepted != 1 {
+		if accepted, err := links.sessionRepo().AcceptPendingInvitations(ctx, boxes[name].agent, session, nil, time.Now()); err != nil || accepted != 1 {
 			t.Errorf("%s: %d invitations accepted, %v", name, accepted, err)
 			continue
 		}
@@ -138,4 +148,22 @@ func TestASessionOfABoundedAgentJoinsWithItsBoundPG(t *testing.T) {
 		t.Fatalf("join: %v", err)
 	}
 	links.reads("once joined", session, links.past, false)
+}
+
+func TestWhoIsAwaitedReadsTheRequestThatBringsItInPG(t *testing.T) {
+	ctx, links := newLinkBench(t, ownerThere, deskThere)
+	inviter := links.declare("aaaaa")
+	links.join(inviter, time.Now().Add(-time.Minute))
+	links.link()
+	absent := accountBox{user: links.user, machine: links.machine, agent: links.id(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'helper', 'codex', 'example/repo') RETURNING id`, links.machine)}
+	links.invite(links.agent(inviter), "helper@laptop")
+	request := links.say(links.thread, "Please check the till")
+	session := links.declareOn(absent, "bbbbb")
+	if accepted, err := links.sessionRepo().AcceptPendingInvitations(ctx, absent.agent, session, nil, time.Now()); err != nil || accepted != 1 {
+		t.Fatalf("%d invitations accepted, %v", accepted, err)
+	}
+	from := links.id(`SELECT reads_from FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, links.thread, session)
+	if from <= links.past || from > request {
+		t.Errorf("reads from %d, want after the past %d and up to the request %d", from, links.past, request)
+	}
 }

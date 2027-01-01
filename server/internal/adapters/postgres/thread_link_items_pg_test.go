@@ -32,12 +32,17 @@ func (links *linkBench) attachPair(title string) attachedPair {
 
 func (links *linkBench) opens(moment string, session int64, pair attachedPair, want bool) {
 	links.t.Helper()
-	ctx, content, actor := links.ctx, links.content(), links.agent(session)
+	links.opensAs(moment, links.agent(session), pair, want)
+}
+
+func (links *linkBench) opensAs(moment string, actor domain.Actor, pair attachedPair, want bool) {
+	links.t.Helper()
+	ctx, content, session := links.ctx, links.content(), actor.SessionID
 	decks, deckErr := content.ListDecks(ctx, actor, links.thread, false, 20)
 	docs, docErr := content.ListDocuments(ctx, actor, links.thread, false, 20)
 	files, fileErr := content.ListAttachments(ctx, actor, links.thread, false, 20)
 	matches, searchErr := postgres.NewMemorySearchRepo(links.pool, links.ring).FindMatches(ctx,
-		memoryports.SearchScope{ThreadIDs: []int64{links.thread}, AgentID: links.claude, SessionID: session},
+		memoryports.SearchScope{ThreadIDs: []int64{links.thread}, AgentID: actor.AgentID, SessionID: session},
 		mustQuery(links.t, domain.MemorySearchInput{Text: pair.document.Title}))
 	recalled, recallErr := postgres.NewMemoryRecallRepo(links.pool).WithContentEncryption(domain.ContentEncryptionOn, links.ring).PinnedDocuments(ctx, actor, links.thread)
 	if err := errors.Join(deckErr, docErr, fileErr, searchErr, recallErr); err != nil {
@@ -203,4 +208,46 @@ func TestALinkWaitsForWhoIsEnteringPG(t *testing.T) {
 	if err := <-done; !errors.Is(err, domain.ErrConflict) {
 		t.Errorf("the link ignores who came in meanwhile: %v", err)
 	}
+}
+
+func TestASessionOutOfALinkedThreadReadsNothingOfItPG(t *testing.T) {
+	ctx, links := newLinkBench(t, ownerThere, deskThere)
+	box := links.strangerBox()
+	visitor := func(session int64) domain.Actor {
+		return domain.Actor{Kind: domain.ActorSession, UserID: box.user, AgentID: box.agent, AgentName: "codex-bob", MachineName: "box-bob", MachineID: box.machine, SessionID: session}
+	}
+	ownIn, ownOut := links.agent(links.declare("aaaaa")), links.agent(links.declare("bbbbb"))
+	theirsIn, theirsOut := visitor(links.declareOn(box, "ccccc")), visitor(links.declareOn(box, "ddddd"))
+	for _, actor := range []domain.Actor{ownIn, theirsIn} {
+		pgExec(t, ctx, links.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
+			links.thread, actor.AgentID, actor.SessionID, time.Now().Add(-time.Minute))
+	}
+	before := links.attachPair("Tariff")
+	links.opensAs("in an ordinary thread", ownOut, before, true)
+	links.link()
+	after := links.attachPair("Planning")
+	for name, tc := range map[string]struct {
+		in, out domain.Actor
+	}{"an agent of the owner": {ownIn, ownOut}, "an agent of another account": {theirsIn, theirsOut}} {
+		elsewhere := links.id(`INSERT INTO threads (subject, created_by, scope, access, owner_user_id) VALUES ('Elsewhere', $1, 'personal', 'free', $2) RETURNING id`, tc.out.AgentID, tc.out.UserID)
+		pgExec(t, ctx, links.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`, elsewhere, tc.out.AgentID, tc.out.SessionID)
+		for _, pair := range []attachedPair{before, after} {
+			links.opensAs(name+", in the thread", tc.in, pair, true)
+			links.opensAs(name+", out of the thread", tc.out, pair, false)
+			deckID := *pair.document.DeckID
+			if err := links.content().CheckThreadItem(ctx, tc.out, domain.ThreadItemRef{ThreadID: links.thread, Kind: domain.ThreadItemDeck, ID: deckID}, false); !errors.Is(err, domain.ErrNotFound) {
+				t.Errorf("%s, out of the thread, changes %q: %v", name, pair.document.Title, err)
+			}
+			if _, _, err := links.content().ShareAttachment(ctx, tc.out, elsewhere, links.thread, pair.file); err == nil {
+				t.Errorf("%s, out of the thread, sends the file of %q elsewhere", name, pair.document.Title)
+			}
+			if _, err := links.content().AttachDeck(ctx, tc.out, elsewhere, deckID, contentapp.AttachDeckOptions{}); !errors.Is(err, domain.ErrNotFound) {
+				t.Errorf("%s, out of the thread, attaches %q elsewhere: %v", name, pair.document.Title, err)
+			}
+		}
+	}
+	whole := links.id(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'helper', 'codex', 'example/repo') RETURNING id`, links.machine)
+	pgExec(t, ctx, links.pool, `INSERT INTO thread_participants (thread_id, agent_id, role, joined_at) VALUES ($1, $2, 'member', $3)`, links.thread, whole, time.Now().Add(-time.Hour))
+	session := links.declareOn(accountBox{user: links.user, machine: links.machine, agent: whole}, "eeeee")
+	links.opensAs("invited as a whole agent", domain.Actor{Kind: domain.ActorSession, UserID: links.user, AgentID: whole, AgentName: "helper", MachineName: "laptop", MachineID: links.machine, SessionID: session}, before, true)
 }

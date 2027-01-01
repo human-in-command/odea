@@ -18,6 +18,13 @@ type OfflineInvitationInput struct {
 	CreatedAt       time.Time
 	ExpiresAt       time.Time
 	ReplacesWaiting bool
+	AgreementID     int64
+}
+
+type OfflineInvitation struct {
+	ID        int64
+	ReadsFrom int64
+	IsCreated bool
 }
 
 type PendingAgentInviteRepository interface {
@@ -29,6 +36,6 @@ type PendingAgentInviteRepository interface {
 
 type OfflineInvitationRepository interface {
 	AgentHasLiveSession(ctx context.Context, agentID int64) (bool, error)
-	CreateOfflineInvitation(ctx context.Context, in OfflineInvitationInput) (id int64, created bool, err error)
+	CreateOfflineInvitation(ctx context.Context, in OfflineInvitationInput) (OfflineInvitation, error)
 	SetOfflineInvitationMessage(ctx context.Context, id, messageID int64) error
 }

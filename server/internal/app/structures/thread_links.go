@@ -59,7 +59,7 @@ func (s *Service) LinkThread(ctx context.Context, actor domain.Actor, crewID int
 		return StructureView{}, err
 	}
 	s.tellThreadClosed(ctx, actor.UserID, replaced)
-	return s.tellAndView(ctx, domain.StructureEditor{OwnerUserID: actor.UserID}, structureID, 0, nil)
+	return s.tellAndView(ctx, domain.StructureEditor{OwnerUserID: actor.UserID}, domain.StructureVersion{StructureID: structureID}, nil)
 }
 
 func (s *Service) lockReplacedThread(ctx context.Context, ownerUserID, crewID int64, key domain.PlanThreadKey) error {

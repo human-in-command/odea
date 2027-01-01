@@ -14,12 +14,13 @@ func TestWhatJoinedAThreadBeforeAReaderIsHidden(t *testing.T) {
 		item     ThreadItem
 		isHidden bool
 	}{
-		"attached before":                  {bound, ThreadItem{JoinedAt: entry.Add(-time.Hour)}, true},
-		"attached before, in an old reply": {bound, ThreadItem{JoinedAt: entry.Add(-time.Hour), MessageID: 39}, true},
-		"attached before, shown again":     {bound, ThreadItem{JoinedAt: entry.Add(-time.Hour), MessageID: 40}, false},
-		"attached at the entry":            {bound, ThreadItem{JoinedAt: entry}, false},
-		"attached after":                   {bound, ThreadItem{JoinedAt: entry.Add(time.Hour)}, false},
-		"read by who has the past":         {ThreadItemBound{}, ThreadItem{JoinedAt: entry.Add(-time.Hour)}, false},
+		"attached before":                              {bound, ThreadItem{JoinedAt: entry.Add(-time.Hour)}, true},
+		"attached before, in an old reply":             {bound, ThreadItem{JoinedAt: entry.Add(-time.Hour), MessageID: 39}, true},
+		"attached before, shown again":                 {bound, ThreadItem{JoinedAt: entry.Add(-time.Hour), MessageID: 40}, false},
+		"attached at the entry":                        {bound, ThreadItem{JoinedAt: entry}, false},
+		"attached after":                               {bound, ThreadItem{JoinedAt: entry.Add(time.Hour)}, false},
+		"attached after, read from outside the thread": {ThreadItemBound{IsClosed: true}, ThreadItem{JoinedAt: entry.Add(time.Hour), MessageID: 50}, true},
+		"read by who has the past":                     {ThreadItemBound{}, ThreadItem{JoinedAt: entry.Add(-time.Hour)}, false},
 	} {
 		if got := tc.bound.Hides(tc.item); got != tc.isHidden {
 			t.Errorf("%s: hidden %v, want %v", name, got, tc.isHidden)

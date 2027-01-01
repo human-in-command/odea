@@ -11,9 +11,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// JoinThread is idempotent when the caller is already a participant.
-func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID int64, reason string) (InviteParticipantResult, error) {
-	reason, err := joinEntryReason(actor, threadID, reason)
+func (s *Service) makeEntry(ctx context.Context, actor domain.Actor, input threadEntryInput) (InviteParticipantResult, error) {
+	threadID := input.ThreadID
+	reason, err := joinEntryReason(actor, threadID, input.Reason)
 	if err != nil {
 		return InviteParticipantResult{}, err
 	}
@@ -45,20 +45,13 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 		if err != nil {
 			return err
 		}
-		if actor.Kind == domain.ActorSession {
-			if refusal := domain.RefuseOutsideInOwnerThread(th.ReservedTo, domain.OwnerThreadEntrant{AccountID: actor.UserID}); refusal != nil {
-				return refusal
-			}
-			if err := s.verifyParticipantAdmission(txCtx, th.ID, th.Scope, th.OwnerUserID, th.TeamID, resolvedTarget{
-				agentID:     me.agentID,
-				sessionID:   me.sessionID,
-				ownerUserID: actor.UserID,
-			}); err != nil {
-				return err
-			}
+		if err := s.checkJoinAdmission(txCtx, actor, th, me); err != nil {
+			return err
 		}
 		if part == nil {
-			s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor))
+			if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor)); err != nil {
+				return err
+			}
 		}
 		// Keep reads_from = 0 for history; seed receipt before sysMsg (#2374).
 		p, wasAdded, joinMsgID, err := s.addJoinThreadParticipant(txCtx, th, me, actor, reason, part, now)
@@ -95,6 +88,20 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 		Participant: participant,
 		Added:       added,
 	}, nil
+}
+
+func (s *Service) checkJoinAdmission(txCtx context.Context, actor domain.Actor, thread domain.Thread, joiner resolvedActorIdentity) error {
+	if actor.Kind != domain.ActorSession {
+		return nil
+	}
+	if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{AccountID: actor.UserID}); refusal != nil {
+		return refusal
+	}
+	return s.verifyParticipantAdmission(txCtx, thread.ID, thread.Scope, thread.OwnerUserID, thread.TeamID, resolvedTarget{
+		agentID:     joiner.agentID,
+		sessionID:   joiner.sessionID,
+		ownerUserID: actor.UserID,
+	})
 }
 
 func (s *Service) addJoinThreadParticipant(txCtx context.Context, th domain.Thread, me resolvedActorIdentity, actor domain.Actor, reason string, present *domain.ThreadParticipant, now time.Time) (domain.ThreadParticipant, bool, int64, error) {

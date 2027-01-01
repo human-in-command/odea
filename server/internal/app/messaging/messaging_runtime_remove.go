@@ -18,12 +18,13 @@ type RemoveParticipantResult struct {
 	SystemMessageID int64
 }
 
-func (s *Service) RemoveParticipant(ctx context.Context, actor domain.Actor, threadID int64, targetRef string) (RemoveParticipantResult, error) {
+func (s *Service) makeRemoval(ctx context.Context, actor domain.Actor, input participantRemovalInput) (RemoveParticipantResult, error) {
+	threadID := input.ThreadID
 	th, err := s.loadRemovableThread(ctx, actor, threadID)
 	if err != nil {
 		return RemoveParticipantResult{}, err
 	}
-	ref := strings.TrimSpace(targetRef)
+	ref := strings.TrimSpace(input.AgentRef)
 	if ref == "" {
 		return RemoveParticipantResult{}, domain.InvalidInput(
 			apiv3.CodeInvalidField,
@@ -357,7 +358,9 @@ func (s *Service) removeParticipantInTx(txCtx context.Context, actor domain.Acto
 			"Close the thread instead.",
 		)
 	}
-	s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureLeaveThread, threadID, actor), resolvedTarget{agentID: target.agentID, sessionID: target.sessionID})
+	if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureLeaveThread, threadID, actor), resolvedTarget{agentID: target.agentID, sessionID: target.sessionID}); err != nil {
+		return domain.Message{}, nil, err
+	}
 	removed, err := s.stores.ParticipantWrites.RemoveParticipant(txCtx, threadID, target.agentID, target.sessionID)
 	if err != nil {
 		return domain.Message{}, nil, err

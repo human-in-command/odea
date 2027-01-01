@@ -26,6 +26,7 @@ var order = []string{
 	"documents.json",
 	"my-session.json",
 	"others.json",
+	"structures.json",
 	"machines.json",
 	"help.json",
 }
