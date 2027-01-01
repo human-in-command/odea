@@ -42,7 +42,7 @@ func (plans crewPlans) planOf(ctx context.Context, ownerUserID, crewID int64) (d
 
 type crewPresence struct {
 	participantID, threadID, crewID, ownerUserID int64
-	wake                                         domain.SeatWake
+	wake                                         domain.CrewWake
 	isPlanned                                    bool
 	participation                                domain.CrewParticipation
 }
@@ -71,7 +71,7 @@ func settleCrewWakes(ctx context.Context, querier Querier, crypto contentCrypto,
 	plans := crewPlans{querier: querier, crypto: crypto, read: map[int64]domain.StructurePlan{}}
 	changed, byAll, forSeat := []int64{}, []int64{}, []int64{}
 	for _, read := range everyone {
-		wake := domain.SeatWake{ByAll: true}
+		wake := domain.CrewWake{ByAll: true}
 		if read.isPlanned {
 			plan, err := plans.planOf(ctx, read.ownerUserID, read.crewID)
 			if err != nil {
