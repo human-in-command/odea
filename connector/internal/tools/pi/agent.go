@@ -90,7 +90,7 @@ func (*Agent) SupportsParallelAccounts() bool { return true }
 
 // 1.10.0 was exercised live end to end.
 func (*Agent) TestedRange() toolcompat.VersionRange {
-	return toolcompat.VersionRange{Min: "1.10.0", Max: "1.99.99"}
+	return toolcompat.Tested(Tool)
 }
 
 // Pi injects PI_SESSION_ID into the commands its bash/powershell tools run.

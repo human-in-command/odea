@@ -1,0 +1,72 @@
+package domain
+
+import (
+	"fmt"
+	"strings"
+)
+
+func (situation CrewSituation) refuseFixed(requester CrewMember, why string) StructureAnswer {
+	return refuseGesture(StructureReasonForbidden, why, situation.changeOrTellAbove(requester))
+}
+
+func (situation CrewSituation) refuseLimit(requester CrewMember, why string) StructureAnswer {
+	if requester.Party == PlanPartyOutside {
+		return refuseGesture(StructureReasonLimitReached, "No other thread can be opened there now.", outsideWaits)
+	}
+	return refuseGesture(StructureReasonLimitReached, why, situation.changeOrTellAbove(requester))
+}
+
+const outsideWaits = "Try again later, or reply in a thread you already take part in."
+
+func (situation CrewSituation) changeOrTellAbove(requester CrewMember) string {
+	return fmt.Sprintf("Propose a change to the structure, or tell %s.", situation.tellAbove(requester).describe())
+}
+
+func (situation CrewSituation) tellAbove(requester CrewMember) CrewMember {
+	above := situation.baseSeat(requester)
+	if requester.Party == PlanPartySeat {
+		seat, _ := situation.Plan.seat(above)
+		above = seat.Above
+	}
+	if above == "" {
+		return CrewMember{Party: PlanPartyOwner}
+	}
+	return CrewMember{Party: PlanPartySeat, Seat: above}
+}
+
+func (situation CrewSituation) refuseOutside(requester CrewMember, why string) StructureAnswer {
+	switch {
+	case requester.Party == PlanPartyOwner:
+		return refuseGesture(StructureReasonOutside, why, "Invite them into another thread.")
+	case requester.Party != PlanPartyOutside:
+		return refuseGesture(StructureReasonOutside, why, situation.changeOrTellAbove(requester))
+	}
+	for _, seat := range situation.Plan.Seats {
+		if seat.OpensThreads.opensFor(PlanPartyOutside) && !seat.OpensThreads.isNever() {
+			answer := refuseGesture(StructureReasonOutside, why,
+				fmt.Sprintf("Ask seat %q for a thread: it opens them at the request of the outside.", seat.Key))
+			answer.OpenSeat = seat.Key
+			return answer
+		}
+	}
+	return refuseGesture(StructureReasonOutside, why, "Nothing here is open to the outside. Ask the person this thread belongs to.")
+}
+
+func (situation CrewSituation) refusePaused(requester CrewMember) StructureAnswer {
+	if requester.Party == PlanPartyOutside {
+		return refuseGesture(StructureReasonCrewPaused, "Nothing new can start here now.", outsideWaits)
+	}
+	return refuseGesture(StructureReasonCrewPaused,
+		fmt.Sprintf("The crew is paused until an agent at the right level holds %s. Nothing new starts.",
+			quotedSeats(situation.pausingSeats())),
+		fmt.Sprintf("Finish, reply, close or hand off what is in progress. If this cannot wait, tell %s.",
+			situation.tellAbove(requester).describe()))
+}
+
+func quotedSeats(seats []SeatKey) string {
+	names := make([]string, 0, len(seats))
+	for _, seat := range seats {
+		names = append(names, fmt.Sprintf("seat %q", seat))
+	}
+	return strings.Join(names, " or ")
+}

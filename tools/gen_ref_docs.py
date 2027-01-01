@@ -249,63 +249,26 @@ def generate_models_catalog(root: Path) -> str:
     )
 
 
-def _package_string_constants(pkg_dir: Path) -> dict[str, str]:
-    consts: dict[str, str] = {}
-    pattern = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"([^"]+)"', re.MULTILINE)
-    for go_file in sorted(pkg_dir.glob("*.go")):
-        if go_file.name.endswith("_test.go"):
-            continue
-        text = go_file.read_text(encoding="utf-8")
-        for name, value in pattern.findall(text):
-            consts[name] = value
-    return consts
-
-
-def _resolve_go_string(expr: str, consts: dict[str, str]) -> str:
-    expr = expr.strip()
-    if expr.startswith('"') and expr.endswith('"'):
-        return expr[1:-1]
-    if expr in consts:
-        return consts[expr]
-    raise RuntimeError(f"Cannot resolve Go string expression {expr!r}")
-
-
 def generate_tool_versions(root: Path) -> str:
-    tools_dir = root / "connector" / "internal" / "tools"
-    fn_re = re.compile(
-        r"func\s*\(\*\s*([A-Za-z0-9_]+)\)\s*TestedRange\(\)\s*toolcompat\.VersionRange\s*\{([^}]+)\}",
-        re.DOTALL,
-    )
-    range_re = re.compile(r"Min:\s*([^,\n]+),\s*Max:\s*([^,\n}]+)")
-
-    rows: list[tuple[str, str, str, str, str]] = []
-    for pkg_dir in sorted(tools_dir.iterdir()):
-        if not pkg_dir.is_dir():
-            continue
-        consts = _package_string_constants(pkg_dir)
-        for go_file in sorted(pkg_dir.glob("*.go")):
-            if go_file.name.endswith("_test.go"):
-                continue
-            text = go_file.read_text(encoding="utf-8")
-            for recv, body in fn_re.findall(text):
-                m = range_re.search(body)
-                if not m:
-                    raise RuntimeError(f"Could not parse TestedRange in {go_file}")
-                min_v = _resolve_go_string(m.group(1), consts)
-                max_v = _resolve_go_string(m.group(2), consts)
-                rel = go_file.relative_to(root).as_posix()
-                rows.append((pkg_dir.name, recv, min_v, max_v, rel))
+    source = "shared/toolcompat/compatibility.json"
+    listed = json.loads((root / source).read_text(encoding="utf-8"))
 
     parts = [
-        "| Adapter | Type | Min tested | Max tested | Source |",
-        "|---|---|---|---|---|",
+        "| Tool | Min tested | Max tested | Not available |",
+        "|---|---|---|---|",
     ]
-    for pkg, recv, min_v, max_v, rel in sorted(rows, key=lambda r: (r[0], r[1])):
-        parts.append(f"| `{pkg}` | `{recv}` | `{min_v}` | `{max_v}` | `{rel}` |")
+    for tool, line in sorted(listed.items()):
+        tested = line["tested"]
+        missing = ", ".join(
+            f"`{u['feature']}` below `{u['below']}`" for u in line.get("unavailable", [])
+        )
+        parts.append(
+            f"| `{tool}` | `{tested['min']}` | `{tested['max']}` | {missing or '-'} |"
+        )
 
     return wrap_page(
         "Tested Tool Versions",
-        "`TestedRange()` in `connector/internal/tools/*/` (see [compatibility.md](compatibility.md) for OS and harness support)",
+        f"`{source}` (see [compatibility.md](compatibility.md) for OS and harness support)",
         "\n".join(parts),
     )
 
