@@ -51,7 +51,7 @@ def seed(api):
         return found[0] if f"turn end sid={sid}\n" in api.turns() else None
 
     def launch(key, role, subject, repo):
-        reply = api.call("POST", "/api/v3/ui/sessions/launch", {
+        reply = api.call("POST", "/api/v3/sessions/launch", {
             "new_thread": {"subject": subject}, "machine": machine, "tool": "vibe", "model": "e2e-model",
             "folder": base["repos"][repo], "role": role, "brief": ROLE_BRIEF,
         }, api.owner)
