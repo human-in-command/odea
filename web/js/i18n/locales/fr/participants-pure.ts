@@ -128,6 +128,7 @@ export const TEXTS: Record<string, string> = {
   'cp.approve_launch': 'Approuver et relancer',
   'cp.approve_ask': 'Approuver ce projet ?',
   'cp.cancelled_untrusted': 'Lancement annulé : ce projet n’est pas approuvé.',
+  'cp.untested_ask': 'Version jamais essayée par Odea. Lancer quand même ?',
   'cp.untested_launch': 'Lancer quand même avec cette version',
   'cp.cancelled_untested': 'Lancement annulé : version non essayée.',
   'cp.exhausted_ask': 'Cet abonnement est épuisé ou en pause quota. Lancer quand même ?',

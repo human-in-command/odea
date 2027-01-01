@@ -153,7 +153,7 @@ function createLineEdits(ctx: PickerContext) {
   function askConfirmation(id: Parameters<ModelsApi['askConfirmation']>[0], ask: Parameters<ModelsApi['askConfirmation']>[1]): ReturnType<ModelsApi['askConfirmation']> {
     const l = lines.find((x) => x.id === id);
     if (!l) return;
-    l.error = ask.why || null;
+    l.error = null;
     l.pending = ask;
     l.approval = null;
     l.open = true;
