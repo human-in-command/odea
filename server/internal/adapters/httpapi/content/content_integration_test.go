@@ -933,7 +933,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 
 		_, body2, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadAID), map[string]any{"name": "Other Guest"}, bobHdr)
 		rejID := int64(body2["id"].(float64))
-		respRej, _, rawRej := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/gateway-proposals/%d/reject", rejID), map[string]any{"reason": "not now"}, opHeaders)
+		respRej, _, rawRej := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/gateway-proposals/%d/reject", rejID), map[string]any{}, opHeaders)
 		if respRej.StatusCode != http.StatusOK {
 			t.Fatalf("reject status = %d, body = %s", respRej.StatusCode, string(rawRej))
 		}
@@ -1144,7 +1144,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 			t.Fatalf("revoke proposal %d not found in for-you: %v", revRejPropID, fyJSON["gateway_proposals"])
 		}
 
-		respRevRej, revRejJSON, rawRevRej := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/gateway-proposals/%d/reject", revRejPropID), map[string]any{"reason": "still needed"}, opHeaders)
+		respRevRej, revRejJSON, rawRevRej := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/gateway-proposals/%d/reject", revRejPropID), map[string]any{}, opHeaders)
 		if respRevRej.StatusCode != http.StatusOK {
 			t.Fatalf("reject revoke status = %d, body = %s", respRevRej.StatusCode, string(rawRevRej))
 		}
@@ -1193,7 +1193,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 
 	t.Run("EncryptedSecretsAEAD", func(t *testing.T) {
 		const secretValue = "top-secret-api-credential-99"
-		respSec, secJSON, rawSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadAID), map[string]any{
+		respSec, secJSON, rawSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", threadAID), map[string]any{
 			"value":                 secretValue,
 			"note":                  "Staging API key",
 			"recipient_session_ids": []int64{bobSessID},
@@ -1248,7 +1248,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 			t.Fatalf("second claim after erasure status = %d, want 410", respAgain.StatusCode)
 		}
 
-		respDupSec, dupSecJSON, rawDupSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadAID), map[string]any{
+		respDupSec, dupSecJSON, rawDupSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", threadAID), map[string]any{
 			"value":                 "dedup-secret-value",
 			"recipient_session_ids": []int64{bobSessID, bobSessID},
 			"ttl_minutes":           60,
@@ -1266,7 +1266,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 		}
 
 		// Expired secret claim must commit EraseSecret (not roll it back on 410).
-		respExpSec, expSecJSON, rawExpSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadAID), map[string]any{
+		respExpSec, expSecJSON, rawExpSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", threadAID), map[string]any{
 			"value":                 "expired-secret-value",
 			"recipient_session_ids": []int64{bobSessID},
 			"ttl_minutes":           60,
@@ -1299,7 +1299,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 			t.Fatalf("consolidate retired columns: %v", err)
 		}
 		_, bobOtherHdr := declareSession("codex", "bob", "unrelated-worker")
-		respAutoSec, autoSecJSON, rawAutoSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadAID), map[string]any{
+		respAutoSec, autoSecJSON, rawAutoSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", threadAID), map[string]any{
 			"value":       "session-isolated-secret",
 			"ttl_minutes": 60,
 		}, opHeaders)

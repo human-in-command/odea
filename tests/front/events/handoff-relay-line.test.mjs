@@ -36,3 +36,12 @@ test('the usage history shows relays under one code', () => {
   assert.deepEqual(different.map((step) => lineageStepRef(step, different)), ['#aaaaa', '#bbbbb']);
   assert.equal(lineageStepRef({ session_id: 3, code: null }, different), '#3');
 });
+
+test('a replaced session is named with its successor', () => {
+  const line = eventRendering({
+    id: 1, kind: 'system', event: 'invited',
+    event_data: { cause: 'handoff', handoff: { stage: 'replaced', predecessor: 'codex@box#aaaaa', successor: 'codex@box#bbbbb' } },
+    content: 'handoff: codex@box#bbbbb took over from codex@box#aaaaa, which was paused',
+  });
+  assert.match(line.texte, /bbbbb.*aaaaa/);
+});

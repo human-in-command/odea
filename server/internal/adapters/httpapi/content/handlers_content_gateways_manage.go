@@ -127,16 +127,7 @@ func (h *Handler) handleRejectGatewayProposal(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
-	if r.ContentLength != 0 {
-		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-	}
-	prop, err := h.deps.Content.RejectGatewayProposal(r.Context(), actor, id, body.Reason)
+	prop, err := h.deps.Content.RejectGatewayProposal(r.Context(), actor, id)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

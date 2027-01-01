@@ -2,10 +2,9 @@
 import { api, h, toolName, when } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { repoSlot, trustedRoots } from './machines-pure.ts';
-import { launchesElsewhere, unreadAt } from './machines-view-pure.ts';
-import { folderName, trustOf } from './machines-board-pure.ts';
+import { launchesElsewhere } from './machines-view-pure.ts';
 import type { BoardRepo } from './machines-board-pure.ts';
-import { action, unreadLine } from './machines-inventory.ts';
+import { action } from './machines-inventory.ts';
 import { CHOICES, SAID, changeable, noCell, onMachine, projectCost, toggle, toolCost, useTool, working } from './machines-cells-parts.ts';
 import type { BoardColumn, BoardToolRow, CellsContext } from './machines-cells-parts.ts';
 
@@ -79,21 +78,6 @@ export function createRightCells(ctx: CellsContext) {
   }
 
 
-  function trustCell(c: BoardColumn, msg: HTMLElement): unknown {
-    const t = trustOf(c.host);
-    if (!t) return unreadAt('folders', c.unread) ? unreadLine('folders') : null;
-    const one = t.roots.length === 1;
-    const on = t.state !== 'off';
-    const where = t.state === 'partial' ? tp('machines.trust_in', { dossiers: t.trusted.map(folderName).join(', ') }) : null;
-    return [toggle(on, onMachine(tp('machines.right_trust'), c), `trust|${c.id}`, msg, !changeable(c) ? null
-      : one ? (b) => save(b, msg, () => api('POST', CHOICES, { machine_id: c.id, kind: 'trusted_root', key: t.roots[0].path,
-        state: on ? 'excluded' : 'confirmed' }))
-        : () => ctx.openMachine(c.id),
-    { title: (t.trusted.length ? t.trusted : t.roots.map((r) => r.path)).join('\n'), partial: t.state === 'partial' }),
-    where ? h('small', { class: 'ml-muted', text: where }) : null];
-  }
-
-
   function projectToggle(c: BoardColumn, d: BoardRepo, msg: HTMLElement): HTMLElement {
     const what = onMachine(d.name || d.key || '', c);
     const slot = repoSlot(d, trustedRoots((c.host && c.host.inventory && c.host.inventory.roots) || []));
@@ -107,5 +91,5 @@ export function createRightCells(ctx: CellsContext) {
     projectCost(c, d.name || d.key || ''));
   }
 
-  return { launchCell, trustCell, projectToggle };
+  return { launchCell, projectToggle };
 }

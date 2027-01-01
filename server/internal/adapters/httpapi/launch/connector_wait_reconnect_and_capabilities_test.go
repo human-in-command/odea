@@ -30,8 +30,7 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 
 	startResp, startRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
-		"machine_id": h.MachineID,
-		"tool":       "claude-code",
+		"card": fmt.Sprintf("%d:claude-code", h.MachineID),
 	}, h.OpHeaders)
 	testhttp.MustStatus(t, startResp, startRaw, http.StatusOK)
 	var started struct {
@@ -68,8 +67,7 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 	testhttp.MustStatus(t, badURLResp, badURLRaw, http.StatusUnprocessableEntity)
 
 	startResp2, startRaw2 := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
-		"machine_id": h.MachineID,
-		"tool":       "claude-code",
+		"card": fmt.Sprintf("%d:claude-code", h.MachineID),
 	}, h.OpHeaders)
 	testhttp.MustStatus(t, startResp2, startRaw2, http.StatusOK)
 	if err := json.Unmarshal(startRaw2, &started); err != nil {

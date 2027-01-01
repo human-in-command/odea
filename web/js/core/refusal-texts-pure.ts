@@ -4,7 +4,7 @@ export type RefusalBody = { error?: string; why?: string; what_to_do?: string };
 
 export const REFUSAL_CODES = ['service_unavailable', 'missing_token', 'not_operator', 'not_platform_admin',
   'interface_header_missing', 'passkey_rejected', 'attachment_withdrawn',
-  'thumbnail_unavailable', 'unknown_token', 'internal_error', 'http_error'];
+  'thumbnail_unavailable', 'unknown_token', 'internal_error', 'http_error', 'setup_requires_https'];
 
 const SETTING_CHANGED = { why: 'This setting changed since the request.', todo: 'Nothing changed. Reload For You.' };
 
