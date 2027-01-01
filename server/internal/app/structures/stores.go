@@ -15,4 +15,5 @@ type Stores struct {
 	Threads       structuresports.StandingThreadRepository
 	ThreadEntries structuresports.StandingThreadEntryRepository
 	CrewDocuments structuresports.CrewDocumentRepository
+	PlanWakeups   structuresports.PlanWakeupRepository
 }

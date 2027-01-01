@@ -18,6 +18,18 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 	if ref != nil {
 		return CreateWakeupResult{}, ref
 	}
+	targetSeats, targetSelf, ref := domain.ValidateWakeupTargets(in.Seats, in.Self)
+	if ref != nil {
+		return CreateWakeupResult{}, ref
+	}
+	if targetSelf && (actor.Kind != domain.ActorSession || actor.SessionID <= 0) {
+		return CreateWakeupResult{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Only an agent session can schedule a wake-up for itself ('self').",
+			"Run this from an agent session, or omit 'self'.",
+			apiv3.FieldProblem{Name: "self", Problem: "requires an agent session"},
+		)
+	}
 	now := s.clock.Now().UTC()
 	sched, ref := domain.ParseWakeupScheduleSpec(domain.WakeupScheduleSpec{
 		In:            in.In,
@@ -69,7 +81,48 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 			return err
 		}
 
-		s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor))
+		var (
+			targetCrewID    *int64
+			targetLineageID *int64
+		)
+		if targetSelf {
+			lid, lidErr := s.stores.Wakeups.ResolveSessionLineageID(txCtx, actor.SessionID)
+			if lidErr != nil {
+				return lidErr
+			}
+			if lid <= 0 {
+				return domain.InvalidInput(
+					apiv3.CodeInvalidField,
+					"This session has no lineage to target with 'self'.",
+					"Omit 'self' or restart the session.",
+					apiv3.FieldProblem{Name: "self", Problem: "session has no lineage"},
+				)
+			}
+			targetLineageID = &lid
+		}
+		if len(targetSeats) > 0 {
+			origin, plan, isRemoved, found, crewErr := s.stores.Wakeups.FindThreadCrewPlan(txCtx, th.ID)
+			if crewErr != nil {
+				return crewErr
+			}
+			if !found || isRemoved {
+				return domain.InvalidInput(
+					apiv3.CodeInvalidField,
+					"Seat-targeted wake-ups are only available in open crew threads.",
+					"Omit 'seats', or schedule the wake-up in a thread of an active crew.",
+					apiv3.FieldProblem{Name: "seats", Problem: "thread does not belong to an active crew"},
+				)
+			}
+			if seatRef := domain.ValidateWakeupSeatsInPlan(targetSeats, plan); seatRef != nil {
+				return seatRef
+			}
+			targetCrewID = &origin.CrewID
+		}
+
+		asked := domain.AskGesture(domain.StructureGestureWake, th.ID, actor)
+		asked.Self = targetSelf
+		asked.TargetSeats = targetSeats
+		s.observeGesture(txCtx, asked)
 		nextFire := firstFire
 		wk, err := s.stores.Wakeups.CreateWakeup(txCtx, domain.Wakeup{
 			ThreadID:        th.ID,
@@ -77,12 +130,15 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 			FirstFireAt:     firstFire,
 			IntervalSeconds: intervalSec,
 			Days:            sched.Days,
-			EndsAt:          endsAt,
+			EndsAt:          &endsAt,
 			NextFireAt:      &nextFire,
 			SetByAgent:      ident.agentID,
 			SetBySession:    ident.sessionID,
 			SetAt:           now,
 			State:           string(domain.WakeupStateActive),
+			TargetCrewID:    targetCrewID,
+			TargetSeats:     targetSeats,
+			TargetLineageID: targetLineageID,
 		})
 		if err != nil {
 			return err
@@ -135,6 +191,8 @@ func (s *Service) postWakeupSetLine(txCtx context.Context, th domain.Thread, act
 		HasNumber:  true,
 		NextFireAt: wk.FirstFireAt.UTC().Format(time.RFC3339),
 		Number:     wk.Number,
+		Seats:      wk.TargetSeats,
+		Self:       wk.TargetLineageID != nil,
 		Text:       body,
 		What:       domain.WakeWhatSet,
 	})

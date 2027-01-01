@@ -512,7 +512,7 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
-		Structures:        newStructuresService(clk, repos),
+		Structures:        newStructuresService(clk, cfg.Location, repos),
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,
@@ -532,10 +532,13 @@ func newHTTPDependencies(
 	}
 }
 
-func newStructuresService(clk ports.Clock, repos repositories) *structuresapp.Service {
-	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
+func newStructuresService(clk ports.Clock, loc *time.Location, repos repositories) *structuresapp.Service {
+	svc := structuresapp.NewService(repos.txMgr, structuresapp.Stores{
 		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures,
 		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
 		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, CrewDocuments: repos.crews,
+		PlanWakeups: repos.crews,
 	}, clk)
+	svc.SetLocation(loc)
+	return svc
 }

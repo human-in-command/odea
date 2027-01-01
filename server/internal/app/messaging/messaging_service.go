@@ -11,6 +11,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	messagingports "odea/server/internal/ports/messaging"
+	structuresports "odea/server/internal/ports/structures"
 	"odea/shared/apiv3"
 )
 
@@ -43,6 +44,7 @@ type Stores struct {
 	Announcements         messagingports.AnnouncementRepository
 	Reactions             messagingports.ReactionRepository
 	Wakeups               messagingports.WakeupRepository
+	PlanWakeups           structuresports.PlanWakeupRepository
 	StructureOrigins      messagingports.StructureOriginRepository
 	PlanThreadEntries     messagingports.PlanThreadEntryRepository
 	Receipts              messagingports.ReceiptRepository
@@ -305,6 +307,8 @@ type CreateWakeupInput struct {
 	EveryInterval string
 	Until         string
 	Times         *int
+	Seats         []string
+	Self          bool
 }
 
 type CreateWakeupResult struct {

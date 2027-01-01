@@ -1,6 +1,8 @@
 package structures
 
 import (
+	"time"
+
 	"odea/server/internal/ports"
 	structuresports "odea/server/internal/ports/structures"
 )
@@ -19,13 +21,20 @@ type Service struct {
 	threads       structuresports.StandingThreadRepository
 	threadEntries structuresports.StandingThreadEntryRepository
 	crewDocuments structuresports.CrewDocumentRepository
+	planWakeups   structuresports.PlanWakeupRepository
 	clock         ports.Clock
+	location      *time.Location
 }
 
 func NewService(txMgr ports.TxManager, stores Stores, clock ports.Clock) *Service {
 	return &Service{
 		txMgr: txMgr, structures: stores.Structures, versions: stores.Versions, documents: stores.Documents,
 		crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, changes: stores.Changes, callers: stores.Callers,
-		owners: stores.Owners, threads: stores.Threads, threadEntries: stores.ThreadEntries, crewDocuments: stores.CrewDocuments, clock: clock,
+		owners: stores.Owners, threads: stores.Threads, threadEntries: stores.ThreadEntries,
+		crewDocuments: stores.CrewDocuments, planWakeups: stores.PlanWakeups, clock: clock,
 	}
+}
+
+func (s *Service) SetLocation(loc *time.Location) {
+	s.location = loc
 }

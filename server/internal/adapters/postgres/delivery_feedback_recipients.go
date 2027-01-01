@@ -9,10 +9,26 @@ import (
 )
 
 func quietFeedbackForOthers(ctx context.Context, querier Querier, state domain.DeliverySessionState, items []domain.DeliveryItem, sysMeta map[int64]deliverySystemMeta) error {
-	var line []int64
+	var (
+		line        []int64
+		lineageID   int64
+		loadedLine  bool
+	)
 	for i := range items {
 		meta, ok := sysMeta[items[i].MessageID]
 		if !ok {
+			continue
+		}
+		if meta.event == string(domain.EventKindWake) {
+			if !loadedLine {
+				if err := querier.QueryRow(ctx, `SELECT COALESCE(lineage_id, 0) FROM sessions WHERE id = $1`, state.SessionID).Scan(&lineageID); err != nil {
+					lineageID = 0
+				}
+				loadedLine = true
+			}
+			if !domain.WakeReaches(meta.event, meta.eventData, lineageID) {
+				items[i].Quiet = true
+			}
 			continue
 		}
 		recipients := domain.FeedbackRecipientsOf(meta.event, meta.eventData)
@@ -60,7 +76,7 @@ func replacedSessionLine(ctx context.Context, querier Querier, sessionID int64) 
 
 func (r *SessionRepo) countFeedbackForOthers(ctx context.Context, querier Querier, agentID, sessionID, msgCursor int64, startedAt time.Time) (int, error) {
 	rows, err := querier.Query(ctx, `SELECT m.id, m.thread_id, m.event, m.event_data, m.content_key_id`+inboxPendingMessagesSQL+`
-		  AND m.event IN ('document', 'question_expired', 'invited')`, agentID, sessionID, msgCursor, startedAt)
+		  AND m.event IN ('document', 'question_expired', 'invited', 'wake')`, agentID, sessionID, msgCursor, startedAt)
 	if err != nil {
 		return 0, fmt.Errorf("list pending document lines of session %d: %w", sessionID, err)
 	}

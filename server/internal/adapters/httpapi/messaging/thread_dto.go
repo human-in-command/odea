@@ -125,6 +125,24 @@ func (h *Handler) participantToJSONForViewer(ctx context.Context, p domain.Threa
 	return httpx.ParticipantToJSONWithIdentity(p, viewerUserID, agentsMap, teamAvailRefs)
 }
 
+func formatOptionalWakeupTime(t *time.Time) string {
+	if t == nil || t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339Nano)
+}
+
+func seatStrings(seats []domain.SeatKey) []string {
+	if len(seats) == 0 {
+		return nil
+	}
+	out := make([]string, len(seats))
+	for i, s := range seats {
+		out[i] = string(s)
+	}
+	return out
+}
+
 func wakeupToJSON(w domain.Wakeup, now time.Time, loc *time.Location) wakeupJSON {
 	pres := buildWakeupPresentation(now, w.FirstFireAt, w.EndsAt, w.IntervalSeconds, w.Days, w.NextFireAt, w.FinishedAt, loc)
 	return wakeupJSON{
@@ -136,7 +154,7 @@ func wakeupToJSON(w domain.Wakeup, now time.Time, loc *time.Location) wakeupJSON
 		FirstAtTime:     w.FirstFireAt.UTC().Format(time.RFC3339Nano),
 		IntervalSeconds: w.IntervalSeconds,
 		Days:            httpx.NullableStrPtr(w.Days),
-		EndsAt:          w.EndsAt.UTC().Format(time.RFC3339Nano),
+		EndsAt:          formatOptionalWakeupTime(w.EndsAt),
 		NextFireAt:      httpx.NullableTimeStr(w.NextFireAt),
 		NextAt:          httpx.NullableTimeStr(w.NextFireAt),
 		NextLabel:       pres.NextLabel,
@@ -156,6 +174,8 @@ func wakeupToJSON(w domain.Wakeup, now time.Time, loc *time.Location) wakeupJSON
 		State:           domain.WakeupState(w.State),
 		EndReason:       httpx.NullableStrPtr(w.EndReason),
 		FinishedAt:      httpx.NullableTimeStr(w.FinishedAt),
+		Seats:           seatStrings(w.TargetSeats),
+		Self:            w.TargetLineageID != nil,
 	}
 }
 

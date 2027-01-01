@@ -14,6 +14,9 @@ func (around GestureSurroundings) CrewsTouchedBy(asked AskedGesture) []int64 {
 	for _, actor := range asked.Actors() {
 		touched = append(touched, around.find(actor).Hold.CrewID)
 	}
+	if len(asked.TargetSeats) > 0 {
+		touched = append(touched, around.Origin.CrewID)
+	}
 	if !asked.concernsOnlyItsActors() {
 		touched = append(touched, around.Opener.Hold.CrewID, around.Origin.CrewID)
 		for _, present := range around.Present {

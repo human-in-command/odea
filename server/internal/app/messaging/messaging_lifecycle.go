@@ -506,6 +506,9 @@ func (s *Service) reopenThreadInTx(ctx context.Context, entry domain.ThreadState
 		if err != nil {
 			return err
 		}
+		if err := s.restoreStandingThreadWakeupsOnReopen(txCtx, th.ID, now); err != nil {
+			return err
+		}
 		allParts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		if err != nil {
 			return err
@@ -559,4 +562,33 @@ func (s *Service) postReopenThreadMessage(txCtx context.Context, entry domain.Th
 		return updated, err
 	}
 	return updated, nil
+}
+
+func (s *Service) restoreStandingThreadWakeupsOnReopen(ctx context.Context, threadID int64, now time.Time) error {
+	if s.stores.PlanWakeups == nil || s.stores.Wakeups == nil {
+		return nil
+	}
+	origin, plan, isRemoved, found, err := s.stores.Wakeups.FindThreadCrewPlan(ctx, threadID)
+	if err != nil || !found || isRemoved || origin.Kind != domain.StructureObjectThread || !origin.IsKept {
+		return err
+	}
+	var desired []domain.PlanWakeup
+	for _, pt := range plan.Threads {
+		if pt.Key == origin.Key {
+			desired = pt.Wakeups
+			break
+		}
+	}
+	if len(desired) == 0 {
+		return nil
+	}
+	existing, err := s.stores.PlanWakeups.ListActivePlanWakeups(ctx, threadID)
+	if err != nil {
+		return err
+	}
+	change := domain.SettlePlanWakeups(origin.CrewID, threadID, existing, desired, now, s.location)
+	if err := s.stores.PlanWakeups.StopPlanWakeups(ctx, change.StopIDs, "plan_changed", now); err != nil {
+		return err
+	}
+	return s.stores.PlanWakeups.CreatePlanWakeups(ctx, origin, change.Create)
 }

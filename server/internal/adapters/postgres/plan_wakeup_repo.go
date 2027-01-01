@@ -1,0 +1,172 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"odea/server/internal/domain"
+	structuresports "odea/server/internal/ports/structures"
+)
+
+var _ structuresports.PlanWakeupRepository = (*CrewRepo)(nil)
+
+func (r *CrewRepo) ListActivePlanWakeups(ctx context.Context, threadID int64) ([]domain.ActivePlanWakeup, error) {
+	querier := QuerierFromContext(ctx, r.pool)
+	rows, err := querier.Query(ctx, `
+		SELECT w.id, w.body, w.content_key_id, w.first_fire_at, w.interval_seconds, COALESCE(w.days, ''), w.target_seats
+		FROM wakeups w
+		JOIN crew_wakeups cw ON cw.wakeup_id = w.id
+		WHERE w.thread_id = $1 AND w.state = 'active'
+		ORDER BY w.number ASC
+	`, threadID)
+	if err != nil {
+		return nil, fmt.Errorf("list active plan wakeups in thread %d: %w", threadID, err)
+	}
+	defer rows.Close()
+
+	var out []domain.ActivePlanWakeup
+	for rows.Next() {
+		var (
+			item  domain.ActivePlanWakeup
+			keyID *string
+			seats []string
+		)
+		if err := rows.Scan(&item.ID, &item.Body, &keyID, &item.FirstFireAt, &item.IntervalSeconds, &item.Days, &seats); err != nil {
+			return nil, fmt.Errorf("scan active plan wakeup: %w", err)
+		}
+		if item.Body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", threadID), keyID, item.Body); err != nil {
+			return nil, fmt.Errorf("open plan wakeup %d body: %w", item.ID, err)
+		}
+		item.Seats = seatKeysFromText(seats)
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}
+
+func (r *CrewRepo) CreatePlanWakeups(ctx context.Context, origin domain.CrewThreadOrigin, wakeups []domain.Wakeup) error {
+	if len(wakeups) == 0 {
+		return nil
+	}
+	querier := QuerierFromContext(ctx, r.pool)
+	messaging := &MessagingRepo{pool: r.pool, crypto: r.crypto}
+	for _, w := range wakeups {
+		created, err := messaging.CreateWakeup(ctx, w)
+		if err != nil {
+			return err
+		}
+		if _, err := querier.Exec(ctx, `
+			INSERT INTO crew_wakeups (wakeup_id, crew_id, structure_id, version_number, plan_object, plan_key, plan_constraint)
+			VALUES ($1, $2, $3, $4, $5, $6, 'wakeups')
+		`, created.ID, origin.CrewID, origin.StructureID, origin.Version, string(origin.Kind), string(origin.Key)); err != nil {
+			return fmt.Errorf("record crew wakeup %d: %w", created.ID, err)
+		}
+	}
+	return nil
+}
+
+func (r *CrewRepo) StopPlanWakeups(ctx context.Context, wakeupIDs []int64, reason string, at time.Time) error {
+	if len(wakeupIDs) == 0 {
+		return nil
+	}
+	return r.stopCrewWakeupsWhere(ctx, `w.id = ANY($1::bigint[]) AND w.state = 'active'`, wakeupIDs, reason, at)
+}
+
+func (r *CrewRepo) StopCrewThreadWakeups(ctx context.Context, threadIDs []int64, reason string, at time.Time) error {
+	if len(threadIDs) == 0 {
+		return nil
+	}
+	return r.stopCrewWakeupsWhere(ctx, `w.thread_id = ANY($1::bigint[]) AND w.state = 'active' AND EXISTS (SELECT 1 FROM crew_wakeups cw WHERE cw.wakeup_id = w.id)`, threadIDs, reason, at)
+}
+
+func (r *CrewRepo) stopCrewWakeupsWhere(ctx context.Context, whereSQL string, ids []int64, reason string, at time.Time) error {
+	querier := QuerierFromContext(ctx, r.pool)
+	rows, err := querier.Query(ctx, `
+		SELECT w.id, w.thread_id, w.body, w.content_key_id
+		FROM wakeups w
+		WHERE `+whereSQL+`
+		FOR UPDATE OF w
+	`, ids)
+	if err != nil {
+		return fmt.Errorf("lock plan wakeups to stop: %w", err)
+	}
+	type lockedRow struct {
+		id       int64
+		threadID int64
+		body     string
+		keyID    *string
+	}
+	var locked []lockedRow
+	for rows.Next() {
+		var row lockedRow
+		if err := rows.Scan(&row.id, &row.threadID, &row.body, &row.keyID); err != nil {
+			rows.Close()
+			return fmt.Errorf("scan locked plan wakeup: %w", err)
+		}
+		if row.body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", row.threadID), row.keyID, row.body); err != nil {
+			rows.Close()
+			return fmt.Errorf("open plan wakeup %d body: %w", row.id, err)
+		}
+		locked = append(locked, row)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	var reasonPtr *string
+	if reason != "" {
+		reasonPtr = &reason
+	}
+	for _, row := range locked {
+		sealed, sealErr := r.crypto.sealWakeupFields(row.threadID, row.body, reasonPtr)
+		if sealErr != nil {
+			return sealErr
+		}
+		if _, err := querier.Exec(ctx, `
+			UPDATE wakeups
+			SET state = 'stopped',
+			    body = $2,
+			    end_reason = $3,
+			    content_key_id = $4,
+			    next_fire_at = NULL,
+			    finished_at = $5
+			WHERE id = $1 AND state = 'active'
+		`, row.id, sealed.body, sealed.endReason, sealed.keyID, at); err != nil {
+			return fmt.Errorf("stop plan wakeup %d: %w", row.id, err)
+		}
+	}
+	return nil
+}
+
+func (r *CrewRepo) ScheduleTemplateWakeups(ctx context.Context, origin domain.CrewThreadOrigin, wakeups []domain.PlanWakeup, openedAt, now time.Time) error {
+	if len(wakeups) == 0 {
+		return nil
+	}
+	var built []domain.Wakeup
+	for _, pw := range wakeups {
+		built = append(built, domain.ScheduleTemplatePlanWakeup(origin.CrewID, origin.ThreadID, pw, openedAt, now))
+	}
+	return r.CreatePlanWakeups(ctx, origin, built)
+}
+
+var _ structuresports.PlanWakeupRepository = (*MessagingRepo)(nil)
+
+func (r *MessagingRepo) ListActivePlanWakeups(ctx context.Context, threadID int64) ([]domain.ActivePlanWakeup, error) {
+	return (&CrewRepo{pool: r.pool, crypto: r.crypto}).ListActivePlanWakeups(ctx, threadID)
+}
+
+func (r *MessagingRepo) CreatePlanWakeups(ctx context.Context, origin domain.CrewThreadOrigin, wakeups []domain.Wakeup) error {
+	return (&CrewRepo{pool: r.pool, crypto: r.crypto}).CreatePlanWakeups(ctx, origin, wakeups)
+}
+
+func (r *MessagingRepo) StopPlanWakeups(ctx context.Context, wakeupIDs []int64, reason string, at time.Time) error {
+	return (&CrewRepo{pool: r.pool, crypto: r.crypto}).StopPlanWakeups(ctx, wakeupIDs, reason, at)
+}
+
+func (r *MessagingRepo) StopCrewThreadWakeups(ctx context.Context, threadIDs []int64, reason string, at time.Time) error {
+	return (&CrewRepo{pool: r.pool, crypto: r.crypto}).StopCrewThreadWakeups(ctx, threadIDs, reason, at)
+}
+
+var _ = pgx.ErrNoRows

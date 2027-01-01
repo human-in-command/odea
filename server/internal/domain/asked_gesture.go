@@ -1,15 +1,17 @@
 package domain
 
 type AskedGesture struct {
-	Kind    StructureGestureKind
-	Thread  int64
-	By      RecordedActor
-	Person  int64
-	Targets []RecordedActor
-	Named   []RecordedActor
-	Seat    SeatKey
-	Run     AskedRun
-	Repeats int64
+	Kind        StructureGestureKind
+	Thread      int64
+	By          RecordedActor
+	Person      int64
+	Targets     []RecordedActor
+	TargetSeats []SeatKey
+	Self        bool
+	Named       []RecordedActor
+	Seat        SeatKey
+	Run         AskedRun
+	Repeats     int64
 }
 
 func AskGesture(kind StructureGestureKind, threadID int64, actor Actor) AskedGesture {
@@ -34,5 +36,5 @@ func (asked AskedGesture) NeedsOpenThreads() bool {
 
 func (asked AskedGesture) concernsOnlyItsActors() bool {
 	isWake := asked.Kind == StructureGestureWake || asked.Kind == StructureGestureAlertAbove
-	return asked.Kind == StructureGestureOpenThread || (isWake && len(asked.Targets) > 0)
+	return asked.Kind == StructureGestureOpenThread || (isWake && (len(asked.Targets) > 0 || asked.Self || len(asked.TargetSeats) > 0))
 }

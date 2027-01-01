@@ -430,22 +430,24 @@ func (s *Service) publishThreadEvents(ctx context.Context, events []pendingThrea
 		if err != nil || len(busEvent.Payload) > apiv3.EventPayloadMaxBytes {
 			continue
 		}
-		for _, ch := range s.threadEventChannels(ctx, ev.ThreadID) {
+		for _, ch := range s.threadEventChannels(ctx, ev.ThreadID, !ev.SkipMachines) {
 			busEvent.Channel = ch
 			_ = s.bus.Publish(ctx, ch, busEvent)
 		}
 	}
 }
 
-func (s *Service) threadEventChannels(ctx context.Context, threadID int64) []string {
+func (s *Service) threadEventChannels(ctx context.Context, threadID int64, includeMachines bool) []string {
 	channels := []string{fmt.Sprintf("thread_%d", threadID)}
 	aud, err := s.stores.ThreadOutputs.GetThreadAudience(ctx, threadID)
 	if err != nil {
 		return channels
 	}
-	for _, mid := range aud.MachineIDs {
-		if mid > 0 {
-			channels = append(channels, fmt.Sprintf("machine_%d", mid))
+	if includeMachines {
+		for _, mid := range aud.MachineIDs {
+			if mid > 0 {
+				channels = append(channels, fmt.Sprintf("machine_%d", mid))
+			}
 		}
 	}
 	for _, uid := range aud.UserIDs {

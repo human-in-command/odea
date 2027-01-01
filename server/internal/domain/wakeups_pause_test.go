@@ -22,7 +22,7 @@ func TestPlanWakeupsResumeRecurringIntervalAdvancesStrictlyFuture(t *testing.T) 
 			ID:              1,
 			FirstFireAt:     first,
 			IntervalSeconds: &interval,
-			EndsAt:          ends,
+			EndsAt:          &ends,
 			NextFireAt:      first,
 		},
 	}, now, time.UTC)
@@ -48,7 +48,7 @@ func TestPlanWakeupsResumeRecurringIntervalExactBoundaryMovesNext(t *testing.T) 
 			ID:              2,
 			FirstFireAt:     first,
 			IntervalSeconds: &interval,
-			EndsAt:          ends,
+			EndsAt:          &ends,
 			NextFireAt:      now,
 		},
 	}, now, time.UTC)
@@ -73,7 +73,7 @@ func TestPlanWakeupsResumeRecurringPastEndsAtStops(t *testing.T) {
 			ID:              3,
 			FirstFireAt:     first,
 			IntervalSeconds: &interval,
-			EndsAt:          ends,
+			EndsAt:          &ends,
 			NextFireAt:      first,
 		},
 	}, now, time.UTC)
@@ -98,8 +98,8 @@ func TestPlanWakeupsResumeWeekdaySchedule(t *testing.T) {
 	endsPassed := time.Date(2026, 12, 17, 23, 0, 0, 0, paris).UTC()
 
 	actions := PlanWakeupsResume([]PausedWakeup{
-		{ID: 10, FirstFireAt: first, Days: "1,3,5", EndsAt: endsFuture, NextFireAt: first},
-		{ID: 11, FirstFireAt: first, Days: "1,3,5", EndsAt: endsPassed, NextFireAt: first},
+		{ID: 10, FirstFireAt: first, Days: "1,3,5", EndsAt: &endsFuture, NextFireAt: first},
+		{ID: 11, FirstFireAt: first, Days: "1,3,5", EndsAt: &endsPassed, NextFireAt: first},
 	}, now, paris)
 
 	if len(actions) != 2 {
@@ -121,13 +121,14 @@ func TestPlanWakeupsResumeStaggersOneShotsAndSkipsFuture(t *testing.T) {
 	past2 := now.Add(-20 * time.Minute)
 	past3 := now.Add(-5 * time.Minute)
 	future := now.Add(15 * time.Minute)
+	ends1h := now.Add(time.Hour)
 
 	actions := PlanWakeupsResume([]PausedWakeup{
-		{ID: 101, FirstFireAt: past1, EndsAt: past1, NextFireAt: past1},
-		{ID: 102, FirstFireAt: past2, IntervalSeconds: &interval, EndsAt: now.Add(time.Hour), NextFireAt: past2},
-		{ID: 103, FirstFireAt: past2, EndsAt: past2, NextFireAt: past2},
-		{ID: 104, FirstFireAt: future, EndsAt: future, NextFireAt: future},
-		{ID: 105, FirstFireAt: past3, EndsAt: past3, NextFireAt: past3},
+		{ID: 101, FirstFireAt: past1, EndsAt: &past1, NextFireAt: past1},
+		{ID: 102, FirstFireAt: past2, IntervalSeconds: &interval, EndsAt: &ends1h, NextFireAt: past2},
+		{ID: 103, FirstFireAt: past2, EndsAt: &past2, NextFireAt: past2},
+		{ID: 104, FirstFireAt: future, EndsAt: &future, NextFireAt: future},
+		{ID: 105, FirstFireAt: past3, EndsAt: &past3, NextFireAt: past3},
 	}, now, time.UTC)
 
 	if len(actions) != 4 {
@@ -144,5 +145,29 @@ func TestPlanWakeupsResumeStaggersOneShotsAndSkipsFuture(t *testing.T) {
 	}
 	if actions[3].ID != 105 || actions[3].Kind != WakeupResumeReschedule || !actions[3].NextFireAt.Equal(now.Add(20*time.Second)) {
 		t.Fatalf("one-shot #2 = %+v, want now+20s", actions[3])
+	}
+}
+
+func TestComputeNextWakeupFireEndlessResumesAfterLongOutage(t *testing.T) {
+	first := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	interval := 3600
+	afterMonths := time.Date(2026, 7, 15, 14, 25, 0, 0, time.UTC)
+
+	nextInterval := ComputeNextWakeupFire(first, &interval, "", nil, afterMonths, time.UTC)
+	wantInterval := time.Date(2026, 7, 15, 15, 0, 0, 0, time.UTC)
+	if nextInterval == nil || !nextInterval.Equal(wantInterval) {
+		t.Fatalf("endless interval after outage = %v, want %v", nextInterval, wantInterval)
+	}
+
+	paris, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatalf("load Europe/Paris: %v", err)
+	}
+	firstWeekday := time.Date(2026, 1, 5, 9, 0, 0, 0, paris).UTC()
+	afterOutage := time.Date(2026, 8, 12, 10, 0, 0, 0, paris).UTC() // Wednesday
+	nextDays := ComputeNextWakeupFire(firstWeekday, nil, "1,4", nil, afterOutage, paris)
+	wantThu := time.Date(2026, 8, 13, 9, 0, 0, 0, paris).UTC()
+	if nextDays == nil || !nextDays.Equal(wantThu) {
+		t.Fatalf("endless weekday after outage = %v, want %v", nextDays, wantThu)
 	}
 }

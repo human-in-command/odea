@@ -13,9 +13,9 @@ import (
 
 func (s *Service) RunWakeupsTick(ctx context.Context) (int, error) {
 	var (
-		total          int
-		events         []pendingThreadEvent
-		firedThreadIDs []int64
+		total        int
+		events       []pendingThreadEvent
+		firedTargets []firedWakeupTarget
 	)
 	now := s.clock.Now().UTC()
 
@@ -26,12 +26,12 @@ func (s *Service) RunWakeupsTick(ctx context.Context) (int, error) {
 		}
 		total += stoppedCount
 		events = append(events, stoppedEvents...)
-		firedCount, firedIDs, firedEvents, err := s.processDueWakeups(lockCtx, now)
+		firedCount, targets, firedEvents, err := s.processDueWakeups(lockCtx, now)
 		if err != nil {
 			return err
 		}
 		total += firedCount
-		firedThreadIDs = append(firedThreadIDs, firedIDs...)
+		firedTargets = append(firedTargets, targets...)
 		events = append(events, firedEvents...)
 		return nil
 	})
@@ -40,7 +40,7 @@ func (s *Service) RunWakeupsTick(ctx context.Context) (int, error) {
 	}
 
 	s.publishThreadEvents(ctx, events, now)
-	s.wakeHibernatedThreadsOnWakeups(ctx, firedThreadIDs)
+	s.wakeHibernatedThreadsOnWakeups(ctx, firedTargets)
 	return total, nil
 }
 
@@ -94,17 +94,23 @@ func (s *Service) stopWakeupsOnClosedThreads(ctx context.Context, now time.Time)
 	return total, events, nil
 }
 
-type dueWakeupOutcome struct {
-	totalDelta    int
-	event         *pendingThreadEvent
-	firedThreadID int64
+type firedWakeupTarget struct {
+	ThreadID   int64
+	Targeted   bool
+	SessionIDs []int64
 }
 
-func (s *Service) processDueWakeups(ctx context.Context, now time.Time) (int, []int64, []pendingThreadEvent, error) {
+type dueWakeupOutcome struct {
+	totalDelta int
+	event      *pendingThreadEvent
+	fired      *firedWakeupTarget
+}
+
+func (s *Service) processDueWakeups(ctx context.Context, now time.Time) (int, []firedWakeupTarget, []pendingThreadEvent, error) {
 	var (
-		total          int
-		firedThreadIDs []int64
-		events         []pendingThreadEvent
+		total   int
+		targets []firedWakeupTarget
+		events  []pendingThreadEvent
 	)
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		due, err := s.stores.Wakeups.ClaimDueWakeups(txCtx, now, s.cfg.WakeupBatchLimit)
@@ -117,8 +123,8 @@ func (s *Service) processDueWakeups(ctx context.Context, now time.Time) (int, []
 				return err
 			}
 			total += outcome.totalDelta
-			if outcome.firedThreadID != 0 {
-				firedThreadIDs = append(firedThreadIDs, outcome.firedThreadID)
+			if outcome.fired != nil {
+				targets = append(targets, *outcome.fired)
 			}
 			if outcome.event != nil {
 				events = append(events, *outcome.event)
@@ -129,7 +135,7 @@ func (s *Service) processDueWakeups(ctx context.Context, now time.Time) (int, []
 	if err != nil {
 		return 0, nil, nil, err
 	}
-	return total, firedThreadIDs, events, nil
+	return total, targets, events, nil
 }
 
 func (s *Service) processDueWakeup(txCtx context.Context, w workerports.WakeupRow, now time.Time) (dueWakeupOutcome, error) {
@@ -147,14 +153,14 @@ func (s *Service) processDueWakeup(txCtx context.Context, w workerports.WakeupRo
 		}
 		return dueWakeupOutcome{}, nil
 	}
-	recipients, err := s.stores.Wakeups.CountWakeupRecipients(txCtx, w.ThreadID)
+	rec, err := s.stores.Wakeups.ResolveWakeupRecipients(txCtx, w)
 	if err != nil {
 		return dueWakeupOutcome{}, err
 	}
-	if recipients == 0 {
+	if len(rec.Targets) == 0 && len(w.TargetSeats) == 0 {
 		return s.stopWakeupWithoutRecipients(txCtx, w, now)
 	}
-	return s.fireDueWakeup(txCtx, w, recipients, now)
+	return s.fireDueWakeup(txCtx, w, rec, now)
 }
 
 func (s *Service) stopWakeupWithoutRecipients(txCtx context.Context, w workerports.WakeupRow, now time.Time) (dueWakeupOutcome, error) {
@@ -190,7 +196,8 @@ func (s *Service) stopWakeupWithoutRecipients(txCtx context.Context, w workerpor
 	}, nil
 }
 
-func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, recipients int, now time.Time) (dueWakeupOutcome, error) {
+func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, rec workerports.WakeupRecipients, now time.Time) (dueWakeupOutcome, error) {
+	recipients := len(rec.Targets)
 	nextFire := computeNextWakeupFire(w, now, s.cfg.Location)
 	newState := domain.WakeupStateActive
 	endReason := ""
@@ -202,13 +209,19 @@ func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, 
 	if w.SetByHandle != "" {
 		setter, setBy = domain.AgentEventActor(w.SetByHandle), fmt.Sprintf(" (set by %s)", w.SetByHandle)
 	}
+	sessionIDs, lineageIDs := splitRecipientTargets(rec.Targets)
 	occurrence := domain.WakeEvent{
 		Actor:       setter,
 		DeliveredTo: &recipients,
 		HasNumber:   true,
 		Number:      w.Number,
+		Seats:       w.TargetSeats,
+		Self:        w.TargetLineageID != nil,
 		Text:        w.Body,
 		What:        domain.WakeWhatOccurrence,
+	}
+	if rec.Targeted {
+		occurrence.TargetLineages = lineageIDs
 	}
 	if nextFire != nil {
 		occurrence.NextFireAt = nextFire.UTC().Format(time.RFC3339)
@@ -228,11 +241,16 @@ func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, 
 	if err := s.stores.Wakeups.MarkWakeupFired(txCtx, w.ID, msgID, recipients, nextFire, string(newState), endReason, now); err != nil {
 		return dueWakeupOutcome{}, err
 	}
+	var fired *firedWakeupTarget
+	if recipients > 0 {
+		fired = &firedWakeupTarget{ThreadID: w.ThreadID, Targeted: rec.Targeted, SessionIDs: sessionIDs}
+	}
 	return dueWakeupOutcome{
-		totalDelta:    1,
-		firedThreadID: w.ThreadID,
+		totalDelta: 1,
+		fired:      fired,
 		event: &pendingThreadEvent{
-			ThreadID: w.ThreadID,
+			ThreadID:     w.ThreadID,
+			SkipMachines: recipients == 0,
 			Event: domain.LiveMessagePosted{
 				Event:     "wake",
 				MessageID: msgID,
@@ -245,21 +263,54 @@ func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, 
 	}, nil
 }
 
-func (s *Service) wakeHibernatedThreadsOnWakeups(ctx context.Context, firedThreadIDs []int64) {
-	if s.warmHibernate == nil || len(firedThreadIDs) == 0 {
+func splitRecipientTargets(targets []workerports.WakeupRecipientTarget) (sessionIDs, lineageIDs []int64) {
+	seenLineage := make(map[int64]bool, len(targets))
+	for _, t := range targets {
+		if t.SessionID > 0 {
+			sessionIDs = append(sessionIDs, t.SessionID)
+		}
+		if t.LineageID > 0 && !seenLineage[t.LineageID] {
+			seenLineage[t.LineageID] = true
+			lineageIDs = append(lineageIDs, t.LineageID)
+		}
+	}
+	return sessionIDs, lineageIDs
+}
+
+func (s *Service) wakeHibernatedThreadsOnWakeups(ctx context.Context, fired []firedWakeupTarget) {
+	if s.warmHibernate == nil || len(fired) == 0 {
 		return
 	}
-	seenThreads := make(map[int64]struct{}, len(firedThreadIDs))
-	for _, tid := range firedThreadIDs {
-		if _, dup := seenThreads[tid]; dup {
+	seenThreads := make(map[int64]struct{}, len(fired))
+	type lineKey struct{ threadID, sessionID int64 }
+	seenLines := make(map[lineKey]struct{})
+	for _, f := range fired {
+		if !f.Targeted {
+			if _, dup := seenThreads[f.ThreadID]; dup {
+				continue
+			}
+			seenThreads[f.ThreadID] = struct{}{}
+			if _, wakeErr := s.warmHibernate.WakeHibernatedHandoffsForThread(ctx, f.ThreadID, nil); wakeErr != nil {
+				s.logger.Warn("wake hibernated handoffs on scheduled wakeup failed",
+					slog.Int64("thread_id", f.ThreadID),
+					slog.String("error", wakeErr.Error()),
+				)
+			}
 			continue
 		}
-		seenThreads[tid] = struct{}{}
-		if _, wakeErr := s.warmHibernate.WakeHibernatedHandoffsForThread(ctx, tid, nil); wakeErr != nil {
-			s.logger.Warn("wake hibernated handoffs on scheduled wakeup failed",
-				slog.Int64("thread_id", tid),
-				slog.String("error", wakeErr.Error()),
-			)
+		for _, sid := range f.SessionIDs {
+			k := lineKey{threadID: f.ThreadID, sessionID: sid}
+			if _, dup := seenLines[k]; dup {
+				continue
+			}
+			seenLines[k] = struct{}{}
+			if _, wakeErr := s.warmHibernate.WakeHibernatedLineOfSession(ctx, f.ThreadID, sid); wakeErr != nil {
+				s.logger.Warn("wake targeted hibernated handoff on scheduled wakeup failed",
+					slog.Int64("thread_id", f.ThreadID),
+					slog.Int64("session_id", sid),
+					slog.String("error", wakeErr.Error()),
+				)
+			}
 		}
 	}
 }

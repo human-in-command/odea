@@ -17,6 +17,7 @@ func (bench *structureBench) service() *structuresapp.Service {
 		Structures: bench.structures, Versions: bench.structures, Documents: bench.structures,
 		Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Changes: bench.crews, Callers: bench.crews,
 		Owners: bench.sessionRepo(), Threads: bench.crews, ThreadEntries: bench.crews, CrewDocuments: bench.crews,
+		PlanWakeups: bench.crews,
 	}, ports.RealClock{})
 }
 

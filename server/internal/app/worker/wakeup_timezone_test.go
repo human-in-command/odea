@@ -40,7 +40,7 @@ func TestWakeupWeekdayFollowsInstanceZone(t *testing.T) {
 		if !res.FirstFireAt.Equal(c.first) || !res.EndsAt.Equal(c.ends) {
 			t.Errorf("%s: first %s, ends %s, want %s and %s", c.name, res.FirstFireAt, res.EndsAt, c.first, c.ends)
 		}
-		row := workerports.WakeupRow{FirstFireAt: res.FirstFireAt, Days: res.Days, EndsAt: res.EndsAt}
+		row := workerports.WakeupRow{FirstFireAt: res.FirstFireAt, Days: res.Days, EndsAt: &res.EndsAt}
 		next := computeNextWakeupFire(row, res.FirstFireAt, c.loc)
 		if next == nil || !next.Equal(c.next) {
 			t.Errorf("%s: next %v, want %s", c.name, next, c.next)

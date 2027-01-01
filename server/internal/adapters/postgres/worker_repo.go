@@ -267,7 +267,8 @@ func (r *WorkerRepo) ListWakeupsOnClosedThreads(ctx context.Context) ([]workerpo
 		       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at,
 		       w.fire_count, COALESCE(w.set_by_agent, 0), w.set_by_session,
 		       COALESCE(a.name, ''), COALESCE(m.name, ''), COALESCE(a.agent_type, ''),
-		       t.state, t.scope, t.owner_user_id, t.team_id
+		       t.state, t.scope, t.owner_user_id, t.team_id,
+		       w.target_crew_id, w.target_seats, w.target_lineage_id
 		FROM wakeups w
 		JOIN threads t ON t.id = w.thread_id
 		LEFT JOIN agents a ON a.id = w.set_by_agent
@@ -292,7 +293,8 @@ func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit i
 		       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at,
 		       w.fire_count, COALESCE(w.set_by_agent, 0), w.set_by_session,
 		       COALESCE(a.name, ''), COALESCE(m.name, ''), COALESCE(a.agent_type, ''),
-		       t.state, t.scope, t.owner_user_id, t.team_id
+		       t.state, t.scope, t.owner_user_id, t.team_id,
+		       w.target_crew_id, w.target_seats, w.target_lineage_id
 		FROM wakeups w
 		JOIN threads t ON t.id = w.thread_id
 		LEFT JOIN agents a ON a.id = w.set_by_agent
@@ -319,6 +321,7 @@ func (r *WorkerRepo) scanWorkerWakeupRows(rows pgx.Rows) ([]workerports.WakeupRo
 			row                    workerports.WakeupRow
 			keyID                  *string
 			name, machine, agtType string
+			targetSeats            []string
 		)
 		if err := rows.Scan(
 			&row.ID, &row.ThreadID, &row.Number, &row.Body, &keyID, &row.FirstFireAt,
@@ -326,6 +329,7 @@ func (r *WorkerRepo) scanWorkerWakeupRows(rows pgx.Rows) ([]workerports.WakeupRo
 			&row.FireCount, &row.SetByAgent, &row.SetBySession,
 			&name, &machine, &agtType, &row.ThreadState, &row.ThreadScope,
 			&row.ThreadOwnerID, &row.ThreadTeamID,
+			&row.TargetCrewID, &targetSeats, &row.TargetLineageID,
 		); err != nil {
 			return nil, fmt.Errorf("scan wakeup row: %w", err)
 		}
@@ -334,36 +338,160 @@ func (r *WorkerRepo) scanWorkerWakeupRows(rows pgx.Rows) ([]workerports.WakeupRo
 			return nil, fmt.Errorf("open wakeup %d body: %w", row.ID, err)
 		}
 		row.SetByHandle = domain.AgentHandle(name, machine, agtType)
+		row.TargetSeats = seatKeysFromText(targetSeats)
 		out = append(out, row)
 	}
 	return out, rows.Err()
 }
 
-func (r *WorkerRepo) CountWakeupRecipients(ctx context.Context, threadID int64) (int, error) {
+func (r *WorkerRepo) ResolveWakeupRecipients(ctx context.Context, w workerports.WakeupRow) (workerports.WakeupRecipients, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var total int
-	err := q.QueryRow(ctx, `
-		SELECT (
-			SELECT COUNT(DISTINCT s.id)
+	var standingCrewID int64
+	if err := q.QueryRow(ctx, `
+		SELECT crew_id FROM crew_threads
+		WHERE thread_id = $1 AND plan_object = 'thread' AND left_plan_at IS NULL
+	`, w.ThreadID).Scan(&standingCrewID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return workerports.WakeupRecipients{}, fmt.Errorf("check standing crew of thread %d: %w", w.ThreadID, err)
+	}
+
+	switch {
+	case w.TargetLineageID != nil:
+		targets, err := collectWakeupTargets(ctx, q, `
+			SELECT DISTINCT s.id, COALESCE(s.lineage_id, 0)
 			FROM thread_participants tp
 			JOIN agents a ON a.id = tp.agent_id
 			JOIN sessions s ON s.agent_id = a.id
 			WHERE tp.thread_id = $1
 			  AND a.agent_type <> 'human'
-			  AND s.ended_at IS NULL
+			  AND s.lineage_id = $2
 			  AND (tp.session_id IS NULL OR tp.session_id = s.id)
-		) + (
-			SELECT COUNT(DISTINCT h.id)
+			  AND (s.ended_at IS NULL OR EXISTS (
+			      SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'
+			  ))
+			ORDER BY s.id ASC
+		`, w.ThreadID, *w.TargetLineageID)
+		return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
+
+	case len(w.TargetSeats) > 0 && w.TargetCrewID != nil:
+		seatNames := textKeys(w.TargetSeats)
+		if standingCrewID > 0 {
+			targets, err := collectWakeupTargets(ctx, q, `
+				SELECT DISTINCT ON (h.seat_key) s.id, COALESCE(s.lineage_id, 0)
+				FROM seat_holds h
+				JOIN session_lineages l ON l.id = h.lineage_id
+				JOIN sessions s ON s.id = l.current_session_id
+				JOIN agents a ON a.id = s.agent_id
+				JOIN thread_participants tp ON tp.thread_id = $1 AND tp.agent_id = a.id
+				     AND (tp.session_id IS NULL OR tp.session_id = s.id)
+				WHERE h.crew_id = $2
+				  AND h.seat_key = ANY($3::text[])
+				  AND h.ended_at IS NULL
+				  AND a.agent_type <> 'human'
+				  AND (s.ended_at IS NULL OR EXISTS (
+				      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state = 'hibernated'
+				  ))
+				ORDER BY h.seat_key, h.held_at ASC, h.id ASC
+			`, w.ThreadID, *w.TargetCrewID, seatNames)
+			return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
+		}
+		targets, err := collectWakeupTargets(ctx, q, `
+			SELECT DISTINCT s.id, COALESCE(s.lineage_id, 0)
+			FROM seat_holds h
+			JOIN session_lineages l ON l.id = h.lineage_id
+			JOIN sessions s ON s.id = l.current_session_id
+			JOIN agents a ON a.id = s.agent_id
+			JOIN thread_participants tp ON tp.thread_id = $1 AND tp.agent_id = a.id
+			     AND (tp.session_id IS NULL OR tp.session_id = s.id)
+			WHERE h.crew_id = $2
+			  AND h.seat_key = ANY($3::text[])
+			  AND h.ended_at IS NULL
+			  AND a.agent_type <> 'human'
+			  AND (s.ended_at IS NULL OR EXISTS (
+			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state = 'hibernated'
+			  ))
+			ORDER BY s.id ASC
+		`, w.ThreadID, *w.TargetCrewID, seatNames)
+		return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
+
+	case standingCrewID > 0:
+		targets, err := collectWakeupTargets(ctx, q, `
+			SELECT id, lineage_id FROM (
+				SELECT DISTINCT ON (h.seat_key) s.id, COALESCE(s.lineage_id, 0) AS lineage_id
+				FROM seat_holds h
+				JOIN session_lineages l ON l.id = h.lineage_id
+				JOIN sessions s ON s.id = l.current_session_id
+				JOIN agents a ON a.id = s.agent_id
+				JOIN thread_participants tp ON tp.thread_id = $1 AND tp.agent_id = a.id
+				     AND (tp.session_id IS NULL OR tp.session_id = s.id)
+				WHERE h.crew_id = $2
+				  AND h.seat_key IS NOT NULL
+				  AND h.ended_at IS NULL
+				  AND a.agent_type <> 'human'
+				  AND (s.ended_at IS NULL OR EXISTS (
+				      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state = 'hibernated'
+				  ))
+				ORDER BY h.seat_key, h.held_at ASC, h.id ASC
+			) seated
+			UNION
+			SELECT s.id, COALESCE(s.lineage_id, 0)
 			FROM thread_participants tp
-			JOIN handoffs h ON h.session_id = tp.session_id
+			JOIN agents a ON a.id = tp.agent_id
+			JOIN sessions s ON s.agent_id = a.id
 			WHERE tp.thread_id = $1
-			  AND h.state = 'hibernated'
-		)
-	`, threadID).Scan(&total)
-	if err != nil {
-		return 0, fmt.Errorf("count wakeup recipients in thread %d: %w", threadID, err)
+			  AND a.agent_type <> 'human'
+			  AND (tp.session_id IS NULL OR tp.session_id = s.id)
+			  AND (s.ended_at IS NULL OR EXISTS (
+			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state = 'hibernated'
+			  ))
+			  AND NOT EXISTS (
+			      SELECT 1 FROM seat_holds h
+			      WHERE h.lineage_id = s.lineage_id AND h.crew_id = $2 AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
+			  )
+			ORDER BY id ASC
+		`, w.ThreadID, standingCrewID)
+		return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
+
+	default:
+		targets, err := collectWakeupTargets(ctx, q, `
+			SELECT DISTINCT s.id, COALESCE(s.lineage_id, 0)
+			FROM thread_participants tp
+			JOIN agents a ON a.id = tp.agent_id
+			JOIN sessions s ON s.agent_id = a.id
+			WHERE tp.thread_id = $1
+			  AND a.agent_type <> 'human'
+			  AND (tp.session_id IS NULL OR tp.session_id = s.id)
+			  AND (s.ended_at IS NULL OR EXISTS (
+			      SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'
+			  ))
+			ORDER BY s.id ASC
+		`, w.ThreadID)
+		return workerports.WakeupRecipients{Targets: targets, Targeted: false}, err
 	}
-	return total, nil
+}
+
+func collectWakeupTargets(ctx context.Context, q Querier, query string, args ...any) ([]workerports.WakeupRecipientTarget, error) {
+	rows, err := q.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("resolve wakeup recipients: %w", err)
+	}
+	defer rows.Close()
+	var targets []workerports.WakeupRecipientTarget
+	for rows.Next() {
+		var t workerports.WakeupRecipientTarget
+		if err := rows.Scan(&t.SessionID, &t.LineageID); err != nil {
+			return nil, fmt.Errorf("scan wakeup recipient: %w", err)
+		}
+		targets = append(targets, t)
+	}
+	return targets, rows.Err()
+}
+
+func (r *WorkerRepo) CountWakeupRecipients(ctx context.Context, threadID int64) (int, error) {
+	rec, err := r.ResolveWakeupRecipients(ctx, workerports.WakeupRow{ThreadID: threadID})
+	if err != nil {
+		return 0, err
+	}
+	return len(rec.Targets), nil
 }
 
 func (r *WorkerRepo) MarkWakeupFired(

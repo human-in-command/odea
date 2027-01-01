@@ -362,27 +362,32 @@ type Wakeup struct {
 	FirstFireAt     string      `json:"first_fire_at"`
 	FirstAtTime     string      `json:"first_at_time"`
 	IntervalSeconds *int        `json:"interval_seconds"`
-	Days            *string     `json:"days"`
-	EndsAt          string      `json:"ends_at"`
-	NextFireAt      *string     `json:"next_fire_at"`
-	NextAt          *string     `json:"next_at"`
-	NextLabel       *string     `json:"next_label"`
-	FireCount       int         `json:"fire_count"`
-	Times           int         `json:"times"`
-	MaxTimes        int         `json:"max_times"`
-	MaxFires        int         `json:"max_fires"`
-	Cadence         string      `json:"cadence"`
-	EndLabel        string      `json:"end_label"`
-	FinishedLabel   *string     `json:"finished_label"`
-	LastFiredAt     *string     `json:"last_fired_at"`
-	LastAtTime      *string     `json:"last_at_time"`
-	SetBy           *string     `json:"set_by"`
-	WithdrawnBy     *string     `json:"withdrawn_by"`
-	SetAt           string      `json:"set_at"`
-	SetOn           string      `json:"set_on"`
+	Days            *string `json:"days"`
+	// Empty when the wake-up is endless (while the thread is open).
+	EndsAt          string   `json:"ends_at"`
+	NextFireAt      *string  `json:"next_fire_at"`
+	NextAt          *string  `json:"next_at"`
+	NextLabel       *string  `json:"next_label"`
+	FireCount       int      `json:"fire_count"`
+	Times           int      `json:"times"`
+	MaxTimes        int      `json:"max_times"`
+	MaxFires        int      `json:"max_fires"`
+	Cadence         string   `json:"cadence"`
+	EndLabel        string   `json:"end_label"`
+	FinishedLabel   *string  `json:"finished_label"`
+	LastFiredAt     *string  `json:"last_fired_at"`
+	LastAtTime      *string  `json:"last_at_time"`
+	SetBy           *string  `json:"set_by"`
+	WithdrawnBy     *string  `json:"withdrawn_by"`
+	SetAt           string   `json:"set_at"`
+	SetOn           string   `json:"set_on"`
 	State           WakeupState `json:"state"`
-	EndReason       *string     `json:"end_reason"`
-	FinishedAt      *string     `json:"finished_at"`
+	EndReason       *string  `json:"end_reason"`
+	FinishedAt      *string  `json:"finished_at"`
+	// Seat keys targeted by this wake-up in a crew; omitted when untargeted.
+	Seats []string `json:"seats,omitempty"`
+	// True when this wake-up targets only its setter's session lineage.
+	Self bool `json:"self,omitempty"`
 }
 
 // CreateWakeupResponse is returned by POST /api/v3/threads/{thread_id}/wakeups.

@@ -557,6 +557,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("wakeups", "days", "recurring schedule weekday specification"),
 	contentText("wakeups", "end_reason"),
 	clearText("wakeups", "state", "closed wakeup lifecycle state enum"),
+	clearText("wakeups", "target_seats", "seat keys targeted by a scheduled wakeup"),
 	clearText("write_refusals", "code", "closed write refusal error code"),
 	clearText("write_refusals", "operation", "API operation identifier for telemetry"),
 	clearText("write_refusals", "user_agent", "client user-agent header for telemetry"),

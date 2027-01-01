@@ -1,6 +1,10 @@
 package domain
 
-import "strings"
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+)
 
 type RequestWithdrawnEvent struct {
 	Actor     EventActor `json:"actor"`
@@ -70,20 +74,44 @@ func requireRequestID(id int64) error {
 }
 
 type WakeEvent struct {
-	Actor       EventActor `json:"actor"`
-	Cadence     string     `json:"cadence,omitempty"`
-	Cause       string     `json:"cause,omitempty"`
-	DeliveredTo *int       `json:"delivered_to,omitempty"`
-	HasNumber   bool       `json:"-"`
-	NextFireAt  string     `json:"next_fire_at,omitempty"`
-	Number      int        `json:"number,omitempty"`
-	Reason      string     `json:"reason,omitempty"`
-	Text        string     `json:"text,omitempty"`
-	What        WakeWhat   `json:"what,omitempty"`
+	Actor          EventActor `json:"actor"`
+	Cadence        string     `json:"cadence,omitempty"`
+	Cause          string     `json:"cause,omitempty"`
+	DeliveredTo    *int       `json:"delivered_to,omitempty"`
+	HasNumber      bool       `json:"-"`
+	NextFireAt     string     `json:"next_fire_at,omitempty"`
+	Number         int        `json:"number,omitempty"`
+	Reason         string     `json:"reason,omitempty"`
+	Seats          []SeatKey  `json:"seats,omitempty"`
+	Self           bool       `json:"self,omitempty"`
+	TargetLineages []int64    `json:"target_lineages,omitempty"`
+	Text           string     `json:"text,omitempty"`
+	What           WakeWhat   `json:"what,omitempty"`
 }
 
 func (WakeEvent) Kind() EventKind { return EventKindWake }
 func (WakeEvent) threadEvent()    {}
+
+func (e WakeEvent) ReachesLineage(lineageID int64) bool {
+	if !e.Self && len(e.Seats) == 0 && len(e.TargetLineages) == 0 {
+		return true
+	}
+	if lineageID <= 0 {
+		return false
+	}
+	return slices.Contains(e.TargetLineages, lineageID)
+}
+
+func WakeReaches(event string, eventData []byte, lineageID int64) bool {
+	if event != string(EventKindWake) || len(eventData) == 0 {
+		return true
+	}
+	var e WakeEvent
+	if json.Unmarshal(eventData, &e) != nil || e.What != WakeWhatOccurrence {
+		return true
+	}
+	return e.ReachesLineage(lineageID)
+}
 
 func (e WakeEvent) Required() error {
 	if !e.HasNumber && strings.TrimSpace(e.Cause) == "" {

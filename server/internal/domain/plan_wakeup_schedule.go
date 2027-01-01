@@ -1,0 +1,179 @@
+package domain
+
+import (
+	"fmt"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type ActivePlanWakeup struct {
+	ID              int64
+	Body            string
+	FirstFireAt     time.Time
+	IntervalSeconds *int
+	Days            string
+	Seats           []SeatKey
+}
+
+type PlanWakeupsChange struct {
+	KeepIDs []int64
+	StopIDs []int64
+	Create  []Wakeup
+}
+
+func planWeekdaysMask(days []PlanWeekday) (string, map[int]bool) {
+	toISO := map[PlanWeekday]int{
+		PlanMonday: 1, PlanTuesday: 2, PlanWednesday: 3, PlanThursday: 4,
+		PlanFriday: 5, PlanSaturday: 6, PlanSunday: 7,
+	}
+	allowed := make(map[int]bool, len(days))
+	for _, day := range days {
+		if iso, ok := toISO[day]; ok {
+			allowed[iso] = true
+		}
+	}
+	if len(allowed) == 0 {
+		return "", allowed
+	}
+	sorted := make([]int, 0, len(allowed))
+	for iso := range allowed {
+		sorted = append(sorted, iso)
+	}
+	sort.Ints(sorted)
+	parts := make([]string, len(sorted))
+	for i, iso := range sorted {
+		parts[i] = strconv.Itoa(iso)
+	}
+	return strings.Join(parts, ","), allowed
+}
+
+func PlanWeekdayCSV(days []PlanWeekday) string {
+	csv, _ := planWeekdaysMask(days)
+	return csv
+}
+
+func ScheduleStandingPlanWakeup(crewID, threadID int64, pw PlanWakeup, now time.Time, loc *time.Location) Wakeup {
+	nowUTC := now.UTC()
+	loc = LocationOrUTC(loc)
+	seats := slices.Clone(pw.Seats)
+	if pw.Every != 0 {
+		sec := int(time.Duration(pw.Every).Seconds())
+		firstFire := nowUTC.Add(time.Duration(pw.Every))
+		nextFire := firstFire
+		return Wakeup{
+			ThreadID:        threadID,
+			Body:            pw.Text,
+			FirstFireAt:     firstFire,
+			IntervalSeconds: &sec,
+			NextFireAt:      &nextFire,
+			SetAt:           nowUTC,
+			State:           string(WakeupStateActive),
+			TargetCrewID:    &crewID,
+			TargetSeats:     seats,
+		}
+	}
+	daysCSV, allowed := planWeekdaysMask(pw.Days)
+	firstFire, _ := wakeupFirstFire("", pw.At, "", allowed, loc, nowUTC, nowUTC.In(loc))
+	nextFire := firstFire
+	return Wakeup{
+		ThreadID:     threadID,
+		Body:         pw.Text,
+		FirstFireAt:  firstFire,
+		Days:         daysCSV,
+		NextFireAt:   &nextFire,
+		SetAt:        nowUTC,
+		State:        string(WakeupStateActive),
+		TargetCrewID: &crewID,
+		TargetSeats:  seats,
+	}
+}
+
+func ScheduleTemplatePlanWakeup(crewID, threadID int64, pw PlanWakeup, openedAt, now time.Time) Wakeup {
+	openedUTC := openedAt.UTC()
+	nowUTC := now.UTC()
+	seats := slices.Clone(pw.Seats)
+	if pw.After != 0 {
+		fireAt := openedUTC.Add(time.Duration(pw.After))
+		endsAt := fireAt
+		nextFire := fireAt
+		return Wakeup{
+			ThreadID:     threadID,
+			Body:         pw.Text,
+			FirstFireAt:  fireAt,
+			EndsAt:       &endsAt,
+			NextFireAt:   &nextFire,
+			SetAt:        nowUTC,
+			State:        string(WakeupStateActive),
+			TargetCrewID: &crewID,
+			TargetSeats:  seats,
+		}
+	}
+	sec := int(time.Duration(pw.Every).Seconds())
+	firstFire := openedUTC.Add(time.Duration(pw.Every))
+	nextFire := &firstFire
+	if !firstFire.After(nowUTC) {
+		nextFire = ComputeNextWakeupFire(firstFire, &sec, "", nil, nowUTC, time.UTC)
+	}
+	return Wakeup{
+		ThreadID:        threadID,
+		Body:            pw.Text,
+		FirstFireAt:     firstFire,
+		IntervalSeconds: &sec,
+		NextFireAt:      nextFire,
+		SetAt:           nowUTC,
+		State:           string(WakeupStateActive),
+		TargetCrewID:    &crewID,
+		TargetSeats:     seats,
+	}
+}
+
+func isSameActivePlanWakeup(existing ActivePlanWakeup, desired PlanWakeup, loc *time.Location) bool {
+	if existing.Body != desired.Text || !isSameSet(existing.Seats, desired.Seats) {
+		return false
+	}
+	if desired.Every != 0 {
+		sec := int(time.Duration(desired.Every).Seconds())
+		return existing.IntervalSeconds != nil && *existing.IntervalSeconds == sec && existing.Days == ""
+	}
+	if len(desired.Days) > 0 {
+		if existing.IntervalSeconds != nil || existing.Days != PlanWeekdayCSV(desired.Days) {
+			return false
+		}
+		h, m, ok := parseClockHHMM(desired.At)
+		if !ok {
+			return false
+		}
+		loc = LocationOrUTC(loc)
+		return existing.FirstFireAt.In(loc).Format("15:04") == fmt.Sprintf("%02d:%02d", h, m)
+	}
+	return false
+}
+
+func SettlePlanWakeups(crewID, threadID int64, existing []ActivePlanWakeup, desired []PlanWakeup, now time.Time, loc *time.Location) PlanWakeupsChange {
+	var change PlanWakeupsChange
+	matchedDesired := make([]bool, len(desired))
+	for _, cur := range existing {
+		found := -1
+		for i, want := range desired {
+			if !matchedDesired[i] && isSameActivePlanWakeup(cur, want, loc) {
+				found = i
+				break
+			}
+		}
+		if found >= 0 {
+			matchedDesired[found] = true
+			change.KeepIDs = append(change.KeepIDs, cur.ID)
+		} else {
+			change.StopIDs = append(change.StopIDs, cur.ID)
+		}
+	}
+	for i, want := range desired {
+		if !matchedDesired[i] {
+			change.Create = append(change.Create, ScheduleStandingPlanWakeup(crewID, threadID, want, now, loc))
+		}
+	}
+	return change
+}

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,7 +18,7 @@ type Wakeup struct {
 	FirstFireAt        time.Time
 	IntervalSeconds    *int
 	Days               string
-	EndsAt             time.Time
+	EndsAt             *time.Time
 	NextFireAt         *time.Time
 	FireCount          int
 	LastFiredAt        *time.Time
@@ -37,6 +38,9 @@ type Wakeup struct {
 	State              string
 	EndReason          string
 	FinishedAt         *time.Time
+	TargetCrewID       *int64
+	TargetSeats        []SeatKey
+	TargetLineageID    *int64
 }
 
 func (w Wakeup) SetByHandle() string {
@@ -72,6 +76,47 @@ func ValidateWakeupBody(raw string) (string, *Refusal) {
 		)
 	}
 	return body, nil
+}
+
+func ValidateWakeupTargets(rawSeats []string, self bool) ([]SeatKey, bool, *Refusal) {
+	var seats []SeatKey
+	for _, raw := range rawSeats {
+		key := SeatKey(strings.TrimSpace(raw))
+		if key == "" {
+			return nil, false, InvalidInput(
+				apiv3.CodeInvalidField,
+				"Seat key in 'seats' cannot be empty.",
+				"Provide valid seat keys from the crew's plan.",
+				apiv3.FieldProblem{Name: "seats", Problem: "must not contain an empty seat key"},
+			)
+		}
+		if !slices.Contains(seats, key) {
+			seats = append(seats, key)
+		}
+	}
+	if len(seats) > 0 && self {
+		return nil, false, InvalidInput(
+			apiv3.CodeInvalidField,
+			"Specify either 'seats' or 'self', not both.",
+			"Target either one or more seats, or only yourself.",
+			apiv3.FieldProblem{Name: "self", Problem: "cannot be combined with 'seats'"},
+		)
+	}
+	return seats, self, nil
+}
+
+func ValidateWakeupSeatsInPlan(seats []SeatKey, plan StructurePlan) *Refusal {
+	for _, key := range seats {
+		if _, known := plan.seat(key); !known {
+			return InvalidInput(
+				apiv3.CodeInvalidField,
+				fmt.Sprintf("Seat %q does not exist in this crew's plan.", key),
+				"Use a seat key defined in the crew's structure.",
+				apiv3.FieldProblem{Name: "seats", Problem: fmt.Sprintf("unknown seat %q", key)},
+			)
+		}
+	}
+	return nil
 }
 
 type WakeupScheduleSpec struct {
