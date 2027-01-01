@@ -130,6 +130,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		d.lastID = strconv.FormatInt(b.ID, 10)
 		if g.blockCache != nil {
 			g.blockCache.RememberBlock(g.sid, d.lastID, int64(b.Version), content)
+			g.blockCache.RememberRead(g.sid, map[string]BlockVersionEntry{d.lastID: {Version: int64(b.Version), Content: content}})
 		}
 		return docID + "." + pos
 	}

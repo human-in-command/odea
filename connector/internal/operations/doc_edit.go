@@ -112,7 +112,7 @@ func (g *Operations) docEdit(a A, rest []string, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := g.patchBlock(a, req, blockID, ver, uploadedAttachmentID)
+	r, raw, err := g.patchBlock(a, req, blockID, pos, ver, uploadedAttachmentID)
 	if err != nil {
 		return Output{}, err
 	}
@@ -123,6 +123,7 @@ func (g *Operations) docEdit(a A, rest []string, text *string) (Output, error) {
 			newContent = *req.text
 		}
 		g.blockCache.RememberBlock(g.sid, blockID, newVer, newContent)
+		g.blockCache.RememberRead(g.sid, map[string]BlockVersionEntry{blockID: {Version: newVer, Content: newContent}})
 	}
 	out := "ok doc #" + deckID + "." + pos + " v" + strconv.Itoa(r.Version)
 	if r.Round > 0 {
@@ -257,7 +258,7 @@ func (req *docEditRequest) body(v int64, attachmentID *int64) blockEditRequest {
 	return body
 }
 
-func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver int64, attachmentID *int64) (apiv3.BlockEditedResponse, json.RawMessage, error) {
+func (g *Operations) patchBlock(a A, req *docEditRequest, blockID, pos string, ver int64, attachmentID *int64) (apiv3.BlockEditedResponse, json.RawMessage, error) {
 	path := "/api/v3/threads/" + req.thread + "/blocks/" + blockID
 	var r apiv3.BlockEditedResponse
 	raw, err := g.sendTyped("PATCH", path, req.body(ver, attachmentID), &r)
@@ -293,6 +294,6 @@ func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver in
 	return apiv3.BlockEditedResponse{}, nil, &local.LocalRefusal{
 		Code:     "stale_version",
 		Why:      why,
-		WhatToDo: "nothing was saved; re-read with odea doc " + req.thread + " " + req.deckID + ", or retry with --force",
+		WhatToDo: "nothing was saved; re-read the panel with odea doc " + req.thread + " " + req.deckID + "." + pos + ", or retry with --force",
 	}
 }

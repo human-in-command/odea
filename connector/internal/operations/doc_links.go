@@ -189,6 +189,11 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 		}
 		if r.Version > 0 && g.blockCache != nil {
 			g.blockCache.RememberBlock(g.sid, blockID, int64(r.Version), derefStr(r.Content))
+			g.blockCache.RememberRead(g.sid, map[string]BlockVersionEntry{blockID: {
+				Version:  int64(r.Version),
+				Content:  derefStr(r.Content),
+				Archived: act == "archive",
+			}})
 		}
 		done := "archived"
 		if act == "restore" {
