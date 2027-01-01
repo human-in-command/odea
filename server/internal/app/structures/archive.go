@@ -72,7 +72,7 @@ func (s *Service) shelve(ctx context.Context, actor domain.Actor, structureID in
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.viewAfter(ctx, editor, structureID, 0, request)
+	return s.tellAndView(ctx, editor, structureID, 0, request)
 }
 
 func (s *Service) checkArchive(ctx context.Context, ownerUserID int64, caller domain.StructureCaller, structureID int64,

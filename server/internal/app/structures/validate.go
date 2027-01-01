@@ -53,5 +53,5 @@ func (s *Service) Validate(ctx context.Context, actor domain.Actor, structureID 
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.viewAfter(ctx, editor, structureID, number, request)
+	return s.tellAndView(ctx, editor, structureID, number, request)
 }

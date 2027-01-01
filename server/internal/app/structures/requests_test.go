@@ -3,6 +3,7 @@ package structures
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -246,5 +247,147 @@ func TestAnAgentAsksToInstallAndToValidate(t *testing.T) {
 	same.Reason = "Nothing new"
 	if _, err := service.Save(ctx, helper, structure, 1, same, false); err == nil {
 		t.Error("a version without a change is stored")
+	}
+}
+
+func TestTheVersionShownSaysWhatWasAskedAboutIt(t *testing.T) {
+	service, store := benchWithARequest(t)
+	ctx := context.Background()
+	waiting, err := service.Read(ctx, alice, 1)
+	if err != nil || waiting.VersionRequest == nil || waiting.VersionRequest.State != domain.StructureChangePending || len(waiting.VersionRequest.Crews) != 2 || waiting.Record.FollowedVersion() != 1 {
+		t.Fatalf("waiting = %+v, %v", waiting.VersionRequest, err)
+	}
+	seen, err := service.Read(ctx, helper, 1)
+	if err != nil || len(seen.VersionRequest.Crews) != 1 || seen.VersionRequest.HiddenCrews != 1 {
+		t.Errorf("seen by an agent = %+v, %v", seen.VersionRequest, err)
+	}
+	if followed, err := service.ReadVersion(ctx, alice, 1, 1); err != nil || followed.VersionRequest != nil {
+		t.Errorf("the followed version = %+v, %v", followed.VersionRequest, err)
+	}
+	if err := service.Refuse(ctx, alice, 3, "Too many"); err != nil {
+		t.Fatalf("refuse: %v", err)
+	}
+	refused, err := service.Read(ctx, alice, 1)
+	if err != nil || refused.VersionRequest == nil || refused.VersionRequest.State != domain.StructureChangeRefused || refused.VersionRequest.Answer.Reason != "Too many" {
+		t.Errorf("refused = %+v, %v", refused.VersionRequest, err)
+	}
+	validated, err := service.Validate(ctx, alice, 1, 2, 0, Decision{})
+	if err != nil || validated.VersionRequest != nil || validated.Record.FollowedVersion() != 2 {
+		t.Errorf("validated by the owner = %+v, %v", validated.VersionRequest, err)
+	}
+	if store.changes[2].State != domain.StructureChangeRefused {
+		t.Errorf("the refused request was rewritten: %+v", store.changes[2])
+	}
+}
+
+func TestAnAgentIsAnsweredWithoutTheNamesItMayNotSee(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	structure := created(t, service, alice, supportDraft())
+	for _, name := range []string{"Shop", "Bakery"} {
+		if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: name, Mode: domain.CrewObserves}); err != nil {
+			t.Fatalf("install %s: %v", name, err)
+		}
+	}
+	store.caller.CrewID = 2
+	asked, err := service.Save(ctx, helper, structure, 1, widerDraft(3), false)
+	if err != nil || len(asked.Request.Crews) != 1 || asked.Request.Crews[0].CrewName != "Bakery" || asked.Request.HiddenCrews != 1 || len(store.changes[2].Crews) != 2 {
+		t.Errorf("asked = %+v, %v, kept %+v", asked.Request, err, store.changes)
+	}
+}
+
+func TestAnAgentAsksToSwitchAMode(t *testing.T) {
+	service, store := benchWithARequest(t)
+	ctx := context.Background()
+	_, err := service.SwitchMode(ctx, helper, 1, domain.CrewBlocks, " ")
+	wantRefusal(t, "without a reason", err, apiv3.CodeInvalidField)
+	_, err = service.SwitchMode(ctx, helper, 1, domain.CrewObserves, "Why not")
+	wantRefusal(t, "the same mode", err, apiv3.CodeAlreadyDone)
+	asked, err := service.SwitchMode(ctx, helper, 1, domain.CrewBlocks, "It held a week")
+	if err != nil || asked.Request == nil || store.crews[0].Mode != domain.CrewObserves {
+		t.Fatalf("asked = %+v, %v", asked.Request, err)
+	}
+	cards, err := service.PendingRequests(ctx, alice.UserID)
+	if err != nil || len(cards) != 2 {
+		t.Fatalf("cards = %+v, %v", cards, err)
+	}
+	card := cards[1]
+	if card.ModeBefore != domain.CrewObserves || card.ModeAfter != domain.CrewBlocks || *card.Before != (VersionRef{StructureID: 1, Number: 1}) || *card.After != *card.Before ||
+		len(card.Crews) != 1 || card.Comparison.Effect != domain.StructureEffectNone || cards[0].ModeAfter != "" {
+		t.Errorf("card = %+v", card)
+	}
+
+	removal, err := service.Remove(ctx, helper, 1, Decision{Reason: "The shop closed"})
+	if err != nil || removal.Request == nil || store.changes[3].State != domain.StructureChangeOutdated {
+		t.Fatalf("one request waits for a crew = %+v, %v", store.changes[3], err)
+	}
+	again, err := service.SwitchMode(ctx, helper, 1, domain.CrewBlocks, "It held a week")
+	if err != nil || store.changes[4].State != domain.StructureChangeOutdated {
+		t.Fatalf("asked again = %+v, %v", again.Request, err)
+	}
+	if err := service.Accept(ctx, alice, 3, Decision{}); err != nil || store.changes[5].State != domain.StructureChangeOutdated {
+		t.Fatalf("the request about the mode outlives a newer version: %v, %+v", err, store.changes[5])
+	}
+	wantRefusal(t, "accept it all the same", service.Accept(ctx, alice, again.Request.ID, Decision{}), apiv3.CodeAlreadyResolved)
+	last, err := service.SwitchMode(ctx, helper, 1, domain.CrewBlocks, "It held a week")
+	if err != nil || last.Request == nil {
+		t.Fatalf("asked on the newer version = %+v, %v", last.Request, err)
+	}
+	if err := service.Accept(ctx, alice, last.Request.ID, Decision{}); err != nil {
+		t.Fatalf("accept: %v", err)
+	}
+	if store.crews[0].Mode != domain.CrewBlocks || store.crews[0].Version != 2 || store.crews[1].Mode != domain.CrewObserves || !strings.Contains(store.told[helper.SessionID], `the crew "Shop" is now in block mode`) {
+		t.Errorf("switched = %+v, told %q", store.crews, store.told[helper.SessionID])
+	}
+	if settled := store.changes[6]; settled.Crews[0].FormerMode != domain.CrewObserves || settled.Crews[0].Mode != domain.CrewBlocks || settled.State != domain.StructureChangeApplied {
+		t.Errorf("settled = %+v", settled)
+	}
+}
+
+func TestAModeThatTheOwnerSwitchesOutdatesTheRequest(t *testing.T) {
+	service, store := benchWithARequest(t)
+	ctx := context.Background()
+	if _, err := service.SwitchMode(ctx, helper, 1, domain.CrewBlocks, "It held a week"); err != nil {
+		t.Fatalf("ask: %v", err)
+	}
+	if _, err := service.SwitchMode(ctx, alice, 1, domain.CrewBlocks, ""); err != nil {
+		t.Fatalf("switch: %v", err)
+	}
+	if store.changes[3].State != domain.StructureChangeOutdated || store.changes[2].State != domain.StructureChangePending {
+		t.Errorf("changes = %+v", store.changes)
+	}
+}
+
+func TestTheScreensAreToldOnceAChangeIsWritten(t *testing.T) {
+	service, store := benchWithARequest(t)
+	ctx := context.Background()
+	for name, example := range map[string]struct {
+		call func() error
+		want int
+	}{
+		"a reading":         {func() error { _, err := service.Read(ctx, alice, 1); return err }, 0},
+		"a refused gesture": {func() error { return service.Refuse(ctx, helper, 3, "") }, 0},
+		"a request": {func() error {
+			_, err := service.SwitchMode(ctx, helper, 1, domain.CrewBlocks, "It held a week")
+			return err
+		}, 1},
+	} {
+		store.signals = nil
+		if err := example.call(); (err != nil) != (name == "a refused gesture") || len(store.signals) != example.want {
+			t.Errorf("%s: %v, signals %v", name, err, store.signals)
+		}
+	}
+	store.signals = nil
+	if _, err := service.Save(ctx, alice, 1, 2, widerDraft(2), false); err != nil {
+		t.Fatalf("the owner changes the draft: %v", err)
+	}
+	store.changes[2].State = domain.StructureChangePending
+	wantRefusal(t, "accept an outdated request", service.Accept(ctx, alice, 3, Decision{}), apiv3.CodeStaleVersion)
+	if err := service.Refuse(ctx, alice, 3, ""); err == nil {
+		t.Error("an answered request is answered again")
+	}
+	const signal = "user_1 structures.changed"
+	if !slices.Equal(store.signals, []string{signal, signal}) {
+		t.Errorf("signals = %v", store.signals)
 	}
 }

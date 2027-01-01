@@ -200,6 +200,7 @@ type repositories struct {
 	memorySearch   *postgres.MemorySearchRepo
 	structures     *postgres.StructureRepo
 	crews          *postgres.CrewRepo
+	observations   *postgres.StructureObservationRepo
 	keyCredit      *appshared.KeyCredit
 }
 
@@ -224,6 +225,7 @@ func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncrypt
 		memorySearch:   postgres.NewMemorySearchRepo(pool, secretKeys),
 		structures:     postgres.NewStructureRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		crews:          postgres.NewCrewRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
+		observations:   postgres.NewStructureObservationRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 	}
 }
 
@@ -288,6 +290,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	toolAccountsSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(launchSvc)
+	observeGestures(appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger), messagingSvc, contentSvc, launchSvc, handoffSvc)
 	return services{
 		auth:         authSvc,
 		enrollment:   enrollSvc,
@@ -507,7 +510,7 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
-		Structures:        newStructuresService(clk, repos),
+		Structures:        newStructuresService(clk, repos, st.eventBus),
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,
@@ -527,10 +530,10 @@ func newHTTPDependencies(
 	}
 }
 
-func newStructuresService(clk ports.Clock, repos repositories) *structuresapp.Service {
+func newStructuresService(clk ports.Clock, repos repositories, bus ports.EventBus) *structuresapp.Service {
 	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
 		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures,
 		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
 		Owners: repos.session,
-	}, clk)
+	}, bus, clk)
 }

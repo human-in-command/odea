@@ -351,7 +351,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("ask alice@odea status %d: %s", resp.StatusCode, raw)
 	}
-	// Legacy @agora suffix must be rejected (no compatibility alias per ADR 0001).
+	// Legacy @agora suffix must be rejected (no compatibility alias).
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", launchResp.ThreadID), map[string]any{
 		"content":    "Should fail for legacy suffix.",
 		"recipients": []string{"alice@agora"},

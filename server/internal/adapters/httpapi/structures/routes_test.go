@@ -116,6 +116,15 @@ func (store *oneStructure) CloseStructureChange(_ context.Context, _ int64, clos
 	return nil
 }
 
+func (store *oneStructure) GetLastVersionChange(context.Context, int64, int64, int) (domain.StructureChangeRecord, error) {
+	for _, change := range slices.Backward(store.changes) {
+		if change.Gesture == domain.CrewChangeEditDraft {
+			return change, nil
+		}
+	}
+	return domain.StructureChangeRecord{}, domain.ErrNotFound
+}
+
 func (store *oneStructure) ListStructureChanges(context.Context, int64, int64) ([]domain.StructureChangeRecord, error) {
 	return store.changes, nil
 }
@@ -130,7 +139,7 @@ func call(store *oneStructure, actor domain.Actor, method, path, body string) *h
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store,
-	}, fixedClock{}), nil)
+	}, nil, fixedClock{}), nil)
 	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
 	mux.ServeHTTP(resp, req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor)))
@@ -147,7 +156,7 @@ func TestAnUnfinishedDraftIsAnsweredWithWhatItLacks(t *testing.T) {
 	store := &oneStructure{}
 	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 	created := call(store, owner, http.MethodPost, "/structures", `{`+draftText+`,"layout":{"seats":{"desk":{"x":4,"y":2}}}}`)
-	const want = `{"id":5,"version":1,"state":"draft","structure":{"name":"Support","purpose":"",` +
+	const want = `{"id":5,"version":1,"state":"draft","followed_version":1,"structure":{"name":"Support","purpose":"",` +
 		`"plan":{"seats":[{"key":"desk","name":"Front desk","levels":{"highest":"expert"},"held_by":"unlimited","questions_owner":false,"answer_within":"2h","sessions_end":"when_stopped"}]},` +
 		`"layout":{"seats":{"desk":{"x":4,"y":2}}}},"documents":{},` +
 		`"missing":{"why":"What the structure is for is empty, too long or on several lines.","what_to_do":"Say it on one line, 300 characters at most.",` +
@@ -284,5 +293,22 @@ func TestACardIsWrittenForForYou(t *testing.T) {
 		`"open_threads":[{"key":"daily","name":"Day to day","documents":[{"key":"rules","id":7,"title":"House rules"}]}]}`
 	if got, err := json.Marshal(card); err != nil || string(got) != want {
 		t.Errorf("card = %s, %v\nwant %s", got, err, want)
+	}
+}
+
+func TestARefusedProposalIsReadWithItsAnswer(t *testing.T) {
+	store := &oneStructure{
+		record:  domain.StructureRecord{ID: 5, OwnerUserID: 1, LastVersion: 2, LastOpen: 1},
+		version: domain.StructureVersion{StructureID: 5, Number: 2, Name: "Support"},
+		changes: []domain.StructureChangeRecord{{
+			ID: 3, StructureID: 5, Version: 2, Gesture: domain.CrewChangeEditDraft, State: domain.StructureChangeRefused, CreatedAt: written, Reason: "Too full",
+			Answer: &domain.StructureChangeAnswer{Reason: "Later", AnsweredAt: written},
+		}},
+	}
+	const want = `"followed_version":1,"request":{"id":3,"gesture":"edit_draft","structure_id":5,"version":2,"state":"refused","created_at":"2027-01-04T09:00:00Z","reason":"Too full",` +
+		`"answer":{"reason":"Later","answered_at":"2027-01-04T09:00:00Z"},"crews":[]}`
+	got := call(store, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, http.MethodGet, "/structures/5", "")
+	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), want) {
+		t.Errorf("read = %d %s\nwant %s", got.Code, got.Body, want)
 	}
 }

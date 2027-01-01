@@ -62,6 +62,7 @@ const (
 	LiveTypeRepositoryApprovalRequested LiveEventType = "repository.approval_requested"
 	LiveTypeSecretApprovalRequested     LiveEventType = "secret.approval_requested"
 	LiveTypeProjectColorChanged         LiveEventType = "project.color_changed"
+	LiveTypeStructuresChanged           LiveEventType = "structures.changed"
 )
 
 type LiveEvent interface{ LiveEventType() LiveEventType }
@@ -127,6 +128,7 @@ type LiveEvents struct {
 	RepositoryApprovalRequested LiveRepositoryApprovalRequested `json:"repository.approval_requested"`
 	SecretApprovalRequested     LiveSecretApprovalRequested     `json:"secret.approval_requested"`
 	ProjectColorChanged         LiveProjectColorChanged         `json:"project.color_changed"`
+	StructuresChanged           LiveStructuresChanged           `json:"structures.changed"`
 }
 
 func (LiveMessageCreated) LiveEventType() LiveEventType { return LiveTypeMessageCreated }
@@ -252,3 +254,5 @@ func (LiveRepositoryApprovalRequested) LiveEventType() LiveEventType {
 }
 
 func (LiveProjectColorChanged) LiveEventType() LiveEventType { return LiveTypeProjectColorChanged }
+
+func (LiveStructuresChanged) LiveEventType() LiveEventType { return LiveTypeStructuresChanged }
