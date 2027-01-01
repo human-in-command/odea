@@ -40,7 +40,7 @@ func startedArguments(t *testing.T, tool, permission string) ([]string, string) 
 		argv, err = opencode.OpenCodeCommand("linux", "opencode", opencode.Turn{Invite: "go"})
 		always = "--auto"
 	case pi.Tool:
-		argv, err = pi.PiCommand("linux", "pi", pi.Turn{Invite: "go", SessionID: "0d9f4c1e-1111-4222-8333-123456789abc"})
+		argv, err = pi.PiCommand("linux", "pi", pi.Turn{Invite: "go", SessionID: "pi-1-1"})
 		always = "--no-approve"
 	case vibe.Tool:
 		argv, err = vibe.VibeCommand("linux", "vibe", vibe.Turn{Invite: "go"})
