@@ -1,0 +1,45 @@
+name: trial of the machines launch line
+
+on:
+  pull_request:
+    paths: [.github/workflows/machines-bench.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Real server, invented data, Chrome (machines)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: server/go.mod
+          cache: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Install Playwright
+        run: npm install --ignore-scripts --no-save --prefix "$RUNNER_TEMP/playwright" playwright@1.66.1
+
+      - name: Run the trial
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          NODE_PATH="$RUNNER_TEMP/playwright/node_modules" SCREENS_OUT="$RUNNER_TEMP/screens" \
+            tests/contract/screens/run-machines.sh 2>&1 |
+            python3 -I tests/contract/redact_logs.py --filter
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: machines-launch
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
