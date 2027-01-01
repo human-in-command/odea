@@ -173,7 +173,8 @@ test('subscriptions-drawer and network-panels wire #466 controls, errorBox, and 
     const keyAcc = { id: 11, provider: 'anthropic', provider_label: 'Anthropic', label: 'Alice', type: 'api',
       unused_credit: 'lost', at_zero: null, machines: [], quotas: [] };
     const keyDrawer = renderAccountDrawer({ account: keyAcc, all: [keyAcc], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
-    assert.equal(walk(termsOf(keyDrawer)[0], (n) => n.attrs.role === 'note').length, 0);
+    const notesOf = (node) => walk(termsOf(node)[0], (n) => n.attrs.role === 'note' && !('data-credit' in n.attrs));
+    assert.equal(notesOf(keyDrawer).length, 0);
     const bills = walk(termsOf(keyDrawer)[0], (n) => n.tagName === 'BUTTON' && n.attrs['data-value'] === 'bills')[0];
     const clicked = bills.dispatchEvent({ type: 'click' });
     assert.ok(walk(termsOf(keyDrawer)[0], (n) => n.tagName === 'BUTTON').every((n) => n.disabled), 'both rows wait for the save');
@@ -182,7 +183,21 @@ test('subscriptions-drawer and network-panels wire #466 controls, errorBox, and 
     assert.deepEqual(sent?.body, { unused_credit: 'lost', at_zero: 'bills' });
     const billing = { ...keyAcc, at_zero: 'bills' };
     const billingDrawer = renderAccountDrawer({ account: billing, all: [billing], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
-    assert.equal(walk(termsOf(billingDrawer)[0], (n) => n.attrs.role === 'note').length, 1, 'the sheet says why the key is not picked');
+    assert.equal(notesOf(billingDrawer).length, 1, 'the sheet says why the key is not picked');
+
+    const inputsOf = (node) => walk(termsOf(node)[0], (n) => n.tagName === 'INPUT');
+    assert.equal(inputsOf(keyDrawer).length, 2, 'a lost credit has an amount and a date');
+    const keptAcc = { ...keyAcc, unused_credit: 'kept' };
+    const keptDrawer = renderAccountDrawer({ account: keptAcc, all: [keptAcc], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
+    assert.equal(inputsOf(keptDrawer).length, 0);
+    const stated = { ...keyAcc, id: 12, credit_per_month_usd: 100, credit_renews_on: '2027-02-01', credit_used_percent: 42 };
+    const statedDrawer = renderAccountDrawer({ account: stated, all: [stated], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
+    const [amount, date] = inputsOf(statedDrawer);
+    amount.value = '';
+    date.value = '2027-02-01';
+    await walk(termsOf(statedDrawer)[0], (n) => n.tagName === 'FORM')[0].dispatchEvent({ type: 'submit', preventDefault: () => {} });
+    assert.deepEqual(calls.find((c) => c.url.endsWith('/api/v3/ui/tool-accounts/12/key-terms'))?.body,
+      { unused_credit: 'lost', at_zero: null, credit_per_month_usd: null });
 
     renderOvSessions({
       humans: [],
