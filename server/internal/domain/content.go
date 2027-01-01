@@ -72,6 +72,7 @@ type ThreadSummary struct {
 	TeamID         *int64
 	CreatedBy      int64
 	LastMessageID  *int64
+	ReservedTo     int64
 }
 
 type ActorIdentity struct {
@@ -167,6 +168,7 @@ type Deck struct {
 	ArchivedBy             string
 	PinnedAt               *time.Time
 	PinnedBy               string
+	StructureOrigin        *StructureOrigin
 	Blocks                 []Block
 	GlobalRemarks          []BlockRemark
 	Favorites              []FavoriteMark

@@ -82,7 +82,7 @@ func requestCardToJSON(card structuresapp.RequestCard) httpx.ForYouStructureRequ
 		Setup: httpx.StructureCrewSetupOf(card.Request.Setup), Before: versionRefToJSON(card.Before), After: versionRefToJSON(card.After),
 		Comparison: httpx.StructureComparisonOf(card.Comparison), SessionsBefore: card.SessionsBefore, SessionsAfter: card.SessionsAfter,
 		ModeBefore: card.ModeBefore, ModeAfter: card.ModeAfter,
-		Crews: httpx.StructureCrewsOf(card.Crews), HeldSeats: card.HeldSeats,
+		Crews: httpx.StructureCrewsOf(card.Crews, card.DocumentTitles), HeldSeats: card.HeldSeats,
 		OpenThreads: httpx.StructureOpenThreadsOf(card.OpenThreads, card.Documents, card.DocumentTitles),
 	}
 }

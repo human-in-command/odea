@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -9,6 +10,11 @@ import (
 
 	"odea/connector/internal/hooks"
 )
+
+func jsonEscape(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)[1 : len(b)-1]
+}
 
 func parseHooksDoc(t *testing.T, raw []byte) *hooks.Object {
 	t.Helper()
@@ -33,13 +39,13 @@ func TestGeminiHooksMergeMixedGroupAndFlatAndCleanup(t *testing.T) {
   "odea": {
     "PostInvocation": [
       {"type": "command", "command": "user-post"},
-      {"type": "command", "command": "` + bin + ` shim gemini after-invocation", "timeout": 99, "async": true}
+      {"type": "command", "command": "` + jsonEscape(bin) + ` shim gemini after-invocation", "timeout": 99, "async": true}
     ],
     "PreToolUse": [
       {"matcher": "Edit", "hooks": [{"type": "command", "command": "user-edit"}]}
     ],
     "Stop": [
-      {"type": "command", "command": "` + bin + ` shim gemini stop"}
+      {"type": "command", "command": "` + jsonEscape(bin) + ` shim gemini stop"}
     ]
   },
   "last": {
@@ -212,11 +218,11 @@ func TestGeminiLegacyAgoraBatchCleanupPreservesForeignHooks(t *testing.T) {
   "other": {"Stop": [{"type": "command", "command": "keep-other"}]},
   "agora": {
     "PreToolUse": [
-      {"matcher": "run_command", "hooks": [{"type": "command", "command": "` + bin + ` shim gemini pre-tool", "timeout": 10}]},
+      {"matcher": "run_command", "hooks": [{"type": "command", "command": "` + jsonEscape(bin) + ` shim gemini pre-tool", "timeout": 10}]},
       {"matcher": "Write", "hooks": [{"type": "command", "command": "user-write-guard"}]}
     ],
     "PostInvocation": [
-      {"type": "command", "command": "` + bin + ` shim gemini after-invocation", "timeout": 10}
+      {"type": "command", "command": "` + jsonEscape(bin) + ` shim gemini after-invocation", "timeout": 10}
     ]
   }
 }
@@ -251,7 +257,7 @@ func TestGeminiLegacyAgoraBatchCleanupPreservesForeignHooks(t *testing.T) {
   "other": {"Stop": [{"type": "command", "command": "keep-other"}]},
   "agora": {
     "PostInvocation": [
-      {"type": "command", "command": "` + bin + ` shim gemini after-invocation", "timeout": 10}
+      {"type": "command", "command": "` + jsonEscape(bin) + ` shim gemini after-invocation", "timeout": 10}
     ]
   }
 }
@@ -315,8 +321,8 @@ func TestGeminiHooksUpgradeAddsPreInvocationAndUninstallsCleanly(t *testing.T) {
 	}
 	legacyTwoHooks := `{
   "odea": {
-    "PreToolUse": [{"matcher": "run_command", "hooks": [{"type": "command", "command": "` + bin + ` shim gemini pre-tool", "timeout": 10}]}],
-    "PostInvocation": [{"type": "command", "command": "` + bin + ` shim gemini after-invocation", "timeout": 10}]
+    "PreToolUse": [{"matcher": "run_command", "hooks": [{"type": "command", "command": "` + jsonEscape(bin) + ` shim gemini pre-tool", "timeout": 10}]}],
+    "PostInvocation": [{"type": "command", "command": "` + jsonEscape(bin) + ` shim gemini after-invocation", "timeout": 10}]
   }
 }
 `

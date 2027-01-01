@@ -94,7 +94,7 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 		}
 		accepted++
 	}
-	return accepted, nil
+	return accepted, settleSessionWakes(ctx, q, r.crypto, sessionID)
 }
 
 func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason apiv3.SessionEndReason, now time.Time) (domain.SessionDetail, error) {
@@ -295,7 +295,7 @@ func endedSessionLabel(sess domain.SessionDetail) string {
 func listEndedSessionThreads(ctx context.Context, q Querier, crypto contentCrypto, sessionID int64) ([]endedSessionThreadRow, error) {
 	tRows, err := q.Query(ctx, `
 		SELECT t.id, t.subject, t.content_key_id, t.state, t.owner_user_id, t.team_id,
-		       t.created_by, t.created_session, t.mandate_holder, t.mandate_session
+		       COALESCE(t.created_by, 0), t.created_session, t.mandate_holder, t.mandate_session
 		FROM threads t
 		WHERE t.state <> 'archived'
 		  AND EXISTS (

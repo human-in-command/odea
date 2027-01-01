@@ -20,9 +20,9 @@ func (s *Service) observeTowards(ctx context.Context, asked domain.AskedGesture,
 	s.observeGesture(ctx, asked)
 }
 
-func (s *Service) observeOpening(ctx context.Context, actor domain.Actor, threadID int64, named []resolvedTarget) {
+func (s *Service) observeOpening(ctx context.Context, actor domain.Actor, threadID int64, template string, named []resolvedTarget) {
 	asked := domain.AskGesture(domain.StructureGestureOpenThread, threadID, actor)
-	asked.Named = recordedTargets(named)
+	asked.Template, asked.Named = domain.PlanThreadKey(template), recordedTargets(named)
 	s.observeGesture(ctx, asked)
 }
 

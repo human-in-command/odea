@@ -14,6 +14,7 @@ import (
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
 
@@ -218,6 +219,10 @@ func (a *Agent) turnEnv(extra map[string]string, role string, sup ...[2]string) 
 	allSup = append(allSup, sup...)
 	allSup = append(allSup, hardenedEnv...)
 	return turnspine.TurnEnv(&a.Core, extra, role, allSup...)
+}
+
+func (*Agent) PermissionEffect(permission string) apiv3.PermissionEffect {
+	return contract.UnpromptedOnly(permission)
 }
 
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {

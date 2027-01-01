@@ -13,6 +13,8 @@ type OutsideThread struct {
 	Access         string
 	TeamVisibility string
 	Admitted       bool
+	IsAuthorless   bool
+	LetsIn         bool
 }
 
 func RefuseNotParticipant(t OutsideThread, notFound *Refusal) *Refusal {
@@ -39,7 +41,11 @@ func RefuseNothingToLeave(threadID int64) *Refusal {
 }
 
 func notParticipantRemedy(t OutsideThread) string {
-	invitation := t.Access == ThreadAccessInvitation
+	invitation := t.Access == ThreadAccessInvitation && !t.LetsIn
+	decider := "creator"
+	if t.IsAuthorless {
+		decider = "owner"
+	}
 	switch {
 	case t.State == ThreadStateArchived:
 		return "The thread is archived and takes no new participant: open a new one with `odea open <subject>`."
@@ -48,7 +54,7 @@ func notParticipantRemedy(t OutsideThread) string {
 	case t.State == ThreadStateClosed:
 		return fmt.Sprintf("The thread is closed: enter with `odea join %[1]d \"<why>\"`, then reopen it with `odea reopen %[1]d \"<why>\"`.", t.ID)
 	case invitation:
-		return fmt.Sprintf("Ask to enter with `odea request-join %d \"<why>\"`; its creator decides.", t.ID)
+		return fmt.Sprintf("Ask to enter with `odea request-join %d \"<why>\"`; its %s decides.", t.ID, decider)
 	default:
 		return fmt.Sprintf("Enter with `odea join %d \"<why>\"`, then retry.", t.ID)
 	}

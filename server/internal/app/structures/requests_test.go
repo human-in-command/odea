@@ -229,11 +229,14 @@ func TestAnAgentAsksToInstallAndToValidate(t *testing.T) {
 	structure := created(t, service, alice, supportDraft())
 	setup := CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves, Reason: "The shop opens"}
 	installed, err := service.Install(ctx, helper, setup)
-	if err != nil || installed.Request == nil || len(store.crews) != 0 {
+	if err != nil || installed.Request == nil || len(store.crews) != 0 || len(store.opened) != 0 {
 		t.Fatalf("install = %+v, %v", installed.Request, err)
 	}
 	if err := service.Accept(ctx, alice, installed.Request.ID, Decision{}); err != nil || len(store.crews) != 1 || store.crews[0].Name != "Shop" || len(store.changes[0].Crews) != 1 {
 		t.Fatalf("accepted = %+v, %v", store.crews, err)
+	}
+	if len(store.opened) != 1 || store.opened[0].origin.CrewID != 1 || len(store.opened[0].pins) != 1 || store.opened[0].pins[0].DocumentID != 7 {
+		t.Errorf("an accepted crew opened %+v", store.opened)
 	}
 	validation, err := service.Validate(ctx, helper, structure, 1, 0, Decision{Reason: "It held a week"})
 	if err != nil || validation.Request == nil || store.records[0].LastValidated != 0 {

@@ -156,30 +156,42 @@ func returnToSeat(ctx context.Context, querier Querier, crypto contentCrypto, fo
 }
 
 func readCrewSeat(ctx context.Context, querier Querier, crypto contentCrypto, ownerUserID, crewID int64, key domain.SeatKey) (domain.Seat, bool, int, error) {
-	var stored string
-	var keyID *string
+	plan, found, err := readCrewPlan(ctx, querier, crypto, ownerUserID, crewID)
+	if err != nil || !found {
+		return domain.Seat{}, false, 0, err
+	}
 	var taken int
 	if err := querier.QueryRow(ctx, `
-		SELECT v.plan, v.content_key_id,
-		       (SELECT count(*) FROM seat_holds h WHERE h.crew_id = c.id AND h.seat_key = $2 AND h.ended_at IS NULL)
-		FROM crews c
-		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
-		WHERE c.id = $1 AND c.removed_at IS NULL
-	`, crewID, string(key)).Scan(&stored, &keyID, &taken); errors.Is(err, pgx.ErrNoRows) {
-		return domain.Seat{}, false, 0, nil
-	} else if err != nil {
-		return domain.Seat{}, false, 0, fmt.Errorf("read the plan of crew %d: %w", crewID, err)
-	}
-	opened, err := crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), keyID, stored)
-	if err != nil {
-		return domain.Seat{}, false, 0, fmt.Errorf("open the plan of crew %d: %w", crewID, err)
-	}
-	var plan domain.StructurePlan
-	if err := json.Unmarshal([]byte(opened), &plan); err != nil {
-		return domain.Seat{}, false, 0, fmt.Errorf("decode the plan of crew %d: %w", crewID, err)
+		SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND seat_key = $2 AND ended_at IS NULL
+	`, crewID, string(key)).Scan(&taken); err != nil {
+		return domain.Seat{}, false, 0, fmt.Errorf("count who holds seat %s of crew %d: %w", key, crewID, err)
 	}
 	seat, planned := plan.SeatOf(key)
 	return seat, planned, taken, nil
+}
+
+func readCrewPlan(ctx context.Context, querier Querier, crypto contentCrypto, ownerUserID, crewID int64) (domain.StructurePlan, bool, error) {
+	var stored string
+	var keyID *string
+	var plan domain.StructurePlan
+	if err := querier.QueryRow(ctx, `
+		SELECT v.plan, v.content_key_id
+		FROM crews c
+		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
+		WHERE c.id = $1 AND c.removed_at IS NULL
+	`, crewID).Scan(&stored, &keyID); errors.Is(err, pgx.ErrNoRows) {
+		return plan, false, nil
+	} else if err != nil {
+		return plan, false, fmt.Errorf("read the plan of crew %d: %w", crewID, err)
+	}
+	opened, err := crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), keyID, stored)
+	if err != nil {
+		return plan, false, fmt.Errorf("open the plan of crew %d: %w", crewID, err)
+	}
+	if err := json.Unmarshal([]byte(opened), &plan); err != nil {
+		return plan, false, fmt.Errorf("decode the plan of crew %d: %w", crewID, err)
+	}
+	return plan, true, nil
 }
 
 func (r *OrchestrationRepo) RepeatSeatReservation(ctx context.Context, failedActionID, nextActionID int64, now time.Time) error {

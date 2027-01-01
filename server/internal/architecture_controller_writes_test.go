@@ -78,8 +78,6 @@ var controllerWriteCeilings = map[string]int{
 	"messaging.handleCreateRequest":          3,
 	"messaging.handlePostMessage":            3,
 	"messaging.handlePostReaction":           2,
-	"messaging.handleUICreateRequest":        3,
-	"messaging.handleUIPostReaction":         2,
 	"messaging.postReaction":                 2,
 	"launch.handleLaunchNewThreadSession":    2,
 	"launch.handleLaunchThreadSession":       2,
