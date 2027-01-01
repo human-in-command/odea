@@ -68,7 +68,6 @@ func TestChooseSeatReceiverForOutsideOnlyReachesAHeldOpenSeat(t *testing.T) {
 		{Key: "lead", Name: "Lead", Above: "top"},
 		{Key: "top", Name: "Top"},
 	}}
-	// desk open but empty, lead held but closed to the outside, top held and open.
 	openToOutside := func(key SeatKey) bool { return key == "desk" || key == "top" }
 	holds := []SeatReceiverHold{
 		{Seat: "lead", Candidate: SeatReceiverCandidate{Lineage: 7, StartedAt: base}},
