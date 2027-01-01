@@ -78,6 +78,14 @@
 button.ppl.plus { cursor: pointer; color: var(--muted); background: none;
   border-style: dashed; }
 button.ppl.plus:hover { color: var(--text); }
+button.ppl-group-title { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; border: 0; background: none;
+  font-family: inherit; text-align: left; cursor: pointer; }
+button.ppl-group-title:hover, button.ppl-group-title:focus-visible { color: var(--text); }
+button.ppl-group-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ppl-sessions { margin-top: 10px; }
+.ppl-sessions .ppl-group-list[hidden] { display: none; }
+.ppl-sessions .ppl { flex-direction: column; align-items: stretch; gap: 2px; border-radius: 10px; text-align: left; }
+.ppl-sessions .ppl-l2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ppl.humain { border-color: rgba(var(--human-rgb),.35); }
 .ppl.humain .ppl-name { font-family: var(--sans); color: var(--accent); }
 .ppl.agent .ppl-name { color: var(--sess, var(--text)); }
