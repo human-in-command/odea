@@ -23,10 +23,6 @@ POST /api/v3/sessions/launch | effort | hidden
 POST /api/v3/sessions/launch | instruction | hidden
 POST /api/v3/sessions/launch | message | hidden
 POST /api/v3/sessions/launch | mode | unread | no
-POST /api/v3/sessions/launch | new_thread.access | hidden
-POST /api/v3/sessions/launch | new_thread.participants | hidden
-POST /api/v3/sessions/launch | new_thread.team_id | hidden
-POST /api/v3/sessions/launch | origin_thread_id | hidden
 POST /api/v3/sessions/launch | project | hidden
 POST /api/v3/sessions/launch | readonly | hidden
 POST /api/v3/sessions/launch | repo | hidden
@@ -36,10 +32,6 @@ POST /api/v3/sessions/spawn | effort | hidden
 POST /api/v3/sessions/spawn | instruction | hidden
 POST /api/v3/sessions/spawn | message | hidden
 POST /api/v3/sessions/spawn | mode | unread | no
-POST /api/v3/sessions/spawn | new_thread.access | hidden
-POST /api/v3/sessions/spawn | new_thread.participants | hidden
-POST /api/v3/sessions/spawn | new_thread.team_id | hidden
-POST /api/v3/sessions/spawn | origin_thread_id | hidden
 POST /api/v3/sessions/spawn | project | hidden
 POST /api/v3/sessions/spawn | readonly | hidden
 POST /api/v3/sessions/spawn | repo | hidden
