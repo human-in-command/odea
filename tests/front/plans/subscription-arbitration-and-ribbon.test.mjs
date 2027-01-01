@@ -130,7 +130,7 @@ function installFakeDom(fetchHandler) {
       for (const fn of this.listeners[ev.type] || []) fn(ev);
       return true;
     }
-    click() {
+    click() { if (this.disabled || this.getAttribute?.('disabled') != null) return;
       for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, preventDefault() {}, target: this, currentTarget: this });
     }
     contains(other) {
