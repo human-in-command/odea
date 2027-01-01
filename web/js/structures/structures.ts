@@ -27,6 +27,7 @@ import type { Sheet } from './structure-sheet.ts';
 import { paintSeatForm } from './structure-seat-form.ts';
 import { seatOfCrew } from './structure-seat-actions.ts';
 import { source } from './structure-source.ts';
+import { problemText } from './structure-problem-pure.ts';
 import type { Flaw, Loaded, Pinnable } from './structure-source.ts';
 import { editThread } from './structure-thread-edit-pure.ts';
 import { paintThreadForm } from './structure-thread-form.ts';
@@ -296,7 +297,7 @@ async function applyWaiting(crew: number): Promise<string> {
   try {
     await source.applyWaiting(crew);
   } catch (error) {
-    return flawOf(error).why;
+    return problemText(flawOf(error), screen?.view.structure.plan || { seats: [] } as unknown as Plan);
   }
   await loadStructures();
   if (screen?.list === 'crews') paintList(screen);

@@ -204,6 +204,11 @@ test('a waiting change is listed with its seats, and applied at once on request'
   named('crews').click();
   await tick();
   assert.match(view.querySelector('.st-panel').textContent, /Retrait en attente.*Billing : 1 sur 2 prêts/);
+  source.applyWaiting = async () => { throw { body: { error: 'conflict', why: 'Nothing waits.' } }; };
+  act('apply-now').click();
+  await tick();
+  assert.ok(view.querySelector('.st-panel').textContent.includes(tp('structures.problem_failed')));
+  source.applyWaiting = async (id) => { applied.push(id); waits = false; };
   act('apply-now').click();
   await tick();
   await tick();
