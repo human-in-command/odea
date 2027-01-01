@@ -84,12 +84,13 @@ function msgHead(m: CardMessage, deleteBtn?: HTMLElement | null) {
   const lentOwner = showLentOwner ? participantOwnerLabel(a, null) : null;
   const titleText = a ? (human ? (a.handle || authorName(a))
     : [formatAgentAddress(a, { shortModel: false }) || sessionAddress(a), identText(a)].filter(Boolean).join('\n')) : null;
-  return h('div', { class: 'msg-head' },
+  const sign = human || !a ? null : seatSign(a, doSessionName(a), m.thread_id);
+  return h('div', { class: sign ? 'msg-head st-signed' : 'msg-head' },
     h('div', { class: 'msg-who', title: titleText },
       col ? h('span', { class: 'sess-dot', style: col, 'aria-hidden': 'true' }) : null,
       human || !a || !a.session_code ? h('span', { class: 'msg-name', text: authorName(a) })
         : h('span', { class: 'msg-name', style: col, text: doSessionName(a) }),
-      human || !a ? null : seatSign(a, doSessionName(a), m.thread_id),
+      sign,
       lentOwner ? h('span', { class: 'msg-lent', text: tp('disp.lent_by', { qui: lentOwner }) }) : null,
       m.for ? h('span', { class: 'msg-for', title: forTitle(m.for),
         text: tp('msg.for_x', { nom: forName(m.for) }) }) : null,

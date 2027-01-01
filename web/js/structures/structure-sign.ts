@@ -86,5 +86,6 @@ export function repaintMessageSigns(box: HTMLElement, authorOf: (id: number) => 
     const author = authorOf(Number(card.dataset.mid));
     const sign = seatSign(author, nameOf(author));
     if (sign) name.after(sign);
+    $('.msg-head', card)?.classList.toggle('st-signed', !!sign);
   }
 }
