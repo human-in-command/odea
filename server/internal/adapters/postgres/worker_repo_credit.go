@@ -304,7 +304,21 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 		cs.HasActiveHandoff = cs.ActiveHandoffID != nil
 		out = append(out, cs)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(out))
+	for _, cs := range out {
+		ids = append(ids, cs.SessionID)
+	}
+	replaced, err := replacedSessions(ctx, q, r.crypto, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].AlreadyRelayed = out[i].AlreadyRelayed || replaced[out[i].SessionID]
+	}
+	return out, nil
 }
 
 func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, since time.Time) (map[int64]workerports.HeldMessages, error) {

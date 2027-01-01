@@ -620,6 +620,7 @@ const MODULES = [
   'shell/app-auth.ts',
   'shell/app-chrome.ts',
   'shell/first-day-pure.ts',
+  'shell/https-sign-in-pure.ts',
   'shell/popover-clamp-pure.ts',
   'shell/popover-clamp.ts',
   'shell/screens-pure.ts',

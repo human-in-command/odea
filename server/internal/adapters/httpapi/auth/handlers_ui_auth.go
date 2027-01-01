@@ -82,6 +82,14 @@ func (h *handler) handleUISetup(w http.ResponseWriter, r *http.Request) {
 		))
 		return
 	}
+	if httpx.OriginServedOverPlainHTTP(r.Header.Get("Origin")) {
+		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict(
+			apiv3.CodeSetupRequiresHTTPS,
+			"Without HTTPS, you will not stay signed in.",
+			"Turn on HTTPS, then reopen Odea with https://.",
+		))
+		return
+	}
 	if h.deps.RateLimiter != nil {
 		if err := h.deps.RateLimiter.Check(
 			r.Context(),

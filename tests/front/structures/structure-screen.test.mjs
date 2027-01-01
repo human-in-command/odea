@@ -439,3 +439,9 @@ test('a version with a request shows the request, and cannot be validated', asyn
   await tick();
   source.load = load;
 });
+
+test('the purpose field says who reads it', async () => {
+  await freshSheet();
+  view.querySelectorAll('button').find((button) => button.dataset.list === 'about').click();
+  assert.match(view.querySelector('.st-panel').textContent, /Les agents lisent cette phrase pour savoir à qui s’adresser\./);
+});
