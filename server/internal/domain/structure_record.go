@@ -12,3 +12,10 @@ type StructureRecord struct {
 	LastValidated int
 	CreatedAt     time.Time
 }
+
+func (record StructureRecord) State() StructureVersionState {
+	if record.LastVersion == record.LastValidated {
+		return StructureVersionValidated
+	}
+	return StructureVersionDraft
+}

@@ -38,9 +38,28 @@ func ReadStructurePlan(text []byte) (StructurePlan, *Refusal) {
 }
 
 func (plan *StructurePlan) fillDefaults() {
+	if plan.Seats == nil {
+		plan.Seats = []Seat{}
+	}
 	for index := range plan.Seats {
 		if plan.Seats[index].AnswerWithin == 0 {
 			plan.Seats[index].AnswerWithin = SeatAnswerWithinDefault
+		}
+	}
+	for _, list := range [][]PlanThread{plan.Threads, plan.Templates} {
+		for index := range list {
+			list[index].fillLists()
+		}
+	}
+}
+
+func (thread *PlanThread) fillLists() {
+	if thread.Participants == nil {
+		thread.Participants = []PlanParticipant{}
+	}
+	for index := range thread.Wakeups {
+		if thread.Wakeups[index].Seats == nil {
+			thread.Wakeups[index].Seats = []SeatKey{}
 		}
 	}
 }
