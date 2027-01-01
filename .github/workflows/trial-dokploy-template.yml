@@ -1,0 +1,64 @@
+name: Trial Dokploy template
+
+on:
+  pull_request:
+    paths: ['.github/trial/**', '.github/workflows/trial-dokploy-template.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  template:
+    name: Trial template and HTTPS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Get the branch
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git init -q "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo"
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$HEAD" && git checkout -q FETCH_HEAD
+      - name: Play it
+        run: bash "$RUNNER_TEMP/repo/.github/trial/template.sh" "$RUNNER_TEMP/repo"
+      - name: Show the containers on failure
+        if: failure()
+        run: sudo docker ps -a; sudo docker service logs --tail 40 dokploy; sudo find /etc/dokploy/logs -name '*.log' -exec tail -n 20 {} +
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trial-shots-dokploy
+          path: /tmp/shots
+  two:
+    name: Trial two Odea and a neighbour
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Get the branch
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git init -q "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo"
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$HEAD" && git checkout -q FETCH_HEAD
+      - name: Play it
+        run: bash "$RUNNER_TEMP/repo/.github/trial/two.sh" "$RUNNER_TEMP/repo"
+      - name: Show the containers on failure
+        if: failure()
+        run: sudo docker ps -a; sudo docker service logs --tail 40 dokploy; sudo find /etc/dokploy/logs -name '*.log' -exec tail -n 20 {} +
+  backup:
+    name: Trial Dokploy backups
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Get the branch
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git init -q "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo"
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$HEAD" && git checkout -q FETCH_HEAD
+      - name: Play it
+        run: bash "$RUNNER_TEMP/repo/.github/trial/backup.sh" "$RUNNER_TEMP/repo"
+      - name: Show the containers on failure
+        if: failure()
+        run: sudo docker ps -a; sudo docker service logs --tail 40 dokploy; sudo find /etc/dokploy/logs -name '*.log' -exec tail -n 20 {} +
