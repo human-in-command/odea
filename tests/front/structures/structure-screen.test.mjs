@@ -47,6 +47,17 @@ test('a click on a seat opens its panel and fades what it does not touch', () =>
   assert.ok(!node('seat:quality').classList.contains('st-dim'));
 });
 
+test('a click on a thread shows who wakes, who enters and how it ends', () => {
+  click(node('thread:incident'));
+  assert.equal(panel.hidden, false);
+  assert.match(panel.textContent, /Ongoing incident/);
+  assert.match(panel.textContent, /après l’ouverture · Technical/);
+  assert.match(panel.textContent, /Quality/);
+  assert.equal(panel.querySelectorAll('li').length > 3, true);
+  view.querySelector('.st-close').click();
+  assert.equal(panel.hidden, true);
+});
+
 test('zooming changes what the blocks show, and a reload keeps it', async () => {
   const out = view.querySelector('.st-zoom').querySelectorAll('button')[0];
   out.click();

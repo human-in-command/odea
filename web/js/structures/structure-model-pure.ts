@@ -14,17 +14,19 @@ export interface Seat {
   held_by: number | 'unlimited';
   reinforce_at?: number;
   sessions_under?: number;
-  opens_threads?: { total: number | 'unlimited'; on_request_of?: ('owner_agents' | 'outside')[] };
+  opens_threads?: { total: number | 'unlimited'; templates?: { template: string }[]; on_request_of?: ('owner_agents' | 'outside')[] };
   questions_owner: boolean;
   answer_within: string;
   sessions_end: 'when_stopped' | 'when_delivered';
 }
 export interface Participant extends SheetParticipant { woken_by_all: boolean }
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export interface Wakeup { after?: string; every?: string; days?: readonly Weekday[]; at?: string; seats: readonly string[]; text: string }
 export interface PlanThread extends SheetThread {
   name: string;
   goal?: string;
   participants: readonly Participant[];
-  wakeups?: readonly unknown[];
+  wakeups?: readonly Wakeup[];
   documents?: readonly string[];
   end: { kind: 'never' | 'freely' | 'after_answer'; seats?: string[]; owner?: boolean };
 }
@@ -92,6 +94,23 @@ export function closing(thread: PlanThread, plan: Plan): string {
   const names = (thread.end.seats || []).map((seat) => partyName({ party: 'seat', seat, entry: 'present' }, plan));
   if (thread.end.owner) names.push(tp('structures.party_owner'));
   return tp('structures.closes_after', { names: names.join(', ') });
+}
+
+export function openers(thread: PlanThread, plan: Plan): string[] {
+  return plan.seats.filter((seat) => seat.opens_threads?.total !== 0 && seat.opens_threads?.templates?.some((entry) => entry.template === thread.key))
+    .map((seat) => seat.name);
+}
+
+function wakeupMoment(wakeup: Wakeup): string {
+  if (wakeup.after) return tp('structures.wakeup_after', { time: duration(wakeup.after) });
+  if (wakeup.every) return tp('structures.wakeup_every', { time: duration(wakeup.every) });
+  const days = wakeup.days?.length ? wakeup.days.map((day) => tp(`structures.day_${day}`)).join(', ') : tp('structures.day_all');
+  return tp('structures.wakeup_at', { days, time: wakeup.at || '' });
+}
+
+export function wakeupLabel(wakeup: Wakeup, plan: Plan): string {
+  const names = wakeup.seats.map((seat) => partyName({ party: 'seat', seat, entry: 'present' }, plan));
+  return `${wakeupMoment(wakeup)} · ${names.join(', ')}`;
 }
 
 export function counted(key: 'wakeups' | 'documents', count: number): string {

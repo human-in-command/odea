@@ -2,8 +2,8 @@ import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { emptySheet } from './structure-empty.ts';
 import { wireGestures } from './structure-gestures.ts';
-import type { StructureView } from './structure-model-pure.ts';
-import { paintPanel } from './structure-panel.ts';
+import type { Plan, StructureView } from './structure-model-pure.ts';
+import { paintPanel, paintThreadPanel } from './structure-panel.ts';
 import { sheetLayout } from './structure-placement-pure.ts';
 import { createSheet } from './structure-sheet.ts';
 import type { Sheet } from './structure-sheet.ts';
@@ -24,6 +24,7 @@ interface Screen {
   camera: Camera;
   signature: string;
   holders: StructureView['holders'];
+  plan: Plan;
   opened: boolean;
   selected: string | null;
 }
@@ -65,10 +66,13 @@ function choose(shown: Screen, id: string | null): void {
   shown.selected = id && (id.startsWith('seat:') || id.startsWith('thread:')) ? id : null;
   shown.sheet.select(shown.selected);
   const seat = shown.selected?.startsWith('seat:') ? shown.sheet.seat(shown.selected.slice(5)) : undefined;
-  shown.panel.hidden = !seat;
-  if (seat) paintPanel(shown.panel, seat, shown.holders, () => choose(shown, null));
+  const held = shown.selected?.startsWith('thread:') ? shown.sheet.thread(shown.selected.slice(7)) : undefined;
+  const close = (): void => choose(shown, null);
+  shown.panel.hidden = !seat && !held;
+  if (seat) paintPanel(shown.panel, seat, shown.holders, close);
+  if (held) paintThreadPanel(shown.panel, held.thread, !!held.temporary, shown.plan, close);
   const node = shown.sheet.nodes.find((candidate) => candidate.id === shown.selected);
-  if (seat && node) {
+  if ((seat || held) && node) {
     const covered = phone() ? { right: 0, bottom: shown.panel.offsetHeight } : { right: shown.panel.offsetWidth, bottom: 0 };
     setCamera(shown, reveal(shown.camera, node, viewSize(shown.stage), covered));
   } else paintOverview(shown);
@@ -80,7 +84,7 @@ function build(el: HTMLElement, view: StructureView, signature: string): Screen 
   const panel = h('aside', { class: 'st-panel', hidden: true }) as HTMLElement;
   const percent = h('span', { class: 'st-percent', 'aria-live': 'polite' }) as HTMLElement;
   const mini = h('div', { class: 'st-mini', 'aria-hidden': 'true' }) as HTMLElement;
-  const shown: Screen = { sheet, stage, panel, percent, mini, camera: { scale: 1, x: 0, y: 0 }, signature, holders: view.holders, opened: false, selected: null };
+  const shown: Screen = { sheet, stage, panel, percent, mini, camera: { scale: 1, x: 0, y: 0 }, signature, holders: view.holders, plan: view.structure.plan, opened: false, selected: null };
   const middle = () => ({ x: stage.clientWidth / 2, y: stage.clientHeight / 2 });
   const button = (text: string, label: string, onclick: () => void): HTMLElement =>
     h('button', { type: 'button', text, title: label, 'aria-label': label, onclick });

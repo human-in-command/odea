@@ -14,6 +14,7 @@ export interface Sheet {
   nodes: SheetNode[];
   world: HTMLElement;
   seat(key: string): Seat | undefined;
+  thread(key: string): { thread: PlanThread; temporary: boolean | undefined } | undefined;
   box(id: string): HTMLElement | undefined;
   setCamera(camera: Camera): void;
   setLevel(level: ZoomLevel): void;
@@ -105,6 +106,7 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
     nodes,
     world,
     seat: (key) => seats.get(key),
+    thread: (key) => threads.get(key),
     box: (id) => boxes.get(id),
     setCamera: (camera) => world.style.setProperty('transform', `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`),
     setLevel: (next) => {

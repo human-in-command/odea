@@ -249,6 +249,11 @@
 #view-structures .st-note { color: var(--muted); line-height: 1.4; font-size: 12px; }
 #view-structures .st-panel hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
 #view-structures .st-rules { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; line-height: 1.5; }
+#view-structures .st-panel ul.st-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#view-structures .st-chips li { padding: 4px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); font: 700 11.5px var(--mono); }
+#view-structures .st-answers { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#view-structures .st-answers li { display: flex; justify-content: space-between; gap: 8px; }
+
 #view-structures .st-blank {
   position: absolute;
   inset: 0;
