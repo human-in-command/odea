@@ -94,3 +94,63 @@ func TestSelfWakeupFollowsLineageMergePG(t *testing.T) {
 		t.Fatalf("recipients = %+v, want Targeted=true Targets=%+v", rec, want)
 	}
 }
+
+func TestCreditDoesNotRelaunchUntargetedSessionForWakePG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	targeted := bench.declare("aaaaa")
+	other := bench.declare("bbbbb")
+	targetedLineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, targeted)
+
+	thread := bench.id(`
+		INSERT INTO threads (subject, created_by, created_session, created_at, last_activity_at, scope, owner_user_id)
+		VALUES ('Credit wake filter', $1, $2, $3, $3, 'personal', $4) RETURNING id
+	`, bench.claude, targeted, bench.now, bench.user)
+	for _, s := range []int64{targeted, other} {
+		pgExec(t, ctx, bench.pool, `
+			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
+			VALUES ($1, $2, $3, 'member', $4)
+		`, thread, bench.claude, s, bench.now)
+	}
+
+	worker := postgres.NewWorkerRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
+	wakeEvent, evBytes, err := domain.EncodeEventFields(domain.WakeEvent{
+		HasNumber:      true,
+		Number:         1,
+		Seats:          []domain.SeatKey{"desk"},
+		TargetLineages: []int64{targetedLineage},
+		Text:           "Wake desk only",
+		What:           domain.WakeWhatOccurrence,
+	})
+	if err != nil {
+		t.Fatalf("encode targeted wake: %v", err)
+	}
+	if _, _, err := worker.InsertSystemMessage(ctx, thread, "Wake-up #1: Wake desk only", wakeEvent, evBytes, nil, nil, bench.now.Add(time.Minute)); err != nil {
+		t.Fatalf("insert targeted wake: %v", err)
+	}
+
+	sessions, err := worker.ListOpenCreditSessions(ctx, bench.user, bench.now.Add(-time.Hour))
+	if err != nil {
+		t.Fatalf("ListOpenCreditSessions: %v", err)
+	}
+	byID := make(map[int64]workerports.CreditSession, len(sessions))
+	for _, cs := range sessions {
+		byID[cs.SessionID] = cs
+	}
+	if byID[targeted].WaitingSince == nil || len(byID[targeted].WaitingThreadIDs) != 1 || byID[targeted].WaitingThreadIDs[0] != thread {
+		t.Fatalf("targeted session should wait on thread %d, got %+v", thread, byID[targeted])
+	}
+	if byID[other].WaitingSince != nil || len(byID[other].WaitingThreadIDs) != 0 {
+		t.Fatalf("untargeted session must not wait on targeted wake, got %+v", byID[other])
+	}
+
+	held, err := worker.ListHeldMessages(ctx, bench.user, bench.now)
+	if err != nil {
+		t.Fatalf("ListHeldMessages: %v", err)
+	}
+	if _, ok := held[targeted]; !ok {
+		t.Fatalf("targeted session missing from held messages: %+v", held)
+	}
+	if _, ok := held[other]; ok {
+		t.Fatalf("untargeted session must not have held message for targeted wake: %+v", held[other])
+	}
+}
