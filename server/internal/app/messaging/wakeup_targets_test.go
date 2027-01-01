@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -122,5 +123,86 @@ func TestCreateWakeupSeatAudienceGuardBeforePlanRead(t *testing.T) {
 		if !errors.As(err, &ref) || ref.Code != apiv3.CodeInvalidField || ref.Why != "Seat-targeted wake-ups are only available in open crew threads." {
 			t.Fatalf("%s: got err=%v, want non-crew seat refusal", tc.name, err)
 		}
+	}
+}
+
+func TestCreateWakeupSeatMustParticipateInThreadOrTemplate(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	ownerID := int64(7)
+	sessID := int64(42)
+	plan := domain.StructurePlan{
+		Seats: []domain.Seat{{Key: "desk"}, {Key: "lead"}, {Key: "audit"}},
+		Threads: []domain.PlanThread{{
+			Key: "daily",
+			Participants: []domain.PlanParticipant{
+				{Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantPresent},
+				{Party: domain.PlanPartySeat, Seat: "lead", Entry: domain.PlanParticipantMayEnter},
+			},
+		}},
+		Templates: []domain.PlanThread{{
+			Key: "review",
+			Participants: []domain.PlanParticipant{
+				{Party: domain.PlanPartySeat, Seat: "audit", Entry: domain.PlanParticipantPresent},
+			},
+		}},
+	}
+	ownerActor := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID, UserLogin: "alice"}
+	foreignActor := domain.Actor{Kind: domain.ActorOperator, UserID: 99, UserLogin: "bob"}
+
+	newSvc := func(origin domain.CrewThreadOrigin) *Service {
+		teamID := int64(5)
+		thread := domain.Thread{
+			ID: 100, Subject: "Work", State: domain.ThreadStateOpen,
+			Scope: domain.ThreadScopeTeam, TeamID: &teamID, OwnerUserID: &ownerID, CreatedBy: 11,
+		}
+		base := &stubLifecycleLeaveRepo{
+			thread:       thread,
+			participants: wakeupAuthorParticipants(ownerID, sessID),
+		}
+		repo := &stubTargetedWakeupRepo{
+			stubLifecycleLeaveRepo: base,
+			audience:               domain.CrewAudience{OwnerUserID: ownerID},
+			activeCrew:             true,
+			origin:                 origin,
+			plan:                   plan,
+			planFound:              true,
+		}
+		svc := newLifecycleLeaveTestService(base, now)
+		svc.stores.Availability = readAccessAvailability{}
+		svc.stores.Wakeups = repo
+		svc.stores.PlanWakeups = repo
+		return svc
+	}
+
+	standingOrigin := domain.CrewThreadOrigin{ThreadID: 100, CrewID: 3, Kind: domain.StructureObjectThread, Key: "daily", IsKept: true}
+	svc := newSvc(standingOrigin)
+	_, err := svc.CreateWakeup(context.Background(), ownerActor, CreateWakeupInput{
+		ThreadID: 100, Body: "ping", In: "1h", Seats: []string{"audit"},
+	})
+	var ref *domain.Refusal
+	if !errors.As(err, &ref) || !strings.Contains(ref.WhatToDo, "desk, lead") {
+		t.Fatalf("standing non-participant seat: err=%v, want allowed seats listed", err)
+	}
+	// Non-audience actor must not see the allowed seats list even when targeting an invalid seat.
+	_, err = svc.CreateWakeup(context.Background(), foreignActor, CreateWakeupInput{
+		ThreadID: 100, Body: "ping", In: "1h", Seats: []string{"audit"},
+	})
+	if !errors.As(err, &ref) || strings.Contains(ref.WhatToDo, "desk") || strings.Contains(ref.WhatToDo, "lead") {
+		t.Fatalf("foreign actor saw allowed seats: err=%v", err)
+	}
+
+	tplOrigin := domain.CrewThreadOrigin{ThreadID: 100, CrewID: 3, Kind: domain.StructureObjectTemplate, Key: "review"}
+	tplSvc := newSvc(tplOrigin)
+	if _, err := tplSvc.CreateWakeup(context.Background(), ownerActor, CreateWakeupInput{
+		ThreadID: 100, Body: "ping", In: "1h", Seats: []string{"audit"},
+	}); err != nil {
+		t.Fatalf("template participating seat failed: %v", err)
+	}
+	_, err = tplSvc.CreateWakeup(context.Background(), ownerActor, CreateWakeupInput{
+		ThreadID: 100, Body: "ping", In: "1h", Seats: []string{"desk"},
+	})
+	if !errors.As(err, &ref) || !strings.Contains(ref.WhatToDo, "audit") {
+		t.Fatalf("template non-participant seat: err=%v, want audit listed", err)
 	}
 }

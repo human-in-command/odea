@@ -105,14 +105,23 @@ func ValidateWakeupTargets(rawSeats []string, self bool) ([]SeatKey, bool, *Refu
 	return seats, self, nil
 }
 
-func ValidateWakeupSeatsInPlan(seats []SeatKey, plan StructurePlan) *Refusal {
+func ValidateWakeupSeatsInThreadPlan(seats []SeatKey, origin CrewThreadOrigin, plan StructurePlan) *Refusal {
+	allowed := plan.ThreadParticipatingSeats(origin)
+	allowedNames := make([]string, len(allowed))
+	for i, s := range allowed {
+		allowedNames[i] = string(s)
+	}
+	whatToDo := "Omit 'seats'; no seat participates in this thread."
+	if len(allowedNames) > 0 {
+		whatToDo = fmt.Sprintf("Choose from the seats participating in this thread: %s.", strings.Join(allowedNames, ", "))
+	}
 	for _, key := range seats {
-		if _, known := plan.seat(key); !known {
+		if !slices.Contains(allowed, key) {
 			return InvalidInput(
 				apiv3.CodeInvalidField,
-				fmt.Sprintf("Seat %q does not exist in this crew's plan.", key),
-				"Use a seat key defined in the crew's structure.",
-				apiv3.FieldProblem{Name: "seats", Problem: fmt.Sprintf("unknown seat %q", key)},
+				fmt.Sprintf("Seat %q does not participate in this thread.", key),
+				whatToDo,
+				apiv3.FieldProblem{Name: "seats", Problem: fmt.Sprintf("seat %q does not participate in this thread", key)},
 			)
 		}
 	}

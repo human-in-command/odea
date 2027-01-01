@@ -18,12 +18,37 @@ func TestValidateWakeupTargets(t *testing.T) {
 	if _, _, ref := ValidateWakeupTargets([]string{"  "}, false); ref == nil {
 		t.Fatal("expected refusal for empty seat key")
 	}
-	plan := StructurePlan{Seats: []Seat{{Key: "desk"}, {Key: "billing"}}}
-	if ref := ValidateWakeupSeatsInPlan([]SeatKey{"desk"}, plan); ref != nil {
-		t.Fatalf("unexpected refusal: %v", ref)
+	plan := StructurePlan{
+		Seats: []Seat{{Key: "desk"}, {Key: "billing"}, {Key: "other"}},
+		Threads: []PlanThread{{
+			Key: "daily",
+			Participants: []PlanParticipant{
+				{Party: PlanPartySeat, Seat: "desk", Entry: PlanParticipantPresent},
+				{Party: PlanPartySeat, Seat: "billing", Entry: PlanParticipantMayEnter},
+			},
+		}},
+		Templates: []PlanThread{{
+			Key: "case",
+			Participants: []PlanParticipant{
+				{Party: PlanPartySeat, Seat: "billing", Entry: PlanParticipantPresent},
+			},
+		}},
 	}
-	if ref := ValidateWakeupSeatsInPlan([]SeatKey{"unknown"}, plan); ref == nil {
-		t.Fatal("expected refusal for unknown seat")
+	daily := CrewThreadOrigin{Kind: StructureObjectThread, Key: "daily", IsKept: true}
+	if ref := ValidateWakeupSeatsInThreadPlan([]SeatKey{"desk", "billing"}, daily, plan); ref != nil {
+		t.Fatalf("unexpected refusal for participating seats: %v", ref)
+	}
+	ref = ValidateWakeupSeatsInThreadPlan([]SeatKey{"other"}, daily, plan)
+	if ref == nil || ref.WhatToDo != "Choose from the seats participating in this thread: desk, billing." {
+		t.Fatalf("got refusal=%v, want participating seats listed", ref)
+	}
+	tpl := CrewThreadOrigin{Kind: StructureObjectTemplate, Key: "case"}
+	if ref := ValidateWakeupSeatsInThreadPlan([]SeatKey{"billing"}, tpl, plan); ref != nil {
+		t.Fatalf("unexpected refusal for template seat: %v", ref)
+	}
+	ref = ValidateWakeupSeatsInThreadPlan([]SeatKey{"desk"}, tpl, plan)
+	if ref == nil || ref.WhatToDo != "Choose from the seats participating in this thread: billing." {
+		t.Fatalf("template got refusal=%v, want billing listed", ref)
 	}
 }
 

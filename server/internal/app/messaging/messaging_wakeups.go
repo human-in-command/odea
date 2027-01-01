@@ -188,7 +188,7 @@ func (s *Service) resolveWakeupScopeTargets(ctx context.Context, threadID int64,
 		if !found || isRemoved {
 			return nil, nil, seatWakeupUnavailableRefusal()
 		}
-		if seatRef := domain.ValidateWakeupSeatsInPlan(targetSeats, plan); seatRef != nil {
+		if seatRef := domain.ValidateWakeupSeatsInThreadPlan(targetSeats, origin, plan); seatRef != nil {
 			return nil, nil, seatRef
 		}
 		return &origin.CrewID, nil, nil

@@ -56,6 +56,35 @@ func (thread PlanThread) presentSeats() []SeatKey {
 	return seats
 }
 
+func (thread PlanThread) ParticipatingSeats() []SeatKey {
+	var seats []SeatKey
+	for _, participant := range thread.Participants {
+		if participant.Party == PlanPartySeat && participant.Seat != "" && !slices.Contains(seats, participant.Seat) {
+			seats = append(seats, participant.Seat)
+		}
+	}
+	return seats
+}
+
+func (plan StructurePlan) ThreadParticipatingSeats(origin CrewThreadOrigin) []SeatKey {
+	var thread PlanThread
+	switch origin.Kind {
+	case StructureObjectThread:
+		if !origin.IsKept {
+			return nil
+		}
+		thread = findPlanThread(plan.Threads, origin.Key)
+	case StructureObjectTemplate:
+		thread = findPlanThread(plan.Templates, origin.Key)
+	default:
+		return nil
+	}
+	if thread.Key == "" {
+		return nil
+	}
+	return thread.ParticipatingSeats()
+}
+
 func (opening *SeatThreadOpening) lists(template PlanThreadKey) bool {
 	return opening != nil && slices.ContainsFunc(opening.Templates, func(entry SeatThreadTemplate) bool {
 		return entry.Template == template
