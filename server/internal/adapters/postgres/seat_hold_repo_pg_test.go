@@ -72,7 +72,7 @@ func TestSeatHoldsFollowTheLineagePG(t *testing.T) {
 
 	first, colleague := bench.declare("aaaaa"), bench.declare("bbbbb")
 	hold := func(crew, session int64) (int64, error) {
-		return bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, bench.now)
+		return bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, domain.SeatPlacement{ByOwner: true}, bench.now)
 	}
 	kept, err := hold(crews[0], first)
 	if err != nil {
@@ -125,7 +125,7 @@ func TestSuccessorKeepsOnePlacePG(t *testing.T) {
 	shop, night := bench.crew("Shop"), bench.crew("Shop at night")
 	hold := func(crew, session int64) int64 {
 		t.Helper()
-		id, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, bench.now)
+		id, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, domain.SeatPlacement{ByOwner: true}, bench.now)
 		if err != nil {
 			t.Fatalf("hold a seat of crew %d for %d: %v", crew, session, err)
 		}
@@ -171,11 +171,11 @@ func TestLaunchReservesAPlacePG(t *testing.T) {
 	shop := bench.crew("Shop")
 	launcher := bench.declare("aaaaa")
 	action, late := bench.launch(launcher), bench.launch(launcher)
-	reserved, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", action, bench.now)
+	reserved, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", action, domain.SeatPlacement{ByOwner: true}, bench.now)
 	if err != nil {
 		t.Fatalf("reserve a place: %v", err)
 	}
-	if _, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", action, bench.now); !errors.Is(err, domain.ErrConflict) {
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", action, domain.SeatPlacement{ByOwner: true}, bench.now); !errors.Is(err, domain.ErrConflict) {
 		t.Errorf("reserve twice for one launch: %v, want a conflict", err)
 	}
 	counts, err := bench.count(bench.user, shop)
@@ -197,7 +197,7 @@ func TestLaunchReservesAPlacePG(t *testing.T) {
 		t.Errorf("the filled place = %+v, %v", holds, err)
 	}
 
-	expired, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", late, bench.now)
+	expired, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", late, domain.SeatPlacement{ByOwner: true}, bench.now)
 	if err != nil {
 		t.Fatalf("reserve a second place: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestLaunchReservesAPlacePG(t *testing.T) {
 	if err != nil || len(holds) != 2 || holds[1].ID != expired || holds[1].End != domain.SeatHoldLaunchFailed {
 		t.Errorf("the place of an expired launch = %+v, %v", holds, err)
 	}
-	if _, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", late, bench.now); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", late, domain.SeatPlacement{ByOwner: true}, bench.now); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("reserve for a launch already over: %v, want not found", err)
 	}
 	if failed, err := postgres.NewWorkerRepo(bench.pool).FailOrphanAction(ctx, action, domain.ActionStateRequested, []byte(`{}`), bench.now); err != nil || !failed {
@@ -222,7 +222,7 @@ func TestLaunchReservesAPlacePG(t *testing.T) {
 	bench.open(shop, arrived, latecomer)
 
 	again := bench.launch(launcher)
-	second, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", again, bench.now)
+	second, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "desk", again, domain.SeatPlacement{ByOwner: true}, bench.now)
 	if err != nil {
 		t.Fatalf("reserve a place for a seated session: %v", err)
 	}
@@ -233,7 +233,7 @@ func TestLaunchReservesAPlacePG(t *testing.T) {
 	bench.open(shop, arrived, latecomer)
 
 	silent := bench.launch(launcher)
-	if _, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "billing", silent, bench.now); err != nil {
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, shop, "billing", silent, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
 		t.Fatalf("reserve a place in another seat: %v", err)
 	}
 	pgExec(t, ctx, bench.pool, `UPDATE actions SET state = 'done', finished_at = $2 WHERE id = $1`, silent, bench.now)
@@ -250,7 +250,7 @@ func TestLaunchReservesAPlacePG(t *testing.T) {
 	}
 
 	unrelated := bench.session(bench.claude, "", nil)
-	if _, err := bench.crews.HoldSeat(ctx, bench.user, shop, "desk", unrelated, bench.now); err != nil {
+	if _, err := bench.crews.HoldSeat(ctx, bench.user, shop, "desk", unrelated, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
 		t.Errorf("a session without a lineage takes a place: %v", err)
 	}
 }
@@ -269,7 +269,7 @@ func TestCountingPlacesWaitsForTheCrewPG(t *testing.T) {
 				if err != nil || counts["desk"] >= 1 {
 					return err
 				}
-				_, err = bench.crews.HoldSeat(txCtx, bench.user, shop, "desk", session, bench.now)
+				_, err = bench.crews.HoldSeat(txCtx, bench.user, shop, "desk", session, domain.SeatPlacement{ByOwner: true}, bench.now)
 				return err
 			})
 		})

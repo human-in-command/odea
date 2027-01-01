@@ -33,7 +33,7 @@ func (bench *structureBench) crewOf(atMost int) int64 {
 
 func (bench *structureBench) seat(crew, session int64) int64 {
 	bench.t.Helper()
-	hold, err := bench.crews.HoldSeat(bench.ctx, bench.user, crew, "desk", session, bench.now)
+	hold, err := bench.crews.HoldSeat(bench.ctx, bench.user, crew, "desk", session, domain.SeatPlacement{ByOwner: true}, bench.now)
 	if err != nil {
 		bench.t.Fatalf("seat session %d: %v", session, err)
 	}
@@ -207,7 +207,7 @@ func TestLateSessionNeverTakesAGivenSeatPG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	crew, launcher := bench.crewOf(1), bench.declare("aaaaa")
 	action := bench.launch(launcher)
-	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", action, bench.now); err != nil {
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", action, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
 		t.Fatalf("reserve: %v", err)
 	}
 	if failed, err := postgres.NewWorkerRepo(bench.pool).FailOrphanAction(ctx, action, domain.ActionStateRequested, []byte(`{}`), bench.now); err != nil || !failed {
@@ -243,7 +243,7 @@ func TestRetriedLaunchKeepsItsPlacePG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	crew, launcher := bench.crewOf(1), bench.declare("aaaaa")
 	first, second := bench.launch(launcher), bench.launch(launcher)
-	reserved, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", first, bench.now)
+	reserved, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", first, domain.SeatPlacement{ByOwner: true}, bench.now)
 	if err != nil {
 		t.Fatalf("reserve: %v", err)
 	}

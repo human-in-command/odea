@@ -244,7 +244,7 @@ func TestStructureOfAnotherUserIsNotFoundPG(t *testing.T) {
 		t.Fatalf("create a crew: %v", err)
 	}
 	session := bench.declare("aaaaa")
-	hold, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, bench.now)
+	hold, err := bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, domain.SeatPlacement{ByOwner: true}, bench.now)
 	if err != nil {
 		t.Fatalf("hold a seat: %v", err)
 	}
@@ -273,7 +273,7 @@ func TestStructureOfAnotherUserIsNotFoundPG(t *testing.T) {
 		},
 		"read a crew": func() error { _, err := bench.crews.GetCrew(ctx, stranger, crew); return err },
 		"hold a seat": func() error {
-			_, err := bench.crews.HoldSeat(ctx, stranger, crew, "desk", session, bench.now)
+			_, err := bench.crews.HoldSeat(ctx, stranger, crew, "desk", session, domain.SeatPlacement{ByOwner: true}, bench.now)
 			return err
 		},
 		"count the holds": func() error { _, err := bench.count(stranger, crew); return err },
@@ -296,10 +296,10 @@ func TestStructureOfAnotherUserIsNotFoundPG(t *testing.T) {
 	}
 
 	action := bench.launch(bench.declare("bbbbb"))
-	if _, err := bench.crews.ReserveSeat(ctx, stranger, crew, "desk", action, bench.now); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := bench.crews.ReserveSeat(ctx, stranger, crew, "desk", action, domain.SeatPlacement{ByOwner: true}, bench.now); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("reserve a place as another user: %v, want not found", err)
 	}
-	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", action, bench.now); err != nil {
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", action, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
 		t.Errorf("reserve a place as the owner: %v", err)
 	}
 

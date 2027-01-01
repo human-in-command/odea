@@ -144,13 +144,13 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	if txErr != nil || !attached {
 		return result, txErr
 	}
-	if txErr = s.seatLaunchedSessionInTx(txCtx, act, sess, now); txErr != nil {
-		return result, txErr
-	}
 	if availabilityID > 0 {
 		if txErr = s.stores.SpawnActions.LinkAvailabilityLiaison(txCtx, availabilityID, sess.ID); txErr != nil {
 			return result, txErr
 		}
+	}
+	if txErr = s.seatLaunchedSessionInTx(txCtx, act, sess, now); txErr != nil {
+		return result, txErr
 	}
 	// Resolve any handoff associated with this spawn action (by parameter or action_id).
 	result.handoffCompleted, result.completedHandoffID, result.transferredThreads, txErr = s.handoffs.CompleteHandoffInAttachTx(

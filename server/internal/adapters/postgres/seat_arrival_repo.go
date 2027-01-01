@@ -51,7 +51,7 @@ func (r *OrchestrationRepo) SeatLaunchedSession(ctx context.Context, actionID, s
 			return err
 		}
 		lineageID, err := lockSeatHolderLineage(txCtx, querier, reserved.ownerUserID, sessionID)
-		if errors.Is(err, domain.ErrNotFound) {
+		if errors.Is(err, domain.ErrNotFound) || errors.Is(err, domain.ErrSeatForLiaison) {
 			return nil
 		}
 		if err != nil {
@@ -96,7 +96,7 @@ func returnLineageToSeat(ctx context.Context, querier Querier, crypto contentCry
 	var lineageID *int64
 	if err := querier.QueryRow(ctx, `
 		SELECT (SELECT l.id FROM session_lineages l WHERE l.id = s.lineage_id AND l.current_session_id = s.id)
-		FROM sessions s WHERE s.id = $1 AND s.ended_at IS NULL
+		FROM sessions s WHERE s.id = $1 AND s.ended_at IS NULL AND NOT `+liaisonSessionSQL("s.id")+`
 	`, sessionID).Scan(&lineageID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("read the lineage of session %d: %w", sessionID, err)
 	}
@@ -116,27 +116,10 @@ func returnToSeat(ctx context.Context, querier Querier, crypto contentCrypto, fo
 	if err := lockOwnedCrew(ctx, querier, former.ownerUserID, former.hold.CrewID); err != nil {
 		return "", false, err
 	}
-	var stored string
-	var keyID *string
-	var taken int
-	if err := querier.QueryRow(ctx, `
-		SELECT v.plan, v.content_key_id,
-		       (SELECT count(*) FROM seat_holds h WHERE h.crew_id = c.id AND h.seat_key = $2 AND h.ended_at IS NULL)
-		FROM crews c
-		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
-		WHERE c.id = $1
-	`, former.hold.CrewID, string(former.hold.Seat)).Scan(&stored, &keyID, &taken); err != nil {
-		return "", false, fmt.Errorf("read the plan of crew %d: %w", former.hold.CrewID, err)
-	}
-	opened, err := crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", former.ownerUserID), keyID, stored)
+	seat, planned, taken, err := readCrewSeat(ctx, querier, crypto, former.ownerUserID, former.hold.CrewID, former.hold.Seat)
 	if err != nil {
-		return "", false, fmt.Errorf("open the plan of crew %d: %w", former.hold.CrewID, err)
+		return "", false, err
 	}
-	var plan domain.StructurePlan
-	if err := json.Unmarshal([]byte(opened), &plan); err != nil {
-		return "", false, fmt.Errorf("decode the plan of crew %d: %w", former.hold.CrewID, err)
-	}
-	seat, planned := plan.SeatOf(former.hold.Seat)
 	if !planned {
 		return string(former.hold.Seat), false, nil
 	}
@@ -148,6 +131,31 @@ func returnToSeat(ctx context.Context, querier Querier, crypto contentCrypto, fo
 		return seat.Name, false, nil
 	}
 	return seat.Name, err == nil, err
+}
+
+func readCrewSeat(ctx context.Context, querier Querier, crypto contentCrypto, ownerUserID, crewID int64, key domain.SeatKey) (domain.Seat, bool, int, error) {
+	var stored string
+	var keyID *string
+	var taken int
+	if err := querier.QueryRow(ctx, `
+		SELECT v.plan, v.content_key_id,
+		       (SELECT count(*) FROM seat_holds h WHERE h.crew_id = c.id AND h.seat_key = $2 AND h.ended_at IS NULL)
+		FROM crews c
+		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
+		WHERE c.id = $1
+	`, crewID, string(key)).Scan(&stored, &keyID, &taken); err != nil {
+		return domain.Seat{}, false, 0, fmt.Errorf("read the plan of crew %d: %w", crewID, err)
+	}
+	opened, err := crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), keyID, stored)
+	if err != nil {
+		return domain.Seat{}, false, 0, fmt.Errorf("open the plan of crew %d: %w", crewID, err)
+	}
+	var plan domain.StructurePlan
+	if err := json.Unmarshal([]byte(opened), &plan); err != nil {
+		return domain.Seat{}, false, 0, fmt.Errorf("decode the plan of crew %d: %w", crewID, err)
+	}
+	seat, planned := plan.SeatOf(key)
+	return seat, planned, taken, nil
 }
 
 func (r *OrchestrationRepo) RepeatSeatReservation(ctx context.Context, failedActionID, nextActionID int64, now time.Time) error {
