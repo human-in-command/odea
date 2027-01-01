@@ -58,6 +58,9 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 		return err
 	}
 	for _, thread := range plan.Threads {
+		if err := s.threadEntries.SettlePlanWake(ctx, change.Kept[thread.Key], thread.WakeRuleOf(seated)); err != nil {
+			return err
+		}
 		if err := s.threads.PinThreadDocuments(ctx, change.Kept[thread.Key], version.PinsOf(thread, chosen), now); err != nil {
 			return err
 		}

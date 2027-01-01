@@ -54,7 +54,33 @@ func enterSeatThreads(ctx context.Context, querier Querier, crypto contentCrypto
 	`, crewID, textKeys(plan.ThreadsPresentToSeat(domain.SeatKey(seat)))); err != nil {
 		return fmt.Errorf("list the threads of seat %s of crew %d: %w", seat, crewID, err)
 	}
-	return enterStandingThreads(ctx, querier, crypto, sessionID, threadIDs, now)
+	if err := enterStandingThreads(ctx, querier, crypto, sessionID, threadIDs, now); err != nil {
+		return err
+	}
+	if _, err := querier.Exec(ctx, `
+		UPDATE thread_participants tp SET woken_by_all = ct.plan_key <> ALL($3::text[])
+		FROM crew_threads ct
+		WHERE ct.crew_id = $1 AND ct.plan_object = 'thread' AND ct.left_plan_at IS NULL
+		  AND tp.thread_id = ct.thread_id AND tp.session_id = $2
+		  AND tp.woken_by_all <> (ct.plan_key <> ALL($3::text[]))
+	`, crewID, sessionID, textKeys(plan.ThreadsQuietToSeat(domain.SeatKey(seat)))); err != nil {
+		return fmt.Errorf("settle what wakes session %d in the threads of crew %d: %w", sessionID, crewID, err)
+	}
+	return nil
+}
+
+func settlePlanWake(ctx context.Context, querier Querier, threadID int64, rule domain.PlanWakeRule) error {
+	if len(rule.Sessions) == 0 {
+		return nil
+	}
+	if _, err := querier.Exec(ctx, `
+		UPDATE thread_participants SET woken_by_all = session_id <> ALL(COALESCE($3::bigint[], '{}'))
+		WHERE thread_id = $1 AND session_id = ANY($2::bigint[])
+		  AND woken_by_all <> (session_id <> ALL(COALESCE($3::bigint[], '{}')))
+	`, threadID, rule.Sessions, rule.Quiet); err != nil {
+		return fmt.Errorf("settle what wakes the seats in thread %d: %w", threadID, err)
+	}
+	return nil
 }
 
 func enterStandingThreads(ctx context.Context, querier Querier, crypto contentCrypto, sessionID int64, threadIDs []int64, now time.Time) error {

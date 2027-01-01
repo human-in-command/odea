@@ -57,3 +57,7 @@ func (r *MessagingRepo) FindPlanThreadEntry(ctx context.Context, threadID, sessi
 	}
 	return entry, true, nil
 }
+
+func (r *MessagingRepo) SettlePlanWake(ctx context.Context, threadID int64, rule domain.PlanWakeRule) error {
+	return settlePlanWake(ctx, QuerierFromContext(ctx, r.pool), threadID, rule)
+}

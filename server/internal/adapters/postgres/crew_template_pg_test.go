@@ -43,7 +43,7 @@ func reviewPlan() domain.StructurePlan {
 	reader.Key, reader.Name, reader.Above = "reader", "Reader", "lead"
 	plan.Seats = append(plan.Seats, lead, reader)
 	present := func(seat domain.SeatKey) domain.PlanParticipant {
-		return domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: seat, Entry: domain.PlanParticipantPresent}
+		return domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: seat, Entry: domain.PlanParticipantPresent, WokenByAll: true}
 	}
 	plan.Threads[0].Participants = append(plan.Threads[0].Participants, present("lead"), present("reader"))
 	review := domain.PlanThread{
@@ -267,4 +267,31 @@ func TestTheFollowedVersionSaysWhoEntersAThreadOfATemplatePG(t *testing.T) {
 	pgExec(t, ctx, bench.pool, `UPDATE crews SET structure_id = $2, version_number = 1 WHERE id = $1`, bench.crew, version)
 	enters("a template that the followed version no longer has", next, bench.freeReader, false)
 	bench.present(thread, bench.desk, bench.freeReader)
+}
+
+func TestASeatOfATemplateSleepsThroughOrdinaryMessagesPG(t *testing.T) {
+	ctx, bench := newReviewBench(t)
+	joined := bench.openFrom("incident")
+	if _, err := bench.templates().JoinThread(ctx, bench.agent(bench.freeReader), joined, "to help"); err != nil {
+		t.Fatalf("join: %v", err)
+	}
+	bench.wokenByAll(joined, bench.desk, true)
+	bench.wokenByAll(joined, bench.freeReader, false)
+	invited := bench.openFrom("incident")
+	if _, err := bench.templates().InviteParticipant(ctx, bench.agent(bench.desk), messagingapp.InviteParticipantInput{ThreadID: invited, AgentRef: "web-claude@laptop#ddddd", Reason: "to help"}); err != nil {
+		t.Fatalf("invite: %v", err)
+	}
+	bench.wokenByAll(invited, bench.freeReader, false)
+
+	bench.ask(bench.openFrom("plain"), "web-claude@laptop#ccccc")
+	ordinary := bench.openFrom("plain")
+	bench.wokenByAll(ordinary, bench.freeReader, true)
+	quiet := reviewPlan()
+	quiet.Templates[1].Participants[1].WokenByAll = false
+	version := bench.create(quiet, map[domain.PlanDocumentKey]int64{"rules": bench.rules})
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET structure_id = $2, version_number = 1 WHERE id = $1`, bench.crew, version)
+	opened := bench.openFrom("plain")
+	bench.wokenByAll(opened, bench.desk, true)
+	bench.wokenByAll(opened, bench.freeReader, false)
+	bench.wokenByAll(ordinary, bench.freeReader, true)
 }
