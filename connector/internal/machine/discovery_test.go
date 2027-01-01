@@ -185,11 +185,11 @@ func TestExclusiveLock(t *testing.T) {
 }
 
 func TestDiscoveryConfExcludesDriveRoot(t *testing.T) {
-	d := RealPath(t.TempDir())
-	t.Chdir(d)
-	realDir := filepath.Join(d, "projects")
-	for _, p := range []string{realDir, filepath.Join(d, `C:\`), filepath.Join(d, "C:")} {
-		if err := os.MkdirAll(p, 0o700); err != nil {
+	dir := RealPath(t.TempDir())
+	t.Chdir(dir)
+	realDir := filepath.Join(dir, "projects")
+	for _, entry := range []string{realDir, filepath.Join(dir, `C:\`), filepath.Join(dir, "C:")} {
+		if err := os.MkdirAll(entry, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -198,8 +198,8 @@ func TestDiscoveryConfExcludesDriveRoot(t *testing.T) {
 			Roots: []string{`C:\`, `C:/`, realDir},
 		},
 	}
-	r := DiscoveryConf(conf)
-	if r == nil || len(r.Roots) != 1 || r.Roots[0] != realDir {
-		t.Fatalf("expected only %q, got %+v", realDir, r)
+	rules := DiscoveryConf(conf)
+	if rules == nil || len(rules.Roots) != 1 || rules.Roots[0] != realDir {
+		t.Fatalf("expected only %q, got %+v", realDir, rules)
 	}
 }

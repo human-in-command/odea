@@ -362,12 +362,12 @@ func ListDir(path string, r *contract.Rules, approved func(string) bool) (*contr
 	return out, nil
 }
 
-func isDriveRoot(p string) bool {
-	if len(p) < 3 || !isLetter(p[0]) || p[1] != ':' {
+func isDriveRoot(path string) bool {
+	if len(path) < 3 || !isLetter(path[0]) || path[1] != ':' {
 		return false
 	}
-	for i := 2; i < len(p); i++ {
-		if p[i] != '\\' && p[i] != '/' {
+	for idx := 2; idx < len(path); idx++ {
+		if path[idx] != '\\' && path[idx] != '/' {
 			return false
 		}
 	}
