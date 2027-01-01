@@ -472,7 +472,7 @@ func silentlyCancelPendingHandoffNotesTx(
 			}
 			affected++
 		}
-		return freeEndedSeats(txCtx, q, now, sessionID)
+		return freeEndedSeats(txCtx, &CrewRepo{pool: pool, crypto: crypto}, now, sessionID)
 	})
 	return affected, err
 }
@@ -517,7 +517,7 @@ func abandonHandoffTx(
 		}
 		matched = row
 		found = true
-		return freeEndedSeats(txCtx, q, now, row.sessionID)
+		return freeEndedSeats(txCtx, &CrewRepo{pool: pool, crypto: crypto}, now, row.sessionID)
 	})
 	return matched, found, err
 }

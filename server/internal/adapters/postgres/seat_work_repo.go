@@ -85,6 +85,9 @@ func (r *CrewRepo) PassRequests(ctx context.Context, pass domain.SeatRequestPass
 		`, passed, pass.FromSessions, pass.ToSession); err != nil {
 			return fmt.Errorf("drop the requests that session %d already has: %w", pass.ToSession, err)
 		}
+		if err := restartSeatWaits(txCtx, querier, passed, pass, now); err != nil {
+			return err
+		}
 		if _, err := querier.Exec(txCtx, `
 			UPDATE request_statuses rs
 			SET agent_id = holder.agent_id, session_id = holder.id, started_at = NULL, eta_minutes = NULL,
@@ -105,6 +108,27 @@ func (r *CrewRepo) PassRequests(ctx context.Context, pass domain.SeatRequestPass
 		return r.enterForRequests(txCtx, querier, passed, pass.ToSession, now)
 	})
 	return passed, err
+}
+
+func restartSeatWaits(ctx context.Context, querier Querier, messageIDs []int64, pass domain.SeatRequestPass, now time.Time) error {
+	if _, err := querier.Exec(ctx, `
+		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, has_announced, left_seats)
+		SELECT receiving.crew_id, rs.id, receiving.seat_key, $4::timestamptz, rs.eta_minutes IS NOT NULL,
+		       array_remove(ARRAY[NULLIF(leaving.seat_key, receiving.seat_key)], NULL)
+		FROM request_statuses rs
+		JOIN messages m ON m.id = rs.message_id
+		JOIN sessions former ON former.id = rs.session_id
+		JOIN sessions holder ON holder.id = $3
+		JOIN seat_holds receiving ON receiving.lineage_id = holder.lineage_id AND receiving.ended_at IS NULL AND receiving.seat_key IS NOT NULL
+		LEFT JOIN seat_holds leaving ON leaving.lineage_id = former.lineage_id AND leaving.crew_id = receiving.crew_id AND leaving.ended_at IS NULL
+		WHERE rs.message_id = ANY($1::bigint[]) AND rs.session_id = ANY($2::bigint[]) AND `+openRequestRowSQL("m", "rs")+`
+		ON CONFLICT (request_status_id) WHERE request_status_id IS NOT NULL
+		DO UPDATE SET crew_id = EXCLUDED.crew_id, seat_key = EXCLUDED.seat_key, asked_at = EXCLUDED.asked_at, reminded_at = NULL,
+		              has_announced = seat_waits.has_announced OR EXCLUDED.has_announced, left_seats = seat_waits.left_seats || EXCLUDED.left_seats
+	`, messageIDs, pass.FromSessions, pass.ToSession, now); err != nil {
+		return fmt.Errorf("count again the time of the requests passed to session %d: %w", pass.ToSession, err)
+	}
+	return nil
 }
 
 func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRequestPass) ([]int64, error) {

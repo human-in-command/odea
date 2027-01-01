@@ -53,6 +53,7 @@ func closeEndedSessionRequests(
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
 		  AND `+openRequestRowSQL("m", "rs")+`
+		  AND NOT `+keptBySeatWaitSQL+`
 		  AND (
 		      rs.session_id = $1
 		      OR (

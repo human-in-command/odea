@@ -97,6 +97,11 @@ var requestFollowupCandidatesSQL = `
 	  AND msg.author_agent IS NOT NULL AND msg.created_at >= $1
 	  AND t.state = 'open' AND t.archived_at IS NULL
 	  AND NOT (ha.agent_type = 'human' OR COALESCE(hm.is_interface, FALSE))
+	  AND NOT ` + keptBySeatWaitSQL + `
+	  AND NOT EXISTS (
+		SELECT 1 FROM seat_holds held JOIN crews c ON c.id = held.crew_id AND c.removed_at IS NULL
+		WHERE held.lineage_id = hs.lineage_id AND held.ended_at IS NULL AND held.seat_key IS NOT NULL
+	  )
 	ORDER BY rs.id`
 
 func (r *WorkerRepo) RequestFollowupReleasedAt(ctx context.Context) (time.Time, error) {

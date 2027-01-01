@@ -219,7 +219,7 @@ func (r *WorkerRepo) SilentlyCancelHandoff(ctx context.Context, handoffID int64,
 			return err
 		}
 		cancelled = true
-		return freeEndedSeats(txCtx, q, now, locked.sessionID)
+		return freeEndedSeats(txCtx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, locked.sessionID)
 	})
 	if err != nil {
 		return false, fmt.Errorf("silently cancel handoff %d: %w", handoffID, err)
