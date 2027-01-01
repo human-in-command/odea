@@ -204,6 +204,7 @@ type Capabilities struct {
 	Inventory              *StoredInventory   `json:"inventory"`
 	LocalAllowedGlobalMCPs *[]string          `json:"local_allowed_global_mcps"`
 	Scopes                 *MachineScopes     `json:"scopes"`
+	Linger                 LingerState        `json:"linger"`
 	// Tool account facts.
 	Identifier    json.RawMessage            `json:"identifier"`
 	ProviderLabel string                     `json:"provider_label"`

@@ -22030,6 +22030,15 @@ components:
             - $ref: '#/components/schemas/MachineScopes'
             - type: 'null'
           title: Scopes
+        linger:
+          anyOf:
+            - type: string
+              enum:
+                - active
+                - inactive
+                - not_applicable
+            - type: 'null'
+          title: Linger
       additionalProperties: false
       type: object
       required:
@@ -33197,6 +33206,12 @@ components:
           type: integer
         launches_elsewhere:
           type: boolean
+        linger:
+          type: string
+          enum:
+            - active
+            - inactive
+            - not_applicable
         load:
           $ref: '#/components/schemas/Apiv3MachineLoad'
         machine:
