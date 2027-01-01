@@ -82,12 +82,16 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 			return LaunchSessionResult{}, domain.StarterUnavailableRefusal(mach.Name, sel.Tool)
 		}
 	}
+	if err := s.checkLaunchedSeat(ctx, actor, in.Seat); err != nil {
+		return LaunchSessionResult{}, err
+	}
 	creation, err := s.launchCreateTargetThread(ctx, actor, in, actor.UserID, in.ThreadID)
 	if err != nil {
 		return LaunchSessionResult{}, err
 	}
 	now := s.clock.Now().UTC()
 	input := launchCreationInputFor(actor.UserID, actor, in, mach, creation.threadID, inTeamThread, creation.docsAttached, creation.attachedDocs, sel, rank, finalized.levelFallback, finalized.warning, finalized.resolvedRepo, finalized.resolvedCWD, prepared.originThreadID, finalized.approvedBy, prepared.taskContract, creation.subject, snap.ownerAccounts, now)
+	input.level = finalized.level
 	input.confirmMajor = finalized.confirmMajor
 	result, err := s.persistLaunchAction(ctx, input)
 	if err != nil {
@@ -116,6 +120,7 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 		Warning:        finalized.warning,
 		AttachedDocs:   result.attachedDocs,
 		TaskContract:   prepared.taskContract,
+		Seat:           result.seat,
 	}, nil
 }
 

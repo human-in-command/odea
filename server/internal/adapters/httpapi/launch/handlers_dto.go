@@ -127,5 +127,8 @@ func LaunchResultToJSON(res launchapp.LaunchSessionResult) LaunchResultJSON {
 		warning := res.Warning
 		out.Warning = &warning
 	}
+	if res.Seat != nil {
+		out.Seat = &apiv3.LaunchSeat{Held: string(res.Seat.Seat), CountsFor: string(res.Seat.Counted()), LevelUnknown: res.Seat.LevelUnknown}
+	}
 	return out
 }
