@@ -71,12 +71,8 @@ func TestEveryLaunchingToolDeclaresWhatItDoesWithThePermission(t *testing.T) {
 		vibe.Tool:        unprompted,
 	}
 	for _, tool := range all(t) {
-		if _, launches := tool.(contract.Launches); !launches {
-			continue
-		}
-		reader, ok := tool.(contract.ReadsPermission)
-		if !ok {
-			t.Errorf("%s launches without declaring its permission effect", tool.Name())
+		reader, launches := tool.(contract.Launches)
+		if !launches {
 			continue
 		}
 		for rank, value := range permissionProbes {

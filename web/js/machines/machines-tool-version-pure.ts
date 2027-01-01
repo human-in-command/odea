@@ -30,3 +30,16 @@ export function toolVersionNote(t: { status?: string | null; version?: string | 
   }
   return null;
 }
+
+export type PermissionDeclaration = { permission?: string | null, permission_effect?: string | null };
+
+const PERMISSION_KEYS: Record<string, string> = {
+  ignored: 'machines.permission_ignored',
+  writes_limited: 'machines.permission_writes_limited',
+  refused: 'machines.permission_refused',
+};
+
+export function toolPermissionNote(declared: PermissionDeclaration | null | undefined): { key: string, value: string } | null {
+  const key = PERMISSION_KEYS[declared?.permission_effect || ''];
+  return key && declared?.permission ? { key, value: declared.permission } : null;
+}

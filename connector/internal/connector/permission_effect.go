@@ -15,7 +15,7 @@ var permissionNotices = map[apiv3.PermissionEffect]string{
 
 func (c *Connector) permissionEffect(name string) apiv3.PermissionEffect {
 	set := c.toolConf(name).Permission
-	reader, ok := c.tool(name).(contract.ReadsPermission)
+	reader, ok := c.tool(name).(contract.Launches)
 	if set == "" || !ok {
 		return ""
 	}

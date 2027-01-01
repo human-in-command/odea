@@ -123,9 +123,6 @@ type Compacts interface {
 type Launches interface {
 	Launch(l Launch) (*LaunchedSession, error)
 	LaunchCondition(inst *Installation) string
-}
-
-type ReadsPermission interface {
 	PermissionEffect(permission string) apiv3.PermissionEffect
 }
 
