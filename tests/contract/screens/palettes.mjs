@@ -6,7 +6,7 @@ import { show } from './nav.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const THEMES = [['sombre', 'Sombre', 'dark']];
+const THEMES = [['sombre', 'Sombre', 'dark'], ['clair', 'Clair', 'light']];
 const PALETTES = { sideral: 'Sid\u00e9ral', emeraude: '\u00c9meraude', forge: 'Forge',
   obsidienne: 'Obsidienne', nocturne: 'Nocturne' };
 const LEVELS = { marked: 'marqu\u00e9', strong: 'tr\u00e8s marqu\u00e9' };

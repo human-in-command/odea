@@ -242,21 +242,12 @@
 }
 :root[data-theme][data-palette="forge"] {
   --view-roof: anvil;
-<<<<<<< HEAD
-  --view-roof-depth: 0.9;
-  --view-foot-flare: 0.22;
-  --view-ground-sides: 6;
-  --view-plate-shape: square;
-  --view-tone-chroma: 0.95;
-  --view-tone-warm: 0.03;
-=======
   --view-roof-depth: 0.6;
   --view-foot-flare: 0.12;
   --view-ground-sides: 6;
   --view-plate-shape: square;
   --view-tone-chroma: 0.95;
   --view-tone-warm: 0.008;
->>>>>>> 2830-palettes
   --view-tone-spread: 1.2;
 }
 :root[data-theme][data-palette="obsidienne"] {
