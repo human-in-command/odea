@@ -4,12 +4,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/config"
@@ -21,11 +23,12 @@ import (
 type fakeProvider struct {
 	calls  atomic.Int32
 	status atomic.Int32
+	body   string
 }
 
 func (f *fakeProvider) RoundTrip(req *http.Request) (*http.Response, error) {
 	f.calls.Add(1)
-	return &http.Response{StatusCode: int(f.status.Load()), Header: http.Header{}, Body: http.NoBody, Request: req}, nil
+	return &http.Response{StatusCode: int(f.status.Load()), Header: http.Header{}, Body: io.NopCloser(strings.NewReader(f.body)), Request: req}, nil
 }
 
 func serveFakeProvider(t *testing.T) (*fakeProvider, string) {
@@ -61,6 +64,7 @@ type storedCase struct {
 	reader  contract.ReadsQuotas
 	account contract.LocalAccount
 	store   func(secret string)
+	guard   *refusedCredentials
 }
 
 func storedCases(t *testing.T, address string) map[string]storedCase {
@@ -82,7 +86,7 @@ func storedCases(t *testing.T, address string) map[string]storedCase {
 	zen := newOpenCodeZen(&config.AccountConfig{KeyFile: zenPath, QuotaURL: address})
 	zen.home, zen.dataHome = dir, ""
 
-	return map[string]storedCase{
+	cases := map[string]storedCase{
 		"login file": {
 			reader:  &Anthropic{login: fakeLoginReader{}},
 			account: contract.LocalAccount{Conf: contract.AccountConf{CredentialsPath: login, UsageURL: address}},
@@ -111,6 +115,24 @@ func storedCases(t *testing.T, address string) map[string]storedCase {
 			},
 		},
 	}
+	for name, tried := range cases {
+		switch reader := tried.reader.(type) {
+		case *Anthropic:
+			tried.guard = &reader.refused
+		case *Cursor:
+			tried.guard = &reader.refused
+		case *OpenRouter:
+			tried.guard = &reader.refused
+		case *Mistral:
+			tried.guard = &reader.refused
+		case *OpenCodeZen:
+			tried.guard = &reader.refused
+		case *Zai:
+			tried.guard = &reader.refused
+		}
+		cases[name] = tried
+	}
+	return cases
 }
 
 func TestRefusedCredentialIsCalledOnce(t *testing.T) {
@@ -136,6 +158,74 @@ func TestRefusedCredentialIsCalledOnce(t *testing.T) {
 				t.Fatalf("calls after new credentials: %d", got)
 			}
 		})
+	}
+}
+
+func TestRefusedCredentialIsTriedAgainEachHour(t *testing.T) {
+	fake, address := serveFakeProvider(t)
+	for name, tried := range storedCases(t, address) {
+		t.Run(name, func(t *testing.T) {
+			now := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
+			tried.guard.now = func() time.Time { return now }
+			tried.store("fake-unchanged")
+			readAfter := func(wait time.Duration, status, calls int) error {
+				t.Helper()
+				now = now.Add(wait)
+				fake.status.Store(int32(status))
+				fake.calls.Store(0)
+				_, err := tried.reader.ReadQuotas(tried.account)
+				if got := int(fake.calls.Load()); (got > 0) != (calls > 0) {
+					t.Fatalf("after %s: %d calls", wait, got)
+				}
+				return err
+			}
+			readAfter(0, http.StatusUnauthorized, 1)
+			readAfter(59*time.Minute, http.StatusOK, 0)
+			readAfter(time.Minute, http.StatusUnauthorized, 1)
+			readAfter(59*time.Minute, http.StatusOK, 0)
+			err := readAfter(time.Minute, http.StatusOK, 1)
+			if unauthorized(err) != nil {
+				t.Fatalf("the same credential valid again is still refused: %v", err)
+			}
+		})
+	}
+}
+
+func TestReadingComesBackAfterTheHour(t *testing.T) {
+	fake, address := serveFakeProvider(t)
+	fake.body = `{"data":{"free_model_daily_requests":{"used":1,"limit":50}}}`
+	tried := storedCases(t, address)["key file"]
+	now := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
+	tried.guard.now = func() time.Time { return now }
+	tried.store("fake-unchanged")
+	fake.status.Store(http.StatusUnauthorized)
+	_, _ = tried.reader.ReadQuotas(tried.account)
+	fake.status.Store(http.StatusOK)
+	now = now.Add(59 * time.Minute)
+	if _, err := tried.reader.ReadQuotas(tried.account); unauthorized(err) == nil || fake.calls.Load() != 1 {
+		t.Fatalf("before the hour: %d calls, %v", fake.calls.Load(), err)
+	}
+	now = now.Add(time.Minute)
+	quotas, err := tried.reader.ReadQuotas(tried.account)
+	if err != nil || len(quotas.Windows) != 1 || fake.calls.Load() != 2 {
+		t.Fatalf("after the hour: %d calls, %v", fake.calls.Load(), err)
+	}
+	if kept := len(tried.guard.refused); kept != 0 {
+		t.Fatalf("accepted credential still remembered: %d", kept)
+	}
+}
+
+func TestOldRefusalsAreForgotten(t *testing.T) {
+	now := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
+	guard := refusedCredentials{now: func() time.Time { return now }}
+	for _, secret := range []string{"fake-first", "fake-second", "fake-third"} {
+		_, _ = guard.read(secret, func() (*contract.Quotas, error) {
+			return nil, &contract.Failure{Reason: "refused", Unauthorized: true}
+		})
+		now = now.Add(refusedRetryEvery)
+	}
+	if kept := len(guard.refused); kept != 1 {
+		t.Fatalf("refusals kept: %d", kept)
 	}
 }
 
