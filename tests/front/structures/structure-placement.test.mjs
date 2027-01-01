@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeSheet, sheetLayout } from '../../../web/js/structures/structure-placement-pure.ts';
+import { placeSheet, sheetLayout, spotBetween } from '../../../web/js/structures/structure-placement-pure.ts';
 import { SUPPORT, crowded } from './structure-plans.mjs';
 
 function overlapping(nodes) {
@@ -89,4 +89,13 @@ test('an unfinished plan is still placed', () => {
   const nodes = placeSheet(draft, { seats: { one: { x: NaN, y: 0 } } });
   assert.equal(nodes.length, 5);
   assert.deepEqual(overlapping(nodes), []);
+});
+
+test('a thread added between two seats that frame a third lands beside the row, on no block', () => {
+  const nodes = placeSheet(SUPPORT);
+  const row = nodes.filter((node) => node.kind === 'seat' && node.key !== 'lead').sort((left, right) => left.x - right.x)
+    .filter((node, _, all) => node.y === all[0].y);
+  const spot = { ...spotBetween(row[0], row[2], nodes), width: 270, height: 66 };
+  assert.deepEqual(overlapping([...nodes, { ...spot, id: 'added' }]).filter((pair) => pair.endsWith('added')), []);
+  assert.ok(Math.abs(spot.y - row[0].y) < 300);
 });

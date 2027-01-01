@@ -208,9 +208,7 @@ export function placeSheet(plan: SheetPlan, layout?: SheetLayout, level: ZoomLev
 
 export function spotBetween(one: Point, other: Point, nodes: readonly SheetNode[]): Point {
   const middle = { x: (one.x + other.x) / 2, y: (one.y + other.y) / 2 };
-  const clear = freeSpot(middle, THREAD_ROOM, nodes);
-  if (Math.hypot(clear.x - middle.x, clear.y - middle.y) <= GAP_Y) return clear;
-  return freeSpot(middle, THREAD_ROOM, nodes.filter((node) => node.kind === 'thread'));
+  return freeSpot(middle, THREAD_ROOM, nodes);
 }
 
 export function sheetLayout(nodes: readonly SheetNode[]): Required<SheetLayout> {

@@ -44,6 +44,7 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
   const links = shape('svg', { class: 'st-links', width: '1', height: '1', 'aria-hidden': 'true' });
   const world = h('div', { class: 'st-world' }) as HTMLElement;
   world.appendChild(links);
+  const grips = shape('svg', { class: 'st-links st-grips', width: '1', height: '1', 'aria-hidden': 'true' });
   const boxes = new Map<string, HTMLElement>();
   let selected: string | null = null;
   let shownLevel = level;
@@ -59,6 +60,8 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
     boxes.set(node.id, box);
     world.appendChild(box);
   }
+
+  world.appendChild(grips);
 
   function paint(): void {
     world.dataset.level = shownLevel;
@@ -77,7 +80,7 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
 
   function redraw(): void {
     const lit = litNodes(plan, selected);
-    while (links.firstChild) links.removeChild(links.firstChild);
+    for (const layer of [links, grips]) while (layer.firstChild) layer.removeChild(layer.firstChild);
     for (const node of nodes) {
       const box = boxes.get(node.id);
       if (!box) continue;
@@ -96,9 +99,11 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
         const { tip, left, right } = line.head;
         group.appendChild(shape('path', { class: 'st-head-arrow', d: `M${tip.x} ${tip.y} L${left.x} ${left.y} L${right.x} ${right.y}z` }));
       }
-      group.appendChild(shape('circle', { class: 'st-port', cx: String(line.port.x), cy: String(line.port.y), r: '3.5' }));
-      group.appendChild(shape('circle', { class: 'st-grip', cx: String(line.port.x), cy: String(line.port.y), r: '11', 'data-port': line.node }));
       links.appendChild(group);
+      const end = shape('g', { class: group.getAttribute('class') || '' });
+      end.appendChild(shape('circle', { class: 'st-port', cx: String(line.port.x), cy: String(line.port.y), r: '3.5' }));
+      end.appendChild(shape('circle', { class: 'st-grip', cx: String(line.port.x), cy: String(line.port.y), r: '11', 'data-port': line.node }));
+      grips.appendChild(end);
     }
   }
 

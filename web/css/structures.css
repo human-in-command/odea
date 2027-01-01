@@ -42,6 +42,7 @@
 #view-structures .st-hot .st-head-arrow { fill: var(--accent); }
 #view-structures .st-port { fill: var(--bg); stroke: var(--muted); stroke-width: 2; }
 #view-structures .st-grip { fill: transparent; pointer-events: all; cursor: crosshair; }
+#view-structures .st-grips { pointer-events: none; }
 #view-structures .st-drawn { color: var(--accent); }
 #view-structures .st-draft {
   position: absolute;
