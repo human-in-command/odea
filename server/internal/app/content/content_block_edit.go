@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
@@ -106,7 +107,7 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 		})
 	})
 	if err != nil || !changed {
-		return err
+		return shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return s.RefreshDeckNature(ctx, deckID)
 }

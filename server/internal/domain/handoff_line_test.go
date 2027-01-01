@@ -128,3 +128,22 @@ func TestSharedHandoffLineLifecycleStages(t *testing.T) {
 		t.Errorf("launch_requested content = %q", c2)
 	}
 }
+
+func TestAnAddedHandoffLineIsOnlyItself(t *testing.T) {
+	waiting, cancelled := HandoffLineStageSuccessorWaiting, HandoffLineStageSuccessorCancelled
+	for _, tc := range []struct {
+		posted, stored string
+		isSame         bool
+	}{
+		{HandoffLineStageLaunchRequested, HandoffLineStageNoteDeposited, true},
+		{"", HandoffLineStageLaunchRequested, true},
+		{HandoffLineStageLaunchRequested, waiting, false},
+		{waiting, HandoffLineStageNoteDeposited, false},
+		{waiting, waiting, true},
+		{cancelled, waiting, false},
+	} {
+		if IsSameHandoffLine(tc.posted, tc.stored) != tc.isSame {
+			t.Errorf("%q over %q: want same %v", tc.posted, tc.stored, tc.isSame)
+		}
+	}
+}

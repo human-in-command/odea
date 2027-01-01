@@ -58,15 +58,14 @@ func (work CrewWork) answers(asked AskedGesture, around GestureSurroundings) []S
 }
 
 func (work CrewWork) Judge(asked AskedGesture, around GestureSurroundings) StructureAnswer {
-	if work.Mode != CrewBlocks || asked.Repeats != 0 {
+	if work.Mode != CrewBlocks || asked.isNeverStopped() {
 		return allowGesture(StructureReasonNotConcerned)
 	}
 	return work.judgeBlocking(asked, around)
 }
 
 func (work CrewWork) judgeBlocking(asked AskedGesture, around GestureSurroundings) StructureAnswer {
-	blocking := slices.DeleteFunc(work.gesturesOf(asked, around), func(gesture StructureGesture) bool { return gesture.Kind.isOnlyObserved() })
-	return JudgeStructureGestures(work.Situation, blocking)
+	return JudgeStructureGestures(work.Situation, work.gesturesOf(asked, around))
 }
 
 func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) []StructureGesture {

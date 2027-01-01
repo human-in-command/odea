@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
@@ -292,7 +293,7 @@ func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID
 		return err
 	})
 	if err != nil {
-		return SetDeckReadyResult{}, err
+		return SetDeckReadyResult{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return res, nil
 }

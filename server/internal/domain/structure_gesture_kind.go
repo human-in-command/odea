@@ -34,7 +34,3 @@ func (value StructureGestureKind) asJudged() StructureGestureKind {
 	}
 	return value
 }
-
-func (value StructureGestureKind) isOnlyObserved() bool {
-	return value == StructureGestureLaunchSession || value == StructureGestureChangeLevel || value == StructureGestureQuestionOwner
-}

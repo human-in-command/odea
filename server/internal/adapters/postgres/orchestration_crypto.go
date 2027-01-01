@@ -455,7 +455,8 @@ func silentlyCancelPendingHandoffNotesTx(
 			if err != nil {
 				return err
 			}
-			if _, err := q.Exec(txCtx, `
+			var isDeposited bool
+			if err := q.QueryRow(txCtx, `
 				UPDATE handoffs
 				SET state = 'abandoned',
 				    due_at = NULL,
@@ -467,8 +468,14 @@ func silentlyCancelPendingHandoffNotesTx(
 				    content_key_id = $6,
 				    abandon_cause = COALESCE(abandon_cause, $7)
 				WHERE id = $1
-			`, row.id, now, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, string(cause)); err != nil {
+				RETURNING deposited_at IS NOT NULL
+			`, row.id, now, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, string(cause)).Scan(&isDeposited); err != nil {
 				return err
+			}
+			if isDeposited && cause == domain.HandoffAbandonSessionEnded {
+				if err := sayHandoffCancelled(txCtx, pool, crypto, sessionID, row.id, now); err != nil {
+					return err
+				}
 			}
 			affected++
 		}

@@ -15,6 +15,7 @@ func (s *Service) observeRequestedSetup(ctx context.Context, actor domain.Actor,
 	}
 	asked := domain.AskGesture(domain.StructureGestureChangeLevel, 0, actor)
 	asked.Targets = []domain.RecordedActor{{Agent: creation.sess.AgentID, Session: creation.sess.ID}}
+	asked.IsHandover = true
 	asked.Run = domain.AskedRun{Tool: creation.prep.Tool, Model: creation.prep.Model, Effort: creation.prep.Reasoning, Level: domain.CognitiveLevel(creation.prep.Level)}
 	return s.gestures.ObserveGesture(ctx, asked)
 }

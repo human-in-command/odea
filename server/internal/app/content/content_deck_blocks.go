@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -90,7 +91,7 @@ func (s *Service) AddBlock(ctx context.Context, actor domain.Actor, threadID, de
 		return err
 	})
 	if err != nil {
-		return domain.Block{}, err
+		return domain.Block{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	if err := s.decryptBlockAttachment(created.Attachment); err != nil {
 		return domain.Block{}, err

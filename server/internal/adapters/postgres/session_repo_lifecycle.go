@@ -125,6 +125,9 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 	if err := expirePendingEntryRequestsForSession(ctx, q, sessionID, now); err != nil {
 		return domain.SessionDetail{}, err
 	}
+	if err := sayWaitingHandoffsCancelled(ctx, r.pool, r.crypto, sessionID, now); err != nil {
+		return domain.SessionDetail{}, err
+	}
 	if err := r.cleanupEndedSessionThreads(ctx, sessionID, reason, now); err != nil {
 		return domain.SessionDetail{}, err
 	}
