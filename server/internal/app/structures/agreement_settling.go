@@ -72,3 +72,21 @@ func (settler agreementSettler) dropPending(ctx context.Context, crewID int64) e
 	}
 	return nil
 }
+
+func (settler agreementSettler) raisePending(ctx context.Context, move domain.CrewMove) error {
+	waiting, err := settler.agreements.ListPendingAgreements(ctx, move.Crew.ID)
+	if err != nil {
+		return err
+	}
+	for _, agreement := range waiting {
+		approver := move.ApproverInstead(agreement.Approver)
+		if agreement.State != domain.CrewAgreementPending || approver == agreement.Approver {
+			continue
+		}
+		agreement.Approver = approver
+		if err := settler.agreements.SettleAgreement(ctx, agreement); err != nil {
+			return err
+		}
+	}
+	return nil
+}

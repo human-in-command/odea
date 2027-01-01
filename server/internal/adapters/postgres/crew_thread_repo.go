@@ -81,6 +81,5 @@ func (r *CrewRepo) scanCrewThread(rows pgx.Rows) (domain.CrewThreadOrigin, error
 			return origin, fmt.Errorf("decode the plan of thread %d: %w", origin.ThreadID, err)
 		}
 	}
-	origin.End = plan.EndOfThread(origin.Kind, origin.Key)
-	return origin, nil
+	return origin.PlannedIn(plan), nil
 }

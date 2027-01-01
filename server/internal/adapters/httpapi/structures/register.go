@@ -18,6 +18,16 @@ func Register(mux *http.ServeMux, svc *structuresapp.Service, logger *slog.Logge
 		return nil
 	}
 	handler := &Handler{svc: svc, logger: logger}
+	mux.HandleFunc("GET /api/v3/structures", handler.handleAgentList)
+	mux.HandleFunc("POST /api/v3/structures", handler.handleAgentCreate)
+	mux.HandleFunc("GET /api/v3/structures/{structure_id}", handler.handleAgentRead)
+	mux.HandleFunc("POST /api/v3/structures/{structure_id}/versions", handler.handleAgentSave)
+	mux.HandleFunc("POST /api/v3/structures/{structure_id}/versions/{number}/validate", handler.handleAgentValidate)
+	mux.HandleFunc("POST /api/v3/structures/{structure_id}/crews", handler.handleAgentInstall)
+	mux.HandleFunc("POST /api/v3/crews/{crew_id}/mode", handler.handleAgentSwitchMode)
+	mux.HandleFunc("POST /api/v3/crews/{crew_id}/replace", handler.handleAgentReplace)
+	mux.HandleFunc("POST /api/v3/crews/{crew_id}/remove", handler.handleAgentRemove)
+	mux.HandleFunc("POST /api/v3/crews/{crew_id}/ready", handler.handleAgentReady)
 	mux.HandleFunc("GET /api/v3/ui/structures", handler.handleList)
 	mux.HandleFunc("POST /api/v3/ui/structures", handler.handleCreate)
 	mux.HandleFunc("GET /api/v3/ui/structures/{structure_id}", handler.handleRead)
@@ -32,6 +42,7 @@ func Register(mux *http.ServeMux, svc *structuresapp.Service, logger *slog.Logge
 	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/crews", handler.handleInstall)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/replace", handler.handleReplace)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/remove", handler.handleRemove)
+	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/apply", handler.handleApplyWaiting)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/mode", handler.handleSwitchMode)
 	mux.HandleFunc("PUT /api/v3/ui/crews/{crew_id}/documents", handler.handleNameDocuments)
 	mux.HandleFunc("POST /api/v3/ui/structure-requests/{request_id}/accept", handler.handleAccept)

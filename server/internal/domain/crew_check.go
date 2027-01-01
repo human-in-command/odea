@@ -40,8 +40,8 @@ func CheckVersionToFollow(version StructureVersion, record StructureRecord) *Ref
 	return ValidateStructure(version.Snapshot().Structure)
 }
 
-func CheckReplacement(crew Crew, structureID int64) *Refusal {
-	if crew.StructureID != structureID {
+func CheckReplacement(crew Crew, structureID int64, isWaiting bool) *Refusal {
+	if crew.StructureID != structureID || isWaiting {
 		return nil
 	}
 	return Conflict(apiv3.CodeAlreadyDone, "This crew already follows this structure.",

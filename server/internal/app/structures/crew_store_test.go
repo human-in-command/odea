@@ -36,13 +36,33 @@ func (store *memoryStore) GetCrew(ctx context.Context, ownerUserID, crewID int64
 }
 
 func (store *memoryStore) ListStructureCrews(_ context.Context, _, structureID int64) ([]domain.CrewAtWork, error) {
+	if store.unread != nil && !store.isWriting {
+		return nil, store.unread
+	}
 	return slices.DeleteFunc(slices.Clone(store.crews), func(crew domain.CrewAtWork) bool {
 		return crew.StructureID != structureID || crew.RemovedAt != nil
 	}), nil
 }
 
+func (store *memoryStore) ListCrewsHeadingTo(ctx context.Context, _, structureID int64) ([]domain.CrewAtWork, error) {
+	heads := map[int64]int64{}
+	for _, crew := range store.crews {
+		heads[crew.ID] = crew.StructureID
+	}
+	waiting, err := store.ListWaitingChanges(ctx)
+	for _, change := range waiting {
+		heads[change.CrewID] = change.StructureID
+		if change.Gesture == domain.CrewChangeRemove {
+			heads[change.CrewID] = 0
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(store.crews), func(crew domain.CrewAtWork) bool {
+		return heads[crew.ID] != structureID || crew.RemovedAt != nil
+	}), err
+}
+
 func (store *memoryStore) LockStructureCrews(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error) {
-	return store.ListStructureCrews(ctx, ownerUserID, structureID)
+	return store.ListCrewsHeadingTo(ctx, ownerUserID, structureID)
 }
 
 func (store *memoryStore) LockRepositoryCrews(_ context.Context, _, repositoryID int64) (int, error) {
@@ -136,6 +156,11 @@ func (store *memoryStore) Publish(_ context.Context, channel string, event ports
 
 func (store *memoryStore) ListStructureChanges(context.Context, int64, int64) ([]domain.StructureChangeRecord, error) {
 	return slices.Clone(store.changes), nil
+}
+
+func (store *memoryStore) ListSeatLoads(_ context.Context, _ int64, seats []domain.SeatKey) (map[domain.SeatKey][]domain.SeatHolderLoad, error) {
+	store.weighed = seats
+	return store.loads, nil
 }
 
 func (store *memoryStore) ListPendingStructureChanges(ctx context.Context, ownerUserID int64, structureIDs, crewIDs []int64) ([]domain.StructureChangeRecord, error) {

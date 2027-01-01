@@ -43,7 +43,7 @@ func readAttentionHolds(ctx context.Context, querier Querier, crewID int64, fact
 		return nil
 	}, `
 		SELECT COALESCE(seat_key, ''), COALESCE(counts_for_key, ''), ended_at FROM seat_holds
-		WHERE crew_id = $1
+		WHERE crew_id = $1 AND (ended_at IS NOT NULL OR stops_since IS NULL)
 		ORDER BY id
 	`, crewID)
 }
@@ -131,6 +131,8 @@ func readAttentionThreads(ctx context.Context, querier Querier, ownerUserID, cre
 		LEFT JOIN seat_holds held ON held.crew_id = $1 AND held.lineage_id = s.lineage_id AND held.ended_at IS NULL
 		     AND held.seat_key IS NOT NULL
 		WHERE ct.crew_id = $1 AND ct.plan_object = 'thread' AND ct.left_plan_at IS NULL
+		  AND NOT EXISTS (SELECT 1 FROM seat_holds leaving WHERE leaving.crew_id = $1 AND leaving.lineage_id = s.lineage_id
+		                  AND leaving.ended_at IS NULL AND leaving.stops_since IS NOT NULL)
 		  AND (a.agent_type = 'human' OR (p.session_id IS NOT NULL AND s.ended_at IS NULL)
 		       OR (a.agent_type = 'guest' AND EXISTS (
 		           SELECT 1 FROM gateways g WHERE g.thread_id = p.thread_id AND g.agent_id = p.agent_id AND g.revoked_at IS NULL AND g.expires_at > $3)))

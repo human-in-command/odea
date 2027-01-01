@@ -10,7 +10,7 @@ import (
 )
 
 func (store *memoryStore) ReadAttentionFacts(context.Context, int64, int64, time.Time) (domain.AttentionFacts, error) {
-	return store.awaited, store.unread
+	return store.awaited, store.unreadAttention
 }
 
 func (store *memoryStore) CanReadThread(context.Context, domain.Actor, int64) (bool, error) {
@@ -50,7 +50,7 @@ func TestWhatNeedsAttentionIsReadWithTheStructureAndItsList(t *testing.T) {
 	if err != nil || len(unseated.Attention) != 0 {
 		t.Errorf("an agent without a seat sees %+v, %v", unseated.Attention, err)
 	}
-	store.unread = errors.New("the base does not answer")
+	store.unreadAttention = errors.New("the base does not answer")
 	if read, err := service.Read(ctx, alice, structure); err != nil || read.Record.ID != structure || len(read.Crews) != 1 || read.Attention != nil {
 		t.Errorf("without its attention the structure is read as %+v, %v", read, err)
 	}

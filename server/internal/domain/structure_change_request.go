@@ -13,6 +13,7 @@ type StructureChangeRequest struct {
 	Effect            StructureEffect
 	IsRepositoryTaken bool
 	IsHeldBack        bool
+	HasClosedDocument bool
 }
 
 func (caller StructureCaller) AskChange(request StructureChangeRequest) StructureAnswer {
@@ -47,6 +48,8 @@ func (caller StructureCaller) askInstall(request StructureChangeRequest) Structu
 		return askOwner("The owner was asked to validate this version, and has not accepted it.")
 	case isDraft && !caller.isOneOf(request.Version.AuthorSessionID):
 		return askOwner("This version is a draft written by someone else, and nobody validated it.")
+	case isDraft && request.HasClosedDocument:
+		return askOwner("This draft pins a document that you cannot read, and nobody validated it.")
 	case request.Mode != CrewObserves:
 		return refuseGesture(StructureReasonForbidden, StructureGround{}, "A crew set up by an agent starts in observe.",
 			"Install it in observe. The owner may then switch it to block.")
@@ -64,6 +67,16 @@ func (caller StructureCaller) askEditDraft(request StructureChangeRequest) Struc
 		return askOwner("A crew follows this draft, and this change does more than tighten it.")
 	}
 	return allowGesture(StructureReasonForeseen)
+}
+
+func (caller StructureCaller) AskOverWaiting(waiting WaitingCrewChange, version StructureVersion, next StructureSnapshot) StructureAnswer {
+	switch {
+	case caller.IsOwner:
+		return allowGesture(StructureReasonForeseen)
+	case !caller.isOneOf(waiting.DecidedBy):
+		return askOwner("A change decided by the owner or by another agent still waits in a crew, and this one would replace it.")
+	}
+	return caller.askEditDraft(StructureChangeRequest{Version: version, Effect: CompareStructures(version.Snapshot(), next).Effect})
 }
 
 func CheckDraftWithoutOwner(plan StructurePlan) StructureAnswer {
