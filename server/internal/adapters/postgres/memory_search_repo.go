@@ -81,7 +81,7 @@ const (
 func memorySearchThreadsSQL(match string) string {
 	return `
 	SELECT 'thread'::text AS kind, t.id, s.thread_id, s.subject, s.thread_key_id,
-	       date_trunc('milliseconds', t.last_activity_at) AS at, t.created_by AS author,
+	       date_trunc('milliseconds', t.last_activity_at) AS at, COALESCE(t.created_by, 0) AS author,
 	       ''::text AS title, 0::bigint AS deck_thread_id, NULL::text AS deck_key_id,
 	       concat_ws(' — ', NULLIF(t.goal, ''), NULLIF(t.conclusion, ''), t.subject) AS body,
 	       ''::text AS deck_state

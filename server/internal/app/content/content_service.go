@@ -30,6 +30,7 @@ type Stores struct {
 	AttachmentArchive  contentports.AttachmentArchiveRepository
 	AttachmentShare    contentports.AttachmentShareRepository
 	Decks              contentports.DeckReadRepository
+	CrewPins           contentports.CrewPinRepository
 	DeckBulk           contentports.DeckBulkReadRepository
 	DeckLifecycle      contentports.DeckLifecycleRepository
 	DeckMetadata       contentports.DeckMetadataRepository
@@ -280,6 +281,7 @@ func refuseOutsideThread(th domain.ThreadSummary, admitted bool) *domain.Refusal
 		Access:         th.Access,
 		TeamVisibility: th.TeamVisibility,
 		Admitted:       admitted,
+		IsAuthorless:   th.CreatedBy == 0,
 	}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID."))
 }
 

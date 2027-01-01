@@ -5259,6 +5259,7 @@ paths:
     get:
       operationId: get_threads_thread_id
       summary: Get threads/<thread_id>
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - agents
       security:
@@ -6410,6 +6411,7 @@ paths:
     get:
       operationId: get_threads_thread_id_decks
       summary: Get threads/<thread_id>/decks
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - agents
       security:
@@ -6514,6 +6516,7 @@ paths:
     get:
       operationId: get_threads_thread_id_decks_document_id
       summary: Get threads/<thread_id>/decks/<document_id>
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - agents
       security:
@@ -9670,6 +9673,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiQuestionAnswerJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/documents:
+    put:
+      operationId: put_ui_crews_crew_id_documents
+      summary: Name the documents of a crew in place of those of its structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameCrewDocumentsBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15081,6 +15117,7 @@ paths:
     get:
       operationId: get_ui_threads_thread_id
       summary: 'Get thread details (UI)'
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - interface
       security: *id005
@@ -16045,6 +16082,7 @@ paths:
     get:
       operationId: get_ui_threads_thread_id_decks
       summary: "List thread decks (UI)"
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - interface
       security:
@@ -16073,6 +16111,7 @@ paths:
     get:
       operationId: get_ui_threads_thread_id_decks_document_id
       summary: "Get thread deck (UI)"
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - interface
       security:
@@ -25828,6 +25867,11 @@ components:
           type: string
           maxLength: 500
           title: Reason
+        documents:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Documents
       additionalProperties: false
       type: object
       required:
@@ -25978,6 +26022,18 @@ components:
       required:
         - mode
       title: SwitchCrewModeBody
+    NameCrewDocumentsBody:
+      properties:
+        documents:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Documents
+      additionalProperties: false
+      type: object
+      required:
+        - documents
+      title: NameCrewDocumentsBody
     AcceptStructureRequestBody:
       properties:
         reason:
@@ -28626,6 +28682,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -28826,6 +28884,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -29018,6 +29078,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -29294,6 +29356,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -29593,6 +29657,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -36687,6 +36753,48 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3StructureOrigin:
+      type: object
+      required:
+        - crew_id
+        - key
+        - kind
+        - structure_id
+        - version
+      properties:
+        constraint:
+          type: string
+          enum:
+            - answer_within
+            - brief
+            - documents
+            - end
+            - goal
+            - held_by
+            - levels
+            - opens_threads
+            - participants
+            - place
+            - questions_owner
+            - reinforce_at
+            - sessions_end
+            - sessions_under
+            - wakeups
+            - woken_by_all
+        crew_id:
+          type: integer
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+            - seat
+            - template
+            - thread
+        structure_id:
+          type: integer
+        version:
+          type: integer
     Apiv3SubscriptionRequest:
       type: object
       required:
@@ -38015,6 +38123,8 @@ components:
             - done
             - stopped
             - withdrawn
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         times:
@@ -38322,6 +38432,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -43624,6 +43736,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -47735,6 +47849,8 @@ components:
             - open
         steps:
           $ref: '#/components/schemas/Apiv3ThreadSteps'
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         subject:
           type: string
         system_message_id:
@@ -50489,6 +50605,10 @@ components:
         - name
         - version
       properties:
+        documents:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/StructureDocumentJSON'
         holders:
           type:
             - object
@@ -50554,6 +50674,15 @@ components:
             - structure
             - template
             - thread
+    StructureDocumentJSON:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
     StructureOpenDocumentJSON:
       type: object
       required:
@@ -50605,15 +50734,6 @@ components:
           type: integer
         version:
           type: integer
-    StructuresDefaultDocumentJSON:
-      type: object
-      required:
-        - id
-      properties:
-        id:
-          type: integer
-        title:
-          type: string
     StructuresStructureChangeAnswerJSON:
       type: object
       required:
@@ -50764,7 +50884,7 @@ components:
             - object
             - 'null'
           additionalProperties:
-            $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
+            $ref: '#/components/schemas/StructureDocumentJSON'
         followed_version:
           type: integer
         id:
