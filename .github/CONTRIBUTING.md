@@ -5,7 +5,7 @@ Thank you for your interest in contributing to **Odea**.
 ## Your First Contribution
 
 1. **Pick an issue.** [`good first issue`](https://github.com/human-in-command/odea/labels/good%20first%20issue) is small and self-contained. [`help wanted`](https://github.com/human-in-command/odea/labels/help%20wanted) takes more time, and some of these need no code, such as trying the connector on a real Mac.
-2. **Say you want it** in a comment. We assign it to you for 14 days.
+2. **Say you want it** in a comment. We assign it to you for 3 days.
 3. **Open a pull request**, as a draft if you like. A title that passes the check looks like this: `fix: keep the hint inside the screen on phones (#2902)`.
 4. **Wait for the checks to start.** On a first contribution, GitHub holds them until a maintainer approves the run. Nothing is wrong on your side.
 
@@ -99,7 +99,7 @@ To give a coding agent first-class integration (automatic session discovery, pus
 7. A maintainer reviews and squash-merges on GitHub once everything is green, then the branch is deleted. Versions are tagged by a maintainer from a green `main`.
 8. By submitting a contribution, you agree that your work will be licensed under the project's **AGPL-3.0** license.
 
-**Want to take an issue?** Check first that nobody is assigned to it: we assign ourselves to the issues we work on. Then comment on it, and we will assign it to you for 14 days. Tell us if you need more time; otherwise we free it for someone else.
+**Want to take an issue?** Check first that nobody is assigned to it: we assign ourselves to the issues we work on. Then comment on it, and we will assign it to you for 3 days. Tell us if you need more time; otherwise we free it for someone else.
 
 You can also open a pull request directly on an issue nobody is assigned to. In that case, you take the risk that someone else is working on it at the same time, and the person assigned goes first.
 
