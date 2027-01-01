@@ -11,7 +11,7 @@ func (s *Service) ListForAgent(ctx context.Context, actor domain.Actor) ([]domai
 	if _, _, err := s.agentCaller(ctx, actor); err != nil {
 		return nil, err
 	}
-	return s.List(ctx, actor)
+	return s.List(ctx, actor, false)
 }
 
 func (s *Service) Sheet(ctx context.Context, actor domain.Actor, structureID int64, number int) (domain.StructureSheet, error) {
@@ -128,7 +128,7 @@ func (s *Service) sheetOf(ctx context.Context, actor domain.Actor, editor domain
 		comparison := domain.CompareStructures(former.Snapshot(), view.Version.Snapshot())
 		sheet.ComparedWith, sheet.Comparison = comparedWith, &comparison
 	}
-	if view.Missing == nil && view.Version.Number == view.Record.FollowedVersion() {
+	if view.Missing == nil && view.Record.ArchivedAt == nil && view.Version.Number == view.Record.FollowedVersion() {
 		sheet.Install = caller.AskChange(domain.StructureChangeRequest{
 			Gesture: domain.CrewChangeInstall, Version: view.Version, Mode: domain.CrewObserves, IsHeldBack: view.Record.IsHeldBack,
 			HasClosedDocument: domain.HasClosedDocument(view.Version.Documents, sheet.DocumentTitles),

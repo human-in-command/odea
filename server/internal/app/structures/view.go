@@ -74,7 +74,8 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 		}
 	}
 	documents = slices.AppendSeq(documents, maps.Values(version.Documents))
-	if shown.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, editor.OwnerUserID, documents); err != nil {
+	shown.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, editor.OwnerUserID, documents)
+	if err != nil {
 		return shown, err
 	}
 	shown.VersionRequest, err = s.versionRequest(ctx, editor, version, shown.Crews)

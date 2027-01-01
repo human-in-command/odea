@@ -13,6 +13,7 @@ type StructureRecord struct {
 	LastOpen      int
 	IsHeldBack    bool
 	CreatedAt     time.Time
+	ArchivedAt    *time.Time
 }
 
 func (record StructureRecord) State() StructureVersionState {

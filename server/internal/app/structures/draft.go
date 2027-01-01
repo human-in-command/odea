@@ -106,7 +106,7 @@ func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int6
 		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
 			return err
 		}
-		record, err := s.structures.GetStructure(txCtx, editor.OwnerUserID, structureID)
+		record, err := s.activeStructure(txCtx, editor.OwnerUserID, structureID)
 		if err != nil {
 			return err
 		}
@@ -194,7 +194,15 @@ func (s *Service) SaveLayout(ctx context.Context, actor domain.Actor, structureI
 	if err := layout.Check(); err != nil {
 		return err
 	}
-	return s.structures.SaveStructureLayout(ctx, editor.OwnerUserID, structureID, layout)
+	return s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
+		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
+			return err
+		}
+		if _, err := s.activeStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
+			return err
+		}
+		return s.structures.SaveStructureLayout(txCtx, editor.OwnerUserID, structureID, layout)
+	})
 }
 
 func (s *Service) crewsOnDraft(ctx context.Context, ownerUserID int64, record domain.StructureRecord, draft Draft) ([]domain.CrewAtWork, error) {

@@ -21,6 +21,7 @@ type structureJSON struct {
 	Missing          *structureMissingJSON                                  `json:"missing,omitempty"`
 	Crews            []seatedCrewJSON                                       `json:"crews"`
 	Attention        []attentionJSON                                        `json:"attention,omitempty"`
+	ArchivedAt       *time.Time                                             `json:"archived_at,omitempty"`
 }
 
 type structureMissingJSON struct {
@@ -44,6 +45,7 @@ type structureLineJSON struct {
 	Version          int                          `json:"version"`
 	ValidatedVersion int                          `json:"validated_version,omitempty"`
 	Attention        []attentionJSON              `json:"attention,omitempty"`
+	ArchivedAt       *time.Time                   `json:"archived_at,omitempty"`
 }
 
 type structureHistoryJSON struct {
@@ -72,6 +74,7 @@ func structureToJSON(view structuresapp.StructureView, seated map[int64]map[doma
 		ID: view.Record.ID, Version: view.Version.Number, State: view.Version.State(), ValidatedVersion: view.Record.LastValidated,
 		Structure: shown, Documents: httpx.StructureDocumentsOf(view.Version.Documents, view.DocumentTitles), Missing: missingToJSON(view.Missing),
 		Crews: seatedCrewsOf(httpx.StructureCrewsOf(view.Crews, view.DocumentTitles), seated), Attention: attentionToJSON(view.Attention),
+		ArchivedAt: utcOrNil(view.Record.ArchivedAt),
 	}
 }
 
@@ -92,6 +95,7 @@ func structuresToJSON(records []domain.StructureRecord, attention map[int64][]do
 		lines = append(lines, structureLineJSON{
 			ID: record.ID, Name: record.Name, Purpose: record.Purpose, State: record.State(),
 			Version: record.LastVersion, ValidatedVersion: record.LastValidated, Attention: attentionToJSON(attention[record.ID]),
+			ArchivedAt: utcOrNil(record.ArchivedAt),
 		})
 	}
 	return structureListJSON{Structures: lines}
@@ -103,12 +107,17 @@ func historyToJSON(history []domain.StructureHistoryEntry) structureHistoryJSON 
 		line := structureHistoryEntryJSON{
 			Number: entry.Number, State: entry.State, CreatedAt: entry.CreatedAt.UTC(), Reason: entry.Reason,
 		}
-		if entry.ValidatedAt != nil {
-			validatedAt := entry.ValidatedAt.UTC()
-			line.ValidatedAt = &validatedAt
-		}
+		line.ValidatedAt = utcOrNil(entry.ValidatedAt)
 		line.Author = httpx.StructureAuthorOf(entry.Author)
 		versions = append(versions, line)
 	}
 	return structureHistoryJSON{Versions: versions}
+}
+
+func utcOrNil(moment *time.Time) *time.Time {
+	if moment == nil {
+		return nil
+	}
+	shown := moment.UTC()
+	return &shown
 }
