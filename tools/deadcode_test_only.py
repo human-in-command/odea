@@ -2,8 +2,9 @@
 """Check Go functions reachable only from tests across linux, darwin, and windows.
 
 Runs `deadcode` without `-test` on `server/` and `connector/` for linux, darwin,
-and windows (CGO_ENABLED=0), intersects the three OS sets per module, and compares
-against `tools/deadcode_test_only.txt`.
+and windows (CGO_ENABLED=0), intersects the three OS sets per module, excludes
+packages listed in `TEST_ONLY_PACKAGES`, and compares against
+`tools/deadcode_test_only.txt`.
 
 Usage:
   python3 tools/deadcode_test_only.py check
@@ -26,6 +27,22 @@ ROOT = Path(__file__).resolve().parent.parent
 FROZEN_LIST_PATH = Path(__file__).resolve().parent / "deadcode_test_only.txt"
 MODULES: tuple[str, ...] = ("server", "connector")
 TARGET_OSES: tuple[str, ...] = ("linux", "darwin", "windows")
+TEST_ONLY_PACKAGES: frozenset[str] = frozenset(
+    {
+        "odea/connector/internal/testhome",
+        "odea/connector/internal/testturn",
+        "odea/connector/internal/v3fake",
+        "odea/server/internal/testattach",
+        "odea/server/internal/testgolden",
+        "odea/server/internal/testhttp",
+        "odea/server/internal/testmessaging",
+        "odea/server/internal/testorchestration",
+        "odea/server/internal/testpg",
+        "odea/server/internal/testserver",
+        "odea/server/internal/testui",
+        "odea/server/internal/testworker",
+    }
+)
 
 
 @dataclass(order=True, frozen=True)
@@ -159,7 +176,11 @@ def scan_repo(
             entries, positions = runner(root, module, target_os, deadcode_bin)
             by_os[target_os] = entries
             pos_by_os[target_os] = positions
-        common = intersect_module(by_os)
+        common = {
+            entry
+            for entry in intersect_module(by_os)
+            if entry.package not in TEST_ONLY_PACKAGES
+        }
         all_entries |= common
         for entry in common:
             for target_os in TARGET_OSES:

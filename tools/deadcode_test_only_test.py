@@ -68,6 +68,28 @@ class ParseAndIntersectionTests(unittest.TestCase):
         entries, _ = deadcode_test_only.scan_repo(Path("."), "deadcode", runner=fake_runner)
         self.assertEqual(entries, {e_all, e_conn})
 
+    def test_excludes_only_explicit_test_only_packages(self) -> None:
+        e_prod = deadcode_test_only.Entry("odea/server/internal/webcontract", "ReadSpec")
+        e_unlisted_test_name = deadcode_test_only.Entry("odea/server/internal/testother", "KeepMe")
+        e_test_srv = deadcode_test_only.Entry("odea/server/internal/testhttp", "NewTestHelper")
+        e_test_conn = deadcode_test_only.Entry("odea/connector/internal/v3fake", "FakeReply")
+
+        fake_data = {
+            ("server", "linux"): {e_prod, e_unlisted_test_name, e_test_srv},
+            ("server", "darwin"): {e_prod, e_unlisted_test_name, e_test_srv},
+            ("server", "windows"): {e_prod, e_unlisted_test_name, e_test_srv},
+            ("connector", "linux"): {e_test_conn},
+            ("connector", "darwin"): {e_test_conn},
+            ("connector", "windows"): {e_test_conn},
+        }
+
+        def fake_runner(_root: Path, mod: str, target_os: str, _bin: str):
+            return fake_data[(mod, target_os)], {}
+
+        entries, positions = deadcode_test_only.scan_repo(Path("."), "deadcode", runner=fake_runner)
+        self.assertEqual(entries, {e_prod, e_unlisted_test_name})
+        self.assertEqual(positions, {})
+
 
 class FrozenListAndCheckTests(unittest.TestCase):
     def test_render_sorts_by_package_then_func_and_round_trips(self) -> None:
@@ -149,13 +171,27 @@ if mod == "server":
         funcs.append({{"Name": "NewlyUnused", "Position": {{"File": "b.go", "Line": 20, "Col": 6}}}})
     if mode == "removed":
         funcs = []
-    out = [{{"Name": "domain", "Path": "odea/server/internal/domain", "Funcs": funcs}}]
+    out = [
+        {{"Name": "domain", "Path": "odea/server/internal/domain", "Funcs": funcs}},
+        {{
+            "Name": "testhttp",
+            "Path": "odea/server/internal/testhttp",
+            "Funcs": [{{"Name": "TestOnlyHelper", "Position": {{"File": "h.go", "Line": 4, "Col": 6}}}}],
+        }},
+    ]
 elif mod == "connector":
-    out = [{{
-        "Name": "shim",
-        "Path": "odea/connector/internal/shim",
-        "Funcs": [{{"Name": "ConnTestOnly", "Position": {{"File": "c.go", "Line": 8, "Col": 6}}}}],
-    }}]
+    out = [
+        {{
+            "Name": "shim",
+            "Path": "odea/connector/internal/shim",
+            "Funcs": [{{"Name": "ConnTestOnly", "Position": {{"File": "c.go", "Line": 8, "Col": 6}}}}],
+        }},
+        {{
+            "Name": "v3fake",
+            "Path": "odea/connector/internal/v3fake",
+            "Funcs": [{{"Name": "FakeCall", "Position": {{"File": "f.go", "Line": 9, "Col": 6}}}}],
+        }},
+    ]
 print(json.dumps(out))
 """,
                 encoding="utf-8",
