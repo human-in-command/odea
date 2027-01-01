@@ -73,17 +73,35 @@ func parseDatedClock(dateRaw, clockRaw string, loc *time.Location, nowLocal time
 	explicitYear := false
 	err3 := error(nil)
 	if len(dm) == 3 {
+		if !isFourDigitYear(dm[2]) {
+			return time.Time{}, false
+		}
 		yr, err3 = strconv.Atoi(dm[2])
 		explicitYear = true
 	}
 	if err1 != nil || err2 != nil || err3 != nil || day < 1 || day > 31 || mo < 1 || mo > 12 {
 		return time.Time{}, false
 	}
+	if !explicitYear && !time.Date(yr, time.Month(mo), day, h, mi, 0, 0, loc).After(nowLocal) {
+		yr++
+	}
 	cand := time.Date(yr, time.Month(mo), day, h, mi, 0, 0, loc)
-	if !explicitYear && !cand.After(nowLocal) {
-		cand = cand.AddDate(1, 0, 0)
+	if cand.Day() != day || int(cand.Month()) != mo {
+		return time.Time{}, false
 	}
 	return cand.UTC(), true
+}
+
+func isFourDigitYear(raw string) bool {
+	if len(raw) != 4 {
+		return false
+	}
+	for _, digit := range raw {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func parseWakeupUntil(raw string, loc *time.Location, nowLocal, nowUTC time.Time) (time.Time, bool) {
