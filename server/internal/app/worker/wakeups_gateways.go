@@ -198,8 +198,12 @@ func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, 
 		newState = domain.WakeupStateDone
 		endReason = "completed"
 	}
+	setter, setBy := domain.SystemEventActor(), ""
+	if w.SetByHandle != "" {
+		setter, setBy = domain.AgentEventActor(w.SetByHandle), fmt.Sprintf(" (set by %s)", w.SetByHandle)
+	}
 	occurrence := domain.WakeEvent{
-		Actor:       domain.AgentEventActor(w.SetByHandle),
+		Actor:       setter,
 		DeliveredTo: &recipients,
 		HasNumber:   true,
 		Number:      w.Number,
@@ -213,7 +217,7 @@ func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, 
 	if err != nil {
 		return dueWakeupOutcome{}, err
 	}
-	content := fmt.Sprintf("Wake-up #%d (set by %s): %s", w.Number, w.SetByHandle, w.Body)
+	content := fmt.Sprintf("Wake-up #%d%s: %s", w.Number, setBy, w.Body)
 	msgID, inserted, err := s.stores.ThreadOutputs.InsertSystemMessage(txCtx, w.ThreadID, content, wakeEvent, evBytes, nil, nil, now)
 	if err != nil {
 		return dueWakeupOutcome{}, err

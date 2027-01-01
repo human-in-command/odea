@@ -43,11 +43,16 @@ type decisionBody struct {
 }
 
 type installCrewBody struct {
-	Name         string          `json:"name" api:"required,min=1,max=100"`
-	Version      int             `json:"version" api:"required"`
-	Mode         domain.CrewMode `json:"mode" api:"required"`
-	RepositoryID *int64          `json:"repository_id"`
-	Reason       string          `json:"reason" api:"max=500"`
+	Name         string                           `json:"name" api:"required,min=1,max=100"`
+	Version      int                              `json:"version" api:"required"`
+	Mode         domain.CrewMode                  `json:"mode" api:"required"`
+	RepositoryID *int64                           `json:"repository_id"`
+	Documents    map[domain.PlanDocumentKey]int64 `json:"documents"`
+	Reason       string                           `json:"reason" api:"max=500"`
+}
+
+type nameCrewDocumentsBody struct {
+	Documents map[domain.PlanDocumentKey]int64 `json:"documents" api:"required"`
 }
 
 type replaceCrewBody struct {

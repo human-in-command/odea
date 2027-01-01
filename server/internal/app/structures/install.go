@@ -42,7 +42,10 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 		if err != nil {
 			return err
 		}
-		change := crewChange{record: s.newChange(editor, domain.CrewChangeInstall, version, version.Number, setup.Reason), target: version}
+		if err := s.checkCrewDocuments(txCtx, editor, version, setup.Documents); err != nil {
+			return err
+		}
+		change := crewChange{record: s.newChange(editor, domain.CrewChangeInstall, version, version.Number, setup.Reason), target: version, documents: setup.Documents}
 		change.record.Setup = &domain.StructureChangeSetup{Name: setup.Name, RepositoryID: setup.RepositoryID, Mode: setup.Mode}
 		change.onInstall = func(crew domain.Crew) { installed = &crew }
 		request, err = s.submit(txCtx, editor, caller, caller.AskChange(asked), change, false)

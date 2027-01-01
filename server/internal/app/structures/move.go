@@ -51,6 +51,9 @@ func (s *Service) move(ctx context.Context, ownerUserID int64, change crewChange
 		if err := s.settleSeats(ctx, move, human); err != nil {
 			return err
 		}
+		if err := s.settleStandingThreads(ctx, ownerUserID, next, move.Before.Structure.Plan, change.target); err != nil {
+			return err
+		}
 	}
 	return nil
 }

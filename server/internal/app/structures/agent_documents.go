@@ -31,7 +31,7 @@ func (s *Service) agentDocumentTitles(ctx context.Context, actor domain.Actor, o
 		isReadable := false
 		for _, threadID := range threads[documentID] {
 			if _, known := reads[threadID]; !known {
-				access, err := s.threads.ThreadReadAccess(ctx, actor, threadID)
+				access, err := s.threadAccess.ThreadReadAccess(ctx, actor, threadID)
 				if err != nil {
 					return nil, err
 				}

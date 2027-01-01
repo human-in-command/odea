@@ -291,7 +291,9 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	toolAccountsSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(launchSvc)
-	observeGestures(appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger), messagingSvc, contentSvc, launchSvc, handoffSvc)
+	gestures := appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger)
+	gestures.SetCrewThreads(repos.crews)
+	observeGestures(gestures, messagingSvc, contentSvc, launchSvc, handoffSvc)
 	return services{
 		auth:         authSvc,
 		enrollment:   enrollSvc,
@@ -533,8 +535,8 @@ func newHTTPDependencies(
 
 func newStructuresService(clk ports.Clock, repos repositories, threads structuresports.ThreadReader, bus ports.EventBus) *structuresapp.Service {
 	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
-		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures, Threads: threads,
+		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures, ThreadAccess: threads,
 		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Loads: repos.crews, Changes: repos.crews, Callers: repos.crews,
-		Owners: repos.session,
+		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, CrewDocuments: repos.crews,
 	}, bus, clk)
 }

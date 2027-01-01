@@ -31,7 +31,7 @@ func (store *oneStructure) GetOwnerHuman(context.Context, int64) (domain.Welcome
 func callAsAgent(store *oneStructure, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store,
+		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
 	}, nil, fixedClock{}), nil)
 	req := httptest.NewRequest(method, "/api/v3"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()

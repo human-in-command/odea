@@ -3,6 +3,7 @@ package content
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"odea/server/internal/domain"
@@ -201,7 +202,12 @@ func (s *Service) IsDeckVisibleInThread(ctx context.Context, userID, deckID, thr
 	if userID <= 0 || deckID <= 0 || threadID <= 0 {
 		return false, nil
 	}
-	return s.stores.UIDocVisits.IsDeckVisibleInThread(ctx, userID, deckID, threadID)
+	isVisible, err := s.stores.UIDocVisits.IsDeckVisibleInThread(ctx, userID, deckID, threadID)
+	if err != nil || isVisible {
+		return isVisible, err
+	}
+	pins, err := s.openCrewPins(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: userID}, threadID)
+	return slices.ContainsFunc(pins, func(pin domain.CrewPinReading) bool { return pin.DocumentID == deckID }), err
 }
 
 // Reports whether a filed deck came back because of unread news.

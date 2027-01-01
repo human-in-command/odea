@@ -5568,6 +5568,7 @@ paths:
     get:
       operationId: get_threads_thread_id
       summary: Get threads/<thread_id>
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - agents
       security:
@@ -6719,6 +6720,7 @@ paths:
     get:
       operationId: get_threads_thread_id_decks
       summary: Get threads/<thread_id>/decks
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - agents
       security:
@@ -6823,6 +6825,7 @@ paths:
     get:
       operationId: get_threads_thread_id_decks_document_id
       summary: Get threads/<thread_id>/decks/<document_id>
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - agents
       security:
@@ -9985,6 +9988,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/documents:
+    put:
+      operationId: put_ui_crews_crew_id_documents
+      summary: Name the documents of a crew in place of those of its structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameCrewDocumentsBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/crews/{crew_id}/mode:
     post:
       operationId: post_ui_crews_crew_id_mode
@@ -10256,32 +10292,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/enroll/{user_code}/approve:
-    post:
-      operationId: post_ui_enroll_user_code_approve
-      summary: 'Approve machine enrollment (UI)'
-      tags:
-        - interface
-      security: *id003
-      parameters:
-        - name: user_code
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EnrollmentJSON'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/events:
     get:
       operationId: get_ui_events
@@ -10525,26 +10535,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiPendingInviteDecidedJSON'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/reconnect:
-    post:
-      operationId: post_ui_reconnect
-      summary: 'Start machine reconnection flow (UI)'
-      tags:
-        - interface
-      security: *id003
-      responses:
-        '201':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3ReconnectFlowResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14373,40 +14363,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/sessions/{session_id}/compact:
-    post:
-      operationId: post_ui_sessions_session_id_compact
-      summary: "Request session compaction (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: session_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UiCompactRequestJSON'
-        '201':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UiCompactRequestJSON'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/sessions/{session_id}/effort:
     post:
       operationId: post_ui_sessions_session_id_effort
@@ -15470,6 +15426,7 @@ paths:
     get:
       operationId: get_ui_threads_thread_id
       summary: 'Get thread details (UI)'
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - interface
       security: *id005
@@ -16251,38 +16208,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict:
-    post:
-      operationId: post_ui_threads_thread_id_blocks_block_id_verdict
-      summary: "Set review block verdict (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-        - name: block_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ContentUiBlockChangedResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions:
     get:
       operationId: get_ui_threads_thread_id_blocks_block_id_versions
@@ -16466,6 +16391,7 @@ paths:
     get:
       operationId: get_ui_threads_thread_id_decks
       summary: "List thread decks (UI)"
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - interface
       security:
@@ -16494,6 +16420,7 @@ paths:
     get:
       operationId: get_ui_threads_thread_id_decks_document_id
       summary: "Get thread deck (UI)"
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
       tags:
         - interface
       security:
@@ -16518,38 +16445,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Apiv3UIDeckDetailResponse'
         4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-    patch:
-      operationId: patch_ui_threads_thread_id_decks_document_id
-      summary: "Set or remove the question of a deck (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-        - name: document_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3DeckWrittenResponse'
-        '4XX':
           description: Domain or validation refusal
           content:
             application/json:
@@ -17177,44 +17072,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}:
-    patch:
-      operationId: patch_ui_threads_thread_id_decks_document_id_threads_target_thread_id
-      summary: "Update deck thread attachment access mode (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-        - name: document_id
-          in: path
-          required: true
-          schema:
-            type: integer
-        - name: target_thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3DeckAccessModeResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin:
     post:
       operationId: post_ui_threads_thread_id_decks_document_id_unpin
@@ -17593,43 +17450,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-    post:
-      operationId: post_ui_threads_thread_id_gateways
-      summary: 'Create thread guest gateway (UI)'
-      tags:
-        - interface
-      security: *id003
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateIn'
-      responses:
-        '201':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3GatewayResponse'
-        '202':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3GatewayProposalResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/gateways/{pid}/extend:
     post:
       operationId: post_ui_threads_thread_id_gateways_pid_extend
@@ -17772,56 +17592,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GoalBody'
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3ThreadGoalResultResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-    post:
-      operationId: post_ui_threads_thread_id_goal
-      summary: 'Set thread goal (UI)'
-      tags:
-        - interface
-      security: *id005
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3ThreadGoalResultResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-    patch:
-      operationId: patch_ui_threads_thread_id_goal
-      summary: 'Update thread goal (UI)'
-      tags:
-        - interface
-      security: *id005
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
       responses:
         '200':
           description: Successful response
@@ -18095,92 +17865,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-    post:
-      operationId: post_ui_threads_thread_id_messages
-      summary: "Post thread message (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              properties:
-                content:
-                  type: string
-                summary:
-                  type: string
-                reply_to:
-                  type: integer
-                  nullable: true
-                files:
-                  items:
-                    type: integer
-                  type: array
-                request:
-                  properties:
-                    recipients:
-                      items:
-                        type: string
-                      type: array
-                    question:
-                      type: boolean
-                    announcement:
-                      type: boolean
-                    answer_mode:
-                      type: string
-                    options:
-                      items:
-                        anyOf:
-                          - type: string
-                          - type: object
-                      type: array
-                    recommended:
-                      type: integer
-                      nullable: true
-                    confidence:
-                      type: string
-                      nullable: true
-                    stakes:
-                      type: string
-                      nullable: true
-                    replaces:
-                      items:
-                        type: integer
-                      type: array
-                    additional:
-                      type: boolean
-                    confirm:
-                      type: boolean
-                    urgency:
-                      type: string
-                    expires_in:
-                      type: string
-                  type: object
-                  nullable: true
-              type: object
-      responses:
-        '201':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3PostMessageResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/messages/{message_id}:
     delete:
       operationId: delete_ui_threads_thread_id_messages_message_id
@@ -18282,39 +17966,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Apiv3MessageHiddenResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions:
-    post:
-      operationId: post_ui_threads_thread_id_messages_message_id_reactions
-      summary: "Add reaction to message (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-        - name: message_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3ReactionResult'
         4XX:
           description: Domain or validation refusal
           content:
@@ -18847,31 +18498,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Apiv3ThreadRequestsResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-    post:
-      operationId: post_ui_threads_thread_id_requests
-      summary: 'Create thread request (UI)'
-      tags:
-        - interface
-      security: *id005
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '201':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3CreateRequestResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -26550,6 +26176,11 @@ components:
           type: string
           maxLength: 500
           title: Reason
+        documents:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Documents
       additionalProperties: false
       type: object
       required:
@@ -26700,6 +26331,18 @@ components:
       required:
         - mode
       title: SwitchCrewModeBody
+    NameCrewDocumentsBody:
+      properties:
+        documents:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Documents
+      additionalProperties: false
+      type: object
+      required:
+        - documents
+      title: NameCrewDocumentsBody
     AcceptStructureRequestBody:
       properties:
         reason:
@@ -29468,6 +29111,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -29668,6 +29313,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -29860,6 +29507,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -30136,6 +29785,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -30435,6 +30086,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -37529,6 +37182,48 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3StructureOrigin:
+      type: object
+      required:
+        - crew_id
+        - key
+        - kind
+        - structure_id
+        - version
+      properties:
+        constraint:
+          type: string
+          enum:
+            - answer_within
+            - brief
+            - documents
+            - end
+            - goal
+            - held_by
+            - levels
+            - opens_threads
+            - participants
+            - place
+            - questions_owner
+            - reinforce_at
+            - sessions_end
+            - sessions_under
+            - wakeups
+            - woken_by_all
+        crew_id:
+          type: integer
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+            - seat
+            - template
+            - thread
+        structure_id:
+          type: integer
+        version:
+          type: integer
     Apiv3SubscriptionRequest:
       type: object
       required:
@@ -38857,6 +38552,8 @@ components:
             - done
             - stopped
             - withdrawn
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         times:
@@ -39164,6 +38861,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -44466,6 +44165,8 @@ components:
             - draft
             - ready
             - reviewed
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
           type: integer
         title:
@@ -48577,6 +48278,8 @@ components:
             - open
         steps:
           $ref: '#/components/schemas/Apiv3ThreadSteps'
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         subject:
           type: string
         system_message_id:
@@ -51331,6 +51034,10 @@ components:
         - name
         - version
       properties:
+        documents:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/StructureDocumentJSON'
         holders:
           type:
             - object
@@ -51396,6 +51103,15 @@ components:
             - structure
             - template
             - thread
+    StructureDocumentJSON:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
     StructureOpenDocumentJSON:
       type: object
       required:
@@ -51546,7 +51262,7 @@ components:
             - object
             - 'null'
           additionalProperties:
-            $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
+            $ref: '#/components/schemas/StructureDocumentJSON'
         followed_version:
           type: integer
         hidden_crews:
@@ -51583,15 +51299,6 @@ components:
           items:
             $ref: '#/components/schemas/StructuresStructureLineJSON'
         text:
-          type: string
-    StructuresDefaultDocumentJSON:
-      type: object
-      required:
-        - id
-      properties:
-        id:
-          type: integer
-        title:
           type: string
     StructuresStructureChangeAnswerJSON:
       type: object
@@ -51745,7 +51452,7 @@ components:
             - object
             - 'null'
           additionalProperties:
-            $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
+            $ref: '#/components/schemas/StructureDocumentJSON'
         followed_version:
           type: integer
         id:
@@ -53624,63 +53331,6 @@ components:
           type: integer
         seen:
           type: boolean
-        state:
-          type: string
-          enum:
-            - cancelled
-            - done
-            - failed
-            - in_progress
-            - rejected
-            - requested
-        type:
-          type: string
-    UiCompactRequestJSON:
-      description: CompactRequestJSON is the response of POST /api/v3/ui/sessions/{session_id}/compact.
-      type: object
-      required:
-        - finished_at
-        - human_line
-        - id
-        - lane
-        - percentage
-        - reason
-        - requested_at
-        - result
-        - session_id
-        - state
-        - type
-      properties:
-        finished_at:
-          type:
-            - string
-            - 'null'
-        human_line:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        lane:
-          type:
-            - string
-            - 'null'
-        percentage:
-          type:
-            - integer
-            - 'null'
-        reason:
-          type:
-            - string
-            - 'null'
-        requested_at:
-          type: string
-        result:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type: integer
         state:
           type: string
           enum:

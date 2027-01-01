@@ -45,15 +45,19 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 	if err != nil {
 		return StructureView{}, err
 	}
-	titles, err := s.documents.ReadableDocumentTitles(ctx, editor.OwnerUserID, slices.Collect(maps.Values(version.Documents)))
-	if err != nil {
-		return StructureView{}, err
-	}
-	shown := StructureView{Record: record, Version: version, DocumentTitles: titles}
+	shown := StructureView{Record: record, Version: version}
 	if version.State() == domain.StructureVersionDraft {
 		shown.Missing = domain.ValidateStructure(version.Snapshot().Structure)
 	}
 	if shown.Crews, shown.HiddenCrews, err = s.seenCrews(ctx, editor, structureID); err != nil {
+		return shown, err
+	}
+	documents, err := s.loadCrewDocuments(ctx, shown.Crews)
+	if err != nil {
+		return shown, err
+	}
+	documents = slices.AppendSeq(documents, maps.Values(version.Documents))
+	if shown.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, editor.OwnerUserID, documents); err != nil {
 		return shown, err
 	}
 	shown.VersionRequest, err = s.versionRequest(ctx, editor, version, shown.Crews)

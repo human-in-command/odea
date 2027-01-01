@@ -47,20 +47,20 @@ type agentStructureListJSON struct {
 }
 
 type agentStructureJSON struct {
-	ID               int64                                          `json:"id"`
-	Version          int                                            `json:"version"`
-	State            domain.StructureVersionState                   `json:"state"`
-	ValidatedVersion int                                            `json:"validated_version,omitempty"`
-	Structure        domain.Structure                               `json:"structure"`
-	Documents        map[domain.PlanDocumentKey]defaultDocumentJSON `json:"documents"`
-	Missing          *structureMissingJSON                          `json:"missing,omitempty"`
-	Crews            []agentCrewJSON                                `json:"crews"`
-	HiddenCrews      int                                            `json:"hidden_crews"`
-	ComparedWith     int                                            `json:"compared_with,omitempty"`
-	Comparison       *httpx.StructureComparisonJSON                 `json:"comparison,omitempty"`
-	FollowedVersion  int                                            `json:"followed_version"`
-	Request          *structureChangeJSON                           `json:"request,omitempty"`
-	Text             string                                         `json:"text"`
+	ID               int64                                                  `json:"id"`
+	Version          int                                                    `json:"version"`
+	State            domain.StructureVersionState                           `json:"state"`
+	ValidatedVersion int                                                    `json:"validated_version,omitempty"`
+	Structure        domain.Structure                                       `json:"structure"`
+	Documents        map[domain.PlanDocumentKey]httpx.StructureDocumentJSON `json:"documents"`
+	Missing          *structureMissingJSON                                  `json:"missing,omitempty"`
+	Crews            []agentCrewJSON                                        `json:"crews"`
+	HiddenCrews      int                                                    `json:"hidden_crews"`
+	ComparedWith     int                                                    `json:"compared_with,omitempty"`
+	Comparison       *httpx.StructureComparisonJSON                         `json:"comparison,omitempty"`
+	FollowedVersion  int                                                    `json:"followed_version"`
+	Request          *structureChangeJSON                                   `json:"request,omitempty"`
+	Text             string                                                 `json:"text"`
 }
 
 type agentCrewJSON struct {
@@ -88,13 +88,9 @@ type agentHolderLoadJSON struct {
 }
 
 func sheetToJSON(sheet domain.StructureSheet, text string) agentStructureJSON {
-	documents := make(map[domain.PlanDocumentKey]defaultDocumentJSON, len(sheet.Version.Documents))
-	for key, documentID := range sheet.Version.Documents {
-		documents[key] = defaultDocumentJSON{ID: documentID, Title: sheet.DocumentTitles[documentID]}
-	}
 	shown := agentStructureJSON{
 		ID: sheet.Record.ID, Version: sheet.Version.Number, State: sheet.Version.State(), ValidatedVersion: sheet.Record.LastValidated,
-		Structure: sheet.Version.Snapshot().Structure, Documents: documents, Missing: missingToJSON(sheet.Missing),
+		Structure: sheet.Version.Snapshot().Structure, Documents: httpx.StructureDocumentsOf(sheet.Version.Documents, sheet.DocumentTitles), Missing: missingToJSON(sheet.Missing),
 		Crews: make([]agentCrewJSON, 0, len(sheet.Crews)), HiddenCrews: sheet.HiddenCrews, ComparedWith: sheet.ComparedWith, Text: text,
 		FollowedVersion: sheet.Record.FollowedVersion(),
 	}

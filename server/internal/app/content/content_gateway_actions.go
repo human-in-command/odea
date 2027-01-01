@@ -24,6 +24,9 @@ func (s *Service) proposeGatewayAction(ctx context.Context, actor domain.Actor, 
 		if thread.State != "open" {
 			return domain.Conflict(apiv3.CodeThreadClosed, "Cannot propose a gateway action on a closed thread.", "Reopen the thread first.")
 		}
+		if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}); refusal != nil && action == domain.GatewayProposalActionRearm {
+			return refusal
+		}
 		gw, err := s.stores.GatewayRuntime.GetGatewayByID(txCtx, gwID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
@@ -141,6 +144,9 @@ func (s *Service) applyRearmGateway(ctx context.Context, actor domain.Actor, thr
 	thread, err := s.requireThreadReadable(ctx, actor, threadID)
 	if err != nil {
 		return CreateGatewayResult{}, err
+	}
+	if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}); refusal != nil {
+		return CreateGatewayResult{}, refusal
 	}
 	dur := gatewayDuration(durationHours)
 	salt, err := shared.RandomHex(16)

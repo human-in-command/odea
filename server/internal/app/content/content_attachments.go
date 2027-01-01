@@ -322,7 +322,7 @@ func (s *Service) DownloadAttachment(ctx context.Context, actor domain.Actor, th
 	if s.objects == nil {
 		return domain.Attachment{}, nil, fmt.Errorf("object store is not configured")
 	}
-	att, err := s.GetAttachmentMetadata(ctx, actor, threadID, attID)
+	att, err := s.ReadAttachmentMetadata(ctx, actor, threadID, attID)
 	if err != nil {
 		return domain.Attachment{}, nil, err
 	}
