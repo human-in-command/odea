@@ -1,5 +1,5 @@
 
-import type { Reply } from '../../../tests/front/types/api.generated.js';
+import type { Apiv3InviteAddedResponse, Reply } from '../../../tests/front/types/api.generated.js';
 export type Line = import('./participant-picker-pure.ts').Line;
 export type Approval = import('./participant-picker-pure.ts').Approval;
 export type LaunchBody = import('./participant-picker-pure.ts').LaunchBody;
@@ -166,13 +166,17 @@ async function create(ctx: PickerContext) {
   if (opts.afterCreation) opts.afterCreation(view, refused);
 }
 
-async function addParticipants(ctx: PickerContext, entries: { line: number, ref: string }[]): Promise<number | null> {
+type Invited = Partial<Apiv3InviteAddedResponse> & { pending_invitation?: boolean };
+
+async function addParticipants(ctx: PickerContext, entries: { line: number, ref: string }[]): Promise<{ refusal: number, warnings: string[] } | null> {
   const { opts, histo } = ctx;
   let refusal = 0;
+  const warnings: string[] = [];
   for (const e of entries) {
     const reqBody = { agent: e.ref, history: histo.checked };
     try {
-      await api('POST', `/api/v3/ui/threads/${opts.tid}/participants`, reqBody);
+      const answer = (await api('POST', `/api/v3/ui/threads/${opts.tid}/participants`, reqBody)) as Invited | null;
+      if (answer?.warning && !answer.pending_invitation) warnings.push(answer.warning);
       ctx.withdraw(e.line);
     } catch (e2) {
       const err = (e2 as ApiFailure);
@@ -181,7 +185,7 @@ async function addParticipants(ctx: PickerContext, entries: { line: number, ref:
       ctx.mark(e.line, formatApiError(err, tp('cp.add_refused')).why, null);
     }
   }
-  return refusal;
+  return { refusal, warnings };
 }
 
 async function addLaunches(ctx: PickerContext, launches: { line: number, body: LaunchBody }[]): Promise<(LaunchTally & { refusal: number }) | null> {
@@ -230,11 +234,11 @@ async function append(ctx: PickerContext) {
   if (added === null) return;
   const launched = await addLaunches(ctx, launches);
   if (launched === null) return;
-  const refusal = added + launched.refusal;
+  const refusal = added.refusal + launched.refusal;
   if (launches.length && opts.afterLaunches) opts.afterLaunches();
   const outcome = appendOutcome({ refusal, toApprove: launched.toApprove, chain: launched.chain });
-  if (outcome.close) { ctx.close(); return; }
-  status.textContent = outcome.text;
+  if (outcome.close && !added.warnings.length) { ctx.close(); return; }
+  status.textContent = [...added.warnings, outcome.close ? '' : outcome.text].filter(Boolean).join(' ');
   ctx.updateSentenceAndFooter();
 }
 

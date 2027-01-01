@@ -26,7 +26,7 @@ async function repositoryName(id: number | undefined): Promise<string | undefine
 
 async function versionAt(ref: { structure_id: number; version: number } | undefined): Promise<Version | undefined> {
   if (!ref) return undefined;
-  const key = `${ref.structure_id}:${ref.version}`;
+  const key = versionKey(ref);
   const known = held.get(key);
   if (known) return known;
   try {
@@ -40,11 +40,30 @@ async function versionAt(ref: { structure_id: number; version: number } | undefi
   }
 }
 
-export async function attachStructurePlans(cards: StructureRequestCard[] | null | undefined): Promise<void> {
-  await Promise.all((cards || []).map(async (card) => {
-    const [before, after, repository] = await Promise.all([withinPatience(versionAt(card.before)),
-      withinPatience(versionAt(card.after)), withinPatience(repositoryName(card.setup?.repository_id))]);
-    if (repository) card.repository = repository;
-    card.plans = { ...(before ? { before } : {}), ...(after ? { after } : {}) };
-  }));
+const versionKey = (ref: { structure_id: number; version: number }): string => `${ref.structure_id}:${ref.version}`;
+
+const plansOf = (before: Version | undefined, after: Version | undefined) =>
+  ({ ...(before ? { before } : {}), ...(after ? { after } : {}) });
+
+function attachAtHand(card: StructureRequestCard): boolean {
+  const before = card.before && held.get(versionKey(card.before));
+  const after = card.after && held.get(versionKey(card.after));
+  const id = card.setup?.repository_id;
+  const repository = id === undefined ? undefined : repositories.get(id);
+  if ((card.before && !before) || (card.after && !after) || (id !== undefined && !repository)) return false;
+  if (repository) card.repository = repository;
+  card.plans = plansOf(before, after);
+  return true;
+}
+
+async function readPlans(card: StructureRequestCard): Promise<void> {
+  const [before, after, repository] = await Promise.all([withinPatience(versionAt(card.before)),
+    withinPatience(versionAt(card.after)), withinPatience(repositoryName(card.setup?.repository_id))]);
+  if (repository) card.repository = repository;
+  card.plans = plansOf(before, after);
+}
+
+// Nothing waits for a plan: a card not read yet has no `plans`, and `completed` runs once they are read.
+export function attachStructurePlans(cards: StructureRequestCard[] | null | undefined, completed: () => void): void {
+  for (const card of cards || []) if (!attachAtHand(card)) void readPlans(card).then(completed);
 }

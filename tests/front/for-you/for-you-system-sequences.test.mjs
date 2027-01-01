@@ -151,3 +151,25 @@ test('an approved gateway keeps its link and code on the card until "Done"', asy
     assert.equal(card.moves.length, 1);
   } finally { await restore(); }
 });
+
+test('a plan read late completes the card in place, its answers untouched', async () => {
+  const { dom, restore } = environment();
+  try {
+    const request = { id: 9, gesture: 'replace', structure_name: 'Support', reason: 'Opening', crews: [{ id: 1, name: 'Shop' }],
+      held_seats: [], open_threads: [], sessions_before: 1, sessions_after: 1, created_at: '2026-01-01T10:00:00Z',
+      before: { structure_id: 5, version: 1 },
+      comparison: { effect: '', ready: [], changes: [{ object: 'seat', key: 'dev', kind: 'removed' }] } };
+    const shown = await show(dom, 'structure_requests', request);
+    const card = shown.card();
+    const answer = shown.send();
+    card.dataset.height = '480';
+    assert.doesNotMatch(card.textContent, /Developer/);
+    request.plans = { before: { plan: { seats: [{ key: 'dev', name: 'Developer' }], threads: [], templates: [] }, documents: {} } };
+    shown.pane.show(shown.main, shown.zone, shown.row);
+    assert.equal(shown.card(), card);
+    assert.equal(shown.send(), answer);
+    assert.equal(card.dataset.frozen, '480');
+    assert.match(card.textContent, /Developer/);
+    assert.equal(card.dataset.partial, undefined);
+  } finally { await restore(); }
+});

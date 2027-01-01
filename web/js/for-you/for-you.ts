@@ -192,7 +192,7 @@ async function executeRefreshForYou(navigation?: Navigation, options?: unknown, 
         .map(followedThread));
     } catch (e) { /* followed threads will wait for the next read */ }
   }
-  await attachStructurePlans(data.structure_requests);
+  attachStructurePlans(data.structure_requests, () => ptUpdateOnPlace());
   const left = acceptRead(ptState, seq, data);
   if (!left) return;
   const questions = (left.questions as Question[]);

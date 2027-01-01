@@ -334,7 +334,7 @@ export const TEXTS: Record<string, string> = {
   'structures.req_removed': 'removed',
   'structures.req_edited': 'changed',
   'structures.req_per_crew': 'Agents per crew, at most',
-  'structures.req_all_crews': 'Agents for all {count} crews, at most',
+  'structures.req_all_crews': 'Agents for the {count} crews, at most',
   'structures.req_gone': 'The structure changed since this request: nothing is applied.',
   'structures.req_what_install_in': 'A crew “{crew}” would be created on “{structure}”, for the repository {repository}.',
   'structures.req_what_install_unread': 'A crew “{crew}” would be created on “{structure}”, for a repository whose name could not be read.',

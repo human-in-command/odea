@@ -18,10 +18,10 @@ function changeNodes(card: StructureRequestCard): Node {
   return h('div', { class: 'pt-structure' },
     h('p', { class: 'pt-structure-why' }, h('b', { text: tp('structures.req_why') }), h('span', { text: card.reason })),
     h('details', { class: 'pt-sys-details' }, h('summary', { text: tp('structures.req_detail') }),
-      plansMissing(card) ? h('p', { class: 'pt-structure-missing', text: tp('structures.req_unread') }) : null, table));
+      card.plans && plansMissing(card) ? h('p', { class: 'pt-structure-missing', text: tp('structures.req_unread') }) : null, table));
 }
 
-export function extraNodes(view: SystemView): Node | null {
+function extraNodes(view: SystemView): Node | null {
   const item = view.item;
   if (view.kind === 'structure') return changeNodes(item);
   if (view.kind === 'compaction' && item.metrics && item.metrics.context_used != null) {
@@ -35,6 +35,38 @@ export function extraNodes(view: SystemView): Node | null {
       h('span', { class: 'pt-diff-after', text: formatDiffValue(d.after, empty) }))));
   }
   return null;
+}
+
+const contents = new WeakMap<HTMLElement, HTMLElement[]>();
+
+export function contentNodes(view: SystemView): HTMLElement[] {
+  const extra = extraNodes(view) as HTMLElement | null;
+  return [...view.lines.map((text) => h('p', { text }) as HTMLElement), ...(extra ? [extra] : [])];
+}
+
+export function keepContent(card: HTMLElement, nodes: HTMLElement[]) {
+  contents.set(card, nodes);
+}
+
+// The card keeps its height and its answer zone: what arrives late scrolls in the text, nothing moves.
+export function completeContent(card: HTMLElement, view: SystemView, onResize: () => void) {
+  const former = contents.get(card);
+  if (!former?.length) return;
+  const nodes = contentNodes(view);
+  const detailsIn = (list: HTMLElement[]) => list.map((node) => node.querySelector?.('.pt-sys-details') as HTMLDetailsElement | null).find(Boolean);
+  const details = detailsIn(nodes);
+  if (details) {
+    if (detailsIn(former)?.open) details.open = true;
+    details.addEventListener('toggle', onResize);
+  }
+  former[0].before(...nodes);
+  for (const node of former) node.remove();
+  contents.set(card, nodes);
+  const title = card.querySelector('.pt-ctitle');
+  if (title) title.textContent = view.title;
+  card.setAttribute('aria-label', view.title);
+  if (card.dataset.height) card.dataset.frozen = card.dataset.height;
+  for (const box of card.querySelectorAll('.pt-cbody, .pt-oc-text') as NodeListOf<HTMLElement>) (box.onscroll as (() => void) | null)?.();
 }
 
 const whenAt = (iso: string|null|undefined) => { try { return formatShortDateTime(new Date(iso || '')); } catch (e) { return iso || ''; } };
