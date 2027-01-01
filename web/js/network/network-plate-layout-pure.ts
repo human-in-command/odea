@@ -12,11 +12,11 @@ export function plateHeadroom(px: number, ascent: number, capAscent: number): nu
   return excess > 0 ? Math.ceil(excess) : 0;
 }
 
-export function plateLayout(px: number, ascent: number, capAscent: number): {H: number, baseline: number, badgeY: number} {
+export function plateLayout(px: number, ascent: number, capAscent: number, descent: number, capDescent: number): {H: number, baseline: number, badgeY: number} {
   const base = plateBaseHeight(px);
   const headroom = plateHeadroom(px, ascent, capAscent);
   return {
-    H: base + headroom,
+    H: base + headroom + plateHeadroom(px, descent, capDescent),
     baseline: base / 2 + px * PLATE_BASELINE_LIFT + headroom,
     badgeY: base / 2 + headroom,
   };

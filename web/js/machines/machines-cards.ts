@@ -3,7 +3,8 @@ import { tn, tp } from '../i18n/i18n-pure.ts';
 import { machineSessionsPath } from '../sessions/sessions-pure.ts';
 import { reconnectButton } from './machine-connect.ts';
 import { launchConsentBlock } from './launch-consent.ts';
-import { APPROVE_ALL_FROM, cardWeight, elsewhereRight, emphasisParts, launchRight, newProjectsRight,
+import { APPROVE_ALL_FROM, cardWeight, toggledRight, elsewhereRight, emphasisParts, launchRight, newProjectsRight,
+  openedPath,
   orderedTools, SESSION_ROWS, splitColumns, updateOf, workOf } from './machines-cards-pure.ts';
 import type { ActivityMark, Bar, CardHost, ProjectRow, Right, SessionRow, Work } from './machines-cards-pure.ts';
 import { commandDecisions } from './machines-commands.ts';
@@ -15,7 +16,8 @@ import type { ToolIn } from './machines-inventory-types.ts';
 import { bulkErrorBanner, createRowCells } from './machines-cells-pending.ts';
 import { machineState, message, pendingItemLabel, working } from './machines-cells-parts.ts';
 import type { BoardColumn, CellsContext, PendingDecisionItem, ScreenModel } from './machines-cells-parts.ts';
-import { createDrawerCells } from './machines-cells-drawer.ts';
+import { createRightsPanels, forgetOrder } from './machines-rights.ts';
+import type { RightKind } from './machines-rights.ts';
 
 export type Card = { column: BoardColumn, items: PendingDecisionItem[], consents: ToolIn[], decisions: number };
 
@@ -85,27 +87,26 @@ function projectLine(row: ProjectRow, order: string[]): HTMLElement {
     h('span', { class: 'mcard-marks' }, orderedTools(row.tools, order).slice(0, TOOL_MARKS).map(mark)));
 }
 
-function workBlock(column: BoardColumn, work: Work, order: string[]): HTMLElement | null {
+function workBlockOf(column: BoardColumn, work: Work, order: string[]): HTMLElement | null {
   if (column.health === 'away' || column.health === 'cut') return null;
   if (unreadAt('sessions', column.unread)) return unreadLine('sessions');
   if (!work.total) return null;
   return h('div', { class: 'mcard-work' }, work.sessions.map(sessionLine), work.projects.map((row) => projectLine(row, order)));
 }
 
-function headState(column: BoardColumn, work: Work): HTMLElement {
+export function headState(column: BoardColumn, work: Work): HTMLElement {
   if (column.health !== 'live' || unreadAt('sessions', column.unread)) return machineState(column);
   return h('span', { class: 'ml-state live', text: work.working ? tn('machines.working', work.working) : tp('machines.resting') });
 }
 
 export function createCardCells(ctx: CardsContext) {
-  const { machineDetailDrawer, machineMenu } = createDrawerCells(ctx);
+  const { rightPanel } = createRightsPanels(ctx);
   const { pendingChoice, runBulkApprove } = createRowCells(ctx);
 
-  function decisionRow(item: PendingDecisionItem, card: Card, m: ScreenModel): HTMLElement {
+  function decisionRow(item: PendingDecisionItem, m: ScreenModel): HTMLElement {
     const msg = message();
     return h('div', { class: 'mcard-decision' },
-      h('div', { class: 'mcard-decision-what' }, ...pendingItemLabel({ ...item, tools: [] }, m.claimed),
-        card.column.health === 'away' ? h('span', { class: 'ml-muted mcard-kept', text: tp('machines.card_answer_kept') }) : null),
+      h('div', { class: 'mcard-decision-what' }, ...pendingItemLabel({ ...item, tools: [] }, m.claimed)),
       pendingChoice(item, msg),
       msg);
   }
@@ -116,6 +117,7 @@ export function createCardCells(ctx: CardsContext) {
     const group = ctx.getPendingGroups().find((one) => one.key === String(column.id));
     const msg = message();
     const box = h('div', { class: 'mcard-decisions' });
+    const kept = column.health === 'away' ? h('p', { class: 'ml-muted mcard-kept', text: tp('machines.card_answer_kept') }) : null;
     const all = group && group.safeItems.length >= APPROVE_ALL_FROM ? h('div', { class: 'mcard-approve-all' },
       h('button', { class: 'btn small primary', type: 'button',
         text: tp('machines.approve_all_n', { n: group.safeItems.length }),
@@ -124,10 +126,11 @@ export function createCardCells(ctx: CardsContext) {
     const waiting = (m.machines || []).some((machine) => String(machine.id) === String(column.id)
       && ((machine as { pending_project_commands?: number }).pending_project_commands || 0) > 0);
     box.append(...[
+      kept,
       all,
       group ? bulkErrorBanner(ctx, group, ctx.getBulkError(group.key)) : null,
       msg,
-      ...card.items.map((item) => decisionRow(item, card, m)),
+      ...card.items.map((item) => decisionRow(item, m)),
       ...card.consents.map((tool) => h('div', { class: 'mcard-decision mcard-consent' },
         h('b', { text: toolName(String(tool.tool)) }),
         launchConsentBlock({ machineId: column.id, machine: column.name || '', toolId: String(tool.tool), tool: toolName(String(tool.tool)),
@@ -137,46 +140,55 @@ export function createCardCells(ctx: CardsContext) {
     return box;
   }
 
-  function rightRow(column: BoardColumn, right: Right, kind: string, tab: string): HTMLElement {
-    const text = right.count === null ? tp(right.key, right.vars) : tn(right.key, right.count, right.vars);
-    const open = String(ctx.getView().openMachine) === String(column.id) && ctx.getView().openTab === tab;
-    return h('button', { class: 'mcard-right', type: 'button', 'aria-expanded': String(open),
-      'aria-label': `${text.replaceAll('**', '')} · ${column.name}`, dataset: { key: `right|${column.id}|${kind}` },
-      onclick: () => ctx.openMachineTab(column.id, tab) },
-      bar(right.bar, right.known),
-      h('span', { class: 'mcard-sentence' }, emphasisParts(text).map((part) => (part.strong ? h('b', { text: part.text }) : part.text))),
-      h('span', { class: 'mcard-go', 'aria-hidden': 'true', text: '›' }));
+  function toggleRight(column: BoardColumn, kind: RightKind): void {
+    forgetOrder(column.id);
+    ctx.show({ openRights: toggledRight(ctx.getView().openRights, column.id, kind) });
   }
 
-  function rightsBlock(column: BoardColumn, m: ScreenModel): HTMLElement | null {
+  function rightRow(column: BoardColumn, right: Right, kind: RightKind, fixed: boolean, m: ScreenModel): HTMLElement {
+    const text = right.count === null ? tp(right.key, right.vars) : tn(right.key, right.count, right.vars);
+    const open = fixed || ctx.getView().openRights[String(column.id)] === kind;
+    const content = [bar(right.bar, right.known),
+      h('span', { class: 'mcard-sentence' }, emphasisParts(text).map((part) => (part.strong ? h('b', { text: part.text }) : part.text)))];
+    const head = fixed ? h('div', { class: 'mcard-right fixed' }, content)
+      : h('button', { class: 'mcard-right', type: 'button', 'aria-expanded': String(open), 'aria-controls': `mcard-in-${column.id}-${kind}`,
+        'aria-label': `${text.replaceAll('**', '')} · ${column.name}`, dataset: { key: `right|${column.id}|${kind}` },
+        onclick: () => toggleRight(column, kind) },
+        content, h('span', { class: 'mcard-go', 'aria-hidden': 'true', text: open ? '⌄' : '›' }));
+    return h('div', { class: `mcard-rg${open ? ' open' : ''}` }, head, open ? rightPanel(column, kind, m) : null);
+  }
+
+  function rightsBlock(column: BoardColumn, m: ScreenModel, fixed: boolean = false): HTMLElement | null {
     const host = column.host;
     if (!host) return null;
     const served = host as CardHost;
     const elsewhere = elsewhereRight(launchesElsewhere(host, m.machines));
-    return h('div', { class: 'mcard-rights' },
-      rightRow(column, launchRight(served), 'launch', 'projects'),
-      elsewhere ? rightRow(column, elsewhere, 'elsewhere', 'rights') : null,
-      rightRow(column, newProjectsRight(served), 'new', 'rights'));
+    return h('div', { class: `mcard-rights${fixed ? ' all' : ''}` },
+      rightRow(column, launchRight(served), 'launch', fixed, m),
+      elsewhere ? rightRow(column, elsewhere, 'elsewhere', fixed, m) : null,
+      rightRow(column, newProjectsRight(served), 'new', fixed, m));
   }
+
+  function workOfCard(column: BoardColumn): Work {
+    const sessions = ((column.host && column.host.sessions) || []) as (Parameters<typeof working>[0] & object)[];
+    return workOf(sessions.map((session) => ({ ...session, atWork: working(session) })), ctx.marks());
+  }
+
+  const workBlock = (column: BoardColumn, work: Work): HTMLElement | null => workBlockOf(column, work, toolOrderOf(column.host));
 
   function foot(column: BoardColumn): HTMLElement {
     const tools = inUse(column.host);
     const update = updateOf(installs(column.host));
-    const open = String(ctx.getView().openMachine) === String(column.id);
     return h('div', { class: 'mcard-foot' },
       unreadAt('tools', column.unread) ? unreadLine('tools') : h('span', { class: 'mcard-marks' }, tools.map(mark)),
       update ? h('span', { class: 'mcard-update', text: tp('machines.card_update', { tool: toolName(update.tool), version: update.version }) }) : null,
-      h('button', { class: 'mcard-open', type: 'button', text: `${tp('machines.card_open')} ›`, 'aria-expanded': String(open),
-        'aria-label': tp('machines.card_open_aria', { machine: column.name }), dataset: { key: `row|${column.id}` },
-        onclick: () => ctx.show({ openMachine: open ? null : column.id }) }));
+      h('a', { class: 'mcard-open', href: openedPath(column.id), text: `${tp('machines.card_open')} ›`,
+        'aria-label': tp('machines.card_open_aria', { machine: column.name }), dataset: { key: `row|${column.id}` } }));
   }
 
-  function machineCard(card: Card, m: ScreenModel, counts: Parameters<typeof machineDetailDrawer>[2]): HTMLElement {
+  function machineCard(card: Card, m: ScreenModel): HTMLElement {
     const column = card.column;
-    const sessions = ((column.host && column.host.sessions) || []) as (Parameters<typeof working>[0] & object)[];
-    const work = workOf(sessions.map((session) => ({ ...session, atWork: working(session) })), ctx.marks());
-    const order = toolOrderOf(column.host);
-    const open = String(ctx.getView().openMachine) === String(column.id);
+    const work = workOfCard(column);
     const away = column.health !== 'live' && column.health !== 'unread';
     return h('article', { class: `mcard-card ${column.health}${away ? ' off' : ''}${card.decisions && !away ? ' waits' : ''}`,
       dataset: { machine: column.name || '' }, 'aria-label': column.name },
@@ -189,13 +201,11 @@ export function createCardCells(ctx: CardsContext) {
           text: `${tn('machines.count_sessions', work.total)} ›` }) : null,
         h('span', { class: 'mcard-push' },
           card.decisions ? h('span', { class: 'ml-gold-pill', text: tn('machines.to_decide', card.decisions) }) : null,
-          column.health === 'cut' && column.host ? reconnectButton(column.host, ctx.connectView) : null,
-          open ? machineMenu(column, m) : null)),
-      workBlock(column, work, order),
+          column.health === 'cut' && column.host ? reconnectButton(column.host, ctx.connectView) : null)),
+      workBlock(column, work),
       decisionsBlock(card, m),
       rightsBlock(column, m),
-      foot(column),
-      open ? machineDetailDrawer(column, m, counts) : null);
+      foot(column));
   }
 
   function machineColumns(cards: Card[], phone: boolean, draw: (card: Card) => HTMLElement): HTMLElement {
@@ -207,5 +217,5 @@ export function createCardCells(ctx: CardsContext) {
     return h('div', { class: 'mcard-columns' }, columns.map((list) => h('div', { class: 'mcard-column' }, list.map(draw))));
   }
 
-  return { machineCard, machineColumns };
+  return { machineCard, machineColumns, workOfCard, workBlock, decisionsBlock, rightsBlock };
 }

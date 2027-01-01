@@ -232,10 +232,8 @@ export function afterAction(key: string, reread: (scope: ChangeScope) => unknown
   window.addEventListener('odea:change', (ev) => {
     if (appEl.hidden) return;
     const detail = ((ev as CustomEvent).detail as ChangeScope | null | undefined);
-    // state.ts keeps current/threadId/docRef untyped in shell.
-    const ref = (docRef as { fil?: number | null } | null);
-    const ctx = { vue: (current as string | null),
-      filOuvert: (threadId as number | null), docFil: ref ? ref.fil ?? null : null };
+    const openDoc = docRef?.fil;
+    const ctx = { vue: current, filOuvert: threadId, docFil: typeof openDoc === 'number' ? openDoc : null };
     if (!affectedViews(detail, ctx).has(key)) return;
     if (hiddenStream.recordIfDeferred(key, detail, document.hidden)) return;
     reread((detail as ChangeScope));

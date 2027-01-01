@@ -70,10 +70,10 @@ export function createDeckTop({
       });
       return b;
     }));
-  const sizeBar = h('div', { class: 'trv-toggle trv-size-bar', role: 'group', 'aria-label': 'Taille des images' },
+  const sizeBar = h('div', { class: 'trv-toggle trv-size-bar', role: 'group', 'aria-label': tp('te.img_size_aria') },
     ...(([['s', 'S'], ['m', 'M'], ['l', 'L']] as [DeckState['imgSize'], string][])).map(([key, label]) => {
       const b = h('button', { class: `trv-toggle-b trv-size-b${state.imgSize === key ? ' on' : ''}`, type: 'button', dataset: { size: key },
-        'aria-pressed': String(state.imgSize === key), title: `Taille d'image ${label}` }, h('span', { text: label }));
+        'aria-pressed': String(state.imgSize === key), title: tp('te.img_size_tip', { size: label }) }, h('span', { text: label }));
       b.addEventListener('click', () => {
         state.imgSize = key;
         try { localStorage()?.setItem('odea.deck.imgSize', key); } catch (e) {}

@@ -14,6 +14,7 @@ func (s *Service) Validate(ctx context.Context, actor domain.Actor, structureID 
 	if refusal := domain.CheckStructureReason(decision.Reason); refusal != nil {
 		return StructureView{}, refusal
 	}
+	var request *domain.StructureChangeRecord
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
 			return err
@@ -26,22 +27,31 @@ func (s *Service) Validate(ctx context.Context, actor domain.Actor, structureID 
 		if err != nil {
 			return err
 		}
-		if _, err := s.allow(txCtx, editor, domain.StructureChangeRequest{Gesture: domain.CrewChangeValidate}); err != nil {
-			return err
-		}
 		if refusal := domain.CheckStructureValidation(version, record.LastValidated, knownValidated); refusal != nil {
 			return refusal
 		}
-		if err := s.versions.ValidateStructureVersion(txCtx, editor.OwnerUserID, structureID, number, s.clock.Now()); err != nil {
+		caller, err := s.callerOf(txCtx, editor)
+		if err != nil {
 			return err
 		}
 		crews, err := s.locks.LockStructureCrews(txCtx, editor.OwnerUserID, structureID)
 		if err != nil {
 			return err
 		}
-		return s.follow(txCtx, editor, crews, domain.CrewChangeValidate, version, decision)
+		change := crewChange{record: s.newChange(editor, domain.CrewChangeValidate, version, record.FollowedVersion(), decision.Reason), target: version}
+		if change.moves, err = s.movesTo(txCtx, editor.OwnerUserID, crews, version); err != nil {
+			return err
+		}
+		answer := caller.AskChange(domain.StructureChangeRequest{Gesture: domain.CrewChangeValidate})
+		if answer.Verdict == domain.StructureVerdictAgreement {
+			if err := s.checkAskedChanges(txCtx, editor.OwnerUserID, change, record.LastValidated); err != nil {
+				return err
+			}
+		}
+		request, err = s.submit(txCtx, editor, caller, answer, change, decision.IsConfirmed)
+		return err
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.view(ctx, editor, structureID, number)
+	return s.viewAfter(ctx, editor, structureID, number, request)
 }

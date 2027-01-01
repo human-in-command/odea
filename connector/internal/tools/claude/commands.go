@@ -7,13 +7,13 @@ import (
 )
 
 // The working directory is the process's, not the line's.
-func ResumeCommand(binary, key, text, mode string) []string {
-	return []string{binary, "--resume", key, "-p", text, "--permission-mode", mode, "--output-format", "json"}
+func ResumeCommand(binary, key, mode string) []string {
+	return []string{binary, "--resume", key, "-p", "--permission-mode", mode, "--output-format", "json"}
 }
 
 // `--bg --resume` (CLI 2.1.292) continues the session in the background under the same ID. Never `--remote-control`: the stopped job is removed first, and its saved options are not taken over.
-// The text is the last argument, never a dash-led one (resumeHeader). The removed job keeps none of its isolation: without `--settings` the resume loses the right to write.
-func BgResumeCommand(binary, key, mode, name, model, effort, isolation, promptCacheTTL string, text string) []string {
+// The removed job keeps none of its isolation: without `--settings` the resume loses the right to write.
+func BgResumeCommand(binary, key, mode, name, model, effort, isolation, promptCacheTTL string) []string {
 	cmd := []string{binary, "--bg", "--resume", key, "--permission-mode", mode, "-n", name}
 	if model != "" {
 		cmd = append(cmd, "--model", model)
@@ -22,7 +22,7 @@ func BgResumeCommand(binary, key, mode, name, model, effort, isolation, promptCa
 		cmd = append(cmd, "--effort", effort)
 	}
 	cmd = append(cmd, LaunchSettings(isolation, promptCacheTTL)...)
-	return append(cmd, text)
+	return cmd
 }
 
 func ResumeText(msgFiles []string) (string, []string) {

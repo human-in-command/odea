@@ -12,13 +12,13 @@ import (
 	"odea/server/internal/domain"
 )
 
-func TestStructureArchiveMigration000169(t *testing.T) {
+func TestStructureArchiveMigration000170(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000169_")); err != nil {
-		t.Fatalf("migrate pre-000169: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000170_")); err != nil {
+		t.Fatalf("migrate pre-000170: %v", err)
 	}
 	seed := newLineageSeed(t, ctx, pool)
 	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
@@ -27,11 +27,11 @@ func TestStructureArchiveMigration000169(t *testing.T) {
 	seed.id(change, structure, "validate")
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000169: %v", err)
+		t.Fatalf("migrate 000170: %v", err)
 	}
-	body, err := fs.ReadFile(migrations.FS, "000169_structure_archive.sql")
+	body, err := fs.ReadFile(migrations.FS, "000170_structure_archive.sql")
 	if err != nil {
-		t.Fatalf("read 000169: %v", err)
+		t.Fatalf("read 000170: %v", err)
 	}
 	pgExec(t, ctx, pool, string(body))
 
@@ -39,6 +39,7 @@ func TestStructureArchiveMigration000169(t *testing.T) {
 		t.Error("the migration archived a structure")
 	}
 	seed.id(change, structure, "archive")
+	pgExec(t, ctx, pool, `INSERT INTO structure_changes (structure_id, version_number, gesture, state) VALUES ($1, 1, 'archive', 'pending')`, structure)
 	seed.id(change, structure, "restore")
 	if _, err := pool.Exec(ctx, change, structure, "paint"); err == nil {
 		t.Error("an unknown gesture is accepted")
