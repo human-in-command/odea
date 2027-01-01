@@ -10,7 +10,7 @@ name = {}
 
 
 def as_user(user, command, timeout=120, given=None, quiet=False):
-    return sh(f"sudo -H -u {user} bash -lc {quoted("cd; " + command)}", timeout, given, quiet)
+    return sh(f"sudo -H -u {user} bash -lc {quoted("unset XDG_CONFIG_HOME; cd; " + command)}", timeout, given, quiet)
 
 
 def quoted(text):
@@ -39,7 +39,7 @@ for user in ("alice", "bob"):
     wait(f"systemd of {user}", lambda: as_user(user, "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user is-system-running", quiet=True)[1] in ("running", "degraded"), 30)
 
 line = f"curl -fsS {URL}/api/v3/installer | sh -s -- "
-command = f"sudo -H -u alice bash -lc \"cd; {line}{odea.code()}\""
+command = f"sudo -H -u alice bash -lc \"unset XDG_CONFIG_HOME; cd; {line}{odea.code()}\""
 status, output = sh(f"(sleep 12; printf '\\n'; sleep 30) | timeout 80 script -qec '{command}' /dev/null", 150)
 say(f"alice, the line of the Machines screen in a terminal, Enter pressed: exit {status}, says: {last(output, 3)}; machines: {odea.names()}")
 if not odea.names():
