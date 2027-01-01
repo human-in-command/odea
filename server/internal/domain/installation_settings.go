@@ -11,25 +11,22 @@ const (
 	InstallationSettingSecretKey   InstallationSetting = "secret_key"
 )
 
-type InstallationSettingsState struct {
-	PublicURL        string
-	PasskeyRPID      string
-	TimezoneExplicit bool
-	SecretKeyState   ContentKeyState
-}
-
-func MissingInstallationSettings(state InstallationSettingsState) []InstallationSetting {
+func MissingInstallationSettings(
+	publicURL, passkeyRPID string,
+	timezoneExplicit bool,
+	secretKeyState ContentKeyState,
+) []InstallationSetting {
 	var missing []InstallationSetting
-	if strings.TrimSpace(state.PublicURL) == "" {
+	if strings.TrimSpace(publicURL) == "" {
 		missing = append(missing, InstallationSettingPublicURL)
 	}
-	if strings.TrimSpace(state.PasskeyRPID) == "" {
+	if strings.TrimSpace(passkeyRPID) == "" {
 		missing = append(missing, InstallationSettingPasskeyRPID)
 	}
-	if !state.TimezoneExplicit {
+	if !timezoneExplicit {
 		missing = append(missing, InstallationSettingTimezone)
 	}
-	if state.SecretKeyState != ContentKeyLasting {
+	if secretKeyState != ContentKeyLasting {
 		missing = append(missing, InstallationSettingSecretKey)
 	}
 	return missing

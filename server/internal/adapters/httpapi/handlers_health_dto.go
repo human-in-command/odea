@@ -289,7 +289,6 @@ func (rt *Router) registerAuthRoutes() {
 		Commit:            rt.deps.Commit,
 		UnknownMigrations: rt.deps.UnknownMigrations,
 		Clock:             rt.deps.Clock,
-		Location:          rt.deps.Location,
 		Logger:            rt.deps.Logger,
 		Metrics:           rt.deps.Metrics,
 		Telemetry:         rt.telemetry,

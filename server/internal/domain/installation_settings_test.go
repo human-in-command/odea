@@ -6,26 +6,24 @@ import (
 )
 
 func TestMissingInstallationSettings(t *testing.T) {
-	complete := InstallationSettingsState{
-		PublicURL:        "https://odea.example.com",
-		PasskeyRPID:      "odea.example.com",
-		TimezoneExplicit: true,
-		SecretKeyState:   ContentKeyLasting,
-	}
-
 	cases := []struct {
-		name  string
-		state InstallationSettingsState
-		want  []InstallationSetting
+		name             string
+		publicURL        string
+		passkeyRPID      string
+		timezoneExplicit bool
+		secretKeyState   ContentKeyState
+		want             []InstallationSetting
 	}{
 		{
-			name:  "all configured",
-			state: complete,
-			want:  nil,
+			name:             "all configured",
+			publicURL:        "https://odea.example.com",
+			passkeyRPID:      "odea.example.com",
+			timezoneExplicit: true,
+			secretKeyState:   ContentKeyLasting,
+			want:             nil,
 		},
 		{
-			name:  "all missing",
-			state: InstallationSettingsState{},
+			name: "all missing",
 			want: []InstallationSetting{
 				InstallationSettingPublicURL,
 				InstallationSettingPasskeyRPID,
@@ -34,43 +32,37 @@ func TestMissingInstallationSettings(t *testing.T) {
 			},
 		},
 		{
-			name: "whitespace public url and passkey rp id count as missing",
-			state: InstallationSettingsState{
-				PublicURL:        "   ",
-				PasskeyRPID:      "\t",
-				TimezoneExplicit: true,
-				SecretKeyState:   ContentKeyLasting,
-			},
+			name:             "whitespace public url and passkey rp id count as missing",
+			publicURL:        "   ",
+			passkeyRPID:      "\t",
+			timezoneExplicit: true,
+			secretKeyState:   ContentKeyLasting,
 			want: []InstallationSetting{
 				InstallationSettingPublicURL,
 				InstallationSettingPasskeyRPID,
 			},
 		},
 		{
-			name: "default timezone counts as missing",
-			state: InstallationSettingsState{
-				PublicURL:        "https://odea.example.com",
-				PasskeyRPID:      "odea.example.com",
-				TimezoneExplicit: false,
-				SecretKeyState:   ContentKeyLasting,
-			},
-			want: []InstallationSetting{InstallationSettingTimezone},
+			name:             "default timezone counts as missing",
+			publicURL:        "https://odea.example.com",
+			passkeyRPID:      "odea.example.com",
+			timezoneExplicit: false,
+			secretKeyState:   ContentKeyLasting,
+			want:             []InstallationSetting{InstallationSettingTimezone},
 		},
 		{
-			name: "ephemeral secret key counts as missing",
-			state: InstallationSettingsState{
-				PublicURL:        "https://odea.example.com",
-				PasskeyRPID:      "odea.example.com",
-				TimezoneExplicit: true,
-				SecretKeyState:   ContentKeyEphemeral,
-			},
-			want: []InstallationSetting{InstallationSettingSecretKey},
+			name:             "ephemeral secret key counts as missing",
+			publicURL:        "https://odea.example.com",
+			passkeyRPID:      "odea.example.com",
+			timezoneExplicit: true,
+			secretKeyState:   ContentKeyEphemeral,
+			want:             []InstallationSetting{InstallationSettingSecretKey},
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := MissingInstallationSettings(tc.state)
+			got := MissingInstallationSettings(tc.publicURL, tc.passkeyRPID, tc.timezoneExplicit, tc.secretKeyState)
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("MissingInstallationSettings() = %v, want %v", got, tc.want)
 			}

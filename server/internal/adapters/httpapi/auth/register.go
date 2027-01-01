@@ -17,7 +17,6 @@ type Deps struct {
 	Commit            string
 	UnknownMigrations []string
 	Clock             ports.Clock
-	Location          *time.Location
 	Logger            *slog.Logger
 	Metrics           *httpx.Metrics
 	Telemetry         *httpx.UiTelemetryCollector

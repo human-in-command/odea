@@ -202,8 +202,8 @@ func TestAdminConsoleOverviewIncludesEncryptionStatus(t *testing.T) {
 func TestAdminConsoleOverviewReportsMissingSettings(t *testing.T) {
 	admin := &domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner", PlatformAdmin: true}
 
-	h := adminConsoleHandler()
-	_, body := callAdminOverview(h, admin)
+	consoleHandler := adminConsoleHandler()
+	_, body := callAdminOverview(consoleHandler, admin)
 	system, _ := body["system"].(map[string]any)
 	got, _ := system["missing_settings"].([]any)
 	want := []string{"public_url", "passkey_rp_id", "timezone", "secret_key"}
@@ -216,11 +216,11 @@ func TestAdminConsoleOverviewReportsMissingSettings(t *testing.T) {
 		}
 	}
 
-	h.deps.PublicURL = "https://odea.example.com"
-	h.deps.PasskeyRPID = "odea.example.com"
-	h.deps.TimezoneExplicit = true
-	h.deps.SecretKeyState = domain.ContentKeyLasting
-	_, body = callAdminOverview(h, admin)
+	consoleHandler.deps.PublicURL = "https://odea.example.com"
+	consoleHandler.deps.PasskeyRPID = "odea.example.com"
+	consoleHandler.deps.TimezoneExplicit = true
+	consoleHandler.deps.SecretKeyState = domain.ContentKeyLasting
+	_, body = callAdminOverview(consoleHandler, admin)
 	system, _ = body["system"].(map[string]any)
 	if _, ok := system["missing_settings"]; ok {
 		t.Fatalf("complete settings must omit missing_settings: %v", system)

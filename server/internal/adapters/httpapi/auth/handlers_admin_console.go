@@ -154,12 +154,12 @@ func (h *handler) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 		ActiveMachines:     ov.System.ActiveMachines,
 		PendingEnrollments: ov.System.PendingEnrollments,
 		UnknownMigrations:  h.deps.UnknownMigrations,
-		MissingSettings: domain.MissingInstallationSettings(domain.InstallationSettingsState{
-			PublicURL:        h.deps.PublicURL,
-			PasskeyRPID:      h.deps.PasskeyRPID,
-			TimezoneExplicit: h.deps.TimezoneExplicit,
-			SecretKeyState:   h.deps.SecretKeyState,
-		}),
+		MissingSettings: domain.MissingInstallationSettings(
+			h.deps.PublicURL,
+			h.deps.PasskeyRPID,
+			h.deps.TimezoneExplicit,
+			h.deps.SecretKeyState,
+		),
 	}
 
 	users := make([]adminConsoleUserJSON, 0, len(ov.Users))
