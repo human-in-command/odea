@@ -27,7 +27,7 @@ func (quietThreads) EnterOwner(context.Context, int64, int64, time.Time) error {
 
 func (quietThreads) EnterStandingThread(context.Context, int64, []int64, time.Time) error { return nil }
 
-func (quietThreads) SettlePlanWake(context.Context, int64, domain.PlanWakeRule) error { return nil }
+func (quietThreads) SettleCrewWakes(context.Context, int64) error { return nil }
 
 func (quietThreads) PinThreadDocuments(context.Context, int64, []domain.CrewPin, time.Time) error {
 	return nil

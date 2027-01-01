@@ -16,12 +16,12 @@ type openedThread struct {
 	entered   []int64
 	pins      []domain.CrewPin
 	reserved  bool
-	wakes     domain.PlanWakeRule
 }
 
 type threadStore struct {
-	opened []*openedThread
-	named  map[int64]map[domain.PlanDocumentKey]int64
+	opened  []*openedThread
+	settled []int64
+	named   map[int64]map[domain.PlanDocumentKey]int64
 }
 
 func (store *threadStore) ListStandingThreads(_ context.Context, crewID int64) ([]domain.CrewThreadOrigin, error) {
@@ -66,8 +66,8 @@ func (store *threadStore) EnterStandingThread(_ context.Context, threadID int64,
 	return nil
 }
 
-func (store *threadStore) SettlePlanWake(_ context.Context, threadID int64, rule domain.PlanWakeRule) error {
-	store.opened[threadID-1].wakes = rule
+func (store *threadStore) SettleCrewWakes(_ context.Context, crewID int64) error {
+	store.settled = append(store.settled, crewID)
 	return nil
 }
 

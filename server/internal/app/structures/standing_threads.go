@@ -58,14 +58,11 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 		return err
 	}
 	for _, thread := range plan.Threads {
-		if err := s.threadEntries.SettlePlanWake(ctx, change.Kept[thread.Key], thread.WakeRuleOf(seated)); err != nil {
-			return err
-		}
 		if err := s.threads.PinThreadDocuments(ctx, change.Kept[thread.Key], version.PinsOf(thread, chosen), now); err != nil {
 			return err
 		}
 	}
-	return nil
+	return s.threadEntries.SettleCrewWakes(ctx, crew.ID)
 }
 
 func (s *Service) enterSeats(ctx context.Context, threadID int64, seats []domain.SeatKey, seated map[domain.SeatKey][]int64, now time.Time) error {

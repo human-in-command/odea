@@ -1,38 +1,32 @@
 package domain
 
-import (
-	"maps"
-	"slices"
-)
+import "slices"
 
-type PlanWakeRule struct {
-	Sessions []int64
-	Quiet    []int64
+type CrewParticipation struct {
+	Kind      StructureObject
+	Key       PlanThreadKey
+	Seat      SeatKey
+	IsOfOwner bool
 }
 
-func (thread PlanThread) leavesAsleep(member CrewMember) bool {
-	return slices.ContainsFunc(thread.Participants, func(participant PlanParticipant) bool {
-		return participant.Party == member.Party && participant.Seat == member.Seat && !participant.WokenByAll
+func (participation CrewParticipation) member() CrewMember {
+	switch {
+	case !participation.IsOfOwner:
+		return CrewMember{Party: PlanPartyOutside}
+	case participation.Seat != "":
+		return CrewMember{Party: PlanPartySeat, Seat: participation.Seat}
+	default:
+		return CrewMember{Party: PlanPartyOwnerAgents}
+	}
+}
+
+func (plan StructurePlan) WakesByAll(participation CrewParticipation) bool {
+	threads := plan.Threads
+	if participation.Kind == StructureObjectTemplate {
+		threads = plan.Templates
+	}
+	member := participation.member()
+	return !slices.ContainsFunc(findPlanThread(threads, participation.Key).Participants, func(named PlanParticipant) bool {
+		return named.Party == member.Party && named.Seat == member.Seat && !named.WokenByAll
 	})
-}
-
-func (thread PlanThread) WakeRuleOf(seated map[SeatKey][]int64) PlanWakeRule {
-	var rule PlanWakeRule
-	for _, seat := range slices.Sorted(maps.Keys(seated)) {
-		rule.Sessions = append(rule.Sessions, seated[seat]...)
-		if thread.leavesAsleep(CrewMember{Party: PlanPartySeat, Seat: seat}) {
-			rule.Quiet = append(rule.Quiet, seated[seat]...)
-		}
-	}
-	return rule
-}
-
-func (plan StructurePlan) ThreadsQuietToSeat(seat SeatKey) []PlanThreadKey {
-	var keys []PlanThreadKey
-	for _, thread := range plan.Threads {
-		if thread.leavesAsleep(CrewMember{Party: PlanPartySeat, Seat: seat}) {
-			keys = append(keys, thread.Key)
-		}
-	}
-	return keys
 }
