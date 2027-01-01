@@ -94,10 +94,9 @@ type agentHolderLoadJSON struct {
 }
 
 func sheetToJSON(sheet domain.StructureSheet, text string) agentStructureJSON {
-	documents := httpx.StructureDocumentsOf(sheet.Version.Documents, sheet.DocumentTitles)
 	shown := agentStructureJSON{
 		ID: sheet.Record.ID, Version: sheet.Version.Number, State: sheet.Version.State(), ValidatedVersion: sheet.Record.LastValidated,
-		Structure: sheet.Version.Snapshot().Structure, Documents: documents, Missing: missingToJSON(sheet.Missing),
+		Structure: sheet.Version.Snapshot().Structure, Documents: httpx.StructureDocumentsOf(sheet.Version.Documents, sheet.DocumentTitles), Missing: missingToJSON(sheet.Missing),
 		Crews: make([]agentCrewJSON, 0, len(sheet.Crews)), HiddenCrews: sheet.HiddenCrews, ComparedWith: sheet.ComparedWith, Text: text,
 		FollowedVersion: sheet.Record.FollowedVersion(),
 	}
