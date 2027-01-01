@@ -12,8 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// An invitation that would create an account is refused over plain http off this machine,
-// before the invitation is read: no account is created and no invitation is used.
 func TestAcceptInvitationOverPlainHTTPCreatesNoAccount(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

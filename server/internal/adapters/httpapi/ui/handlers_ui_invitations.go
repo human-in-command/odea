@@ -106,8 +106,6 @@ func (h *Handler) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	// Creating an account over plain http off this machine would leave a session the browser
-	// never keeps: no account is created, as for the first account (setup).
 	if !body.AsCurrentUser && httpx.OriginServedOverPlainHTTP(r.Header.Get("Origin")) {
 		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict(
 			apiv3.CodeSetupRequiresHTTPS,

@@ -9,7 +9,6 @@ export function signInNeedsHttps(protocol: string, hostname: string): boolean {
   return protocol === 'http:' && !isLoopbackHost(hostname);
 }
 
-// A new account needs a sign-in that can last: over plain http off this machine it is refused.
 export function creatingNeedsHttps(createsAccount: boolean, protocol: string, hostname: string): boolean {
   return createsAccount && signInNeedsHttps(protocol, hostname);
 }

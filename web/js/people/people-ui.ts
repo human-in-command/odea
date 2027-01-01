@@ -185,7 +185,6 @@ export function openInvitation(code: string | null | undefined, connected: { log
   let withAccount = !!connected;
   const title = h('p', { class: 'lock-title', text: tp('arrive.title') });
 
-  // Creating an account over plain http off this machine is refused: the screen says why before any submit.
   const httpsBlocks = () => creatingNeedsHttps(!withAccount, location.protocol, location.hostname);
   const settle = () => {
     msg.classList.remove('err');
