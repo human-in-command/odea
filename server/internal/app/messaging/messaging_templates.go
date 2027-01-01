@@ -51,7 +51,7 @@ func withTemplateParticipants(input CreateThreadInput, opening domain.TemplateOp
 	for _, entering := range opening.Entering {
 		input.Participants = append(input.Participants, entering.Address)
 	}
-	return in
+	return input
 }
 
 func (s *Service) installTemplate(ctx context.Context, thread domain.Thread, opening domain.TemplateOpening, last domain.Message, now time.Time) (domain.Message, error) {
