@@ -4,7 +4,7 @@ Thank you for your interest in contributing to **Odea**.
 
 ## Your First Contribution
 
-1. **Pick an issue.** [`good first issue`](https://github.com/human-in-command/odea/labels/good%20first%20issue) is small and self-contained. [`help wanted`](https://github.com/human-in-command/odea/labels/help%20wanted) takes more time, and some of these need no code, such as trying the connector on a real Mac.
+1. **Pick an issue.** [`good first issue`](https://github.com/human-in-command/odea/labels/good%20first%20issue) is well defined, with a clear way to check it. [`help wanted`](https://github.com/human-in-command/odea/labels/help%20wanted) is bigger or less settled: tell us your approach in the issue before you open a pull request. Some of these need no code, such as trying the connector on a real Mac.
 2. **Say you want it** in a comment. We assign it to you for 3 days.
 3. **Open a pull request**, as a draft if you like. A title that passes the check looks like this: `fix: keep the hint inside the screen on phones (#2902)`.
 4. **Wait for the checks to start.** On a first contribution, GitHub holds them until a maintainer approves the run. Nothing is wrong on your side.

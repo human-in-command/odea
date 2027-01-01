@@ -58,6 +58,31 @@ func (h *Handler) loadSessionPathCandidates(ctx context.Context, actor domain.Ac
 	return byCode, byRole, nil
 }
 
+func (h *Handler) resolveSessionToEnd(ctx context.Context, actor domain.Actor, raw string) (int64, error) {
+	ref := strings.TrimSpace(raw)
+	if ref != "" && h.deps.DBReady && h.deps.Launches != nil {
+		handle, code := splitSessionPathRef(ref)
+		byCode, _, err := h.loadSessionPathCandidates(ctx, actor, ref, handle, code)
+		if err != nil {
+			return 0, err
+		}
+		var open []string
+		for _, candidate := range byCode {
+			if candidate.isLive {
+				open = append(open, strconv.FormatInt(candidate.id, 10))
+			}
+		}
+		if len(open) > 1 {
+			return 0, domain.Conflict(
+				apiv3.CodeSessionAmbiguous,
+				fmt.Sprintf("Code %q names %d open sessions: a former relay is still open.", code, len(open)),
+				"Name the session to end by its number: "+strings.Join(open, ", ")+".",
+			)
+		}
+	}
+	return h.ResolveSessionPathID(ctx, actor, raw)
+}
+
 func (h *Handler) ResolveSessionPathID(ctx context.Context, actor domain.Actor, raw string) (int64, error) {
 	ref := strings.TrimSpace(raw)
 	if ref == "" {

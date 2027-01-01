@@ -245,6 +245,7 @@ func (s *Service) claimCreditResetWakeSlot(ctx context.Context, ownerID, machine
 
 // A nil result with a nil error means there is nothing to evaluate for this owner.
 type creditFailoverInputs struct {
+	ownerID       int64
 	accounts      []domain.ToolAccount
 	quotas        []domain.QuotaWindow
 	board         domain.CreditBoard
@@ -317,6 +318,7 @@ func (s *Service) loadCreditFailoverInputs(ctx context.Context, ownerID int64, n
 		return nil, err
 	}
 	return &creditFailoverInputs{
+		ownerID:       ownerID,
 		accounts:      accounts,
 		quotas:        quotas,
 		board:         board,

@@ -13,6 +13,9 @@ info:
     - Canonical routes in `paths` are the target contract for the Go server implementation.
 
 
+    - `session_id` is unique. A `code` is not: the sessions that succeed each other through handoffs share it. Ending a session by a code two open sessions share answers `409 session_ambiguous`.
+
+
     - Operator UI routes that mirror an agent endpoint carry `x-odea-ui-mirror-of` so both can share a single domain handler with distinct auth contexts.
 
     - Review decks (/decks/*) and single markdown documents (/documents/*) are distinct resources; their parallel lifecycle actions (archive, restore, pin, unpin) carry `x-odea-parallel-of`.
@@ -19144,7 +19147,7 @@ components:
       type: apiKey
       in: header
       name: X-Odea-Session
-      description: Active agent session identifier or code. A session declared with a session_secret also sends it in X-Odea-Session-Secret.
+      description: Active agent session identifier or code. A session declared with a session_secret also sends it in X-Odea-Session-Secret. A code shared by several open sessions names the one the secret proves, and the current relay without a secret.
     SessionSecretHeader:
       type: apiKey
       in: header
@@ -22274,6 +22277,9 @@ components:
           maxLength: 40
           minLength: 1
           title: Reasoning
+        approved_by:
+          type: integer
+          title: Approved By
       additionalProperties: false
       type: object
       required:
@@ -24606,6 +24612,8 @@ components:
             - mode
             - preferred_tool
             - prompt_cache_ttl
+            - credit_per_month_usd
+            - credit_renews_on
           title: Setting
         value:
           type: string
@@ -24695,6 +24703,16 @@ components:
                 - stops
             - type: 'null'
           title: At Zero
+        credit_per_month_usd:
+          anyOf:
+            - type: number
+            - type: 'null'
+          title: Credit Per Month Usd
+        credit_renews_on:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Credit Renews On
       additionalProperties: false
       type: object
       required:
@@ -30909,6 +30927,10 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3MachineConnector'
             - type: 'null'
+        counted_folders:
+          type: integer
+        counted_projects:
+          type: integer
         global_mcp_policy:
           $ref: '#/components/schemas/Apiv3MachineGlobalMCPPolicy'
         global_mcps:
@@ -30932,6 +30954,14 @@ components:
           enum:
             - application
             - machine
+        launch_state:
+          type: string
+          enum:
+            - all
+            - none
+            - some
+        launchable_projects:
+          type: integer
         launches_elsewhere:
           type: boolean
         load:
@@ -30942,6 +30972,12 @@ components:
           type: boolean
         missing_repositories:
           type: integer
+        new_projects_state:
+          type: string
+          enum:
+            - all
+            - none
+            - some
         owner:
           type: string
         pending_project_commands:
@@ -30977,6 +31013,8 @@ components:
             - 'null'
           items:
             type: integer
+        trusted_folders:
+          type: integer
         unread:
           type: array
           items:
@@ -31047,6 +31085,13 @@ components:
           type: boolean
         key:
           type: string
+        launch_state:
+          type: string
+          enum:
+            - excluded
+            - launchable
+            - to_approve
+            - unavailable
         missing:
           type: boolean
         name:
@@ -32448,6 +32493,8 @@ components:
         - created_at
         - credential_custody
         - credential_state
+        - credit_per_month_usd
+        - credit_renews_on
         - declaration
         - detected_billing_tier
         - effective_billing_tier
@@ -32532,6 +32579,14 @@ components:
             - revoked_by_provider
             - unverified
             - valid
+        credit_per_month_usd:
+          type:
+            - number
+            - 'null'
+        credit_renews_on:
+          type:
+            - string
+            - 'null'
         declaration:
           type:
             - object
@@ -35816,6 +35871,8 @@ components:
         setting:
           type: string
           enum:
+            - credit_per_month_usd
+            - credit_renews_on
             - entrust_key
             - mode
             - preferred_tool
@@ -52299,6 +52356,8 @@ components:
         setting:
           type: string
           enum:
+            - credit_per_month_usd
+            - credit_renews_on
             - entrust_key
             - mode
             - preferred_tool
@@ -53159,6 +53218,8 @@ components:
         setting:
           type: string
           enum:
+            - credit_per_month_usd
+            - credit_renews_on
             - entrust_key
             - mode
             - preferred_tool
@@ -56588,6 +56649,9 @@ components:
         - credential_fingerprint
         - credential_state
         - credential_updated_at
+        - credit_per_month_usd
+        - credit_renews_on
+        - credit_used_percent
         - detected_billing_tier
         - effective_billing_tier
         - entrust_from_machines
@@ -56681,6 +56745,18 @@ components:
         credential_updated_at:
           type:
             - string
+            - 'null'
+        credit_per_month_usd:
+          type:
+            - number
+            - 'null'
+        credit_renews_on:
+          type:
+            - string
+            - 'null'
+        credit_used_percent:
+          type:
+            - number
             - 'null'
         detected_billing_tier:
           type: string

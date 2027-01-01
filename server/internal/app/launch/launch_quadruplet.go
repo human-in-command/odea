@@ -89,7 +89,7 @@ func (s *Service) ResolveLaunchQuadruplet(
 		if err != nil {
 			return QuadrupletResolution{}, fmt.Errorf("list quotas for owner %d: %w", ownerUserID, err)
 		}
-		quotas = q
+		quotas = s.stores.KeyCredit.With(ctx, ownerUserID, ownerAccounts, q, s.clock.Now().UTC())
 	}
 	if needLocalActive && ownerUserID > 0 {
 		openSessions, err := s.stores.Quotas.ListOpenSessionsForArbitration(ctx, ownerUserID)

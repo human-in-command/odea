@@ -27,6 +27,7 @@ type toolChoiceDecisionMeta struct {
 }
 
 type machinesOverviewIndexes struct {
+	launchRules               map[int64]*domain.OwnerLaunchRules
 	machineIDByName           map[string]int64
 	choicesByMachine          map[int64]map[string]map[string]string
 	toolDecisionByMachine     map[int64]map[string]toolChoiceDecisionMeta
@@ -127,11 +128,13 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Actor, contextMode string, now time.Time, snap machinesapp.MachinesOverviewSnapshot, marksByAccount map[int64]AccountMarks) ([]machineOverviewJSON, []overviewToolAccountJSON, []apiv3.UnreadPart) {
 	idx := buildOverviewMachineIndexes(snap)
+	idx.launchRules = snap.LaunchRules
 	allToolAccounts := buildOverviewToolAccounts(now, snap, idx, marksByAccount)
 
 	machinesOut := make([]machineOverviewJSON, 0, len(snap.Machines))
 	var machIdx *domain.ProjectIndex
 	unread := machinesapp.NewUnreadParts(h.deps.Logger)
+	unread.Add(snap.Unread...)
 	for _, mr := range snap.Machines {
 		detail := snap.DetailsByMachine[mr.ID]
 		machinesOut = append(machinesOut, h.buildMachineOverviewJSON(ctx, actor, contextMode, now, detail, idx, &machIdx, unread))
@@ -339,6 +342,8 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 			PromptCacheTTL:        httpx.PromptCacheChoicePtr(ta.PromptCacheTTL),
 			UnusedCredit:          statedUnusedCredit(ta.UnusedCredit),
 			AtZero:                statedAtZero(ta.AtZero),
+			CreditPerMonthUSD:     statedAmount(ta.CreditPerMonthUSD),
+			CreditRenewsOn:        httpx.NullableStrPtr(ta.CreditRenewsOn),
 			CreatedAt:             ta.CreatedAt.UTC().Format(time.RFC3339Nano),
 			Plan:                  planVal,
 			ManualOnly:            manualOnlyIDs[ta.ID],
@@ -531,6 +536,13 @@ func statedUnusedCredit(credit apiv3.UnusedCredit) *apiv3.UnusedCredit {
 		return nil
 	}
 	return &credit
+}
+
+func statedAmount(amount float64) *float64 {
+	if amount <= 0 {
+		return nil
+	}
+	return &amount
 }
 
 func statedAtZero(atZero apiv3.AtZero) *apiv3.AtZero {

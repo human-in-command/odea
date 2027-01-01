@@ -72,7 +72,7 @@ Whoever controls the Odea server can run commands on every connected machine, wi
 **Mitigations**:
 - Connect a machine only to a server you run or trust.
 - Run the connector under a dedicated OS user that can read only what the agents need.
-- Set a stricter permission mode per tool on the machine. It limits what launched agents do without asking; it does not protect against an update signed by a compromised server.
+- Do not count on `tools.<tool>.permission` for every tool. Claude Code follows it. ZCode follows `build`, `edit` and `plan`, and treats any other value as no limit. For Codex, a value other than a bypass or full-access one limits writes to the project folder and the temporary folders, but Codex never asks and keeps network access. Cursor, Grok, Vibe, OpenCode, Gemini and Pi ignore it and run without asking. dsh ignores it too, and always limits writes to the project folder. What holds for every tool is a separate machine (OS user, container or virtual machine). The setting does not protect against an update signed by a compromised server.
 
 ### 4. Whoever creates an access link could open it
 An `access_link`, which comes with the administration account, lets its opener choose a new code for the target account. Whoever creates an access link — a platform administrator, or an operator running `odea-server recover` on the server — could open it themselves before handing it over.

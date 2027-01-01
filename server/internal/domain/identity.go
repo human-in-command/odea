@@ -281,6 +281,8 @@ type SessionDetail struct {
 	MachineName string
 	OwnerUserID int64
 	Hibernated  bool
+
+	ToolVersionMajor string
 }
 
 func (s SessionDetail) Handle() string {

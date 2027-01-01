@@ -20,5 +20,5 @@ type SpawnActionRepository interface {
 	SessionHasWritten(ctx context.Context, sessionID int64) (bool, error)
 	ThreadForWakeFailure(ctx context.Context, sessionID int64) (int64, error)
 	FindSpawnActionForSession(ctx context.Context, sessionID, machineID int64, sessionKey string) (domain.Action, error)
-	LinkAvailabilityLiaison(ctx context.Context, availabilityID, sessionID int64) error
+	LinkAvailabilityLiaison(ctx context.Context, availabilityID, sessionID int64, now time.Time) error
 }

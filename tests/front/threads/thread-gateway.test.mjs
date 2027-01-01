@@ -73,7 +73,7 @@ function makeEl(tagName) {
       for (const fn of listeners.get(ev.type) || []) fn(ev);
       return true;
     },
-    click() { el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} }); },
+    click() { if (this.disabled || this.getAttribute?.('disabled') != null) return; el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} }); },
     focus() {},
     append(...nodes) {
       for (const n of nodes) {

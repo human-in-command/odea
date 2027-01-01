@@ -34,6 +34,7 @@ type RequestHandoffInput struct {
 	// UnknownRank is the rank to arbitrate when the session's own rank cannot be
 	// read (no recorded model or effort); 0 keeps the session's tool as it is.
 	UnknownRank int
+	SetupByOdea bool
 	// The warm hibernation sets KeepContinuation: no arbitration nor refusal at the request;
 	// the wake-up checks the setup and arbitrates only when it is unavailable.
 	KeepContinuation bool
@@ -137,6 +138,7 @@ func (s *Service) arbitrateHandoffLaunch(
 	if choicesErr != nil {
 		return handoffArbitrationResult{}, fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, choicesErr)
 	}
+	allInstallations = domain.FilterInstallationsForTried(allInstallations, project.closed)
 	_, availableInstallations, _ := toolaccountsapp.FilterAvailableInstallations(allInstallations, choices)
 	installations := availableInstallations
 	if reqTool != "" {
@@ -205,7 +207,7 @@ func (s *Service) prepareHandoffLaunch(
 		return preparedHandoff{}, err
 	}
 
-	project, err := s.loadHandoffProject(ctx, sess)
+	project, err := s.loadSuccessorProject(ctx, sess, in, currentTool)
 	if err != nil {
 		return preparedHandoff{}, err
 	}
