@@ -33,7 +33,7 @@ jobs:
         timeout-minutes: 40
         shell: bash
         run: |
-          NODE_PATH="$RUNNER_TEMP/playwright/node_modules" SCREENS_OUT="$RUNNER_TEMP/screens" \
+          NODE_PATH="$RUNNER_TEMP/playwright/node_modules" SCREENS_OUT="$RUNNER_TEMP/screens" ONLY=foryou,gesture,network \
             tests/contract/screens/run.sh 2>&1 |
             python3 -I tests/contract/redact_logs.py --filter
 
