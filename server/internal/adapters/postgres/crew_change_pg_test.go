@@ -16,7 +16,7 @@ func (bench *structureBench) service() *structuresapp.Service {
 	return structuresapp.NewService(postgres.NewTxManager(bench.pool), structuresapp.Stores{
 		Structures: bench.structures, Versions: bench.structures, Documents: bench.structures,
 		Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Changes: bench.crews, Callers: bench.crews,
-		Owners: bench.sessionRepo(), Threads: bench.crews, CrewDocuments: bench.crews,
+		Owners: bench.sessionRepo(), Threads: bench.crews, ThreadEntries: bench.crews, CrewDocuments: bench.crews,
 	}, ports.RealClock{})
 }
 
