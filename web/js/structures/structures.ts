@@ -100,12 +100,13 @@ const editable = (): boolean => !phone();
 function makeRoom(shown: Screen): void {
   const { notice } = shown.acts;
   const frame = shown.stage.parentElement;
-  const room = !frame || notice.hidden || !notice.offsetHeight ? 0 : frame.clientHeight - notice.offsetTop + 8;
+  const covered = phone() && !shown.panel.hidden;
+  const room = !frame || covered || notice.hidden || !notice.offsetHeight ? 0 : frame.clientHeight - notice.offsetTop + 8;
   shown.stage.style.setProperty('bottom', `${room}px`);
 }
 
 const statusOf = (shown: Screen): string =>
-  tp(shown.view.state === 'draft' && !shown.dirty ? 'structures.status_saved' : `structures.status_${shown.view.state}`);
+  tp(shown.view.state === 'draft' && !shown.dirty && !phone() ? 'structures.status_saved' : `structures.status_${shown.view.state}`);
 
 function paintActs(shown: Screen): void {
   shown.acts.paint(shown.view, shown.dirty, shown.refusal);
