@@ -69,11 +69,10 @@ func (desk *AgreementDesk) followAgreement(ctx context.Context, work domain.Crew
 		}
 	}
 	followup.Wait.Agreement = agreement
-	from, _ := work.Situation.Plan.SeatOf(asked.Seat)
-	return true, desk.tellFollowup(ctx, followup, from)
+	return true, desk.tellFollowup(ctx, followup)
 }
 
-func (desk *AgreementDesk) tellFollowup(ctx context.Context, followup domain.AgreementFollowup, from domain.Seat) error {
+func (desk *AgreementDesk) tellFollowup(ctx context.Context, followup domain.AgreementFollowup) error {
 	now, agreement := desk.clock.Now().UTC(), followup.Wait.Agreement
 	sessionID, err := desk.relays.ChooseLeastLoaded(ctx, followup.Tell)
 	if err != nil {
@@ -91,14 +90,14 @@ func (desk *AgreementDesk) tellFollowup(ctx context.Context, followup domain.Agr
 		if err != nil {
 			return err
 		}
-		if err := desk.seats.TellSession(ctx, sessionID, followup.LineToApprover(from, ask), now); err != nil {
+		if err := desk.seats.TellSession(ctx, sessionID, followup.LineToApprover(ask), now); err != nil {
 			return err
 		}
 	}
 	if err := desk.waits.SaveAgreementWait(ctx, followup.Wait); err != nil || followup.Step != domain.SeatWaitMoveUp {
 		return err
 	}
-	if err := desk.relays.TellRelay(ctx, agreement.AskerSession, followup.LineToAsker(from), now); err != nil {
+	if err := desk.relays.TellRelay(ctx, agreement.AskerSession, followup.LineToAsker(), now); err != nil {
 		return err
 	}
 	formerID, err := desk.relays.ChooseLeastLoaded(ctx, followup.Former)

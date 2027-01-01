@@ -10,8 +10,8 @@ func TestClosedListsAndActorKinds(t *testing.T) {
 	t.Parallel()
 
 	kinds := AllEventKinds()
-	if len(kinds) != 42 {
-		t.Fatalf("AllEventKinds len = %d, want 42", len(kinds))
+	if len(kinds) != 43 {
+		t.Fatalf("AllEventKinds len = %d, want 43", len(kinds))
 	}
 	seen := make(map[EventKind]bool, len(kinds))
 	for _, k := range kinds {

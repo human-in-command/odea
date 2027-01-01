@@ -2,6 +2,7 @@ package domain
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -58,4 +59,29 @@ func TestAnAgreementIsRemindedThenMovesUp(t *testing.T) {
 			t.Errorf("%s: %+v, want %s to %+v, telling %v", tc.name, got, tc.step, tc.approver, tc.tell)
 		}
 	}
+}
+
+func TestAnAgreementMovedUpNamesTheSeatItLeaves(t *testing.T) {
+	t.Parallel()
+	above := waitSession(30, "lead")
+	for seat, want := range map[SeatKey]string{
+		"office": `no session of the seat "` + waitSeatName(t, "office") + `" is awake to answer`,
+		"gone":   "the seat that held it is no longer in the structure",
+	} {
+		moved := CrewWork{Situation: waitSituation(above)}.FollowAgreement(pendingWait(seat, seatWaitStart), seatWaitStart.Add(time.Minute))
+		for _, line := range []string{moved.LineToApprover("Agreement 1."), moved.LineToAsker()} {
+			if moved.Step != SeatWaitMoveUp || !strings.Contains(line, want) {
+				t.Errorf("seat %q: %s %q, want %q", seat, moved.Step, line, want)
+			}
+		}
+	}
+}
+
+func waitSeatName(t *testing.T, key SeatKey) string {
+	t.Helper()
+	seat, isPlanned := waitSituation().Plan.SeatOf(key)
+	if !isPlanned {
+		t.Fatalf("seat %q is not in the plan", key)
+	}
+	return seat.Name
 }
