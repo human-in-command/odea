@@ -27,6 +27,31 @@ func (s *Service) observeDocumentQuestion(ctx context.Context, actor domain.Acto
 	}
 }
 
+func (s *Service) observeAskedChoice(ctx context.Context, actor domain.Actor, threadID, deckID int64, choices []domain.DeckChoice) error {
+	if s.gestures == nil || len(choices) == 0 {
+		return nil
+	}
+	version, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, deckID)
+	if err != nil {
+		return err
+	}
+	if version.State == domain.DeckStateReady && !version.Seen.ForAgents {
+		s.observeGesture(ctx, domain.AskGesture(domain.StructureGestureQuestionOwner, threadID, actor))
+	}
+	return nil
+}
+
+func (s *Service) observeRestoredChoice(ctx context.Context, actor domain.Actor, threadID, deckID, blockID int64) error {
+	if s.gestures == nil {
+		return nil
+	}
+	restored, err := s.stores.Blocks.GetBlock(ctx, threadID, blockID)
+	if err != nil {
+		return mapBlockNotFound(err)
+	}
+	return s.observeAskedChoice(ctx, actor, threadID, deckID, restored.Choices)
+}
+
 func (s *Service) observeGuestQuestion(ctx context.Context, threadID, guestAgentID int64, people []int64) {
 	asked := domain.AskedGesture{Kind: domain.StructureGestureWake, Thread: threadID, By: domain.RecordedActor{Agent: guestAgentID}}
 	for _, person := range people {

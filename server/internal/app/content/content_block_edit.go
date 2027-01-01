@@ -287,6 +287,11 @@ func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
 	if err != nil {
 		return err
 	}
+	if w.in.Choices != nil {
+		if err := s.observeAskedChoice(ctx, w.actor, w.in.ThreadID, w.deckID, w.choices); err != nil {
+			return err
+		}
+	}
 	status := nextBlockStatus(w.row, w.choices, w.in.Choices != nil)
 	if byReader && w.in.Choices == nil {
 		status = w.row.Status

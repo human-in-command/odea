@@ -43,7 +43,9 @@ type observedAnswer struct {
 }
 
 func TestACrewObservesTheGesturesThatTouchIt(t *testing.T) {
-	everyone := []GestureActor{topActor, leftActor, rightActor, lowActor, helperActor, strangerActor, ownerActor, guestActor}
+	elsewhere := actorOf(50, "top", "")
+	elsewhere.Hold.CrewID = 41
+	everyone := []GestureActor{topActor, leftActor, rightActor, lowActor, helperActor, strangerActor, ownerActor, guestActor, elsewhere}
 	yes := func(kind StructureGestureKind) observedAnswer {
 		return observedAnswer{kind, StructureVerdictYes, StructureReasonForeseen}
 	}
@@ -62,6 +64,10 @@ func TestACrewObservesTheGesturesThatTouchIt(t *testing.T) {
 		{name: "a launch into a thread is also an entry", asked: AskedGesture{Kind: StructureGestureLaunchSession, Thread: 9, By: leftActor.Asked, Seat: "low", Run: AskedRun{Level: CognitiveLevelStandard}},
 			present: []GestureActor{leftActor}, opener: leftActor,
 			want: []observedAnswer{yes(StructureGestureLaunchSession), agreement(StructureGestureEnterThread)}},
+		{name: "a stranger launches into the thread of a crew", asked: AskedGesture{Kind: StructureGestureLaunchSession, Thread: 9, By: strangerActor.Asked, Seat: "low", Run: AskedRun{Level: CognitiveLevelMax}},
+			present: []GestureActor{leftActor, strangerActor}, opener: leftActor, want: []observedAnswer{agreement(StructureGestureEnterThread)}},
+		{name: "a seat of another crew launches into the thread of this one", asked: AskedGesture{Kind: StructureGestureLaunchSession, Thread: 9, By: elsewhere.Asked, Seat: "low", Run: AskedRun{Level: CognitiveLevelMax}},
+			present: []GestureActor{leftActor, elsewhere}, opener: leftActor, want: []observedAnswer{agreement(StructureGestureEnterThread)}},
 		{name: "a level above the limit", asked: AskedGesture{Kind: StructureGestureLaunchSession, By: leftActor.Asked, Seat: "low", Run: AskedRun{Level: CognitiveLevelMax}},
 			want: []observedAnswer{{StructureGestureLaunchSession, StructureVerdictNo, StructureReasonLimitReached}}},
 		{name: "a stranger launches outside the crew", asked: AskedGesture{Kind: StructureGestureLaunchSession, By: strangerActor.Asked}},

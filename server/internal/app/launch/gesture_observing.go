@@ -16,8 +16,11 @@ func (s *Service) observeGesture(ctx context.Context, asked domain.AskedGesture)
 	}
 }
 
-func (s *Service) observeLaunch(ctx context.Context, input launchCreationInput) {
-	asked := domain.AskGesture(domain.StructureGestureLaunchSession, input.threadID, input.actor)
+func (s *Service) observeLaunch(ctx context.Context, input launchCreationInput, entered *int64) {
+	asked := domain.AskGesture(domain.StructureGestureLaunchSession, 0, input.actor)
+	if entered != nil {
+		asked.Thread = *entered
+	}
 	asked.Seat, asked.Run.Level = domain.SeatKey(strings.TrimSpace(input.in.Seat)), input.level
 	s.observeGesture(ctx, asked)
 }

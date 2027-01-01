@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS structure_observations (
     thread_constraint TEXT,
     author_party      TEXT NOT NULL CHECK (author_party IN ('seat', 'owner', 'owner_agents', 'outside')),
     author_seat_key   TEXT CHECK (length(author_seat_key) BETWEEN 1 AND 40),
-    author_lineage_id BIGINT REFERENCES session_lineages(id),
+    author_lineage_id BIGINT REFERENCES session_lineages(id) ON DELETE SET NULL,
     thread_id         BIGINT REFERENCES threads(id) ON DELETE SET NULL,
     created_at        TIMESTAMPTZ NOT NULL,
     CHECK (num_nonnulls(seat_constraint, thread_constraint) <= 1),

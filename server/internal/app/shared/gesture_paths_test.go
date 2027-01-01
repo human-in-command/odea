@@ -33,6 +33,11 @@ var gestureOfWrite = map[string]string{
 	"InsertDeckBreadcrumb":   "StructureGestureAlertAbove",
 	"MarkDeckReady":          "StructureGestureQuestionOwner",
 	"CreateHandoff":          "StructureGestureChangeLevel",
+
+	"CreateBlock":             "StructureGestureQuestionOwner",
+	"UpdateBlockEdit":         "StructureGestureQuestionOwner",
+	"InsertAttachmentBlock":   "StructureGestureQuestionOwner",
+	"UpdateBlockArchiveState": "StructureGestureQuestionOwner",
 }
 
 var gestureOfAction = map[string]string{
@@ -40,18 +45,21 @@ var gestureOfAction = map[string]string{
 	"ActionTypeSessionEffortSet": "StructureGestureChangeLevel",
 }
 
-var observedByCaller = map[string]string{
-	"messaging.addCreateThreadParticipants AddParticipant":       "createThreadInTx",
-	"messaging.addInviteParticipant AddParticipant":              "inviteParticipantInTx",
-	"messaging.addJoinThreadParticipant AddParticipant":          "JoinThread",
-	"messaging.addPostAuthorParticipant AddParticipant":          "postMessageInTx",
-	"messaging.createPostMessageRecord CreateRequestStatus":      "postMessageInTx",
-	"messaging.matchHumanPostParticipant AddParticipant":         "postMessageInTx",
-	"messaging.resolveQuestionPostRecipient AddParticipant":      "postMessageInTx",
-	"messaging.addInviteeParticipant AddParticipant":             "inviteParticipantInTx",
-	"launch.joinSpawnedSessionThreadInTx AutoJoinSpawnedSession": "createLaunchActionInTx",
-	"handoff.launchRequestedHandoffNote ActionTypeSessionSpawn":  "createRequestedHandoff",
-	"handoff.launchHandoffDeposit ActionTypeSessionSpawn":        "createRequestedHandoff",
+type callerGesture struct{ caller, gesture string }
+
+var observedByCaller = map[string]callerGesture{
+	"messaging.addCreateThreadParticipants AddParticipant":       {"createThreadInTx", "StructureGestureOpenThread"},
+	"messaging.addInviteParticipant AddParticipant":              {"inviteParticipantInTx", "StructureGestureEnterThread"},
+	"messaging.addJoinThreadParticipant AddParticipant":          {"JoinThread", "StructureGestureEnterThread"},
+	"messaging.addPostAuthorParticipant AddParticipant":          {"postMessageInTx", "StructureGestureEnterThread"},
+	"messaging.createPostMessageRecord CreateRequestStatus":      {"postMessageInTx", "StructureGestureWake"},
+	"messaging.matchHumanPostParticipant AddParticipant":         {"postMessageInTx", "StructureGestureWake"},
+	"messaging.resolveQuestionPostRecipient AddParticipant":      {"postMessageInTx", "StructureGestureWake"},
+	"messaging.addInviteeParticipant AddParticipant":             {"inviteParticipantInTx", "StructureGestureEnterThread"},
+	"launch.joinSpawnedSessionThreadInTx AutoJoinSpawnedSession": {"createLaunchActionInTx", "StructureGestureLaunchSession"},
+	"handoff.launchRequestedHandoffNote ActionTypeSessionSpawn":  {"createRequestedHandoff", "StructureGestureChangeLevel"},
+	"handoff.launchHandoffDeposit ActionTypeSessionSpawn":        {"createRequestedHandoff", "StructureGestureChangeLevel"},
+	"content.writeBlockArchive UpdateBlockArchiveState":          {"ToggleBlockArchive", "StructureGestureQuestionOwner"},
 }
 
 var notJudged = map[string]string{
@@ -83,11 +91,15 @@ var gestureSQL = map[string]*regexp.Regexp{
 	"asks someone":            regexp.MustCompile(`(?is)\bINSERT\s+INTO\s+request_statuses\b`),
 	"signals someone":         regexp.MustCompile(`(?is)\bINSERT\s+INTO\s+breadcrumbs\b`),
 	"requests a handoff":      regexp.MustCompile(`(?is)\bINSERT\s+INTO\s+handoffs\b`),
+	"asks in a document":      regexp.MustCompile(`(?is)\b(INSERT\s+INTO\s+blocks\b[^)]*\bchoices\b|UPDATE\s+blocks\s+SET\b[^;]*\bchoices\s*=)`),
+	"restores in a document":  regexp.MustCompile(`(?is)\bUPDATE\s+blocks\s+SET\b[^;]*\barchived_at\s*=`),
 	"launches or sets levels": regexp.MustCompile(`(?is)\bINSERT\s+INTO\s+actions\b`),
 }
 
 var sqlOutsideTheGestures = map[string]string{
 	"AcceptPendingInvitations":              "invitations judged when they were sent",
+	"ApplyAcceptedProposalToBlock":          "the choices of the panel stay the same",
+	"ArchivePanelContents":                  "the contents of a panel carry no choice",
 	"ArchiveThread":                         "Odea archives",
 	"CloseThreadNoAgent":                    "Odea closes",
 	"ColdCloseThread":                       "Odea closes",
@@ -96,6 +108,7 @@ var sqlOutsideTheGestures = map[string]string{
 	"CreateBrowseAction":                    "reads a folder",
 	"CreateCompactAction":                   "compacts a session",
 	"CreateConsentAction":                   "asks for a consent",
+	"CreateDocument":                        "a document starts without a choice",
 	"CreatePermissionWait":                  "waits for a permission",
 	"CreateToolUpdateAction":                "updates a tool",
 	"CreateWorkerAction":                    "Odea acts",
@@ -106,12 +119,16 @@ var sqlOutsideTheGestures = map[string]string{
 	"NotifyTerminationRequester":            "tells the requester about a decision",
 	"RemoveExpiredSessionFromThreads":       "the session has ended",
 	"RemoveSessionFromOpenThreads":          "the session has ended",
+	"RestorePanelContents":                  "the contents of a panel carry no choice",
 	"RevokeAvailabilityTx":                  "the owner ends an availability",
+	"applyBlockReencryptRow":                "changes the key, not the choices",
+	"bumpDocumentBlockVersion":              "the choices of the document stay the same",
 	"notifySoleRemainingParticipant":        "Odea signals",
 	"reencryptThreadsBatch":                 "changes the key, not the text",
 	"removeEndedSessionParticipant":         "the session has ended",
 	"removeOrgParticipationsAndAnnounceTx":  "the person has left the organisation",
 	"removeTeamParticipationsAndAnnounceTx": "the person has left the team",
+	"settleOlderReadBlocks":                 "writes down that an older block has no choice",
 	"signalCurrentRelay":                    "Odea signals",
 	"transferHandoffThread":                 "the successor takes the place of its predecessor",
 }
@@ -203,9 +220,9 @@ func unjudgedWrites(folder string, functions map[string]appFunction) (missing []
 			gesture := gestureOfWrite[write] + gestureOfAction[write]
 			switch {
 			case notJudged[key] != "", observes(functions, name, gesture):
-			case observedByCaller[key] != "":
-				if !observesAnything(functions, observedByCaller[key]) {
-					missing = append(missing, key+": "+observedByCaller[key]+" calls no rule")
+			case observedByCaller[key].caller != "":
+				if by := observedByCaller[key]; !observes(functions, by.caller, by.gesture) {
+					missing = append(missing, key+": "+by.caller+" never gives "+by.gesture+" to the rule")
 				}
 			default:
 				missing = append(missing, key+": "+gesture+" is never given to the rule")
@@ -213,15 +230,6 @@ func unjudgedWrites(folder string, functions map[string]appFunction) (missing []
 		}
 	}
 	return missing, known
-}
-
-func observesAnything(functions map[string]appFunction, name string) bool {
-	for called := range functions[name].calls {
-		if strings.HasPrefix(called, "observe") {
-			return true
-		}
-	}
-	return false
 }
 
 func TestEveryGestureOfTheAppCallsTheRule(t *testing.T) {
@@ -298,6 +306,31 @@ func functionsWritingGestures(path string, src any) (map[string]string, error) {
 		})
 	}
 	return writing, nil
+}
+
+func TestACallerGivesTheGestureExpectedOfIt(t *testing.T) {
+	const message = `package messaging
+func (s *Service) createPostMessageRecord() { s.stores.Requests.CreateRequestStatus(1) }
+func (s *Service) addPostAuthorParticipant() { s.stores.ParticipantWrites.AddParticipant(1) }
+func (s *Service) postMessageInTx() {
+	s.observeGesture(domain.AskGesture(domain.StructureGestureEnterThread))
+	s.observeTowards(domain.AskGesture(domain.StructureGestureWake))
+}`
+	for name, tc := range map[string]struct{ cut, want string }{
+		"both calls": {"", ""},
+		"no wake-up": {"s.observeTowards(domain.AskGesture(domain.StructureGestureWake))",
+			"messaging.createPostMessageRecord CreateRequestStatus: postMessageInTx never gives StructureGestureWake to the rule"},
+		"no entry": {"s.observeGesture(domain.AskGesture(domain.StructureGestureEnterThread))",
+			"messaging.addPostAuthorParticipant AddParticipant: postMessageInTx never gives StructureGestureEnterThread to the rule"},
+	} {
+		functions, err := readAppFunctions("sample.go", strings.Replace(message, tc.cut, "", 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if missing, _ := unjudgedWrites("messaging", functions); strings.Join(missing, "\n") != tc.want {
+			t.Errorf("%s: the guard sees %q, want %q", name, missing, tc.want)
+		}
+	}
 }
 
 func TestEveryGestureInSQLIsKnownToTheRule(t *testing.T) {

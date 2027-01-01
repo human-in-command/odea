@@ -93,15 +93,20 @@ func (work CrewWork) launching(asked AskedGesture, launch StructureGesture) []St
 	launched := CrewMember{Party: PlanPartyOwnerAgents, Account: work.Situation.Owner}
 	entry := StructureGesture{Kind: StructureGestureEnterThread, By: launch.By, Thread: launch.Thread}
 	launch.Thread, launch.Level = CrewThread{}, asked.Run.levelWith(work.Choices)
-	if seat := cmp.Or(asked.Seat, work.RepeatedSeat); seat != "" {
+	isOurs := work.Situation.baseSeat(launch.By) != "" || work.RepeatedSeat != ""
+	if seat := cmp.Or(asked.Seat, work.RepeatedSeat); isOurs && seat != "" {
 		launched = CrewMember{Party: PlanPartySeat, Seat: seat}
 		launch.Target = launched
 	}
 	entry.Target = launched
-	if !entry.Thread.isNamed() {
-		return []StructureGesture{launch}
+	var gestures []StructureGesture
+	if isOurs {
+		gestures = append(gestures, launch)
 	}
-	return []StructureGesture{launch, entry}
+	if entry.Thread.isNamed() {
+		gestures = append(gestures, entry)
+	}
+	return gestures
 }
 
 func (work CrewWork) changingLevel(asked AskedGesture, around GestureSurroundings, change StructureGesture) []StructureGesture {

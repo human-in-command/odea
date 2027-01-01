@@ -61,7 +61,7 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 			FROM thread_participants p
 			WHERE p.thread_id = $3
 			UNION ALL
-			SELECT 'opener', t.created_by, COALESCE(t.created_session, 0), t.created_at
+			SELECT 'opener', COALESCE(t.created_by, 0), COALESCE(t.created_session, 0), t.created_at
 			FROM threads t
 			WHERE t.id = $3
 		)
@@ -204,7 +204,7 @@ func readCrewSessions(ctx context.Context, querier Querier, crewID, repeatedActi
 		LEFT JOIN sessions launcher ON launcher.id = first_spawn.requester_session_id
 		LEFT JOIN agents launching ON launching.id = launcher.agent_id
 		LEFT JOIN actions launcher_spawn ON launcher_spawn.id = launcher.spawn_action_id
-		WHERE h.crew_id = $1 AND h.ended_at IS NULL AND h.action_id IS DISTINCT FROM $2
+		WHERE h.crew_id = $1 AND h.ended_at IS NULL AND ($2::bigint IS NULL OR h.action_id IS DISTINCT FROM $2)
 		ORDER BY h.id
 	`, crewID, positiveInt64Ptr(&repeatedActionID)); err != nil {
 		return nil, fmt.Errorf("read the sessions of crew %d: %w", crewID, err)

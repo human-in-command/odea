@@ -180,6 +180,32 @@ func TestTheWorkOfACrewIsReadAsItStandsPG(t *testing.T) {
 	}
 }
 
+func TestAThreadWithoutACreatorIsReadPG(t *testing.T) {
+	ctx, bench := newObservingBench(t)
+	crew, lead := bench.team(), bench.declare("aaaaa")
+	bench.hold(crew, lead, "lead")
+	thread := bench.thread("One task", lead, lead)
+	pgExec(t, ctx, bench.pool, `ALTER TABLE threads ALTER COLUMN created_by DROP NOT NULL`)
+	pgExec(t, ctx, bench.pool, `UPDATE threads SET created_by = NULL, created_session = NULL WHERE id = $1`, thread)
+	around, err := bench.repo.ReadGestureSurroundings(ctx, bench.ask(domain.StructureGestureCloseThread, thread, lead))
+	if err != nil || len(around.Present) != 1 || around.Opener.Session != 0 || around.Opener.Hold.CrewID != 0 {
+		t.Errorf("a thread Odea opened reads %+v, %v", around, err)
+	}
+}
+
+func TestALineageThatGoesAwayLeavesItsObservationsPG(t *testing.T) {
+	ctx, bench := newObservingBench(t)
+	crew, lead := bench.team(), bench.declare("aaaaa")
+	bench.hold(crew, lead, "lead")
+	bench.service.ObserveGesture(ctx, bench.ask(domain.StructureGestureCloseThread, bench.thread("One task", lead, lead), lead))
+	gone := bench.id(`INSERT INTO session_lineages (current_session_id) VALUES ($1) RETURNING id`, bench.declare("bbbbb"))
+	pgExec(t, ctx, bench.pool, `UPDATE structure_observations SET author_lineage_id = $1`, gone)
+	pgExec(t, ctx, bench.pool, `DELETE FROM session_lineages WHERE id = $1`, gone)
+	if kept := bench.id(`SELECT count(*) FROM structure_observations WHERE author_lineage_id IS NULL AND author_seat_key = 'lead'`); kept != 1 {
+		t.Errorf("%d observations kept without their lineage, want 1", kept)
+	}
+}
+
 func TestAnObservationThatFailsLeavesTheGestureWholePG(t *testing.T) {
 	ctx, bench := newObservingBench(t)
 	crew, lead := bench.team(), bench.declare("aaaaa")

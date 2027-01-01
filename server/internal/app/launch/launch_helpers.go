@@ -484,7 +484,7 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 	if err := s.recordMajorConfirmationInTx(txCtx, input, handle); err != nil {
 		return launchCreationResult{}, err
 	}
-	s.observeLaunch(txCtx, input)
+	s.observeLaunch(txCtx, input, originThread)
 	createdAction, err := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
 		TargetInstallationID: input.sel.InstallationID,
