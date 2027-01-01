@@ -149,3 +149,7 @@ func TestWorkerTerminateCreatorsWriteClosedEndReason(t *testing.T) {
 	}
 	assertActionReason(t, wRepo.created[len(wRepo.created)-1], apiv3.SessionEndFailed)
 }
+
+func (*endWritersWorkerRepoStub) FreeUnclaimedSeats(context.Context, time.Time, time.Time) (int, error) {
+	return 0, nil
+}

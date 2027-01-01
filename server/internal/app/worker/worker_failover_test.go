@@ -996,3 +996,7 @@ func TestCreditFailoverTargetCooldownAndResetWake(t *testing.T) {
 		}
 	})
 }
+
+func (*failoverStubWorkerRepo) FreeUnclaimedSeats(context.Context, time.Time, time.Time) (int, error) {
+	return 0, nil
+}

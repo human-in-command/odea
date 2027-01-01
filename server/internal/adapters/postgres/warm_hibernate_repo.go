@@ -557,7 +557,7 @@ func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessio
 			}
 			abandoned = true
 		}
-		return nil
+		return freeEndedSeats(txCtx, q, now, sessionID)
 	})
 	if err != nil {
 		return false, fmt.Errorf("abandon hibernated handoff of session %d: %w", sessionID, err)

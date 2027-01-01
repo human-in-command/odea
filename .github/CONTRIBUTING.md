@@ -4,7 +4,7 @@ Thank you for your interest in contributing to **Odea**.
 
 ## Your First Contribution
 
-1. **Pick an issue.** [`good first issue`](https://github.com/human-in-command/odea/labels/good%20first%20issue) is small and self-contained. [`help wanted`](https://github.com/human-in-command/odea/labels/help%20wanted) takes more time, and some of these need no code, such as trying the connector on a real Mac.
+1. **Pick an issue.** [`good first issue`](https://github.com/human-in-command/odea/labels/good%20first%20issue) is well defined, with a clear way to check it. [`help wanted`](https://github.com/human-in-command/odea/labels/help%20wanted) is bigger or less settled: tell us your approach in the issue before you open a pull request. Some of these need no code, such as trying the connector on a real Mac.
 2. **Say you want it** in a comment. We assign it to you for 3 days.
 3. **Open a pull request**, as a draft if you like. A title that passes the check looks like this: `fix: keep the hint inside the screen on phones (#2902)`.
 4. **Wait for the checks to start.** On a first contribution, GitHub holds them until a maintainer approves the run. Nothing is wrong on your side.
@@ -85,7 +85,7 @@ To give a coding agent first-class integration (automatic session discovery, pus
 4. **Add its line to the compatibility list**, `shared/toolcompat/compatibility.json`: the version range you tested, and what is not available below a given version. The adapter's `TestedRange()` returns `toolcompat.Tested(<name>)`, and no version number is written anywhere else. Then run `python3 tools/gen_ref_docs.py write`.
 5. **Give its models a level**, so that Odea can pick the tool by itself: [../docs/reference/models.md](../docs/reference/models.md).
 
-> **A word of honesty on connector quality**: scaffolding a new `contract.Tool` adapter is quick, but making it rock-solid takes real daily iterations on tricky edge cases (session resume, nested sub-shells, hooks, process trees, quota parsing). The ideal contributor is someone who uses that tool (or **macOS**, where the connector is [not usable yet](../docs/reference/compatibility.md)) in their daily workflow. If there is strong demand for a specific Linux/Windows coding tool (Kilo Code, Roo, Cline, Aider, OpenCode, Windsurf, Copilot CLI, etc.), open an issue — we are glad to collaborate and test it together.
+> **A word of honesty on connector quality**: scaffolding a new `contract.Tool` adapter is quick, but making it rock-solid takes real daily iterations on tricky edge cases (session resume, nested sub-shells, hooks, process trees, quota parsing). The ideal contributor is someone who uses that tool (or **macOS**, where the connector has been [tried on test machines only](../docs/reference/compatibility.md#macos), not yet in daily use) in their daily workflow. If there is strong demand for a specific Linux/Windows coding tool (Kilo Code, Roo, Cline, Aider, OpenCode, Windsurf, Copilot CLI, etc.), open an issue — we are glad to collaborate and test it together.
 
 ---
 

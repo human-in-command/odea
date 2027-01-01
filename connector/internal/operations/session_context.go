@@ -235,10 +235,15 @@ func (g *Operations) capabilities(a A, _ *string) (Output, error) {
 // AgoraRefusal makes the api.Refusal readable.
 func (g *Operations) effort(a A, _ *string) (Output, error) {
 	var r apiv3.SetSessionEffortResponse
+	var approvedBy int64
+	if a.Bool("approved_by") {
+		approvedBy, _ = a.Int64("approved_by")
+	}
 	raw, err := g.sendRuntime("POST", fmt.Sprintf("/api/v3/sessions/%d/effort", g.sid),
 		struct {
-			Reasoning string `json:"reasoning"`
-		}{Reasoning: a.String("level")}, &r)
+			Reasoning  string `json:"reasoning"`
+			ApprovedBy int64  `json:"approved_by,omitempty"`
+		}{Reasoning: a.String("level"), ApprovedBy: approvedBy}, &r)
 	if err != nil {
 		return Output{}, err
 	}

@@ -166,14 +166,14 @@ func TestValidateStructureRefusesABrokenSeat(t *testing.T) {
 		}, "opens_threads", "twice"},
 		{"requester that no template counts", func(s *Structure) {
 			seatAt(s, 1).OpensThreads.OnRequestOf = []SeatThreadRequester{SeatThreadForOwnerAgents}
-		}, "opens_threads", "0 of its templates"},
+		}, "opens_threads", "When another agent of the owner asks seat \"billing\" for a thread, Odea must know which template to open. None"},
 		{"requester that two templates count", func(structure *Structure) {
 			second := structure.Plan.Templates[0]
 			second.Key = "refund"
 			structure.Plan.Templates = append(structure.Plan.Templates, second)
 			opening := seatAt(structure, 1).OpensThreads
 			opening.Templates = append(opening.Templates, SeatThreadTemplate{Template: "refund"})
-		}, "opens_threads", "2 of its templates"},
+		}, "opens_threads", "When someone from outside asks seat \"billing\" for a thread, Odea must know which template to open. Several have them among their participants: \"invoice\", \"refund\"."},
 		{"requester twice", func(s *Structure) {
 			seatAt(s, 1).OpensThreads.OnRequestOf = []SeatThreadRequester{SeatThreadForOutside, SeatThreadForOutside}
 		}, "opens_threads", "may ask"},

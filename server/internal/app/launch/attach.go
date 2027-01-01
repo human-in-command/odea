@@ -39,6 +39,12 @@ func (s *Service) AttachDeclaredSession(
 				return s.attachSpawnedSession(ctx, act, sess)
 			}
 		}
+		if err == nil && toolaccounts.IsSpawnActionType(act.Type) && launchExpired(act) {
+			actMachineID, _, ownErr := s.stores.Actions.GetActionOwnership(ctx, act.ID)
+			if ownErr == nil && actMachineID == machineID {
+				return s.seatLateSession(ctx, act, sess)
+			}
+		}
 	}
 	key := strings.TrimSpace(sess.SessionKey)
 	if key == "" {
@@ -93,6 +99,7 @@ type spawnAttachResult struct {
 	joinMsgID          int64
 	threadID           int64
 	handoffCompleted   bool
+	code               string
 	completedHandoffID int64
 	replacedThreadID   int64
 	replacedMsgID      int64
@@ -113,6 +120,7 @@ func (s *Service) attachSpawnedSession(ctx context.Context, act domain.Action, s
 	if err != nil || !result.attached {
 		return err
 	}
+	sess.Code = result.code
 	s.publishSpawnAttachNotifications(ctx, act, sess, result, now)
 	if result.handoffCompleted {
 		s.handoffs.AfterHandoffAttached(ctx, result.completedHandoffID, sess, now)
@@ -141,9 +149,12 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 		return result, txErr
 	}
 	if availabilityID > 0 {
-		if txErr = s.stores.SpawnActions.LinkAvailabilityLiaison(txCtx, availabilityID, sess.ID); txErr != nil {
+		if txErr = s.stores.SpawnActions.LinkAvailabilityLiaison(txCtx, availabilityID, sess.ID, now); txErr != nil {
 			return result, txErr
 		}
+	}
+	if txErr = s.seatLaunchedSessionInTx(txCtx, act, sess, now); txErr != nil {
+		return result, txErr
 	}
 	// Resolve any handoff associated with this spawn action (by parameter or action_id).
 	result.handoffCompleted, result.completedHandoffID, result.transferredThreads, txErr = s.handoffs.CompleteHandoffInAttachTx(
@@ -152,6 +163,14 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	if txErr != nil {
 		return result, txErr
 	}
+	if result.handoffCompleted && s.sessions != nil {
+		relay, err := s.sessions.GetSessionByID(txCtx, sess.ID)
+		if err != nil {
+			return result, err
+		}
+		sess.Code = relay.Code
+	}
+	result.code = sess.Code
 	result.replacedThreadID = threadID
 	result.replacedMsgID, txErr = s.sayReplacedInTx(txCtx, act, sess, threadID, now)
 	if txErr != nil {

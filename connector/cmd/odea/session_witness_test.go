@@ -818,6 +818,12 @@ func TestSessionCommandsOutputWitness(t *testing.T) {
 			[]string{
 				"POST /api/v3/sessions/7/effort {\"reasoning\":\"high <\"}",
 			}},
+		{"effort approved", "effort", `{"level":"max","approved_by":12}`, "", false,
+			map[string][]plannedReply{"POST /api/v3/sessions/7/effort": {{200, sesEffort}}},
+			"ok switches to the effort max at the next turn (action 31, queued <)",
+			[]string{
+				"POST /api/v3/sessions/7/effort {\"reasoning\":\"max\",\"approved_by\":12}",
+			}},
 		{"effort json", "effort", `{"level":"high <"}`, "", true,
 			map[string][]plannedReply{"POST /api/v3/sessions/7/effort": {{200, sesEffort}}},
 			"{\n \"id\": 31,\n \"state\": \"queued <\",\n \"score\": 1e-05\n}",

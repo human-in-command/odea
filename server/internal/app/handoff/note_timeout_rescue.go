@@ -92,6 +92,7 @@ func (s *Service) rescueHandoffSetup(
 		PromptCacheTTL: reprepareCacheRequest(handoffParams.PromptCacheTTL),
 		Reason:         handoff.Reason,
 		TriggerKind:    handoff.TriggerKind,
+		SetupByOdea:    !handoffParams.RequesterNamed,
 	})
 	if errors.Is(prepErr, domain.ErrUnavailable) {
 		return preparedHandoff{}, prepErr
@@ -121,7 +122,7 @@ func (s *Service) rescueHandoffSetup(
 		id := handoffParams.ToolAccountID
 		prep.TargetAccountID = &id
 	}
-	rearbitrated, err := s.rearbitrateSetAsideChoice(ctx, sess, handoff, &prep, handoffParams.ToolAccountID, storedLevel)
+	rearbitrated, err := s.rearbitrateSetAsideChoice(ctx, sess, handoff, &prep, handoffParams, storedLevel)
 	if err != nil {
 		return preparedHandoff{}, err
 	}

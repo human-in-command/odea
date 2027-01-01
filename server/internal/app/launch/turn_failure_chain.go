@@ -78,6 +78,11 @@ func (s *Service) spawnChainRetry(
 	if err != nil {
 		return nil, err
 	}
+	if s.stores.Seats != nil {
+		if err := s.stores.Seats.RepeatSeatReservation(txCtx, failedAct.ID, created.ID, now); err != nil {
+			return nil, err
+		}
+	}
 	return &created, nil
 }
 

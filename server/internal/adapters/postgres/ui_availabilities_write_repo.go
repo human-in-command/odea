@@ -171,6 +171,9 @@ func (r *UIRepo) CreateAvailabilityTx(ctx context.Context, p uiports.CreateAvail
 		if err != nil {
 			return fmt.Errorf("insert availability: %w", err)
 		}
+		if err := freeSeatOfLiaison(txCtx, r.q(txCtx), p.LiaisonSessionID, p.Now); err != nil {
+			return err
+		}
 		uid := p.ActorUserID
 		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "availability.grant", "availability", &avID, availabilityGrantDetails{
 			Agent: p.AgentHandle, Direction: p.Direction, ExpiresAt: formatAvailabilityExpiryPtr(p.ExpiresAt),
@@ -191,6 +194,9 @@ func (r *UIRepo) UpdateAvailabilityTx(ctx context.Context, p uiports.UpdateAvail
 			WHERE id = $5 AND revoked_at IS NULL
 		`, p.Direction, p.ExpiresAt, p.Now, p.LiaisonSessionID, p.AvailabilityID); err != nil {
 			return fmt.Errorf("update availability %d: %w", p.AvailabilityID, err)
+		}
+		if err := freeSeatOfLiaison(txCtx, r.q(txCtx), p.LiaisonSessionID, p.Now); err != nil {
+			return err
 		}
 		uid := p.ActorUserID
 		avID := p.AvailabilityID

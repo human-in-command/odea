@@ -472,7 +472,7 @@ func silentlyCancelPendingHandoffNotesTx(
 			}
 			affected++
 		}
-		return nil
+		return freeEndedSeats(txCtx, q, now, sessionID)
 	})
 	return affected, err
 }
@@ -517,7 +517,7 @@ func abandonHandoffTx(
 		}
 		matched = row
 		found = true
-		return nil
+		return freeEndedSeats(txCtx, q, now, row.sessionID)
 	})
 	return matched, found, err
 }
