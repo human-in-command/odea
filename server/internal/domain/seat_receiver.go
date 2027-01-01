@@ -33,18 +33,25 @@ type SeatReceiverHold struct {
 	Candidate SeatReceiverCandidate
 }
 
-// ChooseSeatReceiverFor picks the session that receives a write to an open seat. A seat
-// with no holder passes the write up to the first seat held above it.
-func ChooseSeatReceiverFor(plan StructurePlan, open SeatKey, holds []SeatReceiverHold) (int64, bool) {
+// ChooseSeatReceiverFor picks the session that receives a write to an open seat. The
+// write goes up only while a seat has no holder at all. At the first seat that has one,
+// only the holders the writer can already reach compete; with none reachable, there is
+// no receiver and the write goes nowhere.
+func ChooseSeatReceiverFor(plan StructurePlan, open SeatKey, holds []SeatReceiverHold, reachable func(lineage int64) bool) (int64, bool) {
 	for key, steps := open, 0; key != "" && steps <= len(plan.Seats); steps++ {
 		var candidates []SeatReceiverCandidate
+		held := false
 		for _, hold := range holds {
-			if hold.Seat == key {
+			if hold.Seat != key {
+				continue
+			}
+			held = true
+			if reachable(hold.Candidate.Lineage) {
 				candidates = append(candidates, hold.Candidate)
 			}
 		}
-		if lineage, ok := ChooseSeatReceiver(candidates); ok {
-			return lineage, true
+		if held {
+			return ChooseSeatReceiver(candidates)
 		}
 		seat, known := plan.seat(key)
 		if !known {

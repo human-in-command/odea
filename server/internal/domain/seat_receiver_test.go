@@ -49,13 +49,35 @@ func TestChooseSeatReceiverForPassesAnUnheldSeatUpward(t *testing.T) {
 		{Seat: "lead", Candidate: SeatReceiverCandidate{Lineage: 7, StartedAt: base}},
 		{Seat: "top", Candidate: SeatReceiverCandidate{Lineage: 8, StartedAt: base}},
 	}
-	if got, ok := ChooseSeatReceiverFor(plan, "desk", holds); !ok || got != 7 {
+	all := func(int64) bool { return true }
+	if got, ok := ChooseSeatReceiverFor(plan, "desk", holds, all); !ok || got != 7 {
 		t.Fatalf("unheld desk = %d, %v; want the lead, 7", got, ok)
 	}
-	if got, ok := ChooseSeatReceiverFor(plan, "lead", holds); !ok || got != 7 {
+	if got, ok := ChooseSeatReceiverFor(plan, "lead", holds, all); !ok || got != 7 {
 		t.Fatalf("held lead = %d, %v; want 7", got, ok)
 	}
-	if _, ok := ChooseSeatReceiverFor(plan, "desk", nil); ok {
+	if _, ok := ChooseSeatReceiverFor(plan, "desk", nil, all); ok {
 		t.Fatal("no holder anywhere = ok, want none")
+	}
+}
+
+func TestChooseSeatReceiverForStopsAtAHeldSeatWithNoReachableHolder(t *testing.T) {
+	base := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	plan := StructurePlan{Seats: []Seat{
+		{Key: "desk", Name: "Desk", Above: "lead"},
+		{Key: "lead", Name: "Lead", Above: "top"},
+		{Key: "top", Name: "Top"},
+	}}
+	holds := []SeatReceiverHold{
+		{Seat: "lead", Candidate: SeatReceiverCandidate{Lineage: 7, StartedAt: base}},
+		{Seat: "top", Candidate: SeatReceiverCandidate{Lineage: 8, StartedAt: base}},
+	}
+	onlyTop := func(lineage int64) bool { return lineage == 8 }
+	if _, ok := ChooseSeatReceiverFor(plan, "desk", holds, onlyTop); ok {
+		t.Fatal("lead held but unreachable = ok, want no receiver: the write must not climb past a held seat")
+	}
+	noneHeld := []SeatReceiverHold{{Seat: "top", Candidate: SeatReceiverCandidate{Lineage: 8, StartedAt: base}}}
+	if got, ok := ChooseSeatReceiverFor(plan, "desk", noneHeld, onlyTop); !ok || got != 8 {
+		t.Fatalf("unheld desk, reachable top = %d, %v; want 8", got, ok)
 	}
 }
