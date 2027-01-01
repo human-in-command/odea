@@ -27,7 +27,7 @@ type toolChoiceDecisionMeta struct {
 }
 
 type machinesOverviewIndexes struct {
-	launchableMachines        map[int64]bool
+	launchableTools           map[int64][]string
 	machineIDByName           map[string]int64
 	choicesByMachine          map[int64]map[string]map[string]string
 	toolDecisionByMachine     map[int64]map[string]toolChoiceDecisionMeta
@@ -128,7 +128,7 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Actor, contextMode string, now time.Time, snap machinesapp.MachinesOverviewSnapshot, marksByAccount map[int64]AccountMarks) ([]machineOverviewJSON, []overviewToolAccountJSON, []apiv3.UnreadPart) {
 	idx := buildOverviewMachineIndexes(snap)
-	idx.launchableMachines = snap.LaunchableMachines
+	idx.launchableTools = snap.LaunchableTools
 	allToolAccounts := buildOverviewToolAccounts(now, snap, idx, marksByAccount)
 
 	machinesOut := make([]machineOverviewJSON, 0, len(snap.Machines))

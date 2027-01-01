@@ -8,8 +8,8 @@ import (
 	machinesports "odea/server/internal/ports/machines"
 )
 
-func launchableMachines(ctx context.Context, spawnable func(ctx context.Context, ownerUserID int64) (map[int64][]domain.Installation, error), logger *slog.Logger, machines []machinesports.OverviewMachineRow) map[int64]bool {
-	out := make(map[int64]bool)
+func launchableTools(ctx context.Context, spawnable func(context.Context, int64) (map[int64][]domain.Installation, error), logger *slog.Logger, machines []machinesports.OverviewMachineRow) map[int64][]string {
+	out := make(map[int64][]string)
 	if spawnable == nil {
 		return out
 	}
@@ -27,7 +27,9 @@ func launchableMachines(ctx context.Context, spawnable func(ctx context.Context,
 			continue
 		}
 		for machineID, installations := range byMachine {
-			out[machineID] = len(installations) > 0
+			for _, inst := range installations {
+				out[machineID] = append(out[machineID], inst.Tool)
+			}
 		}
 	}
 	return out

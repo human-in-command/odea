@@ -20,17 +20,17 @@ type MachineOverviewDetail struct {
 }
 
 type MachinesOverviewSnapshot struct {
-	Machines           []machinesports.OverviewMachineRow
-	LaunchableMachines map[int64]bool
-	Choices            []machinesports.MachineInventoryChoiceRow
-	IgnoredRepos       []machinesports.MachineIgnoredRepoRow
-	AccountChoices     []machinesports.OverviewToolAccountChoiceRow
-	Quotas             []machinesports.OverviewQuotaRow
-	AccountAliases     []machinesports.OverviewAccountAliasRow
-	ToolAccounts       []machinesports.OverviewToolAccountRow
-	DetailsByMachine   map[int64]MachineOverviewDetail
-	AllOpenSessionIDs  []int64
-	Unread             []apiv3.UnreadPart
+	Machines          []machinesports.OverviewMachineRow
+	LaunchableTools   map[int64][]string
+	Choices           []machinesports.MachineInventoryChoiceRow
+	IgnoredRepos      []machinesports.MachineIgnoredRepoRow
+	AccountChoices    []machinesports.OverviewToolAccountChoiceRow
+	Quotas            []machinesports.OverviewQuotaRow
+	AccountAliases    []machinesports.OverviewAccountAliasRow
+	ToolAccounts      []machinesports.OverviewToolAccountRow
+	DetailsByMachine  map[int64]MachineOverviewDetail
+	AllOpenSessionIDs []int64
+	Unread            []apiv3.UnreadPart
 
 	PendingProjectCommands map[int64]int
 }
@@ -65,7 +65,7 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, userID int64)
 			}
 		}
 	}
-	snap.LaunchableMachines = launchableMachines(ctx, s.spawnable, s.stores.Logger, snap.Machines)
+	snap.LaunchableTools = launchableTools(ctx, s.spawnable, s.stores.Logger, snap.Machines)
 	return snap, nil
 }
 

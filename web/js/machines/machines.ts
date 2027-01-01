@@ -283,17 +283,20 @@ function machineRow(c: BoardColumn, m: ScreenModel, pendingCount: number) {
   const counted = (place: 'tools'|'projects'|'sessions', text: string | null) => (unreadAt(place, c.unread) ? tp('machines.unread_in', { part: tp(UNREAD_LABELS[place]) }) : text);
   const texts = (items: Array<string | null>) => items.filter((text): text is string => !!text).map((text) => h('span', { text }));
   const launch = launchScopeLine(c.host && c.host.launch_state ? { state: c.host.launch_state, launchable: c.host.launchable_projects ?? 0, projects: c.host.counted_projects ?? 0 } : null);
-  const launchText = tp(launch.key, { n: launch.n, m: launch.m });
+  const launchText = launch ? tp(launch.key, { n: launch.n, m: launch.m }) : null;
   const launchNode = unreadAt('projects', c.unread)
     ? h('span', { text: tp('machines.unread_in', { part: tp(UNREAD_LABELS.projects) }) })
-    : h('button', { class: 'ml-launch-btn', type: 'button', text: launchText, 'aria-label': `${launchText} · ${c.name}`,
-        dataset: { key: `launch|${c.id}` }, onclick: () => openMachineTab(c.id, 'rights') });
+    : launchText
+      ? h('button', { class: 'ml-launch-btn', type: 'button', text: launchText, 'aria-label': `${launchText} · ${c.name}`,
+          dataset: { key: `launch|${c.id}` }, onclick: (ev: Event) => { ev.stopPropagation(); openMachineTab(c.id, 'rights'); } })
+      : null;
   const parts = [
     ...texts([counted('tools', tn('machines.count_tools', counts.tools)), consents ? tn('consent.n_waiting', consents) : null]),
     launchNode,
     ...texts([counted('sessions', counts.sessions ? tn('machines.count_sessions', counts.sessions) : null)]),
-  ];
-  const counters = h('div', { class: 'ml-counters' }, ...parts.flatMap((part, i) => (i ? [h('span', { text: ' · ' }), part] : [part])));
+  ].filter(Boolean);
+  const counters = h('div', { class: 'ml-counters', onclick: () => show({ openMachine: isOpen ? null : c.id }) },
+    ...parts.flatMap((part, i) => (i ? [h('span', { text: ' · ' }), part] : [part])));
 
   return h('div', { class: `ml-item ${c.health}${isOpen ? ' open' : ''}`, dataset: { machine: c.name } },
     h('div', { class: 'ml-row' },
