@@ -8,14 +8,10 @@ PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_
 PATCH /api/v3/ui/threads/{thread_id}/goal | goal | hidden
 POST /api/v3/actions/{action_id}/terminate | reason | hidden
 POST /api/v3/connector/rotation | force | hidden
-POST /api/v3/projects | all_spaces | hidden
-POST /api/v3/projects | spaces | hidden
-POST /api/v3/services | description | hidden
 POST /api/v3/sessions | action_id | hidden
 POST /api/v3/sessions | launch_action_id | hidden
 POST /api/v3/sessions | machine | unread | no
 POST /api/v3/sessions | system | unread | command
-POST /api/v3/sessions | wake_mode | hidden
 POST /api/v3/sessions/launch | cwd | hidden
 POST /api/v3/sessions/launch | effort | hidden
 POST /api/v3/sessions/launch | instruction | hidden
@@ -105,7 +101,6 @@ POST /api/v3/threads/{thread_id}/launch | tool | hidden
 POST /api/v3/threads/{thread_id}/launch | tool_account_id | hidden
 POST /api/v3/threads/{thread_id}/messages | recipients | hidden
 POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions | action | hidden
-POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions | emoji | hidden
 POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions | reaction | hidden
 POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions | remove | hidden
 POST /api/v3/threads/{thread_id}/participants | address | hidden
@@ -117,12 +112,6 @@ POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept | (body) | unrea
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw | (body) | unread | no
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen | (body) | unread | no
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve | (body) | unread | no
-POST /api/v3/threads/{thread_id}/requests | content | hidden
-POST /api/v3/threads/{thread_id}/requests | options | hidden
-POST /api/v3/threads/{thread_id}/requests | recipients | hidden
-POST /api/v3/threads/{thread_id}/requests | recommended | hidden
-POST /api/v3/threads/{thread_id}/requests | reply_to | hidden
-POST /api/v3/threads/{thread_id}/requests | summary | hidden
 POST /api/v3/threads/{thread_id}/requests | to | hidden
 POST /api/v3/threads/{thread_id}/secrets | note | hidden
 POST /api/v3/threads/{thread_id}/secrets | secret | hidden
