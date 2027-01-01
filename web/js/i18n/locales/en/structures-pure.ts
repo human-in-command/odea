@@ -138,4 +138,8 @@ export const TEXTS: Record<string, string> = {
   'structures.new_thread': 'New thread',
   'structures.cell_delivered': 'work delivered',
   'structures.desktop_only': 'A structure is drawn on a computer.',
+  'structures.missing_lead': 'Draft saved. It cannot be put to work yet:',
+  'structures.show_block': 'Show',
+  'structures.reload': 'Reload',
+  'structures.new_purpose': 'To be described.',
 };

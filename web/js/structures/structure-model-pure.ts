@@ -32,7 +32,7 @@ export interface PlanThread extends SheetThread {
 }
 export interface Plan extends SheetPlan { seats: readonly Seat[]; threads?: readonly PlanThread[]; templates?: readonly PlanThread[] }
 export interface Structure { name: string; purpose: string; plan: Plan; layout?: SheetLayout }
-export interface StructureView { structure: Structure; status: 'draft' | 'validated'; holders?: Record<string, number> }
+export interface StructureView { structure: Structure; state: 'draft' | 'validated'; holders?: Record<string, number> }
 
 export interface Fact { id: 'threads' | 'under' | 'questions' | 'answer' | 'end'; icon: string; short: string; label: string; full: string }
 

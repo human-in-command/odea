@@ -1,21 +1,19 @@
-import type { Level, Participant, PlanThread, Seat, StructureView, Wakeup } from './structure-model-pure.ts';
-
-const seat = (key: string, name: string, brief: string, lowest: Level | undefined, highest: Level, more: Partial<Seat>): Seat => ({
+const seat = (key, name, brief, lowest, highest, more) => ({
   key, name, brief, levels: lowest ? { lowest, highest } : { highest }, held_by: 1,
   questions_owner: false, answer_within: '2h', sessions_end: 'when_delivered', ...more,
 });
 
-const at = (key: string, woken = false): Participant => ({ party: 'seat', seat: key, entry: 'present', woken_by_all: woken });
-const owner: Participant = { party: 'owner', entry: 'present', woken_by_all: false };
+const at = (key, woken = false) => ({ party: 'seat', seat: key, entry: 'present', woken_by_all: woken });
+const owner = { party: 'owner', entry: 'present', woken_by_all: false };
 
-const standing = (key: string, name: string, participants: Participant[], more: Partial<PlanThread> = {}): PlanThread => ({
+const standing = (key, name, participants, more = {}) => ({
   key, name, participants, end: { kind: 'never' }, ...more,
 });
 
-const daily = (key: string, text: string): Wakeup => ({ at: '09:00', seats: [key], text });
+const daily = (key, text) => ({ at: '09:00', seats: [key], text });
 
-export const EXAMPLE: StructureView = {
-  status: 'draft',
+export const EXAMPLE = {
+  state: 'draft',
   holders: { lead: 1, intake: 2, billing: 1, tech: 2, quality: 0, writing: 1 },
   structure: {
     name: 'Customer support',

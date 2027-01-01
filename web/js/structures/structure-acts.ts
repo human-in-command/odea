@@ -1,0 +1,44 @@
+import { appendAll, clear, h } from '../core/core-dom.ts';
+import { tp } from '../i18n/i18n-pure.ts';
+import type { Flaw, Loaded } from './structure-source.ts';
+
+export interface Acts {
+  bar: HTMLElement;
+  notice: HTMLElement;
+  paint(view: Loaded, dirty: boolean, refusal: Flaw | null): void;
+}
+
+export function flawNode(flaw: Flaw | undefined | null): string | null {
+  return flaw?.id && (flaw.resource === 'seat' || flaw.resource === 'thread') ? `${flaw.resource}:${flaw.id}` : null;
+}
+
+export function flawOf(error: unknown): Flaw {
+  const body = (error as { body?: Partial<Flaw> })?.body;
+  return { why: body?.why || String((error as Error)?.message || error), what_to_do: body?.what_to_do || '',
+    ...(body?.resource ? { resource: body.resource } : {}), ...(body?.id ? { id: body.id } : {}) };
+}
+
+export function acts(on: { save(): void; validate(): void; reload(): void; show(node: string): void }): Acts {
+  const save = h('button', { type: 'button', class: 'btn small st-save', dataset: { act: 'save' }, text: tp('structures.save'), onclick: on.save }) as HTMLButtonElement;
+  const validate = h('button', { type: 'button', class: 'btn small primary', dataset: { act: 'validate' }, text: tp('structures.validate'), onclick: on.validate }) as HTMLButtonElement;
+  const notice = h('div', { class: 'st-notice', role: 'status', hidden: true }) as HTMLElement;
+  return {
+    bar: h('div', { class: 'st-acts' }, save, validate) as HTMLElement,
+    notice,
+    paint: (view, dirty, refusal) => {
+      save.disabled = !dirty;
+      validate.disabled = dirty || view.state !== 'draft' || !!view.missing;
+      const flaw = refusal || (dirty ? null : view.missing);
+      notice.hidden = !flaw;
+      clear(notice);
+      if (!flaw) return;
+      const node = flawNode(flaw);
+      appendAll(notice, [
+        refusal ? null : h('b', { text: tp('structures.missing_lead') }),
+        h('span', { text: `${flaw.why} ${flaw.what_to_do}` }),
+        node ? h('button', { type: 'button', class: 'btn small', dataset: { act: 'show' }, text: tp('structures.show_block'), onclick: () => on.show(node) }) : null,
+        refusal ? h('button', { type: 'button', class: 'btn small', dataset: { act: 'reload' }, text: tp('structures.reload'), onclick: on.reload }) : null,
+      ]);
+    },
+  };
+}

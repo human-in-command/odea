@@ -9,6 +9,7 @@ document.body.appendChild(view);
 
 const { loadStructures } = await import('../../../web/js/structures/structures.ts');
 const { source } = await import('../../../web/js/structures/structure-source.ts');
+const { server } = await import('./structure-memory.mjs');
 
 await loadStructures();
 const stage = view.querySelector('.st-stage');
@@ -53,8 +54,17 @@ test('editing a seat redraws its block and keeps it chosen', async () => {
   unlimited.click();
   assert.match(node('seat:billing').textContent, /∞/);
   assert.ok(node('seat:billing').classList.contains('st-chosen'));
-  const { plan } = (await source.load()).structure;
-  assert.equal(plan.seats.find((seat) => seat.key === 'billing').held_by, 'unlimited');
+  assert.equal(server.view.version, 1);
+  const act = (name) => view.querySelectorAll('button').find((button) => button.dataset.act === name);
+  assert.equal(act('validate').disabled, true);
+  act('save').click();
+  await new Promise((done) => setImmediate(done));
+  assert.equal(server.view.version, 2);
+  assert.equal(server.view.structure.plan.seats.find((seat) => seat.key === 'billing').held_by, 'unlimited');
+  assert.equal(act('save').disabled, true);
+  act('validate').click();
+  await new Promise((done) => setImmediate(done));
+  assert.equal(server.view.state, 'validated');
   view.querySelector('.st-close').click();
 });
 
@@ -120,8 +130,8 @@ test('a seat and a thread are added from the tools, then removed', async () => {
 
 test('a line drawn from one seat to another makes a thread between them', async () => {
   await loadStructures();
-  const threads = async () => (await source.load()).structure.plan.threads;
-  const before = (await threads()).length;
+  const pills = () => view.querySelectorAll('.st-node').filter((box) => box.dataset.node.startsWith('thread:'));
+  const before = pills().length;
   const world = view.querySelector('.st-world');
   const [x, y, scale] = world.style.transform.match(/-?[\d.]+/g).map(Number);
   const middle = (id) => {
@@ -134,14 +144,15 @@ test('a line drawn from one seat to another makes a thread between them', async 
   assert.ok(view.querySelector('.st-draft'));
   pointer('pointerup', port, ...middle('seat:quality'));
   assert.equal(view.querySelector('.st-draft'), null);
-  assert.equal((await threads()).length, before + 1);
-  assert.deepEqual((await threads()).at(-1).participants.map((one) => one.seat), ['billing', 'quality']);
+  assert.equal(pills().length, before + 1);
+  assert.match(panel.textContent, /Billing.*Quality/);
   view.querySelector('.st-close').click();
 });
 
 test('without a structure the tab shows how to start, with nothing to press yet', async () => {
   const { load } = source;
   source.load = async () => null;
+  view.textContent = '';
   await loadStructures();
   source.load = load;
   assert.equal(view.querySelector('.st-stage'), null);

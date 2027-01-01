@@ -138,4 +138,8 @@ export const TEXTS: Record<string, string> = {
   'structures.new_thread': 'Nouveau fil',
   'structures.cell_delivered': 'travail rendu',
   'structures.desktop_only': 'Une structure se dessine sur ordinateur.',
+  'structures.missing_lead': 'Brouillon enregistré. Pas encore utilisable :',
+  'structures.show_block': 'Voir',
+  'structures.reload': 'Recharger',
+  'structures.new_purpose': 'À décrire.',
 };

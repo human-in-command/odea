@@ -4,7 +4,7 @@ import { tp } from '../../../web/js/i18n/i18n-pure.ts';
 import {
   closing, duration, levelRange, litNodes, occupancy, seatFacts, woken,
 } from '../../../web/js/structures/structure-model-pure.ts';
-import { EXAMPLE } from '../../../web/js/structures/structure-example.ts';
+import { EXAMPLE } from './structure-example.mjs';
 import { placeSheet } from '../../../web/js/structures/structure-placement-pure.ts';
 
 const level = (name) => tp(`structures.level_${name}`);

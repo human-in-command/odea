@@ -1,9 +1,11 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
+import { acts, flawNode, flawOf } from './structure-acts.ts';
+import type { Acts } from './structure-acts.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { editSeat } from './structure-edit-pure.ts';
 import { emptySheet } from './structure-empty.ts';
 import { wireGestures } from './structure-gestures.ts';
-import type { Plan, StructureView } from './structure-model-pure.ts';
+import type { Plan } from './structure-model-pure.ts';
 import { nodeAt } from './structure-lines-pure.ts';
 import { paintPanel, paintThreadPanel } from './structure-panel.ts';
 import { sheetLayout, spotBetween } from './structure-placement-pure.ts';
@@ -14,6 +16,7 @@ import { createSheet } from './structure-sheet.ts';
 import type { Sheet } from './structure-sheet.ts';
 import { paintSeatForm } from './structure-seat-form.ts';
 import { source } from './structure-source.ts';
+import type { Flaw, Loaded } from './structure-source.ts';
 import { editThread } from './structure-thread-edit-pure.ts';
 import { paintThreadForm } from './structure-thread-form.ts';
 import { toolbar } from './structure-toolbar.ts';
@@ -33,7 +36,10 @@ interface Screen {
   mini: HTMLElement;
   camera: Camera;
   signature: string;
-  view: StructureView;
+  view: Loaded;
+  acts: Acts;
+  dirty: boolean;
+  refusal: Flaw | null;
   opened: boolean;
   selected: string | null;
   linking: string[] | null;
@@ -87,8 +93,35 @@ function choose(shown: Screen, id: string | null): void {
   } else paintOverview(shown);
 }
 
-function editable(view: StructureView): boolean {
-  return view.status === 'draft' && !phone();
+const editable = (): boolean => !phone();
+
+function paintActs(shown: Screen): void {
+  shown.acts.paint(shown.view, shown.dirty, shown.refusal);
+  const flawed = flawNode(shown.refusal || (shown.dirty ? null : shown.view.missing));
+  for (const node of shown.sheet.nodes) shown.sheet.box(node.id)?.classList.toggle('st-missing', node.id === flawed);
+}
+
+async function send(shown: Screen, request: (view: Loaded) => Promise<Loaded>): Promise<void> {
+  const sent = shown.view;
+  try {
+    const answer = await request(sent);
+    const edited = shown.view.structure.plan !== sent.structure.plan;
+    const { plan, layout } = shown.view.structure;
+    shown.view = edited ? { ...answer, structure: { ...answer.structure, plan, ...(layout ? { layout } : {}) } } : answer;
+    shown.dirty = edited;
+    shown.refusal = null;
+    redrawSheet(shown, shown.view.structure.plan, sheetLayout(shown.sheet.nodes));
+  } catch (error) {
+    if ((error as { body?: { error?: string } })?.body?.error === 'structure_unchanged') shown.dirty = false;
+    else shown.refusal = flawOf(error);
+    paintActs(shown);
+  }
+}
+
+function change(shown: Screen, plan: Plan, layout: SheetLayout): void {
+  shown.dirty = true;
+  shown.refusal = null;
+  redrawSheet(shown, plan, layout);
 }
 
 function paintSeatPanel(shown: Screen, key: string): void {
@@ -96,7 +129,7 @@ function paintSeatPanel(shown: Screen, key: string): void {
   if (!seat) return;
   const close = (): void => choose(shown, null);
   const { plan } = shown.view.structure;
-  if (!editable(shown.view)) return paintPanel(shown.panel, seat, shown.view.holders, close);
+  if (!editable()) return paintPanel(shown.panel, seat, shown.view.holders, close);
   paintSeatForm(shown.panel, seat, (change) => {
     const typed = change.field === 'brief' || change.field === 'name' || change.field === 'answer_within'
       || change.field === 'reinforce_at' || change.field === 'sessions_under';
@@ -109,7 +142,7 @@ function paintThread(shown: Screen, key: string): void {
   if (!held) return;
   const close = (): void => choose(shown, null);
   const { plan } = shown.view.structure;
-  if (!editable(shown.view)) return paintThreadPanel(shown.panel, held.thread, !!held.temporary, plan, close);
+  if (!editable()) return paintThreadPanel(shown.panel, held.thread, !!held.temporary, plan, close);
   paintThreadForm(shown.panel, held.thread, !!held.temporary, plan, (change) => {
     apply(shown, editThread(shown.view.structure.plan, key, change), change.field !== 'name' && change.field !== 'goal');
   }, () => remove(shown, removeThread(shown.view.structure.plan, key)), close);
@@ -121,8 +154,8 @@ function paintChosen(shown: Screen): void {
   if (kind === 'thread' && key) paintThread(shown, key);
 }
 
-const signatureOf = (view: StructureView): string =>
-  JSON.stringify([view.structure.name, view.structure.plan, view.status, view.holders, document.documentElement.lang]);
+const signatureOf = (view: Loaded): string =>
+  JSON.stringify([view.id, view.version, view.state, view.structure.name, view.structure.plan, view.holders, view.missing, document.documentElement.lang]);
 
 function redrawSheet(shown: Screen, plan: Plan, layout: SheetLayout): void {
   shown.view = { ...shown.view, structure: { ...shown.view.structure, plan, layout } };
@@ -132,11 +165,11 @@ function redrawSheet(shown: Screen, plan: Plan, layout: SheetLayout): void {
   shown.signature = signatureOf(shown.view);
   sheet.select(shown.selected);
   setCamera(shown, shown.camera);
-  void source.savePlan(plan);
+  paintActs(shown);
 }
 
 function apply(shown: Screen, plan: Plan, repaint: boolean): void {
-  redrawSheet(shown, plan, sheetLayout(shown.sheet.nodes));
+  change(shown, plan, sheetLayout(shown.sheet.nodes));
   if (!repaint) return;
   const focused = (document.activeElement as HTMLElement | null)?.dataset?.field;
   paintChosen(shown);
@@ -146,7 +179,7 @@ function apply(shown: Screen, plan: Plan, repaint: boolean): void {
 function remove(shown: Screen, plan: Plan): void {
   const layout = sheetLayout(shown.sheet.nodes);
   choose(shown, null);
-  redrawSheet(shown, plan, layout);
+  change(shown, plan, layout);
 }
 
 function newSeat(shown: Screen, at: Point | null): void {
@@ -156,8 +189,7 @@ function newSeat(shown: Screen, at: Point | null): void {
     under?.startsWith('seat:') ? under.slice(5) : undefined);
   const layout = sheetLayout(shown.sheet.nodes);
   if (spot && !nodeAt(shown.sheet.nodes, spot)) layout.seats[added.key] = spot;
-  redrawSheet(shown, added.plan, layout);
-  void source.saveLayout(sheetLayout(shown.sheet.nodes));
+  change(shown, added.plan, layout);
   choose(shown, `seat:${added.key}`);
 }
 
@@ -189,7 +221,7 @@ function link(shown: Screen, id: string): void {
     if (from && to) layout.threads[added.key] = spotBetween(from, to, shown.sheet.nodes);
   } else return;
   setLinking(shown, null);
-  redrawSheet(shown, next, layout);
+  change(shown, next, layout);
   choose(shown, chosen);
 }
 
@@ -205,18 +237,23 @@ function linkDropped(shown: Screen, from: string, at: Point): void {
 
 async function start(): Promise<void> {
   const added = addSeat({ seats: [] }, { seat: tp('structures.new_seat'), thread: tp('structures.new_thread') });
-  await source.create({ status: 'draft', structure: { name: tp('structures.new_name'), purpose: '', plan: added.plan } });
+  await source.create({ name: tp('structures.new_name'), purpose: tp('structures.new_purpose'), plan: added.plan });
   await loadStructures();
 }
 
-function build(el: HTMLElement, view: StructureView, signature: string): Screen {
+function build(el: HTMLElement, view: Loaded, signature: string): Screen {
   const sheet = createSheet(view, 'mid');
   const stage = h('div', { class: 'st-stage' }, sheet.world) as HTMLElement;
   const panel = h('aside', { class: 'st-panel', hidden: true }) as HTMLElement;
   const percent = h('span', { class: 'st-percent', 'aria-live': 'polite' }) as HTMLElement;
   const mini = h('div', { class: 'st-mini', 'aria-hidden': 'true' }) as HTMLElement;
-  const shown: Screen = { sheet, stage, panel, percent, mini, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null };
-  if (editable(view)) {
+  const shown: Screen = { sheet, stage, panel, percent, mini, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
+    save: () => void send(shown, source.save),
+    validate: () => void send(shown, source.validate),
+    reload: () => { shown.dirty = false; screen = null; void loadStructures(); },
+    show: (node) => choose(shown, node),
+  }) };
+  if (editable()) {
     shown.tools = toolbar(stage, (at) => newSeat(shown, at), () => setLinking(shown, shown.linking ? null : []));
   }
   const middle = () => ({ x: stage.clientWidth / 2, y: stage.clientHeight / 2 });
@@ -225,13 +262,15 @@ function build(el: HTMLElement, view: StructureView, signature: string): Screen 
   appendAll(clear(el), [
     stage,
     h('div', { class: 'st-title' }, h('h1', { text: view.structure.name }),
-      h('span', { class: 'st-status', text: tp(`structures.status_${view.status}`) }),
+      h('span', { class: 'st-status', text: tp(`structures.status_${view.state}`) }),
       shown.tools?.bar),
     h('div', { class: 'st-zoom' },
       button('−', tp('structures.zoom_out'), () => setCamera(shown, zoomStep(shown.camera, middle(), -1))),
       percent,
       button('+', tp('structures.zoom_in'), () => setCamera(shown, zoomStep(shown.camera, middle(), 1))),
       button(tp('structures.see_all'), tp('structures.see_all'), () => setCamera(shown, fitCamera(shown.sheet.nodes, viewSize(stage))))),
+    shown.acts.bar,
+    shown.acts.notice,
     mini,
     panel,
   ]);
@@ -244,9 +283,16 @@ function build(el: HTMLElement, view: StructureView, signature: string): Screen 
     node: (id) => shown.sheet.nodes.find((node) => node.id === id),
     movable: () => !phone(),
     drawNodes: () => { shown.sheet.redraw(); paintOverview(shown); },
-    dropped: () => void source.saveLayout(sheetLayout(shown.sheet.nodes)),
+    dropped: () => {
+      const layout = sheetLayout(shown.sheet.nodes);
+      shown.view = { ...shown.view, structure: { ...shown.view.structure, layout } };
+      void source.saveLayout(shown.view, layout).catch((error: unknown) => {
+        shown.refusal = flawOf(error);
+        paintActs(shown);
+      });
+    },
     pressed: (id) => (shown.linking && id ? link(shown, id) : choose(shown, id)),
-    draws: (_, fromPort) => editable(shown.view) && (fromPort || !!shown.linking),
+    draws: (_, fromPort) => editable() && (fromPort || !!shown.linking),
     draft: (from, at) => shown.sheet.draft(from, at && toWorld(shown.camera, at), tp('structures.new_thread')),
     linked: (from, at) => linkDropped(shown, from, at),
   });
@@ -260,6 +306,7 @@ export async function loadStructures(): Promise<void> {
   const el = document.querySelector<HTMLElement>('#view-structures');
   if (!el) return;
   const view = await source.load();
+  if (screen?.dirty && el.contains(screen.stage) && screen.view.id === view?.id) return;
   if (!view) {
     screen = null;
     appendAll(clear(el), [emptySheet(phone() ? null : () => void start())]);
@@ -268,6 +315,7 @@ export async function loadStructures(): Promise<void> {
   const signature = signatureOf(view);
   if (!screen || screen.signature !== signature || !el.contains(screen.stage)) {
     screen = build(el, view, signature);
+    paintActs(screen);
   }
   if (!screen.opened && screen.stage.clientWidth) {
     screen.opened = true;

@@ -1,0 +1,20 @@
+import { source } from '../../../web/js/structures/structure-source.ts';
+import { EXAMPLE } from './structure-example.mjs';
+
+export const server = { view: { id: 1, version: 1, documents: {}, ...EXAMPLE }, calls: [] };
+
+const answer = (view) => {
+  server.view = view;
+  return view;
+};
+
+Object.assign(source, {
+  load: async () => server.view,
+  create: async (structure) => answer({ id: 1, version: 1, state: 'draft', documents: {}, structure }),
+  save: async (view) => answer({ ...view, version: view.version + 1, state: 'draft' }),
+  validate: async (view) => answer({ ...view, state: 'validated', validated_version: view.version }),
+  saveLayout: async (view, layout) => {
+    server.calls.push('layout');
+    server.view = { ...server.view, structure: { ...server.view.structure, layout } };
+  },
+});
