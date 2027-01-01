@@ -1,5 +1,5 @@
 import { api, h, navigate, tag, toolName } from '../core/core.ts';
-import { toolVersionNote } from './machines-tool-version-pure.ts';
+import { toolPermissionNote, toolVersionNote } from './machines-tool-version-pure.ts';
 import { toolUpdateView } from './machines-tool-update-pure.ts';
 import { toggleReconnect } from './machine-connect.ts';
 import { canReconnect } from './machine-connect-pure.ts';
@@ -32,6 +32,11 @@ function versionNote(o: ToolRow): HTMLElement | null {
   return note.kind === 'older'
     ? tag(tp(note.labelKey), 'warn', tip)
     : h('span', { class: 'faint', text: tp(note.labelKey), title: tip });
+}
+
+function permissionLine(o: ToolRow): HTMLElement | null {
+  const note = toolPermissionNote(o.declared);
+  return note ? h('div', { class: 'ml-tool-permission', text: tp(note.key, { value: note.value }) }) : null;
 }
 
 function updateLine(c: BoardColumn, o: ToolRow, msg: HTMLElement, reload: () => unknown): HTMLElement | null {
@@ -91,6 +96,8 @@ export function createTabCells(ctx: CellsContext) {
         h('span', { class: `ml-chip-state ${st || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, rightControl), msg, mcpLine(o.mcp));
       const update = st === 'absent' ? null : updateLine(c, o, msg, ctx.reload);
       if (update) line.appendChild(update);
+      const permission = st === 'absent' ? null : permissionLine(o);
+      if (permission) line.appendChild(permission);
       const trace = formatToolDecisionTrace({ state: st, decidedBy: o.decidedBy, decidedAt: o.decidedAt });
       if (trace) line.appendChild(h('div', { class: 'ml-tool-trace', text: trace.text }));
       if (o.majorConfirmedBy && o.majorConfirmedAt) {

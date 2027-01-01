@@ -24,6 +24,7 @@ export type ToolRow = {
   account?: string | number | null,
   credentialMissing?: boolean,
   consent?: Consent | null,
+  declared?: ToolIn['declaration'],
   consentRequest?: ConsentRequest | null,
   mcp?: MCPFacts | null,
   compat?: string | null,
@@ -181,7 +182,7 @@ export function machineTools(p: InvMachine): ToolRow[] {
     if (!i.tool) continue;
     out.set(i.tool, { outil: i.tool, version: i.version, etat: i.state, deprecie: !!i.deprecated,
       account: i.tool_account_id ?? null, credentialMissing: !!i.credential_missing, mcp: mcpOf(i),
-      consent: i.launch_consent, consentRequest: i.consent_request,
+      consent: i.launch_consent, consentRequest: i.consent_request, declared: i.declaration,
       compat: i.compat_status || null, testedMin: i.tested_min_version || null, testedMax: i.tested_max_version || null,
       decidedBy: i.decided_by || null, decidedAt: i.decided_at || null,
       major: i.version_major || null, majorConfirmedBy: i.major_confirmed_by || null, majorConfirmedAt: i.major_confirmed_at || null,
