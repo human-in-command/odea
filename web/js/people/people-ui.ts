@@ -3,6 +3,7 @@ import { errorInfo, errorStatus } from '../core/core-pure.ts';
 import { codeMatches } from '../admin/logins-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t } from '../i18n/i18n.ts';
+import { creatingNeedsHttps, httpsNeededLine } from '../shell/https-sign-in-pure.ts';
 
 import type {
   Reply,
@@ -150,7 +151,7 @@ function arrivalFields(code: string | null | undefined) {
   return { c, address, name, p1, p2, created };
 }
 
-function previewReader({ c, address, name }: ReturnType<typeof arrivalFields>, title: HTMLElement, msg: HTMLElement, error: (text: string) => void) {
+function previewReader({ c, address, name }: ReturnType<typeof arrivalFields>, title: HTMLElement, msg: HTMLElement, error: (text: string) => void, settle: () => void) {
   let preview: string | null = null;
   return async function readPreview() {
     const raw = c.input.value.replace(/[\s-]/g, '');
@@ -166,8 +167,7 @@ function previewReader({ c, address, name }: ReturnType<typeof arrivalFields>, t
         (address.querySelector('input') as HTMLInputElement).value = a.email;
       }
       if (a.display_name && !name.input.value.trim()) name.input.value = a.display_name;
-      msg.classList.remove('err');
-      msg.textContent = '';
+      settle();
     } catch (e) {
       if (preview !== raw) return;
       const { body: b, message } = errorInfo(e);
@@ -185,13 +185,20 @@ export function openInvitation(code: string | null | undefined, connected: { log
   let withAccount = !!connected;
   const title = h('p', { class: 'lock-title', text: tp('arrive.title') });
 
-  const readPreview = previewReader(fields, title, msg, (text) => error(text));
+  const httpsBlocks = () => creatingNeedsHttps(!withAccount, location.protocol, location.hostname);
+  const settle = () => {
+    msg.classList.remove('err');
+    msg.textContent = '';
+    if (httpsBlocks()) { msg.textContent = httpsNeededLine(); msg.classList.add('err'); }
+  };
+  const readPreview = previewReader(fields, title, msg, (text) => error(text), settle);
   c.input.addEventListener('input', readPreview);
 
   const error = (text: string) => { msg.textContent = text; msg.classList.add('err'); };
   async function doSend(ev: Event) {
     ev.preventDefault();
     msg.classList.remove('err');
+    if (httpsBlocks()) { error(httpsNeededLine()); return; }
     let body: { code: string; as_current_user?: boolean; display_name?: string | null; personal_code?: string };
     if (withAccount) body = { code: c.input.value, as_current_user: true };
     else {
@@ -227,8 +234,9 @@ export function openInvitation(code: string | null | undefined, connected: { log
     toggle.hidden = !connected;
     toggle.textContent = withAccount ? tp('arrive.other') : tp('arrive.use_mine', { login: connected ? connected.login : '' });
   }
-  toggle.addEventListener('click', () => { withAccount = !withAccount; adjust(); msg.textContent = ''; });
+  toggle.addEventListener('click', () => { withAccount = !withAccount; adjust(); settle(); });
   adjust();
+  settle();
 
   clear(screen).appendChild(h('form', { class: 'lock-box pp-arrival', onsubmit: doSend, autocomplete: 'on' },
     h('div', { class: 'wordmark' },

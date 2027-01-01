@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { answerIsSent, readerGesture } from '../../../web/js/decks/decks-answer-pure.ts';
-import { playStory, simulatedServer } from './story-helper.mjs';
+import { playStory, simulatedServer } from '../gesture-story.mjs';
 
 test('a deck closes once its answers are sent, and only after the server has replied', async () => {
-  const server = simulatedServer([{ reader: { state: 'answered', unsent: false } }]);
+  const server = simulatedServer();
+  server.reply({ reader: { state: 'answered', unsent: false } });
   const sent = (world) => answerIsSent({ doc: {}, reader: world.sync.reader, threadState: 'open' });
   const world = await playStory([
     {
@@ -18,7 +19,7 @@ test('a deck closes once its answers are sent, and only after the server has rep
     },
     {
       async gesture(world) {
-        world.reply = await readerGesture(world.sync, () => {}, () => server.request('POST', '/api/v3/ui/decks/1/answer'));
+        world.reply = await readerGesture(world.sync, () => {}, () => server.answer({ method: 'POST', path: '/api/v3/ui/decks/1/answer' }));
       },
       expect(world) {
         assert.equal(sent(world), true, 'after the reply the deck is answered, so it closes');

@@ -387,7 +387,7 @@ func TestOpenAPIWakeupBodyMaxLength(t *testing.T) {
 	}
 }
 
-// MeasureState is a closed list of the public contract (ADR 0002): only the
+// MeasureState is a closed list of the public contract (public contract): only the
 // screens' routes may serve the state they add to it.
 func TestPublicRoutesKeepTheClosedMeasureStates(t *testing.T) {
 	t.Parallel()
