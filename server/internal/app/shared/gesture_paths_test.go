@@ -51,7 +51,7 @@ type callerGesture struct{ caller, gesture string }
 var observedByCaller = map[string]callerGesture{
 	"messaging.addCreateThreadParticipants AddParticipant":       {"createThreadInTx", "StructureGestureOpenThread"},
 	"messaging.addInviteParticipant AddParticipant":              {"inviteParticipantInTx", "StructureGestureEnterThread"},
-	"messaging.addJoinThreadParticipant AddParticipant":          {"JoinThread", "StructureGestureEnterThread"},
+	"messaging.addJoinThreadParticipant AddParticipant":          {"makeEntry", "StructureGestureEnterThread"},
 	"messaging.addPostAuthorParticipant AddParticipant":          {"postMessageInTx", "StructureGestureEnterThread"},
 	"messaging.createPostMessageRecord CreateRequestStatus":      {"postMessageInTx", "StructureGestureWake"},
 	"messaging.matchHumanPostParticipant AddParticipant":         {"postMessageInTx", "StructureGestureWake"},

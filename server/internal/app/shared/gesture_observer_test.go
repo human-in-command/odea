@@ -11,6 +11,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 var observedAt = time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
@@ -19,30 +20,26 @@ type fixedClock struct{ ports.Clock }
 
 func (fixedClock) Now() time.Time { return observedAt }
 
-type countedTx struct {
-	ports.TxManager
-	opened int
-}
+type directTx struct{ ports.TxManager }
 
-func (tx *countedTx) WithinTx(ctx context.Context, fn func(context.Context) error) error {
-	tx.opened++
-	return fn(ctx)
-}
+func (directTx) WithinTx(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }
 
 type fakeObservations struct {
 	around   domain.GestureSurroundings
 	works    map[int64]domain.CrewWork
 	failure  error
+	unread   error
+	planless error
 	recorded []domain.StructureObservation
 }
 
 func (store *fakeObservations) ReadGestureSurroundings(context.Context, domain.AskedGesture) (domain.GestureSurroundings, error) {
-	return store.around, nil
+	return store.around, store.unread
 }
 
 func (store *fakeObservations) ReadCrewWork(_ context.Context, crewID int64, _ domain.AskedGesture) (domain.CrewWork, bool, error) {
 	work, isWorking := store.works[crewID]
-	return work, isWorking, nil
+	return work, isWorking, store.planless
 }
 
 func (store *fakeObservations) RecordObservations(_ context.Context, observations []domain.StructureObservation) error {
@@ -82,22 +79,46 @@ func closing() domain.AskedGesture {
 	return domain.AskedGesture{Kind: domain.StructureGestureCloseThread, Thread: 9, By: domain.RecordedActor{Agent: 1, Session: 2}}
 }
 
-func observe(store *fakeObservations, threads crewThreadReader, asked domain.AskedGesture) (*countedTx, string) {
+func judge(store *fakeObservations, threads crewThreadReader, asked domain.AskedGesture) (string, error) {
 	var log bytes.Buffer
-	tx := &countedTx{}
-	service := NewGestureObserver(tx, store, fixedClock{}, slog.New(slog.NewTextHandler(&log, nil)))
+	service := NewGestureObserver(directTx{}, store, fixedClock{}, slog.New(slog.NewTextHandler(&log, nil)))
 	if threads != nil {
 		service.SetCrewThreads(threads)
 	}
-	service.ObserveGesture(context.Background(), asked)
-	return tx, log.String()
+	_, err := MakeGesture(context.Background(), service, domain.KeptGesture{}, asked,
+		func(ctx context.Context, _ domain.Actor, asked domain.AskedGesture) (bool, error) {
+			return true, service.ObserveGesture(ctx, asked)
+		})
+	return log.String(), err
+}
+
+func observe(t *testing.T, store *fakeObservations, threads crewThreadReader, asked domain.AskedGesture) string {
+	t.Helper()
+	log, err := judge(store, threads, asked)
+	if err != nil {
+		t.Errorf("a %s is stopped: %v", asked.Kind, err)
+	}
+	return log
+}
+
+func blockingCrew() *fakeObservations {
+	store := observationsOfOneCrew()
+	work := store.works[40]
+	work.Mode = domain.CrewBlocks
+	store.works[40] = work
+	return store
+}
+
+func standingThread() fakeCrewThreads {
+	return fakeCrewThreads{origin: domain.CrewThreadOrigin{
+		ThreadID: 9, CrewID: 40, Kind: domain.StructureObjectThread, Key: "daily", End: domain.PlanThreadEnd{Kind: domain.PlanThreadEndsNever},
+	}}
 }
 
 func TestAGestureOfACrewIsRecordedWithItsAuthor(t *testing.T) {
 	store := observationsOfOneCrew()
-	tx, log := observe(store, nil, closing())
-	if len(store.recorded) != 1 || tx.opened != 1 || log != "" {
-		t.Fatalf("recorded %+v in %d transactions, log %q", store.recorded, tx.opened, log)
+	if log := observe(t, store, nil, closing()); len(store.recorded) != 1 || log != "" {
+		t.Fatalf("recorded %+v, log %q", store.recorded, log)
 	}
 	got := store.recorded[0]
 	if got.CrewID != 40 || got.Version != 2 || got.AuthorSeat != "desk" || got.Verdict != domain.StructureVerdictYes || !got.At.Equal(observedAt) {
@@ -110,12 +131,12 @@ func TestWithoutACrewNothingIsRecorded(t *testing.T) {
 	stranger.Hold = domain.SeatHold{}
 	store := observationsOfOneCrew()
 	store.around = domain.GestureSurroundings{Asked: []domain.GestureActor{stranger}, Present: []domain.GestureActor{stranger}, Opener: stranger}
-	if observe(store, nil, closing()); len(store.recorded) != 0 {
+	if observe(t, store, nil, closing()); len(store.recorded) != 0 {
 		t.Errorf("recorded %+v without a crew", store.recorded)
 	}
 	removed := observationsOfOneCrew()
 	removed.works = nil
-	if observe(removed, nil, closing()); len(removed.recorded) != 0 {
+	if observe(t, removed, nil, closing()); len(removed.recorded) != 0 {
 		t.Errorf("recorded %+v for a removed crew", removed.recorded)
 	}
 }
@@ -123,7 +144,7 @@ func TestWithoutACrewNothingIsRecorded(t *testing.T) {
 func TestAFailedObservationIsLoggedAndStopsNothing(t *testing.T) {
 	store := observationsOfOneCrew()
 	store.failure = errors.New("no room left")
-	_, log := observe(store, nil, closing())
+	log := observe(t, store, nil, closing())
 	for _, want := range []string{"level=ERROR", "gesture=close_thread", "thread_id=9", "no room left"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("log %q misses %q", log, want)
@@ -133,11 +154,62 @@ func TestAFailedObservationIsLoggedAndStopsNothing(t *testing.T) {
 
 func TestAThreadOfThePlanIsJudgedAsPlanned(t *testing.T) {
 	store := observationsOfOneCrew()
-	threads := fakeCrewThreads{origin: domain.CrewThreadOrigin{
-		ThreadID: 9, CrewID: 40, Kind: domain.StructureObjectThread, Key: "daily", End: domain.PlanThreadEnd{Kind: domain.PlanThreadEndsNever},
-	}}
-	observe(store, threads, closing())
+	observe(t, store, standingThread(), closing())
 	if len(store.recorded) != 1 || store.recorded[0].Verdict != domain.StructureVerdictNo {
 		t.Errorf("closing a standing thread gives %+v, want a no", store.recorded)
+	}
+}
+
+func TestAStoppedGestureLeavesItsAnswer(t *testing.T) {
+	store := blockingCrew()
+	_, err := judge(store, standingThread(), closing())
+	var refusal *domain.Refusal
+	if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeStructureRefuses {
+		t.Fatalf("closing a standing thread gives %v, want a refusal of the structure", err)
+	}
+	if len(store.recorded) != 1 || store.recorded[0].Verdict != domain.StructureVerdictNo || !store.recorded[0].At.Equal(observedAt) {
+		t.Errorf("the refusal leaves %+v", store.recorded)
+	}
+}
+
+func TestALostAnswerDoesNotChangeTheRefusal(t *testing.T) {
+	store := blockingCrew()
+	store.failure = errors.New("no room left")
+	log, err := judge(store, standingThread(), closing())
+	var refusal *domain.Refusal
+	if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeStructureRefuses || !strings.Contains(log, "no room left") {
+		t.Errorf("refused with %v, log %q", err, log)
+	}
+}
+
+func TestAnUnreadableRuleStopsOnlyWhatACrewInBlockMayForbid(t *testing.T) {
+	byOwner := domain.AskedGesture{Kind: domain.StructureGestureCloseThread, Thread: 9, Person: 7}
+	byAnotherPerson := domain.AskedGesture{Kind: domain.StructureGestureCloseThread, Thread: 9, Person: 8}
+	answering, alerting := closing(), closing()
+	answering.Kind, alerting.Kind = domain.StructureGestureReply, domain.StructureGestureAlertAbove
+	lost := errors.New("connection lost")
+	for _, tc := range []struct {
+		name    string
+		store   *fakeObservations
+		unread  error
+		asked   domain.AskedGesture
+		stopped bool
+	}{
+		{"nobody knows yet whether there is a crew", blockingCrew(), lost, closing(), false},
+		{"the crew only observes", observationsOfOneCrew(), nil, closing(), false},
+		{"the owner", blockingCrew(), nil, byOwner, false},
+		{"a reply", blockingCrew(), nil, answering, false},
+		{"an alert upwards", blockingCrew(), nil, alerting, false},
+		{"another person", blockingCrew(), nil, byAnotherPerson, true},
+		{"an agent of a crew in block", blockingCrew(), nil, closing(), true},
+	} {
+		tc.store.unread, tc.store.planless = tc.unread, lost
+		log, err := judge(tc.store, nil, tc.asked)
+		if errors.Is(err, domain.ErrUnavailable) != tc.stopped || (err != nil) != tc.stopped {
+			t.Errorf("%s: stopped with %v, want stopped %v", tc.name, err, tc.stopped)
+		}
+		if !strings.Contains(log, "connection lost") {
+			t.Errorf("%s: log %q misses the cause", tc.name, log)
+		}
 	}
 }

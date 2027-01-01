@@ -22,7 +22,7 @@ type SendBreadcrumbResult struct {
 	ToHandle   string
 }
 
-func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in SendBreadcrumbInput) (SendBreadcrumbResult, error) {
+func (s *Service) makeSignal(ctx context.Context, actor domain.Actor, in SendBreadcrumbInput) (SendBreadcrumbResult, error) {
 	if actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator {
 		return SendBreadcrumbResult{}, domain.Forbidden(
 			apiv3.CodeAccessDenied,
@@ -130,8 +130,8 @@ type LeaveThreadResult struct {
 	ClosedRequests  []int64
 }
 
-// LeaveThread also transfers creator ownership and lifts any mandate held by the leaver.
-func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID int64, reason string, confirm bool) (LeaveThreadResult, error) {
+func (s *Service) makeDeparture(ctx context.Context, actor domain.Actor, input threadEntryInput) (LeaveThreadResult, error) {
+	threadID, reason := input.ThreadID, input.Reason
 	if (actor.Kind != domain.ActorSession || actor.SessionID <= 0) && actor.Kind != domain.ActorOperator {
 		return LeaveThreadResult{}, domain.Forbidden(
 			apiv3.CodeSessionRequired,
@@ -149,7 +149,7 @@ func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID 
 		)
 	}
 	now := s.clock.Now().UTC()
-	result, err := s.leaveThreadTx(ctx, actor, threadID, reason, confirm, now)
+	result, err := s.leaveThreadTx(ctx, actor, threadID, reason, input.Confirm, now)
 	if err != nil {
 		return LeaveThreadResult{}, err
 	}

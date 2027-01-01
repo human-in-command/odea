@@ -17,6 +17,10 @@ func (rule *recordedRule) ObserveGesture(_ context.Context, asked domain.AskedGe
 	return nil
 }
 
+func (*recordedRule) StopGesture(_ context.Context, stopped *domain.StoppedGesture, _ domain.KeptGesture) error {
+	return stopped
+}
+
 type choicePanel struct{ *panelStub }
 
 func (choicePanel) GetBlock(context.Context, int64, int64) (domain.Block, error) {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -38,6 +39,16 @@ func (s *Service) notifyLaunchRefusal(ctx context.Context, rc launchRefusalConte
 }
 
 func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
+	kept := domain.KeptGesture{Asker: actor, Call: domain.KeptCallLaunchSession, Reason: in.Because}
+	return shared.MakeGesture(ctx, s.gestures, kept, in, s.makeLaunch)
+}
+
+func (s *Service) RepeatKeptGesture(ctx context.Context, kept domain.KeptGesture) (domain.MadeGesture, error) {
+	launched, err := shared.RepeatGesture(ctx, s.gestures, kept, s.makeLaunch)
+	return domain.MadeGesture{ThreadID: launched.ThreadID}, err
+}
+
+func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
 	prepared, err := s.launchPrepareActor(ctx, actor, in)
 	if err != nil {
 		return LaunchSessionResult{}, domain.ReadFailed(err)

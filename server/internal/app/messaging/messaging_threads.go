@@ -13,7 +13,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (s *Service) CreateThread(ctx context.Context, actor domain.Actor, in CreateThreadInput) (domain.ThreadDetail, error) {
+func (s *Service) makeThread(ctx context.Context, actor domain.Actor, in CreateThreadInput) (domain.ThreadDetail, error) {
 	if !actor.IsAuthenticated() {
 		return domain.ThreadDetail{}, domain.ErrUnauthorized
 	}

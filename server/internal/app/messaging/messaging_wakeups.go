@@ -10,7 +10,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in CreateWakeupInput) (CreateWakeupResult, error) {
+func (s *Service) makeWakeup(ctx context.Context, actor domain.Actor, in CreateWakeupInput) (CreateWakeupResult, error) {
 	if !actor.IsAuthenticated() {
 		return CreateWakeupResult{}, domain.ErrUnauthorized
 	}

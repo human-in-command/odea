@@ -246,7 +246,7 @@ func (r *StructureObservationRepo) RecordObservations(ctx context.Context, obser
 			INSERT INTO structure_observations
 				(crew_id, structure_id, version_number, gesture, verdict, reason, seat_constraint, thread_constraint,
 				 author_party, author_seat_key, author_lineage_id, thread_id, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, (SELECT id FROM threads WHERE id = $12), $13)
 		`, observed.CrewID, observed.StructureID, observed.Version, string(observed.Gesture), string(observed.Verdict), string(observed.Reason),
 			nonEmptyStringPtr(string(observed.Ground.Seat)), nonEmptyStringPtr(string(observed.Ground.Thread)),
 			string(observed.AuthorParty), nonEmptyStringPtr(string(observed.AuthorSeat)), positiveInt64Ptr(&observed.AuthorLineage),

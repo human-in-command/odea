@@ -12,7 +12,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMessageInput) (domain.Message, error) {
+func (s *Service) makePost(ctx context.Context, actor domain.Actor, in PostMessageInput) (domain.Message, error) {
 	if !actor.IsAuthenticated() {
 		return domain.Message{}, domain.ErrUnauthorized
 	}

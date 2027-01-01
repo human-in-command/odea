@@ -11,9 +11,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// JoinThread is idempotent when the caller is already a participant.
-func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID int64, reason string) (InviteParticipantResult, error) {
-	reason, err := joinEntryReason(actor, threadID, reason)
+func (s *Service) makeEntry(ctx context.Context, actor domain.Actor, input threadEntryInput) (InviteParticipantResult, error) {
+	threadID := input.ThreadID
+	reason, err := joinEntryReason(actor, threadID, input.Reason)
 	if err != nil {
 		return InviteParticipantResult{}, err
 	}

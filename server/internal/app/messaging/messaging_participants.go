@@ -12,7 +12,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (s *Service) InviteParticipant(ctx context.Context, actor domain.Actor, in InviteParticipantInput) (InviteParticipantResult, error) {
+func (s *Service) makeInvitation(ctx context.Context, actor domain.Actor, in InviteParticipantInput) (InviteParticipantResult, error) {
 	if !actor.IsAuthenticated() {
 		return InviteParticipantResult{}, domain.ErrUnauthorized
 	}

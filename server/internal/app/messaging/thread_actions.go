@@ -23,13 +23,8 @@ type MessageHideResult struct {
 	Target  messagingports.MessageHideTarget
 }
 
-func (s *Service) RenameThreadParity(
-	ctx context.Context,
-	actor domain.Actor,
-	th domain.ThreadSummary,
-	threadID int64,
-	subj string,
-) (RenameThreadParityResult, error) {
+func (s *Service) makeRename(ctx context.Context, actor domain.Actor, input threadRenameInput) (RenameThreadParityResult, error) {
+	th, threadID, subj := input.Thread, input.ThreadID, input.Subject
 	if th.State == domain.ThreadStateArchived {
 		return RenameThreadParityResult{}, refuseArchivedRename()
 	}

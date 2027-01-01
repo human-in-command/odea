@@ -14,6 +14,10 @@ func (rule *recordedRule) ObserveGesture(_ context.Context, asked domain.AskedGe
 	return nil
 }
 
+func (*recordedRule) StopGesture(_ context.Context, stopped *domain.StoppedGesture, _ domain.KeptGesture) error {
+	return stopped
+}
+
 func TestALaunchIsJudgedInTheThreadItsActionKeeps(t *testing.T) {
 	for name, tc := range map[string]struct{ named, origin, want int64 }{
 		"a named thread":              {named: 9, origin: 7, want: 9},

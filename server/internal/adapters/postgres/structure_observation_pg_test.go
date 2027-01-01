@@ -80,6 +80,13 @@ func (bench *observingBench) observed() []string {
 	return lines
 }
 
+func (bench *observingBench) observe(ctx context.Context, asked domain.AskedGesture) {
+	bench.t.Helper()
+	if err := bench.service.ObserveGesture(ctx, asked); err != nil {
+		bench.t.Errorf("a crew that observes stops a %s: %v", asked.Kind, err)
+	}
+}
+
 func TestEveryGestureOfACrewIsObservedPG(t *testing.T) {
 	ctx, bench := newObservingBench(t)
 	lead, desk, stranger := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ddddd")
@@ -88,7 +95,7 @@ func TestEveryGestureOfACrewIsObservedPG(t *testing.T) {
 
 	everyGesture := func() {
 		for _, kind := range domain.AllStructureGestureKinds() {
-			bench.service.ObserveGesture(ctx, bench.ask(kind, thread, lead))
+			bench.observe(ctx, bench.ask(kind, thread, lead))
 		}
 	}
 	everyGesture()
@@ -129,7 +136,7 @@ func TestEveryGestureOfACrewIsObservedPG(t *testing.T) {
 	}
 	want := []string{}
 	for _, tc := range cases {
-		bench.service.ObserveGesture(ctx, tc.asked)
+		bench.observe(ctx, tc.asked)
 		want = append(want, tc.want)
 	}
 	if got := bench.observed(); !slices.Equal(got, want) || bench.log.Len() != 0 {
@@ -197,7 +204,7 @@ func TestALineageThatGoesAwayLeavesItsObservationsPG(t *testing.T) {
 	ctx, bench := newObservingBench(t)
 	crew, lead := bench.team(), bench.declare("aaaaa")
 	bench.hold(crew, lead, "lead")
-	bench.service.ObserveGesture(ctx, bench.ask(domain.StructureGestureCloseThread, bench.thread("One task", lead, lead), lead))
+	bench.observe(ctx, bench.ask(domain.StructureGestureCloseThread, bench.thread("One task", lead, lead), lead))
 	gone := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, bench.declare("bbbbb"))
 	pgExec(t, ctx, bench.pool, `UPDATE structure_observations SET author_lineage_id = $1`, gone)
 	pgExec(t, ctx, bench.pool, `UPDATE sessions SET lineage_id = NULL WHERE lineage_id = $1`, gone)
@@ -213,7 +220,7 @@ func TestAnObservationThatFailsLeavesTheGestureWholePG(t *testing.T) {
 	bench.hold(crew, lead, "lead")
 	thread := bench.thread("One task", lead, lead)
 	err := postgres.NewTxManager(bench.pool).WithinTx(ctx, func(txCtx context.Context) error {
-		bench.service.ObserveGesture(txCtx, bench.ask("a gesture the table refuses", thread, lead))
+		bench.observe(txCtx, bench.ask("a gesture the table refuses", thread, lead))
 		tag, err := postgres.QuerierFromContext(txCtx, bench.pool).Exec(txCtx, `UPDATE threads SET subject = 'Renamed' WHERE id = $1`, thread)
 		if err == nil && tag.RowsAffected() != 1 {
 			err = errors.New("the thread is not renamed")
@@ -236,7 +243,7 @@ func TestObservationsFollowTheLineagePG(t *testing.T) {
 	crew, lead, heir := bench.team(), bench.declare("aaaaa"), bench.declare("bbbbb")
 	bench.hold(crew, lead, "lead")
 	bench.hold(crew, heir, "desk")
-	bench.service.ObserveGesture(ctx, bench.ask(domain.StructureGestureCloseThread, bench.thread("One task", heir, heir), heir))
+	bench.observe(ctx, bench.ask(domain.StructureGestureCloseThread, bench.thread("One task", heir, heir), heir))
 	bench.handOver(lead, heir)
 	shared := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, lead)
 	if author := bench.id(`SELECT author_lineage_id FROM structure_observations`); author != shared {
@@ -270,7 +277,7 @@ func TestObservingStaysWithinItsBudgetPG(t *testing.T) {
 	for range rounds {
 		for _, kind := range []domain.StructureGestureKind{domain.StructureGestureOpenThread, domain.StructureGestureCloseThread, domain.StructureGestureLaunchSession} {
 			started := time.Now()
-			bench.service.ObserveGesture(ctx, bench.ask(kind, thread, lead))
+			bench.observe(ctx, bench.ask(kind, thread, lead))
 			took = append(took, time.Since(started))
 		}
 	}

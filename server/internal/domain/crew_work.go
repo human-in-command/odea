@@ -30,13 +30,18 @@ func (work *CrewWork) PlaceOpenThreads(origins []CrewThreadOrigin, openingID int
 }
 
 func (work CrewWork) Observe(asked AskedGesture, around GestureSurroundings) []StructureObservation {
-	var observed []StructureObservation
 	if asked.OpensThread {
 		return nil
 	}
+	return work.answers(asked, around)
+}
+
+func (work CrewWork) answers(asked AskedGesture, around GestureSurroundings) []StructureObservation {
+	var observed []StructureObservation
 	for _, gesture := range work.gesturesOf(asked, around) {
 		answer := JudgeStructureGesture(work.Situation, gesture)
-		if answer.Reason == StructureReasonNotConcerned {
+		isMadeOnAgreement := asked.IsAgreed && answer.Verdict == StructureVerdictAgreement
+		if answer.Reason == StructureReasonNotConcerned || isMadeOnAgreement {
 			continue
 		}
 		author := work.Situation.classify(gesture.By)

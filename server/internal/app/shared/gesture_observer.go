@@ -24,6 +24,7 @@ type GestureObserver struct {
 	txMgr        ports.TxManager
 	observations observationStore
 	threads      crewThreadReader
+	desk         AgreementDesk
 	clock        ports.Clock
 	logger       *slog.Logger
 }
@@ -36,25 +37,50 @@ func (observer *GestureObserver) SetCrewThreads(threads crewThreadReader) {
 	observer.threads = threads
 }
 
+func (observer *GestureObserver) SetAgreementDesk(desk AgreementDesk) {
+	observer.desk = desk
+}
+
 func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domain.AskedGesture) error {
-	var refusal error
 	asked.IsAgreed = isAgreed(ctx)
-	err := observer.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
-		around, err := observer.surroundings(txCtx, asked)
-		if err != nil {
-			return err
-		}
-		for _, crewID := range around.CrewsTouchedBy(asked) {
-			if refusal, err = observer.judge(txCtx, crewID, asked, around); err != nil || refusal != nil {
-				return err
-			}
-		}
+	var around domain.GestureSurroundings
+	if err := observer.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
+		var err error
+		around, err = observer.surroundings(txCtx, asked)
+		return err
+	}); err != nil {
+		observer.logFailure(ctx, asked, err)
 		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("judge a %s in thread %d: %w", asked.Kind, asked.Thread, err)
 	}
-	return refusal
+	var observed []domain.StructureObservation
+	for _, crewID := range around.CrewsTouchedBy(asked) {
+		work, err := observer.work(ctx, crewID, asked)
+		if err != nil {
+			observer.logFailure(ctx, asked, err)
+			if work.StopsUnread(asked) {
+				return domain.Unavailable(err)
+			}
+			continue
+		}
+		if stopped := work.Settle(asked, around); stopped != nil {
+			stopped.Observed = append(observed, observer.dated(stopped.Observed)...)
+			return stopped
+		}
+		observed = append(observed, observer.dated(work.Observe(asked, around))...)
+	}
+	observer.record(ctx, asked, observed)
+	return nil
+}
+
+func (observer *GestureObserver) StopGesture(ctx context.Context, stopped *domain.StoppedGesture, kept domain.KeptGesture) error {
+	if len(stopped.Observed) > 0 {
+		asked := domain.AskedGesture{Kind: stopped.Observed[0].Gesture, Thread: stopped.Observed[0].ThreadID}
+		observer.record(context.WithoutCancel(ctx), asked, stopped.Observed)
+	}
+	if stopped.Needed == nil || kept.Call == "" || observer.desk == nil {
+		return stopped.WithoutAgreement()
+	}
+	return observer.desk.AskAgreement(ctx, *stopped.Needed, kept)
 }
 
 func (observer *GestureObserver) surroundings(ctx context.Context, asked domain.AskedGesture) (domain.GestureSurroundings, error) {
@@ -68,7 +94,7 @@ func (observer *GestureObserver) surroundings(ctx context.Context, asked domain.
 	return around, nil
 }
 
-func (observer *GestureObserver) judge(ctx context.Context, crewID int64, asked domain.AskedGesture, around domain.GestureSurroundings) (error, error) {
+func (observer *GestureObserver) work(ctx context.Context, crewID int64, asked domain.AskedGesture) (domain.CrewWork, error) {
 	var work domain.CrewWork
 	var isWorking bool
 	err := observer.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
@@ -76,21 +102,26 @@ func (observer *GestureObserver) judge(ctx context.Context, crewID int64, asked 
 		work, isWorking, err = observer.readWork(txCtx, crewID, asked)
 		return err
 	})
-	if err != nil && work.Mode != domain.CrewObserves {
-		return nil, err
+	if err == nil && !isWorking {
+		return domain.CrewWork{}, nil
 	}
-	if err != nil || !isWorking {
-		observer.logFailure(ctx, asked, err)
-		return nil, nil
+	return work, err
+}
+
+func (observer *GestureObserver) dated(observations []domain.StructureObservation) []domain.StructureObservation {
+	for index := range observations {
+		observations[index].At = observer.clock.Now().UTC()
+	}
+	return observations
+}
+
+func (observer *GestureObserver) record(ctx context.Context, asked domain.AskedGesture, observations []domain.StructureObservation) {
+	if len(observations) == 0 {
+		return
 	}
 	observer.logFailure(ctx, asked, observer.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
-		observations := work.Observe(asked, around)
-		for index := range observations {
-			observations[index].At = observer.clock.Now().UTC()
-		}
 		return observer.observations.RecordObservations(txCtx, observations)
 	}))
-	return work.Settle(asked, around), nil
 }
 
 func (observer *GestureObserver) readWork(ctx context.Context, crewID int64, asked domain.AskedGesture) (domain.CrewWork, bool, error) {
@@ -110,6 +141,6 @@ func (observer *GestureObserver) logFailure(ctx context.Context, asked domain.As
 	if err == nil {
 		return
 	}
-	observer.logger.ErrorContext(ctx, "the answer of a structure to a gesture is not recorded",
+	observer.logger.ErrorContext(ctx, "the rule of a structure could not follow a gesture",
 		slog.String("gesture", string(asked.Kind)), slog.Int64("thread_id", asked.Thread), slog.Any("error", err))
 }
