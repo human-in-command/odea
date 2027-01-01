@@ -197,7 +197,7 @@ func TestWithNobodyElseTheRequestsStayWithTheDelayOfTheSeatPG(t *testing.T) {
 		}
 	}
 	bench.openAt("still hers once reminded", message, session, true)
-	bench.told(session, 2)
+	bench.told(session, 1+1+1)
 }
 
 func TestWhoeverTakesTheSeatLaterTakesItsRequestsPG(t *testing.T) {
@@ -212,7 +212,7 @@ func TestWhoeverTakesTheSeatLaterTakesItsRequestsPG(t *testing.T) {
 	bench.openAt("the request passes", message, next, true)
 	bench.openAt("nobody answers its own question", ownQuestion, session, true)
 	bench.present(bench.daily, session, next)
-	bench.told(session, 2)
+	bench.told(session, 1+1+1)
 }
 
 func TestAnotherCrewLeavesAKeptRequestToItsSeatPG(t *testing.T) {
