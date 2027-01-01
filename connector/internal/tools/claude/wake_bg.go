@@ -210,8 +210,13 @@ type bgResume struct {
 func (c *Claude) resumeInBackground(key string, job wakeSettings, text string) bgResume {
 	start := time.Now()
 	unit := fmt.Sprintf("odea-claude-%s-%d-%d", job.id, time.Now().UnixMilli(), resumeNumber.Add(1))
-	cmd := c.outsideService(BgResumeCommand(job.bin, key, job.mode, job.name, job.model, job.effort, job.isolation, job.promptCacheTTL, text), unit)
-	code, out, errs, err := c.runCLI(cmd, job.folder, BgLaunchEnv(os.Environ(), job.env), bgWakeTimeout)
+	cmd := c.outsideService(BgResumeCommand(job.bin, key, job.mode, job.name, job.model, job.effort, job.isolation, job.promptCacheTTL), unit)
+	file, err := c.writeText(text)
+	if err != nil {
+		return bgResume{start: start, err: err, output: err.Error()}
+	}
+	defer file.Remove()
+	code, out, errs, err := c.runOn(cmd, job.folder, BgLaunchEnv(os.Environ(), job.env), file.Path, bgWakeTimeout)
 	output := strings.TrimSpace(out + errs)
 	return bgResume{start: start, code: code, output: output, fresh: ReadBgJob(output), err: err}
 }
@@ -234,7 +239,7 @@ func (c *Claude) wakeFailure(job wakeSettings, res bgResume, transcript string, 
 func resumeFailure(res bgResume) (reason, said string) {
 	switch {
 	case res.err != nil:
-		return "claude --bg --resume : " + ErrorName(res.err), ""
+		return "claude --bg --resume : " + ErrorName(res.err), contract.Prefix(res.output, 300)
 	case res.code != 0 || res.fresh == "":
 		return fmt.Sprintf("claude --bg --resume (code %d)", res.code), contract.Prefix(res.output, 300)
 	}
@@ -366,7 +371,7 @@ func (c *Claude) ensureService(bin, key string) {
 	n := fmt.Sprintf("daemon-%d-%d", time.Now().UnixMilli(), resumeNumber.Add(1))
 	base := filepath.Join(d, n)
 	cmd := c.outsideService([]string{bin, "daemon", "run", "--origin", "transient"}, "odea-claude-"+n)
-	if _, err := c.start(cmd, "", BgLaunchEnv(os.Environ(), nil), base+".out", base+".err"); err != nil {
+	if _, err := c.start(cmd, "", BgLaunchEnv(os.Environ(), nil), "", base+".out", base+".err"); err != nil {
 		c.journal("conversation %s: Claude background service off, not started (%v)", key, err)
 		return
 	}

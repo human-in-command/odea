@@ -101,7 +101,7 @@ func TestAPILaunchRefusesAndLaunchesNothing(t *testing.T) {
 			t.Errorf("%s: a refused launch was declared", name)
 			return contract.Declared{}, errors.New("unexpected")
 		})
-		agent.LaunchFile = func([]string, string, []string, string, string) (currentTurn, error) {
+		agent.LaunchFile = func([]string, string, []string, string, string, string) (currentTurn, error) {
 			t.Errorf("%s: a refused launch started dsh", name)
 			return nil, errors.New("unexpected")
 		}
@@ -136,9 +136,9 @@ func TestAPILaunchAndNextTurnKeepTheKeyOffDisk(t *testing.T) {
 	}
 	var launchEnv []string
 	start := agent.LaunchFile
-	agent.LaunchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+	agent.LaunchFile = func(argv []string, folder string, env []string, input, output, errs string) (currentTurn, error) {
 		launchEnv = env
-		return start(argv, folder, env, output, errs)
+		return start(argv, folder, env, input, output, errs)
 	}
 	session, err := agent.Launch(contract.Launch{
 		Folder: repo, Model: "anthropic/demo", Instruction: "hi",

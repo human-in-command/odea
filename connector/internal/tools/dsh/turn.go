@@ -74,7 +74,7 @@ func DshCommand(goos, bin string, t Turn) ([]string, error) {
 		argv = append(argv, "--session-id", t.SessionID)
 	}
 	argv = append(argv, argsWithoutPlaced(t.Args)...)
-	return append(argv, turnspine.CleanPrompt(t.Invite)), nil
+	return argv, nil
 }
 
 // Provider-reported usage of one step; cache read is separate from input (verified on

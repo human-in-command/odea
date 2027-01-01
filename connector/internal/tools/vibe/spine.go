@@ -38,11 +38,11 @@ func (a *Agent) SpineWrap() func(argv []string, env *[]string) []string {
 	return func(argv []string, _ *[]string) []string { return argv }
 }
 
-func (a *Agent) SpineStart() func(argv []string, folder string, env []string) (turnspine.Turn, error) {
+func (a *Agent) SpineStart() func(argv []string, folder string, env []string, input string) (turnspine.Turn, error) {
 	return a.start
 }
 
-func (a *Agent) SpineLaunchFile() func(argv []string, folder string, env []string, output, errs string) (turnspine.Turn, error) {
+func (a *Agent) SpineLaunchFile() func(argv []string, folder string, env []string, input, output, errs string) (turnspine.Turn, error) {
 	return a.launchFile
 }
 

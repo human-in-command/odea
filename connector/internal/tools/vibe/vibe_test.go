@@ -195,7 +195,7 @@ func TestVibeCommand31And22(t *testing.T) {
 	}
 	want := []string{
 		"/usr/local/bin/vibe",
-		"--prompt", "Instruction: -rm -rf /",
+		"--prompt",
 		"--output", "streaming",
 		"--auto-approve",
 		"--trust",
@@ -372,7 +372,7 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 		return ""
 	}
 
-	a.start = func(argv []string, folder string, env []string) (currentTurn, error) {
+	a.start = func(argv []string, folder string, env []string, input string) (currentTurn, error) {
 		mu.Lock()
 		turnNum++
 		n := turnNum
@@ -696,7 +696,7 @@ func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
 			})
 		}
 		var seenEnvs [][]string
-		a.launchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+		a.launchFile = func(argv []string, folder string, env []string, input, output, errs string) (currentTurn, error) {
 			seenEnvs = append(seenEnvs, append([]string(nil), env...))
 			done := make(chan struct{})
 			close(done)

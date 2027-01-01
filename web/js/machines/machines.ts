@@ -24,7 +24,7 @@ import { anyLaunchRight, boardColumns, ignoredRepos, projectRows, toolRows,
 import type { BoardColumn, BoardToolRow } from './machines-board-pure.ts';
 import { captureView, restoreView, titleOf, typingIn } from './machines-redraw.ts';
 import type { SavedState } from './machines-redraw.ts';
-import { filterMachineColumns, machineCounters, MACHINES_PAGE_SIZE, mergeListViewState,
+import { filterMachineColumns, MACHINES_PAGE_SIZE, mergeListViewState,
   paginateMachines, statusFilterCounts } from './machines-list-pure.ts';
 import type { MachineListViewState } from './machines-list-pure.ts';
 import { groupPendingByMachine, reconcilePendingView } from './machines-pending-pure.ts';
@@ -36,9 +36,11 @@ import { action, groupInv, ignoredLines, machineTools, repoLine, sectionIgnores,
   setDefaultReload, tagConnector } from './machines-inventory.ts';
 import type { ProjectIn } from './machines-inventory.ts';
 import { createMachineCells, message } from './machines-cells.ts';
+import { navigate } from '../core/core.ts';
 import { cardsOf, createCardCells } from './machines-cards.ts';
+import { createOpenedPage } from './machines-opened.ts';
 import type { Card } from './machines-cards.ts';
-import { orderCards } from './machines-cards-pure.ts';
+import { openedPath, openedTarget, orderCards } from './machines-cards-pure.ts';
 import type { ActivityMark } from './machines-cards-pure.ts';
 import { duration, indexItems, stateLine } from '../activity/activity-pure.ts';
 import type { BulkErrorInfo } from './machines-cells-parts.ts';
@@ -98,13 +100,14 @@ function saveView(): void {
   try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* private mode: kept in memory */ }
 }
 
-let target: { tool?: string, compare?: boolean } | null = null;
+let target: { tool?: string, compare?: boolean, machine?: string } | null = null;
+let reveal: string | null = null;
 let lit: string | null = null;
 let boardScroll = 0;
 
 export function askMachines(segments: string[], shown: boolean): void {
   // toolsTarget returns a wider value than the two fields read here.
-  const next = (toolsTarget(segments) as { tool?: string, compare?: boolean } | null);
+  const next = (openedTarget(segments) || toolsTarget(segments)) as typeof target;
   const from = target;
   if (JSON.stringify(next) === JSON.stringify(from)) return;
   const page = $('main');
@@ -119,6 +122,7 @@ export function askMachines(segments: string[], shown: boolean): void {
   page.scrollTop = next ? 0 : boardScroll;
   if (next) $('#view-postes h1').focus({ preventScroll: true });
   else if (from && from.tool) focusOn(`sheet|${from.tool}`);
+  else if (from && from.machine) focusOn(`row|${from.machine}`);
 }
 
 function redraw(): void {
@@ -149,17 +153,24 @@ if (PHONE.addEventListener) {
   });
 }
 
-function openMachineTab(machineId: string | number, tab: string = 'tools', then: string | null = null) {
-  show({ openMachine: machineId, openTab: tab });
-  const box = document.getElementById(`ml-detail-${machineId}`);
-  if (!box) return;
-  const b = then ? (box.querySelector(then) as HTMLElement | null) : null;
-  if (b) {
-    const fold = b.closest('details');
-    if (fold) fold.open = true;
-    b.click();
-  }
-  (b || box).scrollIntoView({ block: 'nearest' });
+function openMachine(machineId: string | number, then: string | null = null) {
+  reveal = then;
+  navigate(openedPath(machineId));
+  showRevealed();
+}
+
+function showRevealed(): void {
+  const wanted = reveal ? $('#view-postes').querySelector(reveal) as HTMLElement | null : null;
+  if (!wanted) return;
+  reveal = null;
+  const fold = wanted.closest('details');
+  if (fold) fold.open = true;
+  wanted.click();
+  wanted.scrollIntoView({ block: 'nearest' });
+}
+
+function save(button: HTMLButtonElement, msg: HTMLElement, call: () => Promise<unknown>) {
+  return action([button], msg, async () => { await call(); focusTarget = button.dataset.key || null; });
 }
 
 const context = {
@@ -180,13 +191,16 @@ const context = {
   examined,
   redraw,
   focusOn,
-  openMachineTab,
+  openMachine,
+  save,
   reload: loadMachineScreen,
   connectView: CONNECT_VIEW,
 };
 
 const cells = createMachineCells(context);
-const cards = createCardCells({ ...context, marks: () => (lastLoaded && lastLoaded.marks ? new Map(lastLoaded.marks) : null) });
+const cardsContext = { ...context, marks: () => (lastLoaded && lastLoaded.marks ? new Map(lastLoaded.marks) : null) };
+const cards = createCardCells(cardsContext);
+const opened = createOpenedPage(cardsContext);
 
 setDefaultReload(loadMachineScreen);
 
@@ -288,7 +302,7 @@ function machinesList(columns: BoardColumn[], m: ScreenModel) {
     const shown = new Set(filtered.map((column) => column.id));
     const ordered = orderCards(all.filter((card) => shown.has(card.column.id)).map((card) => ({ ...card, health: card.column.health })),
       (card) => card.decisions).slice(0, page.visible.length);
-    const draw = (card: Card) => cards.machineCard(card, m, machineCounters(card.column, machineTools));
+    const draw = (card: Card) => cards.machineCard(card, m);
     const nodes: HTMLElement[] = page.visible.length
       ? [cards.machineColumns(ordered, PHONE.matches, draw)]
       : [h('p', { class: 'ml-empty', text: tp('machines.filter_none') })];
@@ -378,7 +392,18 @@ function renderMachineScreen(el: HTMLElement, loaded: LoadedScreen, rendered: bo
     codes: new Map(((enrollments && enrollments.pending && enrollments.pending.items) || []).map((e) => [e.user_code, e])),
     tools: toolRows(columns, machineTools, toolName), projects: projectRows(columns),
   };
-  if (target && columns.length) {
+  const shownCard = target && target.machine
+    ? cardsOf(columns, m, pendingDrawn).find((card) => String(card.column.id) === target?.machine) : null;
+  if (shownCard) {
+    el.replaceChildren(h('div', { class: 'machines-page ml-page' },
+      announcement ? h('div', { class: 'ok-line mannouncement', role: 'status', text: announcement }) : null,
+      unreadNotice(columns), openPanels(columns, m), opened.openedPage(shownCard, m)));
+    if (kept) restoreView(el, kept);
+    placeFocusAfterAction(el);
+    showRevealed();
+    return;
+  }
+  if (target && !target.machine && columns.length) {
     const options = { phone: PHONE.matches, toolSwitch: cells.toolSwitch, toolCell: (c: BoardColumn, r: BoardToolRow, msg: HTMLElement) => cells.toolCell(c, r, msg), message, redraw, lit, msg: message() };
     el.replaceChildren(h('div', { class: 'machines-page mb-page tool-page' },
       unreadNotice(columns), target.tool ? toolSheet(target.tool, m, options) : toolComparison(m, options)));

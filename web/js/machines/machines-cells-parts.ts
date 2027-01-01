@@ -82,7 +82,7 @@ export function pendingItemLabel(x: PendingDecisionItem & {detail?: string | nul
       kindTag,
       h('a', { class: 'ml-name-link', href: projectHref(String(x.machine), { key: x.key }, claimed), text: x.label }),
       contextBadge(claimed.get(`${x.machine}|${x.key}`)),
-      x.detail ? h('span', { class: 'mono ml-pend-path', text: x.detail, title: x.detail }) : null,
+      x.detail ? h('span', { class: 'mono ml-pend-path', title: x.detail }, ...x.detail.split(/(?<=\/)/).flatMap((part) => [part, h('wbr')])) : null,
       toolsTxt ? h('span', { class: 'ml-muted', text: `· ${toolsTxt}` }) : null,
     ];
   }
@@ -90,10 +90,6 @@ export function pendingItemLabel(x: PendingDecisionItem & {detail?: string | nul
 }
 
 export const noCell = (c: {unread?: string[]}) => (unreadAt('tools', c.unread) ? unreadLine('tools') : h('span', { class: 'ml-cell-none', text: '—' }));
-
-export const unreadTab = (tab: string, c: {unread?: string[]}) => ((tab === 'tools' || tab === 'projects') && unreadAt(tab, c.unread) ? unreadLine(tab, 'ml-empty') : null);
-
-export const tabLabel = (place: 'tools'|'projects', count: number, c: {unread?: string[]}) => `${tp(UNREAD_LABELS[place])}${unreadAt(place, c.unread) ? '' : ` (${count})`}`;
 
 export function machineState(c: BoardColumn): HTMLElement {
   if (c.health === 'unread') return unreadLine('state', 'ml-state');
@@ -148,7 +144,8 @@ export type CellsContext = {
   examined: Set<string>,
   redraw: () => void,
   focusOn: (key: string) => void,
-  openMachineTab: (machineId: string | number, tab?: string, then?: string | null) => void,
+  openMachine: (machineId: string | number, then?: string | null) => void,
+  save: (button: HTMLButtonElement, msg: HTMLElement, call: () => Promise<unknown>) => unknown,
   reload: () => Promise<void>,
   connectView: View
 };
