@@ -141,14 +141,6 @@ func (s *Service) RearmGateway(ctx context.Context, actor domain.Actor, threadID
 }
 
 func (s *Service) applyRearmGateway(ctx context.Context, actor domain.Actor, threadID, gwID int64, durationHours int, includeHistory *bool) (CreateGatewayResult, error) {
-	thread, err := s.requireThreadReadable(ctx, actor, threadID)
-	if err != nil {
-		return CreateGatewayResult{}, err
-	}
-	if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}); refusal != nil {
-		return CreateGatewayResult{}, refusal
-	}
-	dur := gatewayDuration(durationHours)
 	salt, err := shared.RandomHex(16)
 	if err != nil {
 		return CreateGatewayResult{}, err
@@ -161,26 +153,52 @@ func (s *Service) applyRearmGateway(ctx context.Context, actor domain.Actor, thr
 		}
 		formattedCode = "agp-" + strings.ToLower(rawCode)
 	}
-	codeHash := shared.SHA256Hex(formattedCode)
-	now := s.clock.Now().UTC()
-	var sinceMsgID *int64
-	if includeHistory != nil && !*includeHistory {
-		sinceMsgID = thread.LastMessageID
-	}
-
-	gw, err := s.stores.GatewayManage.RearmGateway(ctx, threadID, gwID, salt, codeHash, now.Add(dur), includeHistory, sinceMsgID, actor.UserID)
+	var rearmed domain.GatewayRecord
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		rearmed, err = s.rearmGatewayInTx(txCtx, actor, threadID, gwID, rearmGatewayParams{
+			salt: salt, codeHash: shared.SHA256Hex(formattedCode), dur: gatewayDuration(durationHours), includeHistory: includeHistory,
+		})
+		return err
+	})
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return CreateGatewayResult{}, domain.NotFound(apiv3.CodeNotFound, "Gateway not found.", "Verify the gateway ID.")
-		}
 		return CreateGatewayResult{}, err
 	}
 	s.pendingCodesMu.Lock()
-	s.pendingCodes[gw.ID] = formattedCode
+	s.pendingCodes[rearmed.ID] = formattedCode
 	s.pendingCodesMu.Unlock()
 	return CreateGatewayResult{
-		Gateway: gw,
+		Gateway: rearmed,
 		Code:    formattedCode,
 		Action:  "rearm",
 	}, nil
+}
+
+type rearmGatewayParams struct {
+	salt           string
+	codeHash       string
+	dur            time.Duration
+	includeHistory *bool
+}
+
+func (s *Service) rearmGatewayInTx(ctx context.Context, actor domain.Actor, threadID, gwID int64, params rearmGatewayParams) (domain.GatewayRecord, error) {
+	thread, err := s.requireThreadReadable(ctx, actor, threadID)
+	if err != nil {
+		return domain.GatewayRecord{}, err
+	}
+	if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}); refusal != nil {
+		return domain.GatewayRecord{}, refusal
+	}
+	var sinceMsgID *int64
+	if params.includeHistory != nil && !*params.includeHistory {
+		sinceMsgID = thread.LastMessageID
+	}
+	now := s.clock.Now().UTC()
+	rearmed, err := s.stores.GatewayManage.RearmGateway(ctx, threadID, gwID, params.salt, params.codeHash, now.Add(params.dur), params.includeHistory, sinceMsgID, actor.UserID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.GatewayRecord{}, domain.NotFound(apiv3.CodeNotFound, "Gateway not found.", "Verify the gateway ID.")
+	}
+	if err != nil {
+		return domain.GatewayRecord{}, err
+	}
+	return rearmed, s.enterGuest(ctx, actor, threadID, rearmed.AgentID, now)
 }
