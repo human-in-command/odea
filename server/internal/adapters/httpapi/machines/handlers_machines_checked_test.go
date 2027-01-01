@@ -69,7 +69,7 @@ func TestMachineRepositoryCheckedFollowsTheLaunchRule(t *testing.T) {
 			var machIdx *domain.ProjectIndex
 			reposOut, _, _ := handler.buildMachineRepositories(
 				context.Background(), 7, 1, domain.SpaceKeyAll, instRes.reposByKey, idx, &machIdx,
-				machinesapp.NewUnreadParts(nil),
+				machinesapp.NewUnreadParts(nil), nil,
 			)
 			var repoRow machineRepositoryJSON
 			for _, candidate := range reposOut {

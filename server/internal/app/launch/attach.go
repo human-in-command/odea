@@ -39,6 +39,12 @@ func (s *Service) AttachDeclaredSession(
 				return s.attachSpawnedSession(ctx, act, sess)
 			}
 		}
+		if err == nil && toolaccounts.IsSpawnActionType(act.Type) && launchExpired(act) {
+			actMachineID, _, ownErr := s.stores.Actions.GetActionOwnership(ctx, act.ID)
+			if ownErr == nil && actMachineID == machineID {
+				return s.seatLateSession(ctx, act, sess)
+			}
+		}
 	}
 	key := strings.TrimSpace(sess.SessionKey)
 	if key == "" {
@@ -141,9 +147,12 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 		return result, txErr
 	}
 	if availabilityID > 0 {
-		if txErr = s.stores.SpawnActions.LinkAvailabilityLiaison(txCtx, availabilityID, sess.ID); txErr != nil {
+		if txErr = s.stores.SpawnActions.LinkAvailabilityLiaison(txCtx, availabilityID, sess.ID, now); txErr != nil {
 			return result, txErr
 		}
+	}
+	if txErr = s.seatLaunchedSessionInTx(txCtx, act, sess, now); txErr != nil {
+		return result, txErr
 	}
 	// Resolve any handoff associated with this spawn action (by parameter or action_id).
 	result.handoffCompleted, result.completedHandoffID, result.transferredThreads, txErr = s.handoffs.CompleteHandoffInAttachTx(

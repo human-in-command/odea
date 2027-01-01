@@ -89,6 +89,7 @@
 <link rel="stylesheet" href="/static/css/usage-explore.css">
 <link rel="stylesheet" href="/static/css/machines.css">
 <link rel="stylesheet" href="/static/css/machines-list.css">
+<link rel="stylesheet" href="/static/css/machines-cards.css">
 <link rel="stylesheet" href="/static/css/machines-delegations.css">
 <link rel="stylesheet" href="/static/css/tool-sheet.css">
 <link rel="stylesheet" href="/static/css/network-view.css">
@@ -157,7 +158,8 @@
            autocapitalize="none" spellcheck="false" maxlength="63" placeholder="Identifiant court (ex. emma)" aria-label="Identifiant court">
     <input class="lock-login lock-code" id="setup-code" type="password" autocomplete="new-password"
            autocapitalize="none" autocorrect="off" spellcheck="false"
-           placeholder="Code d'accès (8 caractères min.)" aria-label="Code d'accès">
+           placeholder="Code d'accès" aria-label="Code d'accès" aria-describedby="setup-code-hint">
+    <p class="lock-hint" id="setup-code-hint">8 caractères au moins.</p>
     <input class="lock-login lock-code" id="setup-code2" type="password" autocomplete="new-password"
            autocapitalize="none" autocorrect="off" spellcheck="false"
            placeholder="Confirmer le code d'accès" aria-label="Confirmer le code d'accès">

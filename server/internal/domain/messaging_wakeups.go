@@ -243,7 +243,7 @@ func wakeupFirstFire(inStr, toStr, atStr string, allowedDays map[int]bool, loc *
 			return time.Time{}, InvalidInput(
 				apiv3.CodeInvalidField,
 				fmt.Sprintf("Invalid timestamp %q.", atStr),
-				"Use an RFC3339 timestamp or 'YYYY-MM-DD HH:MM'.",
+				"Use an RFC3339 timestamp, 'YYYY-MM-DD HH:MM', or a real date with a four-digit year such as '15/01/2027 09:00'.",
 				apiv3.FieldProblem{Name: "at", Problem: "must be a valid timestamp"},
 			)
 		}
@@ -326,7 +326,7 @@ func wakeupEndsByUntil(untilStr string, firstFire time.Time, intervalSec *int, a
 		return time.Time{}, 0, InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("Invalid 'until' value %q.", untilStr),
-			"Provide an RFC3339 timestamp, date ('YYYY-MM-DD' or 'DD/MM', with or without 'HH:MM'), time ('HH:MM'), or positive duration for 'until'.",
+			"Provide an RFC3339 timestamp, date ('YYYY-MM-DD', 'DD/MM' or 'DD/MM/YYYY' such as '15/01/2027', with or without 'HH:MM'), time ('HH:MM'), or positive duration for 'until'.",
 			apiv3.FieldProblem{Name: "until", Problem: "must be a valid timestamp, date, or positive duration"},
 		)
 	}

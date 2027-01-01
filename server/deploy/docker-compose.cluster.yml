@@ -14,13 +14,13 @@ x-odea-common: &odea-common
       ODEA_VERSION: ${ODEA_VERSION:-dev}
   restart: unless-stopped
   environment: &odea-env
-    ODEA_DATABASE_URL: postgres://${POSTGRES_USER:-agora}:${POSTGRES_PASSWORD:-agora_dev_password}@postgres:5432/${POSTGRES_DB:-agora}?sslmode=disable
+    ODEA_DATABASE_URL: postgres://${POSTGRES_USER:-agora}:${POSTGRES_PASSWORD:-agora_dev_password}@odea-postgres:5432/${POSTGRES_DB:-agora}?sslmode=disable&require_auth=scram-sha-256
     ODEA_PROFILE: cluster
     ODEA_TIMEZONE: ${ODEA_TIMEZONE:-UTC}
     ODEA_GOAL_REVIEW_REFUSE_AT: ${ODEA_GOAL_REVIEW_REFUSE_AT:-10}
-    ODEA_VALKEY_ADDR: valkey:6379
+    ODEA_VALKEY_ADDR: odea-valkey:6379
     ODEA_LISTEN_ADDR: 0.0.0.0:8080
-    ODEA_S3_ENDPOINT: minio:9000
+    ODEA_S3_ENDPOINT: odea-minio:9000
     ODEA_S3_ACCESS_KEY: ${MINIO_ROOT_USER:-agoraadmin}
     ODEA_S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-agoradevsecret123}
     ODEA_S3_BUCKET: ${ODEA_S3_BUCKET:-agora-attachments}
@@ -36,6 +36,9 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    networks:
+      default:
+        aliases: [odea-postgres]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-agora}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agora_dev_password}
@@ -51,6 +54,9 @@ services:
   valkey:
     image: valkey/valkey:8-alpine
     restart: unless-stopped
+    networks:
+      default:
+        aliases: [odea-valkey]
     command: ["valkey-server", "--appendonly", "yes"]
     volumes:
       - agora_cluster_valkey:/data
@@ -77,6 +83,9 @@ services:
   minio:
     image: cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904
     restart: unless-stopped
+    networks:
+      default:
+        aliases: [odea-minio]
     depends_on:
       minio-init:
         condition: service_completed_successfully

@@ -120,6 +120,8 @@ export const TEXTS: Record<string, string> = {
   'te.actions_aria': 'Actions',
   'te.mode_page': 'Page',
   'te.cols_aria': 'Document columns',
+  'te.img_size_aria': 'Image size',
+  'te.img_size_tip': 'Image size {size}',
   'te.diff_tip': 'Show or hide changes since the previous version',
   'te.prev_verdict': 'Previous verdict (v{v}): {st}',
   'te.ver_diff_label': 'Changed since v{v}',

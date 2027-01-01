@@ -17,9 +17,8 @@ func validateTemplateOpeners(plan StructurePlan) *Refusal {
 		if seat.OpensThreads == nil {
 			continue
 		}
-		never := !seat.OpensThreads.Total.Unlimited && seat.OpensThreads.Total.AtMost == 0
 		for _, entry := range seat.OpensThreads.Templates {
-			if never {
+			if seat.OpensThreads.isNever() {
 				break
 			}
 			if openers[entry.Template] == nil {

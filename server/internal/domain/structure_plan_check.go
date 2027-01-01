@@ -8,39 +8,38 @@ import (
 const planKeyAdvice = "Use at most 40 lowercase letters, digits and single inner hyphens, with at least one letter."
 
 func ValidateStructurePlan(plan StructurePlan) *Refusal {
+	var problems planProblems
+	reviewStructurePlan(&problems, plan)
+	return problems.first
+}
+
+func reviewStructurePlan(problems *planProblems, plan StructurePlan) {
 	if refusal := validatePlanBounds(plan); refusal != nil {
-		return refusal
+		problems.addWrong(refusal)
+		return
 	}
 	seats := make(map[SeatKey]Seat, len(plan.Seats))
 	for _, seat := range plan.Seats {
 		if _, taken := seats[seat.Key]; taken {
-			return seatRefusal(seat.Key, SeatConstraintPlace, fmt.Sprintf("Two seats have the key %q.", seat.Key),
-				"Give each seat its own key.")
+			problems.addWrong(seatRefusal(seat.Key, SeatConstraintPlace, fmt.Sprintf("Two seats have the key %q.", seat.Key),
+				"Give each seat its own key."))
 		}
 		seats[seat.Key] = seat
 	}
-	if refusal := validateSeatTree(plan.Seats, seats); refusal != nil {
-		return refusal
-	}
+	reviewSeatTree(problems, plan.Seats, seats)
 	templates := make(map[PlanThreadKey]bool, len(plan.Templates))
 	for _, template := range plan.Templates {
 		templates[template.Key] = true
 	}
 	for _, seat := range plan.Seats {
-		if refusal := validateSeat(seat, templates); refusal != nil {
-			return refusal
-		}
+		reviewSeat(problems, seat, templates)
 	}
-	if refusal := validatePlanThreads(plan, seats); refusal != nil {
-		return refusal
-	}
-	if refusal := validateTemplateOpeners(plan); refusal != nil {
-		return refusal
-	}
-	return validateSharedThreads(plan)
+	reviewPlanThreads(problems, plan, seats)
+	problems.addUnfinished(validateTemplateOpeners(plan))
+	problems.addUnfinished(validateSharedThreads(plan))
 }
 
-func validateSeatTree(ordered []Seat, seats map[SeatKey]Seat) *Refusal {
+func reviewSeatTree(problems *planProblems, ordered []Seat, seats map[SeatKey]Seat) {
 	var tops []SeatKey
 	for _, seat := range ordered {
 		if seat.Above == "" {
@@ -48,21 +47,21 @@ func validateSeatTree(ordered []Seat, seats map[SeatKey]Seat) *Refusal {
 			continue
 		}
 		if _, known := seats[seat.Above]; !known {
-			return seatRefusal(seat.Key, SeatConstraintPlace,
+			problems.addWrong(seatRefusal(seat.Key, SeatConstraintPlace,
 				fmt.Sprintf("Seat %q is placed under %q, which is not a seat of this plan.", seat.Key, seat.Above),
-				"Place it under a seat of the plan, or under the owner.")
+				"Place it under a seat of the plan, or under the owner."))
 		}
 	}
 	switch {
 	case len(tops) == 0:
-		return planRefusal("structure", "", string(SeatConstraintPlace), "No seat is placed under the owner.",
-			"Leave exactly one seat without a seat above.")
+		problems.addUnfinished(planRefusal("structure", "", string(SeatConstraintPlace), "No seat is placed under the owner.",
+			"Leave exactly one seat without a seat above."))
 	case len(tops) > 1:
-		return seatRefusal(tops[1], SeatConstraintPlace,
+		problems.addUnfinished(seatRefusal(tops[1], SeatConstraintPlace,
 			fmt.Sprintf("Seats %q and %q are both placed under the owner.", tops[0], tops[1]),
-			"Keep one top seat and place the other under a seat of the plan.")
+			"Keep one top seat and place the other under a seat of the plan."))
 	}
-	return validateSeatLoops(ordered, seats)
+	problems.addWrong(validateSeatLoops(ordered, seats))
 }
 
 func validateSeatLoops(ordered []Seat, seats map[SeatKey]Seat) *Refusal {

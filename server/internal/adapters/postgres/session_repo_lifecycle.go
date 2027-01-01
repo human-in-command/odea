@@ -133,6 +133,9 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 	if _, err := silentlyCancelPendingHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
 		return domain.SessionDetail{}, fmt.Errorf("abandon handoff_note handoffs for session %d: %w", sessionID, err)
 	}
+	if err := freeEndedSeats(ctx, q, now, sessionID); err != nil {
+		return domain.SessionDetail{}, err
+	}
 	return r.GetSessionByID(ctx, sessionID)
 }
 
