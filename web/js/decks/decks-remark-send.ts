@@ -4,7 +4,8 @@ import { archivedDocumentMessage } from '../documents/documents-pure.ts';
 import { remarkPath, remarkBody, remarkList, replaceBlock, mergeBlockRemark, segmentsText } from './decks-pure.ts';
 import { roundAfterRemark } from './decks-round-pure.ts';
 import { readerGesture } from './decks-answer-pure.ts';
-import { onVersion } from './decks-version-pure.ts';
+import { sendPath, toldNewer, type HeldVersion } from './decks-version-pure.ts';
+import { tp } from '../i18n/i18n-pure.ts';
 
 const TEXT_BLOCKS = 'p, li, td, th, h1, h2, h3, h4, h5, h6, pre, blockquote, dt, dd, tr, div, figcaption, summary';
 const OUTSIDE_TEXT = 'svg, style, script, button, .trv-rpr, .trv-withdrawal';
@@ -29,7 +30,7 @@ export type SendState = Record<string, any>;
 
 export function createRemarkSend({ state, tid, docId, block, read, words }: { state: SendState, tid: number | string, docId: number | string, block: (id: number) => any, read: () => unknown, words: () => any }) {
   function showRefusal(err: Element, e: any) {
-    const light = archivedDocumentMessage(e, words());
+    const light = toldNewer(state as HeldVersion, e) ? tp('te.version_newer') : archivedDocumentMessage(e, words());
     clear(err).appendChild(light ? h('div', { class: 'error-line', role: 'alert', text: light }) : errorBox(e));
     if (light) read();
   }
@@ -37,7 +38,7 @@ export function createRemarkSend({ state, tid, docId, block, read, words }: { st
   async function sendRemark(blockId?: number | null, anchor?: any, text?: string) {
     const body = remarkBody(text, anchor);
     const r = await readerGesture((state as import('./decks-answer-pure.ts').ReaderSync), read,
-      () => api('POST', onVersion(remarkPath(tid, docId, blockId), state.doc?.round), body));
+      () => api('POST', sendPath(remarkPath(tid, docId, blockId), state.doc?.round, state.toldRound), body));
     if (state.unmounted || !r || !r.remark) return r;
     const x = blockId ? block(blockId) : null;
     const updated = mergeBlockRemark(x, r.block || null, r.remark);

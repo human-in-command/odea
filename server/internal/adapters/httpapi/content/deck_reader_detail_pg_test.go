@@ -208,3 +208,31 @@ func TestAnArchivedThreadDoesNotChangeWhetherAClosedDeckIsFiled(t *testing.T) {
 	colours.env.expectReader(t, "documents", "/api/v3/ui/documents?view=filed", "items", colours.deckID, "filed", 0)
 	colours.expect(t, "detail", colours.read(t), "filed", 0, false)
 }
+
+func TestASendFromAnOlderVersionWaitsForTheReaderToKeepIt(t *testing.T) {
+	colours := newReaderDeck(t)
+	colours.choose(t, "", "kept")
+	colours.send(t)
+	if _, err := colours.env.content.AddBlock(context.Background(), colours.author, colours.env.threadID, colours.deckID,
+		contentapp.AddBlockInput{Type: "text", Content: "Two", Choices: domain.DefaultDeckChoices()}); err != nil {
+		t.Fatalf("add panel: %v", err)
+	}
+	colours.call(t, http.MethodPost, colours.base+colours.deck+"/ready", nil)
+	for _, gesture := range []struct {
+		path string
+		body map[string]any
+	}{
+		{colours.deck + "/remarks", map[string]any{"body": "Overall fine"}},
+		{fmt.Sprintf("/blocks/%d/remarks", colours.panel), map[string]any{"body": "Warmer"}},
+		{colours.deck + "/feedback", map[string]any{"action": "send"}},
+	} {
+		url := colours.base + gesture.path + "?round=1"
+		if code, out := colours.env.do(t, http.MethodPost, url, gesture.body); code != http.StatusConflict || out["error"] != "newer_version_ready" {
+			t.Errorf("%s on version 1: %d %v", gesture.path, code, out)
+		}
+		if code, out := colours.env.do(t, http.MethodPost, url+"&keep_version=true", gesture.body); code >= 300 {
+			t.Errorf("%s kept on version 1: %d %v", gesture.path, code, out)
+		}
+	}
+	colours.call(t, http.MethodPost, colours.base+colours.deck+"/remarks?round=2", map[string]any{"body": "Fine now"})
+}

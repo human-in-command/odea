@@ -158,7 +158,7 @@ func (h *Handler) finishAddDeckRemark(writer http.ResponseWriter, request *http.
 	if !ok {
 		return none, deckGesture{}, false
 	}
-	res, err := h.deps.Content.AddDeckGlobalRemark(request.Context(), actor, deckID, threadID, text, round, h.deps.EnsureHumanAgent)
+	res, err := h.deps.Content.AddDeckGlobalRemark(request.Context(), actor, deckID, threadID, text, round, refusesOlder(request), h.deps.EnsureHumanAgent)
 	if err != nil {
 		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return none, deckGesture{}, false
@@ -267,6 +267,7 @@ func (h *Handler) finishAddBlockRemark(writer http.ResponseWriter, request *http
 		AnchorVersion: anchorVersion,
 		ReplyTo:       replyTo,
 		Round:         round,
+		RefuseOlder:   refusesOlder(request),
 	})
 	if err != nil {
 		httpx.WriteError(writer, request, h.deps.Logger, err)
