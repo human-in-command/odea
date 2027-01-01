@@ -28,7 +28,6 @@ type MemoryObjectStore struct {
 
 var _ ports.ObjectStore = (*MemoryObjectStore)(nil)
 
-// NewMemoryObjectStore creates an empty in-memory object store.
 func NewMemoryObjectStore() *MemoryObjectStore {
 	return &MemoryObjectStore{
 		objects: make(map[string]memoryObject),

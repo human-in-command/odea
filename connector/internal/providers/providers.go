@@ -118,7 +118,7 @@ func getJSON(address string, headers map[string]string) ([]byte, error) {
 	}
 	switch {
 	case status == 401:
-		return nil, &contract.Failure{Reason: "credentials refused (401): token expired or revoked", Code: apiv3.QuotaReadAuthFailed}
+		return nil, &contract.Failure{Reason: "credentials refused (401): token expired or revoked", Code: apiv3.QuotaReadAuthFailed, Unauthorized: true}
 	case status == 403:
 		return nil, &contract.Failure{Reason: fmt.Sprintf("provider: HTTP %d", status), Code: apiv3.QuotaReadAuthFailed}
 	case status == 402:
@@ -323,6 +323,7 @@ type Anthropic struct {
 	fetchJSON               func(url string, headers map[string]string) ([]byte, error)
 	// The usage API answers 429: no call is made while the backoff runs; the normal pace returns at the first success.
 	backoff Backoff
+	refused refusedCredentials
 }
 
 func (a *Anthropic) WireLoginReader(reader contract.LoginReader) { a.login = reader }
@@ -462,6 +463,10 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 		// The reason stays the same (429) and the last measurement is kept with its age.
 		return nil, &contract.Failure{Reason: Reason429, Code: apiv3.QuotaReadRateLimited}
 	}
+	return a.refused.read(stored.Token.Reveal(), func() (*contract.Quotas, error) { return a.readUsage(c, stored) })
+}
+
+func (a *Anthropic) readUsage(c contract.LocalAccount, stored contract.StoredLogin) (*contract.Quotas, error) {
 	fetch := a.fetchJSON
 	if fetch == nil {
 		fetch = getJSON

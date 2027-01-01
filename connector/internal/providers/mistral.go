@@ -42,6 +42,8 @@ type Mistral struct {
 	cached time.Time
 	quota  *contract.Quotas
 	err    error
+
+	refused refusedCredentials
 }
 
 func newMistral(conf *config.AccountConfig) *Mistral {
@@ -183,10 +185,22 @@ func (m *Mistral) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error) {
 		m.quota, m.err = nil, &contract.Failure{Reason: "Mistral key not found", Code: apiv3.QuotaReadAuthFailed}
 		return m.quota, m.err
 	}
-	budgetBody, budgetErr := m.fetch(mistralBudgetURL, "budget", k)
-	subBody, subErr := m.fetch(mistralSubscriptionURL, "subscription", k)
-	m.quota, m.err = MistralQuotas(budgetBody, budgetErr, subBody, subErr)
+	m.quota, m.err = m.readBilling(k)
+	if unauthorized(m.err) != nil {
+		m.cached = time.Time{}
+	}
 	return m.quota, m.err
+}
+
+func (m *Mistral) readBilling(key string) (*contract.Quotas, error) {
+	return m.refused.read(key, func() (*contract.Quotas, error) {
+		budgetBody, budgetErr := m.fetch(mistralBudgetURL, "budget", key)
+		if unauthorized(budgetErr) != nil {
+			return nil, budgetErr
+		}
+		subBody, subErr := m.fetch(mistralSubscriptionURL, "subscription", key)
+		return MistralQuotas(budgetBody, budgetErr, subBody, subErr)
+	})
 }
 
 // fetchMistral: GET /v1/billing/{budget,subscription}. The error never carries the key.
@@ -212,7 +226,7 @@ func fetchMistral(url, what, key string) ([]byte, error) {
 		}
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return nil, &contract.Failure{Reason: fmt.Sprintf("Mistral /v1/billing/%s: HTTP %d", what, resp.StatusCode), Code: apiv3.QuotaReadAuthFailed}
+		return nil, &contract.Failure{Reason: fmt.Sprintf("Mistral /v1/billing/%s: HTTP %d", what, resp.StatusCode), Code: apiv3.QuotaReadAuthFailed, Unauthorized: resp.StatusCode == http.StatusUnauthorized}
 	}
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return nil, &contract.Failure{Reason: fmt.Sprintf("Mistral /v1/billing/%s: HTTP %d", what, resp.StatusCode), Code: apiv3.QuotaReadRateLimited}

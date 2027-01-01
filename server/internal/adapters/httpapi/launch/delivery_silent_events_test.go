@@ -151,7 +151,6 @@ func TestAntiNoiseSilentEventsFilteredFromDelivery(t *testing.T) {
 		t.Fatalf("query receiver agent: %v", err)
 	}
 
-	// Insert all 14 silent system event variants directly into messages.
 	silentEvents := []struct {
 		event string
 		data  map[string]any
@@ -191,7 +190,6 @@ func TestAntiNoiseSilentEventsFilteredFromDelivery(t *testing.T) {
 		silentIDs[msg.ID] = ev.event
 	}
 
-	// Insert 3 non-silent system events that MUST still be delivered.
 	deliveredEvents := []struct {
 		event string
 		data  map[string]any

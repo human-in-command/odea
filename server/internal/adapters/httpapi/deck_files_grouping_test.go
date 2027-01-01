@@ -147,7 +147,6 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 		return rec
 	}
 
-	// Create deck via agent.
 	recDeck := callJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadID), agentActor, map[string]any{
 		"title": "Gallery",
 	})
@@ -158,7 +157,6 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	_ = json.Unmarshal(recDeck.Body.Bytes(), &deckResp)
 	deckID := int64(deckResp["id"].(float64))
 
-	// (a) 1st deck file deposit creates NO carrier message (message_id IS NULL) and sets real author in par.
 	recFile1 := postRawFile(fmt.Sprintf("/api/v3/threads/%d/decks/%d/files?name=one.txt", threadID, deckID), agentActor, "file one")
 	if recFile1.Code != http.StatusCreated {
 		t.Fatalf("deposit file 1: status=%d body=%s", recFile1.Code, recFile1.Body.String())
@@ -203,7 +201,6 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 		t.Fatalf("expected files=1, got %v", ev1["files"])
 	}
 
-	// (b) 2nd file within 5 minutes groups in place into the same system pill.
 	clk.Advance(2 * time.Minute)
 	recFile2 := postRawFile(fmt.Sprintf("/api/v3/threads/%d/decks/%d/files?name=two.txt", threadID, deckID), agentActor, "file two")
 	if recFile2.Code != http.StatusCreated {
@@ -242,7 +239,6 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 		t.Fatalf("expected 0 carrier attachments after 2nd deposit, got %d", nullCarrierCount)
 	}
 
-	// (c) An intervening human/agent message breaks grouping.
 	clk.Advance(30 * time.Second)
 	recMsg := callJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), agentActor, map[string]any{
 		"content": "Here is the first batch, uploading more next.",
@@ -267,7 +263,6 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 		t.Fatalf("expected 3rd file to create a new message id, got same %d", msgID3)
 	}
 
-	// Window expiration (> 5 min) also breaks grouping.
 	clk.Advance(6 * time.Minute)
 	recFile4 := postRawFile(fmt.Sprintf("/api/v3/threads/%d/decks/%d/files?name=four.txt", threadID, deckID), agentActor, "file four")
 	if recFile4.Code != http.StatusCreated {
@@ -280,7 +275,6 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 		t.Fatalf("expected 4th file after 6 min grouped=false, got %v", line4["grouped"])
 	}
 
-	// Operator deposit sets par='humain'.
 	recOpFile := postRawFile(fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/files?name=op.txt", threadID, deckID), opActor, "operator file")
 	if recOpFile.Code != http.StatusCreated {
 		t.Fatalf("operator deposit file: status=%d body=%s", recOpFile.Code, recOpFile.Body.String())
@@ -297,7 +291,6 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 		t.Fatalf("expected a human actor for operator actor, got %v", opEv["actor"])
 	}
 
-	// (d) in_deck flag on serialized message attachments.
 	recStandalone := postRawFile(fmt.Sprintf("/api/v3/threads/%d/attachments?name=standalone.txt", threadID), agentActor, "standalone content")
 	if recStandalone.Code != http.StatusCreated {
 		t.Fatalf("upload standalone attachment: status=%d body=%s", recStandalone.Code, recStandalone.Body.String())

@@ -9,12 +9,14 @@ import (
 )
 
 type BlockVersionEntry struct {
-	Version int64  `json:"version"`
-	Content string `json:"content,omitempty"`
+	Version  int64  `json:"version"`
+	Content  string `json:"content,omitempty"`
+	Archived bool   `json:"archived,omitempty"`
 }
 
 type sessionBlockCache struct {
 	Blocks map[string]BlockVersionEntry `json:"blocks"`
+	Read   map[string]BlockVersionEntry `json:"read,omitempty"`
 }
 
 type BlockVersionCache struct {
@@ -77,7 +79,36 @@ func (c *BlockVersionCache) sessionLocked(sessionID int64) *sessionBlockCache {
 	if sc.Blocks == nil {
 		sc.Blocks = map[string]BlockVersionEntry{}
 	}
+	if sc.Read == nil {
+		sc.Read = map[string]BlockVersionEntry{}
+	}
 	return sc
+}
+
+func (c *BlockVersionCache) RememberRead(sessionID int64, entries map[string]BlockVersionEntry) {
+	if c == nil || len(entries) == 0 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	session := c.sessionLocked(sessionID)
+	for blockID, entry := range entries {
+		if blockID == "" || entry.Version <= 0 {
+			continue
+		}
+		session.Read[blockID] = entry
+	}
+	c.saveLocked()
+}
+
+func (c *BlockVersionCache) LookupRead(sessionID int64, blockID string) (BlockVersionEntry, bool) {
+	if c == nil || blockID == "" {
+		return BlockVersionEntry{}, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry, ok := c.sessionLocked(sessionID).Read[blockID]
+	return entry, ok
 }
 
 func (c *BlockVersionCache) RememberBlock(sessionID int64, blockID string, version int64, content string) {

@@ -6,10 +6,10 @@ import (
 )
 
 func TestMajorConfirmedPool(t *testing.T) {
-	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	confirmedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	tested := Installation{ID: 1, Tool: "a"}
 	unknown := Installation{ID: 2, Tool: "b", UntestedMajor: true}
-	confirmed := Installation{ID: 3, Tool: "c", UntestedMajor: true, MajorConfirmedAt: &at}
+	confirmed := Installation{ID: 3, Tool: "c", UntestedMajor: true, MajorConfirmedAt: &confirmedAt}
 	cases := []struct {
 		name       string
 		in         []Installation

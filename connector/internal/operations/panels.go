@@ -23,6 +23,7 @@ type panelDeposit struct {
 	each      bool
 	beside    bool
 	into      string
+	toWrite   bool
 }
 
 func (p panelDeposit) empty() bool {
@@ -66,7 +67,15 @@ func readPanelDeposit(a A, text *string, again string) (panelDeposit, error) {
 	}
 	p.beside = a.Bool("beside")
 	contents := panelContents(p.text, files)
+	toWrite := a.Bool("to_write")
 	switch {
+	case toWrite && title == "":
+		return panelDeposit{}, usage("--to-write announces a panel by its title: it needs --title",
+			again+" --title \"Costs\" --to-write")
+	case toWrite && (p.text != "" || files > 0 || choices != nil || p.beside || each || p.section != "" || p.recommend != nil || a.Bool("below")):
+		return panelDeposit{}, usage("--to-write announces a panel with its title alone: no text, file, choices, layout or section",
+			again+" --title \"Costs\" --to-write")
+	case toWrite:
 	case a.Bool("below"):
 		return panelDeposit{}, usage("--below goes with doc edit: a new panel is already below the previous one",
 			"drop --below")
@@ -98,6 +107,7 @@ func readPanelDeposit(a A, text *string, again string) (panelDeposit, error) {
 	if title != "" {
 		p.text = strings.TrimRight("## "+title+"\n\n"+p.text, "\n")
 	}
+	p.toWrite = toWrite
 	p.files, err = preReadDocFiles(a)
 	return p, err
 }
@@ -130,6 +140,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		d.lastID = strconv.FormatInt(b.ID, 10)
 		if g.blockCache != nil {
 			g.blockCache.RememberBlock(g.sid, d.lastID, int64(b.Version), content)
+			g.blockCache.RememberRead(g.sid, map[string]BlockVersionEntry{d.lastID: {Version: int64(b.Version), Content: content}})
 		}
 		return docID + "." + pos
 	}
@@ -152,6 +163,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 			Choices:     p.choices,
 			Recommended: p.recommend,
 			Beside:      p.beside,
+			ToWrite:     p.toWrite,
 		}
 		var br apiv3.BlockCreatedResponse
 		raw, err := g.sendTyped("POST", base+"/blocks", body, &br)

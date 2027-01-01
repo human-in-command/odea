@@ -63,14 +63,14 @@ test('a pending session end asks and says nothing ends until the owner chooses',
   assert.ok(view.lines.includes('The work is done.'), 'the reason stays on the card');
 });
 
-test('an ending or stalled session end keeps saying so, with its reason, and asks nothing', () => {
+test('an ending or stalled session end is shown again, under a key the sent answer does not hide', () => {
   setAppLanguage('en');
-  const ending = byKey(viewsOf({ session_ends: [session({ state: 'ending', connector_step: 'in_progress' })] }), 'sys-session_end-3');
+  const ending = byKey(viewsOf({ session_ends: [session({ state: 'ending', connector_step: 'in_progress' })] }), 'sys-session_end-3-answered');
   assert.equal(ending.asks, false);
   assert.equal(ending.choices.length, 0);
   assert.ok(ending.lines.includes('Ending: the connector is closing the session.'));
   assert.ok(ending.lines.includes('The work is done.'));
-  const stalled = byKey(viewsOf({ session_ends: [session({ state: 'stalled', connector_step: 'failed' })] }), 'sys-session_end-3');
+  const stalled = byKey(viewsOf({ session_ends: [session({ state: 'stalled', connector_step: 'failed' })] }), 'sys-session_end-3-answered');
   assert.equal(stalled.asks, false);
   assert.ok(stalled.lines.some((line) => /^Not ended: the connector could not end the session/.test(line)));
 });

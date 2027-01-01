@@ -172,7 +172,6 @@ func TestConnectorIncidentsIngestNormalizationTruncationAndMetrics(t *testing.T)
 		MachineName: "box-1",
 	}
 
-	// 1. Single incident with unknown kind/severity, >500-rune UTF-8 message, and >4096-byte details.
 	longMsg := strings.Repeat("é", 600)
 	longDetails := map[string]any{
 		"blob": strings.Repeat("x", 5000),
@@ -229,7 +228,6 @@ func TestConnectorIncidentsIngestNormalizationTruncationAndMetrics(t *testing.T)
 		t.Fatalf("stored incident owner_user_id = %v, want 1", repo.items[0].OwnerUserID)
 	}
 
-	// 2. Batch ingestion with valid kinds at a later timestamp.
 	clk.Advance(2 * time.Minute)
 	for _, payload := range []string{
 		`{"kind":"shim_error","severity":"error","session_code":"s1","tool":"claude","message":"shim failed"}`,
@@ -243,7 +241,6 @@ func TestConnectorIncidentsIngestNormalizationTruncationAndMetrics(t *testing.T)
 		}
 	}
 
-	// 3. Verify GET filters (kind, severity, session_code, since relative minutes, limit) and ordering.
 	reqList := withActor(httptest.NewRequest(http.MethodGet, "/api/v3/connector/incidents?limit=10", nil), machineActor)
 	recList := httptest.NewRecorder()
 	rt.mux.ServeHTTP(recList, reqList)
@@ -263,7 +260,7 @@ func TestConnectorIncidentsIngestNormalizationTruncationAndMetrics(t *testing.T)
 		t.Errorf("unexpected order: %+v", listResp.Incidents)
 	}
 
-	// Filter by kind + session_code + relative since=1 (1 minute -> excludes the 2m-old incident).
+	// since=1 (minute) excludes the incident that is 2 minutes old.
 	reqFilt := withActor(httptest.NewRequest(http.MethodGet, "/api/v3/connector/incidents?since=1&kind=shim_error&session_code=s1", nil), machineActor)
 	recFilt := httptest.NewRecorder()
 	rt.mux.ServeHTTP(recFilt, reqFilt)
@@ -278,7 +275,6 @@ func TestConnectorIncidentsIngestNormalizationTruncationAndMetrics(t *testing.T)
 		t.Fatalf("unexpected filtered incidents: %+v", filtResp.Incidents)
 	}
 
-	// Operator can query /api/v3/ui/incidents; machine cannot.
 	reqUIMachine := withActor(httptest.NewRequest(http.MethodGet, "/api/v3/ui/incidents", nil), machineActor)
 	recUIMachine := httptest.NewRecorder()
 	rt.mux.ServeHTTP(recUIMachine, reqUIMachine)
@@ -294,7 +290,6 @@ func TestConnectorIncidentsIngestNormalizationTruncationAndMetrics(t *testing.T)
 		t.Fatalf("GET /api/v3/ui/incidents as operator = %d, want 200", recUIOp.Code)
 	}
 
-	// 4. Verify Prometheus /metrics counters and cardinality safety.
 	metrics.IncStuckSession(domain.StuckReasonBusyTimeout)
 	metrics.IncStuckSession(domain.StuckReasonRepeatedFailures)
 

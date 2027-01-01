@@ -62,7 +62,7 @@ func callCursorUsage(address, session string, client *http.Client) ([]byte, erro
 	}
 	switch {
 	case status == 401 || status == 403:
-		return nil, &contract.Failure{Reason: "cursor-agent is not signed in or its token was refused", Code: apiv3.QuotaReadAuthFailed}
+		return nil, &contract.Failure{Reason: "cursor-agent is not signed in or its token was refused", Code: apiv3.QuotaReadAuthFailed, Unauthorized: status == 401}
 	case status == 429:
 		return nil, &contract.Failure{Reason: fmt.Sprintf("quota Cursor non mesurable (HTTP %d)", status), Code: apiv3.QuotaReadRateLimited}
 	case status >= 400:
@@ -170,13 +170,13 @@ func (f *Cursor) fetchRealUsage(c contract.LocalAccount) (*contract.Quotas, erro
 	if err != nil {
 		return nil, &contract.Failure{Reason: err.Error(), Code: apiv3.QuotaReadAuthFailed}
 	}
-	body, err := callCursorUsage(cursorUsageURL, session, cursorUsageClient())
-	session = ""
-	if err != nil {
-		return nil, err
-	}
-	subscription := c.Conf.Subscription
-	return cursorQuotas(body, subscription)
+	return f.refused.read(token.Reveal(), func() (*contract.Quotas, error) {
+		body, err := callCursorUsage(cursorUsageURL, session, cursorUsageClient())
+		if err != nil {
+			return nil, err
+		}
+		return cursorQuotas(body, c.Conf.Subscription)
+	})
 }
 
 // Keeps only the figures and their fixed error for five minutes: the token is never kept,
@@ -193,6 +193,9 @@ func (f *Cursor) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	}
 	f.quota, f.quotaErr = read(c)
 	f.cachedQuota = time.Now()
+	if unauthorized(f.quotaErr) != nil {
+		f.cachedQuota = time.Time{}
+	}
 	return f.quota, f.quotaErr
 }
 

@@ -79,6 +79,10 @@ func docActionName(raw string) string {
 		return "unpin"
 	case "confirm":
 		return "confirm"
+	case "take":
+		return "take"
+	case "release":
+		return "release"
 	default:
 		return ""
 	}
@@ -89,18 +93,30 @@ func (g *Operations) doc(a A, text *string) (Output, error) {
 	rest := stringArgs(a)
 	if isPositiveInt(target) {
 		if len(rest) == 0 {
+			if a.Bool("changed") {
+				return Output{}, usage("--changed needs a document: what changed in it since you last read it", "odea doc <thread> <n> --changed")
+			}
 			return g.docList(target)
 		}
 		if len(rest) == 1 {
+			if a.Bool("changed") {
+				return g.docReadChanged(target, rest[0])
+			}
 			return g.docRead(target, rest[0])
 		}
 		return Output{}, usage("too many arguments for reading a document", "odea doc <thread> [<n>[.<block>]]")
 	}
 	act := docActionName(target)
 	if act == "" {
-		return Output{}, usage("unknown doc action "+target, "odea doc <thread> [<n>[.<block>]] | odea doc new|add|edit|reply|ready|attach|detach|archive|restore|pin|unpin|confirm …")
+		return Output{}, usage("unknown doc action "+target, "odea doc <thread> [<n>[.<block>]] | odea doc new|add|edit|reply|ready|attach|detach|archive|restore|pin|unpin|confirm|take|release …")
+	}
+	if a.Bool("changed") {
+		return Output{}, usage("--changed goes with reading a document, not with doc "+act, "odea doc <thread> <n> --changed")
 	}
 	if err := checkDocQuestionOptions(act, a); err != nil {
+		return Output{}, err
+	}
+	if err := checkDocPanelOptions(act, a); err != nil {
 		return Output{}, err
 	}
 	switch act {
@@ -118,6 +134,10 @@ func (g *Operations) doc(a A, text *string) (Output, error) {
 		return g.docAttach(a, rest)
 	case "detach":
 		return g.docDetach(a, rest)
+	case "take":
+		return g.docClaim(a, rest, "take")
+	case "release":
+		return g.docClaim(a, rest, "release")
 	default:
 		return g.docStateAction(act, rest)
 	}

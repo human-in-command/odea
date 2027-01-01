@@ -11,9 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestConnectorConfigAccountsWireBytes freezes the exact JSON wire bytes for
-// Batch 1A connector responses after moving those DTOs and closed enums to
-// shared/apiv3.
 func TestConnectorConfigAccountsWireBytes(t *testing.T) {
 	t.Parallel()
 

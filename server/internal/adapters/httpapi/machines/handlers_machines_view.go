@@ -15,10 +15,11 @@ import (
 )
 
 type overviewRepoAccum struct {
-	key   string
-	path  string
-	name  string
-	tools map[string]bool
+	key       string
+	path      string
+	name      string
+	tools     map[string]bool
+	toApprove bool
 }
 
 type machineInstallationsResult struct {
@@ -298,6 +299,7 @@ func collectInstallationRepos(tool string, decl apiv3.Capabilities, reposByKey m
 			reposByKey[key] = acc
 		}
 		acc.tools[tool] = true
+		acc.toApprove = acc.toApprove || repo.ToApprove
 	}
 }
 
@@ -321,6 +323,7 @@ func (h *Handler) buildMachineRepositories(
 		trustedRootsMap = mc["trusted_root"]
 	}
 
+	choices := inventoryChoicesOf(machineID, idx.choicesByMachine[machineID])
 	reposOut := make([]machineRepositoryJSON, 0, len(repoKeys))
 	reposToCheck := 0
 	missingRepos := 0
@@ -334,8 +337,11 @@ func (h *Handler) buildMachineRepositories(
 		st := idx.chosenState(machineID, "repository", key)
 		hasExplicitDetected := idx.hasExplicitDetectedRepoChoice(machineID, key)
 		underRoot := findTrustedRootForRepo(key, trustedRootsMap)
-		checked := st == "confirmed" || (!hasExplicitDetected && st != "excluded" && underRoot != nil)
 		declared := len(tList) > 0
+		checked := st == "confirmed" || (!hasExplicitDetected && st != "excluded" && underRoot != nil)
+		if declared {
+			checked = domain.RepositoryLaunchApproved(acc.toApprove, key, choices)
+		}
 		ignored := idx.ignoredByMachine[machineID][key]
 		missing := st == "confirmed" && !declared
 		if (declared || hasExplicitDetected) && !checked && !ignored {
@@ -388,6 +394,16 @@ func (h *Handler) isMachineRepoVisibleInContext(
 		}
 	}
 	return domain.SpaceSetVisible(set, contextMode)
+}
+
+func inventoryChoicesOf(machineID int64, choicesByKind map[string]map[string]string) []domain.InventoryChoice {
+	var choices []domain.InventoryChoice
+	for kind, byKey := range choicesByKind {
+		for key, state := range byKey {
+			choices = append(choices, domain.InventoryChoice{MachineID: machineID, Kind: kind, Key: key, State: state})
+		}
+	}
+	return choices
 }
 
 func findTrustedRootForRepo(key string, trustedRootsMap map[string]string) *string {

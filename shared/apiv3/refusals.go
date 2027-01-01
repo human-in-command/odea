@@ -252,6 +252,7 @@ const (
 	CodeBlockArchived               RefusalCode = "block_archived"
 	CodeBlockDecided                RefusalCode = "block_decided"
 	CodePanelTaken                  RefusalCode = "panel_taken"
+	CodeDraftInProgress             RefusalCode = "draft_in_progress"
 	CodeSectionTooLong              RefusalCode = "section_too_long"
 	CodeReviewStarted               RefusalCode = "review_started"
 	CodeEmptyRound                  RefusalCode = "empty_round"

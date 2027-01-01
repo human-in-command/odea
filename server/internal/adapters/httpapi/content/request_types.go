@@ -26,3 +26,13 @@ var (
 	_ = anchorBody{}
 	_ = emptyBody{}
 )
+
+type attachmentJSONBody struct {
+	_             struct{} `api:"name=AttachmentIn,optional"`
+	Name          string   `json:"name"`
+	ContentType   string   `json:"content_type"`
+	DataBase64    string   `json:"data_base64"`
+	ContentBase64 string   `json:"content_base64" api:"hidden"`
+	Data          string   `json:"data" api:"hidden"`
+	Carrier       *bool    `json:"carrier" api:"null"`
+}
