@@ -82,9 +82,8 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/connector/rotation", h.handleConnectorRotation)
 	mux.HandleFunc("PUT /api/v3/connector/choices", h.handleConnectorChoices)
 
-	// Connector installations and quotas, and UI arbitration/accounts views.
+	// Connector installations, and UI arbitration/accounts views.
 	mux.HandleFunc("PUT /api/v3/connector/installations", h.handlePutConnectorInstallations)
-	mux.HandleFunc("PUT /api/v3/connector/quotas", h.handlePutConnectorQuotas)
 	mux.HandleFunc("GET /api/v3/ui/model-selection", h.handleGetUIModelSelection)
 	mux.HandleFunc("GET /api/v3/ui/model-selection/panel", h.handleGetUILevelsPanel)
 	mux.HandleFunc("PUT /api/v3/ui/model-selection/levels", h.handlePutUIModelSelectionLevels)

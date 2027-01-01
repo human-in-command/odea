@@ -196,5 +196,4 @@ PUT /api/v3/connector/installations | installations[].account_key | hidden
 PUT /api/v3/connector/installations | installations[].account_label | hidden
 PUT /api/v3/connector/installations | installations[].account_type | hidden
 PUT /api/v3/connector/installations | installations[].capabilities | hidden
-PUT /api/v3/connector/quotas | quotas | hidden
 PUT /api/v3/connector/sessions/metrics | sessions[].contract | unread | command

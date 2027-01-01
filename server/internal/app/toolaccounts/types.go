@@ -47,19 +47,6 @@ type InstallationItemInput struct {
 	AvailableCheckedAt string
 }
 
-type QuotaItemInput struct {
-	Provider     string
-	AccountKey   string
-	AccountLabel string
-	Scope        string
-	WindowName   string
-	Utilization  *float64
-	ResetsAt     *time.Time
-	MeasuredAt   *time.Time
-	Source       string
-	Reliability  string
-}
-
 // Filling is nil without a reading.
 type ScopeFillingView struct {
 	Filling   *float64

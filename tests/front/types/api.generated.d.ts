@@ -9188,12 +9188,6 @@ export interface ToolaccountsConnectorChoicesResponseJSON {
   trusted_roots: Record<string, string> | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/toolaccounts.connectorQuotasResponseJSON */
-export interface ToolaccountsConnectorQuotasResponseJSON {
-  quotas: Apiv3QuotaWindow[] | null;
-  items: Apiv3QuotaWindow[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelAccountJSON */
 export interface ToolaccountsLevelsPanelAccountJSON {
   id: number;
@@ -12734,7 +12728,6 @@ export interface Routes {
   'PUT /api/v3/connector/installations': Apiv3ConnectorInstallationsResponse;
   'PUT /api/v3/connector/machine-load': Apiv3MachineLoadBatchResponse;
   'PUT /api/v3/connector/permissions': Apiv3PutPermissionResponse;
-  'PUT /api/v3/connector/quotas': ToolaccountsConnectorQuotasResponseJSON;
   'PUT /api/v3/connector/sessions/metrics': Apiv3SessionsMetricsResponse;
   'PUT /api/v3/connector/sessions/{session_id}/welcome': Apiv3ServedWelcomeResponse;
   'PUT /api/v3/connector/tool-accounts': Apiv3PutToolAccountsResponse;
