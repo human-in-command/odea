@@ -80,7 +80,6 @@ func TestHealthzAndEnrichedMetrics(t *testing.T) {
 		Metrics: metrics,
 	})
 
-	// 1. /healthz exposes status, version, and commit.
 	hzRec := httptest.NewRecorder()
 	handler.ServeHTTP(hzRec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	if hzRec.Code != http.StatusOK {
@@ -94,7 +93,6 @@ func TestHealthzAndEnrichedMetrics(t *testing.T) {
 		t.Fatalf("unexpected /healthz body: %+v", hz)
 	}
 
-	// 2. Observe requests with raw numeric IDs and verify bounded labels.
 	metrics.Observe(http.MethodGet, "GET /api/v3/threads/{thread_id}", "/api/v3/threads/987654321", http.StatusOK, 12*time.Millisecond)
 	metrics.Observe(http.MethodPost, "POST /api/v3/connector/sessions", "/api/v3/connector/sessions", http.StatusCreated, 80*time.Millisecond)
 	metrics.Observe(http.MethodGet, "/api/v3/*", "/api/v3/threads/11223344/attachments/5566", http.StatusNotFound, 5*time.Millisecond)
@@ -300,7 +298,6 @@ func TestUITelemetryJSErrorIngestionAndMetrics(t *testing.T) {
 		t.Fatal("expected js_error detail to be truncated to 500 runes in log output")
 	}
 
-	// Verify /metrics exposes odea_ui_js_errors_total counters.
 	mRec := httptest.NewRecorder()
 	metrics.ServeHTTP(mRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	mBody := mRec.Body.String()

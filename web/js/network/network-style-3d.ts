@@ -66,7 +66,7 @@ export interface SceneGraph {
   labelLayer?: HTMLElement | null;
   b2OrgEl?: HTMLElement | null;
   quarterPlates?: Map<string, { t: unknown; W: number; H: number; px: number }>;
-  pbr?: { isLight: boolean; envRT: unknown; lights: unknown; prevToneMapping: unknown; prevExposure: unknown } | null;
+  pbr?: { isLight: boolean; tone?: string; envRT: unknown; lights: unknown; prevToneMapping: unknown; prevExposure: unknown } | null;
 }
 
 export type Point3 = { x?: number; y?: number; z?: number };

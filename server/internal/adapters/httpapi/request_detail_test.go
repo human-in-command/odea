@@ -135,7 +135,7 @@ func TestHandleGetRequestUniform404AndFailClosed(t *testing.T) {
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "bob"}
 	sess := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: 7, SessionID: 8}
 
-	// 1. Missing request vs out-of-scope request must produce identical 404 body.
+	// A missing and an out-of-scope request give the same 404 body.
 	codeMissing, bodyMissing := callAs(op, "999")
 	codeOutOfScope, bodyOutOfScope := callAs(op, "55")
 	if codeMissing != http.StatusNotFound || codeOutOfScope != http.StatusNotFound {
@@ -145,13 +145,12 @@ func TestHandleGetRequestUniform404AndFailClosed(t *testing.T) {
 		t.Fatalf("expected uniform request-not-found message, got missing=%v outOfScope=%v", bodyMissing, bodyOutOfScope)
 	}
 
-	// 2. Request predating reads_from returns uniform 404.
 	codePreHistory, bodyPreHistory := callAs(sess, "66")
 	if codePreHistory != http.StatusNotFound || bodyPreHistory["why"] != "Request 66 was not found." {
 		t.Fatalf("expected uniform 404 for pre-history request, got %d %v", codePreHistory, bodyPreHistory)
 	}
 
-	// 3. DB error in GetRequestParticipantReadsFrom must fail closed (500, never 200).
+	// A failed read of reads_from fails closed: 500, never 200.
 	msgRepo.readsFromErr = errors.New("db failure")
 	codeErr, _ := callAs(sess, "66")
 	if codeErr != http.StatusInternalServerError {

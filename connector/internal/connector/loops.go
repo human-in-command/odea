@@ -164,6 +164,9 @@ func (c *Connector) syncLoopState(state *loopState, watchdog *loopWatchdog) erro
 	if c.consentsChanged() {
 		state.lastOne = time.Time{}
 	}
+	if c.mcpChanged() {
+		state.lastOne = time.Time{}
+	}
 	if time.Since(state.lastOne) > RedeclareS {
 		if err := c.Declare(); err != nil {
 			return err

@@ -390,6 +390,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/feedback/{id}:
     patch:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackPatchIn'
+        required: false
       operationId: patch_admin_feedback_id
       summary: "Update feedback item status"
       tags:
@@ -5418,6 +5424,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentIn'
+        required: false
       operationId: post_threads_thread_id_attachments
       summary: Create or trigger threads/<thread_id>/attachments
       tags:
@@ -6590,6 +6602,15 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/decks/{document_id}/archive:
     post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: '#/components/schemas/DoneBody'
+                - type: 'null'
+              title: Body
+        required: false
       operationId: post_threads_thread_id_decks_document_id_archive
       summary: Create or trigger threads/<thread_id>/decks/<document_id>/archive
       tags:
@@ -7105,6 +7126,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}:
     patch:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckAccessModeIn'
+        required: false
       operationId: patch_threads_thread_id_decks_document_id_threads_target_thread_id
       summary: 'Update deck thread attachment access mode'
       tags:
@@ -8301,6 +8328,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/messages/{message_id}/reactions:
     post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReactionIn'
+        required: false
       operationId: post_threads_thread_id_messages_message_id_reactions
       summary: "Add reaction to message"
       tags:
@@ -8997,6 +9030,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestIn'
+        required: false
       operationId: post_threads_thread_id_requests
       summary: "Create a thread request"
       tags:
@@ -15927,6 +15966,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckReadyIn'
+        required: false
       responses:
         '200':
           description: Successful response
@@ -20211,6 +20256,14 @@ components:
           title: Previous Session Secret
           description: Secret already known for this session_key. It proves the right to attach to its open session or to resume its last closed one.
           writeOnly: true
+        wake_mode:
+          anyOf:
+            - type: string
+              enum:
+                - poll
+                - push
+            - type: 'null'
+          title: Wake Mode
       type: object
       title: DeclareBody
       examples:
@@ -20675,6 +20728,12 @@ components:
         approved_by:
           type: integer
           title: Approved By
+        delay_minutes:
+          type: integer
+          title: Delay Minutes
+        handoff_note:
+          type: string
+          title: Handoff Note
       additionalProperties: false
       type: object
       title: HandoffIn
@@ -21948,6 +22007,17 @@ components:
           maxLength: 20
           title: Status
           default: active
+        spaces:
+          anyOf:
+            - items:
+                type: string
+              type: array
+            - type: 'null'
+          title: Spaces
+        all_spaces:
+          type: boolean
+          title: All Spaces
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -22121,6 +22191,11 @@ components:
           maxLength: 200
           title: Audience Target
           default: ''
+        description:
+          type: string
+          maxLength: 4000
+          title: Description
+          default: ""
       additionalProperties: false
       type: object
       required:
@@ -24414,6 +24489,14 @@ components:
         ttl_minutes:
           type: integer
           title: Ttl Minutes
+        note:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Note
+        ttl_seconds:
+          type: integer
+          title: Ttl Seconds
       additionalProperties: false
       type: object
       title: EntrustSecretBody
@@ -24647,6 +24730,14 @@ components:
         withdraw:
           type: boolean
           title: Withdraw
+          default: false
+        check_writing:
+          type: boolean
+          title: Check Writing
+          default: false
+        confirm:
+          type: boolean
+          title: Confirm
           default: false
       additionalProperties: false
       type: object
@@ -24983,6 +25074,106 @@ components:
         - machine
         - role
       title: LaunchIn
+    DeckAccessModeIn:
+      properties:
+        access_mode:
+          title: Access Mode
+          type: string
+          enum:
+            - edit
+            - read
+      additionalProperties: false
+      type: object
+      title: DeckAccessModeIn
+    DoneBody:
+      properties:
+        done:
+          type: boolean
+          title: Done
+          default: false
+      additionalProperties: false
+      type: object
+      title: DoneBody
+    ReactionIn:
+      properties:
+        emoji:
+          type: string
+          title: Emoji
+      additionalProperties: false
+      type: object
+      title: ReactionIn
+    RequestIn:
+      properties:
+        content:
+          type: string
+          title: Content
+        summary:
+          type: string
+          title: Summary
+        reply_to:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Reply To
+        recipients:
+          items:
+            type: string
+          type: array
+          title: Recipients
+        options:
+          items:
+            anyOf:
+              - type: string
+              - type: object
+          type: array
+          title: Options
+        recommended:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Recommended
+      additionalProperties: false
+      type: object
+      title: RequestIn
+    AttachmentIn:
+      properties:
+        name:
+          type: string
+          title: Name
+        content_type:
+          type: string
+          title: Content Type
+        data_base64:
+          type: string
+          title: Data Base64
+        carrier:
+          anyOf:
+            - type: boolean
+            - type: 'null'
+          title: Carrier
+      additionalProperties: false
+      type: object
+      title: AttachmentIn
+    FeedbackPatchIn:
+      properties:
+        status:
+          anyOf:
+            - type: string
+              enum:
+                - open
+                - triaged
+                - resolved
+                - wontfix
+            - type: 'null'
+          title: Status
+        triage_note:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Triage Note
+      additionalProperties: false
+      type: object
+      title: FeedbackPatchIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -28407,6 +28598,7 @@ components:
             - deck_question_not_shown
             - deck_without_question
             - next_version_in_draft
+            - not_document_owner
             - panel_being_written
             - panels_without_recommended
             - panels_without_title

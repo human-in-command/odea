@@ -39,6 +39,8 @@ type OpenRouter struct {
 	cached time.Time
 	quota  *contract.Quotas
 	err    error
+
+	refused refusedCredentials
 }
 
 func newOpenRouter(conf *config.AccountConfig) *OpenRouter {
@@ -113,12 +115,16 @@ func (o *OpenRouter) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error)
 		o.quota, o.err = nil, ErrNoOpenRouter
 		return o.quota, o.err
 	}
-	body, err := o.fetch(k)
-	if err != nil {
-		o.quota, o.err = nil, err
-		return o.quota, o.err
+	o.quota, o.err = o.refused.read(k, func() (*contract.Quotas, error) {
+		body, err := o.fetch(k)
+		if err != nil {
+			return nil, err
+		}
+		return OpenRouterQuotas(body, time.Now())
+	})
+	if unauthorized(o.err) != nil {
+		o.cached = time.Time{}
 	}
-	o.quota, o.err = OpenRouterQuotas(body, time.Now())
 	return o.quota, o.err
 }
 
@@ -145,7 +151,7 @@ func fetchOpenRouterKey(key string) ([]byte, error) {
 		}
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return nil, &contract.Failure{Reason: fmt.Sprintf("OpenRouter /api/v1/key : HTTP %d", resp.StatusCode), Code: apiv3.QuotaReadAuthFailed}
+		return nil, &contract.Failure{Reason: fmt.Sprintf("OpenRouter /api/v1/key : HTTP %d", resp.StatusCode), Code: apiv3.QuotaReadAuthFailed, Unauthorized: resp.StatusCode == http.StatusUnauthorized}
 	}
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return nil, &contract.Failure{Reason: fmt.Sprintf("OpenRouter /api/v1/key : HTTP %d", resp.StatusCode), Code: apiv3.QuotaReadRateLimited}

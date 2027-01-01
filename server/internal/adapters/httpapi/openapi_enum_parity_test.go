@@ -16,9 +16,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// openAPIEnumsOf walks a YAML document and collects, for every property named key that
-// declares an enum, the set of its string values (a `null` entry is ignored: it only marks
-// the property nullable).
+// A null enum entry only marks the property nullable: it is ignored.
 func openAPIEnumsOf(node *yaml.Node, key string, out *[]map[string]bool) {
 	switch node.Kind {
 	case yaml.DocumentNode, yaml.SequenceNode:
@@ -96,25 +94,16 @@ func isSubset(sub, of map[string]bool) bool {
 	return true
 }
 
-// Every state list in OpenAPI now has a named type in domain.
-
-// enumParity binds one OpenAPI property name to the closed lists that may fill it.
 // exact: every enum of the property carries exactly one of the lists. Otherwise the
-// property name is shared by several lists (`state`), and each enum must fit inside
-// at least one of them.
+// name is shared by several lists (`state`), and each enum must fit in one of them.
 type enumParity struct {
-	property string
-	exact    bool
-	lists    []map[string]bool
-	minEnums int
-	// closedUniverse: every enum of the property must fit inside one of the lists.
+	property       string
+	exact          bool
+	lists          []map[string]bool
+	minEnums       int
 	closedUniverse bool
 }
 
-// TestOpenAPIEnumParity locks the OpenAPI contract to the closed lists of
-// internal/domain: no enum of a named property carries a value outside the lists,
-// and an exact property carries all of them. A gap between the code and the YAML
-// is reported by this test, not fixed by it.
 func TestOpenAPIEnumParity(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("../../../api/openapi.v3.yaml")
@@ -268,10 +257,6 @@ func TestOpenAPIEnumParity(t *testing.T) {
 	}
 }
 
-// TestOpenAPIResponseEnumFields walks every single-type JSON response struct in
-// httpapi and fails when a field whose OpenAPI schema declares a string enum is
-// still typed as plain string. Batch 1 files have ceiling 0; batch 2 files have
-// a descending ceiling that reaches 0 once batch 2 lands.
 func TestOpenAPIResponseEnumFields(t *testing.T) {
 	t.Parallel()
 	pkg, err := webcontract.Load(".")
@@ -290,7 +275,7 @@ func TestOpenAPIResponseEnumFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk plain enum fields: %v", err)
 	}
-	// Batch 2 descending ceilings (0 for every file not listed here).
+	// Ceilings only go down; a file not listed here has 0.
 	ceiling := map[string]int{
 		"for_you_threads.go":                      0,
 		"handlers_content_gateways_dto.go":        0,
@@ -341,11 +326,8 @@ func TestOpenAPIResponseEnumFields(t *testing.T) {
 	}
 }
 
-// TestResponseClosedListFields walks the response structs of ALL routes under
-// /api/v3 (including routes with several response types) and fails on any
-// closed-list field name (`state`, `kind`, `status`, `level`, `access_mode`,
-// `billing_tier`, ...) still typed as plain string without a written
-// `// exception: <reason>` comment.
+// A closed-list field name (`state`, `kind`, `status`, ...) still typed as plain
+// string needs a written `// exception: <reason>` comment.
 func TestResponseClosedListFields(t *testing.T) {
 	t.Parallel()
 	pkg, err := webcontract.Load(".")

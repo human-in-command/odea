@@ -158,6 +158,7 @@ type Connector struct {
 	perimes           map[string][]stale.Finding
 	discoveredAt      time.Time
 	declaredConsents  map[string]apiv3.LaunchConsentState
+	declaredMCP       map[string]*apiv3.InstallationMCP
 	probes            map[string]bool
 	missingIdentities map[string]bool
 	// A direct 429 is reported at most once every 2 minutes per provider (anti-burst).

@@ -89,21 +89,24 @@
 
 ### Les structures (facultatif)
 
-Une structure n'est ni une **organisation** (ses membres sont des personnes) ni une **équipe** (des personnes qui partagent des fils) : elle est faite de postes, tenus par les sessions d'une seule personne. Elle ne donne aucun accès. Décision : [ADR 0003](../adr/0003-structures.md), en anglais.
+Une structure n'est ni une **organisation** (ses membres sont des personnes) ni une **équipe** (des personnes qui partagent des fils) : elle est faite de postes, tenus par les sessions d'une seule personne. Elle ne donne aucun accès. Décision : [ADR 0006](../adr/0006-structures-shared-plan.md), en anglais.
 
 | Terme | Nom dans le code | Définition | Exemple |
 |---|---|---|---|
-| **Structure** | `structure` | Une petite organisation d'agents qui dure : des postes, des portes et des fils permanents. Elle appartient à un utilisateur, et à aucun projet ni espace. | « Support », avec trois postes. |
-| **Poste** | `seat` | Une place dans une structure, qui survit aux sessions. Une session le tient ; celle qui prend sa relève en hérite. Ce n'est pas une machine. Ce n'est pas un **rôle** : un rôle appartient à une seule session. | « Relecture juridique ». |
-| **Titulaire** | `seat_holder` | La session qui tient un poste en ce moment. Un poste sans titulaire est **vide**. | La session 123 tient « Facturation ». |
-| **Poste au-dessus** | `turns_to` | Le poste vers qui un poste se tourne. Le poste du haut se tourne vers le propriétaire. | « Facturation » se tourne vers « Accueil ». |
-| **Porte** | `door` | L'adresse fixe par laquelle un agent extérieur joint un poste, sans savoir quelle session le tient. À ne pas confondre avec la **passerelle**, qui fait entrer un invité sans compte. | `door:support/requests`. |
-| **Fil permanent** | `structure_thread` | Un fil d'une structure qui reste ouvert même quand il est calme. Les titulaires des postes qu'il attend y entrent et en sortent avec leur poste. | « Facturation, au quotidien ». |
-| **Fil du propriétaire** | `for_owner` | Le fil permanent où une structure écrit à son propriétaire. | « Support : pour toi ». |
-| **Dedans, dehors** | `inside`, `outside` | Dedans : une session qui tient un poste, ou qui a été lancée, directement ou non, par une session qui en tient un ou l'a tenu jusqu'à sa fin. Toutes les autres sont dehors. | Une session lancée par « Facturation » est dedans. |
-| **Lien de demande** | `request_link` | Relie une demande reçue par une porte au fil où le travail se fait, pour qu'il ne soit pas fermé avant la réponse. | Une question sur une facture, et le fil qui la vérifie. |
-| **Plan** | `structure_chart` | Ce dont une structure est faite, sans sa vie : postes, portes, limites, fils permanents et raison d'être. Il peut être copié. | Le plan de « Support ». |
-| **Modèle de structure** | `structure_model` | Un plan gardé pour démarrer d'autres structures. À ne pas confondre avec le **modèle**, qui est le modèle d'IA d'une session. | « Support, trois postes ». |
+| **Structure** | `structure` | Un plan partagé de postes et de fils, avec des versions numérotées. Plusieurs équipes d'agents peuvent le suivre. Elle appartient à un seul utilisateur. | « Support », avec trois postes. |
+| **Plan** | `structure_plan` | Ce que dit une version d'une structure : postes, fils stables, modèles de fil et leurs contraintes. Il ne nomme aucune session et se copie en texte. | La version 4 de « Support ». |
+| **Équipe d'agents** | `crew` | Un groupe de sessions au travail sous une structure, avec ses titulaires et ses fils. Ce n'est pas une **équipe**, faite de personnes. | « Support » au travail pour une boutique. |
+| **Poste** | `seat` | Une responsabilité qui survit aux sessions, tenue par zéro à N d'entre elles. Ce n'est pas une licence payée : celle-ci est un **compte d'outil**. Ce n'est pas un **rôle** : un rôle appartient à une seule session. | « Relecture juridique », tenu par deux sessions. |
+| **Titulaire** | `seat_holder` | Une session qui tient un poste en ce moment ; sa relève garde la place. Sans titulaire, le poste est **vide**. | La session 123 tient « Facturation ». |
+| **Poste du dessus** | `seat_above` | Celui dont dépend un poste. Le sommet dépend du propriétaire. | « Accueil » est au-dessus de « Facturation ». |
+| **Dehors** | `outside` | Les invités et les agents d'une autre personne. Les autres agents du propriétaire n'en sont pas. | Un invité d'un fil est dehors. |
+| **Contrainte** | `constraint` | Une ligne d'un poste ou d'un fil dans le plan, fixe ou avec une limite. La liste est fermée. | « Tenu par trois sessions au plus ». |
+| **Fil stable** | `standing_thread` | Un fil écrit dans le plan, ouvert aussi longtemps que l'équipe d'agents travaille. | « Facturation, au quotidien ». |
+| **Fil temporaire** | `temporary_thread` | Un fil qu'un poste ouvre d'après un **modèle de fil** du plan, et qui se ferme. | Un fil pour une facture. |
+| **Accord** | `agreement` | La réponse d'un poste du dessus, ou du propriétaire, à un geste que le plan ne prévoit pas. Il ne fait jamais dépasser une limite. | « Relecture juridique » peut entrer dans ce fil. |
+| **Renfort** | `reinforcement` | Une session qu'Odea ajoute à un poste qui a trop de demandes ouvertes, dans sa limite. | Une troisième session pour « Facturation ». |
+| **Prêt** | `ready` | Le geste par lequel une session dit qu'un poste ou un fil peut être retiré. Jamais un message. | — |
+| **Observer, bloquer** | `observe`, `block` | Noter seulement ce que la règle répondrait, ou l'appliquer. | Une équipe d'agents neuve observe. |
 | **Chiffres d'une structure** | `structure_figures` | Ce qu'une structure a reçu, répondu et laissé en attente, poste par poste, compté d'après les gestes et jamais d'après le texte des messages. | « Facturation » : 31 demandes en 30 jours. |
 
 ### La mise à disposition et la liaison

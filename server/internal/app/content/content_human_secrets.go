@@ -31,7 +31,7 @@ func humanSecretTTL(in EntrustSecretInput) (time.Duration, int, *domain.Refusal)
 				apiv3.CodeInvalidField,
 				fmt.Sprintf("Secret TTL must be between %d and %d seconds.", minS, maxS),
 				"Use a TTL between 1 and 60 minutes.",
-				apiv3.FieldProblem{Name: "ttl_s", Problem: fmt.Sprintf("must be between %d and %d", minS, maxS)},
+				apiv3.FieldProblem{Name: "ttl_seconds", Problem: fmt.Sprintf("must be between %d and %d", minS, maxS)},
 			)
 		}
 		ttl := time.Duration(in.TTLSeconds) * time.Second

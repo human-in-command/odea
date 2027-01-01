@@ -158,6 +158,7 @@ export const TEXTS: Record<string, string> = {
   'machines.mcp_list_title': 'Global MCP servers',
   'machines.mcp_list_on': 'List on: only allowed servers run.',
   'machines.mcp_list_off': 'List off: every detected server runs. The first decision turns it on.',
+  'machines.mcp_list_read_at': 'Servers read on {date}.',
   'machines.mcp_state_allowed': 'Allowed',
   'machines.mcp_state_excluded': 'Excluded',
   'machines.mcp_state_undecided': 'Not decided: refused',

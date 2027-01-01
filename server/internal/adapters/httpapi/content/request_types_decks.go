@@ -37,8 +37,10 @@ type deckPatchBody struct {
 }
 
 type deckReadyBody struct {
-	_        struct{} `api:"name=DeckReadyIn,optional"`
-	Withdraw bool     `json:"withdraw" api:"default=false"`
+	_            struct{} `api:"name=DeckReadyIn,optional"`
+	Withdraw     bool     `json:"withdraw" api:"default=false"`
+	CheckWriting bool     `json:"check_writing" api:"default=false"`
+	Confirm      bool     `json:"confirm" api:"default=false"`
 }
 
 type detachDeckBody struct {
@@ -60,8 +62,14 @@ type attachDeckBody struct {
 	Audience string `json:"audience" api:"enum=human"`
 }
 
+type deckAccessModeBody struct {
+	_          struct{} `api:"name=DeckAccessModeIn,optional"`
+	AccessMode string   `json:"access_mode" api:"enum=edit|read"`
+	ReadOnly   *bool    `json:"readonly" api:"hidden"`
+}
+
 type doneBody struct {
-	_    struct{} `api:"nullable"`
+	_    struct{} `api:"nullable,optional"`
 	Done bool     `json:"done" api:"default=false"`
 }
 
@@ -130,11 +138,11 @@ type entrustSecretBody struct {
 	_                   struct{}         `api:"optional"`
 	Secret              httpx.SealedText `json:"secret" api:"hidden"`
 	Value               httpx.SealedText `json:"value"`
-	Note                string           `json:"note" api:"hidden"`
+	Note                string           `json:"note" api:"null"`
 	Label               string           `json:"label"`
 	ForHuman            bool             `json:"for_human"`
 	RecipientSessionIDs []int64          `json:"recipient_session_ids"`
-	TTLSeconds          int              `json:"ttl_seconds" api:"hidden"`
+	TTLSeconds          int              `json:"ttl_seconds"`
 	TTLS                int              `json:"ttl_s" api:"hidden"`
 	TTLMinutes          int              `json:"ttl_minutes"`
 }

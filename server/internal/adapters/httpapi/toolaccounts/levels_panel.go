@@ -11,11 +11,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// handleGetUILevelsPanel serves GET /api/v3/ui/model-selection/panel: what each
-// cognitive level gives right now and what it gave lately. Its sessions,
-// launches and handoffs obey the context filter; the levels and subscriptions
-// are the same whatever the filter. project_marks reads the levels and the next
-// launch as a launch in that kind of project would.
+// Sessions, launches and handoffs obey the context filter; levels and subscriptions
+// do not. project_marks reads the levels and the next launch as a launch in that
+// kind of project would.
 func (h *Handler) handleGetUILevelsPanel(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	contextMode, err := h.reads().ContextModeParam(r)
@@ -147,8 +145,6 @@ func levelsPanelNewerModelsJSON(view toolaccountsapp.LevelsPanelView) []levelsPa
 	return out
 }
 
-// handlePostUIHiddenNewerModel serves POST /api/v3/ui/model-selection/hidden-newer-models:
-// the owner keeps the current model of a level over that newer one.
 func (h *Handler) handlePostUIHiddenNewerModel(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	var body hiddenNewerModelBody

@@ -194,3 +194,22 @@ type postMessageBody struct {
 	} `json:"request"`
 	Recipients []string `json:"recipients" api:"hidden"`
 }
+
+type createRequestBody struct {
+	_           struct{}          `api:"name=RequestIn,optional"`
+	Content     string            `json:"content"`
+	Summary     string            `json:"summary"`
+	ReplyTo     *int64            `json:"reply_to" api:"null"`
+	Recipients  []string          `json:"recipients"`
+	To          []string          `json:"to" api:"hidden"`
+	Options     []json.RawMessage `json:"options" api:"items=string|object"`
+	Recommended *int              `json:"recommended" api:"null"`
+}
+
+type reactionBody struct {
+	_        struct{} `api:"name=ReactionIn,optional"`
+	Emoji    string   `json:"emoji"`
+	Reaction string   `json:"reaction" api:"hidden"`
+	Action   string   `json:"action" api:"hidden"`
+	Remove   bool     `json:"remove" api:"hidden"`
+}

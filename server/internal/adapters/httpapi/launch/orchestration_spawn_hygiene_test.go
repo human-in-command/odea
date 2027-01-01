@@ -109,7 +109,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		srv.Close()
 	})
 
-	// 1. Setup owner user and enroll machine.
 	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
@@ -167,7 +166,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		t.Fatalf("lookup machine id: %v", err)
 	}
 
-	// Declare an agent session on host-one.
 	declResp, declBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "claude-code",
 		"name":        "dev-agent",
@@ -187,7 +185,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		"X-Odea-Session": fmt.Sprintf("%d", declOut.SessionID),
 	}
 
-	// --- Deliverable 3: auto_successor_threshold IS NULL -> default 300,000 ---
 	t.Run("AutoSuccessorThresholdNullDefaultsTo300k", func(t *testing.T) {
 		if _, err := pool.Exec(ctx, `UPDATE users SET auto_successor = TRUE, auto_successor_threshold = NULL WHERE id = $1`, ownerUserID); err != nil {
 			t.Fatalf("set auto_successor_threshold NULL: %v", err)
@@ -227,9 +224,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 	})
 
-	// --- Deliverable 6: No synthetic "gemini" install fallback + detected tool consent + repo approval + connector wire ---
 	t.Run("SpawnConsentRepoApprovalAndConnectorWire", func(t *testing.T) {
-		// 6a. Spawning with no tool and no installations must NOT create a synthetic "gemini" installation.
 		resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 			"machine": "host-one",
 			"role":    "no-install",
@@ -245,7 +240,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("expected 0 synthetic installations, got %d", synthCount)
 		}
 
-		// 6b. Declare claude-code (detected) and gemini (confirmed).
 		resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 			"installations": []map[string]any{
 				{
@@ -273,8 +267,8 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("put installations status=%d body=%s", resp.StatusCode, string(raw))
 		}
 
-		// Detected claude-code must NOT be spawnable: the owner's decision
-		// refuses it, with the tool, the machine and the gesture.
+		// A detected claude-code is not spawnable: the owner's decision refuses it, with the
+		// tool, the machine and the gesture.
 		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 			"machine": "host-one",
 			"tool":    "claude-code",
@@ -300,7 +294,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("detected tool spawn what_to_do=%q, want the Machines page and the Use gesture", detectedResp.WhatToDo)
 		}
 
-		// Confirm claude-code tool, but leave /srv/work/demo unapproved.
 		resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 			"tools": map[string]string{"claude-code": "confirmed"},
 		}, machHeaders)
@@ -308,7 +301,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("confirm claude-code status=%d body=%s", resp.StatusCode, string(raw))
 		}
 
-		// Human spawn in unapproved repo -> 409 repository_needs_approval (and no orphan thread created).
+		// The refusal leaves no orphan thread behind.
 		var threadsBefore int
 		_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM threads`).Scan(&threadsBefore)
 		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
@@ -327,7 +320,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("unapproved repo refusal left orphan thread: before=%d after=%d", threadsBefore, threadsAfter)
 		}
 
-		// Agent spawn in unapproved repo -> 403 repository_not_approved.
 		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 			"machine":    "host-one",
 			"tool":       "claude-code",
@@ -339,7 +331,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("agent unapproved repo status=%d body=%s, want 403 repository_not_approved", resp.StatusCode, string(raw))
 		}
 
-		// Approve /srv/work/demo via choices, then spawn with BOTH repository + folder + brief.
 		resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 			"repositories": map[string]string{"/srv/work/demo": "confirmed"},
 		}, machHeaders)
@@ -365,7 +356,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 		_ = json.Unmarshal(raw, &launchOut)
 
-		// Claim via GET /api/v3/connector/actions -> verify mutual exclusion, wrapped instruction, slugified name.
 		actResp, actBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
 		if actResp.StatusCode != http.StatusOK {
 			t.Fatalf("connector actions status=%d body=%s", actResp.StatusCode, string(actBody))
@@ -397,7 +387,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 	})
 
-	// --- Deliverable 2: GET /api/v3/ui/model-selection JSON contract ---
 	t.Run("UIModelSelectionJSONContract", func(t *testing.T) {
 		u30, u50 := 30.0, 50.0
 		resetsAt := clk.Current.Add(3 * time.Hour).UTC().Format(time.RFC3339)
@@ -472,7 +461,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 	})
 
-	// --- Deliverable 4: handleUICloseAction scope and type guards ---
 	t.Run("UICloseActionScopeAndTypeGuards", func(t *testing.T) {
 		var compactID, spawnID int64
 		if err := pool.QueryRow(ctx, `
@@ -490,7 +478,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("insert spawn action: %v", err)
 		}
 
-		// Non-closable spawn action -> 404.
 		resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", spawnID), map[string]any{
 			"state": "done",
 		}, opHeaders)
@@ -498,7 +485,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("close spawn action status=%d, want 404: %s", resp.StatusCode, string(raw))
 		}
 
-		// Closable compact action -> 200, then second close -> 409.
 		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", compactID), map[string]any{
 			"state": "done",
 		}, opHeaders)
@@ -512,7 +498,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("second close compact action status=%d, want 409: %s", resp.StatusCode, string(raw))
 		}
 
-		// Foreign user's compact action must return 404 even to a platform_admin operator.
 		var otherUserID, otherMachID, otherAgentID, otherSessID, otherCompactID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO users (login, display_name, email, platform_admin, state)
@@ -553,7 +538,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 	})
 
-	// --- Deliverable 5 (PG17): WorkerRepo credit_failover SQL anti-loop + dormant filter ---
 	t.Run("WorkerRepoCreditSessionAntiLoopSQL", func(t *testing.T) {
 		var thID int64
 		var agID int64
@@ -573,14 +557,13 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		`, thID, agID, declOut.SessionID); err != nil {
 			t.Fatalf("insert participant: %v", err)
 		}
-		// Post a credit_exhausted system alert caused by this session: must NOT count as waiting.
+		// An alert caused by this session must not count as waiting.
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO messages (thread_id, owner_user_id, kind, caused_by_agent, caused_by_session, content, event, event_data, created_at)
 			VALUES ($1, $2, 'system', $3, $4, 'Credit exhausted', 'invited', '{"by":"credit_exhausted"}'::jsonb, $5)
 		`, thID, ownerUserID, agID, declOut.SessionID, clk.Current); err != nil {
 			t.Fatalf("insert credit alert msg: %v", err)
 		}
-		// Insert an abandoned auto handoff and a pending terminate action.
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, requested_at, abandoned_at, trigger_kind)
 			VALUES ($1, $2, 'abandoned', 'operator', 'Odea', $3, $4, $4, 'auto')
@@ -621,7 +604,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("session %d not found in ListOpenCreditSessions", declOut.SessionID)
 		}
 
-		// A message from someone else waits; an earlier session of the lineage was switched.
 		var otherAgentID, rootID, msgID, switchID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO agents (machine_id, agent_type, name, repo)
@@ -647,7 +629,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 				t.Fatalf("insert session %s: %v", code, err)
 			}
 		}
-		// The first handoff is marked as a switch when its launch is queued, the second is a plain one.
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, requested_at, due_at, trigger_kind)
 			VALUES ($1, $2, 'handoff_note', 'operator', 'Odea', $3, $4, $4, 'auto') RETURNING id
@@ -714,7 +695,6 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 	})
 
-	// --- Suspending a provider holds messages for its open sessions (#176) ---
 	t.Run("SuspensionHoldsDelivery", func(t *testing.T) {
 		var agID, authorID, thID, accountID, siblingID, sessID int64
 		scan := func(dst *int64, query string, args ...any) {

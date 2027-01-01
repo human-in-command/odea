@@ -125,8 +125,8 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 		// The question is delivered only once its panels exist: the thread then announces what it really asks.
 		var ready apiv3.DeckReadyResponse
 		if _, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+docID+"/ready",
-			docReadyRequest{Withdraw: false}, &ready); err != nil {
-			return Output{}, err
+			docReadyRequest{Withdraw: false, CheckWriting: true}, &ready); err != nil {
+			return Output{}, g.draftRefusal(err, thread, docID)
 		}
 		state = "ready"
 		warnings = ready.Warnings
@@ -164,6 +164,9 @@ func (g *Operations) docAdd(a A, rest []string, text *string) (Output, error) {
 		return Output{}, err
 	}
 	line := "ok added " + strings.Join(added.labels, ", ") + " to doc #" + docID
+	if panel.toWrite {
+		line = "ok announced " + strings.Join(added.labels, ", ") + " to write on doc #" + docID
+	}
 	if added.round > 0 {
 		line += fmt.Sprintf(" · round %d", added.round)
 	}

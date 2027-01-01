@@ -27,6 +27,15 @@ export function mcpForTool(host: { installations?: Array<{ tool?: string; mcp?: 
   return mcpOf(inst);
 }
 
+export function mcpListReadAt(host: { connector?: unknown } | null | undefined): Date | null {
+  const connector = host && host.connector;
+  if (!connector || typeof connector !== 'object') return null;
+  const declaredAt = (connector as { declared_at?: unknown }).declared_at;
+  if (typeof declaredAt !== 'string') return null;
+  const read = new Date(declaredAt);
+  return Number.isNaN(read.getTime()) ? null : read;
+}
+
 export type RawGlobalMCP = { name?: unknown; tools?: unknown; state?: unknown; detected?: unknown; allowed_by_file?: unknown };
 export type RawAllowlistHost = { global_mcps?: RawGlobalMCP[] | null; global_mcp_policy?: { server_audit?: boolean; file_audit?: boolean } | null };
 export type GlobalMCPRow = {

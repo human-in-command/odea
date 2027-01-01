@@ -28,6 +28,7 @@ type blockAddRequest struct {
 	Recommended *int64      `json:"recommended,omitempty"`
 	Beside      bool        `json:"beside,omitempty"`
 	After       *int64      `json:"after,omitempty"`
+	ToWrite     bool        `json:"to_write,omitempty"`
 	Confirm     bool        `json:"confirm,omitempty"`
 }
 
