@@ -160,7 +160,7 @@ function sessionEndView(card: SessionEnd, names: Names): SystemView {
     lines: [tp('se.session', { code: card.session_code, tool: card.tool, machine: card.machine }), card.reason,
       ...(status ? [tp(status)] : [])],
   };
-  if (!sessionEndCanAnswer(card)) return makeView('session_end', card.id, card, { urgent: true, ...base });
+  if (!sessionEndCanAnswer(card)) return makeView('session_end', `${card.id}-answered`, card, { urgent: true, ...base });
   return odeaRequestView('session_end', card.id, card, {
     ...base,
     choices: [
