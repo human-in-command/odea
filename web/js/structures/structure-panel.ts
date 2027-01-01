@@ -71,6 +71,6 @@ export function paintPanel(panel: HTMLElement, seat: Seat, holders: Record<strin
     temporariesText(seat, plan) ? field(tp('structures.temporary_threads_title'), h('span', { text: temporariesText(seat, plan) })) : null,
     field(tp('structures.brief'), h('p', { class: 'st-brief-full', text: seat.brief || '—' }), h('p', { class: 'st-note', text: tp('structures.brief_note') })),
     field(tp('structures.level'), gauge(seat)),
-    cells(seat, holders),
+    cells(seat, inCrew ? undefined : holders),
   ]);
 }

@@ -106,7 +106,17 @@ function paintMainButton(ctx: PickerContext, effective: Line[], nbLaunch: number
   }
 }
 
+function dropOutdatedQuestion(ctx: PickerContext) {
+  if (!ctx.opts.seat) return;
+  const index = ctx.lines.findIndex((line) => line.pending || line.approval);
+  const line = ctx.lines[index];
+  if (!line || JSON.stringify(ctx.launchBody({ ...line, confirm: null })) === JSON.stringify(ctx.launchBody(ctx.draft))) return;
+  ctx.lines.splice(index, 1);
+  ctx.paintChipsAndDetailed();
+}
+
 function updateSentenceAndFooter(ctx: PickerContext) {
+  dropOutdatedQuestion(ctx);
   const { partsHead, parts, inside, initialMsgBlock, teamVisibilityBadge, summary, created } = ctx;
   const team = ctx.teamZone();
   partsHead.hidden = team;

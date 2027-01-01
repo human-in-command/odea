@@ -15,7 +15,8 @@ const button = (act: string, text: string, onclick: () => void, extra = ''): HTM
   type: 'button', class: `btn small ${extra}`.trim(), dataset: { act }, text: tp(text), onclick,
 }) as HTMLButtonElement;
 
-const STATES: Record<string, string> = { busy: 'structures.state_busy', listening: 'structures.state_listening', unreachable: 'structures.state_unreachable' };
+const STATES: Record<string, string> = { busy: 'structures.state_busy', listening: 'structures.state_listening', unreachable: 'structures.state_unreachable',
+  hibernated: 'structures.state_hibernated', inactive: 'structures.state_inactive', will_not_answer: 'structures.state_will_not_answer' };
 
 const stateText = (state: string): string => (STATES[state] ? tp(STATES[state]) : '');
 

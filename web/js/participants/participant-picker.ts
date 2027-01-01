@@ -166,7 +166,7 @@ function bindPickerEvents(ctx: PickerContext, showDoor: () => void) {
   reposQ.addEventListener('input', () => { ctx.repoQ = reposQ.value; ctx.updatePlaceUi(); });
   roleIn.addEventListener('input', () => { draft.role = roleIn.value; draft.touched = true; ctx.updateNote(); ctx.updateSentenceAndFooter(); });
   brief.addEventListener('input', () => { draft.brief = brief.value; draft.touched = true; ctx.updateSentenceAndFooter(); });
-  qEffort.addEventListener('input', () => { draft.effort = qEffort.value; draft.level = ''; draft.touched = true; ctx.updateArbitrationUi(); });
+  qEffort.addEventListener('input', () => { draft.effort = qEffort.value; draft.level = ''; draft.touched = true; ctx.updateArbitrationUi(); ctx.updateSentenceAndFooter(); });
 }
 
 function emptyZones(): PickerZones & import('./participant-picker-dom.ts').LaunchPanelDom

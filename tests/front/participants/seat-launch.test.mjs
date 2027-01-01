@@ -75,3 +75,20 @@ test('a corrected form launches again after a refusal', async () => {
   assert.equal(posts[1].body.role, 'Reviewer');
   assert.equal(launched(), 1);
 });
+
+test('editing the form withdraws the question, and Launch sends what is on screen', async () => {
+  const { posts, one, go, launched } = await openSeat([exhausted, {}]);
+  go().dispatchEvent({ type: 'click' });
+  await tick();
+  const asked = () => document.body.querySelectorAll('.cp-request').filter((box) => !box.hidden).length;
+  assert.equal(asked(), 1);
+  const brief = one('.fp-input-grid textarea');
+  brief.value = 'Check the totals';
+  brief.dispatchEvent({ type: 'input' });
+  assert.equal(asked(), 0);
+  go().dispatchEvent({ type: 'click' });
+  await tick();
+  assert.equal(posts[1].body.brief, 'Check the totals');
+  assert.equal(posts[1].body.confirm_exhausted, undefined);
+  assert.equal(launched(), 1);
+});
