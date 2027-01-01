@@ -38,6 +38,8 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 
 Two scripts in `deploy/` back up and restore an installation made with `docker-compose.yml`. Run them from your checkout, in a shell with Bash (Linux, macOS or WSL).
 
+> **One Odea per machine with this file.** Its volumes have fixed names (`agora_agora-pgdata`, for example). Two installations started from `docker-compose.yml` on the same machine share the same data, even in another folder or under another Compose project name. A restore or `docker compose down -v` in one therefore reaches the other.
+
 ### Without a clone
 
 If you installed Odea from `docker-compose.yml` alone, as in the [README](../../README.md#quickstart), get the two scripts once. Run this in the folder that holds `docker-compose.yml`:
