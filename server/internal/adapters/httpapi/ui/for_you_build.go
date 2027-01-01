@@ -18,6 +18,7 @@ type forYouProjectAlertJSON = httpx.ForYouProjectAlertJSON
 // refs is absent when there are no questions or no resolved references.
 type ForYouPayloadJSON struct {
 	AbandonedHandoffs      []forYouHandoffJSON              `json:"abandoned_handoffs"`
+	Agreements             []apiv3.Agreement                `json:"agreements"`
 	Badge                  int                              `json:"badge"`
 	Compactions            []ForYouCompactionJSON           `json:"compactions"`
 	ContextSessions        []ForYouContextSessionJSON       `json:"context_sessions"`
@@ -180,6 +181,7 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 	h.markAutoDepartures(ctx, s.questions)
 	out := ForYouPayloadJSON{
 		AbandonedHandoffs:      s.handoffs,
+		Agreements:             h.forYouAgreements(ctx, actor),
 		Compactions:            s.compactions,
 		ContextSessions:        s.contextSessions,
 		Decks:                  s.decks,

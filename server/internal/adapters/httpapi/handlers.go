@@ -397,6 +397,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		StaticAssetVersion:    rt.staticAssetVersion,
 		ListStaticStylesheets: rt.listStaticStylesheets,
 		ListStaticModules:     rt.listStaticModules,
+		WaitingAgreements:     rt.deps.Agreements.WaitingAgreements,
 		LoadForYouProjectAlerts: func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON {
 			var lookup projectshttp.UIForYouAlertsLookup
 			if rt.deps.UI != nil {

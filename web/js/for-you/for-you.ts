@@ -134,12 +134,12 @@ function ptUpdateOnPlace(syncFrieze: boolean = true) {
     else if (zoneErr.firstChild) clear(zoneErr);
   }
   const title = $('.pt-h1', el);
-  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nse, nsa, nke } = waitingCounts(ptData,
+  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nse, nsa, nke, nag } = waitingCounts(ptData,
     ptRemaining() + deckEntries(ptData).length);
   const nlc = awaitingClickCount(ptData.launch_consents || []);
-  if (title) writeTitle(title, forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke), nq);
+  if (title) writeTitle(title, forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke, nag), nq);
   const ctx = $('.pt-ctx', el);
-  if (ctx) write(ctx, heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke));
+  if (ctx) write(ctx, heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke, nag));
   for (const q of ptData.questions) {
     const m = $(`.pt-q[data-rid="${q.request_id}"] .pt-qmeta`, el);
     if (m) write(m, ageQuestion(q));
@@ -320,15 +320,15 @@ function updateHeroInPlace(hero: HTMLElement, heroTitle: string, decisions: numb
 }
 
 function buildMainSections(data: ForYouData, existingMain: HTMLElement | null = null) {
-  const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards, nse, nsa, nke } = waitingCounts(data,
+  const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards, nse, nsa, nke, nag } = waitingCounts(data,
     data.questions.filter((q) => !ptState.done.has(q.request_id)).length + deckEntries(data).length);
   const nlc = awaitingClickCount(data.launch_consents || []);
   const alerts = contextAlerts(data.context_sessions);
   const unreadNote = unreadSentence(data.unread);
-  const hasWaiters = !!(nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlcCards || nse || nsa || nke);
+  const hasWaiters = !!(nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlcCards || nse || nsa || nke || nag);
 
-  let heroTitle = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke);
-  let heroLine = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke);
+  let heroTitle = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke, nag);
+  let heroLine = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke, nag);
   if (data.guide && wholeTitle(heroTitle, nq) === t('pt.nothing')) {
     heroTitle = tp('guide.title', { nom: welcomeName(getCurrentUser()) });
     heroLine = tp('guide.sub');

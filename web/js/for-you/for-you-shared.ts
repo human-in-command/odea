@@ -263,11 +263,12 @@ export function doQuestionAuthor(q: Question) {
   return doSessionName(questionAuthor(q));
 }
 
-export function forYouTitle(nq: number, nc: number, not: number, notAvailable: number = 0, np: number = 0, deco: Parameters<typeof disconnectionsTitle>[0] = [], npa: number = 0, npi: number = 0, ngp: number = 0, nur: number = 0, nlc = 0, nse = 0, nsa = 0, nke = 0) {
+export function forYouTitle(nq: number, nc: number, not: number, notAvailable: number = 0, np: number = 0, deco: Parameters<typeof disconnectionsTitle>[0] = [], npa: number = 0, npi: number = 0, ngp: number = 0, nur: number = 0, nlc = 0, nse = 0, nsa = 0, nke = 0, nag = 0) {
   if (npi) return npi === 1 ? t('pt.pending_invite_one') : t('pt.pending_invite_many', { n: npi });
   if (ngp) return ngp === 1 ? t('pt.gw_prop_one') : t('pt.gw_prop_many', { n: ngp });
   if (nur) return unapprovedRepositoriesTitle(nur);
   if (nq) return nq === 1 ? t('pt.one_decision') : t('pt.n_decisions', { n: nq });
+  if (nag) return tn('ag.n_waiting', nag);
   if (nke) return tn('ke.n_waiting', nke);
   if (nsa) return tn('sa.n_waiting', nsa);
   if (nse) return nse === 1 ? t('se.title_one') : t('se.title_many', { n: nse });
@@ -295,11 +296,12 @@ function forYouContext() {
   return t(names.length > 1 ? 'pt.await_many' : 'pt.await_one', { liste: list });
 }
 
-export function heroSentence(nq: number, nc: number, not: number, notAvailable: number = 0, np: number = 0, deco: Parameters<typeof disconnectionsTitle>[0] = [], npa: number = 0, npi: number = 0, ngp: number = 0, nur: number = 0, nlc = 0, nse = 0, nsa = 0, nke = 0) {
+export function heroSentence(nq: number, nc: number, not: number, notAvailable: number = 0, np: number = 0, deco: Parameters<typeof disconnectionsTitle>[0] = [], npa: number = 0, npi: number = 0, ngp: number = 0, nur: number = 0, nlc = 0, nse = 0, nsa = 0, nke = 0, nag = 0) {
   if (npi) return t('pt.hero_pending_invite');
   if (ngp) return t('pt.hero_gw_prop');
   if (nur) return unapprovedRepositoriesHero();
   if (nq) return forYouContext();
+  if (nag) return t('ag.hero');
   if (nke) return t('ke.hero');
   if (nsa) return t('sa.hero');
   if (nse) return t('se.hero');

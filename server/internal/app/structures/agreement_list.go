@@ -61,6 +61,11 @@ func (desk *AgreementDesk) describe(ctx context.Context, actor domain.Actor, agr
 		return shown, err
 	}
 	shown.GivenReason, shown.ThreadSubject = kept.Reason, kept.Subject
+	crew, err := desk.crews.GetCrew(ctx, agreement.OwnerUserID, agreement.CrewID)
+	if err != nil {
+		return shown, err
+	}
+	shown.CrewName = crew.Name
 	asker, isPresent, err := desk.relays.ReadRelayActor(ctx, agreement.AskerSession)
 	if err != nil {
 		return shown, err

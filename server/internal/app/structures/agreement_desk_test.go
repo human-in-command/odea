@@ -126,7 +126,7 @@ func newDesk(t *testing.T) (*AgreementDesk, *agreementStore, *gestureMaker) {
 	}
 	store.crews = []domain.CrewAtWork{{Crew: domain.Crew{ID: 1, StructureID: 1}}}
 	desk := NewAgreementDesk(memoryTx{store: store.memoryStore}, AgreementStores{
-		Agreements: store, Relays: store, Works: store, Locks: store, Seats: store, Callers: store,
+		Agreements: store, Relays: store, Works: store, Crews: store, Locks: store, Seats: store, Callers: store,
 	}, fixedClock{}, slog.New(slog.DiscardHandler))
 	maker := &gestureMaker{}
 	desk.SetGestures(maker, maker, openThreads{})

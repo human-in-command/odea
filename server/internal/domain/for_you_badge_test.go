@@ -60,6 +60,13 @@ func TestForYouBadge(t *testing.T) {
 			want: 3,
 		},
 		{
+			name: "agreements that wait for the owner counted",
+			in: ForYouBadgeCounts{
+				Agreements: 2,
+			},
+			want: 2,
+		},
+		{
 			name: "only auto departing question",
 			in: ForYouBadgeCounts{
 				Questions:              1,

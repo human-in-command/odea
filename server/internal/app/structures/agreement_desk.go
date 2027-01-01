@@ -27,6 +27,7 @@ type AgreementDesk struct {
 	agreements structuresports.AgreementRepository
 	relays     structuresports.RelayRepository
 	works      structuresports.CrewWorkRepository
+	crews      structuresports.CrewRepository
 	locks      structuresports.CrewLockRepository
 	seats      structuresports.CrewSeatRepository
 	callers    structuresports.CallerRepository
@@ -39,7 +40,7 @@ type AgreementDesk struct {
 
 func NewAgreementDesk(txMgr ports.TxManager, stores AgreementStores, clock ports.Clock, logger *slog.Logger) *AgreementDesk {
 	return &AgreementDesk{
-		txMgr: txMgr, agreements: stores.Agreements, relays: stores.Relays, works: stores.Works, locks: stores.Locks, seats: stores.Seats, callers: stores.Callers,
+		txMgr: txMgr, agreements: stores.Agreements, relays: stores.Relays, works: stores.Works, crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, callers: stores.Callers,
 		clock: clock, logger: logger,
 	}
 }

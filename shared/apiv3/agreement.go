@@ -3,6 +3,8 @@ package apiv3
 type Agreement struct {
 	ID            int64          `json:"id"`
 	CrewID        int64          `json:"crew_id"`
+	CrewName      string         `json:"crew_name,omitempty"`
+	Gesture       string         `json:"gesture"`
 	StructureID   int64          `json:"structure_id"`
 	State         AgreementState `json:"state"`
 	Act           string         `json:"act"`

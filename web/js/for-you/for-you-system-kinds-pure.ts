@@ -28,7 +28,7 @@ export type Choice = {
   path: string;
   body: Record<string, unknown>;
   toast?: string;
-  reason?: {field: string, placeholder: string};
+  reason?: {field: string, placeholder: string, required?: boolean};
   stays?: boolean;
   result?: 'gateway';
 };

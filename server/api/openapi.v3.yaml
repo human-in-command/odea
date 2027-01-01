@@ -1193,6 +1193,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/agreements:
+    get:
+      operationId: get_agreements
+      summary: List the agreements that wait for the seat of the caller, or for the owner
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/agreements/{agreement_id}/answer:
+    post:
+      operationId: post_agreements_agreement_id_answer
+      summary: Accept or refuse what a seat below asks; a refusal needs a reason
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+      parameters:
+        - name: agreement_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/breadcrumbs:
     get:
       operationId: get_breadcrumbs
