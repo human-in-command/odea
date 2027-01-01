@@ -130,6 +130,7 @@ type newThreadLaunchBody struct {
 	Because                string  `json:"because"`
 	// Lightweight JSON Schema (object with required properties and scalar/array/object types) activating ephemeral task worker mode. Accepted strictly for agent sessions; UI endpoints reject it with 403.
 	OutputSchema json.RawMessage `json:"output_schema" api:"type=object,null"`
+	Seat         string          `json:"seat" api:"null,max=40"`
 	NewThread    *newThreadBody  `json:"new_thread" api:"required,nonnull"`
 	_            string          `api:"unread,name=mode,null,max=20"`
 }

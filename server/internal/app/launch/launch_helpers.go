@@ -268,6 +268,7 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 		warning:       warning,
 		resolvedRepo:  resolvedRepo,
 		resolvedCWD:   resolvedCWD,
+		level:         domain.LaunchedLevel(sel.Tool, sel.Model, sel.effort, rank, choices, legacy),
 		confirmMajor:  confirmMajor,
 	}, nil
 }
@@ -401,6 +402,7 @@ type launchCreationInput struct {
 	newThreadSubject         string
 	ownerAccounts            []domain.ToolAccount
 	now                      time.Time
+	level                    domain.CognitiveLevel
 }
 
 func launchCreationInputFor(ownerUserID int64, actor domain.Actor, in LaunchSessionInput, mach domain.Machine, threadID int64, inTeamThread, docsAttachedDuringCreate bool, attachedDocs []domain.AttachedDocSummary, sel launchSelection, rank int, levelFallback *domain.LevelFallback, warning, resolvedRepo, resolvedCWD string, originThreadID, approvedBy int64, taskContract *domain.TaskContract, newThreadSubject string, ownerAccounts []domain.ToolAccount, now time.Time) launchCreationInput {
@@ -432,6 +434,7 @@ type launchCreationResult struct {
 	action        domain.Action
 	briefMsgIDPtr *int64
 	attachedDocs  []domain.AttachedDocSummary
+	seat          *domain.LaunchedSeat
 }
 
 func (s *Service) persistLaunchAction(ctx context.Context, input launchCreationInput) (launchCreationResult, error) {
@@ -506,7 +509,11 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 	if err := s.ConsumeMaxLevelApproval(txCtx, input.actor, input.approvedBy, "spawn", &actionID, nil); err != nil {
 		return launchCreationResult{}, err
 	}
-	return launchCreationResult{action: createdAction, briefMsgIDPtr: briefMsgIDPtr, attachedDocs: attachedDocs}, nil
+	seat, err := s.reserveLaunchedSeatInTx(txCtx, input, actionID)
+	if err != nil {
+		return launchCreationResult{}, err
+	}
+	return launchCreationResult{action: createdAction, briefMsgIDPtr: briefMsgIDPtr, attachedDocs: attachedDocs, seat: seat}, nil
 }
 
 func buildLaunchActionParams(input launchCreationInput, briefText, instruction string, briefMsgIDPtr *int64, attachedDocs []domain.AttachedDocSummary) ([]byte, error) {

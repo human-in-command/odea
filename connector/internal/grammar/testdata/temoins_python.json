@@ -874,6 +874,7 @@
           "account": null,
           "approved_by": null,
           "because": null,
+          "seat": null,
           "output_schema": null,
           "confirm_paused_role": false,
           "replaces": null
@@ -925,6 +926,7 @@
           "account": null,
           "approved_by": null,
           "because": null,
+          "seat": null,
           "output_schema": null,
           "confirm_paused_role": false,
           "replaces": null
@@ -972,6 +974,7 @@
           "account": null,
           "approved_by": null,
           "because": null,
+          "seat": null,
           "output_schema": null,
           "confirm_paused_role": false,
           "replaces": null

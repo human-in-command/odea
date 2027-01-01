@@ -63,6 +63,7 @@ type LaunchSessionInput struct {
 	Because string
 	// OutputSchema activates ephemeral task worker mode when non-empty (agents only).
 	OutputSchema json.RawMessage
+	Seat         string
 }
 
 type LaunchSessionResult struct {
@@ -79,6 +80,7 @@ type LaunchSessionResult struct {
 	Warning      string
 	AttachedDocs []domain.AttachedDocSummary
 	TaskContract *domain.TaskContract
+	Seat         *domain.LaunchedSeat
 }
 
 type ActionResultInput struct {
@@ -215,5 +217,6 @@ type launchFinalized struct {
 	warning       string
 	resolvedRepo  string
 	resolvedCWD   string
+	level         domain.CognitiveLevel
 	confirmMajor  *domain.Installation
 }

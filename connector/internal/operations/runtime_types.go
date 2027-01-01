@@ -187,6 +187,7 @@ type launchRequestBody struct {
 	OutputSchema           json.RawMessage `json:"output_schema,omitempty"`
 	NewThread              *newThreadBody  `json:"new_thread,omitempty"`
 	ThreadID               int64           `json:"thread_id,omitempty"`
+	Seat                   string          `json:"seat,omitempty"`
 }
 
 type newThreadBody struct {

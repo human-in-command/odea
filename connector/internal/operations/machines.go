@@ -210,7 +210,7 @@ func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string,
 		} else {
 			path = "/api/v3/sessions/launch"
 		}
-	} else if hasOutputSchema {
+	} else if hasOutputSchema || body.Seat != "" {
 		body.ThreadID, _ = a.Int64("thread")
 		path = "/api/v3/sessions/spawn"
 	}
@@ -266,6 +266,9 @@ func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, strin
 	}
 	if a.Bool("because") {
 		body.Because = a.String("because")
+	}
+	if a.Bool("seat") {
+		body.Seat = a.String("seat")
 	}
 	if text != nil && trimPySpace(*text) != "" {
 		body.Brief = *text
@@ -385,6 +388,9 @@ func formatSpawnOutput(a A, r *apiv3.LaunchResult, raw json.RawMessage, fresh, h
 	}
 	if w := derefStr(r.Warning); w != "" {
 		tail += "\n" + w
+	}
+	if line := spawnSeatLine(a.String("seat"), r.Seat); line != "" {
+		tail += "\n" + line
 	}
 	targetDesc := displayedTool + " on " + a.String("machine")
 	if quadExtra := formatSpawnQuadExtra(r, r.Action.Parameters); len(quadExtra) > 0 {
