@@ -185,6 +185,21 @@ func TestOnlyTheSeatAboveOrTheOwnerAnswers(t *testing.T) {
 	}
 }
 
+func TestAnAgreementOfAnotherAccountIsNotFound(t *testing.T) {
+	desk, _, _ := newDesk(t)
+	_ = desk.AskAgreement(context.Background(), bySeat(), closer)
+	stranger := domain.Actor{Kind: domain.ActorSession, UserID: 2, SessionID: 50}
+	for name, actor := range map[string]domain.Actor{"screen": bob, "session": stranger} {
+		_, err := desk.AnswerAgreement(context.Background(), actor, 1, domain.AgreementAnswer{IsAccepted: true})
+		if !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+		if _, missing := desk.AnswerAgreement(context.Background(), actor, 99, domain.AgreementAnswer{IsAccepted: true}); !errors.Is(missing, domain.ErrNotFound) {
+			t.Errorf("%s: a missing agreement gives %v", name, missing)
+		}
+	}
+}
+
 func TestAnAgreedGestureIsMadeInTheNameOfTheRelay(t *testing.T) {
 	desk, store, maker := newDesk(t)
 	_ = desk.AskAgreement(context.Background(), bySeat(), closer)

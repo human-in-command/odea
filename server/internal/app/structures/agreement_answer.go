@@ -3,6 +3,7 @@ package structures
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -16,6 +17,9 @@ func (desk *AgreementDesk) AnswerAgreement(ctx context.Context, actor domain.Act
 	found, err := desk.agreements.FindAgreement(ctx, agreementID)
 	if err != nil {
 		return domain.CrewAgreement{}, err
+	}
+	if found.OwnerUserID != actor.UserID {
+		return domain.CrewAgreement{}, fmt.Errorf("agreement %d: %w", agreementID, domain.ErrNotFound)
 	}
 	var agreement domain.CrewAgreement
 	var asker domain.Actor
