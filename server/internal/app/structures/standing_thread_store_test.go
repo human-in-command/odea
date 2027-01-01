@@ -32,7 +32,9 @@ func (store *threadStore) ListStandingThreads(_ context.Context, crewID int64) (
 	var origins []domain.CrewThreadOrigin
 	for _, opened := range store.opened {
 		if opened.origin.CrewID == crewID && opened.origin.IsKept {
-			origins = append(origins, opened.origin)
+			origin := opened.origin
+			origin.IsClosed = opened.isClosed
+			origins = append(origins, origin)
 		}
 	}
 	return origins, nil

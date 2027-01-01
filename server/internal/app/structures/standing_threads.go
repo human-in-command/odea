@@ -18,6 +18,12 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	if err != nil {
 		return err
 	}
+	closed := make(map[int64]bool, len(known))
+	for _, origin := range known {
+		if origin.IsClosed {
+			closed[origin.ThreadID] = true
+		}
+	}
 	change := plan.SettleStandingThreads(known)
 	if err := s.threads.LeaveStandingThreads(ctx, change.Left, now); err != nil {
 		return err
@@ -66,8 +72,10 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 		if err := s.threads.PinThreadDocuments(ctx, threadID, version.PinsOf(thread, chosen), now); err != nil {
 			return err
 		}
-		if err := s.settleStandingThreadWakeups(ctx, crew, former, version, threadID, thread, now); err != nil {
-			return err
+		if !closed[threadID] {
+			if err := s.settleStandingThreadWakeups(ctx, crew, former, version, threadID, thread, now); err != nil {
+				return err
+			}
 		}
 	}
 	return s.threadEntries.SettleCrewWakes(ctx, crew.ID)

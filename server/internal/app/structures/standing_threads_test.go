@@ -129,3 +129,26 @@ func TestWithdrawnPlanWakeupStaysWithdrawnUntilVersionChangesIt(t *testing.T) {
 		t.Fatalf("changed wakeup not created in v3: %+v", store.wakeups)
 	}
 }
+
+func TestClosedStandingThreadCreatesNoPlanWakeups(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	draft := supportDraft()
+	structure := created(t, service, alice, draft)
+	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	store.opened[0].isClosed = true
+
+	next := draft
+	next.Plan.Threads = slices.Clone(draft.Plan.Threads)
+	next.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
+		{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Ping"},
+	}
+	if _, err := service.Save(ctx, alice, structure, 1, next, false); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if len(store.wakeups) != 0 {
+		t.Fatalf("closed standing thread created wakeups: %+v", store.wakeups)
+	}
+}

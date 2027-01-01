@@ -11,6 +11,7 @@ type CrewThreadOrigin struct {
 	OpenedBy    SeatKey
 	End         PlanThreadEnd
 	IsKept      bool
+	IsClosed    bool
 }
 
 func (origin CrewThreadOrigin) Origin() StructureOrigin {
