@@ -1,11 +1,5 @@
 package domain
 
-type AgreementTarget struct {
-	Asked     RecordedActor
-	Address   string
-	IsForeign bool
-}
-
 type NeededAgreement struct {
 	OwnerUserID int64
 	CrewID      int64
