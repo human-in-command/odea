@@ -106,7 +106,7 @@ func (*Agent) ShortName() string { return AgentTool }
 func (*Agent) Label() string     { return "Cursor (cursor-agent)" }
 
 func (*Agent) TestedRange() toolcompat.VersionRange {
-	return toolcompat.VersionRange{Min: "2026.5.0", Max: "2026.12.31"}
+	return toolcompat.Tested(AgentTool)
 }
 
 func (a *Agent) WireTrust(judge func(folder string) bool) {

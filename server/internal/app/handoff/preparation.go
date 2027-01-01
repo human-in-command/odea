@@ -149,6 +149,7 @@ func (s *Service) arbitrateHandoffLaunch(
 		installations = filtered
 	}
 	installations = domain.InstallationsForProject(installations, project.accounts, project.marks)
+	installations = domain.WithoutInstallationsAwaitingMajorConfirmation(installations)
 	if len(installations) == 0 {
 		return handoffArbitrationResult{}, nil
 	}

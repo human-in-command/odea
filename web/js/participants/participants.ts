@@ -27,6 +27,7 @@ import { t as tr } from '../i18n/i18n.ts';
 import { gauge, measuresText, toolIcon } from './participants-gauge.ts';
 import { addButton, attachThreadStrip, leaveStrip, participantActions, readLaunch,
   setStrip } from './participants-actions.ts';
+import { sessionsFold } from '../threads/thread-delegations.ts';
 
 export { GAUGE_THRESHOLD, gauge, measureAge, measuresText } from './participants-gauge.ts';
 export { openNewThread, orphelinesEndPropose, readListening, updateMarksListening } from './participants-actions.ts';
@@ -320,7 +321,7 @@ export function peopleCard(t: ThreadView, codes?: SpeakerCodes): HTMLElement & {
       maPill,
       h('span', { class: 'pt-fill' }),
       h('span', { class: 'ppl-actions' }, addition)),
-    body, threadGuests(t), zone);
+    body, threadGuests(t), sessionsFold(t.id), zone);
   if (addition) card.updateLaunch = () => {
     readLaunch(t.id).then((data) => { if (data) updateOffersOpen(data); });
   };

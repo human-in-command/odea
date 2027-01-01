@@ -191,17 +191,17 @@
   "machines": {
     "h2Line1": "一个 Odea。",
     "h2Line2": "智能体遍布各处。",
-    "lead": "单处部署 Odea，通过经签名的 Go 连接器接入 Linux 与 Windows 主机（macOS 暂时无法使用），让所有人汇入同一批话题。",
+    "lead": "单处部署 Odea，通过经签名的 Go 连接器接入 Linux 与 Windows 主机（macOS 目前仅在测试机上试用过），让所有人汇入同一批话题。",
     "tabs": {
       "live": "在线机器",
       "diagram": "连接方式"
     },
     "alts": {
-      "live": "机器界面，展示已连接的 Linux 与 Windows 主机（macOS 暂时无法使用）、检测到的工具、已批准项目、全局 MCP 审计与活跃会话",
+      "live": "机器界面，展示已连接的 Linux 与 Windows 主机（macOS 目前仅在测试机上试用过）、检测到的工具、已批准项目、全局 MCP 审计与活跃会话",
       "diagram": "以单个 Odea 为中心，连接三位成员及其设备"
     },
     "captions": {
-      "live": "已连接的 Linux 与 Windows 主机（macOS 暂时无法使用），展示检测到的工具、已批准项目、全局 MCP 审计与活跃会话。",
+      "live": "已连接的 Linux 与 Windows 主机（macOS 目前仅在测试机上试用过），展示检测到的工具、已批准项目、全局 MCP 审计与活跃会话。",
       "diagram": "只需安装一次 Odea。每位同事接入自己的设备与官方 CLI 工具，所有人都在相同的共享话题中协作。"
     }
   },

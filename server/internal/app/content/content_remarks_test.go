@@ -179,7 +179,7 @@ func TestAddDeckGlobalRemarkAndParentAnchor(t *testing.T) {
 	svc := newRemarksTestService(nil, repo, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
-	res, err := svc.AddDeckGlobalRemark(context.Background(), op, 9, 10, "  looks good  ", nil, nil)
+	res, err := svc.AddDeckGlobalRemark(context.Background(), op, 9, 10, "  looks good  ", nil, false, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -187,7 +187,7 @@ func TestAddDeckGlobalRemarkAndParentAnchor(t *testing.T) {
 		t.Fatalf("unexpected result: %+v", res)
 	}
 
-	_, err = svc.AddDeckGlobalRemark(context.Background(), op, 9, 10, "   ", nil, nil)
+	_, err = svc.AddDeckGlobalRemark(context.Background(), op, 9, 10, "   ", nil, false, nil)
 	var ref *domain.Refusal
 	if !errors.As(err, &ref) || ref.Status != 422 {
 		t.Fatalf("expected 422 refusal on empty remark, got %v", err)
@@ -301,7 +301,7 @@ func TestHumanRemarkOnFirstDraftWakesOwnerAndKeepsDraft(t *testing.T) {
 			Breadcrumbs:        warn,
 		}, nil, clk, domain.SecretKeyRing{})
 
-		res, err := svc.AddDeckGlobalRemark(context.Background(), operator, 9, 10, "Add a cost panel", nil, nil)
+		res, err := svc.AddDeckGlobalRemark(context.Background(), operator, 9, 10, "Add a cost panel", nil, false, nil)
 		if err != nil {
 			t.Fatalf("AddDeckGlobalRemark on draft: %v", err)
 		}
@@ -334,7 +334,7 @@ func TestHumanRemarkOnFirstDraftWakesOwnerAndKeepsDraft(t *testing.T) {
 			Breadcrumbs:        warn,
 		}, nil, clk, domain.SecretKeyRing{})
 
-		res, err := svc.AddDeckGlobalRemark(context.Background(), operator, 9, 10, "Wait for send", nil, nil)
+		res, err := svc.AddDeckGlobalRemark(context.Background(), operator, 9, 10, "Wait for send", nil, false, nil)
 		if err != nil {
 			t.Fatalf("AddDeckGlobalRemark on ready: %v", err)
 		}
