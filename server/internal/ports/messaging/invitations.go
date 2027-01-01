@@ -21,12 +21,6 @@ type OfflineInvitationInput struct {
 	AgreementID     int64
 }
 
-type OfflineInvitation struct {
-	ID        int64
-	ReadsFrom int64
-	IsCreated bool
-}
-
 type PendingAgentInviteRepository interface {
 	CreateOrReusePendingAgentInvite(ctx context.Context, inv domain.PendingAgentInvite) (domain.PendingAgentInvite, bool, error)
 	GetPendingAgentInvite(ctx context.Context, inviteID int64) (domain.PendingAgentInvite, error)
