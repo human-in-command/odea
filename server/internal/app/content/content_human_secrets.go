@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -75,7 +76,7 @@ func humanSecretLabel(in EntrustSecretInput) (string, *domain.Refusal) {
 	if label == "" {
 		label = strings.TrimSpace(in.Note)
 	}
-	if len(label) == 0 || len(label) > domain.HumanSecretLabelMaxLen {
+	if len(label) == 0 || utf8.RuneCountInString(label) > domain.HumanSecretLabelMaxLen {
 		return "", domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("Secret label must be between 1 and %d characters.", domain.HumanSecretLabelMaxLen),

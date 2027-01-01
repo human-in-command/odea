@@ -3,6 +3,7 @@ package structures
 import (
 	"encoding/json"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -25,6 +26,10 @@ type agentInstallCrewBody struct {
 	Reason       string `json:"reason" api:"max=500"`
 }
 
+type agentValidateStructureBody struct {
+	Reason string `json:"reason" api:"required,min=1,max=500"`
+}
+
 type agentStructureListJSON struct {
 	structureListJSON
 	Text string `json:"text"`
@@ -41,8 +46,16 @@ type agentStructureJSON struct {
 	Crews            []agentCrewJSON                                `json:"crews"`
 	HiddenCrews      int                                            `json:"hidden_crews"`
 	ComparedWith     int                                            `json:"compared_with,omitempty"`
-	Comparison       *structureComparisonJSON                       `json:"comparison,omitempty"`
+	Comparison       *httpx.StructureComparisonJSON                 `json:"comparison,omitempty"`
+	Request          *agentStructureRequestJSON                     `json:"request,omitempty"`
 	Text             string                                         `json:"text"`
+}
+
+type agentStructureRequestJSON struct {
+	ID      int64                       `json:"id"`
+	Gesture domain.CrewChangeGesture    `json:"gesture"`
+	Version int                         `json:"version"`
+	State   domain.StructureChangeState `json:"state"`
 }
 
 type agentCrewJSON struct {
@@ -82,8 +95,11 @@ func sheetToJSON(sheet domain.StructureSheet, text string) agentStructureJSON {
 	for _, crew := range sheet.Crews {
 		shown.Crews = append(shown.Crews, agentCrewToJSON(crew))
 	}
+	if asked := sheet.Request; asked != nil {
+		shown.Request = &agentStructureRequestJSON{ID: asked.ID, Gesture: asked.Gesture, Version: asked.Version, State: asked.State}
+	}
 	if sheet.Comparison != nil {
-		comparison := comparisonToJSON(*sheet.Comparison)
+		comparison := httpx.StructureComparisonOf(*sheet.Comparison)
 		shown.Comparison = &comparison
 	}
 	return shown

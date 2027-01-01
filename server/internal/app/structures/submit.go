@@ -1,0 +1,160 @@
+package structures
+
+import (
+	"context"
+	"errors"
+
+	"odea/server/internal/domain"
+)
+
+func (s *Service) newChange(editor domain.StructureEditor, gesture domain.CrewChangeGesture, target domain.StructureVersion, base int, reason string) domain.StructureChangeRecord {
+	return domain.StructureChangeRecord{
+		StructureID: target.StructureID, Version: target.Number, BaseVersion: base, Gesture: gesture, State: domain.StructureChangeApplied,
+		AuthorSessionID: editor.SessionID, Reason: reason, CreatedAt: s.clock.Now(),
+	}
+}
+
+func (s *Service) submit(ctx context.Context, editor domain.StructureEditor, caller domain.StructureCaller, answer domain.StructureAnswer,
+	change crewChange, isConfirmed bool,
+) (*domain.StructureChangeRecord, error) {
+	if answer.Verdict == domain.StructureVerdictYes {
+		answer = caller.AskMoves(change.moves)
+	}
+	switch answer.Verdict {
+	case domain.StructureVerdictYes:
+		return nil, s.apply(ctx, editor, caller, change, isConfirmed)
+	case domain.StructureVerdictAgreement:
+		return s.ask(ctx, editor, caller, change)
+	}
+	return nil, answer.ChangeRefusal()
+}
+
+func (s *Service) checkAskedChanges(ctx context.Context, ownerUserID int64, change crewChange, lastValidated int) error {
+	base, err := s.versions.GetStructureVersion(ctx, ownerUserID, change.record.StructureID, change.record.BaseVersion)
+	if err != nil {
+		return err
+	}
+	comparison := domain.CompareStructures(base.Snapshot(), change.target.Snapshot())
+	if refusal := domain.CheckStructureRequestChanges(change.record, lastValidated, comparison); refusal != nil {
+		return refusal
+	}
+	return nil
+}
+
+func (s *Service) ask(ctx context.Context, editor domain.StructureEditor, caller domain.StructureCaller, change crewChange) (*domain.StructureChangeRecord, error) {
+	asked := change.record
+	if refusal := domain.CheckStructureRequestReason(asked.Reason); refusal != nil {
+		return nil, refusal
+	}
+	asked.State, asked.Crews = domain.StructureChangePending, change.touched()
+	pending, err := s.changes.ListPendingStructureChanges(ctx, editor.OwnerUserID, change.structureIDs(), change.crewIDs())
+	if err != nil {
+		return nil, err
+	}
+	replaced, refusal := caller.ReplacesRequests(asked, pending)
+	if refusal != nil {
+		return nil, refusal
+	}
+	for _, changeID := range replaced {
+		if err := s.changes.CloseStructureChange(ctx, editor.OwnerUserID, domain.StructureChangeRecord{ID: changeID, State: domain.StructureChangeOutdated}, s.clock.Now()); err != nil {
+			return nil, err
+		}
+	}
+	if asked.ID, err = s.changes.RecordStructureChange(ctx, editor.OwnerUserID, asked); err != nil {
+		return nil, err
+	}
+	for _, move := range change.moves {
+		if !caller.Sees(move.Crew) {
+			asked.HiddenCrews++
+		}
+	}
+	return &asked, nil
+}
+
+func (s *Service) apply(ctx context.Context, editor domain.StructureEditor, caller domain.StructureCaller, change crewChange, isConfirmed bool) error {
+	if refusal := caller.CheckCrewMoves(change.moves, isConfirmed); refusal != nil {
+		return refusal
+	}
+	record := change.record
+	record.Crews = change.touched()
+	switch record.Gesture {
+	case domain.CrewChangeInstall:
+		crewID, err := s.crews.CreateCrew(ctx, editor.OwnerUserID, domain.Crew{
+			StructureID: record.StructureID, Version: record.Version, RepositoryID: record.Setup.RepositoryID,
+			Name: record.Setup.Name, Mode: record.Setup.Mode, CreatedAt: s.clock.Now(),
+		})
+		if err != nil {
+			return err
+		}
+		record.Crews = []domain.StructureChangeCrew{{CrewID: crewID, CrewName: record.Setup.Name, Mode: record.Setup.Mode}}
+	case domain.CrewChangeValidate:
+		if err := s.versions.ValidateStructureVersion(ctx, editor.OwnerUserID, record.StructureID, record.Version, s.clock.Now()); err != nil {
+			return err
+		}
+	}
+	if err := s.move(ctx, editor.OwnerUserID, change); err != nil {
+		return err
+	}
+	if record.ID != 0 {
+		if err := s.changes.CloseStructureChange(ctx, editor.OwnerUserID, record, s.clock.Now()); err != nil {
+			return err
+		}
+	} else if _, err := s.changes.RecordStructureChange(ctx, editor.OwnerUserID, record); err != nil {
+		return err
+	}
+	return s.closeOutdated(ctx, editor.OwnerUserID, change)
+}
+
+func (s *Service) closeOutdated(ctx context.Context, ownerUserID int64, applied crewChange) error {
+	pending, err := s.changes.ListPendingStructureChanges(ctx, ownerUserID, applied.structureIDs(), applied.crewIDs())
+	if err != nil {
+		return err
+	}
+	for _, request := range pending {
+		target, stands, err := s.stillStands(ctx, ownerUserID, request)
+		if err != nil {
+			return err
+		}
+		if stands {
+			continue
+		}
+		request.State = domain.StructureChangeOutdated
+		if err := s.close(ctx, ownerUserID, target.Name, request); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) close(ctx context.Context, ownerUserID int64, structureName string, request domain.StructureChangeRecord) error {
+	if err := s.changes.CloseStructureChange(ctx, ownerUserID, request, s.clock.Now()); err != nil {
+		return err
+	}
+	return s.tellAuthor(ctx, structureName, request)
+}
+
+func (s *Service) tellAuthor(ctx context.Context, structureName string, request domain.StructureChangeRecord) error {
+	if request.AuthorSessionID == nil {
+		return nil
+	}
+	return s.seats.TellSession(ctx, *request.AuthorSessionID, request.LineToAuthor(structureName), s.clock.Now())
+}
+
+func (s *Service) stillStands(ctx context.Context, ownerUserID int64, request domain.StructureChangeRecord) (domain.StructureRecord, bool, error) {
+	target, err := s.structures.GetStructure(ctx, ownerUserID, request.StructureID)
+	if err != nil {
+		return target, false, err
+	}
+	crews := map[int64]domain.Crew{}
+	for _, touched := range request.Crews {
+		crew, err := s.crews.GetCrew(ctx, ownerUserID, touched.CrewID)
+		if errors.Is(err, domain.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return target, false, err
+		}
+		crews[crew.ID] = crew
+	}
+	return target, request.StillStands(target, crews), nil
+}

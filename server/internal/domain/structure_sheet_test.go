@@ -54,14 +54,21 @@ func TestRenderStructureSaved(t *testing.T) {
 		change func(*StructureSheet)
 		want   string
 	}{
-		"beside a validated version": {func(*StructureSheet) {}, "Crews stay on version 3 until the owner validates this one."},
+		"beside a validated version": {func(*StructureSheet) {}, "Crews stay on version 3 until the owner validates this one. To ask for it: odea structure validate 5 --version 4 --reason \"<why>\"."},
 		"followed":                   {func(sheet *StructureSheet) { sheet.Record.LastValidated, sheet.Crews[0].Crew.Version = 0, 4 }, "It already applies to 1 crew."},
 		"alone": {func(sheet *StructureSheet) {
-			sheet.Record.LastValidated, sheet.Crews, sheet.IsInstallable = 0, nil, true
+			sheet.Record.LastValidated, sheet.Crews, sheet.Install = 0, nil, allowGesture(StructureReasonForeseen)
 		}, "odea structure install 5 --version 4"},
 		"with the owner": {func(sheet *StructureSheet) {
-			sheet.Record.LastValidated, sheet.Crews, sheet.AloneRefusal = 0, nil, CheckDraftWithoutOwner(sheet.Version.Plan).ChangeRefusal()
-		}, "it opens the outside"},
+			sheet.Record.LastValidated, sheet.Crews, sheet.Install = 0, nil, CheckDraftWithoutOwner(sheet.Version.Plan)
+		}, "it opens the outside (thread \"One invoice\"). Propose the structure to the owner, who may validate it. To ask for it: odea structure validate 5"},
+		"after a yes of the owner": {func(sheet *StructureSheet) {
+			sheet.Record.LastValidated, sheet.Crews, sheet.Install = 0, nil, askOwner("Someone else wrote it.")
+		}, "Someone else wrote it. Installing it asks the owner first: odea structure install 5 --version 4 --name \"<crew name>\" --reason \"<why>\""},
+		"while a request waits": {func(sheet *StructureSheet) {
+			sheet.Record.LastValidated = 0
+			sheet.Request = &StructureChangeRecord{ID: 12, Gesture: CrewChangeEditDraft, Version: 4, BaseVersion: 3}
+		}, "Request #12 waits for the owner: crews stay on version 3 until then. The answer reaches you in this session."},
 		"unfinished": {func(sheet *StructureSheet) {
 			sheet.Missing = ValidateStructure(Structure{Name: "Support"})
 		}, "Not ready to be put to work: What the structure is for"},
@@ -81,5 +88,20 @@ func TestRenderStructureList(t *testing.T) {
 	}
 	if !strings.Contains(RenderStructureList(nil), "odea structure new") {
 		t.Error("an empty list does not say how to start")
+	}
+}
+
+func TestARequestIsToldInsteadOfTheSheet(t *testing.T) {
+	sheet := supportSheet()
+	if RenderStructureInstalled(sheet) != RenderStructureSheet(sheet) || RenderStructureAsked(sheet) != RenderStructureSheet(sheet) {
+		t.Error("a change made at once does not show the sheet")
+	}
+	sheet.Request = &StructureChangeRecord{ID: 12, Gesture: CrewChangeInstall, Version: 4}
+	if text := RenderStructureInstalled(sheet); text != "Request #12 waits for the owner: the crew is not installed yet. The answer reaches you in this session." {
+		t.Errorf("install: %s", text)
+	}
+	sheet.Request.Gesture = CrewChangeValidate
+	if text := RenderStructureAsked(sheet); !strings.HasPrefix(text, "Request #12 waits for the owner: version 4 is not validated yet.") || !strings.Contains(text, "Compared with version 3:") {
+		t.Errorf("validate: %s", text)
 	}
 }

@@ -77,10 +77,27 @@ func (store *memoryStore) LockStructure(ctx context.Context, ownerUserID, struct
 func (store *memoryStore) GetStructure(_ context.Context, ownerUserID, structureID int64) (domain.StructureRecord, error) {
 	for _, record := range store.records {
 		if record.ID == structureID && record.OwnerUserID == ownerUserID {
-			return record, nil
+			return store.withRequests(record), nil
 		}
 	}
 	return domain.StructureRecord{}, domain.ErrNotFound
+}
+
+func (store *memoryStore) withRequests(record domain.StructureRecord) domain.StructureRecord {
+	isHeld := func(number int) bool {
+		return slices.ContainsFunc(store.changes, func(change domain.StructureChangeRecord) bool {
+			return change.StructureID == record.ID && change.Version == number && change.Gesture == domain.CrewChangeEditDraft && change.State != domain.StructureChangeApplied
+		})
+	}
+	for record.LastOpen = record.LastVersion; record.LastOpen > 0 && isHeld(record.LastOpen); {
+		record.LastOpen--
+	}
+	for _, change := range store.changes {
+		if change.StructureID == record.ID && change.Gesture == domain.CrewChangeValidate && change.Version == record.FollowedVersion() {
+			record.IsHeldBack = change.State != domain.StructureChangeApplied
+		}
+	}
+	return record
 }
 
 func (store *memoryStore) ListStructures(_ context.Context, ownerUserID int64) ([]domain.StructureRecord, error) {
@@ -215,7 +232,7 @@ func TestADraftIsCreatedSavedAndValidated(t *testing.T) {
 	_, err = service.Validate(ctx, alice, 1, 2, 0, Decision{})
 	wantRefusal(t, "validate an unfinished draft", err, apiv3.CodeInvalidField)
 	_, err = service.Validate(ctx, helper, 1, 1, 0, Decision{})
-	wantRefusal(t, "an agent validates", err, apiv3.CodeNotOwner)
+	wantRefusal(t, "an agent validates without a reason", err, apiv3.CodeInvalidField)
 	if store.records[0].LastValidated != 0 {
 		t.Error("a refused validation was written")
 	}

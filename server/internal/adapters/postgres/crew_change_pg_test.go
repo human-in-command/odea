@@ -225,7 +225,9 @@ func TestASessionThatArrivesDuringAChangeIsToldPG(t *testing.T) {
 	if err := <-removed; err != nil {
 		t.Fatalf("remove the crew: %v", err)
 	}
-	bench.open(crew)
+	if left := bench.id(`SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND ended_at IS NULL`, crew); left != 0 {
+		t.Errorf("the removed crew holds %d places", left)
+	}
 	bench.told(arriving, 1)
 	bench.told(lead, 1)
 }

@@ -9,7 +9,7 @@ type StructureSheet struct {
 	HiddenCrews    int
 	ComparedWith   int
 	Comparison     *StructureComparison
-	AloneRefusal   *Refusal
-	IsInstallable  bool
+	Install        StructureAnswer
+	Request        *StructureChangeRecord
 	Human          WelcomeAskHuman
 }

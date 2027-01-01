@@ -16,6 +16,10 @@ func (store *oneStructure) ListStructures(context.Context, int64) ([]domain.Stru
 	return []domain.StructureRecord{store.record}, nil
 }
 
+func (store *oneStructure) LockStructureCrews(context.Context, int64, int64) ([]domain.CrewAtWork, error) {
+	return store.crews, nil
+}
+
 func (store *oneStructure) GetStructureCaller(context.Context, int64, int64) (domain.StructureCaller, error) {
 	return domain.StructureCaller{Sessions: []int64{9}}, nil
 }
@@ -58,5 +62,20 @@ func TestAnAgentWritesAndReadsAStructure(t *testing.T) {
 		if got := callAsAgent(store, http.MethodGet, path, ""); got.Code != http.StatusUnprocessableEntity {
 			t.Errorf("%s = %d %s", path, got.Code, got.Body)
 		}
+	}
+}
+
+func TestAnAgentAsksForAValidation(t *testing.T) {
+	store := &oneStructure{}
+	const withOwner = `],"threads":[{"key":"owner","name":"With the owner","goal":"Report.","end":{"kind":"never"},"participants":[` +
+		`{"party":"owner","entry":"present","woken_by_all":true},{"party":"seat","seat":"desk","entry":"present","woken_by_all":true}]}]}`
+	ready := strings.Replace(strings.Replace(draftText, `"purpose":""`, `"purpose":"Answers customers"`, 1), "]}", withOwner, 1)
+	callAsAgent(store, http.MethodPost, "/structures", `{"structure":{`+ready+`}}`)
+	asked := callAsAgent(store, http.MethodPost, "/structures/5/versions/1/validate", `{"reason":"It held two weeks"}`)
+	if got := asked.Body.String(); asked.Code != http.StatusCreated || !strings.Contains(got, `"gesture":"validate","version":1,"state":"pending"`) || !strings.Contains(got, `"text":"Request #`) {
+		t.Errorf("asked = %d %s", asked.Code, got)
+	}
+	if bare := callAsAgent(store, http.MethodPost, "/structures/5/versions/1/validate", `{}`); bare.Code != http.StatusUnprocessableEntity {
+		t.Errorf("asked without a reason = %d %s", bare.Code, bare.Body)
 	}
 }

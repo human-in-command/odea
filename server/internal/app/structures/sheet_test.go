@@ -37,7 +37,7 @@ func TestWhatAnAgentReadsIsSentBackAsNoChange(t *testing.T) {
 
 	text.Plan.Seats[0].Brief = "Answer."
 	saved, err := service.SaveText(ctx, helper, structure, 1, text, "Shorter")
-	if err != nil || saved.Version.Number != 2 || saved.Version.Documents["rules"] != 7 || saved.ComparedWith != 1 || len(saved.Comparison.Changes) != 1 || !saved.IsInstallable {
+	if err != nil || saved.Version.Number != 2 || saved.Version.Documents["rules"] != 7 || saved.ComparedWith != 1 || len(saved.Comparison.Changes) != 1 || saved.Install.Verdict != domain.StructureVerdictYes {
 		t.Fatalf("saved = %+v, %v", saved, err)
 	}
 	_, err = service.SaveText(ctx, helper, structure, 1, text, "Late")
@@ -66,15 +66,28 @@ func TestAnAgentPinsOnlyWhatItReads(t *testing.T) {
 	}
 	text := sentBack(t, closed)
 	text.Plan.Seats[0].Brief = "Answer."
-	_, err = service.SaveText(ctx, helper, structure, 1, text, "Shorter")
-	wantRefusal(t, "pin a document it does not read", err, apiv3.CodeInvalidField)
+	saved, err := service.SaveText(ctx, helper, structure, 1, text, "Shorter")
+	if err != nil || saved.Version.Documents["rules"] != 7 || saved.Install.Verdict != domain.StructureVerdictAgreement {
+		t.Fatalf("a brief beside a pin that was there = %+v, %v", saved, err)
+	}
+	setup := CrewSetup{StructureID: structure, Version: 2, Name: "Shop", Reason: "A first shop"}
+	if asked, err := service.InstallForAgent(ctx, helper, setup); err != nil || asked.Request == nil || asked.Request.State != domain.StructureChangePending || len(store.crews) != 0 {
+		t.Errorf("install a document it does not read = %+v, %v, crews %v", asked.Request, err, store.crews)
+	}
+	pinned := slices.IndexFunc(text.Plan.Threads, func(thread domain.PlanThread) bool { return len(thread.Documents) > 0 })
+	text.Plan.Threads = slices.Clone(text.Plan.Threads)
+	former := text.Plan.Threads[pinned].Participants
+	text.Plan.Threads[pinned].Participants = append(slices.Clone(former), domain.PlanParticipant{Party: domain.PlanPartyOwnerAgents, Entry: domain.PlanParticipantMayEnter})
+	_, err = service.SaveText(ctx, helper, structure, 2, text, "One more")
+	wantRefusal(t, "let someone into a thread that pins it", err, apiv3.CodeInvalidField)
 	if err != nil && strings.Contains(err.Error(), "House rules") {
 		t.Errorf("the refusal gives the title: %v", err)
 	}
+	text.Plan.Threads[pinned].Participants = former
 	for index := range text.Plan.Threads {
 		text.Plan.Threads[index].Documents = nil
 	}
-	if saved, err := service.SaveText(ctx, helper, structure, 1, text, "Without it"); err != nil || len(saved.Version.Documents) != 0 {
+	if saved, err := service.SaveText(ctx, helper, structure, 2, text, "Without it"); err != nil || len(saved.Version.Documents) != 0 {
 		t.Errorf("without the document = %+v, %v", saved.Version.Documents, err)
 	}
 }
@@ -111,6 +124,24 @@ func TestACrewSetUpByAnAgentObserves(t *testing.T) {
 	}
 }
 
+func TestAnAgentAsksTheOwnerToValidate(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	structure := created(t, service, alice, twoSeatDraft(""))
+	_, err := service.ValidateForAgent(ctx, helper, structure, 1, " ")
+	wantRefusal(t, "ask without a reason", err, apiv3.CodeInvalidField)
+	asked, err := service.ValidateForAgent(ctx, helper, structure, 1, "It held two weeks")
+	if err != nil || asked.Request == nil || asked.Request.Gesture != domain.CrewChangeValidate || asked.Record.LastValidated != 0 {
+		t.Fatalf("asked = %+v, %v", asked, err)
+	}
+	if err := service.Accept(ctx, alice, asked.Request.ID, Decision{}); err != nil {
+		t.Fatalf("accept: %v", err)
+	}
+	if sheet, err := service.Sheet(ctx, helper, structure, 1); err != nil || sheet.Version.State() != domain.StructureVersionValidated || store.told[helper.SessionID] == "" {
+		t.Errorf("after the yes = %+v, %v, told %v", sheet.Version, err, store.told)
+	}
+}
+
 func TestALiaisonSessionReadsNoStructure(t *testing.T) {
 	service, store := newBench()
 	ctx := context.Background()
@@ -118,10 +149,11 @@ func TestALiaisonSessionReadsNoStructure(t *testing.T) {
 	store.caller.IsLiaison = true
 	text := domain.Structure{Name: "Mine"}
 	for name, call := range map[string]func() error{
-		"list":   func() error { _, err := service.ListForAgent(ctx, helper); return err },
-		"read":   func() error { _, err := service.Sheet(ctx, helper, structure, 0); return err },
-		"create": func() error { _, err := service.CreateFromText(ctx, helper, text, ""); return err },
-		"save":   func() error { _, err := service.SaveText(ctx, helper, structure, 1, text, ""); return err },
+		"list":     func() error { _, err := service.ListForAgent(ctx, helper); return err },
+		"read":     func() error { _, err := service.Sheet(ctx, helper, structure, 0); return err },
+		"create":   func() error { _, err := service.CreateFromText(ctx, helper, text, ""); return err },
+		"save":     func() error { _, err := service.SaveText(ctx, helper, structure, 1, text, ""); return err },
+		"validate": func() error { _, err := service.ValidateForAgent(ctx, helper, structure, 1, "Ready"); return err },
 		"install": func() error {
 			_, err := service.InstallForAgent(ctx, helper, CrewSetup{StructureID: structure})
 			return err

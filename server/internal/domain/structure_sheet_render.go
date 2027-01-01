@@ -49,12 +49,11 @@ func RenderStructureSheet(sheet StructureSheet) string {
 
 func (sheet StructureSheet) stateLine() string {
 	state := fmt.Sprintf("version %d, %s", sheet.Version.Number, sheet.Version.State())
-	switch validated := sheet.Record.LastValidated; {
-	case validated == 0 || validated == sheet.Version.Number:
+	validated := sheet.Record.LastValidated
+	if validated == 0 || validated == sheet.Version.Number {
 		return state
-	default:
-		return state + fmt.Sprintf("; version %d is validated, and crews follow it", validated)
 	}
+	return state + fmt.Sprintf("; version %d is validated, and crews follow it", validated)
 }
 
 func (plan StructurePlan) seatLines(seat Seat, human string) []string {
@@ -225,18 +224,60 @@ func RenderStructureSaved(sheet StructureSheet) string {
 	}
 	following := slices.DeleteFunc(slices.Clone(sheet.Crews), func(crew StructureSheetCrew) bool { return crew.Crew.Version != version.Number })
 	switch {
+	case sheet.Request != nil:
+		lines = append(lines, sheet.Request.waitingLine())
 	case sheet.Record.LastValidated > 0:
-		lines = append(lines, fmt.Sprintf("Crews stay on version %d until the owner validates this one.", sheet.Record.LastValidated))
+		line := fmt.Sprintf("Crews stay on version %d until the owner validates this one.", sheet.Record.LastValidated)
+		if sheet.Missing == nil {
+			line += " " + version.askValidationLine()
+		}
+		lines = append(lines, line)
 	case len(following) > 0:
 		lines = append(lines, fmt.Sprintf("It already applies to %s.", welcomeCounted(len(following), "crew")))
-	case sheet.AloneRefusal != nil:
-		lines = append(lines, sheet.AloneRefusal.Why+" "+sheet.AloneRefusal.WhatToDo)
-	case sheet.IsInstallable:
-		lines = append(lines, fmt.Sprintf("You may put it to work yourself: odea structure install %d --version %d --name \"<crew name>\" [--project <project>].",
-			version.StructureID, version.Number))
+	case sheet.Install.Verdict == StructureVerdictYes:
+		lines = append(lines, fmt.Sprintf("You may put it to work yourself: %s [--project <project>].", version.installCommand()))
+	case sheet.Install.Verdict == StructureVerdictAgreement:
+		lines = append(lines, fmt.Sprintf("%s Installing it asks the owner first: %s --reason \"<why>\" [--project <project>].", sheet.Install.Why, version.installCommand()))
+	case sheet.Install.Verdict == StructureVerdictNo:
+		lines = append(lines, strings.Join([]string{sheet.Install.Why, sheet.Install.WhatToDo, version.askValidationLine()}, " "))
 	}
 	if sheet.HiddenCrews > 0 {
 		lines = append(lines, fmt.Sprintf("Crews you may not see: %d.", sheet.HiddenCrews))
 	}
 	return strings.Join(append(lines, sheet.comparisonLines()...), "\n")
+}
+
+func RenderStructureInstalled(sheet StructureSheet) string {
+	if sheet.Request != nil {
+		return sheet.Request.waitingLine()
+	}
+	return RenderStructureSheet(sheet)
+}
+
+func RenderStructureAsked(sheet StructureSheet) string {
+	if sheet.Request == nil {
+		return RenderStructureSheet(sheet)
+	}
+	return strings.Join(append([]string{sheet.Request.waitingLine()}, sheet.comparisonLines()...), "\n")
+}
+
+func (version StructureVersion) installCommand() string {
+	return fmt.Sprintf("odea structure install %d --version %d --name \"<crew name>\"", version.StructureID, version.Number)
+}
+
+func (version StructureVersion) askValidationLine() string {
+	return fmt.Sprintf("To ask for it: odea structure validate %d --version %d --reason \"<why>\".", version.StructureID, version.Number)
+}
+
+func (change StructureChangeRecord) waitingLine() string {
+	waits := "nothing is applied yet"
+	switch change.Gesture {
+	case CrewChangeInstall:
+		waits = "the crew is not installed yet"
+	case CrewChangeEditDraft:
+		waits = fmt.Sprintf("crews stay on version %d until then", change.BaseVersion)
+	case CrewChangeValidate:
+		waits = fmt.Sprintf("version %d is not validated yet", change.Version)
+	}
+	return fmt.Sprintf("Request #%d waits for the owner: %s. The answer reaches you in this session.", change.ID, waits)
 }

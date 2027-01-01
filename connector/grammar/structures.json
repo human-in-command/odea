@@ -10,14 +10,14 @@
           "name": "operation",
           "type": "string",
           "optional": true,
-          "help": "without anything, the list; a number or an exact name shows that structure; new | edit | install write"
+          "help": "without anything, the list; a number or an exact name shows that structure; new | edit | validate | install write"
         },
         {
           "name": "target",
           "type": "string",
           "optional": true,
           "rest": true,
-          "help": "with edit and install: the number or the exact name of the structure"
+          "help": "with edit, validate and install: the number or the exact name of the structure"
         }
       ],
       "opts": [
@@ -28,7 +28,7 @@
           ],
           "type": "int",
           "value": "n",
-          "help": "when reading: that version instead of the last one; with edit: the version your text was written from (refused if there is a newer one); with install: the version the crew follows"
+          "help": "when reading: that version instead of the last one; with edit: the version your text was written from (refused if there is a newer one); with validate: the version the owner would validate; with install: the version the crew follows"
         },
         {
           "name": "reason",
@@ -37,7 +37,7 @@
           ],
           "type": "string",
           "value": "text",
-          "help": "with edit, required: the fact that calls for this change, and what you do not know; the owner reads it beside the change (500 characters at most)",
+          "help": "with edit and validate, and each time the owner has to agree: the fact that calls for this change, and what you do not know; the owner reads it beside the change (500 characters at most)",
           "max": 500
         },
         {
@@ -75,9 +75,10 @@
       "write_operations": [
         "new",
         "edit",
+        "validate",
         "install"
       ],
-      "example": "odea structure                                    list the structures\nodea structure 5                                  seats, who holds them, threads, crews, and what changes from the version crews follow; if you hold a seat, the load of the seats under yours\nodea structure 5 --json > support.json            the plan as text, ready to be changed and sent back\nodea structure new --file support.json            create a draft\nodea structure edit 5 --version 3 --reason \"Billing had 40 requests waiting this week; I do not know if it lasts\" --file support.json\nodea structure install 5 --version 3 --name \"Shop\" --project my-project\n                                                  put it to work on a new crew, which observes: nothing is blocked\nWhat an edit does not show nor change: the document behind a pinned key and the positions on the sheet stay those of the version you started from.\nOnly the owner validates a version, removes or replaces the structure of a crew, or makes it block."
+      "example": "odea structure                                    list the structures\nodea structure 5                                  seats, who holds them, threads, crews, and what changes from the version crews follow; if you hold a seat, the load of the seats under yours\nodea structure 5 --json > support.json            the plan as text, ready to be changed and sent back\nodea structure new --file support.json            create a draft\nodea structure edit 5 --version 3 --reason \"Billing had 40 requests waiting this week; I do not know if it lasts\" --file support.json\nodea structure validate 5 --version 4 --reason \"Two weeks without a blocked request\"\n                                                  ask the owner to validate it: crews follow it once they agree\nodea structure install 5 --version 3 --name \"Shop\" --project my-project\n                                                  put it to work on a new crew, which observes: nothing is blocked\nWhat an edit does not show nor change: the document behind a pinned key and the positions on the sheet stay those of the version you started from.\nWhat you may not do alone waits for the owner, and nothing changes meanwhile: the answer gives the number of the request, and the reply of the owner reaches you in your session.\nOnly the owner removes or replaces the structure of a crew, or makes it block."
     }
   ]
 }

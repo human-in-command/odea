@@ -96,5 +96,21 @@ func (handler *Handler) handleAgentInstall(resp http.ResponseWriter, req *http.R
 	sheet, err := handler.svc.InstallForAgent(req.Context(), actor, structuresapp.CrewSetup{
 		StructureID: structureID, Version: body.Version, RepositoryID: body.RepositoryID, Name: body.Name, Reason: body.Reason,
 	})
-	handler.answerAgent(resp, req, http.StatusCreated, sheet, err, domain.RenderStructureSheet)
+	handler.answerAgent(resp, req, http.StatusCreated, sheet, err, domain.RenderStructureInstalled)
+}
+
+func (handler *Handler) handleAgentValidate(resp http.ResponseWriter, req *http.Request) {
+	actor, _ := httpx.ActorFromContext(req.Context())
+	structureID, number, err := versionPath(req)
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	var body agentValidateStructureBody
+	if err := httpx.DecodeJSON(resp, req, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	sheet, err := handler.svc.ValidateForAgent(req.Context(), actor, structureID, number, body.Reason)
+	handler.answerAgent(resp, req, http.StatusCreated, sheet, err, domain.RenderStructureAsked)
 }

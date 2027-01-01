@@ -48,6 +48,8 @@ func TestStructureCallsTheRightRoute(t *testing.T) {
 		{[]string{"structure", "new"}, &plan, "POST /api/v3/structures", sentStructure{}},
 		{[]string{"structure", "edit", "Night desk", "--version", "3", "--reason", "Forty requests wait"}, &plan, "POST /api/v3/structures/5/versions",
 			sentStructure{BaseVersion: 3, Reason: "Forty requests wait"}},
+		{[]string{"structure", "validate", "5", "--version", "4", "--reason", "It held two weeks"}, nil, "POST /api/v3/structures/5/versions/4/validate",
+			sentStructure{Reason: "It held two weeks"}},
 		{[]string{"structure", "install", "#5", "--version", "3", "--name", "Shop", "--project", "shop"}, nil, "POST /api/v3/structures/5/crews",
 			sentStructure{Version: 3, Name: "Shop", RepositoryID: 12}},
 	} {
@@ -95,6 +97,8 @@ func TestStructureRefusesBeforeItCalls(t *testing.T) {
 		"edit without version":  {[]string{"structure", "edit", "5", "--reason", "why"}, &plan, "--version is missing"},
 		"edit without reason":   {[]string{"structure", "edit", "5", "--version", "3"}, &plan, "--reason is missing"},
 		"edit of nothing":       {[]string{"structure", "edit", "--version", "3", "--reason", "why"}, &plan, "odea structure lists them"},
+		"validate, no reason":   {[]string{"structure", "validate", "5", "--version", "3"}, nil, "--version and --reason"},
+		"validate nothing":      {[]string{"structure", "validate", "--version", "3", "--reason", "why"}, nil, "odea structure lists them"},
 		"install without name":  {[]string{"structure", "install", "5", "--version", "3"}, nil, "--version and --name"},
 		"a reason when reading": {[]string{"structure", "5", "--reason", "why"}, nil, "--reason has no use with odea structure"},
 		"version zero":          {[]string{"structure", "5", "--version", "0"}, nil, "a number from 1"},

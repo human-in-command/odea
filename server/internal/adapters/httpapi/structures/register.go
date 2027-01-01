@@ -22,6 +22,7 @@ func Register(mux *http.ServeMux, svc *structuresapp.Service, logger *slog.Logge
 	mux.HandleFunc("POST /api/v3/structures", handler.handleAgentCreate)
 	mux.HandleFunc("GET /api/v3/structures/{structure_id}", handler.handleAgentRead)
 	mux.HandleFunc("POST /api/v3/structures/{structure_id}/versions", handler.handleAgentSave)
+	mux.HandleFunc("POST /api/v3/structures/{structure_id}/versions/{number}/validate", handler.handleAgentValidate)
 	mux.HandleFunc("POST /api/v3/structures/{structure_id}/crews", handler.handleAgentInstall)
 	mux.HandleFunc("GET /api/v3/ui/structures", handler.handleList)
 	mux.HandleFunc("POST /api/v3/ui/structures", handler.handleCreate)
@@ -38,6 +39,9 @@ func Register(mux *http.ServeMux, svc *structuresapp.Service, logger *slog.Logge
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/replace", handler.handleReplace)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/remove", handler.handleRemove)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/mode", handler.handleSwitchMode)
+	mux.HandleFunc("POST /api/v3/ui/structure-requests/{request_id}/accept", handler.handleAccept)
+	mux.HandleFunc("POST /api/v3/ui/structure-requests/{request_id}/refuse", handler.handleRefuse)
+	mux.HandleFunc("POST /api/v3/ui/structure-requests/{request_id}/close", handler.handleClose)
 	return handler
 }
 

@@ -29,14 +29,7 @@ func (r *CrewRepo) LockCrew(ctx context.Context, ownerUserID, crewID int64) (dom
 	if err := lockOwnedCrew(ctx, QuerierFromContext(ctx, r.pool), ownerUserID, crewID); err != nil {
 		return domain.CrewAtWork{}, err
 	}
-	found, err := r.listCrews(ctx, ownerUserID, &crewID, nil)
-	if err != nil {
-		return domain.CrewAtWork{}, err
-	}
-	if len(found) == 0 {
-		return domain.CrewAtWork{}, fmt.Errorf("crew %d: %w", crewID, domain.ErrNotFound)
-	}
-	return found[0], nil
+	return r.GetCrewAtWork(ctx, ownerUserID, crewID)
 }
 
 func (r *CrewRepo) LockRepositoryCrews(ctx context.Context, ownerUserID, repositoryID int64) (int, error) {

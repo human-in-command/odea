@@ -77,12 +77,12 @@ func TestAnAgentSetsUpAndTightensItsOwnDraft(t *testing.T) {
 	}
 	store.crews[0].InstalledBy = &store.caller.Sessions[0]
 	_, err := service.Install(ctx, helper, setup)
-	wantRefusal(t, "a second crew on the repository", err, apiv3.CodeNotOwner)
+	wantRefusal(t, "a second crew on the repository, without a reason", err, apiv3.CodeInvalidField)
 
 	wider := supportDraft()
-	wider.Plan.Seats[0].HeldBy.AtMost = 3
+	wider.Plan.Seats[0].HeldBy.AtMost, wider.Reason = 3, ""
 	_, err = service.Save(ctx, helper, structure, 1, wider, true)
-	wantRefusal(t, "an agent widens", err, apiv3.CodeNotOwner)
+	wantRefusal(t, "an agent widens without a reason", err, apiv3.CodeInvalidField)
 	unfinished := supportDraft()
 	unfinished.Purpose = ""
 	_, err = service.Save(ctx, alice, structure, 1, unfinished, false)
@@ -117,16 +117,18 @@ func TestAnAgentNeverTakesSomethingFromAHeldSeat(t *testing.T) {
 	}
 	store.crews[0].InstalledBy = &store.caller.Sessions[0]
 	store.crews[0].Held = map[domain.SeatKey]int{"billing": 1}
-	for _, isConfirmed := range []bool{false, true} {
-		_, err := service.Save(ctx, helper, structure, 1, twoSeatDraft(""), isConfirmed)
-		wantRefusal(t, "an agent takes a participant from a held seat", err, apiv3.CodeNotOwner)
-		if err == nil || !strings.Contains(err.Error(), `crew "Shop": "Billing"`) {
-			t.Errorf("the refusal does not name the seat: %v", err)
-		}
+	asked, err := service.Save(ctx, helper, structure, 1, twoSeatDraft(""), true)
+	if err != nil || asked.Request == nil || asked.Request.State != domain.StructureChangePending || asked.Crews[0].Version != 1 {
+		t.Fatalf("an agent takes a participant from a held seat = %+v, %v", asked, err)
 	}
 	store.crews[0].Held = nil
-	if saved, err := service.Save(ctx, helper, structure, 1, twoSeatDraft(""), false); err != nil || saved.Crews[0].Version != 2 {
+	tighter := twoSeatDraft("")
+	tighter.Plan.Seats[1].Levels.Highest = domain.CognitiveLevelStandard
+	if saved, err := service.Save(ctx, helper, structure, 2, tighter, false); err != nil || saved.Request != nil || saved.Crews[0].Version != 3 {
 		t.Errorf("with empty seats = %+v, %v", saved.Crews, err)
+	}
+	if store.changes[1].State != domain.StructureChangeOutdated {
+		t.Errorf("the request that was overtaken = %+v", store.changes[1])
 	}
 }
 
@@ -204,7 +206,7 @@ func TestACrewThatAnAgentMayNotSeeIsOnlyCounted(t *testing.T) {
 		t.Errorf("a hidden crew: %v", err)
 	}
 	_, err = service.Remove(ctx, helper, 2, Decision{IsConfirmed: true})
-	wantRefusal(t, "an agent removes its crew", err, apiv3.CodeNotOwner)
+	wantRefusal(t, "an agent removes its crew without a reason", err, apiv3.CodeInvalidField)
 	for name, call := range map[string]func() error{
 		"install": func() error {
 			_, err := service.Install(ctx, bob, CrewSetup{StructureID: structure, Version: 1, Name: "Mine", Mode: domain.CrewObserves})

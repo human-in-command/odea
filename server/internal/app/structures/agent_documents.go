@@ -8,6 +8,14 @@ import (
 	"odea/server/internal/domain"
 )
 
+func (s *Service) hasClosedDocument(ctx context.Context, actor domain.Actor, editor domain.StructureEditor, version domain.StructureVersion) (bool, error) {
+	if editor.SessionID == nil || version.State() != domain.StructureVersionDraft {
+		return false, nil
+	}
+	readable, err := s.agentDocumentTitles(ctx, actor, editor.OwnerUserID, version.Documents)
+	return domain.HasClosedDocument(version.Documents, readable), err
+}
+
 func (s *Service) agentDocumentTitles(ctx context.Context, actor domain.Actor, ownerUserID int64, documents map[domain.PlanDocumentKey]int64) (map[int64]string, error) {
 	documentIDs := slices.Compact(slices.Sorted(maps.Values(documents)))
 	titles, err := s.documents.ReadableDocumentTitles(ctx, ownerUserID, documentIDs)

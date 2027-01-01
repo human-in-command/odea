@@ -56,15 +56,18 @@ func (s *Service) SaveText(ctx context.Context, actor domain.Actor, structureID 
 	if err != nil {
 		return domain.StructureSheet{}, err
 	}
-	if refusal := domain.CheckAgentDocuments(kept, readable); refusal != nil {
+	draft := Draft{Name: text.Name, Purpose: text.Purpose, Plan: text.Plan, Documents: kept, Reason: reason}
+	if refusal := domain.CheckAgentDocuments(base.Snapshot(), draft.snapshot(), readable); refusal != nil {
 		return domain.StructureSheet{}, refusal
 	}
-	draft := Draft{Name: text.Name, Purpose: text.Purpose, Plan: text.Plan, Documents: kept, Reason: reason}
 	view, err := s.Save(ctx, actor, structureID, baseVersion, draft, false)
 	if err != nil {
 		return domain.StructureSheet{}, err
 	}
 	compared := view.Record.LastValidated
+	if view.Request != nil {
+		compared = view.Request.BaseVersion
+	}
 	if compared == 0 {
 		compared = baseVersion
 	}
@@ -77,14 +80,32 @@ func (s *Service) InstallForAgent(ctx context.Context, actor domain.Actor, setup
 		return domain.StructureSheet{}, err
 	}
 	setup.Mode = domain.CrewObserves
-	if _, err := s.Install(ctx, actor, setup); err != nil {
+	installed, err := s.Install(ctx, actor, setup)
+	if err != nil {
 		return domain.StructureSheet{}, err
 	}
 	view, err := s.view(ctx, editor, setup.StructureID, setup.Version)
 	if err != nil {
 		return domain.StructureSheet{}, err
 	}
+	view.Request = installed.Request
 	return s.sheetOf(ctx, actor, editor, caller, view, setup.Version)
+}
+
+func (s *Service) ValidateForAgent(ctx context.Context, actor domain.Actor, structureID int64, number int, reason string) (domain.StructureSheet, error) {
+	editor, caller, err := s.agentCaller(ctx, actor)
+	if err != nil {
+		return domain.StructureSheet{}, err
+	}
+	record, err := s.structures.GetStructure(ctx, editor.OwnerUserID, structureID)
+	if err != nil {
+		return domain.StructureSheet{}, err
+	}
+	view, err := s.Validate(ctx, actor, structureID, number, record.LastValidated, Decision{Reason: reason})
+	if err != nil {
+		return domain.StructureSheet{}, err
+	}
+	return s.sheetOf(ctx, actor, editor, caller, view, view.Record.FollowedVersion())
 }
 
 func (s *Service) agentCaller(ctx context.Context, actor domain.Actor) (domain.StructureEditor, domain.StructureCaller, error) {
@@ -105,6 +126,7 @@ func (s *Service) agentCaller(ctx context.Context, actor domain.Actor) (domain.S
 func (s *Service) sheetOf(ctx context.Context, actor domain.Actor, editor domain.StructureEditor, caller domain.StructureCaller, view StructureView, comparedWith int) (domain.StructureSheet, error) {
 	sheet := domain.StructureSheet{
 		Record: view.Record, Version: view.Version, Missing: view.Missing, HiddenCrews: view.HiddenCrews,
+		Request: view.Request,
 	}
 	var err error
 	if sheet.DocumentTitles, err = s.agentDocumentTitles(ctx, actor, editor.OwnerUserID, view.Version.Documents); err != nil {
@@ -134,10 +156,10 @@ func (s *Service) sheetOf(ctx context.Context, actor domain.Actor, editor domain
 		sheet.ComparedWith, sheet.Comparison = comparedWith, &comparison
 	}
 	if view.Missing == nil && view.Version.Number == view.Record.FollowedVersion() {
-		sheet.AloneRefusal = caller.AskChange(domain.StructureChangeRequest{
-			Gesture: domain.CrewChangeInstall, Version: view.Version, Mode: domain.CrewObserves,
-		}).ChangeRefusal()
-		sheet.IsInstallable = sheet.AloneRefusal == nil
+		sheet.Install = caller.AskChange(domain.StructureChangeRequest{
+			Gesture: domain.CrewChangeInstall, Version: view.Version, Mode: domain.CrewObserves, IsHeldBack: view.Record.IsHeldBack,
+			HasClosedDocument: domain.HasClosedDocument(view.Version.Documents, sheet.DocumentTitles),
+		})
 	}
 	sheet.Human, err = s.owners.GetOwnerHuman(ctx, editor.OwnerUserID)
 	return sheet, err
