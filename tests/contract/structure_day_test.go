@@ -223,16 +223,16 @@ func (d *day) joined(role string) {
 	if err != nil {
 		d.t.Fatalf("read the log of %s: %v", role, err)
 	}
-	found := regexp.MustCompile(`you are ([\w.-]+@[\w.-]+)`).FindSubmatch(raw)
+	found := regexp.MustCompile(`you are ([\w.-]+@[\w.-]+) \([^)]*\), session "(\w{5})"`).FindSubmatch(raw)
 	if found == nil {
 		d.t.Fatalf("no address in the first prompt of %s:\n%s", role, raw)
 	}
-	d.address[role] = strings.TrimRight(string(found[1]), ".") + "#" + role
+	d.address[role] = string(found[1]) + "#" + string(found[2])
 }
 
 func (d *day) threadNamed(subject string) int64 {
-	found := regexp.MustCompile(`#(\d+)`)
-	_, after, ok := strings.Cut(d.agentLogs(), "odea open "+subject)
+	found := regexp.MustCompile(`#(\d+)\)`)
+	_, after, ok := strings.Cut(d.agentLogs(), fmt.Sprintf("ok thread %q", subject))
 	if !ok {
 		d.t.Fatalf("no command opened %q", subject)
 	}

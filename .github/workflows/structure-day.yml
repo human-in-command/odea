@@ -27,7 +27,7 @@ jobs:
         id: redact
         if: failure()
         run: |
-          mkdir -p "$RUNNER_TEMP/raw" && cp "$RUNNER_TEMP"/days/*.journal "$RUNNER_TEMP/raw/"
+          mkdir -p "$RUNNER_TEMP/raw" && for f in "$RUNNER_TEMP"/days/*.journal; do cp "$f" "$RUNNER_TEMP/raw/$(basename "$f").log"; done
           python3 -I tests/contract/redact_logs.py "$RUNNER_TEMP/raw" "$RUNNER_TEMP/redacted"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure() && steps.redact.outcome == 'success'

@@ -13,6 +13,7 @@ MASKS = (
     (re.compile(r"\b\d\d:\d\d(:\d\d)?\b"), "<hour>"),
     (re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"), "<uuid>"),
     (re.compile(r"/tmp/odea-day-\d+"), "<home>"),
+    (re.compile(r"enrollments/[A-Z0-9-]+/approve"), "enrollments/<code>/approve"),
     (re.compile(r"127\.0\.0\.1:\d+"), "<server>"),
     (re.compile(r"E2E-RUN:\S+?:([a-z0-9-]+):[A-Za-z0-9+/=]+"), r"E2E-RUN:\1"),
     (re.compile(r"\b\d+(\.\d+)? ?(ms|s|min)\b"), "<span>"),
