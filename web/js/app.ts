@@ -47,7 +47,6 @@ setProjectPalette({ colorOf: repoColor, slotCount: SLOT_COLORS.length, slotColor
 
 type AppUser = { kind?: DomainAccountKind; platform_admin?: boolean; login?: string; email?: string; id?: number | null; user_id?: number | null };
 
-// state.ts keeps current/threadId untyped until shell is typed.
 const currentView = (): string | null => current;
 const openThreadId = (): number | null => threadId;
 const isAdministration = (): boolean => getAccountKind() === 'administration';

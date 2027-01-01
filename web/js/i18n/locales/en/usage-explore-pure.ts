@@ -123,6 +123,7 @@ export const TEXTS: Record<string, string> = {
   'usage_explore.total_input_label': 'Total input',
   'usage_explore.total_input_tip': 'Fresh input + cache write when the tool reports both.',
   'usage_explore.unknown': 'unknown',
+  'usage_explore.counted_since': 'Counted since {date}.',
   'usage_explore.partial_tag': 'partial',
   'usage_explore.partial_value': '{val} (partial)',
   'usage_explore.estimate_note': 'estimate',

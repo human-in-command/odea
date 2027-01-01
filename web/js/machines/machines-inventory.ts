@@ -330,12 +330,12 @@ function trustOption(p: InvMachine, r: RootIn, o: RootOption) {
     msg);
 }
 
-export function rootBlocks(p: InvMachine, roots: RootIn[]) {
+export function rootBlocks(p: InvMachine, roots: RootIn[], withTrust: boolean = true) {
   const out = [];
   for (const r of roots) {
     out.push(lineInv(p, h('span', { class: 'mono inv-path', text: r.path }), r.state || '',
       { kind: 'root', key: r.path }, tp('machines.root_tip')));
-    const option = rootOption(r);
+    const option = withTrust ? rootOption(r) : null;
     if (option) out.push(trustOption(p, r, option));
   }
   return out;
