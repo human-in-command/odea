@@ -3,6 +3,7 @@ package domain
 import "slices"
 
 type CrewSituation struct {
+	CrewID   int64
 	Plan     StructurePlan
 	Owner    int64
 	Sessions []CrewSession

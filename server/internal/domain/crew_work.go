@@ -41,7 +41,7 @@ func (work CrewWork) answers(asked AskedGesture, around GestureSurroundings) []S
 	var observed []StructureObservation
 	isAgreed := work.isAgreed(asked, around)
 	for _, gesture := range work.gesturesOf(asked, around) {
-		answer := JudgeStructureGesture(work.Situation, gesture)
+		answer := JudgeStructureGesture(work.situation(), gesture)
 		isMadeOnAgreement := isAgreed && answer.Verdict == StructureVerdictAgreement
 		if answer.Reason == StructureReasonNotConcerned || isMadeOnAgreement {
 			continue
@@ -66,7 +66,7 @@ func (work CrewWork) Judge(asked AskedGesture, around GestureSurroundings) Struc
 
 func (work CrewWork) judgeBlocking(asked AskedGesture, around GestureSurroundings) StructureAnswer {
 	blocking := slices.DeleteFunc(work.gesturesOf(asked, around), func(gesture StructureGesture) bool { return gesture.Kind.isOnlyObserved() })
-	return JudgeStructureGestures(work.Situation, blocking)
+	return JudgeStructureGestures(work.situation(), blocking)
 }
 
 func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) []StructureGesture {
@@ -163,4 +163,10 @@ func (plan StructurePlan) seatAskedToOpen(named []CrewMember) CrewMember {
 		}
 	}
 	return asked
+}
+
+func (work CrewWork) situation() CrewSituation {
+	situation := work.Situation
+	situation.CrewID = work.CrewID
+	return situation
 }

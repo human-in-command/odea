@@ -44,7 +44,7 @@ func (situation CrewSituation) refuseOutside(requester CrewMember, ground Struct
 	for _, seat := range situation.Plan.Seats {
 		if seat.OpensThreads.opensFor(PlanPartyOutside) && !seat.OpensThreads.isNever() {
 			answer := refuseGesture(StructureReasonOutside, ground, why,
-				fmt.Sprintf("Ask seat %q for a thread: it opens them at the request of the outside.", seat.Key))
+				fmt.Sprintf("Write to %s: that seat opens threads at the request of the outside.", SeatAddress(situation.CrewID, seat.Key)))
 			answer.OpenSeat = seat.Key
 			return answer
 		}

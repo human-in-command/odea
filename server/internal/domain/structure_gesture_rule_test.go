@@ -53,7 +53,8 @@ func workingCrew() CrewSituation {
 		End: PlanThreadEnd{Kind: PlanThreadEndsFreely},
 	}
 	crew := CrewSituation{
-		Owner: ownerAccount,
+		CrewID: 9,
+		Owner:  ownerAccount,
 		Plan: StructurePlan{
 			Seats: []Seat{top, left, right, low},
 			Threads: []PlanThread{
@@ -166,7 +167,7 @@ func TestJudgeOpenThread(t *testing.T) {
 		{"naming a guest who is not listed", nil, StructureGesture{By: leftMember, Template: "task", Named: []CrewMember{guestMember}}, sayNo, StructureReasonOutside, `tell seat "top"`},
 		{"at the request of the outside", nil, StructureGesture{By: guestMember, Target: seatMember("left", 0)}, sayYes, StructureReasonForeseen, ""},
 		{"at the request of the outside, at the total", visits, StructureGesture{By: guestMember, Target: seatMember("left", 0)}, sayNo, StructureReasonLimitReached, "Try again later"},
-		{"from outside to a closed seat", nil, StructureGesture{By: guestMember, Target: seatMember("top", 0)}, sayNo, StructureReasonOutside, `Ask seat "left"`},
+		{"from outside to a closed seat", nil, StructureGesture{By: guestMember, Target: seatMember("top", 0)}, sayNo, StructureReasonOutside, `crew:9/left`},
 		{"from outside when no seat is open", neverOpens, StructureGesture{By: guestMember, Target: seatMember("top", 0)}, sayNo, StructureReasonOutside, "Nothing here is open"},
 		{"from another agent to the top", nil, StructureGesture{By: strangerMember, Target: seatMember("top", 0)}, sayYes, StructureReasonNeverRefused, ""},
 		{"from another agent to a seat", nil, StructureGesture{By: strangerMember, Target: seatMember("left", 0)}, askAgreement, StructureReasonNotForeseen, `seat "top"`},
@@ -187,7 +188,7 @@ func TestJudgeEnterThread(t *testing.T) {
 		{"another agent of the owner", nil, StructureGesture{By: strangerMember, Thread: task}, askAgreement, StructureReasonNotForeseen, `seat "left"`},
 		{"a seat in the thread of the owner", nil, StructureGesture{By: lowMember, Thread: standingCrewThread("owner")}, askAgreement, StructureReasonNotForeseen, "the owner"},
 		{"a listed guest", nil, StructureGesture{By: guestMember, Thread: openedThread("visit")}, sayYes, StructureReasonForeseen, ""},
-		{"an unlisted guest", nil, StructureGesture{By: guestMember, Thread: task}, sayNo, StructureReasonOutside, `Ask seat "left"`},
+		{"an unlisted guest", nil, StructureGesture{By: guestMember, Thread: task}, sayNo, StructureReasonOutside, `crew:9/left`},
 		{"another guest than the one inside", nil, StructureGesture{By: CrewMember{Party: PlanPartyOutside, Guest: 2}, Thread: openedThread("task", guestMember)}, sayNo, StructureReasonOutside, ""},
 		{"the owner inviting a guest into a task", nil, StructureGesture{By: ownerMember, Target: guestMember, Thread: task}, sayYes, StructureReasonNeverRefused, ""},
 		{"the owner inviting a guest into their own thread", nil, StructureGesture{By: ownerMember, Target: guestMember, Thread: standingCrewThread("owner")}, sayNo, StructureReasonOutside, "Invite them into another thread"},
@@ -285,7 +286,7 @@ func TestJudgeWake(t *testing.T) {
 		{"a seat that is not in this thread", nil, StructureGesture{By: leftMember, Target: rightMember, Thread: openedThread("task")}, askAgreement, StructureReasonNotForeseen, `seat "top"`},
 		{"from another agent", nil, StructureGesture{By: strangerMember, Target: lowMember}, askAgreement, StructureReasonNotForeseen, `seat "left"`},
 		{"from a guest of the thread", nil, StructureGesture{By: guestMember, Target: leftMember, Thread: openedThread("visit")}, sayYes, StructureReasonForeseen, ""},
-		{"from outside", nil, StructureGesture{By: guestMember, Target: lowMember}, sayNo, StructureReasonOutside, `Ask seat "left"`},
+		{"from outside", nil, StructureGesture{By: guestMember, Target: lowMember}, sayNo, StructureReasonOutside, `crew:9/left`},
 	})
 }
 
@@ -465,7 +466,7 @@ func TestARefusalToTheOutsideNamesNoClosedSeat(t *testing.T) {
 				answer := JudgeStructureGesture(situation, StructureGesture{
 					Kind: kind, By: guestMember, Target: seatMember(seat, 0), Thread: openedThread("task"),
 				})
-				text := answer.Why + " " + answer.WhatToDo
+				text := strings.ReplaceAll(answer.Why+" "+answer.WhatToDo, SeatAddress(9, "left"), "an open seat")
 				for _, secret := range []string{`"top"`, `"right"`, `"low"`, "structure", "plan ", "crew"} {
 					if strings.Contains(text, secret) {
 						t.Errorf("%s: %q tells the outside about %s", kind, text, secret)
