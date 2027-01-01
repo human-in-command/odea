@@ -67,6 +67,9 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 	if targetInst == nil {
 		return preparedHandoff{}, true, fmt.Errorf("API-key subscription %d not bound to %s on %q: %w", acc.ID, tool, sess.MachineName, domain.ErrConflict)
 	}
+	if domain.InstallationAwaitsMajorConfirmation(*targetInst) {
+		return preparedHandoff{}, true, fmt.Errorf("%s: %w", domain.HandoffUntestedMajorRefusal(*targetInst, sess.MachineName).Why, domain.ErrConflict)
+	}
 	if ref, err := s.accounts.CheckAccountAccess(ctx, acc, *targetInst, sess.MachineID, sess.MachineName); err != nil {
 		return preparedHandoff{}, true, err
 	} else if ref != nil {

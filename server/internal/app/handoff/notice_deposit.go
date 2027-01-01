@@ -116,12 +116,12 @@ func (s *Service) prepareInTurnNoticeDeposit(
 	if err != nil {
 		return inTurnNoticeDepositPrep{}, err
 	}
-	consent, err := s.handoffConsentRefusal(ctx, actor.Kind, sess, prep.Tool)
+	consent, err := s.handoffSetupRefusal(ctx, actor.Kind, sess, prep.Tool)
 	if err != nil {
 		return inTurnNoticeDepositPrep{}, err
 	}
 	if consent != nil {
-		return inTurnNoticeDepositPrep{}, depositConsentRefusal(consent, actor.Kind)
+		return inTurnNoticeDepositPrep{}, depositRefusal(consent, actor.Kind)
 	}
 	handoffParams, err := s.buildRequestHandoffParams(ctx, sess, prep, RequestHandoffInput{TriggerKind: domain.HandoffTriggerAuto}, 0)
 	if err != nil {

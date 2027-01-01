@@ -235,7 +235,8 @@ type uiLaunchBody struct {
 	// account_exhausted (#912).
 
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
-	ConfirmExhausted bool `json:"confirm_exhausted" api:"default=false"`
+	ConfirmExhausted       bool `json:"confirm_exhausted" api:"default=false"`
+	ConfirmUntestedVersion bool `json:"confirm_untested_version" api:"default=false"`
 	// ConfirmRunning approves the launch while a chain of this requester is
 	// still alive for the same thread and role (#1007 C).
 	ConfirmRunning bool `json:"confirm_running" api:"default=false"`

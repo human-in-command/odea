@@ -341,4 +341,21 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 			t.Fatalf("POST /sessions/23456/terminate failed to resolve all-digit code: status=%d body=%s", status, errText(body))
 		}
 	})
+	t.Run("ending by a code two open sessions share is refused", func(t *testing.T) {
+		former, _ := declare("relay", "former", "/w/former")
+		later, _ := declare("relay", "later", "/w/later")
+		var formerID, laterID int64
+		if err := pool.QueryRow(ctx, `SELECT id FROM sessions WHERE code = $1`, former).Scan(&formerID); err != nil {
+			t.Fatalf("find the former relay: %v", err)
+		}
+		if err := pool.QueryRow(ctx, `UPDATE sessions SET code = $2 WHERE code = $1 RETURNING id`, later, former).Scan(&laterID); err != nil {
+			t.Fatalf("share the code: %v", err)
+		}
+		status, body := client.DoJSON(http.MethodPost, "/api/v3/sessions/"+former+"/terminate", opHeaders, map[string]any{})
+		raw := errText(body)
+		if status != http.StatusConflict || !strings.Contains(raw, "session_ambiguous") ||
+			!strings.Contains(raw, fmt.Sprintf("%d", formerID)) || !strings.Contains(raw, fmt.Sprintf("%d", laterID)) {
+			t.Fatalf("status=%d body=%s", status, raw)
+		}
+	})
 }

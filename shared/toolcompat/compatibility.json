@@ -4,7 +4,7 @@
     "unavailable": [{ "below": "2.1.224", "feature": "messaging" }]
   },
   "codex": { "tested": { "min": "0.160.0", "max": "0.199.99" } },
-  "cursor-agent": { "tested": { "min": "2026.5.0", "max": "2026.12.31" } },
+  "cursor-agent": { "tested": { "min": "2026.5.0", "max": "2026.12.31" }, "single_major": true },
   "cursor-ide": { "tested": { "min": "3.0.0", "max": "3.99.99" } },
   "dsh": { "tested": { "min": "0.3.0-rc.3", "max": "0.99.99" } },
   "gemini": { "tested": { "min": "1.5.0", "max": "1.99.99" } },

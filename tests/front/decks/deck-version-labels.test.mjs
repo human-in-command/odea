@@ -205,7 +205,7 @@ function installFakeDom() {
       for (const fn of [...(el.listeners[ev.type] || [])]) fn(ev);
       return true;
     };
-    el.click = () => el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    el.click = () => { if (!el.disabled && el.getAttribute?.('disabled') == null) el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} }); };
     el.focus = () => { fakeDoc.activeElement = el; };
     el.matches = (sel) => matchSelector(el, sel, el);
     el.closest = (sel) => {
