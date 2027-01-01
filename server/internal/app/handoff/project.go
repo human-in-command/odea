@@ -11,6 +11,7 @@ type handoffProject struct {
 	marks    domain.ProjectMarks
 	accounts []domain.ToolAccount
 	machine  []domain.Installation
+	closed   []domain.TriedAttempt
 }
 
 func (s *Service) loadHandoffProject(ctx context.Context, sess domain.SessionDetail) (handoffProject, error) {

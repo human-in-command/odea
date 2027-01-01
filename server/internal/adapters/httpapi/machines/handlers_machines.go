@@ -339,6 +339,8 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 			PromptCacheTTL:        httpx.PromptCacheChoicePtr(ta.PromptCacheTTL),
 			UnusedCredit:          statedUnusedCredit(ta.UnusedCredit),
 			AtZero:                statedAtZero(ta.AtZero),
+			CreditPerMonthUSD:     statedAmount(ta.CreditPerMonthUSD),
+			CreditRenewsOn:        httpx.NullableStrPtr(ta.CreditRenewsOn),
 			CreatedAt:             ta.CreatedAt.UTC().Format(time.RFC3339Nano),
 			Plan:                  planVal,
 			ManualOnly:            manualOnlyIDs[ta.ID],
@@ -531,6 +533,13 @@ func statedUnusedCredit(credit apiv3.UnusedCredit) *apiv3.UnusedCredit {
 		return nil
 	}
 	return &credit
+}
+
+func statedAmount(amount float64) *float64 {
+	if amount <= 0 {
+		return nil
+	}
+	return &amount
 }
 
 func statedAtZero(atZero apiv3.AtZero) *apiv3.AtZero {

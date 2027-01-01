@@ -121,6 +121,7 @@ func (s *Service) launchPickTargetInstallation(ctx context.Context, rc launchRef
 		if err != nil {
 			return sel, err
 		}
+		quotas = s.stores.KeyCredit.With(ctx, ownerUserID, snap.ownerAccounts, quotas, s.clock.Now().UTC())
 		keptOut := domain.UnknownFillings(domain.AccountsOn(usableInstallations, snap.ownerAccounts), quotas, s.clock.Now().UTC())
 		maps.Copy(keptOut, domain.ManualOnlyAccounts(snap.ownerAccounts))
 		for _, acc := range snap.ownerAccounts {

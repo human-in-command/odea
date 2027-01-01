@@ -77,10 +77,10 @@ func TestEffortGrammar(t *testing.T) {
 	if c.Family != g.Command("whoami").Family || c.Hidden {
 		t.Errorf("family %q, hidden %v", c.Family, c.Hidden)
 	}
-	if len(c.Args) != 1 || len(c.Opts) != 0 {
-		t.Fatalf("one positional, no option: %+v", c)
+	if len(c.Args) != 1 || len(c.Opts) != 1 {
+		t.Fatalf("one positional, one option: %+v", c)
 	}
-	if got := c.Synopsis(); got != "odea effort <"+c.Args[0].Name+">" {
+	if got := c.Synopsis(); got != "odea effort <"+c.Args[0].Name+"> [--approved-by <message>]" {
 		t.Errorf("synopsis: %q", got)
 	}
 	if !c.Writes {

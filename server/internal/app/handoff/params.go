@@ -31,6 +31,7 @@ type handoffParameters struct {
 	PromptCacheOrigin apiv3.PromptCacheOrigin `json:"prompt_cache_origin,omitempty"`
 	Provider          string                  `json:"provider,omitempty"`
 	Reasoning         string                  `json:"reasoning,omitempty"`
+	RequesterNamed    bool                    `json:"requester_named,omitempty"`
 	ThreadID          int64                   `json:"thread_id,omitempty"`
 	Tool              string                  `json:"tool"`
 	ToolAccountID     int64                   `json:"tool_account_id,omitempty"`

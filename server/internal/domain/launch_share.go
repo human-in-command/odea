@@ -215,10 +215,7 @@ type LaunchPlace struct {
 }
 
 const (
-	tierLosingRoom = iota
-	tierLosingUnread
-	tierLosingNearlyFull
-	tierRoom
+	tierRoom = iota
 	tierUnread
 	tierNearlyFull
 	tierPaidPerUseRoom
@@ -227,12 +224,9 @@ const (
 	tierFull
 )
 
-func placedTier(tier int, paidPerUse, creditLost bool) int {
-	switch {
-	case !paidPerUse || tier == tierFull:
+func placedTier(tier int, paidPerUse bool) int {
+	if !paidPerUse || tier == tierFull {
 		return tier
-	case creditLost:
-		return tier + tierLosingRoom - tierRoom
 	}
 	return tier + tierPaidPerUseRoom - tierRoom
 }
@@ -250,22 +244,22 @@ func (p LaunchPlace) Compare(o LaunchPlace) int {
 }
 
 func (a Arbiter) PlaceOf(provider string, scopes []string, accounts map[string]QuotaAccount) LaunchPlace {
-	return placeIn(accounts[provider], scopes, a.PaidPerUse[provider], a.CreditLost[provider])
+	return placeIn(accounts[provider], scopes, a.PaidPerUse[provider])
 }
 
 func (a Arbiter) placeOfModel(m AvailableModel, accounts map[string]QuotaAccount) LaunchPlace {
-	paidPerUse, creditLost := a.flagOfSubscription(a.PaidPerUse, m), a.flagOfSubscription(a.CreditLost, m)
+	paidPerUse := a.flagOfSubscription(a.PaidPerUse, m)
 	acc, ok := a.quotaAccountOf(m, accounts)
 	if !ok {
-		return LaunchPlace{tier: placedTier(tierUnread, paidPerUse, creditLost)}
+		return LaunchPlace{tier: placedTier(tierUnread, paidPerUse)}
 	}
-	return placeIn(acc, a.scopesOf(m), paidPerUse, creditLost)
+	return placeIn(acc, a.scopesOf(m), paidPerUse)
 }
 
-func placeIn(acc QuotaAccount, scopes []string, paidPerUse, creditLost bool) LaunchPlace {
+func placeIn(acc QuotaAccount, scopes []string, paidPerUse bool) LaunchPlace {
 	filling, known := acc.FillingFor(scopes)
 	if !known {
-		return LaunchPlace{tier: placedTier(tierUnread, paidPerUse, creditLost)}
+		return LaunchPlace{tier: placedTier(tierUnread, paidPerUse)}
 	}
 	pace, _ := acc.PaceFor(scopes)
 	tier := tierRoom
@@ -275,7 +269,7 @@ func placeIn(acc QuotaAccount, scopes []string, paidPerUse, creditLost bool) Lau
 	case filling >= NearlyFull:
 		tier = tierNearlyFull
 	}
-	return LaunchPlace{tier: placedTier(tier, paidPerUse, creditLost), score: pace}
+	return LaunchPlace{tier: placedTier(tier, paidPerUse), score: pace}
 }
 
 func (a Arbiter) paidPerUseOf(m AvailableModel) bool {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	handoffapp "odea/server/internal/app/handoff"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
@@ -222,6 +223,7 @@ type Stores struct {
 	AutoAnswers        workerports.AutoAnswerRepository
 	RequestFollowups   workerports.RequestFollowupRepository
 	QuestionExpiries   workerports.QuestionExpiryRepository
+	KeyCredit          *shared.KeyCredit
 }
 
 type WarmHibernateOrchestrator interface {
