@@ -21,24 +21,36 @@ type blockEditRequest struct {
 	Choices     *[]docChoice `json:"choices,omitempty"`
 	Recommended *int64       `json:"recommended,omitempty"`
 	Beside      *bool        `json:"beside,omitempty"`
+	Keep        bool         `json:"keep,omitempty"`
 }
 
-func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (blockID, pos string, ver int64, replaceNotice string, err error) {
+func announcedPanelTitle(block *apiv3.BlockResponse) string {
+	if block.AnnouncedAt == nil {
+		return ""
+	}
+	first, _, _ := strings.Cut(derefStr(block.Content), "\n")
+	if first = strings.TrimSpace(first); strings.HasPrefix(first, "#") {
+		return first
+	}
+	return ""
+}
+
+func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (blockID, pos string, ver int64, replaceNotice, announced string, err error) {
 	var d apiv3.DeckResponse
 	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+deckID, &d); err != nil {
-		return "", "", 0, "", err
+		return "", "", 0, "", "", err
 	}
 	blocks := deckBlocks(&d)
 	var b *apiv3.BlockResponse
 	if blockRef == "" {
 		b, pos, err = resolveSingleBlock(blocks, deckID)
 		if err != nil {
-			return "", "", 0, "", err
+			return "", "", 0, "", "", err
 		}
 	} else {
 		b, pos = matchDeckBlock(blocks, blockRef)
 		if b == nil {
-			return "", "", 0, "", &local.LocalRefusal{
+			return "", "", 0, "", "", &local.LocalRefusal{
 				Code:     "not_found",
 				Why:      "block " + deckID + "." + blockRef + " not found in document #" + deckID,
 				WhatToDo: "read the document first: odea doc " + thread + " " + deckID,
@@ -46,9 +58,10 @@ func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (block
 		}
 	}
 	blockID = strconv.FormatInt(b.ID, 10)
+	announced = announcedPanelTitle(b)
 	if g.blockCache != nil {
 		if entry, ok := g.blockCache.LookupBlock(g.sid, blockID); ok && entry.Version > 0 {
-			return blockID, pos, entry.Version, "", nil
+			return blockID, pos, entry.Version, "", announced, nil
 		}
 	}
 	ver = int64(b.Version)
@@ -59,7 +72,7 @@ func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (block
 	by := formatWho(who)
 	at := g.hm(b.ModifiedAt)
 	notice := fmt.Sprintf("replacing v%d (%s, %s)", ver, by, at)
-	return blockID, pos, ver, notice, nil
+	return blockID, pos, ver, notice, announced, nil
 }
 
 func firstTwoDiffLines(current, proposed string) []string {
@@ -108,9 +121,13 @@ func (g *Operations) docEdit(a A, rest []string, text *string) (Output, error) {
 		}
 	}
 
-	blockID, pos, ver, replaceNotice, err := g.resolveBlockForEdit(thread, deckID, req.blockRef)
+	blockID, pos, ver, replaceNotice, announced, err := g.resolveBlockForEdit(thread, deckID, req.blockRef)
 	if err != nil {
 		return Output{}, err
+	}
+	if announced != "" && req.hasText && !strings.HasPrefix(strings.TrimSpace(*req.text), "#") {
+		kept := announced + "\n\n" + *req.text
+		req.text = &kept
 	}
 	r, raw, err := g.patchBlock(a, req, blockID, pos, ver, uploadedAttachmentID)
 	if err != nil {
@@ -147,6 +164,7 @@ type docEditRequest struct {
 	recommend                *int64
 	question                 *string
 	beside, below            bool
+	keep                     bool
 }
 
 func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
@@ -173,6 +191,7 @@ func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
 		req.choices = []docChoice{}
 	}
 	req.beside, req.below = a.Bool("beside"), a.Bool("below")
+	req.keep = a.Bool("keep")
 	req.recommend = argInt64Ptr(a, "recommend")
 	if req.question, err = editedQuestionArg(a); err != nil {
 		return nil, err
@@ -202,6 +221,10 @@ func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
 		req.question == nil && req.recommend == nil {
 		return nil, usage("doc edit requires new text on standard input, --caption, --file, --choices, --recommend, --question, --beside or --below",
 			"odea doc edit "+req.thread+" "+rest[1]+" <<'EOF' … EOF")
+	}
+	if req.keep && !req.hasText {
+		return nil, usage("--keep goes with new text: it keeps the panel yours after that edit",
+			"odea doc edit "+req.thread+" "+rest[1]+" --keep <<'EOF' … EOF")
 	}
 	if len(req.files) > 1 {
 		return nil, usage("doc edit accepts at most one --file", "odea doc edit "+req.thread+" "+rest[1]+" --file <path>")
@@ -237,7 +260,7 @@ func (g *Operations) uploadEditFile(thread, path string) (*int64, error) {
 }
 
 func (req *docEditRequest) body(v int64, attachmentID *int64) blockEditRequest {
-	body := blockEditRequest{Version: v, Attachment: attachmentID}
+	body := blockEditRequest{Version: v, Attachment: attachmentID, Keep: req.keep}
 	if req.hasText {
 		t := *req.text
 		body.Content = &t

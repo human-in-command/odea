@@ -164,6 +164,9 @@ func (g *Operations) docAdd(a A, rest []string, text *string) (Output, error) {
 		return Output{}, err
 	}
 	line := "ok added " + strings.Join(added.labels, ", ") + " to doc #" + docID
+	if panel.toWrite {
+		line = "ok announced " + strings.Join(added.labels, ", ") + " to write on doc #" + docID
+	}
 	if added.round > 0 {
 		line += fmt.Sprintf(" · round %d", added.round)
 	}
