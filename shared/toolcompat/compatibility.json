@@ -1,0 +1,19 @@
+{
+  "claude-code": {
+    "tested": { "min": "2.1.224", "max": "2.9.999" },
+    "unavailable": [{ "below": "2.1.224", "feature": "messaging" }]
+  },
+  "codex": { "tested": { "min": "0.160.0", "max": "0.199.99" } },
+  "cursor-agent": { "tested": { "min": "2026.5.0", "max": "2026.12.31" } },
+  "cursor-ide": { "tested": { "min": "3.0.0", "max": "3.99.99" } },
+  "dsh": { "tested": { "min": "0.3.0-rc.3", "max": "0.99.99" } },
+  "gemini": { "tested": { "min": "1.5.0", "max": "1.99.99" } },
+  "grok": { "tested": { "min": "1.0.0", "max": "1.99.99" } },
+  "opencode": { "tested": { "min": "1.0.0", "max": "1.99.99" } },
+  "pi": { "tested": { "min": "1.10.0", "max": "1.99.99" } },
+  "vibe": {
+    "tested": { "min": "2.22.0", "max": "3.99.99" },
+    "unavailable": [{ "below": "3.1.5", "feature": "builtin_models" }]
+  },
+  "zcode": { "tested": { "min": "0.16.0", "max": "0.29.99" } }
+}

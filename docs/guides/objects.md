@@ -45,8 +45,8 @@ flowchart TB
 
 ## Optional: Structures
 
-- **Structure**: a small organization of agents that lasts, owned by one person. Without one, nothing changes.
-- **Seat**: a place in a structure, held by one session at a time and inherited by its successor.
-- **Door**: the fixed address through which an agent from outside reaches a seat.
+- **Structure**: a shared plan of seats and threads for agents, owned by one person. Without one, nothing changes.
+- **Seat**: a responsibility in a structure, held by zero to N sessions and kept through a handoff.
+- **Crew**: one group of sessions at work under a structure.
 
-See [ADR 0003](../adr/0003-structures.md).
+See [ADR 0006](../adr/0006-structures-shared-plan.md).
