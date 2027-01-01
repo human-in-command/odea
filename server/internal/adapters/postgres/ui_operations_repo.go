@@ -15,7 +15,6 @@ import (
 var (
 	_ uiports.UIThreadPermissionsRepository = (*UIRepo)(nil)
 	_ uiports.UIReconnectStreamsRepository  = (*UIRepo)(nil)
-	_ uiports.UISessionCompactRepository    = (*UIRepo)(nil)
 )
 
 func (r *UIRepo) ListOpenThreadPermissions(ctx context.Context, threadID, ownerUserID int64, now time.Time) ([]uiports.ThreadPermissionRow, error) {
@@ -147,78 +146,4 @@ func (r *UIRepo) GetReconnectStream(ctx context.Context, streamID string, ownerU
 		return uiports.ReconnectStreamView{}, fmt.Errorf("get reconnect %q: %w", streamID, err)
 	}
 	return out, nil
-}
-
-func (r *UIRepo) GetSessionForCompact(ctx context.Context, sessionID int64) (uiports.CompactSessionRow, error) {
-	var row uiports.CompactSessionRow
-	err := r.q(ctx).QueryRow(ctx, `
-		SELECT s.code, s.role, a.name, m.id, COALESCE(m.owner_user_id, 0), s.ended_at,
-		       sm.context_used, sm.context_max
-		FROM sessions s
-		JOIN agents a ON a.id = s.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		LEFT JOIN session_metrics sm ON sm.session_id = s.id
-		WHERE s.id = $1
-	`, sessionID).Scan(
-		&row.Code, &row.Role, &row.AgentName, &row.MachineID,
-		&row.OwnerUserID, &row.EndedAt, &row.ContextUsed, &row.ContextMax,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uiports.CompactSessionRow{}, domain.ErrNotFound
-	}
-	if err != nil {
-		return uiports.CompactSessionRow{}, fmt.Errorf("load session for compact %d: %w", sessionID, err)
-	}
-	return row, nil
-}
-
-func (r *UIRepo) FindOpenCompactAction(ctx context.Context, sessionID int64) (*uiports.CompactActionRow, error) {
-	var (
-		row         uiports.CompactActionRow
-		keyID       *string
-		ownerUserID int64
-	)
-	err := r.q(ctx).QueryRow(ctx, `
-		SELECT id, type, state, requested_at, parameters, content_key_id, `+actionOwnerUserIDSQL("")+`
-		FROM actions
-		WHERE target_session_id = $1
-		  AND type = $2
-		  AND state IN ('requested', 'in_progress')
-		ORDER BY id DESC
-		LIMIT 1
-	`, sessionID, domain.ActionTypeSessionCompact).Scan(&row.ID, &row.Type, &row.State, &row.RequestedAt, &row.Parameters, &keyID, &ownerUserID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("find open compact action for session %d: %w", sessionID, err)
-	}
-	if row.Parameters, err = r.crypto.openActionJSON(ownerUserID, "parameters", keyID, row.Parameters); err != nil {
-		return nil, fmt.Errorf("open compact action %d parameters: %w", row.ID, err)
-	}
-	return &row, nil
-}
-
-func (r *UIRepo) CreateCompactAction(ctx context.Context, params uiports.CreateCompactActionParams) (int64, error) {
-	if err := domain.CheckGenericActionType(params.ActionType); err != nil {
-		return 0, err
-	}
-	q := r.q(ctx)
-	sealed, err := r.crypto.sealActionInsert(ctx, q, nil, &params.SessionID, nil, params.Parameters, nil)
-	if err != nil {
-		return 0, fmt.Errorf("create compaction action for session %d: %w", params.SessionID, err)
-	}
-	var actID int64
-	err = q.QueryRow(ctx, `
-		INSERT INTO actions (
-			type, state, target_session_id, origin_thread_id,
-			requester_handle, requester_kind, depth, parameters, content_key_id, requested_at
-		)
-		VALUES ($1, 'requested', $2, $3, $4, 'operator', 1, $5::jsonb, $7, $6)
-		RETURNING id
-	`, params.ActionType, params.SessionID, params.OriginThreadID, params.RequesterHandle, nullableJSON(sealed.parameters), params.RequestedAt, sealed.keyID).Scan(&actID)
-	if err != nil {
-		return 0, fmt.Errorf("create compaction action for session %d: %w", params.SessionID, err)
-	}
-	return actID, nil
 }

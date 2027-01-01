@@ -280,30 +280,6 @@ func (h *Handler) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 	h.createRequest(w, r, actor, threadID, body.Content, body.Summary, body.ReplyTo, recipients, body.Options, body.Recommended)
 }
 
-func (h *Handler) handleUICreateRequest(writer http.ResponseWriter, request *http.Request) {
-	actor, _ := httpx.ActorFromContext(request.Context())
-	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
-	if err != nil {
-		h.recordWriteRefusal(request.Context(), request, actor, 0, err)
-		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return
-	}
-	var body struct {
-		Content     string            `json:"content"`
-		Summary     string            `json:"summary"`
-		ReplyTo     *int64            `json:"reply_to"`
-		Recipients  []string          `json:"recipients"`
-		Options     []json.RawMessage `json:"options"`
-		Recommended *int              `json:"recommended"`
-	}
-	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		h.recordWriteRefusal(request.Context(), request, actor, threadID, err)
-		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return
-	}
-	h.createRequest(writer, request, actor, threadID, body.Content, body.Summary, body.ReplyTo, body.Recipients, body.Options, body.Recommended)
-}
-
 func (h *Handler) createRequest(writer http.ResponseWriter, request *http.Request, actor domain.Actor, threadID int64, content, summary string, replyTo *int64, recipients []string, rawOptions []json.RawMessage, recommended *int) {
 	if len(recipients) == 0 {
 		recErr := domain.InvalidInput(

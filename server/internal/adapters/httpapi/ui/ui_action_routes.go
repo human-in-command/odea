@@ -30,7 +30,6 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/ui/handoffs/{handoff_id}/handoff-note", h.handleUIGetHandoffNote)
 	mux.HandleFunc("POST /api/v3/ui/sessions/{session_id}/role", h.handleUISetSessionRole)
 	mux.HandleFunc("POST /api/v3/ui/sessions/{session_id}/effort", h.HandleUISetSessionEffort)
-	mux.HandleFunc("POST /api/v3/ui/sessions/{session_id}/compact", h.handleUIRequestCompact)
 	mux.HandleFunc("POST /api/v3/ui/actions/{action_id}/close", h.handleUICloseAction)
 	mux.HandleFunc("POST /api/v3/ui/installations", h.handleUICreateInstallationCode)
 	mux.HandleFunc("POST /api/v3/admin/machines/{id}/merge", h.handleAdminMergeMachine)
