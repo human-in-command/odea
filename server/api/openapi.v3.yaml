@@ -46406,8 +46406,14 @@ components:
     DomainRequestUnansweredEvent:
       type: object
       required:
+        - cause
         - request_id
       properties:
+        cause:
+          type: string
+          enum:
+            - crew_removed
+            - seat_left
         request_id:
           type: integer
     DomainRequestWithdrawnEvent:

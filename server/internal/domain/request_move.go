@@ -56,11 +56,19 @@ func (move RequestMove) Moved(receiver RequestReceiver, holder string) MovedRequ
 
 func (move RequestMove) hasLeftPlan() bool {
 	_, isPlanned := move.Work.Situation.Plan.seat(move.Request.Wait.Seat)
-	return move.Cause == RequestMoveSessionEnded && (move.Request.IsStopping || !isPlanned)
+	return move.Cause == RequestMoveCrewRemoved || move.Cause == RequestMoveSessionEnded && (move.Request.IsStopping || !isPlanned)
 }
 
 func (move RequestMove) ClosesUnlessHanded(receiver RequestReceiver) bool {
 	return move.hasLeftPlan() && receiver.Party == PlanPartyOwner
+}
+
+func (move RequestMove) Unanswered() RequestUnansweredEvent {
+	closed := RequestUnansweredEvent{RequestID: move.Request.Request.MessageID, Cause: RequestUnansweredSeatLeft}
+	if move.Cause == RequestMoveCrewRemoved {
+		closed.Cause = RequestUnansweredCrewRemoved
+	}
+	return closed
 }
 
 func (move RequestMove) WaitWithoutReceiver() SeatWait {

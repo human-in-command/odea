@@ -22,10 +22,16 @@ type SeatFollower struct {
 	agreements agreementFollower
 	bus        ports.EventBus
 	clock      ports.Clock
+	wakes      structuresports.SeatWakeRepository
+	waker      structuresports.SleeperWaker
 }
 
 func NewSeatFollower(waits structuresports.SeatWaitRepository, works structuresports.CrewWorkRepository, agreements agreementFollower, bus ports.EventBus, clock ports.Clock) *SeatFollower {
 	return &SeatFollower{waits: waits, works: works, agreements: agreements, bus: bus, clock: clock}
+}
+
+func (follower *SeatFollower) SetSleeperWaker(wakes structuresports.SeatWakeRepository, waker structuresports.SleeperWaker) {
+	follower.wakes, follower.waker = wakes, waker
 }
 
 func (follower *SeatFollower) FollowSeatWaits(ctx context.Context) (int, error) {
@@ -35,22 +41,42 @@ func (follower *SeatFollower) FollowSeatWaits(ctx context.Context) (int, error) 
 	}
 	var failures []error
 	followed := 0
-	for _, crewID := range crews {
-		count, err := follower.followCrew(ctx, crewID)
+	for _, crew := range crews {
+		count, err := follower.followCrew(ctx, crew)
 		if err != nil {
-			failures = append(failures, fmt.Errorf("follow what waits in crew %d: %w", crewID, err))
+			failures = append(failures, fmt.Errorf("follow what waits in crew %d: %w", crew.ID, err))
 		}
 		followed += count
 	}
-	return followed, errors.Join(failures...)
+	return followed, errors.Join(append(failures, follower.wakeHolders(ctx))...)
 }
 
-func (follower *SeatFollower) followCrew(ctx context.Context, crewID int64) (int, error) {
-	work, isWorking, err := follower.works.ReadCrewWork(ctx, crewID, domain.AskedGesture{})
+func (follower *SeatFollower) wakeHolders(ctx context.Context) error {
+	if follower.waker == nil {
+		return nil
+	}
+	wakes, err := follower.wakes.ClaimSeatWakes(ctx)
+	if err != nil {
+		return err
+	}
+	var failures []error
+	for _, wake := range wakes {
+		if _, err := follower.waker.WakeHibernatedLineOfSession(ctx, wake.ThreadID, wake.SessionID); err != nil {
+			failures = append(failures, fmt.Errorf("wake session %d for its request in thread %d: %w", wake.SessionID, wake.ThreadID, err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
+func (follower *SeatFollower) followCrew(ctx context.Context, crew domain.FollowedCrew) (int, error) {
+	if crew.IsRemoved {
+		return follower.followRequests(ctx, crew.RemovedWork())
+	}
+	work, isWorking, err := follower.works.ReadCrewWork(ctx, crew.ID, domain.AskedGesture{})
 	if err != nil || !isWorking {
 		return 0, err
 	}
-	requests, requestErr := follower.followRequests(ctx, crewID, work)
+	requests, requestErr := follower.followRequests(ctx, work)
 	agreements, agreementErr := follower.agreements.FollowAgreements(ctx, work)
 	if agreements > 0 {
 		shared.PublishUserEvent(ctx, follower.bus, follower.clock, work.Situation.Owner, domain.LiveStructuresChanged{})
@@ -58,42 +84,48 @@ func (follower *SeatFollower) followCrew(ctx context.Context, crewID int64) (int
 	return requests + agreements, errors.Join(requestErr, agreementErr)
 }
 
-func (follower *SeatFollower) followRequests(ctx context.Context, crewID int64, work domain.CrewWork) (int, error) {
+func (follower *SeatFollower) followRequests(ctx context.Context, work domain.CrewWork) (int, error) {
 	now := follower.clock.Now().UTC()
-	awaited, err := follower.waits.ListAwaitedRequests(ctx, crewID)
+	awaited, err := follower.waits.ListAwaitedRequests(ctx, work.CrewID)
 	if err != nil {
 		return 0, err
 	}
 	followed := 0
+	var failures []error
 	open := domain.OpenRequestsByLineage(awaited)
 	for _, request := range awaited {
-		isDone := false
+		var isDone bool
+		var err error
 		switch follow := work.FollowRequest(request, open, now); follow.Step {
 		case domain.SeatWaitNothing:
 		case domain.SeatWaitRemind:
-			isDone, err = follower.waits.RemindRequest(ctx, crewID, request, now)
+			isDone, err = follower.waits.RemindRequest(ctx, work.CrewID, request, now)
 		case domain.SeatWaitForget:
-			err = follower.waits.ForgetRequests(ctx, crewID, []int64{request.StatusID})
+			err = follower.waits.ForgetRequests(ctx, work.CrewID, []int64{request.StatusID})
 			isDone = err == nil
 		case domain.SeatWaitMoveUp:
 			isDone, err = follower.moveUp(ctx, domain.RequestMove{Work: work, Request: request, Open: open, Cause: follow.Cause}, now)
 		}
 		if err != nil {
-			return followed, err
+			failures = append(failures, fmt.Errorf("follow request %d: %w", request.Request.MessageID, err))
 		}
 		if isDone {
 			followed++
 		}
 	}
-	return followed, nil
+	return followed, errors.Join(failures...)
 }
 
 func (follower *SeatFollower) moveUp(ctx context.Context, move domain.RequestMove, now time.Time) (bool, error) {
 	moved, hasMoved, err := follower.waits.MoveRequest(ctx, move, now)
-	if err == nil && moved.IsHanded && moved.Receiver.Party == domain.PlanPartyOwner {
+	if err != nil || !hasMoved {
+		return false, err
+	}
+	shared.PublishUserEvent(ctx, follower.bus, follower.clock, move.Work.Situation.Owner, domain.LiveMessageCreated{ThreadID: moved.Request.ThreadID})
+	if moved.IsHanded && moved.Receiver.Party == domain.PlanPartyOwner {
 		shared.PublishUserEvent(ctx, follower.bus, follower.clock, move.Work.Situation.Owner, domain.LiveRequestCreated{
 			ThreadID: moved.Request.ThreadID, MessageID: moved.Request.MessageID, Kind: domain.MessageKindRequest,
 		})
 	}
-	return hasMoved, err
+	return true, nil
 }

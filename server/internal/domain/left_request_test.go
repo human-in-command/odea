@@ -105,8 +105,45 @@ func TestARequestFromOutsideSaysThatItIsNotAnOrder(t *testing.T) {
 
 func TestTheRequesterLearnsThatItsRequestIsClosed(t *testing.T) {
 	t.Parallel()
-	want := "Odea: your request #12 is closed without an answer: the seat that held it is no longer in the structure, and nobody takes it over. Ask someone else with a new request."
-	if got := (RequestUnansweredEvent{RequestID: 12}).LineToRequester(); got != want {
-		t.Errorf("line = %q, want %q", got, want)
+	for cause, why := range map[RequestUnansweredCause]string{
+		RequestUnansweredSeatLeft:    "the seat that held it is no longer in the structure",
+		RequestUnansweredCrewRemoved: "the crew that held it was removed",
+	} {
+		closed := RequestUnansweredEvent{RequestID: 12, Cause: cause}
+		if got, want := closed.Line(), "Request #12 is closed without an answer: "+why+", and nobody takes it over."; got != want {
+			t.Errorf("line = %q, want %q", got, want)
+		}
+		if got, want := closed.LineToRequester(), "Odea: your request #12 is closed without an answer: "+why+", and nobody takes it over. Ask someone else with a new request."; got != want {
+			t.Errorf("line = %q, want %q", got, want)
+		}
+	}
+	if (RequestUnansweredEvent{RequestID: 12}).Required() == nil || (RequestUnansweredEvent{RequestID: 12, Cause: "lost"}).Required() == nil {
+		t.Error("a closed request says why, from a closed list")
+	}
+}
+
+func TestARemovedCrewSettlesOnlyWhatNobodyHolds(t *testing.T) {
+	t.Parallel()
+	work := FollowedCrew{ID: 7, Owner: 1, IsRemoved: true}.RemovedWork()
+	request := followedRequest(10, 90, "billing", "", "")
+	if got := work.FollowRequest(request, map[int64]int{}, seatWaitStart.Add(50*time.Hour)); got != (RequestFollow{Step: SeatWaitNothing}) {
+		t.Errorf("a living session keeps its request: %+v", got)
+	}
+	request.IsHolderGone = true
+	follow := work.FollowRequest(request, map[int64]int{}, seatWaitStart)
+	if follow != (RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveCrewRemoved}) {
+		t.Fatalf("follow = %+v", follow)
+	}
+	move := RequestMove{Work: work, Request: request, Cause: follow.Cause}
+	receiver := move.Receiver()
+	if receiver.Party != PlanPartyOwner || receiver.IsRequester || !move.ClosesUnlessHanded(receiver) || move.Unanswered().Cause != RequestUnansweredCrewRemoved {
+		t.Errorf("an agent asked: first the owner, else closed: %+v, %+v", receiver, move.Unanswered())
+	}
+	if line := move.Moved(receiver, "@alice").LineToRequester(); !strings.HasSuffix(line, "is now held by @alice: the crew that held it was removed.") {
+		t.Errorf("line = %q", line)
+	}
+	move.Request.Requester = GestureActor{Asked: RecordedActor{Agent: 2}, Account: 1, IsPerson: true}
+	if receiver := move.Receiver(); !receiver.IsRequester || !move.ClosesUnlessHanded(receiver) {
+		t.Errorf("the owner asked: closed: %+v", receiver)
 	}
 }

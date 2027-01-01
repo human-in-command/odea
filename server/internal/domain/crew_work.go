@@ -14,6 +14,7 @@ type CrewWork struct {
 	Choices      []LevelModelChoice
 	RepeatedSeat SeatKey
 	Answers      []CrewAnswer
+	IsRemoved    bool
 }
 
 func (work *CrewWork) PlaceOpenThreads(origins []CrewThreadOrigin, openingID int64) {

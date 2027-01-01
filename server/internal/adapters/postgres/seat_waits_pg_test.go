@@ -69,7 +69,10 @@ func TestTheEndOfASessionPassesItsRequestsOnPG(t *testing.T) {
 	bench.close(second, apiv3.SessionEndStopRequested)
 	bench.openAt("then the seat above", toDesk, lead, true)
 	bench.openAt("the lead does not answer itself: the request stays open", fromLead, second, true)
-	bench.told(lead, 3)
+	bench.told(lead, 4)
+	if alone := bench.id(`SELECT count(*) FROM breadcrumbs WHERE to_session = $1 AND thread_id = $2`, lead, thread); alone != 1 {
+		t.Errorf("the lead was told %d times that it is alone in the thread, want 1 beside the 3 lines on its requests", alone)
+	}
 	if in := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, thread, lead); in != 1 {
 		t.Errorf("the lead is %d times in the thread", in)
 	}

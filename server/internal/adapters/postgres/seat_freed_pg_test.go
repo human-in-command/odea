@@ -167,6 +167,31 @@ func TestTheRequestsOfTheCrewPassToAColleaguePG(t *testing.T) {
 	bench.told(session, 3+2+1)
 }
 
+func TestAFreedSeatWakesOnlyTheColleagueThatReceivesPG(t *testing.T) {
+	_, bench := newFreedBench(t)
+	session, receiver, busy := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
+	for _, seated := range []int64{session, receiver, busy} {
+		bench.seat(bench.crew, seated)
+	}
+	message := bench.asked(bench.daily, nil, session)
+	bench.asked(bench.daily, nil, bench.host)
+	kept := bench.asked(bench.daily, nil, busy)
+	handoff := bench.sleep(receiver)
+	bench.sleep(busy)
+	bench.wakesDue("nothing passed yet")
+
+	bench.release(bench.crew, session)
+	bench.openAt("the sleeping colleague receives it", message, receiver, true)
+	bench.openAt("the other one keeps its own", kept, busy, true)
+	bench.wakesDue("only the one that receives", domain.SeatWake{ThreadID: bench.daily, SessionID: receiver})
+	bench.wakesDue("only once")
+
+	woken := bench.declare("fffff")
+	pgExec(t, bench.ctx, bench.pool, `UPDATE handoffs SET state = 'launch', due_at = $2 WHERE id = $1`, handoff, bench.now.Add(time.Hour))
+	bench.attach(handoff, receiver, woken)
+	bench.told(woken, 1)
+}
+
 func newLoneDesk(t *testing.T) (*freedBench, int64) {
 	t.Helper()
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))

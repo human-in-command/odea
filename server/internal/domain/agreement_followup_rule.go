@@ -34,8 +34,9 @@ func (work CrewWork) moveAgreementUp(wait AgreementWait, former []int64, now tim
 	approver := work.approverAbove(wait)
 	moved := AgreementWait{SeatWait: wait.PassedTo(RequestReceiver{CrewMember: approver}, now), Agreement: wait.Agreement}
 	moved.Agreement.Approver = approver
+	from, _ := work.Situation.Plan.SeatOf(wait.Seat)
 	return AgreementFollowup{
-		Step: SeatWaitMoveUp, Approver: approver, Tell: work.Situation.ableToAgree(approver.Seat, wait.Agreement.Asker), Former: former, Wait: moved,
+		Step: SeatWaitMoveUp, Approver: approver, From: from, Tell: work.Situation.ableToAgree(approver.Seat, wait.Agreement.Asker), Former: former, Wait: moved,
 	}
 }
 

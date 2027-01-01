@@ -60,42 +60,45 @@ func (r *CrewRepo) MoveRequest(ctx context.Context, move domain.RequestMove, now
 	return moved, isWaiting, err
 }
 
-func (r *CrewRepo) moveLockedRequest(ctx context.Context, move domain.RequestMove, now time.Time) (domain.MovedRequest, error) {
+func (r *CrewRepo) moveLockedRequest(ctx context.Context, asked domain.RequestMove, now time.Time) (domain.MovedRequest, error) {
+	move, receiver, handed, err := r.handToFirstAble(ctx, asked, now)
+	if err != nil {
+		return domain.MovedRequest{}, err
+	}
+	if move.IsKeptByHolder(receiver) {
+		return move.Moved(receiver, handed.address), r.saveRequestWait(ctx, move.Work.CrewID, move.Request.StatusID, move.Request.Wait)
+	}
+	isHanded := handed.statusID != 0 && !receiver.IsRequester
+	if move.ClosesUnlessHanded(receiver) && !isHanded {
+		return move.Moved(receiver, ""), r.closeUnanswered(ctx, move, now)
+	}
+	if receiver.Lineage != 0 && isHanded {
+		move.Open[move.Request.Holder.Lineage]--
+		move.Open[receiver.Lineage]++
+	}
+	moved := move.Moved(receiver, handed.address)
+	moved.IsHanded = isHanded
+	statusID, wait := handed.statusID, move.Request.Wait.PassedTo(receiver, now)
+	if receiver.Party == domain.PlanPartyOwner && !isHanded {
+		statusID, wait = move.Request.StatusID, move.WaitWithoutReceiver()
+	}
+	if err := r.saveRequestWait(ctx, move.Work.CrewID, statusID, wait); err != nil || handed.statusID == 0 {
+		return moved, err
+	}
+	return moved, r.tellMove(ctx, move, moved, handed, now)
+}
+
+func (r *CrewRepo) handToFirstAble(ctx context.Context, move domain.RequestMove, now time.Time) (domain.RequestMove, domain.RequestReceiver, handedRequest, error) {
 	for {
 		receiver := move.Receiver()
-		if move.IsKeptByHolder(receiver) {
-			return move.Moved(receiver, move.Request.Holder.Address), r.saveRequestWait(ctx, move.Work.CrewID, move.Request.StatusID, move.Request.Wait)
+		if receiver.IsRequester || move.IsKeptByHolder(receiver) {
+			return move, receiver, handedRequest{statusID: move.Request.StatusID, address: move.Request.Holder.Address}, nil
 		}
-		handed := handedRequest{statusID: move.Request.StatusID, address: move.Request.Holder.Address}
-		if !receiver.IsRequester {
-			var err error
-			if handed, err = r.handRequest(ctx, move, receiver, now); err != nil {
-				return domain.MovedRequest{}, err
-			}
+		handed, err := r.handRequest(ctx, move, receiver, now)
+		if err != nil || handed.statusID != 0 || receiver.Party != domain.PlanPartySeat {
+			return move, receiver, handed, err
 		}
-		if handed.statusID == 0 && receiver.Party == domain.PlanPartySeat {
-			move = move.Without(receiver.Lineage)
-			continue
-		}
-		if move.ClosesUnlessHanded(receiver) && (receiver.IsRequester || handed.statusID == 0) {
-			return move.Moved(receiver, ""), r.closeUnanswered(ctx, move, now)
-		}
-		if receiver.Lineage != 0 && !receiver.IsRequester {
-			move.Open[move.Request.Holder.Lineage]--
-			move.Open[receiver.Lineage]++
-		}
-		moved := move.Moved(receiver, handed.address)
-		moved.IsHanded = handed.statusID != 0 && !receiver.IsRequester
-		if receiver.Party == domain.PlanPartyOwner && !moved.IsHanded {
-			if err := r.saveRequestWait(ctx, move.Work.CrewID, move.Request.StatusID, move.WaitWithoutReceiver()); err != nil || handed.statusID == 0 {
-				return moved, err
-			}
-			return moved, r.tellMove(ctx, move, moved, handed, now)
-		}
-		if err := r.saveRequestWait(ctx, move.Work.CrewID, handed.statusID, move.Request.Wait.PassedTo(receiver, now)); err != nil {
-			return moved, err
-		}
-		return moved, r.tellMove(ctx, move, moved, handed, now)
+		move = move.Without(receiver.Lineage)
 	}
 }
 
@@ -104,7 +107,7 @@ func (r *CrewRepo) closeUnanswered(ctx context.Context, move domain.RequestMove,
 	hasOtherHolders := false
 	err := querier.QueryRow(ctx, `
 		UPDATE request_statuses rs SET closed_at = $2, closed_cause = $3 WHERE rs.id = $1
-		RETURNING EXISTS (SELECT 1 FROM request_statuses other WHERE other.message_id = rs.message_id AND other.id <> rs.id AND other.closed_at IS NULL)
+		RETURNING EXISTS (SELECT 1 FROM request_statuses other WHERE other.message_id = rs.message_id AND other.id <> rs.id AND other.closed_at IS NULL AND other.left_at IS NULL)
 	`, move.Request.StatusID, now, string(domain.RequestClosedCauseSessionEnded)).Scan(&hasOtherHolders)
 	if err != nil {
 		return fmt.Errorf("close request status %d without an answer: %w", move.Request.StatusID, err)
@@ -116,7 +119,7 @@ func (r *CrewRepo) closeUnanswered(ctx context.Context, move domain.RequestMove,
 	if err := querier.QueryRow(ctx, `SELECT owner_user_id, team_id FROM threads WHERE id = $1`, threadID).Scan(&ownerUserID, &teamID); err != nil {
 		return fmt.Errorf("read who owns thread %d: %w", threadID, err)
 	}
-	closed := domain.RequestUnansweredEvent{RequestID: move.Request.Request.MessageID}
+	closed := move.Unanswered()
 	event, eventData, err := domain.EncodeEventFields(closed)
 	if err != nil {
 		return fmt.Errorf("encode the end of request %d: %w", closed.RequestID, err)
@@ -124,7 +127,7 @@ func (r *CrewRepo) closeUnanswered(ctx context.Context, move domain.RequestMove,
 	if _, err = insertLaunchSystemMessage(ctx, querier, r.crypto, threadID, ownerUserID, teamID, closed.Line(), &event, event, eventData, now); err != nil || !move.CanTell(move.Request.Requester) {
 		return err
 	}
-	return r.TellSession(ctx, move.Request.Requester.Session, closed.LineToRequester(), now)
+	return r.TellRelay(ctx, move.Request.Requester.Session, closed.LineToRequester(), now)
 }
 
 func (r *CrewRepo) handRequest(ctx context.Context, move domain.RequestMove, receiver domain.RequestReceiver, now time.Time) (handedRequest, error) {
@@ -193,17 +196,17 @@ func (r *CrewRepo) handRequestToOwner(ctx context.Context, move domain.RequestMo
 
 func (r *CrewRepo) tellMove(ctx context.Context, move domain.RequestMove, moved domain.MovedRequest, handed handedRequest, now time.Time) error {
 	if handed.session != 0 {
-		if err := r.TellSession(ctx, handed.session, moved.LineToReceiver(), now); err != nil {
+		if err := r.TellRelay(ctx, handed.session, moved.LineToReceiver(), now); err != nil {
 			return err
 		}
 	}
 	if move.CanTell(move.Request.Requester) {
-		if err := r.TellSession(ctx, move.Request.Requester.Session, moved.LineToRequester(), now); err != nil {
+		if err := r.TellRelay(ctx, move.Request.Requester.Session, moved.LineToRequester(), now); err != nil {
 			return err
 		}
 	}
-	if moved.Receiver.IsRequester || moved.Cause == domain.RequestMoveSessionEnded {
+	if moved.Receiver.IsRequester || moved.Cause == domain.RequestMoveSessionEnded || moved.Cause == domain.RequestMoveCrewRemoved {
 		return nil
 	}
-	return r.TellSession(ctx, move.Request.Holder.Session, moved.LineToFormerHolder(), now)
+	return r.TellRelay(ctx, move.Request.Holder.Session, moved.LineToFormerHolder(), now)
 }
