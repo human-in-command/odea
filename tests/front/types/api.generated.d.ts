@@ -7699,6 +7699,16 @@ export type DomainPlanParticipantEntry = 'may_enter' | 'present';
 /** Go: odea/server/internal/domain.PlanParty */
 export type DomainPlanParty = 'outside' | 'owner' | 'owner_agents' | 'seat';
 
+/** Go: odea/server/internal/domain.PlanProblem */
+export interface DomainPlanProblem {
+  code: DomainPlanProblemCode;
+  other_seats?: string[];
+  other_threads?: string[];
+}
+
+/** Go: odea/server/internal/domain.PlanProblemCode */
+export type DomainPlanProblemCode = 'crew_mode' | 'crew_name' | 'document_not_found' | 'document_unnamed' | 'end_answerers' | 'end_missing' | 'end_only_opener' | 'end_owner_absent' | 'end_seat_absent' | 'end_seat_repeated' | 'end_unfit' | 'no_top_seat' | 'opening_template_number' | 'opening_template_repeated' | 'opening_template_unknown' | 'opening_total' | 'owner_thread_outside' | 'participant_kind' | 'participant_repeated' | 'participant_seat_needless' | 'participant_seat_unknown' | 'position_key' | 'position_outside' | 'reason_too_long' | 'requester_list' | 'requester_several_templates' | 'requester_without_template' | 'seat_above_unknown' | 'seat_answer_within' | 'seat_apart_from_owner' | 'seat_apart_from_seat_above' | 'seat_brief_too_long' | 'seat_held_by' | 'seat_key' | 'seat_key_taken' | 'seat_levels' | 'seat_loop' | 'seat_name' | 'seat_reinforce_at' | 'seat_sessions_end' | 'seat_sessions_under' | 'structure_name' | 'structure_purpose' | 'text_unreadable' | 'thread_document' | 'thread_goal' | 'thread_key' | 'thread_key_taken' | 'thread_name' | 'too_many' | 'two_top_seats' | 'wakeup_after_in_standing' | 'wakeup_days' | 'wakeup_days_in_template' | 'wakeup_delay' | 'wakeup_moment' | 'wakeup_no_seat' | 'wakeup_seat_absent' | 'wakeup_seat_repeated' | 'wakeup_text';
+
 /** Go: odea/server/internal/domain.PlanThread */
 export interface DomainPlanThread {
   key: string;
@@ -9412,6 +9422,7 @@ export interface StructuresStructureMissingJSON {
   resource: string;
   id?: string;
   fields: Apiv3FieldProblem[] | null;
+  plan_problem: DomainPlanProblem;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureReadySeatJSON */
