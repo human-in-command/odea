@@ -1,9 +1,6 @@
 package domain
 
-import (
-	"strings"
-	"time"
-)
+import "strings"
 
 type InstallationSetting string
 
@@ -15,10 +12,10 @@ const (
 )
 
 type InstallationSettingsState struct {
-	PublicURL      string
-	PasskeyRPID    string
-	Location       *time.Location
-	SecretKeyState ContentKeyState
+	PublicURL        string
+	PasskeyRPID      string
+	TimezoneExplicit bool
+	SecretKeyState   ContentKeyState
 }
 
 func MissingInstallationSettings(state InstallationSettingsState) []InstallationSetting {
@@ -29,7 +26,7 @@ func MissingInstallationSettings(state InstallationSettingsState) []Installation
 	if strings.TrimSpace(state.PasskeyRPID) == "" {
 		missing = append(missing, InstallationSettingPasskeyRPID)
 	}
-	if LocationOrUTC(state.Location).String() == "UTC" {
+	if !state.TimezoneExplicit {
 		missing = append(missing, InstallationSettingTimezone)
 	}
 	if state.SecretKeyState != ContentKeyLasting {

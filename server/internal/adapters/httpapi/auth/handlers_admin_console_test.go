@@ -200,10 +200,6 @@ func TestAdminConsoleOverviewIncludesEncryptionStatus(t *testing.T) {
 }
 
 func TestAdminConsoleOverviewReportsMissingSettings(t *testing.T) {
-	paris, err := time.LoadLocation("Europe/Paris")
-	if err != nil {
-		t.Fatal(err)
-	}
 	admin := &domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner", PlatformAdmin: true}
 
 	h := adminConsoleHandler()
@@ -222,7 +218,7 @@ func TestAdminConsoleOverviewReportsMissingSettings(t *testing.T) {
 
 	h.deps.PublicURL = "https://odea.example.com"
 	h.deps.PasskeyRPID = "odea.example.com"
-	h.deps.Location = paris
+	h.deps.TimezoneExplicit = true
 	h.deps.SecretKeyState = domain.ContentKeyLasting
 	_, body = callAdminOverview(h, admin)
 	system, _ = body["system"].(map[string]any)

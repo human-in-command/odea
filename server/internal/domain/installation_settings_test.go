@@ -3,24 +3,14 @@ package domain
 import (
 	"slices"
 	"testing"
-	"time"
 )
 
 func TestMissingInstallationSettings(t *testing.T) {
-	paris, err := time.LoadLocation("Europe/Paris")
-	if err != nil {
-		t.Fatal(err)
-	}
-	utcLoc, err := time.LoadLocation("UTC")
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	complete := InstallationSettingsState{
-		PublicURL:      "https://odea.example.com",
-		PasskeyRPID:    "odea.example.com",
-		Location:       paris,
-		SecretKeyState: ContentKeyLasting,
+		PublicURL:        "https://odea.example.com",
+		PasskeyRPID:      "odea.example.com",
+		TimezoneExplicit: true,
+		SecretKeyState:   ContentKeyLasting,
 	}
 
 	cases := []struct {
@@ -46,10 +36,10 @@ func TestMissingInstallationSettings(t *testing.T) {
 		{
 			name: "whitespace public url and passkey rp id count as missing",
 			state: InstallationSettingsState{
-				PublicURL:      "   ",
-				PasskeyRPID:    "\t",
-				Location:       paris,
-				SecretKeyState: ContentKeyLasting,
+				PublicURL:        "   ",
+				PasskeyRPID:      "\t",
+				TimezoneExplicit: true,
+				SecretKeyState:   ContentKeyLasting,
 			},
 			want: []InstallationSetting{
 				InstallationSettingPublicURL,
@@ -57,22 +47,22 @@ func TestMissingInstallationSettings(t *testing.T) {
 			},
 		},
 		{
-			name: "explicit UTC timezone counts as default",
+			name: "default timezone counts as missing",
 			state: InstallationSettingsState{
-				PublicURL:      "https://odea.example.com",
-				PasskeyRPID:    "odea.example.com",
-				Location:       utcLoc,
-				SecretKeyState: ContentKeyLasting,
+				PublicURL:        "https://odea.example.com",
+				PasskeyRPID:      "odea.example.com",
+				TimezoneExplicit: false,
+				SecretKeyState:   ContentKeyLasting,
 			},
 			want: []InstallationSetting{InstallationSettingTimezone},
 		},
 		{
 			name: "ephemeral secret key counts as missing",
 			state: InstallationSettingsState{
-				PublicURL:      "https://odea.example.com",
-				PasskeyRPID:    "odea.example.com",
-				Location:       paris,
-				SecretKeyState: ContentKeyEphemeral,
+				PublicURL:        "https://odea.example.com",
+				PasskeyRPID:      "odea.example.com",
+				TimezoneExplicit: true,
+				SecretKeyState:   ContentKeyEphemeral,
 			},
 			want: []InstallationSetting{InstallationSettingSecretKey},
 		},

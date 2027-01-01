@@ -303,6 +303,7 @@ func (rt *Router) registerAuthRoutes() {
 		PasskeyOrigin:     rt.deps.PasskeyOrigin,
 		PublicURL:         rt.deps.PublicURL,
 		SecretKeyState:    rt.deps.SecretKeyState,
+		TimezoneExplicit:  rt.deps.TimezoneExplicit,
 		QueryCommandUsage: rt.queryCommandUsage,
 		UpdateStatus:      rt.deps.UpdateStatus,
 	})

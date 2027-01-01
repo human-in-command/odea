@@ -155,10 +155,10 @@ func (h *handler) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 		PendingEnrollments: ov.System.PendingEnrollments,
 		UnknownMigrations:  h.deps.UnknownMigrations,
 		MissingSettings: domain.MissingInstallationSettings(domain.InstallationSettingsState{
-			PublicURL:      h.deps.PublicURL,
-			PasskeyRPID:    h.deps.PasskeyRPID,
-			Location:       h.deps.Location,
-			SecretKeyState: h.deps.SecretKeyState,
+			PublicURL:        h.deps.PublicURL,
+			PasskeyRPID:      h.deps.PasskeyRPID,
+			TimezoneExplicit: h.deps.TimezoneExplicit,
+			SecretKeyState:   h.deps.SecretKeyState,
 		}),
 	}
 

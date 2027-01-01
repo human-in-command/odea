@@ -31,6 +31,7 @@ type Deps struct {
 	PasskeyOrigin     string
 	PublicURL         string
 	SecretKeyState    domain.ContentKeyState
+	TimezoneExplicit  bool
 	QueryCommandUsage func(ctx context.Context, viewerUserID int64, now time.Time) domain.CommandUsageReport
 	UpdateStatus      func(ctx context.Context) (domain.UpdateStatus, error)
 }

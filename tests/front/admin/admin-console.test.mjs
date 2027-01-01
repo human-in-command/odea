@@ -276,7 +276,7 @@ cas('missing settings: one row per missing code with its env var and localized e
   setAppLanguage('fr');
   const frRows = P.missingSettings(out.system);
   assert.match(frRows[0].effect, /liens d’accès invité/);
-  assert.match(frRows[3].effect, /clé durable/);
+  assert.match(frRows[3].effect, /ne peuvent pas être enregistrées/);
   assert.deepEqual(P.missingSettings({ missing_settings: ['unknown_code'] }), []);
 });
 

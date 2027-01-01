@@ -58,6 +58,7 @@ type config struct {
 	StuckSessionThreshold     time.Duration
 	GoalReviewRefuseAt        int
 	Location                  *time.Location
+	TimezoneExplicit          bool
 }
 
 func envDuration(getenv func(string) string, key string, def time.Duration) (time.Duration, error) {
@@ -242,6 +243,7 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 		StuckSessionThreshold:     *stuckThresholdFlag,
 		GoalReviewRefuseAt:        *goalReviewRefuseAtFlag,
 		Location:                  location,
+		TimezoneExplicit:          strings.TrimSpace(*timezoneFlag) != "",
 	}, nil
 }
 
