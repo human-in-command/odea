@@ -36,7 +36,7 @@ Odea is designed as a self-hosted control plane for AI coding agents running acr
 
 ## Known Limitations
 
-The first three limitations below apply today. The fourth one comes with the administration account ([ADR 0004](../docs/adr/0004-administration-account.md)), which is decided but not built yet. Each one is stated with its mitigation.
+All four limitations below apply today. Each one is stated with its mitigation.
 
 ### 1. Encryption at rest is server-side, not end-to-end
 Thread messages, documents, decks, notes, attachments, and one-time secrets are encrypted at rest inside PostgreSQL and the S3/MinIO object store with `AES-256-GCM` under `ODEA_SECRET_KEY` (enabled by default on new installations when a durable key is set; existing installations stay in plain text until `ODEA_CONTENT_ENCRYPTION=on` is configured).
@@ -75,7 +75,7 @@ Whoever controls the Odea server can run commands on every connected machine, wi
 - Set a stricter permission mode per tool on the machine. It limits what launched agents do without asking; it does not protect against an update signed by a compromised server.
 
 ### 4. Whoever creates an access link could open it
-An `access_link` lets its opener choose a new code for the target account. Whoever creates an access link — a platform administrator, or an operator running `odea-server recover` on the server — could open it themselves before handing it over.
+An `access_link`, which comes with the administration account ([ADR 0004](../docs/adr/0004-administration-account.md)), lets its opener choose a new code for the target account. Whoever creates an access link — a platform administrator, or an operator running `odea-server recover` on the server — could open it themselves before handing it over.
 
 **Security boundary impact**:
 - Using an access link replaces the account's code and immediately signs the account holder out of all active sessions everywhere.
