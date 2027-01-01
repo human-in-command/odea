@@ -9,7 +9,10 @@ export interface Flaw {
   id?: string;
   code?: string;
   plan_problem?: DomainPlanProblem;
+  held_seats?: HeldCrew[];
 }
+
+export interface HeldCrew { crew_name: string; seats: { name: string; sessions: number }[] }
 
 function named(kind: 'seat' | 'thread', key: string | undefined, plan: Plan): string {
   const found = kind === 'seat'
@@ -18,8 +21,17 @@ function named(kind: 'seat' | 'thread', key: string | undefined, plan: Plan): st
   return found ? tp('structures.quoted', { name: found }) : tp(`structures.a_${kind}`);
 }
 
+function heldText(crews: readonly HeldCrew[]): string {
+  const listed = crews.map((crew) => tp('structures.held_crew', {
+    name: tp('structures.quoted', { name: crew.crew_name }),
+    seats: crew.seats.map((seat) => `${seat.name} (${seat.sessions})`).join(', '),
+  }));
+  return listed.length ? ` (${listed.join(' ; ')})` : '';
+}
+
 export function problemText(flaw: Flaw, plan: Plan): string {
   if (flaw.code === 'stale_version') return tp('structures.problem_stale');
+  if (flaw.code === 'confirmation_required') return tp('structures.problem_confirm', { held: heldText(flaw.held_seats || []) });
   const problem = flaw.plan_problem;
   if (!problem) return tp(flaw.resource ? 'structures.problem_unknown' : 'structures.problem_failed');
   const others = [

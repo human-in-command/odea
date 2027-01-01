@@ -165,6 +165,14 @@ test('without a structure the tab shows how to start, with nothing to press yet'
   assert.equal(buttons.filter((button) => !button.disabled).length, 1);
 });
 
+const press = (target) => {
+  const shown = view.querySelector('.st-stage');
+  Object.assign(shown, { setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) });
+  for (const type of ['pointerdown', 'pointerup']) {
+    shown.dispatchEvent({ type, target, button: 0, pointerId: 1, clientX: 10, clientY: 10, preventDefault() {} });
+  }
+};
+
 test('reload is offered for a version conflict only, never for a refused plan', async () => {
   view.textContent = '';
   await loadStructures();
@@ -172,11 +180,35 @@ test('reload is offered for a version conflict only, never for a refused plan', 
   const act = (name) => view.querySelectorAll('button').find((button) => button.dataset.act === name);
   for (const [error, offered] of [['invalid_plan', false], ['stale_version', true]]) {
     source.save = async () => { throw { body: { error, why: 'No.', what_to_do: 'Fix.' } }; };
-    click(node('seat:billing'));
-    panel.querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2').click();
+    press(node('seat:billing'));
+    view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2').click();
     act('save').click();
     await new Promise((done) => setImmediate(done));
     assert.equal(Boolean(act('reload')), offered, error);
   }
+  source.save = save;
+});
+
+test('a change that takes from held seats is applied only once confirmed', async () => {
+  view.textContent = '';
+  await loadStructures();
+  const { save } = source;
+  const act = (name) => view.querySelectorAll('button').find((button) => button.dataset.act === name);
+  const asked = [];
+  source.save = async (sent, confirm) => {
+    asked.push(Boolean(confirm));
+    const held = [{ crew_id: 4, crew_name: 'Shop', seats: [{ key: 'billing', name: 'Billing', sessions: 1 }] }];
+    if (!confirm) throw { body: { error: 'confirmation_required', why: 'Held.', details: { held_seats: held } } };
+    return save(sent);
+  };
+  press(node('seat:billing'));
+  view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2').click();
+  act('save').click();
+  await new Promise((done) => setImmediate(done));
+  assert.match(view.querySelector('.st-notice').textContent, /« Shop » : Billing \(1\)/);
+  act('confirm').click();
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual(asked, [false, true]);
+  assert.equal(act('confirm'), undefined);
   source.save = save;
 });

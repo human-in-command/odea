@@ -15,13 +15,13 @@ export function flawNode(flaw: Flaw | undefined | null): string | null {
 
 export function flawOf(error: unknown): Flaw {
   const body = (error as { body?: Partial<Flaw> })?.body;
-  const { error: code, details } = (body || {}) as { error?: string; details?: { plan_problem?: Flaw['plan_problem'] } };
+  const { error: code, details } = (body || {}) as { error?: string; details?: Pick<Flaw, 'plan_problem' | 'held_seats'> };
   const problem = details?.plan_problem;
-  return { why: body?.why || String((error as Error)?.message || error), what_to_do: body?.what_to_do || '', ...(code ? { code } : {}), ...(problem ? { plan_problem: problem } : {}),
+  return { why: body?.why || String((error as Error)?.message || error), what_to_do: body?.what_to_do || '', ...(code ? { code } : {}), ...(problem ? { plan_problem: problem } : {}), ...(details?.held_seats ? { held_seats: details.held_seats } : {}),
     ...(body?.resource ? { resource: body.resource } : {}), ...(body?.id ? { id: body.id } : {}) };
 }
 
-export function acts(on: { save(): void; validate(): void; reload(): void; show(node: string): void }): Acts {
+export function acts(on: { save(): void; validate(): void; reload(): void; confirm(): void; show(node: string): void }): Acts {
   const save = h('button', { type: 'button', class: 'btn small st-save', dataset: { act: 'save' }, text: tp('structures.save'), onclick: on.save }) as HTMLButtonElement;
   const validate = h('button', { type: 'button', class: 'btn small primary', dataset: { act: 'validate' }, text: tp('structures.validate'), onclick: on.validate }) as HTMLButtonElement;
   const notice = h('div', { class: 'st-notice', role: 'status', hidden: true }) as HTMLElement;
@@ -40,6 +40,7 @@ export function acts(on: { save(): void; validate(): void; reload(): void; show(
         refusal ? null : h('b', { text: tp('structures.missing_lead') }),
         h('span', { text: problemText(flaw, view.structure.plan) }),
         node ? h('button', { type: 'button', class: 'btn small', dataset: { act: 'show' }, text: tp('structures.show_block'), onclick: () => on.show(node) }) : null,
+        refusal?.code === 'confirmation_required' ? h('button', { type: 'button', class: 'btn small', dataset: { act: 'confirm' }, text: tp('structures.apply_now'), onclick: on.confirm }) : null,
         refusal?.code === 'stale_version' ? h('button', { type: 'button', class: 'btn small', dataset: { act: 'reload' }, text: tp('structures.reload'), onclick: on.reload }) : null,
       ]);
     },

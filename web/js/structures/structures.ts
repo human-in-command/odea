@@ -41,6 +41,7 @@ interface Screen {
   acts: Acts;
   dirty: boolean;
   refusal: Flaw | null;
+  retry: (() => void) | null;
   opened: boolean;
   selected: string | null;
   linking: string[] | null;
@@ -116,10 +117,10 @@ function paintActs(shown: Screen): void {
   for (const node of shown.sheet.nodes) shown.sheet.box(node.id)?.classList.toggle('st-missing', node.id === flawed);
 }
 
-async function send(shown: Screen, request: (view: Loaded) => Promise<Loaded>): Promise<void> {
+async function send(shown: Screen, request: (view: Loaded, confirm?: boolean) => Promise<Loaded>, confirm?: boolean): Promise<void> {
   const sent = shown.view;
   try {
-    const answer = await request(sent);
+    const answer = await request(sent, confirm);
     const edited = shown.view.structure.plan !== sent.structure.plan;
     const { plan, layout } = shown.view.structure;
     shown.view = edited ? { ...answer, structure: { ...answer.structure, plan, ...(layout ? { layout } : {}) } } : answer;
@@ -129,6 +130,7 @@ async function send(shown: Screen, request: (view: Loaded) => Promise<Loaded>): 
   } catch (error) {
     if ((error as { body?: { error?: string } })?.body?.error === 'structure_unchanged') shown.dirty = false;
     else shown.refusal = flawOf(error);
+    shown.retry = () => void send(shown, request, true);
     paintActs(shown);
   }
 }
@@ -263,10 +265,11 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
   const percent = h('span', { class: 'st-percent', 'aria-live': 'polite' }) as HTMLElement;
   const mini = h('div', { class: 'st-mini', 'aria-hidden': 'true' }) as HTMLElement;
   const status = h('span', { class: 'st-status' }) as HTMLElement;
-  const shown: Screen = { sheet, stage, panel, percent, mini, status, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
+  const shown: Screen = { sheet, stage, panel, percent, mini, status, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, retry: null, acts: acts({
     save: () => void send(shown, source.save),
     validate: () => void send(shown, source.validate),
     reload: () => { shown.dirty = false; screen = null; void loadStructures(); },
+    confirm: () => shown.retry?.(),
     show: (node) => choose(shown, node),
   }) };
   if (editable()) {

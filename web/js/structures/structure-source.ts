@@ -18,8 +18,8 @@ export interface Loaded extends StructureView {
 export interface StructureSource {
   load(): Promise<Loaded | null>;
   create(structure: Structure): Promise<Loaded>;
-  save(view: Loaded): Promise<Loaded>;
-  validate(view: Loaded): Promise<Loaded>;
+  save(view: Loaded, confirm?: boolean): Promise<Loaded>;
+  validate(view: Loaded, confirm?: boolean): Promise<Loaded>;
   saveLayout(view: Loaded, layout: Required<SheetLayout>): Promise<void>;
 }
 
@@ -45,6 +45,8 @@ function named(plan: Plan, documents: Loaded['documents']): Record<string, numbe
   return Object.fromEntries(Object.entries(documents).filter(([key]) => keys.has(key)).map(([key, held]) => [key, held.id]));
 }
 
+const confirmation = (confirm?: boolean): { confirm?: boolean } => (confirm ? { confirm: true } : {});
+
 const body = ({ name, purpose, plan }: Structure): Pick<Structure, 'name' | 'purpose' | 'plan'> => ({ name, purpose, plan });
 
 export const source: StructureSource = {
@@ -54,11 +56,11 @@ export const source: StructureSource = {
     return first ? read(await api('GET', `${ROOT}/${first.id}`)) : null;
   },
   create: async (structure) => read(await api('POST', ROOT, body(structure))),
-  save: async (view) => read(await api('POST', `${ROOT}/${view.id}/versions`, {
-    ...body(view.structure), base_version: view.version, documents: named(view.structure.plan, view.documents),
+  save: async (view, confirm) => read(await api('POST', `${ROOT}/${view.id}/versions`, {
+    ...body(view.structure), base_version: view.version, documents: named(view.structure.plan, view.documents), ...confirmation(confirm),
   })),
-  validate: async (view) => read(await api('POST', `${ROOT}/${view.id}/versions/${view.version}/validate`, {
-    validated_version: view.validated_version || 0,
+  validate: async (view, confirm) => read(await api('POST', `${ROOT}/${view.id}/versions/${view.version}/validate`, {
+    validated_version: view.validated_version || 0, ...confirmation(confirm),
   })),
   saveLayout: async (view, layout) => {
     await api('PUT', `${ROOT}/${view.id}/layout`, layout);
