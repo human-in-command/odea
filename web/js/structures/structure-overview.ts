@@ -11,7 +11,7 @@ function place(box: HTMLElement, frame: Box): void {
   box.style.setProperty('height', `${frame.height}px`);
 }
 
-export function paintMini(mini: HTMLElement, nodes: Parameters<typeof overview>[0], camera: Camera, view: Size, selected: string | null): void {
+export function paintMini(mini: HTMLElement, nodes: readonly (Box & { id: string })[], camera: Camera, view: Size, selected: string | null): void {
   const small = overview(nodes, camera, view, FRAME);
   clear(mini);
   appendAll(mini, small.boxes.map((frame, index) => {
