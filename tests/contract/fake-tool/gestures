@@ -28,7 +28,10 @@ def main() -> None:
     options = {}
     index = 0
     while index < len(args):
-        if args[index] in ("--prompt", "--resume", "--output-dir", "--output", "--workdir",
+        following = args[index + 1] if index + 1 < len(args) else "--"
+        if args[index] == "--prompt" and following.startswith("--"):
+            options["--prompt"] = sys.stdin.read()
+        elif args[index] in ("--prompt", "--resume", "--output-dir", "--output", "--workdir",
                            "--model", "--thinking", "--max-price"):
             options[args[index]] = args[index + 1] if index + 1 < len(args) else ""
             index += 1
