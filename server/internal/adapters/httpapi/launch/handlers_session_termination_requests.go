@@ -10,7 +10,7 @@ import (
 
 func (h *Handler) handleRequestSessionTermination(writer http.ResponseWriter, request *http.Request) {
 	actor, _ := httpx.ActorFromContext(request.Context())
-	sessionID, err := h.ResolveSessionPathID(request.Context(), actor, request.PathValue("session_id"))
+	sessionID, err := h.resolveSessionToEnd(request.Context(), actor, request.PathValue("session_id"))
 	if err != nil {
 		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return

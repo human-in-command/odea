@@ -138,7 +138,7 @@ func TestSessionShadeMigration000110(t *testing.T) {
 	if err != nil || !done {
 		t.Fatalf("complete handoff: done=%v err=%v", done, err)
 	}
-	if got := read(user, successor)["sssss"]; got != old[codes[0]] {
+	if got, ok := read(user, successor)[codes[links]]; !ok || got != old[codes[0]] {
 		t.Fatalf("successor shade = %d, want %d", got, old[codes[0]])
 	}
 
@@ -151,7 +151,7 @@ func TestSessionShadeMigration000110(t *testing.T) {
 	if err := sessions.LinkResumedSession(ctx, bare, resumed, now); err != nil {
 		t.Fatalf("resume: %v", err)
 	}
-	if got, ok := read(user, resumed)["rrrrr"]; !ok || got != kept {
+	if got, ok := read(user, resumed)["bbbbb"]; !ok || got != kept {
 		t.Fatalf("resumed shade = %d (%v), want %d", got, ok, kept)
 	}
 	if _, ok := read(user, bare)["bbbbb"]; ok {

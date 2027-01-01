@@ -12,20 +12,13 @@ import (
 
 const sessionRelayRankSQL = `(SELECT count(*) FROM sessions o WHERE o.lineage_id = s.lineage_id AND o.id <= s.id)`
 
-func (r *OrchestrationRepo) SessionRelayRank(ctx context.Context, sessionID int64) (int, error) {
-	var rank int
-	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		SELECT `+sessionRelayRankSQL+` FROM sessions s WHERE s.id = $1
-	`, sessionID).Scan(&rank); err != nil {
-		return 0, fmt.Errorf("read the relay rank of session %d: %w", sessionID, err)
-	}
-	return rank, nil
-}
-
 func startSessionLineage(ctx context.Context, db Querier, sessionID int64) (int64, error) {
 	var lineageID int64
 	if err := db.QueryRow(ctx, `
-		INSERT INTO session_lineages (current_session_id) VALUES ($1) RETURNING id
+		INSERT INTO session_lineages (current_session_id, code)
+		SELECT s.id, CASE WHEN `+lineageCodeFreeSQL+` THEN s.code END
+		FROM sessions s WHERE s.id = $1
+		RETURNING id
 	`, sessionID).Scan(&lineageID); err != nil {
 		return 0, fmt.Errorf("create the lineage of session %d: %w", sessionID, err)
 	}
@@ -48,6 +41,61 @@ func lockSessionLineage(ctx context.Context, db Querier, sessionID int64) (*int6
 	return lineageID, nil
 }
 
+func readLineageContinuation(ctx context.Context, db Querier, cause domain.LineageCause, lineageID, predID, succID int64, own *int64) (domain.LineageContinuation, error) {
+	next := domain.LineageContinuation{Cause: cause, AlreadyShared: own != nil && *own == lineageID}
+	if err := db.QueryRow(ctx, `
+		SELECT current_session_id = $2,
+		       EXISTS (SELECT 1 FROM handoffs h
+		               WHERE h.session_id = $2 AND h.state = 'done'
+		                 AND h.successor_session_id IS DISTINCT FROM $3
+		                 AND h.successor_session_id IS NOT NULL),
+		       EXISTS (SELECT 1 FROM sessions o WHERE o.lineage_id = $4 AND o.id <> $3)
+		FROM session_lineages WHERE id = $1
+		FOR NO KEY UPDATE
+	`, lineageID, predID, succID, own).Scan(&next.PredecessorIsCurrent, &next.PredecessorHandedOver, &next.SuccessorHasOtherRelays); err != nil {
+		return next, fmt.Errorf("read lineage %d: %w", lineageID, err)
+	}
+	return next, nil
+}
+
+func (r *OrchestrationRepo) ReadSuccession(ctx context.Context, predID, succID int64) (domain.Succession, error) {
+	db := QuerierFromContext(ctx, r.pool)
+	var next domain.Succession
+	var own string
+	if err := db.QueryRow(ctx, `
+		SELECT `+sessionRelayRankSQL+`, COALESCE(l.code, s.code),
+		       (SELECT successor.code FROM sessions successor WHERE successor.id = $2)
+		FROM sessions s LEFT JOIN session_lineages l ON l.id = s.lineage_id
+		WHERE s.id = $1
+	`, predID, succID).Scan(&next.PredecessorRank, &next.Code, &own); err != nil {
+		return domain.Succession{}, fmt.Errorf("read the succession of session %d: %w", predID, err)
+	}
+	joins, err := r.wouldJoinLineage(ctx, db, predID, succID)
+	if err != nil {
+		return domain.Succession{}, err
+	}
+	if !joins {
+		next.Code = own
+	}
+	return next, nil
+}
+
+func (r *OrchestrationRepo) wouldJoinLineage(ctx context.Context, db Querier, predID, succID int64) (bool, error) {
+	locked, err := lockSessionLineage(ctx, db, predID)
+	if err != nil || locked == nil {
+		return err == nil, err
+	}
+	own, err := lockSessionLineage(ctx, db, succID)
+	if err != nil {
+		return false, err
+	}
+	next, err := readLineageContinuation(ctx, db, domain.LineageCauseHandoff, *locked, predID, succID, own)
+	if err != nil {
+		return false, err
+	}
+	return domain.JoinsPredecessorLineage(next), nil
+}
+
 func continueSessionLineage(ctx context.Context, db Querier, cause domain.LineageCause, predID, succID int64) error {
 	locked, err := lockSessionLineage(ctx, db, predID)
 	if err != nil {
@@ -63,18 +111,9 @@ func continueSessionLineage(ctx context.Context, db Querier, cause domain.Lineag
 	if err != nil {
 		return err
 	}
-	next := domain.LineageContinuation{Cause: cause, AlreadyShared: own != nil && *own == shared}
-	if err := db.QueryRow(ctx, `
-		SELECT current_session_id = $2,
-		       EXISTS (SELECT 1 FROM handoffs h
-		               WHERE h.session_id = $2 AND h.state = 'done'
-		                 AND h.successor_session_id IS DISTINCT FROM $3
-		                 AND h.successor_session_id IS NOT NULL),
-		       EXISTS (SELECT 1 FROM sessions o WHERE o.lineage_id = $4 AND o.id <> $3)
-		FROM session_lineages WHERE id = $1
-		FOR NO KEY UPDATE
-	`, shared, predID, succID, own).Scan(&next.PredecessorIsCurrent, &next.PredecessorHandedOver, &next.SuccessorHasOtherRelays); err != nil {
-		return fmt.Errorf("read lineage %d: %w", shared, err)
+	next, err := readLineageContinuation(ctx, db, cause, shared, predID, succID, own)
+	if err != nil {
+		return err
 	}
 	if !domain.JoinsPredecessorLineage(next) {
 		if own == nil {
@@ -96,9 +135,19 @@ func continueSessionLineage(ctx context.Context, db Querier, cause domain.Lineag
 		}
 	}
 	if _, err := db.Exec(ctx, `
-		UPDATE session_lineages SET current_session_id = $2 WHERE id = $1
-	`, shared, succID); err != nil {
+		UPDATE session_lineages
+		SET current_session_id = $2,
+		    code = COALESCE(code, (SELECT s.code FROM sessions s WHERE s.id = $3 AND `+lineageCodeFreeSQL+`))
+		WHERE id = $1
+	`, shared, succID, predID); err != nil {
 		return fmt.Errorf("set the current relay of lineage %d to %d: %w", shared, succID, err)
+	}
+	if _, err := db.Exec(ctx, `
+		UPDATE sessions
+		SET code = COALESCE((SELECT l.code FROM session_lineages l WHERE l.id = $2), (SELECT p.code FROM sessions p WHERE p.id = $3))
+		WHERE id = $1
+	`, succID, shared, predID); err != nil {
+		return fmt.Errorf("give session %d the code of lineage %d: %w", succID, shared, err)
 	}
 	return nil
 }

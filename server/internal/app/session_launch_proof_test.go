@@ -172,6 +172,10 @@ func (f *proofLaunch) GetSessionHandoffMetadata(context.Context, int64) (string,
 	return "", "", nil, errors.New("not in this test")
 }
 
+func (f *proofLaunch) ReadSuccession(context.Context, int64, int64) (domain.Succession, error) {
+	return domain.Succession{}, nil
+}
+
 func (f *proofLaunch) CompleteHandoffAttachment(_ context.Context, _, _, _, successor int64, _ string, _ []byte, _ time.Time) (bool, []domain.HandoffTransferredThread, error) {
 	f.successor = successor
 	return true, nil, nil
