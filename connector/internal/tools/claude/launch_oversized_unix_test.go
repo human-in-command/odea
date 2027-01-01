@@ -12,7 +12,7 @@ import (
 
 func TestLaunchArgumentListTooLongNamed(t *testing.T) {
 	c, _, d := oversizedLaunchBench(t)
-	c.runCmd = func([]string, string, []string, time.Duration) (int, string, string, error) {
+	c.runCmd = func([]string, string, []string, string, time.Duration) (int, string, string, error) {
 		return 0, "", "", errors.Join(syscall.E2BIG)
 	}
 	_, err := c.Launch(d)

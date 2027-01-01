@@ -153,8 +153,7 @@ func TestOpenCodeCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"/bin/opencode", "run", "--format", "json", "--print-logs", "--log-level", "ERROR", "--dir", "/r", "--auto", "--session",
-		"ses_ddb8e0868ffeBclhD2W7x4zASZ", "--model", "openrouter/a/b:free", "--variant", "high", "--pure",
-		"Instruction: -rm everything"}
+		"ses_ddb8e0868ffeBclhD2W7x4zASZ", "--model", "openrouter/a/b:free", "--variant", "high", "--pure"}
 	if !slices.Equal(argv, want) {
 		t.Fatalf("%q", argv)
 	}

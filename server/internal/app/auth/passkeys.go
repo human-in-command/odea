@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"odea/server/internal/domain"
 	authports "odea/server/internal/ports/auth"
@@ -137,7 +138,7 @@ func (s *Service) RegisterPasskey(ctx context.Context, p RegisterPasskeyParams) 
 
 func (s *Service) RenamePasskey(ctx context.Context, userID, factorID int64, rawLabel string) (string, error) {
 	label := strings.TrimSpace(rawLabel)
-	if label == "" || len(label) > 60 || strings.ContainsAny(label, "\r\n") {
+	if label == "" || utf8.RuneCountInString(label) > 60 || strings.ContainsAny(label, "\r\n") {
 		return "", domain.InvalidInput(apiv3.CodeInvalidField, "Passkey label must be 1..60 single-line characters.", "Provide a valid label.")
 	}
 	found, err := s.stores.Passkeys.RenamePasskeyFactor(ctx, factorID, userID, label)

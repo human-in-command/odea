@@ -42,7 +42,7 @@ type TurnPrep[C BaseConv] struct {
 	Folder     string
 	Argv       []string
 	Env        []string
-	PromptFile string
+	PromptFile PromptFile
 }
 
 func Load[C BaseConv](c *Core[C]) {

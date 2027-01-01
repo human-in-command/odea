@@ -132,7 +132,7 @@ func TestParallelMultiAccountLaunchesWithoutInterference(t *testing.T) {
 		mu.Unlock()
 		return contract.Declared{SessionID: sid, Code: sig.Key, Welcome: "welcome"}, nil
 	}
-	a.Start = func(argv []string, _ string, _ []string) (currentTurn, error) {
+	a.Start = func(argv []string, _ string, _ []string, _ string) (currentTurn, error) {
 		modelArg := ""
 		for i := 0; i+1 < len(argv); i++ {
 			if argv[i] == "--model" {
@@ -303,7 +303,7 @@ func TestColdStartMarginAnd503ShortBackoffDistinctFrom429(t *testing.T) {
 		return contract.Declared{SessionID: 42, Code: "cold", Welcome: "welcome"}, nil
 	}
 	briefAckedAtStart := map[string]bool{}
-	a.Start = func(_ []string, _ string, _ []string) (currentTurn, error) {
+	a.Start = func(_ []string, _ string, _ []string, _ string) (currentTurn, error) {
 		mu.Lock()
 		for k := range a.Convs {
 			// the turn is running: the brief must already be delivered, or a delivery
@@ -422,7 +422,7 @@ func TestResume503ReportsTurnFailureAndEscalatesBackoff(t *testing.T) {
 	a.Checked = func(string) bool { return true }
 	a.Convs["k503"] = conv
 	a.ByJob["k503"] = conv
-	a.Start = func(_ []string, _ string, _ []string) (currentTurn, error) {
+	a.Start = func(_ []string, _ string, _ []string, _ string) (currentTurn, error) {
 		return newFakeTurn(out503, nil), nil
 	}
 	a.OnTurn(func(r contract.TurnResult) {
@@ -492,7 +492,7 @@ func TestWithdrawnModelGivesUpAtOnce(t *testing.T) {
 	a.Checked = func(string) bool { return true }
 	a.Convs["kgone"] = conv
 	a.ByJob["kgone"] = conv
-	a.Start = func(_ []string, _ string, _ []string) (currentTurn, error) {
+	a.Start = func(_ []string, _ string, _ []string, _ string) (currentTurn, error) {
 		return newFakeTurn(outGone, nil), nil
 	}
 	a.OnTurn(func(r contract.TurnResult) {
@@ -560,7 +560,7 @@ func TestBareNotFoundGivesUpAtOnce(t *testing.T) {
 	a.Checked = func(string) bool { return true }
 	a.Convs["kbare"] = conv
 	a.ByJob["kbare"] = conv
-	a.Start = func(_ []string, _ string, _ []string) (currentTurn, error) {
+	a.Start = func(_ []string, _ string, _ []string, _ string) (currentTurn, error) {
 		return newFakeTurn(out, nil), nil
 	}
 	a.OnTurn(func(r contract.TurnResult) {

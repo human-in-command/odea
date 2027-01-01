@@ -21,7 +21,7 @@ type cliStop struct {
 	err  string
 }
 
-func (c *cliStop) execute(cmd []string, _ string, _ []string, _ time.Duration) (int, string, string, error) {
+func (c *cliStop) execute(cmd []string, _ string, _ []string, _ string, _ time.Duration) (int, string, string, error) {
 	c.cmds = append(c.cmds, cmd)
 	return c.code, "", c.err, nil
 }
