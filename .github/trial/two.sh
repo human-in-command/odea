@@ -28,7 +28,7 @@ python3 -c 'import json,sys; print(json.dumps({"name":"neighbour","environmentId
 n="$(api compose.create @/tmp/create.json | field composeId)"; say "neighbour with the services postgres and minio: $(deploy "$n")"
 names() {
   local project="$1" odea; odea="$(container "$project" odea)"
-  for service in postgres minio; do
+  for service in odea-postgres odea-minio; do
     own="$(sudo docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$(container "$project" "$service")" | tr -d ' ')"
     good=0; for _ in $(seq 1 20); do [ "$(sudo docker exec "$odea" getent hosts "$service" | awk '{print $1}' | head -1)" = "$own" ] && good=$((good + 1)); done
     echo -n "$service $good/20 to its own; "
