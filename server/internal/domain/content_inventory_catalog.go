@@ -412,6 +412,7 @@ var storedTextInventory = []StoredTextColumn{
 	contentText("request_statuses", "result"),
 	clearText("schema_migrations", "version", "applied SQL migration filename"),
 	clearText("seat_holds", "end_reason", "closed seat hold end enum"),
+	clearText("seat_holds", "launched_by_key", "key naming a seat of the plan"),
 	clearText("seat_holds", "seat_key", "key naming a seat of the plan"),
 	clearText("secret_plaintexts", "key_id", "active encryption key identifier for one-time secret envelope"),
 	clearText("secret_share_approvals", "state", "closed secret share approval state enum"),

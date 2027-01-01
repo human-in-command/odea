@@ -174,6 +174,7 @@ func spawnAgain(a A, brief bool) string {
 	for _, o := range []struct{ name, flag string }{
 		{"level", "--level"}, {"tool", "--tool"}, {"effort", "--effort"}, {"isolation", "--isolation"},
 		{"cache_ttl", "--cache-ttl"}, {"account", "--account"}, {"because", "--because"}, {"approved_by", "--approved-by"},
+		{"seat", "--seat"},
 	} {
 		if a.Bool(o.name) {
 			add(o.flag, a.String(o.name))

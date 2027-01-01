@@ -21016,6 +21016,12 @@ components:
         origin_thread_id:
           type: integer
           title: Origin Thread Id
+        seat:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Seat
       additionalProperties: false
       type: object
       required:
@@ -25036,6 +25042,12 @@ components:
               maxLength: 20
             - type: 'null'
           title: Mode
+        seat:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Seat
       additionalProperties: false
       type: object
       required:
@@ -30483,6 +30495,8 @@ components:
           type: string
         rank:
           type: integer
+        seat:
+          $ref: '#/components/schemas/Apiv3LaunchSeat'
         state:
           type: string
           enum:
@@ -30499,6 +30513,16 @@ components:
         tool:
           type: string
         warning:
+          type: string
+    Apiv3LaunchSeat:
+      type: object
+      required:
+        - held
+        - launched_by
+      properties:
+        held:
+          type: string
+        launched_by:
           type: string
     Apiv3LeaveThreadResponse:
       type: object

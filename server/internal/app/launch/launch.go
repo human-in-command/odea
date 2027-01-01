@@ -88,6 +88,7 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 	}
 	now := s.clock.Now().UTC()
 	input := launchCreationInputFor(actor.UserID, actor, in, mach, creation.threadID, inTeamThread, creation.docsAttached, creation.attachedDocs, sel, rank, finalized.levelFallback, finalized.warning, finalized.resolvedRepo, finalized.resolvedCWD, prepared.originThreadID, finalized.approvedBy, prepared.taskContract, creation.subject, snap.ownerAccounts, now)
+	input.level = finalized.level
 	result, err := s.persistLaunchAction(ctx, input)
 	if err != nil {
 		return LaunchSessionResult{}, err
@@ -115,6 +116,7 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 		Warning:        finalized.warning,
 		AttachedDocs:   result.attachedDocs,
 		TaskContract:   prepared.taskContract,
+		Seat:           result.seat,
 	}, nil
 }
 

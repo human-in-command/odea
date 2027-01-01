@@ -2065,6 +2065,13 @@ export interface Apiv3LaunchResult {
   account_label?: string;
   task_contract?: Apiv3TaskContract;
   warning?: string;
+  seat?: Apiv3LaunchSeat;
+}
+
+/** Go: odea/shared/apiv3.LaunchSeat */
+export interface Apiv3LaunchSeat {
+  held: string;
+  launched_by: string;
 }
 
 /** Go: odea/shared/apiv3.LeaveThreadResponse */

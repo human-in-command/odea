@@ -151,6 +151,17 @@
           "max": 300
         },
         {
+          "name": "seat",
+          "flags": [
+            "--seat"
+          ],
+          "type": "string",
+          "value": "key",
+          "help": "the seat of your structure the session will hold: one under yours, or your own for a colleague",
+          "max": 40,
+          "hidden": true
+        },
+        {
           "name": "repo",
           "former": "depot",
           "flags": [
