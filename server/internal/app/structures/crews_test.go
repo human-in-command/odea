@@ -53,7 +53,7 @@ func TestAValidatedVersionReachesEveryCrew(t *testing.T) {
 	_, err := service.Validate(ctx, alice, structure, 2, 1, Decision{})
 	wantRefusal(t, "a held seat goes", err, apiv3.CodeConfirmationRequired)
 
-	shown, err := service.Validate(ctx, alice, structure, 2, 1, Decision{Reason: "Billing moved", ApplyNow: true})
+	shown, err := service.Validate(ctx, alice, structure, 2, 1, Decision{Reason: "Billing moved", IsConfirmed: true})
 	if err != nil || len(shown.Crews) != 2 || shown.Crews[0].Version != 2 || shown.Crews[1].Version != 2 {
 		t.Fatalf("validated = %+v, %v", shown.Crews, err)
 	}
@@ -105,10 +105,38 @@ func TestAnAgentSetsUpAndTightensItsOwnDraft(t *testing.T) {
 	}
 }
 
+func TestAnAgentNeverTakesSomethingFromAHeldSeat(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	open := twoSeatDraft("")
+	open.Plan.Threads[0].Participants = append(open.Plan.Threads[0].Participants,
+		domain.PlanParticipant{Party: domain.PlanPartyOwnerAgents, Entry: domain.PlanParticipantMayEnter})
+	structure := created(t, service, helper, open)
+	if _, err := service.Install(ctx, helper, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	store.crews[0].InstalledBy = &store.caller.Sessions[0]
+	store.crews[0].Held = map[domain.SeatKey]int{"billing": 1}
+	for _, isConfirmed := range []bool{false, true} {
+		_, err := service.Save(ctx, helper, structure, 1, twoSeatDraft(""), isConfirmed)
+		wantRefusal(t, "an agent takes a participant from a held seat", err, apiv3.CodeNotOwner)
+		if err == nil || !strings.Contains(err.Error(), `crew "Shop": "Billing"`) {
+			t.Errorf("the refusal does not name the seat: %v", err)
+		}
+	}
+	store.crews[0].Held = nil
+	if saved, err := service.Save(ctx, helper, structure, 1, twoSeatDraft(""), false); err != nil || saved.Crews[0].Version != 2 {
+		t.Errorf("with empty seats = %+v, %v", saved.Crews, err)
+	}
+}
+
 func TestACrewIsReplacedSwitchedAndRemoved(t *testing.T) {
 	service, store := newBench()
 	ctx := context.Background()
-	first, second := created(t, service, alice, supportDraft()), created(t, service, alice, twoSeatDraft(""))
+	night := twoSeatDraft("")
+	night.Name, night.Plan.Seats[0].Name = "Night", "Night desk"
+	first, second := created(t, service, alice, supportDraft()), created(t, service, alice, night)
+	store.seated = map[domain.SeatKey][]int64{"desk": {51}}
 	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: first, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
 		t.Fatalf("install: %v", err)
 	}
@@ -121,6 +149,9 @@ func TestACrewIsReplacedSwitchedAndRemoved(t *testing.T) {
 	shown, err := service.Replace(ctx, alice, 1, second, 1, Decision{Reason: "Billing is needed"})
 	if err != nil || shown.Record.ID != second || len(shown.Crews) != 1 {
 		t.Fatalf("replaced = %+v, %v", shown, err)
+	}
+	if told := store.told[51]; told != "Your crew \"Shop\" now follows the structure \"Night\".\nYour seat \"Front desk\" is now called \"Night desk\".\n" {
+		t.Errorf("told = %q", told)
 	}
 	if last := store.changes[len(store.changes)-1]; last.StructureID != second || last.Crews[0].FormerStructureID != first {
 		t.Errorf("recorded = %+v", last)
@@ -135,7 +166,7 @@ func TestACrewIsReplacedSwitchedAndRemoved(t *testing.T) {
 	store.crews[0].Held = map[domain.SeatKey]int{"desk": 1}
 	_, err = service.Remove(ctx, alice, 1, Decision{})
 	wantRefusal(t, "a crew at work", err, apiv3.CodeConfirmationRequired)
-	shown, err = service.Remove(ctx, alice, 1, Decision{ApplyNow: true})
+	shown, err = service.Remove(ctx, alice, 1, Decision{IsConfirmed: true})
 	if err != nil || shown.Record.ID != second || len(shown.Crews) != 0 || len(store.kept) != 0 || store.crews[0].RemovedAt == nil {
 		t.Errorf("removed = %+v, %v", shown, err)
 	}
@@ -172,7 +203,7 @@ func TestACrewThatAnAgentMayNotSeeIsOnlyCounted(t *testing.T) {
 	if _, err := service.Remove(ctx, helper, 1, Decision{}); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("a hidden crew: %v", err)
 	}
-	_, err = service.Remove(ctx, helper, 2, Decision{ApplyNow: true})
+	_, err = service.Remove(ctx, helper, 2, Decision{IsConfirmed: true})
 	wantRefusal(t, "an agent removes its crew", err, apiv3.CodeNotOwner)
 	for name, call := range map[string]func() error{
 		"install": func() error {

@@ -642,6 +642,7 @@ const MODULES = [
   'structures/structure-zoom-pure.ts',
   'structures/structures.ts',
   'subscriptions/key-consumption.ts',
+  'subscriptions/key-credit-pure.ts',
   'subscriptions/key-terms.ts',
   'subscriptions/machine-access-pure.ts',
   'subscriptions/machine-access.ts',

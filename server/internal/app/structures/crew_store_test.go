@@ -2,6 +2,7 @@ package structures
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -55,16 +56,29 @@ func (store *memoryStore) UpdateCrew(_ context.Context, crew domain.Crew) error 
 }
 
 func (store *memoryStore) ListSeatSessions(context.Context, int64) (map[domain.SeatKey][]int64, error) {
-	return store.seated, nil
+	return maps.Clone(store.seated), nil
 }
 
-func (store *memoryStore) EndOtherSeatHolds(_ context.Context, _ int64, kept []domain.SeatKey, _ time.Time) error {
+func (store *memoryStore) ListSeatHolders(context.Context, int64) (map[domain.SeatKey][]string, error) {
+	return map[domain.SeatKey][]string{}, nil
+}
+
+func (store *memoryStore) GetOwnerHuman(context.Context, int64) (domain.WelcomeAskHuman, error) {
+	name := "Alice"
+	return domain.WelcomeAskHuman{Name: &name}, nil
+}
+
+func (store *memoryStore) EndOtherSeatHolds(_ context.Context, _ int64, kept []domain.SeatKey, _ time.Time) (map[domain.SeatKey][]int64, error) {
 	store.kept = kept
-	return nil
+	freed := maps.Clone(store.seated)
+	maps.DeleteFunc(freed, func(seat domain.SeatKey, _ []int64) bool { return slices.Contains(kept, seat) })
+	store.seated = maps.Clone(store.seated)
+	maps.DeleteFunc(store.seated, func(seat domain.SeatKey, _ []int64) bool { return !slices.Contains(kept, seat) })
+	return freed, nil
 }
 
 func (store *memoryStore) TellSession(_ context.Context, sessionID int64, line string, _ time.Time) error {
-	store.told[sessionID] = line
+	store.told[sessionID] += line + "\n"
 	return nil
 }
 

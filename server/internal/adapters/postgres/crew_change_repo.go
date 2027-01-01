@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -94,18 +96,48 @@ func (r *CrewRepo) ListSeatSessions(ctx context.Context, crewID int64) (map[doma
 	return sessions, nil
 }
 
-func (r *CrewRepo) EndOtherSeatHolds(ctx context.Context, crewID int64, kept []domain.SeatKey, now time.Time) error {
+func (r *CrewRepo) ListSeatHolders(ctx context.Context, crewID int64) (map[domain.SeatKey][]string, error) {
+	return listSeatHolders(ctx, QuerierFromContext(ctx, r.pool), crewID)
+}
+
+func (r *CrewRepo) EndOtherSeatHolds(ctx context.Context, crewID int64, kept []domain.SeatKey, now time.Time) (map[domain.SeatKey][]int64, error) {
+	querier := QuerierFromContext(ctx, r.pool)
 	keys := make([]string, 0, len(kept))
 	for _, key := range kept {
 		keys = append(keys, string(key))
 	}
-	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+	seats := map[int64]domain.SeatKey{}
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var seat *string
+		var lineageID *int64
+		if err := rows.Scan(&seat, &lineageID); err != nil {
+			return err
+		}
+		if seat != nil && lineageID != nil {
+			seats[*lineageID] = domain.SeatKey(*seat)
+		}
+		return nil
+	}, `
 		UPDATE seat_holds SET ended_at = $3, end_reason = $4
 		WHERE crew_id = $1 AND ended_at IS NULL AND COALESCE(seat_key, counts_for_key) <> ALL($2::text[])
+		RETURNING seat_key, lineage_id
 	`, crewID, keys, now, string(domain.SeatHoldFreedByOwner)); err != nil {
-		return fmt.Errorf("free the removed seats of crew %d: %w", crewID, err)
+		return nil, fmt.Errorf("free the removed seats of crew %d: %w", crewID, err)
 	}
-	return nil
+	freed := map[domain.SeatKey][]int64{}
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var lineageID, sessionID int64
+		if err := rows.Scan(&lineageID, &sessionID); err != nil {
+			return err
+		}
+		freed[seats[lineageID]] = append(freed[seats[lineageID]], sessionID)
+		return nil
+	}, `
+		SELECT id, current_session_id FROM session_lineages WHERE id = ANY($1::bigint[]) ORDER BY id
+	`, slices.Collect(maps.Keys(seats))); err != nil {
+		return nil, fmt.Errorf("list the sessions that leave the seats of crew %d: %w", crewID, err)
+	}
+	return freed, nil
 }
 
 func (r *CrewRepo) TellSession(ctx context.Context, sessionID int64, line string, now time.Time) error {

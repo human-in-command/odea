@@ -2,6 +2,7 @@ package structures
 
 import (
 	"context"
+	"slices"
 
 	"odea/server/internal/domain"
 )
@@ -27,8 +28,16 @@ func (s *Service) follow(ctx context.Context, editor domain.StructureEditor, cre
 func (s *Service) move(ctx context.Context, editor domain.StructureEditor, moves []domain.CrewMove,
 	gesture domain.CrewChangeGesture, version domain.StructureVersion, decision Decision,
 ) error {
-	if refusal := domain.CheckCrewMoves(moves, decision.ApplyNow); refusal != nil {
+	caller, err := s.callerOf(ctx, editor)
+	if err != nil {
+		return err
+	}
+	if refusal := caller.CheckCrewMoves(moves, decision.IsConfirmed); refusal != nil {
 		return refusal
+	}
+	human, err := s.owners.GetOwnerHuman(ctx, editor.OwnerUserID)
+	if err != nil {
+		return err
 	}
 	touched := make([]domain.StructureChangeCrew, 0, len(moves))
 	for _, move := range moves {
@@ -41,7 +50,7 @@ func (s *Service) move(ctx context.Context, editor domain.StructureEditor, moves
 		if err := s.crews.UpdateCrew(ctx, next); err != nil {
 			return err
 		}
-		if err := s.settleSeats(ctx, move); err != nil {
+		if err := s.settleSeats(ctx, move, human); err != nil {
 			return err
 		}
 		touched = append(touched, formerCrew(move.Crew, next.Mode))
@@ -49,16 +58,21 @@ func (s *Service) move(ctx context.Context, editor domain.StructureEditor, moves
 	return s.record(ctx, editor, gesture, version, decision.Reason, touched...)
 }
 
-func (s *Service) settleSeats(ctx context.Context, move domain.CrewMove) error {
-	sessions, err := s.seats.ListSeatSessions(ctx, move.Crew.ID)
+func (s *Service) settleSeats(ctx context.Context, move domain.CrewMove, human domain.WelcomeAskHuman) error {
+	holders, err := s.seats.ListSeatHolders(ctx, move.Crew.ID)
 	if err != nil {
 		return err
 	}
-	if err := s.seats.EndOtherSeatHolds(ctx, move.Crew.ID, move.KeptSeats(), s.clock.Now()); err != nil {
+	freed, err := s.seats.EndOtherSeatHolds(ctx, move.Crew.ID, move.KeptSeats(), s.clock.Now())
+	if err != nil {
 		return err
 	}
-	for seat, line := range move.LinesToSeats() {
-		for _, sessionID := range sessions[seat] {
+	seated, err := s.seats.ListSeatSessions(ctx, move.Crew.ID)
+	if err != nil {
+		return err
+	}
+	for seat, line := range move.LinesToSeats(holders, human) {
+		for _, sessionID := range slices.Concat(freed[seat], seated[seat]) {
 			if err := s.seats.TellSession(ctx, sessionID, line, s.clock.Now()); err != nil {
 				return err
 			}

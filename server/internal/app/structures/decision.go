@@ -1,6 +1,6 @@
 package structures
 
 type Decision struct {
-	Reason   string
-	ApplyNow bool
+	Reason      string
+	IsConfirmed bool
 }

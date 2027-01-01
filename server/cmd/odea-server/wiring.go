@@ -274,6 +274,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	messagingSvc.SetContentService(contentSvc)
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
 	toolAccountsSvc := newToolAccountsService(logger, clk, repos, st)
+	machineSvc.SetLaunchRules(toolAccountsSvc.LaunchRulesByOwner)
 	launchSvc := newLaunchService(logger, clk, repos, st, messagingSvc, contentSvc, toolAccountsSvc)
 	handoffSvc := newHandoffService(logger, clk, repos, st, messagingSvc, launchSvc)
 	runtimeSvc := newRuntimeService(logger, clk, repos, st, messagingSvc, launchSvc, handoffSvc)
@@ -530,5 +531,6 @@ func newStructuresService(clk ports.Clock, repos repositories) *structuresapp.Se
 	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
 		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures,
 		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
+		Owners: repos.session,
 	}, clk)
 }

@@ -9,9 +9,10 @@ import (
 )
 
 type CrewMove struct {
-	Crew   CrewAtWork
-	Before StructureSnapshot
-	After  StructureSnapshot
+	Crew          CrewAtWork
+	Before        StructureSnapshot
+	After         StructureSnapshot
+	IsReplacement bool
 }
 
 func (move CrewMove) KeptSeats() []SeatKey {
@@ -22,51 +23,94 @@ func (move CrewMove) KeptSeats() []SeatKey {
 	return kept
 }
 
-func (move CrewMove) heldSeatsToBeReady() []string {
-	var held []string
+func (move CrewMove) heldSeatsToBeReady() []CrewHeldSeat {
+	var held []CrewHeldSeat
 	for _, ready := range CompareStructures(move.Before, move.After).Ready {
-		if move.Crew.Held[ready.Seat] > 0 {
+		if sessions := move.Crew.Held[ready.Seat]; sessions > 0 {
 			seat, _ := move.Before.Structure.Plan.seat(ready.Seat)
-			held = append(held, fmt.Sprintf("%q", seat.Name))
+			held = append(held, CrewHeldSeat{Key: seat.Key, Name: seat.Name, Sessions: sessions})
 		}
 	}
 	return held
 }
 
-func (move CrewMove) LinesToSeats() map[SeatKey]string {
+func (move CrewMove) LinesToSeats(holders map[SeatKey][]string, human WelcomeAskHuman) map[SeatKey]string {
 	lines := map[SeatKey]string{}
+	_, humanName := welcomeHumanNames(human)
 	for _, former := range move.Before.Structure.Plan.Seats {
 		next, kept := move.After.Structure.Plan.seat(former.Key)
-		switch {
-		case !kept:
+		if !kept {
 			lines[former.Key] = fmt.Sprintf("You no longer hold the seat %q of the crew %q. Its brief and its limits no longer apply to you. Go on with your task.",
 				former.Name, move.Crew.Name)
-		case strings.TrimSpace(former.Brief) == strings.TrimSpace(next.Brief):
-		case strings.TrimSpace(next.Brief) == "":
-			lines[former.Key] = fmt.Sprintf("The brief of your seat %q was removed: it no longer applies.", next.Name)
-		default:
-			lines[former.Key] = fmt.Sprintf("The brief of your seat %q changed. This one replaces it:\n%s",
-				next.Name, FillCrewName(strings.TrimSpace(next.Brief), move.Crew.Name))
+			continue
+		}
+		changed := move.changesOfSeat(former, next, holders, humanName)
+		if len(changed) > 0 && move.IsReplacement {
+			changed = slices.Insert(changed, 0, fmt.Sprintf("Your crew %q now follows the structure %q.", move.Crew.Name, move.After.Structure.Name))
+		}
+		if len(changed) > 0 {
+			lines[former.Key] = strings.Join(changed, "\n")
 		}
 	}
 	return lines
 }
 
-func CheckCrewMoves(moves []CrewMove, isConfirmed bool) *Refusal {
-	if isConfirmed {
+func (move CrewMove) changesOfSeat(former, next Seat, holders map[SeatKey][]string, humanName string) []string {
+	before := &WelcomeSeat{Crew: move.Crew.Name, Plan: move.Before.Structure.Plan, Seat: former.Key, Holders: holders}
+	after := &WelcomeSeat{Crew: move.Crew.Name, Plan: move.After.Structure.Plan, Seat: next.Key, Holders: holders}
+	var changed []string
+	if former.Name != next.Name {
+		changed = append(changed, fmt.Sprintf("Your seat %q is now called %q.", former.Name, next.Name))
+	}
+	if limits := welcomeSeatLimits(next, after, humanName); !slices.Equal(limits, welcomeSeatLimits(former, before, humanName)) {
+		changed = append(changed, fmt.Sprintf("The limits of your seat %q changed. They are now: %s.", next.Name, strings.Join(limits, " · ")))
+	}
+	if next.isOpenToOutside() && !former.isOpenToOutside() {
+		changed = append(changed, welcomeSeatOutside)
+	}
+	if above := welcomeSeatAbove(after, humanName); above != welcomeSeatAbove(before, humanName) {
+		changed = append(changed, "What is above your seat changed. "+above)
+	}
+	switch brief := strings.TrimSpace(next.Brief); {
+	case brief == strings.TrimSpace(former.Brief):
+	case brief == "":
+		changed = append(changed, fmt.Sprintf("The brief of your seat %q was removed: it no longer applies.", next.Name))
+	default:
+		changed = append(changed, fmt.Sprintf("The brief of your seat %q changed. This one replaces it:\n%s", next.Name, FillCrewName(brief, move.Crew.Name)))
+	}
+	return changed
+}
+
+func (caller StructureCaller) CheckCrewMoves(moves []CrewMove, isConfirmed bool) *Refusal {
+	if caller.IsOwner && isConfirmed {
 		return nil
 	}
-	var concerned []string
+	concerned := []CrewHeldSeats{}
+	var described []string
+	hidden := 0
 	for _, move := range moves {
-		if held := move.heldSeatsToBeReady(); len(held) > 0 {
-			concerned = append(concerned, fmt.Sprintf("crew %q: %s", move.Crew.Name, strings.Join(held, ", ")))
+		seats := move.heldSeatsToBeReady()
+		switch {
+		case len(seats) == 0:
+		case !caller.Sees(move.Crew):
+			hidden++
+		default:
+			held := CrewHeldSeats{CrewID: move.Crew.ID, CrewName: move.Crew.Name, Seats: seats}
+			concerned, described = append(concerned, held), append(described, held.describe())
 		}
 	}
-	if len(concerned) == 0 {
+	if hidden > 0 {
+		described = append(described, fmt.Sprintf("crews you may not see: %d", hidden))
+	}
+	if len(described) == 0 {
 		return nil
 	}
-	slices.Sort(concerned)
-	return Conflict(apiv3.CodeConfirmationRequired,
-		fmt.Sprintf("This takes something away from seats that are held now (%s).", strings.Join(concerned, "; ")),
-		"Wait until their sessions have finished, or confirm that it applies now (apply_now=true). A session that loses its seat goes on without its brief and its limits.")
+	why := fmt.Sprintf("This takes something away from seats that are held now (%s).", strings.Join(described, "; "))
+	if !caller.IsOwner {
+		return Forbidden(apiv3.CodeNotOwner, why+" Only the owner applies it while they are held.",
+			"Wait until their sessions have finished, or tell the owner, who may apply it now.").WithDetail("held_seats", concerned)
+	}
+	return Conflict(apiv3.CodeConfirmationRequired, why,
+		"Wait until their sessions have finished, or confirm that it applies now (confirm=true). A session that loses its seat goes on without its brief and its limits.").
+		WithDetail("held_seats", concerned)
 }
