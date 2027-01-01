@@ -2,7 +2,6 @@ package postgres_test
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -87,24 +86,43 @@ func TestActionReplacesSessionMigration000160(t *testing.T) {
 	if err != nil || lineID == 0 {
 		t.Fatalf("post the replacement line: %d %v", lineID, err)
 	}
+	sessions := postgres.NewSessionRepo(pool)
+	state := domain.DeliverySessionState{SessionID: aliceSession, AgentID: aliceAgent}
+	fetch := func() []domain.DeliveryItem {
+		t.Helper()
+		items, err := repo.FetchUndeliveredItems(ctx, state, 0, 0, 100)
+		if err != nil {
+			t.Fatalf("fetch the held items: %v", err)
+		}
+		return items
+	}
+	pending := func() int {
+		t.Helper()
+		count, err := sessions.CountInboxPending(ctx, aliceAgent, aliceSession, time.Now().Add(-time.Hour))
+		if err != nil {
+			t.Fatalf("count pending: %v", err)
+		}
+		return count
+	}
+	if items, count := fetch(), pending(); len(items) != 0 || count != 0 {
+		t.Fatalf("the line alone wakes or counts: %d pending, %+v", count, items)
+	}
 	held := insert(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
 		VALUES ($1, $2, 'message', $3, $4, 'held while paused', now()) RETURNING id`, thread, alice, otherAgent, otherSession)
-	if _, err := repo.InsertSessionBreadcrumb(ctx, aliceAgent, &aliceSession, domain.BreadcrumbKindSignal, replacedLine, time.Now()); err != nil {
-		t.Fatalf("signal the replaced session: %v", err)
-	}
-	items, err := repo.FetchUndeliveredItems(ctx, domain.DeliverySessionState{SessionID: aliceSession, AgentID: aliceAgent}, 0, 0, 100)
-	if err != nil {
-		t.Fatalf("fetch the held items: %v", err)
-	}
-	var gotHeld, gotSignal bool
+	items := fetch()
+	var gotHeld, gotLine bool
 	for _, item := range items {
 		gotHeld = gotHeld || item.MessageID == held
-		gotSignal = gotSignal || strings.Contains(item.Content, replacedLine)
-		if item.MessageID == lineID {
-			t.Error("the silent thread line is pushed")
-		}
+		gotLine = gotLine || item.MessageID == lineID
 	}
-	if !gotHeld || !gotSignal {
-		t.Fatalf("held message %v, replacement signal %v: %+v", gotHeld, gotSignal, items)
+	if !gotHeld || !gotLine {
+		t.Fatalf("held message %v, replacement line %v: %+v", gotHeld, gotLine, items)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO thread_receipts (session_id, thread_id, received_upto, mode)
+		VALUES ($1, $2, $3, 'push')`, aliceSession, thread, held); err != nil {
+		t.Fatalf("acknowledge: %v", err)
+	}
+	if again := fetch(); len(again) != 0 {
+		t.Fatalf("delivered twice: %+v", again)
 	}
 }

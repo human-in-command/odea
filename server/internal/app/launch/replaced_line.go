@@ -10,7 +10,13 @@ import (
 )
 
 func (s *Service) sayReplacedInTx(txCtx context.Context, act domain.Action, successor domain.SessionDetail, threadID int64, now time.Time) (int64, error) {
-	if act.ReplacesSessionID == nil || threadID <= 0 || s.sessions == nil {
+	if act.ReplacesSessionID == nil {
+		return 0, nil
+	}
+	if _, err := s.stores.Handoffs.SilentlyCancelPendingHandoffNotes(txCtx, *act.ReplacesSessionID, domain.HandoffAbandonOther, domain.ReplacedHandoffReason, now); err != nil {
+		return 0, err
+	}
+	if threadID <= 0 || s.sessions == nil {
 		return 0, nil
 	}
 	old, err := s.sessions.GetSessionByID(txCtx, *act.ReplacesSessionID)
@@ -32,9 +38,5 @@ func (s *Service) sayReplacedInTx(txCtx context.Context, act domain.Action, succ
 		return 0, err
 	}
 	line := domain.HandoffReplacedContent(detail.Successor, detail.Predecessor)
-	messageID, err := s.stores.Actions.PostThreadSystemMessage(txCtx, threadID, line, "invited", data, now)
-	if err != nil || old.EndedAt != nil {
-		return messageID, err
-	}
-	return messageID, s.handoffs.SignalReplacedSessionInTx(txCtx, old, line, now)
+	return s.stores.Actions.PostThreadSystemMessage(txCtx, threadID, line, "invited", data, now)
 }

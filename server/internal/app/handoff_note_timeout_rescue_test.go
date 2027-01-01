@@ -25,14 +25,11 @@ func (r *rescueTestOrchRepo) GetSessionAutoHandoffGuard(context.Context, int64) 
 	return domain.AutoHandoffGuard{Replaced: r.replaced}, nil
 }
 
-func (r *rescueTestOrchRepo) AbandonHandoff(_ context.Context, handoffID int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (bool, error) {
-	for sessionID, handoff := range r.handoffs {
-		if handoff.ID == handoffID {
-			handoff.State = domain.HandoffStateAbandoned
-			r.handoffs[sessionID] = handoff
-		}
-	}
-	return true, nil
+func (r *rescueTestOrchRepo) SilentlyCancelPendingHandoffNotes(_ context.Context, sessionID int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (int64, error) {
+	handoff := r.handoffs[sessionID]
+	handoff.State = domain.HandoffStateAbandoned
+	r.handoffs[sessionID] = handoff
+	return 1, nil
 }
 
 func (r *rescueTestOrchRepo) ListToolAccountsByOwner(context.Context, int64) ([]domain.ToolAccount, error) {

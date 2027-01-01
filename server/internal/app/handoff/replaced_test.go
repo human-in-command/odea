@@ -16,14 +16,11 @@ func (r replacedRelay) GetSessionAutoHandoffGuard(context.Context, int64) (domai
 	return domain.AutoHandoffGuard{Replaced: true}, nil
 }
 
-func (r replacedRelay) AbandonHandoff(_ context.Context, handoffID int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (bool, error) {
-	for sessionID, handoff := range r.handoffs {
-		if handoff.ID == handoffID {
-			handoff.State = domain.HandoffStateAbandoned
-			r.handoffs[sessionID] = handoff
-		}
-	}
-	return true, nil
+func (r replacedRelay) SilentlyCancelPendingHandoffNotes(_ context.Context, sessionID int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (int64, error) {
+	handoff := r.handoffs[sessionID]
+	handoff.State = domain.HandoffStateAbandoned
+	r.handoffs[sessionID] = handoff
+	return 1, nil
 }
 
 func TestQueuedDepositedHandoffOfReplacedSessionIsAbandoned(t *testing.T) {

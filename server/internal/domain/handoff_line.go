@@ -10,6 +10,8 @@ import (
 
 const HandoffReasonMax = 120
 
+const ReplacedHandoffReason = "another session took over its work"
+
 // A completed takeover omits the stage field, for backward compatibility with older rows.
 const (
 	HandoffLineStageNoteDeposited   = "note_deposited"
@@ -100,6 +102,10 @@ func (l handoffLine) stage() string {
 	var detail HandoffDetail
 	_ = json.Unmarshal(l.Handoff, &detail)
 	return detail.Stage
+}
+
+func IsReplacedLine(data []byte) bool {
+	return readHandoffLine(data).stage() == HandoffLineStageReplaced
 }
 
 func IsHandoffLine(data []byte) bool {
