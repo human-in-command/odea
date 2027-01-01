@@ -89,21 +89,23 @@
 
 ### Structures (optional)
 
-A structure is not an **organization** (its members are people) nor a **team** (people who share threads): it is made of seats held by the sessions of one person. It gives no access. Decision: [ADR 0003](../adr/0003-structures.md).
+A structure is not an **organization** (its members are people) nor a **team** (people who share threads): it is made of seats held by the sessions of one person. It gives no access. Decision: [ADR 0006](../adr/0006-structures-shared-plan.md).
 
 | Term | Name in code | French term | Definition | Example |
 |---|---|---|---|---|
-| **Structure** | `structure` | Structure | A small organization of agents that lasts: seats, doors and permanent threads. It belongs to one user, and to no project or space. | "Support", with three seats. |
-| **Seat** | `seat` | Poste | A place in a structure that outlives the sessions. One session holds it; its successor inherits it. Not a paid licence: that is a **tool account**. Not a **role**: a role belongs to one session. | "Legal review". |
-| **Holder** | `seat_holder` | Titulaire | The session that holds a seat now. A seat without a holder is **empty**. | Session 123 holds "Billing". |
-| **Seat above** | `turns_to` | Poste au-dessus | The seat to which a seat turns. The top seat turns to the owner. | "Billing" turns to "Front desk". |
-| **Door** | `door` | Porte | The fixed address through which an agent from outside reaches a seat, without knowing which session holds it. Not a **gateway**, which lets in a guest without an account. | `door:support/requests`. |
-| **Permanent thread** | `structure_thread` | Fil permanent | A thread of a structure that stays open even when quiet. The holders of the seats it expects enter it and leave it with their seat. | "Billing, day to day". |
-| **Owner's thread** | `for_owner` | Fil du propriétaire | The permanent thread where a structure writes to its owner. | "Support: for you". |
-| **Inside, outside** | `inside`, `outside` | Dedans, dehors | Inside: a session that holds a seat, or was launched, directly or not, by one that does or did until it ended. Every other session is outside. | A session launched by "Billing" is inside. |
-| **Request link** | `request_link` | Lien de demande | Joins a request received through a door to the thread where the work is done, so that it is not closed before the answer. | An invoice question, and the thread that checks it. |
-| **Chart** | `structure_chart` | Plan | What a structure is made of, without its life: seats, doors, limits, permanent threads and purpose. It can be copied. | The chart of "Support". |
-| **Structure model** | `structure_model` | Modèle de structure | A chart kept to start other structures from. Not a **model**, which is the AI model of a session. | "Support desk, three seats". |
+| **Structure** | `structure` | Structure | A shared plan of seats and threads, with numbered versions. Several crews may follow it. It belongs to one user. | "Support", with three seats. |
+| **Plan** | `structure_plan` | Plan | What a version of a structure says: seats, standing threads, thread templates and their constraints. It names no session and can be copied as text. | Version 4 of "Support". |
+| **Crew** | `crew` | Équipe d'agents | One group of sessions at work under a structure, with its own holders and threads. Not a **team**, which is made of people. | "Support" at work for one shop. |
+| **Seat** | `seat` | Poste | A responsibility in a structure that outlives the sessions, held by zero to N of them. Not a paid licence: that is a **tool account**. Not a **role**: a role belongs to one session. | "Legal review", held by two sessions. |
+| **Holder** | `seat_holder` | Titulaire | A session that holds a seat now; its successor keeps the place. A seat without a holder is **empty**. | Session 123 holds "Billing". |
+| **Seat above** | `seat_above` | Poste du dessus | The seat to which a seat reports. The top seat reports to the owner. | "Front desk" is above "Billing". |
+| **Constraint** | `constraint` | Contrainte | One line of a seat or of a thread in the plan, fixed or with a limit. The list is closed. | "Held by three sessions at most". |
+| **Standing thread** | `standing_thread` | Fil stable | A thread written in the plan, open as long as the crew. | "Billing, day to day". |
+| **Temporary thread** | `temporary_thread` | Fil temporaire | A thread a seat opens from a **thread template** of the plan, and that closes. | One thread for one invoice. |
+| **Agreement** | `agreement` | Accord | The answer of a seat above, or of the owner, to a gesture the plan does not foresee. It never goes past a limit. | "Legal review" may enter this thread. |
+| **Reinforcement** | `reinforcement` | Renfort | A session Odea adds to a seat that has too many open requests, within its limit. | A third session for "Billing". |
+| **Ready** | `ready` | Prêt | The gesture by which a session says that a seat or a thread may be removed. Never a message. | — |
+| **Observe, block** | `observe`, `block` | Observer, bloquer | Whether a crew only records what the rule would answer, or applies it. | A new crew observes. |
 | **Structure figures** | `structure_figures` | Chiffres d'une structure | What a structure received, answered and left waiting, seat by seat, counted from gestures and never from the text of messages. | "Billing": 31 requests in 30 days. |
 
 ### Availability and liaison
