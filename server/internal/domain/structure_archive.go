@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"odea/shared/apiv3"
@@ -15,20 +16,30 @@ func CheckStructureActive(record StructureRecord) *Refusal {
 		"Ask the owner to restore it, or duplicate it and work on the copy.")
 }
 
-func CheckStructureArchive(record StructureRecord, crews []CrewAtWork, reason string) *Refusal {
+func CheckStructureArchive(record StructureRecord, crews, leaving []CrewAtWork, reason string) *Refusal {
 	switch {
 	case record.ArchivedAt != nil:
 		return Conflict(apiv3.CodeAlreadyDone, "This structure is already archived.", "Restore it to use it again.")
 	case len(crews) > 0:
-		names := make([]string, 0, len(crews))
-		for _, crew := range crews {
-			names = append(names, fmt.Sprintf("%q", crew.Name))
+		followed, next := "still followed by", "Remove these crews or give them another structure, then archive it."
+		if slices.ContainsFunc(crews, func(crew CrewAtWork) bool { return crew.StructureID != record.ID }) {
+			followed, next = "followed, or about to be followed, by", "Remove these crews, give them another structure, or cancel the change that waits, then archive it."
 		}
+		return Conflict(apiv3.CodeStructureFollowed, fmt.Sprintf("This structure is %s: %s.", followed, quotedCrews(slices.Concat(crews, leaving))), next)
+	case len(leaving) > 0:
 		return Conflict(apiv3.CodeStructureFollowed,
-			fmt.Sprintf("This structure is still followed by: %s.", strings.Join(names, ", ")),
-			"Remove these crews or give them another structure, then archive it.")
+			fmt.Sprintf("These crews leave this structure once their seats are ready, and still follow it until then: %s.", quotedCrews(leaving)),
+			"Wait until their seats are ready, or apply the change that waits, then archive it.")
 	}
 	return CheckStructureReason(reason)
+}
+
+func quotedCrews(crews []CrewAtWork) string {
+	names := make([]string, 0, len(crews))
+	for _, crew := range crews {
+		names = append(names, fmt.Sprintf("%q", crew.Name))
+	}
+	return strings.Join(names, ", ")
 }
 
 func CheckStructureRestore(record StructureRecord, reason string) *Refusal {
