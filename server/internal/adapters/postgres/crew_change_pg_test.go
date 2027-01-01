@@ -16,6 +16,7 @@ func (bench *structureBench) service() *structuresapp.Service {
 	return structuresapp.NewService(postgres.NewTxManager(bench.pool), structuresapp.Stores{
 		Structures: bench.structures, Versions: bench.structures, Documents: bench.structures,
 		Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Changes: bench.crews, Callers: bench.crews,
+		Owners: bench.sessionRepo(),
 	}, ports.RealClock{})
 }
 
@@ -54,7 +55,7 @@ func TestACrewChangesItsStructureAndLeavesPG(t *testing.T) {
 		t.Errorf("replace a held seat without a confirmation: %v", err)
 	}
 	bench.open(crew, session)
-	if _, err := service.Replace(ctx, owner, crew, night, 1, structuresapp.Decision{ApplyNow: true}); err != nil {
+	if _, err := service.Replace(ctx, owner, crew, night, 1, structuresapp.Decision{IsConfirmed: true}); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
 	bench.open(crew)
@@ -62,7 +63,7 @@ func TestACrewChangesItsStructureAndLeavesPG(t *testing.T) {
 		t.Errorf("the session was told %d times", told)
 	}
 	bench.hold(crew, "night", session)
-	if _, err := service.Remove(ctx, owner, crew, structuresapp.Decision{Reason: "Closed", ApplyNow: true}); err != nil {
+	if _, err := service.Remove(ctx, owner, crew, structuresapp.Decision{Reason: "Closed", IsConfirmed: true}); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 	if _, err := bench.crews.GetCrew(ctx, bench.user, crew); !errors.Is(err, domain.ErrNotFound) {
@@ -153,4 +154,73 @@ func TestTwoAgentsInstallOneCrewOnARepositoryPG(t *testing.T) {
 	if crews, err := bench.crews.ListCrews(context.WithoutCancel(ctx), bench.user); installed != 1 || err != nil || len(crews) != 1 {
 		t.Errorf("%d installs went through, crews %+v, %v", installed, crews, err)
 	}
+}
+
+func (bench *structureBench) waitForALock() error {
+	for {
+		var waiting int
+		if err := bench.pool.QueryRow(bench.ctx, `
+			SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+		`).Scan(&waiting); err != nil || waiting > 0 {
+			return err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestALaunchThatWaitsForARemovedCrewKeepsNoPlacePG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	service, owner := bench.service(), domain.Actor{Kind: domain.ActorOperator, UserID: bench.user}
+	crew, lead := bench.team(), bench.declare("aaaaa")
+	bench.hold(crew, "lead", lead)
+	launch := domain.SeatLaunch{ActionID: bench.launch(lead), LauncherSessionID: lead}
+	launches, reserved := bench.launches(), make(chan error, 1)
+	if err := postgres.NewTxManager(bench.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		if _, err := service.Remove(txCtx, owner, crew, structuresapp.Decision{IsConfirmed: true}); err != nil {
+			return err
+		}
+		go func() {
+			hold, err := launches.ReserveLaunchedSeat(ctx, launch, bench.now)
+			if err == nil && hold != nil {
+				err = errors.New("a place was reserved in a removed crew")
+			}
+			reserved <- err
+		}()
+		return bench.waitForALock()
+	}); err != nil {
+		t.Fatalf("remove the crew: %v", err)
+	}
+	if err := <-reserved; err != nil {
+		t.Errorf("launch: %v", err)
+	}
+	if left := bench.id(`SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND ended_at IS NULL`, crew); left != 0 {
+		t.Errorf("the removed crew holds %d places", left)
+	}
+}
+
+func TestASessionThatArrivesDuringAChangeIsToldPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	service, owner := bench.service(), domain.Actor{Kind: domain.ActorOperator, UserID: bench.user}
+	crew, lead := bench.team(), bench.declare("aaaaa")
+	bench.hold(crew, "lead", lead)
+	action, _ := bench.launchInto(lead, "desk")
+	arriving, launches, removed := bench.declare("bbbbb"), bench.launches(), make(chan error, 1)
+	if err := postgres.NewTxManager(bench.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		if _, err := launches.SeatLaunchedSession(txCtx, action, arriving, bench.now); err != nil {
+			return err
+		}
+		go func() {
+			_, err := service.Remove(ctx, owner, crew, structuresapp.Decision{IsConfirmed: true})
+			removed <- err
+		}()
+		return bench.waitForALock()
+	}); err != nil {
+		t.Fatalf("arrive: %v", err)
+	}
+	if err := <-removed; err != nil {
+		t.Fatalf("remove the crew: %v", err)
+	}
+	bench.open(crew)
+	bench.told(arriving, 1)
+	bench.told(lead, 1)
 }

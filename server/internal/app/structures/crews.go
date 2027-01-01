@@ -16,7 +16,7 @@ func (s *Service) Replace(ctx context.Context, actor domain.Actor, crewID, struc
 		if err != nil {
 			return err
 		}
-		move := domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: next.Snapshot()}
+		move := domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: next.Snapshot(), IsReplacement: true}
 		return s.move(txCtx, editor, []domain.CrewMove{move}, domain.CrewChangeReplace, next, decision)
 	})
 }

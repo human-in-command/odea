@@ -90,7 +90,7 @@ func (s *Service) Duplicate(ctx context.Context, actor domain.Actor, structureID
 	return s.create(ctx, editor, copied, model.Record.Layout.Within(model.Version.Plan))
 }
 
-func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int64, baseVersion int, draft Draft, applyNow bool) (StructureView, error) {
+func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int64, baseVersion int, draft Draft, isConfirmed bool) (StructureView, error) {
 	editor, refusal := domain.StructureEditorOf(actor)
 	if refusal != nil {
 		return StructureView{}, refusal
@@ -126,7 +126,7 @@ func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int6
 			return err
 		}
 		next.Number = number
-		return s.follow(txCtx, editor, crews, domain.CrewChangeEditDraft, next, Decision{Reason: draft.Reason, ApplyNow: applyNow})
+		return s.follow(txCtx, editor, crews, domain.CrewChangeEditDraft, next, Decision{Reason: draft.Reason, IsConfirmed: isConfirmed})
 	}); err != nil {
 		return StructureView{}, err
 	}

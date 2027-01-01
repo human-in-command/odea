@@ -25843,9 +25843,9 @@ components:
         base_version:
           type: integer
           title: Base Version
-        apply_now:
+        confirm:
           type: boolean
-          title: Apply Now
+          title: Confirm
       additionalProperties: false
       type: object
       required:
@@ -26021,9 +26021,9 @@ components:
           type: string
           maxLength: 500
           title: Reason
-        apply_now:
+        confirm:
           type: boolean
-          title: Apply Now
+          title: Confirm
       additionalProperties: false
       type: object
       required:
@@ -26067,9 +26067,9 @@ components:
           type: string
           maxLength: 500
           title: Reason
-        apply_now:
+        confirm:
           type: boolean
-          title: Apply Now
+          title: Confirm
       additionalProperties: false
       type: object
       title: RemoveCrewBody
@@ -26079,9 +26079,9 @@ components:
           type: string
           maxLength: 500
           title: Reason
-        apply_now:
+        confirm:
           type: boolean
-          title: Apply Now
+          title: Confirm
         structure_id:
           type: integer
           title: Structure Id

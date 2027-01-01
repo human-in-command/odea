@@ -11,4 +11,5 @@ type Stores struct {
 	Seats      structuresports.CrewSeatRepository
 	Changes    structuresports.ChangeRepository
 	Callers    structuresports.CallerRepository
+	Owners     structuresports.OwnerRepository
 }
