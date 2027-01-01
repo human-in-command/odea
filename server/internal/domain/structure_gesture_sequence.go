@@ -4,6 +4,7 @@ import "slices"
 
 func JudgeStructureGestures(situation CrewSituation, gestures []StructureGesture) StructureAnswer {
 	whole := allowGesture(StructureReasonNotConcerned)
+	filled := situation.seatsFilledBy(gestures)
 	var entered []StructureGesture
 	for _, gesture := range gestures {
 		for _, entry := range entered {
@@ -11,7 +12,7 @@ func JudgeStructureGestures(situation CrewSituation, gestures []StructureGesture
 				gesture.Thread.Present = append(slices.Clone(gesture.Thread.Present), entry.subject())
 			}
 		}
-		answer := JudgeStructureGesture(situation, gesture)
+		answer := judgeWhileFilling(situation, gesture, filled)
 		switch {
 		case answer.Verdict == StructureVerdictNo:
 			return answer

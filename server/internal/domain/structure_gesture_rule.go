@@ -1,13 +1,19 @@
 package domain
 
 func JudgeStructureGesture(situation CrewSituation, gesture StructureGesture) StructureAnswer {
+	return judgeWhileFilling(situation, gesture, nil)
+}
+
+func judgeWhileFilling(situation CrewSituation, gesture StructureGesture, filled []SeatKey) StructureAnswer {
 	situation, gesture = situation.classifyAll(gesture)
 	switch {
+	case gesture.Kind == StructureGestureEnterThread && gesture.Thread.has(gesture.subject()):
+		return allowGesture(StructureReasonForeseen)
 	case situation.letsOutsideIntoOwnerThread(gesture):
-		return situation.refuseOutside("This is a thread of the owner: no one from outside enters it.")
+		return situation.refuseOutside(gesture.By, "This is a thread of the owner: no one from outside enters it.")
 	case gesture.By.Party == PlanPartyOwner, gesture.Kind == StructureGestureReply, situation.alertsAbove(gesture):
 		return allowGesture(StructureReasonNeverRefused)
-	case situation.isStoppedByPause(gesture):
+	case situation.isStoppedByPause(gesture, filled):
 		return situation.refusePaused(gesture.By)
 	}
 	switch gesture.Kind {
@@ -61,21 +67,4 @@ func (situation CrewSituation) alertsAbove(gesture StructureGesture) bool {
 		return gesture.By.Party == PlanPartySeat && len(situation.Plan.seatsAbove(base)) == 0
 	}
 	return gesture.Target.Party == PlanPartySeat && situation.Plan.isAbove(gesture.Target.Seat, base)
-}
-
-func (situation CrewSituation) isStoppedByPause(gesture StructureGesture) bool {
-	if len(situation.pausingSeats()) == 0 {
-		return false
-	}
-	switch gesture.Kind {
-	case StructureGestureOpenThread, StructureGestureReopenThread, StructureGestureEnterThread:
-		return true
-	case StructureGestureLaunchSession:
-		return !situation.lacks(gesture.Target.Seat)
-	case StructureGestureWake, StructureGestureAlertAbove:
-		return gesture.Target.Party != PlanPartyOwner && !gesture.wakesOnlyItself()
-	case StructureGestureLeaveThread, StructureGestureQuestionOwner, StructureGestureCloseThread,
-		StructureGestureRenameThread, StructureGestureChangeLevel, StructureGestureReply:
-	}
-	return false
 }

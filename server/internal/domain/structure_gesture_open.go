@@ -18,13 +18,18 @@ func judgeOpenThread(situation CrewSituation, gesture StructureGesture) Structur
 	isOutside := func(named CrewMember) bool { return named.Party == PlanPartyOutside }
 	switch {
 	case requester == PlanPartyOutside && !opensForRequester:
-		return situation.refuseOutside("No thread is opened there at the request of the outside.")
+		return situation.refuseOutside(gesture.By, "No thread is opened there at the request of the outside.")
 	case isAsked && !known && !slices.ContainsFunc(gesture.Named, isSeatMember):
 		return allowGesture(StructureReasonNotConcerned)
 	case slices.ContainsFunc(unforeseen, isOutside):
-		return situation.refuseOutside("No one from outside is expected in this thread.")
-	case isAsked && known && seat.Above == "" && requester == PlanPartyOwnerAgents && len(unforeseen) == 0:
+		return situation.refuseOutside(gesture.By, "No one from outside is expected in this thread.")
+	case situation.reachesTop(gesture):
 		return allowGesture(StructureReasonNeverRefused)
+	}
+	end := findPlanThread(situation.Plan.Templates, template).End
+	if end.Kind == PlanThreadEndsAfterAnswer && len(end.awaitedBy(opener)) == 0 {
+		return situation.refuseFixed(gesture.By,
+			fmt.Sprintf("Seat %q cannot open template %q, which waits for the answer of no one else.", opener, template))
 	}
 	if refusal, reached := situation.threadLimit(gesture.By, seat, template); reached {
 		return refusal
@@ -34,7 +39,7 @@ func judgeOpenThread(situation CrewSituation, gesture StructureGesture) Structur
 		return allowGesture(StructureReasonForeseen)
 	}
 	if requester == PlanPartyOutside {
-		return situation.refuseOutside("These participants are not expected in this thread.")
+		return situation.refuseOutside(gesture.By, "These participants are not expected in this thread.")
 	}
 	scope := agreementScope{strictlyAbove: []SeatKey{opener}}
 	for _, named := range unforeseen {
@@ -95,7 +100,10 @@ func judgeReopenThread(situation CrewSituation, gesture StructureGesture) Struct
 	thread := gesture.Thread
 	switch {
 	case gesture.By.Party == PlanPartyOutside:
-		return situation.refuseOutside("Someone from outside cannot reopen a thread.")
+		return situation.refuseOutside(gesture.By, "Someone from outside cannot reopen a thread.")
+	case thread.isStanding() && situation.Plan.threadOf(thread).Key != "":
+		return situation.refuseFixed(gesture.By,
+			"This thread is written in the plan, and the owner closed it: only the owner reopens it.")
 	case thread.isStanding():
 		return situation.refuseFixed(gesture.By, "This thread was closed when the plan removed it.")
 	}

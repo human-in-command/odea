@@ -7,7 +7,7 @@ import (
 )
 
 func (situation CrewSituation) takesPart(member CrewMember, thread CrewThread) bool {
-	return thread.has(member) || situation.Plan.threadOf(thread).lists(member)
+	return thread.reaches(member) || situation.Plan.threadOf(thread).lists(member)
 }
 
 func (situation CrewSituation) threadSeats(thread CrewThread) []SeatKey {
@@ -24,7 +24,7 @@ func judgeEnterThread(situation CrewSituation, gesture StructureGesture) Structu
 	case thread.has(entering), situation.Plan.threadOf(thread).lists(entering) && !isSecond:
 		return allowGesture(StructureReasonForeseen)
 	case entering.Party == PlanPartyOutside, gesture.By.Party == PlanPartyOutside:
-		return situation.refuseOutside("No one from outside enters this thread, or invites someone who is not expected.")
+		return situation.refuseOutside(gesture.By, "No one from outside enters this thread, or invites someone who is not expected.")
 	}
 	why := fmt.Sprintf("The plan does not foresee %s in this thread.", entering.describe())
 	if isSecond {
@@ -40,13 +40,13 @@ func judgeEnterThread(situation CrewSituation, gesture StructureGesture) Structu
 func judgeLeaveThread(situation CrewSituation, gesture StructureGesture) StructureAnswer {
 	thread, leaving := gesture.Thread, gesture.subject()
 	isKept := situation.Plan.threadOf(thread).hasPresent(PlanParticipant{Party: leaving.Party, Seat: leaving.Seat}) &&
-		(thread.isStanding() || !thread.hasColleagueOf(leaving))
+		(thread.isStanding() || leaving.Lineage == 0 || !thread.hasColleagueOf(leaving))
 	isSelf := leaving.isSame(gesture.By)
 	switch {
 	case isSelf && leaving.Party == PlanPartyOutside:
 		return allowGesture(StructureReasonForeseen)
 	case gesture.By.Party == PlanPartyOutside:
-		return situation.refuseOutside("Someone from outside cannot remove anyone.")
+		return situation.refuseOutside(gesture.By, "Someone from outside cannot remove anyone.")
 	case isKept:
 		return situation.refuseFixed(gesture.By,
 			fmt.Sprintf("The plan keeps %s in this thread until it ends.", leaving.describe()))
@@ -64,29 +64,32 @@ func judgeCloseThread(situation CrewSituation, gesture StructureGesture) Structu
 	thread := gesture.Thread
 	switch {
 	case gesture.By.Party == PlanPartyOutside:
-		return situation.refuseOutside("Someone from outside cannot close a thread.")
+		return situation.refuseOutside(gesture.By, "Someone from outside cannot close a thread.")
 	case thread.isStanding():
 		return situation.refuseFixed(gesture.By, "This thread is written in the plan: it stays open as long as the crew works.")
 	case thread.End.Kind == PlanThreadEndsAfterAnswer && !thread.isAnswered():
-		awaited := strings.Join(thread.awaited(), " or ")
+		awaited := strings.Join(thread.End.awaitedBy(thread.OpenedBy), " or ")
+		if awaited == "" {
+			return situation.refuseFixed(gesture.By, "This thread waits for an answer that no one else can give: only the owner closes it.")
+		}
 		return refuseGesture(StructureReasonForbidden,
 			fmt.Sprintf("This thread ends after an answer from %s, and none was given.", awaited),
 			fmt.Sprintf("Make a request to %s in this thread, and close it once it is answered.", awaited))
-	case thread.has(gesture.By), isSeatMember(gesture.By) && gesture.By.Seat == thread.OpenedBy:
+	case thread.reaches(gesture.By), isSeatMember(gesture.By) && gesture.By.Seat == thread.OpenedBy:
 		return allowGesture(StructureReasonForeseen)
 	}
 	return situation.needAgreement(gesture.By, agreementScope{atOrAbove: situation.threadSeats(thread)},
 		"The plan does not foresee that someone who takes no part in this thread closes it.")
 }
 
-func (thread CrewThread) awaited() []string {
+func (end PlanThreadEnd) awaitedBy(opener SeatKey) []string {
 	var names []string
-	for _, seat := range thread.End.Seats {
-		if seat != thread.OpenedBy {
+	for _, seat := range end.Seats {
+		if seat != opener {
 			names = append(names, fmt.Sprintf("seat %q", seat))
 		}
 	}
-	if thread.End.Owner {
+	if end.Owner {
 		names = append(names, "the owner")
 	}
 	return names
@@ -95,7 +98,7 @@ func (thread CrewThread) awaited() []string {
 func judgeRenameThread(situation CrewSituation, gesture StructureGesture) StructureAnswer {
 	switch {
 	case gesture.By.Party == PlanPartyOutside:
-		return situation.refuseOutside("Someone from outside cannot change the name or the goal of a thread.")
+		return situation.refuseOutside(gesture.By, "Someone from outside cannot change the name or the goal of a thread.")
 	case gesture.Thread.isStanding(), gesture.Thread.Key != "":
 		return situation.refuseFixed(gesture.By, "The name and the goal of this thread are fixed once it is open.")
 	}
@@ -118,7 +121,7 @@ func judgeWake(situation CrewSituation, gesture StructureGesture) StructureAnswe
 	case gesture.wakesOnlyItself(), isForeseen:
 		return allowGesture(StructureReasonForeseen)
 	case requester.Party == PlanPartyOutside, target.Party == PlanPartyOutside:
-		return situation.refuseOutside("This exchange with the outside is not expected.")
+		return situation.refuseOutside(gesture.By, "This exchange with the outside is not expected.")
 	case !isEveryone && situation.baseSeat(requester) == "" && situation.baseSeat(target) == "":
 		return allowGesture(StructureReasonNotConcerned)
 	}
@@ -132,7 +135,7 @@ func judgeWake(situation CrewSituation, gesture StructureGesture) StructureAnswe
 func judgeQuestionOwner(situation CrewSituation, gesture StructureGesture) StructureAnswer {
 	switch {
 	case gesture.By.Party == PlanPartyOutside:
-		return situation.refuseOutside("Someone from outside cannot question the owner.")
+		return situation.refuseOutside(gesture.By, "Someone from outside cannot question the owner.")
 	case situation.isHelper(gesture.By):
 		return situation.needAgreement(gesture.By, agreementScope{},
 			"A session without a seat is not foreseen to question the owner.")

@@ -11,7 +11,7 @@ func judgeLaunchSession(situation CrewSituation, gesture StructureGesture) Struc
 	base := situation.baseSeat(requester)
 	switch {
 	case requester.Party == PlanPartyOutside:
-		return situation.refuseOutside("Someone from outside cannot launch a session.")
+		return situation.refuseOutside(gesture.By, "Someone from outside cannot launch a session.")
 	case situation.isHelper(requester):
 		return situation.refuseFixed(requester, "A session without a seat launches no other.")
 	case launched == "" && base == "":
@@ -95,7 +95,7 @@ func judgeChangeLevel(situation CrewSituation, gesture StructureGesture) Structu
 	isSelf := changed.isSame(requester)
 	switch {
 	case requester.Party == PlanPartyOutside && !isSelf:
-		return situation.refuseOutside("Someone from outside cannot change a level.")
+		return situation.refuseOutside(gesture.By, "Someone from outside cannot change a level.")
 	case base == "":
 		return allowGesture(StructureReasonNotConcerned)
 	case isSeatMember(changed):

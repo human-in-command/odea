@@ -34,7 +34,13 @@ func (situation CrewSituation) tellAbove(requester CrewMember) CrewMember {
 	return CrewMember{Party: PlanPartySeat, Seat: above}
 }
 
-func (situation CrewSituation) refuseOutside(why string) StructureAnswer {
+func (situation CrewSituation) refuseOutside(requester CrewMember, why string) StructureAnswer {
+	switch {
+	case requester.Party == PlanPartyOwner:
+		return refuseGesture(StructureReasonOutside, why, "Invite them into another thread.")
+	case requester.Party != PlanPartyOutside:
+		return refuseGesture(StructureReasonOutside, why, situation.changeOrTellAbove(requester))
+	}
 	for _, seat := range situation.Plan.Seats {
 		if seat.OpensThreads.opensFor(PlanPartyOutside) && !seat.OpensThreads.isNever() {
 			answer := refuseGesture(StructureReasonOutside, why,
