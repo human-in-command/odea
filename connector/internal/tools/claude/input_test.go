@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -39,5 +40,21 @@ func TestLaunchAndResumeHandTextOver(t *testing.T) {
 	handed.Check(t, testturn.Launch, testturn.Resume, testturn.Resume)
 	if left, _ := filepath.Glob(filepath.Join(b.c.stateDir, outputsFolder, "*.prompt")); len(left) != 0 {
 		t.Fatalf("files left: %q", left)
+	}
+}
+
+func TestTurnThatNeverStartedLeavesTheCurrentFolder(t *testing.T) {
+	b := newBench(t)
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(".prompt", nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b.known("job1", "cse_none", t.TempDir())
+	b.c.lmu.Lock()
+	launched := b.c.byKey("cse_none")
+	b.c.lmu.Unlock()
+	b.c.turnEnd(launched)
+	if _, err := os.Stat(".prompt"); err != nil {
+		t.Fatal(err)
 	}
 }

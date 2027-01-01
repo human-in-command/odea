@@ -258,7 +258,9 @@ func (c *Claude) turnEnd(r *launchedConversation) {
 	c.lmu.Lock()
 	output := r.Output
 	c.lmu.Unlock()
-	_ = os.Remove(strings.TrimSuffix(output, ".json") + ".prompt")
+	if output != "" {
+		_ = os.Remove(strings.TrimSuffix(output, ".json") + ".prompt")
+	}
 	b, _ := os.ReadFile(output)
 	ok := TurnSucceeded(b)
 	e, a := c.inProgressFolder(r.Key), c.pendingFolder(r.Key)
