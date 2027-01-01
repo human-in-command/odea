@@ -18,6 +18,9 @@ import { TEXTS as READERS_TEXTS } from './readers-pure.ts';
 import { TEXTS as REPOSITORIES_TEXTS } from './repositories-pure.ts';
 import { TEXTS as SESSION_ACTIONS_TEXTS } from './session-actions-pure.ts';
 import { TEXTS as SHELL_TEXTS } from './shell-pure.ts';
+import { TEXTS as STRUCTURE_CATALOG_TEXTS } from './structure-catalog-pure.ts';
+import { TEXTS as STRUCTURE_SETTINGS_TEXTS } from './structure-settings-pure.ts';
+import { TEXTS as STRUCTURES_TEXTS } from './structures-pure.ts';
 import { TEXTS as SUBSCRIPTIONS_TEXTS } from './subscriptions-pure.ts';
 import { TEXTS as THREADS_TEXTS } from './threads-pure.ts';
 import { TEXTS as USAGE_TEXTS } from './usage-pure.ts';
@@ -45,6 +48,7 @@ export const CATALOG: Record<string, string> = {
   ...REPOSITORIES_TEXTS,
   ...SESSION_ACTIONS_TEXTS,
   ...SHELL_TEXTS,
+  ...STRUCTURE_CATALOG_TEXTS, ...STRUCTURE_SETTINGS_TEXTS, ...STRUCTURES_TEXTS,
   ...SUBSCRIPTIONS_TEXTS,
   ...THREADS_TEXTS,
   ...USAGE_TEXTS,
