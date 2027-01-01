@@ -21,7 +21,11 @@ func replayPeriods(relays []RecordedSession, launches map[int64]time.Time) []rep
 	var periods []replayPeriod
 	for index, relay := range relays {
 		if index == 0 || isReplayBreak(relays[index-1], relay) {
-			periods = append(periods, replayPeriod{asked: relay.askedAt(launches), start: relay.StartedAt})
+			asked := relay.askedAt(launches)
+			if index > 0 && asked.Before(*relays[index-1].EndedAt) {
+				asked = *relays[index-1].EndedAt
+			}
+			periods = append(periods, replayPeriod{asked: asked, start: relay.StartedAt})
 		}
 		current := &periods[len(periods)-1]
 		current.end = time.Time{}
@@ -33,7 +37,7 @@ func replayPeriods(relays []RecordedSession, launches map[int64]time.Time) []rep
 }
 
 func isReplayBreak(before, after RecordedSession) bool {
-	isContinued := before.IsAsleep || slices.Contains([]SessionEndReason{apiv3.SessionEndHandoff, apiv3.SessionEndHibernated}, before.EndReason)
+	isContinued := before.IsAsleep || before.HasRelay || slices.Contains([]SessionEndReason{apiv3.SessionEndHandoff, apiv3.SessionEndHibernated}, before.EndReason)
 	return before.EndedAt != nil && !isContinued && after.StartedAt.After(*before.EndedAt)
 }
 

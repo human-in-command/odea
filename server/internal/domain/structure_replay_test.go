@@ -345,6 +345,56 @@ func TestReplayFreesThePlaceOfASessionThatEndedThenResumed(t *testing.T) {
 	}
 }
 
+func TestReplayCountsOneSessionWhileItIsRelayed(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		hasRelay bool
+		want     []int
+	}{
+		{"handed over", true, []int{1, 1, 1, 1}},
+		{"ended then resumed", false, []int{1, 1, 0, 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			activity := recordedCrew()
+			ended := replayMinute(10)
+			left := &activity.Sessions[2]
+			left.EndedAt, left.EndReason, left.HasRelay = &ended, apiv3.SessionEndSessionLeft, tc.hasRelay
+			relay := replaySession(72, 0, "cccc2", CognitiveLevelAdvanced)
+			relay.Lineage, relay.AskedAt, relay.StartedAt = sessionRight, replayMinute(20), replayMinute(30)
+			if tc.hasRelay {
+				relay.AskedAt = replayMinute(8)
+			}
+			activity.Sessions = append(activity.Sessions, relay)
+			lineages := newReplayLineages(activity)
+			if _, refusal := lineages.takeSeats(replaySeats(nil)); refusal != nil {
+				t.Fatal(refusal.Why)
+			}
+			var held []int
+			for _, minute := range []int{5, 9, 15, 35} {
+				held = append(held, CrewSituation{Sessions: lineages.sessionsAt(replayMinute(minute), 0)}.heldBy("right"))
+			}
+			if !slices.Equal(held, tc.want) {
+				t.Errorf("places held = %v, want %v", held, tc.want)
+			}
+			lineage := lineages.byID[sessionRight]
+			if got := lineage.isStillPresent(replayMinute(1), replayMinute(35)); got != tc.hasRelay {
+				t.Errorf("still present after the relay: %v, want %v", got, tc.hasRelay)
+			}
+		})
+	}
+}
+
+func TestReplayNeverCountsAResumedSessionTwice(t *testing.T) {
+	ended := replayMinute(10)
+	before, after := replaySession(1, 0, "aaaa1", CognitiveLevelBasic), replaySession(2, 0, "aaaa2", CognitiveLevelBasic)
+	before.EndedAt, before.EndReason = &ended, apiv3.SessionEndStopRequested
+	after.AskedAt, after.StartedAt = replayMinute(8), replayMinute(12)
+	periods := replayPeriods([]RecordedSession{before, after}, nil)
+	if len(periods) != 2 || !periods[1].asked.Equal(ended) {
+		t.Errorf("periods = %+v, want the second asked for at the end of the first", periods)
+	}
+}
+
 func TestReplayJudgesTheLevelASessionRuns(t *testing.T) {
 	plan := workingCrew().Plan
 	plan.Seats[3].Levels.Highest = CognitiveLevelStandard

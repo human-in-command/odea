@@ -215,6 +215,9 @@ func TestRecordedActivityReadsLevelChanges(t *testing.T) {
 	if levels := []domain.CognitiveLevel{activity.Sessions[0].Level, activity.Sessions[1].Level}; !slices.Equal(levels, []domain.CognitiveLevel{domain.CognitiveLevelStandard, domain.CognitiveLevelExpert}) {
 		t.Errorf("levels = %v, want those the owner chose for each model", levels)
 	}
+	if relays := []bool{activity.Sessions[0].HasRelay, activity.Sessions[1].HasRelay}; !slices.Equal(relays, []bool{true, false}) {
+		t.Errorf("relays = %v, want only the session that was handed over", relays)
+	}
 	var changed []int64
 	for _, gesture := range activity.Gestures {
 		if gesture.Kind == domain.StructureGestureChangeLevel && gesture.Level == domain.CognitiveLevelExpert {

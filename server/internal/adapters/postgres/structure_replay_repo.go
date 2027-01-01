@@ -120,6 +120,7 @@ func (reading *structureReplayReading) readSessions(ctx context.Context) error {
 		SELECT s.id, COALESCE(s.lineage_id, -s.id), s.agent_id, COALESCE(sa.requester_session_id, 0),
 		       s.code, COALESCE(sa.requested_at, s.started_at), s.started_at, s.ended_at, COALESCE(s.end_reason, ''),
 		       EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'),
+		       EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'done' AND h.successor_session_id IS NOT NULL),
 		       a.agent_type, COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
 		       EXISTS (SELECT 1 FROM actions e WHERE e.target_session_id = s.id AND e.type = $2 AND e.state = 'done'),
 		       `+replayKeysSQL("sa.parameters", replayLaunchKeys)+`
@@ -137,7 +138,7 @@ func (reading *structureReplayReading) readSessions(ctx context.Context) error {
 		)
 		session := &read.session
 		if err := row.Scan(&session.ID, &session.Lineage, &session.Agent, &session.LaunchedBy,
-			&session.Code, &session.AskedAt, &session.StartedAt, &session.EndedAt, &session.EndReason, &session.IsAsleep,
+			&session.Code, &session.AskedAt, &session.StartedAt, &session.EndedAt, &session.EndReason, &session.IsAsleep, &session.HasRelay,
 			&read.tool, &read.model, &reasoning, &isChanged, &parameters); err != nil {
 			return replaySessionRow{}, fmt.Errorf("scan a session: %w", err)
 		}

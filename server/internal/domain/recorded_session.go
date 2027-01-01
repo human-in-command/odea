@@ -13,5 +13,6 @@ type RecordedSession struct {
 	EndedAt    *time.Time
 	EndReason  SessionEndReason
 	IsAsleep   bool
+	HasRelay   bool
 	Level      CognitiveLevel
 }
