@@ -8,18 +8,24 @@ import (
 	"odea/shared/apiv3"
 )
 
+const askToRestore = "Ask the owner to restore it, or duplicate it and work on the copy."
+
 func CheckStructureActive(record StructureRecord) *Refusal {
 	if record.ArchivedAt == nil {
 		return nil
 	}
 	return Conflict(apiv3.CodeStructureArchived, "This structure is archived: it cannot be changed, validated or installed.",
-		"Ask the owner to restore it, or duplicate it and work on the copy.")
+		askToRestore)
 }
 
 func (caller StructureCaller) CheckStructureArchive(record StructureRecord, crews, leaving []CrewAtWork, reason string) *Refusal {
 	switch {
 	case record.ArchivedAt != nil:
-		return Conflict(apiv3.CodeAlreadyDone, "This structure is already archived.", "Restore it to use it again.")
+		next := askToRestore
+		if caller.IsOwner {
+			next = "Restore it to use it again."
+		}
+		return Conflict(apiv3.CodeAlreadyDone, "This structure is already archived.", next)
 	case len(crews) > 0:
 		followed, next := "still followed by", "Remove these crews or give them another structure, then archive it."
 		if slices.ContainsFunc(crews, func(crew CrewAtWork) bool { return crew.StructureID != record.ID }) {

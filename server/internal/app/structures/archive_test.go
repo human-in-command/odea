@@ -2,6 +2,7 @@ package structures
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -148,6 +149,13 @@ func TestAnAgentOnlyAsksToArchiveAStructure(t *testing.T) {
 	}
 	_, err = service.Restore(ctx, helper, structure, "Needed again")
 	wantRefusal(t, "a restoration by an agent", err, apiv3.CodeNotOwner)
+	for actor, next := range map[domain.Actor]string{helper: "Ask the owner to restore it", alice: "Restore it to use it again."} {
+		_, err = service.Archive(ctx, actor, structure, "Again")
+		var refusal *domain.Refusal
+		if !errors.As(err, &refusal) || !strings.HasPrefix(refusal.WhatToDo, next) {
+			t.Errorf("archived twice by %s: %v", actor.Kind, err)
+		}
+	}
 }
 
 func TestAnArchiveRequestFallsWithANewVersion(t *testing.T) {
