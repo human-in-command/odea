@@ -231,15 +231,16 @@ func TestConnectorIncidentsIngestNormalizationTruncationAndMetrics(t *testing.T)
 
 	// 2. Batch ingestion with valid kinds at a later timestamp.
 	clk.Advance(2 * time.Minute)
-	batchPayload := `{"incidents":[
-		{"kind":"shim_error","severity":"error","session_code":"s1","tool":"claude","message":"shim failed"},
-		{"kind":"empty_turn","severity":"warning","session_code":"s2","tool":"zcode","message":"usage=0"}
-	]}`
-	req2 := withActor(httptest.NewRequest(http.MethodPost, "/api/v3/connector/incidents", strings.NewReader(batchPayload)), machineActor)
-	rec2 := httptest.NewRecorder()
-	rt.mux.ServeHTTP(rec2, req2)
-	if rec2.Code != http.StatusCreated {
-		t.Fatalf("POST batch status = %d, want 201: %s", rec2.Code, rec2.Body.String())
+	for _, payload := range []string{
+		`{"kind":"shim_error","severity":"error","session_code":"s1","tool":"claude","message":"shim failed"}`,
+		`{"kind":"empty_turn","severity":"warning","session_code":"s2","tool":"zcode","message":"usage=0"}`,
+	} {
+		req2 := withActor(httptest.NewRequest(http.MethodPost, "/api/v3/connector/incidents", strings.NewReader(payload)), machineActor)
+		rec2 := httptest.NewRecorder()
+		rt.mux.ServeHTTP(rec2, req2)
+		if rec2.Code != http.StatusCreated {
+			t.Fatalf("POST incident status = %d, want 201: %s", rec2.Code, rec2.Body.String())
+		}
 	}
 
 	// 3. Verify GET filters (kind, severity, session_code, since relative minutes, limit) and ordering.

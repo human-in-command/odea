@@ -60,7 +60,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve":   "emptyBody",
 	},
 	silent: map[string]string{
-		"POST /api/v3/connector/incidents":                "keep=incidentPayload",
 		"POST /api/v3/ui/threads/{thread_id}/attachments": "multipart,json",
 		"POST /api/v3/ui/threads/{thread_id}/messages":    "text",
 	},

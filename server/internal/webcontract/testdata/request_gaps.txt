@@ -8,7 +8,6 @@ PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id} | * | hidden
 PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | access_mode | hidden
 PATCH /api/v3/ui/threads/{thread_id}/goal | goal | hidden
 POST /api/v3/actions/{action_id}/terminate | reason | hidden
-POST /api/v3/connector/incidents | * | hidden
 POST /api/v3/connector/rotation | force | hidden
 POST /api/v3/projects | all_spaces | hidden
 POST /api/v3/projects | spaces | hidden
@@ -157,7 +156,6 @@ POST /api/v3/ui/enroll/{user_code}/approve | machine | hidden
 POST /api/v3/ui/enroll/{user_code}/approve | replace | hidden
 POST /api/v3/ui/gateway-proposals/{id}/reject | reason | hidden
 POST /api/v3/ui/invitations/accept | email | hidden
-POST /api/v3/ui/machines/browse | wait_ms | hidden
 POST /api/v3/ui/reconnect | id | hidden
 POST /api/v3/ui/reconnect | machine_id | hidden
 POST /api/v3/ui/reconnect | tool | hidden
@@ -167,11 +165,6 @@ POST /api/v3/ui/sessions/launch | output_schema | hidden
 POST /api/v3/ui/sessions/spawn | output_schema | hidden
 POST /api/v3/ui/sessions/{session_id}/compact | reason | hidden
 POST /api/v3/ui/sessions/{session_id}/compact | thread_id | hidden
-POST /api/v3/ui/threads | doc_ids | hidden
-POST /api/v3/ui/threads | doc_readonly | hidden
-POST /api/v3/ui/threads | human_quote | hidden
-POST /api/v3/ui/threads | refers_to | hidden
-POST /api/v3/ui/threads | without_me | hidden
 POST /api/v3/ui/threads/{thread_id}/attachments | (multipart) | hidden
 POST /api/v3/ui/threads/{thread_id}/attachments | carrier | hidden
 POST /api/v3/ui/threads/{thread_id}/attachments | content_type | hidden
@@ -203,7 +196,6 @@ POST /api/v3/ui/threads/{thread_id}/requests | recipients | hidden
 POST /api/v3/ui/threads/{thread_id}/requests | recommended | hidden
 POST /api/v3/ui/threads/{thread_id}/requests | reply_to | hidden
 POST /api/v3/ui/threads/{thread_id}/requests | summary | hidden
-POST /api/v3/ui/threads/{thread_id}/secrets | for_human | hidden
 POST /api/v3/ui/threads/{thread_id}/secrets | label | hidden
 POST /api/v3/ui/threads/{thread_id}/secrets | recipient_session_ids | hidden
 POST /api/v3/ui/threads/{thread_id}/secrets | ttl_minutes | hidden
