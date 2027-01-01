@@ -2,6 +2,17 @@
 
 A short, hand-written summary of each stable version. Full release notes are generated from merged pull requests when a version is tagged and published on GitHub Releases. A breaking change is flagged with `!` in its pull request title and described in a `## Breaking` section of that pull request, which the release notes then carry.
 
+## v1.4.1 — 2027-01-01
+
+Two fixes since v1.4.0:
+
+- Machines: the switches that approve a project or a tool can be clicked again.
+- Docker Compose: the database and the storage have their own names on the internal network.
+
+### Upgrading from 1.4.0
+
+No migration is required. Take the Compose file of this version along with the image. If you set your database to `md5` or `trust` yourself, switch it to `scram-sha-256` and set the password of the Odea user again, or give the `odea` service your own `ODEA_DATABASE_URL`.
+
 ## v1.4.0 — 2027-01-01
 
 Since v1.3.1:

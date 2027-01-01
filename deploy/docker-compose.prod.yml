@@ -18,6 +18,9 @@ services:
   postgres:
     image: ${ODEA_POSTGRES_IMAGE:-postgres:17-alpine}
     restart: unless-stopped
+    networks:
+      default:
+        aliases: [odea-postgres]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-agora}
       POSTGRES_USER: ${POSTGRES_USER:-agora}
@@ -57,6 +60,9 @@ services:
   minio:
     image: cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904
     restart: unless-stopped
+    networks:
+      default:
+        aliases: [odea-minio]
     depends_on:
       minio-init:
         condition: service_completed_successfully
@@ -98,9 +104,9 @@ services:
       ODEA_GOAL_REVIEW_REFUSE_AT: ${ODEA_GOAL_REVIEW_REFUSE_AT:-10}
       ODEA_PROFILE: ${ODEA_PROFILE:-solo}
       ODEA_LISTEN_ADDR: 0.0.0.0:8080
-      ODEA_DATABASE_URL: postgres://${POSTGRES_USER:-agora}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-agora}?sslmode=disable
+      ODEA_DATABASE_URL: postgres://${POSTGRES_USER:-agora}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@odea-postgres:5432/${POSTGRES_DB:-agora}?sslmode=disable&require_auth=scram-sha-256
       ODEA_AUTO_MIGRATE: ${ODEA_AUTO_MIGRATE:-true}
-      ODEA_S3_ENDPOINT: minio:9000
+      ODEA_S3_ENDPOINT: odea-minio:9000
       ODEA_S3_ACCESS_KEY: ${MINIO_ROOT_USER:-agora}
       ODEA_S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
       ODEA_S3_BUCKET: ${ODEA_S3_BUCKET:-agora-attachments}
