@@ -52,7 +52,10 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 	if shown.Crews, shown.HiddenCrews, err = s.seenCrews(ctx, editor, structureID); err != nil {
 		return shown, err
 	}
-	documents := slices.Collect(maps.Values(version.Documents))
+	documents, err := s.loadCrewDocuments(ctx, shown.Crews)
+	if err != nil {
+		return shown, err
+	}
 	for index := range shown.Crews {
 		held, err := s.waitIn(ctx, editor.OwnerUserID, shown.Crews[index])
 		if err != nil {
@@ -61,11 +64,8 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 		if held != nil {
 			shown.Crews[index].Waiting = &held.waiting
 		}
-		if shown.Crews[index].Documents, err = s.crewDocuments.ListCrewDocuments(ctx, shown.Crews[index].ID); err != nil {
-			return shown, err
-		}
-		documents = slices.AppendSeq(documents, maps.Values(shown.Crews[index].Documents))
 	}
+	documents = slices.AppendSeq(documents, maps.Values(version.Documents))
 	if shown.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, editor.OwnerUserID, documents); err != nil {
 		return shown, err
 	}
