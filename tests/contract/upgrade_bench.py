@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 
 OLD_VERSION = "1.4.0"
-NEW_VERSION = "1.5.0-rc.2"
+NEW_VERSION = "1.5.0-rc.3"
 REPOSITORY = "ghcr.io/human-in-command/odea"
 BASE = "http://127.0.0.1:7820"
 ROOT = Path(__file__).resolve().parents[2]
