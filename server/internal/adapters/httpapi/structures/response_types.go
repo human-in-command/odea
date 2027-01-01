@@ -30,6 +30,7 @@ type structureMissingJSON struct {
 	Resource string               `json:"resource"`
 	ID       string               `json:"id,omitempty"`
 	Fields   []apiv3.FieldProblem `json:"fields"`
+	Problem  domain.PlanProblem   `json:"plan_problem"`
 }
 
 type structureCrewJSON struct {
@@ -92,7 +93,10 @@ func missingToJSON(missing *domain.Refusal) *structureMissingJSON {
 		return nil
 	}
 	key, _ := missing.ID.(string)
-	return &structureMissingJSON{Why: missing.Why, WhatToDo: missing.WhatToDo, Resource: missing.Resource, ID: key, Fields: missing.Fields}
+	problem, _ := missing.PlanProblem()
+	return &structureMissingJSON{
+		Why: missing.Why, WhatToDo: missing.WhatToDo, Resource: missing.Resource, ID: key, Fields: missing.Fields, Problem: problem,
+	}
 }
 
 func structuresToJSON(records []domain.StructureRecord) structureListJSON {

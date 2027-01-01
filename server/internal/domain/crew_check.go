@@ -10,7 +10,7 @@ const CrewNameMax = 100
 
 func CheckCrew(name string, mode CrewMode) *Refusal {
 	if !isFilledLine(name, CrewNameMax) {
-		return planRefusal("crew", "", "name", "The name of the crew is empty, too long or on several lines.",
+		return planRefusal(PlanProblemCrewName, "crew", "", "name", "The name of the crew is empty, too long or on several lines.",
 			fmt.Sprintf("Give a name on one line, %d characters at most.", CrewNameMax))
 	}
 	return CheckCrewMode(mode)
@@ -18,7 +18,7 @@ func CheckCrew(name string, mode CrewMode) *Refusal {
 
 func CheckCrewMode(mode CrewMode) *Refusal {
 	if !mode.Valid() {
-		return planRefusal("crew", "", "mode", fmt.Sprintf("%q is not a mode of a crew.", mode), "Choose observe or block.")
+		return planRefusal(PlanProblemCrewMode, "crew", "", "mode", fmt.Sprintf("%q is not a mode of a crew.", mode), "Choose observe or block.")
 	}
 	return nil
 }

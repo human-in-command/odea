@@ -122,7 +122,7 @@ func TestAnUnfinishedDraftIsAnsweredWithWhatItLacks(t *testing.T) {
 		`"plan":{"seats":[{"key":"desk","name":"Front desk","levels":{"highest":"expert"},"held_by":"unlimited","questions_owner":false,"answer_within":"2h","sessions_end":"when_stopped"}]},` +
 		`"layout":{"seats":{"desk":{"x":4,"y":2}}}},"documents":{},` +
 		`"missing":{"why":"What the structure is for is empty, too long or on several lines.","what_to_do":"Say it on one line, 300 characters at most.",` +
-		`"resource":"structure","fields":[{"name":"purpose","problem":"What the structure is for is empty, too long or on several lines."}]},"crews":[]}`
+		`"resource":"structure","fields":[{"name":"purpose","problem":"What the structure is for is empty, too long or on several lines."}],"plan_problem":{"code":"structure_purpose"}},"crews":[]}`
 	if got := strings.TrimSpace(created.Body.String()); created.Code != http.StatusCreated || got != want {
 		t.Errorf("created = %d %s\nwant %s", created.Code, got, want)
 	}

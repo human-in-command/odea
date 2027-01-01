@@ -77,6 +77,6 @@ func readStructureJSON[T Structure | StructurePlan](text []byte, target *T) *Ref
 }
 
 func structureTextRefusal(problem string) *Refusal {
-	return planRefusal("structure", "", "text", "The text of the structure cannot be read: "+problem+".",
+	return planRefusal(PlanProblemTextUnreadable, "structure", "", "text", "The text of the structure cannot be read: "+problem+".",
 		"Give one structure as JSON, with the fields of its text form only.")
 }
