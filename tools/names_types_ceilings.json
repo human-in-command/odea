@@ -308,7 +308,7 @@
   },
   "server/internal/domain": {
     "extra_exported_types": 620,
-    "short_names": 1201
+    "short_names": 1200
   },
   "server/internal/domain/eventlegacy": {
     "short_names": 154

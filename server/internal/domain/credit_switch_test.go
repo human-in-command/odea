@@ -100,8 +100,8 @@ func TestCreditHasRoom(t *testing.T) {
 		windows []QuotaWindow
 		want    bool
 	}{
-		"at the limit":           {[]QuotaWindow{win("5h", 70, 0, nil)}, true},
-		"just above":             {[]QuotaWindow{win("5h", 70.1, 0, nil)}, false},
+		"just under the limit":   {[]QuotaWindow{win("5h", 89.9, 0, nil)}, true},
+		"at the limit":           {[]QuotaWindow{win("5h", 90, 0, nil)}, false},
 		"one window too full":    {[]QuotaWindow{win("5h", 5, 0, nil), win("week", 90, 0, nil)}, false},
 		"old measure":            {[]QuotaWindow{win("5h", 5, 2*time.Hour, nil)}, false},
 		"full window reset":      {[]QuotaWindow{win("5h", 100, 2*time.Hour, &past), win("week", 20, 0, nil)}, true},
@@ -219,13 +219,16 @@ func TestCreditHasRoomForCause(t *testing.T) {
 		windows []QuotaWindow
 		want    bool
 	}{
-		"exhausted rejects 85%":           {UnavailableCauseExhausted, []QuotaWindow{win("5h", 3, 0), win("week", 85, 0)}, false},
+		"exhausted accepts 85%":           {UnavailableCauseExhausted, []QuotaWindow{win("5h", 3, 0), win("week", 85, 0)}, true},
+		"exhausted rejects 90%":           {UnavailableCauseExhausted, []QuotaWindow{win("5h", 3, 0), win("week", 90, 0)}, false},
+		"turn cut rejects 90%":            {UnavailableCauseTurnCut, []QuotaWindow{win("5h", 3, 0), win("week", 90, 0)}, false},
 		"suspended accepts 85%":           {UnavailableCauseSuspended, []QuotaWindow{win("5h", 3, 0), win("week", 85, 0)}, true},
 		"suspended accepts 95%":           {UnavailableCauseSuspended, []QuotaWindow{win("5h", 3, 0), win("week", 95, 0)}, true},
 		"suspended accepts 99.9%":         {UnavailableCauseSuspended, []QuotaWindow{win("5h", 3, 0), win("week", 99.9, 0)}, true},
 		"suspended rejects wall (100%)":   {UnavailableCauseSuspended, []QuotaWindow{win("5h", 3, 0), win("week", 100, 0)}, false},
 		"launch failures accepts 85%":     {UnavailableCauseLaunchFailures, []QuotaWindow{win("5h", 3, 0), win("week", 85, 0)}, true},
-		"launch failures rejects 85.1%":   {UnavailableCauseLaunchFailures, []QuotaWindow{win("5h", 3, 0), win("week", 85.1, 0)}, false},
+		"launch failures accepts 89.9%":   {UnavailableCauseLaunchFailures, []QuotaWindow{win("5h", 3, 0), win("week", 89.9, 0)}, true},
+		"launch failures rejects 90%":     {UnavailableCauseLaunchFailures, []QuotaWindow{win("5h", 3, 0), win("week", 90, 0)}, false},
 		"launch failures rejects 95%":     {UnavailableCauseLaunchFailures, []QuotaWindow{win("5h", 3, 0), win("week", 95, 0)}, false},
 		"launch failures rejects wall":    {UnavailableCauseLaunchFailures, []QuotaWindow{win("5h", 3, 0), win("week", 100, 0)}, false},
 		"suspended rejects stale measure": {UnavailableCauseSuspended, []QuotaWindow{win("week", 50, 2*time.Hour)}, false},
@@ -287,10 +290,13 @@ func TestChooseCreditSwitchTargetSuspendedUsesTargetUpToWall(t *testing.T) {
 		t.Fatalf("launch failures with Google 3%% 5h / 85%% week = %+v, want google/gemini-4-neon-high", c)
 	}
 	if c := pickGoogle(&uWeek95, UnavailableCauseLaunchFailures); c != nil {
-		t.Fatalf("launch failures with Google 3%% 5h / 95%% week = %+v, want nil (85%% margin applies)", c)
+		t.Fatalf("launch failures with Google 3%% 5h / 95%% week = %+v, want nil (90%% margin applies)", c)
+	}
+	if c := pickGoogle(&uWeek85, UnavailableCauseExhausted); c == nil || c.Model.Account != "google" || c.Model.ID != "gemini-4-neon-high" {
+		t.Fatalf("exhausted with Google 3%% 5h / 85%% week = %+v, want google/gemini-4-neon-high", c)
 	}
 	if c := pickGoogle(&uWeek95, UnavailableCauseExhausted); c != nil {
-		t.Fatalf("exhausted with Google at 95%% week = %+v, want nil (70%% margin applies)", c)
+		t.Fatalf("exhausted with Google at 95%% week = %+v, want nil (90%% margin applies)", c)
 	}
 	if c := pickGoogle(&uWall, UnavailableCauseSuspended); c != nil {
 		t.Fatalf("suspended with Google at 100%% wall = %+v, want nil", c)
@@ -421,13 +427,13 @@ func TestCreditTargetCooldownAndPostSwitchConfirmation(t *testing.T) {
 				switched2mAgo,
 				false,
 			},
-			"within 5m confirmed <= 70% after switch": {
-				[]QuotaWindow{win("5h", 70, now.Add(-time.Minute)), win("week", 50, now.Add(-time.Minute))},
+			"within 5m confirmed below 90% after switch": {
+				[]QuotaWindow{win("5h", 89.9, now.Add(-time.Minute)), win("week", 50, now.Add(-time.Minute))},
 				switched2mAgo,
 				true,
 			},
-			"within 5m post-switch measure above 70%": {
-				[]QuotaWindow{win("5h", 70.1, now.Add(-time.Minute))},
+			"within 5m post-switch measure at 90%": {
+				[]QuotaWindow{win("5h", 90, now.Add(-time.Minute))},
 				switched2mAgo,
 				false,
 			},
@@ -465,7 +471,7 @@ func TestCreditTargetCooldownAndPostSwitchConfirmation(t *testing.T) {
 			t.Fatalf("inside cooldown without post-switch measure = %+v, want nil", c)
 		}
 		if c := arb.ChooseCreditSwitchTarget(available, nil, postSwitch, last, ExpertRank, UnavailableCauseExhausted, now); c == nil || c.Model.Account != "google" {
-			t.Fatalf("inside cooldown with post-switch <=70%% measure = %+v, want google", c)
+			t.Fatalf("inside cooldown with post-switch 20%% measure = %+v, want google", c)
 		}
 		if c := arb.ChooseCreditSwitchTarget(available, nil, preSwitch, map[string]time.Time{"google": switched5mAgo}, ExpertRank, UnavailableCauseExhausted, now); c == nil || c.Model.Account != "google" {
 			t.Fatalf("after 5m cooldown = %+v, want google", c)

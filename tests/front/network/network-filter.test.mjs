@@ -149,3 +149,11 @@ test('a place is found in its team quarter, whatever the turn of its angles', ()
   assert.ok(inDisc({ x: 1, z: 1 }, { x: 0, z: 0, r: 2 }));
   assert.ok(!inDisc({ x: 3, z: 0 }, { x: 0, z: 0, r: 2 }));
 });
+
+test('the filter bar stays centred while it clears the toolbar, and steps aside when it would cover it', async () => {
+  const { besideTools } = await import('../../../web/js/network/network-filter-pure.ts');
+  assert.equal(besideTools(420, 510, 1920), null);
+  assert.equal(besideTools(420, 510, 1260), 450);
+  assert.equal(besideTools(420, 510, 940), 400);
+  assert.equal(besideTools(420, 960, 900), 0);
+});

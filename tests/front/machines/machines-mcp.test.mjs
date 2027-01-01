@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { globalMcpConfirm, globalMcpList, mcpForTool, mcpOf } from '../../../web/js/machines/machines-mcp-pure.ts';
+import { globalMcpConfirm, globalMcpList, mcpForTool, mcpListReadAt, mcpOf } from '../../../web/js/machines/machines-mcp-pure.ts';
 
 test('mcpOf: absent or unknown values show nothing', () => {
   assert.equal(mcpOf(null), null);
@@ -40,7 +40,15 @@ test('MCP labels are plain text: no backtick in any language', async () => {
       assert.ok(!label.includes('`'), key);
     }
   }
-  assert.equal(seen, 58);
+  assert.equal(seen, 60);
+});
+
+test('mcpListReadAt: the declaration time of the machine, nothing when absent or invalid', () => {
+  assert.equal(mcpListReadAt(null), null);
+  assert.equal(mcpListReadAt({}), null);
+  assert.equal(mcpListReadAt({ connector: { declared_at: 'not a date' } }), null);
+  assert.equal(mcpListReadAt({ connector: { declared_at: 42 } }), null);
+  assert.equal(mcpListReadAt({ connector: { declared_at: '2027-01-01T09:03:00Z' } }).toISOString(), '2027-01-01T09:03:00.000Z');
 });
 
 test('globalMcpList: nothing to show without rows nor audit', () => {

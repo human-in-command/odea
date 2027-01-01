@@ -288,6 +288,7 @@ Source: `shared/apiv3/refusals.go`.
 | `block_archived` | `CodeBlockArchived` |
 | `block_decided` | `CodeBlockDecided` |
 | `panel_taken` | `CodePanelTaken` |
+| `draft_in_progress` | `CodeDraftInProgress` |
 | `section_too_long` | `CodeSectionTooLong` |
 | `review_started` | `CodeReviewStarted` |
 | `empty_round` | `CodeEmptyRound` |

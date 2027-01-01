@@ -27,6 +27,7 @@ type Operations struct {
 	localMetric  func() (canMeasure bool, metric apiv3.SessionMetricsView)
 	blockCache   *BlockVersionCache
 	location     func() *time.Location
+	clock        func() time.Time
 	startProgram programStarter
 }
 
@@ -37,6 +38,13 @@ func (g *Operations) tzLocation() *time.Location {
 		}
 	}
 	return Paris
+}
+
+func (g *Operations) nowTime() time.Time {
+	if g != nil && g.clock != nil {
+		return g.clock()
+	}
+	return time.Now()
 }
 
 func (g *Operations) hm(iso string) string { return HM(iso, g.tzLocation()) }

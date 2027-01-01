@@ -21,7 +21,7 @@ type declareSessionBody struct {
 	Repo           string   `json:"repo" api:"null"`
 	Role           string   `json:"role" api:"null,max=500"`
 	SessionKey     string   `json:"session_key" api:"null,max=200,min=1"`
-	WakeMode       string   `json:"wake_mode" api:"hidden"`
+	WakeMode       string   `json:"wake_mode" api:"null,enum=poll|push"`
 	PID            *int     `json:"pid" api:"min=1.0"`
 	CWD            string   `json:"cwd" api:"null,max=4096"`
 	Remote         string   `json:"remote" api:"null,max=512"`

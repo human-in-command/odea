@@ -284,7 +284,8 @@ func TestAuthMiddlewareSignedAttachmentDownloadRespectsExplicitHeaders(t *testin
 	})
 	wrapped := authenticate(authSvc, logger)(inner)
 
-	// 1. Cookie-only signed attachment request skips cookie resolution in authMiddleware so the handler checks ?token=...
+	// A cookie-only signed attachment request skips cookie resolution in authMiddleware,
+	// so that the handler checks ?token=.
 	reqCookieOnly := httptest.NewRequest(http.MethodGet, "/api/v3/ui/threads/1/attachments/2/thumbnail?token=signed", nil)
 	reqCookieOnly.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: "cookie-val"})
 	rec1 := httptest.NewRecorder()
@@ -293,7 +294,7 @@ func TestAuthMiddlewareSignedAttachmentDownloadRespectsExplicitHeaders(t *testin
 		t.Fatalf("cookie-only signed attachment request: code=%d reached=%v", rec1.Code, reached)
 	}
 
-	// 2. Explicit X-Odea-Token header must still be resolved and rejected if invalid.
+	// An explicit X-Odea-Token header is still resolved, and rejected if invalid.
 	reqWithToken := httptest.NewRequest(http.MethodGet, "/api/v3/threads/1/attachments/2?token=signed", nil)
 	reqWithToken.Header.Set("X-Odea-Token", "invalid-token")
 	rec2 := httptest.NewRecorder()

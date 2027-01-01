@@ -67,7 +67,6 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 		return
 	}
 
-	// Connector config, accounts, credentials and choices.
 	mux.HandleFunc("GET /api/v3/connector/config", h.handleConnectorConfig)
 	mux.HandleFunc("GET /api/v3/connector/folders", h.handleConnectorFolders)
 	mux.HandleFunc("PUT /api/v3/connector/tool-accounts", h.handleConnectorToolAccounts)
@@ -82,7 +81,6 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/connector/rotation", h.handleConnectorRotation)
 	mux.HandleFunc("PUT /api/v3/connector/choices", h.handleConnectorChoices)
 
-	// Connector installations, and UI arbitration/accounts views.
 	mux.HandleFunc("PUT /api/v3/connector/installations", h.handlePutConnectorInstallations)
 	mux.HandleFunc("GET /api/v3/ui/model-selection", h.handleGetUIModelSelection)
 	mux.HandleFunc("GET /api/v3/ui/model-selection/panel", h.handleGetUILevelsPanel)

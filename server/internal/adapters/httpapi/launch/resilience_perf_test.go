@@ -252,7 +252,6 @@ func TestThumbnailCacheLRUAndCoalescing(t *testing.T) {
 		}
 	}
 
-	// Second call must hit cache without calling build.
 	val, err := cache.GetOrBuild("sha-a:m", func() (httpx.CachedThumbnail, error) {
 		buildCalls.Add(1)
 		return httpx.CachedThumbnail{}, errors.New("unexpected rebuild")
@@ -261,7 +260,6 @@ func TestThumbnailCacheLRUAndCoalescing(t *testing.T) {
 		t.Fatalf("cache hit failed: val=%+v err=%v calls=%d", val, err, buildCalls.Load())
 	}
 
-	// Inserting two more entries into a maxEntries=2 cache must evict sha-a:m.
 	cache.Put("sha-b:m", httpx.CachedThumbnail{ContentType: "image/png", Data: []byte("bbbbbbbbbbbbbbbb")})
 	cache.Put("sha-c:m", httpx.CachedThumbnail{ContentType: "image/png", Data: []byte("cccccccccccccccc")})
 	if _, ok := cache.Get("sha-a:m"); ok {

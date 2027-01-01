@@ -16,8 +16,6 @@ import (
 
 const w3Secret = "s3cr3t-value-0001"
 
-// --- 1. Human-to-agent secrets: delivery and after-ack erasure ---------------
-
 func TestWave3Lot3A_SecretDeliveryAndAfterAckErasure(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -35,14 +33,12 @@ func TestWave3Lot3A_SecretDeliveryAndAfterAckErasure(t *testing.T) {
 		t.Fatalf("entrust status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	// The thread never carries the clear text.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", tid), nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	if strings.Contains(string(raw), w3Secret) {
 		t.Fatal("thread history must never contain the secret")
 	}
 
-	// A recipient receives the instruction, the note and the clear text.
 	findSecret := func(sid int64) string {
 		items, _ := h.Deliver(t, sid, "0.0")
 		for _, it := range items {
@@ -61,7 +57,6 @@ func TestWave3Lot3A_SecretDeliveryAndAfterAckErasure(t *testing.T) {
 		!strings.Contains(got, "store it in the project's local secrets file") {
 		t.Fatalf("recipient B content = %q", got)
 	}
-	// Re-delivery before the ack still carries it.
 	if !strings.Contains(findSecret(bSID), w3Secret) {
 		t.Fatal("unacknowledged secret must be delivered again")
 	}
@@ -71,7 +66,6 @@ func TestWave3Lot3A_SecretDeliveryAndAfterAckErasure(t *testing.T) {
 		t.Fatalf("lookup secret: %v", err)
 	}
 
-	// B acknowledges: marked received, but C has not: plaintext stays.
 	_, bCursor := h.Deliver(t, bSID, "0.0")
 	h.Ack(t, bSID, bCursor)
 	if n := h.Count(t, `SELECT count(*) FROM secret_recipients WHERE secret_id = $1 AND received_at IS NOT NULL`, secretID); n != 1 {
@@ -84,13 +78,11 @@ func TestWave3Lot3A_SecretDeliveryAndAfterAckErasure(t *testing.T) {
 		t.Fatal("secret must stay pending with received_count = 1")
 	}
 
-	// Re-acknowledging B must not double count.
 	h.Ack(t, bSID, bCursor)
 	if n := h.Count(t, `SELECT received_count FROM secrets WHERE id = $1`, secretID); n != 1 {
 		t.Fatalf("received_count = %d after duplicate ack, want 1", n)
 	}
 
-	// C acknowledges: everything is erased with reason "delivered".
 	if !strings.Contains(findSecret(cSID), w3Secret) {
 		t.Fatal("recipient C must still receive the clear text")
 	}
@@ -102,7 +94,6 @@ func TestWave3Lot3A_SecretDeliveryAndAfterAckErasure(t *testing.T) {
 	if n := h.Count(t, `SELECT count(*) FROM secrets WHERE id = $1 AND erased_at IS NOT NULL AND erased_reason = 'delivered' AND received_count = recipient_count`, secretID); n != 1 {
 		t.Fatal("secret must be marked erased with reason delivered")
 	}
-	// The worker tick keeps that reason untouched.
 	if _, err := h.Worker.RunSecretsTick(ctx); err != nil {
 		t.Fatalf("RunSecretsTick: %v", err)
 	}
@@ -144,8 +135,6 @@ func TestWave3Lot3A_SecretReadTooLateSaysErased(t *testing.T) {
 	}
 }
 
-// --- 2. permission_wait lifecycle -------------------------------------------
-
 func waitCards(list []map[string]any) []map[string]any {
 	var out []map[string]any
 	for _, c := range list {
@@ -170,14 +159,12 @@ func TestWave3Lot3A_PermissionWaitLifecycle(t *testing.T) {
 		return h.Count(t, `SELECT count(*) FROM actions WHERE type = 'permission_wait' AND target_session_id = $1 AND state = 'requested'`, sid)
 	}
 
-	// Below the threshold: no card.
 	recent := now.Add(-time.Minute)
 	h.PutActivity(t, sid, map[string]any{"state": "waiting", "detail": "permission prompt", "since": testhttp.TS(recent)})
 	if cardCount() != 0 {
 		t.Fatal("a short wait must not create a card")
 	}
 
-	// Past the threshold, with a permission block: one card, English `tool` alias.
 	since := now.Add(-11 * time.Minute)
 	act := map[string]any{
 		"state": "waiting", "detail": "permission prompt", "since": testhttp.TS(since),
@@ -200,7 +187,6 @@ func TestWave3Lot3A_PermissionWaitLifecycle(t *testing.T) {
 		t.Fatalf("card tool=%q description=%q", tool, desc)
 	}
 
-	// The card is never claimed by the connector nor expired as an orphan action.
 	if res, err := h.Runtime.WaitConnectorDelivery(ctx, h.MachineActor(), waitInput(0)); err != nil || len(res.Actions) != 0 {
 		t.Fatalf("connector must not receive permission cards: actions=%v err=%v", res.Actions, err)
 	}
@@ -213,7 +199,6 @@ func TestWave3Lot3A_PermissionWaitLifecycle(t *testing.T) {
 	}
 	h.Clk.Advance(-48 * time.Hour)
 
-	// For You and the thread show the alert.
 	if cards := waitCards(h.ForYouPermissions(t)); len(cards) != 1 || cards[0]["description"] != "rm -rf /tmp/x" {
 		t.Fatalf("For You cards = %v", cards)
 	}
@@ -221,7 +206,6 @@ func TestWave3Lot3A_PermissionWaitLifecycle(t *testing.T) {
 		t.Fatalf("thread permissions = %v", items)
 	}
 
-	// "Seen": leaves For You, stays open and visible in the thread.
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", actionID), map[string]any{"state": "cancelled"}, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	if openCount() != 1 {
@@ -235,19 +219,16 @@ func TestWave3Lot3A_PermissionWaitLifecycle(t *testing.T) {
 	}
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", actionID), map[string]any{"state": "cancelled"}, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusConflict)
-	// It does not come back for the same blockage, even after being seen.
 	h.PutActivity(t, sid, act)
 	if cardCount() != 1 {
 		t.Fatal("a seen card must not be recreated for the same blockage")
 	}
 
-	// An unknown state neither closes nor creates anything.
 	h.PutActivity(t, sid, map[string]any{"state": "unknown", "since": testhttp.TS(now)})
 	if openCount() != 1 {
 		t.Fatal("unknown must not close the card")
 	}
 
-	// Leaving the block closes the card and erases the command.
 	h.Clk.Advance(time.Minute)
 	h.PutActivity(t, sid, map[string]any{"state": "working", "since": testhttp.TS(h.Clk.Now())})
 	if openCount() != 0 {
@@ -260,7 +241,6 @@ func TestWave3Lot3A_PermissionWaitLifecycle(t *testing.T) {
 		t.Fatalf("closed card must leave the thread: %v", items)
 	}
 
-	// A new blockage gets a new card.
 	since2 := h.Clk.Now().Add(-13 * time.Minute)
 	h.PutActivity(t, sid, map[string]any{
 		"state": "waiting", "detail": "permission prompt", "since": testhttp.TS(since2),
@@ -273,7 +253,6 @@ func TestWave3Lot3A_PermissionWaitLifecycle(t *testing.T) {
 		t.Fatal("permission tool must be read from the tool key")
 	}
 
-	// The sweeper closes the card of an ended session.
 	if _, err := h.Pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'detached' WHERE id = $1`, sid, h.Clk.Now()); err != nil {
 		t.Fatalf("end session: %v", err)
 	}
@@ -295,12 +274,10 @@ func TestWave3Lot3A_PermissionWaitThresholdDisabledAndLateDescription(t *testing
 	_ = h.OpenThread(t, "Late description", 0, "late-desc@workstation#"+code)
 
 	since := now.Add(-20 * time.Minute)
-	// Card created from the activity alone (no command known yet).
 	h.PutActivity(t, sid, map[string]any{"state": "waiting", "detail": "permission prompt", "since": testhttp.TS(since)})
 	if n := h.Count(t, `SELECT count(*) FROM actions WHERE type = 'permission_wait' AND target_session_id = $1 AND NOT (parameters ? 'description')`, sid); n != 1 {
 		t.Fatalf("expected a card without description, got %d", n)
 	}
-	// The connector then reads the command: the card completes in place.
 	h.PutActivity(t, sid, map[string]any{
 		"state": "waiting", "detail": "permission prompt", "since": testhttp.TS(since),
 		"permission": map[string]any{"tool": "Bash", "description": "make deploy"},
@@ -320,14 +297,12 @@ func TestWave3Lot3A_ThreadPermissionsPriorityAndActivityFallback(t *testing.T) {
 	sid, code, _ := h.DeclareSession(t, "prio")
 	tid := h.OpenThread(t, "Priority thread", 0, "prio@workstation#"+code)
 
-	// Raw activity alone (below the card threshold): visible without a command.
 	h.PutActivity(t, sid, map[string]any{"state": "waiting", "detail": "permission prompt", "since": testhttp.TS(now.Add(-time.Minute))})
 	items := waitCards(h.ThreadPermissions(t, tid))
 	if len(items) != 1 || items[0]["source"] != "activity" || items[0]["description"] != nil {
 		t.Fatalf("activity fallback = %v", items)
 	}
 
-	// Wait card beats raw activity.
 	h.PutActivity(t, sid, map[string]any{
 		"state": "waiting", "detail": "permission prompt", "since": testhttp.TS(now.Add(-15 * time.Minute)),
 		"permission": map[string]any{"tool": "Bash", "description": "ls"},
@@ -337,7 +312,6 @@ func TestWave3Lot3A_ThreadPermissionsPriorityAndActivityFallback(t *testing.T) {
 		t.Fatalf("wait card must beat activity: %v", items)
 	}
 
-	// An open permission request beats the wait card.
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPut, "/api/v3/connector/permissions", map[string]any{
 		"session_id": sid, "request_id": "req-prio-0001", "type": "tool", "tool": "Bash",
 		"input": "ls", "input_sha256": "abc", "options": []string{"allow", "deny"},
@@ -348,7 +322,6 @@ func TestWave3Lot3A_ThreadPermissionsPriorityAndActivityFallback(t *testing.T) {
 	if len(all) != 1 || all[0]["type"] != "permission_request" {
 		t.Fatalf("request must beat wait card and activity: %v", all)
 	}
-	// And For You does not duplicate the session with a wait card.
 	for _, c := range h.ForYouPermissions(t) {
 		if c["type"] == "permission_wait" {
 			t.Fatalf("For You must not duplicate a session already shown as a request: %v", c)
@@ -356,8 +329,6 @@ func TestWave3Lot3A_ThreadPermissionsPriorityAndActivityFallback(t *testing.T) {
 	}
 	_ = ctx
 }
-
-// --- 3. permission_request lifecycle ----------------------------------------
 
 func TestWave3Lot3A_PermissionRequestAnsweredElsewhereOnActivity(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
@@ -368,7 +339,6 @@ func TestWave3Lot3A_PermissionRequestAnsweredElsewhereOnActivity(t *testing.T) {
 	reqSince := now.Add(-time.Minute)
 	h.PutRequest(t, sid, "req-act-0001", reqSince, now.Add(time.Hour))
 
-	// Waiting, unknown, and older states close nothing.
 	h.PutActivity(t, sid, map[string]any{"state": "waiting", "detail": "permission prompt", "since": testhttp.TS(now)})
 	h.PutActivity(t, sid, map[string]any{"state": "unknown", "since": testhttp.TS(now)})
 	h.PutActivity(t, sid, map[string]any{"state": "working", "since": testhttp.TS(reqSince.Add(-time.Minute))})
@@ -376,7 +346,6 @@ func TestWave3Lot3A_PermissionRequestAnsweredElsewhereOnActivity(t *testing.T) {
 		t.Fatalf("state = %s, want open", st)
 	}
 
-	// A known non-waiting state that started after the request closes it.
 	h.PutActivity(t, sid, map[string]any{"state": "working", "since": testhttp.TS(now)})
 	st, reason := h.RequestState(t, "req-act-0001")
 	if st != "answered_elsewhere" || reason == nil || *reason != "answered_elsewhere" {
@@ -411,7 +380,6 @@ func TestWave3Lot3A_DeletePermissionReasonsAndNotFound(t *testing.T) {
 			t.Errorf("reason %s: state=%s want %s", reason, st, want)
 		}
 	}
-	// Deleting an already closed request stays a no-op.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodDelete, "/api/v3/connector/permissions/req-del-expired?reason=withdrawn", nil, h.MachHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusNoContent)
 	if st, _ := h.RequestState(t, "req-del-expired"); st != "expired" {
@@ -427,14 +395,12 @@ func TestWave3Lot3A_WaitPermissionAnswerDueEndedAndDelivered(t *testing.T) {
 	_ = h.OpenThread(t, "Wait thread", 0, "wait-owner@workstation#"+code)
 	actor := h.MachineActor()
 
-	// A request past its deadline closes as expired when the connector waits.
 	h.PutRequest(t, sid, "req-wait-due1", now.Add(-time.Hour), now.Add(-time.Minute))
 	pr, err := h.Runtime.WaitPermissionAnswer(ctx, actor, "req-wait-due1", 0)
 	if err != nil || pr.State != "expired" {
 		t.Fatalf("due request: state=%s err=%v", pr.State, err)
 	}
 
-	// An open request whose session ended closes as cancelled.
 	h.PutRequest(t, sid, "req-wait-end1", now, now.Add(time.Hour))
 	other, otherCode, _ := h.DeclareSession(t, "wait-ender")
 	_ = otherCode
@@ -447,7 +413,6 @@ func TestWave3Lot3A_WaitPermissionAnswerDueEndedAndDelivered(t *testing.T) {
 		t.Fatalf("ended session: state=%s err=%v", pr.State, err)
 	}
 
-	// A human decision is marked delivered the first time it reaches the connector.
 	var rowID int64
 	if err := h.Pool.QueryRow(ctx, `SELECT id FROM permission_requests WHERE request_id = 'req-wait-end1'`).Scan(&rowID); err != nil {
 		t.Fatal(err)
@@ -511,8 +476,6 @@ func TestWave3Lot3A_SweeperClosesExpiredAndEndedRequests(t *testing.T) {
 	}
 }
 
-// --- 4. Team announcements ---------------------------------------------------
-
 type w3Team struct {
 	teamID                 int64
 	annSID, annAgent       int64
@@ -536,7 +499,6 @@ func TestWave3Lot3A_AnnouncementEmissionGuards(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	tm := setupAnnouncementTeam(t, h)
 
-	// A second liaison in listen-only direction.
 	roSID, roCode, roAgent := h.DeclareSession(t, "readonly")
 	h.GrantAvailability(t, roAgent, tm.teamID, "listen", roSID)
 
@@ -557,7 +519,6 @@ func TestWave3Lot3A_AnnouncementEmissionGuards(t *testing.T) {
 		t.Fatalf("code = %q, want annonce_ecoute_seule; body=%s", c, string(raw))
 	}
 
-	// A thread hidden from the team refuses announcements (team_visibility).
 	if _, err := h.Pool.Exec(context.Background(), `UPDATE threads SET team_visibility = 'participants' WHERE id = $1`, tid); err != nil {
 		t.Fatal(err)
 	}
@@ -574,8 +535,6 @@ func TestWave3Lot3A_AnnouncementEmissionGuards(t *testing.T) {
 func TestWave3Lot3A_AnnouncementDeliveredToOffThreadListeners(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	tm := setupAnnouncementTeam(t, h)
-	// Not-participating listener, a listener in open-only direction, and a
-	// listener whose availability is revoked.
 	openOnlySID, _, openOnlyAgent := h.DeclareSession(t, "open-only")
 	h.GrantAvailability(t, openOnlyAgent, tm.teamID, "open", openOnlySID)
 	revSID, _, revAgent := h.DeclareSession(t, "revoked")
@@ -614,7 +573,6 @@ func TestWave3Lot3A_AnnouncementDeliveredToOffThreadListeners(t *testing.T) {
 	if hasAnnouncement(revSID) {
 		t.Fatal("a revoked availability must stop deliveries")
 	}
-	// A withdrawn announcement is no longer delivered.
 	if _, err := h.Pool.Exec(context.Background(), `UPDATE messages SET withdrawn_at = now() WHERE content = 'Who knows the deploy script?'`); err != nil {
 		t.Fatal(err)
 	}
@@ -638,7 +596,6 @@ func TestWave3Lot3A_TakeAnnouncementOpensHiddenLiaisonThread(t *testing.T) {
 	}
 	takePath := fmt.Sprintf("/api/v3/requests/%d/take", msgID)
 
-	// The announcer cannot take its own announcement.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, takePath, nil, h.SessionHeaders(tm.annCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusConflict)
 	if c := testhttp.ErrCode(raw); c != "own_announcement" {
@@ -648,7 +605,6 @@ func TestWave3Lot3A_TakeAnnouncementOpensHiddenLiaisonThread(t *testing.T) {
 		t.Fatal("a refused take must not be recorded")
 	}
 
-	// The listener takes it: take + hidden 1-1 thread, in one transaction.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, takePath, nil, h.SessionHeaders(tm.listenCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var out struct {
@@ -680,7 +636,6 @@ func TestWave3Lot3A_TakeAnnouncementOpensHiddenLiaisonThread(t *testing.T) {
 	if n := h.Count(t, `SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND agent_id IN ($2, $3)`, out.LiaisonThreadID, tm.annAgent, tm.listenAgent); n != 2 {
 		t.Fatalf("liaison thread participants = %d, want 2", n)
 	}
-	// The announcer is notified (delivered the opening message of the 1-1 thread).
 	items, _ := h.Deliver(t, tm.annSID, "0.0")
 	notified := false
 	for _, it := range items {
@@ -692,7 +647,6 @@ func TestWave3Lot3A_TakeAnnouncementOpensHiddenLiaisonThread(t *testing.T) {
 		t.Fatal("the announcer must be notified of the take through the 1-1 thread")
 	}
 
-	// A second take is refused and creates no thread.
 	other, otherCode, otherAgent := h.DeclareSession(t, "second")
 	h.GrantAvailability(t, otherAgent, tm.teamID, "listen", other)
 	threadsBefore := h.Count(t, `SELECT count(*) FROM threads`)

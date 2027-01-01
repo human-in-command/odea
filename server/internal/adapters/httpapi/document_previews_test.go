@@ -256,11 +256,8 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 	pngBytes := makeTinyPNGBytes(t)
 	pdfBytes := []byte("%PDF-1.4\n%test\n")
 
-	// Deck A: archived text, section, live text (>160 runes with markdown headings),
-	// 7 live images, 1 live PDF, and 1 archived image.
 	deckA := createDeck("Visual Report")
 
-	// Add an archived text block first; it must not be used for excerpt.
 	recArchText := callJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckA), agentActor, map[string]any{
 		"type":    "text",
 		"content": "Archived text that must never appear in excerpt",
@@ -275,7 +272,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		t.Fatalf("archive text block: status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// Add a section block; it must not be used for excerpt or has_text.
 	if rec := callJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckA), agentActor, map[string]any{
 		"type":    "section",
 		"content": "Section Header",
@@ -283,7 +279,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		t.Fatalf("add section block: status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// Add a live text block with leading markdown heading and >160 runes.
 	longBody := "# Quarterly   Overview\n\n" + strings.Repeat("Detailed findings with spacing.  ", 8)
 	if rec := callJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckA), agentActor, map[string]any{
 		"type":    "text",
@@ -293,13 +288,11 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 	}
 	wantExcerptA := contenthttp.BuildDeckExcerpt(longBody)
 
-	// Deposit 1 archived image block; must be excluded from preview_attachment_ids and attachment deck_id.
 	archImgBlockID, archImgAttID := depositDeckFile(deckA, "archived.png", "image/png", pngBytes)
 	if rec := callJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/archive", threadID, archImgBlockID), agentActor, nil); rec.Code != http.StatusOK {
 		t.Fatalf("archive image block: status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// Deposit 1 PDF and 7 PNGs into Deck A.
 	_, pdfAttA := depositDeckFile(deckA, "brief.pdf", "application/pdf", pdfBytes)
 	liveImgIDs := make([]int64, 0, 7)
 	for i := 1; i <= 7; i++ {
@@ -307,14 +300,11 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		liveImgIDs = append(liveImgIDs, attID)
 	}
 
-	// Deck B: only a PDF file, no text, no images.
 	deckB := createDeck("PDF Bundle")
 	_, pdfAttB := depositDeckFile(deckB, "specs.pdf", "application/pdf", pdfBytes)
 
-	// Deck C: empty deck (0 blocks).
 	deckC := createDeck("Empty Draft")
 
-	// Standalone attachment not linked to any deck.
 	recStandalone := postBinary(fmt.Sprintf("/api/v3/threads/%d/attachments?name=standalone.txt", threadID), agentActor, "text/plain", []byte("plain file"))
 	if recStandalone.Code != http.StatusCreated {
 		t.Fatalf("upload standalone attachment: status=%d body=%s", recStandalone.Code, recStandalone.Body.String())
@@ -343,7 +333,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 			return out
 		}
 
-		// Deck A assertions.
 		mA, ok := byID[deckA]
 		if !ok {
 			t.Fatalf("%s: deckA (%d) missing from response", endpoint, deckA)
@@ -360,7 +349,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 				endpoint, mA["has_images"], mA["has_text"], mA["has_files"])
 		}
 
-		// Deck B assertions.
 		mB, ok := byID[deckB]
 		if !ok {
 			t.Fatalf("%s: deckB (%d) missing from response", endpoint, deckB)
@@ -376,7 +364,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 				endpoint, mB["has_images"], mB["has_text"], mB["has_files"])
 		}
 
-		// Deck C assertions.
 		mC, ok := byID[deckC]
 		if !ok {
 			t.Fatalf("%s: deckC (%d) missing from response", endpoint, deckC)
@@ -393,7 +380,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		}
 	}
 
-	// 1. Verify GET /api/v3/ui/documents.
 	recUIDocs := callJSON(http.MethodGet, "/api/v3/ui/documents?view=all", opActor, nil)
 	if recUIDocs.Code != http.StatusOK {
 		t.Fatalf("GET /api/v3/ui/documents: status=%d body=%s", recUIDocs.Code, recUIDocs.Body.String())
@@ -402,7 +388,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 	_ = json.Unmarshal(recUIDocs.Body.Bytes(), &uiDocsOut)
 	assertPreviewFields("GET /api/v3/ui/documents", uiDocsOut["items"].([]any))
 
-	// 2. Verify GET /api/v3/threads/{t}/decks and GET /api/v3/ui/threads/{t}/decks.
 	for _, path := range []string{
 		fmt.Sprintf("/api/v3/threads/%d/decks", threadID),
 		fmt.Sprintf("/api/v3/ui/threads/%d/decks", threadID),
@@ -416,7 +401,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		assertPreviewFields("GET "+path, decksOut["items"].([]any))
 	}
 
-	// 3. Verify GET /api/v3/threads/{t}/attachments and GET /api/v3/ui/threads/{t}/attachments.
 	for _, path := range []string{
 		fmt.Sprintf("/api/v3/threads/%d/attachments", threadID),
 		fmt.Sprintf("/api/v3/ui/threads/%d/attachments", threadID),
@@ -433,7 +417,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 			attByID[int64(m["id"].(float64))] = m
 		}
 
-		// Live attachment in Deck A (both PDF and images) must carry deck_id and document_title.
 		for _, attID := range []int64{pdfAttA, liveImgIDs[0], liveImgIDs[6]} {
 			m, ok := attByID[attID]
 			if !ok {
@@ -447,7 +430,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 			}
 		}
 
-		// Live attachment in Deck B.
 		mPdfB := attByID[pdfAttB]
 		if gotDeckID, ok := mPdfB["deck_id"].(float64); !ok || int64(gotDeckID) != deckB {
 			t.Fatalf("GET %s: attachment %d deck_id = %#v, want %d", path, pdfAttB, mPdfB["deck_id"], deckB)
@@ -456,7 +438,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 			t.Fatalf("GET %s: attachment %d document_title = %#v, want %q", path, pdfAttB, mPdfB["document_title"], "PDF Bundle")
 		}
 
-		// Archived block's attachment must omit deck_id and document_title.
 		if mArch, ok := attByID[archImgAttID]; ok {
 			if _, exists := mArch["deck_id"]; exists {
 				t.Fatalf("GET %s: archived-block attachment %d must omit deck_id, got %#v", path, archImgAttID, mArch["deck_id"])
@@ -466,7 +447,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 			}
 		}
 
-		// Standalone attachment must omit deck_id and document_title.
 		mStand, ok := attByID[standaloneAttID]
 		if !ok {
 			t.Fatalf("GET %s: standalone attachment %d missing", path, standaloneAttID)
@@ -479,8 +459,6 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		}
 	}
 
-	// 4. Verify GET /api/v3/threads/{t}/documents and GET /api/v3/ui/threads/{t}/documents
-	// consistently populate preview_attachment_ids and excerpt.
 	recDepDoc := callJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/documents", threadID), agentActor, map[string]any{
 		"title":   "Release Notes",
 		"content": "# Summary\n\nUnified **document** previews with `clean` excerpts.",

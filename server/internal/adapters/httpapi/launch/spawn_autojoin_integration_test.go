@@ -113,7 +113,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		srv.Close()
 	})
 
-	// Setup admin + enroll machine.
 	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
@@ -165,7 +164,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	_ = json.Unmarshal(tokBody, &tokOut)
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
-	// Register an installation on workstation-1.
 	instResp, instBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{"tool": "gemini", "version": "1.0.0", "provider": "google", "account_key": "google:autojoin-test"},
@@ -175,7 +173,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("installations status=%d body=%s", instResp.StatusCode, string(instBody))
 	}
 
-	// Declare a parent requester session.
 	parentResp, parentBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "claude-code",
 		"adapter":     "claude-code",
@@ -199,10 +196,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 
 	ctx := context.Background()
 
-	// =========================================================================
-	// Case 1: Race Order A — actions/{id}/result arrives BEFORE DeclareSession.
-	// Uses POST /api/v3/sessions/spawn with new_thread and brief.
-	// =========================================================================
+	// Race order A: actions/{id}/result arrives before DeclareSession.
 	spawnAResp, spawnABody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/spawn", map[string]any{
 		"machine": "workstation-1",
 		"tool":    "gemini",
@@ -238,13 +232,11 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("spawn A parameters.brief_message_id = %v, want %d", spawnAOut.Action.Parameters["brief_message_id"], *spawnAOut.BriefMessageID)
 	}
 
-	// Connector claims action A.
 	claimAResp, claimABody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
 	if claimAResp.StatusCode != http.StatusOK {
 		t.Fatalf("claim actions A status=%d body=%s", claimAResp.StatusCode, string(claimABody))
 	}
 
-	// Connector reports action A done with detail (NOT error) and session_key.
 	resAResp, resABody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", spawnAOut.ActionID), map[string]any{
 		"status": "done",
 		"detail": "job gemini-order-a",
@@ -270,7 +262,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("action A result unexpectedly set error=%v on status=done", resAOut.Action.Result["error"])
 	}
 
-	// Now spawned session A declares itself using ONLY session_key (no action_id).
 	declAResp, declABody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "gemini",
 		"adapter":     "gemini",
@@ -291,7 +282,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("session A role = %q, want %q (inherited from spawn)", declAOut.Role, "worker-a")
 	}
 
-	// Verify auto-join in thread_participants and joined system message.
 	var partCountA int
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2
@@ -308,7 +298,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("Order A joined message = %q, want prefix 'joined: session spawned by '", joinContentA)
 	}
 
-	// Verify connector delivery receives the brief message immediately for session A.
 	claimDelivA, _ := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", declAOut.SessionID), map[string]any{
 		"deliverer": "connector",
 	}, machHeaders)
@@ -328,10 +317,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("Order A connector/wait did not deliver brief message: %s", string(waitABody))
 	}
 
-	// =========================================================================
-	// Case 2: Race Order B1 — DeclareSession (by session_key, NO action_id)
-	// arrives BEFORE actions/{id}/result. Uses POST /api/v3/threads/{id}/launch.
-	// =========================================================================
+	// Race order B1: DeclareSession, by session_key only, arrives before the result.
 	spawnBResp, spawnBBody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/launch", spawnAOut.ThreadID), map[string]any{
 		"machine":     "workstation-1",
 		"tool":        "gemini",
@@ -351,10 +337,8 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("spawn B1 missing brief_message_id: %s", string(spawnBBody))
 	}
 
-	// Connector claims action B1.
 	_, _ = testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
 
-	// Session B1 declares itself BEFORE actions/{id}/result arrives (no action_id).
 	declBResp, declBBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "gemini",
 		"adapter":     "gemini",
@@ -371,7 +355,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	}
 	_ = json.Unmarshal(declBBody, &declBOut)
 
-	// Now connector posts actions/{id}/result with matching session_key.
 	resBResp, resBBody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", spawnBOut.ActionID), map[string]any{
 		"status": "done",
 		"detail": "job gemini-order-b1",
@@ -384,7 +367,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("action result B1 status=%d body=%s", resBResp.StatusCode, string(resBBody))
 	}
 
-	// Verify session B1 was auto-joined immediately when actions/{id}/result arrived.
 	var partCountB1 int
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2
@@ -396,10 +378,8 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("Order B1 action target_session_id = %v (err=%v), want %d", linkedTargetB1, err, declBOut.SessionID)
 	}
 
-	// =========================================================================
-	// Case 3: Race Order B2 — DeclareSession WITH action_id arrives BEFORE
-	// actions/{id}/result; result must preserve session_id!
-	// =========================================================================
+	// Race order B2: DeclareSession with action_id arrives before the result, which
+	// must preserve session_id.
 	spawnB2Resp, spawnB2Body := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", spawnAOut.ThreadID), map[string]any{
 		"machine": "workstation-1",
 		"tool":    "gemini",
@@ -433,7 +413,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	}
 	_ = json.Unmarshal(declB2Body, &declB2Out)
 
-	// Verify auto-join happened immediately on declaration, before result arrives.
 	var partCountB2 int
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2
@@ -441,7 +420,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("Order B2 participant count = %d (err=%v), want 1", partCountB2, err)
 	}
 
-	// Now connector posts actions/{id}/result — session_id must be preserved in result.
 	resB2Resp, resB2Body := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", spawnB2Out.ActionID), map[string]any{
 		"status": "done",
 		"detail": "job gemini-order-b2",
@@ -462,12 +440,8 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("Order B2 result did not preserve session_id: %v", resB2Out.Action.Result)
 	}
 
-	// =========================================================================
-	// Case 4: silent_launch worker MUST NOT false-alarm on A, B1, B2, OR an
-	// unlinked done action whose result.session_key matches a declared session;
-	// and MUST report a genuinely silent spawn action.
-	// =========================================================================
-	// Simulate an unlinked legacy done action whose session_key matches session A.
+	// silent_launch must not alarm on an action matched to a session, only on a genuinely
+	// silent spawn.
 	var instID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM installations WHERE tool = 'gemini' LIMIT 1`).Scan(&instID); err != nil {
 		t.Fatalf("lookup installation: %v", err)
@@ -489,7 +463,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("insert legacy action: %v", err)
 	}
 
-	// Advance clock by 2 minutes (> 90s SilentLaunchDelay).
+	// Past the 90s SilentLaunchDelay.
 	clk.Advance(2 * time.Minute)
 
 	reported, err := workerSvc.RunSilentLaunchTick(ctx)
@@ -500,7 +474,6 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("RunSilentLaunchTick reported %d silent launches, want 0 (all sessions declared!)", reported)
 	}
 
-	// Now insert a genuinely silent done spawn action (unknown session_key) and verify it IS reported once.
 	var silentActionID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO actions (
@@ -526,6 +499,5 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("RunSilentLaunchTick reported %d, want 1 for genuinely silent action #%d", reported, silentActionID)
 	}
 
-	// Verify ports.Clock interface satisfaction at compile time.
 	var _ ports.Clock = clk
 }

@@ -34,7 +34,6 @@ func readDeclarationWire(t *testing.T) []byte {
 	return first
 }
 
-// wireInstallationRepo keeps what the route stores, one entry per installation.
 type wireInstallationRepo struct {
 	toolaccountsports.InstallationRepository
 	saved []domain.Installation
@@ -54,8 +53,6 @@ func (wireAccountsRepo) SyncInstallationAccounts(context.Context, int64, []domai
 	return nil
 }
 
-// putConnectorInstallations sends body through the route of the handler, as a
-// machine connector, and returns what the repository stored for it.
 func putConnectorInstallations(t *testing.T, body []byte) map[string]domain.Installation {
 	t.Helper()
 	repo := &wireInstallationRepo{}
@@ -87,9 +84,6 @@ func putConnectorInstallations(t *testing.T, body []byte) map[string]domain.Inst
 	return out
 }
 
-// The connector's own payload goes through the route: its launch consent is
-// stored on its installation as a typed field (not duplicated in capabilities),
-// and an installation that declares none has none.
 func TestConnectorWireLaunchConsentReachesTheInstallation(t *testing.T) {
 	t.Parallel()
 	insts := putConnectorInstallations(t, readDeclarationWire(t))
@@ -130,8 +124,6 @@ func TestLaunchConsentIgnoresValuesOutsideTheClosedLists(t *testing.T) {
 	}
 }
 
-// A declaration replaces the installation's consent state: a consent that is no
-// longer declared is no longer stored.
 func TestLaunchConsentIsGoneWhenNoLongerDeclared(t *testing.T) {
 	t.Parallel()
 	insts := putConnectorInstallations(t, []byte(`{"installations":[
