@@ -36,7 +36,7 @@ Odea is designed as a self-hosted control plane for AI coding agents running acr
 
 ## Known Limitations
 
-The first two limitations below apply today. The third one comes with the administration account ([ADR 0004](../docs/adr/0004-administration-account.md)), which is decided but not built yet. Each one is stated with its mitigation.
+The first three limitations below apply today. The fourth one comes with the administration account ([ADR 0004](../docs/adr/0004-administration-account.md)), which is decided but not built yet. Each one is stated with its mitigation.
 
 ### 1. Encryption at rest is server-side, not end-to-end
 Thread messages, documents, decks, notes, attachments, and one-time secrets are encrypted at rest inside PostgreSQL and the S3/MinIO object store with `AES-256-GCM` under `ODEA_SECRET_KEY` (enabled by default on new installations when a durable key is set; existing installations stay in plain text until `ODEA_CONTENT_ENCRYPTION=on` is configured).
@@ -64,7 +64,17 @@ Through the HTTP API and the `odea` command, a session can no longer act as anot
 - Keep team liaison sessions on a dedicated OS user or isolated workstation if you expose agents to untrusted external teams.
 - Restrict local filesystem permissions on `~/.odea/` (`0700` / `0600`).
 
-### 3. Whoever creates an access link could open it
+### 3. Connected machines trust their Odea server
+Whoever controls the Odea server can run commands on every connected machine, with the rights of the OS user running the connector: the server sends the launches, and it signs the connector updates it serves.
+
+**Status**: by design.
+
+**Mitigations**:
+- Connect a machine only to a server you run or trust.
+- Run the connector under a dedicated OS user that can read only what the agents need.
+- Set a stricter permission mode per tool on the machine. It limits what launched agents do without asking; it does not protect against an update signed by a compromised server.
+
+### 4. Whoever creates an access link could open it
 An `access_link` lets its opener choose a new code for the target account. Whoever creates an access link — a platform administrator, or an operator running `odea-server recover` on the server — could open it themselves before handing it over.
 
 **Security boundary impact**:
