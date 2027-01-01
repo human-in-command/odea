@@ -3219,6 +3219,7 @@ paths:
     get:
       operationId: get_machines
       summary: Get machines
+      description: Returns visible machines for the caller; scopes and linger are served on the caller's own machines only.
       tags:
         - agents
       security:
