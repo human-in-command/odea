@@ -33,13 +33,20 @@ func (s *Service) move(ctx context.Context, ownerUserID int64, change crewChange
 	}
 	for _, move := range change.moves {
 		next := move.Crew.Crew
-		next.StructureID, next.Version = change.record.StructureID, change.record.Version
-		if change.record.Gesture == domain.CrewChangeRemove {
+		switch change.record.Gesture {
+		case domain.CrewChangeSwitchMode:
+			next.Mode = move.NextMode()
+		case domain.CrewChangeRemove:
 			removedAt := s.clock.Now()
 			next.RemovedAt = &removedAt
+		default:
+			next.StructureID, next.Version = change.record.StructureID, change.record.Version
 		}
 		if err := s.crews.UpdateCrew(ctx, next); err != nil {
 			return err
+		}
+		if change.record.Gesture == domain.CrewChangeSwitchMode {
+			continue
 		}
 		if err := s.settleSeats(ctx, move, human); err != nil {
 			return err

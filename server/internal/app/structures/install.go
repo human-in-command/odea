@@ -45,7 +45,7 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.viewAfter(ctx, editor, setup.StructureID, 0, request)
+	return s.tellAndView(ctx, editor, setup.StructureID, 0, request)
 }
 
 func (s *Service) versionToFollow(ctx context.Context, ownerUserID, structureID int64, number int) (domain.StructureVersion, bool, error) {

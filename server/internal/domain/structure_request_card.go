@@ -1,14 +1,31 @@
 package domain
 
 func (plan StructurePlan) SessionsWhenFull() PlanCount {
-	total := 0
+	return plan.sessionsWhenFullUnder("")
+}
+
+func (plan StructurePlan) sessionsWhenFullUnder(above SeatKey) PlanCount {
+	var total PlanCount
 	for _, seat := range plan.Seats {
-		if seat.HeldBy.Unlimited {
-			return PlanCount{Unlimited: true}
+		if seat.Above != above {
+			continue
 		}
-		total += seat.HeldBy.AtMost
+		under := plan.sessionsWhenFullUnder(seat.Key)
+		if limit := seat.SessionsUnder; limit != nil && !under.isWithin(*limit) {
+			under = PlanCount{AtMost: *limit}
+		}
+		total = total.plus(seat.HeldBy).plus(under)
 	}
-	return PlanCount{AtMost: total}
+	return total
+}
+
+func (count PlanCount) isWithin(limit int) bool { return !count.Unlimited && count.AtMost <= limit }
+
+func (count PlanCount) plus(other PlanCount) PlanCount {
+	if count.Unlimited || other.Unlimited {
+		return PlanCount{Unlimited: true}
+	}
+	return PlanCount{AtMost: count.AtMost + other.AtMost}
 }
 
 func (plan StructurePlan) ThreadsOpenToOutside() []PlanThread {

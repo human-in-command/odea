@@ -36,7 +36,9 @@ func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error
 	for structureID, versions := range before.versions {
 		before.versions[structureID] = slices.Clone(versions)
 	}
+	tx.store.isWriting = true
 	err := run(ctx)
+	tx.store.isWriting = false
 	if err != nil {
 		before.locked = tx.store.locked
 		*tx.store = before
@@ -55,6 +57,10 @@ type memoryStore struct {
 	seated   map[domain.SeatKey][]int64
 	kept     []domain.SeatKey
 	told     map[int64]string
+
+	ports.EventBus
+	isWriting bool
+	signals   []string
 }
 
 func (store *memoryStore) CreateStructure(_ context.Context, record domain.StructureRecord, first domain.StructureVersion) (int64, error) {
@@ -154,7 +160,7 @@ func newBench() (*Service, *memoryStore) {
 	store.caller.Sessions = []int64{helper.SessionID}
 	return NewService(memoryTx{store: store}, Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store,
-	}, fixedClock{}), store
+	}, store, fixedClock{}), store
 }
 
 func supportDraft() Draft {
