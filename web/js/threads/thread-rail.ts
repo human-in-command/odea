@@ -11,7 +11,7 @@ import { clockIcon, threadPill, wakeupsBanner } from '../wakeups/wakeups-display
 import { dateTime, sortActiveWakeups } from '../wakeups/wakeups-display-pure.ts';
 import { cardSummary, setBy, terminatedLine, wakeupLine, wakeupsSig } from '../wakeups/wakeups-pure.ts';
 import { formWakeup } from '../wakeups/wakeups-ui.ts';
-import { originSign } from '../structures/structure-sign.ts';
+import { creatorWithoutAuthor, originSign } from '../structures/structure-sign.ts';
 import { ic, isTeamThread, teamScopeLabel, threadEssence, threadTagsHead } from './thread-prefs.ts';
 
 export type ThreadDetail = import('./thread-prefs.ts').ThreadDetail;
@@ -234,7 +234,7 @@ export function cardWakeups(t: ThreadDetail) {
 export function threadFacts(t: ThreadDetail) {
   const dl = h('dl', { class: 'kv' });
   const row = (k: string, ...v: unknown[]) => { dl.append(h('dt', { text: k }), h('dd', null, ...v)); };
-  row(tp('fil.created'), t.created_by ? person(t.created_by) : '—', ` · ${when(t.created_at)}`);
+  row(tp('fil.created'), t.created_by ? person(t.created_by) : creatorWithoutAuthor(t), ` · ${when(t.created_at)}`);
   row(tp('fil.activity'), `${when(t.last_activity_at)} (${ago(t.last_activity_at)})`);
   const acc = accessLabel(t);
   const scopeOrAcc = isTeamThread(t)

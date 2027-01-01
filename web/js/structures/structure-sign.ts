@@ -61,6 +61,10 @@ export function originSign(owner: object, pressable = true): HTMLElement | null 
   return signEl(tip, '', pressable);
 }
 
+export function creatorWithoutAuthor(thread: object): string {
+  return (thread as SignedThread).structure_origin?.kind === 'thread' ? tp('fil.structure_creator') : '—';
+}
+
 async function openDrawing(followed: SignCrew): Promise<void> {
   const screen = await import('./structures.ts');
   screen.aimStructure(followed.structure_id, followed.crew_id);

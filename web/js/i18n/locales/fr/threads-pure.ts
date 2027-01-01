@@ -246,6 +246,7 @@ export const TEXTS: Record<string, string> = {
   'fil.steps_stale': 'à revoir',
   'fil.structure_chip': 'Structure {name}',
   'fil.structure_word': 'Structure',
+  'fil.structure_creator': 'la structure',
   'fil.structure_created': 'Créé par la structure',
   'fil.structure_attached': 'Fil rattaché à la structure',
   'fil.steps_toggle_tip': 'Afficher ou modifier toutes les étapes',

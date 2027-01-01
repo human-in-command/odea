@@ -246,6 +246,7 @@ export const TEXTS: Record<string, string> = {
   'fil.steps_stale': 'stale',
   'fil.structure_chip': 'Structure {name}',
   'fil.structure_word': 'Structure',
+  'fil.structure_creator': 'the structure',
   'fil.structure_created': 'Created by the structure',
   'fil.structure_attached': 'Thread attached to the structure',
   'fil.steps_toggle_tip': 'Show or edit all steps',

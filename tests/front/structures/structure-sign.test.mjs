@@ -13,7 +13,7 @@ globalThis.removeEventListener ??= () => {};
 globalThis.dispatchEvent ??= () => true;
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 const { pplChip } = await import('../../../web/js/participants/participants.ts');
-const { holdSigns, originSign, seatSign, structureChip } = await import('../../../web/js/structures/structure-sign.ts');
+const { creatorWithoutAuthor, holdSigns, originSign, seatSign, structureChip } = await import('../../../web/js/structures/structure-sign.ts');
 const { wakeupsBanner } = await import('../../../web/js/wakeups/wakeups-display.ts');
 const { merge, classifyCard } = await import('../../../web/js/documents/documents-thread-pure.ts');
 setAppLanguage('fr');
@@ -35,6 +35,13 @@ test('only a thread the structure created says so; an attached one says it was a
   assert.equal(structureChipTipKey({ crew }), 'fil.structure_attached');
   assert.equal(structureChipTipKey({ crew, structure_origin: origin('template') }), null);
   assert.equal(structureChipTipKey({}), null);
+});
+
+test('a thread with no author is created by the structure only when the structure created it', () => {
+  assert.equal(creatorWithoutAuthor(thread), 'la structure');
+  for (const other of [{ crew }, { crew, structure_origin: origin('template') }, {}]) {
+    assert.equal(creatorWithoutAuthor(other), '—');
+  }
 });
 
 test('the seat name is written only when it differs from the name shown', () => {
