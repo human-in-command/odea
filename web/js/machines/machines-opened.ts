@@ -18,7 +18,13 @@ const section = (title: string, ...content: unknown[]): HTMLElement => h('sectio
   h('h2', { class: 'ml-sub-heading', text: title }), content);
 
 const fact = (label: string, value: unknown): HTMLElement | null => (value
-  ? h('div', { class: 'mcard-fact' }, h('span', { text: label }), h('span', null, value)) : null);
+  ? h('div', { class: 'mcard-fact' }, h('span', { text: label }), h('span', null, ...[value].flat())) : null);
+
+function connectorState(host: Parameters<typeof tagConnector>[0]): unknown {
+  const state = tagConnector(host);
+  const version = host.connector?.version;
+  return state && version ? [h('span', { class: 'mono', text: version }), ' ', state] : state;
+}
 
 export function createOpenedPage(ctx: CardsContext) {
   const { detailTools, machineMenu } = createDrawerCells(ctx);
@@ -32,7 +38,7 @@ export function createOpenedPage(ctx: CardsContext) {
     const folders = roots.filter((root) => root.state === 'confirmed').map((root) => root.path);
     return h('div', { class: 'mcard-card mcard-facts' }, section(tp('machines.card_machine'),
       fact(tp('machines.fact_system'), host ? lineSystem(host.system) : null),
-      fact(tp('machines.fact_connector'), host ? tagConnector(host) : null),
+      fact(tp('machines.fact_connector'), host ? connectorState(host) : null),
       fact(tp('machines.fact_folders'), folders.length ? h('span', { class: 'mono', text: folders.join(' · ') }) : null),
       unreadAt('accounts', column.unread) ? unreadLine('accounts', 'ml-empty')
         : accounts.length && host ? groupInv(tp('machines.accounts'), accountsLines(host, accounts)) : null,

@@ -25,10 +25,10 @@ class FakeNode {
     for (const node of nodes) if (node != null) this.appendChild(typeof node === 'string' ? textNode(node) : node);
   }
   replaceChildren(...nodes) { this.own = ''; this.children = []; this.append(...nodes); }
-  setAttribute(name, value) { this.attrs[name] = String(value); }
+  setAttribute(name, value) { this.attrs[name] = String(value); if (name === 'disabled') this.disabled = true; }
   getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
   addEventListener(type, listener) { this.listeners[type] = listener; }
-  click() { return this.listeners.click({ stopPropagation: () => {} }); }
+  click() { return this.disabled ? undefined : this.listeners.click({ stopPropagation: () => {} }); }
   get firstChild() { return this.children[0] || null; }
   removeChild(child) { this.children = this.children.filter((one) => one !== child); }
 }
@@ -58,6 +58,7 @@ after(() => {
 });
 
 const { createRightsPanels, forgetOrder } = await import(STATIC + 'js/machines/machines-rights.ts');
+const { createToolCells } = await import(STATIC + 'js/machines/machines-cells-switches.ts');
 const { action, setDefaultReload } = await import(STATIC + 'js/machines/machines-inventory.ts');
 setDefaultReload(async () => {});
 
@@ -124,6 +125,16 @@ test('a refusal from the server is said on the row and the switch keeps its stat
   assert.match(root.textContent, /This folder is protected\./);
   assert.equal(button.disabled, false);
   assert.equal(button.getAttribute('aria-checked'), 'false');
+});
+
+test('the switch of a tool is clickable and says its new state', async () => {
+  panel();
+  const column = { id: 1, name: 'alpha', mine: true, host: { connector: {}, sessions: [] } };
+  const { toolSwitch } = createToolCells({ getAsking: () => null, setFocusTarget: () => {}, save: (pressed, msg, call) => action([pressed], msg, call, async () => {}) });
+  const button = toolSwitch(column, { tool: 'claude-code', cells: new Map([[1, { state: 'off' }]]) }, new FakeNode('div'));
+  button.click();
+  await settle();
+  assert.deepEqual(calls.map((call) => call.body), [{ machine_id: 1, kind: 'tool', key: 'claude-code', state: 'confirmed' }]);
 });
 
 test('the rights of a machine that is off can still be changed', () => {
