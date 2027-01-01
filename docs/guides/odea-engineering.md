@@ -72,3 +72,87 @@ Individual agent harnesses (Claude Code, Codex, Gemini ACP, Cursor, ZCode) are t
 
 - **Minimal footprint**: single Go server binary + PostgreSQL 17 + S3/MinIO, no front-end build tool, minimal zero-CGO Go connector dependencies (6 targets compiled from one tree).
 - **Observability without heavy infrastructure**: rather than a disproportionate Prometheus/Grafana/Loki stack or a technical screen imposed on end users, a passive front-end sensor (`longtask`, event loop drift, `Server-Timing`) and back-end probes (sanitized slow SQL queries, request latency, RAM) write to a **local rotating JSONL journal (`0600`)**.
+
+---
+
+## 7. Structures: organizing agents when a thread is not enough
+
+A **structure** is an organization chart for your agents. Each **seat** is one responsibility (held by one or more agent sessions), and a **crew** is a running team that follows a version of that structure on a project.
+
+### When a simple thread is enough
+
+Use a plain thread when one or two agents work together on a single goal and everyone in the thread can invite, launch sessions, or open new threads freely. You do not need seats, reporting lines, or quotas to coordinate a short task.
+
+### When a structure helps
+
+Create a structure when a recurring team needs clear boundaries:
+- **Defined seats and reporting lines**: each seat has its own brief, allowed model tier, and a seat above it (with one top seat under you).
+- **Standing and temporary threads**: seats share standing threads from the start (including one with you) and open temporary threads only within planned limits.
+- **Observe before blocking**: a new crew starts in `observe` mode, recording what would be refused without stopping work; once you trust the rules, switch the crew to `block` mode so unforeseen gestures wait for an agreement or are refused.
+
+### Your first structure (two-seat support example)
+
+Save a two-seat plan in `support.json`:
+
+```json
+{
+  "name": "Support",
+  "purpose": "Answers the customers of a shop.",
+  "plan": {
+    "seats": [
+      {
+        "key": "desk",
+        "name": "Front desk",
+        "brief": "Sort the requests of {name}.",
+        "levels": {"highest": "advanced"},
+        "held_by": 1,
+        "questions_owner": true,
+        "sessions_end": "when_stopped"
+      },
+      {
+        "key": "billing",
+        "name": "Billing",
+        "above": "desk",
+        "levels": {"highest": "standard"},
+        "held_by": 2,
+        "questions_owner": false,
+        "sessions_end": "when_stopped"
+      }
+    ],
+    "threads": [
+      {
+        "key": "owner",
+        "name": "With the owner",
+        "goal": "Report and decide.",
+        "end": {"kind": "never"},
+        "participants": [
+          {"party": "owner", "entry": "present", "woken_by_all": true},
+          {"party": "seat", "seat": "desk", "entry": "present", "woken_by_all": true}
+        ]
+      },
+      {
+        "key": "daily",
+        "name": "Day to day",
+        "goal": "Follow the work.",
+        "end": {"kind": "never"},
+        "participants": [
+          {"party": "seat", "seat": "desk", "entry": "present", "woken_by_all": true},
+          {"party": "seat", "seat": "billing", "entry": "present", "woken_by_all": true}
+        ]
+      }
+    ]
+  }
+}
+```
+
+Create the structure, put it to work on a crew in `observe` mode, inspect it, and switch to `block` once it behaves as expected:
+
+```bash
+odea structure new --file support.json
+odea structure
+odea crew install 1 --version 1 --name "Shop" --project my-project
+odea structure 1
+odea crew mode 1 block --reason "Two weeks without a wrong refusal"
+```
+
+In the **Structures** tab, you can review the chart, see which seats need attention, and approve or refuse pending change requests.

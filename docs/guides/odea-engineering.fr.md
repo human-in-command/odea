@@ -124,3 +124,87 @@ sont traités comme des moteurs interchangeables sous un plan de contrôle commu
   utilisateurs finaux, un capteur Front passif (`longtask`, dérive boucle,
   `Server-Timing`) et les sondes Back-end (requêtes SQL lentes sanitisées,
   latence et RAM) écrivent dans un **journal JSONL rotatif local (`0600`)**.
+
+---
+
+## 7. Les Structures : organiser des agents quand un fil ne suffit plus
+
+Une **structure** est un organigramme pour vos agents. Chaque **poste** porte une responsabilité (tenue par une ou plusieurs sessions d'agents), et une **équipe** (*crew*) est une équipe en activité qui suit une version de cette structure sur un projet.
+
+### Quand un simple fil suffit
+
+Utilisez un fil ordinaire lorsqu'un ou deux agents travaillent ensemble sur un même objectif et que chacun peut inviter, lancer des sessions ou ouvrir de nouveaux fils librement. Inutile d'introduire des postes, une hiérarchie ou des plafonds pour coordonner une tâche ponctuelle.
+
+### Quand une structure aide
+
+Créez une structure lorsqu'une équipe récurrente a besoin de règles claires :
+- **Postes et hiérarchie définis** : chaque poste a son mandat, son niveau de modèle autorisé et un poste au-dessus de lui (avec un seul poste de tête sous vous).
+- **Fils permanents et temporaires** : les postes partagent des fils permanents dès le départ (dont un avec vous) et n'ouvrent des fils temporaires que dans les limites prévues.
+- **Observer avant de bloquer** : une nouvelle équipe démarre en mode `observe`, qui consigne ce qui serait refusé sans interrompre le travail ; une fois les règles validées à l'usage, passez l'équipe en mode `block` pour que les gestes imprévus attendent un accord ou soient refusés.
+
+### Votre première structure (exemple de support à deux postes)
+
+Enregistrez un plan à deux postes dans `support.json` :
+
+```json
+{
+  "name": "Support",
+  "purpose": "Answers the customers of a shop.",
+  "plan": {
+    "seats": [
+      {
+        "key": "desk",
+        "name": "Front desk",
+        "brief": "Sort the requests of {name}.",
+        "levels": {"highest": "advanced"},
+        "held_by": 1,
+        "questions_owner": true,
+        "sessions_end": "when_stopped"
+      },
+      {
+        "key": "billing",
+        "name": "Billing",
+        "above": "desk",
+        "levels": {"highest": "standard"},
+        "held_by": 2,
+        "questions_owner": false,
+        "sessions_end": "when_stopped"
+      }
+    ],
+    "threads": [
+      {
+        "key": "owner",
+        "name": "With the owner",
+        "goal": "Report and decide.",
+        "end": {"kind": "never"},
+        "participants": [
+          {"party": "owner", "entry": "present", "woken_by_all": true},
+          {"party": "seat", "seat": "desk", "entry": "present", "woken_by_all": true}
+        ]
+      },
+      {
+        "key": "daily",
+        "name": "Day to day",
+        "goal": "Follow the work.",
+        "end": {"kind": "never"},
+        "participants": [
+          {"party": "seat", "seat": "desk", "entry": "present", "woken_by_all": true},
+          {"party": "seat", "seat": "billing", "entry": "present", "woken_by_all": true}
+        ]
+      }
+    ]
+  }
+}
+```
+
+Créez la structure, mettez-la au travail sur une équipe en mode `observe`, consultez son état, puis passez-la en mode `block` :
+
+```bash
+odea structure new --file support.json
+odea structure
+odea crew install 1 --version 1 --name "Shop" --project my-project
+odea structure 1
+odea crew mode 1 block --reason "Two weeks without a wrong refusal"
+```
+
+Dans l'onglet **Structures**, vous pouvez consulter l'organigramme, repérer les postes qui demandent votre attention et accepter ou refuser les demandes de changement en attente.
