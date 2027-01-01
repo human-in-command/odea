@@ -1,0 +1,48 @@
+package structures
+
+import (
+	"log/slog"
+	"net/http"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	structuresapp "odea/server/internal/app/structures"
+)
+
+type Handler struct {
+	svc    *structuresapp.Service
+	logger *slog.Logger
+}
+
+func Register(mux *http.ServeMux, svc *structuresapp.Service, logger *slog.Logger) *Handler {
+	if mux == nil || svc == nil {
+		return nil
+	}
+	handler := &Handler{svc: svc, logger: logger}
+	mux.HandleFunc("GET /api/v3/ui/structures", handler.handleList)
+	mux.HandleFunc("POST /api/v3/ui/structures", handler.handleCreate)
+	mux.HandleFunc("GET /api/v3/ui/structures/{structure_id}", handler.handleRead)
+	mux.HandleFunc("PUT /api/v3/ui/structures/{structure_id}/layout", handler.handleSaveLayout)
+	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/duplicate", handler.handleDuplicate)
+	mux.HandleFunc("GET /api/v3/ui/structures/{structure_id}/versions", handler.handleHistory)
+	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/versions", handler.handleSave)
+	mux.HandleFunc("GET /api/v3/ui/structures/{structure_id}/versions/{number}", handler.handleReadVersion)
+	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/versions/{number}/validate", handler.handleValidate)
+	return handler
+}
+
+func (handler *Handler) answer(resp http.ResponseWriter, req *http.Request, status int, view structuresapp.StructureView, err error) {
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	httpx.WriteJSON(resp, status, structureToJSON(view))
+}
+
+func versionPath(req *http.Request) (int64, int, error) {
+	structureID, err := httpx.ParsePositiveID(req.PathValue("structure_id"), "structure_id")
+	if err != nil {
+		return 0, 0, err
+	}
+	number, err := httpx.ParsePositiveInt(req.PathValue("number"), "number")
+	return structureID, number, err
+}
