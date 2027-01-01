@@ -15,7 +15,6 @@ var (
 	_ messagingports.PlanWakeupRepository  = (*CrewRepo)(nil)
 )
 
-// CrewRepoFromMessaging exposes CrewRepo with the same pool and encryption config for testmessaging.
 func CrewRepoFromMessaging(r *MessagingRepo) *CrewRepo {
 	return &CrewRepo{pool: r.pool, crypto: r.crypto}
 }
