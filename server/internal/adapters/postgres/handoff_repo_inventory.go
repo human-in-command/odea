@@ -76,14 +76,14 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 				slog.Int64("session", sessionID), slog.String("error", err.Error()))
 		}
 		loadInventoryWakeups(ctx, q, r.crypto, &inv, s.id)
-		pinnedDeckIDs, err := r.loadInventoryPinnedDocs(ctx, q, &inv, s.id, now)
+		pinnedDeckIDs, err := r.loadInventoryPinnedDocs(ctx, q, &inv, s.id, agentID, sessionID, now)
 		if err != nil {
 			return nil, err
 		}
-		if err := r.loadInventoryActiveDocs(ctx, q, &inv, s.id, pinnedDeckIDs); err != nil {
+		if err := r.loadInventoryActiveDocs(ctx, q, &inv, s, pinnedDeckIDs); err != nil {
 			return nil, err
 		}
-		loadInventoryAttachments(ctx, q, &inv, s.id)
+		loadInventoryAttachments(ctx, q, &inv, s)
 		var stepsErr error
 		inv.Steps, stepsErr = (&MessagingRepo{pool: r.pool, crypto: r.crypto}).ListThreadSteps(ctx, s.id)
 		if inv.StepsUnread = stepsErr != nil; inv.StepsUnread {
@@ -116,6 +116,7 @@ type handoffThreadSeed struct {
 	lastActivityAt time.Time
 	readsFrom      int64
 	outside        bool
+	itemsSince     *time.Time
 }
 
 func listInventoryThreadSeeds(ctx context.Context, q Querier, crypto contentCrypto, sessionID int64) ([]handoffThreadSeed, error) {
@@ -123,7 +124,8 @@ func listInventoryThreadSeeds(ctx context.Context, q Querier, crypto contentCryp
 		SELECT DISTINCT ON (t.id)
 		       t.id, t.subject, t.goal, t.content_key_id, t.goal_reviewed_at, t.created_at, t.last_activity_at,
 		       COALESCE(tp.reads_from, 0),
-		       `+threadReadOutsideSQL("t", "me.owner_user_id")+`
+		       `+threadReadOutsideSQL("t", "me.owner_user_id")+`,
+		       `+itemsSinceSQL("t.id", "tp.agent_id", "tp.session_id")+`
 		FROM thread_participants tp
 		JOIN threads t ON t.id = tp.thread_id
 		JOIN agents ag ON ag.id = tp.agent_id
@@ -143,7 +145,7 @@ func listInventoryThreadSeeds(ctx context.Context, q Querier, crypto contentCryp
 			goal  *string
 			keyID *string
 		)
-		if err := tRows.Scan(&sd.id, &sd.subject, &goal, &keyID, &sd.goalReviewedAt, &sd.createdAt, &sd.lastActivityAt, &sd.readsFrom, &sd.outside); err != nil {
+		if err := tRows.Scan(&sd.id, &sd.subject, &goal, &keyID, &sd.goalReviewedAt, &sd.createdAt, &sd.lastActivityAt, &sd.readsFrom, &sd.outside, &sd.itemsSince); err != nil {
 			tRows.Close()
 			return nil, fmt.Errorf("scan inventory thread seed: %w", err)
 		}
@@ -335,9 +337,9 @@ func inventoryWakeupCadence(intervalSec *int, days *string) string {
 	return "once"
 }
 
-func (r *OrchestrationRepo) loadInventoryPinnedDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64, now time.Time) (map[int64]bool, error) {
+func (r *OrchestrationRepo) loadInventoryPinnedDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID, agentID, sessionID int64, now time.Time) (map[int64]bool, error) {
 	pinnedDeckIDs := make(map[int64]bool)
-	docs, err := queryPinnedDocFreshness(ctx, q, &r.crypto, threadID)
+	docs, err := queryPinnedDocFreshness(ctx, q, &r.crypto, threadID, agentID, sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +360,7 @@ func (r *OrchestrationRepo) loadInventoryPinnedDocs(ctx context.Context, q Queri
 	return pinnedDeckIDs, nil
 }
 
-func (r *OrchestrationRepo) loadInventoryActiveDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64, pinnedDeckIDs map[int64]bool) error {
+func (r *OrchestrationRepo) loadInventoryActiveDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, seed handoffThreadSeed, pinnedDeckIDs map[int64]bool) error {
 	dRows, dErr := q.Query(ctx, `
 		SELECT doc.id, doc.thread_id, doc.title, doc.content_key_id, doc.deck_id, COALESCE(d.audience, 'human'), doc.created_at AS doc_date
 		FROM documents doc
@@ -367,9 +369,10 @@ func (r *OrchestrationRepo) loadInventoryActiveDocs(ctx context.Context, q Queri
 		WHERE (doc.thread_id = $1 OR dt.thread_id = $1)
 		  AND doc.archived_at IS NULL
 		  AND (d.id IS NULL OR d.archived_at IS NULL)
+		  AND ($2::timestamptz IS NULL OR COALESCE(dt.attached_at, doc.created_at) >= $2)
 		ORDER BY doc.id DESC
 		LIMIT 8
-	`, threadID)
+	`, seed.id, seed.itemsSince)
 	if dErr == nil {
 		for dRows.Next() {
 			var (
@@ -405,10 +408,10 @@ func (r *OrchestrationRepo) loadInventoryActiveDocs(ctx context.Context, q Queri
 		}
 		dRows.Close()
 	}
-	return r.loadInventoryDecisionDecks(ctx, q, inv, threadID)
+	return r.loadInventoryDecisionDecks(ctx, q, inv, seed)
 }
 
-func (r *OrchestrationRepo) loadInventoryDecisionDecks(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) error {
+func (r *OrchestrationRepo) loadInventoryDecisionDecks(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, seed handoffThreadSeed) error {
 	dkRows, dkErr := q.Query(ctx, `
 		SELECT d.id, d.thread_id, d.title, d.content_key_id,
 		       COALESCE((SELECT MAX(b.updated_at) FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL),
@@ -419,9 +422,10 @@ func (r *OrchestrationRepo) loadInventoryDecisionDecks(ctx context.Context, q Qu
 		  AND d.archived_at IS NULL
 		  AND dt.pinned_at IS NULL
 		  AND d.nature = 'decide'
+		  AND ($2::timestamptz IS NULL OR dt.attached_at >= $2)
 		ORDER BY d.id DESC
 		LIMIT 8
-	`, threadID)
+	`, seed.id, seed.itemsSince)
 	if dkErr != nil {
 		return nil
 	}
@@ -451,15 +455,17 @@ func (r *OrchestrationRepo) loadInventoryDecisionDecks(ctx context.Context, q Qu
 	return nil
 }
 
-func loadInventoryAttachments(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) {
+func loadInventoryAttachments(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, seed handoffThreadSeed) {
 	attRows, attErr := q.Query(ctx, `
 		SELECT att.id, att.name, att.content_key_id, att.content_type, att.size_bytes, `+uploadMessageSQL+`
 		FROM attachments att
 		WHERE att.thread_id = $1
 		  AND att.archived_at IS NULL
+		  AND ($2::timestamptz IS NULL OR att.created_at >= $2
+		       OR EXISTS (SELECT 1 FROM message_files shared WHERE shared.attachment_id = att.id AND shared.message_id >= $3))
 		ORDER BY att.id DESC
 		LIMIT 20
-	`, threadID)
+	`, seed.id, seed.itemsSince, seed.readsFrom)
 	if attErr != nil {
 		return
 	}

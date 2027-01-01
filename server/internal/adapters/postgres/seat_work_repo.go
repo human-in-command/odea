@@ -136,14 +136,17 @@ func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRe
 
 func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messageIDs []int64, sessionID int64, now time.Time) error {
 	type entry struct {
-		threadID, before int64
-		ownerUserID      *int64
-		session          string
+		threadID, first int64
+		ownerUserID     *int64
+		session         string
+	}
+	if err := holdThreads(ctx, querier, `id IN (SELECT asked.thread_id FROM messages asked WHERE asked.id = ANY($1::bigint[]))`, messageIDs); err != nil {
+		return err
 	}
 	var entries []entry
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var entered entry
-		err := rows.Scan(&entered.threadID, &entered.before, &entered.ownerUserID, &entered.session)
+		err := rows.Scan(&entered.threadID, &entered.first, &entered.ownerUserID, &entered.session)
 		entries = append(entries, entered)
 		return err
 	}, `
@@ -152,10 +155,10 @@ func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messag
 			FROM sessions s JOIN agents a ON a.id = s.agent_id JOIN machines m ON m.id = a.machine_id
 			WHERE s.id = $1
 		), asked AS (
-			SELECT thread_id, min(id) - 1 AS before FROM messages WHERE id = ANY($2::bigint[]) GROUP BY thread_id
+			SELECT thread_id, min(id) AS first_id FROM messages WHERE id = ANY($2::bigint[]) GROUP BY thread_id
 		), entered AS (
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-			SELECT asked.thread_id, entrant.agent_id, entrant.id, 'member', $3::timestamptz, NULL, asked.before
+			SELECT asked.thread_id, entrant.agent_id, entrant.id, 'member', `+enteredAtSQL("$3", "asked.thread_id")+`, NULL, asked.first_id
 			FROM asked CROSS JOIN entrant
 			WHERE NOT EXISTS (SELECT 1 FROM thread_participants already
 			                  WHERE already.thread_id = asked.thread_id AND already.agent_id = entrant.agent_id
@@ -172,7 +175,7 @@ func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messag
 	for _, entered := range entries {
 		if _, err := querier.Exec(ctx, `
 			INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode) VALUES ($1, $2, $3, $4, 'push')
-		`+upsertThreadReceiptConflictSQL, sessionID, entered.threadID, entered.before, now); err != nil {
+		`+upsertThreadReceiptConflictSQL, sessionID, entered.threadID, entered.first-1, now); err != nil {
 			return fmt.Errorf("seed the receipt of session %d in thread %d: %w", sessionID, entered.threadID, err)
 		}
 		event, eventData, err := domain.EncodeEventFields(domain.JoinedEvent{
@@ -185,5 +188,5 @@ func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messag
 			return err
 		}
 	}
-	return nil
+	return openPastToApprovedSeats(ctx, querier, `tp.session_id = $1`, sessionID)
 }

@@ -51,6 +51,8 @@ func Register(mux *http.ServeMux, svc *structuresapp.Service, logger *slog.Logge
 	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/archive", handler.handleArchive)
 	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/restore", handler.handleRestore)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions", handler.handlePlaceSession)
+	mux.HandleFunc("GET /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link", handler.handleReadThreadLink)
+	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link", handler.handleLinkThread)
 	return handler
 }
 

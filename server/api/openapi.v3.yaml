@@ -10318,6 +10318,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link:
+    get:
+      operationId: get_ui_crews_crew_id_threads_thread_key_link
+      summary: Read who will read the past of a thread once it is linked to a crew (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: thread_key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: thread_id
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresThreadLinkJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: post_ui_crews_crew_id_threads_thread_key_link
+      summary: Link an existing thread to a crew once its readers are approved (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: thread_key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkThreadBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/decision-delegations:
     get:
       operationId: get_ui_decision_delegations
@@ -26737,6 +26811,56 @@ components:
       additionalProperties: false
       type: object
       title: AgentCrewReadyBody
+    LinkThreadBody:
+      properties:
+        thread_id:
+          type: integer
+          title: Thread Id
+        structure_id:
+          type: integer
+          title: Structure Id
+        version:
+          type: integer
+          title: Version
+        readers:
+          items:
+            $ref: '#/components/schemas/ThreadReader'
+          type: array
+          title: Readers
+        participants:
+          items:
+            type: integer
+          type: array
+          title: Participants
+        lost_invitations:
+          type: integer
+          title: Lost Invitations
+      additionalProperties: false
+      type: object
+      required:
+        - thread_id
+        - structure_id
+        - version
+        - readers
+        - participants
+        - lost_invitations
+      title: LinkThreadBody
+    ThreadReader:
+      properties:
+        party:
+          type: string
+          enum:
+            - outside
+            - owner
+            - owner_agents
+            - seat
+          title: Party
+        seat:
+          type: string
+          title: Seat
+      additionalProperties: false
+      type: object
+      title: ThreadReader
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -37550,6 +37674,25 @@ components:
           type: string
         crew_id:
           type: integer
+        structure_id:
+          type: integer
+        version:
+          type: integer
+    Apiv3StructureLink:
+      type: object
+      required:
+        - crew_id
+        - key
+        - linked_at
+        - structure_id
+        - version
+      properties:
+        crew_id:
+          type: integer
+        key:
+          type: string
+        linked_at:
+          type: string
         structure_id:
           type: integer
         version:
@@ -48759,6 +48902,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Apiv3StructureAgreement'
+        structure_link:
+          $ref: '#/components/schemas/Apiv3StructureLink'
         structure_origin:
           $ref: '#/components/schemas/Apiv3StructureOrigin'
         subject:
@@ -51863,6 +52008,19 @@ components:
           type: integer
         thread_subject:
           type: string
+    StructuresReplacedThreadJSON:
+      type: object
+      required:
+        - closes
+        - id
+        - subject
+      properties:
+        closes:
+          type: boolean
+        id:
+          type: integer
+        subject:
+          type: string
     StructuresStructureChangeAnswerJSON:
       type: object
       required:
@@ -52117,6 +52275,103 @@ components:
           type: string
         why:
           type: string
+    StructuresThreadLinkJSON:
+      type: object
+      required:
+        - access
+        - crew_id
+        - key
+        - lost_invitations
+        - participants
+        - readers
+        - structure_id
+        - subject
+        - thread_id
+        - version
+      properties:
+        access:
+          type: string
+          enum:
+            - free
+            - invitation
+        crew_id:
+          type: integer
+        key:
+          type: string
+        lost_invitations:
+          type: integer
+        participants:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresThreadLinkParticipantJSON'
+        readers:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresThreadLinkReaderJSON'
+        replaced_thread:
+          $ref: '#/components/schemas/StructuresReplacedThreadJSON'
+        structure_id:
+          type: integer
+        subject:
+          type: string
+        thread_id:
+          type: integer
+        version:
+          type: integer
+    StructuresThreadLinkParticipantJSON:
+      type: object
+      required:
+        - foreseen
+        - handle
+        - id
+        - party
+      properties:
+        foreseen:
+          type: boolean
+        handle:
+          type: string
+        id:
+          type: integer
+        party:
+          type: string
+          enum:
+            - outside
+            - owner
+            - owner_agents
+            - seat
+    StructuresThreadLinkReaderJSON:
+      type: object
+      required:
+        - entry
+        - party
+        - sessions
+      properties:
+        entry:
+          type: string
+          enum:
+            - may_enter
+            - present
+        party:
+          type: string
+          enum:
+            - outside
+            - owner
+            - owner_agents
+            - seat
+        seat:
+          type: string
+        seat_name:
+          type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     ThreadSheetItemJSON:
       description: ThreadSheetItemJSON is the wire DTO for an item in UiThreadSheetsPayload.
       type: object
