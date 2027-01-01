@@ -71,12 +71,12 @@ function links(plan: SheetPlan, nodes: ReadonlyMap<string, SheetNode>): Link[] {
   return sheetThreads(plan).flatMap(({ thread, temporary }) => {
     const pill = nodes.get(nodeId('thread', thread.key));
     if (!pill) return [];
-    const joined = thread.participants.map(participantNodeId);
+    const joined = thread.participants.filter((participant) => participant.entry === 'present').map(participantNodeId);
     return thread.participants.flatMap((participant) => {
       const id = participantNodeId(participant);
       const block = nodes.get(id);
       if (!block) return [];
-      const arrow = !temporary && joined.some((other) => above.get(other) === id);
+      const arrow = !temporary && participant.entry === 'present' && joined.some((other) => above.get(other) === id);
       return [{ thread: thread.key, temporary, mayEnter: participant.entry === 'may_enter', arrow, block, pill, side: facingSide(block, pill, pill) }];
     });
   });

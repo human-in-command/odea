@@ -28,6 +28,16 @@ test('a temporary thread and a participant who may enter are told apart', () => 
   assert.deepEqual(of('gestures').map((line) => line.mayEnter), [false, true]);
 });
 
+test('no arrow when one of the two may only enter', () => {
+  const talk = (under, over) => ({
+    seats: [{ key: 'one' }, { key: 'two', above: 'one' }],
+    threads: [{ key: 'talk', participants: [{ party: 'seat', seat: 'one', entry: over }, { party: 'seat', seat: 'two', entry: under }], end: { kind: 'never' } }],
+  });
+  for (const plan of [talk('may_enter', 'present'), talk('present', 'may_enter')]) {
+    assert.ok(sheetLines(plan, placeSheet(plan)).every((line) => !line.head));
+  }
+});
+
 test('ports sit on the edge of their block and never share a point on a card', () => {
   const blocks = new Map(nodes.map((node) => [node.id, node]));
   const seen = new Set();
