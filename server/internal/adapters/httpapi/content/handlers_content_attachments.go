@@ -177,14 +177,7 @@ func extractUIJSONAttachment(writer http.ResponseWriter, request *http.Request) 
 }
 
 func extractJSONAttachment(w http.ResponseWriter, r *http.Request) (contentapp.UploadAttachmentInput, error) {
-	var body struct {
-		Name          string `json:"name"`
-		ContentType   string `json:"content_type"`
-		DataBase64    string `json:"data_base64"`
-		ContentBase64 string `json:"content_base64"`
-		Data          string `json:"data"`
-		Carrier       *bool  `json:"carrier"`
-	}
+	var body attachmentJSONBody
 	if err := httpx.DecodeJSON(w, r, &body, apiv3.AttachmentMaxBytes+1<<20); err != nil {
 		return contentapp.UploadAttachmentInput{}, err
 	}

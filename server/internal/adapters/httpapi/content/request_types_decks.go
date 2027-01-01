@@ -136,11 +136,11 @@ type entrustSecretBody struct {
 	_                   struct{}         `api:"optional"`
 	Secret              httpx.SealedText `json:"secret" api:"hidden"`
 	Value               httpx.SealedText `json:"value"`
-	Note                string           `json:"note" api:"hidden"`
+	Note                string           `json:"note" api:"null"`
 	Label               string           `json:"label"`
 	ForHuman            bool             `json:"for_human"`
 	RecipientSessionIDs []int64          `json:"recipient_session_ids"`
-	TTLSeconds          int              `json:"ttl_seconds" api:"hidden"`
+	TTLSeconds          int              `json:"ttl_seconds"`
 	TTLS                int              `json:"ttl_s" api:"hidden"`
 	TTLMinutes          int              `json:"ttl_minutes"`
 }

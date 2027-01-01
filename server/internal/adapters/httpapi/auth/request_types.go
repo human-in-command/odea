@@ -92,3 +92,9 @@ type setupBody struct {
 	OrganizationName string   `json:"organization_name" api:"null,max=100"`
 	PersonalCode     string   `json:"personal_code" api:"required,max=160"`
 }
+
+type feedbackPatchBody struct {
+	_          struct{} `api:"name=FeedbackPatchIn,optional"`
+	Status     *string  `json:"status" api:"null,enum=open|triaged|resolved|wontfix"`
+	TriageNote *string  `json:"triage_note" api:"null"`
+}

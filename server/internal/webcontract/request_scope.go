@@ -7,11 +7,9 @@ var repositoryRequests = requestScope{
 	// Read by the handler, absent from the document. Only gets shorter.
 	undocumented: map[string]bool{
 		"POST /api/v3/ui/sessions/{session_id}/compact":                                       true,
-		"PATCH /api/v3/admin/feedback/{id}":                                                   true,
 		"POST /api/v3/ui/enroll/{user_code}/approve":                                          true,
 		"PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}":                            true,
 		"PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}": true,
-		"POST /api/v3/threads/{thread_id}/attachments":                                        true,
 		"POST /api/v3/threads/{thread_id}/blocks/{block_id}/status":                           true,
 		"POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict":                          true,
 		"POST /api/v3/threads/{thread_id}/decks/{document_id}/files":                          true,
@@ -57,6 +55,7 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve":   "emptyBody",
 	},
 	silent: map[string]string{
+		"POST /api/v3/threads/{thread_id}/attachments":    "multipart,raw",
 		"POST /api/v3/ui/threads/{thread_id}/attachments": "multipart,json",
 		"POST /api/v3/ui/threads/{thread_id}/messages":    "text",
 	},

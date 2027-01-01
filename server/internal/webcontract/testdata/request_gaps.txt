@@ -1,5 +1,3 @@
-PATCH /api/v3/admin/feedback/{id} | status | hidden
-PATCH /api/v3/admin/feedback/{id} | triage_note | hidden
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} | status | unread | no
 PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | readonly | hidden
 PATCH /api/v3/threads/{thread_id}/goal | goal | hidden
@@ -46,12 +44,8 @@ POST /api/v3/threads | roles | hidden
 POST /api/v3/threads | type | unread | command
 POST /api/v3/threads/{thread_id}/attachments | (multipart) | hidden
 POST /api/v3/threads/{thread_id}/attachments | (raw) | hidden
-POST /api/v3/threads/{thread_id}/attachments | carrier | hidden
 POST /api/v3/threads/{thread_id}/attachments | content_base64 | hidden
-POST /api/v3/threads/{thread_id}/attachments | content_type | hidden
 POST /api/v3/threads/{thread_id}/attachments | data | hidden
-POST /api/v3/threads/{thread_id}/attachments | data_base64 | hidden
-POST /api/v3/threads/{thread_id}/attachments | name | hidden
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals | operation | hidden
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals | version_base | hidden
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks | anchor_version | hidden
@@ -124,10 +118,8 @@ POST /api/v3/threads/{thread_id}/requests | recommended | hidden
 POST /api/v3/threads/{thread_id}/requests | reply_to | hidden
 POST /api/v3/threads/{thread_id}/requests | summary | hidden
 POST /api/v3/threads/{thread_id}/requests | to | hidden
-POST /api/v3/threads/{thread_id}/secrets | note | hidden
 POST /api/v3/threads/{thread_id}/secrets | secret | hidden
 POST /api/v3/threads/{thread_id}/secrets | ttl_s | hidden
-POST /api/v3/threads/{thread_id}/secrets | ttl_seconds | hidden
 POST /api/v3/threads/{thread_id}/sessions | cwd | hidden
 POST /api/v3/threads/{thread_id}/sessions | effort | hidden
 POST /api/v3/threads/{thread_id}/sessions | instruction | hidden
