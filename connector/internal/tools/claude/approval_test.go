@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/machine"
 )
 
 // Throwaway HOME and configuration directory: never the real ~/.claude.json, no claude is spawned.
@@ -288,7 +289,7 @@ func TestSameContents(t *testing.T) {
 }
 
 func TestConfigFile(t *testing.T) {
-	d := t.TempDir()
+	d := machine.RealPath(t.TempDir())
 	home := filepath.Join(d, "home")
 	conf := filepath.Join(d, "conf")
 	_ = os.MkdirAll(conf, 0o755)

@@ -23,7 +23,7 @@ func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
 	if err := os.WriteFile(f, []byte(before), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	repo := filepath.Join(d, "depot")
+	repo := machine.RealPath(filepath.Join(d, "depot"))
 	outsideGit := filepath.Join(d, "ailleurs")
 	for _, x := range []string{filepath.Join(repo, "sous"), outsideGit} {
 		if err := os.MkdirAll(x, 0o755); err != nil {
