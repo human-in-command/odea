@@ -1,6 +1,7 @@
 package postgres_test
 
 import (
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -31,7 +32,11 @@ func (bench *structureBench) openAt(name string, message, session int64, want bo
 func (bench *structureBench) followWaits(now time.Time) int {
 	bench.t.Helper()
 	works := postgres.NewStructureObservationRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
-	followed, err := structuresapp.NewSeatFollower(bench.crews, works, nil, fixedClock{now}).FollowSeatWaits(bench.ctx)
+	desk := structuresapp.NewAgreementDesk(postgres.NewTxManager(bench.pool), structuresapp.AgreementStores{
+		Agreements: bench.crews, Waits: bench.crews, Relays: bench.crews, Works: works, Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Callers: bench.crews,
+	}, fixedClock{now}, slog.New(slog.DiscardHandler))
+	desk.SetGestures(nil, nil, bench.messaging())
+	followed, err := structuresapp.NewSeatFollower(bench.crews, works, desk, nil, fixedClock{now}).FollowSeatWaits(bench.ctx)
 	if err != nil {
 		bench.t.Fatalf("follow the waits: %v", err)
 	}

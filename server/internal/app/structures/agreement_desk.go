@@ -26,6 +26,7 @@ type AgreementDesk struct {
 	settler    agreementSettler
 	txMgr      ports.TxManager
 	agreements structuresports.AgreementRepository
+	waits      structuresports.AgreementWaitRepository
 	relays     structuresports.RelayRepository
 	works      structuresports.CrewWorkRepository
 	crews      structuresports.CrewRepository
@@ -43,7 +44,7 @@ type AgreementDesk struct {
 func NewAgreementDesk(txMgr ports.TxManager, stores AgreementStores, clock ports.Clock, logger *slog.Logger) *AgreementDesk {
 	return &AgreementDesk{
 		settler: agreementSettler{agreements: stores.Agreements, relays: stores.Relays, clock: clock},
-		txMgr:   txMgr, agreements: stores.Agreements, relays: stores.Relays, works: stores.Works, crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, callers: stores.Callers, names: stores.Names,
+		txMgr:   txMgr, agreements: stores.Agreements, waits: stores.Waits, relays: stores.Relays, works: stores.Works, crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, callers: stores.Callers, names: stores.Names,
 		clock: clock, logger: logger,
 	}
 }
@@ -115,6 +116,13 @@ func (desk *AgreementDesk) nameTargets(ctx context.Context, targets []domain.Agr
 }
 
 func (desk *AgreementDesk) askAgain(ctx context.Context, waiting *domain.CrewAgreement, asked domain.CrewAgreement, kept domain.KeptGesture) error {
+	wentUp, err := desk.wentUpFrom(ctx, *waiting, asked.Approver)
+	if err != nil {
+		return err
+	}
+	if wentUp {
+		asked.Approver, asked.Approvers = waiting.Approver, waiting.Approvers
+	}
 	hasNewApprover := waiting.Approver != asked.Approver
 	if waiting.State != domain.CrewAgreementPending || (!hasNewApprover && waiting.Request == asked.Request) {
 		return nil
@@ -141,7 +149,15 @@ func (desk *AgreementDesk) signal(ctx context.Context, agreement domain.CrewAgre
 	if err != nil {
 		return err
 	}
-	return desk.seats.TellSession(ctx, sessionID, agreement.AskLine(kept.Asker.Address(), kept.Reason, isReader), desk.clock.Now().UTC())
+	told, err := desk.callers.GetStructureCaller(ctx, agreement.OwnerUserID, sessionID)
+	if err != nil {
+		return err
+	}
+	now := desk.clock.Now().UTC()
+	if err := desk.waits.SaveAgreementWait(ctx, domain.NewAgreementWait(agreement, now, told.Lineage)); err != nil {
+		return err
+	}
+	return desk.seats.TellSession(ctx, sessionID, agreement.AskLine(kept.Asker.Address(), kept.Reason, isReader), now)
 }
 
 func (desk *AgreementDesk) isReader(ctx context.Context, sessionID, threadID int64) (bool, error) {

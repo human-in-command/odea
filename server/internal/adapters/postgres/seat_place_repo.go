@@ -34,14 +34,14 @@ func (r *CrewRepo) listSeatPlaces(ctx context.Context, crewID int64, openRequest
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var place domain.SeatPlaceLoad
 		var seat string
-		if err := rows.Scan(&place.HoldID, &seat, &place.SessionID, &place.IsAwake, &place.OpenRequests); err != nil {
+		if err := rows.Scan(&place.HoldID, &seat, &place.SessionID, &place.Lineage, &place.IsAwake, &place.OpenRequests); err != nil {
 			return err
 		}
 		place.Seat = domain.SeatKey(seat)
 		places = append(places, place)
 		return nil
 	}, `
-		SELECT h.id, h.seat_key, COALESCE(relay.id, 0), relay.id IS NOT NULL AND relay.ended_at IS NULL, `+openRequestsSQL+`
+		SELECT h.id, h.seat_key, COALESCE(relay.id, 0), COALESCE(h.lineage_id, 0), relay.id IS NOT NULL AND relay.ended_at IS NULL, `+openRequestsSQL+`
 		FROM seat_holds h
 		LEFT JOIN session_lineages l ON l.id = h.lineage_id
 		LEFT JOIN sessions relay ON relay.id = l.current_session_id

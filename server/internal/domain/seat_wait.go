@@ -32,10 +32,11 @@ func (wait SeatWait) movesUpAt(within time.Duration) time.Time {
 }
 
 func (wait SeatWait) PassedTo(receiver RequestReceiver, moment time.Time) SeatWait {
-	if slices.Contains(wait.LeftSeats, receiver.Seat) {
+	if receiver.Seat != wait.Seat && slices.Contains(wait.LeftSeats, receiver.Seat) {
 		return wait
 	}
 	passed := SeatWait{Seat: receiver.Seat, AskedAt: moment, LeftSeats: slices.Clone(wait.LeftSeats), HasAnnounced: wait.HasAnnounced}
+	passed.LeftSeats = slices.DeleteFunc(passed.LeftSeats, func(left SeatKey) bool { return left == receiver.Seat })
 	if receiver.Seat != wait.Seat {
 		passed.LeftSeats = append(passed.LeftSeats, wait.Seat)
 	}

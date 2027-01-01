@@ -30,7 +30,8 @@ func (r *CrewRepo) ListFollowedCrews(ctx context.Context) ([]int64, error) {
 		SELECT c.id FROM crews c
 		WHERE c.removed_at IS NULL
 		  AND (EXISTS (SELECT 1 FROM seat_holds held WHERE held.crew_id = c.id AND held.ended_at IS NULL)
-		       OR EXISTS (SELECT 1 FROM seat_waits wait WHERE wait.crew_id = c.id AND wait.seat_key IS NOT NULL))
+		       OR EXISTS (SELECT 1 FROM seat_waits wait WHERE wait.crew_id = c.id AND wait.seat_key IS NOT NULL)
+		       OR EXISTS (SELECT 1 FROM crew_agreements asked WHERE asked.crew_id = c.id AND asked.state = 'pending' AND asked.approver_seat_key IS NOT NULL))
 		ORDER BY c.id
 	`); err != nil {
 		return nil, fmt.Errorf("list the crews whose requests are followed: %w", err)
@@ -116,9 +117,7 @@ func scanAwaitedRequest(rows pgx.Rows) (domain.AwaitedRequest, error) {
 	request.Holder, request.Requester = holder.read(), requester.read()
 	request.Wait.Seat, request.Wait.RemindedAt = domain.SeatKey(seat), derefTime(remindedAt)
 	request.HolderPause.ResumedAt, request.RequesterPause.ResumedAt = derefTime(holderResumed), derefTime(requesterResumed)
-	for _, key := range left {
-		request.Wait.LeftSeats = append(request.Wait.LeftSeats, domain.SeatKey(key))
-	}
+	request.Wait.LeftSeats = seatKeys(left)
 	if startedAt != nil && announced != nil {
 		request.Wait.AnnouncedUntil = startedAt.Add(time.Duration(*announced) * time.Minute)
 	}
@@ -159,21 +158,13 @@ func (r *CrewRepo) RemindRequest(ctx context.Context, crewID int64, request doma
 }
 
 func (r *CrewRepo) saveRequestWait(ctx context.Context, crewID, statusID int64, wait domain.SeatWait) error {
-	left := make([]string, 0, len(wait.LeftSeats))
-	for _, key := range wait.LeftSeats {
-		left = append(left, string(key))
-	}
-	var remindedAt *time.Time
-	if !wait.RemindedAt.IsZero() {
-		remindedAt = &wait.RemindedAt
-	}
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, reminded_at, has_announced, left_seats)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		ON CONFLICT (request_status_id) WHERE request_status_id IS NOT NULL
 		DO UPDATE SET crew_id = EXCLUDED.crew_id, seat_key = EXCLUDED.seat_key, asked_at = EXCLUDED.asked_at,
 		              reminded_at = EXCLUDED.reminded_at, has_announced = EXCLUDED.has_announced, left_seats = EXCLUDED.left_seats
-	`, crewID, statusID, nonEmptyStringPtr(string(wait.Seat)), wait.AskedAt, remindedAt, wait.HasAnnounced, left); err != nil {
+	`, crewID, statusID, nonEmptyStringPtr(string(wait.Seat)), wait.AskedAt, timeOrNull(wait.RemindedAt), wait.HasAnnounced, seatTexts(wait.LeftSeats)); err != nil {
 		return fmt.Errorf("keep since when crew %d waits for request status %d: %w", crewID, statusID, err)
 	}
 	return nil
