@@ -240,7 +240,7 @@ export function openInvitation(code: string | null | undefined, connected: { log
 
   clear(screen).appendChild(h('form', { class: 'lock-box pp-arrival', onsubmit: doSend, autocomplete: 'on' },
     h('div', { class: 'wordmark' },
-      h('img', { class: 'mark', src: '/static/icons/constellation.svg', alt: '', width: 28, height: 28 }),
+      h('img', { class: 'mark', src: '/static/icons/icon-64.png?v=3', alt: '', width: 28, height: 28 }),
       h('span', { class: 'mot', text: 'Odea' })),
     title,
     c.el, created, msg,
