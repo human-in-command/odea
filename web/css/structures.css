@@ -425,6 +425,7 @@
   #view-structures .st-notice { bottom: 96px; flex-wrap: wrap; width: calc(100% - 32px); }
   #view-structures .st-panel .st-cells small { font-size: 10px; }
   #view-structures .st-meta { font-size: 12px; }
+  #view-structures .st-panel .btn { min-height: 44px; }
   #view-structures .st-panel .st-cells span { font-size: 15px; }
   #view-structures .st-mini { top: auto; bottom: 16px; width: 104px; height: 64px; }
   #view-structures .st-panel {

@@ -10,6 +10,8 @@ document.body.appendChild(view);
 const { loadStructures } = await import('../../../web/js/structures/structures.ts');
 const { source } = await import('../../../web/js/structures/structure-source.ts');
 const { server } = await import('./structure-memory.mjs');
+const { tp } = await import('../../../web/js/i18n/i18n-pure.ts');
+const { readyText } = await import('../../../web/js/structures/structure-waiting-pure.ts');
 
 await loadStructures();
 const stage = view.querySelector('.st-stage');
@@ -189,28 +191,33 @@ test('reload is offered for a version conflict only, never for a refused plan', 
   source.save = save;
 });
 
-test('a change that takes from held seats is applied only once confirmed', async () => {
-  view.textContent = '';
-  await loadStructures();
-  const { save } = source;
-  const act = (name) => view.querySelectorAll('button').find((button) => button.dataset.act === name);
-  const asked = [];
-  source.save = async (sent, confirm) => {
-    asked.push(Boolean(confirm));
-    const held = [{ crew_id: 4, crew_name: 'Shop', seats: [{ key: 'billing', name: 'Billing', sessions: 1 }] }];
-    if (!confirm) throw { body: { error: 'confirmation_required', why: 'Held.', details: { held_seats: held } } };
-    return save(sent);
-  };
-  press(node('seat:billing'));
-  view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2').click();
-  act('save').click();
-  await new Promise((done) => setImmediate(done));
-  assert.match(view.querySelector('.st-notice').textContent, /« Shop » : Billing \(1\)/);
-  act('confirm').click();
-  await new Promise((done) => setImmediate(done));
-  assert.deepEqual(asked, [false, true]);
-  assert.equal(act('confirm'), undefined);
-  source.save = save;
+test('a waiting change is listed with its seats, and applied at once on request', async () => {
+  const { load, applyWaiting } = source;
+  const waiting_change = { change_id: 9, gesture: 'remove', structure_id: 1, version: 2, since: new Date().toISOString(),
+    seats: [{ seat: 'billing', name: 'Billing', sessions: 'every', ready: 1, expected: 2 }] };
+  const crew = { id: 4, name: 'Shop', mode: 'block', version: 1, holders: { billing: 2 } };
+  let waits = true;
+  const applied = [];
+  source.load = async () => ({ ...server.view, crews: [waits ? { ...crew, waiting_change } : crew] });
+  source.applyWaiting = async (id) => { applied.push(id); waits = false; };
+  await freshSheet();
+  assert.match(view.querySelector('.st-notice').textContent, /En attente : Shop/);
+  named('crews').click();
+  await tick();
+  assert.match(view.querySelector('.st-panel').textContent, /Retrait en attente.*Billing : 1 sur 2 prêts/);
+  assert.equal(readyText({ ready: 0, expected: 1 }), '0 sur 1 prêt');
+  source.applyWaiting = async () => { throw { body: { error: 'conflict', why: 'Nothing waits.' } }; };
+  act('apply-now').click();
+  await tick();
+  assert.ok(view.querySelector('.st-panel').textContent.includes(tp('structures.problem_failed')));
+  source.applyWaiting = async (id) => { applied.push(id); waits = false; };
+  act('apply-now').click();
+  await tick();
+  await tick();
+  assert.deepEqual(applied, [4]);
+  assert.equal(act('apply-now'), undefined);
+  assert.equal(view.querySelector('.st-notice').hidden, true);
+  Object.assign(source, { load, applyWaiting });
 });
 
 test('the lists open in the panel, and a chosen crew shows its holders', async () => {
@@ -305,38 +312,6 @@ test('the name opens the panel of the structure, and an empty purpose is shown t
   source.load = load;
 });
 
-test('a confirmation is withdrawn once what it was asked about changes', async () => {
-  const { load, save, validate } = source;
-  source.save = async () => { throw { body: { error: 'confirmation_required', why: 'Held.' } }; };
-  for (const edited of [true, false]) {
-    source.load = load;
-    await freshSheet();
-    press(node('seat:billing'));
-    view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2').click();
-    act('save').click();
-    await tick();
-    assert.ok(act('confirm'));
-    await loadStructures();
-    assert.ok(act('confirm'), 'nothing changed');
-    if (!edited) continue;
-    source.load = async () => ({ ...server.view, version: server.view.version + 1 });
-    await loadStructures();
-    assert.equal(act('confirm'), undefined);
-    assert.equal(act('save').disabled, false);
-  }
-  source.load = load;
-  source.validate = async () => { throw { body: { error: 'confirmation_required', why: 'Held.' } }; };
-  server.view = { ...server.view, state: 'draft', missing: undefined };
-  await freshSheet();
-  act('validate').click();
-  await tick();
-  assert.ok(act('confirm'));
-  source.load = async () => ({ ...server.view, crews: [{ id: 1, name: 'North', mode: 'block', version: 1, holders: { billing: 1 } }] });
-  await loadStructures();
-  assert.equal(act('confirm'), undefined);
-  Object.assign(source, { load, save, validate });
-});
-
 test('a name and a purpose typed while a save is on its way are kept', async () => {
   await freshSheet();
   const { save } = source;
@@ -362,39 +337,6 @@ test('a name and a purpose typed while a save is on its way are kept', async () 
   source.save = save;
 });
 
-test('a confirmation is never offered for a plan edited since it was sent', async () => {
-  await freshSheet();
-  const { save } = source;
-  let refuse;
-  source.save = () => new Promise((_, fail) => { refuse = () => fail({ body: { error: 'confirmation_required', why: 'Held.' } }); });
-  const pick = (value) => view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.field === value).click();
-  press(node('seat:billing'));
-  pick('held_by:2');
-  act('save').click();
-  pick('held_by:0');
-  refuse();
-  await tick();
-  assert.equal(act('confirm'), undefined);
-  assert.equal(act('save').disabled, false);
-  source.save = save;
-});
-
-test('a confirmation stays when the crews moved before the change was sent', async () => {
-  const { load, save } = source;
-  source.load = load;
-  await freshSheet();
-  press(node('seat:billing'));
-  view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2').click();
-  source.load = async () => ({ ...server.view, crews: [{ id: 1, name: 'North', mode: 'block', version: 1, holders: { billing: 1 } }] });
-  await loadStructures();
-  source.save = async () => { throw { body: { error: 'confirmation_required', why: 'Held.' } }; };
-  act('save').click();
-  await tick();
-  await loadStructures();
-  assert.ok(act('confirm'));
-  Object.assign(source, { load, save });
-});
-
 test('a structure a crew follows cannot be archived, and one no crew follows sends its reason', async () => {
   const within = (tag) => view.querySelector('.st-panel').querySelectorAll(tag);
   const button = (name) => within('button').find((entry) => entry.dataset.act === name);
@@ -414,8 +356,122 @@ test('a structure a crew follows cannot be archived, and one no crew follows sen
   assert.ok(server.calls.includes(`archive ${server.view.id} Replaced`));
 });
 
+test('a version with a request shows the request, and cannot be validated', async () => {
+  const { load } = source;
+  const status = () => view.querySelector('.st-status').textContent;
+  let request = { state: 'pending' };
+  source.load = async () => ({ ...server.view, state: 'draft', request });
+  await freshSheet();
+  assert.equal(status(), tp('structures.request_pending'));
+  assert.equal(act('validate').disabled, true);
+  request = { state: 'refused', reason: 'Too many seats.' };
+  await loadStructures();
+  assert.equal(status(), tp('structures.request_refused'));
+  assert.match(view.querySelector('.st-notice').textContent, /Too many seats\./);
+  press(node('seat:billing'));
+  const brief = view.querySelector('.st-panel').querySelector('textarea');
+  brief.value = 'Typed while asked';
+  brief.dispatchEvent({ type: 'change' });
+  request = { state: 'outdated' };
+  await loadStructures();
+  assert.equal(status(), tp('structures.status_draft'));
+  assert.equal(view.querySelector('.st-panel').querySelector('textarea').value, 'Typed while asked');
+  act('save').click();
+  await tick();
+  source.load = load;
+});
+
+const seated = (held) => [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: { billing: held } }];
+const inPanel = (name) => view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.act === name);
+
+test('placing an agent keeps unsaved edits and shows the new count', async () => {
+  await freshSheet();
+  const { load, place } = source;
+  let held = 0;
+  source.load = async () => ({ ...server.view, holders: undefined, crews: seated(held) });
+  source.place = async () => { held = 1; };
+  server.running = [{ id: 9, name: 'codex', repo: 'demo', machine: 'box', state: 'idle' }];
+  await loadStructures();
+  press(node('seat:billing'));
+  const brief = view.querySelector('.st-panel').querySelector('textarea');
+  brief.value = 'Typed and not saved';
+  brief.dispatchEvent({ type: 'change' });
+  inPanel('seat-place').click();
+  await tick();
+  inPanel('seat-pick').click();
+  await tick();
+  assert.equal(view.querySelector('.st-panel').querySelector('textarea').value, 'Typed and not saved');
+  assert.ok(act('save'));
+  assert.match(node('seat:billing').textContent, /1\//);
+  Object.assign(source, { load, place });
+  delete server.running;
+  act('save').click();
+  await tick();
+});
+
+test('a phone reads a seat, and launches or places an agent in it', async () => {
+  const { load } = source;
+  const wide = globalThis.matchMedia;
+  source.load = async () => ({ ...server.view, holders: undefined, crews: seated(0) });
+  globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+  await freshSheet();
+  press(node('seat:billing'));
+  assert.equal(view.querySelector('.st-panel').querySelector('textarea'), null);
+  assert.ok(inPanel('seat-launch'));
+  assert.ok(inPanel('seat-place'));
+  globalThis.matchMedia = wide;
+  source.load = load;
+});
+
 test('the purpose field says who reads it', async () => {
   await freshSheet();
   view.querySelectorAll('button').find((button) => button.dataset.list === 'about').click();
   assert.match(view.querySelector('.st-panel').textContent, /Les agents lisent cette phrase pour savoir à qui s’adresser\./);
+});
+
+test('a phone offers no Validate, and still shows why a request was refused', async () => {
+  const { load } = source;
+  const wide = globalThis.matchMedia;
+  source.load = async () => ({ ...server.view, state: 'draft', request: { state: 'refused', reason: 'Too many seats.' } });
+  globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+  await freshSheet();
+  assert.equal(Boolean(act('validate')), false);
+  assert.equal(view.querySelector('.st-notice').hidden, false);
+  assert.match(view.querySelector('.st-notice').textContent, /Too many seats\./);
+  globalThis.matchMedia = wide;
+  await freshSheet();
+  assert.equal(Boolean(act('validate')), true);
+  source.load = load;
+});
+
+test('a crew that follows an earlier version is counted and limited by it', async () => {
+  const { load } = source;
+  source.load = async () => ({ ...server.view, version: 9, holders: undefined, crews: [{ ...seated(1)[0], version: 7 }] });
+  const { plan } = server.view.structure;
+  server.followed = { structure: { plan: { ...plan, seats: plan.seats.map((seat) => (seat.key === 'billing' ? { ...seat, held_by: 1 } : seat)) } } };
+  await freshSheet();
+  press(node('seat:billing'));
+  await tick();
+  assert.ok(server.calls.includes(`version ${server.view.id} 7`));
+  assert.equal(inPanel('seat-launch').disabled, true);
+  server.followed = { structure: { plan: { ...plan, seats: plan.seats.filter((seat) => seat.key !== 'billing') } } };
+  source.load = async () => ({ ...server.view, version: 9, holders: undefined, crews: [{ ...seated(0)[0], version: 8 }] });
+  await freshSheet();
+  press(node('seat:billing'));
+  await tick();
+  assert.equal(Boolean(inPanel('seat-launch')), false);
+  assert.match(view.querySelector('.st-panel').textContent, /L’équipe suit la version 8, qui n’a pas ce poste\./);
+  delete server.followed;
+  source.load = load;
+});
+
+test('only a pending request keeps Validate off, and says where to answer', async () => {
+  const { load } = source;
+  for (const state of ['pending', 'refused', 'closed', 'outdated']) {
+    source.load = async () => ({ ...server.view, state: 'draft', request: { state } });
+    await freshSheet();
+    assert.equal(act('validate').disabled, state === 'pending', state);
+    assert.equal(view.querySelector('.st-notice').textContent.includes(tp('structures.request_answer')), state === 'pending', state);
+  }
+  source.load = load;
 });

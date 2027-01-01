@@ -14,7 +14,7 @@ export interface Seat {
   held_by: number | 'unlimited';
   reinforce_at?: number;
   sessions_under?: number;
-  opens_threads?: { total: number | 'unlimited'; templates?: { template: string; at_most?: number }[]; on_request_of?: ('owner_agents' | 'outside')[] };
+  opens_threads?: { total?: number | 'unlimited' | null; templates?: { template: string; at_most?: number }[]; on_request_of?: ('owner_agents' | 'outside')[] };
   questions_owner: boolean;
   answer_within: string;
   sessions_end: 'when_stopped' | 'when_delivered';
@@ -63,10 +63,10 @@ export function limitText(value: number | 'unlimited' | undefined): string {
 }
 
 export function seatFacts(seat: Seat): Fact[] {
-  const opens = seat.opens_threads?.total ?? 0;
+  const opens = seat.opens_threads?.total ?? 'unlimited';
   const fact = (id: Fact['id'], short: string, label: string, full: string, icon: string = id): Fact => ({ id, icon, short, label, full });
   const threads = fact('threads', opens === 0 ? tp('structures.none') : limitText(opens), tp('structures.cell_threads'),
-    opens === 0 ? tp('structures.opens_none') : tp('structures.opens_most', { count: limitText(opens) }));
+    opens === 0 ? tp('structures.opens_none') : opens === 'unlimited' ? tp('structures.opens_free') : tp('structures.opens_most', { count: limitText(opens) }));
   const under = seat.sessions_under === undefined ? [] : [fact('under', String(seat.sessions_under), tp('structures.cell_under'),
     tp('structures.under_most', { count: seat.sessions_under }))];
   const ends = seat.sessions_end === 'when_delivered';
