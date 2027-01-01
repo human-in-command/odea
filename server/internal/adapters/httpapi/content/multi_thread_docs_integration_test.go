@@ -513,7 +513,7 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	}
 	guestThreadID := int64(gwThBody["id"].(float64))
 
-	code, gwCreateBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways", guestThreadID), map[string]any{
+	code, gwCreateBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", guestThreadID), map[string]any{
 		"name":        "Partner Guest",
 		"permissions": "read_write",
 		"duration_h":  24,
@@ -1038,7 +1038,7 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if code != http.StatusForbidden || errorCode(gwPatchAgentErr) != "guest_thread_human_only" {
 		t.Fatalf("agent PATCH edit on guest thread expected 403 guest_thread_human_only, got status=%d code=%s body=%s", code, errorCode(gwPatchAgentErr), raw)
 	}
-	code, _, raw = doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/threads/%d", threadAID, deckAID, guestThreadID), map[string]any{
+	code, _, raw = doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/decks/%d/threads/%d", threadAID, deckAID, guestThreadID), map[string]any{
 		"access_mode": "read",
 	}, ownerUIHdr)
 	if code != http.StatusOK {
