@@ -3,6 +3,7 @@ package domain
 import (
 	"math"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -79,6 +80,21 @@ func KeyCreditWindow(acc ToolAccount, sessions []UsageScreenSessionInput, now ti
 		ToolAccountID: acc.ID, WindowName: "credit", Utilization: &share, Used: &used, Limit: &limit,
 		StartsAt: &start, ResetsAt: &end, MeasuredAt: now, Source: QuotaSourceEstimate,
 	}, true
+}
+
+func AtLeastMeasured(estimate QuotaWindow, windows []QuotaWindow, now time.Time) QuotaWindow {
+	for _, measure := range windows {
+		if measure.ToolAccountID != estimate.ToolAccountID || !strings.EqualFold(measure.WindowName, estimate.WindowName) ||
+			measure.Scope != estimate.Scope || (measure.ResetsAt != nil && !measure.ResetsAt.After(now)) {
+			continue
+		}
+		reading, measured := readLaunchWindow(measure, now)
+		if measured && reading.share > *estimate.Utilization {
+			share, used := reading.share, *estimate.Limit*reading.share/100
+			estimate.Utilization, estimate.Used = &share, &used
+		}
+	}
+	return estimate
 }
 
 func PauseBeforeRenewal(acc ToolAccount, pause AccountBackoff, now time.Time, loc *time.Location) AccountBackoff {

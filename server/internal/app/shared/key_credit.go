@@ -43,7 +43,7 @@ func (k *KeyCredit) With(ctx context.Context, ownerUserID int64, accounts []doma
 	out := append([]domain.QuotaWindow{}, quotas...)
 	for _, acc := range accounts {
 		if window, estimated := domain.KeyCreditWindow(acc, sessions, now, k.Location); estimated {
-			out = append(out, window)
+			out = append(out, domain.AtLeastMeasured(window, quotas, now))
 		}
 	}
 	return out

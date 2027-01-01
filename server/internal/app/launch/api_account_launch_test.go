@@ -310,3 +310,52 @@ func TestANamedKeyEstimatedFullStillLaunches(t *testing.T) {
 		t.Fatalf("spawn parameters = %+v, %v", params, err)
 	}
 }
+
+func TestAKeyMeasuredFullIsNotPickedOnAnEmptyEstimate(t *testing.T) {
+	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+	keyID, planID := int64(101), int64(102)
+	half, full, resets := 50.0, 100.0, now.Add(time.Hour)
+	repo := &lot1aOrchRepo{
+		toolAccounts: []domain.ToolAccount{
+			{
+				ID: keyID, OwnerUserID: 1, Provider: "anthropic", Label: "Work key", Key: "anthropic:api:0011",
+				Type: domain.AccountTypeAPI, BillingTier: domain.BillingTierPaid,
+				UnusedCredit: apiv3.UnusedCreditLost, CreditPerMonthUSD: 100, CreditRenewsOn: "2027-01-01",
+			},
+			{ID: planID, OwnerUserID: 1, Provider: "anthropic", Label: "Plan", Key: "anthropic:plan", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid},
+		},
+		installations: []domain.Installation{{
+			ID: 1, MachineID: 10, MachineName: "nomade", Tool: "pi",
+			Capabilities: []byte(`{"parallel_accounts":"yes","models":["claude-sonnet-5-5"]}`),
+			Accounts: []domain.InstallationAccount{
+				{InstallationID: 1, ToolAccountID: keyID, Provider: "anthropic", Models: json.RawMessage(`["claude-sonnet-5-5"]`)},
+				{InstallationID: 1, ToolAccountID: planID, Provider: "anthropic", Models: json.RawMessage(`["claude-sonnet-5-5"]`)},
+			},
+		}},
+		quotas: []domain.QuotaWindow{{ToolAccountID: planID, WindowName: "5h", Utilization: &half, MeasuredAt: now, ResetsAt: &resets}},
+	}
+	machines := &lot1aMachineRepo{machines: map[string]domain.Machine{"nomade": {ID: 10, OwnerUserID: 1, Name: "nomade"}}}
+	svc := newTestService(stubTxManager{}, lot1aStores(repo), lot1aAccountStores(repo), machines, &lot1aSessionRepo{}, nil, &recordingEventBus{}, &stubClock{now: now})
+	svc.stores.KeyCredit = &shared.KeyCredit{Usage: spentKeyUsage{}}
+	picked := func() int64 {
+		launched, err := svc.LaunchSession(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"},
+			LaunchSessionInput{Machine: "nomade", Tool: "pi", Model: "claude-sonnet-5-5", Role: "Worker"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var params apiv3.SpawnParameters
+		if err := json.Unmarshal(launched.Action.Parameters, &params); err != nil {
+			t.Fatal(err)
+		}
+		return params.ToolAccountID
+	}
+	if got := picked(); got != keyID {
+		t.Fatalf("with no measure the key goes first, got account %d", got)
+	}
+	repo.quotas = append(repo.quotas, domain.QuotaWindow{
+		ToolAccountID: keyID, WindowName: "credit", Utilization: &full, Used: &full, Limit: &full, MeasuredAt: now,
+	})
+	if got := picked(); got != planID {
+		t.Fatalf("a key measured full is picked: %d", got)
+	}
+}
