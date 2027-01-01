@@ -10,14 +10,14 @@
           "name": "operation",
           "type": "string",
           "optional": true,
-          "help": "without anything, the list; a number or an exact name shows that structure; new | edit | validate write"
+          "help": "without anything, the list; a number or an exact name shows that structure; new | edit | validate | archive write"
         },
         {
           "name": "target",
           "type": "string",
           "optional": true,
           "rest": true,
-          "help": "with edit and validate: the number or the exact name of the structure"
+          "help": "with edit, validate and archive: the number or the exact name of the structure"
         }
       ],
       "opts": [
@@ -37,7 +37,7 @@
           ],
           "type": "string",
           "value": "text",
-          "help": "with edit and validate, required: the fact that calls for this change, and what you do not know; the owner reads it beside the change (500 characters at most)",
+          "help": "with edit, validate and archive, required: the fact that calls for this change, and what you do not know; the owner reads it beside the change (500 characters at most)",
           "max": 500
         },
         {
@@ -56,9 +56,10 @@
       "write_operations": [
         "new",
         "edit",
-        "validate"
+        "validate",
+        "archive"
       ],
-      "example": "odea structure                                    list the structures\nodea structure 5                                  seats, who holds them, threads, crews, and what changes from the version crews follow; if you hold a seat, the load of the seats under yours\nodea structure 5 --json > support.json            the plan as text, ready to be changed and sent back\nodea structure new --file support.json            create a draft\nodea structure edit 5 --version 3 --reason \"Billing had 40 requests waiting this week; I do not know if it lasts\" --file support.json\nodea structure validate 5 --version 4 --reason \"Two weeks without a blocked request\"\n                                                  ask the owner to validate it: crews follow it once they agree\nWhat an edit does not show nor change: the document behind a pinned key and the positions on the sheet stay those of the version you started from.\nWhat you may not do alone waits for the owner, and nothing changes meanwhile: the answer gives the number of the request, and the reply of the owner reaches you in your session."
+      "example": "odea structure                                    list the structures\nodea structure 5                                  seats, who holds them, threads, crews, and what changes from the version crews follow; if you hold a seat, the load of the seats under yours\nodea structure 5 --json > support.json            the plan as text, ready to be changed and sent back\nodea structure new --file support.json            create a draft\nodea structure edit 5 --version 3 --reason \"Billing had 40 requests waiting this week; I do not know if it lasts\" --file support.json\nodea structure validate 5 --version 4 --reason \"Two weeks without a blocked request\"\n                                                  ask the owner to validate it: crews follow it once they agree\nodea structure archive 5 --reason \"No crew has followed it for a month\"\n                                                  ask the owner to archive it: nothing is erased, and only they restore it\nWhat an edit does not show nor change: the document behind a pinned key and the positions on the sheet stay those of the version you started from.\nWhat you may not do alone waits for the owner, and nothing changes meanwhile: the answer gives the number of the request, and the reply of the owner reaches you in your session."
     },
     {
       "name": "crew",

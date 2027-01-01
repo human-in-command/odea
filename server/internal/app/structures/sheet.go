@@ -81,6 +81,18 @@ func (s *Service) ValidateForAgent(ctx context.Context, actor domain.Actor, stru
 	return s.writtenSheet(ctx, actor, editor, caller, view, view.Record.FollowedVersion(), err)
 }
 
+func (s *Service) ArchiveForAgent(ctx context.Context, actor domain.Actor, structureID int64, reason string) (domain.StructureSheet, error) {
+	editor, caller, err := s.agentCaller(ctx, actor)
+	if err != nil {
+		return domain.StructureSheet{}, err
+	}
+	if refusal := domain.CheckStructureRequestReason(reason); refusal != nil {
+		return domain.StructureSheet{}, refusal
+	}
+	view, err := s.Archive(ctx, actor, structureID, reason)
+	return s.writtenSheet(ctx, actor, editor, caller, view, view.Version.Number, err)
+}
+
 func (s *Service) agentCaller(ctx context.Context, actor domain.Actor) (domain.StructureEditor, domain.StructureCaller, error) {
 	editor, refusal := domain.StructureEditorOf(actor)
 	if refusal != nil {

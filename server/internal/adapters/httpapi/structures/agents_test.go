@@ -82,3 +82,18 @@ func TestAnAgentAsksForAValidation(t *testing.T) {
 		t.Errorf("asked without a reason = %d %s", bare.Code, bare.Body)
 	}
 }
+
+func TestAnAgentAsksToArchiveAStructure(t *testing.T) {
+	store := &oneStructure{}
+	callAsAgent(store, http.MethodPost, "/structures", `{"structure":{`+draftText+`}}`)
+	if bare := callAsAgent(store, http.MethodPost, "/structures/5/archive", `{}`); bare.Code != http.StatusUnprocessableEntity {
+		t.Errorf("asked without a reason = %d %s", bare.Code, bare.Body)
+	}
+	asked := callAsAgent(store, http.MethodPost, "/structures/5/archive", `{"reason":"Nobody follows it"}`)
+	if got := asked.Body.String(); asked.Code != http.StatusCreated || !strings.Contains(got, `"gesture":"archive"`) || !strings.Contains(got, "The structure stays in use until they agree.") {
+		t.Errorf("asked = %d %s", asked.Code, got)
+	}
+	if store.record.ArchivedAt != nil {
+		t.Error("the structure is archived before the owner answered")
+	}
+}
