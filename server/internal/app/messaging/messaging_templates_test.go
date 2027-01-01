@@ -120,7 +120,8 @@ func TestTheRuleKnowsWhichTemplateOpensTheThread(t *testing.T) {
 	repo := &createWithoutMeRepo{stubLifecycleLeaveRepo: &stubLifecycleLeaveRepo{}}
 	rule := &entryRule{isForeseen: true}
 	svc := serviceFor(repo, time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC))
-	svc.stores.CrewTemplates = reviewTemplateStore()
+	templates := reviewTemplateStore()
+	svc.stores.CrewTemplates, svc.stores.PlanThreadEntries = templates, templates
 	svc.SetGestureObserver(rule)
 	if _, err := svc.CreateThread(t.Context(), creatorActor(), CreateThreadInput{Subject: "Review the till", Template: "review"}); err != nil {
 		t.Fatalf("open: %v", err)

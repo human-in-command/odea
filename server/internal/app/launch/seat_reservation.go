@@ -17,12 +17,16 @@ func (s *Service) checkLaunchedSeat(ctx context.Context, actor domain.Actor, ask
 
 func (s *Service) reserveLaunchedSeatInTx(txCtx context.Context, input launchCreationInput, actionID int64) (*domain.LaunchedSeat, error) {
 	launch, seated := s.seatLaunchOf(input.actor, input.in.Seat, input.level)
+	if input.in.CrewID > 0 {
+		launch, seated = ownerSeatLaunch(input.actor, input.in), s.stores.Seats != nil
+		launch.Level = input.level
+	}
 	if !seated {
 		return nil, nil
 	}
 	launch.ActionID = actionID
 	launched, err := s.stores.Seats.ReserveLaunchedSeat(txCtx, launch, input.now)
-	return launched, domain.SeatLaunchRefusal(launch.Seat, err)
+	return launched, seatRefusalOf(launch, err)
 }
 
 func (s *Service) seatLaunchOf(actor domain.Actor, asked string, level domain.CognitiveLevel) (domain.SeatLaunch, bool) {
