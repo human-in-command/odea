@@ -49,7 +49,12 @@ func TestReadFilesSaysWhichFileIsWrong(t *testing.T) {
 		}
 		return path
 	}
-	plan := write("plan.json", `{"plan": {"seats": [{"key": "desk", "name": "Desk", "held_by": 1, "levels": {"highest": "expert"}, "sessions_end": "when_stopped"}]}}`)
+	plan := write("plan.json", `{"plan": {
+		"seats": [{"key": "desk", "name": "Desk", "held_by": 1, "levels": {"highest": "expert"}, "sessions_end": "when_stopped"}],
+		"threads": [{"key": "office", "name": "Office", "goal": "Work of {name}.", "end": {"kind": "never"}, "participants": [
+			{"party": "owner", "entry": "present"}, {"party": "seat", "seat": "desk", "entry": "present"}
+		]}]
+	}}`)
 	mapping := write("map.json", `{"sessions": {"aaaa1": "desk"}}`)
 	wrong := write("wrong.json", `{"sessions": {"aaaa1": "roof"}}`)
 	if _, read, err := readFiles(config{structurePath: plan, mappingPath: mapping}); err != nil || read.Sessions["aaaa1"] != "desk" {
@@ -64,14 +69,14 @@ func TestReadFilesSaysWhichFileIsWrong(t *testing.T) {
 }
 
 func TestWriteReport(t *testing.T) {
-	at := time.Date(2026, 12, 2, 9, 30, 0, 0, time.UTC)
+	start := time.Date(2026, 12, 2, 9, 30, 0, 0, time.UTC)
 	report := domain.StructureReplayReport{
-		Since: at, Until: at.AddDate(0, 0, 1),
+		Since: start, Until: start.AddDate(0, 0, 1),
 		Answers: []domain.StructureReplayAnswer{
 			{
 				Gesture: domain.StructureGestureOpenThread, Verdict: domain.StructureVerdictNo, Reason: domain.StructureReasonLimitReached,
 				Ground: domain.StructureGround{Seat: domain.SeatConstraintOpensThreads}, Count: 4,
-				Examples: []domain.StructureReplayExample{{At: at, Thread: 12, Why: "Two threads are open."}},
+				Examples: []domain.StructureReplayExample{{At: start, Thread: 12, Why: "Two threads are open."}},
 			},
 			{Gesture: domain.StructureGestureCloseThread, Verdict: domain.StructureVerdictYes, Reason: domain.StructureReasonForeseen, Count: 9},
 		},

@@ -67,11 +67,12 @@ func table[T any](text *bytes.Buffer, title, header string, rows []T, line func(
 		fmt.Fprintln(text, "  none")
 		return
 	}
-	columns := tabwriter.NewWriter(text, 0, 0, 2, ' ', 0)
-	fmt.Fprintf(columns, "  %s\n", header)
+	lines := []string{"  " + header}
 	for _, row := range rows {
-		fmt.Fprintf(columns, "  %s\n", line(row))
+		lines = append(lines, "  "+line(row))
 	}
+	columns := tabwriter.NewWriter(text, 0, 0, 2, ' ', 0)
+	_, _ = io.WriteString(columns, strings.Join(lines, "\n")+"\n")
 	_ = columns.Flush()
 }
 
