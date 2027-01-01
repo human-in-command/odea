@@ -7966,6 +7966,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LaunchIn'
       responses:
         '201':
           description: Successful response
@@ -9144,7 +9150,7 @@ paths:
             type: integer
             title: Thread Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:

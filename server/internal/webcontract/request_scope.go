@@ -32,7 +32,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/actions/{action_id}/terminate":                                          true,
 		"POST /api/v3/connector/rotation":                                                     true,
 		"POST /api/v3/sessions/{session_id}/terminate":                                        true,
-		"POST /api/v3/threads/{thread_id}/launch":                                             true,
 		"POST /api/v3/ui/reconnect":                                                           true,
 	},
 	mapped: map[string]string{
