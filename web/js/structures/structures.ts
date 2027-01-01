@@ -199,6 +199,18 @@ function paintActs(shown: Screen): void {
   for (const node of shown.sheet.nodes) shown.sheet.box(node.id)?.classList.toggle('st-missing', node.id === flawed);
 }
 
+function editedSince(shown: Screen, sent: Loaded): boolean {
+  const { plan, name, purpose } = shown.view.structure;
+  return plan !== sent.structure.plan || name !== sent.structure.name || purpose !== sent.structure.purpose;
+}
+
+function dropAnswer(shown: Screen): void {
+  shown.refusal = null;
+  shown.retry = null;
+}
+
+const heldFacts = (view: Loaded): string => JSON.stringify([view.version, view.state, view.holders, view.crews]);
+
 async function send(shown: Screen, request: (view: Loaded, confirm?: boolean) => Promise<Loaded>, places: boolean, confirm?: boolean): Promise<void> {
   if (shown.sending) return;
   const sent = shown.view;
@@ -206,9 +218,9 @@ async function send(shown: Screen, request: (view: Loaded, confirm?: boolean) =>
   paintActs(shown);
   try {
     const answer = await request(sent, confirm);
-    const edited = shown.view.structure.plan !== sent.structure.plan;
-    const { plan, layout } = shown.view.structure;
-    shown.view = withCrew(edited ? { ...answer, structure: { ...answer.structure, plan, ...(layout ? { layout } : {}) } } : answer);
+    const edited = editedSince(shown, sent);
+    const { name, purpose, plan, layout } = shown.view.structure;
+    shown.view = withCrew(edited ? { ...answer, structure: { ...answer.structure, name, purpose, plan, ...(layout ? { layout } : {}) } } : answer);
     shown.dirty = edited;
     shown.refusal = null;
     shown.versions = null;
@@ -218,7 +230,7 @@ async function send(shown: Screen, request: (view: Loaded, confirm?: boolean) =>
     if (places) await source.saveLayout(shown.view, sheetLayout(shown.sheet.nodes));
   } catch (error) {
     shown.sending = false;
-    if ((error as { body?: { error?: string } })?.body?.error === 'structure_unchanged') shown.dirty = false;
+    if ((error as { body?: { error?: string } })?.body?.error === 'structure_unchanged') shown.dirty = editedSince(shown, sent);
     else shown.refusal = flawOf(error);
     shown.retry = () => void send(shown, request, places, true);
     paintActs(shown);
@@ -342,10 +354,10 @@ function linkDropped(shown: Screen, from: string, at: Point): void {
   setLinking(shown, null);
 }
 
-async function start(): Promise<void> {
+async function start(el: HTMLElement): Promise<void> {
   const added = addSeat({ seats: [] }, { seat: tp('structures.new_seat'), thread: tp('structures.new_thread') });
-  await source.create({ name: tp('structures.new_name'), purpose: '', plan: added.plan });
-  await loadStructures();
+  const made = await source.create({ name: tp('structures.new_name'), purpose: '', plan: added.plan });
+  show(el, withCrew(made));
 }
 
 function build(el: HTMLElement, view: Loaded, signature: string): Screen {
@@ -432,6 +444,7 @@ function refresh(shown: Screen, view: Loaded): void {
   const there = view.structure.layout || {};
   const layout = { seats: { ...here.seats, ...there.seats }, threads: { ...here.threads, ...there.threads } };
   shown.view = view;
+  dropAnswer(shown);
   if (shown.selected && !shown.sheet.nodes.some((node) => node.id === shown.selected)) shown.selected = null;
   redrawSheet(shown, view.structure.plan, layout);
   for (const id of shown.linking || []) shown.sheet.box(id)?.classList.add('st-picked');
@@ -448,12 +461,22 @@ export async function loadStructures(): Promise<void> {
   if (!el) return;
   const loaded = await source.load();
   const view = loaded && withCrew(loaded);
-  if (screen?.dirty && el.contains(screen.stage) && screen.view.id === view?.id) return;
-  if (!view) {
-    screen = null;
-    appendAll(clear(el), [emptySheet(phone() ? null : start)]);
+  if (screen?.dirty && el.contains(screen.stage) && view && screen.view.id === view.id) {
+    if (screen.refusal?.code === 'confirmation_required' && heldFacts(view) !== heldFacts(screen.view)) {
+      dropAnswer(screen);
+      paintActs(screen);
+    }
     return;
   }
+  if (!view) {
+    screen = null;
+    appendAll(clear(el), [emptySheet(phone() ? null : () => start(el))]);
+    return;
+  }
+  show(el, view);
+}
+
+function show(el: HTMLElement, view: Loaded): void {
   const signature = signatureOf(view);
   const kept = screen && el.contains(screen.stage) && screen.view.id === view.id && screen.lang === document.documentElement.lang;
   if (!screen || !kept) {

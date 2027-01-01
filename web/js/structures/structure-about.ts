@@ -31,7 +31,6 @@ export function paintAbout(panel: HTMLElement, about: About, editable: boolean, 
   appendAll(panel, [
     head(tp('structures.about_title'), onClose),
     field(tp('structures.about_name'), editable ? name : shown(about.name)),
-    field(tp('structures.purpose'), editable ? purpose : shown(about.purpose),
-      h('p', { class: 'st-note', text: tp('structures.purpose_note') })),
+    field(tp('structures.purpose'), editable ? purpose : shown(about.purpose)),
   ]);
 }

@@ -52,6 +52,7 @@ export function paintThreadPanel(panel: HTMLElement, thread: PlanThread, tempora
 }
 
 export function requested(seat: Seat, plan: Plan): unknown[] {
+  if (!seat.opens_threads?.total) return [];
   const requesters = (seat.opens_threads?.on_request_of || []).map((party) => tp(`structures.party_${party}`));
   const templates = (seat.opens_threads?.templates || []).map((opening) => {
     const name = plan.templates?.find((thread) => thread.key === opening.template)?.name || opening.template;

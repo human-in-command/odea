@@ -304,3 +304,60 @@ test('the name opens the panel of the structure, and an empty purpose is shown t
   assert.equal(panel.hidden, true);
   source.load = load;
 });
+
+test('a confirmation is withdrawn once what it was asked about changes', async () => {
+  const { load, save, validate } = source;
+  source.save = async () => { throw { body: { error: 'confirmation_required', why: 'Held.' } }; };
+  for (const edited of [true, false]) {
+    source.load = load;
+    await freshSheet();
+    press(node('seat:billing'));
+    view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2').click();
+    act('save').click();
+    await tick();
+    assert.ok(act('confirm'));
+    await loadStructures();
+    assert.ok(act('confirm'), 'nothing changed');
+    if (!edited) continue;
+    source.load = async () => ({ ...server.view, version: server.view.version + 1 });
+    await loadStructures();
+    assert.equal(act('confirm'), undefined);
+    assert.equal(act('save').disabled, false);
+  }
+  source.load = load;
+  source.validate = async () => { throw { body: { error: 'confirmation_required', why: 'Held.' } }; };
+  server.view = { ...server.view, state: 'draft', missing: undefined };
+  await freshSheet();
+  act('validate').click();
+  await tick();
+  assert.ok(act('confirm'));
+  source.load = async () => ({ ...server.view, crews: [{ id: 1, name: 'North', mode: 'block', version: 1, holders: { billing: 1 } }] });
+  await loadStructures();
+  assert.equal(act('confirm'), undefined);
+  Object.assign(source, { load, save, validate });
+});
+
+test('a name and a purpose typed while a save is on its way are kept', async () => {
+  await freshSheet();
+  const { save } = source;
+  let release;
+  source.save = (loaded) => new Promise((done) => { release = () => done(save(loaded)); });
+  press(node('seat:billing'));
+  view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.field === 'held_by:2').click();
+  act('save').click();
+  named('about').click();
+  const panel = view.querySelector('.st-panel');
+  for (const [field, typed] of [['input', 'Front office'], ['textarea', 'Greets people.']]) {
+    const entry = panel.querySelector(field);
+    entry.value = typed;
+    entry.dispatchEvent({ type: 'change' });
+  }
+  release();
+  await tick();
+  await tick();
+  assert.match(view.querySelector('.st-title').textContent, /Front office/);
+  assert.equal(view.querySelector('.st-status').textContent, 'brouillon');
+  assert.equal(act('save').disabled, false);
+  assert.equal(panel.querySelector('textarea').value, 'Greets people.');
+  source.save = save;
+});
