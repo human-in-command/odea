@@ -63,20 +63,20 @@ func (s *Service) CreateThread(ctx context.Context, actor domain.Actor, in Creat
 	return detail, nil
 }
 
-func validateCreateThreadInput(in CreateThreadInput) (string, string, string, error) {
-	subject, ref := domain.ValidateThreadSubject(in.Subject)
+func validateCreateThreadInput(input CreateThreadInput) (string, string, string, error) {
+	subject, ref := domain.ValidateThreadSubject(input.Subject)
 	if ref != nil {
 		return "", "", "", ref
 	}
-	goal, ref := domain.ValidateThreadGoal(in.Goal)
+	goal, ref := domain.ValidateThreadGoal(input.Goal)
 	if ref != nil {
 		return "", "", "", ref
 	}
 	initialScope := domain.ThreadScopePersonal
-	if in.TeamID != nil && *in.TeamID > 0 {
+	if input.TeamID != nil && *input.TeamID > 0 {
 		initialScope = domain.ThreadScopeTeam
 	}
-	access, ref := domain.ResolveInitialThreadAccess(in.Access, initialScope)
+	access, ref := domain.ResolveInitialThreadAccess(input.Access, initialScope)
 	if ref != nil {
 		return "", "", "", ref
 	}
