@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# run.sh <old version> <new version> : trial of a stable version with Docker Compose. The new image is built beforehand.
 set -uo pipefail
 cd "$(dirname "$0")"
 OLD=$1 NEW=$2 REPO=ghcr.io/human-in-command/odea
@@ -10,7 +9,6 @@ say() { echo "RESULT $*"; }
 ko() { KO=1; say "KO $*"; }
 ok() { local what=$1; shift; if "$@"; then say "ok $what"; else ko "$what"; fi; }
 
-# Every copy gets its own volume names, and the run stops if one is missed.
 own() {
   git show "$1" | sed -E "s/agora(-prod)?_agora-/$2-/; s/^name: .*/name: $2/" > "$3"
   if [ "$(grep -c "name: $2-" "$3")" != "$4" ] || grep -qE 'name: agora' "$3"; then echo "volumes not isolated in $3"; exit 2; fi

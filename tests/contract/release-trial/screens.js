@@ -1,4 +1,3 @@
-// Opens every screen in two sizes, writes a message and reads it after a reload. MODE=create makes the first account.
 const { chromium } = require('playwright');
 const { BASE: base, MODE: mode, LOGIN: login, CODE: code } = process.env;
 const H = { 'X-Odea-Interface': '1' };

@@ -1,4 +1,3 @@
-// kept.js send|check <thread>: attaches a text and an image from the composer, or checks that the account, messages and files are the same.
 const { chromium } = require('playwright');
 const zlib = require('zlib');
 const { BASE: base, LOGIN: login, CODE: code } = process.env;
