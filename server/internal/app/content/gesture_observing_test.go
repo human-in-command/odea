@@ -90,3 +90,47 @@ func TestAChoiceOnADeliveredDocumentQuestionsTheOwner(t *testing.T) {
 		t.Errorf("an edit that keeps the choices: asked %+v, %v", rule.asked, err)
 	}
 }
+
+type redeliveredDeck struct {
+	contentports.DeckReadRepository
+	deck domain.Deck
+}
+
+func (r redeliveredDeck) GetDeck(context.Context, int64, int64, bool) (domain.Deck, error) {
+	return r.deck, nil
+}
+
+func TestAReplacedDocumentQuestionsTheOwnerWhenItIsDeliveredAgain(t *testing.T) {
+	t.Parallel()
+	deckID := int64(5)
+	cur := domain.Document{ID: 7, DeckID: &deckID, Title: "Plan", Content: "One"}
+	unopened := contentports.DeckVersion{State: domain.DeckStateReady, Round: 1}
+	opened := unopened
+	opened.Seen.Read = true
+	for name, tc := range map[string]struct {
+		version contentports.DeckVersion
+		nature  domain.DeckNature
+		want    int
+	}{
+		"opened, with a choice":    {opened, domain.DeckNatureDecide, 1},
+		"not opened yet":           {unopened, domain.DeckNatureDecide, 0},
+		"opened, without a choice": {opened, domain.DeckNatureRead, 0},
+	} {
+		rule := &recordedRule{}
+		svc := NewService(nil, Stores{
+			DeckLifecycle: &answeredLifecycleStub{version: tc.version}, Documents: documentWriteStub{},
+			Decks: redeliveredDeck{deck: domain.Deck{ID: deckID, Audience: domain.DeckAudienceHuman, Nature: string(tc.nature)}},
+		}, nil, nil, domain.SecretKeyRing{})
+		svc.SetGestureObserver(rule)
+		if _, err := svc.writeDocumentVersion(context.Background(), cur, 10, cur.Title, "Two", nil, theAuthor, time.Time{}); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(rule.asked) != tc.want {
+			t.Errorf("%s: asked %+v, want %d question", name, rule.asked, tc.want)
+			continue
+		}
+		if tc.want == 1 && (rule.asked[0].Kind != domain.StructureGestureQuestionOwner || rule.asked[0].Thread != 10) {
+			t.Errorf("%s: asked %+v", name, rule.asked[0])
+		}
+	}
+}

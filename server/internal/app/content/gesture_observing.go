@@ -27,6 +27,18 @@ func (s *Service) observeDocumentQuestion(ctx context.Context, actor domain.Acto
 	}
 }
 
+func (s *Service) observeRedelivery(ctx context.Context, actor domain.Actor, threadID, deckID int64) error {
+	if s.gestures == nil {
+		return nil
+	}
+	deck, err := s.stores.Decks.GetDeck(ctx, threadID, deckID, false)
+	if err != nil {
+		return err
+	}
+	s.observeDocumentQuestion(ctx, actor, threadID, deck)
+	return nil
+}
+
 func (s *Service) observeAskedChoice(ctx context.Context, actor domain.Actor, threadID, deckID int64, choices []domain.DeckChoice) error {
 	if s.gestures == nil || len(choices) == 0 {
 		return nil
