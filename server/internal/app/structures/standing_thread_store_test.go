@@ -16,6 +16,7 @@ type openedThread struct {
 	entered   []int64
 	pins      []domain.CrewPin
 	reserved  bool
+	wakes     domain.PlanWakeRule
 }
 
 type threadStore struct {
@@ -62,6 +63,11 @@ func (store *threadStore) EnterOwner(_ context.Context, threadID, _ int64, _ tim
 
 func (store *threadStore) EnterStandingThread(_ context.Context, threadID int64, sessionIDs []int64, _ time.Time) error {
 	store.opened[threadID-1].entered = append(store.opened[threadID-1].entered, sessionIDs...)
+	return nil
+}
+
+func (store *threadStore) SettlePlanWake(_ context.Context, threadID int64, rule domain.PlanWakeRule) error {
+	store.opened[threadID-1].wakes = rule
 	return nil
 }
 

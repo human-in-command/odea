@@ -65,6 +65,11 @@ func (s *Service) installTemplate(ctx context.Context, thread domain.Thread, ope
 	if err := s.stores.CrewTemplates.RecordCrewThread(ctx, opening.Origin); err != nil {
 		return last, err
 	}
+	if len(opening.WakeRule.Quiet) > 0 {
+		if err := s.stores.PlanThreadEntries.SettlePlanWake(ctx, thread.ID, opening.WakeRule); err != nil {
+			return last, err
+		}
+	}
 	if opening.HasOwner && thread.OwnerUserID != nil {
 		if err := s.stores.CrewTemplates.EnterOwnerAtOpening(ctx, thread.ID, *thread.OwnerUserID, now); err != nil {
 			return last, err
