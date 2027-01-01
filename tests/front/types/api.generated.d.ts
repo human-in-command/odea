@@ -7084,6 +7084,9 @@ export interface DomainLaunchFailedEvent {
   state?: DomainLaunchFailureState;
   target_thread_id?: number;
   tool?: string;
+  tested_max?: string;
+  tested_min?: string;
+  tool_version?: string;
 }
 
 /** Go: odea/server/internal/domain.LaunchFailureState */
