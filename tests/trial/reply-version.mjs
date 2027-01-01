@@ -80,12 +80,17 @@ async function openCard(page, doc) {
   await page.waitForSelector('.layer-doc .trv-ans-send', { state: 'attached', timeout: 15000 });
   await sleep(2000);
 }
+const answers = async (page) => {
+  const button = page.locator('.layer-doc .trv-m-answers');
+  if (await button.count() && !(await page.locator('.layer-doc .trv-ans-send').isVisible())) { await button.first().click(); await sleep(800); }
+};
 const onScreen = (page) => page.evaluate(() => {
   const text = (s) => document.querySelector(s)?.innerText?.replace(/\s+/g, ' ').trim() || '';
   const layer = document.querySelector('.layer-doc');
-  return { path: location.pathname, layer: !!layer, secondQuestion: !!layer?.innerText.includes('version two'), versionLine: text('.layer-doc [class*="trv-round"]'), send: text('.layer-doc .trv-ans-send') };
+  return { path: location.pathname, layer: !!layer, secondQuestion: !!layer?.innerText.includes('version two'), versionLine: text('.layer-doc [class*="trv-round"]'), send: text('.layer-doc .trv-ans-send'), underSend: text('.layer-doc .trv-ans-outcome'), field: layer?.querySelector('.trv-ans-text')?.value || '' };
 });
 async function remark(page, text) {
+  await answers(page);
   await page.fill('.layer-doc .trv-ans-text', text);
   await page.click('.layer-doc .trv-ans-send');
   await sleep(3000);
@@ -114,69 +119,47 @@ async function scenario(name, title, steps, viewport = { width: 1440, height: 90
   await ui.context.close();
 }
 
-await scenario('A-sent-then-card', 'Trial A sent', async (page, doc, say) => {
-  await openCard(page, doc);
-  await say('v1-open');
-  await remark(page, 'First remark, no choice.');
-  await say('after-send');
-  await nextVersion(doc);
-  await forYou(page);
-  await sleep(6000);
-  await openCard(page, doc);
-  await say('card-v2-opens');
-  await remark(page, 'Second remark, no choice.');
-  await say('after-second-send');
-});
-
-await scenario('B-left-then-card', 'Trial B left', async (page, doc, say) => {
-  await openCard(page, doc);
-  await say('v1-open');
-  await forYou(page);
-  await nextVersion(doc);
-  await sleep(6000);
-  await openCard(page, doc);
-  await say('card-v2-opens');
-  await remark(page, 'Remark after opening the card.');
-  await say('after-send');
-});
-
-await scenario('C-stayed-open', 'Trial C stayed', async (page, doc, say) => {
-  await openCard(page, doc);
-  await page.fill('.layer-doc .trv-ans-text', 'Being written while the next version arrives.');
-  await nextVersion(doc);
-  await sleep(15000);
-  await say('page-left-open-15s');
-  await sleep(45000);
-  await say('page-left-open-60s');
-  await page.click('.layer-doc .trv-ans-send');
-  await sleep(3000);
-  await say('after-send');
-});
-
-await scenario('D-sent-v2-while-open', 'Trial D quick', async (page, doc, say) => {
-  await openCard(page, doc);
-  await page.fill('.layer-doc .trv-ans-text', 'First remark, no choice.');
-  await page.click('.layer-doc .trv-ans-send');
-  await sleep(6000);
-  await nextVersion(doc);
-  await say('after-send');
-  await forYou(page);
-  await sleep(6000);
-  await openCard(page, doc);
-  await say('card-v2-opens');
-  await remark(page, 'Second remark, no choice.');
-  await say('after-second-send');
-});
-
-await scenario('E-remark-not-sent', 'Trial E comment', async (page, doc, say) => {
-  await openCard(page, doc);
-  await call('POST', `/api/v3/ui/threads/${doc.tid}/decks/${doc.id}/remarks?round=1`, { body: 'Comment kept, not sent.' }, human());
-  await sleep(10000);
-  await forYou(page);
-  await nextVersion(doc);
-  await sleep(6000);
-  await openCard(page, doc);
-  await say('card-v2-opens');
-});
+for (const [device, viewport] of [['computer', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+  await scenario(`${device}-left-then-card`, `Left ${device}`, async (page, doc, say) => {
+    await openCard(page, doc);
+    await forYou(page);
+    await nextVersion(doc);
+    await sleep(6000);
+    await openCard(page, doc);
+    await say('card-v2-opens');
+    await remark(page, 'Remark after opening the card.');
+    await say('after-send');
+  }, viewport);
+  await scenario(`${device}-stayed-open`, `Stayed ${device}`, async (page, doc, say) => {
+    await openCard(page, doc);
+    await answers(page);
+    await page.fill('.layer-doc .trv-ans-text', 'Written on version one.');
+    await nextVersion(doc);
+    await page.click('.layer-doc .trv-ans-send');
+    await sleep(3000);
+    await answers(page);
+    await say('first-send-refused');
+    await say('server-after-refusal', await serverView(doc));
+    await page.click('.layer-doc .trv-ans-outcome button');
+    await sleep(3000);
+    await answers(page);
+    await say('new-version-text-kept');
+    await page.click('.layer-doc .trv-ans-send');
+    await sleep(3000);
+    await say('after-send');
+  }, viewport);
+  await scenario(`${device}-keep-older`, `Older ${device}`, async (page, doc, say) => {
+    await openCard(page, doc);
+    await answers(page);
+    await page.fill('.layer-doc .trv-ans-text', 'Meant for version one.');
+    await nextVersion(doc);
+    await page.click('.layer-doc .trv-ans-send');
+    await sleep(3000);
+    await answers(page);
+    await page.click('.layer-doc .trv-ans-send');
+    await sleep(3000);
+    await say('second-send');
+  }, viewport);
+}
 
 await browser.close();
