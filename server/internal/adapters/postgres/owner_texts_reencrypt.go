@@ -27,6 +27,10 @@ var (
 		name: "crews", fromSQL: "crews t JOIN structures st ON st.id = t.structure_id",
 		ownerSQL: "st.owner_user_id", columns: []string{"name"},
 	}
+	structureChangeTexts = ownerTextTable{
+		name: "structure_changes", fromSQL: "structure_changes t JOIN structures st ON st.id = t.structure_id",
+		ownerSQL: "st.owner_user_id", columns: []string{"reason"},
+	}
 )
 
 func ownerTextProbeSpec(table ownerTextTable) contentProbeSpec {
@@ -48,6 +52,7 @@ type ownerTextRow struct {
 
 func makeOwnerTextsBatchFn(table ownerTextTable) contentTableBatchFn {
 	columns := strings.Join(table.columns, ", t.")
+	hasContentSQL := fmt.Sprintf("num_nonnulls(t.%s) > 0", columns)
 	assignments := make([]string, len(table.columns))
 	for index, column := range table.columns {
 		assignments[index] = fmt.Sprintf("%s = ($3::text[])[%d]", column, index+1)
@@ -62,7 +67,7 @@ func makeOwnerTextsBatchFn(table ownerTextTable) contentTableBatchFn {
 		limit int,
 		actionableOnly bool,
 	) (contentports.ContentBatchResult, error) {
-		filterSQL, extraArgs := actionableContentFilterSQL("t", "", target, ring, actionableOnly, 3)
+		filterSQL, extraArgs := actionableContentFilterSQL("t", hasContentSQL, target, ring, actionableOnly, 3)
 		var items []ownerTextRow
 		if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 			var item ownerTextRow

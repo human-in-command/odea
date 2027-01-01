@@ -332,7 +332,7 @@ func (r *OrchestrationRepo) LinkAvailabilityLiaison(ctx context.Context, availab
 	`, availabilityID, sessionID); err != nil {
 		return fmt.Errorf("link availability %d liaison session %d: %w", availabilityID, sessionID, err)
 	}
-	return freeSeatOfLiaison(ctx, query, &sessionID, now)
+	return freeSeatOfLiaison(ctx, query, r.crypto, &sessionID, now)
 }
 
 func (r *OrchestrationRepo) AutoJoinSpawnedSession(

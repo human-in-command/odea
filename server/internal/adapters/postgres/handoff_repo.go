@@ -86,7 +86,7 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 	if err != nil {
 		return false, nil, err
 	}
-	if err := freeSeatOfLiaison(ctx, q, &successorSessionID, now); err != nil {
+	if err := freeSeatOfLiaison(ctx, q, r.crypto, &successorSessionID, now); err != nil {
 		return false, nil, err
 	}
 	return true, transferred, nil

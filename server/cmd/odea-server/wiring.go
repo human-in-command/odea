@@ -199,6 +199,7 @@ type repositories struct {
 	decisions      *postgres.MemoryDecisionsRepo
 	memorySearch   *postgres.MemorySearchRepo
 	structures     *postgres.StructureRepo
+	crews          *postgres.CrewRepo
 	keyCredit      *appshared.KeyCredit
 }
 
@@ -222,6 +223,7 @@ func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncrypt
 		decisions:      postgres.NewMemoryDecisionsRepo(pool, secretKeys),
 		memorySearch:   postgres.NewMemorySearchRepo(pool, secretKeys),
 		structures:     postgres.NewStructureRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
+		crews:          postgres.NewCrewRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 	}
 }
 
@@ -505,7 +507,7 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
-		Structures:        structuresapp.NewService(repos.txMgr, repos.structures, repos.structures, repos.structures, clk),
+		Structures:        newStructuresService(clk, repos),
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,
@@ -523,4 +525,12 @@ func newHTTPDependencies(
 
 		AutoAnswerNotBefore: autoAnswerNotBefore,
 	}
+}
+
+func newStructuresService(clk ports.Clock, repos repositories) *structuresapp.Service {
+	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
+		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures,
+		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
+		Owners: repos.session,
+	}, clk)
 }

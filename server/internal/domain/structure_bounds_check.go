@@ -34,7 +34,7 @@ func validatePlanBounds(plan StructurePlan) *Refusal {
 
 func (seat Seat) checkBounds() *Refusal {
 	if count := len(seat.Key); count > SpaceKeyMax {
-		return boundRefusal("seat", "", string(SeatConstraintPlace), "characters in the key of a seat", count, SpaceKeyMax)
+		return seatRefusal(PlanProblemSeatKey, "", SeatConstraintPlace, fmt.Sprintf("The key of a seat has %d characters.", count), planKeyAdvice)
 	}
 	if seat.OpensThreads == nil {
 		return nil
@@ -55,7 +55,7 @@ func (thread PlanThread) checkBounds() *Refusal {
 		count, most int
 	}
 	if count := len(thread.Key); count > SpaceKeyMax {
-		return boundRefusal("thread", "", "key", "characters in the key of a thread", count, SpaceKeyMax)
+		return planRefusal(PlanProblemThreadKey, "thread", "", "key", fmt.Sprintf("The key of a thread has %d characters.", count), planKeyAdvice)
 	}
 	bounds := []bound{
 		{string(PlanThreadConstraintParticipants), "participants in a thread", len(thread.Participants), PlanParticipantsMax},
@@ -79,6 +79,6 @@ func (thread PlanThread) checkBounds() *Refusal {
 }
 
 func boundRefusal(resource, key, field, what string, count, most int) *Refusal {
-	return planRefusal(resource, key, field, fmt.Sprintf("There are %d %s, more than %d.", count, what, most),
+	return planRefusal(PlanProblemTooMany, resource, key, field, fmt.Sprintf("There are %d %s, more than %d.", count, what, most),
 		fmt.Sprintf("Keep %d at most.", most))
 }
