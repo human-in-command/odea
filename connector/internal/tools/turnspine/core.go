@@ -51,8 +51,8 @@ type Core[C BaseConv] struct {
 	Candidates func() []string
 	GitRoot    func(string) string
 	WorkRoot   func(string) string
-	Start      func(argv []string, folder string, env []string) (Turn, error)
-	LaunchFile func(argv []string, folder string, env []string, output, errs string) (Turn, error)
+	Start      func(argv []string, folder string, env []string, input string) (Turn, error)
+	LaunchFile func(argv []string, folder string, env []string, input, output, errs string) (Turn, error)
 	OffService func(cmd []string, unit string) []string
 	Scopes     machine.Scopes
 	Wrap       func(argv []string, env *[]string) []string
@@ -128,11 +128,11 @@ func (c *Core[C]) SpineOffService() func(cmd []string, unit string) []string { r
 func (c *Core[C]) SpineScopeControl() machine.Scopes                         { return c.Scopes }
 func (c *Core[C]) SpineWrap() func(argv []string, env *[]string) []string    { return c.Wrap }
 
-func (c *Core[C]) SpineStart() func(argv []string, folder string, env []string) (Turn, error) {
+func (c *Core[C]) SpineStart() func(argv []string, folder string, env []string, input string) (Turn, error) {
 	return c.Start
 }
 
-func (c *Core[C]) SpineLaunchFile() func(argv []string, folder string, env []string, output, errs string) (Turn, error) {
+func (c *Core[C]) SpineLaunchFile() func(argv []string, folder string, env []string, input, output, errs string) (Turn, error) {
 	return c.LaunchFile
 }
 

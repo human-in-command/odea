@@ -155,7 +155,6 @@ func TestGrokCommand(t *testing.T) {
 		"--output-format", "streaming-json", "--always-approve", "--no-subagents",
 		"-s", testUUID, "--model", "grok-build",
 		"--sandbox", "workspace-write",
-		"-p", "Instruction: -rm everything",
 	}
 	if !slices.Equal(argv, want) {
 		t.Fatalf("first turn argv:\n got %q\nwant %q", argv, want)
@@ -479,7 +478,7 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 	a.WorkRoot = func(string) string { return repo }
 	a.Trust = func(string) bool { return true }
 	a.Checked = func(string) bool { return true }
-	a.Start = func(argv []string, folder string, env []string) (currentTurn, error) {
+	a.Start = func(argv []string, folder string, env []string, input string) (currentTurn, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		calls = append(calls, append([]string(nil), argv...))
@@ -1178,7 +1177,7 @@ func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
 			})
 		}
 		var launchEnv []string
-		a.Start = func(_ []string, _ string, env []string) (currentTurn, error) {
+		a.Start = func(_ []string, _ string, env []string, _ string) (currentTurn, error) {
 			launchEnv = append([]string(nil), env...)
 			return newFakeTurn(streamOK, "", nil), nil
 		}
