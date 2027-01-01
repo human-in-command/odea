@@ -63,7 +63,6 @@ async function readPlans(card: StructureRequestCard): Promise<void> {
   card.plans = plansOf(before, after);
 }
 
-// Nothing waits for a plan: a card not read yet has no `plans`, and `completed` runs once they are read.
 export function attachStructurePlans(cards: StructureRequestCard[] | null | undefined, completed: () => void): void {
   for (const card of cards || []) if (!attachAtHand(card)) void readPlans(card).then(completed);
 }

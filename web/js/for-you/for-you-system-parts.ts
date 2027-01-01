@@ -54,7 +54,6 @@ export function keepContent(card: HTMLElement, nodes: HTMLElement[]) {
   contents.set(card, nodes);
 }
 
-// The card keeps its height and its answer zone: what arrives late scrolls in the text, nothing moves.
 export function completeContent(card: HTMLElement, view: SystemView, onResize: () => void) {
   const former = contents.get(card);
   if (!former?.length) return;
