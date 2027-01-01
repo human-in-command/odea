@@ -56,39 +56,47 @@ docker run -d --rm --name "${MINIO_CONTAINER}" --tmpfs /data:rw,mode=1777 \
 wait_for MinIO curl -fsS "http://127.0.0.1:${MINIO_PORT}/minio/health/live"
 
 (cd "${REPO_ROOT}/server" && go build -o "${TMP_DIR}/odea-server" ./cmd/odea-server)
-(cd "${REPO_ROOT}/connector" && go build -o "${TMP_DIR}/odea" ./cmd/odea)
-
 export SCREENS_URL="http://127.0.0.1:${HTTP_PORT}"
 export SCREENS_PG="${PG_CONTAINER}"
 export SCREENS_STATE="${TMP_DIR}/state"
 export SCREENS_CONNECTOR="${TMP_DIR}/odea"
-export SCREENS_CONNECTOR_LOG="${TMP_DIR}/connector.log"
 export SCREENS_OUT="${OUT}"
-export ONLY="network,requests"
+export ONLY="palettes"
 
-ODEA_DATABASE_URL="postgres://odea:odea_recette_pass@127.0.0.1:${PG_PORT}/odea_recette?sslmode=disable" \
-    ODEA_LISTEN_ADDR="127.0.0.1:${HTTP_PORT}" ODEA_STATIC_DIR="${REPO_ROOT}/web" \
-    ODEA_WORKER_FAST_INTERVAL="1s" ODEA_S3_ENDPOINT="127.0.0.1:${MINIO_PORT}" \
-    ODEA_S3_ACCESS_KEY="odeaadmin" ODEA_S3_SECRET_KEY="odearecettesecret" \
-    ODEA_S3_BUCKET="odea-screens" ODEA_S3_USE_SSL="0" \
-    "${TMP_DIR}/odea-server" --profile=solo --mode=all --auto-migrate >"${TMP_DIR}/server.log" 2>&1 &
-PIDS+=("$!")
-wait_for odea-server curl -fsS "${SCREENS_URL}/api/v3/health"
+start_server() {
+    ODEA_DATABASE_URL="postgres://odea:odea_recette_pass@127.0.0.1:${PG_PORT}/odea_recette?sslmode=disable" \
+        ODEA_LISTEN_ADDR="127.0.0.1:${HTTP_PORT}" ODEA_STATIC_DIR="$1" \
+        ODEA_WORKER_FAST_INTERVAL="1s" ODEA_S3_ENDPOINT="127.0.0.1:${MINIO_PORT}" \
+        ODEA_S3_ACCESS_KEY="odeaadmin" ODEA_S3_SECRET_KEY="odearecettesecret" \
+        ODEA_S3_BUCKET="odea-screens" ODEA_S3_USE_SSL="0" \
+        "${TMP_DIR}/odea-server" --profile=solo --mode=all --auto-migrate >>"${TMP_DIR}/server.log" 2>&1 &
+    SERVER_PID="$!"
+    PIDS+=("${SERVER_PID}")
+    wait_for odea-server curl -fsS "${SCREENS_URL}/api/v3/health"
+}
 
+TODAY_SHA="77b5528c5ec4e5f66f3da6880d9b1db94f1f3453"
+today_web=""
+if git -C "${REPO_ROOT}" fetch --quiet --depth=1 origin "${TODAY_SHA}" &&
+    mkdir -p "${TMP_DIR}/today" &&
+    git -C "${REPO_ROOT}" archive "${TODAY_SHA}" web | tar -x -C "${TMP_DIR}/today"; then
+    today_web="${TMP_DIR}/today/web"
+else
+    echo "warning: the code of main could not be fetched, no view of today"
+fi
+
+start_server "${REPO_ROOT}/web"
 python3 "${SCRIPT_DIR}/bootstrap.py"
-daemon_home="${SCREENS_STATE}/home"
-env -i HOME="${daemon_home}" PATH="${daemon_home}/bin:/usr/bin:/bin" \
-    ODEA_SOCKET="${daemon_home}/s.sock" ODEA_URL="${SCREENS_URL}" \
-    ODEA_NO_UPDATE=1 ODEA_NO_SYSTEMCTL=1 ODEA_NO_DOCKER=1 ODEA_NO_STARTUP=1 ODEA_BROWSER=none \
-    HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 \
-    "${SCREENS_CONNECTOR}" connector --config "${daemon_home}/.odea/config.json" >"${SCREENS_CONNECTOR_LOG}" 2>&1 &
-PIDS+=("$!")
+python3 "${SCRIPT_DIR}/seed.py"
 
-seed_rc=0
-python3 "${SCRIPT_DIR}/seed.py" || seed_rc=$?
-cp "${daemon_home}/fake-agent/turns.log" "${TMP_DIR}/tool-turns.log" 2>/dev/null || true
 node_rc=0
-node "${SCRIPT_DIR}/run.mjs" || node_rc=$?
-cp "${daemon_home}/fake-agent/turns.log" "${TMP_DIR}/tool-turns.log" 2>/dev/null || true
-echo "seed rc=${seed_rc} scenarios rc=${node_rc}"
-exit $((seed_rc + node_rc > 0))
+if [[ -n "${today_web}" ]]; then
+    kill -TERM "${SERVER_PID}" && wait "${SERVER_PID}" || true
+    start_server "${today_web}"
+    node "${SCRIPT_DIR}/palettes.mjs" today || node_rc=1
+    kill -TERM "${SERVER_PID}" && wait "${SERVER_PID}" || true
+    start_server "${REPO_ROOT}/web"
+fi
+node "${SCRIPT_DIR}/palettes.mjs" branch || node_rc=1
+node "${SCRIPT_DIR}/palettes.mjs" boards || node_rc=1
+exit "${node_rc}"
