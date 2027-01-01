@@ -57,6 +57,7 @@ type memoryStore struct {
 	told     map[int64]string
 	loads    map[domain.SeatKey][]domain.SeatHolderLoad
 	weighed  []domain.SeatKey
+	closed   bool
 }
 
 func (store *memoryStore) CreateStructure(_ context.Context, record domain.StructureRecord, first domain.StructureVersion) (int64, error) {
@@ -134,11 +135,29 @@ func (store *memoryStore) ReadableDocumentTitles(_ context.Context, _ int64, doc
 	return titles, nil
 }
 
+func (store *memoryStore) ListDocumentThreads(_ context.Context, documentIDs []int64) (map[int64][]int64, error) {
+	threads := map[int64][]int64{}
+	for _, documentID := range documentIDs {
+		threads[documentID] = []int64{300, 300 + documentID}
+	}
+	return threads, nil
+}
+
+func (store *memoryStore) ThreadReadAccess(_ context.Context, actor domain.Actor, threadID int64) (domain.ThreadReadAccess, error) {
+	if actor != helper || threadID != 307 {
+		return domain.NoThreadReadAccess(), nil
+	}
+	if store.closed {
+		return domain.ThreadReadAccess{Level: domain.ThreadReadFree}, nil
+	}
+	return domain.ThreadReadAccess{Level: domain.ThreadReadParticipant}, nil
+}
+
 func newBench() (*Service, *memoryStore) {
 	store := &memoryStore{versions: map[int64][]domain.StructureVersion{}, titles: map[int64]string{7: "House rules"}, told: map[int64]string{}}
 	store.caller.Sessions = []int64{helper.SessionID}
 	return NewService(memoryTx{store: store}, Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store,
+		Structures: store, Versions: store, Documents: store, Threads: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store,
 	}, fixedClock{}), store
 }
 

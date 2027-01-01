@@ -100,6 +100,10 @@ func (store *oneStructure) ReadableDocumentTitles(context.Context, int64, []int6
 	return map[int64]string{}, nil
 }
 
+func (store *oneStructure) ListDocumentThreads(context.Context, []int64) (map[int64][]int64, error) {
+	return nil, nil
+}
+
 func call(store *oneStructure, actor domain.Actor, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{

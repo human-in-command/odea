@@ -6,6 +6,7 @@ type Stores struct {
 	Structures structuresports.StructureRepository
 	Versions   structuresports.VersionRepository
 	Documents  structuresports.DocumentRepository
+	Threads    structuresports.ThreadReader
 	Crews      structuresports.CrewRepository
 	Locks      structuresports.CrewLockRepository
 	Seats      structuresports.CrewSeatRepository

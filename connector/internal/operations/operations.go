@@ -2,6 +2,7 @@ package operations
 
 import (
 	"encoding/json"
+	"runtime"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ type Operations struct {
 	location     func() *time.Location
 	clock        func() time.Time
 	startProgram programStarter
+	asciiJSON    bool
 }
 
 func (g *Operations) tzLocation() *time.Location {
@@ -52,7 +54,7 @@ func (g *Operations) hm(iso string) string { return HM(iso, g.tzLocation()) }
 func (g *Operations) humanTime(value string) string { return HumanTime(value, g.tzLocation()) }
 
 func NewOnes(raw RawCall, ident *local.Identification, g *grammar.Grammar) *Operations {
-	return &Operations{raw: raw, ident: ident, sid: ident.SessionID, g: g, startProgram: execProgram}
+	return &Operations{raw: raw, ident: ident, sid: ident.SessionID, g: g, startProgram: execProgram, asciiJSON: runtime.GOOS == "windows"}
 }
 
 type A = grammar.Args
@@ -100,7 +102,7 @@ var Table = map[string]action{
 	"propose-setting": (*Operations).proposeSetting,
 	"handoff":         (*Operations).handoff, "handoff-note": (*Operations).handoffNote,
 	"projects": (*Operations).projects, "who-handles": (*Operations).whoHandles,
-	"usage": (*Operations).usageCmd,
+	"usage": (*Operations).usageCmd, "structure": (*Operations).structure,
 }
 
 type OperationError struct{ Type string }

@@ -23,7 +23,7 @@ func (s *Service) Sheet(ctx context.Context, actor domain.Actor, structureID int
 	if err != nil {
 		return domain.StructureSheet{}, err
 	}
-	return s.sheetOf(ctx, editor, caller, view, view.Record.FollowedVersion())
+	return s.sheetOf(ctx, actor, editor, caller, view, view.Record.FollowedVersion())
 }
 
 func (s *Service) CreateFromText(ctx context.Context, actor domain.Actor, text domain.Structure, reason string) (domain.StructureSheet, error) {
@@ -39,7 +39,7 @@ func (s *Service) CreateFromText(ctx context.Context, actor domain.Actor, text d
 	if err != nil {
 		return domain.StructureSheet{}, err
 	}
-	return s.sheetOf(ctx, editor, caller, view, view.Version.Number)
+	return s.sheetOf(ctx, actor, editor, caller, view, view.Version.Number)
 }
 
 func (s *Service) SaveText(ctx context.Context, actor domain.Actor, structureID int64, baseVersion int, text domain.Structure, reason string) (domain.StructureSheet, error) {
@@ -51,7 +51,15 @@ func (s *Service) SaveText(ctx context.Context, actor domain.Actor, structureID 
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
 		return domain.StructureSheet{}, err
 	}
-	draft := Draft{Name: text.Name, Purpose: text.Purpose, Plan: text.Plan, Documents: text.Plan.KeptDocuments(base.Documents), Reason: reason}
+	kept := text.Plan.KeptDocuments(base.Documents)
+	readable, err := s.agentDocumentTitles(ctx, actor, editor.OwnerUserID, kept)
+	if err != nil {
+		return domain.StructureSheet{}, err
+	}
+	if refusal := domain.CheckAgentDocuments(kept, readable); refusal != nil {
+		return domain.StructureSheet{}, refusal
+	}
+	draft := Draft{Name: text.Name, Purpose: text.Purpose, Plan: text.Plan, Documents: kept, Reason: reason}
 	view, err := s.Save(ctx, actor, structureID, baseVersion, draft, false)
 	if err != nil {
 		return domain.StructureSheet{}, err
@@ -60,7 +68,7 @@ func (s *Service) SaveText(ctx context.Context, actor domain.Actor, structureID 
 	if compared == 0 {
 		compared = baseVersion
 	}
-	return s.sheetOf(ctx, editor, caller, view, compared)
+	return s.sheetOf(ctx, actor, editor, caller, view, compared)
 }
 
 func (s *Service) InstallForAgent(ctx context.Context, actor domain.Actor, setup CrewSetup) (domain.StructureSheet, error) {
@@ -76,7 +84,7 @@ func (s *Service) InstallForAgent(ctx context.Context, actor domain.Actor, setup
 	if err != nil {
 		return domain.StructureSheet{}, err
 	}
-	return s.sheetOf(ctx, editor, caller, view, setup.Version)
+	return s.sheetOf(ctx, actor, editor, caller, view, setup.Version)
 }
 
 func (s *Service) agentCaller(ctx context.Context, actor domain.Actor) (domain.StructureEditor, domain.StructureCaller, error) {
@@ -94,9 +102,13 @@ func (s *Service) agentCaller(ctx context.Context, actor domain.Actor) (domain.S
 	return editor, caller, nil
 }
 
-func (s *Service) sheetOf(ctx context.Context, editor domain.StructureEditor, caller domain.StructureCaller, view StructureView, comparedWith int) (domain.StructureSheet, error) {
+func (s *Service) sheetOf(ctx context.Context, actor domain.Actor, editor domain.StructureEditor, caller domain.StructureCaller, view StructureView, comparedWith int) (domain.StructureSheet, error) {
 	sheet := domain.StructureSheet{
-		Record: view.Record, Version: view.Version, DocumentTitles: view.DocumentTitles, Missing: view.Missing, HiddenCrews: view.HiddenCrews,
+		Record: view.Record, Version: view.Version, Missing: view.Missing, HiddenCrews: view.HiddenCrews,
+	}
+	var err error
+	if sheet.DocumentTitles, err = s.agentDocumentTitles(ctx, actor, editor.OwnerUserID, view.Version.Documents); err != nil {
+		return sheet, err
 	}
 	plans := map[int]domain.StructurePlan{view.Version.Number: view.Version.Plan}
 	for _, crew := range view.Crews {
@@ -127,7 +139,6 @@ func (s *Service) sheetOf(ctx context.Context, editor domain.StructureEditor, ca
 		}).ChangeRefusal()
 		sheet.IsInstallable = sheet.AloneRefusal == nil
 	}
-	var err error
 	sheet.Human, err = s.owners.GetOwnerHuman(ctx, editor.OwnerUserID)
 	return sheet, err
 }

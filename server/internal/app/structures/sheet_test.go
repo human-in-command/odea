@@ -51,6 +51,34 @@ func TestWhatAnAgentReadsIsSentBackAsNoChange(t *testing.T) {
 	}
 }
 
+func TestAnAgentPinsOnlyWhatItReads(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	structure := created(t, service, alice, twoSeatDraft(""))
+	open, err := service.Sheet(ctx, helper, structure, 0)
+	if err != nil || open.DocumentTitles[7] != "House rules" {
+		t.Fatalf("a document it reads = %v, %v", open.DocumentTitles, err)
+	}
+	store.closed = true
+	closed, err := service.Sheet(ctx, helper, structure, 0)
+	if text := domain.RenderStructureSheet(closed); err != nil || strings.Contains(text, "House rules") || !strings.Contains(text, "rules (document #7, which you cannot read)") {
+		t.Errorf("a document it does not read: %v\n%s", err, text)
+	}
+	text := sentBack(t, closed)
+	text.Plan.Seats[0].Brief = "Answer."
+	_, err = service.SaveText(ctx, helper, structure, 1, text, "Shorter")
+	wantRefusal(t, "pin a document it does not read", err, apiv3.CodeInvalidField)
+	if err != nil && strings.Contains(err.Error(), "House rules") {
+		t.Errorf("the refusal gives the title: %v", err)
+	}
+	for index := range text.Plan.Threads {
+		text.Plan.Threads[index].Documents = nil
+	}
+	if saved, err := service.SaveText(ctx, helper, structure, 1, text, "Without it"); err != nil || len(saved.Version.Documents) != 0 {
+		t.Errorf("without the document = %+v, %v", saved.Version.Documents, err)
+	}
+}
+
 func TestTheHolderOfASeatReadsTheLoadUnderIt(t *testing.T) {
 	service, store := newBench()
 	ctx := context.Background()

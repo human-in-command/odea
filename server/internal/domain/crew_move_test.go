@@ -44,8 +44,8 @@ func TestTakingSomethingAwayFromAHeldSeatIsConfirmed(t *testing.T) {
 		t.Errorf("refusal = %+v", refusal)
 	}
 	want := []CrewHeldSeats{{CrewID: 4, CrewName: "Shop", Seats: []CrewHeldSeat{{Key: "billing", Name: "Billing", Sessions: 1}}}}
-	if refusal != nil && !reflect.DeepEqual(refusal.Details["held_seats"], want) {
-		t.Errorf("held seats = %+v", refusal.Details["held_seats"])
+	if refusal != nil && !reflect.DeepEqual(refusal.Details[heldSeatsDetail], want) {
+		t.Errorf("held seats = %+v", refusal.Details[heldSeatsDetail])
 	}
 	if refusal := (StructureCaller{IsOwner: true}).CheckCrewMoves([]CrewMove{{Crew: held, Before: both}}, false); refusal == nil {
 		t.Error("a held crew is removed without a confirmation")
@@ -105,7 +105,7 @@ func TestAnAgentIsRefusedWhatAHeldSeatLoses(t *testing.T) {
 	for _, isConfirmed := range []bool{false, true} {
 		refusal := agent.CheckCrewMoves([]CrewMove{mine, hidden}, isConfirmed)
 		if refusal == nil || refusal.Code != apiv3.CodeNotOwner || !strings.Contains(refusal.Why, `(crew "Shop": "Front desk"; crews you may not see: 1)`) ||
-			strings.Contains(refusal.Why, "Bakery") || !strings.Contains(refusal.WhatToDo, "the owner, who may apply it now") || len(refusal.Details["held_seats"].([]CrewHeldSeats)) != 1 {
+			strings.Contains(refusal.Why, "Bakery") || !strings.Contains(refusal.WhatToDo, "the owner, who may apply it now") || len(refusal.Details[heldSeatsDetail].([]CrewHeldSeats)) != 1 {
 			t.Errorf("confirmed %t: %+v", isConfirmed, refusal)
 		}
 	}

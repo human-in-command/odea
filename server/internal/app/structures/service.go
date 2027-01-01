@@ -10,6 +10,7 @@ type Service struct {
 	structures structuresports.StructureRepository
 	versions   structuresports.VersionRepository
 	documents  structuresports.DocumentRepository
+	threads    structuresports.ThreadReader
 	crews      structuresports.CrewRepository
 	locks      structuresports.CrewLockRepository
 	seats      structuresports.CrewSeatRepository
@@ -21,7 +22,7 @@ type Service struct {
 
 func NewService(txMgr ports.TxManager, stores Stores, clock ports.Clock) *Service {
 	return &Service{
-		txMgr: txMgr, structures: stores.Structures, versions: stores.Versions, documents: stores.Documents,
+		txMgr: txMgr, structures: stores.Structures, versions: stores.Versions, documents: stores.Documents, threads: stores.Threads,
 		crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, changes: stores.Changes, callers: stores.Callers,
 		owners: stores.Owners, clock: clock,
 	}

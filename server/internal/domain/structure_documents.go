@@ -45,3 +45,14 @@ func (plan StructurePlan) KeptDocuments(documents map[PlanDocumentKey]int64) map
 	}
 	return kept
 }
+
+func CheckAgentDocuments(documents map[PlanDocumentKey]int64, readable map[int64]string) *Refusal {
+	for _, key := range slices.Sorted(maps.Keys(documents)) {
+		if _, found := readable[documents[key]]; !found {
+			return planRefusal(PlanProblemDocumentNotFound, "document", string(key), "documents",
+				fmt.Sprintf("You cannot read the document pinned under the key %q, so a plan you write cannot pin it.", key),
+				"Take part in the thread this document comes from, remove the key from your text, or ask the owner to make this change.")
+		}
+	}
+	return nil
+}

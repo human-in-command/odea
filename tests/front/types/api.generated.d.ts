@@ -6698,6 +6698,20 @@ export interface DomainCreditMovedDetail {
 /** Go: odea/server/internal/domain.CrewChangeGesture */
 export type DomainCrewChangeGesture = 'edit_draft' | 'install' | 'remove' | 'replace' | 'switch_mode' | 'validate';
 
+/** Go: odea/server/internal/domain.CrewHeldSeat */
+export interface DomainCrewHeldSeat {
+  key: string;
+  name: string;
+  sessions: number;
+}
+
+/** Go: odea/server/internal/domain.CrewHeldSeats */
+export interface DomainCrewHeldSeats {
+  crew_id: number;
+  crew_name: string;
+  seats: DomainCrewHeldSeat[] | null;
+}
+
 /** Go: odea/server/internal/domain.CrewMode */
 export type DomainCrewMode = 'block' | 'observe';
 
@@ -8036,6 +8050,12 @@ export interface DomainStructurePlan {
 /** Go: odea/server/internal/domain.StructureReadySessions */
 export type DomainStructureReadySessions = 'every' | 'one';
 
+/** Go: odea/server/internal/domain.StructureRefusalDetails */
+export interface DomainStructureRefusalDetails {
+  plan_problem?: DomainPlanProblem;
+  held_seats?: DomainCrewHeldSeats[];
+}
+
 /** Go: odea/server/internal/domain.StructureVersionState */
 export type DomainStructureVersionState = 'draft' | 'validated';
 
@@ -9319,6 +9339,55 @@ export interface SpaceJSON {
 /** Go: odea/server/internal/adapters/httpapi/httpx.SpacesListJSON */
 export interface SpacesListJSON {
   items: SpaceJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentCrewJSON */
+export interface StructuresAgentCrewJSON {
+  id: number;
+  name: string;
+  repository_id?: number;
+  version: number;
+  mode: DomainCrewMode;
+  holders: Record<string, string[] | null> | null;
+  own_seat?: string;
+  seats_under?: StructuresAgentSeatLoadJSON[];
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentHolderLoadJSON */
+export interface StructuresAgentHolderLoadJSON {
+  session: string;
+  open_requests: number;
+  received: number;
+  sent: number;
+  others: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentSeatLoadJSON */
+export interface StructuresAgentSeatLoadJSON {
+  seat: string;
+  holders: StructuresAgentHolderLoadJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentStructureJSON */
+export interface StructuresAgentStructureJSON {
+  id: number;
+  version: number;
+  state: DomainStructureVersionState;
+  validated_version?: number;
+  structure: DomainStructure;
+  documents: Record<string, StructuresDefaultDocumentJSON> | null;
+  missing?: StructuresStructureMissingJSON;
+  crews: StructuresAgentCrewJSON[] | null;
+  hidden_crews: number;
+  compared_with?: number;
+  comparison?: StructuresStructureComparisonJSON;
+  text: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentStructureListJSON */
+export interface StructuresAgentStructureListJSON {
+  structures: StructuresStructureLineJSON[] | null;
+  text: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.defaultDocumentJSON */
@@ -12601,6 +12670,8 @@ export interface Routes {
   'GET /api/v3/sessions/{session_id}/capabilities': Apiv3SessionCapabilitiesResponse;
   'GET /api/v3/sessions/{session_id}/served-welcome': Apiv3SessionServedWelcomeResponse;
   'GET /api/v3/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
+  'GET /api/v3/structures': StructuresAgentStructureListJSON;
+  'GET /api/v3/structures/{structure_id}': StructuresAgentStructureJSON;
   'GET /api/v3/threads': Apiv3ThreadListResponse;
   'GET /api/v3/threads/{thread_id}': MessagingThreadDetailResponse;
   'GET /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentListResponse;
@@ -12806,6 +12877,9 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/repository-end-check': Apiv3RepositoryEndCheckResponse;
   'POST /api/v3/sessions/{session_id}/terminate': Apiv3TerminateSessionResponse;
   'POST /api/v3/sessions/{session_id}/termination-requests': Apiv3SessionTerminationRequestRecorded;
+  'POST /api/v3/structures': StructuresAgentStructureJSON;
+  'POST /api/v3/structures/{structure_id}/crews': StructuresAgentStructureJSON;
+  'POST /api/v3/structures/{structure_id}/versions': StructuresAgentStructureJSON;
   'POST /api/v3/threads': Apiv3Thread;
   'POST /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentUploadResponse;
   'POST /api/v3/threads/{thread_id}/attachments/shared': Apiv3AttachmentUploadResponse;

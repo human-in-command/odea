@@ -132,6 +132,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea pulse` | — | `--machine`, `--agent <name>`, `--project <name>`, `--all`, `--thread <id>` | who is listening | `pouls` |
 | `odea signal` | `<address> <thread> <line>…` | — | signal an agent (Ariane thread) | `signe` |
 | `odea breadcrumbs` | — | `--since <n>` | my recent entries of the Ariane thread | `ariane` |
+| `odea structure` | `[<operation>] [<target>…] [+ json]` | `--version <n>`, `--reason <text>`, `--name <name>`, `--project <name>`, `--file <path>` | read the structures of your owner (seats, who holds them, threads, crews) and propose a change | — |
 
 ## Machines
 

@@ -108,9 +108,9 @@ func (caller StructureCaller) CheckCrewMoves(moves []CrewMove, isConfirmed bool)
 	why := fmt.Sprintf("This takes something away from seats that are held now (%s).", strings.Join(described, "; "))
 	if !caller.IsOwner {
 		return Forbidden(apiv3.CodeNotOwner, why+" Only the owner applies it while they are held.",
-			"Wait until their sessions have finished, or tell the owner, who may apply it now.").WithDetail("held_seats", concerned)
+			"Wait until their sessions have finished, or tell the owner, who may apply it now.").WithDetail(heldSeatsDetail, concerned)
 	}
 	return Conflict(apiv3.CodeConfirmationRequired, why,
 		"Wait until their sessions have finished, or confirm that it applies now (confirm=true). A session that loses its seat goes on without its brief and its limits.").
-		WithDetail("held_seats", concerned)
+		WithDetail(heldSeatsDetail, concerned)
 }

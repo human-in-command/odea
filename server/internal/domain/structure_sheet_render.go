@@ -150,7 +150,7 @@ func (sheet StructureSheet) documentsText(keys []PlanDocumentKey) string {
 	for _, key := range keys {
 		name := string(key)
 		if documentID, given := sheet.Version.Documents[key]; given {
-			name += fmt.Sprintf(" (document #%d)", documentID)
+			name += fmt.Sprintf(" (document #%d, which you cannot read)", documentID)
 			if title := sheet.DocumentTitles[documentID]; title != "" {
 				name = fmt.Sprintf("%s (document #%d %q)", key, documentID, title)
 			}
