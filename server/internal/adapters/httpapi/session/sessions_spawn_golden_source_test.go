@@ -188,14 +188,18 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 
 	u15, u40 := 15.0, 40.0
 	resetsAt := clk.Current.Add(3 * time.Hour).UTC().Format(time.RFC3339)
-	qResp, qBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
-		"quotas": []map[string]any{
-			{"provider": "anthropic", "account_key": "anthropic:golden-test", "scope": "", "window": "5h", "utilization": u15, "resets_at": resetsAt},
-			{"provider": "google", "account_key": "google:golden-test", "scope": "gemini", "window": "5h", "utilization": u40, "resets_at": resetsAt},
+	qResp, qBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
+		"tool_accounts": []map[string]any{
+			{"provider": "anthropic", "label": "anthropic", "type": "subscription", "identifier": "anthropic:golden-test", "quotas": []map[string]any{
+				{"scope": "", "window": "5h", "utilization": u15, "resets_at": resetsAt},
+			}},
+			{"provider": "google", "label": "google", "type": "subscription", "identifier": "google:golden-test", "quotas": []map[string]any{
+				{"scope": "gemini", "window": "5h", "utilization": u40, "resets_at": resetsAt},
+			}},
 		},
 	}, machHeaders)
 	if qResp.StatusCode != http.StatusOK {
-		t.Fatalf("put quotas status=%d body=%s", qResp.StatusCode, string(qBody))
+		t.Fatalf("put tool accounts status=%d body=%s", qResp.StatusCode, string(qBody))
 	}
 
 	// startSpawnedSession plays the connector side of one spawn: claim the

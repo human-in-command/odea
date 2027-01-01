@@ -1661,27 +1661,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/connector/quotas:
-    put:
-      operationId: put_connector_quotas
-      summary: "Update connector tool account quotas"
-      tags:
-        - clients
-      security:
-        - MachineToken: []
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ToolaccountsConnectorQuotasResponseJSON'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/turn-failures:
     post:
       operationId: post_connector_turn_failures
@@ -49085,24 +49064,6 @@ components:
             type: string
         version:
           type: string
-    ToolaccountsConnectorQuotasResponseJSON:
-      type: object
-      required:
-        - items
-        - quotas
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3QuotaWindow'
-        quotas:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3QuotaWindow'
     ToolaccountsLevelsPanelAccountJSON:
       type: object
       required:
