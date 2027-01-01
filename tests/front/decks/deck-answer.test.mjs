@@ -193,7 +193,7 @@ function installFakeDom() {
       for (const fn of [...(el.listeners[ev.type] || [])]) fn(ev);
       return true;
     };
-    el.click = () => el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    el.click = () => { if (!el.disabled && el.getAttribute?.('disabled') == null) el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} }); };
     el.focus = () => { fakeDoc.activeElement = el; };
     el.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, bottom: 30, width: 100, height: 30 });
     el.matches = (sel) => matchSelector(el, sel);
