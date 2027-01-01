@@ -25,15 +25,16 @@ function metricsSig(m: (NonNullable<ThreadDetail['participants']>[number]['metri
   return m ? [m.state, m.percent, m.context_used, m.in_turn, m.stale, m.value_stale] : null;
 }
 
-function seatKeyOf(line: object): string | undefined {
-  return (line as { structure_seat?: { key: string } }).structure_seat?.key;
+function seatOf(line: object): string[] | undefined {
+  const seat = (line as { structure_seat?: { key: string, name: string } }).structure_seat;
+  return seat && [seat.key, seat.name];
 }
 
 export function threadParticipantsLayoutSig(t: Pick<ThreadDetail, 'participants'|'pending_invites'>, codes: Map<string, Set<string>>): string {
   return JSON.stringify([
     (t.participants || []).map((p) => [p.handle, p.name, p.machine, p.agent_type,
       p.repo, p.session_id, p.session_code, p.session_role, p.role, p.warning_code,
-      p.launch, p.model, p.effort, p.level, p.requested_level, p.takeover_of, seatKeyOf(p)]),
+      p.launch, p.model, p.effort, p.level, p.requested_level, p.takeover_of, seatOf(p)]),
     (t.pending_invites || []).map((i) => [i.id, i.target_agent_id, i.target_agent_name,
       i.owner_user_id, i.owner_name, i.requester_handle, !!i.can_decide]),
     [...codes].map(([handle, set]) => [handle, [...set].sort()]),
@@ -45,7 +46,7 @@ export function threadParticipantsSig(t: Pick<ThreadDetail, 'participants'|'pend
     (t.participants || []).map((p) => [p.handle, p.name, p.machine, p.agent_type,
       p.repo, p.session_id, p.session_code, p.session_role, p.role, p.warning_code,
       p.launch, p.model, p.effort, p.level, p.requested_level, p.takeover_of,
-      metricsSig(p.metrics), seatKeyOf(p)]),
+      metricsSig(p.metrics), seatOf(p)]),
     (t.pending_invites || []).map((i) => [i.id, i.target_agent_id, i.target_agent_name,
       i.owner_user_id, i.owner_name, i.requester_handle, !!i.can_decide]),
     [...codes].map(([handle, set]) => [handle, [...set].sort()]),

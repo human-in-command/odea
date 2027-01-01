@@ -296,12 +296,10 @@
 .doc-l-m > .st-sign { margin-left: auto; }
 @media (max-width: 640px) { #thread-main .th-structure { margin-left: 46px; } }
 @media (max-width: 640px) {
-  .msg-head.st-signed { flex-wrap: nowrap; }
-  .msg-head.st-signed > .msg-who { flex: 1 1 0; flex-wrap: nowrap; }
-  .msg-head.st-signed > .msg-time { white-space: nowrap; }
-  .st-signed .msg-name, .st-signed .msg-lent, .st-signed .msg-for, .st-signed .msg-guest, .st-signed .msg-who > .tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .msg-who > .st-sign { flex: 0 1000 auto; min-width: 14px; }
-  .msg-who .st-sign-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .msg-head.st-seated > .msg-who { display: contents; }
+  .st-seated .msg-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-seated .st-sign { order: 1; flex: 0 0 100%; box-sizing: border-box; padding-left: 20px; }
+  .st-seated .st-sign-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 }
 
 #thread-main .th-line .th-team-slot { display: contents; }

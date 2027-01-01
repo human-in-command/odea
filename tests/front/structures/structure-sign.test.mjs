@@ -45,7 +45,7 @@ test('the seat name is written only when it differs from the name shown', () => 
 
 test('no seat is read on a thread outside any structure', () => {
   assert.equal(seatsBySession({ participants: [seated] }).size, 0);
-  assert.deepEqual([...seatsBySession(thread).keys()], [7]);
+  assert.deepEqual([...seatsBySession(thread).keys()], ['ab12']);
   assert.notEqual(signsSig(thread), signsSig({ participants: [seated] }));
 });
 
@@ -66,6 +66,15 @@ test('a structure thread names the structure, and marks the seat of each agent',
   assert.equal(seatSign({ session_id: 8 }, 'Relevés'), null);
   assert.equal(seatSign(seated, 'Diagnostic', 99), null);
   assert.equal(seatSign(seated, 'Technique', 12).textContent, '');
+  assert.ok(sign.classList.contains('st-named'));
+  assert.equal(seatSign(seated, 'Technique', 12).classList.contains('st-named'), false);
+});
+
+test('a message written before a relay keeps the seat through the session code', () => {
+  holdSigns(thread);
+  assert.ok(seatSign({ session_id: 7, session_code: 'ab12' }, 'Diagnostic'));
+  assert.ok(seatSign({ session_id: 3, session_code: 'ab12' }, 'Diagnostic'));
+  assert.equal(seatSign({ session_id: 7, session_code: 'zz99' }, 'Diagnostic'), null);
 });
 
 test('a wake-up carries the sign only when the structure set it', () => {

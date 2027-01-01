@@ -85,7 +85,7 @@ function msgHead(m: CardMessage, deleteBtn?: HTMLElement | null) {
   const titleText = a ? (human ? (a.handle || authorName(a))
     : [formatAgentAddress(a, { shortModel: false }) || sessionAddress(a), identText(a)].filter(Boolean).join('\n')) : null;
   const sign = human || !a ? null : seatSign(a, doSessionName(a), m.thread_id);
-  return h('div', { class: sign ? 'msg-head st-signed' : 'msg-head' },
+  return h('div', { class: sign?.classList.contains('st-named') ? 'msg-head st-seated' : 'msg-head' },
     h('div', { class: 'msg-who', title: titleText },
       col ? h('span', { class: 'sess-dot', style: col, 'aria-hidden': 'true' }) : null,
       human || !a || !a.session_code ? h('span', { class: 'msg-name', text: authorName(a) })

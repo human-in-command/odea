@@ -1,14 +1,14 @@
 import { $, $$, h, navigate } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { seatMark, seatsBySession, signsSig, structureChipTipKey,
-  type SignedThread, type SignOrigin, type SignSeat, type SignCrew } from './structure-sign-pure.ts';
+import { seatMark, seatOfAuthor, seatsBySession, signsSig, structureChipTipKey,
+  type SignAuthor, type SignedThread, type SignOrigin, type SignSeat, type SignCrew } from './structure-sign-pure.ts';
 
-type Author = { session_id?: number | null } | null | undefined;
+type Author = SignAuthor | null | undefined;
 
 const ICON_PATHS = ['M9 3h6v5H9z', 'M3 16h6v5H3z', 'M15 16h6v5h-6z', 'M12 8v4M6 16v-4h12v4'];
 
 let crew: SignCrew | undefined;
-let seats = new Map<number, SignSeat>();
+let seats = new Map<string | number, SignSeat>();
 let held = '';
 let heldThread: number | undefined;
 
@@ -38,7 +38,7 @@ function signIcon(): SVGElement {
 }
 
 function signEl(tip: string, label: string, pressable: boolean): HTMLElement {
-  const sign = h('span', { class: 'st-sign', title: tip, role: 'img', 'aria-label': tip, 'data-tip': tip,
+  const sign = h('span', { class: label ? 'st-sign st-named' : 'st-sign', title: tip, role: 'img', 'aria-label': tip, 'data-tip': tip,
     tabindex: pressable ? '0' : null },
   signIcon(), label ? h('span', { class: 'st-sign-label', text: label }) : null);
   if (pressable) sign.addEventListener('click', (event: Event) => { event.stopPropagation(); sign.focus(); });
@@ -47,7 +47,7 @@ function signEl(tip: string, label: string, pressable: boolean): HTMLElement {
 
 export function seatSign(author: Author, shownName: string, threadId = heldThread): HTMLElement | null {
   if (threadId !== heldThread) return null;
-  const seat = author?.session_id != null ? seats.get(author.session_id) : undefined;
+  const seat = seatOfAuthor(seats, author);
   if (!seat || !crew) return null;
   const mark = seatMark(seat, crew.structure_name, shownName);
   return signEl(mark.tip, mark.label, true);
@@ -86,6 +86,6 @@ export function repaintMessageSigns(box: HTMLElement, authorOf: (id: number) => 
     const author = authorOf(Number(card.dataset.mid));
     const sign = seatSign(author, nameOf(author));
     if (sign) name.after(sign);
-    $('.msg-head', card)?.classList.toggle('st-signed', !!sign);
+    $('.msg-head', card)?.classList.toggle('st-seated', !!sign?.classList.contains('st-named'));
   }
 }
