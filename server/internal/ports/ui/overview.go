@@ -181,7 +181,7 @@ type UIOverviewWorkRepository interface {
 }
 
 type UIOverviewCrewsRepository interface {
-	ListOverviewCrews(ctx context.Context, ownerUserID int64, threadIDs, sessionIDs []int64) ([]domain.SeenCrew, error)
+	ListOverviewCrews(ctx context.Context, ownerUserID int64, threadIDs, sessionIDs []int64) ([]domain.ThreadCrew, error)
 }
 
 type UIOverviewActorsRepository interface {

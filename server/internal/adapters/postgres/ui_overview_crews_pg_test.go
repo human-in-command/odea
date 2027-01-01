@@ -24,9 +24,9 @@ func TestTheOverviewListsTheCrewsOfItsThreadsAndSessionsPG(t *testing.T) {
 			t.Errorf("%s: %v", moment, err)
 			return
 		}
-		seen := domain.ShowCrews(domain.Actor{Kind: domain.ActorOperator, UserID: userID}, crews)
-		if len(seen.ByThread) != threads || len(seen.SeatBySession) != seats {
-			t.Errorf("%s: threads %+v, seats %+v, want %d and %d", moment, seen.ByThread, seen.SeatBySession, threads, seats)
+		byThread, seatBySession := domain.ShowCrews(domain.Actor{Kind: domain.ActorOperator, UserID: userID}, crews)
+		if len(byThread) != threads || len(seatBySession) != seats {
+			t.Errorf("%s: threads %+v, seats %+v, want %d and %d", moment, byThread, seatBySession, threads, seats)
 		}
 	}
 	all := []int64{seated, outsider}
@@ -45,7 +45,7 @@ func TestTheOverviewListsTheCrewsOfItsThreadsAndSessionsPG(t *testing.T) {
 	bench.hold(other, "desk", unplaced)
 	pgExec(t, ctx, bench.pool, `UPDATE crews SET content_key_id = 'lost' WHERE id = $1`, other)
 	crews, err := repo.ListOverviewCrews(ctx, bench.user, []int64{thread}, []int64{seated, unplaced})
-	if err == nil || len(crews) != 1 || crews[0].Crew.CrewID != crew {
+	if err == nil || len(crews) != 1 || crews[0].CrewID != crew {
 		t.Errorf("beside an unreadable crew: %+v, %v, want crew %d and an error", crews, err, crew)
 	}
 	bench.remove(crew)

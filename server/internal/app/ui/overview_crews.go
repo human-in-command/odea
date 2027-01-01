@@ -4,13 +4,15 @@ import (
 	"context"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-func (s *Service) OverviewCrews(ctx context.Context, actor domain.Actor, threadIDs, sessionIDs []int64) (domain.SeenCrews, error) {
+func (s *Service) OverviewCrews(ctx context.Context, actor domain.Actor, threadIDs, sessionIDs []int64) (map[int64]*apiv3.ThreadCrew, map[int64]*apiv3.ThreadStructureSeat, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil || s.stores.OverviewCrews == nil || len(threadIDs)+len(sessionIDs) == 0 {
-		return domain.SeenCrews{}, err
+		return nil, nil, err
 	}
 	crews, err := s.stores.OverviewCrews.ListOverviewCrews(ctx, userID, threadIDs, sessionIDs)
-	return domain.ShowCrews(actor, crews), err
+	byThread, seatBySession := domain.ShowCrews(actor, crews)
+	return byThread, seatBySession, err
 }

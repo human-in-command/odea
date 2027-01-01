@@ -20,12 +20,12 @@ func (h *Handler) addOverviewCrews(ctx context.Context, actor domain.Actor, payl
 	for _, session := range payload.Window.Sessions {
 		sessionIDs = append(sessionIDs, session.SessionID)
 	}
-	seen, err := h.deps.UI.OverviewCrews(ctx, actor, threadIDs, sessionIDs)
+	byThread, seatBySession, err := h.deps.UI.OverviewCrews(ctx, actor, threadIDs, sessionIDs)
 	unread.Read(ctx, apiv3.UnreadPartStructureCrews, err)
 	for index := range payload.Window.Threads {
-		payload.Window.Threads[index].Crew = seen.ByThread[payload.Window.Threads[index].ID]
+		payload.Window.Threads[index].Crew = byThread[payload.Window.Threads[index].ID]
 	}
 	for index := range payload.Window.Sessions {
-		payload.Window.Sessions[index].StructureSeat = seen.SeatBySession[payload.Window.Sessions[index].SessionID]
+		payload.Window.Sessions[index].StructureSeat = seatBySession[payload.Window.Sessions[index].SessionID]
 	}
 }
