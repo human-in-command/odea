@@ -72,6 +72,7 @@ type Stores struct {
 	Capabilities   sessionports.SessionCapabilitiesRepository
 	Pulse          sessionports.SessionPulseRepository
 	PulseWakeups   sessionports.SessionPulseWakeupRepository
+	OpenSeats      ports.OpenSeatReader
 	ThreadTeam     sessionports.SessionThreadTeamRepository
 	Support        sessionports.SessionSupportRepository
 	Candidates     sessionports.SessionCandidatesRepository

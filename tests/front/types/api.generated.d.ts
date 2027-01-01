@@ -3024,6 +3024,7 @@ export interface Apiv3ProjectListResponse {
   forge_aliases?: Apiv3ForgeAlias[];
   machines?: Apiv3ProjectMachine[];
   confidentiality_notice?: string;
+  open_seats?: Apiv3OpenSeatEntry[];
 }
 
 /** Go: odea/shared/apiv3.ProjectListSummary */
@@ -3183,6 +3184,7 @@ export interface Apiv3PulseResponse {
   scope_project?: string;
   hidden_listening_sessions?: number;
   scheduled_wakeups?: Apiv3PulseScheduledWakeup[];
+  open_seats?: Apiv3OpenSeatEntry[];
   window_s: number;
   expire_after_h: number;
   sessions_by_type: Apiv3PulseSessionsByType;
@@ -4648,7 +4650,7 @@ export interface Apiv3UnmergeResponse {
 }
 
 /** Go: odea/shared/apiv3.UnreadPart */
-export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'project_commands' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'scheduled_wakeups' | 'session_actions' | 'session_activity' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'structure_requests' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
+export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_seats' | 'open_sessions' | 'project_commands' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'scheduled_wakeups' | 'session_actions' | 'session_activity' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'structure_requests' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
 
 /** Go: odea/shared/apiv3.UnusedCredit */
 export type Apiv3UnusedCredit = 'kept' | 'lost';
@@ -5392,7 +5394,7 @@ export interface Apiv3WhoHandlesResponse {
   results: Apiv3WhoHandlesResult[] | null;
   hint: string | null;
   confidentiality_notice?: string;
-  open_seats: Apiv3OpenSeatEntry[] | null;
+  open_seats?: Apiv3OpenSeatEntry[];
 }
 
 /** Go: odea/shared/apiv3.WhoHandlesResult */

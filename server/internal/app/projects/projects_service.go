@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	projectports "odea/server/internal/ports/projects"
@@ -36,7 +37,7 @@ type Stores struct {
 	ViewLookups       projectports.ViewLookups
 	AutoAnswers       projectports.ProjectAutoAnswers
 	Colors            projectports.ProjectColors
-	OpenSeats         projectports.OpenSeats
+	OpenSeats         ports.OpenSeatReader
 }
 
 type Service struct {
@@ -183,6 +184,10 @@ type MergeResult struct {
 	Merge  domain.RepositoryMerge
 	Target ProjectView
 	Source ProjectView
+}
+
+func (s *Service) ListOpenSeats(ctx context.Context, actor domain.Actor) ([]domain.OpenSeatEntry, error) {
+	return shared.ReadOpenSeats(ctx, s.stores.OpenSeats, actor)
 }
 
 func (s *Service) isLiaison(ctx context.Context, actor domain.Actor) (bool, error) {

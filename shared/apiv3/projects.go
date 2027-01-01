@@ -235,7 +235,7 @@ type WhoHandlesResponse struct {
 	Results               []WhoHandlesResult `json:"results"`
 	Hint                  *string            `json:"hint"`
 	ConfidentialityNotice string             `json:"confidentiality_notice,omitempty"`
-	OpenSeats             []OpenSeatEntry    `json:"open_seats"`
+	OpenSeats             []OpenSeatEntry    `json:"open_seats,omitempty"`
 }
 
 // ProjectView is the wire DTO for a project view.
@@ -376,6 +376,7 @@ type ProjectListResponse struct {
 	ForgeAliases          *[]ForgeAlias       `json:"forge_aliases,omitempty"`
 	Machines              *[]ProjectMachine   `json:"machines,omitempty"`
 	ConfidentialityNotice string              `json:"confidentiality_notice,omitempty"`
+	OpenSeats             []OpenSeatEntry     `json:"open_seats,omitempty"`
 }
 
 // Presence is the wire DTO for a repository presence.

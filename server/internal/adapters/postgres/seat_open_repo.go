@@ -8,10 +8,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
-func (r *StructureObservationRepo) ReadOpenSeatsOf(ctx context.Context, ownerUserID int64) ([]domain.OpenSeatEntry, error) {
-	entries := []domain.OpenSeatEntry{}
+var _ ports.OpenSeatReader = (*StructureObservationRepo)(nil)
+
+func (r *StructureObservationRepo) ReadOpenSeatsOf(ctx context.Context, ownerUserID, readerSessionID int64) ([]domain.OpenSeatEntry, error) {
+	var entries []domain.OpenSeatEntry
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var crewID int64
 		var crewName, storedPlan, storedPurpose string
@@ -31,8 +34,9 @@ func (r *StructureObservationRepo) ReadOpenSeatsOf(ctx context.Context, ownerUse
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE st.owner_user_id = $1 AND c.removed_at IS NULL
+		  AND NOT EXISTS (SELECT 1 FROM availabilities WHERE liaison_session_id = $2)
 		ORDER BY c.id
-	`, ownerUserID); err != nil {
+	`, ownerUserID, readerSessionID); err != nil {
 		return nil, fmt.Errorf("read the open seats of owner %d: %w", ownerUserID, err)
 	}
 	return entries, nil

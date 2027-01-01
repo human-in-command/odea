@@ -187,6 +187,9 @@ func (h *handler) handleListProjects(w http.ResponseWriter, r *http.Request) {
 		payload.ForgeAliases = &forgeAliases
 		machines := h.listProjectMachinesJSON(r.Context(), actor)
 		payload.Machines = &machines
+	} else if payload.OpenSeats, err = h.svc.ListOpenSeats(r.Context(), actor); err != nil {
+		httpx.WriteError(w, r, h.logger, err)
+		return
 	}
 	if res.ConfidentialityNotice != "" {
 		payload.ConfidentialityNotice = res.ConfidentialityNotice

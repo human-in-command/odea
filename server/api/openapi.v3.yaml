@@ -32615,6 +32615,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -32920,6 +32921,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -34710,6 +34712,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Apiv3ProjectMachine'
+        open_seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3OpenSeatEntry'
         summary:
           $ref: '#/components/schemas/Apiv3ProjectListSummary'
     Apiv3ProjectListSummary:
@@ -35144,6 +35150,10 @@ components:
           type:
             - string
             - 'null'
+        open_seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3OpenSeatEntry'
         scheduled_wakeups:
           type: array
           items:
@@ -35192,6 +35202,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -38132,6 +38143,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -38508,6 +38520,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -39996,6 +40009,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -40257,6 +40271,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -40631,6 +40646,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -41563,7 +41579,6 @@ components:
       type: object
       required:
         - hint
-        - open_seats
         - results
         - topic
       properties:
@@ -41574,9 +41589,7 @@ components:
             - string
             - 'null'
         open_seats:
-          type:
-            - array
-            - 'null'
+          type: array
           items:
             $ref: '#/components/schemas/Apiv3OpenSeatEntry'
         results:
@@ -42846,6 +42859,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -47600,6 +47614,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -48745,6 +48760,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -49504,6 +49520,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -49693,6 +49710,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -50038,6 +50056,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -50765,6 +50784,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -50978,6 +50998,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -52110,6 +52131,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -52210,6 +52232,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -52602,6 +52625,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -54204,6 +54228,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -55771,6 +55796,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -57429,6 +57455,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -58114,6 +58141,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -59230,6 +59258,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -60434,6 +60463,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -60588,6 +60618,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -61099,6 +61130,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -61625,6 +61657,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index

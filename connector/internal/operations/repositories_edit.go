@@ -341,7 +341,7 @@ func (g *Operations) whoHandles(a A, _ *string) (Output, error) {
 		if hint := derefStr(r.Hint); hint != "" {
 			t = "no matching project (" + hint + ")"
 		}
-		return Output{Text: prependConfidentialityNotice(t, notice), Raw: raw}, nil
+		return Output{Text: prependConfidentialityNotice(appendOpenSeats(t, r.OpenSeats), notice), Raw: raw}, nil
 	}
-	return Output{Text: prependConfidentialityNotice(attached(lines), notice), Raw: raw}, nil
+	return Output{Text: prependConfidentialityNotice(appendOpenSeats(attached(lines), r.OpenSeats), notice), Raw: raw}, nil
 }
