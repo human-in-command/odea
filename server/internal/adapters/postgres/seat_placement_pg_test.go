@@ -9,10 +9,15 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (bench *structureBench) designate(session int64) {
+func (bench *structureBench) supportTeam() int64 {
 	bench.t.Helper()
 	organization := bench.id(`INSERT INTO organizations (name) VALUES ('example') RETURNING id`)
-	team := bench.id(`INSERT INTO teams (organization_id, name, is_default) VALUES ($1, 'support', TRUE) RETURNING id`, organization)
+	return bench.id(`INSERT INTO teams (organization_id, name, is_default) VALUES ($1, 'support', TRUE) RETURNING id`, organization)
+}
+
+func (bench *structureBench) designate(session int64) {
+	bench.t.Helper()
+	team := bench.supportTeam()
 	if err := postgres.NewMessagingRepo(bench.pool).UpsertTeamAvailability(bench.ctx, bench.claude, team, "both", bench.user, &session, bench.now); err != nil {
 		bench.t.Fatalf("make session %d a liaison: %v", session, err)
 	}
@@ -41,6 +46,17 @@ func TestLiaisonNeverHoldsASeatPG(t *testing.T) {
 	bench.seat(crew, seated)
 	bench.handOver(liaison, seated)
 	bench.open(crew)
+}
+
+func TestLaunchedLiaisonLosesItsSeatPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew, liaison := bench.crewOf(1), bench.declare("aaaaa")
+	hold := bench.seat(crew, liaison)
+	availability := bench.id(`INSERT INTO availabilities (agent_id, team_id, direction, granted_by) VALUES ($1, $2, 'both', $3) RETURNING id`, bench.claude, bench.supportTeam(), bench.user)
+	if err := bench.launches().LinkAvailabilityLiaison(ctx, availability, liaison, bench.now); err != nil {
+		t.Fatalf("link the liaison: %v", err)
+	}
+	bench.ended(crew, hold, domain.SeatHoldFreedByOwner)
 }
 
 func TestUnknownLevelHoldsNoLimitedSeatPG(t *testing.T) {

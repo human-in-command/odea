@@ -145,7 +145,7 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 		return result, txErr
 	}
 	if availabilityID > 0 {
-		if txErr = s.stores.SpawnActions.LinkAvailabilityLiaison(txCtx, availabilityID, sess.ID); txErr != nil {
+		if txErr = s.stores.SpawnActions.LinkAvailabilityLiaison(txCtx, availabilityID, sess.ID, now); txErr != nil {
 			return result, txErr
 		}
 	}

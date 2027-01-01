@@ -103,6 +103,38 @@ func TestEveryEndFreesTheSeatPG(t *testing.T) {
 			bench.close(session, apiv3.SessionEndHibernated)
 			return nil
 		}, ""},
+		{"asleep, machine revoked", func(bench *structureBench, session int64) error {
+			bench.pending(session, domain.HandoffStateHibernated)
+			bench.close(session, apiv3.SessionEndHibernated)
+			_, err := postgres.NewUIRepo(bench.pool).RevokeMachine(bench.ctx, bench.machine, later(bench), "alice", "lost")
+			return err
+		}, domain.SeatHoldMachineRevoked},
+		{"asleep, machine enrolled again", func(bench *structureBench, session int64) error {
+			bench.pending(session, domain.HandoffStateHibernated)
+			bench.close(session, apiv3.SessionEndHibernated)
+			_, err := postgres.NewMachineRepo(bench.pool).EndMachineSessions(bench.ctx, bench.machine, apiv3.SessionEndTokenRevoked, later(bench))
+			return err
+		}, domain.SeatHoldMachineRevoked},
+		{"successor on its way, machine revoked", func(bench *structureBench, session int64) error {
+			bench.pending(session, domain.HandoffStateLaunch)
+			bench.close(session, apiv3.SessionEndHandoff)
+			_, err := postgres.NewUIRepo(bench.pool).RevokeMachine(bench.ctx, bench.machine, later(bench), "alice", "lost")
+			return err
+		}, ""},
+		{"ended and abandoned at the same moment", func(bench *structureBench, session int64) error {
+			handoff := bench.pending(session, domain.HandoffStateLaunch)
+			bench.close(session, apiv3.SessionEndHandoff)
+			worker := postgres.NewWorkerRepo(bench.pool)
+			if freed, err := worker.FreeUnclaimedSeats(bench.ctx, later(bench), later(bench)); err != nil || freed != 0 {
+				bench.t.Errorf("places freed while the successor is on its way: %d, %v", freed, err)
+			}
+			pgExec(bench.t, bench.ctx, bench.pool, `UPDATE handoffs SET state = 'abandoned', abandoned_at = $2, due_at = NULL WHERE id = $1`, handoff, later(bench))
+			freed, err := worker.FreeUnclaimedSeats(bench.ctx, later(bench), later(bench))
+			if freed != 1 {
+				bench.t.Errorf("places freed by the sweep: %d, want 1", freed)
+			}
+			return err
+		}, domain.SeatHoldHandoffAbandoned},
 		{"ended while asleep", func(bench *structureBench, session int64) error {
 			bench.pending(session, domain.HandoffStateHibernated)
 			bench.close(session, apiv3.SessionEndHibernated)
