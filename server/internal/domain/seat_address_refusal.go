@@ -46,11 +46,19 @@ func (opener SeatedOpener) refuseClosedSeat(party PlanParty) *Refusal {
 	return NotFound(apiv3.CodeUnknownAgent, "No seat takes your threads at this address.", advice)
 }
 
+func (opener SeatedOpener) refuseUnknownSeat() *Refusal {
+	var seats []string
+	for _, seat := range opener.Version.Plan.Seats {
+		seats = append(seats, SeatAddress(opener.Crew.ID, seat.Key))
+	}
+	return NotFound(apiv3.CodeUnknownAgent, fmt.Sprintf("This crew has no seat %q.", opener.Seat), "Write to "+strings.Join(seats, " or ")+".")
+}
+
 func refuseUnheldSeat(party PlanParty) *Refusal {
 	if party == PlanPartyOutside {
 		return Conflict(apiv3.CodeStructureRefuses, "Nobody can take a thread there now.", outsideWaits)
 	}
-	return Conflict(apiv3.CodeStructureRefuses, "Nobody holds this seat now, nor any seat above it.",
+	return Conflict(apiv3.CodeStructureRefuses, "Nobody else holds this seat now, nor any seat above it.",
 		"Try again once a session holds one of them, or tell the owner of the crew.")
 }
 

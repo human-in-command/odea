@@ -67,6 +67,38 @@ func TestAnAddressOpensAThreadFromTheTemplateOfItsSeat(t *testing.T) {
 	}
 }
 
+func TestTheThreadOfAnOutsideAgentLeavesTheOwnerOut(t *testing.T) {
+	opener := addressedOpener("desk", map[SeatKey][]SeatedSession{"desk": {{SessionID: 1}}})
+	template := &opener.Version.Plan.Templates[0]
+	template.Participants = append(template.Participants, PlanParticipant{Party: PlanPartyOwner, Entry: PlanParticipantPresent},
+		PlanParticipant{Party: PlanPartySeat, Seat: "lead", Entry: PlanParticipantPresent})
+	opening, err := opener.OpenAtSeat(PlanPartyOutside, "Check a refund", time.Time{})
+	if err != nil || opening.HasOwner || opening.EmptySeatsHint() != "" || opening.CrewOwner != 4 || opening.ThreadVisibility() != "participants" {
+		t.Errorf("opening = %+v, %v, want neither the owner nor a word on the empty seat", opening, err)
+	}
+}
+
+func TestWhoWorksInTheCrewReachesAnySeatButItself(t *testing.T) {
+	opener := addressedOpener("lead", map[SeatKey][]SeatedSession{"lead": {{SessionID: 7}, {SessionID: 6, OpenRequests: 2}}})
+	opener.SessionID = 7
+	opening, err := opener.ReachSeat("Check a refund")
+	if err != nil || opening.Entering[0].SessionID != 6 || opening.Origin.Key != "" || opening.IsForOutside || opening.ThreadVisibility() != "team" {
+		t.Errorf("opening = %+v, %v, want an ordinary thread with the colleague", opening, err)
+	}
+	opener.Seat = "nowhere"
+	if _, err := opener.ReachSeat(""); err == nil {
+		t.Error("an unknown seat is reached")
+	}
+}
+
+func TestATopSeatThatOpensNoThreadStillTakesTheOtherAgents(t *testing.T) {
+	opener := addressedOpener("top", map[SeatKey][]SeatedSession{"top": {{SessionID: 8}}})
+	opener.Version.Plan.Seats[2].OpensThreads = nil
+	if opening, err := opener.OpenAtSeat(PlanPartyOwnerAgents, "", time.Time{}); err != nil || opening.Entering[0].SessionID != 8 {
+		t.Errorf("opening = %+v, %v, want the top", opening, err)
+	}
+}
+
 func TestOpenSeatsForListsOnlySeatsOpenToTheAudience(t *testing.T) {
 	plan := addressedOpener("desk", nil).Version.Plan
 	outside := OpenSeatsFor(9, "Support", "Keep the desk", plan, PlanPartyOutside)

@@ -28,13 +28,18 @@ func (s *Service) keepAwaitedThread(ctx context.Context, threadID int64, now tim
 		return true, err
 	}
 	if above, isHeld := ending.FirstHeldAbove(); isHeld {
+		if ending.IsForOutside {
+			if err := s.stores.ThreadEndings.EnterForRequest(ctx, threadID, above.SessionID, now); err != nil {
+				return true, err
+			}
+		}
 		return true, s.stores.ThreadEndings.TellSession(ctx, above.SessionID, ending.AwaitedLine(), now)
 	}
 	event, eventData, err := domain.EncodeEventFields(ending.AnswerMissing())
 	if err != nil {
 		return true, err
 	}
-	_, _, err = s.stores.ThreadOutputs.InsertSystemMessage(ctx, threadID, ending.AwaitedLine(), event, eventData, nil, nil, now)
+	_, _, err = s.stores.ThreadOutputs.InsertSystemMessage(ctx, threadID, ending.LineInThread(), event, eventData, nil, nil, now)
 	return true, err
 }
 

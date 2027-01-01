@@ -10,10 +10,3 @@ type SeatedSession struct {
 	Since        time.Time
 	IsAway       bool
 }
-
-func (session SeatedSession) awayRank() int {
-	if session.IsAway {
-		return 1
-	}
-	return 0
-}

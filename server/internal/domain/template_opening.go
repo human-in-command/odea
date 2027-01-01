@@ -75,7 +75,7 @@ func leastBusy(sessions []SeatedSession) (SeatedSession, bool) {
 		return SeatedSession{}, false
 	}
 	return slices.MinFunc(sessions, func(one, other SeatedSession) int {
-		return cmp.Or(cmp.Compare(one.awayRank(), other.awayRank()), cmp.Compare(one.OpenRequests, other.OpenRequests), one.Since.Compare(other.Since))
+		return cmp.Or(cmp.Compare(one.OpenRequests, other.OpenRequests), one.Since.Compare(other.Since))
 	}), true
 }
 

@@ -116,7 +116,7 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		if err := s.checkCreatedThreadReference(txCtx, actor, creator, in.RefersTo); err != nil {
 			return err
 		}
-		targets, redirects, err := s.resolveCreateThreadTargets(txCtx, actor, in, creator, scope, ownerUserID, teamID)
+		targets, redirects, err := s.resolveOpeningTargets(txCtx, actor, in, creator, opening, scope, ownerUserID, teamID)
 		if err != nil {
 			return err
 		}
@@ -139,16 +139,16 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 			Scope:          scope,
 			OwnerUserID:    ownerUserID,
 			TeamID:         teamID,
-			TeamVisibility: "team",
+			TeamVisibility: opening.ThreadVisibility(),
 			Access:         access,
 		})
 		if err != nil {
 			return err
 		}
-		if err := s.observeOpening(txCtx, actor, thread.ID, in.Template, targets); err != nil {
+		if err := s.observeOpening(txCtx, actor, thread.ID, in.Template, opening.Addressed, targets); err != nil {
 			return err
 		}
-		if err := s.addCreateThreadParticipants(txCtx, thread, creator, targets, now, !in.WithoutMe); err != nil {
+		if err := s.addCreateThreadParticipants(txCtx, thread, creator, opening, targets, now, !in.WithoutMe); err != nil {
 			return err
 		}
 		sysMsg, err := s.openCreateThreadSystemMessage(txCtx, thread, creator, now, in.WithoutMe)
@@ -238,17 +238,28 @@ func (s *Service) resolveCreatedThreadScope(txCtx context.Context, actor domain.
 				return "", nil, nil, err
 			}
 			if !available {
-				return "", nil, nil, domain.NotFound(
-					apiv3.CodeTeamAccess,
-					"No team with that name is open to you.",
-					"Grant an active open-direction liaison availability for this session before opening a team thread.",
-				)
+				return "", nil, nil, refuseTeamOpening()
 			}
 		}
 		return domain.ThreadScopeTeam, nil, &tid, nil
 	}
 	uid := actor.UserID
 	return domain.ThreadScopePersonal, &uid, nil, nil
+}
+
+func refuseTeamOpening() *domain.Refusal {
+	return domain.NotFound(
+		apiv3.CodeTeamAccess,
+		"No team with that name is open to you.",
+		"Grant an active open-direction liaison availability for this session before opening a team thread.",
+	)
+}
+
+func (s *Service) resolveOpeningTargets(txCtx context.Context, actor domain.Actor, in CreateThreadInput, creator resolvedActorIdentity, opening domain.TemplateOpening, scope string, ownerUserID, teamID *int64) ([]resolvedTarget, []domain.SessionRedirect, error) {
+	if opening.IsForOutside {
+		return enteringTargets(opening), nil, nil
+	}
+	return s.resolveCreateThreadTargets(txCtx, actor, in, creator, scope, ownerUserID, teamID)
 }
 
 func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain.Actor, in CreateThreadInput, creator resolvedActorIdentity, scope string, ownerUserID, teamID *int64) ([]resolvedTarget, []domain.SessionRedirect, error) {
@@ -286,7 +297,10 @@ func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain
 	return targets, collectSessionRedirects(targets), nil
 }
 
-func (s *Service) addCreateThreadParticipants(txCtx context.Context, thread domain.Thread, creator resolvedActorIdentity, targets []resolvedTarget, now time.Time, creatorEnters bool) error {
+func (s *Service) addCreateThreadParticipants(txCtx context.Context, thread domain.Thread, creator resolvedActorIdentity, opening domain.TemplateOpening, targets []resolvedTarget, now time.Time, creatorEnters bool) error {
+	if err := s.admitEntering(txCtx, thread.ID, opening, now); err != nil {
+		return err
+	}
 	if creatorEnters {
 		if _, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 			ThreadID:  thread.ID,
@@ -313,6 +327,9 @@ func (s *Service) addCreateThreadParticipants(txCtx context.Context, thread doma
 			return err
 		}
 		line := domain.ThreadRefLine("Invited to ", thread.Subject, thread.ID, "")
+		if opening.IsForOutside {
+			line = domain.OutsideInvitationLine(thread.Subject, thread.ID)
+		}
 		if _, err := s.stores.Conduct.CreateBreadcrumb(txCtx, domain.Breadcrumb{
 			ToAgent:   t.agentID,
 			ThreadID:  &thread.ID,
