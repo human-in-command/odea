@@ -15,7 +15,7 @@ import (
 
 // Claude Code only spawns, and only receives a directory's trust, in a repository ticked in Odea.
 func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
-	d := t.TempDir()
+	d := machine.RealPath(t.TempDir())
 	testhome.Set(t, d)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	f := filepath.Join(d, ".claude.json")
@@ -23,7 +23,7 @@ func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
 	if err := os.WriteFile(f, []byte(before), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	repo := machine.RealPath(filepath.Join(d, "depot"))
+	repo := filepath.Join(d, "depot")
 	outsideGit := filepath.Join(d, "ailleurs")
 	for _, x := range []string{filepath.Join(repo, "sous"), outsideGit} {
 		if err := os.MkdirAll(x, 0o755); err != nil {

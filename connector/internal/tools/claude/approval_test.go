@@ -332,6 +332,7 @@ func TestLaunchApprovesFirst(t *testing.T) {
 	d, f := writeConfig(t, configBefore)
 	folder := filepath.Join(d, "depot")
 	_ = os.Mkdir(folder, 0o755)
+	folder = machine.RealPath(folder)
 	var journal []string
 	var pauses []time.Duration
 	before := pause
