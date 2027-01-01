@@ -20481,6 +20481,12 @@ components:
           type: boolean
           title: Doc Readonly
           default: false
+        template:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Template
       additionalProperties: false
       type: object
       required:

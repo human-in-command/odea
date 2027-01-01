@@ -29,6 +29,9 @@ func (ending ThreadEnding) FirstHeldAbove() (SeatedSession, bool) {
 }
 
 func (ending ThreadEnding) AwaitedLine() string {
-	return fmt.Sprintf("Thread #%d is quiet and stays open: it still waits for an answer from %s.",
-		ending.Origin.ThreadID, strings.Join(ending.Origin.End.awaitedBy(ending.Origin.OpenedBy), " or "))
+	awaited := strings.Join(ending.Origin.End.awaitedBy(ending.Origin.OpenedBy), " or ")
+	if awaited == "" {
+		return fmt.Sprintf("Thread #%d is quiet and stays open: it waits for an answer that no one else can give, so only the owner closes it.", ending.Origin.ThreadID)
+	}
+	return fmt.Sprintf("Thread #%d is quiet and stays open: it still waits for an answer from %s.", ending.Origin.ThreadID, awaited)
 }
