@@ -95,6 +95,9 @@ func (s *Service) insertDeckFileInTx(ctx context.Context, in DepositDeckFileInpu
 	if err != nil {
 		return DepositDeckFileResult{}, err
 	}
+	if err := s.observeAskedChoice(ctx, in.Actor, in.ThreadID, in.Deck.ID, in.Choices); err != nil {
+		return DepositDeckFileResult{}, err
+	}
 	pos, err := s.computeDeckInsertPosition(ctx, in.Deck.ID, in.After)
 	if err != nil {
 		return DepositDeckFileResult{}, err

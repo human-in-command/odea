@@ -254,9 +254,10 @@ function renderSessionRow(s: UiUsageSessionItem, activeMetric: Apiv3UsageMetric,
 }
 
 export function renderSessionsPanel({
-  sessions, metric, expandedIds, detailsById, minuteFetchSupported, visibleLimit, onShowMore, onToggleExpand,
+  sessions, omitted, metric, expandedIds, detailsById, minuteFetchSupported, visibleLimit, onShowMore, onToggleExpand,
 }: {
   sessions: UiUsageSessionItem[] | null | undefined;
+  omitted?: number;
   metric: Apiv3UsageMetric;
   expandedIds: Set<number>;
   detailsById: Map<number, SessionDetailCacheEntry>;
@@ -294,5 +295,10 @@ export function renderSessionsPanel({
             onclick: onShowMore,
             text: tn('usage_explore.sessions_show_more', page.remaining, { step: nextStep }),
           })) : null,
-      ]);
+      ],
+    omitted && omitted > 0 ? h('p', {
+      class: 'ue-sub ue-sessions-omitted',
+      dataset: { ueSessionsOmitted: String(omitted) },
+      text: tn('usage_explore.sessions_omitted', omitted),
+    }) : null);
 }
