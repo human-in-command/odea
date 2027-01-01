@@ -129,7 +129,7 @@ def write(client: Client, thread_id: int, deck_id: int, tag: str) -> dict:
     """Write on the main tables, and remember what was written."""
     thread = f"/api/v3/ui/threads/{thread_id}"
     message = f"message written {tag}"
-    client.call("POST", f"{thread}/messages", {"content": message})
+    client.call("POST", f"/api/v3/threads/{thread_id}/messages", {"content": message})
     block = f"section written {tag}"
     client.call(
         "POST",

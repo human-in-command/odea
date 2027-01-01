@@ -23,7 +23,6 @@ func New(repo *postgres.UIRepo, clk ports.Clock, version string, extras ...func(
 		DecisionDelegationLookup: repo,
 		ThreadPermissions:        repo,
 		ReconnectStreams:         repo,
-		SessionCompact:           repo,
 		ThreadSettings:           repo,
 		RepoColors:               repo,
 		Launch:                   repo,

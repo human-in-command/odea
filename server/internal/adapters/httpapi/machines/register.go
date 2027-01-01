@@ -53,7 +53,6 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 	mux.HandleFunc("POST /api/v3/enroll/token", h.handleEnrollToken)
 	mux.HandleFunc("POST /api/v3/admin/enrollments/{user_code}/approve", h.handleApproveEnrollment)
 	mux.HandleFunc("POST /api/v3/admin/enrollments/{user_code}/deny", h.handleDenyEnrollment)
-	mux.HandleFunc("POST /api/v3/ui/enroll/{user_code}/approve", h.handleApproveEnrollment)
 
 	mux.HandleFunc("POST /api/v3/enroll/installation", h.handleEnrollInstallation)
 	mux.HandleFunc("POST /api/v3/enroll/installation/verify", h.handleVerifyEnrollInstallation)
