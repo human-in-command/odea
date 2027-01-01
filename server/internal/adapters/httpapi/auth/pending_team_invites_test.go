@@ -591,7 +591,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 
 		// Owner adds their own open session directly to teamAlpha thread2: must succeed (201), never 409 or 202.
 		addResp, addBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants", thread2ID), map[string]any{
-			"reason":  "why this test brings the participant in",
 			"agent":   "agent-one@owner-private-box#ag1x1",
 			"history": true,
 		}, ownerHeaders)
@@ -675,7 +674,6 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 		}
 
 		reAddResp, reAddBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants", thread2ID), map[string]any{
-			"reason":  "why this test brings the participant in",
 			"agent":   "agent-one@owner-private-box#ag1x1",
 			"history": true,
 		}, ownerHeaders)
