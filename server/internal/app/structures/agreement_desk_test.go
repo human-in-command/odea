@@ -1,0 +1,261 @@
+package structures
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
+)
+
+var (
+	asker  = domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 40, SessionCode: "aaaaa", AgentName: "writer", MachineName: "host"}
+	lead   = domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 50}
+	closer = domain.KeptGesture{Asker: asker, Call: domain.KeptCallCloseThread, Reason: "finished", Input: []byte(`{"ThreadID":7}`)}
+)
+
+type agreementStore struct {
+	*memoryStore
+	agreements []domain.CrewAgreement
+	lineages   map[int64]int64
+	ended      bool
+}
+
+func (store *agreementStore) KeepAgreement(_ context.Context, agreement domain.CrewAgreement) (int64, error) {
+	agreement.ID = int64(len(store.agreements) + 1)
+	store.agreements = append(store.agreements, agreement)
+	return agreement.ID, nil
+}
+
+func (store *agreementStore) FindAgreement(_ context.Context, agreementID int64) (domain.CrewAgreement, error) {
+	if agreementID < 1 || agreementID > int64(len(store.agreements)) {
+		return domain.CrewAgreement{}, domain.ErrNotFound
+	}
+	return store.agreements[agreementID-1], nil
+}
+
+func (store *agreementStore) LockAgreement(ctx context.Context, agreementID int64) (domain.CrewAgreement, error) {
+	return store.FindAgreement(ctx, agreementID)
+}
+
+func (store *agreementStore) SettleAgreement(_ context.Context, agreement domain.CrewAgreement) error {
+	store.agreements[agreement.ID-1] = agreement
+	return nil
+}
+
+func (store *agreementStore) ListPendingAgreements(context.Context, int64) ([]domain.CrewAgreement, error) {
+	var pending []domain.CrewAgreement
+	for _, agreement := range store.agreements {
+		if agreement.State == domain.CrewAgreementPending {
+			pending = append(pending, agreement)
+		}
+	}
+	return pending, nil
+}
+
+func (store *agreementStore) ListPendingOwnerAgreements(ctx context.Context, _ int64) ([]domain.CrewAgreement, error) {
+	return store.ListPendingAgreements(ctx, 0)
+}
+
+func (store *agreementStore) ChooseLeastLoaded(_ context.Context, lineages []int64) (int64, error) {
+	if len(lineages) == 0 {
+		return 0, nil
+	}
+	return lineages[0] * 10, nil
+}
+
+func (store *agreementStore) ReadRelayActor(context.Context, int64) (domain.Actor, bool, error) {
+	relay := asker
+	relay.SessionID = 41
+	return relay, !store.ended, nil
+}
+
+func (store *agreementStore) GetStructureCaller(_ context.Context, _, sessionID int64) (domain.StructureCaller, error) {
+	return domain.StructureCaller{CrewID: 1, Lineage: store.lineages[sessionID]}, nil
+}
+
+func (store *agreementStore) ReadCrewWork(context.Context, int64, domain.AskedGesture) (domain.CrewWork, bool, error) {
+	return domain.CrewWork{CrewID: 1, StructureID: 1, Version: 1, Mode: domain.CrewBlocks, Situation: domain.CrewSituation{
+		Owner: 1, Sessions: []domain.CrewSession{
+			{Lineage: 4, Seat: "writer", CanAnswer: true},
+			{Lineage: 5, Seat: "lead", CanAnswer: true},
+			{Lineage: 6, Seat: "lead", LaunchedBy: 4, CanAnswer: true},
+			{Lineage: 7, Seat: "writer", CanAnswer: true},
+		},
+	}}, true, nil
+}
+
+type gestureMaker struct {
+	made []domain.KeptGesture
+	err  error
+}
+
+func (maker *gestureMaker) RepeatKeptGesture(_ context.Context, kept domain.KeptGesture) (domain.MadeGesture, error) {
+	maker.made = append(maker.made, kept)
+	return domain.MadeGesture{}, maker.err
+}
+
+type openThreads struct{ isReadable bool }
+
+func (threads openThreads) CanReadThread(context.Context, domain.Actor, int64) (bool, error) {
+	return threads.isReadable, nil
+}
+
+func (openThreads) LoadThread(context.Context, int64) (domain.Thread, error) {
+	return domain.Thread{Subject: "Launch plan"}, nil
+}
+
+func newDesk(t *testing.T) (*AgreementDesk, *agreementStore, *gestureMaker) {
+	t.Helper()
+	store := &agreementStore{
+		memoryStore: &memoryStore{told: map[int64]string{}, records: []domain.StructureRecord{{ID: 1, OwnerUserID: 1}}},
+		lineages:    map[int64]int64{40: 4, 50: 5, 60: 6, 70: 7},
+	}
+	store.crews = []domain.CrewAtWork{{Crew: domain.Crew{ID: 1, StructureID: 1}}}
+	desk := NewAgreementDesk(memoryTx{store: store.memoryStore}, AgreementStores{
+		Agreements: store, Relays: store, Works: store, Locks: store, Seats: store, Callers: store,
+	}, fixedClock{}, slog.New(slog.DiscardHandler))
+	maker := &gestureMaker{}
+	desk.SetGestures(maker, maker, openThreads{})
+	return desk, store, maker
+}
+
+func needed(approver domain.CrewMember) domain.NeededAgreement {
+	return domain.NeededAgreement{
+		OwnerUserID: 1, CrewID: 1, StructureID: 1, Version: 1, Gesture: domain.StructureGestureCloseThread, Thread: 7,
+		Asker:    domain.CrewMember{Party: domain.PlanPartySeat, Seat: "writer", Lineage: 4},
+		Approver: approver, Approvers: []int64{5}, Why: "Only the lead closes this thread.",
+	}
+}
+
+func bySeat() domain.NeededAgreement {
+	return needed(domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"})
+}
+
+func TestAnAgreementIsAskedOnceAndSignalled(t *testing.T) {
+	desk, store, _ := newDesk(t)
+	for range 2 {
+		var refusal *domain.Refusal
+		if err := desk.AskAgreement(context.Background(), bySeat(), closer); !errors.As(err, &refusal) ||
+			refusal.Code != apiv3.CodeStructureAgreement || !strings.Contains(refusal.WhatToDo, `seat "lead"`) {
+			t.Fatalf("the one who asks reads %v", err)
+		}
+	}
+	if len(store.agreements) != 1 {
+		t.Fatalf("%d agreements wait, want one", len(store.agreements))
+	}
+	signal := store.told[50]
+	for _, said := range []string{"close thread 7", "writer@host#aaaaa", "finished", "odea agreement 1 yes"} {
+		if !strings.Contains(signal, said) {
+			t.Errorf("the signal %q does not say %q", signal, said)
+		}
+	}
+	if strings.Count(signal, "Agreement 1") != 1 {
+		t.Errorf("the seat above is told twice: %q", signal)
+	}
+}
+
+func TestOnlyTheSeatAboveOrTheOwnerAnswers(t *testing.T) {
+	cases := map[string]struct {
+		by      domain.Actor
+		allowed bool
+	}{
+		"the seat above":             {by: lead, allowed: true},
+		"the owner":                  {by: alice, allowed: true},
+		"the one who asks":           {by: asker},
+		"a colleague of its seat":    {by: domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 70}},
+		"a session it has launched":  {by: domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 60}},
+		"somebody else's own screen": {by: bob},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			desk, store, maker := newDesk(t)
+			_ = desk.AskAgreement(context.Background(), bySeat(), closer)
+			_, err := desk.AnswerAgreement(context.Background(), tc.by, 1, domain.AgreementAnswer{IsAccepted: true})
+			if (err == nil) != tc.allowed || (len(maker.made) == 1) != tc.allowed {
+				t.Errorf("err = %v, %d gestures made, allowed = %v", err, len(maker.made), tc.allowed)
+			}
+			if !tc.allowed && store.agreements[0].State != domain.CrewAgreementPending {
+				t.Errorf("the agreement is %s", store.agreements[0].State)
+			}
+		})
+	}
+}
+
+func TestAnAgreedGestureIsMadeInTheNameOfTheRelay(t *testing.T) {
+	desk, store, maker := newDesk(t)
+	_ = desk.AskAgreement(context.Background(), bySeat(), closer)
+	settled, err := desk.AnswerAgreement(context.Background(), lead, 1, domain.AgreementAnswer{IsAccepted: true})
+	if err != nil || settled.State != domain.CrewAgreementMade || settled.AnsweredBySession != 50 {
+		t.Fatalf("settled = %+v, err = %v", settled, err)
+	}
+	if len(maker.made) != 1 || maker.made[0].Asker.SessionID != 41 || maker.made[0].Call != domain.KeptCallCloseThread {
+		t.Errorf("made = %+v", maker.made)
+	}
+	if !strings.Contains(store.told[40], "accepted, and done") {
+		t.Errorf("the one who asked reads %q", store.told[40])
+	}
+	var refusal *domain.Refusal
+	if _, err := desk.AnswerAgreement(context.Background(), lead, 1, domain.AgreementAnswer{IsAccepted: true}); !errors.As(err, &refusal) ||
+		refusal.Code != apiv3.CodeAlreadyDecided {
+		t.Errorf("a second answer gives %v", err)
+	}
+}
+
+func TestAnAgreementPastALimitDoesNothingAndSaysWhy(t *testing.T) {
+	desk, store, maker := newDesk(t)
+	maker.err = domain.Conflict(apiv3.CodeStructureRefuses, "The limit of 3 threads is reached.", "Close one.")
+	_ = desk.AskAgreement(context.Background(), bySeat(), closer)
+	settled, err := desk.AnswerAgreement(context.Background(), lead, 1, domain.AgreementAnswer{IsAccepted: true})
+	if err != nil || settled.State != domain.CrewAgreementNotMade || !strings.Contains(settled.AnswerReason, "limit of 3") {
+		t.Errorf("settled = %+v, err = %v", settled, err)
+	}
+	if !strings.Contains(store.told[40], "not done") || !strings.Contains(store.told[40], "limit of 3") {
+		t.Errorf("the one who asked reads %q", store.told[40])
+	}
+}
+
+func TestARefusedAgreementNeedsAReason(t *testing.T) {
+	desk, store, maker := newDesk(t)
+	_ = desk.AskAgreement(context.Background(), bySeat(), closer)
+	if _, err := desk.AnswerAgreement(context.Background(), lead, 1, domain.AgreementAnswer{Reason: "  "}); err == nil {
+		t.Error("a refusal without a reason is accepted")
+	}
+	settled, err := desk.AnswerAgreement(context.Background(), lead, 1, domain.AgreementAnswer{Reason: "Still in use."})
+	if err != nil || settled.State != domain.CrewAgreementRefused || len(maker.made) != 0 {
+		t.Errorf("settled = %+v, err = %v, made = %d", settled, err, len(maker.made))
+	}
+	if !strings.Contains(store.told[40], "Still in use.") {
+		t.Errorf("the one who asked reads %q", store.told[40])
+	}
+}
+
+func TestTheAgreementFallsWhenNobodyTookOver(t *testing.T) {
+	desk, store, maker := newDesk(t)
+	_ = desk.AskAgreement(context.Background(), bySeat(), closer)
+	store.ended = true
+	settled, err := desk.AnswerAgreement(context.Background(), lead, 1, domain.AgreementAnswer{IsAccepted: true})
+	if err != nil || settled.State != domain.CrewAgreementNotMade || len(maker.made) != 0 {
+		t.Errorf("settled = %+v, err = %v, made = %d", settled, err, len(maker.made))
+	}
+}
+
+func TestTheTitleIsShownOnlyToWhoReadsTheThread(t *testing.T) {
+	for name, isReadable := range map[string]bool{"reads it": true, "does not": false} {
+		t.Run(name, func(t *testing.T) {
+			desk, _, maker := newDesk(t)
+			desk.SetGestures(maker, maker, openThreads{isReadable: isReadable})
+			_ = desk.AskAgreement(context.Background(), bySeat(), closer)
+			waiting, err := desk.WaitingAgreements(context.Background(), lead)
+			if err != nil || len(waiting) != 1 || (waiting[0].ThreadSubject != "") != isReadable {
+				t.Errorf("waiting = %+v, err = %v", waiting, err)
+			}
+			if mine, err := desk.WaitingAgreements(context.Background(), asker); err != nil || len(mine) != 0 {
+				t.Errorf("the one who asks sees %d agreements to answer (%v)", len(mine), err)
+			}
+		})
+	}
+}
