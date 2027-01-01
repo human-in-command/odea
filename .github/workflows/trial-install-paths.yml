@@ -1,0 +1,58 @@
+name: Trial install paths
+
+on:
+  pull_request:
+    paths: ['.github/trial/**', '.github/workflows/trial-install-paths.yml', 'docs/guides/deployment.md', 'docs/guides/install-with-agent.md']
+
+permissions:
+  contents: read
+
+jobs:
+  guides:
+    name: Trial guides without a clone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Get the branch
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git init -q "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo"
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$HEAD" && git checkout -q FETCH_HEAD
+      - name: Play the guides
+        run: bash "$RUNNER_TEMP/repo/.github/trial/guide.sh" "$RUNNER_TEMP/repo"
+      - name: Show the containers on failure
+        if: failure()
+        run: docker ps -a; docker ps -q | xargs -r -n1 docker logs --tail 40
+  http:
+    name: Trial plain HTTP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Get the branch
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git init -q "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo"
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$HEAD" && git checkout -q FETCH_HEAD
+      - name: Sign in from real browsers
+        run: bash "$RUNNER_TEMP/repo/.github/trial/http.sh" "$RUNNER_TEMP/repo"
+      - name: Show the containers on failure
+        if: failure()
+        run: docker ps -a; docker ps -q | xargs -r -n1 docker logs --tail 40
+  dokploy:
+    name: Trial Dokploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Get the branch
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git init -q "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo"
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$HEAD" && git checkout -q FETCH_HEAD
+      - name: Deploy Odea with Dokploy
+        run: bash "$RUNNER_TEMP/repo/.github/trial/dokploy.sh"
+      - name: Show the containers on failure
+        if: failure()
+        run: sudo docker ps -a; sudo docker service ls; sudo docker service logs --tail 60 dokploy
