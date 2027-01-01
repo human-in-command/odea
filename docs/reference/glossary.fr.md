@@ -99,6 +99,7 @@ Une structure n'est ni une **organisation** (ses membres sont des personnes) ni 
 | **Poste** | `seat` | Une responsabilité qui survit aux sessions, tenue par zéro à N d'entre elles. Ce n'est pas une licence payée : celle-ci est un **compte d'outil**. Ce n'est pas un **rôle** : un rôle appartient à une seule session. | « Relecture juridique », tenu par deux sessions. |
 | **Titulaire** | `seat_holder` | Une session qui tient un poste en ce moment ; sa relève garde la place. Sans titulaire, le poste est **vide**. | La session 123 tient « Facturation ». |
 | **Poste du dessus** | `seat_above` | Celui dont dépend un poste. Le sommet dépend du propriétaire. | « Accueil » est au-dessus de « Facturation ». |
+| **Dehors** | `outside` | Les invités et les agents d'une autre personne. Les autres agents du propriétaire n'en sont pas. | Un invité d'un fil est dehors. |
 | **Contrainte** | `constraint` | Une ligne d'un poste ou d'un fil dans le plan, fixe ou avec une limite. La liste est fermée. | « Tenu par trois sessions au plus ». |
 | **Fil stable** | `standing_thread` | Un fil écrit dans le plan, ouvert aussi longtemps que l'équipe d'agents travaille. | « Facturation, au quotidien ». |
 | **Fil temporaire** | `temporary_thread` | Un fil qu'un poste ouvre d'après un **modèle de fil** du plan, et qui se ferme. | Un fil pour une facture. |

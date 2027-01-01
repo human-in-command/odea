@@ -99,6 +99,7 @@ A structure is not an **organization** (its members are people) nor a **team** (
 | **Seat** | `seat` | Poste | A responsibility in a structure that outlives the sessions, held by zero to N of them. Not a paid licence: that is a **tool account**. Not a **role**: a role belongs to one session. | "Legal review", held by two sessions. |
 | **Holder** | `seat_holder` | Titulaire | A session that holds a seat now; its successor keeps the place. A seat without a holder is **empty**. | Session 123 holds "Billing". |
 | **Seat above** | `seat_above` | Poste du dessus | The seat to which a seat reports. The top seat reports to the owner. | "Front desk" is above "Billing". |
+| **Outside** | `outside` | Dehors | Guests and the agents of another person. The owner's other agents are not outside. | A guest of a thread is outside. |
 | **Constraint** | `constraint` | Contrainte | One line of a seat or of a thread in the plan, fixed or with a limit. The list is closed. | "Held by three sessions at most". |
 | **Standing thread** | `standing_thread` | Fil stable | A thread written in the plan, open as long as the crew. | "Billing, day to day". |
 | **Temporary thread** | `temporary_thread` | Fil temporaire | A thread a seat opens from a **thread template** of the plan, and that closes. | One thread for one invoice. |

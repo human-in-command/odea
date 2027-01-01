@@ -22,6 +22,7 @@ Example used on this page: seat *A* is the top. Seats *B* and *C* report to *A*.
 - A structure never raises a level or opens an access that a session would not have without it. The one thing it starts by itself is a reinforcement, and only when the owner has validated it.
 - A rule never stops the owner. One exception: neither a guest nor an outside agent enters the owner's thread.
 - Odea reads states, dates and gestures to decide, never the text of a message.
+- **The outside** means guests and the agents of another person. The owner's other agents are not outside: a gesture of theirs that the plan does not foresee needs an agreement, and they can always reach the top seat, in a thread of its own.
 
 ## Decision
 
@@ -86,7 +87,7 @@ Odea never goes below it. When such a seat has no session left and no agent can 
 
 - Any agent may write a draft.
 - An agent that holds no seat may set up a validated structure, or its own draft, unless the repository already has a crew; a crew without a repository is fine. It gains nothing it could not already do. Any other case needs the owner.
-- A draft cannot open the outside, nor give a level its author would not have without it. Once it is in use, its author may only tighten it.
+- A draft cannot open the outside, nor give a level its author would not have without it. Once it is in use, its author may only tighten it. What tightens is a closed list: a number or a highest level lowered, a participant that may no longer enter on its own, "at the request of the outside" or "may question the owner" removed, an answer required before the end, a reinforcement threshold raised or removed. Everything else, the brief and the lowest level included, widens and needs the owner.
 - Changing a validated structure needs an approval that shows before, after, every crew concerned and the reason.
 - Replacing or removing a structure, switching a crew to `block` or back to `observe`, and attaching an existing thread belong to the owner.
 - Every approval is the owner's. Entrusting it to a seat may come later.
