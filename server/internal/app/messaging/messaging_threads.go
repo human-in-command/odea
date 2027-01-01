@@ -247,21 +247,6 @@ func (s *Service) resolveCreatedThreadScope(txCtx context.Context, actor domain.
 	return domain.ThreadScopePersonal, &uid, nil, nil
 }
 
-func refuseTeamOpening() *domain.Refusal {
-	return domain.NotFound(
-		apiv3.CodeTeamAccess,
-		"No team with that name is open to you.",
-		"Grant an active open-direction liaison availability for this session before opening a team thread.",
-	)
-}
-
-func (s *Service) resolveOpeningTargets(txCtx context.Context, actor domain.Actor, in CreateThreadInput, creator resolvedActorIdentity, opening domain.TemplateOpening, scope string, ownerUserID, teamID *int64) ([]resolvedTarget, []domain.SessionRedirect, error) {
-	if opening.IsForOutside {
-		return enteringTargets(opening), nil, nil
-	}
-	return s.resolveCreateThreadTargets(txCtx, actor, in, creator, scope, ownerUserID, teamID)
-}
-
 func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain.Actor, in CreateThreadInput, creator resolvedActorIdentity, scope string, ownerUserID, teamID *int64) ([]resolvedTarget, []domain.SessionRedirect, error) {
 	targets := make([]resolvedTarget, 0, len(in.Participants))
 	seenKey := map[string]struct{}{
