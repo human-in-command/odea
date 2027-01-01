@@ -244,7 +244,7 @@ export const TEXTS: Record<string, string> = {
   'fil.steps_hidden_done_other': '+{n} done',
   'fil.steps_updated': 'updated {quand}',
   'fil.steps_stale': 'stale',
-  'fil.structure_chip': 'Structure {nom}',
+  'fil.structure_chip': 'Structure {name}',
   'fil.structure_word': 'Structure',
   'fil.structure_created': 'Created by the structure',
   'fil.structure_attached': 'Thread attached to the structure',

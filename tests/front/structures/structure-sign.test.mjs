@@ -3,6 +3,8 @@ import { after, test } from 'node:test';
 
 import { installDom } from '../for-you/for-you-fake-dom.mjs';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
+import { chooseStructure, shownStructure } from '../../../web/js/structures/structure-catalog-pure.ts';
+import { chosenCrew } from '../../../web/js/structures/structure-lists-pure.ts';
 import { seatMark, seatsBySession, signsSig, structureChipTipKey } from '../../../web/js/structures/structure-sign-pure.ts';
 
 const { restore } = installDom();
@@ -15,11 +17,11 @@ const { holdSigns, originSign, seatSign, structureChip } = await import('../../.
 const { wakeupsBanner } = await import('../../../web/js/wakeups/wakeups-display.ts');
 setAppLanguage('fr');
 
-const structure = { structure_id: 3, structure_name: 'Support client', crew_id: 5, crew_name: 'Jour' };
+const crew = { structure_id: 3, structure_name: 'Support client', crew_id: 5, crew_name: 'Jour' };
 const origin = (kind, structureId = 3) => ({ crew_id: 5, structure_id: structureId, version: 1, kind, key: 'k' });
 const seated = { session_id: 7, agent_type: 'claude', session_code: 'ab12', handle: 'd@odea', repo: 'odea',
   name: 'Diagnostic', session_role: 'Diagnostic', structure_seat: { key: 'tech', name: 'Technique' } };
-const thread = { id: 12, structure, structure_origin: origin('thread'), participants: [seated, { session_id: 8 }] };
+const thread = { id: 12, crew, structure_origin: origin('thread'), participants: [seated, { session_id: 8 }] };
 
 function descendants(node, out = []) {
   for (const child of node.children || []) { out.push(child); descendants(child, out); }
@@ -29,8 +31,8 @@ const signsIn = (node) => descendants(node).filter((child) => child.classList?.c
 
 test('only a thread the structure created says so; an attached one says it was attached', () => {
   assert.equal(structureChipTipKey(thread), 'fil.structure_created');
-  assert.equal(structureChipTipKey({ structure }), 'fil.structure_attached');
-  assert.equal(structureChipTipKey({ structure, structure_origin: origin('template') }), null);
+  assert.equal(structureChipTipKey({ crew }), 'fil.structure_attached');
+  assert.equal(structureChipTipKey({ crew, structure_origin: origin('template') }), null);
   assert.equal(structureChipTipKey({}), null);
 });
 
@@ -72,6 +74,17 @@ test('a wake-up carries the sign only when the structure set it', () => {
   const [sign] = signsIn(wakeupsBanner([{ ...wakeup, structure_origin: origin('seat') }], () => {}));
   assert.equal(sign.getAttribute('aria-label'), 'Structure Support client');
   assert.equal(originSign({ structure_origin: origin('seat', 9) }).getAttribute('aria-label'), 'Structure');
+});
+
+test('the link of a retired crew still opens its structure, on a crew that remains', () => {
+  chooseStructure(crew.structure_id);
+  assert.equal(shownStructure([{ id: 2 }, { id: 3 }]).id, 3);
+  assert.equal(chosenCrew([{ id: 6 }], crew.crew_id).id, 6);
+});
+
+test('the Structures screen cannot open an archived structure: it shows a live one instead', () => {
+  chooseStructure(crew.structure_id);
+  assert.equal(shownStructure([{ id: 2 }, { id: 3, archived_at: '2027-01-01T00:00:00Z' }]).id, 2);
 });
 
 after(() => restore());

@@ -1,13 +1,13 @@
 import { $, $$, h, navigate } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { seatMark, seatsBySession, signsSig, structureChipTipKey,
-  type SignedThread, type SignOrigin, type SignSeat, type SignStructure } from './structure-sign-pure.ts';
+  type SignedThread, type SignOrigin, type SignSeat, type SignCrew } from './structure-sign-pure.ts';
 
 type Author = { session_id?: number | null } | null | undefined;
 
 const ICON_PATHS = ['M9 3h6v5H9z', 'M3 16h6v5H3z', 'M15 16h6v5h-6z', 'M12 8v4M6 16v-4h12v4'];
 
-let structure: SignStructure | undefined;
+let crew: SignCrew | undefined;
 let seats = new Map<number, SignSeat>();
 let held = '';
 let heldThread: number | undefined;
@@ -15,7 +15,7 @@ let heldThread: number | undefined;
 export function holdSigns(thread: object): boolean {
   const signed = thread as SignedThread & { id?: number };
   heldThread = signed.id;
-  structure = signed.structure;
+  crew = signed.crew;
   seats = seatsBySession(signed);
   const sig = signsSig(signed);
   const changed = sig !== held;
@@ -48,34 +48,34 @@ function signEl(tip: string, label: string, pressable: boolean): HTMLElement {
 export function seatSign(author: Author, shownName: string, threadId = heldThread): HTMLElement | null {
   if (threadId !== heldThread) return null;
   const seat = author?.session_id != null ? seats.get(author.session_id) : undefined;
-  if (!seat || !structure) return null;
-  const mark = seatMark(seat, structure.structure_name, shownName);
+  if (!seat || !crew) return null;
+  const mark = seatMark(seat, crew.structure_name, shownName);
   return signEl(mark.tip, mark.label, true);
 }
 
 export function originSign(owner: object, pressable = true): HTMLElement | null {
   const origin = (owner as { structure_origin?: SignOrigin }).structure_origin;
   if (!origin) return null;
-  const tip = structure?.structure_id === origin.structure_id
-    ? tp('fil.structure_chip', { nom: structure.structure_name }) : tp('fil.structure_word');
+  const tip = crew?.structure_id === origin.structure_id
+    ? tp('fil.structure_chip', { name: crew.structure_name }) : tp('fil.structure_word');
   return signEl(tip, '', pressable);
 }
 
-async function openDrawing(id: number): Promise<void> {
+async function openDrawing(followed: SignCrew): Promise<void> {
   const screen = await import('./structures.ts');
-  screen.aimStructure(id);
+  screen.aimStructure(followed.structure_id, followed.crew_id);
   navigate('/structures');
 }
 
 export function structureChip(thread: object): HTMLElement | null {
   const signed = thread as SignedThread;
-  const followed = signed.structure;
+  const followed = signed.crew;
   if (!followed) return null;
   const tipKey = structureChipTipKey(signed);
   return h('div', { class: 'th-structure' },
     h('button', { class: 'st-chip', type: 'button', title: tipKey ? tp(tipKey) : null,
-      onclick: () => void openDrawing(followed.structure_id) },
-    signIcon(), h('span', { text: tp('fil.structure_chip', { nom: followed.structure_name }) })));
+      onclick: () => void openDrawing(followed) },
+    signIcon(), h('span', { text: tp('fil.structure_chip', { name: followed.structure_name }) })));
 }
 
 export function repaintMessageSigns(box: HTMLElement, authorOf: (id: number) => Author, nameOf: (author: Author) => string): void {
