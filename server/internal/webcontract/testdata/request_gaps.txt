@@ -1,7 +1,6 @@
 PATCH /api/v3/admin/feedback/{id} | status | hidden
 PATCH /api/v3/admin/feedback/{id} | triage_note | hidden
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} | status | unread | no
-PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | access_mode | hidden
 PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | readonly | hidden
 PATCH /api/v3/threads/{thread_id}/goal | goal | hidden
 PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id} | * | hidden
@@ -35,13 +34,9 @@ POST /api/v3/sessions/spawn | project | hidden
 POST /api/v3/sessions/spawn | readonly | hidden
 POST /api/v3/sessions/spawn | repo | hidden
 POST /api/v3/sessions/spawn | starter | hidden
-POST /api/v3/sessions/{session_id}/handoff | delay_minutes | hidden
 POST /api/v3/sessions/{session_id}/handoff | effort | hidden
-POST /api/v3/sessions/{session_id}/handoff | handoff_note | hidden
 POST /api/v3/sessions/{session_id}/handoff | trigger_kind | hidden
-POST /api/v3/sessions/{session_id}/handoffs | delay_minutes | hidden
 POST /api/v3/sessions/{session_id}/handoffs | effort | hidden
-POST /api/v3/sessions/{session_id}/handoffs | handoff_note | hidden
 POST /api/v3/sessions/{session_id}/handoffs | trigger_kind | hidden
 POST /api/v3/sessions/{session_id}/terminate | reason | hidden
 POST /api/v3/threads | mandate | unread | no
@@ -67,7 +62,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict | status | hidden
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict | version | hidden
 POST /api/v3/threads/{thread_id}/decks | choices | hidden
 POST /api/v3/threads/{thread_id}/decks | nature | hidden
-POST /api/v3/threads/{thread_id}/decks/{document_id}/archive | done | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | (multipart) | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | (raw) | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | carrier | hidden

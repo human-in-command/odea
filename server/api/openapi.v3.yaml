@@ -6611,6 +6611,15 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/decks/{document_id}/archive:
     post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: '#/components/schemas/DoneBody'
+                - type: 'null'
+              title: Body
+        required: false
       operationId: post_threads_thread_id_decks_document_id_archive
       summary: Create or trigger threads/<thread_id>/decks/<document_id>/archive
       tags:
@@ -7126,6 +7135,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}:
     patch:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckAccessModeIn'
+        required: false
       operationId: patch_threads_thread_id_decks_document_id_threads_target_thread_id
       summary: 'Update deck thread attachment access mode'
       tags:
@@ -20690,6 +20705,12 @@ components:
         approved_by:
           type: integer
           title: Approved By
+        delay_minutes:
+          type: integer
+          title: Delay Minutes
+        handoff_note:
+          type: string
+          title: Handoff Note
       additionalProperties: false
       type: object
       title: HandoffIn
@@ -24967,6 +24988,26 @@ components:
         - machine
         - role
       title: LaunchIn
+    DeckAccessModeIn:
+      properties:
+        access_mode:
+          title: Access Mode
+          type: string
+          enum:
+            - edit
+            - read
+      additionalProperties: false
+      type: object
+      title: DeckAccessModeIn
+    DoneBody:
+      properties:
+        done:
+          type: boolean
+          title: Done
+          default: false
+      additionalProperties: false
+      type: object
+      title: DoneBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object

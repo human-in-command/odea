@@ -60,8 +60,14 @@ type attachDeckBody struct {
 	Audience string `json:"audience" api:"enum=human"`
 }
 
+type deckAccessModeBody struct {
+	_          struct{} `api:"name=DeckAccessModeIn,optional"`
+	AccessMode string   `json:"access_mode" api:"enum=edit|read"`
+	ReadOnly   *bool    `json:"readonly" api:"hidden"`
+}
+
 type doneBody struct {
-	_    struct{} `api:"nullable"`
+	_    struct{} `api:"nullable,optional"`
 	Done bool     `json:"done" api:"default=false"`
 }
 
