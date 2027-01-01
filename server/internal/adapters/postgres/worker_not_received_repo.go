@@ -16,6 +16,10 @@ var _ workerports.StuckSessionRepository = (*WorkerRepo)(nil)
 // A successor is not late on messages written before it existed; messages of its handoff chain never lag (#2187).
 func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now time.Time, maxOnlineAge time.Duration) ([]workerports.MessageNotReceivedCandidate, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	calledSessions, callingMessages, err := listLiveQuietCalls(ctx, q, r.crypto)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := q.Query(ctx, `
 		WITH RECURSIVE relay(session_id, member_session_id, depth) AS (
 		    SELECT s0.id, s0.id, 0
@@ -48,6 +52,7 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 		     AND msg.kind <> 'system'
 		     AND msg.deleted_at IS NULL
 		     AND msg.archived_at IS NULL
+		     AND `+calledParticipationSQL("s.id", "msg.id", "$3", "$4")+`
 		     AND NOT EXISTS (
 		         SELECT 1 FROM relay rl
 		         WHERE rl.session_id = s.id
@@ -70,7 +75,7 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 		        AND wr.message_id > COALESCE(r.received_upto, 0))
 		GROUP BY s.id, a.id, m.name, tp.thread_id, s.inbox_msg_cursor
 		ORDER BY lagging_since ASC, s.id ASC, tp.thread_id ASC
-	`, now.Add(-maxOnlineAge), domain.RelayLineageMaxDepth)
+	`, now.Add(-maxOnlineAge), domain.RelayLineageMaxDepth, calledSessions, callingMessages)
 	if err != nil {
 		return nil, fmt.Errorf("list message not received candidates: %w", err)
 	}

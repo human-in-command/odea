@@ -9811,6 +9811,82 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/seats/{seat_key}/launch:
+    post:
+      operationId: post_ui_crews_crew_id_seats_seat_key_launch
+      summary: Launch a session into a seat of a crew (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: seat_key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiSeatLaunchIn'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3LaunchResult'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions:
+    post:
+      operationId: post_ui_crews_crew_id_seats_seat_key_sessions
+      summary: Place a running session in a seat of a crew (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: seat_key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceSessionBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/decision-delegations:
     get:
       operationId: get_ui_decision_delegations
@@ -26158,6 +26234,99 @@ components:
         - structure_id
         - version
       title: ReplaceCrewBody
+    UiSeatLaunchIn:
+      type: object
+      properties:
+        machine:
+          type: string
+          maxLength: 63
+          minLength: 1
+          title: Machine
+        tool:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Tool
+        model:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Model
+        level:
+          anyOf:
+            - type: string
+              maxLength: 30
+            - type: 'null'
+          title: Level
+        role:
+          anyOf:
+            - type: string
+              maxLength: 60
+            - type: 'null'
+          title: Role
+        brief:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Brief
+        repository:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Repository
+        folder:
+          anyOf:
+            - type: string
+              maxLength: 1024
+            - type: 'null'
+          title: Folder
+        reasoning:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Reasoning
+        thread_id:
+          type: integer
+          title: Thread Id
+        new_thread:
+          anyOf:
+            - $ref: '#/components/schemas/NewThreadUiIn'
+            - type: 'null'
+          title: New Thread
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
+        confirm_exhausted:
+          type: boolean
+          title: Confirm Exhausted
+          default: false
+        confirm_untested_version:
+          type: boolean
+          title: Confirm Untested Version
+          default: false
+        confirm_running:
+          type: boolean
+          title: Confirm Running
+          default: false
+      additionalProperties: false
+      required:
+        - machine
+      title: UiSeatLaunchIn
+    PlaceSessionBody:
+      type: object
+      properties:
+        session_id:
+          type: integer
+          title: Session Id
+      additionalProperties: false
+      required:
+        - session_id
+      title: PlaceSessionBody
     SwitchCrewModeBody:
       properties:
         mode:
@@ -50010,7 +50179,7 @@ components:
         tokens:
           type: integer
     SessionUiUsageResponse:
-      description: uiUsageResponse is the top-level GET /api/v3/ui/usage payload (16 keys).
+      description: uiUsageResponse is the top-level GET /api/v3/ui/usage payload (17 keys).
       type: object
       required:
         - bar_count
@@ -50023,6 +50192,7 @@ components:
         - quota_deltas
         - repositories
         - sessions
+        - sessions_omitted
         - since
         - step_s
         - threads
@@ -50094,6 +50264,8 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SessionUiUsageSessionItem'
+        sessions_omitted:
+          type: integer
         since:
           type: string
         step_s:
