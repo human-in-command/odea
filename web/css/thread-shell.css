@@ -49,30 +49,6 @@
 #thread-main .th-under .rail-jump { align-items: center; gap: 5px; min-height: 28px; padding: 0 2px; border: 0;
   background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; border-radius: 6px; }
 #thread-main .th-under .rail-jump:hover, #thread-main .th-under .rail-jump:focus-visible { color: var(--text); }
-#thread-main .th-delegations:not([hidden]) { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 8px;
-  min-width: 0; margin-top: 6px; font-size: 12.5px; color: var(--faint); }
-#thread-main .th-delegations .th-dlg-lead, #thread-main .th-delegations .th-dlg-tail { flex: none; white-space: nowrap; }
-#thread-main .th-dlg-wrap { position: relative; display: flex; align-items: center; flex: 0 1 auto; min-width: 0; }
-#thread-main .th-dlg-rows { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; padding: 2px 0;
-  overflow-x: auto; scrollbar-width: none; }
-#thread-main .th-dlg-rows::-webkit-scrollbar { display: none; }
-#thread-main .th-dlg-wrap[data-overflow-left="true"] .th-dlg-rows { -webkit-mask-image: linear-gradient(90deg, transparent, var(--panel) 22px); mask-image: linear-gradient(90deg, transparent, var(--panel) 22px); }
-#thread-main .th-dlg-wrap[data-overflow-right="true"] .th-dlg-rows { -webkit-mask-image: linear-gradient(90deg, var(--panel) calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, var(--panel) calc(100% - 22px), transparent); }
-#thread-main .th-dlg-wrap[data-overflow-left="true"][data-overflow-right="true"] .th-dlg-rows { -webkit-mask-image: linear-gradient(90deg, transparent, var(--panel) 22px, var(--panel) calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, transparent, var(--panel) 22px, var(--panel) calc(100% - 22px), transparent); }
-#thread-main .th-dlg-row { flex: none; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2);
-  color: var(--muted); font: inherit; cursor: default; }
-#thread-main button.th-dlg-row { cursor: pointer; }
-#thread-main .th-dlg-row.busy { color: var(--text); }
-#thread-main button.th-dlg-row:hover, #thread-main button.th-dlg-row:focus-visible { color: var(--text); }
-#thread-main .th-dlg-arrow { flex: none; display: none; align-items: center; justify-content: center; width: 20px; height: 24px;
-  padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); color: var(--muted);
-  font: inherit; line-height: 1; cursor: pointer; }
-#thread-main .th-dlg-wrap[data-overflow-left="true"] .th-dlg-arrow.prev,
-#thread-main .th-dlg-wrap[data-overflow-right="true"] .th-dlg-arrow.next { display: inline-flex; }
-#thread-main .th-dlg-arrow:hover, #thread-main .th-dlg-arrow:focus-visible { color: var(--text); }
-#thread-main .th-dlg-arrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#thread-main .th-dlg-arrow:disabled { opacity: .45; cursor: default; }
 #thread-main .th-under .rail-jump svg { width: 15px; height: 15px; }
 #thread-main .thread-vis { margin: 6px 0 0; }
 #thread-main .th-wakeup, #thread-main .rail-ident { display: none; }

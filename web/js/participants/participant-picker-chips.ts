@@ -9,7 +9,7 @@ import { api, clear, h, doSessionName, toolName } from '../core/core.ts';
 import {
   agentName, approvalBody, approvalRequested, launchSentence,
 } from '../machines/machines-pure.ts';
-import { chainRunningRefusal, exhaustedRefusal, grantConfirm } from './participant-picker-pure.ts';
+import { CONFIRMATIONS, confirmableRefusal, grantConfirm } from './participant-picker-pure.ts';
 import { avatar, isHumanType } from './participant-picker-cards.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
@@ -73,9 +73,8 @@ async function approveAndLaunch(ctx: PickerContext, l: Line, { yes, no, state }:
   } catch (e) {
     const err = (e as ApiFailure);
     if (err.status === 401) return;
-    const ex = exhaustedRefusal(err);
-    if (ex) { ctx.markExhausted(l.id, ex.why); return; }
-    if (chainRunningRefusal(err)) { ctx.markChainRunning(l.id); return; }
+    const ask = confirmableRefusal(err);
+    if (ask) { ctx.askConfirmation(l.id, ask); return; }
     l.approval = approvalRequested(err);
     l.error = launchRefusalText(err, reqBody, !!l.approval) || (err.body && err.body.why) || tp('cp.launch_refused');
     ctx.paintAll();
@@ -112,23 +111,23 @@ function approvalRequest(ctx: PickerContext, l: Line) {
   return el;
 }
 
-async function launchExhausted(ctx: PickerContext, l: Line, { yes, no, state }: ReturnType<typeof requestParts>) {
+async function launchConfirmed(ctx: PickerContext, l: Line, { yes, no, state }: ReturnType<typeof requestParts>) {
   const { opts } = ctx;
-  if (!l.exhausted || !opts.launch) return;
+  const pending = l.pending;
+  if (!pending || !opts.launch) return;
   yes.disabled = no.disabled = true;
   state.textContent = tp('cp.launching');
-  l.confirm = grantConfirm(l.confirm || null, ctx.launchBody(l), { exhausted: true });
+  l.confirm = grantConfirm(l.confirm || null, ctx.launchBody(l), { [pending.kind]: true });
   const reqBody = ctx.launchBody(l);
   try {
     await opts.launch(reqBody);
   } catch (e) {
     const err = (e as ApiFailure);
     if (err.status === 401) return;
-    const ex = exhaustedRefusal(err);
-    if (ex) ctx.markExhausted(l.id, ex.why);
-    else if (chainRunningRefusal(err)) ctx.markChainRunning(l.id);
+    const ask = confirmableRefusal(err);
+    if (ask) ctx.askConfirmation(l.id, ask);
     else {
-      l.exhausted = null;
+      l.pending = null;
       l.error = launchRefusalText(err, reqBody) || (err.body && err.body.why) || tp('cp.launch_refused');
       ctx.paintAll();
     }
@@ -137,71 +136,27 @@ async function launchExhausted(ctx: PickerContext, l: Line, { yes, no, state }: 
   launched(ctx, l);
 }
 
-function exhaustedRequest(ctx: PickerContext, l: Line) {
-  const parts = requestParts(tp('cp.exhausted_launch'));
+function confirmationRequest(ctx: PickerContext, l: Line) {
+  const words = CONFIRMATIONS[l.pending?.kind || 'exhausted'];
+  const parts = requestParts(tp(words.yes));
   const { yes, no, state } = parts;
-  const el = ((h('div', { class: 'cp-request', role: 'group', 'aria-label': tp('cp.exhausted_ask') },
-    h('div', { class: 'cp-dem-q', text: tp('cp.exhausted_ask') }),
-    h('div', { class: 'faint cp-dem-help', text: l.exhausted || '' }),
+  const why = l.pending?.why || '';
+  const el = ((h('div', { class: 'cp-request', role: 'group', 'aria-label': tp(words.ask) },
+    h('div', { class: 'cp-dem-q', text: tp(words.ask) }),
+    why ? h('div', { class: 'faint cp-dem-help', text: why }) : null,
     h('div', { class: 'ppl-add-act' }, no, yes), state)) as HTMLElement);
   const update = () => {
-    el.hidden = !l.exhausted;
+    el.hidden = !l.pending;
     yes.hidden = !ctx.opts.launch;
     yes.disabled = no.disabled = false;
     state.textContent = '';
   };
   no.addEventListener('click', () => {
-    l.exhausted = null;
-    l.error = tp('cp.cancelled_exhausted');
+    l.pending = null;
+    l.error = tp(words.cancelled);
     ctx.paintAll();
   });
-  yes.addEventListener('click', () => launchExhausted(ctx, l, parts));
-  update();
-  return el;
-}
-
-async function launchChainRunning(ctx: PickerContext, l: Line, { yes, no, state }: ReturnType<typeof requestParts>) {
-  const { opts } = ctx;
-  if (!l.chainRunning || !opts.launch) return;
-  yes.disabled = no.disabled = true;
-  state.textContent = tp('cp.launching');
-  l.confirm = grantConfirm(l.confirm || null, ctx.launchBody(l), { running: true });
-  const reqBody = ctx.launchBody(l);
-  try {
-    await opts.launch(reqBody);
-  } catch (e) {
-    const err = (e as ApiFailure);
-    if (err.status === 401) return;
-    const ex = exhaustedRefusal(err);
-    if (ex) ctx.markExhausted(l.id, ex.why);
-    else {
-      l.chainRunning = false;
-      l.error = launchRefusalText(err, reqBody) || (err.body && err.body.why) || tp('cp.launch_refused');
-      ctx.paintAll();
-    }
-    return;
-  }
-  launched(ctx, l);
-}
-
-function chainRunningRequest(ctx: PickerContext, l: Line) {
-  const parts = requestParts(tp('cp.chain_launch'));
-  const { yes, no, state } = parts;
-  const el = ((h('div', { class: 'cp-request', role: 'group', 'aria-label': tp('cp.chain_ask') },
-    h('div', { class: 'cp-dem-q', text: tp('cp.chain_ask') }),
-    h('div', { class: 'ppl-add-act' }, no, yes), state)) as HTMLElement);
-  const update = () => {
-    el.hidden = !l.chainRunning;
-    yes.hidden = !ctx.opts.launch;
-    yes.disabled = no.disabled = false;
-    state.textContent = '';
-  };
-  no.addEventListener('click', () => {
-    l.chainRunning = false;
-    l.error = tp('cp.cancelled_chain');
-    ctx.paintAll();
-  });
-  yes.addEventListener('click', () => launchChainRunning(ctx, l, parts));
+  yes.addEventListener('click', () => launchConfirmed(ctx, l, parts));
   update();
   return el;
 }
@@ -225,8 +180,7 @@ function newSessionLine(ctx: PickerContext, l: Line) {
       })),
     error,
     approvalRequest(ctx, l),
-    exhaustedRequest(ctx, l),
-    chainRunningRequest(ctx, l));
+    confirmationRequest(ctx, l));
 }
 
 export function paintChipsAndDetailed(ctx: PickerContext) {

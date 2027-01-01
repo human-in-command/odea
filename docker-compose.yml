@@ -9,7 +9,9 @@
 # Security defaults:
 # - PostgreSQL and MinIO are reachable only on the private Compose network.
 # - Odea binds to 127.0.0.1:7820 by default (place behind Caddy / Nginx / Traefik for HTTPS).
-# - To expose on a trusted LAN, set ODEA_BIND_ADDR=0.0.0.0 or your LAN interface IP.
+# - ODEA_BIND_ADDR opens the port to the network, which is not enough to use Odea from another
+#   device: browsers keep you signed in only over HTTPS there. Set HTTPS up first:
+#   docs/guides/deployment.md#1-private-network-vpn-or-tailscale-recommended
 
 name: odea
 

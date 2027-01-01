@@ -19,7 +19,7 @@ func JudgeStructureGestures(situation CrewSituation, gestures []StructureGesture
 		case whole.Verdict == StructureVerdictYes:
 			whole = answer
 		case answer.Verdict == StructureVerdictAgreement:
-			whole = situation.needAgreement(situation.classify(gesture.By), agreementScope{
+			whole = situation.needAgreement(situation.classify(gesture.By), whole.Ground, agreementScope{
 				atOrAbove: []SeatKey{whole.Approver.Seat, answer.Approver.Seat},
 				owner:     whole.Approver.Party == PlanPartyOwner || answer.Approver.Party == PlanPartyOwner,
 			}, whole.Why+" "+answer.Why)

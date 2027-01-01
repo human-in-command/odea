@@ -7,6 +7,27 @@ import (
 	"odea/shared/toolcompat"
 )
 
+func TestCompatibilityListNamesEveryRangedTool(t *testing.T) {
+	ranged := map[string]bool{}
+	for _, adapter := range all(t) {
+		if tr, ok := adapter.(contract.TestedRange); ok {
+			ranged[adapter.Name()] = true
+			if tr.TestedRange() != toolcompat.Tested(adapter.Name()) {
+				t.Errorf("tool %q does not take its range from the list", adapter.Name())
+			}
+		}
+	}
+	listed := toolcompat.ListedTools()
+	for _, name := range listed {
+		if !ranged[name] {
+			t.Errorf("the list names %q, which is no ranged adapter", name)
+		}
+	}
+	if len(listed) != len(ranged) {
+		t.Errorf("list has %d lines for %d ranged adapters", len(listed), len(ranged))
+	}
+}
+
 func TestAdaptersTestedRanges(t *testing.T) {
 	byName := map[string]contract.Tool{}
 	for _, o := range all(t) {
