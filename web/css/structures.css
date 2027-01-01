@@ -420,8 +420,7 @@
   #view-structures .st-lists { flex-basis: 100%; margin-left: 0; }
   #view-structures .st-zoom { top: auto; right: 16px; bottom: 16px; left: auto; }
   #view-structures .st-grip { display: none; }
-  #view-structures .st-save { display: none; }
-  #view-structures .st-acts { top: 6px; right: 10px; }
+  #view-structures .st-acts { display: none; }
   #view-structures .st-notice { bottom: 96px; flex-wrap: wrap; width: calc(100% - 32px); }
   #view-structures .st-panel .st-cells small { font-size: 10px; }
   #view-structures .st-meta { font-size: 12px; }

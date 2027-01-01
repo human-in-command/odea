@@ -24,7 +24,7 @@ export function flawOf(error: unknown): Flaw {
 }
 
 export function acts(on: { save(): void; validate(): void; reload(): void; confirm(): void; show(node: string): void }): Acts {
-  const save = h('button', { type: 'button', class: 'btn small st-save', dataset: { act: 'save' }, text: tp('structures.save'), onclick: on.save }) as HTMLButtonElement;
+  const save = h('button', { type: 'button', class: 'btn small', dataset: { act: 'save' }, text: tp('structures.save'), onclick: on.save }) as HTMLButtonElement;
   const validate = h('button', { type: 'button', class: 'btn small primary', dataset: { act: 'validate' }, text: tp('structures.validate'), onclick: on.validate }) as HTMLButtonElement;
   const notice = h('div', { class: 'st-notice', role: 'status', hidden: true }) as HTMLElement;
   return {
