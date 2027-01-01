@@ -87,7 +87,6 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
 
-	// Verify migration 000018 tables exist.
 	for _, tbl := range []string{"agent_feedback", "arbitration_audit_log"} {
 		var exists bool
 		if err := h.Pool.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, tbl).Scan(&exists); err != nil || !exists {
@@ -95,11 +94,9 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		}
 	}
 
-	// Declare an agent session owned by the admin user.
 	sid, sessCode, agentID := h.DeclareSession(t, "telemetry-worker")
 	sessHeaders := h.SessionHeaders(sessCode)
 
-	// Create a second non-admin user with a valid interface session cookie.
 	var nonAdminID int64
 	if err := h.Pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -120,7 +117,6 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// 1. Non-admin operator AND agent session must receive 403 not_platform_admin on admin endpoints.
 	for _, actorCase := range []struct {
 		name    string
 		headers map[string]string
@@ -151,7 +147,6 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		}
 	}
 
-	// 2. POST /api/v3/feedback validation errors -> 422 invalid_field.
 	for _, bad := range []map[string]any{
 		{"category": "invalid", "title": "Bad category"},
 		{"category": "bug", "title": "   "},
@@ -164,7 +159,6 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		}
 	}
 
-	// 3. POST /api/v3/feedback from agent session -> 201 Created.
 	fbResp, fbRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/feedback", map[string]any{
 		"category": "friction",
 		"title":    "Clarify spawn refusal message",
@@ -189,7 +183,6 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		t.Fatalf("unexpected feedback 1: %+v", fb1)
 	}
 
-	// Also submit a second feedback from the non-admin UI user.
 	fbResp2, fbRaw2 := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/feedback", map[string]any{
 		"category": "ux",
 		"title":    "Add keyboard shortcut hint",
@@ -198,7 +191,6 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		t.Fatalf("POST /api/v3/feedback (ui): status=%d body=%s, want 201", fbResp2.StatusCode, string(fbRaw2))
 	}
 
-	// 4. GET /api/v3/admin/feedback as platform_admin.
 	listResp, listRaw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/admin/feedback?status=open&limit=50", nil, h.OpHeaders)
 	if listResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/admin/feedback: status=%d body=%s", listResp.StatusCode, string(listRaw))
@@ -215,7 +207,6 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		t.Fatalf("expected 2 open feedback items, got count=%d len=%d", listOut.Count, len(listOut.Items))
 	}
 
-	// 5. PATCH /api/v3/admin/feedback/{id} as platform_admin.
 	patchResp, patchRaw := testhttp.RtJSON(t, h.Srv, http.MethodPatch, fmt.Sprintf("/api/v3/admin/feedback/%d", fb1.ID), map[string]any{
 		"status":      "triaged",
 		"triage_note": "Scheduled for next sprint.",
@@ -233,13 +224,11 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		t.Fatalf("unexpected patched feedback: %+v", patched)
 	}
 
-	// Patch non-existent ID -> 404.
 	notFoundResp, _ := testhttp.RtJSON(t, h.Srv, http.MethodPatch, "/api/v3/admin/feedback/999999", map[string]any{"status": "resolved"}, h.OpHeaders)
 	if notFoundResp.StatusCode != http.StatusNotFound {
 		t.Fatalf("PATCH missing feedback: status=%d, want 404", notFoundResp.StatusCode)
 	}
 
-	// Verify filtered list now shows 1 open and 1 triaged.
 	_, openRaw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/admin/feedback?status=open", nil, h.OpHeaders)
 	var openOut struct {
 		Count int `json:"count"`
@@ -249,7 +238,6 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		t.Fatalf("open feedback count = %d, want 1", openOut.Count)
 	}
 
-	// 6. Seed handoffs (including a private handoff_note that must never leak), arbitration_audit_log, and connector_incidents.
 	const secretHandoffNote = "PRIVATE_HANDOFF_BODY_MUST_NOT_LEAK"
 	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, handoff_note, requested_at, due_at, done_at, abandoned_at)
@@ -277,7 +265,6 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		t.Fatalf("seed connector_incidents: %v", err)
 	}
 
-	// 7. GET /api/v3/admin/telemetry/functional as platform_admin.
 	telResp, telRaw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/admin/telemetry/functional", nil, h.OpHeaders)
 	if telResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/admin/telemetry/functional: status=%d body=%s", telResp.StatusCode, string(telRaw))
@@ -356,7 +343,6 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		t.Fatalf("POST /api/v3/feedback missing from endpoints: %+v", tel.Endpoints)
 	}
 
-	// Check handoffs.
 	if tel.Handoffs.Total != 3 || tel.Handoffs.Done != 1 || tel.Handoffs.Abandoned != 1 || tel.Handoffs.Pending != 1 {
 		t.Fatalf("unexpected handoffs counts: %+v", tel.Handoffs)
 	}
@@ -367,17 +353,14 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		t.Fatalf("handoffs.recent len = %d, want 3", len(tel.Handoffs.Recent))
 	}
 
-	// Check arbitration.
 	if tel.Arbitration.Summary.Total != 2 || len(tel.Arbitration.Recent) != 2 || len(tel.Arbitration.Summary.ByKind) != 2 {
 		t.Fatalf("unexpected arbitration telemetry: %+v", tel.Arbitration)
 	}
 
-	// Check feedback.
 	if tel.Feedback.OpenCount != 1 || tel.Feedback.TotalCount != 2 || len(tel.Feedback.Recent) != 2 {
 		t.Fatalf("unexpected feedback telemetry: %+v", tel.Feedback)
 	}
 
-	// Check technical.
 	if !tel.Technical.DBOK || tel.Technical.ConnectorIncidents24h != 1 {
 		t.Fatalf("unexpected technical telemetry: %+v", tel.Technical)
 	}

@@ -104,8 +104,6 @@ func TestLocalOpenAIPollStatusAndZeroInference(t *testing.T) {
 	}
 
 	acc := accs[0]
-	// The provider of a local account is always "local"; the endpoint id
-	// ("local-llm") stays in the identifier and in the model prefixes.
 	if acc.Provider != "local" || acc.Type != "local" || acc.BillingTier != "local" || acc.Label != "Local Inference" {
 		t.Fatalf("unexpected account fields: %+v", acc)
 	}
@@ -179,7 +177,6 @@ func TestLocalOpenAIEnvVarAndTransient503Backoff(t *testing.T) {
 	p := NewLocalOpenAI([]LocalEndpointConfig{ep}, client)
 	p.now = func() time.Time { return now }
 
-	// First poll gets 503 with Retry-After: 12 -> short backoff of 12s.
 	_, err := p.PollEndpoint(ep)
 	var fail *contract.Failure
 	if !errors.As(err, &fail) || fail.Reason != Reason503 || fail.RetryAfter != 12*time.Second {
@@ -189,7 +186,6 @@ func TestLocalOpenAIEnvVarAndTransient503Backoff(t *testing.T) {
 		t.Fatalf("hits = %d, want 1", hits.Load())
 	}
 
-	// Second poll 5s later is held by short backoff (zero HTTP hit).
 	now = now.Add(5 * time.Second)
 	_, err = p.PollEndpoint(ep)
 	if !errors.As(err, &fail) || fail.Reason != Reason503 || fail.RetryAfter != 7*time.Second {
@@ -199,13 +195,11 @@ func TestLocalOpenAIEnvVarAndTransient503Backoff(t *testing.T) {
 		t.Fatalf("server must not be hit during backoff; hits = %d", hits.Load())
 	}
 
-	// MachineAccounts reports the endpoint as offline while backed off.
 	accs, err := p.MachineAccounts()
 	if err != nil || len(accs) != 1 || accs[0].LocalStatus == nil || accs[0].LocalStatus.Status != "offline" || accs[0].LocalStatus.Available {
 		t.Fatalf("expected offline account during backoff, got (%+v, %v)", accs, err)
 	}
 
-	// After 12s, 502 without Retry-After uses exponential short backoff (10s for 2nd consecutive failure).
 	now = now.Add(8 * time.Second)
 	respCode.Store(http.StatusBadGateway)
 	retryAfter.Store("")
@@ -214,7 +208,6 @@ func TestLocalOpenAIEnvVarAndTransient503Backoff(t *testing.T) {
 		t.Fatalf("expected 502 with 10s short backoff, got %v", err)
 	}
 
-	// After backoff elapses and server returns 200 (warm=true), recovery succeeds and available_slots is derived.
 	now = now.Add(11 * time.Second)
 	respCode.Store(http.StatusOK)
 	st, err := p.PollEndpoint(ep)
@@ -251,7 +244,6 @@ func TestColdStartMarginAndStartupDeadline(t *testing.T) {
 }
 
 func TestParseLocalStatusOptionalAvailableAndStringModels(t *testing.T) {
-	// 1. Omitted "available" with status "ready" and bare string models.
 	st, err := ParseLocalStatus([]byte(`{
 		"status": "ready",
 		"warm": true,
@@ -273,7 +265,6 @@ func TestParseLocalStatusOptionalAvailableAndStringModels(t *testing.T) {
 		t.Fatalf("unexpected catalog from mixed models: %+v", cat)
 	}
 
-	// 2. Omitted "available" with status "busy" infers available=true; "offline" infers available=false.
 	stBusy, err := ParseLocalStatus([]byte(`{"status": "busy", "models": ["m1"]}`))
 	if err != nil || !stBusy.Available || stBusy.Status != "busy" {
 		t.Fatalf("omitted available with status=busy: got (%+v, %v)", stBusy, err)
@@ -283,7 +274,6 @@ func TestParseLocalStatusOptionalAvailableAndStringModels(t *testing.T) {
 		t.Fatalf("omitted available with status=offline: got (%+v, %v)", stOff, err)
 	}
 
-	// 3. Explicit "available": false is respected even when status is "ready".
 	stExplicitFalse, err := ParseLocalStatus([]byte(`{
 		"available": false,
 		"status": "ready",

@@ -7,11 +7,9 @@ import (
 	"odea/server/internal/domain"
 )
 
-// WakeRequest asks for hibernated handoffs of a thread to wake: all of them
-// when Always is set, else those one of the messages addresses. HandoffID
-// narrows a retry to one handoff; 0 means the whole thread. Lineage, when set,
-// narrows the list to the session and the successors it relayed to: an
-// automatic answer wakes that line only.
+// WakeRequest wakes a thread's hibernated handoffs: all when Always, else those a message
+// addresses. HandoffID narrows a retry (0: whole thread). Lineage, when set, limits to
+// that session and its relay successors: an automatic answer wakes that line only.
 type WakeRequest struct {
 	ThreadID  int64
 	HandoffID int64

@@ -1,4 +1,3 @@
-// `odea spawn` without --machine: what each machine offers, nothing launched.
 package operations
 
 import (
@@ -14,8 +13,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// launchOffers asks what each machine offers to the launch the arguments
-// describe. It exits as a usage error: a script must not take it for a launch.
+// Exits as a usage error, never as a launch: a script must not take this listing for one.
 func (g *Operations) launchOffers(a A, body *launchRequestBody, brief bool) (Output, error) {
 	model := ""
 	if body.Model != nil {
@@ -98,8 +96,7 @@ func offerLine(o apiv3.LaunchOffer, now time.Time) string {
 	return strings.Join([]string{o.Machine + " — " + verdict, offerLoad(o.Load, now), work, "tools: " + tools, project}, " · ")
 }
 
-// offerLoad: processors, their use over the last minutes and free memory. A
-// figure that is not known is said unknown, never shown as zero.
+// An unknown figure is said unknown, never shown as zero.
 func offerLoad(load *apiv3.MachineLoad, now time.Time) string {
 	if load == nil {
 		return "load unknown"
@@ -143,7 +140,6 @@ var missingPhrases = map[apiv3.LaunchMissingReason]string{
 	apiv3.LaunchMissingToolConsentRequired:  "a tool waits for the owner's consent",
 }
 
-// missingText shows a code this version does not know as it is.
 func missingText(m apiv3.LaunchMissing) string {
 	if phrase, ok := missingPhrases[m.Code]; ok {
 		return phrase
@@ -154,8 +150,7 @@ func missingText(m apiv3.LaunchMissing) string {
 	return string(m.Code) + " (" + m.Why + ")"
 }
 
-// spawnAgain is the same command with --machine to fill in. A brief given on
-// standard input is not kept: the line says to give it again.
+// A brief given on standard input is not kept: the line says to give it again.
 func spawnAgain(a A, brief bool) string {
 	parts := []string{"odea spawn"}
 	if a.Bool("thread") {
@@ -214,10 +209,8 @@ func spawnAgain(a A, brief bool) string {
 	return strings.Join(parts, " ")
 }
 
-// shellWord quotes a value so the line can be copied into a POSIX shell or
-// PowerShell. One case is POSIX only: a value holding a single quote together
-// with a double quote, a dollar or a backtick, which PowerShell does not escape
-// with a backslash.
+// Copyable into POSIX shell and PowerShell. Exception, POSIX only: a single quote with a double quote, a dollar or a backtick,
+// which PowerShell does not escape with a backslash.
 func shellWord(s string) string {
 	safe := func(r rune) bool {
 		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_./:", r)

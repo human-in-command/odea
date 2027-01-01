@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// SystemdNotify sends a state notification datagram to systemd's NOTIFY_SOCKET.
-// It is a clean no-op when NOTIFY_SOCKET is unset or state is empty.
 func SystemdNotify(state string) error {
 	return notifySystemdSocket(os.Getenv("NOTIFY_SOCKET"), state)
 }
@@ -49,8 +47,6 @@ func resolveNotifySocketAddr(socketPath string) (string, error) {
 	}
 }
 
-// WatchdogInterval returns half of systemd's WATCHDOG_USEC interval when
-// enabled for the current process, or 0 otherwise.
 func WatchdogInterval() time.Duration {
 	return parseWatchdogInterval(os.Getenv("WATCHDOG_USEC"), os.Getenv("WATCHDOG_PID"), os.Getpid())
 }

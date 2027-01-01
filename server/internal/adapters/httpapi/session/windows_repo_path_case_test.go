@@ -22,10 +22,8 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestWindowsRepoPathCaseInsensitiveLaunchPG17: an approval recorded under the
-// canonical Windows key (`c:\users\…`, as the To decide banner writes it) must
-// cover a repository the connector declares as `C:/Users/…`: the launch passes
-// the approval check and the Machines view shows one checked row.
+// Windows paths ignore case: an approval under the canonical key (`c:\users\…`, as the To decide
+// banner writes it) must cover a repository declared as `C:/Users/…`.
 func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
@@ -107,7 +105,6 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 		srv.Close()
 	})
 
-	// 1. Setup owner user and enroll machine.
 	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
@@ -165,7 +162,6 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 		t.Fatalf("lookup machine id: %v", err)
 	}
 
-	// Declare an agent session on demo.
 	declResp, declBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "claude-code",
 		"name":        "dev-agent",

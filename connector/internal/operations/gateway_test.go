@@ -10,7 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// `agora passerelle <fil>` — list, create, revoke, redo.
 func TestGateway(t *testing.T) {
 	alive := v3fake.Gateway(3, "Jean", apiv3.GatewayStateToActivate, "2026-11-21T10:00:00Z")
 	alive.Code = apiv3.OptValue("agp-abc")

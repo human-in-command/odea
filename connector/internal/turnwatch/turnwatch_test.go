@@ -45,7 +45,6 @@ func TestWatchGivesUpOnLastingRefusals(t *testing.T) {
 	}{
 		{0, 0, false},
 		{Patience - time.Second, 0, false},
-		// The turn wrote: the series starts again.
 		{Patience, 10, false},
 		{Patience + time.Second, 10, false},
 		{2*Patience + time.Second, 10, true},

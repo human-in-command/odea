@@ -12,10 +12,9 @@ import (
 	sessionports "odea/server/internal/ports/session"
 )
 
-// The typed uiSessionsListResponse must reproduce the exact JSON contract of
-// the previous untyped literals: same keys, nulls for nullable fields,
-// omitempty only for the conditionally-added ones, and [] (never null) for
-// the threads lists.
+// The typed uiSessionsListResponse must keep the exact JSON contract of the former untyped literals:
+// same keys, nulls for nullable fields, omitempty only for conditionally added ones, and []
+// (never null) for the threads lists.
 func TestUISessionsListJSONContract(t *testing.T) {
 	empty := uiSessionsListResponse{Sessions: make([]uiSessionItem, 0)}
 	raw, err := json.Marshal(empty)
@@ -78,7 +77,6 @@ func TestUISessionsListJSONContract(t *testing.T) {
 			t.Fatalf("missing %s in %s", want, filledBody)
 		}
 	}
-	// A session with a declared reasoning carries its effort and a resolved level.
 	reasoning := "high"
 	bCtx := uiSessionBuildContext{now: at, snap: sessionapp.UISessionsSnapshot{}}
 	model := "claude-opus-5-5"
@@ -100,7 +98,6 @@ func TestUISessionsListJSONContract(t *testing.T) {
 	if !strings.Contains(string(rawResolved), `"level":"expert"`) {
 		t.Fatalf("expected \"level\":\"expert\" in %s", rawResolved)
 	}
-	// An unresolved session carries a nil level that serializes as "level":null.
 	unresolved := buildUISessionItem(bCtx, sessionports.UISessionListRow{
 		ID: 22, AgentID: 1, MachineID: 10, Code: "s4", Agent: "alice", AgentType: "claude-code",
 		StartedAt: at, LastSeenAt: at,
@@ -116,13 +113,11 @@ func TestUISessionsListJSONContract(t *testing.T) {
 		t.Fatalf("expected \"level\":null in %s", rawNull)
 	}
 
-	// End policy without the spawned variant must omit "via".
 	plain := buildUISessionEndPolicy(sessionports.UISessionListRow{}, false, nil)
 	rawP, _ := json.Marshal(plain)
 	if strings.Contains(string(rawP), `"via"`) || !strings.Contains(string(rawP), `"mode":"odea_only"`) {
 		t.Fatalf("plain end policy: %s", rawP)
 	}
-	// Billing tier: empty serializes as null.
 	if httpx.SessionBillingTierPtr("") != nil {
 		t.Fatal("empty billing tier must be nil")
 	}

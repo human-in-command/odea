@@ -1,9 +1,5 @@
 package operations
 
-// agora relais <session> [--modele <id>] [--effort <niveau>] — the options
-// read by the grammar, the body sent (same fields as odea lancer: `modele`,
-// `raisonnement`), nothing without them.
-
 import (
 	"strings"
 	"testing"

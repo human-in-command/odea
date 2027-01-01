@@ -57,9 +57,8 @@ func rawArrayFieldFlags(raw json.RawMessage, arrayKey, fieldKey string) []bool {
 	return flags
 }
 
-// decodeProjectReply decodes a project/repository API reply into dst (an
-// apiv3.* struct), falling back to field-wise tolerant decoding when an older
-// server emits a scalar or false/null with a mismatched JSON type.
+// An older server may emit a scalar, false or null with a mismatched JSON type:
+// decoding then falls back to field-by-field tolerance.
 func decodeProjectReply(raw json.RawMessage, dst any) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) || bytes.Equal(trimmed, []byte("false")) || dst == nil {

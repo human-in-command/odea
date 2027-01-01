@@ -64,7 +64,6 @@ func TestLaunchAndHandoffResolveSecondaryAccountFromInstallationModels(t *testin
 	svc := newTestService(stubTxManager{}, lot1aStores(orchRepo), machines, sessions, &recordingEventBus{}, &stubClock{now: now})
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
-	// 1. Spawn without --tool when --model is named is refused with 422.
 	_, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Model:   "localbox/qwen-35b",
@@ -75,7 +74,6 @@ func TestLaunchAndHandoffResolveSecondaryAccountFromInstallationModels(t *testin
 		t.Fatalf("spawn without tool: got %v, want 422 invalid_field", err)
 	}
 
-	// 2. Spawn with --tool opencode --model localbox/qwen-35b records localID (never zenID).
 	res, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "opencode",
@@ -94,7 +92,6 @@ func TestLaunchAndHandoffResolveSecondaryAccountFromInstallationModels(t *testin
 		t.Fatalf("spawn params provider = %v, want localbox", params["provider"])
 	}
 
-	// 3. Spawn with two accounts of the same provider picks the one with more margin (or2ID).
 	resOR, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "opencode",
@@ -108,7 +105,6 @@ func TestLaunchAndHandoffResolveSecondaryAccountFromInstallationModels(t *testin
 		t.Fatalf("openrouter TargetToolAccountID = %v, want %d (more margin)", resOR.Action.TargetToolAccountID, or2ID)
 	}
 
-	// 4. Handoff with out-of-catalog model is refused with available models listed.
 	_, err = svc.RequestHandoff(ctx, op, 501, RequestHandoffInput{
 		Tool:   "opencode",
 		Model:  "missing/model",
@@ -122,7 +118,6 @@ func TestLaunchAndHandoffResolveSecondaryAccountFromInstallationModels(t *testin
 		t.Fatalf("handoff refusal must list available models, got: %q", ref.Why)
 	}
 
-	// 5. Handoff with immediate note resolves secondary account (localID), never zenID.
 	_, err = svc.RequestHandoff(ctx, op, 501, RequestHandoffInput{
 		Tool:        "opencode",
 		Model:       "localbox/qwen-35b",

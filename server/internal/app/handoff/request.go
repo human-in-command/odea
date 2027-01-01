@@ -1,7 +1,5 @@
 package handoff
 
-// Handoff requests: validation, arbitration and repository approval.
-
 import (
 	"context"
 	"encoding/json"
@@ -19,8 +17,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// checkHandoffMaxLevel applies the max-tier guardrail to a handoff and
-// returns the approval to record, 0 when none applies.
+// It returns the approval to record, 0 when none applies.
 func (s *Service) checkHandoffMaxLevel(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, prep preparedHandoff, in RequestHandoffInput) (int64, error) {
 	if !domain.RequiresMaxLevelApproval(actor, domain.MaxRank) {
 		return 0, nil
@@ -193,8 +190,6 @@ func (s *Service) loadHandoffRequestSession(ctx context.Context, actor domain.Ac
 	return sess, trigger, nil
 }
 
-// prepareRequestedHandoff resolves the successor setup and applies the
-// max-level and repository-approval guardrails.
 func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, in RequestHandoffInput) (_ preparedHandoff, _ int64, err error) {
 	defer func() { err = domain.ReadFailed(err) }()
 	var prep preparedHandoff
@@ -298,12 +293,8 @@ type requestHandoffCreation struct {
 	reqSessionID   *int64
 	delayMin       int
 	ownerID        int64
-	// loaded is what the successor's brief is built from, for a note given
-	// with the request or an immediate no-note credit-pause relaunch.
-	loaded shared.HandoffContext
-	// aidLines remind the outgoing session of its threads when it is asked
-	// for its note.
-	aidLines []string
+	loaded         shared.HandoffContext
+	aidLines       []string
 }
 
 func (s *Service) manualHandoffNoNoteCause(ctx context.Context, sessionID int64, now time.Time) (domain.UnavailableCause, error) {
@@ -388,8 +379,6 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 		if txErr = s.launches.ConsumeMaxLevelApproval(txCtx, actor, c.approvedBy, "handoff", nil, &hid); txErr != nil {
 			return txErr
 		}
-		// If the caller supplied the handoff note immediately (e.g. emergency
-		// credit rescue), build the enriched successor prompt and queue launch now.
 		if note := strings.TrimSpace(c.in.HandoffNote); note != "" {
 			instruction := buildSuccessorInstruction(c.loaded, c.sess, c.handle, note, c.prep.Choice, c.prep.FallbackCredit, false)
 			updated, act, lines, err := s.launchRequestedHandoffNote(txCtx, actor, c, h, note, instruction)
@@ -429,8 +418,6 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 	return created, launchAction, stageLines, notifiedNote, nil
 }
 
-// launchRequestedHandoffNote builds the launch parameters, creates the spawn
-// action and marks the handoff launched for an immediate note or no-note rescue.
 func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain.Actor, c requestHandoffCreation, h domain.Handoff, note, instruction string) (domain.Handoff, *domain.Action, []domain.HandoffTransferredThread, error) {
 	originalRole, originalBrief := c.loaded.OriginalRole, c.loaded.OriginalBrief
 	launch := newSuccessorLaunchParams(c.sess, successorLaunch{
@@ -473,10 +460,8 @@ func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain
 	return updated, &act, lines, nil
 }
 
-// notifyRequestedHandoffNote posts the request line and memory-aid breadcrumbs.
-// The first breadcrumb is the initial handoff signal: its id is recorded on
-// the handoff so the delivery cursor acknowledgement can stamp the reminder
-// baseline (#858). Recording is part of the same transaction.
+// The first breadcrumb is the initial handoff signal: its id is recorded on the handoff, in the
+// same transaction, so the delivery ack can stamp the reminder baseline (#858).
 func (s *Service) notifyRequestedHandoffNote(txCtx context.Context, c requestHandoffCreation, handoffID int64) (int64, error) {
 	sid := c.sess.ID
 	var reqLine string
@@ -539,8 +524,6 @@ func (s *Service) publishRequestedHandoffResult(ctx context.Context, sess domain
 	}
 }
 
-// checkHandoffRepositoryApproved applies the launch rule on the project to the
-// successor of a session.
 func (s *Service) checkHandoffRepositoryApproved(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, tool string) error {
 	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)
 	if err != nil {

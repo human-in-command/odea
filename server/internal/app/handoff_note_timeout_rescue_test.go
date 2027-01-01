@@ -13,8 +13,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// rescueTestOrchRepo extends stubOrchRepo with handoff-by-ID lookup and an
-// optional conflict injection on the note-and-launch transition.
 type rescueTestOrchRepo struct {
 	*stubOrchRepo
 	conflictOnUpdate bool
@@ -185,7 +183,6 @@ func TestRescueExpiredHandoff_Guards(t *testing.T) {
 		}
 	}
 
-	// An unknown handoff is not rescued.
 	svc, repo := rescueTestService(t, domain.Handoff{
 		ID: 5, SessionID: 201, State: domain.HandoffStateNote,
 		TriggerKind: domain.HandoffTriggerAuto, DueAt: &past,
@@ -198,7 +195,6 @@ func TestRescueExpiredHandoff_Guards(t *testing.T) {
 		t.Fatalf("unknown handoff: expected no spawn action, got %d", len(repo.created))
 	}
 
-	// An open-session guard: an ended session is never rescued.
 	svc, repo = rescueTestService(t, domain.Handoff{
 		ID: 5, SessionID: 201, State: domain.HandoffStateNote,
 		TriggerKind: domain.HandoffTriggerAuto, DueAt: &past,
@@ -271,5 +267,3 @@ func TestDepositHandoffNote_RejectsDoneHandoffWith409(t *testing.T) {
 		t.Fatalf("expected handoff_completed refusal, got %v", err)
 	}
 }
-
-// fakeExpiredHandoffRescuer records rescue attempts and replays a fixed outcome.

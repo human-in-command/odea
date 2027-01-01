@@ -1,5 +1,4 @@
-// The welcome of a session: what the hook shims send to the service. The hook shim reads no token: the service declares
-// the session with the machine's token.
+// The hook shim reads no token: the service declares the session with the machine's token.
 
 package delivery
 
@@ -16,36 +15,27 @@ import (
 var (
 	Sources         = []string{"startup", "resume", "clear", "compact", "fork"}
 	permissionModes = []string{"default", "plan", "acceptEdits", "auto", "dontAsk", "bypassPermissions"}
-	welcomeWaitMu   = 24 * 3600.0 // a declaration waiting for Odea, at most
+	welcomeWaitMu   = 24 * 3600.0
 )
 
 type Welcome struct {
 	Call      Call
 	Machine   contract.Machine
-	Deliverer *Deliverer // nil: "livraison": false
-	// Tools: the registry of adapters, available even without delivery
-	// ("livraison": false: Deliverer is nil, but the declaration of sessions
-	// goes on). If empty, falls back on the Deliverer's.
-	Tools     []contract.Tool
-	ToolState func(string) string
-	Journal   func(string)
-	Clock     func() float64
-	Root      func(string) string
-	// Project: the declared project root of a folder (git root, or an approved
-	// plain folder); nil: Root.
-	Project func(string) string
-	Remote  func(string) string
-	Head    func(string) (string, string)
-	Merged  func(cwd, branch, sha string) (bool, string, int)
-	// URL: what the ZCode welcome quotes (its error messages).
-	URL    string
-	Binary string
-	// PushServed: push to Odea the welcome served to each session
-	// (served.go); the connector sets it, trials do not.
-	PushServed bool
-	// LaunchPermission: the permission mode with which the connector
-	// spawns the sessions of the tool (`tools.<outil>.permission`); nil:
-	// unknown (the permissions line stays silent).
+	Deliverer *Deliverer
+	// Available even without delivery: with livraison false the Deliverer is nil, but sessions are still declared.
+	// Empty: falls back on the Deliverer's tools.
+	Tools            []contract.Tool
+	ToolState        func(string) string
+	Journal          func(string)
+	Clock            func() float64
+	Root             func(string) string
+	Project          func(string) string
+	Remote           func(string) string
+	Head             func(string) (string, string)
+	Merged           func(cwd, branch, sha string) (bool, string, int)
+	URL              string
+	Binary           string
+	PushServed       bool
 	LaunchPermission func(tool string) string
 	OnDeclaration    func()
 	Secrets          *sessionsecrets.Store
@@ -94,9 +84,6 @@ func (a *Welcome) journal(m string) {
 	}
 }
 
-// Record: the log of the welcome, for the tool capabilities
-// (contract.CustomWelcome) that compose their own welcome outside this
-// package.
 func (a *Welcome) Record(m string) { a.journal(m) }
 
 func (a *Welcome) toolState(n string) string {
@@ -110,16 +97,9 @@ func (a *Welcome) onTrial() bool {
 	return a.UpdateOnTrial != nil && a.UpdateOnTrial()
 }
 
-// The typed view a tool with a custom welcome (contract.CustomWelcome) reads of the generic welcome. It replaces the unchecked
-// assertion to *Welcome that `ctx any` imposed on the tool.
-
-// RootOf: contract.WelcomeContext — the repository root of `cwd` (the
-// Root field, named so as not to clash with it).
+// Named apart from the Root field: a Go type cannot have a field and a method of the same name.
 func (a *Welcome) RootOf(cwd string) string { return a.projectRoot(cwd) }
 
-// projectRoot: the root of the project a session declares itself in — the
-// approved folder outside git (Project, wired by the connector), otherwise
-// the git root. "" when the folder is in no project.
 func (a *Welcome) projectRoot(cwd string) string {
 	if a.Project != nil {
 		return a.Project(cwd)

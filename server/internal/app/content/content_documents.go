@@ -11,10 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Document deposit, replacement and reading.
-
-// --- Input / Result DTOs ---
-
 type DepositDocumentInput struct {
 	Title    string
 	Content  string
@@ -35,8 +31,7 @@ type ReplaceDocumentResult struct {
 	MessageID *int64
 }
 
-// DocumentSystemEvent describes the system message that records a document
-// gesture, passed next to the write it documents so both share one transaction.
+// Passed next to the write it documents so both share one transaction.
 type DocumentSystemEvent struct {
 	CausedByAgent int64
 	Content       string
@@ -44,8 +39,7 @@ type DocumentSystemEvent struct {
 	Now           time.Time
 }
 
-// ArchiveDocument sets or clears the archive markers of a document and records the
-// matching system message in the same transaction. A nil archivedAt restores it.
+// A nil archivedAt restores it. The markers and the system message share one transaction.
 func (s *Service) ArchiveDocument(
 	ctx context.Context,
 	threadID, docID int64,
@@ -76,9 +70,7 @@ func (s *Service) ArchiveDocument(
 	return msgID, nil
 }
 
-// PinDocument pins or unpins the deck backing a document, on the deck and on its
-// link to one thread. Both rows move in one transaction, and a failure is reported
-// rather than swallowed: an error never answers a success.
+// The deck and its thread link move in one transaction; an error never answers a success.
 func (s *Service) PinDocument(ctx context.Context, deckID, threadID int64, pinnedAt *time.Time, pinnedBy *string) error {
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		return s.stores.DeckMetadata.SetDeckPinnedForThread(txCtx, deckID, threadID, pinnedAt, pinnedBy)

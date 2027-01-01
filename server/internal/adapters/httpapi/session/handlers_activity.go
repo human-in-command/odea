@@ -131,7 +131,6 @@ func (h *Handler) handleActivityParity(w http.ResponseWriter, r *http.Request) {
 		unread = append(unread, sessUnread...)
 
 		for _, ar := range snap.Sessions {
-			// Space filter: sessions outside the selected space are absent.
 			if !domain.SpaceSetVisible(sessSpaces[ar.SessionID], contextMode) {
 				continue
 			}

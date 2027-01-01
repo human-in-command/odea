@@ -285,10 +285,6 @@ func (s *Service) loadTakeableAnnouncementInTx(txCtx context.Context, actor doma
 	return msg, th, teamID, nil
 }
 
-// openAnnouncementLiaisonThread creates the hidden 1-1 thread between the
-// announcer and the volunteer: a thread of the team visible to its two
-// participants only, pointing back to the announcement's thread. The announcer
-// is notified through the system message and an invitation breadcrumb.
 func (s *Service) openAnnouncementLiaisonThread(
 	ctx context.Context,
 	actor domain.Actor,

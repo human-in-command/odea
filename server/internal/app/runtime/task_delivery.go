@@ -26,9 +26,7 @@ type DeliverTaskResult struct {
 	Termination domain.Action
 }
 
-// DeliverTask validates an ephemeral task worker's structured output (or explicit
-// blockage) against its persisted task_contract, posts the machine-readable result
-// in the target thread, and immediately triggers TerminateSession server-side.
+// Delivering an output or a blockage terminates the task worker's session server-side.
 func (s *Service) DeliverTask(ctx context.Context, actor domain.Actor, in DeliverTaskInput) (DeliverTaskResult, error) {
 	sess, err := s.loadDeliverySession(ctx, actor)
 	if err != nil {
@@ -190,7 +188,6 @@ func (s *Service) loadWritableDeliveryThread(ctx context.Context, actor domain.A
 	return th, nil
 }
 
-// checkDeliveryParticipant refuses a delivery to a thread the session is not in.
 func (s *Service) checkDeliveryParticipant(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, th domain.Thread) error {
 	partsCheck, err := s.messaging.ListThreadParticipants(ctx, th.ID)
 	if err != nil {

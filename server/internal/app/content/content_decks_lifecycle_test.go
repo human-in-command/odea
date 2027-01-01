@@ -12,7 +12,6 @@ import (
 	contentports "odea/server/internal/ports/content"
 )
 
-// deckLifecycleTx counts the transactions a deck gesture opens.
 type deckLifecycleTx struct{ calls int }
 
 func (tx *deckLifecycleTx) WithinTx(ctx context.Context, fn func(context.Context) error) error {
@@ -85,8 +84,6 @@ func newDeckLifecycleService(tx ports.TxManager, repo *deckLifecycleRepo) *Servi
 	}, nil, nil, domain.SecretKeyRing{})
 }
 
-// Archiving a deck writes the markers and the system message in one transaction,
-// and returns the message id the caller publishes.
 func TestArchiveDeckWritesMarkersAndMessageTogether(t *testing.T) {
 	repo := &deckLifecycleRepo{nextMsgID: 42}
 	tx := &deckLifecycleTx{}
@@ -118,8 +115,6 @@ func TestArchiveDeckWritesMarkersAndMessageTogether(t *testing.T) {
 	}
 }
 
-// Restoring is the same gesture with no marker: both stay nil and the message is
-// still written in the same transaction.
 func TestArchiveDeckRestoresWhenMarkersAreNil(t *testing.T) {
 	repo := &deckLifecycleRepo{nextMsgID: 7}
 	tx := &deckLifecycleTx{}
@@ -136,8 +131,7 @@ func TestArchiveDeckRestoresWhenMarkersAreNil(t *testing.T) {
 	}
 }
 
-// A repository failure fails the whole gesture: no message id is returned, so the
-// caller never publishes a line that was not written.
+// No message id on failure, so the caller never publishes a line that was not written.
 func TestArchiveDeckStopsWhenTheMarkerWriteFails(t *testing.T) {
 	repoErr := errors.New("decks write failed")
 	repo := &deckLifecycleRepo{archiveErr: repoErr}
@@ -158,8 +152,6 @@ func TestArchiveDeckStopsWhenTheMarkerWriteFails(t *testing.T) {
 	}
 }
 
-// Pinning moves the link and the deck in one transaction with its message, and the
-// markers reach the repository unchanged.
 func TestPinDeckWritesLinkAndMessageTogether(t *testing.T) {
 	repo := &deckLifecycleRepo{nextMsgID: 11}
 	tx := &deckLifecycleTx{}
@@ -195,8 +187,6 @@ func TestPinDeckWritesLinkAndMessageTogether(t *testing.T) {
 	}
 }
 
-// A visit on a deck that does not belong to the thread answers the 404 the handler
-// used to build itself, and a failing write is reported rather than swallowed.
 func TestRecordDeckVisitAnswersNotFoundOutsideTheThread(t *testing.T) {
 	svc := newDeckLifecycleService(&deckLifecycleTx{}, &deckLifecycleRepo{visitFound: false})
 	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)

@@ -8,8 +8,6 @@ import (
 	"odea/connector/internal/grammar"
 )
 
-// Every system subcommand answers under both names, and no English name takes
-// the place of an agent command.
 func TestSystemNamesBothWays(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {

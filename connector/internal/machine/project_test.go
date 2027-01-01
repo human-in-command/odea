@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// rulesFor: a machine with the given git roots (folder prefix → root) and the
-// explicit ticks of plain folders.
 func rulesFor(git map[string]string, ticked ...string) ProjectRules {
 	return ProjectRules{
 		Home: "/home/u",
@@ -63,7 +61,6 @@ func TestResolveProjectFolderIsItselfWhenNothingApprovedAbove(t *testing.T) {
 	}
 }
 
-// Rule 1: a subfolder of an approved folder is that folder's project.
 func TestResolveProjectSubfolderGoesUpToClosestApprovedFolder(t *testing.T) {
 	r := rulesFor(nil, "/work/notes", "/work/notes/deep")
 	p, err := ResolveProject("/work/notes/deep/x/y", r)
@@ -76,7 +73,6 @@ func TestResolveProjectSubfolderGoesUpToClosestApprovedFolder(t *testing.T) {
 	}
 }
 
-// Rule 2: a git repository inside an approved folder is its own project.
 func TestResolveProjectGitInsideApprovedFolderStaysApart(t *testing.T) {
 	r := rulesFor(map[string]string{"/work/notes/repo": "/work/notes/repo"}, "/work/notes")
 	p, err := ResolveProject("/work/notes/repo/src", r)
@@ -88,7 +84,6 @@ func TestResolveProjectGitInsideApprovedFolderStaysApart(t *testing.T) {
 	}
 }
 
-// Rule 3: a confirmed root, or a folder holding one, is never a project.
 func TestResolveProjectRefusesConfirmedRootAndItsParents(t *testing.T) {
 	r := rulesFor(nil)
 	r.Roots = func() []string { return []string{"/work/sub"} }
@@ -122,12 +117,10 @@ func TestResolveProjectRefusesHomeAndDiskRoot(t *testing.T) {
 			t.Errorf("%s: got %v", f, err)
 		}
 	}
-	// a versioned home is still the home
 	r := rulesFor(map[string]string{"/home/u": "/home/u"})
 	if _, err := ResolveProject("/home/u/dotfiles", r); err == nil {
 		t.Error("home under git must stay refused")
 	}
-	// an approved home never opens anything
 	if _, err := ResolveProject("/home/u/x", rulesFor(nil, "/home/u")); err == nil {
 		t.Error("an approved home must stay refused")
 	}
@@ -141,8 +134,6 @@ func TestResolveProjectRefusesRelativeOrEmptyFolder(t *testing.T) {
 	}
 }
 
-// Rule 4: git init later in an approved folder keeps the same project root,
-// so the same approval and history.
 func TestResolveProjectGitInitKeepsTheProjectRoot(t *testing.T) {
 	before, _ := ResolveProject("/work/notes/a", rulesFor(nil, "/work/notes"))
 	after, _ := ResolveProject("/work/notes/a", rulesFor(map[string]string{"/work/notes": "/work/notes"}, "/work/notes"))

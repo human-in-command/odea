@@ -1,8 +1,6 @@
 package machine
 
-// Stop a process identified by its pid AND its start time — never on the pid
-// alone (a pid gets reused). Shared: zcode (a detached turn) and claude (a
-// session Odea did not spawn).
+// Identify a process by its pid AND its start time, never by pid alone: a pid gets reused.
 
 import (
 	"os"
@@ -14,12 +12,8 @@ import (
 type Shutdown int
 
 const (
-	// ShutdownAlreadyDone: no process left at this pid (or a zombie): nothing to
-	// stop.
 	ShutdownAlreadyDone Shutdown = iota
-	// ShutdownTermed: SIGTERM was enough, before the delay.
 	ShutdownTermed
-	// ShutdownKilled: still alive at the end of the delay, SIGKILL.
 	ShutdownKilled
 )
 
@@ -33,24 +27,13 @@ func (a Shutdown) String() string {
 	return "already exited"
 }
 
-// ShutdownSupported: can this system stop a process (Stop)? False on Windows
-// (clean refusal: no group nor SIGTERM, only a brutal TerminateProcess,
-// without the children).
+// False on Windows: no process group and no SIGTERM there, only a brutal TerminateProcess that misses the children.
 func ShutdownSupported() bool { return shutdownSupported }
 
 const step = 100 * time.Millisecond
 
-// Stop stops process `pid` if it is still the one that started at `debut`
-// (the form of m.ProcessStart): SIGTERM, then SIGKILL if it is still alive
-// at the end of `delai`. The signal targets the process group when it is its
-// leader (a turn or a session and its tools), otherwise the process alone —
-// thus a conversation of the desktop app or of `claude rc`, which shares its
-// host's group, is stopped without the host. Never the connector itself nor
-// its group.
-//
-// Refusals (*contract.Refusal): invalid pid, unknown start, or reused pid
-// (another process lives at this pid: nothing is sent). A missing primitive:
-// *contract.ErrNotSupported. Still alive after SIGKILL: *contract.Failure.
+// The signal goes to the process group only when pid leads it: a `claude rc` conversation shares its host's group and must not take the host down.
+// Never the connector's own group.
 func Stop(m contract.Machine, pid int, start string, timeout time.Duration) (Shutdown, error) {
 	if pid <= 1 {
 		return ShutdownAlreadyDone, contract.NewRefusal("invalid pid: %d", pid)
@@ -92,14 +75,11 @@ func Stop(m contract.Machine, pid int, start string, timeout time.Duration) (Shu
 	return ShutdownKilled, contract.NewFailure("pid %d still alive after SIGKILL", pid)
 }
 
-// stillSame: process (pid, debut) is still alive (a zombie is finished).
 func stillSame(m contract.Machine, pid int, start string) bool {
 	d, err := m.ProcessStart(pid)
 	return err == nil && d != "" && d == start && !Zombie(pid)
 }
 
-// awaitExit: true as soon as (pid, debut) no longer lives, false at the
-// end of the delay.
 func awaitExit(m contract.Machine, pid int, start string, timeout time.Duration) bool {
 	end := time.Now().Add(timeout)
 	for {

@@ -40,7 +40,6 @@ func (c *Connector) SessionProof(tool, key string, session int64) string {
 	return proof.Reveal()
 }
 
-// SessionProtection implements local.Protection for the local secrets store.
 func (c *Connector) SessionProtection(session int64) local.ProtectionState {
 	if session <= 0 || c.Secrets == nil {
 		return local.ProtectionState{Status: local.ProtectionNone}

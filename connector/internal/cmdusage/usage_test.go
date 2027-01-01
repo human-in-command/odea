@@ -85,11 +85,11 @@ func TestARestartLosesNoTotal(t *testing.T) {
 	if err := old.Save(path); err != nil {
 		t.Fatal(err)
 	}
-	old.Record(7, "read", OK, "", 80*time.Millisecond) // served after a first stop
+	old.Record(7, "read", OK, "", 80*time.Millisecond)
 	if err := old.Save(path); err != nil {
 		t.Fatal(err)
 	}
-	if err := old.Save(path); err != nil { // nothing left: the file stays whole
+	if err := old.Save(path); err != nil {
 		t.Fatal(err)
 	}
 

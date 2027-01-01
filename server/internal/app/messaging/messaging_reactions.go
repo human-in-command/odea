@@ -46,7 +46,6 @@ func (s *Service) mutateReaction(ctx context.Context, actor domain.Actor, in Rea
 	}, nil
 }
 
-// mutateReactionInTx applies or removes a reaction in one transaction.
 func (s *Service) mutateReactionInTx(ctx context.Context, actor domain.Actor, in ReactionInput, emoji string, add bool, now time.Time) (domain.Thread, bool, []domain.ReactionGroup, []int64, []int64, error) {
 	var (
 		thread      domain.Thread
@@ -132,7 +131,6 @@ func (s *Service) loadReactionTarget(txCtx context.Context, actor domain.Actor, 
 	return th, msg, ident, nil
 }
 
-// checkOwnMessageReaction refuses reactions on the caller's own message.
 func checkOwnMessageReaction(actor domain.Actor, ident resolvedActorIdentity, msg domain.Message, th domain.Thread) (bool, error) {
 	isOwnMsg := false
 	if msg.AuthorSession != nil && ident.sessionID != nil {

@@ -11,8 +11,7 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// jsonFloat decodes a JSON number (never a string, bool, or null) without
-// failing the enclosing struct when a field has an unexpected legacy type.
+// A legacy field of another JSON type reads as absent here, instead of failing the enclosing struct.
 type jsonFloat struct {
 	val float64
 	ok  bool
@@ -37,8 +36,7 @@ func (n jsonFloat) nonNeg() (float64, bool) {
 	return n.val, n.ok && n.val >= 0
 }
 
-// jsonInt64 decodes a JSON integer (no decimal point or exponent, never a
-// string or bool) without failing the enclosing struct on unexpected types.
+// A legacy field of another JSON type reads as absent here, instead of failing the enclosing struct.
 type jsonInt64 struct {
 	val int64
 	ok  bool
@@ -59,8 +57,7 @@ func (n *jsonInt64) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// jsonString decodes a JSON string, ignoring non-string values instead of
-// failing the enclosing struct.
+// A legacy field of another JSON type reads as absent here, instead of failing the enclosing struct.
 type jsonString string
 
 func (j *jsonString) UnmarshalJSON(data []byte) error {
@@ -73,8 +70,7 @@ func (j *jsonString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// jsonBool decodes a JSON boolean, treating non-boolean values as false
-// instead of failing the enclosing struct.
+// A legacy field of another JSON type reads as false here, instead of failing the enclosing struct.
 type jsonBool bool
 
 func (b *jsonBool) UnmarshalJSON(data []byte) error {
@@ -128,7 +124,6 @@ func readJSONInto(path string, dst any) bool {
 	return json.Unmarshal(b, dst) == nil
 }
 
-// valueOr: the account's value when it is set, otherwise the fallback.
 func valueOr(s, fallback string) string {
 	if s != "" {
 		return s

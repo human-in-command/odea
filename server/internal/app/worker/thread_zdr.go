@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// RunThreadZDRTick writes in each thread the lines of domain/thread_zdr.go that are due:
-// a session arrived, or the owner set a mark.
 func (s *Service) RunThreadZDRTick(ctx context.Context) (int, error) {
 	now := s.clock.Now().UTC()
 	var events []pendingThreadEvent

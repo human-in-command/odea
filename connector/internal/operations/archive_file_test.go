@@ -8,9 +8,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Nothing is erased. `archiver-depot` and `restaurer-depot` (document or
-// attachment), `masquer` and `demasquer` (message); the old names
-// `supprimer-depot` and `supprimer` archive and hide.
+// Nothing is erased: the old names `supprimer-depot` and `supprimer` still archive and hide, for existing callers.
 
 func TestArchiveFileAttachment(t *testing.T) {
 	g, seenSet := fakeOperations(v3fake.JSON(apiv3.AttachmentArchiveResponse{ID: 13, ThreadID: 88, Name: "rapport.docx", Archived: true}), nil)

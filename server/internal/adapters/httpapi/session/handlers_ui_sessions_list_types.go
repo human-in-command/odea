@@ -10,11 +10,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Typed JSON contract of GET /api/v3/ui/sessions. Every struct mirrors the exact
-// key, order and nullability the previous untyped literals produced: nullable
-// fields use pointers without omitempty (they serialize as null), keys that the
-// untyped code added only conditionally use omitempty, and list fields are
-// initialized non-nil so they serialize as [].
+// JSON contract of GET /api/v3/ui/sessions; key order and nullability must not change.
+// Nullable fields are pointers without omitempty (null), keys added only conditionally use
+// omitempty, and list fields are initialized non-nil ([]).
 
 // uiSessionEffort is the "effort" object of a session row.
 // Level is the reasoning-effort slug the connector reported: the connector
@@ -179,7 +177,6 @@ type uiSessionsListResponse struct {
 	Shades    map[string]int                   `json:"shades,omitempty"`
 }
 
-// sessionPresenceFields extracts the presence-related fields of a session row.
 func buildUISessionPresenceFields(presPtr *ports.SessionPresence) (*bool, *time.Time, *domain.PresenceState, *string, *time.Time) {
 	if presPtr == nil {
 		return nil, nil, nil, nil, nil

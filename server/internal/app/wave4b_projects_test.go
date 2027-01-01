@@ -16,7 +16,6 @@ import (
 	"odea/server/internal/testorchestration"
 )
 
-// wave4bEnv bundles a real PostgreSQL schema with the services under test and one owner universe.
 type wave4bEnv struct {
 	t        *testing.T
 	pool     *pgxpool.Pool
@@ -183,7 +182,7 @@ func TestWave4BEndOfSessionDecisionPostgres(t *testing.T) {
 		t.Fatalf("untracked session must not ask nor burn its prompt: %+v", got)
 	}
 
-	// Full fields, then at-most-once.
+	// The question is asked at most once.
 	first := check(sess, true)
 	if !first.Ask || first.DisplayName != "tools/agora" || first.CurrentVersion != 0 || first.Describe == "" || first.Verify == "" || first.Edit == "" || first.Question == "" {
 		t.Fatalf("incomplete ask fields: %+v", first)
@@ -195,7 +194,6 @@ func TestWave4BEndOfSessionDecisionPostgres(t *testing.T) {
 		t.Fatalf("second check must not ask: %+v", again)
 	}
 
-	// Ignored repository on the machine.
 	ign := e.insertSession(e.agentID, "e4"+e.suf[:3], "/srv/agora", "/srv/agora")
 	e.exec(`INSERT INTO ignored_repositories (machine_id, key, ignored_by) VALUES ($1, '/srv/agora', 'test')`, e.machineID)
 	if got := check(ign, true); got.Ask || got.Reason != "no_repository" {
@@ -203,7 +201,6 @@ func TestWave4BEndOfSessionDecisionPostgres(t *testing.T) {
 	}
 	e.exec(`DELETE FROM ignored_repositories WHERE machine_id = $1`, e.machineID)
 
-	// Session that already wrote the sheet.
 	wrote := e.insertSession(e.agentID, "e5"+e.suf[:3], "/srv/agora", "/srv/agora")
 	if _, err := e.writeSheet(e.sessionActor(wrote), proj.Repository.ID, "Odea", "Messaging for agents", 0); err != nil {
 		t.Fatalf("WriteSheet: %v", err)
@@ -212,7 +209,6 @@ func TestWave4BEndOfSessionDecisionPostgres(t *testing.T) {
 		t.Fatalf("already updated: %+v", got)
 	}
 
-	// Archived repository.
 	e.exec(`UPDATE repositories SET status = 'archived' WHERE id = $1`, proj.Repository.ID)
 	arch := e.insertSession(e.agentID, "e6"+e.suf[:3], "/srv/agora", "/srv/agora")
 	if got := check(arch, true); got.Ask || got.Reason != "archived" {
@@ -253,7 +249,6 @@ func TestWave4BPublishedServicesVisibilityPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateServiceDraft: %v", err)
 	}
-	// A draft is never visible to teammates.
 	if items, err := e.projects.ListServices(ctx, e.operator(mate), nil, ""); err != nil || len(items) != 0 {
 		t.Fatalf("draft leaked to teammate: %v %+v", err, items)
 	}
@@ -401,7 +396,6 @@ func TestWave4BDriftsNeverReopenPostgres(t *testing.T) {
 		t.Fatalf("resolved drift reopened: open=%d err=%v", open, err)
 	}
 
-	// A merged repository resolves to its active target.
 	if _, err := e.projects.DeclareSame(ctx, e.operator(e.userID), id, target.Repository.ID); err != nil {
 		t.Fatalf("DeclareSame: %v", err)
 	}
@@ -495,12 +489,12 @@ func TestWave4BWorktreeOnlineAndMergePostgres(t *testing.T) {
 	proj := e.createProject("tools/agora", "", "/srv/agora")
 	id := proj.Repository.ID
 
-	// A worktree session (ephemeral cwd, no repo slug match) is accepted through its git root...
+	// A worktree session (ephemeral cwd, no repo slug match) is accepted through
+	// its git root or its linked repository id.
 	wt := e.insertSession(e.agentID, "w1"+e.suf[:3], "/tmp/wt-9f3a", "/srv/agora")
 	if _, err := e.writeSheet(e.sessionActor(wt), id, "Odea", "Messaging", 0); err != nil {
 		t.Fatalf("worktree session must match through repo_root: %v", err)
 	}
-	// ... or through its linked repository id.
 	linkedAgent := e.insertAgent(e.machineID, "unrelated", "linked")
 	linked := e.insertSession(linkedAgent, "w2"+e.suf[:3], "/tmp/else", "")
 	e.exec(`UPDATE sessions SET repository_id = $1 WHERE id = $2`, id, linked)
@@ -509,7 +503,6 @@ func TestWave4BWorktreeOnlineAndMergePostgres(t *testing.T) {
 	if _, err := e.writeSheet(la, id, "Odea", "Messaging v2", 1); err != nil {
 		t.Fatalf("linked session must match: %v", err)
 	}
-	// A session elsewhere stays refused.
 	stray := e.insertSession(e.agentID, "w3"+e.suf[:3], "/tmp/elsewhere", "/home/x/other")
 	sa := e.sessionActor(stray)
 	sa.Repo = "other"
@@ -517,7 +510,6 @@ func TestWave4BWorktreeOnlineAndMergePostgres(t *testing.T) {
 		t.Fatal("a session outside the project must not write its sheet")
 	}
 
-	// Presence online flags follow real liveness instead of a constant.
 	view, err := e.projects.GetProject(ctx, owner, id)
 	if err != nil || len(view.Presences) == 0 {
 		t.Fatalf("GetProject: %v %+v", err, view.Presences)
@@ -613,7 +605,6 @@ func TestWave4BMergedNamePreflightAndRemoteDisplayNamePostgres(t *testing.T) {
 	ctx := context.Background()
 	owner := e.operator(e.userID)
 
-	// Original project with an older remote and an absorbed renamed clone.
 	orig := e.createProject("legacy-app", "https://forge.example/org/legacy-app.git", "/srv/legacy-app")
 	renamed := e.createProject("ProductName", "https://forge.example/org/productname.git", "/srv/productname")
 
@@ -629,8 +620,7 @@ func TestWave4BMergedNamePreflightAndRemoteDisplayNamePostgres(t *testing.T) {
 		t.Fatalf("expected orig (%d) to survive merge, got %d", orig.Repository.ID, mergeRes.Target.Repository.ID)
 	}
 
-	// 1. Writing a sheet whose title names the absorbed project AND changing the primary remote
-	// to the absorbed project's remote must pass preflight and update display_name.
+	// Naming the absorbed project and taking its remote must pass the preflight.
 	v := 1
 	updated, err := e.projects.WriteSheet(ctx, owner, orig.Repository.ID, projectsapp.SheetWriteInput{
 		BaseVersion: &v,
@@ -651,7 +641,7 @@ func TestWave4BMergedNamePreflightAndRemoteDisplayNamePostgres(t *testing.T) {
 		t.Fatalf("expected sheet title ProductName, got %+v", updated.Sheet)
 	}
 
-	// 2. UpdateKeys also updates display_name when it was derived from the previous remote.
+	// UpdateKeys also updates a display_name derived from the previous remote.
 	keyUpdated, err := e.projects.UpdateKeys(ctx, owner, orig.Repository.ID, "github.com/acme/product-v2", []string{"forge.example/org/legacy-app"})
 	if err != nil {
 		t.Fatalf("UpdateKeys: %v", err)
@@ -660,7 +650,7 @@ func TestWave4BMergedNamePreflightAndRemoteDisplayNamePostgres(t *testing.T) {
 		t.Fatalf("expected UpdateKeys to update derived display_name to product-v2, got %q", keyUpdated.Repository.DisplayName)
 	}
 
-	// 3. A custom display_name chosen by the owner is preserved when the primary remote changes.
+	// A display_name chosen by the owner is kept when the primary remote changes.
 	custom := e.createProject("My Custom Portal", "https://forge.example/org/portal-old.git", "/srv/portal")
 	v0 := 0
 	customUpdated, err := e.projects.WriteSheet(ctx, owner, custom.Repository.ID, projectsapp.SheetWriteInput{
@@ -734,7 +724,6 @@ func TestWave4BRenameProjectPostgres(t *testing.T) {
 		t.Fatalf("the references to a renamed project must follow, got %+v", refs)
 	}
 
-	// The session is still in its project, and the name left is free again.
 	if _, err := rename(inAlpha, alpha, "Tools/Gamma", 1); err != nil {
 		t.Fatalf("a change of case must be accepted: %v", err)
 	}
@@ -755,7 +744,6 @@ func TestWave4BUnmergeAfterReleasedKeyAndNamePostgres(t *testing.T) {
 		t.Fatalf("DeclareSame: %v", err)
 	}
 
-	// Target takes over the absorbed repository's remote and display name.
 	v := 1
 	if _, err := e.projects.WriteSheet(ctx, owner, orig.Repository.ID, projectsapp.SheetWriteInput{
 		BaseVersion: &v,
@@ -766,8 +754,8 @@ func TestWave4BUnmergeAfterReleasedKeyAndNamePostgres(t *testing.T) {
 		t.Fatalf("WriteSheet promote remote: %v", err)
 	}
 
-	// 1. Unmerge while target still occupies the absorbed project's key/name must refuse with 409
-	// and leave the absorbed repository untouched (still merged).
+	// While the target holds the absorbed key or name, unmerge must refuse with 409
+	// and leave the repository merged.
 	_, err := e.projects.UnmergeProject(ctx, owner, renamed.Repository.ID)
 	if err == nil {
 		t.Fatal("expected 409 Conflict when unmerging while target still holds key/name")
@@ -784,9 +772,8 @@ func TestWave4BUnmergeAfterReleasedKeyAndNamePostgres(t *testing.T) {
 		t.Fatalf("refused unmerge must leave source merged into target, got MergedIntoID=%v", stillMerged.MergedIntoID)
 	}
 
-	// 2. Once target moves to another remote (freeing both canonical_key and display_name),
-	// unmerge restores the absorbed project's original canonical_key and display_name and
-	// removes its canonical key from target's aliases.
+	// Once both are free, unmerge restores the absorbed canonical_key and
+	// display_name and removes that key from the target's aliases.
 	if _, err := e.projects.UpdateKeys(ctx, owner, orig.Repository.ID, "github.com/acme/product-v2", []string{
 		"forge.example/org/legacy-app",
 		"forge.example/org/productname",

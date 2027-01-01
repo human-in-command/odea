@@ -10,10 +10,10 @@ func TestToAnnounce(t *testing.T) {
 		"12":       {thread: "7", le: 0, message: true},
 		"10":       {thread: "7", le: 10, message: true},
 		"11":       {thread: "8", le: 0, message: true},
-		"13":       {thread: "7", le: 100, message: true}, // too recent
+		"13":       {thread: "7", le: 100, message: true},
 		"ariane-4": {thread: "7", le: 0, message: false},
-		"9":        {thread: "9", le: 0, message: true}, // already quoted
-		"14":       {thread: "6", le: 0, message: true}, // thread already announced this turn
+		"9":        {thread: "9", le: 0, message: true},
+		"14":       {thread: "6", le: 0, message: true},
 	}
 	got := ToAnnounce(depositedList, map[string]int64{"9": 500}, map[string]bool{"6": true}, 150, TurnWaitS)
 	want := map[string][]int64{"7": {10, 12}, "8": {11}}

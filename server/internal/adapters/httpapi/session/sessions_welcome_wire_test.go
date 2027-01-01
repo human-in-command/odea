@@ -9,9 +9,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestSessionsWelcomeWireBytes freezes the exact JSON wire bytes for Batch 1C
-// responses after moving DeclareSessionResponse, SessionWelcomeResponse, and
-// RepositoryEndCheckResponse (plus shared Welcome* types) to shared/apiv3.
+// Freezes the exact JSON wire bytes of the declare, welcome and end-check responses of shared/apiv3.
 func TestSessionsWelcomeWireBytes(t *testing.T) {
 	t.Parallel()
 

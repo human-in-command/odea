@@ -13,9 +13,6 @@ import (
 	"odea/connector/internal/local"
 )
 
-// `odea piece <fil> <n> [--vers <chemin>]`. Neither server nor socket: the
-// download is an injected function; the file is written in a test folder.
-
 func TestSafeName(t *testing.T) {
 	for _, c := range []struct{ name, typ, expected string }{
 		{"capture.png", "image/png", "capture.png"},
@@ -100,8 +97,6 @@ func TestAttachmentInTempDir(t *testing.T) {
 	}
 }
 
-// A ZIP archive is written as is; the advice says Odea does not open it,
-// without talking about an image.
 func TestArchivedAttachment(t *testing.T) {
 	d := t.TempDir()
 	s, err := attachmentOperation(t, fakeFilePath("sources.zip", "application/zip", "PK\x03\x04-octets"),
@@ -143,8 +138,6 @@ func TestAttachmentToFileOrFolder(t *testing.T) {
 	if !errors.As(err, &rl) || rl.Code != "existe" || rl.WhatToDo == "" {
 		t.Errorf("écrasement : %v", err)
 	}
-	// A relative path never gets here (the command makes it absolute):
-	// refused.
 	_, err = attachmentOperation(t, fakeFilePath("rapport.pdf", "application/pdf", "%PDF-1.4"),
 		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "to": grammar.Str("relatif.pdf")})
 	if !errors.As(err, &rl) || rl.Code != "usage" {

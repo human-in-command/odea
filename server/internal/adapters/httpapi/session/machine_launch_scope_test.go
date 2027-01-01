@@ -60,7 +60,6 @@ func TestMachineLaunchScope(t *testing.T) {
 		t.Fatalf("refused launches left %d rows", got-before)
 	}
 
-	// Only its owner, in the interface, changes the setting.
 	scope := fmt.Sprintf("/api/v3/ui/machines/%d/launches-elsewhere", laptopID)
 	open := map[string]any{"launches_elsewhere": true}
 	for name, headers := range map[string]map[string]string{"its token": laptop, "its session": session,
@@ -109,7 +108,6 @@ func TestMachineLaunchScope(t *testing.T) {
 		t.Errorf("shown once set = %v, want true", got)
 	}
 
-	// The session launches elsewhere from there on; the token alone still does not.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/sessions/launch", launch, session)
 	var out struct {
 		Error string `json:"error"`

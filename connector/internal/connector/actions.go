@@ -1,6 +1,3 @@
-// The connector's actions (extracted from loops.go, which mixed actions,
-// background loops and detection): `Run` handles an action read by long
-// poll (`GET /api/v3/connector/actions`) — spawn, terminate, browse a folder.
 package connector
 
 import (
@@ -22,30 +19,25 @@ import (
 	"odea/shared/apiv3"
 )
 
-// maxReportS: the bound of the replay of reportAction — beyond it, the
-// server sweeper takes back the expired action; no point looping on it
-// indefinitely on this machine (found in acceptance testing: a permanent 4xx
-// — for example the action already expired by the sweeper — would otherwise
-// block the action loop forever on this single report). A variable, not a
-// constant: a demonstration can reduce it without waiting 10 minutes.
+// Bound of the reportAction replay: past it the server sweeper takes the expired
+// action back. A permanent 4xx (already expired) would otherwise block the action
+// loop forever. A variable so a demonstration can shorten it.
 var maxReportS = 10 * time.Minute
 
-// ActionResult is the typed result payload posted to
-// POST /api/v3/connector/actions/{action_id}/result.
 type ActionResult struct {
 	Status     string `json:"status"`
 	Detail     any    `json:"detail"`
 	ReasonCode string `json:"reason_code,omitempty"`
 	Data       any    `json:"data,omitempty"`
+	ended      *endedSession
 }
 
 type terminateResultData struct {
 	Job any `json:"job"`
 }
 
-// AllowedFolder follows `dossier_permis`. A linked git worktree of a
-// repository that is itself allowed is allowed too, even under a hidden
-// folder (Claude Code keeps its own under `.claude/worktrees/`).
+// A linked git worktree of an allowed repository is allowed too, even under a
+// hidden folder: Claude Code keeps its own under `.claude/worktrees/`.
 func (c *Connector) AllowedFolder(folder string) (string, bool) {
 	if folder == "" {
 		return "", false
@@ -53,14 +45,12 @@ func (c *Connector) AllowedFolder(folder string) (string, bool) {
 	if real, ok := c.allowedFolder(folder); ok {
 		return real, true
 	}
-	if !filepath.IsAbs(folder) { // `C:\…` too
+	if !filepath.IsAbs(folder) {
 		return "", false
 	}
 	return c.allowedWorktree(machine.RealPath(folder))
 }
 
-// allowedFolder: under an allowed root outside exclusions, or a declared
-// repository (discovery, configuration).
 func (c *Connector) allowedFolder(d string) (string, bool) {
 	if r := c.Rules(); r != nil {
 		if real, ok := machine.AllowedPath(d, r); ok {
@@ -82,16 +72,9 @@ func (c *Connector) allowedFolder(d string) (string, bool) {
 	return "", false
 }
 
-// allowedWorktree: `reel` is a linked worktree (`.git` file, registered by
-// its main repository), its main repository is allowed, and it is itself
-// under a root of the machine or under that repository. Not a free pass for
-// hidden folders: a hidden folder that is not a worktree stays excluded, and
-// the browser (Browse) shows none of them.
-//
-// A subfolder of such a worktree is allowed too (a session was working in
-// `…/.claude/worktrees/x/scripts`, and its successor is spawned there), if
-// no component under the worktree root is excluded — what holds for a
-// subfolder of an allowed repository.
+// A linked worktree (`.git` is a file) is allowed when its main repository is, even
+// under a hidden folder (`.claude/worktrees/`); other hidden folders stay excluded.
+// Subfolders follow the same rule: a successor session is spawned in them.
 func (c *Connector) allowedWorktree(real string) (string, bool) {
 	if !machine.IsDir(real) {
 		return "", false
@@ -99,9 +82,7 @@ func (c *Connector) allowedWorktree(real string) (string, bool) {
 	root := real
 	mainTree := machine.WorktreeOf(root)
 	if mainTree == "" {
-		// Not the root of a worktree: a subfolder of the closest working
-		// tree? (a nested repository has its own: it is nobody's worktree,
-		// WorktreeOf refuses it below.)
+		// A nested repository has its own working tree: it is nobody's worktree.
 		tr := machine.WorkRoot(real)
 		if tr == "" {
 			return "", false
@@ -153,8 +134,6 @@ func (c *Connector) repoPath(name, repo string) string {
 	return c.repos[name].paths[repo]
 }
 
-// declaredRepoPaths: the paths of the tool's declared repositories, so
-// that the browser judges a folder by the repository that contains it.
 func (c *Connector) declaredRepoPaths(name string) []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -180,17 +159,12 @@ func errorStatus(err error) (*ActionResult, bool) {
 	return nil, false
 }
 
-// notApproved: the spawn was refused because its project is not approved
-// (contract.ProjectNotApprovedRefusal, whatever the tool).
 func notApproved(err error) bool {
 	return errors.Is(err, contract.ProjectNotApprovedRefusal)
 }
 
-// rereadAfterNotApproved: a spawn refused for "project not approved" may only
-// race with an approval the connector has not read yet (the periodic read is
-// every ConfigS). The configuration is reread at once; true when it changed,
-// in which case the caller retries the spawn once. Unchanged, or unreadable:
-// the refusal stands, without a retry.
+// A spawn refused as "project not approved" may race with an approval the connector
+// has not read yet (periodic read every ConfigS): reread at once, retry once if it changed.
 func (c *Connector) rereadAfterNotApproved(id string) bool {
 	change, err := c.ReadConfig()
 	if err != nil {
@@ -201,7 +175,7 @@ func (c *Connector) rereadAfterNotApproved(id string) bool {
 		return false
 	}
 	c.mu.Lock()
-	c.discoveredAt = time.Time{} // the new choices are discovered and declared again (as in Loop)
+	c.discoveredAt = time.Time{}
 	c.mu.Unlock()
 	select {
 	case c.wakeup <- struct{}{}:
@@ -223,7 +197,6 @@ func (d decodedAction) fields() (idStr string, idNum int64, hasID bool, typ stri
 	return d.idStr, d.idNum, d.hasID, d.typ, d.params
 }
 
-// Run follows `executer`: an Odea action → its result.
 func (c *Connector) Run(a apiv3.Action) (*ActionResult, error) {
 	return c.runDecodedAction(decodedAction{
 		idStr:  strconv.FormatInt(a.ID, 10),
@@ -242,7 +215,6 @@ func (c *Connector) runDecodedAction(d decodedAction) (*ActionResult, error) {
 	if typ == apiv3.ActionAccountCredentialEntrust {
 		return c.runKeyEntrust(idNum, raw), nil
 	}
-	// Every action names its tool; the rest is read once the type is known.
 	_, values := apiv3.DecodeActionParameters[apiv3.ConsentParameters](raw)
 	name, _ := rawString(values["tool"])
 	o := c.tool(name)
@@ -332,9 +304,8 @@ func launchOptionsFromConf(oc *config.ToolConfig) (env map[string]string, args [
 	}
 	env = map[string]string{}
 	maps.Copy(env, oc.Env)
-	// Remote Control is a choice of the machine (`remote_control` true
-	// in its configuration), no longer a default: it notifies the user's
-	// phone, and the wake-up does not need it.
+	// Remote Control is opt-in per machine (`remote_control` in its configuration): it
+	// notifies the user's phone, and the wake-up does not need it.
 	rc = oc.RemoteControl != nil && *oc.RemoteControl
 	return env, slices.Clone(oc.Args), rc, oc.Binary, nil
 }
@@ -379,10 +350,9 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 	if errRes != nil {
 		return errRes, nil
 	}
-	// the requested model (absent or null: the tool's default — do not
-	// read it as an omission), checked again against the catalogue of
-	// the moment: Odea validated it at the request, the catalogue may
-	// have changed since (like the roots: at both ends).
+	// The requested model is checked again against the current catalogue: Odea validated
+	// it at the request, but the catalogue may have changed since. Absent or null means
+	// the tool's default, not an omission.
 	provider := strings.TrimSpace(p.Provider)
 	accountKey := strings.TrimSpace(p.AccountKey)
 	accountType := strings.TrimSpace(p.AccountType)
@@ -394,8 +364,8 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 	}, model, o); errRes != nil {
 		return errRes, nil
 	}
-	// no more spawn mode; that of an old server is ignored (the session
-	// starts as a full agent), and said in the log.
+	// An old server may still send `mode`: it is ignored (the session starts as a full
+	// agent) and logged.
 	if m := ignoredMode(values["mode"]); m != "" {
 		c.Journal(fmt.Sprintf("action %s: mode %s ignored (launch modes have been removed: "+
 			"session starts as full agent)", idStr, m))
@@ -419,7 +389,6 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 
 		ColdStartMargin: c.coldStartMarginFor(accountKey, provider, accountType),
 	}
-	// the action number, which the session carries at its declaration.
 	if hasID && idNum > 0 {
 		requested.Action = idNum
 	}
@@ -472,11 +441,8 @@ type wakeFailureDetails struct {
 }
 
 func runEffortAction(name string, o contract.Tool, p apiv3.EffortParameters) (*ActionResult, error) {
-	// change on the fly the reasoning level of a living session — the
-	// tool key designates the target, like the terminate outside spawn.
-	// The capability being "oui" (checked above), the tool implements
-	// the operation; its *Refusal/*Fail (conversation not held, turn in
-	// flight, level refused by the engine) come up as refuse/echoue.
+	// The tool key designates the living session. The tool's *Refusal and *Fail errors
+	// (no conversation, turn in flight, level refused) come back as refuse / echoue.
 	key := p.SessionKey
 	if key == "" {
 		return result("rejected", "missing session_key: action does not specify target session"), nil
@@ -517,5 +483,6 @@ func (c *Connector) runTerminateAction(idStr, name string, e contract.State, oc 
 	}
 	res := result("done", detail)
 	res.Data = terminateResultData{Job: rawAny(values["job"])}
+	res.ended = terminated(name, textOf(p.SessionKey), p)
 	return res, nil
 }

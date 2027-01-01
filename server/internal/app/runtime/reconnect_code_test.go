@@ -30,7 +30,6 @@ func TestReconnectCodeEphemeralBacking(t *testing.T) {
 	ctx := context.Background()
 	shared := &fakeKVEphemeral{}
 
-	// Two Service replicas sharing the same ephemeral store.
 	orchA := &Service{ephemeral: shared}
 	orchB := &Service{ephemeral: shared}
 
@@ -39,19 +38,16 @@ func TestReconnectCodeEphemeralBacking(t *testing.T) {
 	if !ok || got != "oauth-secret-123" {
 		t.Fatalf("replica B takeReconnectCode = (%q, %v), want (oauth-secret-123, true)", got, ok)
 	}
-	// Second take must return empty (one-shot).
 	if got2, ok2 := orchA.takeReconnectCode(ctx, "stream-1"); ok2 || got2 != "" {
 		t.Fatalf("second takeReconnectCode = (%q, %v), want (\"\", false)", got2, ok2)
 	}
 
-	// Clear removes pending code across replicas.
 	orchA.setReconnectCode(ctx, "stream-2", "oauth-secret-456")
 	orchB.clearReconnectCode(ctx, "stream-2")
 	if _, ok := orchA.takeReconnectCode(ctx, "stream-2"); ok {
 		t.Fatal("expected stream-2 code to be cleared")
 	}
 
-	// Nil ephemeral fallback still works locally.
 	orchLocal := &Service{}
 	orchLocal.setReconnectCode(ctx, "stream-local", "local-code")
 	if got, ok := orchLocal.takeReconnectCode(ctx, "stream-local"); !ok || got != "local-code" {

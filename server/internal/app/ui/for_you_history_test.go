@@ -13,7 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// historyRepo holds questions 1..newest, each in the thread of the same id.
 type historyRepo struct {
 	newest  int64
 	calls   int
@@ -48,7 +47,6 @@ func (r *historyRepo) ListForYouHistoryEntries(_ context.Context, _ int64, limit
 	return r.entries, nil
 }
 
-// onlyThreads keeps the threads for which keep is true.
 func onlyThreads(keep func(int64) bool) ForYouThreadFilter {
 	return func(_ context.Context, ids []int64) (map[int64]bool, error) {
 		out := map[int64]bool{}

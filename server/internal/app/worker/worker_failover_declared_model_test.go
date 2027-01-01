@@ -11,8 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// failoverClientProjectRepo is the repository of a failover whose session works in a
-// project marked as done for a client under zero data retention.
 type failoverClientProjectRepo struct{ *failoverStubWorkerRepo }
 
 func (r *failoverClientProjectRepo) LoadMarkedProjects(context.Context, int64) (*domain.ProjectIndex, error) {

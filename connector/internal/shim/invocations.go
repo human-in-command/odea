@@ -29,7 +29,6 @@ func fallbackInvocations(text string) [][]string {
 	return res
 }
 
-// AgoraInvocations follows `invocations_agora`.
 func AgoraInvocations(cmd string, depth int) [][]string {
 	if depth > 3 || !strings.Contains(cmd, "odea") {
 		return nil
@@ -68,8 +67,6 @@ func AgoraInvocations(cmd string, depth int) [][]string {
 	return res
 }
 
-// AgoraSubcommand follows `sous_commande_agora`: the command of an `odea`
-// call; "" for help or an unknown option.
 func AgoraSubcommand(argv []string) string {
 	for _, a := range argv {
 		if a == "-h" || a == "--help" {
@@ -145,9 +142,8 @@ func subagentRefusal(in subagentInput, isWrite func(argv []string, name string) 
 	return ""
 }
 
-// SubagentRefusalBytes follows `refus_sous_agent`: "" unless a sub-agent (`agent_id`
-// in the raw hook JSON) runs a write. `isWrite` judges the whole call: `odea bloc lire`
-// reads, `odea bloc ajouter` writes.
+// A sub-agent is recognized by agent_id in the raw hook JSON.
+// isWrite judges the whole call: `odea bloc lire` reads, `odea bloc ajouter` writes.
 func SubagentRefusalBytes(raw []byte, isWrite func(argv []string, name string) bool) string {
 	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 	if len(bytes.TrimSpace(raw)) == 0 {

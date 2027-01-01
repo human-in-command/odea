@@ -38,15 +38,11 @@ type Stores struct {
 	Relief              launchports.ReliefRepository
 }
 
-// livenessStore is the volatile state this service needs: session
-// presence and short-lived key-value entries.
 type livenessStore interface {
 	ports.PresenceStore
 	ports.KVStore
 }
 
-// Service implements use cases for session launches, connector event-driven
-// action delivery, termination, turn failures and credit failover reporting.
 type Service struct {
 	tx        ports.TxManager
 	stores    Stores
@@ -71,7 +67,6 @@ func (s *Service) SetContentService(c *contentapp.Service) {
 	s.content = c
 }
 
-// ToolAccounts returns the tool accounts service launches rely on.
 func (s *Service) ToolAccounts() *toolaccounts.Service {
 	return s.accounts
 }

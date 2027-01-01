@@ -83,7 +83,7 @@ func TestOwnerlessScopes(t *testing.T) {
 	}
 	got := OwnerlessScopes(scopes, ScopeHolders{
 		Names:  []string{"odea-recorded-1.scope"},
-		PIDs:   []int{2, 4}, // 4 runs inside the shared service: still shared
+		PIDs:   []int{2, 4},
 		Shared: []func([]string) bool{func(argv []string) bool { return len(argv) > 0 && argv[0] == "svc" }},
 	})
 	at := "2026-01-02T03:04:05Z"

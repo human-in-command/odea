@@ -16,13 +16,11 @@ import (
 	"odea/shared/modellookup"
 )
 
-// Default refresh and retry intervals for GET /api/v3/connector/catalog.
 const (
 	DefaultRefreshInterval = time.Hour
 	DefaultRetryInterval   = 5 * time.Minute
 )
 
-// Path is the connector API route for fetching the model catalog.
 const Path = "/api/v3/connector/catalog"
 
 type persistedCatalog struct {
@@ -30,8 +28,6 @@ type persistedCatalog struct {
 	Catalog apiv3.ModelCatalogResponse `json:"catalog"`
 }
 
-// Store maintains the connector's in-memory catalog snapshot, its ETag, and
-// its 0600 disk cache in the connector state directory.
 type Store struct {
 	mu          sync.RWMutex
 	writeMu     sync.Mutex
@@ -44,8 +40,6 @@ type Store struct {
 	journal     func(string)
 }
 
-// NewStore creates a Store backed by path (empty for memory-only) and loads any
-// valid cached catalog already persisted on disk.
 func NewStore(path string, journal func(string)) *Store {
 	s := &Store{
 		path:    path,
@@ -102,8 +96,6 @@ func stringsTrimmed(s string) string {
 	return string(bytes.TrimSpace([]byte(s)))
 }
 
-// Snapshot returns the current cached Snapshot, or nil when none has been
-// fetched or loaded from disk yet.
 func (s *Store) Snapshot() *Snapshot {
 	if s == nil {
 		return nil
@@ -122,8 +114,6 @@ func (s *Store) ETag() string {
 	return s.etag
 }
 
-// NeedsRefresh reports whether a conditional fetch should run now based on the
-// last successful refresh and retry backoff intervals.
 func (s *Store) NeedsRefresh() bool {
 	if s == nil {
 		return false
@@ -140,9 +130,6 @@ func (s *Store) NeedsRefresh() bool {
 	return s.lastAttempt.IsZero() || now.Sub(s.lastAttempt) >= DefaultRetryInterval
 }
 
-// Refresh executes a conditional fetch with the stored ETag, updating memory
-// and 0600 disk cache on 200 OK, keeping the cached snapshot on 304 Not
-// Modified, and falling back safely to the existing snapshot on errors.
 func (s *Store) Refresh(fetch func(etag string) (api.ConditionalResponse, error)) (bool, error) {
 	if s == nil || fetch == nil {
 		return false, nil
@@ -216,17 +203,14 @@ func (s *Store) persist(p persistedCatalog) error {
 	return machine.WriteAtomic(s.path, buf.Bytes(), 0o600)
 }
 
-// ContextWindow implements contract.CatalogReader.
 func (s *Store) ContextWindow(model string) int {
 	return s.Snapshot().ContextWindow(model)
 }
 
-// IsRetired implements contract.CatalogReader.
 func (s *Store) IsRetired(tool, model string) bool {
 	return s.Snapshot().IsRetired(tool, model)
 }
 
-// FallbackModels implements contract.CatalogReader.
 func (s *Store) FallbackModels(tool string) []contract.CatalogModel {
 	return s.Snapshot().FallbackModels(tool)
 }

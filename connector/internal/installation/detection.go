@@ -1,8 +1,6 @@
 package installation
 
-// Detection, read only: the tools (through their adapter), the roots and
-// their repositories (discovery), the accounts (providers), the environments
-// to exclude (Docker).
+// Detection is read only: it changes nothing on the machine.
 
 import (
 	"context"
@@ -38,11 +36,10 @@ func DefaultName() string {
 }
 
 type Context struct {
-	Conf        *config.MachineConfig // local configuration (config.json)
-	MachineName string                // proposed (not enrolled) or known (enrolled)
-	Enrolled    bool
-	Choices     connector.Choices // those of Odea (--revoir); nil otherwise
-	// LegacyInstall: where to look for the old installation; nil: not looked for.
+	Conf          *config.MachineConfig
+	MachineName   string
+	Enrolled      bool
+	Choices       connector.Choices
 	LegacyInstall *LegacyEnv
 }
 
@@ -53,8 +50,6 @@ func toolLabel(o contract.Tool) string {
 	return o.Name()
 }
 
-// Detect: the list to confirm, all pre-ticked (except what Odea has
-// already excluded, with --revoir). `m`: the machine, injected.
 func Detect(ctx Context, m contract.Machine) *Detection {
 	d := &Detection{MachineName: ctx.MachineName, Enrolled: ctx.Enrolled}
 	checked := func(kind, key string) bool {
@@ -127,7 +122,6 @@ func Detect(ctx Context, m contract.Machine) *Detection {
 	for n, e := range dockerEnvironments(roots) {
 		d.Items = append(d.Items, Item{ID: fmt.Sprintf("env:%d", n), Kind: KindEnvironment, Key: e[0],
 			Label: e[0], Detail: e[1],
-			// put back by its owner (--revoir): not left out again
 			Checked: connector.ChosenState(ctx.Choices, "roots", e[0]) != "confirmed"})
 	}
 	if machine.Exists("/.dockerenv") {
@@ -148,9 +142,8 @@ func foundTool(d *Detection) bool {
 	return false
 }
 
-// knownTools: the names of the tools Odea connects, without what tells two
-// forms of a same tool apart ("Cursor (IDE)"), each once. Claude's application
-// is left out: Odea sees it, but no session of it.
+// Claude's desktop app is left out: Odea sees it, but has no session of it. Each tool name
+// appears once, without its form (`Cursor (IDE)` is `Cursor`).
 func knownTools(tools []contract.Tool) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -167,8 +160,7 @@ func knownTools(tools []contract.Tool) []string {
 	return out
 }
 
-// AddOldInstall: the elements of the old installation, never ticked
-// (`ancien:<i>`), and what is kept as notes.
+// The elements of the old installation are never ticked: the human ticks them.
 func AddOldInstall(d *Detection, a *LegacyInstall) {
 	d.legacy = a
 	for i, x := range a.Items {
@@ -178,8 +170,6 @@ func AddOldInstall(d *Detection, a *LegacyInstall) {
 	d.Notes = append(d.Notes, a.Notes...)
 }
 
-// RootTrustItems (B): the "trust new repositories" option of each
-// root, ticked only if Odea has it (--revoir).
 func RootTrustItems(roots []string, choices connector.Choices) []Item {
 	var out []Item
 	for n, r := range roots {
@@ -189,11 +179,8 @@ func RootTrustItems(roots []string, choices connector.Choices) []Item {
 	return out
 }
 
-// RepositoryItems: one checkbox per repository (without duplicate, by key),
-// ticked according to Odea's box if it exists (--revoir), otherwise if
-// Claude Code already trusts the repository (`claudeTrust`, its own
-// file, only read), otherwise if a trusted root of Odea approves it (B,
-// implicit); any other repository waits for the box.
+// Ticking order: Odea's box (--revoir), then Claude Code's own trust (read only), then a
+// trusted root (implicit). Any other repository waits for the human.
 func RepositoryItems(repos []string, choices connector.Choices, claudeTrust func(string) bool) []Item {
 	var out []Item
 	seenSet := map[string]bool{}
@@ -253,9 +240,6 @@ func summarizeRepositories(root string, repos []string) string {
 	return fmt.Sprintf("%d project(s): %s", len(repos), strings.Join(names, ", "))
 }
 
-// dockerEnvironments: [path, why] of the Docker folders located under a
-// root (elsewhere, discovery does not go down there): Docker data without
-// privilege, and folders mounted in a running container.
 func dockerEnvironments(roots []string) [][2]string {
 	var out [][2]string
 	seenSet := map[string]bool{}
@@ -269,7 +253,7 @@ func dockerEnvironments(roots []string) [][2]string {
 		}
 		for _, r := range roots {
 			if p == r {
-				return // a whole root: it is to be unticked among the roots
+				return
 			}
 		}
 		seenSet[p] = true
@@ -286,9 +270,7 @@ func dockerEnvironments(roots []string) [][2]string {
 	return out
 }
 
-// dockerMounts: [source, container] of the mounts of the running
-// containers (read only, 5 s at most; nothing if docker is missing or
-// refuses).
+// Read only, with a 5 s limit: docker may be missing or refuse, which yields nothing.
 func dockerMounts() [][2]string {
 	exe, err := exec.LookPath("docker")
 	if err != nil || config.Read().NoDocker {

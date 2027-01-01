@@ -1,6 +1,4 @@
-// Package deliveries tracks an adapter's open deliveries by session key.
-// The registry owns mutable state and a mutex, so it lives outside the
-// contract package, which defines only types and interfaces.
+// Lives outside contract, which holds only types and interfaces: the registry owns a mutex and mutable state.
 package deliveries
 
 import (
@@ -9,13 +7,11 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// Deliveries maps session keys to open deliveries. The zero value is ready to use.
 type Deliveries struct {
 	mu sync.Mutex
 	m  map[string]contract.Delivery
 }
 
-// Keep: the open delivery for this key.
 func (l *Deliveries) Keep(key string, liv contract.Delivery) contract.Delivery {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -35,8 +31,6 @@ func (l *Deliveries) Forget(key string, liv contract.Delivery) {
 	}
 }
 
-// ByKey: the open delivery for this key, or nil (to know which Odea
-// session it serves).
 func (l *Deliveries) ByKey(key string) contract.Delivery {
 	if key == "" {
 		return nil
@@ -46,8 +40,6 @@ func (l *Deliveries) ByKey(key string) contract.Delivery {
 	return l.m[key]
 }
 
-// De returns the open delivery for the session key, or nil if none exists
-// or the session IDs are both known and differ.
 func (l *Deliveries) De(s *contract.LocalSession) contract.Delivery {
 	if s == nil || s.Key == "" {
 		return nil

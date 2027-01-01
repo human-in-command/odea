@@ -1,4 +1,3 @@
-// The reading operations: threads, thread, read.
 package operations
 
 import (
@@ -86,10 +85,6 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	return Output{Text: t, Raw: raw}, nil
 }
 
-// directory: all the threads the machine's owner sees, whether the session is
-// in them or not — without their content. Each line says how to get in:
-// already in, join alone (open thread), ask the creator, or through an
-// availability only (team thread).
 func (g *Operations) directory(currentState string, all bool) (Output, error) {
 	params := make([]Param, 0, 3)
 	if currentState != "" {

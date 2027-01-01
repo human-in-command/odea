@@ -1,7 +1,5 @@
 package apiv3
 
-// Shared thread detail wire DTOs (connector view of GET /api/v3/threads/{thread_id}).
-
 // ThreadWakeup is one wakeup included in a thread detail response.
 type ThreadWakeup struct {
 	Body               string      `json:"body"`

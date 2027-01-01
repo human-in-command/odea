@@ -280,11 +280,8 @@ func sortedList(m map[string]Signal) []string {
 	return out
 }
 
-// localMetricOf: when the Odea server has not yet received the first
-// periodic reading of a freshly started session, queries the machine's local
-// adapter directly (`contract.ReadsContext`) to serve its share of context
-// right away if it already exists, or to say that it is only waiting for the
-// first step (`canMeasure = true`).
+// Before the server holds the first periodic reading of a new session, the local adapter is read directly.
+// canMeasure says the session is only waiting for its first step.
 func (sv *Service) localMetricOf(ident *local.Identification) (bool, apiv3.SessionMetricsView) {
 	if ident == nil || ident.AgentType == "" {
 		return false, nil
@@ -329,8 +326,6 @@ func (sv *Service) localMetricOf(ident *local.Identification) (bool, apiv3.Sessi
 	return true, contextMetricWithCatalog(tool, cx, sl, math.MaxInt, sv.Catalog)
 }
 
-// sessionLine: the line of the session in the list served to this machine, re-read
-// once if it is not in the cached list. Nil when the session is unknown.
 func (sv *Service) sessionLine(sessionID int64) (*local.SessionEntry, error) {
 	sessions, err := sv.Sessions(FreshSessionsS)
 	if err != nil {
@@ -354,7 +349,6 @@ func lineOfSession(sessions []local.SessionEntry, sessionID int64) *local.Sessio
 	return nil
 }
 
-// localSessionOf: the tool's local session for the line; nil when it knows none.
 func localSessionOf(tool contract.Tool, ident *local.Identification, line *local.SessionEntry) *contract.LocalSession {
 	sid := ident.SessionID
 	ref := contract.SessionRef{SessionKey: line.SessionKey, AgentType: ident.AgentType, SessionID: &sid}
@@ -375,7 +369,6 @@ func localSessionOf(tool contract.Tool, ident *local.Identification, line *local
 	return sl
 }
 
-// contextMetric: the context reading served for a session whose context fill is known.
 func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession) apiv3.SessionMetricsView {
 	return contextMetricWithCatalog(tool, cx, sl, math.MaxInt, nil)
 }

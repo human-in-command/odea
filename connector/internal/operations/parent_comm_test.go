@@ -49,7 +49,6 @@ func TestReadProcComm(t *testing.T) {
 		t.Fatalf("readProcComm zero pid = %q, want empty", got)
 	}
 
-	// Long comm is truncated safely.
 	longDir := filepath.Join(tmp, "4343")
 	if err := os.MkdirAll(longDir, 0o755); err != nil {
 		t.Fatalf("mkdir longDir: %v", err)

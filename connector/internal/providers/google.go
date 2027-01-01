@@ -1,20 +1,8 @@
 package providers
 
-// The Google account of the Antigravity CLI (`agy`), and its quota, read by
-// `agy -p /usage` (measured on agy 1.5.14): a local command, with no call to
-// the model, which returns lines `<group>\t<window> Limit
-// Remaining\t<n>%\t<ISO reset>`:
-//
-//	Gemini Models	Weekly Limit Remaining	100%	2026-11-28T12:28:18Z
-//	Gemini Models	Five Hour Limit Remaining	100%	2026-11-21T17:28:18Z
-//	Claude and GPT models	Weekly Limit Remaining	100%	…
-//
-// Both "Gemini Models" and "Claude and GPT models" groups are returned.
-// The rest ("Remaining") becomes a utilization (100 − remainder).
-// Local credential/state files (`antigravity-oauth-token` on older agy builds,
-// `jetski_state.pbtxt` on newer builds where tokens moved to keyring/state) are
-// never read: only their presence alongside `installation_id` indicates that
-// the CLI is initialized.
+// Quotas come from `agy -p /usage` (measured on agy 1.5.14): a local command with no model call, printing tab-separated lines
+// `<group>`, `<window> Limit Remaining`, `<n>%`, `<ISO reset>`; utilization is 100 minus the remainder.
+// Credential and state files are never read: only their presence beside `installation_id` shows the CLI is initialized.
 
 import (
 	"crypto/sha256"
@@ -36,16 +24,13 @@ import (
 
 const googleCacheTTL = 5 * time.Minute
 
-// ErrNoGoogle: agy not found or not signed in.
 var ErrNoGoogle = errors.New("agy missing or not signed in")
 
 var reInstallation = regexp.MustCompile(`^[0-9a-fA-F-]{8,64}$`)
 
-// Google: the machine's Antigravity account.
 type Google struct {
-	conf *config.AccountConfig
-	home string
-	// fetchUsage: the output of `agy -p /usage` (replaceable by trials).
+	conf        *config.AccountConfig
+	home        string
 	fetchUsage  func(bin string) (string, error)
 	fetchStatus func(bin string) (string, error)
 
@@ -78,8 +63,6 @@ func (*Google) AllMeans() map[string]contract.Means {
 
 func (g *Google) folder() string { return filepath.Join(g.home, ".gemini", "antigravity-cli") }
 
-// binary: the section's `binary` / `binaire`, otherwise `~/.local/bin/agy`,
-// otherwise the PATH or the known locations.
 func (g *Google) binary() string {
 	if g.conf != nil && !g.conf.Disabled && g.conf.Binary != "" {
 		if p := machine.Expand(g.conf.Binary); machine.IsRegularFile(p) {
@@ -93,7 +76,6 @@ func (g *Google) binary() string {
 	return machine.FindExecutable("agy")
 }
 
-// installation: the installation identifier of agy ("": unreadable).
 func (g *Google) installation() string {
 	b, err := os.ReadFile(filepath.Join(g.folder(), "installation_id"))
 	if err != nil {
@@ -106,9 +88,7 @@ func (g *Google) installation() string {
 	return s
 }
 
-// hasLocalState: true when agy has local state or token files indicating it
-// has been initialized/signed in (newer agy builds no longer keep
-// antigravity-oauth-token as a plain file).
+// Newer agy builds no longer keep antigravity-oauth-token as a plain file: the check covers their state files too.
 func (g *Google) hasLocalState() bool {
 	for _, name := range []string{"antigravity-oauth-token", "jetski_state.pbtxt"} {
 		if machine.IsRegularFile(filepath.Join(g.folder(), name)) {
@@ -185,7 +165,6 @@ func (g *Google) accountIdentity(bin string) (key string, signedOut bool) {
 	return "", false
 }
 
-// MachineAccounts: one account if agy is installed and initialized.
 func (g *Google) MachineAccounts() ([]contract.LocalAccount, error) {
 	var out []contract.LocalAccount
 	bin := g.binary()
@@ -203,8 +182,7 @@ func (g *Google) MachineAccounts() ([]contract.LocalAccount, error) {
 	return out, nil
 }
 
-// Identifier: `google:antigravity:user:<digest>` or per-installation fallback
-// — neither token nor email address.
+// Never a token or an email address: the key is a digest, or a per-installation fallback.
 func (*Google) Identifier(c contract.LocalAccount) string {
 	s := c.Conf.IdentityKey
 	return s
@@ -232,7 +210,6 @@ func (g *Google) ReadQuotasConditionCode(account contract.LocalAccount) apiv3.Qu
 	return ""
 }
 
-// ReadQuotas: the last reading, run again after five minutes.
 func (g *Google) ReadQuotas(account contract.LocalAccount) (*contract.Quotas, error) {
 	if isAPIAccount(account) {
 		reason, code := g.apiQuotaCondition(account)
@@ -258,7 +235,6 @@ func (g *Google) ReadQuotas(account contract.LocalAccount) (*contract.Quotas, er
 	return g.quota, g.err
 }
 
-// agyUsage: `agy -p /usage`, its standard output.
 func agyUsage(bin string) (string, error) {
 	cmd, end := machine.CommandWithTimeout(45*time.Second, bin, "-p", "/usage")
 	defer end()
@@ -267,10 +243,8 @@ func agyUsage(bin string) (string, error) {
 	return string(out), err
 }
 
-// agyWindows: the name of an agy window, in Odea's.
 var agyWindows = map[string]string{"Five Hour Limit Remaining": "5h", "Weekly Limit Remaining": "week"}
 
-// agyGroups: normalized agy group names -> canonical quota scope.
 var agyGroups = map[string]string{
 	"gemini models":         "gemini",
 	"claude and gpt models": "claude-gpt",

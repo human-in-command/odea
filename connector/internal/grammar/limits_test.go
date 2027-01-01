@@ -100,8 +100,6 @@ func TestSummaryTruncated(t *testing.T) {
 	}
 }
 
-// The help states each limit, with its figure. The wording comes from the
-// grammar; it is pinned by the help witnesses, not here.
 func TestHelpStatesLimits(t *testing.T) {
 	g := testGrammar(t)
 	views := 0

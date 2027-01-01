@@ -14,12 +14,10 @@ type ProjectRead struct {
 	Present   bool
 	Servers   []Server
 	Notes     []string
-	RawActive []string // names of all non-disabled entries in mcpServers (including malformed ones)
+	RawActive []string
 }
 
-// ReadProjectFile reads and parses `<folder>/.mcp.json`. When `.mcp.json` does
-// not exist, Present is false and err is nil. Symlinks, oversized files, and
-// unreadable JSON return an error so callers can fail closed.
+// Symlinks, oversized and unparsable files are errors, so callers fail closed.
 func ReadProjectFile(folder string) (ProjectRead, error) {
 	if folder == "" {
 		return ProjectRead{}, nil

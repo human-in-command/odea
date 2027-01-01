@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ListBlockVersionSnapshots returns historical version snapshots grouped by
-// block ID for deriving superseded verdicts and previous content.
 func (s *Service) ListBlockVersionSnapshots(ctx context.Context, blockIDs []int64) (map[int64][]contentports.BlockVersionSnapshot, error) {
 	if len(blockIDs) == 0 {
 		return nil, nil
@@ -30,8 +28,6 @@ func (s *Service) ListBlockVersions(ctx context.Context, blockID int64) ([]domai
 	return s.stores.BlockReads.ListBlockVersions(ctx, blockID)
 }
 
-// GetBlockView loads a block summary together with its author, panel, section,
-// remarks, and open proposals in threadID.
 func (s *Service) GetBlockView(ctx context.Context, actor domain.Actor, threadID, blockID int64) (domain.Block, error) {
 	b, err := s.stores.BlockReads.GetBlockView(ctx, threadID, blockID)
 	if err != nil {

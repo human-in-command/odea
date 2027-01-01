@@ -12,9 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// prepareHandoffQuadruplet validates the requested tool and model against the
-// session's machine installations and resolves the coherent installation and
-// account for the successor.
 func (s *Service) prepareHandoffQuadruplet(
 	ctx context.Context,
 	actorKind domain.ActorKind,
@@ -93,9 +90,7 @@ func (s *Service) prepareHandoffQuadruplet(
 	return quad, nil
 }
 
-// handoffSpawnActionTarget returns the coherent target installation, account,
-// provider, and owner accounts for a handoff's spawn action, never falling back
-// to an installation's default tool_account_id on a multi-account mismatch.
+// Never falls back to the installation's default tool_account_id on a multi-account mismatch.
 func (s *Service) handoffSpawnActionTarget(
 	ctx context.Context,
 	sess domain.SessionDetail,
@@ -139,8 +134,7 @@ func applyHandoffOptionalParams(p *apiv3.SpawnParameters, prep preparedHandoff, 
 	}
 }
 
-// resolveHandoffTargetAccount resolves the target installation and account for
-// a handoff spawn action without ever falling back to an unrelated tool default.
+// Never falls back to an unrelated tool's default account.
 func (s *Service) resolveHandoffTargetAccount(
 	ctx context.Context,
 	sess domain.SessionDetail,

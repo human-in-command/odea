@@ -14,7 +14,6 @@ import (
 )
 
 func TestXAIAuthIdentifier(t *testing.T) {
-	// Explicit team + user ID with active OAuth token.
 	got := XAIAuthIdentifier([]byte(`{"access_token":"secret-tok-123","team_id":"Team_1","user_id":"User-42"}`))
 	if got != "xai:account:team_1:user-42" {
 		t.Fatalf("team+user: got %q", got)
@@ -23,7 +22,6 @@ func TestXAIAuthIdentifier(t *testing.T) {
 		t.Fatal("token leaked into identifier")
 	}
 
-	// JWT access_token with sub claim when user_id is absent.
 	hdr := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256"}`))
 	pay := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"usr_abc123","team_id":"org_9"}`))
 	jwt := hdr + "." + pay + ".sig"
@@ -32,7 +30,6 @@ func TestXAIAuthIdentifier(t *testing.T) {
 		t.Fatalf("jwt sub: got %q", got)
 	}
 
-	// Email only: hashed, raw email never exposed.
 	got = XAIAuthIdentifier([]byte(`{"access_token":"tok","email":"User@Example.COM"}`))
 	if !strings.HasPrefix(got, "xai:user:") || strings.Contains(strings.ToLower(got), "example.com") {
 		t.Fatalf("email digest: got %q", got)
@@ -42,32 +39,26 @@ func TestXAIAuthIdentifier(t *testing.T) {
 		t.Fatalf("email digest must stay stable across token refreshes: %q != %q", got, gotSame)
 	}
 
-	// Static API key in auth.json: hashed, never raw key nor prefix.
 	secretKey := "xai-very-secret-api-key-value"
 	got = XAIAuthIdentifier([]byte(`{"api_key":"` + secretKey + `"}`))
 	if !strings.HasPrefix(got, "xai:key:") || strings.Contains(got, "very-secret") || strings.Contains(got, "xai-very") {
 		t.Fatalf("api_key digest: got %q", got)
 	}
 
-	// Token alone without stable ID or email or API key: refused (not declared).
 	if got := XAIAuthIdentifier([]byte(`{"access_token":"opaque-rotating-token"}`)); got != "" {
 		t.Fatalf("opaque token without stable ID must return empty, got %q", got)
 	}
 
-	// Profile without any credential: refused.
 	if got := XAIAuthIdentifier([]byte(`{"user_id":"u1","email":"a@b.c"}`)); got != "" {
 		t.Fatalf("no credential must return empty, got %q", got)
 	}
 }
 
-// xaiTestJWT: a synthetic, unverified JWT carrying `claims` as payload.
 func xaiTestJWT(claims string) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT"}`)) + "." +
 		base64.RawURLEncoding.EncodeToString([]byte(claims)) + ".sig"
 }
 
-// assertXAIIdentifier: `got` is exactly `want` and carries none of `secrets`
-// (tokens, keys, raw emails, the key a record is stored under).
 func assertXAIIdentifier(t *testing.T, got, want string, secrets ...string) {
 	t.Helper()
 	if got != want {
@@ -80,8 +71,8 @@ func assertXAIIdentifier(t *testing.T, got, want string, secrets ...string) {
 	}
 }
 
-// The shape Grok Build 1.0.92 writes to `auth.json`: the login record sits
-// under a dynamic `<oidc_issuer>::<uuid>` key. Every value below is synthetic.
+// The shape Grok Build 1.0.92 writes to auth.json: the login record sits under a dynamic `<oidc_issuer>::<uuid>` key.
+// Every value below is synthetic.
 func TestXAIAuthIdentifierRecordUnderDynamicKey(t *testing.T) {
 	const (
 		storeKey = "https://issuer.example::11111111-2222-4333-8444-555555555555"
@@ -94,13 +85,10 @@ func TestXAIAuthIdentifierRecordUnderDynamicKey(t *testing.T) {
 	record := `{"key":"` + access + `","refresh_token":"` + refresh + `","user_id":"` + userID +
 		`","team_id":"` + teamID + `","email":"` + email + `","expires_at":1799999999}`
 
-	// A login record yields the team and user identifier, nothing else.
 	got := XAIAuthIdentifier([]byte(`{"` + storeKey + `":` + record + `}`))
 	assertXAIIdentifier(t, got, "xai:account:"+teamID+":"+userID,
 		refresh, access, email, "someone", "example.com", "issuer.example", storeKey)
 
-	// Several records: the smallest key wins, whatever the order they were
-	// written in, and a record without a stable identifier is skipped.
 	onlyToken := `{"key":"synthetic-opaque-key","refresh_token":"synthetic-refresh-b"}`
 	teamB := `{"key":"` + xaiTestJWT(`{"exp":1}`) + `","refresh_token":"synthetic-refresh-c","team_id":"Team_B"}`
 	want := "xai:account:team_b"
@@ -111,14 +99,10 @@ func TestXAIAuthIdentifierRecordUnderDynamicKey(t *testing.T) {
 	assertXAIIdentifier(t, XAIAuthIdentifier([]byte(one)), want, "synthetic-opaque-key", "synthetic-refresh")
 	assertXAIIdentifier(t, XAIAuthIdentifier([]byte(two)), want, "synthetic-opaque-key", "synthetic-refresh")
 
-	// A record reduced to its JWT: the subject of the JWT, as for a root
-	// `access_token`.
 	got = XAIAuthIdentifier([]byte(`{"https://issuer.example::00000000-0000-4000-8000-000000000003":
 		{"key":"` + xaiTestJWT(`{"sub":"usr_abc123","team_id":"org_9"}`) + `"}}`))
 	assertXAIIdentifier(t, got, "xai:account:org_9:usr_abc123")
 
-	// A record reduced to a rotating key or token has no stable identifier:
-	// refused, never digested as an API key.
 	for _, opaque := range []string{`{"key":"xai-opaque-rotating-key"}`, `{"key":"` + xaiTestJWT(`{"exp":1}`) + `"}`,
 		`{"refresh_token":"synthetic-refresh-only"}`} {
 		if got := XAIAuthIdentifier([]byte(`{"https://issuer.example::00000000-0000-4000-8000-000000000004":` + opaque + `}`)); got != "" {
@@ -126,14 +110,11 @@ func TestXAIAuthIdentifierRecordUnderDynamicKey(t *testing.T) {
 		}
 	}
 
-	// A record with an email only: the same digest as the root-level format, so
-	// an account keeps its identifier across Grok Build versions.
+	// The digest of an email-only record matches the root-level format, so an account keeps its identifier across Grok Build versions.
 	got = XAIAuthIdentifier([]byte(`{"https://issuer.example::00000000-0000-4000-8000-000000000005":
 		{"key":"synthetic-key","refresh_token":"synthetic-refresh","email":"` + email + `"}}`))
 	assertXAIIdentifier(t, got, XAIAuthIdentifier([]byte(`{"access_token":"tok","email":"`+email+`"}`)), email)
 
-	// Records without a credential are never declared, and a record is never
-	// completed with an identifier found outside it.
 	for _, raw := range []string{
 		`{"https://issuer.example::00000000-0000-4000-8000-000000000006":{"user_id":"u1","email":"` + email + `"}}`,
 		`{"user_id":"u1","https://issuer.example::00000000-0000-4000-8000-000000000006":{"key":"synthetic-key"}}`,
@@ -147,12 +128,9 @@ func TestXAIAuthIdentifierRecordUnderDynamicKey(t *testing.T) {
 	assertXAIIdentifier(t, XAIAuthIdentifier([]byte(`{"access_token":"secret-oauth","user_id":"root-user","`+storeKey+`":`+record+`}`)),
 		"xai:account:root-user")
 
-	// A value that is not an object under a dynamic key is ignored.
 	assertXAIIdentifier(t, XAIAuthIdentifier([]byte(`{"https://issuer.example::a":"a string","https://issuer.example::b":{"access_token":"t","user_id":"u9"}}`)),
 		"xai:account:u9")
 
-	// The issuer key itself is never read as a field: a credential-less root
-	// stays undeclared.
 	if got := XAIAuthIdentifier([]byte(`{"` + storeKey + `":"a string"}`)); got != "" {
 		t.Fatalf("non-object record must return empty, got %q", got)
 	}
@@ -169,7 +147,6 @@ func TestXAIMachineAccountsWithRecordUnderDynamicKey(t *testing.T) {
 		`","team_id":"` + teamID + `","email":"someone@example.com"}}`
 	want := "xai:account:" + teamID + ":" + userID
 
-	// Default location: `~/.grok/auth.json`.
 	dir := t.TempDir()
 	grokDir := filepath.Join(dir, ".grok")
 	if err := os.MkdirAll(grokDir, 0o700); err != nil {
@@ -185,7 +162,6 @@ func TestXAIMachineAccountsWithRecordUnderDynamicKey(t *testing.T) {
 	}
 	assertXAIIdentifier(t, x.Identifier(accs[0]), want, secret)
 
-	// Nothing of the record leaves the package through the declared account.
 	exported, err := json.Marshal(accs)
 	if err != nil {
 		t.Fatal(err)
@@ -196,7 +172,6 @@ func TestXAIMachineAccountsWithRecordUnderDynamicKey(t *testing.T) {
 		}
 	}
 
-	// `$GROK_HOME` is honored, and a home without a login declares nothing.
 	alt := t.TempDir()
 	if err := os.WriteFile(filepath.Join(alt, "auth.json"), []byte(auth), 0o600); err != nil {
 		t.Fatal(err)
@@ -218,14 +193,12 @@ func TestXAIMachineAccountsAndNoSecrets(t *testing.T) {
 	dir := t.TempDir()
 	noEnv := func(string) string { return "" }
 
-	// Nothing present: no account declared.
 	x := &XAI{conf: nil, home: dir, getenv: noEnv}
 	accs, err := x.MachineAccounts()
 	if err != nil || len(accs) != 0 {
 		t.Fatalf("empty machine: accs=%+v err=%v", accs, err)
 	}
 
-	// Auth file under ~/.grok/auth.json.
 	grokDir := filepath.Join(dir, ".grok")
 	if err := os.MkdirAll(grokDir, 0o700); err != nil {
 		t.Fatal(err)
@@ -244,7 +217,6 @@ func TestXAIMachineAccountsAndNoSecrets(t *testing.T) {
 	if id := x.Identifier(accs[0]); id != "xai:account:acct_99" {
 		t.Fatalf("unexpected identifier: %q", id)
 	}
-	// Environment key fallback when auth.json is absent: digest only, never the key.
 	dir2 := t.TempDir()
 	secret := "xai-env-secret-987654321"
 	xEnv := &XAI{conf: nil, home: dir2, getenv: func(k string) string {
@@ -262,7 +234,6 @@ func TestXAIMachineAccountsAndNoSecrets(t *testing.T) {
 		t.Fatalf("env key leaked into identifier: %q", id)
 	}
 
-	// Configured key file.
 	keyFile := filepath.Join(dir2, "xai.key")
 	if err := os.WriteFile(keyFile, []byte("  "+secret+"\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -275,7 +246,7 @@ func TestXAIMachineAccountsAndNoSecrets(t *testing.T) {
 }
 
 func TestXAIAuthIdentifierEdgeCases(t *testing.T) {
-	// Legacy-typed, null, or unknown fields must not prevent reading valid sibling fields.
+	// Legacy-typed, null or unknown fields in auth.json must not prevent reading valid sibling fields.
 	raw := []byte(`{
 		"version": 2,
 		"user": "not-an-object",
@@ -289,7 +260,6 @@ func TestXAIAuthIdentifierEdgeCases(t *testing.T) {
 		t.Fatalf("got %q, want xai:account:user-42", got)
 	}
 
-	// jwtSubject must also inspect nested user/account/oauth/auth/credentials objects.
 	nestedClaims := base64.RawURLEncoding.EncodeToString([]byte(`{"auth":{"sub":"Sub-9"},"oauth":{"team_id":"Team-1"}}`))
 	rawJWT := []byte(`{"id_token":"h.` + nestedClaims + `.s"}`)
 	if got := XAIAuthIdentifier(rawJWT); got != "xai:account:team-1:sub-9" {
@@ -342,7 +312,7 @@ func TestXAIPlanGoesOnlyToTheAccountGrokSignsInWith(t *testing.T) {
 	)
 	keyID := xaiKeyDigest(key)
 	for name, tc := range map[string]struct {
-		auth    string // "" : no auth.json
+		auth    string
 		env     []string
 		account string
 		read    bool

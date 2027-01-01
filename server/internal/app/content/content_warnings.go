@@ -40,8 +40,6 @@ func unlessAbsent(err error) error {
 	return domain.Unavailable(err)
 }
 
-// WarnProposalAuthor sends a targeted breadcrumb to the author of a decided
-// proposal and returns the notified agent names.
 func (s *Service) WarnProposalAuthor(ctx context.Context, actor domain.Actor, threadID, proposalID int64, accepted bool) ([]string, error) {
 	woken := []string{}
 	proposer, err := s.stores.Warnings.GetProposalProposer(ctx, threadID, proposalID)
@@ -104,11 +102,8 @@ func (s *Service) answeredBefore(ctx context.Context, actor domain.Actor, thread
 	return slices.ContainsFunc(sends, func(sent domain.DeckSend) bool { return sent.Round == 0 || sent.Round >= round }), nil
 }
 
-// WarnDeckEnd notifies the deck owner then each live block author, once per
-// agent, that the human finished the deck, with the open remark count and, for
-// decide decks, the decision tally. For a multi-thread attached deck (!deck.IsOrigin), authors absent
-// from threadID are notified in deck.OriginThreadID. It returns the names of
-// the notified agents.
+// Owner first, then live block authors, once each. On an attached deck (!deck.IsOrigin), authors
+// absent from threadID are notified in deck.OriginThreadID.
 func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, filed *domain.Deck, audience domain.FeedbackAudience) ([]string, error) {
 	if s.stores.Decks == nil || s.stores.Breadcrumbs == nil {
 		return nil, nil
@@ -166,10 +161,8 @@ func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID,
 	return warned, nil
 }
 
-// WarnDeckFeedback notifies the deck owner then each live block author, once per
-// agent, that the human sent feedback on the deck. An author who takes part in
-// threadID receives the thread message and is skipped; an absent one is notified in
-// the thread the deck comes from.
+// Owner then live block authors, once each. An author in threadID gets the thread message and is
+// skipped; an absent one is notified in the thread the deck comes from.
 func (s *Service) WarnDeckFeedback(ctx context.Context, actor domain.Actor, threadID, deckID int64, audience domain.FeedbackAudience) ([]string, error) {
 	if s.stores.Decks == nil || s.stores.Breadcrumbs == nil {
 		return nil, nil

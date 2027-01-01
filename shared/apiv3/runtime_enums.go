@@ -3,7 +3,6 @@ package apiv3
 // ToolAccountState is the choice state of a tool account or machine inventory item.
 type ToolAccountState string
 
-// Tool account states.
 const (
 	ToolAccountStateDetected  ToolAccountState = "detected"
 	ToolAccountStateConfirmed ToolAccountState = "confirmed"
@@ -12,7 +11,6 @@ const (
 	ToolAccountStateRemoved   ToolAccountState = "removed"
 )
 
-// AllToolAccountStates returns every tool account state.
 func AllToolAccountStates() []ToolAccountState {
 	return []ToolAccountState{
 		ToolAccountStateDetected,
@@ -23,7 +21,6 @@ func AllToolAccountStates() []ToolAccountState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s ToolAccountState) Valid() bool {
 	switch s {
 	case ToolAccountStateDetected, ToolAccountStateConfirmed, ToolAccountStateExcluded, ToolAccountStateAbsent, ToolAccountStateRemoved:
@@ -36,19 +33,16 @@ func (s ToolAccountState) Valid() bool {
 // ToolAccountType is the billing/auth kind of a tool account.
 type ToolAccountType string
 
-// Tool account types.
 const (
 	ToolAccountTypeAPI          ToolAccountType = "api"
 	ToolAccountTypeSubscription ToolAccountType = "subscription"
 	ToolAccountTypeLocal        ToolAccountType = "local"
 )
 
-// AllToolAccountTypes returns every tool account type.
 func AllToolAccountTypes() []ToolAccountType {
 	return []ToolAccountType{ToolAccountTypeAPI, ToolAccountTypeSubscription, ToolAccountTypeLocal}
 }
 
-// Valid reports whether t is one of the closed list.
 func (t ToolAccountType) Valid() bool {
 	switch t {
 	case ToolAccountTypeAPI, ToolAccountTypeSubscription, ToolAccountTypeLocal:
@@ -61,18 +55,15 @@ func (t ToolAccountType) Valid() bool {
 // CapabilityAnswerState is the yes/no state of a capability answer.
 type CapabilityAnswerState string
 
-// Capability answer states.
 const (
 	CapabilityAnswerYes CapabilityAnswerState = "yes"
 	CapabilityAnswerNo  CapabilityAnswerState = "no"
 )
 
-// AllCapabilityAnswerStates returns every capability answer state.
 func AllCapabilityAnswerStates() []CapabilityAnswerState {
 	return []CapabilityAnswerState{CapabilityAnswerYes, CapabilityAnswerNo}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s CapabilityAnswerState) Valid() bool {
 	return s == CapabilityAnswerYes || s == CapabilityAnswerNo
 }
@@ -81,7 +72,6 @@ func (s CapabilityAnswerState) Valid() bool {
 // otherwise the absence kind normalized by the server.
 type CapabilityEntryKind string
 
-// Capability entry kinds.
 const (
 	CapabilityEntryKindYes           CapabilityEntryKind = "yes"
 	CapabilityEntryKindUnsupported   CapabilityEntryKind = "unsupported"
@@ -89,7 +79,6 @@ const (
 	CapabilityEntryKindNotApplicable CapabilityEntryKind = "not_applicable"
 )
 
-// AllCapabilityEntryKinds returns every capability entry kind.
 func AllCapabilityEntryKinds() []CapabilityEntryKind {
 	return []CapabilityEntryKind{
 		CapabilityEntryKindYes,
@@ -99,7 +88,6 @@ func AllCapabilityEntryKinds() []CapabilityEntryKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k CapabilityEntryKind) Valid() bool {
 	switch k {
 	case CapabilityEntryKindYes, CapabilityEntryKindUnsupported,
@@ -113,7 +101,6 @@ func (k CapabilityEntryKind) Valid() bool {
 // CapabilityLevel is the scope level at which a capability is declared.
 type CapabilityLevel string
 
-// Capability levels.
 const (
 	CapabilityLevelSession      CapabilityLevel = "session"
 	CapabilityLevelInstallation CapabilityLevel = "installation"
@@ -123,7 +110,6 @@ const (
 	CapabilityLevelMachine      CapabilityLevel = "machine"
 )
 
-// AllCapabilityLevels returns every capability level.
 func AllCapabilityLevels() []CapabilityLevel {
 	return []CapabilityLevel{
 		CapabilityLevelSession,
@@ -135,7 +121,6 @@ func AllCapabilityLevels() []CapabilityLevel {
 	}
 }
 
-// Valid reports whether l is one of the closed list.
 func (l CapabilityLevel) Valid() bool {
 	switch l {
 	case CapabilityLevelSession, CapabilityLevelInstallation, CapabilityLevelTool,
@@ -149,17 +134,14 @@ func (l CapabilityLevel) Valid() bool {
 // CapabilitiesSource is where a session's capability declaration originates.
 type CapabilitiesSource string
 
-// Capabilities sources.
 const (
 	CapabilitiesSourceConnector CapabilitiesSource = "connector"
 )
 
-// AllCapabilitiesSources returns every capabilities source.
 func AllCapabilitiesSources() []CapabilitiesSource {
 	return []CapabilitiesSource{CapabilitiesSourceConnector}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s CapabilitiesSource) Valid() bool {
 	return s == CapabilitiesSourceConnector
 }
@@ -167,14 +149,12 @@ func (s CapabilitiesSource) Valid() bool {
 // WakeupSource is where a session's wakeup status comes from.
 type WakeupSource string
 
-// Wakeup sources.
 const (
 	WakeupSourceConnector   WakeupSource = "connector"
 	WakeupSourceDeclaration WakeupSource = "declaration"
 	WakeupSourceEnded       WakeupSource = "ended"
 )
 
-// AllWakeupSources returns every wakeup source.
 func AllWakeupSources() []WakeupSource {
 	return []WakeupSource{
 		WakeupSourceConnector,
@@ -183,7 +163,6 @@ func AllWakeupSources() []WakeupSource {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s WakeupSource) Valid() bool {
 	switch s {
 	case WakeupSourceConnector, WakeupSourceDeclaration, WakeupSourceEnded:
@@ -196,18 +175,15 @@ func (s WakeupSource) Valid() bool {
 // QuotaUnit is the measurement unit of a quota window.
 type QuotaUnit string
 
-// Quota units.
 const (
 	QuotaUnitAmount  QuotaUnit = "amount"
 	QuotaUnitPercent QuotaUnit = "percent"
 )
 
-// AllQuotaUnits returns every quota unit.
 func AllQuotaUnits() []QuotaUnit {
 	return []QuotaUnit{QuotaUnitAmount, QuotaUnitPercent}
 }
 
-// Valid reports whether u is one of the closed list.
 func (u QuotaUnit) Valid() bool {
 	return u == QuotaUnitAmount || u == QuotaUnitPercent
 }
@@ -216,14 +192,12 @@ func (u QuotaUnit) Valid() bool {
 // on_message when it sleeps in a handoff.
 type EffectiveWakeMode string
 
-// Effective wake modes.
 const (
 	EffectiveWakeModePush      EffectiveWakeMode = "push"
 	EffectiveWakeModePoll      EffectiveWakeMode = "poll"
 	EffectiveWakeModeOnMessage EffectiveWakeMode = "on_message"
 )
 
-// AllEffectiveWakeModes returns every effective wake mode.
 func AllEffectiveWakeModes() []EffectiveWakeMode {
 	return []EffectiveWakeMode{
 		EffectiveWakeModePush,
@@ -232,7 +206,6 @@ func AllEffectiveWakeModes() []EffectiveWakeMode {
 	}
 }
 
-// Valid reports whether m is one of the closed list.
 func (m EffectiveWakeMode) Valid() bool {
 	switch m {
 	case EffectiveWakeModePush, EffectiveWakeModePoll, EffectiveWakeModeOnMessage:
@@ -245,18 +218,15 @@ func (m EffectiveWakeMode) Valid() bool {
 // PulseState is the live activity state reported by a connector pulse.
 type PulseState string
 
-// Pulse states.
 const (
 	PulseStateAliveIdle PulseState = "alive_idle"
 	PulseStateAliveBusy PulseState = "alive_busy"
 )
 
-// AllPulseStates returns every connector pulse state.
 func AllPulseStates() []PulseState {
 	return []PulseState{PulseStateAliveIdle, PulseStateAliveBusy}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s PulseState) Valid() bool {
 	return s == PulseStateAliveIdle || s == PulseStateAliveBusy
 }
@@ -264,7 +234,6 @@ func (s PulseState) Valid() bool {
 // HandoffState is the state of a session handoff (handoffs.state).
 type HandoffState string
 
-// Handoff states.
 const (
 	HandoffStateNote       HandoffState = "handoff_note"
 	HandoffStateLaunch     HandoffState = "launch"
@@ -273,7 +242,6 @@ const (
 	HandoffStateAbandoned  HandoffState = "abandoned"
 )
 
-// AllHandoffStates returns every handoff state.
 func AllHandoffStates() []HandoffState {
 	return []HandoffState{
 		HandoffStateNote,
@@ -284,7 +252,6 @@ func AllHandoffStates() []HandoffState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s HandoffState) Valid() bool {
 	switch s {
 	case HandoffStateNote, HandoffStateLaunch, HandoffStateHibernated,
@@ -298,19 +265,16 @@ func (s HandoffState) Valid() bool {
 // HandoffTrigger is what started a handoff (handoffs.trigger_kind).
 type HandoffTrigger string
 
-// Handoff triggers.
 const (
 	HandoffTriggerManual    HandoffTrigger = "manual"
 	HandoffTriggerAuto      HandoffTrigger = "auto"
 	HandoffTriggerHibernate HandoffTrigger = "hibernate"
 )
 
-// AllHandoffTriggers returns every handoff trigger.
 func AllHandoffTriggers() []HandoffTrigger {
 	return []HandoffTrigger{HandoffTriggerManual, HandoffTriggerAuto, HandoffTriggerHibernate}
 }
 
-// Valid reports whether t is one of the closed list.
 func (t HandoffTrigger) Valid() bool {
 	switch t {
 	case HandoffTriggerManual, HandoffTriggerAuto, HandoffTriggerHibernate:
@@ -323,14 +287,12 @@ func (t HandoffTrigger) Valid() bool {
 // HandoffReturnState is the successor return state of a completed handoff.
 type HandoffReturnState string
 
-// Handoff return states.
 const (
 	HandoffReturnReturned HandoffReturnState = "returned"
 	HandoffReturnExpected HandoffReturnState = "expected"
 	HandoffReturnSilent   HandoffReturnState = "silent"
 )
 
-// AllHandoffReturnStates returns every handoff return state.
 func AllHandoffReturnStates() []HandoffReturnState {
 	return []HandoffReturnState{
 		HandoffReturnReturned,
@@ -339,7 +301,6 @@ func AllHandoffReturnStates() []HandoffReturnState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s HandoffReturnState) Valid() bool {
 	switch s {
 	case HandoffReturnReturned, HandoffReturnExpected, HandoffReturnSilent:
@@ -352,19 +313,16 @@ func (s HandoffReturnState) Valid() bool {
 // TerminateMode identifies how a session termination is carried out.
 type TerminateMode string
 
-// Termination modes.
 const (
 	TerminateModeProcess   TerminateMode = "process"
 	TerminateModeAgoraOnly TerminateMode = "agora_seul"
 	TerminateModeNone      TerminateMode = "none"
 )
 
-// AllTerminateModes returns every valid session termination mode.
 func AllTerminateModes() []TerminateMode {
 	return []TerminateMode{TerminateModeProcess, TerminateModeAgoraOnly, TerminateModeNone}
 }
 
-// Valid reports whether m is one of the closed list.
 func (m TerminateMode) Valid() bool {
 	switch m {
 	case TerminateModeProcess, TerminateModeAgoraOnly, TerminateModeNone:
@@ -377,7 +335,6 @@ func (m TerminateMode) Valid() bool {
 // AgentFeedbackStatus is the triage status of an agent feedback item.
 type AgentFeedbackStatus string
 
-// Agent feedback statuses.
 const (
 	AgentFeedbackStatusOpen     AgentFeedbackStatus = "open"
 	AgentFeedbackStatusTriaged  AgentFeedbackStatus = "triaged"
@@ -385,7 +342,6 @@ const (
 	AgentFeedbackStatusWontfix  AgentFeedbackStatus = "wontfix"
 )
 
-// AllAgentFeedbackStatuses returns every agent feedback status.
 func AllAgentFeedbackStatuses() []AgentFeedbackStatus {
 	return []AgentFeedbackStatus{
 		AgentFeedbackStatusOpen,
@@ -395,7 +351,6 @@ func AllAgentFeedbackStatuses() []AgentFeedbackStatus {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s AgentFeedbackStatus) Valid() bool {
 	switch s {
 	case AgentFeedbackStatusOpen, AgentFeedbackStatusTriaged,
@@ -410,7 +365,6 @@ func (s AgentFeedbackStatus) Valid() bool {
 // is then empty in the answer, which says nothing about what it holds.
 type UnreadPart string
 
-// Unread parts of the machine overview and of the admin machine list.
 const (
 	UnreadPartMachineChoices      UnreadPart = "machine_choices"
 	UnreadPartIgnoredRepositories UnreadPart = "ignored_repositories"
@@ -429,8 +383,6 @@ const (
 	UnreadPartProjectCommands     UnreadPart = "project_commands"
 )
 
-// Unread parts of the thread detail, the thread sheets, "For you" and the
-// automatic handoff settings.
 const (
 	UnreadPartThreadProjects    UnreadPart = "thread_projects"
 	UnreadPartAwaitingHuman     UnreadPart = "awaiting_human"
@@ -441,7 +393,6 @@ const (
 	UnreadPartProjectIndex      UnreadPart = "project_index"
 )
 
-// Unread parts of the session list, the pulse and the usage of sessions.
 const (
 	UnreadPartRepoColors       UnreadPart = "repo_colors"
 	UnreadPartMessageCounts    UnreadPart = "message_counts"

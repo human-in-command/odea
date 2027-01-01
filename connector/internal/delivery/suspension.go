@@ -1,11 +1,8 @@
 package delivery
 
-// Suspension of delivery: the update sets it to drain the turns in flight before replacing the binary and restarting the service.
-// Suspended, the stream asks Odea for nothing and drops off nothing: messages wait at Odea's, and a session's cursor only advances
-// by dropping off, so nothing is lost. A failed installation must lift it, or the machine stays mute until its next restart.
-//
-// The suspension carries a deadline: the command that sets it can disappear before lifting it, which once left a service mute for
-// good. Without an explicit lift after suspensionDeadline, it lifts on its own ("suspension expirée" in the log).
+// The update sets the suspension to drain the turns in flight before it replaces the binary and restarts the service.
+// Suspended, nothing is asked of Odea or dropped off; a session's cursor advances only by dropping off, so nothing is lost.
+// The suspension carries a deadline: a command that dies before lifting it must not leave the service mute.
 
 import (
 	"fmt"
@@ -13,12 +10,11 @@ import (
 	"time"
 )
 
-// suspensionDeadline: 90 s, above the wait for turns (update.MaxTurnsWait, 60 s) and below any incident: the guard only fires
-// for a command that disappeared. A variable, so that the tests shorten it.
+// 90 s: above the wait for turns (update.MaxTurnsWait, 60 s), so the guard fires only for a command that disappeared.
+// A variable so the tests can shorten it.
 var suspensionDeadline = 90 * time.Second
 
-// guards: one generation per suspension. Suspend → Lift → Suspend: a guard only lifts the suspension of its own generation.
-// The Deliverer struct lives in served_list.go; this state stays here.
+// One generation per suspension: a guard lifts only the suspension of its own generation (Suspend, Lift, Suspend).
 var guards = struct {
 	sync.Mutex
 	byDeliverer map[*Deliverer]*counter
@@ -49,7 +45,6 @@ func (c *counter) current(g uint64) bool {
 	return c.generation == g
 }
 
-// Idempotent; the reason is said in the log at the setting only.
 func (l *Deliverer) Suspend(reason string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -63,8 +58,6 @@ func (l *Deliverer) Suspend(reason string) {
 	go l.expireStale(deadline, guard, generation)
 }
 
-// expireStale: without an explicit lift by the end of its delay, lifts the suspension and says so. Silent if it was lifted or set
-// again meanwhile (a newer generation), or if the service stopped in the meantime.
 func (l *Deliverer) expireStale(d time.Duration, guard *counter, generation uint64) {
 	if l.Stop.Wait(d) {
 		return

@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// consentTool: a launcher that waits for consent until it is granted.
 type consentTool struct {
 	launcherTool
 	state  apiv3.LaunchConsentState
@@ -112,8 +111,6 @@ func TestConsentActionRefusals(t *testing.T) {
 	if res := run(c, o.Name()); res.Status != "rejected" || o.grants != 1 {
 		t.Errorf("refusal: %+v", res)
 	}
-	// Recorded, then the declaration fails (no server): still done, and the
-	// loop will declare again.
 	o = &consentTool{state: apiv3.LaunchConsentRequired}
 	c, _ = consentConnector(t, o, "detected")
 	c.noteDeclaredConsents(&DeclarationBodyPayload{Installations: []DeclarationInstallation{

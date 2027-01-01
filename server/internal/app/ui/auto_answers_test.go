@@ -105,8 +105,6 @@ func TestCorrectAutoAnswerRefusedInAClosedThread(t *testing.T) {
 	}
 }
 
-// correctionFactsStore is a card already answered: it has no open wait, so the
-// open facts are empty, and the settings are read for the signed-in person.
 type correctionFactsStore struct {
 	*autoAnswerStore
 	settingsFor int64

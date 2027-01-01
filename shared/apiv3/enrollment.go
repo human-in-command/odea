@@ -3,18 +3,15 @@ package apiv3
 // EnrollmentKind is the kind of an enrollment request (machine/application).
 type EnrollmentKind string
 
-// Enrollment kinds.
 const (
 	EnrollmentKindMachine     EnrollmentKind = "machine"
 	EnrollmentKindApplication EnrollmentKind = "application"
 )
 
-// AllEnrollmentKinds returns every enrollment kind.
 func AllEnrollmentKinds() []EnrollmentKind {
 	return []EnrollmentKind{EnrollmentKindMachine, EnrollmentKindApplication}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k EnrollmentKind) Valid() bool {
 	switch k {
 	case EnrollmentKindMachine, EnrollmentKindApplication:
@@ -28,7 +25,6 @@ func (k EnrollmentKind) Valid() bool {
 // installation code on POST /api/v3/enroll/installation/verify.
 type EnrollRepoState string
 
-// Installation verification states.
 const (
 	EnrollRepoStateExists  EnrollRepoState = "exists"
 	EnrollRepoStateFree    EnrollRepoState = "free"
@@ -36,7 +32,6 @@ const (
 	EnrollRepoStateRetired EnrollRepoState = "retired"
 )
 
-// AllEnrollRepoStates returns every installation verification state.
 func AllEnrollRepoStates() []EnrollRepoState {
 	return []EnrollRepoState{
 		EnrollRepoStateExists,
@@ -46,7 +41,6 @@ func AllEnrollRepoStates() []EnrollRepoState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s EnrollRepoState) Valid() bool {
 	switch s {
 	case EnrollRepoStateExists, EnrollRepoStateFree, EnrollRepoStateLinked, EnrollRepoStateRetired:

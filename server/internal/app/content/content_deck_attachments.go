@@ -11,10 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Multi-thread deck attachment and detachment.
-
-// --- Multi-thread document attachment (deck_threads) ---
-
 type AttachDeckOptions struct {
 	AccessMode string
 	Confirm    bool
@@ -77,8 +73,7 @@ func (s *Service) actorInThreadPolicyScope(ctx context.Context, actor domain.Act
 	}
 }
 
-// AttachDeck attaches a live document (accepting decks.id or legacy
-// documents.id) to targetThreadID inside a single transaction.
+// rawDocID is a decks.id or a legacy documents.id.
 func (s *Service) AttachDeck(ctx context.Context, actor domain.Actor, targetThreadID, rawDocID int64, opts AttachDeckOptions) (AttachDeckResult, error) {
 	var res AttachDeckResult
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -92,8 +87,6 @@ func (s *Service) AttachDeck(ctx context.Context, actor domain.Actor, targetThre
 	return res, nil
 }
 
-// AttachDeckInTx validates and records a deck_threads attachment inside an
-// existing transaction (used by AttachDeck, CreateThread, and LaunchSession).
 func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targetThreadID, rawDocID int64, opts AttachDeckOptions) (AttachDeckResult, error) {
 	accessMode, ref := domain.NormalizeDeckAccessMode(opts.AccessMode)
 	if ref != nil {
@@ -249,7 +242,6 @@ func (s *Service) attachDeckPolicy(ctx context.Context, rawDocID int64, now time
 	return deckID, info, nil
 }
 
-// checkAttachDeckActor refuses unauthenticated, gateway and unknown-kind actors.
 func checkAttachDeckActor(actor domain.Actor) error {
 	if !actor.IsAuthenticated() {
 		return domain.Unauthorized(apiv3.CodeMissingToken, "Authentication is required to attach a document.", "Authenticate as a participating session or operator.")
@@ -263,8 +255,6 @@ func checkAttachDeckActor(actor domain.Actor) error {
 	return nil
 }
 
-// attachDeckSessionFlags gathers a session actor's participation flags on the
-// origin, target and attached threads of a deck.
 func (s *Service) attachDeckSessionFlags(ctx context.Context, actor domain.Actor, targetThreadID int64, info contentports.DeckPolicyInfo) (bool, bool, bool, bool, error) {
 	var inOrigin, inAnyAttached, inTarget, isOriginCreator bool
 	if actor.Kind != domain.ActorSession || actor.AgentID <= 0 {
@@ -314,8 +304,7 @@ func (s *Service) attachDeckActorIDs(ctx context.Context, actor domain.Actor, no
 	return actorAgentID, actorSessionID, whoName, par, nil
 }
 
-// announceDeckAttachment records the system line of a fresh attachment and
-// returns its message id (0 when the deck was already attached).
+// The message id is 0 when the deck was already attached.
 func (s *Service) announceDeckAttachment(ctx context.Context, targetThreadID, deckID int64, info contentports.DeckPolicyInfo, accessMode, effectiveMode string, actorAgentID, actorSessionID *int64, whoName, par string, now time.Time, inserted bool) (int64, error) {
 	if !inserted {
 		return 0, nil
@@ -348,8 +337,6 @@ func (s *Service) announceDeckAttachment(ctx context.Context, targetThreadID, de
 	)
 }
 
-// detachDeckSessionFlags gathers a session actor's participation flags for a
-// detachment decision.
 func (s *Service) detachDeckSessionFlags(ctx context.Context, actor domain.Actor, targetThreadID, originThreadID, originCreator int64) (bool, bool, bool, error) {
 	var inOrigin, inTarget, isOriginCreator bool
 	if actor.Kind != domain.ActorSession || actor.AgentID <= 0 {
@@ -394,8 +381,7 @@ func (s *Service) announceDeckDetachment(ctx context.Context, actor domain.Actor
 	)
 }
 
-// DetachDeck detaches a document from targetThreadID. The origin thread can
-// never be detached (archive instead).
+// The origin thread can never be detached (archive instead).
 func (s *Service) DetachDeck(ctx context.Context, actor domain.Actor, targetThreadID, rawDocID int64) (DetachDeckResult, error) {
 	now := s.clock.Now().UTC()
 	var res DetachDeckResult
@@ -410,8 +396,6 @@ func (s *Service) DetachDeck(ctx context.Context, actor domain.Actor, targetThre
 	return res, nil
 }
 
-// detachDeckInTx runs the transactional part of a detachment: policy load,
-// permission decision, removal and the system announcement.
 func (s *Service) detachDeckInTx(ctx context.Context, actor domain.Actor, targetThreadID, rawDocID int64, now time.Time) (DetachDeckResult, error) {
 	targetPol, err := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, targetThreadID, now)
 	if err != nil {

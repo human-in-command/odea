@@ -55,7 +55,6 @@ func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.
 		t.Fatalf("insert msg2: %v", err)
 	}
 
-	// Predecessor participates with reads_from = 0 and has already received up to msg2ID.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, reads_from)
 		VALUES ($1, $2, $3, 'creator', $4, 0)
@@ -69,8 +68,8 @@ func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.
 		t.Fatalf("insert predecessor receipt: %v", err)
 	}
 
-	// 1. Handoff successor keeps reads_from = 0, can read full history via ListMessages,
-	//    and receives 0 historical messages from FetchUndeliveredItems.
+	// reads_from = 0 gives the successor the full history; it must still not be
+	// pushed to it again.
 	succSess, err := sessRepo.CreateSession(ctx, domain.Session{
 		AgentID:    agentAID,
 		Code:       "h" + suffix[:4],
@@ -156,9 +155,8 @@ func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.
 		}
 	}
 
-	// 2. JoinThread keeps reads_from = 0 for full history reading while seeding
-	//    thread_receipts so FetchUndeliveredItems does not replay historical messages,
-	//    even when the joining session has an older inbox_msg_cursor.
+	// JoinThread seeds thread_receipts so that history is not replayed, even when
+	// the joining session has an older inbox_msg_cursor.
 	joinerSess, err := sessRepo.CreateSession(ctx, domain.Session{
 		AgentID:    agentBID,
 		Code:       "j" + suffix[:4],
@@ -218,8 +216,8 @@ func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.
 		}
 	}
 
-	// 3. AutoJoinSpawnedSession keeps reads_from = 0 and seeds thread_receipts
-	//    to briefMessageID - 1 so the brief is delivered without replaying older history.
+	// Receipts are seeded to briefMessageID - 1: the brief is delivered without
+	// replaying older history.
 	var briefMsgID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
@@ -526,7 +524,7 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 		t.Fatalf("insert session B participant: %v", err)
 	}
 
-	// 1. Two abandoned MANUAL handoffs on sessAID must NOT count in the auto guard.
+	// Abandoned manual handoffs do not count in the auto guard.
 	due := now.Add(5 * time.Minute)
 	for i := 1; i <= 2; i++ {
 		hm, err := orchRepo.CreateHandoff(ctx, domain.Handoff{
@@ -555,7 +553,7 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 		t.Fatalf("GetSessionAutoHandoffGuard(A).AbandonedCount = %d, want 0 for manual abandons", guardA.AbandonedCount)
 	}
 
-	// 2. Two abandoned AUTO handoffs on sessBID count in the guard, with no suspension line.
+	// Automatic ones count, and post no suspension line.
 	for i := 1; i <= 2; i++ {
 		ha, err := orchRepo.CreateHandoff(ctx, domain.Handoff{
 			SessionID:       sessBID,
@@ -597,8 +595,7 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 		t.Fatalf("breaker suspension lines = %d, want exactly 1 when the breaker trips", suspendedLines)
 	}
 
-	// 3. The derived breaker keeps blocking: even past the one-hour abandon
-	//    cooldown, a metrics tick must not trigger another automatic handoff.
+	// The derived breaker keeps blocking past the one-hour abandon cooldown.
 	clk.Advance(2 * time.Hour)
 	machActor := domain.Actor{
 		Kind:        domain.ActorMachine,

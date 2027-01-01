@@ -8,7 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// It returns false when a field needs the tolerant JSON fallback reader.
 func NormalizeDeliveryItem(it apiv3.DeliveryItem) (Message, bool) {
 	if it.Cursor == "" {
 		return Message{}, false

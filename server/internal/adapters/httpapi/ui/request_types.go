@@ -239,7 +239,7 @@ type uiLaunchBody struct {
 	ConfirmUntestedVersion bool `json:"confirm_untested_version" api:"default=false"`
 	// ConfirmRunning approves the launch while a chain of this requester is
 	// still alive for the same thread and role (#1007 C).
-	ConfirmRunning bool `json:"confirm_running" api:"hidden"`
+	ConfirmRunning bool `json:"confirm_running" api:"default=false"`
 }
 
 type previewBody struct {

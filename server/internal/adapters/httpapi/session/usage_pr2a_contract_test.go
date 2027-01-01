@@ -185,25 +185,21 @@ func TestUsageEndpointAccessControlAndSpaceIsolation(t *testing.T) {
 	}
 	rt := newUsageTestRouter(repo, now, spaces)
 
-	// 1. Anonymous caller rejected with 401.
 	if rec := callRouterHandler(t, rt.handleUsage, domain.Actor{Kind: domain.ActorAnonymous}, "/api/v3/usage"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous GET /api/v3/usage = %d, want 401", rec.Code)
 	}
 
-	// 2. Machine token without X-Odea-Session rejected with 403.
 	machineActor := domain.Actor{Kind: domain.ActorMachine, UserID: 7, MachineID: 1, MachineName: "box"}
 	if rec := callRouterHandler(t, rt.handleUsage, machineActor, "/api/v3/usage"); rec.Code != http.StatusForbidden {
 		t.Fatalf("machine GET /api/v3/usage = %d, want 403", rec.Code)
 	}
 
-	// 3. Agent session rejected on /api/v3/ui/usage with 403.
 	sessActor := domain.Actor{Kind: domain.ActorSession, UserID: 7, SessionID: 999, AgentID: 3}
 	if rec := callRouterHandler(t, rt.handleUIUsageParity, sessActor, "/api/v3/ui/usage"); rec.Code != http.StatusForbidden {
 		t.Fatalf("session GET /api/v3/ui/usage = %d, want 403", rec.Code)
 	}
 
-	// 4. Agent session in "work" calling /api/v3/usage (with context=all or context=personal)
-	// strictly queries ownerUserID=7 and never sees "personal" session 102.
+	// An agent session pinned to "work" never sees "personal" session 102, whatever ?context says.
 	for _, target := range []string{"/api/v3/usage?window=24h", "/api/v3/usage?window=24h&context=all", "/api/v3/usage?window=24h&context=personal"} {
 		repo.queriedOwners = nil
 		rec := callRouterHandler(t, rt.handleUsage, sessActor, target)
@@ -230,7 +226,7 @@ func TestUsageEndpointAccessControlAndSpaceIsolation(t *testing.T) {
 		}
 	}
 
-	// 4b. Handoffs and subscriptions are owner-wide and not bounded to spaces: an agent never gets them.
+	// Handoffs and subscriptions are owner-wide and not bounded to spaces: an agent never gets them.
 	agentBody := callRouterHandler(t, rt.handleUsage, sessActor, "/api/v3/usage?window=24h").Body.String()
 	for _, owned := range []string{`"handoffs":{`, `"subscriptions":{`} {
 		if strings.Contains(agentBody, owned) {
@@ -241,7 +237,6 @@ func TestUsageEndpointAccessControlAndSpaceIsolation(t *testing.T) {
 		t.Fatalf("agent headline handoff counts must be null, not 0: %s", agentBody)
 	}
 
-	// 5. Owner operator with context=work sees the exact same single session 101 as the work agent.
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "owner"}
 	opRec := callRouterHandler(t, rt.handleUsage, opActor, "/api/v3/usage?window=24h&context=work")
 	if opRec.Code != http.StatusOK {
@@ -305,7 +300,6 @@ func TestUsageRoutesParityFiltersSliceAndQueryValidation(t *testing.T) {
 	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{})
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
-	// Validation errors -> 422.
 	for _, bad := range []string{
 		"/api/v3/usage?billing_tier=tier",
 		"/api/v3/usage?group_by=tier",
@@ -321,7 +315,6 @@ func TestUsageRoutesParityFiltersSliceAndQueryValidation(t *testing.T) {
 		}
 	}
 
-	// Parity between GET /api/v3/usage and GET /api/v3/ui/usage on sliced, grouped query.
 	q := "?window=24h&slice_from=" + sliceFrom + "&slice_to=" + sliceTo + "&metric=input&group_by=billing_tier"
 	recAPI := callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage"+q)
 	recUI := callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage"+q)
@@ -409,7 +402,6 @@ func TestUsageAgentWithUnknownCallerSpacesFailsClosed(t *testing.T) {
 		t.Fatalf("agent with unknown spaces saw %d sessions, want 0", len(out.Sessions))
 	}
 
-	// Caller with AllSpaces sees the work session.
 	rt = newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{101: {Keys: []string{"work"}}, 999: {AllSpaces: true}})
 	rec = callRouterHandler(t, rt.handleUsage, sessActor, "/api/v3/usage?window=24h&context=all")
 	out = apiv3.UsageResponse{}
@@ -764,8 +756,6 @@ func TestUIUsageFilterOptionsAndRedundantReadCuts(t *testing.T) {
 	})
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 
-	// GET /api/v3/ui/usage with active facet filters must keep full pre-facet
-	// filter_options, skip lineage & message counts, and still request cache minutes.
 	recUI := callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage?window=24h&billing_tier=paid&tool=claude&project=odea")
 	if recUI.Code != http.StatusOK {
 		t.Fatalf("GET /api/v3/ui/usage = %d: %s", recUI.Code, recUI.Body.String())
@@ -929,7 +919,6 @@ func TestUsageEndpointsEstimatedCostUSDParity(t *testing.T) {
 	}
 	checkFull("/api/v3/ui/usage", uiCosts)
 
-	// Sliced query: both endpoints must compute slice cost ($4.00 for bar 40's 1M input).
 	sliceQuery := "?window=24h&slice_from=" + sliceFrom + "&slice_to=" + sliceTo
 	var apiSliced apiv3.UsageResponse
 	_ = json.Unmarshal(callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage"+sliceQuery).Body.Bytes(), &apiSliced)

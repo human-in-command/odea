@@ -61,8 +61,6 @@ func (h *Handler) handleUIUsageModels(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-// usageModelsInput takes from the usage view what the comparison needs: the
-// rows of the sessions list, the sessions Odea started and each paid plan's window.
 func usageModelsInput(view usageComputedView, since time.Time) domain.UsageModelsInput {
 	in := domain.UsageModelsInput{
 		Since:    since,

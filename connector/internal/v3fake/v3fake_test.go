@@ -10,7 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// report keeps what the fake would have failed a test with.
 type report struct {
 	testing.TB
 	said []string

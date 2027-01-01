@@ -12,8 +12,6 @@ import (
 // successor, fixed on what the untyped maps wrote (#1778): a field that is
 // always there stays there when empty, an optional one stays absent.
 
-// withoutInstruction replaces the instruction, a long text of its own, so the
-// rest of the parameters is compared byte for byte.
 func withoutInstruction(t *testing.T, raw []byte) string {
 	t.Helper()
 	var p struct {

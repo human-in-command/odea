@@ -51,8 +51,6 @@ func (s *Service) resolveInstallationAccountInTx(txCtx context.Context, actor do
 	})
 }
 
-// parallelAccountsOfItem is the fact the connector declared on an installation
-// item; an item that carries none is unknown.
 func parallelAccountsOfItem(item InstallationItemInput) domain.ParallelAccountsFact {
 	if p := parallelAccountsBoolOfItem(item); p != nil {
 		if *p {
@@ -192,8 +190,6 @@ func (s *Service) resolveInstallationLegacyAccountInTx(txCtx context.Context, ac
 	return &id, nil
 }
 
-// declaredModelList is the model list of an incoming declaration, as declared;
-// nil when it has none.
 func declaredModelList(declaration map[string]json.RawMessage) []byte {
 	doc, err := json.Marshal(declaration)
 	if err != nil {

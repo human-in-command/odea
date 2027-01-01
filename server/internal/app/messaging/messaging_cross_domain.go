@@ -26,7 +26,6 @@ func (s *Service) IsTeamThread(ctx context.Context, threadID int64) (bool, error
 	return th.Scope == domain.ThreadScopeTeam || (th.TeamID != nil && *th.TeamID > 0), nil
 }
 
-// AdmitTeamSession grants thread admission when a launched session's owner is a team member.
 func (s *Service) AdmitTeamSession(ctx context.Context, threadID, agentID, ownerUserID int64, now time.Time) error {
 	if !s.IsConfigured() || s.stores.TeamMembership == nil {
 		return nil
@@ -45,8 +44,6 @@ func (s *Service) AdmitTeamSession(ctx context.Context, threadID, agentID, owner
 	return s.stores.ThreadGrants.GrantThreadAgent(ctx, threadID, agentID, ownerUserID, now)
 }
 
-// ResolveSoleOpenParticipantThread returns the ID of the caller's sole open
-// thread when they participate in exactly one.
 func (s *Service) ResolveSoleOpenParticipantThread(ctx context.Context, actor domain.Actor) (int64, bool) {
 	if !s.IsConfigured() {
 		return 0, false
@@ -74,8 +71,6 @@ func (s *Service) IsTeamMember(ctx context.Context, teamID, userID int64) (bool,
 	return s.stores.TeamMembership.IsTeamMember(ctx, teamID, userID)
 }
 
-// HasParticipant reports whether agentID (either with sessionID or whole-agent)
-// participates in threadID.
 func (s *Service) HasParticipant(ctx context.Context, threadID, agentID, sessionID int64) (bool, error) {
 	if sessionID > 0 {
 		if _, ok, err := s.stores.ParticipantReads.FindParticipant(ctx, threadID, agentID, &sessionID); err != nil {
@@ -97,12 +92,10 @@ func (s *Service) LoadMessage(ctx context.Context, messageID int64) (domain.Mess
 	return s.stores.MessageReads.GetMessage(ctx, messageID)
 }
 
-// CreateMessageInTx inserts a message inside an active transaction.
 func (s *Service) CreateMessageInTx(txCtx context.Context, m domain.Message) (domain.Message, error) {
 	return s.stores.MessageWrites.CreateMessage(txCtx, m)
 }
 
-// AddReactionInTx inserts a reaction inside an active transaction.
 func (s *Service) AddReactionInTx(txCtx context.Context, r domain.Reaction) (domain.Reaction, bool, error) {
 	return s.stores.Reactions.AddReaction(txCtx, r)
 }

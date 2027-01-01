@@ -69,9 +69,6 @@ func TestSetUpServiceClearsPendingUpdateTrial(t *testing.T) {
 	}
 }
 
-// Ticking an excluded tool again. The service still says "exclu" as long as
-// it has not applied the choices; the check waits. Another reason is already
-// the judgement.
 func TestChoicesNotYetRead(t *testing.T) {
 	excluded := "cursor-ide : lancer non (" + connector.DecisionSentence(connector.IsExcluded) + ") ; terminer non (" + connector.DecisionSentence(connector.IsExcluded) + ")"
 	if !choicesNotYetRead([]string{excluded}) {

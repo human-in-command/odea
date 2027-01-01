@@ -51,7 +51,6 @@ func (s *Service) postCreditAlert(
 					continue
 				}
 			}
-			// Deduplicate once per (thread_id, provider, reset_cycle).
 			if !s.claimCreditAlertSlot(ctx, 0, tid, provider, resetKey, now) {
 				continue
 			}
@@ -244,9 +243,7 @@ func (s *Service) claimCreditResetWakeSlot(ctx context.Context, ownerID, machine
 	return true
 }
 
-// creditFailoverInputs holds the inputs loaded for one owner's credit
-// failover evaluation. A nil result with a nil error means there is nothing
-// to evaluate for this owner.
+// A nil result with a nil error means there is nothing to evaluate for this owner.
 type creditFailoverInputs struct {
 	accounts      []domain.ToolAccount
 	quotas        []domain.QuotaWindow
@@ -363,8 +360,6 @@ func (s *Service) creditSessionPresences(ctx context.Context, sessions []workerp
 	return presences, nil
 }
 
-// wakeCreditResetMachines wakes machines whose credit-paused sessions had an
-// exhausted window pass resets_at + CreditResetWakeDelay and are unblocked.
 func (s *Service) wakeCreditResetMachines(ctx context.Context, ownerID int64, inputs *creditFailoverInputs, now time.Time) (int, []pendingMachineEvent) {
 	effects := 0
 	var machineEvents []pendingMachineEvent

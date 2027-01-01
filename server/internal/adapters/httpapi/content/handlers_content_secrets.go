@@ -53,7 +53,6 @@ func (h *Handler) handleUIEntrustSecret(writer http.ResponseWriter, request *htt
 		Secret:              string(body.Value),
 		Note:                body.Note,
 		Label:               body.Label,
-		ForHuman:            body.ForHuman,
 		RecipientSessionIDs: body.RecipientSessionIDs,
 		TTLMinutes:          body.TTLMinutes,
 	})

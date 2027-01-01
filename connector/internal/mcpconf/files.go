@@ -13,8 +13,6 @@ import (
 	"time"
 )
 
-// An approved folder that is not a git repository has nothing to exclude from:
-// that case alone is not an error; every other git failure is.
 func ExcludeGitPath(folder, relPath string) error {
 	out, code, stderr, err := runGit(folder)
 	if err != nil {
@@ -63,7 +61,6 @@ func ExcludeGitPath(folder, relPath string) error {
 
 type gitRunner func(folder string) (stdout string, exitCode int, stderr string, err error)
 
-// runGit is replaced by tests: a unit test starts no process.
 var runGit gitRunner = realGit
 
 func realGit(folder string) (string, int, string, error) {
@@ -81,8 +78,7 @@ func realGit(folder string) (string, int, string, error) {
 	return string(out), 0, stderr.String(), err
 }
 
-// notGitRepo reports whether git's own refusal says the folder is outside any
-// repository (exit status 128 with the C-locale "not a git repository").
+// git's own refusal outside a repository: exit status 128 and the C-locale message "not a git repository".
 func notGitRepo(exitCode int, stderr string) bool {
 	return exitCode == 128 && strings.Contains(stderr, "not a git repository")
 }

@@ -1,11 +1,7 @@
 package connector
 
-// The tools' hooks (contrat.Hooks) were only set at `odea installer` — a
-// machine whose settings file for a tool was missing (ZCode on a Windows
-// machine: no ~/.zcode/cli/config.json) or whose hooks were badly quoted
-// declared no session, until the next installation by hand. The connector
-// makes sure of it at its startup, hence after each update, and as soon as the
-// owner confirms a tool (HookConfirmedTools).
+// Hooks are only set at odea installer: a tool whose settings file is missing (ZCode on Windows: ~/.zcode/cli/config.json) or whose hooks are badly quoted declared no session.
+// The connector repairs them at startup, after each update, and when the owner confirms a tool.
 
 import (
 	"fmt"
@@ -15,15 +11,8 @@ import (
 	"odea/connector/internal/state"
 )
 
-// RepairHooks sets the hooks of the tools the owner confirmed where they are
-// missing or incomplete (or quoted differently from today), the way a rerun of
-// `odea installer` does (bilan.go, reparer): backup of the file before any
-// write, foreign hooks untouched (hooks.Merge). A tool still to be confirmed
-// is left alone: nothing is written in its settings without the owner's
-// choice. An excluded tool is neither set again nor removed here (removal
-// stays with installation). To be called once the choices are read
-// (ReadConfig) and the tool detected. Returns one log line per repaired or
-// failed tool; nothing if everything is in place.
+// Writes only for tools the owner confirmed, and only where hooks are missing or quoted differently: a backup comes before any write, foreign hooks stay (hooks.Merge).
+// A tool still to confirm, or excluded, is left alone: nothing is written to its settings without the owner's choice; removal stays with installation.
 func (c *Connector) RepairHooks() []string {
 	c.hooksMu.Lock()
 	defer c.hooksMu.Unlock()
@@ -33,12 +22,8 @@ func (c *Connector) RepairHooks() []string {
 	return append(lines, c.repairHooks("repaired at startup", func(name string) bool { return confirmed[name] })...)
 }
 
-// renameFormerHooks: rewrites the former event names of the hooks the tools own,
-// for every tool that has some, confirmed or not: nothing is added and no foreign
-// hook is touched (contract.FormerHooks). A file that cannot be written leaves
-// the connector running and the hook as it was (the shims still accept the former
-// names); the failure is reported. hooksMu is held. Returns one log line per tool
-// rewritten or failed.
+// Rewrites the former hook event names for every tool, confirmed or not: nothing is added and no foreign hook is touched.
+// A file that cannot be written is only reported: the shims still accept the former names. Called with hooksMu held.
 func (c *Connector) renameFormerHooks() []string {
 	var lines []string
 	for _, o := range c.Tools {
@@ -65,9 +50,6 @@ func (c *Connector) renameFormerHooks() []string {
 	return lines
 }
 
-// HookConfirmedTools sets the hooks of the tools the owner confirmed since the
-// last call (or RepairHooks): the sessions opened in them show without waiting
-// for a restart. Called by Loop; does nothing unless HooksOnConfirm.
 func (c *Connector) HookConfirmedTools() []string {
 	if !c.HooksOnConfirm {
 		return nil
@@ -85,7 +67,6 @@ func (c *Connector) HookConfirmedTools() []string {
 	return nil
 }
 
-// confirmedTools: the tools the owner confirmed and that are on the machine.
 func (c *Connector) confirmedTools() map[string]bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -98,8 +79,7 @@ func (c *Connector) confirmedTools() map[string]bool {
 	return out
 }
 
-// repairHooks: the work of RepairHooks on the tools that `selected` keeps; `done`: what
-// the log says of a tool whose hooks were written. hooksMu is held.
+// Called with hooksMu held.
 func (c *Connector) repairHooks(done string, selected func(name string) bool) []string {
 	var lines []string
 	var join []contract.Joins

@@ -1,5 +1,3 @@
-// The tools: the Tool interface (mandatory, without capability) and the
-// optional capabilities (two methods each: the operation, its precondition).
 package contract
 
 import (
@@ -8,62 +6,46 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Tool: mandatory to be registered.
 type Tool interface {
-	Name() string      // "claude-code" (agent_type)
-	ShortName() string // "claude"
-	Label() string     // "Claude Code" — displayed (welcome sheet, summaries)
+	Name() string
+	ShortName() string
+	Label() string
 	DetectInstallation() (*Installation, error)
 	LocalSession(ref SessionRef) (*LocalSession, *No)
 	Version(s *LocalSession) string
 }
 
-// Delivers: odea/session.wake.push.
 type Delivers interface {
 	OpenDelivery(s *LocalSession, sig Signal) (Delivery, error)
 	DeliverCondition(s *LocalSession) string
 }
 
-// ReadsContext: odea/session.context.read.
 type ReadsContext interface {
 	ReadContext(s *LocalSession) (*Context, error)
 	ReadContextCondition(s *LocalSession) string
 }
 
-// ReadsModel: odea/session.model.read.
 type ReadsModel interface {
 	ReadModel(s *LocalSession) (string, error)
 	ReadModelCondition(s *LocalSession) string
 }
 
-// ReadsReasoning: the reasoning level the session serves, read with its
-// model (under odea/session.model.read, without a capability of its own);
-// "": unknown. Optional: only ZCode holds it.
 type ReadsReasoning interface {
 	ReadReasoning(s *LocalSession) string
 }
 
-// SetsReasoning: odea/session.effort.set — change on the fly the
-// reasoning level the living session serves; the effect shows at the next
-// turn (the measurement only moves at the rendered turn). The condition says
-// why it cannot (a session without the on-the-fly operation), "": nothing to
-// say — it receives nil at the declaration of an installation (installation
-// scope): the tool then knows no session yet. Errors of the operation:
-// *Refusal, *Failure. Optional: only ZCode holds it.
+// The effect shows at the next turn: the measurement only moves at the rendered turn.
+// At an installation's declaration it receives nil: no session is known yet.
 type SetsReasoning interface {
 	SetReasoning(s *LocalSession, level string) error
 	SetReasoningCondition(s *LocalSession) string
 }
 
-// ReadsTurnState: odea/session.busy.read.
 type ReadsTurnState interface {
 	ReadTurnState(s *LocalSession) (inTurn bool, known bool, err error)
 	ReadTurnStateCondition(s *LocalSession) string
 }
 
-// The states of a session's activity, distinct from its reachability: it is
-// working (a turn in progress), it is waiting for someone (a permission, a
-// question), it is doing nothing, or we do not know.
 const (
 	ActivityWorking = "working"
 	ActivityWaiting = "waiting"
@@ -78,12 +60,8 @@ const MaxActivityDetail = 40
 // permission, the same as the server.
 const MaxPermissionDescription = 500
 
-// Activity: what the session is doing now. Detail: a short word, never
-// content of the conversation; Since: when the state started (ISO), ""
-// unknown. When the session is waiting for a permission, PermissionTool
-// ("Bash") and PermissionDescription (the command) say what it is asking —
-// content of the conversation, sent only for the owner's "For You" card; ""
-// unknown.
+// Detail is a short word, never conversation content.
+// PermissionDescription is conversation content, sent only for the owner's "For You" card.
 type Activity struct {
 	State                 string
 	Detail                string
@@ -107,78 +85,52 @@ type ReportsExhaustedPlan interface {
 	OnPlanExhausted(fn func(provider, window string, resume time.Time, detail string))
 }
 
-// Tokens: the tokens consumed by the session since its start, cumulated —
-// input outside cache, output (always including reasoning/thinking tokens),
-// cache read, cache written (WithCacheWrite false: the tool's provider does
-// not report cache writes) — and the requests to the model (WithRequests
-// false: the tool does not count them). Never the content of the
-// conversation: only its counters.
+// Only counters, never conversation content.
+// Cache writes and requests stay absent when the tool does not report them (WithCacheWrite, WithRequests false).
 type Tokens struct {
 	Input, Output, CacheRead, CacheWrite int64
 	Requests                             int64
 	WithCacheWrite                       bool
 	WithRequests                         bool
-	// The cache writes by retention (5 minutes, 1 hour), only when the tool
-	// reports the breakdown (WithCacheWriteSplit false: unknown, sent as
-	// absent — never a guessed default), and the request-weighted mean of the
-	// prompt tokens per call over exactly the counted Requests
-	// (WithPromptPerCall false: not measured).
+	// Cache writes by retention: sent as absent unless the tool reports the split (WithCacheWriteSplit), never a guessed default.
+	// Mean prompt tokens per call over the counted Requests: absent unless WithPromptPerCall.
 	CacheWrite5m, CacheWrite1h int64
 	WithCacheWriteSplit        bool
 	PromptTokensPerCall        int64
 	WithPromptPerCall          bool
-	// The exact cumulative sum of the prompt tokens over the counted Requests
-	// (WithPromptTotal false: not measured, sent as absent).
+	// Sent as absent, not zero, when the tool does not measure it (WithPromptTotal false).
 	PromptTokens    int64
 	WithPromptTotal bool
 }
 
-// ReadsTokens: odea/session.tokens.read. nil: nothing counted yet.
 type ReadsTokens interface {
 	ReadTokens(s *LocalSession) (*Tokens, error)
 	ReadTokensCondition(s *LocalSession) string
 }
 
-// AnswersPermission: odea/session.permission.answer. The tool calls the hook
-// shim at each permission it asks; the hook shim declares it to Odea
-// through the machine's service (PermissionService), waits for the human's
-// answer, and hands it to the tool through AnswerPermission. The connector
-// never decides: without an answer from Odea (cut, silent, expired),
-// nothing is returned and the tool's dialog stays.
+// The connector never decides: without Odea's answer (cut, silent, expired), nothing is returned and the tool's dialog stays.
 type AnswersPermission interface {
-	// AnswerPermission: what the hook shim writes to the tool for this
-	// decision (allow: this time only; deny: with the reason). nil: nothing
-	// to write.
+	// allow applies to this time only; deny carries the reason.
 	AnswerPermission(allow bool, pattern string) []byte
 	AnswerPermissionCondition(s *LocalSession) string
 }
 
-// Compacts: odea/session.compact.trigger.
 type Compacts interface {
 	Compact(s *LocalSession) error
 	CompactCondition(s *LocalSession) string
 }
 
-// Launches: odea/host.session.spawn. Errors: *Refusal, *Failure.
 type Launches interface {
 	Launch(l Launch) (*LaunchedSession, error)
 	LaunchCondition(inst *Installation) string
 }
 
-// AsksLaunchConsent: optional, without capability — a tool that refuses to be
-// launched until the machine's owner has accepted something there once.
 type AsksLaunchConsent interface {
-	// LaunchConsent: what a session launched with this permission mode, these
-	// environment additions and in this folder ("": no precise one) would find.
-	// nil: nothing to ask for, or it cannot be told — launch as usual.
 	LaunchConsent(permission string, env map[string]string, folder string) *apiv3.LaunchConsent
-	// GrantLaunchConsent records the consent on the machine, only on its
-	// owner's request; one line says what was done. Errors: *Refusal (nothing
-	// was written), *Failure.
+	// Recorded on the machine only on its owner's request; a refusal writes nothing.
 	GrantLaunchConsent(permission string, env map[string]string) (string, error)
 }
 
-// TerminateTarget identifies a spawned session to terminate.
 type TerminateTarget struct {
 	Job            string
 	Binary         string
@@ -189,67 +141,47 @@ type TerminateTarget struct {
 	StopLeftovers bool
 }
 
-// Terminates: odea/session.terminate.
 type Terminates interface {
 	Terminate(target TerminateTarget) (string, error)
 	TerminateCondition(inst *Installation) string
 }
 
-// The sub-capabilities of odea/session.terminate: the machine finds a
-// session it did not spawn again by its tool key, or by its process.
 const (
 	ModeKey = "key"
 	ModePID = "pid"
 )
 
-// EndOutsideLaunch: an odea/session.terminate action for a session the
-// machine did not spawn (`parameters.mode` = "outside_launch", contract in
-// Odea's README, spawn and terminate section). Zero: unknown.
+// An action for a session the machine did not spawn (parameters.mode "outside_launch"; Odea's README holds the contract).
 type EndOutsideLaunch struct {
-	By         string // ModeKey or ModePID
+	By         string
 	SessionKey string
 	PID        int
 	Cwd        string
-	SessionID  int64 // the Odea number of the session
+	SessionID  int64
 	Code       string
 }
 
-// ReportedEnd: what TerminateOutsideLaunch did. Key: the key of the stopped
-// session (read in the registry if the action did not carry it), to free its
-// delivery.
 type ReportedEnd struct {
 	Key    string
 	Detail string
 }
 
-// TerminatesOutsideLaunch: optional, the termination of a session the machine
-// did not spawn. The modes it holds are declared through SubCapabilities (on
-// odea/session.terminate); the connector only calls with a declared mode.
-// Errors: *Refusal (nothing was stopped), *Failure.
+// Only called with a mode declared through SubCapabilities on odea/session.terminate.
 type TerminatesOutsideLaunch interface {
 	TerminateOutsideLaunch(f EndOutsideLaunch) (*ReportedEnd, error)
 }
 
-// ListsSessions: odea/host.sessions.list.
 type ListsSessions interface {
 	ListSessions() ([]LocalSession, error)
 	ListSessionsCondition(inst *Installation) string
 }
 
-// TurnsInFlight: optional, without capability — the turns the tool has in
-// flight for the connector (ZCode: a held conversation in the middle of a
-// turn in its engine), one label per turn; empty: none. The connector's
-// update waits until there are none before restarting it (a restart kills
-// the engines of the control group and loses the turn in flight).
-// cursor-agent: the turns that would die with the service (Windows, macOS,
-// Linux without scope). A turn already out of the group does not appear
-// there: the restarted connector readopts it.
+// Labels of the turns that die with the connector's restart (its control group; cursor-agent on Windows, macOS, and Linux without scope).
+// The update waits until none are left. A turn already out of the group is not listed: the restarted connector readopts it.
 type TurnsInFlight interface {
 	TurnsInFlight() []string
 }
 
-// ResumesTurns: optional, without capability. At the connector's startup,
-// the tool takes back the turns that survived it.
 type ResumesTurns interface {
 	ResumeTurns()
 }
@@ -261,92 +193,59 @@ type AdapterName interface {
 	Adapter() string
 }
 
-// CredentialsPath: optional, the tool's credentials file that a provider
-// reads (ZCode: ~/.zcode/v2/credentials.json, read by Z.ai) — resolved by
-// the connector, which already builds both (it replaces a direct import of
-// the adapter by `internal/providers`, which pulled all of ZCode, SQLite
-// included, for this single constant).
+// The credentials file a provider reads (ZCode: ~/.zcode/v2/credentials.json, read by Z.ai), resolved by the connector.
+// Resolved there so internal/providers does not import the adapter, which would pull SQLite in for one constant.
 type CredentialsPath interface {
 	CredentialsPath() string
 }
 
-// SessionQuotas: optional, plan quotas observed by a tool adapter in session
-// (Codex daemon `account/rateLimits/updated`), read by its provider adapter
-// (`OpenAI`). Resolved by the connector so `internal/providers` does not
-// import a tool adapter directly.
+// Plan quotas seen in session (Codex daemon account/rateLimits/updated), read by the OpenAI provider adapter.
+// Resolved by the connector so internal/providers does not import a tool adapter.
 type SessionQuotas interface {
 	Providers() []string
 	ReadSessionQuotas() *Quotas
 }
 
-// PlanQuotas: optional, plan quotas a tool adapter reads on demand from its
-// own client, without a session (Grok Build `_x.ai/billing`), for the
-// provider adapter that has no endpoint of its own. A Failure says why the
-// figures are unknown. Resolved by the connector like SessionQuotas.
+// Read on demand without a session (Grok Build _x.ai/billing), for a provider adapter with no endpoint of its own.
+// A Failure says why the figures are unknown.
 type PlanQuotas interface {
 	Providers() []string
 	PlanQuotasCondition() string
-	// PlanQuotasEnv is the environment the client is asked in: it says which
-	// login the figures belong to.
 	PlanQuotasEnv() []string
 	ReadPlanQuotas() (*Quotas, error)
 }
 
-// RateLimitsRecorder: optional, receives rate-limit snapshots reported by a
-// tool's status line hook shim (`SignalRateLimits`).
 type RateLimitsRecorder interface {
 	RecordRateLimits(data any, at time.Time)
 }
 
-// ToolFields: the fields a tool adds to the declaration body (POST
-// /api/v3/sessions, outside pause), named rather than set by side effect on a
-// JSON object. `Shell` is already formatted by the tool (base name,
-// truncated, without `.exe`); "": nothing to add. The system
-// (os/kernel/arch/wsl/version) is not repeated here: the caller
-// (`delivery`) already has it, it is the one that merges with `Shell` in
-// the `systeme` sub-object. `PID` 0: no pid (Odea refuses a zero pid).
+// PID 0 means no pid: Odea refuses a zero pid.
+// Shell is formatted by the tool (base name, truncated, no .exe); the caller merges the system fields.
 type ToolFields struct {
 	PID   int
 	Shell string
 }
 
-// DeclarationFields: optional, the fields the tool itself adds to the
-// declaration body (POST /api/v3/sessions, outside pause) beyond the common
-// fields (Claude Code: the pid and its system; ZCode adds none — one ZCode
-// process carries several sessions, the pid does not designate its own).
+// ZCode adds none: one ZCode process carries several sessions, so its pid does not designate one.
 type DeclarationFields interface {
 	AddFields(sig Signal) ToolFields
 }
 
-// SignalFix: optional, the tool corrects an already validated hook shim
-// signal, before it serves (declaration, pause, liaison) — Claude Code: the
-// role of a session served by its daemon does not come from its environment,
-// inherited from the daemon, but from the table of spawns.
+// Claude Code: the role of a session served by its daemon comes from the table of spawns, not its environment, which the daemon passes on.
 type SignalFix interface {
 	FixSignal(sig Signal) Signal
 }
 
-// ExtraSource: optional, a welcome source (SessionStart hook…)
-// specific to the tool, besides the common sources (ZCode: "invite", the
-// UserPromptSubmit hook shim that gives deliverer and watch again).
 type ExtraSource interface {
 	ValidSource(source string) bool
 }
 
-// ChecksProcess: optional, the tool can say whether a command line really
-// is one of its processes (ZCode: its `zcode.cjs` CLI, or the application's
-// `zcode-cli` process) — used to check that the pid passed by a hook shim
-// signal is plausible.
 type ChecksProcess interface {
 	IsProcess(argv []string) bool
 }
 
-// IdentificationHints: optional, the environment variables by which a
-// session of the tool can be designated explicitly (besides
-// ODEA_SESSION_ID/CODE and process ancestry): Claude Code →
-// CLAUDE_CODE_SESSION_ID, ZCode → ZCODE_SESSION_ID, Codex → CODEX_THREAD_ID.
-// Each one must also be in the hints of the grammar (connector/grammar/):
-// the `odea` command forwards only those (tools' tests check it).
+// The odea command forwards only the variables in the grammar hints (connector/grammar/): each one listed here must be there too.
+// Claude Code: CLAUDE_CODE_SESSION_ID; ZCode: ZCODE_SESSION_ID; Codex: CODEX_THREAD_ID.
 type IdentificationHints interface {
 	IdentificationVariables() []string
 }

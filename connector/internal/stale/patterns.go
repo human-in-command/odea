@@ -1,6 +1,4 @@
-// Package stale finds what on the machine still describes the old Agora. The
-// detection, the installer's step and the tests share the list Patterns; the
-// removal offered to the human keeps its strict rules (installation.V1Skill).
+// The removal offered to the human keeps its strict rules (installation.V1Skill).
 // A pattern that comes live again must leave the list (TestNoLivePattern).
 package stale
 
@@ -10,10 +8,8 @@ type Pattern struct {
 	Text string
 }
 
-// V1Routes: the routes only a v1 API skill names; installation.V1Skill reads them here.
 var V1Routes = []string{"/conversations", "X-Agora-Agent", "X-Agora-Repo", "/onboarding/claude"}
 
-// Patterns: the texts looked for; Find reports them in this order.
 var Patterns = []Pattern{
 	{"agora-watch"},
 	{"agora-relay"},
@@ -26,16 +22,13 @@ var Patterns = []Pattern{
 	{"X-Agora-Repo"},
 	{"/conversations"},
 	{"/onboarding/claude"},
-	// The guides of the v1 wake-up (old "## Agora" sections of
-	// repositories). Not `/onboarding/` alone: `/v2/onboarding/agora/…`
-	// serves the connector updates.
+	// Not `/onboarding/` alone: `/v2/onboarding/agora/…` serves the connector updates.
 	{"/onboarding/watching"},
 	{"/onboarding/guides"},
 }
 
 const MaxLines = 10
 
-// Find returns the numbers of the lines (MaxLines at most) and the patterns found, in Patterns order.
 func Find(content string) (lines []int, patterns []string) {
 	seenSet := map[string]bool{}
 	for i, l := range strings.Split(content, "\n") {

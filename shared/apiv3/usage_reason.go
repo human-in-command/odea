@@ -26,11 +26,9 @@ const (
 	UsageTextMissing           UsageReason = "text_missing"
 )
 
-// UsageSlug is the error slug of a command refused as unreadable, without a
-// reason too: what a former connector sends.
+// Bare error slug a former connector sends for a command refused as unreadable.
 const UsageSlug = "usage"
 
-// AllUsageReasons is the closed list.
 func AllUsageReasons() []UsageReason {
 	return []UsageReason{
 		UsageUnknownCommand, UsageUnknownOption, UsageOptionWithoutValue,
@@ -40,11 +38,8 @@ func AllUsageReasons() []UsageReason {
 	}
 }
 
-// Valid: is r a reason of the closed list?
 func (r UsageReason) Valid() bool { return slices.Contains(AllUsageReasons(), r) }
 
-// Slug is the error slug that carries r and the name of the option or
-// argument ("" without one). A reason outside the list gives the plain slug.
 func (r UsageReason) Slug(name string) string {
 	switch {
 	case !r.Valid():
@@ -55,9 +50,7 @@ func (r UsageReason) Slug(name string) string {
 	return UsageSlug + ":" + string(r) + ":" + name
 }
 
-// SplitUsageSlug reads a slug that claims a reason ("usage:…"). claimed false:
-// another slug, left to the caller. The reason and the name are as written:
-// the caller checks both.
+// The reason and the name come back as written: the caller must check both.
 func SplitUsageSlug(slug string) (reason UsageReason, name string, named, claimed bool) {
 	rest, claimed := strings.CutPrefix(slug, UsageSlug+":")
 	if !claimed {

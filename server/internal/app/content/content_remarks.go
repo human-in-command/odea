@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AddDeckGlobalRemarkResult is the created remark and its author.
 type AddDeckGlobalRemarkResult struct {
 	DeckID   int64
 	RemarkID int64
@@ -22,8 +21,7 @@ type AddDeckGlobalRemarkResult struct {
 	Woken    []string
 }
 
-// LoadDeckRemarkPage reads one page of the remarks of deckID in id order from
-// the threads actor can read, together with the total readable remark count.
+// The page and the total count cover only the threads actor can read.
 func (s *Service) LoadDeckRemarkPage(ctx context.Context, actor domain.Actor, threadID, deckID, afterID int64, limit int) ([]contentports.DeckRemarkRow, int, error) {
 	candidateTIDs, err := s.stores.RemarkReads.ListDeckRemarkThreadIDs(ctx, deckID)
 	if err != nil {
@@ -141,9 +139,8 @@ func (s *Service) warnDeckOwnerOfRemark(ctx context.Context, actor domain.Actor,
 	return woken
 }
 
-// ResolveParentRemarkAnchor loads the anchor of replyTo on blockID when a
-// reply did not supply its own anchor, inheriting anchorVersion when unset and
-// only when actor can read both the current thread and the parent remark's thread.
+// The anchor is inherited only when actor can read both the current thread and the parent
+// remark's thread.
 func (s *Service) ResolveParentRemarkAnchor(ctx context.Context, actor domain.Actor, threadID, replyTo, blockID int64, anchorVersion *int) ([]byte, *int, bool) {
 	if replyTo <= 0 {
 		return nil, anchorVersion, false
@@ -166,9 +163,7 @@ func (s *Service) ResolveParentRemarkAnchor(ctx context.Context, actor domain.Ac
 	return anchor, anchorVersion, true
 }
 
-// LoadOpenHumanDeckRemarks loads unresolved remarks authored by humanAgentIDs
-// on deckID in threadID, optionally scoped to remarks created after sinceRemID
-// and filtered for guest gateways when one is active on the thread.
+// Remarks are filtered for guest gateways when one is active on the thread.
 func (s *Service) LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanAgentIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
 	if len(humanAgentIDs) == 0 {
 		return nil, nil

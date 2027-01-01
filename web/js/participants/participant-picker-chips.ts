@@ -9,7 +9,7 @@ import { api, clear, h, doSessionName, toolName } from '../core/core.ts';
 import {
   agentName, approvalBody, approvalRequested, launchSentence,
 } from '../machines/machines-pure.ts';
-import { confirmableRefusal, confirmationsOf } from './participant-picker-pure.ts';
+import { CONFIRMATIONS, confirmableRefusal, grantConfirm } from './participant-picker-pure.ts';
 import { avatar, isHumanType } from './participant-picker-cards.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
@@ -113,11 +113,12 @@ function approvalRequest(ctx: PickerContext, l: Line) {
 
 async function launchConfirmed(ctx: PickerContext, l: Line, { yes, no, state }: ReturnType<typeof requestParts>) {
   const { opts } = ctx;
-  if (!l.confirmation || !opts.launch) return;
+  const pending = l.pending;
+  if (!pending || !opts.launch) return;
   yes.disabled = no.disabled = true;
   state.textContent = tp('cp.launching');
-  l.confirmed = [...(l.confirmed || []), l.confirmation.flag];
-  const reqBody = { ...ctx.launchBody(l), ...confirmationsOf(l.confirmed) };
+  l.confirm = grantConfirm(l.confirm || null, ctx.launchBody(l), { [pending.kind]: true });
+  const reqBody = ctx.launchBody(l);
   try {
     await opts.launch(reqBody);
   } catch (e) {
@@ -126,7 +127,7 @@ async function launchConfirmed(ctx: PickerContext, l: Line, { yes, no, state }: 
     const ask = confirmableRefusal(err);
     if (ask) ctx.askConfirmation(l.id, ask);
     else {
-      l.confirmation = null;
+      l.pending = null;
       l.error = launchRefusalText(err, reqBody) || (err.body && err.body.why) || tp('cp.launch_refused');
       ctx.paintAll();
     }
@@ -135,27 +136,23 @@ async function launchConfirmed(ctx: PickerContext, l: Line, { yes, no, state }: 
   launched(ctx, l);
 }
 
-const CONFIRMATION_WORDS = {
-  confirm_exhausted: { ask: 'cp.exhausted_ask', yes: 'cp.exhausted_launch', cancelled: 'cp.cancelled_exhausted' },
-  confirm_untested_version: { ask: null, yes: 'cp.untested_launch', cancelled: 'cp.cancelled_untested' },
-} as const;
-
 function confirmationRequest(ctx: PickerContext, l: Line) {
-  const words = CONFIRMATION_WORDS[l.confirmation?.flag || 'confirm_exhausted'];
+  const words = CONFIRMATIONS[l.pending?.kind || 'exhausted'];
   const parts = requestParts(tp(words.yes));
   const { yes, no, state } = parts;
+  const why = l.pending?.why || '';
   const el = ((h('div', { class: 'cp-request', role: 'group', 'aria-label': tp(words.ask || words.yes) },
     words.ask ? h('div', { class: 'cp-dem-q', text: tp(words.ask) }) : null,
-    h('div', { class: 'faint cp-dem-help', text: l.confirmation?.why || '' }),
+    why ? h('div', { class: 'faint cp-dem-help', text: why }) : null,
     h('div', { class: 'ppl-add-act' }, no, yes), state)) as HTMLElement);
   const update = () => {
-    el.hidden = !l.confirmation;
+    el.hidden = !l.pending;
     yes.hidden = !ctx.opts.launch;
     yes.disabled = no.disabled = false;
     state.textContent = '';
   };
   no.addEventListener('click', () => {
-    l.confirmation = null;
+    l.pending = null;
     l.error = tp(words.cancelled);
     ctx.paintAll();
   });
@@ -195,5 +192,8 @@ export function paintChipsAndDetailed(ctx: PickerContext) {
   for (const l of lines) {
     if (l.state === 'poste') detailed.appendChild(postLine(l));
     else if (l.state === 'nouvelle' && l.open) detailed.appendChild(newSessionLine(ctx, l));
+  }
+  for (const ask of detailed.querySelectorAll<HTMLElement>('.cp-request:not([hidden])')) {
+    ask.scrollIntoView({ block: 'nearest' });
   }
 }

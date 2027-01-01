@@ -1,13 +1,7 @@
 package machine
 
-// The repository of a working folder: the git root (through `git`, on the
-// three systems), and the effective repository of a hook shim signal (the
-// declared repository, otherwise this root). Moved from
-// `internal/delivery`: pure functions, without a dependency on the core,
-// which the ZCode adapter needs just like `delivery` — a leaf package both
-// can import without a cycle. Named differently from `RepositoryOf`
-// (discovery.go, POSIX only, past sessions): same root word ("repository"),
-// different objects.
+// Named differently from RepositoryOf (discovery.go): same root word, different objects.
+// A leaf package with no dependency on the core, so the ZCode adapter and delivery can both import it without a cycle.
 
 import (
 	"os"
@@ -17,15 +11,11 @@ import (
 	"time"
 )
 
-// GitRoot follows `racine_git`: the root of the MAIN repository of the
-// folder, or "".
 func GitRoot(cwd string) string {
 	return gitRoot(cwd, 5*time.Second)
 }
 
-// gitRoot: GitRoot, with an explicit timeout — short for whoever answers
-// the ZCode hook shim (RepositoryAllowed: it waits for its answer before
-// declaring).
+// A short timeout: the ZCode hook shim waits for this answer before declaring its session.
 func gitRoot(cwd string, timeout time.Duration) string {
 	cmd, end := CommandWithTimeout(timeout, "git", "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	defer end()
@@ -41,9 +31,7 @@ func gitRoot(cwd string, timeout time.Duration) string {
 	return s
 }
 
-// WorkRoot: the root of the working tree of the folder
-// (`--show-toplevel`) — a worktree for a worktree folder, never walked back
-// up to the main repository (GitRoot); "" outside a repository.
+// The working tree's root (`--show-toplevel`): a linked worktree stays its own root, never walked back to the main repository.
 func WorkRoot(cwd string) string {
 	return workRoot(cwd, 5*time.Second)
 }
@@ -60,11 +48,7 @@ func workRoot(cwd string, timeout time.Duration) string {
 	return filepath.Clean(s)
 }
 
-// WorktreeOf: the MAIN repository of which `dossier` is a linked worktree —
-// `.git` is a file there, and the main repository registered it (`git
-// worktree list`): a fabricated `.git` pointing to a repository is not
-// enough. "" otherwise (not a worktree, subfolder of a worktree, the main
-// repository itself).
+// A fabricated `.git` file pointing at a repository is not enough: the main repository must have registered the worktree (`git worktree list`).
 func WorktreeOf(folder string) string {
 	return worktreeOf(folder, 5*time.Second)
 }
@@ -86,7 +70,7 @@ func worktreeOf(folder string, timeout time.Duration) string {
 	}
 	real := RealPath(folder)
 	for i, w := range listedWorktrees(string(output)) {
-		if i == 0 { // the first one: the main repository itself
+		if i == 0 {
 			continue
 		}
 		if sameDir(RealPath(w), real) {
@@ -96,14 +80,8 @@ func worktreeOf(folder string, timeout time.Duration) string {
 	return ""
 }
 
-// IsWorktreeOf: is `dossier` a linked worktree of the MAIN repository
-// `principal` — its root, or a subfolder of its working tree (a session
-// works there too)? The question is asked about the DECLARED repository of a
-// session (this is how RepositoryAllowed recognizes a worktree kept outside its
-// repository, `../link-wt/<lot>`), not about the folder alone like
-// WorktreeOf; a repository nested in the worktree has its own root and is
-// nobody's worktree. The timeout bounds each git call (three at worst): the
-// caller is answering the hook shim, which waits.
+// Asked about the declared repository, not the folder alone: this is how a worktree kept outside its repository (`../link-wt/<lot>`) is recognized.
+// A repository nested in the worktree has its own root and is nobody's worktree. Each git call is bounded: the caller answers the hook shim, which waits.
 func IsWorktreeOf(folder, mainTree string, timeout time.Duration) bool {
 	if w := worktreeOf(folder, timeout); w != "" {
 		return sameDir(w, mainTree)
@@ -116,8 +94,6 @@ func IsWorktreeOf(folder, mainTree string, timeout time.Duration) bool {
 	return w != "" && sameDir(w, mainTree)
 }
 
-// listedWorktrees: the paths of the `worktree <path>` blocks of `git
-// worktree list --porcelain`, in order (the main repository first).
 func listedWorktrees(output string) []string {
 	var out []string
 	for _, l := range strings.Split(strings.ReplaceAll(output, "\r\n", "\n"), "\n") {
@@ -128,8 +104,7 @@ func listedWorktrees(output string) []string {
 	return out
 }
 
-// sameDir: two equal paths, without case on Windows (where git writes
-// `C:/…`).
+// Git writes `C:/...` on Windows, so the comparison ignores case there.
 func sameDir(a, b string) bool {
 	a, b = filepath.Clean(a), filepath.Clean(b)
 	if runtime.GOOS == "windows" {
@@ -138,11 +113,7 @@ func sameDir(a, b string) bool {
 	return a == b
 }
 
-// EffectiveRepository follows `depot_de` (formerly `livraison.DepotDe`): the
-// repository declared by the signal if set, otherwise the name of the project
-// root of the folder (git root, or approved folder: ProjectRootOf, which `root`
-// is wired to on the service side). "" when the folder is in no project: the
-// session is not declared — never declared as "no repository".
+// Empty when the folder is in no project: the session is then not declared, never declared as having no repository.
 func EffectiveRepository(cwd, repo string, root func(string) string) string {
 	if d := strings.TrimSpace(repo); d != "" {
 		return d

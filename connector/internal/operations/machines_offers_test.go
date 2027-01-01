@@ -95,7 +95,6 @@ func TestSpawnWithoutMachineLaunchesNothing(t *testing.T) {
 	}
 }
 
-// A server without the route answers the router's plain 404.
 func TestSpawnWithoutMachineOnAnOlderServer(t *testing.T) {
 	sv, _ := mockService(t, func(recordedHTTP, *http.Request) *http.Response {
 		resp := jsonResp(404, nil)

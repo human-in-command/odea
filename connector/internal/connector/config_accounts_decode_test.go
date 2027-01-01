@@ -275,7 +275,6 @@ func TestOutOfCreditAndTurnDecodeTolerance(t *testing.T) {
 			if len(*journal) != 0 {
 				t.Fatalf("unexpected journal: %v", *journal)
 			}
-			// Wait=true reset reported=false, so wakeFailures-1 more crashes trigger report.
 			if c.turns.due("claude-code|k1", contract.TurnResult{Key: "k1", Cause: "exit status 1"}, time.Now().Add(time.Second)) {
 				t.Fatal("first wake-up after wait=true should not report yet")
 			}

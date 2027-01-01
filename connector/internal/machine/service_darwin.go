@@ -2,10 +2,6 @@
 
 package machine
 
-// Pointer 1 on macOS: the launchd agent
-// `~/Library/LaunchAgents/org.odea.poste.plist`, loaded by `launchctl
-// bootstrap gui/<uid>`.
-
 import (
 	"errors"
 	"fmt"
@@ -19,8 +15,7 @@ import (
 
 const tag = "org.odea.poste"
 
-// legacyPlists: detects a possible old `*.odea.plist` plist in
-// ~/Library/LaunchAgents/ for transparent migration/cleanup.
+// Old `*.odea.plist` agents are found here for a transparent migration and cleanup.
 func legacyPlists() []string {
 	dir := filepath.Join(PersonalFolder(), "Library", "LaunchAgents")
 	matches, _ := filepath.Glob(filepath.Join(dir, "*.odea.plist"))
@@ -33,7 +28,6 @@ func legacyPlists() []string {
 	return out
 }
 
-// ErrNoSystemctl: ODEA_NO_SYSTEMCTL=1, launchctl is not called.
 var ErrNoSystemctl = errors.New("launchctl not called (ODEA_NO_SYSTEMCTL=1)")
 
 type launchd struct{}
@@ -135,8 +129,6 @@ func (s launchd) Remove(backups string) (string, error) {
 	return "service: launchd agent removed", os.Remove(s.Path())
 }
 
-// Start: `launchctl kickstart` (no effect if the agent is already
-// running).
 func (launchd) Start() error {
 	if WithoutActivation() {
 		return ErrNoSystemctl
@@ -147,7 +139,6 @@ func (launchd) Start() error {
 	return nil
 }
 
-// Restart: `launchctl kickstart -k` (kills then restarts).
 func (launchd) Restart() error {
 	if WithoutActivation() {
 		return ErrNoSystemctl
@@ -165,8 +156,7 @@ func (s launchd) State() string {
 	return "service : agent launchd " + s.Path()
 }
 
-// LogHint: the agent's log file (StandardOutPath/StandardErrorPath,
-// Text above); no journald on macOS.
+// No journald on macOS: the log is the agent's StandardOutPath/StandardErrorPath file.
 func (darwin) LogHint() string {
 	return "log: " + agoraLogPath()
 }

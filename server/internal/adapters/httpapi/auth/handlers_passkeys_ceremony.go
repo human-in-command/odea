@@ -19,17 +19,14 @@ type passkeyCeremony struct {
 	ExpiresAt time.Time           `json:"expires_at"`
 }
 
-// PasskeyCeremonyStore persists short-lived WebAuthn ceremonies in the shared
-// EphemeralStore when configured (cluster-ready via Valkey or PostgreSQL),
-// falling back to a process-local map only when EphemeralStore is nil
-// (lightweight unit tests).
+// PasskeyCeremonyStore keeps WebAuthn ceremonies in the shared EphemeralStore so any node
+// can finish one; the process-local map only serves a nil store (unit tests).
 type PasskeyCeremonyStore struct {
 	ephemeral ports.KVStore
 	mu        sync.Mutex
 	items     map[string]passkeyCeremony
 }
 
-// NewPasskeyCeremonyStore constructs a PasskeyCeremonyStore backed by ephemeral when non-nil.
 func NewPasskeyCeremonyStore(ephemeral ports.KVStore) *PasskeyCeremonyStore {
 	return &PasskeyCeremonyStore{
 		ephemeral: ephemeral,

@@ -1,8 +1,5 @@
 package machine
 
-// Repository discovery on Windows, on a fake disk (no access to the real
-// disk, no git): compiled and tested everywhere.
-
 import (
 	"errors"
 	"reflect"
@@ -104,7 +101,6 @@ func TestWindowsDiscoveryConfDefaults(t *testing.T) {
 	if !contract.Contains(r.Exclusions, testProfile+`\OneDrive`) || !contract.Contains(r.Exclusions, "node_modules") {
 		t.Errorf("exclusions : %v", r.Exclusions)
 	}
-	// C:\Sources missing: the profile alone.
 	r = WindowsDiscoveryConf(&config.MachineConfig{}, testEnv(map[string]bool{WindowsKey(testProfile): true}))
 	if !reflect.DeepEqual(r.Roots, []string{testProfile}) {
 		t.Errorf("sans C:\\Sources : %v", r.Roots)
@@ -126,8 +122,6 @@ func TestWindowsDiscoveryConfExtraRoots(t *testing.T) {
 	}
 }
 
-// fakeDisk: Windows paths; `.git/`: a .git folder, `.git`: a file
-// (worktree), `@` at the end: a reparse point (junction, link).
 type fakeDisk struct {
 	entries map[string][]WindowsEntry
 	git     map[string][2]string
@@ -238,8 +232,6 @@ func TestFindWindowsRepositoriesAlien(t *testing.T) {
 	if !reflect.DeepEqual(got, expected) {
 		t.Fatalf("trouvés :\n%v\nattendu :\n%v", got, expected)
 	}
-	// Paths with spaces reach git whole; never git in a found repository nor
-	// under a pruned folder.
 	if !contract.Contains(d.calls, `C:\Sources\acme\knowledge base`) {
 		t.Errorf("appels git : %v", d.calls)
 	}

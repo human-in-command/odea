@@ -8,8 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AddDeckSection inserts a section block and its initial version at the
-// requested position within a transaction.
 func (s *Service) AddDeckSection(
 	ctx context.Context,
 	actor domain.Actor,

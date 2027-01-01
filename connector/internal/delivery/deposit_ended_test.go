@@ -1,8 +1,7 @@
 package delivery
 
-// agora#23: a deposit that crosses the end of its session (the channel gone at
-// the second the session ends) is "session ended", not a delivery failure — no
-// failing state, hence no wake_failure incident; the message stays to deliver.
+// A deposit that crosses the end of its session (the channel gone at the second the session ends) is "session ended",
+// not a delivery failure — no failing state, hence no wake_failure incident; the message stays to deliver.
 
 import (
 	"encoding/json"

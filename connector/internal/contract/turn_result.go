@@ -5,13 +5,10 @@ import (
 	"strings"
 )
 
-// TurnResult: how a turn the connector started for a session ended. Odea hears
-// of the failures: the first turn of a spawn, and wake-ups that keep failing.
 type TurnResult struct {
-	Key   string // the session key
-	First bool   // the first turn of a spawn
-	Cause string // why it failed, as the tool said it; "": the turn succeeded
-	// GaveUp: the connector will not start another turn for this session.
+	Key    string
+	First  bool
+	Cause  string
 	GaveUp bool
 	// PlanExhausted: the tool stopped the turn on an exhausted plan and says
 	// so itself; Odea reads it as a quota cut, without reading Cause.
@@ -21,13 +18,10 @@ type TurnResult struct {
 	CredentialFingerprint string
 }
 
-// ReportsTurns: a tool that starts turns itself says how they end.
 type ReportsTurns interface {
 	OnTurn(fn func(TurnResult))
 }
 
-// TurnReporter: ReportsTurns, to embed in an adapter. Not wired (tests), it
-// says nothing.
 type TurnReporter struct {
 	onTurn func(TurnResult)
 }
@@ -53,10 +47,8 @@ func (t *TurnReporter) ReportFailure(r TurnResult) {
 	t.failed(r)
 }
 
-// GaveUpOnModelGone: the provider withdrew the model — report the give-up
-// (TurnGaveUp) and return true, so the caller drops the batch and never
-// retries (after a restart the unacked ids come back once). False for any
-// other cause: the caller keeps its own handling.
+// Reports the give-up and returns true, so the caller drops the batch and never retries.
+// After a restart the unacked ids come back once; false for any other cause, the caller keeps its own handling.
 func (t *TurnReporter) GaveUpOnModelGone(key string, first bool, cause string) bool {
 	if !ModelGone(cause) {
 		return false
@@ -74,7 +66,6 @@ func (t *TurnReporter) failed(r TurnResult) {
 	}
 }
 
-// TurnSucceeded: the failures of this session are over.
 func (t *TurnReporter) TurnSucceeded(key string) {
 	if t.onTurn != nil && key != "" {
 		t.onTurn(TurnResult{Key: key})
@@ -87,17 +78,14 @@ func (t *TurnReporter) TurnSucceededWithCredential(key, fingerprint string) {
 	}
 }
 
-// ModelGone lives in failure_kind.go (anchored on "model", so a 404 on a
-// file or a page is never read as a missing model).
+// Anchored on "model": a 404 on a file or a page must never read as a missing model.
 
-// signInRe: the words of a tool whose sign-in is missing or expired.
 var signInRe = regexp.MustCompile(`(?i)authentication required|authentication_error|not (?:logged|signed) in|` +
 	`(?:logged|signed) out|not authenticated|unauthenticated|unauthori[sz]ed|\bhttp 401\b|please (?:log|sign) ?in|` +
 	`(?:login|sign[- ]?in) required|login reached its time limit|/login\b|` +
 	`(?:session|login|token|credentials?) (?:has |have |is |are )?expired|invalid (?:api key|x-api-key|credentials|authentication credentials)|` +
 	`api key not valid|api_key_invalid|api key.*(?:refused|revoked|leaked|missing|unavailable)`)
 
-// SignInNeeded (pure): does this error say that the tool must be signed in again?
 func SignInNeeded(cause string) bool { return signInRe.MatchString(cause) }
 
 var (

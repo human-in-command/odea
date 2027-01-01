@@ -12,24 +12,18 @@ import (
 	"odea/shared/apiv3"
 )
 
-// PasskeyLoginResult holds the authenticated user, issued UI session, and
-// verification timestamp returned by CompletePasskeyLogin.
 type PasskeyLoginResult struct {
 	User    domain.User
 	Session LoginResult
 	Now     time.Time
 }
 
-// PasskeyRegistrationProfile holds the user identity fields and existing
-// credential IDs used to build WebAuthn registration options.
 type PasskeyRegistrationProfile struct {
 	UserName             string
 	DisplayName          string
 	ExcludeCredentialIDs []string
 }
 
-// RegisterPasskeyParams holds the verified WebAuthn credential payload and
-// client metadata needed to persist a new passkey factor.
 type RegisterPasskeyParams struct {
 	UserID       int64
 	StoredData   []byte
@@ -39,8 +33,6 @@ type RegisterPasskeyParams struct {
 	UserAgent    string
 }
 
-// WithdrawPasskeyParams holds the verified personal code and target factor ID
-// needed to withdraw an existing passkey factor.
 type WithdrawPasskeyParams struct {
 	UserID    int64
 	UserLogin string
@@ -50,9 +42,6 @@ type WithdrawPasskeyParams struct {
 	UserAgent string
 }
 
-// CompletePasskeyLogin resolves a passkey credential, enforces lockout and
-// active-account invariants, delegates cryptographic assertion verification to
-// verifyFn, updates factor usage, and issues a durable UI session.
 func (s *Service) CompletePasskeyLogin(
 	ctx context.Context,
 	credID, ip, userAgent string,
@@ -106,8 +95,7 @@ func (s *Service) CompletePasskeyLogin(
 	}, nil
 }
 
-// LoadPasskeyRegistrationProfile loads the user's display identity and
-// existing passkey credential IDs, falling back to fallbackLogin for an unknown
+// LoadPasskeyRegistrationProfile falls back to fallbackLogin for an unknown
 // user; a failed read is an error.
 func (s *Service) LoadPasskeyRegistrationProfile(ctx context.Context, userID int64, fallbackLogin string) (PasskeyRegistrationProfile, error) {
 	profile := PasskeyRegistrationProfile{
@@ -135,8 +123,7 @@ func (s *Service) LoadPasskeyRegistrationProfile(ctx context.Context, userID int
 	return profile, nil
 }
 
-// RegisterPasskey persists a verified passkey factor and records a best-effort
-// security alert for the user.
+// The security alert is best-effort: its failure does not fail the registration.
 func (s *Service) RegisterPasskey(ctx context.Context, p RegisterPasskeyParams) (int64, error) {
 	now := s.clock.Now().UTC()
 	factorID, err := s.stores.Passkeys.InsertPasskeyFactor(ctx, p.UserID, p.StoredData, p.Label, p.CredentialID, now)
@@ -148,7 +135,6 @@ func (s *Service) RegisterPasskey(ctx context.Context, p RegisterPasskeyParams) 
 	return factorID, nil
 }
 
-// RenamePasskey validates and updates the label of a user-owned passkey.
 func (s *Service) RenamePasskey(ctx context.Context, userID, factorID int64, rawLabel string) (string, error) {
 	label := strings.TrimSpace(rawLabel)
 	if label == "" || len(label) > 60 || strings.ContainsAny(label, "\r\n") {
@@ -164,8 +150,8 @@ func (s *Service) RenamePasskey(ctx context.Context, userID, factorID int64, raw
 	return label, nil
 }
 
-// WithdrawPasskey verifies the user's personal code, ensures at least one auth
-// factor remains, deletes the passkey, and records a best-effort security alert.
+// WithdrawPasskey refuses to remove the last auth factor. The security alert is
+// best-effort.
 func (s *Service) WithdrawPasskey(ctx context.Context, p WithdrawPasskeyParams) error {
 	if err := s.VerifyUserCode(ctx, p.UserID, p.UserLogin, p.Code, p.IP, p.UserAgent); err != nil {
 		return err
@@ -188,7 +174,6 @@ func (s *Service) WithdrawPasskey(ctx context.Context, p WithdrawPasskeyParams) 
 	return nil
 }
 
-// MarkAuthFactorAlertSeen marks a user-owned factor alert as acknowledged.
 func (s *Service) MarkAuthFactorAlertSeen(ctx context.Context, userID, alertID int64) error {
 	found, err := s.stores.PasskeySecurity.MarkAuthFactorAlertSeen(ctx, alertID, userID, s.clock.Now().UTC())
 	if err != nil {

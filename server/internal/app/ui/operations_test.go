@@ -165,11 +165,9 @@ func TestRequestSessionCompact(t *testing.T) {
 	_, err = svc.RequestSessionCompact(context.Background(), bobAdmin, 1, nil, "")
 	assertRefusalStatus(t, err, http.StatusNotFound)
 
-	// Ended session -> 409.
 	_, err = svc.RequestSessionCompact(context.Background(), alice, 2, nil, "")
 	assertRefusalStatus(t, err, http.StatusConflict)
 
-	// Idempotent open compact -> Created: false (200 OK).
 	existing, err := svc.RequestSessionCompact(context.Background(), alice, 3, nil, "")
 	if err != nil {
 		t.Fatalf("idempotent compact error: %v", err)
@@ -178,7 +176,6 @@ func TestRequestSessionCompact(t *testing.T) {
 		t.Fatalf("unexpected existing compact result: %+v", existing)
 	}
 
-	// New compact with context percentage -> Created: true (201 Created).
 	created, err := svc.RequestSessionCompact(context.Background(), alice, 1, int64Ptr(50), "")
 	if err != nil {
 		t.Fatalf("new compact error: %v", err)

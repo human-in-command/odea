@@ -35,7 +35,7 @@ export type ModelsApi = {
 import { tp } from '../i18n/i18n-pure.ts';
 import { api, toolName } from '../core/core.ts';
 import { createModelSelector } from './participant-picker-model-select.ts';
-import { launchRequest } from './participant-picker-pure.ts';
+import { launchRequest, withConfirms } from './participant-picker-pure.ts';
 import {
   autoLaunchRole, chosenModelLabel, includeAutoDraft, launchSelectionFields, modelCatalog, toolLabel,
 } from '../machines/machines-pure.ts';
@@ -123,12 +123,13 @@ function createLineEdits(ctx: PickerContext) {
     l.id = ++lineNumber;
     l.error = l.error || null;
     l.approval = l.approval || null;
-    l.confirmation = l.confirmation || null;
     l.model = l.model || '';
     l.level = l.level || '';
     l.effort = l.effort || '';
     l.effortKey = l.effortKey || null;
-    l.open = !!(l.error || l.approval || l.confirmation);
+    l.pending = l.pending || null;
+    l.confirm = l.confirm || null;
+    l.open = !!(l.error || l.approval || l.pending);
     lines.push(l);
   }
 
@@ -144,6 +145,7 @@ function createLineEdits(ctx: PickerContext) {
     if (!l) return;
     l.error = error;
     l.approval = (l.state === 'nouvelle' && approval) || null;
+    l.pending = null;
     l.open = !!(l.error || l.approval);
     ctx.paintAll();
   }
@@ -151,8 +153,8 @@ function createLineEdits(ctx: PickerContext) {
   function askConfirmation(id: Parameters<ModelsApi['askConfirmation']>[0], ask: Parameters<ModelsApi['askConfirmation']>[1]): ReturnType<ModelsApi['askConfirmation']> {
     const l = lines.find((x) => x.id === id);
     if (!l) return;
-    l.error = ask.why;
-    l.confirmation = ask;
+    l.error = ask.why || null;
+    l.pending = ask;
     l.approval = null;
     l.open = true;
     ctx.paintAll();
@@ -179,7 +181,7 @@ export function createModels(ctx: PickerContext): ModelsApi {
   const launchBody: ModelsApi['launchBody'] = (l) => {
     const o: Partial<LaunchOffer> = offerOf(l) || {};
     const roleFinal = draftAutoRole(l);
-    return {
+    const base: LaunchBody = {
       machine: l.machine,
       tool: l.tool,
       ...(l.folder ? { folder: l.folder.path } : { repository: l.repo }),
@@ -192,6 +194,7 @@ export function createModels(ctx: PickerContext): ModelsApi {
         effort: l.effort,
       }),
     };
+    return withConfirms(base, 'confirm' in l ? l.confirm || null : null);
   };
 
   function embeddedDraft() {

@@ -46,10 +46,8 @@ type UIUsageViewOptions struct {
 	IncludeMessageCounts bool
 }
 
-// GetUIUsageSnapshot loads repository colors, usage sessions, spawn metadata,
-// origin thread subjects, minute-bucketed usage samples, non-system message
-// counts, and quota_history readings. A failed read of the sessions is an error;
-// any other failed read is named in Unread.
+// A failed read of the sessions is an error; any other failed read is named in
+// Unread.
 func (s *Service) GetUIUsageSnapshot(
 	ctx context.Context,
 	ownerUserID int64,
@@ -63,9 +61,8 @@ func (s *Service) GetUIUsageSnapshot(
 	return snap, err
 }
 
-// GetUIUsageViewData loads both the window snapshot and (when
-// opts.IncludeSubscriptions is true) the owner's subscriptions data in one pass,
-// sharing the quota_history read across both ranges.
+// GetUIUsageViewData shares one quota_history read between the window and the
+// subscriptions ranges.
 func (s *Service) GetUIUsageViewData(
 	ctx context.Context,
 	ownerUserID int64,
@@ -116,8 +113,7 @@ func (s *Service) GetUIUsageViewData(
 	return snap, subData, nil
 }
 
-// loadUsageWindow loads the sessions of the window and their minutes: the read
-// that carries the answer, so its failure is an error.
+// This read carries the answer, so its failure is an error.
 func (s *Service) loadUsageWindow(ctx context.Context, snap *UIUsageSnapshot, ownerUserID int64, since, until time.Time, win domain.UsageWindow, cacheMinutes bool) error {
 	bundle, err := s.stores.UsageBatch.LoadUsageWindowBundle(ctx, ownerUserID, since, until, win.Step.Seconds(), int64(win.Bars()-1), cacheMinutes)
 	if err != nil {
@@ -238,8 +234,7 @@ func (s *Service) loadUsageQuotaAndSubscriptions(
 	return &sub
 }
 
-// quotaHistoryRangesOverlap reports whether the two inclusive ranges share
-// at least one instant, so one read can serve both.
+// Both ranges are inclusive.
 func quotaHistoryRangesOverlap(aSince, aUntil, bSince, bUntil time.Time) bool {
 	return !aUntil.Before(bSince) && !bUntil.Before(aSince)
 }
@@ -255,8 +250,7 @@ func QuotaHistoryUnionRange(since, until, subSince, subUntil time.Time) (time.Ti
 	return from, to
 }
 
-// FilterQuotaHistoryRange returns the chronological subset of samples whose
-// MeasuredAt falls within [since, until] inclusive.
+// FilterQuotaHistoryRange includes both since and until.
 func FilterQuotaHistoryRange(samples []domain.QuotaHistorySample, since, until time.Time) []domain.QuotaHistorySample {
 	if len(samples) == 0 {
 		return nil
@@ -270,7 +264,7 @@ func FilterQuotaHistoryRange(samples []domain.QuotaHistorySample, since, until t
 	return out
 }
 
-// GetOldestActivityMinute returns the earliest recorded activity minute (nil when empty).
+// GetOldestActivityMinute returns nil when there is no activity.
 func (s *Service) GetOldestActivityMinute(ctx context.Context) (*time.Time, error) {
 	return s.stores.Usage.GetOldestActivityMinute(ctx)
 }
@@ -403,8 +397,7 @@ type UsageLineageData struct {
 	Sessions []domain.UsageLineageSession
 }
 
-// GetUsageLineage loads the handoff chains of the given sessions. A failed
-// read returns an error: unknown must not look like "no history".
+// A failed read is an error: unknown must not look like "no history".
 func (s *Service) GetUsageLineage(ctx context.Context, ownerUserID int64, sessionIDs []int64) (UsageLineageData, error) {
 	raw, err := s.stores.Usage.ListSessionLineage(ctx, ownerUserID, sessionIDs)
 	if err != nil {

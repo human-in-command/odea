@@ -73,9 +73,6 @@ func TestParseEnglishAliases(t *testing.T) {
 	}
 }
 
-// The help is in English by default, with nothing to switch it: the synopsis
-// shows the English names under any of a command's names, the labels are the
-// English ones, no line tells about aliases.
 func TestHelpIsEnglishByDefault(t *testing.T) {
 	g := testGrammar(t)
 	general, err := g.Help("")

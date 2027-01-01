@@ -6,16 +6,13 @@ import "encoding/json"
 // the session polls on its own schedule.
 type WakeMode string
 
-// Wake modes.
 const (
 	WakeModePush WakeMode = "push"
 	WakeModePoll WakeMode = "poll"
 )
 
-// AllWakeModes returns every wake mode.
 func AllWakeModes() []WakeMode { return []WakeMode{WakeModePush, WakeModePoll} }
 
-// Valid reports whether m is one of the closed list.
 func (m WakeMode) Valid() bool {
 	switch m {
 	case WakeModePush, WakeModePoll:
@@ -28,19 +25,16 @@ func (m WakeMode) Valid() bool {
 // PresenceState is the self-declared presence of a running session.
 type PresenceState string
 
-// Presence states.
 const (
 	PresenceStateAvailable PresenceState = "available"
 	PresenceStateBusy      PresenceState = "busy"
 	PresenceStateAway      PresenceState = "away"
 )
 
-// AllPresenceStates returns every session presence state.
 func AllPresenceStates() []PresenceState {
 	return []PresenceState{PresenceStateAvailable, PresenceStateBusy, PresenceStateAway}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s PresenceState) Valid() bool {
 	switch s {
 	case PresenceStateAvailable, PresenceStateBusy, PresenceStateAway:
@@ -53,7 +47,6 @@ func (s PresenceState) Valid() bool {
 // RelaunchState is the relaunch status of a session in pulse.
 type RelaunchState string
 
-// Relaunch states.
 const (
 	RelaunchStateNone      RelaunchState = "none"
 	RelaunchStateParallel  RelaunchState = "parallel"
@@ -61,7 +54,6 @@ const (
 	RelaunchStateRestarted RelaunchState = "restarted"
 )
 
-// AllRelaunchStates returns every session relaunch state.
 func AllRelaunchStates() []RelaunchState {
 	return []RelaunchState{
 		RelaunchStateNone,
@@ -71,7 +63,6 @@ func AllRelaunchStates() []RelaunchState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s RelaunchState) Valid() bool {
 	switch s {
 	case RelaunchStateNone, RelaunchStateParallel, RelaunchStateQuestion, RelaunchStateRestarted:

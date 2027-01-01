@@ -2,8 +2,7 @@ package shim
 
 import "testing"
 
-// A hook input written on Windows (UTF-8 byte order mark at the head) reads
-// like the others.
+// Windows writes a UTF-8 byte order mark at the head of the hook input: it must still be read.
 func TestJSONInputWithBOM(t *testing.T) {
 	isWrite := func(_ []string, name string) bool { return name == "write" }
 	bom := []byte("\xef\xbb\xbf{\"agent_id\":\"sub-1\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"odea write 1\"}}")

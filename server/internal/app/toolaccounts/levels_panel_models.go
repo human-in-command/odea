@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// LevelsPanelModel is a model the owner's machines offer, and the level it serves.
 type LevelsPanelModel struct {
 	Provider string
 	Tool     string
@@ -23,9 +22,8 @@ type LevelsPanelModel struct {
 	// ServesRanks are the levels it serves under the owner's choices (#838).
 	ServesRanks []int
 	// Current: at its level, the one its subscription gives now.
-	Current  bool
-	QuotaKey string
-	// offeredKey identifies the offered model this line lists.
+	Current    bool
+	QuotaKey   string
 	offeredKey string
 }
 

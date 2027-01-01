@@ -202,6 +202,8 @@ export function entryTitle(entry: HistoryEntry, translate: (key: string, values?
     case 'gateway_proposal': return translate('frise.hist_gateway_title', { name: entry.title });
     case 'project_alert': return translate('frise.hist_alert_title', { repo: entry.title || entry.repository_key });
     case 'subscription_request': return translate(asksKeyEntry(entry) ? 'frise.hist_key_title' : 'frise.hist_setting_title', { label: entry.title });
+    case 'secret_approval': return translate('frise.hist_secret_title', { thread: entry.thread_subject || (entry.thread_id ? `#${entry.thread_id}` : '') });
+    case 'session_end': return translate('frise.hist_session_title', { code: entry.title });
     default: return entry.title;
   }
 }
@@ -235,6 +237,8 @@ export function entryHeader(entry: HistoryEntry, translate: (key: string, values
     gateway_proposal: [threadOrKind, entry.actor_handle || kindLabel],
     project_alert: [entry.title || entry.repository_key || kindLabel, entry.actor_handle || kindLabel],
     subscription_request: [entry.machine_name || kindLabel, actor || kindLabel],
+    secret_approval: [threadOrKind, actor || kindLabel],
+    session_end: [entry.title || kindLabel, entry.machine_name || kindLabel],
   };
   return header[entry.kind] || [threadOrKind, actor || kindLabel];
 }

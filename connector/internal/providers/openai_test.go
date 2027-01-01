@@ -27,13 +27,11 @@ func TestOpenAIAuthInfo(t *testing.T) {
 		t.Fatal("token leaked")
 	}
 
-	// Explicit account_id wins; no plan readable.
 	ident, plan = OpenAIAuthInfo([]byte(`{"tokens":{"access_token":"tok","account_id":"abc-123"}}`))
 	if ident != "openai:account:abc-123" || plan != "" {
 		t.Fatalf("account_id: got %q %q", ident, plan)
 	}
 
-	// Email only: hashed and stable.
 	jwt = openAIJWT(`{"email":"User@Example.com"}`)
 	a, _ := OpenAIAuthInfo([]byte(`{"tokens":{"id_token":"` + jwt + `","access_token":"t1"}}`))
 	b, _ := OpenAIAuthInfo([]byte(`{"tokens":{"id_token":"` + jwt + `","access_token":"t2"}}`))
@@ -41,7 +39,6 @@ func TestOpenAIAuthInfo(t *testing.T) {
 		t.Fatalf("email digest: %q %q", a, b)
 	}
 
-	// API key only, no login, no identifier, malformed: refused.
 	for _, raw := range []string{
 		`{"OPENAI_API_KEY":"sk-secret"}`,
 		`{"tokens":{"account_id":"x"}}`,
@@ -90,7 +87,6 @@ func TestOpenAIMachineAccounts(t *testing.T) {
 		t.Fatal("quota must not be listed in WhyNot")
 	}
 
-	// CODEX_HOME takes over the default location.
 	other := t.TempDir()
 	if err := os.WriteFile(filepath.Join(other, "auth.json"), []byte(`{"tokens":{"access_token":"x","account_id":"other"}}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -116,7 +112,6 @@ func TestOpenAIReadQuotas(t *testing.T) {
 		Conf:       contract.AccountConf{IdentityKey: "openai:account:acct1", Plan: "plus"},
 	}
 
-	// No session quota source wired.
 	o := &OpenAI{}
 	if cond := o.ReadQuotasCondition(acc); cond == "" {
 		t.Fatal("expected non-empty condition without source")
@@ -134,7 +129,6 @@ func TestOpenAIReadQuotas(t *testing.T) {
 		t.Fatalf("ReadQuotasConditionCode: want %q, got %q", apiv3.QuotaReadNoRecentRateLimit, code)
 	}
 
-	// Source wired, but no recent measurement yet.
 	var current *contract.Quotas
 	o.SessionQuotas = func() *contract.Quotas { return current }
 	if cond := o.ReadQuotasCondition(acc); cond == "" {
@@ -150,7 +144,6 @@ func TestOpenAIReadQuotas(t *testing.T) {
 		t.Fatalf("ReadQuotasConditionCode: want %q, got %q", apiv3.QuotaReadNoRecentRateLimit, code)
 	}
 
-	// The source says why it holds no window: the reason is kept, the code too.
 	current = &contract.Quotas{Unmeasured: "the daemon did not answer"}
 	want := "no recent Codex session rate limit reported (the daemon did not answer)"
 	if cond := o.ReadQuotasCondition(acc); cond != want {
@@ -163,7 +156,6 @@ func TestOpenAIReadQuotas(t *testing.T) {
 		t.Fatalf("failure: %q %q", failure.Reason, failure.Code)
 	}
 
-	// Recent measurement available: plan falls back to account Conf when absent.
 	current = &contract.Quotas{
 		Windows: []contract.Window{
 			{Window: "5h", Utilization: 30, ResetAt: "2026-11-29T13:00:00Z"},
@@ -186,7 +178,6 @@ func TestOpenAIReadQuotas(t *testing.T) {
 }
 
 func TestOpenAIAuthInfoEdgeCases(t *testing.T) {
-	// Legacy-typed or null fields must not break valid sibling fields.
 	raw := []byte(`{
 		"OPENAI_API_KEY": null,
 		"tokens": {
@@ -202,7 +193,6 @@ func TestOpenAIAuthInfoEdgeCases(t *testing.T) {
 		t.Fatalf("got (%q, %q), want (openai:account:acct-99, \"\")", ident, plan)
 	}
 
-	// Nested objects inside tokens, auth claim, and claims email must be resolved.
 	nestedClaims := base64.RawURLEncoding.EncodeToString([]byte(`{
 		"user":{"email":"Nested@Example.COM"},
 		"https://api.openai.com/auth":{"oauth":{"chatgpt_plan_type":"Pro"}}

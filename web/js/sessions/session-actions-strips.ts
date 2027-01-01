@@ -152,7 +152,7 @@ export function handoffStrip(s: ActionSession, o: CloseOptions): Strip {
         return r.line || tp('gs.handoff_requested_dot');
       } catch (e) {
         const ask = confirmableRefusal(e);
-        if (ask && ask.flag === 'confirm_exhausted' && b) offerExhaustedLaunch(b, s, body, o, ask.why);
+        if (ask && ask.kind === 'exhausted' && b) offerExhaustedLaunch(b, s, body, o, ask.why);
         throw e;
       }
     },

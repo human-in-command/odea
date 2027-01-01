@@ -9,8 +9,7 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-// buildRescueHandoffInstruction builds the emergency successor instruction for
-// a credit-exhaustion relaunch. Call it outside any transaction.
+// Call it outside any transaction.
 func (s *Service) buildRescueHandoffInstruction(
 	ctx context.Context,
 	sess workerports.CreditSession,

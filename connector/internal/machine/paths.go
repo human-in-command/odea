@@ -8,7 +8,6 @@ import (
 	"strings"
 )
 
-// Expand follows `os.path.expanduser` for `~` and `~/…` (the $HOME).
 func Expand(p string) string {
 	if p != "~" && !strings.HasPrefix(p, "~/") {
 		return p
@@ -26,9 +25,7 @@ func Expand(p string) string {
 	return strings.TrimRight(home, "/") + p[1:]
 }
 
-// PersonalFolder: $HOME, otherwise the user's folder. On Windows, always
-// %USERPROFILE% (os.UserHomeDir): a HOME set by Git Bash or Cygwin is not
-// that of Claude Code (os.homedir()) nor of Odea.
+// On Windows always %USERPROFILE%: a HOME set by Git Bash or Cygwin is neither Claude Code's nor Odea's home.
 func PersonalFolder() string {
 	if runtime.GOOS != "windows" {
 		if h := os.Getenv("HOME"); h != "" {
@@ -51,8 +48,7 @@ func IsRegularFile(p string) bool {
 	return err == nil && st.Mode().IsRegular()
 }
 
-// PatternToRegexp follows `fnmatch.translate`: `*`, `?`, `[…]`, `[!…]`; the
-// rest literal (no escaping by `\`, as in Python).
+// Like Python's fnmatch.translate, but a backslash escapes nothing.
 func PatternToRegexp(pattern string) *regexp.Regexp {
 	var b strings.Builder
 	b.WriteString(`(?s)^`)
@@ -112,5 +108,4 @@ func PatternToRegexp(pattern string) *regexp.Regexp {
 	return re
 }
 
-// Fnmatch follows `fnmatch.fnmatchcase`.
 func Fnmatch(name, pattern string) bool { return PatternToRegexp(pattern).MatchString(name) }

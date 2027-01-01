@@ -2,12 +2,7 @@
 
 package machine
 
-// Repository discovery on Windows: the pure logic of
-// discovery_windows_pure.go plugged into the real disk (os.ReadDir, file
-// attributes for reparse points, volume name) and into git. Past sessions
-// are not used (Rules.Sessions false). The folder browser
-// (`odea/host.fs.browse`) reads the same disk (readWindowsDir,
-// windowsStat): windows.go.
+// Past sessions are not used on Windows (Rules.Sessions is false): the pure logic runs on the real disk and in git.
 
 import (
 	"errors"
@@ -24,8 +19,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// gitTimeout: validating a repository (about 28 ms measured on a Windows
-// machine).
+// Validating a repository takes about 28 ms on a measured Windows machine.
 const gitTimeout = 10 * time.Second
 
 func DiscoveryConf(conf *config.MachineConfig) *contract.Rules {
@@ -33,8 +27,6 @@ func DiscoveryConf(conf *config.MachineConfig) *contract.Rules {
 		Exists: IsDir, Cloud: onCloudVolume, Env: os.Getenv})
 }
 
-// onCloudVolume: does the volume of `chemin` bear a cloud drive name
-// ("Google Drive"…)? Unreadable name: no.
 func onCloudVolume(path string) bool {
 	root, err := windows.UTF16PtrFromString(filepath.VolumeName(path) + `\`)
 	if err != nil {
@@ -51,15 +43,10 @@ func UnderRoot(path string, roots []string) (string, bool) {
 	return UnderWindowsRoot(path, roots)
 }
 
-// AllowedPath: a folder under an allowed root, of which no component under
-// the root is excluded or a reparse point — WindowsAllowedPath on the real
-// disk (the rule of the folder browser).
 func AllowedPath(path string, r *contract.Rules) (string, bool) {
 	return WindowsAllowedPath(path, r, PersonalFolder(), WindowsDisk{Read: readWindowsDir}, IsDir)
 }
 
-// ExcludedUnder: its Unix version — is a component of `reel` under `base` (its
-// ancestor) excluded?
 func ExcludedUnder(base, real string, r *contract.Rules) bool {
 	if r == nil {
 		r = &contract.Rules{}
@@ -90,8 +77,6 @@ func FindRepositories(r *contract.Rules, journal func(string)) []string {
 	return out
 }
 
-// Discover: DiscoverWindows on this machine; `sessionFolders` is not
-// used (past sessions not ported on Windows).
 func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, confirmedChoices []string, journal func(string)) []Row {
 	resolve := func(p string) (string, bool) {
 		real := RealPath(Expand(p))
@@ -103,9 +88,7 @@ func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, c
 	return DiscoverWindows(r, PersonalFolder(), localDisk(journal), explicitList, confirmedChoices, resolve, journal)
 }
 
-// localDisk: the real disk, and git if it is in the PATH (otherwise each
-// folder with `.git` counts, without validation or attachment, and the log
-// says so).
+// Without git in the PATH, each folder with `.git` counts, unvalidated and unattached; the journal says so.
 func localDisk(journal func(string)) WindowsDisk {
 	d := WindowsDisk{Read: readWindowsDir}
 	if git, err := exec.LookPath("git"); err == nil {
@@ -132,8 +115,7 @@ func readWindowsDir(folder string) ([]WindowsEntry, error) {
 	return out, nil
 }
 
-// windowsStat: the entry of `chemin` itself, without following a reparse
-// point (os.Lstat).
+// Lstat, not Stat: a junction or symlink must not be followed (Windows reparse points).
 func windowsStat(path string) (WindowsEntry, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -144,9 +126,7 @@ func windowsStat(path string) (WindowsEntry, error) {
 	return x, nil
 }
 
-// windowsAttributes: folder and reparse point according to the file
-// attributes, when readable (FILE_ATTRIBUTE_REPARSE_POINT also covers
-// junctions, which the Go mode does not always say).
+// Go's mode does not always flag junctions: FILE_ATTRIBUTE_REPARSE_POINT also covers them, when the attributes are readable.
 func windowsAttributes(x *WindowsEntry, info os.FileInfo) {
 	if a, ok := info.Sys().(*syscall.Win32FileAttributeData); ok {
 		x.Folder = a.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0
@@ -154,8 +134,7 @@ func windowsAttributes(x *WindowsEntry, info os.FileInfo) {
 	}
 }
 
-// windowsRevParse: `git -C <folder> rev-parse --show-toplevel
-// --git-common-dir`, the path as one argument, without a window.
+// The folder is passed as one argument (paths with spaces), without a console window.
 func windowsRevParse(git, folder string) (string, string, error) {
 	cmd, end := CommandWithTimeout(gitTimeout, git, WindowsGitArguments(folder)...)
 	defer end()

@@ -1,7 +1,5 @@
-// The load of the machine, sent to Odea minute by minute (PUT
-// /api/v3/connector/machine-load). One goroutine reads the counters and sends
-// the finished minutes; minutes measured while Odea was away wait, one hour at
-// most.
+// The machine's load, sent to Odea minute by minute. Minutes measured while Odea is away wait,
+// one hour at most.
 package connector
 
 import (
@@ -20,7 +18,6 @@ const (
 	loadNoRouteWait = time.Hour
 )
 
-// loadOutbox holds the minutes Odea has not taken yet.
 type loadOutbox struct {
 	put     func(apiv3.MachineLoadBatchRequest) error
 	log     func(string)
@@ -29,8 +26,6 @@ type loadOutbox struct {
 	failing bool
 }
 
-// add keeps the minutes that carry a value, the last MachineLoadBatchMax of
-// them.
 func (o *loadOutbox) add(minutes []apiv3.MachineLoadMinute) {
 	for _, m := range minutes {
 		if m.CPUPercent != nil || m.CPUCount != nil || m.MemoryUsedBytes != nil ||
@@ -74,8 +69,6 @@ func (o *loadOutbox) send(now time.Time) {
 	}
 }
 
-// LoadLoop reads the load of the machine every load.SampleEvery, on the round
-// seconds, and sends each finished minute.
 func (c *Connector) LoadLoop() {
 	sampler := &load.Sampler{Reader: load.SystemReader(), Log: c.Journal}
 	outbox := &loadOutbox{log: c.Journal, put: func(batch apiv3.MachineLoadBatchRequest) error {

@@ -5,7 +5,6 @@ import "encoding/json"
 // WaitRejectedCode is the reason a connector wait rejected a session cursor.
 type WaitRejectedCode string
 
-// Wait rejection codes.
 const (
 	WaitRejectedInvalidCursor WaitRejectedCode = "invalid_cursor"
 	WaitRejectedNotClaimed    WaitRejectedCode = "not_claimed"
@@ -13,7 +12,6 @@ const (
 	WaitRejectedUnknown       WaitRejectedCode = "unknown"
 )
 
-// AllWaitRejectedCodes returns every wait rejection code.
 func AllWaitRejectedCodes() []WaitRejectedCode {
 	return []WaitRejectedCode{
 		WaitRejectedInvalidCursor,
@@ -23,7 +21,6 @@ func AllWaitRejectedCodes() []WaitRejectedCode {
 	}
 }
 
-// Valid reports whether c is one of the closed list.
 func (c WaitRejectedCode) Valid() bool {
 	switch c {
 	case WaitRejectedInvalidCursor, WaitRejectedNotClaimed, WaitRejectedSessionEnded, WaitRejectedUnknown:
@@ -36,18 +33,15 @@ func (c WaitRejectedCode) Valid() bool {
 // DeliveryItemKind is the kind of one connector delivery item.
 type DeliveryItemKind string
 
-// Delivery item kinds.
 const (
 	DeliveryItemKindBreadcrumb DeliveryItemKind = "breadcrumb"
 	DeliveryItemKindMessage    DeliveryItemKind = "message"
 )
 
-// AllDeliveryItemKinds returns every delivery item kind.
 func AllDeliveryItemKinds() []DeliveryItemKind {
 	return []DeliveryItemKind{DeliveryItemKindBreadcrumb, DeliveryItemKindMessage}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k DeliveryItemKind) Valid() bool {
 	switch k {
 	case DeliveryItemKindBreadcrumb, DeliveryItemKindMessage:
@@ -60,7 +54,6 @@ func (k DeliveryItemKind) Valid() bool {
 // BreadcrumbKind is the kind of a thread breadcrumb.
 type BreadcrumbKind string
 
-// Breadcrumb kinds.
 const (
 	BreadcrumbKindInvitation BreadcrumbKind = "invitation"
 	BreadcrumbKindLifeSign   BreadcrumbKind = "life_sign"
@@ -69,7 +62,6 @@ const (
 	BreadcrumbKindSignal     BreadcrumbKind = "signal"
 )
 
-// AllBreadcrumbKinds returns every breadcrumb kind.
 func AllBreadcrumbKinds() []BreadcrumbKind {
 	return []BreadcrumbKind{
 		BreadcrumbKindInvitation,
@@ -80,7 +72,6 @@ func AllBreadcrumbKinds() []BreadcrumbKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k BreadcrumbKind) Valid() bool {
 	switch k {
 	case BreadcrumbKindInvitation, BreadcrumbKindLifeSign, BreadcrumbKindReaction, BreadcrumbKindRestart, BreadcrumbKindSignal:
@@ -93,19 +84,16 @@ func (k BreadcrumbKind) Valid() bool {
 // MessageKind is the kind of a thread message.
 type MessageKind string
 
-// Message kinds.
 const (
 	MessageKindMessage MessageKind = "message"
 	MessageKindRequest MessageKind = "request"
 	MessageKindSystem  MessageKind = "system"
 )
 
-// AllMessageKinds returns every message kind.
 func AllMessageKinds() []MessageKind {
 	return []MessageKind{MessageKindMessage, MessageKindRequest, MessageKindSystem}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k MessageKind) Valid() bool {
 	switch k {
 	case MessageKindMessage, MessageKindRequest, MessageKindSystem:
@@ -118,7 +106,6 @@ func (k MessageKind) Valid() bool {
 // DeliveryAckCode is the rejection reason code for a connector delivery cursor acknowledgment.
 type DeliveryAckCode string
 
-// Delivery acknowledgment rejection codes.
 const (
 	DeliveryAckFutureCursor  DeliveryAckCode = "future_cursor"
 	DeliveryAckInvalidCursor DeliveryAckCode = "invalid_cursor"
@@ -126,7 +113,6 @@ const (
 	DeliveryAckUnknown       DeliveryAckCode = "unknown"
 )
 
-// AllDeliveryAckCodes returns every delivery acknowledgment rejection code.
 func AllDeliveryAckCodes() []DeliveryAckCode {
 	return []DeliveryAckCode{
 		DeliveryAckFutureCursor,
@@ -136,7 +122,6 @@ func AllDeliveryAckCodes() []DeliveryAckCode {
 	}
 }
 
-// Valid reports whether c is one of the closed list.
 func (c DeliveryAckCode) Valid() bool {
 	switch c {
 	case DeliveryAckFutureCursor, DeliveryAckInvalidCursor, DeliveryAckSessionEnded, DeliveryAckUnknown:
@@ -149,15 +134,12 @@ func (c DeliveryAckCode) Valid() bool {
 // Deliverer is the connector that holds delivery of a session.
 type Deliverer string
 
-// Deliverers.
 const (
 	DelivererConnector Deliverer = "connector"
 )
 
-// AllDeliverers returns every deliverer.
 func AllDeliverers() []Deliverer { return []Deliverer{DelivererConnector} }
 
-// Valid reports whether d is one of the closed list.
 func (d Deliverer) Valid() bool { return d == DelivererConnector }
 
 // MessageFile describes an attachment carried on a delivered message.

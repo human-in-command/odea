@@ -41,7 +41,6 @@ type repoCandidateKey struct {
 	Key       string
 }
 
-// UnapprovedRepoCandidate is a sorted, deduplicated unapproved repository candidate.
 type UnapprovedRepoCandidate struct {
 	MachineID   int64
 	Machine     string
