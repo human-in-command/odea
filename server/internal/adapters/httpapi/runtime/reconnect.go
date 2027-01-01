@@ -68,22 +68,6 @@ func (h *handler) handleConnectorReconnectStep(w http.ResponseWriter, r *http.Re
 	})
 }
 
-func (h *handler) handleStartReconnect(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	var body startReconnectBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	created, err := h.deps.Runtime.StartReconnectStream(r.Context(), actor, body.MachineID, body.ID, body.Tool)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	flow := ReconnectStreamToJSON(created)
-	httpx.WriteJSON(w, http.StatusCreated, apiv3.ReconnectFlowResponse{Flow: &flow})
-}
-
 func ReconnectStreamToJSON(rs domain.ReconnectStream) apiv3.ReconnectStream {
 	return apiv3.ReconnectStream{
 		ID:           rs.ID,

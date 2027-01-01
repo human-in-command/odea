@@ -532,11 +532,9 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 			rcCh <- pollRes{code: code, body: body}
 		}()
 		time.Sleep(150 * time.Millisecond)
-		started := client.MustJSON(http.MethodPost, "/api/v3/ui/reconnect", opHeaders, map[string]any{
-			"machine_id": machineID,
-			"tool":       "claude-code",
-		}, http.StatusCreated)
-		flowID := started["flow"].(map[string]any)["id"].(string)
+		flowID := client.MustJSON(http.MethodPost, "/api/v3/ui/reconnects", opHeaders, map[string]any{
+			"card": strconv.FormatInt(machineID, 10) + ":claude-code",
+		}, http.StatusOK)["id"].(string)
 
 		rcRes := <-rcCh
 		if rcRes.code != http.StatusOK {
@@ -818,12 +816,11 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		if err := pool.QueryRow(ctx, `SELECT id FROM machines WHERE name = 'workstation' LIMIT 1`).Scan(&machID); err != nil {
 			t.Fatalf("lookup workstation id: %v", err)
 		}
-		rcForbCode, _ := client.DoJSON(http.MethodPost, "/api/v3/ui/reconnect", otherUIHeaders, map[string]any{
-			"machine_id": machID,
-			"tool":       "claude-code",
+		rcForbCode, _ := client.DoJSON(http.MethodPost, "/api/v3/ui/reconnects", otherUIHeaders, map[string]any{
+			"card": strconv.FormatInt(machID, 10) + ":claude-code",
 		})
-		if rcForbCode != http.StatusForbidden {
-			t.Fatalf("expected 403 for foreign operator starting reconnect, got %d", rcForbCode)
+		if rcForbCode != http.StatusNotFound {
+			t.Fatalf("expected 404 for foreign operator starting reconnect, got %d", rcForbCode)
 		}
 	})
 

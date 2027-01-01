@@ -471,11 +471,12 @@ func (rt *Router) registerObjectActionRoutes() {
 	rt.mux.HandleFunc("GET /api/v3/requests/{message_id}", rt.messagingHandler.HandleGetRequest)
 	rt.mux.HandleFunc("GET /api/v3/ui/requests/{message_id}", rt.messagingHandler.HandleGetRequest)
 
+	rt.mux.HandleFunc("POST /api/v3/threads/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
+	rt.mux.HandleFunc("PATCH /api/v3/threads/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
+
 	for _, prefix := range []string{"/api/v3/threads", "/api/v3/ui/threads"} {
 		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}", rt.messagingHandler.HandleRenameThread)
 		rt.mux.HandleFunc("PUT "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
-		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
-		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/goal/confirm", rt.messagingHandler.HandleConfirmThreadGoal)
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/decisions", rt.messagingHandler.HandleCreateDecision)
 
