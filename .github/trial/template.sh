@@ -7,7 +7,7 @@ say "template created: domain https=$(api "compose.one?composeId=$id" | field do
 say "template deployed as it is: $(deploy "$id")"; healthy "$project"; say "Odea is healthy"; sleep 4
 say "http://HOST/healthz $(site http "$name" /healthz), https://HOST/healthz $(site https "$name" /healthz)"
 wait "$venv"; mkdir -p /tmp/shots
-/tmp/venv/bin/python "$1/.github/trial/person.py" "http://$name" http-default | sed "s/$name/HOST/g" | tee -a "$GITHUB_STEP_SUMMARY"
+/tmp/venv/bin/python "$1/.github/trial/person.py" "http://$name" http-default | sed "s/$name/HOST/g" | tee -a "$GITHUB_STEP_SUMMARY" || say "the browser could not go to the end over http"
 # The cookie is Secure: a browser drops it over http. It is sent by hand here, only to read the line Odea would show.
 curl -sS --resolve "$name:80:127.0.0.1" -D /tmp/head -o /dev/null -H 'Content-Type: application/json' -H 'X-Odea-Interface: 1' -d "$(login emma)" "http://$name/api/v3/ui/login"
 cookie="$(grep -i '^set-cookie' /tmp/head | head -1 | sed -E 's/^[^:]*: ([^;]+).*/\1/')"

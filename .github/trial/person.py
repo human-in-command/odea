@@ -8,8 +8,9 @@ from selenium.webdriver.common.by import By
 
 origin, label = sys.argv[1:3]
 options = webdriver.ChromeOptions()
-for argument in ("--headless=new", "--window-size=1280,900", "--lang=en", "--ignore-certificate-errors", "--host-resolver-rules=MAP *.sslip.io 127.0.0.1"):
+for argument in ("--headless=new", "--window-size=1280,900", "--lang=en", "--host-resolver-rules=MAP *.sslip.io 127.0.0.1"):
     options.add_argument(argument)
+options.set_capability("acceptInsecureCerts", origin.startswith("https:"))
 browser = webdriver.Chrome(options=options)
 
 
@@ -17,7 +18,7 @@ def see(step):
     time.sleep(5)
     browser.save_screenshot(f"/tmp/shots/{label}-{step}.png")
     text = " / ".join(browser.find_element(By.TAG_NAME, "body").text.split("\n"))[:260]
-    print(f"RESULT {label}, {step}: {text}")
+    print(f"RESULT {label}, {step}, at {browser.current_url}: {text}")
 
 
 def fill(values, button):
