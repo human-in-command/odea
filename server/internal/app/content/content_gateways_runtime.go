@@ -246,7 +246,7 @@ func (s *Service) AskGatewayQuestion(ctx context.Context, actor domain.Actor, in
 		return err
 	})
 	if err != nil {
-		return 0, domain.GatewayRecord{}, err
+		return 0, domain.GatewayRecord{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return msgID, gw, nil
 }

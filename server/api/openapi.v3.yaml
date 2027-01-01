@@ -5303,7 +5303,7 @@ paths:
     get:
       operationId: get_threads_thread_id
       summary: Get threads/<thread_id>
-      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
+      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew. structure_agreements follows the same rule, crew by crew; it says who asked and who accepted what the plan does not foresee.
       tags:
         - agents
       security:

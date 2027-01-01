@@ -14,5 +14,11 @@ func (s *Service) ListStructureOrigins(ctx context.Context, actor domain.Actor, 
 	if err != nil {
 		return domain.ThreadOrigins{}, domain.Unavailable(err)
 	}
-	return domain.OriginsShownTo(readings, actor), nil
+	agreements, err := s.stores.StructureOrigins.ListOriginAgreements(ctx, threadID, actor.SessionID)
+	if err != nil {
+		return domain.ThreadOrigins{}, domain.Unavailable(err)
+	}
+	shown := domain.OriginsShownTo(readings, actor)
+	shown.ShowAgreements(agreements, actor)
+	return shown, nil
 }

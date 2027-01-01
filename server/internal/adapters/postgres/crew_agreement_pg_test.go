@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
 )
@@ -173,4 +174,37 @@ func TestAnInvitationKeepsTheAgreementItWasMadeOnPG(t *testing.T) {
 		t.Fatalf("tell the one who invited: %v", err)
 	}
 	bench.told(desk, 1)
+}
+
+func TestAnOriginSaysWhoAskedAndWhoAcceptedPG(t *testing.T) {
+	ctx, bench := newObservingBench(t)
+	lead, desk := bench.declare("aaaaa"), bench.declare("bbbbb")
+	crew := bench.team()
+	bench.hold(crew, lead, "lead")
+	bench.hold(crew, desk, "desk")
+	thread := bench.thread("One task", desk, desk)
+	byLead := bench.keep(crew, thread, desk, domain.CrewMember{Party: domain.PlanPartySeat, Seat: "lead"})
+	byOwner := bench.keep(crew, thread, desk, domain.CrewMember{Party: domain.PlanPartyOwner})
+	refused := bench.keep(crew, thread, desk, domain.CrewMember{Party: domain.PlanPartyOwner})
+	byLead.AnsweredBySession, byOwner.AnsweredByUser, refused.AnsweredByUser = lead, bench.user, bench.user
+	for _, agreement := range []domain.CrewAgreement{byLead, byOwner, refused} {
+		agreement.State, agreement.AnsweredAt, agreement.Made.ThreadID = domain.CrewAgreementMade, bench.now, thread
+		if agreement.ID == refused.ID {
+			agreement.State, agreement.Made.ThreadID = domain.CrewAgreementRefused, 0
+		}
+		if err := bench.crews.SettleAgreement(ctx, agreement); err != nil {
+			t.Fatalf("settle agreement %d: %v", agreement.ID, err)
+		}
+	}
+	shown, err := postgres.NewMessagingRepo(bench.pool).ListOriginAgreements(ctx, thread, desk)
+	if err != nil || len(shown) != 2 {
+		t.Fatalf("the thread shows %+v, %v, want its two agreements", shown, err)
+	}
+	if first := shown[0]; !strings.HasSuffix(first.AskedBy, "#bbbbb") || first.AskerSeat != "desk" ||
+		!strings.HasSuffix(first.AcceptedBy, "#aaaaa") || first.AcceptedSeat != "lead" || !first.Audience.HoldsSeat {
+		t.Errorf("the lead accepted: %+v", first)
+	}
+	if second := shown[1]; second.AcceptedBy != "owner" || second.AcceptedSeat != "" {
+		t.Errorf("the owner accepted: %+v", second)
+	}
 }

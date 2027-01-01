@@ -53,3 +53,39 @@ func (r *MessagingRepo) ListStructureOrigins(ctx context.Context, threadID, sess
 	}
 	return readings, nil
 }
+
+func (r *MessagingRepo) ListOriginAgreements(ctx context.Context, threadID, sessionID int64) ([]domain.OriginAgreement, error) {
+	var agreements []domain.OriginAgreement
+	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
+		var agreement domain.OriginAgreement
+		var askerSeat, acceptedSeat string
+		if err := rows.Scan(&agreement.WakeupNumber, &agreement.CrewID, &agreement.StructureID, &agreement.Version,
+			&agreement.AskedBy, &askerSeat, &agreement.AcceptedBy, &acceptedSeat,
+			&agreement.Audience.OwnerUserID, &agreement.Audience.HoldsSeat); err != nil {
+			return err
+		}
+		agreement.AskerSeat, agreement.AcceptedSeat = domain.SeatKey(askerSeat), domain.SeatKey(acceptedSeat)
+		agreements = append(agreements, agreement)
+		return nil
+	}, `
+		SELECT COALESCE(w.number, 0)::bigint, ag.crew_id, ag.structure_id, ag.version_number,
+		       asker_agent.name || '@' || asker_machine.name || '#' || asker.code, COALESCE(ag.asker_seat_key, ''),
+		       COALESCE(answer_agent.name || '@' || answer_machine.name || '#' || answerer.code, 'owner'),
+		       CASE WHEN ag.answered_by_session IS NULL THEN '' ELSE COALESCE(ag.approver_seat_key, '') END,
+		       st.owner_user_id, `+holdsCrewSeatSQL("ag.crew_id")+`
+		FROM crew_agreements ag
+		JOIN structures st ON st.id = ag.structure_id
+		JOIN sessions asker ON asker.id = ag.asker_session_id
+		JOIN agents asker_agent ON asker_agent.id = asker.agent_id
+		JOIN machines asker_machine ON asker_machine.id = asker_agent.machine_id
+		LEFT JOIN sessions answerer ON answerer.id = ag.answered_by_session
+		LEFT JOIN agents answer_agent ON answer_agent.id = answerer.agent_id
+		LEFT JOIN machines answer_machine ON answer_machine.id = answer_agent.machine_id
+		LEFT JOIN wakeups w ON w.id = ag.made_wakeup_id
+		WHERE ag.state = 'made' AND (ag.made_thread_id = $1 OR w.thread_id = $1)
+		ORDER BY ag.id
+	`, threadID, sessionID); err != nil {
+		return nil, fmt.Errorf("read who agreed to what was created in thread %d: %w", threadID, err)
+	}
+	return agreements, nil
+}

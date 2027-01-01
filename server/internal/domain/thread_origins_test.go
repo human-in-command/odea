@@ -53,3 +53,29 @@ func TestOnlyTheOwnerAndTheCrewSeeAnOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestEachReaderSeesOnlyTheAgreementsOfTheirCrew(t *testing.T) {
+	agreements := []OriginAgreement{
+		{CrewID: 3, AskedBy: "writer@host#ab12", AcceptedBy: "lead@host#cd34", AcceptedSeat: "lead", Audience: CrewAudience{OwnerUserID: 1, HoldsSeat: true}},
+		{CrewID: 8, AskedBy: "writer@host#ab12", AcceptedBy: "owner", Audience: CrewAudience{OwnerUserID: 1}},
+		{CrewID: 3, AskedBy: "writer@host#ab12", AcceptedBy: "owner", Audience: CrewAudience{OwnerUserID: 1, HoldsSeat: true}, WakeupNumber: 4},
+	}
+	for name, reader := range map[string]struct {
+		actor Actor
+		want  int
+	}{
+		"the owner sees both crews":    {Actor{Kind: ActorOperator, UserID: 1}, 2},
+		"a seat sees its own crew":     {Actor{Kind: ActorSession, UserID: 1, SessionID: 5}, 1},
+		"another account sees nothing": {Actor{Kind: ActorOperator, UserID: 2}, 0},
+	} {
+		var origins ThreadOrigins
+		origins.ShowAgreements(agreements, reader.actor)
+		shown := ShownOriginAgreements(origins.Agreements[0])
+		if len(shown) != reader.want || (len(origins.Agreements[4]) == 1) != (reader.want > 0) {
+			t.Errorf("%s: %+v, wake-up %+v", name, shown, origins.Agreements[4])
+		}
+		if reader.want > 0 && (shown[0].AcceptedBy != "lead@host#cd34" || shown[0].AcceptedSeat != "lead") {
+			t.Errorf("%s: who accepted is %+v", name, shown[0])
+		}
+	}
+}
