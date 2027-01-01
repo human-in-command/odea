@@ -1051,6 +1051,7 @@ cas('on a phone card the text gives way before the answer block, so that "Send" 
   const frieze = CSS_SOURCES['css/for-you-frieze.css'];
   const textFloor = Number(/\.p2-card > \.p2-scroll-body \{[^}]*min-height: (\d+)px/.exec(frieze)?.[1]);
   assert.ok(textFloor > 0 && textFloor <= roomLeft, `text floor ${textFloor}px, room ${roomLeft}px`);
+  assert.match(frieze, /\.p2-card > \.p2-scroll-body \{[^}]*flex: 1 1000 auto;/, 'the text shrinks long before the answer block');
   const shares = [
     /\.pt-oc-side \{ order: 2;[^}]*var\(--p2-card-h, 520px\) \* ([\d.]+)/.exec(frieze)?.[1],
     /\.pt-fr-sys \.pt-oc-side \{[^}]*var\(--p2-card-h, 520px\) \* ([\d.]+)/.exec(CSS_SOURCES['css/for-you-system.css'])?.[1],
