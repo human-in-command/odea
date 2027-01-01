@@ -87,6 +87,7 @@ Source: `shared/apiv3/refusals.go`.
 | `human_only` | `CodeHumanOnly` |
 | `operator_outside_lan` | `CodeOperatorOutsideLAN` |
 | `setup_already_done` | `CodeSetupAlreadyDone` |
+| `setup_requires_https` | `CodeSetupRequiresHTTPS` |
 | `passkey_already_set` | `CodePasskeyAlreadySet` |
 | `passkey_unavailable` | `CodePasskeyUnavailable` |
 | `passkey_rejected` | `CodePasskeyRejected` |
