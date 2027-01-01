@@ -210,7 +210,7 @@ func usageWindowBundleQuery() string {
 		       NULL::bigint, NULL::text, am.minute, NULL::bigint, NULL::bigint, NULL::bigint, NULL::bigint
 		FROM am_range am
 		JOIN active_sessions acts ON acts.id = am.session_id
-		WHERE $7::bool
+		WHERE $7::bool AND am.detailed
 		  AND (am.input_tokens + am.cache_read_tokens + COALESCE(am.cache_write_tokens, 0)) > 0
 		UNION ALL
 		SELECT 'cost'::text,
@@ -262,11 +262,11 @@ func usageWindowBundleCTEs() string {
 			  AND a.agent_type <> 'human'
 		),
 		am_range AS MATERIALIZED (
-			SELECT am.session_id, am.minute, am.reasoning,
+			SELECT am.session_id, am.minute, am.detailed, am.reasoning,
 			       am.input_tokens, am.output_tokens, am.cache_read_tokens,
 			       am.cache_write_tokens, am.cache_write_5m_tokens, am.cache_write_1h_tokens,
 			       am.prompt_tokens, am.prompt_tokens_per_call, am.requests
-			FROM activity_minutes am
+			FROM ` + usageRowsSQL + ` am
 			JOIN owner_sessions os ON os.id = am.session_id
 			WHERE am.minute >= $4 AND am.minute < $3
 		),

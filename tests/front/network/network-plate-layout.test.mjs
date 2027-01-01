@@ -65,3 +65,23 @@ test('the room grows with the measured ascent and never shrinks a plate', () => 
   }
   assert.equal(plateHeadroom(PX, CAP - 30, CAP), 0);
 });
+
+test('a cedilla adds room at the bottom only, the letters and the badge stay where they were', () => {
+  const plain = plateLayout(PX, CAP, CAP, 0, 0);
+  const low = plateLayout(PX, CAP, CAP, 29, 0);
+  assert.deepEqual(plain, plateLayout(PX, CAP, CAP));
+  assert.equal(low.H, plain.H + plateHeadroom(PX, 29, 0));
+  assert.ok(low.H > plain.H);
+  assert.equal(low.baseline, plain.baseline);
+  assert.equal(low.badgeY, plain.badgeY);
+  assert.deepEqual(plateLayout(PX, CAP, CAP, PX * 0.03, 0), plain);
+});
+
+test('an accented capital and a cedilla each get their own room', () => {
+  const plain = plateLayout(PX, CAP, CAP, 0, 0);
+  const accented = plateLayout(PX, CAP + 26, CAP, 0, 0);
+  const both = plateLayout(PX, CAP + 26, CAP, 29, 0);
+  assert.equal(both.H - accented.H, plateHeadroom(PX, 29, 0));
+  assert.equal(both.baseline, accented.baseline);
+  assert.equal(both.badgeY - plain.badgeY, accented.H - plain.H);
+});

@@ -16,6 +16,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/tools/turnspine"
 )
 
 func (*Claude) LaunchModeFor(permission string) string {
@@ -27,7 +28,6 @@ func (*Claude) LaunchModeFor(permission string) string {
 	return ""
 }
 
-// The first message is the last argument, never an option.
 func LaunchCommand(binary string, d contract.Launch) ([]string, error) {
 	known := false
 	for _, p := range Permissions {
@@ -61,7 +61,7 @@ func LaunchCommand(binary string, d contract.Launch) ([]string, error) {
 	if d.Instruction == "" || strings.HasPrefix(d.Instruction, "-") {
 		return nil, contract.NewRefusal("instruction empty or starts with a hyphen")
 	}
-	return append(cmd, d.Instruction), nil
+	return cmd, nil
 }
 
 // Without `worktree.bgIsolation: none` a background session cannot write into the main tree
@@ -133,7 +133,7 @@ func ErrorName(err error) string {
 	return "OSError"
 }
 
-func execute(cmd []string, folder string, env []string, timeout time.Duration) (int, string, string, error) {
+func execute(cmd []string, folder string, env []string, input string, timeout time.Duration) (int, string, string, error) {
 	ctx, end := context.WithTimeout(context.Background(), timeout)
 	defer end()
 	var out, errb bytes.Buffer
@@ -150,10 +150,10 @@ func execute(cmd []string, folder string, env []string, timeout time.Duration) (
 	// On Windows, outside the scheduled task's job when it allows it
 	// (process_windows.go); elsewhere, no effect.
 	c := prepare(true)
-	err := c.Start()
+	err := startOn(c, input)
 	if err != nil && jobExitRefused(err) {
 		c = prepare(false)
-		err = c.Start()
+		err = startOn(c, input)
 	}
 	if err == nil {
 		err = c.Wait()
@@ -172,11 +172,31 @@ func execute(cmd []string, folder string, env []string, timeout time.Duration) (
 	return code, out.String(), errb.String(), nil
 }
 
-func (c *Claude) runCLI(cmd []string, folder string, env []string, timeout time.Duration) (int, string, string, error) {
-	if c.runCmd != nil {
-		return c.runCmd(cmd, folder, env, timeout)
+func startOn(command *exec.Cmd, input string) error {
+	if input != "" {
+		file, err := os.Open(input)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = file.Close() }()
+		command.Stdin = file
 	}
-	return execute(cmd, folder, env, timeout)
+	return command.Start()
+}
+
+func (c *Claude) runCLI(cmd []string, folder string, env []string, timeout time.Duration) (int, string, string, error) {
+	return c.runOn(cmd, folder, env, "", timeout)
+}
+
+func (c *Claude) runOn(cmd []string, folder string, env []string, input string, timeout time.Duration) (int, string, string, error) {
+	if c.runCmd != nil {
+		return c.runCmd(cmd, folder, env, input, timeout)
+	}
+	return execute(cmd, folder, env, input, timeout)
+}
+
+func (c *Claude) writeText(text string) (turnspine.PromptFile, error) {
+	return turnspine.PipePrompt(filepath.Join(c.stateDir, outputsFolder), "text", text)
 }
 
 func (c *Claude) outsideService(cmd []string, unit string) []string {
@@ -219,8 +239,13 @@ func (c *Claude) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 	// Outside the connector's group — the `claude daemon run` daemon that this first
 	// `--bg` creates, and the sessions it hosts, then survive its restart.
 	unit := fmt.Sprintf("odea-claude-lancement-%d-%d", time.Now().UnixMilli(), resumeNumber.Add(1))
+	text, err := c.writeText(d.Instruction)
+	if err != nil {
+		return nil, contract.NewRefusal("claude not started: %v", err)
+	}
+	defer text.Remove()
 	started := time.Now()
-	code, out, errs, err := c.runCLI(c.outsideService(cmd, unit), d.Folder, env, 90*time.Second)
+	code, out, errs, err := c.runOn(c.outsideService(cmd, unit), d.Folder, env, text.Path, 90*time.Second)
 	if err != nil {
 		if name := ErrorName(err); name != "OSError" {
 			return nil, contract.NewFailure("launch: %s", name)

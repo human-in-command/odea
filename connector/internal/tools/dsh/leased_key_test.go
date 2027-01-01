@@ -34,9 +34,9 @@ func TestManagedKeyFromLaunchToRevocation(t *testing.T) {
 	})
 	var launchArgv, launchEnv []string
 	start := agent.LaunchFile
-	agent.LaunchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+	agent.LaunchFile = func(argv []string, folder string, env []string, input, output, errs string) (currentTurn, error) {
 		launchArgv, launchEnv = argv, env
-		return start(argv, folder, env, output, errs)
+		return start(argv, folder, env, input, output, errs)
 	}
 	session, err := agent.Launch(contract.Launch{
 		Folder: repo, Provider: "anthropic", Model: "anthropic/demo", Instruction: "hi", Action: 5, Env: inheritedKeys,

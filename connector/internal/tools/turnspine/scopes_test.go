@@ -159,9 +159,9 @@ func TestTurnWithoutScopeRecordsNothing(t *testing.T) {
 	core := scopeCore(t, f)
 	core.OffService = func(cmd []string, _ string) []string { return cmd }
 	core.LaunchFile = nil
-	core.Start = func([]string, string, []string) (Turn, error) { return &fpTurn{pid: 4242}, nil }
+	core.Start = func([]string, string, []string, string) (Turn, error) { return &fpTurn{pid: 4242}, nil }
 	core.Wrap = func(argv []string, _ *[]string) []string { return argv }
-	_, scope, err := LaunchProcess(core, []string{"/bin/tool"}, "", nil, "odea-toolx-k1-1")
+	_, scope, err := LaunchProcess(core, []string{"/bin/tool"}, "", nil, "odea-toolx-k1-1", "")
 	if err != nil || scope != "" {
 		t.Fatalf("scope %q, %v", scope, err)
 	}
