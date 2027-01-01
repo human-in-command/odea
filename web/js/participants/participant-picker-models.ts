@@ -21,8 +21,7 @@ export type ModelsApi = {
   setLine: (l: Omit<Line, 'id'>) => void;
   withdraw: (id: number) => void;
   mark: (id: number, error: string, approval: Approval | null) => void;
-  markExhausted: (id: number, why: string) => void;
-  markChainRunning: (id: number) => void;
+  askConfirmation: (id: number, ask: import('./participant-picker-pure.ts').PendingConfirmation) => void;
   setLines: (xs: Partial<Line>[]) => void;
   launchBody: (l: LaunchSpec) => LaunchBody;
   embeddedDraft: () => boolean;
@@ -124,14 +123,13 @@ function createLineEdits(ctx: PickerContext) {
     l.id = ++lineNumber;
     l.error = l.error || null;
     l.approval = l.approval || null;
-    l.exhausted = l.exhausted || null;
     l.model = l.model || '';
     l.level = l.level || '';
     l.effort = l.effort || '';
     l.effortKey = l.effortKey || null;
-    l.chainRunning = !!l.chainRunning;
+    l.pending = l.pending || null;
     l.confirm = l.confirm || null;
-    l.open = !!(l.error || l.approval || l.exhausted || l.chainRunning);
+    l.open = !!(l.error || l.approval || l.pending);
     lines.push(l);
   }
 
@@ -147,29 +145,17 @@ function createLineEdits(ctx: PickerContext) {
     if (!l) return;
     l.error = error;
     l.approval = (l.state === 'nouvelle' && approval) || null;
-    l.chainRunning = false;
+    l.pending = null;
     l.open = !!(l.error || l.approval);
     ctx.paintAll();
   }
 
-  function markExhausted(id: Parameters<ModelsApi['markExhausted']>[0], why: Parameters<ModelsApi['markExhausted']>[1]): ReturnType<ModelsApi['markExhausted']> {
-    const l = lines.find((x) => x.id === id);
-    if (!l) return;
-    l.error = why;
-    l.exhausted = why;
-    l.approval = null;
-    l.chainRunning = false;
-    l.open = true;
-    ctx.paintAll();
-  }
-
-  function markChainRunning(id: Parameters<ModelsApi['markChainRunning']>[0]): ReturnType<ModelsApi['markChainRunning']> {
+  function askConfirmation(id: Parameters<ModelsApi['askConfirmation']>[0], ask: Parameters<ModelsApi['askConfirmation']>[1]): ReturnType<ModelsApi['askConfirmation']> {
     const l = lines.find((x) => x.id === id);
     if (!l) return;
     l.error = null;
+    l.pending = ask;
     l.approval = null;
-    l.exhausted = null;
-    l.chainRunning = true;
     l.open = true;
     ctx.paintAll();
   }
@@ -184,7 +170,7 @@ function createLineEdits(ctx: PickerContext) {
     }
   }
 
-  return { setLine, withdraw, mark, markExhausted, markChainRunning, setLines };
+  return { setLine, withdraw, mark, askConfirmation, setLines };
 }
 
 export function createModels(ctx: PickerContext): ModelsApi {

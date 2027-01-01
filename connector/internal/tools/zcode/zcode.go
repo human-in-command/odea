@@ -137,7 +137,7 @@ func (*ZCode) Label() string       { return "ZCode" }
 func (*ZCode) Providers() []string { return []string{"zai"} }
 
 func (*ZCode) TestedRange() toolcompat.VersionRange {
-	return toolcompat.VersionRange{Min: "0.16.0", Max: "0.29.99"}
+	return toolcompat.Tested(Tool)
 }
 
 // Default user roots of ZCode ("user" scope); project-level skill dirs are not searched.

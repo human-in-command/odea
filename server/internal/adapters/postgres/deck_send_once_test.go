@@ -239,7 +239,7 @@ func TestADeckAnswerIsPostedOnceAndNamesWhoAnswered(t *testing.T) {
 	readOnlyID := newThread("Read only")
 	exec(`INSERT INTO deck_threads (deck_id, thread_id, is_origin, access_mode, attached_at, attached_by_agent)
 		VALUES ($1, $2, FALSE, 'read', now(), $3)`, shared.ID, readOnlyID, agentID)
-	if _, err := svc.AddDeckGlobalRemark(ctx, owner, shared.ID, readOnlyID, "A remark", nil, nil); err != nil {
+	if _, err := svc.AddDeckGlobalRemark(ctx, owner, shared.ID, readOnlyID, "A remark", nil, false, nil); err != nil {
 		t.Fatalf("remark from the read-only thread: %v", err)
 	}
 	_, messageID, _, err := svc.SendDeckFeedback(ctx, ownerID, sendOf(owner, domain.ThreadSummary{ID: readOnlyID, TeamID: &teamID}, shared.ID, ownerHuman, nil))

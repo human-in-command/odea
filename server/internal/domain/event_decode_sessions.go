@@ -120,6 +120,9 @@ func decodeLaunchFailedEvent(raw json.RawMessage, content string) (LaunchFailedE
 		State          LaunchFailureState `json:"state"`
 		TargetThreadID int64              `json:"target_thread_id"`
 		Tool           string             `json:"tool"`
+		TestedMax      string             `json:"tested_max"`
+		TestedMin      string             `json:"tested_min"`
+		ToolVersion    string             `json:"tool_version"`
 	}
 	if !isEmptyJSON(raw) {
 		if err := json.Unmarshal(raw, &r); err != nil {
@@ -148,6 +151,9 @@ func decodeLaunchFailedEvent(raw json.RawMessage, content string) (LaunchFailedE
 		State:          r.State,
 		TargetThreadID: r.TargetThreadID,
 		Tool:           r.Tool,
+		TestedMax:      r.TestedMax,
+		TestedMin:      r.TestedMin,
+		ToolVersion:    r.ToolVersion,
 	}
 	if ev.Reason == "" {
 		if machine, reason, ok := eventlegacy.ParseLaunchFailLine(content); ok {
