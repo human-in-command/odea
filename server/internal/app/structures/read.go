@@ -2,7 +2,6 @@ package structures
 
 import (
 	"context"
-	"slices"
 
 	"odea/server/internal/domain"
 )
@@ -52,10 +51,7 @@ func (s *Service) Changes(ctx context.Context, actor domain.Actor, structureID i
 		return nil, err
 	}
 	for index, change := range changes {
-		changes[index].Crews = slices.DeleteFunc(change.Crews, func(touched domain.StructureChangeCrew) bool {
-			return !slices.ContainsFunc(seen, func(crew domain.CrewAtWork) bool { return crew.ID == touched.CrewID })
-		})
-		changes[index].HiddenCrews = len(change.Crews) - len(changes[index].Crews)
+		changes[index] = change.SeenWith(seen)
 	}
 	return changes, nil
 }

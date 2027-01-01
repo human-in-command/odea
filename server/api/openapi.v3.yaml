@@ -46803,6 +46803,16 @@ components:
             $ref: '#/components/schemas/DomainCrewHeldSeats'
         id:
           type: integer
+        mode_after:
+          type: string
+          enum:
+            - block
+            - observe
+        mode_before:
+          type: string
+          enum:
+            - block
+            - observe
         open_threads:
           type:
             - array
@@ -51168,6 +51178,7 @@ components:
       required:
         - crews
         - documents
+        - followed_version
         - hidden_crews
         - id
         - state
@@ -51191,6 +51202,8 @@ components:
             - 'null'
           additionalProperties:
             $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
+        followed_version:
+          type: integer
         hidden_crews:
           type: integer
         id:
@@ -51198,7 +51211,7 @@ components:
         missing:
           $ref: '#/components/schemas/StructuresStructureMissingJSON'
         request:
-          $ref: '#/components/schemas/StructuresAgentStructureRequestJSON'
+          $ref: '#/components/schemas/StructuresStructureChangeJSON'
         state:
           type: string
           enum:
@@ -51226,35 +51239,6 @@ components:
             $ref: '#/components/schemas/StructuresStructureLineJSON'
         text:
           type: string
-    StructuresAgentStructureRequestJSON:
-      type: object
-      required:
-        - gesture
-        - id
-        - state
-        - version
-      properties:
-        gesture:
-          type: string
-          enum:
-            - edit_draft
-            - install
-            - remove
-            - replace
-            - switch_mode
-            - validate
-        id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - applied
-            - closed
-            - outdated
-            - pending
-            - refused
-        version:
-          type: integer
     StructuresDefaultDocumentJSON:
       type: object
       required:
@@ -51330,6 +51314,8 @@ components:
             - replace
             - switch_mode
             - validate
+        hidden_crews:
+          type: integer
         id:
           type: integer
         reason:
@@ -51397,6 +51383,7 @@ components:
       required:
         - crews
         - documents
+        - followed_version
         - id
         - state
         - structure
@@ -51414,10 +51401,14 @@ components:
             - 'null'
           additionalProperties:
             $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
+        followed_version:
+          type: integer
         id:
           type: integer
         missing:
           $ref: '#/components/schemas/StructuresStructureMissingJSON'
+        request:
+          $ref: '#/components/schemas/StructuresStructureChangeJSON'
         state:
           type: string
           enum:

@@ -32,7 +32,7 @@ func callAsAgent(store *oneStructure, method, path, body string) *httptest.Respo
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store,
-	}, fixedClock{}), nil)
+	}, nil, fixedClock{}), nil)
 	req := httptest.NewRequest(method, "/api/v3"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
 	agent := domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 9}
@@ -72,7 +72,7 @@ func TestAnAgentAsksForAValidation(t *testing.T) {
 	ready := strings.Replace(strings.Replace(draftText, `"purpose":""`, `"purpose":"Answers customers"`, 1), "]}", withOwner, 1)
 	callAsAgent(store, http.MethodPost, "/structures", `{"structure":{`+ready+`}}`)
 	asked := callAsAgent(store, http.MethodPost, "/structures/5/versions/1/validate", `{"reason":"It held two weeks"}`)
-	if got := asked.Body.String(); asked.Code != http.StatusCreated || !strings.Contains(got, `"gesture":"validate","version":1,"state":"pending"`) || !strings.Contains(got, `"text":"Request #`) {
+	if got := asked.Body.String(); asked.Code != http.StatusCreated || !strings.Contains(got, `"gesture":"validate","structure_id":5,"version":1,"state":"pending"`) || !strings.Contains(got, `"text":"Request #`) {
 		t.Errorf("asked = %d %s", asked.Code, got)
 	}
 	if bare := callAsAgent(store, http.MethodPost, "/structures/5/versions/1/validate", `{}`); bare.Code != http.StatusUnprocessableEntity {

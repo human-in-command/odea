@@ -1,6 +1,7 @@
 package structures
 
 import (
+	"cmp"
 	"encoding/json"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -47,15 +48,9 @@ type agentStructureJSON struct {
 	HiddenCrews      int                                            `json:"hidden_crews"`
 	ComparedWith     int                                            `json:"compared_with,omitempty"`
 	Comparison       *httpx.StructureComparisonJSON                 `json:"comparison,omitempty"`
-	Request          *agentStructureRequestJSON                     `json:"request,omitempty"`
+	FollowedVersion  int                                            `json:"followed_version"`
+	Request          *structureChangeJSON                           `json:"request,omitempty"`
 	Text             string                                         `json:"text"`
-}
-
-type agentStructureRequestJSON struct {
-	ID      int64                       `json:"id"`
-	Gesture domain.CrewChangeGesture    `json:"gesture"`
-	Version int                         `json:"version"`
-	State   domain.StructureChangeState `json:"state"`
 }
 
 type agentCrewJSON struct {
@@ -91,12 +86,14 @@ func sheetToJSON(sheet domain.StructureSheet, text string) agentStructureJSON {
 		ID: sheet.Record.ID, Version: sheet.Version.Number, State: sheet.Version.State(), ValidatedVersion: sheet.Record.LastValidated,
 		Structure: sheet.Version.Snapshot().Structure, Documents: documents, Missing: missingToJSON(sheet.Missing),
 		Crews: make([]agentCrewJSON, 0, len(sheet.Crews)), HiddenCrews: sheet.HiddenCrews, ComparedWith: sheet.ComparedWith, Text: text,
+		FollowedVersion: sheet.Record.FollowedVersion(),
 	}
 	for _, crew := range sheet.Crews {
 		shown.Crews = append(shown.Crews, agentCrewToJSON(crew))
 	}
-	if asked := sheet.Request; asked != nil {
-		shown.Request = &agentStructureRequestJSON{ID: asked.ID, Gesture: asked.Gesture, Version: asked.Version, State: asked.State}
+	if asked := cmp.Or(sheet.Request, sheet.VersionRequest); asked != nil {
+		request := changeToJSON(*asked)
+		shown.Request = &request
 	}
 	if sheet.Comparison != nil {
 		comparison := httpx.StructureComparisonOf(*sheet.Comparison)

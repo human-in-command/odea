@@ -105,3 +105,23 @@ func TestARequestIsToldInsteadOfTheSheet(t *testing.T) {
 		t.Errorf("validate: %s", text)
 	}
 }
+
+func TestTheSheetTellsTheRequestAboutItsVersion(t *testing.T) {
+	sheet := supportSheet()
+	refused := &StructureChangeAnswer{Reason: "Not before spring"}
+	for want, request := range map[string]StructureChangeRecord{
+		"The request #12 to validate this version waits for the owner.":                             {ID: 12, Gesture: CrewChangeValidate, State: StructureChangePending},
+		"The owner refused request #12 to validate this version. The owner says: Not before spring": {ID: 12, Gesture: CrewChangeValidate, State: StructureChangeRefused, Answer: refused},
+		"The owner closed request #13 to have crews follow this version without an answer.":         {ID: 13, Gesture: CrewChangeEditDraft, State: StructureChangeClosed},
+		"The request #13 to have crews follow this version is outdated: nothing was applied.":       {ID: 13, Gesture: CrewChangeEditDraft, State: StructureChangeOutdated},
+	} {
+		sheet.VersionRequest = &request
+		if text := RenderStructureSheet(sheet); !strings.Contains(text, want) {
+			t.Errorf("the sheet lacks %q:\n%s", want, text)
+		}
+	}
+	asked := StructureChangeRecord{ID: 14, Gesture: CrewChangeEditDraft, BaseVersion: 3, HiddenCrews: 2}
+	if line := asked.waitingLine(); !strings.HasSuffix(line, "crews you may not see: 2.") {
+		t.Errorf("hidden crews are not counted: %s", line)
+	}
+}

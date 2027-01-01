@@ -126,7 +126,7 @@ func (s *Service) agentCaller(ctx context.Context, actor domain.Actor) (domain.S
 func (s *Service) sheetOf(ctx context.Context, actor domain.Actor, editor domain.StructureEditor, caller domain.StructureCaller, view StructureView, comparedWith int) (domain.StructureSheet, error) {
 	sheet := domain.StructureSheet{
 		Record: view.Record, Version: view.Version, Missing: view.Missing, HiddenCrews: view.HiddenCrews,
-		Request: view.Request,
+		Request: view.Request, VersionRequest: view.VersionRequest,
 	}
 	var err error
 	if sheet.DocumentTitles, err = s.agentDocumentTitles(ctx, actor, editor.OwnerUserID, view.Version.Documents); err != nil {

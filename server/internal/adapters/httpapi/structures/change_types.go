@@ -23,6 +23,7 @@ type structureChangeJSON struct {
 	Setup       *httpx.StructureCrewSetupJSON `json:"setup,omitempty"`
 	Answer      *structureChangeAnswerJSON    `json:"answer,omitempty"`
 	Crews       []structureChangeCrewJSON     `json:"crews"`
+	HiddenCrews int                           `json:"hidden_crews,omitempty"`
 }
 
 type structureChangeAnswerJSON struct {
@@ -42,20 +43,25 @@ type structureChangeCrewJSON struct {
 func changesToJSON(changes []domain.StructureChangeRecord) structureChangesJSON {
 	lines := make([]structureChangeJSON, 0, len(changes))
 	for _, change := range changes {
-		crews := make([]structureChangeCrewJSON, 0, len(change.Crews))
-		for _, crew := range change.Crews {
-			crews = append(crews, structureChangeCrewJSON{
-				ID: crew.CrewID, Name: crew.CrewName, FormerStructureID: crew.FormerStructureID,
-				FormerVersion: crew.FormerVersion, FormerMode: crew.FormerMode, Mode: crew.Mode,
-			})
-		}
-		lines = append(lines, structureChangeJSON{
-			ID: change.ID, Gesture: change.Gesture, StructureID: change.StructureID, Version: change.Version,
-			State: change.State, CreatedAt: change.CreatedAt.UTC(), Reason: change.Reason, Author: httpx.StructureAuthorOf(change.Author),
-			Setup: httpx.StructureCrewSetupOf(change.Setup), Answer: changeAnswerToJSON(change.Answer), Crews: crews,
-		})
+		lines = append(lines, changeToJSON(change))
 	}
 	return structureChangesJSON{Changes: lines}
+}
+
+func changeToJSON(change domain.StructureChangeRecord) structureChangeJSON {
+	crews := make([]structureChangeCrewJSON, 0, len(change.Crews))
+	for _, crew := range change.Crews {
+		crews = append(crews, structureChangeCrewJSON{
+			ID: crew.CrewID, Name: crew.CrewName, FormerStructureID: crew.FormerStructureID,
+			FormerVersion: crew.FormerVersion, FormerMode: crew.FormerMode, Mode: crew.Mode,
+		})
+	}
+	return structureChangeJSON{
+		ID: change.ID, Gesture: change.Gesture, StructureID: change.StructureID, Version: change.Version,
+		State: change.State, CreatedAt: change.CreatedAt.UTC(), Reason: change.Reason, Author: httpx.StructureAuthorOf(change.Author),
+		Setup: httpx.StructureCrewSetupOf(change.Setup), Answer: changeAnswerToJSON(change.Answer), Crews: crews,
+		HiddenCrews: change.HiddenCrews,
+	}
 }
 
 func changeAnswerToJSON(answer *domain.StructureChangeAnswer) *structureChangeAnswerJSON {

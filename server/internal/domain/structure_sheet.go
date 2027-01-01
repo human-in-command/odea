@@ -11,5 +11,6 @@ type StructureSheet struct {
 	Comparison     *StructureComparison
 	Install        StructureAnswer
 	Request        *StructureChangeRecord
+	VersionRequest *StructureChangeRecord
 	Human          WelcomeAskHuman
 }

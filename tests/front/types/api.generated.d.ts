@@ -7317,6 +7317,7 @@ export interface DomainLiveEvents {
   'repository.approval_requested': DomainLiveRepositoryApprovalRequested;
   'secret.approval_requested': DomainLiveSecretApprovalRequested;
   'project.color_changed': DomainLiveProjectColorChanged;
+  'structures.changed': DomainLiveStructuresChanged;
 }
 
 /** Go: odea/server/internal/domain.LiveGatewayExpired */
@@ -7620,6 +7621,9 @@ export interface DomainLiveSessionValue {
   metrics: Apiv3SessionMetricsView;
   session_id: number;
 }
+
+/** Go: odea/server/internal/domain.LiveStructuresChanged */
+export interface DomainLiveStructuresChanged {}
 
 /** Go: odea/server/internal/domain.LiveThreadClosedCold */
 export interface DomainLiveThreadClosedCold {
@@ -8326,6 +8330,8 @@ export interface ForYouStructureRequestJSON {
   comparison: StructureComparisonJSON;
   sessions_before: number | 'unlimited';
   sessions_after: number | 'unlimited';
+  mode_before?: DomainCrewMode;
+  mode_after?: DomainCrewMode;
   crews: StructureCrewJSON[] | null;
   held_seats: DomainCrewHeldSeats[] | null;
   open_threads: StructureOpenThreadJSON[] | null;
@@ -9471,7 +9477,8 @@ export interface StructuresAgentStructureJSON {
   hidden_crews: number;
   compared_with?: number;
   comparison?: StructureComparisonJSON;
-  request?: StructuresAgentStructureRequestJSON;
+  followed_version: number;
+  request?: StructuresStructureChangeJSON;
   text: string;
 }
 
@@ -9479,14 +9486,6 @@ export interface StructuresAgentStructureJSON {
 export interface StructuresAgentStructureListJSON {
   structures: StructuresStructureLineJSON[] | null;
   text: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/structures.agentStructureRequestJSON */
-export interface StructuresAgentStructureRequestJSON {
-  id: number;
-  gesture: DomainCrewChangeGesture;
-  version: number;
-  state: DomainStructureChangeState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.defaultDocumentJSON */
@@ -9524,6 +9523,7 @@ export interface StructuresStructureChangeJSON {
   setup?: StructureCrewSetupJSON;
   answer?: StructuresStructureChangeAnswerJSON;
   crews: StructuresStructureChangeCrewJSON[] | null;
+  hidden_crews?: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangesJSON */
@@ -9552,6 +9552,8 @@ export interface StructuresStructureJSON {
   version: number;
   state: DomainStructureVersionState;
   validated_version?: number;
+  followed_version: number;
+  request?: StructuresStructureChangeJSON;
   structure: DomainStructure;
   documents: Record<string, StructuresDefaultDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;

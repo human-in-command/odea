@@ -13,6 +13,14 @@ type CrewMove struct {
 	Before        StructureSnapshot
 	After         StructureSnapshot
 	IsReplacement bool
+	Mode          CrewMode
+}
+
+func (move CrewMove) NextMode() CrewMode {
+	if move.Mode == "" {
+		return move.Crew.Mode
+	}
+	return move.Mode
 }
 
 func (move CrewMove) KeptSeats() []SeatKey {

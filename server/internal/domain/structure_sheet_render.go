@@ -34,6 +34,9 @@ func RenderStructureSheet(sheet StructureSheet) string {
 	_, human := welcomeHumanNames(sheet.Human)
 	version := sheet.Version
 	lines := []string{withPurpose(fmt.Sprintf("Structure #%d %q", version.StructureID, version.Name), version.Purpose), sheet.stateLine()}
+	if sheet.VersionRequest != nil {
+		lines = append(lines, sheet.VersionRequest.versionLine())
+	}
 	if sheet.Missing != nil {
 		lines = append(lines, fmt.Sprintf("Not ready to be put to work: %s %s", sheet.Missing.Why, sheet.Missing.WhatToDo))
 	}
@@ -279,5 +282,31 @@ func (change StructureChangeRecord) waitingLine() string {
 	case CrewChangeValidate:
 		waits = fmt.Sprintf("version %d is not validated yet", change.Version)
 	}
-	return fmt.Sprintf("Request #%d waits for the owner: %s. The answer reaches you in this session.", change.ID, waits)
+	line := fmt.Sprintf("Request #%d waits for the owner: %s. The answer reaches you in this session.", change.ID, waits)
+	if change.HiddenCrews > 0 {
+		line += fmt.Sprintf(" It also concerns crews you may not see: %d.", change.HiddenCrews)
+	}
+	return line
+}
+
+func (change StructureChangeRecord) versionLine() string {
+	about := fmt.Sprintf("request #%d to have crews follow this version", change.ID)
+	if change.Gesture == CrewChangeValidate {
+		about = fmt.Sprintf("request #%d to validate this version", change.ID)
+	}
+	var line string
+	switch change.State {
+	case StructureChangeRefused:
+		line = "The owner refused " + about + "."
+	case StructureChangeClosed:
+		line = "The owner closed " + about + " without an answer."
+	case StructureChangeOutdated:
+		line = "The " + about + " is outdated: nothing was applied."
+	default:
+		return "The " + about + " waits for the owner."
+	}
+	if change.Answer != nil && strings.TrimSpace(change.Answer.Reason) != "" {
+		line += " The owner says: " + strings.TrimSpace(change.Answer.Reason)
+	}
+	return line
 }
