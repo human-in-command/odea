@@ -144,7 +144,7 @@ func (s *Service) PostGatewayMessage(ctx context.Context, actor domain.Actor, co
 		return 0, domain.GatewayRecord{}, err
 	}
 	body := strings.TrimSpace(content)
-	if n := utf8.RuneCountInString(body); n < apiv3.MessageMinLen || n > apiv3.MessageMaxLen {
+	if length := utf8.RuneCountInString(body); length < apiv3.MessageMinLen || length > apiv3.MessageMaxLen {
 		return 0, domain.GatewayRecord{}, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Message content must be between 1 and 32,000 characters.",
@@ -217,7 +217,7 @@ func (s *Service) AskGatewayQuestion(ctx context.Context, actor domain.Actor, in
 		return 0, domain.GatewayRecord{}, err
 	}
 	body := strings.TrimSpace(in.Content)
-	if n := utf8.RuneCountInString(body); n < apiv3.MessageMinLen || n > apiv3.MessageMaxLen {
+	if length := utf8.RuneCountInString(body); length < apiv3.MessageMinLen || length > apiv3.MessageMaxLen {
 		return 0, domain.GatewayRecord{}, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Question content must be between 1 and 32,000 characters.",

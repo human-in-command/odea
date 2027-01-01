@@ -125,7 +125,7 @@ func SplitSectionContent(content string) (string, *string) {
 
 func ValidateDocumentTitle(raw string) (string, *Refusal) {
 	title := strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
-	if n := utf8.RuneCountInString(title); n < DocumentTitleMinLen || n > DocumentTitleMaxLen {
+	if length := utf8.RuneCountInString(title); length < DocumentTitleMinLen || length > DocumentTitleMaxLen {
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
 			"Title must be between 1 and 200 characters.",
