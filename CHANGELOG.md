@@ -2,6 +2,33 @@
 
 A short, hand-written summary of each stable version. Full release notes are generated from merged pull requests when a version is tagged and published on GitHub Releases. A breaking change is flagged with `!` in its pull request title and described in a `## Breaking` section of that pull request, which the release notes then carry.
 
+## v1.4.0 — 2027-01-01
+
+Since v1.3.1:
+
+- API keys: Odea keeps a key encrypted and lends it to the sessions that need it. A key can be used in Manual or in Auto, is paused after a refusal and tried again later, and its sheet shows what was consumed through Odea. A key found on a machine can be entrusted to Odea with its owner's approval.
+- Choosing a subscription: a subscription already paid for comes before an API key, a session refused for lack of credit is replaced again when its replacement is refused too, and the owner says whether unused credit is lost.
+- macOS: the connector works on Apple and Intel Macs.
+- Threads and requests: a short list of steps on a thread, one reminder on an unanswered request, open requests carried over when a session is replaced, and lasting knowledge kept with each project.
+- Security: a command named by a project's MCP file (`headersHelper`) runs for Gemini and Cursor only once the machine's owner approved it, a secret can be given to another session and waits for the owner's answer before it leaves for someone else's agent, and you can see your open browsers and sign the others out.
+- Running an instance: one administration screen with separate administration accounts, one-time recovery links, backup and restore with one command, and a notice when a new version exists.
+- Network view: it stays still while it is watched, a project grows without pushing the others, and names can be hidden before sharing a screenshot.
+
+### Upgrading from 1.3.1
+
+Back up first. Database migrations are additive and run at startup. Three things to check:
+
+- Projects that already use `headersHelper` with Gemini or Cursor wait for one approval in Machines before a session starts there.
+- A paid subscription whose remaining quota Odea cannot read can now be chosen automatically, unless you set it to Manual.
+- A free subscription already marked ZDR becomes usable by client projects that require ZDR. Check your marks before upgrading.
+
+### Known issues
+
+- Network view: a tower can end up outside its project circle after tidying, and in French the end of the toolbar is cut on a narrow window.
+- After a launch from the screen, the thread can look empty until the next message.
+- A document can stay in "For you" after your answer when a newer version arrived meanwhile. Reload the page.
+- macOS: restarting the Mac, updating and uninstalling the connector have not been tried yet.
+
 ## v1.3.1 — 2026-12-30
 
 One fix since v1.3.0:
