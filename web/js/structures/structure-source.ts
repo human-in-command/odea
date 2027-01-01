@@ -3,6 +3,7 @@ import type {
 } from '../../../tests/front/types/api.generated.js';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { api } from '../core/core.ts';
+import { shownStructure } from './structure-catalog-pure.ts';
 import type { Crew, VersionEntry } from './structure-lists-pure.ts';
 import type { Flaw } from './structure-problem-pure.ts';
 import type { Documents, Plan, Structure, StructureView } from './structure-model-pure.ts';
@@ -55,8 +56,8 @@ const body = ({ name, purpose, plan }: Structure): Pick<Structure, 'name' | 'pur
 export const source: StructureSource = {
   load: async () => {
     const list: StructuresStructureListJSON = await api('GET', ROOT);
-    const first = list.structures?.[0];
-    return first ? read(await api('GET', `${ROOT}/${first.id}`)) : null;
+    const shown = shownStructure(list.structures);
+    return shown ? read(await api('GET', `${ROOT}/${shown.id}`)) : null;
   },
   create: async (structure) => read(await api('POST', ROOT, body(structure))),
   save: async (view, confirm) => read(await api('POST', `${ROOT}/${view.id}/versions`, {

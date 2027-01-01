@@ -228,6 +228,10 @@
 #view-structures .st-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 #view-structures .st-card { display: block; box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; }
 #view-structures button.st-card { cursor: pointer; }
+#view-structures button.st-card:disabled { cursor: default; opacity: .55; }
+#view-structures .st-totals { margin-bottom: 10px; line-height: 1.5; }
+#view-structures .st-totals b { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+#view-structures .st-totals p { margin: 4px 0 0; font-size: 13px; }
 #view-structures .st-card.st-current { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
 #view-structures .st-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 #view-structures .st-chip-state { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: 11px var(--mono); }

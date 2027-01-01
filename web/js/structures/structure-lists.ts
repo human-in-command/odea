@@ -3,6 +3,8 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { authorName, crewLines, followedBy, newestFirst, writtenAt } from './structure-lists-pure.ts';
 import type { Crew, VersionEntry } from './structure-lists-pure.ts';
 import { head } from './structure-panel.ts';
+import type { Plan } from './structure-model-pure.ts';
+import { ceilingLine, held, shapeLine, teamCeiling } from './structure-totals-pure.ts';
 
 const chip = (text: string, strong: boolean): HTMLElement => h('span', { class: strong ? 'st-chip-state st-strong' : 'st-chip-state', text }) as HTMLElement;
 const title = (text: string, mark: HTMLElement): HTMLElement => h('div', { class: 'st-card-head' }, h('strong', { text }), mark) as HTMLElement;
@@ -23,10 +25,13 @@ export function paintVersions(panel: HTMLElement, versions: readonly VersionEntr
 }
 
 export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: number | undefined, repositories: Readonly<Record<number, string>>,
-  onChoose: (id: number) => void, onClose: () => void): void {
+  onChoose: (id: number) => void, onClose: () => void, plan: Plan): void {
+  const most = teamCeiling(plan);
   clear(panel);
   appendAll(panel, [
     head(tp('structures.crews'), onClose),
+    h('div', { class: 'st-totals' }, h('b', { text: tp('structures.totals') }),
+      h('p', { text: ceilingLine(most, crews.length) }), h('p', { text: shapeLine(plan) })),
     crews.length ? null : h('p', { class: 'st-note', text: tp('structures.no_crew') }),
     h('ul', { class: 'st-list' }, crews.map((crew) => h('li', {},
       h('button', {
@@ -34,7 +39,7 @@ export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: n
         'aria-pressed': String(crew.id === chosen), onclick: () => onChoose(crew.id),
       },
       title(crew.name, chip(tp(`structures.mode_${crew.mode}`), crew.mode === 'block')),
-      crewLines(crew, repositories).map(meta))))),
+      crewLines(crew, repositories).map((line, index) => meta(index ? held(line, most) : line)))))),
     crews.length > 1 ? h('p', { class: 'st-note', text: tp('structures.crews_note') }) : null,
   ]);
 }

@@ -1,5 +1,7 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { paintAbout } from './structure-about.ts';
+import { paintStructures } from './structure-catalog.ts';
+import { chooseStructure, structureLines } from './structure-catalog-pure.ts';
 import type { About } from './structure-about.ts';
 import { acts, flawNode, flawOf } from './structure-acts.ts';
 import type { Acts } from './structure-acts.ts';
@@ -33,7 +35,7 @@ import type { Box, Camera, Point, Size } from './structure-zoom-pure.ts';
 const PHONE = '(max-width: 760px)';
 const OVERVIEW: Size = { width: 156, height: 96 };
 
-type List = 'versions' | 'crews' | 'about';
+type List = 'structures' | 'versions' | 'crews' | 'about';
 
 interface Screen {
   sheet: Sheet;
@@ -55,7 +57,7 @@ interface Screen {
   linking: string[] | null;
   tools: Toolbar | null;
   list: List | null;
-  lists: Record<'versions' | 'crews', HTMLElement>;
+  lists: Record<'structures' | 'versions' | 'crews', HTMLElement>;
   heading: HTMLElement;
   lang: string;
   sending: boolean;
@@ -121,17 +123,26 @@ function paintList(shown: Screen): void {
     const { name, purpose } = shown.view.structure;
     return paintAbout(shown.panel, { name, purpose }, editable(), (next) => describe(shown, next), close);
   }
+  if (shown.list === 'structures') return paintStructures(shown.panel, structureLines(), shown.view.id, shown.dirty, (id) => void openStructure(id), close);
   if (shown.list === 'versions') return paintVersions(shown.panel, shown.versions, crews, version, shown.versionsFailed, close);
   paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => {
     crewShown = id;
     shown.view = withCrew(shown.view);
     redrawSheet(shown, shown.view.structure.plan, sheetLayout(shown.sheet.nodes));
     paintList(shown);
-  }, close);
+  }, close, shown.view.structure.plan);
+}
+
+async function openStructure(id: number): Promise<void> {
+  if (screen?.dirty || screen?.view.id === id) return;
+  chooseStructure(id);
+  crewShown = null;
+  await loadStructures();
+  if (screen) openList(screen, 'structures');
 }
 
 async function loadList(shown: Screen, name: List): Promise<void> {
-  if (name === 'about') return;
+  if (name === 'about' || name === 'structures') return;
   try {
     if (name === 'versions') shown.versions = await source.versions(shown.view);
     else shown.repositories = await source.repositories();
@@ -193,8 +204,11 @@ function paintActs(shown: Screen): void {
   if (shown.sending) for (const button of shown.acts.bar.querySelectorAll('button')) (button as HTMLButtonElement).disabled = true;
   shown.heading.textContent = shown.view.structure.name;
   shown.status.textContent = statusOf(shown);
-  shown.lists.versions.textContent = `${tp('structures.versions')} · ${shown.view.version}`;
-  shown.lists.crews.textContent = `${tp('structures.crews')} · ${shown.view.crews.length}`;
+  const counts = { structures: structureLines().length, versions: shown.view.version, crews: shown.view.crews.length };
+  for (const [name, label] of [['structures', 'catalog'], ['versions', 'versions'], ['crews', 'crews']] as const) {
+    const text = tp(`structures.${label}`);
+    shown.lists[name].textContent = phone() ? text : `${text} · ${counts[name]}`;
+  }
   makeRoom(shown);
   const flawed = flawNode(shown.refusal || (shown.dirty ? null : shown.view.missing));
   for (const node of shown.sheet.nodes) shown.sheet.box(node.id)?.classList.toggle('st-missing', node.id === flawed);
@@ -277,7 +291,7 @@ function paintChosen(shown: Screen): void {
 }
 
 const signatureOf = (view: Loaded): string =>
-  JSON.stringify([view.id, view.version, view.state, view.structure.name, view.structure.plan, view.holders, view.crews, view.missing, document.documentElement.lang]);
+  JSON.stringify([view.id, view.version, view.state, view.structure.name, view.structure.plan, view.holders, view.crews, view.missing, structureLines(), document.documentElement.lang]);
 
 function redrawSheet(shown: Screen, plan: Plan, layout: SheetLayout): void {
   shown.view = { ...shown.view, structure: { ...shown.view.structure, plan, layout } };
@@ -371,7 +385,7 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
   const mini = h('div', { class: 'st-mini', 'aria-hidden': 'true' }) as HTMLElement;
   const status = h('span', { class: 'st-status' }) as HTMLElement;
   const titleBar = h('div', { class: 'st-title' }) as HTMLElement;
-  const listButton = (name: 'versions' | 'crews'): HTMLElement => h('button', {
+  const listButton = (name: 'structures' | 'versions' | 'crews'): HTMLElement => h('button', {
     type: 'button', class: 'btn small st-list-button', dataset: { list: name }, 'aria-pressed': 'false',
     onclick: () => openList(shown, shown.list === name ? null : name),
   }) as HTMLElement;
@@ -380,6 +394,7 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
     title: tp('structures.about_open'), 'aria-label': tp('structures.about_open'), onclick: () => openList(shown, shown.list === 'about' ? null : 'about') },
   heading, h('span', { class: 'st-pencil', 'aria-hidden': 'true', text: '✎' }))) as HTMLElement;
   const lists = {
+    structures: listButton('structures'),
     versions: listButton('versions'),
     crews: listButton('crews'),
   };
@@ -394,7 +409,7 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
     shown.tools = toolbar(stage, (at) => newSeat(shown, at), () => setLinking(shown, shown.linking ? null : []));
   }
   appendAll(titleBar, [named, status, shown.tools?.bar,
-    h('div', { class: 'st-lists' }, lists.versions, lists.crews)]);
+    h('div', { class: 'st-lists' }, lists.structures, lists.versions, lists.crews)]);
   const middle = () => ({ x: stage.clientWidth / 2, y: stage.clientHeight / 2 });
   const button = (text: string, label: string, onclick: () => void): HTMLElement =>
     h('button', { type: 'button', text, title: label, 'aria-label': label, onclick });
