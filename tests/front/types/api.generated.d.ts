@@ -4219,6 +4219,14 @@ export interface Apiv3ThreadCaller {
 /** Go: odea/shared/apiv3.ThreadClosedReason */
 export type Apiv3ThreadClosedReason = 'cold' | 'no_agent' | 'operator' | 'voluntary';
 
+/** Go: odea/shared/apiv3.ThreadCrew */
+export interface Apiv3ThreadCrew {
+  crew_id: number;
+  crew_name: string;
+  structure_id: number;
+  structure_name: string;
+}
+
 /** Go: odea/shared/apiv3.ThreadDecision */
 export interface Apiv3ThreadDecision {
   author: string | null;
@@ -4456,6 +4464,12 @@ export interface Apiv3ThreadSteps {
   updated_at: string | null;
   version: string;
   visible: Apiv3ThreadStep[] | null;
+}
+
+/** Go: odea/shared/apiv3.ThreadStructureSeat */
+export interface Apiv3ThreadStructureSeat {
+  key: string;
+  name: string;
 }
 
 /** Go: odea/shared/apiv3.ThreadTeam */
@@ -7411,6 +7425,7 @@ export interface DomainLiveEvents {
   'repository.approval_requested': DomainLiveRepositoryApprovalRequested;
   'secret.approval_requested': DomainLiveSecretApprovalRequested;
   'project.color_changed': DomainLiveProjectColorChanged;
+  'structures.changed': DomainLiveStructuresChanged;
 }
 
 /** Go: odea/server/internal/domain.LiveGatewayExpired */
@@ -7714,6 +7729,9 @@ export interface DomainLiveSessionValue {
   metrics: Apiv3SessionMetricsView;
   session_id: number;
 }
+
+/** Go: odea/server/internal/domain.LiveStructuresChanged */
+export interface DomainLiveStructuresChanged {}
 
 /** Go: odea/server/internal/domain.LiveThreadClosedCold */
 export interface DomainLiveThreadClosedCold {
@@ -8415,6 +8433,8 @@ export interface ForYouStructureRequestJSON {
   comparison: StructureComparisonJSON;
   sessions_before: number | 'unlimited';
   sessions_after: number | 'unlimited';
+  mode_before?: DomainCrewMode;
+  mode_after?: DomainCrewMode;
   crews: StructureCrewJSON[] | null;
   held_seats: DomainCrewHeldSeats[] | null;
   open_threads: StructureOpenThreadJSON[] | null;
@@ -8723,6 +8743,7 @@ export interface MessagingThreadDetailParticipantResponse {
   session_id: number | null;
   session_role: string | null;
   state: Apiv3SessionState | null;
+  structure_seat?: Apiv3ThreadStructureSeat;
   takeover_of: string | null;
   tool_account_id?: number;
   user_id?: number;
@@ -8749,6 +8770,7 @@ export interface MessagingThreadDetailResponse {
   created_at: string;
   created_by: Apiv3AgentIdentity | null;
   created_by_me: boolean;
+  crew?: Apiv3ThreadCrew;
   decisions: Apiv3ThreadDecision[] | null;
   decisions_total: number;
   ended_wakeups: Apiv3ThreadWakeup[] | null;
@@ -9587,6 +9609,8 @@ export interface StructuresStructureJSON {
   version: number;
   state: DomainStructureVersionState;
   validated_version?: number;
+  followed_version: number;
+  request?: StructuresStructureChangeJSON;
   structure: DomainStructure;
   documents: Record<string, StructureDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;
@@ -10159,21 +10183,6 @@ export interface UiCloseActionSeenResponse {
   type: string;
   state: Apiv3ActionState;
   seen: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/ui.CompactRequestJSON */
-export interface UiCompactRequestJSON {
-  id: number;
-  type: string;
-  state: Apiv3ActionState;
-  session_id: number;
-  lane: string | null;
-  reason: string | null;
-  human_line: string | null;
-  percentage: number | null;
-  requested_at: string;
-  finished_at: string | null;
-  result: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.decisionDelegationAgentJSON */
@@ -12912,9 +12921,6 @@ export interface Routes {
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': Apiv3ThreadRenameResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': Apiv3BlockEditedResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}': Apiv3DeckWrittenResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': Apiv3TerminateLaunchActionResponse;
   'POST /api/v3/admin/access-links/{link_id}/revoke': AuthAccessLinkJSON;
   'POST /api/v3/admin/administration-accounts': AuthCreatedAccessLinkJSON;
@@ -13066,7 +13072,6 @@ export interface Routes {
   'POST /api/v3/ui/documents/file': UiFileDocumentsResponseJSON;
   'POST /api/v3/ui/documents/new': UiTakeOutDocumentsResponseJSON;
   'POST /api/v3/ui/documents/unfile': UiTakeOutDocumentsResponseJSON;
-  'POST /api/v3/ui/enroll/{user_code}/approve': EnrollmentJSON;
   'POST /api/v3/ui/forge-aliases': UiForgeAliasItem;
   'POST /api/v3/ui/gateway-proposals/{id}/approve': ContentApproveGatewayProposalResponse;
   'POST /api/v3/ui/gateway-proposals/{id}/reject': ContentRejectGatewayProposalResponse;
@@ -13115,7 +13120,6 @@ export interface Routes {
   'POST /api/v3/ui/question/{request_id}/close': UiQuestionCloseJSON;
   'POST /api/v3/ui/question/{request_id}/correction': Apiv3AutoAnswerCorrectionResponse;
   'POST /api/v3/ui/question/{request_id}/hold': Apiv3AutoAnswerHoldResponse;
-  'POST /api/v3/ui/reconnect': Apiv3ReconnectFlowResponse;
   'POST /api/v3/ui/reconnects': UiReconnectStartedJSON;
   'POST /api/v3/ui/reconnects/{stream_id}/cancel': UiReconnectCancelJSON;
   'POST /api/v3/ui/reconnects/{stream_id}/code': UiReconnectPasteJSON;
@@ -13129,7 +13133,6 @@ export interface Routes {
   'POST /api/v3/ui/sessions/launch': Apiv3LaunchResult;
   'POST /api/v3/ui/sessions/spawn': Apiv3LaunchResult;
   'POST /api/v3/ui/sessions/terminate': UiTerminateBatchResponse;
-  'POST /api/v3/ui/sessions/{session_id}/compact': UiCompactRequestJSON;
   'POST /api/v3/ui/sessions/{session_id}/effort': UiSetSessionEffortResponse;
   'POST /api/v3/ui/sessions/{session_id}/handoffs': Apiv3HandoffRequestResponse;
   'POST /api/v3/ui/sessions/{session_id}/role': UiSetSessionRoleResponse;
@@ -13157,7 +13160,6 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': ContentUiBlockRemarkCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': ContentUiBlockChangedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict': ContentUiBlockChangedResponse;
   'POST /api/v3/ui/threads/{thread_id}/close': Apiv3Thread;
   'POST /api/v3/ui/threads/{thread_id}/decisions': Apiv3DecisionCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive': Apiv3DeckLifecycleResponse;
@@ -13179,21 +13181,17 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin': Apiv3DocumentResponse;
   'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore': Apiv3DocumentResponse;
   'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin': Apiv3DocumentResponse;
-  'POST /api/v3/ui/threads/{thread_id}/gateways': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
   'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/extend': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
   'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
   'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/revoke': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
-  'POST /api/v3/ui/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/ui/threads/{thread_id}/goal/confirm': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/ui/threads/{thread_id}/join': Apiv3JoinThreadResponse;
   'POST /api/v3/ui/threads/{thread_id}/join-requests': Apiv3JoinRequestCreatedResponse | Apiv3JoinRequestFreeResponse;
   'POST /api/v3/ui/threads/{thread_id}/launch': UiLaunchActionJSON;
   'POST /api/v3/ui/threads/{thread_id}/leave': Apiv3LeaveThreadResponse;
   'POST /api/v3/ui/threads/{thread_id}/mandate': MessagingThreadDetailResponse;
-  'POST /api/v3/ui/threads/{thread_id}/messages': Apiv3PostMessageResponse;
   'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase': UiEraseMessageJSON;
   'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/hide': Apiv3MessageHiddenResponse;
-  'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions': Apiv3ReactionResult;
   'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/unhide': Apiv3MessageHiddenResponse;
   'POST /api/v3/ui/threads/{thread_id}/open-to-team': UiOpenThreadToTeamJSON;
   'POST /api/v3/ui/threads/{thread_id}/participants': Apiv3InviteAddedResponse | Apiv3InviteOfflineResponse | Apiv3InvitePendingResponse;
@@ -13203,7 +13201,6 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen': Apiv3RemarkResolutionResponse;
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve': Apiv3RemarkResolutionResponse;
   'POST /api/v3/ui/threads/{thread_id}/reopen': Apiv3Thread;
-  'POST /api/v3/ui/threads/{thread_id}/requests': Apiv3CreateRequestResponse;
   'POST /api/v3/ui/threads/{thread_id}/secrets': Apiv3EntrustHumanSecretResponse | ContentEntrustSecretResponse | ContentSecretApprovalPendingResponse;
   'POST /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal': ContentRevealHumanSecretResponse;
   'POST /api/v3/ui/threads/{thread_id}/sessions': Apiv3LaunchResult;

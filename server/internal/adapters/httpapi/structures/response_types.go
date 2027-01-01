@@ -14,6 +14,8 @@ type structureJSON struct {
 	Version          int                                                    `json:"version"`
 	State            domain.StructureVersionState                           `json:"state"`
 	ValidatedVersion int                                                    `json:"validated_version,omitempty"`
+	FollowedVersion  int                                                    `json:"followed_version"`
+	Request          *structureChangeJSON                                   `json:"request,omitempty"`
 	Structure        domain.Structure                                       `json:"structure"`
 	Documents        map[domain.PlanDocumentKey]httpx.StructureDocumentJSON `json:"documents"`
 	Missing          *structureMissingJSON                                  `json:"missing,omitempty"`
@@ -58,7 +60,13 @@ type structureHistoryEntryJSON struct {
 func structureToJSON(view structuresapp.StructureView) structureJSON {
 	shown := view.Version.Snapshot().Structure
 	shown.Layout = &view.Record.Layout
+	var request *structureChangeJSON
+	if view.VersionRequest != nil {
+		line := changeToJSON(*view.VersionRequest)
+		request = &line
+	}
 	return structureJSON{
+		FollowedVersion: view.Record.FollowedVersion(), Request: request,
 		ID: view.Record.ID, Version: view.Version.Number, State: view.Version.State(), ValidatedVersion: view.Record.LastValidated,
 		Structure: shown, Documents: httpx.StructureDocumentsOf(view.Version.Documents, view.DocumentTitles), Missing: missingToJSON(view.Missing),
 		Crews: httpx.StructureCrewsOf(view.Crews, view.DocumentTitles),

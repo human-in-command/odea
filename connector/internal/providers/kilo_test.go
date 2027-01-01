@@ -71,7 +71,7 @@ func TestKiloDetection(t *testing.T) {
 		keyPath := writeKiloHomeFile(t, home, filepath.Join("secrets", "kilo.key"), kiloTestSecret+"\n")
 		cfg := `{
   // Kilo Gateway (Free)
-  "provider": {"kilo": {"options": {"apiKey": "{file:` + keyPath + `}"}}}
+  "provider": {"kilo": {"options": {"apiKey": "{file:` + jsonEscape(keyPath) + `}"}}}
 }`
 		writeKiloHomeFile(t, home, filepath.Join(".config", "opencode", "opencode.jsonc"), cfg)
 		p := &Kilo{home: home, dataHome: filepath.Join(home, "xdg")}

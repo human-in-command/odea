@@ -43,6 +43,13 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 		for _, move := range moves {
 			before, card.Before = move.Before, &VersionRef{StructureID: move.Crew.StructureID, Number: move.Crew.Version}
 		}
+	case domain.CrewChangeSwitchMode:
+		for _, move := range moves {
+			before, after = move.Before, move.After
+			card.Before = &VersionRef{StructureID: move.Crew.StructureID, Number: move.Crew.Version}
+			card.After = card.Before
+			card.ModeBefore, card.ModeAfter = move.Crew.Mode, move.NextMode()
+		}
 	case domain.CrewChangeEditDraft, domain.CrewChangeValidate:
 		base, err := s.versions.GetStructureVersion(ctx, ownerUserID, request.StructureID, request.BaseVersion)
 		if err != nil {
@@ -61,7 +68,9 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 	if err != nil {
 		return RequestCard{}, err
 	}
-	card.OpenThreads = after.Structure.Plan.ThreadsOpenToOutside()
+	if request.Gesture != domain.CrewChangeSwitchMode {
+		card.OpenThreads = after.Structure.Plan.ThreadsOpenToOutside()
+	}
 	if len(card.OpenThreads) > 0 {
 		card.Documents = after.Documents
 		shownDocuments = slices.AppendSeq(shownDocuments, maps.Values(after.Documents))

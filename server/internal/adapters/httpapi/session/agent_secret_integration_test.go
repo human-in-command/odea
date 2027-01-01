@@ -272,7 +272,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	}
 	threadID := int64(thJSON["id"].(float64))
 
-	gwResp, gwJSON, rawGw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways", threadID), map[string]any{
+	gwResp, gwJSON, rawGw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadID), map[string]any{
 		"name": "Guest Reviewer",
 	}, opHeaders)
 	if gwResp.StatusCode != http.StatusCreated {

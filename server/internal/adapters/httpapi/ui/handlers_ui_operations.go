@@ -84,21 +84,6 @@ type reconnectCancelJSON struct {
 	Message      *string `json:"message"`
 }
 
-// CompactRequestJSON is the response of POST /api/v3/ui/sessions/{session_id}/compact.
-type CompactRequestJSON struct {
-	ID          int64              `json:"id"`
-	Type        string             `json:"type"`
-	State       domain.ActionState `json:"state"`
-	SessionID   int64              `json:"session_id"`
-	Lane        *string            `json:"lane"`
-	Reason      *string            `json:"reason"`
-	HumanLine   *string            `json:"human_line"`
-	Percentage  *int               `json:"percentage"`
-	RequestedAt string             `json:"requested_at"`
-	FinishedAt  *string            `json:"finished_at"`
-	Result      *string            `json:"result"`
-}
-
 func (h *Handler) handleUIThreadPermissions(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {
@@ -309,50 +294,5 @@ func (h *Handler) handleUICancelReconnect(w http.ResponseWriter, r *http.Request
 		Step:         updated.Step,
 		AwaitingCode: updated.AwaitingCode,
 		Message:      httpx.NullableStrPtr(updated.Message),
-	})
-}
-
-func (h *Handler) handleUIRequestCompact(w http.ResponseWriter, r *http.Request) {
-	actor, err := h.requireUIOperator(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	sessionID, err := strconv.ParseInt(r.PathValue("session_id"), 10, 64)
-	if err != nil || sessionID <= 0 {
-		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid session_id.", "Pass a numeric session ID."))
-		return
-	}
-	var body requestCompactBody
-	if r.Body != nil {
-		if err := httpx.DecodeOptionalJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-	}
-	if !h.EnsureUIService(w, r) {
-		return
-	}
-	res, err := h.deps.UI.RequestSessionCompact(r.Context(), actor, sessionID, body.ThreadID, body.Reason)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	status := http.StatusOK
-	if res.Created {
-		status = http.StatusCreated
-	}
-	httpx.WriteJSON(w, status, CompactRequestJSON{
-		ID:          res.ID,
-		Type:        res.Type,
-		State:       domain.ActionState(res.State),
-		SessionID:   res.SessionID,
-		Lane:        res.Lane,
-		Reason:      res.Reason,
-		HumanLine:   res.HumanLine,
-		Percentage:  res.Percentage,
-		RequestedAt: res.RequestedAt.Format(time.RFC3339Nano),
-		FinishedAt:  nil,
-		Result:      nil,
 	})
 }

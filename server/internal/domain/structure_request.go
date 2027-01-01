@@ -47,8 +47,16 @@ func (change StructureChangeRecord) StillStands(target StructureRecord, crews ma
 		return target.FollowedVersion() == change.Version && change.findsItsCrews(crews)
 	case CrewChangeRemove:
 		return change.findsItsCrews(crews)
+	case CrewChangeSwitchMode:
+		return change.findsItsCrews(crews) && change.findsItsModes(crews)
 	}
 	return false
+}
+
+func (change StructureChangeRecord) findsItsModes(crews map[int64]Crew) bool {
+	return !slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool {
+		return crews[touched.CrewID].Mode != touched.FormerMode
+	})
 }
 
 func (change StructureChangeRecord) findsItsCrews(crews map[int64]Crew) bool {
@@ -65,8 +73,8 @@ func (change StructureChangeRecord) competesWith(other StructureChangeRecord) bo
 	case CrewChangeInstall:
 		return other.StructureID == change.StructureID && other.Setup != nil && change.Setup != nil &&
 			sameOptionalID(other.Setup.RepositoryID, change.Setup.RepositoryID)
-	case CrewChangeReplace, CrewChangeRemove:
-		if other.Gesture != CrewChangeReplace && other.Gesture != CrewChangeRemove {
+	case CrewChangeReplace, CrewChangeRemove, CrewChangeSwitchMode:
+		if other.Gesture != CrewChangeReplace && other.Gesture != CrewChangeRemove && other.Gesture != CrewChangeSwitchMode {
 			return false
 		}
 		return slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool {
@@ -143,6 +151,10 @@ func (change StructureChangeRecord) whatWasApplied() string {
 		return "the crew now follows this structure"
 	case CrewChangeRemove:
 		return "the crew is removed"
+	case CrewChangeSwitchMode:
+		if len(change.Crews) > 0 {
+			return fmt.Sprintf("the crew %q is now in %s mode", change.Crews[0].CrewName, change.Crews[0].Mode)
+		}
 	}
 	return "it applies now"
 }
