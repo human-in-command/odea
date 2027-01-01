@@ -3,6 +3,7 @@ package launch
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -154,6 +155,30 @@ func (s *Service) CheckMaxLevelApproval(ctx context.Context, actor domain.Actor,
 		return 0, ref
 	}
 	return approvedBy, nil
+}
+
+func (s *Service) checkEffortMaxLevel(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, effort string, approvedBy int64) (int64, error) {
+	if !domain.RequiresMaxLevelApproval(actor, domain.MaxRank) {
+		return 0, nil
+	}
+	choices, legacy, err := s.accounts.LevelConfigOf(ctx, sess.OwnerUserID)
+	if err != nil {
+		return 0, err
+	}
+	model, current, err := s.handoffs.CurrentSetup(ctx, sess)
+	if err != nil {
+		return 0, err
+	}
+	var rank int
+	if domain.EffortRisesToMax(domain.InferSessionTool(sess.Adapter, sess.AgentType), model, current, effort, choices, legacy) {
+		rank = domain.MaxRank
+	}
+	spent, err := s.CheckMaxLevelApproval(ctx, actor, approvedBy, "", rank)
+	var ref *domain.Refusal
+	if errors.As(err, &ref) && ref.Code == domain.CodeHumanApprovalRequired {
+		ref.WhatToDo = "Run 'odea effort' again with --approved-by <id of the message where the human asks for max> (newer connector), or choose a lower effort."
+	}
+	return spent, err
 }
 
 // ConsumeMaxLevelApproval spends the approval message inside the transaction

@@ -272,7 +272,9 @@ func mergeAccountSettings(ctx context.Context, q Querier, p toolaccountsports.Me
 	if _, err := q.Exec(ctx, `
 		UPDATE tool_accounts t
 		SET unused_credit = COALESCE(t.unused_credit, g.unused_credit),
-		    at_zero = COALESCE(t.at_zero, g.at_zero)
+		    at_zero = COALESCE(t.at_zero, g.at_zero),
+		    credit_per_month_usd = COALESCE(t.credit_per_month_usd, g.credit_per_month_usd),
+		    credit_renews_on = COALESCE(t.credit_renews_on, g.credit_renews_on)
 		FROM tool_accounts g
 		WHERE g.id = $1 AND t.id = $2
 	`, p.GhostID, p.TargetID); err != nil {
@@ -373,7 +375,8 @@ func (r *OrchestrationRepo) GetToolAccountByID(ctx context.Context, id int64) (d
 		FROM tool_accounts ta WHERE id = $1
 	`, id).Scan(&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type, &billingTier,
 		&billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &promptCacheTTL, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt,
-		&readings.ShareRead, &readings.Shareless, &readings.UnusedCredit, &readings.AtZero)
+		&readings.ShareRead, &readings.Shareless, &readings.UnusedCredit, &readings.AtZero,
+		&readings.CreditPerMonthUSD, &readings.CreditRenewsOn)
 	if err != nil {
 		return domain.ToolAccount{}, fmt.Errorf("read tool account %d: %w", id, err)
 	}

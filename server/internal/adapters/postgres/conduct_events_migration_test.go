@@ -153,7 +153,7 @@ func TestConductEventsMigration000024(t *testing.T) {
 	}
 
 	workerRepo := postgres.NewWorkerRepo(pool)
-	purged, err := workerRepo.PurgeOldRecords(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), 1000)
+	purged, err := workerRepo.PurgeOldRecords(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), 1000, nil)
 	if err != nil {
 		t.Fatalf("PurgeOldRecords: %v", err)
 	}
@@ -174,7 +174,7 @@ func TestConductEventsMigration000024(t *testing.T) {
 			t.Fatalf("RecordWriteRefusal recent #%d: %v", i, err)
 		}
 	}
-	capped, err := workerRepo.PurgeOldRecords(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), 1)
+	capped, err := workerRepo.PurgeOldRecords(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), 1, nil)
 	if err != nil {
 		t.Fatalf("PurgeOldRecords cap: %v", err)
 	}

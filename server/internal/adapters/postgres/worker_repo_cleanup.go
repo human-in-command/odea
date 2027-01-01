@@ -194,17 +194,16 @@ func (r *WorkerRepo) PurgeOldRecords(
 	ctx context.Context,
 	activityCutoff, authCutoff, loadCutoff time.Time,
 	maxRowsPerTable int,
+	priceSteps []int64,
 ) (workerports.PurgeCounts, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var counts workerports.PurgeCounts
 
-	tag, err := q.Exec(ctx, `DELETE FROM activity_minutes WHERE minute < $1`, activityCutoff)
-	if err != nil {
+	if err := q.QueryRow(ctx, purgeActivityMinutesSQL, activityCutoff, priceSteps).Scan(&counts.ActivityMinutes); err != nil {
 		return counts, fmt.Errorf("purge activity_minutes: %w", err)
 	}
-	counts.ActivityMinutes = tag.RowsAffected()
 
-	tag, err = q.Exec(ctx, `DELETE FROM auth_refusals WHERE last_at < $1`, authCutoff)
+	tag, err := q.Exec(ctx, `DELETE FROM auth_refusals WHERE last_at < $1`, authCutoff)
 	if err != nil {
 		return counts, fmt.Errorf("purge auth_refusals by age: %w", err)
 	}

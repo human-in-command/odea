@@ -20,6 +20,7 @@ func newLaunchService(
 	toolAccountsSvc *toolaccountsapp.Service,
 ) *launchapp.Service {
 	launchSvc := launchapp.NewService(repos.txMgr, launchapp.Stores{
+		KeyCredit:           repos.keyCredit,
 		ToolAccounts:        repos.orchestration,
 		Quotas:              repos.orchestration,
 		Installations:       repos.orchestration,
