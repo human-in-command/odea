@@ -56,6 +56,16 @@ answer() {
         printf 'answered %s sid=%s tool=%s via=%s rc=%s\n' "${word}" "${sid}" "${tool}" "${via}" "${rc}" >>"${log}"
     done < <(grep -oE 'E2E-DO:write:[0-9]+:[a-z0-9-]+' <<<"${text}")
 }
+ask() {
+    local thread code word
+    while IFS=: read -r _ thread code word; do
+        once "ask-${thread}-${word}" || continue
+        printf 'please answer later %s' "${word}" | odea request "${thread}" --to "#${code}" >>"${log}" 2>&1
+        printf 'asked %s sid=%s rc=%s\n' "${word}" "${sid}" "$?" >>"${log}"
+    done < <(grep -oE 'E2E-ASK:[0-9]+:[a-z0-9]+:[a-z0-9-]+' <<<"$1")
+}
+ask "${prompt}"
+ask "${pending}"
 answer prompt "${prompt}"
 answer requests "${pending}"
 
