@@ -224,7 +224,7 @@ export const TEXTS: Record<string, string> = {
   'structures.no_crew': 'Aucune équipe d’agents ne la suit.',
   'structures.crews_note': 'La feuille montre qui tient chaque poste dans l’équipe choisie.',
   'structures.apply_now': 'Appliquer maintenant',
-  'structures.problem_confirm': 'Cela retire quelque chose à des postes occupés{held}. Une session qui perd son poste continue sans sa consigne ni ses limites. Attends la fin des sessions, ou applique maintenant.',
+  'structures.problem_confirm': 'Cela retire quelque chose à des postes occupés{held}. Un agent qui perd son poste continue sans sa consigne ni ses limites. Attends que ces agents aient fini, ou applique maintenant.',
   'structures.problem_unknown': 'Quelque chose dans ce plan ne peut pas être accepté.',
   'structures.problem_stale': 'Cette structure a changé ailleurs. Recharge-la, puis refais le changement.',
   'structures.problem_failed': 'Ça n’a pas pu se faire. Réessaie.',

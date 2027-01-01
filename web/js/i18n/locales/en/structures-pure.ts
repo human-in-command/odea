@@ -224,7 +224,7 @@ export const TEXTS: Record<string, string> = {
   'structures.no_crew': 'No agent team follows it.',
   'structures.crews_note': 'The sheet shows who holds each seat in the chosen team.',
   'structures.apply_now': 'Apply now',
-  'structures.problem_confirm': 'This takes something away from seats that are held now{held}. A session that loses its seat goes on without its brief and its limits. Wait until the sessions have finished, or apply it now.',
+  'structures.problem_confirm': 'This takes something away from seats that are held now{held}. An agent that loses its seat goes on without its brief and its limits. Wait until these agents have finished, or apply it now.',
   'structures.problem_unknown': 'Something in this plan cannot be accepted.',
   'structures.problem_stale': 'This structure changed elsewhere. Reload it, then make the change again.',
   'structures.problem_failed': 'That could not be done. Try again.',

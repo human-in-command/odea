@@ -324,6 +324,7 @@
   font-size: 13px;
 }
 #view-structures .st-notice[hidden] { display: none; }
+#view-structures .st-notice .btn { flex: none; white-space: nowrap; }
 @media (min-width: 761px) {
   #view-structures:has(> .st-panel:not([hidden])) .st-notice { left: calc(50% - 180px); max-width: min(760px, calc(100% - 392px)); }
 }
@@ -411,6 +412,7 @@
   #view-structures .st-acts { top: 6px; right: 10px; }
   #view-structures .st-notice { bottom: 96px; flex-wrap: wrap; width: calc(100% - 32px); }
   #view-structures .st-panel .st-cells small { font-size: 10px; }
+  #view-structures .st-meta { font-size: 12px; }
   #view-structures .st-panel .st-cells span { font-size: 15px; }
   #view-structures .st-mini { top: auto; bottom: 16px; width: 104px; height: 64px; }
   #view-structures .st-panel {
