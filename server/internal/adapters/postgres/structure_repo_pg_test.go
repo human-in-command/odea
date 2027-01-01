@@ -338,12 +338,16 @@ func TestStructureTextsChangeKeyPG(t *testing.T) {
 		}
 	}
 
+	withoutText := map[string]int{"structure_changes": 1}
 	rewrite := func(target domain.ContentReencryptTarget, ring domain.SecretKeyRing, keyID *string) {
 		t.Helper()
 		for table, rows := range map[string]int{"structure_versions": 2, "crews": 1, "structure_changes": 1} {
 			res, err := postgres.NewContentRepo(bench.pool).ReencryptTableBatch(ctx, table, target, ring, contentports.ContentBatchCursor{}, 10, true)
 			if err != nil || res.Resealed+res.Decrypted != rows || res.Unreadable != 0 {
 				t.Fatalf("rewrite %s: %+v, %v, want %d rows", table, res, err, rows)
+			}
+			if keyID == nil {
+				rows += withoutText[table]
 			}
 			if got := countRowsUnderKey(t, ctx, bench.pool, table, keyID); got != rows {
 				t.Errorf("%s: %d rows under the wanted key, want %d", table, got, rows)

@@ -242,10 +242,6 @@ func (r *handoffHTTPStubOrchRepo) ConsumeLaunchApproval(context.Context, int64, 
 	return true, nil
 }
 
-func (r *handoffHTTPStubOrchRepo) UpdateHandoffParameters(context.Context, int64, []byte) error {
-	return nil
-}
-
 func (r *handoffHTTPStubOrchRepo) UpsertInstallationAccount(context.Context, domain.InstallationAccount) error {
 	return nil
 }

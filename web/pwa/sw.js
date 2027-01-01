@@ -282,6 +282,8 @@ const MODULES = [
   'machines/machine-connect.ts',
   'machines/machines-accounts-pure.ts',
   'machines/machines-board-pure.ts',
+  'machines/machines-cards-pure.ts',
+  'machines/machines-cards.ts',
   'machines/machines-cells-drawer.ts',
   'machines/machines-cells-parts.ts',
   'machines/machines-cells-pending.ts',
