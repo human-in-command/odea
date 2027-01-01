@@ -63,12 +63,14 @@ func (s *Service) ask(ctx context.Context, editor domain.StructureEditor, caller
 	if asked.ID, err = s.changes.RecordStructureChange(ctx, editor.OwnerUserID, asked); err != nil {
 		return nil, err
 	}
+	var seen []domain.CrewAtWork
 	for _, move := range change.moves {
-		if !caller.Sees(move.Crew) {
-			asked.HiddenCrews++
+		if caller.Sees(move.Crew) {
+			seen = append(seen, move.Crew)
 		}
 	}
-	return &asked, nil
+	shown := asked.SeenWith(seen)
+	return &shown, nil
 }
 
 func (s *Service) apply(ctx context.Context, editor domain.StructureEditor, caller domain.StructureCaller, change crewChange, isConfirmed bool) error {

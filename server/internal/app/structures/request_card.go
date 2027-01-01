@@ -10,6 +10,8 @@ type RequestCard struct {
 	Comparison     domain.StructureComparison
 	SessionsBefore domain.PlanCount
 	SessionsAfter  domain.PlanCount
+	ModeBefore     domain.CrewMode
+	ModeAfter      domain.CrewMode
 	Crews          []domain.CrewAtWork
 	HeldSeats      []domain.CrewHeldSeats
 	OpenThreads    []domain.PlanThread

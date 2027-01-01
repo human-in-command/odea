@@ -10,6 +10,8 @@ import (
 type SeatLaunch struct {
 	ActionID          int64
 	LauncherSessionID int64
+	OwnerUserID       int64
+	CrewID            int64
 	Seat              SeatKey
 	Level             CognitiveLevel
 }

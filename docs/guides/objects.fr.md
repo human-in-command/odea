@@ -48,5 +48,3 @@ flowchart TB
 - **Structure** : un plan partagé de postes et de fils pour des agents, qui appartient à une personne. Sans structure, rien ne change.
 - **Poste** : une responsabilité dans une structure, tenue par zéro à N sessions et gardée à travers une passation.
 - **Équipe d'agents** (`crew`) : un groupe de sessions au travail sous une structure.
-
-Voir l'[ADR 0006](../adr/0006-structures-shared-plan.md), en anglais.

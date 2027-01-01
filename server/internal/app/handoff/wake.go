@@ -130,7 +130,15 @@ func (s *Service) wakeIfAsked(ctx context.Context, handoffID int64, req launchap
 }
 
 func (s *Service) wakeAddressed(ctx context.Context, handoffID int64, req launchapp.WakeRequest) (bool, *domain.SleepingSession, error) {
-	if !req.Always {
+	participation := domain.SleepingParticipationOrdinary
+	if req.Lineage == 0 {
+		var err error
+		if participation, err = s.stores.Sleeping.ReadSleepingParticipation(ctx, req.ThreadID, handoffID); err != nil {
+			return false, nil, err
+		}
+	}
+	isQuiet := participation == domain.SleepingParticipationQuiet
+	if isQuiet || (participation == domain.SleepingParticipationOrdinary && !req.Always) {
 		h, err := s.stores.HandoffCore.GetHandoffByID(ctx, handoffID)
 		if err != nil {
 			return false, nil, err
@@ -145,8 +153,9 @@ func (s *Service) wakeAddressed(ctx context.Context, handoffID int64, req launch
 			AgentName:   sess.AgentName,
 			MachineName: sess.MachineName,
 			Code:        sess.Code,
+			IsQuiet:     isQuiet,
 		}
-		if !slices.ContainsFunc(req.Messages, func(m launchapp.WokenMessage) bool {
+		if isQuiet || !slices.ContainsFunc(req.Messages, func(m launchapp.WokenMessage) bool {
 			return domain.MessageWakesHibernatedSession(false, m.Msg, who, m.ReplyParent)
 		}) {
 			return false, &who, nil

@@ -56,7 +56,7 @@ func (s *Service) answer(ctx context.Context, actor domain.Actor, requestID int6
 	if refusal := domain.CheckStructureReason(reason); refusal != nil {
 		return refusal
 	}
-	return s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
+	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		request, err := s.lockRequest(txCtx, editor.OwnerUserID, requestID)
 		if err != nil {
 			return err
@@ -70,7 +70,11 @@ func (s *Service) answer(ctx context.Context, actor domain.Actor, requestID int6
 		}
 		request.State, request.Answer = state, &domain.StructureChangeAnswer{Reason: reason, AnsweredAt: s.clock.Now()}
 		return settle(txCtx, editor, target, request, stands)
-	})
+	}); err != nil {
+		return err
+	}
+	s.tellScreens(ctx, editor.OwnerUserID)
+	return nil
 }
 
 func (s *Service) lockRequest(ctx context.Context, ownerUserID, requestID int64) (domain.StructureChangeRecord, error) {
@@ -131,6 +135,10 @@ func (s *Service) movesOfOneCrew(ctx context.Context, ownerUserID int64, request
 		before, err := s.versions.GetStructureVersion(ctx, ownerUserID, crew.StructureID, crew.Version)
 		if err != nil {
 			return nil, err
+		}
+		if request.Gesture == domain.CrewChangeSwitchMode {
+			moves = append(moves, domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: before.Snapshot(), Mode: touched.Mode})
+			continue
 		}
 		moves = append(moves, domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: target.Snapshot(), IsReplacement: true})
 	}
