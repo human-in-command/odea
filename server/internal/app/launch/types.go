@@ -64,6 +64,7 @@ type LaunchSessionInput struct {
 	// OutputSchema activates ephemeral task worker mode when non-empty (agents only).
 	OutputSchema json.RawMessage
 	Seat         string
+	CrewID       int64
 }
 
 type LaunchSessionResult struct {

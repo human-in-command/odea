@@ -335,6 +335,7 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 		c.aidLines = s.handoffMemoryAidLines(ctx, c.sess, c.now)
 	}
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		s.observeRequestedSetup(txCtx, actor, c)
 		h, txErr := s.stores.HandoffCore.CreateHandoff(txCtx, domain.Handoff{
 			SessionID:          c.sess.ID,
 			AgentID:            c.sess.AgentID,

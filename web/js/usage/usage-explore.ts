@@ -203,6 +203,7 @@ function renderExploreSessions(st: ExploreState) {
   const total = Array.isArray(st.data.sessions) ? st.data.sessions.length : 0;
   appendAll(clear(st.sessionsSlot), [renderSessionsPanel({
     sessions: st.data.sessions,
+    omitted: st.data.sessions_omitted,
     metric: st.filter.metric,
     expandedIds: st.expandedIds,
     detailsById: st.detailsById,

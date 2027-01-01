@@ -95,14 +95,14 @@ func TestStartAndGetReconnect(t *testing.T) {
 	svc := NewService(Stores{ReconnectStreams: repo, SessionCompact: repo}, ports.NewFakeClock(now), "test")
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "alice"}
 
-	_, err := svc.StartReconnect(context.Background(), alice, int64Ptr(20), 5, "codex")
+	_, err := svc.StartReconnect(context.Background(), alice, int64Ptr(20), 5, "cursor")
 	assertRefusalStatus(t, err, http.StatusNotFound)
 
-	res, err := svc.StartReconnect(context.Background(), alice, int64Ptr(10), 7, " codex ")
+	res, err := svc.StartReconnect(context.Background(), alice, int64Ptr(10), 7, " cursor ")
 	if err != nil {
 		t.Fatalf("StartReconnect unexpected error: %v", err)
 	}
-	if !strings.HasPrefix(res.ID, "rc-") || res.Tool != "codex" || res.Step != "request" {
+	if !strings.HasPrefix(res.ID, "rc-") || res.Tool != "cursor" || res.Step != "request" {
 		t.Fatalf("unexpected StartReconnectResult: %+v", res)
 	}
 	if !res.ExpiresAt.Equal(now.Add(15 * time.Minute)) {
@@ -113,13 +113,18 @@ func TestStartAndGetReconnect(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetReconnect unexpected error: %v", err)
 	}
-	if view.ID != res.ID || view.Tool != "codex" {
+	if view.ID != res.ID || view.Tool != "cursor" {
 		t.Fatalf("unexpected ReconnectStreamView: %+v", view)
 	}
 
 	bob := domain.Actor{Kind: domain.ActorOperator, UserID: 2, UserLogin: "bob"}
 	_, err = svc.GetReconnect(context.Background(), bob, res.ID)
 	assertRefusalStatus(t, err, http.StatusNotFound)
+
+	_, err = svc.StartReconnect(context.Background(), alice, nil, 42, "  ")
+	assertRefusalStatus(t, err, http.StatusUnprocessableEntity)
+	_, err = svc.StartReconnect(context.Background(), alice, int64Ptr(10), 0, "unknown-tool")
+	assertRefusalStatus(t, err, http.StatusConflict)
 
 	noMachine, err := svc.StartReconnect(context.Background(), alice, nil, 9, "claude")
 	if err != nil {

@@ -109,6 +109,7 @@ func HandoffStores(repo *postgres.OrchestrationRepo) handoffapp.Stores {
 		HandoffReminders:   repo,
 		AutoHandoffNotices: repo,
 		WarmHibernate:      repo,
+		Sleeping:           repo,
 		Launches:           repo,
 		Actions:            repo,
 		Installations:      repo,
