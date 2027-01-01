@@ -1289,7 +1289,7 @@ export interface Apiv3DeckWarning {
 }
 
 /** Go: odea/shared/apiv3.DeckWarningCode */
-export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'next_version_in_draft' | 'panel_being_written' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
+export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'next_version_in_draft' | 'not_document_owner' | 'panel_being_written' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
 
 /** Go: odea/shared/apiv3.DeckWarningPanel */
 export interface Apiv3DeckWarningPanel {

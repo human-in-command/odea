@@ -1,10 +1,13 @@
 package operations
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 
+	"odea/connector/internal/api"
 	"odea/connector/internal/local"
 	"odea/shared/apiv3"
 )
@@ -15,7 +18,20 @@ type docReplyRequest struct {
 }
 
 type docReadyRequest struct {
-	Withdraw bool `json:"withdraw"`
+	Withdraw     bool `json:"withdraw"`
+	CheckWriting bool `json:"check_writing"`
+	Confirm      bool `json:"confirm"`
+}
+
+type draftPanelsBody struct {
+	Details struct {
+		Panels []struct {
+			Position     int    `json:"position"`
+			Progress     string `json:"progress"`
+			Writer       string `json:"writer"`
+			WritingSince string `json:"writing_since"`
+		} `json:"panels"`
+	} `json:"details"`
 }
 
 func (g *Operations) docReply(a A, rest []string, text *string) (Output, error) {
@@ -89,14 +105,14 @@ func (g *Operations) docReply(a A, rest []string, text *string) (Output, error) 
 func (g *Operations) docReady(a A, rest []string) (Output, error) {
 	if len(rest) != 2 || !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {
 		return Output{}, usage("doc ready requires <thread> <n>",
-			"odea doc ready <thread> <n> [--withdraw]")
+			"odea doc ready <thread> <n> [--withdraw] [--confirm]")
 	}
 	thread, docID := rest[0], rest[1]
-	body := docReadyRequest{Withdraw: a.Bool("withdraw")}
+	body := docReadyRequest{Withdraw: a.Bool("withdraw"), CheckWriting: true, Confirm: a.Bool("confirm")}
 	var r apiv3.DeckReadyResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+docID+"/ready", body, &r)
 	if err != nil {
-		return Output{}, err
+		return Output{}, g.draftRefusal(err, thread, docID)
 	}
 	if a.Bool("withdraw") {
 		return Output{Text: "ok doc #" + docID + " back to draft · thread " + thread, Raw: raw}, nil
@@ -106,4 +122,31 @@ func (g *Operations) docReady(a A, rest []string) (Output, error) {
 		roundStr = fmt.Sprintf(" (round %d)", r.Round)
 	}
 	return Output{Text: g.seenWith("ok doc #"+docID+" ready"+roundStr+" · thread "+thread, thread, docID, true, r.Warnings), Raw: raw}, nil
+}
+
+func (g *Operations) draftRefusal(err error, thread, docID string) error {
+	var refusal *api.Refusal
+	if !errors.As(err, &refusal) || refusal.ErrorName != string(apiv3.CodeDraftInProgress) {
+		return err
+	}
+	var body draftPanelsBody
+	_ = json.Unmarshal(refusal.Raw, &body)
+	parts := make([]string, 0, len(body.Details.Panels))
+	for _, panel := range body.Details.Panels {
+		pos := docID + "." + strconv.Itoa(panel.Position)
+		if panel.Progress != string(apiv3.PanelWriting) {
+			parts = append(parts, pos+" to write")
+			continue
+		}
+		writer := panel.Writer
+		if writer == "" {
+			writer = "another session"
+		}
+		parts = append(parts, pos+" being written by "+writer+" since "+g.hm(panel.WritingSince))
+	}
+	return &local.LocalRefusal{
+		Code:     "draft_in_progress",
+		Why:      strings.Join(parts, "; ") + ": the human would receive an unfinished text",
+		WhatToDo: "wait until every panel is written or released (odea doc release " + thread + " " + docID + ".<n>), or deliver anyway: odea doc ready " + thread + " " + docID + " --confirm",
+	}
 }

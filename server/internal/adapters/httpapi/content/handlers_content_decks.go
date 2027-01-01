@@ -480,7 +480,8 @@ func (h *Handler) handleSetDeckReady(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	res, err := h.deps.Content.SetDeckReady(r.Context(), actor, threadID, deckID, body.Withdraw)
+	res, err := h.deps.Content.SetDeckReady(r.Context(), actor, threadID, deckID, body.Withdraw, body.CheckWriting, body.Confirm,
+		func(writer domain.ActorIdentity) string { return h.writerName(r.Context(), actor, writer) })
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -496,7 +497,7 @@ func (h *Handler) handleSetDeckReady(w http.ResponseWriter, r *http.Request) {
 		Round:              res.Round,
 		Blocks:             res.Blocks,
 		Files:              res.Files,
-		Warnings:           domain.DeckWarnings(res.Deck),
+		Warnings:           append(domain.DeckWarnings(res.Deck), res.Warnings...),
 	})
 }
 
