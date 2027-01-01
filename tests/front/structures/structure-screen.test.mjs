@@ -413,3 +413,9 @@ test('a structure a crew follows cannot be archived, and one no crew follows sen
   await tick();
   assert.ok(server.calls.includes(`archive ${server.view.id} Replaced`));
 });
+
+test('the purpose field says who reads it', async () => {
+  await freshSheet();
+  view.querySelectorAll('button').find((button) => button.dataset.list === 'about').click();
+  assert.match(view.querySelector('.st-panel').textContent, /Les agents lisent cette phrase pour savoir à qui s’adresser\./);
+});
