@@ -15,7 +15,9 @@ def seed(api):
     repos = [{"name": Path(path).name, "path": path} for path in base["repos"]]
     api.call("PUT", "/api/v3/connector/installations", {
         "roots": [base["root"]],
-        "installations": [{"tool": TOOL, "version": "1.0", "repositories": repos}],
+        "installations": [{"tool": TOOL, "version": "1.0", "repositories": repos,
+                           "accounts": [{"provider": "anthropic", "account_key": f"essai:{ACCOUNT}",
+                                         "account_label": ACCOUNT, "account_type": "subscription"}]}],
     }, machine)
 
     def declared():
