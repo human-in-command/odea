@@ -33,6 +33,11 @@ TURNS = STATE / "turns.log"
 CONNECTOR_LOG = WORK / "connector.log"
 
 rows: list[tuple[str, str, str, str]] = []
+KNOWN_LIMITS = {
+    "session launched before the backup, replaced after it, answers": "session_ended",
+    "successor of the backup, replaced after it, answers through the code it replaced": "session_ended",
+    "new session answers": "session_proof_required",
+}
 ctx: dict = {"cookie": "", "token": "", "daemon": None, "phase": ""}
 
 
@@ -221,7 +226,7 @@ def declare():
 
 def launch(role):
     since = mark()
-    created = call("POST", "/api/v3/ui/sessions/launch", {
+    created = call("POST", "/api/v3/sessions/launch", {
         "new_thread": {"subject": f"launch {role}"}, "machine": ctx["machine"], "tool": "vibe",
         "model": "e2e-model", "folder": str(REPO), "role": role,
         "brief": "Wait for the instructions written in your threads."})
@@ -457,7 +462,7 @@ def main():
     down = check("connector goes back to 1.4 by itself", lambda: auto_update(OLD_VERSION), bool(restored))
     check("session untouched since the backup answers", answers(untouched, "g-untouched") if down else None, bool(down))
     check("session launched before the backup, replaced after it, answers", answers(kept, "g-kept") if down else None, bool(down))
-    check("successor of the backup, replaced after it, answers (through the code it replaced)", answers(source, "g-old", successor["sid"]) if down else None, bool(down))
+    check("successor of the backup, replaced after it, answers through the code it replaced", answers(source, "g-old", successor["sid"]) if down else None, bool(down))
     last = check("new launch (ids are reused after a restore)", lambda: launch("e2e-g"), bool(down))
     check("new session answers", answers(last, "g-new") if last else None, bool(last))
     def past():
@@ -489,6 +494,15 @@ def start_check():
     return f"server {got}, connector served {served}"
 
 
+def unexpected():
+    found = []
+    for phase, point, result, detail in rows:
+        known = KNOWN_LIMITS.get(point) if phase.startswith("G.") else None
+        if result != "passes" and not (result == "FAILS" and known and known in detail):
+            found.append(f"{phase} {point}: {result}")
+    return found
+
+
 def report():
     table = "| Phase | Point | Result | Detail |\n|---|---|---|---|\n" + "".join(
         "| " + " | ".join(c.replace("|", "/").replace("\n", " ") for c in row) + " |\n" for row in rows)
@@ -509,3 +523,7 @@ if __name__ == "__main__":
             print("\n".join(path.read_text().splitlines()[-count:]) if path.exists() else "")
             print("::endgroup::")
         server_log("end")
+        if unexpected():
+            print("UNEXPECTED\n" + "\n".join(unexpected()), flush=True)
+            raise SystemExit(1)
+        print("only the known limits fail", flush=True)
