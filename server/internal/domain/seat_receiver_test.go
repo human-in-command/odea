@@ -37,3 +37,25 @@ func TestOpenSeatsForListsOnlySeatsOpenToTheAudience(t *testing.T) {
 		t.Fatalf("owner agents listing = %+v, want the agents seat and the top seat", agents)
 	}
 }
+
+func TestChooseSeatReceiverForPassesAnUnheldSeatUpward(t *testing.T) {
+	base := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	plan := StructurePlan{Seats: []Seat{
+		{Key: "desk", Name: "Desk", Above: "lead"},
+		{Key: "lead", Name: "Lead", Above: "top"},
+		{Key: "top", Name: "Top"},
+	}}
+	holds := []SeatReceiverHold{
+		{Seat: "lead", Candidate: SeatReceiverCandidate{Lineage: 7, StartedAt: base}},
+		{Seat: "top", Candidate: SeatReceiverCandidate{Lineage: 8, StartedAt: base}},
+	}
+	if got, ok := ChooseSeatReceiverFor(plan, "desk", holds); !ok || got != 7 {
+		t.Fatalf("unheld desk = %d, %v; want the lead, 7", got, ok)
+	}
+	if got, ok := ChooseSeatReceiverFor(plan, "lead", holds); !ok || got != 7 {
+		t.Fatalf("held lead = %d, %v; want 7", got, ok)
+	}
+	if _, ok := ChooseSeatReceiverFor(plan, "desk", nil); ok {
+		t.Fatal("no holder anywhere = ok, want none")
+	}
+}
