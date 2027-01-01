@@ -596,10 +596,3 @@ func AccountCacheSpec(accounts []domain.ToolAccount, accountID *int64, fallbackP
 	}
 	return fallbackProvider, "", ""
 }
-
-func positiveID(id int64) *int64 {
-	if id <= 0 {
-		return nil
-	}
-	return &id
-}

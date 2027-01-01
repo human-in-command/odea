@@ -40,3 +40,10 @@ func (s *Service) sayReplacedInTx(txCtx context.Context, act domain.Action, succ
 	line := domain.HandoffReplacedContent(detail.Successor, detail.Predecessor)
 	return s.stores.Actions.PostThreadSystemMessage(txCtx, threadID, line, "invited", data, now)
 }
+
+func positiveID(id int64) *int64 {
+	if id <= 0 {
+		return nil
+	}
+	return &id
+}
