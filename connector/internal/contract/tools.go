@@ -125,6 +125,19 @@ type Launches interface {
 	LaunchCondition(inst *Installation) string
 }
 
+type ReadsPermission interface {
+	PermissionEffect(permission string) apiv3.PermissionEffect
+}
+
+const BypassPermissions = "bypassPermissions"
+
+func UnpromptedOnly(permission string) apiv3.PermissionEffect {
+	if permission == BypassPermissions {
+		return apiv3.PermissionFollowed
+	}
+	return apiv3.PermissionIgnored
+}
+
 type AsksLaunchConsent interface {
 	LaunchConsent(permission string, env map[string]string, folder string) *apiv3.LaunchConsent
 	// Recorded on the machine only on its owner's request; a refusal writes nothing.

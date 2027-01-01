@@ -8,6 +8,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 )
 
 func (a *Agent) nodeGuard(bin string, env []string) error {
@@ -30,6 +31,10 @@ func orUnknown(s string) string {
 		return "node not found on PATH"
 	}
 	return s
+}
+
+func (*Agent) PermissionEffect(string) apiv3.PermissionEffect {
+	return apiv3.PermissionWritesLimited
 }
 
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {

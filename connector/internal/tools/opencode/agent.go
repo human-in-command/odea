@@ -275,6 +275,10 @@ func (a *Agent) OnScopedPlanExhausted(fn func(contract.OutOfCreditEvent)) {
 	a.Mu.Unlock()
 }
 
+func (*Agent) PermissionEffect(permission string) apiv3.PermissionEffect {
+	return contract.UnpromptedOnly(permission)
+}
+
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {

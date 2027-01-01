@@ -161,3 +161,11 @@ func TestZCodeDeliverNoticeNilAndEmptyID(t *testing.T) {
 		t.Fatalf("unread notices = %d, want 2", got)
 	}
 }
+
+func TestUnknownPermissionIsRefused(t *testing.T) {
+	for asked, want := range map[string]string{"": "yolo", "bypassPermissions": "yolo", "plan": "plan", "default": "", "acceptEdits": ""} {
+		if got := ModeOf(asked); got != want {
+			t.Errorf("ModeOf(%q) = %q, want %q", asked, got, want)
+		}
+	}
+}

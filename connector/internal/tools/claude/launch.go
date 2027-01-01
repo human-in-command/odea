@@ -10,12 +10,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/shared/apiv3"
 )
 
 func (*Claude) LaunchModeFor(permission string) string {
@@ -25,6 +27,13 @@ func (*Claude) LaunchModeFor(permission string) string {
 		}
 	}
 	return ""
+}
+
+func (*Claude) PermissionEffect(permission string) apiv3.PermissionEffect {
+	if slices.Contains(Permissions, permission) {
+		return apiv3.PermissionFollowed
+	}
+	return apiv3.PermissionRefused
 }
 
 // The first message is the last argument, never an option.

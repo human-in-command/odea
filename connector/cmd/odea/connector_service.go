@@ -326,6 +326,9 @@ func resumeDelivery(c *connector.Connector, deliverer *delivery.Deliverer, log f
 }
 
 func startServiceLoops(c *connector.Connector, ch state.Paths, shut func(), log func(string), deliverer *delivery.Deliverer, welcome *delivery.Welcome) {
+	for _, line := range c.PermissionNotices() {
+		log(line)
+	}
 	go welcome.Loop()
 	go c.AccountsLoop()
 	go c.RotationLoop()

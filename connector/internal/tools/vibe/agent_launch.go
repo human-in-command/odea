@@ -13,6 +13,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 )
 
 func (a *Agent) chosenRepo(folder string) (mainTree, work string, err error) {
@@ -43,6 +44,10 @@ func (a *Agent) confMaxPrice() string {
 
 func (a *Agent) turnEnv(extra map[string]string, role string, sup [][2]string) []string {
 	return machine.LaunchEnv(os.Environ(), discardedEnv, extra, role, sup...)
+}
+
+func (*Agent) PermissionEffect(permission string) apiv3.PermissionEffect {
+	return contract.UnpromptedOnly(permission)
 }
 
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
