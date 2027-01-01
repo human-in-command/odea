@@ -10,7 +10,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (h *Handler) attachKeyConsumption(ctx context.Context, userID int64, now time.Time, accounts []quotaAccountItem, known []apiv3.UnreadPart) []apiv3.UnreadPart {
+func (h *Handler) attachKeyConsumption(ctx context.Context, userID int64, now time.Time, accounts []quotaAccountItem, subscriptions []domain.ToolAccount, known []apiv3.UnreadPart) []apiv3.UnreadPart {
 	var keyIDs []int64
 	for _, account := range accounts {
 		if account.AccessMode == domain.AccessModeAPIKey {
@@ -21,6 +21,9 @@ func (h *Handler) attachKeyConsumption(ctx context.Context, userID int64, now ti
 		return known
 	}
 	periods, since, until := domain.ConsumptionPeriods(now, h.deps.Location)
+	if ids, start := domain.KeyCreditSpend(subscriptions, now, h.deps.Location); len(ids) > 0 && start.Before(since) {
+		since = start
+	}
 	sessions, used, err := h.deps.GetOwnerKeyUsage(ctx, userID, keyIDs, since, until)
 	unread := uiapp.NewUnreadParts(h.deps.Logger)
 	unread.Read(ctx, apiv3.UnreadPartAccountUsage, err)
@@ -33,6 +36,14 @@ func (h *Handler) attachKeyConsumption(ctx context.Context, userID int64, now ti
 			continue
 		}
 		accounts[i].Consumption = quotaKeyConsumptionOf(domain.BuildKeyConsumption(sessions, used, accounts[i].ID, periods))
+		for _, subscription := range subscriptions {
+			if subscription.ID != accounts[i].ID {
+				continue
+			}
+			if window, estimated := domain.KeyCreditWindow(subscription, sessions, now, h.deps.Location); estimated {
+				accounts[i].CreditUsedPercent = window.Utilization
+			}
+		}
 	}
 	for _, part := range unread.List() {
 		if !slices.Contains(known, part) {
@@ -50,4 +61,12 @@ func quotaKeyConsumptionOf(state domain.KeyConsumptionState, totals []domain.Con
 		})
 	}
 	return &quotaKeyConsumption{State: state, Periods: periods}
+}
+
+func subscriptionsOf(accounts []quotaAccount) []domain.ToolAccount {
+	out := make([]domain.ToolAccount, 0, len(accounts))
+	for _, account := range accounts {
+		out = append(out, account.subscription)
+	}
+	return out
 }

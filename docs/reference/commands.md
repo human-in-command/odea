@@ -121,7 +121,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea presence` | `<state>` | `--note <line>` | state my presence | — |
 | `odea welcome` | — | `--full`, `--served` | my welcome sheet, short | `fiche` |
 | `odea context` | — | — | my latest measure: model, context, mid-turn | `contexte` |
-| `odea effort` | `<level>` | — | change my reasoning effort, taken at the next turn | — |
+| `odea effort` | `<level>` | `--approved-by <message>` | change my reasoning effort, taken at the next turn | — |
 | `odea capabilities` | `[<session>]` | `--all` | what Odea cannot do with a session | `capacites` |
 | `odea handoff-note` | `+ Markdown` | `--file <path>` | deposit my handoff note when Odea asks me for the handoff: a relay takes my threads over at the same point, then I stop | `passation` |
 

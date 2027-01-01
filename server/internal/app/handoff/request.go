@@ -29,15 +29,11 @@ func (s *Service) checkHandoffMaxLevel(ctx context.Context, actor domain.Actor, 
 	sameTool := strings.EqualFold(domain.NormalizeToolAlias(prep.Tool), domain.NormalizeToolAlias(prep.CurrentTool))
 	if sameTool && prep.Model != "" && domain.CanonicalModelID(prep.Model) == domain.CanonicalModelID(prep.CurrentModel) {
 		// Same model: a rise only when its effort is ranked max by the owner.
-		if r, ok := domain.EffortVariantRank(prep.Tool, prep.Model, prep.Reasoning, choices, legacy); !ok || r != domain.MaxRank {
+		if !domain.EffortRisesToMax(prep.Tool, prep.Model, prep.CurrentEffort, prep.Reasoning, choices, legacy) {
 			return 0, nil
 		}
 	}
-	if r, ok := domain.EffortVariantRank(prep.CurrentTool, prep.CurrentModel, prep.CurrentEffort, choices, legacy); ok {
-		if r == domain.MaxRank {
-			return 0, nil
-		}
-	} else if r, known := domain.EffectiveModelRank(prep.CurrentTool, prep.CurrentModel, choices, legacy); known && r == domain.MaxRank {
+	if domain.RunsAtMax(prep.CurrentTool, prep.CurrentModel, prep.CurrentEffort, choices, legacy) {
 		return 0, nil
 	}
 	var levelRank int
@@ -241,6 +237,7 @@ func (s *Service) buildRequestHandoffParams(ctx context.Context, sess domain.Ses
 		PromptCacheOrigin: prep.PromptCacheOrigin,
 		Provider:          prep.Provider,
 		Reasoning:         prep.Reasoning,
+		RequesterNamed:    requesterNamedSetup(in),
 		Tool:              prep.Tool,
 		ToolChanged:       prep.ToolChanged,
 	}

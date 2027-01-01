@@ -210,6 +210,9 @@ func singleAccountTargetReady(windows []QuotaWindow, scopes []string, lastSwitch
 		if w.ResetsAt != nil && !w.ResetsAt.After(now) {
 			continue
 		}
+		if w.Source == QuotaSourceEstimate {
+			return false
+		}
 		if !w.MeasuredAt.After(lastSwitchAt) || !creditMeasureFresh(w, now) {
 			return false
 		}

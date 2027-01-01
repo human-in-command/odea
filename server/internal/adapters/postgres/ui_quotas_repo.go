@@ -83,6 +83,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 			&row.AccessMode, &row.CredentialCustody, &row.CredentialState,
 			&row.CredentialFingerprint, &row.CredentialUpdatedAt, &entrustmentJSON,
 			&row.ShareRead, &row.Shareless, &row.UnusedCredit, &row.AtZero,
+			&row.CreditPerMonthUSD, &row.CreditRenewsOn,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}

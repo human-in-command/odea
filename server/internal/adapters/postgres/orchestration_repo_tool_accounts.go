@@ -121,7 +121,9 @@ const ownerToolAccountColumnsSQL = `
 			'share_read', ` + accountShareReadSQL + `,
 			'shareless_read', ` + accountSharelessSQL + `,
 			'unused_credit', COALESCE(ta.unused_credit, ''),
-			'at_zero', COALESCE(ta.at_zero, '')
+			'at_zero', COALESCE(ta.at_zero, ''),
+			'credit_per_month_usd', COALESCE(ta.credit_per_month_usd, 0),
+			'credit_renews_on', COALESCE(to_char(ta.credit_renews_on, 'YYYY-MM-DD'), '')
 		) ORDER BY ta.id ASC)
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac

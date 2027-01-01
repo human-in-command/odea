@@ -98,6 +98,46 @@ func TestSavingAndValidatingAStructure(t *testing.T) {
 	}
 }
 
+func TestWhatIsWrittenInADraftIsSaved(t *testing.T) {
+	unlimited := func(structure *Structure) { seatAt(structure, 1).OpensThreads.Total = &PlanCount{Unlimited: true} }
+	halfFilled := func(structure *Structure) {
+		daily := &structure.Plan.Threads[1]
+		daily.Participants = append(daily.Participants, PlanParticipant{Party: PlanPartySeat})
+	}
+	for name, step := range map[string]struct{ before, after func(*Structure) }{
+		"a missing total becomes unlimited": {func(structure *Structure) { seatAt(structure, 1).OpensThreads.Total = nil }, unlimited},
+		"an unlimited total is taken out":   {unlimited, func(structure *Structure) { seatAt(structure, 1).OpensThreads.Total = nil }},
+		"a seat is given an unlimited total": {
+			func(structure *Structure) { seatAt(structure, 1).OpensThreads = nil },
+			func(structure *Structure) {
+				seatAt(structure, 1).OpensThreads = &SeatThreadOpening{Total: &PlanCount{Unlimited: true}}
+			},
+		},
+		"a second half-filled participant": {halfFilled, func(structure *Structure) { halfFilled(structure); halfFilled(structure) }},
+	} {
+		before, after := StructureSnapshot{Structure: supportStructure()}, StructureSnapshot{Structure: supportStructure()}
+		step.before(&before.Structure)
+		step.after(&after.Structure)
+		if refusal := CheckStructureSave(before, after, 1, 1); refusal != nil {
+			t.Errorf("%s: refused: %s", name, refusal.Why)
+		}
+	}
+	former, same := StructureSnapshot{Structure: supportStructure()}, StructureSnapshot{Structure: supportStructure()}
+	same.Structure.Plan.Seats[0].OpensThreads = nil
+	former.Structure.Plan.Seats[0].OpensThreads = nil
+	same.Documents = map[PlanDocumentKey]int64{}
+	same.Structure.Plan.Threads[0].Documents = []PlanDocumentKey{}
+	same.Structure.Layout = &StructureLayout{Seats: map[SeatKey]SheetPosition{"desk": {X: 4, Y: 2}}}
+	if refusal := CheckStructureSave(former, same, 1, 1); refusal == nil || refusal.Code != apiv3.CodeStructureUnchanged {
+		t.Errorf("a draft written the same: %v, want %s", refusal, apiv3.CodeStructureUnchanged)
+	}
+	other := former
+	other.Documents = map[PlanDocumentKey]int64{"price-list": 7}
+	if refusal := CheckStructureSave(former, other, 1, 1); refusal != nil {
+		t.Errorf("another default document: refused: %s", refusal.Why)
+	}
+}
+
 func TestDefaultDocumentsAnswerAKeyAndCanBeRead(t *testing.T) {
 	plan := supportStructure().Plan
 	named := map[PlanDocumentKey]int64{"price-list": 7}

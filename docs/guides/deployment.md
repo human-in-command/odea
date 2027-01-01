@@ -314,7 +314,7 @@ Connected `odea` connectors pick up the server's version on their own within an 
 
 Restore the backup made before the upgrade: follow [Restore](#restore) with that archive. On the same machine, skip step 1, stay in your `odea` folder and pass `--force`. The restore selects the former image, and connectors go back to the version it serves at their next hourly check; confirm it on the Machines screen. **Everything written since the backup is lost.**
 
-To keep what was written since, you can instead name the former version in `ODEA_IMAGE` and run `docker compose up -d`, without restoring. If content encryption was turned on, [return to plain text first](#return-to-plain-text-before-going-back-to-an-older-version) so the older release can read every row and attachment. The project's automated checks start the last stable version again on an upgraded database (sign in, read, write), which does not cover every feature. Connectors then stay on the newer version. If anything is wrong, restore the backup.
+To keep what was written since, you can instead name the former version in `ODEA_IMAGE` and run `docker compose up -d`, without restoring. If content encryption was turned on, [return to plain text first](#return-to-plain-text-before-going-back-to-an-older-version) so the older release can read every row and attachment. The project's automated checks start the last stable version again on an upgraded database (sign in, read, write), which does not cover every feature. Connectors then stay on the newer version. If anything is wrong, restore the backup. Do not do this from 1.5 to 1.4: since 1.5, sessions that succeed each other share one code, and a 1.4 server may deliver a message to the wrong one. Restore the backup.
 
 ### Since 1.0
 

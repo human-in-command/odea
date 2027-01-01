@@ -48,6 +48,7 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 	if err != nil {
 		return nil, err
 	}
+	quotas = s.stores.KeyCredit.With(ctx, ownerUserID, accounts, quotas, b.now)
 	if b.overrides, err = s.stores.LevelOverrides.ListUserLevelOverrides(ctx, ownerUserID); err != nil {
 		return nil, fmt.Errorf("list level overrides of owner %d: %w", ownerUserID, err)
 	}
@@ -81,7 +82,7 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 		return nil, err
 	}
 	b.arb.AccountTiers = domain.BillingTiersOf(accounts)
-	b.arb.ReadKeyFacts(accounts)
+	b.arb.ReadKeyFacts(accounts, quotas)
 	b.arb.QuotaPaused = domain.QuotaPausedProviders(accounts, b.now)
 	var activeByAccount map[int64]int
 	hasLocal := false
