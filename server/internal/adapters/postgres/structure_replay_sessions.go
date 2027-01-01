@@ -9,6 +9,11 @@ import (
 	"odea/server/internal/domain"
 )
 
+type replayLaunchRow struct {
+	gesture   domain.RecordedGesture
+	isHandoff bool
+}
+
 func (reading *structureReplayReading) readLaunches(ctx context.Context) error {
 	launches, err := collectReplay(ctx, reading.db, "launches", `
 		WITH RECURSIVE chain AS (
@@ -18,8 +23,6 @@ func (reading *structureReplayReading) readLaunches(ctx context.Context) error {
 			  AND a.requester_session_id IS NOT NULL
 			  AND a.parent_action_id IS NULL
 			  AND a.requested_at >= $2 AND a.requested_at < $3
-			  AND COALESCE(a.parameters->>'handoff_id', '0') = '0'
-			  AND COALESCE(a.parameters->>'credit_switch', 'false') = 'false'
 			  AND NOT EXISTS (SELECT 1 FROM handoffs h WHERE h.action_id = a.id)
 			UNION ALL
 			SELECT c.root_id, a.id
@@ -27,7 +30,7 @@ func (reading *structureReplayReading) readLaunches(ctx context.Context) error {
 			JOIN actions a ON a.parent_action_id = c.id AND a.type = $1
 		)
 		SELECT root.requested_at, COALESCE(root.origin_thread_id, 0), COALESCE(root.requester_agent_id, 0), root.requester_session_id,
-		       jsonb_build_object('level', root.parameters->'level', 'rank', root.parameters->'rank'),
+		       root.parameters,
 		       COALESCE((
 		           SELECT COALESCE(a.result_session_id, s.id)
 		           FROM chain c
@@ -40,17 +43,26 @@ func (reading *structureReplayReading) readLaunches(ctx context.Context) error {
 		FROM actions root
 		WHERE root.id IN (SELECT root_id FROM chain)
 		ORDER BY root.id
-	`, func(row pgx.CollectableRow) (domain.RecordedGesture, error) {
-		gesture := domain.RecordedGesture{Kind: domain.StructureGestureLaunchSession}
-		var asked []byte
-		if err := row.Scan(&gesture.At, &gesture.Thread, &gesture.By.Agent, &gesture.By.Session, &asked, &gesture.Target.Session); err != nil {
-			return domain.RecordedGesture{}, fmt.Errorf("scan a launch: %w", err)
+	`, func(row pgx.CollectableRow) (replayLaunchRow, error) {
+		launch := replayLaunchRow{gesture: domain.RecordedGesture{Kind: domain.StructureGestureLaunchSession}}
+		gesture := &launch.gesture
+		var parameters []byte
+		if err := row.Scan(&gesture.At, &gesture.Thread, &gesture.By.Agent, &gesture.By.Session, &parameters, &gesture.Target.Session); err != nil {
+			return replayLaunchRow{}, fmt.Errorf("scan a launch: %w", err)
 		}
-		gesture.Level = domain.CognitiveLevel(domain.ParseActionLaunchLevel(asked))
-		return gesture, nil
+		asked, err := readReplayLaunch(parameters)
+		gesture.Level, launch.isHandoff = asked.level, asked.HandoffID != 0
+		return launch, err
 	}, domain.ActionTypeSessionSpawn, reading.activity.Since, reading.activity.Until)
-	reading.activity.Gestures = append(reading.activity.Gestures, launches...)
-	return err
+	if err != nil {
+		return err
+	}
+	for _, launch := range launches {
+		if !launch.isHandoff {
+			reading.addGesture(launch.gesture)
+		}
+	}
+	return nil
 }
 
 type replayLevelRow struct {
@@ -62,7 +74,7 @@ type replayLevelRow struct {
 func (reading *structureReplayReading) readHandoffs(ctx context.Context) error {
 	return reading.readLevelChanges(ctx, "handoffs", `
 		SELECT h.requested_at, COALESCE(h.requester_agent_id, 0), COALESCE(h.requester_session_id, 0), h.requester_kind <> 'agent',
-		       h.agent_id, h.session_id, h.successor_session_id, ''
+		       h.agent_id, h.session_id, h.successor_session_id, NULL::jsonb
 		FROM handoffs h
 		WHERE h.state = 'done'
 		  AND h.successor_session_id IS NOT NULL
@@ -76,12 +88,11 @@ func (reading *structureReplayReading) readHandoffs(ctx context.Context) error {
 func (reading *structureReplayReading) readEfforts(ctx context.Context) error {
 	return reading.readLevelChanges(ctx, "effort changes", `
 		SELECT a.requested_at, COALESCE(a.requester_agent_id, 0), COALESCE(a.requester_session_id, 0), a.requester_kind <> 'agent',
-		       s.agent_id, s.id, 0, a.parameters->>'reasoning'
+		       s.agent_id, s.id, 0, a.parameters
 		FROM actions a
 		JOIN sessions s ON s.id = a.target_session_id
 		WHERE a.type = $2
 		  AND a.state = 'done'
-		  AND a.parameters->>'reasoning' IS NOT NULL
 		  AND a.requested_at < $1
 		ORDER BY a.id
 	`, reading.activity.Until, domain.ActionTypeSessionEffortSet)
@@ -91,8 +102,13 @@ func (reading *structureReplayReading) readLevelChanges(ctx context.Context, wha
 	rows, err := collectReplay(ctx, reading.db, what, query, func(row pgx.CollectableRow) (replayLevelRow, error) {
 		change := replayLevelRow{gesture: domain.RecordedGesture{Kind: domain.StructureGestureChangeLevel}}
 		gesture := &change.gesture
-		err := row.Scan(&gesture.At, &gesture.By.Agent, &gesture.By.Session, &gesture.IsAutomatic,
-			&gesture.Target.Agent, &gesture.Target.Session, &change.successor, &change.reasoning)
+		var parameters []byte
+		if err := row.Scan(&gesture.At, &gesture.By.Agent, &gesture.By.Session, &gesture.IsAutomatic,
+			&gesture.Target.Agent, &gesture.Target.Session, &change.successor, &parameters); err != nil {
+			return replayLevelRow{}, fmt.Errorf("scan a level change: %w", err)
+		}
+		asked, err := readReplayLaunch(parameters)
+		change.reasoning = asked.Reasoning
 		return change, err
 	}, args...)
 	if err != nil {
@@ -101,7 +117,7 @@ func (reading *structureReplayReading) readLevelChanges(ctx context.Context, wha
 	for _, row := range rows {
 		gesture := row.gesture
 		gesture.Level = reading.sessions[row.successor].session.Level
-		if row.successor == 0 {
+		if row.successor == 0 && row.reasoning != "" {
 			gesture.Level = reading.sessions[gesture.Target.Session].levelAt(row.reasoning, "")
 		}
 		if gesture.Level != "" {

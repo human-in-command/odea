@@ -2,6 +2,7 @@ package domain
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"time"
 )
@@ -18,12 +19,19 @@ type replayLineages struct {
 	byID      map[int64]*replayLineage
 	ofSession map[int64]int64
 	bases     map[int64]SeatKey
+	crew      *[]replayCrewSpan
+}
+
+type replayCrewSpan struct {
+	lineage *replayLineage
+	start   time.Time
+	end     time.Time
 }
 
 func newReplayLineages(activity RecordedActivity) replayLineages {
 	lineages := replayLineages{
 		agents: map[int64]RecordedAgent{}, byID: map[int64]*replayLineage{},
-		ofSession: map[int64]int64{}, bases: map[int64]SeatKey{},
+		ofSession: map[int64]int64{}, bases: map[int64]SeatKey{}, crew: &[]replayCrewSpan{},
 	}
 	for _, agent := range activity.Agents {
 		lineages.agents[agent.ID] = agent
@@ -96,9 +104,11 @@ func (lineage *replayLineage) agentAt(moment time.Time) int64 { return lineage.r
 func (lineages replayLineages) baseSeat(id int64) SeatKey { return lineages.bases[id] }
 
 func (lineages replayLineages) placeUnderSeats() {
-	for id := range lineages.byID {
+	for _, id := range slices.Sorted(maps.Keys(lineages.byID)) {
 		if base := lineages.seatAbove(id); base != "" {
+			lineage := lineages.byID[id]
 			lineages.bases[id] = base
+			*lineages.crew = append(*lineages.crew, replayCrewSpan{lineage, lineage.relays[0].StartedAt, lineage.end()})
 		}
 	}
 }
@@ -116,24 +126,23 @@ func (lineages replayLineages) seatAbove(id int64) SeatKey {
 
 func (lineages replayLineages) sessionsAt(moment time.Time) []CrewSession {
 	var sessions []CrewSession
-	for id, base := range lineages.bases {
-		lineage := lineages.byID[id]
-		if !lineage.isAlive(moment) {
+	for _, span := range *lineages.crew {
+		if moment.Before(span.start) || (!span.end.IsZero() && !moment.Before(span.end)) {
 			continue
 		}
+		lineage := span.lineage
 		session := CrewSession{
-			Lineage: id, Seat: lineage.seat, LaunchedBy: lineage.launchedBy,
+			Lineage: lineage.id, Seat: lineage.seat, LaunchedBy: lineage.launchedBy,
 			Level: lineage.relayAt(moment).Level, CanAnswer: true,
 		}
 		if session.Seat == "" {
-			session.Under = base
+			session.Under = lineages.baseSeat(lineage.id)
 			if launcher := lineages.byID[lineage.launchedBy]; launcher != nil {
 				session.Ceiling = launcher.relayAt(lineage.relays[0].StartedAt).Level
 			}
 		}
 		sessions = append(sessions, session)
 	}
-	slices.SortFunc(sessions, func(left, right CrewSession) int { return cmp.Compare(left.Lineage, right.Lineage) })
 	return sessions
 }
 

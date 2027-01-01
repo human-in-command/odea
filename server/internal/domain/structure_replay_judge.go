@@ -10,6 +10,7 @@ type structureReplay struct {
 	owner    int64
 	lineages replayLineages
 	threads  replayThreads
+	ruled    []*replayThread
 	tally    replayTally
 	gaps     map[StructureReplayGap]int
 }
@@ -43,7 +44,7 @@ func (replay structureReplay) judge(recorded RecordedGesture) {
 	situation := CrewSituation{
 		Plan: replay.plan, Owner: replay.owner,
 		Sessions: replay.lineages.sessionsAt(recorded.At),
-		Threads:  replay.threads.openAt(replay.plan, replay.lineages, recorded.At),
+		Threads:  openThreadsAt(replay.ruled, replay.plan, replay.lineages, recorded.At),
 	}
 	gestures := replay.gesturesOf(recorded, author, target, thread)
 	if len(gestures) == 0 {

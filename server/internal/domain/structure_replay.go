@@ -18,7 +18,7 @@ func ReplayStructure(plan StructurePlan, mapping StructureReplayMapping, activit
 		return StructureReplayReport{}, refusal
 	}
 	replay := structureReplay{
-		plan: plan, owner: owner, lineages: lineages, threads: threads,
+		plan: plan, owner: owner, lineages: lineages, threads: threads, ruled: threads.ruled(),
 		tally: replayTally{}, gaps: map[StructureReplayGap]int{},
 	}
 	gestures := slices.Clone(activity.Gestures)

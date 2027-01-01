@@ -114,15 +114,21 @@ func (thread *replayThread) answersAt(lineages replayLineages, moment time.Time)
 	return answers
 }
 
-func (threads replayThreads) openAt(plan StructurePlan, lineages replayLineages, moment time.Time) []CrewThread {
+func openThreadsAt(ruled []*replayThread, plan StructurePlan, lineages replayLineages, moment time.Time) []CrewThread {
 	var open []CrewThread
-	for _, thread := range threads {
-		if thread.isOpen && thread.isClassified {
+	for _, thread := range ruled {
+		if thread.isOpen {
 			open = append(open, thread.asCrewThread(plan, lineages, moment))
 		}
 	}
-	slices.SortFunc(open, func(left, right CrewThread) int { return cmp.Compare(left.ID, right.ID) })
 	return open
+}
+
+func (threads replayThreads) ruled() []*replayThread {
+	ruled := slices.Collect(maps.Values(threads))
+	ruled = slices.DeleteFunc(ruled, func(thread *replayThread) bool { return !thread.isClassified })
+	slices.SortFunc(ruled, func(left, right *replayThread) int { return cmp.Compare(left.id, right.id) })
+	return ruled
 }
 
 func (threads replayThreads) apart(since time.Time) (unclassified, liaison []StructureReplayThread) {

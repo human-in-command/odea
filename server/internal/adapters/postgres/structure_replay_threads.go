@@ -2,7 +2,9 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -54,22 +56,41 @@ func (reading *structureReplayReading) readOpenings(ctx context.Context) error {
 }
 
 type replayEventRow struct {
-	gesture   domain.RecordedGesture
-	event     domain.MessageEvent
-	cause     string
-	session   int64
-	confirmed bool
+	gesture domain.RecordedGesture
+	event   domain.MessageEvent
+	facts   replayEventFacts
+}
+
+type replayEventFacts struct {
+	Cause     string `json:"cause"`
+	SessionID int64  `json:"session_id"`
+	Confirmed bool   `json:"confirmed"`
+}
+
+type replayDocumentFacts struct {
+	Action     domain.DocumentAction `json:"action"`
+	IsDeck     bool                  `json:"deck"`
+	DocumentID int64                 `json:"document_id"`
+}
+
+func readReplayFacts[T any](eventData []byte) (facts T, err error) {
+	if len(eventData) == 0 {
+		return facts, nil
+	}
+	if err := json.Unmarshal(eventData, &facts); err != nil {
+		return facts, fmt.Errorf("decode the data of an event: %w", err)
+	}
+	return facts, nil
 }
 
 func (reading *structureReplayReading) readThreadEvents(ctx context.Context) error {
 	rows, err := collectReplay(ctx, reading.db, "thread events", `
-		SELECT m.thread_id, m.created_at, COALESCE(m.caused_by_agent, 0), COALESCE(m.caused_by_session, 0), m.event,
-		       COALESCE(m.event_data->>'cause', ''), COALESCE(es.id, 0), COALESCE(m.event_data->>'confirmed', '') = 'true',
-		       COALESCE(invited.agent_id, 0), COALESCE(invited.session_id, 0)
+		SELECT m.thread_id, m.created_at, COALESCE(m.caused_by_agent, 0), COALESCE(m.caused_by_session, 0), m.event, m.event_data,
+		       COALESCE(invited.agents, '{}'), COALESCE(invited.sessions, '{}')
 		FROM messages m
-		LEFT JOIN sessions es ON es.id::text = m.event_data->>'session_id'
 		LEFT JOIN LATERAL (
-			SELECT found.agent_id, found.session_id
+			SELECT array_agg(found.agent_id ORDER BY found.agent_id, found.session_id) AS agents,
+			       array_agg(COALESCE(found.session_id, 0) ORDER BY found.agent_id, found.session_id) AS sessions
 			FROM (
 				SELECT b.to_agent AS agent_id, b.to_session AS session_id
 				FROM breadcrumbs b
@@ -79,8 +100,6 @@ func (reading *structureReplayReading) readThreadEvents(ctx context.Context) err
 				FROM pending_invitations p
 				WHERE p.thread_id = m.thread_id AND p.created_at = m.created_at
 			) found
-			ORDER BY (found.session_id IS NOT DISTINCT FROM es.id) DESC, found.agent_id
-			LIMIT 1
 		) invited ON m.event = 'invited'
 		WHERE m.thread_id = ANY($1::bigint[])
 		  AND m.kind = 'system'
@@ -88,10 +107,21 @@ func (reading *structureReplayReading) readThreadEvents(ctx context.Context) err
 		  AND m.created_at < $2
 		ORDER BY m.id
 	`, func(row pgx.CollectableRow) (read replayEventRow, err error) {
+		var (
+			eventData        []byte
+			agents, sessions []int64
+		)
 		gesture := &read.gesture
-		err = row.Scan(&gesture.Thread, &gesture.At, &gesture.By.Agent, &gesture.By.Session, &read.event,
-			&read.cause, &read.session, &read.confirmed, &gesture.Target.Agent, &gesture.Target.Session)
-		return read, err
+		if err := row.Scan(&gesture.Thread, &gesture.At, &gesture.By.Agent, &gesture.By.Session, &read.event,
+			&eventData, &agents, &sessions); err != nil {
+			return read, fmt.Errorf("scan an event: %w", err)
+		}
+		if read.facts, err = readReplayFacts[replayEventFacts](eventData); err != nil || len(agents) == 0 {
+			return read, err
+		}
+		invited := max(slices.Index(sessions, read.facts.SessionID), 0)
+		gesture.Target = domain.RecordedActor{Agent: agents[invited], Session: sessions[invited]}
+		return read, nil
 	}, reading.threads, reading.activity.Until)
 	if err != nil {
 		return err
@@ -106,7 +136,7 @@ func (reading *structureReplayReading) readThreadEvents(ctx context.Context) err
 
 func (row replayEventRow) asGesture() (domain.RecordedGesture, bool) {
 	gesture := row.gesture
-	isRequested := row.cause == "" || row.cause == string(domain.InviteCauseRequested)
+	isRequested := row.facts.Cause == "" || row.facts.Cause == string(domain.InviteCauseRequested)
 	switch row.event {
 	case domain.MessageEventInvited, domain.MessageEventJoined:
 		gesture.Kind = domain.StructureGestureEnterThread
@@ -114,14 +144,14 @@ func (row replayEventRow) asGesture() (domain.RecordedGesture, bool) {
 		if isSelf {
 			gesture.Target = gesture.By
 		}
-		gesture.IsAutomatic = !isSelf && (!isRequested || (gesture.Target == (domain.RecordedActor{}) && row.session != 0))
+		gesture.IsAutomatic = !isSelf && (!isRequested || (gesture.Target == (domain.RecordedActor{}) && row.facts.SessionID != 0))
 		if gesture.IsAutomatic {
-			gesture.Target = domain.RecordedActor{Session: row.session}
+			gesture.Target = domain.RecordedActor{Session: row.facts.SessionID}
 		}
-		return gesture, !gesture.IsAutomatic || row.session != 0
+		return gesture, !gesture.IsAutomatic || row.facts.SessionID != 0
 	case domain.MessageEventLeft, domain.MessageEventRemoved:
 		gesture.Kind = domain.StructureGestureLeaveThread
-		isSelf := row.event == domain.MessageEventLeft || row.cause == string(domain.RemoveCauseLeftSelf)
+		isSelf := row.event == domain.MessageEventLeft || row.facts.Cause == string(domain.RemoveCauseLeftSelf)
 		if isSelf {
 			gesture.Target = gesture.By
 		}
@@ -134,7 +164,7 @@ func (row replayEventRow) asGesture() (domain.RecordedGesture, bool) {
 		return gesture, true
 	case domain.MessageEventRenamed, domain.MessageEventGoal:
 		gesture.Kind = domain.StructureGestureRenameThread
-		return gesture, !row.confirmed
+		return gesture, !row.facts.Confirmed
 	default:
 		return gesture, false
 	}
@@ -159,28 +189,57 @@ func (reading *structureReplayReading) readWakeups(ctx context.Context) error {
 	`, domain.RecordedGesture{Kind: domain.StructureGestureWake}, reading.threads, reading.activity.Until)
 }
 
+type replayDocumentRow struct {
+	gesture domain.RecordedGesture
+	facts   replayDocumentFacts
+}
+
 func (reading *structureReplayReading) readDocuments(ctx context.Context) error {
-	return reading.addGestures(ctx, "documents", `
-		SELECT m.thread_id, m.created_at, COALESCE(m.caused_by_agent, 0), COALESCE(m.caused_by_session, 0), person.id, 0
+	rows, err := collectReplay(ctx, reading.db, "documents", `
+		SELECT m.thread_id, m.created_at, COALESCE(m.caused_by_agent, 0), COALESCE(m.caused_by_session, 0), person.id, m.event_data
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
-		JOIN decks d ON d.id::text = m.event_data->>'document_id'
 		JOIN LATERAL (
 			SELECT a.id FROM agents a
 			WHERE a.user_id = t.owner_user_id AND a.agent_type = 'human'
 			ORDER BY a.id
 			LIMIT 1
 		) person ON TRUE
-		WHERE m.thread_id = ANY($1::bigint[])
-		  AND m.kind = 'system'
-		  AND m.event = 'document'
-		  AND m.event_data->>'action' = 'ready'
-		  AND m.event_data->>'deck' = 'true'
+		WHERE m.thread_id = ANY($1::bigint[]) AND m.kind = 'system' AND m.event = 'document' AND m.created_at < $2
+		ORDER BY m.id
+	`, func(row pgx.CollectableRow) (read replayDocumentRow, err error) {
+		var eventData []byte
+		gesture := &read.gesture
+		gesture.Kind = domain.StructureGestureQuestionOwner
+		if err := row.Scan(&gesture.Thread, &gesture.At, &gesture.By.Agent, &gesture.By.Session, &gesture.Target.Agent, &eventData); err != nil {
+			return read, fmt.Errorf("scan a document: %w", err)
+		}
+		read.facts, err = readReplayFacts[replayDocumentFacts](eventData)
+		return read, err
+	}, reading.threads, reading.activity.Until)
+	if err != nil {
+		return err
+	}
+	var delivered []int64
+	for _, row := range rows {
+		delivered = append(delivered, row.facts.DocumentID)
+	}
+	asking, err := collectReplay(ctx, reading.db, "documents that ask for a choice", `
+		SELECT d.id
+		FROM decks d
+		WHERE d.id = ANY($1::bigint[])
 		  AND d.audience = 'human'
 		  AND (d.nature = 'decide' OR EXISTS (SELECT 1 FROM blocks b WHERE b.deck_id = d.id AND b.choices IS NOT NULL AND b.choices <> '[]'::jsonb))
-		  AND m.created_at < $2
-		ORDER BY m.id
-	`, domain.RecordedGesture{Kind: domain.StructureGestureQuestionOwner}, reading.threads, reading.activity.Until)
+	`, pgx.RowTo[int64], delivered)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if row.facts.IsDeck && row.facts.Action == domain.DocumentActionReady && slices.Contains(asking, row.facts.DocumentID) {
+			reading.addGesture(row.gesture)
+		}
+	}
+	return nil
 }
 
 func (reading *structureReplayReading) addGestures(ctx context.Context, what, query string, like domain.RecordedGesture, args ...any) error {
