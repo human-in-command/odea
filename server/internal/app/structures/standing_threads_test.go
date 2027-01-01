@@ -40,7 +40,7 @@ func TestACrewOpensItsStandingThreadsOnceAndFollowsItsPlan(t *testing.T) {
 		t.Errorf("after a new thread = %+v, %+v", daily, store.opened[1])
 	}
 
-	if _, err := service.Remove(ctx, alice, 1, Decision{IsConfirmed: true}); err != nil {
+	if _, err := service.Remove(ctx, alice, 1, Decision{IsAppliedNow: true}); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 	if daily.origin.IsKept || store.opened[1].origin.IsKept || daily.reserved {

@@ -45,7 +45,14 @@ func (store *memoryStore) ListStructureCrews(_ context.Context, _, structureID i
 }
 
 func (store *memoryStore) LockStructureCrews(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error) {
-	return store.ListStructureCrews(ctx, ownerUserID, structureID)
+	crews, err := store.ListStructureCrews(ctx, ownerUserID, structureID)
+	waiting, _ := store.ListWaitingChanges(ctx)
+	for _, change := range waiting {
+		if crew := store.crews[change.CrewID-1]; change.StructureID == structureID && change.Gesture != domain.CrewChangeRemove && crew.StructureID != structureID {
+			crews = append(crews, crew)
+		}
+	}
+	return crews, err
 }
 
 func (store *memoryStore) LockRepositoryCrews(_ context.Context, _, repositoryID int64) (int, error) {

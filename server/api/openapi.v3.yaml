@@ -2485,6 +2485,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/crews/{crew_id}/ready:
+    post:
+      operationId: post_crews_crew_id_ready
+      summary: Say that a seat is ready for the change that waits in its crew
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentCrewReadyBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/crews/{crew_id}/remove:
     post:
       operationId: post_crews_crew_id_remove
@@ -9988,6 +10024,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/apply:
+    post:
+      operationId: post_ui_crews_crew_id_apply
+      summary: Apply now the change that waits in a crew (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/crews/{crew_id}/documents:
     put:
       operationId: put_ui_crews_crew_id_documents
@@ -14821,8 +14884,12 @@ paths:
             schema:
               $ref: '#/components/schemas/AcceptStructureRequestBody'
       responses:
-        '204':
+        '200':
           description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -26368,9 +26435,9 @@ components:
         base_version:
           type: integer
           title: Base Version
-        confirm:
+        apply_now:
           type: boolean
-          title: Confirm
+          title: Apply Now
       additionalProperties: false
       type: object
       required:
@@ -26546,9 +26613,9 @@ components:
           type: string
           maxLength: 500
           title: Reason
-        confirm:
+        apply_now:
           type: boolean
-          title: Confirm
+          title: Apply Now
       additionalProperties: false
       type: object
       required:
@@ -26597,9 +26664,9 @@ components:
           type: string
           maxLength: 500
           title: Reason
-        confirm:
+        apply_now:
           type: boolean
-          title: Confirm
+          title: Apply Now
       additionalProperties: false
       type: object
       title: RemoveCrewBody
@@ -26609,15 +26676,15 @@ components:
           type: string
           maxLength: 500
           title: Reason
-        confirm:
-          type: boolean
-          title: Confirm
         structure_id:
           type: integer
           title: Structure Id
         version:
           type: integer
           title: Version
+        apply_now:
+          type: boolean
+          title: Apply Now
       additionalProperties: false
       type: object
       required:
@@ -26752,9 +26819,9 @@ components:
           type: string
           maxLength: 500
           title: Reason
-        confirm:
+        apply_now:
           type: boolean
-          title: Confirm
+          title: Apply Now
       additionalProperties: false
       type: object
       title: AcceptStructureRequestBody
@@ -26887,6 +26954,18 @@ components:
       additionalProperties: false
       type: object
       title: Structure
+    AgentCrewReadyBody:
+      properties:
+        seat:
+          type: string
+          maxLength: 40
+          title: Seat
+        confirm:
+          type: boolean
+          title: Confirm
+      additionalProperties: false
+      type: object
+      title: AgentCrewReadyBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -44625,6 +44704,61 @@ components:
             - 'null'
           items:
             type: string
+    CrewAwaitedSeatJSON:
+      type: object
+      required:
+        - expected
+        - name
+        - ready
+        - seat
+        - sessions
+      properties:
+        expected:
+          type: integer
+        name:
+          type: string
+        ready:
+          type: integer
+        seat:
+          type: string
+        sessions:
+          type: string
+          enum:
+            - every
+            - one
+    CrewWaitingChangeJSON:
+      type: object
+      required:
+        - change_id
+        - gesture
+        - seats
+        - since
+        - structure_id
+        - version
+      properties:
+        change_id:
+          type: integer
+        gesture:
+          type: string
+          enum:
+            - edit_draft
+            - install
+            - remove
+            - replace
+            - switch_mode
+            - validate
+        seats:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/CrewAwaitedSeatJSON'
+        since:
+          type: string
+        structure_id:
+          type: integer
+        version:
+          type: integer
     DeckNewsJSON:
       description: DeckNewsJSON summarizes unread deck changes for the documents inbox.
       type: object
@@ -51460,6 +51594,8 @@ components:
           type: integer
         version:
           type: integer
+        waiting_change:
+          $ref: '#/components/schemas/CrewWaitingChangeJSON'
     StructureCrewSetupJSON:
       type: object
       required:
@@ -51604,6 +51740,8 @@ components:
             $ref: '#/components/schemas/StructuresAgentSeatLoadJSON'
         version:
           type: integer
+        waiting_change:
+          $ref: '#/components/schemas/CrewWaitingChangeJSON'
     StructuresAgentHolderLoadJSON:
       type: object
       required:

@@ -22,11 +22,26 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	if err := s.threads.LeaveStandingThreads(ctx, change.Left, now); err != nil {
 		return err
 	}
+	if crew.RemovedAt == nil && len(change.Left) > 0 {
+		if err := s.threadChanges.CloseStandingThreads(ctx, change.Left, now); err != nil {
+			return err
+		}
+	}
 	seated, err := s.seats.ListSeatSessions(ctx, crew.ID)
 	if err != nil {
 		return err
 	}
 	for key, threadID := range change.Kept {
+		if text := plan.TextChangedSince(former, key, crew.Name); !text.IsEmpty() {
+			if err := s.threadChanges.RewriteStandingThread(ctx, threadID, text, now); err != nil {
+				return err
+			}
+		}
+		for _, seat := range plan.SeatsLeaving(former, key) {
+			if err := s.threadChanges.LeaveStandingThread(ctx, threadID, seated[seat], now); err != nil {
+				return err
+			}
+		}
 		entrants := plan.EntrantsSince(former, key)
 		if entrants.Owner {
 			if err := s.threadEntries.EnterOwner(ctx, threadID, ownerUserID, now); err != nil {

@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"odea/shared/apiv3"
 )
 
 type CrewMove struct {
@@ -13,6 +11,7 @@ type CrewMove struct {
 	Before        StructureSnapshot
 	After         StructureSnapshot
 	IsReplacement bool
+	IsRemoval     bool
 	Mode          CrewMode
 }
 
@@ -31,6 +30,51 @@ func (move CrewMove) KeptSeats() []SeatKey {
 	return kept
 }
 
+func (move CrewMove) SeatsToStop() []SeatKey {
+	if move.IsRemoval {
+		return nil
+	}
+	var stopped []SeatKey
+	for _, seat := range move.Before.Structure.Plan.Seats {
+		if move.takesSeat(seat.Key) {
+			stopped = append(stopped, seat.Key)
+		}
+	}
+	return stopped
+}
+
+func (move CrewMove) takesSeat(key SeatKey) bool {
+	_, kept := move.After.Structure.Plan.seat(key)
+	return !kept
+}
+
+func (move CrewMove) SeatToCountFor(key SeatKey) SeatKey {
+	for _, above := range move.Before.Structure.Plan.seatsAbove(key) {
+		if !move.takesSeat(above) {
+			return above
+		}
+	}
+	return ""
+}
+
+func (move CrewMove) ReceiverOf(key SeatKey, loads []SeatPlaceLoad) (SeatPlaceLoad, bool) {
+	for _, above := range move.Before.Structure.Plan.seatsAbove(key) {
+		if move.takesSeat(above) {
+			continue
+		}
+		var receiver SeatPlaceLoad
+		for _, load := range loads {
+			if load.Seat == above && load.SessionID != 0 && (receiver.SessionID == 0 || load.OpenRequests < receiver.OpenRequests) {
+				receiver = load
+			}
+		}
+		if receiver.SessionID != 0 {
+			return receiver, true
+		}
+	}
+	return SeatPlaceLoad{}, false
+}
+
 func (move CrewMove) heldSeatsToBeReady() []CrewHeldSeat {
 	var held []CrewHeldSeat
 	for _, ready := range CompareStructures(move.Before, move.After).Ready {
@@ -47,6 +91,11 @@ func (move CrewMove) LinesToSeats(holders map[SeatKey][]string, human WelcomeAsk
 	_, humanName := welcomeHumanNames(human)
 	for _, former := range move.Before.Structure.Plan.Seats {
 		next, kept := move.After.Structure.Plan.seat(former.Key)
+		if !kept && !move.IsRemoval {
+			lines[former.Key] = fmt.Sprintf("Your seat %q left the structure of the crew %q: its open requests go to the seat above, and your session is being stopped.",
+				former.Name, move.Crew.Name)
+			continue
+		}
 		if !kept {
 			lines[former.Key] = fmt.Sprintf("You no longer hold the seat %q of the crew %q. Its brief and its limits no longer apply to you. Go on with your task.",
 				former.Name, move.Crew.Name)
@@ -97,43 +146,4 @@ func HeldSeatsOf(moves []CrewMove) []CrewHeldSeats {
 		}
 	}
 	return every
-}
-
-func (caller StructureCaller) AskMoves(moves []CrewMove) StructureAnswer {
-	if refusal := caller.CheckCrewMoves(moves, false); refusal != nil && !caller.IsOwner {
-		return askOwner(refusal.Why)
-	}
-	return allowGesture(StructureReasonForeseen)
-}
-
-func (caller StructureCaller) CheckCrewMoves(moves []CrewMove, isConfirmed bool) *Refusal {
-	if caller.IsOwner && isConfirmed {
-		return nil
-	}
-	concerned := []CrewHeldSeats{}
-	var described []string
-	hidden := 0
-	for _, move := range moves {
-		for _, held := range HeldSeatsOf([]CrewMove{move}) {
-			if !caller.Sees(move.Crew) {
-				hidden++
-				continue
-			}
-			concerned, described = append(concerned, held), append(described, held.describe())
-		}
-	}
-	if hidden > 0 {
-		described = append(described, fmt.Sprintf("crews you may not see: %d", hidden))
-	}
-	if len(described) == 0 {
-		return nil
-	}
-	why := fmt.Sprintf("This takes something away from seats that are held now (%s).", strings.Join(described, "; "))
-	if !caller.IsOwner {
-		return Forbidden(apiv3.CodeNotOwner, why+" Only the owner applies it while they are held.",
-			"Wait until their sessions have finished, or tell the owner, who may apply it now.").WithDetail(heldSeatsDetail, concerned)
-	}
-	return Conflict(apiv3.CodeConfirmationRequired, why,
-		"Wait until their sessions have finished, or confirm that it applies now (confirm=true). A session that loses its seat goes on without its brief and its limits.").
-		WithDetail(heldSeatsDetail, concerned)
 }

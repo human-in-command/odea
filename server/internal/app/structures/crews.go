@@ -9,7 +9,11 @@ import (
 
 func (s *Service) Replace(ctx context.Context, actor domain.Actor, crewID, structureID int64, number int, decision Decision) (StructureView, error) {
 	return s.changeCrew(ctx, actor, crewID, structureID, decision, func(txCtx context.Context, held heldCrew) (*domain.StructureChangeRecord, error) {
-		if refusal := domain.CheckReplacement(held.crew.Crew, structureID); refusal != nil {
+		waiting, err := s.waiting.GetWaitingChange(txCtx, crewID)
+		if err != nil {
+			return nil, err
+		}
+		if refusal := domain.CheckReplacement(held.crew.Crew, structureID, waiting != nil); refusal != nil {
 			return nil, refusal
 		}
 		next, _, err := s.versionToFollow(txCtx, held.editor.OwnerUserID, structureID, number)
@@ -18,10 +22,10 @@ func (s *Service) Replace(ctx context.Context, actor domain.Actor, crewID, struc
 		}
 		change := crewChange{
 			record: s.newChange(held.editor, domain.CrewChangeReplace, next, 0, decision.Reason), target: next,
-			moves: []domain.CrewMove{{Crew: held.crew, Before: held.version.Snapshot(), After: next.Snapshot(), IsReplacement: true}},
+			moves: []domain.CrewMove{{Crew: held.crew, Before: held.version.Snapshot(), After: next.Snapshot(), IsReplacement: held.crew.StructureID != structureID}},
 		}
 		answer := held.caller.AskChange(domain.StructureChangeRequest{Gesture: domain.CrewChangeReplace})
-		return s.submit(txCtx, held.editor, held.caller, answer, change, decision.IsConfirmed)
+		return s.submit(txCtx, held.editor, held.caller, answer, change, decision.IsAppliedNow)
 	})
 }
 
@@ -29,10 +33,10 @@ func (s *Service) Remove(ctx context.Context, actor domain.Actor, crewID int64, 
 	return s.changeCrew(ctx, actor, crewID, 0, decision, func(txCtx context.Context, held heldCrew) (*domain.StructureChangeRecord, error) {
 		change := crewChange{
 			record: s.newChange(held.editor, domain.CrewChangeRemove, held.version, 0, decision.Reason),
-			moves:  []domain.CrewMove{{Crew: held.crew, Before: held.version.Snapshot()}},
+			moves:  []domain.CrewMove{{Crew: held.crew, Before: held.version.Snapshot(), IsRemoval: true}},
 		}
 		answer := held.caller.AskChange(domain.StructureChangeRequest{Gesture: domain.CrewChangeRemove})
-		return s.submit(txCtx, held.editor, held.caller, answer, change, decision.IsConfirmed)
+		return s.submit(txCtx, held.editor, held.caller, answer, change, decision.IsAppliedNow)
 	})
 }
 
@@ -83,6 +87,13 @@ func (s *Service) changeCrew(ctx context.Context, actor domain.Actor, crewID, ta
 			return err
 		}
 		request, err = change(txCtx, heldCrew{editor: editor, caller: caller, crew: crew, version: version})
+		if err != nil {
+			return err
+		}
+		waiting, err := s.waiting.GetWaitingChange(txCtx, crewID)
+		if waiting != nil {
+			shownID = crew.StructureID
+		}
 		return err
 	}); err != nil {
 		return StructureView{}, err

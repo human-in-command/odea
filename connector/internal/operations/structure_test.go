@@ -22,6 +22,8 @@ type sentStructure struct {
 	RepositoryID int64           `json:"repository_id"`
 	Mode         string          `json:"mode"`
 	StructureID  int64           `json:"structure_id"`
+	Seat         string          `json:"seat"`
+	Confirm      bool            `json:"confirm"`
 }
 
 func structureService(t *testing.T) (*Service, *[]recordedHTTP) {
@@ -57,6 +59,8 @@ func TestStructureCallsTheRightRoute(t *testing.T) {
 		{[]string{"crew", "mode", "#8", "block", "--reason", "No wrong refusal"}, nil, "POST /api/v3/crews/8/mode", sentStructure{Mode: "block", Reason: "No wrong refusal"}},
 		{[]string{"crew", "replace", "8", "Night", "desk", "--reason", "Night orders"}, nil, "POST /api/v3/crews/8/replace", sentStructure{StructureID: 5, Reason: "Night orders"}},
 		{[]string{"crew", "remove", "8", "--reason", "Closed"}, nil, "POST /api/v3/crews/8/remove", sentStructure{Reason: "Closed"}},
+		{[]string{"crew", "ready", "8"}, nil, "POST /api/v3/crews/8/ready", sentStructure{}},
+		{[]string{"crew", "ready", "#8", "--seat", "billing", "--confirm"}, nil, "POST /api/v3/crews/8/ready", sentStructure{Seat: "billing", Confirm: true}},
 	} {
 		service, seen := structureService(t)
 		answer := runCLI(t, service, tc.argv, tc.text)
@@ -111,6 +115,9 @@ func TestStructureRefusesBeforeItCalls(t *testing.T) {
 		"replace by nothing":    {[]string{"crew", "replace", "8", "--reason", "why"}, nil, "the new structure is missing"},
 		"remove two":            {[]string{"crew", "remove", "8", "9", "--reason", "why"}, nil, "remove takes one crew"},
 		"mode with a version":   {[]string{"crew", "mode", "8", "block", "--version", "2", "--reason", "why"}, nil, "--version goes with odea crew install only"},
+		"ready with a reason":   {[]string{"crew", "ready", "8", "--reason", "why"}, nil, "--reason does not go with odea crew ready"},
+		"ready for two":         {[]string{"crew", "ready", "8", "9"}, nil, "ready takes one crew"},
+		"remove a seat":         {[]string{"crew", "remove", "8", "--seat", "billing", "--reason", "why"}, nil, "--seat and --confirm go with odea crew ready only"},
 		"install without name":  {[]string{"crew", "install", "5", "--version", "3"}, nil, "--version and --name"},
 		"a reason when reading": {[]string{"structure", "5", "--reason", "why"}, nil, "--reason has no use with odea structure"},
 		"version zero":          {[]string{"structure", "5", "--version", "0"}, nil, "a number from 1"},

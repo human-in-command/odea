@@ -19,3 +19,10 @@ type StructureChangeRecord struct {
 	Crews           []StructureChangeCrew
 	HiddenCrews     int
 }
+
+func (change StructureChangeRecord) ShownStructure() int64 {
+	if change.Gesture == CrewChangeReplace && change.waitsSomewhere() {
+		return change.Crews[0].FormerStructureID
+	}
+	return change.StructureID
+}

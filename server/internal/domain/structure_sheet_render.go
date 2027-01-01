@@ -189,6 +189,9 @@ func (crew StructureSheetCrew) lines() []string {
 		}
 		lines = append(lines, fmt.Sprintf("  %s: %s", seat.Key, held))
 	}
+	if crew.Crew.Waiting != nil {
+		lines = append(lines, "  "+crew.Crew.Waiting.line(crew.Crew.StructureID))
+	}
 	if len(crew.Under) == 0 {
 		return lines
 	}
@@ -231,6 +234,12 @@ func RenderStructureSaved(sheet StructureSheet) string {
 		lines = append(lines, fmt.Sprintf("Not ready to be put to work: %s %s", sheet.Missing.Why, sheet.Missing.WhatToDo))
 	}
 	following := slices.DeleteFunc(slices.Clone(sheet.Crews), func(crew StructureSheetCrew) bool { return crew.Crew.Version != version.Number })
+	var waiting []string
+	for _, crew := range sheet.Crews {
+		if crew.Crew.Waiting != nil {
+			waiting = append(waiting, fmt.Sprintf("Crew #%d: %s", crew.Crew.ID, crew.Crew.Waiting.line(crew.Crew.StructureID)))
+		}
+	}
 	switch {
 	case sheet.Request != nil:
 		lines = append(lines, sheet.Request.waitingLine())
@@ -242,6 +251,8 @@ func RenderStructureSaved(sheet StructureSheet) string {
 			line += " " + version.askValidationLine()
 		}
 		lines = append(lines, line)
+	case len(waiting) > 0:
+		lines = append(lines, waiting...)
 	case len(following) > 0:
 		lines = append(lines, fmt.Sprintf("It already applies to %s.", welcomeCounted(len(following), "crew")))
 	case sheet.Install.Verdict == StructureVerdictYes:
@@ -270,6 +281,10 @@ func RenderStructureInstalled(sheet StructureSheet) string {
 		verb = "blocks"
 	}
 	return fmt.Sprintf("The crew %q (#%d) is installed, and %s.\n\n%s", sheet.Installed.Name, sheet.Installed.ID, verb, shown)
+}
+
+func RenderCrewReady(sheet StructureSheet) string {
+	return "Noted: the seat is ready.\n\n" + sheet.doneText()
 }
 
 func (sheet StructureSheet) doneText() string {

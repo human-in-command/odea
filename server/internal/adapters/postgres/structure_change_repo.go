@@ -43,22 +43,27 @@ func (r *CrewRepo) RecordStructureChange(ctx context.Context, ownerUserID int64,
 			reason, crewName, keyID, repositoryID, crewMode, change.CreatedAt).Scan(&changeID); err != nil {
 			return fmt.Errorf("record a change of structure %d: %w", change.StructureID, err)
 		}
-		return recordChangedCrews(txCtx, querier, changeID, change.Crews)
+		return recordChangedCrews(txCtx, querier, changeID, change.Crews, change.CreatedAt)
 	})
 	return changeID, err
 }
 
-func recordChangedCrews(ctx context.Context, querier Querier, changeID int64, crews []domain.StructureChangeCrew) error {
+func recordChangedCrews(ctx context.Context, querier Querier, changeID int64, crews []domain.StructureChangeCrew, now time.Time) error {
 	for _, crew := range crews {
 		var formerStructureID *int64
 		var formerVersion *int
+		var settledAt *time.Time
+		if crew.State == domain.CrewChangeApplied {
+			settledAt = &now
+		}
 		if crew.FormerStructureID > 0 {
 			formerStructureID, formerVersion = &crew.FormerStructureID, &crew.FormerVersion
 		}
 		if _, err := querier.Exec(ctx, `
-			INSERT INTO structure_change_crews (change_id, crew_id, former_structure_id, former_version_number, former_mode, mode)
-			VALUES ($1, $2, $3, $4, $5, $6)
-		`, changeID, crew.CrewID, formerStructureID, formerVersion, nonEmptyStringPtr(string(crew.FormerMode)), string(crew.Mode)); err != nil {
+			INSERT INTO structure_change_crews (change_id, crew_id, former_structure_id, former_version_number, former_mode, mode, state, settled_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		`, changeID, crew.CrewID, formerStructureID, formerVersion, nonEmptyStringPtr(string(crew.FormerMode)), string(crew.Mode),
+			nonEmptyStringPtr(string(crew.State)), settledAt); err != nil {
 			return fmt.Errorf("record crew %d in change %d: %w", crew.CrewID, changeID, err)
 		}
 	}
@@ -96,7 +101,7 @@ func (r *CrewRepo) CloseStructureChange(ctx context.Context, ownerUserID int64, 
 		if _, err := querier.Exec(txCtx, `DELETE FROM structure_change_crews WHERE change_id = $1`, change.ID); err != nil {
 			return fmt.Errorf("replace the crews of the request %d about a structure: %w", change.ID, err)
 		}
-		return recordChangedCrews(txCtx, querier, change.ID, change.Crews)
+		return recordChangedCrews(txCtx, querier, change.ID, change.Crews, now)
 	})
 }
 
@@ -219,21 +224,21 @@ func (r *CrewRepo) loadChangedCrews(ctx context.Context, ownerUserID int64, chan
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var changeID int64
 		var crew domain.StructureChangeCrew
-		var name, formerMode, mode string
+		var name, formerMode, mode, state string
 		var keyID *string
-		if err := rows.Scan(&changeID, &crew.CrewID, &name, &keyID, &crew.FormerStructureID, &crew.FormerVersion, &formerMode, &mode); err != nil {
+		if err := rows.Scan(&changeID, &crew.CrewID, &name, &keyID, &crew.FormerStructureID, &crew.FormerVersion, &formerMode, &mode, &state); err != nil {
 			return err
 		}
 		var err error
 		if crew.CrewName, err = r.crypto.readContentText(domain.OwnerContentScope("crews", "name", ownerUserID), keyID, name); err != nil {
 			return fmt.Errorf("open crews.name %d: %w", crew.CrewID, err)
 		}
-		crew.FormerMode, crew.Mode = domain.CrewMode(formerMode), domain.CrewMode(mode)
+		crew.FormerMode, crew.Mode, crew.State = domain.CrewMode(formerMode), domain.CrewMode(mode), domain.CrewChangeState(state)
 		byID[changeID].Crews = append(byID[changeID].Crews, crew)
 		return nil
 	}, `
 		SELECT touched.change_id, c.id, c.name, c.content_key_id, COALESCE(touched.former_structure_id, 0),
-		       COALESCE(touched.former_version_number, 0), COALESCE(touched.former_mode, ''), touched.mode
+		       COALESCE(touched.former_version_number, 0), COALESCE(touched.former_mode, ''), touched.mode, COALESCE(touched.state, '')
 		FROM structure_change_crews touched
 		JOIN crews c ON c.id = touched.crew_id
 		WHERE touched.change_id = ANY($1::bigint[])

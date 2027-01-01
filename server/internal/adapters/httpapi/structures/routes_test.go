@@ -41,6 +41,7 @@ type oneStructure struct {
 	structuresports.CallerRepository
 	structuresports.OwnerRepository
 	quietThreads
+	waitingCrew
 	record  domain.StructureRecord
 	version domain.StructureVersion
 	moved   domain.StructureLayout
@@ -145,6 +146,7 @@ func call(store *oneStructure, actor domain.Actor, method, path, body string) *h
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
+		Waiting: store, Places: store, Work: store, ThreadChanges: store,
 	}, nil, fixedClock{}), nil)
 	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
@@ -268,7 +270,7 @@ func TestTheOwnerAnswersARequest(t *testing.T) {
 	}{
 		{"refuse", `{"reason":"Too many"}`, http.StatusNoContent, domain.StructureChangeRefused, `"answer":{"reason":"Too many","answered_at":"2027-01-04T09:00:00Z"}`},
 		{"close", ``, http.StatusNoContent, domain.StructureChangeClosed, `"answer":{"answered_at":"2027-01-04T09:00:00Z"}`},
-		{"accept", `{"reason":"Fine","confirm":true}`, http.StatusNoContent, domain.StructureChangeApplied, `"answer":{"reason":"Fine","answered_at":"2027-01-04T09:00:00Z"}`},
+		{"accept", `{"reason":"Fine","apply_now":true}`, http.StatusOK, domain.StructureChangeApplied, `"answer":{"reason":"Fine","answered_at":"2027-01-04T09:00:00Z"}`},
 	} {
 		store := &oneStructure{
 			record:  domain.StructureRecord{ID: 5, OwnerUserID: 1, LastVersion: 1, LastOpen: 1},

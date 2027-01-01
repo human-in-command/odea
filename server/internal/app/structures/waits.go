@@ -1,0 +1,124 @@
+package structures
+
+import (
+	"context"
+	"slices"
+
+	"odea/server/internal/domain"
+)
+
+type heldWait struct {
+	waiting domain.WaitingCrewChange
+	wait    domain.CrewWait
+	target  domain.StructureVersion
+}
+
+func (s *Service) waitsOf(ctx context.Context, ownerUserID int64, change crewChange, isNow bool) (map[int64]domain.CrewWait, error) {
+	waits := map[int64]domain.CrewWait{}
+	if change.record.Gesture == domain.CrewChangeSwitchMode {
+		return waits, nil
+	}
+	for _, move := range change.moves {
+		next := domain.CrewWait{Move: move}
+		former, err := s.waitIn(ctx, ownerUserID, move.Crew)
+		if err != nil {
+			return nil, err
+		}
+		if former != nil {
+			if err := s.waiting.SettleCrewChange(ctx, former.waiting.ChangeID, move.Crew.ID, domain.CrewChangeReplaced, s.clock.Now()); err != nil {
+				return nil, err
+			}
+			next.Asked = former.wait.AskedStillValid(move)
+			for _, seat := range former.wait.SeatsNoLongerAsked(move) {
+				if err := s.tellSessions(ctx, former.wait.SessionsIn(seat), former.wait.LineToUnask()); err != nil {
+					return nil, err
+				}
+			}
+		}
+		if next.Places, err = s.places.ListSeatPlaces(ctx, move.Crew.ID); err != nil {
+			return nil, err
+		}
+		if !isNow && !next.IsOver() {
+			waits[move.Crew.ID] = next
+		}
+	}
+	return waits, nil
+}
+
+func (s *Service) waitIn(ctx context.Context, ownerUserID int64, crew domain.CrewAtWork) (*heldWait, error) {
+	waiting, err := s.waiting.GetWaitingChange(ctx, crew.ID)
+	if err != nil || waiting == nil {
+		return nil, err
+	}
+	target, err := s.versions.GetStructureVersion(ctx, ownerUserID, waiting.StructureID, waiting.Version)
+	if err != nil {
+		return nil, err
+	}
+	moves, err := s.movesTo(ctx, ownerUserID, []domain.CrewAtWork{crew}, target)
+	if err != nil {
+		return nil, err
+	}
+	held := heldWait{waiting: *waiting, wait: domain.CrewWait{Move: moves[0], Asked: waiting.Asked}, target: target}
+	if waiting.Gesture == domain.CrewChangeRemove {
+		held.wait.Move.After, held.wait.Move.IsRemoval = domain.StructureSnapshot{}, true
+	}
+	if held.wait.Places, err = s.places.ListSeatPlaces(ctx, crew.ID); err != nil {
+		return nil, err
+	}
+	held.waiting.Seats = held.wait.Seats()
+	return &held, nil
+}
+
+func (s *Service) lockWait(ctx context.Context, ownerUserID, crewID int64) (*heldWait, error) {
+	if _, err := s.crews.GetCrew(ctx, ownerUserID, crewID); err != nil {
+		return nil, err
+	}
+	seen, err := s.waiting.GetWaitingChange(ctx, crewID)
+	if err != nil {
+		return nil, err
+	}
+	if seen == nil {
+		return nil, domain.NoWaitingChange()
+	}
+	crew, err := s.lockCrew(ctx, ownerUserID, crewID, seen.StructureID)
+	if err != nil {
+		return nil, err
+	}
+	held, err := s.waitIn(ctx, ownerUserID, crew)
+	if err != nil {
+		return nil, err
+	}
+	if held == nil || held.waiting.ChangeID != seen.ChangeID {
+		return nil, domain.CrewMovedMeanwhile()
+	}
+	return held, nil
+}
+
+func (s *Service) askSeats(ctx context.Context, changeID int64, wait domain.CrewWait) error {
+	places := wait.PlacesToAsk()
+	asked := slices.Clone(wait.Asked)
+	for _, place := range places {
+		asked = append(asked, domain.SeatReadiness{HoldID: place.HoldID, Seat: place.Seat, AskedAt: s.clock.Now()})
+	}
+	if err := s.waiting.SaveReadiness(ctx, changeID, wait.Move.Crew.ID, asked); err != nil {
+		return err
+	}
+	for _, place := range places {
+		if err := s.seats.TellSession(ctx, place.SessionID, wait.LineToAsk(place.Seat), s.clock.Now()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) finish(ctx context.Context, ownerUserID int64, held heldWait) error {
+	move := held.wait.Move
+	if err := s.waiting.SettleCrewChange(ctx, held.waiting.ChangeID, move.Crew.ID, domain.CrewChangeApplied, s.clock.Now()); err != nil {
+		return err
+	}
+	if err := s.move(ctx, ownerUserID, held.waiting.Gesture, move, held.target); err != nil {
+		return err
+	}
+	applied := crewChange{record: domain.StructureChangeRecord{StructureID: held.waiting.StructureID}, moves: []domain.CrewMove{move}}
+	return s.closeOutdated(ctx, ownerUserID, applied)
+}

@@ -92,7 +92,7 @@ func (s *Service) Duplicate(ctx context.Context, actor domain.Actor, structureID
 	return s.create(ctx, editor, copied, model.Record.Layout.Within(model.Version.Plan))
 }
 
-func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int64, baseVersion int, draft Draft, isConfirmed bool) (StructureView, error) {
+func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int64, baseVersion int, draft Draft, isNow bool) (StructureView, error) {
 	editor, refusal := domain.StructureEditorOf(actor)
 	if refusal != nil {
 		return StructureView{}, refusal
@@ -131,7 +131,7 @@ func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int6
 		if len(crews) == 0 {
 			return s.closeOutdated(txCtx, editor.OwnerUserID, change)
 		}
-		request, err = s.editDraft(txCtx, editor, crews, change, isConfirmed)
+		request, err = s.editDraft(txCtx, editor, crews, change, isNow)
 		return err
 	}); err != nil {
 		return StructureView{}, err
@@ -139,7 +139,7 @@ func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int6
 	return s.tellAndView(ctx, editor, next, request)
 }
 
-func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, crews []domain.CrewAtWork, change crewChange, isConfirmed bool) (*domain.StructureChangeRecord, error) {
+func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, crews []domain.CrewAtWork, change crewChange, isNow bool) (*domain.StructureChangeRecord, error) {
 	caller, err := s.callerOf(ctx, editor)
 	if err != nil {
 		return nil, err
@@ -165,7 +165,7 @@ func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, 
 			return nil, err
 		}
 	}
-	return s.submit(ctx, editor, caller, answer, change, isConfirmed)
+	return s.submit(ctx, editor, caller, answer, change, isNow)
 }
 
 func (s *Service) SaveLayout(ctx context.Context, actor domain.Actor, structureID int64, layout domain.StructureLayout) error {

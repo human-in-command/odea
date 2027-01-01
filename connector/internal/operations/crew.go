@@ -12,6 +12,7 @@ const (
 	crewModeUse    = `odea crew mode <crew> <observe|block> --reason "<why>"`
 	crewReplaceUse = `odea crew replace <crew> <structure> --reason "<why>"`
 	crewRemoveUse  = `odea crew remove <crew> --reason "<why>"`
+	crewReadyUse   = `odea crew ready <crew> [--seat <seat>] [--confirm]`
 )
 
 type crewInstallBody struct {
@@ -27,9 +28,20 @@ type crewChangeBody struct {
 	Reason      string `json:"reason"`
 }
 
+type crewReadyBody struct {
+	Seat    string `json:"seat,omitempty"`
+	Confirm bool   `json:"confirm"`
+}
+
 func (g *Operations) crew(args A, _ *string) (Output, error) {
 	operation, target := args.String("operation"), strings.TrimSpace(args.String("target"))
 	value := strings.TrimSpace(args.String("value"))
+	if operation == "ready" {
+		return g.crewReady(target, value, args)
+	}
+	if args.Has("seat") || args.Bool("confirm") {
+		return Output{}, usage("--seat and --confirm go with odea crew ready only", crewReadyUse)
+	}
 	if operation == "install" {
 		return g.crewInstall(strings.TrimSpace(target+" "+value), args)
 	}
@@ -76,6 +88,23 @@ func (g *Operations) crewChange(target, gesture, form string, body crewChangeBod
 		return Output{}, usage("--reason is missing: the owner reads it to decide", form)
 	}
 	return g.structureCall("POST", crewsPath+"/"+number+"/"+gesture, body)
+}
+
+func (g *Operations) crewReady(target, value string, args A) (Output, error) {
+	number, err := crewNumber(target, crewReadyUse)
+	if err != nil {
+		return Output{}, err
+	}
+	if value != "" {
+		return Output{}, usage("ready takes one crew, by its number", crewReadyUse)
+	}
+	for _, option := range []string{"reason", "version", "name", "project"} {
+		if args.Has(option) {
+			return Output{}, usage("--"+option+" does not go with odea crew ready", crewReadyUse)
+		}
+	}
+	body := crewReadyBody{Seat: strings.TrimSpace(args.String("seat")), Confirm: args.Bool("confirm")}
+	return g.structureCall("POST", crewsPath+"/"+number+"/ready", body)
 }
 
 func crewNumber(target, form string) (string, error) {

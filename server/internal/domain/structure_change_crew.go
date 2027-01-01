@@ -7,4 +7,5 @@ type StructureChangeCrew struct {
 	FormerVersion     int
 	FormerMode        CrewMode
 	Mode              CrewMode
+	State             CrewChangeState
 }

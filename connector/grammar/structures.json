@@ -63,7 +63,7 @@
     {
       "name": "crew",
       "family": "Others",
-      "summary": "put a structure to work on a crew, or ask your owner to change a crew (mode, structure, removal)",
+      "summary": "put a structure to work on a crew, ask your owner to change a crew (mode, structure, removal), or say that your seat is ready for a change that waits",
       "see": "odea help structure (read a structure, its crews and their numbers)",
       "args": [
         {
@@ -73,9 +73,10 @@
             "install",
             "mode",
             "replace",
-            "remove"
+            "remove",
+            "ready"
           ],
-          "help": "install sets up a new crew; mode, replace and remove ask the owner"
+          "help": "install sets up a new crew; mode, replace and remove ask the owner; ready lets a change that waits for your seat apply"
         },
         {
           "name": "target",
@@ -128,10 +129,28 @@
           "type": "string",
           "value": "name",
           "help": "with install: the project the crew works on (exact name or number; the list: odea projects)"
+        },
+        {
+          "name": "seat",
+          "flags": [
+            "--seat"
+          ],
+          "type": "string",
+          "value": "seat",
+          "help": "with ready: a seat under yours that did not answer, by its key; possible after twice its time to answer, or at once if none of its sessions is awake (default: your own seat; 40 characters at most)",
+          "max": 40
+        },
+        {
+          "name": "confirm",
+          "flags": [
+            "--confirm"
+          ],
+          "type": "flag",
+          "help": "with ready: say it although work is left; Odea shows that work first"
         }
       ],
       "writes": true,
-      "example": "odea crew install 5 --version 3 --name \"Shop\" --project my-project\n                                                  put structure 5 to work on a new crew, which observes: nothing is blocked\nodea crew mode 8 block --reason \"Two weeks without a wrong refusal\"\nodea crew replace 8 \"Night desk\" --reason \"Orders now come at night\"\nodea crew remove 8 --reason \"The shop closed\"\nAfter a replace, the crew follows the same version as the crews of the new structure: the last validated one, or the last draft when none is validated.\nmode, replace and remove are requests: nothing changes before the owner answers. The answer gives the number of the request, and the reply of the owner reaches you in your session.\nOne request waits at a time for a crew, whatever it asks: yours replaces your former one without a warning (a mode asked after a removal drops the removal), and another agent's makes yours refused."
+      "example": "odea crew install 5 --version 3 --name \"Shop\" --project my-project\n                                                  put structure 5 to work on a new crew, which observes: nothing is blocked\nodea crew mode 8 block --reason \"Two weeks without a wrong refusal\"\nodea crew replace 8 \"Night desk\" --reason \"Orders now come at night\"\nodea crew remove 8 --reason \"The shop closed\"\nAfter a replace, the crew follows the same version as the crews of the new structure: the last validated one, or the last draft when none is validated.\nmode, replace and remove are requests: nothing changes before the owner answers. The answer gives the number of the request, and the reply of the owner reaches you in your session.\nOne request waits at a time for a crew, whatever it asks: yours replaces your former one without a warning (a mode asked after a removal drops the removal), and another agent's makes yours refused.\nodea crew ready 8                                 my seat is ready: the change that waits in crew 8 applies once every seat concerned said so\nodea crew ready 8 --seat billing --confirm        answer for a seat under mine, although work is left\nA change that takes something from a held seat waits until that seat is ready; the crew keeps its rules meanwhile. If your seat is removed, your open requests go to the seat above and your session stops."
     }
   ]
 }

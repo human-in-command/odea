@@ -59,6 +59,17 @@ func (handler *Handler) handleAgentRemove(resp http.ResponseWriter, req *http.Re
 	handler.answerAgent(resp, req, http.StatusCreated, sheet, err, domain.RenderStructureInstalled)
 }
 
+func (handler *Handler) handleAgentReady(resp http.ResponseWriter, req *http.Request) {
+	var body agentCrewReadyBody
+	actor, crewID, err := handler.agentCrew(resp, req, &body)
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	sheet, err := handler.svc.ReadyForAgent(req.Context(), actor, crewID, body.Seat, body.Confirm)
+	handler.answerAgent(resp, req, http.StatusOK, sheet, err, domain.RenderCrewReady)
+}
+
 func (handler *Handler) agentCrew(resp http.ResponseWriter, req *http.Request, body any) (domain.Actor, int64, error) {
 	actor, _ := httpx.ActorFromContext(req.Context())
 	crewID, err := httpx.ParsePositiveID(req.PathValue("crew_id"), "crew_id")

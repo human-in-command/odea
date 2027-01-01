@@ -54,6 +54,13 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 	}
 	documents := slices.Collect(maps.Values(version.Documents))
 	for index := range shown.Crews {
+		held, err := s.waitIn(ctx, editor.OwnerUserID, shown.Crews[index])
+		if err != nil {
+			return shown, err
+		}
+		if held != nil {
+			shown.Crews[index].Waiting = &held.waiting
+		}
 		if shown.Crews[index].Documents, err = s.crewDocuments.ListCrewDocuments(ctx, shown.Crews[index].ID); err != nil {
 			return shown, err
 		}

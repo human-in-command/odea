@@ -175,7 +175,7 @@ func TestAnAgentAsksTheOwnerToValidate(t *testing.T) {
 	if err != nil || asked.Request == nil || asked.Request.Gesture != domain.CrewChangeValidate || asked.Record.LastValidated != 0 {
 		t.Fatalf("asked = %+v, %v", asked, err)
 	}
-	if err := service.Accept(ctx, alice, asked.Request.ID, Decision{}); err != nil {
+	if _, err := service.Accept(ctx, alice, asked.Request.ID, Decision{}); err != nil {
 		t.Fatalf("accept: %v", err)
 	}
 	if sheet, err := service.Sheet(ctx, helper, structure, 1); err != nil || sheet.Version.State() != domain.StructureVersionValidated || store.told[helper.SessionID] == "" {

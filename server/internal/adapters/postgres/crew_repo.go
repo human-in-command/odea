@@ -67,7 +67,7 @@ func (r *CrewRepo) GetCrew(ctx context.Context, ownerUserID, crewID int64) (doma
 }
 
 func (r *CrewRepo) GetCrewAtWork(ctx context.Context, ownerUserID, crewID int64) (domain.CrewAtWork, error) {
-	found, err := r.listCrews(ctx, ownerUserID, &crewID, nil)
+	found, err := r.listCrews(ctx, ownerUserID, `c.id = $1`, crewID)
 	if err != nil {
 		return domain.CrewAtWork{}, err
 	}
@@ -78,7 +78,7 @@ func (r *CrewRepo) GetCrewAtWork(ctx context.Context, ownerUserID, crewID int64)
 }
 
 func (r *CrewRepo) ListCrews(ctx context.Context, ownerUserID int64) ([]domain.Crew, error) {
-	found, err := r.listCrews(ctx, ownerUserID, nil, nil)
+	found, err := r.listCrews(ctx, ownerUserID, `$1::bigint = 0`, 0)
 	crews := make([]domain.Crew, 0, len(found))
 	for _, crew := range found {
 		crews = append(crews, crew.Crew)
@@ -87,10 +87,10 @@ func (r *CrewRepo) ListCrews(ctx context.Context, ownerUserID int64) ([]domain.C
 }
 
 func (r *CrewRepo) ListStructureCrews(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error) {
-	return r.listCrews(ctx, ownerUserID, nil, &structureID)
+	return r.listCrews(ctx, ownerUserID, `c.structure_id = $1`, structureID)
 }
 
-func (r *CrewRepo) listCrews(ctx context.Context, ownerUserID int64, crewID, structureID *int64) ([]domain.CrewAtWork, error) {
+func (r *CrewRepo) listCrews(ctx context.Context, ownerUserID int64, whereSQL string, whereID int64) ([]domain.CrewAtWork, error) {
 	crews := []domain.CrewAtWork{}
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var crew domain.CrewAtWork
@@ -115,7 +115,7 @@ func (r *CrewRepo) listCrews(ctx context.Context, ownerUserID int64, crewID, str
 		SELECT c.id, c.structure_id, c.version_number, c.repository_id, c.name, c.content_key_id, c.mode, c.created_at,
 		       (SELECT COALESCE(jsonb_object_agg(held.seat_key, held.total), '{}'::jsonb)
 		        FROM (SELECT h.seat_key, count(*) AS total FROM seat_holds h
-		              WHERE h.crew_id = c.id AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
+		              WHERE h.crew_id = c.id AND h.seat_key IS NOT NULL AND h.ended_at IS NULL AND h.stops_since IS NULL
 		              GROUP BY h.seat_key) held),
 		       (SELECT ch.author_session_id
 		        FROM structure_change_crews touched JOIN structure_changes ch ON ch.id = touched.change_id
@@ -123,10 +123,9 @@ func (r *CrewRepo) listCrews(ctx context.Context, ownerUserID int64, crewID, str
 		        ORDER BY ch.id LIMIT 1)
 		FROM crews c
 		JOIN structures st ON st.id = c.structure_id
-		WHERE st.owner_user_id = $1 AND c.removed_at IS NULL
-		  AND ($2::bigint IS NULL OR c.id = $2) AND ($3::bigint IS NULL OR c.structure_id = $3)
+		WHERE st.owner_user_id = $2 AND c.removed_at IS NULL AND `+whereSQL+`
 		ORDER BY c.id
-	`, ownerUserID, crewID, structureID); err != nil {
+	`, whereID, ownerUserID); err != nil {
 		return nil, fmt.Errorf("list crews: %w", err)
 	}
 	return crews, nil

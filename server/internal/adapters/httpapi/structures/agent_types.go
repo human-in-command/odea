@@ -41,6 +41,11 @@ type agentReplaceCrewBody struct {
 	StructureID int64 `json:"structure_id" api:"required"`
 }
 
+type agentCrewReadyBody struct {
+	Seat    domain.SeatKey `json:"seat" api:"max=40"`
+	Confirm bool           `json:"confirm"`
+}
+
 type agentStructureListJSON struct {
 	structureListJSON
 	Text string `json:"text"`
@@ -64,14 +69,15 @@ type agentStructureJSON struct {
 }
 
 type agentCrewJSON struct {
-	ID           int64                       `json:"id"`
-	Name         string                      `json:"name"`
-	RepositoryID *int64                      `json:"repository_id,omitempty"`
-	Version      int                         `json:"version"`
-	Mode         domain.CrewMode             `json:"mode"`
-	Holders      map[domain.SeatKey][]string `json:"holders"`
-	OwnSeat      domain.SeatKey              `json:"own_seat,omitempty"`
-	Under        []agentSeatLoadJSON         `json:"seats_under,omitempty"`
+	ID           int64                        `json:"id"`
+	Name         string                       `json:"name"`
+	RepositoryID *int64                       `json:"repository_id,omitempty"`
+	Version      int                          `json:"version"`
+	Mode         domain.CrewMode              `json:"mode"`
+	Holders      map[domain.SeatKey][]string  `json:"holders"`
+	OwnSeat      domain.SeatKey               `json:"own_seat,omitempty"`
+	Under        []agentSeatLoadJSON          `json:"seats_under,omitempty"`
+	Waiting      *httpx.CrewWaitingChangeJSON `json:"waiting_change,omitempty"`
 }
 
 type agentSeatLoadJSON struct {
@@ -112,7 +118,7 @@ func sheetToJSON(sheet domain.StructureSheet, text string) agentStructureJSON {
 func agentCrewToJSON(crew domain.StructureSheetCrew) agentCrewJSON {
 	shown := agentCrewJSON{
 		ID: crew.Crew.ID, Name: crew.Crew.Name, RepositoryID: crew.Crew.RepositoryID, Version: crew.Crew.Version,
-		Mode: crew.Crew.Mode, Holders: crew.Holders, OwnSeat: crew.OwnSeat,
+		Mode: crew.Crew.Mode, Holders: crew.Holders, OwnSeat: crew.OwnSeat, Waiting: httpx.CrewWaitingChangeOf(crew.Crew.Waiting),
 	}
 	for _, seat := range crew.Under {
 		load := agentSeatLoadJSON{Seat: seat.Seat, Holders: make([]agentHolderLoadJSON, 0, len(seat.Holders))}

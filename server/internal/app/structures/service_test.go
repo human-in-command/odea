@@ -48,6 +48,7 @@ func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error
 
 type memoryStore struct {
 	threadStore
+	waitStore
 	records  []domain.StructureRecord
 	versions map[int64][]domain.StructureVersion
 	titles   map[int64]string
@@ -186,6 +187,7 @@ func newBench() (*Service, *memoryStore) {
 	store.caller.Sessions = []int64{helper.SessionID}
 	return NewService(memoryTx{store: store}, Stores{
 		Structures: store, Versions: store, Documents: store, ThreadAccess: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
+		Waiting: store, Places: store, Work: store, ThreadChanges: store,
 	}, store, fixedClock{}), store
 }
 
