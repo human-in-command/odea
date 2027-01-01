@@ -2165,6 +2165,9 @@ export interface Apiv3MachineInventory {
 /** Go: odea/shared/apiv3.MachineKind */
 export type Apiv3MachineKind = 'application' | 'machine';
 
+/** Go: odea/shared/apiv3.MachineLaunchState */
+export type Apiv3MachineLaunchState = 'all' | 'none' | 'some';
+
 /** Go: odea/shared/apiv3.MachineLoad */
 export interface Apiv3MachineLoad {
   state: Apiv3MachineLoadState;
@@ -2222,6 +2225,12 @@ export interface Apiv3MachineOverview {
   installations: Apiv3MachineInstallation[] | null;
   sessions: Apiv3MachineSessionItem[] | null;
   repositories: Apiv3MachineRepository[] | null;
+  launch_state?: Apiv3MachineLaunchState;
+  launchable_projects: number;
+  counted_projects: number;
+  new_projects_state?: Apiv3MachineLaunchState;
+  trusted_folders: number;
+  counted_folders: number;
   missing_repositories: number;
   repositories_to_check: number;
   to_confirm: number;
@@ -2244,6 +2253,7 @@ export interface Apiv3MachineRepository {
   tools: string[] | null;
   state: Apiv3ToolAccountState;
   checked: boolean;
+  launch_state?: Apiv3ProjectLaunchState;
   under_root: string | null;
   declared: boolean;
   ignored: boolean;
@@ -2928,6 +2938,9 @@ export interface Apiv3ProjectCommandsVerdict {
 export interface Apiv3ProjectCommandsVerdicts {
   verdicts: Apiv3ProjectCommandsVerdict[] | null;
 }
+
+/** Go: odea/shared/apiv3.ProjectLaunchState */
+export type Apiv3ProjectLaunchState = 'excluded' | 'launchable' | 'to_approve' | 'unavailable';
 
 /** Go: odea/shared/apiv3.ProjectListResponse */
 export interface Apiv3ProjectListResponse {
