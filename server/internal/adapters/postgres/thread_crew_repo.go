@@ -1,0 +1,74 @@
+package postgres
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	"odea/server/internal/domain"
+)
+
+func (r *MessagingRepo) GetThreadCrew(ctx context.Context, threadID, sessionID int64) (*domain.ThreadCrewReading, error) {
+	querier := QuerierFromContext(ctx, r.pool)
+	var reading domain.ThreadCrewReading
+	crew, audience := &reading.Crew, &reading.Audience
+	var crewName, structureName, plan string
+	var crewKeyID, versionKeyID *string
+	err := querier.QueryRow(ctx, `
+		SELECT c.id, c.structure_id, c.name, c.content_key_id, v.name, v.plan, v.content_key_id,
+		       st.owner_user_id, c.removed_at IS NULL AND `+holdsCrewSeatSQL("c.id")+`
+		FROM crew_threads ct
+		JOIN crews c ON c.id = ct.crew_id
+		JOIN structures st ON st.id = c.structure_id
+		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
+		WHERE ct.thread_id = $1
+	`, threadID, sessionID).Scan(&crew.CrewID, &crew.StructureID, &crewName, &crewKeyID, &structureName, &plan, &versionKeyID,
+		&audience.OwnerUserID, &audience.HoldsSeat)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the crew of thread %d: %w", threadID, err)
+	}
+	if crew.CrewName, err = r.crypto.readContentText(domain.OwnerContentScope("crews", "name", audience.OwnerUserID), crewKeyID, crewName); err != nil {
+		return nil, fmt.Errorf("open crews.name %d: %w", crew.CrewID, err)
+	}
+	if crew.StructureName, err = r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "name", audience.OwnerUserID), versionKeyID, structureName); err != nil {
+		return nil, fmt.Errorf("open the name of the structure of crew %d: %w", crew.CrewID, err)
+	}
+	opened, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", audience.OwnerUserID), versionKeyID, plan)
+	if err != nil {
+		return nil, fmt.Errorf("open the plan of crew %d: %w", crew.CrewID, err)
+	}
+	if err := json.Unmarshal([]byte(opened), &crew.Plan); err != nil {
+		return nil, fmt.Errorf("decode the plan of crew %d: %w", crew.CrewID, err)
+	}
+	crew.HeldSeats, err = listSeatsHeldInThread(ctx, querier, threadID, crew.CrewID)
+	return &reading, err
+}
+
+func listSeatsHeldInThread(ctx context.Context, querier Querier, threadID, crewID int64) (map[int64]domain.SeatKey, error) {
+	held := map[int64]domain.SeatKey{}
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var sessionID int64
+		var seat string
+		if err := rows.Scan(&sessionID, &seat); err != nil {
+			return err
+		}
+		held[sessionID] = domain.SeatKey(seat)
+		return nil
+	}, `
+		SELECT relay.current_session_id, h.seat_key
+		FROM seat_holds h
+		JOIN crews c ON c.id = h.crew_id AND c.removed_at IS NULL
+		JOIN session_lineages relay ON relay.id = h.lineage_id
+		JOIN thread_participants present ON present.session_id = relay.current_session_id AND present.thread_id = $1
+		WHERE h.crew_id = $2 AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
+	`, threadID, crewID); err != nil {
+		return nil, fmt.Errorf("list the seats of crew %d held in thread %d: %w", crewID, threadID, err)
+	}
+	return held, nil
+}

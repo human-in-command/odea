@@ -4397,6 +4397,20 @@ export interface Apiv3ThreadSteps {
   visible: Apiv3ThreadStep[] | null;
 }
 
+/** Go: odea/shared/apiv3.ThreadStructure */
+export interface Apiv3ThreadStructure {
+  structure_id: number;
+  structure_name: string;
+  crew_id: number;
+  crew_name: string;
+}
+
+/** Go: odea/shared/apiv3.ThreadStructureSeat */
+export interface Apiv3ThreadStructureSeat {
+  key: string;
+  name: string;
+}
+
 /** Go: odea/shared/apiv3.ThreadTeam */
 export interface Apiv3ThreadTeam {
   context_tags: string[] | null;
@@ -8615,6 +8629,7 @@ export interface MessagingThreadDetailParticipantResponse {
   session_id: number | null;
   session_role: string | null;
   state: Apiv3SessionState | null;
+  structure_seat?: Apiv3ThreadStructureSeat;
   takeover_of: string | null;
   tool_account_id?: number;
   user_id?: number;
@@ -8670,6 +8685,7 @@ export interface MessagingThreadDetailResponse {
   spaces: string[] | null;
   state: Apiv3ThreadState;
   steps: Apiv3ThreadSteps;
+  structure?: Apiv3ThreadStructure;
   structure_origin?: Apiv3StructureOrigin;
   subject: string;
   system_message_id?: number;

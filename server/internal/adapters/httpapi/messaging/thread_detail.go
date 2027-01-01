@@ -172,7 +172,7 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		Wakeups:            activeWakeups,
 	}
 	setThreadDetailContext(&detail, h.reads().LoadThreadContexts(ctx, actor.UserID, []int64{th.ID})[th.ID])
-	err = h.setStructureOrigins(ctx, actor, &detail)
+	err = h.setThreadStructure(ctx, actor, &detail)
 	return detail, err
 }
 

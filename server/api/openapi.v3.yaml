@@ -5259,7 +5259,8 @@ paths:
     get:
       operationId: get_threads_thread_id
       summary: Get threads/<thread_id>
-      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
+      description: >-
+        structure, structure_seat and structure_origin are absent unless the reader is the owner or an agent of the crew. structure names the structure the crew follows now; without structure_origin on the thread, the thread was attached and the structure did not open it. structure_seat is the seat a participant holds now in the crew of this thread. structure_origin is what the structure created, and its version is the version of the structure, not of the crew.
       tags:
         - agents
       security:
@@ -15116,7 +15117,8 @@ paths:
     get:
       operationId: get_ui_threads_thread_id
       summary: 'Get thread details (UI)'
-      description: structure_origin is absent unless the reader is the owner or an agent of the crew. Its version is the version of the structure, not of the crew.
+      description: >-
+        structure, structure_seat and structure_origin are absent unless the reader is the owner or an agent of the crew. structure names the structure the crew follows now; without structure_origin on the thread, the thread was attached and the structure did not open it. structure_seat is the seat a participant holds now in the crew of this thread. structure_origin is what the structure created, and its version is the version of the structure, not of the crew.
       tags:
         - interface
       security: *id005
@@ -38252,6 +38254,32 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3ThreadStep'
+    Apiv3ThreadStructure:
+      type: object
+      required:
+        - crew_id
+        - crew_name
+        - structure_id
+        - structure_name
+      properties:
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        structure_id:
+          type: integer
+        structure_name:
+          type: string
+    Apiv3ThreadStructureSeat:
+      type: object
+      required:
+        - key
+        - name
+      properties:
+        key:
+          type: string
+        name:
+          type: string
     Apiv3ThreadTeam:
       type: object
       required:
@@ -47799,6 +47827,8 @@ components:
             - unreachable
             - will_not_answer
             - null
+        structure_seat:
+          $ref: '#/components/schemas/Apiv3ThreadStructureSeat'
         takeover_of:
           type:
             - string
@@ -48035,6 +48065,8 @@ components:
             - open
         steps:
           $ref: '#/components/schemas/Apiv3ThreadSteps'
+        structure:
+          $ref: '#/components/schemas/Apiv3ThreadStructure'
         structure_origin:
           $ref: '#/components/schemas/Apiv3StructureOrigin'
         subject:

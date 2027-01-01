@@ -55,6 +55,7 @@ type threadDetailResponse struct {
 	Spaces             []string                          `json:"spaces"`
 	State              domain.ThreadState                `json:"state"`
 	Steps              apiv3.ThreadSteps                 `json:"steps"`
+	Structure          *apiv3.ThreadStructure            `json:"structure,omitempty"`
 	StructureOrigin    *apiv3.StructureOrigin            `json:"structure_origin,omitempty"`
 	Subject            string                            `json:"subject"`
 	SystemMessageID    *int64                            `json:"system_message_id,omitempty"`
@@ -116,25 +117,26 @@ type threadDetailParticipantResponse struct {
 	Name             string                   `json:"name"`
 	OwnerDisplayName string                   `json:"owner_display_name,omitempty"`
 	// null: nil when the participant has no presence reading.
-	Presence         threadDetailPresence   `json:"presence"`
-	PresenceAt       *string                `json:"presence_at"`
-	PresenceNote     *string                `json:"presence_note"`
-	Provider         string                 `json:"provider,omitempty"`
-	PublicNameSource *string                `json:"public_name_source,omitempty"`
-	ReadsFrom        int64                  `json:"reads_from"`
-	Ref              string                 `json:"ref,omitempty"`
-	Repo             *string                `json:"repo"`
-	RequestedLevel   *string                `json:"requested_level"`
-	Role             domain.ParticipantRole `json:"role"`
-	SessionCode      *string                `json:"session_code"`
-	SessionEndedAt   *string                `json:"session_ended_at"`
-	SessionID        *int64                 `json:"session_id"`
-	SessionRole      *string                `json:"session_role"`
-	State            *domain.SessionState   `json:"state"`
-	TakeoverOf       *string                `json:"takeover_of"`
-	ToolAccountID    *int64                 `json:"tool_account_id,omitempty"`
-	UserID           *int64                 `json:"user_id,omitempty"`
-	WarningCode      *string                `json:"warning_code"`
+	Presence         threadDetailPresence       `json:"presence"`
+	PresenceAt       *string                    `json:"presence_at"`
+	PresenceNote     *string                    `json:"presence_note"`
+	Provider         string                     `json:"provider,omitempty"`
+	PublicNameSource *string                    `json:"public_name_source,omitempty"`
+	ReadsFrom        int64                      `json:"reads_from"`
+	Ref              string                     `json:"ref,omitempty"`
+	Repo             *string                    `json:"repo"`
+	RequestedLevel   *string                    `json:"requested_level"`
+	Role             domain.ParticipantRole     `json:"role"`
+	SessionCode      *string                    `json:"session_code"`
+	SessionEndedAt   *string                    `json:"session_ended_at"`
+	SessionID        *int64                     `json:"session_id"`
+	SessionRole      *string                    `json:"session_role"`
+	State            *domain.SessionState       `json:"state"`
+	StructureSeat    *apiv3.ThreadStructureSeat `json:"structure_seat,omitempty"`
+	TakeoverOf       *string                    `json:"takeover_of"`
+	ToolAccountID    *int64                     `json:"tool_account_id,omitempty"`
+	UserID           *int64                     `json:"user_id,omitempty"`
+	WarningCode      *string                    `json:"warning_code"`
 }
 
 type threadWakeupResponse = apiv3.ThreadWakeup
