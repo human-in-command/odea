@@ -243,7 +243,7 @@ func TestAnInstalledCrewIsShownWithItsHistory(t *testing.T) {
 		version: domain.StructureVersion{StructureID: 5, Number: 1, Name: "Support", Purpose: "Answers customers", Plan: plan},
 	}
 	installed := call(store, owner, http.MethodPost, "/structures/5/crews", `{"name":"Shop","version":1,"mode":"block","reason":"Opening"}`)
-	const crews = `"crews":[{"id":8,"name":"Shop","version":1,"mode":"block","holders":{"desk":2}}]`
+	const crews = `"crews":[{"id":8,"name":"Shop","version":1,"mode":"block","holders":{"desk":2},"seated":{}}]`
 	if installed.Code != http.StatusCreated || !strings.Contains(installed.Body.String(), crews) {
 		t.Errorf("installed = %d %s", installed.Code, installed.Body)
 	}

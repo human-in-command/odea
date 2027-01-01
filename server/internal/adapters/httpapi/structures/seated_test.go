@@ -77,7 +77,7 @@ func TestTheOwnerTakesASessionOutOfItsSeat(t *testing.T) {
 	if resp.Code != http.StatusOK || store.freed != 70 || !strings.Contains(resp.Body.String(), `"seated":{}`) {
 		t.Errorf("freed hold %d: %d %s", store.freed, resp.Code, resp.Body)
 	}
-	for path, code := range map[string]int{"desk/sessions/99": http.StatusNotFound, "lead/sessions/12": http.StatusNotFound, "desk/sessions/none": http.StatusBadRequest} {
+	for path, code := range map[string]int{"desk/sessions/99": http.StatusNotFound, "lead/sessions/12": http.StatusNotFound, "desk/sessions/none": http.StatusUnprocessableEntity} {
 		if resp := call(seatedStructure(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, http.MethodDelete, "/crews/8/seats/"+path, ""); resp.Code != code {
 			t.Errorf("%s: %d %s, want %d", path, resp.Code, resp.Body, code)
 		}
