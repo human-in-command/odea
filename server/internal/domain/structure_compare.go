@@ -1,8 +1,13 @@
 package domain
 
-import "reflect"
+import (
+	"maps"
+	"reflect"
+	"slices"
+)
 
-func CompareStructures(before, after Structure) StructureComparison {
+func CompareStructures(former, next StructureSnapshot) StructureComparison {
+	before, after := former.Structure, next.Structure
 	changes := editedFields(StructureObjectStructure, "", []fieldEffect{
 		{"name", widensWhen(before.Name != after.Name)},
 		{"purpose", widensWhen(before.Purpose != after.Purpose)},
@@ -11,6 +16,7 @@ func CompareStructures(before, after Structure) StructureComparison {
 	changes = append(changes, compareSeats(before.Plan.Seats, after.Plan.Seats)...)
 	changes = append(changes, comparePlanThreads(StructureObjectThread, before.Plan.Threads, after.Plan.Threads)...)
 	changes = append(changes, comparePlanThreads(StructureObjectTemplate, before.Plan.Templates, after.Plan.Templates)...)
+	changes = append(changes, compareDefaultDocuments(former.Documents, next.Documents)...)
 	comparison := StructureComparison{
 		Effect: StructureEffectNone, Changes: changes, Ready: seatsToBeReady(before.Plan, after.Plan),
 	}
@@ -45,6 +51,33 @@ func editedFields(object StructureObject, key string, fields []fieldEffect) []St
 				Kind: StructureChangeEdited, Object: object, Key: key, Field: edited.field, Effect: edited.effect,
 			})
 		}
+	}
+	return changes
+}
+
+func compareDefaultDocuments(before, after map[PlanDocumentKey]int64) []StructureChange {
+	every := maps.Clone(before)
+	if every == nil {
+		every = map[PlanDocumentKey]int64{}
+	}
+	maps.Copy(every, after)
+	var changes []StructureChange
+	for _, key := range slices.Sorted(maps.Keys(every)) {
+		former, had := before[key]
+		next, has := after[key]
+		change := StructureChange{Object: StructureObjectDocument, Key: string(key), Effect: StructureEffectWidens}
+		switch {
+		case !had:
+			change.Kind = StructureChangeAdded
+		case !has:
+			change.Kind = StructureChangeRemoved
+		case former != next:
+			change.Kind = StructureChangeEdited
+			change.Field = "default"
+		default:
+			continue
+		}
+		changes = append(changes, change)
 	}
 	return changes
 }

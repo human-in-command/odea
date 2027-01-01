@@ -66,7 +66,7 @@ func TestCompareStructuresSaysWhatEachChangeDoes(t *testing.T) {
 				from, to Structure
 				effect   StructureEffect
 			}{{before, after, tc.effect}, {after, before, tc.back}} {
-				comparison := CompareStructures(way.from, way.to)
+				comparison := compareWithoutDocuments(way.from, way.to)
 				if len(comparison.Changes) != 1 || comparison.Effect != way.effect {
 					t.Fatalf("got %+v, want one change that %s", comparison, way.effect)
 				}
@@ -99,7 +99,7 @@ func TestCompareStructuresIgnoresPositionsAndOrder(t *testing.T) {
 		slices.Reverse(next.Plan.Threads)
 		slices.Reverse(next.Plan.Templates[0].Participants)
 	})
-	comparison := CompareStructures(before, after)
+	comparison := compareWithoutDocuments(before, after)
 	if comparison.Effect != StructureEffectNone || comparison.Approver != "" || len(comparison.Changes)+len(comparison.Ready) != 0 {
 		t.Errorf("got %+v, want no change", comparison)
 	}
@@ -111,7 +111,7 @@ func TestAVersionThatTightensAndWidensNeedsAnApproval(t *testing.T) {
 		seatAt(next, 1).HeldBy.AtMost = 3
 		next.Plan.Seats[1].OpensThreads.OnRequestOf = nil
 	})
-	comparison := CompareStructures(before, after)
+	comparison := compareWithoutDocuments(before, after)
 	if comparison.Effect != StructureEffectWidens || comparison.Approver != PlanPartyOwner || len(comparison.Changes) != 3 {
 		t.Errorf("got %+v, want the approval of the owner", comparison)
 	}
@@ -146,7 +146,7 @@ func TestOnlyARemovalWaitsForSeatsToBeReady(t *testing.T) {
 			legal(&before)
 			legal(&after)
 			tc.change(&after)
-			if ready := CompareStructures(before, after).Ready; !slices.Equal(ready, tc.ready) {
+			if ready := compareWithoutDocuments(before, after).Ready; !slices.Equal(ready, tc.ready) {
 				t.Errorf("ready = %v, want %v", ready, tc.ready)
 			}
 		})
@@ -175,7 +175,7 @@ func changeEachField(t *testing.T, name string, count int, change func(next *Str
 		default:
 			t.Fatalf("%s.%s is of a kind this test does not change", name, field)
 		}
-		if comparison := CompareStructures(supportStructure(), after); comparison.Effect == StructureEffectNone {
+		if comparison := compareWithoutDocuments(supportStructure(), after); comparison.Effect == StructureEffectNone {
 			t.Errorf("a change of %s.%s is not seen", name, field)
 		}
 	}
@@ -215,5 +215,40 @@ func TestAnUnknownChangeWidens(t *testing.T) {
 	after := &SeatThreadOpening{Total: &PlanCount{AtMost: 2}}
 	if effect := compareThreadOpening(before, after); effect != StructureEffectWidens {
 		t.Errorf("an unknown requester removed with a lower number %s, want it to widen", effect)
+	}
+}
+
+func compareWithoutDocuments(before, after Structure) StructureComparison {
+	return CompareStructures(StructureSnapshot{Structure: before}, StructureSnapshot{Structure: after})
+}
+
+func TestChangingADefaultDocumentNeedsAnApproval(t *testing.T) {
+	type documents = map[PlanDocumentKey]int64
+	for _, tc := range []struct {
+		name          string
+		before, after documents
+		changes       []StructureChange
+	}{
+		{"none", nil, documents{}, nil},
+		{"the same", documents{"price-list": 4}, documents{"price-list": 4}, nil},
+		{"another one", documents{"price-list": 4}, documents{"price-list": 5},
+			[]StructureChange{{StructureChangeEdited, StructureObjectDocument, "price-list", "default", StructureEffectWidens}}},
+		{"one added and one removed", documents{"rules": 1}, documents{"price-list": 4}, []StructureChange{
+			{StructureChangeAdded, StructureObjectDocument, "price-list", "", StructureEffectWidens},
+			{StructureChangeRemoved, StructureObjectDocument, "rules", "", StructureEffectWidens},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			comparison := CompareStructures(StructureSnapshot{supportStructure(), tc.before}, StructureSnapshot{supportStructure(), tc.after})
+			if !slices.Equal(comparison.Changes, tc.changes) {
+				t.Errorf("changes = %+v, want %+v", comparison.Changes, tc.changes)
+			}
+			if needsOwner := comparison.Approver == PlanPartyOwner; needsOwner != (len(tc.changes) > 0) {
+				t.Errorf("approver = %q for %d changes", comparison.Approver, len(tc.changes))
+			}
+			if len(comparison.Ready) != 0 {
+				t.Errorf("ready = %v, want nobody to wait for", comparison.Ready)
+			}
+		})
 	}
 }
