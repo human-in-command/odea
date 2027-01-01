@@ -10,6 +10,10 @@ import (
 
 // New wires the messaging service with every store served by repo, as the server does.
 func New(tx ports.TxManager, repo *postgres.MessagingRepo, auth messagingports.UserLookup, bus ports.EventBus, clk ports.Clock) *messagingapp.Service {
+	return NewWithCrews(tx, repo, nil, auth, bus, clk)
+}
+
+func NewWithCrews(tx ports.TxManager, repo *postgres.MessagingRepo, templates messagingports.CrewTemplateRepository, auth messagingports.UserLookup, bus ports.EventBus, clk ports.Clock) *messagingapp.Service {
 	return messagingapp.NewService(tx, messagingapp.Stores{
 		TeamMembership:        repo,
 		ThreadGrants:          repo,
