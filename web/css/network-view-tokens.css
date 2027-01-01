@@ -224,3 +224,44 @@
   --view-project-name-bg: #fdfbff;
   --view-tower-line: 1.4;
 }
+:root[data-theme][data-palette="sideral"] {
+  --view-roof: spire;
+  --view-roof-depth: 0.9;
+  --view-plate-shape: pill;
+  --view-tone-chroma: 1.05;
+  --view-tone-light: 0.03;
+  --view-tone-warm: -0.03;
+}
+:root[data-theme][data-palette="emeraude"] {
+  --view-roof: gem;
+  --view-roof-depth: 0.9;
+  --view-ground-sides: 8;
+  --view-plate-shape: cut;
+  --view-tone-chroma: 1.15;
+  --view-tone-spread: 1.45;
+}
+:root[data-theme][data-palette="forge"] {
+  --view-roof: anvil;
+  --view-roof-depth: 0.9;
+  --view-foot-flare: 0.22;
+  --view-ground-sides: 6;
+  --view-plate-shape: square;
+  --view-tone-chroma: 0.95;
+  --view-tone-warm: 0.03;
+  --view-tone-spread: 1.2;
+}
+:root[data-theme][data-palette="obsidienne"] {
+  --view-roof: shard;
+  --view-roof-depth: 1;
+  --view-ground-sides: 7;
+  --view-plate-shape: notch;
+  --view-tone-chroma: 0.7;
+  --view-tone-spread: 1.4;
+}
+:root[data-theme][data-palette="nocturne"] {
+  --view-roof: dome;
+  --view-roof-depth: 0.9;
+  --view-plate-shape: soft;
+  --view-tone-chroma: 0.75;
+  --view-tone-light: 0.04;
+}
