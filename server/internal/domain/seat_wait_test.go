@@ -147,6 +147,21 @@ func TestAPassedRequestCountsAgainForWhoeverReceivesIt(t *testing.T) {
 	}
 }
 
+func TestADurationIsAnnouncedOnceWhoeverHoldsTheRequest(t *testing.T) {
+	t.Parallel()
+	wait := SeatWait{Seat: "billing", AskedAt: waitStart}
+	if refusal := wait.CheckAnnouncement(10); refusal != nil {
+		t.Fatalf("the first duration is refused: %+v", refusal)
+	}
+	wait.HasAnnounced, wait.AnnouncedUntil = true, waitStart.Add(time.Hour)
+	for _, receiver := range []CrewMember{waitRequester(11, "billing"), waitRequester(20, "office")} {
+		passed := wait.PassedTo(RequestReceiver{CrewMember: receiver}, waitStart)
+		if passed.CheckAnnouncement(10) == nil || !passed.AnnouncedUntil.IsZero() {
+			t.Errorf("passed to the seat %s, a second duration is allowed: %+v", receiver.Seat, passed)
+		}
+	}
+}
+
 func TestTheSeatThatAskedIsAStepOfTheWayUp(t *testing.T) {
 	t.Parallel()
 	crew := waitSituation(waitSession(10, "billing"), waitSession(11, "billing"), waitSession(20, "office"), waitSession(30, "lead"))

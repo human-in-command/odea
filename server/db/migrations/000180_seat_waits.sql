@@ -1,6 +1,7 @@
 -- Since when a crew waits for a seat, when that seat was reminded, and which seats were already
 -- left behind on the way up (#1858). One row per request received by a seat, per agreement
 -- asked, and per seat that a waiting change expects to be ready. No seat: it waits for the owner.
+-- A duration is announced once per request, whoever holds it next.
 -- Additive, idempotent, single transaction. No existing row is read or changed.
 
 CREATE TABLE IF NOT EXISTS seat_waits (
@@ -13,6 +14,7 @@ CREATE TABLE IF NOT EXISTS seat_waits (
     seat_key          TEXT CHECK (length(seat_key) BETWEEN 1 AND 40),
     asked_at          TIMESTAMPTZ NOT NULL,
     reminded_at       TIMESTAMPTZ,
+    has_announced     BOOLEAN NOT NULL DEFAULT FALSE,
     left_seats        TEXT[] NOT NULL DEFAULT '{}',
     told_lineages     BIGINT[] NOT NULL DEFAULT '{}',
     CHECK (num_nonnulls(request_status_id, agreement_id, change_id) = 1),
