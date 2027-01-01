@@ -245,6 +245,7 @@ test('a list filter is poll-free: busy() ignores it, the Machines view bounds it
     el.id = '';
     el.hidden = false;
     el.value = '';
+    el.defaultValue = '';
     el.dataset = new Proxy({}, {
       set(t, k, v) {
         t[k] = String(v);
@@ -252,7 +253,7 @@ test('a list filter is poll-free: busy() ignores it, the Machines view bounds it
         return true;
       },
     });
-    el.setAttribute = (k, v) => { el.attrs[k] = String(v); if (k === 'id') el.id = String(v); };
+    el.setAttribute = (k, v) => { el.attrs[k] = String(v); if (k === 'id') el.id = String(v); if (k === 'value') el.value = el.defaultValue = String(v); if (k === 'hidden') el.hidden = true; };
     el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
     el.hasAttribute = (k) => k in el.attrs;
     el.addEventListener = () => {};
@@ -262,6 +263,7 @@ test('a list filter is poll-free: busy() ignores it, the Machines view bounds it
     el.classList = {
       add: (...c) => { el.className = [el.className, ...c].filter(Boolean).join(' '); },
       contains: (c) => el.className.split(/\s+/).includes(c),
+      toggle: () => {},
     };
     return el;
   };
@@ -290,22 +292,35 @@ test('a list filter is poll-free: busy() ignores it, the Machines view bounds it
   globalThis.dispatchEvent = () => {};
   globalThis.Node = FakeNode;
   globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  let machines = [];
+  const asking = { user_code: 'K7Q-2LM', machine: 'new-box', kind: 'machine', requested_at: '2026-12-15T12:00:00Z', expires_in_s: 300, polls_count: 1 };
   globalThis.fetch = async (url) => ({
     ok: true,
     status: 200,
     headers: { get: () => 'application/json' },
-    json: async () => (String(url).includes('/api/v3/machines')
-      ? { machines: [host('alpha', { id: 1 }), host('beta', { id: 2 })], tool_accounts: [] }
-      : { items: [] }),
+    json: async () => {
+      if (String(url).includes('/api/v3/machines')) return { machines, tool_accounts: [] };
+      if (String(url).includes('/api/v3/admin/enrollments') && !String(url).includes('state=all')) return { items: [asking] };
+      return { items: [] };
+    },
   });
+  const fleet = (count) => Array.from({ length: count }, (_, at) => host(`box-${at}`, { id: at + 1 }));
 
   try {
     const { busy } = await import(STATIC + 'js/shell/state.ts');
     const { loadMachineScreen } = await import(STATIC + 'js/machines/machines.ts');
     await loadMachineScreen();
+    assert.match(viewEl.querySelector('.mcard-enroll').textContent, /new-box.*K7Q-2LM.*Approve.*Refuse/s, 'a first machine asking to connect has its card');
 
+    machines = fleet(7);
+    await loadMachineScreen();
+    assert.ok(viewEl.querySelector('.mcard-enroll'), 'the card stays above the other machines');
+    assert.equal(viewEl.querySelector('.mb-filter'), null, 'no search under eight machines');
+
+    machines = fleet(8);
+    await loadMachineScreen();
     const filterInput = viewEl.querySelector('.mb-filter');
-    assert.ok(filterInput, 'Machines view renders .mb-filter when >= 2 machines exist');
+    assert.ok(filterInput, 'Machines view renders .mb-filter from eight machines');
     assert.equal(filterInput.hasAttribute('data-poll-free'), true, 'filter input is marked data-poll-free');
 
     filterInput.value = 'alpha';

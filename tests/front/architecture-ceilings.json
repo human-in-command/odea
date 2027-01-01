@@ -88,7 +88,6 @@
     "js/machines/machines-accounts-pure.ts": 6,
     "js/machines/machines-board-pure.ts": 6,
     "js/machines/machines-cells-drawer.ts": 9,
-    "js/machines/machines-cells-switches.ts": 1,
     "js/machines/machines-effort-pure.ts": 2,
     "js/machines/machines-inventory.ts": 17,
     "js/machines/machines-list-pure.ts": 2,
