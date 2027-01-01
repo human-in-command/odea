@@ -29,7 +29,7 @@ export const CIRCUIT_GOLD_LIGHT = { base: '#c88814', lit: '#ffe7a3', edge: '#4d2
 export const CIRCUIT_CROSS = { dark: '#d6dfec', light: '#5c6675' };
 export const CIRCUIT_SILVER_EDGE = { dark: '#293548', light: '#1e293b' };
 
-export function buildScenePalette(readSceneVar: (key: string) => string, readMuted: () => string, { version, clair, editorial }: { version: number, clair: boolean, editorial: boolean }) {
+export function buildScenePalette(readSceneVar: (key: string) => string, readMuted: () => string, { version, clair, editorial, tint = (hex) => hex }: { version: number, clair: boolean, editorial: boolean, tint?: (hex: string) => string }) {
   const fold = (SCENE_FOLD as Record<string, string>);
     const v = (k: string): string => (readSceneVar(k) || fold[k]);
     const numbers = (k: string): number[] => v(k).split(/\s+/).map(Number).filter(Number.isFinite);
@@ -41,7 +41,7 @@ export function buildScenePalette(readSceneVar: (key: string) => string, readMut
     fond: v('fond'),
     brume: Number(v('brume')) || 0,
     aurore: [v('aurore-1'), v('aurore-2'), v('aurore-3')],
-    depots: SLOT_COLORS.map((_, i) => v(`depot-${i}`)),
+    depots: SLOT_COLORS.map((_, i) => tint(v(`depot-${i}`))),
     gris: v('gris'),
     sessionEteinte: v('session-eteinte'),
     repos: readMuted() || SCENE_FOLD['compte-autre'],

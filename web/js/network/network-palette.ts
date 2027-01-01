@@ -23,6 +23,7 @@ export function paletteScene(): ScenePalette {
   let cs: CSSStyleDeclaration | null = null;
   try { cs = getComputedStyle(document.documentElement); } catch (e) {}
   const clair = document.documentElement.dataset.theme === 'clair';
+  const finish = viewFinish((name) => (cs ? cs.getPropertyValue(name).trim() : ''), clair);
   const scene = buildScenePalette(
     (k) => (cs ? cs.getPropertyValue(`--scene-${k}`).trim() : ''),
     () => (cs ? cs.getPropertyValue('--muted').trim() : ''),
@@ -30,10 +31,10 @@ export function paletteScene(): ScenePalette {
       version: ++paletteVersion,
       clair,
       editorial: document.documentElement.dataset.palette === 'editorial',
+      tint: (hex) => projectTone(hex, finish.tone, clair),
     },
   );
-  const finish = viewFinish((name) => (cs ? cs.getPropertyValue(name).trim() : ''), clair);
-  colorPalette = { ...scene, depots: scene.depots.map((hex) => projectTone(hex, finish.tone, clair)), finish };
+  colorPalette = { ...scene, finish };
   return colorPalette;
 }
 
