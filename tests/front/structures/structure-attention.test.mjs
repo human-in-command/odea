@@ -42,6 +42,6 @@ test('the blocks of the seats named are marked, and time is counted in one unit'
 test('the same gesture stopped by two rules gives two lines that differ', () => {
   const stopped = (constraint) => found('gesture_repeated', 'change_structure', { seat: 'quality', count: 3, gesture: 'reply', constraint });
   const lines = attentionLines([source([stopped('held_by'), stopped('levels')])], now, true, false);
-  assert.equal(lines[0].title, '« Répondre » arrêté 3 fois par la règle « nombre d’agents »');
+  assert.equal(lines[0].title, '« Répondre » a dépassé 3 fois la règle « nombre d’agents »');
   assert.notEqual(lines[0].title, lines[1].title);
 });

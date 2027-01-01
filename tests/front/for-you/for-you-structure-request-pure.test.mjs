@@ -96,7 +96,7 @@ test('held seats are said once, and nothing waits for a seat', () => {
   const held_seats = [{ crew_id: 1, crew_name: 'Shop', seats: [{ key: 'dev', name: 'Developer', sessions: 1 }, { key: 'lead', name: 'Lead', sessions: 1 }] }];
   const comparison = { effect: '', changes: [limit], ready: [{ seat: 'dev' }] };
   assert.deepEqual(requestLines(card({ held_seats, comparison })).slice(1),
-    ['These seats are held and lose something: Developer (1) and Lead (1) in Shop. What they lose waits until they are ready.']);
+    ['These seats are held and lose something: Developer (1) and Lead (1) in Shop. Their crew does not change until they are ready.']);
 });
 
 test('the documents a crew chose replace the defaults, and crews that differ are both named', () => {
@@ -194,12 +194,15 @@ test('a request is answered once, overtaken it is gone, any other refusal is thr
   await assert.rejects(answer(refusal('forbidden')));
 });
 
-test('a replacement names the seats that go away', () => {
+test('a request that drops a seat a crew holds names it', () => {
   const comparison = { effect: '', ready: [], changes: [{ object: 'seat', key: 'dev', kind: 'removed' }] };
   const plans = { before: { plan: { seats: [{ key: 'dev', name: 'Developer' }] } } };
   const line = 'The seat Developer goes away: its sessions stop.';
   assert.ok(requestLines(card({ gesture: 'replace', comparison, plans })).includes(line));
-  assert.ok(!requestLines(card({ gesture: 'validate', comparison, plans })).includes(line));
+  for (const gesture of ['validate', 'edit_draft']) {
+    assert.ok(requestLines(card({ gesture, comparison, plans })).includes(line));
+    assert.ok(!requestLines(card({ gesture, comparison, plans, crews: [] })).includes(line));
+  }
 });
 
 test('history names the structure and says when nothing was applied', () => {

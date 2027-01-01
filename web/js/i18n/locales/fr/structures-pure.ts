@@ -340,7 +340,7 @@ export const TEXTS: Record<string, string> = {
   'structures.req_what_install_unread': 'Une équipe « {crew} » serait créée sur « {structure} », pour un dépôt dont le nom n’a pas pu être lu.',
   'structures.req_seat_count': '{seat} ({count})',
   'structures.req_seats_in': '{seats} dans {crew}',
-  'structures.req_held': 'Ces postes sont occupés et perdent quelque chose : {list}. Ce qu’ils perdent attend qu’ils soient prêts.',
+  'structures.req_held': 'Ces postes sont occupés et perdent quelque chose : {list}. Leur équipe ne change pas avant qu’ils soient prêts.',
   'structures.req_open_thread': 'Le dehors peut entrer dans le fil « {thread} ». Documents épinglés : {documents}.',
   'structures.req_open_thread_bare': 'Le dehors peut entrer dans le fil « {thread} ».',
   'structures.req_field_holders': 'Agents au poste {seat}, au plus',
