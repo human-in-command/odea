@@ -631,6 +631,8 @@ linters:
               desc: app/session cannot import foreign ports/projects.
             - pkg: odea/server/internal/ports/runtime
               desc: app/session cannot import foreign ports/runtime.
+            - pkg: odea/server/internal/ports/structures
+              desc: app/session cannot import foreign ports/structures.
             - pkg: odea/server/internal/ports/toolaccounts
               desc: app/session cannot import foreign ports/toolaccounts.
             - pkg: odea/server/internal/ports/ui
@@ -1262,6 +1264,8 @@ linters:
               desc: httpapi/session cannot import foreign ports/projects.
             - pkg: odea/server/internal/ports/runtime
               desc: httpapi/session cannot import foreign ports/runtime.
+            - pkg: odea/server/internal/ports/structures
+              desc: httpapi/session cannot import foreign ports/structures.
             - pkg: odea/server/internal/ports/toolaccounts
               desc: httpapi/session cannot import foreign ports/toolaccounts.
             - pkg: odea/server/internal/ports/ui
