@@ -180,6 +180,10 @@ type UIOverviewWorkRepository interface {
 	LoadOverviewSessionsBundle(ctx context.Context, req UIOverviewSessionsBundleRequest) (UIOverviewSessionsBundle, error)
 }
 
+type UIOverviewCrewsRepository interface {
+	ListOverviewCrews(ctx context.Context, ownerUserID int64, threadIDs, sessionIDs []int64) ([]domain.SeenCrew, error)
+}
+
 type UIOverviewActorsRepository interface {
 	ListOverviewHumans(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]UIOverviewHumanRow, error)
 	ListOverviewActiveGuests(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]UIOverviewGuestRow, error)
