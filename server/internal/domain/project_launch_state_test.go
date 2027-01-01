@@ -88,8 +88,9 @@ func TestNewProjectsStateCountsOnlyTheFoldersThatCount(t *testing.T) {
 		wantCounted int
 	}{
 		{"no folder", nil, apiv3.MachineLaunchNone, 0, 0},
-		{"every folder trusts", []apiv3.InventoryRoot{{State: "confirmed", TrustNew: true}, {State: "detected", TrustNew: true}}, apiv3.MachineLaunchAll, 2, 2},
+		{"every folder trusts", []apiv3.InventoryRoot{{State: "confirmed", TrustNew: true}, {State: "confirmed", TrustNew: true}}, apiv3.MachineLaunchAll, 2, 2},
 		{"some folders trust", []apiv3.InventoryRoot{{State: "confirmed", TrustNew: true}, {State: "detected"}}, apiv3.MachineLaunchSome, 1, 2},
+		{"a detected folder that trusts does not open at launch", []apiv3.InventoryRoot{{State: "detected", TrustNew: true}}, apiv3.MachineLaunchNone, 0, 1},
 		{"an excluded folder counts nowhere", []apiv3.InventoryRoot{{State: "excluded", TrustNew: true}, {State: "confirmed"}}, apiv3.MachineLaunchNone, 0, 1},
 	}
 	for _, tc := range cases {

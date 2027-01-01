@@ -84,7 +84,7 @@ func NewProjectsStateOf(roots []apiv3.InventoryRoot) (state apiv3.MachineLaunchS
 			continue
 		}
 		counted++
-		if root.TrustNew {
+		if root.State == "confirmed" && root.TrustNew {
 			trusted++
 		}
 	}
