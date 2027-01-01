@@ -225,6 +225,7 @@
 #view-structures .st-hint { color: var(--muted); font-size: 12px; }
 #view-structures .st-lists { display: flex; gap: 8px; margin-left: 8px; pointer-events: auto; }
 #view-structures .st-list-button[aria-pressed="true"] { border-color: var(--accent); }
+#view-structures .st-list-button[hidden] { display: none; }
 #view-structures .st-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 #view-structures .st-card { display: block; box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; }
 #view-structures button.st-card { cursor: pointer; }
@@ -417,7 +418,7 @@
 
 @media (max-width: 760px) {
   #view-structures .st-title { left: 0; right: 0; top: 0; box-sizing: border-box; min-height: 58px; flex-wrap: wrap; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  #view-structures .st-lists { flex-basis: 100%; margin-left: 0; }
+  #view-structures .st-lists { flex-basis: 100%; flex-wrap: wrap; margin-left: 0; }
   #view-structures .st-zoom { top: auto; right: 16px; bottom: 16px; left: auto; }
   #view-structures .st-grip { display: none; }
   #view-structures .st-save { display: none; }
