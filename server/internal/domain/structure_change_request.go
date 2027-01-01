@@ -32,6 +32,10 @@ func (caller StructureCaller) AskChange(request StructureChangeRequest) Structur
 		return askOwner("Only the owner removes a crew.")
 	case CrewChangeSwitchMode:
 		return askOwner("Only the owner switches a crew between observe and block.")
+	case CrewChangeArchive:
+		return askOwner("Only the owner archives a structure.")
+	case CrewChangeRestore:
+		return askOwner("Only the owner restores a structure.")
 	}
 	return askOwner("This change belongs to the owner.")
 }
