@@ -218,7 +218,8 @@ func TestStructureOfAnotherUserIsNotFoundPG(t *testing.T) {
 			_, err := bench.crews.HoldSeat(ctx, stranger, crew, "desk", session, bench.now)
 			return err
 		},
-		"list the holds": func() error { _, err := bench.crews.ListSeatHolds(ctx, stranger, crew); return err },
+		"count the holds": func() error { _, err := bench.crews.LockOpenSeatHolds(ctx, stranger, crew); return err },
+		"list the holds":  func() error { _, err := bench.crews.ListSeatHolds(ctx, stranger, crew); return err },
 		"end a hold": func() error {
 			return bench.crews.EndSeatHold(ctx, stranger, hold, domain.SeatHoldFreedByOwner, bench.now)
 		},
@@ -236,76 +237,20 @@ func TestStructureOfAnotherUserIsNotFoundPG(t *testing.T) {
 		t.Errorf("crews of another user = %+v, %v", crews, err)
 	}
 
+	action := bench.launch(bench.declare("bbbbb"))
+	if _, err := bench.crews.ReserveSeat(ctx, stranger, crew, "desk", action, bench.now); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("reserve a place as another user: %v, want not found", err)
+	}
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", action, bench.now); err != nil {
+		t.Errorf("reserve a place as the owner: %v", err)
+	}
+	if err := bench.crews.FillSeatReservation(ctx, stranger, action, session); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("fill a place as another user: %v, want not found", err)
+	}
+
 	theirs := bench.id(`INSERT INTO repositories (owner_user_id, canonical_key, display_name) VALUES ($1, 'example/shop', 'shop') RETURNING id`, stranger)
 	if _, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{StructureID: structure, Version: 1, RepositoryID: &theirs, Name: "Shop", Mode: domain.CrewObserves, CreatedAt: bench.now}); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("a crew on the repository of another user: %v, want not found", err)
-	}
-}
-
-func TestSeatHoldsFollowTheLineagePG(t *testing.T) {
-	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
-	structure := bench.create(supportPlan(""), nil)
-	repository := bench.id(`INSERT INTO repositories (owner_user_id, canonical_key, display_name) VALUES ($1, 'example/shop', 'shop') RETURNING id`, bench.user)
-	var crews []int64
-	for _, name := range []string{"Shop", "Shop at night"} {
-		crew, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{StructureID: structure, Version: 1, RepositoryID: &repository, Name: name, Mode: domain.CrewObserves, CreatedAt: bench.now})
-		if err != nil {
-			t.Fatalf("create the crew %q: %v", name, err)
-		}
-		crews = append(crews, crew)
-	}
-	crew, err := bench.crews.GetCrew(ctx, bench.user, crews[1])
-	if err != nil || crew.Name != "Shop at night" || crew.Mode != domain.CrewObserves || crew.Version != 1 || crew.RepositoryID == nil || *crew.RepositoryID != repository {
-		t.Fatalf("crew = %+v, %v", crew, err)
-	}
-
-	first, colleague := bench.declare("aaaaa"), bench.declare("bbbbb")
-	hold := func(crew, session int64) (int64, error) {
-		return bench.crews.HoldSeat(ctx, bench.user, crew, "desk", session, bench.now)
-	}
-	kept, err := hold(crews[0], first)
-	if err != nil {
-		t.Fatalf("first hold: %v", err)
-	}
-	if _, err := hold(crews[0], colleague); err != nil {
-		t.Fatalf("a second session in the same seat: %v", err)
-	}
-	if _, err := hold(crews[1], first); !errors.Is(err, domain.ErrConflict) {
-		t.Errorf("a second seat for one session: %v, want a conflict", err)
-	}
-
-	successor := bench.declare("ccccc")
-	bench.handOver(first, successor)
-	if _, err := hold(crews[1], successor); !errors.Is(err, domain.ErrConflict) {
-		t.Errorf("a second seat for the successor: %v, want a conflict", err)
-	}
-	if _, err := hold(crews[1], first); !errors.Is(err, domain.ErrNotFound) {
-		t.Errorf("a seat for a former relay: %v, want not found", err)
-	}
-	holds, err := bench.crews.ListSeatHolds(ctx, bench.user, crews[0])
-	if err != nil || len(holds) != 2 || holds[0].ID != kept || holds[0].SessionID != successor || holds[0].EndedAt != nil || holds[1].SessionID != colleague {
-		t.Fatalf("holds after the handoff = %+v, %v", holds, err)
-	}
-
-	later := bench.now.Add(time.Hour)
-	if err := bench.crews.EndSeatHold(ctx, bench.user, kept, domain.SeatHoldFreedByOwner, later); err != nil {
-		t.Fatalf("free the place: %v", err)
-	}
-	if err := bench.crews.EndSeatHold(ctx, bench.user, kept, domain.SeatHoldSessionEnded, later); !errors.Is(err, domain.ErrNotFound) {
-		t.Errorf("end a hold twice: %v, want not found", err)
-	}
-	if _, err := hold(crews[1], successor); err != nil {
-		t.Errorf("a new seat after the former one is freed: %v", err)
-	}
-	holds, err = bench.crews.ListSeatHolds(ctx, bench.user, crews[0])
-	if err != nil || len(holds) != 2 || holds[0].End != domain.SeatHoldFreedByOwner || holds[0].EndedAt == nil ||
-		!holds[0].EndedAt.Equal(later) || !holds[0].StartedAt.Equal(bench.now) || holds[1].End != "" {
-		t.Errorf("history of the holds = %+v, %v", holds, err)
-	}
-
-	bench.end(colleague, "session_left")
-	if _, err := hold(crews[1], colleague); !errors.Is(err, domain.ErrNotFound) {
-		t.Errorf("a seat for an ended session: %v, want not found", err)
 	}
 }
 

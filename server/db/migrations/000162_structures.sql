@@ -1,6 +1,6 @@
 -- Structures, their numbered versions, the crews that follow them and the places
 -- held in their seats (#394, ADR 0006).
--- Additive, idempotent, single transaction. Nothing existing is read or changed.
+-- Additive, idempotent, single transaction. No existing row is read or changed.
 
 CREATE TABLE IF NOT EXISTS structures (
     id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -73,23 +73,59 @@ CREATE INDEX IF NOT EXISTS ix_crews_repository
     ON crews (repository_id)
     WHERE repository_id IS NOT NULL;
 
+-- A place in a seat. A launch reserves it by its action, before any session exists;
+-- the place then belongs to the lineage of the session that arrives.
 CREATE TABLE IF NOT EXISTS seat_holds (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     crew_id    BIGINT NOT NULL REFERENCES crews(id),
     seat_key   TEXT NOT NULL CHECK (length(seat_key) BETWEEN 1 AND 40),
-    lineage_id BIGINT NOT NULL REFERENCES session_lineages(id),
+    lineage_id BIGINT REFERENCES session_lineages(id),
+    action_id  BIGINT REFERENCES actions(id),
     started_at TIMESTAMPTZ NOT NULL,
     ended_at   TIMESTAMPTZ,
-    end_reason TEXT CHECK (end_reason IN ('session_ended', 'handoff_abandoned', 'freed_by_owner', 'seat_removed')),
+    end_reason TEXT CHECK (end_reason IN ('stopped', 'ended_by_itself', 'expired', 'machine_revoked',
+                   'freed_by_owner', 'launch_failed', 'handoff_abandoned', 'handoff_merged')),
+    CHECK (lineage_id IS NOT NULL OR action_id IS NOT NULL),
     CHECK ((ended_at IS NULL) = (end_reason IS NULL))
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS ux_seat_holds_current_lineage
+-- A session holds one seat at most, and a launch reserves one place at most.
+CREATE UNIQUE INDEX IF NOT EXISTS ux_seat_holds_open_lineage
     ON seat_holds (lineage_id)
     WHERE ended_at IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_seat_holds_open_action
+    ON seat_holds (action_id)
+    WHERE ended_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS ix_seat_holds_open_seat
+    ON seat_holds (crew_id, seat_key)
+    WHERE ended_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS ix_seat_holds_crew
+    ON seat_holds (crew_id);
 
 CREATE INDEX IF NOT EXISTS ix_seat_holds_lineage
     ON seat_holds (lineage_id);
 
-CREATE INDEX IF NOT EXISTS ix_seat_holds_crew_seat
-    ON seat_holds (crew_id, seat_key);
+CREATE INDEX IF NOT EXISTS ix_seat_holds_action
+    ON seat_holds (action_id)
+    WHERE action_id IS NOT NULL;
+
+-- Several paths end a launch. Whichever does, a place still waiting for its session is freed.
+CREATE OR REPLACE FUNCTION fn_actions_end_seat_reservation()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE seat_holds
+    SET ended_at = COALESCE(NEW.finished_at, now()), end_reason = 'launch_failed'
+    WHERE action_id = NEW.id AND lineage_id IS NULL AND ended_at IS NULL;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_actions_end_seat_reservation ON actions;
+CREATE TRIGGER trg_actions_end_seat_reservation
+    AFTER UPDATE OF state ON actions
+    FOR EACH ROW
+    WHEN (NEW.state IN ('failed', 'rejected', 'cancelled') AND OLD.state IS DISTINCT FROM NEW.state)
+    EXECUTE FUNCTION fn_actions_end_seat_reservation();

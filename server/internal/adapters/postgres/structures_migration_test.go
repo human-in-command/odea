@@ -68,14 +68,18 @@ func TestStructuresMigration000162(t *testing.T) {
 		crew = seed.id(crewQuery, structure, 1, string(mode))
 	}
 
-	hold := `INSERT INTO seat_holds (crew_id, seat_key, lineage_id, started_at, ended_at, end_reason) VALUES ($1, $2, $3, $4, $5, $6)`
-	refused("an end without a reason", hold, crew, "desk", first, seed.now, seed.now, nil)
-	refused("a reason without an end", hold, crew, "desk", first, seed.now, nil, "session_ended")
-	refused("an unknown reason", hold, crew, "desk", first, seed.now, seed.now, "tired")
+	action := seed.id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth) VALUES ('session_spawn', $1, 'human', 'alice', 1) RETURNING id`, seed.session(seed.claude, "", nil))
+	hold := `INSERT INTO seat_holds (crew_id, seat_key, lineage_id, action_id, started_at, ended_at, end_reason) VALUES ($1, $2, $3, $4, $5, $6, $7)`
+	refused("a place of nobody", hold, crew, "desk", nil, nil, seed.now, nil, nil)
+	refused("an end without a reason", hold, crew, "desk", first, nil, seed.now, seed.now, nil)
+	refused("a reason without an end", hold, crew, "desk", first, nil, seed.now, nil, "stopped")
+	refused("an unknown reason", hold, crew, "desk", first, nil, seed.now, seed.now, "tired")
 	for _, end := range domain.AllSeatHoldEnds() {
-		pgExec(t, ctx, pool, hold, crew, "desk", first, seed.now, seed.now, string(end))
+		pgExec(t, ctx, pool, hold, crew, "desk", first, action, seed.now, seed.now, string(end))
 	}
-	pgExec(t, ctx, pool, hold, crew, "desk", first, seed.now, nil, nil)
-	pgExec(t, ctx, pool, hold, crew, "desk", second, seed.now, nil, nil)
-	refused("a second seat for one lineage", hold, crew, "billing", first, seed.now, nil, nil)
+	pgExec(t, ctx, pool, hold, crew, "desk", first, nil, seed.now, nil, nil)
+	pgExec(t, ctx, pool, hold, crew, "desk", second, nil, seed.now, nil, nil)
+	refused("a second seat for one lineage", hold, crew, "billing", first, nil, seed.now, nil, nil)
+	pgExec(t, ctx, pool, hold, crew, "desk", nil, action, seed.now, nil, nil)
+	refused("a second place for one launch", hold, crew, "billing", nil, action, seed.now, nil, nil)
 }
