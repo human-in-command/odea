@@ -440,7 +440,8 @@ func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSe
 	}
 	if folder := strings.TrimSpace(c.sess.CWD); folder != "" {
 		params.Folder = &folder
-	} else if repoName := domain.SessionRepoName("", c.sess.Repo); repoName != "" {
+	}
+	if repoName := domain.SessionRepoName("", c.sess.Repo); repoName != "" {
 		params.Repository = &repoName
 	}
 	if level := creditSwitchLevel(c); level != "" {
