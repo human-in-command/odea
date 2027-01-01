@@ -10,6 +10,7 @@ type StructureCrewJSON struct {
 	Mode         domain.CrewMode                                  `json:"mode"`
 	Holders      map[domain.SeatKey]int                           `json:"holders"`
 	Documents    map[domain.PlanDocumentKey]StructureDocumentJSON `json:"documents,omitempty"`
+	Waiting      *CrewWaitingChangeJSON                           `json:"waiting_change,omitempty"`
 }
 
 func StructureCrewsOf(crews []domain.CrewAtWork, titles map[int64]string) []StructureCrewJSON {
@@ -17,7 +18,7 @@ func StructureCrewsOf(crews []domain.CrewAtWork, titles map[int64]string) []Stru
 	for _, crew := range crews {
 		shown = append(shown, StructureCrewJSON{
 			ID: crew.ID, Name: crew.Name, RepositoryID: crew.RepositoryID, Version: crew.Version, Mode: crew.Mode, Holders: crew.Held,
-			Documents: StructureDocumentsOf(crew.Documents, titles),
+			Documents: StructureDocumentsOf(crew.Documents, titles), Waiting: CrewWaitingChangeOf(crew.Waiting),
 		})
 	}
 	return shown

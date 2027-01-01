@@ -7,6 +7,7 @@ type crewChange struct {
 	target    domain.StructureVersion
 	moves     []domain.CrewMove
 	documents map[domain.PlanDocumentKey]int64
+	onInstall func(domain.Crew)
 }
 
 func (change crewChange) touched() []domain.StructureChangeCrew {

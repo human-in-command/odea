@@ -47,7 +47,7 @@ func (s *Service) Place(ctx context.Context, actor domain.Actor, crewID int64, k
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.tellAndView(ctx, editor, structureID, 0, nil)
+	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: structureID}, nil)
 }
 
 func (s *Service) refuseSeated(ctx context.Context, ownerUserID, sessionID int64) error {

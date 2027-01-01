@@ -100,7 +100,7 @@ func TestRemovingACrewDropsItsAgreementsPG(t *testing.T) {
 	if before := bench.id(count, desk); before != 0 {
 		t.Fatalf("told %d times before", before)
 	}
-	if _, err := bench.structureBench.service().Remove(ctx, bench.owner(), crew, structuresapp.Decision{Reason: "Closed", IsConfirmed: true}); err != nil {
+	if _, err := bench.structureBench.service().Remove(ctx, bench.owner(), crew, structuresapp.Decision{Reason: "Closed", IsAppliedNow: true}); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 	kept, err := bench.crews.FindAgreement(ctx, waiting.ID)

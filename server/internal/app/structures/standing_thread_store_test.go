@@ -16,6 +16,9 @@ type openedThread struct {
 	entered   []int64
 	pins      []domain.CrewPin
 	reserved  bool
+	isClosed  bool
+	left      []int64
+	rewritten []string
 }
 
 type threadStore struct {

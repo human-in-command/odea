@@ -61,14 +61,14 @@ func (bench *structureBench) install(plan domain.StructurePlan, documents map[do
 
 func (bench *structureBench) remove(crew int64) {
 	bench.t.Helper()
-	if _, err := bench.service().Remove(bench.ctx, bench.owner(), crew, structuresapp.Decision{IsConfirmed: true}); err != nil {
+	if _, err := bench.service().Remove(bench.ctx, bench.owner(), crew, structuresapp.Decision{IsAppliedNow: true}); err != nil {
 		bench.t.Fatalf("remove crew %d: %v", crew, err)
 	}
 }
 
 func (bench *structureBench) follow(crew, structure int64) {
 	bench.t.Helper()
-	if _, err := bench.service().Replace(bench.ctx, bench.owner(), crew, structure, 1, structuresapp.Decision{IsConfirmed: true}); err != nil {
+	if _, err := bench.service().Replace(bench.ctx, bench.owner(), crew, structure, 1, structuresapp.Decision{IsAppliedNow: true}); err != nil {
 		bench.t.Fatalf("crew %d follows structure %d: %v", crew, structure, err)
 	}
 }
@@ -190,7 +190,7 @@ func TestACrewOpensItsStandingThreadPG(t *testing.T) {
 	}
 	bench.present(next, seated)
 	bench.present(thread, seated)
-	if left, err := bench.messages().GetThread(ctx, thread); err != nil || left.ReservedTo != 0 || left.State != domain.ThreadStateOpen {
+	if left, err := bench.messages().GetThread(ctx, thread); err != nil || left.ReservedTo != 0 || left.State != domain.ThreadStateClosed {
 		t.Errorf("the thread out of the plan = %+v, %v", left, err)
 	}
 	bench.follow(crew, day)
@@ -201,8 +201,8 @@ func TestACrewOpensItsStandingThreadPG(t *testing.T) {
 	if kept, err := bench.crews.ListStandingThreads(ctx, crew); err != nil || len(kept) != 0 {
 		t.Errorf("a removed crew keeps %+v, %v", kept, err)
 	}
-	if opened, err := bench.crews.ListOpenCrewThreads(ctx, crew); err != nil || len(opened) != 3 {
-		t.Errorf("the threads of a removed crew = %+v, %v, want three left open", opened, err)
+	if opened, err := bench.crews.ListOpenCrewThreads(ctx, crew); err != nil || len(opened) != 1 {
+		t.Errorf("the threads of a removed crew = %+v, %v, want its last one left open", opened, err)
 	}
 }
 
