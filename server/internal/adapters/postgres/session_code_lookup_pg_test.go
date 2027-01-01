@@ -20,7 +20,7 @@ func TestEverySessionCodeLookupReturnsTheCurrentRelayPG(t *testing.T) {
 	}
 	seed := newLineageSeed(t, ctx, pool)
 	other := seed.id(`INSERT INTO users (login, display_name, email) VALUES ('bob', 'Bob', 'bob@example.test') RETURNING id`)
-	if _, err := pool.Exec(ctx, `ALTER TABLE sessions DROP CONSTRAINT sessions_code_key`); err != nil {
+	if _, err := pool.Exec(ctx, `ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_code_key`); err != nil {
 		t.Fatalf("let sessions share a code: %v", err)
 	}
 	relay := func(agent int64, code string) int64 {

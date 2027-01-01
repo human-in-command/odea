@@ -77,10 +77,17 @@ func (s *Service) prepareHandoffQuadruplet(
 			}, nil
 		}
 	}
-	return s.launches.ResolveLaunchQuadruplet(
+	quad, err := s.launches.ResolveLaunchQuadruplet(
 		ctx, sess.OwnerUserID, sess.MachineName, availableInstallations, nil,
 		targetTool, finalModel, preferredProvider, preferredAccountID, ownerAccounts,
 	)
+	if err != nil || quad.Refusal != nil {
+		return quad, err
+	}
+	if inst := toolaccountsapp.FindInstallationByIDOrTool(availableInstallations, quad.InstallationID, targetTool); inst != nil && domain.InstallationAwaitsMajorConfirmation(*inst) {
+		quad.Refusal = domain.HandoffUntestedMajorRefusal(*inst, sess.MachineName)
+	}
+	return quad, nil
 }
 
 // Never falls back to the installation's default tool_account_id on a multi-account mismatch.

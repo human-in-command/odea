@@ -2051,6 +2051,9 @@ export interface Apiv3LaunchRefusalDetails {
   resets_at?: string;
   tool?: string;
   window?: string;
+  tool_version?: string;
+  tested_min?: string;
+  tested_max?: string;
 }
 
 /** Go: odea/shared/apiv3.LaunchResult */
@@ -2147,6 +2150,10 @@ export interface Apiv3MachineInstallation {
   tested_min_version: string | null;
   tested_max_version: string | null;
   compat_status: string;
+  version_major?: string;
+  untested_major?: boolean;
+  major_confirmed_by?: string;
+  major_confirmed_at?: string;
   family: string;
   level: number;
   deprecated: boolean;
@@ -7086,6 +7093,9 @@ export interface DomainLaunchFailedEvent {
   state?: DomainLaunchFailureState;
   target_thread_id?: number;
   tool?: string;
+  tested_max?: string;
+  tested_min?: string;
+  tool_version?: string;
 }
 
 /** Go: odea/server/internal/domain.LaunchFailureState */

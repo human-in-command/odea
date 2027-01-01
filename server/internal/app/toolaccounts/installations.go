@@ -252,6 +252,8 @@ func (s *Service) upsertSingleInstallationInTx(txCtx context.Context, actor doma
 		TestedMinVersion: strings.TrimSpace(item.TestedMinVersion),
 		TestedMaxVersion: strings.TrimSpace(item.TestedMaxVersion),
 		CompatStatus:     compat,
+		VersionMajor:     strings.TrimSpace(item.VersionMajor),
+		UntestedMajor:    item.UntestedMajor && strings.TrimSpace(item.VersionMajor) != "",
 
 		AvailableVersion:   available,
 		AvailableCheckedAt: checkedAt,

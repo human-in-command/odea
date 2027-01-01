@@ -128,27 +128,28 @@ func (h *Handler) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	h.launchThreadSession(w, r, launchapp.LaunchSessionInput{
-		OriginThreadID:   body.OriginThreadID,
-		Machine:          body.Machine,
-		Tool:             body.Tool,
-		Model:            body.Model,
-		Level:            body.Level,
-		ToolAccountID:    body.ToolAccountID,
-		Role:             body.Role,
-		Brief:            httpx.FirstNonEmpty(body.Brief, body.Instruction, body.Message),
-		Repo:             httpx.FirstNonEmpty(body.Repository, body.Project, body.Repo),
-		CWD:              httpx.FirstNonEmpty(body.Folder, body.CWD),
-		Reasoning:        httpx.FirstNonEmpty(body.Reasoning, body.Effort),
-		Isolation:        body.Isolation,
-		PromptCacheTTL:   body.PromptCacheTTL,
-		Confirm:          body.Confirm,
-		ConfirmExhausted: body.ConfirmExhausted,
-		ConfirmRunning:   body.ConfirmRunning,
-		DocIDs:           body.DocIDs,
-		DocReadOnly:      body.DocReadOnly || body.ReadOnly,
-		ApprovedBy:       body.ApprovedBy,
-		Because:          body.Because,
-		OutputSchema:     body.OutputSchema,
+		OriginThreadID:         body.OriginThreadID,
+		Machine:                body.Machine,
+		Tool:                   body.Tool,
+		Model:                  body.Model,
+		Level:                  body.Level,
+		ToolAccountID:          body.ToolAccountID,
+		Role:                   body.Role,
+		Brief:                  httpx.FirstNonEmpty(body.Brief, body.Instruction, body.Message),
+		Repo:                   httpx.FirstNonEmpty(body.Repository, body.Project, body.Repo),
+		CWD:                    httpx.FirstNonEmpty(body.Folder, body.CWD),
+		Reasoning:              httpx.FirstNonEmpty(body.Reasoning, body.Effort),
+		Isolation:              body.Isolation,
+		PromptCacheTTL:         body.PromptCacheTTL,
+		Confirm:                body.Confirm,
+		ConfirmExhausted:       body.ConfirmExhausted,
+		ConfirmUntestedVersion: body.ConfirmUntestedVersion,
+		ConfirmRunning:         body.ConfirmRunning,
+		DocIDs:                 body.DocIDs,
+		DocReadOnly:            body.DocReadOnly || body.ReadOnly,
+		ApprovedBy:             body.ApprovedBy,
+		Because:                body.Because,
+		OutputSchema:           body.OutputSchema,
 	})
 }
 
@@ -159,17 +160,18 @@ func (h *Handler) handleUILaunchThreadSession(writer http.ResponseWriter, reques
 		return
 	}
 	h.launchThreadSession(writer, request, launchapp.LaunchSessionInput{
-		Machine:          body.Machine,
-		Tool:             body.Tool,
-		Model:            body.Model,
-		Level:            body.Level,
-		Role:             body.Role,
-		Brief:            body.Brief,
-		Repo:             body.Repository,
-		CWD:              body.Folder,
-		Reasoning:        body.Reasoning,
-		ConfirmExhausted: body.ConfirmExhausted,
-		OutputSchema:     body.OutputSchema,
+		Machine:                body.Machine,
+		Tool:                   body.Tool,
+		Model:                  body.Model,
+		Level:                  body.Level,
+		Role:                   body.Role,
+		Brief:                  body.Brief,
+		Repo:                   body.Repository,
+		CWD:                    body.Folder,
+		Reasoning:              body.Reasoning,
+		ConfirmExhausted:       body.ConfirmExhausted,
+		ConfirmUntestedVersion: body.ConfirmUntestedVersion,
+		OutputSchema:           body.OutputSchema,
 	})
 }
 
@@ -214,29 +216,30 @@ func (h *Handler) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 		return
 	}
 	h.launchNewThreadSession(w, r, body.NewThread, launchapp.LaunchSessionInput{
-		Starter:          body.Starter,
-		ThreadID:         body.ThreadID,
-		OriginThreadID:   body.OriginThreadID,
-		Machine:          body.Machine,
-		Tool:             body.Tool,
-		Model:            body.Model,
-		Level:            body.Level,
-		ToolAccountID:    body.ToolAccountID,
-		Role:             body.Role,
-		Brief:            httpx.FirstNonEmpty(body.Brief, body.Instruction, body.Message),
-		Repo:             httpx.FirstNonEmpty(body.Repository, body.Project, body.Repo),
-		CWD:              httpx.FirstNonEmpty(body.Folder, body.CWD),
-		Reasoning:        httpx.FirstNonEmpty(body.Reasoning, body.Effort),
-		Isolation:        body.Isolation,
-		PromptCacheTTL:   body.PromptCacheTTL,
-		Confirm:          body.Confirm,
-		ConfirmExhausted: body.ConfirmExhausted,
-		ConfirmRunning:   body.ConfirmRunning,
-		DocIDs:           body.DocIDs,
-		DocReadOnly:      body.DocReadOnly || body.ReadOnly,
-		ApprovedBy:       body.ApprovedBy,
-		Because:          body.Because,
-		OutputSchema:     body.OutputSchema,
+		Starter:                body.Starter,
+		ThreadID:               body.ThreadID,
+		OriginThreadID:         body.OriginThreadID,
+		Machine:                body.Machine,
+		Tool:                   body.Tool,
+		Model:                  body.Model,
+		Level:                  body.Level,
+		ToolAccountID:          body.ToolAccountID,
+		Role:                   body.Role,
+		Brief:                  httpx.FirstNonEmpty(body.Brief, body.Instruction, body.Message),
+		Repo:                   httpx.FirstNonEmpty(body.Repository, body.Project, body.Repo),
+		CWD:                    httpx.FirstNonEmpty(body.Folder, body.CWD),
+		Reasoning:              httpx.FirstNonEmpty(body.Reasoning, body.Effort),
+		Isolation:              body.Isolation,
+		PromptCacheTTL:         body.PromptCacheTTL,
+		Confirm:                body.Confirm,
+		ConfirmExhausted:       body.ConfirmExhausted,
+		ConfirmUntestedVersion: body.ConfirmUntestedVersion,
+		ConfirmRunning:         body.ConfirmRunning,
+		DocIDs:                 body.DocIDs,
+		DocReadOnly:            body.DocReadOnly || body.ReadOnly,
+		ApprovedBy:             body.ApprovedBy,
+		Because:                body.Because,
+		OutputSchema:           body.OutputSchema,
 	})
 }
 
@@ -334,7 +337,7 @@ func (h *Handler) endSession(ctx context.Context, actor domain.Actor, sessionID 
 // reason returns from it.
 func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, body any, reason func() string, expectHibernated func() bool) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	sessionID, err := h.ResolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
+	sessionID, err := h.resolveSessionToEnd(r.Context(), actor, r.PathValue("session_id"))
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

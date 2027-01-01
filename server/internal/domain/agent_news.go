@@ -73,6 +73,7 @@ var agentNews = []AgentNews{
 	{56, "odea propose-setting <subscription> <mode|preferred_tool|prompt_cache_ttl> <value> --why <text> --thread <id> (newer connector) asks your owner to change a subscription setting: the human decides on a card, nothing changes before."},
 	{57, "odea doc take / release <thread> <n>.<panel>: when several agents write one document, each takes the panels it writes (newer connector). odea doc add <thread> <n> --title \"Costs\" --to-write announces a panel to write; an edit keeps its title; --confirm takes over a panel someone else writes."},
 	{58, "odea doc ready is refused (draft_in_progress, nothing changes) while a panel is still to write or being written (newer connector): take, write or release it, or deliver with odea doc ready <thread> <n> --confirm. Delivery by another agent while the owner's session is alive carries a warning."},
+	{59, "A session that hands over now passes its code on: several sessions may share a code, only the number is unique. Keep a number where you need one session; ending a session by a shared code gets 409 session_ambiguous."},
 }
 
 func AgentNewsCatalog() []AgentNews {

@@ -24,7 +24,6 @@ export const TEXTS: Record<string, string> = {
   'setup.page_title': 'Odea — First-Run Setup',
   'setup.title': 'First-Run Setup — Create the admin account',
   'setup.name': 'Display name (e.g. Emma Moreau)',
-  'setup.org': 'Organization (e.g. Helios Studio)',
   'setup.email': 'Email address',
   'setup.login': 'Short handle (e.g. emma)',
   'setup.code': 'Access code (8 chars min.)',

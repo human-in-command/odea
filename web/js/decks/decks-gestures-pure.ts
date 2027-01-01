@@ -2,6 +2,7 @@ import { anchorToSend, choicesElsewhere, passageLeft, typedAnswers } from './dec
 import { conflict, mergeBlockUpdate, mergeConflict, replaceBlock } from './decks-merge-pure.ts';
 import { blockChoices, clickStatus } from './decks-choices-pure.ts';
 import { sendClears } from './decks-review-pure.ts';
+import { toldNewer } from './decks-version-pure.ts';
 import { roundAfterGesture } from './decks-round-pure.ts';
 import { archivedDocumentMessage } from '../documents/documents-paths-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
@@ -18,7 +19,7 @@ export type GestureDoc = import('../documents/documents-names-pure.ts').DocLine 
 export type GestureState = {
   doc: GestureDoc | null, blocks: DeckBlock[], busy: boolean, sending: Set<number>, later: Set<number>, notes: Map<number, string>,
   run: SendRun | null, listing: Listing | null, sendReply: unknown, menu: boolean, sig: string,
-  selectedRound: number | null, heldRound: number | null,
+  selectedRound: number | null, heldRound: number | null, toldRound?: number | null,
   cardPassage: { block: number, anchor?: Anchor } | null, typedAnchors: Map<number, unknown>,
 };
 
@@ -45,7 +46,7 @@ export type GestureEvent =
 export type GestureEffect =
   | { type: 'post_panel_remark', block: number, text: string, anchor: Anchor | null }
   | { type: 'post_document_remark', text: string }
-  | { type: 'post_feedback', round: number | undefined }
+  | { type: 'post_feedback', round: number | undefined, told?: number }
   | { type: 'post_list', action: ListAction, round: number | undefined }
   | { type: 'post_status', block: number, status: string, version: number | undefined, round: number | undefined }
   | { type: 'post_note', block: number, text: string, anchor: Anchor | null }
@@ -75,7 +76,8 @@ function nextSend(state: GestureState, run: SendRun, drafts: DraftReader, before
   }
   const text = run.stage === 'feedback' ? '' : drafts.readDocument().trim();
   if (text) return { state: { ...state, run: { ...run, stage: 'document', sentDocument: text } }, effects: [...before, { type: 'post_document_remark', text }] };
-  return { state: { ...state, run: { ...run, stage: 'feedback' } }, effects: [...before, { type: 'post_feedback', round: state.doc?.round }] };
+  const told = state.toldRound ? { told: state.toldRound } : {};
+  return { state: { ...state, run: { ...run, stage: 'feedback' } }, effects: [...before, { type: 'post_feedback', round: state.doc?.round, ...told }] };
 }
 
 function sendStep(state: GestureState, event: Extract<GestureEvent, { type: 'send_pressed' | 'panel_remark_confirmed' | 'document_remark_confirmed' }>): GestureStep {
@@ -102,6 +104,8 @@ function sendOutcome(state: GestureState, event: Extract<GestureEvent, { type: '
   if (!run) return same(state);
   const idle = { ...state, busy: false, run: null };
   if (event.type === 'send_refused') {
+    const held = { doc: state.doc, sig: state.sig, selectedRound: null, heldRound: state.heldRound, toldRound: null };
+    if (toldNewer(held, event.refusal)) return { state: { ...idle, heldRound: held.heldRound, toldRound: held.toldRound }, effects: [{ type: 'redraw' }, { type: 'read_deck' }] };
     const panel = run.stage === 'panels' && run.panels[0] ? run.panels[0].id : null;
     return { state: idle, effects: [{ type: 'redraw' }, { type: 'show_refusal', refusal: event.refusal, panel }] };
   }

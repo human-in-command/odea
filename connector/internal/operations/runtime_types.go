@@ -162,28 +162,29 @@ func (m *orderedMap[T]) UnmarshalJSON(data []byte) error {
 }
 
 type launchRequestBody struct {
-	Machine          string          `json:"machine"`
-	Tool             string          `json:"tool,omitempty"`
-	Role             *string         `json:"role"`
-	Level            string          `json:"level,omitempty"`
-	ToolAccountID    int64           `json:"tool_account_id,omitempty"`
-	Repository       string          `json:"repository,omitempty"`
-	Folder           string          `json:"folder,omitempty"`
-	Model            *string         `json:"model,omitempty"`
-	Reasoning        string          `json:"reasoning,omitempty"`
-	Isolation        string          `json:"isolation,omitempty"`
-	PromptCacheTTL   string          `json:"prompt_cache_ttl,omitempty"`
-	Confirm          bool            `json:"confirm,omitempty"`
-	ConfirmExhausted bool            `json:"confirm_exhausted,omitempty"`
-	ConfirmRunning   bool            `json:"confirm_running,omitempty"`
-	ApprovedBy       int64           `json:"approved_by,omitempty"`
-	Because          string          `json:"because,omitempty"`
-	DocIDs           []int64         `json:"doc_ids,omitempty"`
-	DocReadonly      bool            `json:"doc_readonly,omitempty"`
-	Brief            string          `json:"brief,omitempty"`
-	OutputSchema     json.RawMessage `json:"output_schema,omitempty"`
-	NewThread        *newThreadBody  `json:"new_thread,omitempty"`
-	ThreadID         int64           `json:"thread_id,omitempty"`
+	Machine                string          `json:"machine"`
+	Tool                   string          `json:"tool,omitempty"`
+	Role                   *string         `json:"role"`
+	Level                  string          `json:"level,omitempty"`
+	ToolAccountID          int64           `json:"tool_account_id,omitempty"`
+	Repository             string          `json:"repository,omitempty"`
+	Folder                 string          `json:"folder,omitempty"`
+	Model                  *string         `json:"model,omitempty"`
+	Reasoning              string          `json:"reasoning,omitempty"`
+	Isolation              string          `json:"isolation,omitempty"`
+	PromptCacheTTL         string          `json:"prompt_cache_ttl,omitempty"`
+	Confirm                bool            `json:"confirm,omitempty"`
+	ConfirmExhausted       bool            `json:"confirm_exhausted,omitempty"`
+	ConfirmUntestedVersion bool            `json:"confirm_untested_version,omitempty"`
+	ConfirmRunning         bool            `json:"confirm_running,omitempty"`
+	ApprovedBy             int64           `json:"approved_by,omitempty"`
+	Because                string          `json:"because,omitempty"`
+	DocIDs                 []int64         `json:"doc_ids,omitempty"`
+	DocReadonly            bool            `json:"doc_readonly,omitempty"`
+	Brief                  string          `json:"brief,omitempty"`
+	OutputSchema           json.RawMessage `json:"output_schema,omitempty"`
+	NewThread              *newThreadBody  `json:"new_thread,omitempty"`
+	ThreadID               int64           `json:"thread_id,omitempty"`
 }
 
 type newThreadBody struct {

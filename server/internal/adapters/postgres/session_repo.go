@@ -158,6 +158,9 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 	)
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		q := QuerierFromContext(txCtx, r.pool)
+		if err := reserveSessionCode(txCtx, q, s.Code); err != nil {
+			return err
+		}
 		if err := q.QueryRow(txCtx, `
 		INSERT INTO sessions (
 			agent_id, code, role, session_key, adapter, wake_mode,
@@ -189,7 +192,7 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 		return err
 	})
 	if err != nil {
-		if isUniqueViolation(err) {
+		if isUniqueViolation(err) || errors.Is(err, domain.ErrConflict) {
 			return domain.Session{}, fmt.Errorf("create session: %w", domain.ErrConflict)
 		}
 		return domain.Session{}, fmt.Errorf("create session: %w", err)

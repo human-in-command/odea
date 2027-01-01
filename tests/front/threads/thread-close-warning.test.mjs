@@ -105,7 +105,7 @@ function makeEl(tagName) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
     },
-    click() {
+    click() { if (this.disabled || this.getAttribute?.('disabled') != null) return;
       for (const fn of listeners.get('click') || []) fn({ type: 'click', target: el, preventDefault() {} });
     },
     focus() {},
