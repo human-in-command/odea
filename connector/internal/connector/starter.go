@@ -45,7 +45,11 @@ func newStarterStore(home, statePath string) *starterStore {
 }
 
 func gitInit(dir string) error {
-	cmd := exec.Command("git", "-C", dir, "init", "--quiet")
+	git := findGit()
+	if git == "" {
+		return fmt.Errorf("git init: git not found")
+	}
+	cmd := exec.Command(git, "-C", dir, "init", "--quiet")
 	cmd.Stdin = nil
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("git init: %w: %s", err, out)
@@ -103,8 +107,11 @@ func (s *starterStore) ensure() (string, error) {
 	target := s.target()
 	if s.is(target) {
 		s.mu.Lock()
-		_ = s.makeRepository(target)
+		err := s.makeRepository(target)
 		s.mu.Unlock()
+		if err != nil {
+			return "", contract.NewFailure("cannot prepare the starter folder: %v", err)
+		}
 		return s.record(), nil
 	}
 	s.mu.Lock()
@@ -140,16 +147,18 @@ func (s *starterStore) ensure() (string, error) {
 }
 
 func findGit() string {
-	if p, err := exec.LookPath("git"); err == nil {
+	return findGitIn(runtime.GOOS, exec.LookPath, os.Stat)
+}
+
+func findGitIn(goos string, lookPath func(string) (string, error), stat func(string) (os.FileInfo, error)) string {
+	if p, err := lookPath("git"); err == nil {
 		return p
 	}
-	candidates := []string{}
-	if runtime.GOOS == "windows" {
-		candidates = append(candidates, `C:\Program Files\Git\cmd\git.exe`, `C:\Program Files (x86)\Git\cmd\git.exe`)
-	}
-	for _, c := range candidates {
-		if _, err := os.Stat(c); err == nil {
-			return c
+	if goos == "windows" {
+		for _, c := range []string{`C:\Program Files\Git\cmd\git.exe`, `C:\Program Files (x86)\Git\cmd\git.exe`} {
+			if _, err := stat(c); err == nil {
+				return c
+			}
 		}
 	}
 	return ""

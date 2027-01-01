@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -413,3 +414,42 @@ func TestResolveLaunchFolderHiddenOrExcludedWindows(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
+
+func TestRecordedStarterWithoutRepositoryFailsWhenGitInitFails(t *testing.T) {
+	store, _ := fakeStore(t)
+	path, err := store.ensure()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(path, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	store.gitInit = func(string) error { return errors.New("boom") }
+	if _, err := store.ensure(); err == nil {
+		t.Fatal("a recorded starter folder without its repository was accepted")
+	}
+	if !store.is(path) || !isRealDir(path) {
+		t.Fatal("the recorded starter folder was removed or no longer recognised")
+	}
+}
+
+func TestFindGitFallsBackToWindowsInstallPaths(t *testing.T) {
+	installed := `C:\Program Files (x86)\Git\cmd\git.exe`
+	noPath := func(string) (string, error) { return "", exec.ErrNotFound }
+	stat := func(name string) (os.FileInfo, error) {
+		if name == installed {
+			return nil, nil
+		}
+		return nil, os.ErrNotExist
+	}
+	if got := findGitIn("windows", noPath, stat); got != installed {
+		t.Fatalf("windows fallback = %q, want %q", got, installed)
+	}
+	if got := findGitIn("linux", noPath, stat); got != "" {
+		t.Fatalf("linux without git = %q, want none", got)
+	}
+	found := func(string) (string, error) { return "/usr/bin/git", nil }
+	if got := findGitIn("windows", found, stat); got != "/usr/bin/git" {
+		t.Fatalf("git on PATH = %q, want the PATH one", got)
+	}
+}
