@@ -1,0 +1,108 @@
+package domain
+
+type CrewWork struct {
+	CrewID      int64
+	StructureID int64
+	Version     int
+	Situation   CrewSituation
+	Choices     []LevelModelChoice
+}
+
+func (work CrewWork) Observe(asked AskedGesture, around GestureSurroundings) []StructureObservation {
+	var observed []StructureObservation
+	for _, gesture := range work.gesturesOf(asked, around) {
+		answer := JudgeStructureGesture(work.Situation, gesture)
+		if answer.Reason == StructureReasonNotConcerned {
+			continue
+		}
+		author := work.Situation.classify(gesture.By)
+		observed = append(observed, StructureObservation{
+			CrewID: work.CrewID, StructureID: work.StructureID, Version: work.Version,
+			Gesture: gesture.Kind, Verdict: answer.Verdict, Reason: answer.Reason, Ground: answer.Ground,
+			AuthorParty: author.Party, AuthorSeat: work.Situation.baseSeat(author), AuthorLineage: author.Lineage,
+			ThreadID: asked.Thread,
+		})
+	}
+	return observed
+}
+
+func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) []StructureGesture {
+	gesture := StructureGesture{
+		Kind: asked.Kind, By: around.find(asked.By).memberOf(work.CrewID), Thread: around.threadSeenBy(work.CrewID, asked.Thread),
+	}
+	switch asked.Kind {
+	case StructureGestureOpenThread:
+		for _, named := range asked.Named {
+			gesture.Named = append(gesture.Named, around.find(named).memberOf(work.CrewID))
+		}
+		gesture.Thread = CrewThread{}
+		if work.Situation.baseSeat(gesture.By) == "" {
+			gesture.Target = work.Situation.Plan.seatAskedToOpen(gesture.Named)
+		}
+		return []StructureGesture{gesture}
+	case StructureGestureLaunchSession:
+		return work.launching(asked, gesture)
+	case StructureGestureChangeLevel:
+		return work.changingLevel(asked, around, gesture)
+	case StructureGestureEnterThread, StructureGestureLeaveThread, StructureGestureQuestionOwner, StructureGestureCloseThread,
+		StructureGestureWake, StructureGestureRenameThread, StructureGestureReopenThread, StructureGestureReply, StructureGestureAlertAbove:
+	}
+	if len(asked.Targets) == 0 {
+		return []StructureGesture{gesture}
+	}
+	gestures := make([]StructureGesture, 0, len(asked.Targets))
+	for _, target := range asked.Targets {
+		gesture.Target = around.find(target).memberOf(work.CrewID)
+		gestures = append(gestures, work.named(gesture))
+	}
+	return gestures
+}
+
+func (work CrewWork) named(gesture StructureGesture) StructureGesture {
+	isWake := gesture.Kind == StructureGestureWake || gesture.Kind == StructureGestureAlertAbove
+	switch {
+	case isWake && gesture.Target.Party == PlanPartyOwner && gesture.Target.Account == work.Situation.Owner:
+		gesture.Kind, gesture.Target = StructureGestureQuestionOwner, CrewMember{}
+	case gesture.Kind == StructureGestureAlertAbove && !work.Situation.alertsAbove(gesture):
+		gesture.Kind = StructureGestureWake
+	}
+	return gesture
+}
+
+func (work CrewWork) launching(asked AskedGesture, launch StructureGesture) []StructureGesture {
+	launched := CrewMember{Party: PlanPartyOwnerAgents, Account: work.Situation.Owner}
+	entry := StructureGesture{Kind: StructureGestureEnterThread, By: launch.By, Thread: launch.Thread}
+	launch.Thread, launch.Level = CrewThread{}, asked.Run.levelWith(work.Choices)
+	if asked.Seat != "" {
+		launched = CrewMember{Party: PlanPartySeat, Seat: asked.Seat}
+		launch.Target = launched
+	}
+	entry.Target = launched
+	if !entry.Thread.isNamed() {
+		return []StructureGesture{launch}
+	}
+	return []StructureGesture{launch, entry}
+}
+
+func (work CrewWork) changingLevel(asked AskedGesture, around GestureSurroundings, change StructureGesture) []StructureGesture {
+	var changes []StructureGesture
+	change.Thread, change.Level = CrewThread{}, asked.Run.levelWith(work.Choices)
+	for _, target := range asked.Targets {
+		change.Target = around.find(target).memberOf(work.CrewID)
+		if work.Situation.session(change.Target.Lineage).Level != change.Level {
+			changes = append(changes, change)
+		}
+	}
+	return changes
+}
+
+func (plan StructurePlan) seatAskedToOpen(named []CrewMember) CrewMember {
+	asked := CrewMember{}
+	for _, member := range named {
+		seat, known := plan.seat(member.Seat)
+		if known && (asked.Seat == "" || seat.Above == "") {
+			asked = CrewMember{Party: PlanPartySeat, Seat: member.Seat}
+		}
+	}
+	return asked
+}

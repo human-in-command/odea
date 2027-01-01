@@ -106,13 +106,10 @@ func (replay structureReplay) opening(recorded RecordedGesture, gesture Structur
 	}
 	gesture.Template, gesture.Thread = gesture.Thread.Key, CrewThread{}
 	for _, named := range recorded.Named {
-		member := replay.lineages.identify(named, nil, recorded.At)
-		gesture.Named = append(gesture.Named, member)
-		seat, known := replay.plan.seat(member.Seat)
-		isTop := known && seat.Above == ""
-		if replay.lineages.baseSeat(gesture.By.Lineage) == "" && known && (gesture.Target.Seat == "" || isTop) {
-			gesture.Target = CrewMember{Party: PlanPartySeat, Seat: member.Seat}
-		}
+		gesture.Named = append(gesture.Named, replay.lineages.identify(named, nil, recorded.At))
+	}
+	if replay.lineages.baseSeat(gesture.By.Lineage) == "" {
+		gesture.Target = replay.plan.seatAskedToOpen(gesture.Named)
 	}
 	return []StructureGesture{gesture}
 }
