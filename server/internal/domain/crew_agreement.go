@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"bytes"
+	"time"
+)
 
 type CrewAgreement struct {
 	NeededAgreement
@@ -25,5 +28,10 @@ func (agreement CrewAgreement) WithoutRequest() CrewAgreement {
 }
 
 func (agreement CrewAgreement) IsSameAs(other CrewAgreement) bool {
-	return agreement.Asker.Lineage == other.Asker.Lineage && agreement.Request == other.Request
+	mine, err := ReadKeptGesture(agreement.Request)
+	if err != nil {
+		return false
+	}
+	theirs, err := ReadKeptGesture(other.Request)
+	return err == nil && agreement.Asker.Lineage == other.Asker.Lineage && mine.Call == theirs.Call && bytes.Equal(mine.Input, theirs.Input)
 }

@@ -360,6 +360,26 @@ func TestAskingAgainTellsWhoAnswersNow(t *testing.T) {
 	}
 }
 
+func TestTheSameGestureWaitsOnceWhenItsTargetIsNamedAnotherWay(t *testing.T) {
+	desk, store, _ := newDesk(t)
+	removal := bySeat()
+	for _, address := range []string{"reviewer@host#ab12", "reviewer@host#cd34"} {
+		removal.Targets = []domain.AgreementTarget{{Asked: domain.RecordedActor{Agent: 80}, Address: address}}
+		_ = desk.AskAgreement(t.Context(), removal, closer)
+	}
+	if len(store.agreements) != 1 || strings.Count(store.told[50], "Agreement 1") != 1 {
+		t.Errorf("%d agreements wait, the lead reads %q", len(store.agreements), store.told[50])
+	}
+	other := closer
+	other.Input = []byte(`{"ThreadID":8}`)
+	_ = desk.AskAgreement(t.Context(), removal, other)
+	other.Call = domain.KeptCallReopenThread
+	_ = desk.AskAgreement(t.Context(), removal, other)
+	if len(store.agreements) != 3 {
+		t.Errorf("%d agreements wait, want one for each gesture", len(store.agreements))
+	}
+}
+
 func TestAnUnreadableAgreementHidesNoOther(t *testing.T) {
 	desk, store, _ := newDesk(t)
 	toOwner := needed(domain.CrewMember{Party: domain.PlanPartyOwner})
