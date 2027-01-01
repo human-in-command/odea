@@ -38,6 +38,7 @@ type DeclarationInstallation struct {
 	OrderedCapabilities
 	Repositories     []DeclarationRepo            `json:"repositories"`
 	Permission       string                       `json:"permission"`
+	PermissionEffect apiv3.PermissionEffect       `json:"permission_effect,omitempty"`
 	Models           []any                        `json:"models"`
 	Stale            []StaleDeclarationEntry      `json:"stale"`
 	Gaps             []DeclarationGap             `json:"gaps"`
