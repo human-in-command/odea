@@ -325,16 +325,21 @@ func TestAnAgentAsksToSwitchAMode(t *testing.T) {
 	if err != nil || store.changes[4].State != domain.StructureChangeOutdated {
 		t.Fatalf("asked again = %+v, %v", again.Request, err)
 	}
-	if err := service.Accept(ctx, alice, 3, Decision{}); err != nil || store.changes[5].State != domain.StructureChangePending {
-		t.Fatalf("a newer version overtakes the request about the mode: %v, %+v", err, store.changes[5])
+	if err := service.Accept(ctx, alice, 3, Decision{}); err != nil || store.changes[5].State != domain.StructureChangeOutdated {
+		t.Fatalf("the request about the mode outlives a newer version: %v, %+v", err, store.changes[5])
 	}
-	if err := service.Accept(ctx, alice, again.Request.ID, Decision{}); err != nil {
+	wantRefusal(t, "accept it all the same", service.Accept(ctx, alice, again.Request.ID, Decision{}), apiv3.CodeAlreadyResolved)
+	last, err := service.SwitchMode(ctx, helper, 1, domain.CrewBlocks, "It held a week")
+	if err != nil || last.Request == nil {
+		t.Fatalf("asked on the newer version = %+v, %v", last.Request, err)
+	}
+	if err := service.Accept(ctx, alice, last.Request.ID, Decision{}); err != nil {
 		t.Fatalf("accept: %v", err)
 	}
-	if store.crews[0].Mode != domain.CrewBlocks || store.crews[0].Version != 2 || store.crews[1].Mode != domain.CrewObserves || !strings.Contains(store.told[helper.SessionID], `the crew "Shop" is now in block`) {
+	if store.crews[0].Mode != domain.CrewBlocks || store.crews[0].Version != 2 || store.crews[1].Mode != domain.CrewObserves || !strings.Contains(store.told[helper.SessionID], `the crew "Shop" is now in block mode`) {
 		t.Errorf("switched = %+v, told %q", store.crews, store.told[helper.SessionID])
 	}
-	if settled := store.changes[5]; settled.Crews[0].FormerMode != domain.CrewObserves || settled.Crews[0].Mode != domain.CrewBlocks || settled.State != domain.StructureChangeApplied {
+	if settled := store.changes[6]; settled.Crews[0].FormerMode != domain.CrewObserves || settled.Crews[0].Mode != domain.CrewBlocks || settled.State != domain.StructureChangeApplied {
 		t.Errorf("settled = %+v", settled)
 	}
 }

@@ -48,15 +48,14 @@ func (change StructureChangeRecord) StillStands(target StructureRecord, crews ma
 	case CrewChangeRemove:
 		return change.findsItsCrews(crews)
 	case CrewChangeSwitchMode:
-		return change.findsItsModes(crews)
+		return change.findsItsCrews(crews) && change.findsItsModes(crews)
 	}
 	return false
 }
 
 func (change StructureChangeRecord) findsItsModes(crews map[int64]Crew) bool {
 	return !slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool {
-		crew, known := crews[touched.CrewID]
-		return !known || crew.RemovedAt != nil || crew.StructureID != touched.FormerStructureID || crew.Mode != touched.FormerMode
+		return crews[touched.CrewID].Mode != touched.FormerMode
 	})
 }
 
@@ -154,7 +153,7 @@ func (change StructureChangeRecord) whatWasApplied() string {
 		return "the crew is removed"
 	case CrewChangeSwitchMode:
 		if len(change.Crews) > 0 {
-			return fmt.Sprintf("the crew %q is now in %s", change.Crews[0].CrewName, change.Crews[0].Mode)
+			return fmt.Sprintf("the crew %q is now in %s mode", change.Crews[0].CrewName, change.Crews[0].Mode)
 		}
 	}
 	return "it applies now"

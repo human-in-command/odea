@@ -54,7 +54,7 @@ func TestIsolationRereadFromJob(t *testing.T) {
 }
 
 func TestResumeInputWithoutMode(t *testing.T) {
-	c := strings.Join(BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "", "", "msg"), " ")
+	c := strings.Join(BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "", ""), " ")
 	if strings.Contains(c, "--settings") {
 		t.Errorf("entrée d'avant l'option : %s", c)
 	}

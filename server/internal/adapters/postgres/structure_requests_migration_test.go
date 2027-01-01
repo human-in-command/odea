@@ -11,13 +11,13 @@ import (
 	"odea/server/internal/domain"
 )
 
-func TestStructureRequestsMigration000167(t *testing.T) {
+func TestStructureRequestsMigration000168(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000167_")); err != nil {
-		t.Fatalf("migrate pre-000167: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000168_")); err != nil {
+		t.Fatalf("migrate pre-000168: %v", err)
 	}
 	seed := newLineageSeed(t, ctx, pool)
 	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
@@ -25,11 +25,11 @@ func TestStructureRequestsMigration000167(t *testing.T) {
 	former := seed.id(`INSERT INTO structure_changes (structure_id, version_number, gesture, reason) VALUES ($1, 1, 'install', 'Opening') RETURNING id`, structure)
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000167: %v", err)
+		t.Fatalf("migrate 000168: %v", err)
 	}
-	body, err := fs.ReadFile(migrations.FS, "000167_structure_requests.sql")
+	body, err := fs.ReadFile(migrations.FS, "000168_structure_requests.sql")
 	if err != nil {
-		t.Fatalf("read 000167: %v", err)
+		t.Fatalf("read 000168: %v", err)
 	}
 	pgExec(t, ctx, pool, string(body))
 	if kept := seed.id(`SELECT count(*) FROM structure_changes WHERE id = $1 AND state = 'applied' AND closed_at IS NULL AND reason = 'Opening'`, former); kept != 1 {
