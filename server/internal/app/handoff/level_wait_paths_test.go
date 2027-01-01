@@ -225,18 +225,17 @@ func TestMaxLevelApprovalOnAHandoffRequest(t *testing.T) {
 
 func TestMaxLevelApprovalWhenAHandoffStarts(t *testing.T) {
 	const kept, top = "claude-sonnet-5-6", "claude-fable-5-2"
-	asked := domain.Handoff{Reason: "relay", RequesterKind: domain.RequesterKindAgent}
-	paths := map[string]func(*Service, *levelWaitRepo, domain.SessionDetail, handoffParameters) (preparedHandoff, error){
-		"deposit": func(svc *Service, _ *levelWaitRepo, sess domain.SessionDetail, params handoffParameters) (preparedHandoff, error) {
+	paths := map[string]func(*Service, *levelWaitRepo, domain.SessionDetail, domain.Handoff, handoffParameters) (preparedHandoff, error){
+		"deposit": func(svc *Service, _ *levelWaitRepo, sess domain.SessionDetail, asked domain.Handoff, params handoffParameters) (preparedHandoff, error) {
 			return svc.prepareHandoffDepositLaunch(context.Background(), waitingActor(sess), sess, asked, params)
 		},
-		"rescue": func(svc *Service, _ *levelWaitRepo, sess domain.SessionDetail, params handoffParameters) (preparedHandoff, error) {
+		"rescue": func(svc *Service, _ *levelWaitRepo, sess domain.SessionDetail, asked domain.Handoff, params handoffParameters) (preparedHandoff, error) {
 			return svc.rescueHandoffSetup(context.Background(), sess, asked, params)
 		},
-		"wake": func(svc *Service, _ *levelWaitRepo, sess domain.SessionDetail, params handoffParameters) (preparedHandoff, error) {
+		"wake": func(svc *Service, _ *levelWaitRepo, sess domain.SessionDetail, asked domain.Handoff, params handoffParameters) (preparedHandoff, error) {
 			return svc.wakeSetup(context.Background(), sess, asked, params)
 		},
-		"chosen again": func(svc *Service, repo *levelWaitRepo, sess domain.SessionDetail, params handoffParameters) (preparedHandoff, error) {
+		"chosen again": func(svc *Service, repo *levelWaitRepo, sess domain.SessionDetail, asked domain.Handoff, params handoffParameters) (preparedHandoff, error) {
 			repo.installations[0].Capabilities = []byte(`{"state":"confirmed","models":["claude-fable-5-2"]}`)
 			spare := repo.toolAccounts[0]
 			spare.ID, spare.Suspended = spare.ID+1, true
@@ -247,18 +246,20 @@ func TestMaxLevelApprovalWhenAHandoffStarts(t *testing.T) {
 		},
 	}
 	for name, path := range paths {
-		for _, approver := range []int64{0, 9} {
-			svc, repo, sess := maxWaitService(t)
-			svc.gestures = seatRule{}
-			repo.installations[0].Capabilities = []byte(`{"state":"confirmed"}`)
-			params := handoffParameters{Tool: "claude-code", Model: top, Level: "max", ToolNamed: true, RequesterNamed: true, ApprovedBy: approver}
-			want := kept
-			if approver > 0 {
-				want = top
-			}
-			prep, err := path(svc, repo, sess, params)
-			if err != nil || prep.Model != want {
-				t.Errorf("%s, approved by %d: model %q, %v, want %q", name, approver, prep.Model, err, want)
+		for _, kind := range []apiv3.RequesterKind{domain.RequesterKindAgent, domain.RequesterKindOperator, domain.RequesterKindHuman} {
+			for _, approver := range []int64{0, 9} {
+				svc, repo, sess := maxWaitService(t)
+				svc.gestures = seatRule{}
+				repo.installations[0].Capabilities = []byte(`{"state":"confirmed"}`)
+				params := handoffParameters{Tool: "claude-code", Model: top, Level: "max", ToolNamed: true, RequesterNamed: true, ApprovedBy: approver}
+				want := kept
+				if approver > 0 || kind == domain.RequesterKindHuman {
+					want = top
+				}
+				prep, err := path(svc, repo, sess, domain.Handoff{Reason: "relay", RequesterKind: kind}, params)
+				if err != nil || prep.Model != want {
+					t.Errorf("%s, %s, approved by %d: model %q, %v, want %q", name, kind, approver, prep.Model, err, want)
+				}
 			}
 		}
 	}

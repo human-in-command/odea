@@ -25,7 +25,7 @@ func (prep preparedHandoff) judgedForMax(asked RequestHandoffInput) preparedHand
 }
 
 func (s *Service) departBelowMax(ctx context.Context, sess domain.SessionDetail, claimed domain.Handoff, stored handoffParameters, prep *preparedHandoff) (bool, error) {
-	if claimed.RequesterKind != domain.RequesterKindAgent || stored.ApprovedBy > 0 {
+	if claimed.RequesterKind == domain.RequesterKindHuman || stored.ApprovedBy > 0 {
 		return false, nil
 	}
 	choices, legacy, err := s.accounts.LevelConfigOf(ctx, sess.OwnerUserID)
