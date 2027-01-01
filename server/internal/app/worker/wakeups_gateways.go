@@ -112,9 +112,23 @@ func (s *Service) processDueWakeups(ctx context.Context, now time.Time) (int, []
 			return err
 		}
 		for _, w := range due {
-			outcome, err := s.processDueWakeup(txCtx, w, now)
+			// A savepoint rolls back a partial delivery without releasing the batch locks.
+			var outcome dueWakeupOutcome
+			var deliveryErr error
+			err := s.tx.WithinTx(txCtx, func(wakeupCtx context.Context) error {
+				outcome, deliveryErr = s.processDueWakeup(wakeupCtx, w, now)
+				return deliveryErr
+			})
 			if err != nil {
-				return err
+				if deliveryErr == nil || txCtx.Err() != nil {
+					return err
+				}
+				s.logger.Warn("scheduled wakeup failed",
+					slog.Int64("wakeup_id", w.ID),
+					slog.Int64("thread_id", w.ThreadID),
+					slog.String("error", err.Error()),
+				)
+				continue
 			}
 			total += outcome.totalDelta
 			if outcome.firedThreadID != 0 {
