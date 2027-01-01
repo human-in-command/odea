@@ -23,3 +23,4 @@ say "http address once HTTPS is on: $(site http "$name" /healthz)"
 say "redeployment: $(deploy "$id")"; healthy "$project"; sleep 4
 say "after it: me with the same cookie $(site https "$name" /api/v3/ui/me), login $(site https "$name" /api/v3/ui/login -d "$(login emma)")"
 say "volumes: $(sudo docker volume ls -q | grep agora | sed "s/$project/APP/" | tr '\n' ' ')"
+/tmp/venv/bin/python "$1/.github/trial/person.py" "https://$name" after-redeployment | sed "s/$name/HOST/g" | tee -a "$GITHUB_STEP_SUMMARY"

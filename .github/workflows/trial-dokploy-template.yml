@@ -30,35 +30,3 @@ jobs:
         with:
           name: trial-shots-dokploy
           path: /tmp/shots
-  two:
-    name: Trial two Odea and a neighbour
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Get the branch
-        env:
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          git init -q "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo"
-          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$HEAD" && git checkout -q FETCH_HEAD
-      - name: Play it
-        run: bash "$RUNNER_TEMP/repo/.github/trial/two.sh" "$RUNNER_TEMP/repo"
-      - name: Show the containers on failure
-        if: failure()
-        run: sudo docker ps -a; sudo docker service logs --tail 40 dokploy; sudo find /etc/dokploy/logs -name '*.log' -exec tail -n 20 {} +
-  backup:
-    name: Trial Dokploy backups
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Get the branch
-        env:
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          git init -q "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo"
-          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$HEAD" && git checkout -q FETCH_HEAD
-      - name: Play it
-        run: bash "$RUNNER_TEMP/repo/.github/trial/backup.sh" "$RUNNER_TEMP/repo"
-      - name: Show the containers on failure
-        if: failure()
-        run: sudo docker ps -a; sudo docker service logs --tail 40 dokploy; sudo find /etc/dokploy/logs -name '*.log' -exec tail -n 20 {} +

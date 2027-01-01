@@ -26,9 +26,12 @@ def see(step):
 def fill(values, button):
     for name, value in values.items():
         box = browser.find_element(By.ID, name)
-        if box.is_displayed():
-            box.clear()
+        if box.is_displayed() and box.get_attribute("value") != value:
+            box.click()
+            time.sleep(0.3)
             box.send_keys(value)
+            if box.get_attribute("value") != value:
+                raise SystemExit(f"{name} was not typed as asked")
     browser.find_element(By.ID, button).click()
 
 
