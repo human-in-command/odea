@@ -17,6 +17,6 @@ func (origin *StructureOrigin) Shown() *apiv3.StructureOrigin {
 	}
 	return &apiv3.StructureOrigin{
 		CrewID: origin.CrewID, StructureID: origin.StructureID, Version: origin.Version,
-		Kind: apiv3.StructureOriginKind(origin.Kind), Key: origin.Key, Constraint: origin.Constraint,
+		Kind: apiv3.StructureOriginKind(origin.Kind), Key: origin.Key, Constraint: apiv3.StructureOriginConstraint(origin.Constraint),
 	}
 }

@@ -19,9 +19,11 @@ func (quietThreads) OpenStandingThread(context.Context, domain.CrewThreadOrigin,
 
 func (quietThreads) LeaveStandingThreads(context.Context, []int64, time.Time) error { return nil }
 
-func (quietThreads) ReserveThreadsToOwner(context.Context, int64, []domain.PlanThreadKey) error {
+func (quietThreads) ReserveThreadsToOwner(context.Context, int64, []domain.PlanThreadKey, time.Time) error {
 	return nil
 }
+
+func (quietThreads) EnterOwner(context.Context, int64, int64, time.Time) error { return nil }
 
 func (quietThreads) EnterStandingThread(context.Context, int64, []int64, time.Time) error { return nil }
 

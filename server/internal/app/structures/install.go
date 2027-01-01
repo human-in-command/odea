@@ -46,7 +46,7 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 		if err := s.saveDocuments(txCtx, editor, crew.ID, version, setup.Documents); err != nil {
 			return err
 		}
-		if err := s.settleStandingThreads(txCtx, editor.OwnerUserID, crew, version); err != nil {
+		if err := s.settleStandingThreads(txCtx, editor.OwnerUserID, crew, domain.StructurePlan{}, version); err != nil {
 			return err
 		}
 		installed := domain.StructureChangeCrew{CrewID: crew.ID, Mode: crew.Mode}

@@ -310,6 +310,46 @@ func TestNoGuestEntersTheOwnersThreadPG(t *testing.T) {
 	}
 }
 
+func TestAPlanLetsInWhoItNamesPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	plan := supportPlan("")
+	plan.Seats = append(plan.Seats, nightPlan().Seats...)
+	plan.Threads[0].Participants = []domain.PlanParticipant{
+		{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantPresent}, {Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantMayEnter},
+	}
+	crew := bench.install(plan, nil)
+	thread := bench.standing(crew)
+	named, unnamed, free := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
+	bench.hold(crew, "desk", named)
+	bench.hold(crew, "night", unnamed)
+	bench.present(thread)
+	stranger := bench.agent(free)
+	stranger.UserID = bench.stranger
+	enter := func(moment string, actor domain.Actor, code apiv3.RefusalCode) {
+		t.Helper()
+		_, err := bench.messaging().JoinThread(ctx, actor, thread, "to help")
+		var refusal *domain.Refusal
+		if (code == "") != (err == nil) || (err != nil && (!errors.As(err, &refusal) || refusal.Code != code)) {
+			t.Errorf("%s: %v, want %q", moment, err, code)
+		}
+	}
+	enter("a seat that the plan does not name", bench.agent(unnamed), apiv3.CodeNotParticipant)
+	enter("an agent without a seat", bench.agent(free), apiv3.CodeNotParticipant)
+	enter("another account", stranger, apiv3.CodeNotFound)
+	if _, err := bench.service().SwitchMode(ctx, bench.owner(), crew, domain.CrewBlocks, ""); err != nil {
+		t.Fatalf("block: %v", err)
+	}
+	enter("a seat that the plan names", bench.agent(named), "")
+	bench.present(thread, named)
+
+	open := supportPlan("")
+	open.Threads[0].Participants = append(open.Threads[0].Participants, domain.PlanParticipant{Party: domain.PlanPartyOwnerAgents, Entry: domain.PlanParticipantMayEnter})
+	thread = bench.standing(bench.install(open, nil))
+	enter("another agent of the owner", bench.agent(free), "")
+	enter("another account again", stranger, apiv3.CodeNotFound)
+	bench.present(thread, free)
+}
+
 func TestNobodyBecomesTheAuthorOfAStandingThreadPG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	crew := bench.install(supportPlan(""), nil)

@@ -2,11 +2,14 @@ package structures
 
 import (
 	"context"
+	"time"
 
 	"odea/server/internal/domain"
 )
 
-func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, crew domain.Crew, version domain.StructureVersion) error {
+func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, crew domain.Crew,
+	former domain.StructurePlan, version domain.StructureVersion,
+) error {
 	plan, now := version.Plan, s.clock.Now()
 	if crew.RemovedAt != nil {
 		plan = domain.StructurePlan{}
@@ -23,6 +26,17 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	if err != nil {
 		return err
 	}
+	for key, threadID := range change.Kept {
+		entrants := plan.EntrantsSince(former, key)
+		if entrants.Owner {
+			if err := s.threads.EnterOwner(ctx, threadID, ownerUserID, now); err != nil {
+				return err
+			}
+		}
+		if err := s.enterSeats(ctx, threadID, entrants.Seats, seated, now); err != nil {
+			return err
+		}
+	}
 	for _, thread := range change.Opened {
 		origin := domain.CrewThreadOrigin{
 			CrewID: crew.ID, StructureID: version.StructureID, Version: version.Number, Kind: domain.StructureObjectThread, Key: thread.Key,
@@ -31,14 +45,12 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 		if err != nil {
 			return err
 		}
-		for _, seat := range thread.PresentSeats() {
-			if err := s.threads.EnterStandingThread(ctx, threadID, seated[seat], now); err != nil {
-				return err
-			}
+		if err := s.enterSeats(ctx, threadID, thread.PresentSeats(), seated, now); err != nil {
+			return err
 		}
 		change.Kept[thread.Key] = threadID
 	}
-	if err := s.threads.ReserveThreadsToOwner(ctx, crew.ID, plan.ThreadsOfOwner()); err != nil {
+	if err := s.threads.ReserveThreadsToOwner(ctx, crew.ID, plan.ThreadsOfOwner(), now); err != nil {
 		return err
 	}
 	chosen, err := s.crewDocuments.ListCrewDocuments(ctx, crew.ID)
@@ -47,6 +59,15 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	}
 	for _, thread := range plan.Threads {
 		if err := s.threads.PinThreadDocuments(ctx, change.Kept[thread.Key], version.PinsOf(thread, chosen), now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) enterSeats(ctx context.Context, threadID int64, seats []domain.SeatKey, seated map[domain.SeatKey][]int64, now time.Time) error {
+	for _, seat := range seats {
+		if err := s.threads.EnterStandingThread(ctx, threadID, seated[seat], now); err != nil {
 			return err
 		}
 	}

@@ -4012,8 +4012,11 @@ export interface Apiv3StructureOrigin {
   version: number;
   kind: Apiv3StructureOriginKind;
   key: string;
-  constraint?: string;
+  constraint?: Apiv3StructureOriginConstraint;
 }
+
+/** Go: odea/shared/apiv3.StructureOriginConstraint */
+export type Apiv3StructureOriginConstraint = 'answer_within' | 'brief' | 'documents' | 'end' | 'goal' | 'held_by' | 'levels' | 'opens_threads' | 'participants' | 'place' | 'questions_owner' | 'reinforce_at' | 'sessions_end' | 'sessions_under' | 'wakeups' | 'woken_by_all';
 
 /** Go: odea/shared/apiv3.StructureOriginKind */
 export type Apiv3StructureOriginKind = 'seat' | 'template' | 'thread';

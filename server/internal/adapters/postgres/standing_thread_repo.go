@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"odea/server/internal/domain"
 	structuresports "odea/server/internal/ports/structures"
 )
@@ -26,7 +28,7 @@ func (r *CrewRepo) OpenStandingThread(ctx context.Context, origin domain.CrewThr
 		return 0, err
 	}
 	if withOwner && thread.OwnerUserID != nil {
-		if err := r.enterOwner(ctx, messaging, opened.ID, *thread.OwnerUserID, thread.CreatedAt); err != nil {
+		if _, _, err := r.enterOwner(ctx, messaging, opened.ID, *thread.OwnerUserID, thread.CreatedAt); err != nil {
 			return 0, err
 		}
 	}
@@ -44,18 +46,31 @@ func (r *CrewRepo) OpenStandingThread(ctx context.Context, origin domain.CrewThr
 	return opened.ID, messaging.UpdateThreadLastActivity(ctx, opened.ID, &line.ID, thread.CreatedAt)
 }
 
-func (r *CrewRepo) enterOwner(ctx context.Context, messaging *MessagingRepo, threadID, ownerUserID int64, now time.Time) error {
+func (r *CrewRepo) enterOwner(ctx context.Context, messaging *MessagingRepo, threadID, ownerUserID int64, now time.Time) (string, bool, error) {
 	owner, err := (&AuthRepo{pool: r.pool}).GetUserByID(ctx, ownerUserID)
 	if err != nil {
-		return err
+		return "", false, err
 	}
 	human, err := messaging.EnsureHumanAgent(ctx, owner, now)
 	if err != nil {
-		return err
+		return "", false, err
 	}
-	_, _, err = messaging.AddParticipant(ctx, domain.ThreadParticipant{
+	_, isNew, err := messaging.AddParticipant(ctx, domain.ThreadParticipant{
 		ThreadID: threadID, AgentID: human.ID, Role: string(domain.ParticipantRoleMember), JoinedAt: now,
 	})
+	return domain.FormatHumanHandle(human.Name), isNew, err
+}
+
+func (r *CrewRepo) EnterOwner(ctx context.Context, threadID, ownerUserID int64, now time.Time) error {
+	owner, isNew, err := r.enterOwner(ctx, &MessagingRepo{pool: r.pool, crypto: r.crypto}, threadID, ownerUserID, now)
+	if err != nil || !isNew {
+		return err
+	}
+	event, eventData, err := domain.EncodeEventFields(domain.JoinedEvent{Actor: domain.SystemEventActor(), Cause: domain.JoinCauseLaunch, Participant: owner})
+	if err != nil {
+		return fmt.Errorf("encode the entry of the owner in thread %d: %w", threadID, err)
+	}
+	_, err = insertLaunchSystemMessage(ctx, QuerierFromContext(ctx, r.pool), r.crypto, threadID, &ownerUserID, nil, "joined: "+owner, &event, event, eventData, now)
 	return err
 }
 
@@ -72,13 +87,30 @@ func (r *CrewRepo) LeaveStandingThreads(ctx context.Context, threadIDs []int64, 
 	return nil
 }
 
-func (r *CrewRepo) ReserveThreadsToOwner(ctx context.Context, crewID int64, keys []domain.PlanThreadKey) error {
-	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+func (r *CrewRepo) ReserveThreadsToOwner(ctx context.Context, crewID int64, keys []domain.PlanThreadKey, now time.Time) error {
+	var reserved []int64
+	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
+		var threadID int64
+		var isReserved bool
+		if err := rows.Scan(&threadID, &isReserved); err != nil {
+			return err
+		}
+		if isReserved {
+			reserved = append(reserved, threadID)
+		}
+		return nil
+	}, `
 		UPDATE crew_threads SET reserved_to_owner = plan_key = ANY($2::text[])
 		WHERE crew_id = $1 AND plan_object = 'thread' AND left_plan_at IS NULL
 		  AND reserved_to_owner <> (plan_key = ANY($2::text[]))
+		RETURNING thread_id, reserved_to_owner
 	`, crewID, textKeys(keys)); err != nil {
 		return fmt.Errorf("reserve the threads of the owner in crew %d: %w", crewID, err)
+	}
+	for _, threadID := range reserved {
+		if err := r.sendOutsideAway(ctx, threadID, now); err != nil {
+			return err
+		}
 	}
 	return nil
 }

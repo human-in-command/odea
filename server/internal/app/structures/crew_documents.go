@@ -24,6 +24,9 @@ func (s *Service) NameDocuments(ctx context.Context, actor domain.Actor, crewID 
 		if !caller.Sees(crew) {
 			return domain.ErrNotFound
 		}
+		if refusal := editor.RefuseNamingDocuments(); refusal != nil {
+			return refusal
+		}
 		structureID = crew.StructureID
 		version, err := s.versions.GetStructureVersion(txCtx, editor.OwnerUserID, crew.StructureID, crew.Version)
 		if err != nil {
@@ -32,7 +35,7 @@ func (s *Service) NameDocuments(ctx context.Context, actor domain.Actor, crewID 
 		if err := s.saveDocuments(txCtx, editor, crew.ID, version, documents); err != nil {
 			return err
 		}
-		return s.settleStandingThreads(txCtx, editor.OwnerUserID, crew.Crew, version)
+		return s.settleStandingThreads(txCtx, editor.OwnerUserID, crew.Crew, version.Plan, version)
 	}); err != nil {
 		return StructureView{}, err
 	}

@@ -83,7 +83,11 @@ func (s *Service) CreateJoinRequest(ctx context.Context, actor domain.Actor, thr
 		)
 	}
 
-	if normalizeEntryAccess(meta.Access) == "free" {
+	letsIn, err := s.planLetsIn(ctx, actor, threadID)
+	if err != nil {
+		return CreateJoinRequestResult{}, err
+	}
+	if letsIn || normalizeEntryAccess(meta.Access) == "free" {
 		return CreateJoinRequestResult{
 			ThreadID: threadID,
 			Free:     true,
