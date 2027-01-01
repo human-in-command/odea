@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"odea/server/internal/domain"
 )
@@ -20,13 +19,14 @@ func (r *ContentRepo) ListDeckPreparationBlocks(ctx context.Context, deckIDs []i
 		       b.created_by, COALESCE(ca.agent_type, ''),
 		       b.updated_by, COALESCE(ua.agent_type, ''),
 		       b.writer_session, b.writing_since, b.announced_at, ws.ended_at,
-		       COALESCE(ws.agent_id, 0), COALESCE(wa.agent_type, '')
+		       ws.agent_id, wa.agent_type, wa.name, wm.name, wa.repo, ws.code, ws.role
 		FROM blocks b
 		JOIN decks dk ON dk.id = b.deck_id
 		LEFT JOIN agents ca ON ca.id = b.created_by
 		LEFT JOIN agents ua ON ua.id = b.updated_by
 		LEFT JOIN sessions ws ON ws.id = b.writer_session
 		LEFT JOIN agents wa ON wa.id = ws.agent_id
+		LEFT JOIN machines wm ON wm.id = wa.machine_id
 		WHERE b.deck_id = ANY($1::bigint[]) AND b.archived_at IS NULL
 		ORDER BY b.deck_id, b.position ASC, b.id ASC
 	`, deckIDs)
@@ -36,17 +36,17 @@ func (r *ContentRepo) ListDeckPreparationBlocks(ctx context.Context, deckIDs []i
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			blk     domain.Block
-			own     blockChoiceColumns
-			endedAt *time.Time
+			blk   domain.Block
+			own   blockChoiceColumns
+			claim panelClaimColumns
 		)
 		if err := rows.Scan(
 			&blk.ID, &blk.DeckID, &blk.ThreadID, &blk.Type, &blk.Content, &blk.Caption, &blk.PanelID, &blk.Beside,
 			&own.choices, &own.blockKeyID, &own.deckNature, &own.deckChoices, &own.deckThreadID, &own.deckKeyID,
 			&blk.CreatedBy, &blk.Author.AgentType,
 			&blk.UpdatedBy, &blk.UpdatedByActor.AgentType,
-			&blk.Claim.SessionID, &blk.Claim.Since, &blk.Claim.AnnouncedAt, &endedAt,
-			&blk.Claim.Writer.AgentID, &blk.Claim.Writer.AgentType,
+			&claim.sessionID, &claim.since, &claim.announcedAt, &claim.endedAt,
+			&claim.agentID, &claim.agentType, &claim.name, &claim.machine, &claim.repo, &claim.code, &claim.role,
 		); err != nil {
 			return nil, fmt.Errorf("scan deck preparation block: %w", err)
 		}
@@ -54,7 +54,7 @@ func (r *ContentRepo) ListDeckPreparationBlocks(ctx context.Context, deckIDs []i
 			return nil, fmt.Errorf("decrypt deck preparation block %d: %w", blk.ID, err)
 		}
 		blk.Choices = own.resolve(blk)
-		blk.Claim.SessionEnded = endedAt != nil
+		blk.Claim = claim.claim()
 		out[blk.DeckID] = append(out[blk.DeckID], blk)
 	}
 	return out, rows.Err()
