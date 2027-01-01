@@ -57,11 +57,16 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 	for _, move := range moves {
 		card.Crews = append(card.Crews, move.Crew)
 	}
+	shownDocuments, err := s.loadCrewDocuments(ctx, card.Crews)
+	if err != nil {
+		return RequestCard{}, err
+	}
 	card.OpenThreads = after.Structure.Plan.ThreadsOpenToOutside()
 	if len(card.OpenThreads) > 0 {
 		card.Documents = after.Documents
-		card.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, ownerUserID, slices.Collect(maps.Values(after.Documents)))
+		shownDocuments = slices.AppendSeq(shownDocuments, maps.Values(after.Documents))
 	}
+	card.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, ownerUserID, shownDocuments)
 	return card, err
 }
 

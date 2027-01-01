@@ -3,9 +3,10 @@ package structures
 import "odea/server/internal/domain"
 
 type crewChange struct {
-	record domain.StructureChangeRecord
-	target domain.StructureVersion
-	moves  []domain.CrewMove
+	record    domain.StructureChangeRecord
+	target    domain.StructureVersion
+	moves     []domain.CrewMove
+	documents map[domain.PlanDocumentKey]int64
 }
 
 func (change crewChange) touched() []domain.StructureChangeCrew {

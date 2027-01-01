@@ -6,23 +6,26 @@ import (
 )
 
 type Service struct {
-	txMgr      ports.TxManager
-	structures structuresports.StructureRepository
-	versions   structuresports.VersionRepository
-	documents  structuresports.DocumentRepository
-	crews      structuresports.CrewRepository
-	locks      structuresports.CrewLockRepository
-	seats      structuresports.CrewSeatRepository
-	changes    structuresports.ChangeRepository
-	callers    structuresports.CallerRepository
-	owners     structuresports.OwnerRepository
-	clock      ports.Clock
+	txMgr         ports.TxManager
+	structures    structuresports.StructureRepository
+	versions      structuresports.VersionRepository
+	documents     structuresports.DocumentRepository
+	crews         structuresports.CrewRepository
+	locks         structuresports.CrewLockRepository
+	seats         structuresports.CrewSeatRepository
+	changes       structuresports.ChangeRepository
+	callers       structuresports.CallerRepository
+	owners        structuresports.OwnerRepository
+	threads       structuresports.StandingThreadRepository
+	threadEntries structuresports.StandingThreadEntryRepository
+	crewDocuments structuresports.CrewDocumentRepository
+	clock         ports.Clock
 }
 
 func NewService(txMgr ports.TxManager, stores Stores, clock ports.Clock) *Service {
 	return &Service{
 		txMgr: txMgr, structures: stores.Structures, versions: stores.Versions, documents: stores.Documents,
 		crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, changes: stores.Changes, callers: stores.Callers,
-		owners: stores.Owners, clock: clock,
+		owners: stores.Owners, threads: stores.Threads, threadEntries: stores.ThreadEntries, crewDocuments: stores.CrewDocuments, clock: clock,
 	}
 }

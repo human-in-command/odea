@@ -26,6 +26,7 @@ func TestShouldCloseForNoAgent(t *testing.T) {
 		{"announcement without taker", ThreadPresenceFacts{Sessions: []SessionPresence{ended(50)}, AnnouncementUntaken: true}, false},
 		{"human wrote 23 h ago", ThreadPresenceFacts{Sessions: []SessionPresence{ended(50)}, LastHumanMessageAt: ago(23)}, false},
 		{"human wrote 25 h ago", ThreadPresenceFacts{Sessions: []SessionPresence{ended(50)}, LastHumanMessageAt: ago(25)}, true},
+		{"standing thread of a crew", ThreadPresenceFacts{Sessions: []SessionPresence{ended(50)}, IsKept: true}, false},
 		{"ended without a date is not proof", ThreadPresenceFacts{Sessions: []SessionPresence{{}}}, false},
 	}
 	for _, c := range cases {

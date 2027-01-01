@@ -43,7 +43,7 @@ func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (doma
 			thread_id, number, body, content_key_id, first_fire_at, interval_seconds, days,
 			ends_at, next_fire_at, set_by_agent, set_by_session, set_at, state
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active')
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::bigint, 0), $11, $12, 'active')
 		RETURNING id
 	`, w.ThreadID, nextNumber, sealed.body, sealed.keyID, w.FirstFireAt, w.IntervalSeconds, daysParam,
 		w.EndsAt, w.NextFireAt, w.SetByAgent, w.SetBySession, w.SetAt,
@@ -265,11 +265,11 @@ const wakeupSelect = `
 	SELECT wk.id, wk.thread_id, wk.number, wk.body, wk.content_key_id, wk.first_fire_at,
 	       wk.interval_seconds, COALESCE(wk.days, ''), wk.ends_at, wk.next_fire_at,
 	       wk.fire_count, wk.last_fired_at, wk.last_message_id, wk.last_delivered_count,
-	       wk.set_by_agent, wk.set_by_session, a.name, m.name,
+	       COALESCE(wk.set_by_agent, 0), wk.set_by_session, COALESCE(a.name, ''), COALESCE(m.name, ''),
 	       COALESCE(a.agent_type, ''), wk.set_at, wk.state, wk.end_reason, wk.finished_at
 	FROM wakeups wk
-	JOIN agents a ON a.id = wk.set_by_agent
-	JOIN machines m ON m.id = a.machine_id
+	LEFT JOIN agents a ON a.id = wk.set_by_agent
+	LEFT JOIN machines m ON m.id = a.machine_id
 `
 
 func (r *MessagingRepo) scanWakeup(row rowScanner) (domain.Wakeup, error) {

@@ -341,7 +341,10 @@ func (r *SessionRepo) LinkResumedSession(ctx context.Context, closedID, newSessi
 		if err := linkResumedSession(txCtx, querier, closedID, newSessionID, now); err != nil {
 			return err
 		}
-		return returnLineageToSeat(txCtx, querier, r.crypto, newSessionID, now)
+		if err := returnLineageToSeat(txCtx, querier, r.crypto, newSessionID, now); err != nil {
+			return err
+		}
+		return enterSeatThreads(txCtx, querier, r.crypto, newSessionID, now)
 	})
 }
 

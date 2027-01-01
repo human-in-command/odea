@@ -59,6 +59,8 @@ func New(tx ports.TxManager, repo *postgres.MessagingRepo, auth messagingports.U
 		MessagePayloadData:    repo,
 		ThreadRead:            repo,
 		ThreadView:            repo,
+		StructureOrigins:      repo,
+		PlanThreadEntries:     repo,
 		UIPostRecipient:       repo,
 		UIPostContext:         repo,
 		PublicAgentNames:      repo,
