@@ -1,6 +1,6 @@
 -- When the seat above was told, once, that a quiet thread still waits for its answer, and the
 -- event of the line that says so when nobody is above (#3533, ADR 0006).
--- Additive, idempotent, single transaction. No existing row is read or changed.
+-- Additive, idempotent, single transaction. No existing row is changed.
 
 ALTER TABLE crew_threads
     ADD COLUMN IF NOT EXISTS quiet_told_at TIMESTAMPTZ;
