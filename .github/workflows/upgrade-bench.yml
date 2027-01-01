@@ -16,9 +16,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Build the image under test
-        run: docker build --quiet --build-arg ODEA_VERSION=1.5.0-rc.2 -t ghcr.io/human-in-command/odea:1.5.0-rc.2 .
+        run: docker build --quiet --build-arg ODEA_VERSION=1.5.0-rc.3 -t ghcr.io/human-in-command/odea:1.5.0-rc.3 .
 
       - name: Run the trial
         timeout-minutes: 40
