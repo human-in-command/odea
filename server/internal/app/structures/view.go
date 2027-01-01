@@ -15,6 +15,7 @@ type StructureView struct {
 	Missing        *domain.Refusal
 	Crews          []domain.CrewAtWork
 	HiddenCrews    int
+	Attention      []domain.Attention
 }
 
 func (s *Service) view(ctx context.Context, editor domain.StructureEditor, structureID int64, number int) (StructureView, error) {
@@ -34,6 +35,9 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 		shown.Missing = domain.ValidateStructure(version.Snapshot().Structure)
 	}
 	if shown.Crews, shown.HiddenCrews, err = s.seenCrews(ctx, editor, structureID); err != nil {
+		return StructureView{}, err
+	}
+	if shown.Attention, err = s.attention(ctx, editor, shown.Crews); err != nil {
 		return StructureView{}, err
 	}
 	documents := slices.Collect(maps.Values(version.Documents))

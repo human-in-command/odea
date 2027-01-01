@@ -17,7 +17,7 @@ func (bench *structureBench) service() *structuresapp.Service {
 		Structures: bench.structures, Versions: bench.structures, Documents: bench.structures,
 		Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Changes: bench.crews, Callers: bench.crews,
 		Owners: bench.sessionRepo(), Threads: bench.crews, ThreadEntries: bench.crews, CrewDocuments: bench.crews,
-		Agreements: bench.crews, Relays: bench.crews,
+		Agreements: bench.crews, Relays: bench.crews, Attention: bench.crews, Readable: everyThread{},
 	}, ports.RealClock{})
 }
 
@@ -227,3 +227,7 @@ func TestASessionThatArrivesDuringAChangeIsToldPG(t *testing.T) {
 	bench.told(arriving, 1)
 	bench.told(lead, 1)
 }
+
+type everyThread struct{}
+
+func (everyThread) CanReadThread(context.Context, domain.Actor, int64) (bool, error) { return true, nil }

@@ -17,4 +17,6 @@ type Stores struct {
 	CrewDocuments structuresports.CrewDocumentRepository
 	Agreements    structuresports.AgreementRepository
 	Relays        structuresports.RelayRepository
+	Attention     structuresports.AttentionRepository
+	Readable      threadReader
 }

@@ -21,7 +21,7 @@ func (facts AttentionFacts) Attention(now time.Time) []Attention {
 	found = append(found, facts.repeatedGestures(now)...)
 	found = append(found, facts.crowdedThreads()...)
 	for index := range found {
-		found[index].CrewID = facts.Crew.ID
+		found[index].CrewID, found[index].CrewName = facts.Crew.ID, facts.Crew.Name
 	}
 	slices.SortFunc(found, func(left, right Attention) int {
 		return cmp.Or(left.Since.Compare(right.Since), cmp.Compare(left.Kind, right.Kind), cmp.Compare(left.Seat, right.Seat),
