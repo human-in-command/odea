@@ -233,7 +233,7 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		t.Fatalf("invite agent status=%d raw=%s", code, raw)
 	}
 
-	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/messages", threadID), map[string]any{
+	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
 		"content": "Initial human message from Alice.",
 	}, opHeaders)
 	if code != http.StatusCreated {
@@ -258,7 +258,7 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		if perms != "" {
 			payload["permissions"] = perms
 		}
-		st, created, r := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways", threadID), payload, opHeaders)
+		st, created, r := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadID), payload, opHeaders)
 		if st != http.StatusCreated {
 			t.Fatalf("create gateway %q (%s) status=%d raw=%s", name, perms, st, r)
 		}

@@ -263,7 +263,7 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 
 	createGW := func(threadID int64, name string) (int64, string) {
 		t.Helper()
-		resp, body, raw := doReq(router, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways", threadID), map[string]any{
+		resp, body, raw := doReq(router, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadID), map[string]any{
 			"name":            name,
 			"duration_hours":  24,
 			"include_history": true,
