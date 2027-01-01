@@ -178,3 +178,13 @@ func (r *CrewRepo) saveRequestWait(ctx context.Context, crewID, statusID int64, 
 	}
 	return nil
 }
+
+func (r *CrewRepo) forgetRequestWaits(ctx context.Context, statusIDs []int64) error {
+	if len(statusIDs) == 0 {
+		return nil
+	}
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `DELETE FROM seat_waits WHERE request_status_id = ANY($1::bigint[])`, statusIDs); err != nil {
+		return fmt.Errorf("forget the waits of request statuses %v: %w", statusIDs, err)
+	}
+	return nil
+}

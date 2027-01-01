@@ -31,6 +31,14 @@ func (crew *seatedCrew) ListSeatStandingThreads(context.Context, int64, int64) (
 	return nil, nil
 }
 
+func (crew *seatedCrew) ListOpenCrewThreads(context.Context, int64) ([]domain.CrewThreadOrigin, error) {
+	return nil, nil
+}
+
+func (crew *seatedCrew) PassOnRequests(context.Context, domain.SeatLeave, time.Time) ([]domain.MovedRequest, error) {
+	return nil, nil
+}
+
 func (crew *seatedCrew) EndSeatHold(_ context.Context, _, holdID int64, _ domain.SeatHoldEnd, _ time.Time) error {
 	crew.freed, crew.occupants = holdID, nil
 	return nil

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -74,5 +75,32 @@ func TestSessionsThatLeaveTogetherDoNotPassTheirRequestsToEachOther(t *testing.T
 	}
 	if moved := moves[0].Moved(moves[0].Receiver(), "holder"); moved.From.Key != "billing" || moved.Cause != RequestMoveSessionEnded {
 		t.Errorf("moved = %+v, want it from the billing seat", moved)
+	}
+}
+
+func TestAFreedSeatPassesOnlyTheRequestsOfItsCrew(t *testing.T) {
+	t.Parallel()
+	work := CrewWork{CrewID: 7, Situation: waitSituation(waitSession(10, "billing"), waitSession(11, "billing"))}
+	inside, outside, colleague := followedRequest(10, 0, "billing", "billing", ""), followedRequest(10, 0, "billing", "billing", ""), followedRequest(11, 0, "billing", "billing", "")
+	inside.Request.ThreadID, outside.Request.ThreadID, colleague.Request.ThreadID = 1, 2, 2
+	outside.StatusID, colleague.StatusID = 6, 8
+	requests := []AwaitedRequest{inside, outside, colleague}
+	freed := SeatLeave{CrewID: 7, Lineages: []int64{10}, Cause: RequestMoveSeatFreed, Threads: []int64{1}}
+	if moves := freed.Moves(work, requests); len(moves) != 1 || moves[0].Request.StatusID != 5 || moves[0].Receiver().Lineage != 11 {
+		t.Errorf("moves = %+v, want the request of the crew, for the colleague", moves)
+	}
+	if left := freed.NoLongerAwaited(requests); !slices.Equal(left, []int64{6}) {
+		t.Errorf("no longer awaited = %v, want the one outside the crew", left)
+	}
+	if freed.HasRequests(requests[1:]) {
+		t.Error("a request outside the crew counts for the freed seat")
+	}
+	freed.Threads = nil
+	if moves := freed.Moves(work, requests); len(moves) != 0 {
+		t.Errorf("without a thread of the crew, moves = %+v", moves)
+	}
+	ended := SeatLeave{CrewID: 7, Lineages: []int64{10}, Cause: RequestMoveSessionEnded}
+	if moves, left := ended.Moves(work, requests), ended.NoLongerAwaited(requests); len(moves) != 2 || left != nil {
+		t.Errorf("an ended session: %d moves, %v no longer awaited, want everything passed", len(moves), left)
 	}
 }

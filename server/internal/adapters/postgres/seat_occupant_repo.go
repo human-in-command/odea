@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -51,20 +52,19 @@ func (r *CrewRepo) LockSeatOccupancy(ctx context.Context, crewID, sessionID int6
 	if !locking {
 		return domain.SeatOccupancy{}, fmt.Errorf("lock the seat of session %d: the lock needs a transaction", sessionID)
 	}
-	var lineageID int64
 	var occupancy domain.SeatOccupancy
 	err := querier.QueryRow(ctx, `
 		SELECT l.id, l.current_session_id FROM sessions s JOIN session_lineages l ON l.id = s.lineage_id
 		WHERE s.id = $1
 		FOR NO KEY UPDATE OF l
-	`, sessionID).Scan(&lineageID, &occupancy.SessionID)
+	`, sessionID).Scan(&occupancy.Lineage, &occupancy.SessionID)
 	if err == nil {
 		var seat string
 		err = querier.QueryRow(ctx, `
 			SELECT h.id, COALESCE(h.seat_key, ''), h.stops_since IS NOT NULL FROM seat_holds h
 			WHERE h.lineage_id = $1 AND h.crew_id = $2 AND h.ended_at IS NULL
 			FOR NO KEY UPDATE OF h
-		`, lineageID, crewID).Scan(&occupancy.HoldID, &seat, &occupancy.IsStopping)
+		`, occupancy.Lineage, crewID).Scan(&occupancy.HoldID, &seat, &occupancy.IsStopping)
 		occupancy.Seat = domain.SeatKey(seat)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -77,12 +77,13 @@ func (r *CrewRepo) LockSeatOccupancy(ctx context.Context, crewID, sessionID int6
 }
 
 func (r *CrewRepo) ListSeatStandingThreads(ctx context.Context, crewID, sessionID int64) ([]domain.SeatStandingThread, error) {
+	querier := QuerierFromContext(ctx, r.pool)
 	var threads []domain.SeatStandingThread
-	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var thread domain.SeatStandingThread
 		var subject string
 		var keyID *string
-		if err := rows.Scan(&thread.ThreadID, &subject, &keyID, &thread.IsInvited); err != nil {
+		if err := rows.Scan(&thread.ThreadID, &subject, &keyID); err != nil {
 			return err
 		}
 		var err error
@@ -90,38 +91,65 @@ func (r *CrewRepo) ListSeatStandingThreads(ctx context.Context, crewID, sessionI
 		threads = append(threads, thread)
 		return err
 	}, `
+		SELECT t.id, t.subject, t.content_key_id
+		FROM crew_threads ct
+		JOIN threads t ON t.id = ct.thread_id
+		WHERE ct.crew_id = $1 AND ct.plan_object = 'thread' AND ct.left_plan_at IS NULL
+		  AND EXISTS (SELECT 1 FROM thread_participants present WHERE present.thread_id = t.id AND present.session_id = $2)
+		ORDER BY t.id
+	`, crewID, sessionID); err != nil {
+		return nil, fmt.Errorf("list the standing threads of session %d in crew %d: %w", sessionID, crewID, err)
+	}
+	invited, err := listInvitedThreads(ctx, querier, sessionID, threads)
+	for index := range threads {
+		threads[index].IsInvited = invited[threads[index].ThreadID]
+	}
+	return threads, err
+}
+
+func listInvitedThreads(ctx context.Context, querier Querier, sessionID int64, threads []domain.SeatStandingThread) (map[int64]bool, error) {
+	threadIDs := make([]int64, 0, len(threads))
+	for _, thread := range threads {
+		threadIDs = append(threadIDs, thread.ThreadID)
+	}
+	invited := map[int64]bool{}
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var threadID int64
+		var event domain.MessageEvent
+		var eventData []byte
+		var relays []int64
+		if err := rows.Scan(&threadID, &event, &eventData, &relays); err != nil {
+			return err
+		}
+		facts, err := readReplayKeys[replayEventFacts](eventData)
+		if err != nil || !slices.Contains(relays, facts.SessionID) {
+			return err
+		}
+		if event != domain.MessageEventInvited || facts.isRequested() {
+			invited[threadID] = event == domain.MessageEventInvited
+		}
+		return nil
+	}, `
 		WITH kin AS (
 			SELECT relay.id FROM sessions held JOIN sessions relay ON relay.id = held.id OR relay.lineage_id = held.lineage_id
 			WHERE held.id = $2
 		)
-		SELECT t.id, t.subject, t.content_key_id, COALESCE(latest.is_invited, FALSE)
-		FROM crew_threads ct
-		JOIN threads t ON t.id = ct.thread_id
-		LEFT JOIN LATERAL (
-			SELECT entry.is_invited
-			FROM (
-				SELECT moved.created_at AS moved_at, moved.event = 'invited' AS is_invited
-				FROM messages moved
-				WHERE moved.thread_id = t.id AND moved.kind = 'system'
-				  AND moved.event_data ->> 'session_id' IN (SELECT kin.id::text FROM kin)
-				  AND (moved.event IN ('joined', 'left', 'removed')
-				       OR (moved.event = 'invited' AND COALESCE(moved.event_data ->> 'cause', '') IN ('', $3)))
-				UNION ALL
-				SELECT agreed.decided_at, TRUE
-				FROM pending_agent_invites agreed
-				WHERE agreed.thread_id = t.id AND agreed.target_session_id IN (SELECT kin.id FROM kin)
-				  AND agreed.state IN ($4, $5)
-			) entry
-			ORDER BY entry.moved_at DESC, entry.is_invited
-			LIMIT 1
-		) latest ON TRUE
-		WHERE ct.crew_id = $1 AND ct.plan_object = 'thread' AND ct.left_plan_at IS NULL
-		  AND EXISTS (SELECT 1 FROM thread_participants present WHERE present.thread_id = t.id AND present.session_id = $2)
-		ORDER BY t.id
-	`, crewID, sessionID, string(domain.InviteCauseRequested), string(domain.PendingInviteStateApprovedThread), string(domain.PendingInviteStateApprovedTeam)); err != nil {
-		return nil, fmt.Errorf("list the standing threads of session %d in crew %d: %w", sessionID, crewID, err)
+		SELECT moved.thread_id, moved.event, moved.facts, ARRAY(SELECT kin.id FROM kin)
+		FROM (
+			SELECT m.thread_id, m.event, `+replayKeysSQL("m.event_data", replayEventKeys)+` AS facts, m.created_at AS moved_at
+			FROM messages m
+			WHERE m.thread_id = ANY($1::bigint[]) AND m.kind = 'system' AND m.event IN ('joined', 'left', 'removed', 'invited')
+			UNION ALL
+			SELECT agreed.thread_id, 'invited', jsonb_build_object('session_id', agreed.target_session_id), agreed.decided_at
+			FROM pending_agent_invites agreed
+			WHERE agreed.thread_id = ANY($1::bigint[]) AND agreed.target_session_id IN (SELECT kin.id FROM kin)
+			  AND agreed.state IN ($3, $4)
+		) moved
+		ORDER BY moved.moved_at, moved.event = 'invited' DESC
+	`, threadIDs, sessionID, string(domain.PendingInviteStateApprovedThread), string(domain.PendingInviteStateApprovedTeam)); err != nil {
+		return nil, fmt.Errorf("find where session %d was invited: %w", sessionID, err)
 	}
-	return threads, nil
+	return invited, nil
 }
 
 func (r *CrewRepo) TellFreedSession(ctx context.Context, sessionID int64, line string, now time.Time) error {

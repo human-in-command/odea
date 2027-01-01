@@ -124,19 +124,83 @@ func TestAnExitCancelsTheInvitationPG(t *testing.T) {
 	bench.present(bench.daily, bench.host)
 }
 
-func TestTheFreedSessionKeepsItsOpenRequestAndItsThreadPG(t *testing.T) {
-	_, bench := newFreedBench(t)
-	session := bench.declare("aaaaa")
+func TestTheRequestsOfTheCrewPassToAColleaguePG(t *testing.T) {
+	ctx, bench := newFreedBench(t)
+	session, outside := bench.declare("aaaaa"), bench.personal()
 	bench.seat(bench.crew, session)
-	asked := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, answer_mode) VALUES ($1, $2, 'request', $3, 'please', 'any') RETURNING id`, bench.daily, bench.user, bench.gemini)
-	status := bench.id(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3) RETURNING id`, asked, bench.claude, session)
-	bench.free(session)
-	bench.present(bench.daily, bench.host, session)
-	bench.present(bench.orders, bench.host)
-	if open := bench.id(`SELECT count(*) FROM request_statuses WHERE id = $1 AND closed_at IS NULL AND session_id = $2`, status, session); open != 1 {
-		t.Error("the request did not stay open with the session")
+	side := bench.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Invoice 12', $1, 'personal', $2) RETURNING id`, bench.gemini, bench.user)
+	pgExec(t, ctx, bench.pool, `
+		INSERT INTO crew_threads (thread_id, crew_id, structure_id, version_number, plan_object, plan_key, opened_by_seat)
+		SELECT $1, id, structure_id, version_number, 'template', 'invoice', 'desk' FROM crews WHERE id = $2`, side, bench.crew)
+	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
+		side, bench.claude, session, bench.now)
+	standing, temporary, elsewhere := bench.asked(bench.daily, nil, session), bench.asked(side, nil, session), bench.asked(outside, nil, session)
+	if reminded := bench.followWaits(bench.now.Add(2 * time.Hour)); reminded != 3 {
+		t.Errorf("reminded = %d, want the three requests of the seat", reminded)
 	}
-	bench.told(session, 1)
+
+	bench.free(session)
+	bench.openAt("a standing thread", standing, bench.host, true)
+	bench.openAt("a temporary thread of the crew", temporary, bench.host, true)
+	bench.openAt("a thread outside the crew", elsewhere, session, true)
+	bench.present(bench.daily, bench.host)
+	bench.present(side, bench.host, session)
+	if waits := bench.id(`SELECT count(*) FROM seat_waits wait JOIN request_statuses rs ON rs.id = wait.request_status_id WHERE rs.message_id = $1`, elsewhere); waits != 0 {
+		t.Error("the seat still follows a request from outside the crew")
+	}
+	bench.told(session, 3+2+1)
+}
+
+func newLoneDesk(t *testing.T) (*freedBench, int64) {
+	t.Helper()
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	lone := &freedBench{structureBench: bench, crew: bench.install(ledPlan(true), nil)}
+	threads, err := bench.crews.ListStandingThreads(ctx, lone.crew)
+	if err != nil || len(threads) != 1 {
+		t.Fatalf("standing threads: %+v, %v", threads, err)
+	}
+	lone.daily = threads[0].ThreadID
+	session := bench.declare("aaaaa")
+	lone.place(session)
+	pgExec(t, ctx, bench.pool, `UPDATE seat_holds SET started_at = $2 WHERE crew_id = $1`, lone.crew, bench.now)
+	return lone, session
+}
+
+func TestWithNobodyElseTheRequestsStayWithTheDelayOfTheSeatPG(t *testing.T) {
+	bench, session := newLoneDesk(t)
+	message := bench.asked(bench.daily, nil, session)
+	if _, err := bench.service().Free(bench.ctx, bench.owner(), bench.crew, "desk", session); err != nil {
+		t.Fatalf("free: %v", err)
+	}
+	bench.openAt("nobody takes it", message, session, true)
+	bench.present(bench.daily, session)
+	for _, step := range []struct {
+		after time.Duration
+		done  int
+	}{{time.Hour, 0}, {2 * time.Hour, 1}, {3 * time.Hour, 0}} {
+		if done := bench.followWaits(bench.now.Add(step.after)); done != step.done {
+			t.Errorf("%s after the request: %d followed, want %d", step.after, done, step.done)
+		}
+	}
+	bench.openAt("still hers once reminded", message, session, true)
+	bench.told(session, 2)
+}
+
+func TestWhoeverTakesTheSeatLaterTakesItsRequestsPG(t *testing.T) {
+	bench, session := newLoneDesk(t)
+	next := bench.declare("bbbbb")
+	message, ownQuestion := bench.asked(bench.daily, nil, session), bench.asked(bench.daily, next, session)
+	if _, err := bench.service().Free(bench.ctx, bench.owner(), bench.crew, "desk", session); err != nil {
+		t.Fatalf("free: %v", err)
+	}
+	bench.place(next)
+	if followed := bench.followWaits(bench.now.Add(time.Hour)); followed != 1 {
+		t.Errorf("followed = %d, want the one request that passes", followed)
+	}
+	bench.openAt("the request passes", message, next, true)
+	bench.openAt("nobody answers its own question", ownQuestion, session, true)
+	bench.present(bench.daily, session, next)
+	bench.told(session, 2)
 }
 
 func TestASleepingSessionIsFreedAndToldPG(t *testing.T) {

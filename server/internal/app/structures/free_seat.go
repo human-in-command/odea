@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"time"
 
 	"odea/server/internal/domain"
 )
@@ -47,11 +48,7 @@ func (s *Service) freeOccupancy(ctx context.Context, ownerUserID int64, crew dom
 	if err != nil {
 		return err
 	}
-	threadIDs := make([]int64, 0, len(threads))
-	for _, thread := range threads {
-		threadIDs = append(threadIDs, thread.ThreadID)
-	}
-	kept, err := s.work.ListOpenRequests(ctx, []int64{occupancy.SessionID}, threadIDs)
+	kept, err := s.passOnRequests(ctx, crew.ID, occupancy, now)
 	if err != nil {
 		return err
 	}
@@ -71,6 +68,23 @@ func (s *Service) freeOccupancy(ctx context.Context, ownerUserID int64, crew dom
 		return err
 	}
 	return s.occupants.TellFreedSession(ctx, occupancy.SessionID, freed.LineToSession(human), now)
+}
+
+func (s *Service) passOnRequests(ctx context.Context, crewID int64, occupancy domain.SeatOccupancy, now time.Time) ([]domain.SeatWorkRequest, error) {
+	opened, err := s.occupants.ListOpenCrewThreads(ctx, crewID)
+	if err != nil {
+		return nil, err
+	}
+	threadIDs := make([]int64, 0, len(opened))
+	for _, thread := range opened {
+		threadIDs = append(threadIDs, thread.ThreadID)
+	}
+	if _, err := s.occupants.PassOnRequests(ctx, domain.SeatLeave{
+		CrewID: crewID, Lineages: []int64{occupancy.Lineage}, Cause: domain.RequestMoveSeatFreed, Threads: threadIDs,
+	}, now); err != nil {
+		return nil, err
+	}
+	return s.work.ListOpenRequests(ctx, []int64{occupancy.SessionID}, threadIDs)
 }
 
 func (s *Service) occupantsOf(ctx context.Context, editor domain.StructureEditor, crews []domain.CrewAtWork) ([]domain.SeatOccupant, error) {

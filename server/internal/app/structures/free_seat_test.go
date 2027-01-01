@@ -2,6 +2,8 @@ package structures
 
 import (
 	"context"
+	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -11,11 +13,15 @@ import (
 	"odea/shared/apiv3"
 )
 
+const takenRequest = 95
+
 type occupantStore struct {
 	occupancies map[int64]domain.SeatOccupancy
 	standing    []domain.SeatStandingThread
 	ended       map[int64]domain.SeatHoldEnd
 	listed      [][]int64
+	crewThreads []domain.CrewThreadOrigin
+	leaves      []domain.SeatLeave
 }
 
 func (store *occupantStore) ListSeatOccupants(_ context.Context, crewIDs []int64) ([]domain.SeatOccupant, error) {
@@ -35,6 +41,21 @@ func (store *occupantStore) ListSeatStandingThreads(context.Context, int64, int6
 	return store.standing, nil
 }
 
+func (store *occupantStore) ListOpenCrewThreads(context.Context, int64) ([]domain.CrewThreadOrigin, error) {
+	return store.crewThreads, nil
+}
+
+func (store *memoryStore) PassOnRequests(_ context.Context, leave domain.SeatLeave, _ time.Time) ([]domain.MovedRequest, error) {
+	if store.ended != nil || slices.ContainsFunc(store.opened, func(opened *openedThread) bool { return opened.left != nil }) {
+		return nil, errors.New("the requests pass before the session leaves")
+	}
+	store.leaves = append(store.leaves, leave)
+	store.work.Requests = slices.DeleteFunc(store.work.Requests, func(request domain.SeatWorkRequest) bool {
+		return request.MessageID == takenRequest && slices.Contains(leave.Threads, request.ThreadID)
+	})
+	return nil, nil
+}
+
 func (store *occupantStore) EndSeatHold(_ context.Context, _, holdID int64, end domain.SeatHoldEnd, _ time.Time) error {
 	store.ended = map[int64]domain.SeatHoldEnd{holdID: end}
 	return nil
@@ -49,9 +70,10 @@ func seatedDesk(t *testing.T) (*Service, *memoryStore) {
 	service, store := installedCrew(t)
 	store.opened = []*openedThread{{}, {}, {}}
 	store.occupancies = map[int64]domain.SeatOccupancy{
-		51: {HoldID: 7, SessionID: 51, Seat: "desk"}, 50: {HoldID: 7, SessionID: 51, Seat: "desk"}, 52: {HoldID: 8, SessionID: 52, IsStopping: true},
+		51: {HoldID: 7, SessionID: 51, Lineage: 10, Seat: "desk"}, 50: {HoldID: 7, SessionID: 51, Lineage: 10, Seat: "desk"}, 52: {HoldID: 8, SessionID: 52, IsStopping: true},
 	}
 	store.standing = []domain.SeatStandingThread{{ThreadID: 1, Subject: "Day to day"}, {ThreadID: 2, Subject: "Orders"}, {ThreadID: 3, Subject: "Returns"}}
+	store.crewThreads = []domain.CrewThreadOrigin{{ThreadID: 1}, {ThreadID: 2}, {ThreadID: 3}, {ThreadID: 20}}
 	return service, store
 }
 
@@ -78,14 +100,18 @@ func TestTheFreedSessionLeavesTheThreadsOfItsSeat(t *testing.T) {
 func TestTheFreedSessionStaysWhereItWasInvitedOrStillHasToAnswer(t *testing.T) {
 	service, store := seatedDesk(t)
 	store.standing[0].IsInvited = true
-	store.work.Requests = []domain.SeatWorkRequest{{MessageID: 90, ThreadID: 2, Subject: "Orders"}, {MessageID: 91, ThreadID: 30, Subject: "Elsewhere"}}
+	store.work.Requests = []domain.SeatWorkRequest{{MessageID: 90, ThreadID: 2, Subject: "Orders"}, {MessageID: 91, ThreadID: 30, Subject: "Elsewhere"}, {MessageID: 92, ThreadID: 20, Subject: "Invoice 12"}, {MessageID: takenRequest, ThreadID: 3, Subject: "Returns"}}
 	if _, err := service.Free(context.Background(), alice, 1, "desk", 51); err != nil {
 		t.Fatalf("free: %v", err)
 	}
 	if store.opened[0].left != nil || store.opened[1].left != nil || !slices.Equal(store.opened[2].left, []int64{51}) {
 		t.Errorf("left = %v, %v, %v", store.opened[0].left, store.opened[1].left, store.opened[2].left)
 	}
-	for _, part := range []string{`You left 1 thread (#3 "Returns").`, `still have to answer: 1 open request (#90 in thread #2 "Orders").`} {
+	want := []domain.SeatLeave{{CrewID: 1, Lineages: []int64{10}, Cause: domain.RequestMoveSeatFreed, Threads: []int64{1, 2, 3, 20}}}
+	if !reflect.DeepEqual(store.leaves, want) {
+		t.Errorf("leaves = %+v, want %+v", store.leaves, want)
+	}
+	for _, part := range []string{`You left 1 thread (#3 "Returns").`, `still have to answer: 2 open requests (#90 in thread #2 "Orders", #92 in thread #20 "Invoice 12").`} {
 		if !strings.Contains(store.told[51], part) {
 			t.Errorf("not told %q: %s", part, store.told[51])
 		}

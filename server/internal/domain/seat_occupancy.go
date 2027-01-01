@@ -3,6 +3,7 @@ package domain
 type SeatOccupancy struct {
 	HoldID     int64
 	SessionID  int64
+	Lineage    int64
 	Seat       SeatKey
 	IsStopping bool
 }
