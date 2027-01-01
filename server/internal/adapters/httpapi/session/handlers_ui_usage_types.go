@@ -118,6 +118,7 @@ type uiUsageModelGroup struct {
 type uiUsageResponse struct {
 	Totals          uiUsageTotals                       `json:"totals"`
 	Sessions        []uiUsageSessionItem                `json:"sessions"`
+	SessionsOmitted int                                 `json:"sessions_omitted"`
 	Repositories    []uiUsageNamedGroup                 `json:"repositories"`
 	Threads         []uiUsageThreadGroup                `json:"threads"`
 	Models          []uiUsageModelGroup                 `json:"models"`

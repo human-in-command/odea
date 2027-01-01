@@ -48589,6 +48589,7 @@ components:
         - quota_deltas
         - repositories
         - sessions
+        - sessions_omitted
         - since
         - step_s
         - threads
@@ -48660,6 +48661,8 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SessionUiUsageSessionItem'
+        sessions_omitted:
+          type: integer
         since:
           type: string
         step_s:
