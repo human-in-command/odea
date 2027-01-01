@@ -272,10 +272,19 @@ test('the card room follows the stage when the quota ribbon arrives, folds or le
   assert.equal(room(142), 742);
   assert.equal(room(0), undefined);
   assert.equal(room(Number.NaN), undefined);
-  assert.equal(room(142, { viewportWidth: 760 }), null);
-  assert.equal(room(142, { viewportWidth: 390 }), null);
   assert.equal(room(142, { stageHidden: true }), null);
   assert.equal(room(300, { viewportHeight: 600 }), 520);
+});
+
+test('on a phone the card ends above the bottom bar, wherever the stage starts', () => {
+  const phone = (stageTop, extra = {}) => carouselStageRoom({
+    viewportHeight: 844, viewportWidth: 390, stageTop, stageHidden: false, barTop: 774, ...extra,
+  });
+  assert.equal(221 + phone(221) + 8, 774);
+  assert.equal(phone(124), 642);
+  assert.equal(phone(221, { viewportHeight: 520, barTop: 450 }), 340);
+  assert.equal(phone(221, { viewportWidth: 700, barTop: 0 }), 615);
+  assert.equal(phone(0), undefined);
 });
 
 test('carouselOverviewGroups separates unanswered, aside (local + reminded) and answered rows (#2813)', () => {

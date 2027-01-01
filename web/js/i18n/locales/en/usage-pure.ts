@@ -9,6 +9,7 @@ export const TEXTS: Record<string, string> = {
   'unread.handoffs': 'handoffs',
   'unread.history': 'start of the history',
   'unread.other': 'part of the answer',
+  'unread.structure_requests': 'requests about structures',
   'unread.projects': 'projects',
   'unread.awaiting': 'requests awaiting you',
   'unread.wakeups': 'wake-ups',
