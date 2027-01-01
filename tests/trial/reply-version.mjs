@@ -65,7 +65,13 @@ async function open(viewport, name) {
   return { context, page, log, shot };
 }
 
-const forYou = async (page) => { await page.click('.tab[data-view="pourtoi"]'); };
+const forYou = async (page) => {
+  if (page.viewportSize().width > 600) return page.click('.tab[data-view="pourtoi"]');
+  for (let i = 0; i < 3 && await page.locator('.layer-doc').isVisible(); i++) {
+    await page.evaluate(() => { history.pushState(null, '', '/'); dispatchEvent(new PopStateEvent('popstate')); });
+    await sleep(800);
+  }
+};
 const card = (page, doc) => page.locator('#view-pourtoi .pt-card', { hasText: doc.title });
 async function openCard(page, doc) {
   const t0 = Date.now();
