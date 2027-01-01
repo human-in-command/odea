@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"maps"
+	"slices"
 )
 
 func validateTemplateOpeners(plan StructurePlan) *Refusal {
@@ -33,14 +34,12 @@ func validateTemplateOpeners(plan StructurePlan) *Refusal {
 		if template.End.Kind != PlanThreadEndsAfterAnswer || template.End.Owner {
 			continue
 		}
-		awaited := map[SeatKey]bool{}
-		for _, seat := range template.End.Seats {
-			awaited[seat] = true
-		}
-		if maps.Equal(awaited, openers[template.Key]) {
-			return threadRefusal(template.Key, PlanThreadConstraintEnd,
-				fmt.Sprintf("Template %q waits for an answer only from the seats that may open it.", template.Key),
-				"Wait for the answer of another seat as well, or let another seat open it.")
+		for _, opener := range slices.Sorted(maps.Keys(openers[template.Key])) {
+			if !slices.ContainsFunc(template.End.Seats, func(seat SeatKey) bool { return seat != opener }) {
+				return threadRefusal(template.Key, PlanThreadConstraintEnd,
+					fmt.Sprintf("Seat %q may open template %q, which waits for the answer of no one else.", opener, template.Key),
+					"Also wait for another seat or for the owner, or stop that seat from opening it.")
+			}
 		}
 	}
 	return nil

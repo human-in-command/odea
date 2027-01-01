@@ -99,13 +99,17 @@ func checkBrokenPlans(t *testing.T, cases []brokenPlan) {
 
 func seatAt(structure *Structure, index int) *Seat { return &structure.Plan.Seats[index] }
 
-func TestValidateStructureAcceptsAnAnswerAnotherOpenerCanAskFor(t *testing.T) {
+func openedByBothSeats(awaited ...SeatKey) Structure {
 	structure := supportStructure()
-	structure.Plan.Templates[0].End.Seats = []SeatKey{"billing"}
+	structure.Plan.Templates[0].End.Seats = awaited
 	seatAt(&structure, 0).OpensThreads = &SeatThreadOpening{
 		Total: &PlanCount{AtMost: 1}, Templates: []SeatThreadTemplate{{Template: "invoice"}},
 	}
-	if refusal := ValidateStructure(structure); refusal != nil {
+	return structure
+}
+
+func TestValidateStructureAcceptsOpenersThatCanAskEachOther(t *testing.T) {
+	if refusal := ValidateStructure(openedByBothSeats("desk", "billing")); refusal != nil {
 		t.Fatalf("refused: %s", refusal.Why)
 	}
 }
@@ -222,9 +226,12 @@ func TestValidateStructureRefusesABrokenThread(t *testing.T) {
 		{"days in a template", func(s *Structure) {
 			invoice(s).Wakeups[0] = PlanWakeup{Days: []PlanWeekday{PlanMonday}, At: "09:00", Seats: []SeatKey{"billing"}, Text: "Still open?"}
 		}, "wakeups", "days of the week"},
+		{"an opener with no one else to ask", func(s *Structure) {
+			*s = openedByBothSeats("billing")
+		}, "end", `Seat "billing" may open`},
 		{"answer awaited from the only seat that opens it", func(s *Structure) {
 			invoice(s).End.Seats = []SeatKey{"billing"}
-		}, "end", "only from the seats that may open it"},
+		}, "end", "no one else"},
 		{"too many participants", func(s *Structure) {
 			daily(s).Participants = make([]PlanParticipant, PlanParticipantsMax+1)
 		}, "participants", "more than"},
