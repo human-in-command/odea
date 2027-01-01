@@ -62,10 +62,10 @@ func (c *Connector) mcpChanged() bool {
 	return false
 }
 
-func sameInstallationMCP(a, b *apiv3.InstallationMCP) bool {
-	if a == nil || b == nil {
-		return a == b
+func sameInstallationMCP(before, after *apiv3.InstallationMCP) bool {
+	if before == nil || after == nil {
+		return before == after
 	}
-	return a.ProjectMode == b.ProjectMode && a.GlobalScope == b.GlobalScope &&
-		a.GlobalUnreadable == b.GlobalUnreadable && slices.Equal(a.DetectedGlobalMCPs, b.DetectedGlobalMCPs)
+	return before.ProjectMode == after.ProjectMode && before.GlobalScope == after.GlobalScope &&
+		before.GlobalUnreadable == after.GlobalUnreadable && slices.Equal(before.DetectedGlobalMCPs, after.DetectedGlobalMCPs)
 }

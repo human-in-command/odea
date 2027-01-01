@@ -37,14 +37,14 @@ func TestGlobalMCPChangesAreWatched(t *testing.T) {
 	}
 	noop := func() {}
 	tool := &mcpWatchTool{name: "tool", files: []contract.GlobalMCPFile{{Path: path, KeyPath: []string{"mcpServers"}}}}
-	c := &Connector{Tools: []contract.Tool{tool}, states: map[string]string{"tool": "confirmed"},
+	conn := &Connector{Tools: []contract.Tool{tool}, states: map[string]string{"tool": "confirmed"},
 		installations: map[string]*contract.Installation{"tool": {Binary: "/nowhere/tool"}}}
 	declare := func() {
-		c.noteDeclaredMCP(&DeclarationBodyPayload{Installations: []DeclarationInstallation{{Tool: "tool", MCP: installationMCP(tool)}}})
+		conn.noteDeclaredMCP(&DeclarationBodyPayload{Installations: []DeclarationInstallation{{Tool: "tool", MCP: installationMCP(tool)}}})
 	}
 
 	write(`{"mcpServers":{"a":{}}}`)()
-	if c.mcpChanged() {
+	if conn.mcpChanged() {
 		t.Fatal("changed before any declaration")
 	}
 	declare()
@@ -66,7 +66,7 @@ func TestGlobalMCPChangesAreWatched(t *testing.T) {
 	}
 	for _, st := range steps {
 		st.mutate()
-		got := c.mcpChanged()
+		got := conn.mcpChanged()
 		if got != st.changed {
 			t.Fatalf("%s: changed = %v, want %v", st.name, got, st.changed)
 		}
