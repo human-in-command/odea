@@ -2,8 +2,11 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
@@ -17,6 +20,27 @@ var (
 
 func CrewRepoFromMessaging(r *MessagingRepo) *CrewRepo {
 	return &CrewRepo{pool: r.pool, crypto: r.crypto}
+}
+
+func (r *CrewRepo) FindThreadCrewAudience(ctx context.Context, threadID, sessionID int64) (domain.CrewAudience, bool, error) {
+	var (
+		audience  domain.CrewAudience
+		isRemoved bool
+	)
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT st.owner_user_id, `+holdsCrewSeatSQL("ct.crew_id")+`, c.removed_at IS NOT NULL
+		FROM crew_threads ct
+		JOIN crews c ON c.id = ct.crew_id
+		JOIN structures st ON st.id = c.structure_id
+		WHERE ct.thread_id = $1
+	`, threadID, sessionID).Scan(&audience.OwnerUserID, &audience.HoldsSeat, &isRemoved)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.CrewAudience{}, false, nil
+	}
+	if err != nil {
+		return domain.CrewAudience{}, false, fmt.Errorf("find crew audience of thread %d: %w", threadID, err)
+	}
+	return audience, !isRemoved, nil
 }
 
 func (r *CrewRepo) ListActivePlanWakeups(ctx context.Context, threadID int64) ([]domain.ActivePlanWakeup, error) {

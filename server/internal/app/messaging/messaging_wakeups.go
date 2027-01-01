@@ -171,17 +171,22 @@ func (s *Service) resolveWakeupScopeTargets(ctx context.Context, threadID int64,
 		return nil, &lid, nil
 	}
 	if len(targetSeats) > 0 {
+		if s.stores.PlanWakeups == nil {
+			return nil, nil, seatWakeupUnavailableRefusal()
+		}
+		audience, activeCrew, err := s.stores.PlanWakeups.FindThreadCrewAudience(ctx, threadID, actor.SessionID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !activeCrew || !audience.Includes(actor) {
+			return nil, nil, seatWakeupUnavailableRefusal()
+		}
 		origin, plan, isRemoved, found, err := s.stores.Wakeups.FindThreadCrewPlan(ctx, threadID)
 		if err != nil {
 			return nil, nil, err
 		}
 		if !found || isRemoved {
-			return nil, nil, domain.InvalidInput(
-				apiv3.CodeInvalidField,
-				"Seat-targeted wake-ups are only available in open crew threads.",
-				"Omit 'seats', or schedule the wake-up in a thread of an active crew.",
-				apiv3.FieldProblem{Name: "seats", Problem: "thread does not belong to an active crew"},
-			)
+			return nil, nil, seatWakeupUnavailableRefusal()
 		}
 		if seatRef := domain.ValidateWakeupSeatsInPlan(targetSeats, plan); seatRef != nil {
 			return nil, nil, seatRef
@@ -189,6 +194,15 @@ func (s *Service) resolveWakeupScopeTargets(ctx context.Context, threadID int64,
 		return &origin.CrewID, nil, nil
 	}
 	return nil, nil, nil
+}
+
+func seatWakeupUnavailableRefusal() *domain.Refusal {
+	return domain.InvalidInput(
+		apiv3.CodeInvalidField,
+		"Seat-targeted wake-ups are only available in open crew threads.",
+		"Omit 'seats', or schedule the wake-up in a thread of an active crew.",
+		apiv3.FieldProblem{Name: "seats", Problem: "thread does not belong to an active crew"},
+	)
 }
 
 func wakeupSetContent(th domain.Thread, wk domain.Wakeup, handle string) string {
