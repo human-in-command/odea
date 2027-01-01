@@ -135,6 +135,10 @@ func (s *Service) resolveInviteTarget(txCtx context.Context, actor domain.Actor,
 }
 
 func (s *Service) resolveInviteAdmission(txCtx context.Context, th domain.Thread, actor domain.Actor, inviter resolvedActorIdentity, target resolvedTarget, in InviteParticipantInput, now time.Time, result *inviteTxResult) (bool, error) {
+	entrant := domain.OwnerThreadEntrant{AccountID: target.ownerUserID, IsPerson: isHumanAgentType(target.agentType)}
+	if refusal := domain.RefuseOutsideInOwnerThread(th.ReservedTo, entrant); refusal != nil {
+		return false, refusal
+	}
 	admitErr := s.verifyParticipantAdmission(txCtx, th.ID, th.Scope, th.OwnerUserID, th.TeamID, target)
 	if admitErr == nil {
 		return false, nil

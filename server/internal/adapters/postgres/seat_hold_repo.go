@@ -76,7 +76,10 @@ func (r *CrewRepo) HoldSeat(ctx context.Context, ownerUserID, crewID int64, seat
 			return err
 		}
 		holdID, err = insertSeatHold(txCtx, querier, domain.SeatHold{CrewID: crewID, Seat: seat, LineageID: &lineageID, StartedAt: now})
-		return err
+		if err != nil {
+			return err
+		}
+		return enterSeatThreads(txCtx, querier, r.crypto, sessionID, now)
 	})
 	return holdID, err
 }

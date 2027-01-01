@@ -63,6 +63,18 @@ func TestRefuseNotParticipant(t *testing.T) {
 	}
 }
 
+func TestTheRemedyFollowsWhoDecidesAndWhoThePlanNames(t *testing.T) {
+	t.Parallel()
+	thread := OutsideThread{ID: 7, State: ThreadStateOpen, Scope: ThreadScopePersonal, Access: ThreadAccessInvitation, Admitted: true, IsAuthorless: true}
+	if got := RefuseNotParticipant(thread, nil).WhatToDo; got != "Ask to enter with `odea request-join 7 \"<why>\"`; its owner decides." {
+		t.Errorf("without an author: %q", got)
+	}
+	thread.LetsIn = true
+	if got := RefuseNotParticipant(thread, nil).WhatToDo; got != "Enter with `odea join 7 \"<why>\"`, then retry." {
+		t.Errorf("named by the plan: %q", got)
+	}
+}
+
 func TestNotParticipantCommandsExist(t *testing.T) {
 	t.Parallel()
 	known := map[string]bool{}

@@ -527,35 +527,20 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 	})
 
 	t.Run("Reconnect_URLAllowlist_And_OwnerValidation", func(t *testing.T) {
-		code, body := client.DoJSON(http.MethodPost, "/api/v3/ui/reconnect", opAHeaders, map[string]any{
-			"machine_id": machAID,
-			"tool":       "unknown-tool",
-		})
-		if code != http.StatusConflict || body["error"] != "reconnect_unavailable" {
-			t.Fatalf("non-reconnectable tool: status=%d body=%v, want 409 reconnect_unavailable", code, body)
+		cardA := map[string]any{"card": strconv.FormatInt(machAID, 10) + ":claude-code"}
+		code, _ := client.DoJSON(http.MethodPost, "/api/v3/ui/reconnects", opBHeaders, cardA)
+		if code != http.StatusNotFound {
+			t.Fatalf("non-owner start reconnect: status=%d, want 404", code)
 		}
 
-		code, _ = client.DoJSON(http.MethodPost, "/api/v3/ui/reconnect", opBHeaders, map[string]any{
-			"machine_id": machAID,
-			"tool":       "claude-code",
+		code, _ = client.DoJSON(http.MethodPost, "/api/v3/ui/reconnects", opAHeaders, map[string]any{
+			"card": strconv.FormatInt(machBID, 10) + ":claude-code",
 		})
-		if code != http.StatusForbidden {
-			t.Fatalf("non-owner start reconnect: status=%d, want 403", code)
+		if code != http.StatusNotFound {
+			t.Fatalf("admin starting reconnect on foreign machine: status=%d, want 404", code)
 		}
 
-		code, _ = client.DoJSON(http.MethodPost, "/api/v3/ui/reconnect", opAHeaders, map[string]any{
-			"machine_id": machBID,
-			"tool":       "claude-code",
-		})
-		if code != http.StatusForbidden {
-			t.Fatalf("admin starting reconnect on foreign machine: status=%d, want 403", code)
-		}
-
-		started := client.MustJSON(http.MethodPost, "/api/v3/ui/reconnect", opAHeaders, map[string]any{
-			"machine_id": machAID,
-			"tool":       "claude-code",
-		}, http.StatusCreated)
-		flowID := started["flow"].(map[string]any)["id"].(string)
+		flowID := client.MustJSON(http.MethodPost, "/api/v3/ui/reconnects", opAHeaders, cardA, http.StatusOK)["id"].(string)
 
 		for _, badURL := range []string{
 			"https://evil.example/login",
@@ -572,11 +557,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			}
 		}
 
-		started2 := client.MustJSON(http.MethodPost, "/api/v3/ui/reconnect", opAHeaders, map[string]any{
-			"machine_id": machAID,
-			"tool":       "claude-code",
-		}, http.StatusCreated)
-		flowID2 := started2["flow"].(map[string]any)["id"].(string)
+		flowID2 := client.MustJSON(http.MethodPost, "/api/v3/ui/reconnects", opAHeaders, cardA, http.StatusOK)["id"].(string)
 		client.MustJSON(http.MethodPost, "/api/v3/connector/reconnect/"+flowID2, machAHeaders, map[string]any{
 			"step":          "link",
 			"url":           "https://claude.ai/oauth/authorize?client_id=test",

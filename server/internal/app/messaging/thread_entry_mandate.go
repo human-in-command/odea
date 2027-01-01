@@ -83,7 +83,11 @@ func (s *Service) CreateJoinRequest(ctx context.Context, actor domain.Actor, thr
 		)
 	}
 
-	if normalizeEntryAccess(meta.Access) == "free" {
+	letsIn, err := s.planLetsIn(ctx, actor, threadID)
+	if err != nil {
+		return CreateJoinRequestResult{}, err
+	}
+	if letsIn || normalizeEntryAccess(meta.Access) == "free" {
 		return CreateJoinRequestResult{
 			ThreadID: threadID,
 			Free:     true,
@@ -166,6 +170,9 @@ func (s *Service) notifyJoinRequestCreator(
 	reason string,
 	now time.Time,
 ) (string, []string) {
+	if meta.CreatedBy <= 0 {
+		return "for_you", []string{}
+	}
 	creator, err := s.stores.ThreadEntryRequests.GetAgentIdentityByID(ctx, meta.CreatedBy)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) && s.logger != nil {
 		s.logger.Warn("load thread creator identity for join request", "thread_id", threadID, "error", err)

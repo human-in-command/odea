@@ -83,7 +83,7 @@ func (h *Handler) getAttachmentMetadataForRequest(r *http.Request, actor domain.
 		err error
 	)
 	if actor.IsAuthenticated() {
-		att, err = h.deps.Content.GetAttachmentMetadata(r.Context(), actor, threadID, attID)
+		att, err = h.deps.Content.ReadAttachmentMetadata(r.Context(), actor, threadID, attID)
 	} else {
 		tok := strings.TrimSpace(r.URL.Query().Get("token"))
 		if tok == "" || !h.verifyAttachmentToken(tok, threadID, attID) {

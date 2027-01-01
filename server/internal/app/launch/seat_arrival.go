@@ -32,8 +32,19 @@ func (s *Service) seatLateSession(ctx context.Context, act domain.Action, sess d
 		return err
 	}
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		return s.seatLaunchedSessionInTx(txCtx, act, sess, s.clock.Now().UTC())
+		now := s.clock.Now().UTC()
+		if err := s.seatLaunchedSessionInTx(txCtx, act, sess, now); err != nil {
+			return err
+		}
+		return s.enterSeatThreadsInTx(txCtx, sess, now)
 	})
+}
+
+func (s *Service) enterSeatThreadsInTx(txCtx context.Context, sess domain.SessionDetail, now time.Time) error {
+	if s.stores.Seats == nil {
+		return nil
+	}
+	return s.stores.Seats.EnterSeatThreads(txCtx, sess.ID, now)
 }
 
 func launchExpired(act domain.Action) bool {

@@ -22,7 +22,7 @@ func (r *MessagingRepo) GetThreadEntryMeta(ctx context.Context, threadID int64) 
 	q := QuerierFromContext(ctx, r.pool)
 	var meta messagingports.ThreadEntryMeta
 	err := q.QueryRow(ctx, `
-		SELECT state, access, scope, owner_user_id, team_id, created_by, created_session
+		SELECT state, access, scope, owner_user_id, team_id, COALESCE(created_by, 0), created_session
 		FROM threads
 		WHERE id = $1
 	`, threadID).Scan(

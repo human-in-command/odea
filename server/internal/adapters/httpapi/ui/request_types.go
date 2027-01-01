@@ -190,11 +190,6 @@ type uiTerminateBatchBody struct {
 	ExpectHibernated []int64  `json:"expect_hibernated"`
 }
 
-type requestCompactBody struct {
-	ThreadID *int64 `json:"thread_id"`
-	Reason   string `json:"reason"`
-}
-
 type uiEffortBody struct {
 	_         struct{} `api:"name=UiEffortBody"`
 	Reasoning string   `json:"reasoning" api:"required,max=40,min=1"`

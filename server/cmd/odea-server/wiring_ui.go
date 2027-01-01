@@ -22,7 +22,6 @@ func newUIService(clk ports.Clock, repos repositories) *uiapp.Service {
 		DecisionDelegationLookup: repos.ui,
 		ThreadPermissions:        repos.ui,
 		ReconnectStreams:         repos.ui,
-		SessionCompact:           repos.ui,
 		ThreadSettings:           repos.ui,
 		RepoColors:               repos.ui,
 		Launch:                   repos.ui,
