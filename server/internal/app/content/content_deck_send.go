@@ -21,6 +21,7 @@ type DeckFeedbackSend struct {
 	PublishMessage     func(ctx context.Context, threadID, messageID int64)
 	WakeHibernated     func(ctx context.Context, threadID int64)
 	WakeHibernatedLine func(ctx context.Context, threadID, sessionID int64)
+	RefuseOlder        bool
 }
 
 // SendDeckFeedback locks the deck before reading the clock and what the message says:
@@ -44,6 +45,11 @@ func (s *Service) SendDeckFeedback(ctx context.Context, userID int64, send DeckF
 		version, err := s.stores.DeckLifecycle.LockDeckVersion(txCtx, send.DeckID)
 		if err != nil {
 			return err
+		}
+		if send.RefuseOlder {
+			if err := domain.RefuseOlderVersion(string(version.State), version.Round, send.Round); err != nil {
+				return err
+			}
 		}
 		now := s.clock.Now().UTC()
 		reading, err := s.readDeckSend(txCtx, send, &version)

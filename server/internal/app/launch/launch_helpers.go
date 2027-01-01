@@ -88,6 +88,15 @@ func (s *Service) launchMatchExplicitToolAndProject(ctx context.Context, actor d
 		return launchProjectResult{}, err
 	}
 	usableInstallations := domain.InstallationsForProject(snap.unsuspended, snap.ownerAccounts, project)
+	if sel.InstallationID == nil && prepared.rawTool == "" {
+		pool, refused := domain.MajorConfirmedPool(usableInstallations, in.ConfirmUntestedVersion)
+		if refused != nil {
+			ref := domain.UntestedMajorRefusal(*refused, mach.Name)
+			s.notifyLaunchRefusal(ctx, rc, sel, ref)
+			return launchProjectResult{}, ref
+		}
+		usableInstallations = pool
+	}
 	return launchProjectResult{
 		sel:          sel,
 		resolvedRepo: resolvedRepo,
@@ -170,16 +179,6 @@ func (s *Service) launchValidateChosenTool(ctx context.Context, rc launchRefusal
 	return nil
 }
 
-type launchFinalized struct {
-	sel           launchSelection
-	levelFallback *domain.LevelFallback
-	approvedBy    int64
-	warning       string
-	resolvedRepo  string
-	resolvedCWD   string
-	level         domain.CognitiveLevel
-}
-
 func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Actor, in LaunchSessionInput, rc launchRefusalContext, mach domain.Machine, snap launchMachineSnapshot, rank int, sel launchSelection, project domain.ProjectMarks, resolvedRepo, resolvedCWD string) (launchFinalized, error) {
 	// Checks the model against the tool's declared catalog on this machine and takes
 	// the account from the installation's model lists, never from the tool's
@@ -199,6 +198,10 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	sel.AccountID = quad.AccountID
 	sel.Model = quad.Model
 	sel.Provider = quad.Provider
+	confirmMajor, err := s.checkLaunchMajor(ctx, in, rc, mach.Name, snap, sel)
+	if err != nil {
+		return launchFinalized{}, err
+	}
 	// Explicit launch on an exhausted or quota-paused subscription (#912):
 	// refused here, once the account and model are resolved, unless confirmed.
 	if err := s.checkLaunchNotExhausted(ctx, actor, in, rc, sel, snap); err != nil {
@@ -265,6 +268,7 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 		resolvedRepo:  resolvedRepo,
 		resolvedCWD:   resolvedCWD,
 		level:         domain.LaunchedLevel(sel.Tool, sel.Model, sel.effort, rank, choices, legacy),
+		confirmMajor:  confirmMajor,
 	}, nil
 }
 
@@ -392,6 +396,7 @@ type launchCreationInput struct {
 	originThreadID           int64
 	approvedBy               int64
 	taskContract             *domain.TaskContract
+	confirmMajor             *domain.Installation
 	newThreadSubject         string
 	ownerAccounts            []domain.ToolAccount
 	now                      time.Time
@@ -474,6 +479,9 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 		return launchCreationResult{}, err
 	}
 	originThread, reqAgentID, reqSessionID, handle := launchActionRequesters(input)
+	if err := s.recordMajorConfirmationInTx(txCtx, input, handle); err != nil {
+		return launchCreationResult{}, err
+	}
 	createdAction, err := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
 		TargetInstallationID: input.sel.InstallationID,

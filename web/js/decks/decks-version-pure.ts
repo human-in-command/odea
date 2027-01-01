@@ -9,6 +9,24 @@ export function onVersion(path: string, round: number | null | undefined): strin
   return round ? `${path}?round=${round}` : path;
 }
 
+export type HeldVersion = { doc: object | null, sig: string, selectedRound: number | null, heldRound: number | null, toldRound: number | null };
+
+export function sendPath(path: string, round: number | null | undefined, told: number | null | undefined): string {
+  return `${onVersion(path, round)}${round && told === round ? '&keep_version=true' : ''}`;
+}
+
+export function toldNewer(state: HeldVersion, refusal: unknown): boolean {
+  if ((refusal as { body?: { error?: string } | null } | null)?.body?.error !== 'newer_version_ready') return false;
+  const round = (state.doc as { round?: number } | null)?.round ?? null;
+  state.heldRound = round;
+  state.toldRound = round;
+  return true;
+}
+
+export function releaseHeld(state: object): void {
+  Object.assign(state as HeldVersion, { doc: null, sig: '', selectedRound: null, heldRound: null, toldRound: null });
+}
+
 export function versionToHold(before: { round?: number } | null, now: { round?: number }, { selectedRound, heldRound, latestRound, reader }: VersionChoice & { latestRound: number, reader?: { state: string } | null }): number | null {
   if (!before?.round || selectedRound !== null || heldRound !== null) return null;
   if (reader?.state === 'answered' || reader?.state === 'filed') return null;

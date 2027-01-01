@@ -17,4 +17,7 @@ type LaunchRefusalDetails struct {
 	ResetsAt        *string  `json:"resets_at,omitempty"`
 	Tool            *string  `json:"tool,omitempty"`
 	Window          *string  `json:"window,omitempty"`
+	ToolVersion     *string  `json:"tool_version,omitempty"`
+	TestedMin       *string  `json:"tested_min,omitempty"`
+	TestedMax       *string  `json:"tested_max,omitempty"`
 }

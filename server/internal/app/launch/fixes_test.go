@@ -177,6 +177,23 @@ func TestFormatSpawnRefusalMessageCarriesRefusalDetails(t *testing.T) {
 	}
 }
 
+func TestFormatSpawnRefusalMessageCarriesUntestedVersion(t *testing.T) {
+	_, refusal := formatSpawnRefusalMessage("reviewer", "host-a", "opencode", "", "raw why", string(apiv3.CodeUntestedMajorVersion),
+		apiv3.LaunchRefusalDetails{ToolVersion: new("2.7.0"), TestedMin: new("1.0.0"), TestedMax: new("1.99.99")}, 55, 55)
+	content, data, err := domain.EncodeEventFields(refusal)
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	decoded, err := domain.DecodeThreadEvent(string(domain.EventKindLaunchFailed), data, content, "")
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	ev, ok := decoded.(domain.LaunchFailedEvent)
+	if !ok || ev.ToolVersion != "2.7.0" || ev.TestedMin != "1.0.0" || ev.TestedMax != "1.99.99" {
+		t.Errorf("event = %+v, want the version and its tested range", decoded)
+	}
+}
+
 // A launch that names a tool the owner keeps out says which tool, which
 // machine, the gesture and who can do it — and carries the decision code.
 func TestOwnerKeptOutRefusal(t *testing.T) {

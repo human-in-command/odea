@@ -22,8 +22,8 @@ func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64,
 	// A suspended account is never a failover target.
 	// Nor is one whose tool waits for the consent of the machine's owner.
 	out := creditFailoverArbiterContext{
-		targetInstallations: domain.WithoutInstallationsAwaitingConsent(
-			domain.WithoutSuspendedInstallations(inputs.installations, inputs.accounts)),
+		targetInstallations: domain.WithoutInstallationsAwaitingMajorConfirmation(domain.WithoutInstallationsAwaitingConsent(
+			domain.WithoutSuspendedInstallations(inputs.installations, inputs.accounts))),
 	}
 	if s.stores.CreditArbitration == nil {
 		return out, nil

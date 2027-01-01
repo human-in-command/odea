@@ -120,7 +120,12 @@ Full adapter matrix and hibernation behavior: [docs/reference/compatibility.md](
 
 ## Quickstart
 
-Self-hosted. No Odea account required. Pick the path that fits you best.
+Self-hosted. No Odea account required. You need two things first:
+
+- **[Docker](https://docs.docker.com/get-started/get-docker/)**, running, on the computer that hosts Odea.
+- **[Git](https://git-scm.com/downloads)**, on each computer where your agents work. Install it before you connect that computer.
+
+Then pick the path that fits you best.
 
 ### Option A — Ask your agent to install Odea
 
@@ -139,7 +144,6 @@ See the full checklist in [docs/guides/install-with-agent.md](docs/guides/instal
 mkdir -p odea && cd odea
 curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
 docker compose up -d --no-build
-# Open http://127.0.0.1:7820 (override port with ODEA_PORT=8080)
 ```
 
 ```powershell
@@ -149,24 +153,24 @@ curl.exe -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/doc
 docker compose up -d --no-build
 ```
 
+Then open **http://127.0.0.1:7820** on the same computer. On a Mac, use Chrome or Firefox.
+
+Two settings go in a file named `.env`, next to `docker-compose.yml`. Run the last command again after a change:
+
+- `ODEA_TIMEZONE=America/Montreal`: your time zone. Without it, scheduled wake-ups follow UTC.
+- `ODEA_PORT=8080`: another port, if 7820 is taken.
+
 On first boot, Odea generates unique per-instance secrets, signs its prebuilt Go host binaries (`Ed25519`), applies PostgreSQL 17 migrations, and opens the **First-Run Setup** wizard (EN/FR).
 
-<details>
-<summary><strong>Connect a workstation (Linux or Windows)</strong></summary>
+### Then: your first reply from an agent
 
-Copy the one-time enrollment command from **Machines** in the UI:
+Once your account is created, the **For you** screen takes you there in three steps:
 
-```bash
-# Linux
-curl -fsS https://odea.example.com/api/v3/installer | sh -s -- <code>
-```
+1. **Connect your machine**: follow what it shows for Windows, Mac or Linux, then confirm the tools and folders to connect. The code it gives you works for 10 minutes.
+2. **Choose an agent** among those found on your computer. If there is none, Odea suggests a free one that needs no account.
+3. **Ask your first question**: the agent answers in a new thread.
 
-```powershell
-# Windows PowerShell
-& ([scriptblock]::Create((irm https://odea.example.com/api/v3/installer?os=windows))) <code>
-```
-
-</details>
+On a Mac, read [what has been tried](docs/reference/compatibility.md#macos) first. To connect another computer later, open **Machines**.
 
 ---
 
