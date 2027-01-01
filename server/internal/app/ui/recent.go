@@ -7,8 +7,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// UISilentCandidate is one open session that is not waiting on a human and
-// has been silent for at least thresholdMin minutes.
 type UISilentCandidate struct {
 	ThreadID      int64
 	Subject       string

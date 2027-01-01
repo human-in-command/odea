@@ -17,7 +17,6 @@ func usageUnreadFor(actor domain.Actor, parts []apiv3.UnreadPart) []apiv3.Unread
 	return slices.DeleteFunc(slices.Clone(parts), func(p apiv3.UnreadPart) bool { return p == apiv3.UnreadPartHandoffs })
 }
 
-// sessionIDsOf lists the session ids of rows, in order.
 func sessionIDsOf(rows []httpx.SessionProjectRow) []int64 {
 	ids := make([]int64, 0, len(rows))
 	for _, row := range rows {

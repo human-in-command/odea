@@ -29,7 +29,6 @@ func normalizeDeckInboxRow(row contentports.DeckInboxQueryRow) contentports.Deck
 	return row
 }
 
-// ListHumanSelfAgentIDs returns the set of human agent IDs owned by userID.
 func (s *Service) ListHumanSelfAgentIDs(ctx context.Context, userID int64) (map[int64]struct{}, error) {
 	if userID <= 0 {
 		return map[int64]struct{}{}, nil
@@ -54,7 +53,6 @@ func (s *Service) ListDeckInboxRows(
 	return rows, nil
 }
 
-// ListDeckToReviewCounts counts, per deck, the blocks that still await a human decision.
 func (s *Service) ListDeckToReviewCounts(ctx context.Context, deckIDs []int64) (map[int64]int, error) {
 	out := make(map[int64]int, len(deckIDs))
 	if len(deckIDs) == 0 {

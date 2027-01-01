@@ -112,7 +112,6 @@ func (s *Service) autoHandoffSessionBlocked(ctx context.Context, sessionID int64
 
 const autoHandoffRefusalCooldown = 15 * time.Minute
 
-// autoHandoffOwnerKVPrefix keys the ephemeral pace record of one owner.
 const autoHandoffOwnerKVPrefix = "auto_handoff_owner_last:"
 
 func (s *Service) logAutoHandoffFailure(sess domain.SessionDetail, ctxUsed, threshold int, contextMax *int, err error) {
@@ -197,8 +196,6 @@ func (s *Service) recordAutoHandoffRefusalUntil(ctx context.Context, sessionID i
 	s.autoRefusalUntil[sessionID] = until
 }
 
-// isAutoHandoffOwnerRateLimited reports whether the owner's pace holds at now,
-// according to the ephemeral store, then the in-process record.
 func (s *Service) isAutoHandoffOwnerRateLimited(ctx context.Context, ownerID int64, now time.Time) bool {
 	key := fmt.Sprintf("%s%d", autoHandoffOwnerKVPrefix, ownerID)
 	if s.ephemeral != nil {

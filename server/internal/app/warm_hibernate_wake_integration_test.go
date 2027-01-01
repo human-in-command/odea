@@ -16,14 +16,6 @@ import (
 	"odea/server/internal/testorchestration"
 )
 
-// TestWarmHibernateWakeKeepsSetupAndFallsBackPG17 checks, on real PostgreSQL 17,
-// the setup a wake-up resumes and the messages that wake a hibernated session:
-//  1. A hibernated session with its tool available wakes on the same tool.
-//  2. The same session, with its tool out of credit, wakes on another tool.
-//  3. Out of credit with no other tool, the wake is refused and the handoff stays
-//     hibernated.
-//  4. An untargeted agent message wakes it; an explicit reply to another
-//     session leaves it asleep, and a human message wakes it.
 func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 	pool := startWorkerTestPostgres(t)
 	ctx := context.Background()
@@ -124,8 +116,6 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 		t.Fatalf("seed worker agent: %v", err)
 	}
 
-	// seedHibernated creates an ended session with an open thread and a
-	// hibernated handoff whose stored setup is claude-code.
 	seedHibernated := func(code string) (sessID, threadID, handoffID int64) {
 		startedAt := baseNow.Add(-2 * time.Hour)
 		if err := pool.QueryRow(ctx, `
@@ -162,7 +152,6 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 		return sessID, threadID, handoffID
 	}
 
-	// spawnTool returns the tool of the successor spawned for a handoff, or "".
 	spawnTool := func(handoffID int64) string {
 		var tool *string
 		if err := pool.QueryRow(ctx, `
@@ -192,7 +181,6 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 		}
 	}
 
-	// 1. The tool is available: the wake resumes the same tool.
 	_, thread1, h1 := seedHibernated("hw001")
 	humanPost(thread1, "Wake with the tool available.")
 	if got := handoffState(h1); got != domain.HandoffStateLaunch {
@@ -211,7 +199,6 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 		t.Fatalf("seed quotas: %v", err)
 	}
 
-	// 2. The stored tool is out of credit: the wake falls back to another tool.
 	_, thread2, h2 := seedHibernated("hw002")
 	humanPost(thread2, "Wake with the tool out of credit.")
 	if got := handoffState(h2); got != domain.HandoffStateLaunch {
@@ -221,7 +208,7 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 		t.Fatalf("out of credit: successor tool = %q, want codex (the fallback)", got)
 	}
 
-	// 4. An untargeted agent message wakes the hibernated participant.
+	// An untargeted agent message wakes the hibernated participant.
 	_, thread4, h4 := seedHibernated("hw004")
 	var otherSessID int64
 	if err := pool.QueryRow(ctx, `
@@ -294,7 +281,6 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 		t.Fatalf("human message: handoff state = %q, want launch", got)
 	}
 
-	// 3. Out of credit with no other tool: the wake is refused, the handoff stays hibernated.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_by)
 		VALUES ($1, 'suspended', 'confirmed', 'hib_wake')

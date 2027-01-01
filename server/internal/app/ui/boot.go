@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// HasPasskeyFactors reports whether at least one passkey auth factor is registered.
 func (s *Service) HasPasskeyFactors(ctx context.Context) (bool, error) {
 	return s.stores.Boot.HasPasskeyFactors(ctx)
 }

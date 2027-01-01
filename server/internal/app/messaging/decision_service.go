@@ -43,8 +43,6 @@ func (p threadParticipantsForDecision) humanHandles() []string {
 	return handles
 }
 
-// CreateDecisionParity checks thread state, optional human speaker attribution,
-// optional message readability, and inserts a decision row.
 func (s *Service) CreateDecisionParity(
 	ctx context.Context,
 	actor domain.Actor,
@@ -101,7 +99,6 @@ func (s *Service) CreateDecisionParity(
 	}, nil
 }
 
-// CheckDecisionThreadState refuses creating decisions in archived or closed threads.
 func CheckDecisionThreadState(th domain.ThreadSummary, threadID int64) error {
 	if th.State == domain.ThreadStateArchived {
 		return domain.Conflict(

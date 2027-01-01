@@ -29,8 +29,6 @@ func (s *Service) GetWelcome(ctx context.Context, actor domain.Actor, sessionID 
 	return s.GetWelcomeWithOptions(ctx, actor, sessionID, WelcomeOptions{})
 }
 
-// GetWelcomeWithOptions builds the full welcome sheet with parity to Python's
-// services/welcome.py + presentation/welcome_sheet.py.
 func (s *Service) GetWelcomeWithOptions(ctx context.Context, actor domain.Actor, sessionID int64, opts WelcomeOptions) (WelcomeSheet, error) {
 	detail, err := s.loadWelcomeSession(ctx, actor, sessionID)
 	if err != nil {
@@ -45,7 +43,6 @@ func (s *Service) GetWelcomeWithOptions(ctx context.Context, actor domain.Actor,
 		return WelcomeSheet{}, err
 	}
 	s.applyWelcomeExtras(detail, extras, now, &data)
-	// Origin (_birth).
 	launchAct, err := s.stores.WelcomeContext.GetAttachedLaunchAction(ctx, detail.ID, detail.AgentID)
 	if err != nil {
 		return WelcomeSheet{}, err
@@ -159,7 +156,6 @@ func (s *Service) welcomeBaseData(detail domain.SessionDetail, opts WelcomeOptio
 }
 
 func (s *Service) applyWelcomeSessionPresence(ctx context.Context, sessionID int64, data *domain.WelcomeData) {
-	// Read explicitly declared presence from EphemeralStore when available.
 	if s.ephemeral == nil {
 		return
 	}
@@ -291,7 +287,6 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 	}
 	data.SharedExternalThreads = sharedIDs
 
-	// Threads where a client's project meets a subscription that is not ZDR.
 	if data.ClientZDRThreads, err = clientZDRThreads(ctx, s.stores.ThreadZDR, detail.OwnerUserID, detail.ID); err != nil {
 		return err
 	}

@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UIRemoveTeamMemberResult holds the resolved login and withdrawn thread IDs after removing a team member.
 type UIRemoveTeamMemberResult struct {
 	Login       string
 	ThreadsLeft []int64
@@ -22,7 +21,6 @@ type UIOrgDepartureResult struct {
 	ThreadsLeft []int64
 }
 
-// AddTeamMember adds an organization member to a team after verifying manager rights.
 func (s *Service) AddTeamMember(ctx context.Context, actorUserID, teamID int64, rawLogin string) (string, error) {
 	team, err := s.requireTeamOrgManager(ctx, actorUserID, teamID)
 	if err != nil {
@@ -111,7 +109,6 @@ func (s *Service) orgDeparture(ctx context.Context, actorUserID, orgID int64, ta
 	}, nil
 }
 
-// UIOrgMemberRoleResult holds the resolved login and the new role of an organization member.
 type UIOrgMemberRoleResult struct {
 	Login string
 	Role  domain.OrgRole

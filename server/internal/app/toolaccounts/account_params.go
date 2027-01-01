@@ -6,8 +6,6 @@ import (
 	"strings"
 )
 
-// actionAccount is the account metadata of a spawn action; an empty field is
-// left out of its parameters.
 type actionAccount struct {
 	provider    string
 	id          int64

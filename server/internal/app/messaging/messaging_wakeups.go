@@ -1,7 +1,5 @@
 package messaging
 
-// Thread wakeups.
-
 import (
 	"context"
 	"errors"

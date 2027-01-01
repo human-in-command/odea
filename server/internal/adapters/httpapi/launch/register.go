@@ -45,7 +45,6 @@ func NewHandler(deps Deps) *Handler {
 	return &Handler{deps: deps}
 }
 
-// Register mounts the launch HTTP routes on mux and returns the Handler.
 func Register(mux *http.ServeMux, deps Deps) *Handler {
 	requireCallbacks(deps)
 	h := NewHandler(deps)
@@ -76,7 +75,6 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 		return
 	}
 
-	// Session launches (existing thread and new thread).
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/sessions", h.handleLaunchThreadSession)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/sessions", h.handleUILaunchThreadSession)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/launch", h.handleLaunchThreadSession)

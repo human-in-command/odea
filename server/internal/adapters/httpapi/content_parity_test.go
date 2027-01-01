@@ -133,7 +133,6 @@ func TestBlockToJSONHydratesAttachmentAndSection(t *testing.T) {
 }
 
 func TestProbeImageHeaderPNGAndWebP(t *testing.T) {
-	// Valid 8x6 PNG
 	img := image.NewRGBA(image.Rect(0, 0, 8, 6))
 	img.Set(0, 0, color.RGBA{R: 255, A: 255})
 	var pngBuf bytes.Buffer
@@ -145,7 +144,6 @@ func TestProbeImageHeaderPNGAndWebP(t *testing.T) {
 		t.Fatalf("contenthttp.ProbeImageHeader(png) = (%d, %d, %v, %q, %v)", w, h, anim, format, ok)
 	}
 
-	// Minimal WebP VP8X header (640x480, animated flag set)
 	webp := make([]byte, 30)
 	copy(webp[0:4], "RIFF")
 	binary.LittleEndian.PutUint32(webp[4:8], 22)
@@ -180,7 +178,6 @@ func TestEstimatePDFPagesAndOfficeArchiveDetection(t *testing.T) {
 		t.Fatalf("plain .zip must not be classified as office archive")
 	}
 
-	// Sanity check zip creation helper for archive preview structure.
 	var zbuf bytes.Buffer
 	zw := zip.NewWriter(&zbuf)
 	f, err := zw.Create("docs/readme.txt")
@@ -245,7 +242,6 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 
-	// Seed user, machine, agent, session, thread, and participant.
 	var userID, machineID, agentID, sessionID, threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin)
@@ -330,7 +326,6 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		return rec
 	}
 
-	// Create deck + 2 blocks via agent.
 	recDeck := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadID), agentActor, map[string]any{
 		"title": "Design Deck",
 	})
@@ -351,7 +346,6 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 	_ = json.Unmarshal(recB1.Body.Bytes(), &b1Resp)
 	b1ID := int64(b1Resp["block"].(map[string]any)["id"].(float64))
 
-	// 1. Add section + move block + archive/restore block.
 	recSec := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/sections", threadID, deckID), opActor, map[string]any{
 		"content": "Section Alpha\nIntro text", "after": 0,
 	})
@@ -383,7 +377,6 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		t.Fatalf("restore block: status=%d body=%s", recRestBlk.Code, recRestBlk.Body.String())
 	}
 
-	// 2. Remark + resolve + reopen.
 	recRem := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/remarks", threadID, b1ID), opActor, map[string]any{
 		"body": "Please double-check this block",
 	})
@@ -408,7 +401,6 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		t.Fatalf("reopen remark: status=%d body=%s", recReopen.Code, recReopen.Body.String())
 	}
 
-	// 3. Operator verdict + feedback send -> posts system message, wakes machine_<id>, populates GET /decks/{id}.feedback!
 	recVerdict := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/status", threadID, b1ID), opActor, map[string]any{
 		"status": "kept", "version": 4,
 	})
@@ -431,8 +423,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		t.Fatalf("expected EventBus wakeup on machine_%d, got channels=%v", machineID, bus.Channels)
 	}
 
-	// Subsequent GET /decks/{id} must return doc.feedback and an open human_state:
-	// sending feedback no longer files the deck (#123).
+	// Sending feedback does not file the deck (#123).
 	recGetDeck := call(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d", threadID, deckID), opActor, nil)
 	if recGetDeck.Code != http.StatusOK {
 		t.Fatalf("GET deck after feedback: status=%d body=%s", recGetDeck.Code, recGetDeck.Body.String())
@@ -448,7 +439,6 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		t.Fatalf("expected open human_state after send, got %v", hs)
 	}
 
-	// 4. Filing keeps open human remarks unresolved and posts a system message with summary.
 	recDone := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/archive", threadID, deckID), opActor, map[string]any{
 		"done": true,
 	})
@@ -461,7 +451,6 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		t.Fatalf("expected filing to preserve open human remark %d (resolved_at IS NULL), got %v", remID, *resolvedAt)
 	}
 
-	// 5. Operator correction on block + agent proposal GET/accept.
 	recCorr := call(http.MethodPatch, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d", threadID, b1ID), opActor, map[string]any{
 		"version": 5, "content": "Block one corrected by operator",
 	})
@@ -474,7 +463,6 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		t.Fatalf("expected corrected block content, got %v", corrResp)
 	}
 
-	// Agent creates a proposal on section (owned by operator), then operator GETs and accepts it.
 	recProp := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/proposals", threadID, secID), agentActor, map[string]any{
 		"version": 1, "content": "Section Alpha Updated\nBetter intro", "reason": "clarity",
 	})
@@ -500,7 +488,6 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		t.Fatalf("accept proposal: status=%d body=%s", recAccept.Code, recAccept.Body.String())
 	}
 
-	// 6. Deposit raw file into deck.
 	fileReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/files?name=notes.txt&caption=Meeting+notes", threadID, deckID), strings.NewReader("hello deck file"))
 	fileReq.Header.Set("Content-Type", "text/plain")
 	fileReq = fileReq.WithContext(context.WithValue(fileReq.Context(), httpx.ActorContextKey{}, opActor))
@@ -510,7 +497,6 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		t.Fatalf("deposit deck file: status=%d body=%s", recFile.Code, recFile.Body.String())
 	}
 
-	// 7. Pin, unpin, archive, restore deck.
 	for _, ep := range []string{"pin", "unpin", "archive", "restore"} {
 		rec := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/%s", threadID, deckID, ep), opActor, nil)
 		if rec.Code != http.StatusOK {
@@ -518,13 +504,11 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		}
 	}
 
-	// 8. Audience change on a 'read' deck succeeds; on a 'decide' deck refuses 422.
 	recAudBad := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/audience", threadID, deckID), opActor, map[string]any{"audience": "agents"})
 	if recAudBad.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422 setting decide deck audience=agents, got %d body=%s", recAudBad.Code, recAudBad.Body.String())
 	}
 
-	// 9. Long remark body ceiling (200,000 characters) for both block and general deck remarks.
 	t.Run("remark_body_limit_200000", func(t *testing.T) {
 		longBody := strings.Repeat("é", 8000)
 		recLongBlock := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/remarks", threadID, b1ID), opActor, map[string]any{
@@ -555,7 +539,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		}
 	})
 
-	// 6. A deck sent with a remark and no choice reads "read", not "decided" (#2317).
+	// A deck sent with a remark and no choice reads "read", not "decided" (#2317).
 	recBare := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadID), agentActor, map[string]any{
 		"title": "Remarks only",
 	})

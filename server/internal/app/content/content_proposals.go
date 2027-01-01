@@ -9,8 +9,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// GetProposalDetail returns a block proposal with its decider name and base
-// block version fields, enforcing cross-thread readability.
+// Enforces cross-thread readability.
 func (s *Service) GetProposalDetail(ctx context.Context, actor domain.Actor, threadID, proposalID int64) (contentports.ProposalDetailRecord, error) {
 	rec, err := s.stores.Proposals.GetProposalDetail(ctx, threadID, proposalID)
 	if err != nil {
@@ -29,8 +28,7 @@ func (s *Service) GetProposalDetail(ctx context.Context, actor domain.Actor, thr
 	return rec, nil
 }
 
-// RejectBlockProposal rejects an open proposal when actor is the block owner or
-// a human operator.
+// Only the block owner or a human operator may reject.
 func (s *Service) RejectBlockProposal(
 	ctx context.Context,
 	actor domain.Actor,

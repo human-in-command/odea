@@ -47,7 +47,6 @@ func (s *Service) ValidateEraseReason(raw string) (string, error) {
 	return reason, nil
 }
 
-// VerifyParticipatingHumanForErase ensures the UI operator is a human participant in an unarchived thread.
 func (s *Service) VerifyParticipatingHumanForErase(ctx context.Context, actor domain.Actor, th domain.ThreadSummary) (int64, string, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -166,7 +165,6 @@ func (s *Service) EraseAttachment(
 	return out, nil
 }
 
-// EraseMessage permanently erases an authored message and any associated secret plaintexts.
 func (s *Service) EraseMessage(ctx context.Context, actor domain.Actor, th domain.ThreadSummary, messageID int64, rawReason string) (uiports.EraseMessageResult, error) {
 	reason, err := s.ValidateEraseReason(rawReason)
 	if err != nil {

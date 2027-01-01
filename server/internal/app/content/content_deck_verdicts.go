@@ -27,7 +27,6 @@ type SetBlockStatusInput struct {
 	Round   *int
 }
 
-// SetBlockStatus records a human operator verdict on a review deck block.
 // Agents are strictly refused with 403 Forbidden.
 func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, threadID, blockID int64, in SetBlockStatusInput) (domain.Block, []string, error) {
 	reviewing, err := s.isHumanReviewingHumanDeck(ctx, actor, threadID, blockID)
@@ -78,7 +77,6 @@ func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, thread
 	return updated, woken, nil
 }
 
-// requireVerdictThread lets only the human operator set verdicts, on an open thread.
 func (s *Service) requireVerdictThread(ctx context.Context, actor domain.Actor, threadID int64) error {
 	if actor.Kind != domain.ActorOperator {
 		return domain.Forbidden(
@@ -100,9 +98,7 @@ func (s *Service) requireVerdictThread(ctx context.Context, actor domain.Actor, 
 	return nil
 }
 
-// SetBlockVerdicts records the human's verdicts on several blocks of one deck, all
-// or none: any refusal leaves every block as it was. The blocks come back in the
-// order given.
+// All or none: any refusal leaves every block as it was. Blocks come back in the order given.
 func (s *Service) SetBlockVerdicts(ctx context.Context, actor domain.Actor, threadID, deckID int64, in []BlockVerdictInput) ([]domain.Block, error) {
 	if err := s.requireVerdictThread(ctx, actor, threadID); err != nil {
 		return nil, err
@@ -149,8 +145,6 @@ func (s *Service) SetBlockVerdicts(ctx context.Context, actor domain.Actor, thre
 	return updated, nil
 }
 
-// writeDeckVerdict checks one verdict and writes it on the version it names, within
-// the caller's transaction.
 func (s *Service) writeDeckVerdict(ctx context.Context, threadID, deckID int64, in BlockVerdictInput, humanAgentID int64) (domain.Block, error) {
 	v, now, err := s.lockDeckThenClock(ctx, deckID)
 	if err != nil {
@@ -267,7 +261,6 @@ func normalizeBlockStatusInput(raw *string) *string {
 	return &st
 }
 
-// blockForVerdict loads the block and its deck, refusing archived material.
 func (s *Service) blockForVerdict(ctx context.Context, threadID, blockID int64, past bool) (domain.Block, domain.Deck, error) {
 	blk, err := s.stores.Blocks.GetBlock(ctx, threadID, blockID)
 	if err != nil {

@@ -215,7 +215,6 @@ func TestWelcomeServiceFullAssembly(t *testing.T) {
 		t.Errorf("expected concise worker sheet without Ask Owner or odea spawn, got:\n%s", sheet.Text)
 	}
 
-	// Foreign session refusal.
 	foreignActor := domain.Actor{Kind: domain.ActorSession, SessionID: 999, MachineID: 3}
 	if _, err := svc.GetWelcomeWithOptions(context.Background(), foreignActor, 7, WelcomeOptions{}); err == nil {
 		t.Fatalf("expected foreign session refusal")

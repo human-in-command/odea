@@ -203,7 +203,6 @@ func TestAcceptInvitationNewAndExistingUser(t *testing.T) {
 		t.Fatalf("unexpected new user result: %+v", res)
 	}
 
-	// Default display name when no email, login, or name is supplied must fall back to "Member".
 	repo = &stubUIInvitationsRepo{statusRow: validStatus, lockedInv: validLocked}
 	svc = NewService(Stores{Invitations: repo}, clk, "test")
 	res, err = svc.AcceptInvitation(ctx, UIAcceptInvitationInput{Code: "0123-4567-89AB-CDEF", PersonalCode: &goodCode})

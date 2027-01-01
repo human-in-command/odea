@@ -206,7 +206,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		return resp, out
 	}
 
-	// 0. Public GET /api/v3/capabilities.md requires no auth.
 	capResp, err := http.Get(ts.URL + "/api/v3/capabilities.md")
 	if err != nil {
 		t.Fatalf("GET /api/v3/capabilities.md: %v", err)
@@ -217,7 +216,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		t.Fatalf("GET /api/v3/capabilities.md status=%d body=%q", capResp.StatusCode, string(capBytes))
 	}
 
-	// Setup operator user and enroll a machine.
 	setupRes, err := authSvc.Setup(ctx, authapp.SetupInput{
 		Login:            "admin",
 		Email:            "admin@example.com",
@@ -256,7 +254,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	machToken := tokBody["token"].(string)
 	machHeaders := map[string]string{"X-Odea-Token": machToken}
 
-	// 1. Persist machine declaration + populate UI launch offers.
 	declResp, declBody := doJSON(http.MethodPut, "/api/v3/connector/installations", machHeaders, map[string]any{
 		"contract":  2,
 		"connector": map[string]any{"version": "0.9.0", "fingerprint": "abc123def456"},
@@ -304,7 +301,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		t.Fatalf("expected 1 repository in launch offer, got %v", firstOffer["repositories"])
 	}
 
-	// Declare three sessions: alpha, beta, and gamma.
 	s1Resp, s1Body := doJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 		"name":       "alpha",
 		"agent_type": "claude",
@@ -344,7 +340,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		t.Fatalf("declare gamma status=%d body=%v", s3Resp.StatusCode, s3Body)
 	}
 
-	// 2. Create two threads: T1 (alpha + gamma, invitation) and T2 (alpha + beta).
 	t1Resp, t1Body := doJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
 		"subject":      "Alpha private thread",
 		"access":       "invitation",
@@ -364,7 +359,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	}
 	t2ID := int64(t2Body["id"].(float64))
 
-	// 3. GET /api/v3/threads for beta returns only T2 by default, and both T1+T2 with ?view=owner.
 	listDefResp, listDefBody := doJSON(http.MethodGet, "/api/v3/threads", s2Headers, nil)
 	if listDefResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/threads (default) status=%d body=%v", listDefResp.StatusCode, listDefBody)
@@ -383,7 +377,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		t.Fatalf("expected beta ?view=owner to return 2 threads, got %d (%v)", len(ownItems), ownItems)
 	}
 
-	// 4. Decisions persisted & read back in thread detail and /decisions.
 	decResp, decBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decisions", t2ID), s1Headers, map[string]any{
 		"text": "Ship Go server cutover on Friday",
 	})
@@ -406,14 +399,12 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		t.Fatalf("GET /decisions status=%d body=%v", decListResp.StatusCode, decListBody)
 	}
 
-	// 5. `read --new` (GET /messages?limit=20 without cursors) resumes from received_upto.
 	m1Resp, m1Body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", t2ID), s1Headers, map[string]any{
 		"content": "First message before beta reads",
 	})
 	if m1Resp.StatusCode != http.StatusCreated {
 		t.Fatalf("post m1 status=%d body=%v", m1Resp.StatusCode, m1Body)
 	}
-	// Beta reads all messages (establishes received_upto = m1).
 	r1Resp, r1Body := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?limit=20", t2ID), s2Headers, nil)
 	if r1Resp.StatusCode != http.StatusOK {
 		t.Fatalf("beta initial read status=%d body=%v", r1Resp.StatusCode, r1Body)
@@ -421,7 +412,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	if len(r1Body["items"].([]any)) != 2 {
 		t.Fatalf("expected 2 messages (opened + m1) on initial read, got %v", r1Body["items"])
 	}
-	// Alpha posts m2.
 	m2Resp, m2Body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", t2ID), s1Headers, map[string]any{
 		"content": "Second message after beta read",
 	})
@@ -430,7 +420,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	}
 	m2ID := int64(m2Body["message"].(map[string]any)["id"].(float64))
 
-	// Beta calls `read --new` (only ?limit=20, no after/before) -> should return ONLY m2!
 	r2Resp, r2Body := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?limit=20", t2ID), s2Headers, nil)
 	if r2Resp.StatusCode != http.StatusOK {
 		t.Fatalf("beta read --new status=%d body=%v", r2Resp.StatusCode, r2Body)
@@ -439,18 +428,15 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	if len(r2Items) != 1 || int64(r2Items[0].(map[string]any)["id"].(float64)) != m2ID {
 		t.Fatalf("expected read --new to return only m2 (%d), got %v", m2ID, r2Items)
 	}
-	// Calling `read --new` again with no new messages returns 0 items.
 	r3Resp, r3Body := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?limit=20", t2ID), s2Headers, nil)
 	if r3Resp.StatusCode != http.StatusOK || len(r3Body["items"].([]any)) != 0 {
 		t.Fatalf("expected 0 items on second read --new, got status=%d body=%v", r3Resp.StatusCode, r3Body)
 	}
-	// Explicit ?after=0 forces reading from the beginning (returns opened + m1 + m2).
 	rAllResp, rAllBody := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0&limit=20", t2ID), s2Headers, nil)
 	if rAllResp.StatusCode != http.StatusOK || len(rAllBody["items"].([]any)) != 3 {
 		t.Fatalf("expected 3 items with ?after=0, got status=%d body=%v", rAllResp.StatusCode, rAllBody)
 	}
 
-	// 6. UI thread launch forwards reasoning & isolation into action parameters.
 	// Approve the target repository first (claude-code enforces repository_approval).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by)
@@ -484,7 +470,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		t.Fatalf("expected reasoning=high and isolation=worktree in launch params, got %v", launchParams)
 	}
 
-	// 7. Missing CLI routes: join-requests, reject-join, mandate, served-welcome.
 	jrResp, jrBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/join-requests", t1ID), s2Headers, map[string]any{
 		"reason": "I can help with the backend tests",
 	})
@@ -512,7 +497,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		t.Fatalf("expected mandate.holder to be populated, got %v", mandBody["mandate"])
 	}
 
-	// Push served welcome via connector, then read back via GET /api/v3/sessions/{id}/served-welcome.
 	putWelResp, putWelBody := doJSON(http.MethodPut, fmt.Sprintf("/api/v3/connector/sessions/%d/welcome", s1ID), machHeaders, map[string]any{
 		"tool":           "claude",
 		"source":         "hook",
@@ -531,7 +515,6 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		t.Fatalf("GET /served-welcome status=%d body=%v", getWelResp.StatusCode, getWelBody)
 	}
 
-	// 8. Terminate by session code and handoff by session role (no 400).
 	hoResp, hoBody := doJSON(http.MethodPost, "/api/v3/sessions/worker-beta/handoffs", uiHeaders, map[string]any{
 		"reason": "context full",
 	})

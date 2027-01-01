@@ -133,7 +133,6 @@ func rfuCandidate() workerports.RequestFollowupCandidate {
 	}
 }
 
-// rfuRestingSince is a presence in which the holder has been idle since busy.
 func rfuRestingSince(sessionID int64, since time.Time) map[int64]ports.SessionPresence {
 	return map[int64]ports.SessionPresence{
 		sessionID: {SessionID: sessionID, ActivityState: "idle", LastBusyAt: &since},

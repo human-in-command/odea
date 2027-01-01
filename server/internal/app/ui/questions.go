@@ -44,7 +44,6 @@ type CloseUIQuestionResult struct {
 	AnswerState     *domain.QuestionAnswerState
 }
 
-// AnswerUIQuestion validates and records a human operator's answer to a pending question.
 func (s *Service) AnswerUIQuestion(ctx context.Context, actor domain.Actor, in AnswerUIQuestionInput) (AnswerUIQuestionResult, error) {
 	if in.RequestID <= 0 {
 		return AnswerUIQuestionResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "request_id must be a positive integer.", "Provide a valid request_id.")
@@ -125,7 +124,6 @@ func (s *Service) AnswerUIQuestion(ctx context.Context, actor domain.Actor, in A
 	}, nil
 }
 
-// CloseUIQuestion withdraws a pending question on behalf of the signed-in human recipient.
 func (s *Service) CloseUIQuestion(ctx context.Context, actor domain.Actor, requestID int64, comment string) (CloseUIQuestionResult, error) {
 	reason := strings.TrimSpace(comment)
 	if reason == "" {

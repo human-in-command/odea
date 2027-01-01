@@ -46,7 +46,6 @@ func TestWave4CInstallCodeVerifyMalformedAndNoStore(t *testing.T) {
 		}
 	}
 
-	// Machine name validation on verify, with a real code.
 	sum := sha256.Sum256([]byte("K7QM2XPA"))
 	if _, err := env.Pool.Exec(ctx, `
 		INSERT INTO installation_codes (owner_user_id, code_hash, created_by, expires_at)
@@ -63,7 +62,6 @@ func TestWave4CInstallCodeVerifyMalformedAndNoStore(t *testing.T) {
 		t.Fatalf("verify reserved machine name: status=%d, want a non-404 4xx", resp.StatusCode)
 	}
 
-	// The exchange returns the plaintext token with no-store.
 	resp, body = env.RawRequest(http.MethodPost, "/api/v3/enroll/installation", map[string]any{"code": "K7QM-2XPA", "machine": "laptop"})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("exchange: status=%d body=%v", resp.StatusCode, body)
@@ -88,7 +86,6 @@ func TestWave4CPendingInvitationOfflineAgentLifecycle(t *testing.T) {
 	threadID := int64(th["id"].(float64))
 	_ = starterSID
 
-	// An agent that exists but has no live session.
 	offSID, offAgentID, _ := env.Declare("offline-worker")
 	env.Client.MustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", offSID), env.MachHeaders, map[string]any{}, http.StatusOK)
 
@@ -119,7 +116,6 @@ func TestWave4CPendingInvitationOfflineAgentLifecycle(t *testing.T) {
 		t.Fatalf("offline agent must not be a participant yet, count=%d", partCount)
 	}
 
-	// Inviting again does not duplicate the pending invitation.
 	status, _ = env.Client.DoJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", threadID), env.OpHeaders, map[string]any{
 		"reason": "why this test brings the participant in",
 		"agent":  "offline-worker@workstation",
@@ -292,7 +288,6 @@ func TestWave4CTeamRemovalAndOrgLeaveAuditAvailabilityRevoke(t *testing.T) {
 		t.Fatalf("team removal: availability.revoke rows = %d, want 1", audits)
 	}
 
-	// Organization leave: a second availability revoked by removing the member from the organization.
 	var availID2 int64
 	if err := env.Pool.QueryRow(ctx, `
 		INSERT INTO availabilities (agent_id, team_id, direction, granted_by) VALUES ($1, $2, 'listen', $3) RETURNING id
@@ -316,7 +311,6 @@ func TestWave4CPeopleShowsEmptyOrgsInvitationStatesAndAnonymizesCreators(t *test
 	var myOrgID int64
 	_ = env.Pool.QueryRow(ctx, `SELECT organization_id FROM teams WHERE id = $1`, env.TeamID).Scan(&myOrgID)
 
-	// Seed one used, one revoked and one expired invitation, created by a former admin.
 	var ghostID int64
 	if err := env.Pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state)

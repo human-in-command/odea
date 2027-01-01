@@ -26,7 +26,6 @@ type DeliverySessionCreditInput struct {
 	InstallationID *int64
 }
 
-// Deps groups the dependencies required by the session HTTP handlers.
 type Deps struct {
 	Clock            ports.Clock
 	Location         *time.Location
@@ -57,25 +56,20 @@ type Deps struct {
 	ComputeUsageSubscriptions         func(ctx context.Context, userID int64, now time.Time) (apiv3.UsageSubscriptionsResponse, error)
 }
 
-// Handler serves the session, welcome, pulse, activity, usage, and candidate HTTP endpoints.
 type Handler struct {
 	deps Deps
 }
 
-// NewHandler constructs a Handler for testing or direct mounting.
 func NewHandler(deps Deps) *Handler {
 	return &Handler{deps: deps}
 }
 
-// Register mounts the session-domain HTTP routes on mux and returns the Handler.
 func Register(mux *http.ServeMux, deps Deps) *Handler {
 	h := NewHandler(deps)
 
-	// Capabilities
 	mux.HandleFunc("GET /api/v3/capabilities", h.handleCapabilities)
 	mux.HandleFunc("GET /api/v3/capabilities.md", h.handleCapabilitiesMarkdown)
 
-	// Sessions and welcome sheets
 	mux.HandleFunc("POST /api/v3/sessions", h.handleDeclareSession)
 	mux.HandleFunc("GET /api/v3/sessions", h.handleListSessions)
 	mux.HandleFunc("GET /api/v3/sessions/me", h.handleGetSessionMe)
@@ -91,7 +85,6 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 		mux.HandleFunc("GET /api/v3/connector/sessions/{session_id}/welcome", h.handleSessionWelcome)
 	}
 
-	// Usage, pulse, activity, and thread candidates
 	mux.HandleFunc("GET /api/v3/ui/usage", h.handleUIUsageParity)
 	mux.HandleFunc("GET /api/v3/ui/usage/models", h.handleUIUsageModels)
 	mux.HandleFunc("GET /api/v3/usage", h.handleUsage)

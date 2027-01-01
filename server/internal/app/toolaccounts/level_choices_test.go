@@ -7,9 +7,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// #838: the PUT /api/v3/ui/model-selection/levels items are per-level choices —
-// an id chooses the model, "" means "no model at this level", null restores.
-
+// #838: per level, an id chooses the model, "" means "no model at this level", null restores.
 func TestParseLevelChoiceInputs(t *testing.T) {
 	modelID := func(s string) *string { return &s }
 
@@ -35,7 +33,6 @@ func TestParseLevelChoiceInputs(t *testing.T) {
 		t.Errorf("reset = %+v, want the wildcard max restore", resets[0])
 	}
 
-	// A blank tool or a rank outside the five levels is refused.
 	for i, in := range []LevelChoiceInput{
 		{Tool: "  ", Rank: domain.StandardRank, ModelID: modelID("m")},
 		{Tool: "claude-code", Rank: 0, ModelID: modelID("m")},

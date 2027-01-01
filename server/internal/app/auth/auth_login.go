@@ -14,7 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// LoginInput holds parameters for human UI login with a personal code.
 type LoginInput struct {
 	Login     string
 	Code      string
@@ -22,21 +21,19 @@ type LoginInput struct {
 	UserAgent string
 }
 
-// LoginResult holds the authenticated user and new UI cookie token.
 type LoginResult struct {
 	User        domain.User
 	CookieToken string
 	ExpiresAt   time.Time
 }
 
-// Login authenticates a human user with their login and personal code.
 func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error) {
 	login := strings.ToLower(strings.TrimSpace(in.Login))
 	remoteIP := strings.TrimSpace(in.RemoteIP)
 	origin := ClassifyOrigin(remoteIP)
 
-	// Legacy short codes (< minCodeLength characters) are rejected from public
-	// origins before any hash derivation or lockout counting.
+	// Legacy short codes are refused from public origins before any hash
+	// derivation or lockout counting.
 	if origin != "lan" && isLegacyShortCode(in.Code) {
 		return LoginResult{}, domain.Forbidden(
 			apiv3.CodeCodeTooShort,
@@ -189,10 +186,9 @@ type loginRateLimitKey struct {
 	failureWindow time.Duration
 }
 
-// loginRateLimitKeys builds the active rate-limit buckets for a login attempt.
-// The per-IP bucket always uses the strict threshold; the per-login safety net
-// is only consulted and incremented for public origins with a high threshold so
-// external brute-force attempts can never lock out LAN users.
+// The per-IP bucket uses the strict threshold. The per-login safety net, with a
+// high threshold, counts only public origins: external brute force must never
+// lock out LAN users.
 func loginRateLimitKeys(remoteIP, login, origin string) []loginRateLimitKey {
 	keys := make([]loginRateLimitKey, 0, 2)
 	if remoteIP != "" {
@@ -284,7 +280,6 @@ func advanceLoginFailureState(st ports.RateLimitState, maxFailures int, window t
 	return st, lockDur
 }
 
-// advanceMemoryLoginFailure counts one failure in the in-memory login counter of entry.
 func (s *Service) advanceMemoryLoginFailure(entry loginRateLimitKey, now time.Time) time.Duration {
 	s.loginMu.Lock()
 	defer s.loginMu.Unlock()
@@ -337,8 +332,8 @@ func (s *Service) clearLoginFailures(ctx context.Context, keys []loginRateLimitK
 	}
 }
 
-// CheckLoginLock returns the remaining lockout duration in seconds for remoteIP
-// (and optionally login on public origins), or 0 when not locked.
+// CheckLoginLock returns the remaining lockout in seconds, 0 when not locked.
+// login counts on public origins only.
 func (s *Service) CheckLoginLock(ctx context.Context, remoteIP, login string) int {
 	ip := strings.TrimSpace(remoteIP)
 	origin := ClassifyOrigin(ip)
@@ -349,9 +344,8 @@ func (s *Service) CheckLoginLock(ctx context.Context, remoteIP, login string) in
 	return s.checkLoginLocked(ctx, keys, s.clock.Now().UTC())
 }
 
-// RecordPasskeyLoginFailure logs a failed passkey sign-in attempt to ui_logins
-// and increments the IP/account login lockout counters. Returns the lockout
-// duration in seconds when a lockout is triggered, or 0 otherwise.
+// RecordPasskeyLoginFailure returns the lockout in seconds when this failure
+// triggers one, 0 otherwise.
 func (s *Service) RecordPasskeyLoginFailure(ctx context.Context, userID *int64, login, remoteIP, userAgent string) int {
 	ip := strings.TrimSpace(remoteIP)
 	origin := ClassifyOrigin(ip)
@@ -363,8 +357,7 @@ func (s *Service) RecordPasskeyLoginFailure(ctx context.Context, userID *int64, 
 	return s.recordLoginFailure(ctx, keys, s.clock.Now().UTC())
 }
 
-// ClearLoginLock clears active login failure counters for remoteIP (and login on
-// public origins) after a successful sign-in.
+// ClearLoginLock clears the IP counter, and the login counter on public origins only.
 func (s *Service) ClearLoginLock(ctx context.Context, remoteIP, login string) {
 	ip := strings.TrimSpace(remoteIP)
 	origin := ClassifyOrigin(ip)
@@ -372,8 +365,6 @@ func (s *Service) ClearLoginLock(ctx context.Context, remoteIP, login string) {
 	s.clearLoginFailures(ctx, keys)
 }
 
-// SessionState inspects an optional interface cookie and returns whether the
-// browser is authenticated and whether initial instance setup is still needed.
 func (s *Service) SessionState(ctx context.Context, cookieToken string) (authports.UISessionState, error) {
 	userCount, err := s.stores.Users.CountUsers(ctx)
 	if err != nil {
@@ -425,7 +416,6 @@ func (s *Service) BrowserSessionEnded(ctx context.Context, cookieToken string) b
 	return !sess.ExpiresAt.After(s.clock.Now().UTC()) || user.State != "active"
 }
 
-// Logout revokes the durable browser interface session associated with cookieToken.
 func (s *Service) Logout(ctx context.Context, cookieToken string) error {
 	trimmed := strings.TrimSpace(cookieToken)
 	if trimmed == "" {
@@ -434,9 +424,8 @@ func (s *Service) Logout(ctx context.Context, cookieToken string) error {
 	return s.stores.Sessions.DeleteUISessionByTokenHash(ctx, shared.SHA256Hex(trimmed))
 }
 
-// VerifyUserCode re-verifies the personal access code of userID for sensitive
-// account gestures such as registering or withdrawing a passkey. It applies the
-// same off-LAN short-code refusal and IP/account lockout rules as UI sign-in.
+// VerifyUserCode guards sensitive account gestures: it applies the same off-LAN
+// short-code refusal and lockout rules as UI sign-in.
 func (s *Service) VerifyUserCode(ctx context.Context, userID int64, login, code, remoteIP, userAgent string) error {
 	_, err := s.verifyUserCode(ctx, userID, login, code, remoteIP, userAgent)
 	return err
@@ -492,8 +481,7 @@ func (s *Service) verifyUserCode(ctx context.Context, userID int64, login, code,
 	return factorData, nil
 }
 
-// IssueUISession creates a new durable browser session cookie for an already
-// authenticated user (e.g. after WebAuthn passkey verification).
+// IssueUISession trusts that the caller has already authenticated user.
 func (s *Service) IssueUISession(ctx context.Context, user domain.User, remoteIP, userAgent, method string) (LoginResult, error) {
 	if user.State != "active" {
 		return LoginResult{}, domain.Forbidden(

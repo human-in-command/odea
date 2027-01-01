@@ -284,10 +284,6 @@ func (r *failoverStubWorkerRepo) FailOrphanAction(context.Context, int64, string
 	return false, nil
 }
 
-// failoverScenario is a session on an exhausted Claude subscription, at rest, with
-// a message waiting, while Gemini has room: it must be switched.
-// pauseSource makes the session's account a free one paused for reason, with no
-// measured window of its own.
 func pauseSource(repo *failoverStubWorkerRepo, now time.Time, reason string) {
 	acc := &repo.accounts[1][0]
 	acc.BillingTier = domain.BillingTierFree
@@ -376,12 +372,12 @@ func TestCreditFailoverRule(t *testing.T) {
 		{"re-enabled after old abandons", func(sc scenario) { sess(sc).LastAbandonedAt = &longAgo }, "gemini", 0},
 		{"recent abandon", func(sc scenario) { sess(sc).LastAbandonedAt = &recent }, "", 2},
 		{"another switch just now", func(sc scenario) { sess(sc).LastOwnerAutoAt = &justNow }, "", 0},
-		{"target above the limit", func(sc scenario) { setUtil(sc, 1, 71) }, "", 2},
+		{"target at the limit", func(sc scenario) { setUtil(sc, 1, 90) }, "", 2},
 		{"target measure too old", func(sc scenario) { sc.repo.quotas[1][1].MeasuredAt = old }, "", 2},
 		{"only a weaker model is free", func(sc scenario) { setUtil(sc, 1, 100) }, "", 2},
 		{"basic session goes to a basic model", func(sc scenario) {
 			sess(sc).Model = "claude-haiku-5-5"
-			setUtil(sc, 1, 71)
+			setUtil(sc, 1, 90)
 		}, "zcode", 0},
 		{"level disabled by the owner", func(sc scenario) {
 			for _, m := range domain.ShippedModels() {
@@ -463,7 +459,6 @@ func TestCreditFailoverDuplicateRelaunchEndsSession(t *testing.T) {
 	if !strings.Contains(joined, "launched again in thread #42") {
 		t.Errorf("no end line in the origin thread, got %q", joined)
 	}
-	// Without a later launch, the same session is relayed as usual.
 	repo2, eph2 := failoverScenario(now)
 	svc2 := newTestService(failoverStubTx{}, repo2.stores(), nil, eph2, &failoverStubClock{now: now}, logger, DefaultConfig())
 	if _, err := svc2.RunCreditFailoverTick(ctx); err != nil {
@@ -579,7 +574,6 @@ func TestEndWithoutThreadNoticeTrailAntiLoop(t *testing.T) {
 
 	svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, clk, logger, DefaultConfig())
 
-	// 1. Tick 1 at t0: idle & threadless -> warns once and sets without_thread_warned_at = t0.
 	if n, err := svc.RunEndWithoutThreadTick(ctx); err != nil || n != 1 {
 		t.Fatalf("tick 1: n=%d err=%v", n, err)
 	}
@@ -587,8 +581,7 @@ func TestEndWithoutThreadNoticeTrailAntiLoop(t *testing.T) {
 		t.Fatalf("expected warnedAt=%v, got %v", t0, repo.warnedAt[501])
 	}
 
-	// 2. Tick 2 at t0+2m: warning breadcrumb woke the session (inTurn=true, activity at t0+2m within 10m notice trail).
-	// Must NOT clear without_thread_warned_at and must NOT re-warn!
+	// The warning breadcrumb woke the session within the 10m notice trail: no reset, no second warning.
 	clk.now = t0.Add(2 * time.Minute)
 	wakeActivity := t0.Add(2 * time.Minute)
 	repo.threadless[0].LastActivityAt = &wakeActivity
@@ -600,7 +593,6 @@ func TestEndWithoutThreadNoticeTrailAntiLoop(t *testing.T) {
 		t.Fatalf("notice trail wake must NOT clear warnedAt; got %v", repo.warnedAt[501])
 	}
 
-	// 3. Tick 3 at t0+31m: session is idle again and grace (30m from t0) has elapsed -> terminates without duplicate warning.
 	clk.now = t0.Add(31 * time.Minute)
 	eph.presences[501] = ports.SessionPresence{SessionID: 501, InTurn: &inTurnFalse, ActivityState: "idle"}
 	if n, err := svc.RunEndWithoutThreadTick(ctx); err != nil || n != 1 {
@@ -610,7 +602,6 @@ func TestEndWithoutThreadNoticeTrailAntiLoop(t *testing.T) {
 		t.Fatalf("expected 1 warn + 1 end_requested msg and 1 terminate action; sysMsgs=%d actions=%+v", repo.sysMsgs, repo.actions)
 	}
 
-	// 4. Separate check: genuine work AFTER the 10m notice trail DOES reset without_thread_warned_at.
 	t1 := t0.Add(2 * time.Hour)
 	clk.now = t1
 	repo.warnedAt[501] = &t1

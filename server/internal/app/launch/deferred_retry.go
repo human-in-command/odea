@@ -1,8 +1,7 @@
 package launch
 
-// Decisions that a failed read or write kept from being taken, retried by the
-// worker: the wake-up of a hibernated handoff, the pause of an account and
-// an out-of-credit report.
+// Decisions a failed read or write kept from being taken (hibernated handoff
+// wake-up, account pause, out-of-credit report), retried by the worker.
 // The list lives in memory: a server restart loses it.
 
 import (
@@ -93,7 +92,6 @@ func (l *deferredList) pending() ([]string, map[string]*deferredEntry) {
 	return keys, held
 }
 
-// deferRetry queues a retry and says so when the list cannot take it.
 func (s *Service) deferRetry(key string, entry deferredEntry) {
 	if !s.deferred.put(key, entry) {
 		s.deferredLogger().Warn("retry list full, not retried", slog.String("retry", key))

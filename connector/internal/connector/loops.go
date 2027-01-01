@@ -51,7 +51,7 @@ func (c *Connector) runLoop(stop <-chan struct{}) {
 		watchdog = newLoopWatchdog(c.WatchdogInterval, c.Notify, time.Now)
 		watchdog.start(wdStop)
 	}
-	go c.reportInterrupted(c.reportAction)
+	go c.reportInterrupted(func(id string, res *ActionResult) { c.reportAction(id, res) })
 	state := loopState{pause: time.Second}
 	for {
 		if loopStopped(stop) {
@@ -164,6 +164,9 @@ func (c *Connector) syncLoopState(state *loopState, watchdog *loopWatchdog) erro
 	if c.consentsChanged() {
 		state.lastOne = time.Time{}
 	}
+	if c.mcpChanged() {
+		state.lastOne = time.Time{}
+	}
 	if time.Since(state.lastOne) > RedeclareS {
 		if err := c.Declare(); err != nil {
 			return err
@@ -226,7 +229,7 @@ func (c *Connector) SessionsLoop() {
 				if err != nil {
 					return err
 				}
-				sessions, readAt = s, time.Now()
+				sessions, readAt = c.closeEndedSessions(s), time.Now()
 				opened := map[string]bool{}
 				for _, x := range sessions {
 					opened[x.idKey] = true

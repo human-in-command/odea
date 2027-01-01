@@ -152,9 +152,14 @@ func TestDelivererServeDepositAck(t *testing.T) {
 		ackBody.Accuses[0].SessionID != 61 || ackBody.Accuses[0].Jusqua != "12.0" {
 		t.Errorf("accusé : %s", last)
 	}
+	var marked []int64
+	l.OnEnded = func(_, _ string, session int64) { marked = append(marked, session) }
 	l.Serve(map[string]any{"outil": "claude-code", "session_id": int64(63), "cle": "k3", "pid": 4242}, 999, true)
 	if !liv.closed || l.ServedOf(61) != nil {
 		t.Error("même processus : l'ancienne session est remplacée")
+	}
+	if len(marked) != 0 {
+		t.Errorf("replaced in the same process: marked = %v", marked)
 	}
 	z := &fakeTool{name: "zcode", multi: true}
 	l.Tools["zcode"] = z
@@ -238,6 +243,9 @@ func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 		}
 	}
 
+	var ended []int64
+	l.OnEnded = func(_, _ string, session int64) { ended = append(ended, session) }
+
 	l.Serve(map[string]any{"outil": "zcode", "session_id": int64(85), "cle": "sess_b", "pid": 4242}, 999, true)
 	o.opened[1].alive = false
 	o.opened[1].endDecided = false
@@ -245,6 +253,9 @@ func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 	l.OnePulse()
 	if l.ServedOf(85) != nil || len(calls) == 0 || !strings.HasPrefix(calls[0], "DELETE /api/v3/sessions/85") {
 		t.Errorf("morte seule : devrait être détachée : %v", calls)
+	}
+	if len(ended) != 1 || ended[0] != 85 {
+		t.Errorf("ended = %v", ended)
 	}
 }
 

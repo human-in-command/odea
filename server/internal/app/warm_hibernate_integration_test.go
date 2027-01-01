@@ -22,20 +22,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestWarmHibernateLifecycleAndAtomicWakePG17 exercises the full three-step
-// warm hibernation lifecycle on real PostgreSQL 17:
-//  1. RunWarmHibernateTick triggers a 'hibernate' handoff for an idle session
-//     above the fill-gauge floor.
-//  2. DepositHandoffNote transitions it to 'hibernated', preserves the note
-//     and open threads, and terminates the source session without spawning a
-//     successor.
-//  3. CountWakeupRecipients counts the hibernated handoff so scheduled wakeups
-//     do not stop with missing_recipient.
-//  4. Concurrent real messages wake the hibernated handoff atomically with
-//     exactly one session.spawn action (zero double-spawns).
-//  5. A due scheduled wakeup also wakes a hibernated handoff.
-//  6. Suspended-tool, ZDR, and unapproved-repository policy re-checks at wake
-//     time refuse the spawn and leave the handoff in 'hibernated'.
 func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	pool := startWorkerTestPostgres(t)
 	ctx := context.Background()
@@ -70,7 +56,6 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
 	workerSvc.SetWarmHibernateOrchestrator(handoffSvc, orchSvc, orchSvc.ToolAccounts())
 
-	// 1. Seed owner with warm_hibernate_enabled = TRUE, machine, tool account, installation, and approved repo.
 	var ownerID, machineID, humanAgentID, agentID, toolAccountID, instID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (
@@ -123,7 +108,6 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		t.Fatalf("seed worker agent: %v", err)
 	}
 
-	// Helper to seed an Odea-launched session with an open thread.
 	seedLaunchedSession := func(code, sessionKey, cwd string, startedAt time.Time) (sessID, threadID int64) {
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO sessions (agent_id, code, session_key, adapter, wake_mode, started_at, last_seen_at, cwd, installation_id, tool_account_id, deliverer)
@@ -161,7 +145,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		return sessID, threadID
 	}
 
-	// Session 1: idle for 50m with reliable fill gauge at 80000 >= 50000.
+	// Idle 50m with a reliable fill gauge above the 50000 floor.
 	sess1ID, thread1ID := seedLaunchedSession("hb001", "sk-hb001", "/work/example-repo", baseNow.Add(-50*time.Minute))
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO session_metrics (session_id, context_used, context_max, nature, metric_state, measured_at)
@@ -170,7 +154,6 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		t.Fatalf("seed session_metrics: %v", err)
 	}
 
-	// Step 1: RunWarmHibernateTick triggers a 'hibernate' handoff.
 	triggered, err := workerSvc.RunWarmHibernateTick(ctx)
 	if err != nil {
 		t.Fatalf("RunWarmHibernateTick: %v", err)
@@ -193,7 +176,6 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		t.Fatalf("handoff = (state=%q, trigger=%q), want (handoff_note, hibernate)", h1State, h1Trigger)
 	}
 
-	// Step 2: DepositHandoffNote transitions to 'hibernated' and terminates source without launching a successor.
 	sess1Actor := domain.Actor{
 		Kind:        domain.ActorSession,
 		UserID:      ownerID,
@@ -236,7 +218,8 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		t.Fatalf("end sess1: %v", err)
 	}
 
-	// Step 3a: CountWakeupRecipients must count the hibernated handoff even though sess1 ended.
+	// A hibernated handoff still counts as a recipient although sess1 ended, or
+	// scheduled wakeups would stop with missing_recipient.
 	recipients, err := workerRepo.CountWakeupRecipients(ctx, thread1ID)
 	if err != nil {
 		t.Fatalf("CountWakeupRecipients: %v", err)
@@ -245,7 +228,6 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		t.Fatalf("CountWakeupRecipients = %d, want 1 for hibernated handoff", recipients)
 	}
 
-	// Step 3b: Concurrent real messages in thread1 must wake atomically with ZERO double-spawns.
 	opActor := domain.Actor{
 		Kind:      domain.ActorOperator,
 		UserID:    ownerID,
@@ -293,7 +275,6 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		t.Fatalf("spawn actions after concurrent burst = %d, want exactly 1", spawnCountAfterBurst)
 	}
 
-	// Step 3c: Scheduled odea wake wakes a hibernated handoff instead of stopping with missing_recipient.
 	sess2ID, thread2ID := seedLaunchedSession("hb002", "sk-hb002", "/work/example-repo", baseNow.Add(-60*time.Minute))
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $1, end_reason = 'detached' WHERE id = $2`, baseNow.Add(-10*time.Minute), sess2ID); err != nil {
 		t.Fatalf("end sess2: %v", err)
@@ -345,8 +326,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		t.Fatalf("h2 after scheduled wakeup: state=%q action_id=%v, want launch with action_id", h2State, h2ActionID)
 	}
 
-	// Step 3d: Policy re-checks at wake time refuse spawn and keep handoff 'hibernated'.
-	// (i) Suspended tool account.
+	// Policy re-checks at wake time refuse the spawn and keep the handoff 'hibernated'.
 	sess3ID, thread3ID := seedLaunchedSession("hb003", "sk-hb003", "/work/example-repo", baseNow.Add(-60*time.Minute))
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $1, end_reason = 'detached' WHERE id = $2`, baseNow.Add(-5*time.Minute), sess3ID); err != nil {
 		t.Fatalf("end sess3: %v", err)
@@ -382,12 +362,11 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	if h3State != domain.HandoffStateHibernated {
 		t.Fatalf("h3 state with suspended tool = %q, want hibernated", h3State)
 	}
-	// Lift suspension for the remaining checks.
 	if _, err := pool.Exec(ctx, `DELETE FROM tool_account_choices WHERE tool_account_id = $1 AND kind = 'suspended'`, toolAccountID); err != nil {
 		t.Fatalf("unsuspend tool account: %v", err)
 	}
 
-	// (ii) ZDR refusal at wake time: unmarked tool (codex) on a client_zdr=TRUE project.
+	// ZDR refusal: codex is not marked ZDR and the project is client_zdr.
 	var privRepoID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO repositories (owner_user_id, canonical_key, display_name, client_zdr, no_supervised)
@@ -490,7 +469,6 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		t.Fatalf("unsuspend claude account after ZDR step: %v", err)
 	}
 
-	// (iii) Unapproved repository refusal at wake time: /work/unapproved-repo is explicitly excluded.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_by)
 		VALUES ($1, 'repository', '/work/unapproved-repo', 'excluded', 'hib_op')
@@ -528,19 +506,6 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	}
 }
 
-// TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17
-// verifies on real PostgreSQL 17:
-//  1. DepositHandoffNote(hibernate) -> CloseSession(..., "detached") and
-//     WorkerRepo.RemoveExpiredSessionFromThreads are no-ops on open threads:
-//     thread_participants, creator metadata, and fixed mandates stay intact,
-//     and no 'removed'/'left' system messages are posted.
-//  2. A message authored by the hibernating session itself (e.g. during
-//     shutdown) does NOT wake its own hibernated handoff (excludeSessionID).
-//  3. A message from a third party (operator) atomically wakes the hibernated
-//     handoff with exactly one spawn action.
-//  4. Cooldown and circuit-breaker in ListWarmHibernateCandidates +
-//     EvaluateWarmHibernate stop repeated 15-minute retry loops after an
-//     abandoned trigger_kind = 'hibernate' handoff.
 func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(t *testing.T) {
 	pool := startWorkerTestPostgres(t)
 	ctx := context.Background()
@@ -676,7 +641,6 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 
 	sessID, threadID := seedSession("hg001", "sk-hg001", baseNow.Add(-60*time.Minute))
 
-	// 1. Trigger warm hibernation and deposit handoff note.
 	triggered, err := workerSvc.RunWarmHibernateTick(ctx)
 	if err != nil {
 		t.Fatalf("RunWarmHibernateTick: %v", err)
@@ -702,7 +666,7 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 		t.Fatalf("deposited state = %q, want hibernated", depHandoff.State)
 	}
 
-	// 2. Author session posts a parting message while shutting down -> must NOT self-wake.
+	// A parting message from the hibernating session must not wake itself.
 	if _, err := msgSvc.PostMessage(ctx, sessActor, messagingapp.PostMessageInput{
 		ThreadID: threadID,
 		Content:  "Signing off into warm hibernation.",
@@ -729,8 +693,8 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 		t.Fatalf("spawn count after self message = %d, want 0", spawnCountAfterSelfMsg)
 	}
 
-	// 3. CloseSession(..., SessionEndSessionLeft) and RemoveExpiredSessionFromThreads must
-	// preserve thread_participants, creator, and fixed mandate intact.
+	// Closing and expiry must keep a hibernated session's participation, creator
+	// and fixed mandate.
 	if _, err := sessRepo.CloseSession(ctx, sessID, apiv3.SessionEndSessionLeft, baseNow); err != nil {
 		t.Fatalf("CloseSession(session_left): %v", err)
 	}
@@ -783,7 +747,6 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 		t.Fatalf("removed/left system messages = %d, want 0", removedSysMsgs)
 	}
 
-	// 4. Third-party message from operator wakes the hibernated handoff atomically.
 	opActor := domain.Actor{
 		Kind:      domain.ActorOperator,
 		UserID:    ownerID,
@@ -816,7 +779,6 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 		t.Fatalf("spawn count after third-party message = %d, want 1", spawnCountAfterThirdParty)
 	}
 
-	// 5. Cooldown and circuit-breaker after abandoned trigger_kind = 'hibernate' handoffs.
 	sess2ID, _ := seedSession("hg002", "sk-hg002", baseNow.Add(-90*time.Minute))
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (
@@ -826,7 +788,7 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 	`, sess2ID, agentID, ownerID, baseNow.Add(-30*time.Minute), baseNow.Add(-15*time.Minute)); err != nil {
 		t.Fatalf("seed abandoned hibernate handoff: %v", err)
 	}
-	// Still inside 1h cooldown (only 15m elapsed) -> 0 triggered.
+	// An abandoned hibernation starts a 1h cooldown.
 	triggered, err = workerSvc.RunWarmHibernateTick(ctx)
 	if err != nil {
 		t.Fatalf("RunWarmHibernateTick during cooldown: %v", err)
@@ -835,7 +797,6 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 		t.Fatalf("RunWarmHibernateTick during cooldown triggered = %d, want 0", triggered)
 	}
 
-	// Advance clock by 50m (65m since abandon > 1h) -> 1 retry allowed.
 	clk.Advance(50 * time.Minute)
 	triggered, err = workerSvc.RunWarmHibernateTick(ctx)
 	if err != nil {
@@ -845,7 +806,7 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 		t.Fatalf("RunWarmHibernateTick after cooldown triggered = %d, want 1", triggered)
 	}
 
-	// Abandon the second attempt (total = 2) and advance clock by 2h -> circuit-breaker trips.
+	// Two abandoned attempts trip the circuit breaker, even past the cooldown.
 	if _, err := pool.Exec(ctx, `
 		UPDATE handoffs
 		SET state = 'abandoned', due_at = NULL, abandoned_at = $2, reason = 'timed out again'
@@ -863,17 +824,6 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 	}
 }
 
-// TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17 verifies three
-// production invariants on real PostgreSQL 17:
-//  1. Sessions linked through AttachSessionToSpawnAction (numeric
-//     result.session_id + sessions.spawn_action_id) are recognized as
-//     launched_by_agora by ListWarmHibernateCandidates.
-//  2. RunWarmHibernateTick respects DefaultWarmHibernateBatchLimit (3 per tick)
-//     so a backlog wave smooths across consecutive ticks.
-//  3. Unified passive handoff lifecycle system lines (note_deposited +
-//     launch_requested) are posted in open threads for both warm hibernation
-//     and classic handoffs without updating threads.last_activity_at and without
-//     waking other agents (FetchUndeliveredItems stays empty).
 func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	pool := startWorkerTestPostgres(t)
 	ctx := context.Background()
@@ -1034,7 +984,7 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 		sessIDs[i], threadIDs[i] = seedAttachedSession(i + 1)
 	}
 
-	// Tick 1: capped at DefaultWarmHibernateBatchLimit (3).
+	// Capped per tick so that a backlog spreads over consecutive ticks.
 	n1, err := workerSvc.RunWarmHibernateTick(ctx)
 	if err != nil {
 		t.Fatalf("RunWarmHibernateTick #1: %v", err)
@@ -1043,7 +993,6 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 		t.Fatalf("tick #1 triggered = %d, want %d", n1, workerapp.DefaultWarmHibernateBatchLimit)
 	}
 
-	// Tick 2: picks up the remaining 2 idle sessions.
 	n2, err := workerSvc.RunWarmHibernateTick(ctx)
 	if err != nil {
 		t.Fatalf("RunWarmHibernateTick #2: %v", err)
@@ -1052,8 +1001,8 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 		t.Fatalf("tick #2 triggered = %d, want 2", n2)
 	}
 
-	// Hibernate Stage 1: DepositHandoffNote posts note_deposited (hibernated=true)
-	// without touching threads.last_activity_at and without waking observerSessID.
+	// Handoff lines are passive: they must neither touch last_activity_at nor
+	// wake other participants.
 	var activityBefore time.Time
 	if err := pool.QueryRow(ctx, `SELECT last_activity_at FROM threads WHERE id = $1`, threadIDs[0]).Scan(&activityBefore); err != nil {
 		t.Fatalf("query thread activity before deposit: %v", err)
@@ -1095,7 +1044,6 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 		t.Fatalf("expected 0 undelivered items for passive handoff stage line, got %d", len(undelivered))
 	}
 
-	// Hibernate Stage 2: waking via PostMessage posts launch_requested.
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID, UserLogin: "hib_batch"}
 	if _, err := msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{
 		ThreadID: threadIDs[0], Content: "Please resume worker 1.",
@@ -1114,8 +1062,6 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 		t.Fatalf("launch_requested lines on wake = %d, want 1", stage2Count)
 	}
 
-	// Classic handoff: DepositHandoffNote moves the handoff line through
-	// note_deposited (hibernated absent) then launch_requested.
 	classicSessID, classicThreadID := seedAttachedSession(99)
 	if _, err := handoffSvc.RequestHandoff(ctx, opActor, classicSessID, handoffapp.RequestHandoffInput{
 		Reason: "classic check",
@@ -1158,11 +1104,6 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	}
 }
 
-// TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17 verifies that the
-// warm-hibernation tick never triggers a hibernation handoff for a session
-// delivery cannot reach right now (credit-paused, suspended provider, blocked
-// delivery, missing deliverer, or held for a credit switch), and triggers it
-// cleanly once the blocker clears.
 func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	pool := startWorkerTestPostgres(t)
 	ctx := context.Background()
@@ -1300,8 +1241,6 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 		}
 	}
 
-	// (a) Credit-paused (fresh quota at 100% with a future reset): skipped, then
-	// hibernated once the quota is no longer at the wall.
 	seedIdle("dela1", &connector)
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO quotas (tool_account_id, scope, window_name, utilization, resets_at, measured_at, source, reliability)
@@ -1315,8 +1254,6 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	}
 	wantTick(1, "credit resumed")
 
-	// (b) Suspended provider (switches sessions): skipped, then hibernated
-	// once the suspension is lifted.
 	seedIdle("dela2", &connector)
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_at, decided_by, switches_sessions)
@@ -1330,7 +1267,6 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	}
 	wantTick(1, "suspension lifted")
 
-	// (c) delivery_blocked set: skipped, then hibernated once cleared.
 	sessC := seedIdle("dela3", &connector)
 	if _, err := pool.Exec(ctx, `
 		UPDATE sessions SET delivery_blocked = 'guardrail refusal', delivery_blocked_at = $2 WHERE id = $1
@@ -1343,7 +1279,6 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	}
 	wantTick(1, "delivery unblocked")
 
-	// (d) deliverer NULL: unreachable, then hibernated once the connector claims it.
 	sessD := seedIdle("dela4", nil)
 	wantTick(0, "no deliverer")
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET deliverer = 'connector' WHERE id = $1`, sessD); err != nil {
@@ -1354,8 +1289,6 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	}
 	wantTick(1, "deliverer claimed")
 
-	// (e) Held for an in-flight credit switch: skipped, then hibernated once
-	// the switch handoff is gone.
 	sessE := seedIdle("dela5", &connector)
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,

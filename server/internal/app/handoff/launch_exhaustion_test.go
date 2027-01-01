@@ -58,7 +58,6 @@ func TestExplicitLaunchAndHandoffOnExhaustedSubscription(t *testing.T) {
 	}
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
-	// 1. Launch path: explicit tool+model on the exhausted subscription is refused.
 	svc, orchRepo := newEnv()
 	_, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox", Tool: "claude-code", Model: "claude-sonnet-5-5", Role: "Worker",
@@ -68,42 +67,36 @@ func TestExplicitLaunchAndHandoffOnExhaustedSubscription(t *testing.T) {
 		t.Fatalf("a refused launch left actions: %+v", orchRepo.createdActions)
 	}
 
-	// 2. The same launch with confirm_exhausted goes through.
 	if _, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox", Tool: "claude-code", Model: "claude-sonnet-5-5", Role: "Worker", ConfirmExhausted: true,
 	}); err != nil {
 		t.Fatalf("confirmed launch refused: %v", err)
 	}
 
-	// 3. A launch that names no tool nor model is exempt (Odea's own choice).
 	if _, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox", Level: "standard", Role: "Worker",
 	}); err != nil {
 		t.Fatalf("automatic launch refused: %v", err)
 	}
 
-	// 4. Handoff path: explicit tool+model toward the exhausted subscription is refused.
 	svc, _ = newEnv()
 	_, err = svc.RequestHandoff(ctx, op, 501, RequestHandoffInput{
 		Tool: "claude-code", Model: "claude-sonnet-5-5", Reason: "switch model",
 	})
 	assertRefusal(t, err, http.StatusConflict, domain.CodeAccountExhausted)
 
-	// 5. The same handoff with confirm_exhausted goes through.
 	if _, err := svc.RequestHandoff(ctx, op, 501, RequestHandoffInput{
 		Tool: "claude-code", Model: "claude-sonnet-5-5", Reason: "switch model", ConfirmExhausted: true,
 	}); err != nil {
 		t.Fatalf("confirmed handoff refused: %v", err)
 	}
 
-	// 6. A handoff triggered by Odea itself (auto) is exempt, even naming tool+model.
 	if _, err := svc.RequestHandoff(ctx, op, 501, RequestHandoffInput{
 		Tool: "claude-code", Model: "claude-sonnet-5-5", Reason: "auto relay", TriggerKind: domain.HandoffTriggerAuto,
 	}); err != nil {
 		t.Fatalf("automatic handoff refused: %v", err)
 	}
 
-	// 7. A subscription with room accepts the explicit launch without the flag.
 	svc, orchRepo = newEnv()
 	room := 60.0
 	orchRepo.quotas = []domain.QuotaWindow{
@@ -115,7 +108,6 @@ func TestExplicitLaunchAndHandoffOnExhaustedSubscription(t *testing.T) {
 		t.Fatalf("launch on a subscription with room refused: %v", err)
 	}
 
-	// 8. The refusal says which subscription and until when.
 	svc, _ = newEnv()
 	_, err = svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox", Tool: "claude-code", Model: "claude-sonnet-5-5", Role: "Worker",

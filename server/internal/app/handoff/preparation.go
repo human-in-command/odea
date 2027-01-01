@@ -1,8 +1,5 @@
 package handoff
 
-// Handoff service: inputs, shared preparation and finishing helpers, and
-// return-status queries.
-
 import (
 	"context"
 	"errors"
@@ -25,9 +22,7 @@ type RequestHandoffInput struct {
 	Level          string
 	PromptCacheTTL string
 	Confirm        bool
-	// ConfirmExhausted approves an explicit handoff (tool or model named) toward
-	// a subscription exhausted or paused for quota, refused with 409
-	// account_exhausted otherwise (#912). Separate from Confirm.
+	// ConfirmExhausted is separate from Confirm: it approves only a 409 account_exhausted (#912).
 	ConfirmExhausted bool
 	HandoffNote      string
 	TriggerKind      string
@@ -39,10 +34,8 @@ type RequestHandoffInput struct {
 	// UnknownRank is the rank to arbitrate when the session's own rank cannot be
 	// read (no recorded model or effort); 0 keeps the session's tool as it is.
 	UnknownRank int
-	// KeepContinuation asks for the successor to keep the tool, model and effort
-	// of the session as they are: no credit arbitration and no refusal when the
-	// handoff is requested. The warm hibernation sets it; the wake-up checks the
-	// setup and arbitrates only when it is unavailable.
+	// The warm hibernation sets KeepContinuation: no arbitration nor refusal at the request;
+	// the wake-up checks the setup and arbitrates only when it is unavailable.
 	KeepContinuation bool
 	ToolAccountID    int64
 	// ActorKind is who asks: the refusal of a successor's tool is worded for
@@ -67,7 +60,6 @@ type preparedHandoff struct {
 	CurrentTool   string
 	CurrentModel  string
 	CurrentEffort string
-	// LevelFallback is set when the requested level could not be served.
 	LevelFallback *domain.LevelFallback
 	// Project carries the data marks of the session's project (#211).
 	Project         handoffProject
@@ -77,20 +69,15 @@ type preparedHandoff struct {
 	// LaunchChoice says who chose the setup: "odea" when the level arbitration
 	// did, so a failed first turn of the successor falls back to the next
 	// subscription; empty or "requester" otherwise.
-	LaunchChoice string
-	// Arbitrated is true when credit arbitration picked a candidate;
-	// ArbitratedSaturated is true when that candidate came from an already
-	// saturated subscription (and ArbitratedUnavailable says why).
-	Arbitrated          bool
-	ArbitratedSaturated bool
-	// ArbitratedSaturatedReason says why, when ArbitratedSaturated.
+	LaunchChoice              string
+	Arbitrated                bool
+	ArbitratedSaturated       bool
 	ArbitratedSaturatedReason string
 	ArbitratedUnavailable     string
 }
 
-// checkHandoffToolNotSuspended refuses a successor whose tool no account in play
-// serves (#121). The outgoing session itself is left running. A read
-// failure refuses too: suspension must never be skipped silently.
+// The outgoing session is left running (#121). A read failure refuses too:
+// suspension must never be skipped silently.
 func (s *Service) checkHandoffToolNotSuspended(ctx context.Context, sess domain.SessionDetail, tool string) error {
 	if sess.OwnerUserID <= 0 || strings.TrimSpace(tool) == "" {
 		return nil
@@ -413,8 +400,7 @@ func (s *Service) finishOldSession(
 		}
 	}
 
-	// Externally managed session (terminal/IDE) or terminate queueing fallback:
-	// mark handed off and notify the predecessor with a final breadcrumb.
+	// Externally managed session (terminal/IDE), or the terminate could not be queued.
 	_ = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.stores.Handoffs.SetHandoffEnd(txCtx, handoff.ID, domain.HandoffEndMarked, nil); err != nil {
 			return err
@@ -472,8 +458,6 @@ func (s *Service) FinishHandoffIfIdle(ctx context.Context, sessionID int64) (boo
 	return true, nil
 }
 
-// GetHandoffReturnStatus computes whether a completed handoff's successor has
-// returned, is still expected, or has gone silent past the return deadline.
 func (s *Service) GetHandoffReturnStatus(ctx context.Context, handoffID int64, delayMin float64) (*domain.HandoffReturnStatus, error) {
 	h, err := s.stores.HandoffCore.GetHandoffByID(ctx, handoffID)
 	if err != nil {
@@ -486,8 +470,7 @@ func (s *Service) GetHandoffReturnStatus(ctx context.Context, handoffID int64, d
 	return domain.EvaluateHandoffReturn(h, retAt, s.clock.Now().UTC(), delayMin), nil
 }
 
-// ListHandoffReturnStatuses is GetHandoffReturnStatus for already loaded
-// handoffs, in one query: the status of each done handoff by ID (#1435).
+// One query for all the done handoffs, not one per handoff (#1435).
 func (s *Service) ListHandoffReturnStatuses(ctx context.Context, handoffs []domain.Handoff, delayMin float64) (map[int64]*domain.HandoffReturnStatus, error) {
 	ids := make([]int64, 0, len(handoffs))
 	for _, h := range handoffs {
@@ -517,8 +500,6 @@ func (s *Service) ListHandoffReturnStatuses(ctx context.Context, handoffs []doma
 	return out, nil
 }
 
-// ListSilentHandoffs lists unseen completed handoffs for ownerUserID whose
-// successor has not posted back within delayMin minutes.
 func (s *Service) ListSilentHandoffs(ctx context.Context, ownerUserID int64, delayMin float64) ([]domain.Handoff, error) {
 	if delayMin <= 0 {
 		delayMin = domain.HandoffDefaultReturnDelayMins
@@ -545,8 +526,7 @@ func (s *Service) handoffReturnCooldown(ctx context.Context, sessionID int64, tr
 	}), nil
 }
 
-// IsHandoffReturnCooldownActive reports whether sessionID is within the
-// 30-minute AFTER_RETURN anti-loop cooldown window after a handoff takeover.
+// The 30-minute AFTER_RETURN cooldown stops handoffs from looping right after a takeover.
 func (s *Service) IsHandoffReturnCooldownActive(ctx context.Context, sessionID int64) (bool, error) {
 	dec, err := s.handoffReturnCooldown(ctx, sessionID, nil, nil)
 	if err != nil {

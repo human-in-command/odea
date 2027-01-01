@@ -32,7 +32,6 @@ func (s *Service) RunEndWithoutThreadTick(ctx context.Context) (int, error) {
 	now := s.clock.Now().UTC()
 
 	acquired, err := s.withTickLock(ctx, "end_without_thread", lockKeyEndWithoutThread, func(lockCtx context.Context) error {
-		// Clear persisted without_thread_warned_at for sessions that have regained an open thread.
 		if err := s.stores.ThreadlessSessions.ClearWithoutThreadWarnedForActiveThreadSessions(lockCtx); err != nil {
 			return err
 		}
@@ -109,7 +108,6 @@ func (s *Service) processThreadlessCandidate(ctx context.Context, c workerports.
 	}
 	label := fmt.Sprintf("%s@%s#%s", c.AgentName, c.MachineName, c.Code)
 	if c.WithoutThreadWarnedAt == nil {
-		// First calm observation without an open thread: persist timestamp and warn once.
 		delta, event, err := s.warnThreadlessCandidate(ctx, c, label, now)
 		if err != nil {
 			return 0, nil, nil, err
@@ -136,9 +134,8 @@ func (s *Service) processThreadlessCandidate(ctx context.Context, c workerports.
 }
 
 func threadlessCandidateAtWork(c workerports.ThreadlessSession, presence ports.SessionPresence, now time.Time) bool {
-	// Do not count a session that is currently working in a turn.
-	// Warning breadcrumbs wake the session; ignore working activity within
-	// the post-warning notice trail so the grace timer is not reset in a loop.
+	// Warning breadcrumbs wake the session: working activity within the post-warning
+	// notice trail is ignored, or the grace timer would be reset in a loop.
 	inTurn := presence.InTurn != nil && *presence.InTurn
 	actState := strings.ToLower(strings.TrimSpace(presence.ActivityState))
 	switch actState {
@@ -154,8 +151,6 @@ func threadlessCandidateAtWork(c workerports.ThreadlessSession, presence ports.S
 	}
 }
 
-// clearThreadlessWarningIfWorking clears the warning when a working
-// candidate is outside the post-warning notice trail.
 func (s *Service) clearThreadlessWarningIfWorking(ctx context.Context, c workerports.ThreadlessSession) error {
 	if c.WithoutThreadWarnedAt != nil && !domain.NoticeTrail(c.LastActivityAt, *c.WithoutThreadWarnedAt, domain.EndWithoutThreadActiveWindow) {
 		return s.stores.ThreadlessSessions.ClearSessionWithoutThreadWarnedAt(ctx, c.SessionID)
@@ -290,11 +285,8 @@ func (s *Service) requestThreadlessTermination(ctx context.Context, c workerport
 	}, nil
 }
 
-// endSleepingThreadlessCandidate ends a sleeping candidate whose grace period
-// elapsed. The sleep is abandoned through the orchestration path — the gesture
-// the screen uses — so nothing is asked of a host and no breadcrumb goes to the
-// session: no process runs. A wake-up that took the session first wins, and the
-// candidate is left alone.
+// The sleep is abandoned through the orchestration path, as the screen does: no process runs,
+// so nothing is asked of a host and no breadcrumb is sent. A wake-up that came first wins.
 func (s *Service) endSleepingThreadlessCandidate(ctx context.Context, c workerports.ThreadlessSession, now time.Time) (int, error) {
 	if s.launches == nil {
 		s.logger.Warn("end-without-thread cannot end a sleeping session: no warm-hibernate orchestrator attached",
@@ -354,8 +346,7 @@ func (s *Service) RunSilentLaunchTick(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-// reportSilentLaunch marks one silent launch reported and posts it in the
-// origin thread. It returns false when the launch was already reported.
+// It returns false when the launch was already reported.
 func (s *Service) reportSilentLaunch(ctx context.Context, sl workerports.SilentLaunch, now time.Time) (bool, error) {
 	var reported bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -438,8 +429,6 @@ func (s *Service) RunDeckReadingTick(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-// groupPendingFilings groups filings by the session to tell, resolving each
-// created session through its done chain.
 func (s *Service) groupPendingFilings(ctx context.Context, filings []workerports.PendingFiling) (map[deckFilingGroupKey][]workerports.PendingFiling, []deckFilingGroupKey, error) {
 	targets := make(map[int64]domain.WakeTarget)
 	groups := make(map[deckFilingGroupKey][]workerports.PendingFiling)

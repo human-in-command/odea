@@ -76,6 +76,7 @@ func TestBuildMachineRepositories_DetectedProposalUnderTrustedRootAndBeyondDepth
 			{ID: 1, Name: "devbox", Kind: "machine", OwnerUserID: 7, OwnerLogin: "owner"},
 		},
 		Choices: []machinesports.MachineInventoryChoiceRow{
+			{MachineID: 1, Kind: "root", Key: "/srv/trusted", State: "confirmed"},
 			{MachineID: 1, Kind: "trusted_root", Key: "/srv/trusted", State: "confirmed"},
 			{
 				MachineID:     1,

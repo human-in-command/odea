@@ -262,8 +262,6 @@ func buildModelSelectionLevels(arb domain.Arbiter, catalog []domain.AvailableMod
 	return levels
 }
 
-// ListUserLevelOverridesByOwners loads per-owner legacy level overrides in a
-// single batch query through OrchestrationLevelRepository.
 func (s *Service) ListUserLevelOverridesByOwners(ctx context.Context, ownerUserIDs []int64) (map[int64][]domain.UserLevelOverride, error) {
 	if s == nil || s.stores.LevelOverrides == nil || len(ownerUserIDs) == 0 {
 		return nil, nil
@@ -271,8 +269,7 @@ func (s *Service) ListUserLevelOverridesByOwners(ctx context.Context, ownerUserI
 	return s.stores.LevelOverrides.ListUserLevelOverridesByOwners(ctx, ownerUserIDs)
 }
 
-// ListUserLevelModelChoicesByOwners loads per-owner per-level model choices
-// (#838) in a single batch query through OrchestrationLevelRepository.
+// Per-level model choices (#838) of all the owners, in one batch query.
 func (s *Service) ListUserLevelModelChoicesByOwners(ctx context.Context, ownerUserIDs []int64) (map[int64][]domain.LevelModelChoice, error) {
 	if s == nil || s.stores.Levels == nil || len(ownerUserIDs) == 0 {
 		return nil, nil

@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The ended sessions of the pulse are counted under the context filter: when their
-// spaces cannot be read, they stay hidden and the answer names project_index.
 func TestPulseEndedSessionsNamesAFailedSpaceRead(t *testing.T) {
 	h := &Handler{deps: Deps{
 		LoadSessionSpaces: func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
@@ -29,7 +27,6 @@ func TestPulseEndedSessionsNamesAFailedSpaceRead(t *testing.T) {
 	}
 }
 
-// Without a filter, the ended sessions count whatever the space read says: no part to name.
 func TestPulseEndedSessionsWithoutFilterNameNothing(t *testing.T) {
 	h := &Handler{deps: Deps{}}
 	snap := sessionapp.PulseSnapshot{EndedSessionIDs: []int64{11}}

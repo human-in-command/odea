@@ -6,6 +6,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { accessLinkErrorKey, codeMatches, isPrefilled, suggestShortLogin } from '../admin/logins-pure.ts';
 import { browserMessage, credentialJson, requestOptions } from '../admin/passkeys-pure.ts';
 import { accessLinkToken } from '../core/paths-pure.ts';
+import { refusalLine } from '../core/refusal-texts-pure.ts';
 
 const LOGIN_KEY = 'odea.login';
 
@@ -182,7 +183,7 @@ async function submitCode(lk: LockCtx): Promise<void> {
       lk.loginEl.focus();
     } else {
       if ((e as ApiErr).status === 401) setLockMsg(lk, `${tp('lock.wrong_code')} ${b.what_to_do || ''}`.trim(), true);
-      else setLockMsg(lk, b.why ? `${b.why} ${b.what_to_do || ''}` : (e as ApiErr).message, true);
+      else setLockMsg(lk, refusalLine(b, (e as ApiErr).message), true);
       lk.codeEl.focus();
     }
   }
@@ -211,7 +212,7 @@ async function submitPasskey(lk: LockCtx): Promise<void> {
     setKeys(lk, false);
     const b = (e as ApiErr).body || {};
     if ((e as ApiErr).status === 429) countdown(lk, b.retry_after_s || 60);
-    else if ((e as ApiErr).status) setLockMsg(lk, b.why ? `${b.why} ${b.what_to_do || ''}`.trim() : (e as ApiErr).message, true);
+    else if ((e as ApiErr).status) setLockMsg(lk, refusalLine(b, (e as ApiErr).message), true);
     else {
       const m = browserMessage(e);
       setLockMsg(lk, m || tp('lock.passkey_retry'), !!m);
@@ -282,7 +283,7 @@ function wireSetupForm(lk: LockCtx): void {
       lk.sending = false;
       if (lk.setupGo) lk.setupGo.disabled = false;
       const b = (e as ApiErr).body || {};
-      setSetupMsg(lk, b.why ? `${b.why} ${b.what_to_do || ''}`.trim() : (e as ApiErr).message, true);
+      setSetupMsg(lk, refusalLine(b, (e as ApiErr).message), true);
     }
   });
 }

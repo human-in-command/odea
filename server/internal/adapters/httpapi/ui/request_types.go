@@ -238,7 +238,7 @@ type uiLaunchBody struct {
 	ConfirmExhausted bool `json:"confirm_exhausted" api:"default=false"`
 	// ConfirmRunning approves the launch while a chain of this requester is
 	// still alive for the same thread and role (#1007 C).
-	ConfirmRunning bool `json:"confirm_running" api:"hidden"`
+	ConfirmRunning bool `json:"confirm_running" api:"default=false"`
 }
 
 type previewBody struct {

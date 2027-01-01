@@ -123,16 +123,24 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 
 	u20, u95, u40 := 20.0, 95.0, 40.0
 	resets := now.Add(4 * time.Hour)
-	quotas, err := orchSvc.ToolAccounts().UpsertConnectorQuotas(ctx, machineActor, []toolaccountsapp.QuotaItemInput{
-		{Provider: "google", Scope: "gemini", WindowName: "5h", Utilization: &u20, ResetsAt: &resets, Reliability: "official"},
-		{Provider: "google", Scope: "claude-gpt", WindowName: "5h", Utilization: &u95, ResetsAt: &resets, Reliability: "official"},
-		{Provider: "anthropic", Scope: "", WindowName: "5h", Utilization: &u40, ResetsAt: &resets, Reliability: "observed"},
+	reported, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{
+		{Provider: "google", Identifier: "google:default", Label: "google", Type: "subscription", Reliability: "official", Quotas: []toolaccountsapp.ConnectorToolAccountQuotaInput{
+			{Scope: "gemini", Window: "5h", Utilization: &u20, ResetsAt: &resets},
+			{Scope: "claude-gpt", Window: "5h", Utilization: &u95, ResetsAt: &resets},
+		}},
+		{Provider: "anthropic", Identifier: "anthropic:default", Label: "anthropic", Type: "subscription", Reliability: "observed", Quotas: []toolaccountsapp.ConnectorToolAccountQuotaInput{
+			{Window: "5h", Utilization: &u40, ResetsAt: &resets},
+		}},
 	})
 	if err != nil {
-		t.Fatalf("UpsertConnectorQuotas: %v", err)
+		t.Fatalf("PutConnectorToolAccounts: %v", err)
 	}
-	if len(quotas) != 3 {
-		t.Fatalf("got %d quotas, want 3", len(quotas))
+	reportedQuotas := 0
+	for _, r := range reported {
+		reportedQuotas += len(r.Quotas)
+	}
+	if reportedQuotas != 3 {
+		t.Fatalf("got %d quotas, want 3", reportedQuotas)
 	}
 
 	_, err = orchSvc.LaunchSession(ctx, agentActor, launchapp.LaunchSessionInput{

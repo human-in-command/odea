@@ -31,6 +31,14 @@ func EndFromParameters(p apiv3.TerminateParameters) contract.EndOutsideLaunch {
 	return f
 }
 
+func terminated(tool, key string, params apiv3.TerminateParameters) *endedSession {
+	ended := &endedSession{tool: tool, key: key}
+	if params.SessionID != nil {
+		ended.session = *params.SessionID
+	}
+	return ended
+}
+
 func (c *Connector) terminateOutsideLaunch(idStr string, p apiv3.TerminateParameters, name string, o contract.Tool, e contract.Yes, via string) (*ActionResult, error) {
 	f := EndFromParameters(p)
 	if f.By != contract.ModeKey && f.By != contract.ModePID {
@@ -60,6 +68,7 @@ func (c *Connector) terminateOutsideLaunch(idStr string, p apiv3.TerminateParame
 		c.AfterTerminate(name, rendered.Key, "fin rendue par l'action "+idStr)
 	}
 	res := result("done", rendered.Detail)
+	res.ended = terminated(name, rendered.Key, p)
 	res.Data = outsideLaunchResultData{
 		Mode:       ModeOutsideLaunch,
 		Via:        f.By,

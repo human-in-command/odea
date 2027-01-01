@@ -112,8 +112,6 @@ func (src HandoffSources) Load(ctx context.Context, p HandoffPredecessor, now ti
 	return c
 }
 
-// Instruction renders the successor's brief: in says who hands over to whom and
-// why, the context fills the rest.
 func (c HandoffContext) Instruction(in domain.HandoffInstructionInput) string {
 	in.OriginalRole, in.OriginalBrief = c.OriginalRole, c.OriginalBrief
 	in.Threads, in.Launched, in.Unread = c.threads, c.launched, c.unread

@@ -60,7 +60,6 @@ func TestSharedQuotaReadingCadenceAndSlots(t *testing.T) {
 		t.Fatalf("openrouter nextQuotaReading = %v, want %v", got, t0.Add(5*time.Minute))
 	}
 
-	// Never measured + no backoff => immediate reading (nil).
 	if got := nextQuotaReading(nil, nil, "zai", nil); got != nil {
 		t.Fatalf("never measured nextQuotaReading = %v, want nil", got)
 	}
@@ -77,20 +76,17 @@ func TestSharedQuotaReadingCadenceAndSlots(t *testing.T) {
 		t.Fatalf("deferred push at +5m returned %v, want original %v", got, t0.Add(30*time.Minute))
 	}
 
-	// Once past allowed (+31m), host-a probing receives allowed (past) and claims 2m slot.
 	t31 := t0.Add(31 * time.Minute)
 	gotA := slots.Next(42, "host-a", allowed, t31, true)
 	if gotA == nil || !gotA.Equal(*allowed) {
 		t.Fatalf("host-a probe at +31m returned %v, want %v", gotA, allowed)
 	}
 
-	// 10s later, host-b probing must wait until host-a's 2-minute slot expires.
 	gotB := slots.Next(42, "host-b", allowed, t31.Add(10*time.Second), true)
 	if gotB == nil || !gotB.Equal(t31.Add(2*time.Minute)) {
 		t.Fatalf("host-b probe during slot returned %v, want %v", gotB, t31.Add(2*time.Minute))
 	}
 
-	// Releasing the slot lets host-b acquire it if still past allowed.
 	slots.FreeUp(42)
 	gotB2 := slots.Next(42, "host-b", allowed, t31.Add(15*time.Second), true)
 	if gotB2 == nil || !gotB2.Equal(*allowed) {

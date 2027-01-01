@@ -57,10 +57,9 @@ func (c ConcernedAccounts) Has(accountID int64) bool {
 	return false
 }
 
-// resolveActionAccounts finds the account an action ran on, sess being its session
-// when it is known: the one the action names, else the session's or its
-// installation's when only one is possible, else every possible one. None when the
-// provider itself is unknown, an error when an account could not be read.
+// ResolveActionAccounts takes the account the action names, else the only possible one of the
+// session or installation, else every possible one; none when the provider is unknown, an
+// error when an account could not be read.
 func (s *Service) ResolveActionAccounts(
 	ctx context.Context,
 	ownerUserID, machineID int64,
@@ -126,8 +125,6 @@ func (s *Service) ResolveActionAccounts(
 	return ran(AnyAccountOf(possibleActionAccounts(facts, prov, insts, accounts))), nil
 }
 
-// possibleActionAccounts are the accounts of prov on the installation of the action,
-// else on its machine, else all the owner's.
 func possibleActionAccounts(facts domain.CreditSession, prov string, insts []domain.Installation, accounts []domain.ToolAccount) []domain.ToolAccount {
 	if facts.InstallationID != nil {
 		for _, inst := range insts {

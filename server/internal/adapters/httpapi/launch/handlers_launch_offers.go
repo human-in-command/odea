@@ -11,8 +11,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// handleLaunchOffers lists what each machine offers to the launch described by
-// the query. It launches nothing.
+// Lists what each machine offers to a launch; it launches nothing.
 func (h *Handler) handleLaunchOffers(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	q := r.URL.Query()

@@ -35,3 +35,37 @@ func installationMCP(t contract.Tool) *apiv3.InstallationMCP {
 	out.DetectedGlobalMCPs = slices.Compact(names)
 	return out
 }
+
+func (c *Connector) noteDeclaredMCP(body *DeclarationBodyPayload) {
+	declared := map[string]*apiv3.InstallationMCP{}
+	for _, inst := range body.Installations {
+		declared[inst.Tool] = inst.MCP.Normalized()
+	}
+	c.mu.Lock()
+	c.declaredMCP = declared
+	c.mu.Unlock()
+}
+
+func (c *Connector) mcpChanged() bool {
+	c.mu.Lock()
+	declared := c.declaredMCP
+	names := c.servedLocked()
+	c.mu.Unlock()
+	if declared == nil {
+		return false
+	}
+	for _, name := range names {
+		if !sameInstallationMCP(declared[name], installationMCP(c.tool(name)).Normalized()) {
+			return true
+		}
+	}
+	return false
+}
+
+func sameInstallationMCP(before, after *apiv3.InstallationMCP) bool {
+	if before == nil || after == nil {
+		return before == after
+	}
+	return before.ProjectMode == after.ProjectMode && before.GlobalScope == after.GlobalScope &&
+		before.GlobalUnreadable == after.GlobalUnreadable && slices.Equal(before.DetectedGlobalMCPs, after.DetectedGlobalMCPs)
+}

@@ -13,10 +13,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Each terminate address reads its own closing-comment field, through the routes as they are
-// registered: the public address reads `reason`, the screens' address reads `comment`. The
-// service receives what the route read, so a route bound to the other handler, or a handler
-// that reads the other field, sends an empty reason and fails here.
+// Each terminate address reads its own closing-comment field (public `reason`, screens
+// `comment`): a route bound to the other handler sends an empty reason and fails here.
 func TestTerminateRoutesReadTheirOwnField(t *testing.T) {
 	cases := map[string]struct {
 		path string

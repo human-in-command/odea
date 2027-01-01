@@ -224,14 +224,6 @@ type Stores struct {
 	QuestionExpiries   workerports.QuestionExpiryRepository
 }
 
-// Service executes all periodic background tasks in odea-server:
-// fast 60-second loops (wakeups, gateways, secrets, credit failover,
-// end-without-thread, silent launches, deck filing breadcrumbs) and the
-// 10-minute periodic sweeper (thread freshness, idle sessions, orphan actions,
-// handoffs, invitations, availabilities, and retention purges).
-// WarmHibernateOrchestrator is the subset of handoffapp.Service used by
-// Service to request warm hibernation handoffs and wake hibernated
-// handoffs when scheduled wakeups fire.
 type WarmHibernateOrchestrator interface {
 	RequestHandoff(ctx context.Context, actor domain.Actor, sessionID int64, in handoffapp.RequestHandoffInput) (domain.Handoff, error)
 	WakeHibernatedHandoffsForThread(ctx context.Context, threadID int64, excludeSessionID *int64) (int, error)
@@ -243,7 +235,6 @@ type deliveryStateSide interface {
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
 }
 
-// launchSide is the subset of launchapp.Service used by Service.
 type launchSide interface {
 	// EndSleepingSession ends a sleeping session on behalf of the
 	// end-without-thread loop. It reports false when a wake-up claimed the
@@ -479,9 +470,6 @@ func (s *Service) runPeriodicLoop(
 	}
 }
 
-// runTick runs one tick of a loop and measures it. The duration is recorded for every
-// tick that returns; the tick is logged when it had an effect, when it was slow, or when
-// it failed. A fast tick that changed nothing leaves no trace.
 func (s *Service) runTick(ctx context.Context, name string, fn func(context.Context) (int, error)) {
 	// A panic in one tick must not kill the server: the loop reports it and
 	// keeps its cadence on the next tick.
@@ -521,8 +509,6 @@ func (s *Service) runTick(ctx context.Context, name string, fn func(context.Cont
 	}
 }
 
-// tickIsLogged decides whether a successful tick leaves a line: a tick that had an effect,
-// or one that ran longer than slowTickThreshold.
 func tickIsLogged(effects int, dur time.Duration) bool {
 	return effects > 0 || dur > slowTickThreshold
 }
@@ -531,10 +517,8 @@ func durationMs(d time.Duration) float64 {
 	return float64(d.Microseconds()) / 1000.0
 }
 
-// withTickLock runs fn under the loop's advisory lock. A lock held by a
-// neighbouring instance is normal mutual exclusion and stays silent; a run of
-// consecutive skips means the sweep is halted, and only then does it deserve
-// an error line.
+// A lock held by a neighbouring instance is normal mutual exclusion and stays silent;
+// only a run of consecutive skips (the sweep is halted) deserves an error line.
 func (s *Service) withTickLock(ctx context.Context, loop string, lockKey int64, fn func(ctx context.Context) error) (bool, error) {
 	acquired, err := s.stores.Locks.WithAdvisoryLock(ctx, lockKey, fn)
 	if acquired || err != nil {

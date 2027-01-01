@@ -18,8 +18,6 @@ import (
 	"odea/server/internal/testorchestration"
 )
 
-// reminderFakeRepo is an in-memory orchestration double for
-// the reminder path; only the methods the reminder service calls are real.
 type reminderFakeRepo struct {
 	handoffports.HandoffCoreRepository
 	handoffports.HandoffRelayRepository
@@ -195,7 +193,7 @@ func TestMaybeSendHandoffNoteReminder_TurnEndAfterMixedLot(t *testing.T) {
 		t.Fatalf("bus events = %+v, want one handoff.note_reminder on %s", bus.events, shared.MachineDeliveryChannel(7))
 	}
 
-	// A second evaluation (metrics + activity + handler double trigger) is a no-op.
+	// Metrics, activity and the handler can all trigger: the claim is once only.
 	sent, err = svc.MaybeSendHandoffNoteReminder(context.Background(), 77)
 	if err != nil || sent || len(repo.breadcrumbs) != 1 {
 		t.Fatalf("second evaluation = (%v, %v), breadcrumbs=%v; want (false, nil) and still 1", sent, err, repo.breadcrumbs)
@@ -273,18 +271,12 @@ func TestSweepHandoffNoteReminders_IdleFallback(t *testing.T) {
 	if len(repo.breadcrumbs) != 1 {
 		t.Fatalf("breadcrumbs = %v, want the fallback reminder", repo.breadcrumbs)
 	}
-	// Claimed once: later sweeps stay silent.
 	n, err = svc.SweepHandoffNoteReminders(context.Background())
 	if err != nil || n != 0 || len(repo.breadcrumbs) != 1 {
 		t.Fatalf("second sweep = (%d, %v) breadcrumbs=%v; want (0, nil) and 1 line", n, err, repo.breadcrumbs)
 	}
 }
 
-// TestHandoffNoteReminderPostgres exercises the real PostgreSQL chain:
-// RequestHandoff records the signal breadcrumb id, the connector cursor ack
-// stamps note_signal_acked_at once, concurrent triggers claim exactly one
-// reminder (extending due_at by the grace floor), and the machine delivery
-// channel is woken exactly once.
 func TestHandoffNoteReminderPostgres(t *testing.T) {
 	pool := startAuditTestPostgres(t)
 	ctx := context.Background()
@@ -335,7 +327,6 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 		t.Fatalf("db note_signal_bc_id = %v, want %d", dbSignalBC, *h.NoteSignalBCID)
 	}
 
-	// Connector acknowledges the mixed lot up to the signal breadcrumb.
 	machineActor := domain.Actor{Kind: domain.ActorMachine, MachineID: machineID, UserID: userID}
 	acks, err := runtimeSvc.AckConnectorDelivery(ctx, machineActor, []runtimeapp.ConnectorAckInput{{
 		SessionID: sessAID,
@@ -424,7 +415,6 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 		t.Fatalf("delivery wakes = %d, want exactly 1 on %s (events=%+v)", wakes, shared.MachineDeliveryChannel(machineID), bus.events)
 	}
 
-	// The sweeper finds no candidate any more and stays silent.
 	n, err := handoffSvc.SweepHandoffNoteReminders(ctx)
 	if err != nil || n != 0 {
 		t.Fatalf("post-claim sweep = (%d, %v), want (0, nil)", n, err)

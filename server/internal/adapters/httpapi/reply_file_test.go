@@ -21,8 +21,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestReplyToFile covers the answered file of a reply: what the send accepts,
-// and what each place that reads the reply shows.
 func TestReplyToFile(t *testing.T) {
 	ctx := context.Background()
 	pool := testpg.NewDatabase(t)
@@ -135,7 +133,6 @@ func TestReplyToFile(t *testing.T) {
 	}
 	replyID := int64(out["message"].(map[string]any)["id"].(float64))
 
-	// onPage, delivered and forYou return the answered file each place shows.
 	pick := func(items []any, id int64) map[string]any {
 		for _, raw := range items {
 			item, _ := raw.(map[string]any)

@@ -1,9 +1,9 @@
 :root {
-  --scene-fond: #03050b;
+  --scene-fond: #050b20;
   --scene-brume: 0.0011;
-  --scene-aurore-1: rgba(96,110,255,.17);
-  --scene-aurore-2: rgba(40,190,255,.10);
-  --scene-aurore-3: rgba(60,70,220,.11);
+  --scene-aurore-1: rgba(80,120,255,.30);
+  --scene-aurore-2: rgba(40,190,255,.18);
+  --scene-aurore-3: rgba(70,80,240,.22);
   --scene-depot-0: #78a6fd;
   --scene-depot-1: #b88dfe;
   --scene-depot-2: #ff6ea7;
@@ -65,10 +65,10 @@
   --scene-melange: additif;
 }
 :root[data-theme="sombre"][data-palette="emeraude"] {
-  --scene-fond: #020605;
-  --scene-aurore-1: rgba(30,170,140,.10);
-  --scene-aurore-2: rgba(240,190,70,.04);
-  --scene-aurore-3: rgba(20,90,80,.12);
+  --scene-fond: #03170f;
+  --scene-aurore-1: rgba(30,200,150,.24);
+  --scene-aurore-2: rgba(120,230,190,.10);
+  --scene-aurore-3: rgba(10,120,95,.28);
   --scene-gris: #4f7068;
   --scene-session-eteinte: #3a554f;
   --scene-chaleur-0: #14302b;
@@ -91,10 +91,10 @@
   --scene-equipe: #4fe0c0;
 }
 :root[data-theme="sombre"][data-palette="forge"] {
-  --scene-fond: #050406;
-  --scene-aurore-1: rgba(220,125,70,.05);
-  --scene-aurore-2: rgba(230,184,106,.03);
-  --scene-aurore-3: rgba(120,55,40,.06);
+  --scene-fond: #180c06;
+  --scene-aurore-1: rgba(230,120,55,.20);
+  --scene-aurore-2: rgba(200,120,50,.10);
+  --scene-aurore-3: rgba(150,55,25,.26);
   --scene-gris: #68585c;
   --scene-session-eteinte: #524347;
   --scene-chaleur-0: #261d20;
@@ -117,10 +117,10 @@
   --scene-equipe: #e8945a;
 }
 :root[data-theme="sombre"][data-palette="obsidienne"] {
-  --scene-fond: #030306;
-  --scene-aurore-1: rgba(150,100,245,.06);
-  --scene-aurore-2: rgba(235,120,190,.04);
-  --scene-aurore-3: rgba(80,55,160,.07);
+  --scene-fond: #141415;
+  --scene-aurore-1: rgba(200,200,210,.05);
+  --scene-aurore-2: rgba(200,200,210,.02);
+  --scene-aurore-3: rgba(120,120,130,.07);
   --scene-gris: #5c5678;
   --scene-session-eteinte: #46415e;
   --scene-chaleur-0: #1c192b;
@@ -143,10 +143,10 @@
   --scene-equipe: #b78cff;
 }
 :root[data-theme="sombre"][data-palette="nocturne"] {
-  --scene-fond: #090806;
-  --scene-aurore-1: rgba(150,185,135,.04);
-  --scene-aurore-2: rgba(220,180,115,.03);
-  --scene-aurore-3: rgba(95,82,65,.05);
+  --scene-fond: #16150e;
+  --scene-aurore-1: rgba(166,199,150,.12);
+  --scene-aurore-2: rgba(223,185,122,.07);
+  --scene-aurore-3: rgba(120,140,90,.10);
   --scene-gris: #665f54;
   --scene-session-eteinte: #4f4940;
   --scene-chaleur-0: #24201b;

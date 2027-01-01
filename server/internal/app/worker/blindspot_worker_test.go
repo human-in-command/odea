@@ -173,7 +173,6 @@ func TestRunEndWithoutThreadTick_PersistsAcrossRestartAndClearsOnActiveThread(t 
 		},
 	}
 
-	// First instance warns once and persists end_prompt_at.
 	svc1 := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
 	if n, err := svc1.RunEndWithoutThreadTick(ctx); err != nil || n != 1 {
 		t.Fatalf("first tick: n=%d err=%v", n, err)
@@ -196,7 +195,6 @@ func TestRunEndWithoutThreadTick_PersistsAcrossRestartAndClearsOnActiveThread(t 
 		t.Fatalf("expected no duplicate warning and no terminate yet; msgs=%d actions=%d", len(repo.sysMessages), len(repo.actions))
 	}
 
-	// Session regains an open thread: end_prompt_at must be cleared.
 	repo.activeThreadSessionID[401] = true
 	clk.now = t0.Add(15 * time.Minute)
 	if n, err := svc2.RunEndWithoutThreadTick(ctx); err != nil || n != 0 {
@@ -206,14 +204,12 @@ func TestRunEndWithoutThreadTick_PersistsAcrossRestartAndClearsOnActiveThread(t 
 		t.Fatalf("expected end_prompt_at cleared when session has open thread, got %v", repo.endPromptAt[401])
 	}
 
-	// Session becomes threadless again: warns at t0+20m, then terminates at t0+51m with job from spawn action.
 	repo.activeThreadSessionID[401] = false
 	clk.now = t0.Add(20 * time.Minute)
 	if n, err := svc2.RunEndWithoutThreadTick(ctx); err != nil || n != 1 {
 		t.Fatalf("re-warn tick: n=%d err=%v", n, err)
 	}
 
-	// Restart again right before grace expires, then advance past 30m from t0+20m.
 	clk.now = t0.Add(51 * time.Minute)
 	svc3 := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
 	if n, err := svc3.RunEndWithoutThreadTick(ctx); err != nil || n != 1 {

@@ -191,7 +191,6 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 		t.Fatalf("declare peer session status=%d body=%v", peerResp.StatusCode, peerBody)
 	}
 
-	// 1. POST /api/v3/threads with volatile goal -> 201 Created + non-blocking hint.
 	resp, body := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Volatile create test",
 		"goal":         "In progress: ABC-12, ABC-13",
@@ -206,7 +205,6 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 	}
 	threadID := int64(body["id"].(float64))
 
-	// 2. POST /api/v3/threads/{id}/goal with volatile goal -> 200 OK + non-blocking hint.
 	resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/goal", threadID), map[string]any{
 		"goal": "Done: login; next: billing",
 	}, sessHeaders, nil)
@@ -220,7 +218,6 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 		t.Fatalf("expected non-empty hint on volatile POST /threads/{id}/goal, got %v", body)
 	}
 
-	// 3. PATCH /api/v3/threads/{id}/goal with clean goal -> 200 OK, no hint.
 	resp, body = doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/goal", threadID), map[string]any{
 		"goal": "Implement OAuth login flow",
 	}, sessHeaders, nil)
@@ -231,7 +228,6 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 		t.Fatalf("expected no hint on clean goal, got %v", body["hint"])
 	}
 
-	// 4. PUT /api/v3/threads/{id}/goal with volatile goal -> 200 OK + non-blocking hint.
 	resp, body = doJSON(http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/goal", threadID), map[string]any{
 		"goal": "En cours : migration SQL",
 	}, sessHeaders, nil)

@@ -12,7 +12,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// Deps groups the dependencies required by the auth HTTP handlers.
 type Deps struct {
 	Version           string
 	Commit            string
@@ -38,19 +37,15 @@ type handler struct {
 	deps Deps
 }
 
-// Register mounts the authentication, passkey, onboarding, caller identity,
-// and admin diagnostic/telemetry routes on mux.
 func Register(mux *http.ServeMux, deps Deps) {
 	h := &handler{deps: deps}
 	mux.HandleFunc("GET /api/v3/onboarding", func(w http.ResponseWriter, r *http.Request) {
 		HandleOnboardingText(w, r, h.deps.PublicURL)
 	})
 
-	// Admin diagnostics
 	mux.HandleFunc("GET /api/v3/admin/refusals", h.handleAdminRefusals)
 	mux.HandleFunc("GET /api/v3/admin/write-refusals", h.handleAdminWriteRefusals)
 
-	// Setup and human UI login
 	mux.HandleFunc("POST /api/v3/ui/setup", h.handleUISetup)
 	mux.HandleFunc("POST /api/v3/ui/login", h.handleUILogin)
 	mux.HandleFunc("POST /api/v3/ui/account/code", h.handleUIChangeCode)
@@ -59,10 +54,8 @@ func Register(mux *http.ServeMux, deps Deps) {
 	mux.HandleFunc("DELETE /api/v3/ui/account/browsers/{browser_id}", h.handleUISignOutBrowser)
 	mux.HandleFunc("POST /api/v3/ui/account/browsers/sign-out-others", h.handleUISignOutOtherBrowsers)
 
-	// Caller identity
 	mux.HandleFunc("GET /api/v3/me", h.handleGetMe)
 
-	// Cloisonned /admin console overview (strictly sealed to the platform admin).
 	mux.HandleFunc("GET /api/v3/admin/overview", h.handleAdminConsoleOverview)
 
 	mux.HandleFunc("PUT /api/v3/admin/users/{user_id}/state", h.handleAdminSetAccountState)

@@ -1,8 +1,5 @@
 package launch
 
-// LaunchSession phases: tool and model selection, project guards, thread
-// creation, and launch action persistence.
-
 import (
 	"context"
 	"encoding/json"
@@ -183,10 +180,9 @@ type launchFinalized struct {
 }
 
 func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Actor, in LaunchSessionInput, rc launchRefusalContext, mach domain.Machine, snap launchMachineSnapshot, rank int, sel launchSelection, project domain.ProjectMarks, resolvedRepo, resolvedCWD string) (launchFinalized, error) {
-	// Deterministic pre-flight quadruplet check: verify the chosen model is in
-	// the target tool's declared catalog on this machine (listing available
-	// models on refusal) and resolve the account from the installation's model
-	// lists, never from the tool's default account.
+	// Checks the model against the tool's declared catalog on this machine and takes
+	// the account from the installation's model lists, never from the tool's
+	// default account.
 	quad, err := s.ResolveLaunchQuadruplet(
 		ctx, actor.UserID, mach.Name, snap.available, sel.InstallationID,
 		sel.Tool, sel.Model, sel.Provider, sel.AccountID, snap.ownerAccounts,

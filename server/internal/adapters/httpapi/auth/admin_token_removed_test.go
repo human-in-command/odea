@@ -35,7 +35,6 @@ func TestAdminTokenIsRemoved(t *testing.T) {
 	}, http.StatusCreated)
 	approve := "/api/v3/admin/enrollments/" + enr["user_code"].(string) + "/approve"
 
-	// Without the migration: an ordinary machine token.
 	for _, c := range []struct{ method, path string }{
 		{http.MethodPost, approve},
 		{http.MethodGet, "/api/v3/admin/machines"},
@@ -75,7 +74,6 @@ func TestAdminTokenIsRemoved(t *testing.T) {
 		t.Errorf("the entry has %d active token(s), want none (%v)", active, err)
 	}
 
-	// The administrator, from the interface.
 	for _, path := range []string{"/api/v3/admin/machines", "/api/v3/admin/overview", "/api/v3/ui/me"} {
 		env.Client.MustJSON(http.MethodGet, path, env.OpHeaders, nil, http.StatusOK)
 	}

@@ -1,5 +1,6 @@
 import { tp } from '../i18n/i18n-pure.ts';
 import { formatDateTime } from './formats-pure.ts';
+import { translatedRefusal } from './refusal-texts-pure.ts';
 import { pollZoneOf } from '../shell/screens-pure.ts';
 
 export const POLL_DELAY_MS = 20000;
@@ -336,6 +337,8 @@ export function formatApiError(e: unknown, fallbackWhy?: string): { why: string;
       : tp('core.err_session_ended_hint');
     return { why: tp('core.err_session_ended_why'), whatToDo };
   }
+  const translated = translatedRefusal(typeof b.error === 'string' ? b.error : undefined, rawWhy, rawHint);
+  if (translated) return translated;
   return {
     why: rawWhy || info.message || fallbackWhy || tp('core.error_dot'),
     whatToDo: rawHint,

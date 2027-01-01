@@ -52,6 +52,7 @@ type Deliverer struct {
 	Clock        func() float64
 	WatchUp      func(tool, key string) bool
 	OnActivity   func(rereadList bool)
+	OnEnded      func(tool, key string, session int64)
 	Use          func(tool string) (release func(), free bool)
 
 	mu          sync.Mutex
@@ -126,6 +127,12 @@ func (l *Deliverer) held(tool string) bool {
 func (l *Deliverer) reportActivity(rereadList bool) {
 	if l.OnActivity != nil {
 		l.OnActivity(rereadList)
+	}
+}
+
+func (l *Deliverer) reportEnded(s *Served) {
+	if l.OnEnded != nil {
+		l.OnEnded(s.Tool, s.Key, s.SessionID)
 	}
 }
 
@@ -407,6 +414,7 @@ func (l *Deliverer) shut(s *Served, why string, detach bool) {
 	}
 	l.mu.Unlock()
 	if detach {
+		l.reportEnded(s)
 		_, err := l.Call("DELETE", fmt.Sprintf("/api/v3/sessions/%d", s.SessionID),
 			detachSessionRequest{Reason: detachReason(why)}, 5*time.Second, s.SessionID)
 		if err == nil {

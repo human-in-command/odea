@@ -12,8 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Review deck creation, listing, reading and readiness.
-
 type CreateDeckInput struct {
 	Title    string
 	Audience string
@@ -22,16 +20,13 @@ type CreateDeckInput struct {
 	Question *string // what the deck asks, one line; nil or blank: none
 }
 
-// SetDeckReadyResult returns the updated deck and block/file counts after a
-// ready or withdraw transition.
 type SetDeckReadyResult struct {
-	Deck   domain.Deck
-	Round  int
-	Blocks int
-	Files  int
+	Deck     domain.Deck
+	Round    int
+	Blocks   int
+	Files    int
+	Warnings []domain.DeckWarning
 }
-
-// --- Review Decks, Blocks, Remarks & Proposals ---
 
 // CreateDeck creates a new review deck inside threadID. It opens to read; it becomes to
 // decide with its first block that offers choices.
@@ -141,8 +136,7 @@ func (s *Service) GetDeck(ctx context.Context, actor domain.Actor, threadID, dec
 	return deck, nil
 }
 
-// GetDeckForRound returns a review deck projected to a specific round (or the
-// current round when round <= 0) along with the summary of all rounds.
+// round <= 0 means the current round.
 func (s *Service) GetDeckForRound(ctx context.Context, actor domain.Actor, threadID, deckID int64, includeArchived bool, round int) (domain.Deck, []domain.DeckRoundSummary, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return domain.Deck{}, nil, err
@@ -249,11 +243,9 @@ func filterDeckThreadsForActor(actor domain.Actor, threadID int64, isOrigin bool
 	return out
 }
 
-// SetDeckReady transitions a document between draft and ready states.
-// Marking ready requires at least one active block in the current round and
-// emits one system pill without waking agents. Withdrawing back to draft is
+// Ready needs an active block in the current round and wakes no agent. Withdrawing to draft is
 // refused with 409 review_started once review activity has occurred.
-func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID, deckID int64, withdraw bool) (SetDeckReadyResult, error) {
+func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID, deckID int64, withdraw, checkWriting, confirm bool, name func(domain.ActorIdentity) string) (SetDeckReadyResult, error) {
 	thread, agentID, sessionID, err := s.requireThreadWriter(ctx, actor, threadID)
 	if err != nil {
 		return SetDeckReadyResult{}, err
@@ -281,7 +273,16 @@ func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID
 			res, err = s.withdrawDeckReady(txCtx, threadID, deckID)
 			return err
 		}
+		if checkWriting && !confirm {
+			if err := s.refuseWhileDrafting(txCtx, deckID, name, now); err != nil {
+				return err
+			}
+		}
 		res, err = s.markDeckReadyAndAnnounce(txCtx, thread, actor, threadID, deckID, agentID, sessionID, whoName, par, now)
+		if err != nil {
+			return err
+		}
+		res.Warnings, err = s.notDocumentOwnerWarnings(txCtx, actor, res.Deck, agentID, sessionID)
 		return err
 	})
 	if err != nil {
@@ -306,8 +307,6 @@ func (s *Service) withdrawDeckReady(ctx context.Context, threadID, deckID int64)
 	}, nil
 }
 
-// markDeckReadyAndAnnounce marks the deck ready for review and records the
-// system announcement line of the new round.
 func (s *Service) markDeckReadyAndAnnounce(ctx context.Context, thread domain.ThreadSummary, actor domain.Actor, threadID, deckID, agentID int64, sessionID *int64, whoName, par string, now time.Time) (SetDeckReadyResult, error) {
 	updated, blocks, files, err := s.stores.DeckLifecycle.MarkDeckReady(ctx, threadID, deckID, agentID, sessionID, now)
 	if err != nil {
@@ -346,8 +345,6 @@ func (s *Service) markDeckReadyAndAnnounce(ctx context.Context, thread domain.Th
 		Files:  files,
 	}, nil
 }
-
-// --- Access helpers ---
 
 // CanEditDeck decides who may change, from threadID, a document or review deck: an
 // operator under the thread action rule, an admin always, a participating agent when
@@ -409,17 +406,13 @@ func (s *Service) CanEditDeckInThread(ctx context.Context, actor domain.Actor, t
 	return nil
 }
 
-// RefreshDeckNature says again whether a deck is to decide or to read, after a change
-// to the choices its blocks offer.
 func (s *Service) RefreshDeckNature(ctx context.Context, deckID int64) error {
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		return s.stores.DeckMetadata.RefreshDeckNature(txCtx, deckID)
 	})
 }
 
-// GetBlockDetail returns a block with author, section, remarks and open
-// proposals filtered to threads readable by actor. Callers must have authorised
-// thread access beforehand.
+// Callers must have authorised thread access. Proposals are limited to threads readable by actor.
 func (s *Service) GetBlockDetail(ctx context.Context, actor domain.Actor, threadID, blockID int64) (domain.Block, error) {
 	b, err := s.stores.Blocks.GetBlockDetail(ctx, threadID, blockID)
 	if err != nil {
@@ -448,10 +441,7 @@ func (s *Service) GetBlockDetail(ctx context.Context, actor domain.Actor, thread
 	return b, nil
 }
 
-// --- Reading state, aggregates and lifecycle gestures ---
-
-// DeckSystemEvent describes the system message that records a deck gesture,
-// passed next to the write it documents so both share one transaction.
+// Passed next to the write it documents so both share one transaction.
 type DeckSystemEvent struct {
 	CausedByAgent int64
 	Content       string
@@ -459,8 +449,7 @@ type DeckSystemEvent struct {
 	Now           time.Time
 }
 
-// DeckReadState returns what one human has done with one deck; the second result
-// is false when they have no read row at all.
+// The second result is false when the human has no read row.
 func (s *Service) DeckReadState(ctx context.Context, userID, deckID int64) (contentports.DeckReadState, bool, error) {
 	return s.stores.DeckReads.GetDeckReadState(ctx, userID, deckID)
 }
@@ -477,7 +466,6 @@ func (s *Service) DeckRemarkCounts(ctx context.Context, deckIDs []int64) (map[in
 	return s.stores.DeckReads.CountDeckRemarks(ctx, deckIDs)
 }
 
-// RecordDeckVisit marks the deck as seen and opened by the human at now.
 func (s *Service) RecordDeckVisit(ctx context.Context, userID, deckID, threadID int64, now time.Time) error {
 	found, err := s.stores.DeckReads.RecordDeckVisit(ctx, userID, deckID, threadID, now)
 	if err != nil {
@@ -489,8 +477,7 @@ func (s *Service) RecordDeckVisit(ctx context.Context, userID, deckID, threadID 
 	return nil
 }
 
-// ArchiveDeck writes the archive markers of a deck and records the matching system
-// message in the same transaction. A nil archivedAt restores it.
+// A nil archivedAt restores it. The markers and the system message share one transaction.
 func (s *Service) ArchiveDeck(
 	ctx context.Context,
 	threadID, deckID int64,
@@ -521,8 +508,7 @@ func (s *Service) ArchiveDeck(
 	return msgID, nil
 }
 
-// PinDeck pins or unpins a deck on its link to one thread and on the deck itself,
-// and records the matching system message, all in one transaction.
+// The thread link, the deck and the system message share one transaction.
 func (s *Service) PinDeck(
 	ctx context.Context,
 	deckID, threadID int64,

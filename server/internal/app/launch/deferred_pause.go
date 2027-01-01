@@ -15,16 +15,12 @@ import (
 	"odea/server/internal/domain"
 )
 
-// pauseSuccess is a launch or a turn that succeeded while a pause was pending:
-// the action of the launch, or the session of the turn.
 type pauseSuccess struct {
 	ownerUserID, machineID int64
 	act                    *domain.Action
 	sess                   *domain.SessionDetail
 }
 
-// sameAs reports whether two successes tell the same thing: the same session, or
-// launches aimed at the same account on the same machine.
 func (a pauseSuccess) sameAs(b pauseSuccess) bool {
 	if a.machineID != b.machineID {
 		return false
@@ -41,7 +37,6 @@ func sameID(a, b *int64) bool {
 	return a == b || (a != nil && b != nil && *a == *b)
 }
 
-// successLog is what succeeded for an owner while an entry was pending.
 type successLog struct {
 	ownerUserID int64
 	successes   []pauseSuccess
@@ -67,7 +62,6 @@ func accountPauseKey(accountID int64) string { return fmt.Sprintf("pause:account
 
 func actionPauseKey(actionID int64) string { return fmt.Sprintf("pause:action:%d", actionID) }
 
-// deferPause queues the pause of a failure that happened at failedAt.
 func (s *Service) deferPause(key string, pause pendingPause, failedAt time.Time, cause error) {
 	s.deferredLogger().Warn("account pause not written, will retry", "retry", key, "error", cause)
 	s.deferRetry(key, deferredEntry{failedAt: failedAt.UTC(), pause: &pause})

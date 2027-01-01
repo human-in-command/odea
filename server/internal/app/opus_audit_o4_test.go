@@ -134,7 +134,6 @@ func TestFetchUndeliveredItemsOutOfOrderCommitSafety(t *testing.T) {
 		t.Fatalf("expected msgAID (%d) < msgBID (%d)", msgAID, msgBID)
 	}
 
-	// Message A holds two files, one of them archived.
 	var fileID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO attachments (thread_id, name, content_type, size_bytes, sha256, object_key, created_by, created_at)
@@ -171,9 +170,8 @@ func TestFetchUndeliveredItemsOutOfOrderCommitSafety(t *testing.T) {
 		t.Fatalf("insert bcB: %v", err)
 	}
 
-	// Simulate that session B already received and acked msgB (and bcB) while msgA/bcA
-	// were still uncommitted: session cursors are at (msgBID, bcBID), thread 2 has
-	// receipt up to msgBID, and thread 1 has no receipt yet.
+	// Session B acked msgB/bcB while msgA/bcA were still uncommitted: its cursors
+	// are already past msgA/bcA, and thread 1 has no receipt yet.
 	if _, err := pool.Exec(ctx, `
 		UPDATE sessions SET inbox_msg_cursor = $2, inbox_bc_cursor = $3 WHERE id = $1
 	`, sessBID, msgBID, bcBID); err != nil {
@@ -194,8 +192,6 @@ func TestFetchUndeliveredItemsOutOfOrderCommitSafety(t *testing.T) {
 		WakeMode:  "push",
 	}
 
-	// Fetch with cursors already at (msgBID, bcBID): must still return msgA and bcA,
-	// and must not re-deliver msgB or bcB.
 	items, err := repo.FetchUndeliveredItems(ctx, st, msgBID, bcBID, 50)
 	if err != nil {
 		t.Fatalf("FetchUndeliveredItems first call: %v", err)
@@ -296,7 +292,6 @@ func TestNonParticipantSessionCannotReadThreadOrLeaveReceipt(t *testing.T) {
 			t.Fatalf("PostMessage (%s): %v", access, err)
 		}
 
-		// Non-participant session B must get 403 not_participant on GetThread and ListMessages.
 		_, err = svc.GetThread(ctx, actorB, th.ID)
 		assertForbiddenNotParticipant(t, "GetThread/"+access, err)
 
@@ -313,7 +308,6 @@ func TestNonParticipantSessionCannotReadThreadOrLeaveReceipt(t *testing.T) {
 			t.Fatalf("expected 0 receipts for non-participant session on %s thread, got %d", access, receiptCount)
 		}
 
-		// On a free thread, session B can explicitly join and then read normally.
 		if access == domain.ThreadAccessFree {
 			if _, err := svc.JoinThread(ctx, actorB, th.ID, "auditing the free thread"); err != nil {
 				t.Fatalf("JoinThread on free thread: %v", err)
@@ -391,7 +385,6 @@ func TestColdCloseExemptionsAndClosedThreadSystemMessageGuard(t *testing.T) {
 	thAnnouncement := createStaleThread("announcement")
 	thWakeup := createStaleThread("wakeup")
 
-	// 1. Open human question on thHumanReq.
 	var reqMsgID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
@@ -407,7 +400,6 @@ func TestColdCloseExemptionsAndClosedThreadSystemMessageGuard(t *testing.T) {
 		t.Fatalf("insert human request status: %v", err)
 	}
 
-	// 2. Active unclaimed announcement on thAnnouncement.
 	var annMsgID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
@@ -423,7 +415,6 @@ func TestColdCloseExemptionsAndClosedThreadSystemMessageGuard(t *testing.T) {
 		t.Fatalf("insert announcement: %v", err)
 	}
 
-	// 3. Active wakeup on thWakeup.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, next_fire_at, set_by_agent, set_by_session, state)
 		VALUES ($1, 1, 'Check status', $2, $3, $2, $4, $5, 'active')
@@ -469,7 +460,7 @@ func TestColdCloseExemptionsAndClosedThreadSystemMessageGuard(t *testing.T) {
 		t.Fatalf("expected 1 closed_cold system message on plain thread, got %d", coldMsgCount)
 	}
 
-	// Verify closed-thread guard: non-cold-close system lines must not be inserted into a closed thread.
+	// Only the cold-close system line may be inserted into a closed thread.
 	for _, ev := range []string{"end_warned", "end_requested", "wake"} {
 		msgID, inserted, err := workerRepo.InsertSystemMessage(ctx, thPlain, "should be ignored", ev, nil, nil, nil, now)
 		if err != nil {
@@ -524,7 +515,6 @@ func TestUpdateHandoffRescueLaunchAtomicConflictGuard(t *testing.T) {
 		t.Fatalf("create action 2: %v", err)
 	}
 
-	// First concurrent worker wins.
 	ok1, err := workerRepo.UpdateHandoffRescueLaunch(ctx, handoffID, "rescue note 1", act1.ID, now)
 	if err != nil {
 		t.Fatalf("first UpdateHandoffRescueLaunch: %v", err)

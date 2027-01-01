@@ -189,7 +189,6 @@ func TestPR5ThreadDataDelegationsParity(t *testing.T) {
 		MessagePayloadData:    repo,
 	}, nil, nil, nil)
 
-	// Empty/non-positive inputs short-circuit without hitting repo.
 	if _, _ = svc.GetUserDisplayNameOrLogin(ctx, 0); repo.repoCalledCount != 0 {
 		t.Fatalf("expected userID<=0 short-circuit")
 	}
@@ -236,7 +235,6 @@ func TestPR5ThreadDataDelegationsParity(t *testing.T) {
 		t.Fatalf("expected empty msgIDs short-circuit")
 	}
 
-	// Non-empty delegations return repository rows verbatim.
 	if got, err := svc.GetRequestDetailRow(ctx, 1); err != nil || got.ThreadID != 1 {
 		t.Fatalf("GetRequestDetailRow = %+v, %v", got, err)
 	}

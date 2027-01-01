@@ -202,10 +202,7 @@ func (h *Handler) handleSetDeckAttachmentAccessMode(w http.ResponseWriter, r *ht
 	if !ok {
 		return
 	}
-	var body struct {
-		AccessMode string `json:"access_mode"`
-		ReadOnly   *bool  `json:"readonly"`
-	}
+	var body deckAccessModeBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
