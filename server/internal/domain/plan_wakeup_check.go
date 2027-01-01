@@ -38,20 +38,24 @@ func reviewPlanWakeup(problems *planProblems, thread PlanThread, wakeup PlanWake
 		problems.add(refusalFor(fmt.Sprintf("A wake-up of thread %q has days or a time that are not valid.", thread.Key),
 			fmt.Sprintf("Give days among %q, each once, and a time as HH:MM.", AllPlanWeekdays())), !written)
 	}
+	reviewWakeupSeats(problems, thread, wakeup, seats)
+	if body, refusal := ValidateWakeupBody(wakeup.Text); refusal != nil || body != wakeup.Text {
+		problems.add(refusalFor(fmt.Sprintf("A wake-up of thread %q has a text that is empty, too long or padded.", thread.Key),
+			"Give a short text without leading or trailing spaces."), strings.TrimSpace(wakeup.Text) != "")
+	}
+}
+
+func reviewWakeupSeats(problems *planProblems, thread PlanThread, wakeup PlanWakeup, seats map[SeatKey]Seat) {
 	if len(wakeup.Seats) == 0 {
-		problems.addUnfinished(refusalFor(fmt.Sprintf("A wake-up of thread %q wakes no seat.", thread.Key), "Name the seats it wakes."))
+		problems.addUnfinished(threadRefusal(thread.Key, PlanThreadConstraintWakeups, fmt.Sprintf("A wake-up of thread %q wakes no seat.", thread.Key), "Name the seats it wakes."))
 	}
 	for index, seat := range wakeup.Seats {
 		_, known := seats[seat]
 		repeated := slices.Contains(wakeup.Seats[:index], seat)
 		if repeated || !thread.hasPresent(PlanParticipant{Party: PlanPartySeat, Seat: seat}) {
-			problems.add(refusalFor(fmt.Sprintf("A wake-up of thread %q names %q wrongly.", thread.Key, seat),
+			problems.add(threadRefusal(thread.Key, PlanThreadConstraintWakeups, fmt.Sprintf("A wake-up of thread %q names %q wrongly.", thread.Key, seat),
 				"Name seats that are present in the thread from the start, each once."), repeated || !known)
 		}
-	}
-	if body, refusal := ValidateWakeupBody(wakeup.Text); refusal != nil || body != wakeup.Text {
-		problems.add(refusalFor(fmt.Sprintf("A wake-up of thread %q has a text that is empty, too long or padded.", thread.Key),
-			"Give a short text without leading or trailing spaces."), strings.TrimSpace(wakeup.Text) != "")
 	}
 }
 
