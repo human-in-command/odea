@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"odea/server/internal/app/shared"
+	"odea/server/internal/domain"
 	machinesports "odea/server/internal/ports/machines"
 	"odea/shared/apiv3"
 )
@@ -21,6 +22,8 @@ type MachineOverviewDetail struct {
 
 type MachinesOverviewSnapshot struct {
 	Machines          []machinesports.OverviewMachineRow
+	LaunchRules       map[int64]*domain.OwnerLaunchRules
+	LaunchRulesUnread map[int64]apiv3.UnreadPart
 	Choices           []machinesports.MachineInventoryChoiceRow
 	IgnoredRepos      []machinesports.MachineIgnoredRepoRow
 	AccountChoices    []machinesports.OverviewToolAccountChoiceRow
@@ -38,15 +41,10 @@ type MachinesOverviewSnapshot struct {
 // machines carries the answer: its failure is returned. Any other read that fails
 // leaves its part empty and names it in Unread, of the snapshot or of the machine.
 func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, userID int64) (MachinesOverviewSnapshot, error) {
-	snap := MachinesOverviewSnapshot{
-		DetailsByMachine: make(map[int64]MachineOverviewDetail),
-	}
-
-	machines, err := s.stores.Overview.ListOverviewMachines(ctx, userID)
+	snap, err := s.listMachines(ctx, userID)
 	if err != nil {
-		return MachinesOverviewSnapshot{}, fmt.Errorf("list overview machines: %w", err)
+		return MachinesOverviewSnapshot{}, err
 	}
-	snap.Machines = machines
 	unread := shared.NewUnreadParts(s.stores.Logger)
 	if len(snap.Machines) > 0 {
 		s.loadMachineInventory(ctx, &snap, unread)
@@ -55,8 +53,37 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, userID int64)
 	s.loadPendingProjectCommands(ctx, &snap, userID, unread)
 	snap.Unread = unread.List()
 
+	snap.LaunchRules, snap.LaunchRulesUnread = s.readLaunchRules(ctx, snap.Machines)
+	s.loadMachineDetails(ctx, &snap)
+	return snap, nil
+}
+
+func (s *Service) GetMachinesLaunchFactsSnapshot(ctx context.Context, userID int64) (MachinesOverviewSnapshot, error) {
+	snap, err := s.listMachines(ctx, userID)
+	if err != nil {
+		return MachinesOverviewSnapshot{}, err
+	}
+	s.loadMachineDetails(ctx, &snap)
+	return snap, nil
+}
+
+func (s *Service) listMachines(ctx context.Context, userID int64) (MachinesOverviewSnapshot, error) {
+	machines, err := s.stores.Overview.ListOverviewMachines(ctx, userID)
+	if err != nil {
+		return MachinesOverviewSnapshot{}, fmt.Errorf("list overview machines: %w", err)
+	}
+	return MachinesOverviewSnapshot{
+		Machines:         machines,
+		DetailsByMachine: make(map[int64]MachineOverviewDetail),
+	}, nil
+}
+
+func (s *Service) loadMachineDetails(ctx context.Context, snap *MachinesOverviewSnapshot) {
 	for _, mr := range snap.Machines {
 		detail := s.loadMachineOverviewDetail(ctx, mr)
+		if rules, listed := snap.LaunchRules[mr.OwnerUserID]; listed && rules == nil {
+			detail.Unread = appendUnreadPart(detail.Unread, snap.LaunchRulesUnread[mr.OwnerUserID])
+		}
 		snap.DetailsByMachine[mr.ID] = detail
 		for _, sr := range detail.OpenSessions {
 			if sr.SessionID > 0 {
@@ -64,7 +91,6 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, userID int64)
 			}
 		}
 	}
-	return snap, nil
 }
 
 func (s *Service) loadMachineInventory(ctx context.Context, snap *MachinesOverviewSnapshot, unread *shared.UnreadParts) {

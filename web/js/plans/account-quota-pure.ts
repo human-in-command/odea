@@ -11,6 +11,9 @@ export type SubscriptionAccount = {
   plan?: string|null;
   preferred_tool?: string|null;
   consumption?: import('./key-consumption-pure.ts').KeyConsumption|null;
+  credit_per_month_usd?: number|null;
+  credit_renews_on?: string|null;
+  credit_used_percent?: number|null;
   suspended?: boolean;
   manual_only?: boolean;
   credential_custody?: import('../../../tests/front/types/api.generated.js').Apiv3CredentialCustody|null;

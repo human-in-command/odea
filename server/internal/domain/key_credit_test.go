@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -174,5 +175,39 @@ func TestAProposedKeyCreditKeepsTheRest(t *testing.T) {
 	subscription := ToolAccount{Type: AccountTypeSubscription}
 	if _, _, _, ref := ProposedKeyCredit(subscription, apiv3.SubscriptionSettingCreditPerMonth, "10"); ref == nil {
 		t.Error("a subscription takes the facts of a key")
+	}
+}
+
+func TestAKeyThatRenewsIsTriedOnceADay(t *testing.T) {
+	waits := func(key ToolAccount, quiet time.Duration, tries int) (out []time.Duration) {
+		now := time.Date(2027, 2, 5, 9, 0, 0, 0, time.UTC)
+		var prev *AccountBackoff
+		for range tries {
+			pause := AdvancePause(key, prev, "usage limit reached", now, nil, nil)
+			out = append(out, pause.Until.Sub(now)/time.Hour)
+			prev, now = &pause, pause.Until.Add(quiet)
+		}
+		return out
+	}
+	if got := waits(meteredKey(), 0, 8); !slices.Equal(got, []time.Duration{1, 2, 4, 8, 16, 24, 24, 24}) {
+		t.Errorf("a key that renews waits %v hours", got)
+	}
+	if got := waits(meteredKey(), 13*time.Hour, 8); !slices.Equal(got, []time.Duration{1, 2, 4, 8, 16, 24, 24, 24}) {
+		t.Errorf("tried 13 hours after each pause, it waits %v hours", got)
+	}
+	undated := meteredKey()
+	undated.CreditRenewsOn = ""
+	if got := waits(undated, 0, 6); !slices.Equal(got, []time.Duration{1, 2, 4, 8, 8, 8}) {
+		t.Errorf("a key with no renewal date waits %v hours", got)
+	}
+
+	renewal := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	long := &AccountBackoff{N: 6, Until: renewal.Add(-3 * time.Hour), Reason: "usage limit reached", At: renewal.Add(-27 * time.Hour)}
+	last := AdvancePause(meteredKey(), long, "usage limit reached", long.Until, nil, nil)
+	if !last.Until.Equal(renewal) {
+		t.Errorf("the pause ends on %s, past the renewal", last.Until)
+	}
+	if next := AdvancePause(meteredKey(), &last, "usage limit reached", renewal, nil, nil); next.Until.Sub(renewal) != time.Hour {
+		t.Errorf("the first refusal of a new period waits %s", next.Until.Sub(renewal))
 	}
 }

@@ -56,7 +56,15 @@ func (h *Handler) buildMachineOverviewJSON(
 	accessCut := detail.TokenActivity.AccessCut
 	instRes.maxMeasuredAt = httpx.NewestTime(instRes.maxMeasuredAt, detail.TokenActivity.LastUsedAt)
 
-	reposOut, reposToCheck, missingRepos := h.buildMachineRepositories(ctx, actor.UserID, mr.ID, contextMode, instRes.reposByKey, idx, machIdx, unread)
+	launchBlocked := launchScopeBlocked(detail.Unread) || launchScopeBlocked(unread.List())
+	launchRules := idx.launchRules[mr.OwnerUserID]
+	if launchBlocked {
+		launchRules = nil
+	}
+	reposOut, reposToCheck, missingRepos := h.buildMachineRepositories(ctx, actor.UserID, mr.ID, contextMode, instRes.reposByKey, idx, machIdx, unread, launchRules)
+	if launchScopeBlocked(unread.List()) {
+		launchRules = nil
+	}
 	connectorObj, inventoryObj, toConfirmCount := buildMachineConnectorAndInventory(
 		mr.ID, mr.Name, machDecl, accessCut, instRes.maxMeasuredAt, now, instRes, idx,
 	)
@@ -72,9 +80,22 @@ func (h *Handler) buildMachineOverviewJSON(
 
 	globalMCPs, mcpPolicy := buildMachineGlobalMCPs(machDecl, instRes.instsOut, idx.choicesByMachine[mr.ID]["global_mcp"])
 
+	var newProjState *apiv3.MachineLaunchState
+	var trustedFolders, countedFolders *int
+	if inventoryObj != nil && !folderScopeBlocked(detail.Unread) && !folderScopeBlocked(unread.List()) {
+		state, trusted, folders := domain.NewProjectsStateOf(inventoryObj.Roots)
+		newProjState, trustedFolders, countedFolders = &state, &trusted, &folders
+	}
+
 	// Only the owner sets its inventory choices; the platform administrator also sees other
 	// people's machines (`owner` names their owner).
 	mine := mr.OwnerUserID == actor.UserID
+	var launchState *apiv3.MachineLaunchState
+	var launchable, counted *int
+	if launchRules != nil {
+		state, launchableCount, countedCount := domain.AggregateMachineLaunch(projectLaunchStates(reposOut))
+		launchState, launchable, counted = &state, &launchableCount, &countedCount
+	}
 	out := machineOverviewJSON{
 		ID:                  mr.ID,
 		Machine:             mr.Name,
@@ -95,6 +116,12 @@ func (h *Handler) buildMachineOverviewJSON(
 		ToolAccounts:        machAccountIDs,
 		GlobalMCPs:          globalMCPs,
 		GlobalMCPPolicy:     &mcpPolicy,
+		LaunchState:         launchState,
+		LaunchableProjects:  launchable,
+		CountedProjects:     counted,
+		NewProjectsState:    newProjState,
+		TrustedFolders:      trustedFolders,
+		CountedFolders:      countedFolders,
 		Unread:              detail.Unread,
 	}
 	if mine {
@@ -311,6 +338,7 @@ func (h *Handler) buildMachineRepositories(
 	idx *machinesOverviewIndexes,
 	machIdx **domain.ProjectIndex,
 	unread *machinesapp.UnreadParts,
+	rules *domain.OwnerLaunchRules,
 ) ([]machineRepositoryJSON, int, int) {
 	repoKeys := make([]string, 0, len(reposByKey))
 	for k := range reposByKey {
@@ -325,6 +353,13 @@ func (h *Handler) buildMachineRepositories(
 
 	choices := inventoryChoicesOf(machineID, idx.choicesByMachine[machineID])
 	reposOut := make([]machineRepositoryJSON, 0, len(repoKeys))
+	launchOK := rules != nil
+	var prepared []domain.DeclaredRepo
+	var availableInsts []domain.Installation
+	if launchOK {
+		prepared = domain.PrepareDeclarations(rules.Installations[machineID])
+		availableInsts = rules.Available[machineID]
+	}
 	reposToCheck := 0
 	missingRepos := 0
 	for _, key := range repoKeys {
@@ -350,20 +385,37 @@ func (h *Handler) buildMachineRepositories(
 		if missing {
 			missingRepos++
 		}
+		var launch *apiv3.ProjectLaunchState
+		if declared && !ignored && !missing && launchOK {
+			marks := domain.LaunchProjectMarksOf(rules.Marks, machineID, acc.name, acc.path, prepared)
+			state := domain.MachineProjectLaunchState(acc.name, acc.path, key, acc.toApprove, choices, prepared, availableInsts, marks, rules.Accounts)
+			launch = &state
+		}
 		reposOut = append(reposOut, machineRepositoryJSON{
-			Key:       key,
-			Path:      acc.path,
-			Name:      acc.name,
-			Tools:     tList,
-			State:     domain.ToolAccountState(st),
-			Checked:   checked,
-			UnderRoot: underRoot,
-			Declared:  declared,
-			Ignored:   ignored,
-			Missing:   missing,
+			Key:         key,
+			Path:        acc.path,
+			Name:        acc.name,
+			Tools:       tList,
+			State:       domain.ToolAccountState(st),
+			Checked:     checked,
+			LaunchState: launch,
+			UnderRoot:   underRoot,
+			Declared:    declared,
+			Ignored:     ignored,
+			Missing:     missing,
 		})
 	}
 	return reposOut, reposToCheck, missingRepos
+}
+
+func projectLaunchStates(repos []machineRepositoryJSON) []apiv3.ProjectLaunchState {
+	states := make([]apiv3.ProjectLaunchState, 0, len(repos))
+	for _, repo := range repos {
+		if repo.LaunchState != nil {
+			states = append(states, *repo.LaunchState)
+		}
+	}
+	return states
 }
 
 func (h *Handler) isMachineRepoVisibleInContext(
