@@ -69,6 +69,16 @@ func (caller StructureCaller) askEditDraft(request StructureChangeRequest) Struc
 	return allowGesture(StructureReasonForeseen)
 }
 
+func (caller StructureCaller) AskOverWaiting(waiting WaitingCrewChange, version StructureVersion, next StructureSnapshot) StructureAnswer {
+	switch {
+	case caller.IsOwner:
+		return allowGesture(StructureReasonForeseen)
+	case !caller.isOneOf(waiting.DecidedBy):
+		return askOwner("A change decided by the owner or by another agent still waits in a crew, and this one would replace it.")
+	}
+	return caller.askEditDraft(StructureChangeRequest{Version: version, Effect: CompareStructures(version.Snapshot(), next).Effect})
+}
+
 func CheckDraftWithoutOwner(plan StructurePlan) StructureAnswer {
 	const propose = "Propose the structure to the owner, who may validate it."
 	if ground, where := plan.opensOutside(); where != "" {

@@ -15,6 +15,7 @@ type WaitingCrewChange struct {
 	StructureID int64
 	Version     int
 	Gesture     CrewChangeGesture
+	DecidedBy   *int64
 	Since       time.Time
 	Asked       []SeatReadiness
 	Seats       []AwaitedSeat

@@ -66,39 +66,72 @@ func (r *CrewRepo) ListOpenedThreads(ctx context.Context, crewID int64, seat dom
 	return threads, nil
 }
 
-func (r *CrewRepo) PassRequests(ctx context.Context, messageIDs, fromSessionIDs []int64, toSessionID int64, now time.Time) error {
-	if len(messageIDs) == 0 {
-		return nil
-	}
-	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+func (r *CrewRepo) PassRequests(ctx context.Context, pass domain.SeatRequestPass, now time.Time) ([]int64, error) {
+	var passed []int64
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
+		var err error
+		if passed, err = listRequestsToPass(txCtx, querier, pass); err != nil || len(passed) == 0 {
+			return err
+		}
 		if _, err := querier.Exec(txCtx, `
 			DELETE FROM request_statuses former
-			WHERE former.message_id = ANY($1::bigint[]) AND former.session_id = ANY($2::bigint[])
+			USING messages m
+			WHERE m.id = former.message_id AND former.message_id = ANY($1::bigint[]) AND former.session_id = ANY($2::bigint[])
+			  AND `+openRequestRowSQL("m", "former")+`
 			  AND (EXISTS (SELECT 1 FROM request_statuses kept WHERE kept.message_id = former.message_id AND kept.session_id = $3)
 			       OR EXISTS (SELECT 1 FROM request_statuses kept WHERE kept.message_id = former.message_id
-			                  AND kept.session_id = ANY($2::bigint[]) AND kept.id < former.id))
-		`, messageIDs, fromSessionIDs, toSessionID); err != nil {
-			return fmt.Errorf("drop the requests that session %d already has: %w", toSessionID, err)
+			                  AND kept.session_id = ANY($2::bigint[]) AND kept.id < former.id AND `+openRequestRowSQL("m", "kept")+`))
+		`, passed, pass.FromSessions, pass.ToSession); err != nil {
+			return fmt.Errorf("drop the requests that session %d already has: %w", pass.ToSession, err)
 		}
 		if _, err := querier.Exec(txCtx, `
 			UPDATE request_statuses rs
 			SET agent_id = holder.agent_id, session_id = holder.id, started_at = NULL, eta_minutes = NULL,
 			    received_at = NULL, received_mode = NULL, received_session = NULL
-			FROM sessions holder
-			WHERE holder.id = $3 AND rs.message_id = ANY($1::bigint[]) AND rs.session_id = ANY($2::bigint[])
-		`, messageIDs, fromSessionIDs, toSessionID); err != nil {
-			return fmt.Errorf("pass requests to session %d: %w", toSessionID, err)
+			FROM sessions holder, messages m
+			WHERE holder.id = $3 AND m.id = rs.message_id AND rs.message_id = ANY($1::bigint[]) AND rs.session_id = ANY($2::bigint[])
+			  AND `+openRequestRowSQL("m", "rs")+`
+		`, passed, pass.FromSessions, pass.ToSession); err != nil {
+			return fmt.Errorf("pass requests to session %d: %w", pass.ToSession, err)
 		}
 		if _, err := querier.Exec(txCtx, `
 			UPDATE messages m SET for_agent = holder.agent_id, for_session = holder.id
 			FROM sessions holder
 			WHERE holder.id = $3 AND m.id = ANY($1::bigint[]) AND m.for_session = ANY($2::bigint[])
-		`, messageIDs, fromSessionIDs, toSessionID); err != nil {
-			return fmt.Errorf("address requests to session %d: %w", toSessionID, err)
+		`, passed, pass.FromSessions, pass.ToSession); err != nil {
+			return fmt.Errorf("address requests to session %d: %w", pass.ToSession, err)
 		}
-		return r.enterForRequests(txCtx, querier, messageIDs, toSessionID, now)
+		return r.enterForRequests(txCtx, querier, passed, pass.ToSession, now)
 	})
+	return passed, err
+}
+
+func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRequestPass) ([]int64, error) {
+	var requests []int64
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var messageID int64
+		err := rows.Scan(&messageID)
+		requests = append(requests, messageID)
+		return err
+	}, `
+		SELECT m.id
+		FROM messages m
+		JOIN threads t ON t.id = m.thread_id
+		JOIN sessions holder ON holder.id = $3
+		LEFT JOIN sessions author ON author.id = m.author_session
+		WHERE m.id = ANY($1::bigint[]) AND author.lineage_id IS DISTINCT FROM holder.lineage_id
+		  AND EXISTS (SELECT 1 FROM request_statuses rs WHERE rs.message_id = m.id AND rs.session_id = ANY($2::bigint[]) AND `+openRequestRowSQL("m", "rs")+`)
+		  AND NOT EXISTS (SELECT 1 FROM request_statuses rs WHERE rs.message_id = m.id AND rs.session_id = holder.id AND NOT `+openRequestRowSQL("m", "rs")+`)
+		  AND ((t.scope = 'personal' AND t.owner_user_id = $4)
+		       OR EXISTS (SELECT 1 FROM thread_participants already
+		                  WHERE already.thread_id = t.id AND already.agent_id = holder.agent_id
+		                    AND (already.session_id IS NULL OR already.session_id = holder.id)))
+		ORDER BY m.id
+	`, pass.MessageIDs, pass.FromSessions, pass.ToSession, pass.OwnerUserID); err != nil {
+		return nil, fmt.Errorf("list the requests that session %d may take over: %w", pass.ToSession, err)
+	}
+	return requests, nil
 }
 
 func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messageIDs []int64, sessionID int64, now time.Time) error {

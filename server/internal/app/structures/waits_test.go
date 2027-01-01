@@ -59,7 +59,7 @@ func TestARemovedSeatIsReadyThenLeaves(t *testing.T) {
 		t.Fatalf("waiting = %+v", held)
 	}
 	store.work = domain.SeatWork{
-		Requests: []domain.SeatWorkRequest{{MessageID: 900, ThreadID: 1, Subject: "Day to day"}},
+		Requests: []domain.SeatWorkRequest{{MessageID: 900, ThreadID: 1, Subject: "Day to day"}, {MessageID: unreadableRequest, ThreadID: 2, Subject: "Private"}},
 		Threads:  []domain.SeatWorkThread{{ThreadID: 40, Subject: "Invoice"}},
 	}
 	first := store.actAs(1, "billing", 52)
@@ -79,7 +79,8 @@ func TestARemovedSeatIsReadyThenLeaves(t *testing.T) {
 	if _, err := service.ReadyForAgent(ctx, store.actAs(1, "billing", 53), 1, "", true); err != nil || store.crews[0].Version != 2 {
 		t.Fatalf("the last session: %v, crew %+v", err, store.crews[0])
 	}
-	if !slices.Equal(store.passed[51], []int64{900}) || !strings.Contains(store.told[51], `#900 in thread #1 "Day to day"`) || !strings.Contains(store.told[51], `#40 "Invoice"`) {
+	if !slices.Equal(store.passed[51], []int64{900}) || !strings.Contains(store.told[51], `#900 in thread #1 "Day to day"`) || !strings.Contains(store.told[51], "1 open thread (#40)") ||
+		!strings.Contains(store.told[51], "1 other open request not passed") || strings.Contains(store.told[51], "Private") || !strings.Contains(store.told[53], "1 open request went to the seat above") {
 		t.Errorf("passed %v, told %q", store.passed, store.told[51])
 	}
 	if !store.opened[1].isClosed || store.opened[1].origin.IsKept || !slices.Equal(store.opened[0].rewritten, []string{"Today"}) || store.opened[0].isClosed {
@@ -176,6 +177,108 @@ func TestARemovalThatWaitsIsCancelledByTheStructureTheCrewFollows(t *testing.T) 
 	}
 	_, err = service.Replace(ctx, alice, 1, 1, 1, Decision{})
 	wantRefusal(t, "nothing waits", err, apiv3.CodeAlreadyDone)
+}
+
+func TestANewVersionOfWhatACrewLeavesKeepsItsDeparture(t *testing.T) {
+	for _, gesture := range []domain.CrewChangeGesture{domain.CrewChangeRemove, domain.CrewChangeReplace} {
+		service, store := benchWithAHeldCrew(t)
+		ctx := context.Background()
+		var err error
+		if gesture == domain.CrewChangeRemove {
+			_, err = service.Remove(ctx, alice, 1, Decision{})
+		} else {
+			night := supportDraft()
+			night.Name = "Night"
+			_, err = service.Replace(ctx, alice, 1, created(t, service, alice, night), 1, Decision{})
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", gesture, err)
+		}
+		shown := validated(t, service, 1, withoutBilling())
+		if held := shown.Crews[0].Waiting; held == nil || held.Gesture != gesture || shown.Crews[0].Version != 1 {
+			t.Errorf("%s, then a new version = %+v", gesture, shown.Crews[0])
+		}
+		if last := store.changes[len(store.changes)-1]; last.Gesture != domain.CrewChangeValidate || len(last.Crews) != 0 {
+			t.Errorf("%s: the new version touched %+v", gesture, last.Crews)
+		}
+		back, err := service.Replace(ctx, alice, 1, 1, 2, Decision{IsAppliedNow: true})
+		if err != nil || back.Crews[0].Waiting != nil || back.Crews[0].Version != 2 || store.crews[0].RemovedAt != nil {
+			t.Errorf("%s, cancelled = %+v, %v", gesture, back.Crews, err)
+		}
+	}
+}
+
+func TestAnAgentNeverReplacesAloneWhatTheOwnerDecided(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	structure := created(t, service, helper, twoSeatDraft(""))
+	if _, err := service.Install(ctx, helper, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	store.crews[0].InstalledBy = &store.caller.Sessions[0]
+	store.seat(1, "billing", 52)
+	if _, err := service.Save(ctx, alice, structure, 1, withoutBilling(), false); err != nil {
+		t.Fatalf("the owner removes the seat: %v", err)
+	}
+	back := twoSeatDraft("")
+	back.Reason = "Billing still has work"
+	asked, err := service.Save(ctx, helper, structure, 2, back, false)
+	if err != nil || asked.Request == nil || asked.Request.State != domain.StructureChangePending {
+		t.Fatalf("the agent puts the seat back = %+v, %v", asked.Request, err)
+	}
+	if left, _ := store.GetWaitingChange(ctx, 1); left == nil || left.Version != 2 || store.crews[0].Version != 1 {
+		t.Fatalf("what the owner decided = %+v", left)
+	}
+	if _, err := service.Accept(ctx, alice, asked.Request.ID, Decision{}); err != nil {
+		t.Fatalf("accept: %v", err)
+	}
+	if left, _ := store.GetWaitingChange(ctx, 1); left != nil || store.crews[0].Version != 3 || store.changes[1].Crews[0].State != domain.CrewChangeReplaced || store.changes[1].Crews[0].SettledAt == nil {
+		t.Errorf("once accepted: %+v, crew %+v, changes %+v", left, store.crews[0], store.changes)
+	}
+}
+
+func TestAnAgentReplacesItsOwnWaitOnlyToTighten(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	open := twoSeatDraft("")
+	open.Plan.Threads[0].Participants = append(open.Plan.Threads[0].Participants,
+		domain.PlanParticipant{Party: domain.PlanPartyOwnerAgents, Entry: domain.PlanParticipantMayEnter})
+	structure := created(t, service, helper, open)
+	if _, err := service.Install(ctx, helper, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	store.crews[0].InstalledBy = &store.caller.Sessions[0]
+	store.seat(1, "billing", 52)
+	tighter := twoSeatDraft("")
+	tighter.Plan.Seats[0].Levels.Highest = domain.CognitiveLevelStandard
+	for version, draft := range []Draft{twoSeatDraft(""), tighter} {
+		if saved, err := service.Save(ctx, helper, structure, version+1, draft, false); err != nil || saved.Request != nil || saved.Crews[0].Waiting == nil || saved.Crews[0].Waiting.Version != version+2 {
+			t.Fatalf("version %d = %+v, %v", version+2, saved.Crews, err)
+		}
+	}
+	open.Reason = "Helpers are needed"
+	if asked, err := service.Save(ctx, helper, structure, 3, open, false); err != nil || asked.Request == nil {
+		t.Errorf("the agent gives back what it took = %+v, %v", asked.Request, err)
+	}
+	if left, _ := store.GetWaitingChange(ctx, 1); left == nil || left.Version != 3 {
+		t.Errorf("waiting = %+v", left)
+	}
+}
+
+func TestTheSeatAboveReadsOnlyTheThreadsItMayRead(t *testing.T) {
+	service, store := benchWithAHeldCrew(t)
+	ctx := context.Background()
+	validated(t, service, 1, withoutBilling())
+	store.work = domain.SeatWork{Requests: []domain.SeatWorkRequest{{MessageID: 900, ThreadID: 307, Subject: "Shared"}, {MessageID: 902, ThreadID: 308, Subject: "Private"}}}
+	for index := range store.seatPlaces[1] {
+		store.seatPlaces[1][index].IsAwake = false
+	}
+	store.actAs(1, "desk", helper.SessionID)
+	_, err := service.ReadyForAgent(ctx, helper, 1, "billing", false)
+	wantRefusal(t, "work is left", err, apiv3.CodeConfirmationRequired)
+	if text := err.Error(); !strings.Contains(text, `"Shared"`) || strings.Contains(text, "Private") || !strings.Contains(text, "1 item in threads that you cannot read") {
+		t.Errorf("refusal = %s", text)
+	}
 }
 
 func TestACrewThatWaitsForAStructureFollowsItsNextVersion(t *testing.T) {

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"odea/shared/apiv3"
@@ -10,9 +11,34 @@ import (
 type SeatWork struct {
 	Requests []SeatWorkRequest
 	Threads  []SeatWorkThread
+	Others   int
 }
 
-func (work SeatWork) IsEmpty() bool { return len(work.Requests) == 0 && len(work.Threads) == 0 }
+func (work SeatWork) IsEmpty() bool {
+	return len(work.Requests) == 0 && len(work.Threads) == 0 && work.Others == 0
+}
+
+func (work SeatWork) PassedOnly(passed []int64) SeatWork {
+	kept := slices.DeleteFunc(slices.Clone(work.Requests), func(request SeatWorkRequest) bool { return !slices.Contains(passed, request.MessageID) })
+	return SeatWork{Requests: kept, Threads: work.Threads, Others: len(work.Requests) - len(kept)}
+}
+
+func (work SeatWork) ReadableIn(reads map[int64]bool) SeatWork {
+	requests := slices.DeleteFunc(slices.Clone(work.Requests), func(request SeatWorkRequest) bool { return !reads[request.ThreadID] })
+	threads := slices.DeleteFunc(slices.Clone(work.Threads), func(thread SeatWorkThread) bool { return !reads[thread.ThreadID] })
+	return SeatWork{Requests: requests, Threads: threads, Others: len(work.Requests) - len(requests) + len(work.Threads) - len(threads)}
+}
+
+func (work SeatWork) ThreadIDs() []int64 {
+	var threadIDs []int64
+	for _, request := range work.Requests {
+		threadIDs = append(threadIDs, request.ThreadID)
+	}
+	for _, thread := range work.Threads {
+		threadIDs = append(threadIDs, thread.ThreadID)
+	}
+	return slices.Compact(slices.Sorted(slices.Values(threadIDs)))
+}
 
 func (work SeatWork) RequestIDs() []int64 {
 	requests := make([]int64, 0, len(work.Requests))
@@ -46,6 +72,9 @@ func (work SeatWork) text() string {
 	if len(work.Threads) > 0 {
 		parts = append(parts, work.threadsText())
 	}
+	if work.Others > 0 {
+		parts = append(parts, welcomeCounted(work.Others, "item")+" in threads that you cannot read")
+	}
 	return strings.Join(parts, " and ")
 }
 
@@ -71,8 +100,15 @@ func (work SeatWork) LineToReceiver(seat, crew string) string {
 	if len(work.Requests) > 0 {
 		line += " Answer in its place: " + work.requestsText() + "."
 	}
+	if work.Others > 0 {
+		line += fmt.Sprintf(" %s not passed to you: closed with its session.", welcomeCounted(work.Others, "other open request"))
+	}
 	if len(work.Threads) > 0 {
-		line += " It leaves " + work.threadsText() + ", which you may finish or close."
+		numbers := make([]string, 0, len(work.Threads))
+		for _, thread := range work.Threads {
+			numbers = append(numbers, fmt.Sprintf("#%d", thread.ThreadID))
+		}
+		line += fmt.Sprintf(" It leaves %s (%s), which you may finish or close.", welcomeCounted(len(numbers), "open thread"), strings.Join(numbers, ", "))
 	}
 	return line
 }

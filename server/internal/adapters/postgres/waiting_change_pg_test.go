@@ -156,6 +156,18 @@ func TestASecondChangeKeepsWhatWasSaidPG(t *testing.T) {
 	if crews, err := bench.crews.LockStructureCrews(ctx, bench.user, other); err != nil || len(crews) != 1 || crews[0].ID != crew {
 		t.Errorf("the crews that head to the structure = %+v, %v", crews, err)
 	}
+	if crews, err := bench.crews.ListCrewsHeadingTo(ctx, bench.user, home.StructureID); err != nil || len(crews) != 0 || latest.DecidedBy != nil {
+		t.Errorf("the crews that stay in the former structure = %+v, %v, decided by %v", crews, err, latest.DecidedBy)
+	}
+	history, err := bench.crews.ListStructureChanges(ctx, bench.user, home.StructureID)
+	if err != nil || len(history) != 3 {
+		t.Fatalf("history = %+v, %v", history, err)
+	}
+	for index, want := range []domain.CrewChangeState{domain.CrewChangeWaiting, domain.CrewChangeReplaced, domain.CrewChangeApplied} {
+		if touched := history[index].Crews[0]; touched.State != want || (touched.SettledAt == nil) != (want == domain.CrewChangeWaiting) {
+			t.Errorf("history %d = %+v, want %s", index, touched, want)
+		}
+	}
 	if _, err := service.Replace(ctx, bench.owner(), crew, home.StructureID, 1, structuresapp.Decision{}); err != nil {
 		t.Fatalf("back to what it follows: %v", err)
 	}

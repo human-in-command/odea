@@ -6741,6 +6741,9 @@ export interface DomainCreditMovedDetail {
 /** Go: odea/server/internal/domain.CrewChangeGesture */
 export type DomainCrewChangeGesture = 'edit_draft' | 'install' | 'remove' | 'replace' | 'switch_mode' | 'validate';
 
+/** Go: odea/server/internal/domain.CrewChangeState */
+export type DomainCrewChangeState = 'applied' | 'replaced' | 'waiting';
+
 /** Go: odea/server/internal/domain.CrewHeldSeat */
 export interface DomainCrewHeldSeat {
   key: string;
@@ -9558,6 +9561,8 @@ export interface StructuresStructureChangeCrewJSON {
   former_version?: number;
   former_mode?: DomainCrewMode;
   mode: DomainCrewMode;
+  state?: DomainCrewChangeState;
+  settled_at?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangeJSON */

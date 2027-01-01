@@ -9,6 +9,8 @@ import (
 	"odea/server/internal/domain"
 )
 
+const unreadableRequest = 901
+
 type waitKey struct{ change, crew int64 }
 
 type waitStore struct {
@@ -46,9 +48,13 @@ func (store *memoryStore) ListWaitingChanges(context.Context) ([]domain.WaitingC
 	for _, change := range store.changes {
 		for _, touched := range change.Crews {
 			if touched.State == domain.CrewChangeWaiting {
+				decidedBy := change.AuthorSessionID
+				if change.Answer != nil {
+					decidedBy = nil
+				}
 				found = append(found, domain.WaitingCrewChange{
 					ChangeID: change.ID, CrewID: touched.CrewID, OwnerUserID: 1, StructureID: change.StructureID, Version: change.Version,
-					Gesture: change.Gesture, Since: change.CreatedAt, Asked: slices.Clone(store.asked[waitKey{change.ID, touched.CrewID}]),
+					Gesture: change.Gesture, DecidedBy: decidedBy, Since: change.CreatedAt, Asked: slices.Clone(store.asked[waitKey{change.ID, touched.CrewID}]),
 				})
 			}
 		}
@@ -66,10 +72,10 @@ func (store *memoryStore) GetWaitingChange(ctx context.Context, crewID int64) (*
 	return nil, err
 }
 
-func (store *memoryStore) SettleCrewChange(_ context.Context, changeID, crewID int64, state domain.CrewChangeState, _ time.Time) error {
+func (store *memoryStore) SettleCrewChange(_ context.Context, changeID, crewID int64, state domain.CrewChangeState, now time.Time) error {
 	for index, touched := range store.changes[changeID-1].Crews {
 		if touched.CrewID == crewID && touched.State == domain.CrewChangeWaiting {
-			store.changes[changeID-1].Crews[index].State = state
+			store.changes[changeID-1].Crews[index].State, store.changes[changeID-1].Crews[index].SettledAt = state, &now
 			return nil
 		}
 	}
@@ -129,12 +135,13 @@ func (store *memoryStore) ListOpenedThreads(context.Context, int64, domain.SeatK
 	return store.work.Threads, nil
 }
 
-func (store *memoryStore) PassRequests(_ context.Context, messageIDs, _ []int64, toSessionID int64, _ time.Time) error {
+func (store *memoryStore) PassRequests(_ context.Context, pass domain.SeatRequestPass, _ time.Time) ([]int64, error) {
 	if store.passed == nil {
 		store.passed = map[int64][]int64{}
 	}
-	store.passed[toSessionID] = append(store.passed[toSessionID], messageIDs...)
-	return nil
+	passed := slices.DeleteFunc(slices.Clone(pass.MessageIDs), func(messageID int64) bool { return messageID == unreadableRequest })
+	store.passed[pass.ToSession] = append(store.passed[pass.ToSession], passed...)
+	return passed, nil
 }
 
 func (store *threadStore) CloseStandingThreads(_ context.Context, threadIDs []int64, _ time.Time) error {

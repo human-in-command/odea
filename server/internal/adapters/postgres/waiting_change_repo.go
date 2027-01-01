@@ -47,7 +47,7 @@ func (r *CrewRepo) listWaitingChanges(ctx context.Context, crewID *int64) ([]dom
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var waiting domain.WaitingCrewChange
 		var gesture string
-		if err := rows.Scan(&waiting.ChangeID, &waiting.CrewID, &waiting.OwnerUserID, &waiting.StructureID, &waiting.Version, &gesture, &waiting.Since); err != nil {
+		if err := rows.Scan(&waiting.ChangeID, &waiting.CrewID, &waiting.OwnerUserID, &waiting.StructureID, &waiting.Version, &gesture, &waiting.Since, &waiting.DecidedBy); err != nil {
 			return err
 		}
 		waiting.Gesture = domain.CrewChangeGesture(gesture)
@@ -55,7 +55,8 @@ func (r *CrewRepo) listWaitingChanges(ctx context.Context, crewID *int64) ([]dom
 		return nil
 	}, `
 		SELECT ch.id, touched.crew_id, st.owner_user_id, ch.structure_id, ch.version_number, ch.gesture,
-		       COALESCE(ch.closed_at, ch.created_at)
+		       COALESCE(ch.closed_at, ch.created_at),
+		       CASE WHEN NOT EXISTS (SELECT 1 FROM structure_change_answers answer WHERE answer.change_id = ch.id) THEN ch.author_session_id END
 		FROM structure_change_crews touched
 		JOIN structure_changes ch ON ch.id = touched.change_id
 		JOIN structures st ON st.id = ch.structure_id

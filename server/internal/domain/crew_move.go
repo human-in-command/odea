@@ -13,6 +13,7 @@ type CrewMove struct {
 	IsReplacement bool
 	IsRemoval     bool
 	Mode          CrewMode
+	TakenOver     map[SeatKey]int
 }
 
 func (move CrewMove) NextMode() CrewMode {
@@ -92,8 +93,11 @@ func (move CrewMove) LinesToSeats(holders map[SeatKey][]string, human WelcomeAsk
 	for _, former := range move.Before.Structure.Plan.Seats {
 		next, kept := move.After.Structure.Plan.seat(former.Key)
 		if !kept && !move.IsRemoval {
-			lines[former.Key] = fmt.Sprintf("Your seat %q left the structure of the crew %q: its open requests go to the seat above, and your session is being stopped.",
-				former.Name, move.Crew.Name)
+			passed := ""
+			if count := move.TakenOver[former.Key]; count > 0 {
+				passed = welcomeCounted(count, "open request") + " went to the seat above, and "
+			}
+			lines[former.Key] = fmt.Sprintf("Your seat %q left the structure of the crew %q: %syour session is being stopped.", former.Name, move.Crew.Name, passed)
 			continue
 		}
 		if !kept {

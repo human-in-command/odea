@@ -34,7 +34,7 @@ func (s *Service) ReadyForAgent(ctx context.Context, actor domain.Actor, crewID 
 		var shownID int64
 		if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 			var err error
-			shownID, err = s.sayReady(txCtx, editor, crewID, seat, isConfirmed)
+			shownID, err = s.sayReady(txCtx, actor, editor, crewID, seat, isConfirmed)
 			return err
 		}); err != nil {
 			return StructureView{}, err
@@ -43,7 +43,7 @@ func (s *Service) ReadyForAgent(ctx context.Context, actor domain.Actor, crewID 
 	})
 }
 
-func (s *Service) sayReady(ctx context.Context, editor domain.StructureEditor, crewID int64, seat domain.SeatKey, isConfirmed bool) (int64, error) {
+func (s *Service) sayReady(ctx context.Context, actor domain.Actor, editor domain.StructureEditor, crewID int64, seat domain.SeatKey, isConfirmed bool) (int64, error) {
 	caller, err := s.callerOf(ctx, editor)
 	if err != nil {
 		return 0, err
@@ -73,6 +73,11 @@ func (s *Service) sayReady(ctx context.Context, editor domain.StructureEditor, c
 	if err != nil {
 		return 0, err
 	}
+	if seat != caller.Seat && !isConfirmed {
+		if work, err = s.readableWork(ctx, actor, work); err != nil {
+			return 0, err
+		}
+	}
 	if refusal := work.CheckNothingLeft(crewID, seat, wait.Move.Before.Structure.Plan.NameOfSeat(seat), seat == caller.Seat, isConfirmed); refusal != nil {
 		return 0, refusal
 	}
@@ -87,6 +92,18 @@ func (s *Service) sayReady(ctx context.Context, editor domain.StructureEditor, c
 		return wait.Move.Crew.StructureID, nil
 	}
 	return held.target.StructureID, s.finish(ctx, editor.OwnerUserID, *held)
+}
+
+func (s *Service) readableWork(ctx context.Context, actor domain.Actor, work domain.SeatWork) (domain.SeatWork, error) {
+	reads := map[int64]bool{}
+	for _, threadID := range work.ThreadIDs() {
+		access, err := s.threadAccess.ThreadReadAccess(ctx, actor, threadID)
+		if err != nil {
+			return work, err
+		}
+		reads[threadID] = access.ReadsContent()
+	}
+	return work.ReadableIn(reads), nil
 }
 
 func (s *Service) workLeft(ctx context.Context, caller domain.StructureCaller, wait domain.CrewWait, seat domain.SeatKey) (domain.SeatWork, error) {

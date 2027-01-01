@@ -51873,6 +51873,14 @@ components:
             - observe
         name:
           type: string
+        settled_at:
+          type: string
+        state:
+          type: string
+          enum:
+            - applied
+            - replaced
+            - waiting
     StructuresStructureChangeJSON:
       type: object
       required:

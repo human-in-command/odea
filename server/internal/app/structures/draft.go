@@ -149,13 +149,9 @@ func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, 
 	}
 	var answer domain.StructureAnswer
 	for _, move := range change.moves {
-		former, err := s.versions.GetStructureVersion(ctx, editor.OwnerUserID, move.Crew.StructureID, move.Crew.Version)
-		if err != nil {
+		if answer, err = s.askEdit(ctx, editor.OwnerUserID, caller, move); err != nil {
 			return nil, err
 		}
-		answer = caller.AskChange(domain.StructureChangeRequest{
-			Gesture: domain.CrewChangeEditDraft, Version: former, Effect: domain.CompareStructures(move.Before, move.After).Effect,
-		})
 		if answer.Verdict != domain.StructureVerdictYes {
 			break
 		}
@@ -166,6 +162,28 @@ func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, 
 		}
 	}
 	return s.submit(ctx, editor, caller, answer, change, isNow)
+}
+
+func (s *Service) askEdit(ctx context.Context, ownerUserID int64, caller domain.StructureCaller, move domain.CrewMove) (domain.StructureAnswer, error) {
+	former, err := s.versions.GetStructureVersion(ctx, ownerUserID, move.Crew.StructureID, move.Crew.Version)
+	if err != nil {
+		return domain.StructureAnswer{}, err
+	}
+	answer := caller.AskChange(domain.StructureChangeRequest{
+		Gesture: domain.CrewChangeEditDraft, Version: former, Effect: domain.CompareStructures(move.Before, move.After).Effect,
+	})
+	if answer.Verdict != domain.StructureVerdictYes {
+		return answer, nil
+	}
+	waiting, err := s.waiting.GetWaitingChange(ctx, move.Crew.ID)
+	if err != nil || waiting == nil {
+		return answer, err
+	}
+	awaited, err := s.versions.GetStructureVersion(ctx, ownerUserID, waiting.StructureID, waiting.Version)
+	if err != nil {
+		return answer, err
+	}
+	return caller.AskOverWaiting(*waiting, awaited, move.After), nil
 }
 
 func (s *Service) SaveLayout(ctx context.Context, actor domain.Actor, structureID int64, layout domain.StructureLayout) error {

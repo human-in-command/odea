@@ -13,9 +13,14 @@ import (
 	"odea/server/internal/domain"
 )
 
-const crewHeadsToSQL = `(c.structure_id = $1 OR EXISTS (
-	SELECT 1 FROM structure_change_crews touched JOIN structure_changes ch ON ch.id = touched.change_id
-	WHERE touched.crew_id = c.id AND touched.state = 'waiting' AND ch.structure_id = $1 AND ch.gesture <> 'remove'))`
+const crewHeadsToSQL = `COALESCE((
+	SELECT ch.structure_id = $1 AND ch.gesture <> 'remove'
+	FROM structure_change_crews touched JOIN structure_changes ch ON ch.id = touched.change_id
+	WHERE touched.crew_id = c.id AND touched.state = 'waiting'), c.structure_id = $1)`
+
+func (r *CrewRepo) ListCrewsHeadingTo(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error) {
+	return r.listCrews(ctx, ownerUserID, crewHeadsToSQL, structureID)
+}
 
 func (r *CrewRepo) LockStructureCrews(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error) {
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
@@ -26,7 +31,7 @@ func (r *CrewRepo) LockStructureCrews(ctx context.Context, ownerUserID, structur
 	`, structureID, ownerUserID); err != nil {
 		return nil, fmt.Errorf("lock the crews of structure %d: %w", structureID, err)
 	}
-	return r.listCrews(ctx, ownerUserID, crewHeadsToSQL, structureID)
+	return r.ListCrewsHeadingTo(ctx, ownerUserID, structureID)
 }
 
 func (r *CrewRepo) LockCrew(ctx context.Context, ownerUserID, crewID int64) (domain.CrewAtWork, error) {

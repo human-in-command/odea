@@ -20,13 +20,18 @@ func TestWhatACrewMoveTellsTheSeats(t *testing.T) {
 		After: crewMovePlan(Seat{Key: "desk", Name: "Front desk", Brief: "Greet for {name}.\n"}, Seat{Key: "stock", Name: "Stock"},
 			Seat{Key: "lead", Name: "Lead", Brief: "Lead. "}, Seat{Key: "night", Name: "Night", Brief: "Watch."}),
 	}
+	move.TakenOver = map[SeatKey]int{"billing": 2}
 	want := map[SeatKey]string{
 		"desk":    "The brief of your seat \"Front desk\" changed. This one replaces it:\nGreet for Shop.",
-		"billing": `Your seat "Billing" left the structure of the crew "Shop": its open requests go to the seat above, and your session is being stopped.`,
+		"billing": `Your seat "Billing" left the structure of the crew "Shop": 2 open requests went to the seat above, and your session is being stopped.`,
 		"stock":   `The brief of your seat "Stock" was removed: it no longer applies.`,
 	}
 	if got := move.LinesToSeats(nil, WelcomeAskHuman{}); !maps.Equal(got, want) {
 		t.Errorf("lines = %q", got)
+	}
+	move.TakenOver = nil
+	if got := move.LinesToSeats(nil, WelcomeAskHuman{})["billing"]; got != `Your seat "Billing" left the structure of the crew "Shop": your session is being stopped.` {
+		t.Errorf("nobody takes its requests: %q", got)
 	}
 	if kept := move.KeptSeats(); !slices.Equal(kept, []SeatKey{"desk", "stock", "lead", "night"}) {
 		t.Errorf("kept = %v", kept)

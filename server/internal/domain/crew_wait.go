@@ -3,7 +3,6 @@ package domain
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"odea/shared/apiv3"
@@ -217,39 +216,4 @@ func (wait CrewWait) IsOfCaller(caller StructureCaller) *Refusal {
 		return nil
 	}
 	return Forbidden(apiv3.CodeAccessDenied, "You hold no seat in this crew.", "Only a seat of the crew says that it is ready.")
-}
-
-func (wait CrewWait) LineToAsk(key SeatKey) string {
-	before := wait.Move.Before.Structure.Plan
-	seat, _ := before.seat(key)
-	crew := wait.Move.Crew
-	head := fmt.Sprintf("A change of your crew %q waits until you are ready. ", crew.Name)
-	command := fmt.Sprintf("Finish what is in progress, then run: odea crew ready %d.", crew.ID)
-	switch {
-	case wait.Move.IsRemoval:
-		return head + "The crew is removed: you go on with your task, without its brief and its limits, and its threads stay open. " + command
-	case wait.Move.takesSeat(key):
-		return head + fmt.Sprintf("Your seat %q is removed: once the change applies, your open requests go to the seat above and your session is stopped. ", seat.Name) + command
-	}
-	var lost []string
-	for _, loss := range wait.Move.lossesOf(key) {
-		thread := findPlanThread(before.Threads, loss.Thread)
-		name := FillCrewName(thread.Name, crew.Name)
-		switch {
-		case loss.Participant.Party == "":
-			lost = append(lost, fmt.Sprintf("the thread %q closes", name))
-		case loss.Participant.Party == PlanPartySeat && loss.Participant.Seat == key:
-			lost = append(lost, fmt.Sprintf("your seat leaves the thread %q", name))
-		case loss.Participant.Party == PlanPartySeat:
-			other, _ := before.seat(loss.Participant.Seat)
-			lost = append(lost, fmt.Sprintf("the seat %q leaves the thread %q", other.Name, name))
-		default:
-			lost = append(lost, fmt.Sprintf("%s no longer enters the thread %q", loss.Participant.nameIn("the owner"), name))
-		}
-	}
-	return head + "What goes: " + strings.Join(lost, "; ") + ". " + command + " One session of your seat is enough."
-}
-
-func (wait CrewWait) LineToUnask() string {
-	return fmt.Sprintf("The change that waited for you in the crew %q was replaced, and takes nothing from your seat: you no longer have to say that you are ready.", wait.Move.Crew.Name)
 }

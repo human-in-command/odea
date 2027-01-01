@@ -89,6 +89,53 @@ func TestWhatASeatSaidStaysValidWhenItLosesNoMore(t *testing.T) {
 	}
 }
 
+func TestASeatIsToldAgainWhenWhatItLosesChanges(t *testing.T) {
+	before := chainOfSeats("lead", "desk")
+	daily := PlanThread{Key: "daily", Name: "Daily", Participants: []PlanParticipant{{Party: PlanPartySeat, Seat: "desk"}, {Party: PlanPartySeat, Seat: "lead"}}}
+	before.Structure.Plan.Threads = []PlanThread{daily}
+	kept, alone := chainOfSeats("lead", "desk"), chainOfSeats("lead", "desk")
+	daily.Participants = daily.Participants[:1]
+	alone.Structure.Plan.Threads = []PlanThread{daily}
+	crew := CrewAtWork{Crew: Crew{ID: 4, Name: "Shop"}}
+	former := CrewMove{Crew: crew, Before: before, After: kept}
+	for name, example := range map[string]struct {
+		next    CrewMove
+		readyAt *time.Time
+		want    string
+	}{
+		"the same":                {former, nil, ""},
+		"less, not ready yet":     {CrewMove{Crew: crew, Before: before, After: alone}, nil, `the seat "LEAD" leaves the thread "Daily". Finish what is in progress, then run: odea crew ready 4.`},
+		"less, already ready":     {CrewMove{Crew: crew, Before: before, After: alone}, &waitStart, "nothing more to do."},
+		"the crew goes, not seat": {CrewMove{Crew: crew, Before: before, IsRemoval: true}, nil, "its threads stay open."},
+	} {
+		wait := CrewWait{
+			Move: example.next, Places: []SeatPlace{{HoldID: 30, Seat: "desk", SessionID: 3, IsAwake: true}},
+			Asked: []SeatReadiness{{HoldID: 30, Seat: "desk", AskedAt: waitStart, ReadyAt: example.readyAt}},
+		}
+		places := wait.PlacesToTellAgain(former)
+		if len(places) != min(len(example.want), 1) {
+			t.Errorf("%s: told %+v", name, places)
+			continue
+		}
+		for _, place := range places {
+			if line := wait.LineToTellAgain(place); !strings.Contains(line, example.want) {
+				t.Errorf("%s: %q", name, line)
+			}
+		}
+	}
+}
+
+func TestTheSeatAboveIsPromisedOnlyWhenSomeoneHoldsIt(t *testing.T) {
+	wait := CrewWait{Move: CrewMove{Before: chainOfSeats("lead", "desk"), After: chainOfSeats("lead")}, Places: []SeatPlace{{HoldID: 30, Seat: "desk", SessionID: 3}}}
+	if line := wait.LineToAsk("desk"); strings.Contains(line, "takes over") || !strings.Contains(line, "answer them first") {
+		t.Errorf("nobody above: %q", line)
+	}
+	wait.Places = append(wait.Places, SeatPlace{HoldID: 31, Seat: "lead", SessionID: 4})
+	if line := wait.LineToAsk("desk"); !strings.Contains(line, "the seat above takes over your open requests") {
+		t.Errorf("someone above: %q", line)
+	}
+}
+
 func TestANeighbourSaidItForTheWholeSeat(t *testing.T) {
 	before := chainOfSeats("lead", "desk")
 	before.Structure.Plan.Threads = []PlanThread{{Key: "daily", Name: "Daily", Participants: []PlanParticipant{{Party: PlanPartySeat, Seat: "desk"}}}}

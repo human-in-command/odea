@@ -32,12 +32,14 @@ type structureChangeAnswerJSON struct {
 }
 
 type structureChangeCrewJSON struct {
-	ID                int64           `json:"id"`
-	Name              string          `json:"name"`
-	FormerStructureID int64           `json:"former_structure_id,omitempty"`
-	FormerVersion     int             `json:"former_version,omitempty"`
-	FormerMode        domain.CrewMode `json:"former_mode,omitempty"`
-	Mode              domain.CrewMode `json:"mode"`
+	ID                int64                  `json:"id"`
+	Name              string                 `json:"name"`
+	FormerStructureID int64                  `json:"former_structure_id,omitempty"`
+	FormerVersion     int                    `json:"former_version,omitempty"`
+	FormerMode        domain.CrewMode        `json:"former_mode,omitempty"`
+	Mode              domain.CrewMode        `json:"mode"`
+	State             domain.CrewChangeState `json:"state,omitempty"`
+	SettledAt         *time.Time             `json:"settled_at,omitempty"`
 }
 
 func changesToJSON(changes []domain.StructureChangeRecord) structureChangesJSON {
@@ -54,6 +56,7 @@ func changeToJSON(change domain.StructureChangeRecord) structureChangeJSON {
 		crews = append(crews, structureChangeCrewJSON{
 			ID: crew.CrewID, Name: crew.CrewName, FormerStructureID: crew.FormerStructureID,
 			FormerVersion: crew.FormerVersion, FormerMode: crew.FormerMode, Mode: crew.Mode,
+			State: crew.State, SettledAt: crew.SettledAt,
 		})
 	}
 	return structureChangeJSON{

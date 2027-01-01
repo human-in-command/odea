@@ -226,7 +226,7 @@ func (r *CrewRepo) loadChangedCrews(ctx context.Context, ownerUserID int64, chan
 		var crew domain.StructureChangeCrew
 		var name, formerMode, mode, state string
 		var keyID *string
-		if err := rows.Scan(&changeID, &crew.CrewID, &name, &keyID, &crew.FormerStructureID, &crew.FormerVersion, &formerMode, &mode, &state); err != nil {
+		if err := rows.Scan(&changeID, &crew.CrewID, &name, &keyID, &crew.FormerStructureID, &crew.FormerVersion, &formerMode, &mode, &state, &crew.SettledAt); err != nil {
 			return err
 		}
 		var err error
@@ -238,7 +238,7 @@ func (r *CrewRepo) loadChangedCrews(ctx context.Context, ownerUserID int64, chan
 		return nil
 	}, `
 		SELECT touched.change_id, c.id, c.name, c.content_key_id, COALESCE(touched.former_structure_id, 0),
-		       COALESCE(touched.former_version_number, 0), COALESCE(touched.former_mode, ''), touched.mode, COALESCE(touched.state, '')
+		       COALESCE(touched.former_version_number, 0), COALESCE(touched.former_mode, ''), touched.mode, COALESCE(touched.state, ''), touched.settled_at
 		FROM structure_change_crews touched
 		JOIN crews c ON c.id = touched.crew_id
 		WHERE touched.change_id = ANY($1::bigint[])

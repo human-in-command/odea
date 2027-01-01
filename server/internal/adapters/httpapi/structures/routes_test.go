@@ -90,9 +90,16 @@ func (store *oneStructure) ListStructureCrews(context.Context, int64, int64) ([]
 	return store.crews, nil
 }
 
+func (store *oneStructure) ListCrewsHeadingTo(context.Context, int64, int64) ([]domain.CrewAtWork, error) {
+	return store.crews, nil
+}
+
 func (store *oneStructure) RecordStructureChange(_ context.Context, _ int64, change domain.StructureChangeRecord) (int64, error) {
 	change.ID = 3
 	change.Crews[0].CrewName = "Shop"
+	if change.Crews[0].State == domain.CrewChangeApplied {
+		change.Crews[0].SettledAt = &written
+	}
 	store.changes = append(store.changes, change)
 	return change.ID, nil
 }
@@ -239,7 +246,7 @@ func TestAnInstalledCrewIsShownWithItsHistory(t *testing.T) {
 		t.Errorf("installed = %d %s", installed.Code, installed.Body)
 	}
 	const want = `{"changes":[{"id":3,"gesture":"install","structure_id":5,"version":1,"state":"applied","created_at":"2027-01-04T09:00:00Z","reason":"Opening",` +
-		`"setup":{"name":"Shop","mode":"block"},"crews":[{"id":8,"name":"Shop","mode":"block"}]}]}`
+		`"setup":{"name":"Shop","mode":"block"},"crews":[{"id":8,"name":"Shop","mode":"block","state":"applied","settled_at":"2027-01-04T09:00:00Z"}]}]}`
 	if got := call(store, owner, http.MethodGet, "/structures/5/changes", ""); got.Code != http.StatusOK || strings.TrimSpace(got.Body.String()) != want {
 		t.Errorf("changes = %d %s\nwant %s", got.Code, got.Body, want)
 	}

@@ -55,7 +55,7 @@ func (s *Service) settleSeats(ctx context.Context, ownerUserID int64, move domai
 	if err != nil {
 		return err
 	}
-	stopped, err := s.stopSeats(ctx, move)
+	stopped, takenOver, err := s.stopSeats(ctx, ownerUserID, move)
 	if err != nil {
 		return err
 	}
@@ -67,6 +67,7 @@ func (s *Service) settleSeats(ctx context.Context, ownerUserID int64, move domai
 	if err != nil {
 		return err
 	}
+	move.TakenOver = takenOver
 	for seat, line := range move.LinesToSeats(holders, human) {
 		told := slices.Concat(stopped[seat], freed[seat])
 		if len(told) == 0 {
@@ -79,16 +80,17 @@ func (s *Service) settleSeats(ctx context.Context, ownerUserID int64, move domai
 	return nil
 }
 
-func (s *Service) stopSeats(ctx context.Context, move domain.CrewMove) (map[domain.SeatKey][]int64, error) {
+func (s *Service) stopSeats(ctx context.Context, ownerUserID int64, move domain.CrewMove) (map[domain.SeatKey][]int64, map[domain.SeatKey]int, error) {
 	stopped := map[domain.SeatKey][]int64{}
 	leaving := move.SeatsToStop()
 	if len(leaving) == 0 {
-		return stopped, nil
+		return stopped, nil, nil
 	}
 	loads, err := s.places.ListSeatPlaceLoads(ctx, move.Crew.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	takenOver := map[domain.SeatKey]int{}
 	for _, load := range loads {
 		if load.SessionID != 0 && slices.Contains(leaving, load.Seat) {
 			stopped[load.Seat] = append(stopped[load.Seat], load.SessionID)
@@ -96,9 +98,12 @@ func (s *Service) stopSeats(ctx context.Context, move domain.CrewMove) (map[doma
 	}
 	for _, seat := range leaving {
 		if receiver, held := move.ReceiverOf(seat, loads); held {
-			passed, err := s.passWork(ctx, move, seat, stopped[seat], receiver.SessionID)
+			passed, err := s.passWork(ctx, ownerUserID, move, seat, stopped[seat], receiver.SessionID)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
+			}
+			if passed > 0 {
+				takenOver[seat] = passed
 			}
 			for index := range loads {
 				if loads[index].HoldID == receiver.HoldID {
@@ -107,21 +112,24 @@ func (s *Service) stopSeats(ctx context.Context, move domain.CrewMove) (map[doma
 			}
 		}
 		if err := s.places.StopSeat(ctx, move.Crew.ID, seat, move.SeatToCountFor(seat), s.clock.Now()); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return stopped, nil
+	return stopped, takenOver, nil
 }
 
-func (s *Service) passWork(ctx context.Context, move domain.CrewMove, seat domain.SeatKey, sessions []int64, receiver int64) (int, error) {
+func (s *Service) passWork(ctx context.Context, ownerUserID int64, move domain.CrewMove, seat domain.SeatKey, sessions []int64, receiver int64) (int, error) {
 	work, err := s.workOf(ctx, move.Crew.ID, seat, sessions)
 	if err != nil || work.IsEmpty() {
 		return 0, err
 	}
-	if err := s.work.PassRequests(ctx, work.RequestIDs(), sessions, receiver, s.clock.Now()); err != nil {
+	passed, err := s.work.PassRequests(ctx, domain.SeatRequestPass{
+		OwnerUserID: ownerUserID, MessageIDs: work.RequestIDs(), FromSessions: sessions, ToSession: receiver,
+	}, s.clock.Now())
+	if err != nil {
 		return 0, err
 	}
-	return len(work.Requests), s.seats.TellSession(ctx, receiver, work.LineToReceiver(move.Before.Structure.Plan.NameOfSeat(seat), move.Crew.Name), s.clock.Now())
+	return len(passed), s.seats.TellSession(ctx, receiver, work.PassedOnly(passed).LineToReceiver(move.Before.Structure.Plan.NameOfSeat(seat), move.Crew.Name), s.clock.Now())
 }
 
 func (s *Service) workOf(ctx context.Context, crewID int64, seat domain.SeatKey, sessions []int64) (domain.SeatWork, error) {

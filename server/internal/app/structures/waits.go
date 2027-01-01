@@ -19,30 +19,49 @@ func (s *Service) waitsOf(ctx context.Context, ownerUserID int64, change crewCha
 		return waits, nil
 	}
 	for _, move := range change.moves {
-		next := domain.CrewWait{Move: move}
 		former, err := s.waitIn(ctx, ownerUserID, move.Crew)
 		if err != nil {
 			return nil, err
 		}
-		if former != nil {
-			if err := s.waiting.SettleCrewChange(ctx, former.waiting.ChangeID, move.Crew.ID, domain.CrewChangeReplaced, s.clock.Now()); err != nil {
-				return nil, err
-			}
-			next.Asked = former.wait.AskedStillValid(move)
-			for _, seat := range former.wait.SeatsNoLongerAsked(move) {
-				if err := s.tellSessions(ctx, former.wait.SessionsIn(seat), former.wait.LineToUnask()); err != nil {
-					return nil, err
-				}
-			}
-		}
+		next := domain.CrewWait{Move: move}
 		if next.Places, err = s.places.ListSeatPlaces(ctx, move.Crew.ID); err != nil {
 			return nil, err
 		}
-		if !isNow && !next.IsOver() {
+		if former != nil {
+			next.Asked = former.wait.AskedStillValid(move)
+		}
+		isWaiting := !isNow && !next.IsOver()
+		if isWaiting {
 			waits[move.Crew.ID] = next
+		}
+		if former == nil {
+			continue
+		}
+		if err := s.replaceWait(ctx, *former, next, isWaiting); err != nil {
+			return nil, err
 		}
 	}
 	return waits, nil
+}
+
+func (s *Service) replaceWait(ctx context.Context, former heldWait, next domain.CrewWait, isWaiting bool) error {
+	if err := s.waiting.SettleCrewChange(ctx, former.waiting.ChangeID, next.Move.Crew.ID, domain.CrewChangeReplaced, s.clock.Now()); err != nil {
+		return err
+	}
+	for _, seat := range former.wait.SeatsNoLongerAsked(next.Move) {
+		if err := s.tellSessions(ctx, former.wait.SessionsIn(seat), former.wait.LineToUnask()); err != nil {
+			return err
+		}
+	}
+	if !isWaiting {
+		return nil
+	}
+	for _, place := range next.PlacesToTellAgain(former.wait.Move) {
+		if err := s.seats.TellSession(ctx, place.SessionID, next.LineToTellAgain(place), s.clock.Now()); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) waitIn(ctx context.Context, ownerUserID int64, crew domain.CrewAtWork) (*heldWait, error) {

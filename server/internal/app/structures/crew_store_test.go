@@ -44,15 +44,25 @@ func (store *memoryStore) ListStructureCrews(_ context.Context, _, structureID i
 	}), nil
 }
 
-func (store *memoryStore) LockStructureCrews(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error) {
-	crews, err := store.ListStructureCrews(ctx, ownerUserID, structureID)
-	waiting, _ := store.ListWaitingChanges(ctx)
+func (store *memoryStore) ListCrewsHeadingTo(ctx context.Context, _, structureID int64) ([]domain.CrewAtWork, error) {
+	heads := map[int64]int64{}
+	for _, crew := range store.crews {
+		heads[crew.ID] = crew.StructureID
+	}
+	waiting, err := store.ListWaitingChanges(ctx)
 	for _, change := range waiting {
-		if crew := store.crews[change.CrewID-1]; change.StructureID == structureID && change.Gesture != domain.CrewChangeRemove && crew.StructureID != structureID {
-			crews = append(crews, crew)
+		heads[change.CrewID] = change.StructureID
+		if change.Gesture == domain.CrewChangeRemove {
+			heads[change.CrewID] = 0
 		}
 	}
-	return crews, err
+	return slices.DeleteFunc(slices.Clone(store.crews), func(crew domain.CrewAtWork) bool {
+		return heads[crew.ID] != structureID || crew.RemovedAt != nil
+	}), err
+}
+
+func (store *memoryStore) LockStructureCrews(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error) {
+	return store.ListCrewsHeadingTo(ctx, ownerUserID, structureID)
 }
 
 func (store *memoryStore) LockRepositoryCrews(_ context.Context, _, repositoryID int64) (int, error) {

@@ -42,3 +42,8 @@ func (move CrewMove) takesNoMoreThan(former CrewMove, key SeatKey) bool {
 		return !slices.Contains(before, loss) && !slices.Contains(before, crewLoss{Thread: loss.Thread})
 	})
 }
+
+func (move CrewMove) takesSameAs(former CrewMove, key SeatKey) bool {
+	now, before := move.lossesOf(key), former.lossesOf(key)
+	return len(now) == len(before) && !slices.ContainsFunc(now, func(loss crewLoss) bool { return !slices.Contains(before, loss) })
+}
