@@ -19,6 +19,7 @@ test('every structure together names each one, the oldest first', () => {
   const late = found('request_late', 'open_thread', { seat: 'quality', thread_id: 12, since: '2027-01-03T11:10:00Z' });
   const lines = attentionLines([source([late]), source([found('thread_crowded', 'open_thread', { thread_id: 7, count: 6 })])], now, true, true);
   assert.deepEqual(lines.map((line) => line.act.target), [{ thread: 7 }, { thread: 12 }]);
+  assert.equal(lines[0].title, 'Chaque message réveille 6 à l’écoute');
   assert.equal(lines[1].where, 'Customer support · Quality · Support France · depuis 50 min');
 });
 

@@ -7,7 +7,7 @@ export const TEXTS: Record<string, string> = {
   'structures.attention_request_late': 'A request is past its delay',
   'structures.attention_agreement_late': 'An agreement is waiting for an answer',
   'structures.attention_gesture_repeated': '“{gesture}” refused or held for agreement {count} times',
-  'structures.attention_thread_crowded': '{count} agents woken by each message',
+  'structures.attention_thread_crowded': 'Each message wakes {count} listening',
   'structures.attention_other': 'Something to settle',
   'structures.attention_place': 'Place an agent',
   'structures.attention_change': 'Change the seat',
