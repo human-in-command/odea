@@ -3,6 +3,7 @@ package structures
 import (
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	structuresapp "odea/server/internal/app/structures"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -16,7 +17,7 @@ type structureJSON struct {
 	Structure        domain.Structure                               `json:"structure"`
 	Documents        map[domain.PlanDocumentKey]defaultDocumentJSON `json:"documents"`
 	Missing          *structureMissingJSON                          `json:"missing,omitempty"`
-	Crews            []structureCrewJSON                            `json:"crews"`
+	Crews            []httpx.StructureCrewJSON                      `json:"crews"`
 }
 
 type defaultDocumentJSON struct {
@@ -31,15 +32,6 @@ type structureMissingJSON struct {
 	ID       string               `json:"id,omitempty"`
 	Fields   []apiv3.FieldProblem `json:"fields"`
 	Problem  domain.PlanProblem   `json:"plan_problem"`
-}
-
-type structureCrewJSON struct {
-	ID           int64                  `json:"id"`
-	Name         string                 `json:"name"`
-	RepositoryID *int64                 `json:"repository_id,omitempty"`
-	Version      int                    `json:"version"`
-	Mode         domain.CrewMode        `json:"mode"`
-	Holders      map[domain.SeatKey]int `json:"holders"`
 }
 
 type structureListJSON struct {
@@ -65,14 +57,7 @@ type structureHistoryEntryJSON struct {
 	CreatedAt   time.Time                    `json:"created_at"`
 	ValidatedAt *time.Time                   `json:"validated_at,omitempty"`
 	Reason      string                       `json:"reason,omitempty"`
-	Author      *structureAuthorJSON         `json:"author,omitempty"`
-}
-
-type structureAuthorJSON struct {
-	SessionID   int64  `json:"session_id"`
-	SessionCode string `json:"session_code"`
-	Role        string `json:"role,omitempty"`
-	Agent       string `json:"agent"`
+	Author      *httpx.StructureAuthorJSON   `json:"author,omitempty"`
 }
 
 func structureToJSON(view structuresapp.StructureView) structureJSON {
@@ -84,7 +69,7 @@ func structureToJSON(view structuresapp.StructureView) structureJSON {
 	}
 	return structureJSON{
 		ID: view.Record.ID, Version: view.Version.Number, State: view.Version.State(), ValidatedVersion: view.Record.LastValidated,
-		Structure: shown, Documents: documents, Missing: missingToJSON(view.Missing), Crews: crewsToJSON(view.Crews),
+		Structure: shown, Documents: documents, Missing: missingToJSON(view.Missing), Crews: httpx.StructureCrewsOf(view.Crews),
 	}
 }
 
@@ -120,25 +105,8 @@ func historyToJSON(history []domain.StructureHistoryEntry) structureHistoryJSON 
 			validatedAt := entry.ValidatedAt.UTC()
 			line.ValidatedAt = &validatedAt
 		}
-		line.Author = authorToJSON(entry.Author)
+		line.Author = httpx.StructureAuthorOf(entry.Author)
 		versions = append(versions, line)
 	}
 	return structureHistoryJSON{Versions: versions}
-}
-
-func authorToJSON(author *domain.StructureAuthor) *structureAuthorJSON {
-	if author == nil {
-		return nil
-	}
-	return &structureAuthorJSON{SessionID: author.SessionID, SessionCode: author.SessionCode, Role: author.Role, Agent: author.Agent}
-}
-
-func crewsToJSON(crews []domain.CrewAtWork) []structureCrewJSON {
-	shown := make([]structureCrewJSON, 0, len(crews))
-	for _, crew := range crews {
-		shown = append(shown, structureCrewJSON{
-			ID: crew.ID, Name: crew.Name, RepositoryID: crew.RepositoryID, Version: crew.Version, Mode: crew.Mode, Holders: crew.Held,
-		})
-	}
-	return shown
 }

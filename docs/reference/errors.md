@@ -22,6 +22,7 @@ Source: `shared/apiv3/refusals.go`.
 | `expired` | `CodeExpired` |
 | `stale_version` | `CodeStaleVersion` |
 | `structure_unchanged` | `CodeStructureUnchanged` |
+| `structure_request_pending` | `CodeStructureRequestPending` |
 | `rollback` | `CodeRollback` |
 
 ## Validation & input bounds
