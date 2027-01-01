@@ -12,7 +12,7 @@ const viewOf = (over) => systemViews({ agreements: [card(over)] }, names)[0];
 
 test('an agreement says who wants to do what, and what a refusal changes', () => {
   setAppLanguage('en');
-  const view = viewOf({ given_reason: 'finished' });
+  const view = viewOf({ asker_reason: 'finished' });
   assert.equal(view.key, 'sys-agreement-12');
   assert.equal(view.asks, true);
   assert.equal(view.seen, null);

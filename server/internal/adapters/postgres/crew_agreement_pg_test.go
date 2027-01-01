@@ -201,10 +201,10 @@ func TestAnOriginSaysWhoAskedAndWhoAcceptedPG(t *testing.T) {
 		t.Fatalf("the thread shows %+v, %v, want its two agreements", shown, err)
 	}
 	if first := shown[0]; !strings.HasSuffix(first.AskedBy, "#bbbbb") || first.AskerSeat != "desk" ||
-		!strings.HasSuffix(first.AcceptedBy, "#aaaaa") || first.AcceptedSeat != "lead" || !first.Audience.HoldsSeat {
+		!strings.HasSuffix(first.AcceptedBy, "#aaaaa") || first.AcceptedAs != domain.PlanPartySeat || first.AcceptedSeat != "lead" || !first.Audience.HoldsSeat {
 		t.Errorf("the lead accepted: %+v", first)
 	}
-	if second := shown[1]; second.AcceptedBy != "owner" || second.AcceptedSeat != "" {
+	if second := shown[1]; second.AcceptedAs != domain.PlanPartyOwner || !strings.HasSuffix(second.AcceptedBy, "@"+domain.HumanAddressSuffix) || second.AcceptedSeat != "" {
 		t.Errorf("the owner accepted: %+v", second)
 	}
 }

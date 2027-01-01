@@ -58,11 +58,15 @@ func (r *MessagingRepo) ListOriginAgreements(ctx context.Context, threadID, sess
 	var agreements []domain.OriginAgreement
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var agreement domain.OriginAgreement
-		var askerSeat, acceptedSeat string
+		var askerSeat, acceptedSeat, ownerLogin string
 		if err := rows.Scan(&agreement.WakeupNumber, &agreement.CrewID, &agreement.StructureID, &agreement.Version,
-			&agreement.AskedBy, &askerSeat, &agreement.AcceptedBy, &acceptedSeat,
+			&agreement.AskedBy, &askerSeat, &agreement.AcceptedBy, &ownerLogin, &acceptedSeat,
 			&agreement.Audience.OwnerUserID, &agreement.Audience.HoldsSeat); err != nil {
 			return err
+		}
+		agreement.AcceptedAs = domain.PlanPartySeat
+		if agreement.AcceptedBy == "" {
+			agreement.AcceptedAs, agreement.AcceptedBy = domain.PlanPartyOwner, domain.FormatHumanHandle(ownerLogin)
 		}
 		agreement.AskerSeat, agreement.AcceptedSeat = domain.SeatKey(askerSeat), domain.SeatKey(acceptedSeat)
 		agreements = append(agreements, agreement)
@@ -70,7 +74,7 @@ func (r *MessagingRepo) ListOriginAgreements(ctx context.Context, threadID, sess
 	}, `
 		SELECT COALESCE(w.number, 0)::bigint, ag.crew_id, ag.structure_id, ag.version_number,
 		       asker_agent.name || '@' || asker_machine.name || '#' || asker.code, COALESCE(ag.asker_seat_key, ''),
-		       COALESCE(answer_agent.name || '@' || answer_machine.name || '#' || answerer.code, 'owner'),
+		       COALESCE(answer_agent.name || '@' || answer_machine.name || '#' || answerer.code, ''), COALESCE(answer_user.login, ''),
 		       CASE WHEN ag.answered_by_session IS NULL THEN '' ELSE COALESCE(ag.approver_seat_key, '') END,
 		       st.owner_user_id, `+holdsCrewSeatSQL("ag.crew_id")+`
 		FROM crew_agreements ag
@@ -81,6 +85,7 @@ func (r *MessagingRepo) ListOriginAgreements(ctx context.Context, threadID, sess
 		LEFT JOIN sessions answerer ON answerer.id = ag.answered_by_session
 		LEFT JOIN agents answer_agent ON answer_agent.id = answerer.agent_id
 		LEFT JOIN machines answer_machine ON answer_machine.id = answer_agent.machine_id
+		LEFT JOIN users answer_user ON answer_user.id = ag.answered_by_user
 		LEFT JOIN wakeups w ON w.id = ag.made_wakeup_id
 		WHERE ag.state = 'made' AND (ag.made_thread_id = $1 OR w.thread_id = $1)
 		ORDER BY ag.id

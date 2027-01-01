@@ -60,7 +60,7 @@ func (desk *AgreementDesk) describe(ctx context.Context, actor domain.Actor, agr
 	if err != nil {
 		return shown, err
 	}
-	shown.GivenReason, shown.ThreadSubject = kept.Reason, kept.Subject
+	shown.AskerReason, shown.ThreadSubject = kept.Reason, kept.Subject
 	crew, err := desk.crews.GetCrew(ctx, agreement.OwnerUserID, agreement.CrewID)
 	if err != nil {
 		return shown, err

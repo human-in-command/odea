@@ -9,6 +9,7 @@ type OriginAgreement struct {
 	AskedBy      string
 	AskerSeat    SeatKey
 	AcceptedBy   string
+	AcceptedAs   PlanParty
 	AcceptedSeat SeatKey
 	Audience     CrewAudience
 	WakeupNumber int64
@@ -20,7 +21,7 @@ func ShownOriginAgreements(agreements []OriginAgreement) []apiv3.StructureAgreem
 		shown = append(shown, apiv3.StructureAgreement{
 			CrewID: agreement.CrewID, StructureID: agreement.StructureID, Version: agreement.Version,
 			AskedBy: agreement.AskedBy, AskerSeat: string(agreement.AskerSeat),
-			AcceptedBy: agreement.AcceptedBy, AcceptedSeat: string(agreement.AcceptedSeat),
+			AcceptedBy: agreement.AcceptedBy, AcceptedAs: apiv3.AgreementParty(agreement.AcceptedAs), AcceptedSeat: string(agreement.AcceptedSeat),
 		})
 	}
 	return shown

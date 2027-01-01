@@ -50,8 +50,8 @@ func (g *Operations) waitingAgreements() (Output, error) {
 	lines := make([]string, 0, len(listed.Agreements))
 	for _, waiting := range listed.Agreements {
 		lines = append(lines, g.agreementLine(waiting), "  not foreseen: "+OneLine(waiting.Why, 300))
-		if waiting.GivenReason != "" {
-			lines = append(lines, "  reason given: "+OneLine(waiting.GivenReason, 300))
+		if waiting.AskerReason != "" {
+			lines = append(lines, "  reason given: "+OneLine(waiting.AskerReason, 300))
 		}
 	}
 	if len(lines) == 0 {

@@ -10,15 +10,15 @@ type WaitingAgreement struct {
 	CrewAgreement
 	CrewName      string
 	AskedBy       string
-	GivenReason   string
+	AskerReason   string
 	ThreadSubject string
 }
 
 func (waiting WaitingAgreement) Shown() apiv3.Agreement {
 	return apiv3.Agreement{
 		ID: waiting.ID, CrewID: waiting.CrewID, CrewName: waiting.CrewName, StructureID: waiting.StructureID,
-		Gesture: apiv3.AgreementGesture(waiting.Gesture), State: waiting.State, Act: waiting.Act(), Why: waiting.Why,
-		AskedBy: waiting.AskedBy, AskerSeat: string(waiting.Asker.Seat), ApproverSeat: string(waiting.Approver.Seat), GivenReason: waiting.GivenReason,
+		Gesture: apiv3.StructureGestureKind(waiting.Gesture), State: waiting.State, Act: waiting.Act(), Why: waiting.Why,
+		AskedBy: waiting.AskedBy, AskerSeat: string(waiting.Asker.Seat), Approver: apiv3.AgreementParty(waiting.Approver.Party), ApproverSeat: string(waiting.Approver.Seat), AskerReason: waiting.AskerReason,
 		ThreadID: waiting.Thread, ThreadSubject: waiting.ThreadSubject, AnswerReason: waiting.AnswerReason, MadeThreadID: waiting.Made.ThreadID,
 		CreatedAt: waiting.CreatedAt.UTC().Format(time.RFC3339),
 	}

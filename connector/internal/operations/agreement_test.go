@@ -14,7 +14,7 @@ func TestAgreementListsWhatWaitsWithTheCommandToCopy(t *testing.T) {
 			t.Fatalf("unexpected call: %s %s", method, path)
 		}
 		waiting := pyjson.O("id", 12, "state", "pending", "act", "close thread 42", "why", "Only the lead closes it.",
-			"asked_by", "writer@box#ab12", "asker_seat", "desk", "given_reason", "finished", "thread_id", 42, "created_at", "2027-01-01T09:00:00Z")
+			"asked_by", "writer@box#ab12", "asker_seat", "desk", "asker_reason", "finished", "thread_id", 42, "created_at", "2027-01-01T09:00:00Z")
 		return pyjson.O("agreements", []any{waiting}), nil
 	})
 	out, err := ops.agreement(A{}, nil)

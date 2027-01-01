@@ -16,7 +16,7 @@ export function agreementView(card: Agreement, names: Names): SystemView {
     urgent: true, yields: true, asks: true, who: 'Odea', at: card.created_at, threadId: card.thread_id ?? null,
     threadSubject: card.thread_subject || '', screen: SCREENS.sessions(), title: tp('ag.title'),
     lines: [tp(`ag.${named}`, { who, thread: subject }), tp('ag.consequence', { crew: card.crew_name || '' }),
-      card.given_reason ? tp('pt.their_reason', { reason: card.given_reason }) : ''].filter(Boolean),
+      card.asker_reason ? tp('pt.their_reason', { reason: card.asker_reason }) : ''].filter(Boolean),
     details: filled([{ label: tp('ag.d_crew'), text: card.crew_name }, { label: tp('ag.d_seat'), text: card.asker_seat }]),
     choices: [
       { id: 'yes', label: tp('ag.accept'), detail: tp('ag.accept_detail'), path, body: { answer: 'yes' } },
