@@ -85,7 +85,7 @@ export function createTabCells(ctx: CellsContext) {
         rightControl = toolCell(c, row, msg);
       }
       const line = safeSubRow(h('div', { class: 'ml-sub-main' },
-        toolIcon(o.outil), toolTitle(o.outil, !!o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
+        toolIcon(row.tool), toolTitle(o.outil, !!o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
         versionNote(o), prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
         h('span', { class: `ml-chip-state ${st || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, rightControl), msg, mcpLine(o.mcp));
       const update = st === 'absent' ? null : updateLine(c, o, msg, ctx.reload);
