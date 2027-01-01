@@ -62,3 +62,8 @@ func (r *MessagingRepo) FindPlanThreadEntry(ctx context.Context, threadID, sessi
 	}
 	return entry, true, nil
 }
+
+func (r *MessagingRepo) FindAgentReadsFrom(ctx context.Context, threadID, agentID, sessionID int64) (int64, error) {
+	bound, err := findThreadItemBound(ctx, QuerierFromContext(ctx, r.pool), threadID, agentID, sessionID)
+	return bound.FirstMessageID, err
+}

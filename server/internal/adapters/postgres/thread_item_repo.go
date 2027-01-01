@@ -20,8 +20,10 @@ func itemBoundSQL(columns, thread, agent, session string) string {
 		FROM crew_threads linked
 		LEFT JOIN LATERAL (
 			SELECT entered.thread_id, entered.joined_at, entered.reads_from FROM thread_participants entered
-			WHERE entered.thread_id = linked.thread_id AND entered.agent_id = ` + agent + ` AND (entered.session_id IS NULL OR entered.session_id = ` + session + `)
-			ORDER BY (entered.session_id IS NOT NULL) DESC, entered.id LIMIT 1
+			WHERE entered.thread_id = linked.thread_id AND entered.agent_id = ` + agent + `
+			  AND (entered.session_id IS NULL OR entered.session_id = ` + session + ` OR linked.left_plan_at IS NOT NULL)
+			ORDER BY (entered.session_id IS NOT DISTINCT FROM ` + session + `) DESC,
+			         (entered.reads_from = 0 OR entered.joined_at < linked.linked_at) DESC, entered.reads_from, entered.id LIMIT 1
 		) reader ON TRUE
 		WHERE linked.thread_id = ` + thread + ` AND linked.linked_at IS NOT NULL AND CASE
 			WHEN reader.thread_id IS NULL THEN linked.left_plan_at IS NULL
