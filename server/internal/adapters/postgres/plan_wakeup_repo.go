@@ -10,7 +10,15 @@ import (
 	structuresports "odea/server/internal/ports/structures"
 )
 
-var _ structuresports.PlanWakeupRepository = (*CrewRepo)(nil)
+var (
+	_ structuresports.PlanWakeupRepository = (*CrewRepo)(nil)
+	_ messagingports.PlanWakeupRepository  = (*CrewRepo)(nil)
+)
+
+// CrewRepoFromMessaging exposes CrewRepo with the same pool and encryption config for testmessaging.
+func CrewRepoFromMessaging(r *MessagingRepo) *CrewRepo {
+	return &CrewRepo{pool: r.pool, crypto: r.crypto}
+}
 
 func (r *CrewRepo) ListActivePlanWakeups(ctx context.Context, threadID int64) ([]domain.ActivePlanWakeup, error) {
 	querier := QuerierFromContext(ctx, r.pool)
@@ -148,18 +156,4 @@ func (r *CrewRepo) ScheduleTemplateWakeups(ctx context.Context, origin domain.Cr
 		built = append(built, domain.ScheduleTemplatePlanWakeup(origin.CrewID, origin.ThreadID, pw, openedAt, now))
 	}
 	return r.CreatePlanWakeups(ctx, origin, built)
-}
-
-var _ messagingports.PlanWakeupRepository = (*MessagingRepo)(nil)
-
-func (r *MessagingRepo) ListActivePlanWakeups(ctx context.Context, threadID int64) ([]domain.ActivePlanWakeup, error) {
-	return (&CrewRepo{pool: r.pool, crypto: r.crypto}).ListActivePlanWakeups(ctx, threadID)
-}
-
-func (r *MessagingRepo) CreatePlanWakeups(ctx context.Context, origin domain.CrewThreadOrigin, wakeups []domain.Wakeup) error {
-	return (&CrewRepo{pool: r.pool, crypto: r.crypto}).CreatePlanWakeups(ctx, origin, wakeups)
-}
-
-func (r *MessagingRepo) StopPlanWakeups(ctx context.Context, wakeupIDs []int64, reason string, at time.Time) error {
-	return (&CrewRepo{pool: r.pool, crypto: r.crypto}).StopPlanWakeups(ctx, wakeupIDs, reason, at)
 }
