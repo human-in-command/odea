@@ -96,6 +96,7 @@ func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in Sen
 	var created domain.Breadcrumb
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var txErr error
+		s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureAlertAbove, tid, actor), target)
 		created, txErr = s.stores.Conduct.CreateBreadcrumb(txCtx, domain.Breadcrumb{
 			ToAgent:   targetAgentID,
 			ToSession: targetSessionID,
@@ -242,6 +243,7 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 	result.closedRequests = closedReqs
 	coversCreator := leaveCoversCreator(th, ident, leavingMode, leavingRows, agentStillPresent)
 	coversMandate := leaveCoversMandate(th, ident, leavingMode, agentStillPresent)
+	s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureLeaveThread, threadID, actor))
 	if _, err := s.stores.ParticipantWrites.RemoveParticipant(txCtx, threadID, ident.agentID, ident.sessionID); err != nil {
 		return result, err
 	}

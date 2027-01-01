@@ -4,10 +4,10 @@ const fs = require('fs');
 const path = require('path');
 
 const ICONS = path.join(__dirname, 'icons');
-const source = fs.readFileSync(path.join(ICONS, 'constellation.svg'), 'utf8');
-const full = source
-  .replace(/rx="116"/g, 'rx="0"')
-  .replace(/\s*<rect x="3" y="3"[^>]*\/>/, '');
+const pngDataUri = (name) =>
+  `data:image/png;base64,${fs.readFileSync(path.join(ICONS, name)).toString('base64')}`;
+const source = pngDataUri('icon-512.png');
+const full = pngDataUri('icon-512-maskable.png');
 
 const OUTPUTS = [
   ['icon-180.png', 180, full],
@@ -20,11 +20,12 @@ const OUTPUTS = [
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage();
-  for (const [name, side, svg] of OUTPUTS) {
+  for (const [name, side, dataUri] of OUTPUTS) {
     await p.setViewportSize({ width: side, height: side });
-    await p.setContent(`<body style="margin:0;background:transparent">${
-      svg.replace('<svg ', `<svg width="${side}" height="${side}" style="display:block" `)}</body>`);
-    await p.locator('svg').screenshot({ path: path.join(ICONS, name), omitBackground: true });
+    await p.setContent(
+      `<body style="margin:0;background:transparent"><img src="${dataUri}" width="${side}" height="${side}" style="display:block"></body>`,
+    );
+    await p.locator('img').screenshot({ path: path.join(ICONS, name), omitBackground: true });
   }
   await b.close();
   console.log(`icônes posées dans ${ICONS}`);

@@ -151,6 +151,7 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		if err != nil {
 			return err
 		}
+		s.observeOpening(txCtx, actor, thread.ID, targets)
 		if err := s.addCreateThreadParticipants(txCtx, thread, creator, targets, now, !in.WithoutMe); err != nil {
 			return err
 		}

@@ -321,6 +321,7 @@ func (s *Service) markDeckReadyAndAnnounce(ctx context.Context, thread domain.Th
 		}
 		return SetDeckReadyResult{}, err
 	}
+	s.observeDocumentQuestion(ctx, actor, threadID, updated)
 	readyEvent := domain.DocumentEvent{
 		Action:     domain.DocumentActionReady,
 		Actor:      domain.NamedEventActor(par, whoName),
