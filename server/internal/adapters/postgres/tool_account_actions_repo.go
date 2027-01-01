@@ -307,9 +307,12 @@ func (r *UIRepo) UpdateToolAccountPromptCacheTTL(ctx context.Context, accountID,
 func (r *UIRepo) SetToolAccountKeyTerms(ctx context.Context, accountID, ownerUserID int64, terms domain.KeyTerms) error {
 	_, err := r.q(ctx).Exec(ctx, `
 		UPDATE tool_accounts
-		SET unused_credit = $1, at_zero = $2
+		SET unused_credit = $1, at_zero = $2,
+		    credit_per_month_usd = CASE WHEN $5::double precision IS NULL THEN credit_per_month_usd ELSE NULLIF($5, 0) END,
+		    credit_renews_on = CASE WHEN $6::text IS NULL THEN credit_renews_on ELSE NULLIF($6, '')::date END
 		WHERE id = $3 AND owner_user_id = $4 AND ended_at IS NULL
-	`, nullableText(string(terms.UnusedCredit)), nullableText(string(terms.AtZero)), accountID, ownerUserID)
+	`, nullableText(string(terms.UnusedCredit)), nullableText(string(terms.AtZero)), accountID, ownerUserID,
+		terms.CreditPerMonthUSD, terms.CreditRenewsOn)
 	if err != nil {
 		return fmt.Errorf("set tool account key terms: %w", err)
 	}

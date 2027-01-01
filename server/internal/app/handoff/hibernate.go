@@ -56,6 +56,11 @@ func (s *Service) inheritedSetup(ctx context.Context, sess domain.SessionDetail)
 	return model, reasoning, level, depth, previous, nil
 }
 
+func (s *Service) CurrentSetup(ctx context.Context, sess domain.SessionDetail) (model, effort string, err error) {
+	model, effort, _, _, _, err = s.inheritedSetup(ctx, sess)
+	return model, effort, err
+}
+
 // A sleep arbitrates and refuses nothing, as it costs nothing: the wake-up arbitrates at the kept level.
 func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetail) (preparedHandoff, error) {
 	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
@@ -221,6 +226,7 @@ func (s *Service) wakeSetup(
 		Reason:         claimed.Reason,
 		TriggerKind:    claimed.TriggerKind,
 		UnknownRank:    domain.StandardRank,
+		SetupByOdea:    !handoffParams.RequesterNamed,
 	})
 	if err != nil {
 		return preparedHandoff{}, err

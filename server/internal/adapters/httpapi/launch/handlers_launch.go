@@ -70,7 +70,7 @@ func (h *Handler) handleSetSessionEffort(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	act, err := h.deps.Launches.SetSessionEffort(r.Context(), actor, sessionID, body.Reasoning)
+	act, err := h.deps.Launches.SetSessionEffort(r.Context(), actor, sessionID, body.Reasoning, body.ApprovedBy)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -239,6 +239,7 @@ func (h *Handler) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 		DocReadOnly:            body.DocReadOnly || body.ReadOnly,
 		ApprovedBy:             body.ApprovedBy,
 		Because:                body.Because,
+		Seat:                   body.Seat,
 		OutputSchema:           body.OutputSchema,
 	})
 }

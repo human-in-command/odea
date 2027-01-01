@@ -124,6 +124,17 @@
           "help": "the new level (zcode: a level of the served model; the current one: odea context); my session only — claude-code sets it at its launch, cursor ties it to the chosen model"
         }
       ],
+      "opts": [
+        {
+          "name": "approved_by",
+          "flags": [
+            "--approved-by"
+          ],
+          "type": "int",
+          "value": "message",
+          "help": "an agent asking an effort ranked max: the number of the message, under 24 h old, where your human asks for it, in a thread you are in; without it, refusal human_approval_required"
+        }
+      ],
       "text_name": "text",
       "writes": true,
       "example": "odea effort max → ok switching to max effort at the next turn: the thread line says so, without waking anyone, the badge follows at the rendered turn\na claude-code session: refusal raisonnement_non_permis (the effort is set at launch, the relay takes it back as is)"

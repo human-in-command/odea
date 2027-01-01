@@ -275,7 +275,8 @@ type LaunchResult struct {
 	AccountLabel   *string              `json:"account_label,omitempty"`
 	TaskContract   *TaskContract        `json:"task_contract,omitempty"`
 	// What the data marks say of the thread the session joins.
-	Warning *string `json:"warning,omitempty"`
+	Warning *string     `json:"warning,omitempty"`
+	Seat    *LaunchSeat `json:"seat,omitempty"`
 }
 
 // TerminateLaunchActionResponse is returned by POST /api/v3/actions/{action_id}/terminate.

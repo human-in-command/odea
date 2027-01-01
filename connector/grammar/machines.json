@@ -151,6 +151,17 @@
           "max": 300
         },
         {
+          "name": "seat",
+          "flags": [
+            "--seat"
+          ],
+          "type": "string",
+          "value": "key",
+          "help": "the seat of your structure the session will hold: one under yours, or your own for a colleague; 40 characters at most",
+          "max": 40,
+          "hidden": true
+        },
+        {
           "name": "repo",
           "former": "depot",
           "flags": [
@@ -645,7 +656,7 @@
         {
           "name": "setting",
           "type": "string",
-          "help": "mode (auto, manual, suspended), preferred_tool (a tool or none) or prompt_cache_ttl (5m, 1h, default)"
+          "help": "mode (auto, manual, suspended), preferred_tool (a tool or none), prompt_cache_ttl (5m, 1h, default), credit_per_month_usd (dollars or none) or credit_renews_on (YYYY-MM-DD or none)"
         },
         {
           "name": "value",
