@@ -168,6 +168,8 @@ func TestAcceptInvitationNewAndExistingUser(t *testing.T) {
 	shortCode := "1234"
 	goodCode := "secret-pass-123"
 	email := "alice@example.com"
+	addressed := validLocked
+	addressed.Email = &email
 	takenLogin := "bob"
 	takenName := "Bob"
 
@@ -178,8 +180,8 @@ func TestAcceptInvitationNewAndExistingUser(t *testing.T) {
 	_, err = svc.AcceptInvitation(ctx, UIAcceptInvitationInput{Code: "0123-4567-89AB-CDEF", PersonalCode: &shortCode})
 	assertInvitationRefusal(t, err, 422, apiv3.CodeInvalidField)
 
-	svc = NewService(Stores{Invitations: &stubUIInvitationsRepo{statusRow: validStatus, lockedInv: validLocked, emailTaken: true}}, clk, "test")
-	_, err = svc.AcceptInvitation(ctx, UIAcceptInvitationInput{Code: "0123-4567-89AB-CDEF", Email: &email, PersonalCode: &goodCode})
+	svc = NewService(Stores{Invitations: &stubUIInvitationsRepo{statusRow: validStatus, lockedInv: addressed, emailTaken: true}}, clk, "test")
+	_, err = svc.AcceptInvitation(ctx, UIAcceptInvitationInput{Code: "0123-4567-89AB-CDEF", PersonalCode: &goodCode})
 	assertInvitationRefusal(t, err, 409, apiv3.CodeAddressTaken)
 
 	svc = NewService(Stores{Invitations: &stubUIInvitationsRepo{
@@ -193,9 +195,9 @@ func TestAcceptInvitationNewAndExistingUser(t *testing.T) {
 	_, err = svc.AcceptInvitation(ctx, UIAcceptInvitationInput{Code: "0123-4567-89AB-CDEF", DisplayName: &takenName, PersonalCode: &goodCode})
 	assertInvitationRefusal(t, err, 409, apiv3.CodeDisplayNameTaken)
 
-	repo := &stubUIInvitationsRepo{statusRow: validStatus, lockedInv: validLocked}
+	repo := &stubUIInvitationsRepo{statusRow: validStatus, lockedInv: addressed}
 	svc = NewService(Stores{Invitations: repo}, clk, "test")
-	res, err := svc.AcceptInvitation(ctx, UIAcceptInvitationInput{Code: "0123-4567-89AB-CDEF", Email: &email, PersonalCode: &goodCode, IsHTTPS: true})
+	res, err := svc.AcceptInvitation(ctx, UIAcceptInvitationInput{Code: "0123-4567-89AB-CDEF", PersonalCode: &goodCode, IsHTTPS: true})
 	if err != nil {
 		t.Fatalf("new user accept: %v", err)
 	}

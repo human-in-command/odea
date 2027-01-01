@@ -207,12 +207,10 @@ func (s *Service) announceGatewayProposalApproved(ctx context.Context, prop doma
 	return err
 }
 
-func (s *Service) RejectGatewayProposal(ctx context.Context, actor domain.Actor, proposalID int64, reason string) (domain.GatewayProposal, error) {
+func (s *Service) RejectGatewayProposal(ctx context.Context, actor domain.Actor, proposalID int64) (domain.GatewayProposal, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		return domain.GatewayProposal{}, domain.Forbidden(apiv3.CodeNotOperator, "Only an operator can reject a gateway proposal.", "Authenticate as an operator.")
 	}
-	reason = strings.TrimSpace(reason)
-	reason = domain.TruncateRunes(reason, 500)
 	var out domain.GatewayProposal
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		prop, err := s.lockPendingGatewayProposal(txCtx, actor, proposalID)
@@ -225,7 +223,7 @@ func (s *Service) RejectGatewayProposal(ctx context.Context, actor domain.Actor,
 			u := actor.UserID
 			by = &u
 		}
-		if err := s.stores.GatewayProposals.DecideGatewayProposal(txCtx, prop.ID, "rejected", reason, nil, by, now); err != nil {
+		if err := s.stores.GatewayProposals.DecideGatewayProposal(txCtx, prop.ID, "rejected", "", nil, by, now); err != nil {
 			return err
 		}
 		thread, err := s.stores.Threads.GetThreadSummary(txCtx, prop.ThreadID)
@@ -244,15 +242,11 @@ func (s *Service) RejectGatewayProposal(ctx context.Context, actor domain.Actor,
 		default:
 			content = fmt.Sprintf("Guest gateway %q proposed by %s was declined by %s", prop.Name, prop.RequesterHandle, actor.Handle())
 		}
-		if reason != "" {
-			content += ": " + reason
-		}
 		event, rawEventData, err := domain.EncodeEventFields(domain.GatewayProposalDecidedEvent{
 			Action:     domain.GatewayProposalAction(action),
 			DecidedBy:  actor.Handle(),
 			Name:       prop.Name,
 			ProposalID: prop.ID,
-			Reason:     reason,
 			Requester:  prop.RequesterHandle,
 			State:      domain.GatewayProposalStateRejected,
 		})
@@ -263,7 +257,7 @@ func (s *Service) RejectGatewayProposal(ctx context.Context, actor domain.Actor,
 			return err
 		}
 		prop.State = "rejected"
-		prop.Reason = reason
+		prop.Reason = ""
 		out = prop
 		return nil
 	})

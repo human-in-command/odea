@@ -121,11 +121,7 @@ func (h *Handler) handleUIDepositDeckFile(writer http.ResponseWriter, request *h
 	if !ok {
 		return
 	}
-	uploadIn, err := extractUIAttachmentUpload(writer, request)
-	if err != nil {
-		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return
-	}
+	uploadIn := extractRawAttachment(writer, request, request.Header.Get("Content-Type"))
 	defer uploadIn.Close()
 	h.finishDeckFileDeposit(writer, request, deposit, uploadIn)
 }
