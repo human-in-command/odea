@@ -7,6 +7,8 @@ type Stores struct {
 	Versions   structuresports.VersionRepository
 	Documents  structuresports.DocumentRepository
 	Crews      structuresports.CrewRepository
+	Locks      structuresports.CrewLockRepository
+	Seats      structuresports.CrewSeatRepository
 	Changes    structuresports.ChangeRepository
 	Callers    structuresports.CallerRepository
 }

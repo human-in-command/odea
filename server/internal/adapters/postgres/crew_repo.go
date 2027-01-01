@@ -14,9 +14,11 @@ import (
 )
 
 var (
-	_ structuresports.CrewRepository   = (*CrewRepo)(nil)
-	_ structuresports.ChangeRepository = (*CrewRepo)(nil)
-	_ structuresports.CallerRepository = (*CrewRepo)(nil)
+	_ structuresports.CrewRepository     = (*CrewRepo)(nil)
+	_ structuresports.CrewLockRepository = (*CrewRepo)(nil)
+	_ structuresports.CrewSeatRepository = (*CrewRepo)(nil)
+	_ structuresports.ChangeRepository   = (*CrewRepo)(nil)
+	_ structuresports.CallerRepository   = (*CrewRepo)(nil)
 )
 
 type CrewRepo struct {

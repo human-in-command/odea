@@ -97,7 +97,7 @@ func (s *Service) lockCrew(ctx context.Context, ownerUserID, crewID, targetID in
 			return domain.CrewAtWork{}, err
 		}
 	}
-	current, err := s.crews.LockCrew(ctx, ownerUserID, crewID)
+	current, err := s.locks.LockCrew(ctx, ownerUserID, crewID)
 	if err == nil && current.StructureID != crew.StructureID {
 		return domain.CrewAtWork{}, domain.CrewMovedMeanwhile()
 	}

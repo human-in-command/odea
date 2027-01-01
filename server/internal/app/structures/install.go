@@ -27,7 +27,7 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 		}
 		request := domain.StructureChangeRequest{Gesture: domain.CrewChangeInstall, Version: version, Mode: setup.Mode}
 		if setup.RepositoryID != nil {
-			already, err := s.crews.LockRepositoryCrews(txCtx, editor.OwnerUserID, *setup.RepositoryID)
+			already, err := s.locks.LockRepositoryCrews(txCtx, editor.OwnerUserID, *setup.RepositoryID)
 			if err != nil {
 				return err
 			}

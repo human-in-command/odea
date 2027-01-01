@@ -50,16 +50,16 @@ func (s *Service) move(ctx context.Context, editor domain.StructureEditor, moves
 }
 
 func (s *Service) settleSeats(ctx context.Context, move domain.CrewMove) error {
-	sessions, err := s.crews.ListSeatSessions(ctx, move.Crew.ID)
+	sessions, err := s.seats.ListSeatSessions(ctx, move.Crew.ID)
 	if err != nil {
 		return err
 	}
-	if err := s.crews.EndOtherSeatHolds(ctx, move.Crew.ID, move.KeptSeats(), s.clock.Now()); err != nil {
+	if err := s.seats.EndOtherSeatHolds(ctx, move.Crew.ID, move.KeptSeats(), s.clock.Now()); err != nil {
 		return err
 	}
 	for seat, line := range move.LinesToSeats() {
 		for _, sessionID := range sessions[seat] {
-			if err := s.callers.TellSession(ctx, sessionID, line, s.clock.Now()); err != nil {
+			if err := s.seats.TellSession(ctx, sessionID, line, s.clock.Now()); err != nil {
 				return err
 			}
 		}

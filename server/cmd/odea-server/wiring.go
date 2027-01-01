@@ -525,6 +525,6 @@ func newHTTPDependencies(
 func newStructuresService(clk ports.Clock, repos repositories) *structuresapp.Service {
 	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
 		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures,
-		Crews: repos.crews, Changes: repos.crews, Callers: repos.crews,
+		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
 	}, clk)
 }

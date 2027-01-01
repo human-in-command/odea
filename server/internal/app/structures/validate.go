@@ -35,7 +35,7 @@ func (s *Service) Validate(ctx context.Context, actor domain.Actor, structureID 
 		if err := s.versions.ValidateStructureVersion(txCtx, editor.OwnerUserID, structureID, number, s.clock.Now()); err != nil {
 			return err
 		}
-		crews, err := s.crews.LockStructureCrews(txCtx, editor.OwnerUserID, structureID)
+		crews, err := s.locks.LockStructureCrews(txCtx, editor.OwnerUserID, structureID)
 		if err != nil {
 			return err
 		}

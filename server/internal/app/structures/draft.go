@@ -150,7 +150,7 @@ func (s *Service) crewsOnDraft(ctx context.Context, editor domain.StructureEdito
 	if record.LastValidated > 0 {
 		return nil, nil
 	}
-	crews, err := s.crews.LockStructureCrews(ctx, editor.OwnerUserID, record.ID)
+	crews, err := s.locks.LockStructureCrews(ctx, editor.OwnerUserID, record.ID)
 	if err != nil || len(crews) == 0 {
 		return nil, err
 	}
