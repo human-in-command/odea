@@ -14,8 +14,8 @@ func TestWelcomeSeatLoad(t *testing.T) {
 	}{
 		{0, WelcomeSeatLoad{}, "Your load: no open request."},
 		{1, WelcomeSeatLoad{}, "Your load: 1 open request."},
-		{0, WelcomeSeatLoad{Received: 1, Others: 1}, "Your load: no open request · since this place was taken, 1 message received and none sent, with 1 other."},
-		{2, WelcomeSeatLoad{Sent: 3}, "Your load: 2 open requests · since this place was taken, no message received and 3 sent."},
+		{0, WelcomeSeatLoad{Received: 1, Others: 1}, "Your load: no open request · since this place was taken, 1 message received in the threads you are still in and none sent, with 1 other."},
+		{2, WelcomeSeatLoad{Sent: 3}, "Your load: 2 open requests · since this place was taken, no message received in the threads you are still in and 3 sent."},
 	} {
 		if got := welcomeSeatLoad(check.requests, check.load); got != check.want {
 			t.Errorf("the load = %q, want %q", got, check.want)
