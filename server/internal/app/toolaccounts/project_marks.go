@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 // The owner's data marks (domain/data_marks.go) applied to launches and handoffs. A read
@@ -23,21 +24,46 @@ func (s *Service) LaunchProjectMarks(ctx context.Context, ownerUserID, machineID
 	if err != nil || index == nil {
 		return domain.ProjectMarks{NoProject: true}, err
 	}
-	folders := []string{cwd}
-	if strings.TrimSpace(cwd) == "" {
-		folders = append(domain.DeclaredRepositoryPaths(installations, repo), "")
+	return domain.LaunchProjectMarksOf(index, machineID, repo, cwd, domain.PrepareDeclarations(installations)), nil
+}
+
+func (s *Service) LaunchRulesByOwner(ctx context.Context, ownerUserID int64) (domain.OwnerLaunchRules, error) {
+	rules := domain.OwnerLaunchRules{Installations: map[int64][]domain.Installation{}, Available: map[int64][]domain.Installation{}}
+	if s == nil || ownerUserID <= 0 {
+		return rules, nil
 	}
-	found := domain.ProjectMarks{NoProject: true}
-	for _, folder := range folders {
-		marks := projectMarksOf(index, domain.SessionProjectInput{CWD: folder, AgentRepo: repo, MachineID: machineID})
-		if marks.ClientZDR {
-			return marks, nil
-		}
-		if found.NoProject {
-			found = marks
+	all, err := s.stores.Installations.ListInstallationsByOwner(ctx, ownerUserID)
+	if err != nil {
+		return rules, launchRulesReadError{apiv3.UnreadPartInstallations, fmt.Errorf("list installations by owner %d: %w", ownerUserID, err)}
+	}
+	for _, inst := range all {
+		rules.Installations[inst.MachineID] = append(rules.Installations[inst.MachineID], inst)
+	}
+	machineIDs := make([]int64, 0, len(rules.Installations))
+	for machineID := range rules.Installations {
+		machineIDs = append(machineIDs, machineID)
+	}
+	choicesByMachine, err := s.stores.InventoryChoices.ListInventoryChoicesByMachines(ctx, machineIDs)
+	if err != nil {
+		return rules, launchRulesReadError{apiv3.UnreadPartMachineChoices, fmt.Errorf("list inventory choices for machines of owner %d: %w", ownerUserID, err)}
+	}
+	for machineID, insts := range rules.Installations {
+		_, available, _ := FilterAvailableInstallations(insts, choicesByMachine[machineID])
+		if len(available) > 0 {
+			rules.Available[machineID] = available
 		}
 	}
-	return found, nil
+	rules.Accounts, err = s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, ownerUserID)
+	if err != nil {
+		return rules, launchRulesReadError{apiv3.UnreadPartToolAccounts, fmt.Errorf("list tool accounts of owner %d: %w", ownerUserID, err)}
+	}
+	if s.stores.ProjectMarks != nil {
+		rules.Marks, err = s.stores.ProjectMarks.LoadMarkedProjects(ctx, ownerUserID)
+		if err != nil {
+			return rules, launchRulesReadError{apiv3.UnreadPartProjectIndex, fmt.Errorf("load marked projects of owner %d: %w", ownerUserID, err)}
+		}
+	}
+	return rules, nil
 }
 
 func SessionProjectMarks(ctx context.Context, repository ports.ProjectMarksRepository, ownerUserID, sessionID int64) (domain.ProjectMarks, error) {
@@ -63,11 +89,7 @@ func (s *Service) ProjectMarksOfSession(ctx context.Context, sess domain.Session
 }
 
 func projectMarksOf(index *domain.ProjectIndex, in domain.SessionProjectInput) domain.ProjectMarks {
-	project, ok := index.Resolve(in)
-	if !ok {
-		return domain.ProjectMarks{NoProject: true}
-	}
-	return project.Marks()
+	return domain.ProjectMarksOf(index, in)
 }
 
 // ClientPick asks for a model on a client project. ToolNamed says the tool was named, so
@@ -126,3 +148,14 @@ func InstallationsOfTool(insts []domain.Installation, tool string) []domain.Inst
 	}
 	return out
 }
+
+type launchRulesReadError struct {
+	part apiv3.UnreadPart
+	err  error
+}
+
+func (e launchRulesReadError) Error() string { return e.err.Error() }
+
+func (e launchRulesReadError) Unwrap() error { return e.err }
+
+func (e launchRulesReadError) UnreadPart() apiv3.UnreadPart { return e.part }
