@@ -227,7 +227,7 @@ const statusOf = (shown: Screen): string => {
 };
 
 function paintActs(shown: Screen): void {
-  shown.acts.paint(shown.view, shown.dirty, shown.refusal);
+  shown.acts.paint(shown.view, shown.dirty, shown.refusal, editable());
   if (shown.sending) for (const button of shown.acts.bar.querySelectorAll('button')) (button as HTMLButtonElement).disabled = true;
   shown.heading.textContent = shown.view.structure.name;
   shown.status.textContent = statusOf(shown);

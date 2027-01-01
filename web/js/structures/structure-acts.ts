@@ -6,7 +6,7 @@ import type { Flaw, Loaded } from './structure-source.ts';
 export interface Acts {
   bar: HTMLElement;
   notice: HTMLElement;
-  paint(view: Loaded, dirty: boolean, refusal: Flaw | null): void;
+  paint(view: Loaded, dirty: boolean, refusal: Flaw | null, editable: boolean): void;
 }
 
 export function flawNode(flaw: Flaw | undefined | null): string | null {
@@ -24,13 +24,18 @@ export function flawOf(error: unknown): Flaw {
 }
 
 export function acts(on: { save(): void; validate(): void; reload(): void; confirm(): void; show(node: string): void }): Acts {
-  const save = h('button', { type: 'button', class: 'btn small', dataset: { act: 'save' }, text: tp('structures.save'), onclick: on.save }) as HTMLButtonElement;
+  const save = h('button', { type: 'button', class: 'btn small st-save', dataset: { act: 'save' }, text: tp('structures.save'), onclick: on.save }) as HTMLButtonElement;
   const validate = h('button', { type: 'button', class: 'btn small primary', dataset: { act: 'validate' }, text: tp('structures.validate'), onclick: on.validate }) as HTMLButtonElement;
   const notice = h('div', { class: 'st-notice', role: 'status', hidden: true }) as HTMLElement;
+  const bar = h('div', { class: 'st-acts' }, save, validate) as HTMLElement;
   return {
-    bar: h('div', { class: 'st-acts' }, save, validate) as HTMLElement,
+    bar,
     notice,
-    paint: (view, dirty, refusal) => {
+    paint: (view, dirty, refusal, editable) => {
+      if (Boolean(validate.parentNode) !== editable) {
+        if (editable) bar.appendChild(validate);
+        else validate.remove();
+      }
       save.disabled = !dirty;
       validate.disabled = dirty || view.state !== 'draft' || !!view.missing || !!view.request;
       const flaw = refusal || (dirty ? null : view.missing);

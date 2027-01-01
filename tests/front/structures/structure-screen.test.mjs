@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { installFakeDom } from '../decks/fake-dom.mjs';
 
 installFakeDom(() => ({ body: {} }));
@@ -447,17 +446,17 @@ test('the purpose field says who reads it', async () => {
   assert.match(view.querySelector('.st-panel').textContent, /Les agents lisent cette phrase pour savoir à qui s’adresser\./);
 });
 
-test('a phone offers neither Save nor Validate, and still shows why a request was refused', async () => {
-  const css = readFileSync(new URL('../../../web/css/structures.css', import.meta.url), 'utf8');
-  const narrow = css.slice(css.indexOf('@media (max-width: 760px)'));
-  assert.match(narrow, /#view-structures \.st-acts \{ display: none; \}/);
+test('a phone offers no Validate, and still shows why a request was refused', async () => {
   const { load } = source;
   const wide = globalThis.matchMedia;
   source.load = async () => ({ ...server.view, state: 'draft', request: { state: 'refused', reason: 'Too many seats.' } });
   globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
   await freshSheet();
+  assert.equal(Boolean(act('validate')), false);
   assert.equal(view.querySelector('.st-notice').hidden, false);
   assert.match(view.querySelector('.st-notice').textContent, /Too many seats\./);
   globalThis.matchMedia = wide;
+  await freshSheet();
+  assert.equal(Boolean(act('validate')), true);
   source.load = load;
 });
