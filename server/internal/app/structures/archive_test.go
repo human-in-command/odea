@@ -2,6 +2,7 @@ package structures
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -32,7 +33,11 @@ func TestAStructureIsArchivedAndRestoredWithNothingLost(t *testing.T) {
 		t.Fatalf("remove: %v", err)
 	}
 
+	store.signals = nil
 	shown, err := service.Archive(ctx, alice, structure, "Unused")
+	if !slices.Equal(store.signals, []string{"user_1 structures.changed"}) {
+		t.Errorf("signals = %v", store.signals)
+	}
 	if err != nil || shown.Record.ArchivedAt == nil || shown.Version.Number != 1 {
 		t.Fatalf("archived = %+v, %v", shown.Record, err)
 	}
