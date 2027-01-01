@@ -45,7 +45,7 @@ Choose this to keep files apart, and nothing more.
    sudo chmod 700 /home/agents
    ```
 
-3. Sign in as that account, run the line given by **Machines**, and give the machine a name of its own.
+3. Open a shell as that account with `sudo -iu agents`, run the line given by **Machines**, and give the machine a name of its own: both accounts propose the name of the computer, and Odea refuses it the second time.
 
 ## Limit what an agent does without asking
 
