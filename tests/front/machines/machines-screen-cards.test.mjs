@@ -79,3 +79,25 @@ test('bold words come from the catalogue, and the first newer version is announc
   assert.deepEqual(P.updateOf([{ tool: 'pi', version: '1', available_version: '1' }, { tool: 'codex', version: '1', available_version: '2' }]),
     { tool: 'codex', version: '2' });
 });
+
+test('unfolding a right closes the one already open on that machine, and a second click folds it', () => {
+  assert.deepEqual(P.toggledRight({ 2: 'new' }, 1, 'launch'), { 1: 'launch', 2: 'new' });
+  assert.deepEqual(P.toggledRight({ 1: 'launch', 2: 'new' }, 1, 'new'), { 1: 'new', 2: 'new' });
+  assert.deepEqual(P.toggledRight({ 1: 'new', 2: 'new' }, 1, 'new'), { 2: 'new' });
+});
+
+test('an unfolded list keeps its rows in place and leaves out what was dismissed or has gone', () => {
+  const repos = [
+    { key: 'c', name: 'c' }, { key: 'b', name: 'b', launch_state: 'to_approve' }, { key: 'a', name: 'a', checked: true },
+    { key: 'x', name: 'x', ignored: true }, { key: 'y', name: 'y', missing: true },
+  ];
+  assert.deepEqual(P.listedProjects(repos, undefined).map((repo) => repo.key), ['a', 'b', 'c']);
+  assert.deepEqual(P.listedProjects(repos, ['c', 'b', 'a']).map((repo) => repo.key), ['c', 'b', 'a']);
+});
+
+test('the address of an opened machine reads back to its id', () => {
+  assert.deepEqual(P.openedTarget(['m', '12']), { machine: '12' });
+  assert.equal(P.openedPath(12), '/machines/m/12');
+  assert.equal(P.openedTarget(['tools']), null);
+  assert.equal(P.openedTarget(['m', '%']), null);
+});

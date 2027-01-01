@@ -331,17 +331,30 @@ func TestStructureTextsChangeKeyPG(t *testing.T) {
 		t.Fatalf("create a crew: %v", err)
 	}
 	for _, reason := range []string{"", "Opening"} {
-		if err := bench.crews.RecordStructureChange(ctx, bench.user, domain.StructureChangeRecord{
-			StructureID: structure, Version: 1, Gesture: domain.CrewChangeValidate, Reason: reason, CreatedAt: bench.now,
+		if _, err := bench.crews.RecordStructureChange(ctx, bench.user, domain.StructureChangeRecord{
+			StructureID: structure, Version: 1, Gesture: domain.CrewChangeValidate, State: domain.StructureChangeApplied, Reason: reason, CreatedAt: bench.now,
 		}); err != nil {
 			t.Fatalf("record a change: %v", err)
 		}
 	}
 
+	asked, err := bench.crews.RecordStructureChange(ctx, bench.user, domain.StructureChangeRecord{
+		StructureID: structure, Version: 1, Gesture: domain.CrewChangeInstall, State: domain.StructureChangePending,
+		Setup: &domain.StructureChangeSetup{Name: "Bakery", Mode: domain.CrewObserves}, CreatedAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("record a request: %v", err)
+	}
+	if err := bench.crews.CloseStructureChange(ctx, bench.user, domain.StructureChangeRecord{
+		ID: asked, State: domain.StructureChangeRefused, Answer: &domain.StructureChangeAnswer{Reason: "Too many", AnsweredAt: bench.now},
+	}, bench.now); err != nil {
+		t.Fatalf("record an answer: %v", err)
+	}
+
 	withoutText := map[string]int{"structure_changes": 1}
 	rewrite := func(target domain.ContentReencryptTarget, ring domain.SecretKeyRing, keyID *string) {
 		t.Helper()
-		for table, rows := range map[string]int{"structure_versions": 2, "crews": 1, "structure_changes": 1} {
+		for table, rows := range map[string]int{"structure_versions": 2, "crews": 1, "structure_changes": 2, "structure_change_answers": 1} {
 			res, err := postgres.NewContentRepo(bench.pool).ReencryptTableBatch(ctx, table, target, ring, contentports.ContentBatchCursor{}, 10, true)
 			if err != nil || res.Resealed+res.Decrypted != rows || res.Unreadable != 0 {
 				t.Fatalf("rewrite %s: %+v, %v, want %d rows", table, res, err, rows)
@@ -366,7 +379,8 @@ func TestStructureTextsChangeKeyPG(t *testing.T) {
 		if found, err := crews.GetCrew(ctx, bench.user, crew); err != nil || found.Name != "Shop" {
 			t.Errorf("crew = %+v, %v", found, err)
 		}
-		if changes, err := crews.ListStructureChanges(ctx, bench.user, structure); err != nil || len(changes) != 2 || changes[0].Reason != "Opening" || changes[1].Reason != "" {
+		if changes, err := crews.ListStructureChanges(ctx, bench.user, structure); err != nil || len(changes) != 3 || changes[0].Setup.Name != "Bakery" || changes[0].Answer.Reason != "Too many" ||
+			changes[1].Reason != "Opening" || changes[2].Reason != "" {
 			t.Errorf("changes = %+v, %v", changes, err)
 		}
 	}

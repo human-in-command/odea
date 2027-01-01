@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import { DICT, currentAppLanguage, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.ts';
 import {
+  countedSince,
   EXPLORE_METRICS,
   EXPLORE_ORIGINS,
   MEASURE_META,
@@ -770,4 +771,13 @@ test('usage.js mounts mountUsageExplore into #usage-explore-slot alongside #usag
       else globalThis.window = prevWindow;
     }
   });
+});
+
+test('the 30 and 90 day periods say since when they count only when data starts inside them', () => {
+  const since = '2027-01-01T00:00:00Z';
+  const later = '2027-01-20T10:00:00Z';
+  for (const window of ['30d', '90d']) assert.equal(countedSince(window, since, later)?.toISOString(), '2027-01-20T10:00:00.000Z');
+  assert.equal(countedSince('30d', later, since), null);
+  assert.equal(countedSince('7d', since, later), null);
+  assert.equal(countedSince('90d', since, null), null);
 });

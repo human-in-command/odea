@@ -228,6 +228,7 @@ export const TEXTS: Record<string, string> = {
   'structures.about_name': 'Nom',
   'structures.about_open': 'Nom et rôle de la structure',
   'structures.purpose': 'À quoi elle sert',
+  'structures.purpose_note': 'Les agents lisent cette phrase pour savoir à qui s’adresser.',
   'structures.purpose_example': 'Répond aux clients et suit leurs demandes.',
   'structures.template_most': '{name} : au plus {count}',
   'structures.template_free': '{name} : sans limite propre',

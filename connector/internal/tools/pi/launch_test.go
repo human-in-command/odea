@@ -106,11 +106,11 @@ func TestLocalSubscriptionLaunchAndNextTurn(t *testing.T) {
 	repo := filepath.Join(a.Home, "repo")
 	var firstArgv []string
 	orig := a.LaunchFile
-	a.LaunchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+	a.LaunchFile = func(argv []string, folder string, env []string, input, output, errs string) (currentTurn, error) {
 		if firstArgv == nil {
 			firstArgv = append([]string(nil), argv...)
 		}
-		return orig(argv, folder, env, output, errs)
+		return orig(argv, folder, env, input, output, errs)
 	}
 	launched, err := a.Launch(contract.Launch{
 		Folder:      repo,
@@ -181,9 +181,9 @@ func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
 		}
 		var launchEnv []string
 		orig := a.LaunchFile
-		a.LaunchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+		a.LaunchFile = func(argv []string, folder string, env []string, input, output, errs string) (currentTurn, error) {
 			launchEnv = append([]string(nil), env...)
-			return orig(argv, folder, env, output, errs)
+			return orig(argv, folder, env, input, output, errs)
 		}
 		launched, err := a.Launch(contract.Launch{
 			Folder:      repo,

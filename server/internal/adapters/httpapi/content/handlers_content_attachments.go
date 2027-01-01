@@ -34,12 +34,7 @@ func (h *Handler) handleUploadAttachment(w http.ResponseWriter, r *http.Request)
 
 func (h *Handler) handleUIUploadAttachment(writer http.ResponseWriter, request *http.Request) {
 	clearWriteDeadline(writer)
-	input, err := extractUIAttachmentUpload(writer, request)
-	if err != nil {
-		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return
-	}
-	h.finishUploadAttachment(writer, request, input)
+	h.finishUploadAttachment(writer, request, extractRawAttachment(writer, request, request.Header.Get("Content-Type")))
 }
 
 func (h *Handler) finishUploadAttachment(writer http.ResponseWriter, request *http.Request, in contentapp.UploadAttachmentInput) {
@@ -79,19 +74,6 @@ func extractAttachmentUpload(w http.ResponseWriter, r *http.Request) (contentapp
 		return extractJSONAttachment(w, r)
 	default:
 		return extractRawAttachment(w, r, rawCT), nil
-	}
-}
-
-func extractUIAttachmentUpload(writer http.ResponseWriter, request *http.Request) (contentapp.UploadAttachmentInput, error) {
-	rawCT := request.Header.Get("Content-Type")
-	mediaType, _, _ := mime.ParseMediaType(rawCT)
-	switch strings.ToLower(strings.TrimSpace(mediaType)) {
-	case "multipart/form-data":
-		return extractMultipartAttachment(writer, request)
-	case "application/json":
-		return extractUIJSONAttachment(writer, request)
-	default:
-		return extractRawAttachment(writer, request, rawCT), nil
 	}
 }
 
@@ -161,19 +143,6 @@ func extractMultipartAttachment(w http.ResponseWriter, r *http.Request) (content
 		Release:            func() { _ = file.Close() },
 		SkipCarrierMessage: !carrier,
 	}, nil
-}
-
-func extractUIJSONAttachment(writer http.ResponseWriter, request *http.Request) (contentapp.UploadAttachmentInput, error) {
-	var body struct {
-		Name        string `json:"name"`
-		ContentType string `json:"content_type"`
-		DataBase64  string `json:"data_base64"`
-		Carrier     *bool  `json:"carrier"`
-	}
-	if err := httpx.DecodeJSON(writer, request, &body, apiv3.AttachmentMaxBytes+1<<20); err != nil {
-		return contentapp.UploadAttachmentInput{}, err
-	}
-	return finishJSONAttachment(request, body.Name, body.ContentType, body.DataBase64, body.Carrier)
 }
 
 func extractJSONAttachment(w http.ResponseWriter, r *http.Request) (contentapp.UploadAttachmentInput, error) {

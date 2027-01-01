@@ -68,6 +68,14 @@ type removeCrewBody struct {
 	decisionBody
 }
 
+type acceptStructureRequestBody struct {
+	decisionBody
+}
+
+type refuseStructureRequestBody struct {
+	Reason string `json:"reason" api:"max=500"`
+}
+
 type switchCrewModeBody struct {
 	Mode   domain.CrewMode `json:"mode" api:"required"`
 	Reason string          `json:"reason" api:"max=500"`

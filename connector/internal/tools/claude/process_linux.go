@@ -10,7 +10,7 @@ import (
 )
 
 // Own session: the process survives a restart of the connector.
-func startDetached(cmd []string, folder string, env []string, output, errs string) (int, error) {
+func startDetached(cmd []string, folder string, env []string, input, output, errs string) (int, error) {
 	if len(cmd) == 0 {
 		return 0, errors.New("empty command")
 	}
@@ -27,7 +27,7 @@ func startDetached(cmd []string, folder string, env []string, output, errs strin
 	c := exec.Command(cmd[0], cmd[1:]...)
 	c.Dir, c.Env, c.Stdout, c.Stderr = folder, env, so, se
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := c.Start(); err != nil {
+	if err := startOn(c, input); err != nil {
 		return 0, err
 	}
 	go func() { _ = c.Wait() }() // no zombie

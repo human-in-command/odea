@@ -28,8 +28,12 @@ func (s *Service) shelve(ctx context.Context, actor domain.Actor, structureID in
 		if err != nil {
 			return err
 		}
-		if _, err := s.allow(txCtx, editor, domain.StructureChangeRequest{Gesture: gesture}); err != nil {
+		caller, err := s.callerOf(txCtx, editor)
+		if err != nil {
 			return err
+		}
+		if refusal := caller.AskChange(domain.StructureChangeRequest{Gesture: gesture}).ChangeRefusal(); refusal != nil {
+			return refusal
 		}
 		archivedAt, err := s.checkShelving(txCtx, record, gesture, reason)
 		if err != nil {
@@ -38,12 +42,16 @@ func (s *Service) shelve(ctx context.Context, actor domain.Actor, structureID in
 		if err := s.structures.SetStructureArchived(txCtx, editor.OwnerUserID, structureID, archivedAt); err != nil {
 			return err
 		}
-		version := domain.StructureVersion{StructureID: structureID, Number: record.LastVersion}
-		return s.record(txCtx, editor, gesture, version, reason)
+		target := domain.StructureVersion{StructureID: structureID, Number: record.LastVersion}
+		change := crewChange{record: s.newChange(editor, gesture, target, 0, reason), target: target}
+		if _, err := s.changes.RecordStructureChange(txCtx, editor.OwnerUserID, change.record); err != nil {
+			return err
+		}
+		return s.closeOutdated(txCtx, editor.OwnerUserID, change)
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.view(ctx, editor, structureID, 0)
+	return s.tellAndView(ctx, editor, structureID, 0, nil)
 }
 
 func (s *Service) checkShelving(ctx context.Context, record domain.StructureRecord, gesture domain.CrewChangeGesture,

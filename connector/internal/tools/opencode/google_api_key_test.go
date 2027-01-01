@@ -238,7 +238,7 @@ func newGoogleAPITestAgent(
 			return strings.EqualFold(provider, "google") && prov != nil && prov.HasAPIAccounts()
 		},
 	)
-	agent.Start = func(argv []string, folder string, env []string) (turnspine.Turn, error) {
+	agent.Start = func(argv []string, folder string, env []string, input string) (turnspine.Turn, error) {
 		val, ok := envLookup(env, "GOOGLE_GENERATIVE_AI_API_KEY")
 		inv := recordedOpenCodeInvocation{
 			argv:     append([]string(nil), argv...),

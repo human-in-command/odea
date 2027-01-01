@@ -455,3 +455,9 @@ test('a phone reads a seat, and launches or places an agent in it', async () => 
   globalThis.matchMedia = wide;
   source.load = load;
 });
+
+test('the purpose field says who reads it', async () => {
+  await freshSheet();
+  view.querySelectorAll('button').find((button) => button.dataset.list === 'about').click();
+  assert.match(view.querySelector('.st-panel').textContent, /Les agents lisent cette phrase pour savoir à qui s’adresser\./);
+});
