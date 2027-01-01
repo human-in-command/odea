@@ -3,6 +3,7 @@ package structures
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -23,9 +24,25 @@ type fixedClock struct{}
 
 func (fixedClock) Now() time.Time { return testNow }
 
-type directTx struct{ ports.TxManager }
+type memoryTx struct {
+	ports.TxManager
+	store *memoryStore
+}
 
-func (directTx) WithinTx(ctx context.Context, run func(context.Context) error) error { return run(ctx) }
+func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error) error {
+	before := *tx.store
+	before.records, before.crews, before.changes = slices.Clone(before.records), slices.Clone(before.crews), slices.Clone(before.changes)
+	before.versions, before.told = maps.Clone(before.versions), maps.Clone(before.told)
+	for structureID, versions := range before.versions {
+		before.versions[structureID] = slices.Clone(versions)
+	}
+	err := run(ctx)
+	if err != nil {
+		before.locked = tx.store.locked
+		*tx.store = before
+	}
+	return err
+}
 
 type memoryStore struct {
 	records  []domain.StructureRecord
@@ -118,7 +135,7 @@ func (store *memoryStore) ReadableDocumentTitles(_ context.Context, _ int64, doc
 func newBench() (*Service, *memoryStore) {
 	store := &memoryStore{versions: map[int64][]domain.StructureVersion{}, titles: map[int64]string{7: "House rules"}, told: map[int64]string{}}
 	store.caller.Sessions = []int64{helper.SessionID}
-	return NewService(directTx{}, Stores{
+	return NewService(memoryTx{store: store}, Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store,
 	}, fixedClock{}), store
 }
