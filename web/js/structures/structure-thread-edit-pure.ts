@@ -6,7 +6,8 @@ export type ThreadChange =
   | { field: 'name' | 'goal'; value: string }
   | { field: 'temporary'; value: boolean }
   | { field: 'woken'; party: Party; value: boolean }
-  | { field: 'enters' | 'leaves'; party: Party }
+  | { field: 'joins' | 'enters' | 'leaves'; party: Party }
+  | { field: 'pin' | 'unpin'; document: string }
   | { field: 'opener'; seat: string; value: boolean }
   | { field: 'wakeup_add'; value: Wakeup }
   | { field: 'wakeup_remove'; index: number }
@@ -66,6 +67,12 @@ export function editThread(plan: Plan, key: string, change: ThreadChange): Plan 
         (participant.party === change.party.party && participant.seat === change.party.seat
           ? { ...participant, woken_by_all: change.value }
           : participant)) }));
+    case 'joins':
+      return join(plan, key, change.party);
+    case 'pin':
+      return replace(plan, key, (held) => ({ ...held, documents: [...(held.documents || []).filter((entry) => entry !== change.document), change.document] }));
+    case 'unpin':
+      return replace(plan, key, (held) => ({ ...held, documents: (held.documents || []).filter((entry) => entry !== change.document) }));
     case 'enters':
       return join(plan, key, change.party, 'may_enter');
     case 'leaves':

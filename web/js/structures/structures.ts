@@ -2,9 +2,9 @@ import { appendAll, clear, h } from '../core/core-dom.ts';
 import { paintAbout } from './structure-about.ts';
 import type { Archiving } from './structure-about.ts';
 import { archivedSection, paintStructures } from './structure-catalog.ts';
-import type { Shelf } from './structure-catalog.ts';
+import { forgetReason, shelfOf } from './structure-shelf.ts';
+import type { ShelfHost } from './structure-shelf.ts';
 import { archivedLines, chooseStructure, structureLines } from './structure-catalog-pure.ts';
-import type { StructureLine } from './structure-catalog-pure.ts';
 import type { About } from './structure-about.ts';
 import { acts, flawNode, flawOf } from './structure-acts.ts';
 import type { Acts } from './structure-acts.ts';
@@ -20,13 +20,13 @@ import { chosenCrew } from './structure-lists-pure.ts';
 import type { VersionEntry } from './structure-lists-pure.ts';
 import { sheetLayout, spotBetween } from './structure-placement-pure.ts';
 import type { SheetLayout } from './structure-placement-pure.ts';
-import { addSeat, addThread, join, partyOf, removableSeat, removeSeat, removeThread, sameParty } from './structure-plan-pure.ts';
+import { addSeat, addThread, allThreads, freeKey, join, partyOf, removableSeat, removeSeat, removeThread, sameParty } from './structure-plan-pure.ts';
 import type { Party } from './structure-plan-pure.ts';
 import { createSheet } from './structure-sheet.ts';
 import type { Sheet } from './structure-sheet.ts';
 import { paintSeatForm } from './structure-seat-form.ts';
 import { source } from './structure-source.ts';
-import type { Flaw, Loaded } from './structure-source.ts';
+import type { Flaw, Loaded, Pinnable } from './structure-source.ts';
 import { editThread } from './structure-thread-edit-pure.ts';
 import { paintThreadForm } from './structure-thread-form.ts';
 import { toolbar } from './structure-toolbar.ts';
@@ -73,9 +73,7 @@ interface Screen {
 
 let screen: Screen | null = null;
 let crewShown: number | null = null;
-let shelfOpen = false;
-let shelfFailure = '';
-let reasons: Record<number, string> = {};
+let library: Pinnable[] | null = null;
 
 const phone = (): boolean => matchMedia(PHONE).matches;
 const viewSize = (stage: HTMLElement): Size => ({ width: stage.clientWidth, height: stage.clientHeight });
@@ -130,7 +128,7 @@ function paintList(shown: Screen): void {
     return paintAbout(shown.panel, { name, purpose }, editable(), (next) => describe(shown, next), close,
       editable() ? archivingOf(shown) : null);
   }
-  if (shown.list === 'structures') return paintStructures(shown.panel, structureLines(), shown.view.id, shown.dirty, (id) => void openStructure(id), close, shelfOf(() => paintList(shown)));
+  if (shown.list === 'structures') return paintStructures(shown.panel, structureLines(), shown.view.id, shown.dirty, (id) => void openStructure(id), close, shelfOf(shelfHost, () => paintList(shown)));
   if (shown.list === 'versions') return paintVersions(shown.panel, shown.versions, crews, version, shown.versionsFailed, close);
   paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => {
     crewShown = id;
@@ -140,37 +138,7 @@ function paintList(shown: Screen): void {
   }, close, shown.view.structure.plan, shown.dirty ? null : version);
 }
 
-function shelfOf(repaint: () => void): Shelf {
-  const act = (gesture: () => Promise<unknown>): void => {
-    shelfFailure = '';
-    void gesture().then(loadStructures).catch((error: unknown) => { shelfFailure = flawOf(error).why; }).then(repaint);
-  };
-  return {
-    lines: archivedLines(),
-    reasons,
-    open: shelfOpen,
-    failure: shelfFailure,
-    toggle: () => {
-      shelfOpen = !shelfOpen;
-      repaint();
-      if (shelfOpen) void readReasons().then(repaint);
-    },
-    restore: editable() ? (id) => act(() => source.restore(id)) : null,
-    duplicate: editable() ? (line) => act(() => duplicate(line)) : null,
-  };
-}
-
-async function readReasons(): Promise<void> {
-  const missing = archivedLines().filter((line) => reasons[line.id] === undefined);
-  const read = await Promise.all(missing.map((line) => source.archiveReason(line.id).then((why) => [line.id, why] as const, () => null)));
-  reasons = { ...reasons, ...Object.fromEntries(read.filter((entry) => !!entry)) };
-}
-
-async function duplicate(line: StructureLine): Promise<void> {
-  const copy = await source.duplicate(line.id, tp('structures.copy_name', { name: line.name }).slice(0, 100));
-  chooseStructure(copy.id);
-  crewShown = null;
-}
+const shelfHost: ShelfHost = { editable: () => editable(), reload: () => loadStructures(), opened: () => { crewShown = null; } };
 
 function archivingOf(shown: Screen): Archiving {
   const { id } = shown.view;
@@ -183,7 +151,7 @@ function archivingOf(shown: Screen): Archiving {
       } catch (error) {
         return flawOf(error).why;
       }
-      delete reasons[id];
+      forgetReason(id);
       screen = null;
       await loadStructures();
       return '';
@@ -293,7 +261,7 @@ async function send(shown: Screen, request: (view: Loaded, confirm?: boolean) =>
     const answer = await request(sent, confirm);
     const edited = editedSince(shown, sent);
     const { name, purpose, plan, layout } = shown.view.structure;
-    shown.view = withCrew(edited ? { ...answer, structure: { ...answer.structure, name, purpose, plan, ...(layout ? { layout } : {}) } } : answer);
+    shown.view = withCrew(edited ? { ...answer, documents: { ...shown.view.documents, ...answer.documents }, structure: { ...answer.structure, name, purpose, plan, ...(layout ? { layout } : {}) } } : answer);
     shown.dirty = edited;
     shown.facts = heldFacts(answer);
     shown.refusal = null;
@@ -339,7 +307,29 @@ function paintThread(shown: Screen, key: string): void {
   if (!editable()) return paintThreadPanel(shown.panel, held.thread, !!held.temporary, plan, close, shown.view.documents);
   paintThreadForm(shown.panel, held.thread, !!held.temporary, plan, (change) => {
     apply(shown, editThread(shown.view.structure.plan, key, change), change.field !== 'name' && change.field !== 'goal');
-  }, () => remove(shown, removeThread(shown.view.structure.plan, key)), close, shown.view.documents);
+  }, () => remove(shown, removeThread(shown.view.structure.plan, key)), close, shown.view.documents, library || [],
+  (found) => pin(shown, key, found));
+  if (!library) void readLibrary(shown);
+}
+
+async function readLibrary(shown: Screen): Promise<void> {
+  library = [];
+  try {
+    library = await source.library();
+  } catch {
+    library = null;
+    return;
+  }
+  if (shown.selected?.startsWith('thread:') && !shown.panel.contains(document.activeElement)) paintChosen(shown);
+}
+
+function pin(shown: Screen, thread: string, found: Pinnable): void {
+  const { documents, structure } = shown.view;
+  const { plan } = structure;
+  const known = Object.keys(documents).find((key) => documents[key]?.id === found.id);
+  const key = known || freeKey('document', [...Object.keys(documents), ...allThreads(plan).flatMap((held) => held.documents || [])]);
+  shown.view = { ...shown.view, documents: { ...documents, [key]: found } };
+  apply(shown, editThread(plan, thread, { field: 'pin', document: key }), true);
 }
 
 function paintChosen(shown: Screen): void {
@@ -550,7 +540,7 @@ export async function loadStructures(): Promise<void> {
     screen = null;
     const paintEmpty = (): void => {
       if (screen) return;
-      appendAll(clear(el), [emptySheet(phone() ? null : () => start(el), archivedSection(shelfOf(paintEmpty), false))]);
+      appendAll(clear(el), [emptySheet(phone() ? null : () => start(el), archivedSection(shelfOf(shelfHost, paintEmpty), false))]);
     };
     paintEmpty();
     return;

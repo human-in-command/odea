@@ -1,11 +1,11 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { readCount, readDuration } from './structure-edit-pure.ts';
-import type { SeatChange } from './structure-edit-pure.ts';
-import { choice, entry } from './structure-fields.ts';
+import { REQUESTERS, readCount, readDuration } from './structure-edit-pure.ts';
+import type { Requester, SeatChange } from './structure-edit-pure.ts';
+import { adder, chips, choice, entry, removal } from './structure-fields.ts';
 import { LEVELS, duration } from './structure-model-pure.ts';
 import type { Level, Plan, Seat } from './structure-model-pure.ts';
-import { field, head, requested } from './structure-panel.ts';
+import { field, head } from './structure-panel.ts';
 
 type Send = (change: SeatChange) => void;
 
@@ -54,6 +54,44 @@ function opens(seat: Seat, send: Send): HTMLElement {
     }) : null);
 }
 
+function aboveSelect(seat: Seat, plan: Plan, send: Send): HTMLElement {
+  const options = [['', tp('structures.party_owner')], ...plan.seats.filter((other) => other.key !== seat.key).map((other) => [other.key, other.name])];
+  const select = h('select', { class: 'st-entry st-grow', dataset: { field: 'above' }, 'aria-label': tp('structures.above') },
+    options.map(([value, text]) => h('option', { value, selected: value === (seat.above || ''), text }))) as HTMLSelectElement;
+  select.value = seat.above || '';
+  select.addEventListener('change', () => send({ field: 'above', value: select.value }));
+  return select;
+}
+
+function temporaryRows(seat: Seat, plan: Plan, send: Send): unknown[] {
+  const opened = seat.opens_threads?.templates || [];
+  const requesting = seat.opens_threads?.on_request_of || [];
+  if (!seat.opens_threads?.total && !opened.length && !requesting.length) return [];
+  const templates = plan.templates || [];
+  const nameOf = (key: string): string => templates.find((thread) => thread.key === key)?.name || key;
+  const requesterName = (requester: Requester): string => tp(`structures.party_${requester}`);
+  return [
+    opened.map(({ template, at_most }, index) => {
+      const label = `${tp('structures.at_most')} ${nameOf(template)}`;
+      const count = entry(`at_most:${index}`, at_most === undefined ? '' : String(at_most), label, (text) => {
+        const read = readCount(text, 1);
+        send({ field: 'at_most', template, value: read });
+        return read === undefined ? '' : String(read);
+      });
+      return h('div', { class: 'st-line-of st-tight st-temporary' }, h('span', { class: 'st-grow', text: nameOf(template) }),
+        h('span', { text: tp('structures.at_most') }), count,
+        removal(`temporary:${index}`, `${tp('structures.remove')} ${nameOf(template)}`, () => send({ field: 'temporary', template, value: false })));
+    }),
+    adder('temporary_add', tp('structures.add_temporary'),
+      templates.filter((thread) => !opened.some((held) => held.template === thread.key)).map((thread) => [thread.key, thread.name]),
+      (template) => send({ field: 'temporary', template, value: true })),
+    h('p', { class: 'st-note', text: tp('structures.who_asks') }),
+    chips('requester', requesting.map((requester) => [requesterName(requester), () => send({ field: 'requester', requester, value: false })] as const),
+      adder('requester_add', tp('structures.add'), REQUESTERS.filter((requester) => !requesting.includes(requester))
+        .map((requester) => [requester, requesterName(requester)]), (requester) => send({ field: 'requester', requester: requester as Requester, value: true }))),
+  ];
+}
+
 export function paintSeatForm(panel: HTMLElement, seat: Seat, send: Send, onRemove: (() => void) | null, onClose: () => void, plan: Plan): void {
   clear(panel);
   const brief = h('textarea', { class: 'st-entry', rows: '4', maxlength: '1500', dataset: { field: 'brief' }, 'aria-label': tp('structures.brief') }) as HTMLTextAreaElement;
@@ -68,6 +106,7 @@ export function paintSeatForm(panel: HTMLElement, seat: Seat, send: Send, onRemo
   appendAll(panel, [
     head(seat.name, onClose),
     field(tp('structures.seat_name'), name),
+    field(tp('structures.above'), aboveSelect(seat, plan, send)),
     field(tp('structures.brief'), brief, h('p', { class: 'st-note', text: tp('structures.brief_note') })),
     field(tp('structures.level'), h('div', { class: 'st-line-of' },
       levelSelect('lowest', seat.levels.lowest || '', send), levelSelect('highest', seat.levels.highest, send))),
@@ -75,7 +114,7 @@ export function paintSeatForm(panel: HTMLElement, seat: Seat, send: Send, onRemo
     seat.held_by === 1 ? null : field(tp('structures.boost_optional'), h('div', { class: 'st-line-of' },
       tp('structures.boost_before'), counter('reinforce_at', seat, 1, tp('structures.boost_optional'), send), tp('structures.boost_after'))),
     h('hr'),
-    field(tp('structures.opens_threads'), opens(seat, send), requested(seat, plan)),
+    field(tp('structures.opens_threads'), opens(seat, send), temporaryRows(seat, plan, send)),
     h('div', { class: 'st-line-of' }, tp('structures.under_before'),
       counter('sessions_under', seat, 0, tp('structures.cell_under'), send), tp('structures.under_after')),
     h('div', { class: 'st-line-of' }, tp('structures.asks_you'),

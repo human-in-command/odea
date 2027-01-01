@@ -10,7 +10,14 @@ export type SeatChange =
   | { field: 'opens'; value: number | 'unlimited' }
   | { field: 'questions_owner'; value: boolean }
   | { field: 'answer_within'; value: string }
-  | { field: 'sessions_end'; value: Seat['sessions_end'] };
+  | { field: 'sessions_end'; value: Seat['sessions_end'] }
+  | { field: 'above'; value: string }
+  | { field: 'temporary'; template: string; value: boolean }
+  | { field: 'at_most'; template: string; value: number | undefined }
+  | { field: 'requester'; requester: Requester; value: boolean };
+
+export type Requester = 'owner_agents' | 'outside';
+export const REQUESTERS: readonly Requester[] = ['owner_agents', 'outside'];
 
 const NAME_MAX = 100;
 const BRIEF_MAX = 1500;
@@ -28,6 +35,28 @@ export function readCount(text: string, least: number): number | undefined {
 }
 
 const rank = (level: Level): number => LEVELS.indexOf(level);
+
+type Opening = NonNullable<Seat['opens_threads']>;
+
+const openingsOf = (seat: Seat): Opening => seat.opens_threads || { total: 0 };
+
+function temporaries(seat: Seat, template: string, opens: boolean): Opening {
+  const held = openingsOf(seat);
+  const others = (held.templates || []).filter((entry) => entry.template !== template);
+  return { ...held, total: held.total || (opens ? 1 : 0), templates: opens ? [...others, { template }] : others };
+}
+
+function atMost(seat: Seat, template: string, count: number | undefined): Opening {
+  const held = openingsOf(seat);
+  return { ...held, templates: (held.templates || []).map((entry) => (entry.template !== template ? entry
+    : { template, ...(count === undefined ? {} : { at_most: count }) })) };
+}
+
+function requesters(seat: Seat, requester: Requester, asks: boolean): Opening {
+  const held = openingsOf(seat);
+  const others = (held.on_request_of || []).filter((entry) => entry !== requester);
+  return { ...held, on_request_of: asks ? [...others, requester] : others };
+}
 
 function changed(seat: Seat, change: SeatChange): Seat {
   const next = { ...seat };
@@ -68,6 +97,19 @@ function changed(seat: Seat, change: SeatChange): Seat {
       break;
     case 'sessions_end':
       next.sessions_end = change.value;
+      break;
+    case 'above':
+      if (change.value) next.above = change.value;
+      else delete next.above;
+      break;
+    case 'temporary':
+      next.opens_threads = temporaries(seat, change.template, change.value);
+      break;
+    case 'at_most':
+      next.opens_threads = atMost(seat, change.template, change.value);
+      break;
+    case 'requester':
+      next.opens_threads = requesters(seat, change.requester, change.value);
       break;
   }
   return next;

@@ -300,6 +300,9 @@
 #view-structures textarea.st-entry { width: 100%; resize: vertical; line-height: 1.4; }
 
 #view-structures .st-grow { flex: 1; min-width: 0; }
+#view-structures .st-toggles { flex-wrap: wrap; }
+#view-structures .st-temporary input.st-entry { width: 56px; }
+#view-structures .st-temporary .st-grow { flex: 1; }
 #view-structures .st-wakeup-new { display: flex; flex-direction: column; gap: 6px; }
 #view-structures .st-wakeup-new .st-entry { box-sizing: border-box; width: 100%; text-align: left; }
 #view-structures .st-wakeup-new .btn { align-self: flex-start; }

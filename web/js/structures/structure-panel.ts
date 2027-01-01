@@ -51,26 +51,24 @@ export function paintThreadPanel(panel: HTMLElement, thread: PlanThread, tempora
   ]);
 }
 
-export function requested(seat: Seat, plan: Plan): unknown[] {
-  if (!seat.opens_threads?.total) return [];
-  const requesters = (seat.opens_threads?.on_request_of || []).map((party) => tp(`structures.party_${party}`));
-  const templates = (seat.opens_threads?.templates || []).map((opening) => {
+export function temporariesText(seat: Seat, plan: Plan): string {
+  const opened = (seat.opens_threads?.templates || []).map((opening) => {
     const name = plan.templates?.find((thread) => thread.key === opening.template)?.name || opening.template;
     return tp(opening.at_most === undefined ? 'structures.template_free' : 'structures.template_most', { name, count: opening.at_most });
   });
-  return [
-    requesters.length ? h('p', { class: 'st-note', text: tp('structures.opens_for', { names: requesters.join(', ') }) }) : null,
-    templates.length ? chips(templates) : null,
-  ];
+  const requesters = (seat.opens_threads?.on_request_of || []).map((party) => tp(`structures.party_${party}`));
+  const asked = requesters.length ? tp('structures.opens_for', { names: requesters.join(', ') }) : '';
+  return [opened.join(', '), asked].filter(Boolean).join(' · ');
 }
 
 export function paintPanel(panel: HTMLElement, seat: Seat, holders: Record<string, number> | undefined, plan: Plan, onClose: () => void): void {
   clear(panel);
   appendAll(panel, [
     head(seat.name, onClose),
+    field(tp('structures.above'), h('span', { text: plan.seats.find((other) => other.key === seat.above)?.name || tp('structures.party_owner') })),
+    temporariesText(seat, plan) ? field(tp('structures.temporary_threads_title'), h('span', { text: temporariesText(seat, plan) })) : null,
     field(tp('structures.brief'), h('p', { class: 'st-brief-full', text: seat.brief || '—' }), h('p', { class: 'st-note', text: tp('structures.brief_note') })),
     field(tp('structures.level'), gauge(seat)),
     cells(seat, holders),
-    requested(seat, plan),
   ]);
 }

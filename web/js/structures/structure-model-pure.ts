@@ -33,6 +33,7 @@ export interface PlanThread extends SheetThread {
 export interface Plan extends SheetPlan { seats: readonly Seat[]; threads?: readonly PlanThread[]; templates?: readonly PlanThread[] }
 export type Documents = Readonly<Record<string, { id: number; title?: string }>>;
 export const documentName = (key: string, documents: Documents): string => documents[key]?.title || key;
+export const WEEKDAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 export interface Structure { name: string; purpose: string; plan: Plan; layout?: SheetLayout }
 export interface StructureView { structure: Structure; state: 'draft' | 'validated'; holders?: Record<string, number> }
@@ -106,7 +107,7 @@ export function openers(thread: PlanThread, plan: Plan): Seat[] {
 function wakeupMoment(wakeup: Wakeup): string {
   if (wakeup.after) return tp('structures.wakeup_after', { time: duration(wakeup.after) });
   if (wakeup.every) return tp('structures.wakeup_every', { time: duration(wakeup.every) });
-  const days = wakeup.days?.length ? wakeup.days.map((day) => tp(`structures.day_${day}`)).join(', ') : tp('structures.day_all');
+  const days = wakeup.days?.length && wakeup.days.length < WEEKDAYS.length ? wakeup.days.map((day) => tp(`structures.day_${day}`)).join(', ') : tp('structures.day_all');
   return tp('structures.wakeup_at', { days, time: wakeup.at || '' });
 }
 

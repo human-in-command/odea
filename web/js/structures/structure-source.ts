@@ -1,5 +1,5 @@
 import type {
-  Apiv3ProjectListResponse, StructuresStructureChangesJSON, StructuresStructureHistoryJSON, StructuresStructureJSON, StructuresStructureListJSON,
+  Apiv3ProjectListResponse, Routes, StructuresStructureChangesJSON, StructuresStructureHistoryJSON, StructuresStructureJSON, StructuresStructureListJSON,
 } from '../../../tests/front/types/api.generated.js';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { api } from '../core/core.ts';
@@ -31,7 +31,10 @@ export interface StructureSource {
   restore(id: number): Promise<void>;
   duplicate(id: number, name: string): Promise<Loaded>;
   archiveReason(id: number): Promise<string>;
+  library(): Promise<Pinnable[]>;
 }
+
+export interface Pinnable { id: number; title: string }
 
 const ROOT = '/api/v3/ui/structures';
 
@@ -91,5 +94,9 @@ export const source: StructureSource = {
   archiveReason: async (id) => {
     const answer: StructuresStructureChangesJSON = await api('GET', `${ROOT}/${id}/changes`);
     return answer.changes?.find((change) => change.gesture === 'archive')?.reason || '';
+  },
+  library: async () => {
+    const answer: Routes['GET /api/v3/ui/documents'] = await api('GET', unfilteredPath('/api/v3/ui/documents?view=all&limit=200'));
+    return (answer.items || []).map(({ id, title }) => ({ id, title }));
   },
 };
