@@ -9,7 +9,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/sessions/{session_id}/compact":                                       true,
 		"PATCH /api/v3/admin/feedback/{id}":                                                   true,
 		"POST /api/v3/ui/enroll/{user_code}/approve":                                          true,
-		"PUT /api/v3/connector/quotas":                                                        true,
 		"PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}":                            true,
 		"PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}": true,
 		"POST /api/v3/threads/{thread_id}/attachments":                                        true,

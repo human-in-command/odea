@@ -168,7 +168,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | name | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready | withdraw | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways | mode | hidden
 POST /api/v3/ui/threads/{thread_id}/goal | goal | hidden
-POST /api/v3/ui/threads/{thread_id}/launch | confirm_running | hidden
 POST /api/v3/ui/threads/{thread_id}/messages | (text) | hidden
 POST /api/v3/ui/threads/{thread_id}/messages | recipients | hidden
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions | emoji | hidden
@@ -190,5 +189,4 @@ PUT /api/v3/connector/installations | installations[].account_key | hidden
 PUT /api/v3/connector/installations | installations[].account_label | hidden
 PUT /api/v3/connector/installations | installations[].account_type | hidden
 PUT /api/v3/connector/installations | installations[].capabilities | hidden
-PUT /api/v3/connector/quotas | quotas | hidden
 PUT /api/v3/connector/sessions/metrics | sessions[].contract | unread | command

@@ -12,56 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-type connectorQuotasResponseJSON struct {
-	Quotas []apiv3.QuotaWindow `json:"quotas"`
-	Items  []apiv3.QuotaWindow `json:"items"`
-}
-
-func (h *Handler) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	var body quotasBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	items := make([]toolaccountsapp.QuotaItemInput, 0, len(body.Quotas))
-	for _, q := range body.Quotas {
-		win := strings.TrimSpace(q.Window)
-		resetsAt, err := httpx.ParseOptionalTimestamp(q.ResetsAt, "resets_at")
-		if err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-		measuredAt, err := httpx.ParseOptionalTimestamp(q.MeasuredAt, "measured_at")
-		if err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-		items = append(items, toolaccountsapp.QuotaItemInput{
-			Provider:     q.Provider,
-			AccountKey:   q.AccountKey,
-			AccountLabel: q.AccountLabel,
-			Scope:        q.Scope,
-			WindowName:   win,
-			Utilization:  q.Utilization,
-			ResetsAt:     resetsAt,
-			MeasuredAt:   measuredAt,
-			Source:       q.Source,
-			Reliability:  q.Reliability,
-		})
-	}
-	saved, err := h.deps.ToolAccounts.UpsertConnectorQuotas(r.Context(), actor, items)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	out := make([]apiv3.QuotaWindow, 0, len(saved))
-	for _, qw := range saved {
-		out = append(out, QuotaWindowToJSON(qw))
-	}
-	httpx.WriteJSON(w, http.StatusOK, connectorQuotasResponseJSON{Quotas: out, Items: out})
-}
-
 type modelSelectionCandidateJSON struct {
 	Tool        string   `json:"tool"`
 	ModelID     string   `json:"model_id"`
