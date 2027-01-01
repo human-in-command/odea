@@ -10,6 +10,8 @@ origin, label = sys.argv[1:3]
 options = webdriver.ChromeOptions()
 for argument in ("--headless=new", "--window-size=1280,900", "--lang=en", "--host-resolver-rules=MAP *.sslip.io 127.0.0.1"):
     options.add_argument(argument)
+if origin.startswith("http:"):
+    options.add_argument("--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable")
 options.set_capability("acceptInsecureCerts", origin.startswith("https:"))
 browser = webdriver.Chrome(options=options)
 
