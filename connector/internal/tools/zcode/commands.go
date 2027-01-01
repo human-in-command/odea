@@ -4,20 +4,31 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
+	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/shared/apiv3"
 )
 
-// ModeOf: ZCode's permission mode for the one Odea asks for (`bypassPermissions`
-// and unknown: yolo, a deliberate decision).
+// ModeOf: ZCode's permission mode for the one Odea asks for (`bypassPermissions`: yolo, a deliberate
+// decision; unknown: empty).
 func ModeOf(permission string) string {
-	for _, m := range zcodeModes {
-		if m == permission {
-			return m
-		}
+	if permission == "" || permission == contract.BypassPermissions {
+		return "yolo"
 	}
-	return "yolo"
+	if slices.Contains(zcodeModes, permission) {
+		return permission
+	}
+	return ""
+}
+
+func (*ZCode) PermissionEffect(permission string) apiv3.PermissionEffect {
+	if ModeOf(permission) == "" {
+		return apiv3.PermissionRefused
+	}
+	return apiv3.PermissionFollowed
 }
 
 func (*ZCode) LaunchModeFor(permission string) string { return ModeOf(permission) }
