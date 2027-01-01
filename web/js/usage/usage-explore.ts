@@ -234,7 +234,7 @@ function renderExploreBody(st: ExploreState) {
   const counted = countedSince(st.filter.window, st.data.since, st.data.measured_since);
   appendAll(clear(st.gridSlot), [
     unread ? h('div', { class: 'error-line', role: 'status', text: unread }) : null,
-    counted ? h('p', { class: 'ue-empty', text: tr('usage_explore.counted_since', { date: formatDayMonth(counted) }) }) : null,
+    counted ? h('p', { class: 'ue-since', text: tr('usage_explore.counted_since', { date: formatDayMonth(counted) }) }) : null,
     h('div', { class: 'ue-explore-grid' },
       renderRhythmPanel({
         rhythm: st.data.rhythm,
