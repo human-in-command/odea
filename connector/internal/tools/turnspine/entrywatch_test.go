@@ -138,7 +138,7 @@ func newEntryWatchTestCore(t *testing.T, tr Turn, collect func(*recConv, string,
 	core.PrepareTurn = func(key string, batch []Entry) (TurnPrep[*recConv], int, bool) {
 		return TurnPrep[*recConv]{Conv: core.Convs[key], Folder: dir, Argv: []string{"opencode"}}, 0, true
 	}
-	core.LaunchFile = func(_ []string, _ string, _ []string, _, _ string) (Turn, error) {
+	core.LaunchFile = func(_ []string, _ string, _ []string, _, _, _ string) (Turn, error) {
 		return tr, nil
 	}
 	cv := &recConv{Record: NewRecord("k1", "k1", dir, "repo", "role", "m")}

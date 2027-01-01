@@ -31,7 +31,7 @@ func TestTerminateEndsTheScopesOfTheSession(t *testing.T) {
 		turn := &fakeTurn{done: done}
 		c := &conversation{Key: "vibe-1-1", Job: "vibe-1-1"}
 		a.retain(c)
-		a.memorize(c, turn, "odea-vibe-1", false, nil, "", time.Now())
+		a.memorize(c, turn, "odea-vibe-1", false, nil, "", "", time.Now())
 		a.eraseTurn(c, turn)
 		a.jobs.Wait()
 

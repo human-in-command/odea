@@ -179,7 +179,7 @@ func (r *SessionRepo) ListThreadSubjectsByIDs(ctx context.Context, threadIDs []i
 func (r *SessionRepo) GetOldestActivityMinute(ctx context.Context) (*time.Time, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var oldest *time.Time
-	if err := q.QueryRow(ctx, `SELECT min(minute) FROM activity_minutes`).Scan(&oldest); err != nil {
+	if err := q.QueryRow(ctx, `SELECT LEAST((SELECT min(minute) FROM activity_minutes), (SELECT min(hour) FROM usage_hours))`).Scan(&oldest); err != nil {
 		return nil, fmt.Errorf("get oldest activity minute: %w", err)
 	}
 	return oldest, nil
@@ -549,7 +549,7 @@ func (r *SessionRepo) ListOwnerAccountCycleVolumes(ctx context.Context, ownerUse
 			  AND s.tool_account_id = ANY($2::bigint[])
 		) os ON os.tool_account_id = c.account_id
 		LEFT JOIN session_metrics sm ON sm.session_id = os.id
-		LEFT JOIN activity_minutes am
+		LEFT JOIN `+usageRowsSQL+` am
 		       ON am.session_id = os.id AND am.minute >= c.from_at AND am.minute < c.to_at
 		GROUP BY c.idx
 		ORDER BY c.idx

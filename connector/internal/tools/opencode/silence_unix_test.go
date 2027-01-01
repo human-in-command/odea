@@ -20,7 +20,7 @@ while :; do sleep 0.1; done`
 	if err := syscall.Mkfifo(ready, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	turn, err := startTurnOnFiles([]string{"/bin/sh", "-c", script, ready}, dir, os.Environ(), out, filepath.Join(dir, "turn.err"))
+	turn, err := startTurnOnFiles([]string{"/bin/sh", "-c", script, ready}, dir, os.Environ(), "", out, filepath.Join(dir, "turn.err"))
 	if err != nil {
 		t.Fatal(err)
 	}

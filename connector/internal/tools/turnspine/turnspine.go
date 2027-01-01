@@ -53,8 +53,8 @@ type Spine[C Conv] interface {
 	SpineOffService() func(cmd []string, unit string) []string
 	SpineScopeControl() machine.Scopes
 	SpineWrap() func(argv []string, env *[]string) []string
-	SpineStart() func(argv []string, folder string, env []string) (Turn, error)
-	SpineLaunchFile() func(argv []string, folder string, env []string, output, errs string) (Turn, error)
+	SpineStart() func(argv []string, folder string, env []string, input string) (Turn, error)
+	SpineLaunchFile() func(argv []string, folder string, env []string, input, output, errs string) (Turn, error)
 	SpineConvs() []C // call with the lock held
 	SpineNowISO() string
 	SpineRenderFirst(c C, output, errs string, startedAt time.Time, outputDir string)
