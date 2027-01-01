@@ -96,7 +96,7 @@ export const fold = (v: unknown) => String(v || '').normalize('NFD').replace(/\p
 export const CONFIRMATIONS = {
   exhausted: { code: 'account_exhausted', flag: 'confirm_exhausted', ask: 'cp.exhausted_ask', yes: 'cp.exhausted_launch', cancelled: 'cp.cancelled_exhausted' },
   running: { code: 'launch_chain_running', flag: 'confirm_running', ask: 'cp.chain_ask', yes: 'cp.chain_launch', cancelled: 'cp.cancelled_chain' },
-  untested: { code: 'untested_major_version', flag: 'confirm_untested_version', ask: null, yes: 'cp.untested_launch', cancelled: 'cp.cancelled_untested' },
+  untested: { code: 'untested_major_version', flag: 'confirm_untested_version', ask: 'cp.untested_ask', yes: 'cp.untested_launch', cancelled: 'cp.cancelled_untested' },
 } as const;
 
 export type Confirmation = keyof typeof CONFIRMATIONS;

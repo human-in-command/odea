@@ -141,8 +141,8 @@ function confirmationRequest(ctx: PickerContext, l: Line) {
   const parts = requestParts(tp(words.yes));
   const { yes, no, state } = parts;
   const why = l.pending?.why || '';
-  const el = ((h('div', { class: 'cp-request', role: 'group', 'aria-label': tp(words.ask || words.yes) },
-    words.ask ? h('div', { class: 'cp-dem-q', text: tp(words.ask) }) : null,
+  const el = ((h('div', { class: 'cp-request', role: 'group', 'aria-label': tp(words.ask) },
+    h('div', { class: 'cp-dem-q', text: tp(words.ask) }),
     why ? h('div', { class: 'faint cp-dem-help', text: why }) : null,
     h('div', { class: 'ppl-add-act' }, no, yes), state)) as HTMLElement);
   const update = () => {
