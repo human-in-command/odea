@@ -206,6 +206,7 @@ export function parseMarkdownChunks(text: string | null | undefined): MarkdownCh
   let textLines: string[] = [];
   let language: string | null = null;
   let body: string[] | null = null;
+  let fence = '';
   const flushText = () => {
     if (textLines.length) {
       out.push({ type: 'blocks', lines: textLines });
@@ -226,15 +227,15 @@ export function parseMarkdownChunks(text: string | null | undefined): MarkdownCh
       i = dollars.end;
       continue;
     }
-    const m = /^(\s*)```/.exec(line);
-    if (!m) {
-      if (body === null) textLines.push(line); else body.push(line);
-      continue;
-    }
-    const after = line.slice(m[0].length);
-    if (body === null) { flushText(); language = after.trim(); body = []; }
-    else if (after.trim()) body.push(line);
-    else closeFence();
+    if (body === null) {
+      const open = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+      if (!open || (open[1][0] === '`' && open[2].includes('`'))) { textLines.push(line); continue; }
+      flushText();
+      fence = open[1];
+      language = open[2].trim();
+      body = [];
+    } else if (new RegExp(`^\\s*${fence[0]}{${fence.length},}\\s*$`).test(line)) closeFence();
+    else body.push(line);
   }
   if (body !== null) closeFence();
   else flushText();

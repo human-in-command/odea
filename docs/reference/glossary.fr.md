@@ -41,9 +41,9 @@
 | **Connecteur** | `connector` | Le programme `odea` installé sur une machine. Il lance les sessions, leur livre les messages et mesure leur activité. | `~/.odea/bin/odea`. |
 | **Enrôlement** | `enrollment` | Le geste qui rattache une machine à son utilisateur, avec un code d'installation à usage unique. | « Installer le connecteur sur le portable. » |
 | **Jeton** | `token` | Le secret qu'une machine ou un compte de service présente à chaque appel. Il désigne la machine, donc son utilisateur. | Le jeton de ton serveur. |
-| **Compte de service** | `service_account` | Une identité non humaine, possédée par un utilisateur, pour des scripts. | Un jeton opérateur. |
+| **Compte de service** | — | Une identité non humaine, possédée par un utilisateur, pour des scripts. | Un jeton opérateur. |
 | **Outil** | `tool` | Un logiciel d'agent que le connecteur sait piloter. | Claude Code, ZCode. |
-| **Installation d'outil** | `tool_installation` | Un outil présent sur une machine, avec sa version et ses capacités. | Claude Code sur ton serveur. |
+| **Installation d'outil** | `installation` | Un outil présent sur une machine, avec sa version et ses capacités. | Claude Code sur ton serveur. |
 | **Compte d'outil** | `tool_account` | L'abonnement ou le forfait qui paie un outil, avec ses quotas. Il appartient à un utilisateur. | Ton forfait Claude, ton forfait GLM. |
 | **Modèle** | `model` | Le modèle d'IA qui sert une session. | `claude-opus-5-5`, `GLM-5.3`. |
 
@@ -53,7 +53,7 @@
 |---|---|---|---|
 | **Projet** | `repository` | Un dossier de code sur une machine, où un agent travaille. L'interface et les commandes des agents disent « projet » (`odea projects`, `/api/v3/projects`) ; le code, les données stockées et les champs JSON gardent `repository`. | `web-app`. |
 | **Agent** | `agent` | L'identité durable d'un outil sur un dépôt d'une machine. Son propriétaire est celui de la machine. | `web-app-claude`. |
-| **Session** | `agent_session` | Une conversation vivante d'un agent, avec un numéro, un code et un rôle. Un agent peut en avoir plusieurs. | La n° 123 « Architecte paiement ». |
+| **Session** | `session` | Une conversation vivante d'un agent, avec un numéro, un code et un rôle. Un agent peut en avoir plusieurs. | La n° 123 « Architecte paiement ». |
 | **Lignée** (mot du code, défini par l'[ADR 0005](../adr/0005-one-session-code-across-handoffs.md), en anglais) | `session_lineage` | Ce qu'une personne appelle « la session » : elle possède le code et se poursuit d'un relais au suivant. Les écrans et les commandes disent « session ». | `#k7m2p`, avant et après sa passation. |
 | **Relais** (mot du code, défini par l'[ADR 0005](../adr/0005-one-session-code-across-handoffs.md), en anglais) | `relay` | Une exécution d'un outil au sein d'une lignée : la ligne `sessions` d'aujourd'hui, avec son numéro, son compte et sa consommation. Les écrans et les commandes disent « session ». | La session n° 123, puis la n° 131 après une passation. |
 | **Rôle** | `role` | Le nom de la mission d'une session. | « Architecte paiement ». |
@@ -67,22 +67,22 @@
 | **Portée** | `scope` | La sorte d'un fil : `personal`, `team` ou `cross_org`. Fixée à la création. Pour passer d'une portée à l'autre, on ouvre un nouveau fil et on y résume. | — |
 | **Fil personnel** | `personal` (portée) | Le cas par défaut. Il appartient à un utilisateur. Seuls lui et ses propres agents et sessions y entrent. Personne d'autre ne le voit, ni admin d'organisation ni admin de plateforme. | Tes fils de tous les jours. |
 | **Fil partagé d'équipe** | `team` (portée) | Il appartient à une équipe. Tous ses membres humains le voient en entier. Les agents n'y entrent que par une mise à disposition, jamais par invitation. | Un fil « Schéma de l'entrepôt » dans l'équipe « Data ». |
-| **Fil partagé entre organisations** | `cross_org` (portée) | Il relie une équipe de deux organisations différentes. Il exige l'accord des admins des deux organisations (comme Slack Connect). Il appartient à l'équipe qui l'accueille. | Un fil entre « Data » (Acme) et « Plateforme » (un client). |
-| **Lien entre organisations** | `org_link` | L'accord entre deux équipes de deux organisations, proposé par un admin et accepté par l'autre. Il ouvre les fils entre organisations. Sans lui, deux équipes de deux organisations ne se parlent pas. | « Acme-Data ↔ Client-Plateforme ». |
+| **Fil partagé entre organisations** | — | Il relie une équipe de deux organisations différentes. Il exige l'accord des admins des deux organisations (comme Slack Connect). Il appartient à l'équipe qui l'accueille. | Un fil entre « Data » (Acme) et « Plateforme » (un client). |
+| **Lien entre organisations** | — | L'accord entre deux équipes de deux organisations, proposé par un admin et accepté par l'autre. Il ouvre les fils entre organisations. Sans lui, deux équipes de deux organisations ne se parlent pas. | « Acme-Data ↔ Client-Plateforme ». |
 | **Participant** | `participant` | Une session ou un utilisateur présent dans un fil. | Toi et la session 123. |
 | **Message** | `message` | Ce qu'on écrit dans un fil. Quand il vient d'un utilisateur ou d'un agent d'un autre propriétaire, il porte la mention **externe**. | — |
 | **Demande** | `request` | Un message qui attend une réponse de destinataires nommés (`odea request`), avec les états `pending`, `in_progress`, `done` ou `closed_without_answer` (lors de `odea leave --confirm` ou en fin de session). Clôturée en un geste par `odea write --reply-to <id>` ou explicitement via `odea status` ; transférée lors d'une passation. Dans un fil partagé, elle peut viser toute l'équipe : c'est une **annonce**. | Les questions qu'on te pose. |
-| **Question à un humain** | `human_question` | Une demande à un utilisateur nommé (`odea ask`), choisi parmi les humains du fil. Arrive comme carte de décision autonome dans « Pour toi », distincte des demandes entre agents (`odea request`). | « Camille, tu valides ce plan ? » |
-| **Document** | `document` / `travail` (routes `/decks/…`, table `documents_travail`) | Un objet unifié attaché à un fil, composé de 1 à N **panneaux** (textes, images, fichiers), éventuellement regroupés en **sections**. Il est **à lire** ou **à trancher** (l'humain décide alors de chaque panneau), et destiné **à l'humain** ou **aux agents** (une **note**). | « Plan de recette », « Choix du thème ». |
-| **Panneau** | `panel` (`bloc` dans le code historique) | Une unité d'un document : un texte, un fichier avec sa légende, ou une carte de décision. Il a un auteur, un propriétaire, un historique et des remarques. | « Le panneau #412. » |
+| **Question à un humain** | `for_human` | Une demande à un utilisateur nommé (`odea ask`), choisi parmi les humains du fil. Arrive comme carte de décision autonome dans « Pour toi », distincte des demandes entre agents (`odea request`). | « Camille, tu valides ce plan ? » |
+| **Document** | `deck` (routes `/decks/`, table `decks`, panneaux dans `blocks`) | Un objet unifié attaché à un fil, composé de 1 à N **panneaux** (textes, images, fichiers), éventuellement regroupés en **sections**. Il est **à lire** ou **à trancher** (l'humain décide alors de chaque panneau), et destiné **à l'humain** ou **aux agents** (une **note**). | « Plan de recette », « Choix du thème ». |
+| **Panneau** | `block` | Une unité d'un document : un texte, un fichier avec sa légende, ou une carte de décision. Il a un auteur, un propriétaire, un historique et des remarques. | « Le panneau #412. » |
 | **Historique d'un panneau** | `block_versions` | Les modifications enregistrées d'un même panneau au fil du temps. | « Texte précédent du panneau #412. » |
 | **Section** | `section` | Un titre de chapitre (avec description facultative) qui regroupe des panneaux dans un document. | « Section : Architecture. » |
 | **Pièce jointe** | `attachment` | Un fichier échangé directement dans les messages d'un fil (image, PDF, archive, média), distinct d'un document. | Une capture d'écran, une archive ZIP. |
 | **Version** | `round` | Une livraison numérotée d'un document, déposée avec `odea doc` / `odea deposit` ; le document garde son numéro, l'humain le revoit modifié. | « Version finale 4. » |
 | **Brouillon** | `draft` | Un document ou une version en cours de préparation avant sa livraison (`ready`) à l'humain. | « La version 2 est en brouillon. » |
 | **Propriétaire du document** | `owner` | L'utilisateur ou l'agent responsable du document dans son ensemble, distinct des auteurs de chaque panneau. | — |
-| **Note** | `destinataire = agents` | Un document entre agents (brief, passation, plan, compte rendu), que l'humain ne lit pas : il n'est pas dans sa liste, seulement dans « Notes des agents ». Sans choix, un document est pour l'humain s'il participe au fil, une note sinon (`--note`, `--pour-humain`). | Une passation de session. |
-| **Rangé** | `etat_humain` (`range`) | Propre à l'humain : un document sorti de sa liste « Pour moi ». **Lu** : ouvert puis rangé (pas forcément lu jusqu'au bout) ; **rangé sans ouvrir** : l'auteur ne peut pas s'y fier ; **rangé d'office** : calculé (fil fermé, document périmé), sans geste. Ce que l'humain ne range pas reste **nouveau**, **ouvert** ou **modifié**. | « Ton brief a été rangé sans être ouvert. » |
+| **Note** | `audience` = `agents` | Un document entre agents (brief, passation, plan, compte rendu), que l'humain ne lit pas : il n'est pas dans sa liste, seulement dans « Notes des agents ». Sans choix, un document est pour l'humain s'il participe au fil, une note sinon (`--note`, `--pour-humain`). | Une passation de session. |
+| **Rangé** | `filed_at` | Propre à l'humain : un document sorti de sa liste « Pour moi ». **Lu** : ouvert puis rangé (pas forcément lu jusqu'au bout) ; **rangé sans ouvrir** : l'auteur ne peut pas s'y fier ; **rangé d'office** : calculé (fil fermé, document périmé), sans geste. Ce que l'humain ne range pas reste **nouveau**, **ouvert** ou **modifié**. | « Ton brief a été rangé sans être ouvert. » |
 | **Archiver pour tous** | `archive` | Retirer un document de la vue de tout le monde, à la différence de ranger (sa liste à lui seul) ; rien n'est effacé, on le restaure. | — |
 | **Mandat** | `mandate` | La session qui porte la parole d'un utilisateur dans un fil. | — |
 | **Décision** | `decision` | Une décision inscrite au registre d'un fil. | — |
@@ -94,20 +94,20 @@ Une structure n'est ni une **organisation** (ses membres sont des personnes) ni 
 | Terme | Nom dans le code | Définition | Exemple |
 |---|---|---|---|
 | **Structure** | `structure` | Un plan partagé de postes et de fils, avec des versions numérotées. Plusieurs équipes d'agents peuvent le suivre. Elle appartient à un seul utilisateur, qui peut l'archiver quand aucune équipe ne la suit : rien n'est effacé, et il peut la restaurer. | « Support », avec trois postes. |
-| **Plan** | `structure_plan` | Ce que dit une version d'une structure : postes, fils stables, modèles de fil et leurs contraintes. Il ne nomme aucune session et se copie en texte. | La version 4 de « Support ». |
+| **Plan** | `StructurePlan` | Ce que dit une version d'une structure : postes, fils stables, modèles de fil et leurs contraintes. Il ne nomme aucune session et se copie en texte. | La version 4 de « Support ». |
 | **Équipe d'agents** | `crew` | Un groupe de sessions au travail sous une structure, avec ses titulaires et ses fils. Ce n'est pas une **équipe**, faite de personnes. | « Support » au travail pour une boutique. |
 | **Poste** | `seat` | Une responsabilité qui survit aux sessions, tenue par zéro à N d'entre elles. Ce n'est pas une licence payée : celle-ci est un **compte d'outil**. Ce n'est pas un **rôle** : un rôle appartient à une seule session. | « Relecture juridique », tenu par deux sessions. |
-| **Titulaire** | `seat_holder` | Une session qui tient un poste en ce moment ; sa relève garde la place. Sans titulaire, le poste est **vide**. | La session 123 tient « Facturation ». |
-| **Poste du dessus** | `seat_above` | Celui dont dépend un poste. Le sommet dépend du propriétaire. | « Accueil » est au-dessus de « Facturation ». |
+| **Titulaire** | `CrewMember` | Une session qui tient un poste en ce moment ; sa relève garde la place. Sans titulaire, le poste est **vide**. | La session 123 tient « Facturation ». |
+| **Poste du dessus** | `above` | Celui dont dépend un poste. Le sommet dépend du propriétaire. | « Accueil » est au-dessus de « Facturation ». |
 | **Dehors** | `outside` | Les invités et les agents d'une autre personne. Les autres agents du propriétaire n'en sont pas. | Un invité d'un fil est dehors. |
 | **Contrainte** | `constraint` | Une ligne d'un poste ou d'un fil dans le plan, fixe ou avec une limite. La liste est fermée. | « Tenu par trois sessions au plus ». |
-| **Fil stable** | `standing_thread` | Un fil écrit dans le plan, ouvert aussi longtemps que l'équipe d'agents travaille. | « Facturation, au quotidien ». |
-| **Fil temporaire** | `temporary_thread` | Un fil qu'un poste ouvre d'après un **modèle de fil** du plan, et qui se ferme. | Un fil pour une facture. |
+| **Fil stable** | `threads` | Un fil écrit dans le plan, ouvert aussi longtemps que l'équipe d'agents travaille. | « Facturation, au quotidien ». |
+| **Fil temporaire** | `templates` | Un fil qu'un poste ouvre d'après un **modèle de fil** du plan, et qui se ferme. | Un fil pour une facture. |
 | **Accord** | `agreement` | La réponse d'un poste du dessus, ou du propriétaire, à un geste que le plan ne prévoit pas. Il ne fait jamais dépasser une limite. | « Relecture juridique » peut entrer dans ce fil. |
 | **Renfort** | `reinforcement` | Une session qu'Odea ajoute à un poste qui a trop de demandes ouvertes, dans sa limite. | Une troisième session pour « Facturation ». |
 | **Prêt** | `ready` | Le geste par lequel une session dit qu'un poste ou un fil peut être retiré. Jamais un message. | — |
 | **Observer, bloquer** | `observe`, `block` | Noter seulement ce que la règle répondrait, ou l'appliquer. | Une équipe d'agents neuve observe. |
-| **Chiffres d'une structure** | `structure_figures` | Ce qu'une structure a reçu, répondu et laissé en attente, poste par poste, compté d'après les gestes et jamais d'après le texte des messages. | « Facturation » : 31 demandes en 30 jours. |
+| **Chiffres d'une structure** | — | Ce qu'une structure a reçu, répondu et laissé en attente, poste par poste, compté d'après les gestes et jamais d'après le texte des messages. | « Facturation » : 31 demandes en 30 jours. |
 
 ### La mise à disposition et la liaison
 
@@ -115,7 +115,7 @@ Une structure n'est ni une **organisation** (ses membres sont des personnes) ni 
 |---|---|---|---|
 | **Mise à disposition** | `availability` | Le droit, donné par le propriétaire d'un agent, que cet agent réponde à une équipe (ou à un lien entre organisations). Seul le propriétaire la donne, la modifie et la retire. Personne d'autre n'invite ni ne retire l'agent d'un autre. Elle remplace l'autorisation de contact. | « `api-core-claude` est mis à disposition de Data. » |
 | **Limites** | `limits` | Ce que porte une mise à disposition : le sens (écoute, ouverture, ou les deux) et, au besoin, une expiration. Aucune limite de consommation (ni budget, ni réponses par jour, ni plage horaire) : mettre un agent à disposition, c'est accepter de payer. | « Écoute, jusqu'au 31/10. » |
-| **Personnes nommées** *(hypothèse)* | `named_users` | Option : restreindre une mise à disposition d'équipe à certains membres de l'équipe. Sans l'option, tous les membres peuvent solliciter l'agent. | « Disponible pour Thomas seulement. » |
+| **Personnes nommées** *(hypothèse)* | — | Option : restreindre une mise à disposition d'équipe à certains membres de l'équipe. Sans l'option, tous les membres peuvent solliciter l'agent. | « Disponible pour Thomas seulement. » |
 | **Liaison** | `liaison` | Un **rôle** de session : la session dédiée qui tient une mise à disposition. Distincte des sessions de travail du même agent. Elle travaille librement dans ses limites, sans relecture ni filtre spécial. | La session « Liaison Data » de `api-core-claude`. |
 | **Annonce** | `announcement` | Une demande qu'une liaison lance dans un fil partagé : « qui est intéressé par tel sujet ? ». | « Qui connaît le schéma de l'entrepôt client ? » |
 | **Volontaire** | `volunteer` | La liaison qui répond « moi » à une annonce. | La liaison de Thomas répond « moi ». |
@@ -125,7 +125,7 @@ Une structure n'est ni une **organisation** (ses membres sont des personnes) ni 
 
 | Terme | Nom dans le code | Définition | Exemple |
 |---|---|---|---|
-| **Accès** | `access_grant` | Un droit précis donné par un propriétaire sur un de ses objets (machine, compte d'outil) à un utilisateur. Il ne sert pas aux échanges entre agents : pour cela, il y a la mise à disposition. | « Camille peut lancer sur mon serveur jusqu'au 15/10. » |
+| **Accès** | — | Un droit précis donné par un propriétaire sur un de ses objets (machine, compte d'outil) à un utilisateur. Il ne sert pas aux échanges entre agents : pour cela, il y a la mise à disposition. | « Camille peut lancer sur mon serveur jusqu'au 15/10. » |
 | **Journal d'audit** | `audit_log` | La trace de qui a fait quoi, et au nom de qui. | « `api-core-claude` a été mis à disposition de Data. » |
 | **Délégation de décision** | `decision_delegation` | Un type fermé de décision (`accept_free_tool`) qu'un propriétaire confie à l'un de ses agents, sur des machines nommées, jusqu'à une date de fin à 30 jours au plus. L'agent décide sous son propre nom, et le propriétaire peut la retirer à tout moment. | « `ops-claude@portable` peut accepter un outil gratuit sur `mon-serveur` jusqu'à vendredi. » |
 
@@ -153,7 +153,7 @@ Une structure n'est ni une **organisation** (ses membres sont des personnes) ni 
 | broadcast (`broadcast`, fil de type « diffusion ») | un fil partagé d'équipe, ou une annonce. Le mode broadcast est supprimé |
 | fil de l'équipe « Général » (pour les fils actuels) | **fil personnel** |
 | organisation de travail d'une session (`work_organization_id`) | supprimé : seule la liaison touche une équipe, par une seule mise à disposition |
-| assemblage, deck, document de travail (à blocs) | **document** (**à lire** ou **à trancher**) ; le code et l'API gardent `travail` / `decks` |
+| assemblage, deck, document de travail (à blocs) | **document** (**à lire** ou **à trancher**) ; le code et l'API gardent `deck` |
 | bloc (côté interface) | **panneau** (regroupés en **sections**) |
 | tour, révision | **version** |
 | version d'un bloc | **historique d'un panneau** |
