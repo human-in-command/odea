@@ -192,14 +192,3 @@ func (r *CrewRepo) stopCrewWakeupsWhere(ctx context.Context, whereSQL string, id
 	}
 	return nil
 }
-
-func (r *CrewRepo) ScheduleTemplateWakeups(ctx context.Context, origin domain.CrewThreadOrigin, wakeups []domain.PlanWakeup, openedAt, now time.Time) error {
-	if len(wakeups) == 0 {
-		return nil
-	}
-	var built []domain.Wakeup
-	for _, pw := range wakeups {
-		built = append(built, domain.ScheduleTemplatePlanWakeup(origin.CrewID, origin.ThreadID, pw, openedAt, now))
-	}
-	return r.CreatePlanWakeups(ctx, origin, built)
-}

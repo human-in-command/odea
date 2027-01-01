@@ -2,7 +2,9 @@ package messaging
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -106,6 +108,11 @@ func TestAThreadOpensWithWhatItsTemplateSays(t *testing.T) {
 	}
 	if last := repo.createdMessages[len(repo.createdMessages)-1]; last.Event != string(domain.EventKindWake) {
 		t.Errorf("last line = %+v, want the wake-up that was set", last)
+	} else {
+		var ev domain.WakeEvent
+		if err := json.Unmarshal(last.EventData, &ev); err != nil || !slices.Equal(ev.Seats, []domain.SeatKey{"reader"}) {
+			t.Errorf("wake event = %+v, err=%v, want seats=[reader]", ev, err)
+		}
 	}
 	if detail.OpeningHint == "" {
 		t.Error("the opener is not told about the empty seat")

@@ -91,45 +91,6 @@ func ScheduleStandingPlanWakeup(crewID, threadID int64, pw PlanWakeup, now time.
 	}
 }
 
-func ScheduleTemplatePlanWakeup(crewID, threadID int64, pw PlanWakeup, openedAt, now time.Time) Wakeup {
-	openedUTC := openedAt.UTC()
-	nowUTC := now.UTC()
-	seats := slices.Clone(pw.Seats)
-	if pw.After != 0 {
-		fireAt := openedUTC.Add(time.Duration(pw.After))
-		endsAt := fireAt
-		nextFire := fireAt
-		return Wakeup{
-			ThreadID:     threadID,
-			Body:         pw.Text,
-			FirstFireAt:  fireAt,
-			EndsAt:       &endsAt,
-			NextFireAt:   &nextFire,
-			SetAt:        nowUTC,
-			State:        string(WakeupStateActive),
-			TargetCrewID: &crewID,
-			TargetSeats:  seats,
-		}
-	}
-	sec := int(time.Duration(pw.Every).Seconds())
-	firstFire := openedUTC.Add(time.Duration(pw.Every))
-	nextFire := &firstFire
-	if !firstFire.After(nowUTC) {
-		nextFire = ComputeNextWakeupFire(firstFire, &sec, "", nil, nowUTC, time.UTC)
-	}
-	return Wakeup{
-		ThreadID:        threadID,
-		Body:            pw.Text,
-		FirstFireAt:     firstFire,
-		IntervalSeconds: &sec,
-		NextFireAt:      nextFire,
-		SetAt:           nowUTC,
-		State:           string(WakeupStateActive),
-		TargetCrewID:    &crewID,
-		TargetSeats:     seats,
-	}
-}
-
 func isSameActivePlanWakeup(existing ActivePlanWakeup, desired PlanWakeup, loc *time.Location) bool {
 	if existing.Body != desired.Text || !isSameSet(existing.Seats, desired.Seats) {
 		return false

@@ -126,28 +126,6 @@ func TestScheduleAndSettlePlanWakeups(t *testing.T) {
 	}
 }
 
-func TestScheduleTemplatePlanWakeup(t *testing.T) {
-	openedAt := time.Date(2027, 1, 4, 8, 0, 0, 0, time.UTC)
-	afterW := ScheduleTemplatePlanWakeup(7, 200, PlanWakeup{
-		After: PlanDuration(24 * time.Hour),
-		Seats: []SeatKey{"billing"},
-		Text:  "Still open?",
-	}, openedAt, openedAt)
-	wantFire := openedAt.Add(24 * time.Hour)
-	if afterW.EndsAt == nil || !afterW.EndsAt.Equal(wantFire) || !afterW.FirstFireAt.Equal(wantFire) {
-		t.Fatalf("afterW = %+v", afterW)
-	}
-
-	everyW := ScheduleTemplatePlanWakeup(7, 200, PlanWakeup{
-		Every: PlanDuration(30 * time.Minute),
-		Seats: []SeatKey{"desk"},
-		Text:  "Follow up",
-	}, openedAt, openedAt)
-	if everyW.EndsAt != nil || everyW.NextFireAt == nil || !everyW.NextFireAt.Equal(openedAt.Add(30*time.Minute)) {
-		t.Fatalf("everyW = %+v", everyW)
-	}
-}
-
 func TestCrewWorkObserveTargetedWake(t *testing.T) {
 	plan := StructurePlan{
 		Seats: []Seat{
