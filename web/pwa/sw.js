@@ -498,6 +498,7 @@ const MODULES = [
   'network/network-update-read.ts',
   'network/network-update.ts',
   'network/network-view-colors-pure.ts',
+  'network/network-view-finish-pure.ts',
   'network/network-view-gestures-pure.ts',
   'network/network-view-names-pure.ts',
   'network/network-view-state.ts',

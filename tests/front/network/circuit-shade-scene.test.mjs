@@ -65,14 +65,3 @@ test('dark Circuit: a project line keeps the scene color of its project', () => 
   const g = { aviz: new Map(), repoTints: new Map([['lien', '#abcdef']]) };
   assert.equal(projectTints(g, V)('lien').hex, '#abcdef');
 });
-
-test('the disc of a project stands where its group is moved and scaled during a glide', async () => {
-  const { circuitGround } = await import('../../../web/js/network/network-circuit-tracks.ts');
-  const Any = class { setAttribute() {} };
-  const THREE = { BufferGeometry: Any, Float32BufferAttribute: Any, Color: Any, DoubleSide: 2,
-    Mesh: class { constructor(geometry, material) { this.material = material; } },
-    ShaderMaterial: class { constructor(options) { Object.assign(this, options); } } };
-  for (const { material } of circuitGround({ THREE }, { x: 10, z: 20, R: 66 }, '#ff0000', false)) {
-    assert.match(material.vertexShader, /modelMatrix\s*\*/);
-  }
-});

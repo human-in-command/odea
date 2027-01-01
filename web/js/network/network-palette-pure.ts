@@ -1,8 +1,8 @@
 import { SLOT_COLORS } from '../core/tints-pure.ts';
 
 export const SCENE_FOLD = Object.freeze({
-  fond: '#03050b', brume: '0.0011',
-  'aurore-1': 'rgba(96,110,255,.17)', 'aurore-2': 'rgba(40,190,255,.10)', 'aurore-3': 'rgba(60,70,220,.11)',
+  fond: '#050b20', brume: '0.0011',
+  'aurore-1': 'rgba(80,120,255,.30)', 'aurore-2': 'rgba(40,190,255,.18)', 'aurore-3': 'rgba(70,80,240,.22)',
   'depot-0': '#78a6fd', 'depot-1': '#b88dfe', 'depot-2': '#ff6ea7', 'depot-3': '#189d0a', 'depot-4': '#09bae1',
   'depot-5': '#aed5ff', 'depot-6': '#55c44b', 'depot-7': '#2d84ff', 'depot-8': '#8273ff', 'depot-9': '#e875e0',
   'depot-10': '#fe7a6c', 'depot-11': '#03997e', 'depot-12': '#79eac2', 'depot-13': '#ecbcff', 'depot-14': '#ffbdc0',
@@ -29,7 +29,7 @@ export const CIRCUIT_GOLD_LIGHT = { base: '#c88814', lit: '#ffe7a3', edge: '#4d2
 export const CIRCUIT_CROSS = { dark: '#d6dfec', light: '#5c6675' };
 export const CIRCUIT_SILVER_EDGE = { dark: '#293548', light: '#1e293b' };
 
-export function buildScenePalette(readSceneVar: (key: string) => string, readMuted: () => string, { version, clair, editorial }: { version: number, clair: boolean, editorial: boolean }) {
+export function buildScenePalette(readSceneVar: (key: string) => string, readMuted: () => string, { version, clair, editorial, tint = (hex) => hex }: { version: number, clair: boolean, editorial: boolean, tint?: (hex: string) => string }) {
   const fold = (SCENE_FOLD as Record<string, string>);
     const v = (k: string): string => (readSceneVar(k) || fold[k]);
     const numbers = (k: string): number[] => v(k).split(/\s+/).map(Number).filter(Number.isFinite);
@@ -41,7 +41,7 @@ export function buildScenePalette(readSceneVar: (key: string) => string, readMut
     fond: v('fond'),
     brume: Number(v('brume')) || 0,
     aurore: [v('aurore-1'), v('aurore-2'), v('aurore-3')],
-    depots: SLOT_COLORS.map((_, i) => v(`depot-${i}`)),
+    depots: SLOT_COLORS.map((_, i) => tint(v(`depot-${i}`))),
     gris: v('gris'),
     sessionEteinte: v('session-eteinte'),
     repos: readMuted() || SCENE_FOLD['compte-autre'],
@@ -73,6 +73,23 @@ export function buildScenePalette(readSceneVar: (key: string) => string, readMut
       openai: v('compte-openai'), google: v('compte-google'), autre: v('compte-autre'),
     },
   };
+}
+
+export const VIEW_LIGHTS = {
+  dark: { key: '#fff1d6', rim: '#d8e6ff', sky: '#dfe6f5', floor: '#26221b' },
+  light: { key: '#fff1d6', rim: '#d8e6ff', sky: '#fbf8f0', floor: '#8f887c' },
+};
+
+export const PLAIN_SKIN = { towerEdgeMix: 0, towerLine: 1, roof: 'flat', roofDepth: 0, footFlare: 0 };
+
+export const ROOFS = ['flat', 'spire', 'gem', 'anvil', 'shard', 'dome'];
+export const PLATE_SHAPES = ['soft', 'pill', 'square', 'cut', 'notch'];
+
+export const TOWER_PAPER = { dark: '#03050b', light: '#f4f5fb' };
+
+export function towerPaper(fond: string, clair: boolean, editorial: boolean): string {
+  if (editorial) return fond;
+  return clair ? TOWER_PAPER.light : TOWER_PAPER.dark;
 }
 
 export const EDITORIAL_METAL_DEFAULTS = Object.freeze({

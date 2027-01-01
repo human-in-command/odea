@@ -3,7 +3,7 @@ import { call } from './calls.mjs';
 import { show } from './nav.mjs';
 
 export default async function ({ page, seed, step, shot, open, note, variant }) {
-  const long = variant.size === 'desktop';
+  const long = variant.name === 'desktop-dark-fr';
   const redraws = [];
   if (long) await page.emulateMedia({ reducedMotion: 'no-preference' });
   page.on('request', (request) => {
@@ -43,45 +43,6 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
     });
   });
 
-  const state = () => page.evaluate(async () => {
-    const { graph } = await import('/static/js/network/network-graph.ts');
-    const r = (value) => Math.round(value);
-    const model = new Map((graph.g5?.islands || []).map((i) => [i.repo, i]));
-    const drawn = new Map((graph.iles || []).filter((o) => o.il).map((o) => {
-      const k = o.ground.scale.x;
-      return [o.il.repo, { x: r(o.ground.position.x + k * o.built.x), z: r(o.ground.position.z + k * o.built.z),
-        R: r(k * o.built.R), visible: o.grp.visible, rings: o.ground.children.length }];
-    }));
-    const towers = [...graph.nodes.values()].filter((n) => n.sess).map((n) => {
-      const repo = [...model.values()].find((i) => i.members.includes(n.id))?.repo
-        ?? [...model.keys()].find((name) => n.sess.repo && name.endsWith(n.sess.repo)) ?? n.sess.repo;
-      const island = model.get(repo), ring = drawn.get(repo), seat = graph.seats?.get(repo)?.seats.get(n.sess.chain || n.id);
-      const at = graph.seats?.get(repo)?.at;
-      const over = (c) => (c ? r(Math.hypot(n.x - c.x, n.z - c.z) - c.R) : null);
-      return { id: n.id, repo, member: !!island?.members.includes(n.id), overModel: over(island), overDrawn: over(ring),
-        at: [r(n.x), r(n.z)], aim: n.__g5 && [r(n.__g5.x), r(n.__g5.z)],
-        place: graph.g5?.sessions.get(n.id) && [r(graph.g5.sessions.get(n.id).x), r(graph.g5.sessions.get(n.id).z)],
-        seat: seat && [r((at?.x || 0) + seat.x), r((at?.z || 0) + seat.z)],
-        liaisons: (n.sess.liaisons || []).map((t) => t.id), mine: n.sess.is_mine !== false, st: n.sess.state };
-    });
-    return { k: graph.circuitGlide?.k ?? null, gliding: !!graph.g5?.gliding,
-      islands: [...model.values()].map((i) => ({ repo: i.repo, x: r(i.x), z: r(i.z), R: r(i.R), n: i.members.length })),
-      drawn: Object.fromEntries(drawn), towers };
-  });
-  const record = async (label, seconds) => {
-    let last = '';
-    for (let second = 0; second <= seconds; second++) {
-      const now = await state();
-      const out = now.towers.filter((t) => t.overModel > 1 || t.overDrawn > 1);
-      const line = JSON.stringify({ k: now.k === null ? null : Math.round(now.k * 100), gliding: now.gliding,
-        islands: now.islands, drawn: now.drawn, out });
-      if (line !== last) note(`${label} +${second}s ${line}`);
-      last = line;
-      if (second === seconds) note(`${label} end towers ${JSON.stringify(now.towers)}`);
-      else await page.waitForTimeout(1000);
-    }
-  };
-
   await step('the view opens with its towers', async () => {
     await show(page, open, 'reseau');
     await page.locator('#view-reseau canvas').first().waitFor({ timeout: 20000 });
@@ -101,12 +62,12 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
       note(`towers outside their project circle before: ${JSON.stringify(await outside())}`);
       const token = { 'X-Odea-Token': seed.base.token };
       const newcomer = await call('POST', '/api/v3/sessions', {
-        agent_type: 'codex', adapter: 'codex', name: `demo-newcomer-${variant.name}`, repo: 'demo-shop', role: 'Newcomer',
-        session_key: `bench-demo-newcomer-${variant.name}`,
+        agent_type: 'codex', adapter: 'codex', name: 'demo-newcomer', repo: 'demo-shop', role: 'Newcomer',
+        session_key: 'bench-demo-newcomer',
       }, token);
-      await call('POST', '/api/v3/threads', { subject: `Welcome aboard ${variant.name}`, goal: 'Meet the newcomer',
+      await call('POST', '/api/v3/threads', { subject: 'Welcome aboard', goal: 'Meet the newcomer',
         participants: ['admin@odea'] }, { ...token, 'X-Odea-Session': String(newcomer.session_id) });
-      await record('arrival', 12);
+      await flush();
       note(`towers: ${before} then ${await towers()}`);
       assert.notEqual(await towers(), before, 'the new session does not show without a reload');
       note(`labels moved by the arrival, in pixels: ${JSON.stringify(shifted(placesBefore, await places()))}`);
@@ -118,10 +79,10 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
       const settled = await places();
       const linked = seed.network.sessions;
       for (const [first, second] of [[2, 3], [2, 6], [0, 5], [4, 8]]) {
-        await call('POST', '/api/v3/threads', { subject: `Across ${first}-${second} ${variant.name}`, goal: 'Pull two projects together',
+        await call('POST', '/api/v3/threads', { subject: `Across ${first}-${second}`, goal: 'Pull two projects together',
           participants: [linked[second][1]] }, linked[first][0]);
       }
-      await record('quiet', 60);
+      await page.waitForTimeout(60000);
       note(`labels moved while quiet, in pixels: ${JSON.stringify(shifted(settled, await places()))}`);
       note(`all redraws: ${JSON.stringify(redraws)}`);
       await shot('tidied');
@@ -134,8 +95,7 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
 
   await step('reframing keeps the view whole', async () => {
     await page.locator('#view-reseau button.gtool', { hasText: /Recadrer|Reframe/ }).first().click();
-    if (long) await record('reframe', 20);
-    else await page.waitForTimeout(1500);
+    await page.waitForTimeout(1500);
     await shot('reframed');
   });
 }

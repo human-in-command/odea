@@ -16,7 +16,9 @@ from api import Api
 
 def main():
     here = Path(__file__).resolve().parent
-    names = sorted((p.stem[5:] for p in here.glob("seed_*.py")), key=lambda n: (n != "sessions", n))
+    only = [n for n in os.environ.get("ONLY", "").split(",") if n]
+    names = sorted((p.stem[5:] for p in here.glob("seed_*.py") if not only or p.stem[5:] in only),
+                   key=lambda n: (n != "sessions", n))
     api = Api()
     failed = 0
     out = Path(os.environ["SCREENS_STATE"]) / "seed.json"

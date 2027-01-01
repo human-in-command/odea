@@ -1,7 +1,8 @@
 
 import { formatInteger } from '../core/formats-pure.ts';
-import { freeColor, nearGold, SLOT_COLORS, sceneTint } from '../core/tints-pure.ts';
+import { freeColor, nearGold, projectTone, SLOT_COLORS, sceneTint } from '../core/tints-pure.ts';
 import { buildScenePalette } from './network-palette-pure.ts';
+import { viewFinish, type ViewFinish } from './network-view-finish-pure.ts';
 
 export { SLOT_COLORS };
 
@@ -9,7 +10,7 @@ export type GuestNode = {
   invite?: boolean;
   humain?: { active?: boolean } | null;
 } & Record<string, unknown>;
-export type ScenePalette = ReturnType<typeof buildScenePalette> & { comptes?: Record<string, string> };
+export type ScenePalette = ReturnType<typeof buildScenePalette> & { comptes?: Record<string, string>; finish: ViewFinish };
 
 export const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const HALO_K = 1.75;
@@ -21,15 +22,19 @@ export function paletteScene(): ScenePalette {
   if (colorPalette) return colorPalette;
   let cs: CSSStyleDeclaration | null = null;
   try { cs = getComputedStyle(document.documentElement); } catch (e) {}
-  colorPalette = buildScenePalette(
+  const clair = document.documentElement.dataset.theme === 'clair';
+  const finish = viewFinish((name) => (cs ? cs.getPropertyValue(name).trim() : ''), clair);
+  const scene = buildScenePalette(
     (k) => (cs ? cs.getPropertyValue(`--scene-${k}`).trim() : ''),
     () => (cs ? cs.getPropertyValue('--muted').trim() : ''),
     {
       version: ++paletteVersion,
-      clair: document.documentElement.dataset.theme === 'clair',
+      clair,
       editorial: document.documentElement.dataset.palette === 'editorial',
+      tint: (hex) => projectTone(hex, finish.tone, clair),
     },
   );
+  colorPalette = { ...scene, finish };
   return colorPalette;
 }
 
@@ -44,7 +49,8 @@ export function repoSlot(slot: number | null | undefined) {
 // Gold is reserved for humans; fall back to slot when custom hex is near gold.
 export function repoColor(slot: number | null | undefined, hex?: unknown) {
   const own = freeColor(hex);
-  return own && !nearGold(own) ? (sceneTint(hex, paletteScene().clair) as string) : repoSlot(slot);
+  const { clair, finish } = paletteScene();
+  return own && !nearGold(own) ? projectTone(sceneTint(hex, clair) as string, finish.tone, clair) : repoSlot(slot);
 }
 
 // Revoked/expired guests render pale while their messages stay in the period.

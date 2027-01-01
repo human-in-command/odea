@@ -4,7 +4,7 @@ type Point = { x: number; z: number };
 import { CIRCUIT_HUMAN, CIRCUIT_VIA, chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, heatTier, tierFinish, tierPadOpacity, tierTrackOpacity, trackHeat, trackLift, trackOpacity, ribbonMemory } from './network-circuit-tracks-pure.ts';
 import type { HeatTier } from './network-circuit-tracks-pure.ts';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, CIRCUIT_SILVER_EDGE } from './network-palette-pure.ts';
-import { SLOT_COLORS_LIGHT } from '../core/tints-pure.ts';
+import { SLOT_COLORS_LIGHT, groundShade, projectTone } from '../core/tints-pure.ts';
 import { lightProjectOf } from './network-view-colors-pure.ts';
 import { repoG5 } from './network-g5-facts.ts';
 import { THREAD_LIFT, groundRing } from './network-circuit-threads-pure.ts';
@@ -24,8 +24,8 @@ const staticRibbons = ribbonMemory();
 
 const TRACK_VERTEX = `uniform float uK; attribute vec2 aMove; attribute float aAcross;
   varying vec2 vG; varying float vAcross;
-  void main(){ vec4 p=modelMatrix*vec4(position+vec3(aMove.x,0.0,aMove.y)*uK,1.0); vG=p.xz; vAcross=aAcross;
-    gl_Position=projectionMatrix*viewMatrix*p; }`;
+  void main(){ vec3 p=position+vec3(aMove.x,0.0,aMove.y)*uK; vG=p.xz; vAcross=aAcross;
+    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); }`;
 
 const TRACK_FRAGMENT = `uniform float uR, uA, uShine; uniform vec3 uC, uEdge;
   varying vec2 vG; varying float vAcross;
@@ -143,12 +143,13 @@ function pbrMesh(
   const finish = tierFinish(tier, kind === 'project'
     ? { roughness: 0.28, metalness: 0.84, envMapIntensity: editorialMetalConfig().envIntensity, glow: light ? 0.10 : 0.16 }
     : { roughness: kind === 'gold' ? 0.14 : 0.15, metalness: kind === 'gold' ? 0.92 : 0.88, envMapIntensity: light ? 1.45 : 1.75, glow: light ? 0.08 : 0.09 });
+  const skin = paletteScene().finish;
   const finishOpts = {
     ...baseOpts,
-    roughness: finish.roughness,
-    metalness: finish.metalness,
-    envMapIntensity: finish.envMapIntensity,
-    emissive: color.clone().multiplyScalar(finish.glow),
+    roughness: Math.min(1, finish.roughness * skin.rough),
+    metalness: Math.min(1, finish.metalness * skin.metal),
+    envMapIntensity: finish.envMapIntensity * skin.env,
+    emissive: color.clone().multiplyScalar(finish.glow * skin.glow),
     emissiveIntensity: 1,
     transparent: true,
   };
@@ -173,17 +174,25 @@ function pbrMesh(
   return mesh;
 }
 
-export const circuitGround = (V: TrackVendor, island: { x: number; z: number; R: number }, color: unknown, light: boolean) => [
-  flatUnlit(V, groundRing(island, island.R, 0.2, 0, 96), new V.THREE.Color(color), light ? 0.055 : 0.1, -2),
-  flatUnlit(V, groundRing(island, island.R, 0.4, (island.R - 1.6) / island.R, 160), new V.THREE.Color(color), light ? 0.75 : 0.6, -1),
-];
+export const circuitGround = (V: TrackVendor, island: { x: number; z: number; R: number }, color: unknown, light: boolean, { groundFill, groundRim, groundSides } = { groundFill: 1, groundRim: 1, groundSides: 0 }, under?: string) => {
+  const radius = groundSides ? island.R * (1 + (1 / Math.cos(Math.PI / groundSides) - 1) / 2) : island.R;
+  const disc = (points: number[], share: number, order: number) => {
+    const solid = under ? groundShade(color, under, share) : null;
+    return flatUnlit(V, points, new V.THREE.Color(solid || color), solid ? 1 : share, order);
+  };
+  return [
+    disc(groundRing(island, radius, 0.2, 0, groundSides || 96), (light ? 0.055 : 0.1) * groundFill, -2),
+    disc(groundRing(island, radius, 0.4, (radius - 1.6 * groundRim) / radius, groundSides || 160), light ? 0.75 : 0.6, -1),
+  ];
+};
 
 export function projectTints(g: TrackGraph, V: TrackVendor): (repo: string) => TrackColor {
   const P = paletteScene(), slots = !P.clair ? null : SLOT_COLORS_LIGHT;
   const sessions = new Map(slots ? [...g.aviz.values()].map((v) => [repoG5(v.n), v.n.sess]) : []);
   return (repo) => {
     const sess = sessions.get(repo);
-    return new V.THREE.Color((slots && sess && lightProjectOf(sess as unknown as Parameters<typeof lightProjectOf>[0], slots)) || g.repoTints?.get(repo) || P.gris);
+    const lit = slots && sess && lightProjectOf(sess as unknown as Parameters<typeof lightProjectOf>[0], slots);
+    return new V.THREE.Color((lit && projectTone(lit, P.finish.tone, true)) || g.repoTints?.get(repo) || P.gris);
   };
 }
 
@@ -242,7 +251,7 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
   const cfgMetal = editorialMetalConfig();
   const gold = () => new V.THREE.Color(P.editorial ? cfgMetal.goldColor : readCss('--view-human') || CIRCUIT_GOLD_LIGHT.base);
   const trackGold = () => (light ? gold() : new V.THREE.Color(P.editorial ? cfgMetal.goldColor : CIRCUIT_GOLD_HOT));
-  const trackSilver = () => new V.THREE.Color(P.editorial ? cfgMetal.silverColor : light ? CIRCUIT_CROSS.light : CIRCUIT_CROSS.dark);
+  const trackSilver = () => new V.THREE.Color(P.editorial ? cfgMetal.silverColor : P.finish.cross || (light ? CIRCUIT_CROSS.light : CIRCUIT_CROSS.dark));
   const holeEdge = new V.THREE.Color('#' + paper.getHexString()).lerp(new V.THREE.Color(light ? CIRCUIT_SILVER_EDGE.light : CIRCUIT_SILVER_EDGE.dark), light ? 0.08 : 0.24);
   const holeLook: TrackLook = { color: paper, edge: holeEdge, kind: 'project', shine: 0.005, light, tier: 'warm' };
   const laidOut = glide ? glide.parts : [...g.circuitBoard || []].map(([id, laid]) => ({ id, from: laid, phase: 'kept' })) as NonNullable<typeof glide>['parts'];
@@ -264,7 +273,7 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
     const solidRest = tierTrackOpacity(tier, mine || cross);
     const opacity = way < 0 ? BACK.track : way > 0 ? 1 : n.__absent ? Math.round(rest * 100) / 100 : Math.round(solidRest * 100) / 100;
     const padOpacity = way < 0 ? BACK.ring : way > 0 ? 1 : tierPadOpacity(tier);
-    const width = circuitTrackWidth((g.netEnds.get(id)?.size || 0) + (mine ? 1 : 0), tier);
+    const width = circuitTrackWidth((g.netEnds.get(id)?.size || 0) + (mine ? 1 : 0), tier) * P.finish.trackWidth;
     const ends = [...(g.netEnds.get(id) || [])], prio = opacity * 100 + (mine ? 10 : 0) + width * 0.1;
     const shown = circuitShownTracks(laid.tracks as unknown as Parameters<typeof circuitShownTracks>[0], ends, (e) => shownOf(e) > 0.5);
     if (!laid.pad && ends.some((e) => shownOf(e) <= 0.5)) continue;
@@ -294,7 +303,7 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
     ringed.add(id);
     (g.ringColors ||= new Map()).set(id, look.color);
     addPiercedRing(add, glide, { from: hub, to: hubTo, look, holeLook, opacity: padOpacity,
-      holeOpacity: way < 0 ? BACK.hole : 1, ringOrder: 3, holeOrder: 2, phase, spec: RING, lift: MASK_LIFT, height: VIA_HEIGHT, pieces: 48 });
+      holeOpacity: way < 0 ? BACK.hole : 1, ringOrder: 3, holeOrder: 2, phase, spec: RING, lift: MASK_LIFT, height: VIA_HEIGHT, pieces: P.finish.groundSides || 48 });
   }
   if (!glide && staticTracks.length) {
     const hubs = [...(g.circuitHubs?.values() || []), ...[...towerPads.values()].map((p) => p.from)];
@@ -304,7 +313,7 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
     }
   }
   for (const pad of towerPads.values()) {
-    addPiercedRing(add, glide, { ...pad, holeLook, ringOrder: 1.3, holeOrder: 1.2, spec: PAD_RING, lift: MASK_LIFT, height: VIA_HEIGHT, pieces: 48 });
+    addPiercedRing(add, glide, { ...pad, holeLook, ringOrder: 1.3, holeOrder: 1.2, spec: PAD_RING, lift: MASK_LIFT, height: VIA_HEIGHT, pieces: P.finish.groundSides || 48 });
   }
   if (me && shownOf(me.id) > 0.5) {
     const footLook = trackLook(V, light, true, false, 1, 1, trackGold(), 'warm');

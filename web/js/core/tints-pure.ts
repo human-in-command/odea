@@ -76,6 +76,34 @@ function hexDe(L: number, C: number, h: number): string {
   return `#${o.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
 }
 
+export function groundShade(color: unknown, ground: unknown, share: number): string | null {
+  const own = freeColor(color); const under = freeColor(ground);
+  if (!own || !under) return null;
+  const [L, a, b] = oklab(own);
+  const base = oklab(under)[0];
+  const part = Math.min(1, Math.max(0, share));
+  return hexDe(base + (L - base) * part, Math.hypot(a, b) * Math.max(0.15, part), Math.atan2(b, a));
+}
+
+export interface ProjectTone { chroma: number; spread: number; light: number; warm: number }
+
+const HUE_REACH = (18 * Math.PI) / 180;
+
+export function projectTone(color: string, tone: ProjectTone, onLight = false): string {
+  const own = freeColor(color);
+  if (!own || (tone.chroma === 1 && tone.spread === 1 && !tone.light && !tone.warm)) return color;
+  const [L, a, b] = oklab(own);
+  const mid = onLight ? 0.46 : 0.72;
+  const level = Math.min(L_MAX, Math.max(L_FLOOR, mid + (L - mid) * tone.spread + tone.light));
+  const hue = Math.atan2(b, a);
+  const pulled = Math.atan2(b * tone.chroma + tone.warm, a * tone.chroma);
+  const turn = Math.atan2(Math.sin(pulled - hue), Math.cos(pulled - hue));
+  const chroma = Math.hypot(a, b) * tone.chroma;
+  let toned = hexDe(level, chroma, hue + Math.min(HUE_REACH, Math.max(-HUE_REACH, turn)));
+  if (nearGold(toned) && !nearGold(own)) toned = hexDe(level, chroma, hue);
+  return adjust(toned, onLight ? LIGHT_SCENE_BACKGROUNDS : DARK_SCENE_BACKGROUNDS, SCENE_CONTRAST, SCENE_MARGIN).color;
+}
+
 export function tintOk(hex: string): number {
   const [, a, b] = oklab(hex);
   return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
