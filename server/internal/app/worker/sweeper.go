@@ -126,7 +126,7 @@ func (s *Service) runSweeperRetention(ctx context.Context, now time.Time) (int, 
 	actCutoff := now.AddDate(0, 0, -s.cfg.ActivityRetentionDays)
 	authCutoff := now.AddDate(0, 0, -s.cfg.AuthRetentionDays)
 	loadCutoff := now.AddDate(0, 0, -s.cfg.LoadRetentionDays)
-	purged, err := s.stores.Cleanup.PurgeOldRecords(ctx, actCutoff, authCutoff, loadCutoff, s.cfg.PurgeMaxRows, domain.KeyUsageRetentionAt(now))
+	purged, err := s.stores.Cleanup.PurgeOldRecords(ctx, actCutoff, authCutoff, loadCutoff, s.cfg.PurgeMaxRows, domain.PromptPriceSteps())
 	if err != nil {
 		return 0, err
 	}

@@ -142,7 +142,7 @@ type HandoffActionSweepRepository interface {
 }
 
 type CleanupRepository interface {
-	PurgeOldRecords(ctx context.Context, activityCutoff, authCutoff, loadCutoff time.Time, maxRowsPerTable int, keyUsage domain.KeyUsageRetention) (PurgeCounts, error)
+	PurgeOldRecords(ctx context.Context, activityCutoff, authCutoff, loadCutoff time.Time, maxRowsPerTable int, priceSteps []int64) (PurgeCounts, error)
 	ArchiveUnattachedAttachments(ctx context.Context, olderThan, now time.Time) (int64, error)
 	CancelCompactionsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error)
 	ClosePermissionWaitsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error)
