@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""A scripted stand-in for the Vibe CLI: no model, no account, no network.
+
+A turn runs the `odea` commands carried by its prompt, each one once:
+E2E-RUN:<session id>:<step>:<base64 of {"args": [...], "input": "..."}>
+Only the session named by the marker runs it.
+"""
+
+import base64
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import uuid
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if args[:1] == ["--version"]:
+        print("vibe 3.1.5")
+        return
+    if args[:1] == ["--help"]:
+        print("usage: vibe --prompt TEXT [--output MODE] [--output-dir DIR] [--model NAME] [--thinking LEVEL]")
+        return
+
+    options = {}
+    index = 0
+    while index < len(args):
+        if args[index] in ("--prompt", "--resume", "--output-dir", "--output", "--workdir",
+                           "--model", "--thinking", "--max-price"):
+            options[args[index]] = args[index + 1] if index + 1 < len(args) else ""
+            index += 1
+        index += 1
+
+    prompt = options.get("--prompt", "")
+    conversation = options.get("--resume") or str(uuid.uuid4())
+    mine = os.environ.get("ODEA_SESSION_ID", "0")
+
+    state = pathlib.Path(os.environ["HOME"]) / "fake-agent"
+    (state / "done").mkdir(parents=True, exist_ok=True)
+    journal = state / f"session-{mine}.log"
+
+    def record(text: str) -> None:
+        with journal.open("a", encoding="utf-8") as stream:
+            stream.write(text.rstrip("\n") + "\n")
+
+    def odea(step: str, argv: list, text: str) -> None:
+        result = subprocess.run(["odea", *argv], input=text, capture_output=True, text=True, timeout=60)
+        record(f"=== command {step}: odea {' '.join(argv)}\nexit {result.returncode}\n{result.stdout}{result.stderr}")
+
+    record(f"=== turn, resumed {'--resume' in options}\n{prompt}")
+
+    if "--resume" not in options:
+        odea(f"whoami-{mine}", ["whoami"], "")
+        (state / "done" / f"whoami-{mine}").touch()
+
+    for target, step, payload in re.findall(r"E2E-RUN:(\d+):([a-z0-9-]+):([A-Za-z0-9+/=]+)", prompt):
+        marker = state / "done" / step
+        if target != mine or marker.exists():
+            continue
+        command = json.loads(base64.b64decode(payload))
+        marker.with_suffix(".started").touch()
+        odea(step, command["args"], command.get("input", ""))
+        marker.touch()
+
+    if "--resume" in options and "Handoff requested by" in prompt and not (state / "done" / f"note-{mine}").exists():
+        (state / "done" / f"note-{mine}").touch()
+        odea(f"note-{mine}", ["handoff-note"],
+             "## My role and posture\nScripted agent of the scenario.\n\n"
+             "## Current state\nEvery step so far is done.\n\n## Next action\nWait for the next message.\n")
+
+    output = options.get("--output-dir")
+    if output:
+        os.makedirs(output, exist_ok=True)
+        export = {"outcome": "finished", "session_id": conversation, "steps": 1,
+                  "usage": {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+                  "config": {"active_model": "e2e-model"}}
+        pathlib.Path(output, "export.json").write_text(json.dumps(export) + "\n", encoding="utf-8")
+    print(json.dumps({"role": "assistant", "content": "done", "message_id": f"{conversation}-{os.getpid()}"}))
+
+
+if __name__ == "__main__":
+    main()

@@ -11,7 +11,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+REPO_ROOT="${ODEA_E2E_TREE:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
 SERVER_DIR="${REPO_ROOT}/server"
 CONNECTOR_DIR="${REPO_ROOT}/connector"
 STATIC_DIR="${REPO_ROOT}/web"
@@ -285,6 +285,18 @@ export ODEA_E2E_TOOL_CONNECTOR_LOG="${TMP_DIR}/connector-tool.log"
 export ODEA_E2E_TOOL_TURNS_LOG="${TMP_DIR}/tool-turns.log"
 
 cd "${SCRIPT_DIR}"
+if [[ -n "${ODEA_E2E_RUN:-}" ]]; then
+    export ODEA_E2E_FAKE_GESTURES="${SCRIPT_DIR}/fake-tool/gestures"
+    GOWORK=off go test -v -count=1 -timeout 15m -run "${ODEA_E2E_RUN}" ./...
+    for table in $(docker exec "${PG_CONTAINER}" psql -U odea -d odea_recette -Atc \
+        "SELECT schemaname || '.' || tablename FROM pg_tables WHERE tablename ~ '(structure|crew|seat)'"); do
+        rows="$(docker exec "${PG_CONTAINER}" psql -U odea -d odea_recette -Atc "SELECT count(*) FROM ${table}")"
+        echo "structure table ${table}: ${rows} row(s)"
+        [[ "${rows}" == 0 ]] || { echo "FAIL: ${table} is written without a structure" >&2; exit 1; }
+    done
+    exit 0
+fi
+
 GOWORK=off go test -v -race -count=1 -timeout 10m -run TestE2EFullRecette ./...
 
 # Audit the server and connector logs for any unexpected 4xx/5xx response.

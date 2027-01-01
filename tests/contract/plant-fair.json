@@ -1,0 +1,215 @@
+{
+  "seats": [
+    {
+      "key": "coordination",
+      "name": "Coordination",
+      "levels": {
+        "highest": "expert"
+      },
+      "held_by": 1,
+      "questions_owner": true,
+      "answer_within": "2m",
+      "sessions_end": "when_stopped"
+    },
+    {
+      "key": "welcome",
+      "name": "Welcome",
+      "above": "coordination",
+      "levels": {
+        "highest": "expert"
+      },
+      "held_by": 1,
+      "opens_threads": {
+        "total": "unlimited",
+        "templates": [
+          {
+            "template": "special-order",
+            "at_most": 2
+          },
+          {
+            "template": "neighbour-request"
+          }
+        ],
+        "on_request_of": [
+          "outside"
+        ]
+      },
+      "questions_owner": false,
+      "sessions_end": "when_stopped"
+    },
+    {
+      "key": "orders",
+      "name": "Orders",
+      "above": "coordination",
+      "levels": {
+        "highest": "expert"
+      },
+      "held_by": 3,
+      "reinforce_at": 2,
+      "sessions_under": 2,
+      "questions_owner": false,
+      "answer_within": "1m",
+      "sessions_end": "when_stopped"
+    },
+    {
+      "key": "packing",
+      "name": "Packing",
+      "above": "orders",
+      "levels": {
+        "lowest": "expert",
+        "highest": "expert"
+      },
+      "held_by": 2,
+      "questions_owner": false,
+      "sessions_end": "when_stopped"
+    },
+    {
+      "key": "posters",
+      "name": "Posters",
+      "above": "coordination",
+      "levels": {
+        "highest": "expert"
+      },
+      "held_by": 1,
+      "sessions_under": 0,
+      "opens_threads": {
+        "total": 0
+      },
+      "questions_owner": false,
+      "sessions_end": "when_stopped"
+    }
+  ],
+  "threads": [
+    {
+      "key": "owner-desk",
+      "name": "Owner desk",
+      "goal": "Keep the plant fair going",
+      "participants": [
+        {
+          "party": "owner",
+          "entry": "present",
+          "woken_by_all": false
+        },
+        {
+          "party": "seat",
+          "seat": "coordination",
+          "entry": "present",
+          "woken_by_all": false
+        }
+      ],
+      "end": {
+        "kind": "never"
+      }
+    },
+    {
+      "key": "morning",
+      "name": "Morning",
+      "goal": "Keep the plant fair going",
+      "participants": [
+        {
+          "party": "seat",
+          "seat": "coordination",
+          "entry": "present",
+          "woken_by_all": false
+        },
+        {
+          "party": "seat",
+          "seat": "welcome",
+          "entry": "present",
+          "woken_by_all": false
+        },
+        {
+          "party": "seat",
+          "seat": "orders",
+          "entry": "present",
+          "woken_by_all": false
+        },
+        {
+          "party": "seat",
+          "seat": "posters",
+          "entry": "present",
+          "woken_by_all": false
+        }
+      ],
+      "end": {
+        "kind": "never"
+      }
+    },
+    {
+      "key": "orders-day",
+      "name": "Orders of the day",
+      "goal": "Keep the plant fair going",
+      "participants": [
+        {
+          "party": "seat",
+          "seat": "orders",
+          "entry": "present",
+          "woken_by_all": false
+        },
+        {
+          "party": "seat",
+          "seat": "packing",
+          "entry": "present",
+          "woken_by_all": false
+        }
+      ],
+      "end": {
+        "kind": "never"
+      }
+    }
+  ],
+  "templates": [
+    {
+      "key": "special-order",
+      "name": "Special order",
+      "goal": "Keep the plant fair going",
+      "participants": [
+        {
+          "party": "seat",
+          "seat": "welcome",
+          "entry": "present",
+          "woken_by_all": false
+        },
+        {
+          "party": "seat",
+          "seat": "packing",
+          "entry": "present",
+          "woken_by_all": false
+        },
+        {
+          "party": "owner",
+          "entry": "may_enter",
+          "woken_by_all": false
+        }
+      ],
+      "end": {
+        "kind": "after_answer",
+        "seats": [
+          "packing"
+        ],
+        "owner": true
+      }
+    },
+    {
+      "key": "neighbour-request",
+      "name": "Neighbour request",
+      "goal": "Keep the plant fair going",
+      "participants": [
+        {
+          "party": "seat",
+          "seat": "welcome",
+          "entry": "present",
+          "woken_by_all": false
+        },
+        {
+          "party": "outside",
+          "entry": "present",
+          "woken_by_all": false
+        }
+      ],
+      "end": {
+        "kind": "freely"
+      }
+    }
+  ]
+}
