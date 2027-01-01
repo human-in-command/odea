@@ -309,6 +309,7 @@ test('a list filter is poll-free: busy() ignores it, the Machines view bounds it
   try {
     const { busy } = await import(STATIC + 'js/shell/state.ts');
     const { loadMachineScreen } = await import(STATIC + 'js/machines/machines.ts');
+    setAppLanguage('en');
     await loadMachineScreen();
     assert.match(viewEl.querySelector('.mcard-enroll').textContent, /new-box.*K7Q-2LM.*Approve.*Refuse/s, 'a first machine asking to connect has its card');
 
