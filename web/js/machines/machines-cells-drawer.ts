@@ -1,4 +1,3 @@
-
 import { api, h, navigate, tag, toolName } from '../core/core.ts';
 import { toolVersionNote } from './machines-tool-version-pure.ts';
 import { toolUpdateView } from './machines-tool-update-pure.ts';
@@ -9,6 +8,7 @@ import { awaitsConsent } from './launch-consent-pure.ts';
 import { connectableTools } from '../core/tools.ts';
 import { doOpenMenu } from '../sessions/session-actions.ts';
 import type { MenuItemSpec } from '../core/menu-pure.ts';
+import { toolIcon } from './tool-icons.ts';
 import { noticeText, tn, tp } from '../i18n/i18n-pure.ts';
 import { mergeCandidates } from './machines-pure.ts';
 import { machineSessionsPath } from '../sessions/sessions-pure.ts';
@@ -85,7 +85,7 @@ export function createTabCells(ctx: CellsContext) {
         rightControl = toolCell(c, row, msg);
       }
       const line = safeSubRow(h('div', { class: 'ml-sub-main' },
-        toolTitle(o.outil, !!o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
+        toolIcon(o.outil), toolTitle(o.outil, !!o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
         versionNote(o), prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
         h('span', { class: `ml-chip-state ${st || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, rightControl), msg, mcpLine(o.mcp));
       const update = st === 'absent' ? null : updateLine(c, o, msg, ctx.reload);

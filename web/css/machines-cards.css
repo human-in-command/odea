@@ -107,6 +107,7 @@ p.mcard-kept { margin: 0; padding: 7px 0 0; border-top: 1px solid var(--line); }
 .mcard-enroll .actions { margin: 0; }
 
 .mcard-opened { display: flex; flex-direction: column; gap: 14px; }
+.mcard-opened .ml-sub-main .tool-icon { width: 16px; height: 16px; }
 .mcard-back { align-self: flex-start; color: var(--muted); font-size: 13.5px; text-decoration: none; }
 .mcard-back:hover { color: var(--text); text-decoration: underline; }
 .mcard-opened h1 { margin: 0; font-size: 26px; line-height: 1.2; color: var(--text-strong); overflow-wrap: anywhere; }
