@@ -8,6 +8,7 @@ import (
 
 	launchapp "odea/server/internal/app/launch"
 	messagingapp "odea/server/internal/app/messaging"
+	"odea/server/internal/app/shared"
 	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -33,7 +34,7 @@ type Service struct {
 	secretKeys  *domain.SecretKeyRing
 	conductRepo ports.ConductRepository
 	logger      *slog.Logger
-	gestures    ports.GestureObserver
+	gestures    shared.GestureRule
 
 	autoMu           sync.Mutex
 	autoRefusalUntil map[int64]time.Time

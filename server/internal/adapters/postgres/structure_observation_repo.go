@@ -10,10 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
-	structuresports "odea/server/internal/ports/structures"
 )
-
-var _ structuresports.ObservationRepository = (*StructureObservationRepo)(nil)
 
 type StructureObservationRepo struct {
 	pool   *pgxpool.Pool

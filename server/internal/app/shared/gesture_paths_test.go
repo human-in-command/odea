@@ -1,4 +1,4 @@
-package gestures
+package shared
 
 import (
 	"go/ast"

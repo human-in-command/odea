@@ -18,7 +18,6 @@ import (
 	"odea/server/internal/adapters/valkey"
 	authapp "odea/server/internal/app/auth"
 	contentapp "odea/server/internal/app/content"
-	gesturesapp "odea/server/internal/app/gestures"
 	handoffapp "odea/server/internal/app/handoff"
 	incidentsapp "odea/server/internal/app/incidents"
 	launchapp "odea/server/internal/app/launch"
@@ -291,7 +290,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	toolAccountsSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(launchSvc)
-	observeGestures(gesturesapp.NewService(repos.txMgr, repos.observations, clk, logger), messagingSvc, contentSvc, launchSvc, handoffSvc)
+	observeGestures(appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger), messagingSvc, contentSvc, launchSvc, handoffSvc)
 	return services{
 		auth:         authSvc,
 		enrollment:   enrollSvc,

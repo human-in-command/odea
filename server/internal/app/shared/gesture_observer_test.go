@@ -1,4 +1,4 @@
-package gestures
+package shared
 
 import (
 	"bytes"
@@ -11,7 +11,6 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	structuresports "odea/server/internal/ports/structures"
 )
 
 var observedAt = time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
@@ -52,7 +51,7 @@ func (store *fakeObservations) RecordObservations(_ context.Context, observation
 }
 
 type fakeCrewThreads struct {
-	structuresports.CrewThreadRepository
+	crewThreadReader
 	origin domain.CrewThreadOrigin
 }
 
@@ -83,10 +82,10 @@ func closing() domain.AskedGesture {
 	return domain.AskedGesture{Kind: domain.StructureGestureCloseThread, Thread: 9, By: domain.RecordedActor{Agent: 1, Session: 2}}
 }
 
-func observe(store *fakeObservations, threads structuresports.CrewThreadRepository, asked domain.AskedGesture) (*countedTx, string) {
+func observe(store *fakeObservations, threads crewThreadReader, asked domain.AskedGesture) (*countedTx, string) {
 	var log bytes.Buffer
 	tx := &countedTx{}
-	service := NewService(tx, store, fixedClock{}, slog.New(slog.NewTextHandler(&log, nil)))
+	service := NewGestureObserver(tx, store, fixedClock{}, slog.New(slog.NewTextHandler(&log, nil)))
 	if threads != nil {
 		service.SetCrewThreads(threads)
 	}

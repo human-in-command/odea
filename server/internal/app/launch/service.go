@@ -59,7 +59,7 @@ type Service struct {
 	incidents *incidentsapp.Service
 	logger    *slog.Logger
 	handoffs  handoffSide
-	gestures  ports.GestureObserver
+	gestures  shared.GestureRule
 
 	deferred deferredList
 }

@@ -4,11 +4,11 @@ import (
 	"context"
 	"strings"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
-func (s *Service) SetGestureObserver(observer ports.GestureObserver) { s.gestures = observer }
+func (s *Service) SetGestureObserver(observer shared.GestureRule) { s.gestures = observer }
 
 func (s *Service) observeGesture(ctx context.Context, asked domain.AskedGesture) {
 	if s.gestures != nil {

@@ -85,7 +85,7 @@ type Service struct {
 	threadReadChecker func(ctx context.Context, actor domain.Actor, threadID int64) (bool, error)
 	pendingCodesMu    sync.RWMutex
 	pendingCodes      map[int64]string
-	gestures          ports.GestureObserver
+	gestures          shared.GestureRule
 }
 
 // SetContentEncryption configures whether new attachments are encrypted at rest (#1838).

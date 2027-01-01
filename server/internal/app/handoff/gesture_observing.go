@@ -3,11 +3,11 @@ package handoff
 import (
 	"context"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
-func (s *Service) SetGestureObserver(observer ports.GestureObserver) { s.gestures = observer }
+func (s *Service) SetGestureObserver(observer shared.GestureRule) { s.gestures = observer }
 
 func (s *Service) observeRequestedSetup(ctx context.Context, actor domain.Actor, creation requestHandoffCreation) {
 	if s.gestures == nil || creation.trigger != domain.HandoffTriggerManual {

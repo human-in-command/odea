@@ -1,13 +1,13 @@
 package main
 
-import "odea/server/internal/ports"
+import appshared "odea/server/internal/app/shared"
 
 type gestureService interface {
-	SetGestureObserver(observer ports.GestureObserver)
+	SetGestureObserver(rule appshared.GestureRule)
 }
 
-func observeGestures(observer ports.GestureObserver, services ...gestureService) {
+func observeGestures(rule appshared.GestureRule, services ...gestureService) {
 	for _, service := range services {
-		service.SetGestureObserver(observer)
+		service.SetGestureObserver(rule)
 	}
 }
