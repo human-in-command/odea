@@ -2,12 +2,6 @@ package domain
 
 import "odea/shared/apiv3"
 
-const (
-	MachineLaunchAll  = "all"
-	MachineLaunchSome = "some"
-	MachineLaunchNone = "none"
-)
-
 type MachineProject struct {
 	Checked  bool
 	Ignored  bool
@@ -24,7 +18,7 @@ func MachineProjectApproved(tools []string, installations []Installation, name, 
 	return false
 }
 
-func MachineLaunchScopeOf(projects []MachineProject) (state string, launchable, counted int) {
+func MachineLaunchScopeOf(projects []MachineProject) (state apiv3.MachineLaunchState, launchable, counted int) {
 	for _, project := range projects {
 		if project.Missing || (project.Ignored && !project.Checked) {
 			continue
@@ -34,11 +28,11 @@ func MachineLaunchScopeOf(projects []MachineProject) (state string, launchable, 
 			launchable++
 		}
 	}
-	state = MachineLaunchNone
+	state = apiv3.MachineLaunchNone
 	if launchable > 0 && launchable == counted {
-		state = MachineLaunchAll
+		state = apiv3.MachineLaunchAll
 	} else if launchable > 0 {
-		state = MachineLaunchSome
+		state = apiv3.MachineLaunchSome
 	}
 	return state, launchable, counted
 }

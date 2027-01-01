@@ -290,7 +290,7 @@ type MachineOverview struct {
 	Installations       []MachineInstallation      `json:"installations"`
 	Sessions            []MachineSessionItem       `json:"sessions"`
 	Repositories        []MachineRepository        `json:"repositories"`
-	LaunchState         string                     `json:"launch_state"`
+	LaunchState         *MachineLaunchState        `json:"launch_state,omitempty"`
 	LaunchableProjects  int                        `json:"launchable_projects"`
 	CountedProjects     int                        `json:"counted_projects"`
 	MissingRepositories int                        `json:"missing_repositories"`

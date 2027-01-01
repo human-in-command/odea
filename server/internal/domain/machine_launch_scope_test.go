@@ -1,6 +1,10 @@
 package domain
 
-import "testing"
+import (
+	"testing"
+
+	"odea/shared/apiv3"
+)
 
 func TestMachineLaunchScopeOf(t *testing.T) {
 	approved := MachineProject{Checked: true, Approved: true}
@@ -8,17 +12,17 @@ func TestMachineLaunchScopeOf(t *testing.T) {
 	cases := []struct {
 		name      string
 		projects  []MachineProject
-		state     string
+		state     apiv3.MachineLaunchState
 		launchabl int
 		counted   int
 	}{
-		{"every approved project launches", []MachineProject{approved, approved}, MachineLaunchAll, 2, 2},
-		{"some approved project launches", []MachineProject{approved, detected}, MachineLaunchSome, 1, 2},
-		{"nothing approved, nothing launches", []MachineProject{detected, detected}, MachineLaunchNone, 0, 2},
-		{"no declared folder, nothing launches", nil, MachineLaunchNone, 0, 0},
-		{"missing folder is not counted", []MachineProject{approved, {Checked: true, Missing: true, Approved: true}}, MachineLaunchAll, 1, 1},
-		{"ignored unapproved folder is not counted", []MachineProject{approved, {Ignored: true}}, MachineLaunchAll, 1, 1},
-		{"ignored approved folder is counted", []MachineProject{{Checked: true, Ignored: true, Approved: true}}, MachineLaunchAll, 1, 1},
+		{"every approved project launches", []MachineProject{approved, approved}, apiv3.MachineLaunchAll, 2, 2},
+		{"some approved project launches", []MachineProject{approved, detected}, apiv3.MachineLaunchSome, 1, 2},
+		{"nothing approved, nothing launches", []MachineProject{detected, detected}, apiv3.MachineLaunchNone, 0, 2},
+		{"no declared folder, nothing launches", nil, apiv3.MachineLaunchNone, 0, 0},
+		{"missing folder is not counted", []MachineProject{approved, {Checked: true, Missing: true, Approved: true}}, apiv3.MachineLaunchAll, 1, 1},
+		{"ignored unapproved folder is not counted", []MachineProject{approved, {Ignored: true}}, apiv3.MachineLaunchAll, 1, 1},
+		{"ignored approved folder is counted", []MachineProject{{Checked: true, Ignored: true, Approved: true}}, apiv3.MachineLaunchAll, 1, 1},
 	}
 	for _, tcase := range cases {
 		t.Run(tcase.name, func(t *testing.T) {

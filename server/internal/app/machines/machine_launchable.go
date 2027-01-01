@@ -8,10 +8,14 @@ import (
 	machinesports "odea/server/internal/ports/machines"
 )
 
-func launchableTools(ctx context.Context, spawnable func(context.Context, int64) (map[int64][]domain.Installation, error), logger *slog.Logger, machines []machinesports.OverviewMachineRow) map[int64][]string {
+func launchableTools(ctx context.Context, spawnable func(context.Context, int64) (map[int64][]domain.Installation, error), logger *slog.Logger, machines []machinesports.OverviewMachineRow) (map[int64][]string, map[int64]struct{}) {
 	out := make(map[int64][]string)
+	failed := make(map[int64]struct{})
 	if spawnable == nil {
-		return out
+		for _, mr := range machines {
+			failed[mr.ID] = struct{}{}
+		}
+		return out, failed
 	}
 	owners := make(map[int64]bool)
 	for _, mr := range machines {
@@ -24,6 +28,11 @@ func launchableTools(ctx context.Context, spawnable func(context.Context, int64)
 				logger = slog.Default()
 			}
 			logger.WarnContext(ctx, "spawnable installations of the machines overview could not be read", "error", err)
+			for _, mr := range machines {
+				if mr.OwnerUserID == owner {
+					failed[mr.ID] = struct{}{}
+				}
+			}
 			continue
 		}
 		for machineID, installations := range byMachine {
@@ -32,5 +41,5 @@ func launchableTools(ctx context.Context, spawnable func(context.Context, int64)
 			}
 		}
 	}
-	return out
+	return out, failed
 }

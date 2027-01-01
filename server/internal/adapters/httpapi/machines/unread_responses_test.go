@@ -69,6 +69,9 @@ func TestMachinesOverviewNamesAnUnreadProjectIndex(t *testing.T) {
 		OverviewInventory: &unreadInventoryRepo{},
 		OverviewAccounts:  &unreadAccountsRepo{},
 	})
+	svc.SetSpawnableInstallations(func(context.Context, int64) (map[int64][]domain.Installation, error) {
+		return map[int64][]domain.Installation{}, nil
+	})
 	h := &Handler{deps: Deps{
 		Logger:   nil,
 		Reads:    &httpx.ReadModel{Clock: clk},

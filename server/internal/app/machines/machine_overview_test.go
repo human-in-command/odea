@@ -7,9 +7,16 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/domain"
 	machinesports "odea/server/internal/ports/machines"
 	"odea/shared/apiv3"
 )
+
+func healthySpawnable() func(context.Context, int64) (map[int64][]domain.Installation, error) {
+	return func(context.Context, int64) (map[int64][]domain.Installation, error) {
+		return map[int64][]domain.Installation{}, nil
+	}
+}
 
 type machineOverviewFakeRepo struct {
 	machines          []machinesports.OverviewMachineRow
@@ -142,6 +149,7 @@ func TestGetMachinesOverviewSnapshotFullAggregation(t *testing.T) {
 		},
 	}
 	svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
+	svc.SetSpawnableInstallations(healthySpawnable())
 
 	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), 1)
 	if err != nil {
@@ -178,6 +186,32 @@ func TestGetMachinesOverviewSnapshotReturnsTheMachineListError(t *testing.T) {
 	}
 }
 
+func TestGetMachinesOverviewSnapshotNamesTheLaunchReadFailure(t *testing.T) {
+	boom := errors.New("db unavailable")
+	repo := &machineOverviewFakeRepo{
+		machines: []machinesports.OverviewMachineRow{{ID: 10, Name: "devbox", OwnerUserID: 3}},
+	}
+	svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
+	svc.SetSpawnableInstallations(func(context.Context, int64) (map[int64][]domain.Installation, error) {
+		return nil, boom
+	})
+
+	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), 2)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, ok := snap.LaunchableTools[10]; ok {
+		t.Fatalf("machine 10 must not carry launchable tools: %v", snap.LaunchableTools[10])
+	}
+	detail := snap.DetailsByMachine[10]
+	if !slices.Contains(detail.Unread, apiv3.UnreadPartInstallations) {
+		t.Fatalf("machine unread = %v, want the launch read named", detail.Unread)
+	}
+	if len(snap.Unread) != 0 {
+		t.Fatalf("snapshot unread = %v, want the failure on the machine only", snap.Unread)
+	}
+}
+
 func TestGetMachinesOverviewSnapshotNamesTheUnreadPart(t *testing.T) {
 	boom := errors.New("db unavailable")
 	cases := []struct {
@@ -201,6 +235,7 @@ func TestGetMachinesOverviewSnapshotNamesTheUnreadPart(t *testing.T) {
 			repo := &machineOverviewFakeRepo{machines: []machinesports.OverviewMachineRow{{ID: 10, Name: "devbox"}}}
 			tc.fail(repo)
 			svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
+			svc.SetSpawnableInstallations(healthySpawnable())
 
 			snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), 2)
 			if err != nil {

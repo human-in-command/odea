@@ -30832,7 +30832,6 @@ components:
         - installations
         - inventory
         - kind
-        - launch_state
         - launchable_projects
         - machine
         - mine
@@ -30884,6 +30883,10 @@ components:
             - machine
         launch_state:
           type: string
+          enum:
+            - all
+            - none
+            - some
         launchable_projects:
           type: integer
         launches_elsewhere:
