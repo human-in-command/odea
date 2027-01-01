@@ -780,8 +780,8 @@ function towerFragment() {
   return fragment;
 }
 
-cas('3D towers keep today\'s colouring in every palette: a finish weighs the lines and shapes the roof and foot', () => {
-  assert.deepEqual(Object.keys(PLAIN_SKIN).sort(), ['footFlare', 'roof', 'roofDepth', 'towerEdgeMix', 'towerLine']);
+cas('3D towers keep today\'s body in every palette: a finish only weighs the roof and foot lines', () => {
+  assert.deepEqual(Object.keys(PLAIN_SKIN).sort(), ['towerEdgeMix', 'towerLine']);
   assert.deepEqual(TOWER_PAPER, { dark: '#03050b', light: '#f4f5fb' });
   for (const [nom, j] of TOUTES_PALETTES) {
     const keys = Object.keys(j).filter((k) => k.startsWith('view-tower-'));
@@ -793,39 +793,6 @@ cas('3D towers keep today\'s colouring in every palette: a finish weighs the lin
   const uses = towerFragment().split('\n').filter((line) => /uEdgeMix|uLine/.test(line) && !line.startsWith('uniform'));
   assert.ok(uses.length > 0);
   for (const line of uses) assert.match(line, /(rim|foot).*uLine|uLine.*(rim|foot)|uEdgeMix\*max\(rim,foot\)/, line);
-});
-
-const { ROOFS } = await import(STATIC + 'js/network/network-palette-pure.ts');
-const { roofProfile } = await import(STATIC + 'js/network/network-circuit-towers.ts');
-
-cas('3D roofs: no shape makes a tower taller, and the flat one is today\'s', () => {
-  assert.deepEqual(roofProfile('flat', 1, 0).rings.map((r) => [r.scale, r.y, r.up]), [[1, 0, 0], [1, 1, 0]]);
-  for (const roof of ROOFS) {
-    const { rings, peak } = roofProfile(roof, 1.4, 0.4);
-    for (const ring of rings) assert.ok(ring.y === 0 || ring.up <= 0, roof);
-    assert.ok(peak <= 0, roof);
-  }
-  assert.equal(new Set(ROOFS.map((roof) => JSON.stringify(roofProfile(roof, 1, 0)))).size, ROOFS.length);
-});
-
-cas('3D project tones: each palette keeps twenty distinct projects, none of them gold, and leaves Editorial alone', () => {
-  const closest = (list) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => T.gap(a, b))));
-  const toned = ['sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne'].map((palette) => {
-    const own = jetonsDe(new RegExp(`^:root\\[data-theme\\]\\[data-palette="${palette}"\\]$`));
-    return [palette, viewFinish((name) => own[name.slice(2)] || '', false).tone];
-  });
-  for (const [palette, tone] of toned) {
-    for (const [onLight, colours] of [[false, T.SLOT_COLORS], [true, T.SLOT_COLORS_LIGHT]]) {
-      const drawn = colours.map((colour) => T.projectTone(colour, tone, onLight));
-      assert.ok(closest(drawn) > 0.035, `${palette} ${onLight}: ${closest(drawn).toFixed(3)}`);
-      drawn.forEach((colour, i) => {
-        const turned = Math.abs(((T.tintOk(colour) - T.tintOk(colours[i]) + 540) % 360) - 180);
-        assert.ok(turned <= 22 && !T.nearGold(colour), `${palette} ${colours[i]} to ${colour}`);
-      });
-    }
-  }
-  const plain = viewFinish(() => '', false).tone;
-  assert.equal(T.projectTone('#78a6fd', plain), '#78a6fd');
 });
 
 cas('3D project grounds: drawn solid in light Emerald only, and there they keep the hue of their project', () => {

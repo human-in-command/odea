@@ -4,7 +4,7 @@ type Point = { x: number; z: number };
 import { CIRCUIT_HUMAN, CIRCUIT_VIA, chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, heatTier, tierFinish, tierPadOpacity, tierTrackOpacity, trackHeat, trackLift, trackOpacity, ribbonMemory } from './network-circuit-tracks-pure.ts';
 import type { HeatTier } from './network-circuit-tracks-pure.ts';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, CIRCUIT_SILVER_EDGE } from './network-palette-pure.ts';
-import { SLOT_COLORS_LIGHT, groundShade, projectTone } from '../core/tints-pure.ts';
+import { SLOT_COLORS_LIGHT, groundShade } from '../core/tints-pure.ts';
 import { lightProjectOf } from './network-view-colors-pure.ts';
 import { repoG5 } from './network-g5-facts.ts';
 import { THREAD_LIFT, groundRing } from './network-circuit-threads-pure.ts';
@@ -174,15 +174,14 @@ function pbrMesh(
   return mesh;
 }
 
-export const circuitGround = (V: TrackVendor, island: { x: number; z: number; R: number }, color: unknown, light: boolean, { groundFill, groundRim, groundSides } = { groundFill: 1, groundRim: 1, groundSides: 0 }, under?: string) => {
-  const radius = groundSides ? island.R * (1 + (1 / Math.cos(Math.PI / groundSides) - 1) / 2) : island.R;
+export const circuitGround = (V: TrackVendor, island: { x: number; z: number; R: number }, color: unknown, light: boolean, { groundFill, groundRim } = { groundFill: 1, groundRim: 1 }, under?: string) => {
   const disc = (points: number[], share: number, order: number) => {
     const solid = under ? groundShade(color, under, share) : null;
     return flatUnlit(V, points, new V.THREE.Color(solid || color), solid ? 1 : share, order);
   };
   return [
-    disc(groundRing(island, radius, 0.2, 0, groundSides || 96), (light ? 0.055 : 0.1) * groundFill, -2),
-    disc(groundRing(island, radius, 0.4, (radius - 1.6 * groundRim) / radius, groundSides || 160), light ? 0.75 : 0.6, -1),
+    disc(groundRing(island, island.R, under ? -0.3 : 0.2, 0, 96), (light ? 0.055 : 0.1) * groundFill, -2),
+    disc(groundRing(island, island.R, 0.4, (island.R - 1.6 * groundRim) / island.R, 160), light ? 0.75 : 0.6, -1),
   ];
 };
 
@@ -191,8 +190,7 @@ export function projectTints(g: TrackGraph, V: TrackVendor): (repo: string) => T
   const sessions = new Map(slots ? [...g.aviz.values()].map((v) => [repoG5(v.n), v.n.sess]) : []);
   return (repo) => {
     const sess = sessions.get(repo);
-    const lit = slots && sess && lightProjectOf(sess as unknown as Parameters<typeof lightProjectOf>[0], slots);
-    return new V.THREE.Color((lit && projectTone(lit, P.finish.tone, true)) || g.repoTints?.get(repo) || P.gris);
+    return new V.THREE.Color((slots && sess && lightProjectOf(sess as unknown as Parameters<typeof lightProjectOf>[0], slots)) || g.repoTints?.get(repo) || P.gris);
   };
 }
 
@@ -303,7 +301,7 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
     ringed.add(id);
     (g.ringColors ||= new Map()).set(id, look.color);
     addPiercedRing(add, glide, { from: hub, to: hubTo, look, holeLook, opacity: padOpacity,
-      holeOpacity: way < 0 ? BACK.hole : 1, ringOrder: 3, holeOrder: 2, phase, spec: RING, lift: MASK_LIFT, height: VIA_HEIGHT, pieces: P.finish.groundSides || 48 });
+      holeOpacity: way < 0 ? BACK.hole : 1, ringOrder: 3, holeOrder: 2, phase, spec: RING, lift: MASK_LIFT, height: VIA_HEIGHT, pieces: 48 });
   }
   if (!glide && staticTracks.length) {
     const hubs = [...(g.circuitHubs?.values() || []), ...[...towerPads.values()].map((p) => p.from)];
@@ -313,7 +311,7 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
     }
   }
   for (const pad of towerPads.values()) {
-    addPiercedRing(add, glide, { ...pad, holeLook, ringOrder: 1.3, holeOrder: 1.2, spec: PAD_RING, lift: MASK_LIFT, height: VIA_HEIGHT, pieces: P.finish.groundSides || 48 });
+    addPiercedRing(add, glide, { ...pad, holeLook, ringOrder: 1.3, holeOrder: 1.2, spec: PAD_RING, lift: MASK_LIFT, height: VIA_HEIGHT, pieces: 48 });
   }
   if (me && shownOf(me.id) > 0.5) {
     const footLook = trackLook(V, light, true, false, 1, 1, trackGold(), 'warm');

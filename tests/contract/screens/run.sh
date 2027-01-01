@@ -75,7 +75,7 @@ start_server() {
     wait_for odea-server curl -fsS "${SCREENS_URL}/api/v3/health"
 }
 
-TODAY_SHA="77b5528c5ec4e5f66f3da6880d9b1db94f1f3453"
+TODAY_SHA="087b176a396a19aeff97384dee801e055ac4224c"
 today_web=""
 if git -C "${REPO_ROOT}" fetch --quiet --depth=1 origin "${TODAY_SHA}" &&
     mkdir -p "${TMP_DIR}/today" &&

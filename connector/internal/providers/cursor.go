@@ -32,6 +32,7 @@ type Cursor struct {
 	cachedQuota time.Time
 	quota       *contract.Quotas
 	quotaErr    error
+	refused     refusedCredentials
 }
 
 func newCursor(conf *config.AccountConfig) *Cursor {

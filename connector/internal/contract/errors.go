@@ -37,9 +37,10 @@ func (e *Refusal) Is(target error) bool {
 }
 
 type Failure struct {
-	Reason     string
-	RetryAfter time.Duration
-	Code       apiv3.QuotaReadCode
+	Reason       string
+	RetryAfter   time.Duration
+	Code         apiv3.QuotaReadCode
+	Unauthorized bool
 }
 
 func (e *Failure) Error() string { return e.Reason }

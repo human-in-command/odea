@@ -48,7 +48,6 @@ export function lightProjectOf(session: {color_hex?: string|null, color_slot?: n
   return session.color_slot == null ? null : slots[session.color_slot % slots.length];
 }
 
-export function lightSessionColor(session: {color_hex?: string|null, color_slot?: number|null, shade?: number|null}, slots: string[], tone: (hex: string) => string = (hex) => hex): string | null {
-  const project = lightProjectOf(session, slots);
-  return rankedShade(project && tone(project), session.shade, LIGHT_SCENE_BACKGROUNDS);
+export function lightSessionColor(session: {color_hex?: string|null, color_slot?: number|null, shade?: number|null}, slots: string[]): string | null {
+  return rankedShade(lightProjectOf(session, slots), session.shade, LIGHT_SCENE_BACKGROUNDS);
 }

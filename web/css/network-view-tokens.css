@@ -100,11 +100,11 @@
   --view-ground-rim: 2.6;
   --view-tower-edge-mix: 0.65;
   --view-plate-line: 1.9;
-  --view-cross: #9aa4b0;
-  --view-light-key: #fff1d6;
-  --view-light-rim: #dcd8d6;
-  --view-light-sky: #e4e2e2;
-  --view-light-floor: #2a2422;
+  --view-cross: #d39a72;
+  --view-light-key: #ffd2a0;
+  --view-light-rim: #ff9a55;
+  --view-light-sky: #f2d5bc;
+  --view-light-floor: #3a1c0c;
   --view-project-name-bg: rgba(36, 19, 10, .95);
   --view-tower-line: 1.9;
 }
@@ -182,11 +182,11 @@
   --view-ground-rim: 2.6;
   --view-tower-edge-mix: 0.65;
   --view-plate-line: 1.9;
-  --view-cross: #59626f;
-  --view-light-key: #fff1d6;
-  --view-light-rim: #e2dedc;
-  --view-light-sky: #f4f3f2;
-  --view-light-floor: #8a827c;
+  --view-cross: #8a6450;
+  --view-light-key: #ffe2bd;
+  --view-light-rim: #ffb989;
+  --view-light-sky: #fdf0e2;
+  --view-light-floor: #9c755a;
   --view-project-name-bg: #fdf4ea;
   --view-tower-line: 1.9;
 }
@@ -223,45 +223,4 @@
   --view-light-floor: #8d82a8;
   --view-project-name-bg: #fdfbff;
   --view-tower-line: 1.4;
-}
-:root[data-theme][data-palette="sideral"] {
-  --view-roof: spire;
-  --view-roof-depth: 0.9;
-  --view-plate-shape: pill;
-  --view-tone-chroma: 1.05;
-  --view-tone-light: 0.03;
-  --view-tone-warm: -0.03;
-}
-:root[data-theme][data-palette="emeraude"] {
-  --view-roof: gem;
-  --view-roof-depth: 0.9;
-  --view-ground-sides: 8;
-  --view-plate-shape: cut;
-  --view-tone-chroma: 1.15;
-  --view-tone-spread: 1.45;
-}
-:root[data-theme][data-palette="forge"] {
-  --view-roof: anvil;
-  --view-roof-depth: 0.6;
-  --view-foot-flare: 0.12;
-  --view-ground-sides: 6;
-  --view-plate-shape: square;
-  --view-tone-chroma: 0.95;
-  --view-tone-warm: 0.008;
-  --view-tone-spread: 1.2;
-}
-:root[data-theme][data-palette="obsidienne"] {
-  --view-roof: shard;
-  --view-roof-depth: 1;
-  --view-ground-sides: 7;
-  --view-plate-shape: notch;
-  --view-tone-chroma: 0.7;
-  --view-tone-spread: 1.4;
-}
-:root[data-theme][data-palette="nocturne"] {
-  --view-roof: dome;
-  --view-roof-depth: 0.9;
-  --view-plate-shape: soft;
-  --view-tone-chroma: 0.75;
-  --view-tone-light: 0.04;
 }

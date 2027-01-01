@@ -86,8 +86,7 @@ function signOf(v: { n: LifeNode }, then: number | null) {
 export function liveCircuit(
   g: LifeGraph,
   columns: { v: LifeVisual; shaft: LifeShaft | null | undefined }[],
-  { then, still, light, V, colorOf, slope = 0 }: {
-    slope?: number;
+  { then, still, light, V, colorOf }: {
     then: number | null;
     still: boolean;
     light: boolean;
@@ -123,8 +122,8 @@ export function liveCircuit(
     motions.set(v.n.id, m);
     const born = life.opening === null ? 1 : opened(life.opening, from(v.n) / farthest);
     const h = m.at * born;
+    v.n.y = v.n.fy = v.grp.position.y = h + lift;
     const color = colorOf(v, shaft), r = G5.columnRadius * shaft.w;
-    v.n.y = v.n.fy = v.grp.position.y = h - Math.min(h, slope * r / 2) + lift;
     const band = bandFloor(m, { block: BLOCK_HEIGHT, pause: CIRCUIT_PAUSE, still });
     const bandAlpha = bandPulse(m, { still });
     const work = m.sign === 'working' || m.sign === 'note';

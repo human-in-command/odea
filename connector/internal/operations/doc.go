@@ -79,6 +79,10 @@ func docActionName(raw string) string {
 		return "unpin"
 	case "confirm":
 		return "confirm"
+	case "take":
+		return "take"
+	case "release":
+		return "release"
 	default:
 		return ""
 	}
@@ -104,12 +108,15 @@ func (g *Operations) doc(a A, text *string) (Output, error) {
 	}
 	act := docActionName(target)
 	if act == "" {
-		return Output{}, usage("unknown doc action "+target, "odea doc <thread> [<n>[.<block>]] | odea doc new|add|edit|reply|ready|attach|detach|archive|restore|pin|unpin|confirm …")
+		return Output{}, usage("unknown doc action "+target, "odea doc <thread> [<n>[.<block>]] | odea doc new|add|edit|reply|ready|attach|detach|archive|restore|pin|unpin|confirm|take|release …")
 	}
 	if a.Bool("changed") {
 		return Output{}, usage("--changed goes with reading a document, not with doc "+act, "odea doc <thread> <n> --changed")
 	}
 	if err := checkDocQuestionOptions(act, a); err != nil {
+		return Output{}, err
+	}
+	if err := checkDocPanelOptions(act, a); err != nil {
 		return Output{}, err
 	}
 	switch act {
@@ -127,6 +134,10 @@ func (g *Operations) doc(a A, text *string) (Output, error) {
 		return g.docAttach(a, rest)
 	case "detach":
 		return g.docDetach(a, rest)
+	case "take":
+		return g.docClaim(a, rest, "take")
+	case "release":
+		return g.docClaim(a, rest, "release")
 	default:
 		return g.docStateAction(act, rest)
 	}

@@ -6,11 +6,7 @@ import { show } from './nav.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const THEMES = [['sombre', 'Sombre', 'dark'], ['clair', 'Clair', 'light']];
-const PALETTES = { sideral: 'Sid\u00e9ral', emeraude: '\u00c9meraude', forge: 'Forge',
-  obsidienne: 'Obsidienne', nocturne: 'Nocturne' };
-const LEVELS = { marked: 'marqu\u00e9', strong: 'tr\u00e8s marqu\u00e9' };
-const STRONG = fs.readFileSync(new URL('./palettes-strong.css', import.meta.url), 'utf8');
+const THEMES = [['clair', 'Clair', 'light']];
 
 const out = path.join(process.env.SCREENS_OUT, 'palettes');
 const base = JSON.parse(fs.readFileSync(path.join(process.env.SCREENS_STATE, 'base.json'), 'utf8'));
@@ -34,7 +30,7 @@ async function signIn() {
   return state;
 }
 
-async function open(storageState, theme, scheme, palette, level, viewport, scale) {
+async function open(storageState, theme, scheme, palette, viewport, scale) {
   const context = await browser.newContext({ baseURL: process.env.SCREENS_URL, storageState, locale: 'fr-FR',
     viewport, deviceScaleFactor: scale, colorScheme: scheme, reducedMotion: 'reduce', serviceWorkers: 'block' });
   await context.addInitScript(([t, p]) => {
@@ -42,12 +38,6 @@ async function open(storageState, theme, scheme, palette, level, viewport, scale
     localStorage.setItem('odea.palette', p);
     localStorage.setItem('odea.lang', 'fr');
   }, [theme, palette]);
-  if (level === 'strong') {
-    await context.route('**/network-view-tokens.css*', async (route) => {
-      const answer = await route.fetch();
-      await route.fulfill({ response: answer, body: `${await answer.text()}\n${STRONG}` });
-    });
-  }
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const errors = [];
@@ -88,60 +78,31 @@ function report(label, errors) {
   return errors.length;
 }
 
-async function shoot(storageState, theme, scheme, palette, view, level) {
-  const wide = await open(storageState, theme, scheme, palette, level, { width: 1280, height: 800 }, 4);
-  await wide.page.screenshot({ path: file(theme, view, 'all'), scale: 'css' });
+async function shoot(storageState, theme, scheme, view) {
+  const wide = await open(storageState, theme, scheme, 'emeraude', { width: 1280, height: 800 }, 4);
   const near = await wide.page.evaluate(frame);
   await wide.page.screenshot({ path: file(theme, view, 'near'), clip: near.clip });
   await wide.context.close();
-  const phone = await open(storageState, theme, scheme, palette, level, { width: 390, height: 844 }, 2);
-  await phone.page.screenshot({ path: file(theme, view, 'phone') });
-  await phone.context.close();
-  return report(`${theme} ${view} (roof depth ${near.token || 'none'})`, [...wide.errors, ...phone.errors]);
+  return report(`${theme} ${view}`, wide.errors);
 }
 
-const picture = (name, width) => (fs.existsSync(name)
-  ? `<img style="width:${width}px" src="data:image/png;base64,${fs.readFileSync(name).toString('base64')}">` : '');
-
-async function sheet(name, width, html) {
-  const page = await browser.newPage({ viewport: { width, height: 600 } });
-  await page.setContent(`<meta charset="utf-8"><style>
-    body{margin:0;padding:12px;background:#16161a;color:#f2f2f2;font:22px sans-serif}
-    h1{margin:4px 0 14px;font-size:32px}h2{margin:18px 0 6px;font-size:26px}
-    .row{display:flex;gap:12px;align-items:flex-start}
-    figure{margin:0}figcaption{padding:0 0 6px}img{display:block;height:auto;margin-bottom:6px}
-  </style>${html}`);
-  await page.screenshot({ path: path.join(out, name), fullPage: true });
+async function board(theme) {
+  const cells = [['before', 'Avant'], ['after', 'Apr\u00e8s']].map(([view, name]) =>
+    `<figure><figcaption>${name}</figcaption><img style="width:900px" src="data:image/png;base64,${fs.readFileSync(file(theme, view, 'near')).toString('base64')}"></figure>`);
+  const page = await browser.newPage({ viewport: { width: 1840, height: 600 } });
+  await page.setContent(`<meta charset="utf-8"><style>body{margin:0;padding:12px;background:#16161a;color:#f2f2f2;font:24px sans-serif}
+    main{display:flex;gap:12px}figure{margin:0}img{display:block}</style><h1>\u00c9meraude clair, pied des tours</h1><main>${cells.join('')}</main>`);
+  await page.screenshot({ path: path.join(out, 'before-after.png'), fullPage: true });
   await page.close();
-}
-
-const cell = (theme, view, caption) => `<figure><figcaption>${caption}</figcaption>${picture(file(theme, view, 'near'), 720)}${picture(file(theme, view, 'all'), 360)}</figure>`;
-
-async function board(theme, title) {
-  const rows = Object.entries(PALETTES).map(([view, name]) => `<h2>${name}</h2><div class="row">${
-    Object.entries(LEVELS).map(([level, word]) => cell(theme, `${view}-${level}`, `${name}, ${word}`)).join('')}</div>`);
-  await sheet(`board-${theme}.png`, 1480, `<h1>${title}</h1><h2>Aujourd\u2019hui</h2><div class="row">${cell(theme, 'today', 'Aujourd\u2019hui')}</div>${rows.join('')}`);
-  const phones = Object.entries(LEVELS).map(([level, word]) => `<h2>${word}</h2><div class="row">${
-    [['today', 'Aujourd\u2019hui'], ...Object.entries(PALETTES).map(([view, name]) => [`${view}-${level}`, name])]
-      .map(([view, name]) => `<figure><figcaption>${name}</figcaption>${picture(file(theme, view, 'phone'), 300)}</figure>`).join('')}</div>`);
-  await sheet(`phones-${theme}.png`, 1900, `<h1>${title}, t\u00e9l\u00e9phone</h1>${phones.join('')}`);
 }
 
 const mode = process.argv[2];
 let failed = 0;
 if (mode === 'boards') {
-  for (const [theme, title] of THEMES) await board(theme, title);
+  for (const [theme] of THEMES) await board(theme);
 } else {
   const storageState = await signIn();
-  for (const [theme, , scheme] of THEMES) {
-    if (mode === 'today') {
-      failed += await shoot(storageState, theme, scheme, 'sideral', 'today', 'marked');
-      continue;
-    }
-    for (const palette of Object.keys(PALETTES)) {
-      for (const level of Object.keys(LEVELS)) failed += await shoot(storageState, theme, scheme, palette, `${palette}-${level}`, level);
-    }
-  }
+  for (const [theme, , scheme] of THEMES) failed += await shoot(storageState, theme, scheme, mode === 'today' ? 'before' : 'after');
 }
 await browser.close();
 process.exit(failed ? 1 : 0);

@@ -83,7 +83,7 @@
   "server/internal/app/ui": 124,
   "server/internal/app/worker": 230,
   "server/internal/dbtrace": 10,
-  "server/internal/domain": 676,
+  "server/internal/domain": 674,
   "server/internal/domain/eventlegacy": 2,
   "server/internal/ports": 27,
   "server/internal/ports/auth": 13,
