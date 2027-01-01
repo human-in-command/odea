@@ -41,7 +41,7 @@ func TestListOwnerLaunchChainsStaysWithinOwner(t *testing.T) {
 	owner, agent := newOwner("um-owner")
 	other, otherAgent := newOwner("um-other")
 
-	exec(`ALTER TABLE sessions DROP CONSTRAINT sessions_code_key`)
+	exec(`ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_code_key`)
 	newSession := func(agentID int64, code string) int64 {
 		return seedID(`
 			INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, ended_at, end_reason)

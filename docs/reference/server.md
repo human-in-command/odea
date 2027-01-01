@@ -73,6 +73,7 @@ From `server/`:
 go build -o bin/odea-server ./cmd/odea-server
 go build -o bin/odea-loadtest ./cmd/odea-loadtest
 go build -o bin/odea-migrate ./cmd/odea-migrate
+go build -o bin/odea-structure-replay ./cmd/odea-structure-replay
 ```
 
 ### Unit, Race & Vet Checks
@@ -117,6 +118,37 @@ go run ./cmd/odea-loadtest \
 ```
 
 Pass `--format=json` to emit a machine-readable JSON report for CI or regression tracking.
+
+---
+
+## Replaying Past Activity Against a Structure (`odea-structure-replay`)
+
+`odea-structure-replay` tells what the rule of a structure would have answered to the threads, invitations, launches and questions of a past period. It runs offline, next to the server, and is not part of the server image. It reads the database in a read-only transaction: PostgreSQL itself refuses any write. It reads states and dates, never the text of messages: of the stored parameters of a launch or an event, it asks the database only for the keys it needs. So it needs no encryption key.
+
+```bash
+cd server
+go run ./cmd/odea-structure-replay \
+  --structure plan.json \
+  --mapping mapping.json \
+  --since 2026-12-01 \
+  --until 2026-12-08 \
+  --postgres "$ODEA_DATABASE_URL"
+```
+
+The mapping is written by hand. It gives sessions their seat, by session code, and threads their thread or template of the plan, by number:
+
+```json
+{
+  "sessions": {"ab12c": "lead", "cd34e": "developer"},
+  "threads": {"120": "task", "121": ""}
+}
+```
+
+- One code is enough for a session and all its relays. The sessions a mapped session launched are placed under its seat.
+- An empty template means that the thread was looked at and that the plan foresees no such thread. A thread left out of the mapping is listed apart as unclassified: nothing in it is judged, and it does not count in the limits.
+- `--until` is not included, and defaults to now.
+
+The report counts the answers by constraint, with a few examples of each refusal and agreement. It lists apart the gestures it could not judge, the unclassified threads, the liaison threads that Odea opened and the sessions without a seat, then gives the response times between seats, counted from the request. It ends with what it does not measure.
 
 ---
 

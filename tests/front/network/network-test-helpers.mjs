@@ -316,7 +316,7 @@ export function installFakeDom({ fetchHandler, computedStyle, mediaMatches } = {
       for (const fn of [...(this.listeners[ev.type] || [])]) fn(ev);
       return true;
     }
-    click() {
+    click() { if (this.disabled || this.getAttribute?.('disabled') != null) return;
       this.dispatchEvent({ type: 'click', target: this, stopPropagation() {}, preventDefault() {} });
     }
     focus() { doc.activeElement = this; }
