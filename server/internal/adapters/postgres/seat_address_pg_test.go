@@ -32,7 +32,6 @@ func openDeskPlan(total domain.PlanCount) domain.StructurePlan {
 	plan := reviewPlan()
 	question := plan.Templates[0]
 	question.Key, question.Name = "question", "Question"
-	question.End.Seats = []domain.SeatKey{"desk"}
 	question.Participants = []domain.PlanParticipant{
 		{Party: domain.PlanPartyOutside, Entry: domain.PlanParticipantPresent, WokenByAll: true},
 		{Party: domain.PlanPartyOwnerAgents, Entry: domain.PlanParticipantPresent, WokenByAll: true},
