@@ -22,6 +22,7 @@ export type ModelsApi = {
   withdraw: (id: number) => void;
   mark: (id: number, error: string, approval: Approval | null) => void;
   markExhausted: (id: number, why: string) => void;
+  markChainRunning: (id: number) => void;
   setLines: (xs: Partial<Line>[]) => void;
   launchBody: (l: LaunchSpec) => LaunchBody;
   embeddedDraft: () => boolean;
@@ -35,7 +36,7 @@ export type ModelsApi = {
 import { tp } from '../i18n/i18n-pure.ts';
 import { api, toolName } from '../core/core.ts';
 import { createModelSelector } from './participant-picker-model-select.ts';
-import { launchRequest } from './participant-picker-pure.ts';
+import { launchRequest, withConfirms } from './participant-picker-pure.ts';
 import {
   autoLaunchRole, chosenModelLabel, includeAutoDraft, launchSelectionFields, modelCatalog, toolLabel,
 } from '../machines/machines-pure.ts';
@@ -128,7 +129,9 @@ function createLineEdits(ctx: PickerContext) {
     l.level = l.level || '';
     l.effort = l.effort || '';
     l.effortKey = l.effortKey || null;
-    l.open = !!(l.error || l.approval || l.exhausted);
+    l.chainRunning = !!l.chainRunning;
+    l.confirm = l.confirm || null;
+    l.open = !!(l.error || l.approval || l.exhausted || l.chainRunning);
     lines.push(l);
   }
 
@@ -144,6 +147,7 @@ function createLineEdits(ctx: PickerContext) {
     if (!l) return;
     l.error = error;
     l.approval = (l.state === 'nouvelle' && approval) || null;
+    l.chainRunning = false;
     l.open = !!(l.error || l.approval);
     ctx.paintAll();
   }
@@ -154,6 +158,18 @@ function createLineEdits(ctx: PickerContext) {
     l.error = why;
     l.exhausted = why;
     l.approval = null;
+    l.chainRunning = false;
+    l.open = true;
+    ctx.paintAll();
+  }
+
+  function markChainRunning(id: Parameters<ModelsApi['markChainRunning']>[0]): ReturnType<ModelsApi['markChainRunning']> {
+    const l = lines.find((x) => x.id === id);
+    if (!l) return;
+    l.error = null;
+    l.approval = null;
+    l.exhausted = null;
+    l.chainRunning = true;
     l.open = true;
     ctx.paintAll();
   }
@@ -168,7 +184,7 @@ function createLineEdits(ctx: PickerContext) {
     }
   }
 
-  return { setLine, withdraw, mark, markExhausted, setLines };
+  return { setLine, withdraw, mark, markExhausted, markChainRunning, setLines };
 }
 
 export function createModels(ctx: PickerContext): ModelsApi {
@@ -179,7 +195,7 @@ export function createModels(ctx: PickerContext): ModelsApi {
   const launchBody: ModelsApi['launchBody'] = (l) => {
     const o: Partial<LaunchOffer> = offerOf(l) || {};
     const roleFinal = draftAutoRole(l);
-    return {
+    const base: LaunchBody = {
       machine: l.machine,
       tool: l.tool,
       ...(l.folder ? { folder: l.folder.path } : { repository: l.repo }),
@@ -192,6 +208,7 @@ export function createModels(ctx: PickerContext): ModelsApi {
         effort: l.effort,
       }),
     };
+    return withConfirms(base, 'confirm' in l ? l.confirm || null : null);
   };
 
   function embeddedDraft() {

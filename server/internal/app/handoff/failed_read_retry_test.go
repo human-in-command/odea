@@ -110,7 +110,6 @@ func TestRetryIsGivenUpAndSaidOnce(t *testing.T) {
 	}
 }
 
-// failingList makes the list of the sleeping handoffs of a thread fail.
 type failingList struct {
 	*hibernateWakeTestRepo
 	down, closed bool

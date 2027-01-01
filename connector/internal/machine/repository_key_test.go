@@ -2,16 +2,15 @@ package machine
 
 import "testing"
 
-// The key of a repository in the machine's choices, the same as the server's
-// `cle_depot`: POSIX path as is; Windows with `\`, without case; never `/`
-// nor a drive root.
+// Same key as the server's `cle_depot` (a wire contract): POSIX paths as is; Windows paths with backslashes, without case;
+// never `/` nor a drive root.
 func TestRepositoryKey(t *testing.T) {
 	for p, expected := range map[string]string{
 		"/home/alice/demo-ops":                  "/home/alice/demo-ops",
 		"/home/alice/demo-ops/":                 "/home/alice/demo-ops",
 		`C:\Sources\Agregio\Scale Vpp\dispatch`: `c:\sources\agregio\scale vpp\dispatch`,
 		"c:/sources/agregio/scale vpp/DISPATCH": `c:\sources\agregio\scale vpp\dispatch`,
-		"/c/src":                                "/c/src", // a POSIX path stays POSIX
+		"/c/src":                                "/c/src",
 		"/":                                     "",
 		`C:\`:                                   "",
 		"D:/":                                   "",
@@ -24,9 +23,6 @@ func TestRepositoryKey(t *testing.T) {
 	}
 }
 
-// B: a repository under a root, by keys, on any machine (POSIX as is,
-// Windows without case); never a POSIX path under a Windows root, nor the
-// reverse.
 func TestUnderRepositoryRoot(t *testing.T) {
 	roots := []string{"/h", `C:\Sources`, "/"}
 	for key, expected := range map[string]string{

@@ -1,10 +1,5 @@
 package delivery
 
-// The suspension of delivery (the drain of a redeployment) — suspended, the
-// stream asks for nothing and drops off nothing, even a page returned by a
-// long poll that landed mid-flight; lifted, everything starts again, and
-// nothing is lost (the cursor only advances by dropping off).
-
 import (
 	"encoding/json"
 	"strings"
@@ -40,16 +35,13 @@ func TestSuspensionStopsStream(t *testing.T) {
 	}
 }
 
-// TestSuspensionDuringTurn: the suspension fell during the long poll —
-// the returned page is not dropped off (no new turn starts) and nothing is
-// lost: the cursor does not advance, the page comes back at resumption.
 func TestSuspensionDuringTurn(t *testing.T) {
 	pages := []any{map[string]any{"session_id": 61, "items": []any{json.RawMessage(item(10, 35, "S"))}}}
 	var l *Deliverer
 	first := true
 	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
 		if ch == "/api/v3/connector/wait" {
-			if first { // the suspension falls in the middle of a long poll, once
+			if first {
 				first = false
 				l.Suspend("mise à jour pendant le long-poll")
 			}

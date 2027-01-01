@@ -16,7 +16,6 @@ func (s *Service) GetUserDisplayNameOrLogin(ctx context.Context, userID int64) (
 	return s.stores.ThreadDetailData.GetUserDisplayNameOrLogin(ctx, userID)
 }
 
-// GetDetailHumanAgentID returns the first human agent ID belonging to userID.
 func (s *Service) GetDetailHumanAgentID(ctx context.Context, userID int64) (int64, error) {
 	if userID <= 0 {
 		return 0, nil
@@ -24,7 +23,6 @@ func (s *Service) GetDetailHumanAgentID(ctx context.Context, userID int64) (int6
 	return s.stores.ThreadDetailData.GetDetailHumanAgentID(ctx, userID)
 }
 
-// GetHumanAgentIDForUser returns the first human agent ID belonging to userID.
 func (s *Service) GetHumanAgentIDForUser(ctx context.Context, userID int64) (int64, error) {
 	if userID <= 0 {
 		return 0, nil
@@ -96,7 +94,6 @@ func (s *Service) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs []int6
 	return s.stores.ThreadListStats.ListThreadNextWakeupsRaw(ctx, threadIDs)
 }
 
-// LoadThreadListBundle loads viewer and per-thread list metadata in one round-trip, falling back to individual stores.
 func (s *Service) LoadThreadListBundle(ctx context.Context, in messagingports.ThreadListBundleInput) (messagingports.ThreadListBundle, error) {
 	if len(in.ThreadIDs) == 0 {
 		return messagingports.ThreadListBundle{}, nil

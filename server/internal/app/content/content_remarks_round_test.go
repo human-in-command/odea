@@ -46,7 +46,6 @@ func TestRemarkTakesTheRoundRead(t *testing.T) {
 	}
 }
 
-// A deck with no recorded round keeps the block's round, as before the fix.
 func TestRemarkRoundWithoutDeckRoundKeepsBlockRound(t *testing.T) {
 	repo := &contentRemarksStubRepo{deck: domain.Deck{ID: 9, ThreadID: 10, State: "draft"}}
 	svc := newRemarksTestService(nil, repo, ports.NewFakeClock(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)))

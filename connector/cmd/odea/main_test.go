@@ -28,8 +28,7 @@ func TestDecodeReplaceLikePython(t *testing.T) {
 	}
 }
 
-// An exceeded limit is refused by the command itself, before any connection
-// — without a machine (nil), a send would panic.
+// Refused by the command before any connection: with a nil machine, a send would panic.
 func TestLimitRefusedBeforeSend(t *testing.T) {
 	var output, errs strings.Builder
 	code := command(nil, []string{"decide", "35", strings.Repeat("d", 501)}, nil, &output, &errs)
@@ -41,8 +40,6 @@ func TestLimitRefusedBeforeSend(t *testing.T) {
 	}
 }
 
-// The command's paths are those of its current folder (the connector runs
-// elsewhere) — `--vers` of `piece`, the file of `joindre`.
 func TestCommandPaths(t *testing.T) {
 	args := grammar.Args{"thread": grammar.Int64(88), "path": grammar.Str("docs/rapport.docx")}
 	commandPaths("attach", args, "/home/x/depot")
@@ -71,8 +68,6 @@ func TestCommandPaths(t *testing.T) {
 	}
 }
 
-// On Windows, the help of a command that takes text shows the --file form
-// (PowerShell 5.1 loses accents in a pipe); elsewhere, nothing.
 func TestWindowsHelpAddendum(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {
@@ -96,9 +91,6 @@ func TestWindowsHelpAddendum(t *testing.T) {
 	}
 }
 
-// `odea help install` (and the other system subcommands) answers without
-// going through the service — it would be "unknown command", although
-// `install` appears in `odea help`.
 func TestSystemHelp(t *testing.T) {
 	for _, c := range []string{"install", "enroll", "uninstall", "update", "off", "on", "state", "version", "connector", "shim", "wait"} {
 		var output, errs strings.Builder
@@ -116,8 +108,6 @@ func TestSystemHelp(t *testing.T) {
 	}
 }
 
-// The options of the system subcommands only accept their English names;
-// former French names are rejected.
 func TestSystemOptions(t *testing.T) {
 	type known struct{ values, flags []string }
 	install := known{[]string{"code", "account", "url", "machine"}, []string{"text", "yes", "review"}}
@@ -199,7 +189,6 @@ func TestSystemOptions(t *testing.T) {
 	}
 }
 
-// `--version` and `-v` are aliases for `version` and print the exact same line.
 func TestVersionFlags(t *testing.T) {
 	want := version.Text() + "\n"
 	for _, flag := range []string{"version", "--version", "-v"} {

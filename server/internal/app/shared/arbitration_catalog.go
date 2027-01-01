@@ -156,8 +156,7 @@ func addDeclaredIDs(dst map[string]domain.DeclaredNames, key string, ids []strin
 	}
 }
 
-// offeredLine is a grid model looked up among the declared ones: a declaration
-// the provider refuses does not stop the search.
+// A declaration the provider refuses does not stop the search.
 type offeredLine struct {
 	modelID, provider string
 	allowed           func(string) bool
@@ -167,9 +166,8 @@ func (l offeredLine) matchIn(declared domain.DeclaredNames) (string, bool) {
 	return declared.Match(l.modelID, l.provider, l.allowed)
 }
 
-// resolveLocalAccount: resolution for one LOCAL subscription — only the models
-// that specific account declares on the installation (byToolAcc), never another
-// local or remote account's declarations.
+// A LOCAL subscription takes only the models it declares itself on the installation, never
+// another local or remote account's.
 func (idx declaredModelIndex) resolveLocalAccount(toolLower string, accountID int64, line offeredLine) (string, bool) {
 	return line.matchIn(idx.byToolAcc[toolAccKey(toolLower, accountID)])
 }
@@ -253,10 +251,8 @@ type boundAccount struct {
 
 func offerAllowedForAccount(acc boundAccount, localProvs map[string]bool, provider, modelID string) bool {
 	if acc.local || localProvs[strings.ToLower(strings.TrimSpace(provider))] {
-		// A local account serves what it declared, whatever the prefix: on a
-		// local subscription the prefix is the endpoint's id, not the
-		// provider's name — only the shape is checked here (any "x/y"), the
-		// declaration itself is resolved by resolveLocalAccount.
+		// On a local subscription the prefix is the endpoint's id, not the provider's name: only the
+		// "x/y" shape is checked here, resolveLocalAccount resolves the declaration.
 		return domain.OfferModelAllowed(domain.LocalAccountProvider, modelID, domain.AllowancePayerFree, domain.AccessModeLocal)
 	}
 	return domain.OfferModelAllowed(provider, modelID, acc.payer, acc.mode)
@@ -274,11 +270,8 @@ func ResolveArbitrableModelsWithChoices(installations []domain.Installation, cho
 	return ResolveArbitrableModelsForAccounts(installations, nil, choices, legacy)
 }
 
-// ResolveArbitrableModelsForAccounts resolves the models automatic selection
-// may take from the known installations: installations of suspended accounts
-// are left out, and when every known installation is suspended there is no
-// candidate at all. With no known installation the grid alone is offered, as
-// before (#732).
+// Installations of suspended accounts are left out; all suspended gives no candidate. With no
+// known installation the grid alone is offered (#732).
 func ResolveArbitrableModelsForAccounts(installations []domain.Installation, accounts []domain.ToolAccount, choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride) []domain.AvailableModel {
 	if domain.AllKnownInstallationsSuspended(installations, accounts) {
 		return nil
@@ -287,10 +280,7 @@ func ResolveArbitrableModelsForAccounts(installations []domain.Installation, acc
 	return ResolveDeclaredModelsForAccounts(usable, accounts, choices, legacy)
 }
 
-// ResolveDeclaredModelsForAccounts resolves the declared (model, subscription)
-// candidates of the given installations without applying any suspension: the
-// levels panel lists what a suspended subscription gives too, so it reads
-// installations through this.
+// No suspension is applied here: the levels panel also lists what a suspended subscription gives.
 func ResolveDeclaredModelsForAccounts(installations []domain.Installation, accounts []domain.ToolAccount, choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride) []domain.AvailableModel {
 	idx := indexDeclaredModels(installations, accounts)
 	localProvs, knownAccs := accountsForOffers(accounts)

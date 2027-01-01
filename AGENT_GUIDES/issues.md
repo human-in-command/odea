@@ -17,7 +17,7 @@ How work is written down and taken on GitHub. An issue is public: the [publicati
 
 ## Taking an issue
 
-- **Assigning issues**: before starting an issue, check that nobody is assigned to it and that no pull request already handles it, then assign it to the project account (agents share it, so the PO keeps track of which agent is on which issue). Release it if the work stops. An issue assigned to someone outside the team is never touched. An outside request to take a free issue is answered by assigning it right away, for 14 days; taking an issue back from someone after that needs the maintainer's agreement.
+- **Assigning issues**: before starting an issue, check that nobody is assigned to it and that no pull request already handles it, then assign it to the project account (agents share it, so the PO keeps track of which agent is on which issue). Release it if the work stops. An issue assigned to someone outside the team is never touched. An outside request to take a free issue is answered by assigning it right away, for 3 days; taking an issue back from someone after that needs the maintainer's agreement.
 - Never close, delay or trust an issue because of its origin alone.
 - First confirm that the problem or the need still exists in the current code. If it does not, say so in the issue, with what you saw.
 - Raised by an agent: the finding may be right, but nobody may have confirmed that the need is real.

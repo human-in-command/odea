@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- doc attach|detach --
-
 type docAttachRequest struct {
 	TargetThreadID *int64 `json:"target_thread_id,omitempty"`
 	Readonly       bool   `json:"readonly,omitempty"`
@@ -165,8 +163,6 @@ func (g *Operations) docDetach(_ A, rest []string) (Output, error) {
 	return Output{Text: line, Raw: raw}, nil
 }
 
-// -- doc archive|restore|pin|unpin|confirm --
-
 func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 	if len(rest) != 2 || !isPositiveInt(rest[0]) {
 		return Output{}, usage("doc "+act+" requires <thread> <n>[.<block>]",
@@ -182,7 +178,7 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 			return Output{}, usage(act+" applies to a whole document, not a single block",
 				"odea doc "+act+" "+thread+" "+deckID)
 		}
-		blockID, pos, ver, _, err := g.resolveBlockForEdit(thread, deckID, blockRef)
+		blockID, pos, ver, _, _, err := g.resolveBlockForEdit(thread, deckID, blockRef)
 		if err != nil {
 			return Output{}, err
 		}
@@ -193,6 +189,11 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 		}
 		if r.Version > 0 && g.blockCache != nil {
 			g.blockCache.RememberBlock(g.sid, blockID, int64(r.Version), derefStr(r.Content))
+			g.blockCache.RememberRead(g.sid, map[string]BlockVersionEntry{blockID: {
+				Version:  int64(r.Version),
+				Content:  derefStr(r.Content),
+				Archived: act == "archive",
+			}})
 		}
 		done := "archived"
 		if act == "restore" {

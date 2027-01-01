@@ -155,7 +155,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		return rec
 	}
 
-	// 1. Choices belong to the panels: an older connector that sends them with the deck is
+	// Choices belong to the panels: an older connector that sends them with the deck is
 	// refused, so that its deck never reaches the human without its buttons.
 	for _, body := range []map[string]any{
 		{"title": "Old", "choices": []any{"Yes", "Redo*"}},
@@ -185,7 +185,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		return out
 	}
 
-	// 1b. A panel without choices asks nothing: no status, no decision, a deck to read.
+	// A panel without choices asks nothing: no status, no decision, a deck to read.
 	recPlain := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckID), agentActor, map[string]any{
 		"type": "text", "content": "Just to read.",
 	})
@@ -205,7 +205,6 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("verdict on a panel without choices: status=%d, want 422", rec.Code)
 	}
 
-	// 1c. Choices are given to a panel and taken back; the deck follows.
 	patchChoices := func(version int, choices []any) map[string]any {
 		t.Helper()
 		rec := call(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadID, plainID), agentActor, map[string]any{
@@ -235,7 +234,6 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("archive panel: status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 2. Add a text block, decide it, edit it in place, verify previous_verdict appears and clears once re-decided.
 	recAddText := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckID), agentActor, map[string]any{
 		"type":    "text",
 		"content": "Initial paragraph for review.",
@@ -283,7 +281,6 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("deliver version 2: status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// Undecided v3 should surface previous_verdict.
 	recDeckV3 := call(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d", threadID, deckID), opActor, nil)
 	if recDeckV3.Code != http.StatusOK {
 		t.Fatalf("get deck v3: status=%d body=%s", recDeckV3.Code, recDeckV3.Body.String())
@@ -295,7 +292,6 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("expected previous_verdict on undecided revised block, got %v", blkV3)
 	}
 
-	// Re-deciding v3 must clear previous_verdict.
 	recDecide2 := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/status", threadID, textBlkID), opActor, map[string]any{
 		"status":  "yes",
 		"version": 3,
@@ -311,7 +307,6 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("expected previous_verdict to clear once decided, got %v", blkV4["previous_verdict"])
 	}
 
-	// 3. Anchored remark + reply_ref resuming anchor.
 	recRem1 := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/remarks", threadID, textBlkID), opActor, map[string]any{
 		"body":   "Check this phrase.",
 		"anchor": map[string]any{"quote": "Revised paragraph", "prefix": "", "suffix": " for review."},
@@ -349,7 +344,6 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("expected resumed anchor on reply remark, got %v", rem2["anchor"])
 	}
 
-	// 4. Upload two attachments, create attachment block, PATCH block with new attachment, and verify /versions contract.
 	att1, err := contentSvc.UploadAttachment(ctx, agentActor, threadID, contentapp.UploadAttachmentInput{
 		Name:               "v1.txt",
 		ContentType:        "text/plain",
@@ -380,7 +374,6 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 	_ = json.Unmarshal(recAddAtt.Body.Bytes(), &attBlkResp)
 	attBlkID := int64(attBlkResp["id"].(float64))
 
-	// PATCH attachment block with new attachment ID.
 	recPatchAtt := call(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadID, attBlkID), agentActor, map[string]any{
 		"version":    1,
 		"attachment": att2.ID,
@@ -394,7 +387,6 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("expected updated attachment %d, got %v", att2.ID, patchedBlk["attachment"])
 	}
 
-	// PATCH text block with attachment must fail with 422.
 	recPatchBad := call(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadID, textBlkID), agentActor, map[string]any{
 		"version":    4,
 		"attachment": att2.ID,
@@ -403,7 +395,6 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("expected 422 patching attachment on text block, got %d body=%s", recPatchBad.Code, recPatchBad.Body.String())
 	}
 
-	// GET /versions must expose block, versions, items, attachment, and piece_id.
 	recVers := call(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/versions", threadID, attBlkID), opActor, nil)
 	if recVers.Code != http.StatusOK {
 		t.Fatalf("get block versions: status=%d body=%s", recVers.Code, recVers.Body.String())
@@ -426,7 +417,6 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("expected attachment and piece_id to equal %d, got %v", att2.ID, latestVer)
 	}
 
-	// 5. RearmGateway deterministic code persistence across simulated server restart.
 	gwCreated, err := contentSvc.CreateGateway(ctx, opActor, threadID, contentapp.CreateGatewayInput{
 		Name:          "Guest Reviewer",
 		DurationHours: 24,
@@ -446,7 +436,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("expected fresh salt persisted on rearm, orig=%q new=%q", origSalt, rearmed.Gateway.Salt)
 	}
 
-	// Simulate server restart: construct a fresh ContentService with empty pendingCodes cache.
+	// A fresh service has an empty pendingCodes cache, as after a restart.
 	restartedSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, keyRing)
 	reloadedGW, err := contentRepo.GetGatewayByID(ctx, gwCreated.Gateway.ID)
 	if err != nil {

@@ -12,8 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Guest gateway view building: documents, guest lines and author hygiene.
-
 type GuestView struct {
 	Gateway   domain.GatewayRecord
 	Thread    domain.ThreadSummary
@@ -51,11 +49,8 @@ const guestDocumentsListMax = 1000
 
 var errGuestDocumentNotFound = domain.NotFound(apiv3.CodeNotFound, "Document not found in this thread.", "Verify the document ID.")
 
-// guestDocumentByNumber opens what the guest's list shows under a number, with
-// the same filters as the list. A plain number names a row of the documents table
-// when a visible one carries it, otherwise a deck attached into the thread; a
-// shifted number names a deck made in the thread. The two sequences are never
-// mixed up, and a row the guest may not see does not hide a deck.
+// A plain number names a visible documents row, else a deck attached into the thread; a shifted
+// number names a deck made in it. A row the guest may not see does not hide a deck.
 func (s *Service) guestDocumentByNumber(ctx context.Context, gw domain.GatewayRecord, number int64) (domain.Document, error) {
 	id, shifted := domain.SplitGuestNumber(number)
 	if !shifted {
@@ -67,8 +62,6 @@ func (s *Service) guestDocumentByNumber(ctx context.Context, gw domain.GatewayRe
 	return s.gatewayDeckAsDocument(ctx, gw, id, shifted)
 }
 
-// visibleGatewayRow reads a row of the documents table of the gateway's thread
-// as the guest sees it; false when there is none or the guest must not see it.
 func (s *Service) visibleGatewayRow(ctx context.Context, gw domain.GatewayRecord, id int64) (domain.Document, bool, error) {
 	doc, err := s.stores.Documents.GetDocument(ctx, gw.ThreadID, id)
 	if err != nil {
@@ -85,10 +78,7 @@ func (s *Service) visibleGatewayRow(ctx context.Context, gw domain.GatewayRecord
 	return doc, true, nil
 }
 
-// gatewayDeckAsDocument projects a deck of the gateway thread without a backing
-// documents row, made in the thread (fromThread) or attached into it, as a
-// guest-visible document. Internal remarks and thread topology are never
-// included in the projection.
+// Internal remarks and thread topology are never included in the projection.
 func (s *Service) gatewayDeckAsDocument(ctx context.Context, gw domain.GatewayRecord, deckID int64, fromThread bool) (domain.Document, error) {
 	deck, derr := s.stores.Decks.GetDeck(ctx, gw.ThreadID, deckID, false)
 	if derr != nil {
@@ -109,9 +99,7 @@ func (s *Service) gatewayDeckAsDocument(ctx context.Context, gw domain.GatewayRe
 	return projected, nil
 }
 
-// gatewayDocumentDeckState returns the state of a document's backing deck, or
-// "" when the document has none; false when the deck is gone or archived, which
-// hides the document.
+// "" means no backing deck; false (deck gone or archived) hides the document.
 func (s *Service) gatewayDocumentDeckState(ctx context.Context, gw domain.GatewayRecord, doc domain.Document) (string, bool, error) {
 	if doc.DeckID == nil {
 		return "", true, nil
@@ -236,9 +224,6 @@ func (s *Service) buildGuestView(ctx context.Context, gw domain.GatewayRecord, a
 	}, nil
 }
 
-// guestVisibleDocuments filters the thread's documents for the guest and appends
-// the decks without a documents row: those created in the thread and those
-// attached into it by the human owner.
 func (s *Service) guestVisibleDocuments(ctx context.Context, gw domain.GatewayRecord, docs []domain.Document, decks []domain.Deck) ([]domain.Document, error) {
 	deckStateByID := make(map[int64]*string, len(decks))
 	for _, dk := range decks {
@@ -294,9 +279,7 @@ func (s *Service) guestVisibleDocuments(ctx context.Context, gw domain.GatewayRe
 	return visibleDocs, nil
 }
 
-// guestDocDeckState resolves a document's deck state for the guest view; nil
-// means the document must be skipped (missing or archived deck). What it learns
-// is kept in deckStateByID, a gone deck included, so each deck is read once.
+// nil means skip the document. deckStateByID also keeps gone decks, so each deck is read once.
 func (s *Service) guestDocDeckState(ctx context.Context, gw domain.GatewayRecord, deckID int64, deckStateByID map[int64]*string) (*string, error) {
 	if st, known := deckStateByID[deckID]; known {
 		return st, nil
@@ -317,9 +300,8 @@ func (s *Service) guestDocDeckState(ctx context.Context, gw domain.GatewayRecord
 	return &deck.State, nil
 }
 
-// readGuestLines returns up to a full page of what a guest reads in the thread,
-// advancing past hidden lines across batches so they do not shrink the page,
-// and the last message ID covered (hidden lines included).
+// Hidden lines are passed over across batches so they do not shrink the page; the last ID
+// returned covers them too.
 func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, afterID int64) (msgs []domain.GatewayMessage, lastID int64, more bool, err error) {
 	const pageLimit, pagesMax = apiv3.PageLimitDefault, 20
 	var otherNames map[string]struct{}
@@ -370,10 +352,8 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 	return msgs, lastID, more, nil
 }
 
-// addGuestReferences sets what a line names beyond its text: the message it
-// replies to, its files, its document and whether the guest wrote it. Each is set
-// only when the guest may read what is named; a system line carries none but the
-// reply. documents keeps what was learnt of each document, so each is read once.
+// References are set only when the guest may read what is named (a system line: only the reply).
+// documents keeps what was learnt, so each document is read once.
 func (s *Service) addGuestReferences(
 	ctx context.Context,
 	gw domain.GatewayRecord,
@@ -435,9 +415,7 @@ func (s *Service) otherGuestNames(ctx context.Context, gw domain.GatewayRecord) 
 	return names, nil
 }
 
-// projectAttachedDeckForGateway builds a sanitized document view of a deck
-// attached into a gateway thread. It excludes internal remarks, proposals,
-// origin thread identifiers, and other attached threads.
+// Excludes internal remarks, proposals, origin thread ids and other attached threads.
 func projectAttachedDeckForGateway(deck domain.Deck, gatewayThreadID int64) domain.Document {
 	var parts []string
 	maxVersion := 1
@@ -483,8 +461,7 @@ func projectAttachedDeckForGateway(deck domain.Deck, gatewayThreadID int64) doma
 	}
 }
 
-// sanitizeGuestAuthorDisplay strips internal machine/session suffixes from
-// agent display names shown to external guests.
+// External guests must not see internal machine or session suffixes.
 func sanitizeGuestAuthorDisplay(kind, author string) string {
 	if kind != "agent" {
 		return author
@@ -492,8 +469,7 @@ func sanitizeGuestAuthorDisplay(kind, author string) string {
 	return stripMachineAndSession(author)
 }
 
-// sanitizeGuestAuthorHandle ensures external guests never receive internal
-// machine names (@machine) or session codes (#code) in author_handle.
+// External guests never receive machine names (@machine) or session codes (#code).
 func sanitizeGuestAuthorHandle(kind, handle, fallbackAuthor string) string {
 	switch kind {
 	case "system", "systeme":

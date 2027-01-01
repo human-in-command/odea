@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// RevokeMachineResult describes the outcome of revoking a machine's tokens.
 type RevokeMachineResult struct {
 	Machine       string
 	RevokedAt     time.Time
@@ -82,7 +81,6 @@ func (s *Service) ownedActiveMachine(ctx context.Context, userID, machineID int6
 	return m, err
 }
 
-// RevokeMachine revokes all active tokens and ends active sessions on a machine owned by actor.
 func (s *Service) RevokeMachine(ctx context.Context, actor domain.Actor, machineID int64, rawReason string) (RevokeMachineResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -108,7 +106,6 @@ func (s *Service) RevokeMachine(ctx context.Context, actor domain.Actor, machine
 	}, nil
 }
 
-// WithdrawMachine closes pending work, revokes tokens, ends active sessions, and retires a non-operator machine.
 func (s *Service) WithdrawMachine(ctx context.Context, actor domain.Actor, machineID int64, rawReason string) (WithdrawMachineResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -250,10 +247,8 @@ func (s *Service) SetMachineChoice(ctx context.Context, actor domain.Actor, para
 	}, nil
 }
 
-// RemoveGlobalMCPChoice deletes a global_mcp decision of an owned machine. It
-// works even if the server is no longer detected and asks for no confirmation,
-// except for the last decision of a machine whose config.json does not keep
-// the audit on: that removal turns the audit off and answers 409 until confirm.
+// RemoveGlobalMCPChoice works even if the server is no longer detected. Removing the last decision
+// of a machine whose config.json does not keep the audit on turns the audit off: 409 until confirm.
 func (s *Service) RemoveGlobalMCPChoice(ctx context.Context, actor domain.Actor, machineID int64, rawKey string, confirm bool) (SetMachineChoiceResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {

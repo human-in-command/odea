@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// levelChainRepo gives a session the launch it is said to have been given, and the
-// model and effort it is said to run now.
 type levelChainRepo struct {
 	*lot1aOrchRepo
 	spawn            *domain.Action
@@ -72,8 +70,6 @@ func TestHandoffKeepsTheLevelOfTheLaunch(t *testing.T) {
 	}
 	rankOf := func(prep preparedHandoff) int { return domain.ModelRank("gemini", prep.Model) }
 
-	// Launched at expert on a standard model: relayed twice at expert, the second time
-	// from the launch the first relay wrote.
 	repo.model = "gemini-4-hydrogen-medium"
 	repo.spawn = launchedAs(t, map[string]any{"tool": "gemini", "model": repo.model, "level": "expert"})
 	first := prepare(RequestHandoffInput{})
@@ -92,15 +88,12 @@ func TestHandoffKeepsTheLevelOfTheLaunch(t *testing.T) {
 		t.Fatalf("second relay: level %q, model %q (rank %d), want expert", second.Level, second.Model, rankOf(second))
 	}
 
-	// The model changed since the launch: the level follows the model, and the stale
-	// level is not carried on.
 	repo.model, repo.reasoning = "gemini-4-hydrogen-medium", ""
 	changed := prepare(RequestHandoffInput{})
 	if changed.Level != "" || rankOf(changed) != domain.StandardRank {
 		t.Fatalf("model changed: level %q, model %q (rank %d), want no level and standard", changed.Level, changed.Model, rankOf(changed))
 	}
 
-	// A launch without a level follows the model.
 	repo.spawn = launchedAs(t, map[string]any{"tool": "gemini", "model": "gemini-4-hydrogen-medium"})
 	plain := prepare(RequestHandoffInput{})
 	if plain.Level != "" || rankOf(plain) != domain.StandardRank {

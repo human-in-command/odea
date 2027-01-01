@@ -5,19 +5,16 @@ import "encoding/json"
 // ChoiceState is the operator decision on a machine configuration item.
 type ChoiceState string
 
-// Choice states.
 const (
 	ChoiceStateConfirmed ChoiceState = "confirmed"
 	ChoiceStateExcluded  ChoiceState = "excluded"
 	ChoiceStateRemoved   ChoiceState = "removed"
 )
 
-// AllChoiceStates returns every choice state.
 func AllChoiceStates() []ChoiceState {
 	return []ChoiceState{ChoiceStateConfirmed, ChoiceStateExcluded, ChoiceStateRemoved}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s ChoiceState) Valid() bool {
 	switch s {
 	case ChoiceStateConfirmed, ChoiceStateExcluded, ChoiceStateRemoved:
@@ -38,7 +35,6 @@ const (
 	CompatStatusUnknown          CompatStatus = "unknown"
 )
 
-// AllCompatStatuses returns every installation compatibility status.
 func AllCompatStatuses() []CompatStatus {
 	return []CompatStatus{
 		CompatStatusSupported,
@@ -48,7 +44,6 @@ func AllCompatStatuses() []CompatStatus {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s CompatStatus) Valid() bool {
 	switch s {
 	case CompatStatusSupported, CompatStatusUntestedNewer, CompatStatusUnsupportedOlder, CompatStatusUnknown:
@@ -62,14 +57,12 @@ func (s CompatStatus) Valid() bool {
 // an installation (installation_accounts.status).
 type InstallationAccountStatus string
 
-// Installation account statuses.
 const (
 	InstallationAccountStatusReady   InstallationAccountStatus = "ready"
 	InstallationAccountStatusBusy    InstallationAccountStatus = "busy"
 	InstallationAccountStatusOffline InstallationAccountStatus = "offline"
 )
 
-// AllInstallationAccountStatuses returns every installation account status.
 func AllInstallationAccountStatuses() []InstallationAccountStatus {
 	return []InstallationAccountStatus{
 		InstallationAccountStatusReady,
@@ -78,7 +71,6 @@ func AllInstallationAccountStatuses() []InstallationAccountStatus {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s InstallationAccountStatus) Valid() bool {
 	switch s {
 	case InstallationAccountStatusReady, InstallationAccountStatusBusy, InstallationAccountStatusOffline:
@@ -91,14 +83,12 @@ func (s InstallationAccountStatus) Valid() bool {
 // QuotaReliability is the reliability level of a quota window reading.
 type QuotaReliability string
 
-// Quota reliability levels.
 const (
 	QuotaReliabilityOfficial QuotaReliability = "official"
 	QuotaReliabilityObserved QuotaReliability = "observed"
 	QuotaReliabilityAssumed  QuotaReliability = "assumed"
 )
 
-// AllQuotaReliabilities returns every quota reliability level.
 func AllQuotaReliabilities() []QuotaReliability {
 	return []QuotaReliability{
 		QuotaReliabilityOfficial,
@@ -107,7 +97,6 @@ func AllQuotaReliabilities() []QuotaReliability {
 	}
 }
 
-// Valid reports whether r is one of the closed list.
 func (r QuotaReliability) Valid() bool {
 	switch r {
 	case QuotaReliabilityOfficial, QuotaReliabilityObserved, QuotaReliabilityAssumed:

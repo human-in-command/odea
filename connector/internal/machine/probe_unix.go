@@ -8,8 +8,6 @@ import (
 	"syscall"
 )
 
-// LockHeld follows `verrou_tenu`: non-blocking shared probe, released at
-// once (a living relay or watch holds it).
 func LockHeld(path string) bool {
 	f, err := os.Open(path)
 	if err != nil {

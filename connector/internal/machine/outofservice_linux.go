@@ -41,16 +41,12 @@ func runScopeProbe(systemdRun string, oomPressureKill bool) bool {
 	return cmd.Run() == nil
 }
 
-// Replaced by trials (outofservice_linux_test.go).
 var (
 	lookPathFunc = exec.LookPath
 	isDirFunc    = IsDir
 )
 
-// userRuntimeDir: the XDG_RUNTIME_DIR to add when the connector's
-// environment lacks it (the user manager's bus is there) — "" when there
-// is nothing to add. The probe (userSystemdEnv) and the launch (prefixEnv)
-// add the same value, so both run in the same conditions (#1069).
+// Added to the probe and to the launch alike, so both run in the same conditions (#1069).
 func userRuntimeDir() string {
 	if os.Getenv("XDG_RUNTIME_DIR") != "" {
 		return ""
@@ -61,8 +57,6 @@ func userRuntimeDir() string {
 	return ""
 }
 
-// userSystemdEnv: the environment, with XDG_RUNTIME_DIR if missing
-// (the user manager's bus is there) — like systemctl().
 func userSystemdEnv() []string {
 	env := os.Environ()
 	if run := userRuntimeDir(); run != "" {
@@ -85,23 +79,16 @@ func scopeAvailable() (string, scopeSupport) {
 	return exe, probeScope(exe)
 }
 
-// OutsideService: `cmd` in a transient scope `unit` if user systemd allows
-// it, otherwise as is. The wrapped command carries the probe's XDG_RUNTIME_DIR
-// addition itself (prefixEnv): the launch runs in the same conditions as the
-// probe, even when the connector's environment lacks the variable (#1069) —
-// without it the probe can succeed where the launch fails.
+// The wrapped command carries the XDG_RUNTIME_DIR addition itself (prefixEnv): without it the probe can succeed where the launch fails (#1069).
 func OutsideService(cmd []string, unit string) []string {
 	if len(cmd) == 0 {
 		return cmd
 	}
-	// A binary that cannot be found leaves as is: its error stays its own
-	// (FileNotFoundError), not a systemd-run failure.
+	// A binary that cannot be found runs as is, so its own error (FileNotFoundError) is not reported as a systemd-run failure.
 	if _, err := lookPathFunc(cmd[0]); err != nil {
 		return cmd
 	}
-	// The probe's addition must be carryable before probing: without it the
-	// launch would run in other conditions than the probe, and the probe
-	// would have run for nothing.
+	// The addition is computed before probing: a launch that could not carry it would run in other conditions than the probe.
 	run := userRuntimeDir()
 	envBin := ""
 	if run != "" {
@@ -121,11 +108,7 @@ func OutsideService(cmd []string, unit string) []string {
 	return out
 }
 
-// prefixEnv (pure): `argv` prefixed by `envBin` and the XDG_RUNTIME_DIR
-// assignment of `run`. `env` execs the command — same PID, same outputs —
-// so the addition reaches systemd-run and the tool it runs, exactly like
-// the probe's environment (userSystemdEnv). Callers pass a found binary and
-// a non-empty `run`.
+// env execs the command (same PID, same outputs), so the addition reaches systemd-run and the tool it runs.
 func prefixEnv(envBin string, argv []string, run string) []string {
 	out := make([]string, 0, len(argv)+2)
 	out = append(out, envBin, "XDG_RUNTIME_DIR="+run)

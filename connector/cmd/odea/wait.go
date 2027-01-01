@@ -1,9 +1,5 @@
 package main
 
-// `odea wait`: generic dispatch to "the tool that knows how to watch"
-// (contract.Watch; the whole idle watch of ZCode used to be hardcoded in
-// this file, it now lives in `tools/zcode`).
-
 import (
 	"fmt"
 	"io"

@@ -10,7 +10,6 @@ import (
 // (working, waiting, idle) nor the presence of a person (available, busy, away).
 type SessionState string
 
-// Session states.
 const (
 	SessionStateListening     SessionState = "listening"
 	SessionStateBusy          SessionState = "busy"
@@ -23,7 +22,6 @@ const (
 	SessionStateNoSession     SessionState = "no_session"
 )
 
-// AllSessionStates returns every session state.
 func AllSessionStates() []SessionState {
 	return []SessionState{
 		SessionStateListening,
@@ -38,7 +36,6 @@ func AllSessionStates() []SessionState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s SessionState) Valid() bool {
 	switch s {
 	case SessionStateListening,
@@ -59,19 +56,16 @@ func (s SessionState) Valid() bool {
 // PulseScope selects which projects are included in the pulse launch tree.
 type PulseScope string
 
-// Pulse scopes.
 const (
 	PulseScopeDefault PulseScope = "default"
 	PulseScopeProject PulseScope = "project"
 	PulseScopeAll     PulseScope = "all"
 )
 
-// AllPulseScopes returns every pulse scope mode.
 func AllPulseScopes() []PulseScope {
 	return []PulseScope{PulseScopeDefault, PulseScopeProject, PulseScopeAll}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s PulseScope) Valid() bool {
 	switch s {
 	case PulseScopeDefault, PulseScopeProject, PulseScopeAll:
@@ -81,7 +75,6 @@ func (s PulseScope) Valid() bool {
 	}
 }
 
-// ParsePulseScope normalizes raw and reports whether it matches a PulseScope.
 func ParsePulseScope(raw string) (PulseScope, bool) {
 	s := PulseScope(strings.ToLower(strings.TrimSpace(raw)))
 	if !s.Valid() {
@@ -230,7 +223,6 @@ type PulseSession struct {
 	Activity        *PulseSessionActivity `json:"activity,omitempty"`
 }
 
-// UnmarshalJSON decodes PulseSession including its optional polymorphic Metrics view.
 func (s *PulseSession) UnmarshalJSON(data []byte) error {
 	type alias PulseSession
 	aux := struct {

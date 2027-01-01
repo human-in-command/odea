@@ -33,7 +33,6 @@ func TestLegacyRemarkCreationFallbacks(t *testing.T) {
 }
 
 func TestGatewayProposalDispatchAndToSendFallback(t *testing.T) {
-	// to_send absent falls back to full doc via withDoc.
 	gw := v3fake.Gateway(3, "Guest", apiv3.GatewayStateToActivate, "2026-11-21T10:00:00Z")
 	gw.Code = apiv3.OptValue("agp-1")
 	gw.Link = apiv3.OptValue("https://odea.example/guest#agp-1")
@@ -116,8 +115,6 @@ func TestAttachmentUploadTopLevelIDFallback(t *testing.T) {
 }
 
 func TestBlockCreatedResponseFallbacks(t *testing.T) {
-	// Nested block only (top-level id/type omitted) in blockAdd.
-	// Only the nested block is set: the top-level id and type stay zero.
 	section := v3fake.Block(510, 1)
 	section.Type = apiv3.BlockTypeSection
 	nested := apiv3.BlockCreatedResponse{Block: section}
@@ -133,9 +130,7 @@ func TestBlockCreatedResponseFallbacks(t *testing.T) {
 		t.Errorf("unexpected nested BlockCreatedResponse output: %q", outNested.Text)
 	}
 
-	// Bare top-level BlockResponse (no nested block object) in depositPanels preserves panel ID.
-	// A bare BlockResponse at the BlockCreatedResponse route carries "panel",
-	// which that type lacks: it stays a literal, with "panel" unserved.
+	// Stays a literal: BlockCreatedResponse has no "panel" field, which this wire shape carries.
 	barePanel := pyjson.O("id", int64(511), "version", int64(1), "position", int64(3), "panel", int64(500), "round", int64(2))
 	gBare, _ := fakeOperations(v3fake.Unserved(barePanel, "panel"), nil)
 	dp, err := gBare.depositPanels("88", "7", panelDeposit{text: "Body"})

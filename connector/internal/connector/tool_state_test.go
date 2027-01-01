@@ -8,9 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// What the service knows about its tools, as lines for `odea etat` and the
-// final check of the installation.
-
 func nomadView() []ToolView {
 	return []ToolView{
 		{
@@ -96,8 +93,6 @@ func TestFinalVerification(t *testing.T) {
 		t.Fatalf("outil retenu absent : %v %v", ok, l)
 	}
 
-	// Non-launcher tools (can_launch == false) emit an observation-only line
-	// and never fail installation verification.
 	obsView := []ToolView{
 		{
 			Tool: "claude-code", State: "confirmed", Installed: true, CanLaunch: b(true),

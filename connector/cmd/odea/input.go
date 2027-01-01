@@ -1,11 +1,7 @@
 package main
 
-// The text read from standard input, or from a file.
-//
-// On Windows, what a pipe brings to `odea` is not always UTF-8: PowerShell
-// 5.1 adds a BOM when `$OutputEncoding` is UTF-8, and cmd sends the bytes of
-// the console's OEM code page (cp850 in France). On Linux and macOS, nothing
-// changes (`entryPages` returns nothing).
+// Windows pipes are not always UTF-8: PowerShell 5.1 adds a BOM when $OutputEncoding is UTF-8,
+// and cmd sends the console's OEM code page (cp850 in France).
 
 import (
 	"fmt"
@@ -17,7 +13,6 @@ import (
 
 var utf8BOM = []byte{0xef, 0xbb, 0xbf}
 
-// codePageTable: the upper half of the code page, nil if it is not known.
 func codePageTable(page int) *[128]rune {
 	switch page {
 	case 437:
@@ -32,9 +27,6 @@ func codePageTable(page int) *[128]rune {
 	return nil
 }
 
-// decodeInput: the UTF-8 BOM removed; valid UTF-8 stays as is; otherwise
-// the bytes are read in the first of the known pages (the console input
-// page, then the ANSI page), failing that replaced as before.
 func decodeInput(raw []byte, pages []int) string {
 	raw = []byte(strings.TrimPrefix(string(raw), string(utf8BOM)))
 	if utf8.Valid(raw) {
@@ -56,9 +48,7 @@ func decodeInput(raw []byte, pages []int) string {
 	return decodeReplace(raw)
 }
 
-// readTextFile: the text of `--file` (UTF-8, with or without BOM; the
-// UTF-16 that PowerShell 5.1's `>` writes is read too). Errors are told to
-// the agent as they are.
+// PowerShell 5.1's `>` writes UTF-16: that is read too, besides UTF-8 with or without BOM.
 func readTextFile(path string, max int, pages []int) (string, error) {
 	st, err := os.Stat(path)
 	if err != nil {
@@ -67,7 +57,7 @@ func readTextFile(path string, max int, pages []int) (string, error) {
 	if st.IsDir() {
 		return "", fmt.Errorf("unreadable file: %s is a folder", path)
 	}
-	if st.Size() > int64(max)*2+2 { // UTF-16: two bytes per character
+	if st.Size() > int64(max)*2+2 {
 		return "", fmt.Errorf("text too long (%d bytes at most)", max)
 	}
 	raw, err := os.ReadFile(path)
@@ -90,7 +80,6 @@ func pathWithoutSystemError(path string, err error) string {
 	return path + ": " + err.Error()
 }
 
-// decodeUTF16: UTF-16 with BOM (little or big endian), BOM removed.
 func decodeUTF16(b []byte) string {
 	small := b[0] == 0xff
 	b = b[2:]

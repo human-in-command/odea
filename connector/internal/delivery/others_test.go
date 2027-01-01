@@ -1,9 +1,6 @@
 package delivery
 
-// Odea no longer serves the machine of another owner's agent — its author
-// arrives without `handle`, with its name. The dropped text names it (never
-// "Odea", which designates a message without an author); a trail entry of
-// another's carries the "externe" mark.
+// Odea serves another owner's agent without a handle, by its name: the dropped text names it, never as 'Odea'.
 
 import (
 	"encoding/json"

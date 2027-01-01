@@ -1,6 +1,3 @@
-// The owner's choices (Odea's Machines view) on the machine's tools, roots
-// and accounts, and their application to the configuration read (GET
-// /api/v3/connector/config).
 package connector
 
 import (
@@ -25,21 +22,15 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Choices: the owner's choices, `{tools, roots, tool_accounts, repositories,
-// trusted_roots, global_mcps}` → key → state. `global_mcps`, the machine's
-// allowlist of global MCP servers by name: any entry turns the server-side
-// audit on (see ServerAllowedGlobalMCPs). `repositories`, the checkboxes of
-// repositories, by normalized key (machine.RepositoryKey); `trusted_roots`
-// (B), the "trust new repositories" option of each root.
+// The owner's choices, per kind, as key → state. Any entry in `global_mcps` turns the
+// server-side audit on (see ServerAllowedGlobalMCPs).
 type Choices map[string]map[string]string
 
-// choiceKinds: the kinds of choices, matching the served configuration keys.
+// Must match the configuration keys the server serves.
 var choiceKinds = []string{"tools", "roots", "tool_accounts", "repositories", "trusted_roots", GlobalMCPsKind}
 
-// GlobalMCPsKind is the Choices kind of the server-side global MCP allowlist.
 const GlobalMCPsKind = "global_mcps"
 
-// ChosenState returns the stored choice state, defaulting to "detected".
 func ChosenState(choices Choices, kind, key string) string {
 	v := choices[kind][key]
 	if v == "confirmed" || v == "excluded" || (kind == "tools" && v == "removed") {
@@ -125,13 +116,10 @@ func choicesFromRawFields(fields rawChoicesFields) Choices {
 	return out
 }
 
-// ReadChoices follows `lire_choix` (pure).
 func ReadChoices(cfg apiv3.ConnectorConfigResponse) Choices {
 	return choicesFromConfigResponse(cfg)
 }
 
-// TrustedRoots (B): the confirmed roots that carry the "trust new
-// repositories" option, sorted. Pure.
 func TrustedRoots(choices Choices) []string {
 	var out []string
 	for r, e := range choices["roots"] {
@@ -143,11 +131,8 @@ func TrustedRoots(choices Choices) []string {
 	return out
 }
 
-// RepositoryApproved: is the repository approved in Odea? Its checkbox is
-// authoritative (ticked yes, unticked no); without a checkbox, it is
-// approved under a trusted root (B). The judge of
-// contract.RepositoryApproval, the counterpart of the server's
-// `approbation_depot`.
+// A ticked repository checkbox is authoritative (unticked: not approved). Without one, the
+// repository is approved under a trusted root. Counterpart of the server's `approbation_depot`.
 func (c *Connector) RepositoryApproved(repo string) bool {
 	k := machine.RepositoryKey(repo)
 	if k == "" {
@@ -179,10 +164,8 @@ func equalChoices(a, b Choices) bool {
 	return true
 }
 
-// ServerAllowedGlobalMCPs is the allowlist the owner keeps in Odea for the
-// machine's global MCP servers: nil when no decision exists (the server does
-// not turn the audit on), otherwise the sorted names allowed, possibly none
-// (every decision excludes).
+// nil means no decision exists (the audit stays off). An empty, non-nil list means every
+// decision excludes.
 func ServerAllowedGlobalMCPs(choices Choices) []string {
 	decided := choices[GlobalMCPsKind]
 	if len(decided) == 0 {
@@ -198,10 +181,8 @@ func ServerAllowedGlobalMCPs(choices Choices) []string {
 	return allowed
 }
 
-// MachineAllowedGlobalMCPs is the allowlist wired into the auditing tools: the
-// union of the server decisions and the machine-level `allowed_global_mcps` of
-// config.json (which keeps its meaning, ADR 0002). nil only when neither turns
-// the audit on. The tools add their own per-tool list on top.
+// Union of the server decisions and the `allowed_global_mcps` of config.json, which keeps its
+// meaning (ADR 0002). nil only when neither turns the audit on.
 func MachineAllowedGlobalMCPs(conf *config.MachineConfig, choices Choices) []string {
 	var file []string
 	if conf != nil {
@@ -210,9 +191,8 @@ func MachineAllowedGlobalMCPs(conf *config.MachineConfig, choices Choices) []str
 	return mcpconf.MergeAllowedGlobals(ServerAllowedGlobalMCPs(choices), file)
 }
 
-// wireGlobalMCPs hands the machine allowlist to every tool that audits its
-// global MCP files, without restart: the next launch or resume checks against
-// it. Callers hold c.mu.
+// Hands the machine allowlist to every tool that audits its global MCP files, without restart.
+// Callers hold c.mu.
 func (c *Connector) wireGlobalMCPs(choices Choices) {
 	allowed := MachineAllowedGlobalMCPs(c.Conf, choices)
 	for _, o := range c.Tools {
@@ -232,8 +212,7 @@ func checkedList(states map[string]string) int {
 	return n
 }
 
-// EffectiveRules follows `regles_effectives` (pure): only the CONFIRMED
-// roots are used; the others are kept for the inventory.
+// Only the confirmed roots are used; the others are kept for the inventory.
 func EffectiveRules(rawOnes *contract.Rules, choices Choices) *contract.Rules {
 	if rawOnes == nil {
 		return nil
@@ -254,7 +233,6 @@ func EffectiveRules(rawOnes *contract.Rules, choices Choices) *contract.Rules {
 	return &r
 }
 
-// OutsideRootsExcluded follows `hors_racines_exclues` (pure).
 func OutsideRootsExcluded(path string, r *contract.Rules) bool {
 	if _, ok := machine.UnderRoot(path, r.Excluded); !ok {
 		return true
@@ -263,9 +241,6 @@ func OutsideRootsExcluded(path string, r *contract.Rules) bool {
 	return ok
 }
 
-// confirmedRepositoryChoices returns sorted canonical paths of repositories or
-// plain folders confirmed in choices, excluding `/`, the home directory,
-// confirmed roots (or folders holding one), and paths under excluded roots.
 func (c *Connector) confirmedRepositoryChoices(r *contract.Rules) []string {
 	c.mu.Lock()
 	raw := make([]string, 0, len(c.choices["repositories"]))
@@ -314,7 +289,6 @@ func samePathOS(a, b string) bool {
 	return filepath.Clean(a) == filepath.Clean(b)
 }
 
-// IgnoredSettings follows `reglages_ignores` (pure).
 func IgnoredSettings(conf *config.MachineConfig) []string {
 	if conf == nil {
 		return nil
@@ -336,14 +310,10 @@ func IgnoredSettings(conf *config.MachineConfig) []string {
 	return out
 }
 
-// ClaudeStoredLoginQuota reports whether reading Claude Code quota and
-// model list through the stored login is enabled (true by default; false only
-// when `claude_stored_login_quota` is explicitly false in config.json). Pure.
 func ClaudeStoredLoginQuota(conf *config.MachineConfig) bool {
 	return conf == nil || conf.ClaudeStoredLoginQuota == nil || *conf.ClaudeStoredLoginQuota
 }
 
-// MetricsConf follows `conf_mesures`: nil if `"metrics": false`.
 func MetricsConf(conf *config.MachineConfig) *float64 {
 	tick := MetricsTickS
 	if conf != nil && conf.Metrics != nil {
@@ -358,7 +328,6 @@ func MetricsConf(conf *config.MachineConfig) *float64 {
 	return &t
 }
 
-// Hide follows `masquer`: an abbreviated account identifier.
 func Hide(ident string) *string {
 	if ident == "" {
 		return nil
@@ -377,7 +346,6 @@ func Hide(ident string) *string {
 	return &out
 }
 
-// ReadConf follows `lire_conf`: missing → empty configuration; unreadable → error.
 func ReadConf(path string) (*config.MachineConfig, error) {
 	p := machine.Expand(path)
 	b, err := os.ReadFile(p)
@@ -456,8 +424,7 @@ func (c *Connector) applyConfigValues(choices Choices, name string, version conf
 	return change
 }
 
-// ApplyConfig follows `appliquer_configuration`; true if
-// something changed (it must be discovered and declared again).
+// True when something changed: discovery and the declaration must then run again.
 func (c *Connector) ApplyConfig(cfg apiv3.ConnectorConfigResponse) bool {
 	var ver configVersion
 	if cfg.Version != "" {
@@ -467,7 +434,6 @@ func (c *Connector) ApplyConfig(cfg apiv3.ConnectorConfigResponse) bool {
 	return c.applyConfigValues(choicesFromConfigResponse(cfg), cfg.Machine, ver)
 }
 
-// ReadConfig follows `lire_configuration`.
 func (c *Connector) ReadConfig() (bool, error) {
 	raw, err := c.callRaw("GET", "/api/v3/connector/config", nil)
 	if err != nil {
@@ -507,16 +473,12 @@ func (c *Connector) ReadConfig() (bool, error) {
 	return change, nil
 }
 
-// RawRules: the discovery rules of the local configuration (nil:
-// discovery turned off), before the owner's choices.
 func (c *Connector) RawRules() *contract.Rules {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.rawRules
 }
 
-// MachineName: the machine's name in Odea ("" as long as the configuration
-// has not been read).
 func (c *Connector) MachineName() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()

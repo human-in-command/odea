@@ -12,8 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Guest gateway lifecycle: creation, proposals, issuance, revocation.
-
 type CreateGatewayInput struct {
 	Name           string
 	DurationHours  int
@@ -30,11 +28,8 @@ type CreateGatewayResult struct {
 	Proposal *domain.GatewayProposal
 }
 
-// CreateGateway issues a new code-based guest gateway scoped strictly to threadID.
-//
-// An operator gets the gateway immediately. A participating agent session only
-// files a proposal: no gateway row, code or access exists until an operator
-// approves it (see ApproveGatewayProposal).
+// An operator gets the gateway immediately. A participating agent session only files a proposal:
+// no gateway row, code or access exists until an operator approves it.
 func (s *Service) CreateGateway(ctx context.Context, actor domain.Actor, threadID int64, in CreateGatewayInput) (CreateGatewayResult, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
@@ -120,9 +115,7 @@ func (s *Service) proposeGateway(ctx context.Context, actor domain.Actor, thread
 	return CreateGatewayResult{Proposal: &out}, nil
 }
 
-// ApproveGatewayProposal applies a pending gateway proposal (create, rearm,
-// extend, or revoke) and tells the thread. Any secret code is returned to the
-// approving operator only and never posted.
+// Any secret code is returned to the approving operator only and never posted.
 func (s *Service) ApproveGatewayProposal(ctx context.Context, actor domain.Actor, proposalID int64) (CreateGatewayResult, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		return CreateGatewayResult{}, domain.Forbidden(apiv3.CodeNotOperator, "Only an operator can approve a gateway proposal.", "Authenticate as an operator.")
@@ -214,7 +207,6 @@ func (s *Service) announceGatewayProposalApproved(ctx context.Context, prop doma
 	return err
 }
 
-// RejectGatewayProposal refuses a pending proposal and tells the thread.
 func (s *Service) RejectGatewayProposal(ctx context.Context, actor domain.Actor, proposalID int64, reason string) (domain.GatewayProposal, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		return domain.GatewayProposal{}, domain.Forbidden(apiv3.CodeNotOperator, "Only an operator can reject a gateway proposal.", "Authenticate as an operator.")
@@ -278,8 +270,6 @@ func (s *Service) RejectGatewayProposal(ctx context.Context, actor domain.Actor,
 	return out, err
 }
 
-// lockPendingGatewayProposal loads a proposal for update, checks the operator
-// can see its thread and that it is still undecided.
 func (s *Service) lockPendingGatewayProposal(ctx context.Context, actor domain.Actor, id int64) (domain.GatewayProposal, error) {
 	prop, err := s.stores.GatewayProposals.GetGatewayProposal(ctx, id)
 	if err != nil {
@@ -297,8 +287,7 @@ func (s *Service) lockPendingGatewayProposal(ctx context.Context, actor domain.A
 	return prop, nil
 }
 
-// issueGateway creates the gateway row and its one-time code. The caller has
-// already established that the actor may do so.
+// The caller must already have established that the actor may do so.
 func (s *Service) issueGateway(ctx context.Context, actor domain.Actor, threadID int64, in CreateGatewayInput) (CreateGatewayResult, error) {
 	name, ref := domain.ValidateGatewayName(in.Name)
 	if ref != nil {
@@ -364,8 +353,6 @@ type issueGatewayParams struct {
 	now            time.Time
 }
 
-// issueGatewayInTx runs the transactional part of a gateway issuance: guest
-// agent creation, participation and the gateway row itself.
 func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, threadID int64, p issueGatewayParams) (domain.GatewayRecord, error) {
 	thread, err := s.requireThreadReadable(ctx, actor, threadID)
 	if err != nil {
@@ -416,7 +403,6 @@ func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, thre
 	}, p.now)
 }
 
-// ListGateways lists all gateways created on threadID for any readable participant.
 // Secret codes and links are filtered out at the HTTP layer for non-operators.
 func (s *Service) ListGateways(ctx context.Context, actor domain.Actor, threadID int64) ([]domain.GatewayRecord, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
@@ -425,8 +411,7 @@ func (s *Service) ListGateways(ctx context.Context, actor domain.Actor, threadID
 	return s.stores.GatewayRuntime.ListGateways(ctx, threadID)
 }
 
-// RevokeGateway immediately revokes a guest gateway when called by an operator.
-// A participating agent session files a pending revocation proposal for operator approval.
+// An operator revokes immediately; a participating agent session only files a proposal.
 func (s *Service) RevokeGateway(ctx context.Context, actor domain.Actor, threadID, gwID int64) (CreateGatewayResult, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		if actor.Kind == domain.ActorSession && actor.SessionID > 0 {

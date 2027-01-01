@@ -1289,7 +1289,7 @@ export interface Apiv3DeckWarning {
 }
 
 /** Go: odea/shared/apiv3.DeckWarningCode */
-export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'next_version_in_draft' | 'panel_being_written' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
+export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'next_version_in_draft' | 'not_document_owner' | 'panel_being_written' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
 
 /** Go: odea/shared/apiv3.DeckWarningPanel */
 export interface Apiv3DeckWarningPanel {
@@ -1671,7 +1671,7 @@ export interface Apiv3ExternalMark {
 }
 
 /** Go: odea/shared/apiv3.ForYouHistoryKind */
-export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert' | 'subscription_request';
+export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert' | 'secret_approval' | 'session_end' | 'subscription_request';
 
 /** Go: odea/shared/apiv3.ForYouHistoryOutcome */
 export type Apiv3ForYouHistoryOutcome = 'answered' | 'answered_elsewhere' | 'approved' | 'denied' | 'expired' | 'failed' | 'kept' | 'restored' | 'seen' | 'superseded' | 'withdrawn';
@@ -9178,12 +9178,6 @@ export interface ToolaccountsConnectorChoicesResponseJSON {
   trusted_roots: Record<string, string> | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/toolaccounts.connectorQuotasResponseJSON */
-export interface ToolaccountsConnectorQuotasResponseJSON {
-  quotas: Apiv3QuotaWindow[] | null;
-  items: Apiv3QuotaWindow[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelAccountJSON */
 export interface ToolaccountsLevelsPanelAccountJSON {
   id: number;
@@ -12724,7 +12718,6 @@ export interface Routes {
   'PUT /api/v3/connector/installations': Apiv3ConnectorInstallationsResponse;
   'PUT /api/v3/connector/machine-load': Apiv3MachineLoadBatchResponse;
   'PUT /api/v3/connector/permissions': Apiv3PutPermissionResponse;
-  'PUT /api/v3/connector/quotas': ToolaccountsConnectorQuotasResponseJSON;
   'PUT /api/v3/connector/sessions/metrics': Apiv3SessionsMetricsResponse;
   'PUT /api/v3/connector/sessions/{session_id}/welcome': Apiv3ServedWelcomeResponse;
   'PUT /api/v3/connector/tool-accounts': Apiv3PutToolAccountsResponse;

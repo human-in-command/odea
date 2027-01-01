@@ -1,12 +1,9 @@
 package machine
 
-// Pair, Row, the bounds and the default exclusions are used outside
-// `machine` (internal/connector, internal/installation) on the three
-// systems; they stay declared here, without a build tag (discovery itself:
-// discovery.go on Unix, decouverte_windows*.go).
+// Declared without a build tag: Pair, Row and the bounds are used outside `machine` on all three systems.
 
 const (
-	DiscoveryS    = 60.0 // it was 600 s before; a scan costs about 25 ms of CPU
+	DiscoveryS    = 60.0 // a scan costs about 25 ms of CPU; the minimum period is 60 s.
 	MinDiscoveryS = 60.0
 	Depth         = 4
 	MaxDepth      = 8
@@ -22,6 +19,6 @@ type Pair struct{ Name, Path string }
 type Row struct {
 	Name      string
 	Path      string
-	Source    string // configuration | session | racine
+	Source    string
 	ToApprove bool
 }

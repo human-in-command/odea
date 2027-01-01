@@ -29,8 +29,7 @@ type codeFakeRepo struct {
 	alertErr error
 	authports.PasskeySecurity
 	sessions map[string]domain.UISession
-	// lockedFactor, when set, is what a transaction finds once it holds the row:
-	// the code was replaced between its verification and the write.
+	// lockedFactor simulates a code replaced between its verification and the write.
 	lockedFactor []byte
 }
 
@@ -110,7 +109,6 @@ func assertNothingChanged(t *testing.T, repo *codeFakeRepo) {
 	}
 }
 
-// assertNoCodeIn fails when a refusal quotes one of the codes that were sent.
 func assertNoCodeIn(t *testing.T, err error, codes ...string) {
 	t.Helper()
 	var ref *domain.Refusal

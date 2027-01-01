@@ -9,7 +9,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// parseDocChoices reads `--choices "A|B*|C"` into labels: the server makes the keys.
+// The server makes the choice keys; this only reads the labels.
 func parseDocChoices(raw string) ([]docChoice, error) {
 	parts := strings.Split(raw, "|")
 	if len(parts) < 2 || len(parts) > 4 {
@@ -122,11 +122,11 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 		warnings = added.warnings
 	}
 	if deliver {
-		// delivered once its panels are there: the thread announces what it really asks.
+		// The question is delivered only once its panels exist: the thread then announces what it really asks.
 		var ready apiv3.DeckReadyResponse
 		if _, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+docID+"/ready",
-			docReadyRequest{Withdraw: false}, &ready); err != nil {
-			return Output{}, err
+			docReadyRequest{Withdraw: false, CheckWriting: true}, &ready); err != nil {
+			return Output{}, g.draftRefusal(err, thread, docID)
 		}
 		state = "ready"
 		warnings = ready.Warnings
@@ -164,6 +164,9 @@ func (g *Operations) docAdd(a A, rest []string, text *string) (Output, error) {
 		return Output{}, err
 	}
 	line := "ok added " + strings.Join(added.labels, ", ") + " to doc #" + docID
+	if panel.toWrite {
+		line = "ok announced " + strings.Join(added.labels, ", ") + " to write on doc #" + docID
+	}
 	if added.round > 0 {
 		line += fmt.Sprintf(" · round %d", added.round)
 	}

@@ -143,7 +143,6 @@ func TestWorkerServiceIntegration(t *testing.T) {
 	svc := testworker.New(txMgr, workerRepo, bus, ephemeral, clk, discardLogger, cfg)
 	fx := seedWorkerFixture(t, ctx, pool, baseNow)
 
-	// 1. One-shot wakeup due -> posts message, transitions to done, notifies EventBus.
 	t.Run("OneShotWakeupDue", func(t *testing.T) {
 		bus.reset()
 		dueAt := baseNow.Add(-1 * time.Minute)
@@ -202,12 +201,11 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		}
 	})
 
-	// 2. Recurring wakeup -> posts message, advances next_fire_at, stops at ends_at.
 	t.Run("RecurringWakeupAdvancesAndStopsAtUntil", func(t *testing.T) {
 		bus.reset()
 		firstFire := baseNow
 		endsAt := baseNow.Add(10 * time.Minute)
-		intervalSec := 300 // 5 minutes
+		intervalSec := 300
 		var wakeupID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO wakeups (
@@ -219,7 +217,6 @@ func TestWorkerServiceIntegration(t *testing.T) {
 			t.Fatalf("insert recurring wakeup: %v", err)
 		}
 
-		// Tick 1 at T+0: fires #1, advances next_fire_at to T+5m.
 		n, err := svc.RunWakeupsTick(ctx)
 		if err != nil || n != 1 {
 			t.Fatalf("tick 1: n=%d err=%v, want n=1", n, err)
@@ -234,7 +231,7 @@ func TestWorkerServiceIntegration(t *testing.T) {
 			t.Fatalf("after tick 1: state=%q count=%d next=%v", state, fireCount, nextFire)
 		}
 
-		// Tick 2 at T+10m (at ends_at): fires #2, next would be T+15m > ends_at -> state = done.
+		// The fire after this one would fall past ends_at, so the wakeup is done.
 		clk.Set(baseNow.Add(10 * time.Minute))
 		n, err = svc.RunWakeupsTick(ctx)
 		if err != nil || n != 1 {
@@ -249,7 +246,6 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		clk.Set(baseNow)
 	})
 
-	// 3. Expired gateway -> state becomes expired with system line + EventBus, idempotent.
 	t.Run("ExpiredGatewayPostsSystemLine", func(t *testing.T) {
 		bus.reset()
 		var guestAgentID int64
@@ -288,7 +284,6 @@ func TestWorkerServiceIntegration(t *testing.T) {
 			t.Fatal("expected gateway.expired EventBus notification")
 		}
 
-		// Idempotency check: second tick posts nothing.
 		n2, err := svc.RunGatewaysTick(ctx)
 		if err != nil || n2 != 0 {
 			t.Fatalf("RunGatewaysTick 2 (idempotent): n=%d err=%v, want n=0", n2, err)
@@ -306,7 +301,6 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		}
 	})
 
-	// 4. Secret > 24 h -> secret_plaintexts deleted and secrets.erased_reason = timeout.
 	t.Run("ExpiredSecretErasedAfter24h", func(t *testing.T) {
 		var secretMsgID int64
 		if err := pool.QueryRow(ctx, `
@@ -360,7 +354,6 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		}
 	})
 
-	// 5. Orphan action -> marked failed with launch_failed system line and linked handoff abandoned.
 	t.Run("OrphanActionExpiredCleanly", func(t *testing.T) {
 		bus.reset()
 		var instID int64
@@ -431,7 +424,6 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		}
 	})
 
-	// 6. Unavailability failover respects auto_switch_on_unavailable = false and never wakes dormant sessions.
 	t.Run("CreditFailoverRespectsDefaultOffAndDormantSessions", func(t *testing.T) {
 		var accID int64
 		if err := pool.QueryRow(ctx, `
@@ -464,7 +456,6 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		}
 	})
 
-	// 7. Multi-instance concurrency: two worker instances ticking simultaneously fire a due wakeup only once.
 	t.Run("MultiInstanceWakeupFiresOnce", func(t *testing.T) {
 		svc2 := testworker.New(txMgr, workerRepo, bus, ephemeral, clk, discardLogger, cfg)
 		dueAt := baseNow.Add(-30 * time.Second)
@@ -501,13 +492,11 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		}
 	})
 
-	// 8. Silent launch, deck reading breadcrumb, and sweeper freshness/idle/invitation/purge checks.
 	t.Run("SilentLaunchDeckReadingAndSweeperPurges", func(t *testing.T) {
 		var instID int64
 		if err := pool.QueryRow(ctx, `SELECT id FROM installations WHERE machine_id = $1 LIMIT 1`, fx.machineID).Scan(&instID); err != nil {
 			t.Fatalf("get installation: %v", err)
 		}
-		// Silent launch completed 2 min ago without attaching a session.
 		var silentActID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO actions (
@@ -601,7 +590,6 @@ func TestWorkerServiceIntegration(t *testing.T) {
 			t.Fatalf("pending filings: %d err=%v, want 0", pending, err)
 		}
 
-		// Stale open thread (> 14d), old closed thread (> 30d), expired pending invitation, and retention purge rows.
 		var staleThreadID, oldClosedThreadID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO threads (subject, created_by, created_at, state, last_activity_at, scope, owner_user_id)
@@ -658,7 +646,6 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		}
 	})
 
-	// 9. workerSvc.Run(ctx) stops cleanly on cancel() with zero goroutine leaks (goleak).
 	t.Run("RunStopsCleanlyWithoutGoroutineLeaks", func(t *testing.T) {
 		runCtx, cancel := context.WithCancel(ctx)
 		done := make(chan struct{})

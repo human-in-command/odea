@@ -2,8 +2,6 @@ package installation
 
 import "testing"
 
-// `<name>@odea` is a human's address; no machine can be called `odea`
-// (same rule as `ValidateMachineName` on the server side).
 func TestValidMachineName(t *testing.T) {
 	for _, name := range []string{"demo", "host", "agora", "agora-2", "mon-agora", "a"} {
 		if !ValidMachineName(name) {

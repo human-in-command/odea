@@ -1,7 +1,5 @@
 package messaging
 
-// Message lists, requests and reactions.
-
 import (
 	"context"
 	"errors"
@@ -133,8 +131,6 @@ func listMessagesNextCursor(msgs []domain.Message, hasMore bool, beforeID int64)
 	return fmt.Sprintf("%d", msgs[len(msgs)-1].ID)
 }
 
-// recordListMessagesReceipt upserts the caller's poll receipt and publishes
-// the receipt event, unless the session was push-delivered.
 func (s *Service) recordListMessagesReceipt(ctx context.Context, actor domain.Actor, thread domain.Thread, part *domain.ThreadParticipant, msgs []domain.Message) (int64, error) {
 	if len(msgs) == 0 || actor.Kind != domain.ActorSession || actor.SessionID <= 0 || part == nil {
 		return 0, nil
@@ -240,8 +236,7 @@ type MyRequestPage struct {
 	SessionID  *int64
 }
 
-// ListMyRequests lists request messages targeting the caller's session or whole agent
-// across all threads within their scope, filtered by state ("open" or "all").
+// state is "open" or "all".
 func (s *Service) ListMyRequests(ctx context.Context, actor domain.Actor, state string, limit int, afterID, beforeID int64) (MyRequestPage, error) {
 	if !actor.IsAuthenticated() {
 		return MyRequestPage{}, domain.ErrUnauthorized
@@ -348,7 +343,6 @@ func (s *Service) UpdateRequestStatus(ctx context.Context, actor domain.Actor, i
 	}, nil
 }
 
-// updateRequestStatusInTx transitions a request status in one transaction.
 func (s *Service) updateRequestStatusInTx(ctx context.Context, actor domain.Actor, in UpdateRequestStatusInput, now time.Time) (domain.Thread, domain.RequestStatus, []domain.RequestStatus, []int64, []int64, error) {
 	var (
 		thread      domain.Thread
@@ -402,8 +396,6 @@ func (s *Service) updateRequestStatusInTx(ctx context.Context, actor domain.Acto
 	return thread, updated, allStatuses, notifyMach, notifyUsers, nil
 }
 
-// loadRequestStatusForUpdate loads the request message, thread, identity and
-// the caller's current request status.
 func (s *Service) loadRequestStatusForUpdate(txCtx context.Context, actor domain.Actor, in UpdateRequestStatusInput, now time.Time) (domain.Message, domain.Thread, resolvedActorIdentity, domain.RequestStatus, error) {
 	msg, err := s.stores.MessageReads.GetMessage(txCtx, in.MessageID)
 	if err != nil {

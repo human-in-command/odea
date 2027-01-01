@@ -55,8 +55,12 @@ export type Line = {
   error?: string | null;
   approval?: Approval | null;
   exhausted?: string | null;
+  chainRunning?: boolean;
+  confirm?: LaunchConfirm | null;
   open?: boolean;
 };
+
+export type LaunchConfirm = { key: string, exhausted: boolean, running: boolean };
 
 export type CandidateRow = {
   agent_type?: string | null;
@@ -96,6 +100,45 @@ export function exhaustedRefusal(err: unknown): { why: string } | null {
   return { why: launchRefusalText(err) || (typeof body.why === 'string' ? body.why : '') };
 }
 
+export function chainRunningRefusal(err: unknown): boolean {
+  const { status, body } = errorInfo(err);
+  return status === 409 && !!body && body.error === 'launch_chain_running';
+}
+
+function launchKey(body: LaunchBody): string {
+  const rest: Record<string, unknown> = { ...body };
+  delete rest.confirm_exhausted;
+  delete rest.confirm_running;
+  return JSON.stringify(rest);
+}
+
+export type LaunchTally = { refusal: number, toApprove: number, chain: number };
+
+export function appendOutcome(t: LaunchTally): { close: boolean, text: string } {
+  if (!t.refusal && !t.toApprove && !t.chain) return { close: true, text: '' };
+  if (!t.refusal && !t.toApprove) return { close: false, text: '' };
+  if (!t.refusal) {
+    return { close: false, text: t.toApprove > 1 ? tp('cp.many_wait', { n: t.toApprove }) : tp('cp.one_waits') };
+  }
+  return { close: false, text: t.refusal > 1 ? tp('cp.many_refusals', { n: t.refusal }) : tp('cp.one_refusal') };
+}
+
+export function grantConfirm(current: LaunchConfirm | null, body: LaunchBody,
+  grant: { exhausted?: boolean, running?: boolean }): LaunchConfirm {
+  const key = launchKey(body);
+  const kept = current && current.key === key ? current : { key, exhausted: false, running: false };
+  return { key, exhausted: kept.exhausted || !!grant.exhausted, running: kept.running || !!grant.running };
+}
+
+export function withConfirms(body: LaunchBody, confirm: LaunchConfirm | null): LaunchBody {
+  if (!confirm || confirm.key !== launchKey(body)) return body;
+  return {
+    ...body,
+    ...(confirm.exhausted ? { confirm_exhausted: true } : {}),
+    ...(confirm.running ? { confirm_running: true } : {}),
+  };
+}
+
 export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBody: (l: Line) => LaunchBody, autoRole: (l: Line) => string }): LaunchRequest {
   const out: LaunchRequest = { participants: [], entries: [], launches: [] };
   for (const l of list) {
@@ -108,7 +151,7 @@ export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBo
           state: 'nouvelle', machine: l.machine, tool: l.tool, repo: l.repo,
           folder: l.folder, role, brief: l.brief, model: l.model,
           modelKey: l.modelKey, level: l.level, effort: l.effort, effortKey: l.effortKey,
-          exhausted: l.exhausted || null,
+          exhausted: l.exhausted || null, chainRunning: !!l.chainRunning, confirm: l.confirm || null,
         },
       });
       continue;

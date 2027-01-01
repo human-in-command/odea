@@ -106,7 +106,6 @@ func TestSweepHandoffs_HibernateStillAbandoned(t *testing.T) {
 func TestSweepHandoffs_RescueFailureFallsBackToAbandon(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 
-	// A refused/failing rescuer abandons the expired auto handoff.
 	svc, repo := rescueSweepService(t, []workerports.ActiveHandoff{expiredNoteHandoff(9, domain.HandoffTriggerAuto)})
 	svc.SetExpiredHandoffRescuer(&fakeExpiredHandoffRescuer{err: errors.New("rescue refused")})
 	n, _, err := svc.sweepHandoffs(context.Background(), now)
@@ -129,7 +128,6 @@ func TestSweepHandoffs_RescueFailureFallsBackToAbandon(t *testing.T) {
 		t.Fatalf("declined rescue must not abandon: n=%d abandon=%v", n, repo2.abandon)
 	}
 
-	// No rescuer wired at all: abandon as before.
 	svc3, repo3 := rescueSweepService(t, []workerports.ActiveHandoff{expiredNoteHandoff(7, domain.HandoffTriggerAuto)})
 	n, _, err = svc3.sweepHandoffs(context.Background(), now)
 	if err != nil {
@@ -140,8 +138,6 @@ func TestSweepHandoffs_RescueFailureFallsBackToAbandon(t *testing.T) {
 	}
 }
 
-// fakeReminderRescuer records the call order between the reminder sweep and
-// the expired-manual rescue inside one worker sweep.
 type fakeReminderRescuer struct {
 	events []string
 	sent   int

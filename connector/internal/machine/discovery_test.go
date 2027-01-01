@@ -11,7 +11,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// Expected values recorded once with agora_machine.py.
+// Expected values recorded once from the Python implementation: the names must stay identical.
 
 func TestNameLikePython(t *testing.T) {
 	got := Name([]string{"/a/x", "/b/x", "/c/b/x", "/d/.cache", "/e/é té", "/f/-x-", "/"}, map[string]bool{"x-2": true})
@@ -48,10 +48,8 @@ func TestRealPathAndDiscovery(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// a worktree (.git file) does not count as a repository
 	os.MkdirAll(filepath.Join(d, "projets/wt"), 0o700)
 	os.WriteFile(filepath.Join(d, "projets/wt/.git"), []byte("gitdir: x"), 0o600)
-	// a link to the outside
 	os.Symlink(filepath.Join(d, "loin"), filepath.Join(d, "projets/lien"))
 	if got := RealPath(filepath.Join(d, "projets/lien/f")); got != filepath.Join(d, "loin/f") {
 		t.Errorf("lien : %s", got)
@@ -86,8 +84,6 @@ func TestRealPathAndDiscovery(t *testing.T) {
 	}
 	lines := Discover(r, []string{filepath.Join(d, "projets/b/sous/e/x"), filepath.Join(d, "loin/f")},
 		[]Pair{{"conf", filepath.Join(d, "projets/a")}}, nil, nil)
-	// the missing session folder gives nothing (depot_de: not a folder); `a`
-	// is already taken by the configuration
 	if len(lines) != 3 || lines[0].Source != "configuration" || lines[1].Name != "f" || lines[1].Source != "session" ||
 		lines[2].Name != "e" || lines[2].Source != "root" {
 		t.Errorf("%+v", lines)
@@ -96,7 +92,7 @@ func TestRealPathAndDiscovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(l.Entries); n != 3 { // a, b, wt (not .cache, node_modules, link)
+	if n := len(l.Entries); n != 3 {
 		t.Errorf("%d entrées : %+v", n, l)
 	}
 	if _, err := ListDir("/etc", r, nil); err == nil {
@@ -139,8 +135,6 @@ func TestDiscoverConfirmedDeeperReposAndPlainFolders(t *testing.T) {
 		[]string{cfgRepo, deepRepo, deepPlain, missingPath},
 		nil,
 	)
-	// Order: configuration, confirmed (deepRepo, deepPlain), root (shallowRepo).
-	// Missing path omitted; cfgRepo deduplicated; duplicate basename `alpha` disambiguated.
 	if len(lines) != 4 {
 		t.Fatalf("expected 4 rows, got %+v", lines)
 	}

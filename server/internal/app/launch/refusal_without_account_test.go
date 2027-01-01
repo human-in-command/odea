@@ -18,7 +18,6 @@ const (
 // account, scope and name, one document per account key.
 type refusalRepo struct{ *lot1aOrchRepo }
 
-// noAccountMerge finds no default account to fold.
 type noAccountMerge struct {
 	toolaccountsports.AccountMergeRepository
 }

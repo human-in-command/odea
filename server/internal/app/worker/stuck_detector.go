@@ -257,10 +257,8 @@ func (d *StuckSessionDetector) evaluateRepeatedFailures(ctx context.Context, now
 	return emitted, nil
 }
 
-// pruneEndedSessionCooldowns drops the cooldown entries of sessions that are
-// no longer open: without it, the map keeps one entry for every session the
-// instance has ever alerted about. Repeated failures of a just-ended session
-// stay deduplicated by the persisted alert the repository already checks.
+// Without this pruning the map keeps every session ever alerted about. A just-ended
+// session's repeated failures stay deduplicated by the alert persisted in the repository.
 func (d *StuckSessionDetector) pruneEndedSessionCooldowns(sessions []workerports.ActiveSession) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -361,11 +359,7 @@ func isPresenceBusy(p ports.SessionPresence) bool {
 	return false
 }
 
-// busyStallDuration reports whether a busy session has exceeded threshold with
-// either a stale heartbeat/progress timestamp or an uninterrupted working state
-// with no message output.
 func busyStallDuration(sess workerports.ActiveSession, p ports.SessionPresence, now time.Time, threshold time.Duration) (time.Duration, bool) {
-	// 1. Check heartbeat freshness: if the latest progress timestamp stopped advancing.
 	var lastHeartbeat time.Time
 	switch {
 	case p.ActivityAt != nil && !p.ActivityAt.IsZero():
@@ -381,7 +375,6 @@ func busyStallDuration(sess workerports.ActiveSession, p ports.SessionPresence, 
 		}
 	}
 
-	// 2. Check uninterrupted working state without any message output.
 	if p.ActivitySince != nil && !p.ActivitySince.IsZero() {
 		sinceDur := now.Sub(p.ActivitySince.UTC())
 		if sinceDur > threshold {
@@ -393,12 +386,9 @@ func busyStallDuration(sess workerports.ActiveSession, p ports.SessionPresence, 
 	return 0, false
 }
 
-// evaluateMessageNotReceived detects open, online sessions whose thread
-// receipts stay behind a message of their open thread beyond a few minutes:
-// the one delivery fault worth an alert (#1039). A silent session is normal
-// and never appears here — candidates come from receipts only. Each confirmed
-// episode emits a deduplicated critical session_stuck incident and, at most
-// once per episode, a system alert line in the thread.
+// Receipts lagging behind a message for minutes are the one delivery fault worth an alert
+// (#1039). Candidates come from receipts only: a silent session is normal. Each episode gives
+// one deduplicated critical session_stuck incident and at most one alert line in the thread.
 func (d *StuckSessionDetector) evaluateMessageNotReceived(ctx context.Context, now time.Time) (int, error) {
 	if d.workerRepo == nil {
 		return 0, nil

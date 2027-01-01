@@ -221,10 +221,9 @@ func parseRFC3339Param(raw string) (time.Time, error) {
 	return t.UTC(), nil
 }
 
-// scopeUsageQuotaShares returns the session shares a usage response may use.
-// Without a slice they are the whole-window shares. With a slice, the sliced
-// screen items carry the shares (attachComputedQuotaEstimates), so the
-// whole-window shares must not survive on a session that has no sliced share.
+// scopeUsageQuotaShares: with a slice, the sliced screen items carry the shares
+// (attachComputedQuotaEstimates), so whole-window shares must not survive on a session
+// without a sliced share.
 func scopeUsageQuotaShares(shares map[int64]float64, sliced bool) map[int64]float64 {
 	if sliced {
 		return nil
@@ -284,7 +283,6 @@ func resolveUsageSessionLevelOnly(
 	return ""
 }
 
-// sortUsageSessions sorts open sessions first, then by descending token consumption.
 func sortUsageSessions(rows []sessionports.UsageSessionRow) {
 	sort.Slice(rows, func(i, j int) bool {
 		openI := rows[i].EndedAt == nil
@@ -533,8 +531,6 @@ func resolveUsageSessionLaunch(
 	return launcherVal, threadIDVal, threadSubjVal, levelVal
 }
 
-// mergeScreenItemsIntoUsageSessions copies measures, cost, quota share and
-// margin from the screen items onto the matching accumulated session rows.
 func mergeScreenItemsIntoUsageSessions(out []uiUsageSessionItem, screen []domain.UsageScreenSession) {
 	byID := make(map[int64]apiv3.UsageSessionItem, len(screen))
 	for _, s := range screen {

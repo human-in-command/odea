@@ -1,21 +1,8 @@
 package installation
 
-// Permission of the cursor-agent CLI.
-//
-// An exception to the rule that forbids reading `~/.cursor/cli-config.json`
-// (it carries `authInfo`, a token). The CLI, run with `-p`, approves no
-// command outside `permissions.allow`: without `Shell(odea)`, each turn
-// refuses `odea` ("Rejected", measured on a Linux server). The connector,
-// for its part, still does not read this file — neither a turn, nor the
-// `cursor` package. Only the installation does, and only for this:
-//
-//   - at installation, if cursor-agent is selected: merge `Shell(odea)` into `permissions.allow`;
-//   - at uninstallation, or if it is not selected: remove this entry;
-//   - nothing else is modified: the other fields (`authInfo` included) are copied over, in their order, and the file's permissions are kept;
-//   - the content is never displayed (a message only carries the path and what was done).
-//
-// Trials only open temporary files, never the machine's `cli-config.json`.
-// On Windows the file is `%USERPROFILE%\.cursor\cli-config.json`.
+// cursor-agent, run with -p, refuses `odea` unless `Shell(odea)` is in permissions.allow.
+// Only the installation reads cli-config.json (it holds a token, `authInfo`): it adds or
+// removes that one entry, never displays the content, and keeps the other fields as they are.
 
 import (
 	"encoding/json"
@@ -56,16 +43,10 @@ func machineCLIConfigPath() (string, error) {
 	return CLIConfigPath(h, runtime.GOOS), nil
 }
 
-// MergeCLIPermission adds `Shell(odea)` to `permissions.allow` of
-// `chemin`. Already present: the file is not rewritten. Missing: it is
-// created (0600), with this single entry.
 func MergeCLIPermission(path, backups string) (string, error) {
 	return editCLIPermission(path, backups, true)
 }
 
-// RemoveCLIPermission removes `Shell(odea)` from `permissions.allow`. The
-// other entries remain. Missing file: "" (nothing to say). Missing entry:
-// one line, and nothing is written.
 func RemoveCLIPermission(path, backups string) (string, error) {
 	return editCLIPermission(path, backups, false)
 }
@@ -78,8 +59,6 @@ func RemoveMachinePermission(backups string) (string, error) {
 	return RemoveCLIPermission(path, backups)
 }
 
-// CLIPermissionState: "en place", "à poser", "absent" or "illisible", without
-// any content of the file.
 func CLIPermissionState(path string) string {
 	root, exists, err := readCLIConfig(path)
 	if err != nil {
@@ -94,8 +73,6 @@ func CLIPermissionState(path string) string {
 	return "to install"
 }
 
-// setCLIPermission: setting or removing, depending on whether cursor-agent
-// is selected. The caller passes the result to permissionFollowUp.
 func (in *installation) setCLIPermission(retained map[string]bool) (string, error) {
 	path, err := machineCLIConfigPath()
 	if err != nil {
@@ -107,10 +84,8 @@ func (in *installation) setCLIPermission(retained map[string]bool) (string, erro
 	return RemoveCLIPermission(path, in.c.Backups)
 }
 
-// permissionFollowUp: what installation and uninstallation do with the result.
-// An unreadable or malformed file does not stop the installation: a warning
-// line, and we continue. Only a failed write after the backup is fatal
-// (Refusal).
+// An unreadable or malformed file only warns: the installation goes on. Only a failed
+// write after the backup is fatal.
 func permissionFollowUp(l string, err error) (line string, fatal error) {
 	if err == nil {
 		return l, nil
@@ -186,8 +161,6 @@ func editCLIPermission(path, backups string, put bool) (string, error) {
 	return l, nil
 }
 
-// decidePermission modifies `root` in memory. `change` is false when the
-// entry is already in the wanted state: the caller then writes nothing.
 func decidePermission(root *orderedObject, put bool) (bool, error) {
 	missingPerm := !root.Has("permissions")
 	var perm *orderedObject
@@ -359,8 +332,6 @@ func writeCLIConfig(path, backups string, exists bool, root *orderedObject, mode
 	return saved, nil
 }
 
-// fingerprintExcept: the fields other than `except`, in their order. Used to check
-// that only `allow` is rewritten, without ever being displayed.
 func fingerprintExcept(o *orderedObject, except string) string {
 	n := newOrderedObject()
 	if o != nil {

@@ -99,7 +99,6 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 	svc := newTestService(stubTxManager{}, stores, machRepo, sessRepo, bus, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
-	// 1a. LaunchSession: codex (unmarked) on private-app (client_zdr=true) refused 409 client_zdr_required.
 	_, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "codex",
@@ -108,7 +107,6 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 	})
 	assertRefusal(t, err, 409, domain.CodeClientZDRRequired)
 
-	// 1a. LaunchSession: codex on public-oss (client_zdr=false) allowed.
 	res, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "codex",
@@ -119,7 +117,6 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 		t.Fatalf("LaunchSession codex on public-oss: res=%+v err=%v", res, err)
 	}
 
-	// 1a. LaunchSession: claude-code (ZDR-marked) on private-app allowed.
 	res, err = svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "claude-code",
@@ -130,13 +127,11 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 		t.Fatalf("LaunchSession claude-code on private-app: res=%+v err=%v", res, err)
 	}
 
-	// 1b. ArbitrateForRank: when ClientZDR is true, picks ZDR-marked claude-code, never unmarked codex.
 	choice, err := svc.launches.ToolAccounts().ArbitrateForRank(ctx, 1, domain.StandardRank, baseRepo.installations, domain.ProjectMarks{ClientZDR: true}, "spawn", nil)
 	if err != nil || choice == nil || choice.Model.Account != "anthropic" {
 		t.Fatalf("ArbitrateForRank(ClientZDR=true) = (%+v, %v), want anthropic ZDR model", choice, err)
 	}
 
-	// 1c. RequestHandoff: non-ZDR session on private-app refused 409 client_zdr_required.
 	_, err = svc.RequestHandoff(ctx, op, 301, RequestHandoffInput{Reason: "context full"})
 	assertRefusal(t, err, 409, domain.CodeClientZDRRequired)
 
@@ -144,12 +139,10 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 	_, err = svc.RequestHandoff(ctx, op, 301, RequestHandoffInput{Model: "claude-sonnet-5-5", Level: "advanced", Reason: "relay"})
 	assertRefusal(t, err, 422, apiv3.CodeInvalidField)
 
-	// 1c. RequestHandoff: overriding to claude-code on private-app allowed.
 	if _, err := svc.RequestHandoff(ctx, op, 301, RequestHandoffInput{Tool: "claude-code", Reason: "switch to ZDR"}); err != nil {
 		t.Fatalf("RequestHandoff to claude-code failed: %v", err)
 	}
 
-	// 1d. DepositHandoffNote: create handoff for public-oss codex, then enable ClientZDR -> deposit fails 409 client_zdr_required.
 	if _, err := svc.RequestHandoff(ctx, op, 302, RequestHandoffInput{Tool: "codex", Reason: "handoff"}); err != nil {
 		t.Fatalf("RequestHandoff codex on public-oss failed: %v", err)
 	}
@@ -172,7 +165,6 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 	_, err = svc.RequestHandoff(ctx, op, 302, RequestHandoffInput{Tool: "codex", Reason: "handoff"})
 	assertRefusal(t, err, 409, apiv3.CodeRepositoryNeedsApproval)
 
-	// Approved again -> DepositHandoffNote succeeds.
 	baseRepo.choices = []domain.InventoryChoice{
 		{MachineID: 10, Kind: "repository", Key: "/home/dev/private-app", State: "confirmed"},
 		{MachineID: 10, Kind: "repository", Key: "/home/dev/public-oss", State: "confirmed"},
@@ -181,8 +173,7 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 		t.Fatalf("DepositHandoffNote after approval failed: %v", err)
 	}
 
-	// 1e. PutConnectorSessionMetrics: when only non-ZDR tool is installed on a ClientZDR repo,
-	// auto-handoff is suppressed while the metric is still recorded.
+	// The automatic handoff is suppressed while the metric is still recorded.
 	delete(baseRepo.handoffs, 301)
 	baseRepo.installations = []domain.Installation{
 		{ID: 1, MachineID: 10, MachineName: "devbox", Tool: "codex", Capabilities: repoCaps},
@@ -201,7 +192,6 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 	}
 }
 
-// zdrUnreadableChoicesRepo overrides the inventory choices read with a failure.
 type zdrUnreadableChoicesRepo struct {
 	*lot1aOrchRepo
 }
@@ -210,7 +200,6 @@ func (r *zdrUnreadableChoicesRepo) ListInventoryChoicesByMachine(_ context.Conte
 	return nil, errors.New("inventory choices unreadable")
 }
 
-// A guard read that fails refuses the launch and the relay.
 func TestZDRGuardReadFailureRefuses(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC)
@@ -266,7 +255,6 @@ func TestZDRGuardReadFailureRefuses(t *testing.T) {
 	svc := newTestService(stubTxManager{}, stores, machRepo, sessRepo, bus, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
-	// LaunchSession refuses with a plain error and creates nothing.
 	_, err := svc.launches.LaunchSession(ctx, op, launchapp.LaunchSessionInput{
 		Machine: "devbox",
 		Tool:    "codex",
@@ -283,7 +271,6 @@ func TestZDRGuardReadFailureRefuses(t *testing.T) {
 		t.Fatalf("a refused launch created actions: %+v", repo.createdActions)
 	}
 
-	// RequestHandoff refuses before creating the handoff record.
 	_, err = svc.RequestHandoff(ctx, op, 301, RequestHandoffInput{Tool: "codex", Reason: "context full"})
 	if err == nil {
 		t.Fatalf("expected a refused handoff when inventory choices are unreadable")
@@ -295,7 +282,6 @@ func TestZDRGuardReadFailureRefuses(t *testing.T) {
 		t.Fatalf("a refused handoff created handoff records: %+v", repo.handoffs)
 	}
 
-	// DepositHandoffNote refuses on an existing note-state handoff and leaves it in place.
 	handoffParams, _ := json.Marshal(map[string]any{"tool": "codex"})
 	repo.handoffs = map[int64]domain.Handoff{
 		302: {ID: 7, SessionID: 302, State: domain.HandoffStateNote, Parameters: handoffParams, TriggerKind: "manual"},

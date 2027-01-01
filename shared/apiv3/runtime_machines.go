@@ -148,7 +148,6 @@ type MachineSessionItem struct {
 	AllSpaces         *bool                      `json:"all_spaces,omitempty"`
 }
 
-// UnmarshalJSON decodes MachineSessionItem including its polymorphic Metrics view.
 func (s *MachineSessionItem) UnmarshalJSON(data []byte) error {
 	type alias MachineSessionItem
 	aux := struct {

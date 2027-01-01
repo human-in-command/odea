@@ -1,11 +1,6 @@
 package connector
 
-// What, on the machine, still describes the old Odea — the skills each
-// served tool reads and the guides of its repositories (package perimes).
-// Detected at the pace of discovery (end of Reread), never at each session;
-// declared with the installation (`stale` of PUT /api/v3/connector/installations),
-// which the welcome sheet reads; served to `odea etat` by the `outils`
-// signal. Reporting only: nothing is erased or rewritten.
+// Reporting only: stale files (skills and guides of the old Odea) are detected at discovery, never at each session, and nothing is erased or rewritten.
 
 import (
 	"encoding/json"
@@ -23,7 +18,6 @@ import (
 
 type StaleDeclarationEntry = apiv3.DeclaredStaleFile
 
-// StaleServiceEntry is a stale file reported by the service `tools` signal for `odea state`.
 type StaleServiceEntry struct {
 	Kind    string   `json:"kind"`
 	Path    string   `json:"path"`
@@ -32,9 +26,6 @@ type StaleServiceEntry struct {
 	Tools   []string `json:"tools"`
 }
 
-// detectStale: for each served tool, its skills (contract.SkillsRead) and
-// the guides of the repositories of its last discovery, perimes.Max at most;
-// true if something changed.
 func (c *Connector) detectStale() bool {
 	home := machine.PersonalFolder()
 	newList := map[string][]stale.Finding{}
@@ -73,7 +64,6 @@ func (c *Connector) detectStale() bool {
 	return change
 }
 
-// Stale: what the last detection found for tool `nom`.
 func (c *Connector) Stale(name string) []stale.Finding {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -87,8 +77,7 @@ func nonNilSlice[T any](l []T) []T {
 	return slices.Clone(l)
 }
 
-// staleViewOf: the declared form, `{kind, path, repository, lines, reasons}`
-// and NO other field (the server route is `extra=forbid`).
+// The declared form only: {kind, path, repository, lines, reasons}, no other field: the server route is extra=forbid.
 func staleViewOf(l []stale.Finding) []StaleDeclarationEntry {
 	out := make([]StaleDeclarationEntry, 0, len(l))
 	for _, p := range l {
@@ -103,8 +92,6 @@ func staleViewOf(l []stale.Finding) []StaleDeclarationEntry {
 	return out
 }
 
-// StaleView: for `odea etat`, each file once, with the tools that read it,
-// sorted by path.
 func (c *Connector) StaleView() []StaleServiceEntry {
 	type entry struct {
 		p     stale.Finding
@@ -139,7 +126,6 @@ func (c *Connector) StaleView() []StaleServiceEntry {
 	return out
 }
 
-// StaleFromResponse decodes the service's stale entries from a JSON-decoded socket response.
 func StaleFromResponse(v any) []StaleServiceEntry {
 	if v == nil {
 		return nil
@@ -155,8 +141,6 @@ func StaleFromResponse(v any) []StaleServiceEntry {
 	return out
 }
 
-// StaleLines: the "Périmés sur cette machine" section of `odea etat`,
-// one file per line with its lines and patterns.
 func StaleLines(view []StaleServiceEntry) []string {
 	if len(view) == 0 {
 		return []string{"stale on this machine: none"}

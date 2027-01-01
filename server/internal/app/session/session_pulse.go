@@ -32,9 +32,8 @@ type PulseSnapshot struct {
 	Unread              []apiv3.UnreadPart
 }
 
-// GetPulseSnapshot loads visible agents and batch-loads their thread links,
-// ended sessions, open sessions, and launch lineage. A failed read of the agents
-// or of their open sessions is an error; any other failed read is named in Unread.
+// A failed read of the agents or of their open sessions is an error; any other
+// failed read is named in Unread.
 func (s *Service) GetPulseSnapshot(ctx context.Context, userID, threadID int64) (PulseSnapshot, error) {
 	agents, err := s.stores.Pulse.ListPulseAgents(ctx, userID, threadID)
 	if err != nil {

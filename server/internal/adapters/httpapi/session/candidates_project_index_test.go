@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// A candidate agent is placed in its space from the project index. When the index cannot be
-// read, the agent is hidden under a space filter and the answer says so with the project_index part.
 func TestCandidateAgentsUnreadableWhenProjectIndexFails(t *testing.T) {
 	h := &Handler{deps: Deps{
 		Logger: slog.Default(),

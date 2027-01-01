@@ -1,9 +1,5 @@
 package launch
 
-// Explicit launches on an exhausted or quota-paused subscription (#912): the
-// deterministic 409 of the domain, applied where the account and model are
-// resolved. Kept in its own file to stay under the line ceilings.
-
 import (
 	"context"
 	"fmt"
@@ -12,11 +8,9 @@ import (
 	"odea/server/internal/domain"
 )
 
-// launchNamesExplicitChoice reports whether a launch request names its tool or
-// its model: only those are refused on an exhausted subscription, the automatic
-// choice already avoids them. A standing availability launch names neither in
-// the request (its tool and model come from the availability), like Odea's own
-// picks.
+// Only a launch naming its tool or model is refused on exhaustion: the automatic
+// choice already avoids it. A standing availability launch names neither in the
+// request, like Odea's own picks.
 func launchNamesExplicitChoice(in LaunchSessionInput) bool {
 	if in.AvailabilityID != nil && *in.AvailabilityID > 0 {
 		return false
@@ -31,12 +25,9 @@ func launchNamesExplicitChoice(in LaunchSessionInput) bool {
 	return !domain.IsToolOwnPick(in.Model)
 }
 
-// checkLaunchNotExhausted refuses (#912) an explicit launch aimed at a
-// subscription with no credit left or paused for quota, unless the caller
-// confirmed with confirm_exhausted. The check runs once the quadruplet resolved
-// the target account and model, so a model named alone is judged on the
-// provider of the chosen installation. An unknown quota never blocks; a failed
-// quota read does, as an error: it says nothing about the quota.
+// checkLaunchNotExhausted (#912) runs after the quadruplet, so a model named alone is
+// judged on the chosen installation's provider; confirm_exhausted passes it. An
+// unknown quota never blocks; a failed quota read does: it says nothing about it.
 func (s *Service) checkLaunchNotExhausted(ctx context.Context, actor domain.Actor, in LaunchSessionInput, rc launchRefusalContext, sel launchSelection, snap launchMachineSnapshot) error {
 	if !launchNamesExplicitChoice(in) || in.ConfirmExhausted || sel.AccountID == nil {
 		return nil

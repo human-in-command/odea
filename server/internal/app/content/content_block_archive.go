@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ToggleBlockArchive archives or restores a block in one transaction, then
-// refreshes the nature of its deck.
 func (s *Service) ToggleBlockArchive(ctx context.Context, actor domain.Actor, threadID, blockID int64, archive bool, version int, agentID int64, sessionID *int64) error {
 	now := s.clock.Now().UTC()
 	var deckID int64
@@ -69,7 +67,6 @@ func (s *Service) openNextVersion(ctx context.Context, actor domain.Actor, deckI
 	return s.stores.DeckLifecycle.AdvanceDeckToNextRound(ctx, deckID)
 }
 
-// checkBlockArchive refuses an archive or restore the locked state does not allow.
 func checkBlockArchive(st contentports.BlockArchiveState, archive bool, version int) error {
 	if st.DeckArchived != nil {
 		return domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first.")
@@ -83,8 +80,6 @@ func checkBlockArchive(st contentports.BlockArchiveState, archive bool, version 
 	return nil
 }
 
-// writeBlockArchive sets the archive state, records the version, and moves the
-// contents of the panel the block opens along with it.
 func (s *Service) writeBlockArchive(ctx context.Context, st contentports.BlockArchiveState, archive bool, blockID, agentID int64, sessionID *int64, now time.Time) error {
 	newVer := st.Version + 1
 	op := "archive"
@@ -112,8 +107,6 @@ func (s *Service) writeBlockArchive(ctx context.Context, st contentports.BlockAr
 	return nil
 }
 
-// mapBlockNotFound turns the repository's not-found sentinel into the refusal
-// the caller sees; any other error passes through.
 func mapBlockNotFound(err error) error {
 	if errors.Is(err, domain.ErrNotFound) {
 		return blockNotFound()

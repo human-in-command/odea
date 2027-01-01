@@ -10,14 +10,11 @@ import (
 	"odea/shared/apiv3"
 )
 
-// cursorCacheTTL: `MachineAccounts` is called at each reading of the
-// inventory; the CLI (Node) is not run again each time.
+// MachineAccounts runs at each inventory reading: the Node CLI is not run again each time,
+// hence the cache.
 const cursorCacheTTL = 5 * time.Minute
 
-// Cursor: the account of the `cursor-agent` CLI, read through its `status`
-// and `about` commands, and its personal quota.
 type Cursor struct {
-	// Journal: the service log, set by the connector (nil: silent).
 	Journal func(string)
 
 	reader     contract.CLIAccountReader
@@ -29,12 +26,13 @@ type Cursor struct {
 	cached  time.Time
 	account contract.CLIAccount
 	err     error
-	last    string // the last log line, so as not to repeat it
+	last    string
 
 	quotaMu     sync.Mutex
 	cachedQuota time.Time
 	quota       *contract.Quotas
 	quotaErr    error
+	refused     refusedCredentials
 }
 
 func newCursor(conf *config.AccountConfig) *Cursor {
@@ -81,7 +79,6 @@ func (f *Cursor) logLine(row string) {
 	}
 }
 
-// read: the last probe, run again after `cacheTTL`.
 func (f *Cursor) read() (contract.CLIAccount, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -103,8 +100,6 @@ func (f *Cursor) read() (contract.CLIAccount, error) {
 	return f.account, f.err
 }
 
-// MachineAccounts: the signed-in account; none if the CLI is missing, not
-// signed in or unreadable (a log line, without error).
 func (f *Cursor) MachineAccounts() ([]contract.LocalAccount, error) {
 	c, err := f.read()
 	if err != nil {
@@ -117,8 +112,7 @@ func (f *Cursor) MachineAccounts() ([]contract.LocalAccount, error) {
 	}}, nil
 }
 
-// Identifier: `cursor:<team or perso-<userId>>:<subscription>`, never the
-// address; "" if the identity is not read (no account).
+// `cursor:<team or perso-<userId>>:<subscription>`, never the address; "" when the identity is not read.
 func (*Cursor) Identifier(c contract.LocalAccount) string {
 	s := c.Conf.IdentityKey
 	return s

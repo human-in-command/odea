@@ -9,13 +9,10 @@ import (
 	"odea/shared/apiv3"
 )
 
-// LoadAccountMarks reads the owner's data marks on tool accounts.
 func (s *Service) LoadAccountMarks(ctx context.Context, ownerUserID int64) (map[int64]uiports.AccountMarks, error) {
 	return s.stores.DataMarks.LoadAccountMarks(ctx, ownerUserID)
 }
 
-// SetToolAccountMarks validates and applies data marks (zdr, supervised) to an
-// operator-owned tool account and returns its resulting marks.
 func (s *Service) SetToolAccountMarks(ctx context.Context, actor domain.Actor, accountID int64, zdr *string, supervised *bool) (uiports.AccountMarks, error) {
 	if zdr == nil && supervised == nil {
 		return uiports.AccountMarks{}, domain.InvalidInput(apiv3.CodeInvalidField, "No mark was given.", "Send zdr (yes or no), supervised (true or false), or both.")

@@ -25,13 +25,8 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestUIUsageReasoningBreakdownIntegration verifies:
-//   - each minute written via PUT /api/v3/connector/activity records the
-//     session's current reasoning level;
-//   - changing a session's reasoning mid-life splits its usage across two
-//     by_reasoning slices and two model x reasoning lines;
-//   - legacy activity_minutes rows (reasoning IS NULL) fall back to the
-//     session's current reasoning level.
+// Each activity minute records the reasoning level of that moment; legacy rows (reasoning IS NULL)
+// fall back to the session's current level.
 func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
@@ -208,7 +203,6 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 	}
 	machHeaders := map[string]string{"X-Odea-Token": rawMachTok}
 
-	// Declare session 1 (will switch from medium -> high mid-life).
 	resp, decl1 := doReq(http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":        "worker-switch",
 		"agent_type":  "claude-code",
@@ -222,7 +216,6 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 	}
 	sess1ID := int64(decl1["session_id"].(float64))
 
-	// Declare session 2 (legacy minute with reasoning IS NULL, session reasoning = low).
 	resp, decl2 := doReq(http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":        "worker-legacy",
 		"agent_type":  "claude-code",
@@ -236,7 +229,6 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 	}
 	sess2ID := int64(decl2["session_id"].(float64))
 
-	// Set session 1 model/reasoning to claude-opus-4-6 / medium, session 2 to claude-opus-4-6 / low.
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET model = 'claude-opus-4-6', reasoning = 'medium' WHERE id = $1`, sess1ID); err != nil {
 		t.Fatalf("set sess1 reasoning medium: %v", err)
 	}
@@ -244,7 +236,6 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 		t.Fatalf("set sess2 reasoning low: %v", err)
 	}
 
-	// Push minute 14:00 for session 1 at medium (delta = 1000 input + 200 output = 1200 tokens).
 	resp, actOut := doReq(http.MethodPut, "/api/v3/connector/activity", map[string]any{
 		"sessions": []map[string]any{
 			{
@@ -260,7 +251,6 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 		t.Fatalf("PUT /connector/activity (medium) status=%d body=%v", resp.StatusCode, actOut)
 	}
 
-	// Switch session 1 to high at minute 14:02 and push +2000 input + 500 output (= 2500 tokens).
 	clk.Advance(2 * time.Minute)
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET reasoning = 'high' WHERE id = $1`, sess1ID); err != nil {
 		t.Fatalf("switch sess1 reasoning high: %v", err)
@@ -280,7 +270,6 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 		t.Fatalf("PUT /connector/activity (high) status=%d body=%v", resp.StatusCode, actOut)
 	}
 
-	// Seed a legacy activity_minutes row (reasoning IS NULL) for session 2 (500 tokens).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO activity_minutes (session_id, minute, input_tokens, output_tokens, requests, reasoning)
 		VALUES ($1, $2, 400, 100, 1, NULL)
@@ -315,8 +304,6 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 		t.Fatalf("seed session_metrics session 2: %v", err)
 	}
 
-	// Query GET /api/v3/ui/usage?window=1h and check per-session reasoning,
-	// by_reasoning slices, legacy fallback, and model x reasoning breakdown.
 	resp, usageOut := doReq(http.MethodGet, "/api/v3/ui/usage?window=1h", nil, opCookie, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/usage status=%d body=%v", resp.StatusCode, usageOut)
@@ -374,7 +361,6 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 		t.Fatalf("session 2 legacy fallback slice = %v, want low / 500", s2s0)
 	}
 
-	// Verify models breakdown splits claude-opus-4-6 into 3 lines: high (2500), medium (1200), low (500).
 	modelsRaw, _ := usageOut["models"].([]any)
 	if len(modelsRaw) != 3 {
 		t.Fatalf("expected 3 model x reasoning entries, got %d (%v)", len(modelsRaw), modelsRaw)

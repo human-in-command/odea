@@ -13,8 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Review deck blocks: detail, addition, status, remarks and proposals.
-
 type AddBlockInput struct {
 	Type          string
 	Content       string
@@ -100,8 +98,6 @@ func (s *Service) AddBlock(ctx context.Context, actor domain.Actor, threadID, de
 	return created, nil
 }
 
-// addBlockInTx runs the transactional part of AddBlock: deck checks, round,
-// anchor resolution, block creation and nature refresh.
 func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID, deckID int64, in AddBlockInput, blockType string, choices []domain.DeckChoice, contentPtr, captionPtr *string, attIDPtr *int64, agentID int64, sessionID *int64, now time.Time) (domain.Block, error) {
 	deck, err := s.addBlockDeck(ctx, actor, threadID, &deckID, in, choices)
 	if err != nil {
@@ -165,9 +161,7 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	return b, nil
 }
 
-// checkRemarkReplyTo verifies a remark reply target lives in the same deck
-// and originates from a thread readable by actor, returning a uniform 404
-// when absent, cross-deck, or unreadable.
+// An absent, cross-deck or unreadable reply target gets the same 404.
 func (s *Service) checkRemarkReplyTo(ctx context.Context, actor domain.Actor, threadID int64, replyTo *int64, deckID int64) error {
 	if replyTo == nil {
 		return nil
@@ -347,8 +341,6 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 	return created, woken, nil
 }
 
-// blockProposalPayload normalizes the editable payload of a block proposal:
-// content and caption on edit operations, and the optional reason.
 func blockProposalPayload(op string, in CreateBlockProposalInput) (*string, *string, *string, *domain.Refusal) {
 	var contentPtr, captionPtr, reasonPtr *string
 	if op == "edit" {
@@ -444,8 +436,7 @@ func (s *Service) CreateBlockProposal(ctx context.Context, actor domain.Actor, t
 	return created, woken, nil
 }
 
-// ListBlockProposals returns proposals attached to a block, filtered to
-// threads readable by actor.
+// Only proposals of threads readable by actor are returned.
 func (s *Service) ListBlockProposals(ctx context.Context, actor domain.Actor, threadID, blockID int64) ([]domain.BlockProposal, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return nil, err

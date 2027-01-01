@@ -1,13 +1,5 @@
-// `odea installer`: an idempotent pass.
-//
-//  1. machine already enrolled? (token ~/.odea/token or legacy ~/.odea/jeton, which passes GET /api/v3/connector/config);
-//  2. already installed, without --revoir: repair pass, without a page (the choices are in Odea);
-//  3. otherwise: detection, confirmation (local page, text, or --oui), then at validation: folder, enrollment, configuration, choices sent back to Odea, hooks, link, service, summary.
-//
-// Split by responsibility: this file carries the options, the installation
-// type and the Install entry point. See confirmation.go (the confirmation
-// page or text), steps.go (applying the choices) and report.go (the summary,
-// and the repair).
+// `odea installer` is an idempotent pass. An already installed machine gets a repair pass
+// without a page: its choices are in Odea.
 package installation
 
 import (
@@ -28,12 +20,9 @@ import (
 	"odea/connector/internal/version"
 )
 
-// Options: the arguments of `odea installer`. `Computer`: the machine,
-// injected at the assembly point (cmd/odea) — distinct from `Machine`, the
-// name given by --machine.
+// `Computer` is the machine, injected at the assembly point (cmd/odea); `Machine` is the name
+// given by --machine. The two are different things.
 type Options struct {
-	// `Account`, the account the machine enrolled by short code will belong
-	// to (otherwise that of the token present).
 	URL, Code, Machine, Account string
 	Text, Yes, Review           bool
 	Input                       io.Reader
@@ -41,7 +30,6 @@ type Options struct {
 	Computer                    contract.Machine
 }
 
-// Exit codes.
 const (
 	OK          = 0
 	Refusal     = 1
@@ -51,25 +39,20 @@ const (
 
 const ServiceWait = 15 * time.Second
 
-// outils: the registered tool adapters (installation no longer names
-// `claude`/`zcode` — it loops over the registry and the optional
-// capabilities of each tool, `contrat.Hooks` first).
 func theTools(m contract.Machine) []contract.Tool { return tools.All(m, nil, nil) }
 
 type installation struct {
 	o              Options
 	c              state.Paths
 	url            string
-	token          string // the valid token found ("": to be enrolled)
+	token          string
 	name           string
-	publicationKey string // Ed25519 public key received at enrollment (TOFU)
+	publicationKey string
 	choices        connector.Choices
 	legacy         *LegacyEnv
 }
 
-// legacyEnv: the real environment of the detection and cleanup of the old
-// installation; revoking an old token goes through that token itself (POST
-// /api/v3/connector/revoke).
+// Revoking an old token goes through that token itself (POST /api/v3/connector/revoke).
 func (in *installation) legacyEnv() *LegacyEnv {
 	env := &LegacyEnv{Home: home(), CurrentToken: in.token, CurrentMachine: in.name,
 		Process: linuxProcesses, CommandOf: linuxCommand, Kill: killProcess, Systemctl: userSystemctl,
@@ -121,8 +104,6 @@ func Install(o Options) int {
 		return Refusal
 	}
 	if o.Code != "" {
-		// The pasted code, cleaned (a trailing `~` of a paste); what remains
-		// malformed is said, without a call to Odea.
 		code, err := CleanCode(o.Code)
 		if err != nil {
 			_, _ = fmt.Fprintf(o.Output, "odea install: %v\n", err)
@@ -183,9 +164,6 @@ func Install(o Options) int {
 		k, ok := keyboard(o.Input)
 		if !ok {
 			return in.refuseOutsideTerminal(d, DefaultDecisions(d), func() {
-				// what destroys nothing is still said: the check of an
-				// already enrolled machine, the v1 instructions of the
-				// repositories.
 				dc := DefaultDecisions(d)
 				if in.token != "" {
 					in.verify(dc.RetainedTools(d), av)
@@ -205,11 +183,8 @@ func Install(o Options) int {
 	return av.View().Code
 }
 
-// silent: the log of a detection connector (read only, no service) —
-// never any output.
 func silent(string) {}
 
-// address: --url, otherwise config.json, otherwise ODEA_URL.
 func (in *installation) address() string {
 	if in.o.URL != "" {
 		return strings.TrimRight(in.o.URL, "/")
@@ -225,9 +200,6 @@ func (in *installation) address() string {
 	return DefaultURL
 }
 
-// account: the account the machine enrolled by short code will belong to:
-// --compte, otherwise that of the token present ("": none, the short code
-// then refuses, `ErrNoAccount`).
 func (in *installation) account() string {
 	if in.o.Account != "" {
 		return in.o.Account
@@ -235,8 +207,6 @@ func (in *installation) account() string {
 	return TokenAccount(in.url, ReadToken(in.c.ExistingToken()))
 }
 
-// findToken: the token of ~/.odea/token (or legacy ~/.odea/jeton) if it is valid, and the
-// configuration Odea serves with it.
 func (in *installation) findToken() (string, *ConfigView, error) {
 	tokPath := in.c.ExistingToken()
 	j := ReadToken(tokPath)

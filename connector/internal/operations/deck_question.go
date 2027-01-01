@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// questionArg reads --question: one line, nil when the call does not give one.
 func questionArg(a A) (*string, error) {
 	if !a.Has("question") {
 		return nil, nil
@@ -26,8 +25,6 @@ func questionArg(a A) (*string, error) {
 	return &q, nil
 }
 
-// editedQuestionArg is --question on doc edit, where an empty value removes the
-// deck's question: it is returned as "".
 func editedQuestionArg(a A) (*string, error) {
 	if a.Has("question") && strings.TrimSpace(a.String("question")) == "" {
 		return new(string), nil
@@ -35,8 +32,6 @@ func editedQuestionArg(a A) (*string, error) {
 	return questionArg(a)
 }
 
-// checkRecommend refuses a --recommend the panel cannot take: without choices, or
-// out of their range. `again` is the command to retry, without its options.
 func checkRecommend(n *int64, choices []docChoice, again string) error {
 	if n == nil {
 		return nil
@@ -52,8 +47,6 @@ func checkRecommend(n *int64, choices []docChoice, again string) error {
 	return nil
 }
 
-// checkQuestionEdit: --question names the document, so it goes alone, on the
-// document's number, not on one of its panels.
 func checkQuestionEdit(req *docEditRequest) error {
 	if req.blockRef != "" {
 		return usage("--question names the document, not one of its panels",
@@ -66,8 +59,6 @@ func checkQuestionEdit(req *docEditRequest) error {
 	return nil
 }
 
-// checkDocQuestionOptions refuses --question and --recommend on an action that
-// would ignore them: the options are shared by the whole command.
 func checkDocQuestionOptions(act string, a A) error {
 	if a.Has("question") && act != "new" && act != "edit" {
 		return usage("--question goes with doc new, or with doc edit <thread> <deck>",
@@ -84,13 +75,10 @@ func checkDocQuestionOptions(act string, a A) error {
 	return nil
 }
 
-// deckQuestionRequest: a null question removes it.
 type deckQuestionRequest struct {
 	Question *string `json:"question"`
 }
 
-// docEditQuestion sets the question of a document, or removes it when empty:
-// odea doc edit <thread> <n> --question "…".
 func (g *Operations) docEditQuestion(thread, deckID, question string) (Output, error) {
 	var r apiv3.DeckWrittenResponse
 	raw, err := g.sendTyped("PATCH", "/api/v3/threads/"+thread+"/decks/"+deckID, deckQuestionRequest{Question: optStrPtr(question)}, &r)
@@ -104,8 +92,7 @@ func (g *Operations) docEditQuestion(thread, deckID, question string) (Output, e
 	return Output{Text: g.seenWith(line, thread, deckID, false, r.Warnings), Raw: raw}, nil
 }
 
-// recommendBlock sets the recommended choice of a block the server has just written:
-// a file cannot carry it with it, so it is set on the block after.
+// The server cannot carry the recommendation with the file deposit: it is set on the block afterwards.
 func (g *Operations) recommendBlock(thread string, b apiv3.BlockResponse, n int64, d *depositedPanels) error {
 	var r apiv3.BlockEditedResponse
 	raw, err := g.sendTyped("PATCH", "/api/v3/threads/"+thread+"/blocks/"+strconv.FormatInt(b.ID, 10),
@@ -118,16 +105,13 @@ func (g *Operations) recommendBlock(thread string, b apiv3.BlockResponse, n int6
 	return nil
 }
 
-// setWarnings keeps the warnings of an answer that carries them; an answer without
-// the field (nil) leaves the last ones.
+// An answer without the field (nil) leaves the last warnings in place.
 func (d *depositedPanels) setWarnings(w []apiv3.DeckWarning) {
 	if w != nil {
 		d.warnings = w
 	}
 }
 
-// questionLine: the question kept on the document, said as not shown to the human;
-// "" when the document has none.
 func questionLine(d *apiv3.DeckResponse) string {
 	if d.Question == nil || strings.TrimSpace(*d.Question) == "" {
 		return ""
@@ -135,7 +119,6 @@ func questionLine(d *apiv3.DeckResponse) string {
 	return "Question (kept, not shown to the human): \"" + OneLine(*d.Question, apiv3.DeckQuestionMaxLen) + "\""
 }
 
-// choiceListFor: the choices of a panel as --choices takes them, the recommended one marked.
 func choiceListFor(b *apiv3.BlockResponse) string {
 	var l []string
 	for i, c := range b.Choices {

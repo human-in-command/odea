@@ -47,7 +47,6 @@ func (darwin) Peer(conn net.Conn) (int, int, error) {
 	return pid, uid, nil
 }
 
-// zombieState: SZOMB in <sys/proc.h>.
 const zombieState = 5
 
 func processEntry(pid int) *unix.KinfoProc {
@@ -100,13 +99,11 @@ func (darwin) CommandLine(pid int) ([]string, error) {
 	return parseProcArgs(raw)
 }
 
-// Zombie: finished but not yet reaped by its parent.
 func Zombie(pid int) bool {
 	entry := processEntry(pid)
 	return entry != nil && entry.Proc.P_stat == zombieState
 }
 
-// Descendants: the children of root, theirs, and so on.
 func Descendants(root int) []int {
 	children := childrenByParent()
 	var found []int
@@ -123,7 +120,6 @@ func Descendants(root int) []int {
 	return found
 }
 
-// Children: the direct children of parent.
 func Children(parent int) []int { return childrenByParent()[parent] }
 
 func childrenByParent() map[int][]int {

@@ -10,10 +10,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// decodeMessagingReply converts an API response value into a typed shared
-// apiv3 struct T, preserving the raw value for --json and falling back to
-// tolerant decoding when an older server or malformed payload omits or
-// mistypes fields or includes invalid array siblings.
+// Older servers or malformed payloads may omit or mistype fields, or send invalid array siblings:
+// decoding falls back to tolerant mode instead of failing the reply.
 func decodeMessagingReply[T any](raw json.RawMessage) (T, json.RawMessage, error) {
 	var zero T
 	if len(raw) == 0 {

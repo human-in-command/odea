@@ -8,7 +8,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// folderIdentity: "volume serial:file index" of the folder, "" when unreadable.
 func folderIdentity(path string) string {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {

@@ -232,7 +232,6 @@ func (a uiReadAdapter) ResolveTextRefs(ctx context.Context, viewerUserID int64, 
 	return out, nil
 }
 
-// reads wires the shared read model to the services of the instance.
 func (rt *Router) reads() *httpx.ReadModel {
 	rd := &httpx.ReadModel{
 		Clock:            rt.deps.Clock,
@@ -264,7 +263,6 @@ func (rt *Router) reads() *httpx.ReadModel {
 	return rd
 }
 
-// authenticate is the authentication middleware over the auth service.
 func authenticate(authSvc *authapp.Service, logger *slog.Logger) func(http.Handler) http.Handler {
 	var resolve func(context.Context, httpx.AuthCredentials) (domain.Actor, error)
 	if authSvc != nil {
@@ -299,7 +297,6 @@ func (rt *Router) lookupHumanDisplayName(ctx context.Context, userID int64) stri
 	return name
 }
 
-// registerMessagingRoutes mounts the messaging routes on the router.
 func (rt *Router) registerMessagingRoutes() {
 	rt.messagingHandler = messaginghttp.Register(rt.mux, messaginghttp.Deps{
 		Clock:                   rt.deps.Clock,
@@ -470,8 +467,6 @@ func (rt *Router) registerUIRoutes() {
 	rt.mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}", rt.contentHandler.HandleArchiveAttachment)
 }
 
-// registerObjectActionRoutes wires the cross-domain CLI/UI object actions handled
-// by the messaging and content handlers.
 func (rt *Router) registerObjectActionRoutes() {
 	rt.mux.HandleFunc("GET /api/v3/requests/{message_id}", rt.messagingHandler.HandleGetRequest)
 	rt.mux.HandleFunc("GET /api/v3/ui/requests/{message_id}", rt.messagingHandler.HandleGetRequest)

@@ -1,4 +1,3 @@
-// The document operations: documents, document, deposit.
 package operations
 
 import (
@@ -132,10 +131,7 @@ func (g *Operations) deposit(a A, text *string) (Output, error) {
 		large(disp) + pinMarkText(derefStr(r.ArchivedAt), derefStr(r.PinnedAt)) + " · thread " + a.String("thread") + afterChoices(audienceFromDoc(&r, raw)), Raw: raw}, nil
 }
 
-// replace: odea deposit --replaces <d> — a new version of document <d>,
-// which keeps its number; --title renames it. Yours only (the server refuses
-// otherwise: pas_proprietaire). What the deposit decides (display,
-// recipient) does not change with a version: refused before any send.
+// Owner only: the server refuses others with pas_proprietaire. Display and recipient cannot change with a version: refused before any send.
 func (g *Operations) replace(a A, text *string) (Output, error) {
 	for _, o := range []struct{ name, flag string }{
 		{"note", "--note"}, {"for_human", "--for-human"}, {"display", "--display"},
@@ -178,9 +174,7 @@ func (g *Operations) replace(a A, text *string) (Output, error) {
 	return Output{Text: output, Raw: raw}, nil
 }
 
-// versionMarkVal: "· v3" when the document is at version `since` or later (a
-// list does not say v1, reading a document does); nothing without a version
-// (an older server).
+// A list does not say v1, and an older server sends no version: nothing is shown then.
 func versionMarkVal(v int, since int) string {
 	if v < since {
 		return ""
@@ -188,8 +182,6 @@ func versionMarkVal(v int, since int) string {
 	return " · v" + strconv.Itoa(v)
 }
 
-// large: "· large" when the send is displayed large in the thread;
-// nothing for inline, the ordinary display.
 func large(v string) string {
 	if v == "large" {
 		return " · large"
@@ -197,7 +189,6 @@ func large(v string) string {
 	return ""
 }
 
-// display: the agent's default, read (without a value) or set.
 func (g *Operations) display(a A, _ *string) (Output, error) {
 	if !a.Has("value") {
 		var r apiv3.DisplayPreferenceResponse
@@ -215,7 +206,6 @@ func (g *Operations) display(a A, _ *string) (Output, error) {
 	return Output{Text: "ok default display: " + string(r.Display), Raw: raw}, nil
 }
 
-// archiveMarkText: "(archived)" when the list carries a date.
 func archiveMarkText(archivedAt string) string {
 	if archivedAt != "" {
 		return " (archived)"
@@ -223,7 +213,6 @@ func archiveMarkText(archivedAt string) string {
 	return ""
 }
 
-// pinMarkText: "· 📌 pinned" when the document is live and pinned.
 func pinMarkText(archivedAt, pinnedAt string) string {
 	if archivedAt == "" && pinnedAt != "" {
 		return " · 📌 pinned"
@@ -231,8 +220,6 @@ func pinMarkText(archivedAt, pinnedAt string) string {
 	return ""
 }
 
-// zeroArchives: `?archived=0` when --no-archived is set, nothing
-// otherwise.
 func zeroArchives(a A) []Param {
 	if a.Bool("no_archived") {
 		return []Param{{"archived", "0"}}
@@ -240,10 +227,7 @@ func zeroArchives(a A) []Param {
 	return nil
 }
 
-// archiveDoc and restoreDoc: a POST without a body on the
-// Markdown document or the review deck. Any participant. Nothing is erased.
-// The server returns the document; an operation already done returns 200.
-// The state is read first, to tell "archived" from "already archived".
+// Nothing is erased. An operation already done returns 200 from the server, so the state is read first to tell archived from already archived.
 func (g *Operations) archiveDoc(a A, _ *string) (Output, error) {
 	return g.setArchive(a, "archiver")
 }
@@ -288,8 +272,6 @@ func archivePath(a A) string {
 var routeAction = map[string]string{"archiver": "archive", "restaurer": "restore",
 	"epingler": "pin", "desepingler": "unpin"}
 
-// pinDoc and unpinDoc: a POST without a body on the
-// live Markdown document or review deck of the thread. Any participant.
 func (g *Operations) pinDoc(a A, _ *string) (Output, error) {
 	return g.setPin(a, "epingler")
 }

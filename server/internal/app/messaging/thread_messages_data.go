@@ -74,7 +74,6 @@ func (s *Service) ListQuestionAnswerStates(ctx context.Context, msgIDs []int64, 
 	return s.stores.MessagePayloadData.ListQuestionAnswerStates(ctx, msgIDs, isOperator)
 }
 
-// ListThreadSecretMeta returns entrusted secret metadata for threadID.
 func (s *Service) ListThreadSecretMeta(ctx context.Context, threadID int64) ([]messagingports.MessageSecretMetaRaw, error) {
 	return s.stores.ThreadMessagesContext.ListThreadSecretMeta(ctx, threadID)
 }

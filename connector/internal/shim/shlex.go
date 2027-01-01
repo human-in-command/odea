@@ -1,7 +1,5 @@
 package shim
 
-// The `shlex`-like tokenizer: generic, neither Bash nor Odea.
-
 import (
 	"errors"
 	"strings"
@@ -15,9 +13,7 @@ const (
 	quotes      = `'"`
 )
 
-// Shlex follows `list(shlex.shlex(texte, posix=True,
-// punctuation_chars=True))` with `whitespace_split = True` and `commenters =
-// ""`.
+// Must tokenize exactly as Python's shlex.shlex(posix=True, punctuation_chars=True) with whitespace_split=True and no commenters.
 func Shlex(text string) ([]string, error) {
 	lex := &shlexer{input: []rune(text), state: stateBetween}
 	var tokens []string
@@ -33,7 +29,6 @@ func Shlex(text string) ([]string, error) {
 	}
 }
 
-// The states of the tokenizer. Inside quotes, the state is the quote itself.
 const (
 	stateEnd         rune = 0
 	stateBetween     rune = ' '
@@ -50,7 +45,7 @@ type shlexer struct {
 }
 
 type shlexToken struct {
-	text        strings.Builder // empty: Python's `self.token` is false
+	text        strings.Builder
 	quoted      bool
 	escapedFrom rune
 }
@@ -108,7 +103,7 @@ func (s *shlexer) between(tok *shlexToken, c rune, ok bool) bool {
 		s.state = statePunctuation
 	case isOneOf(c, quotes):
 		s.state = c
-	default: // word (whitespace_split: everything else)
+	default:
 		tok.text.WriteRune(c)
 		s.state = stateWord
 	}
@@ -143,8 +138,7 @@ func (s *shlexer) escaped(tok *shlexToken, c rune, ok bool) error {
 	return nil
 }
 
-// keepsBackslash: inside quotes, a backslash only escapes the quote and
-// itself; before anything else it stays in the token.
+// As in Python's shlex, inside quotes a backslash escapes only the quote and itself.
 func keepsBackslash(escapedFrom, c rune) bool {
 	return (escapedFrom == '\'' || escapedFrom == '"') && c != stateEscape && c != escapedFrom
 }

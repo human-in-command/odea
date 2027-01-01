@@ -1,11 +1,5 @@
-// Package local is the client of the service socket: the `odea` command,
-// the hook shim and the watch send a request to it and read the answer.
-//
-// The protocol (taken from the original Python client): an AF_UNIX socket,
-// the framing of `multiprocessing.connection` (length on 4 big-endian signed
-// bytes, then the body; -1 then 8 bytes beyond 2 GiB), a UTF-8 JSON body,
-// without an authentication handshake. The peer is recognized by the service
-// (SO_PEERCRED): nothing else to send than the request.
+// Package local is the client of the service socket. The wire protocol matches the original Python client: an AF_UNIX socket,
+// the multiprocessing.connection framing (length on 4 big-endian signed bytes, then the body; -1 then 8 bytes beyond 2 GiB), a UTF-8 JSON body, no handshake: the service recognizes the peer by SO_PEERCRED.
 package local
 
 import (
@@ -29,8 +23,7 @@ import (
 // Platform is the Python's `sys.platform`, for identical messages.
 func Platform() string { return machine.Platform() }
 
-// Unreachable: the socket does not answer. The reason, without secret, in
-// the same words as the Python (`ConnecteurInjoignable`).
+// Reason kept free of secrets, in the same words as the Python client (ConnecteurInjoignable).
 type Unreachable struct{ Reason string }
 
 func (e *Unreachable) Error() string { return e.Reason }
@@ -67,9 +60,7 @@ func pyErrorName(m contract.Machine, err error) string {
 	return "OSError"
 }
 
-// Send sends a request to the connector and returns its response. Error:
-// always *Unreachable. `m`: the machine, to name a system error as Python
-// would (SystemErrorName).
+// Errors are always *Unreachable; m names a system error the way Python does (SystemErrorName).
 func Send(m contract.Machine, address string, query any, lim Limits) (*Response, error) {
 	if address == "" {
 		return nil, &Unreachable{"local socket not supported under " + Platform()}
@@ -109,8 +100,6 @@ func Send(m contract.Machine, address string, query any, lim Limits) (*Response,
 	return decodeResponse(raw)
 }
 
-// decodeResponse checks the response as the Python does: a JSON object whose
-// `output` is a text.
 func decodeResponse(raw []byte) (*Response, error) {
 	if !validUTF8(raw) {
 		return nil, &Unreachable{"exchange interrupted (UnicodeDecodeError)"}
@@ -156,7 +145,6 @@ func encode(v any) ([]byte, error) {
 	return bytes.TrimRight(b.Bytes(), "\n"), nil
 }
 
-// writeFrame: `Connection.send_bytes`.
 func writeFrame(w io.Writer, body []byte) error {
 	var head []byte
 	if len(body) > 0x7fffffff {
@@ -175,9 +163,7 @@ type frameError struct{ name string }
 
 func (e *frameError) Error() string { return e.name }
 
-// readFrame: `Connection.recv_bytes(max)`. `afterHead` is called once the
-// length is read (the Python only waits for the answer with `poll`, then
-// reads the body without a timeout).
+// Mirrors Connection.recv_bytes: afterHead runs once the length is read, because the Python waits for the answer with poll and then reads the body without a timeout.
 func readFrame(r io.Reader, max int, afterHead func()) ([]byte, error) {
 	head := make([]byte, 4)
 	if err := readAll(r, head); err != nil {
@@ -204,8 +190,7 @@ func readFrame(r io.Reader, max int, afterHead func()) ([]byte, error) {
 	return body, nil
 }
 
-// readAll follows `_recv`: nothing read at all → EOFError; end in the
-// middle → OSError ("got end of file during message").
+// Same errors as Python's _recv: nothing read at all is EOFError; a cut in the middle is OSError (`got end of file during message`).
 func readAll(r io.Reader, b []byte) error {
 	n, err := io.ReadFull(r, b)
 	switch {
@@ -223,10 +208,7 @@ func validUTF8(b []byte) bool { return utf8.Valid(b) }
 
 func PyErrorName(m contract.Machine, err error) string { return pyErrorName(m, err) }
 
-// Hold: sends a long request (the `wait` watch) and returns the
-// connection, held open. The service only answers to refuse; otherwise the
-// connection stays silent until one of the two closes it. Error:
-// *Unreachable.
+// The service answers a held request only to refuse it; otherwise the connection stays silent until one side closes it.
 func Hold(m contract.Machine, address string, query any) (net.Conn, error) {
 	if address == "" {
 		return nil, &Unreachable{"local socket not supported under " + Platform()}
@@ -249,8 +231,6 @@ func Hold(m contract.Machine, address string, query any) (net.Conn, error) {
 	return conn, nil
 }
 
-// ReadResponse: the response of a held request (blocking). Error: the
-// connection closed or unreadable (*Unreachable).
 func ReadResponse(m contract.Machine, conn net.Conn, max int) (*Response, error) {
 	raw, err := readFrame(conn, max, nil)
 	if err != nil {
@@ -263,16 +243,10 @@ func ReadResponse(m contract.Machine, conn net.Conn, max int) (*Response, error)
 	return decodeResponse(raw)
 }
 
-// ServiceAddress: the socket of the Go service, `~/.odea/run/odea.sock`
-// (the path comes from `etat`, it is not built here). `home`: the home
-// directory.
 func ServiceAddress(m contract.Machine, home string) string { return state.For(home, m.Name()).Socket }
 
-// CommandAddress: the socket targeted by the `odea` command, the hook shim
-// and the watch: `socket` (ODEA_SOCKET, read by the caller through
-// `config.Read()`, with no `os.Getenv` here), otherwise that of the Go
-// service. `home`: the caller's HOME (a documented exception: read nowhere
-// else than by the caller itself).
+// ODEA_SOCKET (read by the caller through config.Read, never here) wins over the Go service's socket.
+// The caller's HOME is read by the caller itself: a documented exception.
 func CommandAddress(m contract.Machine, socket, home string) string {
 	if socket != "" {
 		return socket

@@ -10,8 +10,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// multiAccountItem is an opencode declaration with two accounts; fact is the
-// raw parallel_accounts value sent, or "" when the connector does not send it.
 func multiAccountItem(fact string) InstallationItemInput {
 	caps := map[string]json.RawMessage{"present": json.RawMessage(`{}`)}
 	if fact != "" {

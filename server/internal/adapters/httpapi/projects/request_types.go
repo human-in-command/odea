@@ -17,8 +17,8 @@ type repositoryCreateBody struct {
 	Role        string   `json:"role" api:"max=1000,default="`
 	Machine     string   `json:"machine" api:"max=100,default="`
 	Status      string   `json:"status" api:"max=20,default=active"`
-	Spaces      []string `json:"spaces" api:"hidden" apiui:"null"`
-	AllSpaces   bool     `json:"all_spaces" api:"hidden" apiui:"default=false"`
+	Spaces      []string `json:"spaces" api:"null" apiui:"null"`
+	AllSpaces   bool     `json:"all_spaces" api:"default=false" apiui:"default=false"`
 }
 
 type declareSameBody struct {
@@ -36,7 +36,7 @@ type serviceCreateBody struct {
 	_              struct{} `api:"name=ServiceCreateIn"`
 	RepositoryID   int64    `json:"repository_id" api:"required,min=1.0"`
 	PublicName     string   `json:"public_name" api:"required,max=160,min=1"`
-	Description    string   `json:"description" api:"hidden"`
+	Description    string   `json:"description" api:"max=4000,default="`
 	AudienceKind   string   `json:"audience_kind" api:"required,max=20,min=1"`
 	AudienceTarget string   `json:"audience_target" api:"max=200,default="`
 }

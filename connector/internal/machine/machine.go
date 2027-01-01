@@ -1,10 +1,4 @@
-// Package machine carries the system primitives (contrat.Machine), one
-// implementation per system, chosen at compile time (build tags): linux.go,
-// darwin.go, windows.go.
-//
-// What a system has not ported returns contract.ErrNotSupported, and the
-// capability that depends on it becomes "no, because…": on macOS, the folder
-// browser.
+// A primitive a system has not ported returns contract.ErrNotSupported; the capability that needs it reports 'no', with the reason.
 package machine
 
 import (
@@ -19,8 +13,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// testMachine wraps the real machine under `go test` so tests never
-// touch the host's service or PATH pointer.
+// Under `go test`, the real machine is wrapped so tests never touch the host's service or PATH pointer.
 type testMachine struct {
 	contract.Machine
 }
@@ -36,14 +29,10 @@ func LocalePath() contract.Machine {
 	return m
 }
 
-// BuildTarget: `linux-amd64`, `darwin-arm64`, `windows-amd64`… the Go target
-// of the compiled binary (`version.Target`, key of the publication manifest)
-// — distinct from `System()`: on Linux, the latter returns the architecture
-// as `uname` names it ("x86_64"), not the GOARCH convention.
+// The publication key of the binary (`version.Target`): not System()'s architecture, which uname names (`x86_64`), not the GOARCH convention.
 func BuildTarget() string { return runtime.GOOS + "-" + runtime.GOARCH }
 
-// Platform: Python's `sys.platform`, for identical messages
-// (`local.Platform`, which used to be a `runtime.GOOS` outside `machine`).
+// Python's sys.platform, for identical messages.
 func Platform() string {
 	switch LocalePath().Name() {
 	case "windows":
@@ -53,8 +42,7 @@ func Platform() string {
 	}
 }
 
-// agoraLogPath returns ~/.odea/logs/odea.log, falling back to legacy
-// ~/.odea/journal/odea.log when only the legacy directory exists.
+// Falls back to the legacy journal path, `~/.odea/journal/odea.log`, while only that directory exists.
 func agoraLogPath() string {
 	base := filepath.Join(PersonalFolder(), ".odea")
 	canonical := filepath.Join(base, "logs")
@@ -65,8 +53,6 @@ func agoraLogPath() string {
 	return filepath.Join(canonical, "odea.log")
 }
 
-// skeleton: what is ported nowhere yet. Machines embed it and replace what
-// they can do.
 type skeleton struct{}
 
 func (skeleton) System() contract.System {
@@ -95,8 +81,6 @@ func (skeleton) Service() contract.Service            { return nil }
 func (skeleton) InstallPathPointer() contract.Pointer { return nil }
 func (skeleton) LogHint() string                      { return "" }
 
-// Capabilities: the default values are those of POSIX (linux, darwin);
-// windows.go replaces them where it differs.
 func (skeleton) ACLProtection() bool            { return false }
 func (skeleton) GraphicalDisplay() bool         { return true }
 func (skeleton) ReliableHomeVariable() bool     { return true }
@@ -105,10 +89,7 @@ func (skeleton) DetachedLaunchProven() bool     { return false }
 
 var ErrUnreadableStat = errors.New("unreadable stat")
 
-// StatFields cuts a line of /proc/<pid>/stat. The name (field 2) is between
-// parentheses and can contain spaces and parentheses: we cut at the LAST
-// closing parenthesis. Returns the fields from the 3rd (state), so champs[0]
-// = field 3, the parent (field 4) = champs[1], the start (22) = champs[19].
+// The name (field 2) sits between parentheses and may contain spaces and parentheses: cut at the LAST closing one.
 func StatFields(line string) (name string, fields []string, err error) {
 	opens := strings.IndexByte(line, '(')
 	closed := strings.LastIndexByte(line, ')')
@@ -126,7 +107,6 @@ func StatParent(line string) (int, error) {
 	return strconv.Atoi(c[1])
 }
 
-// StatStart: field 22 (in clock ticks since boot), as is.
 func StatStart(line string) (string, error) {
 	_, c, err := StatFields(line)
 	if err != nil || len(c) < 20 {

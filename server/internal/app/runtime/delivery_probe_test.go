@@ -41,8 +41,6 @@ func (r *probeRepoStub) FetchUndeliveredItems(_ context.Context, st domain.Deliv
 	return slices.Clone(r.items[st.SessionID]), nil
 }
 
-// newProbeStub holds sessions 1 to 3 that can be served, then one of each kind
-// that cannot: ended (4), held (5), claimed by another (6), gone (7).
 func newProbeStub() (*probeRepoStub, []connectorDeliveryValidSession, []int64) {
 	at := time.Unix(1700000000, 0)
 	open := func(id int64) domain.DeliverySessionState {
@@ -82,8 +80,7 @@ func collectProbed(t *testing.T, repo *probeRepoStub, valid []connectorDeliveryV
 	return pages, hasItems
 }
 
-// Only servable sessions are probed, each with its own cursors, and only those
-// the probe names are read. The pages are those of a read of every session.
+// The probe only saves reads: the pages stay those of a read of every session.
 func TestDeliveryProbeReadsOnlyPendingSessions(t *testing.T) {
 	t.Parallel()
 	repo, valid, ids := newProbeStub()

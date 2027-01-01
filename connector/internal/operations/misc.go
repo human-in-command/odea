@@ -1,4 +1,3 @@
-// The other operations: pulse, signal, breadcrumbs.
 package operations
 
 import (
@@ -12,11 +11,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// stateLabels: the plain label of a raw state from `domain/pulse.py`
-// (`listening`, `busy`, `unreachable`, `inactive`, `ended`) — same
-// words as the front's `ETAT_SESSION` (`static/js/noyau.js`), `inactive`
-// shown as "unreachable" like there (the pulse does not need to tell them
-// apart, only expiry does on the server side).
+// Same words as the front's ETAT_SESSION: inactive shows as "unreachable" there too.
+// The pulse does not tell inactive from ended; only expiry does, on the server side.
 var stateLabels = map[string]string{
 	"listening":   "listening",
 	"busy":        "busy",
@@ -47,8 +43,6 @@ func answerClause(a *apiv3.PulseAnswer, loc *time.Location) string {
 	return ""
 }
 
-// clockOf: a moment at a glance, HH:MM in loc the same day, the date and
-// the time otherwise; the value as is when it cannot be read.
 func clockOf(value string, loc *time.Location) string {
 	if loc == nil {
 		loc = Paris
@@ -65,8 +59,7 @@ func clockOf(value string, loc *time.Location) string {
 	return local.Format("2006-01-02 15:04")
 }
 
-// stateLabel: the plain word, or the raw value if unknown (a never seen
-// state must not disappear silently).
+// An unknown state shows its raw value: a state never seen before must not disappear silently.
 func stateLabel(raw string) string {
 	if l, ok := stateLabels[raw]; ok {
 		return l
@@ -74,7 +67,6 @@ func stateLabel(raw string) string {
 	return raw
 }
 
-// cutEnd: the reason of a failed termination, held in one pulse line.
 func cutEnd(d string) string {
 	r := []rune(d)
 	if len(r) <= 80 {
@@ -83,9 +75,6 @@ func cutEnd(d string) string {
 	return string(r[:79]) + "…"
 }
 
-// sessionQuadruplet formats the coherent machine · tool · subscription · model
-// address suffix for a pulse session line when subscription or model metadata
-// is present on the session payload.
 func sessionQuadruplet(ag *apiv3.PulseAgentItem, se *apiv3.PulseSession) string {
 	account := strings.TrimSpace(derefStr(se.AccountLabel))
 	if account == "" {
@@ -233,7 +222,6 @@ func formatPulseSessionLine(ag *apiv3.PulseAgentItem, se *apiv3.PulseSession, ra
 	if quad := sessionQuadruplet(ag, se); quad != "" {
 		bits = append(bits, quad)
 	}
-	// the tool is disconnected on the session's machine.
 	if d := se.Disconnection; d != nil {
 		msg := d.Text
 		if msg == "" {
@@ -243,7 +231,6 @@ func formatPulseSessionLine(ag *apiv3.PulseAgentItem, se *apiv3.PulseSession, ra
 			bits[1] += " : " + msg
 		}
 	}
-	// a guard of its connector refuses to deliver to it.
 	if lb := se.DeliveryBlocked; lb != nil && lb.Reason != "" {
 		bits[1] += " : delivery blocked: " + lb.Reason
 	}

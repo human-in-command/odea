@@ -11,8 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AcceptProposal applies an open proposal to its block in one transaction and
-// returns the block ID.
 func (s *Service) AcceptProposal(ctx context.Context, actor domain.Actor, threadID, proposalID, agentID int64, sessionID *int64) (int64, []string, error) {
 	now := s.clock.Now().UTC()
 	var blockID int64
@@ -74,9 +72,6 @@ func (s *Service) lockProposalTarget(ctx context.Context, actor domain.Actor, th
 	return t, nil
 }
 
-// checkProposalAcceptable refuses, in order: a caller who is neither the block
-// owner nor an operator, a closed proposal, an archived deck or block, and a
-// block that moved past the version the proposal targets.
 func checkProposalAcceptable(actor domain.Actor, actorAgentID int64, t contentports.ProposalAcceptTarget) error {
 	if actor.Kind != domain.ActorOperator && actorAgentID != t.BlockOwner {
 		return domain.Forbidden(apiv3.RefusalCode("not_owner"), "Only the block owner or a human operator can accept this proposal.", "Ask the block owner.")
@@ -96,9 +91,6 @@ func checkProposalAcceptable(actor domain.Actor, actorAgentID int64, t contentpo
 	return nil
 }
 
-// planAcceptedBlock computes the block row once the proposal is applied: an
-// archive marks it archived, an edit replaces the caption of an attachment or
-// the content of any other block and reopens a block sent back for rework.
 func planAcceptedBlock(t contentports.ProposalAcceptTarget, now time.Time, agentID int64, sessionID *int64) contentports.AcceptedBlockWrite {
 	next := contentports.AcceptedBlockWrite{
 		BlockID: t.BlockID, Version: t.BlockVersion + 1, Content: t.BlockContent, Caption: t.BlockCaption, Status: t.BlockStatus,
@@ -118,8 +110,6 @@ func planAcceptedBlock(t contentports.ProposalAcceptTarget, now time.Time, agent
 	return next
 }
 
-// writeAcceptedProposal updates the block, records its new version, settles
-// its panel and marks the proposal accepted.
 func (s *Service) writeAcceptedProposal(ctx context.Context, proposalID int64, t contentports.ProposalAcceptTarget, next contentports.AcceptedBlockWrite) error {
 	if err := s.stores.ProposalAccepts.ApplyAcceptedProposalToBlock(ctx, next); err != nil {
 		return err

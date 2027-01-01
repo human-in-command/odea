@@ -1,5 +1,3 @@
-// Package state holds the paths of the machine folder, `~/.odea/`. Nothing is
-// created here: the folder is set up by `odea installer`.
 package state
 
 import (
@@ -15,9 +13,7 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// MaxSocket: maximum length of the path of an AF_UNIX socket (macOS: 104
-// bytes, sun_path; Linux: 108). Beyond it, we refuse to start, with no
-// fallback elsewhere.
+// AF_UNIX socket path limit: 104 bytes on macOS (sun_path), 108 on Linux. Beyond it the connector refuses to start, with no fallback.
 func MaxSocket(goos string) int {
 	switch goos {
 	case "darwin", "freebsd", "openbsd", "netbsd":
@@ -50,8 +46,7 @@ type Paths struct {
 	Backups     string
 }
 
-// The legacy directory is used only when it exists and the canonical one does
-// not, so that existing hosts keep their active sockets and locks in place.
+// The legacy folder is used only when it exists and the canonical one does not: existing hosts keep their active sockets and locks in place.
 func resolveDir(canonical, legacy string) string {
 	if st, err := os.Stat(canonical); err == nil && st.IsDir() {
 		return canonical
@@ -164,8 +159,7 @@ func StateDir() string {
 
 var reSafe = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
-// Safe lives in `state`, a leaf package: `delivery` and `internal/shim` can both
-// import it without a cycle, which they could not do through each other.
+// Safe lives in `state`, a leaf package, so `delivery` and `internal/shim` can both import it without a cycle.
 func Safe(name string) string { return reSafe.ReplaceAllString(name, "_") }
 
 func OffDir() string { return filepath.Join(machine.Expand(StateDir()), "off") }

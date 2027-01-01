@@ -73,10 +73,7 @@ func (s *Service) PublishReconnectWake(ctx context.Context, machineID int64, liv
 	_ = s.bus.Publish(ctx, reconnectChannel(machineID), ev)
 }
 
-// deliverReconnectFlow prepares a reconnect stream for the connector. When the
-// flow is at step "code", it atomically pops the ephemeral in-memory OAuth code,
-// attaches it to the returned flow, and transitions the persisted step to
-// "verification" so the code is never stored in DB or delivered twice.
+// The OAuth code is popped once from ephemeral memory: it is never stored in the DB or delivered twice.
 func (s *Service) deliverReconnectFlow(ctx context.Context, machineID int64, flow *domain.ReconnectStream) (*domain.ReconnectStream, error) {
 	if flow == nil {
 		return nil, nil
@@ -302,8 +299,7 @@ func (s *Service) ReportConnectorReconnectStep(
 	return updated, nil
 }
 
-// PasteReconnectCode stores an operator-pasted OAuth code in ephemeral memory only,
-// transitions the stream to step "code", and wakes the machine connector immediately.
+// The pasted OAuth code is kept in ephemeral memory only.
 func (s *Service) PasteReconnectCode(ctx context.Context, actor domain.Actor, streamID, rawCode string) (domain.ReconnectStream, error) {
 	if !actor.IsAuthenticated() || actor.Kind != domain.ActorOperator || actor.UserID <= 0 {
 		return domain.ReconnectStream{}, domain.Forbidden(
@@ -368,8 +364,6 @@ func (s *Service) PasteReconnectCode(ctx context.Context, actor domain.Actor, st
 	return updated, nil
 }
 
-// CancelReconnectStream cancels an operator's reconnection flow, wipes any ephemeral
-// code from memory, and wakes the machine connector immediately.
 func (s *Service) CancelReconnectStream(ctx context.Context, actor domain.Actor, streamID string) (domain.ReconnectStream, error) {
 	if !actor.IsAuthenticated() || actor.Kind != domain.ActorOperator || actor.UserID <= 0 {
 		return domain.ReconnectStream{}, domain.Forbidden(

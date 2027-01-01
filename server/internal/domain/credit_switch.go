@@ -13,12 +13,6 @@ const (
 
 	CreditWaitingWindow = time.Hour
 
-	// The gap with WallThreshold prevents sessions from going back and forth between two nearly exhausted subscriptions.
-	CreditTargetMaxUtilization = 70.0
-
-	// Leaving margin prevents a burst of relays from exhausting a nearly full target in turn.
-	CreditTargetMaxUtilizationOnLaunchFailures = 85.0
-
 	CreditTargetCooldown = 5 * time.Minute
 
 	CreditResumeThreshold = 95.0
@@ -147,12 +141,8 @@ func singleAccountHasRoomForCause(windows []QuotaWindow, scopes []string, cause 
 			return false
 		}
 		switch cause {
-		case UnavailableCauseExhausted, UnavailableCauseTurnCut:
-			if *w.Utilization > CreditTargetMaxUtilization {
-				return false
-			}
-		case UnavailableCauseLaunchFailures:
-			if *w.Utilization > CreditTargetMaxUtilizationOnLaunchFailures {
+		case UnavailableCauseExhausted, UnavailableCauseTurnCut, UnavailableCauseLaunchFailures:
+			if *w.Utilization >= NearlyFull {
 				return false
 			}
 		default:
@@ -223,7 +213,7 @@ func singleAccountTargetReady(windows []QuotaWindow, scopes []string, lastSwitch
 		if !w.MeasuredAt.After(lastSwitchAt) || !creditMeasureFresh(w, now) {
 			return false
 		}
-		if *w.Utilization > CreditTargetMaxUtilization {
+		if *w.Utilization >= NearlyFull {
 			return false
 		}
 		measured = true

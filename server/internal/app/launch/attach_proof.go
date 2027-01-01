@@ -12,8 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// unprovenLaunchResult is what a launch keeps when the session declared for it
-// was not attached: why, the code, and what to do.
 type unprovenLaunchResult struct {
 	Detail     string            `json:"detail"`
 	ReasonCode apiv3.RefusalCode `json:"reason_code"`

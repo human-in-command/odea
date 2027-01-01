@@ -2,8 +2,6 @@ package machine
 
 import "testing"
 
-// Outside any project, no repository name is invented: the session is not
-// declared (never declared as "no repository").
 func TestEffectiveRepositoryEmptyOutsideAnyProject(t *testing.T) {
 	outside := func(string) string { return "" }
 	inside := func(string) string { return "/home/x/demo-ops" }

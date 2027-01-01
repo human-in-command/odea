@@ -1,10 +1,7 @@
 package providers
 
-// Personal Cursor quota. The endpoint is the internal, undocumented one of
-// the Cursor dashboard: its shape may change. The CLI token is read at each
-// call from its own authentication file, leaves this method only in the
-// cookie sent to cursor.com, and never enters an error or what is pushed to
-// Odea.
+// The endpoint is internal and undocumented: its shape may change.
+// The token is read at each call and goes only into the cookie sent to cursor.com; it never enters an error or what is pushed to Odea.
 
 import (
 	"encoding/base64"
@@ -24,10 +21,9 @@ import (
 )
 
 const (
-	cursorUsageURL  = "https://cursor.com/api/usage-summary"
-	cursorUsageName = "cycle"
-	cursorPlanMax   = 40
-	// cursorMembershipFree: the `membershipType` of a free account.
+	cursorUsageURL       = "https://cursor.com/api/usage-summary"
+	cursorUsageName      = "cycle"
+	cursorPlanMax        = 40
 	cursorMembershipFree = "free"
 )
 
@@ -36,8 +32,6 @@ func cursorUsageDestination(u *url.URL) bool {
 		(u.Port() == "" || u.Port() == "443") && u.User == nil
 }
 
-// cursorUsageClient: the machine's transport (api.Transport: HTTP/2 health
-// check), with the redirect rule below.
 func cursorUsageClient() *http.Client {
 	return &http.Client{Transport: api.Transport, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if !cursorUsageDestination(req.URL) {
@@ -68,7 +62,7 @@ func callCursorUsage(address, session string, client *http.Client) ([]byte, erro
 	}
 	switch {
 	case status == 401 || status == 403:
-		return nil, &contract.Failure{Reason: "cursor-agent is not signed in or its token was refused", Code: apiv3.QuotaReadAuthFailed}
+		return nil, &contract.Failure{Reason: "cursor-agent is not signed in or its token was refused", Code: apiv3.QuotaReadAuthFailed, Unauthorized: status == 401}
 	case status == 429:
 		return nil, &contract.Failure{Reason: fmt.Sprintf("quota Cursor non mesurable (HTTP %d)", status), Code: apiv3.QuotaReadRateLimited}
 	case status >= 400:
@@ -85,9 +79,6 @@ type cursorJWTPayload struct {
 	Sub jsonString `json:"sub"`
 }
 
-// cursorSession builds the encoded value of the dashboard cookie: `<JWT
-// subject>::<JWT>`. The subject is read again from the token itself; no
-// second identity file is needed.
 func cursorSession(token string) (string, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
@@ -124,10 +115,7 @@ type cursorUsageResponse struct {
 	} `json:"individualUsage"`
 }
 
-// cursorPlan: the subscription, that of `cursor-agent about` first,
-// otherwise the `membershipType` of the response; "" if it is unknown or
-// longer than what Odea accepts (otherwise the whole push of accounts would
-// be refused).
+// "" when unknown or longer than Odea accepts: otherwise the whole push of accounts would be refused.
 func cursorPlan(subscription string, resp *cursorUsageResponse) string {
 	p := strings.TrimSpace(subscription)
 	if p == "" && resp != nil {
@@ -139,9 +127,8 @@ func cursorPlan(subscription string, resp *cursorUsageResponse) string {
 	return p
 }
 
-// cursorQuotas reads the shape measured on the owner's Enterprise account.
-// Only the used/limit percentage is returned: the unit of the counters is
-// not documented, they are neither stored nor displayed.
+// Only the used/limit percentage is returned: the unit of the counters is not documented,
+// so they are neither stored nor shown.
 func cursorQuotas(raw []byte, subscription string) (*contract.Quotas, error) {
 	var resp cursorUsageResponse
 	if len(raw) == 0 || json.Unmarshal(raw, &resp) != nil {
@@ -183,17 +170,17 @@ func (f *Cursor) fetchRealUsage(c contract.LocalAccount) (*contract.Quotas, erro
 	if err != nil {
 		return nil, &contract.Failure{Reason: err.Error(), Code: apiv3.QuotaReadAuthFailed}
 	}
-	body, err := callCursorUsage(cursorUsageURL, session, cursorUsageClient())
-	session = ""
-	if err != nil {
-		return nil, err
-	}
-	subscription := c.Conf.Subscription
-	return cursorQuotas(body, subscription)
+	return f.refused.read(token.Reveal(), func() (*contract.Quotas, error) {
+		body, err := callCursorUsage(cursorUsageURL, session, cursorUsageClient())
+		if err != nil {
+			return nil, err
+		}
+		return cursorQuotas(body, c.Conf.Subscription)
+	})
 }
 
-// ReadQuotas keeps only the figures and their fixed error for five minutes.
-// The token, for its part, is read again at the next real call.
+// Keeps only the figures and their fixed error for five minutes: the token is never kept,
+// it is read again at each real call.
 func (f *Cursor) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	f.quotaMu.Lock()
 	defer f.quotaMu.Unlock()
@@ -206,6 +193,9 @@ func (f *Cursor) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	}
 	f.quota, f.quotaErr = read(c)
 	f.cachedQuota = time.Now()
+	if unauthorized(f.quotaErr) != nil {
+		f.cachedQuota = time.Time{}
+	}
 	return f.quota, f.quotaErr
 }
 

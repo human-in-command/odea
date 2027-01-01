@@ -1,13 +1,7 @@
 package installation
 
-// The machine name checked with Odea BEFORE validation (in a beta test,
-// `machine_exists` only appeared at the refusal, once everything had been
-// validated). `POST /api/v3/enroll/installation/verify` judges the code and
-// the name without consuming or creating anything. When the machine exists,
-// the page (or the text) offers "Remplacer la machine X (son jeton sera
-// révoqué)": enrollment then goes through a short code that the
-// administrator validates in Odea — replacement is never the doing of the
-// installation code alone.
+// The name is checked before validation: the verify route judges the code and the name without consuming or creating anything.
+// Replacing an existing machine must be validated by an administrator in Odea: the installation code alone never replaces one.
 
 import (
 	"encoding/json"
@@ -15,34 +9,27 @@ import (
 	"net/http"
 )
 
-// The states of a checked name.
 const (
-	NameFree         = "free"         // nobody bears this name: new enrollment
-	NameExists       = "exists"       // a machine of this name has an active token
-	NameRetired      = "retired"      // a retired machine of the same account bears this name
-	NameBound        = "linked"       // the code reinstalls this machine ("Reconnect" of the interface)
-	NameUnverifiable = "unverifiable" // Odea unreachable, or the code refused (said)
+	NameFree         = "free"
+	NameExists       = "exists"
+	NameRetired      = "retired"
+	NameBound        = "linked"
+	NameUnverifiable = "unverifiable"
 )
 
-// NameCheck: what the page and the text say about the chosen name.
 type NameCheck struct {
 	Machine string `json:"machine"`
 	State   string `json:"state"`
 	Bound   string `json:"linked,omitempty"`
-	Merged  string `json:"merged_into,omitempty"` // the machine a retired one was merged into
+	Merged  string `json:"merged_into,omitempty"`
 	Message string `json:"message"`
 }
 
-// NameTaken: what to do when a machine of the same account already has this
-// name. Only a code created from that machine's card connects it again.
 func NameTaken(name string) string {
 	return fmt.Sprintf("%s already exists in Odea: if it is this machine, take the line of \"Reconnect\" on its card, "+
 		"Machines screen; otherwise, choose another name", name)
 }
 
-// NameOfRetired: what to do when the name is the one of a retired machine of the
-// same account. Only a code created next to that machine brings it back; one
-// merged into another does not come back.
 func NameOfRetired(name, merged string) string {
 	if merged != "" {
 		return fmt.Sprintf("%s was merged into %s in Odea: choose another name", name, merged)
@@ -51,7 +38,6 @@ func NameOfRetired(name, merged string) string {
 		"Machines screen, \"Retired\"; otherwise, choose another name", name)
 }
 
-// refused: whether this name cannot be enrolled with this code.
 func (v *NameCheck) refused() bool { return v.State == NameExists || v.State == NameRetired }
 
 func buildNameCheck(name, servedMachine, state, mergedInto, linked string) (*NameCheck, bool) {
@@ -80,7 +66,6 @@ func buildNameCheck(name, servedMachine, state, mergedInto, linked string) (*Nam
 	return v, false
 }
 
-// readVerification: the route's response, in words (pure).
 func readVerification(name string, status int, raw []byte) *NameCheck {
 	return readVerificationReply(name, status, decodePostReply(status, raw))
 }

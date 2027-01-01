@@ -63,7 +63,6 @@ func TestUnreadPartMachineLoadIsNamed(t *testing.T) {
 	}
 }
 
-// nan returns a NaN without importing math in every case above.
 func nan() float64 {
 	zero := 0.0
 	return zero / zero

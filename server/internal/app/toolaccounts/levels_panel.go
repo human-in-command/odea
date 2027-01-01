@@ -28,7 +28,6 @@ type LevelsPanelChoice struct {
 	QuotaKey  string
 }
 
-// LevelsPanelCandidate is one model of a level, and why it is or is not picked.
 type LevelsPanelCandidate struct {
 	domain.LevelCandidate
 	Effort       string
@@ -53,7 +52,6 @@ type LevelsPanelLevel struct {
 // LevelsPanelAccount is one subscription and how full it is. Order is its place
 // when a model is picked, 0 when it is never picked.
 type LevelsPanelAccount struct {
-	// ID is the subscription's tool account ID.
 	ID         int64
 	Provider   string
 	Properties domain.SubscriptionProperties
@@ -270,8 +268,6 @@ func capabilitiesBySubscription(accounts []domain.ToolAccount) map[string][]byte
 	return out
 }
 
-// catalogEffort is the reasoning effort a level candidate is started with, ""
-// when the catalog sets none.
 func (b *arbitrationBoard) catalogEffort(tool, levelID string) string {
 	for _, m := range b.catalog {
 		if strings.EqualFold(m.Tool, tool) && strings.EqualFold(m.LevelID(), levelID) {
@@ -315,8 +311,6 @@ type rankedPanelAccount struct {
 	place domain.LaunchPlace
 }
 
-// panelAccounts lists the subscriptions arbitration can pick, the next one
-// first, then those the human took out of it.
 func (b *arbitrationBoard) panelAccounts(history []domain.QuotaWindow) []LevelsPanelAccount {
 	measuresByAcc := make(map[int64][]domain.QuotaWindow)
 	for _, q := range history {

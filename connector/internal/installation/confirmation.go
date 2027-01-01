@@ -1,4 +1,3 @@
-// The confirmation: the local page, or the text on the command line.
 package installation
 
 import (
@@ -8,20 +7,16 @@ import (
 	"strings"
 )
 
-// isTerminal: is this reader a real terminal? Neither a pipe, nor a file,
-// nor the null device (which is a "character device" too): the terminal
-// system call, portable (Linux, macOS, Windows).
+// A pipe, a file and the null device are not terminals, though the null device is a
+// character device too: the check is the terminal system call, portable across Linux, macOS and Windows.
 func isTerminal(r io.Reader) bool {
 	f, ok := r.(*os.File)
 	return ok && f != nil && fileIsTerminal(f)
 }
 
-// keyboard: input in text mode is made by the human, at a terminal: standard
-// input, if and only if it is one. Never a fallback on the console
-// (/dev/tty, CONIN$): under Git Bash standard input is a pipe but a console
-// exists, and the command waited for the prompt endlessly. Otherwise, no
-// keyboard: standard input is never read for ticking (the human ticks, never
-// an agent in a pipe).
+// Ticking is done by a human at a terminal, on standard input only. Never a fallback to
+// the console (/dev/tty, CONIN$): under Git Bash stdin is a pipe while a console exists,
+// and the command waited for the prompt forever. A pipe is refused, never read.
 func keyboard(e io.Reader) (io.Reader, bool) {
 	if isTerminal(e) {
 		return e, true
@@ -29,11 +24,8 @@ func keyboard(e io.Reader) (io.Reader, bool) {
 	return nil, false
 }
 
-// Message of the refusal outside a terminal.
 const outsideTerminalRefusal = "No terminal: cleanup must be confirmed by a human. Run `odea install --review` in a terminal, or open the page; nothing was changed."
 
-// refuseOutsideTerminal: the list, the refusal, a non-zero code; `suite`
-// replays the steps that destroy nothing (verification, v1 instructions).
 func (in *installation) refuseOutsideTerminal(d *Detection, dc Decisions, tail func()) int {
 	in.say("\n%s", List(d, dc))
 	if tail != nil {
@@ -51,7 +43,7 @@ func (in *installation) text(d *Detection, keyboard io.Reader) (Decisions, bool)
 		in.say("Numbers to toggle, \"name <x>\" for the machine name; Enter to confirm, \"q\" to cancel:")
 		line, err := reader.ReadString('\n')
 		if err != nil && line == "" {
-			return dc, false // end of input without validation
+			return dc, false
 		}
 		if strings.TrimSpace(line) == "q" {
 			return dc, false
@@ -62,7 +54,7 @@ func (in *installation) text(d *Detection, keyboard io.Reader) (Decisions, bool)
 			continue
 		}
 		if fresh.MachineName != dc.MachineName && d.verify != nil {
-			d.Verification = d.verify(fresh.MachineName) // the name checked again
+			d.Verification = d.verify(fresh.MachineName)
 		}
 		dc = fresh
 		if done {
@@ -75,8 +67,7 @@ func (in *installation) text(d *Detection, keyboard io.Reader) (Decisions, bool)
 	}
 }
 
-// startAgain: what to do once the time is over. The installation code went
-// with it: the same command would no longer work.
+// Once the time is over, the installation code is gone: the same command would no longer work.
 func (in *installation) startAgain() string {
 	if in.token == "" && in.o.Code != "" {
 		return "take a new line from Odea, Machines screen"

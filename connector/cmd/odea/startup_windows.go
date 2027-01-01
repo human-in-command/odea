@@ -2,10 +2,9 @@
 
 package main
 
-// Starting the service on Windows:
-//   - `--journal` (set by the scheduled task): the error output, where the service writes its log, goes to `~/.odea/journal/odea.log` (rotating, 5 × 1 MB): the task has no journald (beforeService);
-//   - the update guard that, on Linux, is the unit's ExecStopPost (`mettre-a-jour --apres-arret`): here, the STARTS of the version on trial are counted (update.AtStartupLock), once the single-instance lock is taken — an instance stopped on the lock has not failed its start — and the previous version is restored, then restarted, if the trial failed (afterLock);
-//   - the restarts (after an update, after a rollback): a running executable cannot be replaced, the new process is started beside it, and the old one only exits after seeing it answer on the socket; otherwise it restarts the scheduled task — never a machine without a connector without the log saying so (checkedRestart).
+// --journal (set by the scheduled task, which has no journald) sends the error output to ~/.odea/journal/odea.log (rotating, 5 x 1 MB).
+// The starts of a trial version are counted once the single-instance lock is taken: a start stopped on the lock is not a failure.
+// A running executable cannot be replaced: the new process starts beside it, and the old one exits only after seeing it answer.
 
 import (
 	"fmt"
@@ -23,11 +22,8 @@ import (
 	"odea/connector/internal/version"
 )
 
-// restartWait: the time left to a restarted process to answer on the
-// socket (configuration, tool detection, socket).
 const restartWait = 45 * time.Second
 
-// beforeService: returns the arguments of `connecteur` without `--journal`.
 func beforeService(argv []string) []string {
 	var rest []string
 	toFile := false
@@ -45,7 +41,6 @@ func beforeService(argv []string) []string {
 	if toFile {
 		if f, err := journal.Open(ch.Journal); err == nil {
 			os.Stdout, os.Stderr = f, f
-			// The runtime's panics too.
 			_ = windows.SetStdHandle(windows.STD_ERROR_HANDLE, windows.Handle(f.Fd()))
 			_ = windows.SetStdHandle(windows.STD_OUTPUT_HANDLE, windows.Handle(f.Fd()))
 		}
@@ -53,9 +48,6 @@ func beforeService(argv []string) []string {
 	return rest
 }
 
-// afterLock: once the lock is taken, the version on trial that restarts
-// too much, or was not ready in time, gives way to the previous one,
-// restarted at once. `service` false (`--une-fois`): nothing is counted.
 func afterLock(m contract.Machine, ch state.Paths, locks []contract.Lock, service bool, log func(string)) {
 	exe, err := os.Executable()
 	if !service || err != nil || !strings.EqualFold(filepath.Dir(exe), ch.Bin) {
@@ -84,9 +76,7 @@ func afterLock(m contract.Machine, ch state.Paths, locks []contract.Lock, servic
 	checkedRestart(m, ch.Binary, e.Previous, log)
 }
 
-// restartAfterFallback: the version on trial was not ready in time
-// (updateGuard) and the previous one is restored: the service closes and
-// restarts (without it, nothing would restart a process outside the task).
+// Closing the service is what restarts it: without it, nothing restarts a process started outside the task.
 func restartAfterFallback(m contract.Machine, ch state.Paths, previousOne string, log func(string)) {
 	if closeService != nil {
 		closeService()
@@ -94,17 +84,12 @@ func restartAfterFallback(m contract.Machine, ch state.Paths, previousOne string
 	checkedRestart(m, ch.Binary, previousOne, log)
 }
 
-// restartAfterUpdate: the hourly update is installed, the service is closed
-// (lock and socket released): the new version is started and seen answering
-// before exiting.
+// Release the lock and socket before the new version starts: it is seen answering before this process exits.
 func restartAfterUpdate(m contract.Machine, ch state.Paths, fresh string, log func(string)) {
 	checkedRestart(m, ch.Binary, fresh, log)
 }
 
-// checkedRestart: starts `binaire` (same arguments), waits for the socket
-// to answer with `attendue`, logs it, and exits. Without an answer: says so
-// (connector absent), restarts the scheduled task and exits with a failure
-// (RestartOnFailure takes over if this process is the task's one).
+// No answer: restart the scheduled task and exit with a failure (RestartOnFailure applies when this process is the task's own).
 func checkedRestart(m contract.Machine, binary, expectedOne string, log func(string)) {
 	pid, err := startOn(binary)
 	if err != nil {
@@ -132,8 +117,6 @@ func checkedRestart(m contract.Machine, binary, expectedOne string, log func(str
 	os.Exit(1)
 }
 
-// restartTask: `schtasks /Run /TN Odea` (no effect if the task is
-// running).
 func restartTask(m contract.Machine, log func(string)) {
 	if s := m.Service(); s != nil {
 		if err := s.Start(); err != nil {

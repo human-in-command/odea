@@ -1,9 +1,5 @@
 package local
 
-// Identification of the caller (formerly `agora_local.choisir`), and the
-// guard "the signal comes from the session"
-// (`agora_livraison.verifier_ascendance`), ported as they are.
-
 import (
 	"bytes"
 	"encoding/json"
@@ -17,9 +13,7 @@ import (
 
 const MaxAncestry = 15
 
-// LocalRefusal: a refusal from the connector itself. WhatToDo: "" for a
-// delivery refusal (DeliveryRefusal, merged here: the two types were almost
-// identical), which has none.
+// WhatToDo is empty for a delivery refusal, which has no next step to offer.
 type LocalRefusal struct {
 	Code, Why, WhatToDo string
 }
@@ -33,16 +27,15 @@ func (e *LocalRefusal) Line() string {
 
 type Identification struct {
 	SessionID int64
-	Code      string // "": None
-	Handle    string // "": None
-	AgentType string // "": None
-	Source    string // ascendance | variable | code
+	Code      string
+	Handle    string
+	AgentType string
+	Source    string
 	Detail    string
 	Link      CallerLink
 	Notes     []string
 }
 
-// SessionName: `"code"`, otherwise `#<id>`.
 func (i Identification) SessionName() string {
 	if i.Code != "" {
 		return "\"" + i.Code + "\""
@@ -50,9 +43,7 @@ func (i Identification) SessionName() string {
 	return fmt.Sprintf("#%d", i.SessionID)
 }
 
-// Ancestry follows `ascendance`: the process and its ancestors, from the
-// closest to the farthest, up to init (excluded). Without the `parent`
-// primitive: the pid alone.
+// Where the platform offers no parent-process lookup, only the pid is returned.
 func Ancestry(m contract.Machine, pid int, levels int) []int {
 	var out []int
 	for pid > 1 && len(out) < levels {
@@ -66,8 +57,6 @@ func Ancestry(m contract.Machine, pid int, levels int) []int {
 	return out
 }
 
-// ToolProcesses follows `processus_des_outils`: pid → (tool, key), the
-// tool processes that carry a live session on this machine.
 func ToolProcesses(tools []contract.Tool) map[int][2]string {
 	out := map[int][2]string{}
 	for _, a := range tools {
@@ -82,9 +71,7 @@ func ToolProcesses(tools []contract.Tool) map[int][2]string {
 	return out
 }
 
-// UndeclaredRemedy: what an agent does on its own to declare its session: replay
-// the startup hook from its shell ("resume the conversation" is out of its reach).
-// The key is the tool's identification variable, otherwise named to be filled in.
+// The remedy replays the startup hook: an agent cannot resume its conversation from its shell.
 func UndeclaredRemedy(tool string, tools []contract.Tool) string {
 	short, key := tool, "<session key>"
 	if short == "" {
@@ -172,9 +159,7 @@ func SessionEntryFromAPIV3(sess apiv3.Session) SessionEntry {
 	return out
 }
 
-// UnmarshalJSON decodes a session entry from apiv3.Session when canonical,
-// falling back to strict integer session_id/pid and scalar-tolerant
-// code/handle fields for older servers.
+// Older servers: session_id and pid must be integers, code and handle may be any scalar; the canonical apiv3.Session shape is tried first.
 func (s *SessionEntry) UnmarshalJSON(b []byte) error {
 	var sess apiv3.Session
 	if json.Unmarshal(b, &sess) == nil && sess.SessionID > 0 {
@@ -270,9 +255,7 @@ func (s SessionEntry) ident(source, detail string, link CallerLink, notes []stri
 	}
 }
 
-// Pick follows `choisir` (pure): ancestry is authoritative; otherwise `-s`, the
-// tool's identification variables (contract.IdentificationHints, in registry
-// order), then ODEA_SESSION_ID and ODEA_SESSION_CODE; otherwise refusal.
+// Precedence matters: ancestry is authoritative, then -s, then the tool's identification variables, then ODEA_SESSION_ID and ODEA_SESSION_CODE.
 func Pick(asc []int, process map[int][2]string, sessions []SessionEntry,
 	tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
 	found, detail, link, ok, err := pickByAncestry(asc, process, sessions, tools, indices)
@@ -456,14 +439,10 @@ func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[stri
 		NoSession}
 }
 
-// DeliveryRefusal: the connector does not take the session (code, why) — an
-// alias of LocalRefusal (the two types, almost identical, are merged into a
-// single family; WhatToDo stays "" for these refusals).
 type DeliveryRefusal = LocalRefusal
 
-// VerifyAncestry follows `verifier_ascendance`: for a session with a process, the
-// PID is required and must be in the socket peer's ancestry, so that no other local
-// process hands over a session that is not its own (ZCode: the PID bounds the process).
+// The PID of a session with a process must be in the socket peer's ancestry: no other local process may hand over a session that is not its own.
+// For ZCode, the PID bounds the process.
 func VerifyAncestry(tool string, pid int, aPID bool, peerPID int, m contract.Machine) error {
 	if !aPID {
 		return &DeliveryRefusal{Code: "outside_session", Why: "the signal does not carry the session's " +

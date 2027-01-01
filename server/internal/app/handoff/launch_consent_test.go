@@ -30,8 +30,6 @@ func TestHandoffRefusesAToolAwaitingConsent(t *testing.T) {
 	}
 }
 
-// consentHandoffEnv is a session whose handoff waits for its note past the
-// deadline, on a tool that declares the given launch consent ("" for none).
 func consentHandoffEnv(state string) (*Service, *failingReads) {
 	svc, repo := failedReadEnv()
 	if state != "" {
@@ -57,8 +55,6 @@ func depositNote(svc *Service, kind domain.ActorKind) error {
 	return err
 }
 
-// A deposit whose successor waits for the owner's consent is refused with its
-// reason and writes nothing (#2087).
 func TestHandoffDepositRefusesAToolAwaitingConsent(t *testing.T) {
 	cases := map[domain.ActorKind]error{domain.ActorOperator: domain.ErrConflict, domain.ActorSession: domain.ErrForbidden}
 	for kind, want := range cases {
@@ -77,8 +73,7 @@ func TestHandoffDepositRefusesAToolAwaitingConsent(t *testing.T) {
 	}
 }
 
-// At the deadline, the emergency relaunch is refused by the same rule: no
-// launch, and a refusal that the sweeper does not retry (#2087).
+// The sweeper does not retry this refusal (#2087).
 func TestExpiredHandoffRescueRefusesAToolAwaitingConsent(t *testing.T) {
 	svc, repo := consentHandoffEnv("required")
 	rescued, err := svc.RescueExpiredHandoff(context.Background(), 7)
@@ -91,7 +86,6 @@ func TestExpiredHandoffRescueRefusesAToolAwaitingConsent(t *testing.T) {
 	}
 }
 
-// With the consent given, or none asked, both launch the successor.
 func TestHandoffDepositAndRescueLaunchWithoutAnAwaitedConsent(t *testing.T) {
 	for _, state := range []string{"given", ""} {
 		svc, repo := consentHandoffEnv(state)

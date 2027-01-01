@@ -11,7 +11,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// An administration entry is not a machine: no enrollment.
 func TestAdministrationEntryIsNotAMachine(t *testing.T) {
 	env := testserver.NewWave4CEnv(t)
 	ctx := context.Background()
@@ -126,7 +125,6 @@ func TestAdministrationEntryIsNotAMachine(t *testing.T) {
 		t.Errorf("the administration entry came back (%v)", err)
 	}
 
-	// Any other name still enrolls.
 	if resp, out := env.RawRequest(http.MethodPost, "/api/v3/enroll/installation", map[string]any{"code": "K7QM-2XPA", "machine": "plain"}); resp.StatusCode != http.StatusOK {
 		t.Errorf("ordinary enrollment: status=%d body=%v", resp.StatusCode, out)
 	}

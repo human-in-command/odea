@@ -1,11 +1,7 @@
 package main
 
-// On Windows, the welcome sheet and `odea aide` have the text of a message
-// written in $env:TEMP\odea-<code>.txt, then `odea … --fichier` that path.
-// The file stayed on disk with the text of the last message. agora deletes
-// it after a successful send — never after a refusal, so that one can
-// correct and resend — and only if it has exactly that form: nothing else
-// than this throwaway file is erased.
+// Windows throwaway files (odea-<code>.txt in $TEMP) are deleted only after a successful send, never after a refusal, so the message can be corrected and resent.
+// Only a plain odea-*.txt file in a temp folder is ever erased.
 
 import (
 	"os"
@@ -13,9 +9,7 @@ import (
 	"strings"
 )
 
-// throwawayFile: `chemin` is an ordinary file (Lstat: not a link) named
-// odea-*.txt, placed directly in one of the `temporaires` (compared by
-// os.SameFile, not by their spelling).
+// Lstat, not Stat: a link is never erased; temp folders are compared with os.SameFile, not by spelling.
 func throwawayFile(path string, temporaryOnes []string) bool {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -43,14 +37,10 @@ func throwawayFile(path string, temporaryOnes []string) bool {
 	return false
 }
 
-// tempDirs: $TEMP (the one the welcome sheet names under
-// PowerShell) and the system's temporary folder.
 func tempDirs() []string {
 	return []string{os.Getenv("TEMP"), os.TempDir()}
 }
 
-// deleteThrowaway: after a successful send, the --fichier file if it is
-// throwaway (throwawayFile); otherwise nothing.
 func deleteThrowaway(path string) {
 	if path != "" && throwawayFile(path, tempDirs()) {
 		os.Remove(path)

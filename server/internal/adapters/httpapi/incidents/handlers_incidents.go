@@ -123,56 +123,32 @@ func (h *handler) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 		httpx.WriteError(w, r, h.logger, domain.NewRefusal(
 			http.StatusBadRequest,
 			apiv3.CodeInvalidField,
-			"Expected a JSON object or {\"incidents\": [...]} envelope.",
-			"Provide either a single incident object or an incidents array.",
+			"Expected a JSON incident object.",
+			"Provide one incident object.",
 		))
 		return
 	}
 
-	var envelope map[string]json.RawMessage
-	if err := json.Unmarshal(trimmed, &envelope); err != nil {
+	var single incidentPayload
+	if err := json.Unmarshal(trimmed, &single); err != nil {
 		httpx.WriteError(w, r, h.logger, domain.NewRefusal(
 			http.StatusBadRequest,
 			apiv3.CodeInvalidField,
-			"Malformed JSON payload.",
-			"Fix JSON syntax and retry.",
+			"Malformed incident object.",
+			"Provide valid fields for the incident object.",
 		))
 		return
 	}
-
-	var rawItems []incidentPayload
-	if batchRaw, hasBatch := envelope["incidents"]; hasBatch {
-		if err := json.Unmarshal(batchRaw, &rawItems); err != nil {
-			httpx.WriteError(w, r, h.logger, domain.NewRefusal(
-				http.StatusBadRequest,
-				apiv3.CodeInvalidField,
-				"Field 'incidents' must be a JSON array of incident objects.",
-				"Pass an array of incident objects under 'incidents'.",
-			))
-			return
-		}
-	} else {
-		var single incidentPayload
-		if err := json.Unmarshal(trimmed, &single); err != nil {
-			httpx.WriteError(w, r, h.logger, domain.NewRefusal(
-				http.StatusBadRequest,
-				apiv3.CodeInvalidField,
-				"Malformed incident object.",
-				"Provide valid fields for the incident object.",
-			))
-			return
-		}
-		if strings.TrimSpace(single.Kind) == "" && strings.TrimSpace(single.Message) == "" {
-			httpx.WriteError(w, r, h.logger, domain.NewRefusal(
-				http.StatusBadRequest,
-				apiv3.CodeInvalidField,
-				"Incident must include at least 'kind' or 'message'.",
-				"Include a non-empty 'kind' and 'message' field.",
-			))
-			return
-		}
-		rawItems = []incidentPayload{single}
+	if strings.TrimSpace(single.Kind) == "" && strings.TrimSpace(single.Message) == "" {
+		httpx.WriteError(w, r, h.logger, domain.NewRefusal(
+			http.StatusBadRequest,
+			apiv3.CodeInvalidField,
+			"Incident must include at least 'kind' or 'message'.",
+			"Include a non-empty 'kind' and 'message' field.",
+		))
+		return
 	}
+	rawItems := []incidentPayload{single}
 
 	inputs := make([]domain.ConnectorIncident, 0, len(rawItems))
 	for _, item := range rawItems {

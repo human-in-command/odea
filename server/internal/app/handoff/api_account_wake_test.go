@@ -60,7 +60,6 @@ func TestWakeExplicitAPIAccountSetup_PreservesKeyAndNeverSwitches(t *testing.T) 
 	claimed := domain.Handoff{ID: 77, SessionID: 501}
 	handoffParams := handoffParameters{Tool: "pi", Model: model, Level: "standard"}
 
-	// A Manual API account wakes on the exact same API account (never switches to Google Plan).
 	healthyAPI := domain.ToolAccount{
 		ID: apiAccID, OwnerUserID: 1, Provider: "google", Label: "Google API #1",
 		Type: domain.AccountTypeAPI, Key: "google:api:fp-111111", ManualOnly: true,
@@ -73,7 +72,6 @@ func TestWakeExplicitAPIAccountSetup_PreservesKeyAndNeverSwitches(t *testing.T) 
 		t.Fatalf("wakeSetup TargetAccountID = %v, want %d", prep.TargetAccountID, apiAccID)
 	}
 
-	// Refused/missing API key on wake stays hibernated (ErrConflict) and never switches to Google Plan.
 	authFailAPI := healthyAPI
 	authFailAPI.Capabilities = []byte(`{"machines":{"nomade":{"key":"google:api:fp-111111","state":"confirmed","error":"missing key","error_code":"auth_failed"}}}`)
 	_, err = newSvc(authFailAPI).wakeSetup(ctx, sess, claimed, handoffParams)

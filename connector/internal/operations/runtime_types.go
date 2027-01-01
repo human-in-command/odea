@@ -8,8 +8,6 @@ import (
 	"strings"
 )
 
-// decodeRawJSON decodes an arbitrary response value (such as *pyjson.Object,
-// map[string]any, json.RawMessage, or struct) into dst.
 func decodeRawJSON(raw json.RawMessage, dst any) error {
 	return decodeRuntimeJSON(raw, dst)
 }
@@ -27,7 +25,6 @@ func isFalsyJSONRaw(raw json.RawMessage) bool {
 	return isFalsyJSON(bytes.TrimSpace(raw))
 }
 
-// laxFloat decodes a strict JSON number (int or float, never bool or string).
 type laxFloat struct {
 	val float64
 	ok  bool
@@ -113,7 +110,6 @@ type orderedKV[T any] struct {
 	Val T
 }
 
-// orderedMap decodes a JSON object preserving key order and skipping malformed values.
 type orderedMap[T any] struct {
 	entries []orderedKV[T]
 	byKey   map[string]T

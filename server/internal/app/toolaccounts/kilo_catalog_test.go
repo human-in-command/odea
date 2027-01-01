@@ -7,10 +7,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// A machine whose OpenCode declares the Kilo free models gets the free
-// router alone from the grid, under the identifier it declares. A paid Kilo
-// model the machine declares is never offered — like OpenRouter, only the free
-// identifiers pass.
+// Like OpenRouter, only Kilo's free identifiers pass: a paid Kilo model the
+// machine declares is never offered.
 func TestResolveArbitrableModelsGivesTheKiloFreeRouter(t *testing.T) {
 	models := opencodeModels(shared.ResolveArbitrableModels([]domain.Installation{
 		opencodeDeclaring(
@@ -37,8 +35,7 @@ func TestResolveArbitrableModelsGivesTheKiloFreeRouter(t *testing.T) {
 	}
 }
 
-// A machine that does not declare a Kilo model gets none of its grid lines:
-// the bare names are never offered, for the connector would refuse them.
+// Bare names are never offered, for the connector would refuse them.
 func TestResolveArbitrableModelsWithoutKiloModels(t *testing.T) {
 	for name, insts := range map[string][]domain.Installation{
 		"empty catalog":    {opencodeDeclaring()},

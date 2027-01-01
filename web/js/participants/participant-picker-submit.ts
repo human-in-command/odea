@@ -4,6 +4,7 @@ export type Line = import('./participant-picker-pure.ts').Line;
 export type Approval = import('./participant-picker-pure.ts').Approval;
 export type LaunchBody = import('./participant-picker-pure.ts').LaunchBody;
 export type PickerContext = import('./participant-picker.ts').PickerContext;
+export type LaunchTally = import('./participant-picker-pure.ts').LaunchTally;
 export type ApiFailure = Error & { status?: number, body?: { error?: string, why?: string } | null };
 
 export type RefusedLine = Partial<Line> & { approval: Approval | null, exhausted: string | null, error: string };
@@ -18,7 +19,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { formatApiError } from '../core/core-pure.ts';
 import { api, clear, errorBox, h } from '../core/core.ts';
 import { approvalRequested } from '../machines/machines-pure.ts';
-import { exhaustedRefusal, launchRequest } from './participant-picker-pure.ts';
+import { appendOutcome, chainRunningRefusal, exhaustedRefusal, launchRequest } from './participant-picker-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
 function materializeDraftIfNeed(ctx: PickerContext) {
@@ -72,10 +73,11 @@ async function launchInNewThread(threadId: number, launches: import('./participa
     } catch (e) {
       const err = (e as ApiFailure);
       const ex = exhaustedRefusal(err);
+      const chain = chainRunningRefusal(err);
       const approval = approvalRequested(err);
       refused.push({
-        ...l.resume, approval, exhausted: ex ? ex.why : null,
-        error: ex ? ex.why : refusalText(err, l.body, !!approval)
+        ...l.resume, approval, exhausted: ex ? ex.why : null, chainRunning: chain,
+        error: ex ? ex.why : chain ? '' : refusalText(err, l.body, !!approval)
           || (err.status === 401 ? tp('cp.session_expired') : tp('cp.launch_refused')),
       });
     }
@@ -156,9 +158,10 @@ async function addParticipants(ctx: PickerContext, entries: { line: number, ref:
   return refusal;
 }
 
-async function addLaunches(ctx: PickerContext, launches: { line: number, body: LaunchBody }[]): Promise<{ refusal: number, toApprove: number } | null> {
+async function addLaunches(ctx: PickerContext, launches: { line: number, body: LaunchBody }[]): Promise<(LaunchTally & { refusal: number }) | null> {
   let refusal = 0;
   let toApprove = 0;
+  let chain = 0;
   for (const l of launches) {
     try {
       await api('POST', `/api/v3/ui/threads/${ctx.opts.tid}/launch`, l.body);
@@ -168,12 +171,13 @@ async function addLaunches(ctx: PickerContext, launches: { line: number, body: L
       if (err.status === 401) return null;
       const ex = exhaustedRefusal(err);
       if (ex) { ctx.markExhausted(l.line, ex.why); refusal += 1; continue; }
+      if (chainRunningRefusal(err)) { ctx.markChainRunning(l.line); chain += 1; continue; }
       const a = approvalRequested(err);
       if (a) toApprove += 1; else refusal += 1;
       ctx.mark(l.line, refusalText(err, l.body, !!(a && ctx.opts.launch)) || tp('cp.launch_refused'), a);
     }
   }
-  return { refusal, toApprove };
+  return { refusal, toApprove, chain };
 }
 
 async function append(ctx: PickerContext) {
@@ -198,18 +202,10 @@ async function append(ctx: PickerContext) {
   const launched = await addLaunches(ctx, launches);
   if (launched === null) return;
   const refusal = added + launched.refusal;
-  const { toApprove } = launched;
   if (launches.length && opts.afterLaunches) opts.afterLaunches();
-  if (!refusal && !toApprove) { ctx.close(); return; }
-  if (!refusal) {
-    status.textContent = toApprove > 1
-      ? tp('cp.many_wait', { n: toApprove })
-      : tp('cp.one_waits');
-  } else {
-    status.textContent = refusal > 1
-      ? tp('cp.many_refusals', { n: refusal })
-      : tp('cp.one_refusal');
-  }
+  const outcome = appendOutcome({ refusal, toApprove: launched.toApprove, chain: launched.chain });
+  if (outcome.close) { ctx.close(); return; }
+  status.textContent = outcome.text;
   ctx.updateSentenceAndFooter();
 }
 

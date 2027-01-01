@@ -201,7 +201,6 @@ func TestAutoHandoffFailureLogsExplicitErrorPostgres(t *testing.T) {
 		}
 	}
 
-	// Domain refusals are also logged explicitly at WARN level with their refusal code.
 	logBuf.Reset()
 	failRepo.err = domain.Conflict(apiv3.CodeHandoffInProgress, "already in progress", "wait")
 	acks2, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{

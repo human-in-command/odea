@@ -1,9 +1,7 @@
 package worker
 
-// Sleeping branch of the end-without-thread loop (#1020): a session asleep in
-// a warm hibernation follows the same rule as an open one — warned at the start
-// of the grace period, ended through the orchestration path once it elapses,
-// with no breadcrumb and nothing asked of a host. A wake-up wins.
+// A session asleep in a warm hibernation follows the end-without-thread rule of an open one
+// (#1020), but ends by the orchestration path: no breadcrumb, nothing asked of a host. A wake-up wins.
 
 import (
 	"context"
@@ -97,7 +95,6 @@ func TestRunEndWithoutThreadTick_SleepingCandidateWarnsWithoutBreadcrumb(t *test
 		t.Fatalf("a sleeping session must not receive a breadcrumb, got %v", repo.breadcrumbs)
 	}
 
-	// Inside the grace period: nothing happens.
 	clk.now = t0.Add(10 * time.Minute)
 	if n, err := svc.RunEndWithoutThreadTick(ctx); err != nil || n != 0 {
 		t.Fatalf("mid-grace tick: n=%d err=%v", n, err)
@@ -135,7 +132,6 @@ func TestRunEndWithoutThreadTick_SleepingCandidateEndedAfterGrace(t *testing.T) 
 	if len(orch.reasons) != 1 || orch.reasons[0] != "no open thread left" {
 		t.Fatalf("expected reason %q, got %q", "no open thread left", orch.reasons)
 	}
-	// Nothing goes to a host: no terminate action is queued, no event is published.
 	if len(repo.actions) != 0 {
 		t.Fatalf("a sleeping session must not queue a host terminate action, got %d", len(repo.actions))
 	}

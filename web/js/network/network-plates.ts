@@ -52,7 +52,7 @@ export function plateTexture(name: unknown, col: string, deck?: number) {
   const edge = px / 14;
   g.beginPath(); g.roundRect(edge, edge, W - 2 * edge, H - 2 * edge, px * 0.3);
   g.fillStyle = background; g.fill();
-  g.lineWidth = edge * 1.6; g.strokeStyle = col; g.stroke();
+  g.lineWidth = edge * 1.6 * P.finish.plateLine; g.strokeStyle = col; g.stroke();
   g.font = `700 ${px}px ${mono}`; g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle';
   g.fillText(text, pad, baseline);
   if (deck) {

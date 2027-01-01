@@ -18,10 +18,8 @@ func init() {
 	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
 }
 
-// uiContentSecurityPolicy restricts the main UI and guest gateway pages to
-// self-hosted assets and disallows framing. The four style-src SHA-256 hashes
-// match the frozen <style> blocks injected at load time by the vendored 3D
-// graph library (empty element on insertion, tooltip, nav info, graph cursors).
+// Self-hosted assets only, no framing. The four style-src SHA-256 hashes match the
+// frozen <style> blocks the vendored 3D graph library injects at load time.
 const uiContentSecurityPolicy = "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: https:; " +
 	"style-src 'self' " +
 	"'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=' " +
@@ -30,7 +28,6 @@ const uiContentSecurityPolicy = "default-src 'self'; script-src 'self'; connect-
 	"'sha256-0/4q5IwejFb2zgHlQwwtwmGHS8ZbXE1kmz/TkRFlZ7M='; " +
 	"font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
-// formerScreens maps legacy or localized screen roots to their canonical SPA root.
 var formerScreens = map[string]string{
 	"pourtoi":        "",
 	"pour-toi":       "",
@@ -75,14 +72,12 @@ func (rt *Router) registerStaticRoutes() {
 	rt.registerVendor3DRoute(absDir)
 	rt.registerFormerScreenRoutes()
 	rt.registerSPARoutes(indexHandler)
-	// Optional PWA service worker when present in staticDir/pwa/sw.js.
 	if file, ok := optionalFile(filepath.Join(absDir, "pwa", "sw.js"),
 		"Content-Type", "text/javascript; charset=utf-8", "Cache-Control", "no-cache"); ok {
 		rt.mux.Handle("GET /sw.js", file)
 	}
 }
 
-// staticRoot returns the absolute static folder, when one is configured and present.
 func (rt *Router) staticRoot() (string, bool) {
 	dir := strings.TrimSpace(rt.deps.StaticDir)
 	if dir == "" {
@@ -99,8 +94,6 @@ func (rt *Router) staticRoot() (string, bool) {
 	return absDir, true
 }
 
-// optionalFile serves one file when it exists at start-up. headers are name and
-// value pairs; nosniff is always set.
 func optionalFile(path string, headers ...string) (http.Handler, bool) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, false
@@ -136,7 +129,6 @@ func (rt *Router) registerAssetRoutes(absDir string) {
 	rt.mux.Handle("GET /static/", staticHandler)
 }
 
-// setPageHeaders sets the headers of an HTML page of the UI or the guest gateway.
 func setPageHeaders(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -157,8 +149,6 @@ func spaIndexHandler(indexPath string) http.Handler {
 	})
 }
 
-// registerGuestRoutes serves the guest gateway page (canonical /guest, /guest/
-// and legacy /passerelle, /passerelle/).
 func (rt *Router) registerGuestRoutes(absDir string) {
 	guestIndexPath := filepath.Join(absDir, "guest", "index.html")
 	if _, err := os.Stat(guestIndexPath); err != nil {
@@ -175,8 +165,6 @@ func (rt *Router) registerGuestRoutes(absDir string) {
 	rt.mux.Handle("GET /passerelle/{$}", guestHandler)
 }
 
-// registerPWAIconRoutes serves staticDir/pwa/icons/, referenced under
-// /static/icons/, and the favicon it holds.
 func (rt *Router) registerPWAIconRoutes(absDir string) {
 	pwaIconsDir := filepath.Join(absDir, "pwa", "icons")
 	info, err := os.Stat(pwaIconsDir)
@@ -195,7 +183,6 @@ func (rt *Router) registerPWAIconRoutes(absDir string) {
 	}
 }
 
-// registerPWAFileRoutes serves the manifest and the service worker removal script.
 func (rt *Router) registerPWAFileRoutes(absDir string) {
 	pwaDir := filepath.Join(absDir, "pwa")
 	info, err := os.Stat(pwaDir)
@@ -212,8 +199,6 @@ func (rt *Router) registerPWAFileRoutes(absDir string) {
 	}
 }
 
-// registerVendor3DRoute serves the bundled 3D network script, which lives at
-// vendor/agora-3d.vendor.js.
 func (rt *Router) registerVendor3DRoute(absDir string) {
 	if file, ok := optionalFile(filepath.Join(absDir, "vendor", "agora-3d.vendor.js"),
 		"Content-Type", "text/javascript; charset=utf-8", "Cache-Control", "public, max-age=604800"); ok {
@@ -221,7 +206,6 @@ func (rt *Router) registerVendor3DRoute(absDir string) {
 	}
 }
 
-// registerFormerScreenRoutes adds temporary 307 redirects for former screen paths.
 func (rt *Router) registerFormerScreenRoutes() {
 	for head, targetRoot := range formerScreens {
 		redirectHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -236,7 +220,6 @@ func (rt *Router) registerFormerScreenRoutes() {
 	}
 }
 
-// formerScreenTarget returns the canonical path of a former screen path.
 func formerScreenTarget(head, targetRoot, rest string) string {
 	parts := make([]string, 0, 4)
 	if targetRoot != "" {
@@ -253,8 +236,6 @@ func formerScreenTarget(head, targetRoot, rest string) string {
 	return "/" + strings.Join(parts, "/")
 }
 
-// registerSPARoutes serves index.html on all web UI SPA entry points without
-// shadowing /api/v3/*.
 func (rt *Router) registerSPARoutes(indexHandler http.Handler) {
 	spaRoots := []string{
 		"ui",
@@ -288,9 +269,8 @@ func isScreenModule(name string) bool {
 	return strings.HasSuffix(name, ".js") || strings.HasSuffix(name, ".ts")
 }
 
-// listStaticModules returns the sorted /static/js/<relpath> POSIX paths currently
-// present under StaticDir so the service worker precaches the live module set
-// across deployments that add, rename, or remove ES modules.
+// listStaticModules lets the service worker precache the live module set across
+// deployments that add, rename, or remove ES modules.
 func (rt *Router) listStaticModules() []string {
 	dir := strings.TrimSpace(rt.deps.StaticDir)
 	if dir == "" {

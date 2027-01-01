@@ -39,7 +39,6 @@ func TestModelSelectionSessionCountsAndThresholdPerSubscription(t *testing.T) {
 		{ID: 2, MachineID: 20, Tool: "claude-code", ToolAccountID: &accB},
 		{ID: 3, MachineID: 30, Tool: "claude-code", ToolAccountID: &accC},
 	}
-	// Four active sessions on A (plus 1 legacy session on machine 20 -> B, 0 on C).
 	recent := now.Add(-30 * time.Second)
 	warm := now.Add(-10 * time.Minute)
 	open := []domain.ArbitrationSession{

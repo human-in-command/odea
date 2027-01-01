@@ -1,12 +1,8 @@
 package providers
 
-// The free gateway accounts served through OpenCode (OpenCode Zen, Kilo
-// Gateway, Requesty). Detection checks, in order: the connector's own section
-// for the provider; a readable key (env var, key file, the `{file:…}` of
-// OpenCode's configuration, or its auth.json); OpenCode's configuration naming
-// the provider; `opencode models <provider>` listing a zero-cost model. The raw
-// key never leaves the machine: the account identifier is its digest, or the
-// stable free one. Without a `quota_url` the account is declared unmeasured.
+// Detection checks, in order: the connector's section for the provider; a readable key (env var, key file, {file:…} in OpenCode's config, auth.json);
+// OpenCode's config naming the provider; then `opencode models <provider>` listing a zero-cost model. The raw key never leaves the machine.
+// Without a quota_url the account is declared unmeasured.
 
 import (
 	"crypto/sha256"
@@ -31,7 +27,6 @@ const (
 	gatewayMaxKeyLen  = 512
 )
 
-// gatewaySpec: what differs from one gateway to the other.
 type gatewaySpec struct {
 	provider     string
 	label        string
@@ -59,6 +54,7 @@ type openCodeGateway[K gatewayKind] struct {
 
 	backoff   Backoff
 	transient TransientBackoff
+	refused   refusedCredentials
 
 	cliMu      sync.Mutex
 	cliCached  time.Time
@@ -133,7 +129,6 @@ func (g *openCodeGateway[K]) label() string {
 	return g.spec().label
 }
 
-// authPaths returns candidate locations of OpenCode's auth.json.
 func (g *openCodeGateway[K]) authPaths() []string {
 	var paths []string
 	for _, s := range []string{g.section().AuthFile, g.section().Credentials} {
@@ -153,7 +148,6 @@ func (g *openCodeGateway[K]) authPaths() []string {
 	return paths
 }
 
-// keyFile: the key file of the connector's section, else of OpenCode's config.
 func (g *openCodeGateway[K]) keyFile() string {
 	for _, s := range []string{g.section().KeyFile, g.section().TokenFile} {
 		if s != "" {
@@ -163,8 +157,7 @@ func (g *openCodeGateway[K]) keyFile() string {
 	return openCodeKeyFile(g.home, g.spec().keyFile)
 }
 
-// credential reads the optional API/OAuth token in memory, without ever
-// logging or storing it in Conf.
+// Reads the token in memory only: never logged, never stored in Conf.
 func (g *openCodeGateway[K]) credential() CredentialResult {
 	return FindCredential(keyFormat(gatewayMaxKeyLen),
 		openCodeSources(g.conf, g.keyFile(), g.authPaths(), g.spec().parseAuth)...)
@@ -193,8 +186,7 @@ func (g *openCodeGateway[K]) authMentions() bool {
 	return false
 }
 
-// cliHasFreeModels probes `opencode models <provider>`, cached so that
-// inventory refreshes do not spawn a subprocess on every tick.
+// Cached: the inventory refreshes on every tick, and each probe would spawn a subprocess.
 func (g *openCodeGateway[K]) cliHasFreeModels() bool {
 	if g.findBin == nil || g.listCLIModels == nil {
 		return false
@@ -236,7 +228,6 @@ func listGatewayModels(bin, provider string) (string, error) {
 	return string(out), nil
 }
 
-// MachineAccounts: the free account of the gateway, when one is detected.
 func (g *openCodeGateway[K]) MachineAccounts() ([]contract.LocalAccount, error) {
 	if g.disabled() {
 		return nil, nil
@@ -282,8 +273,6 @@ func (*openCodeGateway[K]) Identifier(c contract.LocalAccount) string {
 	return s
 }
 
-// ReadQuotasCondition reports why quota reading is skipped when no optional
-// quota_url is configured.
 func (g *openCodeGateway[K]) ReadQuotasCondition(c contract.LocalAccount) string {
 	if valueOr(c.Conf.QuotaURL, g.quotaURL()) == "" {
 		return g.spec().planName + " does not expose a quota endpoint (optional quota_url not configured)"
@@ -291,8 +280,6 @@ func (g *openCodeGateway[K]) ReadQuotasCondition(c contract.LocalAccount) string
 	return ""
 }
 
-// ReadQuotasConditionCode returns the structured code when
-// ReadQuotasCondition refuses.
 func (g *openCodeGateway[K]) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
 	if g.ReadQuotasCondition(c) != "" {
 		return apiv3.QuotaReadNoEndpoint
@@ -324,8 +311,13 @@ func (g *openCodeGateway[K]) ReadQuotas(c contract.LocalAccount) (*contract.Quot
 	}
 	g.mu.Unlock()
 
-	token := g.credential().Value
-	status, body, headers, err := g.fetch(endpoint, token.Reveal())
+	token := g.credential().Value.Reveal()
+	return g.refused.read(token, func() (*contract.Quotas, error) { return g.readEndpoint(endpoint, token, now) })
+}
+
+func (g *openCodeGateway[K]) readEndpoint(endpoint, token string, now time.Time) (*contract.Quotas, error) {
+	label := g.spec().label
+	status, body, headers, err := g.fetch(endpoint, token)
 	if err != nil {
 		return nil, &contract.Failure{Reason: label + " quota unreachable", Code: apiv3.QuotaReadReadFailed}
 	}
@@ -342,7 +334,7 @@ func (g *openCodeGateway[K]) ReadQuotas(c contract.LocalAccount) (*contract.Quot
 		}
 		return nil, &contract.Failure{Reason: reason, RetryAfter: retryAfter, Code: apiv3.QuotaReadReadFailed}
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
-		return nil, &contract.Failure{Reason: fmt.Sprintf("credentials refused (%d): token expired or revoked", status), Code: apiv3.QuotaReadAuthFailed}
+		return nil, &contract.Failure{Reason: fmt.Sprintf("credentials refused (%d): token expired or revoked", status), Code: apiv3.QuotaReadAuthFailed, Unauthorized: status == http.StatusUnauthorized}
 	case status >= 400:
 		return nil, &contract.Failure{Reason: fmt.Sprintf("%s quota: HTTP %d", label, status), Code: apiv3.QuotaReadReadFailed}
 	}

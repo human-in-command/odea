@@ -112,7 +112,6 @@ func TestStuckDetectorMessageNotReceivedAlertsOncePerEpisode(t *testing.T) {
 		t.Fatalf("unexpected alert line: %+v", line)
 	}
 
-	// Second pass on the same episode: no new incident, no new thread line.
 	emitted, err = detector.Evaluate(context.Background())
 	if err != nil {
 		t.Fatalf("second Evaluate: %v", err)

@@ -106,10 +106,8 @@ func (r *Reencryptor) effectiveBatchSize() int {
 	return reencryptBatchSize
 }
 
-// Run walks all payloads, one transaction per batch. It keeps no progress of
-// its own: the key id of each row is the progress, so running it again after an
-// interruption finishes the work. On error the report holds the committed
-// batches.
+// One transaction per batch. Each row's key id is the progress, so a rerun finishes an
+// interrupted pass. On error the report holds the committed batches.
 func (r *Reencryptor) Run(ctx context.Context) (ReencryptReport, error) {
 	var total ReencryptReport
 	for _, pass := range r.envelopePasses() {

@@ -1,9 +1,8 @@
 package connector
 
-// odea/session.terminate for a session this machine did not spawn —
-// contract in Odea's README (spawn and terminate section, termination
-// outside spawn): `parameters` = {mode: "outside_launch", via: key|pid,
-// tool, session_id, code, session_key, pid, cwd}.
+// odea/session.terminate for a session this machine did not spawn. Wire contract with Odea (its
+// README, termination outside spawn): parameters `mode: "outside_launch"`, `via: key|pid`, `tool`,
+// `session_id`, `code`, `session_key`, `pid`, `cwd`.
 
 import (
 	"math"
@@ -12,8 +11,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ModeOutsideLaunch: the mode of a termination outside spawn, as written in
-// the report (an opaque field of the result, unlike `parameters.mode`).
+// Written as-is in the report, as an opaque result field (unlike `parameters.mode`).
 const ModeOutsideLaunch = "outside_launch"
 
 type outsideLaunchResultData struct {
@@ -22,8 +20,6 @@ type outsideLaunchResultData struct {
 	SessionKey string `json:"session_key,omitempty"`
 }
 
-// EndFromParameters: the action's parameters, typed (zero: absent, null or
-// malformed).
 func EndFromParameters(p apiv3.TerminateParameters) contract.EndOutsideLaunch {
 	f := contract.EndOutsideLaunch{By: p.Via, SessionKey: textOf(p.SessionKey), Cwd: p.CWD, Code: p.Code}
 	if p.PID > 0 && p.PID <= math.MaxInt32 {
@@ -35,10 +31,14 @@ func EndFromParameters(p apiv3.TerminateParameters) contract.EndOutsideLaunch {
 	return f
 }
 
-// terminateOutsideLaunch: the mode must be declared (`modes` of the
-// odea/session.terminate entry, already "oui") and the tool must support
-// it; then the tool checks and stops. Done: the delivery of the session is
-// dropped.
+func terminated(tool, key string, params apiv3.TerminateParameters) *endedSession {
+	ended := &endedSession{tool: tool, key: key}
+	if params.SessionID != nil {
+		ended.session = *params.SessionID
+	}
+	return ended
+}
+
 func (c *Connector) terminateOutsideLaunch(idStr string, p apiv3.TerminateParameters, name string, o contract.Tool, e contract.Yes, via string) (*ActionResult, error) {
 	f := EndFromParameters(p)
 	if f.By != contract.ModeKey && f.By != contract.ModePID {
@@ -68,6 +68,7 @@ func (c *Connector) terminateOutsideLaunch(idStr string, p apiv3.TerminateParame
 		c.AfterTerminate(name, rendered.Key, "fin rendue par l'action "+idStr)
 	}
 	res := result("done", rendered.Detail)
+	res.ended = terminated(name, rendered.Key, p)
 	res.Data = outsideLaunchResultData{
 		Mode:       ModeOutsideLaunch,
 		Via:        f.By,

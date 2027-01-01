@@ -116,7 +116,6 @@ func (s *Service) PutConnectorPermission(ctx context.Context, actor domain.Actor
 	return saved, nil
 }
 
-// WaitPermissionAnswer long-polls PostgreSQL and EventBus for a human decision on a permission request.
 func (s *Service) WaitPermissionAnswer(ctx context.Context, actor domain.Actor, requestID string, wait time.Duration) (domain.PermissionRequest, error) {
 	pr, err := s.loadWaitablePermissionRequest(ctx, actor, requestID)
 	if err != nil {
@@ -181,8 +180,7 @@ func (s *Service) loadWaitablePermissionRequest(ctx context.Context, actor domai
 	return pr, nil
 }
 
-// refreshPermissionRequest closes a request that is due or whose session
-// ended (the connector learns it here), then marks a human decision as delivered.
+// A due or orphaned request is closed here: this is where the connector learns it.
 func (s *Service) refreshPermissionRequest(ctx context.Context, pr domain.PermissionRequest) (domain.PermissionRequest, error) {
 	cur, err := s.closeDuePermissionRequest(ctx, pr)
 	if err != nil {
@@ -226,8 +224,7 @@ func (s *Service) pollPermissionAnswer(ctx context.Context, requestID string, wa
 
 const permissionWaitMax = 25 * time.Second
 
-// DecidePermission records an owner decision on an open permission request and wakes waiting connectors.
-// requestRef may be either the opaque request_id or the numeric permission row ID used by the UI.
+// requestRef is either the opaque request_id or the numeric row ID used by the UI.
 func (s *Service) DecidePermission(ctx context.Context, actor domain.Actor, requestRef, decision, reason, inputSHA256 string) (domain.PermissionRequest, error) {
 	pr, err := s.loadDecidablePermission(ctx, actor, requestRef)
 	if err != nil {
@@ -249,8 +246,7 @@ func (s *Service) DecidePermission(ctx context.Context, actor domain.Actor, requ
 	return updated, nil
 }
 
-// publishPermissionDecided wakes the waiting connector and refreshes the owner's open screens,
-// so a thread view clears an answered permission card without a reload.
+// Also refreshes the owner's screens, so an answered permission card clears without a reload.
 func (s *Service) publishPermissionDecided(ctx context.Context, updated domain.PermissionRequest, ownerUserID int64, now time.Time) {
 	if s.bus == nil {
 		return
@@ -542,8 +538,6 @@ func (s *Service) DeleteConnectorPermission(ctx context.Context, actor domain.Ac
 	return nil
 }
 
-// publishPermissionClosed tells the connector and, when the owner is known, the owner's open screens
-// that a permission request was closed without an answer.
 func (s *Service) publishPermissionClosed(ctx context.Context, requestID, state string, ownerUserID int64, now time.Time) {
 	if s.bus == nil {
 		return

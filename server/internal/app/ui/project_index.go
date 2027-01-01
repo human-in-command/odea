@@ -16,7 +16,6 @@ func (s *Service) LoadProjectIndex(ctx context.Context, userID int64) (*domain.P
 	return s.stores.ProjectIndex.LoadProjectIndex(ctx, userID)
 }
 
-// ListSessionProjectRows returns the project fields and machine owner of sessions.
 func (s *Service) ListSessionProjectRows(ctx context.Context, sessionIDs []int64) ([]uiports.SessionProjectRow, error) {
 	if s == nil || s.stores.ProjectIndex == nil {
 		return nil, nil

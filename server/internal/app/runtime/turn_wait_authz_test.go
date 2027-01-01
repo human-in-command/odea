@@ -23,7 +23,7 @@ func TestAnnounceTurnWaitAuthZ(t *testing.T) {
 			501: {ID: 501, ThreadID: 77},
 		},
 		participants: map[[3]int64]bool{
-			{77, 20, 200}: true, // session 200 participates in thread 77
+			{77, 20, 200}: true,
 		},
 	}
 	msgSvc := messagingOn(msgRepo)
@@ -36,11 +36,9 @@ func TestAnnounceTurnWaitAuthZ(t *testing.T) {
 
 	machActor := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "devbox"}
 
-	// Non-participant session refused 403 not_participant.
 	_, err := svc.AnnounceTurnWait(ctx, machActor, 201, []int64{501}, now)
 	assertRefusal(t, err, 403, apiv3.CodeNotParticipant)
 
-	// Participant session allowed.
 	lineID, err := svc.AnnounceTurnWait(ctx, machActor, 200, []int64{501}, now)
 	if err != nil || lineID <= 0 {
 		t.Fatalf("AnnounceTurnWait for participant failed: lineID=%d err=%v", lineID, err)

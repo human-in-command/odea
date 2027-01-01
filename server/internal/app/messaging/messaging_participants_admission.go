@@ -74,8 +74,6 @@ func (s *Service) verifyTeamParticipantAdmission(ctx context.Context, threadID i
 	return nil
 }
 
-// teamAgentAvailability reports whether a non-human target agent has an
-// active team availability or a thread agent grant.
 func (s *Service) teamAgentAvailability(ctx context.Context, threadID int64, teamID *int64, target resolvedTarget) (bool, error) {
 	var available bool
 	if target.sessionID != nil && *target.sessionID > 0 {

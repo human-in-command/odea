@@ -98,10 +98,8 @@ func FilterAvailableInstallations(installations []domain.Installation, choices [
 	return declared, available, names
 }
 
-// SpawnableInstallationsByOwner returns, per active (non-retired) machine owned by
-// ownerUserID, the installations that are spawnable according to `FilterAvailableInstallations`
-// (excluding synthetic installations, `excluded`/`detected` inventory choices across tool
-// aliases, and capability-level `excluded`/`detected` states).
+// SpawnableInstallationsByOwner covers the active (non-retired) machines only;
+// FilterAvailableInstallations decides what is spawnable.
 func (s *Service) SpawnableInstallationsByOwner(ctx context.Context, ownerUserID int64) (map[int64][]domain.Installation, error) {
 	if s == nil || s.stores.Installations == nil || ownerUserID <= 0 {
 		return map[int64][]domain.Installation{}, nil
@@ -132,8 +130,6 @@ func (s *Service) SpawnableInstallationsByOwner(ctx context.Context, ownerUserID
 	return out, nil
 }
 
-// CanSpawnToolOnMachine reports whether `tool` (matching raw name or canonical alias via
-// `domain.NormalizeToolAlias`) matches any spawnable installation in `available`.
 func CanSpawnToolOnMachine(tool string, available []domain.Installation) bool {
 	raw := strings.TrimSpace(tool)
 	if raw == "" || len(available) == 0 {

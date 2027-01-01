@@ -180,7 +180,6 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 		return resp, out
 	}
 
-	// Seed platform admin operator via /api/v3/ui/setup, enroll machine, and declare a session.
 	setupResp, setupOut := doReq(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
@@ -237,7 +236,6 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 	sessID := int64(decl["session_id"].(float64))
 	sessCode := decl["code"].(string)
 
-	// 1) Push cumulative token snapshots across minutes (including same-minute increment + counter reset).
 	pushActivity := func(state string, inTok, outTok, crTok, cwTok int64, reqs int) {
 		t.Helper()
 		resp, out := doReq(http.MethodPut, "/api/v3/connector/activity", map[string]any{
@@ -301,7 +299,6 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 		t.Fatalf("expected total requests 7 (deltas), got %d", got)
 	}
 
-	// 2) Verify GET /api/v3/activity/history returns non-empty session slices for the Network 3D timeline!
 	clk.Advance(time.Minute) // now = 15:04:10 so 15:00..15:03 are all strictly < now
 	resp, histOut := doReq(http.MethodGet, "/api/v3/activity/history?since=60&step=5", nil, opCookie, nil)
 	if resp.StatusCode != http.StatusOK {
@@ -335,7 +332,6 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 		t.Fatalf("expected summed slice working_seconds 90, got %d (slices=%v)", sumSliceWork, slices)
 	}
 
-	// Verify machine filter & query validation on /api/v3/activity/history.
 	resp, emptyHist := doReq(http.MethodGet, "/api/v3/activity/history?since=60&step=5&machine=other-box", nil, opCookie, nil)
 	if resp.StatusCode != http.StatusOK || len(emptyHist["sessions"].([]any)) != 0 {
 		t.Fatalf("expected empty sessions for unmatched machine filter, got status=%d body=%v", resp.StatusCode, emptyHist)
@@ -345,7 +341,6 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 		t.Fatalf("expected 422 for out-of-range since, got %d", resp.StatusCode)
 	}
 
-	// Verify GET /api/v3/ui/overview?window_h=24 uses 30-min buckets (48 slices) aligned to grid.
 	resp, ovOut := doReq(http.MethodGet, "/api/v3/ui/overview?window_h=24", nil, opCookie, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/overview?window_h=24 status=%d body=%v", resp.StatusCode, ovOut)
@@ -355,7 +350,6 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 		t.Fatalf("expected 24h overview to have bucket_min=30 buckets=48, got %v", winObj)
 	}
 
-	// 3) Verify POST /api/v3/ui/telemetry + GET /api/v3/ui/telemetry + path logging!
 	resp, postTel := doReq(http.MethodPost, "/api/v3/ui/telemetry", map[string]any{
 		"events": []map[string]any{
 			{
@@ -393,7 +387,6 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 		t.Fatalf("expected recorded server route latencies in GET /ui/telemetry, got %v", back)
 	}
 
-	// Verify POST /api/v3/ui/telemetry/reset clears counters.
 	resp, resetTel := doReq(http.MethodPost, "/api/v3/ui/telemetry/reset", nil, opCookie, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("POST /ui/telemetry/reset status=%d body=%v", resp.StatusCode, resetTel)
@@ -403,7 +396,6 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 		t.Fatalf("expected total_events=0 after reset, got %v", resetFront)
 	}
 
-	// Verify slog HTTP logs include "path" and "ui telemetry" entries!
 	logs := logBuf.String()
 	if !strings.Contains(logs, fmt.Sprintf(`"path":"/api/v3/ui/usage"`)) {
 		t.Fatalf("expected http request log to include path '/api/v3/ui/usage', logs=%s", logs)

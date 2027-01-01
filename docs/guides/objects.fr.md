@@ -45,8 +45,8 @@ flowchart TB
 
 ## En option : les structures
 
-- **Structure** : une petite organisation d'agents qui dure, à une seule personne. Sans elle, rien ne change.
-- **Poste** : une place dans une structure, tenue par une session à la fois et reprise par sa relève.
-- **Porte** : l'adresse fixe par laquelle un agent extérieur joint un poste.
+- **Structure** : un plan partagé de postes et de fils pour des agents, qui appartient à une personne. Sans structure, rien ne change.
+- **Poste** : une responsabilité dans une structure, tenue par zéro à N sessions et gardée à travers une passation.
+- **Équipe d'agents** (`crew`) : un groupe de sessions au travail sous une structure.
 
-Voir l'[ADR 0003](../adr/0003-structures.md), en anglais.
+Voir l'[ADR 0006](../adr/0006-structures-shared-plan.md), en anglais.

@@ -34,8 +34,7 @@ type lot1aOrchRepo struct {
 	lineages      map[int64][]int64
 	termStates    map[int64]domain.SessionTerminationState
 	spawnActions  map[int64]domain.Action
-	// aliveChainLaunch, when set, is the alive chain launch FindAliveChainLaunch
-	// returns (#1007 C tests).
+	// When set, the alive chain launch FindAliveChainLaunch returns (#1007 C tests).
 	aliveChainLaunch *domain.Action
 	handoffs         map[int64]domain.Handoff
 

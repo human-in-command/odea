@@ -13,9 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The session list places each session in its space from the project index. When the index
-// cannot be read, every listed session is unreadable under a filter and the answer names
-// project_index.
 func TestUISessionListNamesAnUnreadProjectIndex(t *testing.T) {
 	h := &Handler{deps: Deps{
 		Logger: slog.Default(),

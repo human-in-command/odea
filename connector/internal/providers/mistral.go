@@ -1,21 +1,8 @@
 package providers
 
-// The Mistral account of Mistral Vibe (`vibe`).
-//
-// Quotas are read from the public billing API with the same key:
-//   GET https://api.mistral.ai/v1/billing/budget -> vibe_budget windows (usage_percentage, resets_at)
-//   GET https://api.mistral.ai/v1/billing/subscription -> plan_name, payg_enabled, vibe_payg_enabled
-//
-// The account is declared when a readable credential is present on the machine.
-// The key is read in memory only to check presence and derive a stable digest
-// identifier (`mistral:key:<hex>`): neither the key nor its prefix is ever
-// kept, logged, returned, or sent to Odea.
-//
-// Lookup order (matching Vibe's own resolution, excluding OS keyring):
-//   1. `cle_fichier` in `comptes.mistral`;
-//   2. `env_file` in `comptes.mistral`, otherwise `$VIBE_HOME/.env` (`~/.vibe/.env`);
-//   3. the environment variable (`env_var`, else `api_key_env_var` of `mistral`
-//      in `$VIBE_HOME/config.toml`, defaulting to `MISTRAL_API_KEY`).
+// Quotas come from the billing API with the same key: /v1/billing/budget and /v1/billing/subscription.
+// The key is read in memory only, to check presence and derive a digest: never kept, logged, returned or sent to Odea.
+// Lookup order matches Vibe's own resolution, minus the OS keyring: configured file, then env file, then environment variable.
 
 import (
 	"encoding/json"
@@ -42,21 +29,21 @@ const (
 	mistralSubscriptionURL = "https://api.mistral.ai/v1/billing/subscription"
 	mistralCacheTTL        = 5 * time.Minute
 	mistralHTTPTimeout     = 20 * time.Second
-	mistralMaxBody         = 256 << 10 // 256 KiB
+	mistralMaxBody         = 256 << 10
 )
 
-// Mistral: the machine's Mistral account (Mistral Vibe CLI).
 type Mistral struct {
 	conf   *config.AccountConfig
 	home   string
 	getenv func(string) string
-	// fetch: GET /v1/billing/budget and /v1/billing/subscription (replaceable by tests).
-	fetch func(url, what, key string) ([]byte, error)
+	fetch  func(url, what, key string) ([]byte, error)
 
 	mu     sync.Mutex
 	cached time.Time
 	quota  *contract.Quotas
 	err    error
+
+	refused refusedCredentials
 }
 
 func newMistral(conf *config.AccountConfig) *Mistral {
@@ -79,7 +66,6 @@ func (*Mistral) AllMeans() map[string]contract.Means {
 	}}
 }
 
-// vibeHome: `$VIBE_HOME` if set, otherwise `~/.vibe`.
 func (m *Mistral) vibeHome() string {
 	if m.getenv != nil {
 		if vh := strings.TrimSpace(m.getenv("VIBE_HOME")); vh != "" {
@@ -92,7 +78,6 @@ func (m *Mistral) vibeHome() string {
 	return filepath.Join(m.home, ".vibe")
 }
 
-// envVarName: the environment variable carrying the Mistral API key.
 func (m *Mistral) envVarName() string {
 	if m.conf != nil && !m.conf.Disabled {
 		if s := strings.TrimSpace(m.conf.EnvVar); s != "" {
@@ -109,8 +94,7 @@ func (m *Mistral) envVarName() string {
 	return mistralDefaultEnvVar
 }
 
-// credential: the API key read from configured file, Vibe's `.env`, or process
-// environment. Never stored on the struct.
+// The key is read from the configured file, Vibe's .env or the environment, and never stored on the struct.
 func (m *Mistral) credential() CredentialResult {
 	var sources []CredentialSource
 	enabled := m.conf != nil && !m.conf.Disabled
@@ -130,8 +114,7 @@ func (m *Mistral) credential() CredentialResult {
 	return FindCredential(keyFormat(mistralMaxKeyLen), sources...)
 }
 
-// MachineAccounts: declares one account only when a readable Mistral
-// credential exists on the machine. The key itself never leaves this method.
+// The key itself never leaves this method: only the account is declared.
 func (m *Mistral) MachineAccounts() ([]contract.LocalAccount, error) {
 	k := m.credential().Value.Reveal()
 	if k == "" {
@@ -151,11 +134,8 @@ func (m *Mistral) MachineAccounts() ([]contract.LocalAccount, error) {
 	}}, nil
 }
 
-// unreadableKeyAccount: Vibe is set up on this machine (its home folder exists)
-// but no key can be read. The account is returned without identity, so that the
-// connector says so once in its journal ("identity unreadable, no account
-// declared") instead of staying silent; nothing is declared to Odea. The label
-// names the places looked at, never a value.
+// Vibe is set up but no key is readable: the account is journaled once instead of staying silent,
+// and nothing is declared to Odea. The label names the places looked at, never a value.
 func (m *Mistral) unreadableKeyAccount() []contract.LocalAccount {
 	vh := m.vibeHome()
 	if vh == "" {
@@ -179,7 +159,6 @@ func (*Mistral) Identifier(c contract.LocalAccount) string {
 	return s
 }
 
-// ReadQuotasCondition: contract.ReadsQuotas — ready when a key is present.
 func (m *Mistral) ReadQuotasCondition(contract.LocalAccount) string {
 	if m.credential().Value.Reveal() == "" {
 		return "Mistral key not found (cle_fichier, env_file, VIBE_HOME/.env, or MISTRAL_API_KEY)"
@@ -187,7 +166,6 @@ func (m *Mistral) ReadQuotasCondition(contract.LocalAccount) string {
 	return ""
 }
 
-// ReadQuotasConditionCode returns the structured code when ReadQuotasCondition refuses.
 func (m *Mistral) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
 	if m.ReadQuotasCondition(c) != "" {
 		return apiv3.QuotaReadAuthFailed
@@ -195,7 +173,6 @@ func (m *Mistral) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaRe
 	return ""
 }
 
-// ReadQuotas: the last reading, run again after five minutes.
 func (m *Mistral) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -208,10 +185,22 @@ func (m *Mistral) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error) {
 		m.quota, m.err = nil, &contract.Failure{Reason: "Mistral key not found", Code: apiv3.QuotaReadAuthFailed}
 		return m.quota, m.err
 	}
-	budgetBody, budgetErr := m.fetch(mistralBudgetURL, "budget", k)
-	subBody, subErr := m.fetch(mistralSubscriptionURL, "subscription", k)
-	m.quota, m.err = MistralQuotas(budgetBody, budgetErr, subBody, subErr)
+	m.quota, m.err = m.readBilling(k)
+	if unauthorized(m.err) != nil {
+		m.cached = time.Time{}
+	}
 	return m.quota, m.err
+}
+
+func (m *Mistral) readBilling(key string) (*contract.Quotas, error) {
+	return m.refused.read(key, func() (*contract.Quotas, error) {
+		budgetBody, budgetErr := m.fetch(mistralBudgetURL, "budget", key)
+		if unauthorized(budgetErr) != nil {
+			return nil, budgetErr
+		}
+		subBody, subErr := m.fetch(mistralSubscriptionURL, "subscription", key)
+		return MistralQuotas(budgetBody, budgetErr, subBody, subErr)
+	})
 }
 
 // fetchMistral: GET /v1/billing/{budget,subscription}. The error never carries the key.
@@ -237,7 +226,7 @@ func fetchMistral(url, what, key string) ([]byte, error) {
 		}
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return nil, &contract.Failure{Reason: fmt.Sprintf("Mistral /v1/billing/%s: HTTP %d", what, resp.StatusCode), Code: apiv3.QuotaReadAuthFailed}
+		return nil, &contract.Failure{Reason: fmt.Sprintf("Mistral /v1/billing/%s: HTTP %d", what, resp.StatusCode), Code: apiv3.QuotaReadAuthFailed, Unauthorized: resp.StatusCode == http.StatusUnauthorized}
 	}
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return nil, &contract.Failure{Reason: fmt.Sprintf("Mistral /v1/billing/%s: HTTP %d", what, resp.StatusCode), Code: apiv3.QuotaReadRateLimited}
@@ -251,11 +240,8 @@ func fetchMistral(url, what, key string) ([]byte, error) {
 	return b, nil
 }
 
-// MistralQuotas (pure): builds Quotas from the two billing responses.
-// budgetBody/budgetErr from /v1/billing/budget; subBody/subErr from /v1/billing/subscription.
-// Windows keep their own name (month, day, week, 5h); unknown names are skipped.
-// A failed subscription still sends the budget windows with no plan.
-// Percentage is clamped to 0–100. Zero initial_budget or missing vibe_budget means unmeasured.
+// Zero initial_budget or no vibe_budget means unmeasured.
+// A failed subscription still sends the budget windows, with no plan.
 func MistralQuotas(budgetBody []byte, budgetErr error, subBody []byte, subErr error) (*contract.Quotas, error) {
 	// Budget error takes precedence — propagate it directly.
 	if budgetErr != nil {
@@ -280,8 +266,6 @@ func MistralQuotas(budgetBody []byte, budgetErr error, subBody []byte, subErr er
 	}, nil
 }
 
-// parseMistralBudget parses the budget response and returns quota windows.
-// Returns error for invalid JSON (read_failed), nil windows for unmeasured.
 func parseMistralBudget(budgetBody []byte) ([]contract.Window, error) {
 	if len(budgetBody) == 0 {
 		return nil, nil
@@ -334,9 +318,6 @@ func parseMistralBudget(budgetBody []byte) ([]contract.Window, error) {
 	return windows, nil
 }
 
-// parseMistralSubscription parses the subscription response and returns the
-// plan, and whether it is the free tier: the FREE plan with both pay-as-you-go
-// switches off.
 func parseMistralSubscription(subBody []byte, subErr error) (plan string, freeTier bool) {
 	if subErr != nil || len(subBody) == 0 {
 		return "", false
@@ -356,9 +337,6 @@ func parseMistralSubscription(subBody []byte, subErr error) (plan string, freeTi
 	return "", false
 }
 
-// DotEnvValue (pure): reads a single variable from a `.env` file, ignoring
-// comments and blank lines, stripping an optional `export ` prefix and
-// matching single or double quotes.
 func DotEnvValue(content, name string) string {
 	if name == "" {
 		return ""
@@ -387,8 +365,6 @@ func DotEnvValue(content, name string) string {
 	return ""
 }
 
-// VibeConfigAPIKeyEnvVar (pure): reads `api_key_env_var` from the `mistral`
-// `[[providers]]` block of Vibe's `config.toml`, returning "" if not set.
 func VibeConfigAPIKeyEnvVar(config string) string {
 	inProviders := false
 	curName := ""

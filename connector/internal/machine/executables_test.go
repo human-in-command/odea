@@ -19,8 +19,6 @@ func writeProgram(t *testing.T, mode os.FileMode, parts ...string) string {
 	return p
 }
 
-// Windows: a regular file is enough (os.Stat sets no execution bit there);
-// elsewhere, the execution bit is required.
 func TestExecutableMode(t *testing.T) {
 	if !ExecutableMode(0o666, "windows") || !ExecutableMode(0o444, "windows") {
 		t.Error("Windows: a regular file is executable")
@@ -39,7 +37,6 @@ func TestKnownExecutableWindows(t *testing.T) {
 	if p := KnownExecutable(home, name, "windows"); p != "" {
 		t.Fatalf("nothing installed: %q", p)
 	}
-	// The extensionless script npm leaves beside its launcher is not one.
 	writeProgram(t, 0o755, home, "AppData", "Roaming", "npm", name)
 	if p := KnownExecutable(home, name, "windows"); p != "" {
 		t.Fatalf("a script without extension: %q", p)
@@ -64,7 +61,6 @@ func TestKnownExecutableNewestNode(t *testing.T) {
 	}
 }
 
-// A tool installed while the service runs is found by the next lookup.
 func TestFindExecutableOutsidePath(t *testing.T) {
 	const name = "odea-test-tool"
 	home := t.TempDir()

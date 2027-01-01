@@ -1,10 +1,6 @@
 package machine
 
-// CommandWithTimeout: the common utility for a time-bounded subprocess. The
-// timeout cancels the context: the process is killed as with any exceeded
-// `exec.CommandContext`; stdin, stdout, `Dir`, `Env` stay the caller's
-// choice. `fin`: to be `defer`red, releases the context without waiting for
-// the timeout if it was not used.
+// fin must be deferred: it releases the context's timer when the timeout was not used.
 
 import (
 	"context"

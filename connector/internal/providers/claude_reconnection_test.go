@@ -6,8 +6,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// An account whose CLI must run `claude login` again says so in plain words
-// in its condition (capabilities) and in its read error.
 func TestAnthropicReadableReconnection(t *testing.T) {
 	c := contract.LocalAccount{Provider: "anthropic"}
 	a := &Anthropic{login: fakeLoginReader{redo: func(string) string { return "reconnection needed (claude login)" }}}

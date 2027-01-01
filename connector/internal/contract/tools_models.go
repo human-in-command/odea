@@ -6,28 +6,18 @@ import (
 	"odea/connector/internal/config"
 )
 
-// SubCapabilities: optional, the sub-capabilities (`modes`) an adapter holds
-// for a present capability, in its context; nil: none.
 type SubCapabilities interface {
 	Modes(id string, ctx any) []string
 }
 
-// ModelCatalog: optional, without capability: the models the tool
-// accepts at the spawn of a session (`--model` for Claude Code, the `model`
-// field of session/create for ZCode), MaxModels at most, identifiers in the
-// tool's dialect — what the connector declares (field `modeles` of the
-// installation) and checks again at spawn. Dynamic when the tool allows it,
-// static fallback otherwise.
+// Identifiers in the tool's dialect, at most MaxModels; the connector declares them and checks them again at spawn.
+// Dynamic when the tool allows it, the static fallback otherwise.
 type ModelCatalog interface {
 	CatalogModels() []CatalogModel
 }
 
-// AccountProvider: optional, without capability: the provider of the single
-// subscription account this tool's installation draws on ("": none known, or
-// several accounts). The connector wires it before reading the catalogue, so
-// a tool that serves several providers lists the models of the account
-// actually configured on this machine. Rules that depend on the account
-// (zero-cost and the like) stay keyed by the account's provider.
+// Provider of the single account this installation uses ("": none, or several).
+// Rules that depend on the account stay keyed by its provider.
 type AccountProvider interface {
 	WireAccountProvider(provider string)
 }
@@ -38,8 +28,6 @@ type MultiAccountCatalog interface {
 	CatalogModelsForAccount(spec AccountCatalogSpec) []CatalogModel
 }
 
-// CatalogReader provides read-only model catalog resolution backed by the
-// server catalog snapshot (GET /api/v3/connector/catalog).
 type CatalogReader interface {
 	ContextWindow(model string) int
 	IsRetired(tool, model string) bool
@@ -47,21 +35,14 @@ type CatalogReader interface {
 	QuotaScope(tool, model, provider string) string
 }
 
-// CatalogConsumer is an optional adapter interface wired by the connector with
-// its shared CatalogReader.
 type CatalogConsumer interface {
 	WireCatalog(CatalogReader)
 }
 
-// ParallelAccounts: optional, without capability: declares whether the tool
-// adapter can run sessions against multiple distinct accounts in parallel on
-// the same machine installation without cross-account interference.
 type ParallelAccounts interface {
 	SupportsParallelAccounts() bool
 }
 
-// ToolSupportsParallelAccounts reports whether t declares support for running
-// multiple distinct accounts in parallel on the same machine installation.
 func ToolSupportsParallelAccounts(t Tool) bool {
 	if p, ok := t.(ParallelAccounts); ok {
 		return p.SupportsParallelAccounts()
@@ -74,12 +55,7 @@ func ToolSupportsParallelAccounts(t Tool) bool {
 // whole declaration would be refused with a 422.
 const MaxModelWindow = 100_000_000
 
-// ConfModels: the catalogue set in the machine's configuration (the
-// tool's section, key "models" / "modeles") — the static fallback wanted by the
-// user ("at worst we will set it statically"): a bare string or a described
-// entry `{id, label?, default?, window?}`, like the declaration on the server
-// side (the window of the fallback can be set by hand). nil: nothing set
-// (the dynamic catalogue serves).
+// Static fallback catalogue from the config (keys models or modeles): a bare string or {id, label?, default?, window?}, as on the server.
 func ConfModels(conf *config.ToolConfig) []CatalogModel {
 	if conf == nil || len(conf.Models) == 0 {
 		return nil

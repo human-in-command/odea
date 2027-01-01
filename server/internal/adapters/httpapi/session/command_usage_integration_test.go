@@ -71,7 +71,6 @@ func TestCommandUsageFromConnectorToAdmin(t *testing.T) {
 		t.Fatalf("agents %+v", w.ByAgent)
 	}
 
-	// The window follows the clock: 10 days later, only the 30 days see them.
 	h.Clk.Current = h.Clk.Current.AddDate(0, 0, 10)
 	later := read()
 	if later.Window7d.Totals.Uses != 0 || later.Window30d.Totals.Uses != 18 {
