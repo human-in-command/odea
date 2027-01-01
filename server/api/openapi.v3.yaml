@@ -44742,10 +44742,8 @@ components:
           type: string
           enum:
             - edit_draft
-            - install
             - remove
             - replace
-            - switch_mode
             - validate
         seats:
           type:

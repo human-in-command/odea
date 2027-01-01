@@ -15,7 +15,7 @@ type heldWait struct {
 
 func (s *Service) waitsOf(ctx context.Context, ownerUserID int64, change crewChange, isNow bool) (map[int64]domain.CrewWait, error) {
 	waits := map[int64]domain.CrewWait{}
-	if change.record.Gesture == domain.CrewChangeSwitchMode {
+	if !domain.WaitingGesture(change.record.Gesture).Valid() {
 		return waits, nil
 	}
 	for _, move := range change.moves {

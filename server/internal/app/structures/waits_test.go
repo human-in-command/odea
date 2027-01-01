@@ -91,6 +91,20 @@ func TestARemovedSeatIsReadyThenLeaves(t *testing.T) {
 	}
 }
 
+func TestADraftThatACrewFollowsWaitsToo(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	structure := created(t, service, alice, twoSeatDraft(""))
+	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	store.seat(1, "billing", 52)
+	shown, err := service.Save(ctx, alice, structure, 1, withoutBilling(), false)
+	if err != nil || shown.Crews[0].Waiting == nil || shown.Crews[0].Waiting.Gesture != domain.CrewChangeEditDraft || store.crews[0].Version != 1 {
+		t.Fatalf("edited draft = %+v, %v", shown.Crews, err)
+	}
+}
+
 func TestASeatThatLeavesAThreadIsAskedOnce(t *testing.T) {
 	service, store := benchWithAHeldCrew(t)
 	ctx := context.Background()

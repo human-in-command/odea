@@ -6417,7 +6417,7 @@ export interface CrewAwaitedSeatJSON {
 /** Go: odea/server/internal/adapters/httpapi/httpx.CrewWaitingChangeJSON */
 export interface CrewWaitingChangeJSON {
   change_id: number;
-  gesture: DomainCrewChangeGesture;
+  gesture: DomainWaitingGesture;
   structure_id: number;
   version: number;
   since: string;
@@ -8176,6 +8176,9 @@ export interface DomainUsageReasoningSlice {
   requests_measure: Apiv3MeasureState;
   bars: [number, number, number, number, number][] | null;
 }
+
+/** Go: odea/server/internal/domain.WaitingGesture */
+export type DomainWaitingGesture = 'edit_draft' | 'remove' | 'replace' | 'validate';
 
 /** Go: odea/server/internal/domain.WaitingTurnEvent */
 export interface DomainWaitingTurnEvent {

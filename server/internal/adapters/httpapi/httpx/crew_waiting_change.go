@@ -7,12 +7,12 @@ import (
 )
 
 type CrewWaitingChangeJSON struct {
-	ChangeID    int64                    `json:"change_id"`
-	Gesture     domain.CrewChangeGesture `json:"gesture"`
-	StructureID int64                    `json:"structure_id"`
-	Version     int                      `json:"version"`
-	Since       time.Time                `json:"since"`
-	Seats       []CrewAwaitedSeatJSON    `json:"seats"`
+	ChangeID    int64                 `json:"change_id"`
+	Gesture     domain.WaitingGesture `json:"gesture"`
+	StructureID int64                 `json:"structure_id"`
+	Version     int                   `json:"version"`
+	Since       time.Time             `json:"since"`
+	Seats       []CrewAwaitedSeatJSON `json:"seats"`
 }
 
 func CrewWaitingChangeOf(waiting *domain.WaitingCrewChange) *CrewWaitingChangeJSON {
@@ -20,7 +20,7 @@ func CrewWaitingChangeOf(waiting *domain.WaitingCrewChange) *CrewWaitingChangeJS
 		return nil
 	}
 	shown := CrewWaitingChangeJSON{
-		ChangeID: waiting.ChangeID, Gesture: waiting.Gesture, StructureID: waiting.StructureID, Version: waiting.Version,
+		ChangeID: waiting.ChangeID, Gesture: domain.WaitingGesture(waiting.Gesture), StructureID: waiting.StructureID, Version: waiting.Version,
 		Since: waiting.Since.UTC(), Seats: make([]CrewAwaitedSeatJSON, 0, len(waiting.Seats)),
 	}
 	for _, seat := range waiting.Seats {
