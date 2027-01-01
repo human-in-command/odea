@@ -108,6 +108,9 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	if err != nil {
 		return domain.Block{}, err
 	}
+	if err := s.observeAskedChoice(ctx, actor, threadID, deck.ID, choices); err != nil {
+		return domain.Block{}, err
+	}
 	if err := s.ensureAddBlockAttachment(ctx, threadID, attIDPtr); err != nil {
 		return domain.Block{}, err
 	}

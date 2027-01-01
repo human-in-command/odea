@@ -29,6 +29,7 @@ type Facts struct {
 	LastTool        string
 	Provider        string
 	RateLimited     bool
+	ShortWait       bool
 	// PlanExhausted: a fact the tool read, never the words of the cause read again.
 	PlanExhausted bool
 	// The delay the output asked for (Retry-After header); the queue's backoff honors it over its fixed step.

@@ -506,6 +506,18 @@ func TestAWakeUpWithoutAReceiverIsForEveryoneInTheThread(t *testing.T) {
 	})
 }
 
+func TestAPauseNeverStopsARequestBetweenTwoAgentsWithoutASeat(t *testing.T) {
+	asking := CrewMember{Party: PlanPartyOwnerAgents, Account: ownerAccount, Lineage: 801}
+	asked := CrewMember{Party: PlanPartyOwnerAgents, Account: ownerAccount, Lineage: 802}
+	shared := openedThread("", asking, asked)
+	paused := func(crew *CrewSituation) { crew.Absences = []CrewAbsence{{Seat: "right"}} }
+	checkGestures(t, StructureGestureWake, []judgedGesture{
+		{"where a seat takes part", paused, StructureGesture{By: asking, Target: asked, Thread: shared}, sayYes, StructureReasonForeseen, ""},
+		{"to the seat", paused, StructureGesture{By: asking, Target: leftMember, Thread: shared}, sayNo, StructureReasonCrewPaused, ""},
+		{"to everyone", paused, StructureGesture{By: asking, Thread: shared}, sayNo, StructureReasonCrewPaused, ""},
+	})
+}
+
 func TestAnUnknownLevelNeverFits(t *testing.T) {
 	forget := func(crew *CrewSituation) {
 		for index := range crew.Sessions {

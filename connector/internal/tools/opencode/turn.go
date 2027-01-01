@@ -273,6 +273,33 @@ func (r Result) RetryDelay(failures int) time.Duration {
 	return min(d, 10*time.Minute)
 }
 
+const shortWaitMax = 5 * time.Minute
+
+var retryInRe = regexp.MustCompile(`(?i)\bretry in ((?:[0-9]+(?:\.[0-9]+)?(?:ms|h|m|s))+)`)
+
+func retryInText(message string) time.Duration {
+	parts := retryInRe.FindStringSubmatch(message)
+	if parts == nil {
+		return 0
+	}
+	delay, err := time.ParseDuration(parts[1])
+	if err != nil || delay < 0 {
+		return 0
+	}
+	return delay
+}
+
+func isShortWait(delay time.Duration) bool { return delay > 0 && delay <= shortWaitMax }
+
+func (r Result) AnnouncedDelay() time.Duration {
+	if r.RetryAfter > 0 || !r.RateLimited() {
+		return r.RetryAfter
+	}
+	return retryInText(r.ErrMessage)
+}
+
+func (r Result) ShortWait() bool { return r.RateLimited() && isShortWait(r.AnnouncedDelay()) }
+
 func parseRetryAfterHeaders(headers map[string]string, now time.Time) time.Duration {
 	for k, v := range headers {
 		if strings.EqualFold(strings.TrimSpace(k), "retry-after") {

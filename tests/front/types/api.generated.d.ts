@@ -9237,6 +9237,7 @@ export interface SessionUiUsageNamedGroup {
 export interface SessionUiUsageResponse {
   totals: SessionUiUsageTotals;
   sessions: SessionUiUsageSessionItem[] | null;
+  sessions_omitted: number;
   repositories: SessionUiUsageNamedGroup[] | null;
   threads: SessionUiUsageThreadGroup[] | null;
   models: SessionUiUsageModelGroup[] | null;
@@ -12966,6 +12967,8 @@ export interface Routes {
   'POST /api/v3/ui/crews/{crew_id}/mode': StructuresStructureJSON;
   'POST /api/v3/ui/crews/{crew_id}/remove': StructuresStructureJSON;
   'POST /api/v3/ui/crews/{crew_id}/replace': StructuresStructureJSON;
+  'POST /api/v3/ui/crews/{crew_id}/seats/{seat_key}/launch': Apiv3LaunchResult;
+  'POST /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions': StructuresStructureJSON;
   'POST /api/v3/ui/decision-delegations': UiDecisionDelegationItemJSON;
   'POST /api/v3/ui/documents/file': UiFileDocumentsResponseJSON;
   'POST /api/v3/ui/documents/new': UiTakeOutDocumentsResponseJSON;
