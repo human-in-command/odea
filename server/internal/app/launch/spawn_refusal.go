@@ -262,6 +262,7 @@ func formatSpawnRefusalMessage(role, machine, tool, model, reason, reasonCode st
 	}
 	ev.Label, ev.Path, ev.Provider = text(details.Label), text(details.Path), text(details.Provider)
 	ev.Repository, ev.ResetsAt = text(details.Repository), text(details.ResetsAt)
+	ev.TestedMin, ev.TestedMax, ev.ToolVersion = text(details.TestedMin), text(details.TestedMax), text(details.ToolVersion)
 	return content, ev
 }
 

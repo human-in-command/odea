@@ -1,6 +1,6 @@
 import { applyGesture, type GestureEffect, type GestureEvent, type GestureState, type Refusal } from './decks-gestures-pure.ts';
 import { documentFeedbackPath } from './decks-review-pure.ts';
-import { onVersion } from './decks-version-pure.ts';
+import { onVersion, sendPath } from './decks-version-pure.ts';
 import type { Anchor } from './decks-anchors-pure.ts';
 import { listPath } from '../documents/documents-paths-pure.ts';
 
@@ -45,7 +45,7 @@ export function createGestures({ state, tid, docId, ports }: GestureRun): (event
       case 'post_document_remark':
         return outcome(() => ports.remark!(null, null, effect.text), () => ({ type: 'document_remark_confirmed', drafts }), sendRefused);
       case 'post_feedback':
-        return outcome(() => ports.post!(onVersion(documentFeedbackPath(tid!, docId!), effect.round), { action: 'send' }),
+        return outcome(() => ports.post!(sendPath(documentFeedbackPath(tid!, docId!), effect.round, effect.told), { action: 'send' }),
           (reply) => ({ type: 'feedback_confirmed', reply }), sendRefused);
       case 'post_list':
         return outcome(() => ports.post!(onVersion(listPath(effect.action), effect.round), { ids: [docId!] }),

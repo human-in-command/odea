@@ -1,7 +1,7 @@
 
 import { api, clear, h } from '../core/core.ts';
 import { threadReopenPath } from './decks-pure.ts';
-import { versionLine } from './decks-version-pure.ts';
+import { releaseHeld, versionLine } from './decks-version-pure.ts';
 import { readerGesture } from './decks-answer-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 
@@ -28,11 +28,8 @@ function drawRoundTabsOf(ctx: DeckReviewCtx) {
   const go = (text: string, selected: number | null, release = false) => {
     const b = h('button', { class: 'chip trv-round-tab', type: 'button', text });
     b.addEventListener('click', () => {
+      if (release) releaseHeld(state);
       state.selectedRound = selected;
-      if (release) {
-        state.heldRound = null;
-        state.doc = null;
-      }
       state.sig = '';
       read();
     });

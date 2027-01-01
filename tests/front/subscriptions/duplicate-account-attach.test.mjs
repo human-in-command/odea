@@ -65,7 +65,7 @@ function createFakeDom(fetchHandler) {
     async dispatchEvent(ev) {
       for (const fn of this.listeners[ev.type] || []) await fn(ev);
     }
-    click() { return this.dispatchEvent({ type: 'click', target: this, currentTarget: this }); }
+    click() { if (this.disabled || this.getAttribute?.('disabled') != null) return; return this.dispatchEvent({ type: 'click', target: this, currentTarget: this }); }
     matches(sel) {
       if (sel.startsWith('.')) return this.classList.contains(sel.slice(1));
       if (sel.startsWith('#')) return this.id === sel.slice(1);

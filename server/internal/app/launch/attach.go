@@ -93,6 +93,7 @@ type spawnAttachResult struct {
 	joinMsgID          int64
 	threadID           int64
 	handoffCompleted   bool
+	code               string
 	completedHandoffID int64
 	transferredThreads []domain.HandoffTransferredThread
 }
@@ -111,6 +112,7 @@ func (s *Service) attachSpawnedSession(ctx context.Context, act domain.Action, s
 	if err != nil || !result.attached {
 		return err
 	}
+	sess.Code = result.code
 	s.publishSpawnAttachNotifications(ctx, act, sess, result, now)
 	if result.handoffCompleted {
 		s.handoffs.AfterHandoffAttached(ctx, result.completedHandoffID, sess, now)
@@ -150,6 +152,14 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	if txErr != nil {
 		return result, txErr
 	}
+	if result.handoffCompleted && s.sessions != nil {
+		relay, err := s.sessions.GetSessionByID(txCtx, sess.ID)
+		if err != nil {
+			return result, err
+		}
+		sess.Code = relay.Code
+	}
+	result.code = sess.Code
 	spawnRole := strings.TrimSpace(params.Role)
 	if !result.handoffCompleted && sess.Role == "" && spawnRole != "" && !strings.ContainsAny(spawnRole, "\r\n") && len([]rune(spawnRole)) <= 60 && s.sessions != nil {
 		if _, txErr = s.stores.SessionMetadata.PatchSession(txCtx, sess.ID, &spawnRole, false, now); txErr != nil {

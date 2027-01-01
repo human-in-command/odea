@@ -104,7 +104,7 @@ func (*Codex) Label() string       { return "Codex" }
 func (*Codex) Providers() []string { return []string{"openai"} }
 
 func (*Codex) TestedRange() toolcompat.VersionRange {
-	return toolcompat.VersionRange{Min: "0.160.0", Max: "0.199.99"}
+	return toolcompat.Tested(Tool)
 }
 
 func (*Codex) ExecutableName() string { return "codex" }

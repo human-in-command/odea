@@ -109,21 +109,22 @@ type ThreadMeta struct {
 
 // LaunchSessionInput describes a UI-initiated session launch or liaison spawn.
 type LaunchSessionInput struct {
-	ThreadID         int64
-	Machine          string
-	Tool             string
-	Repo             string
-	CWD              string
-	Role             string
-	Brief            string
-	Model            string
-	Level            string
-	ToolAccountID    *int64
-	Reasoning        string
-	Isolation        string
-	AvailabilityID   *int64
-	ConfirmExhausted bool
-	ConfirmRunning   bool
+	ThreadID               int64
+	Machine                string
+	Tool                   string
+	Repo                   string
+	CWD                    string
+	Role                   string
+	Brief                  string
+	Model                  string
+	Level                  string
+	ToolAccountID          *int64
+	Reasoning              string
+	Isolation              string
+	AvailabilityID         *int64
+	ConfirmExhausted       bool
+	ConfirmUntestedVersion bool
+	ConfirmRunning         bool
 }
 
 // LaunchSessionResult summarizes an orchestrated session launch for UI handlers.

@@ -59,7 +59,7 @@ func (*IDE) ShortName() string { return IDETool }
 func (*IDE) Label() string     { return "Cursor (IDE)" }
 
 func (*IDE) TestedRange() toolcompat.VersionRange {
-	return toolcompat.VersionRange{Min: "3.0.0", Max: "3.99.99"}
+	return toolcompat.Tested(IDETool)
 }
 
 // Not measured: what Cursor's box carries at the head of the first turn is not known.
