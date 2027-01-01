@@ -43,7 +43,7 @@
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys > .pt-cwho .pt-cfil { flex: 1 0 calc(100% - 19px); max-width: calc(100% - 19px); }
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-copt,
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-reply .btn.primary { min-height: 44px; width: 100%; }
-  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys > .p2-scroll-body { display: block; overflow-y: auto; }
+  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys > .p2-scroll-body { display: block; overflow-y: auto; flex: 1 1000 auto; }
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-text { overflow: visible; }
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-side { min-height: 0; max-height: calc(var(--p2-card-h, 520px) * 0.62); overflow-y: auto; }
   .pt-fr-sys .p2-reading-fade { display: none; }

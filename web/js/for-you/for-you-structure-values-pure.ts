@@ -1,6 +1,6 @@
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
-import { duration, levelRange, limitText, partyName, wakeupLabel } from '../structures/structure-model-pure.ts';
-import type { Plan, PlanThread, Seat } from '../structures/structure-model-pure.ts';
+import { documentName, duration, levelRange, limitText, partyName, wakeupLabel } from '../structures/structure-model-pure.ts';
+import type { Documents, Plan, PlanThread, Seat } from '../structures/structure-model-pure.ts';
 
 export const listed = (names: readonly string[]): string =>
   new Intl.ListFormat(currentAppLanguage(), { type: 'conjunction' }).format(names);
@@ -43,7 +43,7 @@ function endText(thread: PlanThread, plan: Plan): string {
   return tp('structures.end_after_answer', { names: names.join(', ') });
 }
 
-const THREAD: Record<string, (thread: PlanThread, plan: Plan) => string> = {
+const THREAD: Record<string, (thread: PlanThread, plan: Plan, documents: Documents) => string> = {
   name: (thread) => thread.name,
   goal: (thread) => thread.goal || '—',
   participants: (thread, plan) => joined(thread.participants.map((participant) => (participant.entry === 'may_enter'
@@ -51,7 +51,7 @@ const THREAD: Record<string, (thread: PlanThread, plan: Plan) => string> = {
   woken_by_all: (thread, plan) => joined(thread.participants.filter((participant) => participant.woken_by_all)
     .map((participant) => partyName(participant, plan))),
   wakeups: (thread, plan) => joined((thread.wakeups || []).map((wakeup) => `${wakeupLabel(wakeup, plan)} · ${wakeup.text}`)),
-  documents: (thread) => joined(thread.documents || []),
+  documents: (thread, _plan, documents) => joined((thread.documents || []).map((key) => documentName(key, documents))),
   end: endText,
 };
 
@@ -66,13 +66,14 @@ export function settingsOfNew(object: Subject): readonly string[] {
   return SETTINGS_OF_NEW[object === 'seat' ? 'seat' : 'thread'];
 }
 
-export function settingText(plan: Plan | undefined, object: string, key: string | undefined, field: string): string | undefined {
-  if (!plan) return undefined;
+export function settingText(version: { plan: Plan; documents: Documents } | undefined, object: string, key: string | undefined, field: string): string | undefined {
+  if (!version) return undefined;
+  const { plan, documents } = version;
   if (object === 'seat') {
     const seat = plan.seats.find((item) => item.key === key);
     return seat && SEAT[field]?.(seat, plan);
   }
   if (object !== 'thread' && object !== 'template') return undefined;
   const thread = (object === 'thread' ? plan.threads : plan.templates)?.find((item) => item.key === key);
-  return thread && THREAD[field]?.(thread, plan);
+  return thread && THREAD[field]?.(thread, plan, documents);
 }

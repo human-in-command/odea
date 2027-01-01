@@ -7,7 +7,8 @@ import { systemViews } from '../../../web/js/for-you/for-you-system-pure.ts';
 
 setAppLanguage('en');
 
-const plan = (heldBy) => ({ seats: [{ key: 'dev', name: 'Developer', held_by: heldBy }], threads: [], templates: [] });
+const version = (plan, more = {}) => ({ plan, name: 'Support', purpose: 'Answers', documents: {}, ...more });
+const plan = (heldBy) => version({ seats: [{ key: 'dev', name: 'Developer', held_by: heldBy }], threads: [], templates: [] });
 const limit = { kind: 'edited', object: 'seat', key: 'dev', field: 'held_by', effect: '' };
 const card = (more = {}) => ({
   id: 3, gesture: 'edit_draft', structure_id: 5, structure_name: 'Support', reason: 'Opening',
@@ -65,7 +66,7 @@ const seat = (more = {}) => ({ key: 'dev', name: 'Developer', levels: { highest:
   questions_owner: false, answer_within: '1h', sessions_end: 'when_stopped', ...more });
 const change = (field, object = 'seat', key = 'dev', kind = 'edited') => ({ kind, object, key, field, effect: '' });
 const comparing = (changes, before, after) => card({ comparison: { effect: '', changes, ready: [] }, plans: { before, after } });
-const seats = (...list) => ({ seats: list, threads: [], templates: [] });
+const seats = (...list) => version({ seats: list, threads: [], templates: [] });
 
 test('each setting shows its real value before and after', () => {
   const rows = requestRows(comparing([change('levels'), change('questions_owner'), change('reinforce_at')],
@@ -100,6 +101,30 @@ test('the counts are filled in, and an install names the repository', () => {
   assert.equal(tn('structures.req_waiting', 2), '2 decisions are waiting for you');
   assert.match(first({ gesture: 'install', setup: { name: 'Crew', repository_id: 4, mode: 'block' }, repository: 'ledger' }),
     /for the repository ledger\./);
+});
+
+test('a default document and the structure itself show what they become', () => {
+  const changes = [change('default', 'document', 'rules'), change(undefined, 'document', 'added', 'added'),
+    change(undefined, 'document', 'gone', 'removed'), change('name', 'structure', ''), change('purpose', 'structure', '')];
+  const documents = (rules, more) => ({ rules: { id: 1, title: rules }, ...more });
+  const before = version(seats().plan, { documents: documents('Rules 2026', { gone: { id: 2 } }) });
+  const after = version(seats().plan, { name: 'Support France', purpose: 'Helps', documents: documents('Rules 2027', { added: { id: 3, title: 'Guide' } }) });
+  assert.deepEqual(requestRows(comparing(changes, before, after)).slice(0, 5).map((row) => [row.label, row.before, row.after]), [
+    ['Document rules', 'Rules 2026', 'Rules 2027'], ['Document added', '—', 'Guide'], ['Document gone', '#2', '—'],
+    ['The structure · Name', 'Support', 'Support France'], ['The structure · What it is for', 'Answers', 'Helps']]);
+});
+
+test('installing and removing say nothing of the structure, which does not change', () => {
+  const changes = [change('name', 'structure', ''), change('purpose', 'structure', '')];
+  for (const gesture of ['install', 'remove']) {
+    const shown = { ...comparing(changes, undefined, seats()), gesture, crews: [] };
+    assert.equal(requestRows(shown).length, 1);
+  }
+});
+
+test('an install whose repository could not be read says so', () => {
+  assert.match(first({ gesture: 'install', setup: { name: 'Crew', repository_id: 4, mode: 'block' } }),
+    /for a repository whose name could not be read\./);
 });
 
 test('unreadable plans give no dashes, only the totals', () => {

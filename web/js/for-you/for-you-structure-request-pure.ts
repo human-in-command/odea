@@ -1,10 +1,11 @@
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import type { ForYouStructureRequestJSON, DomainCrewHeldSeats, StructureDifferenceJSON } from '../../../tests/front/types/api.generated.js';
-import type { Plan } from '../structures/structure-model-pure.ts';
+import type { Documents, Plan } from '../structures/structure-model-pure.ts';
 import { listed, settingText, settingsOfNew } from './for-you-structure-values-pure.ts';
 import type { Subject } from './for-you-structure-values-pure.ts';
 
-export type StructureRequestCard = ForYouStructureRequestJSON & { plans?: { before?: Plan; after?: Plan }; repository?: string };
+export interface Version { plan: Plan; name: string; purpose: string; documents: Documents }
+export type StructureRequestCard = ForYouStructureRequestJSON & { plans?: { before?: Version; after?: Version }; repository?: string };
 export interface ChangeRow { label: string; before: string; after: string }
 
 type Count = number | 'unlimited';
@@ -19,10 +20,10 @@ const FIELDS: Record<string, string> = {
 };
 
 const count = (value: Count): string => (value === 'unlimited' ? tp('structures.unlimited') : String(value));
-const planOf = (card: StructureRequestCard): Plan | undefined => card.plans?.after || card.plans?.before;
+const planOf = (card: StructureRequestCard): Plan | undefined => (card.plans?.after || card.plans?.before)?.plan;
 
 function nameIn(card: StructureRequestCard, change: StructureDifferenceJSON): string {
-  for (const plan of [card.plans?.after, card.plans?.before]) {
+  for (const plan of [card.plans?.after?.plan, card.plans?.before?.plan]) {
     const list = change.object === 'seat' ? plan?.seats : change.object === 'thread' ? plan?.threads : plan?.templates;
     const found = list?.find((item) => item.key === change.key)?.name;
     if (found) return found;
@@ -31,7 +32,7 @@ function nameIn(card: StructureRequestCard, change: StructureDifferenceJSON): st
 }
 
 const holders = (card: StructureRequestCard, key: string | undefined, side: 'before' | 'after'): Count | undefined =>
-  card.plans?.[side]?.seats.find((seat) => seat.key === key)?.held_by;
+  card.plans?.[side]?.plan.seats.find((seat) => seat.key === key)?.held_by;
 
 function onlyLimit(card: StructureRequestCard): { seat: string; before: string; after: string } | null {
   const [change, ...others] = card.comparison.changes || [];
@@ -71,7 +72,9 @@ function whatChanges(card: StructureRequestCard): string {
     return tn('structures.req_changes', (card.comparison.changes || []).length);
   }
   if (card.gesture === 'replace' || card.gesture === 'remove') return byCrews(`structures.req_what_${card.gesture}`, card);
-  if (card.gesture === 'install' && card.repository) return tp('structures.req_what_install_in', values(card));
+  if (card.gesture === 'install' && card.setup?.repository_id !== undefined) {
+    return tp(card.repository ? 'structures.req_what_install_in' : 'structures.req_what_install_unread', values(card));
+  }
   return tp(`structures.req_what_${card.gesture}`, values(card));
 }
 
@@ -113,7 +116,26 @@ function labelOf(card: StructureRequestCard, change: StructureDifferenceJSON, fi
   return [subject, setting].filter(Boolean).join(' · ');
 }
 
+function documentTitle(version: Version | undefined, key: string): string {
+  const pinned = version?.documents[key];
+  return pinned ? pinned.title || `#${pinned.id}` : '—';
+}
+
+function aboutRows(card: StructureRequestCard, change: StructureDifferenceJSON): ChangeRow[] | null {
+  const { object, key = '', field } = change;
+  const { before, after } = card.plans || {};
+  if (object === 'document') {
+    return [{ label: labelOf(card, change, undefined), before: documentTitle(before, key), after: documentTitle(after, key) }];
+  }
+  if (object !== 'structure') return null;
+  if (card.gesture === 'install' || card.gesture === 'remove') return [];
+  if (field !== 'name' && field !== 'purpose') return null;
+  return [{ label: labelOf(card, change, field), before: before?.[field] || '—', after: after?.[field] || '—' }];
+}
+
 function changeRows(card: StructureRequestCard, change: StructureDifferenceJSON): ChangeRow[] {
+  const about = aboutRows(card, change);
+  if (about) return about;
   const { object, key, field, kind } = change;
   if (field) {
     const before = settingText(card.plans?.before, object, key, field);
