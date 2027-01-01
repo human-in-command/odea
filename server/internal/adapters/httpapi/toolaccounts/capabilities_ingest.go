@@ -193,10 +193,8 @@ func withAcceptedAccess(caps map[string]json.RawMessage, accepted *[]apiv3.Accep
 	return out, nil
 }
 
-// withInstallationMCP stores the installation's MCP declaration under
-// `mcp` in its capabilities. A declaration outside the closed lists is
-// dropped, as is one with no mode: the stored value is always readable by
-// GET /api/v3/machines. Server names are sorted and deduplicated.
+// A declaration outside the closed lists, or with no mode, is dropped: the stored
+// value is always readable by GET /api/v3/machines.
 func withInstallationMCP(caps map[string]json.RawMessage, mcp *apiv3.InstallationMCP) (map[string]json.RawMessage, error) {
 	clean := mcp.Normalized()
 	if clean == nil {

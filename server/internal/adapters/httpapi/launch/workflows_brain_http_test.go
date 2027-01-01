@@ -108,7 +108,6 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 		srv.Close()
 	})
 
-	// Setup owner & enroll machine.
 	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
@@ -165,7 +164,6 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 	_ = json.Unmarshal(tokBody, &tokOut)
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
-	// Declare two sessions on host-one.
 	declResp, declBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":        "worker-one",
 		"agent_type":  "gemini",
@@ -200,7 +198,6 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 	}
 	_ = json.Unmarshal(declBody2, &succOut)
 
-	// 1. P0-01 via HTTP: manual compaction action must never be returned by connector actions poll.
 	t.Run("ConnectorActionsPollNeverClaimsCompact", func(t *testing.T) {
 		var compactID int64
 		if err := pool.QueryRow(ctx, `
@@ -233,7 +230,6 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 		}
 	})
 
-	// 2. P0-06: handoffToJSON emits feedback (silent), and idle metrics trigger FinishHandoffIfIdle.
 	t.Run("HandoffFeedbackAndFinishOnIdleTransition", func(t *testing.T) {
 		var handoffID int64
 		doneAt := clk.Current.Add(-15 * time.Minute)
@@ -248,7 +244,6 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 			t.Fatalf("insert done pending-end handoff: %v", err)
 		}
 
-		// GET /api/v3/ui/handoffs should include feedback.state == "silent".
 		listResp, listBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/handoffs", nil, opHeaders)
 		if listResp.StatusCode != http.StatusOK {
 			t.Fatalf("list ui handoffs status=%d body=%s", listResp.StatusCode, string(listBody))
@@ -270,7 +265,6 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 			t.Fatalf("expected handoff %d with feedback.state=silent in %s", handoffID, string(listBody))
 		}
 
-		// POST /api/v3/connector/sessions/metrics with in_turn=false triggers FinishHandoffIfIdle.
 		inTurnFalse := false
 		metResp, metBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/sessions/metrics", map[string]any{
 			"sessions": []map[string]any{
@@ -295,7 +289,6 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 			t.Fatalf("expected FinishHandoffIfIdle to finalize end_mode on idle transition, got %q", endMode)
 		}
 
-		// POST /api/v3/ui/handoffs/{id}/seen also emits feedback.
 		seenResp, seenBody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/handoffs/%d/seen", handoffID), map[string]any{}, opHeaders)
 		if seenResp.StatusCode != http.StatusOK {
 			t.Fatalf("mark seen status=%d body=%s", seenResp.StatusCode, string(seenBody))

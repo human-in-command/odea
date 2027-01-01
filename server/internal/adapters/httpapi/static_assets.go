@@ -45,9 +45,8 @@ func isStylesheet(name string) bool {
 	return strings.HasSuffix(name, ".css")
 }
 
-// staticAssetVersion computes a deterministic 12-hex fingerprint of the static
-// UI shell (index.html, odea.css, css/*.css, js/**/*.{js,ts}) so /api/v3/ui/version
-// changes immediately whenever front-end assets are updated on disk.
+// Fingerprints the UI shell so that /api/v3/ui/version changes as soon as front-end
+// assets are updated on disk.
 func (rt *Router) staticAssetVersion() string {
 	dir := strings.TrimSpace(rt.deps.StaticDir)
 	if dir == "" {

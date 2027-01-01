@@ -222,7 +222,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		HTTP:    &http.Client{Timeout: 15 * time.Second},
 	}
 
-	// Setup primary owner (owner-a, platform admin).
 	setupReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v3/ui/setup", bytes.NewReader([]byte(`{
 		"login": "owner-a",
 		"email": "owner_a@example.test",
@@ -251,7 +250,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Create secondary user (owner_b, non-admin) and UI session.
 	userB, err := authRepo.CreateUser(ctx, domain.User{
 		Login:         "owner_b",
 		DisplayName:   "Owner B",
@@ -276,7 +274,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Enroll machine host-a for owner-a and machine host-b for owner_b.
 	enrollMachine := func(machineName, account string) (string, int64) {
 		enr := client.MustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
 			"machine": machineName,
@@ -319,7 +316,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 	machAHeaders := map[string]string{"X-Odea-Token": tokA}
 	machBHeaders := map[string]string{"X-Odea-Token": tokB}
 
-	// Declare sessions on host-a (sA1, sA2) and host-b (sB1).
 	declareSession := func(headers map[string]string, name, repo string) (int64, string) {
 		resp := client.MustJSON(http.MethodPost, "/api/v3/sessions", headers, map[string]any{
 			"agent_type": "claude-code",
@@ -336,14 +332,12 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 	sA2ID, sA2Code := declareSession(machAHeaders, "alice-peer", "own-repo-peer")
 	sB1ID, sB1Code := declareSession(machBHeaders, "bob-agent", "secret-repo-b")
 
-	// 1. Permission request hardening.
 	t.Run("PermissionRequest_Hardening", func(t *testing.T) {
 		sha1 := shared.SHA256Hex(`{"command":"ls -la"}`)
 		sha2 := shared.SHA256Hex(`{"command":"rm -rf /"}`)
 		reqID := "perm-lot2a-001"
 		expires := time.Now().UTC().Add(5 * time.Minute).Format(time.RFC3339)
 
-		// Create permission request on host-a.
 		client.MustJSON(http.MethodPut, "/api/v3/connector/permissions", machAHeaders, map[string]any{
 			"session_id":   sA1ID,
 			"request_id":   reqID,
@@ -355,7 +349,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			"expires_on":   expires,
 		}, http.StatusOK)
 
-		// Idempotent replay (same machine, same session, same sha) succeeds.
 		client.MustJSON(http.MethodPut, "/api/v3/connector/permissions", machAHeaders, map[string]any{
 			"session_id":   sA1ID,
 			"request_id":   reqID,
@@ -367,7 +360,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			"expires_on":   expires,
 		}, http.StatusOK)
 
-		// Verify replay did NOT overwrite tool or input.
 		var storedTool string
 		if err := pool.QueryRow(ctx, `SELECT tool FROM permission_requests WHERE request_id = $1`, reqID).Scan(&storedTool); err != nil {
 			t.Fatalf("query stored tool: %v", err)
@@ -376,7 +368,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("idempotent replay overwrote tool: got %q, want Bash", storedTool)
 		}
 
-		// Cross-machine overwrite with same request_id -> 409 different_request.
 		code, body := client.DoJSON(http.MethodPut, "/api/v3/connector/permissions", machBHeaders, map[string]any{
 			"session_id":   sB1ID,
 			"request_id":   reqID,
@@ -391,7 +382,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("cross-machine overwrite: status=%d body=%v, want 409 different_request", code, body)
 		}
 
-		// Same machine, different session -> 409 different_request.
 		code, body = client.DoJSON(http.MethodPut, "/api/v3/connector/permissions", machAHeaders, map[string]any{
 			"session_id":   sA2ID,
 			"request_id":   reqID,
@@ -406,7 +396,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("different-session overwrite: status=%d body=%v, want 409 different_request", code, body)
 		}
 
-		// Same machine, same session, different input_sha256 -> 409 different_request.
 		code, body = client.DoJSON(http.MethodPut, "/api/v3/connector/permissions", machAHeaders, map[string]any{
 			"session_id":   sA1ID,
 			"request_id":   reqID,
@@ -421,7 +410,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("different-sha overwrite: status=%d body=%v, want 409 different_request", code, body)
 		}
 
-		// Non-owner gets 404 (no enumeration).
+		// 404, not 403: no enumeration.
 		code, _ = client.DoJSON(http.MethodPost, "/api/v3/ui/permissions/"+reqID+"/answer", opBHeaders, map[string]any{
 			"decision":     "allow",
 			"input_sha256": sha1,
@@ -430,7 +419,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("non-owner decide permission: status=%d, want 404", code)
 		}
 
-		// Platform admin cannot decide another owner's permission request (strict owner-only -> 404).
 		reqB := "perm-lot2a-owner-b"
 		client.MustJSON(http.MethodPut, "/api/v3/connector/permissions", machBHeaders, map[string]any{
 			"session_id":   sB1ID,
@@ -450,7 +438,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("platform admin deciding foreign permission: status=%d, want 404", code)
 		}
 
-		// Empty input_sha256 TOCTOU bypass is rejected (409 input_changed) and audited.
+		// An empty input_sha256 must not bypass the TOCTOU check.
 		code, body = client.DoJSON(http.MethodPost, "/api/v3/ui/permissions/"+reqID+"/answer", opAHeaders, map[string]any{
 			"decision": "allow",
 		})
@@ -458,7 +446,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("empty input_sha256: status=%d body=%v, want 409 input_changed", code, body)
 		}
 
-		// allow_session is rejected (422 invalid_field) and audited.
 		code, body = client.DoJSON(http.MethodPost, "/api/v3/ui/permissions/"+reqID+"/answer", opAHeaders, map[string]any{
 			"decision":     "allow_session",
 			"input_sha256": sha1,
@@ -467,7 +454,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("allow_session decision: status=%d body=%v, want 422 invalid_field", code, body)
 		}
 
-		// Valid allow with matching input_sha256 succeeds, erases input, and writes audit_log.
 		client.MustJSON(http.MethodPost, "/api/v3/ui/permissions/"+reqID+"/answer", opAHeaders, map[string]any{
 			"decision":     "allow",
 			"input_sha256": sha1,
@@ -495,7 +481,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("expected 1 permission.answered audit row, got %d", answeredAuditCount)
 		}
 
-		// Truncated input cannot be allowed (409 input_truncated), but can be denied.
 		reqTrunc := "perm-lot2a-trunc"
 		client.MustJSON(http.MethodPut, "/api/v3/connector/permissions", machAHeaders, map[string]any{
 			"session_id":      sA1ID,
@@ -521,7 +506,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			"input_sha256": sha2,
 		}, http.StatusOK)
 
-		// Close via DELETE erases input and records permission.closed in audit_log.
 		delCode, _ := client.DoJSON(http.MethodDelete, "/api/v3/connector/permissions/"+reqB+"?reason=expired", machBHeaders, nil)
 		if delCode != http.StatusNoContent {
 			t.Fatalf("delete permission status = %d, want 204", delCode)
@@ -542,9 +526,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		}
 	})
 
-	// 2. Reconnect URL allowlist & owner/tool validation.
 	t.Run("Reconnect_URLAllowlist_And_OwnerValidation", func(t *testing.T) {
-		// Non-reconnectable tool -> 409 reconnect_unavailable.
 		code, body := client.DoJSON(http.MethodPost, "/api/v3/ui/reconnect", opAHeaders, map[string]any{
 			"machine_id": machAID,
 			"tool":       "unknown-tool",
@@ -553,7 +535,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("non-reconnectable tool: status=%d body=%v, want 409 reconnect_unavailable", code, body)
 		}
 
-		// Non-owner -> 403.
 		code, _ = client.DoJSON(http.MethodPost, "/api/v3/ui/reconnect", opBHeaders, map[string]any{
 			"machine_id": machAID,
 			"tool":       "claude-code",
@@ -562,7 +543,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("non-owner start reconnect: status=%d, want 403", code)
 		}
 
-		// Platform admin cannot start reconnect on another user's machine -> 403.
 		code, _ = client.DoJSON(http.MethodPost, "/api/v3/ui/reconnect", opAHeaders, map[string]any{
 			"machine_id": machBID,
 			"tool":       "claude-code",
@@ -571,14 +551,12 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("admin starting reconnect on foreign machine: status=%d, want 403", code)
 		}
 
-		// Start valid reconnect stream for claude-code on host-a.
 		started := client.MustJSON(http.MethodPost, "/api/v3/ui/reconnect", opAHeaders, map[string]any{
 			"machine_id": machAID,
 			"tool":       "claude-code",
 		}, http.StatusCreated)
 		flowID := started["flow"].(map[string]any)["id"].(string)
 
-		// Invalid URL (wrong host / http / userinfo) -> 422 link_rejected.
 		for _, badURL := range []string{
 			"https://evil.example/login",
 			"http://claude.ai/login",
@@ -594,7 +572,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			}
 		}
 
-		// Start a fresh flow and report an allowed https URL for claude-code.
 		started2 := client.MustJSON(http.MethodPost, "/api/v3/ui/reconnect", opAHeaders, map[string]any{
 			"machine_id": machAID,
 			"tool":       "claude-code",
@@ -611,20 +588,16 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		}, http.StatusOK)
 	})
 
-	// 3. Cross-owner metadata masking in /connector/wait.
 	t.Run("ConnectorWait_CrossOwnerMasking", func(t *testing.T) {
-		// Create a shared team thread and admit alice-agent, alice-peer, and bob-agent.
 		var teamID int64
 		if err := pool.QueryRow(ctx, `SELECT id FROM teams LIMIT 1`).Scan(&teamID); err != nil {
 			t.Fatalf("lookup team: %v", err)
 		}
 
-		// Claim delivery for sA1 on host-a.
 		client.MustJSON(http.MethodPost, "/api/v3/connector/sessions/"+strconv.FormatInt(sA1ID, 10)+"/delivery", machAHeaders, map[string]any{
 			"deliverer": "connector",
 		}, http.StatusOK)
 
-		// Create a thread and add all 3 agents directly so both owners can post.
 		var threadID, a1AgentID, a2AgentID, b1AgentID int64
 		if err := pool.QueryRow(ctx, `SELECT agent_id FROM sessions WHERE id = $1`, sA1ID).Scan(&a1AgentID); err != nil {
 			t.Fatalf("lookup a1 agent: %v", err)
@@ -655,8 +628,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			}
 		}
 
-		// Insert one message from bob-agent (cross-owner), one from alice-peer (same owner),
-		// and one breadcrumb from bob-agent to alice-agent.
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO messages (thread_id, team_id, author_agent, author_session, kind, content)
 			VALUES ($1, $6, $2, $3, 'message', 'hello from external bob'),
@@ -671,7 +642,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("insert breadcrumb: %v", err)
 		}
 
-		// Wait as host-a for sA1.
 		waitResp := client.MustJSON(http.MethodPost, "/api/v3/connector/wait", machAHeaders, map[string]any{
 			"wait": 0,
 			"sessions": []map[string]any{
@@ -747,9 +717,8 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		}
 	})
 
-	// 4. Token rotation & interrupted-rotation catch-up (run last since it rotates tokA).
+	// Last, since it rotates tokA.
 	t.Run("TokenRotation_Overlap_And_InterruptedCatchUp", func(t *testing.T) {
-		// Step 1: Normal forced rotation of T1 (tokA) -> T2.
 		rot1 := client.MustJSON(http.MethodPost, "/api/v3/connector/rotation", machAHeaders, map[string]any{
 			"force": true,
 		}, http.StatusOK)
@@ -761,7 +730,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("unexpected rotated token T2: %q", tok2)
 		}
 
-		// Verify DB state: T1 revoked_by='rotation', revoked_reason='rotation:<T2.id>'.
 		var t1ID, t2ID int64
 		var t1RevBy, t1RevRsn string
 		if err := pool.QueryRow(ctx, `SELECT id, revoked_by, revoked_reason FROM machine_tokens WHERE token_hash = $1`, shared.SHA256Hex(tokA)).Scan(&t1ID, &t1RevBy, &t1RevRsn); err != nil {
@@ -774,11 +742,10 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("T1 rotation metadata = (%q, %q), want (%q, %q)", t1RevBy, t1RevRsn, domain.RotationRevokedBy, domain.RotationReason(t2ID))
 		}
 
-		// Both T1 (in overlap) and T2 (active) authenticate.
 		client.MustJSON(http.MethodGet, "/api/v3/connector/config", machAHeaders, nil, http.StatusOK)
 		client.MustJSON(http.MethodGet, "/api/v3/connector/config", map[string]string{"X-Odea-Token": tok2}, nil, http.StatusOK)
 
-		// Step 2: Interrupted-rotation catch-up! Caller calls /connector/rotation AGAIN with T1 (even without force: true).
+		// Interrupted-rotation catch-up: the caller rotates again with T1, even without force.
 		rot2 := client.MustJSON(http.MethodPost, "/api/v3/connector/rotation", machAHeaders, map[string]any{}, http.StatusOK)
 		if rot2["renewed"] != true {
 			t.Fatalf("expected renewed=true on interrupted-rotation catch-up, got %v", rot2)
@@ -788,7 +755,6 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("unexpected catch-up token T3: %q", tok3)
 		}
 
-		// Verify DB state: T2 revoked with revoked_by='rotation-abandonnee', T1 updated to rotation:<T3.id>, T3 active.
 		var t2RevBy string
 		var t3ID int64
 		if err := pool.QueryRow(ctx, `SELECT revoked_by FROM machine_tokens WHERE id = $1 AND revoked_at IS NOT NULL`, t2ID).Scan(&t2RevBy); err != nil {
@@ -807,13 +773,11 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 			t.Fatalf("T1 revoked_reason after catch-up = %q, want %q", t1RevRsn, domain.RotationReason(t3ID))
 		}
 
-		// T2 is immediately rejected (401, never in overlap).
 		t2Code, _ := client.DoJSON(http.MethodGet, "/api/v3/connector/config", map[string]string{"X-Odea-Token": tok2}, nil)
 		if t2Code != http.StatusUnauthorized {
 			t.Fatalf("abandoned successor T2 status = %d, want 401", t2Code)
 		}
 
-		// T3 (fresh active) and T1 (still in overlap pointing to T3) both succeed.
 		client.MustJSON(http.MethodGet, "/api/v3/connector/config", map[string]string{"X-Odea-Token": tok3}, nil, http.StatusOK)
 		client.MustJSON(http.MethodGet, "/api/v3/connector/config", machAHeaders, nil, http.StatusOK)
 	})
