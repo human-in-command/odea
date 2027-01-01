@@ -166,10 +166,10 @@ func stateMonthlyCredit(acc *domain.ToolAccount) {
 	acc.UnusedCredit, acc.CreditPerMonthUSD, acc.CreditRenewsOn = apiv3.UnusedCreditLost, 100, "2027-01-01"
 }
 
-func prepareAutoHandoff(t *testing.T, harness *wakeTestHarness, in RequestHandoffInput) preparedHandoff {
+func prepareAutoHandoff(t *testing.T, harness *wakeTestHarness, request RequestHandoffInput) preparedHandoff {
 	t.Helper()
-	in.TriggerKind, in.UnknownRank = domain.HandoffTriggerAuto, domain.StandardRank
-	prep, err := harness.svc.prepareHandoffLaunch(harness.ctx, harness.sess, in)
+	request.TriggerKind, request.UnknownRank = domain.HandoffTriggerAuto, domain.StandardRank
+	prep, err := harness.svc.prepareHandoffLaunch(harness.ctx, harness.sess, request)
 	if err != nil {
 		t.Fatal(err)
 	}

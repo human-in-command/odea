@@ -61,7 +61,6 @@ func inheritsHandoffAccount(sess domain.SessionDetail, request RequestHandoffInp
 	return sess.ToolAccountID != nil && *sess.ToolAccountID > 0 && sameTool && strings.TrimSpace(request.Level) == ""
 }
 
-// A session leaving a key whose credit is lost must not make another key pay in its place.
 func (s *Service) loadSuccessorProject(ctx context.Context, sess domain.SessionDetail, request RequestHandoffInput, currentTool string) (handoffProject, error) {
 	project, err := s.loadHandoffProject(ctx, sess)
 	if err != nil {
