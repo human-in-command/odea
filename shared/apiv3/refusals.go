@@ -71,6 +71,7 @@ const (
 	CodeHumanOnly               RefusalCode = "human_only"
 	CodeOperatorOutsideLAN      RefusalCode = "operator_outside_lan"
 	CodeSetupAlreadyDone        RefusalCode = "setup_already_done"
+	CodeSetupRequiresHTTPS      RefusalCode = "setup_requires_https"
 	CodePasskeyAlreadySet       RefusalCode = "passkey_already_set"
 	CodePasskeyUnavailable      RefusalCode = "passkey_unavailable"
 	CodePasskeyRejected         RefusalCode = "passkey_rejected"

@@ -7,6 +7,7 @@ import { accessLinkErrorKey, codeMatches, isPrefilled, suggestShortLogin } from 
 import { browserMessage, credentialJson, requestOptions } from '../admin/passkeys-pure.ts';
 import { accessLinkToken } from '../core/paths-pure.ts';
 import { refusalLine } from '../core/refusal-texts-pure.ts';
+import { httpsNeededLine, signInNeedsHttps } from './https-sign-in-pure.ts';
 
 const LOGIN_KEY = 'odea.login';
 
@@ -139,7 +140,8 @@ function showLock(lk: LockCtx, message?: string): void {
   lk.lock.hidden = false;
   lk.codeEl.value = '';
   if (!lk.lockTimer) setKeys(lk, false);
-  if (message) setLockMsg(lk, message, false);
+  if (signInNeedsHttps(location.protocol, location.hostname)) setLockMsg(lk, httpsNeededLine(), true);
+  else if (message) setLockMsg(lk, message, false);
   focusLock(lk);
 }
 
@@ -229,6 +231,7 @@ function showSetup(lk: LockCtx): void {
   if (lk.lockForm) lk.lockForm.hidden = true;
   if (lk.setupForm) lk.setupForm.hidden = false;
   applyLanguageDom();
+  if (signInNeedsHttps(location.protocol, location.hostname)) setSetupMsg(lk, httpsNeededLine(), true);
   const n = $('#setup-name') as HTMLInputElement | null;
   if (n) n.focus();
 }
@@ -251,6 +254,7 @@ function wireSetupForm(lk: LockCtx): void {
   setupForm.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (lk.sending) return;
+    if (signInNeedsHttps(location.protocol, location.hostname)) { setSetupMsg(lk, httpsNeededLine(), true); return; }
     const email = (sEmail?.value || '').trim();
     const login = (sLogin?.value || '').trim().toLowerCase();
     const code = sCode?.value || '';
