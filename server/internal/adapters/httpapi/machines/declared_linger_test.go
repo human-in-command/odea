@@ -35,10 +35,11 @@ func TestDeclaredLinger(t *testing.T) {
 func TestBuildMachineOverviewJSONLingerServedAndAbsent(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
-	actor := domain.Actor{UserID: 7, Kind: domain.ActorOperator}
+	owner := domain.Actor{UserID: 7, Kind: domain.ActorOperator}
+	other := domain.Actor{UserID: 99, Kind: domain.ActorOperator}
 	h := &Handler{}
 
-	build := func(caps []byte) machineOverviewJSON {
+	build := func(actor domain.Actor, caps []byte) machineOverviewJSON {
 		snap := machinesapp.MachinesOverviewSnapshot{
 			Machines: []machinesports.OverviewMachineRow{
 				{ID: 1, Name: "devbox", Kind: "machine", OwnerUserID: 7, OwnerLogin: "owner", Capabilities: caps},
@@ -50,7 +51,7 @@ func TestBuildMachineOverviewJSONLingerServedAndAbsent(t *testing.T) {
 		return h.buildMachineOverviewJSON(context.Background(), actor, domain.SpaceKeyAll, now, detail, idx, &machIdx, machinesapp.NewUnreadParts(nil))
 	}
 
-	served := build([]byte(`{"linger":"inactive"}`))
+	served := build(owner, []byte(`{"linger":"inactive"}`))
 	if served.Linger != apiv3.LingerInactive {
 		t.Fatalf("served.Linger = %q, want %q", served.Linger, apiv3.LingerInactive)
 	}
@@ -62,7 +63,7 @@ func TestBuildMachineOverviewJSONLingerServedAndAbsent(t *testing.T) {
 		t.Fatalf("expected linger in JSON, got %s", servedRaw)
 	}
 
-	absent := build([]byte(`{"roots":[]}`))
+	absent := build(owner, []byte(`{"roots":[]}`))
 	if absent.Linger != "" {
 		t.Fatalf("absent.Linger = %q, want empty", absent.Linger)
 	}
@@ -72,5 +73,17 @@ func TestBuildMachineOverviewJSONLingerServedAndAbsent(t *testing.T) {
 	}
 	if strings.Contains(string(absentRaw), `"linger"`) {
 		t.Fatalf("expected linger omitted when absent, got %s", absentRaw)
+	}
+
+	nonOwner := build(other, []byte(`{"linger":"inactive"}`))
+	if nonOwner.Mine || nonOwner.Linger != "" {
+		t.Fatalf("non-owner got Mine=%v Linger=%q, want Mine=false empty", nonOwner.Mine, nonOwner.Linger)
+	}
+	nonOwnerRaw, err := json.Marshal(nonOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(nonOwnerRaw), `"linger"`) {
+		t.Fatalf("expected linger omitted for non-owner, got %s", nonOwnerRaw)
 	}
 }
