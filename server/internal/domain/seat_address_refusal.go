@@ -34,6 +34,11 @@ func RefuseSeatAddressHere(address string) *Refusal {
 		fmt.Sprintf("Open one with `odea open \"<subject>\" --with %s`.", strings.TrimSpace(address)))
 }
 
+func RefuseAgentWidening() *Refusal {
+	return Forbidden(apiv3.CodeNotOwner, "This thread came from outside through a seat: it is kept for its participants, and no agent opens it to the team.",
+		"Ask the person this thread belongs to.")
+}
+
 func (opener SeatedOpener) refuseClosedSeat(party PlanParty) *Refusal {
 	var open []string
 	for _, entry := range OpenSeatsFor(opener.Crew.ID, "", "", opener.Version.Plan, party) {

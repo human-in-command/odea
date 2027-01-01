@@ -280,6 +280,37 @@ func TestAThreadOpenedFromOutsideIsForItsParticipantsPG(t *testing.T) {
 	}
 }
 
+func TestOnlyAPersonOpensToTheTeamWhatCameFromOutsidePG(t *testing.T) {
+	ctx, bench := newAddressBench(t, domain.PlanCount{Unlimited: true})
+	thread := bench.opened()
+	service := bench.templates()
+	holder := bench.agent(bench.id(`SELECT session_id FROM thread_participants WHERE thread_id = $1 AND session_id IN ($2, $3)`, thread, bench.desk, bench.colleague))
+	summary := domain.ThreadSummary{ID: thread, State: domain.ThreadStateOpen, TeamID: &bench.support}
+	for name, actor := range map[string]domain.Actor{"the writer": bench.outside(), "the session of the seat": holder} {
+		var refusal *domain.Refusal
+		if err := service.OpenThreadToTeam(ctx, actor, thread, true); !errors.As(err, &refusal) || refusal.Code != apiv3.CodeNotOwner {
+			t.Errorf("%s opens it to the team: %v, want a refusal", name, err)
+		}
+		if _, err := service.SetThreadAccessParity(ctx, actor, summary, thread, domain.ThreadAccessFree); !errors.As(err, &refusal) {
+			t.Errorf("%s makes it free: %v, want a refusal", name, err)
+		}
+	}
+	reserved := func(thread int64) int64 {
+		return bench.id(`SELECT count(*) FROM threads WHERE id = $1 AND team_visibility = 'participants' AND access = 'invitation'`, thread)
+	}
+	if reserved(thread) != 1 {
+		t.Error("the thread is no longer kept for its participants")
+	}
+	if err := service.OpenThreadToTeam(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: bench.user}, thread, true); err != nil || reserved(thread) != 0 {
+		t.Errorf("the owner of the crew opens it to the team: %v", err)
+	}
+	ordinary := bench.id(`INSERT INTO threads (subject, created_by, scope, team_id, team_visibility, access) VALUES ('Other work', $1, 'team', $2, 'participants', 'invitation') RETURNING id`, bench.box.agent, bench.support)
+	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'creator')`, ordinary, bench.box.agent, bench.writer)
+	if err := service.OpenThreadToTeam(ctx, bench.outside(), ordinary, true); err != nil || reserved(ordinary) != 0 {
+		t.Errorf("an agent opens an ordinary reserved thread of the team: %v", err)
+	}
+}
+
 func TestARequestFromOutsideClimbsPG(t *testing.T) {
 	_, bench := newAddressBench(t, domain.PlanCount{Unlimited: true})
 	bench.hold(bench.crew, "lead", bench.lead)

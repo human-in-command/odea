@@ -3,6 +3,8 @@ package domain
 type CrewAudience struct {
 	OwnerUserID int64
 	HoldsSeat   bool
+
+	IsForOutside bool
 }
 
 func (audience CrewAudience) Includes(actor Actor) bool {

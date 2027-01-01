@@ -158,3 +158,14 @@ func (s *Service) refuseOtherSessionOfCrew(ctx context.Context, actor domain.Act
 	}
 	return domain.RefuseUnknownAgent(address)
 }
+
+func (s *Service) refuseAgentWidening(ctx context.Context, actor domain.Actor, threadID int64) error {
+	if actor.Kind == domain.ActorOperator || s.stores.StructureOrigins == nil {
+		return nil
+	}
+	audience, err := s.stores.StructureOrigins.GetThreadCrewAudience(ctx, threadID, actor.SessionID)
+	if err != nil || audience == nil || !audience.IsForOutside {
+		return err
+	}
+	return domain.RefuseAgentWidening()
+}

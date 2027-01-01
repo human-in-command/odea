@@ -14,12 +14,14 @@ import (
 func (r *MessagingRepo) GetThreadCrewAudience(ctx context.Context, threadID, sessionID int64) (*domain.CrewAudience, error) {
 	var audience domain.CrewAudience
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		SELECT st.owner_user_id, c.removed_at IS NULL AND `+holdsCrewSeatSQL("c.id")+`
+		SELECT st.owner_user_id, c.removed_at IS NULL AND `+holdsCrewSeatSQL("c.id")+`,
+		       ct.plan_object = 'template' AND t.team_id IS NOT NULL
 		FROM crew_threads ct
+		JOIN threads t ON t.id = ct.thread_id
 		JOIN crews c ON c.id = ct.crew_id
 		JOIN structures st ON st.id = c.structure_id
 		WHERE ct.thread_id = $1
-	`, threadID, sessionID).Scan(&audience.OwnerUserID, &audience.HoldsSeat)
+	`, threadID, sessionID).Scan(&audience.OwnerUserID, &audience.HoldsSeat, &audience.IsForOutside)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

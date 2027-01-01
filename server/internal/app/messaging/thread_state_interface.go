@@ -183,6 +183,9 @@ func (s *Service) OpenThreadToTeam(ctx context.Context, actor domain.Actor, thre
 			return domain.NotFound(apiv3.CodeNotFound, "Thread was not found.", "Verify the thread ID.")
 		}
 	}
+	if err := s.refuseAgentWidening(ctx, actor, threadID); err != nil {
+		return err
+	}
 	if visible.Scope != domain.ThreadScopeTeam {
 		return domain.Conflict(apiv3.CodeInvalidField, "Only team-scoped threads can be opened to the team.", "Verify thread scope.")
 	}
