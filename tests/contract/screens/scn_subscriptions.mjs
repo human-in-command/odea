@@ -20,7 +20,7 @@ export default async function ({ page, seed, step, shot, open, note }) {
   const reveal = async (label) => {
     await open('/');
     await page.locator('#view-pourtoi .pt-card').first().waitFor();
-    const top = card(label).and(page.locator('.above'));
+    const top = card(label).first();
     const peek = page.locator('#view-pourtoi .p2-peek-pending', { hasText: label }).first();
     await top.or(peek).first().waitFor();
     await page.waitForTimeout(1500);
@@ -65,7 +65,10 @@ export default async function ({ page, seed, step, shot, open, note }) {
     await card('Essai Team').waitFor({ state: 'detached', timeout: 20000 });
     assert.equal((await account('Essai Team')).mode, 'suspended');
     await show(page, open, 'abonnements');
-    await page.locator('#view-abonnements', { hasText: 'Essai Team' }).waitFor();
+    const sheet = page.locator('#view-abonnements .sp-card', { hasText: 'Essai Team' }).first();
+    await sheet.waitFor();
+    await sheet.scrollIntoViewIfNeeded();
+    note(`changed sheet: ${await sheet.getAttribute('class')} :: ${(await sheet.innerText()).slice(0, 400)}`);
     await shot('after-accept');
   });
 
@@ -75,6 +78,7 @@ export default async function ({ page, seed, step, shot, open, note }) {
     await choose('Essai Solo', 1);
     await card('Essai Solo').waitFor({ state: 'detached', timeout: 20000 });
     assert.equal((await account('Essai Solo')).mode, 'manual');
+    await shot('after-refuse');
   });
 
   await step('a setting changed meanwhile is not overwritten', async () => {
@@ -86,5 +90,9 @@ export default async function ({ page, seed, step, shot, open, note }) {
     await shot('changed-meanwhile');
     note(`changed meanwhile, screen says: ${(await page.locator('#view-pourtoi').innerText()).slice(0, 600)}`);
     assert.equal((await account('Essai Spare')).mode, 'auto');
+    await open('/');
+    await page.waitForTimeout(3000);
+    await shot('changed-meanwhile-reloaded');
+    note(`offered again after a reload: ${await card('Essai Spare').count()}`);
   });
 }

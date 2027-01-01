@@ -5,4 +5,4 @@ def seed(api):
         api.call("POST", "/api/v3/threads", {
             "subject": f"Link {first}-{second}", "goal": "Link two towers",
             "participants": [sessions[second][1]]}, sessions[first][0])
-    return {}
+    return {"sessions": sessions}
