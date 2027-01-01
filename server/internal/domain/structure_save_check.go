@@ -1,7 +1,10 @@
 package domain
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"maps"
 
 	"odea/shared/apiv3"
 )
@@ -10,12 +13,25 @@ func CheckStructureSave(former, next StructureSnapshot, lastVersion, baseVersion
 	if baseVersion != lastVersion {
 		return staleStructure(fmt.Sprintf("This change was prepared on version %d, and the structure is now at version %d.", baseVersion, lastVersion))
 	}
-	if len(CompareStructures(former, next).Changes) == 0 {
+	if former.isWrittenLike(next) {
 		return Conflict(apiv3.CodeStructureUnchanged,
 			fmt.Sprintf("Nothing changes from version %d of this structure.", lastVersion),
 			"Change something before saving it. A position is saved on its own.")
 	}
 	return nil
+}
+
+func (snapshot StructureSnapshot) isWrittenLike(other StructureSnapshot) bool {
+	former, next := snapshot.Structure, other.Structure
+	if former.Name != next.Name || former.Purpose != next.Purpose || !maps.Equal(snapshot.Documents, other.Documents) {
+		return false
+	}
+	before, err := json.Marshal(former.Plan)
+	if err != nil {
+		return false
+	}
+	after, err := json.Marshal(next.Plan)
+	return err == nil && bytes.Equal(before, after)
 }
 
 func CheckStructureValidation(version StructureVersion, lastValidated, knownValidated int) *Refusal {

@@ -239,6 +239,15 @@ func TestValidateStructureRefusesABrokenThread(t *testing.T) {
 		{"too many documents", func(s *Structure) {
 			daily(s).Documents = make([]PlanDocumentKey, PlanDocumentsMax+1)
 		}, "documents", "more than"},
+		{"too many seats ending a thread", func(s *Structure) { invoice(s).End.Seats = make([]SeatKey, StructureSeatsMax+1) }, "end", "51 seats whose answer"},
+		{"too many seats woken", func(s *Structure) { wakeup(s).Seats = make([]SeatKey, StructureSeatsMax+1) }, "wakeups", "51 seats in a wake-up"},
+		{"too many days", func(s *Structure) { wakeup(s).Days = make([]PlanWeekday, 8) }, "wakeups", "8 days in a wake-up"},
+		{"too many templates to open from", func(s *Structure) {
+			seatAt(s, 1).OpensThreads.Templates = make([]SeatThreadTemplate, StructureThreadsMax+1)
+		}, "opens_threads", "101 templates"},
+		{"too many parties to open for", func(s *Structure) {
+			seatAt(s, 1).OpensThreads.OnRequestOf = make([]SeatThreadRequester, 3)
+		}, "opens_threads", "3 parties"},
 		{"too many threads", func(s *Structure) { s.Plan.Threads = make([]PlanThread, StructureThreadsMax) }, "threads", "more than"},
 		{"too many seats", func(s *Structure) { s.Plan.Seats = make([]Seat, StructureSeatsMax+1) }, "seats", "more than"},
 		{"empty text", func(s *Structure) { wakeup(s).Text = "" }, "wakeups", "text"},
