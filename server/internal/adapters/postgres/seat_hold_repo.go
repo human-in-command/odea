@@ -78,38 +78,6 @@ func (r *CrewRepo) HoldSeat(ctx context.Context, ownerUserID, crewID int64, seat
 	return holdID, err
 }
 
-func (r *CrewRepo) FillSeatReservation(ctx context.Context, ownerUserID, actionID, sessionID int64) error {
-	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		querier := QuerierFromContext(txCtx, r.pool)
-		lineageID, err := lockSeatHolderLineage(txCtx, querier, ownerUserID, sessionID)
-		if err != nil {
-			return err
-		}
-		var holdID int64
-		var elsewhere bool
-		err = querier.QueryRow(txCtx, `
-			SELECT h.id, EXISTS (SELECT 1 FROM seat_holds o WHERE o.lineage_id = $3 AND o.ended_at IS NULL)
-			FROM seat_holds h
-			JOIN crews c ON c.id = h.crew_id
-			JOIN structures st ON st.id = c.structure_id
-			WHERE h.action_id = $1 AND st.owner_user_id = $2 AND h.lineage_id IS NULL AND h.ended_at IS NULL
-			FOR NO KEY UPDATE OF h
-		`, actionID, ownerUserID, lineageID).Scan(&holdID, &elsewhere)
-		if errors.Is(err, pgx.ErrNoRows) {
-			err = domain.ErrNotFound
-		} else if err == nil && elsewhere {
-			err = domain.ErrConflict
-		}
-		if err != nil {
-			return fmt.Errorf("fill the place reserved by action %d: %w", actionID, err)
-		}
-		if _, err := querier.Exec(txCtx, `UPDATE seat_holds SET lineage_id = $2 WHERE id = $1`, holdID, lineageID); err != nil {
-			return fmt.Errorf("fill the place reserved by action %d: %w", actionID, err)
-		}
-		return nil
-	})
-}
-
 func lockSeatHolderLineage(ctx context.Context, querier Querier, ownerUserID, sessionID int64) (int64, error) {
 	var lineageID *int64
 	var current bool

@@ -405,3 +405,7 @@ func (r *stubWorkerRepo) ListClientZDROwners(context.Context) ([]int64, error) {
 func (r *stubWorkerRepo) ListThreadZDRNotices(context.Context, []int64) ([]domain.ThreadZDRNotice, error) {
 	return nil, nil
 }
+
+func (*stubWorkerRepo) FreeUnclaimedSeats(context.Context, time.Time, time.Time) (int, error) {
+	return 0, nil
+}

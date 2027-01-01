@@ -38,7 +38,14 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 		return false, nil, nil
 	}
 	if err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		return continueSessionLineage(txCtx, QuerierFromContext(txCtx, r.pool), domain.LineageCauseHandoff, predecessorSessionID, successorSessionID)
+		querier := QuerierFromContext(txCtx, r.pool)
+		if err := continueSessionLineage(txCtx, querier, domain.LineageCauseHandoff, predecessorSessionID, successorSessionID); err != nil {
+			return err
+		}
+		if err := freeEndedSeats(txCtx, querier, now, predecessorSessionID, successorSessionID); err != nil {
+			return err
+		}
+		return returnLineageToSeat(txCtx, querier, r.crypto, successorSessionID, now)
 	}); err != nil {
 		return false, nil, err
 	}

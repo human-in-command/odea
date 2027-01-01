@@ -302,9 +302,6 @@ func TestStructureOfAnotherUserIsNotFoundPG(t *testing.T) {
 	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", action, bench.now); err != nil {
 		t.Errorf("reserve a place as the owner: %v", err)
 	}
-	if err := bench.crews.FillSeatReservation(ctx, stranger, action, session); !errors.Is(err, domain.ErrNotFound) {
-		t.Errorf("fill a place as another user: %v, want not found", err)
-	}
 
 	theirs := bench.id(`INSERT INTO repositories (owner_user_id, canonical_key, display_name) VALUES ($1, 'example/shop', 'shop') RETURNING id`, stranger)
 	if _, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{StructureID: structure, Version: 1, RepositoryID: &theirs, Name: "Shop", Mode: domain.CrewObserves, CreatedAt: bench.now}); !errors.Is(err, domain.ErrNotFound) {

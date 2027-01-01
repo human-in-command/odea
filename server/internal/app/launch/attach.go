@@ -39,6 +39,12 @@ func (s *Service) AttachDeclaredSession(
 				return s.attachSpawnedSession(ctx, act, sess)
 			}
 		}
+		if err == nil && toolaccounts.IsSpawnActionType(act.Type) && launchExpired(act) {
+			actMachineID, _, ownErr := s.stores.Actions.GetActionOwnership(ctx, act.ID)
+			if ownErr == nil && actMachineID == machineID {
+				return s.seatLateSession(ctx, act, sess)
+			}
+		}
 	}
 	key := strings.TrimSpace(sess.SessionKey)
 	if key == "" {
@@ -136,6 +142,9 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	attached, txErr := s.stores.SpawnAttach.AttachSessionToSpawnAction(txCtx, act.ID, sess.ID)
 	result.attached = attached
 	if txErr != nil || !attached {
+		return result, txErr
+	}
+	if txErr = s.seatLaunchedSessionInTx(txCtx, act, sess, now); txErr != nil {
 		return result, txErr
 	}
 	if availabilityID > 0 {
