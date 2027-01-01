@@ -425,7 +425,7 @@ func (r *MessagingRepo) UpsertTeamAvailability(
 	if err != nil {
 		return fmt.Errorf("upsert team availability (%d, %d): %w", agentID, teamID, err)
 	}
-	return freeSeatOfLiaison(ctx, q, liaisonSessionID, at)
+	return freeSeatOfLiaison(ctx, q, r.crypto, liaisonSessionID, at)
 }
 
 const threadColumns = `

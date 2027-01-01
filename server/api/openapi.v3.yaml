@@ -9673,6 +9673,105 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/mode:
+    post:
+      operationId: post_ui_crews_crew_id_mode
+      summary: Switch a crew between observe and block (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwitchCrewModeBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/remove:
+    post:
+      operationId: post_ui_crews_crew_id_remove
+      summary: Remove a crew and free its seats (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoveCrewBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/replace:
+    post:
+      operationId: post_ui_crews_crew_id_replace
+      summary: Give a crew another structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceCrewBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/decision-delegations:
     get:
       operationId: get_ui_decision_delegations
@@ -14351,6 +14450,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/changes:
+    get:
+      operationId: get_ui_structures_structure_id_changes
+      summary: List what changed on a structure and its crews (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureChangesJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/crews:
+    post:
+      operationId: post_ui_structures_structure_id_crews
+      summary: Install a structure on a new crew (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallCrewBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/structures/{structure_id}/duplicate:
     post:
       operationId: post_ui_structures_structure_id_duplicate
@@ -14498,6 +14657,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/versions/{number}/comparison:
+    get:
+      operationId: get_ui_structures_structure_id_versions_number_comparison
+      summary: Compare a version of a structure with a former one (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: from_version
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: from_structure
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureComparisonJSON'
         4XX:
           description: Domain or validation refusal
           content:

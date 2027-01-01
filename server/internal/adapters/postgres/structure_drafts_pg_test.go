@@ -5,10 +5,8 @@ import (
 	"maps"
 	"testing"
 
-	"odea/server/internal/adapters/postgres"
 	structuresapp "odea/server/internal/app/structures"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 func TestStructureHistoryAndDocumentTitlesPG(t *testing.T) {
@@ -56,12 +54,12 @@ func TestStructureHistoryAndDocumentTitlesPG(t *testing.T) {
 func TestTwoSavesOnTheSameVersionKeepOnePG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	structure := bench.create(supportPlan(""), nil)
-	service := structuresapp.NewService(postgres.NewTxManager(bench.pool), bench.structures, bench.structures, bench.structures, ports.RealClock{})
+	service := bench.service()
 	owner := domain.Actor{Kind: domain.ActorOperator, UserID: bench.user}
 	answers := make(chan error, 2)
 	for _, purpose := range []string{"Sorts requests", "Greets everyone"} {
 		go func() {
-			_, err := service.Save(ctx, owner, structure, 1, structuresapp.Draft{Name: "Support", Purpose: purpose, Plan: supportPlan("")})
+			_, err := service.Save(ctx, owner, structure, 1, structuresapp.Draft{Name: "Support", Purpose: purpose, Plan: supportPlan("")}, false)
 			answers <- err
 		}()
 	}

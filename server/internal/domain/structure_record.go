@@ -19,3 +19,10 @@ func (record StructureRecord) State() StructureVersionState {
 	}
 	return StructureVersionDraft
 }
+
+func (record StructureRecord) FollowedVersion() int {
+	if record.LastValidated > 0 {
+		return record.LastValidated
+	}
+	return record.LastVersion
+}

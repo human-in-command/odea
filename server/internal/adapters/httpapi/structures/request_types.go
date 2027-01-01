@@ -24,7 +24,8 @@ type createStructureBody struct {
 
 type saveStructureBody struct {
 	draftBody
-	BaseVersion int `json:"base_version" api:"required"`
+	BaseVersion int  `json:"base_version" api:"required"`
+	ApplyNow    bool `json:"apply_now"`
 }
 
 type duplicateStructureBody struct {
@@ -32,7 +33,36 @@ type duplicateStructureBody struct {
 }
 
 type validateStructureBody struct {
+	decisionBody
 	ValidatedVersion int `json:"validated_version" api:"required"`
+}
+
+type decisionBody struct {
+	Reason   string `json:"reason" api:"max=500"`
+	ApplyNow bool   `json:"apply_now"`
+}
+
+type installCrewBody struct {
+	Name         string          `json:"name" api:"required,min=1,max=100"`
+	Version      int             `json:"version" api:"required"`
+	Mode         domain.CrewMode `json:"mode" api:"required"`
+	RepositoryID *int64          `json:"repository_id"`
+	Reason       string          `json:"reason" api:"max=500"`
+}
+
+type replaceCrewBody struct {
+	decisionBody
+	StructureID int64 `json:"structure_id" api:"required"`
+	Version     int   `json:"version" api:"required"`
+}
+
+type removeCrewBody struct {
+	decisionBody
+}
+
+type switchCrewModeBody struct {
+	Mode   domain.CrewMode `json:"mode" api:"required"`
+	Reason string          `json:"reason" api:"max=500"`
 }
 
 func (body draftBody) draft() (structuresapp.Draft, *domain.Refusal) {
@@ -41,4 +71,8 @@ func (body draftBody) draft() (structuresapp.Draft, *domain.Refusal) {
 		return structuresapp.Draft{}, refusal
 	}
 	return structuresapp.Draft{Name: body.Name, Purpose: body.Purpose, Plan: plan, Documents: body.Documents, Reason: body.Reason}, nil
+}
+
+func (body decisionBody) decision() structuresapp.Decision {
+	return structuresapp.Decision{Reason: body.Reason, ApplyNow: body.ApplyNow}
 }

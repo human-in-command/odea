@@ -3,21 +3,16 @@ package domain
 import (
 	"strings"
 	"testing"
-
-	"odea/shared/apiv3"
 )
 
 func TestStructuresAreWrittenByTheOwnerAndTheirAgents(t *testing.T) {
 	owner, refusal := StructureEditorOf(Actor{Kind: ActorOperator, UserID: 4})
-	if refusal != nil || owner.OwnerUserID != 4 || owner.SessionID != nil || owner.CheckMayValidate() != nil {
+	if refusal != nil || owner.OwnerUserID != 4 || owner.SessionID != nil {
 		t.Errorf("owner = %+v, %v", owner, refusal)
 	}
 	agent, refusal := StructureEditorOf(Actor{Kind: ActorSession, UserID: 4, SessionID: 9})
 	if refusal != nil || agent.OwnerUserID != 4 || agent.SessionID == nil || *agent.SessionID != 9 {
 		t.Errorf("agent = %+v, %v", agent, refusal)
-	}
-	if refusal := agent.CheckMayValidate(); refusal == nil || refusal.Code != apiv3.CodeNotOwner {
-		t.Errorf("an agent validates: %v", refusal)
 	}
 	for _, actor := range []Actor{{}, {Kind: ActorOperator}, {Kind: ActorSession, UserID: 4}, {Kind: ActorMachine, UserID: 4}, {Kind: ActorGateway, UserID: 4}} {
 		if _, refusal := StructureEditorOf(actor); refusal == nil {

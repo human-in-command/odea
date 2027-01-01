@@ -1,0 +1,156 @@
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"odea/server/internal/adapters/postgres"
+	structuresapp "odea/server/internal/app/structures"
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+func (bench *structureBench) service() *structuresapp.Service {
+	return structuresapp.NewService(postgres.NewTxManager(bench.pool), structuresapp.Stores{
+		Structures: bench.structures, Versions: bench.structures, Documents: bench.structures,
+		Crews: bench.crews, Changes: bench.crews, Callers: bench.crews,
+	}, ports.RealClock{})
+}
+
+func (bench *structureBench) hold(crew int64, seat domain.SeatKey, session int64) int64 {
+	bench.t.Helper()
+	hold, err := bench.crews.HoldSeat(bench.ctx, bench.user, crew, seat, session, domain.SeatPlacement{ByOwner: true}, bench.now)
+	if err != nil {
+		bench.t.Fatalf("hold %s: %v", seat, err)
+	}
+	return hold
+}
+
+func nightPlan() domain.StructurePlan {
+	plan := supportPlan("Watch {name}")
+	plan.Seats[0].Key, plan.Seats[0].Name = "night", "Night desk"
+	plan.Threads[0].Participants[1].Seat = "night"
+	plan.Threads[0].Documents = nil
+	return plan
+}
+
+func TestACrewChangesItsStructureAndLeavesPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	service, owner := bench.service(), domain.Actor{Kind: domain.ActorOperator, UserID: bench.user}
+	day, night := bench.create(supportPlan("Greet"), nil), bench.create(nightPlan(), nil)
+	installed, err := service.Install(ctx, owner, structuresapp.CrewSetup{StructureID: day, Version: 1, Name: "Shop", Mode: domain.CrewObserves, Reason: "Opening"})
+	if err != nil || len(installed.Crews) != 1 {
+		t.Fatalf("install: %+v, %v", installed.Crews, err)
+	}
+	crew, session := installed.Crews[0].ID, bench.declare("aaaaa")
+	bench.hold(crew, "desk", session)
+	if shown, err := service.Read(ctx, owner, day); err != nil || shown.Crews[0].Held["desk"] != 1 {
+		t.Errorf("held = %+v, %v", shown.Crews, err)
+	}
+
+	if _, err := service.Replace(ctx, owner, crew, night, 1, structuresapp.Decision{}); !errors.Is(err, domain.ErrConflict) {
+		t.Errorf("replace a held seat without a confirmation: %v", err)
+	}
+	bench.open(crew, session)
+	if _, err := service.Replace(ctx, owner, crew, night, 1, structuresapp.Decision{ApplyNow: true}); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	bench.open(crew)
+	if told := bench.id(`SELECT count(*) FROM breadcrumbs WHERE to_session = $1`, session); told != 1 {
+		t.Errorf("the session was told %d times", told)
+	}
+	bench.hold(crew, "night", session)
+	if _, err := service.Remove(ctx, owner, crew, structuresapp.Decision{Reason: "Closed", ApplyNow: true}); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if _, err := bench.crews.GetCrew(ctx, bench.user, crew); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("a removed crew: %v, want not found", err)
+	}
+	if left := bench.id(`SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND (ended_at IS NULL OR end_reason <> 'freed_by_owner')`, crew); left != 0 {
+		t.Errorf("%d places are left in the removed crew", left)
+	}
+
+	if left, err := service.Changes(ctx, owner, day); err != nil || len(left) != 2 || left[0].Gesture != domain.CrewChangeReplace || left[0].Crews[0].FormerStructureID != day ||
+		left[1].Gesture != domain.CrewChangeInstall || left[1].Reason != "Opening" || left[1].Crews[0].CrewName != "Shop" || left[1].Crews[0].FormerStructureID != 0 {
+		t.Errorf("history of the first structure = %+v, %v", left, err)
+	}
+	if came, err := service.Changes(ctx, owner, night); err != nil || len(came) != 2 || came[0].Gesture != domain.CrewChangeRemove || came[0].Reason != "Closed" {
+		t.Errorf("history of the second structure = %+v, %v", came, err)
+	}
+}
+
+func TestAFailedLaunchDoesNotComeBackToARemovedCrewPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.crew("Shop")
+	target := bench.declare("aaaaa")
+	failed, next := bench.launch(target), bench.launch(target)
+	if _, err := bench.crews.ReserveSeat(ctx, bench.user, crew, "desk", failed, domain.SeatPlacement{ByOwner: true}, bench.now); err != nil {
+		t.Fatalf("reserve: %v", err)
+	}
+	bench.id(`UPDATE actions SET state = 'failed', finished_at = $2 WHERE id = $1 RETURNING id`, failed, bench.now)
+	removedAt := bench.now
+	stored, err := bench.crews.GetCrew(ctx, bench.user, crew)
+	stored.RemovedAt = &removedAt
+	if err != nil || bench.crews.UpdateCrew(ctx, stored) != nil {
+		t.Fatalf("remove the crew: %v", err)
+	}
+	if err := bench.launches().RepeatSeatReservation(ctx, failed, next, bench.now); err != nil {
+		t.Errorf("launch again: %v", err)
+	}
+	if kept := bench.id(`SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND ended_at IS NULL`, crew); kept != 0 {
+		t.Errorf("the removed crew holds %d places", kept)
+	}
+}
+
+func TestTheCallerOfAStructurePG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.crew("Shop")
+	first, second := bench.declare("aaaaa"), bench.declare("bbbbb")
+	bench.hold(crew, "desk", first)
+	bench.handOver(first, second)
+	caller, err := bench.crews.GetStructureCaller(ctx, bench.user, second)
+	if err != nil || caller.IsOwner || caller.CrewID != crew || len(caller.Sessions) != 2 || caller.Sessions[0] != first || caller.Sessions[1] != second {
+		t.Errorf("caller = %+v, %v", caller, err)
+	}
+	alone, err := bench.crews.GetStructureCaller(ctx, bench.user, bench.declare("ccccc"))
+	if err != nil || alone.CrewID != 0 || len(alone.Sessions) != 1 {
+		t.Errorf("a session alone = %+v, %v", alone, err)
+	}
+	if _, err := bench.crews.GetStructureCaller(ctx, bench.stranger, second); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("as another user: %v, want not found", err)
+	}
+}
+
+func TestTwoAgentsInstallOneCrewOnARepositoryPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	service := bench.service()
+	repository := bench.id(`INSERT INTO repositories (owner_user_id, canonical_key, display_name) VALUES ($1, 'example/shop', 'shop') RETURNING id`, bench.user)
+	answers := make(chan error, 2)
+	for _, code := range []string{"aaaaa", "bbbbb"} {
+		structure := bench.create(supportPlan(""), nil)
+		if err := bench.structures.ValidateStructureVersion(ctx, bench.user, structure, 1, bench.now); err != nil {
+			t.Fatalf("validate: %v", err)
+		}
+		agent := domain.Actor{Kind: domain.ActorSession, UserID: bench.user, SessionID: bench.declare(code)}
+		go func() {
+			_, err := service.Install(ctx, agent, structuresapp.CrewSetup{StructureID: structure, Version: 1, RepositoryID: &repository, Name: "Shop", Mode: domain.CrewObserves})
+			answers <- err
+		}()
+	}
+	installed := 0
+	for range 2 {
+		select {
+		case err := <-answers:
+			if err == nil {
+				installed++
+			}
+		case <-time.After(30 * time.Second):
+			t.Fatal("the two installs block each other")
+		}
+	}
+	if crews, err := bench.crews.ListCrews(context.WithoutCancel(ctx), bench.user); installed != 1 || err != nil || len(crews) != 1 {
+		t.Errorf("%d installs went through, crews %+v, %v", installed, crews, err)
+	}
+}

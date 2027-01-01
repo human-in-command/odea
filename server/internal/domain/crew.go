@@ -10,6 +10,7 @@ type Crew struct {
 	Name         string
 	Mode         CrewMode
 	CreatedAt    time.Time
+	RemovedAt    *time.Time
 }
 
 func (crew Crew) FollowedVersion(lastValidated int) int {

@@ -33,11 +33,12 @@ type structureMissingJSON struct {
 }
 
 type structureCrewJSON struct {
-	ID      int64                  `json:"id"`
-	Name    string                 `json:"name"`
-	Version int                    `json:"version"`
-	Mode    domain.CrewMode        `json:"mode"`
-	Holders map[domain.SeatKey]int `json:"holders"`
+	ID           int64                  `json:"id"`
+	Name         string                 `json:"name"`
+	RepositoryID *int64                 `json:"repository_id,omitempty"`
+	Version      int                    `json:"version"`
+	Mode         domain.CrewMode        `json:"mode"`
+	Holders      map[domain.SeatKey]int `json:"holders"`
 }
 
 type structureListJSON struct {
@@ -82,7 +83,7 @@ func structureToJSON(view structuresapp.StructureView) structureJSON {
 	}
 	return structureJSON{
 		ID: view.Record.ID, Version: view.Version.Number, State: view.Version.State(), ValidatedVersion: view.Record.LastValidated,
-		Structure: shown, Documents: documents, Missing: missingToJSON(view.Missing), Crews: []structureCrewJSON{},
+		Structure: shown, Documents: documents, Missing: missingToJSON(view.Missing), Crews: crewsToJSON(view.Crews),
 	}
 }
 
@@ -115,12 +116,25 @@ func historyToJSON(history []domain.StructureHistoryEntry) structureHistoryJSON 
 			validatedAt := entry.ValidatedAt.UTC()
 			line.ValidatedAt = &validatedAt
 		}
-		if entry.Author != nil {
-			line.Author = &structureAuthorJSON{
-				SessionID: entry.Author.SessionID, SessionCode: entry.Author.SessionCode, Role: entry.Author.Role, Agent: entry.Author.Agent,
-			}
-		}
+		line.Author = authorToJSON(entry.Author)
 		versions = append(versions, line)
 	}
 	return structureHistoryJSON{Versions: versions}
+}
+
+func authorToJSON(author *domain.StructureAuthor) *structureAuthorJSON {
+	if author == nil {
+		return nil
+	}
+	return &structureAuthorJSON{SessionID: author.SessionID, SessionCode: author.SessionCode, Role: author.Role, Agent: author.Agent}
+}
+
+func crewsToJSON(crews []domain.CrewAtWork) []structureCrewJSON {
+	shown := make([]structureCrewJSON, 0, len(crews))
+	for _, crew := range crews {
+		shown = append(shown, structureCrewJSON{
+			ID: crew.ID, Name: crew.Name, RepositoryID: crew.RepositoryID, Version: crew.Version, Mode: crew.Mode, Holders: crew.Held,
+		})
+	}
+	return shown
 }
