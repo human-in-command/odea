@@ -84,7 +84,7 @@ func (s *Service) movesShown(ctx context.Context, ownerUserID int64, request dom
 	case domain.CrewChangeInstall:
 		return nil, nil
 	case domain.CrewChangeEditDraft, domain.CrewChangeValidate:
-		crews, err := s.crews.ListStructureCrews(ctx, ownerUserID, request.StructureID)
+		crews, err := s.crews.ListCrewsHeadingTo(ctx, ownerUserID, request.StructureID)
 		if err != nil {
 			return nil, err
 		}

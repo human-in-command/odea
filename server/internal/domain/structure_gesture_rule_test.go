@@ -259,7 +259,14 @@ func TestJudgeCloseThread(t *testing.T) {
 	answeredForOwner.End.Owner = true
 	stuck := openedThread("task")
 	stuck.End.Seats = []SeatKey{"left"}
+	left := openedThread("visit")
+	left.OpenedBy, left.AboveOpener = "gone", []SeatKey{"left", "top"}
+	unanswered := openedThread("task")
+	unanswered.OpenedBy, unanswered.AboveOpener = "gone", []SeatKey{"left"}
 	checkGestures(t, StructureGestureCloseThread, []judgedGesture{
+		{"left by a seat the plan lost, by the seat above", nil, StructureGesture{By: leftMember, Thread: left}, sayYes, StructureReasonForeseen, ""},
+		{"left by a seat the plan lost, by another seat", nil, StructureGesture{By: rightMember, Thread: left}, askAgreement, StructureReasonNotForeseen, "the owner"},
+		{"left by a seat the plan lost, before the answer", nil, StructureGesture{By: leftMember, Thread: unanswered}, sayNo, StructureReasonForbidden, "none was given"},
 		{"that ends freely", nil, StructureGesture{By: leftMember, Thread: openedThread("visit")}, sayYes, StructureReasonForeseen, ""},
 		{"after the answer", nil, StructureGesture{By: leftMember, Thread: answered(lowMember, lowMember)}, sayYes, StructureReasonForeseen, ""},
 		{"after an answer given higher for an empty seat", nil, StructureGesture{By: leftMember, Thread: answered(lowMember, topMember)}, sayYes, StructureReasonForeseen, ""},

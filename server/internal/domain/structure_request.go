@@ -24,6 +24,13 @@ func CheckStructureAnswerer(editor StructureEditor) *Refusal {
 	return Forbidden(apiv3.CodeNotOwner, "Only the owner answers a request about a structure.", "Wait for the answer: it reaches you in this session.")
 }
 
+func (caller StructureCaller) CheckApplyNow(isNow bool) *Refusal {
+	if !isNow || caller.IsOwner {
+		return nil
+	}
+	return Forbidden(apiv3.CodeNotOwner, "Only the owner applies a change without waiting for the seats.", "Leave it out: the change waits until the seats concerned are ready.")
+}
+
 func CheckStructureRequestAnswer(state StructureChangeState) *Refusal {
 	if state == StructureChangePending {
 		return nil
@@ -126,6 +133,9 @@ func (change StructureChangeRecord) LineToAuthor(structureName string) string {
 	switch change.State {
 	case StructureChangeApplied:
 		line = fmt.Sprintf("The owner accepted %s: %s.", about, change.whatWasApplied())
+		if change.waitsSomewhere() {
+			line = fmt.Sprintf("The owner accepted %s. In crews where it takes something from a held seat, it applies once the seats concerned are ready.", about)
+		}
 	case StructureChangeRefused:
 		line = fmt.Sprintf("The owner refused %s: nothing was applied.", about)
 	case StructureChangeClosed:
@@ -137,6 +147,10 @@ func (change StructureChangeRecord) LineToAuthor(structureName string) string {
 		line += " The owner says: " + strings.TrimSpace(change.Answer.Reason)
 	}
 	return line
+}
+
+func (change StructureChangeRecord) waitsSomewhere() bool {
+	return slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool { return touched.State == CrewChangeWaiting })
 }
 
 func (change StructureChangeRecord) whatWasApplied() string {

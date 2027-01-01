@@ -92,5 +92,5 @@ func (around GestureSurroundings) threadSeenBy(crewID, threadID int64) CrewThrea
 }
 
 func (origin CrewThreadOrigin) crewThread() CrewThread {
-	return CrewThread{ID: origin.ThreadID, Key: origin.Key, OpenedBy: origin.OpenedBy, End: origin.End}
+	return CrewThread{ID: origin.ThreadID, Key: origin.Key, OpenedBy: origin.OpenedBy, AboveOpener: origin.AboveOpener, End: origin.End}
 }

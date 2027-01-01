@@ -64,19 +64,21 @@ const liveEventCatalog = "LiveEvents"
 // error body is no route response, yet a screen reads it.
 const launchRefusalDetails = "LaunchRefusalDetails"
 
+const structureRefusalDetails = "StructureRefusalDetails"
+
 func declareForScreens(r *Renderer, pkg *types.Package) {
 	for _, imported := range pkg.Imports() {
-		var name string
+		var names []string
 		switch {
 		case strings.HasSuffix(imported.Path(), "/domain"):
-			name = liveEventCatalog
+			names = []string{liveEventCatalog, structureRefusalDetails}
 		case strings.HasSuffix(imported.Path(), "/apiv3"):
-			name = launchRefusalDetails
-		default:
-			continue
+			names = []string{launchRefusalDetails}
 		}
-		if declared, ok := imported.Scope().Lookup(name).(*types.TypeName); ok {
-			r.expr(declared.Type())
+		for _, name := range names {
+			if declared, ok := imported.Scope().Lookup(name).(*types.TypeName); ok {
+				r.expr(declared.Type())
+			}
 		}
 	}
 }

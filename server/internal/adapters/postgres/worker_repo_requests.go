@@ -34,10 +34,14 @@ func requestFollowupFactsSQL(sess, agent, machine string) string {
 		` + agent + `.name || '@' || COALESCE(` + machine + `.name, '') || '#' || ` + sess + `.code,
 		` + sess + `.ended_at IS NOT NULL,
 		EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = ` + sess + `.id AND h.state = 'hibernated'),
-		EXISTS (
+		` + waitingCardSQL("card.author_session = "+sess+".id", "ca.agent_type = 'human' OR COALESCE(cm.is_interface, FALSE)")
+}
+
+func waitingCardSQL(askedBy, recipient string) string {
+	return `EXISTS (
 			SELECT 1 FROM messages card
 			JOIN threads ct ON ct.id = card.thread_id AND ct.state = 'open' AND ct.archived_at IS NULL
-			WHERE card.author_session = ` + sess + `.id
+			WHERE ` + askedBy + `
 			  AND card.kind = 'request' AND card.answered_at IS NULL
 			  AND card.withdrawn_at IS NULL AND card.deleted_at IS NULL
 			  AND EXISTS (
@@ -45,7 +49,7 @@ func requestFollowupFactsSQL(sess, agent, machine string) string {
 				JOIN agents ca ON ca.id = crs.agent_id
 				LEFT JOIN machines cm ON cm.id = ca.machine_id
 				WHERE crs.message_id = card.id AND crs.done_at IS NULL AND crs.left_at IS NULL
-				  AND (ca.agent_type = 'human' OR COALESCE(cm.is_interface, FALSE))
+				  AND (` + recipient + `)
 			  )
 		)`
 }

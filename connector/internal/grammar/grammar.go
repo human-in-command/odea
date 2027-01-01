@@ -3,6 +3,7 @@ package grammar
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 
@@ -65,23 +66,24 @@ type Opt struct {
 }
 
 type Command struct {
-	French         string            `json:"former"`
-	Name           string            `json:"name"`
-	Family         string            `json:"family"`
-	Summary        string            `json:"summary"`
-	Args           []Arg             `json:"args"`
-	Opts           []Opt             `json:"opts"`
-	Text           string            `json:"text"`
-	NameText       string            `json:"text_name"`
-	Writes         bool              `json:"writes"`
-	Example        string            `json:"example"`
-	FormerAliases  []FormerAlias     `json:"former_aliases"`
-	Alias          map[string]string `json:"-"`
-	Hidden         bool              `json:"hidden"`
-	ReadOperations []string          `json:"read_operations"`
-	MainCommand    *MainCommand      `json:"main"`
-	Who            string            `json:"who"`
-	See            string            `json:"see"`
+	French          string            `json:"former"`
+	Name            string            `json:"name"`
+	Family          string            `json:"family"`
+	Summary         string            `json:"summary"`
+	Args            []Arg             `json:"args"`
+	Opts            []Opt             `json:"opts"`
+	Text            string            `json:"text"`
+	NameText        string            `json:"text_name"`
+	Writes          bool              `json:"writes"`
+	Example         string            `json:"example"`
+	FormerAliases   []FormerAlias     `json:"former_aliases"`
+	Alias           map[string]string `json:"-"`
+	Hidden          bool              `json:"hidden"`
+	ReadOperations  []string          `json:"read_operations"`
+	WriteOperations []string          `json:"write_operations"`
+	MainCommand     *MainCommand      `json:"main"`
+	Who             string            `json:"who"`
+	See             string            `json:"see"`
 }
 
 type FormerAlias struct {
@@ -332,7 +334,7 @@ func (g *Grammar) Writing(name string, argv []string) bool {
 		}
 		return true
 	}
-	if len(c.ReadOperations) == 0 {
+	if len(c.ReadOperations) == 0 && len(c.WriteOperations) == 0 {
 		return true
 	}
 	r, err := g.Parse(argv)
@@ -340,6 +342,9 @@ func (g *Grammar) Writing(name string, argv []string) bool {
 		return true
 	}
 	operation := r.Args.String("operation")
+	if len(c.WriteOperations) > 0 {
+		return slices.Contains(c.WriteOperations, operation)
+	}
 	for _, l := range c.ReadOperations {
 		if operation == l {
 			return false

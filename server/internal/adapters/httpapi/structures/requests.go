@@ -20,7 +20,8 @@ func (handler *Handler) handleAccept(resp http.ResponseWriter, req *http.Request
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	handler.settled(resp, req, handler.svc.Accept(req.Context(), actor, requestID, body.decision()))
+	view, err := handler.svc.Accept(req.Context(), actor, requestID, body.decision())
+	handler.answer(resp, req, http.StatusOK, view, err)
 }
 
 func (handler *Handler) handleRefuse(resp http.ResponseWriter, req *http.Request) {

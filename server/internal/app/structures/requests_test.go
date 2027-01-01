@@ -119,13 +119,13 @@ func sameVersion(got, want *VersionRef) bool {
 func TestTheOwnerAcceptsARequest(t *testing.T) {
 	service, store := benchWithARequest(t)
 	ctx := context.Background()
-	if err := service.Accept(ctx, helper, 3, Decision{}); err == nil || store.changes[2].State != domain.StructureChangePending {
+	if _, err := service.Accept(ctx, helper, 3, Decision{}); err == nil || store.changes[2].State != domain.StructureChangePending {
 		t.Errorf("an agent accepts its own request: %v", err)
 	}
-	if err := service.Accept(ctx, bob, 3, Decision{}); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := service.Accept(ctx, bob, 3, Decision{}); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("another user accepts: %v, want not found", err)
 	}
-	if err := service.Accept(ctx, alice, 3, Decision{Reason: "Until Friday"}); err != nil {
+	if _, err := service.Accept(ctx, alice, 3, Decision{Reason: "Until Friday"}); err != nil {
 		t.Fatalf("accept: %v", err)
 	}
 	settled := store.changes[2]
@@ -195,13 +195,14 @@ func TestAnOutdatedRequestIsNotApplied(t *testing.T) {
 		t.Errorf("overtaken = %+v, told %q", store.changes[2], store.told[helper.SessionID])
 	}
 	store.changes[2].State = domain.StructureChangePending
-	wantRefusal(t, "accept an outdated request", service.Accept(ctx, alice, 3, Decision{IsConfirmed: true}), apiv3.CodeStaleVersion)
+	_, err := service.Accept(ctx, alice, 3, Decision{IsAppliedNow: true})
+	wantRefusal(t, "accept an outdated request", err, apiv3.CodeStaleVersion)
 	if store.changes[2].State != domain.StructureChangeOutdated || store.changes[2].Answer != nil || store.crews[0].Version != 3 {
 		t.Errorf("settled = %+v, crews %+v", store.changes[2], store.crews)
 	}
 }
 
-func TestAcceptingWhatAHeldSeatLosesIsConfirmed(t *testing.T) {
+func TestAnAcceptedRequestWaitsForTheHeldSeats(t *testing.T) {
 	service, store := newBench()
 	ctx := context.Background()
 	structure := created(t, service, alice, twoSeatDraft(""))
@@ -213,15 +214,24 @@ func TestAcceptingWhatAHeldSeatLosesIsConfirmed(t *testing.T) {
 	if err != nil || asked.Request == nil || store.crews[0].RemovedAt != nil {
 		t.Fatalf("asked = %+v, %v", asked.Request, err)
 	}
-	store.crews[0].Held = map[domain.SeatKey]int{"billing": 1}
+	store.seat(1, "billing", 52)
 	waiting, _ := service.settler.agreements.(*agreementStore)
 	waiting.agreements = []domain.CrewAgreement{{ID: 1, State: domain.CrewAgreementPending, NeededAgreement: domain.NeededAgreement{CrewID: 1}}}
-	wantRefusal(t, "accept without a confirmation", service.Accept(ctx, alice, asked.Request.ID, Decision{}), apiv3.CodeConfirmationRequired)
-	if store.changes[1].State != domain.StructureChangePending || store.crews[0].RemovedAt != nil || waiting.agreements[0].State != domain.CrewAgreementPending {
-		t.Errorf("an unconfirmed answer was written: %+v, %+v", store.changes[1], waiting.agreements[0])
+	shown, err := service.Accept(ctx, alice, asked.Request.ID, Decision{})
+	if err != nil || len(shown.Crews) != 1 || shown.Crews[0].Waiting == nil || store.crews[0].RemovedAt != nil || store.changes[1].State != domain.StructureChangeApplied {
+		t.Errorf("accepted = %+v, %v", shown.Crews, err)
 	}
-	if err := service.Accept(ctx, alice, asked.Request.ID, Decision{IsConfirmed: true}); err != nil || store.crews[0].RemovedAt == nil {
-		t.Errorf("confirmed: %v, %+v", err, store.crews[0])
+	if waiting.agreements[0].State != domain.CrewAgreementPending {
+		t.Errorf("an agreement fell before the crew is removed: %+v", waiting.agreements[0])
+	}
+	if told := store.told[helper.SessionID]; !strings.Contains(told, "once the seats concerned are ready") {
+		t.Errorf("the author was told %q", told)
+	}
+	if !strings.Contains(store.told[52], "The crew is removed: you go on with your task") {
+		t.Errorf("the seat was told %q", store.told[52])
+	}
+	if _, err := service.ReadyForAgent(ctx, store.actAs(1, "billing", 52), 1, "", false); err != nil || store.crews[0].RemovedAt == nil || len(store.stopping) != 0 || store.opened[0].isClosed {
+		t.Errorf("removed: %v, %+v, stopping %v", err, store.crews[0], store.stopping)
 	}
 	if waiting.agreements[0].State != domain.CrewAgreementNotMade {
 		t.Errorf("an agreement of the removed crew still waits: %+v", waiting.agreements[0])
@@ -237,7 +247,7 @@ func TestAnAgentAsksToInstallAndToValidate(t *testing.T) {
 	if err != nil || installed.Request == nil || len(store.crews) != 0 || len(store.opened) != 0 {
 		t.Fatalf("install = %+v, %v", installed.Request, err)
 	}
-	if err := service.Accept(ctx, alice, installed.Request.ID, Decision{}); err != nil || len(store.crews) != 1 || store.crews[0].Name != "Shop" || len(store.changes[0].Crews) != 1 {
+	if _, err := service.Accept(ctx, alice, installed.Request.ID, Decision{}); err != nil || len(store.crews) != 1 || store.crews[0].Name != "Shop" || len(store.changes[0].Crews) != 1 {
 		t.Fatalf("accepted = %+v, %v", store.crews, err)
 	}
 	if len(store.opened) != 1 || store.opened[0].origin.CrewID != 1 || len(store.opened[0].pins) != 1 || store.opened[0].pins[0].DocumentID != 7 {
@@ -247,7 +257,7 @@ func TestAnAgentAsksToInstallAndToValidate(t *testing.T) {
 	if err != nil || validation.Request == nil || store.records[0].LastValidated != 0 {
 		t.Fatalf("validate = %+v, %v", validation.Request, err)
 	}
-	if err := service.Accept(ctx, alice, validation.Request.ID, Decision{}); err != nil || store.records[0].LastValidated != 1 {
+	if _, err := service.Accept(ctx, alice, validation.Request.ID, Decision{}); err != nil || store.records[0].LastValidated != 1 {
 		t.Fatalf("accepted = %+v, %v", store.records[0], err)
 	}
 	same := supportDraft()
@@ -333,15 +343,16 @@ func TestAnAgentAsksToSwitchAMode(t *testing.T) {
 	if err != nil || store.changes[4].State != domain.StructureChangeOutdated {
 		t.Fatalf("asked again = %+v, %v", again.Request, err)
 	}
-	if err := service.Accept(ctx, alice, 3, Decision{}); err != nil || store.changes[5].State != domain.StructureChangeOutdated {
+	if _, err := service.Accept(ctx, alice, 3, Decision{}); err != nil || store.changes[5].State != domain.StructureChangeOutdated {
 		t.Fatalf("the request about the mode outlives a newer version: %v, %+v", err, store.changes[5])
 	}
-	wantRefusal(t, "accept it all the same", service.Accept(ctx, alice, again.Request.ID, Decision{}), apiv3.CodeAlreadyResolved)
+	_, err = service.Accept(ctx, alice, again.Request.ID, Decision{})
+	wantRefusal(t, "accept it all the same", err, apiv3.CodeAlreadyResolved)
 	last, err := service.SwitchMode(ctx, helper, 1, domain.CrewBlocks, "It held a week")
 	if err != nil || last.Request == nil {
 		t.Fatalf("asked on the newer version = %+v, %v", last.Request, err)
 	}
-	if err := service.Accept(ctx, alice, last.Request.ID, Decision{}); err != nil {
+	if _, err := service.Accept(ctx, alice, last.Request.ID, Decision{}); err != nil {
 		t.Fatalf("accept: %v", err)
 	}
 	if store.crews[0].Mode != domain.CrewBlocks || store.crews[0].Version != 2 || store.crews[1].Mode != domain.CrewObserves || !strings.Contains(store.told[helper.SessionID], `the crew "Shop" is now in block mode`) {
@@ -390,7 +401,8 @@ func TestTheScreensAreToldOnceAChangeIsWritten(t *testing.T) {
 		t.Fatalf("the owner changes the draft: %v", err)
 	}
 	store.changes[2].State = domain.StructureChangePending
-	wantRefusal(t, "accept an outdated request", service.Accept(ctx, alice, 3, Decision{}), apiv3.CodeStaleVersion)
+	_, err := service.Accept(ctx, alice, 3, Decision{})
+	wantRefusal(t, "accept an outdated request", err, apiv3.CodeStaleVersion)
 	if err := service.Refuse(ctx, alice, 3, ""); err == nil {
 		t.Error("an answered request is answered again")
 	}

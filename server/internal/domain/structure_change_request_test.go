@@ -19,6 +19,9 @@ func TestWhoMayChangeAStructureAndItsCrews(t *testing.T) {
 	draft := func(author *int64, plan string) StructureVersion {
 		return StructureVersion{AuthorSessionID: author, Plan: plans[plan]}
 	}
+	closed := func(version StructureVersion) StructureChangeRequest {
+		return StructureChangeRequest{Gesture: CrewChangeInstall, Version: version, Mode: CrewObserves, HasClosedDocument: true}
+	}
 	validated := draft(&other, "max")
 	validated.ValidatedAt = &validatedAt
 	free := StructureCaller{Sessions: []int64{6, mine}}
@@ -35,6 +38,8 @@ func TestWhoMayChangeAStructureAndItsCrews(t *testing.T) {
 		want    StructureVerdict
 	}{
 		"own draft":                      {free, install(draft(&mine, "plain"), CrewObserves, false), StructureVerdictYes},
+		"own draft, closed document":     {free, closed(draft(&mine, "plain")), StructureVerdictAgreement},
+		"validated, closed document":     {free, closed(validated), StructureVerdictYes},
 		"validated, even up to max":      {free, install(validated, CrewObserves, false), StructureVerdictYes},
 		"with a seat":                    {seated, install(validated, CrewObserves, false), StructureVerdictAgreement},
 		"repository with a crew":         {free, install(validated, CrewObserves, true), StructureVerdictAgreement},
