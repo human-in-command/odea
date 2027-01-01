@@ -180,7 +180,7 @@ export const circuitGround = (V: TrackVendor, island: { x: number; z: number; R:
     return flatUnlit(V, points, new V.THREE.Color(solid || color), solid ? 1 : share, order);
   };
   return [
-    disc(groundRing(island, island.R, under ? -0.3 : 0.2, 0, 96), (light ? 0.055 : 0.1) * groundFill, -2),
+    disc(groundRing(island, island.R, 0.2, 0, 96), (light ? 0.055 : 0.1) * groundFill, -2),
     disc(groundRing(island, island.R, 0.4, (island.R - 1.6 * groundRim) / island.R, 160), light ? 0.75 : 0.6, -1),
   ];
 };
