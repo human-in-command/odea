@@ -125,7 +125,7 @@ func SplitSectionContent(content string) (string, *string) {
 
 func ValidateDocumentTitle(raw string) (string, *Refusal) {
 	title := strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
-	if len(title) < DocumentTitleMinLen || len(title) > DocumentTitleMaxLen {
+	if n := utf8.RuneCountInString(title); n < DocumentTitleMinLen || n > DocumentTitleMaxLen {
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
 			"Title must be between 1 and 200 characters.",
@@ -145,7 +145,7 @@ func ValidateDocumentContent(raw string) (string, *Refusal) {
 			apiv3.FieldProblem{Name: "content", Problem: "must not be empty"},
 		)
 	}
-	if len(raw) > DocumentContentMaxLen {
+	if utf8.RuneCountInString(raw) > DocumentContentMaxLen {
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
 			"Document content exceeds the 100,000-character limit.",
@@ -216,7 +216,7 @@ func ValidateAttachmentName(raw string) (string, *Refusal) {
 			apiv3.FieldProblem{Name: "name", Problem: fmt.Sprintf("must be between 1 and %d characters", apiv3.AttachmentNameMaxLen)},
 		)
 	}
-	if len(name) > apiv3.AttachmentNameMaxLen {
+	if utf8.RuneCountInString(name) > apiv3.AttachmentNameMaxLen {
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("Attachment filename exceeds %d characters.", apiv3.AttachmentNameMaxLen),

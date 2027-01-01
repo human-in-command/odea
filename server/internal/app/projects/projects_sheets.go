@@ -8,6 +8,7 @@ import (
 	"odea/shared/apiv3"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func (s *Service) CheckSheet(ctx context.Context, actor domain.Actor, repoID int64, in SheetWriteInput) ([]domain.PreflightIssue, error) {
@@ -345,7 +346,7 @@ func (s *Service) DisputeSheet(ctx context.Context, actor domain.Actor, repoID i
 		return ProjectView{}, err
 	}
 	cleanReason := strings.TrimSpace(reason)
-	if cleanReason == "" || len(cleanReason) > domain.ProjectReasonMax {
+	if cleanReason == "" || utf8.RuneCountInString(cleanReason) > domain.ProjectReasonMax {
 		return ProjectView{}, domain.InvalidInput(
 			apiv3.CodeReasonRequired,
 			fmt.Sprintf("Dispute reason must be 1 to %d characters.", domain.ProjectReasonMax),

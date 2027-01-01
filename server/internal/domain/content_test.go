@@ -80,6 +80,47 @@ func TestSecretKeyRingAEADRoundTripAndRotation(t *testing.T) {
 	}
 }
 
+func TestDocumentCharacterLimits(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		limit    int
+		validate func(string) (string, *Refusal)
+	}{
+		{"title", DocumentTitleMaxLen, ValidateDocumentTitle},
+		{"content", DocumentContentMaxLen, ValidateDocumentContent},
+		{"attachment name", apiv3.AttachmentNameMaxLen, ValidateAttachmentName},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			text := strings.Repeat("é", tc.limit)
+			if got, ref := tc.validate(text); ref != nil || got != text {
+				t.Errorf("%d characters should pass unchanged: %v", tc.limit, ref)
+			}
+			if _, ref := tc.validate(text + "é"); ref == nil {
+				t.Errorf("%d characters should fail", tc.limit+1)
+			}
+		})
+	}
+}
+
+func TestGatewayNameCharacterLimits(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		length int
+		valid  bool
+	}{
+		{1, false},
+		{GatewayNameMinLen, true},
+		{GatewayNameMaxLen, true},
+		{GatewayNameMaxLen + 1, false},
+	} {
+		name := strings.Repeat("é", tc.length)
+		if got, ref := ValidateGatewayName(" " + name + " "); (ref == nil) != tc.valid || (tc.valid && got != name) {
+			t.Errorf("%d characters: got (%q, %v), want valid=%v", tc.length, got, ref, tc.valid)
+		}
+	}
+}
+
 func TestContentValidatorsAndNormalizers(t *testing.T) {
 	t.Parallel()
 

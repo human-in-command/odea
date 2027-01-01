@@ -194,7 +194,7 @@ func IsBlockDecided(status *string) bool {
 
 func ValidateGatewayName(raw string) (string, *Refusal) {
 	name := strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
-	if len(name) < GatewayNameMinLen || len(name) > GatewayNameMaxLen {
+	if n := utf8.RuneCountInString(name); n < GatewayNameMinLen || n > GatewayNameMaxLen {
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
 			"Gateway guest name must be between 2 and 40 characters.",
