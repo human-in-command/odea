@@ -25,6 +25,7 @@ import type { Party } from './structure-plan-pure.ts';
 import { createSheet } from './structure-sheet.ts';
 import type { Sheet } from './structure-sheet.ts';
 import { paintSeatForm } from './structure-seat-form.ts';
+import { seatOfCrew } from './structure-seat-actions.ts';
 import { source } from './structure-source.ts';
 import type { Flaw, Loaded, Pinnable } from './structure-source.ts';
 import { editThread } from './structure-thread-edit-pure.ts';
@@ -292,12 +293,20 @@ function paintSeatPanel(shown: Screen, key: string): void {
   if (!seat) return;
   const close = (): void => choose(shown, null);
   const { plan } = shown.view.structure;
-  if (!editable()) return paintPanel(shown.panel, seat, shown.view.holders, plan, close);
+  const crew = chosenCrew(shown.view.crews, crewShown);
+  const inCrew = crew ? seatOfCrew(shown.view, shown.dirty, crew, seat, () => seatFilled(key)) : null;
+  if (!editable()) return paintPanel(shown.panel, seat, shown.view.holders, plan, close, inCrew);
   paintSeatForm(shown.panel, seat, (change) => {
     const typed = change.field === 'brief' || change.field === 'name' || change.field === 'answer_within'
       || change.field === 'reinforce_at' || change.field === 'sessions_under';
     apply(shown, editSeat(shown.view.structure.plan, key, change), !typed);
-  }, removableSeat(plan, key) ? () => remove(shown, removeSeat(shown.view.structure.plan, key, tp('structures.new_thread'))) : null, close, plan);
+  }, removableSeat(plan, key) ? () => remove(shown, removeSeat(shown.view.structure.plan, key, tp('structures.new_thread'))) : null, close, plan, inCrew);
+}
+
+async function seatFilled(key: string): Promise<void> {
+  await loadStructures();
+  if (screen?.dirty) redrawSheet(screen, screen.view.structure.plan, sheetLayout(screen.sheet.nodes));
+  if (screen && screen.selected === `seat:${key}`) paintChosen(screen);
 }
 
 function paintThread(shown: Screen, key: string): void {
@@ -535,6 +544,7 @@ export async function loadStructures(): Promise<void> {
       paintActs(screen);
     }
     screen.facts = facts;
+    screen.view = withCrew({ ...screen.view, crews: view.crews, holders: view.holders });
     if (view.version === screen.view.version) {
       screen.view = { ...screen.view, request: view.request };
       paintActs(screen);

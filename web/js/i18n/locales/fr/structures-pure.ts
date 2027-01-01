@@ -116,6 +116,7 @@ export const TEXTS: Record<string, string> = {
   'structures.yes': 'oui',
   'structures.no': 'non',
   'structures.opens_none': 'Ne peut pas ouvrir de fil',
+  'structures.opens_free': 'Fils qu\'il peut ouvrir : sans limite',
   'structures.opens_most': 'Fils qu\'il peut ouvrir : {count} au plus',
   'structures.opens_for': 'Ouvre des fils à la demande de : {names}',
   'structures.under_most': 'Agents en tout sous ce poste : {count} au plus',

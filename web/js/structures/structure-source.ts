@@ -26,6 +26,7 @@ export interface StructureSource {
   save(view: Loaded, confirm?: boolean): Promise<Loaded>;
   validate(view: Loaded, confirm?: boolean): Promise<Loaded>;
   saveLayout(view: Loaded, layout: Required<SheetLayout>): Promise<void>;
+  version(id: number, number: number): Promise<Loaded>;
   versions(view: Loaded): Promise<VersionEntry[]>;
   repositories(): Promise<Record<number, string>>;
   archive(id: number, reason: string): Promise<void>;
@@ -33,7 +34,11 @@ export interface StructureSource {
   duplicate(id: number, name: string): Promise<Loaded>;
   archiveReason(id: number): Promise<string>;
   library(): Promise<Pinnable[]>;
+  running(): Promise<Running[]>;
+  place(crew: number, seat: string, session: number): Promise<void>;
 }
+
+export interface Running { id: number; name: string; repo: string; machine: string; state: string }
 
 export interface Pinnable { id: number; title: string }
 
@@ -81,6 +86,7 @@ export const source: StructureSource = {
   saveLayout: async (view, layout) => {
     await api('PUT', `${ROOT}/${view.id}/layout`, layout);
   },
+  version: async (id, number) => read(await api('GET', `${ROOT}/${id}/versions/${number}`)),
   versions: async (view) => {
     const answer: StructuresStructureHistoryJSON = await api('GET', `${ROOT}/${view.id}/versions`);
     return answer.versions || [];
@@ -103,5 +109,13 @@ export const source: StructureSource = {
   library: async () => {
     const answer: Routes['GET /api/v3/ui/documents'] = await api('GET', unfilteredPath('/api/v3/ui/documents?view=all&limit=200'));
     return (answer.items || []).map(({ id, title }) => ({ id, title }));
+  },
+  running: async () => {
+    const answer: Routes['GET /api/v3/ui/sessions'] = await api('GET', unfilteredPath('/api/v3/ui/sessions'));
+    return (answer.sessions || []).filter((held) => !held.ended_at && held.state !== 'no_session' && held.state !== 'interface')
+      .map((held) => ({ id: held.id, name: held.display_name, repo: held.repo, machine: held.machine, state: held.state }));
+  },
+  place: async (crew, seat, session) => {
+    await api('POST', `/api/v3/ui/crews/${crew}/seats/${encodeURIComponent(seat)}/sessions`, { session_id: session });
   },
 };

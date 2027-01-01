@@ -440,6 +440,48 @@ test('a version with a request shows the request, and cannot be validated', asyn
   source.load = load;
 });
 
+const seated = (held) => [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: { billing: held } }];
+const inPanel = (name) => view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.act === name);
+
+test('placing an agent keeps unsaved edits and shows the new count', async () => {
+  await freshSheet();
+  const { load, place } = source;
+  let held = 0;
+  source.load = async () => ({ ...server.view, holders: undefined, crews: seated(held) });
+  source.place = async () => { held = 1; };
+  server.running = [{ id: 9, name: 'codex', repo: 'demo', machine: 'box', state: 'idle' }];
+  await loadStructures();
+  press(node('seat:billing'));
+  const brief = view.querySelector('.st-panel').querySelector('textarea');
+  brief.value = 'Typed and not saved';
+  brief.dispatchEvent({ type: 'change' });
+  inPanel('seat-place').click();
+  await tick();
+  inPanel('seat-pick').click();
+  await tick();
+  assert.equal(view.querySelector('.st-panel').querySelector('textarea').value, 'Typed and not saved');
+  assert.ok(act('save'));
+  assert.match(node('seat:billing').textContent, /1\//);
+  Object.assign(source, { load, place });
+  delete server.running;
+  act('save').click();
+  await tick();
+});
+
+test('a phone reads a seat, and launches or places an agent in it', async () => {
+  const { load } = source;
+  const wide = globalThis.matchMedia;
+  source.load = async () => ({ ...server.view, holders: undefined, crews: seated(0) });
+  globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+  await freshSheet();
+  press(node('seat:billing'));
+  assert.equal(view.querySelector('.st-panel').querySelector('textarea'), null);
+  assert.ok(inPanel('seat-launch'));
+  assert.ok(inPanel('seat-place'));
+  globalThis.matchMedia = wide;
+  source.load = load;
+});
+
 test('the purpose field says who reads it', async () => {
   await freshSheet();
   view.querySelectorAll('button').find((button) => button.dataset.list === 'about').click();
@@ -458,5 +500,26 @@ test('a phone offers no Validate, and still shows why a request was refused', as
   globalThis.matchMedia = wide;
   await freshSheet();
   assert.equal(Boolean(act('validate')), true);
+  source.load = load;
+});
+
+test('a crew that follows an earlier version is counted and limited by it', async () => {
+  const { load } = source;
+  source.load = async () => ({ ...server.view, version: 9, holders: undefined, crews: [{ ...seated(1)[0], version: 7 }] });
+  const { plan } = server.view.structure;
+  server.followed = { structure: { plan: { ...plan, seats: plan.seats.map((seat) => (seat.key === 'billing' ? { ...seat, held_by: 1 } : seat)) } } };
+  await freshSheet();
+  press(node('seat:billing'));
+  await tick();
+  assert.ok(server.calls.includes(`version ${server.view.id} 7`));
+  assert.equal(inPanel('seat-launch').disabled, true);
+  server.followed = { structure: { plan: { ...plan, seats: plan.seats.filter((seat) => seat.key !== 'billing') } } };
+  source.load = async () => ({ ...server.view, version: 9, holders: undefined, crews: [{ ...seated(0)[0], version: 8 }] });
+  await freshSheet();
+  press(node('seat:billing'));
+  await tick();
+  assert.equal(Boolean(inPanel('seat-launch')), false);
+  assert.match(view.querySelector('.st-panel').textContent, /L’équipe suit la version 8, qui n’a pas ce poste\./);
+  delete server.followed;
   source.load = load;
 });

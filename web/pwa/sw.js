@@ -646,6 +646,8 @@ const MODULES = [
   'structures/structure-placement-pure.ts',
   'structures/structure-plan-pure.ts',
   'structures/structure-problem-pure.ts',
+  'structures/structure-seat-actions.ts',
+  'structures/structure-seat-crew.ts',
   'structures/structure-seat-form.ts',
   'structures/structure-sheet.ts',
   'structures/structure-shelf.ts',

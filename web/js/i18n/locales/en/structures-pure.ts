@@ -116,6 +116,7 @@ export const TEXTS: Record<string, string> = {
   'structures.yes': 'yes',
   'structures.no': 'no',
   'structures.opens_none': 'Cannot open threads',
+  'structures.opens_free': 'Threads it may open: no limit',
   'structures.opens_most': 'Threads it may open: {count} at most',
   'structures.opens_for': 'Opens threads at the request of: {names}',
   'structures.under_most': 'Agents in all under this seat: {count} at most',
