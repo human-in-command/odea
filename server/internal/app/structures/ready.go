@@ -73,7 +73,7 @@ func (s *Service) sayReady(ctx context.Context, actor domain.Actor, editor domai
 	if err != nil {
 		return 0, err
 	}
-	if seat != caller.Seat && !isConfirmed {
+	if !isConfirmed {
 		if work, err = s.readableWork(ctx, actor, work); err != nil {
 			return 0, err
 		}

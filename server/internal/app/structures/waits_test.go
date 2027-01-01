@@ -265,19 +265,26 @@ func TestAnAgentReplacesItsOwnWaitOnlyToTighten(t *testing.T) {
 	}
 }
 
-func TestTheSeatAboveReadsOnlyTheThreadsItMayRead(t *testing.T) {
-	service, store := benchWithAHeldCrew(t)
-	ctx := context.Background()
-	validated(t, service, 1, withoutBilling())
-	store.work = domain.SeatWork{Requests: []domain.SeatWorkRequest{{MessageID: 900, ThreadID: 307, Subject: "Shared"}, {MessageID: 902, ThreadID: 308, Subject: "Private"}}}
-	for index := range store.seatPlaces[1] {
-		store.seatPlaces[1][index].IsAwake = false
-	}
-	store.actAs(1, "desk", helper.SessionID)
-	_, err := service.ReadyForAgent(ctx, helper, 1, "billing", false)
-	wantRefusal(t, "work is left", err, apiv3.CodeConfirmationRequired)
-	if text := err.Error(); !strings.Contains(text, `"Shared"`) || strings.Contains(text, "Private") || !strings.Contains(text, "1 item in threads that you cannot read") {
-		t.Errorf("refusal = %s", text)
+func TestASessionIsToldOnlyOfTheThreadsItMayRead(t *testing.T) {
+	for _, own := range []domain.SeatKey{"desk", "billing"} {
+		service, store := benchWithAHeldCrew(t)
+		ctx := context.Background()
+		validated(t, service, 1, withoutBilling())
+		store.work = domain.SeatWork{
+			Requests: []domain.SeatWorkRequest{{MessageID: 900, ThreadID: 307, Subject: "Shared"}},
+			Threads:  []domain.SeatWorkThread{{ThreadID: 308, Subject: "Private"}},
+		}
+		for index := range store.seatPlaces[1] {
+			store.seatPlaces[1][index].IsAwake = false
+		}
+		store.seat(1, own, helper.SessionID)
+		store.seatPlaces[1][len(store.seatPlaces[1])-1].IsAwake = own == "billing"
+		store.actAs(1, own, helper.SessionID)
+		_, err := service.ReadyForAgent(ctx, helper, 1, "billing", false)
+		wantRefusal(t, "work is left", err, apiv3.CodeConfirmationRequired)
+		if text := err.Error(); !strings.Contains(text, `"Shared"`) || strings.Contains(text, "Private") || !strings.Contains(text, "1 item in threads that you cannot read") {
+			t.Errorf("from %s: refusal = %s", own, text)
+		}
 	}
 }
 
