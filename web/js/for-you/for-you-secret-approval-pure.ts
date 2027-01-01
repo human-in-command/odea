@@ -10,10 +10,6 @@ export function secretRecipientText(card: SecretApproval, tool: string): SecretA
   };
 }
 
-export function secretThreadName(card: SecretApproval): string {
-  return card.thread_subject || `#${card.thread_id}`;
-}
-
 export function secretApprovalsSignature(list: SecretApproval[]): string {
   return JSON.stringify(list);
 }

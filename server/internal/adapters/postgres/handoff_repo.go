@@ -337,6 +337,11 @@ func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadR
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return domain.HandoffTransferredThread{}, fmt.Errorf("insert handoff relay message for thread %d: %w", ot.threadID, err)
 		}
+		if msgID > 0 {
+			if err := advanceThreadLastMessage(ctx, q, ot.threadID, msgID); err != nil {
+				return domain.HandoffTransferredThread{}, err
+			}
+		}
 	}
 	return domain.HandoffTransferredThread{ThreadID: ot.threadID, MessageID: msgID}, nil
 }

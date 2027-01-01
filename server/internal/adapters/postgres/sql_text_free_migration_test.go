@@ -53,6 +53,9 @@ func TestMigration000102RelaxedChecksAndDuplicateLaunchBrief(t *testing.T) {
 		t.Fatalf("PostLaunchBriefMessage(unkeyed) = (%d, %v)", msg1, err)
 	}
 	recordSpawn(thread1, msg1)
+	if got := pgSeedOne(t, ctx, pool, `SELECT last_message_id FROM threads WHERE id = $1`, thread1); got != msg1 {
+		t.Fatalf("last_message_id = %d, want the launch brief %d", got, msg1)
+	}
 	if m1Dup, err := unkeyedRepo.PostLaunchBriefMessage(ctx, thread1, userID, actor1, "Deploy service A", "summary", now.Add(time.Second)); err != nil || m1Dup != msg1 {
 		t.Fatalf("unkeyed duplicate brief returned msg %d, want %d (err=%v)", m1Dup, msg1, err)
 	}

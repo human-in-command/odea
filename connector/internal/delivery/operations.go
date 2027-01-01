@@ -325,6 +325,7 @@ func (a *Welcome) declareRaw(sig contract.Signal, repo string) (json.RawMessage,
 	raw, err := a.send("POST", "/api/v3/sessions", body, 10*time.Second, 0)
 	if err == nil {
 		dec := decodeDeclareSession(raw)
+		a.claimSessionNumber(sig.Tool, sig.Key, dec.sid)
 		if prepared && dec.hasSID && dec.sid > 0 {
 			a.settleDeclarationSecret(sig.Tool, sig.Key, dec.sid, dec.secretOutcome)
 		}
@@ -355,6 +356,15 @@ func (a *Welcome) canProtectTool(tool string) bool {
 		return false
 	}
 	return true
+}
+
+func (a *Welcome) claimSessionNumber(tool, key string, sid int64) {
+	if a.Secrets == nil || a.onTrial() {
+		return
+	}
+	if err := a.Secrets.Claim(tool, key, sid); err != nil {
+		a.journal(fmt.Sprintf("session secrets: claim skipped (%v)", err))
+	}
 }
 
 func (a *Welcome) settleDeclarationSecret(tool, key string, sid int64, outcome apiv3.SessionSecretOutcome) {

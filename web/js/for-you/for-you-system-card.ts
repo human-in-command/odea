@@ -9,7 +9,7 @@ import { extraNodes, gatewayResult } from './for-you-system-parts.ts';
 import { reconnectZone } from './for-you-system-reconnect.ts';
 import { providerName, toolDisplayName } from '../core/tools.ts';
 import { permissionParts, timeLeft } from './for-you-permission.ts';
-import { systemViews, viewSignature } from './for-you-system-pure.ts';
+import { noChoiceHeld, systemViews, viewSignature } from './for-you-system-pure.ts';
 
 export type SystemView = import('./for-you-system-pure.ts').SystemView;
 export type Row = import('./for-you-frieze-pure.ts').Row;
@@ -79,7 +79,7 @@ const choices: Map<string, {id: string|null, reason: string}> = new Map();
 
 function choiceParts(view: SystemView, hooks: SystemHooks): CardParts {
   let held = choices.get(view.key);
-  if (!held) { held = { id: null, reason: '' }; choices.set(view.key, held); }
+  if (!held) { held = noChoiceHeld(); choices.set(view.key, held); }
   const block = choiceBlock(view.choices, { held, send: async (choice, reason) => {
     hooks.onFlight(true);
     let answer;
@@ -109,7 +109,7 @@ function detailsNode(view: SystemView) {
 }
 
 function systemCard(view: SystemView, hooks: SystemHooks) {
-  const permission = view.kind === 'permission' ? (view.item as Parameters<typeof permissionParts>[0]) : null;
+  const permission = view.permission ?? null;
   const parts = permission && !view.seen ? permissionParts(permission, hooks)
     : view.kind === 'disconnection' ? { ...seenParts(view, hooks), side: reconnectZone(view.item, () => { hooks.onSent(); hooks.onRefresh(); }) }
       : view.choices.length ? choiceParts(view, hooks) : seenParts(view, hooks);
@@ -248,7 +248,7 @@ export function systemPane(list: PaneHooks) {
       }
       const age = $('.pt-cage', card);
       if (age && view.at) age.textContent = ago(view.at);
-      if (view.kind === 'permission') timeLeft(card, (view.item as Parameters<typeof timeLeft>[1]));
+      if (view.permission) timeLeft(card, view.permission);
       if (over?.key === wanted) markOver(card, view);
       return true;
     },

@@ -433,3 +433,45 @@ func TestShellLinkControlsSessionProofAndSecretPreparation(t *testing.T) {
 		}
 	})
 }
+
+func TestSessionNumberGivenAgainDesignatesTheNewConversation(t *testing.T) {
+	for _, outcome := range []apiv3.SessionSecretOutcome{apiv3.SessionSecretAdopted, apiv3.SessionSecretNone} {
+		t.Run(string(outcome), func(t *testing.T) {
+			store, _ := newTestSecretStore(t)
+			answer := apiv3.SessionSecretAdopted
+			a := NewWelcome(rawCall(func(string, string, any, time.Duration, int64) (any, error) {
+				return map[string]any{"session_id": 61, "session_secret_outcome": string(answer)}, nil
+			}), fakeMachine{}, nil)
+			a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
+			a.Secrets = store
+
+			if _, err := a.Declare(contract.Signal{Tool: "claude-code", Key: "before-restore"}, "app"); err != nil {
+				t.Fatal(err)
+			}
+			old, _, _ := store.ByKey("claude-code", "before-restore")
+			answer = outcome
+			if _, err := a.Declare(contract.Signal{Tool: "claude-code", Key: "after-restore"}, "app"); err != nil {
+				t.Fatal(err)
+			}
+			fresh, _, _ := store.ByKey("claude-code", "after-restore")
+
+			got, found, err := store.BySession(61)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if outcome == apiv3.SessionSecretAdopted && (!found || got.Current != fresh.Current) {
+				t.Fatal("the session number does not designate the new secret")
+			}
+			if outcome == apiv3.SessionSecretNone && found {
+				t.Fatal("an unprotected session still carries another conversation's secret")
+			}
+			if proof, _, _ := store.Proof("", "", 61); proof == old.Proof {
+				t.Fatal("the session number still gives another conversation's proof")
+			}
+			kept, ok, _ := store.ByKey("claude-code", "before-restore")
+			if !ok || kept.Current != old.Current || kept.Proof != old.Proof {
+				t.Fatal("the earlier conversation lost what resumes it")
+			}
+		})
+	}
+}
