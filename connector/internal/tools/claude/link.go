@@ -1,4 +1,3 @@
-// Linking a conversation to the connector's table through a hook shim signal.
 package claude
 
 import (
@@ -9,10 +8,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// resumeMode: the permission mode of the resume turn — the hook shim's
-// attestation when it gives one (bypass → bypassPermissions, prompting →
-// default), otherwise the permission of the machine configuration, otherwise
-// bypassPermissions: like ZCode's yolo, the wake-up must be able to act.
+// Defaults to bypassPermissions: the wake-up must be able to act (like ZCode's yolo).
 func resumeMode(mode string, conf *config.ToolConfig) string {
 	switch mode {
 	case "bypass":
@@ -27,12 +23,8 @@ func resumeMode(mode string, conf *config.ToolConfig) string {
 	return p
 }
 
-// linkUp: the hook shim has stated again an already served session (demarrer on
-// its re-declaration, pause on its compaction). The first re-declaration brings
-// the conversation into the connector's table: dead, it can be woken; an already
-// known conversation only changes if its directory was missing. The signal values
-// complete what the connector does not know about a conversation it did not spawn
-// (directory, role, mode).
+// The first re-declaration brings the conversation into the table (dead, it can be woken); a known one only
+// changes if its directory was missing.
 func (c *Claude) linkUp(key string, sig contract.Signal) {
 	if key == "" {
 		return
@@ -64,8 +56,7 @@ func (c *Claude) linkUp(key string, sig contract.Signal) {
 	c.journal("conversation %s linked to connector (%s): wakeable via claude --resume", key, r.Job)
 }
 
-// processOf: the live processes of the registry that carry this conversation
-// (pid → start). Lmu not held.
+// Lmu not held.
 func (c *Claude) processOf(key string) map[int]string {
 	out := map[int]string{}
 	if key == "" || !c.hasPrimitive() {
@@ -82,22 +73,15 @@ func (c *Claude) processOf(key string) map[int]string {
 	return out
 }
 
-// reopenIfResumed (D): a conversation ended by Odea (`termine` in
-// claude-lancees.json, set by `claude stop`) can come back: a resume of the same
-// conversation (`claude --resume`, or a wake-up started just before the end, seen
-// on a real session) declares itself under a new session. The mark stayed: the
-// resume lived as long as its process, then, removed by the daemon ("idle 60m"),
-// its polling answered "ended by Odea" and it was no longer served. A live
-// process that declares itself on this key, and is not one of those Odea was
-// stopping, erases the mark: the conversation becomes wakeable by `--resume`
-// again. Lmu not held.
+// A resume of a conversation ended by Odea (or a wake-up started just before the end) can declare itself under a
+// new session: a live process on this key, not one Odea was stopping, erases the end mark. Lmu not held.
 func (c *Claude) reopenIfResumed(key string, pid int) {
 	if key == "" || pid <= 1 {
 		return
 	}
 	start, err := c.machine.ProcessStart(pid)
 	if err != nil || start == "" {
-		return // dead, or we cannot tell: nothing is reopened
+		return
 	}
 	c.lmu.Lock()
 	defer c.lmu.Unlock()
@@ -106,7 +90,7 @@ func (c *Claude) reopenIfResumed(key string, pid int) {
 		return
 	}
 	if d, ok := r.endPIDs[pid]; ok && (d == "" || d == start) {
-		return // the process Odea is stopping: not a resume
+		return
 	}
 	r.Terminated, r.endPIDs = false, nil
 	r.bgFailures, r.printFallback = 0, false
@@ -115,9 +99,7 @@ func (c *Claude) reopenIfResumed(key string, pid int) {
 	c.journal("conversation %s resumed (process %d) after Odea termination: wakeable again via claude --resume", key, pid)
 }
 
-// WokenByConnector: contract.ConnectorWakeup — the connector knows
-// this conversation through its own table, and it is not ended: dead, it wakes it
-// (Deliverer.Request then calls it "listening").
+// Dead, it is woken by the connector (Deliverer.Request then calls it "listening").
 func (c *Claude) WokenByConnector(key string) bool {
 	c.lmu.Lock()
 	defer c.lmu.Unlock()

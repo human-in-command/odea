@@ -1,12 +1,7 @@
 package ui
 
-// The human lines of the Network view (GET /api/v3/ui/overview). The payload tells a
-// human ↔ thread line twice: `threads[].humans[]` (who wrote in a thread) and
-// `humans[].threads[]` (where a human wrote). Both carry `member`, as `threads[].sessions[]`
-// do: whether the human agent still takes part in the thread. Leaving (`odea leave`, the
-// "Leave" action) removes the `thread_participants` row and keeps the messages, so the line
-// stays in the history with member=false, and the Network view draws no live line between
-// the human and the thread they left.
+// Human lines of the Network view: member is false once a human left a thread (odea leave
+// removes the participant row, keeps the messages), so no live line is drawn to it.
 
 // humanMemberRow: a human agent currently taking part in a thread.
 type humanMemberRow struct {
@@ -23,9 +18,6 @@ type humanThreadCount struct {
 	recent   int
 }
 
-// threadHumanEntries builds `threads[].humans`: the humans who wrote in a thread over the
-// window (`byID`, in `order` of their first message), each flagged `member`, false once
-// their agent left the thread (not among its current human `members`).
 func threadHumanEntries(order []int64, byID map[int64]*overviewThreadHuman, members []humanMemberRow) []overviewThreadHuman {
 	out := make([]overviewThreadHuman, 0, len(order))
 	for _, agentID := range order {
@@ -45,10 +37,6 @@ func threadHumanEntries(order []int64, byID map[int64]*overviewThreadHuman, memb
 
 type humanPair struct{ agent, thread int64 }
 
-// humanThreadEntries builds `humans[].threads` for the human `agentID`: the threads where
-// they wrote over the window (`counts`), each flagged `member` like `threadHumanEntries`
-// does. Without `members` (unknown), the entries carry no flag: the Network view then keeps
-// their lines, as with an older server.
 func humanThreadEntries(agentID int64, counts []humanThreadCount, members map[humanPair]struct{}) []overviewHumanThread {
 	out := make([]overviewHumanThread, 0, len(counts))
 	for _, c := range counts {

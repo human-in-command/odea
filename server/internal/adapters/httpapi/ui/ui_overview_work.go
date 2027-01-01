@@ -12,8 +12,6 @@ type overviewLauncherGraph struct {
 	spawn     map[int64]int64
 }
 
-// buildOverviewLauncherGraph converts preloaded launcher closure nodes and visible rows
-// into the launcher graph maps without issuing an extra store read.
 func buildOverviewLauncherGraph(sList []overviewSessRow, nodes []uiports.UIOverviewLauncherNode) overviewLauncherGraph {
 	g := overviewLauncherGraph{
 		precedent: make(map[int64]int64, len(nodes)+len(sList)),
@@ -35,12 +33,8 @@ func buildOverviewLauncherGraph(sList []overviewSessRow, nodes []uiports.UIOverv
 	return g
 }
 
-// overviewLauncherByHead returns, for each chain head of the window, the number of the
-// current head of its first live launcher, or with liveOnly false of its first launcher,
-// alive or not. A session's current head is the visible
-// head of its lineage root: a successor that never wrote is not visible, so it never
-// stands in for the chain. Only heads the viewer sees can be a launcher, so no
-// code leaves the visible list.
+// A session's current head is the visible head of its lineage root; a successor that never
+// wrote is not visible, so it never stands in for the chain.
 func overviewLauncherByHead(sList []overviewSessRow, fold domain.FoldResult, g overviewLauncherGraph, liveOnly bool) map[int64]int64 {
 	shown := make(map[int64]bool)
 	headByRoot := make(map[int64]int64)
@@ -84,8 +78,6 @@ func overviewLauncherByHead(sList []overviewSessRow, fold domain.FoldResult, g o
 	return out
 }
 
-// overviewChainLineage returns the chain of a head: the head, its folded visible
-// members and every relaunch predecessor, each once, head first.
 func overviewChainLineage(head int64, fold domain.FoldResult, precedent map[int64]int64) []int64 {
 	seen := make(map[int64]bool)
 	var out []int64
@@ -102,8 +94,6 @@ func overviewChainLineage(head int64, fold domain.FoldResult, precedent map[int6
 	return out
 }
 
-// overviewChainMembers maps each chain head of the window to the sessions whose work
-// it sums: see overviewChainLineage.
 func overviewChainMembers(sList []overviewSessRow, fold domain.FoldResult, precedent map[int64]int64) map[int64][]int64 {
 	out := make(map[int64][]int64)
 	for _, sr := range sList {
@@ -114,8 +104,6 @@ func overviewChainMembers(sList []overviewSessRow, fold domain.FoldResult, prece
 	return out
 }
 
-// overviewWorkSessions lists every session whose work a visible chain may sum: the
-// visible sessions and all their relaunch predecessors, each once.
 func overviewWorkSessions(sids []int64, precedent map[int64]int64) []int64 {
 	seen := make(map[int64]bool)
 	var out []int64
@@ -130,8 +118,6 @@ func overviewWorkSessions(sids []int64, precedent map[int64]int64) []int64 {
 	return out
 }
 
-// buildOverviewSessionWorkMap groups half-hour working seconds by session within the
-// buckets-long grid. Rules about whose work counts belong to domain.OwnedChainWorkSeries.
 func buildOverviewSessionWorkMap(rows []uiports.UIOverviewSessionWorkBucket, buckets int) map[int64][]domain.WorkBucket {
 	if len(rows) == 0 || buckets <= 0 {
 		return nil

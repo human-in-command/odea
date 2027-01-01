@@ -1,9 +1,5 @@
 package apiv3
 
-// The capabilities of a tool: what a connector declares, and the document the
-// server keeps of it in the `capabilities` columns (machines, tool accounts,
-// installations, sessions).
-
 import (
 	"encoding/json"
 	"reflect"
@@ -137,7 +133,6 @@ type StoredInventory struct {
 	Accounts []json.RawMessage `json:"accounts"`
 }
 
-// AccountEntries returns the account entries under the name the document has.
 func (i StoredInventory) AccountEntries() []json.RawMessage {
 	if i.ToolAccounts != nil {
 		return i.ToolAccounts
@@ -246,12 +241,8 @@ func jsonName(f reflect.StructField) string {
 	return name
 }
 
-// DecodeObject reads a stored JSON object into the struct v points to, and in
-// the same way the structs its pointer fields hold. A key is read only under
-// its exact name, where encoding/json would also take another letter case. A
-// field of an unexpected type is left empty, or nil behind a pointer, and the
-// others are read. ok is
-// false, and v untouched, when raw is not an object.
+// Keys match their exact name: unlike encoding/json, another letter case is not read.
+// A field of an unexpected type is left empty and the others are still read; ok is false, and v untouched, when raw is not an object.
 func DecodeObject(raw []byte, v any) (keys map[string]json.RawMessage, ok bool) {
 	if json.Unmarshal(raw, &keys) != nil || keys == nil {
 		return nil, false
@@ -270,7 +261,6 @@ func DecodeObject(raw []byte, v any) (keys map[string]json.RawMessage, ok bool) 
 			}
 			continue
 		}
-		// The only errors are type mismatches, which leave the field empty.
 		if field.Kind() == reflect.Pointer {
 			decoded := reflect.New(field.Type())
 			if json.Unmarshal(value, decoded.Interface()) == nil {
@@ -283,8 +273,6 @@ func DecodeObject(raw []byte, v any) (keys map[string]json.RawMessage, ok bool) 
 	return keys, true
 }
 
-// DecodeCapabilities reads a stored document; anything but a JSON object gives
-// an empty one. unknown counts the keys of the document no field reads.
 func DecodeCapabilities(raw []byte) (caps Capabilities, unknown int) {
 	keys, _ := DecodeObject(raw, &caps)
 	for k := range keys {
@@ -305,10 +293,7 @@ type StoredRepository struct {
 	RequestedAt string `json:"requested_at"`
 }
 
-// DecodeStoredRepository reads a repository entry: an object, or a bare text
-// whose meaning (name or path) is the reader's. An entry stored before the
-// English keys carries `needs_approval` instead of `to_approve`, read only when
-// `to_approve` is absent.
+// An entry stored before the English keys carries `needs_approval` instead of `to_approve`: read only when `to_approve` is absent.
 func DecodeStoredRepository(raw json.RawMessage) (repo StoredRepository, text string) {
 	if json.Unmarshal(raw, &text) == nil {
 		return StoredRepository{}, text
@@ -320,16 +305,12 @@ func DecodeStoredRepository(raw json.RawMessage) (repo StoredRepository, text st
 	return repo, ""
 }
 
-// MissingText is the reason a capability is absent, empty when it is not text.
 func (c Capabilities) MissingText(key string) string {
 	var reason string
-	// A missing or non-text value says nothing.
 	_ = json.Unmarshal(c.Missing[key], &reason)
 	return reason
 }
 
-// MissingReasons is MissingText of every absent capability; nil when the
-// document says nothing of absences.
 func (c Capabilities) MissingReasons() map[string]string {
 	if c.Missing == nil {
 		return nil

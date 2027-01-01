@@ -15,9 +15,6 @@ type MachineLaunchesElsewhereResponse struct {
 	Machine           string `json:"machine"`
 }
 
-// handleUISetMachineLaunchesElsewhere says whether the agents of a machine may launch
-// sessions on its owner's other machines. Only the owner decides, signed in to the
-// interface.
 func (h *Handler) handleUISetMachineLaunchesElsewhere(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

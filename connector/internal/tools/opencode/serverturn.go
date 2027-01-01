@@ -1,22 +1,7 @@
 package opencode
 
-// A turn that takes messages while it runs. `opencode run` alone is closed to
-// them; attached to a server (`opencode run --attach <url>`) it is not: a
-// message posted to the server (`POST /session/{id}/prompt_async`) is seen by
-// the same turn after the tool in flight (measured on 1.19.6). So a turn is a
-// small detached helper — `odea __relais-opencode` — that
-//
-//  1. starts `opencode serve` on 127.0.0.1, on a free port, behind a password
-//     of the turn (OPENCODE_SERVER_PASSWORD, never an argument, never logged),
-//  2. runs `opencode run --attach <url> …` with the helper's own output files
-//     (the turn's events and log are where they always were, the server's log
-//     too: the quota refusals are read from it),
-//  3. at the end of the run, writes down which messages of the session the
-//     server answered, then stops the server.
-//
-// A server that does not start leaves the turn as it was: `opencode run` alone.
-// The helper is detached like the other relays: a restart of the connector does
-// not touch the turn; the connector finds the server again in the helper's file.
+// Attached to a server, `opencode run` takes messages while it runs: a message posted to prompt_async is seen after the tool in flight (measured on 1.19.6). So the turn is a detached helper, `odea __relais-opencode`, with a per-turn password.
+// A server that does not start leaves the turn as `opencode run` alone; a connector restart does not touch the turn: it finds the server in the file.
 
 import (
 	"bufio"
@@ -37,8 +22,8 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// Placeholders of the helper's command, filled from the turn's error file when the
-// turn starts (the paths are not known before).
+// Placeholders of the helper's command, filled when the turn starts: the paths are
+// not known before.
 const (
 	phServerFile   = "{server-file}"
 	phPasswordFile = "{password-file}"
@@ -50,28 +35,25 @@ const (
 	serverReady    = 20 * time.Second
 	serverStopWait = 3 * time.Second
 	drainQuiet     = 1500 * time.Millisecond
-	drainMax       = 45 * time.Second       // what the server still has to do once the run is out
-	finalLimit     = 200                    // the first window of the final reading (it grows back to the first message handed)
-	maxLimit       = 3200                   // past it the reading fails
-	drainErrors    = 5                      // consecutive failed readings before giving up
-	recoverTries   = 10                     // readings of the final record when nothing was posted to the turn
-	recoverPause   = 200 * time.Millisecond // between those readings (`quiet` in tests wins)
+	drainMax       = 45 * time.Second
+	finalLimit     = 200
+	maxLimit       = 3200
+	drainErrors    = 5
+	recoverTries   = 10
+	recoverPause   = 200 * time.Millisecond
 )
 
-// serverFile: what the helper tells of its server.
 type serverFile struct {
 	URL string `json:"url"`
 	PID int    `json:"pid"`
 }
 
-// relayWrap (pure): the helper's command around a run command (`bin run …`).
 func relayWrap(self string, runCmd []string) []string {
 	argv := []string{self, relayCommand, "--bin", runCmd[0], "--server-file", phServerFile,
 		"--password-file", phPasswordFile, "--out", phOut, "--"}
 	return append(argv, runCmd[1:]...)
 }
 
-// isServerLaunch (pure): the command starts the helper.
 func isServerLaunch(argv []string) bool {
 	for _, a := range argv {
 		if a == relayCommand {
@@ -81,13 +63,11 @@ func isServerLaunch(argv []string) bool {
 	return false
 }
 
-// turnFiles (pure): the files of a turn behind a server, derived from its error file.
 func turnFiles(errs string) (serverPath, passwordPath string) {
 	base := strings.TrimSuffix(errs, ".err")
 	return base + ".server", base + ".password"
 }
 
-// fillServerPaths (pure): the helper command with its files.
 func fillServerPaths(argv []string, errs, out string) []string {
 	server, password := turnFiles(errs)
 	res := make([]string, len(argv))
@@ -105,7 +85,6 @@ func fillServerPaths(argv []string, errs, out string) []string {
 	return res
 }
 
-// attachArgs (pure): the run arguments with `--attach <url>` right after `run`.
 func attachArgs(runArgs []string, url string) []string {
 	if len(runArgs) == 0 {
 		return runArgs
@@ -116,12 +95,10 @@ func attachArgs(runArgs []string, url string) []string {
 
 type helperOptions struct {
 	bin, serverFile, passwordFile, out string
-	// hc and quiet: the client and the pause of the final reading (set by tests only).
-	hc    *http.Client
-	quiet time.Duration
+	hc                                 *http.Client
+	quiet                              time.Duration
 }
 
-// readHelperArgs: --bin, --server-file, --password-file, --out, then "--" and the run arguments.
 func readHelperArgs(argv []string) (helperOptions, []string, error) {
 	var o helperOptions
 	var run []string
@@ -155,8 +132,7 @@ func readHelperArgs(argv []string) (helperOptions, []string, error) {
 	return o, run, nil
 }
 
-// ServerTurnMain: the helper, from the start of the server to its stop. The password
-// comes from the environment the connector gave (never an argument).
+// The password comes from the environment, never an argument.
 func ServerTurnMain(argv []string) int {
 	o, run, err := readHelperArgs(argv)
 	if err != nil {
@@ -170,7 +146,7 @@ func ServerTurnMain(argv []string) int {
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	var runCmd atomicCmd
 	done := make(chan struct{})
-	defer close(done) // the relay of signals ends with the helper
+	defer close(done)
 	go func() {
 		first := true
 		for {
@@ -235,7 +211,6 @@ func ServerTurnMain(argv []string) int {
 	return 1
 }
 
-// atomicCmd: the run command, set once it has started, read by the signal relay.
 type atomicCmd struct {
 	mu sync.Mutex
 	c  *exec.Cmd
@@ -244,18 +219,17 @@ type atomicCmd struct {
 func (a *atomicCmd) set(c *exec.Cmd) { a.mu.Lock(); a.c = c; a.mu.Unlock() }
 func (a *atomicCmd) get() *exec.Cmd  { a.mu.Lock(); defer a.mu.Unlock(); return a.c }
 
-// listenLine: the line `opencode serve` prints when it listens.
+// The line `opencode serve` prints when it listens.
 var listenLine = regexp.MustCompile(`listening on (http://127\.0\.0\.1:[0-9]+)`)
 
-// startServer: `opencode serve` on a port the server chooses itself (it says which),
-// proved to be OUR server before anything is sent to it: it answers 401 without the
-// turn's password and 200 with it. nil when it does not come up.
+// The server picks its own port (it says which). Before anything is sent it is
+// proved ours: 401 without the turn's password, 200 with it.
 func startServer(o helperOptions, pw string, secrets []string, stop <-chan struct{}) (*serverProc, string) {
 	cmd := exec.Command(o.bin, serveArgs()...)
 	logs := maskedWriter(os.Stderr, secrets...) // the server's own log never shows secrets
 	cmd.Stderr, cmd.Env = logs, append(os.Environ(), userEnv+"="+serverUser)
-	// Its output goes through a pipe the command itself copies into: Wait returns only
-	// once every line has been written (a StdoutPipe read in a goroutine could lose the last).
+	// Output goes through a pipe the command copies into: Wait returns only once every
+	// line is written (a StdoutPipe reader can lose the last).
 	out, outW := io.Pipe()
 	cmd.Stdout = outW
 	cmd.WaitDelay = turnspine.OutputsWait
@@ -305,22 +279,18 @@ func startServer(o helperOptions, pw string, secrets []string, stop <-chan struc
 	return proc, url
 }
 
-// serverProc: the server's command and the writers its output goes through.
 type serverProc struct {
 	cmd  *exec.Cmd
 	outW io.Closer
 	logs io.Closer
 }
 
-// closeOutputs: once the server has exited, its output pipe is closed (the reader of its
-// lines ends) and the masker of its log writes what it still holds.
 func (s *serverProc) closeOutputs() {
 	_ = s.outW.Close()
 	_ = s.logs.Close()
 }
 
-// ownServer: whether what answers at `url` knows the password of this turn — and
-// refuses a request without it. Nothing else is sent to a server before this holds.
+// Nothing else is sent to a server before it proves it knows this turn's password.
 func ownServer(hc *http.Client, url, pw string) bool {
 	probe := func(auth bool) int {
 		req, err := http.NewRequest(http.MethodGet, url+"/session", nil)
@@ -340,14 +310,8 @@ func ownServer(hc *http.Client, url, pw string) bool {
 	return probe(false) == http.StatusUnauthorized && probe(true) == http.StatusOK
 }
 
-// finishServer: the run is over. The turn is first CLOSED (no more message is handed to
-// it: the connector refuses from then on), then what the server still has to answer is
-// waited for — a message posted in the last instant is answered, not killed with the
-// server — and the messages answered are written down.
-// A run that failed (a refused quota, an error) leaves nothing to wait for: the
-// record is read once. Whether the turn's text is read back from the server follows
-// the stream's own facts (no text, no error event), never the run's exit code: the
-// verdict on the turn is read from its output, and read back the same way.
+// The turn is closed first, so no message is handed to it; then what the server still answers is waited for: a message posted in the last instant is answered, not killed with the server.
+// A failed run leaves nothing to wait for. The verdict is read from the output, never the run's exit code.
 func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan struct{}) {
 	finishServerWithSecrets(o, url, pw, relayMaskedSecrets(pw), runFailed, stop)
 }
@@ -392,9 +356,8 @@ func finishServerWithSecrets(opts helperOptions, url, password string, secrets [
 	if data, err := os.ReadFile(opts.out); err == nil {
 		res = ParseOutput(string(data))
 	}
-	// No message was posted to this turn (the connector leaves a trace of the first send,
-	// whichever side of the closing it falls): nothing to wait for, and no server read
-	// unless the run's own stream missed the turn's text.
+	// No message posted to the turn: nothing to wait for, and no server read unless
+	// the stream missed the turn's text.
 	if !anySend(opts.serverFile) {
 		text := ""
 		if res.Session != "" && res.Steps > 0 && res.Text == "" && res.ErrMessage == "" {
@@ -412,10 +375,8 @@ func finishServerWithSecrets(opts helperOptions, url, password string, secrets [
 		return
 	}
 	if err != nil || (!runFailed && !settled(msgs)) {
-		// No complete record (a reading that failed, or the server still busy when the wait
-		// ran out): the connector decides nothing from it — the hands stay held, neither
-		// acknowledged nor given back (the model may have received them). The turn's text
-		// already read back is still saved, without the record's closing line.
+		// No complete record: the hands stay held, neither acknowledged nor given back,
+		// since the model may have received them. The text read back is still saved.
 		appendRecoveredText(opts.out, sid, res, secrets, msgs, err)
 		return
 	}
@@ -426,9 +387,6 @@ func finishServerWithSecrets(opts helperOptions, url, password string, secrets [
 	appendAnswered(opts.out, sid, msgs, text)
 }
 
-// recoveredText: the turn's assistant text read back from its server when nothing was
-// posted to the turn — a bounded number of readings, a short pause between them, until
-// a completed answer stands in the listing. "": no reading carried one.
 func recoveredText(o helperOptions, hc *http.Client, url, pw, sid string, stop <-chan struct{}) string {
 	pause := o.quiet
 	if pause <= 0 {
@@ -450,9 +408,8 @@ func recoveredText(o helperOptions, hc *http.Client, url, pw, sid string, stop <
 	return ""
 }
 
-// appendRecoveredText: the turn's final assistant text, read back from the server when
-// the stream carried none and no error — written without the record's closing line, so
-// the hands stay held: only the text is saved, nothing is decided from it.
+// Written without the record's closing line, so the hands stay held: the text is
+// saved, nothing is decided from it.
 func appendRecoveredText(out, sid string, r Result, secrets []string, msgs []sessionMessage, err error) {
 	if err != nil || r.Text != "" || r.ErrMessage != "" || !completedAnswer(msgs) {
 		return
@@ -469,9 +426,6 @@ func appendRecoveredText(out, sid string, r Result, secrets []string, msgs []ses
 	_, _ = f.WriteString(odeaTextLine(sid, text) + "\n")
 }
 
-// appendAnswered: one `odea_entered` line per answered message carrying a hand marker,
-// the turn's final assistant text when recovered from the server, then the line that says
-// the record is complete.
 func appendAnswered(out, sid string, msgs []sessionMessage, text string) {
 	f, err := os.OpenFile(out, os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
@@ -489,8 +443,8 @@ func appendAnswered(out, sid string, msgs []sessionMessage, text string) {
 	_ = w.Flush()
 }
 
-// serveArgs (pure): the server's arguments — local only, its log on the error output
-// at the level the quota refusals are read from (the model calls are the server's now).
+// Local only; its log goes to the error output at the level the quota refusals
+// are read from.
 func serveArgs() []string {
 	return []string{"serve", "--hostname", "127.0.0.1", "--port", "0", "--print-logs", "--log-level", "ERROR"}
 }
@@ -503,7 +457,6 @@ func writeFileAtomic(path string, b []byte) error {
 	return os.Rename(tmp, path)
 }
 
-// stopServer: the server and the helper's files go with the run.
 func stopServer(srv *serverProc, o helperOptions) {
 	if srv != nil {
 		_ = srv.cmd.Process.Signal(syscall.SIGTERM)
@@ -527,7 +480,6 @@ func stopServer(srv *serverProc, o helperOptions) {
 	}
 }
 
-// removeServerFiles: the server file and the password of a turn, once the turn is over.
 func removeServerFiles(errs string) {
 	if errs == "" {
 		return
@@ -539,13 +491,10 @@ func removeServerFiles(errs string) {
 	removeSendMarkers(serverPath)
 }
 
-// turnClosedPath: the marker the helper writes when the run is over — a closed turn takes
-// no more message.
 func turnClosedPath(serverPath string) string {
 	return strings.TrimSuffix(serverPath, ".server") + ".closed"
 }
 
-// readServer: the helper's server of a turn and the password of the turn.
 func readServer(errs string) (url, pw string, ok bool) {
 	serverPath, passwordPath := turnFiles(errs)
 	b, err := os.ReadFile(serverPath)

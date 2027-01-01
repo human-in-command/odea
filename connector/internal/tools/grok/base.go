@@ -1,10 +1,5 @@
 package grok
 
-// The grok hooks of the shared base (tools/turnspine) — what differs per
-// tool: a new conversation, the facts read from Grok Build's streaming-json
-// output, resumable or not, preparing a turn, and the declared quota window.
-// The core reads them from its own fields.
-
 import (
 	"os"
 	"strings"
@@ -28,8 +23,7 @@ func (c *conversation) SpineFirstPending() bool {
 	return c == nil || c.Conversation == ""
 }
 
-// newConv: a fresh Grok Build conversation for a spawn job — the UUID fixed by
-// the connector for `-s <uuid>` is generated here, once per spawn.
+// The UUID the connector fixes for `-s <uuid>` is generated here, once per spawn.
 func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking string) *conversation {
 	gen := a.genUUID
 	if gen == nil {
@@ -49,9 +43,7 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 	return c
 }
 
-// collectFacts: parses the turn's streaming-json events, then records the
-// session and usage on the conversation — the verdict itself is the base's
-// Classify (contract.ClassifyFailure decides model_gone -> TurnGaveUp).
+// contract.ClassifyFailure decides model_gone -> TurnGaveUp.
 func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Facts {
 	r := ParseOutput(output)
 	a.noteResult(c, r, output)
@@ -68,11 +60,9 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 	}
 	if r.Err() != nil {
 		f.Outcome = "error"
-		// No JSON error: the cause, when there is one, is at the end of stderr
-		// (an unknown model or an exhausted quota written there only). The
-		// base classifies from it alone, and CauseFromStderr tells the report
-		// not to append the stderr again. A JSON error keeps its own cause,
-		// "(HTTP 429)" included.
+		// Without a JSON error, the cause is the end of stderr (an unknown model or an exhausted
+		// quota is written there only); CauseFromStderr stops the report appending it again. A JSON
+		// error keeps its own cause, "(HTTP 429)" included.
 		if f.ErrMessage == "" {
 			if e := turnspine.EndErrors(errs); e != "" {
 				f.ErrMessage = e
@@ -85,14 +75,10 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 	return f
 }
 
-// resumable: a Grok session is attached — the next message resumes it.
 func (a *Agent) resumable(c *conversation) bool {
 	return a.conversationOf(c) != ""
 }
 
-// prepareTurn: the grok pre-flight of a batch turn — the shared checks, the
-// privacy configuration, then one `grok --resume <uuid>` process per batch, in the
-// repo, with the session identity in its environment.
 func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
 	empty := turnspine.TurnPrep[*conversation]{}
 	c, folder, bin, name, ok, outcome := turnspine.PreTurnChecked(&a.Core, key)
@@ -117,9 +103,8 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		parts = append(parts, e.Text)
 	}
 	prompt := strings.Join(parts, "\n\n")
-	// The prompt goes to a private 0600 file (--prompt-file): every local user
-	// can read a command line. Written under the turn's unit, deleted with the
-	// turn's outputs.
+	// The prompt goes to a private 0600 file (--prompt-file): every local user can read a
+	// command line. It is deleted with the turn's outputs.
 	promptFile := ""
 	if pf, err := a.writePromptFile(turnspine.TurnUnitName(Tool, name), prompt); err == nil {
 		promptFile = pf
@@ -155,9 +140,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env, PromptFile: promptFile}, 0, true
 }
 
-// quotaReportHook: the declared quota window of the base — the xAI account's
-// exhaustion windows (5h / daily / weekly), reported at once. The quota may be
-// written in the JSON error or on stderr only: QuotaExhaustion reads both.
+// The quota may be written in the JSON error or on stderr only: QuotaExhaustion reads both.
 func (a *Agent) quotaReportHook(c *conversation, f turnspine.Facts) (string, string, time.Time, string, bool) {
 	r := Result{ErrMessage: f.ErrMessage, ErrStatus: f.ErrStatus}
 	window, detail, exhausted := QuotaExhaustion(r, f.Stderr)

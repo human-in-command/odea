@@ -72,8 +72,6 @@ func buildMachineOpenSessionItem(
 	if hasDeliverer {
 		wakeupReason = "delivered by connector"
 	}
-	// What the session can do, from the declarations of its connector: its own,
-	// its tool's on this machine, the machine's and its account's.
 	toolKey := strings.ToLower(sr.AgentType)
 	accID := httpx.DerefInt64Ptr(sr.ToolAccountID)
 	if accID == 0 {
@@ -171,9 +169,8 @@ func buildMachineCapabilitiesJSON(machDecl *apiv3.Capabilities) map[string]httpx
 	return defaultCaps
 }
 
-// applyMachineSessionsSpaceFilter places each session in its space and applies the context
-// filter. It returns the parts that could not be read: an unreadable project index hides
-// every session under a space filter.
+// Returns the parts that could not be read: an unreadable project index hides every session
+// under a space filter.
 func (h *Handler) applyMachineSessionsSpaceFilter(
 	ctx context.Context,
 	userID int64,
@@ -190,7 +187,6 @@ func (h *Handler) applyMachineSessionsSpaceFilter(
 			sid := machinesOut[i].Sessions[j].SessionID
 			setSessionItemSpaces(&machinesOut[i].Sessions[j], sessSpaces[sid])
 		}
-		// Space filter: sessions outside the selected space are absent.
 		machinesOut[i].Sessions = keepContextSessions(machinesOut[i].Sessions, contextMode, sessSpaces)
 	}
 	return unread

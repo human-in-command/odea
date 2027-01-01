@@ -15,14 +15,11 @@ type handleMask func(handle string) string
 // the record says of it.
 type AgentNamer func(agentID int64, handle string) string
 
-// handleBase is the handle without its session code.
 func handleBase(handle string) string {
 	base, _, _ := strings.Cut(strings.TrimSpace(handle), "#")
 	return base
 }
 
-// NameOnly is a handle with neither machine nor session: what shows when nothing says whose
-// the agent is.
 func NameOnly(handle string) string {
 	if name, _, found := strings.Cut(handleBase(handle), "@"); found && name != "" {
 		return name
@@ -30,14 +27,11 @@ func NameOnly(handle string) string {
 	return handle
 }
 
-// shownByPublicName: the viewer reads this agent by its public name only.
 func shownByPublicName(viewerUserID int64, a AgentIdentityRow) bool {
 	return IsForeignOwner(viewerUserID, a.OwnerUserID) && !IsHumanAgentType(a.AgentType) &&
 		!IsGatewayParticipant(a.AgentType, a.Machine, a.Handle)
 }
 
-// NamerFromRows (pure): the agents of someone else show by their public name; an agent whose
-// row is missing shows by its name alone.
 func NamerFromRows(viewerUserID int64, rows map[int64]AgentIdentityRow) AgentNamer {
 	return func(agentID int64, handle string) string {
 		if agentID <= 0 {
@@ -54,9 +48,6 @@ func NamerFromRows(viewerUserID int64, rows map[int64]AgentIdentityRow) AgentNam
 	}
 }
 
-// MaskFromRows (pure): the same for a handle written as text, looked up among the agents
-// already loaded for the page. A `name@machine` that none of them bears shows by its name
-// alone; a text that is no handle is left as it is.
 func MaskFromRows(viewerUserID int64, rows map[int64]AgentIdentityRow) handleMask {
 	return func(handle string) string {
 		base := handleBase(handle)
@@ -94,13 +85,11 @@ func (rd *ReadModel) ForeignTextMasks(ctx context.Context, viewerUserID int64, a
 	return masks
 }
 
-// AgentNamerFor loads the agents once and builds their namer.
 func (rd *ReadModel) AgentNamerFor(ctx context.Context, viewerUserID int64, agentIDs ...int64) AgentNamer {
 	rows, _ := rd.LookupAgentIdentities(ctx, viewerUserID, agentIDs, nil)
 	return NamerFromRows(viewerUserID, rows)
 }
 
-// MaskedPtr: the masked text of an optional handle.
 func MaskedPtr(mask handleMask, handle *string) *string {
 	if handle == nil || mask == nil {
 		return handle

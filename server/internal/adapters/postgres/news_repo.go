@@ -12,8 +12,7 @@ import (
 
 var _ sessionports.AgentNewsRepository = (*SessionRepo)(nil)
 
-// ClaimAgentNews: the row is locked only when something is pending; of two
-// concurrent calls, the second finds the condition false once it gets the lock.
+// The row is locked only when something is pending: a concurrent second call finds the condition false once it gets the lock.
 func (r *SessionRepo) ClaimAgentNews(ctx context.Context, sessionID int64, latest int) (int, bool, error) {
 	var through int
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `

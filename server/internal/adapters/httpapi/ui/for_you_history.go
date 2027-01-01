@@ -132,7 +132,6 @@ func historyCursor(id int64) *string {
 	return &s
 }
 
-// ForYouHistoryItemOf renders one question of the history.
 func ForYouHistoryItemOf(row uiports.UIForYouHistoryRow, now time.Time) ForYouHistoryItemJSON {
 	out := ForYouHistoryItemJSON{
 		ForYouQuestionJSON: ForYouQuestionOf(row.UIPendingRequest, now),
@@ -225,8 +224,6 @@ func ForYouHistoryEntryOf(row uiports.UIForYouHistoryEntryRow) ForYouHistoryEntr
 	return out
 }
 
-// forYouHistoryParams reads the position, at most one of after, before and
-// around, and the page size.
 func forYouHistoryParams(r *http.Request) (uiapp.ForYouHistoryPageInput, error) {
 	in := uiapp.ForYouHistoryPageInput{Limit: forYouHistoryDefaultLimit}
 	query := r.URL.Query()
@@ -298,7 +295,6 @@ func (h *Handler) handleUIForYouHistory(writer http.ResponseWriter, req *http.Re
 	})
 }
 
-// threadsInSpace is the space filter of For You over a batch of threads.
 func (h *Handler) threadsInSpace(userID int64, mode string) uiapp.ForYouThreadFilter {
 	return func(ctx context.Context, threadIDs []int64) (map[int64]bool, error) {
 		return threadsVisibleIn(h.reads().LoadThreadContexts(ctx, userID, threadIDs), threadIDs, mode)
@@ -419,8 +415,6 @@ func filterHistoryEntriesBySpace(entries []ForYouHistoryEntryJSON, mode string) 
 	return kept
 }
 
-// markHistoryDepartures gives the waiting questions about to be answered
-// automatically their departure time.
 func (h *Handler) markHistoryDepartures(ctx context.Context, items []ForYouHistoryItemJSON) {
 	var waiting []ForYouQuestionJSON
 	var at []int

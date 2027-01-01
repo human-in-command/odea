@@ -22,7 +22,6 @@ func LevelSlotSourceOf(choices []LevelModelChoice, model AvailableModel, rank in
 	return LevelSlotDefault
 }
 
-// LevelEmptiedByChoice reports whether the owner chose no model for the level of this one.
 func LevelEmptiedByChoice(choices []LevelModelChoice, model AvailableModel, rank int) bool {
 	chosen, ok := chosenAtLevel(choices, model, rank)
 	return ok && chosen == ""

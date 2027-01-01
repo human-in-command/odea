@@ -13,18 +13,16 @@ import (
 	"odea/server/internal/ports"
 )
 
-// reencryptCommand is the maintenance argument that replaces the content key.
 const reencryptCommand = "reencrypt"
 
-// Exit codes of the reencrypt command.
 const (
-	reencryptDone       = 0 // every row opens with the active key
-	reencryptIncomplete = 1 // rows left unreadable, or a failure
+	reencryptDone       = 0
+	reencryptIncomplete = 1
 	reencryptBadConfig  = 2
 )
 
-// reencryptKeys loads the key ring of the command. It refuses a key that lasts
-// only as long as the process: what it sealed would be lost when it exits.
+// Refuses a key that lasts only as long as the process:
+// what it seals would be lost at exit.
 func reencryptKeys(cfg config, logger *slog.Logger) (domain.SecretKeyRing, error) {
 	if domain.ContentKeyStateOf(cfg.SecretKeyHex) != domain.ContentKeyLasting {
 		return domain.SecretKeyRing{}, errors.New("ODEA_SECRET_KEY is not set: contents can only be moved to a lasting key")
@@ -35,8 +33,7 @@ func reencryptKeys(cfg config, logger *slog.Logger) (domain.SecretKeyRing, error
 	return loadSecretKeys(cfg, logger)
 }
 
-// runReencrypt moves every encrypted content to the active key and returns the
-// exit code. It logs counts, never a content or a key.
+// Logs counts only, never a content or a key.
 func runReencrypt(ctx context.Context, args []string, getenv func(string) string, logger *slog.Logger) int {
 	cfg, err := parseConfig(args, getenv)
 	if err != nil {

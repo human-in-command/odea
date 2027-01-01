@@ -20,19 +20,14 @@ type Served struct {
 	Signal      contract.Signal // what the hook shim said (token included): never logged
 	Session     *contract.LocalSession
 	Delivery    contract.Delivery
-	After       string // cursor of what is already dropped off ("": None)
+	After       string
 	seenThreads map[string]bool
 	toAck       string
-	entries     map[string]string // id → cursor (acknowledged at entry)
-	// acking: the ids whose entry was read (CollectEntries) and whose
-	// acknowledgement Odea has not confirmed yet — Odea serves them again
-	// until then, and they must not be written a second time (agora#23).
+	entries     map[string]string
+	// acking: the ids whose entry was read (CollectEntries) and whose acknowledgement Odea has not confirmed yet — Odea
+	// serves them again until then, and they must not be written a second time.
 	acking map[string]bool
-	// acked: the ids whose acknowledgement Odea took, with the ackSeq of
-	// that answer; pollSeq: the ackSeq when the stream's last poll for this
-	// session left. A page of a poll that left before the acknowledgement
-	// was taken may still carry the message (agora#23): it is not written
-	// again.
+	// A poll's page may still carry a message acked after that poll left: it is not written again.
 	acked         map[string]int64
 	pollSeq       int64
 	failingSince  float64
@@ -51,17 +46,13 @@ type Deliverer struct {
 	Machine      contract.Machine
 	ToolState    func(string) string
 	Journal      func(string)
-	File         string // "": no state on the machine
+	File         string
 	KeepTokens   bool
 	QuietOutageS float64
 	Clock        func() float64
-	// WatchUp: does the idle watch of a session hold its connection to
-	// the service (ZCode, `odea attendre`)? It then counts as "listening".
-	WatchUp func(tool, key string) bool
-	// OnActivity: notifies SessionsLoop of a handover (`rereadList`
-	// true) or of a delivery / entry of a message (`rereadList` false).
-	OnActivity func(rereadList bool)
-	Use        func(tool string) (release func(), free bool)
+	WatchUp      func(tool, key string) bool
+	OnActivity   func(rereadList bool)
+	Use          func(tool string) (release func(), free bool)
 
 	mu          sync.Mutex
 	persistMu   sync.Mutex
@@ -73,14 +64,10 @@ type Deliverer struct {
 	Stop        *Event
 	outage      *outage
 	backoff     float64
-	// the sessions to be resumed (Odea unreachable at restart), not yet
-	// validated (ReadSignal does it at each try)
-	toResume  []persistedEntry
-	resumedAt float64
-	// suspended: delivery is suspended (the drain of a redeployment) — see
-	// suspension.go.
-	suspended bool
-	ackSeq    int64
+	toResume    []persistedEntry
+	resumedAt   float64
+	suspended   bool
+	ackSeq      int64
 }
 
 type outage struct {
@@ -208,9 +195,8 @@ func open(delivered contract.Delivers, s *contract.LocalSession, sig contract.Si
 	if err == nil {
 		return liv, nil
 	}
-	// a dedicated sentinel (contract.AlreadyDeliveredRefusal), no more substring
-	// comparison on the refusal message; it belongs to the contract.Refusal
-	// family (errors.Is spots it, errors.As returns the reason).
+	// Matched by a sentinel (contract.AlreadyDeliveredRefusal), not by a substring of the refusal message.
+	// It belongs to the contract.Refusal family: errors.Is matches it.
 	var r *contract.Refusal
 	if errors.As(err, &r) {
 		if errors.Is(err, contract.AlreadyDeliveredRefusal) {
@@ -234,10 +220,6 @@ func localSession(o contract.Tool, ref contract.SessionRef) (s *contract.LocalSe
 	return s, no, nil
 }
 
-// ServeSignal: delivery of an already built signal (from ReadSignal), for a
-// tool that composes its own welcome (contract.CustomWelcome) without
-// going through Welcome.Deliver (which imposes the rules of Claude Code:
-// wake_mode, messaging socket…).
 func (l *Deliverer) ServeSignal(sig contract.Signal, peerPID int, aPID bool, resumed bool) (string, error) {
 	return l.serve(sig, peerPID, aPID, resumed)
 }
@@ -299,9 +281,7 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 	}
 	l.mu.Unlock()
 	for _, s := range replacedList {
-		// The same conversation of the tool (same process) under another
-		// key: /clear, a new conversation. Only one is served (an audit
-		// finding).
+		// Same process, another key: a /clear starts a new conversation, and only one of the two is served.
 		l.shut(s, fmt.Sprintf("replaced by session %d (same process %d)", sid, pid), false)
 	}
 	var liv contract.Delivery
@@ -375,8 +355,7 @@ func (l *Deliverer) commitServed(already *Served, delivered contract.Delivers, s
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if already != nil && already.closed {
-		// Closed during the claim (the pulse of the old process said it
-		// dead): its lock is released, we take it back.
+		// Closed during the claim (the pulse of the old process said it dead): its lock is released, we take it back.
 		n, err := open(delivered, session, sig)
 		if err != nil {
 			return nil, err
@@ -454,8 +433,6 @@ func (l *Deliverer) shut(s *Served, why string, detach bool) {
 	l.Persist()
 }
 
-// Drop: the session is no longer served (without detaching it); true if it
-// was. Used by `odea off`.
 func (l *Deliverer) Drop(sid int64, why string) bool {
 	s := l.ServedOf(sid)
 	if s == nil {
@@ -465,9 +442,8 @@ func (l *Deliverer) Drop(sid int64, why string) bool {
 	return true
 }
 
-// Never a detachment here: reporting the action (POST /api/v3/connector/actions/{id}/result) already detaches the session
-// on the server side (lancement.rendre); detaching here too raced that report, with "a quitté le fil" logged before "terminée".
-// fermer() is idempotent (s.fermee), so a pulse that sees the same end meanwhile does not detach a second time either.
+// Never detaches here: the reported action already detaches the session server-side, and a second detachment raced that report.
+// fermer() is idempotent, so a pulse that sees the same end meanwhile does not detach a second time.
 func (l *Deliverer) DropByKey(tool, key, why string) bool {
 	s := l.ServedByKey(tool, key)
 	if s == nil {
@@ -476,7 +452,6 @@ func (l *Deliverer) DropByKey(tool, key, why string) bool {
 	return l.Drop(s.SessionID, why)
 }
 
-// Releases the locks; the state remains for resumption.
 func (l *Deliverer) Shutdown() {
 	l.Stop.Set()
 	l.Wakeup.Set()
@@ -531,10 +506,8 @@ func (l *Deliverer) OnePulse() {
 			return true
 		}()
 		if read && !alive {
-			// a termination already decided by an action being reported
-			// (AfterTerminate/DropByKey) is not detached here — reporting
-			// the action does it on the server side; only a death observed
-			// on its own is.
+			// A termination an action already decided is not detached here: reporting the action does it server-side.
+			// Only a death observed on its own detaches.
 			l.shut(s, why, !endDecided)
 		}
 	}

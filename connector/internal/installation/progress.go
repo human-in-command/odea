@@ -6,16 +6,12 @@ import (
 	"sync"
 )
 
-// Step: a step of the application of the choices, as the page and the
-// terminal follow it.
 type Step struct {
 	Name   string `json:"nom"`
 	State  string `json:"etat"` // en_cours, fait, echec, saute
 	Detail string `json:"detail,omitempty"`
 }
 
-// Progress: the steps, the summary and the end. Safe across goroutines;
-// each change is also written on `Output` (the terminal), if set.
 type Progress struct {
 	mu     sync.Mutex
 	steps  []Step
@@ -25,7 +21,6 @@ type Progress struct {
 	Output io.Writer
 }
 
-// View: a copy, for the page.
 type ProgressView struct {
 	Steps    []Step   `json:"etapes"`
 	Report   []string `json:"bilan"`
@@ -45,7 +40,6 @@ func (a *Progress) write(format string, args ...any) {
 	}
 }
 
-// Start: a step starts.
 func (a *Progress) Start(name string) {
 	a.mu.Lock()
 	a.steps = append(a.steps, Step{Name: name, State: "en_cours"})
@@ -61,7 +55,6 @@ func (a *Progress) finish(currentState, detail string) {
 	a.mu.Unlock()
 }
 
-// Row: a detail line under the current step (accumulated).
 func (a *Progress) Row(l string) {
 	if l == "" {
 		return
@@ -77,7 +70,6 @@ func (a *Progress) Row(l string) {
 	a.write("    %s", l)
 }
 
-// Succeed, Fail, Skip: the end of the current step.
 func (a *Progress) Succeed() {
 	a.mu.Lock()
 	if n := len(a.steps); n > 0 {
@@ -104,7 +96,6 @@ func (a *Progress) Skip(why string) {
 	a.write("    (skipped: %s)", why)
 }
 
-// Report: a line of the final summary.
 func (a *Progress) Report(l string) {
 	a.mu.Lock()
 	a.report = append(a.report, l)
@@ -112,12 +103,10 @@ func (a *Progress) Report(l string) {
 	a.write("  %s", l)
 }
 
-// Finish: the end, with the exit code.
 func (a *Progress) Finish(code int) {
 	a.mu.Lock()
 	a.done, a.code = true, code
 	a.mu.Unlock()
 }
 
-// Finished: is the application finished?
 func (a *Progress) Finished() bool { a.mu.Lock(); defer a.mu.Unlock(); return a.done }

@@ -10,8 +10,7 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// The framing of multiprocessing.connection, as `send_bytes(b'{"a": 1}')`
-// writes it (recorded once in Python): length 8, big-endian, on 4 bytes.
+// Bytes recorded once from Python's multiprocessing.connection: the length 8 is big-endian, on 4 bytes.
 func TestFrameLikeMultiprocessing(t *testing.T) {
 	var b bytes.Buffer
 	if err := writeFrame(&b, []byte(`{"a": 1}`)); err != nil {

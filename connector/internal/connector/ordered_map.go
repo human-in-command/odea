@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 )
 
-// OrderedEntry holds a key-value pair in an OrderedMap.
 type OrderedEntry[V any] struct {
 	Key   string
 	Value V
@@ -18,12 +17,10 @@ type OrderedMap[V any] struct {
 	index   map[string]int
 }
 
-// NewOrderedMap returns an empty OrderedMap.
 func NewOrderedMap[V any]() *OrderedMap[V] {
 	return &OrderedMap[V]{index: map[string]int{}}
 }
 
-// Set inserts or updates key while preserving its first insertion position.
 func (m *OrderedMap[V]) Set(key string, value V) {
 	if m.index == nil {
 		m.index = map[string]int{}
@@ -36,7 +33,6 @@ func (m *OrderedMap[V]) Set(key string, value V) {
 	m.entries = append(m.entries, OrderedEntry[V]{Key: key, Value: value})
 }
 
-// Get returns the value for key and whether it is present.
 func (m *OrderedMap[V]) Get(key string) (V, bool) {
 	var zero V
 	if m == nil || m.index == nil {
@@ -57,7 +53,6 @@ func (m *OrderedMap[V]) Has(key string) bool {
 	return ok
 }
 
-// Keys returns all keys in insertion order.
 func (m *OrderedMap[V]) Keys() []string {
 	if m == nil {
 		return nil
@@ -76,7 +71,6 @@ func (m *OrderedMap[V]) Len() int {
 	return len(m.entries)
 }
 
-// Entries returns a copy of the ordered entries.
 func (m *OrderedMap[V]) Entries() []OrderedEntry[V] {
 	if m == nil {
 		return nil
@@ -94,7 +88,6 @@ func encodeNoEscapeHTML(v any) ([]byte, error) {
 	return bytes.TrimSuffix(buf.Bytes(), []byte{'\n'}), nil
 }
 
-// MarshalJSON writes entries in insertion order without escaping <, >, or &.
 func (m *OrderedMap[V]) MarshalJSON() ([]byte, error) {
 	if m == nil {
 		return []byte("null"), nil

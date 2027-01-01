@@ -28,10 +28,8 @@ func (z *ZCode) loadLaunched() {
 		if r == nil || r.Job == "" || (r.Terminated && r.LaunchedAt < threshold) {
 			continue
 		}
-		// a DETACHED engine survives the connector — its conversation keeps being held,
-		// ResumeTurns confirms it by re-adopting it (or lets it fall: engine considered
-		// dead, resumed on the first wake-up as before, resume + subscription in the new
-		// engine).
+		// A detached engine survives the connector and keeps its conversation held: ResumeTurns re-adopts it,
+		// or lets it fall (engine dead: the conversation resumes on the next wake-up).
 		z.launchedList[r.Job] = r
 	}
 }
@@ -44,7 +42,7 @@ type persistedEngine struct {
 	Socket      string `json:"socket"`
 	Errors      string `json:"errors,omitempty"`
 	Journal     string `json:"journal,omitempty"`
-	SystemdUnit string `json:"unit,omitempty"` // the systemd scope of the relay ("" before: fixed name of the directory)
+	SystemdUnit string `json:"unit,omitempty"` // "" for a relay started under the former fixed name of its directory.
 	PID         int    `json:"pid"`
 	Start       string `json:"start"`
 }
@@ -94,9 +92,7 @@ func (z *ZCode) noteEngine(ev *persistedEngine) {
 	z.writeEngines(reg)
 }
 
-// removeEngine: the engine is no more (cut or considered dead) — the entry goes,
-// and the lingering socket with it (the relay usually takes it when it exits; a
-// killed relay could not always). Without an entry: nothing.
+// The lingering socket goes with the entry: a killed relay does not always remove it.
 func (z *ZCode) removeEngine(folder string) {
 	reg := z.readEngines()
 	ev, ok := reg[folder]

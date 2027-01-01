@@ -1,36 +1,6 @@
-// Package pi is the adapter of the Pi coding agent
-// (`@earendil-works/pi-coding-agent`, the `pi` CLI).
-//
-// The lifecycle mirrors the other turn-based adapters (vibe, opencode): the
-// connector declares the session itself before the first turn under a
-// provisional key (the spawn job); a conversation holds a process only for the
-// duration of a turn. One turn is one process:
-//
-//	pi --mode json --no-approve --session-dir <state>/pi-sessions \
-//	   --session-id <job> [--model <provider/id>] [--thinking <level>] -- <batch>
-//
-// The session itself is a JSONL file in the session dir (header
-// {"type":"session","version":3,"id":…,"cwd":…}), keyed by `--session-id`, so a
-// later turn — or a connector restarted in between — resumes it with the same
-// id and working folder. `--mode json` writes one session header then JSONL
-// events on stdout (agent_start/turn_start/message_*/tool_execution_*/
-// agent_settled/…), diagnostics on stderr; the process exits 0 even when the
-// turn failed, the failure is read in the events
-// (`message_end.message.stopReason/errorMessage`, `auto_retry_end.finalError`).
-//
-// Tokens, cost, context fill and model are read from the session file (never
-// estimated): cumulative `usage` of the assistant `message` entries and the
-// `usage` entries for the totals, the last valid assistant usage's
-// `totalTokens` for the context fill (the same formula Pi uses,
-// calculateContextTokens), the `model_change` entries for the model.
-//
-// Guard rails: only in an approved project (git repository or plain folder), never in the home directory or
-// a filesystem root, never outside a root confirmed in Odea, never in a
-// repository not approved there, and always `--no-approve` so project-local
-// `.pi` resources (extensions are executable code) never load in an unattended
-// run. Pi asks no per-tool approval: its enabled built-in tools (read, bash,
-// edit, write, …) run directly with the process permissions — that is why
-// `odea/session.permission.answer` is declared absent.
+// Pi runs `--no-approve`: project-local `.pi` resources (executable code) never load unattended.
+// Pi asks no per-tool approval, so `odea/session.permission.answer` is declared absent.
+// `--mode json` exits 0 even when a turn failed: the failure is read in the events (`message_end`, `auto_retry_end`).
 package pi
 
 import (
@@ -46,32 +16,24 @@ import (
 )
 
 const (
-	// Tool: the agent_type (the server's `pi` sheet).
-	Tool = "pi"
-	// Label: the displayed name.
+	Tool  = "pi"
 	Label = "Pi"
 )
 
 var (
-	// VersionRe: a version token from `pi --version` (`1.10.0`).
 	VersionRe = regexp.MustCompile(`^[0-9][0-9A-Za-z._+~-]{0,39}$`)
-	// KeyRe: a session key — the provisional spawn job, which is also the
-	// Pi `--session-id` (letters, numbers, `.`, `_`, `-` are accepted there).
+	// The key is also Pi's `--session-id`, which accepts letters, digits, `.`, `_` and `-`.
 	KeyRe = regexp.MustCompile(`^pi-[0-9]+-[0-9]+$`)
 )
 
-// discardedEnv: variables that must not leak from the connector into a turn
-// (Odea's own markers, other tools' markers, stale Pi session markers — Pi
-// sets fresh PI_SESSION_* for its own children).
+// Pi sets fresh PI_SESSION_* for its children: stale ones must not leak into a turn.
 var discardedEnv = []string{
 	"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
 	"ODEA_REPO", "ODEA_ROLE", "ODEA_VIBE_", "PI_CODING_AGENT", "PI_SESSION_ID",
 	"PI_SESSION_FILE", "PI_PROVIDER", "PI_MODEL", "PI_REASONING_LEVEL", "AI_AGENT",
 }
 
-// agentCandidates: standard user-space install locations of `pi` (the
-// installer puts it in ~/.local/bin; npm global and the version managers are
-// covered by machine.FindExecutable).
+// The pi installer puts the binary in ~/.local/bin; machine.FindExecutable covers npm and version managers.
 func agentCandidates(goos, home string) []string {
 	if home == "" {
 		return nil
@@ -83,8 +45,6 @@ func agentCandidates(goos, home string) []string {
 	return []string{filepath.Join(home, ".local", "bin", "pi")}
 }
 
-// Gaps: contract.ToolGaps — how Pi's instructions differ from Odea for a
-// spawned headless session.
 func (*Agent) Gaps() []contract.Gap {
 	return []contract.Gap{
 		{
@@ -96,19 +56,14 @@ func (*Agent) Gaps() []contract.Gap {
 	}
 }
 
-// OnPlanExhausted: contract.ReportsExhaustedPlan — callback invoked when a
-// turn fails on a provider 429 / exhausted quota. The reporting itself is
-// the shared base's (turnspine.ReportQuota), reading the callback wired here.
 func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {
 	a.Mu.Lock()
 	a.OnPlan = fn
 	a.Mu.Unlock()
 }
 
-// NextUTCMidnight (pure): next UTC midnight.
 func NextUTCMidnight(now time.Time) time.Time { return turnspine.NextUTCMidnight(now) }
 
-// parseVersion (pure): first version-like token in `pi --version` output.
 func parseVersion(out string) string {
 	for _, f := range strings.Fields(out) {
 		if VersionRe.MatchString(f) {
@@ -118,7 +73,6 @@ func parseVersion(out string) string {
 	return ""
 }
 
-// versionOf: `<binary> --version`, the version token.
 func versionOf(binary string) string {
 	cmd, end := machine.CommandWithTimeout(20*time.Second, binary, "--version")
 	defer end()
@@ -130,5 +84,4 @@ func versionOf(binary string) string {
 	return parseVersion(string(out))
 }
 
-// hideWindow: the spine's window-hiding, under the pi name.
 func hideWindow(c *exec.Cmd) { turnspine.HideWindow(c) }

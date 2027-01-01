@@ -4,10 +4,8 @@ import (
 	"testing"
 )
 
-// Kilo Gateway, served by OpenCode under the "kilo" provider, is a free-tier
-// account only: the server offers only its `:free` identifiers (or its free
-// auto-router), at the levels the shipped grid ranks them, and a free-tier
-// account is never treated as ZDR.
+// Kilo Gateway is a free-tier account only: a free-tier account is never treated as ZDR.
+// The server offers only its :free identifiers and its free auto-router.
 
 func TestOfferModelAllowedKiloFreeOnly(t *testing.T) {
 	for _, ok := range [][2]string{
@@ -25,14 +23,13 @@ func TestOfferModelAllowedKiloFreeOnly(t *testing.T) {
 		{"kilo", "kilo/z-ai/glm-5.3"},
 		{"kilo", "kilo/openai/gpt-5"},
 		{"kilo", "kilo/kilo-auto/frontier"},
-		// Zero announced cost in the measured catalog, but not a `:free`
-		// identifier: never offered.
+		// Zero announced cost is not enough: a model without a :free identifier is never offered.
 		{"kilo", "kilo/meta/muse-ember-1.1"},
 		{"kilo", "glm-5.3:free"}, // no provider path: what a machine declares completes it
 		{"kilo", "free"},
 		{"kilo", "kilo/"},
 		{"kilo", ""},
-		{"openrouter", KiloFreeRouter}, // each router stays with its own provider
+		{"openrouter", KiloFreeRouter},
 	} {
 		if OfferModelAllowed(no[0], no[1], AllowancePayerFree, AccessModeAPIKey) {
 			t.Errorf("%s/%q accepted", no[0], no[1])
@@ -60,9 +57,9 @@ func kiloGridLines(t *testing.T) map[string]AvailableModel {
 	return out
 }
 
-// The shipped Kilo grid names the free router alone, basic to standard: the gateway adds
-// and withdraws free models within days, and still lists some it no longer serves. The free
-// models stay launchable when named, like any unranked model.
+// The gateway adds and withdraws free models within days, and still lists some it no longer serves,
+// so the shipped grid names the free router alone. Free models stay launchable when named,
+// like any unranked model.
 func TestKiloGridRanksTheFreeRouterAlone(t *testing.T) {
 	lines := kiloGridLines(t)
 	m, ok := lines["free"]
@@ -76,7 +73,7 @@ func TestKiloGridRanksTheFreeRouterAlone(t *testing.T) {
 
 func TestKiloSessionLevels(t *testing.T) {
 	for id, want := range map[string]string{
-		"kilo/z-ai/glm-5.3:free":                      "standard", // named: the level GLM-5.3 has elsewhere
+		"kilo/z-ai/glm-5.3:free":                      "standard",
 		"kilo/nvidia/nemotron-3-ultra-550b-a55b:free": "",
 		KiloFreeRouter:                                "basic",
 	} {
@@ -89,8 +86,6 @@ func TestKiloSessionLevels(t *testing.T) {
 	if got := ResolveSessionLevel("opencode", "kilo/openai/gpt-5", "", nil, nil); got != "" {
 		t.Errorf("paid kilo model level = %q, want none", got)
 	}
-	// No spillover onto other tools or providers: a ZCode GLM the grid
-	// retires, and a retired Zen model of the VL family, stay unranked.
 	if got := ResolveSessionLevel("zcode", "account:some-plan/GLM-5.4", "", nil, nil); got != "" {
 		t.Errorf("zcode GLM-5.4 level = %q, want none", got)
 	}
@@ -99,8 +94,6 @@ func TestKiloSessionLevels(t *testing.T) {
 	}
 }
 
-// An unmarked free account stays out of a project that requires zero data
-// retention, by its models and by its tool; the owner's mark lets it in.
 func TestKiloFreeAccountZDRFollowsTheOwnersMark(t *testing.T) {
 	accounts := []ToolAccount{
 		{ID: 7, Provider: "kilo", BillingTier: BillingTierFree},

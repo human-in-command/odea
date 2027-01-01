@@ -6,13 +6,10 @@ import (
 	"odea/shared/apiv3"
 )
 
-// HoldsNUL reports whether a text holds the NUL character (U+0000), which the
-// database cannot store.
+// The database cannot store the NUL character (U+0000).
 func HoldsNUL(text string) bool { return strings.IndexByte(text, 0) >= 0 }
 
-// NULTextRefusal refuses a text holding a NUL character. field is the name the
-// contract gives the field, "" when unknown: never anything received, since a
-// refusal is also recorded.
+// The refusal never carries the text received, since a refusal is also recorded.
 func NULTextRefusal(field string) *Refusal {
 	subject := "A text of the request body"
 	if field != "" {

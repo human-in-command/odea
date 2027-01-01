@@ -1,19 +1,6 @@
 package main
 
-// `odea off` and `odea on` (formerly `agora-off`): unsubscribe from Odea
-// for a session, and subscribe again. Local subcommands, outside the served
-// grammar (they would change the welcome sheet).
-//
-//	odea off [--session-key KEY | --session-id N]
-//	odea on  [--session-key KEY]
-//
-// `off`: the service stops delivering to the session (nothing is dropped off
-// there), the unsubscription mark is set for its key (resumption or
-// compaction does not resubscribe it), then the session is detached at
-// Odea. Without option: the session of this shell (ancestry, like the
-// commands). `on`: the mark is erased; the next start of the conversation
-// resubscribes it. Idempotent. Codes: 0 done or nothing to do, 1 failure, 2
-// usage.
+// `odea off` and `odea on` are local subcommands, outside the served grammar: they would change the welcome sheet.
 
 import (
 	"bytes"
@@ -32,10 +19,6 @@ import (
 	"odea/connector/internal/tools"
 )
 
-// envHintKey: the session key of the first identification variable of a
-// tool (contract.IdentificationHints) set in the environment — ""
-// otherwise. Serves as a fallback for `odea off`/`odea on` without
-// --session-key (formerly `$CLAUDE_CODE_SESSION_ID` hardcoded).
 func envHintKey(m contract.Machine) string {
 	for _, o := range tools.All(m, nil, nil) {
 		io, ok := o.(contract.IdentificationHints)
@@ -101,10 +84,7 @@ const offHelp = `odea off [--session-key KEY | --session-id N]   unsubscribe (th
 odea on  [--session-key KEY]                    subscribe again (the key: $CLAUDE_CODE_SESSION_ID by default)
 `
 
-// systemHelpText: the system subcommands (outside the served grammar, see
-// the comment above) — absent from `odea help` without this reminder,
-// although `odea off` refers to it ("back: odea on"). Detail of each:
-// `odea <command> --help`.
+// Outside the served grammar, so `odea help` would not list them: this text is the reminder.
 const systemHelpText = `System (outside the sheet above; detail: odea <command> --help):
 version, state, connector, shim, wait,
 off, on, install, enroll, uninstall, update

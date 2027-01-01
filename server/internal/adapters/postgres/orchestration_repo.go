@@ -1,8 +1,5 @@
 package postgres
 
-// OrchestrationRepo core: struct, constructor, clock, interface checks, tool accounts
-// and quota access.
-
 import (
 	"context"
 	"errors"
@@ -21,7 +18,6 @@ import (
 	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
-// OrchestrationRepo implements the orchestration domain port interfaces backed by PostgreSQL.
 type OrchestrationRepo struct {
 	pool       *pgxpool.Pool
 	clock      ports.Clock
@@ -67,13 +63,11 @@ var (
 	_ ports.ThreadZDRRepository                        = (*OrchestrationRepo)(nil)
 )
 
-// NewOrchestrationRepo creates an OrchestrationRepo bound to pool.
 func NewOrchestrationRepo(pool *pgxpool.Pool) *OrchestrationRepo {
 	return &OrchestrationRepo{pool: pool}
 }
 
-// WithClock binds an explicit clock for time-dependent delivery checks (such as
-// CreditPaused freshness and reset boundaries) in deterministic tests.
+// Only for deterministic tests: the clock drives CreditPaused freshness and reset boundaries.
 func (r *OrchestrationRepo) WithClock(c ports.Clock) *OrchestrationRepo {
 	r.clock = c
 	return r

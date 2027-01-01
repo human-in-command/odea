@@ -14,8 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// testSecretHash derives the stored hash from a secret built from one fixed
-// byte, so each call site gets a different, well-formed hash.
 func testSecretHash(t *testing.T, fill byte) domain.SessionSecretHash {
 	t.Helper()
 	secret, err := apiv3.GenerateSessionSecret(bytes.NewReader(bytes.Repeat([]byte{fill}, apiv3.SessionSecretBytes)))
@@ -25,9 +23,6 @@ func testSecretHash(t *testing.T, fill byte) domain.SessionSecretHash {
 	return domain.HashSessionSecret(secret)
 }
 
-// TestSessionSecretRepoWritesHashOnce proves that a session keeps the hash it
-// was created with, that a session without one takes the first hash it is
-// given, and that no later write replaces or erases a hash.
 func TestSessionSecretRepoWritesHashOnce(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

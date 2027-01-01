@@ -8,7 +8,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The For you scope adds exactly the filters the judge always applies; the all scope adds none.
 func TestDeckInboxScopeWhereParts(t *testing.T) {
 	all, err := deckInboxScopeWhereParts(domain.DeckInboxScopeAll)
 	if err != nil || len(all) != 0 {

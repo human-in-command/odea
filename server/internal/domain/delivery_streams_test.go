@@ -33,7 +33,6 @@ func TestWithAnnouncements(t *testing.T) {
 }
 
 func TestMergeDeliveryStreams(t *testing.T) {
-	// Message 2 is older than message 1: each stream keeps its own order.
 	messages := []DeliveryItem{deliveryAt("message", 1, 5), deliveryAt("message", 2, 1)}
 	breadcrumbs := []DeliveryItem{deliveryAt("breadcrumb", 10, 3), deliveryAt("breadcrumb", 11, 5)}
 	if got := deliveryIDs(MergeDeliveryStreams(messages, breadcrumbs, 10)); !slices.Equal(got, []int64{10, 1, 2, 11}) {

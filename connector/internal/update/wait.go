@@ -1,9 +1,7 @@
 package update
 
-// The update waits until no turn is in flight before restarting the service,
-// at most MaxTurnsWait: the unit's KillMode=control-group would cut the
-// engines' pipes otherwise. The wait comes after the trial and before the
-// replacement, so the rollback guard does not count it as a failed start.
+// The restart waits for turns in flight, at most MaxTurnsWait: the unit's KillMode=control-group would cut the engines' pipes otherwise.
+// The wait runs after the trial and before the replacement, so the rollback guard does not count it as a failed start.
 
 import (
 	"fmt"
@@ -18,12 +16,6 @@ const (
 	TurnsWaitStep = 10 * time.Second
 )
 
-// AwaitTurns: waits until `inFlight` returns no turn any more, consulting it
-// every `pas`, at most `max`. Returns true if the delay is exceeded (the
-// restart will cut turns, logged). No turn in flight at the call: returns
-// false right away, without sleeping or logging. `dormir` nil: time.Sleep.
-// `journal` nil: silent. The elapsed time is the sum of the pauses (the
-// query itself is instantaneous: a lock, a /proc).
 func AwaitTurns(inFlight func() []string, max, step time.Duration, sleep func(time.Duration), journal func(string)) bool {
 	if sleep == nil {
 		sleep = time.Sleep
@@ -53,15 +45,8 @@ func AwaitTurns(inFlight func() []string, max, step time.Duration, sleep func(ti
 	return true
 }
 
-// WithoutTurnOf: the turns in flight except that of session `cle` — the first
-// defect of the drain: `odea mettre-a-jour` run from the turn of an agent
-// session is itself among the turns in flight and would wait for itself; the
-// service removes the calling session's turn from the returned list. The
-// designations end with the key: "conversation tenue <key>" (ZCode), "tour
-// cursor-agent <key|job>" (Cursor) — so the key cannot be caught in the
-// middle of a designation. Empty `cle`: the list as is (an install run from
-// a terminal without a session waits for everyone, as before). Returns the
-// filtered list, and yes if the key's turn was in it.
+// The calling session's own turn is removed: `odea mettre-a-jour` run from an agent turn would otherwise wait for itself.
+// Designations end with the key ("conversation tenue <key>" for ZCode, "tour cursor-agent <key|job>" for Cursor), so a key cannot be caught in the middle of a designation.
 func WithoutTurnOf(turns []string, key string) ([]string, bool) {
 	if key == "" {
 		return turns, false
@@ -78,9 +63,6 @@ func WithoutTurnOf(turns []string, key string) ([]string, bool) {
 	return out, yes
 }
 
-// ForceTurns: `odea mettre-a-jour --forcer` — the restart does not wait.
-// Says clearly which turns in flight are cut (none: says nothing); returns
-// true if there were any.
 func ForceTurns(inFlight func() []string, journal func(string)) bool {
 	if journal == nil {
 		journal = func(string) {}

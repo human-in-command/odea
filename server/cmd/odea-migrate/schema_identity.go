@@ -5,12 +5,8 @@ import (
 	"strings"
 )
 
-// usersTables lists the tables users through invitations.
 func usersTables() []tableSpec {
 	return []tableSpec{
-		// =====================================================================
-		// AGGREGATE 1: IDENTITY, TENANTS & AUTHENTICATION
-		// =====================================================================
 		{
 			pgTable:       "users",
 			sqTables:      []string{"users"},
@@ -19,7 +15,7 @@ func usersTables() []tableSpec {
 				col("id", kindInt64),
 				col("login", kindTextNonNull),
 				col("display_name", kindTextNonNull),
-				col("email", kindText), // normalized in postRow
+				col("email", kindText),
 				col("platform_admin", kindBool),
 				enumCol("state", enumUserState, "active"),
 				enumCol("display", enumDisplay, "", "display", "affichage"),
@@ -114,7 +110,6 @@ func usersTables() []tableSpec {
 	}
 }
 
-// authFactorsTables lists the tables auth_factors through presets.
 func authFactorsTables() []tableSpec {
 	return []tableSpec{
 		{
@@ -215,7 +210,6 @@ func authFactorsTables() []tableSpec {
 	}
 }
 
-// repoColorsTables lists the tables repo_colors through forge_aliases.
 func repoColorsTables() []tableSpec {
 	return []tableSpec{
 		{
@@ -246,7 +240,6 @@ func repoColorsTables() []tableSpec {
 	}
 }
 
-// identitySpecs lists the identity tables, in topological FK order.
 func identitySpecs() []tableSpec {
 	return slices.Concat(
 		usersTables(),

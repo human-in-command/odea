@@ -1,8 +1,6 @@
 package providers
 
-// Kilo Gateway, served through OpenCode under the "kilo" provider: only the
-// free variants of its models are ever offered to Odea, and the account is a
-// free-tier subscription.
+// Only the free variants of its models are ever offered to Odea: the account is a free-tier subscription.
 
 import (
 	"strings"
@@ -25,20 +23,14 @@ func (kiloGateway) spec() gatewaySpec {
 	}
 }
 
-// Kilo detects and optionally reads quotas for Kilo Gateway free accounts.
 type Kilo = openCodeGateway[kiloGateway]
 
 func newKilo(conf *config.AccountConfig) *Kilo { return newOpenCodeGateway[kiloGateway](conf) }
 
-// KiloKeyFile (pure): the key file of `provider.kilo`.
 func KiloKeyFile(config string) string { return openCodeConfigKeyFile(config, kiloProvider) }
 
-// OpenCodeConfigHasKilo (pure): OpenCode's config mentions Kilo Gateway.
 func OpenCodeConfigHasKilo(config string) bool { return openCodeConfigNames(config, kiloProvider) }
 
-// KiloCLIHasFreeModels (pure) reports whether `opencode models kilo` output
-// lists at least one free Kilo model: a `:free` variant, or the free
-// auto-router (`kilo/kilo-auto/free`).
 func KiloCLIHasFreeModels(output string) bool {
 	for _, raw := range strings.Split(output, "\n") {
 		line := strings.ToLower(strings.TrimSpace(raw))
@@ -56,10 +48,8 @@ func KiloCLIHasFreeModels(output string) bool {
 	return false
 }
 
-// KiloAuthHas (pure): auth.json holds a `kilo` entry.
 func KiloAuthHas(raw []byte) bool { return openCodeAuthHas(raw, kiloProvider) }
 
-// ParseKiloAuth (pure): the token of the `kilo` entry.
 func ParseKiloAuth(raw []byte) string { return openCodeAuthKey(raw, kiloProvider) }
 
 var (

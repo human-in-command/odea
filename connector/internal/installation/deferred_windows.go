@@ -2,10 +2,9 @@
 
 package installation
 
-// Deferred erasure: a running executable cannot be erased on Windows (the
-// one uninstalling, an `odea attendre` watch, a hook shim). A hidden
-// `cmd.exe` waits a few seconds for the processes to exit, then erases the
-// folder.
+// A running executable cannot be erased on Windows: the folder is erased later by a hidden
+// cmd.exe, which waits a few seconds for the processes (the uninstaller, `odea attendre`,
+// a hook shim) to exit.
 
 import (
 	"fmt"
@@ -19,8 +18,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// eraseLater: `rmdir /s /q <folder>` in about 3 s, detached; returns
-// the line to say.
 func eraseLater(folder string) (string, error) {
 	cmd := os.Getenv("ComSpec")
 	if cmd == "" {

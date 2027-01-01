@@ -1,29 +1,6 @@
-// The role of a Claude Code session no longer goes through the environment of a
-// `claude --bg`.
-//
-// `claude --bg` does not start the session itself: it hands it to the
-// `claude daemon run` daemon, which serves it from a process prepared in advance
-// (`claude bg-spare`, under `claude bg-pty-host`). This process inherits the
-// environment of the DAEMON, born from the first `claude --bg` of the series:
-// that of this first spawn, and not that of the spawn in progress (measured on
-// CLI 2.1.295: ODEA_ROLE=devops in every session, neither the role nor the
-// ODEA_OFF of the spawn). Therefore:
-//   - the connector no longer puts a role in the environment of a `claude --bg`
-//     (BgLaunchEnv): a daemon born from it stays neutral;
-//   - the role of a conversation spawned by Odea comes from its table
-//     (claude-lancees.json, `role`), matched by the session key, on each hook
-//     shim signal (FixSignal, before declaration);
-//   - the ODEA_ROLE of a session served by the daemon is never its own: unknown
-//     to the table, it is declared without a role. If the hook shim speaks before
-//     the spawn knows the key, Odea sets the role of the spawn on attachment
-//     (services/lancement/apres.py).
-//
-// At `SessionStart`, the table does not know the job yet (it is only known when
-// `claude --bg` returns, ~2 s after the hook). The job is in the hook environment
-// (`CLAUDE_JOB_DIR`), and the CLI has already written its `state.json` with the
-// name set by `-n` — `agora-<action>-<role>` (`domain/lancement.nom_session`):
-// the session carries the action number in its declaration, Odea attaches it at
-// once. Otherwise, as before: attached when the action returns.
+// `claude --bg` hands the session to the daemon's spare process, which inherits the DAEMON's environment, not the spawn's (measured on CLI 2.1.295): no role in the environment of a --bg (BgLaunchEnv).
+// The role comes from `claude-lancees.json`, matched by session key; if the hook shim speaks before the spawn knows its key, the role is set on attachment.
+// At SessionStart the job is not in the table yet (~2 s after the hook): `CLAUDE_JOB_DIR` and the state name (`agora-<action>-<role>`) carry the action number.
 package claude
 
 import (
@@ -39,17 +16,12 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// maxJobState: the `state.json` of a job read, at most (it carries the spawn
-// prompt: a few KB usually).
+// Size cap on a job's state.json: it carries the spawn prompt (a few KB usually).
 const maxJobState = 64 * 1024
 
-// launchNameRe: the name of a session spawned by Odea (`-n`), and its action
-// number.
 var launchNameRe = regexp.MustCompile(`^(?:odea|agora)-(\d+)(-|$)`)
 
-// BgLaunchEnv: the environment of a `claude --bg` (spawn, background
-// wake-up) — that of LaunchEnv, without any ODEA_ROLE: neither that of the
-// spawn, nor one inherited from the connector or its configuration.
+// Without any ODEA_ROLE: neither the spawn's, nor one inherited from the connector or its configuration.
 func BgLaunchEnv(base []string, extra map[string]string) []string {
 	without := make(map[string]string, len(extra))
 	for k, v := range extra {
@@ -60,11 +32,7 @@ func BgLaunchEnv(base []string, extra map[string]string) []string {
 	return machine.LaunchEnv(base, append(append([]string(nil), discardedEnv...), "ODEA_ROLE"), without, "")
 }
 
-// ServedByDaemon: is the session (its command line, and its parent's) served
-// by the Claude Code daemon? A spare (`claude bg-spare`), or a process whose
-// parent is the daemon's terminal host (`claude bg-pty-host`) or the daemon
-// (`claude daemon run`). Only these two levels count: a `claude` started from the
-// shell of a background session has its own environment.
+// Only these two levels count: a `claude` started from the shell of a background session has its own environment.
 func ServedByDaemon(session, parent []string) bool {
 	if subcommand(session) == "bg-spare" {
 		return true
@@ -78,10 +46,8 @@ func ServedByDaemon(session, parent []string) bool {
 	return false
 }
 
-// subcommand: the subcommand of a `claude …` command line, or "". The
-// daemon's spare and terminal host rewrite their title: their first word is
-// "claude bg-spare" ("claude bg-pty-host"), followed by `--bg-spare …` (measured
-// in /proc, CLI 2.1.295).
+// The daemon's spare and terminal host rewrite their title (measured on CLI 2.1.295): the first word is
+// `claude bg-spare` or `claude bg-pty-host`.
 func subcommand(argv []string) string {
 	if len(argv) == 0 {
 		return ""
@@ -95,9 +61,7 @@ func subcommand(argv []string) string {
 	return argv[1]
 }
 
-// SessionRole: the role to declare — that of the spawn when the table knows
-// one; otherwise none for a session served by the daemon (its ODEA_ROLE is the
-// daemon's); otherwise the one the hook shim read.
+// For a session served by the daemon, the ODEA_ROLE it inherits is the daemon's: not used.
 func SessionRole(signalRole, launchRole string, daemon bool) string {
 	switch {
 	case launchRole != "":
@@ -108,14 +72,11 @@ func SessionRole(signalRole, launchRole string, daemon bool) string {
 	return signalRole
 }
 
-// FixSignal: contract.SignalFix — the role of the signal, before it is
-// used (declaration, pause, link to the table).
 func (c *Claude) FixSignal(sig contract.Signal) contract.Signal {
 	launchRole, launchRepo, launched := "", "", false
 	c.lmu.Lock()
-	// Only a conversation SPAWNED by Odea (a `--bg` job) has a spawn role; that of
-	// a conversation linked by a hook shim is only the ODEA_ROLE read when it was
-	// linked (previously the daemon's): the signal of the moment is as good.
+	// Only a conversation spawned by Odea (a `--bg` job) has a spawn role; a linked one takes the ODEA_ROLE read
+	// at link time: the signal of the moment is as good.
 	if r := c.byKey(sig.Key); r != nil && jobRe.MatchString(r.Job) {
 		launchRole, launchRepo, launched = r.Role, r.Repository, true
 	}
@@ -129,9 +90,7 @@ func (c *Claude) FixSignal(sig contract.Signal) contract.Signal {
 	return sig
 }
 
-// birth: the action number of a `--bg` session the table does not know yet,
-// read from its job state; the path taken goes to the machine log. 0: unknown,
-// Odea will attach it when the action returns.
+// 0: unknown, Odea will attach it when the action returns.
 func (c *Claude) birth(sig contract.Signal) int64 {
 	n, reason := JobAction(c.root, sig.Job, sig.Key)
 	if n > 0 {
@@ -142,10 +101,8 @@ func (c *Claude) birth(sig contract.Signal) int64 {
 	return n
 }
 
-// JobAction: the action number of the spawn of a Claude Code job, drawn from
-// the `name` of `<root>/jobs/<job>/state.json`; otherwise 0 and the reason. The
-// job must be a job (`jobRe`) and the prefix of the session key: a
-// `CLAUDE_JOB_DIR` inherited from elsewhere does not designate this conversation.
+// A `CLAUDE_JOB_DIR` inherited from elsewhere does not designate this conversation: the job must match the
+// prefix of the session key.
 func JobAction(root, job, key string) (int64, string) {
 	if !jobRe.MatchString(job) {
 		return 0, "unreadable job \"" + job + "\""
@@ -182,14 +139,9 @@ func JobAction(root, job, key string) (int64, string) {
 	return n, ""
 }
 
-// SessionRepository: the repository to declare. Like the role, that of a
-// conversation spawned by Odea comes from its table: the ODEA_REPO of a session
-// served by the daemon is the daemon's. Without a spawn repository (spawn by
-// directory) it is returned empty and the project of the directory decides at
-// declaration (its git root, or its approved folder): a session served by the
-// daemon but absent from the table (a `claude --bg` started by hand) is treated
-// the same way, its ODEA_REPO ignored. A terminal session, outside the table,
-// keeps its signal as is.
+// The ODEA_REPO of a daemon session is the daemon's, so it is ignored: a daemon
+// session absent from the table is treated like a spawn by directory, where the
+// project of the directory decides. A terminal session keeps its signal.
 func SessionRepository(signalRepo, launchRepo string, launched, daemon bool) string {
 	switch {
 	case !launched && !daemon:
@@ -202,8 +154,6 @@ func SessionRepository(signalRepo, launchRepo string, launched, daemon bool) str
 	return ""
 }
 
-// servedByDaemon: ServedByDaemon on the signal's process and its parent; a
-// missing primitive (a system that cannot tell): no.
 func (c *Claude) servedByDaemon(sig contract.Signal) bool {
 	if !sig.WithPID || sig.PID <= 1 || c.machine == nil {
 		return false

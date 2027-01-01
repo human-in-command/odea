@@ -15,8 +15,6 @@ import (
 var _ sessionports.SessionPulseRepository = (*SessionRepo)(nil)
 var _ sessionports.SessionPulseOpenThreadRepository = (*SessionRepo)(nil)
 
-// ListPulseAgents returns non-retired agents visible to the actor ordered by handle.
-// A positive threadID keeps the agents that participate in that thread.
 func (r *SessionRepo) ListPulseAgents(ctx context.Context, userID, threadID int64) ([]sessionports.PulseAgentRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	query, args := pulseAgentsQuery(), []any{userID}
@@ -58,8 +56,6 @@ func sortPulseAgentsByHandle(rows []sessionports.PulseAgentRow) {
 	})
 }
 
-// ListPulseAgentThreadPairs returns distinct (agent_id, thread_id) pairs visible
-// to the actor for the given agentIDs.
 func (r *SessionRepo) ListPulseAgentThreadPairs(ctx context.Context, agentIDs []int64, userID int64) ([]sessionports.PulseAgentThreadPair, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
@@ -91,8 +87,6 @@ func (r *SessionRepo) ListPulseAgentThreadPairs(ctx context.Context, agentIDs []
 	return out, nil
 }
 
-// ListPulseEndedSessionPairs returns ended (agent_id, session_id) pairs owned
-// by the actor for the given agentIDs.
 func (r *SessionRepo) ListPulseEndedSessionPairs(ctx context.Context, agentIDs []int64, userID int64) ([]sessionports.PulseAgentSessionPair, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
@@ -127,9 +121,6 @@ func (r *SessionRepo) ListPulseEndedSessionPairs(ctx context.Context, agentIDs [
 	return out, nil
 }
 
-// ListPulseOpenSessions returns open sessions with deliverer, metric, and
-// spawn-action fields visible to the actor for the given agentIDs. A positive
-// threadID keeps the sessions of that thread's participants.
 func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int64, userID, threadID int64) ([]sessionports.PulseOpenSessionRow, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
@@ -172,8 +163,6 @@ func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int6
 	return out, nil
 }
 
-// ListPulseSessionAncestors returns the recursive relaunch_of lineage and
-// launch metadata for sessionIDs, restricted to sessions visible to the actor.
 func (r *SessionRepo) ListPulseSessionAncestors(ctx context.Context, sessionIDs []int64, userID int64) ([]sessionports.PulseSessionAncestorRow, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
@@ -208,7 +197,6 @@ func (r *SessionRepo) ListPulseSessionAncestors(ctx context.Context, sessionIDs 
 	return out, nil
 }
 
-// ListPulseLaunchThreads returns thread id, subject, and goal for pre-filtered threadIDs.
 func (r *SessionRepo) ListPulseLaunchThreads(ctx context.Context, threadIDs []int64) ([]sessionports.PulseLaunchThreadRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
@@ -314,8 +302,7 @@ func (r *SessionRepo) ListPulseCallerOpenThreadSessionIDs(ctx context.Context, u
 
 const pulseHandoffStatesSQL = `'handoff_note', 'launch', 'hibernated'`
 
-// pulseOpenSessionsQuery builds the query text of ListPulseOpenSessions. What
-// exists is listed: a sleeping session keeps its place (#1020).
+// A sleeping session keeps its place (#1020).
 func pulseOpenSessionsQuery() string {
 	return `
 		SELECT s.agent_id, s.id, s.code, COALESCE(s.role, ''), COALESCE(s.adapter, ''), COALESCE(s.session_key, ''),
@@ -422,7 +409,6 @@ func pulseSessionAncestorsQuery() string {
 	`
 }
 
-// pulseAgentsQuery builds the query text of ListPulseAgents, without its order.
 func pulseAgentsQuery() string {
 	return `
 		SELECT a.id, m.id, COALESCE(m.owner_user_id, 0),
@@ -456,8 +442,6 @@ const (
 	pulseAgentsOfThreadClause = `
 		  AND a.id IN (SELECT agent_id FROM thread_participants WHERE thread_id = $2)
 	`
-	// The sessions of the thread: the participating ones, and every session of an
-	// agent that participates without naming one.
 	pulseSessionsOfThreadClause = `
 		  AND EXISTS (
 		      SELECT 1 FROM thread_participants p

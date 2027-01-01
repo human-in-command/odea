@@ -11,10 +11,7 @@ import (
 	"odea/connector/internal/state"
 )
 
-// mailboxesRoot: raw ZCODE_MAILBOX_ROOT (without `~` expanded), otherwise Mailboxes —
-// read here only once (there used to be 3 separate reads). `ZCodeMailboxes` expands it
-// for a path; `watch.go` needs the raw value, to compare with the literal default
-// in the restart command (`restartCommand`).
+// Raw value, `~` not expanded: `watch.go` compares it with the literal default in `restartCommand`.
 func mailboxesRoot() string {
 	if d := os.Getenv("ZCODE_MAILBOX_ROOT"); d != "" {
 		return d
@@ -22,15 +19,13 @@ func mailboxesRoot() string {
 	return Mailboxes
 }
 
-// ZCodeMailboxes: ZCODE_MAILBOX_ROOT, otherwise Mailboxes.
 func ZCodeMailboxes() string { return machine.Expand(mailboxesRoot()) }
 
 func ZCodeWatchLock(sess string) string {
 	return filepath.Join(ZCodeMailboxes(), sess, ".attendre.lock")
 }
 
-// stateFolder follows `delivery.StateDir` (the tool no longer imports the core
-// for this path, shared with it by convention only — ~/.odea/etat).
+// Shared with `delivery.StateDir` by convention only (~/.odea/etat).
 func stateFolder() string { return machine.Expand(state.StateDir()) }
 
 // ZCodeWatchFile: the watch command set at welcome (the prompt and end-of-turn
@@ -39,8 +34,6 @@ func ZCodeWatchFile(sess string) string {
 	return filepath.Join(stateFolder(), "zcode_"+state.Safe(sess)+".veille")
 }
 
-// ZCodeDelivererLock follows `livraison.ZCodeDelivererLock` (moved: specific to
-// ZCode, not to the core): the lock of the deliverer of a ZCode session.
 func ZCodeDelivererLock(sess string) string {
 	return filepath.Join(stateFolder(), "zcode_"+state.Safe(sess)+".deliver.lock")
 }

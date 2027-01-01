@@ -147,7 +147,6 @@ func TestHealthEndpoint(t *testing.T) {
 		t.Fatal("expected deep_check=false")
 	}
 
-	// Wrong HTTP method returns 405 via net/http ServeMux.
 	postReq := httptest.NewRequest(http.MethodPost, "/api/v3/health", nil)
 	postRec := httptest.NewRecorder()
 	handler.ServeHTTP(postRec, postReq)

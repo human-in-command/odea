@@ -12,13 +12,10 @@ import (
 )
 
 const (
-	// presenceOnlineWindow is how long an authenticated UI request keeps a user "online".
 	presenceOnlineWindow = 2 * time.Minute
-	// presenceRecentWindow is how long after the last activity a user is still "recent".
 	presenceRecentWindow = 24 * time.Hour
 )
 
-// Human presence states exposed to the web interface.
 const (
 	PresenceOnline  = domain.HumanPresenceStateOnline
 	PresenceRecent  = domain.HumanPresenceStateRecent
@@ -38,7 +35,6 @@ type UserPresenceTracker struct {
 	entries map[int64]*userPresenceEntry
 }
 
-// NewUserPresenceTracker returns an empty tracker.
 func NewUserPresenceTracker() *UserPresenceTracker {
 	return &UserPresenceTracker{entries: make(map[int64]*userPresenceEntry)}
 }
@@ -52,7 +48,6 @@ func (t *UserPresenceTracker) entry(userID int64) *userPresenceEntry {
 	return e
 }
 
-// Touch records an authenticated interface request for the user.
 func (t *UserPresenceTracker) Touch(userID int64, now time.Time) {
 	if t == nil || userID <= 0 {
 		return
@@ -64,7 +59,6 @@ func (t *UserPresenceTracker) Touch(userID int64, now time.Time) {
 	}
 }
 
-// StreamOpened records a new live event stream for the user.
 func (t *UserPresenceTracker) StreamOpened(userID int64, now time.Time) {
 	if t == nil || userID <= 0 {
 		return
@@ -78,7 +72,6 @@ func (t *UserPresenceTracker) StreamOpened(userID int64, now time.Time) {
 	}
 }
 
-// StreamClosed records the end of a live event stream for the user.
 func (t *UserPresenceTracker) StreamClosed(userID int64, now time.Time) {
 	if t == nil || userID <= 0 {
 		return
@@ -94,7 +87,6 @@ func (t *UserPresenceTracker) StreamClosed(userID int64, now time.Time) {
 	}
 }
 
-// Known reports whether the tracker holds any record for the user.
 func (t *UserPresenceTracker) Known(userID int64) bool {
 	if t == nil {
 		return false
@@ -105,9 +97,8 @@ func (t *UserPresenceTracker) Known(userID int64) bool {
 	return ok
 }
 
-// Snapshot returns the user's presence at `now`. `fallback` is an optional
-// persisted last-activity time used when it is more recent than the memory
-// record (for example right after a server restart).
+// fallback is an optional persisted last-activity time, used when newer than the memory record
+// (for example right after a restart).
 func (t *UserPresenceTracker) Snapshot(userID int64, now time.Time, fallback *time.Time) *UiUserPresence {
 	var lastSeen time.Time
 	streams := 0
@@ -134,8 +125,6 @@ type UiUserPresence struct {
 	Online     bool                      `json:"online"`
 }
 
-// buildPresence derives the public presence object from a last-activity time
-// and the number of live streams.
 func buildPresence(lastSeen time.Time, streams int, now time.Time) *UiUserPresence {
 	if lastSeen.IsZero() && streams <= 0 {
 		return &UiUserPresence{State: PresenceOffline}
@@ -160,8 +149,6 @@ func buildPresence(lastSeen time.Time, streams int, now time.Time) *UiUserPresen
 	}
 }
 
-// loadPersistedActivity returns, for users the tracker has not seen yet, the
-// latest persisted sign of activity (interface login or human message).
 func (rd *ReadModel) loadPersistedActivity(ctx context.Context, userIDs []int64) map[int64]time.Time {
 	out := make(map[int64]time.Time)
 	if rd.UI == nil || len(userIDs) == 0 {
@@ -174,7 +161,6 @@ func (rd *ReadModel) loadPersistedActivity(ctx context.Context, userIDs []int64)
 	return persisted
 }
 
-// PresenceForUsers returns the presence object of each requested user.
 func (rd *ReadModel) PresenceForUsers(ctx context.Context, userIDs []int64) map[int64]*UiUserPresence {
 	out := make(map[int64]*UiUserPresence, len(userIDs))
 	if len(userIDs) == 0 {
@@ -201,8 +187,6 @@ func (rd *ReadModel) PresenceForUsers(ctx context.Context, userIDs []int64) map[
 	return out
 }
 
-// FormatLastMessageFields derives the public last_message_at (RFC3339 or nil)
-// and last_message_since_s (int64 seconds or nil) pair from an optional timestamp.
 func FormatLastMessageFields(at *time.Time, now time.Time) (*string, *int64) {
 	if at == nil || at.IsZero() {
 		return nil, nil
@@ -215,10 +199,8 @@ func FormatLastMessageFields(at *time.Time, now time.Time) (*string, *int64) {
 	return &s, &since
 }
 
-// LastMessageForUsers returns, for each requested user ID, the timestamp of
-// their latest non-system human message. When threadID > 0, it scopes to that
-// single thread; otherwise it scopes across all threads visible to viewerUserID
-// in a single batched query.
+// Scopes to the thread when threadID > 0, else to every thread visible to the viewer, in one
+// batched query.
 func (rd *ReadModel) LastMessageForUsers(ctx context.Context, viewerUserID int64, userIDs []int64, threadID int64) map[int64]time.Time {
 	out := make(map[int64]time.Time)
 	if rd.UI == nil || len(userIDs) == 0 {
@@ -231,8 +213,6 @@ func (rd *ReadModel) LastMessageForUsers(ctx context.Context, viewerUserID int64
 	return res
 }
 
-// PresenceMiddleware marks the authenticated human as active on every
-// interface request.
 func PresenceMiddleware(tracker *UserPresenceTracker, clock ports.Clock, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/v3/ui/") {
@@ -245,8 +225,6 @@ func PresenceMiddleware(tracker *UserPresenceTracker, clock ports.Clock, next ht
 	})
 }
 
-// GetSessionPresences reads the live presence of sessions; nil without a store
-// or on a failed read.
 func GetSessionPresences(ctx context.Context, ephemeral ports.PresenceStore, sessionIDs []int64) map[int64]ports.SessionPresence {
 	if ephemeral == nil || len(sessionIDs) == 0 {
 		return nil
@@ -258,7 +236,6 @@ func GetSessionPresences(ctx context.Context, ephemeral ports.PresenceStore, ses
 	return pm
 }
 
-// IsPresenceActivityStale reports whether pres has no fresh activity timestamp.
 func IsPresenceActivityStale(now time.Time, pres *ports.SessionPresence) bool {
 	if pres == nil {
 		return true

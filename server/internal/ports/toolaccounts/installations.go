@@ -12,8 +12,6 @@ type InstallationRepository interface {
 	ListInstallationsByOwner(ctx context.Context, ownerUserID int64) ([]domain.Installation, error)
 }
 
-// InstallationAccountsRepository manages N:M bindings between machine tool
-// installations and tool accounts (installation_accounts).
 type InstallationAccountsRepository interface {
 	UpsertInstallationAccount(ctx context.Context, ia domain.InstallationAccount) error
 	SyncInstallationAccounts(ctx context.Context, installationID int64, accounts []domain.InstallationAccount) error

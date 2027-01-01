@@ -270,7 +270,6 @@ func WriteStoredContentJSON(mode ContentEncryptionMode, ring SecretKeyRing, scop
 	}
 }
 
-// Domain-separated 256-bit subkey for keyed search marks and fingerprints (#1837).
 func DeriveSubkey(ring SecretKeyRing, keyID, purpose string) ([]byte, error) {
 	if strings.TrimSpace(keyID) == "" {
 		return nil, fmt.Errorf("subkey derivation requires key id: %w", ErrInvalidInput)

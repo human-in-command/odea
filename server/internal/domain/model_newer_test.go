@@ -70,8 +70,6 @@ func TestNewerModelsCountMachinesAndNeverGuessAPrice(t *testing.T) {
 	}
 }
 
-// A choice naming a model the grid lists no line for yet starts it like its {version}
-// line: the effort and, for a model listed at two efforts, the settings.
 func TestChoiceOfAnUnlistedVersionTakesTheEffortOfItsLine(t *testing.T) {
 	for name, c := range map[string]struct {
 		rank               int

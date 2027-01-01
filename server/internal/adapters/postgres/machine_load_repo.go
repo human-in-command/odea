@@ -12,19 +12,16 @@ import (
 	machinesports "odea/server/internal/ports/machines"
 )
 
-// MachineLoadRepo implements ports.MachineLoadRepository against PostgreSQL.
 type MachineLoadRepo struct {
 	pool *pgxpool.Pool
 }
 
 var _ machinesports.MachineLoadRepository = (*MachineLoadRepo)(nil)
 
-// NewMachineLoadRepo creates a MachineLoadRepo bound to pool.
 func NewMachineLoadRepo(pool *pgxpool.Pool) *MachineLoadRepo {
 	return &MachineLoadRepo{pool: pool}
 }
 
-// AddMachineLoad stores a batch in one statement, all or nothing.
 func (r *MachineLoadRepo) AddMachineLoad(ctx context.Context, machineID int64, samples []domain.MachineLoadSample) (int64, error) {
 	if len(samples) == 0 {
 		return 0, nil
@@ -68,10 +65,8 @@ func (r *MachineLoadRepo) AddMachineLoad(ctx context.Context, machineID int64, s
 	return tag.RowsAffected(), nil
 }
 
-// ListMachineLoad reads the minutes of the machines since a time, and each
-// machine's latest minute, so that a stale load is still known to exist. The
-// window is a range on the primary key; the latest minute is one index probe per
-// machine, never a scan of its history.
+// Each machine's latest minute is read too, so a stale load is still known to exist.
+// Keep it one index probe per machine, never a scan of the history.
 func (r *MachineLoadRepo) ListMachineLoad(ctx context.Context, machineIDs []int64, since time.Time) (map[int64][]domain.MachineLoadSample, error) {
 	out := make(map[int64][]domain.MachineLoadSample, len(machineIDs))
 	if len(machineIDs) == 0 {

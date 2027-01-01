@@ -1,17 +1,7 @@
 package codex
 
-// What the hook shim and the connector pass each other through files, per
-// session (never any network in a hook):
-//
-// 	<etat>/codex/<thread>/unread/<ms>-agora-<id>.json  a letter {id, text}:
-// 	    the "end of turn only" fallback when the daemon is not joined;
-// 	    collected by the Stop hook (the rename to read/ is the lock: two
-// 	    concurrent collections do not deliver twice), or poured into the daemon
-// 	    as soon as it comes back;
-// 	<etat>/codex/<thread>/fin             the session is over (SessionEnd hook);
-// 	<etat>/codex/<thread>/permission.json the requested permission
-// 	    (PermissionRequest hook): the tool and the command, for the "Pour
-// 	    toi" card; only read while the daemon says the session is waiting.
+// The hook shim and the connector pass letters through files under <etat>/codex/<thread>/ (no network in a hook).
+// The rename unread/ to read/ is the lock: two concurrent collections do not deliver twice.
 
 import (
 	"encoding/json"
@@ -71,9 +61,7 @@ func alreadyIn(d, id string) bool {
 	return len(m) > 0
 }
 
-// depositLetter: writes the letter aside then renames it (never read half
-// written); a letter with the same id already dropped or collected is not dropped
-// again.
+// Writes the letter aside, then renames it (never read half written); a letter already dropped or collected is not dropped again.
 func depositLetter(b, id, text string) error {
 	if err := prepareMailbox(b); err != nil {
 		return err
@@ -95,8 +83,6 @@ func depositLetter(b, id, text string) error {
 	return os.Rename(tmp, filepath.Join(u, name))
 }
 
-// collectLetters: the waiting letters, moved into read/ (in drop order); a
-// letter another collection has taken is not returned.
 func collectLetters(b string) []letter {
 	u, r, _ := mailboxFolders(b)
 	var out []letter
@@ -143,7 +129,6 @@ func finishedOne(root, thread string) bool {
 	return err == nil
 }
 
-// eraseEnd: a resumed session (SessionStart resume) is no longer over.
 func eraseEnd(root, thread string) {
 	_ = os.Remove(filepath.Join(mailboxOf(root, thread), "fin"))
 }

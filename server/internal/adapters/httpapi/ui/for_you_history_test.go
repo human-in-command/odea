@@ -84,7 +84,6 @@ func TestForYouHistoryItemRendersEachState(t *testing.T) {
 				t.Errorf("%s: %s = %s, want %s", name, key, got[key], tc.want[key])
 			}
 		}
-		// A question that no longer waits is not late.
 		if !row.Waiting && string(got["late"]) != "null" {
 			t.Errorf("%s: late = %s, want null", name, got["late"])
 		}

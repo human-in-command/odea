@@ -12,7 +12,6 @@ import (
 
 const stepUsage = `{"type":"usage","usage":{"input_tokens":10,"output_tokens":4,"cache_read_input_tokens":85,"cache_creation_input_tokens":0}}` + "\n"
 
-// noteTurn: the result of a whole turn, as the fold of a finished turn gives it.
 func noteTurn(a *Agent, c *conversation, output string) {
 	a.noteResult(c, ParseOutput(output), output)
 }
@@ -51,7 +50,6 @@ func readOutput(t *testing.T, path string) string {
 	return string(b)
 }
 
-// A step is counted as soon as it is written, not when the turn ends.
 func TestStepsAreCountedWhileTheTurnRuns(t *testing.T) {
 	a, c, ev, out := countTestTurn(t)
 	appendTo(t, out, stepUsage)
@@ -67,25 +65,21 @@ func TestStepsAreCountedWhileTheTurnRuns(t *testing.T) {
 	}
 }
 
-// The end of the turn adds only what lies beyond what was counted, and counts
-// the turn once.
 func TestTurnEndDoesNotCountAgain(t *testing.T) {
 	a, c, ev, out := countTestTurn(t)
 	appendTo(t, out, stepUsage+stepUsage)
 	a.countProgress(c, ev)
-	appendTo(t, out, stepUsage) // written after the last look
+	appendTo(t, out, stepUsage)
 	a.settleCount(c, ev, readOutput(t, out))
 	if c.Tokens.Requests != 3 || c.Tokens.Input != 30 || c.Tokens.Turns != 1 {
 		t.Fatalf("three steps, one turn: %+v", c.Tokens)
 	}
-	a.countProgress(c, ev) // a late look of the watcher adds nothing
+	a.countProgress(c, ev)
 	if c.Tokens.Requests != 3 {
 		t.Fatalf("late look: %+v", c.Tokens)
 	}
 }
 
-// A connector restarted mid-turn keeps the count: the persisted conversation
-// resumes where it stopped, and nothing already counted is counted again.
 func TestCountSurvivesARestart(t *testing.T) {
 	a, c, ev, out := countTestTurn(t)
 	appendTo(t, out, stepUsage)
@@ -106,7 +100,6 @@ func TestCountSurvivesARestart(t *testing.T) {
 	}
 }
 
-// An interrupted turn keeps the steps it finished; a half-written line is not a step.
 func TestInterruptedTurnKeepsItsSteps(t *testing.T) {
 	a, c, ev, out := countTestTurn(t)
 	appendTo(t, out, stepUsage+stepUsage[:40])
@@ -150,8 +143,6 @@ func TestEndOnlyTurnIsCountedOnce(t *testing.T) {
 	}
 }
 
-// Counted while it runs, in pieces of any size, a recorded turn gives the same
-// total as its whole output parsed at once, the way it was counted before.
 func TestCountedTotalEqualsWholeTurn(t *testing.T) {
 	recorded, err := os.ReadFile(filepath.Join("testdata", "turn-two-steps.jsonl"))
 	if err != nil {
@@ -159,7 +150,7 @@ func TestCountedTotalEqualsWholeTurn(t *testing.T) {
 	}
 	full := string(recorded)
 	a, c, ev, out := countTestTurn(t)
-	for i := 0; i < len(full); i += 7 { // cut lines in the middle, on purpose
+	for i := 0; i < len(full); i += 7 {
 		end := min(i+7, len(full))
 		appendTo(t, out, full[i:end])
 		a.countProgress(c, ev)
@@ -178,7 +169,6 @@ func TestCountedTotalEqualsWholeTurn(t *testing.T) {
 	}
 }
 
-// A turn found dead at startup, never watched: its whole output is counted once.
 func TestUnwatchedTurnIsCountedAtItsEnd(t *testing.T) {
 	a, c, ev, out := countTestTurn(t)
 	appendTo(t, out, stepUsage+stepUsage)
@@ -188,7 +178,6 @@ func TestUnwatchedTurnIsCountedAtItsEnd(t *testing.T) {
 	}
 }
 
-// Settling the same turn twice adds nothing the second time.
 func TestSettlingTwiceCountsOnce(t *testing.T) {
 	a, c, ev, out := countTestTurn(t)
 	appendTo(t, out, stepUsage+stepUsage)
@@ -203,7 +192,7 @@ func TestSettlingTwiceCountsOnce(t *testing.T) {
 func TestOpenCountOfAnotherTurnIsLeftAside(t *testing.T) {
 	a, c, ev, out := countTestTurn(t)
 	appendTo(t, out, stepUsage+stepUsage+stepUsage)
-	a.countProgress(c, ev) // three steps counted, the count still open
+	a.countProgress(c, ev)
 	next := &persistedTurn{PID: 2, Output: filepath.Join(t.TempDir(), "next.out"), StartedAt: "2026-12-22T11:00:00Z"}
 	if err := os.WriteFile(next.Output, []byte(stepUsage), 0o600); err != nil {
 		t.Fatal(err)
@@ -228,7 +217,7 @@ func TestUnnamedTurnIsCountedWhole(t *testing.T) {
 // from its file, whole.
 func TestSettleCountsFromTheFileNotTheFoldedOutput(t *testing.T) {
 	a, c, ev, out := countTestTurn(t)
-	const lines = 10000 // more than a mebibyte
+	const lines = 10000
 	full := strings.Repeat(stepUsage, lines)
 	appendTo(t, out, full)
 	folded := full[len(full)-(1<<20):]

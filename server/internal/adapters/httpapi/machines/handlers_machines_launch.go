@@ -10,9 +10,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// LaunchMachineFacts is what a launch offer says of each machine of ownerUserID
-// besides what the launch checks: connected or not, sessions at work, load. A
-// figure whose read failed stays unknown.
+// What a launch offer says of each machine besides the launch checks; a figure whose read
+// failed stays unknown.
 func (h *Handler) LaunchMachineFacts(ctx context.Context, ownerUserID int64) ([]domain.LaunchMachineFacts, error) {
 	if h.deps.Machines == nil {
 		return nil, domain.Unavailable(nil)
@@ -53,8 +52,6 @@ func (h *Handler) launchMachineOffline(detail machinesapp.MachineOverviewDetail,
 		!slices.Contains(detail.Unread, apiv3.UnreadPartInstallations)
 }
 
-// sessionsAtWork counts the open sessions of a machine that are working now,
-// nil when it cannot be read.
 func (h *Handler) sessionsAtWork(ctx context.Context, detail machinesapp.MachineOverviewDetail) *int {
 	if slices.Contains(detail.Unread, apiv3.UnreadPartOpenSessions) {
 		return nil

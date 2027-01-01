@@ -23,8 +23,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestUISessionRepoResolutionPG17 verifies how UI overview and For You resolve
-// the repository name for repo-scoped agents vs legacy generic agents.
 func TestUISessionRepoResolutionPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
@@ -161,15 +159,12 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 
 	machineID := one(`INSERT INTO machines (owner_user_id, name, kind) SELECT id, 'host-a', 'machine' FROM users WHERE login = 'operator' RETURNING id`)
 
-	// 1. Repo-scoped agent (name != agent_type) with a subdirectory in cwd.
 	scopedAgent := one(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'alpha-app-claude', 'alpha-app') RETURNING id`, machineID)
 	scopedSess := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, cwd, repo_root) VALUES ($1, 'sc001', 'test', 'push', '/home/dev/pro/alpha_app/scripts', '/home/dev/pro/alpha_app') RETURNING id`, scopedAgent)
 
-	// 2. Legacy generic agent (name == agent_type) with repo_root and subdirectory cwd.
 	legacyAgent := one(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'claude-code', 'other') RETURNING id`, machineID)
 	legacyRootSess := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, cwd, repo_root) VALUES ($1, 'lg001', 'test', 'push', '/home/dev/pro/alpha_app/scripts', '/home/dev/pro/alpha_app') RETURNING id`, legacyAgent)
 
-	// 3. Legacy generic agent with empty repo_root falling back to cwd basename.
 	legacyCwdSess := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, cwd, repo_root) VALUES ($1, 'lg002', 'test', 'push', '/home/dev/pro/myproj', '') RETURNING id`, legacyAgent)
 
 	wantByCode := map[string]string{
@@ -178,7 +173,6 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 		"lg002": "myproj",
 	}
 
-	// Seed context metrics for all 3 sessions so they appear in For You context_sessions.
 	for _, sid := range []int64{scopedSess, legacyRootSess, legacyCwdSess} {
 		exec(`
 			INSERT INTO session_metrics (session_id, context_used, context_max, nature, metric_state, measured_at, measured_for)
@@ -186,8 +180,6 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 		`, sid)
 	}
 
-	// Seed a thread with messages from all 3 sessions (for For You open_threads excerpts)
-	// and a second thread with join requests from all 3 sessions (for For You join_requests).
 	threadID := one(`
 		INSERT INTO threads (subject, created_by, created_session, scope, owner_user_id)
 		SELECT 'Repo resolution thread', $1, $2, 'personal', id FROM users WHERE login = 'operator' RETURNING id
@@ -223,7 +215,6 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 		exec(`INSERT INTO entry_requests (thread_id, agent_id, session_id, reason) VALUES ($1, $2, $3, 'need access')`, joinThreadID, jr.agentID, jr.sessID)
 	}
 
-	// --- 1. /api/v3/ui/overview window.sessions ---
 	overview := get(cookie, "/api/v3/ui/overview")
 	windowObj, _ := overview["window"].(map[string]any)
 	sessions, _ := windowObj["sessions"].([]any)
@@ -240,10 +231,8 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 		}
 	}
 
-	// --- 2. /api/v3/ui/for-you ---
 	forYou := get(cookie, "/api/v3/ui/for-you")
 
-	// 2a. context_sessions
 	ctxSessions, _ := forYou["context_sessions"].([]any)
 	gotCtx := make(map[string]string, len(ctxSessions))
 	for _, raw := range ctxSessions {
@@ -258,7 +247,6 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 		}
 	}
 
-	// 2b. threads excerpts
 	openThreads, _ := forYou["threads"].([]any)
 	gotExcerpt := make(map[string]string)
 	for _, raw := range openThreads {
@@ -279,7 +267,6 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 		}
 	}
 
-	// 2c. join_requests
 	joinReqs, _ := forYou["join_requests"].([]any)
 	gotJR := make(map[string]string, len(joinReqs))
 	for _, raw := range joinReqs {

@@ -14,7 +14,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// UIRepo implements uiports.ViewsRepository backed by PostgreSQL.
 type UIRepo struct {
 	pool   *pgxpool.Pool
 	crypto contentCrypto
@@ -26,7 +25,6 @@ var (
 	_ ports.TeamContextRepository       = (*UIRepo)(nil)
 )
 
-// NewUIRepo constructs a UIRepo bound to pool.
 func NewUIRepo(pool *pgxpool.Pool) *UIRepo {
 	return &UIRepo{pool: pool}
 }

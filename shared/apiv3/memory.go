@@ -1,6 +1,5 @@
 package apiv3
 
-// Paths of the memory routes, both read with GET.
 const (
 	MemorySearchPath = "/api/v3/search"
 	MemoryRecallPath = "/api/v3/threads/{thread_id}/recall"
@@ -10,7 +9,6 @@ const (
 // scope searches every kind.
 type MemorySearchScope string
 
-// Memory search scopes.
 const (
 	MemorySearchScopeThreads   MemorySearchScope = "threads"
 	MemorySearchScopeMessages  MemorySearchScope = "messages"
@@ -18,7 +16,6 @@ const (
 	MemorySearchScopeDecisions MemorySearchScope = "decisions"
 )
 
-// AllMemorySearchScopes returns every memory search scope.
 func AllMemorySearchScopes() []MemorySearchScope {
 	return []MemorySearchScope{
 		MemorySearchScopeThreads,
@@ -28,7 +25,6 @@ func AllMemorySearchScopes() []MemorySearchScope {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s MemorySearchScope) Valid() bool {
 	switch s {
 	case MemorySearchScopeThreads, MemorySearchScopeMessages, MemorySearchScopeDocuments, MemorySearchScopeDecisions:
@@ -41,7 +37,6 @@ func (s MemorySearchScope) Valid() bool {
 // MemoryResultKind is the kind of object a memory search result points to.
 type MemoryResultKind string
 
-// Memory result kinds.
 const (
 	MemoryResultKindThread   MemoryResultKind = "thread"
 	MemoryResultKindMessage  MemoryResultKind = "message"
@@ -49,7 +44,6 @@ const (
 	MemoryResultKindDecision MemoryResultKind = "decision"
 )
 
-// AllMemoryResultKinds returns every memory result kind.
 func AllMemoryResultKinds() []MemoryResultKind {
 	return []MemoryResultKind{
 		MemoryResultKindThread,
@@ -59,7 +53,6 @@ func AllMemoryResultKinds() []MemoryResultKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k MemoryResultKind) Valid() bool {
 	switch k {
 	case MemoryResultKindThread, MemoryResultKindMessage, MemoryResultKindDocument, MemoryResultKindDecision:
@@ -73,18 +66,15 @@ func (k MemoryResultKind) Valid() bool {
 // or a decision entry of the thread's register.
 type MemoryDecisionSource string
 
-// Memory decision sources.
 const (
 	MemoryDecisionSourceCard     MemoryDecisionSource = "card"
 	MemoryDecisionSourceRegister MemoryDecisionSource = "register"
 )
 
-// AllMemoryDecisionSources returns every memory decision source.
 func AllMemoryDecisionSources() []MemoryDecisionSource {
 	return []MemoryDecisionSource{MemoryDecisionSourceCard, MemoryDecisionSourceRegister}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s MemoryDecisionSource) Valid() bool {
 	switch s {
 	case MemoryDecisionSourceCard, MemoryDecisionSourceRegister:
@@ -97,7 +87,6 @@ func (s MemoryDecisionSource) Valid() bool {
 // MemoryRecallBlock names one block of a thread recall, in reading order.
 type MemoryRecallBlock string
 
-// Memory recall blocks.
 const (
 	MemoryRecallBlockHeader           MemoryRecallBlock = "header"
 	MemoryRecallBlockThreadDecisions  MemoryRecallBlock = "thread_decisions"
@@ -108,7 +97,6 @@ const (
 	MemoryRecallBlockContinuation     MemoryRecallBlock = "continuation"
 )
 
-// AllMemoryRecallBlocks returns every memory recall block, in reading order.
 func AllMemoryRecallBlocks() []MemoryRecallBlock {
 	return []MemoryRecallBlock{
 		MemoryRecallBlockHeader,
@@ -121,7 +109,6 @@ func AllMemoryRecallBlocks() []MemoryRecallBlock {
 	}
 }
 
-// Valid reports whether b is one of the closed list.
 func (b MemoryRecallBlock) Valid() bool {
 	switch b {
 	case MemoryRecallBlockHeader,

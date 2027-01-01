@@ -10,8 +10,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// cutLastEvent: the recorded turn output without its last line — what a
-// turn killed mid-write leaves in the output file (no agent_settled).
+// What a turn killed mid-write leaves in its output file: no agent_settled.
 func cutLastEvent(t *testing.T, fixture string) string {
 	t.Helper()
 	lines := strings.Split(strings.TrimRight(loadFixture(t, fixture), "\n"), "\n")
@@ -21,17 +20,14 @@ func cutLastEvent(t *testing.T, fixture string) string {
 	return strings.Join(lines[:len(lines)-1], "\n") + "\n"
 }
 
-// readoptCase: a persisted turn found at connector startup, with its
-// output files on disk, concluded through the real re-adoption path
-// (ConcludeTurn).
 type readoptCase struct {
 	name         string
 	first        bool
 	fixture      string
 	cut          bool
-	wantTurnFail bool // a TurnFailed is reported (messages kept, requeued)
-	wantFirst    bool // the reported TurnFailed is the first turn
-	wantAck      bool // the messages are acknowledged (turn done, not re-run)
+	wantTurnFail bool
+	wantFirst    bool
+	wantAck      bool
 }
 
 func runReadopt(t *testing.T, tc readoptCase) {
@@ -41,7 +37,7 @@ func runReadopt(t *testing.T, tc readoptCase) {
 	a.OnTurn(func(tr contract.TurnResult) { results = append(results, tr) })
 	key := "pi-1766000000-1"
 	if tc.first {
-		seedSessionFile(t, a, key) // the session file exists once Pi ran
+		seedSessionFile(t, a, key)
 	}
 	output := filepath.Join(a.TurnsFolder, "readopt.out")
 	errsPath := filepath.Join(a.TurnsFolder, "readopt.err")
@@ -65,7 +61,6 @@ func runReadopt(t *testing.T, tc readoptCase) {
 		First:     tc.first, Messages: []string{"191977"},
 	}
 	a.retain(c)
-	// the real re-adoption path
 	a.concludeTurn(c)
 	if c.Persisted != nil {
 		t.Fatal("the persisted record was not consumed")
@@ -98,31 +93,26 @@ func runReadopt(t *testing.T, tc readoptCase) {
 	if tc.first {
 		select {
 		case <-c.FirstDone:
-		case <-time.After(5 * time.Second): // safety net only
+		case <-time.After(5 * time.Second):
 			t.Fatal("firstDone not signaled")
 		}
 	}
 }
 
-// A Pi turn that finished during a connector restart counts as done: its
-// messages are acknowledged, not re-run — later turn and first turn.
 func TestConcludeTurnReadoptedFinished(t *testing.T) {
 	t.Parallel()
 	runReadopt(t, readoptCase{name: "later turn", fixture: "turn_success.jsonl", wantAck: true})
 	runReadopt(t, readoptCase{name: "first turn", first: true, fixture: "turn_success.jsonl"})
 }
 
-// An output cut before Pi's last event (agent_settled) is not a finished turn:
-// its messages are kept (TurnFailed, not acknowledged) — later turn and
-// first turn.
+// An output cut before agent_settled is not a finished turn: its messages are kept.
 func TestConcludeTurnReadoptedCut(t *testing.T) {
 	t.Parallel()
 	runReadopt(t, readoptCase{name: "later turn, cut", fixture: "turn_success.jsonl", cut: true, wantTurnFail: true})
 	runReadopt(t, readoptCase{name: "first turn, cut", first: true, fixture: "turn_success.jsonl", cut: true, wantTurnFail: true, wantFirst: true})
 }
 
-// A 429 that finally failed stays a quota refusal when readopted (no
-// TurnFailed, no acknowledgement — the plan window is reported instead).
+// A 429 stays a quota refusal when readopted: the plan window is reported, not a TurnFailed.
 func TestConcludeTurnReadopted429(t *testing.T) {
 	t.Parallel()
 	runReadopt(t, readoptCase{name: "later turn, 429", fixture: "turn_429_final.jsonl"})

@@ -8,9 +8,6 @@ import (
 	"testing"
 )
 
-// Uploading an attachment (`odea joindre`), without a server (fake
-// transport, the one used for downloading).
-
 func TestDeposit(t *testing.T) {
 	f := &fakeFile{statut: 201, body: `{"message": {"id": 7740}, "piece": {"id": 13, "nom": "a.png"}}`,
 		headers: http.Header{"Content-Type": {"application/json"}}}

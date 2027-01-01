@@ -1,26 +1,6 @@
-// The login state of ZCode on the machine (contract.Connection) and its login from
-// the "Pour toi" card (contract.Reconnection).
-//
-// The proof of an outage is passive, no probe: the call that would give it
-// (`POST /api/auth/z/login`) touches Z.ai authentication with the human's account,
-// and nothing in zcode.cjs 0.16.9 says it has no server-side effect (the engine
-// calls it on every resolution, without cache: probably idempotent, not
-// established). So two proofs:
-//   - Z.ai REFUSED the vault's OAuth token (HTTP 401/403 or refusal code) during a
-//     real exchange made for a session (project_token.go). The outage holds as long
-//     as the vault carries this same token (fingerprint): a `zcode login` replaces
-//     it, a successful exchange erases it;
-//   - the vault exists but no longer carries any login (neither plan key nor OAuth
-//     token): after a `zcode logout`.
-//
-// A plan key in the vault: the engine takes it before OAuth
-// (vaultAccountAuthentication) — nothing to lose, "connected". A network
-// failure, an unreadable vault: nothing is concluded.
-//
-// The login: `zcode login --no-browser --json` (zcode.cjs 0.16.9, read) — the link
-// on stderr ("Open this URL to sign in:"), then the CLI polls zcode.z.ai for 5 min
-// at most and exits 0 with `{"status":"ready",…}`. Nothing to copy back. Of the
-// output, only the link leaves the machine.
+// No probe proves an outage: `POST /api/auth/z/login` touches the human's Z.ai account, its side effects not established.
+// Proofs: Z.ai refused the vault's OAuth token during a real exchange (401/403), or the vault carries no login after `zcode logout`.
+// A plan key comes first (connected); a network failure or an unreadable vault concludes nothing. The login (`zcode login --no-browser --json`) is polled up to 5 min; of its output only the link leaves the machine.
 package zcode
 
 import (
@@ -35,9 +15,7 @@ import (
 	"odea/connector/internal/zcodevault"
 )
 
-// zaiRefusal: the last refusal of the OAuth token by Z.ai (fingerprint of the
-// refused token, start of the outage). Common to the account, hence to the
-// package, like accountCache.
+// Shared by the whole account, hence by the package, like accountCache.
 var zaiRefusal struct {
 	mu          sync.Mutex
 	fingerprint string
@@ -52,7 +30,6 @@ type refusalError struct{ msg string }
 func (e refusalError) Error() string        { return e.msg }
 func (e refusalError) Is(target error) bool { return target == errTokenRefused }
 
-// tokenRefusal: the error of a refusal, with the same text as before.
 func tokenRefusal(msg string) error { return refusalError{msg} }
 
 func noteZaiRefusal(access string) {
@@ -116,8 +93,7 @@ func vaultState(path string) contract.ConnectionState {
 	return e
 }
 
-// Connection: contract.Connection. One read of the vault (local file): the heartbeat
-// may call it often.
+// One read of the vault (local file): the heartbeat may call it often.
 func (z *ZCode) Connection() contract.ConnectionState {
 	return vaultState(z.vaultPath())
 }
@@ -129,7 +105,6 @@ func (z *ZCode) vaultPath() string {
 	return defaultVault()
 }
 
-// The login timeouts (variables: tests shorten them).
 var (
 	loginLinkTimeout = 60 * time.Second // the Electron app starts in a few seconds
 	loginTimeout     = 6 * time.Minute  // the CLI gives up by itself at 5 min
@@ -163,8 +138,7 @@ func (z *ZCode) Reconnect() (contract.Login, error) {
 	})
 }
 
-// loginConfigEnv (pure): the provider configuration variables of the login, the
-// empty ones left out (the CLI then keeps its own lookup).
+// Empty variables are left out: the CLI then keeps its own lookup.
 func loginConfigEnv(builtin, personal string) []string {
 	var out []string
 	if builtin != "" {
@@ -176,11 +150,9 @@ func loginConfigEnv(builtin, personal string) []string {
 	return out
 }
 
-// concludeLogin: the CLI prints `"status":"ready"` when exiting 0; the vault must
-// then carry an OAuth token (or a plan key). The noted refusal carries the
-// fingerprint of the old token: it no longer counts. On failure, classify known
-// CLI error lines so the card and connector log report the real cause without
-// leaking tokens, emails, URLs, or local paths.
+// The CLI prints `"status":"ready"` on exit 0; the vault must then carry an OAuth token or a plan key.
+// A refusal noted for the old token no longer counts. Error lines are classified so that no token,
+// e-mail, URL or path leaks into the card or the log.
 func (z *ZCode) concludeLogin(output string, succeeded bool) contract.LoginOutcome {
 	ready := succeeded && strings.Contains(strings.ReplaceAll(output, " ", ""), `"status":"ready"`)
 	if !ready {
@@ -192,9 +164,7 @@ func (z *ZCode) concludeLogin(output string, succeeded bool) contract.LoginOutco
 	return contract.LoginOutcome{Connected: true, Message: "ZCode is reconnected"}
 }
 
-// loginFailureMessage (pure): classify a failed `zcode login` from its combined
-// output and exit status. Known CLI errors get a specific French message; other
-// `Error:` lines are surfaced only after stripping unsafe content.
+// Other `Error:` lines are shown only once unsafe content is stripped.
 func loginFailureMessage(output string, succeeded bool) string {
 	lower := strings.ToLower(output)
 	switch {
@@ -217,8 +187,6 @@ func loginFailureMessage(output string, succeeded bool) string {
 	return "ZCode login did not complete (page not approved in time, or refused): restart reconnection"
 }
 
-// cleanLoginError (pure): extract the last `Error:` line from `zcode login`
-// output when it carries no URL, email address, JSON payload, or filesystem path.
 func cleanLoginError(output string) string {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {

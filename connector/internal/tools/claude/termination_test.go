@@ -1,9 +1,5 @@
 package claude
 
-// (G2): the end outside a spawn, without processes: simulated machine (pid →
-// start), registry written in a temporary directory, stop recorded instead of
-// sent.
-
 import (
 	"encoding/json"
 	"errors"
@@ -84,8 +80,6 @@ func newEndBench(t *testing.T) *endBench {
 	return b
 }
 
-// session: a registry entry (procStart = registryStart) and the process alive
-// at this pid (start realStart).
 func (b *endBench) session(pid int, key, cwd, registryStart, realStart, entrypoint string) {
 	e := struct {
 		PID        int    `json:"pid"`
@@ -131,7 +125,6 @@ func TestDeclaredModes(t *testing.T) {
 	if m := b.c.Modes("odea/host.session.spawn", nil); m != nil {
 		t.Errorf("modes d'une autre capacité : %v", m)
 	}
-	// negative proof: start not ported (macOS today) → no mode
 	b.m.notCarried = true
 	if m := b.c.Modes("odea/session.terminate", nil); m != nil {
 		t.Errorf("modes sans primitive : %v", m)
@@ -168,7 +161,6 @@ func TestEndByPID(t *testing.T) {
 	if len(b.stops) != 1 || b.stops[0].pid != 500 || r.Key != k1 || !strings.Contains(r.Detail, "Remote Control") {
 		t.Fatalf("%v %+v", b.stops, r)
 	}
-	// with the right key too
 	b2 := newEndBench(t)
 	b2.session(500, k1, "/depot", "d500", "d500", "cli")
 	if _, err := b2.c.TerminateOutsideLaunch(contract.EndOutsideLaunch{By: "pid", PID: 500, SessionKey: k1}); err != nil {
@@ -176,28 +168,20 @@ func TestEndByPID(t *testing.T) {
 	}
 }
 
-// Negative proofs: nothing is stopped.
 func TestEndRefused(t *testing.T) {
 	b := newEndBench(t)
 	b.session(500, k1, "/depot", "d500", "d500", "cli")
-	// reused pid: the registry says d600-ancien, the process alive at 600 started
-	// at d600-nouveau → the entry is set aside.
 	b.session(600, k2, "/depot", "d600-ancien", "d600-nouveau", "cli")
 
-	// unknown session
 	b.refused(contract.EndOutsideLaunch{By: "key", SessionKey: "33333333-cccc-4ccc-8ccc-333333333333"}, "session unknown")
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 777, Cwd: "/depot"}, "session unknown")
-	// reused pid, by pid as by key
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 600, SessionKey: k2}, "session unknown")
 	b.refused(contract.EndOutsideLaunch{By: "key", SessionKey: k2}, "session unknown")
-	// process of another session
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 500, SessionKey: k2}, "another session")
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 500, Cwd: "/ailleurs"}, "another folder")
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 500}, "neither key nor folder")
-	// the key is served for another Odea session
 	b.c.deliveries.Keep(k1, fakeDeliverer{sid: 41})
 	b.refused(contract.EndOutsideLaunch{By: "key", SessionKey: k1, SessionID: 42}, "Odea session 41")
-	// parameters
 	b.refused(contract.EndOutsideLaunch{By: "key"}, "without session key")
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 1}, "valid pid")
 	b.refused(contract.EndOutsideLaunch{By: "job", SessionKey: k1}, "not supported")
@@ -206,8 +190,6 @@ func TestEndRefused(t *testing.T) {
 	}
 }
 
-// The stop refuses at the last moment (pid reused between the registry read and
-// the signal): refusal, and the end is no longer decided.
 func TestEndStopRefusedCancelled(t *testing.T) {
 	b := newEndBench(t)
 	b.session(500, k1, "/d", "d500", "d500", "cli")
@@ -218,8 +200,6 @@ func TestEndStopRefusedCancelled(t *testing.T) {
 	}
 }
 
-// Dead, but known to the wake-up table: it leaves it (no more claude --resume),
-// without stopping anything.
 func TestEndKnownDead(t *testing.T) {
 	b := newEndBench(t)
 	b.c.launchedList["j1"] = &launchedConversation{Job: "j1", Key: k1, Folder: "/d"}

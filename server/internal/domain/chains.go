@@ -2,16 +2,6 @@ package domain
 
 import "sort"
 
-// FoldResult holds the result of folding handoff chains into single nodes.
-//
-//   - Head maps every seen session ID to the most recent session ID in its chain
-//     among the seen set (itself if nothing follows it).
-//   - Root maps every seen session ID to the oldest session ID in its lineage
-//     (a stable node key across subsequent handoffs).
-//   - HandedOff maps each head session ID to the number of handoffs in its full
-//     lineage, including predecessors before the current window.
-//   - Folded maps each head session ID to the other seen session IDs in its
-//     chain, sorted in ascending order.
 type FoldResult struct {
 	Head      map[int64]int64
 	Root      map[int64]int64
@@ -19,8 +9,6 @@ type FoldResult struct {
 	Folded    map[int64][]int64
 }
 
-// Lineage returns sid followed by its predecessors back to the root.
-// If precedent contains a cycle, traversal stops at the first repeated ID.
 func Lineage(precedent map[int64]int64, sid int64) []int64 {
 	out := []int64{sid}
 	seen := map[int64]struct{}{sid: {}}
@@ -42,8 +30,7 @@ func lineageRoot(precedent map[int64]int64, sid int64) int64 {
 	line := Lineage(precedent, sid)
 	last := line[len(line)-1]
 	if prev, ok := precedent[last]; ok && prev > 0 {
-		// Cycle detected: pick the smallest ID in the lineage so every link
-		// in the cycle resolves to the exact same stable root.
+		// Every link of a cycle must resolve to the same stable root: the smallest ID in the lineage is the root.
 		minID := line[0]
 		for _, id := range line[1:] {
 			if id < minID {
@@ -55,8 +42,6 @@ func lineageRoot(precedent map[int64]int64, sid int64) int64 {
 	return last
 }
 
-// FoldChains groups seen session IDs by handoff chain (same lineage root).
-// The head of each group is the largest session ID (most recent).
 func FoldChains(precedent map[int64]int64, seen []int64) FoldResult {
 	unique := make([]int64, 0, len(seen))
 	seenSet := make(map[int64]struct{}, len(seen))

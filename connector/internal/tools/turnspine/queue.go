@@ -1,10 +1,6 @@
 package turnspine
 
-// The shared delivery queue: the messages a conversation has to answer are
-// batched, one turn per batch; a batch that fails is requeued with a
-// backoff, a batch that enters marks its messages as entered. The
-// acknowledgements are persisted on the conversation (`to_acknowledge`), so
-// across a connector restart no message is lost and none is delivered twice.
+// Acknowledgements are persisted on the conversation (`to_acknowledge`): across a restart no message is lost or delivered twice.
 
 import (
 	"fmt"
@@ -15,8 +11,6 @@ import (
 	"odea/connector/internal/deliveries"
 )
 
-// RefusalWait: the pause before a held wake-up is tried again, for a tool
-// that holds its messages outside the shared queue.
 func RefusalWait(failures int) time.Duration { return backoff(failures, 0, false) }
 
 type Entry struct {
@@ -25,30 +19,18 @@ type Entry struct {
 	Text   string
 }
 
-// Queue outcomes (what the adapter's RunBatch reports).
 const (
 	TurnFailed = iota
 	TurnEntered
 	TurnAbandon
 	TurnWaiting
-	// TurnGaveUp: the batch is dropped — not requeued, not acknowledged. The
-	// failure is on the session state (a withdrawn model); after a connector
-	// restart the unacknowledged messages come back once.
+	// Dropped, not requeued nor acknowledged: after a connector restart the unacknowledged messages come back once.
 	TurnGaveUp
 )
 
-// ResumeWait: how long to wait before re-pushing a batch that found the
-// conversation busy.
 var ResumeWait = 5 * time.Second
 
-// backoff (pure): the delay before re-pushing a failed batch, from the
-// retry facts of that failed turn alone. The table:
-//   - transient with a requested delay: min(retryAfter, 5m)
-//   - transient: 5s doubling per failure, capped at 10m
-//   - a requested delay on any other failure (e.g. Retry-After on a 429):
-//     honored as the provider asked, capped at 24h — a wrong header (a date
-//     in ten years, a value in the wrong unit) must not sleep a session forever
-//   - otherwise: 30s doubling per failure, capped at 10m
+// A requested delay is capped at 24h: a wrong header must not sleep a session forever.
 func backoff(failures int, retryAfter time.Duration, transient bool) time.Duration {
 	if failures < 1 {
 		failures = 1
@@ -65,32 +47,22 @@ func backoff(failures int, retryAfter time.Duration, transient bool) time.Durati
 	}
 }
 
-// AckHooks: what the acknowledgement helpers need — the spine plus the
-// conversation lookup and the queue registry (the embedded Core provides
-// all of it).
 type AckHooks[C Conv] interface {
 	Spine[C]
 	ConvFor(key string) C // call with the lock held
 	Deliveries() *deliveries.Deliveries
 }
 
-// QueueHooks: what the shared queue needs from the adapter.
-// BatchResult: what RunBatch reports for one batch — the queue outcome plus
-// the retry facts the turn's own output carried. They travel with the
-// result: no memory is kept on the spine, so one conversation's delay never
-// applies to another.
+// The retry facts travel with the result: one conversation's delay never applies to another.
 type BatchResult struct {
 	Outcome    int
-	RetryAfter time.Duration // the delay the turn asked for (Retry-After), 0: none
-	Transient  bool          // the tool reported a transient unavailability
+	RetryAfter time.Duration
+	Transient  bool
 }
 
 type QueueHooks[C Conv] interface {
 	AckHooks[C]
-	// RunBatch: the adapter's turn for one batch (pre-flight, launch, fold
-	// the result) — returns the outcome and the turn's retry facts.
 	RunBatch(key string, batch []Entry) BatchResult
-	// FitBatch: the adapter's prompt-size batching of the queued entries.
 	FitBatch(file []Entry) (batch, waits []Entry, note string)
 	Pulse(key string) (bool, string, bool)
 	DetailText() string
@@ -101,9 +73,7 @@ type Queue[C Conv] struct {
 	key   string
 
 	mu sync.Mutex
-	// afterFunc is the timer behind the queue's re-pushes and reclaim waits.
-	// Tests inject their own per queue (SetAfterFunc), never a package global:
-	// another test's goroutines may still be reading while a test swaps it.
+	// Never a package global: another test's goroutines may still read it while a test swaps it.
 	afterFunc      func(time.Duration, func()) *time.Timer
 	onEntry        func()
 	sid            int64
@@ -119,8 +89,6 @@ type Queue[C Conv] struct {
 	next           time.Time
 }
 
-// handedEntry: a batch handed to a turn in flight (the tool's mid-turn
-// hook), entered once the hook confirms it.
 type handedEntry struct {
 	name  string
 	at    time.Time
@@ -128,21 +96,12 @@ type handedEntry struct {
 	batch []Entry
 }
 
-// InTurnHandoff: optional — a queue that can hand waiting entries to a turn
-// in flight and take them for entered when the hook confirms them. *Queue
-// implements it; an adapter with a mid-turn hook type-asserts it.
 type InTurnHandoff interface {
 	TakeInTurn(confirmWait time.Duration) (batch []Entry, hand string)
 	ConfirmInTurn(hand string)
-	// ReleaseInTurn: the batch was not seen entering the turn — back at the
-	// head of the queue at once.
 	ReleaseInTurn(hand string)
 }
 
-// MidTurnSteerer: optional on the adapter — a message that arrives while a turn
-// runs is first offered to the tool's open input channel. True: the adapter took
-// charge (it handed the waiting messages to the turn in flight); false: the
-// normal queue goes on.
 type MidTurnSteerer interface {
 	SteerWaiting(key string) bool
 }
@@ -151,9 +110,6 @@ func NewQueue[C Conv](h QueueHooks[C], key string) *Queue[C] {
 	return &Queue[C]{hooks: h, key: key, afterFunc: time.AfterFunc}
 }
 
-// SetAfterFunc: inject this queue's timer factory (tests capture the callbacks
-// instead of really waiting). Per queue, so no global is swapped under running
-// goroutines of other tests.
 func (q *Queue[C]) SetAfterFunc(f func(time.Duration, func()) *time.Timer) {
 	q.mu.Lock()
 	q.afterFunc = f
@@ -185,7 +141,7 @@ func (q *Queue[C]) SetSID(sid int64) {
 	q.mu.Unlock()
 }
 
-// appendEnteredLocked records id in q.entered once (q.mu held).
+// Call with q.mu held.
 func (q *Queue[C]) appendEnteredLocked(id string) {
 	if id == "" {
 		return
@@ -244,9 +200,7 @@ func (q *Queue[C]) Deliver(text string, msg *contract.DeliveryMessage) error {
 	return nil
 }
 
-// withoutAcked: the entries minus the messages acknowledged meanwhile (q.mu held). A batch
-// out of the queue (running, or handed to a turn) is not in `file`, where ResumeAcks looks:
-// it is filtered when it comes back.
+// Call with q.mu held. A batch out of the queue is not in `file`: it is filtered when it comes back.
 func (q *Queue[C]) withoutAcked(batch []Entry) []Entry {
 	if len(q.acked) == 0 {
 		return batch
@@ -320,8 +274,6 @@ func (q *Queue[C]) push() {
 			q.Restart()
 		}
 	} else if r.Outcome == TurnGaveUp && !q.closed {
-		// dropped, not requeued, not acknowledged; the failure is on the
-		// session state and says what to do
 		q.failures, q.next = 0, time.Time{}
 	} else if !ok && !q.closed {
 		q.file = append(batch, q.file...)
@@ -348,8 +300,6 @@ func (q *Queue[C]) push() {
 	}
 }
 
-// ResumeAcks: move the conversation's persisted acknowledgements into the
-// queue (at (re)open, after a connector restart).
 func (q *Queue[C]) ResumeAcks() {
 	h := q.hooks
 	h.SpineLock()
@@ -397,10 +347,7 @@ func (q *Queue[C]) ResumeAcks() {
 	}
 }
 
-// TakeInTurn: the waiting entries that fit, out of the queue and handed to
-// the turn in flight: the batch, and the name under which the hook confirms
-// them. Batches not confirmed within confirmWait go back at the head of the
-// queue on the next push.
+// Batches not confirmed within confirmWait go back at the head of the queue on the next push.
 func (q *Queue[C]) TakeInTurn(confirmWait time.Duration) ([]Entry, string) {
 	q.mu.Lock()
 	q.reclaimLocked(time.Now())
@@ -422,8 +369,7 @@ func (q *Queue[C]) TakeInTurn(confirmWait time.Duration) ([]Entry, string) {
 	return batch, hand
 }
 
-// ConfirmInTurn: the hook gave this batch to the turn: its messages have
-// entered. A batch already taken back is ignored: it goes out again.
+// A batch already taken back is ignored: it goes out again.
 func (q *Queue[C]) ConfirmInTurn(hand string) {
 	q.mu.Lock()
 	n := -1
@@ -452,9 +398,7 @@ func (q *Queue[C]) ConfirmInTurn(hand string) {
 	q.hooks.SpineJournal("conversation %s: %d message(s) delivered during the turn (mid-turn hook)", q.key, len(batch))
 }
 
-// DropSeen: the waiting entries whose message the turn's recorded events already
-// show entered (a restart lost the hand): out of the queue, their ids returned —
-// the caller acknowledges them. Nothing is sent twice.
+// A restart may have lost the hand: the record already shows the message entered.
 func (q *Queue[C]) DropSeen(seen map[string]bool) []string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -471,8 +415,6 @@ func (q *Queue[C]) DropSeen(seen map[string]bool) []string {
 	return ids
 }
 
-// ReleaseInTurn: a handed batch the turn never showed it received goes back at
-// the head of the queue now, and the queue is pushed again.
 func (q *Queue[C]) ReleaseInTurn(hand string) {
 	q.mu.Lock()
 	for i, h := range q.handed {
@@ -503,8 +445,6 @@ func (q *Queue[C]) reclaimLocked(now time.Time) {
 	}
 }
 
-// Pending: how many messages are queued (test/observability accessor).
-// InProgress: a delivery turn of this queue is in flight.
 func (q *Queue[C]) InProgress() bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()

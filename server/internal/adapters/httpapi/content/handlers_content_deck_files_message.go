@@ -18,7 +18,6 @@ type DeckFileGroupInput struct {
 	BlockID  int64
 }
 
-// DeckFilesEvent builds the typed document event for a deck file addition.
 func DeckFilesEvent(in DeckFileGroupInput, blocks []int64, count int, now time.Time) domain.DocumentEvent {
 	return contentapp.DeckFilesEvent(contentapp.DeckFileGroupInput{
 		By:       in.By,
@@ -30,9 +29,6 @@ func DeckFilesEvent(in DeckFileGroupInput, blocks []int64, count int, now time.T
 	}, blocks, count, now)
 }
 
-// groupDeckFileEvent folds another file into the event data of the previous
-// file message, when that message holds a file count, was last touched within
-// the grouping window and not in the future.
 func groupDeckFileEvent(rawEventData []byte, createdAt, now time.Time, in DeckFileGroupInput) ([]byte, int, bool, error) {
 	return contentapp.GroupDeckFileEvent(rawEventData, createdAt, now, contentapp.DeckFileGroupInput{
 		By:       in.By,

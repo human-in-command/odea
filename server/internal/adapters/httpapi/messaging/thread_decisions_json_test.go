@@ -8,9 +8,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestThreadDecisionJSONWireShape pins the decision objects and the list
-// envelope on the wire. The expected strings were produced by the map-based
-// encoder before the decision became a typed struct.
+// Pins the decision objects and list envelope on the wire; the expected strings come from the
+// former map encoder.
 func TestThreadDecisionJSONWireShape(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 123000000, time.UTC)
 	s := func(v string) *string { return &v }

@@ -11,10 +11,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestBillingTierOverrideMigration000052 upgrades a populated database from
-// pre-000052, re-runs 000052 for idempotency, verifies CHECK constraints on
-// billing_tier_override, and ensures UpsertToolAccount never overwrites an
-// operator override (#503).
+// Guards #503: connector sync must never overwrite an operator billing override.
 func TestBillingTierOverrideMigration000052(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -40,7 +37,6 @@ func TestBillingTierOverrideMigration000052(t *testing.T) {
 		t.Fatalf("seed tool account: %v", err)
 	}
 
-	// Apply 000052 and re-run it to verify idempotency.
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
 		t.Fatalf("migrate 000052: %v", err)
 	}
@@ -52,7 +48,6 @@ func TestBillingTierOverrideMigration000052(t *testing.T) {
 		t.Fatalf("re-run 000052: %v", err)
 	}
 
-	// Existing row defaults to NULL override and NULL timestamp.
 	var ov *string
 	var ovAt *time.Time
 	if err := pool.QueryRow(ctx, `
@@ -62,7 +57,6 @@ func TestBillingTierOverrideMigration000052(t *testing.T) {
 		t.Fatalf("existing account override=(%v, %v) err=%v, want (nil, nil)", ov, ovAt, err)
 	}
 
-	// Valid override ('free' / 'paid') succeeds; invalid values ('local', 'enterprise') fail CHECK.
 	now := time.Date(2026, 12, 13, 18, 0, 0, 0, time.UTC)
 	if _, err := pool.Exec(ctx, `
 		UPDATE tool_accounts
@@ -79,8 +73,6 @@ func TestBillingTierOverrideMigration000052(t *testing.T) {
 		}
 	}
 
-	// UpsertToolAccount must preserve billing_tier_override and billing_tier_override_at
-	// even when connector sync reports a different detected billing_tier.
 	orch := postgres.NewOrchestrationRepo(pool)
 	upserted, err := orch.UpsertToolAccount(ctx, domain.ToolAccount{
 		OwnerUserID: userID,

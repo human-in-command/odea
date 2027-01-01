@@ -38,8 +38,6 @@ func TestGlobalMCPAuditReadsEveryUserFile(t *testing.T) {
 	}
 }
 
-// A refused resume keeps the batch queued, names the server and the file, and
-// passes once the server is allowed.
 func TestRefusedGlobalMCPKeepsTheOpenCodeSessionWaiting(t *testing.T) {
 	a := newTestAgent()
 	a.Home = t.TempDir()
@@ -62,7 +60,6 @@ func TestRefusedGlobalMCPKeepsTheOpenCodeSessionWaiting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Seeded: the stub is never run for its version.
 	a.version = versionCache{binary: bin, modTime: st.ModTime(), readOne: time.Now(), version: "1.19.6"}
 	a.FileState = filepath.Join(a.Home, "state.json")
 	a.Candidates = func() []string { return []string{bin} }

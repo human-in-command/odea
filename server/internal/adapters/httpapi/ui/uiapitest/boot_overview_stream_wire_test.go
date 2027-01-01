@@ -165,7 +165,6 @@ func TestUIDocumentDetailWireUnchanged(t *testing.T) {
 	}
 	assertBootSameWire(t, "ui_document_own_no_blocks", beforeOwn, afterOwn)
 
-	// Foreign non-human author + empty blocks slice (must serialize as [], not omitted).
 	beforeForeign := map[string]any{
 		"id":             int64(10),
 		"thread_id":      int64(20),
@@ -239,7 +238,6 @@ func TestSSEResponsesWireUnchanged(t *testing.T) {
 		},
 	)
 
-	// Without payload (empty or invalid JSON) -> payload key absent.
 	gotNoPayload, err := httpx.MarshalSSEChange("user_42", "thread.created", nil, now)
 	if err != nil {
 		t.Fatalf("marshalSSEChange no payload: %v", err)
@@ -253,7 +251,6 @@ func TestSSEResponsesWireUnchanged(t *testing.T) {
 		t.Errorf("sse change no payload:\n got: %s\nwant: %s", gotNoPayload, wantNoPayload)
 	}
 
-	// With valid JSON payload -> payload key present.
 	raw := []byte(`{"thread_id":5}`)
 	gotWithPayload, err := httpx.MarshalSSEChange("user_42", "message.created", raw, now)
 	if err != nil {

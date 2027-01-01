@@ -1,6 +1,3 @@
-// Sessions (PUT /api/v3/connector/sessions/metrics): the round of sessions, one
-// registry opened per served tool for the whole round, and the measurement
-// of each session.
 package connector
 
 import (
@@ -14,16 +11,11 @@ import (
 )
 
 type turnContext struct {
-	// registries: the contract.OpenableRegistry snapshot of each tool that
-	// provides it, opened once for the whole round (key: ShortName()).
 	registries map[string]contract.Registry
 	keptList   map[string]map[string]bool
 }
 
-// openRegistries: the registry of each served tool that holds one (it
-// replaces the former type assertion on the Claude Code adapter, the only
-// one to hold one so far). Key: Name() (`agent_type`), like
-// `ref["agent_type"]` and turnContext.gardees.
+// Keyed by Name() (`agent_type`), the same key as ref["agent_type"] and turnContext.gardees.
 func openRegistries(tools []contract.Tool, servedTools []string) map[string]contract.Registry {
 	out := map[string]contract.Registry{}
 	for _, o := range tools {
@@ -37,7 +29,6 @@ func openRegistries(tools []contract.Tool, servedTools []string) map[string]cont
 	return out
 }
 
-// Item follows `element`: nil for a tool the connector does not serve.
 func (c *Connector) Item(ref contract.SessionRef, ctx *turnContext) *Item {
 	name := ref.AgentType
 	o := c.tool(name)
@@ -123,13 +114,11 @@ func measure(o contract.Tool, s *contract.LocalSession, states map[string]contra
 				mx := cx.Max
 				m.ContextMax = &mx
 			}
-			// the date of the value leaves with it.
 			if cx.At != "" {
 				du := cx.At
 				m.MeasuredAt = &du
 			}
-			// the nature of the value, and the failure said by the adapter
-			// (the read failed on its side, without error).
+			// Nature carries a failed read that the adapter reports without an error.
 			if cx.Nature != "" {
 				n := cx.Nature
 				m.Nature = &n
@@ -148,8 +137,6 @@ func measure(o contract.Tool, s *contract.LocalSession, states map[string]contra
 		if md != "" {
 			m.Model = &md
 		}
-		// the reasoning level, with the model (a tool that reads it; no
-		// extra capability: it only makes sense with it).
 		if lr, ok := o.(contract.ReadsReasoning); ok {
 			if n := lr.ReadReasoning(s); n != "" {
 				m.Reasoning = &n
@@ -173,19 +160,15 @@ type sentOk struct {
 	when time.Time
 }
 
-// Sent: the elements already sent, per session (the state of the sessions
-// loop).
 type Sent = map[string]sentOk
 
-// ServedSession pairs the shared wire Session with whether session_id was
-// decoded as an integer (preserving 0 vs null/non-integer/missing).
+// session_id is decoded as an integer or not: 0 must stay distinct from null, a non-integer and a missing value.
 type ServedSession struct {
 	apiv3.Session
 	hasIntID bool
 	idKey    string
 }
 
-// SessionsRound follows `tour_de_sessions`.
 func (c *Connector) SessionsRound(sessions []ServedSession, sentOnes map[string]sentOk) error {
 	ctx := &turnContext{keptList: map[string]map[string]bool{}, registries: openRegistries(c.Tools, c.ServedTools())}
 	now := time.Now()
@@ -209,7 +192,7 @@ func (c *Connector) SessionsRound(sessions []ServedSession, sentOnes map[string]
 		if e, ok := sentOnes[k]; ok {
 			before, since = e.el, now.Sub(e.when).Seconds()
 		} else {
-			since = float64(now.UnixNano()) / 1e9 // `time.monotonic() - 0.0`
+			since = float64(now.UnixNano()) / 1e9
 		}
 		if ToRepeat(before, el, since) {
 			batch = append(batch, el)
@@ -338,7 +321,6 @@ type putSessionsMetricsBody struct {
 	Sessions []*ItemView `json:"sessions"`
 }
 
-// sendMetrics: the batch of elements worth saying again.
 func (c *Connector) sendMetrics(batch []*Item, sentOnes map[string]sentOk, now time.Time) error {
 	if len(batch) == 0 {
 		return nil
@@ -465,7 +447,6 @@ func decodeConnectorSessions(raw []byte) []ServedSession {
 	return out
 }
 
-// ReadSessions follows `lire_sessions`.
 func (c *Connector) ReadSessions() ([]ServedSession, error) {
 	raw, err := c.callRaw("GET", "/api/v3/connector/sessions", nil)
 	if err != nil {

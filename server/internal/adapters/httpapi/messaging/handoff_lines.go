@@ -8,9 +8,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// shareHandoffLines leaves the whole handoff line to the owner of the handoff;
-// every other reader only learns which session took over from which. It covers
-// the lines already written.
+// Only the owner reads the whole handoff line; others learn only which session took over from
+// which, including lines already written.
 func (h *Handler) shareHandoffLines(ctx context.Context, viewerUserID int64, items []messageItemResponse) {
 	type line struct {
 		item *messageItemResponse

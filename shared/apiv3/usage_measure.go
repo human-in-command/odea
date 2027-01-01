@@ -10,24 +10,20 @@ import (
 type MeasureState string
 
 const (
-	// MeasureMeasured: the tool/provider reports the counter; zero means none observed.
 	MeasureMeasured MeasureState = "measured"
 	// MeasureNotReported: the tool/provider never reported the counter; any stored
 	// zero or omitted value says nothing and must not be read as zero.
 	MeasureNotReported MeasureState = "not_reported"
 )
 
-// AllMeasureStates returns every valid MeasureState value.
 func AllMeasureStates() []MeasureState {
 	return []MeasureState{MeasureMeasured, MeasureNotReported}
 }
 
-// Valid reports whether s is in the closed list of MeasureState values.
 func (s MeasureState) Valid() bool {
 	return s == MeasureMeasured || s == MeasureNotReported
 }
 
-// MeasureStateOf converts a reported boolean into its closed-list MeasureState.
 func MeasureStateOf(reported bool) MeasureState {
 	if reported {
 		return MeasureMeasured
@@ -35,7 +31,6 @@ func MeasureStateOf(reported bool) MeasureState {
 	return MeasureNotReported
 }
 
-// ParseMeasureState validates raw against the closed list of MeasureState values.
 func ParseMeasureState(raw string) (MeasureState, error) {
 	s := MeasureState(strings.ToLower(strings.TrimSpace(raw)))
 	if !s.Valid() {

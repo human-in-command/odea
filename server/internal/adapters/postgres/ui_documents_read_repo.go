@@ -39,16 +39,13 @@ func (r *ContentRepo) ListHumanSelfAgentIDs(ctx context.Context, userID int64) (
 	return out, rows.Err()
 }
 
-// handedDeckSQL keeps the decks a human has been handed: only a first draft is
-// left out, a deck revised in a later round stays listed (#130).
+// A deck revised in a later round stays listed (#130): only a first draft is left out.
 const handedDeckSQL = `NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft' AND COALESCE(d.round, 1) <= 1)`
 
 const agentDraftExcludedSQL = `NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft' AND COALESCE(d.round, 1) <= 1 AND d.audience = 'agents')`
 
-// deckInboxScopeWhereParts returns the filters a scope adds to the deck inbox
-// query. Each one only skips rows the For you judge always drops, so the
-// judge's result does not change; filed decks are not filtered out, since
-// they can come back, nor is an unanswered deck the person took out of them.
+// Each filter only skips rows the For you judge always drops, so the judge's result does not change.
+// Filed decks are not filtered out, since they can come back; nor is an unanswered deck the person took out of them.
 func deckInboxScopeWhereParts(scope domain.DeckInboxScope) ([]string, error) {
 	switch scope {
 	case domain.DeckInboxScopeAll, domain.DeckInboxScopeReader:
@@ -56,7 +53,7 @@ func deckInboxScopeWhereParts(scope domain.DeckInboxScope) ([]string, error) {
 	case domain.DeckInboxScopeForYou:
 		return []string{
 			"d.archived_at IS NULL",
-			// the audience is normalized to human unless it is agents: same rule as the judge
+			// Same audience rule as the For you judge.
 			"d.audience <> 'agents'",
 			handedDeckSQL,
 			"(COALESCE(NULLIF(d.state, ''), 'published') <> 'reviewed'" +
@@ -358,9 +355,8 @@ func humanSelfAgentsSQL(userParam string) string {
 	return `SELECT id FROM agents WHERE user_id = ` + userParam + ` AND agent_type = 'human'`
 }
 
-// deckToReviewSQL reads `content` only to recognise a heading of a block that predates
-// per-panel choices. Two NOT EXISTS rather than one with an OR, which would rule out the
-// indexes.
+// Reads content only to recognise a heading of a block that predates per-panel choices.
+// Two NOT EXISTS rather than one with an OR, which would rule out the indexes.
 func deckToReviewSQL(idsParam string) string {
 	return `
 		SELECT b.deck_id, b.thread_id, b.type, b.status, b.choices, b.content_key_id,

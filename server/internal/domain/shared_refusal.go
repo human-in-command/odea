@@ -9,36 +9,24 @@ import (
 	"odea/shared/apiv3"
 )
 
-// A refusal of credit does not always say whose account it is. When several
-// accounts of the provider are possible on the machine, it is recorded on each of
-// them, and the account keeps the instant of that shared refusal: picking one would
-// move the sessions of a healthy account to the one that ran out. The mark blocks
-// nothing by itself. It says which copies the account's own later reading may clear,
-// and it ends with the refusal.
+// A refusal of credit does not always say whose account it is: when several accounts of the provider are possible on the machine, it is recorded on each of them.
+// The account keeps the instant of that shared refusal: picking one would move the sessions of a healthy account to the one that ran out.
+// The mark blocks nothing by itself; it says which copies the account's own later reading may clear, and it ends with the refusal.
 
-// SharedRefusalsKey is the capabilities key of the shared refusals of an account.
 const SharedRefusalsKey = "shared_refusals"
 
-// SharedRefusal is a refusal recorded on every account it may concern.
 type SharedRefusal struct {
-	// At is when it was received: the MeasuredAt of its window, the At of its pause.
-	At time.Time
-	// Until is when it stops counting, whether or not a reading arrives.
+	At    time.Time
 	Until time.Time
 	// Credit: it is about credit, so a reading of the account answers it. An outage of
 	// the provider is not.
 	Credit bool
 }
 
-// SharedRefusalOfPause is the shared refusal behind the pause of an account.
 func SharedRefusalOfPause(pause AccountBackoff) SharedRefusal {
 	return SharedRefusal{At: pause.At, Until: pause.Until, Credit: isQuotaPause(pause.Reason)}
 }
 
-// PossibleRefusalAccounts lists the accounts of provider a refusal received on a
-// machine may concern, insts being the installations of that machine. A tool that
-// runs one account at a time can only be on its installation's own account. An
-// installation of tool decides alone when it names an account of provider.
 func PossibleRefusalAccounts(provider, tool string, insts []Installation, accounts []ToolAccount) []ToolAccount {
 	byID := make(map[int64]ToolAccount, len(accounts))
 	for _, acc := range accounts {
@@ -83,7 +71,6 @@ func possibleAccounts(insts []Installation, byID map[int64]ToolAccount) []ToolAc
 	return out
 }
 
-// ReadSharedRefusals reads the shared refusals stored on an account.
 func ReadSharedRefusals(caps []byte) []SharedRefusal {
 	var out []SharedRefusal
 	for _, stored := range ReadCapabilities(caps).SharedRefusals {
@@ -96,8 +83,6 @@ func ReadSharedRefusals(caps []byte) []SharedRefusal {
 	return out
 }
 
-// MarkSharedRefusal records a shared refusal on an account, and drops the marks of
-// refusals already over when it was received.
 func MarkSharedRefusal(caps []byte, refusal SharedRefusal) []byte {
 	var kept []SharedRefusal
 	for _, r := range ReadSharedRefusals(caps) {
@@ -114,27 +99,21 @@ func MarkSharedRefusal(caps []byte, refusal SharedRefusal) []byte {
 	return writeSharedRefusals(caps, append(kept, refusal))
 }
 
-// LiftableSharedRefusals lists the shared refusals of an account that a reading of
-// its own taken at readAt answers.
 func LiftableSharedRefusals(caps []byte, readAt time.Time) []SharedRefusal {
 	return slices.DeleteFunc(ReadSharedRefusals(caps), func(r SharedRefusal) bool { return !r.liftedBy(readAt) })
 }
 
 func (r SharedRefusal) liftedBy(readAt time.Time) bool { return r.Credit && r.At.Before(readAt) }
 
-// IsSharedRefusalWindow reports whether w is the copy of one of these refusals.
 func IsSharedRefusalWindow(w QuotaWindow, refusals []SharedRefusal) bool {
 	return w.Source == QuotaSourceOutOfCredit && w.Utilization != nil && isRefusalAt(refusals, w.MeasuredAt)
 }
 
-// HasSharedPause reports whether the pause of an account comes from a shared refusal.
 func HasSharedPause(caps []byte, quota string) bool {
 	pause := ReadAccountBackoff(caps, quota)
 	return pause != nil && isRefusalAt(ReadSharedRefusals(caps), pause.At)
 }
 
-// LiftSharedRefusals removes from an account's capabilities the shared refusals a
-// reading taken at readAt answers, with the pauses they left.
 func LiftSharedRefusals(caps []byte, readAt time.Time) []byte {
 	lifted := LiftableSharedRefusals(caps, readAt)
 	if len(lifted) == 0 {
@@ -156,7 +135,6 @@ func isRefusalAt(refusals []SharedRefusal, at time.Time) bool {
 func sameInstant(a, b time.Time) bool { return a.UnixMicro() == b.UnixMicro() }
 
 func writeSharedRefusals(caps []byte, refusals []SharedRefusal) []byte {
-	// The document is rewritten whole: its other keys stay as they are.
 	root := make(map[string]json.RawMessage)
 	if len(caps) > 0 {
 		_ = json.Unmarshal(caps, &root)

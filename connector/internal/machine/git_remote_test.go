@@ -10,7 +10,6 @@ import (
 )
 
 func TestSelectPrimaryRemoteWithoutAssumingOrigin(t *testing.T) {
-	// Single remote named `forge` (no `origin` at all).
 	name, url := SelectPrimaryRemote(nil, "main", nil, map[string]string{
 		"forge": "ssh://git@forge.example.org:7831/owner/alpha.git",
 	})
@@ -18,7 +17,6 @@ func TestSelectPrimaryRemoteWithoutAssumingOrigin(t *testing.T) {
 		t.Fatalf("sole forge remote: got (%q, %q)", name, url)
 	}
 
-	// Multiple remotes (`forge` and `github`), `main` tracks `forge`, even when on a feature branch.
 	name, url = SelectPrimaryRemote(
 		map[string]string{"main": "forge", "feat/x": ""},
 		"feat/x",
@@ -32,7 +30,6 @@ func TestSelectPrimaryRemoteWithoutAssumingOrigin(t *testing.T) {
 		t.Fatalf("main tracking forge: got (%q, %q)", name, url)
 	}
 
-	// Remote HEAD symref wins when no branch tracking is configured.
 	name, _ = SelectPrimaryRemote(
 		nil,
 		"detached",
@@ -106,19 +103,16 @@ func TestPrimaryRemoteAndMainBranchMergedPure(t *testing.T) {
 		t.Fatalf("MainBranchHead = (%q, %q)", branch, startSHA)
 	}
 
-	// Unchanged main HEAD: not merged.
 	if merged, _, _ := MainBranchMerged("/fake/main", branch, startSHA); merged {
 		t.Fatal("expected merged=false while main SHA unchanged")
 	}
 
-	// Main advanced cleanly: merged with 2 commits.
 	mainSHA = "bbb222"
 	merged, mergedBranch, count := MainBranchMerged("/fake/main", branch, startSHA)
 	if !merged || mergedBranch != "main" || count != 2 {
 		t.Fatalf("MainBranchMerged = (%v, %q, %d), want (true, main, 2)", merged, mergedBranch, count)
 	}
 
-	// Rewritten / non-ancestor history: not counted as merged.
 	isAncestor = false
 	if merged, _, _ := MainBranchMerged("/fake/main", branch, startSHA); merged {
 		t.Fatal("expected merged=false when startSHA is not an ancestor")

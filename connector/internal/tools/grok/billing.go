@@ -20,11 +20,10 @@ import (
 	"odea/shared/apiv3"
 )
 
-// billingTimeout bounds the exchange once the process is started.
 const billingTimeout = 30 * time.Second
 
 const (
-	rpcAuthRequired   = -32000 // Agent Client Protocol: authentication required
+	rpcAuthRequired   = -32000
 	rpcMethodNotFound = -32601
 )
 
@@ -34,14 +33,12 @@ const (
 	billingNoTool = "grok not found on this machine"
 )
 
-// periodWindows: the quota window each period type of the answer stands for.
 var periodWindows = map[string]string{
 	"USAGE_PERIOD_TYPE_DAILY":   "day",
 	"USAGE_PERIOD_TYPE_WEEKLY":  "week",
 	"USAGE_PERIOD_TYPE_MONTHLY": "month",
 }
 
-// agentProcess is a running `grok agent stdio`; stop kills its tree.
 type agentProcess struct {
 	in   io.Writer
 	out  io.Reader
@@ -55,8 +52,6 @@ type rpcError struct {
 
 func (e *rpcError) Error() string { return fmt.Sprintf("JSON-RPC %d: %s", e.Code, e.Message) }
 
-// rpcCall sends one request and returns the answer of the same id, skipping
-// the notifications the agent sends on its own.
 func rpcCall(out *bufio.Reader, in io.Writer, id int, method, params string) (json.RawMessage, error) {
 	if _, err := fmt.Fprintf(in, `{"jsonrpc":"2.0","id":%d,"method":%q,"params":%s}`+"\n",
 		id, method, params); err != nil {
@@ -82,7 +77,6 @@ func rpcCall(out *bufio.Reader, in io.Writer, id int, method, params string) (js
 	}
 }
 
-// exchange runs the two requests over the agent's streams.
 func exchange(out io.Reader, in io.Writer) (json.RawMessage, error) {
 	r := bufio.NewReader(out)
 	if _, err := rpcCall(r, in, 1, "initialize", billingInitialize); err != nil {
@@ -91,8 +85,7 @@ func exchange(out io.Reader, in io.Writer) (json.RawMessage, error) {
 	return rpcCall(r, in, 2, "_x.ai/billing", "{}")
 }
 
-// parseBilling (pure): the current period and the plan name of an answer.
-// The answer of a free account carries no share used, so the share is unknown.
+// A free account's answer carries no share used, so the share stays unknown.
 func parseBilling(result json.RawMessage) (*contract.Quotas, error) {
 	var doc struct {
 		Config struct {
@@ -130,7 +123,6 @@ func readFailure(reason string) *contract.Failure {
 	return &contract.Failure{Reason: reason, Code: apiv3.QuotaReadReadFailed}
 }
 
-// billingFailure (pure): the reason of an exchange that gave no answer.
 func billingFailure(err error) *contract.Failure {
 	var e *rpcError
 	switch {
@@ -144,8 +136,6 @@ func billingFailure(err error) *contract.Failure {
 	return readFailure(fmt.Sprintf("grok refused the plan request (code %d)", e.Code))
 }
 
-// askBilling runs the exchange against a started agent, never longer than
-// timeout, and stops the agent on every exit.
 func askBilling(p agentProcess, timeout time.Duration) (*contract.Quotas, error) {
 	type answer struct {
 		result json.RawMessage
@@ -172,7 +162,6 @@ func askBilling(p agentProcess, timeout time.Duration) (*contract.Quotas, error)
 	}
 }
 
-// Why the plan cannot be asked now; empty when it can.
 func (a *Agent) PlanQuotasCondition() string {
 	if a.binary("") == "" {
 		return billingNoTool
@@ -206,7 +195,6 @@ func (a *Agent) ReadPlanQuotas() (*contract.Quotas, error) {
 	return askBilling(p, billingTimeout)
 }
 
-// startAgent starts the agent in its own process group.
 func startAgent(argv []string, folder string, env []string) (agentProcess, error) {
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Dir, c.Env = folder, env

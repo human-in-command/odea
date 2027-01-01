@@ -22,7 +22,6 @@ import (
 
 const copyBatchSize = 2000
 
-// Config controls offline SQLite -> PostgreSQL migration behavior.
 type Config struct {
 	SQLitePath     string
 	PostgresDSN    string
@@ -34,7 +33,6 @@ type Config struct {
 	ObjectStore    ports.ObjectStore
 }
 
-// TableReport summarizes migration and integrity metrics for a single table.
 type TableReport struct {
 	Table       string `json:"table"`
 	SQLiteRows  int64  `json:"sqlite_rows"`
@@ -46,7 +44,6 @@ type TableReport struct {
 	Error       string `json:"error,omitempty"`
 }
 
-// Report is the structured summary emitted by odea-migrate.
 type Report struct {
 	Mode                string        `json:"mode"`
 	SQLiteSchemaVersion int           `json:"sqlite_schema_version"`
@@ -74,7 +71,6 @@ type migrateCtx struct {
 	attachments []attachmentMeta
 }
 
-// Migrator executes offline SQLite -> PostgreSQL migration and verification.
 type Migrator struct {
 	cfg   Config
 	sqDB  *sql.DB
@@ -82,7 +78,6 @@ type Migrator struct {
 	specs []tableSpec
 }
 
-// NewMigrator opens SQLite strictly read-only and connects to PostgreSQL.
 func NewMigrator(ctx context.Context, cfg Config) (*Migrator, error) {
 	if strings.TrimSpace(cfg.SQLitePath) == "" {
 		return nil, fmt.Errorf("sqlite path is required")
@@ -123,7 +118,6 @@ func NewMigrator(ctx context.Context, cfg Config) (*Migrator, error) {
 	}, nil
 }
 
-// Close releases SQLite and PostgreSQL resources.
 func (m *Migrator) Close() {
 	if m.sqDB != nil {
 		_ = m.sqDB.Close()
@@ -133,7 +127,6 @@ func (m *Migrator) Close() {
 	}
 }
 
-// Run executes either verification-only or full migration + post-verification.
 func (m *Migrator) Run(ctx context.Context) (Report, error) {
 	start := time.Now()
 	report := Report{
@@ -299,8 +292,8 @@ func (m *Migrator) copyAllTables(ctx context.Context, sqTables map[string]bool) 
 		}
 	}
 
-	// Best-effort replica role to allow self-referencing FKs with forward IDs
-	// during bulk COPY; always followed by strict FK verification before commit.
+	// The replica role lets self-referencing FKs point forward during the bulk COPY;
+	// strict FK verification follows before commit.
 	replicaRoleEnabled := false
 	if _, err := tx.Exec(ctx, "SAVEPOINT sp_replica_role"); err == nil {
 		if _, err := tx.Exec(ctx, "SET LOCAL session_replication_role = 'replica'"); err == nil {

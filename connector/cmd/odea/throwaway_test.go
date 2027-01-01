@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// Only an ordinary odea-*.txt file placed directly in the temporary folder
-// is throwaway.
 func TestThrowawayFile(t *testing.T) {
 	temp := t.TempDir()
 	elsewhere := t.TempDir()
@@ -21,7 +19,6 @@ func TestThrowawayFile(t *testing.T) {
 	if !throwawayFile(good, []string{"", temp}) {
 		t.Errorf("%s : jetable attendu", good)
 	}
-	// The temporary folder recognized by SameFile, not by its spelling.
 	if !throwawayFile(good, []string{temp + string(filepath.Separator) + "."}) {
 		t.Errorf("%s : dossier temporaire écrit autrement non reconnu", good)
 	}
@@ -47,8 +44,6 @@ func TestThrowawayFile(t *testing.T) {
 	}
 }
 
-// deleteThrowaway: the temporary folder through $TEMP or TMPDIR
-// (os.TempDir).
 func TestDeleteThrowaway(t *testing.T) {
 	temp, elsewhere := t.TempDir(), t.TempDir()
 	t.Setenv("TEMP", temp)

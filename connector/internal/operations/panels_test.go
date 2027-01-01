@@ -223,7 +223,6 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 	}
 	const wire = `[{"label": "Keep", "resume": false}, {"label": "Redo", "resume": true}]`
 
-	// the first panel comes with the deck, whose own body asks nothing
 	out := run(nil, "doc", "new", "42", "Winter", "--file", a, "--caption", "A", "--choices", "Keep|Redo*")
 	if _, sent := (*seen)[0].Body["choices"]; sent {
 		t.Errorf("deck body: %+v", (*seen)[0].Body)
@@ -239,7 +238,6 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 		}
 	}
 
-	// --section: the heading, then the text as the panel below it, with the choices
 	text := "Two palettes."
 	run(&text, "doc", "add", "42", "7", "--section", "Palettes", "--choices", "Keep|Redo*")
 	if (*seen)[0].Body["type"] != "section" || (*seen)[0].Body["content"] != "## Palettes" || (*seen)[0].Body["choices"] != nil {
@@ -266,7 +264,6 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 	if besideOf((*seen)[0]) != "" || besideOf((*seen)[1]) != "true" {
 		t.Errorf("--each --beside: %q / %q", (*seen)[0].Query, (*seen)[1].Query)
 	}
-	// a title, text and two files: one panel, whose first block carries the choices and the place
 	run(&text, "doc", "add", "42", "7", "--title", "Option C", "--file", a, "--file", b, "--choices", "Keep|Redo*", "--beside")
 	if l, _ := (*seen)[0].Body["choices"].([]any); (*seen)[0].Body["content"] != "## Option C\n\n"+text || len(l) != 2 || (*seen)[0].Body["beside"] != true {
 		t.Errorf("opening block: %+v", (*seen)[0].Body)

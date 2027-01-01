@@ -8,9 +8,6 @@ import (
 	"odea/connector/internal/connector"
 )
 
-// One checkbox per repository at installation. A repository Claude Code
-// already trusts starts ticked; the others wait for the box. With --revoir,
-// Odea's box is authoritative.
 func TestRepositoryItems(t *testing.T) {
 	claude := func(p string) bool { return p == "/h/a" }
 	els := RepositoryItems([]string{"/h/a", "/h/b", "/h/a"}, nil, claude)
@@ -24,7 +21,6 @@ func TestRepositoryItems(t *testing.T) {
 	if b.Key != "/h/b" || b.Checked || b.Detail != "" {
 		t.Fatalf("%+v", b)
 	}
-	// --revoir: Odea's choice prevails over Claude Code's trust
 	choices := connector.Choices{"repositories": {"/h/a": "excluded", `c:\src\w`: "confirmed"}}
 	els = RepositoryItems([]string{"/h/a", "/h/b", `C:\Src\W`}, choices, claude)
 	var checkedList []bool
@@ -39,11 +35,9 @@ func TestRepositoryItems(t *testing.T) {
 func TestRepositoryChoicesBody(t *testing.T) {
 	d := &Detection{Items: RepositoryItems([]string{"/h/a", "/h/b"}, nil, func(p string) bool { return p == "/h/a" })}
 	body := ChoicesBody(d, DefaultDecisions(d))
-	// B: a never ticked repository, left as is, stays without a box
 	if !reflect.DeepEqual(body["repositories"], map[string]string{"/h/a": "confirmed"}) {
 		t.Fatalf("%v", body)
 	}
-	// Not asked, but said: what Claude Code's trust approves.
 	if d.Approved = newlyApproved(d.Items); !reflect.DeepEqual(d.Approved, []string{"/h/a"}) {
 		t.Fatalf("%v", d.Approved)
 	}
@@ -57,10 +51,6 @@ func TestRepositoryChoicesBody(t *testing.T) {
 	}
 }
 
-// B: the "trust new repositories" option of each root, unticked by default
-// (unless Odea's choice says otherwise); a repository it approves without a
-// box is shown ticked, and nothing is sent for it as long as it is not
-// touched.
 func TestRootTrustAtInstall(t *testing.T) {
 	choices := connector.Choices{"roots": {"/h": "confirmed"}, "trusted_roots": {"/h": "confirmed"},
 		"repositories": {"/h/non": "excluded"}}
@@ -79,14 +69,9 @@ func TestRootTrustAtInstall(t *testing.T) {
 	if !reflect.DeepEqual(body["trusted_roots"], map[string]string{"/h": "confirmed", "/x": "excluded"}) {
 		t.Fatalf("%v", body)
 	}
-	// nothing sent for the repositories left as they are: neither the one
-	// approved by its root, nor the never ticked one (a trusted root will
-	// approve it)
 	if len(body["repositories"]) != 0 {
 		t.Fatalf("%v", body["repositories"])
 	}
-	// unticking the one approved by its root: excluded; ticking the new one:
-	// confirmed
 	dc.Checked[deps[0].ID], dc.Checked[deps[2].ID] = false, true
 	body = ChoicesBody(d, dc)
 	if !reflect.DeepEqual(body["repositories"], map[string]string{"/h/a": "excluded", "/x/b": "confirmed"}) {

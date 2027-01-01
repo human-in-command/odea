@@ -13,16 +13,10 @@ import (
 	"odea/shared/apiv3"
 )
 
-// CodeJournalRefused is the API v3 refusal code returned (HTTP 422) when a
-// session exceeds the configured consecutive-message journal refusal threshold.
 const CodeJournalRefused apiv3.RefusalCode = "journal_refused"
 
-// ConductRule names a write-time reminder, from the closed list below and in
-// conduct_events.go and agent_news.go. A blocked action is recorded under its
-// refusal code.
 type ConductRule string
 
-// Conduct rule names and priority order (highest priority first).
 const (
 	ConductRuleQuestionTooThin ConductRule = "question_too_thin"
 	ConductRuleOpenQuestion    ConductRule = "open_question"
@@ -35,7 +29,6 @@ const (
 	ConductRuleStepsStale      ConductRule = "steps_stale"
 )
 
-// Conduct bounds matching the canonical server conduct rules.
 const (
 	ConductAckMaxChars         = 400
 	ConductAckMaxLines         = 4
@@ -49,9 +42,6 @@ const (
 	ReactionNoReplyFooter      = `No reply expected — end your turn with "Done.".`
 )
 
-// ConductConfig holds write-time conduct thresholds. A zero value disables the
-// corresponding rule (except JournalThreshold < 2 which also disables journal
-// reminders).
 type ConductConfig struct {
 	JournalThreshold int
 	JournalRefuseAt  int
@@ -70,13 +60,10 @@ func DefaultConductConfig() ConductConfig {
 	}
 }
 
-// ConductReminder represents a single write-time reminder returned alongside a
-// newly posted message.
 type ConductReminder struct {
 	Rule ConductRule `json:"rule"`
 	Line string      `json:"line"`
-	// Firm puts the reminder ahead of the others; it is not sent.
-	Firm bool `json:"-"`
+	Firm bool        `json:"-"`
 }
 
 type ConductAuthor struct {
@@ -84,8 +71,6 @@ type ConductAuthor struct {
 	SessionID *int64
 }
 
-// ConductRecentMessage is a lightweight projection of a recent thread message
-// used to evaluate journal and burst rules without coupling domain logic to SQL.
 type ConductRecentMessage struct {
 	ID            int64
 	Kind          string
@@ -119,8 +104,6 @@ func authorOfRecent(m ConductRecentMessage) ConductAuthor {
 	}
 }
 
-// IsSpeechMessage reports whether a message counts as a real conversational
-// turn (plain message, request, or review feedback) rather than a system trace.
 func IsSpeechMessage(m ConductRecentMessage) bool {
 	if m.Kind == MessageKindMessage || m.Kind == MessageKindRequest {
 		return true
@@ -128,14 +111,10 @@ func IsSpeechMessage(m ConductRecentMessage) bool {
 	return m.Event == "work_feedback"
 }
 
-// IsQuestionMessage reports whether a stored message is a question addressed
-// to a human (structured options or explicitly targeting a human).
 func IsQuestionMessage(m ConductRecentMessage) bool {
 	return m.Kind == MessageKindRequest && (len(m.Options) > 0 || m.ForHuman)
 }
 
-// IsShortAck reports whether a message matches the short initial
-// acknowledgement shape (<= ConductAckMaxChars runes and <= 4 non-empty lines).
 func IsShortAck(m ConductRecentMessage) bool {
 	if m.Kind != "" && m.Kind != MessageKindMessage {
 		return false
@@ -165,8 +144,6 @@ var (
 	reItalic     = regexp.MustCompile(`(^|[^\w*])[*_](\S(?:.*?\S)?)[*_]`)
 )
 
-// ReadableText strips common Markdown syntax and collapses whitespace for
-// single-line notification excerpts.
 func ReadableText(content string) string {
 	raw := strings.ReplaceAll(strings.ReplaceAll(content, "\r\n", "\n"), "\r", "\n")
 	raw = reCodeFence.ReplaceAllString(raw, "")
@@ -203,8 +180,6 @@ func ReadableText(content string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// ReactionExcerpt returns a readable excerpt of content bounded to limit runes
-// (ellipsis included), breaking on word boundaries when possible.
 func ReactionExcerpt(content string, limit int) string {
 	if limit <= 0 {
 		limit = ReactionExcerptMax
@@ -227,9 +202,6 @@ func ReactionExcerpt(content string, limit int) string {
 	return head + "…"
 }
 
-// ReactionNotificationLine formats the reaction breadcrumb line with the
-// message excerpt and mandatory no-reply footer, keeping the total length
-// within ReactionBreadcrumbMaxLen runes.
 func ReactionNotificationLine(who, emoji string, messageID int64, content string) string {
 	compose := func(ex string) string {
 		quoted := ""
@@ -265,16 +237,10 @@ func ReactionNotificationLine(who, emoji string, messageID int64, content string
 	return line
 }
 
-// RoleHolderSummary aliases apiv3.RoleHolderSummary so domain, app, and
-// shared session declaration DTOs use a single definition.
 type RoleHolderSummary = apiv3.RoleHolderSummary
 
-// SessionIgnoredField aliases apiv3.SessionIgnoredField so domain, app, and
-// shared session declaration DTOs use a single definition.
 type SessionIgnoredField = apiv3.SessionIgnoredField
 
-// RecipientStatus represents the real-time reachability state of a message
-// recipient returned on POST /messages and POST /requests.
 type RecipientStatus struct {
 	AgentID           int64      `json:"-"`
 	Handle            string     `json:"handle"`
@@ -287,8 +253,6 @@ type RecipientStatus struct {
 	LastSeenAt        *time.Time `json:"last_seen_at"`
 }
 
-// OpenHumanQuestion summarizes an open question addressed to a human in a
-// thread for the 409 question_already_open pre-flight refusal.
 type OpenHumanQuestion struct {
 	ID           int64     `json:"id"`
 	AuthorHandle string    `json:"author"`
@@ -317,8 +281,6 @@ func NormalizeRepositorySlug(raw string) string {
 	return s
 }
 
-// DerivedAgentName derives the canonical `<repo>-<tool>` name for a tool agent,
-// bounded to 63 characters while keeping the tool suffix intact.
 func DerivedAgentName(agentType, repo string) string {
 	toolSlug := namingSlug(ToolAgentSlug(agentType))
 	if toolSlug == "" {
@@ -338,8 +300,6 @@ func DerivedAgentName(agentType, repo string) string {
 	return base + "-" + toolSlug
 }
 
-// NormalizeRoleKey normalizes a session role for case- and accent-insensitive
-// uniqueness comparisons among an agent's open sessions.
 func NormalizeRoleKey(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {

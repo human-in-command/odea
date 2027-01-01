@@ -35,7 +35,6 @@ func TestMemoryDecisionsQueryWritesTheIndexedExpression(t *testing.T) {
 			t.Errorf("migration and query must both write %q:\n%s", part, got)
 		}
 	}
-	// One argument for the word, read by both branches, before the thread filter.
 	if strings.Count(query, "$3::text") != 2 || !strings.Contains(query, "c.thread_id = $4") || len(args) != 5 {
 		t.Errorf("unexpected arguments %v in:\n%s", args, query)
 	}

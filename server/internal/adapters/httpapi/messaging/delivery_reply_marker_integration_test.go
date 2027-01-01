@@ -11,11 +11,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// TestDeliveryReplyAndAnsweredCardMarker_PG17 verifies end-to-end that:
-//   - a free-text answer to a question card (POST /api/v3/ui/answer) is
-//     delivered with reply_to=<card_id> and answered_request=true;
-//   - a plain free message (defaulted reply_to) omits both fields;
-//   - an explicit reply to a regular message emits reply_to only.
 func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -36,12 +31,10 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 		humanHandle = "owner@odea"
 	}
 
-	// Drain initial thread-open items so we only inspect the new messages.
 	if items, cursor := h.Deliver(t, agentSID, ""); len(items) > 0 {
 		h.Ack(t, agentSID, cursor)
 	}
 
-	// 1. Agent asks a question card with options.
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Which option should we take?",
 		"request": map[string]any{
@@ -63,7 +56,6 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 	}
 	cardID := cardOut.Message.ID
 
-	// 2. Human answers via POST /api/v3/ui/answer using free text only (no option selected).
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/answer", map[string]any{
 		"request_id": cardID,
 		"body":       "Go with option B directly.",
@@ -79,7 +71,6 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 	}
 	answerMsgID := ansOut.Message.ID
 
-	// 3. Human posts a plain free message (reply_to omitted -> defaulted).
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Separate plain note.",
 	}, h.OpHeaders)
@@ -94,7 +85,6 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 	}
 	plainMsgID := plainOut.Message.ID
 
-	// 4. Human posts an explicit reply to the plain message (not an answered card).
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content":  "Explicit follow-up on the note.",
 		"reply_to": plainMsgID,
@@ -110,7 +100,6 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 	}
 	explicitReplyID := replyOut.Message.ID
 
-	// 5. Fetch via POST /api/v3/connector/wait and inspect the serialized JSON payload.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/connector/wait", map[string]any{
 		"wait":  0,
 		"limit": 50,

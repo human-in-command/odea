@@ -10,7 +10,7 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// FrenchUse is kept while the French command words remain accepted as aliases.
+// Kept while the French command words are still accepted as aliases.
 type FrenchUse struct {
 	Total int            `json:"total"`
 	Words map[string]int `json:"words"`
@@ -28,9 +28,8 @@ func ReadFrenchUse(file string) FrenchUse {
 	return u
 }
 
-// CountFrench is best effort: it never creates the machine folder and never
-// fails a command. Two processes writing at once may lose a count, which does
-// not change whether the counter still moves.
+// Best effort: never creates the machine folder and never fails a command.
+// Two processes writing at once may lose a count; the counter still moves.
 func CountFrench(file string, words []string) {
 	if len(words) == 0 || file == "" {
 		return

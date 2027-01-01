@@ -36,11 +36,6 @@ func (r *UIRepo) ResolveVisibleMessageThread(ctx context.Context, messageID, vie
 	return threadID, nil
 }
 
-// deckThreadCandidateOrderSQL orders candidate deck_threads rows by:
-// 1) open threads first,
-// 2) threads where userParam actively participates as a human,
-// 3) the origin thread,
-// 4) earliest attachment (with thread_id as deterministic tie-breaker).
 func deckThreadCandidateOrderSQL(userParam string) string {
 	return `(t.state = 'open') DESC, EXISTS (
 		SELECT 1 FROM thread_participants tp

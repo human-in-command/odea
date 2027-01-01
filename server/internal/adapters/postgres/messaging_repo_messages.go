@@ -1,8 +1,5 @@
 package postgres
 
-// MessagingRepo messages: creation, files, listing, replies, conduct reads,
-// reactions, decisions and breadcrumbs.
-
 import (
 	"context"
 	"encoding/json"
@@ -58,8 +55,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 		return domain.Message{}, err
 	}
 	var id int64
-	// project_id copies the posting session's repository only when the domain asks
-	// for it (a card with a confidence); the session is read in the same statement.
+	// project_id is copied only for a card with a confidence, as the domain asks; read in the same statement.
 	err = q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
@@ -384,8 +380,6 @@ func countNonSystemMessagesSince(ctx context.Context, querier Querier, threadID 
 	return count, nil
 }
 
-// CountGoalRemindersSince counts the stale goal reminders recorded for the
-// thread since its goal was last reviewed.
 func (r *MessagingRepo) CountGoalRemindersSince(ctx context.Context, threadID int64, since time.Time) (int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var n int

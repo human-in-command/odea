@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// Claude Code's registry on Windows carries `procStartFt` (FILETIME of
-// GetProcessTimes), not `procStart`.
 func TestRegistryStart(t *testing.T) {
 	for raw, expected := range map[string]string{
 		`{"pid":1,"procStart":"123"}`:                            "123",
@@ -36,8 +34,6 @@ func TestExecutableWindows(t *testing.T) {
 	}
 }
 
-// The PermissionRequest hook set on Windows (CiterWindows) is recognized; another hook
-// is not.
 func TestPermissionHookPlacedWindows(t *testing.T) {
 	for cmd, placed := range map[string]bool{
 		`C:/Users/emma/.odea/bin/odea.exe cale claude permission`:          true,
@@ -62,8 +58,6 @@ func TestWindowsEscapedGlob(t *testing.T) {
 	if g := WindowsEscapedGlob(`C:\Users\a[1]*?\.claude`); g != `C:\Users\a[[]1][*][?]\.claude` {
 		t.Fatalf("échappement : %s", g)
 	}
-	// The escaped form only matches the literal name (Match, POSIX rules here,
-	// without "\" in the name).
 	ok, err := filepath.Match(WindowsEscapedGlob(`a[1]*?`), `a[1]*?`)
 	if err != nil || !ok {
 		t.Fatalf("littéral non reconnu (%v)", err)

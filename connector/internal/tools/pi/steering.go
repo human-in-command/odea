@@ -1,9 +1,5 @@
 package pi
 
-// The Agent's side of mid-turn delivery: the open turns, the argv of a turn behind
-// a relay, the handing of waiting messages to a running turn, and the re-plugging
-// of a turn the previous connector started.
-
 import (
 	"os"
 	"path/filepath"
@@ -13,15 +9,11 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// relaysTurns: turns go through a detached relay (mid-turn delivery, survival of
-// a connector restart) wherever Unix sockets are; Windows keeps `--mode json`
-// and the queue.
+// Windows has no relay: its turns keep `--mode json` and the queue.
 func (a *Agent) relaysTurns() bool { return a.Goos != "windows" }
 
-// turnArgvAndPrompt: the command of a turn and the prompt file the relay writes
-// to the engine itself ("" outside relay mode: the prompt is in the command).
 func (a *Agent) turnArgvAndPrompt(goos, bin string, t Turn, unitHint string) ([]string, string, error) {
-	argv, err := PiCommand(goos, bin, t) // validation, and the command of the former mode
+	argv, err := PiCommand(goos, bin, t)
 	if err != nil || !a.relaysTurns() {
 		return argv, "", err
 	}
@@ -44,8 +36,6 @@ func (a *Agent) turnArgvAndPrompt(goos, bin string, t Turn, unitHint string) ([]
 var unsafeRe = regexp.MustCompile(`[^0-9A-Za-z_.-]`)
 
 func safeName(s string) string { return unsafeRe.ReplaceAllString(s, "_") }
-
-// -- the open turns ----------------------------------------------------------------------
 
 func (a *Agent) registerTurn(t *relayTurn) {
 	a.tmu.Lock()
@@ -70,7 +60,6 @@ func (a *Agent) turnByOut(out string) *relayTurn {
 	return a.turns[out]
 }
 
-// liveTurn: the relay turn in flight of this conversation, if it still takes input.
 func (a *Agent) liveTurn(key string) *relayTurn {
 	a.Mu.Lock()
 	c := a.Convs[key]
@@ -90,8 +79,6 @@ func (a *Agent) liveTurn(key string) *relayTurn {
 	return nil
 }
 
-// -- steering ----------------------------------------------------------------------------
-
 var steerSpec = turnspine.SteerSpec{
 	Header:      batchHeader,
 	Text:        turnspine.SteerText,
@@ -99,9 +86,7 @@ var steerSpec = turnspine.SteerSpec{
 	ConfirmWait: steerConfirmWait,
 }
 
-// SteerWaiting: turnspine.MidTurnSteerer. The waiting messages are handed to the
-// running turn (RPC `steer`: before Pi's next model call); they count as received
-// only once they show in the turn's events (the shared mechanics: turnspine/steerflow.go).
+// Handed messages count as received only once they show in the turn's events (RPC `steer`: before Pi's next model call).
 func (a *Agent) SteerWaiting(key string) bool {
 	t := a.liveTurn(key)
 	if t == nil {
@@ -110,11 +95,6 @@ func (a *Agent) SteerWaiting(key string) bool {
 	return turnspine.SteerWaiting(&a.Core, key, t, t.hands, steerSpec)
 }
 
-// -- re-plugging after a restart of the connector ----------------------------------------
-
-// SpineWatch: turnspine.Watcher. A turn just started records its relay socket
-// (persisted with the turn); a turn found again after a restart is plugged back
-// into its relay, which replays what the engine said meanwhile.
 func (a *Agent) SpineWatch(c *conversation, ev *turnspine.Persisted) {
 	if ev == nil || ev.Output == "" || !a.relaysTurns() {
 		return
@@ -145,7 +125,6 @@ func (a *Agent) SpineWatch(c *conversation, ev *turnspine.Persisted) {
 	})
 }
 
-// shutdownEngine: Pi's orderly shutdown (tests replace it).
 func (a *Agent) shutdownEngine(pid int) error {
 	if a.terminate != nil {
 		return a.terminate(pid)

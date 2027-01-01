@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// EraseDocumentParams carries the inputs to permanently erase a document and its backing deck.
 type EraseDocumentParams struct {
 	Thread       domain.ThreadSummary
 	DocID        int64
@@ -17,19 +16,16 @@ type EraseDocumentParams struct {
 	Now          time.Time
 }
 
-// ErasedAttachedNotice identifies a system notice posted in an attached thread on document erase.
 type ErasedAttachedNotice struct {
 	ThreadID  int64
 	MessageID int64
 }
 
-// EraseDocumentResult summarizes an erased document and any attached-thread notices.
 type EraseDocumentResult struct {
 	Title           string
 	AttachedNotices []ErasedAttachedNotice
 }
 
-// EraseAttachmentRow holds attachment metadata needed before removing its object blob.
 type EraseAttachmentRow struct {
 	Name         string
 	ContentKeyID *string
@@ -38,7 +34,6 @@ type EraseAttachmentRow struct {
 	SHA256Hex    string
 }
 
-// MarkAttachmentErasedParams carries the inputs to archive an attachment row and erase its carrier message.
 type MarkAttachmentErasedParams struct {
 	ThreadID     int64
 	AttachmentID int64
@@ -49,7 +44,6 @@ type MarkAttachmentErasedParams struct {
 	BeforeCommit func(ctx context.Context) error
 }
 
-// EraseMessageParams carries the inputs to permanently erase a thread message.
 type EraseMessageParams struct {
 	ThreadID  int64
 	MessageID int64
@@ -58,7 +52,6 @@ type EraseMessageParams struct {
 	Now       time.Time
 }
 
-// EraseMessageResult summarizes the persisted state of an erased message.
 type EraseMessageResult struct {
 	ID             int64
 	ThreadID       int64
@@ -74,7 +67,6 @@ type EraseMessageResult struct {
 	AlreadyDeleted bool
 }
 
-// UIEraseRepository defines persistence operations for permanent UI content erasure.
 type UIEraseRepository interface {
 	FindParticipatingHumanForErase(ctx context.Context, threadID, userID int64) (agentID int64, signer string, err error)
 	EraseDocumentTx(ctx context.Context, p EraseDocumentParams) (EraseDocumentResult, error)

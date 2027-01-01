@@ -65,8 +65,7 @@ const zcodeSentinel = `{
   }
 }`
 
-// sameSettings: same settings, same groups in each event (the order of event KEYS
-// means nothing to the tool: an event emptied then put back comes back last).
+// The order of the event keys means nothing to the tool: an event emptied then put back comes back last.
 func sameSettings(t *testing.T, a, b zcodeTestConfig) {
 	t.Helper()
 	if a.Model != b.Model {

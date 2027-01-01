@@ -24,7 +24,6 @@ type attachedDeckStub struct {
 	contentports.DeckThreadPolicyRepository
 }
 
-// Thread 20 is the origin of the deck and belongs to user 1; thread 10 does not.
 func (attachedDeckStub) GetThreadSummary(_ context.Context, threadID int64) (domain.ThreadSummary, error) {
 	owner := int64(2)
 	if threadID == 20 {

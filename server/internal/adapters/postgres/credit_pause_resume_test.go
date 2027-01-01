@@ -97,7 +97,6 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		Kind: domain.ActorMachine, UserID: user.ID, MachineID: mach.ID, MachineName: mach.Name,
 	}
 
-	// Register installations so claude-code draws on anthropic and zcode draws on zai.
 	_, err = orchSvc.ToolAccounts().DeclareInstallations(ctx, machineActor, []toolaccountsapp.InstallationItemInput{
 		{Tool: "claude-code", Version: "2.5.0", Provider: "anthropic"},
 		{Tool: "gemini", Version: "1.4.2", Provider: "google"},
@@ -137,7 +136,6 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		t.Fatalf("create peerSess: %v", err)
 	}
 
-	// Create an open thread with both claude sessions and peer sender, and post a waiting message.
 	var threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (owner_user_id, subject, created_by, scope, state, created_at)
@@ -167,7 +165,6 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		t.Fatalf("insert waiting message: %v", err)
 	}
 
-	// 1. Fresh 100% quota pauses delivery via CreditPaused (distinct from HeldAt and Suspended).
 	u100 := 100.0
 	reset1 := now.Add(30 * time.Minute)
 	if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{{
@@ -203,7 +200,6 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		t.Fatalf("unrelated provider session must not be CreditPaused: %+v", stMany[peerSess.ID])
 	}
 
-	// Messages sent while paused are held, not delivered.
 	heldItems, err := orchRepo.FetchUndeliveredItems(ctx, stOne, 0, 0, 50)
 	if err != nil {
 		t.Fatalf("FetchUndeliveredItems while paused: %v", err)
@@ -212,14 +208,11 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		t.Fatalf("expected 0 items while CreditPaused, got %d", len(heldItems))
 	}
 
-	// 2. System pause line deduplicated once per (thread_id, provider, reset_cycle)
-	// across multiple sessions and across WorkerService restarts (DB-backed via event_data).
 	clk.Set(now.Add(2 * time.Minute))
 	worker1 := testworker.New(txMgr, workerRepo, bus, nil, clk, logger, workerapp.DefaultConfig())
 	if _, err := worker1.RunCreditFailoverTick(ctx); err != nil {
 		t.Fatalf("worker1.RunCreditFailoverTick: %v", err)
 	}
-	// Fresh WorkerService simulates a restart with empty in-memory state.
 	worker2 := testworker.New(txMgr, workerRepo, bus, nil, clk, logger, workerapp.DefaultConfig())
 	if _, err := worker2.RunCreditFailoverTick(ctx); err != nil {
 		t.Fatalf("worker2.RunCreditFailoverTick: %v", err)
@@ -240,7 +233,6 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		t.Fatalf("pause system lines = %d, want 1 (deduplicated per thread, provider, reset_cycle)", pauseLines)
 	}
 
-	// 3. Auto-wake on machineDeliveryChannel when quota drops < 95%, and held message delivered.
 	bus.reset()
 	u96 := 96.0
 	if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{{
@@ -261,7 +253,6 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		t.Fatalf("96%% reading must not wake delivery channel, got %d events", got)
 	}
 
-	// Put back to 100%, then drop to 90% (< 95%) -> must wake machineDeliveryChannel.
 	if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{{
 		Provider:    "anthropic",
 		Label:       "Anthropic",
@@ -310,7 +301,6 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		t.Fatalf("expected held message delivered after resume, got %d items", len(delivered))
 	}
 
-	// 4. Auto-wake 30 seconds after resets_at in RunCreditFailoverTick.
 	reset2 := clk.Now().Add(10 * time.Minute)
 	if _, err := orchSvc.ToolAccounts().PutConnectorToolAccounts(ctx, machineActor, []toolaccountsapp.ConnectorToolAccountInput{{
 		Provider:    "anthropic",
@@ -345,7 +335,6 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		t.Fatalf("resets_at+30s must wake %s once, got %d", deliveryCh, got)
 	}
 
-	// 5. Refusal (429) at wake re-arms pause for 5 minutes without relay.
 	rearmNow := reset2.Add(35 * time.Second)
 	clk.Set(rearmNow)
 	sid := sess1.ID
@@ -386,7 +375,6 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		t.Fatalf("ReportOutOfCredit refusal must not trigger a relay, got %d handoffs", handoffCount)
 	}
 
-	// 6. ListRecentCreditSwitches returns target provider for anti-cascade cooldown.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, parameters, credit_switch, handoff_note, requested_at, due_at, trigger_kind)
 		VALUES ($1, $2, 'launch', 'operator', 'Odea', $3, '{"credit_switch":true,"tool":"gemini"}'::jsonb, TRUE, 'note', $4, $5, 'auto')

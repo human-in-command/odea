@@ -61,7 +61,6 @@ func TestWiringSharesSingleOrchestrationInstance(t *testing.T) {
 		t.Fatalf("httpapi.Dependencies.Handoffs = %p, want %p", deps.Handoffs, svcs.handoffs)
 	}
 
-	// In-memory state lives directly on that single service instances.
 	if quotaSlots := reflectFieldValue(svcs.toolAccounts, "quotaSlots"); !quotaSlots.IsValid() || quotaSlots.IsNil() {
 		t.Fatal("tool account service quotaSlots is nil")
 	}

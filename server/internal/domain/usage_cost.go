@@ -7,12 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Pure single-table API-equivalent USD cost and quota-share weight calculation
-// backed by ModelCatalog pricing, cache ratios, cache-write TTLs, and prompt tiers.
-
-// UsageCostMinute holds one activity_minutes row's token counters, cache-write
-// TTL split, and request-weighted prompt tokens per call for finest-grain
-// cost and quota-share calculation.
 type UsageCostMinute struct {
 	Minute              time.Time
 	Bar                 int64
@@ -29,8 +23,6 @@ type UsageCostMinute struct {
 	PromptTokensPerCall *int64
 }
 
-// SessionCostInput provides the measured token counters and metadata needed to
-// compute a session's theoretical API-equivalent cost in USD from the catalog.
 type SessionCostInput struct {
 	Tool                string
 	Provider            string
@@ -49,9 +41,6 @@ type SessionCostInput struct {
 	Minutes             []UsageCostMinute
 }
 
-// ComputeSessionCostUSD calculates the theoretical API-equivalent cost in USD
-// from the active catalog. Returns nil when no usage is measured, for local
-// accounts, or when the model has no pricing entry; returns 0.0 for free accounts.
 func ComputeSessionCostUSD(in SessionCostInput) *float64 {
 	return ActiveModelCatalog().ComputeSessionCostUSD(in)
 }
@@ -111,8 +100,6 @@ func costMinutesForRange(minutes []UsageCostMinute, hasSlice bool, startBar, end
 	return out
 }
 
-// ComputeSessionCostUSD calculates the theoretical API-equivalent cost in USD
-// using this catalog snapshot.
 func (c *ModelCatalog) ComputeSessionCostUSD(in SessionCostInput) *float64 {
 	if !hasMeasuredSessionUsage(in) {
 		return nil
@@ -138,9 +125,7 @@ func (c *ModelCatalog) ComputeSessionCostUSD(in SessionCostInput) *float64 {
 	return &usd
 }
 
-// unpricedFallbackPricing is the standard-tier USD-per-million reference pricing
-// used when a model has no catalog or family pricing, keeping ComputeSessionQuotaWeight
-// in micro-USD across both priced and unpriced sessions.
+// Keeps the quota weight in micro-USD across both priced and unpriced sessions.
 var unpricedFallbackPricing = ModelPricingSpec{
 	InputPerM:            1.0,
 	OutputPerM:           5.0,
@@ -150,9 +135,6 @@ var unpricedFallbackPricing = ModelPricingSpec{
 	DefaultCacheWriteTTL: CacheWriteTTL5m,
 }
 
-// ComputeSessionQuotaWeightBreakdown returns the total quota weight in
-// micro-USD alongside the portions coming from unpriced models and from
-// unsplit cache writes (where CacheWrite > 0 without a 5m/1h split).
 // Neither portion is converted into guessed margin weights.
 func (c *ModelCatalog) ComputeSessionQuotaWeightBreakdown(in SessionWeightInput) (total, unpriced, unsplit float64) {
 	pricing, defaultTTL, priced := c.ResolveModelPricing(in.Model, in.Tool)
@@ -166,7 +148,6 @@ func (c *ModelCatalog) ComputeSessionQuotaWeightBreakdown(in SessionWeightInput)
 	return sessionMinutesWeight(in, pricing, defaultTTL, priced)
 }
 
-// sessionAggregateWeight weighs a session that carries only whole-session totals.
 func sessionAggregateWeight(in SessionWeightInput, pricing ModelPricingSpec, defaultTTL CacheWriteTTL, priced bool) (total, unpriced, unsplit float64) {
 	w := computeTokenCostMicrosUSD(
 		pricing, defaultTTL,
@@ -220,8 +201,6 @@ func sessionMinutesWeight(in SessionWeightInput, pricing ModelPricingSpec, defau
 	return total, unpriced, unsplit
 }
 
-// ComputeMinuteQuotaWeight computes one activity minute's quota weight in
-// micro-USD using the single catalog table (or level fallback when unpriced).
 func (c *ModelCatalog) ComputeMinuteQuotaWeight(tool, model, level string, m UsageCostMinute) float64 {
 	total, _, _ := c.ComputeSessionQuotaWeightBreakdown(SessionWeightInput{
 		Tool:    tool,
@@ -232,10 +211,6 @@ func (c *ModelCatalog) ComputeMinuteQuotaWeight(tool, model, level string, m Usa
 	return total
 }
 
-// ComputeSessionQuotaWeight computes a session's relative quota consumption
-// weight in micro-USD from the catalog's single pricing and cache-ratio table
-// when priced, or from unpricedFallbackPricing scaled by the closed cognitive
-// level multiplier when unpriced.
 func (c *ModelCatalog) ComputeSessionQuotaWeight(in SessionWeightInput) float64 {
 	total, _, _ := c.ComputeSessionQuotaWeightBreakdown(in)
 	return total
@@ -283,8 +258,6 @@ func (c *ModelCatalog) familyDefaultPricingByID(familyID string) (ModelPricingSp
 	return ModelPricingSpec{}, false
 }
 
-// MultiplierForPromptTokens returns the prompt-size pricing multiplier for a
-// single request with promptTokens input+cache tokens.
 func (p ModelPricingSpec) MultiplierForPromptTokens(promptTokens int64) float64 {
 	mult := 1.0
 	for _, tier := range p.PromptTiers {
@@ -396,8 +369,6 @@ func allocateCacheWriteByTTL(tokens int64, ttl CacheWriteTTL) (cw5m, cw1h, cwNon
 }
 
 func (p ModelPricingSpec) multiplierForPromptCounters(promptTokens *int64, requests int64, promptTokensPerCall *int64) float64 {
-	// Prefer exact cumulative prompt tokens divided by requests (exact rational
-	// comparison without integer rounding) when both are present and positive.
 	if promptTokens != nil && requests > 0 {
 		q := *promptTokens / requests
 		r := *promptTokens % requests

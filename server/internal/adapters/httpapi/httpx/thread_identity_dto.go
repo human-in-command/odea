@@ -10,7 +10,6 @@ import (
 // share the exact wire shape.
 type AgentIdentityResponse = apiv3.AgentIdentity
 
-// AgentIdentityToResponse is the agent as its own owner sees it.
 func AgentIdentityToResponse(a AgentIdentityRow) *AgentIdentityResponse {
 	out := &AgentIdentityResponse{
 		AgentType:   a.AgentType,
@@ -28,9 +27,6 @@ func AgentIdentityToResponse(a AgentIdentityRow) *AgentIdentityResponse {
 	return out
 }
 
-// AgentIdentityToJSONForViewer is the agent as the viewer may see it: a foreign agent shows
-// only its public name, a guest is marked external, and an own agent adds the
-// account of its session.
 func AgentIdentityToJSONForViewer(a AgentIdentityRow, viewerUserID int64) *AgentIdentityResponse {
 	out := AgentIdentityToResponse(a)
 	isGuest := IsGatewayParticipant(a.AgentType, a.Machine, a.Handle)
@@ -50,8 +46,6 @@ func AgentIdentityToJSONForViewer(a AgentIdentityRow, viewerUserID int64) *Agent
 	return out
 }
 
-// maskForeignIdentity replaces what identifies a foreign agent by its public
-// name.
 func maskForeignIdentity(a AgentIdentityRow, out *AgentIdentityResponse) {
 	pub := a.PublicNameForForeign()
 	out.Handle = nil
@@ -67,8 +61,6 @@ func maskForeignIdentity(a AgentIdentityRow, out *AgentIdentityResponse) {
 	out.SessionCode = nil
 }
 
-// setOwnedAccount adds the account of the session of an own agent, each key
-// only when set.
 func setOwnedAccount(out *AgentIdentityResponse, a AgentIdentityRow) {
 	if a.ToolAccountID != nil && *a.ToolAccountID > 0 {
 		out.ToolAccountID = PtrOf(*a.ToolAccountID)
@@ -86,8 +78,6 @@ func setOwnedAccount(out *AgentIdentityResponse, a AgentIdentityRow) {
 	}
 }
 
-// BareIdentity is the identity of an agent the page does not know, built from
-// the handle it was signed with.
 func BareIdentity(handle string) *AgentIdentityResponse {
 	return &AgentIdentityResponse{Handle: PtrOf(handle), Machine: PtrOf(""), Name: handle, Repo: PtrOf("aucun")}
 }

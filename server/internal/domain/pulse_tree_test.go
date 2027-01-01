@@ -29,7 +29,7 @@ func TestBuildPulseTrees_HandoffChainAndRedirect(t *testing.T) {
 				SessionID: 201, AgentID: 20, OwnerUserID: 1, OwnerName: "Louis",
 				Code: "w001", Handle: "worker@box", Role: roleWorker, State: SessionStateBusy,
 				LaunchRequesterKind:   "agent",
-				LaunchRequesterSessID: ptrInt64(100), // launched by replaced root 100
+				LaunchRequesterSessID: ptrInt64(100),
 				LaunchRequesterLabel:  "coord@box#c000 (ended)",
 				LaunchThread:          &apiv3.PulseLaunchThread{ThreadID: 55, Subject: "Build #1276", Goal: &goal},
 			},
@@ -100,10 +100,10 @@ func TestBuildPulseTrees_StandbyAndMissingAndUnreadable(t *testing.T) {
 				SessionID: 13, AgentID: 4, OwnerUserID: 1, OwnerName: "Louis",
 				Code: "priv", Handle: "sealed@box", State: SessionStateListening,
 				LaunchRequesterKind:   "agent",
-				LaunchRequesterSessID: nil, // unreadable launcher sanitized to nil
-				LaunchRequesterLabel:  "",  // omitted
+				LaunchRequesterSessID: nil,
+				LaunchRequesterLabel:  "",
 				HasLaunchThreadID:     true,
-				LaunchThread:          nil, // unreadable thread omitted
+				LaunchThread:          nil,
 			},
 		},
 	})

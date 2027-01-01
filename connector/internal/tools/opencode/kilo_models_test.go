@@ -5,16 +5,14 @@ import (
 	"testing"
 )
 
-// Kilo Gateway is a free-tier account only: a `kilo/…` identifier must be a
-// `:free` variant or the Kilo free auto-router, at spawn and in the catalog,
-// whatever a paid model's name or announced cost says.
+// Kilo Gateway is a free-tier account: a `kilo/…` identifier must be a `:free`
+// variant or the free auto-router, whatever its name or announced cost says.
 func TestModelAllowedKiloFreeOnly(t *testing.T) {
 	for _, ok := range []string{
 		"kilo/z-ai/glm-5.3:free",
 		"kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
 		"kilo/nvidia/nemotron-3.5-super-vl:free",
 		KiloFreeRouter,
-		// The other providers' rules are unchanged.
 		"openrouter/google/gemma-4-31b-it:free",
 		FreeRouter,
 		"groq/llama-3.3-70b-versatile",
@@ -42,11 +40,8 @@ func TestModelAllowedKiloFreeOnly(t *testing.T) {
 	}
 }
 
-// The Kilo catalog as `opencode models kilo --verbose` measures it: paid
-// models at a nonzero cost, `:free` variants at zero cost, and anomalies on
-// both sides (a `:free` name at a paid cost, a zero-cost name without
-// `:free`). Only zero-cost `:free` variants and the free router, able to
-// call tools, are offered.
+// Fixture: `opencode models kilo --verbose` as measured, anomalies included (a
+// `:free` name at a paid cost, a zero-cost name without `:free`).
 const kiloVerbose = `kilo/z-ai/glm-5.3
 {
   "id": "z-ai/glm-5.3",
@@ -135,8 +130,6 @@ func TestVerboseModelsForKiloFreeOnly(t *testing.T) {
 	if l[1].Default || l[2].Default {
 		t.Fatalf("only the first model is the default: %+v", l)
 	}
-	// No paid Kilo model slips in through another provider's reading either:
-	// the same listing under the OpenRouter provider offers nothing.
 	if l, err := VerboseModelsFor(FreeProvider, kiloVerbose, true); err != nil || len(l) != 0 {
 		t.Fatalf("openrouter reading of the kilo listing = (%+v, %v), want none", l, err)
 	}

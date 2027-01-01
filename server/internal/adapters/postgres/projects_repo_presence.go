@@ -1,8 +1,5 @@
 package postgres
 
-// ProjectsRepo presence: repository presence upserts and reads, machine and agent
-// activity, and session repo context.
-
 import (
 	"context"
 	"encoding/json"
@@ -55,8 +52,6 @@ func (r *ProjectsRepo) UpsertPresence(ctx context.Context, p domain.RepositoryPr
 	return scanRepoPresence(row)
 }
 
-// ListLiveSessionFolders lists the working folders of the repository's open sessions on
-// a machine seen since the given time.
 func (r *ProjectsRepo) ListLiveSessionFolders(ctx context.Context, repoID, machineID int64, since time.Time) ([]string, error) {
 	return listLiveRepositoryFolders(ctx, r.q(ctx), repoID, machineID, 0, since)
 }
@@ -243,8 +238,6 @@ func (r *ProjectsRepo) GetSessionRepoContext(ctx context.Context, sessionID int6
 	out.CWD, out.RepoRoot = derefText(cwd), derefText(root)
 	return out, nil
 }
-
-// -- Review alerts -----------------------------------------------------------
 
 func (r *ProjectsRepo) GetRepositoryByPresencePath(ctx context.Context, ownerUserID, machineID int64, path string) (domain.Repository, bool, error) {
 	clean := strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(path), "\\", "/"), "/")

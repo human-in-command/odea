@@ -12,8 +12,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// --- Block 1: Blind-write guard & read receipts ------------------------------
-
 func TestWave3Lot3B_BlindWriteGuardAndReceipts(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -22,7 +20,6 @@ func TestWave3Lot3B_BlindWriteGuardAndReceipts(t *testing.T) {
 	bSID, bCode, bAgent := h.DeclareSession(t, "bw-poll")
 	cSID, cCode, _ := h.DeclareSession(t, "bw-push")
 
-	// Set B to polling mode and C to push mode with an active deliverer.
 	if _, err := h.Pool.Exec(ctx, `UPDATE sessions SET wake_mode = 'poll' WHERE id = $1`, bSID); err != nil {
 		t.Fatalf("set poll mode: %v", err)
 	}
@@ -42,7 +39,6 @@ func TestWave3Lot3B_BlindWriteGuardAndReceipts(t *testing.T) {
 		"bw-push@workstation#"+cCode,
 	)
 
-	// Session A posts a request addressed to B.
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Please check the deployment status.",
 		"request": map[string]any{
@@ -60,7 +56,6 @@ func TestWave3Lot3B_BlindWriteGuardAndReceipts(t *testing.T) {
 	}
 	reqMsgID := postA.Message.ID
 
-	// 1. Polling session B tries to write without reading: 409 not_received.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Blind reply from B",
 	}, h.SessionHeaders(bCode))
@@ -69,14 +64,11 @@ func TestWave3Lot3B_BlindWriteGuardAndReceipts(t *testing.T) {
 		t.Fatalf("blind write error code = %q, want not_received; body=%s", code, string(raw))
 	}
 
-	// 2. Operator is exempt from the blind-write guard.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Operator note",
 	}, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusCreated)
 
-	// 3. Push session C with active deliverer is allowed to write, receives
-	// pending_delivery, and does NOT advance thread_receipts past missed messages.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Push session note",
 	}, h.SessionHeaders(cCode))
@@ -95,14 +87,12 @@ func TestWave3Lot3B_BlindWriteGuardAndReceipts(t *testing.T) {
 		t.Fatalf("PostMessage must not advance thread_receipts for push session (rows=%d)", n)
 	}
 
-	// 4. ListMessages for push session C must NOT advance thread_receipts.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", tid), nil, h.SessionHeaders(cCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	if n := h.Count(t, `SELECT count(*) FROM thread_receipts WHERE session_id = $1 AND thread_id = $2`, cSID, tid); n != 0 {
 		t.Fatalf("ListMessages must not advance thread_receipts for push-delivered session (rows=%d)", n)
 	}
 
-	// 5. ListMessages for polling session B advances thread_receipts AND sets request_statuses.received_at.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", tid), nil, h.SessionHeaders(bCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	if n := h.Count(t, `SELECT count(*) FROM thread_receipts WHERE session_id = $1 AND thread_id = $2 AND received_upto >= $3`, bSID, tid, reqMsgID); n != 1 {
@@ -112,14 +102,11 @@ func TestWave3Lot3B_BlindWriteGuardAndReceipts(t *testing.T) {
 		t.Fatalf("ListMessages must set request_statuses.received_at for polling recipient")
 	}
 
-	// 6. Now polling session B can post cleanly.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Caught-up reply from B",
 	}, h.SessionHeaders(bCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusCreated)
 }
-
-// --- Block 2: Requests, UI questions & Decisions -----------------------------
 
 func TestWave3Lot3B_GetRequestOptionsAndReadsFrom(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
@@ -134,10 +121,8 @@ func TestWave3Lot3B_GetRequestOptionsAndReadsFrom(t *testing.T) {
 
 	tid := h.OpenThread(t, "Request options thread", 0, "req-author@workstation#"+aCode)
 
-	// Ensure human agent is in the thread and post a structured question.
 	var humanHandle string
 	if err := h.Pool.QueryRow(ctx, `SELECT name || '@odea' FROM agents WHERE agent_type = 'human' AND user_id = $1 LIMIT 1`, h.OwnerUserID).Scan(&humanHandle); err != nil {
-		// Trigger human creation via UI message first or direct insert.
 		var humanID int64
 		if err := h.Pool.QueryRow(ctx, `
 			INSERT INTO agents (name, machine_id, agent_type, user_id)
@@ -170,7 +155,6 @@ func TestWave3Lot3B_GetRequestOptionsAndReadsFrom(t *testing.T) {
 	}
 	reqID := postOut.Message.ID
 
-	// Human answers option [0].
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/answer", map[string]any{
 		"request_id": reqID,
 		"options":    []int{0},
@@ -178,7 +162,6 @@ func TestWave3Lot3B_GetRequestOptionsAndReadsFrom(t *testing.T) {
 	}, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 
-	// GET /api/v3/requests/{id} must decode answer.options as []int.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/requests/%d", reqID), nil, h.SessionHeaders(aCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var reqView struct {
@@ -194,7 +177,6 @@ func TestWave3Lot3B_GetRequestOptionsAndReadsFrom(t *testing.T) {
 		t.Fatalf("answer.options = %+v, want [0]; body=%s", reqView.Answer, string(raw))
 	}
 
-	// Add session B without history (reads_from = reqID + 1): GET request must return 404.
 	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, reads_from)
 		VALUES ($1, $2, $3, 'member', now(), $4)
@@ -213,7 +195,6 @@ func TestWave3Lot3B_UIQuestionAnswerAndCloseGuards(t *testing.T) {
 	_, bCode, bAgent := h.DeclareSession(t, "q-agent")
 	tid := h.OpenThread(t, "UI Question guards", 0, "q-author@workstation#"+aCode, "q-agent@workstation#"+bCode)
 
-	// 1. Request addressed ONLY to agent B (not human): human answer & close must return 403 not_recipient.
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Agent-only request",
 		"request": map[string]any{
@@ -245,7 +226,6 @@ func TestWave3Lot3B_UIQuestionAnswerAndCloseGuards(t *testing.T) {
 		t.Fatalf("close non-recipient code = %q, want not_recipient", code)
 	}
 
-	// 2. Request addressed to BOTH human and agent B: answering must only resolve human's status row.
 	var humanID int64
 	var humanName string
 	if err := h.Pool.QueryRow(ctx, `SELECT id, name FROM agents WHERE agent_type = 'human' AND user_id = $1 LIMIT 1`, h.OwnerUserID).Scan(&humanID, &humanName); err != nil {
@@ -284,8 +264,6 @@ func TestWave3Lot3B_UIQuestionAnswerAndCloseGuards(t *testing.T) {
 		t.Fatalf("co-recipient agent request_status must remain open (done_at IS NULL)")
 	}
 
-	// 3. Closed thread rejects both answer and close question with 409 thread_closed.
-	// Catch session A up after the human's reply before posting the next question.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", tid), nil, h.SessionHeaders(aCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 
@@ -332,7 +310,6 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 	_, bCode, bAgent := h.DeclareSession(t, "dec-other")
 	tid := h.OpenThread(t, "Decisions thread", 0, "dec-holder@workstation#"+aCode, "dec-other@workstation#"+bCode)
 
-	// Create two human participants in the thread.
 	var bobUserID int64
 	if err := h.Pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin)
@@ -365,7 +342,6 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 		}
 	}
 
-	// Grant mandate to session A.
 	if _, err := h.Pool.Exec(ctx, `
 		UPDATE threads SET mandate_holder = $1, mandate_session = $2, mandate_since = now()
 		WHERE id = $3
@@ -373,7 +349,6 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 		t.Fatalf("set mandate: %v", err)
 	}
 
-	// 1. Non-mandate holder B cannot record said_by_human: 403 not_mandate_holder.
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decisions", tid), map[string]any{
 		"text":          "Ship v2 on Friday",
 		"said_by_human": true,
@@ -384,7 +359,6 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 		t.Fatalf("non-mandate code = %q, want not_mandate_holder; body=%s", code, string(raw))
 	}
 
-	// 2. Mandate holder A omits said_by when 2 humans participate: 422 human_required.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decisions", tid), map[string]any{
 		"text":          "Ambiguous human decision",
 		"said_by_human": true,
@@ -394,7 +368,6 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 		t.Fatalf("multi-human code = %q, want human_required; body=%s", code, string(raw))
 	}
 
-	// 3. Naming a non-human participant in said_by: 422 invalid_field.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decisions", tid), map[string]any{
 		"text":    "Agent named as human",
 		"said_by": "dec-other@workstation",
@@ -404,7 +377,6 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 		t.Fatalf("non-human said_by code = %q, want invalid_field; body=%s", code, string(raw))
 	}
 
-	// 4. Bare name "alice" normalizes to "alice@odea" and succeeds.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decisions", tid), map[string]any{
 		"text":    "Use PostgreSQL 17",
 		"said_by": "alice",
@@ -430,7 +402,6 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 	}, h.SessionHeaders(aCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusUnprocessableEntity)
 
-	// 5. message_id belonging to another thread or < reads_from returns 404.
 	otherTID := h.OpenThread(t, "Other thread", 0, "dec-holder@workstation#"+aCode)
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", otherTID), map[string]any{
 		"content": "Other thread message",
@@ -449,7 +420,6 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 	}, h.SessionHeaders(aCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusNotFound)
 
-	// Set reads_from on B beyond a message in tid and verify B gets 404 for message_id < reads_from.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Message in tid",
 	}, h.SessionHeaders(aCode))
@@ -471,8 +441,6 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 	testhttp.MustStatus(t, resp, raw, http.StatusNotFound)
 }
 
-// --- Block 3: Tombstones, secrets erasure, reply_to, access, not_operable, refers_to ---
-
 func TestWave3Lot3B_HiddenAndErasedMessagesAndSecrets(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -481,7 +449,6 @@ func TestWave3Lot3B_HiddenAndErasedMessagesAndSecrets(t *testing.T) {
 	bSID, bCode, _ := h.DeclareSession(t, "vis-b")
 	tid := h.OpenThread(t, "Tombstone thread", 0, "vis-a@workstation#"+aCode, "vis-b@workstation#"+bCode)
 
-	// Ensure human participates in thread so UI erase succeeds.
 	var humanID int64
 	if err := h.Pool.QueryRow(ctx, `SELECT id FROM agents WHERE agent_type = 'human' AND user_id = $1 LIMIT 1`, h.OwnerUserID).Scan(&humanID); err != nil {
 		if err := h.Pool.QueryRow(ctx, `
@@ -497,7 +464,6 @@ func TestWave3Lot3B_HiddenAndErasedMessagesAndSecrets(t *testing.T) {
 		VALUES ($1, $2, 'member', now(), 0) ON CONFLICT DO NOTHING
 	`, tid, humanID)
 
-	// 1. Post a normal message and hide it (archived_at).
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Sensitive draft to hide",
 	}, h.SessionHeaders(aCode))
@@ -512,7 +478,6 @@ func TestWave3Lot3B_HiddenAndErasedMessagesAndSecrets(t *testing.T) {
 		t.Fatalf("hide message: %v", err)
 	}
 
-	// 2. Entrust a secret in the thread, then erase its carrier message via UI erase.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", tid), map[string]any{
 		"secret": "top-secret-token-xyz", "note": "deploy key", "recipient_session_ids": []int64{bSID},
 	}, h.SessionHeaders(aCode))
@@ -529,7 +494,6 @@ func TestWave3Lot3B_HiddenAndErasedMessagesAndSecrets(t *testing.T) {
 	}, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 
-	// Verify secret_plaintexts deleted AND secrets.erased_at + erased_reason = 'message_deleted'.
 	if n := h.Count(t, `SELECT count(*) FROM secret_plaintexts WHERE secret_id = $1`, secretID); n != 0 {
 		t.Fatalf("secret_plaintexts must be empty after message erase")
 	}
@@ -537,7 +501,6 @@ func TestWave3Lot3B_HiddenAndErasedMessagesAndSecrets(t *testing.T) {
 		t.Fatalf("secrets row must be marked erased with erased_reason='message_deleted'")
 	}
 
-	// 3. GET /messages keeps BOTH hidden (placeholder) and erased (tombstone) in place!
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", tid), nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var page struct {
@@ -570,7 +533,6 @@ func TestWave3Lot3B_HiddenAndErasedMessagesAndSecrets(t *testing.T) {
 		t.Fatalf("expected both hidden (%v) and deleted (%v) messages in place", foundHidden, foundDeleted)
 	}
 
-	// With ?hidden=true, hidden message reveals its content.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0&hidden=true", tid), nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	_ = json.Unmarshal(raw, &page)
@@ -592,7 +554,6 @@ func TestWave3Lot3B_ReplyToReadsFromAndDefault(t *testing.T) {
 	}
 	tid := h.OpenThread(t, "Reply-to thread", 0, "rep-a@workstation#"+aCode, "rep-b@workstation#"+bCode)
 
-	// A posts msg 1 and msg 2.
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "First message from A",
 	}, h.SessionHeaders(aCode))
@@ -615,16 +576,13 @@ func TestWave3Lot3B_ReplyToReadsFromAndDefault(t *testing.T) {
 	}
 	_ = json.Unmarshal(raw, &m2)
 
-	// Set B's reads_from = m2.ID so m1 is before B's history.
 	if _, err := h.Pool.Exec(ctx, `UPDATE thread_participants SET reads_from = $1 WHERE thread_id = $2 AND agent_id = $3`, m2.Message.ID, tid, bAgent); err != nil {
 		t.Fatalf("set reads_from: %v", err)
 	}
 
-	// B reads to catch up on m2.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", tid), nil, h.SessionHeaders(bCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 
-	// 1. B tries reply_to = m1 (< reads_from): 404 unknown_reply_to.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content":  "Replying before reads_from",
 		"reply_to": m1.Message.ID,
@@ -634,7 +592,6 @@ func TestWave3Lot3B_ReplyToReadsFromAndDefault(t *testing.T) {
 		t.Fatalf("reply_to < reads_from code = %q, want unknown_reply_to", code)
 	}
 
-	// 2. B omits reply_to: defaults to m2 with reply_to_defaulted=true.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Default reply from B",
 	}, h.SessionHeaders(bCode))
@@ -650,7 +607,6 @@ func TestWave3Lot3B_ReplyToReadsFromAndDefault(t *testing.T) {
 		t.Fatalf("expected default reply_to=%d defaulted=true, got %+v", m2.Message.ID, defOut.Message)
 	}
 
-	// 3. B passes explicit reply_to: null -> reply_to=null, reply_to_defaulted=false.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content":  "Standalone note from B",
 		"reply_to": nil,
@@ -675,7 +631,6 @@ func TestWave3Lot3B_AccessDefaultsNotOperableAndRefersTo(t *testing.T) {
 	aSID, aCode, aAgent := h.DeclareSession(t, "acc-a")
 	_, bCode, _ := h.DeclareSession(t, "acc-b")
 
-	// 1. Personal thread defaults to access="free".
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Personal default access",
 		"participants": []string{"acc-b@workstation#" + bCode},
@@ -690,7 +645,6 @@ func TestWave3Lot3B_AccessDefaultsNotOperableAndRefersTo(t *testing.T) {
 		t.Fatalf("personal thread default access = %q, want free", personalTh.Access)
 	}
 
-	// 2. Team thread defaults to access="invitation" and forbids access="free" (409 team_access).
 	teamID := h.TeamID(t)
 	h.GrantAvailability(t, aAgent, teamID, "open", aSID)
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/threads", map[string]any{
@@ -717,7 +671,6 @@ func TestWave3Lot3B_AccessDefaultsNotOperableAndRefersTo(t *testing.T) {
 		t.Fatalf("team thread default access = %q, want invitation", teamTh.Access)
 	}
 
-	// PUT access="free" on team thread is forbidden (409 team_access) on both UI and v3 routes.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPut, fmt.Sprintf("/api/v3/ui/threads/%d/access", teamTh.ID), map[string]any{
 		"access": "free",
 	}, h.OpHeaders)
@@ -733,7 +686,6 @@ func TestWave3Lot3B_AccessDefaultsNotOperableAndRefersTo(t *testing.T) {
 		t.Fatalf("v3 set team access free code = %q, want team_access", code)
 	}
 
-	// 3. refers_to: referencing a thread owned by another user (outside scope) returns 404.
 	var otherUserID int64
 	if err := h.Pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin)
@@ -768,7 +720,6 @@ func TestWave3Lot3B_AccessDefaultsNotOperableAndRefersTo(t *testing.T) {
 	}, h.SessionHeaders(aCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusNotFound)
 
-	// Referencing own visible thread succeeds.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Valid refers_to",
 		"participants": []string{"acc-b@workstation#" + bCode},
@@ -776,9 +727,6 @@ func TestWave3Lot3B_AccessDefaultsNotOperableAndRefersTo(t *testing.T) {
 	}, h.SessionHeaders(aCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusCreated)
 
-	// 4. not_operable: demote h.ownerUserID to a guest member of teamTh's org
-	// (while participating as a human in teamTh so they can SEE it), and verify
-	// operator close/reopen/rename/goal return 403 thread_not_operable.
 	var h1HumanID int64
 	if err := h.Pool.QueryRow(ctx, `SELECT id FROM agents WHERE agent_type = 'human' AND user_id = $1 LIMIT 1`, h.OwnerUserID).Scan(&h1HumanID); err != nil {
 		if err := h.Pool.QueryRow(ctx, `
@@ -823,8 +771,6 @@ func TestWave3Lot3B_AccessDefaultsNotOperableAndRefersTo(t *testing.T) {
 	}
 }
 
-// --- Block 4: Wakeups weekly presentation & auto-stop ------------------------
-
 func TestWave3Lot3B_WakeupsWeeklyAndAutoStop(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -833,7 +779,6 @@ func TestWave3Lot3B_WakeupsWeeklyAndAutoStop(t *testing.T) {
 	bSID, bCode, _ := h.DeclareSession(t, "wk-b")
 	tid := h.OpenThread(t, "Wakeups thread", 0, "wk-a@workstation#"+aCode, "wk-b@workstation#"+bCode)
 
-	// 1. Create a weekly wakeup ("mon,thu" at 09:00, times: 4) and verify max_times=4.
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/wakeups", tid), map[string]any{
 		"body":  "Weekly standup",
 		"every": "mon,thu",
@@ -858,8 +803,6 @@ func TestWave3Lot3B_WakeupsWeeklyAndAutoStop(t *testing.T) {
 		t.Fatalf("weekly wakeup max_times = %+v, want 4", listOut.Items)
 	}
 
-	// 2. End all agent sessions in the thread and make the wakeup due: RunWakeupsTick
-	// must auto-stop it with state='stopped' and end_reason='missing_recipient'.
 	if _, err := h.Pool.Exec(ctx, `UPDATE sessions SET ended_at = now(), end_reason = 'detached' WHERE id IN ($1, $2)`, aSID, bSID); err != nil {
 		t.Fatalf("end sessions: %v", err)
 	}

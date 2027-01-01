@@ -21,7 +21,6 @@ var (
 	_ workerports.AutoAnswerRepository     = (*WorkerRepo)(nil)
 )
 
-// askedHumansSQL lists, for the card m, the people it still waits for.
 var askedHumansSQL = `
 	SELECT COALESCE(ha.user_id, hm.owner_user_id) AS user_id, ha.id AS agent_id, ha.name AS name, rs.id AS rank
 	FROM request_statuses rs
@@ -29,8 +28,6 @@ var askedHumansSQL = `
 	LEFT JOIN machines hm ON hm.id = ha.machine_id
 	WHERE rs.message_id = m.id AND ` + openRequestRowSQL("m", "rs") + ``
 
-// autoAnswerFactsSQL reads the facts of the cards $1. The participants are the
-// thread's and the card's recipients.
 var autoAnswerFactsSQL = `
 	SELECT m.id, m.thread_id, t.state, t.owner_user_id, t.team_id,
 	       COALESCE(asked.user_id, 0), COALESCE(asked.agent_id, 0), m.created_at,
@@ -103,8 +100,7 @@ func loadAutoAnswerFacts(ctx context.Context, q Querier, requestIDs []int64, enc
 		if options, err = enc.openMessageJSON(f.ThreadID, "options", contentKeyID, options); err != nil {
 			return nil, err
 		}
-		// Unreadable options or confidences leave the card without them, so
-		// with the person.
+		// Unreadable options or confidences leave the card without them: the person answers it.
 		if len(options) > 0 && json.Unmarshal(options, &f.Options) != nil {
 			f.Options = nil
 		}
@@ -138,7 +134,6 @@ func autoAnswerSetting(threshold string, setAt *time.Time) domain.AutoAnswerSett
 	return s
 }
 
-// ListAutoAnswerCandidates implements workerports.AutoAnswerRepository.
 func (r *WorkerRepo) ListAutoAnswerCandidates(ctx context.Context, createdBefore time.Time, limit int) ([]int64, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT m.id
@@ -165,8 +160,6 @@ func (r *WorkerRepo) ListAutoAnswerCandidates(ctx context.Context, createdBefore
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
-// lockPendingCard locks a card that still waits for its answer, and returns its
-// thread. It reports false when the card no longer waits.
 func lockPendingCard(ctx context.Context, tx pgx.Tx, requestID int64) (int64, bool, error) {
 	var threadID int64
 	err := tx.QueryRow(ctx, `
@@ -183,8 +176,7 @@ func lockPendingCard(ctx context.Context, tx pgx.Tx, requestID int64) (int64, bo
 	return threadID, true, nil
 }
 
-// lockAutoAnswerSettings holds the thread and the thresholds still until the
-// answer is written.
+// Keeps the thread and the thresholds locked until the answer is written.
 func lockAutoAnswerSettings(ctx context.Context, tx pgx.Tx, requestID, threadID int64) error {
 	if _, err := tx.Exec(ctx, `SELECT 1 FROM threads WHERE id = $1 FOR UPDATE`, threadID); err != nil {
 		return fmt.Errorf("lock thread %d: %w", threadID, err)
@@ -207,7 +199,6 @@ func lockAutoAnswerSettings(ctx context.Context, tx pgx.Tx, requestID, threadID 
 	return nil
 }
 
-// SendAutoAnswerTx implements workerports.AutoAnswerRepository.
 func (r *WorkerRepo) SendAutoAnswerTx(ctx context.Context, requestID int64, decide func(domain.AutoAnswerFacts) (domain.AutoAnswerSend, bool)) (domain.AutoAnswerSent, bool, error) {
 	none := domain.AutoAnswerSent{}
 	tx, err := r.pool.Begin(ctx)
@@ -278,9 +269,7 @@ func (r *WorkerRepo) SendAutoAnswerTx(ctx context.Context, requestID int64, deci
 	}, true, nil
 }
 
-// autoAnswerSettingsSQL reads the thresholds of the person $2 for the card $1. It
-// does not depend on the card still waiting: a sent answer keeps its governing
-// setting for the correction.
+// It does not require the card to still wait: a sent answer keeps its governing setting for the correction.
 const autoAnswerSettingsSQL = `
 	SELECT COALESCE(u.auto_answer_threshold, ''), u.auto_answer_threshold_set_at,
 	       pr.id, COALESCE(pr.auto_answer_threshold, ''), pr.auto_answer_threshold_set_at
@@ -290,7 +279,6 @@ const autoAnswerSettingsSQL = `
 	LEFT JOIN repositories pr ON pr.id = COALESCE(pm.merged_into_id, pm.id) AND pr.owner_user_id = u.id
 	WHERE u.id = $2`
 
-// LoadAutoAnswerSettings implements uiports.AutoAnswerRepository.
 func (r *UIRepo) LoadAutoAnswerSettings(ctx context.Context, requestID, userID int64) (domain.AutoAnswerFacts, error) {
 	var (
 		f                         domain.AutoAnswerFacts
@@ -315,12 +303,10 @@ func (r *UIRepo) LoadAutoAnswerSettings(ctx context.Context, requestID, userID i
 	return f, nil
 }
 
-// LoadAutoAnswerFacts implements uiports.AutoAnswerRepository.
 func (r *UIRepo) LoadAutoAnswerFacts(ctx context.Context, requestIDs []int64) (map[int64]domain.AutoAnswerFacts, error) {
 	return loadAutoAnswerFacts(ctx, r.q(ctx), requestIDs, r.crypto)
 }
 
-// HoldAutoAnswerTx implements uiports.AutoAnswerRepository.
 func (r *UIRepo) HoldAutoAnswerTx(ctx context.Context, requestID int64, plannedAt time.Time) (apiv3.AutoAnswerStatus, bool, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -356,7 +342,6 @@ func (r *UIRepo) HoldAutoAnswerTx(ctx context.Context, requestID int64, plannedA
 	return status, true, nil
 }
 
-// GetAutoAnswerThreshold implements uiports.AutoAnswerRepository.
 func (r *UIRepo) GetAutoAnswerThreshold(ctx context.Context, userID int64) (domain.AutoAnswerSetting, error) {
 	var (
 		threshold string
@@ -371,7 +356,6 @@ func (r *UIRepo) GetAutoAnswerThreshold(ctx context.Context, userID int64) (doma
 	return autoAnswerSetting(threshold, setAt), nil
 }
 
-// SetAutoAnswerThreshold implements uiports.AutoAnswerRepository.
 func (r *UIRepo) SetAutoAnswerThreshold(ctx context.Context, userID int64, threshold apiv3.AutoAnswerThreshold, now time.Time) error {
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE users SET auto_answer_threshold = $2, auto_answer_threshold_set_at = $3
@@ -382,14 +366,11 @@ func (r *UIRepo) SetAutoAnswerThreshold(ctx context.Context, userID int64, thres
 	return nil
 }
 
-// CountAutoAnswerFigures implements uiports.AutoAnswerRepository.
 func (r *UIRepo) CountAutoAnswerFigures(ctx context.Context, userID int64, minConfidence int) (apiv3.AutoAnswerFigures, error) {
 	return countAutoAnswerFigures(ctx, r.q(ctx), userID, nil, minConfidence)
 }
 
-// countAutoAnswerFigures counts what the person chose on the cards at or above
-// minConfidence that they answered themselves: all of their cards, or only those
-// of the project projectID (a merged project counts with the one it merged into).
+// A merged project counts with the project it merged into.
 func countAutoAnswerFigures(ctx context.Context, q Querier, userID int64, projectID *int64, minConfidence int) (apiv3.AutoAnswerFigures, error) {
 	var out apiv3.AutoAnswerFigures
 	err := q.QueryRow(ctx, `
@@ -413,7 +394,6 @@ func countAutoAnswerFigures(ctx context.Context, q Querier, userID int64, projec
 	return out, nil
 }
 
-// GetAutoAnswerRecord implements uiports.AutoAnswerRepository.
 func (r *UIRepo) GetAutoAnswerRecord(ctx context.Context, requestID int64) (domain.AutoAnswerRecord, error) {
 	var (
 		rec      domain.AutoAnswerRecord
@@ -445,7 +425,6 @@ func (r *UIRepo) GetAutoAnswerRecord(ctx context.Context, requestID int64) (doma
 	return rec, nil
 }
 
-// sessionLineSQL is the session $1 and its successors.
 const sessionLineSQL = `
 	WITH RECURSIVE line(id) AS (
 		SELECT $1::bigint
@@ -455,7 +434,6 @@ const sessionLineSQL = `
 		WHERE h.successor_session_id IS NOT NULL
 	)`
 
-// LoadAutoAnswerCorrectionFacts implements uiports.AutoAnswerRepository.
 func (r *UIRepo) LoadAutoAnswerCorrectionFacts(ctx context.Context, requestID int64, rec domain.AutoAnswerRecord) (apiv3.AutoAnswerCorrectionFacts, error) {
 	out := apiv3.AutoAnswerCorrectionFacts{RequestID: requestID, Status: rec.Status, Decisions: []apiv3.AutoAnswerCitingDecision{}}
 	err := r.q(ctx).QueryRow(ctx, sessionLineSQL+`
@@ -500,7 +478,6 @@ func (r *UIRepo) LoadAutoAnswerCorrectionFacts(ctx context.Context, requestID in
 	return out, rows.Err()
 }
 
-// CorrectAutoAnswerTx implements uiports.AutoAnswerRepository.
 func (r *UIRepo) CorrectAutoAnswerTx(ctx context.Context, p uiports.CorrectAutoAnswerParams) (int64, bool, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {

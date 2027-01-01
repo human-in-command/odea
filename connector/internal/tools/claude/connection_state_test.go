@@ -28,9 +28,6 @@ func TestReadAuthStatus(t *testing.T) {
 	}
 }
 
-// A real night: the daemon says auth_required since 23:21, the credentials date
-// from before. Logged out since the daemon's time, with the messages held on the
-// machine; a "logged in" from `claude auth status` does not contradict it.
 func TestConnectionLoggedOutFromDaemon(t *testing.T) {
 	b := newBench(t)
 	n := 0
@@ -58,8 +55,6 @@ func TestConnectionLoggedOutFromDaemon(t *testing.T) {
 	if e.ExpiresAt.IsZero() || n != 1 {
 		t.Fatalf("échéance lue une fois : %+v (%d lectures)", e, n)
 	}
-	// Logged in again: credentials rewritten after the daemon — connected, and the
-	// command is not re-run before its interval.
 	credentials(t, b, time.Now())
 	e = b.c.Connection()
 	if e.State != contract.Connected || !e.Since.IsZero() || n != 1 {
@@ -67,8 +62,6 @@ func TestConnectionLoggedOutFromDaemon(t *testing.T) {
 	}
 }
 
-// Credentials in the keychain (nothing on disk): only `claude auth status` can
-// report the logout; it also holds back wake-ups.
 func TestConnectionByAuthStatus(t *testing.T) {
 	b := newBench(t)
 	n := 0

@@ -1,27 +1,8 @@
 package opencode
 
-// The model catalog and the zero-cost rule.
-//
-// The OpenRouter account of this machine is a key capped at $0: a paid model is
-// refused by OpenRouter itself (HTTP 403, "Key limit exceeded"). The connector
-// adds its own guard so that a spawn never even asks for one: an `openrouter/…`
-// identifier must be a `:free` variant or the Free Models Router (FreeRouter),
-// at spawn and on each turn. The guard is keyed by the model's provider,
-// whatever account this installation draws on. The Kilo Gateway account is
-// held to the same rule: a `kilo/…` identifier must be a `:free` variant or
-// the Kilo free auto-router (KiloFreeRouter), and a paid Kilo model is never
-// offered, whatever cost its `:free` name advertises. Requesty is held to
-// its zero-cost whitelist (RequestyWhitelist): any other `requesty/…`
-// identifier is refused, whatever cost it advertises.
-//
-// The catalog is read from `opencode models <provider> --verbose` (measured on
-// 1.19.6), the provider wired by the connector from the account this
-// installation draws on (default: KeylessProvider): for each model, a line
-// `provider/<id>` followed by its JSON object (`cost`, `limit.context`,
-// `capabilities.toolcall`). For the zero-cost and Kilo providers only the
-// `:free` models and the free router, all at zero announced cost, are
-// offered (Requesty: only its whitelist, at zero cost). The machine
-// configuration (`modeles`) replaces the CLI catalogue when it is set.
+// OpenRouter refuses a paid model on this machine's $0-capped key (HTTP 403,
+// "Key limit exceeded"): the guard refuses it before any spawn. Kilo and
+// Requesty follow the same rule (see ZeroCostModel).
 
 import (
 	"encoding/json"
@@ -38,44 +19,26 @@ import (
 )
 
 const (
-	// FreeProvider: the provider whose models must be free (see freeModel).
 	FreeProvider = "openrouter"
 	freeSuffix   = ":free"
-	// KeylessProvider: the provider OpenCode serves without any account
-	// (OpenCode Zen). It is what the catalog and a spawn fall back to when the
-	// connector wires no account's provider, and then only its models at zero
-	// announced cost are read.
+	// Served without any account (OpenCode Zen): the fallback when no account's
+	// provider is wired; only its zero-cost models are read.
 	KeylessProvider = "opencode"
-	// FreeRouter: OpenRouter's Free Models Router, an exact identifier (it ends
-	// with "/free", not with the suffix). Each request goes to a free model
-	// available at call time, so a level given to it does not go stale as one
-	// given to a `:free` model does when that model leaves the free tier.
-	FreeRouter = FreeProvider + "/" + FreeProvider + "/free"
-	// KiloProvider: Kilo Gateway, served by OpenCode under this provider. Its
-	// account is free-tier only (see kiloFreeModel).
-	KiloProvider = "kilo"
-	// KiloFreeRouter: Kilo's free auto-router, an exact identifier like
-	// FreeRouter (`kilo/kilo-auto/free`).
-	KiloFreeRouter = KiloProvider + "/kilo-auto/free"
-	// RequestyProvider: Requesty, served by OpenCode under this provider.
-	// Its account is free-tier only (see requestyWhitelistedModel).
+	// Exact identifier, not a `:free` suffix: each request goes to a model free at
+	// call time, so a set level does not go stale when a `:free` model leaves the tier.
+	FreeRouter       = FreeProvider + "/" + FreeProvider + "/free"
+	KiloProvider     = "kilo"
+	KiloFreeRouter   = KiloProvider + "/kilo-auto/free"
 	RequestyProvider = "requesty"
 
 	modelsFreshness = 6 * time.Hour
 	modelsRetry     = 5 * time.Minute
 )
 
-// freeModel reports whether id is what the zero-cost account may ask of
-// OpenRouter: a `:free` variant, or the Free Models Router.
 func freeModel(id string) bool {
 	return strings.HasSuffix(id, freeSuffix) || id == FreeRouter
 }
 
-// ZeroCostModel reports whether model is what a zero-cost Odea account of
-// provider may be launched on, for any tool served by that provider:
-// OpenRouter — a `:free` variant or the Free Models Router; Kilo Gateway — a
-// `:free` variant or the free auto-router; Requesty — its zero-cost whitelist.
-// Any other provider: true.
 func ZeroCostModel(provider, model string) bool {
 	switch strings.ToLower(strings.TrimSpace(provider)) {
 	case FreeProvider:
@@ -88,16 +51,12 @@ func ZeroCostModel(provider, model string) bool {
 	return true
 }
 
-// kiloFreeModel reports whether id is what the free Kilo Gateway account may
-// ask of Kilo: a `:free` variant, or the Kilo free auto-router.
 func kiloFreeModel(id string) bool {
 	return strings.HasSuffix(id, freeSuffix) || id == KiloFreeRouter
 }
 
-// RequestyWhitelist: the zero-cost models the free Requesty account may
-// ask of Requesty, mirroring `provider.requesty.whitelist` in the machine's
-// OpenCode configuration (see the Requesty provider in
-// internal/providers). Full identifiers, lowercased.
+// Mirrors `provider.requesty.whitelist` of the machine's OpenCode configuration:
+// keep both in step. Full identifiers, lowercased.
 var RequestyWhitelist = map[string]bool{
 	RequestyProvider + "/google/gemma-4-31b-it":                         true,
 	RequestyProvider + "/nvidia/nemotron-3-ultra-550b-a55b":             true,
@@ -105,17 +64,13 @@ var RequestyWhitelist = map[string]bool{
 	RequestyProvider + "/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": true,
 }
 
-// requestyWhitelistedModel reports whether id is on the Requesty whitelist.
 func requestyWhitelistedModel(id string) bool {
 	return RequestyWhitelist[strings.ToLower(id)]
 }
 
-// modelRe: `provider/model`, as `--model` takes it (the model may itself carry
-// slashes and a `:variant`).
+// `provider/model` as `--model` takes it: the model may carry slashes and a `:variant`.
 var modelRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,39}/[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,98}$`)
 
-// ModelAllowedFor (pure): nil if the model can be asked of OpenCode —
-// readable, and, with `freeOnly`, within the zero-cost rule of its provider.
 func ModelAllowedFor(model string, freeOnly bool) error {
 	if !modelRe.MatchString(model) || len(model) > 100 {
 		return fmt.Errorf("unreadable model %q for opencode (expected provider/model)", model)
@@ -138,7 +93,6 @@ func ModelAllowedFor(model string, freeOnly bool) error {
 	return nil
 }
 
-// verboseModel: what the catalog keeps of a model's JSON object.
 type verboseModel struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -154,21 +108,14 @@ type verboseModel struct {
 	} `json:"capabilities"`
 }
 
-// VerboseModels (pure): the free OpenRouter models of `opencode models
-// openrouter --verbose` — `:free` or the router, zero cost, able to call tools
-// — in a stable order (the largest window first, then the identifier),
-// contract.MaxModels at most. The default is the first one. An error is
-// returned when the output is truncated (incomplete trailing JSON block).
+// Stable order: the largest window first, then the identifier. A truncated output
+// (incomplete trailing JSON) is an error.
 func VerboseModels(output string) ([]contract.CatalogModel, error) {
 	return VerboseModelsFor(FreeProvider, output, true)
 }
 
-// VerboseModelsFor (pure): the models of one provider in
-// `opencode models <provider> --verbose`, able to call tools, in the same
-// stable order, contract.MaxModels at most; the default is the first. With
-// `freeOnly`, the zero-cost rule of the provider applies, at zero announced
-// cost (OpenCode Zen: the announced cost alone).
-// Returns an error if the output is truncated.
+// With freeOnly, the provider's zero-cost rule applies; OpenCode Zen goes by its
+// announced cost alone.
 func VerboseModelsFor(provider, output string, freeOnly bool) ([]contract.CatalogModel, error) {
 	if provider == "" {
 		provider = FreeProvider
@@ -251,9 +198,7 @@ func widestFirst(models []contract.CatalogModel) []contract.CatalogModel {
 	return models
 }
 
-// ModelsFor (pure): the models of one provider in the output of `opencode
-// models`, whichever CLI wrote it: the verbose listing of 1.x (JSON objects), or
-// the plain `provider/id` lines of 2.x.
+// Reads the output of 1.x (verbose JSON objects) or 2.x (plain `provider/id` lines).
 func ModelsFor(provider, output string, freeOnly bool) ([]contract.CatalogModel, error) {
 	for _, l := range strings.Split(output, "\n") {
 		if strings.TrimSpace(l) == "{" {
@@ -263,10 +208,8 @@ func ModelsFor(provider, output string, freeOnly bool) ([]contract.CatalogModel,
 	return PlainModelsFor(provider, output, freeOnly), nil
 }
 
-// PlainModelsFor (pure): the models of one provider in the plain listing of
-// 2.x, which announces neither cost, window nor capabilities: with `freeOnly`
-// the zero-cost rule goes by identifier, OpenCode Zen keeping the identifiers
-// ending in `-free`. Stable order (identifier), contract.MaxModels at most.
+// The 2.x listing announces no cost: with freeOnly the zero-cost rule goes by
+// identifier (OpenCode Zen: ids ending in `-free`).
 func PlainModelsFor(provider, output string, freeOnly bool) []contract.CatalogModel {
 	if provider == "" {
 		provider = KeylessProvider
@@ -312,10 +255,8 @@ func lastNonBlankLine(lines []string) string {
 	return ""
 }
 
-// readCLIModels: `<binary> models <provider> --verbose`, its standard output.
-// Stdout is written to a temporary file rather than a pipe: with OpenCode
-// 1.19.6 (Bun), the process can exit 0 before a pipe is drained, truncating
-// the end of the catalog (GH #436).
+// Stdout goes to a temporary file, not a pipe: OpenCode 1.19.6 (Bun) can exit 0
+// before a pipe is drained, truncating the catalog (GH #436).
 func readCLIModelsWithEnv(bin, provider string, env []string) (string, error) {
 	if provider == "" {
 		provider = KeylessProvider
@@ -370,8 +311,7 @@ func readStdoutViaTempFile(tempDir string, run func(stdout *os.File) error) (str
 	return string(out), nil
 }
 
-// providerCatalogCache holds the cached CLI catalog for a single provider so
-// multiple accounts on different providers never clobber each other.
+// One cache per provider: accounts on different providers must not clobber each other.
 type providerCatalogCache struct {
 	output  string
 	models  []contract.CatalogModel
@@ -380,9 +320,6 @@ type providerCatalogCache struct {
 	triedAt time.Time
 }
 
-// WireAccountProvider (contract.AccountProvider): the provider of the account
-// this installation draws on, wired by the connector before the catalogue is
-// read. "" (no unique account known) reads the KeylessProvider catalogue.
 func (a *Agent) WireAccountProvider(provider string) {
 	a.mmu.Lock()
 	if provider != a.AccountProvider {
@@ -393,7 +330,6 @@ func (a *Agent) WireAccountProvider(provider string) {
 	a.mmu.Unlock()
 }
 
-// catalogProvider: the provider whose catalogue is read now.
 func (a *Agent) catalogProvider() string {
 	a.mmu.Lock()
 	defer a.mmu.Unlock()
@@ -403,8 +339,6 @@ func (a *Agent) catalogProvider() string {
 	return a.AccountProvider
 }
 
-// configuredModels: the entries of the machine configuration allowed to the
-// account and starting with `prefix`; false when none is configured.
 func (a *Agent) configuredModels(prefix string, freeOnly bool) ([]contract.CatalogModel, bool) {
 	list := contract.ConfModels(a.Conf)
 	if list == nil {
@@ -419,8 +353,6 @@ func (a *Agent) configuredModels(prefix string, freeOnly bool) ([]contract.Catal
 	return kept, true
 }
 
-// CatalogModels: contract.ModelCatalog. The machine configuration first, then the CLI catalogue of the wired
-// provider (cached per provider).
 func (a *Agent) CatalogModels() []contract.CatalogModel {
 	if kept, ok := a.configuredModels("", true); ok {
 		return kept
@@ -449,12 +381,10 @@ func (a *Agent) CatalogModelsForAccount(spec contract.AccountCatalogSpec) []cont
 	return a.catalogModelsForAPI(normProvider, envVar, secret, spec.FreeOnly())
 }
 
-// CatalogModelsFor: the zero-cost catalogue of one provider.
 func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
 	return a.catalogFor(provider, true)
 }
 
-// catalogFor: one CLI reading per provider, filtered for each account.
 func (a *Agent) catalogFor(provider string, freeOnly bool) []contract.CatalogModel {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if provider == "" {
@@ -478,7 +408,6 @@ func (a *Agent) catalogFor(provider string, freeOnly bool) []contract.CatalogMod
 		entry = &providerCatalogCache{}
 		a.modelsByProvider[provider] = entry
 	}
-	// Honor tests that adjust a.modelsTriedAt directly for the active provider.
 	triedAt := entry.triedAt
 	if provider == a.modelsProvider && !a.modelsTriedAt.IsZero() && (triedAt.IsZero() || a.modelsTriedAt.Before(triedAt)) {
 		triedAt = a.modelsTriedAt
@@ -507,7 +436,6 @@ func (a *Agent) catalogFor(provider string, freeOnly bool) []contract.CatalogMod
 	return entry.catalog(provider, freeOnly)
 }
 
-// listedModels: every model of a reading, whoever may ask for it.
 func listedModels(provider, output string) ([]contract.CatalogModel, error) {
 	free, err := ModelsFor(provider, output, true)
 	if err != nil {
@@ -547,7 +475,6 @@ func defaultModelFrom(l []contract.CatalogModel) string {
 	return ""
 }
 
-// windowOf: the context window the catalog gives for a model, 0 if unknown.
 func (a *Agent) windowOf(model string) int {
 	if model == "" {
 		return 0

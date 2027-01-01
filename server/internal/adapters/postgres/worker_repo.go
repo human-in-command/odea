@@ -15,10 +15,6 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-// Worker repository core: locking, system messages, breadcrumbs,
-// wakeups, guest gateways and encrypted secret expiry.
-
-// WorkerRepo implements the worker domain persistence contracts backed by PostgreSQL.
 type WorkerRepo struct {
 	pool    *pgxpool.Pool
 	lockSem chan struct{}
@@ -33,10 +29,8 @@ var (
 	_ workerports.SecretRepository       = (*WorkerRepo)(nil)
 )
 
-// NewWorkerRepo creates a WorkerRepo bound to pool.
 func NewWorkerRepo(pool *pgxpool.Pool) *WorkerRepo {
-	// Cap concurrent advisory-lock holders below half of the pool size so
-	// nested transactions inside worker ticks can never starve the pool.
+	// Caps advisory-lock holders below half the pool size: nested transactions in worker ticks must never starve the pool.
 	capLocks := 4
 	if pool != nil {
 		maxConns := int(pool.Config().MaxConns)
@@ -61,10 +55,8 @@ func (r *WorkerRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ri
 	return r
 }
 
-// WithAdvisoryLock acquires a PostgreSQL session advisory lock on a dedicated
-// pooled connection, executes fn, and unconditionally releases the lock and
-// connection before returning. Returns acquired=false when another worker
-// instance already holds lockKey.
+// Holds a session advisory lock on a dedicated connection, released before returning.
+// Returns acquired=false when another worker instance holds lockKey.
 func (r *WorkerRepo) WithAdvisoryLock(ctx context.Context, lockKey int64, fn func(ctx context.Context) error) (bool, error) {
 	if r.lockSem != nil {
 		select {
@@ -102,9 +94,7 @@ func (r *WorkerRepo) WithAdvisoryLock(ctx context.Context, lockKey int64, fn fun
 	return true, nil
 }
 
-// InsertSystemMessage inserts a system message into threadID if the thread is
-// open (or recording its own cold-close transition), and updates the thread's
-// last_message_id and last_activity_at.
+// Inserts only while the thread is open, or when it records its own cold-close transition.
 func (r *WorkerRepo) InsertSystemMessage(
 	ctx context.Context,
 	threadID int64,
@@ -189,8 +179,6 @@ func insertSystemMessage(
 	return msgID, true, nil
 }
 
-// GetThreadAudience loads the thread owner, team, and distinct participant
-// machines and users for EventBus fan-out.
 func (r *WorkerRepo) GetThreadAudience(ctx context.Context, threadID int64) (workerports.ThreadAudience, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	out := workerports.ThreadAudience{ThreadID: threadID}
@@ -246,7 +234,6 @@ func (r *WorkerRepo) GetThreadAudience(ctx context.Context, threadID int64) (wor
 	return out, rows.Err()
 }
 
-// InsertBreadcrumb inserts a delivery breadcrumb row.
 func (r *WorkerRepo) InsertBreadcrumb(
 	ctx context.Context,
 	toAgent int64,
@@ -273,7 +260,6 @@ func (r *WorkerRepo) InsertBreadcrumb(
 	return id, nil
 }
 
-// --- 1. Wakeups ---
 func (r *WorkerRepo) ListWakeupsOnClosedThreads(ctx context.Context) ([]workerports.WakeupRow, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	rows, err := querier.Query(ctx, `
@@ -476,7 +462,6 @@ func (r *WorkerRepo) StopWakeup(ctx context.Context, id int64, state, endReason 
 	return tag.RowsAffected() > 0, nil
 }
 
-// --- 2. Gateways ---
 func (r *WorkerRepo) ListGatewaysToWatch(ctx context.Context, horizon, since time.Time) ([]workerports.GatewayRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -538,7 +523,6 @@ func (r *WorkerRepo) GatewayNoticeAlreadyPosted(ctx context.Context, threadID, g
 	return exists, nil
 }
 
-// --- 3. Secrets ---
 func (r *WorkerRepo) ListPendingSecrets(ctx context.Context) ([]workerports.SecretCandidate, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `

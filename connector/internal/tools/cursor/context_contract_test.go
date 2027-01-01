@@ -1,10 +1,5 @@
 package cursor
 
-// the nature of cursor's context value — a CUMULATIVE value, checked at the
-// source (ContextAfterTurn adds up the tokens of each turn, a compaction is not
-// seen: 2.25 M was once displayed for a 1 M window). A cumulative value is never
-// compared to a window.
-
 import (
 	"testing"
 

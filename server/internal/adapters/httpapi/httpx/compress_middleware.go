@@ -9,11 +9,8 @@ import (
 	"sync"
 )
 
-// compressMinBytes: below this size gzip gains nothing, the response leaves as it is.
 const compressMinBytes = 1024
 
-// compressibleTypes are the media types that gzip makes lighter. Images, fonts, archives
-// and event streams are not listed and leave untouched.
 var compressibleTypes = map[string]bool{
 	"application/javascript":    true,
 	"application/json":          true,
@@ -30,9 +27,8 @@ var gzipWriters = sync.Pool{New: func() any {
 	return w
 }}
 
-// CompressMiddleware gzips the pages, scripts, styles and interface JSON for a client that
-// accepts it. A response that carries a secret (no-store), a partial content or an encoding
-// of its own is never touched.
+// Never touches a response that carries a secret (no-store), partial content or an encoding of
+// its own.
 func CompressMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !compressibleRequest(r) {
@@ -52,8 +48,8 @@ func CompressMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// compressibleRequest keeps the pages, the static files and the interface API, without the
-// sign-in routes. The agents' API keeps its exact bytes.
+// Pages, static files and the interface API are compressed; the agents' API keeps its exact
+// bytes.
 func compressibleRequest(r *http.Request) bool {
 	if r.Method != http.MethodGet || r.Header.Get("Range") != "" || r.Header.Get("Upgrade") != "" {
 		return false
@@ -65,8 +61,6 @@ func compressibleRequest(r *http.Request) bool {
 	return !strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/api/v3/ui/")
 }
 
-// acceptsGzip reads an Accept-Encoding header: gzip, or "*" when gzip is not named, with a
-// weight above zero.
 func acceptsGzip(header string) bool {
 	star := false
 	for _, part := range strings.Split(header, ",") {
@@ -93,8 +87,8 @@ type compressWriter struct {
 	status  int
 	held    []byte
 	decided bool
-	out     io.Writer    // where the bytes go once decided
-	gz      *gzip.Writer // nil once decided: the response leaves as it is
+	out     io.Writer
+	gz      *gzip.Writer
 }
 
 func (c *compressWriter) WriteHeader(code int) {
@@ -103,11 +97,11 @@ func (c *compressWriter) WriteHeader(code int) {
 		return
 	}
 	if c.status != 0 {
-		return // a second call, ignored as net/http does
+		return
 	}
 	c.status = code
 	if !c.compressible() {
-		_ = c.decide(false) // nothing is held yet, so nothing can fail
+		_ = c.decide(false)
 	}
 }
 
@@ -125,8 +119,7 @@ func (c *compressWriter) Write(p []byte) (int, error) {
 	return c.out.Write(p)
 }
 
-// compressible says whether the status and headers set by the handler allow compressing. A
-// response without a type is left to net/http, which finds it from the plain bytes.
+// A response without a type is left to net/http, which sniffs it from the plain bytes.
 func (c *compressWriter) compressible() bool {
 	h := c.Header()
 	mediaType, _, _ := strings.Cut(h.Get("Content-Type"), ";")
@@ -136,7 +129,6 @@ func (c *compressWriter) compressible() bool {
 		!strings.Contains(strings.ToLower(h.Get("Cache-Control")), "no-store")
 }
 
-// decide sends the header, compressed or not, then what was held.
 func (c *compressWriter) decide(compress bool) error {
 	c.decided = true
 	c.out = c.ResponseWriter
@@ -146,7 +138,7 @@ func (c *compressWriter) decide(compress bool) error {
 		h.Del("Content-Length")
 		h.Del("Accept-Ranges")
 		if tag := h.Get("ETag"); tag != "" && !strings.HasPrefix(tag, "W/") {
-			h.Set("ETag", "W/"+tag) // the bytes differ from the plain response
+			h.Set("ETag", "W/"+tag)
 		}
 		c.gz = gzipWriters.Get().(*gzip.Writer)
 		c.gz.Reset(c.ResponseWriter)
@@ -162,8 +154,7 @@ func (c *compressWriter) decide(compress bool) error {
 	return err
 }
 
-// Flush sends at once what the handler wrote: a response flushed while still held is live,
-// so it leaves uncompressed.
+// A response flushed while still held is live, so it leaves uncompressed.
 func (c *compressWriter) Flush() {
 	if !c.decided {
 		if c.status == 0 {
@@ -180,7 +171,6 @@ func (c *compressWriter) Flush() {
 // Unwrap gives http.ResponseController the deadlines of the connection.
 func (c *compressWriter) Unwrap() http.ResponseWriter { return c.ResponseWriter }
 
-// finish sends a response still held, which is short, or ends the compressed one.
 func (c *compressWriter) finish() {
 	if !c.decided && c.status != 0 {
 		_ = c.decide(false)

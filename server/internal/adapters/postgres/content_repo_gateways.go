@@ -1,8 +1,5 @@
 package postgres
 
-// ContentRepo gateways: lifecycle, guest message listing, row scanning and
-// gateway proposals.
-
 import (
 	"context"
 	"encoding/json"
@@ -225,8 +222,6 @@ func (r *ContentRepo) RearmGateway(ctx context.Context, threadID, gwID int64, ne
 	return r.GetGatewayByID(ctx, gwID)
 }
 
-// listGatewayMessagesSQL takes the thread, the ID to read after, the page size and
-// the last message before the guest's entry, null when the guest has the history.
 const listGatewayMessagesSQL = `
 		SELECT
 			msg.id, msg.kind, msg.content, msg.created_at,
@@ -346,8 +341,7 @@ func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, s
 	return out, nil
 }
 
-// scanGatewayMessage reads one row of listGatewayMessagesSQL, with the raw event
-// data and the causing agent the system line rewriting needs.
+// Returns the raw event data and the causing agent for the system line rewriting.
 func scanGatewayMessage(rows pgx.Rows, threadID int64, enc contentCrypto) (contentports.GatewayMessageRow, []byte, int64, error) {
 	var (
 		row           contentports.GatewayMessageRow
@@ -446,8 +440,6 @@ func scanGatewayRow(row gatewayRowScanner) (domain.GatewayRecord, error) {
 	return gw, nil
 }
 
-// --- Encrypted Secrets ---
-
 const gatewayProposalColumns = `id, thread_id, action, target_gateway_id, name, duration_h, include_history, permissions,
 	requester_agent_id, requester_session_id, requester_handle,
 	state, reason, gateway_id, created_at, decided_at, content_key_id`
@@ -542,8 +534,6 @@ func (r *ContentRepo) DecideGatewayProposal(ctx context.Context, id int64, state
 	return nil
 }
 
-// GatewayReplyTargetReadable reports whether messageID is a live message in
-// threadID visible past sinceMsgID.
 func (r *ContentRepo) GatewayReplyTargetReadable(ctx context.Context, threadID, messageID int64, sinceMsgID *int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var exists bool

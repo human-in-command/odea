@@ -107,8 +107,6 @@ func ProposalToJSON(p domain.BlockProposal) ProposalResponse {
 	}
 }
 
-// proposalDetailToJSON adds the block context to a proposal. A proposal is
-// stale when it is still open and its block moved past the version it targets.
 func ProposalDetailToJSON(p domain.BlockProposal, blockVersion int, decidedBy, diff *string) proposalDetailResponse {
 	return proposalDetailResponse{
 		ID:             p.ID,
@@ -134,9 +132,6 @@ func ProposalDetailToJSON(p domain.BlockProposal, blockVersion int, decidedBy, d
 	}
 }
 
-// proposalDiff is the unified diff a proposal brings against the block text it
-// was written from: the caption for an attachment, the content otherwise, and
-// none for an archive.
 func proposalDiff(p domain.BlockProposal, blockType string, baseContent, baseCaption *string) *string {
 	if p.Operation == "archive" {
 		return nil

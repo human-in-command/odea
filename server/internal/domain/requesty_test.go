@@ -4,11 +4,8 @@ import (
 	"testing"
 )
 
-// Requesty, served by OpenCode under the "requesty" provider, is a free-tier
-// account only: the server offers only the zero-cost models of its
-// whitelist, at basic only, a concurrent-requests refusal is a retry_at
-// wait rather than a failure, and a free-tier account is never treated as
-// ZDR.
+// Requesty is a free-tier account only: a free-tier account is never treated as ZDR.
+// A concurrent-requests refusal is a retry_at wait, not a failure.
 
 func TestOfferModelAllowedRequestyWhitelistOnly(t *testing.T) {
 	for _, ok := range [][2]string{
@@ -24,13 +21,13 @@ func TestOfferModelAllowedRequestyWhitelistOnly(t *testing.T) {
 	}
 	for _, no := range [][2]string{
 		{"requesty", "requesty/openai/gpt-5"},
-		{"requesty", "requesty/google/gemma-4-31b-it:free"}, // no `:free` form is whitelisted
+		{"requesty", "requesty/google/gemma-4-31b-it:free"},
 		{"requesty", "requesty/nvidia/nemotron-3-ultra-550b-a55b:free"},
 		{"requesty", "requesty/meta/muse-ember-1.1:free"},
-		{"requesty", "gemma-4-31b-it"}, // no provider path: what a machine declares completes it
+		{"requesty", "gemma-4-31b-it"},
 		{"requesty", "requesty/"},
 		{"requesty", ""},
-		{"kilo", "requesty/nvidia/nemotron-3-ultra-550b-a55b"}, // each whitelist stays with its provider
+		{"kilo", "requesty/nvidia/nemotron-3-ultra-550b-a55b"},
 		{"openrouter", "requesty/google/gemma-4-31b-it"},
 	} {
 		if OfferModelAllowed(no[0], no[1], AllowancePayerFree, AccessModeAPIKey) {
@@ -57,10 +54,7 @@ func requestyGridLines(t *testing.T, insts []Installation) map[string]AvailableM
 	return out
 }
 
-// The shipped Requesty grid: Gemma alone among the whitelisted models, named
-// outright (an exact line, like Kilo's GLM), at basic only. Named-outright
-// lines ship without any declaration, as bare names; OfferModelAllowed
-// holds them out of automatic selection until a machine declares them.
+// Named-outright lines ship without any declaration; OfferModelAllowed holds them out of automatic selection until a machine declares them.
 func TestRequestyGridRanksGemmaAlone(t *testing.T) {
 	wantIDs := map[string]bool{
 		"gemma-4-31b-it": true,
@@ -97,7 +91,7 @@ func TestRequestyGridRanksGemmaAlone(t *testing.T) {
 
 func TestRequestySessionLevels(t *testing.T) {
 	for i, id := range requestyDeclaredModels {
-		want := "" // whitelisted, launchable by name, never picked
+		want := ""
 		if i == 0 {
 			want = "basic"
 		}
@@ -105,16 +99,12 @@ func TestRequestySessionLevels(t *testing.T) {
 			t.Errorf("%s = %q, want %q", id, got, want)
 		}
 	}
-	// A non-whitelisted Requesty model has no level under OpenCode: naming
-	// it is the caller's explicit choice, never an automatic pick's — and
-	// the connector refuses it outright.
+	// Naming a non-whitelisted model is the caller's explicit choice, never an automatic pick; the connector refuses it outright.
 	if got := ResolveSessionLevel("opencode", "requesty/openai/gpt-5", "", nil, nil); got != "" {
 		t.Errorf("non-whitelisted requesty model level = %q, want none", got)
 	}
 }
 
-// An unmarked free account stays out of a project that requires zero data
-// retention; the owner's mark lets it in.
 func TestRequestyFreeAccountZDRFollowsTheOwnersMark(t *testing.T) {
 	accounts := []ToolAccount{
 		{ID: 7, Provider: "requesty", BillingTier: BillingTierFree},

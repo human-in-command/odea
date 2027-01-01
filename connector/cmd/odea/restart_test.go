@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// "service restarted" only if the new version answers.
 func TestRestartLine(t *testing.T) {
 	l, ok := restartLine("0.1.39", "0.1.39", true, "windows")
 	if !ok || l != "service restarted on the new version (0.1.39 answers on the socket)" {
@@ -38,7 +37,6 @@ func TestRestartLine(t *testing.T) {
 	}
 }
 
-// `odea state` says "connector absent".
 func TestConnectorMissingLine(t *testing.T) {
 	err := errors.New("no socket")
 	if l := connectorMissingLine(`C:\u\.odea\run\odea.sock`, err, false, 0, "windows"); l !=
@@ -56,8 +54,6 @@ func TestConnectorMissingLine(t *testing.T) {
 	}
 }
 
-// The instance that stops on the lock says whether the machine still has a
-// connector.
 func TestRefusedLockLine(t *testing.T) {
 	if l := refusedLockLine("/v", 38612, "0.1.39", true, "same version"); l !=
 		"another connector is already running on this machine (lock /v, pid 38612, version 0.1.39): stopping (same version)" {

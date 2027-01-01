@@ -862,6 +862,10 @@ cas('every session list stacks on a phone, so no "⋯" falls outside the screen'
   }
 });
 
+cas('the copy button of a strip stays in its action row, never over the close button', () => {
+  assert.match(CSS_SOURCES['css/copy.css'], /\.gs-strip-act > \.copy-b \{ position: static;/);
+});
+
 cas('usage-explore.css never uses --warn gold (reserved for humans)', () => {
   const css = readFileSync(STATIC + 'css/usage-explore.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.equal(/var\(--warn/.test(css), false, 'gold (--warn) is reserved for humans, never usage-explore.css');
@@ -978,6 +982,10 @@ cas('for-you-frieze.css lets a phone card take a left swipe: pan-y touch-action 
 
 cas('for-you-frieze.css keeps the Remind me menu on screen under 760px', () => {
   assert.match(CSS_SOURCES['css/for-you-frieze.css'], /@media \(max-width: 760px\) \{ \.pt-p2 \.p2-card \.pt-remind-menu \{ left: 0; transform: none; \} \}/);
+});
+
+cas('sessions-board.css keeps the phone state filters within the screen, scrolling inside their own row', () => {
+  assert.match(CSS_SOURCES['css/sessions-board.css'], /\.sb-states \.fb-seg \{[^}]*max-width: 100%;[^}]*overflow-x: auto;/);
 });
 
 cas('selected deck choice tinted fills keep WCAG AA contrast (>= 4.5:1) for --text across all palettes', () => {

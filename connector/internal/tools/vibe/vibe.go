@@ -1,22 +1,3 @@
-// Package vibe is the Mistral Vibe CLI adapter (`vibe --prompt`), spawned by
-// the connector on the machine owner's Mistral account.
-//
-// The lifecycle mirrors the other turn-based adapters: the connector declares
-// the session itself before the first turn under a provisional key (the spawn
-// job); a conversation only holds a process for the duration of a turn;
-// delivering messages means resuming the session (`--resume <uuid>`) with the
-// batch as the prompt; terminating means killing the turn's process tree and
-// refusing further resumes. A turn survives a connector restart (survival.go).
-//
-// Target interface: Mistral Vibe 3.x (`--output streaming`, `--output-dir`,
-// `--model`, `--auto-approve`, `--trust`, `--workdir`, `--resume`), with
-// automatic fallback for 2.22.x (where `--output-dir` and `--model` are absent:
-// model selection falls back to `VIBE_ACTIVE_MODEL`, and session ID / context /
-// token stats are read from `$VIBE_HOME/logs/session/*/meta.json`).
-//
-// Guard rails: only in an approved project (git repository or plain folder), never in the home directory or a
-// filesystem root, never outside a root confirmed in Odea, and never in a
-// repository not approved there.
 package vibe
 
 import (
@@ -32,21 +13,17 @@ import (
 
 const (
 	// Tool: the agent_type (the server's `vibe` sheet).
-	Tool = "vibe"
-	// Provider: the account provider behind Mistral Vibe.
+	Tool     = "vibe"
 	Provider = "mistral"
 )
 
 var (
 	// VersionRe: a version token from `vibe --version` (`vibe 2.22.0`, `vibe 3.1.5`).
 	VersionRe = regexp.MustCompile(`^[0-9][0-9A-Za-z._+~-]{0,39}$`)
-	// SessionRe: a Vibe session identifier (UUID).
 	SessionRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	// KeyRe: a session key — the provisional spawn job, or a Vibe session UUID.
-	KeyRe = regexp.MustCompile(`^(vibe-[0-9]+-[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`)
+	KeyRe     = regexp.MustCompile(`^(vibe-[0-9]+-[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`)
 )
 
-// discardedEnv: variables that must not leak from the connector into a turn.
 var discardedEnv = []string{
 	"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
 	"ODEA_REPO", "ODEA_ROLE", "ODEA_VIBE_",
@@ -63,8 +40,6 @@ func agentCandidates(goos, home string) []string {
 	return []string{filepath.Join(home, ".local", "bin", "vibe")}
 }
 
-// Gaps: contract.ToolGaps — how Mistral Vibe's instructions differ from Odea
-// for a spawned headless session.
 func (*Agent) Gaps() []contract.Gap {
 	return []contract.Gap{
 		{
@@ -76,15 +51,12 @@ func (*Agent) Gaps() []contract.Gap {
 	}
 }
 
-// OnPlanExhausted: contract.ReportsExhaustedPlan — callback invoked when a turn
-// fails on HTTP 429 or exhausted Mistral quota.
 func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {
 	a.mu.Lock()
 	a.onPlan = fn
 	a.mu.Unlock()
 }
 
-// reportRateLimit: reports a 429 or quota exhaustion on Mistral to Odea at once.
 func (a *Agent) reportRateLimit(conv *conversation, r Result) {
 	window, resumed, ok := r.QuotaWindow(time.Now())
 	if !ok {
@@ -111,23 +83,19 @@ func (a *Agent) reportRateLimit(conv *conversation, r Result) {
 	scoped(event)
 }
 
-// NextUTCMidnight (pure): next UTC midnight.
 func NextUTCMidnight(now time.Time) time.Time {
 	y, m, d := now.UTC().Date()
 	return time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC)
 }
 
-// cliCaps: optional flags supported by the installed `vibe` CLI, detected from
-// `vibe --help` (3.x ships `--output-dir`, `--model`, and `--thinking`; 2.22.x
-// does not).
+// Optional flags of the installed vibe CLI, detected from `vibe --help`: 3.x ships --output-dir, --model and --thinking; 2.22.x does not.
 type cliCaps struct {
 	OutputDir    bool
 	ModelFlag    bool
 	ThinkingFlag bool
 }
 
-// parseVersion (pure): first version-like token in `vibe --version` output
-// (handles both `vibe 2.22.0` / `vibe 3.1.5` and bare `3.1.5`).
+// Handles `vibe 3.1.5` and a bare `3.1.5`.
 func parseVersion(out string) string {
 	for _, f := range strings.Fields(out) {
 		if VersionRe.MatchString(f) {
@@ -137,7 +105,6 @@ func parseVersion(out string) string {
 	return ""
 }
 
-// parseHelpCaps (pure): detects 3.x programmatic flags from `vibe --help`.
 func parseHelpCaps(out string) cliCaps {
 	return cliCaps{
 		OutputDir:    strings.Contains(out, "--output-dir"),
@@ -146,7 +113,6 @@ func parseHelpCaps(out string) cliCaps {
 	}
 }
 
-// firstFile: the first candidate that is a regular file.
 func firstFile(candidates []string) string {
 	for _, c := range candidates {
 		if c != "" && machine.IsRegularFile(c) {
@@ -184,7 +150,6 @@ func (v *versionCache) read(binary string, readVer func() string, readCaps func(
 	return v.version, v.caps
 }
 
-// versionOf: `<binary> --version`, the version token.
 func versionOf(binary string) string {
 	cmd, end := machine.CommandWithTimeout(20*time.Second, binary, "--version")
 	defer end()
@@ -196,7 +161,6 @@ func versionOf(binary string) string {
 	return parseVersion(string(out))
 }
 
-// helpCapsOf: `<binary> --help`, inspected for 3.x flags without connecting.
 func helpCapsOf(binary string) cliCaps {
 	cmd, end := machine.CommandWithTimeout(20*time.Second, binary, "--help")
 	defer end()

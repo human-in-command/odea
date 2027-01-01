@@ -29,15 +29,11 @@ func computerPersonal() string {
 	return ""
 }
 
-// errNoRelay: the detached relay is not set up here (neither Linux nor Windows,
-// no scope on Linux, binary not found, tests without offService) — the engine starts
-// inside the service, as before, without a word.
+// No detached relay here: the engine starts inside the service, as before.
 var errNoRelay = errors.New("no relay here")
 
-// startEngine: the engine through its detached relay when the machine knows how to
-// take it out of the service group — it will survive a restart of the connector, the
-// resumed connector will re-adopt it —, otherwise through direct pipes, as always
-// (macOS, fallback).
+// Through its detached relay when the machine can take it out of the service group: it survives a restart of the connector,
+// which re-adopts it. Otherwise direct pipes (macOS, fallback).
 func (z *ZCode) startEngine(cfg SentinelConfig, folder string) (EngineHold, error) {
 	if c, err := z.setEngineRelay(cfg, folder); err == nil {
 		return c, nil
@@ -59,12 +55,8 @@ func (z *ZCode) enginePaths(folder string) (socket, errs, journal string, err er
 	return base + ".sock", base + ".err", base + ".relais.log", nil
 }
 
-// setEngineRelay: start `agora __relais-zcode` outside the service (the engine in
-// its care), wait for its socket, connect to it. The registry keeps the relay
-// identity (pid + start): the resumed connector will distinguish a live relay from a
-// recycled pid. Outside the service: on Linux, in a systemd scope; on Windows,
-// detached without a console (startRelay) — the restart of the scheduled task
-// only stops the connector, and it is through its pipes that the engine died.
+// Outside the service (Linux: systemd scope; Windows: detached), the engine survives a restart of the connector:
+// without it, the engine dies with the pipes that the restart cuts. The identity (pid + start) tells a live relay from a recycled pid.
 func (z *ZCode) setEngineRelay(cfg SentinelConfig, folder string) (*Client, error) {
 	system := z.machine.Name()
 	if z.holding.offService == nil || (system != "linux" && system != "windows") {
@@ -82,13 +74,8 @@ func (z *ZCode) setEngineRelay(cfg SentinelConfig, folder string) (*Client, erro
 	argv := []string{self, "__relais-zcode", "--socket", socket, "--erreurs", errs,
 		"--journal", relayJournal, "--"}
 	argv = append(argv, engine...)
-	// a UNIQUE unit name per relay. The former fixed name
-	// (odea-zcode-<directory hash>) was refused by systemd as long as a scope of the
-	// same name lived — and a process left in the old scope (a `python3 -m http.server`
-	// started by a session, orphaned for days) kept it open for days: the relay of this
-	// directory no longer started, its engine fell back into the service and died at
-	// each restart. Windows: neither scope nor unit, the exit is played on the creation
-	// flags (startRelay).
+	// A UNIQUE unit name per relay: a former fixed name was refused by systemd while an orphan left by a session kept the
+	// old scope open for days. Windows: no scope; the exit is played on the creation flags (startRelay).
 	unit, cmdArgv := "", argv
 	if system == "linux" {
 		unit = relayUnit(folder)
@@ -136,11 +123,8 @@ func (z *ZCode) setEngineRelay(cfg SentinelConfig, folder string) (*Client, erro
 	return c, nil
 }
 
-// cutRelay: stop the relay of an engine, identified by pid AND start (never a
-// recycled pid). Where stopping is ported (Linux): SIGTERM — the relay cuts its
-// engine cleanly —, then SIGKILL. On Windows, where machine.Stop refuses: the
-// whole tree (relay, engine, MCP) through `taskkill /T /F` (killGroupOf), the
-// identity checked just before.
+// Identified by pid AND start (never a recycled pid). Linux: SIGTERM (the relay cuts its engine cleanly), then SIGKILL.
+// Windows, where machine.Stop refuses: the whole tree through `taskkill /T /F` (killGroupOf), identity checked before.
 func (z *ZCode) cutRelay(folder string, pid int, start string) {
 	if z.machine.Name() != "windows" {
 		if _, err := machine.Stop(z.machine, pid, start, time.Duration(cutTimeout.Load())); err != nil {
@@ -163,8 +147,7 @@ func relayUnit(folder string) string {
 		strconv.FormatInt(time.Now().UnixNano(), 36))
 }
 
-// waitPath: the path exists — anything, a Unix socket is not a regular file —
-// or timeout expired.
+// Any kind of path counts: a Unix socket is not a regular file.
 func waitPath(path string, timeout time.Duration) error {
 	end := time.Now().Add(timeout)
 	for {

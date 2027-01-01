@@ -1,10 +1,5 @@
 package opencode
 
-// The opencode hooks of the shared base (tools/turnspine) — what differs per
-// tool: a new conversation, the facts read from OpenCode's output, resumable
-// or not, preparing a turn, and the declared options (watcher, cold-start retry,
-// quota window). The core reads them from its own fields.
-
 import (
 	"strconv"
 	"strings"
@@ -23,11 +18,9 @@ var (
 	_ contract.Delivery                   = (*turnspine.Queue[*conversation])(nil)
 )
 
-// SpineFirstPending: no OpenCode session attached yet — a readopted first turn
-// must await its result.
+// No OpenCode session attached yet: a readopted first turn must await its result.
 func (c *conversation) SpineFirstPending() bool { return c == nil || c.Conversation == "" }
 
-// newConv: a fresh opencode conversation for a spawn job.
 func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking string) *conversation {
 	c := &conversation{
 		Record:          turnspine.NewRecord(job, job, root, strings.TrimSpace(l.Repository), l.Role, model),
@@ -44,16 +37,13 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 	c.SetSpineAccess(l.Access())
 	c.SetSpineAwaitsFirst(true)
 	if l.BriefMsg > 0 {
-		// Marked delivered before DeclareLaunch opens delivery so OpenDelivery ->
-		// ResumeAcks moves it into q.acked synchronously before the stream can
-		// deliver the brief message a second time.
+		// Marked delivered before DeclareLaunch opens delivery: the stream must not
+		// deliver the brief a second time.
 		c.SetSpineAcks([]string{strconv.FormatInt(l.BriefMsg, 10)})
 	}
 	return c
 }
 
-// collectFacts: parses the turn's JSON events, then records the session and
-// usage on the conversation — the verdict itself is the base's Classify.
 func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Facts {
 	r := ParseOutput(output)
 	a.noteResult(c, r, output)
@@ -89,17 +79,14 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 	return f
 }
 
-// stoppedOnPlan (pure): the adapter stopped the turn because its plan is
-// exhausted. The silent-watch stop is left out: nothing was refused there, the
-// turn only stalled, and it keeps its report as before.
+// The silent-watch stop is left out: nothing was refused there, the turn only
+// stalled and keeps its report.
 func stoppedOnPlan(message string) bool {
 	s := strings.ToLower(strings.TrimSpace(message))
 	return strings.HasPrefix(s, stoppedByConnector) && s != strings.ToLower(silentTurnMessage) &&
 		!contract.ModelGone(s) && planExhausted(s)
 }
 
-// turnProvider: the provider reported for a turn of the conversation — that of
-// the spawn, else the model's prefix, else the free default.
 func (a *Agent) turnProvider(c *conversation) string {
 	if c == nil {
 		return FreeProvider
@@ -113,14 +100,10 @@ func (a *Agent) turnProvider(c *conversation) string {
 	return FreeProvider
 }
 
-// resumable: an OpenCode session is attached — the next message resumes it.
 func (a *Agent) resumable(c *conversation) bool {
 	return a.conversationOf(c) != ""
 }
 
-// prepareTurn: the opencode pre-flight of a batch turn — the shared checks,
-// then one `opencode run --session <ses_…>` process per batch, in the repo,
-// with the session identity in its environment.
 func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
 	empty := turnspine.TurnPrep[*conversation]{}
 	c, folder, bin, name, ok, outcome := turnspine.PreTurnChecked(&a.Core, key)
@@ -162,9 +145,8 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env}, 0, true
 }
 
-// firstRetry: the cold-start retry of the first turn — a transient 502/503
-// while the endpoint warms up is retried with the same command, within the
-// conversation's cold-start margin.
+// A transient 502/503 while the endpoint warms up is retried with the same
+// command, within the cold-start margin.
 func (a *Agent) firstRetry(c *conversation, output, _ string, attempt int, startedAt time.Time) time.Duration {
 	if c == nil || c.coldStartMargin <= 0 {
 		return 0
@@ -184,14 +166,11 @@ func (a *Agent) firstRetry(c *conversation, output, _ string, attempt int, start
 	return delay
 }
 
-// watchTurnHook: the declared watcher of the base — the silence watcher
-// lives whole in silence.go.
 func (a *Agent) watchTurnHook(c *conversation, ev *persistedTurn) {
 	a.openCount(c, ev)
 	go a.watchTurn(c, ev)
 }
 
-// quotaReportHook: the declared quota window of the base.
 func (a *Agent) quotaReportHook(c *conversation, f turnspine.Facts) (string, string, time.Time, string, bool) {
 	return quotaReport(c, f.RateLimited, f.ErrMessage, time.Now())
 }

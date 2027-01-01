@@ -78,9 +78,6 @@ func TestSwapPathCase(t *testing.T) {
 	}
 }
 
-// The probe answers for the filesystem the folder lives on: a swapped-case path
-// that reaches the same folder says the machine ignores case; a swapped-case path
-// that reaches nothing says it matters.
 func TestPathCaseInsensitiveFollowsTheFilesystem(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "CaseProbe")
 	if err := os.Mkdir(dir, 0o755); err != nil {

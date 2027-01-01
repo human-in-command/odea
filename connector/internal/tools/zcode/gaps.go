@@ -2,9 +2,8 @@ package zcode
 
 import "odea/connector/internal/contract"
 
-// Gaps: contract.ToolGaps — what ZCode says differently from Odea: it marks
-// each message of its box "For reference only", dates its envelopes in UTC and
-// offers its own SendMessage.
+// What ZCode says differently from Odea: it marks each message of its box "For reference only", dates its envelopes
+// in UTC and offers its own SendMessage.
 func (*ZCode) Gaps() []contract.Gap {
 	return []contract.Gap{
 		{When: contract.GapLaunched,
@@ -18,9 +17,7 @@ func (*ZCode) Gaps() []contract.Gap {
 	}
 }
 
-// IdleWakeup: contract.PartialWakeup — at rest, a conversation the connector
-// spawned is restarted by it (zcode --resume); the others receive through their
-// watch.
+// At rest, a conversation the connector spawned is restarted by it (zcode --resume); the others receive through their watch.
 func (z *ZCode) IdleWakeup(key string) string {
 	if z.WokenByConnector(key) {
 		return ""

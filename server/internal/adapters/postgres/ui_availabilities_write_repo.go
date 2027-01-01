@@ -26,7 +26,6 @@ func formatAvailabilityExpiryPtr(t *time.Time) *string {
 	return &formatted
 }
 
-// ResolveOwnedAgentByID resolves a non-human agent owned by userID by its numeric ID.
 func (r *UIRepo) ResolveOwnedAgentByID(ctx context.Context, userID, agentID int64) (uiports.UIOwnedAgentRow, error) {
 	var out uiports.UIOwnedAgentRow
 	err := r.q(ctx).QueryRow(ctx, `
@@ -44,7 +43,6 @@ func (r *UIRepo) ResolveOwnedAgentByID(ctx context.Context, userID, agentID int6
 	return out, nil
 }
 
-// ResolveOwnedAgentByHandle resolves a non-human agent owned by userID by agent name and machine name.
 func (r *UIRepo) ResolveOwnedAgentByHandle(ctx context.Context, userID int64, agentName, machineName string) (uiports.UIOwnedAgentRow, error) {
 	var out uiports.UIOwnedAgentRow
 	err := r.q(ctx).QueryRow(ctx, `
@@ -62,7 +60,6 @@ func (r *UIRepo) ResolveOwnedAgentByHandle(ctx context.Context, userID int64, ag
 	return out, nil
 }
 
-// ListOpenSessionsForAgent returns all non-ended sessions belonging to an agent ordered newest-first.
 func (r *UIRepo) ListOpenSessionsForAgent(ctx context.Context, agentID int64) ([]uiports.UIOpenAgentSessionRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, code, COALESCE(role, '')
@@ -89,7 +86,6 @@ func (r *UIRepo) ListOpenSessionsForAgent(ctx context.Context, agentID int64) ([
 	return out, nil
 }
 
-// IsLiaisonSessionConflicting reports whether sessionID is already assigned to another active availability.
 func (r *UIRepo) IsLiaisonSessionConflicting(ctx context.Context, sessionID, exceptAvailabilityID int64) (bool, error) {
 	var conflict bool
 	err := r.q(ctx).QueryRow(ctx, `
@@ -104,7 +100,6 @@ func (r *UIRepo) IsLiaisonSessionConflicting(ctx context.Context, sessionID, exc
 	return conflict, nil
 }
 
-// HasActiveAvailability reports whether an agent already has a non-revoked availability for a team.
 func (r *UIRepo) HasActiveAvailability(ctx context.Context, agentID, teamID int64) (bool, error) {
 	var exists bool
 	err := r.q(ctx).QueryRow(ctx, `
@@ -119,7 +114,6 @@ func (r *UIRepo) HasActiveAvailability(ctx context.Context, agentID, teamID int6
 	return exists, nil
 }
 
-// GetAvailabilityForMutation loads an active availability authorized for mutation by userID.
 func (r *UIRepo) GetAvailabilityForMutation(ctx context.Context, userID, availabilityID int64) (uiports.UIAvailabilityMutationRow, error) {
 	var out uiports.UIAvailabilityMutationRow
 	err := r.q(ctx).QueryRow(ctx, `
@@ -138,7 +132,6 @@ func (r *UIRepo) GetAvailabilityForMutation(ctx context.Context, userID, availab
 	return out, nil
 }
 
-// GetLiaisonLaunchContext loads agent, machine, team, organization, and owner display details for liaison spawn.
 func (r *UIRepo) GetLiaisonLaunchContext(ctx context.Context, userID, agentID, teamID int64) (uiports.UILiaisonLaunchContextRow, error) {
 	var out uiports.UILiaisonLaunchContextRow
 	err := r.q(ctx).QueryRow(ctx, `
@@ -167,7 +160,6 @@ func (r *UIRepo) GetLiaisonLaunchContext(ctx context.Context, userID, agentID, t
 	return out, nil
 }
 
-// CreateAvailabilityTx inserts a new availability and records an availability.grant audit entry.
 func (r *UIRepo) CreateAvailabilityTx(ctx context.Context, p uiports.CreateAvailabilityTxParams) (int64, error) {
 	var avID int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
@@ -191,7 +183,6 @@ func (r *UIRepo) CreateAvailabilityTx(ctx context.Context, p uiports.CreateAvail
 	return avID, err
 }
 
-// UpdateAvailabilityTx updates an active availability and records an availability.update audit entry.
 func (r *UIRepo) UpdateAvailabilityTx(ctx context.Context, p uiports.UpdateAvailabilityTxParams) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		if _, err := r.q(txCtx).Exec(txCtx, `
@@ -213,7 +204,6 @@ func (r *UIRepo) UpdateAvailabilityTx(ctx context.Context, p uiports.UpdateAvail
 	})
 }
 
-// RevokeAvailabilityTx revokes an availability, releases takes, removes team thread participations, announces withdrawals, and audits.
 func (r *UIRepo) RevokeAvailabilityTx(ctx context.Context, p uiports.RevokeAvailabilityTxParams) ([]int64, error) {
 	var threadsLeft []int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
@@ -266,7 +256,6 @@ func (r *UIRepo) RevokeAvailabilityTx(ctx context.Context, p uiports.RevokeAvail
 	return threadsLeft, err
 }
 
-// GetOpenSessionCode returns the session code and true when sessionID exists and is still open.
 func (r *UIRepo) GetOpenSessionCode(ctx context.Context, sessionID int64) (string, bool, error) {
 	var code string
 	var endedAt *time.Time
@@ -285,7 +274,6 @@ func (r *UIRepo) GetOpenSessionCode(ctx context.Context, sessionID int64) (strin
 	return code, true, nil
 }
 
-// SetMachineLaunchesElsewhereTx updates a machine's launches_elsewhere flag and records an audit entry.
 func (r *UIRepo) SetMachineLaunchesElsewhereTx(ctx context.Context, actorUserID, machineID int64, allow bool, now time.Time) (bool, error) {
 	var updated bool
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {

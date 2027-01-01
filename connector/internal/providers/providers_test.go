@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// Expected values recorded once with agora_fournisseurs.py.
 func TestPureReads(t *testing.T) {
 	key := "account-provider:coding-plan:account:zai-individual-coding-plan:account:"
 	if ZaiAccountID([]string{key + "AbC%2Dx:api-key", "autre"}) != "abc-x" ||
@@ -28,7 +27,6 @@ func TestPureReads(t *testing.T) {
 	if _, fiab := ZaiWindows(&ZaiQuotaSnapshot{Limits: map[string]*ZaiLimit{}}); fiab != contract.Assumed {
 		t.Errorf("estimation locale : %q", fiab)
 	}
-	// Silent API -> no window, the reason is the returned error.
 	silentOne := &ZaiQuotaSnapshot{Errors: []string{"API quota : HTTP 503"}}
 	if fen, _ := ZaiWindows(silentOne); len(fen) != 0 {
 		t.Errorf("API muette : %+v", fen)
@@ -42,7 +40,6 @@ func TestPureReads(t *testing.T) {
 }
 
 func TestAnthropicLimitsAndFallback(t *testing.T) {
-	// Structured `limits` array with weekly_all and scoped Fable limit, null five_hour.
 	body := []byte(`{
 		"five_hour": null,
 		"seven_day": {"utilization": 74.0, "resets_at": "2026-12-03T05:00:00Z"},
@@ -62,7 +59,6 @@ func TestAnthropicLimitsAndFallback(t *testing.T) {
 		t.Errorf("fable mismatch: %+v", got[1])
 	}
 
-	// Fallback when `limits` is absent.
 	legacy := []byte(`{
 		"seven_day": {"utilization": 50, "resets_at": "2026-12-03T05:00:00Z"},
 		"seven_day_opus": {"utilization": 20, "resets_at": "2026-12-03T05:00:00Z"}
@@ -74,8 +70,6 @@ func TestAnthropicLimitsAndFallback(t *testing.T) {
 }
 
 func TestAnthropicWindowsEdgeCases(t *testing.T) {
-	// Zero utilization is valid; string/negative/null/missing utilization is ignored;
-	// false/0/null resets_at becomes empty, numeric resets_at becomes string.
 	edge := []byte(`{
 		"five_hour": {"utilization": 0, "resets_at": null},
 		"limits": [
@@ -99,8 +93,6 @@ func TestAnthropicWindowsEdgeCases(t *testing.T) {
 		t.Errorf("seven_day_opus fallback mismatch: %+v", got[1])
 	}
 
-	// Non-list `limits` must not break five_hour or seven_day fallback;
-	// `{}` / `[]` resets_at yields "", and `true` yields "True".
 	nonList := []byte(`{
 		"five_hour": {"utilization": 22, "resets_at": {}},
 		"limits": "unexpected-string",

@@ -103,7 +103,6 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		machinesOut, allToolAccounts, readUnread = h.assembleMachinesOverview(r.Context(), actor, contextMode, now, snap, marksByAccount)
-		// the snapshot and the overview read the same parts: each failed read is named once
 		merged := machinesapp.NewUnreadParts(h.deps.Logger)
 		merged.Add(snap.Unread...)
 		merged.Add(readUnread...)
@@ -131,7 +130,7 @@ func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Act
 	allToolAccounts := buildOverviewToolAccounts(now, snap, idx, marksByAccount)
 
 	machinesOut := make([]machineOverviewJSON, 0, len(snap.Machines))
-	var machIdx *domain.ProjectIndex // loaded on first need, under a context filter
+	var machIdx *domain.ProjectIndex
 	unread := machinesapp.NewUnreadParts(h.deps.Logger)
 	for _, mr := range snap.Machines {
 		detail := snap.DetailsByMachine[mr.ID]
@@ -167,8 +166,7 @@ func buildOverviewMachineIndexes(snap machinesapp.MachinesOverviewSnapshot) *mac
 		if idx.choicesByMachine[c.MachineID][nk] == nil {
 			idx.choicesByMachine[c.MachineID][nk] = make(map[string]string)
 		}
-		// Path kinds are indexed by their RepoPathKey: two spellings of one
-		// Windows folder are one row, the latest decision wins (ORDER BY).
+		// Two spellings of one Windows folder are one row; the latest decision wins (ORDER BY).
 		ck := httpx.ChoiceIndexKey(nk, c.Key)
 		idx.choicesByMachine[c.MachineID][nk][ck] = ns
 		if nk == "tool" && strings.TrimSpace(c.DecidedBy) != "" {
@@ -456,7 +454,6 @@ func buildOverviewToolAccountMachines(ta machinesports.OverviewToolAccountRow, d
 func buildToolAccountMachineEntry(ta machinesports.OverviewToolAccountRow, mn string, machine apiv3.AccountMachine, decl apiv3.Capabilities, idx *machinesOverviewIndexes, attached bool) (toolAccountMachineEntryJSON, string) {
 	toolsList := make([]string, 0)
 	var rawTools []json.RawMessage
-	// Tools that are not a list give none.
 	_ = json.Unmarshal(machine.Tools, &rawTools)
 	for _, rtItem := range rawTools {
 		var s string
@@ -496,9 +493,6 @@ func buildToolAccountMachineEntry(ta machinesports.OverviewToolAccountRow, mn st
 	return entry, st
 }
 
-// NormalizeInstallationDeclarationModels normalizes installation model
-// declarations and computes ranks. The normalized list is nil when no entry is
-// a model object with an identifier.
 func NormalizeInstallationDeclarationModels(declared []json.RawMessage, tool string) (json.RawMessage, map[string]modelDescriptionJSON) {
 	descs := make(map[string]modelDescriptionJSON)
 	normalized := make([]installationModelJSON, 0, len(declared))

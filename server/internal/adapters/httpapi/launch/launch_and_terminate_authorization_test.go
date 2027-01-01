@@ -73,19 +73,19 @@ func TestWave1Lot1A_ZDRLaunchHandoffDepositMetrics(t *testing.T) {
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
 
 	// Launch codex (unmarked) on private-app (client_zdr=true) -> 409 client_zdr_required.
-	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/sessions/launch", map[string]any{
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine": "workstation", "tool": "codex", "repository": "private-app", "role": "worker",
 	}, h.OpHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusConflict, apiv3.RefusalCode("client_zdr_required"))
 
 	// Launch codex on public-oss -> 201 Created.
-	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/sessions/launch", map[string]any{
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine": "workstation", "tool": "codex", "repository": "public-oss", "role": "worker",
 	}, h.OpHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
 
 	// Launch claude-code (ZDR-marked anthropic) on private-app -> 201 Created.
-	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/sessions/launch", map[string]any{
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine": "workstation", "tool": "claude-code", "repository": "private-app", "role": "worker",
 	}, h.OpHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")

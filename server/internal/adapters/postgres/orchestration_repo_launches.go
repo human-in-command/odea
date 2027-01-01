@@ -1,8 +1,5 @@
 package postgres
 
-// OrchestrationRepo launches: launch threads, briefs and system messages, liaison
-// linking, spawned session auto-join, launch approvals and arbitration records.
-
 import (
 	"context"
 	"errors"
@@ -111,8 +108,6 @@ func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID 
 	return threadID, nil
 }
 
-// resolveLaunchBriefAuthor resolves the brief's author agent (and session), bootstrapping
-// the operator's human agent when missing.
 func resolveLaunchBriefAuthor(ctx context.Context, query Querier, actor domain.Actor, ownerUserID int64, thOwner *int64, now time.Time) (int64, *int64, error) {
 	var authorAgentID int64
 	var authorSessionID *int64
@@ -142,8 +137,6 @@ func resolveLaunchBriefAuthor(ctx context.Context, query Querier, actor domain.A
 	return authorAgentID, authorSessionID, nil
 }
 
-// ensureLaunchBriefHumanAgent creates the interface machine and human agent of an
-// operator posting a launch brief without an agent yet.
 func ensureLaunchBriefHumanAgent(ctx context.Context, query Querier, actor domain.Actor, uid int64, now time.Time) (int64, *int64, error) {
 	var machID int64
 	mErr := query.QueryRow(ctx, `
@@ -213,7 +206,6 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 		return 0, fmt.Errorf("fingerprints launch brief for thread %d: %w", threadID, err)
 	}
 
-	// Reuse an identical brief already posted in this thread by the same requester.
 	var existingMsgID int64
 	dupErr := query.QueryRow(ctx, `
 		SELECT (a.parameters->>'`+apiv3.ParamBriefMessageID+`')::bigint
@@ -252,6 +244,9 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 	if _, err := query.Exec(ctx, `UPDATE threads SET last_activity_at = GREATEST(last_activity_at, $2) WHERE id = $1`, threadID, now); err != nil {
 		return 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
 	}
+	if err := advanceThreadLastMessage(ctx, query, threadID, msgID); err != nil {
+		return 0, err
+	}
 	return msgID, nil
 }
 
@@ -270,6 +265,9 @@ func (r *OrchestrationRepo) insertLaunchSystemMessage(ctx context.Context, query
 	}
 	if _, err := query.Exec(ctx, `UPDATE threads SET last_activity_at = GREATEST(last_activity_at, $2) WHERE id = $1`, threadID, now); err != nil {
 		return 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
+	}
+	if err := advanceThreadLastMessage(ctx, query, threadID, msgID); err != nil {
+		return 0, err
 	}
 	return msgID, nil
 }
@@ -367,9 +365,7 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 		return false, 0, nil
 	}
 
-	// Keep reads_from = 0 so the spawned session can read prior thread history.
-	// Seed thread_receipts instead to prevent historical push replay while still
-	// delivering the launch brief.
+	// reads_from stays 0 so the spawned session can read prior history; thread_receipts is seeded instead to stop historical push replay.
 	tag, err := query.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
 		VALUES ($1, $2, $3, 'member', $4, $5, 0)
@@ -400,8 +396,7 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 		return false, 0, fmt.Errorf("seed thread receipt for spawned session %d thread %d: %w", sessionID, threadID, err)
 	}
 
-	// Rewind the new session's inbox message cursor just before the brief so
-	// the brief itself is delivered while older messages remain skipped.
+	// Cursor rewound just before the brief: the brief is delivered, older messages stay skipped.
 	if briefMessageID > 0 {
 		if _, err := query.Exec(ctx, `
 			UPDATE sessions
@@ -420,9 +415,7 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	return true, msgID, nil
 }
 
-// GetLaunchApproval implements ports.LaunchApprovalRepository. Participation
-// uses the same rule as MessagingRepo.FindParticipant: an agent-level row, or
-// a row bound to the launching session.
+// Participation follows MessagingRepo.FindParticipant: an agent-level row, or a row bound to the launching session.
 func (r *OrchestrationRepo) GetLaunchApproval(ctx context.Context, messageID, launcherAgentID int64, launcherSessionID *int64) (domain.LaunchApproval, error) {
 	out := domain.LaunchApproval{MessageID: messageID}
 	if messageID <= 0 {
@@ -474,8 +467,7 @@ func (r *OrchestrationRepo) GetLaunchApproval(ctx context.Context, messageID, la
 	return out, nil
 }
 
-// ConsumeLaunchApproval implements ports.LaunchApprovalRepository: the
-// primary key on max_level_approvals.message_id makes the spend single-use.
+// The primary key on max_level_approvals.message_id makes the spend single-use.
 func (r *OrchestrationRepo) ConsumeLaunchApproval(ctx context.Context, messageID int64, purpose string, actionID, handoffID, agentID, sessionID *int64, now time.Time) (bool, error) {
 	query := QuerierFromContext(ctx, r.pool)
 	tag, err := query.Exec(ctx, `
@@ -523,15 +515,11 @@ func (r *OrchestrationRepo) RecordArbitrationDecision(ctx context.Context, entry
 	return nil
 }
 
-// FailSpawnAction marks a spawn failed even after it was reported done: its
-// first turn failed. False when it had already failed.
+// A spawn can fail after it was reported done, when its first turn fails.
 func (r *OrchestrationRepo) FailSpawnAction(ctx context.Context, actionID int64, result []byte, now time.Time) (bool, error) {
 	return failSpawnActionTx(ctx, r.pool, r.crypto, actionID, result, now)
 }
 
-// ThreadForWakeFailure returns the open thread that last moved among those of
-// a session, or 0 when it has none or when one of them already says that the
-// session cannot be woken and it has not written anywhere since.
 func (r *OrchestrationRepo) ThreadForWakeFailure(ctx context.Context, sessionID int64) (int64, error) {
 	query := QuerierFromContext(ctx, r.pool)
 	var threadID int64
@@ -565,4 +553,11 @@ func (r *OrchestrationRepo) ThreadForWakeFailure(ctx context.Context, sessionID 
 		return 0, fmt.Errorf("thread for wake failure of session %d: %w", sessionID, err)
 	}
 	return threadID, nil
+}
+
+func advanceThreadLastMessage(ctx context.Context, query Querier, threadID, msgID int64) error {
+	if _, err := query.Exec(ctx, `UPDATE threads SET last_message_id = GREATEST(COALESCE(last_message_id, 0), $2) WHERE id = $1`, threadID, msgID); err != nil {
+		return fmt.Errorf("update thread %d last_message_id: %w", threadID, err)
+	}
+	return nil
 }

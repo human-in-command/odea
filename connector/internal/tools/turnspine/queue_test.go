@@ -112,7 +112,7 @@ func newFakeHooks() *fakeHooks {
 func (h *fakeHooks) SpineLock()                        { h.mu.Lock() }
 func (h *fakeHooks) SpineUnlock()                      { h.mu.Unlock() }
 func (h *fakeHooks) SpineJournal(string, ...any)       {}
-func (h *fakeHooks) SpineInBackground(fn func())       { fn() } // synchronous: deterministic
+func (h *fakeHooks) SpineInBackground(fn func())       { fn() }
 func (h *fakeHooks) SpinePersist()                     {}
 func (h *fakeHooks) SpineGoos() string                 { return "linux" }
 func (h *fakeHooks) SpineMachine() contract.Machine    { return nil }
@@ -169,7 +169,6 @@ func TestQueueDeliverDedupsAndEnters(t *testing.T) {
 	if len(h.batches) != 1 || len(h.batches[0]) != 1 || h.batches[0][0].ID != "1" {
 		t.Fatalf("one batch of one entry: %+v", h.batches)
 	}
-	// the same id again before Entered() is consumed: not queued again
 	if err := q.Deliver("m1 again", &contract.DeliveryMessage{ID: "1", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
@@ -184,13 +183,10 @@ func TestQueueDeliverDedupsAndEnters(t *testing.T) {
 	}
 }
 
-// Across a connector restart, a persisted acknowledgement is resumed into the
-// reopened queue: the message is reported entered, not lost.
 func TestQueueAckNotLostAcrossRestart(t *testing.T) {
 	t.Parallel()
 	h := newFakeHooks()
-	h.convs["k"] = &fakeConv{key: "k", acks: []string{"17"}} // to_acknowledge on disk
-	// "restart": a fresh queue and a fresh registry, same persisted state
+	h.convs["k"] = &fakeConv{key: "k", acks: []string{"17"}}
 	q := NewQueue(h, "k")
 	h.deliv.Keep("k", q)
 	q.ResumeAcks()
@@ -200,46 +196,37 @@ func TestQueueAckNotLostAcrossRestart(t *testing.T) {
 	if len(h.convs["k"].acks) != 0 {
 		t.Fatalf("acks not consumed: %v", h.convs["k"].acks)
 	}
-	// no queue open (connector down): the ack stays persisted on disk
 	h2 := newFakeHooks()
 	h2.convs["k"] = &fakeConv{key: "k"}
 	Acknowledge(h2, "k", []string{"18", "18", ""})
 	if got := h2.convs["k"].acks; len(got) != 1 || got[0] != "18" {
 		t.Fatalf("ack not persisted (deduped): %v", got)
 	}
-	// the restart: a fresh queue resumes it
 	q2 := NewQueue(h2, "k")
 	h2.deliv.Keep("k", q2)
 	q2.ResumeAcks()
 	if got := q2.Entered(); len(got) != 1 || got[0] != "18" {
 		t.Fatalf("the new ack was lost: %v", got)
 	}
-	// with a queue open, the ack is consumed at once
 	Acknowledge(h, "k", []string{"19"})
 	if got := q.Entered(); len(got) != 1 || got[0] != "19" {
 		t.Fatalf("live ack not consumed: %v", got)
 	}
 }
 
-// Across a connector restart, a message already acknowledged is not delivered
-// again: Deliver dedups on the resumed (or still pending) ack and never
-// queues it.
 func TestQueueAckNotDeliveredTwiceAcrossRestart(t *testing.T) {
 	t.Parallel()
-	// resumed into the reopened queue, not yet consumed by Entered()
 	h := newFakeHooks()
 	h.convs["k"] = &fakeConv{key: "k", acks: []string{"17"}}
 	q := NewQueue(h, "k")
 	h.deliv.Keep("k", q)
 	q.ResumeAcks()
-	// the server re-delivers the same message after the restart
 	if err := q.Deliver("17 again", &contract.DeliveryMessage{ID: "17", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	if q.Pending() != 0 || len(h.batches) != 0 {
 		t.Fatalf("delivered twice: pending=%d batches=%d", q.Pending(), len(h.batches))
 	}
-	// ack still pending (queue not opened yet): Deliver same id
 	h2 := newFakeHooks()
 	h2.convs["k"] = &fakeConv{key: "k", acks: []string{"20"}}
 	q2 := NewQueue(h2, "k")
@@ -271,12 +258,9 @@ func TestQueueRequeuesOnFailure(t *testing.T) {
 	if q.Pending() != 1 {
 		t.Fatalf("the failed batch was not requeued: pending=%d", q.Pending())
 	}
-	_ = q.Close() // the backoff timer must not push after close
+	_ = q.Close()
 }
 
-// The retry facts travel with the batch result: a turn that asked for a
-// three-hour delay sets the queue's next push three hours out, and counts one
-// failure (the progression keeps growing on later failures).
 func TestQueueHonorsTheTurnsOwnRetryFacts(t *testing.T) {
 	t.Parallel()
 	h := newFakeHooks()
@@ -300,9 +284,6 @@ func TestQueueHonorsTheTurnsOwnRetryFacts(t *testing.T) {
 	_ = q.Close()
 }
 
-// TurnGaveUp: the batch is dropped — not requeued, not acknowledged — and
-// the failure counter resets. After a restart the unacknowledged ids come
-// back once, which is the single allowed attempt.
 func TestQueueGaveUpDropsBatch(t *testing.T) {
 	t.Parallel()
 	h := newFakeHooks()
@@ -322,7 +303,6 @@ func TestQueueGaveUpDropsBatch(t *testing.T) {
 	if got := q.Entered(); len(got) != 0 {
 		t.Fatalf("a gave-up batch is not acknowledged: %v", got)
 	}
-	// a later deliver works normally again (failures reset, no backoff wait)
 	h.outcome = TurnEntered
 	if err := q.Deliver("m2", &contract.DeliveryMessage{ID: "10", Thread: "42"}); err != nil {
 		t.Fatal(err)
@@ -333,9 +313,6 @@ func TestQueueGaveUpDropsBatch(t *testing.T) {
 	_ = q.Close()
 }
 
-// ackingHooks: a batch whose run acknowledges a message WHILE it is out of the queue (the
-// launch brief acknowledged as the first delivery tries to start a turn); `drain` calls
-// Entered() right after, as the reporting loop does.
 type ackingHooks struct {
 	*fakeHooks
 	ack   string
@@ -367,14 +344,11 @@ func ackedWhileOut(t *testing.T, outcome int, drain bool) (*ackingHooks, *Queue[
 	return h, q
 }
 
-// The brief is acknowledged while its batch is out: whether the turn is busy or failed, whether
-// Entered() was drained meanwhile, only the unacknowledged messages come back, in order.
 func TestQueueDoesNotGiveBackWhatWasAcknowledgedMeanwhile(t *testing.T) {
 	t.Parallel()
 	for _, outcome := range []int{TurnWaiting, TurnFailed} {
 		for _, drain := range []bool{false, true} {
 			h, q := ackedWhileOut(t, outcome, drain)
-			// one delivery, one batch: the brief, a message without id, a message after it
 			q.mu.Lock()
 			q.file = []Entry{{ID: "1", Text: "brief"}, {Text: "no id"}, {ID: "2", Text: "joined"}}
 			q.mu.Unlock()
@@ -395,8 +369,6 @@ func TestQueueDoesNotGiveBackWhatWasAcknowledgedMeanwhile(t *testing.T) {
 	}
 }
 
-// A batch handed to a turn in flight and acknowledged meanwhile does not come back doubled,
-// whether released or reclaimed.
 func TestQueueHandedBatchDropsAcknowledged(t *testing.T) {
 	t.Parallel()
 	for _, reclaim := range []bool{false, true} {
@@ -413,7 +385,7 @@ func TestQueueHandedBatchDropsAcknowledged(t *testing.T) {
 			t.Fatal(batch)
 		}
 		Acknowledge[*fakeConv](h, "k", []string{"1"})
-		q.Entered() // drained: the trace must stay
+		q.Entered()
 		if reclaim {
 			q.mu.Lock()
 			q.reclaimLocked(time.Now().Add(time.Second))
@@ -434,9 +406,6 @@ func TestQueueHandedBatchDropsAcknowledged(t *testing.T) {
 	}
 }
 
-// When CollectEntries drains q.entered between ResumeAcks and Deliver (a brief
-// acknowledged before the stream delivers it), Deliver must still recognize the
-// id via q.acked: drop it from the queue and report it entered so the server acks it.
 func TestQueueAckNotDeliveredTwiceAfterEnteredDrained(t *testing.T) {
 	t.Parallel()
 	h := newFakeHooks()

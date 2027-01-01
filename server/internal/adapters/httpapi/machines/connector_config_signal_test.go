@@ -21,8 +21,7 @@ import (
 	"odea/server/internal/testui"
 )
 
-// GH #31: the actions poll tells a connector that its own configuration
-// changed, and only its own.
+// The actions poll tells a connector its own configuration changed, and only its own (GH #31).
 func TestConnectorActionsSignalConfigChange(t *testing.T) {
 	pool, bus := testhttp.StartConnectorTestPG(t)
 
@@ -173,7 +172,6 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 		}
 		return out.Version
 	}
-	// poll: one actions poll of a connector that last read `known`.
 	poll := func(h map[string]string, known, wait string) string {
 		t.Helper()
 		resp, raw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait="+wait+"&configuration="+url.QueryEscape(known), nil, h)
@@ -187,9 +185,6 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 		return out.Configuration
 	}
 
-	// Every kind of choice, then its withdrawal, is told on the next poll of
-	// machine A, under the version its configuration then carries; machine B
-	// hears nothing.
 	knownB := config(machB)
 	for _, kind := range []string{"tool", "root", "trusted_root", "tool_account", "repository"} {
 		key := "/srv/work"
@@ -216,8 +211,6 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 		t.Errorf("machine B told %q for a change on machine A, want %q", got, knownB)
 	}
 
-	// Nothing changed: the poll waits its full turn and tells the same version,
-	// even when a choice is written again as it was.
 	known := config(machA)
 	start := time.Now()
 	done := make(chan string, 1)
@@ -232,10 +225,9 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 		t.Errorf("unchanged configuration: the poll ended after %s, want its full turn", d)
 	}
 
-	// A connector already waiting is woken by the change.
 	for _, write := range []func(){
 		func() { choose("machine-a", "tool", "claude-code", "confirmed") },
-		func() { // the installer, from the machine itself
+		func() {
 			testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 				"repositories": map[string]string{"/srv/other": "confirmed"},
 			}, machA)

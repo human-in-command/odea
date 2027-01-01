@@ -1,9 +1,3 @@
-// Package operations translates the operations of the `odea` command into HTTP
-// calls (type Call, injected) and text output. Split by family of
-// operations: this file carries the common infrastructure (the Operations type,
-// the dispatch table, the small argument-reading utilities). The families:
-// read.go, write.go, requests.go, threads.go, steps.go, documents.go, attachments.go,
-// deck.go, session.go ("my session"), misc.go, machines.go.
 package operations
 
 import (
@@ -16,33 +10,21 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Constants taken from the Python.
 const (
-	Huge             = int64(1) << 62 // `before`: the end of the thread
+	Huge             = int64(1) << 62
 	BreadcrumbPages  = 5
 	BreadcrumbsShown = 15
 )
 
 type Operations struct {
-	raw   RawCall
-	ident *local.Identification
-	sid   int64
-	g     *grammar.Grammar
-	// download: a binary GET on behalf of the session (`odea piece`);
-	// nil if the service does not provide it.
-	download Download
-	// depositFile: a binary POST on behalf of the session (`agora
-	// joindre`); nil if the service does not provide it.
-	depositFile Deposit
-	// wakeupLines: the connector's "Réveil" lines for this session (`agora
-	// fiche`); nil if the service does not provide them.
-	wakeupLines func() []string
-	// localMetric: direct local reading of the session's context on the
-	// machine when Odea has not yet received its first periodic reading;
-	// `canMeasure` says whether the tool can measure this session.
-	localMetric func() (canMeasure bool, metric apiv3.SessionMetricsView)
-	// blockCache: remembers block versions read by `odea doc` so `odea doc edit`
-	// sends `version` automatically.
+	raw          RawCall
+	ident        *local.Identification
+	sid          int64
+	g            *grammar.Grammar
+	download     Download
+	depositFile  Deposit
+	wakeupLines  func() []string
+	localMetric  func() (canMeasure bool, metric apiv3.SessionMetricsView)
 	blockCache   *BlockVersionCache
 	location     func() *time.Location
 	startProgram programStarter
@@ -69,8 +51,6 @@ type A = grammar.Args
 
 type action func(g *Operations, a A, text *string) (Output, error)
 
-// Table: the operations, by canonical command name. `help` is served by the connector without a
-// session.
 var Table = map[string]action{
 	"threads": (*Operations).threads, "thread": (*Operations).thread, "read": (*Operations).read,
 	"message": (*Operations).message,

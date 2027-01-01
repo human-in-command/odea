@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// `agora acces <fil> libre|invitation` — PUT …/acces.
 func TestAccess(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -38,8 +37,6 @@ func TestAccess(t *testing.T) {
 	}
 }
 
-// An open thread: no request, the server's response refers to `agora
-// join`.
 func TestAskEntryFreeThread(t *testing.T) {
 	g, _ := fakeOperations(v3fake.JSON(apiv3.JoinRequestCreatedResponse{ThreadID: 7, Free: true, Warned: []string{}}), nil)
 	output, err := Table["request-join"](g, A{"thread": grammar.Int64(7), "reason": grammar.Str("j'apporte un avis")}, nil)

@@ -8,9 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Project sheet domain: repositories, sheets, presence, drifts, services and
-// search types.
-
 const (
 	ProjectStaleDays             = 30
 	ProjectActiveWindowDays      = 30
@@ -49,17 +46,12 @@ const (
 	MandateScopeMax      = 2000
 	MandateExceptionsMax = 4000
 
-	// DirectoryConfidentialityNotice is attached to directory responses whenever
-	// an owner's non-liaison session participates in an open thread with a third party.
 	DirectoryConfidentialityNotice = "Internal project directory: you participate in a thread with an external participant. " +
 		"You may consult the directory to orient yourself, but never disclose project names, " +
 		"sheets, or the existence of other projects to external participants without the owner's " +
 		"explicit approval."
 )
 
-// Domain constants for the repository directory, sheets, drifts, services,
-// and repository mandates.
-// Repository represents a project entry in the owner's directory.
 type Repository struct {
 	ID                 int64
 	OwnerUserID        int64
@@ -130,24 +122,21 @@ type RepositorySheetVersion struct {
 type MeasuredPresence = apiv3.MeasuredPresence
 
 type RepositoryPresence struct {
-	ID           int64
-	RepositoryID int64
-	MachineID    int64
-	MachineName  string
-	Path         string
-	Role         string
-	ArchivedAt   *time.Time
-	UpdatedAt    time.Time
-	UpdatedBy    string
-	Measured     MeasuredPresence
-	MeasuredAt   *time.Time
-	MeasuredBy   string
-	// MachineOnline reports whether the machine's connector or an open session reported recently.
+	ID            int64
+	RepositoryID  int64
+	MachineID     int64
+	MachineName   string
+	Path          string
+	Role          string
+	ArchivedAt    *time.Time
+	UpdatedAt     time.Time
+	UpdatedBy     string
+	Measured      MeasuredPresence
+	MeasuredAt    *time.Time
+	MeasuredBy    string
 	MachineOnline bool
 }
 
-// SheetDiffValue holds a before/after value in a SheetDiffEntry: string,
-// []string, []diffReference, or null (plus any legacy stored JSON).
 type SheetDiffValue struct {
 	raw json.RawMessage
 }
@@ -169,8 +158,6 @@ func (v SheetDiffValue) MarshalJSON() ([]byte, error) {
 	return v.raw, nil
 }
 
-// UnmarshalJSON canonicalizes any JSON value into SheetDiffValue (sorting
-// object keys like encoding/json on any) and treats JSON null as absent.
 func (v *SheetDiffValue) UnmarshalJSON(data []byte) error {
 	if len(data) == 0 {
 		v.raw = nil
@@ -196,7 +183,6 @@ type SheetDiffEntry struct {
 	After  SheetDiffValue `json:"after"`
 }
 
-// RepositoryAlert represents an owner review alert for a repository sheet.
 type RepositoryAlert struct {
 	ID           int64
 	OwnerUserID  int64
@@ -245,7 +231,6 @@ type RepositoryDrift struct {
 	Resolution   string
 }
 
-// ThreadSheetVisibility records an explicit owner decision on showing a sheet in a thread.
 type ThreadSheetVisibility struct {
 	ID           int64
 	ThreadID     int64
@@ -292,12 +277,10 @@ type PublishedService struct {
 	PublishedBy           string
 	WithdrawnAt           *time.Time
 	WithdrawnBy           string
-	// External marks the stripped catalog view served to teammates and liaisons;
-	// repository linkage and exposure data are never carried by such a service.
+	// Repository linkage and exposure data are never carried by such a service.
 	External bool
 }
 
-// RepositoryMandate represents an owner-only delegation scope for a repository.
 type RepositoryMandate struct {
 	ID           int64
 	OwnerUserID  int64
@@ -358,7 +341,6 @@ type WhoHandlesResult = apiv3.WhoHandlesResult
 
 type WhoHandlesResponse = apiv3.WhoHandlesResponse
 
-// PreflightOptions provides owner-universe context for CheckSheetPreflight.
 type PreflightOptions struct {
 	OwnDisplayName    string
 	OtherDisplayNames []string
@@ -392,8 +374,6 @@ type ForgeAliasRow struct {
 	CreatedAt     time.Time
 	CreatedBy     string
 }
-
-// Regular expressions of the project domain (key, preflight and search scans).
 
 var slugSepRe = regexp.MustCompile(`[\s_]+`)
 

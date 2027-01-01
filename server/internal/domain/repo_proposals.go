@@ -13,7 +13,6 @@ const statusBadRequest = 400
 
 type RepoProposalStatus = apiv3.RepoProposalStatus
 
-// Repository proposal outcome statuses.
 const (
 	RepoProposalStatusPending          = apiv3.RepoProposalStatusPending
 	RepoProposalStatusAlreadyConfirmed = apiv3.RepoProposalStatusAlreadyConfirmed
@@ -23,7 +22,6 @@ func AllRepoProposalStatuses() []RepoProposalStatus { return apiv3.AllRepoPropos
 
 type RepoProposalState = apiv3.RepoProposalState
 
-// Repository proposal inventory states.
 const (
 	RepoProposalStateDetected  = apiv3.RepoProposalStateDetected
 	RepoProposalStateConfirmed = apiv3.RepoProposalStateConfirmed
@@ -31,9 +29,6 @@ const (
 
 func AllRepoProposalStates() []RepoProposalState { return apiv3.AllRepoProposalStates() }
 
-// ValidateProposeRepoActor enforces that only a personal agent session may
-// propose a repository for owner approval (no anonymous, gateway, machine-only,
-// or human operator credentials).
 func ValidateProposeRepoActor(actor Actor) *Refusal {
 	if !actor.IsAuthenticated() {
 		return Unauthorized(
@@ -52,8 +47,6 @@ func ValidateProposeRepoActor(actor Actor) *Refusal {
 	return nil
 }
 
-// ValidateProposedRepoPathSyntax canonicalizes rawPath and rejects missing,
-// relative, root, non-canonical, or home directory paths with 400 invalid_field.
 func ValidateProposedRepoPathSyntax(rawPath string) (string, *Refusal) {
 	canon := CanonicalRepoPathKey(rawPath)
 	if canon == "" {
@@ -75,9 +68,6 @@ func ValidateProposedRepoPathSyntax(rawPath string) (string, *Refusal) {
 	return canon, nil
 }
 
-// ValidateProposedRepoPath validates rawPath syntax and ensures it sits strictly
-// under a confirmed root on the target machine (neither equal to nor an
-// ancestor of any confirmed root).
 func ValidateProposedRepoPath(rawPath string, confirmedRoots []string) (string, *Refusal) {
 	canon, ref := ValidateProposedRepoPathSyntax(rawPath)
 	if ref != nil {
@@ -104,9 +94,6 @@ func ValidateProposedRepoPath(rawPath string, confirmedRoots []string) (string, 
 	)
 }
 
-// ValidateProposedRepoName validates an optional display name for a proposed
-// repository, returning the effective display name and the optional stored
-// requested_name (nil when omitted/blank).
 func ValidateProposedRepoName(rawName, canonicalKey string) (string, *string, *Refusal) {
 	trimmed := strings.TrimSpace(rawName)
 	if trimmed == "" {

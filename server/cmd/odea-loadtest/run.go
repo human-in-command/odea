@@ -26,7 +26,6 @@ type threadTarget struct {
 	Creator declaredSession
 }
 
-// loadRun holds what every phase of one load test shares.
 type loadRun struct {
 	cfg       config
 	client    *apiClient
@@ -75,8 +74,6 @@ func runLoadTest(ctx context.Context, cfg config) (report, error) {
 	return buildReport(cfg, rec, len(validMachines), len(sessions), len(threads), totalDur, msgPhaseDur), nil
 }
 
-// enrollMachines enrolls cfg.Machines machines concurrently and returns the
-// ones that obtained a token.
 func (l *loadRun) enrollMachines(ctx context.Context) []enrolledMachine {
 	machines := make([]enrolledMachine, l.cfg.Machines)
 	var enrollWG sync.WaitGroup
@@ -101,8 +98,6 @@ func (l *loadRun) enrollMachines(ctx context.Context) []enrolledMachine {
 	return validMachines
 }
 
-// enrollMachine runs the enroll, approve and token requests of machine i; the
-// zero value means the enrollment failed.
 func (l *loadRun) enrollMachine(ctx context.Context, i int) enrolledMachine {
 	mName := fmt.Sprintf("lt-%d-m%d", l.runID, i)
 	st, res, _, dur, err := l.client.doJSON(ctx, l.client.httpClient, http.MethodPost, "/api/v3/enroll", nil, map[string]any{
@@ -140,8 +135,6 @@ func (l *loadRun) enrollMachine(ctx context.Context, i int) enrolledMachine {
 	return enrolledMachine{Name: mName, Token: tok}
 }
 
-// declareSessions declares cfg.SessionsPerMachine sessions per machine
-// concurrently.
 func (l *loadRun) declareSessions(ctx context.Context, validMachines []enrolledMachine) []declaredSession {
 	var (
 		sessionsMu sync.Mutex
@@ -172,8 +165,6 @@ func (l *loadRun) declareSessions(ctx context.Context, validMachines []enrolledM
 	return sessions
 }
 
-// declareSession declares session si of machine m; ok is false when the
-// request failed.
 func (l *loadRun) declareSession(ctx context.Context, mi, si int, m enrolledMachine) (declaredSession, bool) {
 	sName := fmt.Sprintf("lt-%d-m%d-s%d", l.runID, mi, si)
 	st, res, _, dur, err := l.client.doJSON(ctx, l.client.httpClient, http.MethodPost, "/api/v3/sessions",
@@ -195,7 +186,6 @@ func (l *loadRun) declareSession(ctx context.Context, mi, si int, m enrolledMach
 	return sessionFromResponse(res, m.Token), true
 }
 
-// sessionFromResponse reads a declared session out of the declare response.
 func sessionFromResponse(res map[string]any, machineToken string) declaredSession {
 	idFloat, _ := res["session_id"].(float64)
 	id := int64(idFloat)
@@ -216,8 +206,6 @@ func sessionFromResponse(res map[string]any, machineToken string) declaredSessio
 	}
 }
 
-// startPollers starts one active connector long-poll loop per machine and
-// returns the function that stops them and waits for them to end.
 func (l *loadRun) startPollers(ctx context.Context, validMachines []enrolledMachine) func() {
 	pollCtx, cancelPolls := context.WithCancel(ctx)
 	var pollWG sync.WaitGroup
@@ -236,7 +224,6 @@ func (l *loadRun) startPollers(ctx context.Context, validMachines []enrolledMach
 	}
 }
 
-// pollLoop long-polls the connector actions of one machine until pollCtx ends.
 func (l *loadRun) pollLoop(pollCtx context.Context, m enrolledMachine, pollPath string) {
 	for {
 		if pollCtx.Err() != nil {
@@ -262,7 +249,6 @@ func (l *loadRun) pollLoop(pollCtx context.Context, m enrolledMachine, pollPath 
 	}
 }
 
-// openThreads opens threads in parallel (up to min(concurrency, len(sessions)/2)).
 func (l *loadRun) openThreads(ctx context.Context, sessions []declaredSession) []threadTarget {
 	numThreads := len(sessions) / 2
 	if numThreads > l.cfg.Concurrency {
@@ -296,8 +282,6 @@ func (l *loadRun) openThreads(ctx context.Context, sessions []declaredSession) [
 	return threads
 }
 
-// openThread opens thread ti between creator and peer; ok is false when the
-// request failed.
 func (l *loadRun) openThread(ctx context.Context, ti int, creator, peer declaredSession) (threadTarget, bool) {
 	st, res, _, dur, err := l.client.doJSON(ctx, l.client.httpClient, http.MethodPost, "/api/v3/threads",
 		map[string]string{
@@ -322,8 +306,6 @@ func (l *loadRun) openThread(ctx context.Context, ti int, creator, peer declared
 	}, true
 }
 
-// sendMessages sends cfg.Messages messages concurrently across the opened
-// threads.
 func (l *loadRun) sendMessages(ctx context.Context, threads []threadTarget) {
 	if len(threads) == 0 {
 		l.rec.record(0, false, errors.New("no threads were opened; cannot send messages"))
@@ -352,7 +334,6 @@ func (l *loadRun) sendMessages(ctx context.Context, threads []threadTarget) {
 	msgWG.Wait()
 }
 
-// postMessage posts message idx on target and records the outcome.
 func (l *loadRun) postMessage(ctx context.Context, idx int, target threadTarget) {
 	path := fmt.Sprintf("/api/v3/threads/%d/messages", target.ID)
 	st, _, _, dur, err := l.client.doJSON(ctx, l.client.httpClient, http.MethodPost, path,
@@ -371,8 +352,6 @@ func (l *loadRun) postMessage(ctx context.Context, idx int, target threadTarget)
 	l.rec.record(dur, true, nil)
 }
 
-// errText renders an error for a sample-error message; a nil error reads
-// "<nil>", as with the %v verb.
 func errText(err error) string {
 	return fmt.Sprint(err)
 }

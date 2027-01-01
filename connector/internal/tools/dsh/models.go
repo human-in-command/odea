@@ -1,21 +1,7 @@
 package dsh
 
-// The model catalog of dsh and its accounts.
-//
-// dsh has no `--model` flag: the model of a turn is set by a `--patch`
-// overlay on `agent-default-model{provider,model}`, a small YAML file the
-// adapter writes under its state (one per conversation). The Odea dialect is
-// `provider/model` (like Pi): `provider` is the Odea account provider, mapped
-// to a dsh route — "local" goes to the `deepseek-official` route with
-// DEEPSEEK_BASE_URL/DEEPSEEK_API_KEY in the launch environment (a local
-// OpenAI/Anthropic-compatible endpoint), the other providers name an
-// llm-pi-ai builtin route of the same name (openrouter, anthropic, …).
-//
-// Credentials are dsh's own (the route's environment variable, set in the
-// launch environment or injected per turn from a managed API-key account): a
-// provider without a key readable by dsh gets no catalog and any launch on
-// it is refused with that reason. The zero-cost rule of the free accounts is
-// the one OpenCode holds — shared, not copied (opencode.ZeroCostModel).
+// dsh has no `--model` flag: a turn's model is set by a `--patch` overlay on `agent-default-model`, which the adapter writes per conversation under its state. The Odea provider `local` is served by the `deepseek-official` route with DEEPSEEK_BASE_URL (a local OpenAI/Anthropic-compatible endpoint); the other providers name the llm-pi-ai builtin route of the same name.
+// The zero-cost rule is opencode.ZeroCostModel, shared rather than copied.
 
 import (
 	"fmt"
@@ -34,12 +20,8 @@ import (
 // itself carry slashes and a `:variant`).
 var modelRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,39}/[~A-Za-z0-9][A-Za-z0-9._:/@+~-]{0,98}$`)
 
-// routeFor (pure): the dsh route serving an Odea provider — "local" is served
-// by the deepseek-official route pointed at the local endpoint through
-// DEEPSEEK_BASE_URL; the others name the llm-pi-ai builtin of the same name.
-// The route always comes from the Odea provider, never from the model's
-// prefix: on a local subscription that prefix is the endpoint's id (see
-// turnspine.LocalProvider).
+// The route always comes from the Odea provider, never from the model's prefix: on a
+// local subscription that prefix is the endpoint's id (turnspine.LocalProvider).
 func routeFor(provider string) string {
 	if strings.ToLower(strings.TrimSpace(provider)) == "local" {
 		return "deepseek-official"
@@ -47,8 +29,6 @@ func routeFor(provider string) string {
 	return strings.ToLower(strings.TrimSpace(provider))
 }
 
-// ModelAllowedFor (pure): nil if the model can be asked of dsh — readable, and,
-// with `freeOnly`, zero-cost (the shared rule, opencode.ZeroCostModel).
 func ModelAllowedFor(model string, freeOnly bool) error {
 	model = strings.TrimSpace(model)
 	if !modelRe.MatchString(model) || len(model) > 100 {
@@ -61,10 +41,8 @@ func ModelAllowedFor(model string, freeOnly bool) error {
 	return nil
 }
 
-// routeEnvVars: the environment variable each dsh route reads its API key
-// from (llm-pi-ai builtins, plus the deepseek-official route) — a route with
-// one of these set in the launch environment is readable by dsh. Keys only:
-// no value is ever read.
+// Keys only: no value is ever read. A route whose variable is set in the launch
+// environment is readable by dsh.
 var routeEnvVars = map[string][]string{
 	"deepseek-official": {"DEEPSEEK_API_KEY"},
 	"anthropic":         {"ANTHROPIC_API_KEY"},
@@ -84,7 +62,6 @@ var routeEnvVars = map[string][]string{
 	"minimax":           {"MINIMAX_API_KEY"},
 }
 
-// envValue: the value of `key` in an `os.Environ()`-form list, "" when absent.
 func envValue(env []string, key string) string {
 	for _, kv := range env {
 		k, v, _ := strings.Cut(kv, "=")
@@ -95,13 +72,9 @@ func envValue(env []string, key string) string {
 	return ""
 }
 
-// routeEnv: the route environment rules for the turn env `env`:
-//   - provider "local" REQUIRES DEEPSEEK_BASE_URL (the local endpoint's
-//     address): without it dsh would call the deepseek-official default
-//     address — the launch is refused with the reason, never silently sent
-//     to the paid API;
-//   - any other named provider: DEEPSEEK_BASE_URL is stripped, so a
-//     deepseek-official account never inherits a local address.
+// Provider "local" requires DEEPSEEK_BASE_URL: without it dsh would call the paid DeepSeek
+// address, so the launch is refused. Any other provider has DEEPSEEK_BASE_URL stripped, so a
+// deepseek-official account never inherits a local address.
 func (a *Agent) routeEnv(env []string, provider string) ([]string, error) {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if provider == "local" {
@@ -129,11 +102,8 @@ func (a *Agent) routeEnv(env []string, provider string) ([]string, error) {
 	return out, nil
 }
 
-// dshReadable: whether dsh can authenticate the Odea `provider` itself, judged
-// on the environment the turn will really have (`env`) — a custom route in
-// the headless profile, or the route's environment variable set there (a
-// local endpoint: DEEPSEEK_BASE_URL set). No key is copied or printed — only
-// the presence is read.
+// Judged on the environment the turn will really have; only the presence of a key is read,
+// never its value.
 func (a *Agent) dshReadable(provider string, env []string) bool {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if provider == "" {
@@ -165,9 +135,7 @@ func (a *Agent) dshReadable(provider string, env []string) bool {
 	return false
 }
 
-// readProfileRoutes: the custom llm-pi-ai routes declared in the headless
-// profile's patch layer ($DSH_HOME/profiles/headless/cordis.patch.yml) — the
-// route ids under a `providers` mapping. Keys only: no value is ever read.
+// Keys only: no value is ever read.
 func (a *Agent) readProfileRoutes() map[string]bool {
 	out := map[string]bool{}
 	raw, err := os.ReadFile(filepath.Join(a.homeDir, "profiles", "headless", "cordis.patch.yml"))
@@ -195,9 +163,8 @@ func (a *Agent) readProfileRoutes() map[string]bool {
 	return out
 }
 
-// modelPatch: the `provider/model` a patch file sets on agent-default-model
-// (the adapter writes the files itself, one per conversation — a flat read
-// of the two keys under the entry suffices, no YAML parser).
+// The adapter writes these files itself, so a flat read of the two keys under the entry
+// suffices: no YAML parser.
 func modelPatch(path string) (string, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -226,12 +193,8 @@ func modelPatch(path string) (string, error) {
 	return routeFor(provider) + "/" + model, nil
 }
 
-// writePatch: writes the model patch overlay of one conversation and returns
-// its path ("" when no model was requested — dsh's own default serves). The
-// route is routeFor(provider), the Odea provider of the launch — "local" on a
-// local subscription; the model written is the reference without its first
-// segment, which there is the provider's name or the endpoint's id, never
-// the dsh route.
+// The model written is the reference without its first segment, which on a local
+// subscription is the endpoint's id, never the dsh route.
 func (a *Agent) writePatch(key, provider, model string, paidKey bool) (string, error) {
 	if model == "" {
 		return "", nil
@@ -255,15 +218,12 @@ func (a *Agent) writePatch(key, provider, model string, paidKey bool) (string, e
 	return path, nil
 }
 
-// WireAccountProvider: contract.AccountProvider — the provider of the single
-// subscription account this installation draws on.
 func (a *Agent) WireAccountProvider(provider string) {
 	a.Mu.Lock()
 	a.AccountProvider = strings.ToLower(strings.TrimSpace(provider))
 	a.Mu.Unlock()
 }
 
-// CatalogModels: contract.ModelCatalog — the catalog of the wired provider.
 func (a *Agent) CatalogModels() []contract.CatalogModel {
 	a.Mu.Lock()
 	prov := a.AccountProvider
@@ -274,15 +234,12 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	return a.CatalogModelsFor(prov)
 }
 
-// CatalogModelsFor: the zero-cost catalogue of one provider.
 func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
 	return a.catalogFor(provider, true)
 }
 
-// catalogFor: the models the machine configuration declares for `provider` (the
-// static fallback), filtered to what the account may ask of. Empty when nothing
-// is configured: the server levels files (dsh__<provider>.json) pick the model,
-// and the launch re-checks it — dsh lists no models on its CLI.
+// dsh lists no models on its CLI: the server's level files (dsh__<provider>.json) pick
+// the model, and the launch re-checks it.
 func (a *Agent) catalogFor(provider string, freeOnly bool) []contract.CatalogModel {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if provider == "" {

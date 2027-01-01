@@ -97,7 +97,6 @@ func TestPostInvocationDoesNotAckNewSteeredPromptBeforeFirstStep(t *testing.T) {
 		t.Fatalf("stale PreInvocation prematurely acked new prompt messages: %v", ent)
 	}
 
-	// Once P2 writes step 5, PostInvocation acknowledges m-new and injects m-queued.
 	if err := os.WriteFile(path, []byte(
 		`{"step_index":4,"type":"PLANNER_RESPONSE","tool_calls":[]}`+"\n"+
 			`{"step_index":5,"type":"PLANNER_RESPONSE","tool_calls":[{"name":"run_command"}]}`+"\n",
@@ -177,7 +176,6 @@ func TestSteeredTurnKeepsOriginalTurnDurationInJournal(t *testing.T) {
 		batch:     []entry{{id: "m1", text: "first"}},
 	}
 
-	// 90 seconds later, steering prompt P2 begins and overwrites c.TurnSince.
 	muClock.Lock()
 	now = now.Add(90 * time.Second)
 	muClock.Unlock()
@@ -186,7 +184,6 @@ func TestSteeredTurnKeepsOriginalTurnDurationInJournal(t *testing.T) {
 		t.Fatal("expected P2 to record a newer TurnSince")
 	}
 
-	// P1 yields at T0+90s and settles: its completion log must say 1m30s, never 0s.
 	ch1 <- acpPromptResponse{StopReason: "end_turn", Text: "Done."}
 	run1.settle(ch1)
 
@@ -300,7 +297,6 @@ func TestACPSessionCancelAndCloseOnTimeoutAndTerminate(t *testing.T) {
 		t.Fatalf("expected session/close for %s on Terminate, got %v", convID, closed)
 	}
 
-	// Timeout case: expireStalledACPTurnWith emits session/cancel notification before Close.
 	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 	a2 := trialAgent(t)
 	a2.clock = func() time.Time { return now }
@@ -412,7 +408,6 @@ func TestCutACPRelayStopsEngineBeforeRelay(t *testing.T) {
 		t.Fatalf("expected pendingRelayFiles untracked, got %d", pending)
 	}
 
-	// Dead engine is skipped while live relay is still stopped.
 	order = nil
 	m.mu.Lock()
 	m.starts = map[int]string{303: "s-relay-2"}

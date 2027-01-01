@@ -9,22 +9,13 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Canonical thread goal staleness thresholds shared by every surface
-// (write-time conduct reminders, GET /threads, GET /threads/{id}, welcome
-// sheets, and handoff inventories).
 const (
 	DefaultGoalStaleDays     = 3
 	DefaultGoalStaleMessages = 40
 )
 
-// CodeNoGoal is returned (HTTP 409) when attempting to confirm a thread that
-// does not have a goal set.
 const CodeNoGoal apiv3.RefusalCode = "no_goal"
 
-// GoalIsStale reports whether a thread's goal needs review: the thread has a
-// non-empty goal, at least DefaultGoalStaleDays have elapsed since reviewedAt,
-// and at least DefaultGoalStaleMessages non-system messages have been posted
-// since reviewedAt.
 func GoalIsStale(goal string, reviewedAt *time.Time, messagesSince int, now time.Time) bool {
 	if strings.TrimSpace(goal) == "" || reviewedAt == nil {
 		return false
@@ -35,9 +26,6 @@ func GoalIsStale(goal string, reviewedAt *time.Time, messagesSince int, now time
 	return now.Sub(*reviewedAt) >= time.Duration(DefaultGoalStaleDays)*24*time.Hour
 }
 
-// GoalReviewedAt returns the effective review timestamp of a thread's goal:
-// goalReviewedAt when recorded, falling back to createdAt when the thread
-// carries a non-empty goal. Returns nil when the thread has no goal.
 func GoalReviewedAt(goal string, goalReviewedAt *time.Time, createdAt time.Time) *time.Time {
 	if strings.TrimSpace(goal) == "" {
 		return nil
@@ -53,8 +41,6 @@ func GoalReviewedAt(goal string, goalReviewedAt *time.Time, createdAt time.Time)
 	return nil
 }
 
-// GoalShortDate formats a goal review timestamp as DD/MM in UTC, or returns an
-// empty string when reviewedAt is nil or zero.
 func GoalShortDate(reviewedAt *time.Time) string {
 	if reviewedAt == nil || reviewedAt.IsZero() {
 		return ""
@@ -81,9 +67,7 @@ type GoalUpdateDecision struct {
 	Confirmed  bool
 }
 
-// DecideGoalUpdate determines whether a goal mutation changes the stored goal
-// text or confirms the current goal without rewriting it. Resubmitting the
-// unchanged goal produces the same confirmation outcome as confirmOnly=true.
+// Resubmitting the unchanged goal gives the same outcome as confirmOnly=true.
 func DecideGoalUpdate(threadID int64, currentGoal, requestedGoal string, confirmOnly bool) (GoalUpdateDecision, error) {
 	oldTrimmed := strings.TrimSpace(currentGoal)
 	if confirmOnly {
@@ -118,8 +102,6 @@ func DecideGoalUpdate(threadID int64, currentGoal, requestedGoal string, confirm
 	}, nil
 }
 
-// ThreadGoalResult captures the durable outcome of setting or confirming a
-// thread goal.
 type ThreadGoalResult struct {
 	ThreadID        int64
 	Subject         string

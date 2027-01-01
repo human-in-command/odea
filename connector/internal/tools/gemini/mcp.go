@@ -1,16 +1,7 @@
 package gemini
 
-// Per-session MCP configuration for Gemini (`agy acp`), backed by the shared
-// `mcpconf` package:
-//   - Checks `~/.gemini/config/mcp_config.json` against `allowed_global_mcps`
-//     (refusing launch/resume if an unauthorized global server would leak in,
-//     since `agy acp` always loads its global `mcp_config.json`).
-//   - Reads `<folder>/.mcp.json`, executes any `headersHelper` locally (5 s,
-//     bounded stdout, never logged or written to disk), and translates servers
-//     into the ACP `mcpServers` payload passed in `session/new` and
-//     `session/resume`.
-//   - Refuses deterministically when a `headersHelper` fails, a server uses an
-//     unsupported transport (`sse`), or a `stdio` server carries secret env.
+// `agy acp` always loads the global `mcp_config.json`, so launch and resume refuse an unauthorized global server.
+// `headersHelper` runs locally (5 s, output never logged or written to disk). Refused: a failing helper, `sse`, a `stdio` server with secret env.
 
 import (
 	"encoding/json"
@@ -46,9 +37,7 @@ func (a *Agent) allowedGlobalMCPs() []string {
 	return mcpconf.MergeAllowedGlobals(wired, mcpconf.ReadAllowedGlobals(a.conf.GlobalMCPs()))
 }
 
-// checkGlobalMCP verifies `~/.gemini/config/mcp_config.json` against the
-// connector's opt-in `allowed_global_mcps` allowlist. When `allowed_global_mcps`
-// is absent (nil) or configFolder is unset, auditing is disabled.
+// Opt-in: auditing is disabled when `allowed_global_mcps` is absent (nil) or the config folder is unset.
 func (a *Agent) checkGlobalMCP() error {
 	if a.configFolder == "" {
 		return nil
@@ -76,9 +65,7 @@ func marshalACPServers(servers []mcpconf.ACPEntry) ([]json.RawMessage, error) {
 	return out, nil
 }
 
-// prepareACPMCP reads `<folder>/.mcp.json`, runs local headersHelpers, and
-// builds the ACP `mcpServers` slice for `session/new` and `session/resume`.
-// Never returns nil on success (always a non-nil slice so JSON encodes `[]`).
+// Never nil on success, so JSON encodes `[]`.
 func (a *Agent) prepareACPMCP(folder string) ([]json.RawMessage, error) {
 	pr, err := mcpconf.ReadProjectFile(folder)
 	if err != nil {

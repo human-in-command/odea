@@ -10,52 +10,29 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Failure -> retry_at pause of an account, under "backoff" (whole account) or
-// "quota_backoffs" (one quota, stored apart). Past Until, the next real launch retries it.
-//
-// An account carries two different pauses, each in its own capabilities key, so
-// that nothing reads one for the other (#942):
-//   - AccountBackoffKey: the account was refused (failed launch or turn, an
-//     out-of-credit notice). It can stop working, and the launch choice and the
-//     screens say so.
-//   - QuotaReadBackoffKey: the provider refused to be measured (a 429 on its
-//     usage endpoint). It only delays the next reading; the subscription keeps
-//     working with its last known measure.
+// An account carries two different pauses, each in its own capabilities key, so that nothing reads one for the other (#942).
+// AccountBackoffKey: the account was refused and can stop working; the launch choice and the screens say so.
+// QuotaReadBackoffKey: the provider refused to be measured; it only delays the next reading, and the subscription keeps working on its last known measure.
 
 const (
-	// AccountBackoffBase is the first cooldown duration after a free provider failure.
-	AccountBackoffBase = 10 * time.Minute
-	// AccountBackoffCap bounds repeated cooldown growth.
-	AccountBackoffCap = time.Hour
-	// AccountBackoffResetWindow resets the exponential attempt counter if no failure
-	// occurred within this window after the previous cooldown expired.
+	AccountBackoffBase        = 10 * time.Minute
+	AccountBackoffCap         = time.Hour
 	AccountBackoffResetWindow = 2 * time.Hour
-	// UsageLimitBackoffBase is the first cooldown after a usage-limit refusal: such
-	// a limit usually lasts hours, so trying again after minutes only fails again.
-	UsageLimitBackoffBase = time.Hour
-	// UsageLimitBackoffCap bounds the growth of the usage-limit cooldown.
-	UsageLimitBackoffCap = 8 * time.Hour
-	// UsageLimitBackoffResetWindow resets the usage-limit attempt counter, as
-	// AccountBackoffResetWindow does for a transient failure.
+	// A usage limit usually lasts hours, so retrying after minutes only fails again.
+	UsageLimitBackoffBase        = time.Hour
+	UsageLimitBackoffCap         = 8 * time.Hour
 	UsageLimitBackoffResetWindow = 12 * time.Hour
 	maxBackoffReasonRunes        = 120
 )
 
 const (
-	// QuotaSourceOutOfCredit marks a window written after a refusal, QuotaSourceBackoff
-	// the window an account pause shows. The reset time of such a window is
-	// Odea's own (a default, the end of a pause curve) unless its reliability says
-	// the tool gave it (QuotaReliabilityOfficial).
-	QuotaSourceOutOfCredit = "out_of_credit"
-	QuotaSourceBackoff     = "backoff"
-	// QuotaReliabilityOfficial: the provider or tool stated the value.
+	QuotaSourceOutOfCredit   = "out_of_credit"
+	QuotaSourceBackoff       = "backoff"
 	QuotaReliabilityOfficial = "official"
 	QuotaReliabilityObserved = "observed"
 )
 
-// ResetIsStated reports whether a window's reset time is one a tool gave. A time
-// Odea computed (default after an out-of-credit refusal, end of a pause curve) says
-// nothing of when the limit really lifts.
+// A time Odea computed says nothing of when the limit really lifts.
 func ResetIsStated(w QuotaWindow) bool {
 	if w.Source == QuotaSourceOutOfCredit || w.Source == QuotaSourceBackoff {
 		return w.Reliability == QuotaReliabilityOfficial
@@ -64,26 +41,19 @@ func ResetIsStated(w QuotaWindow) bool {
 }
 
 const (
-	// AccountBackoffKey is the capabilities key of the account pause.
-	AccountBackoffKey = "backoff"
-	QuotaPauseKey     = "quota_backoffs"
-	// QuotaReadBackoffKey is the capabilities key of the pause between two meter
-	// readings. No account reader looks at it.
+	AccountBackoffKey   = "backoff"
+	QuotaPauseKey       = "quota_backoffs"
 	QuotaReadBackoffKey = "read_backoff"
 )
 
-// AccountBackoff represents an account's scheduled cooldown retry_at state.
 type AccountBackoff struct {
 	N      int       `json:"n"`
 	Until  time.Time `json:"until"`
 	Reason string    `json:"reason,omitempty"`
-	// Stated: Until is a reset time the tool gave, not a time Odea computed.
-	Stated bool `json:"stated,omitempty"`
-	// At: when the failure was received; zero on a pause written before it was kept.
-	At time.Time `json:"at"`
+	Stated bool      `json:"stated,omitempty"`
+	At     time.Time `json:"at"`
 }
 
-// AccountBackoffDelay computes the exponential cooldown delay for attempt n (1-based).
 func AccountBackoffDelay(n int) time.Duration {
 	if n <= 1 {
 		return AccountBackoffBase
@@ -101,8 +71,6 @@ func AccountBackoffDelay(n int) time.Duration {
 	return d
 }
 
-// UsageLimitBackoffDelay computes the cooldown for attempt n (1-based) after a
-// usage-limit refusal: 1 h, then 2 h, 4 h, at most 8 h.
 func UsageLimitBackoffDelay(n int) time.Duration {
 	d := UsageLimitBackoffBase
 	for i := 1; i < n; i++ {
@@ -114,8 +82,6 @@ func UsageLimitBackoffDelay(n int) time.Duration {
 	return d
 }
 
-// BackoffDelayFor picks the curve of a failure: a plan that ran out (usage limit,
-// quota, credit) waits hours, anything else (503, overloaded) keeps the short curve.
 func BackoffDelayFor(reason string, n int) (delay, resetWindow time.Duration) {
 	if isQuotaPause(reason) {
 		return UsageLimitBackoffDelay(n), UsageLimitBackoffResetWindow
@@ -131,7 +97,6 @@ func storedPause(caps []byte, quota string) (backoff, trial *apiv3.StoredBackoff
 	return stored.QuotaBackoffs[quota].Backoff, stored.QuotaBackoffs[quota].Trial
 }
 
-// PauseKeys lists the quotas an account may be paused on, the whole account first.
 func PauseKeys(caps []byte) []string {
 	return append([]string{""}, slices.Sorted(maps.Keys(ReadCapabilities(caps).QuotaBackoffs))...)
 }
@@ -159,8 +124,6 @@ func ReadAccountBackoff(caps []byte, quota string) *AccountBackoff {
 	}
 }
 
-// ActiveAccountBackoff returns, among the running pauses that hold a model of
-// these scopes, the one that ends last.
 func ActiveAccountBackoff(caps []byte, scopes []string, now time.Time) *AccountBackoff {
 	var last *AccountBackoff
 	for _, quota := range holdingQuotas(scopes) {
@@ -172,7 +135,6 @@ func ActiveAccountBackoff(caps []byte, scopes []string, now time.Time) *AccountB
 	return last
 }
 
-// WriteAccountBackoff sets or removes the pause of a quota ("": the whole account).
 func WriteAccountBackoff(caps []byte, quota string, st *AccountBackoff) []byte {
 	root := rawObject(caps)
 	if quota == "" {
@@ -236,8 +198,6 @@ func writePause(entry map[string]json.RawMessage, st *AccountBackoff) {
 	entry[AccountBackoffKey] = storedValue(stored)
 }
 
-// LiftPausesOnSuccess lifts the account's pause and the quota's. A shared success
-// lifts only shared pauses; before its first turn, a trial keeps its pause.
 func LiftPausesOnSuccess(caps []byte, quota string, shared, afterTurn bool, now time.Time) ([]byte, bool) {
 	lifted := false
 	for _, q := range holdingQuotas([]string{quota}) {
@@ -250,9 +210,7 @@ func LiftPausesOnSuccess(caps []byte, quota string, shared, afterTurn bool, now 
 	return caps, lifted
 }
 
-// StatedReset returns the reset time a tool gave, only when it lies in the future:
-// a zero or past value, or none, is no statement. Odea's own default (see
-// OutOfCreditResetsAt) is never passed here.
+// Odea's own default (OutOfCreditResetsAt) is never passed here.
 func StatedReset(reported *time.Time, now time.Time) *time.Time {
 	if reported == nil || reported.IsZero() || !reported.UTC().After(now) {
 		return nil
@@ -261,12 +219,9 @@ func StatedReset(reported *time.Time, now time.Time) *time.Time {
 	return &t
 }
 
-// AdvanceAccountBackoff computes the next retry_at cooldown after a failure. The
-// curve depends on the reason (BackoffDelayFor) and its counter starts again at 1
-// when the kind of failure changes (a usage limit after 503s, or the reverse).
-// statedReset is a reset time the tool itself gave: after a usage limit it replaces
-// the curve, earlier or later, since the tool knows better; after any other
-// failure it only lengthens the wait.
+// The counter restarts at 1 when the kind of failure changes (a usage limit after 503s, or the reverse).
+// A reset time the tool gave replaces the curve after a usage limit, earlier or later, since the tool knows better.
+// After any other failure it only lengthens the wait.
 func AdvanceAccountBackoff(prev *AccountBackoff, reason string, now time.Time, statedReset *time.Time) AccountBackoff {
 	nowUTC := now.UTC()
 	if prev != nil && prev.N > 0 && nowUTC.Before(prev.Until) && isQuotaPause(prev.Reason) == isQuotaPause(reason) {
@@ -300,13 +255,8 @@ func AdvanceAccountBackoff(prev *AccountBackoff, reason string, now time.Time, s
 	}
 }
 
-// IsFailureTriggeringBackoff reports whether a spawn or turn failure message
-// reflects quota exhaustion or upstream
-// unavailability (a withdrawn model included) that warrants placing the account
-// in a retry_at cooldown. A
-// gateway refusing for too many concurrent requests (Requesty at a zero
-// balance) is such a wait, not a failure. A bare 429 or "rate limit" is one
-// busy model and sets nothing aside: the account's other models still answer.
+// A gateway refusing for too many concurrent requests (Requesty at a zero balance) is such a wait, not a failure.
+// A bare 429 or "rate limit" is one busy model and sets nothing aside: the account's other models still answer.
 func IsFailureTriggeringBackoff(errText string) bool {
 	s := strings.ToLower(strings.TrimSpace(errText))
 	if s == "" {
@@ -349,10 +299,8 @@ func SanitizeBackoffReason(raw string) string {
 	return s
 }
 
-// BackoffQuotaWindows shows the quota pauses of accounts as full windows of
-// the paused quota, so that everything reading quotas treats it as exhausted. A
-// gone model or an unavailable upstream does not. A pause just over is still
-// listed: its past reset is what wakes the sessions it held.
+// Shown as full windows of the paused quota, so that everything reading quotas treats it as exhausted; a gone model or an unavailable upstream does not.
+// A pause just over is still listed: its past reset is what wakes the sessions it held.
 func BackoffQuotaWindows(accounts []ToolAccount, now time.Time) []QuotaWindow {
 	var out []QuotaWindow
 	for _, acc := range accounts {
@@ -382,8 +330,7 @@ func BackoffQuotaWindows(accounts []ToolAccount, now time.Time) []QuotaWindow {
 	return out
 }
 
-// isQuotaPause reports whether a pause comes from an exhausted plan. A limit
-// on concurrent requests is a short wait, whatever else its message says.
+// A limit on concurrent requests is a short wait, whatever else its message says.
 func isQuotaPause(reason string) bool {
 	s := strings.ToLower(reason)
 	if strings.Contains(s, "concurren") {

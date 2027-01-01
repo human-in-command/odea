@@ -40,13 +40,11 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 	ctx := context.Background()
 	now := h.Clk.Now().UTC()
 
-	// Find owner's organization ID.
 	var orgID int64
 	if err := h.Pool.QueryRow(ctx, `SELECT organization_id FROM memberships WHERE user_id = $1 LIMIT 1`, h.OwnerUserID).Scan(&orgID); err != nil {
 		t.Fatalf("lookup org: %v", err)
 	}
 
-	// Create two non-default teams: Personal Team (will be tagged) and Untagged Team (stays empty).
 	createTeam := func(name string) int64 {
 		t.Helper()
 		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/teams", orgID),
@@ -70,8 +68,6 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 	personalTeamID := createTeam("Personal Team")
 	untaggedTeamID := createTeam("Untagged Team")
 
-	// Nothing sets a team's tags any more: the stored value is seeded directly, and the
-	// route that used to set it is gone.
 	if _, err := h.Pool.Exec(ctx, `UPDATE teams SET context_tags = ARRAY['personal'] WHERE id = $1`, personalTeamID); err != nil {
 		t.Fatalf("seed team context tags: %v", err)
 	}
@@ -106,7 +102,6 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 		t.Fatalf("insert member team memberships: %v", err)
 	}
 
-	// Seed work space and create a Work-space project, then bind workSessID to it.
 	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO spaces (owner_user_id, key, label, is_default)
 		VALUES ($1, 'work', 'Pro', FALSE)
@@ -131,9 +126,7 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 		t.Fatalf("link work session to work project: %v", err)
 	}
 
-	// 1. Projectless thread in Personal Team -> untagged ([]): a team's own tags play no part.
 	thPersonalOnly := h.OpenThread(t, "Personal team discussion", personalTeamID)
-	// 2. Thread in Personal Team with a Work project session -> its project's tags only (["work"]).
 	thMixed := h.OpenThread(t, "Mixed team thread", personalTeamID)
 	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
@@ -141,7 +134,6 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 	`, thMixed, workAgentID, workSessID, now); err != nil {
 		t.Fatalf("join work session to mixed team thread: %v", err)
 	}
-	// 3. Thread in Untagged Team with Work project session -> ["work"].
 	thUntaggedTeam := h.OpenThread(t, "Untagged team thread", untaggedTeamID)
 	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
@@ -150,7 +142,6 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 		t.Fatalf("join work session to untagged team thread: %v", err)
 	}
 
-	// Verify GET /api/v3/threads/{id} returns derived context_tags and team.context_tags.
 	assertThreadDetail := func(tid int64, wantTags, wantTeamTags []string) {
 		t.Helper()
 		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", tid), nil, h.OpHeaders)
@@ -177,7 +168,6 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 	assertThreadDetail(thMixed, []string{"work"}, []string{"personal"})
 	assertThreadDetail(thUntaggedTeam, []string{"work"}, []string{})
 
-	// Verify GET /api/v3/threads list matches.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/threads", nil, h.OpHeaders)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /threads status=%d body=%s", resp.StatusCode, raw)
@@ -204,7 +194,6 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 		t.Fatalf("/threads context_tags mismatch: got %#v", gotByID)
 	}
 
-	// Seed a foreign teammate session lent to Personal Team to verify overview sharing + foreign session derivation.
 	var peerMachID, peerAgentID, peerSessID int64
 	if err := h.Pool.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface, created_at)
@@ -231,7 +220,6 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 		t.Fatalf("insert peer availability: %v", err)
 	}
 
-	// Inspect GET /api/v3/ui/overview: team tags on teams, sharing.teams, liaisons, threads, and foreign session.
 	fetchOverview := func() (map[string]any, []byte) {
 		t.Helper()
 		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/overview?hours=24", nil, h.OpHeaders)
@@ -296,7 +284,6 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 			if s.IsMine {
 				t.Fatal("peer session must have is_mine=false")
 			}
-			// Lent to a team but in no thread: unclassified, a team's own tags play no part.
 			if !reflect.DeepEqual(s.Spaces, []string{}) {
 				t.Fatalf("peer session spaces = %#v, want []", s.Spaces)
 			}
@@ -344,7 +331,6 @@ func TestTeamContextTagsIntegration(t *testing.T) {
 		t.Fatalf("overview.sharing.teams context_tags = %#v", sharingTeamTagsSeen)
 	}
 
-	// Also lend the foreign peer session to Untagged Team: it stays untagged ([]).
 	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO availabilities (agent_id, team_id, direction, granted_by, liaison_session_id)
 		VALUES ($1, $2, 'listen', $3, $4)

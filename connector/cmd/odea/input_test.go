@@ -11,7 +11,7 @@ import (
 	"odea/connector/internal/grammar"
 )
 
-// "déjà reçu" as measured on a Windows machine.
+// Witness measured on a Windows machine.
 const (
 	alreadyCP850  = "\x64\x82\x6a\x85\x20\x72\x65\x87\x75"
 	alreadyCP1252 = "\x64\xe9\x6a\xe0\x20\x72\x65\xe7\x75"
@@ -27,7 +27,6 @@ func TestBOMRemoved(t *testing.T) {
 	if r := decodeInput([]byte("\xef\xbb\xbf"), nil); r != "" {
 		t.Errorf("BOM seul : %q", r)
 	}
-	// A U+FEFF in the middle of the text is not a BOM.
 	if r := decodeInput([]byte("a\xef\xbb\xbfb"), nil); r != "a\ufeffb" {
 		t.Errorf("milieu : %q", r)
 	}
@@ -51,7 +50,6 @@ func TestCP437(t *testing.T) {
 	if r := decodeInput([]byte(alreadyCP850), []int{437}); r != alreadyUTF8 {
 		t.Errorf("cp437 : %q", r)
 	}
-	// 0x9b: "¢" in 437, "ø" in 850.
 	if r := decodeInput([]byte("\x9b"), []int{437}); r != "¢" {
 		t.Errorf("437 0x9b : %q", r)
 	}
@@ -73,18 +71,15 @@ func TestCP1252(t *testing.T) {
 }
 
 func TestNextPage(t *testing.T) {
-	// Unknown console (932), ANSI 1252: the ANSI page is used.
 	if r := decodeInput([]byte(alreadyCP1252), []int{932, 1252}); r != alreadyUTF8 {
 		t.Errorf("repli ANSI : %q", r)
 	}
-	// The console input page comes before ANSI.
 	if r := decodeInput([]byte(alreadyCP850), []int{850, 1252}); r != alreadyUTF8 {
 		t.Errorf("console d'abord : %q", r)
 	}
 }
 
 func TestWithoutCodePageLike(t *testing.T) {
-	// Linux and macOS (no page) or unknown pages: previous behaviour.
 	for _, pages := range [][]int{nil, {932}, {65001}} {
 		if r := decodeInput([]byte("d\xe9j"), pages); r != "d�j" {
 			t.Errorf("pages %v : %q", pages, r)
@@ -93,7 +88,6 @@ func TestWithoutCodePageLike(t *testing.T) {
 }
 
 func TestPlatformCodePages(t *testing.T) {
-	// Only Windows has pages; elsewhere nothing changes.
 	if p := entryPages(); runtime.GOOS == "windows" == (len(p) == 0) {
 		t.Errorf("pagesEntree : %v", p)
 	}
@@ -147,8 +141,6 @@ func utf16le(s string) []byte {
 	return b
 }
 
-// The option that reads the text from a file belongs to the commands that
-// read their text from standard input; not to the others.
 func TestFileInGrammar(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {
@@ -169,10 +161,7 @@ func TestFileInGrammar(t *testing.T) {
 	}
 }
 
-// `block` keeps its file: it is the deposited attachment, never read as the
-// text, under either of the command's names. The comparison is on the
-// canonical name (it read "bloc" once the names went English: the attachment
-// was lost, read as the text).
+// `block` keeps its --file as the deposited attachment; compare the canonical name, or an alias is read as text.
 func TestBlockKeepsItsFile(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {
@@ -192,8 +181,6 @@ func TestBlockKeepsItsFile(t *testing.T) {
 			t.Errorf("%q: file %v, text %v, err %v (the attachment must stay the file, never the text)", argv, r.Args["file"], text, err)
 		}
 	}
-	// `write` keeps --file as attachments too: without a text, it is refused, and
-	// says so; its text comes from --text-file, not sent to the connector.
 	rWrite, err := g.Parse([]string{"write", "88", "--file", p})
 	if err != nil {
 		t.Fatal(err)
@@ -215,8 +202,6 @@ func TestBlockKeepsItsFile(t *testing.T) {
 	if rWrite.Args.Has("text_file") {
 		t.Errorf("write: --text-file stays in the sent arguments: %v", rWrite.Args)
 	}
-	// A command that reads its text from a file (`request`): there the file is
-	// the text, and the option is not sent.
 	r, err := g.Parse([]string{"request", "88", "--file", p})
 	if err != nil {
 		t.Fatal(err)
@@ -230,8 +215,6 @@ func TestBlockKeepsItsFile(t *testing.T) {
 	}
 }
 
-// The whole command: the text comes from the file, standard input is not
-// read.
 func TestReadTextFromFile(t *testing.T) {
 	g, _ := grammar.Embedded()
 	p := filepath.Join(t.TempDir(), "m.txt")
@@ -247,7 +230,6 @@ func TestReadTextFromFile(t *testing.T) {
 	if r.Args.Has("file") {
 		t.Errorf("fichier reste dans les arguments envoyés : %v", r.Args)
 	}
-	// Empty file, text required: usage refusal.
 	empty := filepath.Join(t.TempDir(), "v.txt")
 	os.WriteFile(empty, nil, 0o600)
 	if _, err := readText(g, g.Command("demander"), nil, grammar.Args{"file": grammar.Str(empty)}); err == nil {
@@ -255,9 +237,7 @@ func TestReadTextFromFile(t *testing.T) {
 	}
 }
 
-// commandHasTextFileFlag: the command reads its text (standard input) and
-// can take it from a file instead. Judged on the structure, never on the
-// wording of the grammar.
+// Judged on the grammar's structure, never on its wording.
 func commandHasTextFileFlag(g *grammar.Grammar, name string) bool {
 	c := g.Command(name)
 	if c.Text == "" {

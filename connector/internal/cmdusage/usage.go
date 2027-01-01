@@ -1,8 +1,5 @@
-// Package cmdusage counts the commands agents run, for the administration
-// screen: which command, how it ended, how long it took. Never an argument
-// nor a content. Totals stay in memory and leave in batches: no network call
-// per command, and a failure here never reaches a command. A connector that
-// stops leaves the totals not sent yet to the next one (Save, Load).
+// Never an argument nor a content: only the command, its outcome and its duration are counted.
+// Totals leave in batches, never one call per command; a failure here never reaches a command.
 package cmdusage
 
 import (
@@ -29,8 +26,7 @@ const (
 	// Unknown names a command the grammar does not have: the typed word is
 	// never reported.
 	Unknown = "unknown"
-	// Every is the time between two batches.
-	Every = 5 * time.Minute
+	Every   = 5 * time.Minute
 	// BatchSize is the number of totals in one request (the server's limit).
 	BatchSize = 500
 	maxKeys   = 2000
@@ -38,8 +34,6 @@ const (
 	maxSlug = 64
 )
 
-// durationBounds are the upper bounds of the duration classes, in
-// milliseconds. The last one also takes everything longer.
 var durationBounds = []int{50, 100, 150, 250, 400, 600, 1000, 1500, 2500, 4000, 6000, 10000,
 	15000, 30000, 60000, 120000, 300000, 600000}
 
@@ -60,7 +54,6 @@ type Total struct {
 	Uses int64
 }
 
-// Collector holds the totals not sent yet. A nil Collector counts nothing.
 type Collector struct {
 	Send func([]Total) error
 
@@ -89,8 +82,6 @@ func (c *Collector) Record(session int64, command, outcome, slug string, d time.
 	c.add(Key{session, command, outcome, slug, durationClass(d)}, 1)
 }
 
-// errorSlug keeps a plain slug, or a usage slug whose reason is of the closed
-// list; anything else is "other".
 func errorSlug(slug string) string {
 	reason, name, named, claimed := apiv3.SplitUsageSlug(slug)
 	switch {
@@ -148,7 +139,7 @@ func (c *Collector) Save(path string) error {
 	if c == nil {
 		return nil
 	}
-	c.Load(path) // a file nobody took back yet is not lost
+	c.Load(path)
 	c.mu.Lock()
 	taken := c.totals
 	c.totals = nil
@@ -167,8 +158,6 @@ func (c *Collector) Save(path string) error {
 	return os.WriteFile(path, b, 0o600)
 }
 
-// Load takes back what Save wrote, and removes the file. Nothing to read, or
-// nothing readable: nothing to take back.
 func (c *Collector) Load(path string) {
 	if c == nil {
 		return
@@ -193,7 +182,6 @@ func waits(err error) bool {
 	return !errors.As(err, &refusal) || refusal.Code >= 500
 }
 
-// Loop sends a batch every Every, for ever.
 func (c *Collector) Loop() {
 	for {
 		time.Sleep(Every)

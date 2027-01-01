@@ -11,10 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestMachineLoadRepoStoresEachMinuteOnce checks that a minute stored twice is
-// counted once, that a machine's load is not read as another machine's, that a
-// machine's latest minute is returned even when it is older than the window, and
-// that an older minute behind the latest one is left out.
 func TestMachineLoadRepoStoresEachMinuteOnce(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -55,20 +51,16 @@ func TestMachineLoadRepoStoresEachMinuteOnce(t *testing.T) {
 	if n, err := repo.AddMachineLoad(ctx, machineA, batch); err != nil || n != 1 {
 		t.Fatalf("first write: accepted=%d err=%v", n, err)
 	}
-	// The same minute again, from the same machine: nothing changes.
 	if n, err := repo.AddMachineLoad(ctx, machineA, batch); err != nil || n != 0 {
 		t.Fatalf("same minute twice: accepted=%d err=%v, want 0", n, err)
 	}
-	// Another machine's minute is stored under that machine only.
 	if n, err := repo.AddMachineLoad(ctx, machineB, []domain.MachineLoadSample{{Minute: minute}}); err != nil || n != 1 {
 		t.Fatalf("machine B write: accepted=%d err=%v", n, err)
 	}
-	// An old minute of machine A, behind its latest one, is not listed.
 	old := domain.MachineLoadSample{Minute: minute.Add(-6 * time.Hour), CPUPercent: &cpu}
 	if n, err := repo.AddMachineLoad(ctx, machineA, []domain.MachineLoadSample{old}); err != nil || n != 1 {
 		t.Fatalf("old minute of A: accepted=%d err=%v", n, err)
 	}
-	// Machine C only ever measured an old minute: it is still its latest one.
 	if n, err := repo.AddMachineLoad(ctx, machineC, []domain.MachineLoadSample{old}); err != nil || n != 1 {
 		t.Fatalf("machine C old minute: accepted=%d err=%v", n, err)
 	}

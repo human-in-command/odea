@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// scrapeMetrics renders the registry the way /metrics serves it.
 func scrapeMetrics(m *Metrics) string {
 	rec := httptest.NewRecorder()
 	m.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))

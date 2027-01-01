@@ -2,11 +2,8 @@
 
 package machine
 
-// The ACL of the single folder: `%USERPROFILE%\.odea\` and everything in it
-// are only accessible to the user. Protected DACL (the profile's inheritance
-// is cut), a single entry: the user's SID, full control, inherited by
-// subfolders and files. It is what protects the local socket (Windows has no
-// peer uid).
+// The single folder is the user's alone: a protected DACL (the profile's inheritance is cut) with one entry, the user's SID.
+// This ACL protects the local socket: Windows has no peer uid to check.
 
 import (
 	"unsafe"
@@ -22,7 +19,6 @@ func currentSID() (*windows.SID, error) {
 	return u.User.Sid.Copy()
 }
 
-// CurrentSID: the user's SID ("S-1-5-21-…"), for the scheduled task.
 func CurrentSID() (string, error) {
 	s, err := currentSID()
 	if err != nil {
@@ -31,8 +27,6 @@ func CurrentSID() (string, error) {
 	return s.String(), nil
 }
 
-// ProtectDir sets the "user only" ACL on `chemin` (and propagates it to
-// its content).
 func ProtectDir(path string) error {
 	sid, err := currentSID()
 	if err != nil {
@@ -55,8 +49,6 @@ func ProtectDir(path string) error {
 		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, acl, nil)
 }
 
-// ProtectedFolder: "" if the DACL of `chemin` is protected and only allows
-// the user; otherwise what is wrong.
 func ProtectedFolder(path string) string {
 	sid, err := currentSID()
 	if err != nil {

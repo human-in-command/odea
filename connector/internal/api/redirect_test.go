@@ -44,7 +44,6 @@ func TestCheckRedirectRules(t *testing.T) {
 }
 
 func TestCheckRedirectRefusesDowngradeInChain(t *testing.T) {
-	// http -> https -> http: the last hop downgrades https to http on the same host.
 	via := []*http.Request{
 		redirectRequest(t, "http://odea.example.test/start"),
 		redirectRequest(t, "https://odea.example.test/middle"),

@@ -86,7 +86,6 @@ func TestSanitizeDeliverySystemMessages_MasksForeignBreadcrumbAndKeepsSameOwner(
 		}
 	}
 
-	// Third-party viewer (owner 200 != 100): private folder and machine must be masked.
 	foreignItems := makeItems()
 	sanitizeDeliverySystemMessages(context.Background(), q, 200, foreignItems, nil)
 	gotForeign := foreignItems[0].Content
@@ -102,7 +101,6 @@ func TestSanitizeDeliverySystemMessages_MasksForeignBreadcrumbAndKeepsSameOwner(
 		t.Fatalf("expected public name in foreign breadcrumb, got %q", gotForeign)
 	}
 
-	// Same-owner viewer (owner 100 == 100): handle stays intact.
 	sameOwnerItems := makeItems()
 	sanitizeDeliverySystemMessages(context.Background(), q, 100, sameOwnerItems, nil)
 	if sameOwnerItems[0].Content != rawLine {

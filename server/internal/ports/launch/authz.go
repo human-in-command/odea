@@ -6,8 +6,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// AuthzRepository provides authorization and session-lifecycle queries used by
-// launch, termination, and dead-session closure.
 type AuthzRepository interface {
 	IsLiaisonSession(ctx context.Context, sessionID int64) (bool, error)
 	GetSessionLineage(ctx context.Context, sessionID int64) ([]int64, error)

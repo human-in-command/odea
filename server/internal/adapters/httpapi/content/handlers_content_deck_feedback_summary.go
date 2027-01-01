@@ -122,9 +122,6 @@ func earlierChoiceLines(choices []domain.EarlierChoice) []string {
 	return lines
 }
 
-// decisionTallySummary counts the decisions taken on the live panels, by choice. It
-// returns the tally ("2 yes, 1 no") and one line per question, or an empty tally when
-// no panel has a decision yet.
 func decisionTallySummary(liveBlocks []domain.Block) (string, []string, []domain.EventTally) {
 	choices := domain.DeckChoicesOf(liveBlocks)
 	counts := make(map[string]int)
@@ -152,8 +149,8 @@ func decisionTallySummary(liveBlocks []domain.Block) (string, []string, []domain
 			seen[c.Key] = true
 		}
 	}
-	// Statuses no choice names keep a stable order: sorted by key, after the
-	// known statuses, so the tally never depends on map iteration order.
+	// Unnamed statuses are sorted by key, after the known ones, so the tally never depends on map
+	// order.
 	var unknown []string
 	for k := range counts {
 		if !seen[k] {
@@ -173,9 +170,8 @@ func decisionTallySummary(liveBlocks []domain.Block) (string, []string, []domain
 	return tally, append([]string{"- **Decisions**: " + tally}, lines...), entries
 }
 
-// leftEmptyLines tells the author which panels the human left without a choice and
-// what to do with them: one line for the panels with a recommended choice, one for
-// the others. A remark does not take a panel off these lines.
+// Says which panels the human left without a choice; a remark does not take a panel off these
+// lines.
 func leftEmptyLines(liveBlocks []domain.Block) []string {
 	var recommended, open []string
 	for _, b := range liveBlocks {
@@ -239,8 +235,6 @@ func correctionSummaryLines(threadID int64, corrections []domain.Correction) []s
 	return lines
 }
 
-// remarkSummaryLines lists the first 25 remarks, on their block when they have
-// one, and says how many more the document holds.
 func remarkSummaryLines(threadID int64, remarks []domain.BlockRemark, byID map[int64]domain.Block, earlier map[int]map[int64]domain.Block) []string {
 	lines := []string{fmt.Sprintf("- **Remarks (%d)**:", len(remarks))}
 	limit := len(remarks)
@@ -275,8 +269,6 @@ func remarkSummaryLines(threadID int64, remarks []domain.BlockRemark, byID map[i
 	return lines
 }
 
-// remarkAnchorSuffix quotes the text a remark is anchored to, or returns nothing
-// when the anchor holds no usable quote or citation.
 func remarkAnchorSuffix(anchor []byte) string {
 	if len(anchor) == 0 {
 		return ""

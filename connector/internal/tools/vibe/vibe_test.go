@@ -171,7 +171,6 @@ func TestRateLimitAndLocalLimitClassification(t *testing.T) {
 		t.Fatal("local price_limit must not report plan exhausted")
 	}
 
-	// 2.22 fallback: no export.json, stderr carries RateLimitError.
 	r22 := MergeResults(Result{}, Result{}, Result{}, "Error: Rate limits exceeded. Please wait a moment before trying again.\n", errors.New("exit 1"))
 	if r22.Err() == nil || !r22.RateLimited() {
 		t.Fatalf("2.22 stderr 429: %+v", r22)
@@ -233,7 +232,6 @@ func TestVibeCommand31And22(t *testing.T) {
 		t.Fatalf("resume missing expected flags: %q", resArgv)
 	}
 
-	// 2.22 fallback omits --model, --thinking, and --output-dir.
 	argv22, err := VibeCommand("linux", "/usr/local/bin/vibe", Turn{
 		Invite:   "hello",
 		Folder:   "/repo",
@@ -247,7 +245,6 @@ func TestVibeCommand31And22(t *testing.T) {
 		t.Fatalf("2.22 fallback passed unsupported flags: %q", argv22)
 	}
 
-	// Invalid model / session / oversized prompt refused.
 	if _, err := VibeCommand("linux", "/bin/vibe", Turn{Invite: "x", Folder: "/r", Model: "-bad"}); err == nil {
 		t.Fatal("bad model accepted")
 	}
@@ -298,7 +295,6 @@ func TestFindSessionInDirMatchesByMessageID(t *testing.T) {
 	tmp := t.TempDir()
 	now := time.Now()
 
-	// Two sessions in the same folder created at the same time: message_id picks the right one.
 	d1 := filepath.Join(tmp, "session_20261129_010000_aaaaaaaa")
 	d2 := filepath.Join(tmp, "session_20261129_010001_bbbbbbbb")
 	for _, d := range []string{d1, d2} {
@@ -367,7 +363,6 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 		byJob: map[string]*conversation{},
 	}
 
-	// Helper to find --output-dir value in argv.
 	outDirFrom := func(argv []string) string {
 		for i := 0; i+1 < len(argv); i++ {
 			if argv[i] == "--output-dir" {
@@ -393,7 +388,6 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 			_ = os.WriteFile(filepath.Join(dir, "session", "meta.json"), []byte(metaOK), 0o600)
 			return &fakeTurn{done: done, output: streamOK}, nil
 		case 2:
-			// Resume turn produces updated session UUID and higher context fill.
 			_ = os.MkdirAll(filepath.Join(dir, "session"), 0o700)
 			exp2 := strings.ReplaceAll(exportOK31, "621d925a-aec2-4cfe-89d7-0eb286c7fa16", "11111111-2222-3333-4444-555555555555")
 			meta2 := strings.ReplaceAll(metaOK, "621d925a-aec2-4cfe-89d7-0eb286c7fa16", "11111111-2222-3333-4444-555555555555")
@@ -426,7 +420,6 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 	}
 	a.jobs.Wait()
 
-	// Verify first turn attached session, recorded tokens & context fill.
 	ls, no := a.LocalSession(contract.SessionRef{SessionKey: launched.SessionKey})
 	if no != nil || ls == nil {
 		t.Fatalf("LocalSession failed: %+v", no)
@@ -440,7 +433,6 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 		t.Fatalf("model=%q", mod)
 	}
 
-	// Open delivery and send a message -> triggers resume turn.
 	del, err := a.OpenDelivery(ls, contract.Signal{SessionID: 42, WithSessionID: true})
 	if err != nil {
 		t.Fatal(err)
@@ -450,7 +442,6 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 	}
 	a.jobs.Wait()
 
-	// Check acknowledgement and updated context + cumulative tokens.
 	entered := del.(contract.Entered).Entered()
 	if !slices.Equal(entered, []string{"100"}) {
 		t.Fatalf("entered=%v", entered)
@@ -464,7 +455,6 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 		t.Fatalf("tokens after 2 turns: %+v", toks)
 	}
 
-	// Deliver another message -> hits 429 on turn 3, triggers OnPlanExhausted and uses rotated UUID!
 	if err := del.Deliver("third turn", &contract.DeliveryMessage{ID: "101", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
@@ -485,7 +475,6 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 		t.Fatalf("expected mistral 429 plan event, got %v", planEvents)
 	}
 
-	// Terminate cleanly.
 	msg, err := a.Terminate(contract.TerminateTarget{Job: launched.Job, SessionKey: launched.SessionKey})
 	if err != nil || !strings.Contains(msg, "will not resume") {
 		t.Fatalf("terminate: %q %v", msg, err)
@@ -528,8 +517,7 @@ func TestBuiltinModelsKnown(t *testing.T) {
 	}
 }
 
-// Without a model named in config.toml, the built-in list is offered only when
-// the installed Vibe version knows it (#1151).
+// Without a model named in config.toml, the built-in list is offered only when the installed Vibe version knows it (#1151).
 func TestCatalogModelsBuiltinListFollowsTheVibeVersion(t *testing.T) {
 	for version, want := range map[string]int{"2.22.0": 0, "": 0, "3.1.5": 1} {
 		a := &Agent{
@@ -644,7 +632,7 @@ func TestReadTokensWithRequests(t *testing.T) {
 	t.Parallel()
 	a := &Agent{convs: map[string]*conversation{}}
 
-	// Pre-upgrade / zero-request tokens -> WithRequests: false (unknown, never 0).
+	// Pre-upgrade or zero-request tokens give WithRequests: false: unknown, never 0.
 	c1 := &conversation{
 		Key:    "vibe-req-0",
 		Job:    "vibe-req-0",
@@ -657,7 +645,6 @@ func TestReadTokensWithRequests(t *testing.T) {
 		t.Fatalf("expected WithRequests=false when requests unknown, got %+v err=%v", tok1, err)
 	}
 
-	// export.json journal fixture -> WithRequests: true with exact step count.
 	c2 := &conversation{Key: "vibe-req-2", Job: "vibe-req-2", Folder: t.TempDir()}
 	a.convs[c2.Key] = c2
 	res := ParseExportJSON([]byte(`{"outcome":"finished","steps":2,"usage":{"input_tokens":100,"output_tokens":20,"cached_input_tokens":40,"total_tokens":120}}`))

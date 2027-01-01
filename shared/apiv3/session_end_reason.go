@@ -24,8 +24,6 @@ const (
 	SessionEndRestarted SessionEndReason = "restarted"
 )
 
-// AllSessionEndReasons returns every valid SessionEndReason code, including
-// legacy values accepted on read.
 func AllSessionEndReasons() []SessionEndReason {
 	return []SessionEndReason{
 		SessionEndStopRequested,
@@ -40,8 +38,6 @@ func AllSessionEndReasons() []SessionEndReason {
 	}
 }
 
-// WrittenSessionEndReasons returns the seven SessionEndReason codes that new
-// code may write.
 func WrittenSessionEndReasons() []SessionEndReason {
 	return []SessionEndReason{
 		SessionEndStopRequested,
@@ -54,7 +50,6 @@ func WrittenSessionEndReasons() []SessionEndReason {
 	}
 }
 
-// Valid reports whether r is in the closed list of nine SessionEndReason codes.
 func (r SessionEndReason) Valid() bool {
 	switch r {
 	case SessionEndStopRequested,
@@ -72,7 +67,6 @@ func (r SessionEndReason) Valid() bool {
 	}
 }
 
-// IsWritten reports whether r is one of the seven codes that new code may write.
 func (r SessionEndReason) IsWritten() bool {
 	switch r {
 	case SessionEndStopRequested,
@@ -88,8 +82,6 @@ func (r SessionEndReason) IsWritten() bool {
 	}
 }
 
-// ParseSessionEndReason validates raw against the closed list of nine codes.
-// Empty and unknown values are rejected.
 func ParseSessionEndReason(raw string) (SessionEndReason, error) {
 	r := SessionEndReason(strings.ToLower(strings.TrimSpace(raw)))
 	if !r.Valid() {

@@ -10,8 +10,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// threadDetailIDs are the agents and sessions a thread refers to: its creator,
-// its mandate holder, its participants and step authors.
 func threadDetailIDs(th domain.ThreadDetail, steps []domain.ThreadStep) (agentIDs, sessionIDs []int64) {
 	agentIDSet := map[int64]struct{}{}
 	sessionIDSet := map[int64]struct{}{}
@@ -43,8 +41,6 @@ func threadDetailIDs(th domain.ThreadDetail, steps []domain.ThreadStep) (agentID
 	return httpx.Int64Keys(agentIDSet), httpx.Int64Keys(sessionIDSet)
 }
 
-// identityWithSession renders an agent for the viewer with the code and role
-// of the session it acts through.
 func identityWithSession(viewerUserID int64, ident httpx.AgentIdentityRow, sessionID *int64, sessMap map[int64]httpx.SessionRuntimeRow) *httpx.AgentIdentityResponse {
 	if sessionID != nil {
 		ident.SessionID = sessionID
@@ -62,8 +58,6 @@ func identityWithSession(viewerUserID int64, ident httpx.AgentIdentityRow, sessi
 	return httpx.AgentIdentityToJSONForViewer(ident, viewerUserID)
 }
 
-// buildThreadDetailJSON renders a thread for the viewer: its participants, guests,
-// wakeups, decisions, invitations, goal, mandate and context.
 func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor, th domain.ThreadDetail) (threadDetailResponse, error) {
 	now := h.deps.Clock.Now().UTC()
 	rawSteps, err := h.loadThreadSteps(ctx, th.ID)
@@ -181,8 +175,7 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 	return detail, nil
 }
 
-// setThreadDetailContext fills the context fields of a thread: the same five
-// keys, with the same non-nil defaults, as threadContextJSON.
+// Same five keys and non-nil defaults as threadContextJSON.
 func setThreadDetailContext(d *threadDetailResponse, c httpx.ThreadContext) {
 	d.Spaces = httpx.NonNilStrings(c.Spaces.Keys)
 	d.AllSpaces = c.Spaces.AllSpaces
@@ -192,16 +185,12 @@ func setThreadDetailContext(d *threadDetailResponse, c httpx.ThreadContext) {
 	d.Unread = c.Unread
 }
 
-// threadCreatedByViewer tells whether the viewer created the thread: they own
-// it, or own the agent that created it.
 func threadCreatedByViewer(viewerUserID int64, th domain.ThreadDetail, agentsMap map[int64]httpx.AgentIdentityRow) bool {
 	creatorOwnerUserID := agentsMap[th.CreatedBy].OwnerUserID
 	return viewerUserID > 0 && ((th.OwnerUserID != nil && *th.OwnerUserID == viewerUserID) ||
 		(creatorOwnerUserID > 0 && creatorOwnerUserID == viewerUserID))
 }
 
-// threadClosedByCreator tells whether the thread was closed by its creator;
-// null while it is open or when either handle is unknown.
 func threadClosedByCreator(th domain.ThreadDetail, agentsMap map[int64]httpx.AgentIdentityRow) *bool {
 	if th.State == "open" || th.ClosedByHandle == "" {
 		return nil
@@ -220,7 +209,7 @@ func (h *Handler) requestedSessionLevels(ctx context.Context, sessionIDs []int64
 	return h.deps.RequestedSessionLevels(ctx, sessionIDs)
 }
 
-// threadClosedByForViewer is who closed the thread; a foreign agent shows its public name.
+// A foreign agent shows its public name only.
 func threadClosedByForViewer(viewerUserID int64, th domain.ThreadDetail, agentsMap map[int64]httpx.AgentIdentityRow) string {
 	closedBy := th.ClosedByHandle
 	if closedBy != "" && th.ClosedBy != nil {
@@ -240,9 +229,6 @@ type threadGoal struct {
 	stale         bool
 }
 
-// threadGoalState reads whether the thread's goal is stale: when it was last
-// reviewed, how many messages came since and, once stale, how often the pilot
-// was reminded.
 func (h *Handler) threadGoalState(ctx context.Context, th domain.ThreadDetail, now time.Time) threadGoal {
 	g := threadGoal{reviewedAt: domain.GoalReviewedAt(th.Goal, th.GoalReviewedAt, th.CreatedAt)}
 	if g.reviewedAt == nil {
@@ -265,7 +251,6 @@ func (h *Handler) threadGoalState(ctx context.Context, th domain.ThreadDetail, n
 	return g
 }
 
-// threadMandateMode is the mandate mode of a thread, floating by default.
 func threadMandateMode(th domain.ThreadDetail) string {
 	if th.MandateMode == "" {
 		return "floating"
@@ -273,7 +258,6 @@ func threadMandateMode(th domain.ThreadDetail) string {
 	return th.MandateMode
 }
 
-// threadMandateHolder renders the agent that holds the thread's mandate.
 func threadMandateHolder(viewerUserID int64, th domain.ThreadDetail, agentsMap map[int64]httpx.AgentIdentityRow, sessMap map[int64]httpx.SessionRuntimeRow) *httpx.AgentIdentityResponse {
 	if th.MandateHolder == nil || *th.MandateHolder <= 0 {
 		return nil
@@ -285,7 +269,6 @@ func threadMandateHolder(viewerUserID int64, th domain.ThreadDetail, agentsMap m
 	return identityWithSession(viewerUserID, ident, th.MandateSession, sessMap)
 }
 
-// threadAccessReason says why the access of a thread cannot be edited.
 func threadAccessReason(editable bool) *string {
 	if editable {
 		return nil

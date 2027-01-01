@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// ClaimAccountTrial takes the single trial of a quota ("": the whole account) in
-// one statement, so that two launches never both hold it.
+// One statement, so two launches never both hold the trial of a quota ("" is the whole account).
 func (r *OrchestrationRepo) ClaimAccountTrial(ctx context.Context, accountID int64, quota string, now, until time.Time) (bool, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	tag, err := querier.Exec(ctx, `

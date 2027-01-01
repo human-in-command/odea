@@ -6,10 +6,8 @@ import (
 	"testing"
 )
 
-// The state on disk does not change with the shared spine: a vibe.json
-// written by an older connector — same file name, same JSON fields — is read
-// back by the new code, and a persisted turn in it is re-adopted, not lost.
-// The fixture is sanitized: no path, name or key of any real machine.
+// A vibe.json written by an older connector is read back by the new code, and a persisted turn in it is re-adopted, not lost.
+// The fixture is sanitized: no path, name or key of a real machine.
 func TestOldStateFileWithPersistedTurn(t *testing.T) {
 	t.Parallel()
 	d := t.TempDir()
@@ -45,14 +43,12 @@ func TestOldStateFileWithPersistedTurn(t *testing.T) {
 		len(ev.Messages) != 1 || ev.Messages[0] != "17" {
 		t.Fatalf("persisted turn: %+v", ev)
 	}
-	// the re-adoption classification reads it: alive with the same start time
 	if got := turnTail(ev.PID, ev.Start, "424242", true); got != followTurn {
 		t.Fatalf("tail: %v", got)
 	}
 	if got := turnTail(ev.PID, ev.Start, "other", true); got != readTurn {
 		t.Fatalf("tail with another start: %v", got)
 	}
-	// the terminated conversation is loaded too, and stays terminated
 	c2 := a.convs["vibe-1766000000-2"]
 	if c2 == nil || !c2.Terminated || c2.Persisted != nil {
 		t.Fatalf("second conversation: %+v", c2)

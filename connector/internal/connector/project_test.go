@@ -9,8 +9,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// projectBench: a confirmed, trusted root holding a plain folder and a git
-// repository; the owner ticked the plain folder only when `ticked`.
 func projectBench(t *testing.T, ticked bool) (c *Connector, root, notes, repo string) {
 	t.Helper()
 	root = machine.RealPath(t.TempDir())
@@ -29,7 +27,6 @@ func projectBench(t *testing.T, ticked bool) (c *Connector, root, notes, repo st
 	return c, root, notes, repo
 }
 
-// A trusted root approves its new git repositories, never the plain folders below it.
 func TestFolderApprovalIsExplicitEvenUnderATrustedRoot(t *testing.T) {
 	c, _, notes, repo := projectBench(t, false)
 	if !c.ProjectApproved(repo) {
@@ -48,7 +45,6 @@ func TestFolderApprovalIsExplicitEvenUnderATrustedRoot(t *testing.T) {
 	}
 }
 
-// A confirmed root is never a project, ticked or not; neither is a folder holding one.
 func TestConfirmedRootCannotBeApprovedAsProject(t *testing.T) {
 	c, root, _, _ := projectBench(t, false)
 	c.choices["repositories"][root] = "confirmed"
@@ -58,8 +54,6 @@ func TestConfirmedRootCannotBeApprovedAsProject(t *testing.T) {
 	}
 }
 
-// A subfolder of an approved plain folder declares the approved folder; an
-// unapproved folder, or the home directory, declares nothing.
 func TestDeclaredProjectRoot(t *testing.T) {
 	c, root, notes, _ := projectBench(t, true)
 	if got := c.DeclaredProjectRoot(filepath.Join(notes, "sub")); got != notes {

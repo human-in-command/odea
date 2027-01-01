@@ -1,6 +1,3 @@
-/* The local installation page: Odea's style — slate and periwinkle, a
-   single dark theme, IBM Plex if it is installed on the machine, otherwise
-   the system fonts. No external resource. */
 :root {
   --bg: #0e1116; --panel: #151a23; --panel-2: #1b2130; --line: #242c3b;
   --text: #dde3ef; --muted: #a8b2cc; --faint: #8f99b6;

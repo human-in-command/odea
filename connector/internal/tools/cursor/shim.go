@@ -1,24 +1,8 @@
 package cursor
 
-// `odea cale cursor-ide <event>`: the IDE's hooks (hooks.go).
-//
-//   - demarrer (sessionStart): the conversation handed to the service, which
-//     declares it and delivers it; its welcome sheet goes into the box, at the
-//     head of the first turn (the sessionStart response is untested);
-//   - invite (beforeSubmitPrompt), apres-outil (postToolUse): the box collected
-//     as `additional_context`;
-//   - stop: the box collected as `followup_message`, which restarts a turn.
-//
-// Exception: the sessionStart of a cursor-agent spawned by the connector
-// (ODEA_CURSOR_JOB) declares nothing — the connector did it before the turn —
-// and only notes its conversation (attachment.go).
-//
-// Identity comes only from the input's `conversation_id`: never from an inherited
-// ODEA_SESSION_* (a Cursor started from a Claude Code session passes them on to
-// its hooks, measured), nor from an inherited ODEA_REPO or ODEA_ROLE. The
-// working directory comes from `workspace_roots`: the hook's current directory is
-// `~/.cursor`. Always exit code 0 and a JSON object on the output (at worst
-// `{}`): a hook never blocks Cursor on an Odea error.
+// A sessionStart of a cursor-agent the connector spawned (ODEA_CURSOR_JOB) declares nothing: it only notes its conversation (attachment.go).
+// Identity comes only from `conversation_id`: a Cursor started from a Claude Code session passes its ODEA_SESSION_* on to its hooks (measured).
+// Always exit code 0 and a JSON object (at worst `{}`): a hook never blocks Cursor on an Odea error.
 
 import (
 	"bytes"
@@ -39,19 +23,14 @@ type ideHookOutput struct {
 	FollowupMessage   string `json:"followup_message,omitempty"`
 }
 
-// startTimeout: declaration, welcome sheet and delivery take-up, service side.
 const startTimeout = 45 * time.Second
 
-// maxRestarts: beyond this number of turns chained by followup_message, stop no
-// longer restarts (the box waits for the next turn).
 const maxRestarts = 5
 
-// Events: contract.Shim.
 func (*IDE) Events() []string {
 	return []string{"start", "prompt", "after-tool", "stop", "demarrer", "invite", "apres-outil"}
 }
 
-// Run: contract.Shim.
 func (i *IDE) Run(evt string, stdin []byte, environ []string, svc contract.ShimService, output, errs io.Writer) (code int) {
 	var rendered ideHookOutput
 	defer func() {
@@ -100,7 +79,6 @@ func wrapPostToolUseContext(messages string) string {
 		messages
 }
 
-// conversationOf: the input's `conversation_id`, if readable.
 func conversationOf(data hookInput) string {
 	c := strings.TrimSpace(data.ConversationID)
 	if !ConversationRe.MatchString(c) {
@@ -121,8 +99,6 @@ func (i *IDE) shimStart(data hookInput, ok bool, env map[string]string, svc cont
 		return
 	}
 	if v := data.CursorVersion; IsCLIVersion(v) || env["CURSOR_INVOKED_AS"] != "" {
-		// a turn started by the connector, already declared under its job; its
-		// conversation is noted for resumes.
 		if job := strings.TrimSpace(env["ODEA_CURSOR_JOB"]); jobRe.MatchString(job) {
 			note, err := noteAttachment(i.attachments, job, conv)
 			switch {
@@ -179,9 +155,7 @@ func (i *IDE) shimStart(data hookInput, ok bool, env map[string]string, svc cont
 	}
 }
 
-// letters: what the conversation's box is waiting for, collected (empty:
-// nothing, or the conversation is not on Odea). Neither network nor service: only
-// files, a turn hook must be brief.
+// Only files, no network nor service call: a turn hook must be brief.
 func (i *IDE) letters(data hookInput, env map[string]string, svc contract.ShimService) string {
 	conv := conversationOf(data)
 	if conv == "" || env["ODEA_OFF"] == "1" || svc.Unsubscribed(conv) {

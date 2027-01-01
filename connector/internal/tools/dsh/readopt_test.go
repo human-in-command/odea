@@ -10,8 +10,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// seedPersistedTurn: a persisted (re-adopted) later turn whose output file
-// holds `fixture`, PID dead on the fake machine.
 func seedPersistedTurn(t *testing.T, a *Agent, c *conversation, fixture string, messages []string) *persistedTurn {
 	t.Helper()
 	dir := t.TempDir()
@@ -26,8 +24,7 @@ func seedPersistedTurn(t *testing.T, a *Agent, c *conversation, fixture string, 
 	return ev
 }
 
-// Defect 1, later turn: a turn re-adopted after a connector restart and finished
-// well (`final` completed) is DONE — errProcessExited alone is no error — and
+// A re-adopted turn that completed (`final`) is done: errProcessExited alone is no error;
 // its messages are acknowledged once.
 func TestReadoptedLaterTurnCompletedAcksOnce(t *testing.T) {
 	t.Parallel()
@@ -42,7 +39,7 @@ func TestReadoptedLaterTurnCompletedAcksOnce(t *testing.T) {
 	c.SessionID = id
 	a.retain(c)
 	seedPersistedTurn(t, a, c, "turn_resume.jsonl", []string{"m1", "m2"})
-	turnspine.ConcludeTurn(a, c) // the real re-adoption path
+	turnspine.ConcludeTurn(a, c)
 	if len(results) != 0 {
 		t.Fatalf("a re-adopted turn that finished well is done: %+v", results)
 	}
@@ -55,9 +52,8 @@ func TestReadoptedLaterTurnCompletedAcksOnce(t *testing.T) {
 	}
 }
 
-// Defect 1, later turn, reverse case: the output stops before the `final`
-// event (killed mid-turn) — whatever the exit code, the turn is NOT finished:
-// TurnFailed, the messages are kept for retry (not acknowledged).
+// Output cut before `final` (killed mid-turn) is not finished, whatever the exit code:
+// its messages are kept for retry.
 func TestReadoptedLaterTurnCutBeforeFinalKeepsMessages(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
@@ -80,8 +76,6 @@ func TestReadoptedLaterTurnCutBeforeFinalKeepsMessages(t *testing.T) {
 	}
 }
 
-// Defect 1, first turn, re-adopted and completed: no failure is reported and
-// the session id is adopted (errProcessExited carries no error).
 func TestReadoptedFirstTurnCompleted(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
@@ -102,9 +96,6 @@ func TestReadoptedFirstTurnCompleted(t *testing.T) {
 	}
 }
 
-// Defect 1, first turn, re-adopted, output cut before `final`: the session line
-// is there and the session is on disk → resumable (TurnFailed); nothing on
-// disk → given up (TurnGaveUp).
 func TestReadoptedFirstTurnCutBeforeFinal(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
@@ -131,8 +122,6 @@ func TestReadoptedFirstTurnCutBeforeFinal(t *testing.T) {
 	}
 }
 
-// A later turn must never start a fresh session without the brief: no session
-// id known → the batch is abandoned, not run.
 func TestRunBatchWithoutSessionIDNeverStartsFresh(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
@@ -149,8 +138,8 @@ func TestRunBatchWithoutSessionIDNeverStartsFresh(t *testing.T) {
 	}
 }
 
-// Pure: the output decides — no `final` event means not finished, even with
-// a session line present; an empty output (silent Node) is not finished either.
+// The output decides: no `final` event means not finished, even with a session line;
+// an empty output (silent Node) is not finished either.
 func TestParseEventsNotFinishedWithoutFinal(t *testing.T) {
 	t.Parallel()
 	r := ParseEvents(loadFixture(t, "turn_cut_before_final.jsonl"))

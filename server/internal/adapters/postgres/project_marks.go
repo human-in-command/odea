@@ -16,29 +16,23 @@ var (
 	_ ports.ProjectMarksRepository = (*WorkerRepo)(nil)
 )
 
-// LoadMarkedProjects implements ports.ProjectMarksRepository.
 func (r *OrchestrationRepo) LoadMarkedProjects(ctx context.Context, ownerUserID int64) (*domain.ProjectIndex, error) {
 	return loadMarkedProjects(ctx, QuerierFromContext(ctx, r.pool), ownerUserID)
 }
 
-// LoadSessionProjectInput implements ports.ProjectMarksRepository.
 func (r *OrchestrationRepo) LoadSessionProjectInput(ctx context.Context, sessionID int64) (domain.SessionProjectInput, error) {
 	return loadSessionProjectInput(ctx, QuerierFromContext(ctx, r.pool), sessionID)
 }
 
-// LoadMarkedProjects implements ports.ProjectMarksRepository.
 func (r *WorkerRepo) LoadMarkedProjects(ctx context.Context, ownerUserID int64) (*domain.ProjectIndex, error) {
 	return loadMarkedProjects(ctx, QuerierFromContext(ctx, r.pool), ownerUserID)
 }
 
-// LoadSessionProjectInput implements ports.ProjectMarksRepository.
 func (r *WorkerRepo) LoadSessionProjectInput(ctx context.Context, sessionID int64) (domain.SessionProjectInput, error) {
 	return loadSessionProjectInput(ctx, QuerierFromContext(ctx, r.pool), sessionID)
 }
 
-// loadMarkedProjects loads the owner's projects to find the one a launch is for; nil when
-// none of them carries a mark and no subscription is supervised. A read error is returned: a mark must never be skipped
-// silently.
+// Returns nil when no project carries a mark and no subscription is supervised. A read error is returned: a mark must never be skipped silently.
 func loadMarkedProjects(ctx context.Context, q Querier, ownerUserID int64) (*domain.ProjectIndex, error) {
 	var marked bool
 	if err := q.QueryRow(ctx, `
@@ -59,8 +53,7 @@ func loadMarkedProjects(ctx context.Context, q Querier, ownerUserID int64) (*dom
 	return loadOwnerProjects(ctx, q, ownerUserID)
 }
 
-// loadOwnerProjects loads the index of one user's projects, merged ones
-// included, and returns a read error instead of an empty index.
+// Includes merged projects. A read error is returned, not an empty index: a mark must never be skipped silently.
 func loadOwnerProjects(ctx context.Context, q Querier, ownerUserID int64) (*domain.ProjectIndex, error) {
 	var repos []domain.ProjectIndexRepo
 	if err := eachRow(ctx, q, func(rows pgx.Rows) error {

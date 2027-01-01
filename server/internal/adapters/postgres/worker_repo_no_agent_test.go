@@ -9,9 +9,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestThreadPresenceFactsAndNoAgentClose seeds three open threads — one whose
-// agent session ended long ago, one with a live session, one that never had an
-// agent — and checks the facts the rule reads, the close, and the wake-up stop.
 func TestThreadPresenceFactsAndNoAgentClose(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// The --until values are the examples of the help of `odea wake`
-// (connector/grammar/threads.json), and the same form with a day above 12.
 func TestWakeupUntilAcceptsTheFormsShownInTheHelp(t *testing.T) {
 	loc, err := time.LoadLocation("Europe/Paris")
 	if err != nil {

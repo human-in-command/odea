@@ -8,14 +8,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// CodeAccountExhausted is the 409 code for an explicit launch or handoff aimed at
-// a subscription with no credit left, or paused for quota (#912).
 const CodeAccountExhausted apiv3.RefusalCode = apiv3.CodeAccountExhausted
 
-// ExhaustedRefusal is the deterministic 409 for an explicit launch or handoff
-// aimed at an exhausted or quota-paused subscription. The reset, when known, is
-// in the text (UTC) and as the structured details.resets_at: clients format it
-// locally, never by parsing the sentence.
+// Clients format the reset from details.resets_at, never by parsing the sentence.
 func ExhaustedRefusal(acc ToolAccount, tool string, w *QuotaWindow) *Refusal {
 	prov := strings.ToLower(strings.TrimSpace(acc.Provider))
 	label := strings.TrimSpace(acc.Label)
@@ -43,13 +38,6 @@ func ExhaustedRefusal(acc ToolAccount, tool string, w *QuotaWindow) *Refusal {
 	).WithLaunchDetails(details)
 }
 
-// CheckAccountNotExhausted refuses (#912) an explicit launch or handoff aimed at
-// the account acc, judged by the existing exhaustion rule: a recently measured
-// window of the requested model's scopes at the wall (CreditExhausted), with a
-// account's quota pause shown as a full window (BackoffQuotaWindows).
-// Accepted: a subscription with room, without any measure, whose window has
-// ended, paused for another cause than quota, or whose other scopes are full
-// while the model's own scope has room. No account (local tool): nil.
 func CheckAccountNotExhausted(acc ToolAccount, tool, model string, windows []QuotaWindow, now time.Time) *Refusal {
 	if acc.ID <= 0 {
 		return nil

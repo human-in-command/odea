@@ -159,26 +159,16 @@ func (h *Handler) handleUILaunchThreadSession(writer http.ResponseWriter, reques
 		return
 	}
 	h.launchThreadSession(writer, request, launchapp.LaunchSessionInput{
-		OriginThreadID:   body.OriginThreadID,
 		Machine:          body.Machine,
 		Tool:             body.Tool,
 		Model:            body.Model,
 		Level:            body.Level,
-		ToolAccountID:    body.ToolAccountID,
 		Role:             body.Role,
 		Brief:            body.Brief,
 		Repo:             body.Repository,
 		CWD:              body.Folder,
 		Reasoning:        body.Reasoning,
-		Isolation:        body.Isolation,
-		PromptCacheTTL:   body.PromptCacheTTL,
-		Confirm:          body.Confirm,
 		ConfirmExhausted: body.ConfirmExhausted,
-		ConfirmRunning:   body.ConfirmRunning,
-		DocIDs:           body.DocIDs,
-		DocReadOnly:      body.DocReadOnly,
-		ApprovedBy:       body.ApprovedBy,
-		Because:          body.Because,
 		OutputSchema:     body.OutputSchema,
 	})
 }
@@ -259,37 +249,15 @@ func (h *Handler) handleUILaunchNewThreadSession(writer http.ResponseWriter, req
 	var newThread *newThreadBody
 	if body.NewThread != nil {
 		newThread = &newThreadBody{
-			Subject:      body.NewThread.Subject,
-			Goal:         body.NewThread.Goal,
-			Participants: body.NewThread.Participants,
-			Access:       body.NewThread.Access,
-			TeamID:       body.NewThread.TeamID,
+			Subject: body.NewThread.Subject,
 		}
 	}
 	h.launchNewThreadSession(writer, request, newThread, launchapp.LaunchSessionInput{
-		Starter:          body.Starter,
-		ThreadID:         body.ThreadID,
-		OriginThreadID:   body.OriginThreadID,
-		Machine:          body.Machine,
-		Tool:             body.Tool,
-		Model:            body.Model,
-		Level:            body.Level,
-		ToolAccountID:    body.ToolAccountID,
-		Role:             body.Role,
-		Brief:            body.Brief,
-		Repo:             body.Repository,
-		CWD:              body.Folder,
-		Reasoning:        body.Reasoning,
-		Isolation:        body.Isolation,
-		PromptCacheTTL:   body.PromptCacheTTL,
-		Confirm:          body.Confirm,
-		ConfirmExhausted: body.ConfirmExhausted,
-		ConfirmRunning:   body.ConfirmRunning,
-		DocIDs:           body.DocIDs,
-		DocReadOnly:      body.DocReadOnly,
-		ApprovedBy:       body.ApprovedBy,
-		Because:          body.Because,
-		OutputSchema:     body.OutputSchema,
+		Starter:      body.Starter,
+		Machine:      body.Machine,
+		Tool:         body.Tool,
+		Brief:        body.Brief,
+		OutputSchema: body.OutputSchema,
 	})
 }
 

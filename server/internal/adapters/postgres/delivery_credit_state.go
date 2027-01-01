@@ -10,8 +10,6 @@ import (
 	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
-// deliverySessionMeta is what the credit of one session is judged on, with the
-// delivery state it completes.
 type deliverySessionMeta struct {
 	state          *domain.DeliverySessionState
 	adapter        string
@@ -21,15 +19,13 @@ type deliverySessionMeta struct {
 	installationID *int64
 }
 
-// ownerDeliveryCredit is the credit of one owner's accounts.
 type ownerDeliveryCredit struct {
 	accounts []domain.ToolAccount
 	board    domain.CreditBoard
 }
 
-// applyDeliveryCredit sets Suspended, CreditPaused and CreditPausedUntil on each
-// state. The rule is domain.CreditBoard.DeliveryCreditOf; the installations are only
-// read when an account of the owner is suspended or out of credit.
+// The rule lives in domain.CreditBoard.DeliveryCreditOf.
+// Installations are read only when an owner's account is suspended or out of credit.
 func (r *OrchestrationRepo) applyDeliveryCredit(ctx context.Context, metas []deliverySessionMeta) error {
 	now := r.nowUTC()
 	owners := distinctIDs(metas, func(m deliverySessionMeta) int64 { return m.state.OwnerUserID })
@@ -55,7 +51,6 @@ func (r *OrchestrationRepo) applyDeliveryCredit(ctx context.Context, metas []del
 	return nil
 }
 
-// distinctIDs lists the positive ids read from metas, each once.
 func distinctIDs(metas []deliverySessionMeta, id func(deliverySessionMeta) int64) []int64 {
 	seen := make(map[int64]bool, len(metas))
 	out := make([]int64, 0, len(metas))
@@ -93,8 +88,7 @@ func markDeliveryCredit(metas []deliverySessionMeta, credit map[int64]ownerDeliv
 	}
 }
 
-// loadDeliveryCredit reads the accounts of these owners with their suspension and
-// their exhausted windows, in one query. An owner nothing holds back is absent.
+// An owner nothing holds back is absent from the map.
 func loadDeliveryCredit(ctx context.Context, q Querier, ownerIDs []int64, now time.Time) (map[int64]ownerDeliveryCredit, error) {
 	rows, err := q.Query(ctx, `
 		SELECT ta.owner_user_id, ta.id, lower(ta.provider), ta.type, ta.billing_tier,
@@ -167,9 +161,6 @@ func loadDeliveryCredit(ctx context.Context, q Querier, ownerIDs []int64, now ti
 	return out, nil
 }
 
-// loadDeliveryInstallations reads what names the account of a session: the
-// installations of these machines, their linked accounts, and whether their tool runs
-// several at once.
 func loadDeliveryInstallations(ctx context.Context, q Querier, machineIDs []int64) ([]domain.Installation, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
@@ -206,8 +197,6 @@ func loadDeliveryInstallations(ctx context.Context, q Querier, machineIDs []int6
 	return out, nil
 }
 
-// installationAccountLinksSQL lists the accounts linked to installation i, with the
-// models each declares.
 const installationAccountLinksSQL = `COALESCE((
 		           SELECT json_agg(json_build_object('tool_account_id', ia.tool_account_id, 'is_default', ia.is_default, 'models', ia.models)
 		                           ORDER BY ia.is_default DESC, ia.tool_account_id ASC)
@@ -232,9 +221,7 @@ func decodeInstallationAccountLinks(raw []byte) ([]domain.InstallationAccount, e
 	return out, nil
 }
 
-// GetOwnerCreditAndSuspensionStates computes Suspended, CreditPaused and
-// CreditPausedUntil for an owner's sessions in one query, on the installations the
-// caller already read.
+// Uses the installations the caller already read.
 func (r *OrchestrationRepo) GetOwnerCreditAndSuspensionStates(
 	ctx context.Context,
 	ownerUserID int64,

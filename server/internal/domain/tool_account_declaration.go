@@ -8,8 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ToolAccountDeclaration holds the machine-side declaration fields pushed for
-// one tool account by PUT /api/v3/connector/tool-accounts.
 type ToolAccountDeclaration struct {
 	Machine       string
 	Key           string
@@ -37,15 +35,11 @@ type storedDeclaringMachine struct {
 	EntrustsKey bool     `json:"entrusts_key,omitempty"`
 }
 
-// storedValue encodes a value of a declaration. Text, maps of raw values and
-// the machine entry always encode.
 func storedValue(v any) json.RawMessage {
 	b, _ := json.Marshal(v)
 	return b
 }
 
-// declaresContract reports whether a declaration names a contract: null and a
-// blank text do not.
 func declaresContract(raw json.RawMessage) bool {
 	var text *string
 	if json.Unmarshal(raw, &text) != nil {
@@ -54,11 +48,7 @@ func declaresContract(raw json.RawMessage) bool {
 	return text != nil && strings.TrimSpace(*text) != ""
 }
 
-// MergeToolAccountDeclaration merges a connector's declaration for one machine
-// into the account's existing capabilities JSON. It updates the declaring
-// machine entry and preserves other machines, read back-off and unrelated keys.
 func MergeToolAccountDeclaration(existing []byte, decl ToolAccountDeclaration, now time.Time) []byte {
-	// The document is rewritten whole: its other keys stay as they are.
 	root := make(map[string]json.RawMessage)
 	if len(existing) > 0 {
 		_ = json.Unmarshal(existing, &root)

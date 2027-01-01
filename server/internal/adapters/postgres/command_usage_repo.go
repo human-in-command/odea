@@ -11,19 +11,16 @@ import (
 	"odea/server/internal/ports"
 )
 
-// CommandUsageRepo implements ports.CommandUsageRepository against PostgreSQL.
 type CommandUsageRepo struct {
 	pool *pgxpool.Pool
 }
 
 var _ ports.CommandUsageRepository = (*CommandUsageRepo)(nil)
 
-// NewCommandUsageRepo creates a CommandUsageRepo bound to pool.
 func NewCommandUsageRepo(pool *pgxpool.Pool) *CommandUsageRepo {
 	return &CommandUsageRepo{pool: pool}
 }
 
-// AddCommandUsage adds a batch in one statement, all or nothing.
 func (r *CommandUsageRepo) AddCommandUsage(
 	ctx context.Context,
 	machineID int64,
@@ -59,7 +56,6 @@ func (r *CommandUsageRepo) AddCommandUsage(
 	return nil
 }
 
-// QueryCommandUsage aggregates installation-wide totals and viewer-owned agent stats since a day.
 func (r *CommandUsageRepo) QueryCommandUsage(ctx context.Context, days int, since time.Time, viewerUserID int64) (domain.CommandUsageWindow, error) {
 	empty := domain.BuildCommandUsageWindow(days, nil, nil)
 

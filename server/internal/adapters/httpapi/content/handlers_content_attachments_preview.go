@@ -199,8 +199,6 @@ func writeAttachmentPDFPreview(ctx context.Context, w http.ResponseWriter, att d
 	})
 }
 
-// writeAttachmentVideoPreview writes the video preview payload and reports whether
-// it could probe the stream; the caller falls back to the unsupported payload.
 func writeAttachmentVideoPreview(ctx context.Context, w http.ResponseWriter, att domain.Attachment, rc io.Reader) bool {
 	vmeta, ok := ProbeVideoMetadata(ctx, rc)
 	if !ok {
@@ -229,9 +227,7 @@ func writeAttachmentUnsupportedPreview(w http.ResponseWriter, att domain.Attachm
 	})
 }
 
-// ZipPreviewRefusal reports why an archive must not be listed: too many entries
-// or a declared uncompressed size beyond the preview ceiling (an archive bomb
-// signature). The archive is never extracted; only its directory is read.
+// An archive is never extracted, only its directory is read (archive-bomb guard).
 func ZipPreviewRefusal(files []*zip.File) string {
 	if len(files) > httpx.MaxZipPreviewEntries {
 		return "too_many_entries"

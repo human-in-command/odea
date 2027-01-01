@@ -15,9 +15,6 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-// The stubs below embed their port interface and answer only what the wake-up
-// list reads: a personal thread, its wake-ups and the agents they name.
-
 type wakeupListThreads struct {
 	messagingports.ThreadQueryRepository
 }
@@ -59,8 +56,6 @@ func (wakeupListIdentities) ResolveThreadAgentIDsByRefs(context.Context, int64, 
 	return nil
 }
 
-// The route renders the names of the reader's agent and of another owner's
-// agent in the JSON it writes.
 func TestListWakeupsRouteNamesAgentsForTheReader(t *testing.T) {
 	clk := ports.NewFakeClock(time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC))
 	svc := messagingapp.NewService(nil, messagingapp.Stores{

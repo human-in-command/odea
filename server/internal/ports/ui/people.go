@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// UIPeopleOrgSummary holds one organization the caller belongs to.
 type UIPeopleOrgSummary struct {
 	ID    int64
 	Name  string
@@ -13,7 +12,6 @@ type UIPeopleOrgSummary struct {
 	Role  string
 }
 
-// UIPeopleMemberRow holds one organization membership row.
 type UIPeopleMemberRow struct {
 	UserID      int64
 	Login       string
@@ -24,7 +22,6 @@ type UIPeopleMemberRow struct {
 	JoinedAt    time.Time
 }
 
-// UIPeopleTeamRow holds one organization team summary row.
 type UIPeopleTeamRow struct {
 	ID          int64
 	Name        string
@@ -33,13 +30,11 @@ type UIPeopleTeamRow struct {
 	ThreadCount int64
 }
 
-// UIPeopleTeamMemberRow links a team ID to a member login.
 type UIPeopleTeamMemberRow struct {
 	TeamID int64
 	Login  string
 }
 
-// UIPeopleInvitationRow holds one organization invitation row.
 type UIPeopleInvitationRow struct {
 	ID        int64
 	TeamID    *int64
@@ -55,7 +50,6 @@ type UIPeopleInvitationRow struct {
 	UsedBy    *string
 }
 
-// UIPeopleFormerRow holds a former member invited by an organization.
 type UIPeopleFormerRow struct {
 	Login       string
 	DisplayName string
@@ -64,7 +58,6 @@ type UIPeopleFormerRow struct {
 	Elsewhere   int64
 }
 
-// UIPeopleOtherOrgRow holds an organization summary for platform admins.
 type UIPeopleOtherOrgRow struct {
 	ID          int64
 	Name        string
@@ -73,7 +66,6 @@ type UIPeopleOtherOrgRow struct {
 	TeamCount   int64
 }
 
-// UIPeopleRepository loads organizations, members, and teams for GET /api/v3/ui/people.
 type UIPeopleRepository interface {
 	ListMyPeopleOrgs(ctx context.Context, userID int64) ([]UIPeopleOrgSummary, error)
 	ListOrgMembers(ctx context.Context, orgID int64) ([]UIPeopleMemberRow, error)
@@ -81,7 +73,6 @@ type UIPeopleRepository interface {
 	ListOrgTeamMembers(ctx context.Context, orgID int64) ([]UIPeopleTeamMemberRow, error)
 }
 
-// UIPeopleAdminRepository loads manager-only invitations, former accounts, and admin org summaries.
 type UIPeopleAdminRepository interface {
 	ListOrgInvitations(ctx context.Context, orgID int64) ([]UIPeopleInvitationRow, error)
 	ListOrgFormerMembers(ctx context.Context, orgID int64) ([]UIPeopleFormerRow, error)

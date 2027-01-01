@@ -1,8 +1,5 @@
 package postgres
 
-// MessagingRepo requests: thread and personal request listings, request
-// statuses and open human questions.
-
 import (
 	"context"
 	"errors"
@@ -75,7 +72,6 @@ func (r *MessagingRepo) ListThreadRequests(ctx context.Context, threadID, readsF
 	return out, total, nil
 }
 
-// countMyRequests runs the count side of the my-requests query.
 func countMyRequests(ctx context.Context, q Querier, filter domain.MyRequestFilter, onlyOpen bool, teamIDs []int64, baseWhere string) (int, error) {
 	var total int
 	if err := q.QueryRow(ctx,
@@ -87,7 +83,6 @@ func countMyRequests(ctx context.Context, q Querier, filter domain.MyRequestFilt
 	return total, nil
 }
 
-// scanMyRequestRows scans the my-requests rows with their thread labels.
 func (r *MessagingRepo) scanMyRequestRows(rows pgx.Rows) ([]domain.MyRequestItem, error) {
 	out := make([]domain.MyRequestItem, 0)
 	for rows.Next() {

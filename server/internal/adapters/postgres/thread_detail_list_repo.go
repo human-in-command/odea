@@ -221,8 +221,7 @@ func (r *MessagingRepo) ListThreadPinsForUser(ctx context.Context, userID int64,
 	return out, rows.Err()
 }
 
-// ThreadMessageCountsSQL counts the visible messages of the given threads by author
-// agent, system messages under 0. It is served by ix_messages_thread_authors alone (000085).
+// Served by ix_messages_thread_authors alone (000085); system messages count under 0.
 const ThreadMessageCountsSQL = `
 		SELECT thread_id,
 		       CASE WHEN author_agent IS NOT NULL AND kind != 'system' THEN author_agent ELSE 0 END,

@@ -1,8 +1,6 @@
 package zcode
 
-// Test of the project token exchange: a FAKE Z.ai server that follows the protocol
-// measured in zcode.cjs 0.17.0 — login, getCustomerInfo (loginToken WITHOUT
-// Bearer), api_keys, access_tokens. No real secret, no outgoing network call.
+// No real secret and no network call: the Z.ai server is a fake.
 
 import (
 	"encoding/json"
@@ -16,13 +14,12 @@ import (
 )
 
 func TestAccountScope(t *testing.T) {
-	// the exact writing of JSON.stringify([pid, type, identity, access_token]),
-	// hashed: the hash of the literal string must equal our computation.
+	// The literal is the engine's JSON.stringify writing, byte for byte.
 	expected := tokenFingerprint(`["account:zai-individual-coding-plan","zai","une-identite","un-acces"]`)
 	if had := accountScope("account:zai-individual-coding-plan", "zai", "une-identite", "un-acces"); had != expected {
 		t.Fatalf("accountScope : %q, attendu %q", had, expected)
 	}
-	// 64 hex, the form of the engine schema
+	// 64 hex characters, the engine's schema form.
 	if len(expected) != 64 {
 		t.Fatalf("accountScope : %d caractères, 64 attendus", len(expected))
 	}

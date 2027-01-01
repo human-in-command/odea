@@ -79,16 +79,17 @@ func (s *Service) rejectSuspendedSpawns(ctx context.Context, actor domain.Actor,
 			kept = append(kept, a)
 			continue
 		}
-		if _, rErr := s.ReportActionResult(ctx, actor, a.ID, ActionResultInput{
-			State: domain.ActionStateRejected,
-			Error: ref.Why + " " + ref.WhatToDo,
-		}); rErr != nil {
+		if _, rErr := s.ReportActionResult(ctx, actor, a.ID, suspendedSpawnRejection(ref)); rErr != nil {
 			// Not rejected: hand the action over rather than lose it.
 			s.warnSuspensionCheck("rejecting a suspended spawn failed", rErr)
 			kept = append(kept, a)
 		}
 	}
 	return kept
+}
+
+func suspendedSpawnRejection(ref *domain.Refusal) ActionResultInput {
+	return ActionResultInput{State: domain.ActionStateRejected, Detail: ref.Why + " " + ref.WhatToDo}
 }
 
 // suspendedSpawnRefusal judges a queued spawn against the current suspensions: the

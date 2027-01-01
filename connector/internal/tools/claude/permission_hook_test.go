@@ -1,9 +1,5 @@
 package claude
 
-// The hook shim of the PermissionRequest hook. The connector never decides: the
-// hook shim only writes a decision if the service returns the human's for THIS
-// input; otherwise nothing (the terminal dialog stays). Never "always allow".
-
 import (
 	"bytes"
 	"crypto/sha256"
@@ -76,7 +72,6 @@ func TestRequestFromHook(t *testing.T) {
 	if d.Key != "cle-1" || d.ToolName != "Bash" || d.Tool != Tool || d.RequestID != "abcdefghijklmnopqrstuv" {
 		t.Errorf("%+v", d)
 	}
-	// The whole input (description included: nothing hidden), without HTML escaping.
 	if d.Input != `{"command":"rm -rf /tmp/x","description":"Lister <inoffensif>"}` {
 		t.Errorf("entrée %q", d.Input)
 	}
@@ -100,7 +95,6 @@ func TestRequestFromHook(t *testing.T) {
 
 func TestRequestInputCut(t *testing.T) {
 	e := hookInput()
-	// 20,000 bytes pass whole (the limit was 8 KiB).
 	e.ToolInput = mustJSON(struct {
 		Command string `json:"command"`
 	}{Command: strings.Repeat("é", 10000)})
@@ -109,7 +103,7 @@ func TestRequestInputCut(t *testing.T) {
 	}
 	e.ToolInput = mustJSON(struct {
 		Command string `json:"command"`
-	}{Command: strings.Repeat("é", 40000)}) // 80,000 bytes
+	}{Command: strings.Repeat("é", 40000)})
 	d, err := RequestFromHook(e, trialNow, "abcdefghijklmnopqrstuv")
 	if err != nil {
 		t.Fatal(err)
@@ -138,13 +132,11 @@ func TestPermissionOutput(t *testing.T) {
 	if !strings.Contains(string(b), `"behavior":"deny"`) || !strings.Contains(string(b), "pas ici") {
 		t.Errorf("refuser : %s", b)
 	}
-	// Never a permanent rule nor a mode change.
 	for _, s := range []string{string(PermissionOutput(c, d, resp("allow", ""))), string(b)} {
 		if strings.Contains(s, "updatedPermissions") || strings.Contains(s, "updatedInput") || strings.Contains(s, "setMode") {
 			t.Errorf("sortie %s", s)
 		}
 	}
-	// Nothing: silent service, no decision, unknown decision, another input.
 	for name, r := range map[string]permissionServiceResponse{
 		"muet":           {},
 		"ouverte":        resp("", ""),
@@ -156,7 +148,6 @@ func TestPermissionOutput(t *testing.T) {
 			t.Errorf("%s : %s", name, b)
 		}
 	}
-	// Cut input: never "allow"; "deny" passes.
 	dc := d
 	dc.InputTruncated = true
 	if b := PermissionOutput(c, dc, resp("allow", "")); b != nil {
@@ -186,8 +177,6 @@ func TestShimPermission(t *testing.T) {
 	if svc.timeout <= PermissionDeadline || svc.timeout >= time.Duration(PermissionHookTimeout)*time.Second {
 		t.Errorf("délai %v : au-delà de l'échéance, en deçà du timeout du hook", svc.timeout)
 	}
-	// Nothing is relayed, nothing is written: ODEA_OFF, unsubscribed, no session,
-	// service without the command, silent service.
 	cases := map[string]struct {
 		env  []string
 		data []byte
@@ -237,7 +226,6 @@ func TestPermissionHookPlaced(t *testing.T) {
 	if time.Duration(PermissionHookTimeout)*time.Second <= PermissionDeadline+permissionMargin {
 		t.Error("le timeout du hook doit dépasser l'échéance et sa marge : la cale rend la main elle-même")
 	}
-	// The capability's condition follows the settings file.
 	d := t.TempDir()
 	c := &Claude{root: d}
 	if c.AnswerPermissionCondition(nil) == "" {

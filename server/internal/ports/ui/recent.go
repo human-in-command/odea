@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UISilentCandidateRow holds one raw open-session row for /api/v3/ui/silent-sessions.
 type UISilentCandidateRow struct {
 	ThreadID      int64
 	Subject       string
@@ -22,7 +21,6 @@ type UISilentCandidateRow struct {
 	WaitingHuman  bool
 }
 
-// UIRecentMessageRow holds one recent message row visible to the viewer.
 type UIRecentMessageRow struct {
 	ID         int64
 	ThreadID   int64
@@ -37,7 +35,6 @@ type UIRecentMessageRow struct {
 	SessionID  int64
 }
 
-// UIRecentDeliveryRow holds one thread delivery receipt row for a viewer's session.
 type UIRecentDeliveryRow struct {
 	SessionCode string
 	ThreadID    int64
@@ -46,7 +43,6 @@ type UIRecentDeliveryRow struct {
 	SessionID   int64
 }
 
-// UIRecentRepository reads silent-session candidates and recent feed entries.
 type UIRecentRepository interface {
 	ListSilentSessionCandidates(ctx context.Context, userID int64) ([]UISilentCandidateRow, error)
 	GetLastVisibleMessageID(ctx context.Context, userID int64) (int64, error)
@@ -54,7 +50,6 @@ type UIRecentRepository interface {
 	ListRecentDeliveries(ctx context.Context, userID int64, since time.Time) ([]UIRecentDeliveryRow, error)
 }
 
-// UIPresenceActivityRepository reads open non-human sessions and human activity timestamps.
 type UIPresenceActivityRepository interface {
 	ListOpenNonHumanSessionIDs(ctx context.Context, userID int64) ([]int64, error)
 	ListPersistedUserActivity(ctx context.Context, userIDs []int64) (map[int64]time.Time, error)

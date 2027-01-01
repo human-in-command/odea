@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// #136: the deck's last review dates the current round only if it follows its delivery.
 func TestReviewOfRound(t *testing.T) {
 	t0 := time.Date(2026, 12, 9, 15, 0, 0, 0, time.UTC)
 	before, after := t0.Add(-time.Minute), t0.Add(time.Minute)
@@ -23,9 +22,6 @@ func TestReviewOfRound(t *testing.T) {
 	}
 }
 
-// #1915: a draft at round 2 or more was reopened by the review of the previous round, so
-// no review dates the draft round. Otherwise the deck's last review or the round's own
-// review message dates the round, each only once the round is delivered.
 func TestReviewOfCurrentRound(t *testing.T) {
 	t0 := time.Date(2026, 12, 9, 15, 0, 0, 0, time.UTC)
 	before, after := t0.Add(-time.Minute), t0.Add(time.Minute)

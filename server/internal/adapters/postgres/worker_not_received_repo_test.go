@@ -10,10 +10,7 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-// Receipt lag is the only fault the not-received alert reads (#1039): a
-// session whose receipts caught up (received but silent) never appears, an
-// offline session never appears, and a lagging online session reports the
-// first message its receipts have not reached.
+// Receipt lag is the only fault the not-received alert reads (#1039).
 func TestWorkerRepoMessageNotReceivedCandidatesPG17(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -103,12 +100,11 @@ func TestWorkerRepoMessageNotReceivedCandidatesPG17(t *testing.T) {
 			t.Fatalf("insert receipt session %d: %v", sessID, err)
 		}
 	}
-	receipt(lagSess.ID, firstID)    // behind the second message
-	receipt(okSess.ID, writerID)    // caught up: received all messages, even though silent
-	receipt(offSess.ID, firstID)    // behind, but offline
-	receipt(peerSess.ID, writerID)  // author
-	receipt(writerSess.ID, firstID) // behind, but wrote the third message -> excluded by guard
-	// Reaction by writerSess on the second message -> also excluded by reaction guard
+	receipt(lagSess.ID, firstID)
+	receipt(okSess.ID, writerID)
+	receipt(offSess.ID, firstID)
+	receipt(peerSess.ID, writerID)
+	receipt(writerSess.ID, firstID)
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO reactions (message_id, thread_id, agent_id, session_id, emoji)
 		VALUES ($1, $2, $3, $4, '👍')
@@ -164,10 +160,7 @@ func TestWorkerRepoMessageNotReceivedCandidatesPG17(t *testing.T) {
 	}
 }
 
-// A message written by the session's handoff chain is the successor's own: the
-// successor is not late on what the sessions it replaced wrote (#2187). The
-// chain is walked through handoffs, two links here: a done handoff from the
-// parent, and an abandoned one with a late successor from the grandparent.
+// The successor is not late on what the sessions it replaced wrote (#2187): the chain is walked through handoffs.
 // A message from a session outside the chain still lags for the successor.
 func TestWorkerRepoMessageNotReceivedRelayChainPG17(t *testing.T) {
 	pool, _ := startTestPostgres(t)
@@ -219,8 +212,6 @@ func TestWorkerRepoMessageNotReceivedRelayChainPG17(t *testing.T) {
 	succAgent, succSess := mkSession("succ-agent", "rc003")
 	otherAgent, otherSess := mkSession("other-agent", "rc004")
 
-	// The grandparent and the parent were replaced in turn; the successor is
-	// online and started after both had ended.
 	exec(`UPDATE sessions SET ended_at = $1, end_reason = 'handoff', last_seen_at = $1 WHERE id = $2`, now.Add(-34*time.Minute), grandSess.ID)
 	exec(`UPDATE sessions SET ended_at = $1, end_reason = 'handoff', last_seen_at = $1 WHERE id = $2`, now.Add(-16*time.Minute), predSess.ID)
 	exec(`UPDATE sessions SET started_at = $1, last_seen_at = $2 WHERE id = $3`, now.Add(-15*time.Minute), now.Add(-time.Minute), succSess.ID)
@@ -260,7 +251,6 @@ func TestWorkerRepoMessageNotReceivedRelayChainPG17(t *testing.T) {
 	postMsg("from the grandparent", now.Add(-35*time.Minute), grandAgent.ID, grandSess.ID)
 	postMsg("from the parent", now.Add(-18*time.Minute), predAgent.ID, predSess.ID)
 
-	// Only the chain has written: the successor is not late on any of it.
 	cands, err := workerRepo.ListMessageNotReceivedCandidates(ctx, now, 5*time.Minute)
 	if err != nil {
 		t.Fatalf("ListMessageNotReceivedCandidates (chain only): %v", err)
@@ -269,8 +259,6 @@ func TestWorkerRepoMessageNotReceivedRelayChainPG17(t *testing.T) {
 		t.Fatalf("candidates = %+v, want none: the handoff chain's messages are the successor's own", cands)
 	}
 
-	// A session outside the chain writes: the successor really has not
-	// received it, and the alert still fires on that message.
 	strangerID := postMsg("from a stranger", now.Add(-10*time.Minute), otherAgent.ID, otherSess.ID)
 	cands, err = workerRepo.ListMessageNotReceivedCandidates(ctx, now, 5*time.Minute)
 	if err != nil {

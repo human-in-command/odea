@@ -1,8 +1,5 @@
 package postgres
 
-// MessagingRepo delivery: thread receipts, session liveness, unreceived
-// messages and recipient status computation.
-
 import (
 	"context"
 	"errors"
@@ -189,7 +186,6 @@ func (r *MessagingRepo) ListUnreceivedMessages(ctx context.Context, sessionID, a
 	return out, total, nil
 }
 
-// recipientAgentMeta carries the agent and machine identity of a recipient.
 type recipientAgentMeta struct {
 	name        string
 	agentType   string
@@ -197,7 +193,6 @@ type recipientAgentMeta struct {
 	machineName string
 }
 
-// recipientSessionRow carries one open or targeted session of a recipient.
 type recipientSessionRow struct {
 	id              int64
 	agentID         int64
@@ -208,13 +203,11 @@ type recipientSessionRow struct {
 	deliveryBlocked string
 }
 
-// recipientOutageKey identifies a machine/tool disconnection.
 type recipientOutageKey struct {
 	machineID int64
 	tool      string
 }
 
-// loadRecipientAgents reads the recipients' agents and their machines.
 func loadRecipientAgents(ctx context.Context, q Querier, agentIDs []int64) (map[int64]recipientAgentMeta, []int64, error) {
 	agentsMap := make(map[int64]recipientAgentMeta, len(agentIDs))
 	machineIDs := make([]int64, 0, len(agentIDs))
@@ -250,7 +243,6 @@ func loadRecipientAgents(ctx context.Context, q Querier, agentIDs []int64) (map[
 	return agentsMap, machineIDs, nil
 }
 
-// loadToolOutages reads the disconnected tool connections of the given machines.
 func loadToolOutages(ctx context.Context, q Querier, machineIDs []int64, now time.Time) map[recipientOutageKey]string {
 	outages := make(map[recipientOutageKey]string)
 	if len(machineIDs) == 0 {
@@ -287,8 +279,6 @@ func loadToolOutages(ctx context.Context, q Querier, machineIDs []int64, now tim
 	return outages
 }
 
-// loadRecipientSessions reads the recipients' open sessions and any specifically
-// targeted ones, indexed by agent and by session id.
 func loadRecipientSessions(ctx context.Context, q Querier, agentIDs, specificSessionIDs []int64) (map[int64][]recipientSessionRow, map[int64]recipientSessionRow, error) {
 	openByAgent := make(map[int64][]recipientSessionRow)
 	bySessionID := make(map[int64]recipientSessionRow)
@@ -324,7 +314,6 @@ func loadRecipientSessions(ctx context.Context, q Querier, agentIDs, specificSes
 	return openByAgent, bySessionID, nil
 }
 
-// rankRecipientState orders session states from best to worst.
 func rankRecipientState(st string) int {
 	switch st {
 	case "listening":
@@ -338,7 +327,6 @@ func rankRecipientState(st string) int {
 	}
 }
 
-// recipientStatusForSession builds the status of one specifically targeted session.
 func recipientStatusForSession(rec domain.RecipientTarget, handle string, sr recipientSessionRow, meta recipientAgentMeta, classify func(recipientSessionRow, recipientAgentMeta) (string, string)) domain.RecipientStatus {
 	code := sr.code
 	st, line := classify(sr, meta)
@@ -364,7 +352,6 @@ func recipientStatusForSession(rec domain.RecipientTarget, handle string, sr rec
 	}
 }
 
-// recipientStatusForAgentSessions builds the best-of status over an agent's open sessions.
 func recipientStatusForAgentSessions(rec domain.RecipientTarget, handle string, openSessions []recipientSessionRow, meta recipientAgentMeta, classify func(recipientSessionRow, recipientAgentMeta) (string, string)) domain.RecipientStatus {
 	listeningCount := 0
 	bestState := ""
@@ -397,8 +384,6 @@ func recipientStatusForAgentSessions(rec domain.RecipientTarget, handle string, 
 	}
 }
 
-// recipientClassifier returns the session classifier for the given outages and
-// listening cutoff.
 func (r *MessagingRepo) recipientClassifier(outages map[recipientOutageKey]string, cutoff time.Time) func(recipientSessionRow, recipientAgentMeta) (string, string) {
 	return func(sr recipientSessionRow, meta recipientAgentMeta) (state string, line string) {
 		if sr.endedAt != nil {

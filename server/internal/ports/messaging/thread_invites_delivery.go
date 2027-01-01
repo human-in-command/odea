@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// RawAgentInvite is a pending agent invite row read from the database.
 type RawAgentInvite struct {
 	ID              int64
 	TargetAgentID   int64
@@ -18,7 +17,6 @@ type RawAgentInvite struct {
 	CreatedAt       time.Time
 }
 
-// RawInvitation is a pending offline invitation row read from the database.
 type RawInvitation struct {
 	ID        int64
 	AgID      int64
@@ -31,19 +29,16 @@ type RawInvitation struct {
 	ExpiresAt time.Time
 }
 
-// HumanMessageRef identifies a recent message authored by a human agent in a thread.
 type HumanMessageRef struct {
 	ID          int64
 	AuthorAgent int64
 }
 
-// ReceiptRow tracks how far another session has received a thread from its reads_from cursor.
 type ReceiptRow struct {
 	Upto      int64
 	ReadsFrom int64
 }
 
-// RecipientBoxRow tracks a non-human session's inbox cursor, reads_from, and reachability.
 type RecipientBoxRow struct {
 	SessionID       int64
 	BoxUpto         int64
@@ -59,7 +54,6 @@ type RecipientBoxRow struct {
 	HeartbeatAt     *time.Time
 }
 
-// ThreadInvitesDeliveryRepository reads pending thread invitations and human message delivery state.
 type ThreadInvitesDeliveryRepository interface {
 	ListPendingAgentInvites(ctx context.Context, threadID int64) ([]RawAgentInvite, error)
 	ListPendingInvitations(ctx context.Context, threadID int64) ([]RawInvitation, error)

@@ -25,11 +25,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestTransitiveThreadActivityInListAndForYouPG17 verifies server-side direct
-// and transitive working-agent detection across GET /api/v3/threads,
-// GET /api/v3/ui/for-you, and GET /api/v3/activity, including spawned child
-// and grandchild sessions, session-code isolation, agent-level participants,
-// presence/pulse states, and idle transitions.
 func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
@@ -176,7 +171,6 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 	agentGrandchild := one(`INSERT INTO agents (name, machine_id, agent_type, repo) VALUES ('tester', $1, 'codex', 'repo-b') RETURNING id`, machID)
 	agentShared := one(`INSERT INTO agents (name, machine_id, agent_type, repo) VALUES ('shared-cli', $1, 'codex', 'repo-c') RETURNING id`, machID)
 
-	// Sessions
 	sessDirect := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode) VALUES ($1, 'dir01', 'Direct Worker', 'codex', 'push') RETURNING id`, agentDirect)
 	sessParent1 := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode) VALUES ($1, 'par01', 'Lead One', 'gemini', 'push') RETURNING id`, agentParent)
 	sessChild1 := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode) VALUES ($1, 'chi01', 'Child Worker', 'claude-code', 'push') RETURNING id`, agentChild)
@@ -189,13 +183,10 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 	sessBothWork := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode) VALUES ($1, 'bth01', 'Active Coder', 'codex', 'push') RETURNING id`, agentDirect)
 	sessBothBg := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode) VALUES ($1, 'bth02', 'Log Tailer', 'claude-code', 'push') RETURNING id`, agentChild)
 
-	// Spawn hierarchy:
-	// 1) sessParent1 -> sessChild1 (linked via target_session_id)
 	exec(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_session_id, requester_handle, depth, state)
 		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'orchestrator@worker-box', 1, 'done')
 	`, sessChild1, agentParent, sessParent1)
-	// 2) sessParent2 -> sessChild2 -> sessGrandchild (grandchild linked via result.session_id)
 	exec(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_session_id, requester_handle, depth, state)
 		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'orchestrator@worker-box', 1, 'done')
@@ -205,7 +196,6 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'builder@worker-box', 2, 'done', $4::jsonb, $5)
 	`, sessChild2, agentChild, sessChild2, fmt.Sprintf(`{"session_id": %d}`, sessGrandchild), sessGrandchild)
 
-	// Threads (all personal & open for operator)
 	thDirect := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id) VALUES ('Direct working thread', $1, 'open', 'personal', $2) RETURNING id`, humanAgentID, userID)
 	thChild := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id) VALUES ('Parent with busy child', $1, 'open', 'personal', $2) RETURNING id`, humanAgentID, userID)
 	thGrandchild := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id) VALUES ('Parent with busy grandchild', $1, 'open', 'personal', $2) RETURNING id`, humanAgentID, userID)
@@ -226,13 +216,11 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 	addPart(thGrandchild, agentParent, &sessParent2, "member")
 	addPart(thIsoIdle, agentShared, &sessIsoIdle, "member")
 	addPart(thIsoBusy, agentShared, &sessIsoBusy, "member")
-	// Agent-scoped participant without #<code> (session_id IS NULL)
 	addPart(thAgentLevel, agentShared, nil, "member")
 	addPart(thBgOnly, agentChild, &sessBgOnly, "member")
 	addPart(thBoth, agentDirect, &sessBothWork, "member")
 	addPart(thBoth, agentChild, &sessBothBg, "member")
 
-	// Set live ephemeral presences:
 	now := clk.Now().UTC()
 	setPres := func(p ports.SessionPresence) {
 		t.Helper()
@@ -311,7 +299,6 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 		ActivityAt:         &now,
 	})
 
-	// Helper to index thread maps by ID field.
 	indexByID := func(raw any, idKey string) map[int64]map[string]any {
 		t.Helper()
 		list, ok := raw.([]any)
@@ -369,7 +356,6 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 		}
 	}
 
-	// 1. Check GET /api/v3/threads
 	threadsResp := get(cookie, "/api/v3/threads?state=open&limit=50")
 	threadsByID := indexByID(threadsResp["items"], "id")
 	assertThreadState("GET /api/v3/threads", threadsByID, thDirect, true, "")
@@ -383,7 +369,6 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 	assertThreadState("GET /api/v3/threads", threadsByID, thBoth, true, "")
 	assertBgJobState("GET /api/v3/threads", threadsByID, thBoth, true, "Log Tailer")
 
-	// 2. Check GET /api/v3/ui/for-you
 	forYouResp := get(cookie, "/api/v3/ui/for-you")
 	fyByID := indexByID(forYouResp["threads"], "thread_id")
 	assertThreadState("GET /api/v3/ui/for-you", fyByID, thDirect, true, "")
@@ -397,7 +382,6 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 	assertThreadState("GET /api/v3/ui/for-you", fyByID, thBoth, true, "")
 	assertBgJobState("GET /api/v3/ui/for-you", fyByID, thBoth, true, "Log Tailer")
 
-	// 3. Check GET /api/v3/activity working_threads
 	actResp := get(cookie, "/api/v3/activity")
 	wt, ok := actResp["working_threads"].(map[string]any)
 	if !ok {
@@ -417,7 +401,6 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 		t.Fatalf("GET /api/v3/activity working_threads must NOT include isolated idle thread %d", thIsoIdle)
 	}
 
-	// 4. Transition child1 to idle -> thChild must clear in both /threads and /ui/for-you.
 	setPres(ports.SessionPresence{
 		SessionID:     sessChild1,
 		LastSeenAt:    now,
@@ -430,10 +413,6 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 	assertThreadState("GET /api/v3/ui/for-you after idle", fyAfter, thChild, false, "")
 }
 
-// TestTransitiveWorkingNoSidewaysPG17 verifies that the working-agent indicator
-// never spreads sideways through an open thread without a human (two idle peers
-// sharing a liaison thread stay dark), while an explicit refers_to chain still
-// lights the parent thread of a working sub-thread without any spawn link.
 func TestTransitiveWorkingNoSidewaysPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
@@ -580,27 +559,22 @@ func TestTransitiveWorkingNoSidewaysPG17(t *testing.T) {
 	agentPeerC := one(`INSERT INTO agents (name, machine_id, agent_type, repo) VALUES ('peer-c', $1, 'codex', 'repo-b') RETURNING id`, machID)
 	agentSub := one(`INSERT INTO agents (name, machine_id, agent_type, repo) VALUES ('sub-worker', $1, 'codex', 'repo-c') RETURNING id`, machID)
 
-	// Sessions: A and B idle; workerB (spawned by B) working; subWorker working.
 	sessA := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode) VALUES ($1, 'asa01', 'Assistant A', 'gemini', 'push') RETURNING id`, agentA)
 	sessB := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode) VALUES ($1, 'bsb01', 'PO B', 'gemini', 'push') RETURNING id`, agentB)
 	sessWorkerB := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode) VALUES ($1, 'bwr01', 'Worker B', 'claude-code', 'push') RETURNING id`, agentWorkerB)
 	sessSub := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode) VALUES ($1, 'csw01', 'Sub Worker', 'codex', 'push') RETURNING id`, agentSub)
 	sessPeerC := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode) VALUES ($1, 'cpc01', 'Idle Peer C', 'codex', 'push') RETURNING id`, agentPeerC)
 
-	// B spawned its worker: spawn chain workerB -> sessB.
 	exec(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_session_id, requester_handle, depth, state)
 		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'po-b@no-sideways-box', 1, 'done')
 	`, sessWorkerB, agentB, sessB)
 
-	// Threads.
 	thHumanA := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id) VALUES ('Human thread of A', $1, 'open', 'personal', $2) RETURNING id`, humanAgentID, userID)
 	thHumanB := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id) VALUES ('Human thread of B', $1, 'open', 'personal', $2) RETURNING id`, humanAgentID, userID)
 	thHumanC := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id) VALUES ('Human thread of C', $1, 'open', 'personal', $2) RETURNING id`, humanAgentID, userID)
-	// Liaison thread with NO human and no spawn / refers_to link between A and B.
 	thLiaison := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id) VALUES ('Agent liaison', $1, 'open', 'personal', $2) RETURNING id`, humanAgentID, userID)
 	thWorkB := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id) VALUES ('Worker B thread', $1, 'open', 'personal', $2) RETURNING id`, humanAgentID, userID)
-	// refers_to chain: thSub refers to thParent, no spawn link anywhere.
 	thParent := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id) VALUES ('Referred parent', $1, 'open', 'personal', $2) RETURNING id`, humanAgentID, userID)
 	thSub := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id, refers_to) VALUES ('Referring sub-thread', $1, 'open', 'personal', $2, $3) RETURNING id`, humanAgentID, userID, thParent)
 
@@ -613,16 +587,12 @@ func TestTransitiveWorkingNoSidewaysPG17(t *testing.T) {
 	addPart(thHumanA, agentA, &sessA, "member")
 	addPart(thHumanB, agentB, &sessB, "member")
 	addPart(thHumanC, agentPeerC, &sessPeerC, "member")
-	// Liaison: both agents, no human participant.
 	addPart(thLiaison, agentA, &sessA, "member")
 	addPart(thLiaison, agentB, &sessB, "member")
-	// Worker thread: the spawned worker plus an idle peer, no human.
 	addPart(thWorkB, agentWorkerB, &sessWorkerB, "member")
 	addPart(thWorkB, agentPeerC, &sessPeerC, "member")
-	// Sub-thread: only the sub worker, no human; refers_to = thParent above.
 	addPart(thSub, agentSub, &sessSub, "member")
 
-	// Presences: A and B idle, workerB and subWorker working.
 	now := clk.Now().UTC()
 	setPres := func(p ports.SessionPresence) {
 		t.Helper()
@@ -653,8 +623,6 @@ func TestTransitiveWorkingNoSidewaysPG17(t *testing.T) {
 		return has, via
 	}
 
-	// The worker lights its own thread and, through the spawn chain, every open thread of
-	// its spawning parent B: the human thread of B and the liaison thread B shares.
 	if has, _ := working(thWorkB); !has {
 		t.Fatalf("thread %d (worker B) must have has_working_agent = true", thWorkB)
 	}
@@ -664,8 +632,6 @@ func TestTransitiveWorkingNoSidewaysPG17(t *testing.T) {
 	if has, via := working(thLiaison); !has || via == "" {
 		t.Fatalf("thread %d (agent liaison) must have has_working_agent = true via B's spawn chain, got via=%q", thLiaison, via)
 	}
-	// Sideways leak: neither A (idle peer on the liaison thread) nor C (idle peer on the
-	// worker thread itself) may see its own human thread light up.
 	if has, _ := working(thHumanA); has {
 		t.Fatalf("thread %d (human thread of A) must keep has_working_agent = false: no sideways leak through the humanless liaison thread", thHumanA)
 	}
@@ -673,7 +639,6 @@ func TestTransitiveWorkingNoSidewaysPG17(t *testing.T) {
 		t.Fatalf("thread %d (human thread of C) must keep has_working_agent = false: no sideways leak from the idle peer of the worker thread", thHumanC)
 	}
 
-	// refers_to chain: the working sub-thread lights its parent, without any spawn link.
 	if has, via := working(thParent); !has || via == "" {
 		t.Fatalf("thread %d (referred parent) must have has_working_agent = true via the refers_to chain, got via=%q", thParent, via)
 	}

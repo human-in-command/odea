@@ -12,10 +12,8 @@ import (
 )
 
 const (
-	// DeckPreviewMaxImages caps preview attachment IDs returned for a deck row.
 	DeckPreviewMaxImages = 6
-	// DeckPreviewMaxRunes caps the plain-text excerpt length for a deck preview.
-	DeckPreviewMaxRunes = 160
+	DeckPreviewMaxRunes  = 160
 )
 
 // DeckPreview summarizes preview image IDs and text excerpt for a deck list row.
@@ -130,7 +128,6 @@ func linesOutsideCode(lines []string) []string {
 	return kept
 }
 
-// BuildDeckExcerpt extracts a bounded plain-text summary from Markdown content.
 func BuildDeckExcerpt(content string) string {
 	normalized := strings.ReplaceAll(strings.ReplaceAll(content, "\r\n", "\n"), "\r", "\n")
 	lines := strings.Split(normalized, "\n")
@@ -188,7 +185,6 @@ func applyDeckPreviewBlock(p *DeckPreview, blk contentports.DeckPreviewBlockRow)
 	}
 }
 
-// LoadDeckToReviewCounts returns the pending decision count per deck.
 func LoadDeckToReviewCounts(ctx context.Context, svc *contentapp.Service, deckIDs []int64) (map[int64]int, error) {
 	if svc == nil || len(deckIDs) == 0 {
 		return make(map[int64]int), nil
@@ -211,7 +207,6 @@ func DeckPreviewOf(blocks []domain.Block) DeckPreview {
 	return p
 }
 
-// LoadDeckPreviewsBulk builds preview metadata for the requested deck IDs.
 func LoadDeckPreviewsBulk(ctx context.Context, svc *contentapp.Service, deckIDs []int64) (map[int64]DeckPreview, error) {
 	out := make(map[int64]DeckPreview, len(deckIDs))
 	if svc == nil || len(deckIDs) == 0 {
@@ -232,7 +227,6 @@ func LoadDeckPreviewsBulk(ctx context.Context, svc *contentapp.Service, deckIDs 
 	return out, nil
 }
 
-// LoadAttachmentDecksBulk maps attachment IDs to their enclosing deck metadata.
 func LoadAttachmentDecksBulk(ctx context.Context, svc *contentapp.Service, attachmentIDs []int64) (map[int64]AttachmentDeckInfo, error) {
 	out := make(map[int64]AttachmentDeckInfo, len(attachmentIDs))
 	if svc == nil || len(attachmentIDs) == 0 {

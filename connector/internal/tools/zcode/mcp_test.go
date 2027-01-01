@@ -11,8 +11,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// A project that declares MCP servers starts, and its first turn says which
-// ones are missing, with nothing else of their configuration.
 func TestLaunchSaysWhichProjectMCPServersAreMissing(t *testing.T) {
 	z, _, _ := holdBench(t, newFakeEngine())
 	z.planUntil = time.Now().Add(time.Hour)

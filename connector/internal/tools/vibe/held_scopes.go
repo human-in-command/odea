@@ -4,7 +4,6 @@ import "odea/connector/internal/contract"
 
 var _ contract.HoldsScopes = (*Agent)(nil)
 
-// HeldScopes: contract.HoldsScopes.
 func (a *Agent) HeldScopes() (names []string, pids []int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

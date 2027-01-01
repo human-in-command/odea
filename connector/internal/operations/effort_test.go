@@ -1,10 +1,5 @@
 package operations
 
-// `odea effort <niveau>` — the operation (POST /api/v3/sessions/{sid}/effort,
-// confirmation "au prochain tour"), the server's family refusal made
-// readable (AgoraRefusal), and the declaration in the grammar (synopsis, help,
-// usage without argument).
-
 import (
 	"errors"
 	"odea/connector/internal/v3fake"
@@ -40,9 +35,7 @@ func TestRequestedEffort(t *testing.T) {
 	}
 }
 
-// The server's family 422 (claude-code sets its effort at spawn, cursor ties
-// it to the model) comes back in plain words, not as a raw error: AgoraRefusal
-// renders it, as is.
+// The server's family 422 comes back readable: claude-code sets effort at spawn, cursor ties it to the model.
 func TestEffortFamilyRefusalSurfaces(t *testing.T) {
 	body := pyjson.O("error", "reasoning_not_allowed",
 		"why", "Changement d'effort refusé : l'effort d'une session claude-code se pose à son "+
@@ -67,13 +60,11 @@ func TestEffortFamilyRefusalSurfaces(t *testing.T) {
 	if line != want {
 		t.Errorf("ligne :\n%q\nattendu :\n%q", line, want)
 	}
-	if len(*seenSet) != 1 { // the request did leave before the refusal
+	if len(*seenSet) != 1 {
 		t.Errorf("appels : %+v", *seenSet)
 	}
 }
 
-// The grammar declares the command: synopsis, help (what it does, the effect
-// at the next turn, the tools that refuse), and usage without argument.
 func TestEffortGrammar(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {
@@ -100,15 +91,13 @@ func TestEffortGrammar(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, expected := range []string{
-		"claude-code", // the tools that refuse, in the level's help
+		"claude-code",
 		"cursor",
 	} {
 		if !strings.Contains(help, expected) {
 			t.Errorf("%q missing from the help:\n%s", expected, help)
 		}
 	}
-	// Without argument: the usage says what is missing and points to the
-	// command's help.
 	if _, err := g.Validate("effort", []byte(`{}`)); err == nil ||
 		!strings.Contains(err.Error(), "<"+c.Args[0].Name+"> is missing") {
 		t.Errorf("without a level: %v", err)

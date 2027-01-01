@@ -10,10 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestDeckQuestionMigration000077 upgrades a populated database: the decks and blocks
-// delivered before keep NULL, a question or a recommendation can then be stored and
-// read back, a question out of 1..120 characters and a recommendation under 1 are
-// refused, and running the migration again changes nothing.
 func TestDeckQuestionMigration000077(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

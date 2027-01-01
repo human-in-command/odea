@@ -224,12 +224,10 @@ type Handler struct {
 	inflight inflightGroup
 }
 
-// NewHandler constructs a Handler for testing or direct mounting.
 func NewHandler(deps Deps) *Handler {
 	return &Handler{deps: deps}
 }
 
-// Register mounts the UI HTTP routes on mux and returns the Handler.
 func Register(mux *http.ServeMux, deps Deps) *Handler {
 	h := NewHandler(deps)
 	h.registerRoutes(mux)

@@ -1,6 +1,3 @@
-// Command odea-migrate performs an offline migration from a legacy Odea
-// SQLite database to PostgreSQL 17, recalibrates identity sequences, optionally
-// uploads attachment files to S3/MinIO, and verifies table-by-table integrity.
 package main
 
 import (

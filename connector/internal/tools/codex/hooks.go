@@ -1,18 +1,8 @@
 package codex
 
-// Codex's pointer 2: its four hooks in `$CODEX_HOME/hooks.json`, of the same
-// shape as Claude Code's (measured, 0.167.2):
-//
-// 	{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "…"}]}], …}}
-//
-// The file belongs to the user: our entries are merged (hooks.Merge,
-// recognized by hooks.IsOurs), the file is never overwritten; removal only takes
-// them out; a backup precedes every write.
-//
-// Codex only runs a new or changed hook once it is approved (`/hooks` in Codex):
-// when installing, Odea approves its own through the daemon (trust.go).
-// Daemon absent or refusing: installation holds, and the report says they remain
-// to be approved in Codex.
+// Codex's four hooks go into $CODEX_HOME/hooks.json (measured, 0.167.2).
+// The file is the user's: our entries are merged (hooks.IsOurs), never overwritten; a backup precedes each write.
+// Codex runs a new hook only once approved: Odea approves its own (trust.go).
 
 import (
 	"path/filepath"
@@ -87,13 +77,10 @@ func (c *Codex) Verify() (string, error) {
 	return hooks.State(CodexFile(c.home), CodexHooks(ch.Binary)), nil
 }
 
-// When the connector starts (RepairHooks), the daemon client is started in the
-// background, without waiting: the connector thus
-// joins the daemon even without a Codex session, and on that join our hooks still
-// unapproved are approved (trust.go).
+// Started at connector start (RepairHooks), without waiting: the connector joins the daemon even without a Codex session,
+// and on that join our unapproved hooks are approved (trust.go).
 func (c *Codex) Join() { c.Daemon() }
 
-// Only our entries are removed.
 func (c *Codex) Remove() (string, error) {
 	ch, err := state.Here()
 	if err != nil {

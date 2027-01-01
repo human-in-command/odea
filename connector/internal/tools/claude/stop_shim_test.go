@@ -56,7 +56,6 @@ func TestClaudeShimStopBlocksOnceWhenMerged(t *testing.T) {
 		t.Fatalf("unexpected stop output: %+v", parsed)
 	}
 
-	// stop_hook_active, subagent, ODEA_OFF=1, and unsubscribed must all be silent no-ops.
 	for name, tc := range map[string]struct {
 		stdin string
 		env   []string

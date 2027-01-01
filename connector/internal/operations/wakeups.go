@@ -1,4 +1,3 @@
-// Thread wake-up operations: wakeup, WakeupLine, wakes, removeWake.
 package operations
 
 import (
@@ -7,10 +6,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// wakeup: set a wake-up. The words (durations, times, Paris dates) leave as
-// they are: the server parses them (a single rule, its refusals name the
-// field) — the connector reads none of them. Checked here before sending: one first due time and only one, and
-// the end of a periodic wake-up.
+// The server parses the words (durations, times, Paris dates), so the connector reads none of them.
+// Before sending, it checks only the due-time count and the end of a periodic wake-up.
 func (g *Operations) wakeup(a A, _ *string) (Output, error) {
 	body := wakeupCreateRequest{Body: a.String("text")}
 	every := a.String("each") != ""
@@ -28,8 +25,6 @@ func (g *Operations) wakeup(a A, _ *string) (Output, error) {
 		n++
 	}
 	if every {
-		// "each <days>" is said with the time, --to, and nothing else for the
-		// first due time.
 		if a.String("to") == "" || n != 1 {
 			return Output{}, usage("\"each\" goes with the time: --to 09:00, without --in nor --at",
 				"--each lun,jeu --to 09:00 --times 8 ("+g.tzLocation().String()+" time)")

@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// A NULL messages.confidences column reads as absent: nil, no error, so the
-// For You question omits the key.
 func TestDecodeCardConfidencesNullIsAbsent(t *testing.T) {
 	for _, raw := range [][]byte{nil, {}} {
 		got, err := decodeCardInts(raw)
@@ -29,8 +27,7 @@ func TestDecodeCardConfidencesReadsTheArrayInOrder(t *testing.T) {
 	}
 }
 
-// The column is a JSON array of integers; anything else is an error, never a
-// silently wrong figure.
+// Anything but a JSON array of integers is an error, never a silently wrong figure.
 func TestDecodeCardConfidencesRejectsOtherShapes(t *testing.T) {
 	for _, raw := range []string{`{"a":1}`, `[1.5]`, `["62"]`} {
 		if _, err := decodeCardInts([]byte(raw)); err == nil {

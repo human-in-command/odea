@@ -48,8 +48,7 @@ const threadSessionProjectCTEsSQL = `
 		)
 `
 
-// ThreadSessionProjectRowsSQL returns each thread's relevant sessions with project fields;
-// threads with an active non-human participant skip message scans via ix_messages_thread_authors (000085).
+// Threads with an active non-human participant skip message scans via ix_messages_thread_authors (000085).
 const ThreadSessionProjectRowsSQL = `
 		WITH ` + threadSessionProjectCTEsSQL + `
 		SELECT dedup.tid, dedup.is_current, spa.agent_type = 'human', ` + sessionProjectColumnsSQL + `
@@ -175,11 +174,8 @@ func (r *UIRepo) UserSpaceExists(ctx context.Context, userID int64, key string) 
 	return exists, nil
 }
 
-// ListOverviewSessionExtras reads, in one query, what the overview needs of sessions beyond
-// their row: project fields, machine owner and the launch level keys of the spawn action
-// parameters (#1435). The rest of the parameters, the launch brief included, is left in the
-// database: it is large and nothing here reads it. Within a request that carries
-// reqcache.WithSessionExtras, a session already read is not read again.
+// Reads only the launch level keys of the spawn parameters, not the launch brief: it is large and nothing here reads it (#1435).
+// Within a request carrying reqcache.WithSessionExtras, a session already read is not read again.
 func (r *UIRepo) ListOverviewSessionExtras(ctx context.Context, sessionIDs []int64) ([]uiports.OverviewSessionExtraRow, error) {
 	cache := reqcache.SessionExtrasFrom(ctx)
 	var out []uiports.OverviewSessionExtraRow

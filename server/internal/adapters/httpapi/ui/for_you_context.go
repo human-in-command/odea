@@ -5,9 +5,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// projectAlertSpaceSet reads a typed project alert's derived `spaces` and
-// `all_spaces`. Both nil means untagged, which `domain.SpaceSetVisible` keeps
-// visible, exactly like a map item without those keys.
+// Both nil means untagged: domain.SpaceSetVisible keeps it visible, like a map item without
+// those keys.
 func projectAlertSpaceSet(a forYouProjectAlertJSON) domain.SpaceSet {
 	var set domain.SpaceSet
 	if a.Spaces != nil {
@@ -19,10 +18,7 @@ func projectAlertSpaceSet(a forYouProjectAlertJSON) domain.SpaceSet {
 	return set
 }
 
-// filterForYouByContext drops from a "For you" payload the items outside the
-// selected space (`domain.SpaceSetVisible`). Account-wide alerts (new logins,
-// short code, factor changes, enrollments, disconnections) carry no space tags
-// and are never filtered. No-op without a filter.
+// Account-wide alerts carry no space tags and are never filtered; no-op without a filter.
 func filterForYouByContext(payload *ForYouPayloadJSON, mode string) {
 	if payload == nil || mode == "" || mode == domain.SpaceKeyAll {
 		return
@@ -52,9 +48,8 @@ func filterProjectAlertsBySpace(items []forYouProjectAlertJSON, mode string) []f
 	return kept
 }
 
-// filterSilentThreadsByContext keeps the silent-session groups of a thread visible under the
-// filter, and within them the sessions visible under it; a group whose sessions are all
-// hidden leaves too. Returns the kept groups and their session count.
+// Keeps a thread's silent-session groups visible under the filter, and within them the visible
+// sessions; a group with none visible leaves too.
 func filterSilentThreadsByContext(threads []silentThreadJSON, mode string) ([]silentThreadJSON, int) {
 	kept := make([]silentThreadJSON, 0, len(threads))
 	total := 0

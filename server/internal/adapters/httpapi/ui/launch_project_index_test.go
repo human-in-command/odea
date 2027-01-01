@@ -12,8 +12,8 @@ import (
 	"odea/server/internal/ports"
 )
 
-// The offers say where a session can start: when the project index cannot be read, the
-// launch answers unavailable (503) instead of offering nothing as if there were no project.
+// When the project index cannot be read, the launch answers 503 instead of offering nothing as
+// if there were no project.
 func TestLaunchOffersUnavailableWhenProjectIndexFails(t *testing.T) {
 	clock := ports.NewFakeClock(time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC))
 	h := &Handler{deps: Deps{

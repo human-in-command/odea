@@ -37,8 +37,6 @@ func QuotaPoolOfScope(provider, scope string) ModelQuotaPool {
 	return ActiveModelCatalog().QuotaPoolOfScope(provider, scope)
 }
 
-// KnownQuotaKey is the independent quota a model spends, "" (the whole account)
-// when there is only one or the model says nothing, as for the tool's own pick.
 func KnownQuotaKey(provider, modelID string) string {
 	cat, prov := ActiveModelCatalog(), strings.ToLower(strings.TrimSpace(provider))
 	scope, has := cat.declaredScope(modelID, prov)

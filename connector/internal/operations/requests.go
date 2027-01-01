@@ -1,5 +1,3 @@
-// The request operations: request, ask, requests, show-request, status,
-// withdraw-request, take and release (announcement).
 package operations
 
 import (
@@ -58,7 +56,6 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 	if question {
 		requested.Question = true
 	}
-	// An announcement targets the whole team, without a named recipient.
 	if a.Bool("team") {
 		if len(recipients) > 0 {
 			return Output{}, usage("--team with --to", "an announcement targets the whole team: remove --to")
@@ -154,10 +151,8 @@ func (g *Operations) ask(a A, text *string) (Output, error) {
 	return g.commonRequest(a, text, argStrings(a, "to"), false)
 }
 
-// question asks a human of the thread a question: `--to` names them; without
-// it, the server targets the only human of the thread (several:
-// destinataire_requis, with the list). Nothing is hardcoded on the machine
-// side.
+// Without --to the server picks the target, the only human of the thread; with several humans it answers destinataire_requis
+// with the list. Nothing is hardcoded on the machine side.
 func (g *Operations) question(a A, text *string) (Output, error) {
 	return g.commonRequest(a, text, argStrings(a, "to"), true)
 }
@@ -365,8 +360,6 @@ func (g *Operations) withdrawRequest(a A, _ *string) (Output, error) {
 	return Output{Text: "ok request #" + a.String("message") + " withdrawn · thread " + strconv.FormatInt(r.ThreadID, 10), Raw: raw}, nil
 }
 
-// AnnouncementLine: "team announcement <team> — available" or "… — taken by
-// <name>".
 func AnnouncementLine(teamName, line string) string {
 	if teamName == "" {
 		teamName = "?"
@@ -399,8 +392,6 @@ func (g *Operations) take(a A, _ *string) (Output, error) {
 	return Output{Text: TakenLine(a.String("message"), r, line), Raw: raw}, nil
 }
 
-// TakenLine: the output of `odea take` — the announcement, its thread
-// and, if the taking opened it, the 1-1 thread with the announcer.
 func TakenLine(m string, r apiv3.TakeAnnouncementResponse, announcementLine string) string {
 	if announcementLine == "" {
 		announcementLine = announcementLineFromRawOrState(nil, string(r.Announcement.State), r.Announcement.TakenBy)

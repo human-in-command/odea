@@ -11,11 +11,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// toolSubscriptions: tool -> a fingerprint of the account it runs on, for the tools whose
-// account is known for sure (one account, not excluded). Odea shares the models of a tool
-// between the machines of one subscription; the account's identifier itself stays here. A
-// tool whose models the user set in this machine's configuration is left out by the caller:
-// that list is a choice.
+// Fingerprint of the account each tool runs on, when it is known for sure. Odea shares models
+// between the machines of one subscription, so the account identifier itself stays here. A tool
+// whose models the user set locally is left out by the caller: that list is a choice.
 func (c *Connector) toolSubscriptions() map[string]string {
 	subs, _ := c.toolSubscriptionData()
 	return subs
@@ -27,11 +25,8 @@ type resolvedToolAccount struct {
 	key      string
 }
 
-// toolSubscriptionData: the fingerprints above, and tool -> the provider of
-// the account it runs on when every account serving it agrees on the provider
-// (several accounts of one provider still name it). The provider is declared
-// with the installation so Odea binds it to that provider's account, even
-// when it is not the tool's native provider.
+// Tool -> provider of its account when every account serving it agrees. It is declared with the
+// installation so Odea binds the tool to that provider's account, even when it is not the native one.
 func (c *Connector) toolSubscriptionData() (map[string]string, map[string]string) {
 	return c.toolSubscriptionDataFrom(c.accounts())
 }
@@ -72,8 +67,6 @@ func (c *Connector) toolSubscriptionDataFrom(accounts []machineAccount) (map[str
 	return out, providers
 }
 
-// toolAccountsMap groups non-excluded machine accounts with stable identifiers
-// by the tool names they serve.
 func (c *Connector) toolAccountsMap(accounts []machineAccount) map[string][]resolvedToolAccount {
 	out := map[string][]resolvedToolAccount{}
 	for _, x := range accounts {
@@ -92,8 +85,6 @@ func (c *Connector) toolAccountsMap(accounts []machineAccount) map[string][]reso
 	return out
 }
 
-// mergeCatalogModels merges per-account model lists into a single deduplicated
-// installation catalog capped at contract.MaxModels.
 func mergeCatalogModels(lists [][]contract.CatalogModel) []contract.CatalogModel {
 	var out []contract.CatalogModel
 	seen := map[string]bool{}
@@ -186,10 +177,8 @@ func withoutDefaultModel(models []contract.CatalogModel) []contract.CatalogModel
 	return out
 }
 
-// buildInstallationAccounts builds the `accounts[]` payload expected by
-// PUT /api/v3/connector/installations (#462), including per-account model
-// catalogs and local capacity/readiness metadata. The catalogs of API accounts
-// come last, so that they never precede the others once merged.
+// API accounts' catalogues come last in the `accounts[]` payload (#462), so they never precede
+// the others once merged.
 func buildInstallationAccounts(tool contract.Tool, toolAccounts []resolvedToolAccount, fallbackModels []contract.CatalogModel) ([]InstallationAccountPayload, [][]contract.CatalogModel) {
 	if len(toolAccounts) == 0 {
 		return nil, nil

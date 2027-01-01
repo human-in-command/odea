@@ -51,8 +51,6 @@ type SpaceScoped interface {
 	SpaceSet() domain.SpaceSet
 }
 
-// KeepVisibleCards returns the cards visible under the space filter, and how
-// many were dropped.
 func KeepVisibleCards[T SpaceScoped](items []T, mode string) ([]T, int) {
 	kept := make([]T, 0, len(items))
 	for _, it := range items {
@@ -69,7 +67,6 @@ type forYouThreadScoped interface {
 	SetSpaces(set domain.SpaceSet)
 }
 
-// ApplyThreadSpaces gives each typed card the spaces of its thread.
 func ApplyThreadSpaces[T any, P interface {
 	*T
 	forYouThreadScoped
@@ -86,7 +83,6 @@ type forYouSessionScoped interface {
 	SetSpaces(set domain.SpaceSet)
 }
 
-// ApplySessionSpaces gives each typed card the spaces of its session.
 func ApplySessionSpaces[T any, P interface {
 	*T
 	forYouSessionScoped
@@ -97,8 +93,6 @@ func ApplySessionSpaces[T any, P interface {
 	}
 }
 
-// KeepContextItems returns the items visible under the space filter
-// (`domain.SpaceSetVisible` on each item's spaces); the list itself without a filter.
 func KeepContextItems[T SpaceScoped](items []T, mode string) []T {
 	if mode == "" || mode == domain.SpaceKeyAll {
 		return items
@@ -107,8 +101,7 @@ func KeepContextItems[T SpaceScoped](items []T, mode string) []T {
 	return kept
 }
 
-// UnreadableSpaces marks each id as unreadable: its project could not be read, so a space
-// filter hides it (see domain.SpaceSet.Unreadable).
+// Its project could not be read, so a space filter hides it (domain.SpaceSet.Unreadable).
 func UnreadableSpaces(ids []int64) map[int64]domain.SpaceSet {
 	out := make(map[int64]domain.SpaceSet, len(ids))
 	for _, id := range ids {
@@ -117,8 +110,6 @@ func UnreadableSpaces(ids []int64) map[int64]domain.SpaceSet {
 	return out
 }
 
-// ResolveSessionProject resolves a session's project for userID; on another
-// user's machine, only the linked repository counts.
 func ResolveSessionProject(userID int64, idx *domain.ProjectIndex, in domain.SessionProjectInput, machineOwner int64) (domain.ProjectIndexRepo, bool) {
 	if machineOwner != userID {
 		in = domain.SessionProjectInput{RepositoryID: in.RepositoryID}
@@ -126,8 +117,6 @@ func ResolveSessionProject(userID int64, idx *domain.ProjectIndex, in domain.Ses
 	return idx.Resolve(in)
 }
 
-// ResolveSessionSpacesFromRows resolves each session's SpaceSet using an
-// already-loaded ProjectIndex and session project rows.
 func ResolveSessionSpacesFromRows(userID int64, idx *domain.ProjectIndex, rows []SessionProjectRow) map[int64]domain.SpaceSet {
 	out := make(map[int64]domain.SpaceSet, len(rows))
 	for _, row := range rows {

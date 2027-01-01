@@ -10,8 +10,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// all: the adapters, in a throwaway home directory (their state is never the
-// machine's own).
 func all(t *testing.T) []contract.Tool {
 	t.Helper()
 	testhome.Set(t, t.TempDir())
@@ -20,9 +18,8 @@ func all(t *testing.T) []contract.Tool {
 	return All(machine.LocalePath(), &config.MachineConfig{}, nil)
 }
 
-// Each adapter that spawns declares what its tool says differently from Odea;
-// the texts fit within the server's limits (10 discrepancies, 300 characters per
-// field) and `When` is known.
+// Gap texts fit the server's limits: 10 discrepancies, 300 characters per
+// field, and `When` is known.
 func TestGapsOfLaunchingAdapters(t *testing.T) {
 	launchingOnes := 0
 	for _, o := range all(t) {

@@ -9,7 +9,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// item renders one message of the page.
 func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRefs map[string]string, reactionsMap map[string][]httpx.ReactionGroupJSON) messageItemResponse {
 	ex := d.extras[m.ID]
 	if ex.deletedAt != nil {
@@ -88,8 +87,7 @@ func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRef
 	return item
 }
 
-// author renders the author of a message for the viewer, marks a message of a
-// foreign agent or a guest as external, and masks who deleted it when the
+// Marks a message of a foreign agent or a guest as external, and masks who deleted it when the
 // author is foreign.
 func (d *messagesPageData) author(actor domain.Actor, m domain.Message, ex messageExtra) (author *httpx.AgentIdentityResponse, external *messageExternalResponse, deletedBy *string) {
 	deletedBy = ex.deletedBy
@@ -132,7 +130,6 @@ func (d *messagesPageData) author(actor domain.Actor, m domain.Message, ex messa
 	return author, external, deletedBy
 }
 
-// addressee renders the agent a message is addressed to.
 func (d *messagesPageData) addressee(actor domain.Actor, ex messageExtra) *httpx.AgentIdentityResponse {
 	if ex.forAgent == nil || *ex.forAgent <= 0 {
 		return nil
@@ -145,8 +142,6 @@ func (d *messagesPageData) addressee(actor domain.Actor, ex messageExtra) *httpx
 	return httpx.AgentIdentityToJSONForViewer(ident, actor.UserID)
 }
 
-// requestPart renders the request side of a request message: who it was asked
-// of, its options and the announcement it carries.
 func (d *messagesPageData) requestPart(actor domain.Actor, m domain.Message, ex messageExtra) *messageRequestResponse {
 	if m.Kind != domain.MessageKindRequest {
 		return nil
@@ -174,8 +169,6 @@ func (d *messagesPageData) requestPart(actor domain.Actor, m domain.Message, ex 
 	return req
 }
 
-// messageRawEventData is the event data of a message: the decoded extras, or
-// the page's own bytes when the extras hold none.
 func messageRawEventData(m domain.Message, ex messageExtra) json.RawMessage {
 	raw := ex.eventData
 	if raw == nil && len(m.EventData) > 0 {
@@ -184,9 +177,6 @@ func messageRawEventData(m domain.Message, ex messageExtra) json.RawMessage {
 	return raw
 }
 
-// applyEvent sets the event and event data of an item, and the masked content
-// of a system line. A system event is normalized and its sessions are noted in
-// sessionRefs to be named later.
 func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex messageExtra, item *messageItemResponse, sessionRefs map[string]string) {
 	raw := messageRawEventData(m, ex)
 	if m.Kind != domain.MessageKindSystem {
@@ -222,8 +212,6 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 	}
 }
 
-// causedByHandle is how a system line names the agent that caused it: its
-// public name when foreign, with the role of its session or else its code.
 func (d *messagesPageData) causedByHandle(actor domain.Actor, m domain.Message) string {
 	if m.CausedByAgent == nil {
 		return ""

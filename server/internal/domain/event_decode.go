@@ -6,8 +6,6 @@ import (
 	"strings"
 )
 
-// DecodeThreadEvent decodes a raw thread system event (legacy French/English
-// JSON, prose-only fallback, and causedBy fallback) into a typed ThreadEvent.
 func DecodeThreadEvent(kind string, raw json.RawMessage, content, causedBy string) (ThreadEvent, error) {
 	canonical, ok := CanonicalEventKind(kind)
 	if !ok {

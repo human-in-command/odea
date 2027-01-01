@@ -1,8 +1,5 @@
 package postgres
 
-// MessagingRepo threads: creation, listing scopes, state transitions, goal and
-// creator transfer.
-
 import (
 	"context"
 	"errors"
@@ -95,8 +92,6 @@ func (r *MessagingRepo) GetThread(ctx context.Context, threadID int64) (domain.T
 	return r.scanThread(q.QueryRow(ctx, `SELECT `+threadColumns+` FROM threads WHERE id = $1`, threadID))
 }
 
-// OpenedWithoutCreator reports whether the opening event of the thread says it was
-// opened for others, its creator not entering it.
 func (r *MessagingRepo) OpenedWithoutCreator(ctx context.Context, threadID int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var opened bool
@@ -120,9 +115,8 @@ func (r *MessagingRepo) LockThread(ctx context.Context, threadID int64) error {
 	return nil
 }
 
-// threadListScopeWhere is the WHERE clause of the thread list (ListThreads, ListThreadIDs):
-// the threads the caller may see, by state and, for a session, by participation. Parameters:
-// $1 owner user, $2 team IDs, $3 agent, $4 state, $5 participant only, $6 participant session.
+// The caller binds, in order: $1 owner user, $2 team IDs, $3 agent, $4 state,
+// $5 participant only, $6 participant session.
 const threadListScopeWhere = `
 		WHERE (
 			(t.scope = 'personal' AND t.owner_user_id = $1)
@@ -205,8 +199,7 @@ const threadListScopeWhere = `
 		)
 `
 
-// ListThreadIDs returns the IDs of every thread the filter's caller may see (the thread
-// list's scope and state; limit and cursors ignored), in the list's order.
+// Limit and cursors are ignored: the IDs cover the whole scope and state.
 func (r *MessagingRepo) ListThreadIDs(ctx context.Context, filter domain.ThreadFilter) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	teamIDs := filter.TeamIDs
@@ -457,10 +450,8 @@ func (r *MessagingRepo) ReopenThread(ctx context.Context, threadID int64, at tim
 	return updated, err
 }
 
-// lostThreadTransition resolves a guarded state transition that matched no row:
-// the thread is gone (ErrNotFound) or its state changed since the caller
-// validated it, in which case the re-read state is turned into the matching
-// 409 refusal instead of overwriting the newer state.
+// A guarded transition that matched no row: the thread is gone, or its state changed
+// since the caller validated it. Return the matching 409 rather than overwrite the newer state.
 func lostThreadTransition(ctx context.Context, q Querier, threadID int64, target string) error {
 	var current string
 	err := q.QueryRow(ctx, `SELECT state FROM threads WHERE id = $1`, threadID).Scan(&current)
@@ -530,9 +521,8 @@ func (r *MessagingRepo) ApplyThreadGoal(ctx context.Context, in messagingports.A
 			return 0, fmt.Errorf("update thread goal %d: %w", in.ThreadID, err)
 		}
 	} else {
-		// Silent confirmation advances last_message_id so page reloads include the
-		// trace line, while leaving last_activity_at intact so dormant threads do
-		// not jump to the top of lists or welcome sheets.
+		// Advance last_message_id so page reloads include the trace line, but leave
+		// last_activity_at intact: dormant threads must not jump to the top of lists or welcome sheets.
 		if _, err := q.Exec(ctx, `
 			UPDATE threads
 			SET goal_reviewed_at = $1,
@@ -546,8 +536,6 @@ func (r *MessagingRepo) ApplyThreadGoal(ctx context.Context, in messagingports.A
 	return sysMsgID, nil
 }
 
-// TransferThreadCreator reassigns thread ownership to the chosen successor row
-// and promotes that participant's role to creator.
 func (r *MessagingRepo) TransferThreadCreator(ctx context.Context, threadID, newAgentID int64, newSessionID *int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
@@ -570,8 +558,7 @@ func (r *MessagingRepo) TransferThreadCreator(ctx context.Context, threadID, new
 	return nil
 }
 
-// ClearThreadMandate lifts the active mandate on a thread, resetting it to
-// floating mode so the fixed-mandate check constraint remains satisfied.
+// Resets the mandate to floating mode so the fixed-mandate check constraint stays satisfied.
 func (r *MessagingRepo) ClearThreadMandate(ctx context.Context, threadID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `

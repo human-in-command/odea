@@ -15,17 +15,13 @@ import (
 	memoryports "odea/server/internal/ports/memory"
 )
 
-// searchedCardTextBefore000086 is the text the decision search computed at
-// query time, word for word: the reference of "same results".
+// Word for word the search text before 000086: the reference for "same results".
 const searchedCardTextBefore000086 = `concat_ws(' ', m.content, m.answer_text, (
 	SELECT string_agg(m.options ->> o.idx::int, ' ')
 	FROM jsonb_array_elements_text(
 		CASE WHEN jsonb_typeof(m.answer_options) = 'array' THEN m.answer_options ELSE '[]'::jsonb END
 	) AS o(idx)))`
 
-// TestAnsweredCardSearchIndexMigration000086 adds the index to a populated
-// database, then checks that the decision search finds the same cards as before,
-// reading them from the index.
 func TestAnsweredCardSearchIndexMigration000086(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -52,7 +48,6 @@ func TestAnsweredCardSearchIndexMigration000086(t *testing.T) {
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
 		t.Fatalf("migrate 000086: %v", err)
 	}
-	// Idempotent rerun: forget the applied version so the migrator runs it again.
 	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000086_answered_card_search.sql'`); err != nil {
 		t.Fatalf("forget migration 000086: %v", err)
 	}
@@ -132,8 +127,6 @@ func TestAnsweredCardSearchIndexMigration000086(t *testing.T) {
 	}
 }
 
-// seedAnsweredCards fills one thread with many answered cards of every shape of
-// answer, and cards the search must not see. One card alone holds "needle".
 func seedAnsweredCards(ctx context.Context, t *testing.T, pool *pgxpool.Pool) (userID, agentID, threadID int64) {
 	t.Helper()
 	insert := func(query string, args ...any) int64 {

@@ -15,7 +15,6 @@ import (
 	memoryports "odea/server/internal/ports/memory"
 )
 
-// MemorySearchRepo finds threads, messages and documents by their words.
 type MemorySearchRepo struct {
 	pool       *pgxpool.Pool
 	secretKeys domain.SecretKeyRing
@@ -23,7 +22,6 @@ type MemorySearchRepo struct {
 
 var _ memoryports.SearchStore = (*MemorySearchRepo)(nil)
 
-// NewMemorySearchRepo creates a MemorySearchRepo bound to pool.
 func NewMemorySearchRepo(pool *pgxpool.Pool, secretKeys domain.SecretKeyRing) *MemorySearchRepo {
 	return &MemorySearchRepo{pool: pool, secretKeys: secretKeys}
 }
@@ -33,8 +31,7 @@ func NewMemorySearchRepo(pool *pgxpool.Pool, secretKeys domain.SecretKeyRing) *M
 // human), $5 whether to filter by project, $6 the sessions of that project.
 const memorySearchFirstTermArg = 7
 
-// memorySearchReads lists the threads searched with the caller's read point,
-// chosen among its participations as FindParticipant does.
+// Picks the read point among the caller's participations the way FindParticipant does.
 const memorySearchReads = `
 	SELECT t.id AS thread_id, t.subject, t.content_key_id AS thread_key_id,
 	       COALESCE(t.owner_user_id, 0) AS owner_user_id, COALESCE(t.team_id, 0) AS team_id,
@@ -53,8 +50,7 @@ const memorySearchReads = `
 	WHERE t.id = ANY($1::bigint[])
 	  AND ($2::bigint = 0 OR t.id = $2)`
 
-// memorySearchJoinable lists the threads open to all the session is not in. An
-// archived thread takes no new participant.
+// An archived thread takes no new participant.
 const memorySearchJoinable = `
 	SELECT t.id AS thread_id, t.subject, t.content_key_id AS thread_key_id,
 	       COALESCE(t.owner_user_id, 0) AS owner_user_id, COALESCE(t.team_id, 0) AS team_id,
@@ -70,9 +66,8 @@ const memorySearchJoinable = `
 		  AND (tp.session_id IS NULL OR tp.session_id = $4)
 	  )`
 
-// memorySearchLinks says through which thread each document is reached. The
-// results show a document once, under its origin thread when the caller reads
-// it; the counts show it in every thread that carries it.
+// Results show a document once, under its origin thread when the caller reads it;
+// counts show it in every thread that carries it.
 const (
 	memorySearchOneLink = `
 		SELECT DISTINCT ON (dt.deck_id) dt.deck_id, s.thread_id, s.subject, s.thread_key_id, s.last_activity_at
@@ -134,7 +129,6 @@ func memorySearchDocumentsSQL(match, links string) string {
 	  AND (NOT $5::boolean OR dk.created_session = ANY($6::bigint[]))`
 }
 
-// memorySearchBranches unites the kinds of objects scope asks for.
 func memorySearchBranches(scope domain.MemorySearchScope, match, links string) string {
 	var branches []string
 	if scope == "" || scope == domain.MemorySearchScopeThreads {
@@ -149,8 +143,6 @@ func memorySearchBranches(scope domain.MemorySearchScope, match, links string) s
 	return strings.Join(branches, "\n\tUNION ALL")
 }
 
-// memorySearchArgs returns the condition words must match and the arguments
-// the branches share, or false when the search can find nothing.
 func memorySearchArgs(scope memoryports.SearchScope, query domain.MemorySearchQuery) (match string, args []any, ok bool) {
 	match, terms := memoryTSQuerySQL(query.Terms, memorySearchFirstTermArg)
 	if match == "" || len(scope.ThreadIDs) == 0 || (scope.ByProject && len(scope.ProjectSessionIDs) == 0) {
@@ -164,8 +156,7 @@ func memorySearchArgs(scope memoryports.SearchScope, query domain.MemorySearchQu
 	return match, append(args, terms...), true
 }
 
-// FindMatches implements memoryports.SearchStore. The cursor compares times to
-// the millisecond, which is all it holds.
+// The cursor compares times at millisecond precision, which is all it holds.
 func (r *MemorySearchRepo) FindMatches(ctx context.Context, scope memoryports.SearchScope, query domain.MemorySearchQuery) ([]domain.MemoryMatch, error) {
 	match, args, ok := memorySearchArgs(scope, query)
 	branches := memorySearchBranches(query.Scope, match, memorySearchOneLink)
@@ -228,7 +219,6 @@ func (r *MemorySearchRepo) FindMatches(ctx context.Context, scope memoryports.Se
 	return mergeMemoryMatches(found, encrypted, query.Limit), nil
 }
 
-// CountJoinable implements memoryports.SearchStore.
 func (r *MemorySearchRepo) CountJoinable(ctx context.Context, scope memoryports.SearchScope, query domain.MemorySearchQuery) ([]domain.MemoryJoinable, error) {
 	match, args, ok := memorySearchArgs(scope, query)
 	branches := memorySearchBranches(query.Scope, match, memorySearchEveryLink)
@@ -303,7 +293,6 @@ func (r *MemorySearchRepo) CountJoinable(ctx context.Context, scope memoryports.
 	return counted, nil
 }
 
-// ThreadSubjects implements memoryports.SearchStore.
 func (r *MemorySearchRepo) ThreadSubjects(ctx context.Context, threadIDs []int64) (map[int64]string, error) {
 	out := make(map[int64]string, len(threadIDs))
 	var (
@@ -328,8 +317,7 @@ func (r *MemorySearchRepo) ThreadSubjects(ctx context.Context, threadIDs []int64
 	return out, nil
 }
 
-// ProjectSessionIDs implements memoryports.SearchStore. The project of a
-// session is resolved here, among the user's projects: none is stored.
+// The project of a session is resolved here, among the user's projects: none is stored.
 func (r *MemorySearchRepo) ProjectSessionIDs(ctx context.Context, userID int64, project string) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	index, err := loadOwnerProjects(ctx, q, userID)

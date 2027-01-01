@@ -105,7 +105,6 @@ func TestPromptCacheChoiceResolution(t *testing.T) {
 		t.Fatal("expected refusal for invalid choice")
 	}
 
-	// Launch resolution: explicit override > account default > unset; disallowed explicit override refused.
 	if got, ref := cat.ResolveLaunchPromptCacheTTL("asker", "maker", ToolAccountTypeAPI, "5m", CacheWriteTTL1h); ref != nil || got != CacheWriteTTL5m {
 		t.Fatalf("launch override = (%q, %v), want 5m nil", got, ref)
 	}
@@ -122,7 +121,6 @@ func TestPromptCacheChoiceResolution(t *testing.T) {
 		t.Fatal("expected refusal for explicit launch override disallowed by provider access")
 	}
 
-	// Handoff resolution: explicit > default reset > session choice > account default.
 	chosen := PromptCacheSelection{TTL: CacheWriteTTL5m, Origin: apiv3.PromptCacheOriginSession}
 	if got, ref := cat.ResolveHandoffPromptCacheTTL("asker", "maker", ToolAccountTypeAPI, "", chosen, CacheWriteTTL1h); ref != nil || got != chosen {
 		t.Fatalf("handoff keeps the session choice = (%+v, %v), want %+v", got, ref, chosen)

@@ -1,16 +1,7 @@
 package main
 
-// `odea shim <tool> <event>`: the generic dispatch to the tool's hook shim
-// (both hook shims — Claude Code and ZCode — used to be hardcoded in this
-// file; they now live in `tools/claude` and `tools/zcode`, behind
-// `contract.Shim`). It reads no token and never calls Odea: it talks to the
-// service through its local socket, and only the service declares the
-// session, reads the welcome sheet and delivers it. Always exit 0 (a code 2
-// would block the tool under PreToolUse); an error is a line on the error
-// output.
-//
-// Adding a tool: a `tools/<tool>` package that implements contract.Shim, a
-// line in `tools.All` — nothing to touch here.
+// Always exit 0: a hook runner reads exit code 2 as a block (PreToolUse), so errors go to the error output only.
+// It never reads the token nor calls Odea: it talks to the service's local socket.
 
 import (
 	"fmt"
@@ -57,15 +48,12 @@ in the middle of a turn (injectSteps)
 The hook's input (JSON) is read on the standard input. No token is read.
 `
 
-// localAddress, sendSignal: delegated to `internal/shim` (shared with
-// `odea wait`, `odea off`, `odea state`, `command`).
 func localAddress(m contract.Machine) string { return shim.LocalAddress(m) }
 
 func sendSignal(m contract.Machine, name string, sig any, timeout time.Duration, restart bool) *local.Response {
 	return shim.SendSignal(m, name, sig, timeout, restart)
 }
 
-// toolByName: the adapter whose ShortName() is `name` ("claude", "zcode"…).
 func toolByName(m contract.Machine, name string) contract.Tool {
 	for _, o := range tools.All(m, nil, nil) {
 		if o.ShortName() == name {
@@ -151,8 +139,7 @@ func runShim(m contract.Machine, argv []string, entry io.Reader, output, errs io
 	o := toolByName(m, argv[0])
 	c, ok := o.(contract.Shim)
 	if !ok || !contract.Contains(c.Events(), argv[1]) {
-		// Same reason: an event this binary does not know (hook line written by a
-		// newer or older version) is warned about and skipped, never blocking.
+		// An event this binary does not know (hook line from another version) is warned about, never blocking.
 		_, _ = fmt.Fprintf(errs, "odea shim: unknown event \"%s %s\" (ignored, hook not blocked) → odea shim --help\n", argv[0], argv[1])
 		reportShimIncident(m, incidents.Incident{
 			Kind:     incidents.KindShimError,

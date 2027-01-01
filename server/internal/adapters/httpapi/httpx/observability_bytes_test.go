@@ -11,13 +11,10 @@ import (
 	"testing"
 )
 
-// jsonBody is a 4 KiB JSON document, large enough for the compression middleware to gzip.
 func jsonBody() []byte {
 	return []byte(`{"text":"` + strings.Repeat("a", 4096) + `"}`)
 }
 
-// serveAndReadAccessLog runs one request through the same chain as the server (access log
-// around compression) and returns the recorded response with the response_bytes of its line.
 func serveAndReadAccessLog(t *testing.T, h http.Handler, req *http.Request) (*httptest.ResponseRecorder, int64) {
 	t.Helper()
 	var logs bytes.Buffer
@@ -136,7 +133,6 @@ func TestAccessLogCountsNoBytesForHead(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(body)
 	})
-	// A HEAD response sends no body: the handler writes one, the log counts none.
 	req := httptest.NewRequest(http.MethodHead, "/api/v3/threads/1", nil)
 
 	_, got := serveAndReadAccessLog(t, h, req)

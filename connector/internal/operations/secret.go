@@ -27,8 +27,8 @@ type entrustedSecretResponse struct {
 	Approval string `json:"approval"`
 }
 
-// secret entrusts an encrypted one-time secret to the human of a thread, or to one session (--to).
-// The secret value is read strictly from standard input or --file and is never echoed.
+// The secret value is read only from standard input or --file, and is never echoed.
+// A value given as a positional argument is refused.
 func (g *Operations) secret(a A, text *string) (Output, error) {
 	val := ""
 	if text != nil {

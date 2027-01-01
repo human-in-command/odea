@@ -7,8 +7,6 @@ import (
 
 const unwokenNoticeMax = 3
 
-// UnwokenNotice tells the agent who wrote a message which hibernated
-// participants it did not wake, and how to reach them; "" when there is none.
 func UnwokenNotice(asleep []SleepingSession) string {
 	if len(asleep) == 0 {
 		return ""

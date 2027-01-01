@@ -10,13 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestCapabilitiesOdeaPrefixMigration000064 upgrades a database holding the
-// capability names under their former `agora/` prefix, in every place they are
-// stored (the four JSONB `capabilities` columns, nested at any depth, and
-// actions.type): after the migration everything reads under `odea/`, nothing is
-// deleted, an unrelated key, the unprefixed historical action types and a row
-// already on the new names are left as they were, and a second run changes
-// nothing.
 func TestCapabilitiesOdeaPrefixMigration000064(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -35,9 +28,6 @@ func TestCapabilitiesOdeaPrefixMigration000064(t *testing.T) {
 	`, userID, `{"agora/host.fs.browse": {"yes": true}, "unrelated": {"agora/token": 1}}`).Scan(&machineID); err != nil {
 		t.Fatalf("seed machine: %v", err)
 	}
-	// Shapes that are not an object of capabilities: an empty object, a JSON
-	// null, a scalar and an array (objects nested in an array are walked, the
-	// strings, null and numbers beside them are values and stay as they are).
 	shapeIDs := map[string]int64{}
 	for name, doc := range map[string]string{
 		"empty": `{}`, "null": `null`, "scalar": `"agora/session.terminate"`,
@@ -61,8 +51,6 @@ func TestCapabilitiesOdeaPrefixMigration000064(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'cap-agent', 'claude-code', 'example/repo') RETURNING id`, machineID).Scan(&agentID); err != nil {
 		t.Fatalf("seed agent: %v", err)
 	}
-	// A tool account keeps the declaration of every machine: the names sit in
-	// `present`, `missing` and `missing_codes`, at the root and per machine.
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, capabilities)
 		VALUES ($1, 'xai', 'Cap', 'subscription', 'cap-key-1', $2::jsonb) RETURNING id
@@ -81,8 +69,6 @@ func TestCapabilitiesOdeaPrefixMigration000064(t *testing.T) {
 	`, machineID, `{"agora/host.session.spawn": {"yes": true, "modes": ["a"]}, "agora/session.terminate": {"yes": false}, "launch": {"yes": true}}`).Scan(&installationID); err != nil {
 		t.Fatalf("seed installation: %v", err)
 	}
-	// Both spellings in one object (a connector already declared the new name):
-	// the new one wins.
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO sessions (agent_id, code, adapter, wake_mode, capabilities)
 		VALUES ($1, 'cap01', 'claude', 'push', $2::jsonb) RETURNING id
@@ -197,7 +183,6 @@ func TestCapabilitiesOdeaPrefixMigration000064(t *testing.T) {
 		t.Fatalf("rows after = (%d actions, %d sessions), want (%d, %d): a row was destroyed", actionsAfter, sessionsAfter, actionsBefore, sessionsBefore)
 	}
 
-	// A second run of the very same file is a no-op.
 	body, err := fs.ReadFile(migrations.FS, "000064_capabilities_odea_prefix.sql")
 	if err != nil {
 		t.Fatalf("read 000064: %v", err)

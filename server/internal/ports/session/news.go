@@ -3,7 +3,6 @@ package session
 import "context"
 
 type AgentNewsRepository interface {
-	// ClaimAgentNews moves the session's news_through up to latest. claimed is
-	// true for the single caller that moved it; through is the value before.
+	// Only the single caller that moves news_through gets claimed=true.
 	ClaimAgentNews(ctx context.Context, sessionID int64, latest int) (through int, claimed bool, err error)
 }

@@ -52,7 +52,6 @@ func TestRepositoryApprovalRequestsMigration000069(t *testing.T) {
 		t.Fatalf("migrate 000069: %v", err)
 	}
 
-	// Existing rows stay intact with NULL requested_at and requested_name.
 	var reqAt *time.Time
 	var reqName *string
 	if err := pool.QueryRow(ctx, `
@@ -66,7 +65,6 @@ func TestRepositoryApprovalRequestsMigration000069(t *testing.T) {
 		t.Fatalf("expected NULL requested_at/requested_name on existing row, got (%v, %v)", reqAt, reqName)
 	}
 
-	// kind='repository' with state='detected' and optional requested_name/requested_at succeeds.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by, requested_at, requested_name)
 		VALUES ($1, 'repository', '/srv/work/proposed', 'detected', $2, 'dev@devbox', $2, 'Proposed App')
@@ -80,7 +78,6 @@ func TestRepositoryApprovalRequestsMigration000069(t *testing.T) {
 		t.Fatalf("insert 200-char requested_name: %v", err)
 	}
 
-	// 'detected' on a root must be rejected.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by)
 		VALUES ($1, 'root', '/srv/work/detected', 'detected', $2, 'dev@devbox')
@@ -88,7 +85,6 @@ func TestRepositoryApprovalRequestsMigration000069(t *testing.T) {
 		t.Fatal("expected CHECK violation for root with state='detected'")
 	}
 
-	// Empty or >200-char requested_name must be rejected.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by, requested_name)
 		VALUES ($1, 'repository', '/srv/work/emptyname', 'detected', $2, 'dev@devbox', '')
@@ -102,7 +98,6 @@ func TestRepositoryApprovalRequestsMigration000069(t *testing.T) {
 		t.Fatal("expected CHECK violation for 201-char requested_name")
 	}
 
-	// Idempotent rerun of 000069 SQL body.
 	body, err := fs.ReadFile(migrations.FS, "000069_repository_approval_requests.sql")
 	if err != nil {
 		t.Fatalf("read 000069: %v", err)

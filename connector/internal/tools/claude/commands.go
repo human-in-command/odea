@@ -1,6 +1,3 @@
-// The wake-up commands (pure): the line that resumes a dead conversation, the
-// grouping of the waiting messages and the reading of the turn's output (ZCode,
-// which was inspired by it, moved to the live engine).
 package claude
 
 import (
@@ -9,23 +6,13 @@ import (
 	"strings"
 )
 
-// ResumeCommand: one wake-up turn on the conversation (bounded: `-p`). The
-// working directory is the process's, not the line's.
+// The working directory is the process's, not the line's.
 func ResumeCommand(binary, key, text, mode string) []string {
 	return []string{binary, "--resume", key, "-p", text, "--permission-mode", mode, "--output-format", "json"}
 }
 
-// BgResumeCommand: the wake-up of a conversation spawned by Odea as a
-// background session under the same key (`--bg --resume`, CLI 2.1.292:
-// "continues that session in the background under the same ID, or starts a copy
-// and says so when the session is already running"), with its original name,
-// model and effort: it does not stop at the end of a turn. Never
-// `--remote-control`, even for a conversation spawned with it (the stopped job is
-// removed first, and its saved options, RC included, are not taken over:
-// removeStoppedJob). The text is the last argument (it never starts with a dash:
-// resumeHeader). The original isolation is carried over too (`--settings` when
-// the session works on the repository: the removed job keeps nothing of it, and
-// without it the resume loses the right to write).
+// `--bg --resume` (CLI 2.1.292) continues the session in the background under the same ID. Never `--remote-control`: the stopped job is removed first, and its saved options are not taken over.
+// The text is the last argument, never a dash-led one (resumeHeader). The removed job keeps none of its isolation: without `--settings` the resume loses the right to write.
 func BgResumeCommand(binary, key, mode, name, model, effort, isolation, promptCacheTTL string, text string) []string {
 	cmd := []string{binary, "--bg", "--resume", key, "--permission-mode", mode, "-n", name}
 	if model != "" {
@@ -34,14 +21,10 @@ func BgResumeCommand(binary, key, mode, name, model, effort, isolation, promptCa
 	if effort != "" {
 		cmd = append(cmd, "--effort", effort)
 	}
-	// Repeat isolation and prompt cache duration (`LaunchSettings`): `--bg --resume`
-	// drops previous `--settings` once the stopped job is removed.
 	cmd = append(cmd, LaunchSettings(isolation, promptCacheTTL)...)
 	return append(cmd, text)
 }
 
-// ResumeText: the waiting messages grouped into a single turn, in order, under
-// promptMax bytes; also returns the files that were kept.
 func ResumeText(msgFiles []string) (string, []string) {
 	var b strings.Builder
 	b.WriteString(resumeHeader)
@@ -67,10 +50,7 @@ func ResumeText(msgFiles []string) (string, []string) {
 	return b.String(), taken
 }
 
-// TurnSucceeded: the output of a resume turn (`claude -p --output-format json`: a
-// `result` object of subtype `success`) states its success. A missing or
-// unreadable output is not one: its messages are retried after the failure
-// pause.
+// A missing or unreadable output is not a success: the messages are retried after the failure pause.
 func TurnSucceeded(output []byte) bool {
 	s := strings.TrimSpace(string(output))
 	if i := strings.IndexByte(s, '{'); i > 0 {

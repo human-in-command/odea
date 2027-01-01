@@ -70,12 +70,9 @@ func TestTypedInviteLineNamesBothSidesForTheOwner(t *testing.T) {
 	}
 }
 
-// The typed JSON of EncodeThreadEvent (#1163) names agents in nested objects
-// (actor, handoff, wake_fail, credit...): a reader who may not read the agent
-// must read none of its handle, bare name, machine or role, whatever event
-// carries them.
+// The typed JSON of EncodeThreadEvent (#1163) names agents in nested objects: a reader who may
+// not read the agent reads none of its handle, bare name, machine or role.
 
-// readTypedLine reads a line the way applyEvent does: normalized, then masked.
 func readTypedLine(t *testing.T, ev domain.ThreadEvent, content string, viewer int64, roles map[int64]string, idents ...httpx.AgentIdentityRow) (string, string) {
 	t.Helper()
 	kind, raw, err := domain.EncodeThreadEvent(ev)

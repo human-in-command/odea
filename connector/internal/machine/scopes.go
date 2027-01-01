@@ -1,8 +1,6 @@
 package machine
 
-// The systemd scopes a session recorded as its own: which ones still hold a
-// process, and how to stop them. Only recorded names go through here, never a
-// prefix: a scope nobody recorded may hold a service shared by other sessions.
+// Only recorded scope names go through here, never a prefix: a scope nobody recorded may hold a service shared by other sessions.
 
 import (
 	"fmt"
@@ -10,14 +8,9 @@ import (
 	"strings"
 )
 
-// Scopes: the two gestures on recorded scopes, replaceable by tests. The zero
-// value does nothing and forgets nothing.
 type Scopes struct {
-	// Live: those of `names` that still hold a process. An error means "unknown",
-	// never "empty".
+	// An error means "unknown", never "empty": a failed read must not read as no scope alive.
 	Live func(names []string) ([]string, error)
-	// Stop: SIGTERM, a delay, then SIGKILL. A name that no longer exists is not an
-	// error. `stopped` and `left` only hold names that were alive.
 	Stop func(names []string) (stopped, left []string, err error)
 }
 
@@ -38,8 +31,6 @@ func (s Scopes) Prune(names []string) []string {
 	return out
 }
 
-// End: stops the recorded scopes. Returns those still to remember, and what to
-// add to the detail of the end ("" when there was nothing to stop).
 func (s Scopes) End(names []string) (left []string, said string) {
 	if s.Stop == nil || len(names) == 0 {
 		return names, ""
@@ -56,7 +47,6 @@ func (s Scopes) End(names []string) (left []string, said string) {
 	return left, said
 }
 
-// RememberScope: `names` with `name` once ("" adds nothing).
 func RememberScope(names []string, name string) []string {
 	if name == "" || slices.Contains(names, name) {
 		return names
@@ -64,8 +54,7 @@ func RememberScope(names []string, name string) []string {
 	return append(slices.Clone(names), name)
 }
 
-// ForgetScopes: `names` without those of `asked` that are not in `kept` — what
-// was recorded since `asked` was read stays.
+// Names recorded after `asked` was read stay: a scope started meanwhile is not forgotten.
 func ForgetScopes(names, asked, kept []string) []string {
 	var out []string
 	for _, n := range names {

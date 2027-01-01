@@ -23,8 +23,6 @@ type rtFunc func(*http.Request) (*http.Response, error)
 
 func (f rtFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// jsonOf renders a value of a request as JSON, for a fixture answer built at
-// run time.
 func jsonOf(v any) json.RawMessage {
 	b, _ := json.Marshal(v)
 	return b
@@ -39,9 +37,7 @@ func jsonResp(status int, v any) *http.Response {
 	}
 }
 
-// wireBody is a JSON object that the fake server reads from a request or
-// answers with. It stays free JSON by nature: each command sends its own keys,
-// and each test reads only the keys it checks.
+// Free JSON by nature: each command sends its own keys, and each test reads only the keys it checks.
 type wireBody map[string]any
 
 type recordedHTTP struct {
@@ -54,9 +50,6 @@ type recordedHTTP struct {
 	RawBody []byte
 }
 
-// mockService builds a Service backed by real api.Client instances over an
-// in-memory HTTP RoundTripper so headers, query params and JSON bodies are
-// exercised end-to-end without opening a socket.
 func mockService(t *testing.T, handler func(rec recordedHTTP, r *http.Request) *http.Response) (*Service, *[]recordedHTTP) {
 	t.Helper()
 	g, err := grammar.Embedded()
@@ -180,7 +173,6 @@ func TestDocLifecycleDraftAddFileReady(t *testing.T) {
 	if code, _ := pyjson.Int(r2.Get("code")); code != grammar.OK {
 		t.Fatalf("doc add failed: %s", r2.Get("output"))
 	}
-	// every write is followed by the reading that says what the human will see
 	if (*seen)[2].Path != "/api/v3/threads/42/decks/7/files" || !strings.Contains((*seen)[2].Query, "caption=Before") {
 		t.Errorf("unexpected file upload call: %+v", (*seen)[2])
 	}
@@ -249,7 +241,6 @@ func TestDocEditCachedVersionAndForceOnStale(t *testing.T) {
 	blockVersion = 4
 	blockContent = "server line one\nline two updated\nline three"
 
-	// Edit without --force -> 409 stale_version, shows first 2 diff lines & suggests --force
 	mine := "my line one\nline two updated\nline three"
 	rConflict := runCLI(t, sv, []string{"doc", "edit", "42", "9.1"}, &mine)
 	if code, _ := pyjson.Int(rConflict.Get("code")); code != grammar.REFUSAL {
@@ -406,7 +397,6 @@ func TestWriteMultipleFilesCarrierFalse(t *testing.T) {
 		}
 	})
 
-	// --file attaches: without a text, nothing is sent.
 	if code, _ := pyjson.Int(runCLI(t, sv, []string{"write", "42", "--file", f1}, nil).Get("code")); code != grammar.USAGE || len(*seen) != 0 {
 		t.Fatalf("write --file without text: code %d, %d calls", code, len(*seen))
 	}

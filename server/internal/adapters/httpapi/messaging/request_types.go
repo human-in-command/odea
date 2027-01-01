@@ -6,8 +6,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The request bodies of this package that the OpenAPI document describes. The
-// `api` tags carry what a type does not say; see internal/webcontract.
+// The api tags carry what a type does not say; see internal/webcontract.
 
 type arianeBody struct {
 	To       string `json:"to" api:"required,max=200,min=1"`

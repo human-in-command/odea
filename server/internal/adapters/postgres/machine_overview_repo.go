@@ -12,7 +12,6 @@ var _ machinesports.Overview = (*MachineRepo)(nil)
 var _ machinesports.OverviewInventory = (*MachineRepo)(nil)
 var _ machinesports.OverviewAccounts = (*MachineRepo)(nil)
 
-// ListOverviewMachines lists active non-operator machines owned by userID.
 func (r *MachineRepo) ListOverviewMachines(ctx context.Context, userID int64) ([]machinesports.OverviewMachineRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -42,7 +41,6 @@ func (r *MachineRepo) ListOverviewMachines(ctx context.Context, userID int64) ([
 	return out, nil
 }
 
-// ListMachineInventoryChoices lists inventory_choices for the given machines in decision order.
 func (r *MachineRepo) ListMachineInventoryChoices(ctx context.Context, machineIDs []int64) ([]machinesports.MachineInventoryChoiceRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
@@ -73,7 +71,6 @@ func (r *MachineRepo) ListMachineInventoryChoices(ctx context.Context, machineID
 	return out, nil
 }
 
-// ListMachineIgnoredRepos lists ignored_repositories for the given machines.
 func (r *MachineRepo) ListMachineIgnoredRepos(ctx context.Context, machineIDs []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
@@ -103,7 +100,6 @@ func (r *MachineRepo) ListMachineIgnoredRepos(ctx context.Context, machineIDs []
 	return out, nil
 }
 
-// ListOverviewToolAccountChoices lists manual_only, suspended, and auto_pick choices owned by userID.
 func (r *MachineRepo) ListOverviewToolAccountChoices(ctx context.Context, userID int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -133,7 +129,6 @@ func (r *MachineRepo) ListOverviewToolAccountChoices(ctx context.Context, userID
 	return out, nil
 }
 
-// ListOverviewQuotas lists quota rows for tool accounts owned by userID.
 func (r *MachineRepo) ListOverviewQuotas(ctx context.Context, userID int64) ([]machinesports.OverviewQuotaRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -166,7 +161,6 @@ func (r *MachineRepo) ListOverviewQuotas(ctx context.Context, userID int64) ([]m
 	return out, nil
 }
 
-// ListOverviewToolAccountAliases lists tool_account_aliases for tool accounts owned by userID.
 func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, userID int64) ([]machinesports.OverviewAccountAliasRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -195,7 +189,6 @@ func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, userID
 	return out, nil
 }
 
-// ListOverviewToolAccounts lists tool_accounts owned by userID.
 func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64) ([]machinesports.OverviewToolAccountRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -232,7 +225,6 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 	return out, nil
 }
 
-// ListMachineConfirmedRoots lists confirmed root paths for a machine.
 func (r *MachineRepo) ListMachineConfirmedRoots(ctx context.Context, machineID int64) ([]string, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -259,7 +251,6 @@ func (r *MachineRepo) ListMachineConfirmedRoots(ctx context.Context, machineID i
 	return roots, nil
 }
 
-// GetMachineTokenActivity returns the latest active token timestamp and whether all tokens are revoked.
 func (r *MachineRepo) GetMachineTokenActivity(ctx context.Context, machineID int64) (machinesports.MachineTokenActivityRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var row machinesports.MachineTokenActivityRow
@@ -275,7 +266,6 @@ func (r *MachineRepo) GetMachineTokenActivity(ctx context.Context, machineID int
 	return row, nil
 }
 
-// ListMachineOverviewInstallations lists installations for a machine ordered by tool.
 func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, machineID int64) ([]machinesports.OverviewInstallationRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -342,7 +332,6 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 	return out, nil
 }
 
-// ListMachineOpenSessions lists open sessions with deliverer and metrics for a machine.
 func (r *MachineRepo) ListMachineOpenSessions(ctx context.Context, machineID int64, machineName string) ([]machinesports.OverviewMachineSessionRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `

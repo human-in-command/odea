@@ -10,8 +10,6 @@ import (
 )
 
 type failureSample struct {
-	// Origin: "repository" when the message was already in the tests of this
-	// repository, "composed" when it was written around the words of the sign.
 	Origin  string `json:"origin"`
 	Message string `json:"message"`
 }
@@ -43,8 +41,6 @@ func TestEveryFailureSignReadsItsSample(t *testing.T) {
 			if (s.Text == "") == (s.Code == "") {
 				t.Errorf("%q %s: a sign is a text or a code (%q, %q)", tool, s.Mark, s.Text, s.Code)
 			}
-			// a code comes with the answer, not in the words: its sample only
-			// shows the failure it goes with
 			if s.Code != "" {
 				got, found := ReadFailureSign(tool, s.Mark, "", s.Code)
 				if !found || got.Kind != s.Kind {

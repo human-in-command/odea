@@ -39,7 +39,6 @@ func (h *Handler) handleUISetSessionRole(w http.ResponseWriter, r *http.Request)
 	httpx.WriteJSON(w, http.StatusOK, SetSessionRoleResponse{ID: sessionID, SessionID: sessionID, Code: code, Role: role})
 }
 
-// HandleUISetSessionEffort requests an effort level update on a live session.
 func (h *Handler) HandleUISetSessionEffort(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

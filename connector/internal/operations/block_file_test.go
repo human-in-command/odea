@@ -9,11 +9,6 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// `odea bloc ajouter <fil> <doc> --fichier <chemin>` drops the file
-// directly in the document (route .../travail/<doc>/fichiers, raw body),
-// without a message in the thread. Neither server nor socket: the deposit is
-// an injected function.
-
 func fileOperations(t *testing.T, rep any) (*Operations, *[]seenSend, *[]seenCall) {
 	t.Helper()
 	sends, calls := &[]seenSend{}, &[]seenCall{}

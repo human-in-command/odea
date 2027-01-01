@@ -1,8 +1,5 @@
 package postgres
 
-// MessagingRepo participants: thread membership, pending and offline invitations
-// and live session checks.
-
 import (
 	"context"
 	"errors"
@@ -285,8 +282,7 @@ func (r *MessagingRepo) CancelPendingAgentInvitesForThread(ctx context.Context, 
 	return nil
 }
 
-// CreateOfflineInvitation records a pending invitation for an agent without a
-// live session. It is idempotent per (thread, agent) while one is still pending.
+// Idempotent per (thread, agent) while one is still pending.
 func (r *MessagingRepo) CreateOfflineInvitation(ctx context.Context, in messagingports.OfflineInvitationInput) (int64, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var id int64
@@ -315,7 +311,6 @@ func (r *MessagingRepo) CreateOfflineInvitation(ctx context.Context, in messagin
 	return id, false, nil
 }
 
-// SetOfflineInvitationMessage links the invitation to its system line.
 func (r *MessagingRepo) SetOfflineInvitationMessage(ctx context.Context, id, messageID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `UPDATE pending_invitations SET message_id = $2 WHERE id = $1`, id, messageID); err != nil {
@@ -324,9 +319,7 @@ func (r *MessagingRepo) SetOfflineInvitationMessage(ctx context.Context, id, mes
 	return nil
 }
 
-// ListTeamListeningLiaisonMachineIDs returns the distinct machine IDs hosting
-// active listening liaison sessions for the given team so team announcements
-// can push immediate EventBus wakeups even to off-thread liaisons.
+// Team announcements push immediate EventBus wakeups, even to off-thread liaisons.
 func (r *MessagingRepo) ListTeamListeningLiaisonMachineIDs(ctx context.Context, teamID int64) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -364,7 +357,6 @@ func (r *MessagingRepo) ListTeamListeningLiaisonMachineIDs(ctx context.Context, 
 	return ids, nil
 }
 
-// AgentHasLiveSession reports whether the agent has at least one open session.
 func (r *MessagingRepo) AgentHasLiveSession(ctx context.Context, agentID int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var ok bool

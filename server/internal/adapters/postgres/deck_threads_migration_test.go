@@ -40,7 +40,6 @@ func TestDeckThreadsMigration000022(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	// Apply schema up to 000021 only.
 	if err := postgres.MigrateFromFS(ctx, pool, pre000022MigrationsFS(t)); err != nil {
 		t.Fatalf("migrate pre-000022: %v", err)
 	}
@@ -86,7 +85,6 @@ func TestDeckThreadsMigration000022(t *testing.T) {
 		t.Fatalf("seed threadB: %v", err)
 	}
 
-	// Seed two pre-migration decks: one pinned, one unpinned.
 	var deckPinnedID, deckPlainID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO decks (thread_id, title, owner_agent, created_session, created_at, nature, audience, pinned_at, pinned_by)
@@ -101,16 +99,13 @@ func TestDeckThreadsMigration000022(t *testing.T) {
 		t.Fatalf("seed plain deck: %v", err)
 	}
 
-	// Apply 000022_deck_threads.sql via the real migration runner.
 	if err := postgres.Migrate(ctx, pool); err != nil {
 		t.Fatalf("postgres.Migrate (applying 000022): %v", err)
 	}
-	// Verify idempotency (second run must succeed cleanly).
 	if err := postgres.Migrate(ctx, pool); err != nil {
 		t.Fatalf("postgres.Migrate (idempotent rerun): %v", err)
 	}
 
-	// Verify backfill of pre-existing decks.
 	var (
 		isOrigin   bool
 		accessMode string
@@ -147,7 +142,6 @@ func TestDeckThreadsMigration000022(t *testing.T) {
 		t.Fatalf("plain backfill: is_origin=%v access_mode=%q pinned_at=%v, want true / edit / nil", isOrigin, accessMode, gotPinAt)
 	}
 
-	// Verify access_mode CHECK constraint rejects invalid values.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO deck_threads (deck_id, thread_id, is_origin, access_mode)
 		VALUES ($1, $2, FALSE, 'invalid_mode')
@@ -155,7 +149,6 @@ func TestDeckThreadsMigration000022(t *testing.T) {
 		t.Fatal("expected deck_threads_access_mode_check to reject invalid access_mode")
 	}
 
-	// Verify trigger inserts origin row automatically for raw INSERT INTO decks.
 	var deckPostID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO decks (thread_id, title, owner_agent, created_session, created_at, nature, audience)
@@ -170,7 +163,6 @@ func TestDeckThreadsMigration000022(t *testing.T) {
 		t.Fatalf("expected trigger to insert origin deck_threads row, got is_origin=%v err=%v", triggerOrigin, err)
 	}
 
-	// Verify ContentRepo can read both backfilled and post-migration decks.
 	repo := postgres.NewContentRepo(pool)
 	gotDeck, err := repo.GetDeck(ctx, threadAID, deckPinnedID, false)
 	if err != nil {

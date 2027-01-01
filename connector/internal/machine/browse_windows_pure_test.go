@@ -1,8 +1,5 @@
 package machine
 
-// The folder browser on Windows, on the fake disk of discovery (demo(),
-// discovery_windows_pure_test.go): compiled and tested everywhere.
-
 import (
 	"errors"
 	"fmt"
@@ -12,7 +9,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// browseDisk: the fake disk, with Stat drawn from what Read lists.
 func browseDisk(d *fakeDisk) WindowsDisk {
 	disk := d.disk()
 	disk.Git = nil
@@ -76,7 +72,6 @@ func TestBrowseWindowsLettersCaseSeparators(t *testing.T) {
 			t.Errorf("%q : entrée %+v", path, e)
 		}
 	}
-	// The root itself: no parent; a repository: Repository.
 	if a := listUnder(t, `c:\SOURCES`, nil); a.Path != `C:\Sources` || a.Parent != "" {
 		t.Errorf("racine : %q, parent %q", a.Path, a.Parent)
 	}
@@ -87,12 +82,9 @@ func TestBrowseWindowsLettersCaseSeparators(t *testing.T) {
 
 func TestBrowseWindowsPruningAndReparse(t *testing.T) {
 	a := listUnder(t, testProfile, nil)
-	// AppData, scoop, OneDrive, .cache, node_modules pruned; Lien (junction)
-	// never listed.
 	if expected := []string{"demo-control (dépôt)", "Desktop"}; !reflect.DeepEqual(names(a), expected) {
 		t.Errorf("profil : %v", names(a))
 	}
-	// A `.git` file (worktree) is not a "depot" repository.
 	if a := listUnder(t, `C:\Sources\acme`, nil); a.Entries[3].Repository {
 		t.Error("web_portal_main (worktree) dit dépôt")
 	}
@@ -133,7 +125,6 @@ func TestBrowseWindowsApproval(t *testing.T) {
 			t.Errorf("%s : à approuver %v (%v)", e.Name, e.ToApprove, e.WithToApprove)
 		}
 	}
-	// A subfolder of an approved repository takes its value.
 	a = listUnder(t, `c:/sources/acme/COHER`, judge)
 	if a.ToApprove || a.Entries[0].ToApprove {
 		t.Errorf("sous-dossier d'un dépôt approuvé dit à approuver : %+v", a)
@@ -173,13 +164,8 @@ func TestBrowseWindowsUnreadableDisk(t *testing.T) {
 	}
 }
 
-// AllowedPath on Windows follows the browser's rule — a junction under a
-// root (which filepath.EvalSymlinks no longer resolves since Go 1.23) is
-// never the folder of a session, nor what it contains.
 func TestWindowsAllowedPathBrowserRule(t *testing.T) {
 	f := demo()
-	// A junction under C:\Sources whose target (outside the roots) can be
-	// read through it, as on the real disk.
 	f.entries[WindowsKey(`C:\Sources\acme`)] = append(f.entries[WindowsKey(`C:\Sources\acme`)],
 		WindowsEntry{Name: "j", Folder: true, Reparse: true})
 	f.entries[WindowsKey(`C:\Sources\acme\j`)] = []WindowsEntry{{Name: "secret", Folder: true}}
@@ -209,7 +195,6 @@ func TestWindowsAllowedPathBrowserRule(t *testing.T) {
 			t.Errorf("%q permis (%q)", path, c)
 		}
 	}
-	// The root itself must exist; without rules, nothing is allowed.
 	if _, ok := WindowsAllowedPath(`C:\Sources`, testRules(), testProfile, d, func(string) bool { return false }); ok {
 		t.Error("racine absente permise")
 	}

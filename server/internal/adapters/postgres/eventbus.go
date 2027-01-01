@@ -21,18 +21,14 @@ const (
 	defaultMaxDelay     = 5 * time.Second
 )
 
-// eventEnvelope is the compact JSON payload transmitted over PostgreSQL NOTIFY.
 type eventEnvelope struct {
 	Type       string    `json:"type"`
 	Payload    []byte    `json:"payload,omitempty"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
-// EventBusOption customizes a PostgreSQL EventBus.
 type EventBusOption func(*EventBus)
 
-// WithReconnectBackoff sets the initial and maximum exponential backoff delays
-// used when reconnecting the dedicated LISTEN connection.
 func WithReconnectBackoff(initial, maxDelay time.Duration) EventBusOption {
 	return func(b *EventBus) {
 		if initial > 0 {
@@ -44,10 +40,7 @@ func WithReconnectBackoff(initial, maxDelay time.Duration) EventBusOption {
 	}
 }
 
-// EventBus implements ports.EventBus for the Solo profile using PostgreSQL
-// LISTEN/NOTIFY. Publishing uses the connection pool; subscribing uses a single
-// dedicated connection outside the pool with automatic exponential-backoff
-// reconnection and reference-counted channel multiplexing.
+// Subscribing uses one dedicated connection outside the pool, since LISTEN is bound to a session.
 type EventBus struct {
 	pool           *pgxpool.Pool
 	connConfig     *pgx.ConnConfig
@@ -64,8 +57,6 @@ type EventBus struct {
 	subsByChan map[string]map[*subscription]struct{}
 	allSubs    map[*subscription]struct{}
 
-	// syncCh asks the listener goroutine to bring the connection in line
-	// with subsByChan and to answer once it is.
 	syncCh chan chan error
 
 	wakeMu     sync.Mutex
@@ -74,12 +65,9 @@ type EventBus struct {
 	wg sync.WaitGroup
 }
 
-// Compile-time check that *EventBus implements ports.EventBus.
 var _ ports.EventBus = (*EventBus)(nil)
 
-// NewEventBus creates a PostgreSQL LISTEN/NOTIFY EventBus backed by pool.
-// Call Close when shutting down to release the dedicated listener connection
-// and stop background goroutines.
+// Call Close on shutdown to release the dedicated listener connection.
 func NewEventBus(pool *pgxpool.Pool, opts ...EventBusOption) *EventBus {
 	rootCtx, rootCancel := context.WithCancel(context.Background())
 	var connCfg *pgx.ConnConfig
@@ -106,7 +94,6 @@ func NewEventBus(pool *pgxpool.Pool, opts ...EventBusOption) *EventBus {
 	return b
 }
 
-// Publish broadcasts event on channel using PostgreSQL pg_notify.
 func (b *EventBus) Publish(ctx context.Context, channel string, event ports.Event) error {
 	if b == nil || b.pool == nil {
 		return fmt.Errorf("postgres eventbus: nil pool")
@@ -134,9 +121,7 @@ func (b *EventBus) Publish(ctx context.Context, channel string, event ports.Even
 	return nil
 }
 
-// Subscribe registers a subscription for one or more channels and waits until
-// the dedicated listener connection listens to all of them (or until ctx is
-// cancelled).
+// Returns once LISTEN is active on every channel, so a publish after it is not missed.
 func (b *EventBus) Subscribe(ctx context.Context, channels ...string) (ports.Subscription, error) {
 	if b == nil || b.pool == nil || b.connConfig == nil {
 		return nil, fmt.Errorf("postgres eventbus: nil pool or connection config")
@@ -185,10 +170,9 @@ func (b *EventBus) Subscribe(ctx context.Context, channels ...string) (ports.Sub
 	b.allSubs[sub] = struct{}{}
 	b.mu.Unlock()
 
-	// Wait even when the channel already has a subscriber: its own LISTEN may
-	// still be on its way.
+	// Wait even on a subscribed channel: its own LISTEN may still be on its way.
 	if err := b.sync(ctx); err != nil {
-		_ = sub.Close() // clean up registration on failed subscribe
+		_ = sub.Close()
 		return nil, err
 	}
 
@@ -205,8 +189,6 @@ func (b *EventBus) Subscribe(ctx context.Context, channels ...string) (ports.Sub
 	return sub, nil
 }
 
-// Close stops the dedicated listener loop, closes the dedicated connection,
-// and closes all active subscriptions. Close is idempotent.
 func (b *EventBus) Close() error {
 	if b == nil {
 		return nil
@@ -228,7 +210,6 @@ func (b *EventBus) Close() error {
 	return nil
 }
 
-// sync waits until the dedicated connection listens to every subscribed channel.
 func (b *EventBus) sync(ctx context.Context) error {
 	done := make(chan error, 1)
 	select {
@@ -259,8 +240,6 @@ func (b *EventBus) wakeWaiter() {
 	}
 }
 
-// channelDiff compares the channels the connection listens to with the
-// subscribed ones.
 func (b *EventBus) channelDiff(listening map[string]struct{}) (missing, extra []string) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
@@ -277,7 +256,7 @@ func (b *EventBus) channelDiff(listening map[string]struct{}) (missing, extra []
 	return missing, extra
 }
 
-// closeAllLocked closes every subscription. Caller must hold b.mu.
+// Caller must hold b.mu.
 func (b *EventBus) closeAllLocked() {
 	for s := range b.allSubs {
 		s.closeLocked()
@@ -286,8 +265,7 @@ func (b *EventBus) closeAllLocked() {
 	b.allSubs = make(map[*subscription]struct{})
 }
 
-// connectionLost closes every subscription: events published until the
-// connection is back are lost, so each waiter must read durable state again.
+// Events published while the connection is down are lost, so each waiter must read durable state again.
 func (b *EventBus) connectionLost() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -308,8 +286,7 @@ func (b *EventBus) dispatch(channel string, ev ports.Event) {
 		select {
 		case s.ch <- ev:
 		default:
-			// At-most-once semantics: drop for slow consumers rather than
-			// stalling the shared listener loop.
+			// At-most-once: drop for slow consumers rather than stall the shared listener.
 		}
 	}
 }
@@ -454,5 +431,5 @@ func (b *EventBus) closeConn(conn *pgx.Conn) {
 	}
 	closeCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	_ = conn.Close(closeCtx) // best-effort close of dedicated listener connection
+	_ = conn.Close(closeCtx)
 }

@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestAutoSwitchOnUnavailableMigration000044 upgrades a database holding users
-// with auto_switch_on_quota true and false: their choices are preserved on
-// auto_switch_on_unavailable, and re-running the migration is a safe no-op.
 func TestAutoSwitchOnUnavailableMigration000044(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -41,8 +38,6 @@ func TestAutoSwitchOnUnavailableMigration000044(t *testing.T) {
 		t.Fatalf("migrate 000044: %v", err)
 	}
 
-	// Flip the setting on the upgraded column, then re-run 000044 to prove
-	// idempotence does not overwrite post-migration changes.
 	workerRepo := postgres.NewWorkerRepo(pool)
 	gotEnabled, err := workerRepo.GetOwnerAutoSwitchOnUnavailable(ctx, enabledUserID)
 	if err != nil || !gotEnabled {

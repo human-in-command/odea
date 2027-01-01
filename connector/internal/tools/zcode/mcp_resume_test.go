@@ -40,9 +40,6 @@ func TestResumeRunsTheLaunchGlobalMCPCheck(t *testing.T) {
 	}
 }
 
-// A refused resume keeps the conversation and its mailbox for as long as the
-// refusal lasts, whatever words the server name carries, and the message leaves
-// once the server is allowed.
 func TestRefusedGlobalMCPKeepsTheHeldSessionWaiting(t *testing.T) {
 	for _, name := range []string{"rogue", "forbidden", "unknown_model"} {
 		t.Run(name, func(t *testing.T) {
@@ -98,8 +95,6 @@ func TestRefusedGlobalMCPKeepsTheHeldSessionWaiting(t *testing.T) {
 	}
 }
 
-// 401 and 403 refuse the resume as status codes, not as digits of a path, of a
-// name or of a longer number.
 func TestResumePossibleReadsStatusCodesAsWholeNumbers(t *testing.T) {
 	for _, text := range []string{
 		"cannot read /tmp/401/001/mcp.json",

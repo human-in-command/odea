@@ -1,5 +1,3 @@
-// Ephemeral task worker CLI support: --output-schema loading/validation and
-// `odea deliver` (POST /api/v3/sessions/me/deliver).
 package operations
 
 import (
@@ -17,15 +15,11 @@ import (
 	"odea/shared/apiv3"
 )
 
-// OutputSchemaMaxBytes matches the server's TaskContractMaxBytes limit (32 KiB).
+// Mirrors the server's TaskContractMaxBytes limit (32 KiB).
 const OutputSchemaMaxBytes = 32 * 1024
 
 var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
-// ResolveOutputSchema loads an inline JSON Schema string or @path/to/schema.json
-// file, validates its JSON syntax and object shape locally before any HTTP call,
-// and returns the raw JSON object alongside a normalized argument value (with
-// @file resolved to an absolute path when cwd is provided).
 func ResolveOutputSchema(raw, cwd string) (json.RawMessage, string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -89,9 +83,6 @@ func ResolveOutputSchema(raw, cwd string) (json.RawMessage, string, error) {
 	return json.RawMessage(data), normalized, nil
 }
 
-// FormatDeliverConflict formats a 409 Conflict refusal returned by
-// POST /api/v3/sessions/me/deliver so the worker clearly sees why the payload
-// was rejected and what to do before retrying.
 func FormatDeliverConflict(e *api.Refusal) string {
 	why := strings.TrimSpace(e.Why())
 	if why == "" {

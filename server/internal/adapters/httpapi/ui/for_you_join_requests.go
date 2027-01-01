@@ -32,7 +32,6 @@ type ForYouJoinRequestJSON struct {
 
 func (j *ForYouJoinRequestJSON) SpacedThreadID() int64 { return j.ThreadOrZero() }
 
-// LoadForYouJoinRequests reads unresolved join requests surfaced in For You.
 func (h *Handler) LoadForYouJoinRequests(ctx context.Context, userID int64, now time.Time) []ForYouJoinRequestJSON {
 	if h.deps.UI == nil {
 		return make([]ForYouJoinRequestJSON, 0)

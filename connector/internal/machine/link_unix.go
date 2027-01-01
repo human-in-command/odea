@@ -2,9 +2,6 @@
 
 package machine
 
-// Pointer 3 on Unix: `~/.local/bin/odea` (or ODEA_BIN_DIR), a symbolic
-// link to the binary.
-
 import (
 	"fmt"
 	"os"
@@ -14,15 +11,11 @@ import (
 	"odea/connector/internal/config"
 )
 
-// unixLink: implements contract.Pointer; `(linux) InstallPathPointer()` and
-// `(darwin) InstallPathPointer()` are in linux.go and darwin.go (a `!windows` file
-// cannot name the `darwin` type, which belongs to the darwin build only).
+// A `!windows` file cannot name the `darwin` type (darwin build only), so the platform methods sit in linux.go and darwin.go.
 type unixLink struct{}
 
 func agoraBinaryName() string { return "odea" }
 
-// linkDir: the folder of the link on the PATH (ODEA_BIN_DIR, otherwise
-// ~/.local/bin).
 func linkDir() string {
 	if d := config.Read().BinDir; d != "" {
 		return d
@@ -30,10 +23,9 @@ func linkDir() string {
 	return filepath.Join(PersonalFolder(), ".local", "bin")
 }
 
-// linkInfo: the link `<folder>/agora` as it is.
 type linkInfo struct {
 	Path   string
-	Target string // what the link targets ("": not a link)
+	Target string
 	Exists bool
 }
 
@@ -48,8 +40,7 @@ func readAgoraLink() linkInfo {
 	return l
 }
 
-// isAgora: a link to an Odea `odea` command (ours, or an older one under
-// an `odea` folder) — replaceable; any other program is never touched.
+// Only a link to an Odea `odea` command is replaceable (ours, or an older one under an `odea` folder): any other program is never touched.
 func isAgoraLink(target string) bool {
 	base := filepath.Base(target)
 	return (base == "odea" || base == "odea.exe") && strings.Contains(filepath.Base(filepath.Dir(target)), "odea") ||
@@ -65,11 +56,8 @@ func dansPath(d string) bool {
 	return false
 }
 
-// Location: where pointer 3 lives, for `odea etat`.
 func (unixLink) Location() string { return readAgoraLink().Path }
 
-// Install: `~/.local/bin/odea` → the binary. A link to an Odea agora command
-// is replaced; another program is left as is.
 func (unixLink) Install(binary string) (string, error) {
 	l := readAgoraLink()
 	legacy := l.Target
@@ -116,7 +104,6 @@ func (unixLink) Remove(binary string) (string, error) {
 	return "link: " + l.Path + " removed", nil
 }
 
-// Verify: "" if the link targets the binary.
 func (unixLink) Verify(binary string) string {
 	l := readAgoraLink()
 	if l.Target == binary {

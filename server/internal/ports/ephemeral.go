@@ -5,28 +5,25 @@ import (
 	"time"
 )
 
-// SessionPresence holds volatile real-time liveness and activity for a session.
-// Stored with a sliding TTL; absence means the session is not currently reporting.
+// Stored with a sliding TTL: absence means the session is not reporting.
 type SessionPresence struct {
-	SessionID      int64
-	LastSeenAt     time.Time
-	LastPulseAt    *time.Time
-	PulseState     string // "", "alive_idle", "alive_busy"
-	WaitingUntil   *time.Time
-	LastReadAt     *time.Time
-	Presence       string // "", "available", "busy", "away"
-	PresenceNote   string
-	PresenceAt     *time.Time
-	InTurn         *bool
-	ActivityState  string // "", "working", "waiting", "idle", "unknown"
-	ActivityDetail string
-	// ActivityBackground: only a background task runs behind the session.
+	SessionID          int64
+	LastSeenAt         time.Time
+	LastPulseAt        *time.Time
+	PulseState         string // "", "alive_idle", "alive_busy"
+	WaitingUntil       *time.Time
+	LastReadAt         *time.Time
+	Presence           string // "", "available", "busy", "away"
+	PresenceNote       string
+	PresenceAt         *time.Time
+	InTurn             *bool
+	ActivityState      string // "", "working", "waiting", "idle", "unknown"
+	ActivityDetail     string
 	ActivityBackground bool
 	ActivitySince      *time.Time
 	ActivityAt         *time.Time
-	// LastBusyAt is the last time the session was observed busy (in-turn,
-	// working activity, or alive_busy pulse), updated monotonically. The
-	// handoff-note reminder rule compares it with the signal acknowledgement.
+	// Updated monotonically.
+	// The handoff-note reminder rule compares it with the signal acknowledgement.
 	LastBusyAt *time.Time
 }
 
@@ -37,7 +34,7 @@ type RateLimitState struct {
 	UpdatedAt time.Time
 }
 
-// Lease represents an acquired distributed lock that must be released when done.
+// Must be released when done.
 type Lease interface {
 	Release(ctx context.Context) error
 }
@@ -61,8 +58,7 @@ type KVStore interface {
 	GetAndDeleteKV(ctx context.Context, key string) ([]byte, bool, error)
 }
 
-// ExpiryPurger removes volatile entries whose TTL has passed and returns how
-// many it removed. A store that expires keys by itself has nothing to remove.
+// A store that expires keys by itself has nothing to remove.
 type ExpiryPurger interface {
 	SweepExpired(ctx context.Context) (int64, error)
 }

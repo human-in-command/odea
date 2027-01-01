@@ -1,13 +1,8 @@
 package turnspine
 
-// Mid-turn delivery, the part every tool shares: a message that arrives while a turn
-// runs is handed to the turn in flight ("remis"), counts as received only once the
-// turn's own record shows it ("vu"), and goes back to the queue if the turn ends
-// without having shown it ("rendu"). Nothing is sent twice: what is handed and not yet
-// seen is persisted with the turn, so a restarted connector finds it again.
-//
-// Only the transport differs from one tool to the next (an RPC command on a relay's
-// socket for Pi, an HTTP post to the turn's server for OpenCode): it is a SteerPort.
+// Counts as received only once the turn's own record shows it; a handed message not seen goes back to the queue at the turn's end.
+// Only the transport differs per tool (RPC on a relay socket for Pi, HTTP for OpenCode): SteerPort.
+// Handed-but-unseen messages are persisted with the turn: a restarted connector never sends them twice.
 
 import (
 	"regexp"
@@ -15,14 +10,9 @@ import (
 	"time"
 )
 
-// SteerPort: the input channel of one turn in flight and the way to read what the
-// turn has shown of the messages handed to it.
 type SteerPort interface {
-	// Send hands one text to the turn under the name of its hand; false when the turn no
-	// longer takes input (nothing was sent).
 	Send(hand, text string) bool
-	// Markers: the hand markers the turn's record shows, read afresh and taken as they
-	// stand — the text may be anyone's, so only HandBook.Credit says which of them count.
+	// The text may be anyone's: only HandBook.Credit says which markers count.
 	Markers() []HandSeen
 }
 
@@ -31,10 +21,8 @@ type Steered struct {
 	IDs []string
 }
 
-// HandBook: the hands of one turn the connector itself handed over — sent and not yet
-// seen (pending), and seen entering (entered, kept until the turn ends). It is the only
-// authority on what a turn has received: a marker found in a record counts only when its
-// hand is in here, and its message ids are the ones recorded here, never the text's.
+// The only authority on what a turn has received: a marker counts only when its hand is in the book.
+// The message ids are the ones recorded here, never the text's.
 type HandBook struct {
 	mu      sync.Mutex
 	pending map[string]*Steered
@@ -68,8 +56,6 @@ func copyHands(in map[string][]string) map[string][]string {
 	return out
 }
 
-// Credit: of the markers a record shows, the hands the connector really handed (pending or
-// already entered), and the message ids of those hands as recorded here.
 func (b *HandBook) Credit(seen []HandSeen) (hands, ids map[string]bool) {
 	hands, ids = map[string]bool{}, map[string]bool{}
 	b.mu.Lock()
@@ -142,8 +128,6 @@ func (b *HandBook) EnteredIDs() map[string]bool {
 	return out
 }
 
-// Restore: the hands a previous connector sent (read back from the persisted turn) —
-// those it had not seen are expected in the record again, those it had seen stay known.
 func (b *HandBook) Restore(key string, h Hands) {
 	b.mu.Lock()
 	for hand, ids := range h.Steered {
@@ -161,37 +145,27 @@ func (b *HandBook) Restore(key string, h Hands) {
 var MarkerIDRe = regexp.MustCompile(`^[0-9A-Za-z_.-]+$`)
 
 type SteerSpec struct {
-	// Header: the batch header of the conversation's name.
-	Header func(name string) string
-	// Text: the text handed to the turn — a marker the record echoes, the header, the messages.
-	Text func(hand, header string, ids, texts []string) string
-	// MarkerID: whether a message id can travel in a marker.
-	MarkerID *regexp.Regexp
-	// ConfirmWait: how long a handed batch waits to be seen before the queue takes it back.
+	Header      func(name string) string
+	Text        func(hand, header string, ids, texts []string) string
+	MarkerID    *regexp.Regexp
 	ConfirmWait time.Duration
 }
 
-// SteerWaiting: the waiting messages of `key` handed to its turn through `port`.
-// True: the adapter took charge (nothing more for the queue to do now).
 func SteerWaiting[C BaseConv](c *Core[C], key string, port SteerPort, book *HandBook, spec SteerSpec) bool {
 	q, ok := c.Queues.ByKey(key).(InTurnHandoff)
 	if !ok {
 		return false
 	}
 	if qq, ok := q.(*Queue[C]); ok {
-		// A message the turn's record already shows (a restart lost the queue's hand,
-		// Odea delivers it again): entered, never sent a second time.
+		// A restart may have lost the queue's hand: the record shows it entered, so it is never sent again.
 		if _, seen := book.Credit(port.Markers()); len(seen) > 0 {
 			if ids := qq.DropSeen(seen); len(ids) > 0 {
 				Acknowledge(c, key, ids)
 			}
 		}
-		// A message handed to this turn and not yet seen (it enters at the end of the
-		// running tool): never again either.
 		if held := book.IDs(); len(held) > 0 {
 			qq.DropSeen(held)
 		}
-		// A hand already seen entering stays known without its line being read again.
 		if done := book.EnteredIDs(); len(done) > 0 {
 			if ids := qq.DropSeen(done); len(ids) > 0 {
 				Acknowledge(c, key, ids)
@@ -233,8 +207,7 @@ func ConfirmHand[C BaseConv](c *Core[C], book *HandBook, hand string) {
 	}
 }
 
-// HandEntered: persisted (a restarted connector never delivers them again), then the
-// queue's account closed.
+// Persisted first: a restarted connector never delivers these messages again.
 func HandEntered[C BaseConv](c *Core[C], book *HandBook, s *Steered, hand string) {
 	book.MarkEntered(hand, s)
 	RecordEntered(c, s.Key, hand, s.IDs) // kept: a restart still knows these messages entered
@@ -245,25 +218,17 @@ func HandEntered[C BaseConv](c *Core[C], book *HandBook, s *Steered, hand string
 	}
 }
 
-// FinishSteers: the turn is over. The record decides for each hand still pending —
-// seen: entered; not seen: back in the queue, for the next turn. (The record is read
-// before anything is sent again: no duplicate.)
+// The record is read before anything is sent again: no duplicate.
 func FinishSteers[C BaseConv](c *Core[C], book *HandBook, port SteerPort) {
 	pending := book.TakeAll()
 	if len(pending) == 0 {
 		return
 	}
-	// A record that is not complete (the end of the run could not be read, or the server
-	// was still busy) decides nothing: the model may well have received the messages, and a
-	// batch given back would start a new turn that shows them a second time. The hands are
-	// therefore neither acknowledged nor given back here: they stay held by the queue,
-	// which takes them back after the confirmation delay, and they stay in the turn's
-	// persisted record. Duplicates are worse than a late redelivery.
+	// An incomplete record decides nothing: the model may have received the messages, and giving the batch back would show them twice.
+	// Duplicates are worse than a late redelivery.
 	if cp, ok := port.(interface{ Complete() bool }); ok && !cp.Complete() {
 		return
 	}
-	// `pending` is the record here (the book was emptied above): a hand counts when its
-	// name shows in the lines read.
 	seen := map[string]bool{}
 	for _, m := range port.Markers() {
 		if _, held := pending[m.Hand]; held {
@@ -282,8 +247,6 @@ func FinishSteers[C BaseConv](c *Core[C], book *HandBook, port SteerPort) {
 	}
 }
 
-// RecordEntered: a hand seen entering lives in the turn's persisted record until the
-// turn ends.
 func RecordEntered[C BaseConv](c *Core[C], key, hand string, ids []string) {
 	c.Mu.Lock()
 	cv, ok := c.Convs[key]
@@ -303,8 +266,7 @@ func RecordEntered[C BaseConv](c *Core[C], key, hand string, ids []string) {
 	c.SpinePersist()
 }
 
-// RecordSteered: the steered-and-unseen state lives in the turn's persisted record
-// (ids nil: the hand is settled, out of it).
+// Nil ids mean the hand is settled and out of the record.
 func RecordSteered[C BaseConv](c *Core[C], key, hand string, ids []string) {
 	c.Mu.Lock()
 	cv, ok := c.Convs[key]

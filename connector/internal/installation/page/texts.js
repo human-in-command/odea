@@ -1,6 +1,5 @@
-// The words of the local installation page, in French and in English; `go` translates the
-// sentences the binary writes in English (the terminal shows them as they are). A sentence
-// without a translation is shown in English. Tests: tests/front/shell/install-page.test.mjs.
+// Page texts in French and English. The binary writes its sentences in English: `go`
+// translates them for the page only, the terminal shows them as written.
 'use strict';
 globalThis.AgoraTexts = (function () {
   const words = {
@@ -131,18 +130,15 @@ globalThis.AgoraTexts = (function () {
     [/^(\S+) was merged into (\S+) in Odea: /, (m) => words.fr.name_merged.replace('{machine}', m[1]).replace('{into}', m[2])],
   ];
 
-  /** 'fr' if the browser's first language is French, otherwise 'en'. */
   function language(nav) {
     const first = (nav.languages && nav.languages[0]) || nav.language || '';
     return /^fr\b/i.test(first) ? 'fr' : 'en';
   }
 
-  /** A text of the page, its `{…}` filled. */
   function text(lang, key, values) {
     return words[lang][key].replace(/\{(\w+)\}/g, (all, k) => (values && k in values ? String(values[k]) : all));
   }
 
-  /** What the binary wrote in English, line by line, in the language of the page. */
   function go(lang, written) {
     if (lang !== 'fr') return written;
     return String(written).split('\n').map((l) => {

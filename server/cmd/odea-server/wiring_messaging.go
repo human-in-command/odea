@@ -8,7 +8,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// newMessagingService wires the messaging use cases onto the messaging repository.
 func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) *messagingapp.Service {
 	messagingSvc := messagingapp.NewService(repos.txMgr, messagingapp.Stores{
 		TeamMembership:        repos.messaging,

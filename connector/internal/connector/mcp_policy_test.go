@@ -20,7 +20,7 @@ func TestAllowedGlobalMCPsConfigRoundTripAndWiring(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		conf.Machine = "rewritten" // a change forces a canonical rewrite
+		conf.Machine = "rewritten"
 		written, err := config.EncodeConfig(conf)
 		if err != nil {
 			t.Fatal(err)
@@ -32,17 +32,14 @@ func TestAllowedGlobalMCPsConfigRoundTripAndWiring(t *testing.T) {
 		return again, mcpconf.ReadAllowedGlobals(again.GlobalMCPs())
 	}
 
-	// Absent key stays nil (opt-in disabled).
 	if _, got := roundTrip(`{"url": "https://odea.example"}`); got != nil {
 		t.Fatalf("absent allowed_global_mcps must be nil, got %#v", got)
 	}
 
-	// Present empty list stays non-nil empty slice (opt-in enabled, allow none).
 	if _, got := roundTrip(`{"allowed_global_mcps": []}`); got == nil || len(got) != 0 {
 		t.Fatalf("present empty allowed_global_mcps must be non-nil empty, got %#v", got)
 	}
 
-	// Present non-empty list survives a rewrite and wires into tools.
 	internal, got := roundTrip(`{"allowed_global_mcps": ["host-notify"]}`)
 	if !slices.Equal(got, []string{"host-notify"}) {
 		t.Fatalf("rewrite dropped allowed_global_mcps: %v", got)
@@ -60,8 +57,6 @@ func TestAllowedGlobalMCPsConfigRoundTripAndWiring(t *testing.T) {
 	}
 }
 
-// recordingGlobalMCPTool records what the connector wires into a tool that
-// audits its global MCP files.
 type recordingGlobalMCPTool struct {
 	contract.Tool
 	name  string
@@ -103,13 +98,11 @@ func TestConfigResponseGlobalMCPsReachChoices(t *testing.T) {
 	if len(got) != 2 || got["host-notify"] != "confirmed" || got["rogue"] != "excluded" {
 		t.Fatalf("typed choices = %v", got)
 	}
-	// The raw fallback (a response that does not fit the typed struct) agrees.
 	choices, _, _, _ := decodeConnectorConfig([]byte(`{"machine":"m","version":7,"global_mcps":{"host-notify":"confirmed","rogue":"excluded","x":"detected"}}`))
 	raw := choices[GlobalMCPsKind]
 	if len(raw) != 2 || raw["host-notify"] != "confirmed" || raw["rogue"] != "excluded" {
 		t.Fatalf("raw choices = %v", raw)
 	}
-	// A response without the key leaves the audit to config.json.
 	if got := ReadChoices(apiv3.ConnectorConfigResponse{})[GlobalMCPsKind]; len(got) != 0 {
 		t.Fatalf("absent global_mcps = %v, want none", got)
 	}
@@ -131,13 +124,11 @@ func TestApplyConfigRewiresGlobalMCPsWithoutRestart(t *testing.T) {
 		t.Fatalf("wired after decisions = %#v, want the union of the file and server names", tool.got)
 	}
 
-	// Removing every decision leaves the file list alone: the server no longer audits.
 	c.ApplyConfig(apiv3.ConnectorConfigResponse{})
 	if !slices.Equal(tool.got, []string{"from-file"}) || tool.calls != 2 {
 		t.Fatalf("wired after removal = %#v after %d calls, want [from-file] after 2", tool.got, tool.calls)
 	}
 
-	// config.json keeps its meaning: it is not touched by the server list.
 	if got := mcpconf.ReadAllowedGlobals(conf.GlobalMCPs()); !slices.Equal(got, []string{"from-file"}) {
 		t.Fatalf("config.json list changed to %v", got)
 	}
@@ -149,18 +140,15 @@ func TestMergedAllowlistIsUnionOfServerAndFile(t *testing.T) {
 	if got := mcpconf.MergeAllowedGlobals(server, file); !slices.Equal(got, []string{"a", "b"}) {
 		t.Fatalf("union = %v, want [a b] (an excluded name the file allows stays allowed)", got)
 	}
-	// Server audit on with no allowed name and no file list: audit on, allow none.
 	if got := mcpconf.MergeAllowedGlobals(ServerAllowedGlobalMCPs(Choices{GlobalMCPsKind: {"x": "excluded"}}), nil); got == nil || len(got) != 0 {
 		t.Fatalf("exclusion only = %#v, want non-nil empty", got)
 	}
-	// Neither side audits.
 	if got := mcpconf.MergeAllowedGlobals(nil, nil); got != nil {
 		t.Fatalf("no audit = %#v, want nil", got)
 	}
 }
 
 func TestDeclarationCarriesLocalAllowedGlobalMCPs(t *testing.T) {
-	// Built from a bare connector: no tool detection and no process.
 	declared := func(content string) (*[]string, string) {
 		t.Helper()
 		conf, err := config.DecodeConfig([]byte(content))
@@ -200,14 +188,12 @@ func TestDeclarationLeavesOutNamesOdeaRefuses(t *testing.T) {
 	if got == nil || !slices.Equal(*got, []string{"good", atLimit}) {
 		t.Fatalf("declared = %v, want only the names Odea accepts", got)
 	}
-	// The refused names stay allowed locally: the union the tools check is unchanged.
 	local := mcpconf.ReadAllowedGlobals(conf.GlobalMCPs())
 	for _, kept := range []string{"https://example.test/mcp", long} {
 		if !slices.Contains(local, kept) {
 			t.Fatalf("local allowlist lost %q", kept)
 		}
 	}
-	// Only refused names: the key is still declared, as an empty list.
 	only := &Connector{Conf: &config.MachineConfig{AllowedGlobalMCPs: &[]string{"http://x"}}}
 	if got := only.localAllowedGlobalMCPs(); got == nil || len(*got) != 0 {
 		t.Fatalf("declared = %v, want empty non-nil", got)
@@ -225,7 +211,6 @@ func TestMachineAllowedGlobalMCPsKeepsTheFileList(t *testing.T) {
 		return c, tool
 	}
 
-	// File ["x"], no server decision: wired ["x"] from the start and after a config read.
 	c, tool := newWired(fileOnly)
 	if !slices.Equal(tool.got, []string{"x"}) {
 		t.Fatalf("file only, before any read = %#v, want [x]", tool.got)
@@ -235,19 +220,16 @@ func TestMachineAllowedGlobalMCPsKeepsTheFileList(t *testing.T) {
 		t.Fatalf("file only, after a read = %#v, want [x]", tool.got)
 	}
 
-	// New itself wires the file list before any read (real tools, none recorded here).
 	if got := MachineAllowedGlobalMCPs(fileOnly, Choices{}); !slices.Equal(got, []string{"x"}) {
 		t.Fatalf("MachineAllowedGlobalMCPs(file only) = %#v", got)
 	}
 
-	// Neither side audits: nil.
 	c, tool = newWired(absent)
 	c.ApplyConfig(apiv3.ConnectorConfigResponse{})
 	if tool.got != nil {
 		t.Fatalf("no file, no decision = %#v, want nil", tool.got)
 	}
 
-	// File ["x"] and server ["y"]: the sorted union.
 	c, tool = newWired(fileOnly)
 	c.ApplyConfig(apiv3.ConnectorConfigResponse{GlobalMCPs: map[string]apiv3.ChoiceState{"y": apiv3.ChoiceStateConfirmed}})
 	if !slices.Equal(tool.got, []string{"x", "y"}) {
@@ -256,9 +238,8 @@ func TestMachineAllowedGlobalMCPsKeepsTheFileList(t *testing.T) {
 }
 
 func TestDeclarationDeclaresTrimmedNames(t *testing.T) {
-	// Whitespace around a name never changes what is declared: the list is
-	// trimmed, deduplicated and stripped of blank entries before the shared rule,
-	// and the declaration carries the trimmed name the server stores.
+	// The declaration carries the trimmed name the server stores: whitespace around a name changes
+	// nothing.
 	conf := &config.MachineConfig{AllowedGlobalMCPs: &[]string{"\tfoo", "foo\n", "  ", " bar "}}
 	c := &Connector{Conf: conf}
 	got := c.localAllowedGlobalMCPs()

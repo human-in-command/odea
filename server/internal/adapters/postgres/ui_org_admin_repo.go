@@ -18,7 +18,6 @@ var (
 	_ uiports.UIOrgTeamsAdminRepository       = (*UIRepo)(nil)
 )
 
-// GetOrgRights loads organization existence/metadata and the user's platform admin and org role flags.
 func (r *UIRepo) GetOrgRights(ctx context.Context, userID, orgID int64) (uiports.UIOrgRights, error) {
 	var out uiports.UIOrgRights
 	err := r.q(ctx).QueryRow(ctx, `SELECT name, state FROM organizations WHERE id = $1`, orgID).Scan(&out.OrgName, &out.OrgState)
@@ -38,7 +37,6 @@ func (r *UIRepo) GetOrgRights(ctx context.Context, userID, orgID int64) (uiports
 	return out, nil
 }
 
-// IsUserPlatformAdmin reports whether the given user has platform administrator privileges.
 func (r *UIRepo) IsUserPlatformAdmin(ctx context.Context, userID int64) (bool, error) {
 	var isPlatformAdmin bool
 	if err := r.q(ctx).QueryRow(ctx, `SELECT platform_admin FROM users WHERE id = $1`, userID).Scan(&isPlatformAdmin); err != nil {
@@ -50,7 +48,6 @@ func (r *UIRepo) IsUserPlatformAdmin(ctx context.Context, userID int64) (bool, e
 	return isPlatformAdmin, nil
 }
 
-// CreateOrganizationTx creates an organization, its default team, and an audit log entry atomically.
 func (r *UIRepo) CreateOrganizationTx(ctx context.Context, p uiports.CreateOrganizationTxParams) (uiports.CreateOrganizationTxResult, error) {
 	var out uiports.CreateOrganizationTxResult
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
@@ -85,7 +82,6 @@ func (r *UIRepo) CreateOrganizationTx(ctx context.Context, p uiports.CreateOrgan
 	return out, err
 }
 
-// RenameOrganizationTx renames an organization and records an audit log entry when the name changes.
 func (r *UIRepo) RenameOrganizationTx(ctx context.Context, p uiports.RenameOrganizationTxParams) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
@@ -111,7 +107,6 @@ func (r *UIRepo) RenameOrganizationTx(ctx context.Context, p uiports.RenameOrgan
 	})
 }
 
-// TeamBelongsToOrg reports whether the team exists within the specified organization.
 func (r *UIRepo) TeamBelongsToOrg(ctx context.Context, teamID, orgID int64) (bool, error) {
 	var ok bool
 	if err := r.q(ctx).QueryRow(ctx, `
@@ -122,7 +117,6 @@ func (r *UIRepo) TeamBelongsToOrg(ctx context.Context, teamID, orgID int64) (boo
 	return ok, nil
 }
 
-// CreateInvitationTx inserts an invitation and records an audit log entry atomically.
 func (r *UIRepo) CreateInvitationTx(ctx context.Context, p uiports.CreateInvitationTxParams) (int64, error) {
 	var invID int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
@@ -146,7 +140,6 @@ func (r *UIRepo) CreateInvitationTx(ctx context.Context, p uiports.CreateInvitat
 	return invID, err
 }
 
-// RevokeInvitationTx loads, validates via checkAllowed, revokes, and audits an invitation atomically.
 func (r *UIRepo) RevokeInvitationTx(
 	ctx context.Context,
 	orgID, invID, actorUserID int64,
@@ -184,7 +177,6 @@ func (r *UIRepo) RevokeInvitationTx(
 	})
 }
 
-// CreateTeamTx creates a team, adds the creator when they belong to the organization, and audits the creation atomically.
 func (r *UIRepo) CreateTeamTx(ctx context.Context, p uiports.CreateTeamTxParams) (int64, error) {
 	var teamID int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
@@ -219,7 +211,6 @@ func (r *UIRepo) CreateTeamTx(ctx context.Context, p uiports.CreateTeamTxParams)
 	return teamID, err
 }
 
-// GetTeamSummary loads the organization ID and name of a team.
 func (r *UIRepo) GetTeamSummary(ctx context.Context, teamID int64) (uiports.UITeamSummary, error) {
 	out := uiports.UITeamSummary{ID: teamID}
 	err := r.q(ctx).QueryRow(ctx, `
@@ -234,7 +225,6 @@ func (r *UIRepo) GetTeamSummary(ctx context.Context, teamID int64) (uiports.UITe
 	return out, nil
 }
 
-// DeleteTeamTx locks the team, verifies it has no threads, detaches invitations, deletes related rows, and audits.
 func (r *UIRepo) DeleteTeamTx(ctx context.Context, teamID, orgID, actorUserID int64, teamName string, now time.Time) (uiports.DeleteTeamTxResult, error) {
 	var out uiports.DeleteTeamTxResult
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
@@ -257,7 +247,6 @@ func (r *UIRepo) DeleteTeamTx(ctx context.Context, teamID, orgID, actorUserID in
 		if out.ThreadCount > 0 {
 			return nil
 		}
-		// Clear invitation references (revoking any still-pending invitations targeting this team).
 		if _, err := q.Exec(txCtx, `
 			UPDATE invitations
 			SET team_id = NULL,

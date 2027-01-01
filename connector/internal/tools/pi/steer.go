@@ -1,12 +1,7 @@
 package pi
 
-// Mid-turn delivery: a turn runs `pi --mode rpc` behind a detached relay
-// (zcode.RelayMain, the same relay the other stdio engines use), so a message
-// posted during the turn is handed to the engine with the RPC command `steer`
-// — delivered before Pi's next model call. The relay holds Pi's stdin, so the
-// turn survives a restart of the connector, and the new connector plugs back
-// into the relay. This file: the pure parts — command lines, markers, and what
-// the event stream says about them.
+// A message posted mid-turn is sent to Pi with the RPC command `steer`, delivered before its next model call.
+// The relay holds Pi's stdin, so the turn survives a connector restart.
 
 import (
 	"crypto/sha256"
@@ -18,24 +13,20 @@ import (
 	"time"
 )
 
-// steerConfirmWait: how long a handed batch waits to be seen in the turn's events
-// before the queue takes it back (the turn's end takes it back sooner).
+// The turn's end takes a handed batch back sooner.
 const steerConfirmWait = 30 * time.Minute
 
-// promptLine (pure): the RPC command that starts the turn.
 func promptLine(invite string) string {
 	b, _ := json.Marshal(map[string]string{"id": "odea-prompt", "type": "prompt", "message": cleanPrompt(invite)})
 	return string(b)
 }
 
-// steerLine (pure): the RPC command that inserts a message into the running turn.
 func steerLine(hand, text string) string {
 	b, _ := json.Marshal(map[string]string{"id": "odea-steer-" + hand, "type": "steer", "message": text})
 	return string(b)
 }
 
-// markersIn (pure): the hand markers carried by the user messages of a turn's
-// recorded event stream, as they stand (the book decides which of them count).
+// The book decides which markers count.
 func markersIn(output string) []turnspine.HandSeen {
 	var out []turnspine.HandSeen
 	for _, line := range strings.Split(output, "\n") {
@@ -46,8 +37,6 @@ func markersIn(output string) []turnspine.HandSeen {
 	return out
 }
 
-// userMessageLine (pure): an event line that carries a user message
-// (message_start or message_end, role user).
 func userMessageLine(line string) bool {
 	line = strings.TrimSpace(line)
 	if !strings.HasPrefix(line, "{") {
@@ -65,7 +54,6 @@ func userMessageLine(line string) bool {
 	return (ev.Type == "message_start" || ev.Type == "message_end") && ev.Message != nil && ev.Message.Role == "user"
 }
 
-// settledLine (pure): the event that says Pi will not continue by itself.
 func settledLine(line string) bool {
 	line = strings.TrimSpace(line)
 	if !strings.HasPrefix(line, `{`) || !strings.Contains(line, "agent_settled") {
@@ -77,8 +65,6 @@ func settledLine(line string) bool {
 	return json.Unmarshal([]byte(line), &ev) == nil && ev.Type == "agent_settled"
 }
 
-// rpcArgs (pure): the engine's arguments in RPC mode — the turn arguments with
-// `--mode rpc` in place of `--mode json`, and no prompt (sent as a command).
 func rpcArgs(t Turn) []string {
 	a := turnArgs(t)
 	for i := 0; i+1 < len(a); i++ {
@@ -89,24 +75,19 @@ func rpcArgs(t Turn) []string {
 	return a
 }
 
-// Placeholders of the relay's own files: the unit (hence the output files) is
-// named when the shared base launches the process, so the paths are filled in
-// by the launch hook (fillRelayPaths) from the error file it is given.
+// The relay's file paths are filled in by the launch hook (fillRelayPaths): the unit names them only at launch.
 const (
 	phSocket  = "{relay-socket}"
 	phErrors  = "{relay-errors}"
 	phJournal = "{relay-journal}"
 )
 
-// relayArgv (pure): the detached relay's command line around the engine; its
-// files are placeholders, `firstLine` the file holding the prompt command.
 func relayArgv(self, firstLine string, engine []string) []string {
 	argv := []string{self, "__relais-pi", "--socket", phSocket, "--erreurs", phErrors, "--journal", phJournal,
 		"--first-line", firstLine, "--"}
 	return append(argv, engine...)
 }
 
-// isRelayLaunch (pure): the command starts a Pi relay.
 func isRelayLaunch(argv []string) bool {
 	for _, a := range argv {
 		if a == "__relais-pi" {
@@ -116,9 +97,7 @@ func isRelayLaunch(argv []string) bool {
 	return false
 }
 
-// fillRelayPaths (pure): the relay command with its files — socket, errors,
-// journal — derived from the turn's error file; returns the socket path. The
-// socket gets a short hash name (a Unix socket address is bounded).
+// The socket gets a short hash name: a Unix socket address length is bounded.
 func fillRelayPaths(argv []string, errs string) ([]string, string) {
 	sum := sha256.Sum256([]byte(errs))
 	socket := filepath.Join(filepath.Dir(errs), hex.EncodeToString(sum[:])[:16]+".sock")
@@ -138,8 +117,7 @@ func fillRelayPaths(argv []string, errs string) ([]string, string) {
 	return out, socket
 }
 
-// promptRejected (pure): Pi refused the turn's prompt command — no run starts,
-// so no `agent_settled` will ever come: the turn is over.
+// No agent_settled comes after a refused prompt: the turn is over.
 func promptRejected(line string) bool {
 	line = strings.TrimSpace(line)
 	if !strings.HasPrefix(line, "{") || !strings.Contains(line, `"odea-prompt"`) {

@@ -419,7 +419,6 @@ func TestMistralReadQuotasCacheAndNoKeyLeak(t *testing.T) {
 			return subBody, nil
 		},
 	}
-	// First call
 	q1, err := m.ReadQuotas(contract.LocalAccount{})
 	if err != nil {
 		t.Fatalf("first call: %v", err)
@@ -430,7 +429,6 @@ func TestMistralReadQuotasCacheAndNoKeyLeak(t *testing.T) {
 	if q1 == nil || len(q1.Windows) != 1 || q1.Windows[0].Utilization != 50 || q1.Plan != "free" {
 		t.Fatalf("unexpected first result: %+v", q1)
 	}
-	// Second call within cache TTL — should not fetch again
 	q2, err := m.ReadQuotas(contract.LocalAccount{})
 	if err != nil {
 		t.Fatalf("second call: %v", err)
@@ -441,11 +439,9 @@ func TestMistralReadQuotasCacheAndNoKeyLeak(t *testing.T) {
 	if q2 == nil || q2.Windows[0].Utilization != 50 || q2.Plan != "free" {
 		t.Fatalf("unexpected cached result: %+v", q2)
 	}
-	// Error text must not contain the key (if there was an error)
 	if err != nil && strings.Contains(err.Error(), "test-secret") {
 		t.Fatalf("error leaks key: %v", err)
 	}
-	// Also test error case: auth failure should not leak key in error message
 	mErr := &Mistral{
 		conf:   &config.AccountConfig{KeyFile: keyPath},
 		home:   tmp,

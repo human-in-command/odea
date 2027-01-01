@@ -16,7 +16,6 @@ func declaring(tool string, ids ...string) Installation {
 	return Installation{Tool: tool, Capabilities: []byte(`{"models":["` + strings.Join(ids, `","`) + `"]}`)}
 }
 
-// modelsAt lists the models of a tool at a rank, in order.
 func modelsAt(list []AvailableModel, tool string, rank int) string {
 	var ids []string
 	for _, m := range list {
@@ -68,8 +67,6 @@ func TestParseModelFileRefusesWhatItDoesNotUnderstand(t *testing.T) {
 }
 
 func TestParseModelFileAcceptsToolAccountPair(t *testing.T) {
-	// A grid file may name a (tool, provider) pair out of the tool's native
-	// provider: the provider is the account the lines draw on.
 	file, err := parseModelFile("claude-code", []byte(`{"provider":"openrouter","models":[{"model":"claude-opus-5-5","level":"advanced"}]}`))
 	if err != nil {
 		t.Fatalf("cross-pair grid refused: %v", err)
@@ -104,8 +101,6 @@ func TestLineNamedOutrightWinsOverAVersionLine(t *testing.T) {
 	if ids := modelsAt(got, "claude-code", ExpertRank); ids != "claude-opus-5-6" {
 		t.Fatalf("expert = %q, want only the model named outright", ids)
 	}
-	// Not declared any more: the newest version takes over, at its effort.
-	// Opus has a single line now (expert), so it keeps the bare settings id.
 	got = ModelsFor([]Installation{declaring("claude-code", "claude-opus-7")})
 	found := false
 	for _, m := range got {
@@ -129,7 +124,7 @@ func TestNewVersionInheritsTheLevelOfItsFamily(t *testing.T) {
 		{"claude-code", "claude-opus-9", "high", "expert"},
 		{"claude-code", "claude-fable-9", "", "max"},
 		{"cursor-agent", "claude-opus-9-high", "", "expert"},
-		{"cursor-agent", "claude-fable-9-low", "", "max"}, // ranked by the tool that lists it
+		{"cursor-agent", "claude-fable-9-low", "", "max"},
 		{"claude-code", "claude-mystery-1", "", ""},
 		{"cursor-agent", "auto", "", ""},
 	} {
@@ -142,7 +137,6 @@ func TestNewVersionInheritsTheLevelOfItsFamily(t *testing.T) {
 	}
 }
 
-// Cursor is picked like any other subscription.
 func TestCursorIsPickedByItself(t *testing.T) {
 	list := ModelsFor([]Installation{declaring("cursor-agent",
 		"claude-haiku-5-5-medium", "claude-sonnet-5-5-medium", "claude-opus-5-5-medium", "claude-opus-5-5-high", "claude-fable-5-2-high")})
@@ -173,16 +167,15 @@ func TestInstanceModelsWinLineByLine(t *testing.T) {
 		t.Fatalf("tools %v, problems %v", tools, problems)
 	}
 	for _, c := range []struct{ model, effort, level string }{
-		{"claude-opus-5-6", "high", "advanced"}, // replaced: instance wins over shipped expert
-		{"claude-opus-5-5", "high", "expert"},   // served by the shipped {version} line
-		{"claude-sonnet-9", "", "advanced"},     // added, over the shipped {version} line
-		{"claude-sonnet-5-5", "", "advanced"},   // shipped
+		{"claude-opus-5-6", "high", "advanced"},
+		{"claude-opus-5-5", "high", "expert"},
+		{"claude-sonnet-9", "", "advanced"},
+		{"claude-sonnet-5-5", "", "advanced"},
 	} {
 		if got := ResolveSessionLevel("claude-code", c.model, c.effort, nil, nil); got != c.level {
 			t.Errorf("%s at %q = %q, want %q", c.model, c.effort, got, c.level)
 		}
 	}
-	// What the instance adds is picked first; the settings ids do not move.
 	if ids := modelsAt(ShippedModels(), "claude-code", AdvancedRank); ids != "claude-sonnet-9 claude-sonnet-5-6 claude-opus-5-6" {
 		t.Errorf("advanced = %q", ids)
 	}
@@ -196,7 +189,6 @@ func TestInstanceModelsWinLineByLine(t *testing.T) {
 	}
 }
 
-// A file that cannot be used is said, changes nothing, and does not prevent the others.
 func TestUnreadableInstanceModels(t *testing.T) {
 	tools, problems := instanceModels(t, map[string]string{
 		"claude-code.json":  `{"provider":"anthropic","models":[{"model":"claude-sonnet-5-5","level":"huge"}]}`,
@@ -217,9 +209,7 @@ func TestUnreadableInstanceModels(t *testing.T) {
 	}
 }
 
-// zcodeKnownEfforts pins the reasoning effort levels ZCode is known to offer
-// for each GLM model family. Asking an effort outside this set (or omitting it)
-// makes ZCode fall back silently to its engine default (max).
+// Asking an effort outside this set, or omitting it, makes ZCode fall back silently to its engine default (max).
 var zcodeKnownEfforts = map[string][]string{
 	"glm-5.4":             {"low", "high", "max"},
 	"glm-5.3":             {"low", "high", "max"},
@@ -282,7 +272,6 @@ func TestZCodeGridEffortsMatchToolCatalog(t *testing.T) {
 		}
 	}
 
-	// Guard against regressions: unsupported or omitted efforts must be refused.
 	for name, line := range map[string]ModelFileLine{
 		"glm-5.4 disabled":    {Model: "glm-5.4", Effort: "disabled", Level: "standard"},
 		"glm-5.3 medium":      {Model: "glm-5.3", Effort: "medium", Level: "standard"},
@@ -324,12 +313,9 @@ func TestZCodeRetiresGLM54FromDefaultGrid(t *testing.T) {
 	}
 }
 
-// claudeCodeKnownEfforts is the set of reasoning efforts Claude Code is known
-// to offer. Asking an effort outside this set (or omitting it on a line that
-// must state one) makes Claude Code fall back to its own default.
+// Asking an effort outside this set, or omitting it on a line that must state one, makes Claude Code fall back to its own default.
 var claudeCodeKnownEfforts = []string{"low", "medium", "high", "xhigh", "max"}
 
-// claudeCodeEffortLines are the claude-code.json lines that must state an effort.
 var claudeCodeEffortLines = map[string]bool{
 	"claude-haiku-5-5":        true,
 	"claude-haiku-{version}":  true,
@@ -340,7 +326,7 @@ var claudeCodeEffortLines = map[string]bool{
 func checkClaudeCodeGridEfforts(file ModelFile) error {
 	for i, l := range file.Models {
 		if !claudeCodeEffortLines[l.Model] {
-			continue // Only the modified lines are checked here.
+			continue
 		}
 		if l.Effort == "" {
 			return fmt.Errorf("line %d: %q omits effort (allowed: %v)", i+1, l.Model, claudeCodeKnownEfforts)
@@ -389,14 +375,12 @@ func TestClaudeCodeGridEffortsMatchToolCatalog(t *testing.T) {
 			t.Errorf("claude-code.json has no line for %q at %s", key.model, key.level)
 		}
 	}
-	// The Fable lines state no effort and must stay that way.
 	for _, l := range file.Models {
 		if (l.Model == "claude-fable-5-2" || l.Model == "claude-fable-{version}") && l.Effort != "" {
 			t.Errorf("claude-code.json %s effort = %q, want empty", l.Model, l.Effort)
 		}
 	}
 
-	// Guard against regressions: an effort Claude Code does not offer (or an omitted one) must be refused.
 	for name, line := range map[string]ModelFileLine{
 		"claude-haiku-5-5 disabled":       {Model: "claude-haiku-5-5", Effort: "disabled", Level: "basic"},
 		"claude-haiku-5-5 enabled":        {Model: "claude-haiku-5-5", Effort: "enabled", Level: "basic"},
@@ -493,8 +477,6 @@ func TestVibeGridLines(t *testing.T) {
 	}
 }
 
-// At equal quota the file order settles the choice: Flash wins advanced and
-// standard, and Nano wins basic, ahead of DeepSeek.
 func TestVibeOrderPrefersFlashThenNano(t *testing.T) {
 	var vibe []AvailableModel
 	for _, m := range ShippedModels() {
@@ -515,8 +497,6 @@ func TestVibeOrderPrefersFlashThenNano(t *testing.T) {
 	}
 }
 
-// TestVibeAdvancedOffersFlash checks that Vibe serves the advanced level with
-// Mistral 5 Flash at high effort, and drops Mistral Large 4 from automatic picks.
 func TestVibeAdvancedOffersFlash(t *testing.T) {
 	var vibe []AvailableModel
 	for _, m := range ShippedModels() {
@@ -533,7 +513,6 @@ func TestVibeAdvancedOffersFlash(t *testing.T) {
 	}
 }
 
-// Vibe names its GLM "zai-glm-5-3": the line "glm-5.3" must reach it, and nothing else.
 func TestResolveOfferModelReadsAVendorInTheName(t *testing.T) {
 	offered := []string{"mistral-large-4-0", "deepseek-v4-1-flash-1017", "zai-glm-5-3"}
 	if got := ResolveOfferModel("glm-5.3", offered); got != "zai-glm-5-3" {
@@ -564,7 +543,6 @@ func TestOpenCodeZenGridBasicSelection(t *testing.T) {
 		t.Fatalf("opencode__opencode.json models = %+v, want %+v", file.Models, wantModels)
 	}
 
-	// Validated OpenCode Zen models resolve to basic; retired slow/broken models are unranked.
 	for _, id := range []string{
 		"opencode/muse-ember-1.1-free",
 		"opencode/deepseek-v4.1-flash-free",
@@ -585,7 +563,6 @@ func TestOpenCodeZenGridBasicSelection(t *testing.T) {
 		}
 	}
 
-	// OfferModelAllowed requires the connector's opencode/<model> identifier, never a bare grid name.
 	if !OfferModelAllowed("opencode", "opencode/muse-ember-1.1-free", AllowancePayerFree, AccessModeAPIKey) {
 		t.Error("OfferModelAllowed must accept opencode/muse-ember-1.1-free")
 	}
@@ -593,8 +570,6 @@ func TestOpenCodeZenGridBasicSelection(t *testing.T) {
 		t.Error("OfferModelAllowed must reject bare muse-ember-1.1-free without opencode/ prefix")
 	}
 
-	// The free OpenCode Zen models win over paid accounts across basic..standard,
-	// and never take advanced from paid models.
 	inst := declaring("opencode", "opencode/muse-ember-1.1-free", "opencode/hy4-flash-free", "opencode/deepseek-v4.1-flash-free")
 	list := ModelsFor([]Installation{inst, declaring("claude-code", "claude-haiku-5-5", "claude-sonnet-5-5")})
 	var candidates []AvailableModel
@@ -626,9 +601,6 @@ func TestOpenCodeZenGridBasicSelection(t *testing.T) {
 func TestRecalibratedProviderGrids(t *testing.T) {
 	shipped := ShippedModels()
 
-	// gemini.json: basic -> hydrogen-low; standard -> hydrogen-medium;
-	// advanced -> neon-high first, then hydrogen-high, and sonnet served by Google;
-	// expert -> opus served by Google, then neon-xhigh, carbon-high, neon-medium, hydrogen-xhigh.
 	if got := modelsAt(shipped, "gemini", BasicRank); got != "gemini-4-hydrogen-low" {
 		t.Errorf("gemini basic = %q", got)
 	}
@@ -642,7 +614,6 @@ func TestRecalibratedProviderGrids(t *testing.T) {
 		t.Errorf("gemini expert = %q", got)
 	}
 
-	// claude-code.json: all 5 tiers covered, sonnet-5-5 medium before opus-5-5 medium at advanced.
 	if got := modelsAt(shipped, "claude-code", BasicRank); got != "claude-haiku-5-5" {
 		t.Errorf("claude-code basic = %q", got)
 	}
@@ -659,8 +630,6 @@ func TestRecalibratedProviderGrids(t *testing.T) {
 		t.Errorf("claude-code max = %q", got)
 	}
 
-	// codex.json: gpt-6.1-terra (standard) BEFORE gpt-6-luna (basic only);
-	// gpt-6.3-astra before gpt-6.2-astra at expert; gpt-6.3-astra-max at max.
 	var codexModels []AvailableModel
 	for _, m := range shipped {
 		if m.Tool == "codex" {
@@ -671,7 +640,6 @@ func TestRecalibratedProviderGrids(t *testing.T) {
 	if c := arb.Choose(codexModels, nil, StandardRank, nil); c == nil || c.Model.ID != "gpt-6.1-terra" {
 		t.Errorf("codex paid standard = %+v, want gpt-6.1-terra", c)
 	}
-	// ChatGPT Free declares only gpt-6-luna: basic only, standard falls back to it.
 	var freeCodex []AvailableModel
 	for _, m := range codexModels {
 		if m.ID == "gpt-6-luna" {
@@ -697,7 +665,6 @@ func TestRecalibratedProviderGrids(t *testing.T) {
 		t.Errorf("codex max = %q", got)
 	}
 
-	// cursor-agent.json: haiku high at standard; composer-2.5 first in advanced, then sonnet and opus.
 	cursorList := ModelsFor([]Installation{declaring("cursor-agent",
 		"claude-haiku-5-5-low", "claude-haiku-5-5-high", "claude-sonnet-5-5-medium", "composer-2.5",
 		"claude-opus-5-5-medium", "claude-opus-5-5-high", "claude-fable-5-2-high")})
@@ -721,7 +688,6 @@ func TestRecalibratedProviderGrids(t *testing.T) {
 }
 
 func TestParseModelFileUpToRanges(t *testing.T) {
-	// Valid ranges: rank < upToRank < MaxRank.
 	for _, tc := range []struct {
 		level, upTo string
 		wantRank    int
@@ -744,7 +710,6 @@ func TestParseModelFileUpToRanges(t *testing.T) {
 		}
 	}
 
-	// Invalid ranges: unknown, equal, lower, or reaching/starting at max.
 	for name, raw := range map[string]string{
 		"up_to unknown":     `{"provider":"cursor","models":[{"model":"a","level":"basic","up_to":"huge"}]}`,
 		"up_to max":         `{"provider":"cursor","models":[{"model":"a","level":"basic","up_to":"max"}]}`,
@@ -778,7 +743,6 @@ func TestOpenCodeLocalGridAndExpansion(t *testing.T) {
 		t.Errorf("ResolveSessionLevel(opencode, local-llm/qwen4-35b-a3b) = %q, want basic", got)
 	}
 
-	// OfferModelAllowed("local", ...) requires a provider/model prefix and refuses bare IDs.
 	for _, okID := range []string{"local/qwen4-35b-a3b", "local-llm/qwen4-35b-a3b"} {
 		if !OfferModelAllowed("local", okID, AllowancePayerFree, AccessModeAPIKey) {
 			t.Errorf("OfferModelAllowed(local, %q) = false, want true", okID)
@@ -795,13 +759,11 @@ func TestOpenCodeLocalGridAndExpansion(t *testing.T) {
 		{ID: "big-pickle", Rank: BasicRank, Account: "opencode", Tool: "opencode"},
 	}
 
-	// With empty accounts, catalog is unchanged.
 	unchanged := ExpandLocalGridModels(base, nil)
 	if len(unchanged) != 2 || unchanged[0].Account != "local" || unchanged[1].Account != "opencode" {
 		t.Fatalf("with nil accounts: got %+v", unchanged)
 	}
 
-	// With non-empty accounts and zero local accounts, "local" lines are filtered out.
 	noLocal := ExpandLocalGridModels(base, []ToolAccount{
 		{ID: 1, Provider: "opencode", Type: AccountTypeSubscription, BillingTier: BillingTierFree},
 		{ID: 2, Provider: "anthropic", Type: AccountTypeSubscription, BillingTier: BillingTierPaid},
@@ -810,7 +772,6 @@ func TestOpenCodeLocalGridAndExpansion(t *testing.T) {
 		t.Fatalf("with non-empty accounts and no local account: got %+v, want only opencode/big-pickle", noLocal)
 	}
 
-	// With two distinct local accounts (and one duplicate provider), local lines duplicate onto each.
 	expanded := ExpandLocalGridModels(base, []ToolAccount{
 		{ID: 1, Provider: "local-gpu", Type: AccountTypeLocal, BillingTier: BillingTierLocal},
 		{ID: 2, Provider: "local-cpu", Type: AccountTypeLocal},
@@ -827,8 +788,7 @@ func TestOpenCodeLocalGridAndExpansion(t *testing.T) {
 	}
 }
 
-// Advanced is Sonnet only: Opus serves Expert (aligned with Gemini Hydrogen and
-// Neon). No Opus model may fall back to Advanced, shipped or declared.
+// Opus serves Expert, aligned with Gemini Hydrogen and Neon: no Opus model may fall back to Advanced, shipped or declared.
 func TestNoClaudeOpusServesAdvanced(t *testing.T) {
 	isOpus := func(id string) bool { return strings.HasPrefix(id, "claude-opus") }
 	for _, m := range ShippedModels() {

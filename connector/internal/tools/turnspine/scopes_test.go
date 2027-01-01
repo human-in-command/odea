@@ -76,8 +76,8 @@ func TestTerminateStopsWhatAFinishedTurnLeft(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
-		alive  bool // the scope still holds a process
-		stop   bool // nobody takes over (false: a handoff)
+		alive  bool
+		stop   bool
 		asked  int
 		detail string
 	}{
@@ -100,7 +100,6 @@ func TestTerminateStopsWhatAFinishedTurnLeft(t *testing.T) {
 		if err != nil || len(f.asked) != c.asked || !strings.Contains(msg, c.detail) {
 			t.Errorf("%s: %q, %v, asked to stop %v", c.name, msg, err, f.asked)
 		}
-		// after a handoff the scope stays alive and stays recorded
 		if kept := c.alive && !c.stop; (len(f.alive) == 1) != kept || (len(cv.SpineScopes()) == 1) != kept {
 			t.Errorf("%s: alive %v, recorded %v", c.name, f.alive, cv.SpineScopes())
 		}
@@ -122,15 +121,13 @@ func TestTerminateLeavesTheOtherSession(t *testing.T) {
 	}
 }
 
-// The list is on disk: a restarted connector still stops what an earlier turn
-// left. A scope recorded between two turns is not lost to a later one either.
 func TestScopesSurviveARestart(t *testing.T) {
 	t.Parallel()
 	f := &fakeScopes{alive: []string{"odea-toolx-k1-1"}}
 	core := scopeCore(t, f)
 	cv := finishedTurn(core, "k1", "odea-toolx-k1-1")
 	next := &fpTurn{pid: 4243}
-	Memorize(core, cv, next, "odea-toolx-k1-2", false, nil, "", "", time.Now()) // the connector dies during this turn
+	Memorize(core, cv, next, "odea-toolx-k1-2", false, nil, "", "", time.Now())
 
 	again := scopeCore(t, f)
 	again.FileState = core.FileState
@@ -144,7 +141,6 @@ func TestScopesSurviveARestart(t *testing.T) {
 	}
 }
 
-// systemd does not answer: the end succeeds, says so, and forgets nothing.
 func TestTerminateWithSystemdSilent(t *testing.T) {
 	t.Parallel()
 	f := &fakeScopes{err: errors.New("no bus")}
@@ -157,7 +153,6 @@ func TestTerminateWithSystemdSilent(t *testing.T) {
 	}
 }
 
-// Without systemd a turn has no scope: nothing recorded, nothing asked.
 func TestTurnWithoutScopeRecordsNothing(t *testing.T) {
 	t.Parallel()
 	f := &fakeScopes{}

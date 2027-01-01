@@ -7,14 +7,12 @@ import (
 	"testing"
 )
 
-// #138: a human opening a deck whose next round is still a draft reads the last round
-// delivered; the draft round shows neither as blocks nor as a round.
+// A human opening a deck whose next round is a draft reads the last delivered round (#138).
 func TestDeckHumanReadsLastDeliveredRound(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()
 	deckID := e.seedDeck(t, "Revised deck", "read", "ready", "human")
 	delivered := e.seedBlock(t, deckID, "Delivered in round 1", nil)
-	// Its author opened round 2 and is writing a new block.
 	if _, err := e.pool.Exec(ctx, `UPDATE decks SET state = 'draft', round = 2 WHERE id = $1`, deckID); err != nil {
 		t.Fatal(err)
 	}

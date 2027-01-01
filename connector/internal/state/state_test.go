@@ -99,7 +99,7 @@ func TestLegacyDirFallback(t *testing.T) {
 }
 
 func TestHereGuardUnderTesting(t *testing.T) {
-	// Default (non-temp) HOME must be redirected to a process-private temp dir.
+	// Default (non-temp) HOME must be redirected, so no test writes to the real personal folder.
 	testhome.Set(t, "/nonexistent-real-home")
 	got, err := Here()
 	if err != nil {

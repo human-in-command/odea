@@ -1,33 +1,8 @@
 package zcode
 
-// The detached relay of a ZCode engine. The engine (`zcode app-server --stdio`)
-// only speaks over pipes — a pipe cannot be reconnected — and it dies from the
-// closing of its parent's pipes (the in-place restart of an update) or of the
-// service group (systemd, KillMode=control-group). The relay holds the pipes FOR
-// ITSELF: it starts the engine as a child, listens on a Unix socket under the
-// connector state, and pumps the JSON-RPC line by line both ways. Started in a
-// systemd scope (machine.OutsideService), it survives a restart of the connector; the
-// resumed connector reconnects to it (Plug) and re-adopts the engine, its
-// sessions, and the turn in flight that carries on.
-//
-// The socket protocol: the first line is an identity BANNER (relay and engine: pid +
-// start time), then the engine's JSON-RPC stream, as is. One client at a time: the
-// new connector EVICTS the old one (the in-place restart connects before the old one
-// is quite dead). The engine→connector lines that arrived without a client are
-// buffered and replayed on return — nothing is lost — within tailleTamponRelais:
-// beyond it, the relay cleanly cuts its engine (turn lost, logged) rather than
-// growing without end (condition from a review).
-//
-// BOUNDED PATIENCE: without a client for patienceRelais (a rollback of the connector
-// that cannot read the registry), the relay shuts down with its engine — no lasting
-// orphan. The engine's standard error (the plan's 429) goes to a bounded file that
-// the connector reads from the tail (Client.LastError); the relay's own words
-// go to a separate log — never mixed with the former.
-//
-// Entry: `agora __relais-zcode --socket P --erreurs E [--journal J] --
-// <engine argv>` (the dispatch of cmd/agora/main.go, limited there to these lines).
-// Linux (in a systemd scope) and Windows (detached, without a console:
-// startRelay); elsewhere, the previous behaviour holds.
+// The engine speaks only over pipes, which cannot be reconnected: it dies when they
+// close or its service group is killed (systemd KillMode=control-group), so the relay
+// holds them. Without a client for patienceRelais, it shuts down with its engine.
 
 import (
 	"crypto/sha256"
@@ -50,8 +25,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// setting: a duration (or size) adjustable on the fly — atomic, because tests change
-// it while relays are alive.
+// Atomic: tests change it while relays are alive.
 func setting(d time.Duration) *atomic.Int64 {
 	v := new(atomic.Int64)
 	v.Store(int64(d))
@@ -65,8 +39,7 @@ var (
 	cutTimeout   = setting(3 * time.Second)
 )
 
-// The error log kept by the relay: only the last keptErrors bytes (the tail is
-// what the connector reads).
+// Only the tail is kept: the connector reads it (Client.LastError).
 const (
 	maxErrors  = 256 << 10
 	keptErrors = errSize
@@ -88,14 +61,11 @@ func RelayMain(m contract.Machine, argv []string) int {
 
 type relayOptions struct {
 	socket, errs, journal string
-	// firstLine: a file whose content is written to the engine as soon as it
-	// starts (one protocol line: the turn's prompt) — the relay delivers it
-	// itself, so a turn started by a connector that dies at once still runs.
+	// Written to the engine as soon as it starts: the relay delivers the prompt itself,
+	// so a turn still runs when the connector that started it dies at once.
 	firstLine string
 }
 
-// readRelayArgs: --socket, --erreurs, --journal, then "--" and the engine argv
-// (never empty).
 func readRelayArgs(argv []string) (relayOptions, []string, error) {
 	var o relayOptions
 	var engine []string
@@ -147,11 +117,11 @@ type relay struct {
 	exited  chan struct{}
 
 	mu         sync.Mutex
-	buffer     []byte   // the undelivered lines (no client when they arrived)
-	client     net.Conn // the current client (the new one evicts the old one)
+	buffer     []byte
+	client     net.Conn
 	lastClient time.Time
 
-	muE       sync.Mutex // writes to the engine, one at a time
+	muE       sync.Mutex
 	muJournal sync.Mutex
 }
 
@@ -159,12 +129,12 @@ func setRelay(m contract.Machine, o relayOptions, engine []string) (*relay, erro
 	if err := os.MkdirAll(filepath.Dir(o.socket), 0o700); err != nil {
 		return nil, err
 	}
-	_ = os.Remove(o.socket) // the socket of a dead relay bothers nobody
+	_ = os.Remove(o.socket)
 	ln, err := net.Listen("unix", o.socket)
 	if err != nil {
 		return nil, err
 	}
-	if !m.ACLProtection() { // on Windows, the ACL inherited from the directory (like odea.sock)
+	if !m.ACLProtection() { // On Windows the directory's ACL applies, as for odea.sock.
 		if err := os.Chmod(o.socket, 0o600); err != nil {
 			_ = ln.Close()
 			return nil, err
@@ -208,8 +178,8 @@ func setRelay(m contract.Machine, o relayOptions, engine []string) (*relay, erro
 		r.pump(output)
 		close(r.exited)
 	}()
-	go func() { _ = cmd.Wait() }() // reap: no zombie
-	go func() {                    // the socket: one client at a time, the new one evicts the old one
+	go func() { _ = cmd.Wait() }()
+	go func() {
 		for {
 			conn, err := ln.Accept()
 			if err != nil {
@@ -221,9 +191,7 @@ func setRelay(m contract.Machine, o relayOptions, engine []string) (*relay, erro
 	return r, nil
 }
 
-// writeFirstLine: the engine's first protocol line, from its file (one line,
-// newline added when missing). A failure is logged: the engine then idles and the
-// connector, which sees no event, ends the turn.
+// On failure the engine idles and the connector, which sees no event, ends the turn.
 func (r *relay) writeFirstLine(path string) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -240,9 +208,6 @@ func (r *relay) writeFirstLine(path string) {
 	}
 }
 
-// hold: the main loop — until the engine exits, a signal arrives, patience runs out
-// or the buffer overflows (the pumper has then already cut the engine; exiting here
-// follows it).
 func (r *relay) hold() int {
 	tick := time.NewTicker(time.Duration(patienceStep.Load()))
 	defer tick.Stop()
@@ -278,8 +243,7 @@ func (r *relay) closeSocket() {
 	_ = os.Remove(r.o.socket)
 }
 
-// cutEngine: like Client.Close — the pipe first, the group after (children may
-// survive their parent; never an orphan).
+// Pipe first, then the group: children may outlive their parent.
 func (r *relay) cutEngine() {
 	if r.stdin != nil {
 		_ = r.stdin.Close()
@@ -293,10 +257,7 @@ func (r *relay) cutEngine() {
 	}
 }
 
-// pump: the engine→connector stream, in chunks — splitting into lines is the
-// client's business, the relay delivers the bytes as is. (Line-by-line pumping would
-// be bypassed by a stream without newlines: the bound would see nothing before the
-// end of the stream.)
+// Chunks, not lines: a stream without newlines would otherwise slip past the bound.
 func (r *relay) pump(f io.Reader) {
 	b := make([]byte, 32*1024)
 	for {
@@ -312,9 +273,6 @@ func (r *relay) pump(f io.Reader) {
 	}
 }
 
-// deliver: a chunk from the engine to its recipient. Client connected: delivered
-// directly; without a client (or write lost): buffered for the return, within the
-// limit. False: the buffer overflowed, the engine was cut — pumping stops.
 func (r *relay) deliver(chunk []byte) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -335,8 +293,6 @@ func (r *relay) deliver(chunk []byte) bool {
 	return true
 }
 
-// serve: a client that connects — banner, buffer replayed, then its lines go to the
-// engine until it leaves or is evicted.
 func (r *relay) serve(conn net.Conn) {
 	b, _ := json.Marshal(relayBanner{Relay: 1,
 		processIdentity: selfIdentity(r.m),
@@ -388,8 +344,7 @@ func selfIdentity(m contract.Machine) processIdentity {
 	return processIdentity{PID: os.Getpid(), Start: d}
 }
 
-// noteDown: a line in the relay log (separate file, timestamped). muJournal is a leaf —
-// calling noter with r.mu held cannot interlock anything.
+// muJournal is a leaf lock: noter may be called with r.mu held.
 func (r *relay) noteDown(format string, a ...any) {
 	l := time.Now().Format("2006-01-02 15:04:05") + " " + fmt.Sprintf(format, a...)
 	r.muJournal.Lock()
@@ -400,8 +355,6 @@ func (r *relay) noteDown(format string, a ...any) {
 	}
 }
 
-// boundedWriter: the engine's standard error into a file, bounded — beyond
-// maxErrors, only the last keptErrors bytes remain.
 type boundedWriter struct {
 	f    *os.File
 	size int64
@@ -411,7 +364,7 @@ func (e *boundedWriter) Write(p []byte) (int, error) {
 	n, err := e.f.Write(p)
 	e.size += int64(n)
 	if err == nil && e.size > maxErrors {
-		_ = e.shrink() // bounded as well as possible: an error there does not kill the engine
+		_ = e.shrink() // Errors writing the log are ignored: they must not kill the engine.
 	}
 	return n, err
 }
@@ -435,10 +388,7 @@ func (e *boundedWriter) shrink() error {
 	return err
 }
 
-// shortHash: a short file name for a directory — the address of a Unix socket holds
-// in ~108 characters and the connector state may live deep; a piece of sha256 is
-// enough and does not collide in practice (the registry states the directory in
-// clear).
+// Unix socket paths are capped near 108 characters: a sha256 prefix keeps it short.
 func shortHash(folder string) string {
 	s := sha256.Sum256([]byte(folder))
 	return hex.EncodeToString(s[:])[:16]

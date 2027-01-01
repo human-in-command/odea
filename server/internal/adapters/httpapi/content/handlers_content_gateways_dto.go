@@ -38,8 +38,6 @@ func (h *Handler) gatewayToJSON(gw domain.GatewayRecord, now time.Time) gatewayR
 	}
 }
 
-// gatewayWithEntryLink adds the one-time code, the entry link, the ready-to-send
-// message, and the Markdown API guide.
 func gatewayWithEntryLink(g gatewayResponse, code, baseURL string) gatewayResponse {
 	link := baseURL + "/guest#" + code
 	docLink := baseURL + "/gateway/doc"
@@ -51,8 +49,6 @@ func gatewayWithEntryLink(g gatewayResponse, code, baseURL string) gatewayRespon
 	return g
 }
 
-// gatewayWithHiddenEntryLink marks the code, the link and the guide as null, for a
-// reader who may not see the secrets, and keeps the guide location.
 func gatewayWithHiddenEntryLink(g gatewayResponse, baseURL string) gatewayResponse {
 	g.Code = apiv3.OptNull[string]()
 	g.Link = apiv3.OptNull[string]()
@@ -62,8 +58,6 @@ func gatewayWithHiddenEntryLink(g gatewayResponse, baseURL string) gatewayRespon
 	return g
 }
 
-// gatewayListItem renders a gateway row: with its entry link when the
-// reader may see the code and it can be recomputed, else with the secrets hidden.
 func (h *Handler) gatewayListItem(gw domain.GatewayRecord, now time.Time, baseURL, code string, hasCode bool) gatewayResponse {
 	item := h.gatewayToJSON(gw, now)
 	if hasCode {
@@ -157,8 +151,6 @@ func (h *Handler) enrichGuestViewJSON(ctx context.Context, v contentapp.GuestVie
 	return out
 }
 
-// applyGuestMessageMeta overlays the stored author, kind and
-// gateway access step on each message that has a metadata row.
 func applyGuestMessageMeta(view *guestViewResponse, metaMap map[int64]guestMessageMeta) {
 	for i := range view.Messages {
 		m := &view.Messages[i]
@@ -194,10 +186,8 @@ func parseGuestMessageMeta(rows []GuestMessageMetaRow) map[int64]guestMessageMet
 				gm.author = row.UserDisplayName
 			}
 		case row.AgentType == "guest":
-			// The view already carries the name the guest may read.
 			gm.kind = "guest"
 		default:
-			// The view already carries the name the guest may read.
 			gm.kind = "agent"
 		}
 		metaMap[row.ID] = gm
@@ -205,9 +195,7 @@ func parseGuestMessageMeta(rows []GuestMessageMetaRow) map[int64]guestMessageMet
 	return metaMap
 }
 
-// GuestGatewayAccess reads the access step off a gateway event, or returns nil
-// when the event was not raised by a gateway. The event is read once, by the
-// domain decoder, whatever shape the row was stored in.
+// Read once by the domain decoder, whatever shape the row was stored in.
 func GuestGatewayAccess(event string, raw []byte) *GuestAccessResponse {
 	if len(raw) == 0 {
 		return nil

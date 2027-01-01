@@ -11,8 +11,6 @@ type Lifecycle interface {
 	CreateSession(ctx context.Context, s domain.Session) (domain.Session, error)
 	FindActiveSessionByKey(ctx context.Context, machineID int64, sessionKey string) (domain.SessionDetail, error)
 	UpdateSessionAttachment(ctx context.Context, sessionID int64, pid *int, cwd, repoRemote, repoRoot string, fillRole *string, now time.Time) (domain.SessionDetail, error)
-	// LinkResumedSession makes newSessionID the continuation of the closed
-	// session closedID: lineage, reading cursors, account and model.
 	LinkResumedSession(ctx context.Context, closedID, newSessionID int64, now time.Time) error
 	CloseSession(ctx context.Context, sessionID int64, reason domain.SessionEndReason, now time.Time) (domain.SessionDetail, error)
 	PatchSession(ctx context.Context, sessionID int64, role *string, clearRole bool, now time.Time) (domain.SessionDetail, error)
@@ -32,16 +30,12 @@ type InstallationLookup interface {
 
 type Queries interface {
 	GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error)
-	// FindResumableSession returns the last closed session of the agent for
-	// sessionKey that a new session may continue, or domain.ErrNotFound. It
-	// changes nothing.
+	// Read-only: it changes nothing.
 	FindResumableSession(ctx context.Context, agentID int64, sessionKey string) (domain.SessionDetail, error)
 	ListActiveSessions(ctx context.Context, filter domain.SessionFilter) ([]domain.SessionDetail, error)
 }
 
 type SessionSecrets interface {
-	// SetSecretHashIfEmpty writes hash when the session has none yet and
-	// reports true. A session that already has a hash keeps it and reports
-	// false. A missing session is domain.ErrNotFound.
+	// A hash is written once: a session that already has one keeps it.
 	SetSecretHashIfEmpty(ctx context.Context, sessionID int64, hash domain.SessionSecretHash) (bool, error)
 }

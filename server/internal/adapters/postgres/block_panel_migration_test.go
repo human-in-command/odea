@@ -11,8 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestBlockPanelMigration000037 upgrades a populated database: an existing block remains
-// a panel of its own, and a new one can join the panel it opens.
 func TestBlockPanelMigration000037(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

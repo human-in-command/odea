@@ -12,8 +12,8 @@ import (
 
 const (
 	scopeStopStep  = 200 * time.Millisecond
-	scopeStopGrace = 50 // steps between SIGTERM and SIGKILL (10 s)
-	scopeKillGrace = 10 // steps after SIGKILL (2 s)
+	scopeStopGrace = 50
+	scopeKillGrace = 10
 )
 
 func SystemScopes() Scopes {
@@ -24,17 +24,13 @@ func SystemScopes() Scopes {
 	return Scopes{Live: c.live, Stop: c.stop}
 }
 
-// scopeControl: what a stop asks of the system, injected so that the escalation
-// is tested without systemd and without waiting.
 type scopeControl struct {
 	ctl      func(args ...string) (string, error)
 	sleep    func(time.Duration)
-	ownGroup func() string // /proc/self/cgroup
+	ownGroup func() string
 }
 
-// liveScopeNames (pure): the scopes of a `systemctl list-units --plain
-// --no-legend` output that still hold something: "deactivating" counts, a stop
-// is only over once the unit is gone.
+// "deactivating" counts as alive: a stop is only over once the unit is gone.
 func liveScopeNames(output string) []string {
 	var out []string
 	for _, l := range strings.Split(output, "\n") {
@@ -72,7 +68,6 @@ func (c scopeControl) live(names []string) ([]string, error) {
 	return slices.DeleteFunc(names, func(n string) bool { return !slices.Contains(seen, n) }), nil
 }
 
-// waitGone: the names still alive after at most `steps` looks.
 func (c scopeControl) waitGone(names []string, steps int) ([]string, error) {
 	left, err := c.live(names)
 	for i := 0; i < steps && err == nil && len(left) > 0; i++ {

@@ -57,7 +57,6 @@ func GatewaySoonEvent(gatewayID int64, name, deadline string, minutes int) Invit
 	}
 }
 
-// OrphanEndFailedEvent is the line that says ending a session by action failed.
 func OrphanEndFailedEvent(action int64, reason string) EndFailedEvent {
 	return EndFailedEvent{Action: action, Reason: reason}
 }

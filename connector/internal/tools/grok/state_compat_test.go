@@ -10,11 +10,8 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// oldPersisted / oldConversation mirror the on-disk conversation of the
-// version in service before the turn-agent base (same JSON tags, same fields —
-// the embedded turnspine.Record keeps every one of them, grok keeps session_uuid,
-// conversation and tokens). The rollback proof reads a state file written
-// by the NEW code with these structs: the old binary must not lose anything.
+// Mirror the on-disk conversation of the previous version (same JSON tags): a state file written
+// by the new code, read with these structs, must lose nothing (rollback safety).
 type oldPersisted struct {
 	PID        int      `json:"pid,omitempty"`
 	Start      string   `json:"start,omitempty"`
@@ -57,13 +54,6 @@ type oldConversation struct {
 	ToAcknowledge []string      `json:"to_acknowledge,omitempty"`
 }
 
-// TestOldStateFileReadContinuedAndRollbackSafe: a state file written by the
-// version in service (testdata/state_grok_agent_old.json) is read by the new
-// adapter, continued (its fields land where the old code put them, its
-// persisted acknowledgements drive the queue), written back with the same
-// content — and a file written by the NEW code, read by the OLD binary's
-// structs, loses nothing (rollback safe: the new fields are unknown to it and
-// ignored, every old field is present with the same tag).
 func TestOldStateFileReadContinuedAndRollbackSafe(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "state_grok_agent_old.json"))
 	if err != nil {
@@ -102,12 +92,10 @@ func TestOldStateFileReadContinuedAndRollbackSafe(t *testing.T) {
 	if ev.PromptFile != "/state/grok-tours/grok-1766000000-1.prompt" {
 		t.Fatalf("prompt_file = %q, want the old one", ev.PromptFile)
 	}
-	// the persisted acknowledgements are where the old code left them
 	if got := c.SpineAcks(); len(got) != 1 || got[0] != "18" {
 		t.Fatalf("to_acknowledge = %v, want [18]", got)
 	}
 
-	// written back: every field the old version knows keeps its value
 	a.Persist()
 	written, err := os.ReadFile(a.FileState)
 	if err != nil {
@@ -146,7 +134,6 @@ func TestOldStateFileReadContinuedAndRollbackSafe(t *testing.T) {
 		t.Fatalf("persisted turn: old %+v new %+v", want.Persisted, got.Persisted)
 	}
 
-	// continued: the persisted acknowledgement drives the queue as before
 	d, err := a.OpenDelivery(&contract.LocalSession{Tool: Tool, Key: c.SpineKey()}, contract.Signal{SessionID: 42, WithSessionID: true})
 	if err != nil {
 		t.Fatalf("OpenDelivery on the continued conversation: %v", err)
@@ -155,7 +142,6 @@ func TestOldStateFileReadContinuedAndRollbackSafe(t *testing.T) {
 		t.Fatalf("resumed acks = %v, want [18]", got)
 	}
 
-	// sanity: the spine's Record round-trips the same file through its own tags
 	var recs []turnspine.Record
 	if err := json.Unmarshal(raw, &recs); err != nil || len(recs) != 1 || recs[0].Key != want.Key {
 		t.Fatalf("the spine's Record does not read the old file: %v %+v", err, recs)

@@ -15,22 +15,18 @@ import (
 	"odea/shared/apiv3"
 )
 
-// StarterMode is the sub-capability of the launch the connector declares when it can prepare
-// the starter folder: the folder a newcomer's first thread works in, when they have no
-// project yet. The server only asks for it from a connector that declares it.
+// Capability declared when the connector can prepare the starter folder.
+// The server asks for the starter mode only from a connector that declares it.
 const StarterMode = "starter"
 
-// starterStore owns the starter folder: `<home>/Odea/first-thread`, a git repository
-// created by the connector on request, and the record of the real path it created. Nothing
-// else is ever taken for the starter folder: not a folder that already exists, not a link,
-// not a neighbour, a child or a parent of it.
+// Owns the starter folder <home>/Odea/first-thread. It never adopts another folder (an existing one, a link, a neighbour, a child or a parent): only the one it created and recorded.
 type starterStore struct {
 	mu        sync.Mutex
 	home      string
 	goos      string
-	statePath string                 // the record: {"path": "<real path>"}
-	gitInit   func(dir string) error // creates the repository
-	hasGit    func() bool            // git is installed
+	statePath string // the record: {"path": "<real path>"}
+	gitInit   func(dir string) error
+	hasGit    func() bool
 }
 
 func newStarterStore(home, statePath string) *starterStore {
@@ -47,11 +43,8 @@ func gitInit(dir string) error {
 	return nil
 }
 
-// target is where the starter folder lives, from the home folder.
 func (s *starterStore) target() string { return filepath.Join(s.home, "Odea", "first-thread") }
 
-// supported: the connector can prepare the folder here (git is there, the home folder and
-// the record file are known).
 func (s *starterStore) supported() bool {
 	return s != nil && filepath.IsAbs(s.home) && s.statePath != "" && s.hasGit()
 }
@@ -77,8 +70,6 @@ func isRealDir(path string) bool {
 	return err == nil && st.IsDir() && st.Mode()&os.ModeSymlink == 0
 }
 
-// is: `folder` is the starter folder this connector created, exactly: its real path equals
-// the recorded one, which equals the real path of the target, and it is a plain folder.
 func (s *starterStore) is(folder string) bool {
 	if s == nil || folder == "" {
 		return false
@@ -94,9 +85,7 @@ func (s *starterStore) is(folder string) bool {
 		turnspine.SamePath(s.goos, rec, machine.RealPath(s.target())) && isRealDir(rec)
 }
 
-// ensure returns the real path of the starter folder, creating it the first time. It never
-// adopts a folder it did not create: if the target exists without being recorded (a folder,
-// a file or a link), it refuses.
+// Never adopts a folder it did not create: an unrecorded target (folder, file or link) is refused.
 func (s *starterStore) ensure() (string, error) {
 	if !s.supported() {
 		return "", contract.NewRefusal("the starter folder cannot be prepared on this machine (git or the home folder is missing)")
@@ -108,7 +97,6 @@ func (s *starterStore) ensure() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if rec := s.record(); rec != "" {
-		// Recorded, but no longer a plain folder at that place: someone replaced it.
 		if _, err := os.Lstat(target); err == nil {
 			return "", contract.NewRefusal("%s exists but is not the starter folder Odea created; it is left untouched", target)
 		}
@@ -170,23 +158,17 @@ func (c *Connector) EnsureStarter() (string, error) {
 	return s.ensure()
 }
 
-// StarterSupported: this connector can prepare the starter folder (what it declares).
 func (c *Connector) StarterSupported() bool { return c.starterStore().supported() }
 
-// TrustForLaunch is the trust judge wired to the tools: a folder under a confirmed root,
-// or exactly the starter folder.
 func (c *Connector) TrustForLaunch(folder string) bool {
 	return c.UnderConfirmedRoot(folder) || c.starterStore().is(folder)
 }
 
-// ApprovedForLaunch is the approval judge wired to the tools: an approved repository, or
-// exactly the starter folder.
 func (c *Connector) ApprovedForLaunch(repo string) bool {
 	return c.ProjectApproved(repo)
 }
 
-// withoutStarter drops the starter folder from discovered repositories: the tools' history
-// now holds it, but it is not a project of the machine and must never be offered for approval.
+// The starter folder is not a project of the machine: it must never be offered for approval, though the tools' history holds it.
 func (c *Connector) withoutStarter(lines []machine.Row) []machine.Row {
 	s := c.starterStore()
 	var out []machine.Row
@@ -236,7 +218,6 @@ func (fb folderFallback) actionDetail() string {
 	}
 }
 
-// launchFolder resolves where a launch works: starter, allowed folder, or declared repository.
 func (c *Connector) launchFolder(name string, e contract.State, p apiv3.SpawnParameters) (path string, fallback folderFallback, refusal *ActionResult, err error) {
 	if p.Starter {
 		path, refusal, err = c.starterLaunch(name, e, p)
@@ -302,8 +283,6 @@ func sameRealPath(goos, left, right string) bool {
 	return turnspine.SamePath(goos, left, right)
 }
 
-// allowedLaunchFolder resolves a launch that names a folder, falling back to the
-// declared repository root when appropriate.
 func (c *Connector) allowedLaunchFolder(name string, params apiv3.SpawnParameters) (path string, fallback folderFallback, refusal *ActionResult, err error) {
 	return resolveLaunchFolder(name, params, c.defaultFolderEnv())
 }
@@ -343,9 +322,8 @@ func resolveLaunchFolder(name string, params apiv3.SpawnParameters, env folderEn
 	return "", folderFallback{}, result("rejected", "folder "+folder+" outside allowed roots on this machine"), nil
 }
 
-// vanishedFolderNote is prepended to the successor's instruction when its launch fell
-// back from a deleted folder to the repository root. The connector alone knows the
-// folder vanished: the server must not claim it.
+// Prepended when a launch fell back from a deleted folder to the repository root.
+// Only the connector knows the folder vanished: the server must not claim it.
 const vanishedFolderNote = "Your previous folder no longer exists: you start in the repository root. " +
 	"Do not change branch here; to write, create a worktree first."
 
@@ -354,8 +332,6 @@ func excludedFolderNote(former string) string {
 		"Do not change branch here; to write, create a worktree first.", former)
 }
 
-// launchInstruction prepends a fallback note to an instruction when the launch
-// fell back to the repository root.
 func launchInstruction(instruction string, fallback folderFallback) string {
 	note := fallback.note()
 	if note == "" {

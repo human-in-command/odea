@@ -24,35 +24,21 @@ import (
 	"odea/connector/internal/version"
 )
 
-// -- the autonomous update ----------------------------------------------
-
-// Bounds of the update loop.
 const (
 	firstUpdate    = 2 * time.Minute
 	betweenUpdates = time.Hour
 )
 
-// stopSignal: the service signal that stops it for a newer version.
 const stopSignal = contract.SignalStop
 
-// closeService: the closing of the service (delivery, socket, locks), set
-// by startConnectorService; nil before.
 var closeService func()
 
-// stopPayload: the payload of the "stop" signal — {"for": "<version>"}: the
-// version that asks the connector in place to let its place. The older "pour"
-// key is still sent beside "for", so that a connector of a previous version
-// also accepts it. Written by the Windows senders
-// (cmd/odea/handover_windows.go), read by stopPurpose: one place for each,
-// so that the two sides never diverge again (they did: the senders kept the
-// French key when the reader took the English one, and every stop on request
-// was refused as unreadable).
+// Keep the "pour" key beside "for": a connector of a previous version reads only "pour".
+// Senders (Windows) and reader share these keys: a key mismatch once refused every stop on request.
 func stopPayload(version string) stopSignalPayload {
 	return stopSignalPayload{For: version, Pour: version}
 }
 
-// stopPurpose: the version the "stop" signal is asked for ("" if absent):
-// the "for" key, otherwise the older "pour" one.
 func stopPurpose(sig json.RawMessage) string {
 	b := bytes.TrimSpace(sig)
 	if len(b) == 0 || b[0] != '{' {
@@ -66,8 +52,6 @@ func stopPurpose(sig json.RawMessage) string {
 	return p.Pour
 }
 
-// shutdownSignal: the "stop" signal (its shape: {"for": "<version>"}; the
-// older "pour" key is still read, see stopPayload).
 func shutdownSignal(c *connector.Connector, log func(string)) operations.Signal {
 	return func(sig json.RawMessage, _ int, _ bool) ([]byte, error) {
 		purpose := stopPurpose(sig)
@@ -86,10 +70,7 @@ func shutdownSignal(c *connector.Connector, log func(string)) operations.Signal 
 	}
 }
 
-// updateGuard: if this version is on trial and not ready yet, a guard:
-// not ready within 60 s of the installation → back to the previous version,
-// and restart on it (restartAfterFallback: exit, the service manager restarts;
-// Windows: restarted and seen answering).
+// Fallback: exit and let the service manager restart the previous version; on Windows, restart it and check it answers.
 func updateGuard(m contract.Machine, ch state.Paths, log func(string)) {
 	e := update.Read(ch.Update)
 	if !e.OnTrial(version.Version) {
@@ -111,8 +92,6 @@ func updateGuard(m contract.Machine, ch state.Paths, log func(string)) {
 	}()
 }
 
-// markReady: socket open and a successful call to Odea → the trial of an
-// update is over (nothing if no trial).
 func markReady(c *connector.Connector, ch state.Paths, loadedConf bool, log func(string)) {
 	for i := 0; !loadedConf && i < 6; i++ {
 		time.Sleep(10 * time.Second)
@@ -134,20 +113,13 @@ func markReady(c *connector.Connector, ch state.Paths, loadedConf bool, log func
 	}
 }
 
-// turnsInFlightSignal: the service signal that returns the tools' turns in
-// flight.
 const turnsInFlightSignal = contract.SignalTurnsInFlight
 
-// suspendDeliverySignal / liftDeliverySignal: the drain of a
-// redeployment — delivery is suspended while the turns in flight finish,
-// then lifted if the update did not succeed.
 const (
 	suspendDeliverySignal = contract.SignalSuspendDelivery
 	liftDeliverySignal    = contract.SignalLiftDelivery
 )
 
-// turnsInFlight: the turns in flight of all the tools that can tell them
-// (contract.TurnsInFlight; no tool name here).
 func turnsInFlight(tools []contract.Tool) []string {
 	var out []string
 	for _, o := range tools {
@@ -163,10 +135,7 @@ type drainSignalPayload struct {
 	Hints  map[string]string `json:"hints"`
 }
 
-// drainSignal: the payload of the turns_in_flight signal of a drain — {"update":
-// version, "hints": {…}} (the command's identification variables, as the
-// agent's commands send them). Outside a drain (bare signal, or a version
-// from before the payload): empty version, no clue.
+// A bare signal, or one from a version before the payload, means no drain: empty version, no hints.
 func drainSignal(sig json.RawMessage) (version string, hints map[string]string) {
 	b := bytes.TrimSpace(sig)
 	if len(b) == 0 || b[0] != '{' {
@@ -186,20 +155,13 @@ func drainSignal(sig json.RawMessage) (version string, hints map[string]string) 
 	return version, hints
 }
 
-// callingSession: the session key of the querying command (the drain's
-// wait does not wait for itself). The COMMAND's identification variables
-// first — it knows who it is (an agent turn can only lie about itself, and
-// the stake does not go beyond exclusion from the wait); ancestry as a
-// fallback (it designates the session of a turn's shell by its engine — on
-// the ZCode side: with two turns in flight in the same engine, it does not
-// resolve; neither do the clues when the engine does not set its variable in
-// the shell, the fallback is then documented: the wait takes everyone, as
-// before). Outside a session (a terminal): "" likewise.
+// The drain's wait excludes the calling session: the command's own variables first, ancestry as fallback.
+// Known limit: with two ZCode turns in flight in one engine, the ancestry cannot tell them apart.
 func callingSession(sv *operations.Service, pid int, aPID bool, hints map[string]string) string {
 	for _, trial := range []struct {
 		pid  int
 		aPID bool
-	}{{0, false}, {pid, aPID}} { // 1. the clues alone, 2. ancestry as a fallback
+	}{{0, false}, {pid, aPID}} {
 		id, err := sv.Identifier(trial.pid, trial.aPID, hints, "")
 		if err != nil || id == nil || id.SessionID == 0 {
 			continue
@@ -217,20 +179,12 @@ func callingSession(sv *operations.Service, pid int, aPID bool, hints map[string
 	return ""
 }
 
-// drainSet: what the tours_en_vol signal remembers of the current drain, so
-// as to log only its transitions (instrumentation): the setting (the awaited
-// turns, that of the command excluded where applicable) and the end of the
-// wait (no turn in flight any more).
 type drainSet struct {
 	mu         sync.Mutex
 	version    string
 	inProgress bool
 }
 
-// noteDown: the transitions of the drain. An update that finds turns in flight
-// says so; the end of the wait too; the expiry will be said by the
-// suspension's log ("suspension expirée"). Outside a drain (bare signal):
-// nothing, the state is reset.
 func (d *drainSet) noteDown(version string, turns []string, excluded bool, journal func(string)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -258,16 +212,11 @@ func (d *drainSet) noteDown(version string, turns []string, excluded bool, journ
 	}
 }
 
-// updateLoop: at startup then every hour, the published version; if it
-// applies, signed and tried, it replaces the binary and the service restarts
-// on it (same PID).
 func updateLoop(c *connector.Connector, ch state.Paths, shut func(), log func(string), deliverer *delivery.Deliverer) {
 	if exe, err := os.Executable(); err != nil || filepath.Dir(exe) != ch.Bin {
 		return // a binary outside ~/.odea/bin (trial, compilation) is not replaced
 	}
-	// The first check and the following ones wait for their time — or the
-	// server's wake-up. The keys are read again from ~/.odea/config.json at
-	// each round to take TOFU pinning into account.
+	// The keys are read again at each round, so that TOFU pinning done since the last round is taken into account.
 	saidNoKey := false
 	wakeup := c.UpdateWakeup()
 	select {
@@ -296,8 +245,6 @@ func updateLoop(c *connector.Connector, ch state.Paths, shut func(), log func(st
 	}
 }
 
-// checkForUpdate: one round — reads the published manifest and installs the update
-// if it applies.
 func checkForUpdate(c *connector.Connector, ch state.Paths, shut func(), log func(string), deliverer *delivery.Deliverer) {
 	m, err := update.ReadManifest(c.URL, c.Token())
 	if err != nil {
@@ -313,16 +260,9 @@ func checkForUpdate(c *connector.Connector, ch state.Paths, shut func(), log fun
 	installUpdate(c, ch, shut, log, deliverer, m, target)
 }
 
-// installUpdate: replaces the binary and restarts the service on it. The restart waits
-// for the end of the turns in flight (at most update.MaxTurnsWait), between the trial
-// and the replacement. The drain — delivery is suspended during the wait: no new turn
-// starts, the turns in flight finish on their own, the wait converges.
+// Drain before replacing: delivery is suspended while the turns in flight finish (at most update.MaxTurnsWait), so no new turn starts.
 func installUpdate(c *connector.Connector, ch state.Paths, shut func(), log func(string), deliverer *delivery.Deliverer, m *update.Manifest, target *update.Target) {
 	wait := func() {
-		// Each step is said — called between the successful
-		// trial of the binary and its replacement. The wait
-		// covers all the turns in flight (it runs in the
-		// service, it is not an agent turn).
 		log("update " + m.Version + ": binary tested; replacing after draining turns in flight")
 		if deliverer != nil {
 			deliverer.Suspend("update " + m.Version)
@@ -344,10 +284,7 @@ func installUpdate(c *connector.Connector, ch state.Paths, shut func(), log func
 	restartAfterUpdate(c.Machine, ch, m.Version, log)
 }
 
-// repairHooks: connector.RepairHooks, one log line per repaired tool.
-// Only the binary of ~/.odea/bin sets the hooks (like updateGuard): a
-// trial or compilation binary does not write in the settings of the
-// machine's tools.
+// Only the binary of ~/.odea/bin writes the tools' hooks: a trial or compilation binary must not touch the machine's settings.
 func reparerHooks(c *connector.Connector, ch state.Paths, log func(string)) {
 	if !installedBinary(ch) {
 		return
@@ -357,14 +294,12 @@ func reparerHooks(c *connector.Connector, ch state.Paths, log func(string)) {
 	}
 }
 
-// installedBinary: whether the running binary is the one of ~/.odea/bin.
 func installedBinary(ch state.Paths) bool {
 	exe, err := os.Executable()
 	return err == nil && filepath.Dir(exe) == ch.Bin
 }
 
-// reparerBinaires: connector.RepairBinaries on the configuration read,
-// rewritten (backup first) if it changes.
+// The configuration is backed up before a repaired one is written.
 func reparerBinaires(m contract.Machine, path string, conf *config.MachineConfig, log func(string)) {
 	lines, change := connector.RepairBinaries(conf, connector.Executables(tools.All(m, nil, nil)),
 		machine.PersonalFolder(), func(exe string) string {
@@ -396,7 +331,6 @@ func reparerBinaires(m contract.Machine, path string, conf *config.MachineConfig
 	}
 }
 
-// frenchUseFile: where the service counts the French command words ("": no home).
 func frenchUseFile() string {
 	paths, err := state.Here()
 	if err != nil {

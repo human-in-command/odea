@@ -26,8 +26,7 @@ func TestTurnTail(t *testing.T) {
 	}
 }
 
-// The persisted record is on-disk state: the JSON field names are the
-// contract with the connectors already deployed — they do not change.
+// The JSON field names are a contract with the connectors already deployed: they do not change.
 func TestPersistedJSONFields(t *testing.T) {
 	t.Parallel()
 	raw := `{"pid":12345,"start":"424242","output":"o.out","errors":"e.err",` +
@@ -108,7 +107,6 @@ func TestCommandOutsideGroup(t *testing.T) {
 	if !detached || cmd[0] != "systemd-run" {
 		t.Fatalf("wrapped: %v %v", cmd, detached)
 	}
-	// a service that does not wrap: the command goes as-is, not detached
 	same := func(cmd []string, _ string) []string { return cmd }
 	if cmd, detached := CommandOutsideGroup(same, argv, "u"); detached || cmd[0] != "pi" {
 		t.Fatalf("identity service: %v %v", cmd, detached)
@@ -131,8 +129,6 @@ func TestOutputPaths(t *testing.T) {
 	}
 }
 
-// recConv: a Record with the two BaseConv methods the adapters add (first-turn
-// pending, last tool).
 type recConv struct {
 	Record
 	pending  bool
@@ -143,9 +139,6 @@ func (c *recConv) SpineFirstPending() bool   { return c.pending }
 func (c *recConv) SpineLastTool() string     { return c.lastTool }
 func (c *recConv) SetSpineLastTool(t string) { c.lastTool = t }
 
-// TestConcludeTurnFirstRunsHooksWithoutLock: a first turn taken back after a
-// restart runs AfterFirst then AfterTurn, both with no lock held — the same
-// order as FollowFirstTurn — also when the session was terminated meanwhile.
 func TestConcludeTurnFirstRunsHooksWithoutLock(t *testing.T) {
 	t.Parallel()
 	for _, terminated := range []bool{false, true} {
@@ -175,7 +168,7 @@ func TestConcludeTurnFirstRunsHooksWithoutLock(t *testing.T) {
 		var firstFree, turnFree bool
 		core.AfterFirst = func(c *recConv) {
 			afterFirst++
-			firstFree = core.Mu.TryLock() // succeeds only if the hook runs unlocked
+			firstFree = core.Mu.TryLock()
 			if firstFree {
 				core.Mu.Unlock()
 			}
@@ -192,8 +185,6 @@ func TestConcludeTurnFirstRunsHooksWithoutLock(t *testing.T) {
 		if afterFirst != 1 || afterTurn != 1 {
 			t.Fatalf("terminated=%v: AfterFirst=%d AfterTurn=%d, want 1 and 1", terminated, afterFirst, afterTurn)
 		}
-		// the first-done signal ran (bookkeeping, under the lock at the call
-		// site — here structural), the hook ran with no lock held
 		select {
 		case <-conv.FirstDone:
 		default:
@@ -208,8 +199,6 @@ func TestConcludeTurnFirstRunsHooksWithoutLock(t *testing.T) {
 	}
 }
 
-// TestWithErrorsKeepsStderrOnce: when the cause already comes from the stderr
-// end, WithErrors does not append it a second time.
 func TestWithErrorsKeepsStderrOnce(t *testing.T) {
 	t.Parallel()
 	cause := errors.New("toolx: Cannot use this model: demo/nope-1.1")
@@ -223,8 +212,6 @@ func TestWithErrorsKeepsStderrOnce(t *testing.T) {
 	}
 }
 
-// blockingTurn: a turn that never finishes (Result blocks), so the persisted
-// record stays in place while the test reads it.
 type blockingTurn struct{ done chan struct{} }
 
 func (t *blockingTurn) Finished() <-chan struct{}          { return t.done }
@@ -234,10 +221,7 @@ func (t *blockingTurn) Active() bool                       { return true }
 func (t *blockingTurn) Stop() error                        { return nil }
 func (t *blockingTurn) Fingerprint() (int, string, string) { return 4242, "", "" }
 
-// TestLaunchTurnRecordsPromptFile: the prompt file path goes to LaunchTurn,
-// which hands it to Memorize — recorded on the persisted turn before the first
-// turn can end, so it is deleted with the turn's outputs even if the turn ends
-// at once.
+// Recorded before the turn can end, so it is deleted with the turn's outputs even if the turn ends at once.
 func TestLaunchTurnRecordsPromptFile(t *testing.T) {
 	tmp := t.TempDir()
 	pf := filepath.Join(tmp, "turn.prompt")
@@ -262,12 +246,10 @@ func TestLaunchTurnRecordsPromptFile(t *testing.T) {
 	if ev == nil || ev.PromptFile != pf {
 		t.Fatalf("persisted = %+v, want PromptFile %q", ev, pf)
 	}
-	close(bt.done) // let the background follow finish before the test ends
+	close(bt.done)
 	core.Jobs.Wait()
 }
 
-// TestRunBatchDeletesPromptFileOnFailure: when the turn fails to start, the
-// batch's prompt file is deleted (the old adapter did it in both failure cases).
 func TestRunBatchDeletesPromptFileOnFailure(t *testing.T) {
 	tmp := t.TempDir()
 	pf := filepath.Join(tmp, "turn.prompt")

@@ -6,9 +6,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Welcome sheet payload types alias shared/apiv3 definitions so domain,
-// httpapi, and connector share a single schema.
-
 type (
 	WelcomeIdentity       = apiv3.WelcomeIdentity
 	WelcomeSessionInfo    = apiv3.WelcomeSessionInfo
@@ -33,10 +30,7 @@ type (
 	WelcomeAskHuman       = apiv3.WelcomeAskHuman
 )
 
-// WelcomeData is the full structured welcome sheet payload passed to RenderWelcomeSheet
-// and returned by ?format=json.
 type WelcomeData struct {
-	// Location is the instance time zone of the displayed times (nil: UTC).
 	Location *time.Location `json:"-"`
 
 	Lang                  string              `json:"lang"`
@@ -59,7 +53,7 @@ type WelcomeData struct {
 	Profile               WelcomeProfile      `json:"profile,omitempty"`
 	HasHumanThread        bool                `json:"-"`
 	KeptCode              bool                `json:"-"`
-	Access                string              `json:"access"` // "api" | "command"
+	Access                string              `json:"access"`
 	BaseURL               string              `json:"base_url"`
 	InboxPending          int                 `json:"inbox_pending"`
 	Waiting               WelcomeWaiting      `json:"waiting"`
@@ -67,7 +61,6 @@ type WelcomeData struct {
 	News                  []string            `json:"news"`
 	TaskContract          *TaskContract       `json:"task_contract,omitempty"`
 
-	// SecretProtected is true when the session holds a session secret: the API
-	// examples then carry its header. The value itself is never in the sheet.
+	// The value itself is never in the sheet.
 	SecretProtected bool `json:"-"`
 }

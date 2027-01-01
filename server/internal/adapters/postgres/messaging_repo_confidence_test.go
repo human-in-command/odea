@@ -11,10 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestCreateMessageRecordsCardConfidenceAndSessionProject checks that a card keeps its
-// confidences and stakes, and that project_id is copied from the posting session's
-// repository only when the domain asks for it. Nothing is guessed for a session
-// without a repository.
 func TestCreateMessageRecordsCardConfidenceAndSessionProject(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -62,7 +58,6 @@ func TestCreateMessageRecordsCardConfidenceAndSessionProject(t *testing.T) {
 		}
 		return m.ID
 	}
-	// stored reads back what the row holds: project_id, stakes, and whether confidences equal want.
 	stored := func(id int64) (project *int64, stakes *string, confidencesMatch *bool) {
 		t.Helper()
 		if err := pool.QueryRow(ctx,

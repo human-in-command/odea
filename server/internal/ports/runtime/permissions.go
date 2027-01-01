@@ -16,7 +16,6 @@ type PermissionRepository interface {
 	RecordAuditLog(ctx context.Context, entry domain.AuditLogEntry) error
 }
 
-// PermissionWaitRepository stores permission wait cards in the actions table.
 type PermissionWaitRepository interface {
 	// LockSessionRow serializes concurrent activity reports of a session so
 	// concurrent reports never create duplicate cards for the same blockage.
@@ -29,10 +28,7 @@ type PermissionWaitRepository interface {
 	ClosePermissionWait(ctx context.Context, id int64, state string, result domain.PermissionWaitResult, now time.Time) (bool, error)
 }
 
-// PermissionRequestLifecycleRepository covers the permission request lifecycle
-// beyond the human answer: closing on activity and delivery marking.
 type PermissionRequestLifecycleRepository interface {
 	ListOpenPermissionRequestsForSession(ctx context.Context, sessionID int64) ([]domain.PermissionRequest, error)
-	// MarkPermissionRequestDelivered records that the decision reached the connector.
 	MarkPermissionRequestDelivered(ctx context.Context, requestID string, now time.Time) (bool, error)
 }

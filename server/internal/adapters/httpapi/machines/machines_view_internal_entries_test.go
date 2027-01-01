@@ -11,8 +11,8 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// GH #110: the Machines view reads the machines alone, by kind; the internal
-// entries stay in the database and in the unfiltered administration list.
+// The Machines view reads machines alone, by kind; internal entries stay in the database and
+// the unfiltered administration list (GH #110).
 func TestMachinesViewLeavesOutInternalEntries(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	if _, err := h.Pool.Exec(context.Background(), `
@@ -55,7 +55,7 @@ func TestMachinesViewLeavesOutInternalEntries(t *testing.T) {
 		t.Errorf("with the removed ones: %v, want the two machines", got)
 	}
 	all := names("/api/v3/admin/machines?retired=true", "name")
-	for _, name := range internal[1:] { // the administration entry is never listed
+	for _, name := range internal[1:] {
 		if !slices.Contains(all, name) {
 			t.Errorf("unfiltered administration list lost %q: %v", name, all)
 		}

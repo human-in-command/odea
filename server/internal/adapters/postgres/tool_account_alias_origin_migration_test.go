@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestToolAccountAliasOriginMigration000062 upgrades a database holding an
-// alias: it becomes a user alias, the origin list is closed, and re-running the
-// migration keeps the data.
 func TestToolAccountAliasOriginMigration000062(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

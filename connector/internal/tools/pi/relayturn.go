@@ -1,12 +1,7 @@
 package pi
 
-// A Pi turn behind a detached relay: the relay holds Pi's pipes (so the turn
-// outlives a restart of the connector), the connector plugs into its Unix
-// socket, copies the engine's event lines to the turn's output file — the file
-// the shared base folds in, whether the turn is followed live or readopted — and
-// hands steering messages to the engine. The turn ends when Pi says
-// `agent_settled`: the connector then asks Pi for its orderly shutdown (SIGTERM,
-// the relay follows), so nothing stays in memory after the turn.
+// The relay holds Pi's pipes, so a turn outlives a connector restart; the connector plugs back into its socket.
+// The turn ends on Pi's `agent_settled`: the connector then asks Pi to shut down (SIGTERM).
 
 import (
 	"bufio"
@@ -23,7 +18,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// relayBanner: the first line the relay writes on a connection.
 type relayBanner struct {
 	Relay  int    `json:"relais"`
 	PID    int    `json:"pid"`
@@ -34,13 +28,11 @@ type relayBanner struct {
 	} `json:"moteur"`
 }
 
-// Bounds of the relay start (tests shorten them).
 var (
 	relaySocketWait = 10 * time.Second
 	relaySocketStep = 50 * time.Millisecond
 )
 
-// relayTurn: contract turnspine.Turn over a relay.
 type relayTurn struct {
 	a      *Agent
 	banner relayBanner
@@ -51,7 +43,7 @@ type relayTurn struct {
 	mu      sync.Mutex
 	conn    net.Conn
 	settled bool
-	hands   *turnspine.HandBook // hands sent, not yet seen in the events
+	hands   *turnspine.HandBook
 	done    chan struct{}
 }
 
@@ -72,7 +64,6 @@ func (t *relayTurn) Errors() string {
 	return string(b)
 }
 
-// Stop: the relay and its engine, at once (terminate, or a turn that must not go on).
 func (t *relayTurn) Stop() error {
 	if t.banner.Engine.PID > 0 {
 		_ = turnspine.StopPid(t.banner.Engine.PID)
@@ -87,9 +78,7 @@ func (t *relayTurn) Stop() error {
 	return nil
 }
 
-// launchTurnFile: the LaunchFile hook of the shared base. A command carrying
-// `--socket` is a relay launch; anything else (Windows, the former mode) runs as a
-// plain process on files.
+// Without `--socket` (Windows, the former mode) the engine runs as a plain process on files.
 func (a *Agent) launchTurnFile(argv []string, folder string, env []string, output, errs string) (turnspine.Turn, error) {
 	if !isRelayLaunch(argv) {
 		return turnspine.StartOnFiles(argv, folder, env, output, errs)
@@ -116,14 +105,11 @@ func (a *Agent) launchTurnFile(argv []string, folder string, env []string, outpu
 	return t, nil
 }
 
-// plugTurn: waits for the relay socket, reads its banner and starts pumping.
 func (a *Agent) plugTurn(socket, output, errs string) (*relayTurn, error) {
 	return a.plugTurnRestoring(socket, output, errs, "", turnspine.Hands{})
 }
 
-// plugTurnRestoring: plugTurn for a turn found again after a restart, whose
-// steered-but-unseen hands (hand → message ids, of conversation `key`) are
-// expected back in its events.
+// Hands steered but not yet seen are expected back in the events of a turn found again after a restart.
 func (a *Agent) plugTurnRestoring(socket, output, errs, key string, hands turnspine.Hands) (*relayTurn, error) {
 	if a.dial != nil {
 		conn, err := a.dial(socket)
@@ -149,7 +135,6 @@ func (a *Agent) plugTurnRestoring(socket, output, errs, key string, hands turnsp
 	return a.plugConn(conn, socket, output, errs, key, hands)
 }
 
-// plugConn: reads the relay's banner on an open connection and starts pumping.
 func (a *Agent) plugConn(conn net.Conn, socket, output, errs, key string, hands turnspine.Hands) (*relayTurn, error) {
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	r := bufio.NewReaderSize(conn, 1<<20)
@@ -168,7 +153,6 @@ func (a *Agent) plugConn(conn net.Conn, socket, output, errs, key string, hands 
 	return t, nil
 }
 
-// pump: the engine's lines into the output file, until the relay closes.
 func (t *relayTurn) pump(r *bufio.Reader) {
 	defer func() {
 		t.mu.Lock()
@@ -195,11 +179,10 @@ func (t *relayTurn) pump(r *bufio.Reader) {
 	}
 }
 
-// seen: one engine line — a hand entering, or the end of the turn.
 func (t *relayTurn) seen(line string) {
 	if userMessageLine(line) {
 		for _, h := range turnspine.MarkersIn(line) {
-			turnspine.ConfirmHand(&t.a.Core, t.hands, h.Hand) // only a hand the book holds counts
+			turnspine.ConfirmHand(&t.a.Core, t.hands, h.Hand)
 		}
 	}
 	if settledLine(line) || promptRejected(line) {
@@ -208,13 +191,11 @@ func (t *relayTurn) seen(line string) {
 		t.settled = true
 		t.mu.Unlock()
 		if first && t.banner.Engine.PID > 0 {
-			// orderly shutdown (Pi finishes pending work, then exits; the relay follows)
 			_ = t.a.shutdownEngine(t.banner.Engine.PID)
 		}
 	}
 }
 
-// send: a command line to the engine; false when the turn no longer takes input.
 func (t *relayTurn) send(line string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -232,7 +213,6 @@ func (t *relayTurn) takesInput() bool {
 	return !t.settled
 }
 
-// Send, Markers: turnspine.SteerPort over the relay.
 func (t *relayTurn) Send(hand, text string) bool { return t.send(steerLine(hand, text)) }
 
 func (t *relayTurn) Markers() []turnspine.HandSeen {

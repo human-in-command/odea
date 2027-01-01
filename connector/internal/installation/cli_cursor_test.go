@@ -1,7 +1,6 @@
 package installation
 
-// Merge, idempotence, removal, other fields kept. Temporary files only —
-// never the machine's cli-config.json.
+// Temporary files only: the machine's cli-config.json is never touched.
 
 import (
 	"bytes"
@@ -14,8 +13,6 @@ import (
 
 const fakeSecret = "jeton-factice-593"
 
-// configWithSecret: a dummy cli-config.json. `authInfo` is not a real token;
-// it serves to prove that it is neither displayed nor changed.
 const configWithSecret = `{
   "authInfo": {"accessToken": "` + fakeSecret + `", "n": 9007199254740993},
   "approvalMode": "allowlist",
@@ -209,8 +206,6 @@ func TestCLIPermissionCreationAndRefusal(t *testing.T) {
 		t.Fatalf("allow après retrait total : %v", allow)
 	}
 
-	// Unreadable, or field of the wrong type: nothing is written, and the
-	// error does not quote the content.
 	for _, body := range []string{`{pas du json "authInfo":"` + fakeSecret + `"}`, `{"permissions":"non"}`, `{"permissions":{"allow":{}}}`} {
 		if err := os.WriteFile(path, []byte(body), 0o640); err != nil {
 			t.Fatal(err)
@@ -231,7 +226,6 @@ func TestCLIPermissionCreationAndRefusal(t *testing.T) {
 	}
 }
 
-// Malformed file: the step warns and returns no fatal error.
 func TestMalformedCLIPermissionStep(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "cli-config.json")

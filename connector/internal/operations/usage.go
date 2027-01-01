@@ -13,17 +13,14 @@ import (
 	"odea/shared/apiv3"
 )
 
-// use is what Handle learns of a command while serving it, for the usage
-// totals. command "": nothing to count (a ping, a signal, the help).
 type use struct {
 	command string
 	session int64
 	err     error
-	slug    string // why it failed, when no Go error says it
+	slug    string
 }
 
-// commandName: the canonical name of a command, or "unknown" — never the word
-// typed.
+// The canonical name of a command, or "unknown": never the word typed.
 func commandName(g *grammar.Grammar, name string) string {
 	if c := g.Command(name); c != nil {
 		return c.Name
@@ -31,7 +28,6 @@ func commandName(g *grammar.Grammar, name string) string {
 	return cmdusage.Unknown
 }
 
-// localGuardrails: the refusals the connector makes itself, on purpose.
 var localGuardrails = map[string]bool{"stale_version": true, "existe": true, "retired": true}
 
 func (u *use) outcome(code int) (outcome, slug string) {
@@ -65,11 +61,10 @@ func (u *use) outcome(code int) (outcome, slug string) {
 	case code == grammar.USAGE:
 		return cmdusage.Error, apiv3.UsageSlug
 	}
-	return cmdusage.Error, "incomplete" // served, but not entirely
+	return cmdusage.Error, "incomplete"
 }
 
-// count adds the command served to the usage totals; a failure here changes
-// nothing to its answer.
+// A failure to count changes nothing in the answer served.
 func (sv *Service) count(u *use, code int, d time.Duration) {
 	defer func() { _ = recover() }()
 	if sv.Usage == nil || u.command == "" {
@@ -95,7 +90,6 @@ type usageSignalReply struct {
 	Output string `json:"output"`
 }
 
-// CountUnreadable serves UsageSignal.
 func (sv *Service) CountUnreadable(sig json.RawMessage, pid int, aPID bool) ([]byte, error) {
 	var in usageSignalInput
 	_ = decodeRawJSON(sig, &in)
@@ -115,9 +109,8 @@ func (sv *Service) CountUnreadable(sig json.RawMessage, pid int, aPID bool) ([]b
 	return encodeHandleJSON(usageSignalReply{Code: grammar.OK, Output: "ok"})
 }
 
-// signalSlug is what is counted for a command the binary could not read. Its
-// word is not taken: the reason must be of the closed list, and the name one
-// the command declares.
+// Never the word the binary could not read: the reason must come from the closed list,
+// and the name must be one the command declares.
 func signalSlug(g *grammar.Grammar, command, reason, name string) string {
 	if !g.Declares(command, name) {
 		name = ""

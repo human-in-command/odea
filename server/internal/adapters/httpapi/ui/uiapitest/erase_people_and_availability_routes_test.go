@@ -153,7 +153,6 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now().UTC()
 
-	// Seed platform admin (owner-one) and a regular user (member-one).
 	var ownerID, memberID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -192,7 +191,6 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Seed machine, human agent, worker agent, open session, and a thread for erase tests.
 	var machineID, humanAgentID, workerAgentID, workerSessionID, threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO machines (name, owner_user_id, kind, is_operator, created_at)
@@ -236,11 +234,7 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		t.Fatalf("seed participants: %v", err)
 	}
 
-	// =========================================================================
-	// 1. UI Erase & Delete for Document, Attachment, and Message
-	// =========================================================================
 	t.Run("UIEraseDocumentAttachmentMessage", func(t *testing.T) {
-		// Seed a document, an attachment (+ object store blob + carrier message), and an authored + system message.
 		var docID, carrierMsgID, attID, authoredMsgID, sysMsgID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO documents (thread_id, title, content, created_by, created_at)
@@ -285,21 +279,18 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
 			t.Fatalf("consolidate retired columns: %v", err)
 		}
-		// Missing reason -> 422 reason_required.
 		resp, body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/documents/%d/erase", threadID, docID),
 			map[string]any{"reason": "   "}, ownerHeaders)
 		if resp.StatusCode != http.StatusUnprocessableEntity || body["error"] != "reason_required" {
 			t.Fatalf("erase doc blank reason: got %d %v", resp.StatusCode, body)
 		}
 
-		// Non-participant cannot erase -> 404 (not visible) or 403.
 		resp, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/documents/%d/erase", threadID, docID),
 			map[string]any{"reason": "leak"}, memberHeaders)
 		if resp.StatusCode != http.StatusNotFound && resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("non-participant erase doc: got %d", resp.StatusCode)
 		}
 
-		// Erase document succeeds.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/documents/%d/erase", threadID, docID),
 			map[string]any{"reason": "credential leaked"}, ownerHeaders)
 		if resp.StatusCode != http.StatusOK || body["deleted"] != true || body["title"] != "Secret Spec" {
@@ -311,7 +302,6 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			t.Fatalf("expected document row deleted, count=%d", docCount)
 		}
 
-		// Erase attachment deletes DB row, erases carrier message, and removes object store blob.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/attachments/%d/erase", threadID, attID),
 			map[string]any{"reason": "secret file"}, ownerHeaders)
 		if resp.StatusCode != http.StatusOK || body["deleted"] != true || body["file_removed"] != true || body["name"] != "leaked.txt" {
@@ -327,14 +317,12 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			t.Fatalf("expected carrier message erased, content=%q deleted_at=%v", carrierContent, carrierDeletedAt)
 		}
 
-		// Erase system line -> 409 system_line.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/messages/%d/erase", threadID, sysMsgID),
 			map[string]any{"reason": "test"}, ownerHeaders)
 		if resp.StatusCode != http.StatusConflict || body["error"] != "system_line" {
 			t.Fatalf("erase system message: got %d %v", resp.StatusCode, body)
 		}
 
-		// Erase authored message succeeds and is idempotent.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/messages/%d/erase", threadID, authoredMsgID),
 			map[string]any{"reason": "key leaked"}, ownerHeaders)
 		if resp.StatusCode != http.StatusOK || body["deleted"] != true || body["already_deleted"] != false || body["content"] != "" {
@@ -347,25 +335,19 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		}
 	})
 
-	// =========================================================================
-	// 2. UI People / Organizations / Teams / Invitations + Authorization
-	// =========================================================================
 	var orgID, opsTeamID int64
 	t.Run("UIPeopleOrganizationsTeamsInvitations", func(t *testing.T) {
-		// Non-platform-admin cannot create organization -> 403.
 		resp, body := doJSON(http.MethodPost, "/api/v3/ui/organizations", map[string]any{"name": "Blocked Org"}, memberHeaders)
 		if resp.StatusCode != http.StatusForbidden || body["error"] != "not_platform_admin" {
 			t.Fatalf("non-admin create org: got %d %v", resp.StatusCode, body)
 		}
 
-		// Platform admin creates organization.
 		resp, body = doJSON(http.MethodPost, "/api/v3/ui/organizations", map[string]any{"name": "Acme Labs"}, ownerHeaders)
 		if resp.StatusCode != http.StatusCreated {
 			t.Fatalf("create org: got %d %v", resp.StatusCode, body)
 		}
 		orgID = int64(body["id"].(float64))
 
-		// Platform admin (not yet a member) invites first owner (without being a member).
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID),
 			map[string]any{"role": "owner", "email": "owner-one@example.test"}, ownerHeaders)
 		if resp.StatusCode != http.StatusCreated {
@@ -376,21 +358,18 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		}
 		ownerCode := body["code"].(string)
 
-		// Owner-one accepts as current user.
 		resp, body = doJSON(http.MethodPost, "/api/v3/ui/invitations/accept",
 			map[string]any{"code": ownerCode, "as_current_user": true}, ownerHeaders)
 		if resp.StatusCode != http.StatusOK || body["new_user"] != false {
 			t.Fatalf("accept owner invite as current user: got %d %v", resp.StatusCode, body)
 		}
 
-		// Owner renames organization.
 		resp, body = doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/ui/organizations/%d", orgID),
 			map[string]any{"name": "Acme Core"}, ownerHeaders)
 		if resp.StatusCode != http.StatusOK || body["name"] != "Acme Core" {
 			t.Fatalf("rename org: got %d %v", resp.StatusCode, body)
 		}
 
-		// Owner creates team "Ops" (creator is auto-added).
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/teams", orgID),
 			map[string]any{"name": "Ops"}, ownerHeaders)
 		if resp.StatusCode != http.StatusCreated || body["name"] != "Ops" {
@@ -398,7 +377,6 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		}
 		opsTeamID = int64(body["id"].(float64))
 
-		// Owner invites a brand-new user (invitee-one) as member into Ops.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID),
 			map[string]any{"role": "member", "team_id": opsTeamID, "label": "Ops joiner", "email": "invitee.one@example.test"}, ownerHeaders)
 		if resp.StatusCode != http.StatusCreated {
@@ -406,20 +384,17 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		}
 		invCode := body["code"].(string)
 
-		// Preview without X-Odea-Interface header -> 403.
 		resp, _ = doJSON(http.MethodPost, "/api/v3/ui/invitations/preview", map[string]any{"code": invCode}, nil)
 		if resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("preview without header: got %d", resp.StatusCode)
 		}
 
-		// Preview with header (no session cookie) succeeds.
 		resp, body = doJSON(http.MethodPost, "/api/v3/ui/invitations/preview",
 			map[string]any{"code": invCode}, map[string]string{"X-Odea-Interface": "1"})
 		if resp.StatusCode != http.StatusOK || body["organization"] != "Acme Core" || body["email"] != "invitee.one@example.test" {
 			t.Fatalf("preview invitation: got %d %v", resp.StatusCode, body)
 		}
 
-		// Accept invitation as new user creates account and sets session cookie.
 		resp, body = doJSON(http.MethodPost, "/api/v3/ui/invitations/accept",
 			map[string]any{"code": invCode, "display_name": "Invitee One", "personal_code": "correct-horse-99"},
 			map[string]string{"X-Odea-Interface": "1"})
@@ -442,14 +417,12 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			"X-Odea-Interface": "1",
 		}
 
-		// Regular member cannot create a team -> 403.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/teams", orgID),
 			map[string]any{"name": "Forbidden Team"}, inviteeHeaders)
 		if resp.StatusCode != http.StatusForbidden || body["error"] != "not_organization_admin" {
 			t.Fatalf("member create team: got %d %v", resp.StatusCode, body)
 		}
 
-		// Revoke a second pending invitation.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID),
 			map[string]any{"role": "member", "email": "temp@example.test"}, ownerHeaders)
 		if resp.StatusCode != http.StatusCreated {
@@ -462,7 +435,6 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			t.Fatalf("revoke invite: got %d %v", resp.StatusCode, body)
 		}
 
-		// Remove and re-add invitee to Ops team.
 		resp, body = doJSON(http.MethodDelete, fmt.Sprintf("/api/v3/ui/teams/%d/members/%s", opsTeamID, inviteeLogin), nil, ownerHeaders)
 		if resp.StatusCode != http.StatusOK || body["login"] != inviteeLogin {
 			t.Fatalf("remove team member: got %d %v", resp.StatusCode, body)
@@ -473,7 +445,6 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			t.Fatalf("add team member: got %d %v", resp.StatusCode, body)
 		}
 
-		// Disable and re-enable invitee account.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/accounts/%s/disable", orgID, inviteeLogin), nil, ownerHeaders)
 		if resp.StatusCode != http.StatusOK || body["state"] != "suspended" {
 			t.Fatalf("disable account: got %d %v", resp.StatusCode, body)
@@ -483,26 +454,20 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			t.Fatalf("enable account: got %d %v", resp.StatusCode, body)
 		}
 
-		// Last owner cannot leave -> 409 last_owner.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/leave", orgID), nil, ownerHeaders)
 		if resp.StatusCode != http.StatusConflict || body["error"] != "last_owner" {
 			t.Fatalf("last owner leave: got %d %v", resp.StatusCode, body)
 		}
 
-		// Owner removes invitee from organization.
 		resp, body = doJSON(http.MethodDelete, fmt.Sprintf("/api/v3/ui/organizations/%d/members/%s", orgID, inviteeLogin), nil, ownerHeaders)
 		if resp.StatusCode != http.StatusOK || body["login"] != inviteeLogin {
 			t.Fatalf("remove org member: got %d %v", resp.StatusCode, body)
 		}
 	})
 
-	// =========================================================================
-	// 3. UI Availabilities (structured shape, CRUD, activity, team agents)
-	// =========================================================================
 	t.Run("UIAvailabilitiesAndTeamAgents", func(t *testing.T) {
 		future := now.Add(48 * time.Hour).Format(time.RFC3339)
 
-		// Create availability with designated open session.
 		resp, body := doJSON(http.MethodPost, "/api/v3/ui/availabilities", map[string]any{
 			"agent":      "worker-alpha@host-one",
 			"team_id":    opsTeamID,
@@ -517,7 +482,6 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		avObj := body["availability"].(map[string]any)
 		avID := int64(avObj["id"].(float64))
 
-		// Verify GET /api/v3/ui/availabilities returns structured nested agent/team/liaison objects.
 		resp, body = doJSON(http.MethodGet, "/api/v3/ui/availabilities", nil, ownerHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("list availabilities: got %d %v", resp.StatusCode, body)
@@ -543,7 +507,6 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			t.Fatalf("expected active=true, got %#v", item["active"])
 		}
 
-		// PATCH availability: change direction to both and clear expires_at with null.
 		resp, body = doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/ui/availabilities/%d", avID), map[string]any{
 			"direction":  "both",
 			"expires_at": nil,
@@ -556,7 +519,6 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			t.Fatalf("unexpected patched availability: %#v", patched)
 		}
 
-		// GET /api/v3/ui/teams/{team_id}/agents returns agent without machine/repo.
 		resp, body = doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/teams/%d/agents", opsTeamID), nil, ownerHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("team agents: got %d %v", resp.StatusCode, body)
@@ -573,13 +535,11 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			t.Fatalf("team agent must not leak machine")
 		}
 
-		// Non-member cannot read team agents -> 404.
 		resp, _ = doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/teams/%d/agents", opsTeamID), nil, memberHeaders)
 		if resp.StatusCode != http.StatusNotFound {
 			t.Fatalf("non-member team agents: got %d", resp.StatusCode)
 		}
 
-		// Seed a team announcement authored by worker-alpha and check /activity.
 		var teamThreadID, annMsgID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO threads (subject, scope, team_id, created_by, state, created_at)
@@ -615,7 +575,6 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			t.Fatalf("unexpected activity item: %#v", act0)
 		}
 
-		// DELETE availability returns stop_liaison for open liaison session.
 		resp, body = doJSON(http.MethodDelete, fmt.Sprintf("/api/v3/ui/availabilities/%d", avID), nil, ownerHeaders)
 		if resp.StatusCode != http.StatusOK || body["revoked_at"] == nil {
 			t.Fatalf("delete availability: got %d %v", resp.StatusCode, body)

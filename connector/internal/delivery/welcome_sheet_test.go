@@ -1,8 +1,6 @@
 package delivery
 
-// The path of the welcome sheet exists in only one place (WelcomeSheetPath);
-// ZCode, which does not import this package, receives it through
-// contract.WelcomeContext.
+// The welcome sheet path lives in one place; ZCode, which does not import this package, gets it through contract.WelcomeContext.
 
 import (
 	"strings"

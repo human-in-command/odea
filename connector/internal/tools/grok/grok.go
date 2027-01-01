@@ -1,23 +1,5 @@
-// Package grok is the Grok Build adapter (`grok -p … --output-format streaming-json`),
-// spawned by the connector on the machine owner's xAI account.
-//
-// The lifecycle mirrors the opencode adapter: the connector declares the session
-// before its first turn under a provisional key (the spawn job) and assigns a
-// fresh UUID via `-s <uuid>`; a conversation only has a process for the duration
-// of a turn; delivering messages resumes it (`--resume <uuid>`); ending it kills
-// the active turn's process tree and blocks further resumes. A turn survives a
-// connector restart (survival.go).
-//
-// Privacy hardening: every turn runs with `--always-approve` and
-// `--no-subagents`, after verifying read-only that `config.toml` locks down
-// telemetry, trace upload, auto-update, workspace teleport, and error
-// reporting. Every turn also enforces the matching privacy environment
-// variables verified against the binary while stripping external OTEL,
-// trace-upload, and inline config overlay variables.
-//
-// Guard rails: only in an approved project (git repository or plain folder), never in the home directory or a
-// filesystem root, never outside a root confirmed in Odea, and never in a
-// repository not approved there.
+// Privacy: every turn runs with `--always-approve` and `--no-subagents`; `config.toml` must lock down telemetry, trace upload, auto-update, workspace teleport and error reporting (read-only check), and the matching environment variables are forced while external OTEL and config overlays are stripped.
+// Guard rails: only in an approved project (git repository or plain folder), never in the home directory or a filesystem root, never outside a root confirmed in Odea, never in a repository not approved there.
 package grok
 
 import (
@@ -37,28 +19,22 @@ import (
 // Tool: the agent_type (matches the server's `grok` tool sheet).
 const Tool = "grok"
 
-// Provider: the subscription provider behind Grok Build.
 const Provider = "xai"
 
 var (
-	// VersionRe: a semantic version as returned by `grok --version`.
 	VersionRe = regexp.MustCompile(`^[0-9][0-9A-Za-z._+~-]{0,39}$`)
-	// SessionRe: a UUID passed to `-s` / `--resume`.
 	SessionRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	// KeyRe: an Odea session key — the spawn job, or a Grok session UUID.
-	KeyRe = regexp.MustCompile(`^(grok-[0-9]+-[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`)
+	KeyRe     = regexp.MustCompile(`^(grok-[0-9]+-[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`)
 )
 
-// discardedEnv: variables that must not leak from the connector into a turn
-// (another Odea identity, another tool's session, external telemetry, trace
-// upload endpoints, or inline config overlays that could bypass config.toml).
+// Variables that must not leak into a turn: another Odea identity, another tool's session,
+// external telemetry, trace upload endpoints and inline config overlays that could bypass config.toml.
 var discardedEnv = []string{"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
 	"ODEA_REPO", "ODEA_ROLE", "ODEA_GROK_", "GROK_EXTERNAL_OTEL", "GROK_INTERNAL_OTLP_",
 	"GROK_TRACE_UPLOAD_", "GROK_CONFIG"}
 
-// hardenedEnv: privacy and safety overrides verified in the `grok` binary and
-// forced on every turn so telemetry, trace/workspace uploads, error reporting,
-// auto-updates, and child subagents stay off.
+// Privacy overrides verified in the `grok` binary, forced on every turn so telemetry, uploads,
+// error reporting, auto-updates and subagents stay off.
 var hardenedEnv = [][2]string{
 	{"GROK_TELEMETRY_ENABLED", "0"},
 	{"DISABLE_TELEMETRY", "1"},
@@ -72,9 +48,7 @@ var hardenedEnv = [][2]string{
 	{"GROK_WORKSPACE_UPLOAD_QUEUE_ENABLED", "0"},
 }
 
-// agentCandidates: user-space install locations for the `grok` binary.
-// Checks `~/.grok/` first because manual installs keep `grok` there rather
-// than in PATH.
+// `~/.grok/` is checked first: manual installs keep `grok` there rather than in PATH.
 func agentCandidates(goos, home string) []string {
 	if home == "" {
 		return nil
@@ -97,8 +71,6 @@ func agentCandidates(goos, home string) []string {
 
 func (*Agent) Providers() []string { return []string{Provider} }
 
-// Explains to a spawned Grok Build session how Odea reaches it and how to reply
-// when no human watches the terminal.
 func (*Agent) Gaps() []contract.Gap {
 	return []contract.Gap{
 		{When: contract.GapLaunched,
@@ -108,20 +80,15 @@ func (*Agent) Gaps() []contract.Gap {
 	}
 }
 
-// Plugs in the callback
-// invoked on an xAI 429 or exhausted quota refusal (the shared base reports
-// through its QuotaReport hook, the grok quotaReportHook in base.go).
 func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	a.OnPlan = fn
 }
 
-// newSessionUUID generates a random RFC 4122 UUIDv4 string for `-s <uuid>`.
 func newSessionUUID() string {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		// Fallback to timestamp-derived bytes only if the OS entropy source fails.
 		now := uint64(time.Now().UnixNano())
 		for i := 0; i < 8; i++ {
 			b[i] = byte(now >> (8 * i))
@@ -134,8 +101,6 @@ func newSessionUUID() string {
 		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-// versionCache: the version read from a binary, kept as long as the binary does
-// not change (one hour at most).
 type versionCache struct {
 	binary  string
 	modTime time.Time
@@ -155,8 +120,8 @@ func (v *versionCache) read(binary string, read func() string) string {
 	return v.version
 }
 
-// ParseVersion (pure): extracts the semantic version from `grok --version`
-// output (e.g. "grok 0.2.93", "grok-build v0.2.93", or "0.2.93").
+// Extracts the version from `grok --version` output (e.g. "grok 0.2.93", "grok-build v0.2.93",
+// or "0.2.93").
 func ParseVersion(output string) string {
 	firstLine, _, _ := strings.Cut(strings.TrimSpace(output), "\n")
 	for _, tok := range strings.Fields(firstLine) {
@@ -168,7 +133,6 @@ func ParseVersion(output string) string {
 	return ""
 }
 
-// versionOf: `<binary> --version`, parsed without contacting any server.
 func versionOf(binary string) string {
 	cmd, end := machine.CommandWithTimeout(20*time.Second, binary, "--version")
 	defer end()

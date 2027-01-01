@@ -77,7 +77,6 @@ func TestLaunchElsewhereRefusalNamesTheSettingAsTheScreenDoes(t *testing.T) {
 	}
 	whatToDo := launchElsewhereRefusal().WhatToDo
 	for _, key := range []string{"machines.tab_rights_folders", "machines.rights", "machines.right_launch"} {
-		// Read the label from the English locale catalog.
 		marker := "'" + key + "': '"
 		at := strings.Index(string(raw), marker)
 		if at < 0 {

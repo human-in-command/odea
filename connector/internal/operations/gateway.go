@@ -1,7 +1,3 @@
-// The code gateway: `agora passerelle <fil>` — create a single-use code for
-// a guest without an account, display it again as long as it has not been
-// used, revoke it, or make another one for the same guest. A participant of
-// the thread, on its own: the same route as the thread's button.
 package operations
 
 import (
@@ -93,10 +89,7 @@ func proposalLine(p apiv3.GatewayProposalResponse) string {
 	return l
 }
 
-// withSend: the line, then the short message to pass on (code, entry link,
-// link to the guide served by Odea) if the code can still be used; the full
-// doc stays behind --doc. An older server (without to_send): the full doc,
-// as before.
+// An older server (no to_send) gets the full doc, as before.
 func withSend(p apiv3.GatewayResponse) string {
 	toSend := derefStr(p.ToSend.Ptr())
 	if toSend == "" {
@@ -106,7 +99,6 @@ func withSend(p apiv3.GatewayResponse) string {
 		"\n\n(full doc, code included: --doc " + strconv.FormatInt(p.ID, 10) + ")"
 }
 
-// withDoc: the line, then the full agent doc if the code can still be used.
 func withDoc(p apiv3.GatewayResponse) string {
 	l := gatewayLine(p)
 	if toSend := derefStr(p.ToSend.Ptr()); toSend != "" {
@@ -129,8 +121,7 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 			Name:        a.String("create"),
 			DurationH:   duration,
 			Permissions: a.String("mode"),
-			// the whole history, or since they entered (Odea's default, the safest).
-			History: a.String("history") == "all",
+			History:     a.String("history") == "all",
 		}
 		raw, err := g.sendTyped("POST", base, body, nil)
 		if err != nil {

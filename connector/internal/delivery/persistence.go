@@ -106,8 +106,6 @@ func sessionStateLine(sig contract.Signal, keep bool, toAck string, acking map[s
 	return out
 }
 
-// session entry. If to_ack is missing or invalid, any orphan acking entries
-// are discarded.
 func readPendingAcksRaw(raw map[string]json.RawMessage) (string, map[string]bool) {
 	toAck, ok := jsonStringStrict(raw["to_ack"])
 	if !ok {
@@ -174,8 +172,6 @@ func (l *Deliverer) restorePendingAcks(s *Served) {
 	l.toResume = rest
 }
 
-// resumeLater keeps a session whose tool the owner has just excluded among
-// those to resume: it is served again once the tool is allowed again.
 func (l *Deliverer) resumeLater(s *Served) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -276,7 +272,7 @@ func (l *Deliverer) ResumePending() []int64 {
 	var resumedList []int64
 	for _, entry := range todo {
 		if l.toolState(entry.Tool) == "excluded" {
-			continue // the owner may allow the tool again
+			continue
 		}
 		sig, err := ReadSignal(entry.Raw)
 		if err == nil {
@@ -291,11 +287,10 @@ func (l *Deliverer) ResumePending() []int64 {
 				code, why = rl.Code, rl.Why
 			}
 			if code == "agora_injoignable" || strings.HasPrefix(code, "http_5") {
-				continue // Odea comes back: at the next try
+				continue
 			}
-			// a dead but wakeable Claude session (the connector knows its
-			// conversation: it will restart it) is not abandoned — its line
-			// remains, resumed at the next try.
+			// a dead but wakeable Claude session (the connector knows its conversation: it will restart it) is not abandoned —
+			// its line remains, resumed at the next try.
 			if code == "session_introuvable" {
 				if o := l.Tools[entry.Tool]; o != nil {
 					if rc, ok := o.(contract.ConnectorWakeup); ok && rc.WokenByConnector(entry.Key) {

@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UIQuotaAccountRow holds a tool account row and choice flags for /api/v3/ui/quotas.
 type UIQuotaAccountRow struct {
 	ID                    int64
 	Provider              string
@@ -47,7 +46,6 @@ type UIQuotaMachineRow struct {
 	Choices        []domain.InventoryChoice
 }
 
-// UIQuotaWindowRow holds a current quota reading row for /api/v3/ui/quotas.
 type UIQuotaWindowRow struct {
 	ToolAccountID int64
 	Scope         string
@@ -62,7 +60,6 @@ type UIQuotaWindowRow struct {
 	Limit         *float64
 }
 
-// UIQuotaHistoryRow holds a historical quota reading row for /api/v3/ui/quotas/history.
 type UIQuotaHistoryRow struct {
 	ToolAccountID int64
 	Scope         string
@@ -72,7 +69,6 @@ type UIQuotaHistoryRow struct {
 	MeasuredAt    time.Time
 }
 
-// UIQuotaSeriesRow holds a slope/gap-filtered quota history point for /api/v3/ui/quotas/forecast.
 type UIQuotaSeriesRow struct {
 	ToolAccountID  int64
 	Scope          string
@@ -83,7 +79,6 @@ type UIQuotaSeriesRow struct {
 	MeasuredBefore *time.Time
 }
 
-// UIQuotasRepository reads operator tool accounts, quota windows, history, and forecast series.
 type UIQuotasRepository interface {
 	ListUIQuotaAccounts(ctx context.Context, userID int64) ([]UIQuotaAccountRow, error)
 	ListUIQuotaWindows(ctx context.Context, userID int64) ([]UIQuotaWindowRow, error)

@@ -8,9 +8,6 @@ import (
 
 var effortOrder = map[string]int{"low": 1, "medium": 2, "high": 3, "xhigh": 4, "max": 5}
 
-// LevelID is the identifier of a candidate in the owner's level settings and in
-// the level views: SettingsID when one model serves several levels by effort,
-// else the model ID.
 func (m AvailableModel) LevelID() string {
 	if m.SettingsID != "" {
 		return m.SettingsID
@@ -18,8 +15,6 @@ func (m AvailableModel) LevelID() string {
 	return m.ID
 }
 
-// effortVariant returns the grid line of (tool, modelID) at a given reasoning effort when
-// that effort has a line of its own, with its own settings.
 func effortVariant(tool, modelID, effort string) (AvailableModel, bool) {
 	line, ok := gridLine(tool, modelID, effort)
 	if !ok || line.SettingsID == "" {
@@ -31,10 +26,6 @@ func effortVariant(tool, modelID, effort string) (AvailableModel, bool) {
 	return line, true
 }
 
-// EffortVariantRank returns the rank of a model at an effort that has its own
-// catalog entry. A per-level choice naming that entry for level max counts as
-// max; a legacy rank-0 row does not lower it. ok is false when the effort
-// changes nothing to the model's rank.
 func EffortVariantRank(tool, modelID, effort string, choices []LevelModelChoice, legacy []UserLevelOverride) (rank int, ok bool) {
 	entry, ok := effortVariant(tool, modelID, effort)
 	if !ok {
@@ -46,9 +37,7 @@ func EffortVariantRank(tool, modelID, effort string, choices []LevelModelChoice,
 	return entry.Rank, true
 }
 
-// ContinuationRank returns the level a running session is at, to pick a
-// successor of the same level; 0 when unknown. The owner's per-level choices
-// count, but never raise the session to max.
+// The owner's per-level choices count, but never raise the session to max.
 func ContinuationRank(tool, modelID, effort string, choices []LevelModelChoice, legacy []UserLevelOverride) int {
 	normTool := NormalizeToolAlias(tool)
 	base := 0
@@ -63,9 +52,6 @@ func ContinuationRank(tool, modelID, effort string, choices []LevelModelChoice, 
 	return base
 }
 
-// SuccessorRank is the level a successor is picked at: the one named for it, else the
-// level of the launch while the session still runs its model (launchLevel, see
-// LaunchLevelKept; never max), else the level of the model the session runs now.
 func SuccessorRank(named int, launchLevel, tool, modelID, effort string, choices []LevelModelChoice, legacy []UserLevelOverride) int {
 	if named > 0 {
 		return named
@@ -76,14 +62,8 @@ func SuccessorRank(named int, launchLevel, tool, modelID, effort string, choices
 	return ContinuationRank(tool, modelID, effort, choices, legacy)
 }
 
-// LevelFallback aliases apiv3.LevelFallback so domain, httpapi, and shared
-// welcome DTOs use a single definition.
 type LevelFallback = apiv3.LevelFallback
 
-// NewLevelFallback compares the level requested with the one the resolved
-// (tool, model, effort) gives under the owner's per-level choices; nil when
-// they match or when the model's served levels cover requestedRank. reason
-// says why.
 func NewLevelFallback(requestedRank int, tool, modelID, effort string, choices []LevelModelChoice, legacy []UserLevelOverride, reason string) *LevelFallback {
 	requested := LevelRoles[requestedRank]
 	if requested == "" {
@@ -93,8 +73,8 @@ func NewLevelFallback(requestedRank int, tool, modelID, effort string, choices [
 	if served.Computed() && served.Has(requestedRank) {
 		return nil
 	}
-	// The obtained level is the model's base level ("" when a legacy rank-0
-	// row disables it), as before: the up_to range stays part of its defaults.
+	// The obtained level is the model's base level, or "" when a legacy rank-0 row disables it.
+	// The up_to range stays part of its defaults.
 	obtained := ""
 	if ranks := served.Ranks(); len(ranks) == 0 {
 		obtained = ""
@@ -126,9 +106,6 @@ var unavailableReasonWords = map[string]string{
 	"out_of_catalog":       "not offered on this machine",
 }
 
-// LevelUnavailableReason says why none of the candidates of a level was taken.
-// When the machine offers no model of the level at all, it gives one short
-// sentence; any other reason keeps the full list of candidates.
 func LevelUnavailableReason(candidates []LevelCandidate) string {
 	if len(candidates) == 0 {
 		return "no model is ranked at this level"

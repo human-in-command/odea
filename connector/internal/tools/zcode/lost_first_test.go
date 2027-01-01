@@ -1,8 +1,5 @@
 package zcode
 
-// a first turn cut by a restart of the connector no longer freezes the
-// conversation. Fake engine, fake machine: the live connector is never touched.
-
 import (
 	"os"
 	"path/filepath"
@@ -13,8 +10,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// conversationFirst: a conversation read from disk in the middle of its first
-// turn (FirstInFlight persisted, nothing watches it), its box open.
 func conversationFirst(t *testing.T, z *ZCode, key string, pid int, start string) (*launchedConversation, string) {
 	t.Helper()
 	r := &launchedConversation{Job: "j_" + key, Key: key, Folder: "/w", Hold: true, LaunchedAt: 1,
@@ -39,9 +34,6 @@ func contentsOf(t *testing.T, dir string) string {
 	return sb.String()
 }
 
-// The observed case: the engine carrying the first turn is dead (never detached,
-// died with the restart). At startup, the instruction kept on disk goes back into
-// the box and the flag comes down.
 func TestLostFirstDeadEngineRedeposits(t *testing.T) {
 	z, _, _ := resumeBench(t)
 	r, unread := conversationFirst(t, z, "sess_perdu", 4000000123, "d9")
@@ -67,9 +59,6 @@ func TestLostFirstDeadEngineRedeposits(t *testing.T) {
 	}
 }
 
-// Without a kept instruction (a conversation spawned before this fix) and unknown
-// identity: the database says "not in a turn" (here, absent), a resume message is
-// dropped.
 func TestLostFirstUnknownIdentityGenericMessage(t *testing.T) {
 	z, _, _ := resumeBench(t)
 	r, unread := conversationFirst(t, z, "sess_ancienne", 0, "")
@@ -85,8 +74,6 @@ func TestLostFirstUnknownIdentityGenericMessage(t *testing.T) {
 	}
 }
 
-// The engine carrying the first turn is still ALIVE (not re-adopted): never lowered
-// on the mere absence of watcher — the flag stays, one log line says so, only once.
 func TestLostFirstLiveEngineDoesNotDrop(t *testing.T) {
 	z, mach, _ := resumeBench(t)
 	var mu sync.Mutex
@@ -126,8 +113,6 @@ func TestLostFirstLiveEngineDoesNotDrop(t *testing.T) {
 	}
 }
 
-// A first turn THIS process watches (started here, or re-adopted) is never touched,
-// engine dead or not.
 func TestLostFirstIgnoresFollowedTurn(t *testing.T) {
 	z, _, _ := resumeBench(t)
 	r, unread := conversationFirst(t, z, "sess_suivi", 4000000123, "d9")
@@ -137,8 +122,6 @@ func TestLostFirstIgnoresFollowedTurn(t *testing.T) {
 	}
 }
 
-// End to end: the frozen conversation of the observed case starts again on its next
-// wake-up — Odea's message and the instruction go through the resumed engine.
 func TestLostFirstConversationRestarts(t *testing.T) {
 	fake := newFakeEngine()
 	z, l, r := holdBench(t, fake)
@@ -160,7 +143,6 @@ func TestLostFirstConversationRestarts(t *testing.T) {
 	}
 }
 
-// The polling states the real state: no more "live engine" when there is none.
 func TestPulseSaysRealState(t *testing.T) {
 	fake := newFakeEngine()
 	z, l, r := holdBench(t, fake)
@@ -190,8 +172,6 @@ func TestPulseSaysRealState(t *testing.T) {
 	}
 }
 
-// Each relay has its own scope name: an orphan left in an old scope no longer blocks
-// the directory.
 func TestRelayUnitUnique(t *testing.T) {
 	a, b := relayUnit("/home/x/agora"), relayUnit("/home/x/agora")
 	if a == b {
@@ -204,7 +184,6 @@ func TestRelayUnitUnique(t *testing.T) {
 	}
 }
 
-// The instruction file is kept at 0600, under a 0700 directory, and disappears.
 func TestInstructionKeptAndForgotten(t *testing.T) {
 	z, _, _ := resumeBench(t)
 	z.keepInstruction("sess_c", "texte")

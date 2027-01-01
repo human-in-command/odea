@@ -11,10 +11,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestInstallationAccountsMigration000047 upgrades a populated database from
-// pre-000047, re-runs 000047 to verify idempotency, and pins all new columns,
-// CHECK constraints, provider-scoped overrides PK, and installation_accounts
-// backfill + cascade behavior (#462).
+// Pins the installation_accounts backfill and cascade (#462).
 func TestInstallationAccountsMigration000047(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -66,9 +63,7 @@ func TestInstallationAccountsMigration000047(t *testing.T) {
 		t.Fatalf("seed user_level_overrides: %v", err)
 	}
 
-	// Apply up to 000115 first to verify 000047 itself populated
-	// installation_accounts while keeping installations.tool_account_id, then
-	// complete the remaining migrations (including 000116) for the repo checks.
+	// Stop at 000115 so 000047's backfill is checked while installations.tool_account_id still exists.
 	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000116_")); err != nil {
 		t.Fatalf("migrate 000047: %v", err)
 	}
@@ -80,7 +75,6 @@ func TestInstallationAccountsMigration000047(t *testing.T) {
 		t.Fatalf("re-run 000047: %v", err)
 	}
 
-	// 1. Backfill populated installation_accounts while keeping installations.tool_account_id.
 	var backfilledCount int
 	var backfilledModels string
 	if err := pool.QueryRow(ctx, `
@@ -98,7 +92,6 @@ func TestInstallationAccountsMigration000047(t *testing.T) {
 		t.Fatalf("migrate post-000114: %v", err)
 	}
 
-	// 2. tool_accounts defaults and CHECK constraints ('local' type, billing_tier).
 	var tier string
 	var prefTool *string
 	if err := pool.QueryRow(ctx, `SELECT billing_tier, preferred_tool FROM tool_accounts WHERE id = $1`, accountID).Scan(&tier, &prefTool); err != nil || tier != "paid" || prefTool != nil {
@@ -125,7 +118,6 @@ func TestInstallationAccountsMigration000047(t *testing.T) {
 		t.Fatal("invalid tool_accounts.billing_tier accepted")
 	}
 
-	// 3. tool_account_choices accepts 'auto_pick' and keeps all 4 existing kinds.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_by)
 		VALUES ($1, 'auto_pick', 'confirmed', 'tiers-owner'),
@@ -142,7 +134,6 @@ func TestInstallationAccountsMigration000047(t *testing.T) {
 		t.Fatal("invalid tool_account_choices.kind accepted")
 	}
 
-	// 4. user_level_overrides PK includes provider: existing row survives and two providers coexist.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO user_level_overrides (owner_user_id, tool, provider, model_id, rank)
 		VALUES ($1, 'opencode', 'opencode', 'free', 30),
@@ -155,7 +146,6 @@ func TestInstallationAccountsMigration000047(t *testing.T) {
 		t.Fatalf("user_level_overrides count = %d (err=%v), want 3 ('', opencode, openrouter)", ovCount, err)
 	}
 
-	// 5. installation_accounts CHECK constraints (max_slots > 0, available_slots >= 0, status enum).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO installation_accounts (installation_id, tool_account_id, max_slots)
 		VALUES ($1, $2, 0)
@@ -181,7 +171,6 @@ func TestInstallationAccountsMigration000047(t *testing.T) {
 		t.Fatalf("insert valid installation_accounts row: %v", err)
 	}
 
-	// Repository round-trip reads new fields and hydrates inst.Accounts (including available_slots = 0).
 	orch := postgres.NewOrchestrationRepo(pool)
 	accs, err := orch.ListToolAccountsByOwner(ctx, userID)
 	if err != nil || len(accs) != 2 {

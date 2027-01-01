@@ -36,14 +36,12 @@ func TestBatch8WireParity(t *testing.T) {
 		conn := "connector"
 		note := "A < B & C"
 
-		// 1. All absent (sessionToJSON default)
 		oldAbsent, _ := json.Marshal(oldSessionJSON{ID: 1})
 		newAbsent, _ := json.Marshal(newSessionSubset{ID: 1})
 		if string(newAbsent) != string(oldAbsent) {
 			t.Fatalf("absent = %s, want %s", newAbsent, oldAbsent)
 		}
 
-		// 2. Connector meta present with nil deliverer + nil measured_at -> explicit null
 		oldMetaNil := oldSessionJSON{ID: 2}
 		oldMetaNil.Deliverer, _ = json.Marshal((*string)(nil))
 		oldMetaNil.MeasuredAt, _ = json.Marshal(testhttp.NullableTime(nil))
@@ -58,7 +56,6 @@ func TestBatch8WireParity(t *testing.T) {
 			t.Fatalf("meta nil = %s, want %s", gotNil, wantNil)
 		}
 
-		// 3. Connector meta missing (else branch) -> explicit null
 		oldElse := oldSessionJSON{ID: 3, Deliverer: json.RawMessage("null"), MeasuredAt: json.RawMessage("null")}
 		newElse := newSessionSubset{ID: 3, Deliverer: httpx.OptNull[string](), MeasuredAt: httpx.OptNull[string]()}
 		wantElse, _ := json.Marshal(oldElse)
@@ -67,7 +64,6 @@ func TestBatch8WireParity(t *testing.T) {
 			t.Fatalf("else = %s, want %s", gotElse, wantElse)
 		}
 
-		// 4. Full values with odd timezone (+05:30) and < & characters
 		oldFull := oldSessionJSON{ID: 4}
 		oldFull.Deliverer, _ = json.Marshal(&conn)
 		oldFull.MeasuredAt, _ = json.Marshal(testhttp.NullableTime(&ts))
@@ -103,7 +99,6 @@ func TestBatch8WireParity(t *testing.T) {
 				t.Fatalf("secret_like(%s) = %s, want %s", in, got, want)
 			}
 		}
-		// Per-element decoding does not discard valid strings when an invalid element is present.
 		gotMixed, _ := json.Marshal(httpx.DecodeStringSlice([]byte(`["sk-1",123,"tok"]`)))
 		if string(gotMixed) != `["sk-1","tok"]` {
 			t.Fatalf("mixed secret_like = %s, want [\"sk-1\",\"tok\"]", gotMixed)

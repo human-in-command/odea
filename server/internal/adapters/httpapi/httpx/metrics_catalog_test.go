@@ -70,7 +70,6 @@ func TestBuildSessionMetricsViewPercentAndFlags(t *testing.T) {
 		t.Fatalf("expected fresh in_turn=true, got %v", m.InTurn)
 	}
 
-	// Cumulative tool (cursor-agent) must never emit percent.
 	cumRaw := BuildSessionMetricsView(now, SessionMetricsInput{
 		Model:       strPtr("claude-opus-5-5"),
 		AgentType:   "cursor-agent",
@@ -85,7 +84,6 @@ func TestBuildSessionMetricsViewPercentAndFlags(t *testing.T) {
 		t.Fatalf("expected cumulative with nil percent, got %+v", cum)
 	}
 
-	// Failed metric returns failure shape with nil gauge fields.
 	failRaw := BuildSessionMetricsView(now, SessionMetricsInput{
 		Model:      strPtr("gemini-4-neon-medium"),
 		AgentType:  "gemini",
@@ -102,9 +100,7 @@ func TestBuildSessionMetricsViewPercentAndFlags(t *testing.T) {
 	}
 }
 
-// TestSessionMetricsWireShapes pins the exact JSON keys of both metrics shapes:
-// the measured one carries all seventeen keys, the failed one only the eight
-// shared ones — the wire must not drift between them.
+// Pins the exact JSON keys of both metrics shapes: the wire must not drift between them.
 func TestSessionMetricsWireShapes(t *testing.T) {
 	now := time.Date(2026, 12, 2, 13, 30, 0, 0, time.UTC)
 	measuredAt := now.Add(-30 * time.Second)
@@ -159,7 +155,6 @@ func TestSessionMetricsWireShapes(t *testing.T) {
 		}
 	}
 
-	// A nil view encodes to null, like the former nil map value.
 	if nb, _ := json.Marshal(BuildSessionMetricsView(now, SessionMetricsInput{})); string(nb) != "null" {
 		t.Fatalf("empty metrics view = %s, want null", nb)
 	}
@@ -167,8 +162,6 @@ func TestSessionMetricsWireShapes(t *testing.T) {
 
 func strPtr(s string) *string { return &s }
 
-// TestBuildSessionMetricsViewContextMaxFromCatalog tests that when ContextMax is nil,
-// the value is resolved from the model catalog and the provenance fields are populated.
 func TestBuildSessionMetricsViewContextMaxFromCatalog(t *testing.T) {
 	now := time.Date(2026, 12, 2, 13, 30, 0, 0, time.UTC)
 	measuredAt := now.Add(-30 * time.Second)
@@ -178,9 +171,8 @@ func TestBuildSessionMetricsViewContextMaxFromCatalog(t *testing.T) {
 		Model:       strPtr("gemini-2.5-pro"),
 		AgentType:   "gemini",
 		ContextUsed: &used,
-		// ContextMax is nil → should be resolved from catalog
-		MeasuredAt: &measuredAt,
-		InTurn:     boolPtr(true),
+		MeasuredAt:  &measuredAt,
+		InTurn:      boolPtr(true),
 	})
 	m, ok := raw.(SessionMetricsMeasured)
 	if !ok {
@@ -203,8 +195,6 @@ func TestBuildSessionMetricsViewContextMaxFromCatalog(t *testing.T) {
 	}
 }
 
-// TestBuildSessionMetricsViewContextMaxDeclaredNeverOverwritten tests that a
-// declared context_max from the connector is never overwritten by the catalog.
 func TestBuildSessionMetricsViewContextMaxDeclaredNeverOverwritten(t *testing.T) {
 	now := time.Date(2026, 12, 2, 13, 30, 0, 0, time.UTC)
 	measuredAt := now.Add(-30 * time.Second)

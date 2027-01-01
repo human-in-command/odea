@@ -8,10 +8,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Event represents a single real-time notification broadcast on a channel.
-// Payload must stay compact (< 7 KB) so PostgreSQL NOTIFY (8 KB limit) and
-// Valkey Pub/Sub share identical semantics; carry IDs and small deltas, never
-// full document bodies.
+// Payloads stay under 7 KB, the PostgreSQL NOTIFY limit (8 KB), so NOTIFY and Valkey Pub/Sub behave alike:
+// carry IDs and small deltas, never document bodies.
 type Event struct {
 	Channel    string
 	Type       string
@@ -19,10 +17,8 @@ type Event struct {
 	OccurredAt time.Time
 }
 
-// Subscription delivers events for one or more channels until Close is called
-// or the parent context is cancelled. Events is also closed when the bus loses
-// its connection, since events may have been missed: the caller reads durable
-// state again and subscribes anew.
+// Events also closes when the bus loses its connection, since events may be missed:
+// the caller reloads durable state and subscribes anew.
 type Subscription interface {
 	Events() <-chan Event
 	Close() error
@@ -36,8 +32,7 @@ type EventBus interface {
 	Subscribe(ctx context.Context, channels ...string) (Subscription, error)
 }
 
-// NewEvent is the bus event of a typed live event: the payload names the type.
-// Channel is empty when the caller sends one event to several channels.
+// Channel is empty when one event goes to several channels.
 func NewEvent(live domain.LiveEvent, channel string, at time.Time) (Event, error) {
 	raw, err := json.Marshal(live)
 	if err != nil {

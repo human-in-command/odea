@@ -73,8 +73,6 @@ func ShippedModelCatalog() *ModelCatalog {
 	return shippedCatalogVal
 }
 
-// ActiveModelCatalog returns the active immutable catalog snapshot (shipped defaults
-// or shipped defaults merged with instance overrides).
 func ActiveModelCatalog() *ModelCatalog {
 	if c := activeCatalog.Load(); c != nil {
 		return c
@@ -133,17 +131,12 @@ func readShippedBundle(fsys fs.FS) (catalogRawBundle, error) {
 	}, nil
 }
 
-// LoadInstanceCatalog loads optional catalog/*.json override files from fsys,
-// merges valid files over shipped defaults, and activates the resulting snapshot.
-// Invalid files are ignored whole and reported in the returned errors.
 func LoadInstanceCatalog(fsys fs.FS) []error {
 	cat, problems := LoadModelCatalogFromFS(fsys)
 	activeCatalog.Store(cat)
 	return problems
 }
 
-// LoadModelCatalogFromFS loads and merges optional catalog/*.json override files
-// from fsys over the shipped catalog without mutating global active state.
 func LoadModelCatalogFromFS(fsys fs.FS) (*ModelCatalog, []error) {
 	shipped := ShippedModelCatalog()
 	if fsys == nil {

@@ -12,7 +12,6 @@ type chunk struct {
 	s    string
 }
 
-// versionKey follows `version_cle`.
 func versionKey(v string) []chunk {
 	var out []chunk
 	for _, p := range regexp.MustCompile(`[._+~-]`).Split(strings.TrimSpace(v), -1) {

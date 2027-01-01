@@ -1,14 +1,8 @@
 package installation
 
-// The tools' `agora` skill (contract.AgoraSkill).
-//
-// Finding (on a Windows machine): an old `~/.claude/skills/agora/SKILL.md`
-// skill described the v1 API (`/conversations`, `/ack`, `X-Agora-Agent`,
-// `~/.config/agora/token`); it is the first documentation an agent reads,
-// and the installation did not touch it.
-//
-//   - An `agora` skill whose SKILL.md names a v1 route (and no /v2/ route) is an element of the old installation: proposed for removal, nothing ticked, files listed one by one, a link never followed, a file that appeared after the list kept (same safeguards as the rest of the old installation).
-//   - No skill is installed any more (the owner's decision), for any tool; the welcome sheet injected by the hook shim refers to `agora help`, the same way for all. The minimal skill the installer used to set is removed, recognized by its exact content (MinimalSkillInstalled); a user's skill, or ours modified since, is never touched.
+// The tools' `agora` skill was the first doc an agent read. An old v1 one (naming a v1
+// route and no /v2/ route) is proposed for removal, nothing ticked, links never followed.
+// The minimal skill is removed only when its exact content matches: a modified one stays.
 
 import (
 	"fmt"
@@ -24,9 +18,9 @@ import (
 )
 
 type NamedSkill struct {
-	Name   string // claude
-	Label  string // Claude Code
-	Folder string // ~/.claude/skills/agora
+	Name   string
+	Label  string
+	Folder string
 }
 
 // MinimalSkillMark: the line of the skill the installer used to set; on
@@ -37,14 +31,11 @@ const MinimalSkillMark = "<!-- agora installer : skill minimal -->"
 // carried a parenthesized suffix: those skills are still on machines.
 var minimalSkillMarkRe = regexp.MustCompile(`<!-- agora installer : skill minimal(?: \([^)\n]*\))? -->`)
 
-// routesV1: what only a v1 API skill names (the list lives with the patterns
-// of the old Agora, stale.V1Routes).
 var routesV1 = stale.V1Routes
 
-// identiteV1: the identity in the body of the message, which the v2 server
-// refuses with a 422. Two forms, which only exist in the old skill: its
-// opening sentence, or a JSON body carrying both the keys "author" and
-// "machine" (or "project"). A single key is not enough.
+// Identity in the body of a message, refused with a 422 by the v2 server. Only the old
+// skill has it: its opening sentence, or a JSON body with both keys `author` and
+// `machine` (or `project`); a single key is not enough.
 var (
 	v1IdentityPhrase = "Your identity on Agora has"
 	authorKey        = regexp.MustCompile(`"author"\s*:`)
@@ -56,11 +47,9 @@ func identityInBody(contents string) bool {
 		(authorKey.MatchString(contents) && contextKey.MatchString(contents))
 }
 
-// V1Skill: does the content of a SKILL.md describe the v1 API? It names one
-// of its routes, or prescribes the identity in the body of the message. A
-// skill that names /v2/ or /api/v3/ routes is not one (an old v2 skill may say
-// "il n'y a plus de /conversations" and quote "author" to forbid it);
-// neither is the minimal skill.
+// A skill that names /v2/ or /api/v3/ routes is not v1, even if it quotes a v1 route to
+// forbid it: an old v2 skill says `/conversations` no longer exists. The minimal skill
+// is not v1 either.
 func V1Skill(contents string) bool {
 	if minimalSkillMarkRe.MatchString(contents) || strings.Contains(contents, "/v2/") ||
 		strings.Contains(contents, "/api/v3/") {
@@ -74,10 +63,6 @@ func V1Skill(contents string) bool {
 	return identityInBody(contents)
 }
 
-// MinimalSkill: the SKILL.md of the minimal skill, kept as the reference
-// (no installer sets it any more) and to recognize it. `url`: the Agora
-// address of this installation. The form the installers set is recognized
-// too: formerMinimalSkill.
 func MinimalSkill(url string) string {
 	url = strings.TrimRight(url, "/")
 	return `---
@@ -103,11 +88,9 @@ says what to do.
 `
 }
 
-// formerMinimalSkill: the skill the installers set before the texts went
-// English, word for word. No installer sets it any more, but it is still on
-// machines: recognized, so that the installation and the uninstall remove it
-// (MinimalSkillInstalled). Never edit: one character changed and the skill
-// stays, taken for one modified by its user.
+// The skill the installers set before the texts went English, kept word for word: it is
+// still on machines. Never edit it: one changed character and it is taken for a skill
+// its user modified, so it stays.
 func formerMinimalSkill(url string) string {
 	url = strings.TrimRight(url, "/")
 	return `---
@@ -133,13 +116,11 @@ toujours quoi faire.
 `
 }
 
-// skillRoutes: the end of the line that gives the address of the
-// specification, in each of the forms the skill had (the current one first).
-// MinimalSkillInstalled finds the address between "`GET " and one of them.
+// Endings of the line that gives the specification address, one per form the skill
+// had on machines; the current one comes first.
 var skillRoutes = []string{"/api/v3/capabilities.md`", "/v2/capabilities.md`"}
 
-// readSkill: the SKILL.md of `dossier`, only if it is an ordinary file (a
-// link is never read). ok false: missing, link or unreadable.
+// Reads the SKILL.md only if it is an ordinary file: a link is never followed.
 func readSkill(folder string) (string, bool) {
 	f := filepath.Join(folder, "SKILL.md")
 	st, err := os.Lstat(f)
@@ -153,11 +134,9 @@ func readSkill(folder string) (string, bool) {
 	return string(b), true
 }
 
-// detectSkill: a v1 `agora` skill of the tool, its files listed one by one
-// (WalkDir does not follow links). Read only. Also an `agora` skill that
-// contains a pattern of the old Agora (stale.Patterns) — an old v2 skill may
-// quote `/v2/` next to `agora-hook` and `~/.config/agora/token`, which V1Skill
-// lets pass. A SKILL.md without a pattern or v1 mark is never proposed.
+// An old v2 skill may quote /v2/ next to a pattern of the old Agora, which V1Skill lets
+// pass, so such skills are also detected by pattern. Read only; a SKILL.md with neither
+// a pattern nor a v1 mark is never proposed.
 func detectSkill(s NamedSkill, a *LegacyInstall) {
 	st, err := os.Lstat(s.Folder)
 	if err != nil {
@@ -202,10 +181,8 @@ func detectSkill(s NamedSkill, a *LegacyInstall) {
 		Detail: summarizeList(shown) + "\neach session's welcome sheet points to odea help"})
 }
 
-// MinimalSkillInstalled: is `contents`, byte for byte, a minimal skill set by
-// an installer (for the Agora address it quotes)? The mark of an earlier
-// installer counts as the current one. Recognized: the form the installers
-// set (formerMinimalSkill), and the reference one.
+// Byte-for-byte match only, for a skill set by an installer at the Agora address it
+// quotes. The mark of an earlier installer counts too.
 func MinimalSkillInstalled(contents string) bool {
 	const before = "`GET "
 	i := strings.Index(contents, before)
@@ -226,12 +203,11 @@ func MinimalSkillInstalled(contents string) bool {
 	return false
 }
 
-// RemoveMinimalSkill: the minimal skill, only if it is ours as set
-// (MinimalSkillInstalled); the folder only if it is left empty. "": nothing to
-// remove; ours modified since is kept, and the line says so.
+// Removes the minimal skill only if it is ours as set, and its folder only if left empty:
+// a skill modified since is kept, and the returned line says so.
 func RemoveMinimalSkill(folder string) (string, error) {
 	if st, err := os.Lstat(folder); err != nil || !st.IsDir() {
-		return "", nil // missing, link (never followed) or not a folder
+		return "", nil
 	}
 	contents, ok := readSkill(folder)
 	if !ok || !minimalSkillMarkRe.MatchString(contents) {
@@ -244,7 +220,7 @@ func RemoveMinimalSkill(folder string) (string, error) {
 	if err := os.Remove(f); err != nil {
 		return "", err
 	}
-	_ = os.Remove(folder) // only if it is empty
+	_ = os.Remove(folder)
 	return "agora skill removed: " + f + " (installed by a previous release; the welcome sheet points to odea help)", nil
 }
 
@@ -258,10 +234,8 @@ func toolSkills(l []contract.Tool) []NamedSkill {
 	return out
 }
 
-// LegacySkills: where to look for a v1/v2 `agora` skill, besides the tools
-// implementing contract.AgoraSkill: Cursor (`~/.cursor/skills/agora`). Codex,
-// Gemini…: no path attested in the code or the documentation, so nothing.
-// Detection only.
+// Looks in Cursor's folder only, the other tools having no attested path. Detection only:
+// nothing is removed here.
 func LegacySkills(home string) []NamedSkill {
 	if home == "" {
 		return nil
@@ -269,10 +243,8 @@ func LegacySkills(home string) []NamedSkill {
 	return []NamedSkill{{Name: "cursor", Label: "Cursor", Folder: filepath.Join(home, ".cursor", "skills", "agora")}}
 }
 
-// removeMinimalSkill: the installation step — the minimal skill an earlier
-// installation set, removed for each tool that has a folder for it, selected
-// or not. Nothing to remove: no step. A failure does not stop the
-// installation.
+// Removes the minimal skill for every tool with a folder for it, selected or not. A
+// failure is reported and does not stop the installation.
 func (in *installation) removeMinimalSkill(av *Progress) {
 	for _, s := range toolSkills(theTools(in.o.Computer)) {
 		l, err := RemoveMinimalSkill(s.Folder)

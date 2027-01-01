@@ -1,8 +1,5 @@
 package postgres
 
-// OrchestrationRepo handoffs: creation, reads by session, owner or action, note
-// updates, auto-handoff guards and session breadcrumbs.
-
 import (
 	"context"
 	"errors"

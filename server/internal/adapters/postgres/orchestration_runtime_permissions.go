@@ -1,8 +1,5 @@
 package postgres
 
-// Orchestration runtime permissions: permission requests and audit, reconnect
-// streams and machine tokens.
-
 import (
 	"context"
 	"errors"

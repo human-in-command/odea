@@ -36,9 +36,6 @@ type SessionRuntimeRow struct {
 	HasDisconnection          bool
 }
 
-// LookupAgentIdentities reads the agents and sessions a view refers to, with
-// everything their runtime state needs: deliverers, metrics, models, outages
-// and presence.
 func (rd *ReadModel) LookupAgentIdentities(ctx context.Context, viewerUserID int64, agentIDs []int64, sessionIDs []int64) (map[int64]AgentIdentityRow, map[int64]SessionRuntimeRow) {
 	agents := make(map[int64]AgentIdentityRow)
 	sessInfo := make(map[int64]SessionRuntimeRow)
@@ -55,9 +52,6 @@ func (rd *ReadModel) LookupAgentIdentities(ctx context.Context, viewerUserID int
 	return agents, sessInfo
 }
 
-// LookupThreadListIdentities fetches only the agent and session fields needed
-// by thread list views (skipping session_deliverers, session_metrics, and
-// installation model windows).
 func (rd *ReadModel) LookupThreadListIdentities(ctx context.Context, viewerUserID int64, agentIDs []int64, sessionIDs []int64) (map[int64]AgentIdentityRow, map[int64]SessionRuntimeRow) {
 	agents := make(map[int64]AgentIdentityRow, len(agentIDs))
 	sessInfo := make(map[int64]SessionRuntimeRow, len(sessionIDs))
@@ -73,8 +67,6 @@ func (rd *ReadModel) LookupThreadListIdentities(ctx context.Context, viewerUserI
 	return agents, sessInfo
 }
 
-// loadAgentIdentityRows reads the agents into agents; the public name of the
-// ones that belong to someone else is resolved apart.
 func (rd *ReadModel) loadAgentIdentityRows(ctx context.Context, viewerUserID int64, agentIDs []int64, agents map[int64]AgentIdentityRow) {
 	if len(agentIDs) == 0 {
 		return
@@ -115,8 +107,6 @@ func (rd *ReadModel) loadAgentIdentityRows(ctx context.Context, viewerUserID int
 	}
 }
 
-// loadSessionRuntimeRows reads the sessions with their runtime state into
-// sessInfo and returns the machines they run on.
 func (rd *ReadModel) loadSessionRuntimeRows(ctx context.Context, sessionIDs []int64, sessInfo map[int64]SessionRuntimeRow) []int64 {
 	rows, err := rd.Messaging.ListSessionRuntimeRows(ctx, sessionIDs)
 	if err != nil {
@@ -158,8 +148,6 @@ func (rd *ReadModel) loadSessionRuntimeRows(ctx context.Context, sessionIDs []in
 	return machIDs
 }
 
-// addSessionMachineState marks the sessions whose tool is in an outage on
-// their machine and gives them the models their installation declares.
 func (rd *ReadModel) addSessionMachineState(ctx context.Context, machIDs []int64, sessInfo map[int64]SessionRuntimeRow) {
 	if len(machIDs) == 0 {
 		return
@@ -178,7 +166,6 @@ func (rd *ReadModel) addSessionMachineState(ctx context.Context, machIDs []int64
 	}
 }
 
-// loadSessionListRows reads only what thread lists need of a session.
 func (rd *ReadModel) loadSessionListRows(ctx context.Context, sessionIDs []int64, sessInfo map[int64]SessionRuntimeRow) {
 	rows, err := rd.Messaging.ListSessionListRows(ctx, sessionIDs)
 	if err != nil {
@@ -196,7 +183,6 @@ func (rd *ReadModel) loadSessionListRows(ctx context.Context, sessionIDs []int64
 	}
 }
 
-// addSessionPresences gives the sessions their presence.
 func (rd *ReadModel) addSessionPresences(ctx context.Context, sessionIDs []int64, sessInfo map[int64]SessionRuntimeRow) {
 	for sid, p := range GetSessionPresences(ctx, rd.Ephemeral, sessionIDs) {
 		if sr, ok := sessInfo[sid]; ok {
@@ -227,8 +213,6 @@ func (rd *ReadModel) LoadActiveToolOutages(ctx context.Context, machineIDs []int
 	return out
 }
 
-// ApplySessionRuntimeToIdent copies session code, role, model, and subscription
-// fields from a SessionRuntimeRow onto an AgentIdentityRow when sid is present.
 func ApplySessionRuntimeToIdent(ident *AgentIdentityRow, sid *int64, sessMap map[int64]SessionRuntimeRow) {
 	if ident == nil || sid == nil {
 		return

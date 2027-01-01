@@ -1,10 +1,6 @@
 package turnspine
 
-// Prompt sizing within the system argument limit (MaxPrompt), ensuring no
-// content is ever silently truncated without a pointer to read the rest.
-// Shared by the turn-based adapters (vibe, pi, dsh): the first prompt of a
-// spawn (FirstPrompt) and the batching of the queued messages
-// (BatchThatFits), over the queue's Entry.
+// Content is never silently truncated: a cut prompt carries a pointer to the rest.
 
 import (
 	"fmt"
@@ -36,8 +32,7 @@ func PromptUnit(goos string) string {
 	return "bytes"
 }
 
-// CleanPrompt: non-empty, NUL-free, never starting with `-` (never parsed as
-// an option).
+// Non-empty, NUL-free, and never starting with `-` (it would be parsed as an option).
 func CleanPrompt(text string) string {
 	t := NeutralizeMarkers(strings.ReplaceAll(text, "\x00", ""))
 	if strings.TrimSpace(t) == "" {

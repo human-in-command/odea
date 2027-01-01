@@ -52,7 +52,6 @@ func TestStaticSPARootsAndGuestSubpaths(t *testing.T) {
 	ts := httptest.NewServer(router)
 	defer ts.Close()
 
-	// SPA roots must serve index.html on direct navigation / F5 reload.
 	for _, path := range []string{"/admin-token", "/admin-token/setup", "/document", "/document/42/7"} {
 		resp, err := http.Get(ts.URL + path)
 		if err != nil {
@@ -68,7 +67,6 @@ func TestStaticSPARootsAndGuestSubpaths(t *testing.T) {
 		}
 	}
 
-	// Exact guest gateway paths serve the guest shell.
 	for _, path := range []string{"/guest", "/guest/", "/passerelle", "/passerelle/"} {
 		resp, err := http.Get(ts.URL + path)
 		if err != nil {
@@ -84,7 +82,6 @@ func TestStaticSPARootsAndGuestSubpaths(t *testing.T) {
 		}
 	}
 
-	// Unknown guest/passerelle subpaths must return 404 JSON rather than the guest shell.
 	for _, path := range []string{"/guest/unknown", "/guest/foo/bar", "/passerelle/unknown"} {
 		resp, err := http.Get(ts.URL + path)
 		if err != nil {
@@ -231,7 +228,6 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 		return resp, out
 	}
 
-	// Setup admin user and interface cookie.
 	setupResp, setupOut := doReq(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
@@ -260,7 +256,6 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 		t.Fatalf("lookup default team id: %v", err)
 	}
 
-	// Create machine, token, agent, and active session for agent-route testing.
 	var machID, agentID, sessID int64
 	machToken := "test-machine-token-route-parity"
 	if err := pool.QueryRow(ctx, `
@@ -293,30 +288,24 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 		t.Fatalf("lookup session agent_id: %v", err)
 	}
 
-	// 1. Test PUT /api/v3/ui/network/color (slot, custom hex, validation, reset to slot).
 	t.Run("UINetworkColor", func(t *testing.T) {
-		// Reject missing both slot and color.
 		resp, _ := doReq(http.MethodPut, "/api/v3/ui/network/color", map[string]any{"repo": "alpha"}, opCookie, nil)
 		if resp.StatusCode != http.StatusUnprocessableEntity && resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("expected 4xx when both slot and color are missing, got %d", resp.StatusCode)
 		}
-		// Reject both slot and color set.
 		resp, _ = doReq(http.MethodPut, "/api/v3/ui/network/color", map[string]any{"repo": "alpha", "slot": 2, "color": "#112233"}, opCookie, nil)
 		if resp.StatusCode != http.StatusUnprocessableEntity && resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("expected 4xx when both slot and color are set, got %d", resp.StatusCode)
 		}
-		// Reject out-of-range slot.
 		resp, _ = doReq(http.MethodPut, "/api/v3/ui/network/color", map[string]any{"repo": "alpha", "slot": 20}, opCookie, nil)
 		if resp.StatusCode != http.StatusUnprocessableEntity && resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("expected 4xx for slot=20, got %d", resp.StatusCode)
 		}
-		// Reject malformed hex color.
 		resp, _ = doReq(http.MethodPut, "/api/v3/ui/network/color", map[string]any{"repo": "alpha", "color": "not-a-color"}, opCookie, nil)
 		if resp.StatusCode != http.StatusUnprocessableEntity && resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("expected 4xx for invalid color, got %d", resp.StatusCode)
 		}
 
-		// Set palette slot.
 		resp, out := doReq(http.MethodPut, "/api/v3/ui/network/color", map[string]any{"repo": "alpha", "slot": 5}, opCookie, nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("PUT slot status=%d body=%v", resp.StatusCode, out)
@@ -325,7 +314,6 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 			t.Fatalf("unexpected slot response: %v", out)
 		}
 
-		// Set custom hex color (normalized to lowercase; keeps existing slot as fallback).
 		resp, out = doReq(http.MethodPut, "/api/v3/ui/network/color", map[string]any{"repo": "alpha", "color": "#AA11BB"}, opCookie, nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("PUT color status=%d body=%v", resp.StatusCode, out)
@@ -342,7 +330,6 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 			t.Fatalf("unexpected repo_colors row: slot=%d color=%v", dbSlot, dbColor)
 		}
 
-		// Setting a slot clears the custom hex color.
 		resp, out = doReq(http.MethodPut, "/api/v3/ui/network/color", map[string]any{"repo": "alpha", "slot": 3}, opCookie, nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("PUT reset slot status=%d body=%v", resp.StatusCode, out)
@@ -355,7 +342,6 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 		}
 	})
 
-	// 2. Test POST /api/v3/requests/{message_id}/take and /release.
 	t.Run("UIAnnouncementTakeAndRelease", func(t *testing.T) {
 		var threadID, msgID int64
 		if err := pool.QueryRow(ctx, `
@@ -379,7 +365,6 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 			t.Fatalf("insert announcement: %v", err)
 		}
 
-		// Take as the UI operator.
 		takeResp, takeOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/take", msgID), nil, opCookie, nil)
 		if takeResp.StatusCode != http.StatusOK {
 			t.Fatalf("take status=%d body=%v", takeResp.StatusCode, takeOut)
@@ -392,13 +377,11 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 			t.Fatalf("unexpected take announcement payload: %v", ann)
 		}
 
-		// Second take returns 409 Conflict.
 		dupResp, _ := doReq(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/take", msgID), nil, opCookie, nil)
 		if dupResp.StatusCode != http.StatusConflict {
 			t.Fatalf("expected 409 on duplicate take, got %d", dupResp.StatusCode)
 		}
 
-		// Release as the UI operator.
 		relResp, relOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/release", msgID), nil, opCookie, nil)
 		if relResp.StatusCode != http.StatusOK {
 			t.Fatalf("release status=%d body=%v", relResp.StatusCode, relOut)
@@ -412,7 +395,6 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 		}
 	})
 
-	// 3. Test POST /api/v3/threads/{thread_id}/open-to-team (agent route).
 	t.Run("AgentOpenThreadToTeam", func(t *testing.T) {
 		var threadID int64
 		if err := pool.QueryRow(ctx, `
@@ -440,19 +422,16 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 			"X-Odea-Session": sessCode,
 		}
 
-		// Unauthenticated request must fail with 401.
 		unauthResp, _ := doReq(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/open-to-team", threadID), map[string]any{"confirm": true}, nil, nil)
 		if unauthResp.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("expected 401 without auth, got %d", unauthResp.StatusCode)
 		}
 
-		// Missing confirmation returns 409.
 		noConfirmResp, _ := doReq(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/open-to-team", threadID), map[string]any{"confirm": false}, nil, agentHeaders)
 		if noConfirmResp.StatusCode != http.StatusConflict {
 			t.Fatalf("expected 409 without confirm, got %d", noConfirmResp.StatusCode)
 		}
 
-		// Confirmed request opens the thread to the team.
 		okResp, okOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/open-to-team", threadID), map[string]any{"confirm": true}, nil, agentHeaders)
 		if okResp.StatusCode != http.StatusOK {
 			t.Fatalf("agent open-to-team status=%d body=%v", okResp.StatusCode, okOut)

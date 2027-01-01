@@ -1,9 +1,8 @@
 package installation
 
-// Enrollment: by the installation code (button "Connect a machine",
-// `POST /api/v3/enroll/installation`), or by the old short code (`/api/v3/enroll`
-// then `/api/v3/enroll/token`, approved by the user), like `agora-enroll`. The
-// token is never displayed: it goes straight into ~/.odea/jeton (0600).
+// Enrollment by the installation code (`POST /api/v3/enroll/installation`) or by the old
+// short code (`/api/v3/enroll`, then `/api/v3/enroll/token`, approved by the user). The
+// token is never displayed: it goes straight to ~/.odea/jeton (0600).
 
 import (
 	"bytes"
@@ -20,8 +19,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// DefaultURL: empty by default (the address comes from --url,
-// ~/.odea/config.json or ODEA_URL).
 const DefaultURL = ""
 
 type postReply struct {
@@ -29,9 +26,6 @@ type postReply struct {
 	refusal *api.Refusal
 }
 
-// post: a JSON POST without a token (installation code, short code),
-// through api.Request (a single point of HTTP execution, no more
-// `http.Client` copied here).
 func post(url, path string, body any) (int, postReply, error) {
 	b, _ := json.Marshal(body)
 	status, raw, err := api.Request("POST", strings.TrimRight(url, "/")+path, bytes.NewReader(b),
@@ -81,11 +75,8 @@ func decodeRawFloat(raw json.RawMessage) (float64, bool) {
 	return f, true
 }
 
-// enrollmentRefusal: the old type `ErreurAgora` (which duplicated *api.Refusal)
-// is merged into *api.Refusal; only the text displayed to the agent (`agora
-// enroler : <err>`) is kept identical ("refus <code> (<status>) : <why> →
-// <what to do>"), different from api.Refusal.Error() ("HTTP <status> <code> :
-// <why>"). errors.As(&r) returns the *api.Refusal.
+// The text shown to the agent keeps the old `agora enroler` wording, which differs from
+// api.Refusal.Error(). errors.As still returns the *api.Refusal.
 type enrollmentRefusal struct{ *api.Refusal }
 
 func (r enrollmentRefusal) Error() string {
@@ -135,9 +126,7 @@ func decodeInstallationEnroll(raw []byte) (string, string, string, error) {
 	return tokenResult(decodeRawString(fallback.Token), decodeRawString(fallback.Machine), decodeRawString(fallback.PublicationKey))
 }
 
-// ExchangeCode: the installation code against the token (only once). Returns
-// the token (to be written right away, never displayed), the name of the
-// enrolled machine and the announced Ed25519 public key ("" if missing).
+// The code is exchanged only once. The token is written right away, never displayed.
 func ExchangeCode(url, code, name string) (string, string, string, error) {
 	body := struct {
 		Code    string `json:"code"`
@@ -153,8 +142,6 @@ func ExchangeCode(url, code, name string) (string, string, string, error) {
 	return decodeInstallationEnroll(rep.raw)
 }
 
-// ErrNoAccount: the short code only enrolls for a named account (the one
-// that will approve it), and nothing gives it.
 var ErrNoAccount = errors.New("short code enrollment requires a named account: " +
 	"--account <your Odea handle> (who will approve the code), or an install " +
 	"code created in the web UI (--code)")
@@ -174,9 +161,6 @@ func decodeTokenAccount(raw []byte) string {
 	return ""
 }
 
-// TokenAccount: the owner account of a machine token (`GET
-// /api/v3/connector/config`, field `account`); "" if the token is empty,
-// refused or if Odea is unreachable.
 func TokenAccount(url, token string) string {
 	if token == "" {
 		return ""
@@ -220,10 +204,8 @@ func decodeEnrollToken(raw []byte) (string, string, string, error) {
 	return tokenResult(decodeRawString(fallback.Token), decodeRawString(fallback.Machine), pubKey)
 }
 
-// EnrollShortCode: enrollment by short code; `dire` receives the lines to
-// show (the code to tell the user, the wait). `compte`, the account the
-// machine will belong to — Odea refuses the approval of someone else (409
-// `account_mismatch`).
+// `compte` is the account the machine will belong to: Odea refuses an approval by another
+// account (409 `account_mismatch`).
 func EnrollShortCode(url, name, account string, say func(string)) (string, string, string, error) {
 	if account == "" {
 		return "", "", "", ErrNoAccount
@@ -271,8 +253,7 @@ func EnrollShortCode(url, name, account string, say func(string)) (string, strin
 	return "", "", "", errors.New("expired_token: timed out waiting for approval")
 }
 
-// WriteToken: the token as 0600 (folder as 0700); a present file is only
-// replaced if `remplacer`.
+// Written 0600 in a 0700 folder; an existing file is replaced only when asked to.
 func WriteToken(path, token string, replace bool) error {
 	if machine.Exists(path) && !replace {
 		return fmt.Errorf("%s already exists: not overwritten", path)
@@ -288,7 +269,6 @@ func ReadToken(path string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// ConfigView is the typed configuration returned by GET /api/v3/connector/config.
 type ConfigView struct {
 	apiv3.ConnectorConfigResponse
 }
@@ -304,9 +284,6 @@ func configurationRaw(url, token string) ([]byte, *ConfigView, error) {
 	return raw, cfg, nil
 }
 
-// Configuration: `GET /api/v3/connector/config` with this token. Returns the
-// configuration (choices, machine name), or an *api.Refusal (401: token
-// refused), or an *api.Unreachable.
 func Configuration(url, token string) (*ConfigView, error) {
 	_, cfg, err := configurationRaw(url, token)
 	return cfg, err

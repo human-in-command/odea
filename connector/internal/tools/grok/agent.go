@@ -1,13 +1,5 @@
 package grok
 
-// The Grok Build adapter: spawn, message delivery, termination, and state
-// persistence. Each turn runs with the session's Odea identity
-// (`ODEA_SESSION_ID`, `ODEA_SESSION_CODE`) and hardened privacy environment.
-//
-// The shared agent core (turnspine.Core, embedded below) and the conversation's
-// embedded turnspine.Record carry what the turn-based adapters share; this file
-// keeps the tool's own names over the shared base.
-
 import (
 	"fmt"
 	"os"
@@ -25,36 +17,28 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// conversation: a Grok Build conversation spawned by the connector (persisted).
-// Key is the Odea session key (the spawn job); SessionUUID is the UUID fixed
-// by the connector for `-s`; Conversation is the attached UUID once a turn
-// writes it (resumed via `--resume`). The shared state is the embedded
-// turnspine.Record (same JSON tags as every tool, so a state file written by
-// an older connector is read and continued); grok adds its own fields.
+// The embedded turnspine.Record keeps the JSON tags of every tool, so a state file written by
+// an older connector is read and continued.
 type conversation struct {
 	turnspine.Record
-	SessionUUID  string   `json:"session_uuid,omitempty"` // the `-s` UUID fixed at spawn
-	Conversation string   `json:"conversation,omitempty"` // the attached Grok session UUID
+	SessionUUID  string   `json:"session_uuid,omitempty"`
+	Conversation string   `json:"conversation,omitempty"`
 	Tokens       *tokens  `json:"tokens,omitempty"`
-	Counted      *counted `json:"counted,omitempty"` // the steps of the current turn already in Tokens (stepcount.go)
+	Counted      *counted `json:"counted,omitempty"`
 
-	settling *persistedTurn // runtime: the turn being folded in, when it is no longer persisted (see stepcount.go)
+	settling *persistedTurn
 }
 
-// Agent: the Grok Build tool adapter — the embedded turnspine.Core is the
-// shared agent core; grok adds its own (welcome sheet, version cache, model
-// catalog, privacy configuration).
 type Agent struct {
-	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
+	mcpconf.GlobalAllowlist
 
 	turnspine.Core[*conversation]
 
-	sheet func(sid int64, short bool) (string, error) // the short welcome sheet (prompt.go)
+	sheet func(sid int64, short bool) (string, error)
 
 	vmu     sync.Mutex
 	version versionCache
 
-	// The model catalog (models.go): its reader (replaceable by tests) and its cache.
 	readModels    func(bin string) (string, error)
 	mmu           sync.Mutex
 	modelsRead    []contract.CatalogModel
@@ -64,14 +48,11 @@ type Agent struct {
 	modelsTriedAt time.Time
 	catalog       contract.CatalogReader
 
-	// Replaceable by tests.
 	startAgent func(argv []string, folder string, env []string) (agentProcess, error)
 	genUUID    func() string
-	windowOfFn func(model string) int // the context window; nil: windowOf
+	windowOfFn func(model string) int
 }
 
-// New creates the Grok Build adapter (`conf`: the `outils.grok` section, nil
-// for defaults).
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
 	a := &Agent{
 		Core:       turnspine.NewCore[*conversation](Tool, m, conf, journal),
@@ -84,7 +65,6 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Age
 	a.FileState = filepath.Join(machine.Expand(st), "grok.json")
 	a.KeyRe = KeyRe
 	a.Discarded = discardedEnv
-	// The CLI is a native binary: no shell wrapping.
 	a.Wrap = func(argv []string, _ *[]string) []string { return argv }
 	a.Candidates = func() []string {
 		c := agentCandidates(a.Goos, a.Home)
@@ -98,7 +78,6 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Age
 	return a
 }
 
-// wire: the grok hooks of the shared base (the only parts that differ).
 func (a *Agent) wire() {
 	a.NewConv = a.newConv
 	a.CollectFacts = a.collectFacts
@@ -113,8 +92,6 @@ func (*Agent) Name() string      { return Tool }
 func (*Agent) ShortName() string { return Tool }
 func (*Agent) Label() string     { return "Grok Build" }
 
-// TestedRange declares the inclusive SemVer range of Grok Build CLI versions
-// tested with this adapter.
 func (*Agent) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "1.0.0", Max: "1.99.99"}
 }
@@ -135,7 +112,6 @@ func (a *Agent) ApprovalJudge() func(string) bool {
 	return func(path string) bool { return a.approved(path) == nil }
 }
 
-// approved: the repository has the human's trust, otherwise the refusal.
 func (a *Agent) approved(repo string) error {
 	return turnspine.Approved(&a.Core, repo)
 }
@@ -148,14 +124,11 @@ func (a *Agent) WireDeclaration(f func(sig contract.Signal) (contract.Declared, 
 	a.Declare = f
 }
 
-// binary: the CLI, resolved each time (`binaire` configuration, otherwise the
-// known locations).
 func (a *Agent) binary(conf string) string {
 	return turnspine.Binary(&a.Core, conf)
 }
 
-// DetectInstallation: locates the `grok` binary and reads its version without
-// signing in or contacting any remote server.
+// Reads the version without signing in or contacting any remote server.
 func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	b := a.binary("")
 	if b == "" {
@@ -235,13 +208,11 @@ func (a *Agent) DeliverCondition(s *contract.LocalSession) string {
 
 func (a *Agent) journal(format string, x ...any) { a.SpineJournal(format, x...) }
 
-// Used by the model-catalog reads: the machine configuration and the turn env.
 func (a *Agent) confEnv() map[string]string { return turnspine.ConfEnv(&a.Core) }
 func (a *Agent) confArgs() []string         { return turnspine.ConfArgs(&a.Core) }
 
-// turnEnv builds the environment for a Grok Build turn, always appending
-// `hardenedEnv` last so telemetry, trace uploads, auto-updates and subagents
-// remain disabled regardless of host or user env settings.
+// Always appends `hardenedEnv` last: telemetry, trace uploads, auto-updates and subagents
+// stay disabled whatever the host or user env says.
 func (a *Agent) turnEnv(extra map[string]string, role string, sup ...[2]string) []string {
 	allSup := make([][2]string, 0, len(sup)+len(hardenedEnv))
 	allSup = append(allSup, sup...)
@@ -249,9 +220,6 @@ func (a *Agent) turnEnv(extra map[string]string, role string, sup ...[2]string) 
 	return turnspine.TurnEnv(&a.Core, extra, role, allSup...)
 }
 
-// The grok-only prelude of a spawn (privacy check, model default, the prompt,
-// the command validation, the job, the `-s` UUID). The declare, launch, follow,
-// fold and termination steps run in the shared base (tools/turnspine).
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -394,8 +362,6 @@ func (a *Agent) conversationOf(c *conversation) string {
 	return ""
 }
 
-// readHead: the start of a file, at most max bytes, cut at the last complete
-// line. Missing file: "".
 func readHead(path string, max int) string {
 	f, err := os.Open(path)
 	if err != nil {
