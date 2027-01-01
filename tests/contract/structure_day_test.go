@@ -34,8 +34,6 @@ type day struct {
 	steps    int
 }
 
-// TestStructureDay plays one day of work with scripted agents and writes what
-// everyone saw, so that the days of two servers can be compared.
 func TestStructureDay(t *testing.T) {
 	output := os.Getenv("ODEA_DAY_JOURNAL")
 	if output == "" {
@@ -119,8 +117,6 @@ func (d *day) play() {
 	}
 }
 
-// run asks one session to run one command, by a message of the owner, and waits
-// for it.
 func (d *day) run(thread int64, role, input string, args ...string) {
 	d.steps++
 	step := fmt.Sprintf("s%02d-%s-%s", d.steps, role, args[0])
@@ -212,8 +208,6 @@ func (d *day) liveSessions() map[string][]int64 {
 	return live
 }
 
-// joined waits for the session of a role to have run its first command, and
-// reads its address in the welcome sheet it was given.
 func (d *day) joined(role string) {
 	d.waitFor("the session "+role, func() bool {
 		ids := d.liveSessions()[role]
@@ -290,8 +284,6 @@ func (d *day) waitFor(what string, check func() bool) {
 	}
 }
 
-// settle waits until no agent has written anything for a while: a message wakes
-// every participant, and their turns must end before the next step.
 func (d *day) settle() {
 	last, since := "", time.Now()
 	d.waitFor("the agents to go quiet", func() bool {

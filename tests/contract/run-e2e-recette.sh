@@ -288,7 +288,6 @@ cd "${SCRIPT_DIR}"
 if [[ -n "${ODEA_E2E_RUN:-}" ]]; then
     export ODEA_E2E_FAKE_GESTURES="${SCRIPT_DIR}/fake-tool/gestures"
     GOWORK=off go test -v -count=1 -timeout 15m -run "${ODEA_E2E_RUN}" ./...
-    # Rows of any table a structure would write to; no structure exists here.
     for table in $(docker exec "${PG_CONTAINER}" psql -U odea -d odea_recette -Atc \
         "SELECT schemaname || '.' || tablename FROM pg_tables WHERE tablename ~ '(structure|crew|seat)'"); do
         rows="$(docker exec "${PG_CONTAINER}" psql -U odea -d odea_recette -Atc "SELECT count(*) FROM ${table}")"

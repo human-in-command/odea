@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Without a structure, nothing changes: the same day is played on the base
-# (twice, to tell noise from change) and on the candidate, then compared.
-#   run-structure-day.sh <base ref> <candidate ref>
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
