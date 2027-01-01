@@ -25,7 +25,7 @@ test('a seat moves under another or under the owner, and its temporary threads a
   let next = editSeat({ seats: [{ key: 'one', held_by: 1 }] }, 'one', { field: 'temporary', template: 'rush', value: true });
   next = editSeat(next, 'one', { field: 'at_most', template: 'rush', value: 3 });
   next = editSeat(next, 'one', { field: 'requester', requester: 'outside', value: true });
-  assert.deepEqual(seatOf(next, 'one').opens_threads, { total: 1, templates: [{ template: 'rush', at_most: 3 }], on_request_of: ['outside'] });
+  assert.deepEqual(seatOf(next, 'one').opens_threads, { total: 'unlimited', templates: [{ template: 'rush', at_most: 3 }], on_request_of: ['outside'] });
   next = editSeat(next, 'one', { field: 'at_most', template: 'rush', value: undefined });
   assert.deepEqual(seatOf(next, 'one').opens_threads.templates, [{ template: 'rush' }]);
   next = editSeat(next, 'one', { field: 'temporary', template: 'rush', value: false });

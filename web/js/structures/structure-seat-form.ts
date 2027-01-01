@@ -40,7 +40,7 @@ function heldBy(seat: Seat, send: Send): HTMLElement {
 }
 
 function opens(seat: Seat, send: Send): HTMLElement {
-  const total = seat.opens_threads?.total ?? 0;
+  const total = seat.opens_threads?.total ?? 'unlimited';
   const mode = total === 'unlimited' ? 'unlimited' : total === 0 ? 'never' : 'most';
   const most = typeof total === 'number' && total > 0 ? total : 1;
   const values = { never: 0, most, unlimited: 'unlimited' } as const;
@@ -66,7 +66,7 @@ function aboveSelect(seat: Seat, plan: Plan, send: Send): HTMLElement {
 function temporaryRows(seat: Seat, plan: Plan, send: Send): unknown[] {
   const opened = seat.opens_threads?.templates || [];
   const requesting = seat.opens_threads?.on_request_of || [];
-  if (!seat.opens_threads?.total && !opened.length && !requesting.length) return [];
+  if (seat.opens_threads?.total === 0 && !opened.length && !requesting.length) return [];
   const templates = plan.templates || [];
   const nameOf = (key: string): string => templates.find((thread) => thread.key === key)?.name || key;
   const requesterName = (requester: Requester): string => tp(`structures.party_${requester}`);

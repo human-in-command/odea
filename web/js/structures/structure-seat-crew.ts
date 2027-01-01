@@ -24,7 +24,7 @@ export function crewSeat(crew: Crew, seat: Seat, actions: SeatActions): HTMLElem
   const count = typeof seat.held_by === 'number' ? tp('structures.held_of', { held: line, most: seat.held_by }) : tp('structures.held_unlimited', { held: line });
   const body = h('div', { class: 'st-field' }) as HTMLElement;
   const closed = (): void => {
-    const launch = button('seat-launch', 'structures.launch_agent', actions.launch, 'primary');
+    const launch = button('seat-launch', 'structures.launch_agent', actions.launch, full ? '' : 'primary');
     const place = button('seat-place', 'structures.place_running', () => void choosing());
     launch.disabled = full;
     place.disabled = full;

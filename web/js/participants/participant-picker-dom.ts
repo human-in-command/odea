@@ -107,8 +107,7 @@ export function buildThreadHeader(created: boolean, opts: PickerOptions): Header
       teamVisibilityBadge,
       threadOptionsZone) : null,
     seat ? h('div', { class: 'fp-seat-target' },
-      h('b', { text: tp('structures.for_seat', { seat: seat.seatName, crew: seat.crewName }) }),
-      h('div', { text: tp('structures.seat_receives') })) : null);
+      h('b', { text: tp('structures.for_seat', { seat: seat.seatName, crew: seat.crewName }) })) : null);
 
   return {
     title, underTitle, closeBtnX, subject, goal, scope, scopeBlock,

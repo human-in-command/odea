@@ -22,11 +22,10 @@ export const TEXTS: Record<string, string> = {
   'structures.launch': 'Launch',
   'structures.place_running': 'Place a running agent',
   'structures.seat_full': 'The seat is full.',
-  'structures.which_agent': 'Which agent to place? It receives the brief of the seat.',
+  'structures.which_agent': 'Which agent to place?',
   'structures.no_running': 'No agent is running.',
   'structures.place': 'Place',
   'structures.state_busy': 'working',
   'structures.state_idle': 'asleep',
   'structures.for_seat': 'For seat “{seat}”, crew {crew}',
-  'structures.seat_receives': 'The launched agent receives the brief of the seat.',
 };

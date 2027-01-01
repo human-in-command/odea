@@ -413,3 +413,45 @@ test('a structure a crew follows cannot be archived, and one no crew follows sen
   await tick();
   assert.ok(server.calls.includes(`archive ${server.view.id} Replaced`));
 });
+
+const seated = (held) => [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: { billing: held } }];
+const inPanel = (name) => view.querySelector('.st-panel').querySelectorAll('button').find((button) => button.dataset.act === name);
+
+test('placing an agent keeps unsaved edits and shows the new count', async () => {
+  await freshSheet();
+  const { load, place } = source;
+  let held = 0;
+  source.load = async () => ({ ...server.view, holders: undefined, crews: seated(held) });
+  source.place = async () => { held = 1; };
+  server.running = [{ id: 9, name: 'codex', repo: 'demo', machine: 'box', state: 'idle' }];
+  await loadStructures();
+  press(node('seat:billing'));
+  const brief = view.querySelector('.st-panel').querySelector('textarea');
+  brief.value = 'Typed and not saved';
+  brief.dispatchEvent({ type: 'change' });
+  inPanel('seat-place').click();
+  await tick();
+  inPanel('seat-pick').click();
+  await tick();
+  assert.equal(view.querySelector('.st-panel').querySelector('textarea').value, 'Typed and not saved');
+  assert.ok(act('save'));
+  assert.match(node('seat:billing').textContent, /1\//);
+  Object.assign(source, { load, place });
+  delete server.running;
+  act('save').click();
+  await tick();
+});
+
+test('a phone reads a seat, and launches or places an agent in it', async () => {
+  const { load } = source;
+  const wide = globalThis.matchMedia;
+  source.load = async () => ({ ...server.view, holders: undefined, crews: seated(0) });
+  globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+  await freshSheet();
+  press(node('seat:billing'));
+  assert.equal(view.querySelector('.st-panel').querySelector('textarea'), null);
+  assert.ok(inPanel('seat-launch'));
+  assert.ok(inPanel('seat-place'));
+  globalThis.matchMedia = wide;
+  source.load = load;
+});

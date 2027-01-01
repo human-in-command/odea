@@ -293,18 +293,19 @@ function paintSeatPanel(shown: Screen, key: string): void {
   if (!seat) return;
   const close = (): void => choose(shown, null);
   const { plan } = shown.view.structure;
-  if (!editable()) return paintPanel(shown.panel, seat, shown.view.holders, plan, close);
   const crew = chosenCrew(shown.view.crews, crewShown);
+  const inCrew = crew ? crewSeat(crew, seat, seatActions(crew, seat, () => seatFilled(key))) : null;
+  if (!editable()) return paintPanel(shown.panel, seat, shown.view.holders, plan, close, inCrew);
   paintSeatForm(shown.panel, seat, (change) => {
     const typed = change.field === 'brief' || change.field === 'name' || change.field === 'answer_within'
       || change.field === 'reinforce_at' || change.field === 'sessions_under';
     apply(shown, editSeat(shown.view.structure.plan, key, change), !typed);
-  }, removableSeat(plan, key) ? () => remove(shown, removeSeat(shown.view.structure.plan, key, tp('structures.new_thread'))) : null, close, plan,
-  crew ? crewSeat(crew, seat, seatActions(crew, seat, () => seatFilled(key))) : null);
+  }, removableSeat(plan, key) ? () => remove(shown, removeSeat(shown.view.structure.plan, key, tp('structures.new_thread'))) : null, close, plan, inCrew);
 }
 
 async function seatFilled(key: string): Promise<void> {
   await loadStructures();
+  if (screen?.dirty) redrawSheet(screen, screen.view.structure.plan, sheetLayout(screen.sheet.nodes));
   if (screen && screen.selected === `seat:${key}`) paintChosen(screen);
 }
 
@@ -543,6 +544,7 @@ export async function loadStructures(): Promise<void> {
       paintActs(screen);
     }
     screen.facts = facts;
+    screen.view = withCrew({ ...screen.view, crews: view.crews, holders: view.holders });
     return;
   }
   if (!loaded) {
