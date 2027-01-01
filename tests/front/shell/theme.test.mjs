@@ -765,6 +765,19 @@ cas('3D view finish: each palette but Editorial has its own, and repaints neithe
   }
 });
 
+const { towerPaper, PLAIN_SKIN } = await import(STATIC + 'js/network/network-palette-pure.ts');
+
+cas('3D towers keep the project colour: no palette hands them a colour, and their ground shade is neutral', () => {
+  assert.ok(Object.values(PLAIN_SKIN).every((value) => typeof value === 'number'));
+  for (const [nom, j] of TOUTES_PALETTES) {
+    const colours = Object.entries(j).filter(([k, v]) => k.startsWith('view-tower-') && !Number.isFinite(Number(v)));
+    assert.deepEqual(colours, [], nom);
+    const paper = towerPaper(j['scene-fond'], false);
+    assert.match(paper, /^#([0-9a-f]{2})\1\1$/, `${nom} ${paper}`);
+  }
+  assert.equal(towerPaper('#f3e3d2', true), '#f3e3d2');
+});
+
 cas('no project wears gold, which is the human\'s, and no two projects look alike, in any palette', () => {
   for (const [name, tokens] of TOUTES_PALETTES) {
     const repos = T.SLOT_COLORS.map((_, i) => hex6(tokens[`scene-depot-${i}`]));

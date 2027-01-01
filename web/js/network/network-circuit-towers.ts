@@ -105,27 +105,28 @@ const VERTEX = `attribute vec4 iPlace; attribute vec3 iColor; attribute vec4 iRu
     vec3 p=vec3(position.x*iPlace.z,vY,position.z*iPlace.z)+vec3(iPlace.x,0.0,iPlace.y); vV=cameraPosition-p;
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); if(vH<0.05) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
 
-const HEAD = `uniform float uLight, uEdgeMix, uShadeMix; uniform vec3 uPaper, uEdgeInk, uShadeInk;
+const HEAD = `uniform float uLight, uEdgeMix, uShadeMix, uSheen, uFlat, uHollow, uLine; uniform vec3 uPaper;
   varying vec3 vC, vN, vV; varying vec4 vR, vS; varying vec2 vPos; varying float vCap, vHol, vY, vH;
   const float FL=${BLOCK_HEIGHT.toFixed(1)};
   float ln(float d, float w){ return 1.0-smoothstep(w-0.6,w+0.6,d); }
   void main(){ vec3 n=normalize(vN), v=normalize(vV); bool roof=vCap>0.5, cumul=vS.y>0.5; float up=vY/max(vH,0.01), fy=max(fwidth(vY),1e-4), face=abs(dot(n,v));
     float shade=roof?1.0:0.42+0.58*max(0.0,dot(n,normalize(vec3(-0.80,0.0,0.60)))); shade*=roof?1.0:mix(0.62,1.0,smoothstep(0.62,0.98,vHol));
-    float rim=roof?ln((vCap-1.0>0.0?(2.0-vCap)/max(fwidth(vCap),1e-5):99.0),1.2):0.0;
+    float rim=roof?ln((vCap-1.0>0.0?(2.0-vCap)/max(fwidth(vCap),1e-5):99.0),1.2*uLine):0.0;
     float ring=cumul&&roof?ln(abs(vCap-1.55)/max(fwidth(vCap),1e-5),1.1):0.0;
     float hatch=cumul&&!roof?smoothstep(0.25,0.55,sin(6.0*atan(vPos.y,abs(vPos.x)+abs(vPos.y)>1e-4?vPos.x:1.0)+vY*0.9)):0.0;
-    float foot=roof?0.0:ln(vY/fy,1.1), turn=roof?0.0:smoothstep(0.34,0.12,face), y=vY/FL, count=max(1.0,ceil(vH/FL-0.01)), k=min(floor(y),count-1.0), joint=roof||cumul?0.0:ln(min(fract(y),1.0-fract(y))/max(fwidth(y),1e-5),0.8)*(1.0-smoothstep(0.12,0.4,fwidth(y))); if(vY<0.3||vH-vY<0.3) joint=0.0;
-    vec3 white=vec3(1.0), col;`;
+    float foot=roof?0.0:ln(vY/fy,1.1*uLine), turn=roof?0.0:smoothstep(0.34*uLine,0.12*uLine,face), y=vY/FL, count=max(1.0,ceil(vH/FL-0.01)), k=min(floor(y),count-1.0), joint=roof||cumul?0.0:ln(min(fract(y),1.0-fract(y))/max(fwidth(y),1e-5),0.8)*(1.0-smoothstep(0.12,0.4,fwidth(y))); if(vY<0.3||vH-vY<0.3) joint=0.0;
+    vec3 white=vec3(1.0), col; shade=mix(shade,roof?1.0:0.86,uFlat); joint*=1.0-uFlat;
+    float sheen=roof?0.0:pow(max(0.0,dot(n,normalize(vec3(-0.35,0.0,0.94)))),10.0);`;
 
 const GLASS = `
     float e=max(max(max(rim,ring*0.85),foot),max(turn*0.9,roof?0.0:max(joint*0.22,hatch*0.28))), a=mix(uLight>0.5?0.13:0.10,uLight>0.5?0.95:0.85,e);
-    vec3 line=uLight>0.5?mix(vC,vec3(0.25,0.28,0.33),0.35):mix(vC,white,0.35); col=mix(uLight>0.5?vC:vC*0.55,mix(line,uEdgeInk,uEdgeMix),e);
+    vec3 line=uLight>0.5?mix(vC,vec3(0.25,0.28,0.33),0.35):mix(vC,white,0.35); col=mix(uLight>0.5?vC:vC*0.55,line,e);
     { float f=vS.x*0.92*(1.0-e); col=mix(col,uLight>0.5?mix(vC,white,0.72):white,f); a=mix(a,1.0,vS.x*0.8); }
     col=mix(col,uPaper,vS.z*0.80); a*=1.0-0.6*vS.z;`;
 
 const SOLID = `
     float work=vR.z; vec3 base=uLight>0.5?vC*(0.60+0.40*shade)*(0.94+0.12*up):vC*shade*(0.60+0.40*up);
-    base=mix(base,uShadeInk,uShadeMix*(roof?0.0:1.0-0.6*shade));
+    base*=1.0-0.5*uShadeMix*(roof?0.0:1.0-0.6*shade);
     vec3 rest=uLight>0.5?mix(base,uPaper,0.14):base*0.62; vec3 lit=uLight>0.5?base:mix(base*1.18,white,0.04+0.12*up*up); if(roof&&uLight<0.5) lit=mix(vC,white,0.22);
     float lev=vR.x, d=(vR.y>0.0?lev-y:y-lev), here=vS.w*step(0.0,lev)*step(abs(k-floor(lev)),0.5)*(roof?0.0:1.0), trail=roof?0.0:exp(-max(0.0,d)*0.55)*step(0.0,d), ahead=d<0.0?1.0:0.0;
     lit*=1.0-0.24*ahead*(roof?0.0:1.0); lit=mix(lit,white,(uLight>0.5?0.22:0.30)*trail);
@@ -134,8 +135,9 @@ const SOLID = `
     col=mix(col,white,here*(uLight>0.5?0.80:0.74)*(0.80+0.20*shade)); if(roof){ float t=work*step(count-1.0,floor(lev))*step(floor(lev),count-0.5); col=mix(col,white,t*(uLight>0.5?0.22:0.50)); }
     col=mix(col,white,(roof?0.0:1.0)*step(k,0.5)*vR.w*(uLight>0.5?0.75:0.8));
     col=mix(col,uLight>0.5?mix(vC,white,0.72):white,vS.x*0.92);
-    float e=max(max(rim,ring*0.85),max(foot*(0.7+0.3*vR.w),turn*(uLight>0.5?0.75+0.25*vR.w*step(k,0.5):0.0))); vec3 edge=mix(uLight>0.5?vC*0.52:mix(vC,white,0.45),uEdgeInk,uEdgeMix); e=max(e,uEdgeMix*max(rim,max(foot,turn)));
-    col=mix(col,edge,e*(uLight>0.5?0.9:0.55)*(uLight>0.5?1.0:max(0.45,work))); float a=1.0;
+    float e=max(max(rim,ring*0.85),max(foot*(0.7+0.3*vR.w),turn*(uLight>0.5?0.75+0.25*vR.w*step(k,0.5):0.0))); col=mix(col,uPaper,uHollow*(1.0-here)); col=mix(col,white,0.45*uSheen*sheen*(0.4+0.6*work));
+    vec3 edge=uLight>0.5?vC*0.52:mix(vC,white,0.45); e=max(e,uEdgeMix*max(rim,max(foot,turn)));
+    col=mix(col,edge,e*mix(uLight>0.5?0.9:0.55,1.0,max(uEdgeMix,uHollow))*(uLight>0.5?1.0:max(0.45,work))); float a=1.0;
     col=mix(col,uPaper,vS.z*0.80);`;
 
 const fragment = (glass: boolean) => `${HEAD}${glass ? GLASS : SOLID}
@@ -150,7 +152,7 @@ function each(T: TowerThree, g: TowerGeometry, name: string, values: number[], s
 }
 
 // items: all of the same level.
-export type TowerSkin = { towerEdge: string; towerEdgeMix: number; towerShade: string; towerShadeMix: number };
+export type TowerSkin = typeof PLAIN_SKIN;
 
 export function circuitTowers(T: TowerThree, items: CircuitTower[], { glass, light, paper, skin = PLAIN_SKIN }: { glass: boolean; light: boolean; paper: string; skin?: TowerSkin }): TowerMesh {
   const g = towerShape(T, items[0].level);
@@ -162,8 +164,9 @@ export function circuitTowers(T: TowerThree, items: CircuitTower[], { glass, lig
   const mesh = new T.Mesh(g, new T.ShaderMaterial({
     uniforms: {
       uLight: { value: light ? 1 : 0 }, uPaper: { value: new T.Color(paper) },
-      uEdgeInk: { value: new T.Color(skin.towerEdge) }, uEdgeMix: { value: skin.towerEdgeMix },
-      uShadeInk: { value: new T.Color(skin.towerShade) }, uShadeMix: { value: skin.towerShadeMix },
+      uEdgeMix: { value: skin.towerEdgeMix }, uShadeMix: { value: skin.towerShadeMix },
+      uSheen: { value: skin.towerSheen }, uFlat: { value: skin.towerFlat },
+      uHollow: { value: skin.towerHollow }, uLine: { value: skin.towerLine },
     },
     vertexShader: VERTEX, fragmentShader: fragment(glass),
     transparent: glass, depthWrite: !glass, side: glass ? T.DoubleSide : T.FrontSide,

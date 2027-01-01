@@ -1,4 +1,4 @@
-import { VIEW_LIGHTS, PLAIN_SKIN } from './network-palette-pure.ts';
+import { VIEW_LIGHTS } from './network-palette-pure.ts';
 
 export interface ViewLights { key: string; rim: string; sky: string; floor: string }
 
@@ -11,10 +11,12 @@ export interface ViewFinish {
   groundFill: number;
   groundRim: number;
   plateLine: number;
-  towerEdge: string;
   towerEdgeMix: number;
-  towerShade: string;
   towerShadeMix: number;
+  towerSheen: number;
+  towerFlat: number;
+  towerHollow: number;
+  towerLine: number;
   cross: string;
   lights: ViewLights;
 }
@@ -36,10 +38,12 @@ export function viewFinish(readVar: (name: string) => string, clair: boolean): V
     groundFill: num('ground-fill', 1, 5),
     groundRim: num('ground-rim', 1, 4),
     plateLine: num('plate-line', 1, 3),
-    towerEdge: ink('tower-edge', PLAIN_SKIN.towerEdge),
     towerEdgeMix: num('tower-edge-mix', 0, 1),
-    towerShade: ink('tower-shade', PLAIN_SKIN.towerShade),
     towerShadeMix: num('tower-shade-mix', 0, 1),
+    towerSheen: num('tower-sheen', 0, 1),
+    towerFlat: num('tower-flat', 0, 1),
+    towerHollow: num('tower-hollow', 0, 0.7),
+    towerLine: num('tower-line', 1, 2.5),
     cross: ink('cross', ''),
     lights: {
       key: ink('light-key', lights.key),
