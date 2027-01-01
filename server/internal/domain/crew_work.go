@@ -80,9 +80,12 @@ func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) 
 			gesture.Named = append(gesture.Named, around.find(named).memberOf(work.CrewID))
 		}
 		gesture.Template, gesture.Thread = gesture.Thread.Key, CrewThread{}
-		if work.Situation.baseSeat(gesture.By) != "" {
+		switch {
+		case work.Situation.baseSeat(gesture.By) != "":
 			gesture.Template = cmp.Or(asked.Template, gesture.Template)
-		} else {
+		case asked.Addressed.CrewID == work.CrewID:
+			gesture.Named, gesture.Target = nil, CrewMember{Party: PlanPartySeat, Seat: asked.Addressed.Key}
+		default:
 			gesture.Target = work.Situation.Plan.seatAskedToOpen(gesture.Named)
 		}
 		return []StructureGesture{gesture}

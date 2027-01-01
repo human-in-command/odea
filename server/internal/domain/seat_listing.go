@@ -14,11 +14,7 @@ func OpenSeatsFor(crewID int64, crewName, purpose string, plan StructurePlan, au
 	}
 	var entries []OpenSeatEntry
 	for _, seat := range plan.Seats {
-		reachable := seat.OpensThreads.opensFor(audience) && !seat.OpensThreads.isNever()
-		if audience == PlanPartyOwnerAgents && seat.Above == "" {
-			reachable = true
-		}
-		if !reachable {
+		if !plan.takesThreadsOf(seat, audience) {
 			continue
 		}
 		entries = append(entries, OpenSeatEntry{

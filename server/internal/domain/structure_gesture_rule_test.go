@@ -53,8 +53,8 @@ func workingCrew() CrewSituation {
 		End: PlanThreadEnd{Kind: PlanThreadEndsFreely},
 	}
 	crew := CrewSituation{
-		CrewID: 9,
-		Owner:  ownerAccount,
+		CrewID: 9, IsShared: true,
+		Owner: ownerAccount,
 		Plan: StructurePlan{
 			Seats: []Seat{top, left, right, low},
 			Threads: []PlanThread{

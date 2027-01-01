@@ -7,9 +7,9 @@ func TestSeatAddressRoundTrips(t *testing.T) {
 	if address != "crew:9/billing" {
 		t.Fatalf("SeatAddress = %q, want crew:9/billing", address)
 	}
-	crewID, key, ok := ParseSeatAddress(address)
-	if !ok || crewID != 9 || key != "billing" {
-		t.Fatalf("ParseSeatAddress(%q) = %d, %q, %v", address, crewID, key, ok)
+	parsed, ok := ParseSeatAddress(address)
+	if !ok || parsed != (AddressedSeat{CrewID: 9, Key: "billing"}) {
+		t.Fatalf("ParseSeatAddress(%q) = %+v, %v", address, parsed, ok)
 	}
 }
 
@@ -19,7 +19,7 @@ func TestParseSeatAddressRefusesWhatIsNotASeat(t *testing.T) {
 		"crew:0/billing", "crew:-1/billing", "crew:09/billing", "crew:x/billing",
 		"crew:9/bill ing", "crew:9/a/b", "crew:9/a@b", "crew:9/a#b", "crew:9/a:b", "CREW:9/billing",
 	} {
-		if _, _, ok := ParseSeatAddress(address); ok {
+		if _, ok := ParseSeatAddress(address); ok {
 			t.Errorf("ParseSeatAddress(%q) accepted, want refused", address)
 		}
 	}

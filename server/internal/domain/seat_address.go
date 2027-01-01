@@ -12,20 +12,20 @@ func SeatAddress(crewID int64, key SeatKey) string {
 	return seatAddressPrefix + strconv.FormatInt(crewID, 10) + "/" + string(key)
 }
 
-func ParseSeatAddress(address string) (int64, SeatKey, bool) {
-	rest, found := strings.CutPrefix(address, seatAddressPrefix)
+func ParseSeatAddress(address string) (AddressedSeat, bool) {
+	rest, found := strings.CutPrefix(strings.TrimSpace(address), seatAddressPrefix)
 	if !found {
-		return 0, "", false
+		return AddressedSeat{}, false
 	}
 	number, name, found := strings.Cut(rest, "/")
 	if !found || !validSeatAddressKey(name) {
-		return 0, "", false
+		return AddressedSeat{}, false
 	}
 	crewID, err := strconv.ParseInt(number, 10, 64)
 	if err != nil || crewID <= 0 || strconv.FormatInt(crewID, 10) != number {
-		return 0, "", false
+		return AddressedSeat{}, false
 	}
-	return crewID, SeatKey(name), true
+	return AddressedSeat{CrewID: crewID, Key: SeatKey(name)}, true
 }
 
 func validSeatAddressKey(name string) bool {

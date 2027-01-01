@@ -18,6 +18,11 @@ type TemplateOpening struct {
 	HasOwner   bool
 	Pins       []CrewPin
 	Wakeups    []Wakeup
+
+	Addressed    AddressedSeat
+	IsForOutside bool
+	CrewOwner    int64
+	TeamID       *int64
 }
 
 func (opener SeatedOpener) OpenFrom(key PlanThreadKey, goal string, named []int64, now time.Time) (TemplateOpening, error) {
@@ -70,7 +75,7 @@ func leastBusy(sessions []SeatedSession) (SeatedSession, bool) {
 		return SeatedSession{}, false
 	}
 	return slices.MinFunc(sessions, func(one, other SeatedSession) int {
-		return cmp.Or(cmp.Compare(one.awayRank(), other.awayRank()), cmp.Compare(one.OpenRequests, other.OpenRequests))
+		return cmp.Or(cmp.Compare(one.awayRank(), other.awayRank()), cmp.Compare(one.OpenRequests, other.OpenRequests), one.Since.Compare(other.Since))
 	}), true
 }
 

@@ -1,50 +1,18 @@
 package domain
 
-import (
-	"cmp"
-	"slices"
-	"time"
-)
-
-type SeatReceiverCandidate struct {
-	Lineage      int64
-	OpenRequests int
-	StartedAt    time.Time
-}
-
-func ChooseSeatReceiver(candidates []SeatReceiverCandidate) (int64, bool) {
-	if len(candidates) == 0 {
-		return 0, false
-	}
-	ranked := slices.Clone(candidates)
-	slices.SortFunc(ranked, func(left, right SeatReceiverCandidate) int {
-		return cmp.Or(
-			cmp.Compare(left.OpenRequests, right.OpenRequests),
-			left.StartedAt.Compare(right.StartedAt),
-			cmp.Compare(left.Lineage, right.Lineage),
-		)
-	})
-	return ranked[0].Lineage, true
-}
-
-func ChooseSeatReceiverFor(plan StructurePlan, open SeatKey, holds []SeatReceiverHold, admits func(key SeatKey) bool) (int64, bool) {
-	for key, steps := open, 0; key != "" && steps <= len(plan.Seats); steps++ {
-		if admits(key) {
-			var candidates []SeatReceiverCandidate
-			for _, hold := range holds {
-				if hold.Seat == key {
-					candidates = append(candidates, hold.Candidate)
-				}
-			}
-			if len(candidates) > 0 {
-				return ChooseSeatReceiver(candidates)
-			}
-		}
+func (opener SeatedOpener) receiverFor(party PlanParty) (SeatedSession, bool) {
+	plan := opener.Version.Plan
+	for key, steps := opener.Seat, 0; key != "" && steps <= len(plan.Seats); steps++ {
 		seat, known := plan.seat(key)
 		if !known {
-			return 0, false
+			return SeatedSession{}, false
+		}
+		if party != PlanPartyOutside || seat.isOpenToOutside() {
+			if receiver, held := leastBusy(opener.Seated[key]); held {
+				return receiver, true
+			}
 		}
 		key = seat.Above
 	}
-	return 0, false
+	return SeatedSession{}, false
 }
