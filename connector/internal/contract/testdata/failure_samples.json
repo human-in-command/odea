@@ -223,6 +223,10 @@
     "origin": "composed",
     "message": "You have reached your usage limit"
   },
+  "google-quota-retry": {
+    "origin": "repository",
+    "message": "You exceeded your current quota, please check your plan and billing details. Please retry in 10.339626946s."
+  },
   "grok-burst": {
     "origin": "repository",
     "message": "Rate limit exceeded: too many requests per minute, try again in a few seconds"

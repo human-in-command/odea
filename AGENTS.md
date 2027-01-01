@@ -9,7 +9,7 @@ Entry point for any AI coding agent (Claude Code, Codex, Gemini CLI, Cursor, or 
 The principles behind the code are the 14 [axioms](AGENT_GUIDES/axioms.md): read them before writing any. The rules below always apply.
 
 1. **English-only public code and docs**: identifiers, comments, error slugs, commit messages and docs are in English; French is limited to `*.fr.md` docs and UI i18n catalogs. → [interface-texts](AGENT_GUIDES/interface-texts.md)
-2. **Public contract frozen between major versions**: in the HTTP API (outside `/ui/` and `/connector/`), the `odea` command and the installation settings, add freely but never rename, remove or change a meaning before the next major version, and never keep two names for one thing; a security fix is the only exception ([ADR 0002](docs/adr/0002-frozen-public-contract-between-major-versions.md)). Everything internal is renamed everywhere in the same change. → [release](AGENT_GUIDES/release.md)
+2. **Public contract frozen between major versions**: in the HTTP API (outside `/ui/` and `/connector/`), the `odea` command and the installation settings, add freely but never rename, remove or change a meaning before the next major version, and never keep two names for one thing; a security fix is the only exception ([public contract](docs/reference/public-contract.md)). Everything internal is renamed everywhere in the same change. → [release](AGENT_GUIDES/release.md)
 3. **Pure domain and pure UI logic**: server business rules in `server/internal/domain/` (zero SQL, zero HTTP); non-trivial UI calculations in DOM-free `web/js/**/*-pure.ts` tested with `node --test`. Every feature starts by naming its objects, who owns each property and its closed list of values; never a special case by tool, provider or model name. → [code-map](AGENT_GUIDES/code-map.md)
 4. **Deterministic `409` pre-flight guardrails**: protect human attention and high-impact actions with a `409 Conflict` (`why` + `what_to_do` + explicit confirmation flag), never with prompt reminders or regex heuristics. → [agent-texts](AGENT_GUIDES/agent-texts.md)
 5. **Strict ground truth**: no optimistic UI state; a session is active only when the host connector confirms real execution; historical records are never silently destroyed. → [axioms](AGENT_GUIDES/axioms.md)
@@ -70,6 +70,7 @@ Before a task, pick the guides that apply and read them first.
 | [docs/reference/architecture.md](docs/reference/architecture.md) | Components, package layers, engineering principles, per-screen behavior |
 | [docs/guides/odea-engineering.md](docs/guides/odea-engineering.md) | Field-validated orchestration patterns (French: [`.fr.md`](docs/guides/odea-engineering.fr.md)) |
 | [docs/reference/themes.md](docs/reference/themes.md) | CSS design tokens and theme validation (French: [`.fr.md`](docs/reference/themes.fr.md)) |
-| [docs/adr](docs/adr) | Architecture Decision Records |
+| [docs/reference/public-contract.md](docs/reference/public-contract.md) | What is frozen between major versions, and what stays free to change |
+| [docs/reference/what-odea-is-not.md](docs/reference/what-odea-is-not.md) | What was refused: read before proposing a feature ([rule](docs/README.md#refusals)) |
 | [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) | Human setup, test suites, adding a coding-agent adapter, pull requests |
 | [.github/SECURITY.md](.github/SECURITY.md) | Security architecture, known limitations, private reporting |

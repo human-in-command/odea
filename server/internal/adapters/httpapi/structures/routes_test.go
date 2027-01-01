@@ -31,9 +31,17 @@ func (directTx) WithinTx(ctx context.Context, run func(context.Context) error) e
 type oneStructure struct {
 	structuresports.StructureRepository
 	structuresports.VersionRepository
+	structuresports.CrewRepository
+	structuresports.CrewLockRepository
+	structuresports.CrewSeatRepository
+	structuresports.ChangeRepository
+	structuresports.CallerRepository
+	structuresports.OwnerRepository
 	record  domain.StructureRecord
 	version domain.StructureVersion
 	moved   domain.StructureLayout
+	crews   []domain.CrewAtWork
+	changes []domain.StructureChangeRecord
 }
 
 func (store *oneStructure) CreateStructure(_ context.Context, record domain.StructureRecord, first domain.StructureVersion) (int64, error) {
@@ -65,14 +73,39 @@ func (store *oneStructure) ListStructureHistory(context.Context, int64, int64) (
 	}, nil
 }
 
+func (store *oneStructure) LockStructure(context.Context, int64, int64) error { return nil }
+
+func (store *oneStructure) CreateCrew(_ context.Context, _ int64, crew domain.Crew) (int64, error) {
+	crew.ID = 8
+	store.crews = append(store.crews, domain.CrewAtWork{Crew: crew, Held: map[domain.SeatKey]int{"desk": 2}})
+	return crew.ID, nil
+}
+
+func (store *oneStructure) ListStructureCrews(context.Context, int64, int64) ([]domain.CrewAtWork, error) {
+	return store.crews, nil
+}
+
+func (store *oneStructure) RecordStructureChange(_ context.Context, _ int64, change domain.StructureChangeRecord) error {
+	change.ID = 3
+	change.Crews[0].CrewName = "Shop"
+	store.changes = append(store.changes, change)
+	return nil
+}
+
+func (store *oneStructure) ListStructureChanges(context.Context, int64, int64) ([]domain.StructureChangeRecord, error) {
+	return store.changes, nil
+}
+
 func (store *oneStructure) ReadableDocumentTitles(context.Context, int64, []int64) (map[int64]string, error) {
 	return map[int64]string{}, nil
 }
 
 func call(store *oneStructure, actor domain.Actor, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
-	Register(mux, structuresapp.NewService(directTx{}, store, store, store, fixedClock{}), nil)
-	req := httptest.NewRequest(method, "/api/v3/ui/structures"+path, strings.NewReader(body))
+	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
+		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store,
+	}, fixedClock{}), nil)
+	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
 	mux.ServeHTTP(resp, req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor)))
 	return resp
@@ -87,25 +120,25 @@ func TestRegisterNeedsAMuxAndAService(t *testing.T) {
 func TestAnUnfinishedDraftIsAnsweredWithWhatItLacks(t *testing.T) {
 	store := &oneStructure{}
 	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
-	created := call(store, owner, http.MethodPost, "", `{`+draftText+`,"layout":{"seats":{"desk":{"x":4,"y":2}}}}`)
+	created := call(store, owner, http.MethodPost, "/structures", `{`+draftText+`,"layout":{"seats":{"desk":{"x":4,"y":2}}}}`)
 	const want = `{"id":5,"version":1,"state":"draft","structure":{"name":"Support","purpose":"",` +
 		`"plan":{"seats":[{"key":"desk","name":"Front desk","levels":{"highest":"expert"},"held_by":"unlimited","questions_owner":false,"answer_within":"2h","sessions_end":"when_stopped"}]},` +
 		`"layout":{"seats":{"desk":{"x":4,"y":2}}}},"documents":{},` +
 		`"missing":{"why":"What the structure is for is empty, too long or on several lines.","what_to_do":"Say it on one line, 300 characters at most.",` +
-		`"resource":"structure","fields":[{"name":"purpose","problem":"What the structure is for is empty, too long or on several lines."}]},"crews":[]}`
+		`"resource":"structure","fields":[{"name":"purpose","problem":"What the structure is for is empty, too long or on several lines."}],"plan_problem":{"code":"structure_purpose"}},"crews":[]}`
 	if got := strings.TrimSpace(created.Body.String()); created.Code != http.StatusCreated || got != want {
 		t.Errorf("created = %d %s\nwant %s", created.Code, got, want)
 	}
-	if read := call(store, owner, http.MethodGet, "/5", ""); read.Code != http.StatusOK || read.Body.String() != created.Body.String() {
+	if read := call(store, owner, http.MethodGet, "/structures/5", ""); read.Code != http.StatusOK || read.Body.String() != created.Body.String() {
 		t.Errorf("read = %d %s", read.Code, read.Body)
 	}
-	if moved := call(store, owner, http.MethodPut, "/5/layout", `{"threads":{"daily":{"x":1,"y":1}}}`); moved.Code != http.StatusNoContent || store.moved.Threads["daily"].X != 1 {
+	if moved := call(store, owner, http.MethodPut, "/structures/5/layout", `{"threads":{"daily":{"x":1,"y":1}}}`); moved.Code != http.StatusNoContent || store.moved.Threads["daily"].X != 1 {
 		t.Errorf("moved = %d, %+v", moved.Code, store.moved)
 	}
 }
 
 func TestTheHistoryLeavesOutTheOwnerAsAuthor(t *testing.T) {
-	got := call(&oneStructure{}, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, http.MethodGet, "/5/versions", "")
+	got := call(&oneStructure{}, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, http.MethodGet, "/structures/5/versions", "")
 	const want = `{"versions":[{"number":2,"state":"draft","created_at":"2027-01-04T09:00:00Z","reason":"Sort",` +
 		`"author":{"session_id":9,"session_code":"aaaaa","agent":"helper@host"}},` +
 		`{"number":1,"state":"validated","created_at":"2027-01-04T09:00:00Z","validated_at":"2027-01-04T09:00:00Z"}]}`
@@ -117,8 +150,10 @@ func TestTheHistoryLeavesOutTheOwnerAsAuthor(t *testing.T) {
 func TestEveryRouteIsForTheOwnerAlone(t *testing.T) {
 	agent := domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 9}
 	for _, route := range []struct{ method, path string }{
-		{http.MethodGet, ""}, {http.MethodPost, ""}, {http.MethodGet, "/5"}, {http.MethodPut, "/5/layout"}, {http.MethodPost, "/5/duplicate"},
-		{http.MethodGet, "/5/versions"}, {http.MethodPost, "/5/versions"}, {http.MethodGet, "/5/versions/1"}, {http.MethodPost, "/5/versions/1/validate"},
+		{http.MethodGet, "/structures"}, {http.MethodPost, "/structures"}, {http.MethodGet, "/structures/5"}, {http.MethodPut, "/structures/5/layout"}, {http.MethodPost, "/structures/5/duplicate"},
+		{http.MethodGet, "/structures/5/versions"}, {http.MethodPost, "/structures/5/versions"}, {http.MethodGet, "/structures/5/versions/1"}, {http.MethodPost, "/structures/5/versions/1/validate"},
+		{http.MethodGet, "/structures/5/versions/2/comparison?from_version=1"}, {http.MethodGet, "/structures/5/changes"}, {http.MethodPost, "/structures/5/crews"},
+		{http.MethodPost, "/crews/8/replace"}, {http.MethodPost, "/crews/8/remove"}, {http.MethodPost, "/crews/8/mode"},
 	} {
 		if got := call(&oneStructure{}, agent, route.method, route.path, "{}"); got.Code != http.StatusForbidden {
 			t.Errorf("%s %s by an agent = %d %s", route.method, route.path, got.Code, got.Body)
@@ -128,8 +163,47 @@ func TestEveryRouteIsForTheOwnerAlone(t *testing.T) {
 
 func TestAnUnknownFieldOfThePlanIsRefused(t *testing.T) {
 	store := &oneStructure{}
-	got := call(store, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, http.MethodPost, "", `{"name":"Support","plan":{"seats":[],"colour":"red"}}`)
+	got := call(store, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, http.MethodPost, "/structures", `{"name":"Support","plan":{"seats":[],"colour":"red"}}`)
 	if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "colour") || store.record.ID != 0 {
 		t.Errorf("created = %d %s", got.Code, got.Body)
+	}
+}
+
+func TestAnInstalledCrewIsShownWithItsHistory(t *testing.T) {
+	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	plan := domain.StructurePlan{
+		Seats: []domain.Seat{{
+			Key: "desk", Name: "Front desk", Levels: domain.SeatLevels{Highest: domain.CognitiveLevelExpert},
+			HeldBy: domain.PlanCount{AtMost: 2}, AnswerWithin: domain.SeatAnswerWithinDefault, SessionsEnd: domain.SeatSessionEndsWhenStopped,
+		}},
+		Threads: []domain.PlanThread{{
+			Key: "daily", Name: "Day to day", Goal: "Follow the work",
+			Participants: []domain.PlanParticipant{
+				{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantPresent},
+				{Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantPresent, WokenByAll: true},
+			},
+			End: domain.PlanThreadEnd{Kind: domain.PlanThreadEndsNever},
+		}},
+	}
+	store := &oneStructure{
+		record:  domain.StructureRecord{ID: 5, OwnerUserID: 1, LastVersion: 1},
+		version: domain.StructureVersion{StructureID: 5, Number: 1, Name: "Support", Purpose: "Answers customers", Plan: plan},
+	}
+	installed := call(store, owner, http.MethodPost, "/structures/5/crews", `{"name":"Shop","version":1,"mode":"block","reason":"Opening"}`)
+	const crews = `"crews":[{"id":8,"name":"Shop","version":1,"mode":"block","holders":{"desk":2}}]`
+	if installed.Code != http.StatusCreated || !strings.Contains(installed.Body.String(), crews) {
+		t.Errorf("installed = %d %s", installed.Code, installed.Body)
+	}
+	const want = `{"changes":[{"id":3,"gesture":"install","structure_id":5,"version":1,"created_at":"2027-01-04T09:00:00Z","reason":"Opening",` +
+		`"crews":[{"id":8,"name":"Shop","mode":"block"}]}]}`
+	if got := call(store, owner, http.MethodGet, "/structures/5/changes", ""); got.Code != http.StatusOK || strings.TrimSpace(got.Body.String()) != want {
+		t.Errorf("changes = %d %s\nwant %s", got.Code, got.Body, want)
+	}
+	same := call(store, owner, http.MethodGet, "/structures/5/versions/1/comparison?from_version=1", "")
+	if same.Code != http.StatusOK || strings.TrimSpace(same.Body.String()) != `{"effect":"none","changes":[],"ready":[]}` {
+		t.Errorf("comparison = %d %s", same.Code, same.Body)
+	}
+	if got := call(store, owner, http.MethodGet, "/structures/5/versions/1/comparison", ""); got.Code != http.StatusUnprocessableEntity {
+		t.Errorf("a comparison with nothing = %d %s", got.Code, got.Body)
 	}
 }

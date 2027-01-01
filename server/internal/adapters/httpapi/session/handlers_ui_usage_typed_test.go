@@ -36,7 +36,7 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		t.Fatalf("unmarshal empty response: %v", err)
 	}
 	wantTop := []string{
-		"totals", "sessions", "repositories", "threads", "models", "launchers",
+		"totals", "sessions", "sessions_omitted", "repositories", "threads", "models", "launchers",
 		"quota_deltas", "now", "window", "since", "until", "custom_range",
 		"step_s", "bar_count", "measured_since", "cache_efficiency",
 	}

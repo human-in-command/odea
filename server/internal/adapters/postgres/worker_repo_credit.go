@@ -304,11 +304,29 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 		cs.HasActiveHandoff = cs.ActiveHandoffID != nil
 		out = append(out, cs)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(out))
+	for _, cs := range out {
+		ids = append(ids, cs.SessionID)
+	}
+	replaced, err := replacedSessions(ctx, q, r.crypto, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].AlreadyRelayed = out[i].AlreadyRelayed || replaced[out[i].SessionID]
+	}
+	return out, nil
 }
 
 func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, since time.Time) (map[int64]workerports.HeldMessages, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	calledSessions, callingMessages, err := listLiveQuietCalls(ctx, q, r.crypto)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := q.Query(ctx, `
 		SELECT s.id, MAX(msg.created_at),
 		       ARRAY_AGG(DISTINCT msg.thread_id) FILTER (WHERE tp.session_id = s.id)
@@ -334,8 +352,9 @@ func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, si
 		        AND tr.thread_id = msg.thread_id
 		        AND tr.received_upto >= msg.id
 		  )
+		  AND `+calledParticipationSQL("s.id", "msg.id", "$3", "$4")+`
 		GROUP BY s.id
-	`, ownerUserID, since)
+	`, ownerUserID, since, calledSessions, callingMessages)
 	if err != nil {
 		return nil, fmt.Errorf("list held messages: %w", err)
 	}

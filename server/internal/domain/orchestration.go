@@ -155,6 +155,7 @@ type Action struct {
 	Parameters           []byte
 	Result               []byte
 	ResultSessionID      *int64
+	ReplacesSessionID    *int64
 	RequestedAt          time.Time
 	FinishedAt           *time.Time
 }
@@ -203,6 +204,7 @@ type AutoHandoffGuard struct {
 	LaunchedByAgora     bool
 	HasActiveHandoff    bool
 	AlreadyRelayed      bool
+	Replaced            bool
 	HasPendingTerminate bool
 	AbandonedCount      int
 	LastAbandonedAt     *time.Time

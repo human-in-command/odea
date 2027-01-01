@@ -59,6 +59,7 @@ func (s *Service) spawnChainRetry(
 	if err != nil {
 		return nil, err
 	}
+	s.observeRepeatedLaunch(txCtx, failedAct)
 	created, err := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
 		TargetInstallationID: plan.sel.InstallationID,
@@ -73,6 +74,7 @@ func (s *Service) spawnChainRetry(
 		State:                domain.ActionStateRequested,
 		Parameters:           nextJSON,
 		RequestedAt:          now,
+		ReplacesSessionID:    failedAct.ReplacesSessionID,
 	})
 	if err != nil {
 		return nil, err

@@ -224,8 +224,8 @@ func TestEvaluateContentEncryptionStatus(t *testing.T) {
 func TestContentKeyTableNamesMatchesInventory(t *testing.T) {
 	t.Parallel()
 	tables := ContentKeyTableNames()
-	if len(tables) != 32 {
-		t.Fatalf("ContentKeyTableNames count = %d, want 32: %v", len(tables), tables)
+	if len(tables) != 33 {
+		t.Fatalf("ContentKeyTableNames count = %d, want 33: %v", len(tables), tables)
 	}
 	if !slices.IsSorted(tables) {
 		t.Fatalf("ContentKeyTableNames not sorted: %v", tables)

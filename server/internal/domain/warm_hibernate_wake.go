@@ -11,6 +11,7 @@ type SleepingSession struct {
 	AgentName   string
 	MachineName string
 	Code        string
+	IsQuiet     bool
 }
 
 func MessageWakesHibernatedSession(humanAuthor bool, msg Message, who SleepingSession, replyParentSession *int64) bool {

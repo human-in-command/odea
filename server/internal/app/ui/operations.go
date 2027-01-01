@@ -53,6 +53,16 @@ func (s *Service) StartReconnect(ctx context.Context, actor domain.Actor, machin
 			return StartReconnectResult{}, domain.NotFound(apiv3.CodeNotFound, "Machine not found.", "Verify the machine identifier.")
 		}
 	}
+	if tool == "" {
+		return StartReconnectResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Field 'card' must match '<machine_id>:<tool>'.", "Provide a valid disconnection card identifier.")
+	}
+	if !domain.IsReconnectableTool(tool) {
+		return StartReconnectResult{}, domain.Conflict(
+			apiv3.RefusalCode("reconnect_unavailable"),
+			fmt.Sprintf("Tool %q does not support remote reconnection.", tool),
+			"Reconnect the tool directly on the host.",
+		)
+	}
 	var rnd [12]byte
 	if _, err := rand.Read(rnd[:]); err != nil {
 		return StartReconnectResult{}, fmt.Errorf("generate reconnect stream id: %w", err)

@@ -3,6 +3,7 @@ package structures
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -23,15 +24,40 @@ type fixedClock struct{}
 
 func (fixedClock) Now() time.Time { return testNow }
 
-type directTx struct{ ports.TxManager }
+type memoryTx struct {
+	ports.TxManager
+	store *memoryStore
+}
 
-func (directTx) WithinTx(ctx context.Context, run func(context.Context) error) error { return run(ctx) }
+func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error) error {
+	before := *tx.store
+	before.records, before.crews, before.changes = slices.Clone(before.records), slices.Clone(before.crews), slices.Clone(before.changes)
+	before.versions, before.told = maps.Clone(before.versions), maps.Clone(before.told)
+	for structureID, versions := range before.versions {
+		before.versions[structureID] = slices.Clone(versions)
+	}
+	err := run(ctx)
+	if err != nil {
+		before.locked = tx.store.locked
+		*tx.store = before
+	}
+	return err
+}
 
 type memoryStore struct {
 	records  []domain.StructureRecord
 	versions map[int64][]domain.StructureVersion
 	titles   map[int64]string
 	locked   int
+	crews    []domain.CrewAtWork
+	changes  []domain.StructureChangeRecord
+	caller   domain.StructureCaller
+	seated   map[domain.SeatKey][]int64
+	kept     []domain.SeatKey
+	told     map[int64]string
+	sessions map[int64]int64
+	places   map[int64]heldPlace
+	liaisons []int64
 }
 
 func (store *memoryStore) CreateStructure(_ context.Context, record domain.StructureRecord, first domain.StructureVersion) (int64, error) {
@@ -110,8 +136,11 @@ func (store *memoryStore) ReadableDocumentTitles(_ context.Context, _ int64, doc
 }
 
 func newBench() (*Service, *memoryStore) {
-	store := &memoryStore{versions: map[int64][]domain.StructureVersion{}, titles: map[int64]string{7: "House rules"}}
-	return NewService(directTx{}, store, store, store, fixedClock{}), store
+	store := &memoryStore{versions: map[int64][]domain.StructureVersion{}, titles: map[int64]string{7: "House rules"}, told: map[int64]string{}, sessions: map[int64]int64{}, places: map[int64]heldPlace{}}
+	store.caller.Sessions = []int64{helper.SessionID}
+	return NewService(memoryTx{store: store}, Stores{
+		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store,
+	}, fixedClock{}), store
 }
 
 func supportDraft() Draft {
@@ -157,31 +186,31 @@ func TestADraftIsCreatedSavedAndValidated(t *testing.T) {
 
 	unfinished := supportDraft()
 	unfinished.Purpose = ""
-	saved, err := service.Save(ctx, alice, 1, 1, unfinished)
+	saved, err := service.Save(ctx, alice, 1, 1, unfinished, false)
 	if err != nil || saved.Version.Number != 2 || saved.Missing == nil || saved.Version.AuthorSessionID != nil {
 		t.Errorf("unfinished = %+v, %v", saved, err)
 	}
-	_, err = service.Save(ctx, alice, 1, 1, supportDraft())
+	_, err = service.Save(ctx, alice, 1, 1, supportDraft(), false)
 	wantRefusal(t, "save on an older version", err, apiv3.CodeStaleVersion)
-	_, err = service.Save(ctx, alice, 1, 2, unfinished)
+	_, err = service.Save(ctx, alice, 1, 2, unfinished, false)
 	wantRefusal(t, "save without a change", err, apiv3.CodeStructureUnchanged)
-	_, err = service.Validate(ctx, alice, 1, 2, 0)
+	_, err = service.Validate(ctx, alice, 1, 2, 0, Decision{})
 	wantRefusal(t, "validate an unfinished draft", err, apiv3.CodeInvalidField)
-	_, err = service.Validate(ctx, helper, 1, 1, 0)
+	_, err = service.Validate(ctx, helper, 1, 1, 0, Decision{})
 	wantRefusal(t, "an agent validates", err, apiv3.CodeNotOwner)
 	if store.records[0].LastValidated != 0 {
 		t.Error("a refused validation was written")
 	}
 
-	if _, err = service.Save(ctx, alice, 1, 2, supportDraft()); err != nil {
+	if _, err = service.Save(ctx, alice, 1, 2, supportDraft(), false); err != nil {
 		t.Fatalf("save a finished draft: %v", err)
 	}
 	store.locked = 0
-	validated, err := service.Validate(ctx, alice, 1, 3, 0)
+	validated, err := service.Validate(ctx, alice, 1, 3, 0, Decision{})
 	if err != nil || validated.Record.State() != domain.StructureVersionValidated || validated.Missing != nil || store.locked != 1 {
 		t.Errorf("validated = %+v, %v, locked %d times", validated, err, store.locked)
 	}
-	_, err = service.Validate(ctx, alice, 1, 3, 0)
+	_, err = service.Validate(ctx, alice, 1, 3, 0, Decision{})
 	wantRefusal(t, "validate on an older reading", err, apiv3.CodeStaleVersion)
 }
 
@@ -242,10 +271,10 @@ func TestTheStructureOfAnotherUserIsNotFound(t *testing.T) {
 		"read":      func() error { _, err := service.Read(ctx, bob, 1); return err },
 		"version":   func() error { _, err := service.ReadVersion(ctx, bob, 1, 1); return err },
 		"history":   func() error { _, err := service.History(ctx, bob, 1); return err },
-		"save":      func() error { _, err := service.Save(ctx, bob, 1, 1, changed); return err },
+		"save":      func() error { _, err := service.Save(ctx, bob, 1, 1, changed, false); return err },
 		"layout":    func() error { return service.SaveLayout(ctx, bob, 1, domain.StructureLayout{}) },
 		"duplicate": func() error { _, err := service.Duplicate(ctx, bob, 1, "Mine"); return err },
-		"validate":  func() error { _, err := service.Validate(ctx, bob, 1, 1, 0); return err },
+		"validate":  func() error { _, err := service.Validate(ctx, bob, 1, 1, 0, Decision{}); return err },
 	} {
 		if err := call(); !errors.Is(err, domain.ErrNotFound) {
 			t.Errorf("%s: %v, want not found", name, err)
