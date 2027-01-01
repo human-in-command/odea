@@ -96,6 +96,9 @@ func (s *Service) applyThreadGoal(
 		if err != nil {
 			return err
 		}
+		if !decision.Confirmed {
+			s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureRenameThread, loaded.ID, actor))
+		}
 		sysMsgID, err := s.stores.ThreadLifecycle.ApplyThreadGoal(txCtx, messagingports.ApplyThreadGoalInput{
 			ThreadID:         loaded.ID,
 			OwnerUserID:      loaded.OwnerUserID,
@@ -327,6 +330,7 @@ func (s *Service) closeThreadInTx(ctx context.Context, entry domain.ThreadStateE
 		if actor.Kind == domain.ActorOperator {
 			reason = "operator"
 		}
+		s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureCloseThread, th.ID, actor))
 		updated, err := s.stores.ThreadLifecycle.CloseThread(txCtx, th.ID, ident.agentID, reason, conclusion, now)
 		if err != nil {
 			return err
@@ -493,6 +497,7 @@ func (s *Service) reopenThreadInTx(ctx context.Context, entry domain.ThreadState
 		if err != nil {
 			return err
 		}
+		s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureReopenThread, th.ID, actor))
 		updated, err := s.stores.ThreadLifecycle.ReopenThread(txCtx, th.ID, now)
 		if err != nil {
 			return err

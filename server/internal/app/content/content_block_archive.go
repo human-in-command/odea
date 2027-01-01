@@ -33,6 +33,11 @@ func (s *Service) ToggleBlockArchive(ctx context.Context, actor domain.Actor, th
 		if err := checkBlockArchive(st, archive, version); err != nil {
 			return err
 		}
+		if !archive {
+			if err := s.observeRestoredChoice(txCtx, actor, threadID, deckID, blockID); err != nil {
+				return err
+			}
+		}
 		if err := s.writeBlockArchive(txCtx, st, archive, blockID, agentID, sessionID, now); err != nil {
 			return err
 		}
