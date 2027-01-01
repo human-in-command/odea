@@ -23,10 +23,11 @@ func TestWhatNeedsAttentionIsReadWithTheStructureAndItsList(t *testing.T) {
 	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
 		t.Fatalf("install: %v", err)
 	}
-	store.awaited.Requests = []domain.AttentionRequest{{MessageID: 9, ThreadID: 12, Seat: "desk", At: fixedClock{}.Now()}}
+	store.awaited.Holds = []domain.SeatHold{{Seat: "desk"}}
+	store.awaited.Requests = []domain.AttentionRequest{{MessageID: 9, ThreadID: 12, Seat: "desk", At: fixedClock{}.Now().Add(-1000 * time.Hour)}}
 
 	shown, err := service.Read(ctx, alice, structure)
-	if err != nil || len(shown.Attention) != 1 || shown.Attention[0].Kind != domain.AttentionSeatEmpty || shown.Attention[0].CrewName != "Shop" {
+	if err != nil || len(shown.Attention) != 1 || shown.Attention[0].Kind != domain.AttentionRequestLate || shown.Attention[0].CrewName != "Shop" {
 		t.Fatalf("attention = %+v, %v", shown.Attention, err)
 	}
 	listed, err := service.ListedAttention(ctx, alice, []domain.StructureRecord{shown.Record})

@@ -67,7 +67,7 @@ func (facts AttentionFacts) missedSince(seat Seat, lostAt time.Time) (time.Time,
 	if seat.SessionsEnd == SeatSessionEndsWhenDelivered {
 		return time.Time{}, false
 	}
-	isAtWork := slices.ContainsFunc(facts.Holds, func(hold SeatHold) bool { return hold.Seat != "" && hold.EndedAt == nil })
+	isAtWork := slices.ContainsFunc(facts.Holds, func(hold SeatHold) bool { return hold.EndedAt == nil })
 	if !lostAt.IsZero() && isAtWork {
 		return lostAt, true
 	}
@@ -106,12 +106,8 @@ func (facts AttentionFacts) overloadOf(seat Seat, holders int) (Attention, bool)
 }
 
 func (facts AttentionFacts) hasRoomAbove(key SeatKey) bool {
-	situation := CrewSituation{Plan: facts.Plan}
-	for _, hold := range facts.Holds {
-		if hold.EndedAt == nil {
-			situation.Sessions = append(situation.Sessions, CrewSession{Seat: hold.Seat, Under: hold.CountsFor})
-		}
-	}
+	situation := facts.Work.Situation
+	situation.Plan = facts.Plan
 	_, isReached := situation.sessionsUnderLimit(CrewMember{}, facts.Plan.seatsAbove(key))
 	return !isReached
 }
@@ -137,9 +133,12 @@ func (facts AttentionFacts) lateRequests(now time.Time) []Attention {
 
 func (facts AttentionFacts) lateAgreements(now time.Time) []Attention {
 	var found []Attention
+	work := facts.Work
+	work.Situation.Plan = facts.Plan
 	for _, agreement := range facts.Agreements {
-		seat, planned := facts.Plan.SeatOf(agreement.Approver.Seat)
-		if !planned || agreement.State != CrewAgreementPending {
+		approver := work.ApproverOf(agreement)
+		seat, planned := facts.Plan.SeatOf(approver.Seat)
+		if !planned || approver.Party != PlanPartySeat || agreement.State != CrewAgreementPending {
 			continue
 		}
 		if due := agreement.CreatedAt.Add(time.Duration(seat.AnswerWithin)); now.After(due) {

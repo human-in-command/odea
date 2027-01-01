@@ -547,6 +547,6 @@ func newStructuresService(clk ports.Clock, repos repositories, messaging *messag
 		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures,
 		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
 		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, CrewDocuments: repos.crews,
-		Agreements: repos.crews, Relays: repos.crews, Attention: repos.crews, Readable: messaging,
+		Agreements: repos.crews, Relays: repos.crews, Attention: repos.crews, Works: repos.observations, Readable: messaging,
 	}, clk)
 }

@@ -50971,6 +50971,25 @@ components:
       properties:
         agreement_id:
           type: integer
+        constraint:
+          type: string
+          enum:
+            - answer_within
+            - brief
+            - documents
+            - end
+            - goal
+            - held_by
+            - levels
+            - opens_threads
+            - participants
+            - place
+            - questions_owner
+            - reinforce_at
+            - sessions_end
+            - sessions_under
+            - wakeups
+            - woken_by_all
         count:
           type: integer
         crew_id:

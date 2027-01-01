@@ -68,7 +68,7 @@ func readAttentionRequests(ctx context.Context, querier Querier, ownerUserID, cr
 		JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
 		JOIN seat_holds held ON held.crew_id = $1 AND held.lineage_id = s.lineage_id AND held.ended_at IS NULL
 		     AND held.seat_key IS NOT NULL
-		WHERE rs.done_at IS NULL AND rs.closed_at IS NULL AND rs.left_at IS NULL
+		WHERE `+openRequestRowSQL("m", "rs")+` AND rs.left_at IS NULL
 		ORDER BY m.id
 	`, crewID, ownerUserID)
 }
@@ -129,7 +129,9 @@ func readAttentionThreads(ctx context.Context, querier Querier, ownerUserID, cre
 		LEFT JOIN seat_holds held ON held.crew_id = $1 AND held.lineage_id = s.lineage_id AND held.ended_at IS NULL
 		     AND held.seat_key IS NOT NULL
 		WHERE ct.crew_id = $1 AND ct.plan_object = 'thread' AND ct.left_plan_at IS NULL
-		  AND (a.agent_type IN ('human', 'guest') OR (p.session_id IS NOT NULL AND s.ended_at IS NULL))
+		  AND (a.agent_type = 'human' OR (p.session_id IS NOT NULL AND s.ended_at IS NULL)
+		       OR (a.agent_type = 'guest' AND EXISTS (
+		           SELECT 1 FROM gateways g WHERE g.thread_id = p.thread_id AND g.agent_id = p.agent_id AND g.revoked_at IS NULL)))
 		ORDER BY ct.thread_id, p.joined_at, p.id
 	`, crewID, ownerUserID)
 }

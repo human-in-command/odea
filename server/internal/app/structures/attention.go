@@ -2,6 +2,7 @@ package structures
 
 import (
 	"context"
+	"log/slog"
 
 	"odea/server/internal/domain"
 )
@@ -29,8 +30,14 @@ func (s *Service) ListedAttention(ctx context.Context, actor domain.Actor, recor
 		if err != nil {
 			return nil, err
 		}
-		if found[record.ID], err = s.attention(ctx, editor, crews); err != nil {
-			return nil, err
+		ofStructure, err := s.attention(ctx, editor, crews)
+		switch {
+		case ctx.Err() != nil:
+			return nil, ctx.Err()
+		case err != nil:
+			slog.ErrorContext(ctx, "what needs attention could not be read", slog.Int64("structure_id", record.ID), slog.Any("error", err))
+		default:
+			found[record.ID] = ofStructure
 		}
 	}
 	return found, nil
@@ -69,6 +76,9 @@ func (s *Service) attentionFacts(ctx context.Context, ownerUserID int64, crew do
 		return facts, err
 	}
 	facts.Crew, facts.Plan = crew, version.Snapshot().Structure.Plan
+	if facts.Work, _, err = s.works.ReadCrewWork(ctx, crew.ID, domain.AskedGesture{}); err != nil {
+		return facts, err
+	}
 	facts.Agreements, err = s.agreements.ListPendingAgreements(ctx, crew.ID)
 	return facts, err
 }

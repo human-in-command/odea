@@ -9431,6 +9431,7 @@ export interface StructuresAttentionJSON {
   agreement_id?: number;
   count?: number;
   gesture?: DomainStructureGestureKind;
+  constraint?: Apiv3StructureOriginConstraint;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.defaultDocumentJSON */

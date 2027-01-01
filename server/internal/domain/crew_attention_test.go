@@ -24,6 +24,9 @@ func attentionFacts() AttentionFacts {
 			}}},
 		},
 		Holds: []SeatHold{{Seat: "lead"}, {Seat: "billing"}},
+		Work: CrewWork{Situation: CrewSituation{Sessions: []CrewSession{
+			{Lineage: 1, Seat: "lead", CanAnswer: true}, {Lineage: 2, Seat: "billing", CanAnswer: true},
+		}}},
 	}
 }
 
@@ -98,7 +101,7 @@ func TestNoLaunchIsOfferedWhenTheSeatAboveIsFull(t *testing.T) {
 	if found := facts.Attention(attentionNow); len(found) != 1 || found[0].NextStep != AttentionLaunchSession {
 		t.Fatalf("one under the lead: %+v", found)
 	}
-	facts.Holds = append(facts.Holds, SeatHold{CountsFor: "lead"})
+	facts.Work.Situation.Sessions = append(facts.Work.Situation.Sessions, CrewSession{Lineage: 3, Under: "lead"})
 	if found := facts.Attention(attentionNow); len(found) != 1 || found[0].NextStep != AttentionChangeStructure {
 		t.Errorf("the lead has all it may have: %+v", found)
 	}
@@ -121,6 +124,10 @@ func TestALateAnswerCountsFromItsDueDate(t *testing.T) {
 	}
 	if found[0].AgreementID != 7 || found[0].Since != ago(time.Hour) || found[1].MessageID != 1 || found[1].Since != ago(30*time.Minute) {
 		t.Errorf("attention = %+v", found)
+	}
+	facts.Work.Situation.Sessions[0].CanAnswer = false
+	if found := facts.Attention(attentionNow); !slices.Equal(kindsOf(found), []AttentionKind{AttentionRequestLate}) {
+		t.Errorf("an agreement that went up to the owner: %+v", found)
 	}
 }
 

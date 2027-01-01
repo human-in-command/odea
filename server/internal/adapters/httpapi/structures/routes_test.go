@@ -104,7 +104,7 @@ func (store *oneStructure) ReadableDocumentTitles(context.Context, int64, []int6
 func call(store *oneStructure, actor domain.Actor, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store, Agreements: noAgreements{}, Attention: store, Readable: store,
+		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store, Agreements: noAgreements{}, Attention: store, Works: store, Readable: store,
 	}, fixedClock{}), nil)
 	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
@@ -218,6 +218,10 @@ func TestNamingTheDocumentsOfACrewNeedsThem(t *testing.T) {
 
 func (store *oneStructure) ReadAttentionFacts(context.Context, int64, int64, time.Time) (domain.AttentionFacts, error) {
 	return domain.AttentionFacts{}, nil
+}
+
+func (store *oneStructure) ReadCrewWork(context.Context, int64, domain.AskedGesture) (domain.CrewWork, bool, error) {
+	return domain.CrewWork{}, false, nil
 }
 
 func (store *oneStructure) CanReadThread(context.Context, domain.Actor, int64) (bool, error) {
