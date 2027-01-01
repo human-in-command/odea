@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 )
 
 func (*Claude) LaunchModeFor(permission string) string {
@@ -26,6 +28,13 @@ func (*Claude) LaunchModeFor(permission string) string {
 		}
 	}
 	return ""
+}
+
+func (*Claude) PermissionEffect(permission string) apiv3.PermissionEffect {
+	if slices.Contains(Permissions, permission) {
+		return apiv3.PermissionFollowed
+	}
+	return apiv3.PermissionRefused
 }
 
 func LaunchCommand(binary string, d contract.Launch) ([]string, error) {
