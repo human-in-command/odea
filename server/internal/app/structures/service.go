@@ -19,13 +19,14 @@ type Service struct {
 	threads       structuresports.StandingThreadRepository
 	threadEntries structuresports.StandingThreadEntryRepository
 	crewDocuments structuresports.CrewDocumentRepository
+	bus           ports.EventBus
 	clock         ports.Clock
 }
 
-func NewService(txMgr ports.TxManager, stores Stores, clock ports.Clock) *Service {
+func NewService(txMgr ports.TxManager, stores Stores, bus ports.EventBus, clock ports.Clock) *Service {
 	return &Service{
 		txMgr: txMgr, structures: stores.Structures, versions: stores.Versions, documents: stores.Documents,
 		crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, changes: stores.Changes, callers: stores.Callers,
-		owners: stores.Owners, threads: stores.Threads, threadEntries: stores.ThreadEntries, crewDocuments: stores.CrewDocuments, clock: clock,
+		owners: stores.Owners, threads: stores.Threads, threadEntries: stores.ThreadEntries, crewDocuments: stores.CrewDocuments, bus: bus, clock: clock,
 	}
 }

@@ -74,7 +74,7 @@ func (s *Service) create(ctx context.Context, editor domain.StructureEditor, dra
 	if err != nil {
 		return StructureView{}, err
 	}
-	return s.view(ctx, editor, structureID, 1)
+	return s.tellAndView(ctx, editor, structureID, 1, nil)
 }
 
 func (s *Service) Duplicate(ctx context.Context, actor domain.Actor, structureID int64, name string) (StructureView, error) {
@@ -136,7 +136,7 @@ func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int6
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.viewAfter(ctx, editor, structureID, number, request)
+	return s.tellAndView(ctx, editor, structureID, number, request)
 }
 
 func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, crews []domain.CrewAtWork, change crewChange, isConfirmed bool) (*domain.StructureChangeRecord, error) {

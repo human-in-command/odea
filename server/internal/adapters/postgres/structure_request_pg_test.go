@@ -60,8 +60,12 @@ func TestARequestAboutAStructureIsAnsweredPG(t *testing.T) {
 	if err := service.Refuse(ctx, owner, next.Request.ID, "Once is enough"); err != nil {
 		t.Fatalf("refuse: %v", err)
 	}
-	if kept, err := service.Read(ctx, owner, structure); err != nil || kept.Record.LastVersion != 2 || kept.Record.FollowedVersion() != 1 || kept.Crews[0].Version != 1 {
-		t.Errorf("after a refusal = %+v, %v", kept.Record, err)
+	if kept, err := service.Read(ctx, owner, structure); err != nil || kept.Record.LastVersion != 2 || kept.Record.FollowedVersion() != 1 || kept.Crews[0].Version != 1 ||
+		kept.VersionRequest == nil || kept.VersionRequest.ID != next.Request.ID || kept.VersionRequest.State != domain.StructureChangeRefused || kept.VersionRequest.Answer.Reason != "Once is enough" {
+		t.Errorf("after a refusal = %+v, %+v, %v", kept.Record, kept.VersionRequest, err)
+	}
+	if first, err := service.ReadVersion(ctx, owner, structure, 1); err != nil || first.VersionRequest != nil {
+		t.Errorf("the version nobody asked about = %+v, %v", first.VersionRequest, err)
 	}
 
 	changes, err := service.Changes(ctx, owner, structure)
@@ -124,5 +128,34 @@ func TestARequestWaitsForItsAuthorOnlyWhileTheyAreTherePG(t *testing.T) {
 	}
 	if _, err := service.Validate(ctx, owner, made.Record.ID, 1, 0, structuresapp.Decision{}); err != nil {
 		t.Errorf("the owner validates after closing: %v", err)
+	}
+}
+
+func TestAnAgentAsksToSwitchTheModeOfACrewPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	service, owner := bench.service(), domain.Actor{Kind: domain.ActorOperator, UserID: bench.user}
+	agent := domain.Actor{Kind: domain.ActorSession, UserID: bench.user, SessionID: bench.declare("aaaaa")}
+	made, err := service.Create(ctx, agent, bench.requestDraft("Greet"), domain.StructureLayout{})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	installed, err := service.Install(ctx, agent, structuresapp.CrewSetup{StructureID: made.Record.ID, Version: 1, Name: "Shop", Mode: domain.CrewObserves})
+	if err != nil || len(installed.Crews) != 1 {
+		t.Fatalf("install = %+v, %v", installed.Crews, err)
+	}
+	asked, err := service.SwitchMode(ctx, agent, installed.Crews[0].ID, domain.CrewBlocks, "It held a week")
+	if err != nil || asked.Request == nil || asked.Crews[0].Mode != domain.CrewObserves {
+		t.Fatalf("asked = %+v, %v", asked.Request, err)
+	}
+	cards, err := service.PendingRequests(ctx, bench.user)
+	if err != nil || len(cards) != 1 || cards[0].ModeBefore != domain.CrewObserves || cards[0].ModeAfter != domain.CrewBlocks {
+		t.Fatalf("cards = %+v, %v", cards, err)
+	}
+	if err := service.Accept(ctx, owner, asked.Request.ID, structuresapp.Decision{}); err != nil {
+		t.Fatalf("accept: %v", err)
+	}
+	switched, err := service.Read(ctx, owner, made.Record.ID)
+	if err != nil || switched.Crews[0].Mode != domain.CrewBlocks || switched.Crews[0].Version != 1 {
+		t.Errorf("switched = %+v, %v", switched.Crews, err)
 	}
 }
