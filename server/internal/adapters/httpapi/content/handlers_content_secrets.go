@@ -50,11 +50,8 @@ func (h *Handler) handleUIEntrustSecret(writer http.ResponseWriter, request *htt
 		return
 	}
 	h.entrustSecret(writer, request, contentapp.EntrustSecretInput{
-		Secret:              string(body.Value),
-		Note:                body.Note,
-		Label:               body.Label,
-		RecipientSessionIDs: body.RecipientSessionIDs,
-		TTLMinutes:          body.TTLMinutes,
+		Secret: string(body.Value),
+		Note:   body.Note,
 	})
 }
 

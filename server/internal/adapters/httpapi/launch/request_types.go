@@ -66,6 +66,8 @@ type threadLaunchBody struct {
 	ConfirmExhausted       bool            `json:"confirm_exhausted" api:"default=false"`
 	ConfirmUntestedVersion bool            `json:"confirm_untested_version" api:"default=false"`
 	ConfirmRunning         bool            `json:"confirm_running"`
+	Replaces               string          `json:"replaces" api:"null,max=60"`
+	ConfirmPausedRole      bool            `json:"confirm_paused_role" api:"default=false"`
 	DocIDs                 []int64         `json:"doc_ids"`
 	DocReadOnly            bool            `json:"doc_readonly"`
 	ReadOnly               bool            `json:"readonly" api:"hidden"`
@@ -119,6 +121,8 @@ type newThreadLaunchBody struct {
 	ConfirmExhausted       bool    `json:"confirm_exhausted" api:"default=false"`
 	ConfirmUntestedVersion bool    `json:"confirm_untested_version" api:"default=false"`
 	ConfirmRunning         bool    `json:"confirm_running"`
+	Replaces               string  `json:"replaces" api:"null,max=60"`
+	ConfirmPausedRole      bool    `json:"confirm_paused_role" api:"default=false"`
 	DocIDs                 []int64 `json:"doc_ids"`
 	DocReadOnly            bool    `json:"doc_readonly"`
 	ReadOnly               bool    `json:"readonly" api:"hidden"`

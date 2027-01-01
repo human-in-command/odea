@@ -416,7 +416,7 @@ func (h *Handler) handleUIInviteParticipant(writer http.ResponseWriter, request 
 	if body.History != nil {
 		history = *body.History
 	}
-	h.inviteParticipant(writer, request, strings.TrimSpace(body.Agent), history, strings.TrimSpace(body.Reason))
+	h.inviteParticipant(writer, request, strings.TrimSpace(body.Agent), history, "")
 }
 
 func (h *Handler) inviteParticipant(writer http.ResponseWriter, request *http.Request, ref string, history bool, reason string) {

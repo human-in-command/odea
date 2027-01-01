@@ -7,6 +7,7 @@ import { accessLinkErrorKey, codeMatches, isPrefilled, suggestShortLogin } from 
 import { browserMessage, credentialJson, requestOptions } from '../admin/passkeys-pure.ts';
 import { accessLinkToken } from '../core/paths-pure.ts';
 import { refusalLine } from '../core/refusal-texts-pure.ts';
+import { httpsNeededLine, signInNeedsHttps } from './https-sign-in-pure.ts';
 
 const LOGIN_KEY = 'odea.login';
 
@@ -104,6 +105,11 @@ function focusLock(lk: LockCtx): void {
   (loginShown(lk) && !lk.loginEl.value ? lk.loginEl : lk.codeEl).focus();
 }
 
+function inviteCode(lk: LockCtx): void {
+  if (signInNeedsHttps(location.protocol, location.hostname)) setLockMsg(lk, httpsNeededLine(), true);
+  else setLockMsg(lk, tp('lock.enter_code'));
+}
+
 function countdown(lk: LockCtx, seconds: number): void {
   if (lk.lockTimer) clearInterval(lk.lockTimer);
   let left = seconds;
@@ -112,7 +118,7 @@ function countdown(lk: LockCtx, seconds: number): void {
       if (lk.lockTimer) clearInterval(lk.lockTimer);
       lk.lockTimer = null;
       setKeys(lk, false);
-      setLockMsg(lk, tp('lock.enter_code'));
+      inviteCode(lk);
       focusLock(lk);
       return;
     }
@@ -139,7 +145,8 @@ function showLock(lk: LockCtx, message?: string): void {
   lk.lock.hidden = false;
   lk.codeEl.value = '';
   if (!lk.lockTimer) setKeys(lk, false);
-  if (message) setLockMsg(lk, message, false);
+  if (signInNeedsHttps(location.protocol, location.hostname)) setLockMsg(lk, httpsNeededLine(), true);
+  else if (message) setLockMsg(lk, message, false);
   focusLock(lk);
 }
 
@@ -229,6 +236,7 @@ function showSetup(lk: LockCtx): void {
   if (lk.lockForm) lk.lockForm.hidden = true;
   if (lk.setupForm) lk.setupForm.hidden = false;
   applyLanguageDom();
+  if (signInNeedsHttps(location.protocol, location.hostname)) setSetupMsg(lk, httpsNeededLine(), true);
   const n = $('#setup-name') as HTMLInputElement | null;
   if (n) n.focus();
 }
@@ -251,6 +259,7 @@ function wireSetupForm(lk: LockCtx): void {
   setupForm.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (lk.sending) return;
+    if (signInNeedsHttps(location.protocol, location.hostname)) { setSetupMsg(lk, httpsNeededLine(), true); return; }
     const email = (sEmail?.value || '').trim();
     const login = (sLogin?.value || '').trim().toLowerCase();
     const code = sCode?.value || '';
@@ -393,7 +402,8 @@ export function initAuth({ showApp, stopPolling, stopSse, closeMenu }: AuthDeps)
   const openAccessLink = wireAccessLink(lk);
 
   lk.codeEl.addEventListener('input', () => {
-    if (lk.lockMsg.classList.contains('err') && !lk.lockTimer) setLockMsg(lk, '');
+    const httpsNotice = signInNeedsHttps(location.protocol, location.hostname);
+    if (lk.lockMsg.classList.contains('err') && !lk.lockTimer && !httpsNotice) setLockMsg(lk, '');
   });
 
   $('#lock-btn')!.addEventListener('click', async () => {
@@ -410,6 +420,7 @@ export function initAuth({ showApp, stopPolling, stopSse, closeMenu }: AuthDeps)
     countdown: (seconds: number) => countdown(lk, seconds),
     showLock: (message: string) => showLock(lk, message),
     showSetup: () => showSetup(lk),
+    inviteCode: () => inviteCode(lk),
     openAccessLink,
   };
 }
