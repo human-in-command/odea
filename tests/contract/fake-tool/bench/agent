@@ -8,7 +8,7 @@ if [[ "${1:-}" == --version ]]; then
     exit 0
 fi
 if [[ "${1:-}" == --help ]]; then
-    echo "usage: ${tool} --prompt TEXT [--output MODE] [--output-dir DIR] [--model NAME] [--thinking LEVEL]"
+    echo "usage: ${tool} --prompt [TEXT] [--output MODE] [--output-dir DIR] [--model NAME] [--thinking LEVEL]"
     exit 0
 fi
 
@@ -17,7 +17,13 @@ fi
 prompt="" session="" out="" resumed=0
 while (($#)); do
     case "$1" in
-    --prompt | -p) prompt="${2:-}" && shift ;;
+    --prompt | -p)
+        if [[ "${2:---}" == --* ]]; then
+            prompt="$(cat)"
+        else
+            prompt="$2" && shift
+        fi
+        ;;
     --prompt-file) prompt="$(cat "${2:-/dev/null}")" && shift ;;
     --resume) session="${2:-}" resumed=1 && shift ;;
     -s) session="${2:-}" && shift ;;
