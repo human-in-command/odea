@@ -40,7 +40,7 @@ type launchReasonBody struct {
 }
 
 type threadLaunchBody struct {
-	_              struct{} `api:"name=LaunchIn"`
+	_              struct{} `api:"name=LaunchIn,optional"`
 	OriginThreadID int64    `json:"origin_thread_id" api:"hidden"`
 	Machine        string   `json:"machine" api:"required,max=63,min=1"`
 	Tool           string   `json:"tool" api:"null,max=40"`
