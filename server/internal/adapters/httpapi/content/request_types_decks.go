@@ -112,11 +112,10 @@ type blockRemarkBody struct {
 }
 
 type uiBlockRemarkBody struct {
-	_             struct{}        `api:"name=RemarkUiBody"`
-	Body          string          `json:"body" api:"required,min=1"`
-	Anchor        json.RawMessage `json:"anchor" api:"null,type=@anchorBody,title=-"`
-	AnchorVersion *int            `json:"anchor_version" api:"hidden"`
-	ReplyRef      *int64          `json:"reply_ref" api:"min=1.0"`
+	_        struct{}        `api:"name=RemarkUiBody"`
+	Body     string          `json:"body" api:"required,min=1"`
+	Anchor   json.RawMessage `json:"anchor" api:"null,type=@anchorBody,title=-"`
+	ReplyRef *int64          `json:"reply_ref" api:"min=1.0"`
 }
 
 type deckRemarkBody struct {
@@ -148,10 +147,7 @@ type entrustSecretBody struct {
 }
 
 type uiEntrustSecretBody struct {
-	_                   struct{}         `api:"name=UiSecretBody"`
-	Value               httpx.SealedText `json:"value" api:"required"`
-	Note                string           `json:"note" api:"null"`
-	Label               string           `json:"label" api:"hidden"`
-	RecipientSessionIDs []int64          `json:"recipient_session_ids" api:"hidden"`
-	TTLMinutes          int              `json:"ttl_minutes" api:"hidden"`
+	_     struct{}         `api:"name=UiSecretBody"`
+	Value httpx.SealedText `json:"value" api:"required"`
+	Note  string           `json:"note" api:"null"`
 }

@@ -391,6 +391,7 @@ const (
 	UnreadPartSuccessorPresence UnreadPart = "successor_presence"
 	UnreadPartAutoHandoffCount  UnreadPart = "auto_handoff_count"
 	UnreadPartProjectIndex      UnreadPart = "project_index"
+	UnreadPartStructureRequests UnreadPart = "structure_requests"
 )
 
 const (

@@ -2,25 +2,33 @@ package claude
 
 import (
 	"slices"
+	"strings"
 	"time"
 
-	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 )
 
 // Defaults to bypassPermissions: the wake-up must be able to act (like ZCode's yolo).
-func resumeMode(mode string, conf *config.ToolConfig) string {
+func (c *Claude) resumeMode(mode string) string {
 	switch mode {
 	case "bypass":
 		return "bypassPermissions"
 	case "prompting":
 		return "default"
 	}
-	p := "bypassPermissions"
-	if conf != nil && slices.Contains(Permissions, conf.Permission) {
-		p = conf.Permission
+	configured := ""
+	if c.conf != nil {
+		configured = c.conf.Permission
 	}
-	return p
+	switch {
+	case configured == "":
+		return "bypassPermissions"
+	case slices.Contains(Permissions, configured):
+		return configured
+	}
+	c.journal("unrecognized tools.claude-code.permission %q: resuming in \"default\" (accepted: %s)",
+		configured, strings.Join(Permissions, ", "))
+	return "default"
 }
 
 // The first re-declaration brings the conversation into the table (dead, it can be woken); a known one only
@@ -40,7 +48,7 @@ func (c *Claude) linkUp(key string, sig contract.Signal) {
 		if attested {
 			// A signal that attests the mode makes it a fact (the resume default is not
 			// one) — and the freshest wins (a resume may change the mode of the spawn).
-			r.Mode, r.SeenMode = resumeMode(sig.Mode, c.conf), true
+			r.Mode, r.SeenMode = c.resumeMode(sig.Mode), true
 			c.persist()
 		}
 		return
@@ -50,7 +58,7 @@ func (c *Claude) linkUp(key string, sig contract.Signal) {
 		bin = "claude"
 	}
 	r := &launchedConversation{Job: newJob(), Key: key, Folder: sig.Cwd, Binary: bin,
-		Mode: resumeMode(sig.Mode, c.conf), SeenMode: attested, Role: sig.Role, LaunchedAt: float64(time.Now().Unix())}
+		Mode: c.resumeMode(sig.Mode), SeenMode: attested, Role: sig.Role, LaunchedAt: float64(time.Now().Unix())}
 	c.launchedList[r.Job] = r
 	c.persist()
 	c.journal("conversation %s linked to connector (%s): wakeable via claude --resume", key, r.Job)

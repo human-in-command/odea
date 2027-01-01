@@ -13,7 +13,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (s *Service) CreateThread(ctx context.Context, actor domain.Actor, in CreateThreadInput) (domain.ThreadDetail, error) {
+func (s *Service) makeThread(ctx context.Context, actor domain.Actor, in CreateThreadInput) (domain.ThreadDetail, error) {
 	if !actor.IsAuthenticated() {
 		return domain.ThreadDetail{}, domain.ErrUnauthorized
 	}
@@ -24,19 +24,24 @@ func (s *Service) CreateThread(ctx context.Context, actor domain.Actor, in Creat
 			"Provide X-Odea-Session or an interface session cookie.",
 		)
 	}
+	in, err := prepareTemplateInput(in)
+	if err != nil {
+		return domain.ThreadDetail{}, err
+	}
 	subject, goal, access, err := validateCreateThreadInput(in)
 	if err != nil {
 		return domain.ThreadDetail{}, err
 	}
 	now := s.clock.Now().UTC()
-	created, participants, notifyMach, notifyUsers, creatorAgentID, creatorSessionID, redirects, err := s.createThreadInTx(ctx, actor, in, subject, goal, access, now)
+	opened, err := s.createThreadInTx(ctx, actor, in, subject, goal, access, now)
 	if err != nil {
 		return domain.ThreadDetail{}, err
 	}
-	s.publishThreadEvent(ctx, created, notifyMach, notifyUsers, domain.LiveThreadCreated{
+	created := opened.thread
+	s.publishThreadEvent(ctx, created, opened.notifyMach, opened.notifyUsers, domain.LiveThreadCreated{
 		ThreadID: created.ID, Subject: created.Subject,
 	}, now)
-	s.wakeHibernatedForOpenThread(ctx, created, creatorSessionID, "thread_created", 0)
+	s.wakeHibernatedForOpenThread(ctx, created, opened.creatorSessionID, "thread_created", 0)
 	shared.RecordGoalConduct(
 		ctx,
 		s.conductRepo,
@@ -45,33 +50,33 @@ func (s *Service) CreateThread(ctx context.Context, actor domain.Actor, in Creat
 		created.Goal,
 		false,
 		"create_thread",
-		shared.OptionalPositiveInt64(creatorAgentID),
-		creatorSessionID,
+		shared.OptionalPositiveInt64(opened.creatorAgentID),
+		opened.creatorSessionID,
 		shared.ResolveOwnerID(created.OwnerUserID, actor.UserID),
 		now,
 	)
-	detail, err := s.buildThreadDetail(ctx, created, participants)
+	detail, err := s.buildThreadDetail(ctx, created, opened.participants)
 	if err != nil {
 		return domain.ThreadDetail{}, err
 	}
-	detail.SessionRedirects = redirects
+	detail.SessionRedirects, detail.OpeningHint = opened.redirects, opened.hint
 	return detail, nil
 }
 
-func validateCreateThreadInput(in CreateThreadInput) (string, string, string, error) {
-	subject, ref := domain.ValidateThreadSubject(in.Subject)
+func validateCreateThreadInput(input CreateThreadInput) (string, string, string, error) {
+	subject, ref := domain.ValidateThreadSubject(input.Subject)
 	if ref != nil {
 		return "", "", "", ref
 	}
-	goal, ref := domain.ValidateThreadGoal(in.Goal)
+	goal, ref := domain.ValidateThreadGoal(input.Goal)
 	if ref != nil {
 		return "", "", "", ref
 	}
 	initialScope := domain.ThreadScopePersonal
-	if in.TeamID != nil && *in.TeamID > 0 {
+	if input.TeamID != nil && *input.TeamID > 0 {
 		initialScope = domain.ThreadScopeTeam
 	}
-	access, ref := domain.ResolveInitialThreadAccess(in.Access, initialScope)
+	access, ref := domain.ResolveInitialThreadAccess(input.Access, initialScope)
 	if ref != nil {
 		return "", "", "", ref
 	}
@@ -86,9 +91,10 @@ type createThreadCreated struct {
 	creatorAgentID   int64
 	creatorSessionID *int64
 	redirects        []domain.SessionRedirect
+	hint             string
 }
 
-func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in CreateThreadInput, subject, goal, access string, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, int64, *int64, []domain.SessionRedirect, error) {
+func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in CreateThreadInput, subject, goal, access string, now time.Time) (createThreadCreated, error) {
 	var createdOut createThreadCreated
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		creator, err := s.resolveActorIdentity(txCtx, actor, now)
@@ -97,27 +103,25 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		}
 		createdOut.creatorAgentID = creator.agentID
 		createdOut.creatorSessionID = creator.sessionID
+		opening, err := s.readTemplateOpening(txCtx, actor, creator, in, goal, now)
+		if err != nil {
+			return err
+		}
+		goal, in = opening.Goal, withTemplateParticipants(in, opening)
+		createdOut.hint = opening.EmptySeatsHint()
 		scope, ownerUserID, teamID, err := s.resolveCreatedThreadScope(txCtx, actor, in, creator)
 		if err != nil {
 			return err
 		}
-		if in.RefersTo != nil && *in.RefersTo > 0 {
-			if err := s.verifyRefersToVisible(txCtx, actor, creator, *in.RefersTo); err != nil {
-				return err
-			}
+		if err := s.checkCreatedThreadReference(txCtx, actor, creator, in.RefersTo); err != nil {
+			return err
 		}
 		targets, redirects, err := s.resolveCreateThreadTargets(txCtx, actor, in, creator, scope, ownerUserID, teamID)
 		if err != nil {
 			return err
 		}
 		createdOut.redirects = redirects
-		var goalReviewedAt *time.Time
-		var goalReviewedBy string
-		if goal != "" {
-			reviewedNow := now
-			goalReviewedAt = &reviewedNow
-			goalReviewedBy = creator.handle
-		}
+		goalReviewedAt, goalReviewedBy := reviewOpeningGoal(goal, creator.handle, now)
 		thread, err := s.stores.ThreadWrites.CreateThread(txCtx, domain.Thread{
 			Type:           "closed",
 			Subject:        subject,
@@ -141,11 +145,17 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		if err != nil {
 			return err
 		}
+		if err := s.observeOpening(txCtx, actor, thread.ID, in.Template, targets); err != nil {
+			return err
+		}
 		if err := s.addCreateThreadParticipants(txCtx, thread, creator, targets, now, !in.WithoutMe); err != nil {
 			return err
 		}
 		sysMsg, err := s.openCreateThreadSystemMessage(txCtx, thread, creator, now, in.WithoutMe)
 		if err != nil {
+			return err
+		}
+		if sysMsg, err = s.installTemplate(txCtx, thread, opening, sysMsg, now); err != nil {
 			return err
 		}
 		thread.LastMessageID = &sysMsg.ID
@@ -163,10 +173,21 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		createdOut.notifyMach, createdOut.notifyUsers = collectAudience(thread, parts)
 		return nil
 	})
-	if err != nil {
-		return domain.Thread{}, nil, nil, nil, 0, nil, nil, err
+	return createdOut, err
+}
+
+func reviewOpeningGoal(goal, handle string, now time.Time) (*time.Time, string) {
+	if goal == "" {
+		return nil, ""
 	}
-	return createdOut.thread, createdOut.participants, createdOut.notifyMach, createdOut.notifyUsers, createdOut.creatorAgentID, createdOut.creatorSessionID, createdOut.redirects, nil
+	return &now, handle
+}
+
+func (s *Service) checkCreatedThreadReference(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, refersTo *int64) error {
+	if refersTo == nil || *refersTo <= 0 {
+		return nil
+	}
+	return s.verifyRefersToVisible(ctx, actor, creator, *refersTo)
 }
 
 func (s *Service) finishCreateThreadInTx(txCtx context.Context, actor domain.Actor, thread domain.Thread, creator resolvedActorIdentity, sysMsg domain.Message, in CreateThreadInput, now time.Time) (domain.Thread, error) {
@@ -254,7 +275,7 @@ func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain
 		if ref := domain.ValidateOpenWithoutMe(true, len(targets)); ref != nil {
 			return nil, nil, ref
 		}
-	} else if actor.Kind != domain.ActorOperator && len(targets)+1 < 2 {
+	} else if actor.Kind != domain.ActorOperator && in.Template == "" && len(targets)+1 < 2 {
 		return nil, nil, domain.InvalidInput(
 			apiv3.CodeNotEnoughParticipants,
 			"A thread requires at least two participants.",

@@ -34,9 +34,11 @@ const (
 	lockKeyUpdateCheck       int64 = 0x61676f726100000f
 	lockKeyContentEncryption int64 = 0x61676f7261000010
 	lockKeyQuestionExpiry    int64 = 0x61676f7261000011
+	lockKeyCrewChanges       int64 = 0x61676f7261000012
 
 	defaultAutoHandoffQueueInterval = 5 * time.Second
 	questionExpiryInterval          = 5 * time.Second
+	crewChangesInterval             = 5 * time.Second
 
 	creditAlertTTL = 90 * 24 * time.Hour
 	creditAlertCap = 4096
@@ -212,6 +214,7 @@ type Stores struct {
 	WarmHibernate      workerports.WarmHibernateRepository
 	ThreadFreshness    workerports.ThreadFreshnessRepository
 	AgentlessThreads   workerports.AgentlessThreadRepository
+	ThreadEndings      workerports.ThreadEndingRepository
 	SessionExpiry      workerports.SessionExpiryRepository
 	HandoffSweep       workerports.HandoffSweepRepository
 	HandoffActionSweep workerports.HandoffActionSweepRepository
@@ -272,6 +275,7 @@ type Service struct {
 	subscriptionRequests subscriptionRequestExpirer
 	autoHandoffDrainer   AutoHandoffQueueDrainer
 	contentEncryption    ContentEncryptionRunner
+	crewChanges          CrewChangeRunner
 	updateCheck          *UpdateChecker
 	ticks                workerports.TickMetrics
 
@@ -389,6 +393,7 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "silent_launch", interval: s.cfg.FastInterval, fn: s.RunSilentLaunchTick},
 		{name: "request_followup", interval: s.cfg.FastInterval, fn: s.RunRequestFollowupTick},
 		{name: "question_expiry", interval: questionExpiryInterval, fn: s.RunQuestionExpiryTick},
+		{name: "crew_changes", interval: crewChangesInterval, fn: s.RunCrewChangesTick},
 		{name: "gateways", interval: s.cfg.FastInterval, fn: s.RunGatewaysTick},
 		{name: "credit_failover", interval: s.cfg.FastInterval, fn: s.RunCreditFailoverTick},
 		{name: "stuck_sessions", interval: s.cfg.FastInterval, fn: s.RunStuckSessionsTick},

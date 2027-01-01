@@ -105,8 +105,8 @@ func (b *requestBuilder) namedValue(field string, named *types.Named) (*yaml.Nod
 	}
 	if fn := method(named, requestTypeMethod); fn != nil {
 		text, ok := b.declared(fn)
-		kind, rest, hasNull := strings.Cut(text, "|")
-		if !ok || (hasNull && rest != "null") {
+		kind, hasNull := strings.CutSuffix(text, "|null")
+		if !ok {
 			return b.fail("%s: %s.%s must return a constant such as \"integer|null\"", field, named, requestTypeMethod), false, true
 		}
 		return b.expression(field, kind), hasNull, true

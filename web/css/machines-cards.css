@@ -65,9 +65,8 @@
 .mcard-foot { display: flex; align-items: center; gap: 10px; min-height: 30px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .mcard-foot .tool-icon { width: 15px; height: 15px; opacity: .75; }
 .mcard-update { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.mcard-open { margin-left: auto; padding: 4px 0; border: 0; background: none; color: var(--text); font: 600 13px var(--sans); white-space: nowrap; cursor: pointer; }
+.mcard-open { margin-left: auto; text-decoration: none; padding: 4px 0; border: 0; background: none; color: var(--text); font: 600 13px var(--sans); white-space: nowrap; cursor: pointer; }
 
-.mcard-card > .ml-detail { margin: 0 -20px -10px; }
 
 :is(.mcard-right, .mcard-open, .mcard-sessions):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -79,4 +78,52 @@
 @media (pointer: coarse) {
   .mcard-right, .mcard-open, .mcard-sessions { min-height: 44px; }
   .mcard-sessions { display: inline-flex; align-items: center; }
+}
+
+.mcard-rg.open > .mcard-right { font-weight: 500; }
+.mcard-right.fixed { grid-template-columns: 76px minmax(0, 1fr); cursor: default; font-size: 15px; }
+.mcard-rights.all { padding-top: 0; border-top: 0; gap: 6px; }
+.mcard-in { display: flex; flex-direction: column; margin: 2px 0 8px; padding: 2px 0 2px 14px; border-left: 2px solid var(--ligne-forte); }
+.mcard-items { display: flex; flex-direction: column; }
+.mcard-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; min-height: 34px; padding: 5px 0; font-size: 13.5px; }
+.mcard-item > :is(.mb-switch, .ml-cell-txt) { grid-column: 2; grid-row: 1 / span 2; }
+.mcard-item > .mb-msg { grid-column: 1 / -1; padding: 0; }
+.mcard-item > .mb-msg:empty { display: none; }
+.mcard-item-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; min-width: 0; overflow-wrap: anywhere; }
+.mcard-item-path { grid-column: 1; grid-row: 2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--muted); }
+.mcard-item.off .ml-name-link { color: var(--muted); }
+.mcard-gold { font-size: 12.5px; font-weight: 600; color: transparent; background: var(--or-texte, var(--accent)); -webkit-background-clip: text; background-clip: text; }
+.mcard-note { margin: 2px 0 6px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.mcard-in .mb-sure { margin: 3px 0 7px; padding: 9px 11px; border-color: var(--ligne-forte); border-radius: 5px; background: var(--panel-2); }
+.mcard-in .mb-sure p { flex-basis: 200px; font-size: 13.5px; }
+.mcard-search { max-width: none; margin-bottom: 6px; }
+p.mcard-kept { margin: 0; padding: 7px 0 0; border-top: 1px solid var(--line); }
+
+.mcard-enroll { padding: 14px 20px; }
+.mcard-enroll-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
+.mcard-enroll-what { flex: 1 1 320px; min-width: 0; }
+.mcard-enroll-check { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+.mcard-enroll-code { font-size: 22px; font-weight: 600; letter-spacing: .08em; color: var(--text-strong); }
+.mcard-enroll .actions { margin: 0; }
+
+.mcard-opened { display: flex; flex-direction: column; gap: 14px; }
+.mcard-opened .ml-sub-main .tool-icon { width: 16px; height: 16px; }
+.mcard-back { align-self: flex-start; color: var(--muted); font-size: 13.5px; text-decoration: none; }
+.mcard-back:hover { color: var(--text); text-decoration: underline; }
+.mcard-opened h1 { margin: 0; font-size: 26px; line-height: 1.2; color: var(--text-strong); overflow-wrap: anywhere; }
+.mcard-two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.mcard-two > .mcard-card, .mcard-two .mcard-column > .mcard-card { padding: 16px 20px; gap: 20px; }
+.mcard-part > h2 { margin: 0 0 7px; }
+.mcard-fact { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; overflow-wrap: anywhere; }
+.mcard-fact > span:first-child { color: var(--muted); }
+.mcard-more > summary { padding: 7px 0; color: var(--muted); font-size: 13.5px; cursor: pointer; }
+.mcard-opened .ml-chip-state.confirmed { display: none; }
+
+:is(.mcard-back, .mcard-more > summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .mcard-two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .mcard-back, .mcard-more > summary { min-height: 44px; display: flex; align-items: center; }
 }

@@ -20,6 +20,9 @@ type launcherSeat struct {
 
 func (r *OrchestrationRepo) CheckLaunchedSeat(ctx context.Context, launch domain.SeatLaunch) error {
 	querier := QuerierFromContext(ctx, r.pool)
+	if launch.CrewID > 0 {
+		return checkSeatOfOwnerCrew(ctx, querier, r.crypto, launch)
+	}
 	launcher, seated, err := seatOfLauncher(ctx, querier, launch.LauncherSessionID)
 	if err != nil || !seated {
 		return err
@@ -32,11 +35,20 @@ func (r *OrchestrationRepo) ReserveLaunchedSeat(ctx context.Context, launch doma
 	var reserved *domain.LaunchedSeat
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
+		if launch.CrewID > 0 {
+			owned, err := r.reserveSeatForOwner(txCtx, querier, launch, now)
+			reserved = owned
+			return err
+		}
 		launcher, seated, err := seatOfLauncher(txCtx, querier, launch.LauncherSessionID)
 		if err != nil || !seated {
 			return err
 		}
 		if err := lockOwnedCrew(txCtx, querier, launcher.ownerUserID, launcher.crewID); err != nil {
+			return err
+		}
+		lockedID := launcher.crewID
+		if launcher, seated, err = seatOfLauncher(txCtx, querier, launch.LauncherSessionID); err != nil || !seated || launcher.crewID != lockedID {
 			return err
 		}
 		launched := domain.LaunchedSeat{SeatHold: domain.SeatHold{CrewID: launcher.crewID, ActionID: &launch.ActionID, StartedAt: now}}

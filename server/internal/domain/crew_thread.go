@@ -3,12 +3,13 @@ package domain
 import "slices"
 
 type CrewThread struct {
-	ID       int64
-	Key      PlanThreadKey
-	OpenedBy SeatKey
-	End      PlanThreadEnd
-	Present  []CrewMember
-	Answers  []CrewAnswer
+	ID          int64
+	Key         PlanThreadKey
+	OpenedBy    SeatKey
+	AboveOpener []SeatKey
+	End         PlanThreadEnd
+	Present     []CrewMember
+	Answers     []CrewAnswer
 }
 
 func (thread CrewThread) isNamed() bool { return thread.End.Kind != "" }

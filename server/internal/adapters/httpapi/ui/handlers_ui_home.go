@@ -130,6 +130,11 @@ func (h *Handler) handleUIForYou(writer http.ResponseWriter, req *http.Request) 
 			unapprovedRepos = repos
 			unread.Add(reposUnread...)
 		}
+		if h.deps.LoadForYouStructureRequests != nil {
+			requests, requestsUnread := h.deps.LoadForYouStructureRequests(r.Context(), actor.UserID)
+			payload.StructureRequests = requests
+			unread.Add(requestsUnread...)
+		}
 		payload.Unread = unread.List()
 		timer.Mark("unapproved_repos")
 		payload.UnapprovedRepositories = unapprovedRepos
@@ -165,6 +170,7 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 	return domain.ForYouBadgeCounts{
 		SessionEnds:            sessionEnds,
 		SecretApprovals:        len(payload.SecretApprovals),
+		Agreements:             len(payload.Agreements),
 		SubscriptionRequests:   subscriptionRequests,
 		Questions:              len(payload.Questions),
 		AutoDepartingQuestions: autoDeparting,
@@ -183,6 +189,7 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 		GatewayProposals:       len(payload.GatewayProposals),
 		LaunchConsents:         len(payload.LaunchConsents),
 		UnapprovedRepositories: len(payload.UnapprovedRepositories),
+		StructureRequests:      len(payload.StructureRequests),
 	}
 }
 

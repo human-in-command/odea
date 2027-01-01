@@ -26,7 +26,7 @@ func TestDshCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "/usr/local/bin/dsh headless --patch /state/dsh-patches/dsh-1-1.yml " +
-		"--json --permission-mode workspace-write --verbose hello"
+		"--json --permission-mode workspace-write --verbose"
 	if got := strings.Join(argv, " "); got != want {
 		t.Fatalf("argv:\n got %s\nwant %s", got, want)
 	}
@@ -38,7 +38,7 @@ func TestDshCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	want = "dsh headless --json --permission-mode workspace-write " +
-		"--session-id session-11111111-2222-4333-8444-555555555555 again"
+		"--session-id session-11111111-2222-4333-8444-555555555555"
 	if got := strings.Join(argv, " "); got != want {
 		t.Fatalf("argv:\n got %s\nwant %s", got, want)
 	}
@@ -47,8 +47,8 @@ func TestDshCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasSuffix(strings.Join(argv, " "), "Instruction: -rm something") {
-		t.Fatalf("dangerous prompt not neutralized: %v", argv)
+	if strings.Contains(strings.Join(argv, " "), "something") {
+		t.Fatalf("argv %v", argv)
 	}
 
 	if _, err := DshCommand("linux", "dsh", Turn{Invite: "x", Folder: "/repo", SessionID: "../evil"}); err == nil {

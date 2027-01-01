@@ -47,6 +47,6 @@ func launchElsewhereRefusal() *Refusal {
 	return Forbidden(
 		CodeLaunchElsewhere,
 		"The agents of this machine launch sessions on this machine only.",
-		"Ask a session of the other machine, in a thread, to launch it; or the owner allows it on the card of your machine, in the interface (Machines, your machine, tab \"Rights & folders\", section \"Permissions\", \"Launch on the other machines\").",
+		"Ask a session of the other machine, in a thread, to launch it; or the owner allows it in the interface (Machines, your machine, \"Open\", section \"What it is allowed to do\", \"Its agents may launch on your other machines\").",
 	)
 }

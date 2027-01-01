@@ -265,7 +265,7 @@ func TestInvitationWithoutEmailFlow(t *testing.T) {
 	}
 
 	resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID),
-		map[string]any{"role": "member", "team_id": teamID, "email": nil}, ownerHeaders)
+		map[string]any{"role": "member", "team_id": teamID, "email": "Third@Example.Test"}, ownerHeaders)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create second email-less invitation: got %d %v", resp.StatusCode, body)
 	}
@@ -274,12 +274,11 @@ func TestInvitationWithoutEmailFlow(t *testing.T) {
 		map[string]any{
 			"code":          invCode2,
 			"display_name":  "Third Member",
-			"email":         "Third@Example.Test",
 			"personal_code": "another-secret-99",
 		},
 		map[string]string{"X-Odea-Interface": "1"})
 	if resp.StatusCode != http.StatusOK || body["new_user"] != true {
-		t.Fatalf("accept with optional email: got %d %v", resp.StatusCode, body)
+		t.Fatalf("accept invitation carrying an email: got %d %v", resp.StatusCode, body)
 	}
 	user3Obj := body["user"].(map[string]any)
 	if user3Obj["email"] != "third@example.test" {

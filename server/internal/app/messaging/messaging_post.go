@@ -12,7 +12,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMessageInput) (domain.Message, error) {
+func (s *Service) makePost(ctx context.Context, actor domain.Actor, in PostMessageInput) (domain.Message, error) {
 	if !actor.IsAuthenticated() {
 		return domain.Message{}, domain.ErrUnauthorized
 	}
@@ -50,6 +50,7 @@ func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMe
 	if created.Kind != domain.MessageKindSystem {
 		created.UnwokenNote = s.wakeHibernatedForMessage(ctx, thread, created.AuthorSession, created, actor.Kind == domain.ActorOperator)
 	}
+	s.noteOwnerLeftOut(ctx, &created, in)
 	shared.RecordPostMessageConduct(ctx, s.conductRepo, s.logger, conductCapture, now)
 	created.Reminders = s.withStepsReminder(ctx, actor, thread, created.Reminders, now)
 	return created, nil
@@ -121,6 +122,11 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
+		if in.AuthorParticipant && part == nil {
+			if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor)); err != nil {
+				return err
+			}
+		}
 		if err := s.addPostAuthorParticipant(txCtx, th, author, in.AuthorParticipant, now); err != nil {
 			return err
 		}
@@ -152,6 +158,11 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		}
 		if err := s.checkPostGoalReview(txCtx, actor, th, author, kind, replyTo, replyToDefaulted, now); err != nil {
 			return err
+		}
+		if isReq && !in.Announcement {
+			if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor), recipients...); err != nil {
+				return err
+			}
 		}
 		msg, err := s.createPostMessageRecord(txCtx, actor, th, author, kind, content, summary, replyTo, replyToDefaulted, optionsJSON, recommended, answerMode, card, timing, in, recipients, now)
 		if err != nil {
@@ -534,6 +545,7 @@ func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thre
 	if err != nil {
 		return nil, err
 	}
+	parts, isOwnerLeftOut := s.leaveOwnerOut(txCtx, th.ID, author.agentID, parts)
 	soleSessions := soleParticipatingSessions(parts)
 	recipients := make([]resolvedTarget, 0, len(parts))
 	seen := make(map[string]struct{}, len(parts))
@@ -561,11 +573,7 @@ func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thre
 		})
 	}
 	if len(recipients) == 0 {
-		return nil, domain.InvalidInput(
-			apiv3.CodeRecipientRequired,
-			fmt.Sprintf("Thread %d has no other participant to receive this request.", th.ID),
-			"Invite a recipient to the thread or post a plain message without 'request'.",
-		)
+		return nil, noRecipientLeft(th.ID, isOwnerLeftOut)
 	}
 	return recipients, nil
 }

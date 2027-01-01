@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/domain"
 	"odea/server/internal/testhttp"
 	"odea/server/internal/testserver"
 )
@@ -30,8 +31,7 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 
 	startResp, startRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
-		"machine_id": h.MachineID,
-		"tool":       "claude-code",
+		"card": fmt.Sprintf("%d:claude-code", h.MachineID),
 	}, h.OpHeaders)
 	testhttp.MustStatus(t, startResp, startRaw, http.StatusOK)
 	var started struct {
@@ -68,8 +68,7 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 	testhttp.MustStatus(t, badURLResp, badURLRaw, http.StatusUnprocessableEntity)
 
 	startResp2, startRaw2 := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
-		"machine_id": h.MachineID,
-		"tool":       "claude-code",
+		"card": fmt.Sprintf("%d:claude-code", h.MachineID),
 	}, h.OpHeaders)
 	testhttp.MustStatus(t, startResp2, startRaw2, http.StatusOK)
 	if err := json.Unmarshal(startRaw2, &started); err != nil {
@@ -654,27 +653,18 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 	}, h.MachHeaders)
 	testhttp.MustStatus(t, mInitResp, mInitRaw, http.StatusOK)
 
-	cReqResp, cReqRaw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/compact", sComp), map[string]any{
-		"reason": "context getting full",
-	}, h.OpHeaders)
-	testhttp.MustStatus(t, cReqResp, cReqRaw, http.StatusCreated)
-	var compAct struct {
-		ID    int64  `json:"id"`
-		State string `json:"state"`
+	openCompaction := func() int64 {
+		var id int64
+		if err := h.Pool.QueryRow(ctx, `
+			INSERT INTO actions (type, state, target_session_id, requester_handle, requester_kind, depth, requested_at)
+			VALUES ($1, 'requested', $2, 'alice@odea', 'operator', 1, $3)
+			RETURNING id
+		`, domain.ActionTypeSessionCompact, sComp, h.Clk.Now()).Scan(&id); err != nil {
+			t.Fatalf("open compaction: %v", err)
+		}
+		return id
 	}
-	if err := json.Unmarshal(cReqRaw, &compAct); err != nil || compAct.ID <= 0 || compAct.State != "requested" {
-		t.Fatalf("unexpected compact action response: %s", string(cReqRaw))
-	}
-
-	cReq2Resp, cReq2Raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/compact", sComp), map[string]any{}, h.OpHeaders)
-	testhttp.MustStatus(t, cReq2Resp, cReq2Raw, http.StatusOK)
-	var compAct2 struct {
-		ID int64 `json:"id"`
-	}
-	_ = json.Unmarshal(cReq2Raw, &compAct2)
-	if compAct2.ID != compAct.ID {
-		t.Fatalf("expected idempotent compaction action %d, got %d", compAct.ID, compAct2.ID)
-	}
+	compactID := openCompaction()
 
 	// The sweeper never fails a manual compaction, even after 30 minutes.
 	h.Clk.Advance(30 * time.Minute)
@@ -682,7 +672,7 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 		t.Fatalf("RunSweeperTick: %v", err)
 	}
 	var stAfterSweep string
-	if err := h.Pool.QueryRow(ctx, `SELECT state FROM actions WHERE id = $1`, compAct.ID).Scan(&stAfterSweep); err != nil {
+	if err := h.Pool.QueryRow(ctx, `SELECT state FROM actions WHERE id = $1`, compactID).Scan(&stAfterSweep); err != nil {
 		t.Fatalf("query compaction state: %v", err)
 	}
 	if stAfterSweep != "requested" {
@@ -711,23 +701,18 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 	if err := json.Unmarshal(mDropRaw, &dropOut); err != nil {
 		t.Fatalf("decode dropOut: %v", err)
 	}
-	if len(dropOut.Sessions) != 1 || len(dropOut.Sessions[0].ObservedCompactions) != 1 || dropOut.Sessions[0].ObservedCompactions[0] != compAct.ID {
-		t.Fatalf("expected observed_compactions=[%d], got %s", compAct.ID, string(mDropRaw))
+	if len(dropOut.Sessions) != 1 || len(dropOut.Sessions[0].ObservedCompactions) != 1 || dropOut.Sessions[0].ObservedCompactions[0] != compactID {
+		t.Fatalf("expected observed_compactions=[%d], got %s", compactID, string(mDropRaw))
 	}
 	var stAfterDrop string
-	if err := h.Pool.QueryRow(ctx, `SELECT state FROM actions WHERE id = $1`, compAct.ID).Scan(&stAfterDrop); err != nil {
+	if err := h.Pool.QueryRow(ctx, `SELECT state FROM actions WHERE id = $1`, compactID).Scan(&stAfterDrop); err != nil {
 		t.Fatalf("query compaction state after drop: %v", err)
 	}
 	if stAfterDrop != "done" {
 		t.Fatalf("compaction state after context drop = %q, want done", stAfterDrop)
 	}
 
-	cReq3Resp, cReq3Raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/compact", sComp), map[string]any{}, h.OpHeaders)
-	testhttp.MustStatus(t, cReq3Resp, cReq3Raw, http.StatusCreated)
-	var compAct3 struct {
-		ID int64 `json:"id"`
-	}
-	_ = json.Unmarshal(cReq3Raw, &compAct3)
+	lastID := openCompaction()
 
 	if _, err := h.Pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'detached' WHERE id = $1`, sComp, h.Clk.Now()); err != nil {
 		t.Fatalf("end sComp: %v", err)
@@ -736,7 +721,7 @@ func TestWave3Lot3C_OverviewChainsAndManualCompaction(t *testing.T) {
 		t.Fatalf("RunSweeperTick after session end: %v", err)
 	}
 	var stAfterEnd string
-	if err := h.Pool.QueryRow(ctx, `SELECT state FROM actions WHERE id = $1`, compAct3.ID).Scan(&stAfterEnd); err != nil {
+	if err := h.Pool.QueryRow(ctx, `SELECT state FROM actions WHERE id = $1`, lastID).Scan(&stAfterEnd); err != nil {
 		t.Fatalf("query compaction state after session end: %v", err)
 	}
 	if stAfterEnd != "cancelled" {

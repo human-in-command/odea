@@ -304,7 +304,7 @@ func namedDomainStringLeaf(t types.Type) (string, bool) {
 			if !ok || basic.Kind() != types.String {
 				return "", false
 			}
-			if obj := u.Obj(); obj != nil && obj.Pkg() != nil && strings.HasSuffix(obj.Pkg().Path(), "/domain") {
+			if obj := u.Obj(); obj != nil && obj.Pkg() != nil && strings.HasSuffix(obj.Pkg().Path(), "/domain") && hasClosedList(u) {
 				return obj.Name(), true
 			}
 			return "", false
@@ -312,4 +312,9 @@ func namedDomainStringLeaf(t types.Type) (string, bool) {
 			return "", false
 		}
 	}
+}
+
+func hasClosedList(named *types.Named) bool {
+	listFunc, err := findAllFunc(named.Obj().Pkg(), named)
+	return err != nil || listFunc != nil || hasValidMethod(named) || len(constClosedValues(named)) > 0
 }

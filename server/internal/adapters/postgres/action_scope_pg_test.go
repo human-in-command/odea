@@ -90,7 +90,6 @@ func verifySessionActionScopePG(ctx context.Context, t *testing.T, pool *pgxpool
 	t.Helper()
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	sessRepo := postgres.NewSessionRepo(pool)
-	uiRepo := postgres.NewUIRepo(pool)
 
 	for _, ref := range []string{"as101", "lead"} {
 		cands, err := orchRepo.ListSessionPathCandidates(ctx, fx.alice, ref, "")
@@ -107,9 +106,6 @@ func verifySessionActionScopePG(ctx context.Context, t *testing.T, pool *pgxpool
 	}
 	if sessDetail, err := sessRepo.GetSessionByID(ctx, fx.aliceSess); err != nil || sessDetail.OwnerUserID != fx.alice {
 		t.Fatalf("GetSessionByID owner = (%d, %v), want %d", sessDetail.OwnerUserID, err, fx.alice)
-	}
-	if compactRow, err := uiRepo.GetSessionForCompact(ctx, fx.aliceSess); err != nil || compactRow.OwnerUserID != fx.alice {
-		t.Fatalf("GetSessionForCompact owner = (%d, %v), want %d", compactRow.OwnerUserID, err, fx.alice)
 	}
 }
 

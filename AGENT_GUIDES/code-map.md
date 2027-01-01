@@ -14,7 +14,7 @@ Which directory holds what, and where a new piece of logic belongs. The principl
 | `tools/` | `leak_gate.py` (hygiene gate), `no_bypass.py` (refuses a change that weakens a check), `odea-publish` (connector signing), `install-git-hooks` | [release](release.md) |
 | `site/` | Static showcase website (GitHub Pages) | — |
 | `tools/site/` | Showcase pages before generation: template, texts in twelve languages, `build.py` and its tests | — |
-| `docs/` | Architecture, ADRs, engineering principles, themes | — |
+| `docs/` | Architecture, public contract, refusals, engineering principles, themes | — |
 
 ## Where Logic Goes
 

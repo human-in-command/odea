@@ -172,7 +172,8 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		Wakeups:            activeWakeups,
 	}
 	setThreadDetailContext(&detail, h.reads().LoadThreadContexts(ctx, actor.UserID, []int64{th.ID})[th.ID])
-	return detail, nil
+	err = h.setThreadStructure(ctx, actor, &detail)
+	return detail, err
 }
 
 // Same five keys and non-nil defaults as threadContextJSON.

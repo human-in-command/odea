@@ -76,7 +76,10 @@ func (r *CrewRepo) HoldSeat(ctx context.Context, ownerUserID, crewID int64, seat
 			return err
 		}
 		holdID, err = insertSeatHold(txCtx, querier, domain.SeatHold{CrewID: crewID, Seat: seat, LineageID: &lineageID, StartedAt: now})
-		return err
+		if err != nil {
+			return err
+		}
+		return takeSeat(txCtx, querier, r.crypto, sessionID, now)
 	})
 	return holdID, err
 }
@@ -160,20 +163,24 @@ func mergeSeatHolds(ctx context.Context, querier Querier, from, into int64) erro
 }
 
 func (r *CrewRepo) EndSeatHold(ctx context.Context, ownerUserID, holdID int64, end domain.SeatHoldEnd, now time.Time) error {
-	tag, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
-		UPDATE seat_holds h
-		SET ended_at = $3, end_reason = $4
-		FROM crews c
-		JOIN structures st ON st.id = c.structure_id
-		WHERE h.id = $1 AND c.id = h.crew_id AND st.owner_user_id = $2 AND h.ended_at IS NULL
-	`, holdID, ownerUserID, now, string(end))
-	if err != nil {
-		return fmt.Errorf("end seat hold %d: %w", holdID, err)
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("end seat hold %d: %w", holdID, domain.ErrNotFound)
-	}
-	return nil
+	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		var crewID int64
+		err := QuerierFromContext(txCtx, r.pool).QueryRow(txCtx, `
+			UPDATE seat_holds h
+			SET ended_at = $3, end_reason = $4
+			FROM crews c
+			JOIN structures st ON st.id = c.structure_id
+			WHERE h.id = $1 AND c.id = h.crew_id AND st.owner_user_id = $2 AND h.ended_at IS NULL
+			RETURNING h.crew_id
+		`, holdID, ownerUserID, now, string(end)).Scan(&crewID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = domain.ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("end seat hold %d: %w", holdID, err)
+		}
+		return r.SettleCrewWakes(txCtx, crewID)
+	})
 }
 
 func (r *CrewRepo) ListSeatHolds(ctx context.Context, ownerUserID, crewID int64) ([]domain.SeatHold, error) {

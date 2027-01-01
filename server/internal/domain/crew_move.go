@@ -1,0 +1,163 @@
+package domain
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+type CrewMove struct {
+	Crew          CrewAtWork
+	Before        StructureSnapshot
+	After         StructureSnapshot
+	IsReplacement bool
+	IsRemoval     bool
+	Mode          CrewMode
+	TakenOver     map[SeatKey]int
+}
+
+func (move CrewMove) NextMode() CrewMode {
+	if move.Mode == "" {
+		return move.Crew.Mode
+	}
+	return move.Mode
+}
+
+func (move CrewMove) KeptSeats() []SeatKey {
+	kept := make([]SeatKey, 0, len(move.After.Structure.Plan.Seats))
+	for _, seat := range move.After.Structure.Plan.Seats {
+		kept = append(kept, seat.Key)
+	}
+	return kept
+}
+
+func (move CrewMove) SeatsToStop() []SeatKey {
+	if move.IsRemoval {
+		return nil
+	}
+	var stopped []SeatKey
+	for _, seat := range move.Before.Structure.Plan.Seats {
+		if move.takesSeat(seat.Key) {
+			stopped = append(stopped, seat.Key)
+		}
+	}
+	return stopped
+}
+
+func (move CrewMove) takesSeat(key SeatKey) bool {
+	_, kept := move.After.Structure.Plan.seat(key)
+	return !kept
+}
+
+func (move CrewMove) SeatToCountFor(key SeatKey) SeatKey {
+	for _, above := range move.Before.Structure.Plan.seatsAbove(key) {
+		if !move.takesSeat(above) {
+			return above
+		}
+	}
+	return ""
+}
+
+func (move CrewMove) ApproverInstead(asked CrewMember) CrewMember {
+	if asked.Party != PlanPartySeat || !move.takesSeat(asked.Seat) {
+		return asked
+	}
+	if above := move.SeatToCountFor(asked.Seat); above != "" {
+		return CrewMember{Party: PlanPartySeat, Seat: above}
+	}
+	return CrewMember{Party: PlanPartyOwner}
+}
+
+func (move CrewMove) ReceiverOf(key SeatKey, loads []SeatPlaceLoad) (SeatPlaceLoad, bool) {
+	for _, above := range move.Before.Structure.Plan.seatsAbove(key) {
+		if move.takesSeat(above) {
+			continue
+		}
+		var receiver SeatPlaceLoad
+		for _, load := range loads {
+			if load.Seat == above && load.SessionID != 0 && (receiver.SessionID == 0 || load.OpenRequests < receiver.OpenRequests) {
+				receiver = load
+			}
+		}
+		if receiver.SessionID != 0 {
+			return receiver, true
+		}
+	}
+	return SeatPlaceLoad{}, false
+}
+
+func (move CrewMove) heldSeatsToBeReady() []CrewHeldSeat {
+	var held []CrewHeldSeat
+	for _, ready := range CompareStructures(move.Before, move.After).Ready {
+		if sessions := move.Crew.Held[ready.Seat]; sessions > 0 {
+			seat, _ := move.Before.Structure.Plan.seat(ready.Seat)
+			held = append(held, CrewHeldSeat{Key: seat.Key, Name: seat.Name, Sessions: sessions})
+		}
+	}
+	return held
+}
+
+func (move CrewMove) LinesToSeats(holders map[SeatKey][]string, human WelcomeAskHuman) map[SeatKey]string {
+	lines := map[SeatKey]string{}
+	_, humanName := welcomeHumanNames(human)
+	for _, former := range move.Before.Structure.Plan.Seats {
+		next, kept := move.After.Structure.Plan.seat(former.Key)
+		if !kept && !move.IsRemoval {
+			passed := ""
+			if count := move.TakenOver[former.Key]; count > 0 {
+				passed = welcomeCounted(count, "open request") + " went to the seat above, and "
+			}
+			lines[former.Key] = fmt.Sprintf("Your seat %q left the structure of the crew %q: %syour session is being stopped.", former.Name, move.Crew.Name, passed)
+			continue
+		}
+		if !kept {
+			lines[former.Key] = fmt.Sprintf("You no longer hold the seat %q of the crew %q. Its brief and its limits no longer apply to you. Go on with your task.",
+				former.Name, move.Crew.Name)
+			continue
+		}
+		changed := move.changesOfSeat(former, next, holders, humanName)
+		if len(changed) > 0 && move.IsReplacement {
+			changed = slices.Insert(changed, 0, fmt.Sprintf("Your crew %q now follows the structure %q.", move.Crew.Name, move.After.Structure.Name))
+		}
+		if len(changed) > 0 {
+			lines[former.Key] = strings.Join(changed, "\n")
+		}
+	}
+	return lines
+}
+
+func (move CrewMove) changesOfSeat(former, next Seat, holders map[SeatKey][]string, humanName string) []string {
+	before := &WelcomeSeat{Crew: move.Crew.Name, Plan: move.Before.Structure.Plan, Seat: former.Key, Holders: holders}
+	after := &WelcomeSeat{Crew: move.Crew.Name, Plan: move.After.Structure.Plan, Seat: next.Key, Holders: holders}
+	var changed []string
+	if former.Name != next.Name {
+		changed = append(changed, fmt.Sprintf("Your seat %q is now called %q.", former.Name, next.Name))
+	}
+	if limits := welcomeSeatLimits(next, after, humanName); !slices.Equal(limits, welcomeSeatLimits(former, before, humanName)) {
+		changed = append(changed, fmt.Sprintf("The limits of your seat %q changed. They are now: %s.", next.Name, strings.Join(limits, " · ")))
+	}
+	if next.isOpenToOutside() && !former.isOpenToOutside() {
+		changed = append(changed, welcomeSeatOutside)
+	}
+	if above := welcomeSeatAbove(after, humanName); above != welcomeSeatAbove(before, humanName) {
+		changed = append(changed, "What is above your seat changed. "+above)
+	}
+	switch brief := strings.TrimSpace(next.Brief); {
+	case brief == strings.TrimSpace(former.Brief):
+	case brief == "":
+		changed = append(changed, fmt.Sprintf("The brief of your seat %q was removed: it no longer applies.", next.Name))
+	default:
+		changed = append(changed, fmt.Sprintf("The brief of your seat %q changed. This one replaces it:\n%s", next.Name, FillCrewName(brief, move.Crew.Name)))
+	}
+	return changed
+}
+
+func HeldSeatsOf(moves []CrewMove) []CrewHeldSeats {
+	every := []CrewHeldSeats{}
+	for _, move := range moves {
+		if seats := move.heldSeatsToBeReady(); len(seats) > 0 {
+			every = append(every, CrewHeldSeats{CrewID: move.Crew.ID, CrewName: move.Crew.Name, Seats: seats})
+		}
+	}
+	return every
+}

@@ -83,3 +83,4 @@ secret.destroyed	secret.destroyed	{"destroyed_at":"2026-01-02T03:04:05Z","secret
 repository.approval_requested	repository.approval_requested	{"key":"k","machine":"box","name":"n","path":"/p","requested_at":"2026-01-02T03:04:05Z","tool":"t"}
 project.color_changed	project.color_changed	{"repo":"alpha","slot":16}
 secret.approval_requested	secret.approval_requested	{"thread_id":2}
+structures.changed	structures.changed	{}

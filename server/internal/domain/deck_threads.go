@@ -47,6 +47,7 @@ func (p ThreadDeckPolicy) outside(admitted bool) OutsideThread {
 		Access:         p.Access,
 		TeamVisibility: p.TeamVisibility,
 		Admitted:       admitted,
+		IsAuthorless:   p.CreatedBy == 0,
 	}
 }
 

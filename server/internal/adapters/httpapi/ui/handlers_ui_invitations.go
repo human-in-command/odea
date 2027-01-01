@@ -106,6 +106,14 @@ func (h *Handler) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	if !body.AsCurrentUser && httpx.OriginServedOverPlainHTTP(r.Header.Get("Origin")) {
+		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict(
+			apiv3.CodeSetupRequiresHTTPS,
+			"Without HTTPS, you will not stay signed in.",
+			"Turn on HTTPS, then reopen Odea with https://.",
+		))
+		return
+	}
 
 	var currentUserID int64
 	if body.AsCurrentUser {
@@ -135,7 +143,6 @@ func (h *Handler) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 		CurrentUserID: currentUserID,
 		Login:         body.Login,
 		DisplayName:   body.DisplayName,
-		Email:         body.Email,
 		PersonalCode:  body.PersonalCode,
 		IsHTTPS:       httpx.IsHTTPSRequest(r),
 		ClientIP:      httpx.ClientIP(r),

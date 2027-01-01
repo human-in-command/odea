@@ -171,7 +171,7 @@ func (r *UIRepo) CreateAvailabilityTx(ctx context.Context, p uiports.CreateAvail
 		if err != nil {
 			return fmt.Errorf("insert availability: %w", err)
 		}
-		if err := freeSeatOfLiaison(txCtx, r.q(txCtx), p.LiaisonSessionID, p.Now); err != nil {
+		if err := freeSeatOfLiaison(txCtx, r.q(txCtx), r.crypto, p.LiaisonSessionID, p.Now); err != nil {
 			return err
 		}
 		uid := p.ActorUserID
@@ -195,7 +195,7 @@ func (r *UIRepo) UpdateAvailabilityTx(ctx context.Context, p uiports.UpdateAvail
 		`, p.Direction, p.ExpiresAt, p.Now, p.LiaisonSessionID, p.AvailabilityID); err != nil {
 			return fmt.Errorf("update availability %d: %w", p.AvailabilityID, err)
 		}
-		if err := freeSeatOfLiaison(txCtx, r.q(txCtx), p.LiaisonSessionID, p.Now); err != nil {
+		if err := freeSeatOfLiaison(txCtx, r.q(txCtx), r.crypto, p.LiaisonSessionID, p.Now); err != nil {
 			return err
 		}
 		uid := p.ActorUserID

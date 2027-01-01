@@ -37,7 +37,7 @@ func (s *Service) notifyLaunchRefusal(ctx context.Context, rc launchRefusalConte
 	s.notifySpawnRefusal(ctx, rc.notifyTarget, rc.originThreadID, rc.role, rc.machineName, sel.Tool, sel.Model, ref.Why, refusalReasonCode(ref), ref.LaunchDetails())
 }
 
-func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
+func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
 	prepared, err := s.launchPrepareActor(ctx, actor, in)
 	if err != nil {
 		return LaunchSessionResult{}, domain.ReadFailed(err)
@@ -64,6 +64,13 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 	if err != nil {
 		return LaunchSessionResult{}, domain.ReadFailed(err)
 	}
+	replacedID, takeoverRef, takeoverErr := s.checkPausedRole(ctx, actor, in)
+	if takeoverErr != nil {
+		return LaunchSessionResult{}, domain.ReadFailed(takeoverErr)
+	}
+	if takeoverRef != nil {
+		return LaunchSessionResult{}, takeoverRef
+	}
 	rc := launchRefusalContext{
 		notifyTarget:   launchNotifyTarget(targetThreadWritable, in.ThreadID),
 		originThreadID: prepared.originThreadID,
@@ -85,12 +92,16 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 	if err := s.checkLaunchedSeat(ctx, actor, in.Seat); err != nil {
 		return LaunchSessionResult{}, err
 	}
+	if err := s.checkOwnerSeat(ctx, actor, in); err != nil {
+		return LaunchSessionResult{}, err
+	}
 	creation, err := s.launchCreateTargetThread(ctx, actor, in, actor.UserID, in.ThreadID)
 	if err != nil {
 		return LaunchSessionResult{}, err
 	}
 	now := s.clock.Now().UTC()
 	input := launchCreationInputFor(actor.UserID, actor, in, mach, creation.threadID, inTeamThread, creation.docsAttached, creation.attachedDocs, sel, rank, finalized.levelFallback, finalized.warning, finalized.resolvedRepo, finalized.resolvedCWD, prepared.originThreadID, finalized.approvedBy, prepared.taskContract, creation.subject, snap.ownerAccounts, now)
+	input.replacesSessionID = replacedID
 	input.level = finalized.level
 	input.confirmMajor = finalized.confirmMajor
 	result, err := s.persistLaunchAction(ctx, input)

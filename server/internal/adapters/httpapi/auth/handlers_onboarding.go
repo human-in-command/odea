@@ -59,7 +59,7 @@ func (e errInvalidManifest) Error() string { return e.reason }
 
 func (h *handler) registerOnboardingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/onboarding/agora/versions", h.handleOnboardingVersions)
-	// A connector's self-update never breaks (ADR 0001): the address and the
+	// A connector's self-update never breaks (public contract): the address and the
 	// field names of connectors older than /api/v3. Nothing else of /v2 is served.
 	mux.HandleFunc("GET /v2/onboarding/agora/versions", h.handleFormerOnboardingVersions)
 	mux.HandleFunc("GET /api/v3/onboarding/odea/downloads/{filename}", h.handleOnboardingDownloadByFilename)

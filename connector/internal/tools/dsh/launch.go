@@ -8,6 +8,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 )
 
 func (a *Agent) nodeGuard(bin string, env []string) error {
@@ -30,6 +31,10 @@ func orUnknown(s string) string {
 		return "node not found on PATH"
 	}
 	return s
+}
+
+func (*Agent) PermissionEffect(string) apiv3.PermissionEffect {
+	return apiv3.PermissionWritesLimited
 }
 
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
@@ -126,7 +131,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		a.abandon(c)
 		return nil, secretRefusal(rerr)
 	}
-	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, finalEnv, ""); err != nil {
+	if _, err := turnspine.LaunchTextTurn(&a.Core, c, argv, root, finalEnv, turnspine.CleanPrompt(prompt)); err != nil {
 		return nil, err
 	}
 	a.SpineJournal("spawn %s: turn started in %s (session %d, model %s)", job, root, c.SID, model)

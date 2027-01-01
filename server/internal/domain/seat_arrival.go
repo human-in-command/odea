@@ -24,3 +24,7 @@ func (arrival SeatArrival) LineToLauncherOfResumed(session string) string {
 	return fmt.Sprintf("Session %s, which you launched, is back, and its former place in the seat %q is no longer available: it holds no seat.",
 		session, arrival.SeatName)
 }
+
+func LineToLiaisonLeavingSeat(seatName string) string {
+	return fmt.Sprintf("You are now a liaison session, which holds no seat: you no longer hold the seat %q. Its brief and its limits no longer apply to you.", seatName)
+}

@@ -107,6 +107,7 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 	rhythmOut := view.screen.Rhythm
 	compareOut := view.screen.Compare
 
+	sessionsShown, sessionsOmitted := limitUsageSessions(acc.sessionsOut, maxUsageSessionItems)
 	httpx.WriteJSON(w, http.StatusOK, uiUsageResponse{
 		Totals: uiUsageTotals{
 			Sessions:          len(acc.sessionsOut),
@@ -121,7 +122,8 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 			CacheWrite:        acc.sumCW,
 			CacheWriteMeasure: apiv3.MeasureStateOf(acc.cwReported),
 		},
-		Sessions:        acc.sessionsOut,
+		Sessions:        sessionsShown,
+		SessionsOmitted: sessionsOmitted,
 		Repositories:    buildUsageNamedGroups(acc.repoAgg, view.snap.RepoSlots, true, maxUsageGroups),
 		Threads:         buildUsageThreadGroups(acc.threadAgg, view.snap.ThreadSubjects, maxUsageGroups),
 		Models:          buildUsageModelGroups(acc.modelInputs, maxUsageGroups),
@@ -281,6 +283,15 @@ func resolveUsageSessionLevelOnly(
 		return *v
 	}
 	return ""
+}
+
+const maxUsageSessionItems = 200
+
+func limitUsageSessions(items []uiUsageSessionItem, limit int) ([]uiUsageSessionItem, int) {
+	if len(items) <= limit {
+		return items, 0
+	}
+	return items[:limit], len(items) - limit
 }
 
 func sortUsageSessions(rows []sessionports.UsageSessionRow) {

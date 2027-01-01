@@ -111,9 +111,9 @@ func listOverdueWakeupsForResume(ctx context.Context, q Querier, userID int64, n
 		SELECT w.id, w.first_fire_at, w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at
 		FROM wakeups w
 		JOIN threads t ON t.id = w.thread_id
-		JOIN agents a ON a.id = w.set_by_agent
-		JOIN machines m ON m.id = a.machine_id
-		WHERE m.owner_user_id = $1
+		LEFT JOIN agents a ON a.id = w.set_by_agent
+		LEFT JOIN machines m ON m.id = a.machine_id
+		WHERE `+wakeupOwnerUserIDSQL+` = $1
 		  AND w.state = 'active'
 		  AND t.state = 'open'
 		  AND w.next_fire_at IS NOT NULL

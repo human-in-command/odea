@@ -289,6 +289,9 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		sid := sess.ID
 		var txErr error
+		if err := s.observeEffort(txCtx, actor, sess, level); err != nil {
+			return err
+		}
 		created, txErr = s.stores.Launches.CreateAction(txCtx, domain.Action{
 			Type:               domain.ActionTypeSessionEffortSet,
 			TargetSessionID:    &sid,
