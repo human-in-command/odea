@@ -75,6 +75,9 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 		}
 		transferred = append(transferred, transferredThread)
 	}
+	if err := rewindToHeldMessages(ctx, q, successorSessionID, now); err != nil {
+		return false, nil, err
+	}
 	if err := transferHandoffRequestStatuses(ctx, q, predAgentID, predecessorSessionID, successorAgentID, successorSessionID); err != nil {
 		return false, nil, err
 	}
@@ -279,6 +282,9 @@ func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadR
 	`, ot.threadID, successorAgentID, successorSessionID, succRole, now, ot.readsFrom)
 	if err != nil {
 		return domain.HandoffTransferredThread{}, fmt.Errorf("transfer thread %d to successor %d: %w", ot.threadID, successorSessionID, err)
+	}
+	if err := keepQuietParticipation(ctx, q, ot.threadID, predecessorSessionID, successorSessionID); err != nil {
+		return domain.HandoffTransferredThread{}, err
 	}
 	if rights.TransferCreator {
 		if _, err := q.Exec(ctx, `

@@ -25,6 +25,8 @@ type hibernateWakeTestRepo struct {
 	levelChoices []domain.LevelModelChoice
 	stageLines   []recordedStageLine
 	successors   map[int64]int64
+	sleeping     map[int64]domain.SleepingParticipation
+	sleepingErr  error
 }
 
 func (r *hibernateWakeTestRepo) ListUserLevelOverrides(context.Context, int64) ([]domain.UserLevelOverride, error) {
@@ -42,6 +44,13 @@ func (r *hibernateWakeTestRepo) GetActionByID(_ context.Context, actionID int64)
 		}
 	}
 	return domain.Action{}, domain.ErrNotFound
+}
+
+func (r *hibernateWakeTestRepo) ReadSleepingParticipation(_ context.Context, _, handoffID int64) (domain.SleepingParticipation, error) {
+	if participation, ok := r.sleeping[handoffID]; ok {
+		return participation, r.sleepingErr
+	}
+	return domain.SleepingParticipationOrdinary, r.sleepingErr
 }
 
 func (r *hibernateWakeTestRepo) ListHibernatedHandoffIDsForThread(_ context.Context, _ int64, excludeSessionID *int64) ([]int64, error) {
@@ -185,7 +194,7 @@ func newWakeTestHarness(t *testing.T, model, reasoning string, adapt ...func(*te
 	stores.HandoffInventory = repo.levelChainRepo
 	stores.Actions = repo
 	stores.accounts.LevelOverrides, stores.accounts.Levels, stores.launches.Actions, stores.accounts.Actions = repo, repo, repo, repo
-	stores.WarmHibernate = repo
+	stores.WarmHibernate, stores.Sleeping = repo, repo
 	for _, change := range adapt {
 		change(&stores, repo)
 	}
