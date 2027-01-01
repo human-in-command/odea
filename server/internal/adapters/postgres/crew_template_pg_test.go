@@ -17,30 +17,17 @@ import (
 	"odea/server/internal/testworker"
 )
 
-func (bench *structureBench) messaging(now time.Time) *messagingapp.Service {
-	bench.t.Helper()
-	bus := postgres.NewEventBus(bench.pool)
-	bench.t.Cleanup(func() { _ = bus.Close() })
-	repo := postgres.NewMessagingRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
-	return testmessaging.NewWithCrews(postgres.NewTxManager(bench.pool), repo, bench.crews, postgres.NewAuthRepo(bench.pool), bus, ports.NewFakeClock(now))
+func (bench *structureBench) templates() *messagingapp.Service {
+	return testmessaging.NewWithCrews(postgres.NewTxManager(bench.pool), bench.messages(), bench.crews, postgres.NewAuthRepo(bench.pool), nil, ports.NewFakeClock(bench.now))
 }
 
 func (bench *structureBench) sweep(now time.Time) {
 	bench.t.Helper()
-	bus := postgres.NewEventBus(bench.pool)
-	bench.t.Cleanup(func() { _ = bus.Close() })
 	repo := postgres.NewWorkerRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	worker := testworker.New(postgres.NewTxManager(bench.pool), repo, bus, nil, ports.NewFakeClock(now), logger, workerapp.DefaultConfig())
+	worker := testworker.New(postgres.NewTxManager(bench.pool), repo, nil, nil, ports.NewFakeClock(now), logger, workerapp.DefaultConfig())
 	if _, err := worker.SweepThreadFreshness(bench.ctx, now); err != nil {
 		bench.t.Fatalf("sweep: %v", err)
-	}
-}
-
-func (bench *structureBench) actor(session int64, code string) domain.Actor {
-	return domain.Actor{
-		Kind: domain.ActorSession, UserID: bench.user, MachineID: bench.machine, MachineName: "laptop",
-		SessionID: session, SessionCode: code, AgentID: bench.claude, AgentName: "web-claude",
 	}
 }
 
@@ -63,7 +50,9 @@ func reviewPlan() domain.StructurePlan {
 	}
 	plain := review
 	plain.Key, plain.Wakeups, plain.Documents = "plain", nil, nil
-	plan.Templates = []domain.PlanThread{review, plain}
+	incident := plain
+	incident.Key, incident.Participants = "incident", []domain.PlanParticipant{present("desk"), {Party: domain.PlanPartySeat, Seat: "reader", Entry: domain.PlanParticipantMayEnter}}
+	plan.Templates = []domain.PlanThread{review, plain, incident}
 	return plan
 }
 
@@ -97,7 +86,7 @@ func newReviewBench(t *testing.T) (context.Context, *reviewBench) {
 
 func (bench *reviewBench) openFrom(template string) int64 {
 	bench.t.Helper()
-	opened, err := bench.messaging(bench.now).CreateThread(bench.ctx, bench.actor(bench.desk, "aaaaa"), messagingapp.CreateThreadInput{Subject: "Review the till", Template: template})
+	opened, err := bench.templates().CreateThread(bench.ctx, bench.agent(bench.desk), messagingapp.CreateThreadInput{Subject: "Review the till", Template: template})
 	if err != nil {
 		bench.t.Fatalf("open from %q: %v", template, err)
 	}
@@ -106,7 +95,7 @@ func (bench *reviewBench) openFrom(template string) int64 {
 
 func (bench *reviewBench) ask(thread int64, address string) int64 {
 	bench.t.Helper()
-	request, err := bench.messaging(bench.now).PostMessage(bench.ctx, bench.actor(bench.desk, "aaaaa"), messagingapp.PostMessageInput{
+	request, err := bench.templates().PostMessage(bench.ctx, bench.agent(bench.desk), messagingapp.PostMessageInput{
 		ThreadID: thread, Content: "Is it right?", IsRequest: true, RequestRecipients: []string{address},
 	})
 	if err != nil {
@@ -144,7 +133,7 @@ func TestAThreadOpensFromATemplatePG(t *testing.T) {
 
 	later := reviewPlan()
 	later.Templates[0].End = domain.PlanThreadEnd{Kind: domain.PlanThreadEndsFreely}
-	if _, err := bench.service().Save(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: bench.user}, bench.structure, 1, structuresapp.Draft{
+	if _, err := bench.service().Save(ctx, bench.owner(), bench.structure, 1, structuresapp.Draft{
 		Name: "Support", Purpose: "Answers customers", Plan: later, Documents: map[domain.PlanDocumentKey]int64{"rules": bench.rules},
 	}, true); err != nil {
 		t.Fatalf("save a later version: %v", err)
@@ -187,7 +176,7 @@ func TestAnAwaitedThreadWithNobodyAboveSaysSoOncePG(t *testing.T) {
 		t.Errorf("%d lines were written in the quiet thread, want one", said)
 	}
 
-	ordinary, err := bench.messaging(bench.now).CreateThread(ctx, bench.actor(bench.desk, "aaaaa"), messagingapp.CreateThreadInput{
+	ordinary, err := bench.templates().CreateThread(ctx, bench.agent(bench.desk), messagingapp.CreateThreadInput{
 		Subject: "Ordinary work", Participants: []string{"web-claude@laptop#ccccc"},
 	})
 	if err != nil {
@@ -195,4 +184,26 @@ func TestAnAwaitedThreadWithNobodyAboveSaysSoOncePG(t *testing.T) {
 	}
 	bench.sweep(bench.now.Add(100 * time.Hour))
 	bench.isOpen(ordinary.ID, false)
+}
+
+func TestTheFollowedVersionSaysWhoEntersAThreadOfATemplatePG(t *testing.T) {
+	ctx, bench := newReviewBench(t)
+	enters := func(moment string, thread, session int64, want bool) {
+		t.Helper()
+		if _, err := bench.templates().JoinThread(ctx, bench.agent(session), thread, "to help"); (err == nil) != want {
+			t.Errorf("%s: %v, want entered %v", moment, err, want)
+		}
+	}
+	thread := bench.openFrom("incident")
+	enters("a seat that the template does not name", thread, bench.lead, false)
+	enters("a seat that may enter", thread, bench.freeReader, true)
+	enters("a second session of that seat", thread, bench.busyReader, false)
+
+	next := bench.openFrom("incident")
+	later := reviewPlan()
+	later.Templates = later.Templates[:2]
+	version := bench.create(later, map[domain.PlanDocumentKey]int64{"rules": bench.rules})
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET structure_id = $2, version_number = 1 WHERE id = $1`, bench.crew, version)
+	enters("a template that the followed version no longer has", next, bench.freeReader, false)
+	bench.present(thread, bench.desk, bench.freeReader)
 }
