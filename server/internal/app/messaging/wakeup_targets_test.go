@@ -8,11 +8,14 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	messagingports "odea/server/internal/ports/messaging"
 	"odea/shared/apiv3"
 )
 
 type stubTargetedWakeupRepo struct {
 	*stubLifecycleLeaveRepo
+	messagingports.UserLookup
+	messagingports.TeamMembershipRepository
 	audience      domain.CrewAudience
 	activeCrew    bool
 	origin        domain.CrewThreadOrigin
@@ -42,6 +45,18 @@ func (r *stubTargetedWakeupRepo) CreatePlanWakeups(context.Context, domain.CrewT
 
 func (r *stubTargetedWakeupRepo) StopPlanWakeups(context.Context, []int64, string, time.Time) error {
 	return nil
+}
+
+func (r *stubTargetedWakeupRepo) IsTeamMember(_ context.Context, teamID, _ int64) (bool, error) {
+	return teamID == 5, nil
+}
+
+func (r *stubTargetedWakeupRepo) GetUserByID(_ context.Context, id int64) (domain.User, error) {
+	return domain.User{ID: id, Login: "alice"}, nil
+}
+
+func (r *stubTargetedWakeupRepo) EnsureHumanAgent(_ context.Context, u domain.User, _ time.Time) (domain.Agent, error) {
+	return domain.Agent{ID: u.ID + 100, Name: u.Login, AgentType: "human"}, nil
 }
 
 func (r *stubTargetedWakeupRepo) FindThreadCrewPlan(context.Context, int64) (domain.CrewThreadOrigin, domain.StructurePlan, bool, bool, error) {
@@ -87,7 +102,10 @@ func TestCreateWakeupSeatAudienceGuardBeforePlanRead(t *testing.T) {
 			planFound:              true,
 		}
 		svc := newLifecycleLeaveTestService(base, now)
+		svc.auth = repo
+		svc.stores.AgentIdentity = repo
 		svc.stores.Availability = readAccessAvailability{}
+		svc.stores.TeamMembership = repo
 		svc.stores.Wakeups = repo
 		svc.stores.PlanWakeups = repo
 		return svc, repo
@@ -175,7 +193,10 @@ func TestCreateWakeupSeatMustParticipateInThreadOrTemplate(t *testing.T) {
 			planFound:              true,
 		}
 		svc := newLifecycleLeaveTestService(base, now)
+		svc.auth = repo
+		svc.stores.AgentIdentity = repo
 		svc.stores.Availability = readAccessAvailability{}
+		svc.stores.TeamMembership = repo
 		svc.stores.Wakeups = repo
 		svc.stores.PlanWakeups = repo
 		return svc
@@ -248,9 +269,13 @@ func TestDeletePlanWakeupAccessAndModeRules(t *testing.T) {
 			ID: 100, Subject: "Daily", State: domain.ThreadStateOpen,
 			Scope: domain.ThreadScopeTeam, TeamID: &teamID, OwnerUserID: &ownerID, CreatedBy: 11,
 		}
+		guestSessID := int64(43)
 		base := &stubLifecycleLeaveRepo{
-			thread:       thread,
-			participants: wakeupAuthorParticipants(ownerID, sessID),
+			thread: thread,
+			participants: append(wakeupAuthorParticipants(ownerID, sessID), domain.ThreadParticipant{
+				ID: 2, ThreadID: 100, AgentID: 12, SessionID: &guestSessID, Role: string(domain.ParticipantRoleMember),
+				OwnerUserID: ownerID, AgentName: "guest", AgentType: "guest",
+			}),
 		}
 		repo := &stubTargetedWakeupRepo{
 			stubLifecycleLeaveRepo: base,
@@ -258,7 +283,10 @@ func TestDeletePlanWakeupAccessAndModeRules(t *testing.T) {
 			planWakeup:             domain.CrewWakeupAccess{OwnerUserID: ownerID, Mode: tc.mode},
 		}
 		svc := newLifecycleLeaveTestService(base, now)
+		svc.auth = repo
+		svc.stores.AgentIdentity = repo
 		svc.stores.Availability = readAccessAvailability{}
+		svc.stores.TeamMembership = repo
 		svc.stores.Wakeups = repo
 		svc.stores.PlanWakeups = repo
 		_, err := svc.DeleteWakeup(context.Background(), tc.actor, 100, 1)
