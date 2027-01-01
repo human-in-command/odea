@@ -19,7 +19,7 @@ jobs:
       - name: Play the day on the base and on the candidate
         shell: bash
         env:
-          BASE: fdeb65bb362abd4a432820bbc51f98051820ec18
+          BASE: 83c0cd98978442effd74b00b52bd698ba4c63937
         run: |
           ODEA_DAY_OUT="$RUNNER_TEMP/days" tests/contract/run-structure-day.sh "$BASE" HEAD 2>&1 |
             python3 -I tests/contract/redact_logs.py --filter
