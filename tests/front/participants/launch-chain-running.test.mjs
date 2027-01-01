@@ -66,3 +66,10 @@ test('a line marked as running keeps its flag and its confirmations when it resu
   assert.equal(out.launches[0].resume.confirm.exhausted, true);
   assert.equal(out.launches[0].body.confirm_exhausted, true);
 });
+
+test('a launch held by a running chain neither closes the window nor says it awaits approval', () => {
+  assert.deepEqual(P.appendOutcome({ refusal: 0, toApprove: 0, chain: 1 }), { close: false, text: '' });
+  assert.deepEqual(P.appendOutcome({ refusal: 0, toApprove: 0, chain: 0 }), { close: true, text: '' });
+  assert.equal(P.appendOutcome({ refusal: 0, toApprove: 1, chain: 0 }).close, false);
+  assert.notEqual(P.appendOutcome({ refusal: 0, toApprove: 1, chain: 0 }).text, '');
+});

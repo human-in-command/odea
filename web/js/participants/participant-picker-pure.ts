@@ -112,6 +112,17 @@ function launchKey(body: LaunchBody): string {
   return JSON.stringify(rest);
 }
 
+export type LaunchTally = { refusal: number, toApprove: number, chain: number };
+
+export function appendOutcome(t: LaunchTally): { close: boolean, text: string } {
+  if (!t.refusal && !t.toApprove && !t.chain) return { close: true, text: '' };
+  if (!t.refusal && !t.toApprove) return { close: false, text: '' };
+  if (!t.refusal) {
+    return { close: false, text: t.toApprove > 1 ? tp('cp.many_wait', { n: t.toApprove }) : tp('cp.one_waits') };
+  }
+  return { close: false, text: t.refusal > 1 ? tp('cp.many_refusals', { n: t.refusal }) : tp('cp.one_refusal') };
+}
+
 export function grantConfirm(current: LaunchConfirm | null, body: LaunchBody,
   grant: { exhausted?: boolean, running?: boolean }): LaunchConfirm {
   const key = launchKey(body);

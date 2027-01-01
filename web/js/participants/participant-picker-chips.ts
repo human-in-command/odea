@@ -239,4 +239,7 @@ export function paintChipsAndDetailed(ctx: PickerContext) {
     if (l.state === 'poste') detailed.appendChild(postLine(l));
     else if (l.state === 'nouvelle' && l.open) detailed.appendChild(newSessionLine(ctx, l));
   }
+  for (const ask of detailed.querySelectorAll<HTMLElement>('.cp-request:not([hidden])')) {
+    ask.scrollIntoView({ block: 'nearest' });
+  }
 }
