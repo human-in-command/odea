@@ -10,6 +10,7 @@ export const TEXTS: Record<string, string> = {
   'unread.history': 'début de l’historique',
   'unread.other': 'une partie de la réponse',
   'unread.projects': 'projets',
+  'unread.structure_requests': 'demandes sur les structures',
   'unread.awaiting': 'demandes qui vous attendent',
   'unread.wakeups': 'réveils',
   'unread.thread_sheet': 'fiche du fil',

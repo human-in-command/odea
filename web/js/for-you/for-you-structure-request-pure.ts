@@ -1,0 +1,192 @@
+import { tn, tp } from '../i18n/i18n-pure.ts';
+import type { ForYouStructureRequestJSON, DomainCrewHeldSeats, StructureDifferenceJSON } from '../../../tests/front/types/api.generated.js';
+import type { Documents, Plan } from '../structures/structure-model-pure.ts';
+import { listed, settingText, settingsOfNew } from './for-you-structure-values-pure.ts';
+import type { Subject } from './for-you-structure-values-pure.ts';
+
+export interface Version { plan: Plan; name: string; purpose: string; documents: Documents }
+export type StructureRequestCard = ForYouStructureRequestJSON & { plans?: { before?: Version; after?: Version }; repository?: string };
+export interface ChangeRow { label: string; before: string; after: string }
+
+type Count = number | 'unlimited';
+
+const FIELDS: Record<string, string> = {
+  name: 'structures.seat_name', place: 'structures.req_field_place', brief: 'structures.brief', levels: 'structures.level',
+  held_by: 'structures.held_by', reinforce_at: 'structures.cell_boost', sessions_under: 'structures.cell_under',
+  opens_threads: 'structures.opens_threads', questions_owner: 'structures.cell_questions', answer_within: 'structures.cell_answer',
+  sessions_end: 'structures.cell_end', purpose: 'structures.purpose', goal: 'structures.goal',
+  participants: 'structures.req_field_participants', woken_by_all: 'structures.woken_by_all',
+  wakeups: 'structures.wakeups_planned', documents: 'structures.documents_pinned', end: 'structures.thread_end',
+};
+
+const count = (value: Count): string => (value === 'unlimited' ? tp('structures.unlimited') : String(value));
+const planOf = (card: StructureRequestCard): Plan | undefined => (card.plans?.after || card.plans?.before)?.plan;
+
+function nameIn(card: StructureRequestCard, change: StructureDifferenceJSON): string {
+  for (const plan of [card.plans?.after?.plan, card.plans?.before?.plan]) {
+    const list = change.object === 'seat' ? plan?.seats : change.object === 'thread' ? plan?.threads : plan?.templates;
+    const found = list?.find((item) => item.key === change.key)?.name;
+    if (found) return found;
+  }
+  return change.key || '';
+}
+
+const holders = (card: StructureRequestCard, key: string | undefined, side: 'before' | 'after'): Count | undefined =>
+  card.plans?.[side]?.plan.seats.find((seat) => seat.key === key)?.held_by;
+
+function onlyLimit(card: StructureRequestCard): { seat: string; before: string; after: string } | null {
+  const [change, ...others] = card.comparison.changes || [];
+  if (card.gesture !== 'edit_draft' || !change || others.length || change.object !== 'seat' || change.field !== 'held_by') return null;
+  const before = holders(card, change.key, 'before');
+  const after = holders(card, change.key, 'after');
+  if (before === undefined || after === undefined || before === 'unlimited' || after === 'unlimited') return null;
+  return { seat: nameIn(card, change), before: count(before), after: count(after) };
+}
+
+const crewNames = (card: StructureRequestCard): string => listed((card.crews || []).map((crew) => crew.name));
+
+const values = (card: StructureRequestCard) => ({
+  structure: card.structure_name, crew: card.setup?.name || '', crews: crewNames(card), version: card.after?.version ?? '',
+  repository: card.repository || '',
+});
+
+const byCrews = (key: string, card: StructureRequestCard): string => tn(key, (card.crews || []).length, values(card));
+
+export function requestTitle(card: StructureRequestCard): string {
+  const limit = onlyLimit(card);
+  if (limit) return tp('structures.req_title_limit', limit);
+  return tp(`structures.req_title_${card.gesture}`, values(card));
+}
+
+function modeNames(card: StructureRequestCard): { before: string; after: string } | null {
+  const { mode_before: before, mode_after: after } = card;
+  return before && after ? { before: tp(`structures.mode_${before}`), after: tp(`structures.mode_${after}`) } : null;
+}
+
+function whatChanges(card: StructureRequestCard): string {
+  const limit = onlyLimit(card);
+  if (limit) return tp('structures.req_limit', limit);
+  const modes = modeNames(card);
+  if (modes) return tp('structures.req_mode_change', { ...values(card), ...modes });
+  if (card.gesture === 'edit_draft' || card.gesture === 'validate') {
+    return tn('structures.req_changes', (card.comparison.changes || []).length);
+  }
+  if (card.gesture === 'replace' || card.gesture === 'remove') return byCrews(`structures.req_what_${card.gesture}`, card);
+  if (card.gesture === 'install' && card.setup?.repository_id !== undefined) {
+    return tp(card.repository ? 'structures.req_what_install_in' : 'structures.req_what_install_unread', values(card));
+  }
+  return tp(`structures.req_what_${card.gesture}`, values(card));
+}
+
+function whatAccepting(card: StructureRequestCard): string {
+  const followed = (card.crews || []).length > 0;
+  if (card.gesture === 'install') return tp(`structures.req_mode_${card.setup?.mode || 'observe'}`);
+  if (card.gesture === 'switch_mode') return card.mode_after ? tp(`structures.req_mode_${card.mode_after}`) : '';
+  if (!followed && (card.gesture === 'edit_draft' || card.gesture === 'validate')) {
+    return tp(`structures.req_accept_${card.gesture}_alone`, values(card));
+  }
+  return byCrews(`structures.req_accept_${card.gesture}`, card);
+}
+
+function heldText(card: StructureRequestCard): string {
+  const crews = (card.held_seats || []).map((crew) => {
+    const seats = listed((crew.seats || []).map((seat) => tp('structures.req_seat_count', { seat: seat.name, count: seat.sessions })));
+    return tp('structures.req_seats_in', { seats, crew: crew.crew_name });
+  });
+  return crews.length ? tp('structures.req_held', { list: crews.join(' ; ') }) : '';
+}
+
+export function requestLines(card: StructureRequestCard): string[] {
+  const open = (card.open_threads || []).map((thread) => {
+    const documents = (thread.documents || []).map((pinned) => pinned.title || pinned.key).join(', ');
+    return tp(documents ? 'structures.req_open_thread' : 'structures.req_open_thread_bare', { thread: thread.name, documents });
+  }).join(' ');
+  return [`${whatChanges(card)} ${whatAccepting(card)}`, heldText(card), open].filter(Boolean);
+}
+
+export const plansMissing = (card: StructureRequestCard): boolean =>
+  (!!card.before && !card.plans?.before) || (!!card.after && !card.plans?.after);
+
+function labelOf(card: StructureRequestCard, change: StructureDifferenceJSON, field: string | undefined): string {
+  const object = tp(`structures.req_object_${change.object}`);
+  const name = change.object === 'structure' || change.object === 'document' ? change.key || '' : nameIn(card, change);
+  if (field === 'held_by' && change.object === 'seat') return tp('structures.req_field_holders', { seat: name });
+  const subject = [object, name].filter(Boolean).join(' ');
+  const setting = field ? tp(FIELDS[field] || 'structures.req_field_other') : '';
+  return [subject, setting].filter(Boolean).join(' · ');
+}
+
+function documentTitles(before: Version | undefined, after: Version | undefined, key: string): { before: string; after: string } {
+  const [former, next] = [before?.documents[key], after?.documents[key]];
+  const namesakes = !!former?.title && former.title === next?.title && former.id !== next.id;
+  const titled = (pinned: typeof former): string => {
+    if (!pinned) return '—';
+    return namesakes ? `${pinned.title} (#${pinned.id})` : pinned.title || `#${pinned.id}`;
+  };
+  return { before: titled(former), after: titled(next) };
+}
+
+function aboutRows(card: StructureRequestCard, change: StructureDifferenceJSON): ChangeRow[] | null {
+  const { object, key = '', field } = change;
+  const { before, after } = card.plans || {};
+  if (object === 'document') {
+    return [{ label: labelOf(card, change, undefined), ...documentTitles(before, after, key) }];
+  }
+  if (object !== 'structure') return null;
+  if (card.gesture === 'install' || card.gesture === 'remove') return [];
+  if (field !== 'name' && field !== 'purpose') return null;
+  return [{ label: labelOf(card, change, field), before: before?.[field] || '—', after: after?.[field] || '—' }];
+}
+
+function changeRows(card: StructureRequestCard, change: StructureDifferenceJSON): ChangeRow[] {
+  const about = aboutRows(card, change);
+  if (about) return about;
+  const { object, key, field, kind } = change;
+  if (field) {
+    const before = settingText(card.plans?.before, object, key, field);
+    const after = settingText(card.plans?.after, object, key, field);
+    return [{ label: labelOf(card, change, field), before: before ?? '—', after: after ?? tp(`structures.req_${kind}`) }];
+  }
+  const head = { label: labelOf(card, change, undefined), before: '—', after: tp(`structures.req_${kind}`) };
+  if (kind !== 'added' || (object !== 'seat' && object !== 'thread' && object !== 'template')) return [head];
+  const settings = settingsOfNew(object as Subject).flatMap((setting) => {
+    const after = settingText(card.plans?.after, object, key, setting);
+    return after === undefined ? [] : [{ label: labelOf(card, change, setting), before: '—', after }];
+  });
+  return [head, ...settings];
+}
+
+export function requestRows(card: StructureRequestCard): ChangeRow[] {
+  const rows = plansMissing(card) ? [] : (card.comparison.changes || []).flatMap((change) => changeRows(card, change));
+  const modes = modeNames(card);
+  if (modes) rows.push({ label: tp('structures.req_mode_label'), ...modes });
+  const { sessions_before: before, sessions_after: after } = card;
+  rows.push({ label: tp('structures.req_per_crew'), before: count(before), after: count(after) });
+  const crews = (card.crews || []).length;
+  if (crews > 1) {
+    const total = (value: Count): string => count(value === 'unlimited' ? value : value * crews);
+    rows.push({ label: tp('structures.req_all_crews', { count: crews }), before: total(before), after: total(after) });
+  }
+  return rows;
+}
+
+export function heldSignature(held: readonly DomainCrewHeldSeats[] | null | undefined): string {
+  return JSON.stringify((held || []).flatMap((crew) => (crew.seats || []).map((seat) => `${crew.crew_id}:${seat.key}:${seat.sessions}`)).sort());
+}
+
+export type Post = (body: Record<string, unknown>) => Promise<unknown>;
+type Refusal = { body?: { error?: string; details?: { held_seats?: DomainCrewHeldSeats[] } } };
+
+export async function sendAnswer(post: Post, body: Record<string, unknown>, seen: string): Promise<'done' | 'moved' | 'gone' | 'answered'> {
+  try {
+    await post(body);
+    return 'done';
+  } catch (error) {
+    const refusal = (error as Refusal).body;
+    if (refusal?.error === 'stale_version') return 'gone';
+    if (refusal?.error === 'already_resolved') return 'answered';
+    if (refusal?.error !== 'confirmation_required') throw error;
+    if (heldSignature(refusal.details?.held_seats) !== seen) return 'moved';
+    return sendAnswer(post, { ...body, confirm: true }, seen);
+  }
+}
