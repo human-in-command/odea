@@ -19,9 +19,7 @@
   "httpapi_sql_calls": {},
   "large_files": {},
   "legacy_parity_files": [],
-  "max_function_lines": {
-    "server/internal/adapters/httpapi/content/gateway_doc.go": 193
-  },
+  "max_function_lines": {},
   "ports_oversized_interfaces": {},
   "server_regexp_calls": {
     "server/internal/adapters/httpapi/auth/handlers_onboarding.go": 3,
