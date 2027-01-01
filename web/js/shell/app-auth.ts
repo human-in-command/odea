@@ -105,6 +105,11 @@ function focusLock(lk: LockCtx): void {
   (loginShown(lk) && !lk.loginEl.value ? lk.loginEl : lk.codeEl).focus();
 }
 
+function inviteCode(lk: LockCtx): void {
+  if (signInNeedsHttps(location.protocol, location.hostname)) setLockMsg(lk, httpsNeededLine(), true);
+  else setLockMsg(lk, tp('lock.enter_code'));
+}
+
 function countdown(lk: LockCtx, seconds: number): void {
   if (lk.lockTimer) clearInterval(lk.lockTimer);
   let left = seconds;
@@ -113,7 +118,7 @@ function countdown(lk: LockCtx, seconds: number): void {
       if (lk.lockTimer) clearInterval(lk.lockTimer);
       lk.lockTimer = null;
       setKeys(lk, false);
-      setLockMsg(lk, tp('lock.enter_code'));
+      inviteCode(lk);
       focusLock(lk);
       return;
     }
@@ -397,7 +402,8 @@ export function initAuth({ showApp, stopPolling, stopSse, closeMenu }: AuthDeps)
   const openAccessLink = wireAccessLink(lk);
 
   lk.codeEl.addEventListener('input', () => {
-    if (lk.lockMsg.classList.contains('err') && !lk.lockTimer) setLockMsg(lk, '');
+    const httpsNotice = signInNeedsHttps(location.protocol, location.hostname);
+    if (lk.lockMsg.classList.contains('err') && !lk.lockTimer && !httpsNotice) setLockMsg(lk, '');
   });
 
   $('#lock-btn')!.addEventListener('click', async () => {
@@ -414,6 +420,7 @@ export function initAuth({ showApp, stopPolling, stopSse, closeMenu }: AuthDeps)
     countdown: (seconds: number) => countdown(lk, seconds),
     showLock: (message: string) => showLock(lk, message),
     showSetup: () => showSetup(lk),
+    inviteCode: () => inviteCode(lk),
     openAccessLink,
   };
 }

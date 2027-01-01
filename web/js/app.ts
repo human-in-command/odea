@@ -443,7 +443,7 @@ async function start(): Promise<void> {
   } else if (s.locked_for_s) {
     auth.countdown(s.locked_for_s);
   } else {
-    auth.setLockMsg(tp('lock.enter_code'));
+    auth.inviteCode();
   }
 }
 
