@@ -1,26 +1,31 @@
 package domain
 
-import "slices"
+import (
+	"slices"
+	"time"
+
+	"odea/shared/apiv3"
+)
 
 type StandingThreadsChange struct {
 	Opened []PlanThread
+	Kept   map[PlanThreadKey]int64
 	Left   []int64
 }
 
 func (plan StructurePlan) SettleStandingThreads(known []CrewThreadOrigin) StandingThreadsChange {
-	var change StandingThreadsChange
-	kept := map[PlanThreadKey]bool{}
+	change := StandingThreadsChange{Kept: map[PlanThreadKey]int64{}}
 	for _, origin := range known {
 		switch {
 		case origin.Kind != StructureObjectThread || !origin.IsKept:
 		case findPlanThread(plan.Threads, origin.Key).Key == "":
 			change.Left = append(change.Left, origin.ThreadID)
 		default:
-			kept[origin.Key] = true
+			change.Kept[origin.Key] = origin.ThreadID
 		}
 	}
 	for _, thread := range plan.Threads {
-		if !kept[thread.Key] {
+		if _, kept := change.Kept[thread.Key]; !kept {
 			change.Opened = append(change.Opened, thread)
 		}
 	}
@@ -44,8 +49,28 @@ func (plan StructurePlan) ThreadsPresentToSeat(seat SeatKey) []PlanThreadKey {
 	return keys
 }
 
+func (plan StructurePlan) ThreadsOfOwner() []PlanThreadKey {
+	var keys []PlanThreadKey
+	for _, thread := range plan.Threads {
+		if thread.HasOwnerPresent() {
+			keys = append(keys, thread.Key)
+		}
+	}
+	return keys
+}
+
 func (thread PlanThread) PresentSeats() []SeatKey { return thread.presentSeats() }
 
 func (thread PlanThread) HasOwnerPresent() bool {
 	return thread.hasPresent(PlanParticipant{Party: PlanPartyOwner})
+}
+
+func (thread PlanThread) OpenFor(crew Crew, ownerUserID int64, now time.Time) Thread {
+	return Thread{
+		Type: "closed", State: ThreadStateOpen, MandateMode: "floating", TeamVisibility: "team",
+		Scope: ThreadScopePersonal, Access: ThreadAccessInvitation, OwnerUserID: &ownerUserID,
+		Subject:   TruncateRunes(FillCrewName(thread.Name, crew.Name), apiv3.SubjectMaxLen),
+		Goal:      TruncateRunes(FillCrewName(thread.Goal, crew.Name), apiv3.GoalMaxLen),
+		CreatedAt: now, LastActivityAt: now,
+	}
 }

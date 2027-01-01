@@ -53,6 +53,9 @@ func (s *Service) move(ctx context.Context, editor domain.StructureEditor, moves
 		if err := s.settleSeats(ctx, move, human); err != nil {
 			return err
 		}
+		if err := s.settleStandingThreads(ctx, editor.OwnerUserID, next, version); err != nil {
+			return err
+		}
 		touched = append(touched, formerCrew(move.Crew, next.Mode))
 	}
 	return s.record(ctx, editor, gesture, version, decision.Reason, touched...)

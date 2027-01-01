@@ -89,6 +89,9 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 	if err := freeSeatOfLiaison(ctx, q, r.crypto, &successorSessionID, now); err != nil {
 		return false, nil, err
 	}
+	if err := enterSeatThreads(ctx, q, r.crypto, successorSessionID, now); err != nil {
+		return false, nil, err
+	}
 	return true, transferred, nil
 }
 
