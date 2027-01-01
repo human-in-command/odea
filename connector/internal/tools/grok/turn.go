@@ -17,7 +17,7 @@ import (
 
 type Turn struct {
 	Invite     string
-	PromptFile string // when set, passed via `--prompt-file` instead of `-p` (a command line is readable by every local user)
+	PromptFile string // the only way the text reaches grok
 	Folder     string
 	SessionID  string
 	Resumption string
@@ -71,7 +71,7 @@ func turnArgs(t Turn) []string {
 	if t.PromptFile != "" {
 		return append(a, "--prompt-file", t.PromptFile)
 	}
-	return append(a, "-p", cleanPrompt(t.Invite))
+	return a
 }
 
 func GrokCommand(goos, bin string, t Turn) ([]string, error) {

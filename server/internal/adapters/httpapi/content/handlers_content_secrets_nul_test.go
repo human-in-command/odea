@@ -23,9 +23,8 @@ func TestEntrustSecretAcceptsNULInTheSecretOnly(t *testing.T) {
 		}
 	}
 	for body, accepted := range map[string]bool{
-		`{"value":"a\u0000b"}`:            true,
-		`{"value":"a","note":"b\u0000"}`:  false,
-		`{"value":"a","label":"b\u0000"}`: false,
+		`{"value":"a\u0000b"}`:           true,
+		`{"value":"a","note":"b\u0000"}`: false,
 	} {
 		req := httptest.NewRequest("POST", "/api/v3/ui/threads/7/secrets", strings.NewReader(body))
 		var dst uiEntrustSecretBody

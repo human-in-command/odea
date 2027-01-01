@@ -1,11 +1,11 @@
 package postgres
 
 const usageRowsSQL = `(
-	SELECT session_id, minute, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+	SELECT session_id, minute, TRUE AS detailed, reasoning, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
 	       cache_write_5m_tokens, cache_write_1h_tokens, prompt_tokens, prompt_tokens_per_call, requests::bigint AS requests
 	FROM activity_minutes
 	UNION ALL
-	SELECT session_id, hour, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+	SELECT session_id, hour, FALSE, NULLIF(reasoning, ''), input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
 	       cache_write_5m_tokens, cache_write_1h_tokens, prompt_tokens, prompt_tokens_per_call, requests
 	FROM usage_hours
 )`

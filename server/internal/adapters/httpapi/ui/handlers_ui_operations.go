@@ -192,18 +192,10 @@ func (h *Handler) handleUIStartReconnect(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	cardID, cardMachID, cardTool, err := parseReconnectCard(body.Card)
+	cardID, machineID, tool, err := parseReconnectCard(body.Card)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
-	}
-	machineID := body.MachineID
-	if machineID == nil && cardMachID != nil {
-		machineID = cardMachID
-	}
-	tool := strings.TrimSpace(body.Tool)
-	if tool == "" && cardTool != "" {
-		tool = cardTool
 	}
 	if !h.EnsureUIService(w, r) {
 		return

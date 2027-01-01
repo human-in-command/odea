@@ -75,7 +75,7 @@ func newTestAgent(t *testing.T) (*Agent, *fakeMachine) {
 		return ""
 	}
 	a.WorkRoot = a.GitRoot
-	a.LaunchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+	a.LaunchFile = func(argv []string, folder string, env []string, input, output, errs string) (currentTurn, error) {
 		if err := os.MkdirAll(filepath.Dir(output), 0o700); err != nil {
 			return nil, err
 		}

@@ -351,4 +351,21 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	if !foundStandalone || !foundLegacyDup {
 		t.Fatalf("expected both standalone.txt (%v) and legacy_dup.txt (%v) in message list", foundStandalone, foundLegacyDup)
 	}
+
+	const sentJSON = `{"name":"x","data_base64":"aGk="}`
+	upload := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/files?name=config.json", threadID, deckID), strings.NewReader(sentJSON))
+	upload.Header.Set("Content-Type", "application/json")
+	recJSON := httptest.NewRecorder()
+	rt.mux.ServeHTTP(recJSON, upload.WithContext(context.WithValue(upload.Context(), httpx.ActorContextKey{}, opActor)))
+	if recJSON.Code != http.StatusCreated {
+		t.Fatalf("deposit a JSON file: status=%d body=%s", recJSON.Code, recJSON.Body.String())
+	}
+	var jsonAttID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM attachments WHERE thread_id = $1 AND name = 'config.json'`, threadID).Scan(&jsonAttID); err != nil {
+		t.Fatalf("find the JSON file: %v", err)
+	}
+	recStored := callJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/attachments/%d", threadID, jsonAttID), opActor, nil)
+	if recStored.Code != http.StatusOK || recStored.Body.String() != sentJSON {
+		t.Fatalf("stored JSON file: status=%d body=%q", recStored.Code, recStored.Body.String())
+	}
 }

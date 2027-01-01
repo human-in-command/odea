@@ -259,7 +259,7 @@ func TestCursorResumeTurnFailsVisiblyOnHelperFailure(t *testing.T) {
 		Candidates:   func() []string { return []string{bin} },
 		GitRoot:      func(string) string { return repo },
 		WorkRoot:     func(string) string { return repo },
-		Start: func(argv []string, folder string, env []string) (currentTurn, error) {
+		Start: func(argv []string, folder string, env []string, input string) (currentTurn, error) {
 			started = true
 			return nil, errors.New("should not start")
 		},

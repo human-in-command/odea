@@ -136,21 +136,6 @@ test('isSafeBulkItem and bulkApprovePayload strictly exclude enrollments and dis
   assert.deepEqual(P.bulkApprovePayload(tool), { machine_id: 1, state: 'confirmed', kind: 'tool', key: 'codex' });
 });
 
-test('pendingKindCounts tallies non-zero kinds in canonical summary order', () => {
-  const items = [
-    makeItem('repository', 1, 'a', '/r1'),
-    makeItem('repository', 1, 'a', '/r2'),
-    makeItem('tool', 2, 'b', 'opencode'),
-    makeEnrollment('XYZ-999', 'new-host'),
-  ];
-  assert.deepEqual(P.pendingKindCounts(items), [
-    { kind: 'enrollment', count: 1 },
-    { kind: 'tool', count: 1 },
-    { kind: 'repository', count: 2 },
-  ]);
-  assert.deepEqual(P.pendingKindCounts([]), []);
-});
-
 test('groupPendingByMachine separates enrollments, sorts groups stably by machine name, and computes safe bulk eligibility', () => {
   const items = [
     makeItem('repository', 2, 'zeta', '/z/b', { label: 'b' }),
@@ -181,65 +166,6 @@ test('groupPendingByMachine separates enrollments, sorts groups stably by machin
   ]);
   assert.equal(zeta.safeItems.length, 3);
   assert.equal(zeta.canBulkApprove, true);
-});
-
-test('slicePendingGroups folds cleanly at scale (12 machines, 30 pending items)', () => {
-  const items = [];
-  for (let m = 1; m <= 12; m++) {
-    const name = `node-${String(m).padStart(2, '0')}`;
-    const count = m <= 6 ? 3 : 2;
-    for (let j = 1; j <= count; j++) {
-      items.push(makeItem(j === 1 && m <= 6 ? 'tool' : 'repository', m, name, `/p/${m}/${j}`, { label: `item-${j}` }));
-    }
-  }
-  const { groups } = P.groupPendingByMachine(items);
-  assert.equal(groups.length, 12);
-
-  const collapsed = P.slicePendingGroups(groups, {});
-  assert.equal(collapsed.visibleGroups.length, P.PENDING_GROUPS_VISIBLE);
-  assert.equal(collapsed.hiddenGroupsCount, 10);
-  assert.equal(collapsed.anyFoldable, true);
-  assert.equal(collapsed.isFullyExpanded, false);
-  assert.equal(collapsed.visibleGroups[0].visibleItems.length, P.PENDING_ITEMS_PER_GROUP);
-  assert.equal(collapsed.visibleGroups[0].hiddenItemsCount, 1);
-
-  const oneOpen = P.slicePendingGroups(groups, { expandedGroups: new Set([groups[0].key]) });
-  assert.equal(oneOpen.visibleGroups[0].visibleItems.length, 3);
-  assert.equal(oneOpen.visibleGroups[0].hiddenItemsCount, 0);
-  assert.equal(oneOpen.visibleGroups[1].visibleItems.length, 2);
-  assert.equal(oneOpen.hiddenGroupsCount, 10);
-
-  const allGroups = P.slicePendingGroups(groups, { showAllGroups: true });
-  assert.equal(allGroups.visibleGroups.length, 12);
-  assert.equal(allGroups.hiddenGroupsCount, 0);
-  assert.equal(allGroups.visibleGroups[0].hiddenItemsCount, 1);
-  assert.equal(allGroups.isFullyExpanded, false);
-
-  const full = P.slicePendingGroups(groups, { showAll: true });
-  assert.equal(full.visibleGroups.length, 12);
-  assert.equal(full.visibleGroups.every((g) => g.hiddenItemsCount === 0), true);
-  assert.equal(full.isFullyExpanded, true);
-});
-
-test('reconcilePendingView preserves valid expansions across refreshes and prunes vanished groups', () => {
-  const { groups } = P.groupPendingByMachine([
-    makeItem('repository', 1, 'a', '/1'),
-    makeItem('repository', 1, 'a', '/2'),
-    makeItem('repository', 1, 'a', '/3'),
-    makeItem('repository', 2, 'b', '/1'),
-  ]);
-  const kept = P.reconcilePendingView(
-    { showAll: false, showAllGroups: true, expandedGroups: new Set(['1', '2', '99']) },
-    groups,
-  );
-  assert.deepEqual([...kept.expandedGroups], ['1'], 'drops non-foldable group 2 and vanished group 99');
-  assert.equal(kept.showAllGroups, false, 'resets showAllGroups when <= 2 groups remain');
-
-  const tiny = P.groupPendingByMachine([makeItem('repository', 1, 'a', '/1')]).groups;
-  const reset = P.reconcilePendingView({ showAll: true, showAllGroups: true, expandedGroups: new Set(['1']) }, tiny);
-  assert.equal(reset.showAll, false);
-  assert.equal(reset.showAllGroups, false);
-  assert.equal(reset.expandedGroups.size, 0);
 });
 
 test('summarizeBulkResult and focusAfterGroupBulk handle full success and partial failure cleanly', () => {

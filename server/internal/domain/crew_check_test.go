@@ -27,7 +27,7 @@ func TestACrewHasANameAndAMode(t *testing.T) {
 }
 
 func TestACrewFollowsTheLastValidatedVersionElseTheLastDraft(t *testing.T) {
-	for record, want := range map[*StructureRecord]int{{LastVersion: 3}: 3, {LastVersion: 3, LastValidated: 2}: 2} {
+	for record, want := range map[*StructureRecord]int{{LastVersion: 3, LastOpen: 3}: 3, {LastVersion: 3, LastOpen: 2}: 2, {LastVersion: 3, LastOpen: 3, LastValidated: 2}: 2} {
 		if got := record.FollowedVersion(); got != want {
 			t.Errorf("%+v follows %d, want %d", record, got, want)
 		}

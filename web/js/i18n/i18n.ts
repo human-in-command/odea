@@ -113,6 +113,8 @@ function applySetupLanguage() {
     const el = $(sel);
     if (el) { el.placeholder = t(key); el.setAttribute('aria-label', t(key)); }
   }
+  const setupHint = $('#setup-code-hint');
+  if (setupHint) setupHint.textContent = t('setup.code_hint');
   const setupGo = $('#setup-go');
   if (setupGo) setupGo.textContent = t('setup.submit');
 }
