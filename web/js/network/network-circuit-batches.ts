@@ -99,7 +99,7 @@ function drawCircuit(
   towers: Parameters<typeof circuitTowers>[1],
 ) {
   const P = paletteScene();
-  const paper = towerPaper(P.fond || getComputedStyle(document.documentElement).getPropertyValue('--view-ground').trim(), P.editorial);
+  const paper = towerPaper(P.fond || getComputedStyle(document.documentElement).getPropertyValue('--view-ground').trim(), P.clair, P.editorial);
   for (const kind of CIRCUIT_TOWERS) {
     const items = towers.filter((s) => kind === `circuit-${s.level}${s.glass ? '-glass' : ''}`);
     const sig = P.version + items.map((s) => `${s.r.toFixed(1)},${(s.color as unknown as { getHex(): number }).getHex()}`).join('|');

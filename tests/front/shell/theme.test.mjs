@@ -765,17 +765,34 @@ cas('3D view finish: each palette but Editorial has its own, and repaints neithe
   }
 });
 
-const { towerPaper, PLAIN_SKIN } = await import(STATIC + 'js/network/network-palette-pure.ts');
+const { towerPaper, PLAIN_SKIN, TOWER_PAPER } = await import(STATIC + 'js/network/network-palette-pure.ts');
 
-cas('3D towers keep the project colour: no palette hands them a colour, and their ground shade is neutral', () => {
-  assert.ok(Object.values(PLAIN_SKIN).every((value) => typeof value === 'number'));
+const { circuitTowers } = await import(STATIC + 'js/network/network-circuit-towers.ts');
+
+function towerFragment() {
+  let fragment = '';
+  const Bare = class { constructor() { this.attributes = {}; } setAttribute() {} setIndex() {} };
+  const T = { InstancedBufferGeometry: Bare, Float32BufferAttribute: Bare, Color: Bare,
+    InstancedBufferAttribute: class { setUsage() {} },
+    ShaderMaterial: class { constructor(options) { fragment = options.fragmentShader; } }, Mesh: Bare };
+  const tower = { x: 0, z: 0, r: 1, h: 1, level: 'basic', color: { r: 0, g: 0, b: 0 }, band: -10, way: 0, white: 0, flash: 0 };
+  circuitTowers(T, [tower], { glass: false, light: false, paper: '#03050b' });
+  return fragment;
+}
+
+cas('3D towers keep today\'s body in every palette: a finish only weighs the roof and foot lines', () => {
+  assert.deepEqual(Object.keys(PLAIN_SKIN).sort(), ['towerEdgeMix', 'towerLine']);
+  assert.deepEqual(TOWER_PAPER, { dark: '#03050b', light: '#f4f5fb' });
   for (const [nom, j] of TOUTES_PALETTES) {
-    const colours = Object.entries(j).filter(([k, v]) => k.startsWith('view-tower-') && !Number.isFinite(Number(v)));
-    assert.deepEqual(colours, [], nom);
-    const paper = towerPaper(j['scene-fond'], false);
-    assert.match(paper, /^#([0-9a-f]{2})\1\1$/, `${nom} ${paper}`);
+    const keys = Object.keys(j).filter((k) => k.startsWith('view-tower-'));
+    assert.deepEqual(keys.filter((k) => !['view-tower-edge-mix', 'view-tower-line'].includes(k)), [], nom);
+    assert.equal(towerPaper(j['scene-fond'], false, false), TOWER_PAPER.dark, nom);
+    assert.equal(towerPaper(j['scene-fond'], true, false), TOWER_PAPER.light, nom);
   }
-  assert.equal(towerPaper('#f3e3d2', true), '#f3e3d2');
+  assert.equal(towerPaper('#f3e3d2', true, true), '#f3e3d2');
+  const uses = towerFragment().split('\n').filter((line) => /uEdgeMix|uLine/.test(line) && !line.startsWith('uniform'));
+  assert.ok(uses.length > 0);
+  for (const line of uses) assert.match(line, /(rim|foot).*uLine|uLine.*(rim|foot)|uEdgeMix\*max\(rim,foot\)/, line);
 });
 
 cas('no project wears gold, which is the human\'s, and no two projects look alike, in any palette', () => {
