@@ -49505,7 +49505,7 @@ components:
         tokens:
           type: integer
     SessionUiUsageResponse:
-      description: uiUsageResponse is the top-level GET /api/v3/ui/usage payload (16 keys).
+      description: uiUsageResponse is the top-level GET /api/v3/ui/usage payload (17 keys).
       type: object
       required:
         - bar_count

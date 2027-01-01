@@ -114,7 +114,7 @@ type uiUsageModelGroup struct {
 	Color           *int               `json:"color"`
 }
 
-// uiUsageResponse is the top-level GET /api/v3/ui/usage payload (16 keys).
+// uiUsageResponse is the top-level GET /api/v3/ui/usage payload (17 keys).
 type uiUsageResponse struct {
 	Totals          uiUsageTotals                       `json:"totals"`
 	Sessions        []uiUsageSessionItem                `json:"sessions"`
