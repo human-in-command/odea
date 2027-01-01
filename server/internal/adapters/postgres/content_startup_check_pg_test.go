@@ -336,6 +336,47 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 			},
 		},
 		{
+			name: "structures",
+			setup: func(t *testing.T) func() {
+				sealedName := sealText(domain.OwnerContentScope("structures", "name", userID), "Support")
+				sealedPurpose := sealText(domain.OwnerContentScope("structures", "purpose", userID), "Answers customers")
+				id := pgSeedOne(t, ctx, pool, `
+					INSERT INTO structures (owner_user_id, name, purpose, content_key_id) VALUES ($1, $2, $3, $4) RETURNING id
+				`, userID, sealedName.Value, sealedPurpose.Value, sealedName.KeyID)
+				return func() { _, _ = pool.Exec(ctx, `DELETE FROM structures WHERE id = $1`, id) }
+			},
+		},
+		{
+			name: "structure_versions",
+			setup: func(t *testing.T) func() {
+				sealed := sealText(domain.OwnerContentScope("structure_versions", "plan", userID), "{}")
+				structureID := pgSeedOne(t, ctx, pool, `INSERT INTO structures (owner_user_id, name, purpose) VALUES ($1, 'Support', 'Answers') RETURNING id`, userID)
+				id := pgSeedOne(t, ctx, pool, `
+					INSERT INTO structure_versions (structure_id, number, plan, content_key_id) VALUES ($1, 1, $2, $3) RETURNING id
+				`, structureID, sealed.Value, sealed.KeyID)
+				return func() {
+					_, _ = pool.Exec(ctx, `DELETE FROM structure_versions WHERE id = $1`, id)
+					_, _ = pool.Exec(ctx, `DELETE FROM structures WHERE id = $1`, structureID)
+				}
+			},
+		},
+		{
+			name: "crews",
+			setup: func(t *testing.T) func() {
+				sealed := sealText(domain.OwnerContentScope("crews", "name", userID), "Shop")
+				structureID := pgSeedOne(t, ctx, pool, `INSERT INTO structures (owner_user_id, name, purpose) VALUES ($1, 'Support', 'Answers') RETURNING id`, userID)
+				versionID := pgSeedOne(t, ctx, pool, `INSERT INTO structure_versions (structure_id, number, plan) VALUES ($1, 1, '{}') RETURNING id`, structureID)
+				id := pgSeedOne(t, ctx, pool, `
+					INSERT INTO crews (structure_id, version_number, name, mode, content_key_id) VALUES ($1, 1, $2, 'observe', $3) RETURNING id
+				`, structureID, sealed.Value, sealed.KeyID)
+				return func() {
+					_, _ = pool.Exec(ctx, `DELETE FROM crews WHERE id = $1`, id)
+					_, _ = pool.Exec(ctx, `DELETE FROM structure_versions WHERE id = $1`, versionID)
+					_, _ = pool.Exec(ctx, `DELETE FROM structures WHERE id = $1`, structureID)
+				}
+			},
+		},
+		{
 			name: "session_termination_requests",
 			setup: func(t *testing.T) func() {
 				sealed := sealText(domain.OwnerContentScope("session_termination_requests", "reason", userID), "Stuck session")
