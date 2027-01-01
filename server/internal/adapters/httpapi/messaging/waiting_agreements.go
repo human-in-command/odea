@@ -12,7 +12,7 @@ func (h *Handler) waitingAgreements(ctx context.Context, actor domain.Actor, aft
 	if actor.Kind != domain.ActorSession || !isFirstPage {
 		return nil, nil
 	}
-	waiting, err := h.deps.WaitingAgreements(ctx, actor)
+	waiting, err := h.deps.ListWaitingAgreements(ctx, actor)
 	if err != nil {
 		return nil, err
 	}

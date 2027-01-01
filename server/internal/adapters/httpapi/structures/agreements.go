@@ -26,7 +26,7 @@ func RegisterAgreements(mux *http.ServeMux, desk *structuresapp.AgreementDesk, l
 
 func (handler agreementHandler) handleList(resp http.ResponseWriter, req *http.Request) {
 	actor, _ := httpx.ActorFromContext(req.Context())
-	waiting, err := handler.desk.WaitingAgreements(req.Context(), actor)
+	waiting, err := handler.desk.ListWaitingAgreements(req.Context(), actor)
 	if err != nil {
 		httpx.WriteError(resp, req, handler.logger, err)
 		return

@@ -274,11 +274,11 @@ func TestTheTitleIsShownOnlyToWhoReadsTheThread(t *testing.T) {
 			desk, _, maker := newDesk(t)
 			desk.SetGestures(maker, maker, openThreads{isReadable: isReadable})
 			_ = desk.AskAgreement(context.Background(), bySeat(), closer)
-			waiting, err := desk.WaitingAgreements(context.Background(), lead)
+			waiting, err := desk.ListWaitingAgreements(context.Background(), lead)
 			if err != nil || len(waiting) != 1 || (waiting[0].ThreadSubject != "") != isReadable {
 				t.Errorf("waiting = %+v, err = %v", waiting, err)
 			}
-			if mine, err := desk.WaitingAgreements(context.Background(), asker); err != nil || len(mine) != 0 {
+			if mine, err := desk.ListWaitingAgreements(context.Background(), asker); err != nil || len(mine) != 0 {
 				t.Errorf("the one who asks sees %d agreements to answer (%v)", len(mine), err)
 			}
 		})
@@ -338,7 +338,7 @@ func TestANoOfTheSecondCrewStopsTheGesture(t *testing.T) {
 	if len(maker.made) != 0 || store.agreements[0].State != domain.CrewAgreementNotMade || store.agreements[1].State != domain.CrewAgreementRefused {
 		t.Errorf("made = %d, agreements = %s then %s", len(maker.made), store.agreements[0].State, store.agreements[1].State)
 	}
-	if !strings.Contains(store.told[40], "refused. Not this week.") || !strings.Contains(store.told[50], "Another crew refused: Not this week.") {
-		t.Errorf("the one who asked reads %q, the first crew reads %q", store.told[40], store.told[50])
+	if !strings.Contains(store.told[41], "refused. Not this week.") || !strings.Contains(store.told[50], "Another crew refused: Not this week.") {
+		t.Errorf("the relay of the one who asked reads %q, the first crew reads %q", store.told[41], store.told[50])
 	}
 }

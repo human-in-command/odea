@@ -321,7 +321,7 @@ func (rt *Router) registerMessagingRoutes() {
 		LookupActionActor:       rt.lookupDeckActor,
 		EnsureHumanAgent:        rt.ensureHumanAgent,
 		RequireUIOperator:       rt.requireUIOperator,
-		WaitingAgreements:       rt.deps.Agreements.WaitingAgreements,
+		ListWaitingAgreements:   rt.deps.Agreements.ListWaitingAgreements,
 	})
 }
 
@@ -397,7 +397,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		StaticAssetVersion:    rt.staticAssetVersion,
 		ListStaticStylesheets: rt.listStaticStylesheets,
 		ListStaticModules:     rt.listStaticModules,
-		WaitingAgreements:     rt.deps.Agreements.WaitingAgreements,
+		ListWaitingAgreements: rt.deps.Agreements.ListWaitingAgreements,
 		LoadForYouProjectAlerts: func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON {
 			var lookup projectshttp.UIForYouAlertsLookup
 			if rt.deps.UI != nil {

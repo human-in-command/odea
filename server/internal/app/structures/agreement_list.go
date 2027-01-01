@@ -6,7 +6,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (desk *AgreementDesk) WaitingAgreements(ctx context.Context, actor domain.Actor) ([]domain.WaitingAgreement, error) {
+func (desk *AgreementDesk) ListWaitingAgreements(ctx context.Context, actor domain.Actor) ([]domain.WaitingAgreement, error) {
 	if desk == nil {
 		return nil, nil
 	}
