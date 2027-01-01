@@ -17,9 +17,9 @@ test('an agreement says who wants to do what, and what a refusal changes', () =>
   assert.equal(view.asks, true);
   assert.equal(view.seen, null);
   assert.equal(view.lines[0], 'writer@host#ab12 wants to close the thread “Release”.');
-  assert.equal(view.lines[1], 'Not foreseen: Not foreseen.');
-  assert.match(view.lines[2], /“Shop” does not foresee it. If you refuse, nothing is done/);
-  assert.ok(view.lines[3].includes('finished'));
+  assert.ok(!view.lines.some((line) => line.includes('Not foreseen.')));
+  assert.match(view.lines[1], /“Shop” does not foresee it. If you refuse, nothing is done/);
+  assert.ok(view.lines[2].includes('finished'));
 });
 
 test('a refusal needs a reason, an agreement does not', () => {
@@ -50,5 +50,7 @@ test('the card names who is concerned, and the new name or goal', () => {
   assert.match(first({ gesture: 'rename_thread', new_subject: 'Autumn' }), /rename the thread “Release” to “Autumn”/);
   assert.match(first({ gesture: 'rename_thread', new_goal: 'Ship' }), /change the goal of the thread “Release” to “Ship”/);
   assert.match(first({ gesture: 'rename_thread' }), /the name or the goal/);
+  assert.match(first({ gesture: 'launch_session' }), /launch a session in the thread “Release”\.$/);
+  assert.match(first({ gesture: 'launch_session', thread_subject: undefined, thread_id: undefined }), /launch a session in a new thread\.$/);
   assert.equal(viewOf({ gesture: 'open_thread', targets }).lines[1], 'With: reviewer@host#cd34');
 });

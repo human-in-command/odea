@@ -24,11 +24,11 @@ func TestASignalSidewaysWaitsAsAWakeUp(t *testing.T) {
 	work := observedCrewWork()
 	work.Mode = CrewBlocks
 	right := rightActor
-	right.Address = "reviewer@host#ab12"
+	right.Address, right.Account = "reviewer@host#ab12", work.Situation.Owner
 	asked := AskedGesture{Kind: StructureGestureAlertAbove, Thread: 9, By: lowActor.Asked, Targets: []RecordedActor{right.Asked}}
 	around := GestureSurroundings{Asked: []GestureActor{lowActor, right}, Present: []GestureActor{lowActor}, Opener: lowActor}
 	stopped := work.Settle(asked, around)
-	if stopped == nil || stopped.Needed == nil || stopped.Needed.Gesture != StructureGestureWake || !slices.Equal(stopped.Needed.Targets, []string{right.Address}) {
+	if stopped == nil || stopped.Needed == nil || stopped.Needed.Gesture != StructureGestureWake || !slices.Equal(stopped.Needed.Targets, []AgreementTarget{{Asked: right.Asked, Address: right.Address}}) {
 		t.Fatalf("stopped = %+v", stopped)
 	}
 	if !apiv3.StructureGestureKind(stopped.Needed.Gesture).Valid() {
@@ -52,6 +52,8 @@ func TestAnAgreementNamesWhatItIsGivenFor(t *testing.T) {
 		{StructureGestureRenameThread, KeptGesture{Call: KeptCallRenameThread, NewName: "Autumn"}, true, `rename thread 7 to "Autumn"`},
 		{StructureGestureRenameThread, KeptGesture{Call: KeptCallRenameThread, NewName: "Autumn"}, false, "rename thread 7"},
 		{StructureGestureRenameThread, KeptGesture{Call: KeptCallSetThreadGoal, NewGoal: "Ship"}, true, `change the goal of thread 7 to "Ship"`},
+		{StructureGestureRenameThread, KeptGesture{Call: KeptCallSetThreadGoal}, true, "clear the goal of thread 7"},
+		{StructureGestureLaunchSession, KeptGesture{Call: KeptCallLaunchSession}, false, "launch a session in thread 7"},
 		{StructureGestureRenameThread, KeptGesture{Call: KeptCallSetThreadGoal, NewGoal: "Ship"}, false, "change the goal of thread 7"},
 	} {
 		tc.kept.Input = []byte(`{}`)
@@ -73,22 +75,52 @@ func TestTheSignalSaysWhenTheOneWhoAsksHasNoSeat(t *testing.T) {
 	}
 }
 
-func TestTheTargetsOfAnAgreementAreAddressesOnly(t *testing.T) {
-	seated, guest, person, unknown := rightActor, GestureActor{Asked: RecordedActor{Agent: 81}, IsGuest: true}, GestureActor{Asked: RecordedActor{Agent: 82}, IsPerson: true}, GestureActor{Asked: RecordedActor{Agent: 83}}
+func TestALaunchWithoutAThreadOpensOne(t *testing.T) {
+	launch := CrewAgreement{NeededAgreement: NeededAgreement{Gesture: StructureGestureLaunchSession}, Request: `{"call":"launch_session","input":{}}`}
+	if got := launch.Act(false); got != "launch a session in a new thread" {
+		t.Errorf("the launch says %q", got)
+	}
+}
+
+func TestATargetOfAnotherAccountKeepsNoAddress(t *testing.T) {
+	const owner, other = 1, 2
+	seated := GestureActor{Asked: RecordedActor{Agent: 80, Session: 800}, Account: owner}
+	foreign := GestureActor{Asked: RecordedActor{Agent: 81, Session: 810}, Account: other}
+	person := GestureActor{Asked: RecordedActor{Agent: 82}, Account: other, IsPerson: true}
+	guest := GestureActor{Asked: RecordedActor{Agent: 83}, Account: other, IsGuest: true}
+	unknown := GestureActor{Asked: RecordedActor{Agent: 84}}
 	seated.Address = GestureAddress(seated, "reviewer", "host", "ab12", "")
-	guest.Address = GestureAddress(guest, "visitor", "gateway", "", "")
+	foreign.Address = GestureAddress(foreign, "writer", "laptop", "cd34", "")
 	person.Address = GestureAddress(person, "Alice", "host", "", "alice")
-	unknown.Address = GestureAddress(unknown, "", "", "", "")
-	around := GestureSurroundings{Asked: []GestureActor{lowActor, seated, guest, person, unknown}, Present: []GestureActor{lowActor}, Opener: lowActor}
-	asked := AskedGesture{Kind: StructureGestureEnterThread, Thread: 9, By: lowActor.Asked}
+	guest.Address = GestureAddress(guest, "visitor", "gateway", "", "")
+	around := GestureSurroundings{Asked: []GestureActor{seated, foreign, person, guest, unknown}}
+	asked := AskedGesture{Kind: StructureGestureLeaveThread, Thread: 9}
 	for _, actor := range around.Asked {
 		asked.Targets = append(asked.Targets, actor.Asked)
 	}
-	want := []string{"reviewer@host#ab12", "visitor@gateway", "alice@" + HumanAddressSuffix}
-	if got := around.addressesOf(asked); !slices.Equal(got, want) {
-		t.Errorf("targets = %q, want %q", got, want)
+	want := []AgreementTarget{
+		{Asked: seated.Asked, Address: "reviewer@host#ab12"},
+		{Asked: foreign.Asked, IsForeign: true},
+		{Asked: person.Asked, Address: "alice@" + HumanAddressSuffix},
+		{Asked: guest.Asked, Address: "visitor@gateway"},
 	}
-	if withoutMachine := GestureAddress(GestureActor{IsGuest: true}, "visitor", "", "", ""); withoutMachine != "" {
-		t.Errorf("a name alone is given as an address: %q", withoutMachine)
+	if got := around.targetsOf(asked, owner); !slices.Equal(got, want) {
+		t.Errorf("targets = %+v, want %+v", got, want)
+	}
+	if alone := GestureAddress(GestureActor{IsGuest: true}, "visitor", "", "", ""); alone != "" {
+		t.Errorf("a name alone is given as an address: %q", alone)
+	}
+}
+
+func TestAnAgentOfAnotherAccountNeverAsksAnAgreement(t *testing.T) {
+	work := observedCrewWork()
+	work.Mode = CrewBlocks
+	foreign := GestureActor{Asked: RecordedActor{Agent: 81, Session: 810}, Session: 810, Account: work.Situation.Owner + 1, Lineage: 810}
+	around := GestureSurroundings{Asked: []GestureActor{foreign, lowActor}, Present: []GestureActor{lowActor, foreign}, Opener: lowActor}
+	for _, kind := range AllStructureGestureKinds() {
+		asked := AskedGesture{Kind: kind, Thread: 9, By: foreign.Asked, Targets: []RecordedActor{lowActor.Asked}}
+		if stopped := work.Settle(asked, around); stopped != nil && stopped.Needed != nil {
+			t.Errorf("%s: an agent of another account asks %+v", kind, stopped.Needed)
+		}
 	}
 }

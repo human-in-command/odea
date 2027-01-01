@@ -31,7 +31,10 @@ func (value StructureGestureKind) asAct(threadID int64) string {
 	case StructureGestureWake:
 		return "wake everyone in " + where
 	case StructureGestureLaunchSession:
-		return "launch a session"
+		if threadID == 0 {
+			return "launch a session in a new thread"
+		}
+		return "launch a session in " + where
 	case StructureGestureQuestionOwner:
 		return "question the owner"
 	case StructureGestureChangeLevel:
@@ -74,6 +77,9 @@ func (agreement CrewAgreement) changeAct(plain string, kept KeptGesture, isReade
 	next := kept.NewName
 	if kept.Call == KeptCallSetThreadGoal {
 		plain, next = fmt.Sprintf("change the goal of thread %d", agreement.Thread), kept.NewGoal
+	}
+	if isReader && kept.Call == KeptCallSetThreadGoal && next == "" {
+		return fmt.Sprintf("clear the goal of thread %d", agreement.Thread)
 	}
 	if !isReader || next == "" {
 		return plain

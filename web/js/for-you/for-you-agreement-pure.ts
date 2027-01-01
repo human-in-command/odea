@@ -8,6 +8,7 @@ const GESTURES = new Set(['open_thread', 'enter_thread', 'leave_thread', 'launch
 
 function sentenceOf(card: Agreement, gesture: string, subject: string, hasTargets: boolean): string {
   if (gesture === 'open_thread' && !subject) return 'open_thread_unnamed';
+  if (gesture === 'launch_session' && !subject) return 'launch_session_new';
   if (card.new_goal) return 'change_goal';
   if (card.new_subject) return 'rename_to';
   return hasTargets && ['enter_thread', 'leave_thread', 'wake'].includes(gesture) ? `${gesture}_of` : gesture;
@@ -25,7 +26,7 @@ export function agreementView(card: Agreement, names: Names): SystemView {
     urgent: true, yields: true, asks: true, who: 'Odea', at: card.created_at, threadId: card.thread_id ?? null,
     threadSubject: card.thread_subject || '', screen: SCREENS.sessions(), title: tp('ag.title'),
     lines: [tp(`ag.${named}`, { who, thread: subject, targets, next }),
-      gesture === 'open_thread' && targets ? tp('ag.with', { targets }) : '', tp('ag.why', { why: card.why }),
+      gesture === 'open_thread' && targets ? tp('ag.with', { targets }) : '',
       tp('ag.consequence', { crew: card.crew_name || '' }),
       card.asker_reason ? tp('pt.their_reason', { reason: card.asker_reason }) : ''].filter(Boolean),
     details: filled([{ label: tp('ag.d_crew'), text: card.crew_name }, { label: tp('ag.d_seat'), text: card.asker_seat }]),

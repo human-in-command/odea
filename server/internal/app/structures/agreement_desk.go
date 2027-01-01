@@ -35,6 +35,7 @@ type AgreementDesk struct {
 	messaging  keptGestureMaker
 	launches   keptGestureMaker
 	threads    threadReader
+	names      ports.PublicAgentNameResolver
 	clock      ports.Clock
 	logger     *slog.Logger
 }
@@ -42,7 +43,7 @@ type AgreementDesk struct {
 func NewAgreementDesk(txMgr ports.TxManager, stores AgreementStores, clock ports.Clock, logger *slog.Logger) *AgreementDesk {
 	return &AgreementDesk{
 		settler: agreementSettler{agreements: stores.Agreements, relays: stores.Relays, clock: clock},
-		txMgr:   txMgr, agreements: stores.Agreements, relays: stores.Relays, works: stores.Works, crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, callers: stores.Callers,
+		txMgr:   txMgr, agreements: stores.Agreements, relays: stores.Relays, works: stores.Works, crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, callers: stores.Callers, names: stores.Names,
 		clock: clock, logger: logger,
 	}
 }
@@ -52,7 +53,7 @@ func (desk *AgreementDesk) SetGestures(messaging, launches keptGestureMaker, thr
 }
 
 func (desk *AgreementDesk) AskAgreement(ctx context.Context, needed domain.NeededAgreement, kept domain.KeptGesture) error {
-	kept.Targets = needed.Targets
+	kept.Targets = desk.nameTargets(ctx, needed.Targets)
 	request, err := kept.Stored()
 	if err != nil {
 		return err
@@ -82,6 +83,34 @@ func (desk *AgreementDesk) AskAgreement(ctx context.Context, needed domain.Neede
 		return fmt.Errorf("ask an agreement in crew %d: %w", needed.CrewID, err)
 	}
 	return agreement.Waits()
+}
+
+func (desk *AgreementDesk) nameTargets(ctx context.Context, targets []domain.AgreementTarget) []string {
+	var foreign []int64
+	sessions := map[int64]int64{}
+	for _, target := range targets {
+		if target.IsForeign {
+			foreign = append(foreign, target.Asked.Agent)
+			if target.Asked.Session != 0 {
+				sessions[target.Asked.Agent] = target.Asked.Session
+			}
+		}
+	}
+	var public map[int64]domain.PublicAgentName
+	if len(foreign) > 0 {
+		public = desk.names.ResolvePublicAgentNames(ctx, foreign, sessions)
+	}
+	var shown []string
+	for _, target := range targets {
+		name := target.Address
+		if target.IsForeign {
+			if name = public[target.Asked.Agent].Name; name == "" {
+				name = domain.ResolvePublicAgentName(domain.PublicAgentNameInput{}).Name
+			}
+		}
+		shown = append(shown, name)
+	}
+	return shown
 }
 
 func (desk *AgreementDesk) askAgain(ctx context.Context, waiting *domain.CrewAgreement, needed domain.NeededAgreement, kept domain.KeptGesture) error {

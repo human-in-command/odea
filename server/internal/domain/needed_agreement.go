@@ -1,5 +1,11 @@
 package domain
 
+type AgreementTarget struct {
+	Asked     RecordedActor
+	Address   string
+	IsForeign bool
+}
+
 type NeededAgreement struct {
 	OwnerUserID int64
 	CrewID      int64
@@ -11,6 +17,6 @@ type NeededAgreement struct {
 	Asker       CrewMember
 	Approver    CrewMember
 	Approvers   []int64
-	Targets     []string
+	Targets     []AgreementTarget
 	Why         string
 }

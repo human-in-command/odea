@@ -120,6 +120,22 @@ func (openThreads) LoadThread(context.Context, int64) (domain.Thread, error) {
 	return domain.Thread{Subject: "Launch plan"}, nil
 }
 
+type publicNames map[int64]string
+
+func (names publicNames) ResolvePublicAgentNames(_ context.Context, agentIDs []int64, _ map[int64]int64) map[int64]domain.PublicAgentName {
+	found := map[int64]domain.PublicAgentName{}
+	for _, agentID := range agentIDs {
+		if name, isKnown := names[agentID]; isKnown {
+			found[agentID] = domain.PublicAgentName{Name: name}
+		}
+	}
+	return found
+}
+
+func (publicNames) ResolveThreadAgentIDsByRefs(context.Context, int64, []string, []string) []int64 {
+	return nil
+}
+
 func newDesk(t *testing.T) (*AgreementDesk, *agreementStore, *gestureMaker) {
 	t.Helper()
 	store := &agreementStore{
@@ -136,7 +152,7 @@ func newDesk(t *testing.T) (*AgreementDesk, *agreementStore, *gestureMaker) {
 	}
 	store.crews = []domain.CrewAtWork{{Crew: domain.Crew{ID: 1, StructureID: 1}}}
 	desk := NewAgreementDesk(memoryTx{store: store.memoryStore}, AgreementStores{
-		Agreements: store, Relays: store, Works: store, Crews: store, Locks: store, Seats: store, Callers: store,
+		Agreements: store, Relays: store, Works: store, Crews: store, Locks: store, Seats: store, Callers: store, Names: publicNames{81: "Shop · Claude Code"},
 	}, fixedClock{}, slog.New(slog.DiscardHandler))
 	maker := &gestureMaker{}
 	desk.SetGestures(maker, maker, openThreads{})
@@ -421,6 +437,29 @@ func TestTheTextsOfAThreadAreShownOnlyToWhoReadsIt(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestAnAgentOfAnotherAccountIsShownByItsPublicName(t *testing.T) {
+	desk, store, _ := newDesk(t)
+	removal := bySeat()
+	removal.Gesture = domain.StructureGestureLeaveThread
+	removal.Targets = []domain.AgreementTarget{
+		{Asked: domain.RecordedActor{Agent: 80}, Address: "reviewer@host#ab12"},
+		{Asked: domain.RecordedActor{Agent: 81, Session: 810}, IsForeign: true},
+		{Asked: domain.RecordedActor{Agent: 82}, IsForeign: true},
+	}
+	_ = desk.AskAgreement(t.Context(), removal, domain.KeptGesture{Asker: asker, Call: domain.KeptCallRemoveParticipant, Input: []byte(`{}`)})
+	waiting, err := desk.ListWaitingAgreements(t.Context(), lead)
+	if err != nil || len(waiting) != 1 {
+		t.Fatalf("waiting = %+v, %v", waiting, err)
+	}
+	want := []string{"reviewer@host#ab12", "Shop · Claude Code", "external agent"}
+	if got := waiting[0].Shown().Targets; !slices.Equal(got, want) {
+		t.Errorf("targets = %q, want %q", got, want)
+	}
+	if line := "remove " + strings.Join(want, ", ") + " from thread 7"; !strings.Contains(store.told[50], line) {
+		t.Errorf("the signal says %q, want %q", store.told[50], line)
 	}
 }
 

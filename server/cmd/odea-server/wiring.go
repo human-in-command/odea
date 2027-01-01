@@ -295,6 +295,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	gestures.SetCrewThreads(repos.crews)
 	agreements := structuresapp.NewAgreementDesk(repos.txMgr, structuresapp.AgreementStores{
 		Agreements: repos.crews, Relays: repos.crews, Works: repos.observations, Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Callers: repos.crews,
+		Names: repos.messaging,
 	}, clk, logger)
 	agreements.SetGestures(messagingSvc, launchSvc, messagingSvc)
 	gestures.SetAgreementDesk(agreements)

@@ -76,6 +76,11 @@ func TestASleeperDoesNotAnswerAndATargetHasItsAddressPG(t *testing.T) {
 	}) {
 		t.Errorf("who is touched = %+v, %v", around.Asked, err)
 	}
+	asked.Thread = bench.thread("One task", desk, desk, lead)
+	around, err = bench.repo.ReadGestureSurroundings(ctx, asked)
+	if err != nil || len(around.Present) != 2 || slices.ContainsFunc(around.Present, func(actor domain.GestureActor) bool { return actor.Address == "" || actor.Account != bench.user }) {
+		t.Errorf("who is present = %+v, %v", around.Present, err)
+	}
 	bench.pending(lead, domain.HandoffStateHibernated)
 	bench.close(lead, apiv3.SessionEndHibernated)
 	if canAnswer() {

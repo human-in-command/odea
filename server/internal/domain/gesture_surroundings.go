@@ -58,14 +58,20 @@ func (around GestureSurroundings) find(asked RecordedActor) GestureActor {
 	return found
 }
 
-func (around GestureSurroundings) addressesOf(asked AskedGesture) []string {
-	var addresses []string
+func (around GestureSurroundings) targetsOf(asked AskedGesture, ownerUserID int64) []AgreementTarget {
+	var targets []AgreementTarget
 	for _, touched := range slices.Concat(asked.Targets, asked.Named) {
-		if address := around.find(touched).Address; address != "" && touched != asked.By {
-			addresses = append(addresses, address)
+		found := around.find(touched)
+		if found.Address == "" || touched == asked.By {
+			continue
 		}
+		target := AgreementTarget{Asked: touched, Address: found.Address}
+		if !found.IsPerson && !found.IsGuest && found.Account != ownerUserID {
+			target.Address, target.IsForeign = "", true
+		}
+		targets = append(targets, target)
 	}
-	return addresses
+	return targets
 }
 
 func (around GestureSurroundings) threadSeenBy(crewID, threadID int64) CrewThread {

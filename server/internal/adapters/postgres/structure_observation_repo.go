@@ -43,9 +43,9 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 			return err
 		}
 		actor.Hold.Seat, actor.Hold.CountsFor = domain.SeatKey(seat), domain.SeatKey(countsFor)
+		actor.Address = domain.GestureAddress(actor, name, machine, code, login)
 		switch part {
 		case "asked":
-			actor.Address = domain.GestureAddress(actor, name, machine, code, login)
 			around.Asked = append(around.Asked, actor)
 		case "present":
 			around.Present = append(around.Present, actor)
