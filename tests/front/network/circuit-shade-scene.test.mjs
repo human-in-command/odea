@@ -76,3 +76,17 @@ test('the disc of a project stands where its group is moved and scaled during a 
     assert.match(material.vertexShader, /modelMatrix\s*\*/);
   }
 });
+
+test('a solid project ground lies under the foot of its towers, a see-through one stays above it', async () => {
+  const { circuitGround } = await import('../../../web/js/network/network-circuit-tracks.ts');
+  const Any = class { constructor(values) { this.values = values; } setAttribute(name, data) { this[name] = data; } };
+  const THREE = { BufferGeometry: Any, Float32BufferAttribute: Any, Color: Any, DoubleSide: 2,
+    Mesh: class { constructor(geometry) { this.geometry = geometry; } },
+    ShaderMaterial: class { constructor(options) { Object.assign(this, options); } } };
+  const heights = (under) => circuitGround({ THREE }, { x: 10, z: 20, R: 66 }, '#ff0000', true, undefined, under)
+    .map((disc) => disc.geometry.position.values[1]);
+  assert.deepEqual(heights(undefined), [0.2, 0.4]);
+  const [fill, rim] = heights('#f4f5fb');
+  assert.ok(fill < 0, `${fill}`);
+  assert.equal(rim, 0.4);
+});
