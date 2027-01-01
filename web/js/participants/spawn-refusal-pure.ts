@@ -15,6 +15,9 @@ export type RefusalData = {
   sign_in?: boolean;
   repository?: string;
   path?: string;
+  tool_version?: string;
+  tested_min?: string;
+  tested_max?: string;
   kind?: string;
   refusals?: { label?: string, provider?: string, cause?: string }[];
 };
@@ -35,6 +38,13 @@ export function formatSpawnRefusalHeadline(d: RefusalData) {
   if (machine) headline += tp('ev.spawn_on_machine', { machine });
   if (toolModel) headline += ` (${toolModel})`;
   return headline;
+}
+
+function untestedText(facts: { tool?: string, tool_version?: string, machine?: string, tested_min?: string, tested_max?: string }) {
+  return tp('ev.untested_major_version', {
+    tool: facts.tool || '', version: facts.tool_version || '', machine: facts.machine || '',
+    min: facts.tested_min || '', max: facts.tested_max || '',
+  });
 }
 
 function exhaustedFailureText(d: RefusalData) {
@@ -64,6 +74,7 @@ export function failureReason(d: RefusalData) {
     });
   }
   if (code === 'account_exhausted') return exhaustedFailureText(d);
+  if (code === 'untested_major_version') return untestedText(d);
   return reason;
 }
 
@@ -89,6 +100,12 @@ export function launchRefusalText(err: unknown, body?: object | null, approveHer
   if (code === 'tool_to_confirm' || code === 'tool_excluded' || code === 'no_usable_model'
     || code === 'project_commands_not_approved') {
     return tp(`ev.${code}`, { outil: val('tool'), machine: val('machine') });
+  }
+  if (code === 'untested_major_version') {
+    return untestedText({
+      tool: val('tool'), tool_version: val('tool_version'), machine: val('machine'),
+      tested_min: val('tested_min'), tested_max: val('tested_max'),
+    });
   }
   if (code === 'account_exhausted') {
     return exhaustedFailureText({ label: val('label', 'provider'), tool: val('tool'), resets_at: String(details.resets_at || '') });

@@ -20964,6 +20964,10 @@ components:
         because:
           type: string
           title: Because
+        confirm_untested_version:
+          type: boolean
+          title: Confirm Untested Version
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -21083,6 +21087,10 @@ components:
         because:
           type: string
           title: Because
+        confirm_untested_version:
+          type: boolean
+          title: Confirm Untested Version
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -22985,6 +22993,10 @@ components:
             - type: integer
             - type: 'null'
           title: Tool Account Id
+        confirm_untested_version:
+          type: boolean
+          title: Confirm Untested Version
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -23669,6 +23681,16 @@ components:
             - type: boolean
             - type: 'null'
           title: Parallel Accounts
+        version_major:
+          anyOf:
+            - type: string
+              maxLength: 20
+            - type: 'null'
+          title: Version Major
+        untested_major:
+          type: boolean
+          title: Untested Major
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -23945,6 +23967,10 @@ components:
         confirm_exhausted:
           type: boolean
           title: Confirm Exhausted
+          default: false
+        confirm_untested_version:
+          type: boolean
+          title: Confirm Untested Version
           default: false
       additionalProperties: false
       type: object
@@ -30511,6 +30537,10 @@ components:
           $ref: '#/components/schemas/Apiv3LaunchConsent'
         level:
           type: integer
+        major_confirmed_at:
+          type: string
+        major_confirmed_by:
+          type: string
         mcp:
           $ref: '#/components/schemas/Apiv3InstallationMCP'
         measured_at:
@@ -30545,12 +30575,16 @@ components:
           type:
             - integer
             - 'null'
+        untested_major:
+          type: boolean
         update:
           $ref: '#/components/schemas/Apiv3ToolUpdateProgress'
         version:
           type:
             - string
             - 'null'
+        version_major:
+          type: string
     Apiv3MachineInventory:
       type: object
       required:

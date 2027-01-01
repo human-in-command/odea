@@ -355,6 +355,7 @@ Source: `shared/apiv3/refusals.go`.
 | Wire code | Go constant |
 |---|---|
 | `account_exhausted` | `CodeAccountExhausted` |
+| `untested_major_version` | `CodeUntestedMajorVersion` |
 
 ## missing, refused, or unavailable on the target machine (#2324)
 

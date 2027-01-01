@@ -16,7 +16,7 @@ import { handoffBodyUI, handoffEffect, shortHandoffEffect, batchHandoffEffect, s
   handoffBatch, handoffResult, handoffNoteThreadsText, isCreditPausedSession } from './handoff-pure.ts';
 import { addableThreads, oneToOneThread, refSession } from './session-actions-pure.ts';
 import { forgetSessions, strip } from './session-actions-core.ts';
-import { exhaustedRefusal } from '../participants/participant-picker-pure.ts';
+import { confirmableRefusal } from '../participants/participant-picker-pure.ts';
 
 export type ThreadChoice = { id: number, subject: string };
 
@@ -151,8 +151,8 @@ export function handoffStrip(s: ActionSession, o: CloseOptions): Strip {
         forgetSessions();
         return r.line || tp('gs.handoff_requested_dot');
       } catch (e) {
-        const ex = exhaustedRefusal(e);
-        if (ex && b) offerExhaustedLaunch(b, s, body, o, ex.why);
+        const ask = confirmableRefusal(e);
+        if (ask && ask.flag === 'confirm_exhausted' && b) offerExhaustedLaunch(b, s, body, o, ask.why);
         throw e;
       }
     },

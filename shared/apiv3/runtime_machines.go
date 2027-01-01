@@ -227,6 +227,10 @@ type MachineInstallation struct {
 	TestedMinVersion   *string                     `json:"tested_min_version"`
 	TestedMaxVersion   *string                     `json:"tested_max_version"`
 	CompatStatus       string                      `json:"compat_status"`
+	VersionMajor       *string                     `json:"version_major,omitempty"`
+	UntestedMajor      bool                        `json:"untested_major,omitempty"`
+	MajorConfirmedBy   *string                     `json:"major_confirmed_by,omitempty"`
+	MajorConfirmedAt   *string                     `json:"major_confirmed_at,omitempty"`
 	Family             string                      `json:"family"`
 	Level              int                         `json:"level"`
 	Deprecated         bool                        `json:"deprecated"`

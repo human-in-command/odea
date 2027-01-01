@@ -6,7 +6,7 @@ export type LaunchBody = import('./participant-picker-pure.ts').LaunchBody;
 export type PickerContext = import('./participant-picker.ts').PickerContext;
 export type ApiFailure = Error & { status?: number, body?: { error?: string, why?: string } | null };
 
-export type RefusedLine = Partial<Line> & { approval: Approval | null, exhausted: string | null, error: string };
+export type RefusedLine = Partial<Line> & { approval: Approval | null, confirmation: PendingConfirmation | null, error: string };
 
 export type SubmitApi = {
   materializeDraftIfNeed: () => void;
@@ -18,7 +18,8 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { formatApiError } from '../core/core-pure.ts';
 import { api, clear, errorBox, h } from '../core/core.ts';
 import { approvalRequested } from '../machines/machines-pure.ts';
-import { exhaustedRefusal, launchRequest } from './participant-picker-pure.ts';
+import { confirmableRefusal, launchRequest } from './participant-picker-pure.ts';
+import type { PendingConfirmation } from './participant-picker-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
 function materializeDraftIfNeed(ctx: PickerContext) {
@@ -71,11 +72,11 @@ async function launchInNewThread(threadId: number, launches: import('./participa
       await api('POST', `/api/v3/ui/threads/${threadId}/launch`, l.body);
     } catch (e) {
       const err = (e as ApiFailure);
-      const ex = exhaustedRefusal(err);
+      const ask = confirmableRefusal(err);
       const approval = approvalRequested(err);
       refused.push({
-        ...l.resume, approval, exhausted: ex ? ex.why : null,
-        error: ex ? ex.why : refusalText(err, l.body, !!approval)
+        ...l.resume, approval, confirmation: ask,
+        error: ask ? ask.why : refusalText(err, l.body, !!approval)
           || (err.status === 401 ? tp('cp.session_expired') : tp('cp.launch_refused')),
       });
     }
@@ -166,8 +167,8 @@ async function addLaunches(ctx: PickerContext, launches: { line: number, body: L
     } catch (e) {
       const err = (e as ApiFailure);
       if (err.status === 401) return null;
-      const ex = exhaustedRefusal(err);
-      if (ex) { ctx.markExhausted(l.line, ex.why); refusal += 1; continue; }
+      const ask = confirmableRefusal(err);
+      if (ask) { ctx.askConfirmation(l.line, ask); refusal += 1; continue; }
       const a = approvalRequested(err);
       if (a) toApprove += 1; else refusal += 1;
       ctx.mark(l.line, refusalText(err, l.body, !!(a && ctx.opts.launch)) || tp('cp.launch_refused'), a);

@@ -62,6 +62,8 @@ type DeclarationInstallation struct {
 	TestedMinVersion *string            `json:"tested_min_version,omitempty"`
 	TestedMaxVersion *string            `json:"tested_max_version,omitempty"`
 	CompatStatus     apiv3.CompatStatus `json:"compat_status,omitempty"`
+	VersionMajor     string             `json:"version_major,omitempty"`
+	UntestedMajor    bool               `json:"untested_major,omitempty"`
 
 	// ParallelAccounts: whether the tool runs several accounts at once on this
 	// machine. Always sent, so that an absent fact means an old connector.

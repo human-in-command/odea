@@ -128,6 +128,8 @@ export const TEXTS: Record<string, string> = {
   'cp.approve_launch': 'Approve and launch again',
   'cp.approve_ask': 'Approve this project?',
   'cp.cancelled_untrusted': 'Launch cancelled: this project is not approved.',
+  'cp.untested_launch': 'Launch anyway with this version',
+  'cp.cancelled_untested': 'Launch cancelled: version not tested.',
   'cp.exhausted_ask': 'This subscription is exhausted or paused for quota. Launch anyway?',
   'cp.exhausted_launch': 'Launch anyway',
   'cp.cancelled_exhausted': 'Launch cancelled: subscription exhausted.',

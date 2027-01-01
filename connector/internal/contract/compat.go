@@ -28,6 +28,8 @@ type TestedRangePayload struct {
 type Compatibility struct {
 	Status      toolcompat.Status  `json:"status"`
 	TestedRange TestedRangePayload `json:"tested_range"`
+	Major       string             `json:"major,omitempty"`
+	NewMajor    bool               `json:"new_major,omitempty"`
 }
 
 // View returns the compatibility evaluation for local diagnostics and future
@@ -82,12 +84,15 @@ func EvaluateCompatibility(tool Tool, version string) Compatibility {
 		return Compatibility{}
 	}
 	r := tr.TestedRange()
-	status := toolcompat.Evaluate(NormalizeVersionForCompat(version), r)
+	normalized := NormalizeVersionForCompat(version)
+	status := toolcompat.Evaluate(normalized, r)
 	return Compatibility{
 		Status: status,
 		TestedRange: TestedRangePayload{
 			Min: r.Min,
 			Max: r.Max,
 		},
+		Major:    toolcompat.Major(tool.Name(), normalized),
+		NewMajor: toolcompat.NewMajor(tool.Name(), normalized),
 	}
 }

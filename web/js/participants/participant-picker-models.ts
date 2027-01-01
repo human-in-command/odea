@@ -21,7 +21,7 @@ export type ModelsApi = {
   setLine: (l: Omit<Line, 'id'>) => void;
   withdraw: (id: number) => void;
   mark: (id: number, error: string, approval: Approval | null) => void;
-  markExhausted: (id: number, why: string) => void;
+  askConfirmation: (id: number, ask: import('./participant-picker-pure.ts').PendingConfirmation) => void;
   setLines: (xs: Partial<Line>[]) => void;
   launchBody: (l: LaunchSpec) => LaunchBody;
   embeddedDraft: () => boolean;
@@ -123,12 +123,12 @@ function createLineEdits(ctx: PickerContext) {
     l.id = ++lineNumber;
     l.error = l.error || null;
     l.approval = l.approval || null;
-    l.exhausted = l.exhausted || null;
+    l.confirmation = l.confirmation || null;
     l.model = l.model || '';
     l.level = l.level || '';
     l.effort = l.effort || '';
     l.effortKey = l.effortKey || null;
-    l.open = !!(l.error || l.approval || l.exhausted);
+    l.open = !!(l.error || l.approval || l.confirmation);
     lines.push(l);
   }
 
@@ -148,11 +148,11 @@ function createLineEdits(ctx: PickerContext) {
     ctx.paintAll();
   }
 
-  function markExhausted(id: Parameters<ModelsApi['markExhausted']>[0], why: Parameters<ModelsApi['markExhausted']>[1]): ReturnType<ModelsApi['markExhausted']> {
+  function askConfirmation(id: Parameters<ModelsApi['askConfirmation']>[0], ask: Parameters<ModelsApi['askConfirmation']>[1]): ReturnType<ModelsApi['askConfirmation']> {
     const l = lines.find((x) => x.id === id);
     if (!l) return;
-    l.error = why;
-    l.exhausted = why;
+    l.error = ask.why;
+    l.confirmation = ask;
     l.approval = null;
     l.open = true;
     ctx.paintAll();
@@ -168,7 +168,7 @@ function createLineEdits(ctx: PickerContext) {
     }
   }
 
-  return { setLine, withdraw, mark, markExhausted, setLines };
+  return { setLine, withdraw, mark, askConfirmation, setLines };
 }
 
 export function createModels(ctx: PickerContext): ModelsApi {

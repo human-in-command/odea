@@ -159,6 +159,8 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 			TestedMinVersion: it.TestedMinVersion,
 			TestedMaxVersion: it.TestedMaxVersion,
 			CompatStatus:     it.CompatStatus,
+			VersionMajor:     it.VersionMajor,
+			UntestedMajor:    it.UntestedMajor,
 
 			AvailableVersion:   it.AvailableVersion,
 			AvailableCheckedAt: it.AvailableCheckedAt,
@@ -202,6 +204,8 @@ type rawInstallation struct {
 	TestedMinVersion   string                       `json:"tested_min_version" api:"null"`
 	TestedMaxVersion   string                       `json:"tested_max_version" api:"null"`
 	CompatStatus       string                       `json:"compat_status" api:"null"`
+	VersionMajor       string                       `json:"version_major" api:"null,max=20"`
+	UntestedMajor      bool                         `json:"untested_major" api:"default=false"`
 	MCP                *apiv3.InstallationMCP       `json:"mcp" api:"null"`
 	ParallelAccounts   *bool                        `json:"parallel_accounts"`
 	AcceptedAccess     *[]apiv3.AcceptedAccess      `json:"accepted_access" api:"items=@acceptedAccessShape,null"`

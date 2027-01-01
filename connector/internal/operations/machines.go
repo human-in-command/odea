@@ -226,10 +226,11 @@ func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string,
 func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, string, bool, error) {
 	confirm, confirmExhausted, confirmRunning := confirmFlags(a)
 	body := launchRequestBody{
-		Machine:          a.String("machine"),
-		Confirm:          confirm,
-		ConfirmExhausted: confirmExhausted,
-		ConfirmRunning:   confirmRunning,
+		Machine:                a.String("machine"),
+		Confirm:                confirm,
+		ConfirmExhausted:       confirmExhausted,
+		ConfirmUntestedVersion: a.Bool("confirm_untested_version"),
+		ConfirmRunning:         confirmRunning,
 	}
 	if a.Has("role") {
 		role := a.String("role")

@@ -263,6 +263,7 @@ export const TEXTS: Record<string, string> = {
   'machines.update_failed_version_unchanged': 'The update ran, but the installed version did not change.',
   'machines.update_unsupported_tip': 'Odea cannot update this tool here: update it on the machine.',
   'machines.update_not_owner_tip': 'Only the owner of this machine can update its tools.',
+  'machines.major_confirmed': 'Major version {major} confirmed by {who}, {date}.',
   'machines.update_untested': 'Newer than tested with Odea (from {min} to {max}).',
   'machines.update_untested_open': 'Newer than the last version tested with Odea.',
 };

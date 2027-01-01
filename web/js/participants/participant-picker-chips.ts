@@ -9,7 +9,7 @@ import { api, clear, h, doSessionName, toolName } from '../core/core.ts';
 import {
   agentName, approvalBody, approvalRequested, launchSentence,
 } from '../machines/machines-pure.ts';
-import { exhaustedRefusal } from './participant-picker-pure.ts';
+import { confirmableRefusal, confirmationsOf } from './participant-picker-pure.ts';
 import { avatar, isHumanType } from './participant-picker-cards.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
@@ -73,8 +73,8 @@ async function approveAndLaunch(ctx: PickerContext, l: Line, { yes, no, state }:
   } catch (e) {
     const err = (e as ApiFailure);
     if (err.status === 401) return;
-    const ex = exhaustedRefusal(err);
-    if (ex) { ctx.markExhausted(l.id, ex.why); return; }
+    const ask = confirmableRefusal(err);
+    if (ask) { ctx.askConfirmation(l.id, ask); return; }
     l.approval = approvalRequested(err);
     l.error = launchRefusalText(err, reqBody, !!l.approval) || (err.body && err.body.why) || tp('cp.launch_refused');
     ctx.paintAll();
@@ -111,21 +111,22 @@ function approvalRequest(ctx: PickerContext, l: Line) {
   return el;
 }
 
-async function launchExhausted(ctx: PickerContext, l: Line, { yes, no, state }: ReturnType<typeof requestParts>) {
+async function launchConfirmed(ctx: PickerContext, l: Line, { yes, no, state }: ReturnType<typeof requestParts>) {
   const { opts } = ctx;
-  if (!l.exhausted || !opts.launch) return;
+  if (!l.confirmation || !opts.launch) return;
   yes.disabled = no.disabled = true;
   state.textContent = tp('cp.launching');
-  const reqBody = { ...ctx.launchBody(l), confirm_exhausted: true };
+  l.confirmed = [...(l.confirmed || []), l.confirmation.flag];
+  const reqBody = { ...ctx.launchBody(l), ...confirmationsOf(l.confirmed) };
   try {
     await opts.launch(reqBody);
   } catch (e) {
     const err = (e as ApiFailure);
     if (err.status === 401) return;
-    const ex = exhaustedRefusal(err);
-    if (ex) ctx.markExhausted(l.id, ex.why);
+    const ask = confirmableRefusal(err);
+    if (ask) ctx.askConfirmation(l.id, ask);
     else {
-      l.exhausted = null;
+      l.confirmation = null;
       l.error = launchRefusalText(err, reqBody) || (err.body && err.body.why) || tp('cp.launch_refused');
       ctx.paintAll();
     }
@@ -134,25 +135,31 @@ async function launchExhausted(ctx: PickerContext, l: Line, { yes, no, state }: 
   launched(ctx, l);
 }
 
-function exhaustedRequest(ctx: PickerContext, l: Line) {
-  const parts = requestParts(tp('cp.exhausted_launch'));
+const CONFIRMATION_WORDS = {
+  confirm_exhausted: { ask: 'cp.exhausted_ask', yes: 'cp.exhausted_launch', cancelled: 'cp.cancelled_exhausted' },
+  confirm_untested_version: { ask: null, yes: 'cp.untested_launch', cancelled: 'cp.cancelled_untested' },
+} as const;
+
+function confirmationRequest(ctx: PickerContext, l: Line) {
+  const words = CONFIRMATION_WORDS[l.confirmation?.flag || 'confirm_exhausted'];
+  const parts = requestParts(tp(words.yes));
   const { yes, no, state } = parts;
-  const el = ((h('div', { class: 'cp-request', role: 'group', 'aria-label': tp('cp.exhausted_ask') },
-    h('div', { class: 'cp-dem-q', text: tp('cp.exhausted_ask') }),
-    h('div', { class: 'faint cp-dem-help', text: l.exhausted || '' }),
+  const el = ((h('div', { class: 'cp-request', role: 'group', 'aria-label': tp(words.ask || words.yes) },
+    words.ask ? h('div', { class: 'cp-dem-q', text: tp(words.ask) }) : null,
+    h('div', { class: 'faint cp-dem-help', text: l.confirmation?.why || '' }),
     h('div', { class: 'ppl-add-act' }, no, yes), state)) as HTMLElement);
   const update = () => {
-    el.hidden = !l.exhausted;
+    el.hidden = !l.confirmation;
     yes.hidden = !ctx.opts.launch;
     yes.disabled = no.disabled = false;
     state.textContent = '';
   };
   no.addEventListener('click', () => {
-    l.exhausted = null;
-    l.error = tp('cp.cancelled_exhausted');
+    l.confirmation = null;
+    l.error = tp(words.cancelled);
     ctx.paintAll();
   });
-  yes.addEventListener('click', () => launchExhausted(ctx, l, parts));
+  yes.addEventListener('click', () => launchConfirmed(ctx, l, parts));
   update();
   return el;
 }
@@ -176,7 +183,7 @@ function newSessionLine(ctx: PickerContext, l: Line) {
       })),
     error,
     approvalRequest(ctx, l),
-    exhaustedRequest(ctx, l));
+    confirmationRequest(ctx, l));
 }
 
 export function paintChipsAndDetailed(ctx: PickerContext) {

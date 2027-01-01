@@ -54,7 +54,8 @@ export type Line = {
   c?: CandidateRow;
   error?: string | null;
   approval?: Approval | null;
-  exhausted?: string | null;
+  confirmation?: PendingConfirmation | null;
+  confirmed?: ConfirmationFlag[];
   open?: boolean;
 };
 
@@ -90,10 +91,23 @@ export type ModelGroup = {
 
 export const fold = (v: unknown) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function exhaustedRefusal(err: unknown): { why: string } | null {
+export type ConfirmationFlag = 'confirm_exhausted' | 'confirm_untested_version';
+export type PendingConfirmation = { flag: ConfirmationFlag, why: string };
+
+const CONFIRMATION_FLAGS: Record<string, ConfirmationFlag> = {
+  account_exhausted: 'confirm_exhausted',
+  untested_major_version: 'confirm_untested_version',
+};
+
+export function confirmableRefusal(err: unknown): PendingConfirmation | null {
   const { status, body } = errorInfo(err);
-  if (status !== 409 || !body || body.error !== 'account_exhausted') return null;
-  return { why: launchRefusalText(err) || (typeof body.why === 'string' ? body.why : '') };
+  const flag = status === 409 && body ? CONFIRMATION_FLAGS[String(body.error)] : undefined;
+  if (!flag) return null;
+  return { flag, why: launchRefusalText(err) || (typeof body?.why === 'string' ? body.why : '') };
+}
+
+export function confirmationsOf(flags: ConfirmationFlag[] | undefined): Partial<Record<ConfirmationFlag, boolean>> {
+  return Object.fromEntries((flags || []).map((flag) => [flag, true]));
 }
 
 export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBody: (l: Line) => LaunchBody, autoRole: (l: Line) => string }): LaunchRequest {
@@ -108,7 +122,7 @@ export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBo
           state: 'nouvelle', machine: l.machine, tool: l.tool, repo: l.repo,
           folder: l.folder, role, brief: l.brief, model: l.model,
           modelKey: l.modelKey, level: l.level, effort: l.effort, effortKey: l.effortKey,
-          exhausted: l.exhausted || null,
+          confirmation: l.confirmation || null, confirmed: l.confirmed || [],
         },
       });
       continue;
