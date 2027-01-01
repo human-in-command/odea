@@ -85,16 +85,20 @@ func getWithUnreadStores(t *testing.T, path string, fail error) map[string]json.
 	clk := ports.NewFakeClock(time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC))
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	stores := unreadStores{err: fail}
+	machines := machinesapp.NewService(machinesapp.Stores{
+		Machines: stores, Overview: stores, OverviewInventory: stores,
+		OverviewAccounts: stores, AdminDetails: stores, Logger: logger,
+	})
+	machines.SetSpawnableInstallations(func(context.Context, int64) (map[int64][]domain.Installation, error) {
+		return map[int64][]domain.Installation{}, nil
+	})
 	mux := http.NewServeMux()
 	Register(mux, Deps{
-		Clock:   clk,
-		Logger:  logger,
-		DBReady: true,
-		Reads:   &httpx.ReadModel{},
-		Machines: machinesapp.NewService(machinesapp.Stores{
-			Machines: stores, Overview: stores, OverviewInventory: stores,
-			OverviewAccounts: stores, AdminDetails: stores, Logger: logger,
-		}),
+		Clock:            clk,
+		Logger:           logger,
+		DBReady:          true,
+		Reads:            &httpx.ReadModel{},
+		Machines:         machines,
 		LoadAccountMarks: func(context.Context, int64) (map[int64]AccountMarks, error) { return nil, nil },
 		LoadSessionSpaces: func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
 			return nil, nil

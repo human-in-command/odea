@@ -6,7 +6,23 @@ import (
 	"odea/shared/apiv3"
 )
 
-func machineLaunchScopeOf(machineID int64, rows []machinesports.OverviewInstallationRow, choicesByKind map[string]map[string]string, tools []string, repos []apiv3.MachineRepository) (string, int, int) {
+var launchScopeBlockedParts = map[apiv3.UnreadPart]bool{
+	apiv3.UnreadPartInstallations:       true,
+	apiv3.UnreadPartMachineChoices:      true,
+	apiv3.UnreadPartIgnoredRepositories: true,
+	apiv3.UnreadPartProjectIndex:        true,
+}
+
+func launchScopeBlocked(parts []apiv3.UnreadPart) bool {
+	for _, part := range parts {
+		if launchScopeBlockedParts[part] {
+			return true
+		}
+	}
+	return false
+}
+
+func machineLaunchScopeOf(machineID int64, rows []machinesports.OverviewInstallationRow, choicesByKind map[string]map[string]string, tools []string, repos []apiv3.MachineRepository) (apiv3.MachineLaunchState, int, int) {
 	installations := make([]domain.Installation, 0, len(rows))
 	for _, row := range rows {
 		installations = append(installations, domain.Installation{

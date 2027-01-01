@@ -56,8 +56,13 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, userID int64)
 	s.loadPendingProjectCommands(ctx, &snap, userID, unread)
 	snap.Unread = unread.List()
 
+	launchable, failed := launchableTools(ctx, s.spawnable, s.stores.Logger, snap.Machines)
+	snap.LaunchableTools = launchable
 	for _, mr := range snap.Machines {
 		detail := s.loadMachineOverviewDetail(ctx, mr)
+		if _, ok := failed[mr.ID]; ok {
+			detail.Unread = appendUnreadPart(detail.Unread, apiv3.UnreadPartInstallations)
+		}
 		snap.DetailsByMachine[mr.ID] = detail
 		for _, sr := range detail.OpenSessions {
 			if sr.SessionID > 0 {
@@ -65,7 +70,6 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, userID int64)
 			}
 		}
 	}
-	snap.LaunchableTools = launchableTools(ctx, s.spawnable, s.stores.Logger, snap.Machines)
 	return snap, nil
 }
 
@@ -101,6 +105,15 @@ func (s *Service) loadOverviewAccounts(ctx context.Context, snap *MachinesOvervi
 	if unread.Read(ctx, apiv3.UnreadPartToolAccounts, err) {
 		snap.ToolAccounts = accounts
 	}
+}
+
+func appendUnreadPart(parts []apiv3.UnreadPart, part apiv3.UnreadPart) []apiv3.UnreadPart {
+	for _, existing := range parts {
+		if existing == part {
+			return parts
+		}
+	}
+	return append(parts, part)
 }
 
 func (s *Service) loadMachineOverviewDetail(ctx context.Context, mr machinesports.OverviewMachineRow) MachineOverviewDetail {

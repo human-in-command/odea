@@ -74,7 +74,12 @@ func (h *Handler) buildMachineOverviewJSON(
 	// Only the owner sets its inventory choices; the platform administrator also sees other
 	// people's machines (`owner` names their owner).
 	mine := mr.OwnerUserID == actor.UserID
-	launchState, launchable, counted := machineLaunchScopeOf(mr.ID, detail.Installations, idx.choicesByMachine[mr.ID], idx.launchableTools[mr.ID], reposOut)
+	var launchState *apiv3.MachineLaunchState
+	launchable, counted := 0, 0
+	if !launchScopeBlocked(detail.Unread) && !launchScopeBlocked(unread.List()) {
+		state, launchableCount, countedCount := machineLaunchScopeOf(mr.ID, detail.Installations, idx.choicesByMachine[mr.ID], idx.launchableTools[mr.ID], reposOut)
+		launchState, launchable, counted = &state, launchableCount, countedCount
+	}
 	out := machineOverviewJSON{
 		ID:                  mr.ID,
 		Machine:             mr.Name,

@@ -26,7 +26,15 @@ export default async function scenario({ page, seed, step, shot, open, api, note
       if ((await row())?.launch_state === expect) return;
       await page.waitForTimeout(500);
     }
-    throw new Error(`launch_state ${expect} not reached`);
+    const seen = await row();
+    const state = {
+      launch_state: seen?.launch_state ?? null,
+      launchable_projects: seen?.launchable_projects ?? null,
+      counted_projects: seen?.counted_projects ?? null,
+      installations: (seen?.installations || []).map((item) => item.tool),
+      unread: seen?.unread ?? null,
+    };
+    throw new Error(`launch_state ${expect} not reached: ${JSON.stringify(state)}`);
   };
   const showMachines = async () => {
     await open('/');
@@ -47,7 +55,14 @@ export default async function scenario({ page, seed, step, shot, open, api, note
         await choose('tool', TOOL, item.tool);
         await choose('repository', seed.base.repos[0], item.repos[0]);
         await choose('repository', seed.base.repos[1], item.repos[1]);
-        await waitFor(item.expect);
+        try {
+          await waitFor(item.expect);
+        } catch (error) {
+          await open('/');
+          await showMachines();
+          await shot(`${name}-etat`);
+          throw error;
+        }
         await open('/');
         await page.evaluate((value) => localStorage.setItem('odea.palette', value), palette);
         await showMachines();
