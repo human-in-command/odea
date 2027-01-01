@@ -2,59 +2,67 @@ package connector
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
+	"odea/connector/internal/api"
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/shared/apiv3"
 )
 
-func newVanishedFolderBench(t *testing.T) (*Connector, string, *[]string) {
+func newVanishedFolderBench(t *testing.T) (*Connector, string, string, *[]string) {
 	t.Helper()
 	root := machine.RealPath(t.TempDir())
 	repoRoot := filepath.Join(root, "odea")
 	if err := os.MkdirAll(filepath.Join(repoRoot, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "PUT" && r.URL.Path == "/api/v3/connector/installations" {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"tools":[{"name":"claude-code"}]}`))
-			return
+	tool := &launcherTool{}
+	toolName := tool.Name()
+
+	prevTransport := api.Transport
+	api.Transport = &http.Transport{}
+	t.Cleanup(func() { api.Transport = prevTransport })
+	api.Transport.RegisterProtocol("memory", inMemory(func(req *http.Request) (*http.Response, error) {
+		body := "{}"
+		if req.Method == "PUT" && req.URL.Path == "/api/v3/connector/installations" {
+			body = `{"tools":[{"name":"` + toolName + `"}]}`
 		}
-		http.NotFound(w, r)
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
 	}))
-	t.Cleanup(srv.Close)
 
 	var (
 		mu   sync.Mutex
 		logs []string
 	)
-	tool := &approvalTool{name: "claude-code"}
-	c := &Connector{
-		Machine:       "nomade",
-		Odea:          NewClient(srv.URL, "secret"),
-		tools:         map[string]contract.Tool{"claude-code": tool},
-		states:        map[string]string{"claude-code": "confirmed"},
-		installations: map[string]*contract.Installation{"claude-code": {Binary: "/bin/true"}},
+	conn := &Connector{
+		Conf:          &config.MachineConfig{},
+		Machine:       machine.LocalePath(),
+		Tools:         []contract.Tool{tool},
+		token:         "tok",
+		URL:           "memory://odea.invalid",
+		choices:       ReadChoices(apiv3.ConnectorConfigResponse{}),
+		states:        map[string]string{toolName: "confirmed"},
+		installations: map[string]*contract.Installation{toolName: {Binary: "/bin/true"}},
 		repos:         map[string]repos{},
-		rules:         &contract.Rules{Roots: []string{root}, Hidden: true},
+		rules:         &contract.Rules{Roots: []string{root}, Depth: 2, Hidden: true},
 		Journal: func(line string) {
 			mu.Lock()
 			logs = append(logs, line)
 			mu.Unlock()
 		},
 	}
-	return c, repoRoot, &logs
+	return conn, toolName, repoRoot, &logs
 }
 
-func successorLaunchJSON(t *testing.T, folder, repo string) []byte {
+func successorLaunchJSON(t *testing.T, toolName, folder, repo string) []byte {
 	t.Helper()
 	brief := "Take over relay"
 	handoffID := int64(6709)
@@ -77,7 +85,7 @@ func successorLaunchJSON(t *testing.T, folder, repo string) []byte {
 		Repo:                 &repo,
 		Repository:           &repo,
 		Role:                 &role,
-		Tool:                 "claude-code",
+		Tool:                 toolName,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -86,20 +94,20 @@ func successorLaunchJSON(t *testing.T, folder, repo string) []byte {
 }
 
 func TestLaunchFolderVanishedUnderRepoE2E(t *testing.T) {
-	for _, tc := range []struct {
+	for _, testCase := range []struct {
 		name      string
 		subfolder string
 	}{
 		{"under .local", filepath.Join(".local", "wt-gone")},
 		{"under .claude/worktrees", filepath.Join(".claude", "worktrees", "wt-gone")},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			c, repoRoot, _ := newVanishedFolderBench(t)
-			vanished := filepath.Join(repoRoot, tc.subfolder)
-			raw := successorLaunchJSON(t, vanished, "odea")
-			p, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](raw)
+		t.Run(testCase.name, func(t *testing.T) {
+			conn, toolName, repoRoot, _ := newVanishedFolderBench(t)
+			vanished := filepath.Join(repoRoot, testCase.subfolder)
+			raw := successorLaunchJSON(t, toolName, vanished, "odea")
+			params, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](raw)
 
-			gotPath, fallback, refusal, err := c.launchFolder("claude-code", contract.Yes{}, p)
+			gotPath, fallback, refusal, err := conn.launchFolder(toolName, contract.Yes{}, params)
 			if err != nil {
 				t.Fatalf("launchFolder error: %v", err)
 			}
@@ -117,7 +125,7 @@ func TestLaunchFolderVanishedUnderRepoE2E(t *testing.T) {
 }
 
 func TestLaunchFolderVanishedSkippedLogsReason(t *testing.T) {
-	for _, tc := range []struct {
+	for _, testCase := range []struct {
 		name       string
 		folder     func(repoRoot string) string
 		repo       string
@@ -142,12 +150,12 @@ func TestLaunchFolderVanishedSkippedLogsReason(t *testing.T) {
 			wantReason: "no repository in launch parameters",
 		},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			c, repoRoot, logs := newVanishedFolderBench(t)
-			raw := successorLaunchJSON(t, tc.folder(repoRoot), tc.repo)
-			p, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](raw)
+		t.Run(testCase.name, func(t *testing.T) {
+			conn, toolName, repoRoot, logs := newVanishedFolderBench(t)
+			raw := successorLaunchJSON(t, toolName, testCase.folder(repoRoot), testCase.repo)
+			params, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](raw)
 
-			gotPath, fallback, refusal, err := c.launchFolder("claude-code", contract.Yes{}, p)
+			gotPath, fallback, refusal, err := conn.launchFolder(toolName, contract.Yes{}, params)
 			if err != nil {
 				t.Fatalf("launchFolder error: %v", err)
 			}
@@ -155,8 +163,8 @@ func TestLaunchFolderVanishedSkippedLogsReason(t *testing.T) {
 				t.Fatalf("expected rejected, got path=%q fallback=%+v refusal=%+v", gotPath, fallback, refusal)
 			}
 			joined := strings.Join(*logs, "\n")
-			if !strings.Contains(joined, "vanished folder") || !strings.Contains(joined, tc.wantReason) {
-				t.Fatalf("journal = %q, want reason %q", joined, tc.wantReason)
+			if !strings.Contains(joined, "vanished folder") || !strings.Contains(joined, testCase.wantReason) {
+				t.Fatalf("journal = %q, want reason %q", joined, testCase.wantReason)
 			}
 		})
 	}
