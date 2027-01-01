@@ -30,15 +30,19 @@ func SeatSessionNotFound() *Refusal {
 }
 
 func SeatRefusedToLiaison() *Refusal {
-	return Conflict(apiv3.CodeAlreadyLiaison, ErrSeatForLiaison.Error()+".", "Choose another session.")
+	return Conflict(apiv3.CodeAlreadyLiaison, "A liaison session holds no seat.", "Choose another session.")
 }
 
 func LineToPlacedSession(held *WelcomeSeat, human WelcomeAskHuman) string {
 	_, humanName := welcomeHumanNames(human)
-	lines := renderWelcomeSeat(held, 0, humanName)
-	if len(lines) == 0 {
+	lines := renderWelcomePlace(held, humanName)
+	if lines == nil {
 		return ""
 	}
-	first := fmt.Sprintf("%s placed you in a seat. What follows is %s.", humanName, welcomeSeatRank)
-	return strings.Join(append([]string{first}, lines[:len(lines)-1]...), "\n")
+	told := "Its limits are below."
+	if seat, _ := held.Plan.SeatOf(held.Seat); strings.TrimSpace(seat.Brief) != "" {
+		told = fmt.Sprintf("The brief of your seat, below, comes after what %s tells you and before the brief you were launched with.", humanName)
+	}
+	first := fmt.Sprintf("%s placed you in a seat. %s", humanName, told)
+	return strings.Join(append([]string{first}, lines...), "\n")
 }
