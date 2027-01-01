@@ -14280,6 +14280,271 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures:
+    get:
+      operationId: get_ui_structures
+      summary: List the structures of the owner (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureListJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: post_ui_structures
+      summary: Create a structure as a draft (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStructureBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}:
+    get:
+      operationId: get_ui_structures_structure_id
+      summary: Read the last version of a structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/duplicate:
+    post:
+      operationId: post_ui_structures_structure_id_duplicate
+      summary: Copy a structure without its default documents (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateStructureBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/layout:
+    put:
+      operationId: put_ui_structures_structure_id_layout
+      summary: Save where the blocks of a structure are placed (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StructureLayout'
+      responses:
+        '204':
+          description: The positions are saved
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/versions:
+    get:
+      operationId: get_ui_structures_structure_id_versions
+      summary: List the versions of a structure, newest first (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureHistoryJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: post_ui_structures_structure_id_versions
+      summary: Save a change as a new version of a structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveStructureBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/versions/{number}:
+    get:
+      operationId: get_ui_structures_structure_id_versions_number
+      summary: Read one version of a structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/versions/{number}/validate:
+    post:
+      operationId: post_ui_structures_structure_id_versions_number_validate
+      summary: Validate a version of a structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidateStructureBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/sw.js:
     get:
       operationId: get_ui_sw_js
@@ -21035,6 +21300,16 @@ components:
               maxLength: 40
             - type: 'null'
           title: Seat
+        replaces:
+          anyOf:
+            - type: string
+              maxLength: 60
+            - type: 'null'
+          title: Replaces
+        confirm_paused_role:
+          type: boolean
+          title: Confirm Paused Role
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -25102,6 +25377,16 @@ components:
           type: boolean
           title: Confirm Untested Version
           default: false
+        replaces:
+          anyOf:
+            - type: string
+              maxLength: 60
+            - type: 'null'
+          title: Replaces
+        confirm_paused_role:
+          type: boolean
+          title: Confirm Paused Role
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -25208,6 +25493,361 @@ components:
       additionalProperties: false
       type: object
       title: FeedbackPatchIn
+    CreateStructureBody:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        purpose:
+          type: string
+          maxLength: 300
+          title: Purpose
+        plan:
+          $ref: '#/components/schemas/StructurePlan'
+        documents:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Documents
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+        layout:
+          $ref: '#/components/schemas/StructureLayout'
+      additionalProperties: false
+      type: object
+      required:
+        - name
+        - purpose
+        - plan
+      title: CreateStructureBody
+    DuplicateStructureBody:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+      additionalProperties: false
+      type: object
+      required:
+        - name
+      title: DuplicateStructureBody
+    PlanParticipant:
+      properties:
+        party:
+          type: string
+          enum:
+            - outside
+            - owner
+            - owner_agents
+            - seat
+          title: Party
+        seat:
+          type: string
+          title: Seat
+        entry:
+          type: string
+          enum:
+            - may_enter
+            - present
+          title: Entry
+        woken_by_all:
+          type: boolean
+          title: Woken By All
+      additionalProperties: false
+      type: object
+      title: PlanParticipant
+    PlanThread:
+      properties:
+        key:
+          type: string
+          title: Key
+        name:
+          type: string
+          title: Name
+        goal:
+          type: string
+          title: Goal
+        participants:
+          items:
+            $ref: '#/components/schemas/PlanParticipant'
+          type: array
+          title: Participants
+        wakeups:
+          items:
+            $ref: '#/components/schemas/PlanWakeup'
+          type: array
+          title: Wakeups
+        documents:
+          items:
+            type: string
+          type: array
+          title: Documents
+        end:
+          $ref: '#/components/schemas/PlanThreadEnd'
+      additionalProperties: false
+      type: object
+      title: PlanThread
+    PlanThreadEnd:
+      properties:
+        kind:
+          type: string
+          enum:
+            - after_answer
+            - freely
+            - never
+          title: Kind
+        seats:
+          items:
+            type: string
+          type: array
+          title: Seats
+        owner:
+          type: boolean
+          title: Owner
+      additionalProperties: false
+      type: object
+      title: PlanThreadEnd
+    PlanWakeup:
+      properties:
+        after:
+          type: string
+          title: After
+        every:
+          type: string
+          title: Every
+        days:
+          items:
+            type: string
+            enum:
+              - fri
+              - mon
+              - sat
+              - sun
+              - thu
+              - tue
+              - wed
+          type: array
+          title: Days
+        at:
+          type: string
+          title: At
+        seats:
+          items:
+            type: string
+          type: array
+          title: Seats
+        text:
+          type: string
+          title: Text
+      additionalProperties: false
+      type: object
+      title: PlanWakeup
+    SaveStructureBody:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        purpose:
+          type: string
+          maxLength: 300
+          title: Purpose
+        plan:
+          $ref: '#/components/schemas/StructurePlan'
+        documents:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Documents
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+        base_version:
+          type: integer
+          title: Base Version
+      additionalProperties: false
+      type: object
+      required:
+        - name
+        - purpose
+        - plan
+        - base_version
+      title: SaveStructureBody
+    Seat:
+      properties:
+        key:
+          type: string
+          title: Key
+        name:
+          type: string
+          title: Name
+        above:
+          type: string
+          title: Above
+        brief:
+          type: string
+          title: Brief
+        levels:
+          $ref: '#/components/schemas/SeatLevels'
+        held_by:
+          anyOf:
+            - type: integer
+            - type: string
+          title: Held By
+        reinforce_at:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Reinforce At
+        sessions_under:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Sessions Under
+        opens_threads:
+          anyOf:
+            - $ref: '#/components/schemas/SeatThreadOpening'
+            - type: 'null'
+          title: Opens Threads
+        questions_owner:
+          type: boolean
+          title: Questions Owner
+        answer_within:
+          type: string
+          title: Answer Within
+        sessions_end:
+          type: string
+          enum:
+            - when_delivered
+            - when_stopped
+          title: Sessions End
+      additionalProperties: false
+      type: object
+      title: Seat
+    SeatLevels:
+      properties:
+        lowest:
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+          title: Lowest
+        highest:
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+          title: Highest
+      additionalProperties: false
+      type: object
+      title: SeatLevels
+    SeatThreadOpening:
+      properties:
+        total:
+          anyOf:
+            - anyOf:
+                - type: integer
+                - type: string
+            - type: 'null'
+          title: Total
+        templates:
+          items:
+            $ref: '#/components/schemas/SeatThreadTemplate'
+          type: array
+          title: Templates
+        on_request_of:
+          items:
+            type: string
+            enum:
+              - outside
+              - owner_agents
+          type: array
+          title: On Request Of
+      additionalProperties: false
+      type: object
+      title: SeatThreadOpening
+    SeatThreadTemplate:
+      properties:
+        template:
+          type: string
+          title: Template
+        at_most:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: At Most
+      additionalProperties: false
+      type: object
+      title: SeatThreadTemplate
+    SheetPosition:
+      properties:
+        x:
+          type: number
+          title: X
+        y:
+          type: number
+          title: Y
+      additionalProperties: false
+      type: object
+      title: SheetPosition
+    StructureLayout:
+      properties:
+        seats:
+          additionalProperties:
+            $ref: '#/components/schemas/SheetPosition'
+          type: object
+          title: Seats
+        threads:
+          additionalProperties:
+            $ref: '#/components/schemas/SheetPosition'
+          type: object
+          title: Threads
+      additionalProperties: false
+      type: object
+      title: StructureLayout
+    StructurePlan:
+      properties:
+        seats:
+          items:
+            $ref: '#/components/schemas/Seat'
+          type: array
+          title: Seats
+        threads:
+          items:
+            $ref: '#/components/schemas/PlanThread'
+          type: array
+          title: Threads
+        templates:
+          items:
+            $ref: '#/components/schemas/PlanThread'
+          type: array
+          title: Templates
+      additionalProperties: false
+      type: object
+      title: StructurePlan
+    ValidateStructureBody:
+      properties:
+        validated_version:
+          type: integer
+          title: Validated Version
+      additionalProperties: false
+      type: object
+      required:
+        - validated_version
+      title: ValidateStructureBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -29659,6 +30299,16 @@ components:
           type:
             - string
             - 'null'
+    Apiv3FieldProblem:
+      type: object
+      required:
+        - name
+        - problem
+      properties:
+        name:
+          type: string
+        problem:
+          type: string
     Apiv3ForgeAlias:
       type: object
       required:
@@ -44207,6 +44857,108 @@ components:
           type: array
           items:
             type: string
+    DomainPlanParticipant:
+      type: object
+      required:
+        - entry
+        - party
+        - woken_by_all
+      properties:
+        entry:
+          type: string
+          enum:
+            - may_enter
+            - present
+        party:
+          type: string
+          enum:
+            - outside
+            - owner
+            - owner_agents
+            - seat
+        seat:
+          type: string
+        woken_by_all:
+          type: boolean
+    DomainPlanThread:
+      type: object
+      required:
+        - end
+        - key
+        - name
+        - participants
+      properties:
+        documents:
+          type: array
+          items:
+            type: string
+        end:
+          $ref: '#/components/schemas/DomainPlanThreadEnd'
+        goal:
+          type: string
+        key:
+          type: string
+        name:
+          type: string
+        participants:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DomainPlanParticipant'
+        wakeups:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomainPlanWakeup'
+    DomainPlanThreadEnd:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - after_answer
+            - freely
+            - never
+        owner:
+          type: boolean
+        seats:
+          type: array
+          items:
+            type: string
+    DomainPlanWakeup:
+      type: object
+      required:
+        - seats
+        - text
+      properties:
+        after:
+          type: string
+        at:
+          type: string
+        days:
+          type: array
+          items:
+            type: string
+            enum:
+              - fri
+              - mon
+              - sat
+              - sun
+              - thu
+              - tue
+              - wed
+        every:
+          type: string
+        seats:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        text:
+          type: string
     DomainQuestionClosedEvent:
       type: object
       required:
@@ -44344,6 +45096,101 @@ components:
           type: string
         request_id:
           type: integer
+    DomainSeat:
+      type: object
+      required:
+        - answer_within
+        - held_by
+        - key
+        - levels
+        - name
+        - questions_owner
+        - sessions_end
+      properties:
+        above:
+          type: string
+        answer_within:
+          type: string
+        brief:
+          type: string
+        held_by:
+          oneOf:
+            - type: number
+            - type: string
+              enum:
+                - unlimited
+        key:
+          type: string
+        levels:
+          $ref: '#/components/schemas/DomainSeatLevels'
+        name:
+          type: string
+        opens_threads:
+          $ref: '#/components/schemas/DomainSeatThreadOpening'
+        questions_owner:
+          type: boolean
+        reinforce_at:
+          type: integer
+        sessions_end:
+          type: string
+          enum:
+            - when_delivered
+            - when_stopped
+        sessions_under:
+          type: integer
+    DomainSeatLevels:
+      type: object
+      required:
+        - highest
+      properties:
+        highest:
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+        lowest:
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+    DomainSeatThreadOpening:
+      type: object
+      required:
+        - total
+      properties:
+        on_request_of:
+          type: array
+          items:
+            type: string
+            enum:
+              - outside
+              - owner_agents
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomainSeatThreadTemplate'
+        total:
+          oneOf:
+            - type: number
+            - type: string
+              enum:
+                - unlimited
+            - type: 'null'
+    DomainSeatThreadTemplate:
+      type: object
+      required:
+        - template
+      properties:
+        at_most:
+          type: integer
+        template:
+          type: string
     DomainSecretForHumanEvent:
       type: object
       required:
@@ -44447,6 +45294,16 @@ components:
           type: integer
         uncached_tokens:
           type: integer
+    DomainSheetPosition:
+      type: object
+      required:
+        - x
+        - y
+      properties:
+        x:
+          type: number
+        y:
+          type: number
     DomainShowableSheet:
       type: object
       required:
@@ -44547,6 +45404,51 @@ components:
             - done
             - in_progress
             - to_discuss
+    DomainStructure:
+      type: object
+      required:
+        - name
+        - plan
+        - purpose
+      properties:
+        layout:
+          $ref: '#/components/schemas/DomainStructureLayout'
+        name:
+          type: string
+        plan:
+          $ref: '#/components/schemas/DomainStructurePlan'
+        purpose:
+          type: string
+    DomainStructureLayout:
+      type: object
+      properties:
+        seats:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/DomainSheetPosition'
+        threads:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/DomainSheetPosition'
+    DomainStructurePlan:
+      type: object
+      required:
+        - seats
+      properties:
+        seats:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DomainSeat'
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomainPlanThread'
+        threads:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomainPlanThread'
     DomainSubscriptionProperties:
       type: object
       required:
@@ -49177,6 +50079,183 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SpaceJSON'
+    StructuresDefaultDocumentJSON:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+    StructuresStructureAuthorJSON:
+      type: object
+      required:
+        - agent
+        - session_code
+        - session_id
+      properties:
+        agent:
+          type: string
+        role:
+          type: string
+        session_code:
+          type: string
+        session_id:
+          type: integer
+    StructuresStructureCrewJSON:
+      type: object
+      required:
+        - holders
+        - id
+        - mode
+        - name
+        - version
+      properties:
+        holders:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: integer
+        id:
+          type: integer
+        mode:
+          type: string
+          enum:
+            - block
+            - observe
+        name:
+          type: string
+        version:
+          type: integer
+    StructuresStructureHistoryEntryJSON:
+      type: object
+      required:
+        - created_at
+        - number
+        - state
+      properties:
+        author:
+          $ref: '#/components/schemas/StructuresStructureAuthorJSON'
+        created_at:
+          type: string
+        number:
+          type: integer
+        reason:
+          type: string
+        state:
+          type: string
+          enum:
+            - draft
+            - validated
+        validated_at:
+          type: string
+    StructuresStructureHistoryJSON:
+      type: object
+      required:
+        - versions
+      properties:
+        versions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresStructureHistoryEntryJSON'
+    StructuresStructureJSON:
+      type: object
+      required:
+        - crews
+        - documents
+        - id
+        - state
+        - structure
+        - version
+      properties:
+        crews:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresStructureCrewJSON'
+        documents:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
+        id:
+          type: integer
+        missing:
+          $ref: '#/components/schemas/StructuresStructureMissingJSON'
+        state:
+          type: string
+          enum:
+            - draft
+            - validated
+        structure:
+          $ref: '#/components/schemas/DomainStructure'
+        validated_version:
+          type: integer
+        version:
+          type: integer
+    StructuresStructureLineJSON:
+      type: object
+      required:
+        - id
+        - name
+        - purpose
+        - state
+        - version
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        purpose:
+          type: string
+        state:
+          type: string
+          enum:
+            - draft
+            - validated
+        validated_version:
+          type: integer
+        version:
+          type: integer
+    StructuresStructureListJSON:
+      type: object
+      required:
+        - structures
+      properties:
+        structures:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresStructureLineJSON'
+    StructuresStructureMissingJSON:
+      type: object
+      required:
+        - fields
+        - resource
+        - what_to_do
+        - why
+      properties:
+        fields:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3FieldProblem'
+        id:
+          type: string
+        resource:
+          type: string
+        what_to_do:
+          type: string
+        why:
+          type: string
     ThreadSheetItemJSON:
       description: ThreadSheetItemJSON is the wire DTO for an item in UiThreadSheetsPayload.
       type: object

@@ -206,7 +206,7 @@
     "js/readers/readers-office.ts": 12,
     "js/readers/readers-ooxml-pure.ts": 18,
     "js/readers/readers-pptx.ts": 6,
-    "js/readers/readers-pure.ts": 93,
+    "js/readers/readers-pure.ts": 91,
     "js/readers/readers-shared.ts": 2,
     "js/readers/readers-text-archives.ts": 14,
     "js/readers/readers.ts": 13,

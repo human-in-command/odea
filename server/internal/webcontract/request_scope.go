@@ -13,7 +13,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/threads/{thread_id}/blocks/{block_id}/status":                           true,
 		"POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict":                          true,
 		"POST /api/v3/threads/{thread_id}/decks/{document_id}/files":                          true,
-		"POST /api/v3/ui/gateway-proposals/{id}/reject":                                       true,
 		"POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict":                       true,
 		"POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files":                       true,
 		"PATCH /api/v3/threads/{thread_id}/goal":                                              true,
@@ -51,8 +50,7 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve":   "emptyBody",
 	},
 	silent: map[string]string{
-		"POST /api/v3/threads/{thread_id}/attachments":    "multipart,raw",
-		"POST /api/v3/ui/threads/{thread_id}/attachments": "multipart,json",
-		"POST /api/v3/ui/threads/{thread_id}/messages":    "text",
+		"POST /api/v3/threads/{thread_id}/attachments": "multipart,raw",
+		"POST /api/v3/ui/threads/{thread_id}/messages": "text",
 	},
 }

@@ -128,8 +128,14 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	a.keepCredential(c, lease)
 	startedAt := time.Now()
-	t, scope, err := a.launchProcess(argv, root, a.accessEnv(a.turnEnv(env, l.Role, sup), lease), unit)
+	input, err := turnspine.WritePrompt(a.turnsRoot(), unit, cleanPrompt(prompt))
+	var t currentTurn
+	var scope string
+	if err == nil {
+		t, scope, err = a.launchProcess(argv, root, a.accessEnv(a.turnEnv(env, l.Role, sup), lease), unit, input)
+	}
 	if err != nil {
+		turnspine.PromptFile{Path: input}.Remove()
 		a.mu.Lock()
 		c.Terminated, c.awaitsFirst = true, false
 		a.mu.Unlock()
@@ -139,7 +145,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		}
 		return nil, contract.NewFailure("vibe failed to start: %v", err)
 	}
-	a.memorize(c, t, scope, true, nil, outputDir, startedAt)
+	a.memorize(c, t, scope, true, nil, outputDir, input, startedAt)
 	a.journal("spawn %s: turn started in %s (session %d, model %s)", job, root, c.SID, model)
 	a.inBackground(func() { a.followFirstTurn(c, t, outputDir, startedAt) })
 	return &contract.LaunchedSession{Job: job, Name: l.Name, Via: "vibe --prompt", SessionKey: job}, nil

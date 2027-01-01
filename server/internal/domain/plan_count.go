@@ -21,6 +21,10 @@ func (count PlanCount) Valid() bool {
 
 func (count PlanCount) AllowsSeveral() bool { return count.Unlimited || count.AtMost > 1 }
 
+func (PlanCount) WebContractType() string { return "number | 'unlimited'" }
+
+func (*PlanCount) OpenAPIRequestType() string { return "integer|string" }
+
 func (count PlanCount) MarshalJSON() ([]byte, error) {
 	if count.Unlimited {
 		return json.Marshal(planCountUnlimited)
