@@ -60,7 +60,7 @@ func (s *Service) installTemplate(ctx context.Context, thread domain.Thread, ope
 		return last, err
 	}
 	if opening.HasOwner && thread.OwnerUserID != nil {
-		if err := s.stores.CrewTemplates.EnterOwner(ctx, thread.ID, *thread.OwnerUserID, now); err != nil {
+		if err := s.stores.CrewTemplates.EnterOwnerAtOpening(ctx, thread.ID, *thread.OwnerUserID, now); err != nil {
 			return last, err
 		}
 	}

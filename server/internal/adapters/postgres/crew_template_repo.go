@@ -86,6 +86,7 @@ func (r *CrewRepo) RecordCrewWakeup(ctx context.Context, wakeupID int64, origin 
 	return nil
 }
 
-func (r *CrewRepo) EnterOwner(ctx context.Context, threadID, ownerUserID int64, now time.Time) error {
-	return r.enterOwner(ctx, &MessagingRepo{pool: r.pool, crypto: r.crypto}, threadID, ownerUserID, now)
+func (r *CrewRepo) EnterOwnerAtOpening(ctx context.Context, threadID, ownerUserID int64, now time.Time) error {
+	_, _, err := r.enterOwner(ctx, &MessagingRepo{pool: r.pool, crypto: r.crypto}, threadID, ownerUserID, now)
+	return err
 }

@@ -34,7 +34,7 @@ func (store *templateStore) RecordCrewWakeup(_ context.Context, _ int64, origin 
 	return nil
 }
 
-func (store *templateStore) EnterOwner(_ context.Context, _, ownerUserID int64, _ time.Time) error {
+func (store *templateStore) EnterOwnerAtOpening(_ context.Context, _, ownerUserID int64, _ time.Time) error {
 	store.entered = append(store.entered, ownerUserID)
 	return nil
 }
