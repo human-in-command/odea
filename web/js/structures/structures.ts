@@ -1,5 +1,6 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+import { emptySheet } from './structure-empty.ts';
 import { wireGestures } from './structure-gestures.ts';
 import type { StructureView } from './structure-model-pure.ts';
 import { paintPanel } from './structure-panel.ts';
@@ -116,7 +117,7 @@ export async function loadStructures(): Promise<void> {
   const view = await source.load();
   if (!view) {
     screen = null;
-    appendAll(clear(el), [h('p', { class: 'st-empty', text: tp('structures.empty') })]);
+    appendAll(clear(el), [emptySheet()]);
     return;
   }
   const signature = JSON.stringify([view.structure.name, view.structure.plan, view.status, view.holders, document.documentElement.lang]);

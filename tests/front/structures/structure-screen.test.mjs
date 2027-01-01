@@ -71,3 +71,15 @@ test('a dragged block is saved with every position shown', async () => {
   assert.equal(Object.keys(layout.threads).length, 10);
   assert.equal(panel.hidden, true);
 });
+
+test('without a structure the tab shows how to start, with nothing to press yet', async () => {
+  const { load } = source;
+  source.load = async () => null;
+  await loadStructures();
+  source.load = load;
+  assert.equal(view.querySelector('.st-stage'), null);
+  assert.equal(view.querySelectorAll('li').length, 3);
+  const buttons = view.querySelectorAll('button');
+  assert.equal(buttons.length, 4);
+  assert.ok(buttons.every((button) => button.disabled));
+});
