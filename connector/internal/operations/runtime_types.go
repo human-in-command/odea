@@ -177,6 +177,8 @@ type launchRequestBody struct {
 	ConfirmExhausted       bool            `json:"confirm_exhausted,omitempty"`
 	ConfirmUntestedVersion bool            `json:"confirm_untested_version,omitempty"`
 	ConfirmRunning         bool            `json:"confirm_running,omitempty"`
+	Replaces               string          `json:"replaces,omitempty"`
+	ConfirmPausedRole      bool            `json:"confirm_paused_role,omitempty"`
 	ApprovedBy             int64           `json:"approved_by,omitempty"`
 	Because                string          `json:"because,omitempty"`
 	DocIDs                 []int64         `json:"doc_ids,omitempty"`
