@@ -18,7 +18,6 @@ func scopeTestTime(d time.Duration) *time.Time {
 	return &t
 }
 
-// scopeTestRow is a deck as the query returns it, before the judge; mutate sets its state.
 func scopeTestRow(id int64, nature string, mutate func(*httpx.DeckInboxQueryRow)) httpx.DeckInboxQueryRow {
 	r := httpx.DeckInboxQueryRow{
 		ID:                  id,
@@ -47,8 +46,6 @@ type scopeTestFixtureSet struct {
 	news     map[int64]DeckNews
 }
 
-// scopeTestFixture covers each state the judge can meet, plus more rows than
-// both For you caps, so the caps are reached.
 func scopeTestFixture() scopeTestFixtureSet {
 	fx := scopeTestFixtureSet{toReview: map[int64]int{}, news: map[int64]DeckNews{}}
 	add := func(r httpx.DeckInboxQueryRow) { fx.rows = append(fx.rows, r) }
@@ -58,12 +55,12 @@ func scopeTestFixture() scopeTestFixtureSet {
 		r.FiledAt = scopeTestTime(-time.Minute)
 	}
 
-	add(scopeTestRow(1, "read", nil))    // new document
-	add(scopeTestRow(2, "read", opened)) // open, nothing new
-	add(scopeTestRow(3, "read", opened)) // modified document
+	add(scopeTestRow(1, "read", nil))
+	add(scopeTestRow(2, "read", opened))
+	add(scopeTestRow(3, "read", opened))
 	fx.news[3] = DeckNews{Added: 1}
-	add(scopeTestRow(4, "read", filed)) // filed, untouched
-	add(scopeTestRow(5, "read", filed)) // filed, then changed
+	add(scopeTestRow(4, "read", filed))
+	add(scopeTestRow(5, "read", filed))
 	fx.news[5] = DeckNews{Modified: 1}
 	add(scopeTestRow(6, "read", func(r *httpx.DeckInboxQueryRow) { r.ArchivedAt = scopeTestTime(-time.Hour) }))
 	add(scopeTestRow(7, "read", func(r *httpx.DeckInboxQueryRow) { r.Audience = "agents" }))
@@ -72,9 +69,9 @@ func scopeTestFixture() scopeTestFixtureSet {
 		opened(r)
 		r.ThreadState = "closed"
 		r.ThreadClosedAt = scopeTestTime(-30 * 24 * time.Hour)
-	})) // filed automatically once its thread closed long ago
-	add(scopeTestRow(10, "decide", opened)) // decision deck, nothing to review
-	add(scopeTestRow(11, "decide", opened)) // decision deck to review
+	}))
+	add(scopeTestRow(10, "decide", opened))
+	add(scopeTestRow(11, "decide", opened))
 	fx.toReview[11] = 2
 	add(scopeTestRow(12, "decide", func(r *httpx.DeckInboxQueryRow) {
 		opened(r)
@@ -86,27 +83,26 @@ func scopeTestFixture() scopeTestFixtureSet {
 		r.DeckState = "reviewed"
 	}))
 	fx.toReview[13] = 1
-	add(scopeTestRow(14, "decide", filed)) // filed decision deck
+	add(scopeTestRow(14, "decide", filed))
 	fx.toReview[14] = 1
 	add(scopeTestRow(15, "decide", func(r *httpx.DeckInboxQueryRow) {
 		opened(r)
 		r.Audience = "agents"
 	}))
 	fx.toReview[15] = 1
-	add(scopeTestRow(16, "read", nil)) // a read deck: to-review never applies
+	add(scopeTestRow(16, "read", nil))
 	fx.toReview[16] = 1
 	for i := int64(0); i < 25; i++ {
-		add(scopeTestRow(100+i, "read", nil)) // more new documents than the document cap
+		add(scopeTestRow(100+i, "read", nil))
 	}
 	for i := int64(0); i < 55; i++ {
-		id := 200 + i // more decision decks than the deck cap
+		id := 200 + i
 		add(scopeTestRow(id, "decide", opened))
 		fx.toReview[id] = 1
 	}
 	return fx
 }
 
-// scopeTestKeeps mirrors the for_you SQL filter on the fields it reads.
 func scopeTestKeeps(r httpx.DeckInboxQueryRow) bool {
 	return r.ArchivedAt == nil && r.Audience != "agents" && r.DeckState != "reviewed"
 }
@@ -164,7 +160,6 @@ func scopeTestSorted(ids []int64) []int64 {
 	return out
 }
 
-// The scope only removes rows the judge already drops: the For you result is the same.
 func TestForYouScopeNeverChangesTheJudgeResult(t *testing.T) {
 	fx := scopeTestFixture()
 	allDocs, allDecks := scopeTestSelect(fx.rows, fx.toReview, fx.news)
@@ -180,7 +175,6 @@ func TestForYouScopeNeverChangesTheJudgeResult(t *testing.T) {
 	}
 }
 
-// Every row the scope drops is one the judge never selects, and a filed deck is kept by the scope.
 func TestForYouScopeDropsOnlyWhatTheJudgeDrops(t *testing.T) {
 	fx := scopeTestFixture()
 	docs, decks := scopeTestSelect(fx.rows, fx.toReview, fx.news)
@@ -202,7 +196,6 @@ func TestForYouScopeDropsOnlyWhatTheJudgeDrops(t *testing.T) {
 	}
 }
 
-// A filed deck that changed comes back For you; the same deck unchanged stays out.
 func TestForYouFiledDeckComesBackWhenChanged(t *testing.T) {
 	filed := func(r *httpx.DeckInboxQueryRow) {
 		r.OpenedAt = scopeTestTime(-time.Minute)
@@ -218,7 +211,6 @@ func TestForYouFiledDeckComesBackWhenChanged(t *testing.T) {
 	}
 }
 
-// The For you read asks the store for the scope and queries news and counters only for the decks it keeps.
 func TestForYouQueriesOnlyTheDecksTheScopeKeeps(t *testing.T) {
 	fx := scopeTestFixture()
 	bridge := &scopeTestBridge{fx: fx}
@@ -250,9 +242,8 @@ func TestForYouQueriesOnlyTheDecksTheScopeKeeps(t *testing.T) {
 	}
 }
 
-// A deck that waits for the human is a decision, with or without a question, and stays one
-// with every choice set until its answer is sent, unless its threads are closed. A document to read never is. The turns
-// are read at once, for all the decks.
+// A deck waiting for the human stays a decision, even with every choice set, until its answer
+// is sent or all its threads close; a document to read never is.
 func TestForYouListsEveryWaitingDeckAsADeck(t *testing.T) {
 	question := "Which layout?"
 	ready := func(r *httpx.DeckInboxQueryRow) {
@@ -262,15 +253,15 @@ func TestForYouListsEveryWaitingDeckAsADeck(t *testing.T) {
 	bridge := &scopeTestBridge{
 		fx: scopeTestFixtureSet{
 			rows: []httpx.DeckInboxQueryRow{
-				scopeTestRow(1, "decide", ready), // no question, choices to make
-				scopeTestRow(2, "decide", ready), // every choice set, nothing sent
-				scopeTestRow(3, "decide", func(r *httpx.DeckInboxQueryRow) { r.DeckState = "reviewed" }), // sent
-				scopeTestRow(4, "read", ready), // document to read
+				scopeTestRow(1, "decide", ready),
+				scopeTestRow(2, "decide", ready),
+				scopeTestRow(3, "decide", func(r *httpx.DeckInboxQueryRow) { r.DeckState = "reviewed" }),
+				scopeTestRow(4, "read", ready),
 				scopeTestRow(5, "read", func(r *httpx.DeckInboxQueryRow) {
 					ready(r)
 					r.Question = &question
 				}),
-				scopeTestRow(6, "decide", func(r *httpx.DeckInboxQueryRow) { // every thread closed
+				scopeTestRow(6, "decide", func(r *httpx.DeckInboxQueryRow) {
 					ready(r)
 					r.ThreadState = "closed"
 					r.ThreadClosedAt = scopeTestTime(-time.Hour)
@@ -312,7 +303,6 @@ func TestForYouListsEveryWaitingDeckAsADeck(t *testing.T) {
 	}
 }
 
-// The Documents screen keeps every row: its scope is all.
 func TestDocumentsScopeKeepsEveryRow(t *testing.T) {
 	fx := scopeTestFixture()
 	bridge := &scopeTestBridge{fx: fx}

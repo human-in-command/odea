@@ -33,7 +33,6 @@ type silentThreadGroup struct {
 	sessions []uiapp.UISilentCandidate
 }
 
-// clampSilentThreshold bounds the threshold_min parameter to [5, 1440].
 func clampSilentThreshold(v int) int {
 	if v < 5 {
 		return 5
@@ -44,8 +43,6 @@ func clampSilentThreshold(v int) int {
 	return v
 }
 
-// loadSilentCandidates runs the silent-sessions query and applies the
-// waiting-human skip and the silence threshold.
 func (h *Handler) loadSilentCandidates(ctx context.Context, userID int64, now time.Time, thresholdMin int) ([]uiapp.UISilentCandidate, error) {
 	if h.deps.UI == nil {
 		return []uiapp.UISilentCandidate{}, nil
@@ -53,8 +50,6 @@ func (h *Handler) loadSilentCandidates(ctx context.Context, userID int64, now ti
 	return h.deps.UI.ListSilentCandidates(ctx, userID, now, thresholdMin)
 }
 
-// groupSilentByThread groups the candidates per thread, sessions sorted by
-// descending silence then id, groups by their most silent session then thread.
 func groupSilentByThread(candidates []uiapp.UISilentCandidate) []*silentThreadGroup {
 	byThread := make(map[int64]*silentThreadGroup)
 	for _, c := range candidates {
@@ -84,7 +79,6 @@ func groupSilentByThread(candidates []uiapp.UISilentCandidate) []*silentThreadGr
 	return groups
 }
 
-// silentSessionItem builds one session entry of a silent-thread group.
 func silentSessionItem(c uiapp.UISilentCandidate, presMap map[int64]ports.SessionPresence, sessSpaces map[int64]domain.SpaceSet, now time.Time) silentSessionJSON {
 	var lastMsg *string
 	if c.LastMessageAt != nil {
@@ -180,7 +174,6 @@ func (h *Handler) handleUISilentSessions(w http.ResponseWriter, r *http.Request)
 		threadsOut = append(threadsOut, thread)
 	}
 
-	// The work/personal context filter: the other context's threads and sessions leave.
 	threadsOut, totalSessions = filterSilentThreadsByContext(threadsOut, contextMode)
 	httpx.WriteJSON(w, http.StatusOK, silentSessionsResponse{Sessions: totalSessions, Threads: threadsOut, ThresholdMin: thresholdMin, Unread: unread.List()})
 }

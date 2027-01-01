@@ -9,9 +9,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ListOwnerLaunchChains loads every session linked to one of sessionIDs by a
-// done handoff, warm hibernations included, with its end state. Every read is
-// bounded to ownerUserID.
+// Every read is bounded to ownerUserID.
 func (r *SessionRepo) ListOwnerLaunchChains(
 	ctx context.Context,
 	ownerUserID int64,

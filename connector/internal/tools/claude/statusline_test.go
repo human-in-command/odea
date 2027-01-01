@@ -61,14 +61,12 @@ func TestStatusLineRateLimitsParsingAndFreshness(t *testing.T) {
 		t.Fatalf("week window mismatch (clamped to 100): %+v", got.Windows[1])
 	}
 
-	// Expired reset_at is skipped while the other window remains.
 	now = time.Unix(reset5h, 0).UTC()
 	got = c.ReadSessionQuotas()
 	if got == nil || len(got.Windows) != 1 || got.Windows[0].Window != "week" {
 		t.Fatalf("expected only week window after 5h reset, got %+v", got)
 	}
 
-	// Stale beyond RateLimitFreshness returns nil.
 	now = now.Add(RateLimitFreshness + time.Second)
 	if stale := c.ReadSessionQuotas(); stale != nil {
 		t.Fatalf("expected nil when snapshot is stale, got %+v", stale)
@@ -119,7 +117,6 @@ func TestCatalogModelsStoredLoginDisabled(t *testing.T) {
 		return []contract.CatalogModel{{ID: "claude-opus-5-5"}}, nil
 	}
 
-	// Off: zero calls to readAPIModels, static fallback returned.
 	c.SetStoredLoginQuota(false)
 	got := c.CatalogModels()
 	if calls != 0 {
@@ -129,7 +126,6 @@ func TestCatalogModelsStoredLoginDisabled(t *testing.T) {
 		t.Fatalf("expected static fallback (%d), got %d", len(staticModels), len(got))
 	}
 
-	// On (default): readAPIModels is called.
 	c.SetStoredLoginQuota(true)
 	gotOn := c.CatalogModels()
 	if calls != 1 || len(gotOn) != 1 || gotOn[0].ID != "claude-opus-5-5" {
@@ -158,7 +154,6 @@ func TestSyncStatusLineRespectsForeignCommand(t *testing.T) {
 		t.Fatal("statusLineNeedsRemoval should be true when our statusLine is present")
 	}
 
-	// Removing our statusLine removes it cleanly.
 	if err := syncStatusLine(path, "", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +169,6 @@ func TestSyncStatusLineRespectsForeignCommand(t *testing.T) {
 		t.Fatalf("expected statusLine removed, got %s", string(raw))
 	}
 
-	// Foreign statusLine is never overwritten or removed.
 	foreign := `{"model": "opus", "statusLine": {"type": "command", "command": "custom-statusline"}}` + "\n"
 	if err := os.WriteFile(path, []byte(foreign), 0o600); err != nil {
 		t.Fatal(err)

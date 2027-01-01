@@ -93,8 +93,6 @@ func TestResumeClosedSessionByKeyEndReasonsPG(t *testing.T) {
 	}
 }
 
-// assertLinkResumedSessionPG checks what a resumed session takes from the closed
-// one: lineage, cursors, model and account, without replacing its own values.
 func assertLinkResumedSessionPG(t *testing.T, ctx context.Context, pool *pgxpool.Pool, repo *postgres.SessionRepo, agentID int64, now time.Time) {
 	t.Helper()
 	var closedID, newID int64
@@ -205,7 +203,6 @@ func TestDeleteObservedEndAndEndSleepingSessionPG(t *testing.T) {
 		}
 	}
 
-	// 1. Finished terminate action is ignored -> session_left, thread cleaned up, removed message carries code without parentheses.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at, finished_at)
 		VALUES ('odea/session.terminate', $1, 'operator', 'Odea', 1, 'done', '{"end_reason":"stop_requested"}'::jsonb, $2, $2)
@@ -237,7 +234,6 @@ func TestDeleteObservedEndAndEndSleepingSessionPG(t *testing.T) {
 		t.Fatalf("event_data end_reason = %v, want session_left", ev["end_reason"])
 	}
 
-	// 2. Open terminate action wins over observed departure.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at)
 		VALUES ('odea/session.terminate', $1, 'operator', 'Odea', 1, 'in_progress', '{"end_reason":"stop_requested"}'::jsonb, $2)
@@ -252,7 +248,6 @@ func TestDeleteObservedEndAndEndSleepingSessionPG(t *testing.T) {
 		t.Fatalf("sessStopID EndReason = %q, want stop_requested", closedStop.EndReason)
 	}
 
-	// 3. EndSleepingSession replaces hibernated with stop_requested and leaves abandoned handoff readable.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, handoff_note, trigger_kind, deposited_at)
 		VALUES ($1, $2, 'hibernated', 'operator', 'Odea', $3, 'Warm note', 'hibernate', $4)

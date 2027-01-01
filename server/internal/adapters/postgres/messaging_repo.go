@@ -1,8 +1,5 @@
 package postgres
 
-// MessagingRepo core: struct, constructor, interface checks, team and availability
-// access, and the shared row scan helpers.
-
 import (
 	"context"
 	"errors"
@@ -17,7 +14,6 @@ import (
 	"time"
 )
 
-// MessagingRepo implements the messaging domain port interfaces backed by PostgreSQL.
 type MessagingRepo struct {
 	pool   *pgxpool.Pool
 	crypto contentCrypto
@@ -49,7 +45,6 @@ var (
 	_ ports.ThreadZDRRepository                   = (*MessagingRepo)(nil)
 )
 
-// NewMessagingRepo creates a MessagingRepo bound to pool.
 func NewMessagingRepo(pool *pgxpool.Pool) *MessagingRepo {
 	return &MessagingRepo{pool: pool}
 }
@@ -565,7 +560,6 @@ func scanMessage(row rowScanner, enc contentCrypto) (domain.Message, error) {
 	return msg, nil
 }
 
-// optStringScanner scans nullable TEXT columns into a plain Go string.
 type optStringScanner struct {
 	dst *string
 }

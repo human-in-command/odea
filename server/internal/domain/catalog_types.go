@@ -2,8 +2,6 @@ package domain
 
 import "odea/shared/modellookup"
 
-// Unified model catalog value types and closed lists.
-
 const CatalogSchemaVersion = 1
 
 const MaxCatalogModelWindow = 100_000_000
@@ -26,7 +24,6 @@ func AllCatalogReliabilities() []CatalogReliability {
 
 func (r CatalogReliability) Valid() bool { return inList(r, AllCatalogReliabilities()) }
 
-// CacheWriteTTL identifies how cache creation tokens are billed when not split.
 type CacheWriteTTL string
 
 const (
@@ -45,7 +42,6 @@ func AllCacheWriteTTLs() []CacheWriteTTL {
 
 func (t CacheWriteTTL) Valid() bool { return inList(t, AllCacheWriteTTLs()) }
 
-// PromptCacheSetter identifies who decides how long a prompt cache lives.
 type PromptCacheSetter string
 
 const (
@@ -62,7 +58,6 @@ func AllPromptCacheSetters() []PromptCacheSetter {
 
 func (s PromptCacheSetter) Valid() bool { return inList(s, AllPromptCacheSetters()) }
 
-// PromptCacheSpec lists the cache lifetimes a tool can request.
 type PromptCacheSpec struct {
 	Choices []CacheWriteTTL `json:"choices,omitempty"`
 	Source  string          `json:"source,omitempty"`
@@ -90,7 +85,6 @@ func AllOfferPolicyModes() []OfferPolicyMode {
 
 func (m OfferPolicyMode) Valid() bool { return inList(m, AllOfferPolicyModes()) }
 
-// MetricNature identifies whether a tool reports fill-level or cumulative context tokens.
 type MetricNature string
 
 const (
@@ -107,7 +101,6 @@ func AllMetricNatures() []MetricNature {
 
 func (n MetricNature) Valid() bool { return inList(n, AllMetricNatures()) }
 
-// MaxGuardPolicy controls how GuardModelRank treats unlisted models of a provider.
 type MaxGuardPolicy string
 
 const (
@@ -130,7 +123,6 @@ type CatalogQuotaWindow struct {
 	DefaultUncertaintyPct int    `json:"default_uncertainty_pct"`
 }
 
-// CatalogOfferPolicy declares the host-offer acceptance rule for a provider.
 type CatalogOfferPolicy struct {
 	Mode           OfferPolicyMode `json:"mode"`
 	RequiredPrefix string          `json:"required_prefix,omitempty"`
@@ -140,16 +132,12 @@ type CatalogOfferPolicy struct {
 }
 
 type ProviderSpec struct {
-	DisplayName string `json:"display_name"`
-	// First, the mode assumed when a machine names no account.
+	DisplayName   string       `json:"display_name"`
 	AccessModes   []AccessMode `json:"access_modes,omitempty"`
 	CautionFactor float64      `json:"caution_factor,omitempty"`
-	// QuotaReadIntervalS sets the provider's polling cadence in seconds.
-	// OpenRouter uses 300 s because its only window is the UTC day's
-	// free-request counter, which an agent session can move by dozens between
-	// two readings (leaving a 15-minute default visibly frozen, while the 5h
-	// fast path never triggers on a "day" window), and the connector caches
-	// its key reading for 5 minutes so 300 s is the finest useful cadence.
+	// OpenRouter uses 300 s: its only window is the UTC day's free-request counter, which can move by dozens between readings.
+	// A 15-minute default would look visibly frozen, and the 5h fast path never triggers on a day window.
+	// The connector caches its key reading for 5 minutes, so 300 s is the finest useful cadence.
 	QuotaReadIntervalS     int                 `json:"quota_read_interval_s,omitempty"`
 	QuotaReadFastIntervalS int                 `json:"quota_read_fast_interval_s,omitempty"`
 	PrimaryQuotaWindow     *CatalogQuotaWindow `json:"primary_quota_window,omitempty"`
@@ -198,13 +186,11 @@ type ContextWindowSpec struct {
 	Source      string             `json:"source,omitempty"`
 }
 
-// PromptTierSpec defines a prompt-size multiplier threshold above a token count.
 type PromptTierSpec struct {
 	AboveTokens int     `json:"above_tokens"`
 	Multiplier  float64 `json:"multiplier"`
 }
 
-// ModelPricingSpec holds per-million USD prices, cache ratios, and prompt-size tiers.
 type ModelPricingSpec struct {
 	InputPerM            float64          `json:"input_per_m"`
 	OutputPerM           float64          `json:"output_per_m"`
@@ -215,7 +201,6 @@ type ModelPricingSpec struct {
 	PromptTiers          []PromptTierSpec `json:"prompt_tiers,omitempty"`
 }
 
-// ModelFamilySpec defines ordered prefix-based fallback metadata for a model family.
 type ModelFamilySpec struct {
 	ID                string             `json:"id"`
 	Prefix            string             `json:"prefix"`
@@ -239,8 +224,6 @@ type ModelSpec struct {
 	Disabled       bool               `json:"disabled,omitempty"`
 }
 
-// ModelCatalog is an immutable compiled snapshot of shipped defaults merged
-// with optional instance overrides.
 type ModelCatalog struct {
 	Version           string
 	PricingUpdated    string

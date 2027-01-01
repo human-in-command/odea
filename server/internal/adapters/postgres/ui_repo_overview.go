@@ -12,7 +12,6 @@ import (
 func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSince time.Time) (uiports.UIOverviewCounts, error) {
 	var counts uiports.UIOverviewCounts
 
-	// Open threads visible to the user (personal, visible team, participant, or Rule 12).
 	if err := r.q(ctx).QueryRow(ctx, `
 		SELECT COUNT(*)
 		FROM threads t
@@ -22,7 +21,6 @@ func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSinc
 		return uiports.UIOverviewCounts{}, fmt.Errorf("count open threads: %w", err)
 	}
 
-	// Active sessions belonging to the user's machines.
 	if err := r.q(ctx).QueryRow(ctx, `
 		SELECT COUNT(*)
 		FROM sessions s
@@ -35,8 +33,6 @@ func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSinc
 		return uiports.UIOverviewCounts{}, fmt.Errorf("count active sessions: %w", err)
 	}
 
-	// Online machines: active (non-retired) machines owned by the user with a
-	// recently active session or recently used machine token.
 	if err := r.q(ctx).QueryRow(ctx, `
 		SELECT COUNT(DISTINCT m.id)
 		FROM machines m
@@ -61,7 +57,6 @@ func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSinc
 		return uiports.UIOverviewCounts{}, fmt.Errorf("count online machines: %w", err)
 	}
 
-	// Open requests in visible open threads.
 	if err := r.q(ctx).QueryRow(ctx, `
 		SELECT COUNT(DISTINCT m.id)
 		FROM messages m
@@ -77,7 +72,6 @@ func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSinc
 		return uiports.UIOverviewCounts{}, fmt.Errorf("count open requests: %w", err)
 	}
 
-	// Active projects owned by the user.
 	if err := r.q(ctx).QueryRow(ctx, `
 		SELECT COUNT(*)
 		FROM repositories
@@ -103,9 +97,7 @@ func (r *UIRepo) GetNetworkGraph(ctx context.Context, userID int64, since time.T
 	}
 	graph.Machines = append(graph.Machines, machines...)
 
-	// 2. Active sessions on the user's machines.
-	// Resolve repository using the unified priority: repo-scoped agent ->
-	// basename(s.repo_root) -> basename(s.cwd) -> a.repo.
+	// Repository priority: repo-scoped agent, then basename(s.repo_root), then basename(s.cwd), then a.repo.
 	sessions, sessionIDList, sessionLinks, err := r.loadNetworkSessions(ctx, userID)
 	if err != nil {
 		return uiports.UINetworkGraph{}, err
@@ -113,14 +105,12 @@ func (r *UIRepo) GetNetworkGraph(ctx context.Context, userID int64, since time.T
 	graph.Sessions = append(graph.Sessions, sessions...)
 	graph.Links = append(graph.Links, sessionLinks...)
 
-	// 3. Visible threads active since the window boundary (or open).
 	threads, threadIDList, err := r.loadNetworkThreads(ctx, userID, since)
 	if err != nil {
 		return uiports.UINetworkGraph{}, err
 	}
 	graph.Threads = append(graph.Threads, threads...)
 
-	// 4. Session <-> thread participation links, filtered to the loaded sessions and threads.
 	partLinks, err := r.loadNetworkParticipationLinks(ctx, sessionIDList, threadIDList)
 	if err != nil {
 		return uiports.UINetworkGraph{}, err

@@ -125,7 +125,7 @@ func MatchMemorySearchTerms(text string, terms []MemorySearchTerm) bool {
 }
 
 func AnsweredCardSearchText(question, answerText string, options []string, answerOptions []int) string {
-	parts := make([]string, 0, 2+len(answerOptions))
+	var parts []string
 	if question != "" {
 		parts = append(parts, question)
 	}

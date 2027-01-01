@@ -37,7 +37,7 @@ func TestFilterForYouByContext(t *testing.T) {
 				{ForYouThreadContext: httpx.ForYouThreadContext{ForYouSpaces: testSpaces("work")}, ThreadID: 7},
 			},
 			NewLogins: []forYouLoginJSON{{ID: 8}},
-			Badge:     6, // 4 questions + 1 deck + 1 new login
+			Badge:     6,
 			ShortCode: false,
 			Documents: []DeckInboxItemJSON{},
 			Permissions: []httpx.PermissionCard{

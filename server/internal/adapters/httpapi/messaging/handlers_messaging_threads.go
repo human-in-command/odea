@@ -301,9 +301,8 @@ func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
 		page, err = h.deps.Messaging.ListThreads(r.Context(), actor, in)
 		total = &page.Total
 	} else {
-		// Filtered: the exact total needs the context of every thread the list covers, so it
-		// is computed once per read of the list, on its first page (no cursor); later pages
-		// leave it null and the client keeps the first page's.
+		// The filtered total needs the context of every thread, so it is computed on the first page
+		// only; later pages leave it null.
 		page, contexts, total, err = h.listThreadsForContext(r.Context(), actor, in, contextMode, afterID, beforeID, unread)
 	}
 	timer.Mark("list_threads")
@@ -357,8 +356,8 @@ func (h *Handler) listThreadsForContext(ctx context.Context, actor domain.Actor,
 		known := h.reads().LoadThreadContexts(ctx, actor.UserID, ids)
 		visible := 0
 		for _, id := range ids {
-			// The total read every thread the filter covers: a part that could not be
-			// read hides its threads here, past the page the scan below reaches.
+			// A part of the list that cannot be read hides its threads from the total, past the page the
+			// scan reaches.
 			unread.Add(known[id].Unread...)
 			if domain.SpaceSetVisible(known[id].Spaces, contextMode) {
 				visible++

@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// UIDocumentActionsRepository persists UI document inbox actions (file, unfile,
-// and reset to new) on decks and deck_reads.
 type UIDocumentActionsRepository interface {
 	UpsertDeckReadMarker(ctx context.Context, userID, deckID int64, seenAt time.Time) error
 	SeedDeckReadRow(ctx context.Context, userID, deckID int64, seenAt time.Time) error
@@ -15,8 +13,6 @@ type UIDocumentActionsRepository interface {
 	UpdateDeckReadTakenOut(ctx context.Context, userID, deckID int64, dismissedAt time.Time, resetToNew bool) error
 }
 
-// UIDocumentVisitRepository checks thread visibility and updates visit markers
-// on deck_reads.
 type UIDocumentVisitRepository interface {
 	IsDeckVisibleInThread(ctx context.Context, userID, deckID, threadID int64) (bool, error)
 	GetDeckReadFiledAt(ctx context.Context, userID, deckID int64) (*time.Time, error)

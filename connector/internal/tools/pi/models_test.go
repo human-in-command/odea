@@ -16,8 +16,8 @@ import (
 func TestModelAllowed(t *testing.T) {
 	t.Parallel()
 	ok := []string{
-		"openrouter/google/gemma-4-26b-a4b-it:free", // zero-cost on a free account
-		"openrouter/openrouter/free",                // the Free Models Router
+		"openrouter/google/gemma-4-26b-a4b-it:free",
+		"openrouter/openrouter/free",
 		"kilo/glm-5.3:free",
 		"local/qwen4-35b-a3b",
 		"mistral/codestral-2508",
@@ -28,7 +28,7 @@ func TestModelAllowed(t *testing.T) {
 		}
 	}
 	refused := []string{
-		"openrouter/~anthropic/claude-fable-latest", // paid model on the free account
+		"openrouter/~anthropic/claude-fable-latest",
 		"kilo/some-paid-model",
 		"requesty/not-whitelisted",
 		"no-slash",
@@ -42,7 +42,6 @@ func TestModelAllowed(t *testing.T) {
 	}
 }
 
-// The zero-cost rule is the one OpenCode holds — shared, not copied.
 func TestFreeRuleIsSharedWithOpenCode(t *testing.T) {
 	t.Parallel()
 	if !opencode.ZeroCostModel("openrouter", "openrouter/google/gemma-4-26b-a4b-it:free") {
@@ -76,7 +75,6 @@ func TestParseModelsRecord(t *testing.T) {
 	}
 }
 
-// testAgent: an adapter with the replaceable reads faked, no machine calls.
 func testAgent(t *testing.T) *Agent {
 	t.Helper()
 	a := &Agent{
@@ -90,7 +88,6 @@ func testAgent(t *testing.T) *Agent {
 	a.FileState = t.TempDir() + "/pi.json"
 	a.KeyRe = KeyRe
 	bin := filepath.Join(t.TempDir(), "pi")
-	// placeholder only: the tests fake the launch, nothing ever executes it
 	if err := os.WriteFile(bin, []byte("fake pi\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -126,12 +123,9 @@ func TestCatalogModelsForReadableProvider(t *testing.T) {
 func TestCatalogModelsForUnreadableProvider(t *testing.T) {
 	t.Parallel()
 	a := testAgent(t)
-	// mistral has no credential readable by Pi here (no auth.json entry, no
-	// env var): no catalog — the account is not usable by Pi, with that reason
 	if cat := a.CatalogModelsFor("mistral"); cat != nil {
 		t.Fatalf("expected no catalog for a provider Pi cannot authenticate, got %+v", cat)
 	}
-	// the env var makes it readable
 	a.getenv = func(k string) string {
 		if k == "MISTRAL_API_KEY" {
 			return "set"
@@ -153,8 +147,6 @@ func TestWireAccountProvider(t *testing.T) {
 	}
 }
 
-// The catalog query runs outside the lock, one at a time; while it runs, the
-// previous list is served — a slow Pi must not hold the readers (windowOf).
 func TestAllModelsServesPreviousListWhileQuerying(t *testing.T) {
 	t.Parallel()
 	a := testAgent(t)
@@ -165,7 +157,6 @@ func TestAllModelsServesPreviousListWhileQuerying(t *testing.T) {
 	}
 	prev := []verboseModel{{ID: "old", Provider: "openrouter", ContextWindow: 1}}
 	a.mmu.Lock()
-	// a stale-but-ok cache: the next read must query again
 	a.cache = modelsCache{binary: bin, modTime: st.ModTime(), triedAt: time.Now().Add(-modelsFreshness - time.Minute), models: prev, ok: true}
 	a.mmu.Unlock()
 	started := make(chan struct{})
@@ -179,7 +170,7 @@ func TestAllModelsServesPreviousListWhileQuerying(t *testing.T) {
 	}
 	done := make(chan []verboseModel, 1)
 	go func() { done <- a.allModels() }()
-	<-started // the query is in flight
+	<-started
 	if got := a.allModels(); len(got) != 1 || got[0].ID != "old" {
 		t.Fatalf("while a query runs, the previous list is served at once: %+v", got)
 	}
@@ -220,7 +211,7 @@ func TestReadAuthProvidersKeysOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := testAgent(t)
-	a.Home = dir // agentDir() = <home>/.pi/agent — write there instead
+	a.Home = dir
 	piDir := dir + "/.pi/agent"
 	if err := os.MkdirAll(piDir, 0o700); err != nil {
 		t.Fatal(err)

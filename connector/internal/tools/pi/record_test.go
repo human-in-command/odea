@@ -10,9 +10,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// The old state file is the proof: a pi.json written by 0.4.35 is read by the
-// new code (the conversation's embedded turnspine.Record, same JSON tags) and
-// written back with the same content — same fields, same values.
+// A pi.json written by 0.4.35 must read back unchanged: the record keeps the same JSON tags.
 func TestOldStateFileRoundTrip(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)

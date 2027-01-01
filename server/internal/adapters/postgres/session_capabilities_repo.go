@@ -13,8 +13,6 @@ import (
 
 var _ sessionports.SessionCapabilitiesRepository = (*SessionRepo)(nil)
 
-// GetSessionCapabilitiesRow loads the session, agent, machine, installation,
-// and metrics columns needed to compute effective capabilities.
 func (r *SessionRepo) GetSessionCapabilitiesRow(ctx context.Context, sessionID int64) (sessionports.SessionCapabilitiesRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var row sessionports.SessionCapabilitiesRow
@@ -57,8 +55,6 @@ func (r *SessionRepo) GetSessionCapabilitiesRow(ctx context.Context, sessionID i
 	return row, nil
 }
 
-// ResolveSessionToolAccount looks up the explicit tool account when set, or the
-// owner's first account matching provider.
 func (r *SessionRepo) ResolveSessionToolAccount(
 	ctx context.Context,
 	toolAccountID *int64,
@@ -92,8 +88,6 @@ func (r *SessionRepo) ResolveSessionToolAccount(
 	return out, out.ID > 0, nil
 }
 
-// ListInstallationDeclaredModelsRaw returns the raw models JSON declared by
-// installations on machineID.
 func (r *SessionRepo) ListInstallationDeclaredModelsRaw(ctx context.Context, machineID int64) ([]sessionports.InstallationDeclaredModelsRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -126,7 +120,6 @@ func (r *SessionRepo) ListInstallationDeclaredModelsRaw(ctx context.Context, mac
 	return out, nil
 }
 
-// ListToolAccountQuotas returns all recorded quota rows for toolAccountID.
 func (r *SessionRepo) ListToolAccountQuotas(ctx context.Context, toolAccountID int64) ([]sessionports.SessionQuotaRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -154,7 +147,6 @@ func (r *SessionRepo) ListToolAccountQuotas(ctx context.Context, toolAccountID i
 	return out, nil
 }
 
-// ListSessionLaunchedActions returns active spawn/launch actions requested by sessionID.
 func (r *SessionRepo) ListSessionLaunchedActions(ctx context.Context, sessionID int64) ([]sessionports.SessionLaunchedActionRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `

@@ -12,7 +12,6 @@ import (
 
 var _ uiports.UIQuotasRepository = (*UIRepo)(nil)
 
-// ListUIQuotaAccounts returns the tool accounts owned by userID in provider/label/id order.
 func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uiports.UIQuotaAccountRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		WITH user_tool_choices AS (
@@ -159,7 +158,6 @@ func decodeAccountToolChoices(raw []byte) (map[string][]domain.InventoryChoice, 
 	return out, nil
 }
 
-// ListUIQuotaWindows returns the quota readings of tool accounts owned by userID.
 func (r *UIRepo) ListUIQuotaWindows(ctx context.Context, userID int64) ([]uiports.UIQuotaWindowRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT q.tool_account_id, q.scope, q.window_name, q.utilization,
@@ -193,7 +191,6 @@ func (r *UIRepo) ListUIQuotaWindows(ctx context.Context, userID int64) ([]uiport
 	return out, nil
 }
 
-// ListUIQuotaHistory returns up to 20000 quota history readings for userID since the given cutoff.
 func (r *UIRepo) ListUIQuotaHistory(ctx context.Context, userID int64, since time.Time) ([]uiports.UIQuotaHistoryRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT tool_account_id, scope, window_name, utilization, resets_at, measured_at
@@ -225,7 +222,6 @@ func (r *UIRepo) ListUIQuotaHistory(ctx context.Context, userID int64, since tim
 	return points, nil
 }
 
-// ListUIQuotaForecastSeries returns non-flat / gap-boundary quota history readings for userID since the given cutoff.
 func (r *UIRepo) ListUIQuotaForecastSeries(ctx context.Context, userID int64, since time.Time, staleAfter time.Duration) ([]uiports.UIQuotaSeriesRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT tool_account_id, scope, window_name, utilization, resets_at, measured_at, measured_before

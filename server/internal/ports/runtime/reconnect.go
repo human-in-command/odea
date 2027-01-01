@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ReconnectRepository persists reconnect streams and the tool connection each restores.
 type ReconnectRepository interface {
 	UpsertReconnectStream(ctx context.Context, rs domain.ReconnectStream) (domain.ReconnectStream, error)
 	GetActiveReconnectStreamForMachine(ctx context.Context, machineID int64) (domain.ReconnectStream, error)

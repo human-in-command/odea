@@ -17,10 +17,8 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// A version published for some machines first: each of them reads its own name in the
-// manifest, and every other reader that the version is for other machines.
 func TestManifestMachinesByReader(t *testing.T) {
-	h := testserver.SetupLot1APGHarness(t) // "workstation"
+	h := testserver.SetupLot1APGHarness(t)
 	laptop := testhttp.EnrollLaunchScopeMachine(t, h, "laptop")
 	_, code := h.DeclareSession(t, "claude-code", "worker", "", "/srv/a", "")
 	dir := t.TempDir()
@@ -68,8 +66,8 @@ func TestManifestMachinesByReader(t *testing.T) {
 		return out.Machines
 	}
 
-	// A connector older than 0.6.0 still sends X-Agora-Token: the header is read
-	// nowhere any more, so it is an anonymous reader (the manifest needs no token).
+	// A connector older than 0.6.0 sends X-Agora-Token, which is read nowhere: it is an anonymous
+	// reader (the manifest needs no token).
 	former := map[string]string{}
 	for k, v := range h.MachHeaders {
 		former[strings.Replace(k, "X-Odea-", "X-Agora-", 1)] = v

@@ -4,7 +4,6 @@ import (
 	"testing"
 )
 
-// Cross-pair fixtures: one tool served by another provider's account.
 func crossPairAccounts() []ToolAccount {
 	return []ToolAccount{
 		{ID: 7, Provider: "openrouter"},
@@ -34,8 +33,6 @@ func TestInstallationProviderJudgesLinkedAccount(t *testing.T) {
 	if got := ToolInstallationsProvider("claude-code", []Installation{claudeOnOpenRouter}, accounts); got != "openrouter" {
 		t.Fatalf("tool installations provider = %q, want openrouter", got)
 	}
-	// Several accounts behind one tool name: a name alone cannot say which one
-	// a report belongs to.
 	anID := int64(8)
 	other := Installation{ID: 3, MachineID: 10, Tool: "claude-code", ToolAccountID: &anID}
 	if got := ToolInstallationsProvider("claude-code", []Installation{claudeOnOpenRouter, other}, accounts); got != "" {
@@ -46,8 +43,6 @@ func TestInstallationProviderJudgesLinkedAccount(t *testing.T) {
 func TestToolInstallationsProviderOnMachine(t *testing.T) {
 	accounts := crossPairAccounts()
 	orID, anID := int64(7), int64(8)
-	// The same tool on two machines, each on another provider's account:
-	// ambiguous owner-wide, unambiguous per machine.
 	insts := []Installation{
 		{ID: 1, MachineID: 1, Tool: "claude-code", ToolAccountID: &anID},
 		{ID: 2, MachineID: 2, Tool: "claude-code", ToolAccountID: &orID},
@@ -78,12 +73,10 @@ func TestCrossPairZDRJudgesLinkedAccount(t *testing.T) {
 	insts := []Installation{claudeOnOpenRouter, opencodeOnAnthropic}
 	client := ProjectMarks{Name: "private-app", ClientZDR: true}
 
-	// Fail-closed: claude-code on unmarked OpenRouter account is refused with 409 client_zdr_required.
 	ref := CheckProjectTool(client, "claude-code", insts, accounts)
 	if ref == nil || ref.Status != 409 || ref.Code != CodeClientZDRRequired {
 		t.Fatalf("claude-code on unmarked OpenRouter account = %v, want 409 client_zdr_required", ref)
 	}
-	// opencode on ZDR-marked Anthropic account is allowed.
 	if ref := CheckProjectTool(client, "opencode", insts, accounts); ref != nil {
 		t.Fatalf("opencode on ZDR-marked Anthropic account = %v, want nil", ref)
 	}
@@ -96,10 +89,10 @@ func TestInstallationsForProjectCrossPair(t *testing.T) {
 	}
 	claudeOnOpenRouter, opencodeOnAnthropic := crossPairInsts()
 	insts := []Installation{
-		claudeOnOpenRouter,           // native ZDR tool, unmarked account: out
-		opencodeOnAnthropic,          // native non-ZDR tool, ZDR account: kept
-		{ID: 3, Tool: "claude-code"}, // unlinked, anthropic marked ZDR: kept
-		{ID: 4, Tool: "codex"},       // unlinked, openai unmarked: out
+		claudeOnOpenRouter,
+		opencodeOnAnthropic,
+		{ID: 3, Tool: "claude-code"},
+		{ID: 4, Tool: "codex"},
 	}
 	got := InstallationsForProject(insts, accounts, ProjectMarks{ClientZDR: true})
 	if len(got) != 2 || got[0].ID != opencodeOnAnthropic.ID || got[1].ID != 3 {
@@ -159,7 +152,6 @@ func TestEvaluateLevelCandidatesCrossPair(t *testing.T) {
 		return out
 	}
 
-	// ZDR required: judged on the candidate's account mark, fail-closed for unmarked.
 	accounts := []ToolAccount{
 		{ID: 7, Provider: "openrouter"},
 		{ID: 8, Provider: "anthropic", ZDR: ZDRMarkYes},
@@ -173,7 +165,6 @@ func TestEvaluateLevelCandidatesCrossPair(t *testing.T) {
 		t.Fatalf("opencode on Anthropic account = %+v, want eligible", c)
 	}
 
-	// Suspended account: judged on the candidate's account either.
 	a = NewDefaultArbiter()
 	a.Suspended = map[string]bool{"openrouter": true}
 	got = byModel(a.EvaluateLevelCandidates(catalog, nil, nil, nil, StandardRank, nil, nil))

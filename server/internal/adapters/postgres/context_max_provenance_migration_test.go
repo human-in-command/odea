@@ -47,7 +47,6 @@ func TestContextMaxProvenanceMigration000075(t *testing.T) {
 		t.Fatalf("seed session: %v", err)
 	}
 
-	// A pre-migration metric row keeps its values.
 	used := 88_768
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO session_metrics (session_id, context_used, context_max, nature, metric_state, measured_at)
@@ -60,7 +59,6 @@ func TestContextMaxProvenanceMigration000075(t *testing.T) {
 		t.Fatalf("migrate 000075: %v", err)
 	}
 
-	// Existing row is intact and the provenance columns stayed NULL.
 	var max int
 	var src, rel *string
 	if err := pool.QueryRow(ctx, `
@@ -73,7 +71,6 @@ func TestContextMaxProvenanceMigration000075(t *testing.T) {
 		t.Fatalf("existing row changed: max=%d src=%v rel=%v", max, src, rel)
 	}
 
-	// A catalog-filled provenance is accepted; unknown source or reliability is rejected.
 	if _, err := pool.Exec(ctx, `
 		UPDATE session_metrics SET context_max_source = 'catalogue', context_max_reliability = 'official'
 		WHERE session_id = $1
@@ -91,7 +88,6 @@ func TestContextMaxProvenanceMigration000075(t *testing.T) {
 		t.Fatal("expected CHECK violation for unknown context_max_reliability")
 	}
 
-	// Idempotent rerun of 000075 SQL body (single-transaction safe).
 	body, err := fs.ReadFile(migrations.FS, "000075_context_max_provenance.sql")
 	if err != nil {
 		t.Fatalf("read 000075: %v", err)

@@ -43,8 +43,6 @@ func withActor(r *http.Request, actor domain.Actor) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), httpx.ActorContextKey{}, actor))
 }
 
-// withItemContextNulls adds the shared For You context keys, all null: a card
-// the test builds without a project or a thread names none.
 func withItemContextNulls(m map[string]any) map[string]any {
 	m["color_hex"] = nil
 	m["color_slot"] = nil

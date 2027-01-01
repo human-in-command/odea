@@ -11,8 +11,6 @@ import (
 
 var _ sessionports.SessionUIListRepository = (*SessionRepo)(nil)
 
-// ListUISessions returns active and recently ended (or hibernated) sessions
-// owned by ownerUserID ordered by open status then session ID.
 func (r *SessionRepo) ListUISessions(ctx context.Context, ownerUserID int64) ([]sessionports.UISessionListRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, uiSessionsListQuery(), ownerUserID)
@@ -68,7 +66,6 @@ func (r *SessionRepo) ListUISessions(ctx context.Context, ownerUserID int64) ([]
 	return out, nil
 }
 
-// ListAgentThreadParticipations returns thread participations for the given agentIDs.
 func (r *SessionRepo) ListAgentThreadParticipations(ctx context.Context, agentIDs []int64) ([]sessionports.AgentThreadParticipationRow, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
@@ -106,7 +103,6 @@ func (r *SessionRepo) ListAgentThreadParticipations(ctx context.Context, agentID
 	return out, nil
 }
 
-// ListUISessionLastMessages returns the latest non-deleted message timestamp per session.
 func (r *SessionRepo) ListUISessionLastMessages(ctx context.Context, sessionIDs []int64) (map[int64]time.Time, error) {
 	out := make(map[int64]time.Time, len(sessionIDs))
 	if len(sessionIDs) == 0 {
@@ -138,9 +134,7 @@ func (r *SessionRepo) ListUISessionLastMessages(ctx context.Context, sessionIDs 
 	return out, nil
 }
 
-// ListUISessionActions returns unfinished actions targeting sessionIDs ordered
-// newest first, plus any spawn actions targeting legacySpawnSessionIDs (for
-// legacy sessions where sessions.spawn_action_id is NULL).
+// Spawn actions of legacySpawnSessionIDs are read for legacy sessions whose sessions.spawn_action_id is NULL.
 func (r *SessionRepo) ListUISessionActions(ctx context.Context, sessionIDs, legacySpawnSessionIDs []int64) ([]sessionports.SessionOpenActionRow, error) {
 	if len(sessionIDs) == 0 && len(legacySpawnSessionIDs) == 0 {
 		return nil, nil
@@ -191,7 +185,6 @@ func (r *SessionRepo) ListUISessionActions(ctx context.Context, sessionIDs, lega
 	return out, nil
 }
 
-// ListSessionTakeoverSources returns the whole handoff chain behind sessionIDs.
 func (r *SessionRepo) ListSessionTakeoverSources(ctx context.Context, userID int64, sessionIDs []int64) ([]domain.SessionTakeover, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
@@ -208,8 +201,6 @@ func (r *SessionRepo) ListSessionTakeoversByCode(ctx context.Context, userID int
 		sessionIDsByCodesSQL("$2"), codes)
 }
 
-// ListUIInstallations returns installation capabilities and linked accounts
-// for machineIDs in deterministic ID order.
 func (r *SessionRepo) ListUIInstallations(ctx context.Context, machineIDs []int64) ([]sessionports.UIInstallationRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
@@ -248,9 +239,7 @@ func (r *SessionRepo) ListUIInstallations(ctx context.Context, machineIDs []int6
 	return out, nil
 }
 
-// uiSessionsListQuery builds the query text of ListUISessions. What exists is
-// listed: a sleeping session keeps its place whatever the ended window is
-// (#1020).
+// A sleeping session keeps its place whatever the ended window is (#1020).
 func uiSessionsListQuery() string {
 	return `
 		SELECT s.id, s.agent_id, m.id, s.installation_id,

@@ -1,8 +1,5 @@
 package postgres
 
-// ContentRepo deck block internals: deck listing, block and remark listing, and the
-// block choice column resolution used by deck reads.
-
 import (
 	"context"
 	"errors"
@@ -12,8 +9,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// blockNullableColumns holds the nullable columns shared by the single- and
-// multi-row block reads; their order matches the block SELECT column lists.
+// Column order must match the block SELECT column lists.
 type blockNullableColumns struct {
 	sessionCode, sessionRole                                              *string
 	ownerName, ownerMachine, ownerType, ownerRepo                         *string
@@ -25,7 +21,6 @@ type blockNullableColumns struct {
 	claim                                                                 panelClaimColumns
 }
 
-// scanTargets returns the scan destinations of the nullable columns, in order.
 func (c *blockNullableColumns) scanTargets() []any {
 	return []any{
 		&c.sessionCode, &c.sessionRole,
@@ -37,12 +32,10 @@ func (c *blockNullableColumns) scanTargets() []any {
 	}
 }
 
-// blockRowScanner is satisfied by pgx.Row and pgx.Rows.
 type blockRowScanner interface {
 	Scan(dest ...any) error
 }
 
-// blockFixedScanTargets lists the scan destinations before the nullable columns.
 func blockFixedScanTargets(b *domain.Block) []any {
 	return []any{
 		&b.ID, &b.DeckID, &b.ThreadID, &b.Position, &b.Round, &b.Type,
@@ -53,7 +46,6 @@ func blockFixedScanTargets(b *domain.Block) []any {
 	}
 }
 
-// scanBlockRow scans one block row in the fixed column order of the block SELECTs.
 func scanBlockRow(row blockRowScanner, b *domain.Block, c *blockNullableColumns, own *blockChoiceColumns) error {
 	targets := append(append([]any{}, blockFixedScanTargets(b)...), c.scanTargets()...)
 	targets = append(targets, &b.PanelID, &b.HasContents, &b.Beside, &b.Recommended,
@@ -78,8 +70,6 @@ func (r *ContentRepo) decryptScannedBlock(b *domain.Block, own *blockChoiceColum
 	return nil
 }
 
-// hydrateBlockActors fills a scanned block's author, owner, updater and attachment
-// fields from the nullable row columns.
 func hydrateBlockActors(b *domain.Block, c blockNullableColumns) {
 	b.Author.AgentID = b.CreatedBy
 	b.Author.SessionID = b.CreatedSession
@@ -109,7 +99,6 @@ func hydrateBlockActors(b *domain.Block, c blockNullableColumns) {
 	b.Claim = c.claim.claim()
 }
 
-// hydrateBlockUpdater fills the block's last updater, falling back to the author.
 func hydrateBlockUpdater(b *domain.Block, c blockNullableColumns) {
 	b.UpdatedByActor = domain.ActorIdentity{AgentID: b.UpdatedBy, SessionID: b.UpdatedSession}
 	if c.updName != nil {
@@ -134,7 +123,6 @@ func hydrateBlockUpdater(b *domain.Block, c blockNullableColumns) {
 	}
 }
 
-// hydrateBlockAttachment rebuilds the block's attachment, marking a vanished row deleted.
 func hydrateBlockAttachment(b *domain.Block, c blockNullableColumns) {
 	if b.AttachmentID == nil {
 		return
@@ -316,8 +304,7 @@ func (r *ContentRepo) listRemarksByFilter(ctx context.Context, whereClause strin
 	return out, rows.Err()
 }
 
-// blockChoiceColumns carries the columns domain.BlockChoices needs: the block's own
-// choices, and the deck's, which still rule the blocks that predate per-panel choices.
+// The deck's choices still rule the blocks that predate per-panel choices.
 type blockChoiceColumns struct {
 	choices      []byte
 	blockKeyID   *string
@@ -327,7 +314,6 @@ type blockChoiceColumns struct {
 	deckKeyID    *string
 }
 
-// hydrateBlockExtras loads each block's remarks and open proposals in place.
 func (r *ContentRepo) hydrateBlockExtras(ctx context.Context, threadID int64, blocks []domain.Block) error {
 	for i := range blocks {
 		remarks, err := r.listBlockRemarks(ctx, blocks[i].ID)
@@ -354,10 +340,7 @@ func (c blockChoiceColumns) resolve(b domain.Block) []domain.DeckChoice {
 	return domain.BlockChoices(b.Type, b.Content, c.choices, c.deckNature, domain.ParseDeckChoices(c.deckChoices))
 }
 
-// RefreshDeckNature sets a deck to decide when a live block offers choices of its own,
-// keeps it so while it holds blocks that predate per-panel choices, and to read
-// otherwise. The older blocks of a deck to read keep asking nothing when it turns to
-// decide: that is written on them first.
+// Older blocks of a deck to read keep asking nothing when it turns to decide: that is written on them first.
 func (r *ContentRepo) RefreshDeckNature(ctx context.Context, deckID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	var deckNature string
@@ -545,7 +528,6 @@ func (r *ContentRepo) scanDeckListRow(rows pgx.Rows) (domain.Deck, error) {
 	return dk, nil
 }
 
-// SetDeckQuestion writes what the deck asks; nil removes it.
 func (r *ContentRepo) SetDeckQuestion(ctx context.Context, deckID int64, question *string) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if err := r.crypto.updateDeckPreservingRow(ctx, q, deckID, nil, true, question); err != nil {

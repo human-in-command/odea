@@ -137,8 +137,7 @@ func (h *Handler) queryLaunchOffers(ctx context.Context, userID int64) ([]Launch
 	return offers, launchMachinesWithoutOffer(snap.Machines, offers, awaitingConsent, h.deps.Clock.Now().UTC()), snap.HasThread, nil
 }
 
-// launchMachinesWithoutOffer names each connected machine that offers no
-// launch and what it still lacks (#1039), in machine order.
+// Names each connected machine that offers no launch and what it still lacks (#1039).
 func launchMachinesWithoutOffer(machines []uiports.LaunchMachineRow, offers []LaunchOfferJSON, awaitingConsent map[string]bool, now time.Time) []launchMachineBlockerJSON {
 	withOffer := make(map[string]bool, len(offers))
 	for _, o := range offers {
@@ -212,8 +211,6 @@ type launchModelJSON struct {
 	object map[string]json.RawMessage
 }
 
-// WebContractType declares the TypeScript shape MarshalJSON writes: a bare name
-// or the object the tool declared.
 func (launchModelJSON) WebContractType() string { return "string | Record<string, Untyped>" }
 
 func (m launchModelJSON) MarshalJSON() ([]byte, error) {
@@ -223,7 +220,6 @@ func (m launchModelJSON) MarshalJSON() ([]byte, error) {
 	return httpx.UnescapedJSON(m.name), nil
 }
 
-// ExtractLaunchOfferModels reads declared models from installation capabilities.
 func ExtractLaunchOfferModels(declared []json.RawMessage) []launchModelJSON {
 	out := make([]launchModelJSON, 0)
 	for _, item := range declared {
@@ -242,7 +238,6 @@ func ExtractLaunchOfferModels(declared []json.RawMessage) []launchModelJSON {
 	return out
 }
 
-// ExtractLaunchOfferRepos reads declared and confirmed repositories from capabilities.
 func ExtractLaunchOfferRepos(declared []json.RawMessage, confirmed []string, excluded map[string]bool) []launchRepoJSON {
 	seen := make(map[string]bool)
 	out := make([]launchRepoJSON, 0)
@@ -391,11 +386,8 @@ func (h *Handler) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 	httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("orchestration service not configured"))
 }
 
-// filterLaunchOffersByContext drops from launch offers the repositories of the other
-// context's projects (`repositories` and `repository_details`, which share their items).
-// `keepRepo`: a repository the caller already chose (prefilled from a project), kept under any
-// filter. A thread's own launch read (/ui/threads/{id}/launch) is never filtered. No-op
-// without a filter.
+// Drops the other context's repositories from launch offers; a repository the caller already
+// chose stays under any filter. A thread's own launch read is never filtered.
 func filterLaunchOffersByContext(offers []LaunchOfferJSON, mode, keepRepo string) {
 	if mode == "" || mode == domain.SpaceKeyAll {
 		return

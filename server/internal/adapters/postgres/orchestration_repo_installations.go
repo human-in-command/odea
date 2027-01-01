@@ -1,8 +1,5 @@
 package postgres
 
-// OrchestrationRepo installations: per-machine tool installations and their linked
-// accounts.
-
 import (
 	"context"
 	"errors"
@@ -111,7 +108,6 @@ func (r *OrchestrationRepo) ListInstallationsByMachine(ctx context.Context, mach
 	if err != nil {
 		return nil, err
 	}
-	// The owner's other machines are read for the models of the subscriptions they share.
 	out := make([]domain.Installation, 0, len(all))
 	for _, inst := range domain.ShareSubscriptionModels(all) {
 		if inst.MachineID == machineID {

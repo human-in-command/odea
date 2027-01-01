@@ -1,10 +1,5 @@
 package claude
 
-// Claude Code's pointer 2: its hooks in `<claude>/settings.json`,
-// `hooks.<Event>` — moved from `installation/hooks.go`: it is a trait of the
-// tool, not of installation in general (see `internal/hooks` for what is common
-// to the tools, and contrat.Hooks for what `installation` expects from it).
-
 import (
 	"os"
 	"path/filepath"
@@ -16,10 +11,8 @@ import (
 
 func quoteBinary(bin string) string { return hooks.Quote(bin) }
 
-// ClaudeHooks: Claude Code's four hooks. PermissionRequest waits for Odea's
-// answer until its deadline (PermissionDeadline); its `timeout` is longer, so
-// that the hook shim hands back control itself. Stop checks whether work was
-// merged into the main branch to ask the at-most-once repository question.
+// PermissionRequest's `timeout` is longer than its deadline (PermissionDeadline), so that the hook
+// shim hands control back itself.
 func ClaudeHooks(bin string) []hooks.Hook {
 	b := quoteBinary(bin)
 	return []hooks.Hook{
@@ -66,8 +59,6 @@ func (c *Claude) Install(binary string) (string, error) {
 	return res, nil
 }
 
-// Verify: contrat.Hooks — "en place", "absent", "incomplets (path)" or
-// "aucun (outil non branché)" (`odea installer`, pointer report).
 func (c *Claude) Verify() (string, error) {
 	ch, err := state.Here()
 	if err != nil {

@@ -14,7 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// LoadHumanSelfAgentIDs returns the set of human-self agent IDs owned by userID.
 func (h *Handler) LoadHumanSelfAgentIDs(ctx context.Context, userID int64) (map[int64]struct{}, error) {
 	if h.deps.Content == nil {
 		return map[int64]struct{}{}, nil
@@ -84,7 +83,6 @@ func assembleDeckInboxItems(
 	return items
 }
 
-// LoadDeckInboxItems loads and assembles deck inbox items for userID.
 func (h *Handler) LoadDeckInboxItems(
 	ctx context.Context,
 	userID int64,
@@ -166,7 +164,6 @@ func (h *Handler) LoadDeckInboxItems(
 	return items, nil
 }
 
-// loadDeckReadingsBulk reads all the decks at once.
 func (h *Handler) loadDeckReadingsBulk(ctx context.Context, items []DeckInboxItem, read map[int64]domain.Deck, now time.Time) (map[int64]domain.DeckReading, error) {
 	inputs := make([]domain.DeckReadingInput, 0, len(items))
 	for _, it := range items {
@@ -190,7 +187,6 @@ func (h *Handler) loadDeckAttachedThreadsBulk(ctx context.Context, userID int64,
 	return h.deps.Content.ListVisibleDeckThreadsBulk(ctx, userID, deckIDs)
 }
 
-// LoadDeckNewsBulk loads unread deck news counters for deckIDs.
 func (h *Handler) LoadDeckNewsBulk(
 	ctx context.Context,
 	userID int64,
@@ -280,10 +276,9 @@ func (h *Handler) filterDeckItemsByContext(
 	threadFilter *int64,
 	unread *uiapp.UnreadParts,
 ) ([]DeckInboxItem, map[int64]httpx.ThreadContext) {
-	// The work/personal context filter: a document carries the derived context of its thread
-	// and leaves the list, its counts and its total when that context is the other one. A read
-	// limited to one thread (`thread_id`, the documents panel of an open thread) is not a list:
-	// the filter does not apply to it.
+	// A document carries its thread's context and leaves the list, counts and total when that
+	// context is the other one. A read limited to one thread (the documents panel) is not a list:
+	// the filter does not apply.
 	if contextMode == domain.SpaceKeyAll || threadFilter != nil || len(allItems) == 0 {
 		return allItems, nil
 	}
@@ -296,9 +291,8 @@ func (h *Handler) filterDeckItemsByContext(
 		}
 	}
 	contexts := h.reads().LoadThreadContexts(ctx, userID, threadIDs)
-	// Every thread the filter reads names the parts it could not read, kept or hidden:
-	// a failed read hides its documents under a space filter instead of passing them off
-	// as absent from that space.
+	// Each thread the filter reads names the parts it could not read; a failed read hides its
+	// documents under a space filter rather than passing them off as absent.
 	for _, it := range allItems {
 		unread.Add(contexts[it.row.ThreadID].Unread...)
 	}
@@ -381,8 +375,6 @@ func (h *Handler) renderDeckInboxPage(
 		}
 		contexts = h.reads().LoadThreadContexts(ctx, userID, pageThreadIDs)
 	}
-	// Name the parts of the page's thread contexts that could not be read, whether the
-	// contexts came from the context filter or were loaded here for the page.
 	for _, it := range pageSlice {
 		unread.Add(contexts[it.row.ThreadID].Unread...)
 	}
@@ -413,7 +405,6 @@ func (h *Handler) renderDeckInboxPage(
 	}, nil
 }
 
-// HandleUIListDocumentsParity serves GET /api/v3/ui/documents.
 func (h *Handler) HandleUIListDocumentsParity(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
 	r = r.WithContext(ctx)
@@ -466,7 +457,6 @@ func (h *Handler) HandleUIListDocumentsParity(w http.ResponseWriter, r *http.Req
 	timer.Mark("write_json")
 }
 
-// forYouDocumentsMax and forYouDecksMax bound the number of deck items surfaced in For You.
 const (
 	forYouDocumentsMax = 20
 	forYouDecksMax     = 50
@@ -481,8 +471,8 @@ func selectForYouDeckItems(items []DeckInboxItem) ([]DeckInboxItem, []DeckInboxI
 		if it.filed() {
 			continue
 		}
-		// A deck that waits for the human stays until the answer is sent, even with every
-		// choice already set. It leaves the pile while all its threads are closed.
+		// Stays until the answer is sent, even with every choice set; leaves the pile only when all
+		// its threads are closed.
 		if it.asksHuman() || it.row.Nature == "decide" {
 			waits := domain.DeckShownInForYou(it.reader.State, domain.DeckState(it.row.DeckState), it.unreadVersion())
 			if waits && !it.allThreadsClosed() && len(deckItems) < forYouDecksMax {
@@ -510,9 +500,8 @@ func marshalForYouDeckItems(items []DeckInboxItem, previews map[int64]httpx.Deck
 	return out
 }
 
-// loadForYouDocumentsAndDecks routes the For You documents and decks through the
-// deck inbox so read markers, filing, re-entry on ready and draft exclusion
-// behave exactly like the documents inbox.
+// Routes the For You documents and decks through the deck inbox, so read markers, filing and
+// draft exclusion match the documents inbox.
 func (h *Handler) loadForYouDocumentsAndDecks(ctx context.Context, userID int64, now time.Time) ([]DeckInboxItemJSON, []DeckInboxItemJSON) {
 	if h.deps.Content == nil {
 		return make([]DeckInboxItemJSON, 0), make([]DeckInboxItemJSON, 0)

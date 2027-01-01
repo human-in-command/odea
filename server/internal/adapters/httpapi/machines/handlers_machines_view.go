@@ -50,8 +50,8 @@ func (h *Handler) buildMachineOverviewJSON(
 	}
 
 	instRes := buildMachineInstallationsAndRepos(mr.ID, detail.Installations, idx)
-	// Access cut: the machine had a token and has none left, so it cannot call
-	// Odea until someone reconnects it.
+	// Access cut: the machine had a token and has none left, so it cannot call Odea until
+	// reconnected.
 	accessCut := detail.TokenActivity.AccessCut
 	instRes.maxMeasuredAt = httpx.NewestTime(instRes.maxMeasuredAt, detail.TokenActivity.LastUsedAt)
 
@@ -71,9 +71,8 @@ func (h *Handler) buildMachineOverviewJSON(
 
 	globalMCPs, mcpPolicy := buildMachineGlobalMCPs(machDecl, instRes.instsOut, idx.choicesByMachine[mr.ID]["global_mcp"])
 
-	// `mine`: the caller owns the machine, so its inventory choices are theirs to
-	// make (POST /api/v3/ui/machines/choices only accepts the owner). The platform
-	// administrator also sees other people's machines: `owner` names their owner.
+	// Only the owner sets its inventory choices; the platform administrator also sees other
+	// people's machines (`owner` names their owner).
 	mine := mr.OwnerUserID == actor.UserID
 	out := machineOverviewJSON{
 		ID:                  mr.ID,
@@ -110,8 +109,6 @@ func (h *Handler) buildMachineOverviewJSON(
 	return out
 }
 
-// declaredScopes: the ownerless scopes of the machine's last declaration; nil
-// when its connector does not declare them.
 func declaredScopes(machDecl *apiv3.Capabilities) *apiv3.MachineScopes {
 	if machDecl == nil {
 		return nil
@@ -166,7 +163,6 @@ func buildMachineInstallationsAndRepos(
 		if decl != nil {
 			models, descs := NormalizeInstallationDeclarationModels(decl.Models, inst.Tool)
 			modelDescs = descs
-			// The served declaration carries the models as normalized.
 			if models != nil {
 				declMap["models"] = models
 			}
@@ -204,7 +200,6 @@ func buildMachineInstallationsAndRepos(
 			DecidedAt:          decidedAt,
 		})
 	}
-	// Include repositories present in inventory_choices even if not currently declared.
 	if mc := idx.choicesByMachine[machineID]; mc != nil {
 		for key, st := range mc["repository"] {
 			reqName := idx.repoRequestedName(machineID, key)
@@ -246,7 +241,6 @@ func collectInstallationDecl(
 	decl *apiv3.Capabilities,
 	reposByKey map[string]*overviewRepoAccum,
 ) (int, map[string]httpx.CapabilityEntryJSON) {
-	// Compute level (spawn=4, terminate=2) and collect declared repositories.
 	lvl := 0
 	instCapsOut := make(map[string]httpx.CapabilityEntryJSON)
 	if decl == nil {
@@ -273,7 +267,6 @@ func collectInstallationDecl(
 }
 
 func collectInstallationRepos(tool string, decl apiv3.Capabilities, reposByKey map[string]*overviewRepoAccum) {
-	// The detailed list, when declared, replaces the short one.
 	entries := decl.RepositoriesDetail
 	if entries == nil {
 		entries = decl.Repositories
@@ -329,8 +322,7 @@ func (h *Handler) buildMachineRepositories(
 	missingRepos := 0
 	for _, key := range repoKeys {
 		acc := reposByKey[key]
-		// The Work / Personal filter: a repository of the other context's project is
-		// absent, and counts nowhere (to check, missing).
+		// A repository of the other context's project is absent and counts nowhere.
 		if !h.isMachineRepoVisibleInContext(ctx, userID, machineID, contextMode, acc, machIdx, unread) {
 			continue
 		}
@@ -378,7 +370,6 @@ func (h *Handler) isMachineRepoVisibleInContext(
 	if *machIdx == nil {
 		idx, err := h.deps.LoadProjectIndex(ctx, userID)
 		if !unread.Read(ctx, apiv3.UnreadPartProjectIndex, err) {
-			// an unreadable project index hides the repository under a space filter
 			return false
 		}
 		*machIdx = idx
@@ -458,8 +449,6 @@ func buildMachineConnectorAndInventory(
 	return connectorObj, inventoryObj, toConfirmCount
 }
 
-// installationMCPFromDecl reads the `mcp` declaration of an installation, nil
-// when absent or outside the closed lists.
 func installationMCPFromDecl(decl *apiv3.Capabilities) *apiv3.InstallationMCP {
 	if decl == nil || decl.MCP == nil {
 		return nil
@@ -492,8 +481,8 @@ func buildMachineGlobalMCPs(
 	return domain.BuildMachineGlobalMCPView(detectedByTool, choices, localAllowed)
 }
 
-// applyLaunchConsentRequests shows the owner, signed in, what became of the
-// consents they gave. A failed read leaves them out: the state itself still shows.
+// Shows the owner what became of their consents; a failed read leaves them out, the state still
+// shows.
 func (h *Handler) applyLaunchConsentRequests(ctx context.Context, actor domain.Actor, machines []machineOverviewJSON) {
 	if h.deps.LoadLaunchConsentRequests == nil || actor.Kind != domain.ActorOperator {
 		return

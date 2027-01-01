@@ -24,7 +24,6 @@ func TestPostgresIntegration(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
 
-	// 1. Migrate + idempotency check.
 	t.Run("Migrate", func(t *testing.T) {
 		if err := postgres.Migrate(ctx, pool); err != nil {
 			t.Fatalf("first Migrate failed: %v", err)
@@ -41,7 +40,6 @@ func TestPostgresIntegration(t *testing.T) {
 		}
 	})
 
-	// 2. TxManager tests.
 	t.Run("TxManager", func(t *testing.T) {
 		if _, err := pool.Exec(ctx, `CREATE TEMP TABLE IF NOT EXISTS tx_probe (id INT PRIMARY KEY)`); err != nil {
 			// Use a real table instead of TEMP so pooled connections all see it.
@@ -56,7 +54,6 @@ func TestPostgresIntegration(t *testing.T) {
 
 		txm := postgres.NewTxManager(pool)
 
-		// Commit path.
 		err := txm.WithinTx(ctx, func(txCtx context.Context) error {
 			q := postgres.QuerierFromContext(txCtx, pool)
 			_, err := q.Exec(txCtx, `INSERT INTO tx_probe_items (id, label) VALUES (1, 'committed')`)
@@ -66,7 +63,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatalf("WithinTx commit failed: %v", err)
 		}
 
-		// Rollback on error.
 		host := errors.New("boom")
 		err = txm.WithinTx(ctx, func(txCtx context.Context) error {
 			q := postgres.QuerierFromContext(txCtx, pool)
@@ -79,7 +75,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatalf("expected host error, got %v", err)
 		}
 
-		// Nested savepoint: inner error rolls back only inner work.
 		err = txm.WithinTx(ctx, func(outerCtx context.Context) error {
 			q := postgres.QuerierFromContext(outerCtx, pool)
 			if _, err := q.Exec(outerCtx, `INSERT INTO tx_probe_items (id, label) VALUES (3, 'outer_ok')`); err != nil {
@@ -101,7 +96,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatalf("nested savepoint tx failed: %v", err)
 		}
 
-		// Panic rollback + re-panic.
 		func() {
 			defer func() {
 				if r := recover(); r == nil {
@@ -115,7 +109,6 @@ func TestPostgresIntegration(t *testing.T) {
 			})
 		}()
 
-		// Read-only transaction rejects writes and rejects nested read-write.
 		err = txm.WithinTxOptions(ctx, ports.TxOptions{ReadOnly: true}, func(roCtx context.Context) error {
 			if err := txm.WithinTx(roCtx, func(context.Context) error { return nil }); err == nil {
 				t.Fatal("expected error starting read-write inside read-only tx")
@@ -131,7 +124,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatal("expected read-only tx with write attempt to return error")
 		}
 
-		// Verify only IDs 1 and 3 persisted.
 		rows, err := pool.Query(ctx, `SELECT id FROM tx_probe_items ORDER BY id`)
 		if err != nil {
 			t.Fatalf("query persisted items: %v", err)
@@ -150,7 +142,6 @@ func TestPostgresIntegration(t *testing.T) {
 		}
 	})
 
-	// 3. EventBus tests (LISTEN/NOTIFY + reconnect).
 	t.Run("EventBus", func(t *testing.T) {
 		bus := postgres.NewEventBus(pool, postgres.WithReconnectBackoff(20*time.Millisecond, 100*time.Millisecond))
 		defer func() {
@@ -198,7 +189,6 @@ func TestPostgresIntegration(t *testing.T) {
 			}
 		}
 
-		// Cancelling subCtx must close sub1 cleanly.
 		subCancel()
 		select {
 		case _, ok := <-sub1.Events():
@@ -209,7 +199,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatal("timed out waiting for sub1 to close on context cancel")
 		}
 
-		// Force-terminate the dedicated LISTEN backend to verify automatic reconnect.
 		var cut int
 		err = pool.QueryRow(ctx, `
 			WITH cut AS (
@@ -244,7 +233,6 @@ func TestPostgresIntegration(t *testing.T) {
 		}
 		defer func() { _ = sub3.Close() }()
 
-		// Retry publish until reconnected listener delivers it (bounded timeout).
 		deadline := time.Now().Add(5 * time.Second)
 		reconnected := false
 		for time.Now().Before(deadline) && !reconnected {
@@ -265,12 +253,10 @@ func TestPostgresIntegration(t *testing.T) {
 		}
 	})
 
-	// 4. EphemeralStore tests (UNLOGGED tables + FakeClock TTL + SweepExpired).
 	t.Run("EphemeralStore", func(t *testing.T) {
 		clk := ports.NewFakeClock(time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC))
 		store := postgres.NewEphemeralStore(pool, clk)
 
-		// Presence lifecycle.
 		inTurn := true
 		pulseAt := clk.Now()
 		p1 := ports.SessionPresence{
@@ -310,7 +296,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatalf("expected 2 presences, got %d", len(batch))
 		}
 
-		// Advance clock past p1 TTL (2m) but before p2 TTL (5m).
 		clk.Advance(3 * time.Minute)
 		expired, err := store.GetPresence(ctx, 101)
 		if err != nil || expired != nil {
@@ -324,7 +309,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatalf("DeletePresence: %v", err)
 		}
 
-		// Rate limits.
 		rl := ports.RateLimitState{
 			Failures:  3,
 			Locks:     1,
@@ -345,7 +329,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatalf("expected nil after delete, got %+v, err %v", gotRL, err)
 		}
 
-		// KV + atomic GetAndDeleteKV.
 		if err := store.SetKV(ctx, "webauthn:c1", []byte("challenge-bytes"), 5*time.Minute); err != nil {
 			t.Fatalf("SetKV: %v", err)
 		}
@@ -362,7 +345,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatalf("GetAndDeleteKV second should miss: ok=%v err=%v", ok, err)
 		}
 
-		// Distributed lock: mutual exclusion, expired takeover, token-checked release.
 		lease1, acquired, err := store.TryLock(ctx, "wakeup_scheduler", 30*time.Second)
 		if err != nil || !acquired || lease1 == nil {
 			t.Fatalf("TryLock 1 failed: acquired=%v err=%v", acquired, err)
@@ -372,7 +354,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatalf("TryLock 2 should fail while held: acquired=%v err=%v", acquired2, err)
 		}
 
-		// Expire lease1 and take over with lease2.
 		clk.Advance(31 * time.Second)
 		lease2, acquired2, err := store.TryLock(ctx, "wakeup_scheduler", 30*time.Second)
 		if err != nil || !acquired2 || lease2 == nil {
@@ -388,7 +369,6 @@ func TestPostgresIntegration(t *testing.T) {
 			t.Fatalf("stale lease1 release must not unlock lease2: acquired=%v err=%v", acquired3, err)
 		}
 
-		// Releasing lease2 unlocks it.
 		if err := lease2.Release(ctx); err != nil {
 			t.Fatalf("lease2 Release: %v", err)
 		}
@@ -398,7 +378,6 @@ func TestPostgresIntegration(t *testing.T) {
 		}
 		_ = lease3.Release(ctx)
 
-		// SweepExpired should remove at least expired p1.
 		swept, err := store.SweepExpired(ctx)
 		if err != nil {
 			t.Fatalf("SweepExpired: %v", err)

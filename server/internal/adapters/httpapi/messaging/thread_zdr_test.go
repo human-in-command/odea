@@ -83,7 +83,6 @@ func TestThreadZDRSignalIntegration(t *testing.T) {
 		return out.Warning
 	}
 
-	// No project is marked: nothing is said.
 	unmarked := h.OpenThread(t, "Unmarked", 0, "client-agent@workstation")
 	if w := invite(unmarked); w != "" {
 		t.Fatalf("warning without a mark: %q", w)
@@ -99,7 +98,6 @@ func TestThreadZDRSignalIntegration(t *testing.T) {
 		t.Fatalf("invitation warning = %q", w)
 	}
 
-	// Only the sessions of the thread's owner count.
 	var otherUser, otherMachine int64
 	if err := h.Pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin) VALUES ('mate', 'Mate', 'mate@example.test', false) RETURNING id`).Scan(&otherUser); err != nil {
@@ -122,7 +120,6 @@ func TestThreadZDRSignalIntegration(t *testing.T) {
 		t.Fatalf("lines = %q", got)
 	}
 
-	// The line alone wakes nobody; it comes with the next message.
 	if items, _ := h.Deliver(t, clientID, ""); len(items) != 0 {
 		t.Fatalf("the line woke a session: %+v", items)
 	}
@@ -134,13 +131,11 @@ func TestThreadZDRSignalIntegration(t *testing.T) {
 		t.Fatalf("items = %+v, want the line then the message", items)
 	}
 
-	// A newcomer reads it in its welcome sheet.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/sessions/%d/welcome", homeID), nil, h.SessionHeaders(homeCode))
 	if resp.StatusCode != http.StatusOK || !strings.Contains(string(raw), fmt.Sprintf("Client under ZDR (#%d)", tid)) {
 		t.Fatalf("welcome: %d %s", resp.StatusCode, raw)
 	}
 
-	// A session of the client's project outside ZDR is said too, once.
 	exec(`UPDATE sessions SET adapter = 'claude-code' WHERE id = $1`, clientID)
 	tick(1)
 	tick(0)

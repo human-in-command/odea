@@ -22,7 +22,7 @@ func (r *UIRepo) LookupMachineForInstallCode(ctx context.Context, ownerUserID in
 	out := uiports.UIInstallMachineLookup{
 		Return: domain.MachineReturn{Name: machineName},
 	}
-	// A retired machine too: its code brings it back.
+	// A retired machine is brought back too: its code revives it.
 	err := r.q(ctx).QueryRow(ctx, `
 			SELECT m.id, m.is_operator, m.retired_at, COALESCE(target.name, '')
 			FROM machines m
@@ -153,7 +153,6 @@ func (r *UIRepo) EnsureHumanAgent(ctx context.Context, userID int64, userLogin s
 		return 0, "", fmt.Errorf("lookup human agent: %w", err)
 	}
 
-	// Ensure an interface machine exists for the user, then create their human agent row.
 	var machID int64
 	err = r.q(ctx).QueryRow(ctx, `
 		SELECT id, name FROM machines

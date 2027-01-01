@@ -34,7 +34,6 @@ type ForYouFactorChangeJSON struct {
 	Origin  *string                 `json:"origin"`
 }
 
-// mapForYouNewLogins maps unseen sign-ins from a new address.
 func mapForYouNewLogins(rows []uiports.UIForYouLoginRow) []forYouLoginJSON {
 	out := make([]forYouLoginJSON, 0, len(rows))
 	for _, row := range rows {
@@ -52,7 +51,6 @@ func mapForYouNewLogins(rows []uiports.UIForYouLoginRow) []forYouLoginJSON {
 	return out
 }
 
-// mapForYouFactorChanges maps unseen changes of sign-in method.
 func mapForYouFactorChanges(rows []uiports.UIForYouFactorChangeRow) []ForYouFactorChangeJSON {
 	out := make([]ForYouFactorChangeJSON, 0, len(rows))
 	for _, row := range rows {

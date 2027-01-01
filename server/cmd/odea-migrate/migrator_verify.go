@@ -195,7 +195,6 @@ func (m *Migrator) verifyAllTables(ctx context.Context, sqTables map[string]bool
 	return rep, nil
 }
 
-// readSQLiteTableStats fills the legacy row count and max id of one table.
 func (m *Migrator) readSQLiteTableStats(ctx context.Context, spec tableSpec, sqTable string, tr *TableReport) error {
 	var countQ string
 	if spec.countQuery != nil {
@@ -234,7 +233,6 @@ func (m *Migrator) readSQLiteTableStats(ctx context.Context, spec tableSpec, sqT
 	return nil
 }
 
-// readPostgresTableStats fills the migrated row count and max id of one table.
 func (m *Migrator) readPostgresTableStats(ctx context.Context, spec tableSpec, tr *TableReport) error {
 	if err := m.pool.QueryRow(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM "%s"`, spec.pgTable)).Scan(&tr.PGRows); err != nil {
 		return fmt.Errorf("verify postgres count %s: %w", spec.pgTable, err)
@@ -247,7 +245,6 @@ func (m *Migrator) readPostgresTableStats(ctx context.Context, spec tableSpec, t
 	return nil
 }
 
-// markTableMismatch flags tr when the two sides disagree and reports it.
 func markTableMismatch(spec tableSpec, tr *TableReport) bool {
 	if tr.SQLiteRows != tr.PGRows {
 		tr.OK = false

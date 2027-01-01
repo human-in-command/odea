@@ -11,12 +11,6 @@ import (
 	"odea/server/internal/testhttp"
 )
 
-// The tests of this file prove that the typed For You documents and decks, and
-// the typed launch offers, write the same JSON as the decoded maps they
-// replaced. The former values are produced the way the former helpers did.
-
-// formerRawMap is the round trip the former helper did: a value as an object of
-// raw messages.
 func formerRawMap(v any) map[string]json.RawMessage {
 	var out map[string]json.RawMessage
 	if b, err := json.Marshal(v); err == nil {

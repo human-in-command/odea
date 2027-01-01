@@ -1,24 +1,7 @@
 package codex
 
-// Spawning and ending sessions through the shared daemon (no screen needed):
-//
-//   - thread/start {cwd, model?, reasoningEffort?} creates the thread and
-//     returns its id, which is the session key (the same id the SessionStart
-//     hook reports); the reasoning effort is the thread's default, served by
-//     every turn;
-//   - turn/start {threadId, input, model?, effort?} runs the first turn with
-//     the brief (the model and effort asked at spawn are also kept in the
-//     launch record, to repeat them on the following turns, daemon.go);
-//   - thread/archive {threadId} ends the session.
-//
-// The daemon passes its own environment on to its hooks, so nothing about the
-// spawn can travel as an environment variable. The role, the repository and the
-// spawn action are written to a small file next to the thread's mailbox before
-// the first turn starts; the SessionStart hook reads it to declare the session
-// (launch.json). For the same reason, a daemon the connector starts receives an
-// environment without what belongs to a session (daemonEnv). Nothing here logs
-// in, changes `config.toml`, or passes a configuration override: telemetry,
-// updates and memories stay as the machine owner set them.
+// The daemon passes its environment on to its hooks, so a spawn's role, repository and action go to a file (launch.json)
+// beside the mailbox before the first turn. Nothing here logs in, changes config.toml, or overrides its settings.
 
 import (
 	"encoding/json"
@@ -42,7 +25,6 @@ const (
 
 const launchTimeout = 30 * time.Second
 
-// How long readyDaemon gives the daemon to be joined, and the rhythm of its looks.
 const (
 	joinWait  = 15 * time.Second
 	pollEvery = 200 * time.Millisecond
@@ -50,14 +32,11 @@ const (
 
 var effortRe = regexp.MustCompile(`^[a-z]{2,10}$`)
 
-// authRefusedRe: the daemon's answer when the login it runs with is not
-// accepted — the status (401), alone or with its reason, or the word.
 var authRefusedRe = regexp.MustCompile(`(?i)\b401\b|\bunauthorized\b`)
 
 func authRefused(rpc *RPCError) bool { return authRefusedRe.MatchString(rpc.Message) }
 
-// launchRecord: what the SessionStart hook needs to declare a spawned session,
-// and what a following turn repeats (Model, Effort: models.go, daemon.go).
+// Read by the SessionStart hook to declare a spawned session; a following turn repeats Model and Effort.
 type launchRecord struct {
 	Role       string `json:"role,omitempty"`
 	Repository string `json:"repository,omitempty"`
@@ -87,8 +66,6 @@ func writeLaunchRecord(root, thread string, r launchRecord) error {
 	return os.Rename(tmp, launchFile(root, thread))
 }
 
-// readLaunchRecord: the record of a spawned thread; ok is false for a thread
-// this connector did not spawn.
 func readLaunchRecord(root, thread string) (launchRecord, bool) {
 	var r launchRecord
 	raw, err := os.ReadFile(launchFile(root, thread))
@@ -109,10 +86,7 @@ func (c *Codex) TerminateCondition(inst *contract.Installation) string {
 	return c.LaunchCondition(inst)
 }
 
-// readyDaemon: the daemon, once joined. On a machine nobody logs in to, nobody
-// started it: when its socket is missing, the connector starts it
-// (`codex app-server daemon start`, idempotent, detached from the connector so
-// it outlives a restart of it), then waits for the socket.
+// The daemon is started when its socket is missing (`codex app-server daemon start`), detached so it outlives a restart of the connector.
 func (c *Codex) readyDaemon() (*Daemon, error) {
 	d := c.Daemon()
 	started := false
@@ -128,13 +102,10 @@ func (c *Codex) readyDaemon() (*Daemon, error) {
 			if err := c.ensureDaemon(); err != nil {
 				return nil, contract.NewRefusal("Codex daemon not running and not startable: %v", err)
 			}
-			// A cold start is slow (the managed daemon is unpacked first): the delay to
-			// be joined runs from the return of `daemon start`, not from the arrival here.
+			// A cold start is slow: the delay to be joined runs from the return of `daemon start`, not from the arrival here.
 			deadline = c.now().Add(joinWait)
 			there = socketExists(d.socket)
 		}
-		// The client retries on its own rhythm, up to maxWait apart after a long absence:
-		// someone is waiting and the socket is there, it tries again at once.
 		if there {
 			d.Wake()
 		}
@@ -148,23 +119,15 @@ func (c *Codex) readyDaemon() (*Daemon, error) {
 	}
 }
 
-// discardedEnv: what must not reach the daemon from the connector's
-// environment. The daemon hands its environment to the hooks and commands of
-// every session it carries: an Odea identity, a role, a repository, a pause,
-// or the identity variable of a tool would then be in all of them. The rest
-// goes as it is (the proxy, the locale, the variables that lead the `odea`
-// command of the sessions to this connector).
+// The daemon hands its environment to every session it carries, so an Odea identity, a role, a repository or a pause must not come from the connector.
+// The rest (proxy, locale, the variables that lead the `odea` command to this connector) goes as it is.
 var discardedEnv = []string{"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
 	"ODEA_REPO", "ODEA_ROLE", "ZCODE_SESSION_ID", "ZCODE_PROJECT_DIR", ThreadVariable}
 
-// daemonEnv: the environment `codex app-server daemon start` runs with — the
-// connector's without what belongs to a session, and CODEX_HOME forced to
-// `home`: one value, whatever the connector inherited.
 func daemonEnv(base []string, home string) []string {
 	return machine.LaunchEnv(base, discardedEnv, nil, "", [2]string{"CODEX_HOME", home})
 }
 
-// ensureDaemon: starts the daemon through the CLI.
 func (c *Codex) ensureDaemon() error {
 	if c.startDaemon != nil {
 		return c.startDaemon()
@@ -207,8 +170,7 @@ func (c *Codex) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Nobody sits at the screen to approve: never ask. The sandbox is set on
-	// the first turn (and holds for the next ones), see sandboxPolicy.
+	// Nobody sits at the screen to approve: never ask. The sandbox is set on the first turn and holds for the next ones.
 	model := strings.TrimSpace(l.Model)
 	effort := ""
 	if e := strings.ToLower(strings.TrimSpace(l.Reasoning)); e != "" && effortRe.MatchString(e) {
@@ -223,8 +185,7 @@ func (c *Codex) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		Cwd:            folder,
 		ApprovalPolicy: "never",
 		Model:          model,
-		// The thread's default effort: every turn of the thread serves it,
-		// the queued ones included (the first turn repeats it below).
+		// The thread's default effort: every turn serves it, the queued ones included.
 		ReasoningEffort: effort,
 	}
 	raw, err := d.Do(ThreadStartMethod, start, launchTimeout)
@@ -277,11 +238,8 @@ type codexSandboxSpec struct {
 	WritableRoots []string `json:"writableRoots,omitempty"`
 }
 
-// sandboxPolicy: writing in the workspace WITH network access. Codex's default
-// workspace-write sandbox cuts the network, and the `odea` command reaches the
-// connector and the server over the local network: without it the agent could
-// neither read nor write in its thread. A spawn that asked to bypass
-// permissions gets no sandbox at all.
+// Workspace writes WITH network access: Codex's default sandbox cuts the network, and the `odea` command reaches the connector over it.
+// A spawn that asked to bypass permissions gets no sandbox.
 func sandboxPolicy(folder, permission string) codexSandboxSpec {
 	if p := strings.ToLower(permission); strings.Contains(p, "bypass") || strings.Contains(p, "full") {
 		return codexSandboxSpec{Type: "dangerFullAccess"}
@@ -289,11 +247,8 @@ func sandboxPolicy(folder, permission string) codexSandboxSpec {
 	return codexSandboxSpec{Type: "workspaceWrite", NetworkAccess: true, WritableRoots: []string{folder}}
 }
 
-// launchError: an RPC refusal is the daemon saying no (a refusal, with its
-// reason); anything else is a failure to reach it. A refused login is the
-// exception: the refusal names what the machine owner has to do, and never
-// repeats the daemon's text (spawnRefused keeps it in the machine log). The
-// connector restarts nothing itself: the daemon carries the other sessions.
+// A refused login is the one refusal whose text is not passed on: it names what the machine owner must do.
+// The connector restarts nothing itself: the daemon carries the other sessions.
 func launchError(method string, err error) error {
 	var rpc *RPCError
 	if errors.As(err, &rpc) {
@@ -308,9 +263,7 @@ func launchError(method string, err error) error {
 	return contract.NewFailure("%s: %v", method, err)
 }
 
-// spawnRefused: the error of a spawn request the daemon refused, as
-// launchError gives it to Odea. The text of a refused login goes to the
-// machine log alone: an authentication failure may quote account details.
+// The text of a refused login goes to the machine log alone: an authentication failure may quote account details.
 func (c *Codex) spawnRefused(method string, err error) error {
 	var rpc *RPCError
 	if errors.As(err, &rpc) && authRefused(rpc) {

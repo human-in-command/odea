@@ -127,8 +127,6 @@ func (h *Handler) handleUICorrectAutoAnswer(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-// markAutoDepartures gives each question about to be answered automatically its
-// departure time, and returns how many there are. A failed read marks none.
 func (h *Handler) markAutoDepartures(ctx context.Context, questions []ForYouQuestionJSON) int {
 	if h.deps.UI == nil || len(questions) == 0 {
 		return 0

@@ -1,8 +1,5 @@
 package postgres
 
-// Handoff lifecycle: abandonment, silent cancellation, end recording
-// and return/metadata queries.
-
 import (
 	"context"
 	"errors"
@@ -29,10 +26,7 @@ func (r *OrchestrationRepo) SetAbandonedHandoffSuccessor(ctx context.Context, ha
 	return nil
 }
 
-// AbandonHandoff transitions an active handoff (handoff_note or launch) to
-// abandoned. An abandoned automatic relay then runs the auto handoff breaker:
-// repeated failures suspend the session's automatic handoffs and tell its
-// threads.
+// An abandoned automatic relay runs the auto handoff breaker: repeated failures suspend the session's automatic handoffs and tell its threads.
 func (r *OrchestrationRepo) AbandonHandoff(ctx context.Context, handoffID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
 	trimmed := domain.TruncateRunes(strings.TrimSpace(reason), 500)
 	locked, found, err := abandonHandoffTx(ctx, r.pool, r.crypto,
@@ -52,9 +46,7 @@ func (r *OrchestrationRepo) AbandonHandoff(ctx context.Context, handoffID int64,
 	return true, nil
 }
 
-// SilentlyCancelPendingHandoffNotes cancels any pending non-hibernated
-// handoff_note handoffs for a session being terminated, setting seen_at so no
-// "remains in place" operator alert is emitted.
+// Sets seen_at so no 'remains in place' operator alert is emitted.
 func (r *OrchestrationRepo) SilentlyCancelPendingHandoffNotes(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (int64, error) {
 	n, err := silentlyCancelPendingHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, cause, reason, now)
 	if err != nil {
@@ -63,7 +55,6 @@ func (r *OrchestrationRepo) SilentlyCancelPendingHandoffNotes(ctx context.Contex
 	return n, nil
 }
 
-// UpdateHandoffParameters replaces the JSONB parameters stored on a handoff row.
 func (r *OrchestrationRepo) UpdateHandoffParameters(ctx context.Context, handoffID int64, paramsJSON []byte) error {
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		q := QuerierFromContext(txCtx, r.pool)
@@ -88,7 +79,6 @@ func (r *OrchestrationRepo) UpdateHandoffParameters(ctx context.Context, handoff
 	return nil
 }
 
-// SetHandoffEnd records how the predecessor session was ended.
 func (r *OrchestrationRepo) SetHandoffEnd(ctx context.Context, handoffID int64, endMode string, endActionID *int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
@@ -103,7 +93,6 @@ func (r *OrchestrationRepo) SetHandoffEnd(ctx context.Context, handoffID int64, 
 	return nil
 }
 
-// SetHandoffPendingEnd records wait_ends_at for a mid-turn predecessor awaiting gentle end.
 func (r *OrchestrationRepo) SetHandoffPendingEnd(ctx context.Context, handoffID int64, since time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
@@ -135,8 +124,6 @@ func (r *OrchestrationRepo) TakePendingHandoffEnd(ctx context.Context, handoffID
 	return tag.RowsAffected() == 1, nil
 }
 
-// GetPendingEndHandoffBySession returns a completed handoff whose predecessor
-// is waiting for gentle end (end_mode IS NULL AND wait_ends_at IS NOT NULL).
 func (r *OrchestrationRepo) GetPendingEndHandoffBySession(ctx context.Context, sessionID int64) (domain.Handoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
@@ -158,8 +145,6 @@ func (r *OrchestrationRepo) GetPendingEndHandoffBySession(ctx context.Context, s
 	return out, nil
 }
 
-// GetHandoffReturnTimestamp returns the timestamp of the successor's first
-// non-system, non-deleted message posted at or after done_at, or nil if none.
 func (r *OrchestrationRepo) GetHandoffReturnTimestamp(ctx context.Context, handoffID int64) (*time.Time, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var ret *time.Time
@@ -181,9 +166,8 @@ func (r *OrchestrationRepo) GetHandoffReturnTimestamp(ctx context.Context, hando
 	return ret, nil
 }
 
-// ListHandoffReturnTimestamps is GetHandoffReturnTimestamp for several handoffs
-// in one query (#1435): the same filters, one MIN per handoff, nothing for a
-// handoff whose successor has not returned.
+// One query for several GetHandoffReturnTimestamp calls (#1435).
+// A handoff whose successor has not returned has no entry.
 func (r *OrchestrationRepo) ListHandoffReturnTimestamps(ctx context.Context, handoffIDs []int64) (map[int64]time.Time, error) {
 	out := make(map[int64]time.Time, len(handoffIDs))
 	if len(handoffIDs) == 0 {
@@ -218,8 +202,6 @@ func (r *OrchestrationRepo) ListHandoffReturnTimestamps(ctx context.Context, han
 	return out, rows.Err()
 }
 
-// GetSuccessorRecentReturn returns timing and lowest observed context fill for
-// the latest completed handoff whose successor_session_id is sessionID.
 func (r *OrchestrationRepo) GetSuccessorRecentReturn(ctx context.Context, sessionID int64) (domain.SuccessorRecentReturn, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.SuccessorRecentReturn
@@ -251,8 +233,6 @@ func (r *OrchestrationRepo) GetSuccessorRecentReturn(ctx context.Context, sessio
 	return out, nil
 }
 
-// ListSilentDoneHandoffsByOwner lists unseen completed handoffs whose done_at
-// is strictly before cutoff and whose successor has not posted any message since.
 func (r *OrchestrationRepo) ListSilentDoneHandoffsByOwner(ctx context.Context, ownerUserID int64, cutoff time.Time) ([]domain.Handoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -289,10 +269,7 @@ func (r *OrchestrationRepo) ListSilentDoneHandoffsByOwner(ctx context.Context, o
 	return out, rows.Err()
 }
 
-// GetSessionLastSpawnAction returns the latest session spawn action that
-// attached to sessionID, or nil if the session was not spawned by Odea. The
-// spawn recorded on the session row is authoritative; the target_session_id
-// fallback only serves sessions spawned before that golden source existed.
+// The spawn recorded on the session row is authoritative; the target_session_id fallback only serves sessions spawned before that golden source existed.
 func (r *OrchestrationRepo) GetSessionLastSpawnAction(ctx context.Context, sessionID int64) (*domain.Action, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	a, err := r.crypto.scanActionRow(q.QueryRow(ctx, `
@@ -314,8 +291,6 @@ func (r *OrchestrationRepo) GetSessionLastSpawnAction(ctx context.Context, sessi
 	return &a, nil
 }
 
-// GetSessionHandoffMetadata reads the measured model, reasoning level, and
-// installation_id stored on a session row.
 func (r *OrchestrationRepo) GetSessionHandoffMetadata(ctx context.Context, sessionID int64) (string, string, *int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
@@ -344,8 +319,6 @@ func (r *OrchestrationRepo) GetSessionHandoffMetadata(ctx context.Context, sessi
 	return m, rsn, installationID, nil
 }
 
-// ListAliveSpawnedSessions returns the living end of each child session spawned
-// by sessionID or any ancestor in its relaunch_of lineage, up to the list maximum.
 func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, aliveSpawnedSessionsQuery(), sessionID, domain.ActionTypeSessionSpawn, domain.HandoffLaunchedListMax)

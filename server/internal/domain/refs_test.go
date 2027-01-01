@@ -29,8 +29,7 @@ func TestExtractTextRefs_ExplicitAndPlain(t *testing.T) {
 }
 
 func TestExtractTextRefs_ScopedDoesNotCollectThreadID(t *testing.T) {
-	// For [[msg:T/M]] and [[doc:T/D]], only M and D are collected (not T),
-	// so resolving the item always checks visibility on the item's actual thread.
+	// Only M and D are collected, so resolving the item always checks visibility on its actual thread.
 	got := ExtractTextRefs("[[msg:100/200]] and [[doc:300/400]]")
 	if len(got.ThreadIDs) != 0 {
 		t.Errorf("ThreadIDs = %v, want empty", got.ThreadIDs)

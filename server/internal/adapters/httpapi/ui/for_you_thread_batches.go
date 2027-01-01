@@ -16,8 +16,6 @@ type lastVisibleMessage struct {
 	author *string
 }
 
-// isForeignNamedLastVisible tells that the author is a non-human, non-guest agent of
-// another owner: the viewer sees a public name instead.
 func isForeignNamedLastVisible(r uiports.UIForYouLastVisibleRow, viewerID int64) bool {
 	return r.Author != nil && r.AgentID > 0 && httpx.IsForeignOwner(viewerID, r.OwnerUserID) &&
 		!httpx.IsHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType)
@@ -28,7 +26,6 @@ func isForeignNamedExcerpt(r uiports.UIForYouExcerptRow, viewerID int64) bool {
 		!httpx.IsHumanAgentType(r.AgentType) && !httpx.IsGatewayParticipant(r.AgentType, "", r.Author)
 }
 
-// resolveThreadCardPublicNames batches public-name resolution across last-visible and excerpts.
 func (h *Handler) resolveThreadCardPublicNames(
 	ctx context.Context,
 	viewerID int64,
@@ -52,7 +49,6 @@ func (h *Handler) resolveThreadCardPublicNames(
 	return h.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
 }
 
-// applyLastVisibleMessages maps each thread's latest visible message with public names.
 func applyLastVisibleMessages(
 	viewerID int64,
 	list []uiports.UIForYouLastVisibleRow,
@@ -73,7 +69,6 @@ func applyLastVisibleMessages(
 	}
 }
 
-// applyThreadExcerpts maps up to three latest non-system messages per thread.
 func applyThreadExcerpts(
 	actor domain.Actor,
 	list []uiports.UIForYouExcerptRow,
@@ -90,7 +85,6 @@ func applyThreadExcerpts(
 	}
 }
 
-// excerptOf shows a message excerpt; a foreign agent keeps only a public name.
 func excerptOf(r uiports.UIForYouExcerptRow, actor domain.Actor, pub map[int64]domain.PublicAgentName) forYouExcerpt {
 	isForeign := httpx.IsForeignOwner(actor.UserID, r.OwnerUserID)
 	isGuest := httpx.IsGatewayParticipant(r.AgentType, "", r.Author)
@@ -118,7 +112,6 @@ func excerptOf(r uiports.UIForYouExcerptRow, actor domain.Actor, pub map[int64]d
 		out.AuthorRepo = ""
 	}
 	if r.AutoRequestID > 0 {
-		// AutomaticField admits the signed-in person only: an agent or a guest sees neither field.
 		out.Automatic = domain.AutomaticField(actor, true)
 		if out.Automatic != nil {
 			id := r.AutoRequestID

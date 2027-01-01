@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// TestPrepareTreeSetsPgid verifies prepareTree delegates process-group setup
-// to turnspine.Prepare (#2549).
 func TestPrepareTreeSetsPgid(t *testing.T) {
 	cmd := &exec.Cmd{}
 	prepareTree(cmd)

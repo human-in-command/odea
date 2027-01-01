@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// A sleeping session is ended and holds a hibernated handoff: it is endable
-// like a running one, and it keeps its place in the lists (#1020).
 func TestSleepingSessionRules(t *testing.T) {
 	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
 	cases := []struct {

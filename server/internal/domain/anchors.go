@@ -10,17 +10,10 @@ import (
 )
 
 const (
-	// AnchorStateIntact means the block has not been edited since the remark was anchored.
-	AnchorStateIntact = "intact"
-	// AnchorStateFound means the block was edited, but the quoted passage still appears
-	// in its canonicalized content.
-	AnchorStateFound = "found"
-	// AnchorStateModified means the block was edited and the quoted passage can no longer
-	// be found in its content.
+	AnchorStateIntact   = "intact"
+	AnchorStateFound    = "found"
 	AnchorStateModified = "modified"
 
-	// AnchorCut is the ellipsis separator used by the UI when shortening a long selection
-	// to "start […] end".
 	AnchorCut = " […] "
 )
 
@@ -33,9 +26,6 @@ var (
 	anchorMarksRe   = regexp.MustCompile("[" + `\s*_` + "`" + `~#<>|\\` + "]+")
 )
 
-// CanonicalizeAnchorText normalizes text for anchor matching: NFC form, links and
-// images reduced to their visible text, HTML tags, list bullets, horizontal rules,
-// entities, whitespace, and Markdown formatting marks removed.
 func CanonicalizeAnchorText(text string) string {
 	t := norm.NFC.String(text)
 	t = anchorLinkRe.ReplaceAllString(t, "$1")
@@ -47,8 +37,6 @@ func CanonicalizeAnchorText(text string) string {
 	return anchorMarksRe.ReplaceAllString(t, "")
 }
 
-// AnchorState computes the 3-state status of a remark anchor ("intact", "found",
-// or "modified"). Returns "" when no anchor version or quote is present.
 func AnchorState(anchorVersion *int, blockVersion int, quote string, blockContent string) string {
 	if anchorVersion == nil || strings.TrimSpace(quote) == "" {
 		return ""
@@ -74,8 +62,6 @@ func AnchorState(anchorVersion *int, blockVersion int, quote string, blockConten
 	return AnchorStateModified
 }
 
-// ExtractAnchorQuote extracts the quoted passage from a JSON-encoded remark anchor,
-// supporting both "quote" and legacy "citation" keys.
 func ExtractAnchorQuote(raw []byte) string {
 	if len(raw) == 0 {
 		return ""

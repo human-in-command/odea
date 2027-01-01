@@ -1,7 +1,5 @@
 package postgres
 
-// ProjectsRepo services: published services, mandates, audiences and forge aliases.
-
 import (
 	"context"
 	"encoding/json"
@@ -169,8 +167,6 @@ func (r *ProjectsRepo) UpdatePublishedServiceExposure(
 	return r.GetPublishedService(ctx, serviceID)
 }
 
-// -- Repository mandates -----------------------------------------------------
-
 func scanMandate(row pgx.Row) (domain.RepositoryMandate, error) {
 	var (
 		m         domain.RepositoryMandate
@@ -188,7 +184,6 @@ func scanMandate(row pgx.Row) (domain.RepositoryMandate, error) {
 }
 
 func (r *ProjectsRepo) SetRepositoryMandate(ctx context.Context, m domain.RepositoryMandate) (domain.RepositoryMandate, error) {
-	// Revoke any previous active mandate on this repository.
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE repository_mandates
 		SET revoked_at = $1, revoked_by = $2

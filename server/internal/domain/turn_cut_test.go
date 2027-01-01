@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// cutWindow: "stated" is a window whose reset the tool gave, "default" one Odea
-// defaulted after a refusal, "backoff" a pause curve; any other is a connector reading.
 func cutWindow(kind string, resets time.Time, now time.Time) QuotaWindow {
 	full := 100.0
 	w := QuotaWindow{ToolAccountID: 1, WindowName: "5h", Utilization: &full, ResetsAt: &resets, MeasuredAt: now, Source: "connector"}
@@ -28,19 +26,16 @@ func TestTurnCutResetsAtOnlyTrustsAStatedTime(t *testing.T) {
 	if got := TurnCutResetsAt([]QuotaWindow{cutWindow("stated", soon, now)}, nil, now); got == nil || !got.Equal(soon) {
 		t.Fatalf("a stated reset must be returned, got %v", got)
 	}
-	// The default Odea writes after a refusal is "in 5 minutes": not a statement.
 	if got := TurnCutResetsAt([]QuotaWindow{cutWindow("default", soon, now)}, nil, now); got != nil {
 		t.Fatalf("Odea's own default must not count, got %v", got)
 	}
 	if got := TurnCutResetsAt([]QuotaWindow{cutWindow("backoff", soon, now)}, nil, now); got != nil {
 		t.Fatalf("a pause curve must not count, got %v", got)
 	}
-	// One blocking window without a stated time makes the whole time unknown.
 	mixed := []QuotaWindow{cutWindow("stated", soon, now), cutWindow("backoff", soon, now)}
 	if got := TurnCutResetsAt(mixed, nil, now); got != nil {
 		t.Fatalf("mixed windows: got %v, want unknown", got)
 	}
-	// The latest of several stated resets: the session is free when all are.
 	later := now.Add(8 * time.Minute)
 	two := []QuotaWindow{cutWindow("connector", soon, now), cutWindow("connector", later, now)}
 	if got := TurnCutResetsAt(two, nil, now); got == nil || !got.Equal(later) {
@@ -91,7 +86,6 @@ func TestLeftAccountsTriedHoldsTheLastDayOnly(t *testing.T) {
 	if len(got) != 2 || got[0].Account != 1 || got[1].Account != 2 || got[0].Model != "" {
 		t.Fatalf("got %+v, want whole accounts 1 and 2", got)
 	}
-	// Many accounts left: no cap, each one is out.
 	var many []LeftAccount
 	for i := int64(1); i <= 6; i++ {
 		many = append(many, LeftAccount{AccountID: i, LeftAt: now.Add(-time.Minute)})

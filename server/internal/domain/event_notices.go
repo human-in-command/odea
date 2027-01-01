@@ -86,8 +86,6 @@ func (WakeEvent) Kind() EventKind { return EventKindWake }
 func (WakeEvent) threadEvent()    {}
 
 func (e WakeEvent) Required() error {
-	// A line that is not one of a wake-up's own (a resume after a usage limit) has
-	// no occurrence number, only the cause that says why it was written.
 	if !e.HasNumber && strings.TrimSpace(e.Cause) == "" {
 		return ErrIncompleteEvent
 	}
@@ -121,10 +119,8 @@ type WaitingTurnEvent struct {
 func (WaitingTurnEvent) Kind() EventKind { return EventKindWaitingTurn }
 func (WaitingTurnEvent) threadEvent()    {}
 
-// Required verifies WaitingTurnEvent (an empty payload is allowed and kept as nil).
 func (WaitingTurnEvent) Required() error { return nil }
 
-// SecretForHumanEvent records an encrypted secret entrusted for a human.
 type SecretForHumanEvent struct {
 	Actor       EventActor `json:"actor"`
 	ExpiresAt   string     `json:"expires_at,omitempty"`
@@ -137,7 +133,6 @@ type SecretForHumanEvent struct {
 func (SecretForHumanEvent) Kind() EventKind { return EventKindSecretForHuman }
 func (SecretForHumanEvent) threadEvent()    {}
 
-// Required verifies that SecretForHumanEvent carries a secret ID and a label.
 func (e SecretForHumanEvent) Required() error {
 	if !e.HasSecretID || strings.TrimSpace(e.Label) == "" {
 		return ErrIncompleteEvent

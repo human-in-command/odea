@@ -64,7 +64,6 @@ func (e ClosedEvent) Required() error {
 	return nil
 }
 
-// ClosedColdEvent records automatic thread closure after inactivity.
 type ClosedColdEvent struct {
 	Days     int    `json:"days"`
 	DaysText string `json:"days_text,omitempty"`
@@ -83,13 +82,11 @@ func (e ClosedColdEvent) Required() error {
 	return nil
 }
 
-// CancelledWakeupItem names a wake-up cancelled when a thread closes without agents.
 type CancelledWakeupItem struct {
 	Number int    `json:"number"`
 	Start  string `json:"start"`
 }
 
-// ClosedNoAgentEvent records automatic thread closure when no active agents remain.
 type ClosedNoAgentEvent struct {
 	Reason  string                `json:"reason,omitempty"`
 	Wakeups []CancelledWakeupItem `json:"wakeups"`
@@ -127,7 +124,6 @@ type RenamedEvent struct {
 func (RenamedEvent) Kind() EventKind { return EventKindRenamed }
 func (RenamedEvent) threadEvent()    {}
 
-// Required verifies that RenamedEvent is not an access change and has its required fields.
 func (e RenamedEvent) Required() error {
 	if e.HasAccess {
 		return ErrIncompleteEvent
@@ -144,7 +140,6 @@ func (e RenamedEvent) Required() error {
 	return nil
 }
 
-// MandateEvent records the transfer or holding of the human speaking mandate.
 type MandateEvent struct {
 	Actor        EventActor `json:"actor"`
 	HumanSpokeAt string     `json:"human_spoke_at,omitempty"`

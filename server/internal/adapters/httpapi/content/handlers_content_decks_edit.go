@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// handleEditDeck is PATCH .../decks/{document_id}: it sets or removes the question of a
-// deck. The question is the only field a deck takes here.
 func (h *Handler) handleEditDeck(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
@@ -50,8 +48,6 @@ func (h *Handler) handleEditDeck(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// deckQuestionFromPatch reads the body of a deck edit: only "question", a string, or
-// null to remove it.
 func deckQuestionFromPatch(body map[string]json.RawMessage) (*string, error) {
 	for name := range body {
 		if name != "question" {

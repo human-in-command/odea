@@ -2,8 +2,6 @@ package domain
 
 import "time"
 
-// LevelsPanelLaunch is one recent session launch of the levels panel (handoffs
-// are listed apart). Level is "" when a model was imposed.
 type LevelsPanelLaunch struct {
 	ActionID       int64
 	At             time.Time
@@ -17,8 +15,6 @@ type LevelsPanelLaunch struct {
 	SessionID      *int64
 }
 
-// LevelsPanelHandoff is one recent completed handoff of the levels panel.
-// SessionID is the successor; ThreadID, the open thread it was last active in.
 type LevelsPanelHandoff struct {
 	HandoffID  int64
 	At         time.Time

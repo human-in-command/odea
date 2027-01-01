@@ -12,9 +12,6 @@ import (
 	sessionports "odea/server/internal/ports/session"
 )
 
-// GetSessionMinuteDetail loads the activity minutes and the handoff and sleep
-// events of one session over [from, to). Found is false when the session is not
-// the owner's.
 func (r *SessionRepo) GetSessionMinuteDetail(
 	ctx context.Context,
 	ownerUserID, sessionID int64,
@@ -98,9 +95,6 @@ func (r *SessionRepo) GetSessionMinuteDetail(
 	return out, nil
 }
 
-// handoffMinuteEvents maps one handoff row to the events it put on the session's
-// timeline: a handoff leaves at its completion or fails when abandoned; a warm
-// hibernation sleeps when requested and wakes when it completes.
 func handoffMinuteEvents(id int64, trigger string, requested time.Time, done, abandoned *time.Time, successor *int64) []sessionports.SessionHandoffEventRow {
 	ev := func(kind string, at time.Time, target *int64) sessionports.SessionHandoffEventRow {
 		return sessionports.SessionHandoffEventRow{HandoffID: id, Kind: kind, At: at.UTC(), TargetSessionID: target}

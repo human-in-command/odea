@@ -32,7 +32,6 @@ type agentBlockPatchRequest struct {
 	Keep bool `json:"keep" api:"default=false"`
 }
 
-// onlyPlaces tells that the call changes nothing but the block's place.
 func (b blockPatchRequest) onlyPlaces() bool {
 	return b.Content == nil && b.Caption == nil && b.Attachment == nil && b.Choices == nil && b.Recommended == nil
 }
@@ -102,7 +101,6 @@ func (h *Handler) patchBlock(w http.ResponseWriter, r *http.Request, body agentB
 	httpx.WriteJSON(w, http.StatusOK, apiv3.BlockEditedResponse{BlockResponse: blk, HumanSeesChangeNow: seesNow, Warnings: append(warnings, writerWarnings...)})
 }
 
-// editBlock applies one block edit through the content service.
 func (h *Handler) editBlock(ctx context.Context, actor domain.Actor, threadID, blockID int64, body agentBlockPatchRequest, onOtherWriter func(domain.Block)) error {
 	actorAgentID, actorSessionID, _, err := h.LookupDeckActor(ctx, actor)
 	if err != nil {
@@ -131,8 +129,6 @@ func (h *Handler) editBlock(ctx context.Context, actor domain.Actor, threadID, b
 	})
 }
 
-// recommendedFromPatch reads the 'recommended' field of a block edit: an integer, or
-// null to remove it. nil means the field is absent or null.
 func recommendedFromPatch(raw json.RawMessage) (*int, error) {
 	if raw == nil {
 		return nil, nil

@@ -11,8 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestDataMarksMigration000038 upgrades a database in use: no mark appears, and the
-// migration can run twice. It then reads the marks back.
 func TestDataMarksMigration000038(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

@@ -8,9 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Cognitive tier levels: parsing, spawn choice checks and max-level approvals.
-
-// Orchestration refusal codes aligned with the API v3 contract.
 const (
 	CodeHumanApprovalRequired apiv3.RefusalCode = "human_approval_required"
 	CodeApprovalNotFound      apiv3.RefusalCode = "approval_not_found"
@@ -29,10 +26,8 @@ const (
 )
 
 var (
-	// AllLevelRanks lists the five canonical cognitive tier ranks in ascending order.
 	AllLevelRanks = []int{BasicRank, StandardRank, AdvancedRank, ExpertRank, MaxRank}
 
-	// LevelRoles maps canonical arbitration ranks to their cognitive tier slugs.
 	LevelRoles = map[int]string{
 		BasicRank:    "basic",
 		StandardRank: "standard",
@@ -57,9 +52,6 @@ var (
 	descendingEfforts = []string{"xhigh", "high", "medium", "low"}
 )
 
-// ParseLevel converts a cognitive tier slug (basic, standard, advanced, expert,
-// max, or numeric rank 10..50) into its canonical integer rank.
-// Returns (0, nil) when raw is blank, or a 422 Refusal when unrecognized.
 func ParseLevel(raw string) (int, *Refusal) {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	if s == "" {
@@ -76,12 +68,8 @@ func ParseLevel(raw string) (int, *Refusal) {
 	)
 }
 
-// CheckLevelWithoutExplicitChoice refuses a launch or handoff that names a
-// level together with an explicit model. The level only steers Odea's
-// arbitration, which an explicit model bypasses: accepting both would run the
-// named model while the caller believes it got the requested tier. A tool may
-// come with a level: Odea then picks the model among those of that tool. A
-// model that is the tool's own pick ("auto", "default") is no explicit model.
+// The level only steers Odea's arbitration, which an explicit model bypasses: accepting both would run the named model while the caller believes it got the requested tier.
+// A tool's own pick ("auto", "default") is no explicit model.
 func CheckLevelWithoutExplicitChoice(level, tool, model string) *Refusal {
 	if strings.TrimSpace(level) == "" {
 		return nil
@@ -107,9 +95,7 @@ func OneLine(text string, max int) string {
 	return t
 }
 
-// CheckSpawnChoice is the pre-flight of a spawn asked by an agent (a 409, nothing starts): it
-// must say the level it wants, or why it imposes a tool, a model or an effort. A human
-// launching from the interface, a liaison and any session Odea opens itself are never asked.
+// A human launching from the interface, a liaison and any session Odea opens itself are never asked.
 // `--approved-by` (max level) answers the second question.
 func CheckSpawnChoice(actor Actor, liaison bool, level, tool, model, effort, because string, approvedBy int64) *Refusal {
 	if actor.Kind != ActorSession || liaison {
@@ -137,9 +123,7 @@ func CheckSpawnChoice(actor Actor, liaison bool, level, tool, model, effort, bec
 	)
 }
 
-// CheckIsolationSupported refuses a worktree isolation for a tool that cannot
-// honor it: only claude-code isolates a spawned session in a worktree, the
-// other tools would start on the project and write in it.
+// Only claude-code isolates a spawned session in a worktree: other tools would start on the project and write in it.
 func CheckIsolationSupported(tool, isolation string) *Refusal {
 	if !strings.EqualFold(strings.TrimSpace(isolation), "worktree") || ToolSupportsIsolation(tool) {
 		return nil
@@ -156,26 +140,19 @@ func CheckIsolationSupported(tool, isolation string) *Refusal {
 // launch may be: an old remark cannot be replayed as a fresh approval.
 const MaxLevelApprovalWindow = 24 * time.Hour
 
-// LaunchApproval is the human message an agent cites (--approved-by) to
-// launch the max tier, with the facts the approval check needs. Found is
-// false when the message does not exist or is outside the launcher's scope.
 type LaunchApproval struct {
-	MessageID     int64
-	ThreadID      int64
-	Found         bool
-	Kind          string
-	AuthorIsHuman bool
-	// AuthoredBySession is true when a session wrote the message: a human
-	// author never writes through a session.
+	MessageID             int64
+	ThreadID              int64
+	Found                 bool
+	Kind                  string
+	AuthorIsHuman         bool
 	AuthoredBySession     bool
 	AuthorUserID          int64
 	CreatedAt             time.Time
 	Deleted               bool
 	Withdrawn             bool
 	LauncherIsParticipant bool
-	// LauncherJoinedBefore is true when the launcher was already a
-	// participant of the thread when the human wrote: the message was
-	// addressed to it, not found afterwards.
+	// True when the human wrote, the launcher was already a participant: the message was addressed to it, and that cannot be found afterwards.
 	LauncherJoinedBefore bool
 	// AlreadyUsed is true when the message already approved a launch or a
 	// handoff: one message approves one max launch.
@@ -185,9 +162,7 @@ type LaunchApproval struct {
 	IsAutomaticAnswer bool
 }
 
-// RequiresMaxLevelApproval reports whether a launch at these ranks needs an
-// explicit human approval: the max tier is never chosen on an agent's own
-// initiative. Human operators and platform admins launch it directly.
+// The max tier is never chosen on an agent's own initiative; human operators and platform admins launch it directly.
 func RequiresMaxLevelApproval(actor Actor, ranks ...int) bool {
 	if actor.Kind == ActorOperator || actor.CanAdmin() {
 		return false
@@ -200,10 +175,6 @@ func RequiresMaxLevelApproval(actor Actor, ranks ...int) bool {
 	return false
 }
 
-// CheckLevelPermission is the pre-flight guardrail on the max tier (rank 50)
-// for an actor that is not a human operator: without a cited approval it
-// returns 409 human_approval_required; with one, it delegates to
-// CheckMaxLevelApproval. Other ranks always pass.
 func CheckLevelPermission(actor Actor, rank int, approval *LaunchApproval, now time.Time) *Refusal {
 	if !RequiresMaxLevelApproval(actor, rank) {
 		return nil
@@ -218,12 +189,7 @@ func CheckLevelPermission(actor Actor, rank int, approval *LaunchApproval, now t
 	return CheckMaxLevelApproval(actor, *approval, now)
 }
 
-// CheckMaxLevelApproval validates the human message an agent cites to launch
-// the max tier: authored by a human who owns the launching session, in a
-// thread where the launcher participated before the message was written,
-// neither a system line, an automatic answer nor written through a session, neither deleted nor
-// withdrawn, younger than MaxLevelApprovalWindow, and not spent yet. A message
-// outside the launcher's scope answers 404 so its existence is not leaked.
+// A message outside the launcher's scope answers 404 so that its existence is not leaked.
 func CheckMaxLevelApproval(actor Actor, a LaunchApproval, now time.Time) *Refusal {
 	if !a.Found || !a.LauncherIsParticipant {
 		return NotFound(
@@ -273,8 +239,6 @@ func CheckMaxLevelApproval(actor Actor, a LaunchApproval, now time.Time) *Refusa
 	return nil
 }
 
-// ApprovalAlreadyUsed is the refusal for an approval message already spent
-// on a max launch or handoff.
 func ApprovalAlreadyUsed(messageID int64) *Refusal {
 	return Conflict(
 		CodeApprovalAlreadyUsed,

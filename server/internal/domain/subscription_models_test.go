@@ -28,23 +28,21 @@ func TestSubscriptionModelsAreShared(t *testing.T) {
 		subscribed(1, "s1", `["auto",{"id":"a","default":true},{"id":"f","label":"F (NO ZDR)"}]`, now),
 		subscribed(2, "s1", `[{"id":"auto","default":true}]`, now),
 		subscribed(3, "s1", `["f","b"]`, now),
-		subscribed(4, "s2", `["auto"]`, now),                                   // another account of the provider
-		subscribed(5, "", `["auto"]`, now),                                     // account not known
-		subscribed(6, "s1", `["withdrawn"]`, now.Add(-8*24*time.Hour)),         // a machine left off
-		{ID: 7, Tool: "cursor-agent", Capabilities: []byte(`not even a JSON`)}, // unreadable
+		subscribed(4, "s2", `["auto"]`, now),
+		subscribed(5, "", `["auto"]`, now),
+		subscribed(6, "s1", `["withdrawn"]`, now.Add(-8*24*time.Hour)),
+		{ID: 7, Tool: "cursor-agent", Capabilities: []byte(`not even a JSON`)},
 	})
 	for i, want := range []string{"auto a f b", "auto a f b", "f b a", "auto", "auto", "withdrawn a f b"} {
 		if ids := sharedIDs(got[i]); ids != want {
 			t.Errorf("machine %d: %q, want %q", i+1, ids, want)
 		}
 	}
-	// What one machine declares as not ZDR is not ZDR on the others.
 	for _, i := range []int{1, 2} {
 		if !modelNotZDR(got[i].Capabilities, "f") {
 			t.Errorf("machine %d lost the ZDR mark of f", i+1)
 		}
 	}
-	// A default stays the one of its machine.
 	if s := string(got[2].Capabilities); strings.Contains(s, "default") {
 		t.Errorf("a default was lent: %s", s)
 	}
@@ -66,7 +64,6 @@ func TestSharingLeavesItsInputAlone(t *testing.T) {
 	}
 }
 
-// A machine that only knows `auto` picks by level like the others of its subscription.
 func TestSharedModelsServeLevels(t *testing.T) {
 	now := time.Date(2026, 1, 8, 12, 0, 0, 0, time.UTC)
 	got := ShareSubscriptionModels([]Installation{

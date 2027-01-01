@@ -6,14 +6,10 @@ import (
 	"time"
 )
 
-// Models belong to the subscription: the list one machine read serves every machine of
-// the owner on the same subscription. A connector that knows its tool's subscription
-// declares it (capabilities "subscription", a fingerprint of the account); without it, a
-// machine keeps its own list. The account an installation is linked to is not enough: that
-// link is made per provider, and two accounts of one provider must never mix.
+// The account an installation is linked to is not enough: that link is made per provider,
+// and two accounts of one provider must never mix.
 
-// sharedModelsMaxAge is how much older than the latest list of its subscription a list may
-// be and still be lent: a machine left off must not bring back withdrawn models for good.
+// A machine left off must not bring back withdrawn models for good.
 const sharedModelsMaxAge = 7 * 24 * time.Hour
 
 type modelEntry struct {
@@ -28,10 +24,8 @@ type subscriptionModels struct {
 	latest time.Time
 }
 
-// ShareSubscriptionModels returns the installations of one owner with, for each, the models
-// of its subscription: its own first, then those the other machines declare. A model one of
-// them declares as not ZDR is not ZDR for all. The tool's own pick ("auto") is never lent,
-// nor which model is a machine's default.
+// A model one machine declares as not ZDR is not ZDR for all.
+// The tool's own pick ('auto') is never lent, nor which model is a machine's default.
 func ShareSubscriptionModels(insts []Installation) []Installation {
 	out := append([]Installation(nil), insts...)
 	docs := make([]map[string]json.RawMessage, len(out))
@@ -44,7 +38,6 @@ func ShareSubscriptionModels(insts []Installation) []Installation {
 		if sub == "" {
 			continue
 		}
-		// The whole document, rewritten below with the lent models.
 		var doc map[string]json.RawMessage
 		if json.Unmarshal(inst.Capabilities, &doc) != nil {
 			continue

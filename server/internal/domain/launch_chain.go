@@ -9,22 +9,15 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Launch chain (#1007): when the first turn of a launch fails on a subscription,
-// Odea launches again on the next one of the normal choice. The chain is a linked
-// list of actions (ParentActionID); each action's parameters carry the accumulated
-// "tried" list, so no other state is needed.
+// Launch chain (#1007): each action links to its parent (ParentActionID), and its parameters carry the accumulated 'tried' list.
+// No other state is needed.
 const (
-	// ChoiceOdea marks a launch whose tool and model Odea chose (a level was
-	// asked, nothing imposed). Only such a launch is retried on another
-	// subscription.
+	// Only a launch that Odea chose (a level was asked, nothing imposed) is retried on another subscription.
 	ChoiceOdea = "odea"
-	// ChoiceRequester marks a launch whose tool, model, effort or account the
-	// requester imposed. An older action without the field counts as this one.
+	// An older action without the field counts as requester, so it is never retried.
 	ChoiceRequester = "requester"
 )
 
-// LaunchChoice reports who chose the launch's tool and model: the requester as
-// soon as it gave a tool, a model, an effort or an account; Odea otherwise.
 func LaunchChoice(tool, model, effort string, accountGiven bool) string {
 	if strings.TrimSpace(tool) != "" || strings.TrimSpace(model) != "" ||
 		strings.TrimSpace(effort) != "" || accountGiven {
@@ -33,8 +26,7 @@ func LaunchChoice(tool, model, effort string, accountGiven bool) string {
 	return ChoiceOdea
 }
 
-// chainParams are the parts of an action's parameters the chain reads. Each stays
-// raw: a value of the wrong type is lost alone, never with the rest.
+// Each field stays raw: a value of the wrong type is lost alone, never with the rest.
 type chainParams struct {
 	Choice   json.RawMessage `json:"choice"`
 	Model    json.RawMessage `json:"model"`
@@ -43,7 +35,6 @@ type chainParams struct {
 	Tried    json.RawMessage `json:"tried"`
 }
 
-// readChainParams reads nothing from parameters that are not an object.
 func readChainParams(params []byte) chainParams {
 	var p chainParams
 	if err := json.Unmarshal(params, &p); err != nil {
@@ -52,7 +43,6 @@ func readChainParams(params []byte) chainParams {
 	return p
 }
 
-// rawValue reads one value, zero when it is absent or of another type.
 func rawValue[T any](raw json.RawMessage) T {
 	var value T
 	if err := json.Unmarshal(raw, &value); err != nil {
@@ -62,9 +52,6 @@ func rawValue[T any](raw json.RawMessage) T {
 	return value
 }
 
-// ChoiceOfParams reads the choice fact from action parameters, written before
-// the resolution. An action without the field (older) counts as requester: no
-// retry for it.
 func ChoiceOfParams(params []byte) string {
 	if rawValue[string](readChainParams(params).Choice) == ChoiceOdea {
 		return ChoiceOdea
@@ -72,9 +59,6 @@ func ChoiceOfParams(params []byte) string {
 	return ChoiceRequester
 }
 
-// RetryableFirstTurnFailure reports whether a failed first turn may launch again
-// on another subscription (#1007): the kinds quota, model_gone, network and
-// sign_in, and only when the requester had let Odea choose (choice "odea").
 func RetryableFirstTurnFailure(kind apiv3.TurnFailureKind, choice string) bool {
 	if choice != ChoiceOdea {
 		return false
@@ -86,22 +70,14 @@ func RetryableFirstTurnFailure(kind apiv3.TurnFailureKind, choice string) bool {
 	return false
 }
 
-// ChainAliveMaxAge bounds how long a launch chain counts as alive without a
-// finished first turn. Some tools never record a token request, so the age is
-// the backstop (#1007 C).
+// Some tools never record a token request, so the age is the backstop (#1007 C).
 const ChainAliveMaxAge = 10 * time.Minute
 
-// FirstTurnOver reports whether a session's first turn is over: as soon as the
-// session has written a message or recorded a token request. One single
-// definition, shared by the 409, the relay's ChainRunning and the
-// duplicate-relaunch rule's NeverWorked (#1007).
+// One single definition, shared by the 409, the relay's ChainRunning and the duplicate-relaunch rule's NeverWorked (#1007).
 func FirstTurnOver(wroteMessage bool, tokenRequests int64) bool {
 	return wroteMessage || tokenRequests > 0
 }
 
-// ChainAlive reports whether a launch chain is still alive at now: its first turn
-// is not over, and the start — the session's, or the launch request's when no
-// session declared yet — is less than ChainAliveMaxAge ago.
 func ChainAlive(firstTurnOver bool, startedAt, now time.Time) bool {
 	if firstTurnOver {
 		return false
@@ -109,8 +85,6 @@ func ChainAlive(firstTurnOver bool, startedAt, now time.Time) bool {
 	return now.Sub(startedAt) < ChainAliveMaxAge
 }
 
-// ChainRetryTargetAllowed is the chain's last barrier (#1007 A): a retry must
-// have a target account, and that account must not be in the tried list.
 func ChainRetryTargetAllowed(accountID *int64, tried []TriedAttempt) bool {
 	if accountID == nil || *accountID <= 0 {
 		return false
@@ -118,9 +92,6 @@ func ChainRetryTargetAllowed(accountID *int64, tried []TriedAttempt) bool {
 	return !TriedExcludes(tried, *accountID, "")
 }
 
-// NoChainCandidateLeft is the refusal a retry's planning returns when the
-// arbitration finds no candidate among the subscriptions not yet tried: the chain
-// stops and the failure is said as usual (#1007 A).
 func NoChainCandidateLeft(role string) *Refusal {
 	roleText := strings.TrimSpace(role)
 	if roleText == "" {
@@ -133,11 +104,6 @@ func NoChainCandidateLeft(role string) *Refusal {
 	)
 }
 
-// ChainBusyRefusal builds the 409 returned when the same requester asks for the
-// same role in the same thread while a launch chain is still alive (#1007 C): a
-// launch of the chain is requested, or its session has not finished its first
-// turn. The explicit confirmation flag (confirm=true) passes, as for the other
-// 409s; the refusal says so.
 func ChainBusyRefusal(act Action, role string) *Refusal {
 	tool, model := ParamsToolModel(act.Parameters)
 	what := strings.TrimSpace(tool)
@@ -169,9 +135,7 @@ func ParamsToolModel(params []byte) (string, string) {
 	return rawValue[string](p.Tool), rawValue[string](p.Model)
 }
 
-// TriedAttempt is one attempt of a launch chain: the account, plus the model when
-// the failure was model_gone — the account still works then, so another model of
-// it may be tried. An empty model excludes the whole account.
+// After model_gone the account still works, so another model of it may be tried; an empty model excludes the whole account.
 type TriedAttempt = apiv3.LaunchTriedAttempt
 
 func TriedOfParams(params []byte) []TriedAttempt {
@@ -192,8 +156,6 @@ func TriedOfParams(params []byte) []TriedAttempt {
 	return out
 }
 
-// AppendTried returns the tried list with one attempt added: the whole account
-// after a quota, network or sign-in failure, only the model after model_gone.
 func AppendTried(tried []TriedAttempt, accountID int64, model string, modelGone bool) []TriedAttempt {
 	attempt := TriedAttempt{Account: accountID}
 	if modelGone {
@@ -202,9 +164,6 @@ func AppendTried(tried []TriedAttempt, accountID int64, model string, modelGone 
 	return append(tried, attempt)
 }
 
-// TriedExcludes reports whether a candidate (account, model) was already tried in
-// the chain: an entry with an empty model excludes the whole account, a model_gone
-// entry only its own model.
 func TriedExcludes(tried []TriedAttempt, accountID int64, model string) bool {
 	for _, t := range tried {
 		if t.Account != accountID {
@@ -217,9 +176,6 @@ func TriedExcludes(tried []TriedAttempt, accountID int64, model string) bool {
 	return false
 }
 
-// FilterAccountsForTried drops the accounts tried at the account level (an entry
-// with an empty model). Model-level entries (model_gone) keep their account: it
-// still works, another model of it may be tried.
 func FilterAccountsForTried(accounts []ToolAccount, tried []TriedAttempt) []ToolAccount {
 	if len(tried) == 0 {
 		return accounts
@@ -242,10 +198,6 @@ func FilterAccountsForTried(accounts []ToolAccount, tried []TriedAttempt) []Tool
 	return out
 }
 
-// FilterInstallationsForTried applies the tried list to the installations' account
-// links: an account-level entry removes the whole link (the account is out, but
-// another account of the same provider stays); a model-level entry removes only
-// that model from the link's declared list.
 func FilterInstallationsForTried(installations []Installation, tried []TriedAttempt) []Installation {
 	if len(tried) == 0 {
 		return installations
@@ -270,7 +222,6 @@ func FilterInstallationsForTried(installations []Installation, tried []TriedAtte
 		cp := inst
 		cp.Accounts = filterInstallationAccounts(inst.Accounts, dropAcc, dropModel)
 		if len(inst.Accounts) > 0 && len(cp.Accounts) == 0 {
-			// Every link of this installation was tried: it leaves the snapshot.
 			continue
 		}
 		if len(inst.Accounts) == 0 && inst.ToolAccountID != nil && dropAcc[*inst.ToolAccountID] {
@@ -328,11 +279,7 @@ func filterDeclaredModels(raw []byte, drop map[string]bool) []byte {
 	return out
 }
 
-// FilterModelsForTried keeps a model only when an installation of the machine is
-// still linked to a non-tried account of its provider that declares the model: an
-// account that exists but no installation of this machine uses is not a candidate
-// (#1007). accounts and installations are the tried-filtered views; the tried list
-// decides what "non-tried" means.
+// An account that exists but no installation of this machine uses is not a candidate (#1007).
 func FilterModelsForTried(models []AvailableModel, accounts []ToolAccount, installations []Installation, tried []TriedAttempt) []AvailableModel {
 	if len(tried) == 0 || len(models) == 0 {
 		return models
@@ -362,10 +309,6 @@ func FilterModelsForTried(models []AvailableModel, accounts []ToolAccount, insta
 	return out
 }
 
-// modelServableOnMachine reports whether some installation of the machine links the
-// model's subscription (or provider when unbound) to an account that was not tried
-// at account level and did not try this exact model (model_gone), and that still
-// declares the model.
 func modelServableOnMachine(m AvailableModel, installations []Installation, accByID map[int64]ToolAccount, triedModel map[int64]map[string]bool) bool {
 	prov := strings.ToLower(strings.TrimSpace(m.Account))
 	tool := strings.ToLower(strings.TrimSpace(m.Tool))
@@ -423,11 +366,8 @@ func declaresModel(raw []byte, modelID string) bool {
 	return false
 }
 
-// RefusalEntry is one subscription a launch chain was refused by, with the cause.
 type RefusalEntry = apiv3.LaunchRefusalEntry
 
-// RefusalsOfParams reads the accumulated refusals of a launch chain from action
-// parameters.
 func RefusalsOfParams(params []byte) []RefusalEntry {
 	var out []RefusalEntry
 	for _, raw := range rawValue[[]json.RawMessage](readChainParams(params).Refusals) {
@@ -447,13 +387,10 @@ func RefusalsOfParams(params []byte) []RefusalEntry {
 	return out
 }
 
-// AppendRefusal returns the refusals list with one entry added.
 func AppendRefusal(list []RefusalEntry, provider, label, cause string) []RefusalEntry {
 	return append(list, RefusalEntry{Provider: strings.TrimSpace(provider), Label: strings.TrimSpace(label), Cause: strings.TrimSpace(cause)})
 }
 
-// FormatRefusalList renders the chain's refusals for a server-side line:
-// "grok refused: quota exhausted, openrouter refused: network".
 func FormatRefusalList(list []RefusalEntry) string {
 	parts := make([]string, 0, len(list))
 	for _, r := range list {
@@ -470,8 +407,6 @@ func FormatRefusalList(list []RefusalEntry) string {
 	return strings.Join(parts, ", ")
 }
 
-// FormatChainStart renders the start line's chain note: "started with openrouter;
-// grok refused: quota exhausted".
 func FormatChainStart(currentProvider string, list []RefusalEntry) string {
 	s := "started with " + strings.TrimSpace(currentProvider)
 	if formatted := FormatRefusalList(list); formatted != "" {

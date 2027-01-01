@@ -16,9 +16,9 @@ import (
 )
 
 var (
-	loginLinkTimeout = 30 * time.Second // the link must appear
-	loginTimeout     = 11 * time.Minute // beyond it, give up (Odea expires after 10 min without a code)
-	loginAfterCode   = 90 * time.Second // the code pasted, the command concludes
+	loginLinkTimeout = 30 * time.Second
+	loginTimeout     = 11 * time.Minute
+	loginAfterCode   = 90 * time.Second
 )
 
 var loginHosts = []string{"accounts.google.com"}

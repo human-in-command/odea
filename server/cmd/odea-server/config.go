@@ -57,12 +57,9 @@ type config struct {
 	SessionExpireAfter        time.Duration
 	StuckSessionThreshold     time.Duration
 	GoalReviewRefuseAt        int
-	// Location is the instance time zone (ODEA_TIMEZONE, default UTC).
-	Location *time.Location
+	Location                  *time.Location
 }
 
-// envDuration reads a duration from the environment, or returns def when the
-// variable is unset.
 func envDuration(getenv func(string) string, key string, def time.Duration) (time.Duration, error) {
 	raw := getenv(key)
 	if raw == "" {
@@ -101,8 +98,6 @@ func envCount(getenv func(string) string, key string, def int) (int, error) {
 	return parsed, nil
 }
 
-// validateServerOptions checks the execution mode, the deployment profile and
-// the duration options, reporting the first problem found.
 func validateServerOptions(modeRaw, profileRaw string, shutdown, workerFast, sessionExpiry, stuckThreshold time.Duration) (runMode, deployProfile, error) {
 	mode := runMode(modeRaw)
 	switch mode {
@@ -270,7 +265,6 @@ func readS3Settings(getenv func(string) string) s3EnvSettings {
 	}
 }
 
-// secretKeySettings are the content key settings, read from the environment only.
 type secretKeySettings struct {
 	active, activeID, former  string
 	contentEncryption         domain.ContentEncryptionMode

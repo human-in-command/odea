@@ -10,8 +10,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// adminEnrollmentsWindow parses the state filter (default "pending") and the
-// limit (default 50, clamped to [1, 200]) of the enrollments list.
 func adminEnrollmentsWindow(r *http.Request) (stateFilter string, limit int) {
 	stateFilter = strings.TrimSpace(r.URL.Query().Get("state"))
 	if stateFilter == "" {
@@ -27,9 +25,6 @@ func adminEnrollmentsWindow(r *http.Request) (stateFilter string, limit int) {
 	return stateFilter, limit
 }
 
-// loadAdminEnrollments reads the enrollments from UI.ListAdminEnrollments when
-// a database pool is configured, or from UI.GetForYou when DB is nil (matching
-// the previous no-database fallback).
 func (h *Handler) loadAdminEnrollments(ctx context.Context, actor domain.Actor, stateFilter string, limit int, now time.Time) ([]httpx.EnrollmentJSON, error) {
 	items := make([]httpx.EnrollmentJSON, 0)
 	if h.deps.UI == nil {

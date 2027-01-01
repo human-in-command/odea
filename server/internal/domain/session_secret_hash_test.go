@@ -12,8 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// fixedSecret returns a well-formed secret built from fixed bytes, so the test
-// does not depend on the random source.
 func fixedSecret(t *testing.T) apiv3.SessionSecret {
 	t.Helper()
 	secret, err := apiv3.GenerateSessionSecret(bytes.NewReader(bytes.Repeat([]byte{7}, apiv3.SessionSecretBytes)))
@@ -23,8 +21,6 @@ func fixedSecret(t *testing.T) apiv3.SessionSecret {
 	return secret
 }
 
-// secretPrinters renders value through every path that can reach a log, an
-// error message or the wire. Each entry is checked against the secret material.
 func secretPrinters(t *testing.T, value any) map[string]string {
 	t.Helper()
 	var textLog, jsonLog bytes.Buffer
@@ -82,8 +78,6 @@ func TestSessionSecretHashPlaceholderIsPrinted(t *testing.T) {
 	hash := HashSessionSecret(fixedSecret(t))
 	detail := SessionDetail{Session: Session{ID: 2, SecretHash: hash}}
 
-	// The field is present and shows the placeholder, so a reader can tell a
-	// protected session from an unprotected one.
 	if got := fmt.Sprintf("%+v", detail); !strings.Contains(got, "SecretHash:"+sessionSecretHashRedacted) {
 		t.Errorf("%%+v = %q, want the SecretHash placeholder", got)
 	}

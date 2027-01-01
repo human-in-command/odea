@@ -11,12 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestCacheTTLAndPromptTokensMigration000071 upgrades a populated database to
-// add nullable split cache-write and per-call prompt columns on session_metrics
-// and activity_minutes, verifies pre-existing rows remain NULL, tests single
-// and batch upserts (including same-minute request-weighted merges and NULL
-// preservation), verifies LoadUsageWindowBundle and ListUISessions read them,
-// and verifies re-running the migration is idempotent.
 func TestCacheTTLAndPromptTokensMigration000071(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -188,7 +182,6 @@ func TestCacheTTLAndPromptTokensMigration000071(t *testing.T) {
 		t.Fatalf("ListUISessions = %+v, err=%v", uiRows, err)
 	}
 
-	// Re-run 000071 directly to verify idempotence preserves stored values.
 	body, err := fs.ReadFile(migrations.FS, "000071_cache_ttl_and_prompt_tokens.sql")
 	if err != nil {
 		t.Fatalf("read 000071: %v", err)

@@ -1,5 +1,4 @@
-// Package eventlegacy holds the frozen deterministic EN/FR prose parsers
-// for historical system lines written without structured event_data.
+// Frozen deterministic EN/FR parsers for historical system lines written without structured event_data.
 // No regexp is used, and no new prose patterns are added here.
 package eventlegacy
 
@@ -32,7 +31,6 @@ func CleanQuoted(s string) string {
 	return strings.ReplaceAll(s, `\"`, `"`)
 }
 
-// CleanActor strips legacy operator prefixes and trailing period from an actor string.
 func CleanActor(s string) string {
 	s = strings.TrimSpace(s)
 	s = strings.TrimPrefix(s, "operator ")
@@ -52,8 +50,6 @@ func SplitCommaList(raw string) []string {
 	return out
 }
 
-// StandaloneIndex returns the offset of the first standalone occurrence of tok
-// (bounded by whitespace or string edges), or -1.
 func StandaloneIndex(s, tok string) int {
 	off := 0
 	for {
@@ -78,7 +74,6 @@ func CutToken(s, tok string) (string, string, bool) {
 	return TrimProse(s[:i]), TrimProse(s[i+len(tok):]), true
 }
 
-// CutTokenAny cuts s at the first standalone token among toks (in order).
 func CutTokenAny(s string, toks ...string) (string, string, bool) {
 	for _, tok := range toks {
 		if l, r, ok := CutToken(s, tok); ok {
@@ -88,7 +83,6 @@ func CutTokenAny(s string, toks ...string) (string, string, bool) {
 	return "", "", false
 }
 
-// CutLit cuts a literal prefix, absorbing flexible spacing after it.
 func CutLit(s, lit string) (string, bool) {
 	if !strings.HasPrefix(s, lit) {
 		return "", false
@@ -96,7 +90,6 @@ func CutLit(s, lit string) (string, bool) {
 	return strings.TrimLeft(s[len(lit):], " \t\n\r"), true
 }
 
-// CutLitAny cuts the first matching literal prefix among lits (in order).
 func CutLitAny(s string, lits ...string) (string, bool) {
 	for _, lit := range lits {
 		if r, ok := CutLit(s, lit); ok {
@@ -113,8 +106,6 @@ func CutEndLit(s, lit string) string {
 	return s
 }
 
-// ParseQuotedSpan extracts the first quoted span ('"' or '«' opening, '"' or '»' closing),
-// trimming inner padding, and returns the remainder after it.
 func ParseQuotedSpan(s string) (string, string, bool) {
 	start := strings.IndexAny(s, "\"«")
 	if start < 0 {

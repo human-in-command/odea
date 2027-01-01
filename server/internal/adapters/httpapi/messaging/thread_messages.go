@@ -65,9 +65,6 @@ type messagePageIDs struct {
 	sysHandles, sysBareNames []string
 }
 
-// collectMessagePageIDs gathers the messages, agents and sessions a page of
-// messages refers to: authors, causers, request recipients, reactors, the
-// sessions of entry lines, and the agents a system line names.
 func collectMessagePageIDs(items []domain.Message) messagePageIDs {
 	ids := messagePageIDs{
 		msgIDs:   make([]int64, 0, len(items)),
@@ -91,9 +88,8 @@ func collectMessagePageIDs(items []domain.Message) messagePageIDs {
 	return ids
 }
 
-// addMessage notes the agents and sessions one message refers to: its author
-// and causer, its request recipients, its reactors, and the sessions an entry
-// or departure line speaks of (#943).
+// Notes the agents and sessions a message refers to, including the sessions of entry or
+// departure lines (#943).
 func (ids *messagePageIDs) addMessage(m domain.Message) {
 	addID := func(set map[int64]struct{}, id *int64) {
 		if id != nil && *id > 0 {
@@ -115,7 +111,6 @@ func (ids *messagePageIDs) addMessage(m domain.Message) {
 	}
 }
 
-// nameSystemSessions adds the session names to the event data of the system lines.
 func (h *Handler) nameSystemSessions(ctx context.Context, threadID int64, sessionRefs map[string]string, items []messageItemResponse) {
 	names := h.sessionNames(ctx, threadID, sessionRefs)
 	if len(names) == 0 {
@@ -233,8 +228,6 @@ func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 	return resp, nil
 }
 
-// loadMessagePageContents loads what the messages of a page carry: attachments,
-// files, extras and secrets.
 func (h *Handler) loadMessagePageContents(ctx context.Context, actor domain.Actor, threadID int64, msgIDs []int64, d *messagesPageData) error {
 	timer := httpx.StageTimerFromContext(ctx)
 	if err := h.loadMessageAttachments(ctx, msgIDs, d); err != nil {
@@ -258,8 +251,6 @@ func (h *Handler) loadMessagePageContents(ctx context.Context, actor domain.Acto
 	return nil
 }
 
-// messageRefTexts lists the texts of the items that may hold references: the
-// contents, the summaries and the options.
 func messageRefTexts(items []messageItemResponse) []string {
 	refTexts := make([]string, 0, len(items)*2)
 	for _, it := range items {
@@ -274,8 +265,6 @@ func messageRefTexts(items []messageItemResponse) []string {
 	return refTexts
 }
 
-// applyAvailabilityRefs gives the agents of a team the public reference of
-// their availability.
 func (h *Handler) applyAvailabilityRefs(ctx context.Context, teamID int64, agentIDs []int64, agentsMap map[int64]httpx.AgentIdentityRow) {
 	for id, ref := range h.reads().LookupAgentAvailabilityRefs(ctx, teamID, agentIDs) {
 		if row, ok := agentsMap[id]; ok {

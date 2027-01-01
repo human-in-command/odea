@@ -164,6 +164,25 @@ func (s *Store) settle(tool, key string, apply func(*entryJSON)) error {
 	return s.save(es)
 }
 
+func (s *Store) Claim(tool, key string, session int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entries, err := load(s.cfg.Path)
+	if err != nil || session == 0 {
+		return err
+	}
+	released := false
+	for i := range entries {
+		if entries[i].Session == session && (entries[i].Tool != tool || entries[i].Key != key) {
+			entries[i].Session, released = 0, true
+		}
+	}
+	if !released {
+		return nil
+	}
+	return s.save(entries)
+}
+
 // ByKey returns a copy of the entry for a conversation key.
 func (s *Store) ByKey(tool, key string) (Entry, bool, error) {
 	s.mu.Lock()

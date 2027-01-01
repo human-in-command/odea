@@ -14,9 +14,6 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// A refusal that may be another account's leaves no line in the history of an
-// account, survives what the connector declares, and gives way to the account's own
-// reading. With a single possible account, it is recorded as it always was.
 func TestSharedRefusalStaysOutOfTheQuotaHistory(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 123456789, time.UTC)
 	for _, tc := range []struct {
@@ -97,7 +94,6 @@ func TestSharedRefusalStaysOutOfTheQuotaHistory(t *testing.T) {
 			if left := one(`SELECT count(*) FROM quotas q JOIN tool_accounts ta ON ta.id = q.tool_account_id WHERE q.utilization >= 100 AND ta.key = 'sr-b'`); left != 1 || full() != 1 {
 				t.Fatalf("after the reading of one account: %d full windows, %d on the other, want 1 and 1", full(), left)
 			}
-			// The reading itself is the only line.
 			if got := history(); got != 1 {
 				t.Fatalf("history lines = %d, want the reading alone", got)
 			}

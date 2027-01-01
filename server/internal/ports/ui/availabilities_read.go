@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// UIAvailabilityRow represents a single availability grant with its agent, team, and optional liaison session.
 type UIAvailabilityRow struct {
 	ID               int64
 	AgentID          int64
@@ -24,7 +23,6 @@ type UIAvailabilityRow struct {
 	LiaisonEnded     *time.Time
 }
 
-// UIAvailabilityScopeRow holds the agent and team scope for an availability activity query.
 type UIAvailabilityScopeRow struct {
 	AgentID  int64
 	TeamID   int64
@@ -32,7 +30,6 @@ type UIAvailabilityScopeRow struct {
 	OrgName  string
 }
 
-// UIAnnouncementTakeRow represents a take/release event on a team announcement.
 type UIAnnouncementTakeRow struct {
 	MessageID       int64
 	AgentID         int64
@@ -46,7 +43,6 @@ type UIAnnouncementTakeRow struct {
 	OwnerName       *string
 }
 
-// UIAnnouncementRow represents a team announcement message and its author metadata.
 type UIAnnouncementRow struct {
 	MessageID     int64
 	ThreadID      int64
@@ -60,13 +56,11 @@ type UIAnnouncementRow struct {
 	Excerpt       string
 }
 
-// UITeamMembershipView holds a team's display name and organization name for a verified member.
 type UITeamMembershipView struct {
 	TeamName string
 	OrgName  string
 }
 
-// UITeamAgentRow represents an active agent availability in a team.
 type UITeamAgentRow struct {
 	AvailabilityID   int64
 	AgentID          int64
@@ -81,7 +75,6 @@ type UITeamAgentRow struct {
 	LiaisonEnded     *time.Time
 }
 
-// UIAvailabilitiesReadRepository provides read-only queries for UI availabilities and activity.
 type UIAvailabilitiesReadRepository interface {
 	GetAvailabilityByID(ctx context.Context, userID, availabilityID int64) (UIAvailabilityRow, error)
 	ListAvailabilitiesByUser(ctx context.Context, userID int64) ([]UIAvailabilityRow, error)
@@ -90,7 +83,6 @@ type UIAvailabilitiesReadRepository interface {
 	ListTeamAnnouncements(ctx context.Context, teamID int64) ([]UIAnnouncementRow, error)
 }
 
-// UITeamAgentsRepository reads team membership and active team agent availabilities.
 type UITeamAgentsRepository interface {
 	GetTeamMembershipForAgents(ctx context.Context, teamID, userID int64) (UITeamMembershipView, error)
 	ListActiveTeamAgents(ctx context.Context, teamID int64, now time.Time) ([]UITeamAgentRow, error)

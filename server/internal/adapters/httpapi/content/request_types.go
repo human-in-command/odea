@@ -1,7 +1,6 @@
 package content
 
-// The request bodies of this package that the OpenAPI document describes. The
-// `api` tags carry what a type does not say; see internal/webcontract.
+// The api tags carry what a type does not say; see internal/webcontract.
 
 // choiceBody is the documented object form of a choice; domain.DeckChoice reads it.
 type choiceBody struct {

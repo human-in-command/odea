@@ -6,8 +6,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// noteRelayScope: the scope of a relay enters the list of its conversation, the
-// emptied ones leave it.
 func (a *Agent) noteRelayScope(c *conversation, rel *persistedACPRelay) {
 	if rel == nil || rel.SystemdUnit == "" {
 		return
@@ -22,9 +20,6 @@ func (a *Agent) noteRelayScope(c *conversation, rel *persistedACPRelay) {
 	a.persist()
 }
 
-// endScopes: the conversation is over and its relay cut. `stop`: nobody takes
-// over, what is left in the scopes of its relays is stopped. Returns what to add
-// to the detail of the end.
 func (a *Agent) endScopes(c *conversation, stop bool) string {
 	if !stop {
 		return ""

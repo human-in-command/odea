@@ -12,8 +12,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestCommandUsageMigration000033 upgrades a populated database, runs the
-// migration twice, and checks the totals and the 90-day purge.
 func TestCommandUsageMigration000033(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

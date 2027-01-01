@@ -1,7 +1,5 @@
 package domain
 
-// ReplyTarget is the file a reply answers, the message that holds it, and how
-// far one reader reads that thread.
 type ReplyTarget struct {
 	MessageID     int64
 	ParentID      int64
@@ -11,8 +9,7 @@ type ReplyTarget struct {
 	ParentHidden  bool
 }
 
-// ReplyFile is that file as the reader sees it. Rank and Total count the files
-// of the replied message that are still there: an erased one shifts those after.
+// Rank and Total count the files of the replied message that are still there: an erased one shifts those after.
 type ReplyFile struct {
 	ID           int64
 	ThreadID     int64
@@ -23,10 +20,6 @@ type ReplyFile struct {
 	Total        int
 }
 
-// SeenReplyFile returns the answered file among the replied message's files, or
-// nil when the reader may not learn anything about it: the message is deleted,
-// hidden or before the reader's entry, or the file is erased or not one of its
-// files.
 func SeenReplyFile(t ReplyTarget, files []MessageFile) *ReplyFile {
 	if t.ParentDeleted || t.ParentHidden || t.ParentID < t.ReadsFrom {
 		return nil

@@ -21,9 +21,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestOpenWithoutMeOverHTTPPG opens a thread over POST /api/v3/threads with
-// without_me on real PostgreSQL: the creating session is not entered in the
-// thread, and naming one other participant only is refused.
 func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
@@ -122,7 +119,6 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 	}
 	opHeaders := map[string]string{"Cookie": cookie, "X-Odea-Interface": "1"}
 
-	// A machine enrolled and approved by the owner, then three agent sessions on it.
 	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "workstation",
 		"account": "owner",
@@ -174,7 +170,6 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 	openSess("bob")
 	openSess("carol")
 
-	// Opened without the creator: 201, and the creator is in no row of the thread.
 	openResp, openBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Opened for others",
 		"participants": []string{"bob@workstation", "carol@workstation"},
@@ -206,7 +201,6 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 		t.Fatalf("participant rows = %d, want 2 (bob and carol)", otherRows)
 	}
 
-	// One other participant only: refused, nothing opened.
 	oneResp, oneBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Too few",
 		"participants": []string{"bob@workstation"},

@@ -9,9 +9,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// loadNewcomerGuide reads what the three-step guide is decided from (the person's
-// machines, their tools and decisions) and lets the domain decide. The caller has
-// established that no agent has replied to the person yet.
+// The caller has established that no agent has replied to the person yet.
 func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.NewcomerGuide, error) {
 	var facts domain.NewcomerFacts
 	rows, err := r.q(ctx).Query(ctx, `

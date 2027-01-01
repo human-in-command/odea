@@ -7,8 +7,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Every field of the struct reaches the details and reads back: a field added
-// without its line in WithLaunchDetails fails here.
+// A field added without its line in WithLaunchDetails fails here.
 func TestLaunchDetailsRoundTripEveryField(t *testing.T) {
 	var want apiv3.LaunchRefusalDetails
 	v := reflect.ValueOf(&want).Elem()
@@ -26,7 +25,6 @@ func TestLaunchDetailsRoundTripEveryField(t *testing.T) {
 	if got := ref.LaunchDetails(); !reflect.DeepEqual(got, want) || len(ref.Details) != v.NumField() {
 		t.Fatalf("details = %v, read back %+v", ref.Details, got)
 	}
-	// A value of another type leaves its field alone and keeps the others.
 	odd := Conflict(apiv3.CodeInvalidField, "why", "do").WithDetail("tool", 5).WithDetail("machine", "host")
 	if got := odd.LaunchDetails(); got.Machine == nil || *got.Machine != "host" {
 		t.Fatalf("read = %+v, want the machine", got)

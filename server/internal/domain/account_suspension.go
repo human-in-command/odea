@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// Account suspension (#121, #2323): each subscription carries its own mark
-// without spilling onto siblings or newly added accounts.
+// Each subscription carries its own suspension mark, without spilling onto siblings or newly added accounts (#121, #2323).
 
 type Suspensions struct {
 	accounts      map[int64]bool
@@ -16,7 +15,6 @@ type Suspensions struct {
 	allByProvider map[string]bool
 }
 
-// ReadSuspensions reads the suspensions of an owner's accounts.
 func ReadSuspensions(accounts []ToolAccount) Suspensions {
 	s := Suspensions{
 		accounts:      make(map[int64]bool, len(accounts)),
@@ -52,8 +50,6 @@ func (s Suspensions) Any() bool { return s.any }
 
 func (s Suspensions) Account(id int64) bool { return s.accounts[id] }
 
-// Provider reports whether a use of the provider whose account is unknown counts
-// as suspended: one suspended account is enough.
 func (s Suspensions) Provider(provider string) bool {
 	return s.anyByProvider[canonicalProvider(provider)]
 }
@@ -62,9 +58,6 @@ func (s Suspensions) AllOfProvider(provider string) bool {
 	return s.allByProvider[canonicalProvider(provider)]
 }
 
-// Installation reports whether the account an installation is linked to is
-// suspended; without a known one, the installation is suspended only when
-// every account of its provider is suspended.
 func (s Suspensions) Installation(inst Installation, accounts []ToolAccount) bool {
 	if inst.ToolAccountID != nil {
 		if suspended, known := s.accounts[*inst.ToolAccountID]; known {
@@ -74,8 +67,6 @@ func (s Suspensions) Installation(inst Installation, accounts []ToolAccount) boo
 	return s.AllOfProvider(InstallationProvider(inst, accounts))
 }
 
-// switchesSince dates the suspension of an account when it moves open sessions
-// elsewhere. Each subscription carries its own date without spilling onto siblings.
 func (s Suspensions) switchesSince(acc ToolAccount) *time.Time {
 	if acc.Suspended {
 		return acc.SwitchesSessionsSince
@@ -83,8 +74,6 @@ func (s Suspensions) switchesSince(acc ToolAccount) *time.Time {
 	return nil
 }
 
-// SuspendedProviders returns the providers whose every account is suspended: no
-// model of theirs can be served.
 func SuspendedProviders(accounts []ToolAccount) map[string]bool {
 	s := ReadSuspensions(accounts)
 	out := make(map[string]bool, len(s.allByProvider))
@@ -108,10 +97,8 @@ func SuspendedAccounts(accounts []ToolAccount) map[string]bool {
 	return out
 }
 
-// SwitchingSuspensions returns the providers with a suspended account whose open
-// sessions must be switched elsewhere, with the date of their suspension: what a
-// session of unknown account is judged on. A suspension made before
-// switching existed carries no such mark and leaves sessions where they are.
+// The date is what a session of unknown account is judged on.
+// A suspension made before switching existed carries no such mark and leaves its sessions where they are.
 func SwitchingSuspensions(accounts []ToolAccount) map[string]time.Time {
 	out := make(map[string]time.Time)
 	unmarked := make(map[string]bool)
@@ -134,8 +121,6 @@ func SwitchingSuspensions(accounts []ToolAccount) map[string]time.Time {
 	return out
 }
 
-// InstallationProvider is the provider an installation draws on: its linked
-// account's provider, else the provider of its tool.
 func InstallationProvider(inst Installation, accounts []ToolAccount) string {
 	if inst.ToolAccountID != nil {
 		for _, acc := range accounts {
@@ -151,10 +136,7 @@ func ToolProvider(tool string) string {
 	return strings.ToLower(ProviderOfTool(NormalizeToolAlias(strings.TrimSpace(tool))))
 }
 
-// ToolInstallationsProvider is the provider the installations of a tool draw on
-// when they all draw on the same one (their linked account's provider, else the
-// tool's). "" when no installation matches, or when they draw on several
-// providers and a name alone cannot say which account a report belongs to.
+// Empty when the installations draw on several providers: a tool name alone cannot say which account a report belongs to.
 func ToolInstallationsProvider(tool string, insts []Installation, accounts []ToolAccount) string {
 	norm := NormalizeToolAlias(strings.TrimSpace(tool))
 	provider := ""
@@ -175,10 +157,7 @@ func ToolInstallationsProvider(tool string, insts []Installation, accounts []Too
 	return provider
 }
 
-// ToolInstallationsProviderOnMachine is ToolInstallationsProvider restricted
-// to one machine's installations (machineID <= 0: every machine). A tool
-// served by different accounts on different machines is unambiguous on each
-// machine even though the owner's installations as a whole are not.
+// A tool served by different accounts on different machines is unambiguous on each one, even when the owner's installations as a whole are not.
 func ToolInstallationsProviderOnMachine(tool string, machineID int64, insts []Installation, accounts []ToolAccount) string {
 	if machineID > 0 {
 		onMachine := make([]Installation, 0, len(insts))
@@ -192,9 +171,7 @@ func ToolInstallationsProviderOnMachine(tool string, machineID int64, insts []In
 	return ToolInstallationsProvider(tool, insts, accounts)
 }
 
-// WithoutSuspendedInstallations drops installations whose accounts are all
-// suspended, and filters suspended accounts out of multi-account installations,
-// so that automatic selection never sees a suspended subscription.
+// So that automatic selection never sees a suspended subscription.
 func WithoutSuspendedInstallations(insts []Installation, accounts []ToolAccount) []Installation {
 	suspensions := ReadSuspensions(accounts)
 	if !suspensions.Any() {
@@ -228,11 +205,7 @@ func WithoutSuspendedInstallations(insts []Installation, accounts []ToolAccount)
 	return out
 }
 
-// AllKnownInstallationsSuspended reports whether insts names at least one tool
-// and every installation it names is taken out by a suspended provider, so
-// that no usable installation remains. With no named installation it reports
-// false: nothing is known, which is not the same as everything known being
-// suspended (#732).
+// With no named installation it reports false: nothing known is not the same as everything known being suspended (#732).
 func AllKnownInstallationsSuspended(insts []Installation, accounts []ToolAccount) bool {
 	known := false
 	for _, inst := range insts {
@@ -252,8 +225,6 @@ func AllKnownInstallationsSuspended(insts []Installation, accounts []ToolAccount
 	return true
 }
 
-// SuspendedRefusal is the deterministic 409 for a launch or handoff aimed at a
-// suspended subscription.
 func SuspendedRefusal(provider, tool string) *Refusal {
 	return Conflict(
 		CodeAccountSuspended,
@@ -262,8 +233,6 @@ func SuspendedRefusal(provider, tool string) *Refusal {
 	)
 }
 
-// CheckAccountNotSuspended refuses a launch on a suspended account. known is false
-// when the account is not one of the owner's: nothing is judged.
 func CheckAccountNotSuspended(accountID int64, tool string, accounts []ToolAccount) (refusal *Refusal, known bool) {
 	acc, known := indexToolAccounts(accounts)[accountID]
 	if !known || !ReadSuspensions(accounts).Account(accountID) {
@@ -272,7 +241,6 @@ func CheckAccountNotSuspended(accountID int64, tool string, accounts []ToolAccou
 	return SuspendedRefusal(canonicalProvider(acc.Provider), tool), true
 }
 
-// CheckInstallationNotSuspended refuses an installation whose account is suspended.
 func CheckInstallationNotSuspended(inst Installation, accounts []ToolAccount) *Refusal {
 	if ReadSuspensions(accounts).Installation(inst, accounts) {
 		return SuspendedRefusal(InstallationProvider(inst, accounts), inst.Tool)
@@ -280,9 +248,7 @@ func CheckInstallationNotSuspended(inst Installation, accounts []ToolAccount) *R
 	return nil
 }
 
-// CheckUnnamedAccountNotSuspended refuses a queued launch that names no account, on
-// the installation it targets. When the tool runs several accounts at once, nothing
-// says which one it takes: one suspended account counts for its whole provider.
+// When the tool runs several accounts at once, nothing says which one it takes: one suspended account counts for its whole provider.
 func CheckUnnamedAccountNotSuspended(inst Installation, accounts []ToolAccount) *Refusal {
 	if ParallelAccountsOfInstallation(inst) != ParallelAccountsYes {
 		return CheckInstallationNotSuspended(inst, accounts)
@@ -303,9 +269,6 @@ func CheckUnnamedAccountNotSuspended(inst Installation, accounts []ToolAccount) 
 	return SuspendedRefusal(canonicalProvider(byID[inst.Accounts[0].ToolAccountID].Provider), inst.Tool)
 }
 
-// CheckToolNotSuspended refuses a tool no account in play serves. The tool's
-// installations in insts decide (same rule as WithoutSuspendedInstallations); with
-// none, the provider of the tool name itself.
 func CheckToolNotSuspended(tool string, insts []Installation, accounts []ToolAccount) *Refusal {
 	norm := NormalizeToolAlias(strings.TrimSpace(tool))
 	if norm == "" {
@@ -339,8 +302,6 @@ func CheckToolNotSuspended(tool string, insts []Installation, accounts []ToolAcc
 	return nil
 }
 
-// checkLinkedAccountsNotSuspended refuses an installation whose linked accounts are
-// all suspended.
 func checkLinkedAccountsNotSuspended(inst Installation, accounts []ToolAccount, suspensions Suspensions) *Refusal {
 	for _, ia := range inst.Accounts {
 		if !suspensions.Account(ia.ToolAccountID) {
@@ -351,8 +312,6 @@ func checkLinkedAccountsNotSuspended(inst Installation, accounts []ToolAccount, 
 	return SuspendedRefusal(canonicalProvider(first.Provider), inst.Tool)
 }
 
-// AllAccountsSuspendedRefusal is the 409 returned when every tool a machine could
-// launch belongs to a suspended provider.
 func AllAccountsSuspendedRefusal(machine string) *Refusal {
 	return Conflict(
 		CodeAccountSuspended,

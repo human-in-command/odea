@@ -6,23 +6,15 @@ import (
 	"time"
 )
 
-// Whose credit a session runs on. Two accounts of one provider are two
-// subscriptions: the exhaustion, the suspension or the failures of one say
-// nothing about the sessions of the other. The failover, the reset wake-up and
-// the message delivery all read the answer here.
+// Two accounts of one provider are two subscriptions: the exhaustion, suspension or failures of one say nothing about the other's sessions.
 
 type CreditBasis string
 
 const (
-	// CreditBasisAccount: the session's own account is known.
-	CreditBasisAccount CreditBasis = "account"
-	// CreditBasisProvider: nothing says which account of the provider the session
-	// runs on, so every account of that provider counts.
+	CreditBasisAccount  CreditBasis = "account"
 	CreditBasisProvider CreditBasis = "provider"
 )
 
-// SessionCreditAccount is the subscription a session is judged on. AccountID is
-// 0 when Basis is CreditBasisProvider.
 type SessionCreditAccount struct {
 	AccountID int64
 	Provider  string
@@ -37,12 +29,7 @@ type CreditSession struct {
 	Model          string
 }
 
-// ResolveSessionCreditAccount names the account of a session, in this order: the
-// account recorded on it while its installation still uses it, the only linked
-// account that serves its model, the installation's account when the tool runs
-// one account at a time, the owner's only account at provider when the installation
-// links no other provider. It never picks between two possible accounts: the answer
-// is then provider itself, the one the caller judges a session of unknown account on.
+// It never picks between two possible accounts: it then answers with the provider, on which a session of unknown account is judged.
 func ResolveSessionCreditAccount(sess CreditSession, provider string, insts []Installation, accounts []ToolAccount) SessionCreditAccount {
 	if acc, ok := knownSessionAccount(sess, insts, accounts); ok {
 		return SessionCreditAccount{AccountID: acc.ID, Provider: canonicalProvider(acc.Provider), Basis: CreditBasisAccount}
@@ -54,9 +41,6 @@ func ResolveSessionCreditAccount(sess CreditSession, provider string, insts []In
 	return SessionCreditAccount{Provider: prov, Basis: CreditBasisProvider}
 }
 
-// SessionCreditProvider is the provider the failover judges a session of unknown
-// account on: its recorded account's while the installation still uses it, else
-// that of the account its model resolves to, else the one its tool draws on.
 func SessionCreditProvider(sess CreditSession, insts []Installation, accounts []ToolAccount) string {
 	if acc, ok := recordedSessionAccount(sess, sessionInstallation(sess, insts), accounts); ok {
 		return canonicalProvider(acc.Provider)
@@ -77,14 +61,10 @@ func SessionCreditProvider(sess CreditSession, insts []Installation, accounts []
 
 type DeliveryCredit struct {
 	Suspended bool
-	// Exhausted is the window without credit left, nil when there is some.
 	Exhausted *QuotaWindow
 }
 
-// DeliveryCreditOf reads what holds back the messages of a session, on the same
-// account as the failover: a session whose messages wait is one the failover moves.
-// A session of unknown account is judged on the provider of its installation for
-// its credit, and on that of its tool for a suspension.
+// It reads the same account as the failover, so a session whose messages wait is one the failover moves.
 func (b CreditBoard) DeliveryCreditOf(sess CreditSession, insts []Installation, accounts []ToolAccount, now time.Time) DeliveryCredit {
 	toolProvider := ToolProvider(sess.Tool)
 	provider := toolProvider
@@ -119,9 +99,7 @@ func knownSessionAccount(sess CreditSession, insts []Installation, accounts []To
 	return acc, ok && canonicalProvider(acc.Provider) != ""
 }
 
-// recordedSessionAccount is the account recorded on the session. It is written
-// once, when the session starts: after the owner connects the tool to another
-// account, only the installation says so, and the recorded one no longer counts.
+// It is written once, when the session starts: after the owner connects the tool to another account, only the installation says so.
 // Without a known installation, nothing contradicts it.
 func recordedSessionAccount(sess CreditSession, inst *Installation, accounts []ToolAccount) (ToolAccount, bool) {
 	if sess.ToolAccountID == nil || *sess.ToolAccountID <= 0 {
@@ -134,9 +112,6 @@ func recordedSessionAccount(sess CreditSession, inst *Installation, accounts []T
 	return acc, true
 }
 
-// installationUsesAccount reports whether an installation still uses an account:
-// one of its linked accounts, else its own. An installation that names none
-// contradicts nothing.
 func installationUsesAccount(inst Installation, accountID int64) bool {
 	if len(inst.Accounts) > 0 {
 		for _, ia := range inst.Accounts {
@@ -149,8 +124,6 @@ func installationUsesAccount(inst Installation, accountID int64) bool {
 	return inst.ToolAccountID == nil || *inst.ToolAccountID == accountID
 }
 
-// sessionInstallation is the installation a session runs on: the recorded one,
-// else its tool's on its machine; nil when unknown.
 func sessionInstallation(sess CreditSession, insts []Installation) *Installation {
 	if sess.InstallationID != nil {
 		for i := range insts {
@@ -175,8 +148,6 @@ func toolInstallationOnMachine(sess CreditSession, insts []Installation) *Instal
 	return nil
 }
 
-// linksOnlyProvider reports whether every account an installation names belongs to
-// one provider; an unknown installation names none.
 func linksOnlyProvider(inst *Installation, provider string, accounts []ToolAccount) bool {
 	if inst == nil {
 		return true
@@ -190,9 +161,7 @@ func linksOnlyProvider(inst *Installation, provider string, accounts []ToolAccou
 	return true
 }
 
-// soleServingAccount is the only linked account that can serve a model. An
-// account that declares no model list could serve it too, so it leaves a doubt
-// as soon as another one is linked.
+// An account that declares no model list could serve the model too, so it leaves a doubt as soon as another one is linked.
 func soleServingAccount(inst Installation, model string, byID map[int64]ToolAccount) (ToolAccount, bool) {
 	candidates := boundAccountCandidates(inst, byID)
 	if m := strings.TrimSpace(model); m != "" && !IsToolOwnPick(m) {
@@ -209,9 +178,6 @@ func soleServingAccount(inst Installation, model string, byID map[int64]ToolAcco
 	return candidates[0].acc, true
 }
 
-// singleAccountOfInstallation is the account of an installation whose tool is not
-// declared as running several at once. A model that names another provider of the
-// owner contradicts it.
 func singleAccountOfInstallation(inst Installation, model string, accounts []ToolAccount, byID map[int64]ToolAccount) (ToolAccount, bool) {
 	if inst.ToolAccountID == nil || ParallelAccountsOfInstallation(inst) == ParallelAccountsYes {
 		return ToolAccount{}, false
@@ -224,8 +190,6 @@ func singleAccountOfInstallation(inst Installation, model string, accounts []Too
 	return acc, named == "" || named == canonicalProvider(acc.Provider)
 }
 
-// soleAccountByProvider maps each provider the owner has exactly one account at
-// to that account.
 func soleAccountByProvider(accounts []ToolAccount) map[string]int64 {
 	count := make(map[string]int)
 	out := make(map[string]int64)
@@ -242,26 +206,18 @@ func soleAccountByProvider(accounts []ToolAccount) map[string]int64 {
 	return out
 }
 
-// CreditState is what is known of the credit of one account, or of a provider as
-// a whole.
 type CreditState struct {
-	Windows []QuotaWindow
-	// SuspendedSince dates a suspension that moves open sessions elsewhere; nil
-	// without one.
+	Windows        []QuotaWindow
 	SuspendedSince *time.Time
-	// Failing: its launches fail repeatedly.
-	Failing    bool
-	ManualOnly bool
+	Failing        bool
+	ManualOnly     bool
 }
 
-// CreditBoard holds the credit of an owner's accounts, and of each provider for
-// the sessions whose account is unknown.
 type CreditBoard struct {
 	byAccount  map[int64]CreditState
 	byProvider map[string]CreditState
 }
 
-// NewCreditBoard reads the state of every account of an owner.
 func NewCreditBoard(accounts []ToolAccount, windows []QuotaWindow, outcomes []ProviderLaunchOutcome, now time.Time) CreditBoard {
 	b := CreditBoard{byAccount: make(map[int64]CreditState), byProvider: make(map[string]CreditState)}
 	windowsByAccount := groupQuotasByAccount(windows)
@@ -296,8 +252,6 @@ func NewCreditBoard(accounts []ToolAccount, windows []QuotaWindow, outcomes []Pr
 	return b
 }
 
-// StateOf is the credit a session is judged on: its account's, or its whole
-// provider's when the account is unknown.
 func (b CreditBoard) StateOf(a SessionCreditAccount) CreditState {
 	if a.Basis == CreditBasisAccount {
 		return b.byAccount[a.AccountID]
@@ -319,8 +273,6 @@ func (b CreditBoard) Quiet() bool {
 	return true
 }
 
-// EarliestSuspension dates the oldest suspension that moves sessions, nil
-// without one.
 func (b CreditBoard) EarliestSuspension() *time.Time {
 	var out *time.Time
 	keep := func(at *time.Time) {
@@ -337,16 +289,12 @@ func (b CreditBoard) EarliestSuspension() *time.Time {
 	return out
 }
 
-// CreditUnavailability says why a subscription cannot serve a session. Window is
-// the exhausted one, set for that cause only.
 type CreditUnavailability struct {
 	Cause          UnavailableCause
 	Window         QuotaWindow
 	SuspendedSince *time.Time
 }
 
-// Unavailable reports why this credit cannot serve a session whose model draws on
-// these scopes; nil when it can. turnCut: a usage limit cut its last turn.
 func (s CreditState) Unavailable(scopes []string, turnCut bool, now time.Time) *CreditUnavailability {
 	if s.SuspendedSince != nil {
 		return &CreditUnavailability{Cause: UnavailableCauseSuspended, SuspendedSince: s.SuspendedSince}
@@ -363,9 +311,6 @@ func (s CreditState) Unavailable(scopes []string, turnCut bool, now time.Time) *
 	return nil
 }
 
-// accountRepeatedLaunchFailures is ProviderRepeatedLaunchFailures account by
-// account. A launch that names no account of the owner counts for the only
-// account of its provider, and for none when there are several.
 func accountRepeatedLaunchFailures(outcomes []ProviderLaunchOutcome, accounts []ToolAccount, now time.Time) map[int64]time.Time {
 	byID := indexToolAccounts(accounts)
 	sole := soleAccountByProvider(accounts)
@@ -382,9 +327,6 @@ func accountRepeatedLaunchFailures(outcomes []ProviderLaunchOutcome, accounts []
 	return repeatedLaunchFailures(byAccount, now)
 }
 
-// repeatedLaunchFailures keeps the groups of launches that end with at least
-// LaunchFailureThreshold failures in a row within LaunchFailureWindow, with the
-// date of the latest one.
 func repeatedLaunchFailures[K comparable](groups map[K][]ProviderLaunchOutcome, now time.Time) map[K]time.Time {
 	out := make(map[K]time.Time)
 	for key, group := range groups {
@@ -398,7 +340,6 @@ func repeatedLaunchFailures[K comparable](groups map[K][]ProviderLaunchOutcome, 
 			if !list[i].FinishedAt.Equal(list[j].FinishedAt) {
 				return list[i].FinishedAt.After(list[j].FinishedAt)
 			}
-			// A simultaneous success conservatively breaks a failure streak.
 			return list[i].Succeeded && !list[j].Succeeded
 		})
 		failures := 0

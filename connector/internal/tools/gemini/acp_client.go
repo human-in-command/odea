@@ -30,8 +30,6 @@ type acpPromptWait struct {
 	cancelSent  bool
 }
 
-// acpClient: the real implementation of acpEngine over a reader/writer pair
-// (direct pipes of a child process, or the Unix socket of a detached relay).
 type acpClient struct {
 	stdin   io.WriteCloser
 	muW     sync.Mutex
@@ -100,11 +98,7 @@ func (e *acpRPCError) Error() string {
 	return fmt.Sprintf("acp (%d) : %s", e.Code, e.Message)
 }
 
-// newACPClientFromStream: builds a acpClient over any stream (used in
-// production on pipes/socket, and in unit tests on io.Pipe). If `startReading`
-// is false, the caller can register a re-adopted prompt (`WatchAdoptedPrompt`)
-// before calling `launchReading(lecteur)` so as to miss nothing of the buffer the
-// relay replays.
+// startReading false: register a re-adopted prompt before launchReading, so nothing of the relay's replayed buffer is missed.
 func newACPClientFromStream(reader *bufio.Reader, stdin io.WriteCloser, cfg acpConfig, detached bool,
 	errFile string, shut func(), startReading bool) *acpClient {
 	c := &acpClient{
@@ -294,7 +288,6 @@ func (c *acpClient) handleLine(raw []byte) {
 		})
 		return
 	}
-	// `session/update` notification.
 	if msg.Method == "session/update" {
 		c.handleUpdate(msg.Params)
 		return
@@ -351,7 +344,6 @@ func (c *acpClient) handleLine(raw []byte) {
 	}
 }
 
-// acpUpdate: the part of a `session/update` notification the connector reads.
 type acpUpdate struct {
 	SessionUpdate string `json:"sessionUpdate"`
 	Used          *int64 `json:"used"`
@@ -361,12 +353,10 @@ type acpUpdate struct {
 	} `json:"content"`
 }
 
-// usageKnown: a `usage_update` carrying a positive context fill.
 func (u *acpUpdate) usageKnown() bool {
 	return u.SessionUpdate == "usage_update" && u.Used != nil && *u.Used > 0
 }
 
-// showsActivity: the kinds of update that prove an in-flight prompt is running.
 func (u *acpUpdate) showsActivity() bool {
 	switch u.SessionUpdate {
 	case "usage_update", "agent_message_chunk", "agent_thought_chunk", "user_message_chunk", "tool_call", "tool_call_update":
@@ -414,8 +404,6 @@ func (c *acpClient) handleUpdate(raw json.RawMessage) {
 	}
 }
 
-// feedLatestPrompt: hands the update to the current prompt (highest id) and returns
-// the input callback to fire if this is its first sign of activity.
 func (c *acpClient) feedLatestPrompt(u *acpUpdate) func() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -438,11 +426,8 @@ func (c *acpClient) feedLatestPrompt(u *acpUpdate) func() {
 		}
 		att.text.WriteString(txt)
 	}
-	// #2548 + #2650: usage_update never proves prompt entry; while steering an
-	// open prompt (len > 1), require user_message_chunk. Probed on agy 1.6.4:
-	// session/prompt emits no user_message_chunk or early JSON-RPC ack (only
-	// turn-1 setup updates that also fire on error), so the truthful ACP floor
-	// is the first non-usage_update model/tool update.
+	// #2548, #2650: usage_update never proves a prompt entered.
+	// agy 1.6.4 emits no user_message_chunk or early ack on session/prompt, so while steering, the first non-usage_update model/tool update is the entry floor.
 	if att.onInput != nil && !att.seenEntry && u.SessionUpdate != "usage_update" &&
 		(len(c.prompts) == 1 || u.SessionUpdate == "user_message_chunk") {
 		att.seenEntry = true

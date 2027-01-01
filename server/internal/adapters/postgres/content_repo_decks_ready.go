@@ -1,7 +1,5 @@
 package postgres
 
-// ContentRepo decks: marking a round ready and withdrawing it.
-
 import (
 	"context"
 	"errors"
@@ -42,7 +40,6 @@ func (r *ContentRepo) MarkDeckReady(ctx context.Context, threadID, deckID int64,
 	return r.deckWithCounts(ctx, q, threadID, deckID)
 }
 
-// lockDeckForReady locks the deck and refuses an archived one.
 func lockDeckForReady(ctx context.Context, q Querier, threadID, deckID int64) (*time.Time, error) {
 	var readyAt, archivedAt *time.Time
 	err := q.QueryRow(ctx, `
@@ -109,7 +106,6 @@ func clearDeckFiling(ctx context.Context, q Querier, deckID int64) error {
 	return nil
 }
 
-// deckWithCounts returns the deck with its block and file counts.
 func (r *ContentRepo) deckWithCounts(ctx context.Context, q Querier, threadID, deckID int64) (domain.Deck, int, int, error) {
 	var totalBlocks, totalFiles int
 	if err := q.QueryRow(ctx, `
@@ -150,7 +146,6 @@ func (r *ContentRepo) WithdrawDeckReady(ctx context.Context, threadID, deckID in
 	return r.deckWithCounts(ctx, q, threadID, deckID)
 }
 
-// lockDeckForWithdraw locks the deck and returns its round and ready date.
 func lockDeckForWithdraw(ctx context.Context, q Querier, threadID, deckID int64) (int, *time.Time, error) {
 	var (
 		state      string

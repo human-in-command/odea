@@ -12,8 +12,6 @@ import (
 
 var _ ports.PublicAgentNameResolver = (*MessagingRepo)(nil)
 
-// ResolvePublicAgentNames implements ports.PublicAgentNameResolver as the
-// single PostgreSQL-backed batch resolver shared by repositories and HTTP handlers.
 func (r *MessagingRepo) ResolvePublicAgentNames(
 	ctx context.Context,
 	agentIDs []int64,
@@ -22,10 +20,6 @@ func (r *MessagingRepo) ResolvePublicAgentNames(
 	return resolvePublicAgentNames(ctx, QuerierFromContext(ctx, r.pool), agentIDs, sessionByAgent)
 }
 
-// ResolveThreadAgentIDsByRefs implements ports.PublicAgentNameResolver by
-// resolving legacy handles and bare agent names strictly within the agent
-// scope of threadID (participants, invites, message authors/causers, and the
-// thread's team availabilities for historical withdrawal lines).
 func (r *MessagingRepo) ResolveThreadAgentIDsByRefs(
 	ctx context.Context,
 	threadID int64,
@@ -86,7 +80,6 @@ func resolvePublicAgentNamesUncached(
 		return out
 	}
 
-	// If callers pinned a specific session for some agents, prefer its project context.
 	applySessionProjectOverrides(ctx, q, seeds, sessionByAgent)
 
 	ownerIDs := make([]int64, 0, len(ownerSet))
@@ -230,9 +223,7 @@ func publicAgentSheetTitle(aid int64, sd *publicAgentSeed, indexes map[int64]*do
 	return sheetTitle
 }
 
-// resolveThreadAgentIDsByRefs resolves legacy raw handles ("name@machine") and
-// bare agent names strictly within the agent scope of threadID, preventing
-// homonymous agents belonging to unrelated owners/threads from colliding.
+// Scoped to the thread, so homonymous agents of unrelated owners or threads never collide.
 func resolveThreadAgentIDsByRefs(
 	ctx context.Context,
 	q Querier,

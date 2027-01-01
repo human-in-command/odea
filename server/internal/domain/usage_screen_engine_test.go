@@ -18,7 +18,6 @@ func strp(v string) *string { return &v }
 func TestSumUsageMeasuresPreservesUnknownAndPartial(t *testing.T) {
 	t.Parallel()
 
-	// Unreported tool (nil cache_write, nil calls) + reported tool.
 	unreported := NewUsageMeasureTotals(400, 80, 900, 0, false, 0, false)
 	if unreported.CacheWrite != nil || unreported.CacheWritePartial {
 		t.Fatalf("unreported cache_write = (%v, %v), want (nil, false)", unreported.CacheWrite, unreported.CacheWritePartial)
@@ -49,7 +48,6 @@ func TestSumUsageMeasuresPreservesUnknownAndPartial(t *testing.T) {
 		t.Fatalf("mixed total_input = (%v, %v), want (300, true)", mixed.TotalInput, mixed.TotalInputPartial)
 	}
 
-	// Only unreported sources -> stays nil.
 	onlyUnknown := SumUsageMeasures([]apiv3.UsageMeasureTotals{unreported, unreported})
 	if onlyUnknown.CacheWrite != nil || onlyUnknown.CacheWritePartial {
 		t.Fatalf("onlyUnknown cache_write = (%v, %v), want (nil, false)", onlyUnknown.CacheWrite, onlyUnknown.CacheWritePartial)
@@ -67,8 +65,8 @@ func TestComputeUsageBarMediansSkipsIdleIntervals(t *testing.T) {
 
 	bars := []apiv3.UsageRhythmBar{
 		{Bar: 0, Measures: apiv3.UsageMeasureTotals{Calls: i64p(10), Input: i64p(100)}},
-		{Bar: 1, Measures: apiv3.UsageMeasureTotals{}},                               // no sample: idle
-		{Bar: 2, Measures: apiv3.UsageMeasureTotals{Calls: i64p(0), Input: i64p(0)}}, // zero calls: idle
+		{Bar: 1, Measures: apiv3.UsageMeasureTotals{}},
+		{Bar: 2, Measures: apiv3.UsageMeasureTotals{Calls: i64p(0), Input: i64p(0)}},
 		{Bar: 3, Measures: apiv3.UsageMeasureTotals{Calls: i64p(30), Input: i64p(300)}},
 	}
 	med := ComputeUsageBarMedians(bars)
@@ -133,7 +131,7 @@ func TestComputeUsageBarMediansNoRetainedIntervalIsNil(t *testing.T) {
 func TestBuildUsageScreenFiltersSliceMediansAndCompareInvariant(t *testing.T) {
 	t.Parallel()
 
-	win := ParseUsageWindow("1h") // 30 bars of 2 minutes
+	win := ParseUsageWindow("1h")
 	since := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 	until := since.Add(win.Span)
 
@@ -218,7 +216,6 @@ func TestBuildUsageScreenFiltersSliceMediansAndCompareInvariant(t *testing.T) {
 
 	repoSlots := map[string]int{"repo-alpha": 2, "repo-beta": 5}
 
-	// Slice over bars [10..12] (20m..26m) -> hits session 1 (bar 10) and session 2 (bar 10), excludes session 3 (bar 2).
 	sliceFrom := since.Add(20 * time.Minute)
 	sliceTo := since.Add(26 * time.Minute)
 
@@ -254,20 +251,16 @@ func TestBuildUsageScreenFiltersSliceMediansAndCompareInvariant(t *testing.T) {
 		if !measuresEqual(res.Rhythm.Slice.Measures, res.Compare.Total) {
 			t.Fatalf("group_by=%s: Rhythm.Slice.Measures=%+v != Compare.Total=%+v", groupBy, res.Rhythm.Slice.Measures, res.Compare.Total)
 		}
-		// Compare.Total input = 200 (s1 bar 10) + 400 (s2 bar 10) = 600.
 		if res.Compare.Total.Input == nil || *res.Compare.Total.Input != 600 {
 			t.Fatalf("group_by=%s: Compare.Total.Input = %v, want 600", groupBy, res.Compare.Total.Input)
 		}
-		// CacheWrite is mixed (s1 reported 400, s2 unreported) -> 400 with partial=true.
 		if res.Compare.Total.CacheWrite == nil || *res.Compare.Total.CacheWrite != 400 || !res.Compare.Total.CacheWritePartial {
 			t.Fatalf("group_by=%s: Compare.Total.CacheWrite = (%v, %v), want (400, true)", groupBy, res.Compare.Total.CacheWrite, res.Compare.Total.CacheWritePartial)
 		}
-		// Calls is mixed (s1 reported 4, s2 unreported) -> 4 with partial=true.
 		if res.Compare.Total.Calls == nil || *res.Compare.Total.Calls != 4 || !res.Compare.Total.CallsPartial {
 			t.Fatalf("group_by=%s: Compare.Total.Calls = (%v, %v), want (4, true)", groupBy, res.Compare.Total.Calls, res.Compare.Total.CallsPartial)
 		}
 
-		// Also verify sum(Compare.Rows) == Compare.Total.
 		var rowMeasures []apiv3.UsageMeasureTotals
 		rowSess := 0
 		for _, r := range res.Compare.Rows {
@@ -282,7 +275,6 @@ func TestBuildUsageScreenFiltersSliceMediansAndCompareInvariant(t *testing.T) {
 		}
 	}
 
-	// Filter by billing_tier=paid & project=repo-alpha -> only session 1.
 	paidRes := BuildUsageScreen(win, UsageQueryFilters{
 		Window:      apiv3.UsageWindow1h,
 		Since:       since,
@@ -378,8 +370,8 @@ func TestBuildUsageHandoffsByCauseWithSleepApart(t *testing.T) {
 		{Trigger: HandoffTriggerAuto, State: HandoffStateDone, RequestedAt: since.Add(time.Hour), DoneAt: done(120 * time.Second)},
 		{Trigger: HandoffTriggerAuto, State: HandoffStateAbandoned, RequestedAt: since.Add(2 * time.Hour)},
 		{Trigger: HandoffTriggerManual, State: HandoffStateDone, RequestedAt: since.Add(time.Hour), DoneAt: done(30 * time.Second)},
-		{Trigger: HandoffTriggerManual, State: HandoffStateLaunch, RequestedAt: since.Add(3 * time.Hour)},             // open: not counted yet
-		{Trigger: HandoffTriggerManual, State: HandoffStateDone, RequestedAt: since.Add(-time.Hour), DoneAt: done(0)}, // before span
+		{Trigger: HandoffTriggerManual, State: HandoffStateLaunch, RequestedAt: since.Add(3 * time.Hour)},
+		{Trigger: HandoffTriggerManual, State: HandoffStateDone, RequestedAt: since.Add(-time.Hour), DoneAt: done(0)},
 		{Trigger: HandoffTriggerHibernate, State: HandoffStateDone, RequestedAt: since.Add(time.Hour)},
 		{Trigger: HandoffTriggerHibernate, State: HandoffStateAbandoned, WakeAttempted: true, RequestedAt: since.Add(time.Hour)},
 		{Trigger: HandoffTriggerHibernate, State: HandoffStateHibernated, EndMode: "closed", RequestedAt: since.Add(time.Hour)},
@@ -406,8 +398,6 @@ func TestBuildUsageHandoffsByCauseWithSleepApart(t *testing.T) {
 	}
 }
 
-// A session that slept, then was terminated before any wake: closed, not a
-// failed wake.
 func TestBuildUsageHandoffsSleepEndedAsleepIsClosedNotWakeFailed(t *testing.T) {
 	t.Parallel()
 
@@ -426,7 +416,6 @@ func TestBuildUsageHandoffsSleepEndedAsleepIsClosedNotWakeFailed(t *testing.T) {
 	}
 }
 
-// A wake that was launched and abandoned is a failed wake, whatever its reason.
 func TestBuildUsageHandoffsAttemptedWakeAbandonedIsWakeFailed(t *testing.T) {
 	t.Parallel()
 
@@ -442,8 +431,6 @@ func TestBuildUsageHandoffsAttemptedWakeAbandonedIsWakeFailed(t *testing.T) {
 	}
 }
 
-// A sleep abandoned before its note was deposited never slept and no wake was
-// tried: it is only requested, never a failed wake nor a closed session.
 func TestBuildUsageHandoffsSleepWithoutDepositedNoteCountsNowhereElse(t *testing.T) {
 	t.Parallel()
 
@@ -650,13 +637,13 @@ func TestBuildUsageSessionMinutesMeasuresPauseAndEvents(t *testing.T) {
 		mk(0, 100, 900, 0, true, 2, true),
 		mk(1, 100, 900, 0, true, 2, true),
 		mk(2, 100, 900, 0, true, 2, true),
-		mk(60, 120000, 0, 0, true, 3, false), // after a 58 min pause: cold reload
+		mk(60, 120000, 0, 0, true, 3, false),
 	}
 	target := int64(77)
 	events := []UsageHandoffEventInput{
 		{Kind: apiv3.UsageMinuteEventHandoffOut, At: from.Add(2*time.Minute + 30*time.Second), HandoffID: 9, TargetSessionID: &target},
 		{Kind: apiv3.UsageMinuteEventHibernate, At: from.Add(30 * time.Minute), HandoffID: 10},
-		{Kind: apiv3.UsageMinuteEventWake, At: to.Add(time.Hour), HandoffID: 10}, // outside the span
+		{Kind: apiv3.UsageMinuteEventWake, At: to.Add(time.Hour), HandoffID: 10},
 	}
 	got, totals := BuildUsageSessionMinutes(from, from, to, minutes, events)
 	if len(got) != 5 {
@@ -740,14 +727,12 @@ func TestUsageQuotaReserveReadsTheRunningOrPreviousCycle(t *testing.T) {
 		t.Fatalf("an unread volume is null, got %+v", none.Reserve)
 	}
 
-	// Right after the reset: the previous cycle, flagged.
 	later := resets.Add(time.Minute)
 	prev := PlanUsageQuotaCycles(accounts, history, later)
 	if len(prev) != 1 || !prev[0].Previous || !prev[0].To.Equal(resets) {
 		t.Fatalf("after the reset the cycle = %+v, want the previous one ending at the reset", prev)
 	}
 
-	// Sessions that report no request count: tokens known, calls null not_reported; no session: measured 0.
 	rr := cycleReserve(cycles[0], UsageCycleVolume{Tokens: 90, Requests: 0, RequestsReported: false, Sessions: 1})
 	if rr.Calls != nil || rr.CallsMeasure != apiv3.MeasureNotReported {
 		t.Fatalf("unreported calls = %v (%s), want null not_reported", rr.Calls, rr.CallsMeasure)
@@ -808,7 +793,6 @@ func TestBuildUsageScreenFilterOptionsPreFacetAndNonNil(t *testing.T) {
 		},
 	}
 
-	// Narrow to a single session via facet filters and a slice excluding the others.
 	sliceFrom := since.Add(4 * time.Minute)
 	sliceTo := since.Add(6 * time.Minute)
 	res := BuildUsageScreen(win, UsageQueryFilters{
@@ -906,7 +890,6 @@ func TestBuildUsageScreenEstimatedCostUSD(t *testing.T) {
 		t.Fatalf("no-usage free cost = %v, want nil", *got)
 	}
 
-	// Slice covering only bar 5 (minutes [10..12)) -> only session 1's 1M input ($4.00).
 	sliceFrom := since.Add(10 * time.Minute)
 	sliceTo := since.Add(12 * time.Minute)
 	sliced := BuildUsageScreen(win, UsageQueryFilters{
@@ -953,9 +936,6 @@ func TestBuildUsageScreenRowByRowCostMinutesAndSlice(t *testing.T) {
 		},
 	}
 
-	// Bar 5: 1M * $0.10 * 1x = $0.10.
-	// Bar 20: (0.5M * $0.10 + 0.5M * $0.10 * 1.25 + 0.5M * $0.10 * 2.0) * 5x = (0.05 + 0.0625 + 0.10) * 5 = $1.0625.
-	// Total = $1.1625 (whereas session-level mean would be 1.5M/5 = 300k or if bar5 had 40 calls -> wrong).
 	full := BuildUsageScreen(win, UsageQueryFilters{
 		Window: apiv3.UsageWindow1h, Since: since, Until: until,
 		Metric: apiv3.UsageMetricCalls, GroupBy: apiv3.UsageGroupBySession,

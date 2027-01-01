@@ -2,9 +2,6 @@ package domain
 
 import "strings"
 
-// ResolveSessionAccountAtCreation returns the installation ID and unambiguous
-// tool_account_id to bind when a session is declared. Multi-account
-// installations leave the account nil until a concrete model is reported.
 func ResolveSessionAccountAtCreation(inst Installation) (instID *int64, accountID *int64) {
 	if inst.ID <= 0 {
 		return nil, nil
@@ -19,10 +16,6 @@ func ResolveSessionAccountAtCreation(inst Installation) (instID *int64, accountI
 	return instID, nil
 }
 
-// ResolveSessionAccountFromInstallation resolves an unambiguous tool_account_id
-// for model against an installation's bound accounts. It returns nil when model
-// is empty or tool-chosen ("auto"/"default"), when multiple accounts declare the
-// model, or when an unlisted model runs on a multi-account installation.
 func ResolveSessionAccountFromInstallation(model string, accounts []InstallationAccount, legacyAccountID *int64) *int64 {
 	trimmed := strings.TrimSpace(model)
 	if trimmed == "" || IsToolOwnPick(trimmed) {

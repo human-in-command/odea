@@ -10,10 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSessionSecretHashMigration000083 upgrades a populated database from
-// pre-000083, re-runs 000083 for idempotency, and checks that existing session
-// rows keep NULL, that the column accepts NULL and 64-character hashes, and
-// that the CHECK rejects any other length, including the empty string.
 func TestSessionSecretHashMigration000083(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

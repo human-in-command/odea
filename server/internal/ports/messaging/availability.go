@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// AvailabilityRepository reads and updates team agent availability and liaison bindings.
 type AvailabilityRepository interface {
 	HasActiveAvailability(ctx context.Context, agentID, teamID int64) (bool, error)
 	HasActiveLiaisonAvailability(ctx context.Context, agentID, teamID int64, sessionID *int64, direction string) (bool, error)

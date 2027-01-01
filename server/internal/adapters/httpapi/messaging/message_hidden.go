@@ -79,9 +79,8 @@ func (h *Handler) handleSetMessageHidden(w http.ResponseWriter, r *http.Request,
 	})
 }
 
-// hideTargetAuthor builds the author identity in the same shape as
-// GET /messages so in-place message updates never overwrite the author with a
-// bare handle string.
+// Same shape as GET /messages, so an in-place update never overwrites the author with a bare
+// handle string.
 func (h *Handler) hideTargetAuthor(ctx context.Context, actor domain.Actor, t messagingports.MessageHideTarget) *httpx.AgentIdentityResponse {
 	if t.AuthorAgent == nil {
 		return nil

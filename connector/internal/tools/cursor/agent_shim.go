@@ -1,17 +1,7 @@
 package cursor
 
-// `odea shim cursor-agent <event>`: the CLI's hooks. `start` (sessionStart) notes
-// the conversation of the turn. `after-tool` (postToolUse): Cursor waits
-// for its answer before handing the tool's result back to the model: the messages
-// waiting for the conversation enter the turn there, as `additional_context`.
-// Without this hook (not confirmed, or removed), they wait for the end of the
-// turn (agentDelivery.push).
-//
-// The hook confirms what it gave Cursor; unconfirmed messages are delivered again.
-//
-// Only a turn the connector started speaks to it (turnKeyVar); a cursor-agent
-// started inside that turn inherits the variable: its conversation differs, it
-// takes nothing. Always exit code 0 and a JSON object on the output.
+// Cursor waits for the postToolUse hook's answer before the tool's result reaches the model: the messages waiting for the conversation enter the turn there (`additional_context`). Without this hook they wait for the end of the turn.
+// Only a turn the connector started speaks to it (turnKeyVar): a cursor-agent started inside that turn inherits the variable and takes nothing. Always exit code 0.
 
 import (
 	"encoding/json"
@@ -30,20 +20,16 @@ type agentHookOutput struct {
 	AdditionalContext string `json:"additional_context,omitempty"`
 }
 
-// turnKeyVar: in a turn's environment, the key of its Odea session.
 const turnKeyVar = "ODEA_CURSOR_TURN"
 
-// agentShimTimeout: the hook holds the turn while it waits.
 const agentShimTimeout = 3 * time.Second
 
 // confirmWait: beyond it, a batch the hook did not confirm goes back to the
 // queue. Longer than the hook's two calls: rather a message twice than lost.
 var confirmWait = 3 * agentShimTimeout
 
-// Events: contract.Shim.
 func (*Agent) Events() []string { return []string{"start", "after-tool"} }
 
-// Run: contract.Shim.
 func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.ShimService, output, errs io.Writer) (code int) {
 	said := false
 	say := func(o agentHookOutput) error {
@@ -104,7 +90,6 @@ func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 	return 0
 }
 
-// Signals: contract.ExtraSignals — the local signal of the hook above.
 func (a *Agent) Signals(contract.RepositoryChecker, []contract.Tool) map[string]contract.SignalFunc {
 	return map[string]contract.SignalFunc{contract.SignalCursorShim: a.shimSignal}
 }
@@ -122,10 +107,7 @@ func (a *Agent) shimSignal(req contract.SignalRequest) (contract.SignalReply, er
 	return contract.SignalReply{Code: grammar.OK, Messages: text, WithMessages: true, Hand: hand, WithHand: true}, nil
 }
 
-// betweenTools: a tool of the turn in progress of this session has just
-// finished. The messages that started the turn have been read (the model acted
-// on them): acknowledged now. Returns those waiting since ("": none), and the
-// name under which the hook confirms them.
+// Once a tool has finished, the messages that started the turn have been read: acknowledged now.
 func (a *Agent) betweenTools(key, conv string) (text, hand string) {
 	if !ConversationRe.MatchString(conv) {
 		return "", ""
@@ -160,9 +142,6 @@ func (a *Agent) betweenTools(key, conv string) (text, hand string) {
 	return a.takeInTurn(key, c)
 }
 
-// takeInTurn: the waiting messages that fit, handed to the turn in flight via
-// the shared queue's InTurnHandoff — the text to slip into the turn, and the
-// name of the batch under which the hook confirms them.
 func (a *Agent) takeInTurn(key string, c *conversation) (text, hand string) {
 	h, ok := a.Queues.ByKey(key).(turnspine.InTurnHandoff)
 	if !ok {

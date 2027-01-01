@@ -131,13 +131,11 @@ func TestRankWhoHandles(t *testing.T) {
 		},
 	}
 
-	// Direct handle beats archived (ignored).
 	res := RankWhoHandles(entries, "invoicing")
 	if len(res.Results) != 1 || res.Results[0].RepositoryID != billingID || res.Results[0].MatchKind != "handles" {
 		t.Fatalf("unexpected who-handles(invoicing): %+v", res)
 	}
 
-	// Referred beats out_of_scope.
 	resWire := RankWhoHandles(entries, "wire transfers")
 	if len(resWire.Results) != 2 {
 		t.Fatalf("expected 2 results for wire transfers, got %+v", resWire.Results)
@@ -149,13 +147,11 @@ func TestRankWhoHandles(t *testing.T) {
 		t.Fatalf("expected billing out_of_scope second, got %+v", resWire.Results[1])
 	}
 
-	// Urbanisation hint when no match.
 	resHint := RankWhoHandles(entries, "8081")
 	if len(resHint.Results) != 0 || resHint.Hint == nil {
 		t.Fatalf("expected urbanisation hint for port query, got %+v", resHint)
 	}
 
-	// ActivityBoost is bounded 0..6.
 	if ActivityBoost(0) != 0 || ActivityBoost(10000) != 6 {
 		t.Fatalf("unexpected ActivityBoost bounds: 0->%d, 10000->%d", ActivityBoost(0), ActivityBoost(10000))
 	}
@@ -194,7 +190,6 @@ func TestDetectEditAlertAndExposureAuditAndGuards(t *testing.T) {
 		t.Fatalf("expected dangerous_gap=true, got %+v", audit)
 	}
 
-	// Collector-only and human-only guards.
 	if ref := CheckCollectorOnly(Actor{Kind: ActorSession}); ref == nil || ref.Code != apiv3.CodeCollectorOnly {
 		t.Fatalf("expected collector_only refusal for session, got %+v", ref)
 	}
@@ -334,7 +329,6 @@ func TestComputeSheetDiffIncludesReferences(t *testing.T) {
 	if len(d) != 1 || d[0].Field != "references" {
 		t.Fatalf("expected a single references diff, got %+v", d)
 	}
-	// A reference added by an agent is enough to raise a review alert for a human-written sheet.
 	prev := RepositorySheetVersion{RepositoryID: 1, Version: 1, AuthorKind: "human", AuthorLabel: "owner", Title: "t"}
 	next := RepositorySheetVersion{RepositoryID: 1, Version: 2, AuthorKind: "agent", AuthorLabel: "bot@box", Title: "t",
 		References: []ReferenceEntry{{Topic: "x", TargetDisplayName: "y"}}}
@@ -409,7 +403,6 @@ func TestBuildPreflightOptionsExcludesMergedProjects(t *testing.T) {
 		[]string{"workstation"},
 	)
 
-	// Naming the absorbed project (or a transitively absorbed one) in the surviving sheet's title is allowed.
 	clean := ShowableSheet{
 		Title:   "ProductName",
 		Mission: "Successor to product-beta for team coordination",
@@ -418,7 +411,6 @@ func TestBuildPreflightOptionsExcludesMergedProjects(t *testing.T) {
 		t.Fatalf("expected absorbed project names to pass preflight, got: %+v", issues)
 	}
 
-	// Unrelated repositories (and repositories merged into unrelated ones) still trigger other_repository.
 	for _, forbidden := range []string{"billing-service", "billing-old"} {
 		issues := CheckSheetPreflight(ShowableSheet{Title: "ProductName", Mission: "Calls " + forbidden}, opts)
 		found := false
@@ -433,7 +425,6 @@ func TestBuildPreflightOptionsExcludesMergedProjects(t *testing.T) {
 		}
 	}
 
-	// Forge host of the merged repository is still protected.
 	issues := CheckSheetPreflight(ShowableSheet{Title: "ProductName", Mission: "Hosted on forge.local"}, opts)
 	foundHost := false
 	for _, iss := range issues {
@@ -546,7 +537,6 @@ func TestRestoreReleasedCanonicalKeyAndDisplayName(t *testing.T) {
 		t.Fatalf("expected released key restored, got key=%q released=%v", key, released)
 	}
 
-	// Truncated key recovers the full original key from transferredAliases[0].
 	longOrig := "forge.local/org/" + strings.Repeat("a", 500)
 	truncated := "merged:42:" + longOrig[:502]
 	key, released = RestoreReleasedCanonicalKey(42, truncated, []string{longOrig})
@@ -554,7 +544,6 @@ func TestRestoreReleasedCanonicalKeyAndDisplayName(t *testing.T) {
 		t.Fatalf("expected truncated key recovered from transferredAliases, got len=%d released=%v", len(key), released)
 	}
 
-	// Unreleased key or mismatched ID prefix stays untouched.
 	if k, r := RestoreReleasedCanonicalKey(42, "forge.local/org/product", nil); r || k != "forge.local/org/product" {
 		t.Fatalf("unreleased key must not change: k=%q r=%v", k, r)
 	}

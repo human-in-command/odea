@@ -1,8 +1,5 @@
 package postgres
 
-// MessagingRepo agent identity: handle and session resolution, human agent
-// bootstrap and agent handles.
-
 import (
 	"context"
 	"errors"
@@ -136,8 +133,6 @@ func (r *MessagingRepo) ResolveSessionByCode(ctx context.Context, ownerUserID in
 		  AND `+sessionVisibleToSQL("$2")+sessionByCodeOrderSQL, code, ownerUserID))
 }
 
-// ResolveHandoffSuccessor returns the latest completed handoff successor for
-// sessionID visible to ownerUserID, or (zero, false, nil) when none exists.
 func (r *MessagingRepo) ResolveHandoffSuccessor(ctx context.Context, ownerUserID, sessionID int64) (domain.SessionDetail, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	detail, err := r.crypto.scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
@@ -158,8 +153,6 @@ func (r *MessagingRepo) ResolveHandoffSuccessor(ctx context.Context, ownerUserID
 	return detail, true, nil
 }
 
-// ListLiveSessionsByAgent returns the sessions of an agent that have not ended,
-// most recently started first.
 func (r *MessagingRepo) ListLiveSessionsByAgent(ctx context.Context, ownerUserID, agentID int64) ([]domain.SessionDetail, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, sessionDetailSelect+`

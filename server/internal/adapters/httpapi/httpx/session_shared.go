@@ -48,8 +48,6 @@ type SessionCapabilitiesSummaryJSON struct {
 	Yes []string          `json:"yes"`
 }
 
-// ParseSessionCapabilitiesSummary builds a participant's capability summary
-// from its raw capabilities JSON and active deliverer status.
 func ParseSessionCapabilitiesSummary(raw []byte, hasActiveDeliverer bool) SessionCapabilitiesSummaryJSON {
 	present, missing := ParseSessionCapabilitiesRaw(raw)
 	yes := make([]string, 0, len(present))

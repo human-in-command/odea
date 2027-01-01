@@ -14,7 +14,6 @@ import (
 
 type MemoryRecallBlock = apiv3.MemoryRecallBlock
 
-// Memory recall blocks, in reading order.
 const (
 	MemoryRecallBlockHeader           = apiv3.MemoryRecallBlockHeader
 	MemoryRecallBlockThreadDecisions  = apiv3.MemoryRecallBlockThreadDecisions
@@ -27,15 +26,12 @@ const (
 
 const MemoryRecallMaxRunes = memoryRecallBlocksRunes + memoryRecallOpenRequestsBudget
 
-// Item counts of a recall.
 const (
 	MemoryRecallThreadDecisions  = 6
 	MemoryRecallProjectDecisions = 5
 	MemoryRecallMessages         = 6
 )
 
-// Rune budget of each block; all but the open requests add up to
-// memoryRecallBlocksRunes, and what one of those leaves goes to the messages.
 const (
 	memoryRecallBlocksRunes            = 8000
 	memoryRecallOpenRequestsBudget     = 8000
@@ -47,19 +43,17 @@ const (
 	memoryRecallContinuationBudget     = 300
 )
 
-// Rune caps of one field.
 const (
-	memoryRecallSubjectRunes  = 200
-	memoryRecallGoalRunes     = 400
-	memoryRecallQuestionRunes = 100
-	memoryRecallAnswerRunes   = 300
-	memoryRecallTitleRunes    = 80
-	memoryRecallMessageRunes  = 450
-	memoryRecallHumanRunes    = 1000 // what a human wrote, answer or message
-	memoryRecallAuthorRunes   = 60
-	memoryRecallStateRunes    = 40
-	memoryRecallMinClipRunes  = 16
-	// Rune cap of the decision refs of the since-handoff-note line.
+	memoryRecallSubjectRunes   = 200
+	memoryRecallGoalRunes      = 400
+	memoryRecallQuestionRunes  = 100
+	memoryRecallAnswerRunes    = 300
+	memoryRecallTitleRunes     = 80
+	memoryRecallMessageRunes   = 450
+	memoryRecallHumanRunes     = 1000
+	memoryRecallAuthorRunes    = 60
+	memoryRecallStateRunes     = 40
+	memoryRecallMinClipRunes   = 16
 	memoryRecallSinceRefsRunes = 120
 )
 
@@ -72,7 +66,7 @@ type MemoryRecallThread struct {
 	WaitingRequests []OpenRequestResume
 }
 
-// MemoryPinnedDocument is a pinned document: its size, never its content.
+// Holds the size of a pinned document, never its content.
 type MemoryPinnedDocument struct {
 	ID      int64
 	Title   string
@@ -80,9 +74,7 @@ type MemoryPinnedDocument struct {
 	Runes   int
 }
 
-// MemoryRecallMessage is one message of the recalled thread. Human is true
-// when a human wrote it: their words get more room and are never cut without
-// the line saying so.
+// A human's words are never cut without the line saying so.
 type MemoryRecallMessage struct {
 	ID      int64
 	Kind    string
@@ -93,9 +85,6 @@ type MemoryRecallMessage struct {
 	Content string
 }
 
-// MemoryRecallInput is what a recall is made of; the lists need no order.
-// NoteSince, when set, is the deposit time of the handoff note the calling
-// session took over from: the thread decisions say which ones it predates.
 type MemoryRecallInput struct {
 	Thread           MemoryRecallThread
 	ThreadDecisions  []MemoryDecision
@@ -105,26 +94,17 @@ type MemoryRecallInput struct {
 	NoteSince        *time.Time
 }
 
-// MemoryRecall is a rendered recall: Text never exceeds MemoryRecallMaxRunes,
-// and Cut lists the blocks that lost a part to fit.
 type MemoryRecall struct {
 	Text string
 	Cut  []MemoryRecallBlock
 }
 
-// memoryRecallPart is a rendered block: its lines, their size in runes (one
-// newline each included), and whether anything was left out.
 type memoryRecallPart struct {
 	lines []string
 	runes int
 	cut   bool
 }
 
-// RenderMemoryRecall renders the recall of a thread under
-// MemoryRecallMaxRunes: each block within its budget, the space a block leaves
-// going to the messages. A cut text says so and names the command that reads
-// it whole; a cut text of a human also says not to use it before reading it.
-// System lines are never shown.
 func RenderMemoryRecall(in MemoryRecallInput) MemoryRecall {
 	threadID := in.Thread.ID
 	header := renderMemoryRecallHeader(in.Thread, memoryRecallHeaderBudget)
@@ -145,8 +125,6 @@ func RenderMemoryRecall(in MemoryRecallInput) MemoryRecall {
 		MemoryRecallBlockPinnedDocuments:  pinned,
 		MemoryRecallBlockOpenRequests:     openRequests,
 	}
-	// Without any cut the continuation stays empty and its budget goes to
-	// the messages too.
 	parts[MemoryRecallBlockMessages] = renderMemoryRecallMessages(in.Messages, inFull,
 		memoryRecallMessagesBudget+spare+memoryRecallContinuationBudget)
 	if cut := memoryRecallCutBlocks(parts); len(cut) > 0 {
@@ -207,10 +185,8 @@ func renderMemoryRecallDecisions(title string, decisions []MemoryDecision, limit
 	ds = ds[:min(len(ds), limit)]
 	entries := []memoryRecallEntry{{line: title, title: true}}
 	if since := memoryRecallSinceNoteLine(ds, noteSince, len(decisions) > limit, &f); since != "" {
-		// A title entry, like the heading above it: fitMemoryRecallEntries
-		// only shortens a long human line that still follows a title run,
-		// so a plain entry here would let the fitting drop that line and
-		// every one after it.
+		// A title entry, like the heading above it: fitMemoryRecallEntries only shortens a long human line that follows a title run.
+		// A plain entry here would let the fitting drop that line and every one after it.
 		entries = append(entries, memoryRecallEntry{line: since, title: true})
 	}
 	for _, d := range ds {
@@ -221,13 +197,8 @@ func renderMemoryRecallDecisions(title string, decisions []MemoryDecision, limit
 	return p
 }
 
-// memoryRecallSinceNoteLine renders the line that tells a successor what its
-// handoff note cannot know: the decisions answered strictly after the note
-// was deposited — the exact instants are compared, so a decision taken
-// minutes before the deposit is not listed even on the same day. Two
-// decisions are never guessed to share a subject. When more decisions exist
-// than the caller reads, the count is only a floor and says so. It returns ""
-// when there is nothing to say.
+// The exact instants are compared, so a decision taken minutes before the deposit is not listed, even on the same day.
+// Two decisions are never guessed to share a subject.
 func memoryRecallSinceNoteLine(decisions []MemoryDecision, noteSince *time.Time, atLeast bool, f *memoryRecallFields) string {
 	if noteSince == nil {
 		return ""
@@ -301,8 +272,6 @@ func renderMemoryRecallPinned(docs []MemoryPinnedDocument, budget int) memoryRec
 	return p
 }
 
-// renderMemoryRecallMessages keeps the latest non-system messages, newest
-// first while space lasts, and shows them oldest first.
 func renderMemoryRecallMessages(messages []MemoryRecallMessage, inFull map[int64]bool, budget int) memoryRecallPart {
 	kept := make([]MemoryRecallMessage, 0, len(messages))
 	for _, m := range messages {
@@ -335,9 +304,7 @@ func renderMemoryRecallMessages(messages []MemoryRecallMessage, inFull map[int64
 	}
 }
 
-// memoryRecallMessageEntry is the line of one message. A human's line shows
-// their own words, never a summary of them; a request copied whole above is
-// only placed.
+// A human's line shows their own words, never a summary of them.
 func memoryRecallMessageEntry(m MemoryRecallMessage, copiedAbove bool, f *memoryRecallFields) memoryRecallEntry {
 	head := fmt.Sprintf("- #%d %s %s: ", m.ID,
 		m.At.UTC().Format("2006-01-02 15:04"), f.clip(m.Author, memoryRecallAuthorRunes))
@@ -391,9 +358,6 @@ func renderMemoryRecallContinuation(threadID int64, cut []MemoryRecallBlock, bud
 	return fitMemoryRecallLines(lines, budget)
 }
 
-// fitMemoryRecallLines keeps lines while they fit in budget, each counted
-// with its newline. The first line that does not fit is clipped to the space
-// left, or dropped when too little is left; nothing after it is kept.
 func fitMemoryRecallLines(lines []string, budget int) memoryRecallPart {
 	var p memoryRecallPart
 	for _, line := range lines {
@@ -414,23 +378,17 @@ func fitMemoryRecallLines(lines []string, budget int) memoryRecallPart {
 	return p
 }
 
-// memoryRecallEntry is a line to fit in a block. shorten is set for a line
-// holding a human's words: it renders the line again with less of them.
 type memoryRecallEntry struct {
 	line    string
-	title   bool // the heading of a list, not one of its items
-	words   int  // runes of the human's words the line shows
+	title   bool
+	words   int
 	shorten func(maxRunes int) string
 }
 
-// memoryRecallIncomplete ends a line that lost a part of a human's words.
 const memoryRecallIncomplete = " · incomplete, read it in full before using it: "
 
-// memoryRecallMinHumanRunes is the least of a human's words worth showing.
 const memoryRecallMinHumanRunes = 40
 
-// humanMemoryRecallEntry is a line ending in a human's words, at most
-// memoryRecallHumanRunes of them; command reads them whole.
 func humanMemoryRecallEntry(head, words, command string, f *memoryRecallFields) memoryRecallEntry {
 	render := func(maxRunes int) string {
 		shown, cut := keepHeadAndTail(words, maxRunes)
@@ -448,10 +406,6 @@ func humanMemoryRecallEntry(head, words, command string, f *memoryRecallFields) 
 	}
 }
 
-// fitMemoryRecallEntries fits lines as fitMemoryRecallLines does, but never
-// clips the end of a human's words off: the first entry of a list (the most
-// recent, a title aside) shows less of them and says so, an older one is left
-// out whole.
 func fitMemoryRecallEntries(entries []memoryRecallEntry, budget int, f *memoryRecallFields) memoryRecallPart {
 	lines := make([]string, 0, len(entries))
 	used := 0
@@ -492,9 +446,7 @@ func (f *memoryRecallFields) clip(text string, maxRunes int) string {
 
 const memoryRecallCutMark = " […] "
 
-// keepHeadAndTail folds text and, when it is longer than maxRunes, keeps its
-// opening and its conclusion around a visible cut, so a reader sees both how
-// it starts and how it ends. The result never exceeds maxRunes runes.
+// Keeps the opening and the conclusion, so a reader sees both how the text starts and how it ends.
 func keepHeadAndTail(text string, maxRunes int) (string, bool) {
 	folded, _ := foldMemoryRecallText(text, utf8.RuneCountInString(text)+2)
 	runes := []rune(folded)
@@ -505,7 +457,6 @@ func keepHeadAndTail(text string, maxRunes int) (string, bool) {
 	if room < 2 {
 		return clipMemoryRecallRunes(folded, maxRunes), true
 	}
-	// The cut falls between words when the kept parts have a space to cut on.
 	head := string(runes[:room/2])
 	if i := strings.LastIndexByte(head, ' '); i > 0 {
 		head = head[:i]
@@ -517,10 +468,7 @@ func keepHeadAndTail(text string, maxRunes int) (string, bool) {
 	return head + memoryRecallCutMark + strings.TrimLeft(tail, " "), true
 }
 
-// foldMemoryRecallText folds every run of white space, line breaks included,
-// into one space, trims both ends and cuts the result to maxRunes runes, the
-// last one an ellipsis. It stops reading as soon as the result is full, so a
-// huge text costs no more than a short one.
+// It stops reading as soon as the result is full, so a huge text costs no more than a short one.
 func foldMemoryRecallText(text string, maxRunes int) (string, bool) {
 	var b strings.Builder
 	n := 0
@@ -548,8 +496,6 @@ func foldMemoryRecallText(text string, maxRunes int) (string, bool) {
 	return b.String(), false
 }
 
-// closeMemoryRecallClip ends a clipped text of n runes with an ellipsis,
-// within maxRunes.
 func closeMemoryRecallClip(text string, n, maxRunes int) string {
 	if maxRunes <= 0 {
 		return ""
@@ -562,8 +508,6 @@ func closeMemoryRecallClip(text string, n, maxRunes int) string {
 	return strings.TrimRight(text, " ") + "…"
 }
 
-// clipMemoryRecallRunes cuts text to at most maxRunes runes, the last one an
-// ellipsis, never inside a rune.
 func clipMemoryRecallRunes(text string, maxRunes int) string {
 	n := 0
 	for i := range text {
@@ -575,7 +519,6 @@ func clipMemoryRecallRunes(text string, maxRunes int) string {
 	return text
 }
 
-// memoryRecallRefs lists ids as "#1, #2", stopping once maxRunes is passed.
 func memoryRecallRefs(ids []int64, maxRunes int, f *memoryRecallFields) string {
 	var b strings.Builder
 	for i, id := range ids {

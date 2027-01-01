@@ -7,9 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The governing setting is the one the rule reads: the project's own threshold
-// when it has one, else the global one. Its scope tells the screen which setting
-// a correction must change.
 func TestAutoAnswerGoverningScope(t *testing.T) {
 	proj := func(th apiv3.AutoAnswerThreshold) *AutoAnswerSetting { s := setting(th); return &s }
 	cases := []struct {
@@ -59,8 +56,6 @@ func TestAutoAnswerGoverningScope(t *testing.T) {
 	}
 }
 
-// A project threshold removed after the card still dates the change: the global
-// setting it falls back to is then the later one.
 func TestAutoAnswerGoverningRemovedProjectDatesTheChange(t *testing.T) {
 	removedAt := autoAnswerT0.Add(time.Minute)
 	f := AutoAnswerFacts{

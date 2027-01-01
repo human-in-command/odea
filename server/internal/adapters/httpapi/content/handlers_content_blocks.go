@@ -25,7 +25,6 @@ func (h *Handler) handleListBlockVersions(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	// Verify thread readability via ListDecks/GetDeck-equivalent check.
 	if _, err := h.deps.Content.ListDecks(r.Context(), actor, threadID, true, 1); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

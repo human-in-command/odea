@@ -1,9 +1,6 @@
 package cursor
 
-// The turn state, activity and tokens of a cursor-agent conversation. The
-// connector starts each turn itself: it knows whether it is running. The tokens
-// are the `usage` of each turn's result, accumulated over the conversation and
-// persisted with it.
+// The connector starts each turn itself, so it knows whether one is running.
 
 import (
 	"bufio"
@@ -19,29 +16,22 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// cursorTokens: the persisted total of a conversation.
 type cursorTokens struct {
-	Input          int64 `json:"input"`
-	Output         int64 `json:"output"`
-	CacheRead      int64 `json:"cache_read"`
-	CacheWrite     int64 `json:"cache_write"`
-	Turns          int64 `json:"turns"`
-	Requests       int64 `json:"requests,omitempty"`
-	WithCacheWrite bool  `json:"with_cache_write,omitempty"`
-	WithRequests   bool  `json:"with_requests,omitempty"`
-	// Context: the estimate of the context size, and ContextAt the moment it was
-	// taken.
-	Context   int64  `json:"context,omitempty"`
-	ContextAt string `json:"context_at,omitempty"`
+	Input          int64  `json:"input"`
+	Output         int64  `json:"output"`
+	CacheRead      int64  `json:"cache_read"`
+	CacheWrite     int64  `json:"cache_write"`
+	Turns          int64  `json:"turns"`
+	Requests       int64  `json:"requests,omitempty"`
+	WithCacheWrite bool   `json:"with_cache_write,omitempty"`
+	WithRequests   bool   `json:"with_requests,omitempty"`
+	Context        int64  `json:"context,omitempty"`
+	ContextAt      string `json:"context_at,omitempty"`
 }
 
-// ContextAfterTurn (pure): the context estimate after a finished turn. The
-// CLI only gives the usage CUMULATED over the turn's calls (measured: a two-call
-// turn reads its cached prefix twice), so the real size cannot be read. Yet each
-// token enters the context once, as uncached input, as a cache write or as
-// output: we add that to the previous estimate. First measured turn: everything
-// it read (cache included), an upper bound if that turn made several calls. A
-// compaction on the CLI side is not seen: the estimate can then overestimate.
+// The CLI only gives a turn's usage cumulated over its calls (a cached prefix is read twice), so each token
+// entering the context is added to the estimate; the first turn counts all it read, cache included.
+// A CLI compaction is not seen: the estimate can overestimate.
 func ContextAfterTurn(before int64, u cursorTokens) int64 {
 	if before <= 0 {
 		return u.Input + u.CacheRead + u.CacheWrite + u.Output
@@ -73,8 +63,6 @@ func val(a, b *int64) (int64, bool) {
 	return 0, false
 }
 
-// ResultUsage (pure): the usage of the last `result` line of a turn's
-// output; false if none carries one.
 func ResultUsage(output string) (cursorTokens, bool) {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	for n := len(lines) - 1; n >= 0; n-- {
@@ -106,8 +94,6 @@ func ResultUsage(output string) (cursorTokens, bool) {
 	return cursorTokens{}, false
 }
 
-// findTranscript locates `<cursorFolder>/projects/*/agent-transcripts/<chatID>/<chatID>.jsonl`
-// (or the flat `<chatID>.jsonl` layout). Returns "" when absent.
 func findTranscript(cursorFolder, chatID string) string {
 	if cursorFolder == "" || chatID == "" || !ConversationRe.MatchString(chatID) {
 		return ""
@@ -134,9 +120,7 @@ func findTranscript(cursorFolder, chatID string) string {
 	return ""
 }
 
-// countTranscriptRequests counts `role: "assistant"` entries in a Cursor
-// transcript JSONL file. Returns (0, false) when the file is missing or
-// unreadable so callers report requests as unknown rather than zero.
+// Returns false when missing or unreadable: callers report requests as unknown, never zero.
 func countTranscriptRequests(path string) (int64, bool) {
 	if path == "" {
 		return 0, false
@@ -170,8 +154,6 @@ func countTranscriptRequests(path string) (int64, bool) {
 	return count, true
 }
 
-// noteTokens: the usage of the finished turn, added to the total and
-// persisted.
 func (a *Agent) noteTokens(c *conversation, output string) {
 	u, ok := ResultUsage(output)
 	if !ok {
@@ -210,9 +192,8 @@ func (a *Agent) noteTokens(c *conversation, output string) {
 
 func nowISO() string { return turnspine.NowISO() }
 
-// ReadTurnState: contract.ReadsTurnState — a turn started by the connector is
-// still running. Each reading first reconciles a re-adopted turn whose end would
-// have been lost: its answer does not say "working" for a dead process.
+// Each reading first reconciles a re-adopted turn whose end was lost: its answer must not
+// say "working" for a dead process.
 func (a *Agent) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	a.Mu.Lock()
 	c := a.Convs[s.Key]
@@ -230,8 +211,7 @@ func (a *Agent) ReadTurnStateCondition(s *contract.LocalSession) string {
 	return a.followedCondition(s)
 }
 
-// ReadActivity: contract.ReadsActivity — working during a turn, inactive between
-// two. A wait for permission does not exist in -p.
+// A wait for permission does not exist in -p.
 func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -247,10 +227,7 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 
 func (a *Agent) ReadActivityCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadTokens: contract.ReadsTokens — the total of the finished turns. When the
-// conversation transcript is readable at the end of a turn, Requests counts
-// its assistant messages (WithRequests: true); when missing, WithRequests is
-// false (unknown, never zero).
+// When the transcript is missing, WithRequests is false: requests are unknown, never zero.
 func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -272,13 +249,9 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 
 func (a *Agent) ReadTokensCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadContext: contract.ReadsContext — the context estimate (see
-// ContextAfterTurn). The window (Max) is not given here: the gauge takes the one
-// the catalog declares for the served model. Its nature is a CUMULATIVE value,
-// checked at the source — the CLI only gives the cumulated usage of a turn's
-// calls (measured), ContextAfterTurn adds up each turn and a compaction is not
-// seen: the estimate can overestimate (observed: 2.25 M for a 1 M window). A
-// cumulative value is never compared to a window.
+// The window is not given here: the gauge takes the catalog's one for the served model. The value is
+// CUMULATIVE (the CLI reports cumulated usage, a compaction is not seen: 2.25 M was seen for a 1 M
+// window), so it is never compared to a window.
 func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -292,7 +265,6 @@ func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 
 func (a *Agent) ReadContextCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// followedCondition: the session is a conversation spawned by this connector.
 func (a *Agent) followedCondition(s *contract.LocalSession) string {
 	if s == nil {
 		return "unreadable session"

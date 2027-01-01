@@ -8,7 +8,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ThreadScopeRepository resolves thread summaries and participant/member scope.
 type ThreadScopeRepository interface {
 	GetThreadSummary(ctx context.Context, threadID int64) (domain.ThreadSummary, error)
 	IsThreadParticipant(ctx context.Context, threadID, agentID int64) (bool, error)
@@ -18,8 +17,6 @@ type ThreadScopeRepository interface {
 	IsAgentParticipantInAnyThread(ctx context.Context, agentID int64, threadIDs []int64) (bool, error)
 }
 
-// ThreadAgentRepository ensures human/guest agents and manages thread
-// participants within content operations.
 type ThreadAgentRepository interface {
 	GetAgentOwnerUserID(ctx context.Context, agentID int64) (int64, error)
 	EnsureHumanAgent(ctx context.Context, userID int64, login string, now time.Time) (int64, error)
@@ -29,8 +26,6 @@ type ThreadAgentRepository interface {
 	ListOpenParticipantSessionIDs(ctx context.Context, threadID int64) ([]int64, error)
 }
 
-// ThreadMessageRepository appends and updates thread messages produced by
-// content operations.
 type ThreadMessageRepository interface {
 	AppendThreadMessage(
 		ctx context.Context,

@@ -16,7 +16,6 @@ var _ machinesports.RepoApprovals = (*MachineRepo)(nil)
 var _ machinesports.RepoInventory = (*MachineRepo)(nil)
 var _ machinesports.RepoProposals = (*MachineRepo)(nil)
 
-// GetMachineOwnerUserID returns the owner_user_id for a machine, or domain.ErrNotFound.
 func (r *MachineRepo) GetMachineOwnerUserID(ctx context.Context, machineID int64) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var ownerUserID int64
@@ -30,8 +29,6 @@ func (r *MachineRepo) GetMachineOwnerUserID(ctx context.Context, machineID int64
 	return ownerUserID, nil
 }
 
-// FindActiveMachineForApproval resolves an active non-retired machine target by
-// (ownerUserID, machineName), by machineName alone, or by fallbackMachineID.
 func (r *MachineRepo) FindActiveMachineForApproval(
 	ctx context.Context,
 	ownerUserID int64,
@@ -77,7 +74,6 @@ func (r *MachineRepo) FindActiveMachineForApproval(
 	return target, nil
 }
 
-// GetRepositoryInventoryChoiceState returns the state of a repository choice for a machine.
 func (r *MachineRepo) GetRepositoryInventoryChoiceState(ctx context.Context, machineID int64, canonicalKey string) (string, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var state string
@@ -95,7 +91,6 @@ func (r *MachineRepo) GetRepositoryInventoryChoiceState(ctx context.Context, mac
 	return state, nil
 }
 
-// ListIgnoredRepoKeysForMachine returns all ignored repository keys for a machine.
 func (r *MachineRepo) ListIgnoredRepoKeysForMachine(ctx context.Context, machineID int64) ([]string, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `SELECT key FROM ignored_repositories WHERE machine_id = $1`, machineID)
@@ -118,7 +113,6 @@ func (r *MachineRepo) ListIgnoredRepoKeysForMachine(ctx context.Context, machine
 	return keys, nil
 }
 
-// ListInventoryChoicesForMachines returns inventory_choices with decided_at for the given machines.
 func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machineIDs []int64) ([]machinesports.RepoApprovalInventoryChoiceRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
@@ -149,7 +143,6 @@ func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machi
 	return out, nil
 }
 
-// IsLiaisonSession reports whether sessionID is bound to an availability as a liaison session.
 func (r *MachineRepo) IsLiaisonSession(ctx context.Context, sessionID int64) (bool, error) {
 	if sessionID <= 0 {
 		return false, nil
@@ -166,7 +159,6 @@ func (r *MachineRepo) IsLiaisonSession(ctx context.Context, sessionID int64) (bo
 	return exists, nil
 }
 
-// FindMachineByOwnerAndNameForProposal loads an owned machine (including retired_at) by name.
 func (r *MachineRepo) FindMachineByOwnerAndNameForProposal(ctx context.Context, ownerUserID int64, machineName string) (machinesports.ProposalMachineTarget, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var target machinesports.ProposalMachineTarget
@@ -187,9 +179,7 @@ func (r *MachineRepo) FindMachineByOwnerAndNameForProposal(ctx context.Context, 
 	return target, nil
 }
 
-// UpsertProposedRepositoryChoice records a pending repository proposal ('detected')
-// without overwriting an existing 'confirmed' or 'excluded' choice, and clears
-// any matching ignored_repositories row in the same transaction.
+// Never overwrites a 'confirmed' or 'excluded' choice; clears the matching ignored_repositories row in the same transaction.
 func (r *MachineRepo) UpsertProposedRepositoryChoice(
 	ctx context.Context,
 	machineID int64,

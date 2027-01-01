@@ -13,9 +13,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ValidateTaskDelivery validates a worker's delivery payload against its task
-// contract. Any mismatch returns a deterministic 409 Conflict refusal with why
-// and what_to_do so the worker can fix and resubmit without being terminated.
+// A mismatch returns a 409 with why and what_to_do, so the worker can fix and resubmit without being terminated.
 func ValidateTaskDelivery(contract TaskContract, rawOutput []byte, blocked string) (TaskDeliveryPayload, *Refusal) {
 	hasOutput := HasJSONValue(rawOutput)
 	blockedTrim := strings.TrimSpace(blocked)
@@ -195,7 +193,6 @@ func validateArrayValueAgainstSchema(val any, schema *OutputSchema, path string,
 }
 
 func validateObjectValueAgainstSchema(val any, schema *OutputSchema, path string, problems *[]apiv3.FieldProblem) {
-	// untyped: any JSON object, checked against the schema the caller wrote
 	obj, ok := val.(map[string]any)
 	if !ok {
 		*problems = append(*problems, apiv3.FieldProblem{
@@ -229,8 +226,7 @@ func validateObjectValueAgainstSchema(val any, schema *OutputSchema, path string
 	}
 }
 
-// taskDeliveryEvent is the event_data of a delivery message, its fields in the
-// order of their JSON names.
+// Fields are declared in the order of their JSON names.
 type taskDeliveryEvent struct {
 	Blocked     *string            `json:"blocked,omitempty"`
 	Kind        string             `json:"kind"`
@@ -240,8 +236,6 @@ type taskDeliveryEvent struct {
 	Status      TaskDeliveryStatus `json:"status"`
 }
 
-// FormatTaskDeliveryMessage builds the readable thread message content, one-line
-// summary, and machine-readable event_data JSON for a validated task delivery.
 func FormatTaskDeliveryMessage(payload TaskDeliveryPayload, sessionID int64, sessionCode, customSummary string) (content, summary string, eventData []byte) {
 	summary = OneLine(customSummary, TaskDeliverySummaryMaxRunes)
 	meta := taskDeliveryEvent{Kind: TaskDeliveryEventKind, SessionCode: sessionCode, SessionID: sessionID, Status: payload.Status}
@@ -290,7 +284,7 @@ func jsonTypeName(v any) string {
 		return "number"
 	case []any:
 		return "array"
-	case map[string]any: // untyped: any JSON object, only its type is named
+	case map[string]any:
 		return "object"
 	default:
 		return fmt.Sprintf("%T", v)
@@ -358,8 +352,8 @@ func normalizeJSONValue(v any) any {
 			out[i] = normalizeJSONValue(item)
 		}
 		return out
-	case map[string]any: // untyped: any JSON object, compared with a schema enum value
-		out := make(map[string]any, len(x)) // untyped: the same object, numbers normalized
+	case map[string]any:
+		out := make(map[string]any, len(x))
 		for k, val := range x {
 			out[k] = normalizeJSONValue(val)
 		}

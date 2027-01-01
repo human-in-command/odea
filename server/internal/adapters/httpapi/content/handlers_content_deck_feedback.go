@@ -12,9 +12,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// decodeDeckFeedbackRequest reads the feedback body: the action, "send" or its documented
-// alias "validate", and the remark the round starts at. "validate" is read as "send":
-// a screen left open through an upgrade must not lose an answer.
+// "validate" is read as "send": a screen left open through an upgrade must not lose its answer.
 func decodeDeckFeedbackRequest(w http.ResponseWriter, r *http.Request) (string, *int64, error) {
 	var body feedbackBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
@@ -99,14 +97,11 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-// closedRound returns the round a feedback or a review exit on the deck closes.
 func closedRound(deck domain.Deck) int {
 	closed, _ := domain.DeckReviewClose(deck.State, deck.Round)
 	return closed
 }
 
-// buildDeckFeedbackMessage builds the thread system message of a human sending
-// feedback on a deck, with the event data that carries its summary.
 func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark, readOnly bool) (string, domain.DocumentEvent) {
 	shortSummary, detail := BuildFeedbackSummaries(deck, deck.Blocks, remarks, readOnly)
 	eventData := domain.DocumentEvent{
@@ -115,8 +110,8 @@ func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, 
 		Detail:     detail,
 		DocumentID: deck.ID,
 		Feedback:   true,
-		// Round is the round the feedback closes: the round history dates it there (#136,
-		// #1915: a draft above round 1 closes the previous round)
+		// The round the feedback closes; a draft above round 1 closes the previous round (#136,
+		// #1915).
 		Round:    closedRound(deck),
 		Summary:  shortSummary,
 		Tally:    eventTally(deck),

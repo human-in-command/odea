@@ -1,11 +1,8 @@
 package turnspine
 
-// The single place where a turn is declared done, failed or unfinished. A
-// turn-based adapter (pi, dsh) reports only the facts it read (Facts); the
-// verdict is computed here, once, for every tool: errProcessExited alone is
-// no error (the output decides); a real exit code counts only when the output
-// did not decide; an output cut before the last event is not a finished turn
-// (messages kept); an error/aborted outcome, or no reply, is failed.
+// The single verdict on a turn, for every tool. The output decides first: errProcessExited alone is no error,
+// and a real exit code counts only when the output did not decide.
+// An output cut before the last event is not a finished turn: its messages are kept.
 
 import (
 	"errors"
@@ -17,38 +14,31 @@ import (
 )
 
 type Facts struct {
-	Tool       string // the adapter ("pi", "dsh") — prefixes the causes
-	Session    string // the session id the output carries
-	Settled    bool   // the turn's last event was seen
-	Aborted    bool   // the turn was aborted
-	Outcome    string // "ok", "error", "aborted", "" (last writer wins)
-	ErrMessage string // the error text the output carried
-	// CauseFromStderr: the cause was read from the stderr end — the reported
-	// error must not append the stderr again.
+	Tool       string
+	Session    string
+	Settled    bool
+	Aborted    bool
+	Outcome    string
+	ErrMessage string
+	// CauseFromStderr: the reported error must not append the stderr again.
 	CauseFromStderr bool
-	ErrStatus       int    // the structured code the output carried, 0 if none
-	Stderr          string // the turn's stderr tail
-	Requests        int64  // assistant replies seen in the output
-	Text            string // the last assistant text
-	LastTool        string // the last tool call seen (activity detail)
-	Provider        string // the provider the turn ran on
-	RateLimited     bool   // the failure is a provider 429 / quota refusal
-	// PlanExhausted: the tool stopped the turn on an exhausted plan and states
-	// it; a fact it read, never the words of the cause read again.
+	ErrStatus       int
+	Stderr          string
+	Requests        int64
+	Text            string
+	LastTool        string
+	Provider        string
+	RateLimited     bool
+	// PlanExhausted: a fact the tool read, never the words of the cause read again.
 	PlanExhausted bool
-	// RetryAfter: the delay the tool's own output asked for (Retry-After
-	// header) — the queue's backoff honors it over its fixed step. 0: none.
+	// The delay the output asked for (Retry-After header); the queue's backoff honors it over its fixed step.
 	RetryAfter time.Duration
-	// Transient: the tool reported a transient unavailability (cold
-	// endpoint): re-pushed soon on the transient progression; every failed
-	// batch counts a failure like any other.
+	// A transient unavailability (cold endpoint) is re-pushed soon, on the transient progression.
+	// Every failed batch still counts a failure.
 	Transient bool
 }
 
-// Classify (pure): the verdict on a turn, from the facts the tool read.
-// done=true means the turn completed (its messages may be acknowledged);
-// done=false means failed or unfinished (its messages are kept), with the
-// cause of the failure.
+// done=true: the turn completed and its messages may be acknowledged; done=false: its messages are kept.
 func Classify(f Facts, exitErr error) (done bool, cause string) {
 	switch {
 	case f.Outcome == "" && exitErr != nil && !errors.Is(exitErr, ErrProcessExited):
@@ -72,15 +62,10 @@ func Classify(f Facts, exitErr error) (done bool, cause string) {
 	return true, ""
 }
 
-// ReportsFailure (pure): a failed turn is reported to Odea at once. A quota
-// refusal goes through the plan report instead, unless the tool states that
-// its plan is exhausted: then Odea hears of the turn too, as a quota cut.
+// A quota refusal goes through the plan report, unless the tool states its plan is exhausted.
 func ReportsFailure(f Facts) bool { return !f.RateLimited || f.PlanExhausted }
 
-// RateLimited (pure): the turn FAILED on a provider 429 / quota refusal (a 429
-// recovered by a retry is a success). Only the structured code the output
-// carries decides — when there is none, the failure is a plain error, never
-// a quota guessed from prose.
+// Only the structured code decides: with none, the failure is a plain error, never a quota guessed from prose.
 func RateLimited(outcome string, status int) bool {
 	return outcome == "error" && status == 429
 }

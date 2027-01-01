@@ -146,8 +146,6 @@ func (h *Handler) handleUIThreadPermissions(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-// parseReconnectCard parses the reconnect "card" field, accepting either an
-// integer card ID or a composite "<machine_id>:<tool>" string emitted by For You.
 func parseReconnectCard(raw json.RawMessage) (cardID int64, machineID *int64, tool string, err error) {
 	trimmed := strings.TrimSpace(string(raw))
 	if trimmed == "" || trimmed == "null" {

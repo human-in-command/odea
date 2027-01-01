@@ -44,8 +44,8 @@ func (h *Handler) PublishUIEvent(ctx context.Context, threadID int64, live domai
 		return
 	}
 
-	// Route UI updates only to the thread's owner, team channel, and participating
-	// human users, and wake up participating machine connectors.
+	// Routes UI updates only to the owner, the team channel and participating humans, and wakes
+	// participating connectors.
 	ownerUserID, teamID, err := h.deps.UI.GetThreadEventTargets(ctx, threadID)
 	if err != nil && h.deps.Logger != nil {
 		h.deps.Logger.WarnContext(ctx, "thread event targets unread", "thread_id", threadID, "error", err)
@@ -62,8 +62,6 @@ func (h *Handler) PublishUIEvent(ctx context.Context, threadID int64, live domai
 	h.publishThreadParticipantChannels(ctx, threadID, publishOnce)
 }
 
-// publishThreadParticipantChannels routes UI updates to the machines and human
-// users participating in the thread, so their connectors wake up on the event.
 func (h *Handler) publishThreadParticipantChannels(ctx context.Context, threadID int64, publishOnce func(string)) {
 	if h.deps.UI == nil {
 		return
@@ -82,8 +80,6 @@ func (h *Handler) publishThreadParticipantChannels(ctx context.Context, threadID
 	}
 }
 
-// uiEventChannels lists the event channels the actor's stream subscribes to:
-// their own and their teams', or their machine's.
 func (h *Handler) uiEventChannels(ctx context.Context, actor domain.Actor) []string {
 	channels := make([]string, 0, 4)
 	if actor.UserID <= 0 {

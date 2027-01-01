@@ -144,9 +144,7 @@ const listWarmHibernateCandidatesSQL = `
 		ORDER BY s.id ASC
 	`
 
-// ListWarmHibernateCandidates returns all open non-human sessions belonging to
-// owners with warm_hibernate_enabled = TRUE along with their activity and
-// metric snapshot for pure domain evaluation.
+// Returns facts only, for the pure domain evaluation: the rule decides, not the query.
 func (r *WorkerRepo) ListWarmHibernateCandidates(ctx context.Context) ([]workerports.WarmHibernateCandidateRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, listWarmHibernateCandidatesSQL,
@@ -192,8 +190,6 @@ func (r *WorkerRepo) ListWarmHibernateCandidates(ctx context.Context) ([]workerp
 	return out, rows.Err()
 }
 
-// UpdateHandoffNoteAndHibernate deposits the handoff note for a warm
-// hibernation handoff and transitions it to state = 'hibernated' with due_at = NULL.
 func (r *OrchestrationRepo) UpdateHandoffNoteAndHibernate(
 	ctx context.Context,
 	handoffID int64,
@@ -238,10 +234,7 @@ func (r *OrchestrationRepo) UpdateHandoffNoteAndHibernate(
 	return out, nil
 }
 
-// ListHibernatedHandoffIDsForThread returns the IDs of all hibernated handoffs
-// whose predecessor session participates in the given open, non-archived thread.
-// When excludeSessionID is non-nil and positive, handoffs belonging to that
-// session are skipped so a shutting-down session cannot wake itself.
+// excludeSessionID skips that session's handoffs, so a shutting-down session cannot wake itself.
 func (r *OrchestrationRepo) ListHibernatedHandoffIDsForThread(ctx context.Context, threadID int64, excludeSessionID *int64) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var excludeArg *int64
@@ -276,10 +269,6 @@ func (r *OrchestrationRepo) ListHibernatedHandoffIDsForThread(ctx context.Contex
 	return ids, rows.Err()
 }
 
-// ListHibernatedHandoffIDsForSessionLine returns the IDs of the hibernated
-// handoffs, in an open, non-archived thread, of the session and of its
-// successors along the relay line (sessionLineSQL, $1 is the session, $2 the
-// thread). The other sessions of the thread are not returned.
 func (r *OrchestrationRepo) ListHibernatedHandoffIDsForSessionLine(ctx context.Context, threadID, sessionID int64) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, sessionLineSQL+`
@@ -310,8 +299,7 @@ func (r *OrchestrationRepo) ListHibernatedHandoffIDsForSessionLine(ctx context.C
 	return ids, rows.Err()
 }
 
-// ClaimHibernatedHandoffForLaunch atomically transitions a hibernated handoff
-// to state = 'launch', preventing double spawns on concurrent message bursts.
+// Atomic: prevents double spawns on concurrent message bursts.
 func (r *OrchestrationRepo) ClaimHibernatedHandoffForLaunch(
 	ctx context.Context,
 	handoffID int64,
@@ -334,8 +322,6 @@ func (r *OrchestrationRepo) ClaimHibernatedHandoffForLaunch(
 	return out, nil
 }
 
-// SetHandoffLaunchAction records the spawned successor action_id on a handoff
-// already claimed in state = 'launch'.
 func (r *OrchestrationRepo) SetHandoffLaunchAction(ctx context.Context, handoffID, actionID int64) (domain.Handoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
@@ -353,11 +339,7 @@ func (r *OrchestrationRepo) SetHandoffLaunchAction(ctx context.Context, handoffI
 	return out, nil
 }
 
-// PostHandoffStageLines writes/updates a passive handoff lifecycle system line
-// (event='invited', by='handoff') for each open, non-archived thread of the
-// predecessor session where it participates alongside at least one other
-// participant, once per handoff and per thread, updating the existing line
-// instead of creating a duplicate.
+// Once per handoff and thread: an existing line is updated, never duplicated.
 func (r *OrchestrationRepo) PostHandoffStageLines(
 	ctx context.Context,
 	predecessorSessionID int64,
@@ -407,17 +389,12 @@ func (r *OrchestrationRepo) PostHandoffStageLines(
 	return out, nil
 }
 
-// handoffStageTargetThread is an open thread a handoff line belongs to, with
-// the columns the inserted message copies from it.
 type handoffStageTargetThread struct {
 	threadID    int64
 	ownerUserID *int64
 	teamID      *int64
 }
 
-// handoffStageTargetThreads returns the distinct open, non-archived threads of
-// predecessorSessionID where it participates alongside at least one other
-// participant.
 func handoffStageTargetThreads(ctx context.Context, q Querier, predecessorSessionID int64) ([]handoffStageTargetThread, error) {
 	rows, err := q.Query(ctx, `
 		SELECT DISTINCT ON (tp.thread_id)
@@ -449,8 +426,7 @@ func handoffStageTargetThreads(ctx context.Context, q Querier, predecessorSessio
 	return targets, rows.Err()
 }
 
-// handoffStageLineID returns the id of the handoff line threadID already
-// carries for handoffID, 0 when the thread has none yet.
+// Returns 0 when the thread has no such line.
 func handoffStageLineID(ctx context.Context, q Querier, threadID, handoffID int64) (int64, error) {
 	var id int64
 	err := q.QueryRow(ctx, `
@@ -471,7 +447,6 @@ func handoffStageLineID(ctx context.Context, q Querier, threadID, handoffID int6
 	return id, nil
 }
 
-// updateHandoffStageLine moves an existing handoff line to the new stage.
 func updateHandoffStageLine(ctx context.Context, q Querier, messageID, threadID int64, content string, eventData []byte, enc contentCrypto) error {
 	var existingKeyID *string
 	if err := q.QueryRow(ctx, `SELECT content_key_id FROM messages WHERE id = $1 AND thread_id = $2`, messageID, threadID).Scan(&existingKeyID); err != nil {
@@ -492,8 +467,6 @@ func updateHandoffStageLine(ctx context.Context, q Querier, messageID, threadID 
 	return nil
 }
 
-// insertHandoffStageLine inserts a new handoff stage system message and
-// returns its id.
 func insertHandoffStageLine(ctx context.Context, q Querier, tgt handoffStageTargetThread, content string, eventData []byte, now time.Time, enc contentCrypto) (int64, error) {
 	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventInvited), eventData)
 	sealedContent, sealedEventData, contentKeyID, err := enc.sealSystemMessage(tgt.threadID, content, eventData, false)
@@ -512,11 +485,12 @@ func insertHandoffStageLine(ctx context.Context, q Querier, tgt handoffStageTarg
 	if err != nil {
 		return 0, fmt.Errorf("insert handoff stage line of thread %d: %w", tgt.threadID, err)
 	}
+	if err := advanceThreadLastMessage(ctx, q, tgt.threadID, id); err != nil {
+		return 0, err
+	}
 	return id, nil
 }
 
-// HibernatedHandoffExists reports whether the session sleeps in a hibernated
-// handoff.
 func (r *OrchestrationRepo) HibernatedHandoffExists(ctx context.Context, sessionID int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var exists bool
@@ -528,9 +502,8 @@ func (r *OrchestrationRepo) HibernatedHandoffExists(ctx context.Context, session
 	return exists, nil
 }
 
-// AbandonHibernatedHandoff cancels a sleep. Only a row still hibernated moves, so
-// a wake-up that claimed it first is never undone: the caller learns it from the
-// false answer and refuses the gesture.
+// Only a row still hibernated moves: a wake-up that claimed it first is never undone.
+// A false result means the caller must refuse the gesture.
 func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
 	trimmed := domain.TruncateRunes(strings.TrimSpace(reason), 500)
 	var abandoned bool

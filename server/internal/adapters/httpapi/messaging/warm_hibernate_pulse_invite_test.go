@@ -22,20 +22,8 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestWarmHibernatePulseVisibilityAndInviteWakePG17 verifies end-to-end on
-// real PostgreSQL 17 that:
-//  1. GET /api/v3/pulse includes warm-hibernated sessions with
-//     state="hibernated", hibernated=true, handoff.state="hibernated", and
-//     does not count them in sessions_ended or machine listening counts. The
-//     session slept in an open thread; one that sleeps in none leaves the pulse
-//     (#1000), which is why only the first agent is expected there.
-//  2. POST /api/v3/threads with a hibernated session code resolves it (instead
-//     of returning 409 session_ended) and wakes the hibernated handoff.
-//  3. POST /api/v3/threads/{id}/participants targeting a bare agent@machine
-//     handle with one hibernated session resolves to that session (instead of
-//     creating an offline invitation) and wakes the hibernated handoff.
-//  4. Truly ended sessions without a hibernated handoff still fail with
-//     409 session_ended.
+// Warm-hibernated sessions stay visible in the pulse and wake on invitation, while truly ended
+// sessions still give 409 session_ended.
 func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
@@ -219,10 +207,8 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 	sess1ID, handoff1ID := seedHibernated(worker1ID, "hp001", "Product Owner")
 	_, handoff2ID := seedHibernated(worker2ID, "hp002", "Reviewer")
 
-	// One open thread holds worker1's session: a sleeping session is listed while one
-	// of its threads is open, so it stays in the pulse. worker2's sleeps in none and
-	// leaves it, yet an invitation by its code still wakes it — part 3 proves that, and
-	// it is why "no open thread" means "not listed", never "cannot be woken".
+	// A sleeping session is listed in the pulse only while one of its threads is open; an
+	// invitation by its code still wakes it, so 'not listed' never means 'cannot be woken'.
 	var openThreadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, created_by, created_session, state, scope, owner_user_id, last_activity_at)
@@ -238,7 +224,6 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 		t.Fatalf("seed participant: %v", err)
 	}
 
-	// Seed a truly ended session (no hibernated handoff) to verify 409 session_ended stays intact.
 	startedAt := clk.Now().UTC().Add(-2 * time.Hour)
 	endedAt := clk.Now().UTC().Add(-20 * time.Minute)
 	if _, err := pool.Exec(ctx, `
@@ -251,7 +236,6 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 		t.Fatalf("seed ended session: %v", err)
 	}
 
-	// 1. GET /api/v3/pulse must expose hibernated sessions cleanly without inflating listening or sessions_ended.
 	pulseResp, pulseRaw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/pulse", nil, uiHeaders)
 	if pulseResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/pulse status=%d body=%s", pulseResp.StatusCode, pulseRaw)
@@ -313,7 +297,6 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 		}
 	}
 
-	// 2. POST /api/v3/threads targeting #hp001 must succeed and wake handoff1.
 	openResp, openRaw := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Wake on thread creation",
 		"participants": []string{"hibp-worker1@hibp-host#hp001"},
@@ -337,8 +320,6 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 		t.Fatalf("handoff1 after CreateThread: state=%q action_id=%v, want launch with spawn action", h1State, h1ActionID)
 	}
 
-	// 3. POST /api/v3/threads/{id}/participants targeting bare handle hibp-worker2@hibp-host
-	// must resolve to hibernated session #hp002 and wake handoff2 (not create an offline invite).
 	invResp, invRaw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", openBody.ID), map[string]any{
 		"reason": "why this test brings the participant in",
 		"agent":  "hibp-worker2@hibp-host",
@@ -364,7 +345,6 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 		t.Fatalf("handoff2 after InviteParticipant: state=%q action_id=%v, want launch with spawn action", h2State, h2ActionID)
 	}
 
-	// 4. Truly ended session without hibernated handoff still returns 409 session_ended.
 	endResp, endRaw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", openBody.ID), map[string]any{
 		"reason": "why this test brings the participant in",
 		"agent":  "#end99",

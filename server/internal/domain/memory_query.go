@@ -11,11 +11,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MemorySearchScope aliases apiv3.MemorySearchScope: the closed list is
-// defined once in shared/apiv3.
 type MemorySearchScope = apiv3.MemorySearchScope
 
-// Memory search scopes.
 const (
 	MemorySearchScopeThreads   = apiv3.MemorySearchScopeThreads
 	MemorySearchScopeMessages  = apiv3.MemorySearchScopeMessages
@@ -25,7 +22,6 @@ const (
 
 type MemoryResultKind = apiv3.MemoryResultKind
 
-// Memory result kinds.
 const (
 	MemoryResultKindThread   = apiv3.MemoryResultKindThread
 	MemoryResultKindMessage  = apiv3.MemoryResultKindMessage
@@ -33,23 +29,14 @@ const (
 	MemoryResultKindDecision = apiv3.MemoryResultKindDecision
 )
 
-// Bounds of a memory search.
 const (
-	// MemorySearchPrefixMinRunes is the length from which a word also finds
-	// the longer words it starts (plurals, conjugations).
-	MemorySearchPrefixMinRunes = 4
-	// MemorySearchMaxTerms caps the terms of a query, and the words of a phrase.
-	MemorySearchMaxTerms = 8
-	// MemorySearchMaxWordRunes caps one word; a longer word is cut and kept
-	// as a prefix.
-	MemorySearchMaxWordRunes = 64
-	// MemorySearchMaxLiteralWords caps the words of a path or an identifier,
-	// and MemorySearchMaxLiteralRunes the length kept as it was typed.
+	MemorySearchPrefixMinRunes  = 4
+	MemorySearchMaxTerms        = 8
+	MemorySearchMaxWordRunes    = 64
 	MemorySearchMaxLiteralWords = 32
 	MemorySearchMaxLiteralRunes = 512
-	// MemorySearchLimitDefault and MemorySearchLimitMax bound a result page.
-	MemorySearchLimitDefault = 10
-	MemorySearchLimitMax     = 20
+	MemorySearchLimitDefault    = 10
+	MemorySearchLimitMax        = 20
 )
 
 type MemorySearchInput struct {
@@ -61,24 +48,16 @@ type MemorySearchInput struct {
 	Limit    int
 }
 
-// memorySearchJoiners are the marks that tie words into one path, file name,
-// address or dated identifier. The text index keeps such a group whole, so its
-// words alone would not find it.
+// The text index keeps such a group whole, so its words alone would not find it.
 const memorySearchJoiners = "./@-"
 
-// MemorySearchTerm is one required term: a single word, or several words
-// matched in order. With Prefix, the last word also finds the longer words it
-// starts. A word holds only letters, digits and marks. Literal, when set, is
-// the group as it was typed (a path, a file name): the term is found by its
-// words or by its literal. A literal is text to compare, never query syntax.
+// A literal is text to compare, never query syntax.
 type MemorySearchTerm struct {
 	Words   []string
 	Prefix  bool
 	Literal string
 }
 
-// MemoryCursor marks the last result of a page: the next page starts strictly
-// before it, results being ordered by time, then kind, then id, descending.
 type MemoryCursor struct {
 	At   time.Time
 	Kind MemoryResultKind
@@ -87,14 +66,13 @@ type MemoryCursor struct {
 
 type MemorySearchQuery struct {
 	Terms    []MemorySearchTerm
-	Scope    MemorySearchScope // empty: every kind
-	ThreadID int64             // 0: every thread
-	Project  string            // empty: every project
-	Before   *MemoryCursor     // nil: first page
+	Scope    MemorySearchScope
+	ThreadID int64
+	Project  string
+	Before   *MemoryCursor
 	Limit    int
 }
 
-// BuildMemorySearchQuery turns a typed search into a query, or refuses it.
 func BuildMemorySearchQuery(in MemorySearchInput) (MemorySearchQuery, *Refusal) {
 	q := MemorySearchQuery{
 		ThreadID: in.ThreadID,
@@ -137,7 +115,6 @@ func BuildMemorySearchQuery(in MemorySearchInput) (MemorySearchQuery, *Refusal) 
 	return q, nil
 }
 
-// MemorySearchTooBroad is the refusal of a search that took too long.
 func MemorySearchTooBroad() *Refusal {
 	return InvalidInput(apiv3.CodeSearchTooBroad,
 		"The search took too long: it had too much to look through.",
@@ -160,11 +137,6 @@ func clampMemorySearchLimit(limit int) int {
 	}
 }
 
-// parseMemorySearchTerms splits text into required terms. Text between double
-// quotes is a phrase; words tied by a joiner are one term, kept as typed too;
-// every other word is a term of its own. Anything else separates words and is
-// dropped. Duplicate terms are kept once. tooMany reports a query over
-// MemorySearchMaxTerms, or a term with too many words.
 func parseMemorySearchTerms(text string) (terms []MemorySearchTerm, tooMany bool) {
 	seen := make(map[string]bool)
 	for i, chunk := range splitMemorySearchQuotes(text) {
@@ -221,17 +193,12 @@ func memorySearchFreeTerms(text string) []MemorySearchTerm {
 	return terms
 }
 
-// trimMemorySearchGroup drops the punctuation around a group: a path keeps the
-// slash, dot or tilde it starts with, and loses the full stop that ends the
-// sentence.
 func trimMemorySearchGroup(group string) string {
 	inWord := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) }
 	group = strings.TrimRightFunc(group, func(r rune) bool { return !inWord(r) && r != '/' })
 	return strings.TrimLeftFunc(group, func(r rune) bool { return !inWord(r) && r != '/' && r != '.' && r != '~' })
 }
 
-// memorySearchLiteral returns text as it can be compared, or an empty string
-// when no joiner ties its words or when it is too long.
 func memorySearchLiteral(text string) string {
 	if !strings.ContainsAny(text, memorySearchJoiners) {
 		return ""
@@ -248,8 +215,6 @@ func memorySearchLiteral(text string) string {
 	return text
 }
 
-// splitMemorySearchQuotes cuts text at each quote mark: odd chunks are
-// quoted. An unclosed quote runs to the end of the text.
 func splitMemorySearchQuotes(text string) []string {
 	chunks := []string{}
 	var b strings.Builder
@@ -279,8 +244,6 @@ func memorySearchWords(text string) []string {
 	})
 }
 
-// memorySearchWord makes a free word a term: a prefix from
-// MemorySearchPrefixMinRunes on, or when the word had to be cut.
 func memorySearchWord(w string) MemorySearchTerm {
 	cut, wasCut := cutMemorySearchWord(w)
 	return MemorySearchTerm{
@@ -295,7 +258,6 @@ func memorySearchPhrase(text string) MemorySearchTerm {
 	return t
 }
 
-// memorySearchExactTerm makes words one term, matched exactly and in order.
 func memorySearchExactTerm(words []string) MemorySearchTerm {
 	out := make([]string, 0, len(words))
 	for _, w := range words {

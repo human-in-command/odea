@@ -15,16 +15,12 @@ import (
 	"odea/server/internal/ports"
 )
 
-// EphemeralStore implements the volatile state ports for the Solo profile using
-// the four PostgreSQL UNLOGGED tables defined in 000002_ephemeral_solo.sql:
-// ephemeral_session_presence, ephemeral_rate_limits, ephemeral_kv, and
-// ephemeral_locks.
+// The four tables are PostgreSQL UNLOGGED (000002_ephemeral_solo.sql): their rows are lost on a crash.
 type EphemeralStore struct {
 	pool  *pgxpool.Pool
 	clock ports.Clock
 }
 
-// Compile-time check that *EphemeralStore implements the volatile state ports.
 var (
 	_ ports.PresenceStore  = (*EphemeralStore)(nil)
 	_ ports.RateLimitStore = (*EphemeralStore)(nil)
@@ -33,8 +29,6 @@ var (
 	_ ports.ExpiryPurger   = (*EphemeralStore)(nil)
 )
 
-// NewEphemeralStore creates a Solo-profile EphemeralStore backed by pool.
-// If clock is nil, ports.RealClock{} is used.
 func NewEphemeralStore(pool *pgxpool.Pool, clock ports.Clock) *EphemeralStore {
 	if clock == nil {
 		clock = ports.RealClock{}
@@ -45,7 +39,6 @@ func NewEphemeralStore(pool *pgxpool.Pool, clock ports.Clock) *EphemeralStore {
 	}
 }
 
-// UpsertPresence creates or updates volatile session presence with a sliding TTL.
 func (s *EphemeralStore) UpsertPresence(ctx context.Context, p ports.SessionPresence, ttl time.Duration) error {
 	if ttl <= 0 {
 		return fmt.Errorf("postgres ephemeral: ttl must be positive: %w", domain.ErrInvalidInput)
@@ -112,7 +105,6 @@ ON CONFLICT (session_id) DO UPDATE SET
 	return nil
 }
 
-// GetPresence returns the non-expired presence for sessionID, or (nil, nil) if absent or expired.
 func (s *EphemeralStore) GetPresence(ctx context.Context, sessionID int64) (*ports.SessionPresence, error) {
 	now := s.clock.Now().UTC()
 	const q = `
@@ -134,7 +126,6 @@ WHERE session_id = $1 AND expires_at > $2`
 	return &p, nil
 }
 
-// GetPresences returns a map of non-expired presences for the requested session IDs.
 func (s *EphemeralStore) GetPresences(ctx context.Context, sessionIDs []int64) (map[int64]ports.SessionPresence, error) {
 	result := make(map[int64]ports.SessionPresence, len(sessionIDs))
 	if len(sessionIDs) == 0 {
@@ -170,7 +161,6 @@ WHERE session_id = ANY($1) AND expires_at > $2`
 	return result, nil
 }
 
-// DeletePresence removes the presence entry for sessionID.
 func (s *EphemeralStore) DeletePresence(ctx context.Context, sessionID int64) error {
 	if _, err := s.pool.Exec(ctx, `DELETE FROM ephemeral_session_presence WHERE session_id = $1`, sessionID); err != nil {
 		return fmt.Errorf("postgres ephemeral: delete presence %d: %w", sessionID, err)
@@ -178,7 +168,6 @@ func (s *EphemeralStore) DeletePresence(ctx context.Context, sessionID int64) er
 	return nil
 }
 
-// GetRateLimit returns the non-expired rate limit state for key, or (nil, nil) if absent or expired.
 func (s *EphemeralStore) GetRateLimit(ctx context.Context, key string) (*ports.RateLimitState, error) {
 	now := s.clock.Now().UTC()
 	const q = `
@@ -199,7 +188,6 @@ WHERE key = $1 AND expires_at > $2`
 	return &st, nil
 }
 
-// SetRateLimit stores rate limit state for key with the given TTL.
 func (s *EphemeralStore) SetRateLimit(ctx context.Context, key string, state ports.RateLimitState, ttl time.Duration) error {
 	if ttl <= 0 {
 		return fmt.Errorf("postgres ephemeral: ttl must be positive: %w", domain.ErrInvalidInput)
@@ -235,7 +223,6 @@ ON CONFLICT (key) DO UPDATE SET
 	return nil
 }
 
-// DeleteRateLimit deletes any rate limit entry for key.
 func (s *EphemeralStore) DeleteRateLimit(ctx context.Context, key string) error {
 	if _, err := s.pool.Exec(ctx, `DELETE FROM ephemeral_rate_limits WHERE key = $1`, key); err != nil {
 		return fmt.Errorf("postgres ephemeral: delete rate limit %q: %w", key, err)
@@ -243,7 +230,6 @@ func (s *EphemeralStore) DeleteRateLimit(ctx context.Context, key string) error 
 	return nil
 }
 
-// SetKV stores a short-lived byte value under key with the given TTL.
 func (s *EphemeralStore) SetKV(ctx context.Context, key string, value []byte, ttl time.Duration) error {
 	if ttl <= 0 {
 		return fmt.Errorf("postgres ephemeral: ttl must be positive: %w", domain.ErrInvalidInput)
@@ -262,7 +248,6 @@ ON CONFLICT (key) DO UPDATE SET
 	return nil
 }
 
-// GetKV retrieves a non-expired byte value for key.
 func (s *EphemeralStore) GetKV(ctx context.Context, key string) ([]byte, bool, error) {
 	now := s.clock.Now().UTC()
 	var val []byte
@@ -279,8 +264,7 @@ func (s *EphemeralStore) GetKV(ctx context.Context, key string) ([]byte, bool, e
 	return val, true, nil
 }
 
-// GetAndDeleteKV atomically retrieves and deletes key. Expired entries are
-// deleted and reported as not found.
+// Atomic: a value is handed out at most once.
 func (s *EphemeralStore) GetAndDeleteKV(ctx context.Context, key string) ([]byte, bool, error) {
 	now := s.clock.Now().UTC()
 	var (
@@ -303,8 +287,7 @@ func (s *EphemeralStore) GetAndDeleteKV(ctx context.Context, key string) ([]byte
 	return val, true, nil
 }
 
-// TryLock attempts to acquire a distributed lock named name for ttl.
-// Existing expired locks are atomically taken over.
+// Expired locks are taken over atomically, so two callers cannot both acquire one.
 func (s *EphemeralStore) TryLock(ctx context.Context, name string, ttl time.Duration) (ports.Lease, bool, error) {
 	if ttl <= 0 {
 		return nil, false, fmt.Errorf("postgres ephemeral: ttl must be positive: %w", domain.ErrInvalidInput)
@@ -342,8 +325,6 @@ RETURNING owner`
 	}, true, nil
 }
 
-// SweepExpired deletes expired rows across all four Solo UNLOGGED tables and
-// returns the total number of rows removed.
 func (s *EphemeralStore) SweepExpired(ctx context.Context) (int64, error) {
 	now := s.clock.Now().UTC()
 	tables := []string{

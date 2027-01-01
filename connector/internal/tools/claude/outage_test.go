@@ -11,10 +11,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// When the connector restarts (an earlier version detached a session without
-// attempting anything), already old messages do not make an outage: the
-// no-attempt delay starts from the moment this connector sees them, not from
-// their age.
 func TestOldMessagesWithoutFailureNoOutage(t *testing.T) {
 	b := newBench(t)
 	key := "cse_05AnCiEn"
@@ -64,11 +60,6 @@ func TestVanishedFolderSaid(t *testing.T) {
 	}
 }
 
-// Observed on a real session: a long turn (16 min, a background task holding
-// `claude -p` open) has just finished, piloter has not reported it yet, a message
-// has been waiting for 16 min and the "seen since" dates from before the turn. It
-// is not an outage: piloter restarts with the message. The outage is only
-// reported after the failure of that restart, or with neither turn nor attempt.
 func TestOutageDecisionLongTurnEnd(t *testing.T) {
 	now := time.Now()
 	end := outageState{turnNoted: true, waiting: now.Add(-16 * time.Minute), seen: now.Add(-17 * time.Minute)}

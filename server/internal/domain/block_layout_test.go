@@ -13,16 +13,16 @@ func laidBlocks(t *testing.T, spec string) []Block {
 	for i, c := range spec {
 		b := Block{ID: int64(i + 1), Type: "text", Content: &body, Beside: &no}
 		switch c {
-		case 'o': // a block older than agent-made layouts
+		case 'o':
 			b.Beside = nil
-		case 'b': // below
-		case 'r': // beside
+		case 'b':
+		case 'r':
 			b.Beside = &yes
 		case 's':
 			b.Type, b.Content = "section", &heading
 		case 'h':
 			b.Content, b.Beside = &heading, nil
-		case 'x': // archived
+		case 'x':
 			now := time.Now()
 			b.ArchivedAt, b.Beside = &now, nil
 		default:
@@ -38,11 +38,11 @@ func TestDeckLaidOut(t *testing.T) {
 		"":     false,
 		"s":    false,
 		"oo":   false,
-		"ob":   false, // a panel joins an older deck: its images stay arranged
+		"ob":   false,
 		"or":   true,
 		"b":    true,
 		"sbrb": true,
-		"hbxb": true, // neither a heading nor an archived block counts
+		"hbxb": true,
 	} {
 		if got := DeckLaidOut(laidBlocks(t, spec)); got != want {
 			t.Errorf("%q: laid out %v, want %v", spec, got, want)

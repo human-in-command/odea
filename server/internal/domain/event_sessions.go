@@ -41,7 +41,6 @@ func (LaunchDoneEvent) threadEvent()    {}
 
 func (LaunchDoneEvent) Required() error { return nil }
 
-// LaunchFailedEvent records a failed or refused session launch.
 type LaunchFailedEvent struct {
 	AbandonedAuto  int                `json:"abandoned_auto,omitempty"`
 	Action         int64              `json:"action,omitempty"`
@@ -112,7 +111,6 @@ func (e EndDoneEvent) Required() error {
 	return nil
 }
 
-// EndFailedEvent records a failed session termination.
 type EndFailedEvent struct {
 	Action    int64  `json:"action,omitempty"`
 	ActionRaw string `json:"-"`
@@ -124,14 +122,12 @@ func (EndFailedEvent) Kind() EventKind { return EventKindEndFailed }
 func (EndFailedEvent) threadEvent()    {}
 
 func (e EndFailedEvent) Required() error {
-	// An action that failed before any session was known names only the action.
 	if (strings.TrimSpace(e.Session) == "" && e.Action == 0) || strings.TrimSpace(e.Reason) == "" {
 		return ErrIncompleteEvent
 	}
 	return nil
 }
 
-// EndWarnedEvent records a grace-period warning before terminating a threadless session.
 type EndWarnedEvent struct {
 	Minutes float64 `json:"minutes"`
 	Session string  `json:"session"`

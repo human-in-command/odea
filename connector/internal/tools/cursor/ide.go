@@ -1,12 +1,8 @@
 package cursor
 
-// The adapter of the Cursor IDE (`cursor-ide`). A window carries all its
-// conversations in a single process (measured): the session is the conversation,
-// designated by its `conversation_id`; the kept pid is that of the main Cursor,
-// which only serves to know whether the window is still alive. Declaration: the
-// `sessionStart` hook (shim.go); delivery: the mailbox the turn hooks collect
-// (mailbox.go). The IDE is neither spawned nor ended remotely: cursor-agent does
-// that (agent.go).
+// A window carries all its conversations in a single process (measured), so the session is the
+// conversation; the pid kept is the main Cursor's and only tells whether the window is alive.
+// The IDE is neither spawned nor ended remotely.
 
 import (
 	"crypto/sha1"
@@ -31,16 +27,12 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// IDE: the adapter.
 type IDE struct {
-	machine contract.Machine
-	conf    *config.ToolConfig
-	// cursorFolder: `~/.cursor`; boites: the root of the mailboxes; parent: the
-	// parent process of the hook shim; candidats: the locations of Cursor.exe —
-	// replaceable by tests.
+	machine      contract.Machine
+	conf         *config.ToolConfig
 	cursorFolder string
 	mailboxes    string
-	attachments  string // attachment.go
+	attachments  string
 	parent       func() int
 	candidates   func() []string
 
@@ -49,12 +41,9 @@ type IDE struct {
 
 	deliveries deliveries.Deliveries
 
-	// Journal: the service log, injected (nil: silent).
 	Journal func(string)
 }
 
-// NewIDE: the adapter of the IDE. `conf`: its section of the machine
-// configuration (nil: defaults).
 func NewIDE(m contract.Machine, conf *config.ToolConfig, journal func(string)) *IDE {
 	i := &IDE{machine: m, conf: conf, cursorFolder: cursorFolder(), mailboxes: CursorMailboxes(),
 		attachments: CursorAttachments(), parent: os.Getppid,
@@ -69,18 +58,14 @@ func (*IDE) Name() string      { return IDETool }
 func (*IDE) ShortName() string { return IDETool }
 func (*IDE) Label() string     { return "Cursor (IDE)" }
 
-// TestedRange declares the inclusive SemVer range of Cursor IDE versions
-// tested with this adapter.
 func (*IDE) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "3.0.0", Max: "3.99.99"}
 }
 
-// WelcomeCap: contract.WelcomeCap — not measured: what Cursor's box
-// carries at the head of the first turn is not known.
+// Not measured: what Cursor's box carries at the head of the first turn is not known.
 func (*IDE) WelcomeCap() (int, int) { return 0, 0 }
 
-// ideCandidates: where to look for the IDE, the user installation first (spec §2:
-// an outdated system installation may coexist). Outside Windows: assumed.
+// The user installation first: an outdated system installation may coexist.
 func ideCandidates(goos, localAppData, programFiles, home string) []string {
 	var out []string
 	switch goos {
@@ -105,8 +90,6 @@ func ideCandidates(goos, localAppData, programFiles, home string) []string {
 	return out
 }
 
-// versionScript: the launcher that returns the IDE version (spec §2:
-// `resources\app\bin\cursor --version`, three lines).
 func versionScript(exe, goos string) string {
 	d := filepath.Dir(exe)
 	switch goos {
@@ -118,8 +101,6 @@ func versionScript(exe, goos string) string {
 	return filepath.Join(d, "resources", "app", "bin", "cursor")
 }
 
-// DetectInstallation: Cursor.exe (`binaire` configuration, otherwise the
-// known locations); absent: nil, without error.
 func (i *IDE) DetectInstallation() (*contract.Installation, error) {
 	var b, other string
 	if i.conf != nil && i.conf.Binary != "" {
@@ -151,8 +132,6 @@ func (i *IDE) DetectInstallation() (*contract.Installation, error) {
 	return inst, nil
 }
 
-// LocalSession: the conversation, by its `conversation_id`; with a pid, the
-// window must be alive.
 func (i *IDE) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	key := strings.TrimSpace(ref.SessionKey)
 	if !ConversationRe.MatchString(key) {
@@ -172,7 +151,6 @@ func (i *IDE) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *co
 	return s, nil
 }
 
-// Version: that of the installation.
 func (i *IDE) Version(*contract.LocalSession) string {
 	if inst, _ := i.DetectInstallation(); inst != nil {
 		return inst.Version
@@ -180,27 +158,21 @@ func (i *IDE) Version(*contract.LocalSession) string {
 	return ""
 }
 
-// Listening, AckOnInput, ReplyFooter: at rest, nothing collects the box before the
-// next turn (the IDE has no watch); the acknowledgement waits for the collection
-// by a hook; each message carries the reply instruction.
+// The IDE has no watch: at rest, nothing collects the box before the next turn.
+// The acknowledgement waits for the collection by a hook.
 func (*IDE) Listening() bool   { return false }
 func (*IDE) AckOnInput() bool  { return true }
 func (*IDE) ReplyFooter() bool { return true }
 
-// IdleWakeup: contract.PartialWakeup — the IDE has no watch: at rest, the box
-// is only collected on the next turn.
 func (*IDE) IdleWakeup(string) string { return "on the human's next message" }
 
-// MultipleSessionsPerProcess: a window carries all its conversations.
 func (*IDE) MultipleSessionsPerProcess() bool { return true }
 
-// ShellLink: contract.LinksShells — shared window sets no shell proof or variable (#1641).
+// Shared window sets no shell proof or variable (#1641).
 func (*IDE) ShellLink() contract.ShellLink { return contract.ShellLinkNone }
 
-// IsProcess: contract.ChecksProcess — the pid of a signal is a Cursor.
 func (*IDE) IsProcess(argv []string) bool { return IsCursorProcess(argv) }
 
-// AllMeans: contract.AllMeans.
 func (*IDE) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{
 		"odea/session.wake.push": {Via: "Cursor hooks (~/.cursor/hooks.json): stop → followup_message, " +
@@ -208,7 +180,6 @@ func (*IDE) AllMeans() map[string]contract.Means {
 	}
 }
 
-// WhyNot: contract.WhyNot.
 func (*IDE) WhyNot() map[string]string {
 	return map[string]string{
 		"odea/host.session.spawn":    "the IDE cannot be spawned remotely; cursor-agent can",
@@ -222,7 +193,6 @@ func (*IDE) WhyNot() map[string]string {
 	}
 }
 
-// Detail: contract.Details (an open delivery only).
 func (i *IDE) Detail(id string, ctx any) string {
 	s, _ := ctx.(*contract.LocalSession)
 	if id != "odea/session.wake.push" || s == nil {
@@ -234,7 +204,6 @@ func (i *IDE) Detail(id string, ctx any) string {
 	return ""
 }
 
-// DeliverCondition: contract.Delivers.
 func (i *IDE) DeliverCondition(s *contract.LocalSession) string {
 	if i.deliveries.De(s) != nil {
 		return ""
@@ -242,7 +211,6 @@ func (i *IDE) DeliverCondition(s *contract.LocalSession) string {
 	return "no deliverer: the conversation is handed to the connector at startup (sessionStart hook)"
 }
 
-// OpenDelivery: contract.Delivers — the conversation's box.
 func (i *IDE) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	if !ConversationRe.MatchString(s.Key) {
 		return nil, contract.NewRefusal("invalid Cursor conversation (%q)", s.Key)
@@ -260,7 +228,7 @@ func (i *IDE) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contr
 		l.sid = sig.SessionID
 	}
 	u, _, _ := subfolders(b)
-	for _, f := range jsonFiles(u) { // dropped by a previous deliverer, not collected yet
+	for _, f := range jsonFiles(u) {
 		if id := identOf(filepath.Base(f)); id != "" {
 			l.expectedSet[id] = id
 		}
@@ -269,9 +237,6 @@ func (i *IDE) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contr
 	return i.deliveries.Keep(s.Key, l), nil
 }
 
-// -- the welcome -----------------------------------------------------------------------------
-
-// commandLine: how the conversation speaks on Odea.
 func commandLine(name string) string {
 	return "Odea — this conversation speaks via \"odea -s " + name + " <command>\" (e.g. odea -s " + name +
 		" threads): without -s, an odea command does not target it (a Cursor window holds multiple " +
@@ -364,9 +329,7 @@ func decodeCursorWelcomeText(b []byte) string {
 	return ""
 }
 
-// StartWelcome: contract.CustomWelcome — declaration, welcome sheet,
-// and the conversation handed to the deliverer. The hook shim has already
-// filtered (identity, CLI, ODEA_OFF, unsubscribe); its output goes into the box,
+// The hook shim has already filtered (identity, CLI, ODEA_OFF, unsubscribe); its output goes into the box,
 // at the head of the first turn.
 func (i *IDE) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerPID int, aPID bool, _ bool) contract.RenderedWelcome {
 	quietTime := func(l string) contract.RenderedWelcome {
@@ -392,8 +355,6 @@ func (i *IDE) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerP
 	if err := writeSession(mailboxOf(i.mailboxes, sig.Key), name); err != nil {
 		a.Record(fmt.Sprintf("cursor-ide: session %d: unreadable mailbox (%v)", sid, err))
 	}
-	// a single identity line, that of the welcome sheet; the connector's only
-	// without a welcome sheet.
 	var lines []string
 	received := false
 	if sheet, err := a.Do("GET", fmt.Sprintf("/api/v3/sessions/%d/welcome?format=json&access=command", sid), nil,
@@ -409,7 +370,6 @@ func (i *IDE) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerP
 		lines = append([]string{idLine}, lines...)
 	}
 	lines = append(lines, commandLine(name))
-	// the "Wake-up" line of all tools (WakeupLines).
 	served, reason := false, "delivery disabled on this machine"
 	if l := a.DelivererOf(); l != nil {
 		s := sig
@@ -430,8 +390,6 @@ func (i *IDE) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerP
 	return contract.RenderedWelcome{Code: 0, Output: strings.Join(lines, "\n"), Served: served, SessionID: sid, WithSessionID: true}
 }
 
-// -- delivery --------------------------------------------------------------------------------
-
 type ideDelivery struct {
 	tool    *IDE
 	key     string
@@ -441,7 +399,7 @@ type ideDelivery struct {
 	pid         int
 	start       string
 	sid         int64
-	expectedSet map[string]string // file id → Odea id
+	expectedSet map[string]string
 	entered     map[string]bool
 	renderedSet map[string]bool
 	stop        chan struct{}
@@ -516,7 +474,6 @@ func (l *ideDelivery) watchOver() {
 	}
 }
 
-// Entered: the entered ids not returned yet.
 func (l *ideDelivery) Entered() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -531,7 +488,6 @@ func (l *ideDelivery) Entered() []string {
 	return out
 }
 
-// Pulse: is the Cursor window alive?
 func (l *ideDelivery) Pulse() (bool, string, bool) {
 	l.mu.Lock()
 	pid, start := l.pid, l.start
@@ -549,7 +505,6 @@ func (l *ideDelivery) Pulse() (bool, string, bool) {
 	return true, "Cursor window open", false
 }
 
-// Refresh: the conversation restated (another window, new number).
 func (l *ideDelivery) Refresh(sig contract.Signal) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

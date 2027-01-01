@@ -1,11 +1,5 @@
 package zcode
 
-// the model requested at spawn goes into session/create (the catalog's {providerId,
-// modelId} form) — at creation ONLY: a resumed session keeps its own, changing the
-// model of a live session is another action. FAKE engine, like hold_test.go. The
-// LEVEL, on the other hand, changes on the fly on a held conversation
-// (SetReasoning, effort.go).
-
 import (
 	"encoding/json"
 	"errors"
@@ -16,8 +10,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// A model the engine does not know: the created session is closed again and the spawn
-// fails, with its cause (the failure shows).
 func TestLaunchHoldModelUnknownToEngine(t *testing.T) {
 	fake := newFakeEngine()
 	fake.key = "sess_inconnu"
@@ -34,9 +26,6 @@ func TestLaunchHoldModelUnknownToEngine(t *testing.T) {
 	}
 }
 
-// A resumed conversation (engine restarted) keeps its model: resume, never a model
-// passed again — and the spawn model survives the persisted table
-// (zcode-lancees.json).
 func TestResumeDoesNotPassModelAgain(t *testing.T) {
 	fake := newFakeEngine()
 	z, l, r := holdBench(t, fake)
@@ -59,9 +48,6 @@ func TestResumeDoesNotPassModelAgain(t *testing.T) {
 	}
 }
 
-// the level of a held conversation changes on the fly — the session/setThoughtLevel
-// of creation (setModel), served between two turns on the live engine, with the
-// same parameters.
 func TestSetReasoningHeld(t *testing.T) {
 	fake := newFakeEngine()
 	z, l, r := holdBench(t, fake)
@@ -81,9 +67,6 @@ func TestSetReasoningHeld(t *testing.T) {
 	}
 }
 
-// A conversation that is not held (adopted by a hook, unknown to the table, or ended)
-// refuses the action without touching the engine; the condition states the same
-// reason, and says nothing without a session (declaration of an installation).
 func TestSetReasoningRefusedNotHeld(t *testing.T) {
 	fake := newFakeEngine()
 	z, _, r := holdBench(t, fake)
@@ -111,9 +94,6 @@ func TestSetReasoningRefusedNotHeld(t *testing.T) {
 	}
 }
 
-// The engine refuses the level (not allowed by the served model): its cause goes up
-// as is in a failure — on the fly, the creation settings are no longer there to judge
-// before calling.
 func TestSetReasoningEngineError(t *testing.T) {
 	fake := newFakeEngine()
 	fake.setLevelFailure = true
@@ -127,8 +107,6 @@ func TestSetReasoningEngineError(t *testing.T) {
 	}
 }
 
-// When a requested reasoning level is not offered by the selected model, setModel
-// sends the non-escalating fallback level and logs the fallback with its reason.
 func TestSetModelLogsReasoningFallback(t *testing.T) {
 	fake := newFakeEngine()
 	z, _, _ := holdBench(t, fake)
@@ -154,8 +132,6 @@ func TestSetModelLogsReasoningFallback(t *testing.T) {
 	}
 }
 
-// Without an explicit model, an unlisted reasoning level also falls back without
-// escalating and logs the fallback and reason.
 func TestSetModelLevelOnlyLogsReasoningFallback(t *testing.T) {
 	fake := newFakeEngine()
 	z, _, _ := holdBench(t, fake)

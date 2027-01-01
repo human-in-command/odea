@@ -7,15 +7,9 @@ import (
 	"odea/connector/internal/incidents"
 )
 
-// defaultACPTurnIdleTimeout: an in-flight `session/prompt` that shows no ACP
-// progress, no transcript advance, for this long is a zombie turn: the busy
-// state is cleared so delivery resumes instead of freezing forever.
+// Without ACP progress or transcript advance for this long, an in-flight `session/prompt` is a zombie turn: its busy state is cleared, so delivery does not freeze.
 const defaultACPTurnIdleTimeout = 30 * time.Minute
 
-// isACPTurnStalled is pure: it reports whether the newest proof of life among
-// the turn start, the last ACP notification, and the transcript modification
-// (only when the transcript actually advanced past the turn) is older than
-// timeout.
 func isACPTurnStalled(now, turnSince, lastProgress, transcriptMod time.Time, transcriptAdvanced bool, timeout time.Duration) bool {
 	if timeout <= 0 {
 		return false
@@ -37,7 +31,6 @@ func newest(a, b time.Time) time.Time {
 	return a
 }
 
-// acpTurnTimeoutDetails is the JSON payload for Incident.Details on an ACP turn timeout.
 type acpTurnTimeoutDetails struct {
 	Reason         string `json:"reason"`
 	StalledMinutes int    `json:"stalled_minutes"`
@@ -45,7 +38,6 @@ type acpTurnTimeoutDetails struct {
 	TimeoutMinutes int    `json:"timeout_minutes"`
 }
 
-// acpTurnSnapshot: the state of an in-flight ACP turn read under Agent.mu.
 type acpTurnSnapshot struct {
 	inTurn       bool
 	conv         string
@@ -57,8 +49,6 @@ type acpTurnSnapshot struct {
 	lastProgress time.Time
 }
 
-// acpTurnSnapshotOf reads the turn state of c under the agent lock, including
-// the engine's last ACP progress and usage_update timestamps.
 func (a *Agent) acpTurnSnapshotOf(c *conversation) acpTurnSnapshot {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -82,10 +72,7 @@ func (a *Agent) acpTurnSnapshotOf(c *conversation) acpTurnSnapshot {
 	return s
 }
 
-// expireStalledACPTurnWith clears a zombie ACP turn of conversation c: a turn
-// whose session/prompt never returned, whose transcript stopped advancing, and
-// which has no live run_command child under enginePID. The stuck engine is
-// closed and persisted so settle(ch) unblocks and requeues unentered messages.
+// The stuck engine is closed and persisted, so `settle(ch)` unblocks and requeues the messages that did not enter.
 func (a *Agent) expireStalledACPTurnWith(c *conversation, ts transcriptState) bool {
 	if c == nil {
 		return false

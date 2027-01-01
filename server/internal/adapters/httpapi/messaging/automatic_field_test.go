@@ -66,10 +66,8 @@ func TestThreadDecisionAutomaticField(t *testing.T) {
 	})
 }
 
-// An automatic answer is marked in its text for every reader but the person:
-// the automatic field stays theirs, so an agent or a guest reads the wording
-// in the body. A corrected answer keeps its mark (the first answer stays
-// written), so it reads the same way.
+// An automatic answer is marked in its text for every reader but the person. A corrected answer
+// keeps the mark, so it reads the same way.
 func TestRequestDetailAutomaticAnswerBodyByReader(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)

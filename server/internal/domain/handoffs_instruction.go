@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// MentionHandoffChoice formats the explicit handoff choice (tool/model/effort/level)
-// for responses and successor instructions. Returns "" when nothing was explicitly chosen.
 func MentionHandoffChoice(choice *HandoffChoice) string {
 	if choice == nil {
 		return ""
@@ -38,8 +36,6 @@ func MentionHandoffChoice(choice *HandoffChoice) string {
 	return strings.Join(parts, ", ")
 }
 
-// BuildSuccessorInstruction builds the full initial prompt delivered to the
-// successor session, supporting both normal handoffs and emergency credit rescue.
 func BuildSuccessorInstruction(in HandoffInstructionInput) string {
 	threads := SortHandoffThreads(in.Threads)
 	cites := successorThreadCites(threads)
@@ -202,8 +198,7 @@ func successorAloneLines(threads []HandoffThreadInventory) []string {
 	}
 }
 
-// successorFetchLines names the commands that serve a handoff's context: the
-// brief carries none of it, so its size does not grow with the threads.
+// The brief carries none of this context, so its size does not grow with the threads.
 func successorFetchLines() []string {
 	return []string{
 		"",
@@ -217,9 +212,6 @@ func successorFetchLines() []string {
 	}
 }
 
-// successorCorrectedCardLines names the cards whose answer the human
-// corrected, by message number only, so that the successor follows the
-// correction.
 func successorCorrectedCardLines(threads []HandoffThreadInventory) []string {
 	var cards []string
 	for _, f := range threads {
@@ -237,8 +229,6 @@ func successorCorrectedCardLines(threads []HandoffThreadInventory) []string {
 	}
 }
 
-// successorOpenCardLines names the questions still waiting for the human, by
-// message number only, so that the successor does not ask them again.
 func successorOpenCardLines(threads []HandoffThreadInventory) []string {
 	var cards []string
 	for _, f := range threads {
@@ -256,7 +246,6 @@ func successorOpenCardLines(threads []HandoffThreadInventory) []string {
 	}
 }
 
-// successorUnreadCardLines names the threads whose cards could not be read.
 func successorUnreadCardLines(threads []HandoffThreadInventory) []string {
 	var open, corrected []string
 	for _, f := range threads {
@@ -318,8 +307,6 @@ func successorOpenRequestLines(threads []HandoffThreadInventory) []string {
 	return append(lines, body...)
 }
 
-// successorOriginalUnreadLines stands for the original role and brief when
-// their read failed.
 func successorOriginalUnreadLines(in HandoffInstructionInput) []string {
 	if !in.Unread.Original {
 		return nil
@@ -375,9 +362,8 @@ func successorNormalTail(in HandoffInstructionInput) []string {
 	if role := strings.TrimSpace(in.OriginalRole); role != "" {
 		lines = append(lines, "", "## Original role (verbatim)", role)
 	}
-	// With a handoff note, the note is the living context: the lineage brief would only
-	// invite the successor to work from a stale copy of it. It stays only when there is
-	// no note to supersede it, and always on an emergency relaunch (handled above).
+	// With a handoff note, the lineage brief would only invite the successor to work from a stale copy of it.
+	// It stays only without a note, and always on an emergency relaunch (handled above).
 	if brief := strings.TrimSpace(in.OriginalBrief); brief != "" && strings.TrimSpace(in.HandoffNote) == "" {
 		lines = append(lines, "", "## Original brief (verbatim)", brief)
 	}
@@ -395,7 +381,6 @@ func successorNormalTail(in HandoffInstructionInput) []string {
 	)
 }
 
-// lastInsideThread returns the first thread nobody from outside reads, nil if none.
 func lastInsideThread(threads []HandoffThreadInventory) *HandoffThreadInventory {
 	for i := range threads {
 		if !threads[i].Outside {
@@ -409,9 +394,7 @@ func ToolSupportsIsolation(targetTool string) bool {
 	return ActiveModelCatalog().ToolSupportsIsolation(targetTool)
 }
 
-// IsolationForSuccessor returns the inherited spawn isolation ("worktree" or "").
-// When toolChanged is true, isolation is kept only if targetTool supports it;
-// otherwise it is purged so an unsupported flag is never forwarded across tools.
+// When toolChanged, isolation is purged unless targetTool supports it, so an unsupported flag is never forwarded across tools.
 func IsolationForSuccessor(previous, targetTool string, toolChanged bool) string {
 	if strings.TrimSpace(previous) != "worktree" {
 		return ""
@@ -426,9 +409,7 @@ func ToolAcceptsReasoning(targetTool, reasoning string) bool {
 	return ActiveModelCatalog().ToolAcceptsReasoning(targetTool, reasoning)
 }
 
-// ReconcileModelEffort drops a reasoning level that contradicts the effort fixed
-// by the model id suffix: a model such as gemini-4-neon-high already pins its
-// effort, so it must never carry a separate (and conflicting) reasoning value.
+// A model id suffix already pins the effort (e.g. gemini-4-neon-high), so the model must never carry a separate, conflicting reasoning value.
 func ReconcileModelEffort(model, reasoning string) string {
 	suffix := ModelEffortSuffix(model)
 	if suffix == "" || reasoning == "" {
@@ -440,10 +421,7 @@ func ReconcileModelEffort(model, reasoning string) string {
 	return reasoning
 }
 
-// ResolveSuccessorModelEffort resolves the (model, reasoning) pair for a successor.
-// When toolChanged is true, the previous tool's inherited model and reasoning are
-// purged so tool A's settings are never forwarded to tool B; only explicit choices
-// valid for targetTool are kept.
+// When toolChanged, the inherited model and reasoning are purged so tool A's settings are never forwarded to tool B.
 func ResolveSuccessorModelEffort(
 	choice *HandoffChoice,
 	inheritedModel, inheritedReasoning string,
@@ -479,8 +457,6 @@ func ResolveSuccessorModelEffort(
 	return model, ReconcileModelEffort(model, reasoning)
 }
 
-// HandoffThreadRightsInput describes one inherited open thread and the
-// predecessor/successor identities during a handoff.
 type HandoffThreadRightsInput struct {
 	PredecessorAgentID   int64
 	PredecessorSessionID int64
@@ -493,21 +469,11 @@ type HandoffThreadRightsInput struct {
 	PredecessorStillIn   bool
 }
 
-// HandoffThreadRightsTransfer reports which thread-level rights must move to
-// the successor agent and session on an inherited open thread.
 type HandoffThreadRightsTransfer struct {
 	TransferCreator bool
 	TransferMandate bool
 }
 
-// DecideHandoffThreadRights decides whether an inherited open thread's creator
-// and mandate rights transfer to the successor on a cross-agent handoff.
-//
-// Same-agent handoffs keep ownership on the same agent (session pointers are
-// updated separately). On a cross-agent handoff, creator and mandate rights
-// pass to the successor whenever the predecessor holds them directly (by
-// session or creator role) or by agent with no other participant row of the
-// predecessor agent remaining in the thread.
 func DecideHandoffThreadRights(in HandoffThreadRightsInput) HandoffThreadRightsTransfer {
 	if in.PredecessorAgentID <= 0 || in.SuccessorAgentID <= 0 || in.PredecessorAgentID == in.SuccessorAgentID {
 		return HandoffThreadRightsTransfer{}
@@ -532,10 +498,6 @@ func DecideHandoffThreadRights(in HandoffThreadRightsInput) HandoffThreadRightsT
 	return out
 }
 
-// EvaluateHandoffReturn computes the return status of a completed handoff
-// (returned, expected, or silent) given the successor's first post-handoff
-// message timestamp (returnedAt), current time, and return deadline in minutes.
-// Returns nil for non-done handoffs.
 func EvaluateHandoffReturn(h Handoff, returnedAt *time.Time, now time.Time, delayMin float64) *HandoffReturnStatus {
 	if h.State != HandoffStateDone || h.DoneAt == nil {
 		return nil
@@ -561,8 +523,6 @@ func EvaluateHandoffReturn(h Handoff, returnedAt *time.Time, now time.Time, dela
 	}
 }
 
-// HandoffReturnCooldownActive reports whether the 30-minute post-return
-// anti-loop guard is still active for a successor session.
 func HandoffReturnCooldownActive(returnedAt, doneAt *time.Time, now time.Time) bool {
 	return EvaluateHandoffReturnCooldown(HandoffReturnCooldownInput{
 		ReturnedAt: returnedAt,
@@ -571,8 +531,6 @@ func HandoffReturnCooldownActive(returnedAt, doneAt *time.Time, now time.Time) b
 	}).Active
 }
 
-// HandoffSoftEndShouldWait reports whether Odea should keep waiting before
-// terminating a handed-off predecessor that is mid-turn (capped at 5 minutes).
 func HandoffSoftEndShouldWait(inTurn bool, pendingSince *time.Time, now time.Time) bool {
 	if !inTurn {
 		return false

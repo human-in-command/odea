@@ -7,12 +7,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// attachmentsTables lists the tables attachments through block_proposals.
 func attachmentsTables() []tableSpec {
 	return []tableSpec{
-		// =====================================================================
-		// AGGREGATE 5 (PART B): ATTACHMENTS, BLOCKS, PROPOSALS, VERSIONS, SECRETS
-		// =====================================================================
 		{
 			pgTable:       "attachments",
 			sqTables:      []string{"attachments", "pieces"},
@@ -25,7 +21,7 @@ func attachmentsTables() []tableSpec {
 				col("content_type", kindTextNonNull, "type", "content_type"),
 				col("size_bytes", kindInt64, "size", "size_bytes", "taille"),
 				col("sha256", kindTextNonNull),
-				constCol("object_key", ""), // populated in postRow
+				constCol("object_key", ""),
 				col("created_by", kindInt64),
 				col("created_session", kindInt64),
 				col("created_at", kindTimestamp),
@@ -110,7 +106,6 @@ func attachmentsTables() []tableSpec {
 	}
 }
 
-// blockVersionsTables lists the tables block_versions through secrets.
 func blockVersionsTables() []tableSpec {
 	return []tableSpec{
 		{
@@ -199,7 +194,6 @@ func blockVersionsTables() []tableSpec {
 	}
 }
 
-// secretPlaintextsTables lists the tables secret_plaintexts through secret_recipients.
 func secretPlaintextsTables() []tableSpec {
 	return []tableSpec{
 		{
@@ -213,9 +207,9 @@ func secretPlaintextsTables() []tableSpec {
 			},
 			columns: []colSpec{
 				col("secret_id", kindInt64),
-				constCol("ciphertext", nil), // sealed in postRow
-				constCol("nonce", nil),      // sealed in postRow
-				constCol("key_id", ""),      // sealed in postRow
+				constCol("ciphertext", nil),
+				constCol("nonce", nil),
+				constCol("key_id", ""),
 			},
 			postRow: func(mctx *migrateCtx, raw map[string]any, row []any) error {
 				threadID, _, err := asInt64(raw["_secret_thread_id"])
@@ -249,7 +243,6 @@ func secretPlaintextsTables() []tableSpec {
 	}
 }
 
-// contentSpecs lists the content tables, in topological FK order.
 func contentSpecs() []tableSpec {
 	return slices.Concat(
 		attachmentsTables(),

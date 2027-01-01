@@ -85,7 +85,6 @@ func TestLaunchAndResumePassProjectMCPServersToACP(t *testing.T) {
 	}
 	a.jobs.Wait()
 
-	// Verify session/new received both servers and resolved header.
 	srv.mu.Lock()
 	if len(srv.newMCPServers) != 1 || len(srv.newMCPServers[0]) != 2 {
 		t.Fatalf("session/new mcpServers = %+v", srv.newMCPServers)
@@ -114,7 +113,6 @@ func TestLaunchAndResumePassProjectMCPServersToACP(t *testing.T) {
 		t.Fatalf("secret leaked in persisted state: %s", string(b))
 	}
 
-	// Simulate engine loss and resume: session/resume must re-run helper and pass rotated token.
 	a.mu.Lock()
 	c := a.convs[launched.SessionKey]
 	if c.acp != nil {
@@ -156,7 +154,6 @@ func TestLaunchRefusesOnHelperFailureAndUnauthorizedGlobalMCP(t *testing.T) {
 		return contract.Declared{SessionID: 42, Code: "abc12", Welcome: "Welcome"}, nil
 	})
 
-	// 1. Global MCP auditing is opt-in: absent key (nil) skips audit even with global servers.
 	if err := os.MkdirAll(a.configFolder, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +165,6 @@ func TestLaunchRefusesOnHelperFailureAndUnauthorizedGlobalMCP(t *testing.T) {
 		t.Fatalf("absent allowed_global_mcps must not audit global config, got: %v", err)
 	}
 
-	// Empty non-nil allowlist (`"allowed_global_mcps": []`) enables audit and refuses every global server.
 	a.WireAllowedGlobalMCPs([]string{})
 	_, err := a.Launch(contract.Launch{Folder: repo, Name: "g-empty-refuse", Instruction: "Hello", Binary: binAgy})
 	var ref *contract.Refusal
@@ -176,7 +172,6 @@ func TestLaunchRefusesOnHelperFailureAndUnauthorizedGlobalMCP(t *testing.T) {
 		t.Fatalf("empty allowlist must refuse all global servers, got %T: %v", err, err)
 	}
 
-	// Explicit allowlist allows host-notify and still refuses rogue.
 	a.WireAllowedGlobalMCPs([]string{"host-notify"})
 	_, err = a.Launch(contract.Launch{Folder: repo, Name: "g-refuse", Instruction: "Hello", Binary: binAgy})
 	if !errors.As(err, &ref) {
@@ -189,12 +184,10 @@ func TestLaunchRefusesOnHelperFailureAndUnauthorizedGlobalMCP(t *testing.T) {
 		t.Fatal("session must not be declared on global MCP refusal")
 	}
 
-	// Allow only host-notify and remove rogue -> global check passes.
 	if err := os.WriteFile(globalPath, []byte(`{"mcpServers":{"host-notify":{"command":"py"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	// 2. Failing headersHelper refuses deterministically at Launch before declaration.
 	mcpJSON := `{"mcpServers":{"tracker":{"type":"http","url":"https://api.example.com/mcp","headersHelper":"fail-cmd"}}}`
 	if err := os.WriteFile(filepath.Join(repo, ".mcp.json"), []byte(mcpJSON), 0o600); err != nil {
 		t.Fatal(err)
@@ -210,7 +203,6 @@ func TestLaunchRefusesOnHelperFailureAndUnauthorizedGlobalMCP(t *testing.T) {
 		t.Fatal("session must not be declared on headersHelper failure")
 	}
 
-	// 3. Unsupported SSE transport refuses deterministically.
 	if err := os.WriteFile(filepath.Join(repo, ".mcp.json"), []byte(`{"mcpServers":{"events":{"type":"sse","url":"https://api.example.com/sse"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +232,6 @@ func TestResumeFailsVisiblyWhenHelperFails(t *testing.T) {
 	}
 	a.jobs.Wait()
 
-	// Kill engine and make helper fail on resume.
 	a.mu.Lock()
 	c := a.convs[launched.SessionKey]
 	if c.acp != nil {

@@ -51,24 +51,19 @@ func TestHasLiveBackgroundChild(t *testing.T) {
 
 	t.Run("ignores MCP servers and standing daemons", func(t *testing.T) {
 		root := t.TempDir()
-		// MCP server child: no ANTIGRAVITY_* env, no PTY.
 		writeFakeProc(t, root, 5001, "python3", "S", enginePID, 0, map[string]string{
 			"ODEA_SESSION_CODE": "abcde",
 		})
-		// Standing daemon run_command (IsDaemon: true).
 		writeFakeProc(t, root, 5002, "bash", "S", enginePID, 34818, map[string]string{
 			"ANTIGRAVITY_CONVERSATION_ID": convID,
 			"ANTIGRAVITY_SOURCE_METADATA": `{"tool":{"conversationId":"` + convID + `","toolCall":{"name":"run_command","argumentsJson":"{\"CommandLine\":\"npm run dev\",\"IsDaemon\":true}"}}}`,
 		})
-		// Zombie child.
 		writeFakeProc(t, root, 5003, "python3", "Z", enginePID, 34819, map[string]string{
 			"ANTIGRAVITY_CONVERSATION_ID": convID,
 		})
-		// Unrelated parent.
 		writeFakeProc(t, root, 6001, "python3", "S", 9999, 34820, map[string]string{
 			"ANTIGRAVITY_CONVERSATION_ID": convID,
 		})
-		// Different conversation ID.
 		writeFakeProc(t, root, 5004, "python3", "S", enginePID, 34821, map[string]string{
 			"ANTIGRAVITY_CONVERSATION_ID": "other-conv",
 			"ANTIGRAVITY_SOURCE_METADATA": `{"tool":{"conversationId":"other-conv","toolCall":{"name":"run_command","argumentsJson":"{\"IsDaemon\":false}"}}}`,
@@ -237,7 +232,6 @@ func TestReadActivityBackgroundTaskStates(t *testing.T) {
 			t.Fatalf("ReadActivity during background task = (%+v, %v, %v), want working/background", act, ok, err)
 		}
 
-		// Background task exits and ACP prompt closes: returns to idle immediately.
 		live = false
 		a.mu.Lock()
 		c.inACPTurn = false

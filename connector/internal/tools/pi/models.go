@@ -1,22 +1,7 @@
 package pi
 
-// The model catalog of Pi and its accounts.
-//
-// Pi serves many providers at once; the models are read from Pi itself (the
-// one-shot RPC command `get_available_models`, the same registry `--list-models`
-// prints as a table), so the catalog is what Pi really offers, filtered per
-// provider for the account wired by the connector (contract.MultiAccountCatalog,
-// like OpenCode). Identifiers are `provider/modelId`, the form Pi's `--model`
-// takes.
-//
-// Credentials are Pi's own (`~/.pi/agent/auth.json`, or the provider's
-// environment variable): a provider without a key readable by Pi gets no
-// catalog and any launch on it is refused with that reason — no key is ever
-// copied from another tool's configuration.
-//
-// The zero-cost rule of the free accounts (OpenRouter `:free` / the free
-// router, Kilo, Requesty) is the one OpenCode holds — shared, not copied
-// (opencode.ZeroCostModel).
+// Models are read from Pi itself (RPC `get_available_models`, the registry `--list-models` prints): the catalog is what Pi really offers.
+// Credentials are Pi's own (auth.json or the provider's env var): no key is copied from another tool's configuration.
 
 import (
 	"encoding/json"
@@ -34,12 +19,9 @@ import (
 	"odea/connector/internal/tools/opencode"
 )
 
-// modelRe: `provider/model`, as `--model` takes it (the model id may itself
-// carry slashes, a `:variant`, and a leading `~` — an OpenRouter featured mark).
+// The model id may carry slashes, a `:variant` and a leading `~` (OpenRouter featured mark).
 var modelRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,39}/[~A-Za-z0-9][A-Za-z0-9._:/@+~-]{0,98}$`)
 
-// ModelAllowedFor (pure): nil if the model can be asked of Pi — readable, and,
-// with `freeOnly`, zero-cost (the shared rule, opencode.ZeroCostModel).
 func ModelAllowedFor(model string, freeOnly bool) error {
 	model = strings.TrimSpace(model)
 	if !modelRe.MatchString(model) || len(model) > 100 {
@@ -52,7 +34,6 @@ func ModelAllowedFor(model string, freeOnly bool) error {
 	return nil
 }
 
-// verboseModel: what the catalog keeps of one model of `get_available_models`.
 type verboseModel struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
@@ -60,8 +41,6 @@ type verboseModel struct {
 	ContextWindow int    `json:"contextWindow"`
 }
 
-// ParseModelsRecord (pure): the models of one `get_available_models` response
-// record (the `data.models` array).
 func ParseModelsRecord(raw []byte) ([]verboseModel, error) {
 	var rec struct {
 		Type    string `json:"type"`
@@ -80,9 +59,7 @@ func ParseModelsRecord(raw []byte) ([]verboseModel, error) {
 	return rec.Data.Models, nil
 }
 
-// providerEnvVars: the environment variable each built-in provider reads its API
-// key from (Pi's own documentation, providers.md); a provider with its key in
-// auth.json or in one of these variables is readable by Pi.
+// Each built-in provider's key variable, as Pi's providers.md documents it.
 var providerEnvVars = map[string]string{
 	"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "google": "GEMINI_API_KEY",
 	"mistral": "MISTRAL_API_KEY", "groq": "GROQ_API_KEY", "cerebras": "CEREBRAS_API_KEY",
@@ -95,8 +72,7 @@ var providerEnvVars = map[string]string{
 	"xiaomi": "XIAOMI_API_KEY", "vercel-ai-gateway": "AI_GATEWAY_API_KEY", "radius": "RADIUS_API_KEY",
 }
 
-// agentDir: Pi's configuration directory (PI_CODING_AGENT_DIR, else
-// ~/.pi/agent).
+// Pi's configuration directory: PI_CODING_AGENT_DIR, else ~/.pi/agent.
 func (a *Agent) agentDir() string {
 	if a.getenv != nil {
 		if d := strings.TrimSpace(a.getenv("PI_CODING_AGENT_DIR")); d != "" {
@@ -109,9 +85,7 @@ func (a *Agent) agentDir() string {
 	return filepath.Join(a.Home, ".pi", "agent")
 }
 
-// readAuthProviders: the providers Pi can authenticate or call itself — the
-// keys of auth.json (stored credentials) and of models.json `providers` (custom
-// endpoints with their own baseUrl/key). Keys only: no value is ever read.
+// Keys only: no credential value is ever read.
 func (a *Agent) readAuthProviders() map[string]bool {
 	out := map[string]bool{}
 	for _, name := range []string{"auth.json", "models.json"} {
@@ -141,9 +115,7 @@ func (a *Agent) readAuthProviders() map[string]bool {
 	return out
 }
 
-// piReadable: whether Pi can authenticate `provider` itself (a stored
-// credential, or the provider's environment variable set). No key is copied or
-// printed — only the presence is read.
+// Only the presence of a key is read, never its value.
 func (a *Agent) piReadable(provider string) bool {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if provider == "" {
@@ -162,7 +134,6 @@ func (a *Agent) piReadable(provider string) bool {
 	return false
 }
 
-// modelsCache: the catalog read from Pi, cached per binary for hours.
 type modelsCache struct {
 	mu      sync.Mutex
 	binary  string
@@ -170,7 +141,7 @@ type modelsCache struct {
 	triedAt time.Time
 	models  []verboseModel
 	ok      bool
-	// querying: a catalog query is in flight (guarded by Agent.mmu).
+	// Guarded by Agent.mmu.
 	querying bool
 }
 
@@ -179,10 +150,7 @@ const (
 	modelsRetry     = 5 * time.Minute
 )
 
-// allModels: the models Pi lists, cached (nil when unreadable for now). The
-// query runs OUTSIDE the lock and one at a time; while it runs (it can take
-// tens of seconds), the previous list is served — a slow Pi must not hold
-// every reading of every session (windowOf goes through here).
+// The query runs outside the lock, one at a time; the previous list is served meanwhile, so a slow Pi never holds every reading.
 func (a *Agent) allModels() []verboseModel {
 	bin := a.binary("")
 	if bin == "" {
@@ -203,7 +171,6 @@ func (a *Agent) allModels() []verboseModel {
 		return nil
 	}
 	if a.cache.querying {
-		// one query at a time: serve the previous list meanwhile
 		models := a.cache.models
 		a.mmu.Unlock()
 		return models
@@ -218,15 +185,12 @@ func (a *Agent) allModels() []verboseModel {
 	return models
 }
 
-// WireAccountProvider: contract.AccountProvider — the provider of the single
-// subscription account this installation draws on.
 func (a *Agent) WireAccountProvider(provider string) {
 	a.Mu.Lock()
 	a.AccountProvider = strings.ToLower(strings.TrimSpace(provider))
 	a.Mu.Unlock()
 }
 
-// CatalogModels: contract.ModelCatalog — the catalog of the wired provider.
 func (a *Agent) CatalogModels() []contract.CatalogModel {
 	a.Mu.Lock()
 	prov := a.AccountProvider
@@ -272,14 +236,10 @@ func (a *Agent) configuredModels(provider string, freeOnly bool) ([]contract.Cat
 	return kept, true
 }
 
-// CatalogModelsFor: the zero-cost catalogue of the models Pi lists for
-// `provider`, as `provider/modelId`.
 func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
 	return a.catalogFor(provider, true)
 }
 
-// catalogFor: empty when Pi cannot authenticate that provider (no key readable
-// by Pi: the account is then not usable by Pi, with that reason at launch).
 func (a *Agent) catalogFor(provider string, freeOnly bool) []contract.CatalogModel {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if provider == "" {
@@ -331,8 +291,6 @@ func filterCatalogModels(provider string, rawModels []verboseModel, freeOnly boo
 	return out
 }
 
-// defaultProvider: the wired provider, else the first provider Pi can
-// authenticate (deterministic order).
 func (a *Agent) defaultProvider() string {
 	a.Mu.Lock()
 	prov := a.AccountProvider
@@ -350,7 +308,6 @@ func (a *Agent) defaultProvider() string {
 	return best
 }
 
-// windowOf: the context window of `provider/modelId` in Pi's catalog.
 func (a *Agent) windowOf(model string) int {
 	if model == "" {
 		return 0

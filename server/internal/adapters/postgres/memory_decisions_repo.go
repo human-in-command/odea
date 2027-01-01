@@ -17,31 +17,24 @@ import (
 
 var _ memoryports.DecisionRecords = (*MemoryDecisionsRepo)(nil)
 
-// MemoryDecisionsRepo reads stored decisions for the memory decision source.
 type MemoryDecisionsRepo struct {
 	pool       *pgxpool.Pool
 	secretKeys domain.SecretKeyRing
 }
 
-// NewMemoryDecisionsRepo creates a MemoryDecisionsRepo.
 func NewMemoryDecisionsRepo(pool *pgxpool.Pool, secretKeys domain.SecretKeyRing) *MemoryDecisionsRepo {
 	return &MemoryDecisionsRepo{pool: pool, secretKeys: secretKeys}
 }
 
-// SessionProject implements memoryports.DecisionRecords.
 func (r *MemoryDecisionsRepo) SessionProject(ctx context.Context, sessionID int64) (domain.SessionProjectInput, error) {
 	return loadSessionProjectInput(ctx, QuerierFromContext(ctx, r.pool), sessionID)
 }
 
-// Projects implements memoryports.DecisionRecords.
 func (r *MemoryDecisionsRepo) Projects(ctx context.Context, userID int64) (*domain.ProjectIndex, error) {
 	return loadOwnerProjects(ctx, QuerierFromContext(ctx, r.pool), userID)
 }
 
-// memoryDecisionsSQL lists answered cards and decision lines of the register
-// in the threads the viewer ($1 user, $2 agent) could read: its own, its
-// teams' and those one of its agents is in. The source still checks each one.
-// memoryDecisionsQuery completes its placeholders and filters.
+// This SQL only narrows the threads: the source still checks each one.
 const memoryDecisionsSQL = `
 	SELECT c.source, c.id, c.thread_id, c.at, c.message_id, c.question, c.options,
 	       c.answer_options, c.answer_text, c.answered_by_type, c.said_by_human, c.auto_status,
@@ -79,7 +72,6 @@ const memoryDecisionsSQL = `
 	           LEFT JOIN machines pm ON pm.id = pa.machine_id
 	           WHERE p.thread_id = t.id AND (pa.id = $2 OR pa.user_id = $1 OR pm.owner_user_id = $1)))`
 
-// ListDecisionRecords implements memoryports.DecisionRecords.
 func (r *MemoryDecisionsRepo) ListDecisionRecords(ctx context.Context, f memoryports.DecisionFilter) ([]memoryports.DecisionRecord, error) {
 	query, args := memoryDecisionsQuery(f)
 	plain, err := r.queryDecisionRecords(ctx, f.ViewerUserID, query, args...)
@@ -113,9 +105,7 @@ func (r *MemoryDecisionsRepo) queryDecisionRecords(ctx context.Context, viewerUs
 	return out, rows.Err()
 }
 
-// memoryCardTSVector is the searched text of an answered card, written as the
-// expression of ix_messages_answered_card_search (000086): the two must match,
-// with the conditions on the card, for the index to serve the search.
+// Must match the expression of ix_messages_answered_card_search (000086), with the same card conditions, or the index cannot serve the search.
 const memoryCardTSVector = "to_tsvector('agora_search', " +
 	"answered_card_search_text(m.content, m.answer_text, m.options, m.answer_options))"
 
@@ -210,9 +200,7 @@ func scanDecisionRecord(rows pgx.Rows, ring domain.SecretKeyRing) (memoryports.D
 	return rec, nil
 }
 
-// decodeChosenOptions reads the chosen options of a card as
-// answered_card_search_text does: a value that is not a list chooses nothing,
-// and an element that is not a whole number is ignored.
+// Mirrors answered_card_search_text in SQL: a value that is not a list chooses nothing, and a non-integer element is ignored.
 func decodeChosenOptions(raw []byte) []int {
 	var elements []json.RawMessage
 	if json.Unmarshal(raw, &elements) != nil {

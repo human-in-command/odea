@@ -19,8 +19,7 @@ type execer interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 }
 
-// ConsolidateRetiredColumns runs the single-source migrations again for the
-// writers that still fill a retired column: the legacy importer and test seeds.
+// The legacy importer and test seeds still fill retired columns.
 func ConsolidateRetiredColumns(ctx context.Context, q execer) error {
 	for _, name := range singleSourcesMigrations {
 		sql, err := fs.ReadFile(migrations.FS, name)

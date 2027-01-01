@@ -33,12 +33,11 @@ type DecisionFilter struct {
 	ExcludeThreadID int64 // 0: none
 	Terms           []domain.MemorySearchTerm
 	Before          *domain.MemoryCursor
-	After           *DecisionKey // continue after this record
+	After           *DecisionKey
 	Limit           int
 }
 
-// DecisionRecords reads stored decisions, most recent first to the
-// millisecond, then by id and source, descending.
+// Most recent first, to the millisecond, then by id and source, descending.
 type DecisionRecords interface {
 	ListDecisionRecords(ctx context.Context, filter DecisionFilter) ([]DecisionRecord, error)
 	// domain.ErrNotFound if the session is unknown.

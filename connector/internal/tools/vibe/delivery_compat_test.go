@@ -9,10 +9,7 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// Across a connector restart, the persisted acknowledgements of a vibe.json
-// (`to_acknowledge`) are resumed by the reopened delivery: the message is
-// reported entered (not lost) and a re-delivered same id queues nothing (not
-// delivered twice).
+// The persisted acks of vibe.json (`to_acknowledge`) are resumed after a restart: a re-delivered id is not queued twice.
 func TestDeliveryAcksAcrossRestart(t *testing.T) {
 	t.Parallel()
 	d := t.TempDir()
@@ -31,14 +28,12 @@ func TestDeliveryAcksAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := a.deliveries.ByKey("vibe-1766000000-1").(*turnspine.Queue[*conversation])
-	// not twice: re-delivering the acknowledged id queues nothing
 	if err := del.Deliver("again", &contract.DeliveryMessage{ID: "17", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	if q.Pending() != 0 {
 		t.Fatalf("delivered twice: %d message(s) queued", q.Pending())
 	}
-	// not lost: the reopened queue reports the persisted ack as entered
 	if got := del.(interface{ Entered() []string }).Entered(); len(got) != 1 || got[0] != "17" {
 		t.Fatalf("the ack was lost across the restart: %v", got)
 	}

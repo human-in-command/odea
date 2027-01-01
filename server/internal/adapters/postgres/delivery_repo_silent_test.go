@@ -11,10 +11,6 @@ import (
 	runtimeports "odea/server/internal/ports/runtime"
 )
 
-// The stored messages.silent flag and the delivery/pending queries must agree
-// with domain.IsSilentSystemEvent across every event shape, including the three
-// formerly divergent cases (invited by credit_moved, invited requested without
-// by/pending, and JSON null-valued keys).
 func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -161,8 +157,6 @@ func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 		t.Errorf("CountInboxPending = %d, want %d", pending, wantDeliveredCount)
 	}
 
-	// After advancing past all delivered rows, posting a silent system message
-	// must keep ListSessionsMaybePending and CountInboxPending empty.
 	maxID := ids[len(ids)-1]
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO thread_receipts (session_id, thread_id, received_upto, mode)
@@ -173,8 +167,13 @@ func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET inbox_msg_cursor = $1 WHERE id = $2`, maxID, sess.ID); err != nil {
 		t.Fatalf("advance cursor: %v", err)
 	}
-	if _, err := orchRepo.PostThreadSystemMessage(ctx, threadID, "credit moved", "invited", []byte(`{"by":"credit_moved"}`), now.Add(time.Hour)); err != nil {
+	silentID, err := orchRepo.PostThreadSystemMessage(ctx, threadID, "credit moved", "invited", []byte(`{"by":"credit_moved"}`), now.Add(time.Hour))
+	if err != nil {
 		t.Fatalf("PostThreadSystemMessage silent: %v", err)
+	}
+	var lastID int64
+	if err := pool.QueryRow(ctx, `SELECT last_message_id FROM threads WHERE id = $1`, threadID).Scan(&lastID); err != nil || lastID != silentID {
+		t.Errorf("last_message_id = %d (%v), want the new line %d", lastID, err, silentID)
 	}
 	maybePending, err := orchRepo.ListSessionsMaybePending(ctx, []runtimeports.DeliveryProbe{
 		{SessionID: sess.ID, AgentID: agent.ID, AfterMsgID: maxID},

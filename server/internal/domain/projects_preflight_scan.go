@@ -5,9 +5,6 @@ import (
 	"strings"
 )
 
-// Per-family anti-leak scans of one showable text field, sharing a deduplicated
-// issue sink.
-
 func scanAgentHandles(text string, scan preflightScan) {
 	for _, loc := range agentHandleRe.FindAllStringIndex(text, -1) {
 		if (loc[0] == 0 || !isIdentDotDash(text[loc[0]-1])) && (loc[1] == len(text) || !isIdentDotDash(text[loc[1]])) {
@@ -47,8 +44,6 @@ func scanRepositoryKeysAndHosts(text string, keys, hosts []string, scan prefligh
 	}
 }
 
-// scanMachineNames flags machine names (case-sensitive, after stripping the
-// owner's own repository name).
 func scanMachineNames(text string, machineTokens []string, ownDisplayName string, scan preflightScan) {
 	stripped := stripOwnNames(text, ownDisplayName)
 	for _, tok := range machineTokens {
@@ -81,8 +76,6 @@ func scanAddressesAndPorts(text string, scan preflightScan) {
 	scanPortMentions(text, scan)
 }
 
-// scanPortMentions flags port numbers, both worded and colon forms, skipping
-// HH:MM times and scheme-like prefixes.
 func scanPortMentions(text string, scan preflightScan) {
 	for _, matched := range wordPortRe.FindAllString(text, -1) {
 		scan.add("port", matched,
@@ -95,11 +88,9 @@ func scanPortMentions(text string, scan preflightScan) {
 		if !isValidPort(portStr) {
 			continue
 		}
-		// Avoid flagging HH:MM times (two digits preceded by a digit).
 		if start >= 1 && text[start-1] >= '0' && text[start-1] <= '9' && len(portStr) == 2 {
 			continue
 		}
-		// Avoid matching letters immediately before colon (like scheme:1234).
 		if start >= 1 && ((text[start-1] >= 'a' && text[start-1] <= 'z') || (text[start-1] >= 'A' && text[start-1] <= 'Z')) {
 			continue
 		}

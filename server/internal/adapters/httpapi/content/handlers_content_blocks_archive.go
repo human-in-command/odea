@@ -54,7 +54,6 @@ func (h *Handler) handleBlockArchiveToggle(w http.ResponseWriter, r *http.Reques
 	httpx.WriteJSON(w, http.StatusOK, apiv3.BlockEditedResponse{BlockResponse: blk, HumanSeesChangeNow: seesNow, Warnings: warnings})
 }
 
-// toggleBlockArchive archives or restores a block through the content service.
 func (h *Handler) toggleBlockArchive(ctx context.Context, actor domain.Actor, threadID, blockID int64, archive bool, version int) error {
 	if _, err := h.LoadThreadForDeckAction(ctx, actor, threadID, true); err != nil {
 		return err

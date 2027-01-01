@@ -50,7 +50,6 @@ func (e returnEnv) retired(id int64) (out bool) {
 	return out
 }
 
-// code makes an installation code as the interface does; machine "" for none.
 func (e returnEnv) code(machine string) string {
 	e.t.Helper()
 	body := map[string]any{}
@@ -66,8 +65,6 @@ func (e returnEnv) enroll(code, machine string) (int, map[string]any) {
 	return resp.StatusCode, out
 }
 
-// A code made after the retirement brings the machine back, once, with a new token
-// and what it had.
 func TestRetiredMachineComesBack(t *testing.T) {
 	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	var id int64
@@ -111,7 +108,6 @@ func TestRetiredMachineComesBack(t *testing.T) {
 	}
 }
 
-// Only a fresh code bound to the machine brings it back.
 func TestRetiredMachineRefusals(t *testing.T) {
 	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	id := e.machine("box")
@@ -120,7 +116,6 @@ func TestRetiredMachineRefusals(t *testing.T) {
 	if status, _ := e.enroll(old, ""); status != http.StatusGone {
 		t.Errorf("former code: status=%d, want 410", status)
 	}
-	// The date alone refuses it too.
 	e.exec(`UPDATE installation_codes SET expires_at = now() + interval '5 minutes', created_at = now() - interval '5 minutes' WHERE machine_id = $1`, id)
 	for _, path := range []string{"/api/v3/enroll/installation/verify", "/api/v3/enroll/installation"} {
 		if resp, out := e.RawRequest(http.MethodPost, path, map[string]any{"code": old}); resp.StatusCode != http.StatusConflict || out["error"] != "machine_retired" {
@@ -139,7 +134,6 @@ func TestRetiredMachineRefusals(t *testing.T) {
 		t.Fatal("a refused code brought the machine back")
 	}
 
-	// Two codes: the return ends the other one, and brings back no other machine.
 	other := e.machine("other")
 	e.withdraw(other)
 	first, second := e.code("box"), e.code("box")
@@ -154,7 +148,6 @@ func TestRetiredMachineRefusals(t *testing.T) {
 	}
 }
 
-// Another account neither brings the machine back nor learns that it exists.
 func TestRetiredMachineOfAnotherAccount(t *testing.T) {
 	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	var user, theirs int64
@@ -187,7 +180,6 @@ func TestRetiredMachineOfAnotherAccount(t *testing.T) {
 	}
 }
 
-// A machine merged into another does not come back, and the refusal names the other.
 func TestMergedMachineStaysRetired(t *testing.T) {
 	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	src, dst := e.machine("box"), e.machine("desk")
@@ -219,7 +211,6 @@ func (e returnEnv) request(machine string) map[string]any {
 	}, http.StatusCreated)
 }
 
-// The same rules on both enrollment paths.
 func TestEnrollmentFollowsReturnRules(t *testing.T) {
 	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	id := e.machine("box")
@@ -239,7 +230,6 @@ func TestEnrollmentFollowsReturnRules(t *testing.T) {
 	if got := exchange(old); got == http.StatusOK {
 		t.Error("an approval older than the retirement was accepted")
 	}
-	// The date alone refuses it too.
 	e.exec(`UPDATE enrollments SET state = 'approved', expires_at = now() + interval '5 minutes', decided_at = now() - interval '5 minutes' WHERE machine_name = 'box'`)
 	if got := exchange(old); got != http.StatusConflict {
 		t.Errorf("older approval: status=%d, want 409", got)
@@ -256,7 +246,6 @@ func TestEnrollmentFollowsReturnRules(t *testing.T) {
 	}
 }
 
-// An order left waiting does not run when the machine comes back.
 func TestReturnLeavesPendingOrders(t *testing.T) {
 	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	id := e.machine("box")

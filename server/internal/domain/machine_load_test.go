@@ -134,7 +134,6 @@ func TestParseMachineLoadBatchRefusesTheWholeBatch(t *testing.T) {
 }
 
 func TestParseMachineLoadBatchAcceptsTheSkewAndTheBounds(t *testing.T) {
-	// Two minutes of skew are tolerated; the batch limit is 60 minutes.
 	if _, err := ParseMachineLoadBatch(loadNow, []apiv3.MachineLoadMinute{loadMinute("2026-12-22T20:15:00Z")}); err != nil {
 		t.Fatalf("a minute two minutes ahead must be accepted: %v", err)
 	}
@@ -164,8 +163,6 @@ func TestBuildMachineLoadStaleCarriesNoFigures(t *testing.T) {
 }
 
 func TestBuildMachineLoadStaleLimitCountsFromTheEndOfTheMinute(t *testing.T) {
-	// The minute 20:07 is complete at 20:08; five minutes later it is still fresh,
-	// one second after that it is stale.
 	minute := sample("2026-12-22T20:07:00Z", loadF64(50), nil)
 	atLimit := BuildMachineLoad(time.Date(2026, 12, 22, 20, 13, 0, 0, time.UTC), []MachineLoadSample{minute})
 	if atLimit == nil || atLimit.State != apiv3.MachineLoadFresh {
@@ -179,11 +176,11 @@ func TestBuildMachineLoadStaleLimitCountsFromTheEndOfTheMinute(t *testing.T) {
 
 func TestBuildMachineLoadMeanUsesOnlyTheMinutesThatCarryTheValue(t *testing.T) {
 	samples := []MachineLoadSample{
-		sample("2026-12-22T20:13:00Z", loadF64(30), nil),        // last minute, no memory
-		sample("2026-12-22T20:12:00Z", loadF64(10), loadI64(1)), // memory 1
-		sample("2026-12-22T20:03:00Z", loadF64(90), loadI64(9)), // outside the 10 minute window
-		sample("2026-12-22T20:02:00Z", nil, loadI64(3)),         // outside the window too
-		sample("2026-12-22T20:11:00Z", nil, loadI64(3)),         // cpu absent: not in the cpu mean
+		sample("2026-12-22T20:13:00Z", loadF64(30), nil),
+		sample("2026-12-22T20:12:00Z", loadF64(10), loadI64(1)),
+		sample("2026-12-22T20:03:00Z", loadF64(90), loadI64(9)),
+		sample("2026-12-22T20:02:00Z", nil, loadI64(3)),
+		sample("2026-12-22T20:11:00Z", nil, loadI64(3)),
 	}
 	got := BuildMachineLoad(loadNow, samples)
 	if got == nil || got.State != apiv3.MachineLoadFresh {
@@ -195,7 +192,6 @@ func TestBuildMachineLoadMeanUsesOnlyTheMinutesThatCarryTheValue(t *testing.T) {
 	if got.Mean10m == nil || got.Mean10m.CPUPercent == nil || *got.Mean10m.CPUPercent != 20 {
 		t.Fatalf("cpu mean over 30 and 10 = 20, got %+v", got.Mean10m)
 	}
-	// Memory: 1 (20:12) and 3 (20:11) only; the window's 20:13 has no memory.
 	if got.Mean10m.MemoryUsedBytes == nil || *got.Mean10m.MemoryUsedBytes != 2 {
 		t.Fatalf("memory mean over 1 and 3 = 2, got %+v", got.Mean10m)
 	}

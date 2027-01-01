@@ -26,8 +26,6 @@ func TestEmptyTurnDetection(t *testing.T) {
 	}
 }
 
-// A turn that ends with no assistant output and zero usage is a failure: the
-// messages go back to the box and are never marked as picked up.
 func TestHoldEmptyTurnIsNotSuccess(t *testing.T) {
 	fake := newFakeEngine()
 	fake.completedPayload = json.RawMessage(`{"response": "", "tokenCount": 0}`)

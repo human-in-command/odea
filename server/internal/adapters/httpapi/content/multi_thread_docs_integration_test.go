@@ -165,7 +165,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		return ""
 	}
 
-	// Seed primary owner user + outsider user.
 	var ownerUserID, outsiderUserID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, created_at)
@@ -198,7 +197,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Seed machine + two agents (agentA, agentB) for ownerUser, and one outsider agent.
 	ownerMachineTok := "tok-mt-owner-machine"
 	outsiderMachineTok := "tok-mt-outsider-machine"
 	var ownerMachineID, outsiderMachineID int64
@@ -278,10 +276,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		"X-Odea-Session": "ext01",
 	}
 
-	// -------------------------------------------------------------------------
-	// 1. Free origin thread: attach via thread creation, block attachment access,
-	//    re-share B -> C, visibility isolation, revocation by origin, self-detach.
-	// -------------------------------------------------------------------------
 	code, thABody, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Origin Free Thread A",
 		"access":       "free",
@@ -292,8 +286,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	}
 	threadAID := int64(thABody["id"].(float64))
 
-	// Create a deck in thread A with a text block and an attachment block,
-	// plus an unrelated attachment in thread A.
 	code, deckABody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadAID), map[string]any{
 		"title":    "Architecture Spec",
 		"nature":   "read",
@@ -314,7 +306,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	}
 	blockAID := int64(blkBody["id"].(float64))
 
-	// Upload two attachments in thread A: one placed into deck A, one unrelated.
 	code, upDeckAttBytes := doRaw(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/attachments?name=diagram.txt", threadAID), []byte("diagram payload"), "text/plain", leadHdr)
 	if code != http.StatusCreated {
 		t.Fatalf("upload deck attachment: status=%d body=%s", code, string(upDeckAttBytes))
@@ -340,7 +331,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("add attachment block: status=%d body=%s", code, raw)
 	}
 
-	// Create thread B with doc_ids=[deckAID] and invite helper; sub-agent joins B next.
 	code, thBBody, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Sub-agent Thread B",
 		"access":       "free",
@@ -352,13 +342,11 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	}
 	threadBID := int64(thBBody["id"].(float64))
 
-	// Join thread B as sub-agent B (sub-agent B is NOT in thread A).
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/join", threadBID), map[string]any{"reason": "reading the documents of thread B"}, subHdr)
 	if code != http.StatusOK && code != http.StatusCreated {
 		t.Fatalf("sub join thread B: status=%d body=%s", code, raw)
 	}
 
-	// Sub-agent B reads deck A via thread B and downloads the deck's block attachment.
 	code, readBBody, raw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d", threadBID, deckAID), nil, subHdr)
 	if code != http.StatusOK {
 		t.Fatalf("sub read attached deck in B: status=%d body=%s", code, raw)
@@ -370,13 +358,11 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if code != http.StatusOK || string(dlBytes) != "diagram payload" {
 		t.Fatalf("download block attachment via B: status=%d body=%q", code, string(dlBytes))
 	}
-	// Unrelated attachment from thread A must NOT be accessible via thread B.
 	code, _ = doRaw(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/attachments/%d", threadBID, unrelAttID), nil, "", subHdr)
 	if code != http.StatusNotFound {
 		t.Fatalf("unrelated attachment via B: got status=%d, want 404", code)
 	}
 
-	// Sub-agent B creates thread C and re-shares deck A from B to C (allowed on free origin).
 	code, thCBody, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Re-shared Thread C",
 		"access":       "free",
@@ -395,7 +381,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("attach C origin mismatch: %s", raw)
 	}
 
-	// Origin thread A sees BOTH B and C in /threads.
 	code, listOriginThreads, raw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d/threads", threadAID, deckAID), nil, leadHdr)
 	if code != http.StatusOK {
 		t.Fatalf("list deck threads from origin: status=%d body=%s", code, raw)
@@ -404,7 +389,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("origin expected attached_count=2, got %s", raw)
 	}
 
-	// Attached thread B only sees itself (+ origin), NOT sibling C.
 	code, listBThreads, raw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d/threads", threadBID, deckAID), nil, subHdr)
 	if code != http.StatusOK {
 		t.Fatalf("list deck threads from B: status=%d body=%s", code, raw)
@@ -413,7 +397,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("attached thread B must only see itself (attached_count=1), got %s", raw)
 	}
 
-	// UI Documents inbox deduplication: returns 1 row for deckAID with attached_count=2.
 	code, uiDocsBody, raw := doJSON(http.MethodGet, "/api/v3/ui/documents?view=all", nil, ownerUIHdr)
 	if code != http.StatusOK {
 		t.Fatalf("ui documents list: status=%d body=%s", code, raw)
@@ -432,7 +415,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("ui documents expected exactly 1 deduplicated row for deckAID, got %d (%s)", matches, raw)
 	}
 
-	// Per-thread pin: pinning in B does not pin origin A.
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/pin", threadBID, deckAID), nil, subHdr)
 	if code != http.StatusOK {
 		t.Fatalf("pin in B: status=%d body=%s", code, raw)
@@ -446,19 +428,16 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("expected pinned=false in origin A: status=%d body=%s", code, raw)
 	}
 
-	// Archiving from attached thread B returns 409 cannot_archive_attached.
 	code, archErrBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/archive", threadBID, deckAID), map[string]any{}, subHdr)
 	if code != http.StatusConflict || errorCode(archErrBody) != "cannot_archive_attached" {
 		t.Fatalf("archive from attached thread B: status=%d code=%s body=%s", code, errorCode(archErrBody), raw)
 	}
 
-	// Detaching origin thread A returns 409 cannot_detach_origin.
 	code, detOriginBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/detach", threadAID, deckAID), map[string]any{}, leadHdr)
 	if code != http.StatusConflict || errorCode(detOriginBody) != "cannot_detach_origin" {
 		t.Fatalf("detach origin thread A: status=%d code=%s body=%s", code, errorCode(detOriginBody), raw)
 	}
 
-	// Origin participant (lead) revokes C; sub-agent B detaches itself from B.
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/detach", threadAID, deckAID), map[string]any{
 		"target_thread_id": threadCID,
 	}, leadHdr)
@@ -474,9 +453,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("self-detach B: status=%d body=%s", code, raw)
 	}
 
-	// -------------------------------------------------------------------------
-	// 2. Closed origin thread (access=invitation): creator/human only, no re-share.
-	// -------------------------------------------------------------------------
 	code, closedThBody, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Closed Origin Thread",
 		"access":       "invitation",
@@ -497,13 +473,11 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	}
 	closedDeckID := int64(closedDeckBody["id"].(float64))
 
-	// Non-creator participant (sub) cannot attach closedDeckID to B.
 	code, closedRefBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", threadBID, closedDeckID), map[string]any{}, subHdr)
 	if code != http.StatusForbidden || errorCode(closedRefBody) != "closed_origin_attach_forbidden" {
 		t.Fatalf("non-creator attach closed origin: status=%d code=%s body=%s", code, errorCode(closedRefBody), raw)
 	}
 
-	// Creator (lead) attaches closedDeckID to B (with readonly=true).
 	code, attachROBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", threadBID, closedDeckID), map[string]any{
 		"readonly": true,
 	}, leadHdr)
@@ -511,13 +485,11 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("creator attach closed deck readonly: status=%d body=%s", code, raw)
 	}
 
-	// Sub-agent B cannot re-share closedDeckID to C.
 	code, reshareRefBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", threadCID, closedDeckID), map[string]any{}, subHdr)
 	if code != http.StatusForbidden || errorCode(reshareRefBody) != "closed_origin_attach_forbidden" {
 		t.Fatalf("re-share closed origin: status=%d code=%s body=%s", code, errorCode(reshareRefBody), raw)
 	}
 
-	// Read-only enforcement on closedDeckID in B: adding a block is refused with deck_readonly.
 	code, roErrBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadBID, closedDeckID), map[string]any{
 		"type":    "text",
 		"content": "Should be blocked",
@@ -526,15 +498,11 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("edit readonly deck in B: status=%d code=%s body=%s", code, errorCode(roErrBody), raw)
 	}
 
-	// Human owner CAN attach closedDeckID to C.
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/attach", threadCID, closedDeckID), map[string]any{}, ownerUIHdr)
 	if code != http.StatusCreated {
 		t.Fatalf("human operator attach closed deck to C: status=%d body=%s", code, raw)
 	}
 
-	// -------------------------------------------------------------------------
-	// 3. Guest gateway one-way valve (outbound & inbound) + legacy document ID
-	// -------------------------------------------------------------------------
 	code, gwThBody, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "External Partner Thread",
 		"access":       "free",
@@ -545,7 +513,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	}
 	guestThreadID := int64(gwThBody["id"].(float64))
 
-	// Create and activate a guest gateway on guestThreadID.
 	code, gwCreateBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways", guestThreadID), map[string]any{
 		"name":        "Partner Guest",
 		"permissions": "read_write",
@@ -564,7 +531,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 
 	clk.Advance(1 * time.Minute)
 
-	// Deposit a document in guestThreadID (has both legacy documents.id and backing decks.id).
 	code, guestDocBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/documents", guestThreadID), map[string]any{
 		"title":    "Shared Partner Brief",
 		"content":  "Visible to partner and internal team.",
@@ -575,7 +541,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	}
 	guestLegacyDocID := int64(guestDocBody["id"].(float64))
 
-	// Outbound: internal participant attaches guest doc (by legacy documents.id!) from guestThreadID to internal thread B.
 	code, outAttachBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", guestThreadID, guestLegacyDocID), map[string]any{
 		"target_thread_id": threadBID,
 	}, leadHdr)
@@ -587,8 +552,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("outbound from guest origin must be effective read-only, got %s", raw)
 	}
 
-	// Sub-agent in thread B reads guestDeckID (via legacy ID too), posts internal remark,
-	// and is refused direct edits with origin_has_guest.
 	code, guestDeckInB, raw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d", threadBID, guestLegacyDocID), nil, subHdr)
 	if code != http.StatusOK {
 		t.Fatalf("read guest deck in B via legacy doc ID: status=%d body=%s", code, raw)
@@ -611,13 +574,11 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("direct edit of guest-origin deck from B: status=%d code=%s body=%s", code, errorCode(patchErrBody), raw)
 	}
 
-	// Inbound: agent CANNOT attach internal deckAID into guestThreadID -> 403 guest_thread_human_only.
 	code, inboundAgentErr, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", guestThreadID, deckAID), map[string]any{}, leadHdr)
 	if code != http.StatusForbidden || errorCode(inboundAgentErr) != "guest_thread_human_only" {
 		t.Fatalf("agent inbound attach to guest thread: status=%d code=%s body=%s", code, errorCode(inboundAgentErr), raw)
 	}
 
-	// Post an internal remark on deckAID in thread A BEFORE the human attaches it to guestThreadID.
 	const internalDeckARemark = "INTERNAL-DECK-A-REMARK-LEAK-CHECK"
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/remarks", threadAID, blockAID), map[string]any{
 		"body": internalDeckARemark,
@@ -626,17 +587,12 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("post internal remark on deck A: status=%d body=%s", code, raw)
 	}
 
-	// Human owner attaches deckAID into guestThreadID -> 201 Created.
 	clk.Advance(1 * time.Minute)
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/attach", guestThreadID, deckAID), map[string]any{}, ownerUIHdr)
 	if code != http.StatusCreated {
 		t.Fatalf("human inbound attach to guest thread: status=%d body=%s", code, raw)
 	}
 
-	// Explicit gateway view verification:
-	// - Guest sees both guestLegacyDocID and deckAID in /api/v3/gateway/thread.
-	// - Guest NEVER sees attach/detach system messages.
-	// - Guest NEVER sees internal remarks, origin_thread_id, or attached_threads.
 	code, gwThreadView, gwThreadRaw := doJSON(http.MethodGet, "/api/v3/gateway/thread", nil, gwHdr)
 	if code != http.StatusOK {
 		t.Fatalf("GET /gateway/thread: status=%d body=%s", code, gwThreadRaw)
@@ -657,7 +613,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("expected human-shared deckAID (%d) in gateway documents list: %s", deckAID, gwThreadRaw)
 	}
 
-	// Guest reads both documents directly via /api/v3/gateway/documents/{id}.
 	for _, id := range []int64{guestLegacyDocID, deckAID} {
 		code, _, docRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/gateway/documents/%d", id), nil, gwHdr)
 		if code != http.StatusOK {
@@ -669,15 +624,11 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		}
 	}
 
-	// Guest token cannot call internal attach endpoint.
 	code, _, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", threadBID, guestDeckID), map[string]any{}, gwHdr)
 	if code != http.StatusUnauthorized && code != http.StatusForbidden {
 		t.Fatalf("guest attach attempt expected 401/403, got %d", code)
 	}
 
-	// -------------------------------------------------------------------------
-	// 4. LaunchSession with doc_ids attaches deck and includes hint in action
-	// -------------------------------------------------------------------------
 	code, launchBody, raw := doJSON(http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":      "owner-host",
 		"tool":         "claude-code",
@@ -697,7 +648,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if !ok || len(attachedDocsRaw) != 1 {
 		t.Fatalf("expected 1 attached_doc in launch response, got %s", raw)
 	}
-	// Verify connector action payload includes the attached doc hint in instruction.
 	code, actionsBody, raw := doJSON(http.MethodGet, "/api/v3/connector/actions", nil, map[string]string{
 		"X-Odea-Token": ownerMachineTok,
 	})
@@ -709,9 +659,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	}
 	_ = actionsBody
 
-	// -------------------------------------------------------------------------
-	// 5. Scope read-access alignment: out-of-scope threads return 404, not 403
-	// -------------------------------------------------------------------------
 	for _, tc := range []struct {
 		name   string
 		method string
@@ -730,10 +677,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		}
 	}
 
-	// -------------------------------------------------------------------------
-	// 6. Feedback scope alignment: sending feedback from a gateway thread
-	//    includes only remarks authored in that thread.
-	// -------------------------------------------------------------------------
 	const humanInternalRemark = "HUMAN-INTERNAL-REMARK-THREAD-A-ONLY"
 	const humanGuestRemark = "HUMAN-GUEST-REMARK-THREAD-G-ONLY"
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/remarks", threadAID, blockAID), map[string]any{
@@ -759,7 +702,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("GET /gateway/thread after feedback: status=%d body=%s", code, gwAfterFeedbackRaw)
 	}
-	// The guest reads none of it: the human writes these remarks for their agents.
 	if strings.Contains(gwAfterFeedbackRaw, humanGuestRemark) || strings.Contains(gwAfterFeedbackRaw, humanInternalRemark) {
 		t.Fatalf("the guest reads the human's remarks: %s", gwAfterFeedbackRaw)
 	}
@@ -778,24 +720,18 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("feedback sent from an editable attached thread must close the origin deck round: state=%q, want reviewed", deckAState)
 	}
 
-	// -------------------------------------------------------------------------
-	// 7. Re-attaching keeps existing access_mode; mode changes require an origin
-	//    editor (or human) via PATCH .../threads/{target_thread_id} with system line.
-	// -------------------------------------------------------------------------
 	code, attachRODeckA, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", threadBID, deckAID), map[string]any{
 		"readonly": true,
 	}, leadHdr)
 	if code != http.StatusCreated || attachRODeckA["access_mode"] != "read" {
 		t.Fatalf("attach deckA readonly to B: status=%d body=%s", code, raw)
 	}
-	// Re-attaching from B with access_mode=edit preserves existing read-only mode.
 	code, reattachDeckA, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", threadBID, deckAID), map[string]any{
 		"access_mode": "edit",
 	}, subHdr)
 	if code != http.StatusOK || reattachDeckA["already"] != true || reattachDeckA["access_mode"] != "read" || reattachDeckA["effective_access_mode"] != "read" {
 		t.Fatalf("re-attach must preserve access_mode=read: status=%d body=%s", code, raw)
 	}
-	// Sub-agent in read-only thread B still cannot edit or change access_mode.
 	code, roBlkErr, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadBID, deckAID), map[string]any{
 		"type":    "text",
 		"content": "Should stay blocked after re-attach",
@@ -809,21 +745,18 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if code != http.StatusForbidden {
 		t.Fatalf("attached-only participant must not change access_mode: status=%d code=%s body=%s", code, errorCode(modeRefErr), raw)
 	}
-	// Done from a read-only attached thread is refused.
 	code, doneROErr, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/archive", threadBID, deckAID), map[string]any{
 		"done": true,
 	}, ownerUIHdr)
 	if code != http.StatusForbidden || errorCode(doneROErr) != "deck_readonly" {
 		t.Fatalf("done on readonly attached thread: status=%d code=%s body=%s", code, errorCode(doneROErr), raw)
 	}
-	// Origin editor (lead) upgrades B's attachment to edit -> 200 + system message.
 	code, modeOKBody, raw := doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/decks/%d/threads/%d", threadAID, deckAID, threadBID), map[string]any{
 		"access_mode": "edit",
 	}, leadHdr)
 	if code != http.StatusOK || modeOKBody["changed"] != true || modeOKBody["access_mode"] != "edit" || int64(modeOKBody["message_id"].(float64)) <= 0 {
 		t.Fatalf("origin editor change access_mode to edit: status=%d body=%s", code, raw)
 	}
-	// Sub-agent in B can now add a block.
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadBID, deckAID), map[string]any{
 		"type":    "text",
 		"content": "Editable after origin upgrade.",
@@ -832,11 +765,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("add block in B after mode upgrade: status=%d body=%s", code, raw)
 	}
 
-	// -------------------------------------------------------------------------
-	// 8. ReplaceDocumentVersion enforces per-thread edit rules and keeps
-	//    documents and blocks synchronized; permanent erase notifies attached threads.
-	// -------------------------------------------------------------------------
-	// Guest-origin document attached to B cannot be replaced via POST /documents/{id}/version.
 	code, putGuestErr, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/documents/%d/version", threadBID, guestLegacyDocID), map[string]any{
 		"content": "Attempted replace on guest-origin document",
 	}, subHdr)
@@ -844,8 +772,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("replace guest-origin doc from B: status=%d code=%s body=%s", code, errorCode(putGuestErr), raw)
 	}
 
-	// Deposit a legacy document in thread A, attach read-only to B, verify refusal,
-	// upgrade to edit, replace from B, verify documents + blocks stay in sync.
 	code, syncDocBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/documents", threadAID), map[string]any{
 		"title":   "Sync Spec",
 		"content": "Original body v1",
@@ -891,7 +817,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("backing deck out of sync after replace from B: status=%d body=%s", code, raw)
 	}
 
-	// Permanent erase from origin A posts a system line in attached thread B.
 	var ownerHumanAgentID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human' ORDER BY id ASC LIMIT 1`, ownerUserID).Scan(&ownerHumanAgentID); err != nil {
 		t.Fatalf("lookup owner human agent: %v", err)
@@ -917,10 +842,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("expected erase notice system message in attached thread B, count=%d err=%v", eraseNoticeCount, err)
 	}
 
-	// -------------------------------------------------------------------------
-	// 9. Private team thread visibility: non-participating team member does not
-	//    see private thread ID/subject or remarks across deck endpoints.
-	// -------------------------------------------------------------------------
 	var orgID, teamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO organizations (name, created_at) VALUES ('MultiThread Org', $1) RETURNING id
@@ -967,7 +888,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("seed team thread participants: %v", err)
 	}
 
-	// Create a team deck in teamPublicID and attach it to teamPrivateID.
 	code, teamDeckBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", teamPublicID), map[string]any{
 		"title":  "Team Shared Plan",
 		"nature": "read",
@@ -1005,8 +925,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("private team remark: status=%d body=%s", code, raw)
 	}
 
-	// Point A: seed one open proposal from teamPublicID and one from teamPrivateID
-	// (distinct agents to respect the one-open-proposal-per-agent unique index).
 	const publicTeamProposal = "PUBLIC-TEAM-PROPOSAL-VISIBLE"
 	const privateTeamProposal = "PRIVATE-TEAM-PROPOSAL-HIDDEN"
 	var publicPropID, privatePropID int64
@@ -1025,8 +943,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("seed private team proposal: %v", err)
 	}
 
-	// Non-participating team member (outsiderUIHdr, who is a member of Eng Team
-	// but NOT a participant of teamPrivateID) reads teamDeckID and teamBlockID from teamPublicID.
 	for _, endpoint := range []struct {
 		name string
 		path string
@@ -1058,7 +974,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 			}
 		}
 	}
-	// Public proposal IS visible; direct GET on private proposal returns 404.
 	code, _, pubPropRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/proposals/%d", teamPublicID, publicPropID), nil, outsiderUIHdr)
 	if code != http.StatusOK || !strings.Contains(pubPropRaw, publicTeamProposal) {
 		t.Fatalf("team member get public proposal: status=%d body=%s", code, pubPropRaw)
@@ -1067,7 +982,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if code != http.StatusNotFound {
 		t.Fatalf("team member get private proposal expected 404, got status=%d body=%s", code, privPropRaw)
 	}
-	// Participating user (ownerUIHdr) DOES see the private thread link, remark, and both proposals.
 	code, ownerTeamDeckObj, ownerTeamDeckRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d", teamPublicID, teamDeckID), nil, ownerUIHdr)
 	if code != http.StatusOK || !strings.Contains(ownerTeamDeckRaw, privateTeamSubject) ||
 		!strings.Contains(ownerTeamDeckRaw, privateTeamRemark) || !strings.Contains(ownerTeamDeckRaw, publicTeamRemark) ||
@@ -1079,9 +993,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("participating owner should see both public and private proposals: status=%d body=%s", code, ownerPropsRaw)
 	}
 
-	// -------------------------------------------------------------------------
-	// 10. Messaging-aligned session visibility (Point B) & guest PATCH valve (Point D)
-	// -------------------------------------------------------------------------
 	const invitePersonalSubject = "INVITE-ONLY-PERSONAL-THREAD-HIDDEN"
 	code, invPersonalBody, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      invitePersonalSubject,
@@ -1103,8 +1014,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("remark in invite-only personal thread: status=%d body=%s", code, raw)
 	}
-	// subHdr is of the same owner, participates in threadBID, but does NOT
-	// participate in invitation-only invPersonalID.
 	for _, ep := range []struct {
 		name string
 		path string
@@ -1123,8 +1032,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		}
 	}
 
-	// Point D: granting edit access on an active-gateway thread via PATCH is
-	// reserved to the human operator.
 	code, gwPatchAgentErr, raw := doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/decks/%d/threads/%d", threadAID, deckAID, guestThreadID), map[string]any{
 		"access_mode": "edit",
 	}, leadHdr)
@@ -1138,10 +1045,6 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		t.Fatalf("operator PATCH read on guest thread: status=%d body=%s", code, raw)
 	}
 
-	// -------------------------------------------------------------------------
-	// 11. Fail-closed visibility filter (Point C): errors from the thread-read
-	//     checker propagate instead of falling back to unfiltered output.
-	// -------------------------------------------------------------------------
 	simErr := errors.New("simulated thread visibility store failure")
 	contentSvc.SetThreadReadChecker(func(context.Context, domain.Actor, int64) (bool, error) {
 		return false, simErr

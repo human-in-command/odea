@@ -281,13 +281,6 @@ func buildActionResultPayload(in ActionResultInput) (toolaccounts.ActionResultPa
 		}
 		payload["detail"] = rawDetail
 	}
-	if errText := strings.TrimSpace(in.Error); errText != "" {
-		rawErr, err := json.Marshal(errText)
-		if err != nil {
-			return nil, nil, fmt.Errorf("marshal action error: %w", err)
-		}
-		payload["error"] = rawErr
-	}
 	if code := strings.TrimSpace(in.ReasonCode); code != "" {
 		rawCode, err := json.Marshal(code)
 		if err != nil {

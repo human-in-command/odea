@@ -51,8 +51,6 @@ func documentHumanStateJSON(humanName string) documentHumanState {
 	return documentHumanState{Human: httpx.OptionalString(humanName), State: "new"}
 }
 
-// applyDocumentPreview copies the deck preview onto a list item, keeping an empty
-// attachment list rather than a null one.
 func applyDocumentPreview(item *documentListItemResponse, p DeckPreview) {
 	ids := p.PreviewAttachmentIDs
 	if ids == nil {

@@ -13,10 +13,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestWarmHibernateMigration000050 upgrades a populated database to add warm
-// hibernation settings on users and 'hibernated'/'hibernate' values on handoffs,
-// verifies CHECK bounds and defaults, and proves re-running the migration is an
-// idempotent no-op.
 func TestWarmHibernateMigration000050(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -80,7 +76,6 @@ func TestWarmHibernateMigration000050(t *testing.T) {
 			enabled, idleMin, ctxMin, fbRequests, fbTokens)
 	}
 
-	// CHECK constraints reject out-of-range idle_minutes and context_min.
 	if _, err := pool.Exec(ctx, `UPDATE users SET warm_hibernate_idle_minutes = 5 WHERE id = $1`, userID); err == nil {
 		t.Fatal("expected CHECK failure for warm_hibernate_idle_minutes < 10")
 	}
@@ -94,7 +89,6 @@ func TestWarmHibernateMigration000050(t *testing.T) {
 		t.Fatal("expected CHECK failure for warm_hibernate_context_min > 500000")
 	}
 
-	// Valid update + hibernated handoff row with trigger_kind = 'hibernate'.
 	if _, err := pool.Exec(ctx, `
 		UPDATE users
 		SET warm_hibernate_enabled = TRUE,
@@ -121,7 +115,6 @@ func TestWarmHibernateMigration000050(t *testing.T) {
 		t.Fatal("expected positive handoff id")
 	}
 
-	// Re-running 000050 must be an idempotent no-op that preserves operator changes.
 	body, err := fs.ReadFile(migrations.FS, "000050_warm_hibernate.sql")
 	if err != nil {
 		t.Fatalf("read 000050: %v", err)
@@ -144,10 +137,6 @@ func TestWarmHibernateMigration000050(t *testing.T) {
 	}
 }
 
-// TestWarmHibernateMigration000051 upgrades a database from 000050 to 000051,
-// verifies that ux_handoffs_active_session prevents concurrent active handoffs
-// ('handoff_note', 'launch', 'hibernated') on the same session while still
-// allowing terminal states ('abandoned', 'done'), and proves idempotence.
 func TestWarmHibernateMigration000051(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -187,7 +176,6 @@ func TestWarmHibernateMigration000051(t *testing.T) {
 		t.Fatalf("seed session: %v", err)
 	}
 
-	// Seed an existing hibernated handoff before applying 000051.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,
@@ -212,7 +200,6 @@ func TestWarmHibernateMigration000051(t *testing.T) {
 		}
 	}
 
-	// Inserting a second active handoff in any of ('handoff_note', 'launch', 'hibernated') must fail.
 	_, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,
@@ -237,7 +224,6 @@ func TestWarmHibernateMigration000051(t *testing.T) {
 	`, sessID, agentID, userID)
 	assertUniqueViolation("second hibernated alongside hibernated", err)
 
-	// Terminal states ('abandoned', 'done') remain allowed for the same session.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,
@@ -255,7 +241,6 @@ func TestWarmHibernateMigration000051(t *testing.T) {
 		t.Fatalf("insert done handoff alongside hibernated: %v", err)
 	}
 
-	// Re-running 000051 must be an idempotent no-op and keep enforcing uniqueness.
 	body, err := fs.ReadFile(migrations.FS, "000051_warm_hibernate_unique_active.sql")
 	if err != nil {
 		t.Fatalf("read 000051: %v", err)

@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// BreadcrumbRepository persists targeted agent breadcrumbs and resolves
-// agent routing metadata for deck mutations.
 type BreadcrumbRepository interface {
 	ListAgentThreadSessions(ctx context.Context, threadID, agentID int64) ([]*int64, error)
 	DoneSessionChain(ctx context.Context, sessionID int64) ([]domain.SessionChainLink, error)

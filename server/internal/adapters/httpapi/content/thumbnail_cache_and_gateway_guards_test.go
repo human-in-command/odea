@@ -74,7 +74,6 @@ func TestWave5BThumbnailCacheNegativeAndDiskPersistence(t *testing.T) {
 	cache1.SetDiskDir(diskDir)
 	cache1.NowFn = func() time.Time { return now }
 
-	// 1. Permanent failure (404) is negative-cached for TTL.
 	builds := 0
 	permErr := domain.NotFound("thumbnail_unavailable", "corrupt image", "download")
 	_, err := cache1.GetOrBuild("sha1:m", func() (httpx.CachedThumbnail, error) {
@@ -92,7 +91,6 @@ func TestWave5BThumbnailCacheNegativeAndDiskPersistence(t *testing.T) {
 		t.Fatalf("expected negative cache hit with builds=1, got builds=%d err=%v", builds, err)
 	}
 
-	// After TTL expires, build runs again.
 	now = now.Add(httpx.DefaultThumbNegCacheTTL + time.Second)
 	_, _ = cache1.GetOrBuild("sha1:m", func() (httpx.CachedThumbnail, error) {
 		builds++
@@ -102,7 +100,6 @@ func TestWave5BThumbnailCacheNegativeAndDiskPersistence(t *testing.T) {
 		t.Fatalf("expected rebuild after negative TTL expiry, got builds=%d", builds)
 	}
 
-	// 2. Transient / non-cacheable error is NOT negative-cached.
 	transientBuilds := 0
 	transientErr := httpx.NonCacheableThumbError{Err: domain.NotFound("thumbnail_unavailable", "tool missing", "download")}
 	for i := 0; i < 2; i++ {
@@ -115,7 +112,6 @@ func TestWave5BThumbnailCacheNegativeAndDiskPersistence(t *testing.T) {
 		t.Fatalf("non-cacheable error must not be negative-cached, builds=%d", transientBuilds)
 	}
 
-	// 3. Successful build persists to disk and survives a fresh cache instance.
 	val, err := cache1.GetOrBuild("sha3:m-p1", func() (httpx.CachedThumbnail, error) {
 		return httpx.CachedThumbnail{ContentType: "image/jpeg", Data: []byte("fake-jpeg-bytes")}, nil
 	})
@@ -130,10 +126,8 @@ func TestWave5BThumbnailCacheNegativeAndDiskPersistence(t *testing.T) {
 		t.Fatalf("disk cache reload failed: ok=%v got=%+v", ok, got)
 	}
 
-	// 4. PurgePrefix clears RAM, negative, and disk entries.
 	cache1.PurgePrefix("sha3:")
 	if _, ok := cache2.Get("sha3:m-p1"); ok {
-		// cache2 still had RAM copy; verify disk file was removed with a fresh cache3.
 		cache3 := httpx.NewThumbnailCache(1<<20, 32)
 		cache3.SetDiskDir(diskDir)
 		if _, diskHit := cache3.Get("sha3:m-p1"); diskHit {
@@ -143,14 +137,12 @@ func TestWave5BThumbnailCacheNegativeAndDiskPersistence(t *testing.T) {
 }
 
 func TestWave5BCheckGatewayHTTPS(t *testing.T) {
-	// Bare public HTTP is rejected with 403 https_required.
 	pubReq := httptest.NewRequest(http.MethodGet, "http://odea.example.com/api/v3/gateway/me", nil)
 	pubReq.RemoteAddr = "203.0.113.42:54321"
 	if err := contenthttp.CheckGatewayHTTPS(pubReq); err == nil {
 		t.Fatal("expected 403 for bare public HTTP")
 	}
 
-	// Public client behind TLS-terminating proxy (X-Forwarded-Proto: https) is allowed.
 	proxied := httptest.NewRequest(http.MethodGet, "http://odea.example.com/api/v3/gateway/me", nil)
 	proxied.RemoteAddr = "203.0.113.42:54321"
 	proxied.Header.Set("X-Forwarded-Proto", "https")
@@ -158,7 +150,6 @@ func TestWave5BCheckGatewayHTTPS(t *testing.T) {
 		t.Fatalf("expected X-Forwarded-Proto: https to pass, got %v", err)
 	}
 
-	// Loopback and private LAN are allowed.
 	for _, addr := range []string{"127.0.0.1:1234", "[::1]:1234", "192.168.1.50:1234", "10.0.0.5:1234"} {
 		req := httptest.NewRequest(http.MethodGet, "http://localhost/api/v3/gateway/me", nil)
 		req.RemoteAddr = addr
@@ -173,7 +164,6 @@ func TestWave5BGatewayWaitLoopGuardAndListeningPresence(t *testing.T) {
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	h := contenthttp.NewHandler(contenthttp.Deps{})
 
-	// Guest presence toggling.
 	if h.IsGuestListening(gwID) {
 		t.Fatal("guest should not be listening initially")
 	}
@@ -186,7 +176,6 @@ func TestWave5BGatewayWaitLoopGuardAndListeningPresence(t *testing.T) {
 		t.Fatal("guest should not be listening after leave")
 	}
 
-	// Tight-loop guard: 5 stale hits allowed, 6th triggers 429 stale_after.
 	for i := 1; i <= contenthttp.GatewayLoopMax; i++ {
 		if err := h.CheckGatewayWaitLoop(gwID, 10, 15, now); err != nil {
 			t.Fatalf("hit %d unexpectedly failed: %v", i, err)
@@ -210,7 +199,6 @@ func TestWave5BGatewayWaitLoopGuardAndListeningPresence(t *testing.T) {
 		t.Fatalf("want 429 refusal, got %+v", err)
 	}
 
-	// Advancing after resets the guard.
 	if err := h.CheckGatewayWaitLoop(gwID, 15, 15, now); err != nil {
 		t.Fatalf("expected reset when after catches up, got %v", err)
 	}
@@ -222,7 +210,6 @@ func TestWave5BPDFInfoParserAndMediaRenderers(t *testing.T) {
 		t.Fatalf("parsePDFInfoOutput = %+v, want pages=4 format=[595 842]", parsed)
 	}
 
-	// WebP real decode + resize test (generated via ffmpeg if installed).
 	if ffmpegBin, err := exec.LookPath("ffmpeg"); err == nil {
 		tmpDir := t.TempDir()
 		srcJPG := filepath.Join(tmpDir, "src.jpg")
@@ -240,7 +227,6 @@ func TestWave5BPDFInfoParserAndMediaRenderers(t *testing.T) {
 			t.Fatalf("write sample jpg: %v", err)
 		}
 
-		// Generate a 2-second test video and verify probeVideoMetadata + renderVideoThumbnail.
 		vidPath := filepath.Join(tmpDir, "sample.mp4")
 		cmd := exec.Command(ffmpegBin, "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=320x240:d=2", "-c:v", "mpeg4", vidPath)
 		if out, err := cmd.CombinedOutput(); err == nil {
@@ -267,7 +253,6 @@ func TestWave5BPDFInfoParserAndMediaRenderers(t *testing.T) {
 		}
 	}
 
-	// Real PDF page rendering via pdftoppm if installed.
 	if _, err := exec.LookPath("pdftoppm"); err == nil {
 		minimalPDF := minimalValidSinglePagePDF()
 		if _, piErr := exec.LookPath("pdfinfo"); piErr == nil {
@@ -287,8 +272,7 @@ func TestWave5BPDFInfoParserAndMediaRenderers(t *testing.T) {
 	}
 }
 
-// minimalValidSinglePagePDF returns a tiny valid 1-page Letter (612x792 pt) PDF
-// with exact xref offsets so poppler pdfinfo/pdftoppm accept it cleanly.
+// Built with exact xref offsets, so poppler's pdfinfo and pdftoppm accept it.
 func minimalValidSinglePagePDF() []byte {
 	var buf bytes.Buffer
 	buf.WriteString("%PDF-1.4\n")
@@ -470,14 +454,12 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		return rec.Code, out
 	}
 
-	// --- P1-08: ListActiveParticipantSessionIDs restricts to non-human connector sessions in scope ---
 	rcps, err := contentRepo.ListActiveParticipantSessionIDs(ctx, threadID)
 	must("list secret recipients", err)
 	if len(rcps) != 1 || rcps[0] != connSessID {
 		t.Fatalf("P1-08 recipients = %v, want [%d] (only in-scope non-human connector session)", rcps, connSessID)
 	}
 
-	// --- P1-06 + P2-14 + P2-15: EventBus publish on final gesture, no mid-review wakeup, 3-state anchors ---
 	var deckID, blockID int64
 	must("deck", pool.QueryRow(ctx, `INSERT INTO decks (thread_id, title, owner_agent, created_session, created_at, nature, audience, state, ready_at)
 		VALUES ($1, 'Review deck', $2, $3, $4, 'decide', 'human', 'ready', $4) RETURNING id`,
@@ -487,9 +469,8 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		deckID, threadID, authorID, connSessID, now).Scan(&blockID))
 
 	tid, did, bid := strconv.FormatInt(threadID, 10), strconv.FormatInt(deckID, 10), strconv.FormatInt(blockID, 10)
-	bus.take() // clear
+	bus.take()
 
-	// P2-14 helper: read anchor_state of the first remark on blockID.
 	anchorStateOfBlock := func() string {
 		t.Helper()
 		c, b := doUI(http.MethodGet, "/api/v3/ui/threads/"+tid+"/blocks/"+bid, nil)
@@ -508,7 +489,6 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		return st
 	}
 
-	// Human adds anchored block remark -> intact at v1, 0 wakeups.
 	code, body := doUI(http.MethodPost, "/api/v3/ui/threads/"+tid+"/blocks/"+bid+"/remarks", map[string]any{
 		"body":           "keep this phrase",
 		"anchor":         map[string]any{"quote": "quoted phrase"},
@@ -521,7 +501,6 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		t.Fatalf("P2-14 v1 anchor_state = %q, want %q", got, domain.AnchorStateIntact)
 	}
 
-	// Verdict + global deck remark -> 0 wakeups, 0 EventBus events.
 	code, body = doUI(http.MethodPost, "/api/v3/ui/threads/"+tid+"/blocks/"+bid+"/status", map[string]any{"status": "kept", "version": 1})
 	if code != http.StatusOK {
 		t.Fatalf("set block status=%d body=%v", code, body)
@@ -540,7 +519,6 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		t.Fatalf("P1-06: mid-review human gestures must not publish EventBus events, got %+v", evs)
 	}
 
-	// P2-14: Verify 3-state anchor transitions (found after content edit keeping quote -> modified when quote removed).
 	_, err = pool.Exec(ctx, `UPDATE blocks SET version = 3, content = 'Intro changed. Alpha **quoted phrase** tail changed.' WHERE id = $1`, blockID)
 	must("edit block keeping quote", err)
 	if got := anchorStateOfBlock(); got != domain.AnchorStateFound {
@@ -552,7 +530,6 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		t.Fatalf("P2-14 v4 (quote removed) anchor_state = %q, want %q", got, domain.AnchorStateModified)
 	}
 
-	// P1-06: Final feedback gesture publishes immediately on machine_<id>!
 	bus.take()
 	code, body = doUI(http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deckID}})
 	if code != http.StatusOK {
@@ -570,7 +547,6 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		t.Fatalf("P1-06: expected EventBus breadcrumb publish on %q after feedback validate, got %+v", wantCh, evs)
 	}
 
-	// --- P1-11: Gateway POST /api/v3/gateway/messages accepts reply_to ---
 	var seedMsgID int64
 	must("seed msg", pool.QueryRow(ctx, `INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
 		VALUES ($1, $2, 'message', $3, 'hello guest', $4) RETURNING id`, threadID, userID, authorID, now).Scan(&seedMsgID))
@@ -617,7 +593,6 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		}
 	}
 
-	// --- P1-09: PDF thumbnail ?page=1 on non-PDF returns 422 ---
 	imgBytes := []byte("\x89PNG\r\n\x1a\n" + strings.Repeat("x", 32))
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "w5buser", PlatformAdmin: true}
 	att, err := contentSvc.UploadAttachment(ctx, opActor, threadID, contentapp.UploadAttachmentInput{

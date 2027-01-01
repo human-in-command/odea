@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	DefaultThumbCacheMaxBytes   int64 = 64 << 20 // 64 MiB
+	DefaultThumbCacheMaxBytes   int64 = 64 << 20
 	DefaultThumbCacheMaxEntries       = 512
-	MaxCacheableThumbBytes      int64 = 4 << 20 // 4 MiB per thumbnail
+	MaxCacheableThumbBytes      int64 = 4 << 20
 	DefaultThumbNegCacheTTL           = 5 * time.Minute
 	defaultThumbNegMaxEntries         = 1024
 )
@@ -95,7 +95,6 @@ type ThumbnailCache struct {
 	NowFn         func() time.Time
 }
 
-// NewThumbnailCache constructs a ThumbnailCache bounded by byte size and entry count.
 func NewThumbnailCache(maxBytes int64, maxEntries int) *ThumbnailCache {
 	if maxBytes <= 0 {
 		maxBytes = DefaultThumbCacheMaxBytes
@@ -237,9 +236,8 @@ func (c *ThumbnailCache) putNegative(key string, err error) {
 	c.negItems[key] = negThumbEntry{err: err, expiresAt: now.Add(ttl)}
 }
 
-// PurgePrefix evicts every cached thumbnail (memory, negative, and disk) whose
-// key starts with prefix and prevents any matching in-flight build from
-// repopulating the cache.
+// Evicts memory, negative and disk entries under prefix, and stops in-flight builds under it
+// from repopulating the cache.
 func (c *ThumbnailCache) PurgePrefix(prefix string) int {
 	if c == nil || prefix == "" {
 		return 0
@@ -278,8 +276,8 @@ func (c *ThumbnailCache) PurgePrefix(prefix string) int {
 	return removed
 }
 
-// GetOrBuild returns a cached thumbnail or coalesces concurrent builds for the
-// same content-addressed key so burst requests decode and encode only once.
+// Coalesces concurrent builds of the same content-addressed key, so a burst decodes and encodes
+// only once.
 func (c *ThumbnailCache) GetOrBuild(key string, build func() (CachedThumbnail, error)) (CachedThumbnail, error) {
 	if c == nil || key == "" {
 		return build()
@@ -348,7 +346,6 @@ func (c *ThumbnailCache) GetOrBuild(key string, build func() (CachedThumbnail, e
 	return val, err
 }
 
-// ResizeImageMaxSide scales src down so its longer edge is at most maxSide pixels.
 func ResizeImageMaxSide(src image.Image, maxSide int) image.Image {
 	b := src.Bounds()
 	sw, sh := b.Dx(), b.Dy()
@@ -454,18 +451,15 @@ func resizeGeneric(dst *image.NRGBA, src image.Image, b image.Rectangle, sw, sh,
 	}
 }
 
-// Bounds for server-side media decoding. They keep a single request from pinning an
-// unbounded amount of memory or CPU: decodes share a small global pool, images
-// are checked by header before any pixel is decoded, and archive previews only
-// read the central directory of a bounded archive.
+// Bounds server-side media decoding so one request cannot pin unbounded memory or CPU: decodes
+// share a small pool, images are checked by header before decoding, archives read only their
+// central directory.
 const (
 	MediaDecodeConcurrency = 2
 	MediaDecodeWait        = 10 * time.Second
 
-	// MaxThumbnailSourceBytes caps the encoded source read for a thumbnail.
 	MaxThumbnailSourceBytes int64 = 25 << 20
-	// MaxWebPThumbnailBytes caps a WebP served as its own thumbnail: no WebP
-	// decoder is available, so the original is returned only when it is small.
+	// No WebP decoder is available, so the original is served as its thumbnail only when small.
 	MaxWebPThumbnailBytes int64 = 4 << 20
 
 	MaxZipPreviewArchiveBytes int64  = 25 << 20
@@ -475,8 +469,6 @@ const (
 
 var mediaDecodeSem = make(chan struct{}, MediaDecodeConcurrency)
 
-// AcquireMediaDecode reserves a slot of the global decoding pool. The returned
-// function releases it. It fails when the context ends or the wait is too long.
 func AcquireMediaDecode(ctx context.Context) (func(), error) {
 	timer := time.NewTimer(MediaDecodeWait)
 	defer timer.Stop()
@@ -490,5 +482,4 @@ func AcquireMediaDecode(ctx context.Context) (func(), error) {
 	}
 }
 
-// ErrMediaDecodeBusy is returned when the thumbnail decode pool is saturated.
 var ErrMediaDecodeBusy = errors.New("media decoding is busy")

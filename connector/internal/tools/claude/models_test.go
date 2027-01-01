@@ -1,11 +1,5 @@
 package claude
 
-// The model catalog — the machine config takes priority, then the Anthropic
-// account (cache: a successful read is good for 1 h, a failure gives 5 min of
-// peace, the last success survives), otherwise the static fallback, and the
-// default is marked only when the tool's settings say so. No network: the API
-// read is injected.
-
 import (
 	"errors"
 	"odea/connector/internal/testhome"
@@ -28,8 +22,6 @@ func claudeBench(t *testing.T, conf *config.ToolConfig) *Claude {
 	return New(machine.LocalePath(), conf, nil)
 }
 
-// Without an account (API read failing) and before catalog fetch: minimal
-// safe static fallback.
 func TestCatalogStaticFallback(t *testing.T) {
 	c := claudeBench(t, nil)
 	c.readAPIModels = func() ([]contract.CatalogModel, error) {
@@ -70,7 +62,6 @@ func TestCatalogWiredFallbackAndWindowEnrichment(t *testing.T) {
 		},
 	})
 
-	// Fallback path uses server catalog fallback_models when API fails.
 	c := claudeBench(t, nil)
 	c.WireCatalog(snap)
 	c.readAPIModels = func() ([]contract.CatalogModel, error) {
@@ -82,7 +73,6 @@ func TestCatalogWiredFallbackAndWindowEnrichment(t *testing.T) {
 		t.Fatalf("wired fallback = %+v", fb)
 	}
 
-	// API models missing max_input_tokens are enriched via aliases and [1m] suffixes.
 	c2 := claudeBench(t, nil)
 	c2.WireCatalog(snap)
 	c2.readAPIModels = func() ([]contract.CatalogModel, error) {
@@ -97,7 +87,6 @@ func TestCatalogWiredFallbackAndWindowEnrichment(t *testing.T) {
 	}
 }
 
-// The successful read serves for one hour: two requests, a single call.
 func TestDynamicCatalogCached(t *testing.T) {
 	c := claudeBench(t, nil)
 	calls := 0
@@ -112,7 +101,6 @@ func TestDynamicCatalogCached(t *testing.T) {
 	if l = c.CatalogModels(); len(l) != 2 || calls != 1 {
 		t.Fatalf("une lecture fraîche ne se redouble pas : %d appel(s)", calls)
 	}
-	// stale: re-read
 	c.modelsTriedAt = time.Now().Add(-2 * time.Hour)
 	c.CatalogModels()
 	if calls != 2 {
@@ -120,8 +108,6 @@ func TestDynamicCatalogCached(t *testing.T) {
 	}
 }
 
-// A failure does not replace the last success; without any success, the static
-// fallback — and the failure is not repeated right away.
 func TestCatalogFailureKeepsSuccess(t *testing.T) {
 	c := claudeBench(t, nil)
 	silentOnes := false
@@ -133,7 +119,7 @@ func TestCatalogFailureKeepsSuccess(t *testing.T) {
 	}
 	c.CatalogModels()
 	silentOnes = true
-	c.modelsTriedAt = time.Now().Add(-2 * time.Hour) // stale: we retry
+	c.modelsTriedAt = time.Now().Add(-2 * time.Hour)
 	if l := c.CatalogModels(); len(l) != 1 || l[0].ID != "claude-opus-5-5" {
 		t.Fatalf("l'échec garde la dernière réussite : %v", l)
 	}
@@ -146,8 +132,6 @@ func TestCatalogFailureKeepsSuccess(t *testing.T) {
 	}
 }
 
-// The tool's section in the config replaces everything — strings and described
-// entries, as the server-side declaration — without touching the account.
 func TestCatalogConfigTakesPriority(t *testing.T) {
 	conf := &config.ToolConfig{Models: []config.ModelConfig{{ID: "claude-opus-5-5", Bare: true},
 		{ID: "claude-sonnet-5-5", Label: "Sonnet 5.5", Default: true}}}
@@ -165,8 +149,6 @@ func TestCatalogConfigTakesPriority(t *testing.T) {
 	}
 }
 
-// The marked default is that of the tool's SETTINGS (settings.json, "model")
-// when it is in the catalog — absent, no entry is marked.
 func TestToolSettingsDefault(t *testing.T) {
 	c := claudeBench(t, nil)
 	c.readAPIModels = func() ([]contract.CatalogModel, error) {
@@ -184,10 +166,6 @@ func TestToolSettingsDefault(t *testing.T) {
 	}
 }
 
-// The service's response (observed shape, windows included): the readable
-// identifiers, in order, silent entries set aside; `max_input_tokens` carried by
-// each — absent, null or not an integer: 0, the field is not sent. Without
-// network.
 func TestResponseModels(t *testing.T) {
 	l, err := responseModels([]byte(`{"data": [
 	  {"id": "claude-opus-5-5", "display_name": "Opus", "max_input_tokens": 1000000},
@@ -217,8 +195,6 @@ func TestResponseModels(t *testing.T) {
 	}
 }
 
-// AnthropicModels stops BEFORE any network when the credentials are missing —
-// the only errors that do not depend on the service.
 func TestAnthropicModelsWithoutCredentials(t *testing.T) {
 	if _, err := AnthropicModels(filepath.Join(t.TempDir(), "absent.json")); err == nil {
 		t.Fatal("identifiants absents : une erreur")

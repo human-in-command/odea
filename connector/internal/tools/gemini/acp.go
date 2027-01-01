@@ -1,32 +1,7 @@
 package gemini
 
-// Holding a Gemini conversation through `agy acp` (Agent Client Protocol,
-// line-delimited JSON-RPC 2.0 over stdio).
-//
-// Why `agy acp` rather than a throwaway `agy -p` process per turn (measured on a
-// Linux server, agy 1.5.14):
-//   - Under `agy -p` (as under `--input-format stream-json`), a background task
-//     started by `run_command` (`WaitMsBeforeAsync`, e.g. a GPU batch) holds the
-//     end of the turn and the reading of `stdin` until the task ends: the session
-//     stays deaf during the whole background execution.
-//   - Under `agy acp --dangerously-skip-permissions`, `session/prompt` hands back
-//     control as soon as the model has finished speaking, while keeping the
-//     process alive: background tasks (`run_command`), subagents and timers go on
-//     in the background, any new `session/prompt` is processed at once, and the
-//     `PreToolUse` / `PostInvocation` hooks remain active.
-//   - `session/resume` resumes an existing on-disk conversation without loss
-//     (`~/.gemini/antigravity-cli/conversations/<id>.db`), including one created
-//     earlier by `agy -p`.
-//   - `session/update` (`usage_update`) gives the real context fill (`used`) at
-//     each step, and the result of `session/prompt` carries the tokens consumed by
-//     THIS turn (`inputTokens`, `outputTokens`, `thoughtTokens`,
-//     `cachedReadTokens`, `cachedWriteTokens`).
-//
-// Isolation: one `agy acp` process per conversation, started with its own Odea
-// identity (`ODEA_SESSION_ID`, `ODEA_SESSION_CODE`, `ODEA_GEMINI_JOB`). On
-// Linux, it runs outside the connector's cgroup in a systemd scope through
-// `agora __relais-gemini`: it survives updates and restarts of the connector,
-// which re-adopts it at startup (`adopterRelaisACP`).
+// Held through `agy acp` (JSON-RPC over stdio), not one `agy -p` per turn: under `agy -p` a background task
+// holds the turn and stdin until it ends, while under `agy acp` the prompt returns when the model stops and the process keeps background tasks and hooks alive.
 
 import (
 	"context"
@@ -38,7 +13,6 @@ import (
 	"time"
 )
 
-// acpConfig: what is needed to start or re-adopt an `agy acp` server.
 type acpConfig struct {
 	Key     string
 	Binary  string
@@ -49,9 +23,7 @@ type acpConfig struct {
 	Clock   func() time.Time
 }
 
-// acpPromptUsage: the `usage` returned by `session/prompt` (already a per-turn
-// delta, measured on agy 1.5.14: unlike `agy -p`, the counters are not cumulated
-// from one ACP prompt to the next).
+// The `usage` of `session/prompt` is a per-turn delta in agy 1.5.14 (unlike `agy -p`, the counters are not cumulated).
 type acpPromptUsage struct {
 	InputTokens       int64 `json:"inputTokens"`
 	OutputTokens      int64 `json:"outputTokens"`
@@ -60,7 +32,6 @@ type acpPromptUsage struct {
 	CachedWriteTokens int64 `json:"cachedWriteTokens"`
 }
 
-// acpPromptResponse: the end of a `session/prompt` (or of a re-adopted prompt).
 type acpPromptResponse struct {
 	StopReason string
 	Text       string
@@ -68,7 +39,6 @@ type acpPromptResponse struct {
 	Err        error
 }
 
-// acpEngine: the interface of a held `agy acp` server (replaceable in tests).
 type acpEngine interface {
 	Call(ctx context.Context, method string, params any) (json.RawMessage, error)
 	Notify(method string, params any) error
@@ -82,8 +52,6 @@ type acpEngine interface {
 	Close()
 }
 
-// persistedACPRelay: the identity of a detached relay of `agy acp`, persisted on
-// the conversation for re-adoption after a restart of the connector.
 type persistedACPRelay struct {
 	SystemdUnit      string   `json:"unit,omitempty"`
 	Socket           string   `json:"socket"`
@@ -101,8 +69,6 @@ type persistedACPRelay struct {
 	InFlightMessages []string `json:"messages_in_flight,omitempty"`
 }
 
-// acpRelayBanner: the first JSON line written by `zcode.RelayMain`
-// (`agora __relais-gemini`) on connection to its Unix socket.
 type acpRelayBanner struct {
 	Relay  int    `json:"relais"`
 	PID    int    `json:"pid"`
@@ -131,7 +97,6 @@ var forbiddenOptions = []string{"--remote-control", "--remote-agent", "--project
 // second time.
 var placedOptions = []string{"--dangerously-skip-permissions"}
 
-// forbiddenOption: the first forbidden option of `args` ("": none).
 func forbiddenOption(args []string) string {
 	for _, a := range args {
 		name, _, _ := strings.Cut(a, "=")
@@ -144,8 +109,6 @@ func forbiddenOption(args []string) string {
 	return ""
 }
 
-// argsWithoutBypass: the configuration, without the options the connector already
-// sets.
 func argsWithoutBypass(args []string) []string {
 	var out []string
 	for _, a := range args {
@@ -157,7 +120,6 @@ func argsWithoutBypass(args []string) []string {
 	return out
 }
 
-// ACPCommand: the arguments to start the ACP server of a session.
 func ACPCommand(bin string, args []string) ([]string, error) {
 	if strings.TrimSpace(bin) == "" {
 		return nil, errors.New("empty agy binary")

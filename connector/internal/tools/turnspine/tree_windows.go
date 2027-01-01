@@ -2,8 +2,6 @@
 
 package turnspine
 
-// The process tree of a turn on Windows: `taskkill /T /F` on the turn's pid.
-
 import (
 	"errors"
 	"os"
@@ -68,5 +66,5 @@ func ActiveTree(c *exec.Cmd) bool {
 	if windows.GetExitCodeProcess(h, &code) != nil {
 		return true
 	}
-	return code == 259 // STILL_ACTIVE
+	return code == 259
 }

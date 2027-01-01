@@ -14,10 +14,8 @@ func goldenPage(msgs []domain.Message) messagingapp.MessagePage {
 	return messagingapp.MessagePage{Items: msgs, Total: 7, HasMore: true, NextCursor: "c1", ReadsFrom: 3, ReceivedUpto: 5}
 }
 
-// TestMessagesPageJSONWireShape pins the message items and the page envelope
-// on the wire. The expected strings were produced by the map-based encoder
-// before the message became a typed struct.
-// mustPage unwraps a page build that must not fail.
+// Pins the message items and the page envelope on the wire. Expected strings come from the
+// former map-based encoder.
 func mustPage(t *testing.T) func(messagesPageResponse, error) messagesPageResponse {
 	return func(page messagesPageResponse, err error) messagesPageResponse {
 		t.Helper()
@@ -69,9 +67,6 @@ func TestMessagesPageJSONWireShape(t *testing.T) {
 	}
 }
 
-// messagesPageFixture builds the loaded data and the messages the wire-shape
-// test renders: a plain message with everything attached, a deleted message of
-// a foreign agent, a request, system and event lines.
 func messagesPageFixture() (*messagesPageData, []domain.Message, domain.Actor) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 5000000, time.UTC)
 	at2 := at.Add(time.Hour)

@@ -194,7 +194,6 @@ func TestOpenEncryptedAttachmentStreamSeekAndTruncation(t *testing.T) {
 		t.Fatalf("SeekEnd = (%d, %v), want %d", endPos, err, len(plain))
 	}
 
-	// Range read spanning across chunk 0 -> chunk 1 boundary and into chunk 2 (#1838).
 	start := int64(AttachmentChunkPlainSize - 100)
 	if _, err := rs.Seek(start, io.SeekStart); err != nil {
 		t.Fatalf("Seek(%d): %v", start, err)
@@ -207,7 +206,6 @@ func TestOpenEncryptedAttachmentStreamSeekAndTruncation(t *testing.T) {
 		t.Fatal("range read mismatch across chunk boundaries")
 	}
 
-	// Truncated stored size must be refused immediately on open (#1838).
 	if bad, err := OpenEncryptedAttachmentStream(ring, "v1", scope, int64(len(plain)), int64(len(cipherBytes)-1), readSeekCloser{bytes.NewReader(cipherBytes[:len(cipherBytes)-1])}); err == nil {
 		_ = bad.Close()
 		t.Fatal("expected size mismatch error on truncated object")
@@ -259,7 +257,6 @@ func TestAttachmentStreamMaxSizeBoundedMemory(t *testing.T) {
 	runtime.GC()
 	var after runtime.MemStats
 	runtime.ReadMemStats(&after)
-	// HeapInuse growth must stay tiny (well under 16 MiB) for a 100 MiB file (#1838).
 	if after.HeapInuse > before.HeapInuse+16*1024*1024 {
 		t.Fatalf("excessive heap growth during 100 MiB stream: before=%d after=%d", before.HeapInuse, after.HeapInuse)
 	}

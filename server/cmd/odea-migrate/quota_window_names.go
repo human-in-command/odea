@@ -6,10 +6,9 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The legacy databases hold quota windows under their former names too. They
-// are imported under the English ones, as migration 000088 renames them.
+// Legacy databases hold quota windows under their former names too:
+// imported under the English ones, as migration 000088 renames them.
 
-// renameQuotaWindow gives the window of an imported row its English name.
 func renameQuotaWindow(column int) func(*migrateCtx, map[string]any, []any) error {
 	return func(_ *migrateCtx, _ map[string]any, row []any) error {
 		if window, ok := row[column].(string); ok {
@@ -19,8 +18,8 @@ func renameQuotaWindow(column int) func(*migrateCtx, map[string]any, []any) erro
 	}
 }
 
-// latestQuotaRows keeps, of the current windows an account holds under both
-// names, the most recent measure: the target keeps one row per window.
+// Keeps the most recent row when an account holds a window under both names:
+// the target keeps one row per window.
 func latestQuotaRows(table string, cols map[string]bool) string {
 	first := func(names ...string) string {
 		for _, name := range names {

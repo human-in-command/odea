@@ -1,11 +1,7 @@
 package claude
 
-// `odea cale claude <event>` (formerly `agora-hook`), ported as is (moved from
-// `cmd/agora/cale.go`, which carried both tools). The hook shim reads no token
-// and never calls Odea: it talks to the service through its local socket
-// (contract.ShimService, given by `cmd/odea`), and only the service declares the
-// session, reads the welcome sheet and delivers it. Always exit code 0 (a code 2
-// would block the tool under PreToolUse); an error is one line on standard error.
+// The hook shim reads no token and never calls Odea: it talks to the service through its local socket, which alone declares the session.
+// Always exit code 0: a code 2 would block the tool under PreToolUse. An error is one line on standard error.
 
 import (
 	"bytes"
@@ -53,25 +49,20 @@ func parseClaudeHookInput(stdin []byte) claudeHookInput {
 	return in
 }
 
-// Hook shim settings.
 const (
 	startTimeout = 45 * time.Second // declaration, welcome sheet and delivery take-up, service side
 )
 
-// unavailable: the message when the connector does not answer — the log hint
-// specific to the system ("systemctl --user status odea" was once shown on all
-// three systems).
+// The log hint must be specific to each system (a systemctl hint was once shown on all three).
 func unavailable(m contract.Machine) string {
 	return "Odea unavailable: connector stopped (for the machine owner: " + m.LogHint() + "). " +
 		"The session continues without Odea."
 }
 
-// Events: contract.Shim.
 func (*Claude) Events() []string {
 	return []string{"start", "pause", "pre-tool", "permission", "stop", "statusline", "demarrer", "avant-outil"}
 }
 
-// Run: contract.Shim.
 func (c *Claude) Run(evt string, stdin []byte, environ []string, svc contract.ShimService, output, errs io.Writer) (code int) {
 	defer func() {
 		if r := recover(); r != nil { // never block: neither the session nor the tool
@@ -82,8 +73,7 @@ func (c *Claude) Run(evt string, stdin []byte, environ []string, svc contract.Sh
 	env := shim.EnvMap(environ)
 	data := parseClaudeHookInput(stdin)
 	if launchedByCursor(data) {
-		// Never any declaration, delivery or blocking. Only the start logs it
-		// (pre-tool runs on every tool).
+		// Only the start logs: pre-tool runs on every tool.
 		if evt == "start" || evt == "demarrer" {
 			svc.Log("hook ignored: " + cursorReason)
 		}
@@ -96,7 +86,7 @@ func (c *Claude) Run(evt string, stdin []byte, environ []string, svc contract.Sh
 		return 0 // the former PreCompact hook, until the settings are repaired
 	case "pre-tool", "avant-outil":
 		return shimBeforeTool(data, stdin, output)
-	case "permission": // (permission_hook.go)
+	case "permission":
 		return c.shimPermission(data, env, svc, output)
 	case "stop":
 		return shimStop(data, env, svc, output, c.machine)
@@ -106,23 +96,14 @@ func (c *Claude) Run(evt string, stdin []byte, environ []string, svc contract.Sh
 	return 0
 }
 
-// cursorReason: the logged reason of a Claude hook run by Cursor. The Cursor
-// connector exists, so the former parenthesis that said otherwise no longer held.
 const cursorReason = "Claude hook launched by Cursor"
 
-// launchedByCursor: Cursor runs Claude Code's hooks for compatibility and sends
-// cursor_version / conversation_id on standard input — fields Claude Code never
-// sends (it sends session_id, transcript_path, cwd, hook_event_name,
-// permission_mode, source…; session_id is common). Only standard input decides:
-// CURSOR_VERSION in the environment would also be inherited by a real Claude Code
-// started in Cursor's integrated terminal, which would then be silently ignored.
+// Cursor runs Claude Code's hooks and sends `cursor_version` and `conversation_id` on standard input: fields Claude Code never sends.
+// Only standard input decides: CURSOR_VERSION would also be inherited by a real Claude Code started in Cursor's integrated terminal.
 func launchedByCursor(data claudeHookInput) bool {
 	return strings.TrimSpace(string(data.CursorVersion)) != "" || strings.TrimSpace(string(data.ConversationID)) != ""
 }
 
-// -- ancestry (mode and non-interactive spawn) -------------------------------------
-
-// ancestorsMode follows `mode_from_ancestors`.
 func ancestorsMode(m contract.Machine) string {
 	r, _ := shim.Ancestors(m, os.Getppid(), func(args []string) (string, bool) {
 		for _, a := range args {
@@ -143,9 +124,7 @@ func ancestorsMode(m contract.Machine) string {
 	return r
 }
 
-// nonInteractiveLaunch follows `lancement_non_interactif`: a bare `claude -p`
-// (bounded task); stream-driven sessions (`--sdk-url`, `--input-format`) are real
-// conversations.
+// A bare `claude -p` is a bounded task; stream-driven sessions (`--sdk-url`, `--input-format`) are real conversations.
 func nonInteractiveLaunch(env map[string]string, m contract.Machine) bool {
 	if m == nil || env["ODEA_DECLARE_PRINT"] == "1" {
 		return false
@@ -169,8 +148,6 @@ func nonInteractiveLaunch(env map[string]string, m contract.Machine) bool {
 	})
 	return r == "oui"
 }
-
-// -- the session signal ------------------------------------------------------------
 
 func sessionSignal(data claudeHookInput, env map[string]string, m contract.Machine) contract.Signal {
 	sig := contract.Signal{Tool: "claude-code", Key: strings.TrimSpace(string(data.SessionID))}
@@ -197,9 +174,7 @@ func sessionSignal(data claudeHookInput, env map[string]string, m contract.Machi
 	sig.Repository = strings.TrimSpace(env["ODEA_REPO"])
 	sig.Role = strings.Join(strings.Fields(env["ODEA_ROLE"]), " ")
 	sig.Shell = env["SHELL"]
-	// A `claude --bg` session has its job in the hook environment
-	// (`~/.claude/jobs/<job>`); the adapter derives its spawn from it
-	// (FixSignal), the hook shim only passes it on.
+	// A `claude --bg` session has its job in the hook environment (`~/.claude/jobs/<job>`); the hook shim only passes it on.
 	if d := strings.TrimSpace(env["CLAUDE_JOB_DIR"]); d != "" {
 		sig.Job = filepath.Base(d)
 	}
@@ -211,14 +186,12 @@ var (
 	envValueRe = regexp.MustCompile(`^[A-Za-z0-9._:/@#-]*$`)
 )
 
-// envLines follows `lignes_env`: the `export` lines for $CLAUDE_ENV_FILE.
 func envLines(variables map[string]string, env map[string]string, goos string) []string {
 	var out []string
 	keys := make([]string, 0, len(variables))
 	for k := range variables {
 		keys = append(keys, k)
 	}
-	// The service's order: ODEA_SESSION_ID, then ODEA_SESSION_CODE.
 	order := func(k string) int {
 		switch k {
 		case "ODEA_SESSION_ID":
@@ -258,10 +231,8 @@ func envLines(variables map[string]string, env map[string]string, goos string) [
 	return out
 }
 
-// pathLine: the line that puts the binary's directory in the session's PATH,
-// or "". Nothing on Windows: `odea installer` puts %USERPROFILE%\.odea\bin in
-// the HKCU Path there, which every session inherits, and a `C:\…:$PATH` line
-// would be wrong under Git Bash.
+// Nothing on Windows: `odea installer` puts the binary's folder in the HKCU Path, which every session inherits.
+// A Windows-style PATH line would be wrong under Git Bash.
 func pathLine(goos, folder string, exists, present bool) string {
 	if goos == "windows" || !exists || present {
 		return ""
@@ -276,8 +247,6 @@ type startServiceResponse struct {
 }
 
 func shimStart(data claudeHookInput, env map[string]string, svc contract.ShimService, output io.Writer, m contract.Machine) int {
-	// Each exit without a declaration leaves its line in the machine log, even when
-	// silent for the session.
 	ignore := func(reason string) int {
 		svc.Log("hook ignored: " + reason)
 		return 0
@@ -289,7 +258,7 @@ func shimStart(data claudeHookInput, env map[string]string, svc contract.ShimSer
 		return ignore("subagent (agent_id " + rawStr(data.AgentID) + "): does not speak on Odea")
 	}
 	if nonInteractiveLaunch(env, m) {
-		return ignore("claude -p, non-interactive launch") // not a conversation
+		return ignore("claude -p, non-interactive launch")
 	}
 	if env["ODEA_OFF"] == "1" {
 		shim.Say(output, "Odea — ODEA_OFF=1: session not declared (to re-enable, unset ODEA_OFF; "+
@@ -373,9 +342,7 @@ type preToolSpecificOutput struct {
 	PermissionDecisionReason string `json:"permissionDecisionReason"`
 }
 
-// shimBeforeTool follows `avant_outil`: refuses (deny, with the reason) a
-// writing `odea` command from a subagent; the main agent exits right away (no
-// decision: never `allow`).
+// Returns deny for a writing `odea` command from a subagent; the main agent exits without a decision, never `allow`.
 func shimBeforeTool(data claudeHookInput, stdin []byte, output io.Writer) int {
 	if !rawTruthy(data.AgentID) {
 		return 0
@@ -411,9 +378,6 @@ type stopBlockOutput struct {
 	Reason   string `json:"reason"`
 }
 
-// shimStop asks the connector whether work was merged into the repository's
-// main branch since startup and, at most once per session, blocks the turn end
-// with the repository question so the agent can update or verify its sheet.
 func shimStop(data claudeHookInput, env map[string]string, svc contract.ShimService, output io.Writer, m contract.Machine) int {
 	if !data.Present || bool(data.StopHookActive) || rawTruthy(data.AgentID) || env["ODEA_OFF"] == "1" {
 		return 0

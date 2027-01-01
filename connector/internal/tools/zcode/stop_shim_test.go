@@ -56,7 +56,6 @@ func TestZCodeShimStopAsksRepositoryQuestionOnce(t *testing.T) {
 		t.Fatalf("unexpected stop output: %+v", parsed)
 	}
 
-	// stopHookActive must stay silent without calling the service.
 	out.Reset()
 	svc2 := &fakeZCodeStopService{resp: svc.resp}
 	z.Run("stop", []byte(`{"sessionId":"sess_test_end_check_001","stopHookActive":true}`), nil, svc2, &out, &errs)

@@ -10,12 +10,10 @@ import (
 	"odea/server/internal/domain"
 )
 
-// A multipart attachment whose file name holds a NUL character gets the clear
-// NUL refusal naming `name` (GH #2197).
+// A NUL in an attachment name is refused, naming `name` (GH #2197).
 func TestMultipartAttachmentRefusesNULInFilename(t *testing.T) {
-	// The MIME parser itself rejects a NUL in a header, so the request is
-	// parsed with a clean name first and the header rewritten to carry the
-	// NUL the guard must catch.
+	// The MIME parser rejects a NUL in a header, so the test parses a clean name first and
+	// rewrites the header afterwards.
 	var mpBuf bytes.Buffer
 	mpw := multipart.NewWriter(&mpBuf)
 	part, err := mpw.CreateFormFile("file", "plan.png")

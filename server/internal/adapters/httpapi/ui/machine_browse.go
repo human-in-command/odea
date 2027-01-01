@@ -57,7 +57,6 @@ type browseTarget struct {
 	instTool  string
 }
 
-// HandleUIMachinesBrowse handles remote machine directory browsing from the web UI.
 func (h *Handler) HandleUIMachinesBrowse(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {
@@ -122,8 +121,6 @@ func (h *Handler) HandleUIMachinesBrowse(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// loadBrowseTarget finds the caller's machine by name and its installation,
-// the one of the wanted tool or else the first.
 func (h *Handler) loadBrowseTarget(ctx context.Context, actor domain.Actor, machineName, toolName string) (browseTarget, error) {
 	found, err := h.deps.UI.FindBrowseTarget(ctx, actor, machineName, toolName)
 	if err != nil {
@@ -137,7 +134,6 @@ func (h *Handler) loadBrowseTarget(ctx context.Context, actor domain.Actor, mach
 	}, nil
 }
 
-// RawEntriesOrEmpty normalizes absent or null JSON entries to an empty array.
 func RawEntriesOrEmpty(v json.RawMessage) json.RawMessage {
 	trimmed := bytes.TrimSpace(v)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
@@ -146,7 +142,6 @@ func RawEntriesOrEmpty(v json.RawMessage) json.RawMessage {
 	return v
 }
 
-// RawOrDefault returns v when non-empty, or fallback otherwise.
 func RawOrDefault(v, fallback json.RawMessage) json.RawMessage {
 	if len(v) == 0 {
 		return fallback
@@ -154,7 +149,6 @@ func RawOrDefault(v, fallback json.RawMessage) json.RawMessage {
 	return v
 }
 
-// ExtractDeclaredRoots reads declared browse roots from machine capabilities JSON.
 func ExtractDeclaredRoots(capsRaw []byte) []string {
 	out := []string{}
 	for _, item := range domain.ReadCapabilities(capsRaw).Roots {
@@ -166,8 +160,6 @@ func ExtractDeclaredRoots(capsRaw []byte) []string {
 	return out
 }
 
-// requestBrowseAction records the browse action and wakes the machine's
-// connector at once when an event bus is attached.
 func (h *Handler) requestBrowseAction(ctx context.Context, actor domain.Actor, body machineBrowseRequest, machineName string, t browseTarget) (int64, error) {
 	params := apiv3.BrowseParameters{Machine: machineName, Reread: body.Reread, Tool: t.instTool}
 	if body.Path != nil && strings.TrimSpace(*body.Path) != "" {
@@ -210,9 +202,7 @@ func browseWait(waitMS int) time.Duration {
 	return browseDefaultWait
 }
 
-// awaitBrowseAction polls the action until the host settles it or the wait
-// ends. It reports cancelled when the request went away while waiting. The
-// request is marked as waiting on w: the host's answer time is not slowness.
+// Marked as waiting, so the host's answer time is not reported as slowness.
 func (h *Handler) awaitBrowseAction(ctx context.Context, w http.ResponseWriter, actionID int64, wait time.Duration) (state string, resultRaw []byte, cancelled bool, err error) {
 	httpx.MarkWaiting(w)
 	deadline := time.Now().Add(wait)
@@ -233,8 +223,6 @@ func (h *Handler) awaitBrowseAction(ctx context.Context, w http.ResponseWriter, 
 	}
 }
 
-// settleBrowseResult turns the final action state into the host's listing, a
-// timeout (after cancelling a request nobody took) or a refusal.
 func (h *Handler) settleBrowseResult(ctx context.Context, state string, resultRaw []byte, actionID int64, machineName string) (map[string]json.RawMessage, error) {
 	if state == domain.ActionStateRequested {
 		cancelRes, _ := json.Marshal(struct {

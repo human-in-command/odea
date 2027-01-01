@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The expected texts are what the former free maps encoded to.
+// The expected texts are the ones the former free maps encoded to, so the stored JSON keeps its form.
 func TestStoredDetailsKeepTheirJSON(t *testing.T) {
 	t.Parallel()
 	text, number := "a", int64(7)

@@ -5,10 +5,6 @@ import (
 	"time"
 )
 
-// GH #970: within the free family, the subscriptions without a reading take turns —
-// the one launched least recently comes first, a never-launched one first of all —
-// and the ones with a reading follow, as before, by the room left.
-
 func turnsTestArbiter() Arbiter {
 	arb := NewDefaultArbiter()
 	arb.AccountTiers = map[string]BillingTier{
@@ -32,11 +28,9 @@ func turnsRequireAccount(t *testing.T, c *ArbitrationChoice, account string) {
 func TestTurnsBeforeOrdersByTheLastLaunch(t *testing.T) {
 	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	recent, older := now.Add(-time.Hour), now.Add(-24*time.Hour)
-	// A never-launched subscription comes first of all.
 	if turnsBefore(time.Time{}, older) >= 0 || turnsBefore(time.Time{}, time.Time{}) != 0 {
 		t.Fatal("a never-launched subscription must come first")
 	}
-	// The least recently launched comes first; equal dates keep the order of the list.
 	if turnsBefore(older, recent) >= 0 || turnsBefore(recent, older) <= 0 || turnsBefore(older, older) != 0 {
 		t.Fatal("the least recently launched must come first")
 	}
@@ -65,36 +59,26 @@ func TestFreeSubscriptionsWithoutAReadingTakeTurns(t *testing.T) {
 	routerFree := AvailableModel{ID: "or-free", Rank: StandardRank, Account: "openrouter", Tool: "opencode"}
 	paid := AvailableModel{ID: "claude-sonnet-5-5", Rank: StandardRank, Account: "anthropic", Tool: "claude-code"}
 	models := []AvailableModel{paid, routerFree, zenFree, kiloFree, local}
-	// openrouter carries a reading; the others do not.
 	quotas := map[string]QuotaAccount{
 		"openrouter": {Provider: "openrouter", Quotas: map[string]float64{"day": 10}, Now: now},
 	}
 	arb := turnsTestArbiter()
 
-	// 1. Local, available, wins over every free and paid.
 	turnsRequireAccount(t, arb.Choose(models, quotas, StandardRank, nil), "local")
 
-	// 2. The free subscription never launched takes the turn first, before the one
-	// launched recently, the one with a reading, and the paid one.
 	arb.LocalUnavailable["local"] = "local_full"
 	arb.LastLaunch = map[string]time.Time{"opencode": now}
 	turnsRequireAccount(t, arb.Choose(models, quotas, StandardRank, nil), "kilo")
 
-	// 3. Both launched: the least recently launched comes first, and the turn
-	// rotates once it has been taken.
 	arb.LastLaunch["kilo"] = now.Add(-2 * time.Hour)
 	turnsRequireAccount(t, arb.Choose(models, quotas, StandardRank, nil), "kilo")
 	arb.LastLaunch["kilo"] = now
 	turnsRequireAccount(t, arb.Choose(models, quotas, StandardRank, nil), "opencode")
 
-	// 4. A subscription that refused stays aside until its pause ends: the turn
-	// goes to the next one, and the one with a reading still follows.
 	arb.QuotaPaused["opencode"] = true
 	turnsRequireAccount(t, arb.Choose(models, quotas, StandardRank, nil), "kilo")
 	delete(arb.QuotaPaused, "opencode")
 
-	// 5. When no free subscription remains (local full, the two unread paused,
-	// the measured one paused too), the paid one comes last.
 	arb.QuotaPaused["kilo"] = true
 	arb.QuotaPaused["opencode"] = true
 	arb.QuotaPaused["openrouter"] = true
@@ -107,8 +91,6 @@ func TestThreeEqualFreeCandidatesKeepAConsistentOrder(t *testing.T) {
 	reqFree := AvailableModel{ID: "req-free", Rank: StandardRank, Account: "requesty", Tool: "opencode"}
 	models := []AvailableModel{reqFree, zenFree, kiloFree}
 	arb := turnsTestArbiter()
-	// Three equal candidates: same tier, no reading, no launch recorded. The sort
-	// says the same answer every time, the native provider of the family first.
 	want := arb.Choose(models, nil, StandardRank, nil)
 	if want == nil || want.Model.Account != "opencode" {
 		t.Fatalf("want the native provider of the family (opencode), got %+v", want)
@@ -132,7 +114,6 @@ func TestLevelCandidatesShowTheOrderOfTheChoice(t *testing.T) {
 	arb := turnsTestArbiter()
 	arb.LastLaunch = map[string]time.Time{"opencode": now.Add(-time.Hour), "kilo": now}
 
-	// The first eligible candidate of the levels view is the choice itself (#970).
 	choice := arb.Choose(models, quotas, StandardRank, nil)
 	if choice == nil {
 		t.Fatal("want a choice")
@@ -154,7 +135,6 @@ func TestLastLaunchBreaksTiesPerQuotaThenSubscriptionThenQuotaKey(t *testing.T) 
 	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
 	tOlder, tNewer := now.Add(-2*time.Hour), now.Add(-30*time.Minute)
 
-	// Per-quota aggregation from session model names: only the latest per (account, quota) is kept.
 	byQuota := LastLaunchByProvider([]ProviderLastLaunch{
 		{Provider: "google", AccountID: 10, Model: "gemini-4-neon-high", At: tOlder},
 		{Provider: "google", AccountID: 10, Model: "gemini-4-hydrogen-high", At: tNewer},
@@ -170,8 +150,6 @@ func TestLastLaunchBreaksTiesPerQuotaThenSubscriptionThenQuotaKey(t *testing.T) 
 		t.Fatalf("scoped Google launches must not write the account-wide key: %+v", byQuota)
 	}
 
-	// Same paid Google subscription, equal quota on both pools: never-launched wins,
-	// then oldest launch per quota, then declared quota order ("gemini" before "claude-gpt").
 	googleModels := []AvailableModel{
 		{ID: "claude-opus-5-5", Rank: ExpertRank, Account: "google", ToolAccountID: 10, Tool: "gemini"},
 		{ID: "gemini-4-neon-xhigh", Rank: ExpertRank, Account: "google", ToolAccountID: 10, Tool: "gemini"},
@@ -205,7 +183,6 @@ func TestLastLaunchBreaksTiesPerQuotaThenSubscriptionThenQuotaKey(t *testing.T) 
 		t.Fatalf("claude-gpt launched more recently = %+v, want gemini-4-neon-xhigh", c)
 	}
 
-	// Equal paid subscriptions break ties by last launch, then numeric subscription ID (2 < 10).
 	openaiModels := []AvailableModel{
 		{ID: "gpt-6.3-astra", Rank: ExpertRank, Account: "openai", ToolAccountID: 10, Tool: "codex"},
 		{ID: "gpt-6.3-astra", Rank: ExpertRank, Account: "openai", ToolAccountID: 2, Tool: "codex"},

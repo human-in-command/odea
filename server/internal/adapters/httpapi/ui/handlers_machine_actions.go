@@ -185,7 +185,7 @@ func (h *Handler) handleUISetMachineChoice(w http.ResponseWriter, r *http.Reques
 	})
 }
 
-// handleUIRemoveGlobalMCPChoice deletes a global_mcp decision (POST /api/v3/ui/machines/choices/remove; 409 only for the last decision).
+// Removes a global_mcp decision; 409 only for the last one.
 func (h *Handler) handleUIRemoveGlobalMCPChoice(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

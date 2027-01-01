@@ -6,8 +6,7 @@ func (z *ZCode) WireApproval(checked func(repo string) bool) {
 	z.checked = checked
 }
 
-// ApprovalJudge: contract.ApprovalJudge, the project's tick box in Odea;
-// without a judge, nothing is approved.
+// Without a judge, nothing is approved.
 func (z *ZCode) ApprovalJudge() func(string) bool {
 	z.mu.Lock()
 	checked := z.checked

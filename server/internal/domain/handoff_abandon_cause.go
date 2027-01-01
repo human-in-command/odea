@@ -26,8 +26,7 @@ func AllHandoffAbandonCauses() []HandoffAbandonCause {
 
 func (c HandoffAbandonCause) Valid() bool { return inList(c, AllHandoffAbandonCauses()) }
 
-// HandoffAbandonCauseOf reads a stored cause. A row without a cause, written
-// before the cause was recorded, reads as HandoffAbandonOther.
+// A row written before the cause was recorded reads as HandoffAbandonOther.
 func HandoffAbandonCauseOf(stored string) HandoffAbandonCause {
 	if c := HandoffAbandonCause(stored); c.Valid() {
 		return c
@@ -35,9 +34,6 @@ func HandoffAbandonCauseOf(stored string) HandoffAbandonCause {
 	return HandoffAbandonOther
 }
 
-// LaunchAbandonCause is the cause of a handoff whose successor launch action
-// ended in actionState without a session: a refusal by the connector is a
-// refused launch, every other end is a failed one.
 func LaunchAbandonCause(actionState string) HandoffAbandonCause {
 	if actionState == ActionStateRejected {
 		return HandoffAbandonLaunchRefused

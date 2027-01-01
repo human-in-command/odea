@@ -1,8 +1,5 @@
 package turnspine
 
-// The turn lifecycle and delivery of the shared base (base.go), running on
-// the adapter's embedded Core; the tool's hooks are read from its fields.
-
 import (
 	"errors"
 	"fmt"
@@ -13,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// DeclareLaunch: retains a fresh conversation for the spawn job, declares it
-// to Odea, and records the session id / code on it.
 func DeclareLaunch[C BaseConv](c *Core[C], job, root string, l contract.Launch, model, thinking string) (C, contract.Declared, error) {
 	cv := c.NewConv(job, root, l, model, thinking)
 	Retain(c, cv)
@@ -60,8 +55,6 @@ func Identity[C BaseConv](c *Core[C], cv C) [][2]string {
 	return out
 }
 
-// LaunchTurn: starts the first turn of a spawn; on start failure the
-// conversation is ended, else the turn is memorized and followed in background.
 func LaunchTurn[C BaseConv](c *Core[C], cv C, argv []string, folder string, env []string, promptFile string) (Turn, error) {
 	startedAt := time.Now()
 	t, scope, err := LaunchProcess(c, argv, folder, env, TurnUnitName(c.Tool, cv.SpineName()))
@@ -81,10 +74,7 @@ func LaunchTurn[C BaseConv](c *Core[C], cv C, argv []string, folder string, env 
 	return t, nil
 }
 
-// FollowFirstTurn: follows the first turn to its end, then folds it in. When
-// the adapter wired FirstRetry, a transient failure of the first turn (a cold
-// endpoint warming up) is retried with the same command, within the delay the
-// hook returns, before the failure is folded in.
+// A transient first-turn failure is retried, with the same command, before the failure is folded in.
 func FollowFirstTurn[C BaseConv](c *Core[C], cv C, t Turn, argv []string, folder string, env []string, promptFile string, startedAt time.Time) {
 	attempt := 0
 	for {
@@ -127,20 +117,18 @@ func FollowFirstTurn[C BaseConv](c *Core[C], cv C, t Turn, argv []string, folder
 			}
 		}
 		RenderFirstTurn(c, cv, output, errTurn, errs, startedAt)
-		EraseTurn(c, cv, t) // after the fold: the persisted state carries what the fold read
+		EraseTurn(c, cv, t)
 		break
 	}
 	c.Mu.Lock()
 	cv.SetSpineAwaitsFirst(false)
-	cv.SignalFirstDone() // bookkeeping: under the lock
+	cv.SignalFirstDone()
 	c.Mu.Unlock()
 	c.SpineAfterFirst(cv) // the hook alone, no lock held: it may touch files
 	c.SpineRestartDelivery(cv.SpineKey())
 	c.SpineAfterTurn(cv)
 }
 
-// foldFacts: reads the turn's facts (the tool's CollectFacts hook) and records
-// the activity detail (last tool) on the conversation.
 func foldFacts[C BaseConv](c *Core[C], cv C, output, errs string) (Facts, string) {
 	output, errs, masked := maskTurn(c, cv, output, errs)
 	f := c.CollectFacts(cv, output, errs)
@@ -156,9 +144,7 @@ func foldFacts[C BaseConv](c *Core[C], cv C, output, errs string) (Facts, string
 	return f, errs
 }
 
-// RenderFirstTurn: folds the first turn in (live or readopted). A failed
-// first turn is resumable (TurnFailed) exactly when the tool's durable session
-// exists (the Resumable hook), else given up.
+// A failed first turn is resumable exactly when the tool's durable session exists (the Resumable hook).
 func RenderFirstTurn[C BaseConv](c *Core[C], cv C, output string, errTurn error, errs string, startedAt time.Time) {
 	code := ExitCode(errTurn)
 	if errors.Is(errTurn, ErrProcessExited) {
@@ -170,8 +156,7 @@ func RenderFirstTurn[C BaseConv](c *Core[C], cv C, output string, errTurn error,
 		ReportQuota(c, cv, f)
 		err := causeError(cause, code, errs, f)
 		if contract.ClassifyFailure(cause) == apiv3.TurnFailureModelGone {
-			// the provider withdrew the model: no retry, the state on the
-			// session says to relaunch with another model
+			// A withdrawn model is not retried: the session state says to relaunch with another model.
 			c.SpineJournal("spawn %s: first turn failed, model gone: %v",
 				cv.SpineName(), contract.JournalCause(err.Error()))
 			c.TurnGaveUp(cv.SpineKey(), true, err.Error())
@@ -231,8 +216,6 @@ func RenderReadopted[C BaseConv](c *Core[C], cv C, ev *Persisted, output, errs s
 	Acknowledge(c, cv.SpineKey(), ev.Messages)
 }
 
-// Done: the turn process has finished.
-
 func Done(t Turn) bool {
 	select {
 	case <-t.Finished():
@@ -277,8 +260,6 @@ func Terminate[C BaseConv](c *Core[C], target contract.TerminateTarget) (string,
 	return "conversation " + name + ": " + done + "; will not resume" + EndScopes(c, cv, target.StopLeftovers), nil
 }
 
-// endTurn: stops the turn of a conversation just ended, if it still runs, and
-// says what was done.
 func endTurn[C BaseConv](c *Core[C], cv C, t Turn, ev *Persisted) (string, error) {
 	const stopped = "running turn stopped (process tree)"
 	if t != nil && !Done(t) && t.Active() {
@@ -319,8 +300,6 @@ func OpenDelivery[C BaseConv](c *Core[C], h QueueHooks[C], s *contract.LocalSess
 	return g, nil
 }
 
-// PreTurn: the shared pre-flight of a batch turn — the conversation exists,
-// is not terminated, has no turn in flight. ok=false: outcome is the answer.
 func PreTurn[C BaseConv](c *Core[C], key string) (C, bool, int) {
 	c.Mu.Lock()
 	cv, ok := c.Convs[key]
@@ -336,18 +315,14 @@ func PreTurn[C BaseConv](c *Core[C], key string) (C, bool, int) {
 	return cv, true, 0
 }
 
-// TurnRefused: journals and reports a pre-flight refusal. The batch stays queued
-// with the backoff and the session keeps waiting.
+// The batch stays queued with the backoff; the session keeps waiting.
 func TurnRefused[C BaseConv](c *Core[C], key string, err error) int {
 	c.SpineJournal("conversation %s : %v", key, err)
 	c.TurnFailed(key, false, err.Error())
 	return TurnFailed
 }
 
-// RunBatch: one batch as one turn — pre-flight, launch, busy re-check,
-// memorized turn, fold. Returns the queue outcome plus the retry facts the
-// turn itself read — they travel with the result, no memory is kept between
-// conversations.
+// The retry facts travel with the result: no memory is kept between conversations.
 func RunBatch[C BaseConv](c *Core[C], key string, batch []Entry) BatchResult {
 	prep, outcome, ok := c.PrepareTurn(key, batch)
 	if !ok {
@@ -388,8 +363,6 @@ func RunBatch[C BaseConv](c *Core[C], key string, batch []Entry) BatchResult {
 	return ReportTurn(c, prep, t, batch, startedAt)
 }
 
-// ReportTurn: folds a finished batch turn in and reports the queue outcome
-// with the retry facts the turn's output carried.
 func ReportTurn[C BaseConv](c *Core[C], prep TurnPrep[C], t Turn, batch []Entry, startedAt time.Time) BatchResult {
 	cv := prep.Conv
 	defer c.SpineAfterTurn(cv) // every turn's end, also when the session was terminated during it
@@ -425,8 +398,7 @@ func ReportTurn[C BaseConv](c *Core[C], prep TurnPrep[C], t Turn, batch []Entry,
 		c.SpineJournal("conversation %s: turn failed (%s), %d message(s) requeued: %v",
 			cv.SpineName(), code, len(batch), contract.JournalCause(err.Error()))
 		if contract.ClassifyFailure(cause) == apiv3.TurnFailureModelGone {
-			// no retry: the batch is dropped by the queue (TurnGaveUp), the
-			// failure is on the session state with what to do
+			// No retry: the batch is dropped (TurnGaveUp); the session state says what to do.
 			c.TurnGaveUp(cv.SpineKey(), false, err.Error())
 			return BatchResult{Outcome: TurnGaveUp}
 		}
@@ -469,9 +441,6 @@ func Pulse[C BaseConv](c *Core[C], key string) (bool, string, bool) {
 	return true, "conversation resumed by connector on each message", false
 }
 
-// ReportQuota: reports a rate-limited turn to Odea at once. The adapter may
-// declare its own window (QuotaReport); otherwise the shared one applies,
-// with the provider of the model's facts, fallback the wired account.
 func ReportQuota[C BaseConv](c *Core[C], cv C, f Facts) {
 	var provider, window string
 	var resumed time.Time

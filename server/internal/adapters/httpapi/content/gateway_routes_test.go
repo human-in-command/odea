@@ -109,7 +109,6 @@ func TestGatewayDocRoutesPublic(t *testing.T) {
 			}
 		}
 
-		// .md routes always serve Markdown even when Accept includes text/html.
 		req := httptest.NewRequest(http.MethodGet, "https://odea.test/gateway/doc.md", nil)
 		req.Header.Set("Accept", "text/html,*/*")
 		rec := httptest.NewRecorder()

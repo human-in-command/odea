@@ -142,7 +142,6 @@ func TestBuildSuccessorInstructionNormalAndEmergency(t *testing.T) {
 			t.Errorf("normal instruction missing %q\n--- full ---\n%s", want, normal)
 		}
 	}
-	// What Odea serves is fetched, never copied.
 	for _, unwanted := range []string{"Ship full handoff parity", "check tests", "Architecture", "Scratchpad", "#501"} {
 		if strings.Contains(normal, unwanted) {
 			t.Errorf("normal instruction copies %q\n--- full ---\n%s", unwanted, normal)
@@ -176,7 +175,6 @@ func TestBuildSuccessorInstructionNormalAndEmergency(t *testing.T) {
 		}
 	}
 
-	// Verify all three unavailability causes render their exact factual labels.
 	for cause, wantLabel := range map[UnavailableCause]string{
 		UnavailableCauseExhausted:      "subscription credit exhausted",
 		UnavailableCauseSuspended:      "subscription suspended by the human",
@@ -236,19 +234,16 @@ func TestSuccessorFirstSentenceStaysInside(t *testing.T) {
 }
 
 func TestResolveSuccessorModelEffortAndIsolation(t *testing.T) {
-	// Same tool: inherits model and reasoning.
 	m, r := ResolveSuccessorModelEffort(nil, "claude-opus-5-5", "high", false, "claude-code")
 	if m != "claude-opus-5-5" || r != "high" {
 		t.Fatalf("same-tool inherit = (%q, %q), want (claude-opus-5-5, high)", m, r)
 	}
 
-	// Cross-tool: purges old tool's model and reasoning.
 	m, r = ResolveSuccessorModelEffort(nil, "claude-opus-5-5", "max", true, "gemini")
 	if m != "" || r != "" {
 		t.Fatalf("cross-tool purge = (%q, %q), want empty", m, r)
 	}
 
-	// Cross-tool with explicit model and incompatible effort ("max" not valid on gemini): purges effort.
 	expModel := "gemini-4-neon-high"
 	expMax := "max"
 	m, r = ResolveSuccessorModelEffort(&HandoffChoice{Tool: "gemini", Model: &expModel, Reasoning: &expMax}, "claude-opus-5-5", "max", true, "gemini")
@@ -256,7 +251,6 @@ func TestResolveSuccessorModelEffortAndIsolation(t *testing.T) {
 		t.Fatalf("cross-tool incompatible effort = (%q, %q), want (gemini-4-neon-high, \"\")", m, r)
 	}
 
-	// Isolation: kept on claude-code, purged on tool change to gemini.
 	prev := "worktree"
 	if iso := IsolationForSuccessor(prev, "claude-code", false); iso != "worktree" {
 		t.Fatalf("same-tool isolation = %q, want worktree", iso)
@@ -282,8 +276,6 @@ func TestReconcileModelEffort(t *testing.T) {
 }
 
 func TestResolveSuccessorModelEffortSuffixReconciled(t *testing.T) {
-	// Same tool: an inherited medium effort must not survive on a model whose
-	// id already fixes the effort (gemini-4-neon-high).
 	neonHigh := "gemini-4-neon-high"
 	m, r := ResolveSuccessorModelEffort(
 		&HandoffChoice{Tool: "gemini", Model: &neonHigh},
@@ -295,7 +287,6 @@ func TestResolveSuccessorModelEffortSuffixReconciled(t *testing.T) {
 		t.Fatalf("reconciled pair must not drift, got %+v", d)
 	}
 
-	// Same tool: an already coherent (model, effort) pair is preserved.
 	m, r = ResolveSuccessorModelEffort(nil, "gemini-4-neon-high", "high", false, "gemini")
 	if m != "gemini-4-neon-high" || r != "high" {
 		t.Fatalf("coherent suffixed pair = (%q, %q), want unchanged", m, r)
@@ -304,7 +295,6 @@ func TestResolveSuccessorModelEffortSuffixReconciled(t *testing.T) {
 		t.Fatalf("coherent pair must not drift, got %+v", d)
 	}
 
-	// Model without a suffix keeps its reasoning untouched.
 	m, r = ResolveSuccessorModelEffort(nil, "claude-opus-5-5", "high", false, "claude-code")
 	if m != "claude-opus-5-5" || r != "high" {
 		t.Fatalf("unsuffixed pair = (%q, %q), want unchanged", m, r)
@@ -496,26 +486,22 @@ func TestEvaluateHandoffReturnAndCooldown(t *testing.T) {
 	base := time.Date(2026, 12, 7, 18, 0, 0, 0, time.UTC)
 	doneH := Handoff{ID: 1, State: HandoffStateDone, DoneAt: &base}
 
-	// Expected before deadline.
 	st := EvaluateHandoffReturn(doneH, nil, base.Add(5*time.Minute), 10)
 	if st == nil || st.State != HandoffReturnExpected {
 		t.Fatalf("expected state 'expected', got %+v", st)
 	}
 
-	// Silent after deadline.
 	st = EvaluateHandoffReturn(doneH, nil, base.Add(11*time.Minute), 10)
 	if st == nil || st.State != HandoffReturnSilent {
 		t.Fatalf("expected state 'silent', got %+v", st)
 	}
 
-	// Returned once successor posts.
 	retAt := base.Add(2 * time.Minute)
 	st = EvaluateHandoffReturn(doneH, &retAt, base.Add(20*time.Minute), 10)
 	if st == nil || st.State != HandoffReturnReturned || st.ReturnedAt == nil || !st.ReturnedAt.Equal(retAt) {
 		t.Fatalf("expected state 'returned', got %+v", st)
 	}
 
-	// 30m AFTER_RETURN guard.
 	if !HandoffReturnCooldownActive(&retAt, &base, retAt.Add(29*time.Minute)) {
 		t.Fatal("expected cooldown active at +29m")
 	}
@@ -523,7 +509,6 @@ func TestEvaluateHandoffReturnAndCooldown(t *testing.T) {
 		t.Fatal("expected cooldown expired at +30m")
 	}
 
-	// Soft end 5m guard.
 	if !HandoffSoftEndShouldWait(true, &base, base.Add(4*time.Minute)) {
 		t.Fatal("expected soft end wait while in-turn within 5m")
 	}
@@ -536,8 +521,6 @@ func TestEvaluateHandoffReturnAndCooldown(t *testing.T) {
 }
 
 func TestTruncateBreadcrumbLineMultiByteBoundaries(t *testing.T) {
-	// Each multi-byte character sits just before the truncation boundary,
-	// where a raw byte cut would split it.
 	cases := []struct {
 		name string
 		char string
@@ -565,7 +548,6 @@ func TestTruncateBreadcrumbLineMultiByteBoundaries(t *testing.T) {
 		})
 	}
 
-	// Short and exactly-at-limit lines are returned unchanged.
 	short := "Handoff requested by owner"
 	if got := TruncateBreadcrumbLine(short); got != short {
 		t.Fatalf("short line changed: %q", got)
@@ -575,8 +557,6 @@ func TestTruncateBreadcrumbLineMultiByteBoundaries(t *testing.T) {
 		t.Fatalf("at-limit line changed: %d runes", utf8.RuneCountInString(got))
 	}
 
-	// A line of multi-byte runes only (more bytes than the limit, runes at
-	// the limit plus more) keeps HandoffBreadcrumbMax-3 runes plus the ellipsis.
 	long := TruncateBreadcrumbLine(strings.Repeat("é", HandoffBreadcrumbMax+100))
 	if !utf8.ValidString(long) || utf8.RuneCountInString(long) != HandoffBreadcrumbMax || !strings.HasSuffix(long, "...") {
 		t.Fatalf("all-multi-byte truncation wrong: %q", long)
@@ -660,8 +640,7 @@ func TestBuildSuccessorInstructionOpenDecisionCards(t *testing.T) {
 	}
 }
 
-// The fetch section is read by every successor: its text is pinned here, and it
-// must stay within the size it had before `odea recall` replaced three commands.
+// The fetch section is read by every successor: its text is pinned here and must stay within its size budget.
 func TestSuccessorFetchLinesDoNotGrow(t *testing.T) {
 	got := strings.Join(successorFetchLines(), "\n")
 	want := "\n## Fetch your context from Odea (none of it is copied here)\n" +

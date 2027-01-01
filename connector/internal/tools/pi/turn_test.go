@@ -34,7 +34,7 @@ func TestPiCommand(t *testing.T) {
 	got := strings.Join(argv, " ")
 	want := "/usr/local/bin/pi --mode json --no-approve --session-dir /state/pi-sessions " +
 		"--session-id pi-1766000000-1 --model openrouter/google/gemma-4-26b-a4b-it:free --thinking medium " +
-		"-- hello" // --verbose and the other placed options are stripped from the extra args
+		"-- hello"
 	if got != want {
 		t.Fatalf("argv:\n got %s\nwant %s", got, want)
 	}
@@ -48,7 +48,6 @@ func TestPiCommand(t *testing.T) {
 		t.Fatalf("dangerous prompt not neutralized: %v", argv)
 	}
 
-	// unreadable session id / model / thinking / oversized prompt are refused
 	if _, err := PiCommand("linux", "pi", Turn{Invite: "x", SessionID: "../evil", SessionDir: "/s"}); err == nil {
 		t.Fatal("expected refusal for bad session id")
 	}
@@ -77,8 +76,6 @@ func TestParseEventsSuccess(t *testing.T) {
 	if r.Text != "SINGLE-ARG-MODEL" {
 		t.Fatalf("text: %q", r.Text)
 	}
-	// the turn's first attempt was a 429, recovered by retry: the turn is a
-	// success (last outcome wins)
 	if err := r.Err(); err != nil {
 		t.Fatalf("Err: %v", err)
 	}
@@ -96,7 +93,6 @@ func TestParseEventsResumeCacheApart(t *testing.T) {
 	if r.Text != "ONESHOT-RESUME" {
 		t.Fatalf("text: %q", r.Text)
 	}
-	// recorded on a resumed session: cached tokens are NOT inside input
 	if r.Usage.Input != 225 || r.Usage.CacheRead != 1280 || r.Usage.Total != 1544 {
 		t.Fatalf("usage: %+v", r.Usage)
 	}
@@ -157,22 +153,18 @@ func TestStructuredCode(t *testing.T) {
 
 func TestRateLimitedStructuredCodeOnly(t *testing.T) {
 	t.Parallel()
-	// structured 429: quota refusal
 	r := Result{outcome: "error", ErrStatus: 429, ErrMessage: "429: {...}"}
 	if !r.RateLimited() {
 		t.Fatal("structured 429 must be a quota refusal")
 	}
-	// structured code present and not 429: the text does not speak
 	r = Result{outcome: "error", ErrStatus: 500, ErrMessage: "429 too many requests"}
 	if r.RateLimited() {
 		t.Fatal("a structured 500 must not be read as rate-limited because the text mentions 429")
 	}
-	// NO structured code: a plain error, never a quota guessed from prose
 	r = Result{outcome: "error", ErrMessage: "Too many requests (HTTP 429)"}
 	if r.RateLimited() {
 		t.Fatal("without a structured code the failure is a plain error, not a quota")
 	}
-	// recovered turn: not a refusal at all
 	r = Result{outcome: "ok", ErrStatus: 429, ErrMessage: "429: {...}"}
 	if r.RateLimited() {
 		t.Fatal("a recovered turn is not a refusal")
@@ -209,21 +201,16 @@ func TestParseSessionFile(t *testing.T) {
 	if info.ID != "33333333-3333-4333-8333-333333333333" || info.Cwd != "/repo" {
 		t.Fatalf("header: %q %q", info.ID, info.Cwd)
 	}
-	// cumulative totals of the whole session file (assistant messages + usage
-	// entries), as get_session_stats reports them
 	if info.Tokens.Input != 2031 || info.Tokens.Output != 303 || info.Tokens.CacheRead != 3840 || info.Tokens.Total != 6174 {
 		t.Fatalf("tokens: %+v", info.Tokens)
 	}
 	if info.Requests != 4 {
 		t.Fatalf("requests: %d (error/aborted assistant messages are not calls)", info.Requests)
 	}
-	// context fill: the last valid assistant usage's totalTokens (Pi's
-	// calculateContextTokens), provider-reported
 	if info.Context != 1544 {
 		t.Fatalf("context: %d", info.Context)
 	}
-	// the active model is the one of the latest assistant message (the CLI
-	// --model override), not the older model_change entry
+	// The active model is the latest assistant message's, not the older model_change entry.
 	if info.Model != "openrouter/liquid/lfm-3-1.7b:free" || info.Provider != "openrouter" {
 		t.Fatalf("model: %q / %q", info.Model, info.Provider)
 	}

@@ -213,7 +213,7 @@ func (sv *Service) Identifier(pid int, aPID bool, hints map[string]string, expli
 
 func (sv *Service) pick(asc []int, hints map[string]string, explicit string) (*local.Identification, error) {
 	proc := local.ToolProcesses(sv.Tools)
-	sessions, err := sv.Sessions(FreshSessionsS)
+	sessions, err := sv.sessionsListing(hints["ODEA_SESSION_ID"])
 	if err != nil {
 		return nil, err
 	}
@@ -227,6 +227,15 @@ func (sv *Service) pick(asc []int, hints map[string]string, explicit string) (*l
 		return local.Pick(asc, proc, sessions, sv.Tools, hints, explicit)
 	}
 	return id, err
+}
+
+func (sv *Service) sessionsListing(declared string) ([]local.SessionEntry, error) {
+	sessions, err := sv.Sessions(FreshSessionsS)
+	number, notNumber := strconv.ParseInt(strings.TrimSpace(declared), 10, 64)
+	if err != nil || notNumber != nil || lineOfSession(sessions, number) != nil {
+		return sessions, err
+	}
+	return sv.Sessions(0)
 }
 
 // Hint follows `_indice`: what Odea says in routes, said again as a

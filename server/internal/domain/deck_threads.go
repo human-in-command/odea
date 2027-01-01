@@ -7,7 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Access modes stored in deck_threads.access_mode.
 const (
 	DeckAccessModeEdit = "edit"
 	DeckAccessModeRead = "read"
@@ -27,8 +26,6 @@ type DeckThreadLink struct {
 	AttachedBySession *int64
 }
 
-// ThreadDeckPolicy is the pure snapshot of thread properties required to
-// evaluate multi-thread document attachment, detachment, and edit policies.
 type ThreadDeckPolicy struct {
 	ID                  int64
 	State               string
@@ -42,7 +39,6 @@ type ThreadDeckPolicy struct {
 	HasHumanParticipant bool
 }
 
-// outside is the thread seen from a session that is not in it.
 func (p ThreadDeckPolicy) outside(admitted bool) OutsideThread {
 	return OutsideThread{
 		ID:             p.ID,
@@ -54,9 +50,6 @@ func (p ThreadDeckPolicy) outside(admitted bool) OutsideThread {
 	}
 }
 
-// IsClosed reports whether the thread restricts attachment governance to its
-// creator or human owner (invitation-only personal thread, or participants-only
-// team thread).
 func (p ThreadDeckPolicy) IsClosed() bool {
 	if p.Scope == ThreadScopeTeam {
 		return strings.EqualFold(strings.TrimSpace(p.TeamVisibility), "participants")
@@ -64,12 +57,8 @@ func (p ThreadDeckPolicy) IsClosed() bool {
 	return strings.EqualFold(strings.TrimSpace(p.Access), ThreadAccessInvitation)
 }
 
-// AttachedDocSummary aliases apiv3.AttachedDocSummary so domain, httpapi, and
-// shared action DTOs use a single definition.
 type AttachedDocSummary = apiv3.AttachedDocSummary
 
-// NormalizeDeckAccessMode validates and normalizes an attachment access mode.
-// Empty defaults to "edit".
 func NormalizeDeckAccessMode(raw string) (string, *Refusal) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "", DeckAccessModeEdit:
@@ -86,9 +75,6 @@ func NormalizeDeckAccessMode(raw string) (string, *Refusal) {
 	}
 }
 
-// NormalizeAttachAudience validates an optional audience override passed when
-// attaching a document to a thread. Empty means keep the current audience;
-// "human" promotes an agents-only document atomically during attach.
 func NormalizeAttachAudience(raw string) (string, *Refusal) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "":
@@ -105,10 +91,6 @@ func NormalizeAttachAudience(raw string) (string, *Refusal) {
 	}
 }
 
-// EffectiveDeckAccessMode returns the effective access mode of a deck within a
-// thread. The origin thread is always editable (subject to CanEditDeck). An
-// attached thread is read-only when explicitly attached with access_mode="read"
-// OR while the origin thread has an active external guest gateway.
 func EffectiveDeckAccessMode(isOrigin bool, accessMode string, originHasActiveGateway bool) string {
 	if isOrigin {
 		return DeckAccessModeEdit
@@ -119,8 +101,6 @@ func EffectiveDeckAccessMode(isOrigin bool, accessMode string, originHasActiveGa
 	return DeckAccessModeEdit
 }
 
-// AttachDeckInput holds the pure authorization inputs for attaching a deck to a
-// target thread.
 type AttachDeckInput struct {
 	Actor                      Actor
 	OriginThread               ThreadDeckPolicy
@@ -135,10 +115,8 @@ type AttachDeckInput struct {
 	ActorInAnyAttached         bool
 	ActorInTarget              bool
 	ActorIsOriginCreator       bool
-	// OpeningForOthers: the actor opens the target thread in this very transaction,
-	// for others, without entering it. The target is then its own: the actor is
-	// not a participant yet, and the target participation check does not apply.
-	// Origin rights are judged as usual.
+	// The actor opens the target thread in this transaction, for others, without entering it.
+	// The actor is not a participant yet, so the target participation check does not apply; origin rights are judged as usual.
 	OpeningForOthers bool
 }
 
@@ -222,8 +200,6 @@ func attachDeckTargetRefusal(in AttachDeckInput) *Refusal {
 		NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the target thread ID."))
 }
 
-// attachDeckOriginRefusal judges a session against the origin thread, which
-// governs access (closed vs free): first what it sees of it, then its rights.
 func attachDeckOriginRefusal(in AttachDeckInput) *Refusal {
 	if in.Actor.Kind == ActorOperator {
 		return nil
@@ -244,8 +220,6 @@ func attachDeckOriginRefusal(in AttachDeckInput) *Refusal {
 			"Ask the origin thread creator or the human owner to attach this document.",
 		)
 	}
-	// Free origin thread: any participant of the origin thread or of an already
-	// attached thread may attach (visible to and revocable by the origin).
 	if inside {
 		return nil
 	}
@@ -285,7 +259,6 @@ func attachDeckStateRefusal(in AttachDeckInput) *Refusal {
 }
 
 func attachDeckScopeCompatibilityRefusal(in AttachDeckInput) *Refusal {
-	// Scope compatibility between origin and target threads.
 	if in.OriginThread.Scope != in.TargetThread.Scope {
 		return Forbidden(
 			apiv3.CodeOutOfScope,
@@ -316,8 +289,6 @@ func attachDeckScopeCompatibilityRefusal(in AttachDeckInput) *Refusal {
 }
 
 func attachDeckGuestRefusal(in AttachDeckInput) *Refusal {
-	// One-way valve: attaching into a thread with an active external guest is
-	// strictly reserved to the human operator.
 	if in.TargetThread.HasActiveGateway && in.Actor.Kind != ActorOperator {
 		return Forbidden(
 			apiv3.CodeGuestThreadHumanOnly,
@@ -330,9 +301,6 @@ func attachDeckGuestRefusal(in AttachDeckInput) *Refusal {
 }
 
 func attachDeckAudienceRefusal(in AttachDeckInput) *Refusal {
-	// Pre-flight guardrail: attaching an agents-only document into a thread with
-	// a human participant requires explicit intent (promote to human or confirm
-	// keeping it as an agents-only note).
 	if strings.EqualFold(strings.TrimSpace(in.DeckAudience), "agents") &&
 		in.TargetThread.HasHumanParticipant &&
 		!in.ConfirmAgentsInHumanThread &&

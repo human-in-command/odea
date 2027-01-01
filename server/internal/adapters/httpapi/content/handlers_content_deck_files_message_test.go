@@ -8,10 +8,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestGroupDeckFileEvent pins how a new file folds into the previous file
-// message: the window, the stamp the window counts from, and the blocks it
-// keeps. The previous message is read in the legacy or the typed shape; the
-// grouped message is written typed.
+// The previous message may be in the legacy or the typed shape; the grouped message is written
+// typed.
 func TestGroupDeckFileEvent(t *testing.T) {
 	created := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	cases := []struct {

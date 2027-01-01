@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UIQuestionActionRow holds the question message and parent thread metadata
-// needed to validate and execute answer or close actions.
 type UIQuestionActionRow struct {
 	ThreadID          int64
 	ThreadState       string
@@ -22,7 +20,6 @@ type UIQuestionActionRow struct {
 	ExpiresAt         *time.Time
 }
 
-// AnswerUIQuestionTxParams holds the parameters for AnswerUIQuestionTx.
 type AnswerUIQuestionTxParams struct {
 	RequestID         int64
 	ThreadID          int64
@@ -37,7 +34,6 @@ type AnswerUIQuestionTxParams struct {
 	Now               time.Time
 }
 
-// CloseUIQuestionTxParams holds the parameters for CloseUIQuestionTx.
 type CloseUIQuestionTxParams struct {
 	RequestID         int64
 	ThreadID          int64
@@ -50,7 +46,6 @@ type CloseUIQuestionTxParams struct {
 	Now               time.Time
 }
 
-// UIQuestionsRepository provides persistence for UI question answers and closures.
 type UIQuestionsRepository interface {
 	GetUIQuestionForAction(ctx context.Context, userID, requestID int64) (UIQuestionActionRow, error)
 	ResolveHumanRecipientForRequest(ctx context.Context, userID, requestID int64) (int64, string, error)
@@ -59,7 +54,6 @@ type UIQuestionsRepository interface {
 	CloseUIQuestionTx(ctx context.Context, params CloseUIQuestionTxParams) (CloseUIQuestionOutcome, error)
 }
 
-// SetQuestionReminderParams holds the parameters for SetQuestionReminderTx.
 type SetQuestionReminderParams struct {
 	RequestID         int64
 	UserID            int64
@@ -73,9 +67,7 @@ type SetQuestionReminderParams struct {
 	Now               time.Time
 }
 
-// QuestionReminderRepository stores the per-person "Remind me" times of question cards.
 type QuestionReminderRepository interface {
-	// SetQuestionReminderTx upserts the reminder and writes one plain system line
-	// in the thread, atomically. It returns the system message ID.
+	// The reminder and its system line are written atomically; returns the system message ID.
 	SetQuestionReminderTx(ctx context.Context, p SetQuestionReminderParams) (int64, error)
 }

@@ -48,8 +48,6 @@ var (
 	welcomeClaudeModelRe = regexp.MustCompile(`(?i)^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-([a-z]\w*))?(?:-\d{8})?$`)
 )
 
-// Welcome sheet formatting constants.
-// WelcomeBaseRules returns the ordered authority hierarchy ([socle] bullets).
 func WelcomeBaseRules() []string {
 	return []string{
 		"the human, when they write (thread, card, dictated brief): everything",
@@ -61,7 +59,6 @@ func WelcomeBaseRules() []string {
 	}
 }
 
-// WelcomeSheetRules returns the conduct rules served in the welcome sheet ([fiche] bullets).
 func WelcomeSheetRules() []string {
 	return []string{
 		"A question, a choice or a validation for the human: always `odea ask`, never in a message nor in your chat: they do not see those. A card or document for the human goes only in a thread they are already in; never invite them: go through your parent session; with neither, create it with `--for agents`.",
@@ -113,7 +110,6 @@ var welcomeToolLabels = map[string]string{
 	"zcode":          "ZCode",
 }
 
-// WelcomeToolLabel returns the human-readable tool label for an agent type.
 func WelcomeToolLabel(agentType string) string {
 	if label, ok := welcomeToolLabels[agentType]; ok && label != "" {
 		return label
@@ -133,7 +129,6 @@ func UnderPowerShell(osName, shell string) bool {
 	return strings.EqualFold(strings.TrimSpace(osName), "windows")
 }
 
-// WelcomeBaseLine formats the "Who commands, in order: ..." line from [socle] bullets.
 func WelcomeBaseLine(baseRules []string) string {
 	const outPrefixEN = "out of rank: "
 	const outPrefixFR = "hors rang : "

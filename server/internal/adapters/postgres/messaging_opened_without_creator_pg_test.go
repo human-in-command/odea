@@ -8,9 +8,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestOpenedWithoutCreatorPG checks on real PostgreSQL which threads the opening
-// event flags as opened for others, their creator not entering them: only a
-// thread whose 'opened' event carries outside=true answers true.
 func TestOpenedWithoutCreatorPG(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -38,11 +35,10 @@ func TestOpenedWithoutCreatorPG(t *testing.T) {
 		return insert(`INSERT INTO threads (subject, created_by, created_at, state, scope, owner_user_id, last_activity_at)
 			VALUES ($1, $2, $3, 'open', 'personal', $4, $3) RETURNING id`, subject, agentID, now, ownerID)
 	}
-	// message seeds a system line of the thread: its kind, event and event data.
 	message := func(threadID int64, kind string, event *string, data *string) {
 		t.Helper()
-		// A system line has no author agent, its creator is the caused-by agent; any other
-		// line has its author (the CHECK constraints of messages require exactly that).
+		// A system line has no author agent: its creator is the caused-by agent, and any other line has its author.
+		// The messages CHECK constraints require exactly that.
 		if _, err := pool.Exec(ctx, `INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, caused_by_agent, content, event, event_data, created_at)
 			VALUES ($1, $2, $3,
 				CASE WHEN $3 = 'system' THEN NULL ELSE $4::BIGINT END,

@@ -1,20 +1,6 @@
-// The login state of cursor-agent on the machine (contract.Connection) and its
-// login from the "Pour toi" card (contract.Reconnection). Cursor IDE: out of scope
-// (its login is separate).
-//
-// The proof: `cursor-agent status --format json` says `isAuthenticated: false`,
-// or "Authentication required"; authenticated WITH `userInfo` is connected; authenticated
-// without it (expired tokens look like that) asks `models`, which fails with "Authentication
-// required" when the login is dead; anything else proves nothing. A failure, a timeout, an unreadable output:
-// "unknown", never "logged out". The command starts Node (up to 15 s): never in
-// the heartbeat, but in the background, every loggedInStatus while all is well,
-// and during an outage at a pace that lengthens (cutStatus).
-//
-// The login: `NO_OPEN_BROWSER=1 cursor-agent login` (cursor-agent 2026.11.11,
-// read) — it displays "Authenticating with Cursor…" and the link (`loginUrl`),
-// then polls Cursor until the end. Nothing to copy back. The conclusion is re-read
-// through `status`. Of the output, only the link leaves the machine (it carries
-// the account's e-mail address: "Logged in as …").
+// Login state of cursor-agent. A failure, a timeout or an unreadable output is "unknown", never "logged out". The status command starts Node (up to 15 s): it runs in the background, never in the heartbeat.
+// Login: `NO_OPEN_BROWSER=1 cursor-agent login`; of its output only the link leaves the machine (it carries the account's e-mail address).
+// Cursor IDE: out of scope, its login is separate.
 package cursor
 
 import (
@@ -37,14 +23,11 @@ type cursorStatusResponse struct {
 	} `json:"userInfo"`
 }
 
-// The paces of the `status` reads (variables: tests shorten them).
 var (
 	loggedInStatus = 10 * time.Minute
 	cutStatus      = []time.Duration{time.Minute, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute}
 )
 
-// StatusState: the state told by the output of
-// `cursor-agent status --format json`. Pure.
 func StatusState(output []byte) string {
 	if bytes.Contains(output, []byte("Authentication required")) {
 		return contract.Disconnected
@@ -59,9 +42,7 @@ func StatusState(output []byte) string {
 	return contract.Disconnected
 }
 
-// statusNeedsProof: `status` says authenticated but without `userInfo`. cursor-agent answers so
-// as soon as tokens exist, expired ones included (it then prints "Logged in (unable to fetch
-// user details)"), so this is no proof: `models` is asked. Pure.
+// Without `userInfo`, `status` also answers authenticated when the tokens have expired: `models` is asked.
 func statusNeedsProof(output []byte) bool {
 	var s struct {
 		IsAuthenticated bool                       `json:"isAuthenticated"`
@@ -73,10 +54,8 @@ func statusNeedsProof(output []byte) bool {
 	return len(s.UserInfo) == 0
 }
 
-// ModelsState: what `cursor-agent models` adds when `status` could not tell. "Authentication
-// required" (standard output or error) is a logout; anything else (a list, a network cut, a
-// timeout) proves nothing: unknown, never "logged out". (`about --format json` cannot be
-// used: it answers a null e-mail, exit 0, offline as well.) Pure.
+// `about --format json` cannot prove a login: it answers a null e-mail, exit 0, offline too.
+// "Authentication required" (standard output or error) is a logout; anything else is unknown.
 func ModelsState(output []byte) string {
 	if bytes.Contains(output, []byte("Authentication required")) {
 		return contract.Disconnected
@@ -84,17 +63,15 @@ func ModelsState(output []byte) string {
 	return contract.Unknown
 }
 
-// cxState: what the connector knows about the login (cxmu).
 type cxState struct {
 	currentState string
 	since        time.Time
 	readAt       time.Time
 	inProgress   bool
-	cuts         int       // "logged out" reads in a row: the index of the pace
-	firstOne     time.Time // the first of these reads
+	cuts         int
+	firstOne     time.Time
 }
 
-// step: the wait before the next read.
 func (e *cxState) step() time.Duration {
 	if e.cuts == 0 {
 		return loggedInStatus
@@ -103,10 +80,8 @@ func (e *cxState) step() time.Duration {
 	return cutStatus[i]
 }
 
-// noteDown: a read was made ("unknown" changes nothing of what was known). "Logged
-// out" is only said on the second read in a row (one minute after the first): a
-// single bad read (the CLI updating itself) makes neither a card nor unreachable
-// sessions.
+// "Logged out" is only said on the second read in a row: a single bad read (the CLI updating itself)
+// must not raise a card nor make sessions unreachable.
 func (e *cxState) noteDown(currentState string, when time.Time) {
 	e.readAt = when
 	switch currentState {
@@ -122,7 +97,6 @@ func (e *cxState) noteDown(currentState string, when time.Time) {
 	}
 }
 
-// readStatus: the output of `status` (replaceable by tests).
 func (a *Agent) readStatus() ([]byte, error) {
 	if a.status != nil {
 		return a.status()
@@ -134,7 +108,6 @@ func (a *Agent) readStatus() ([]byte, error) {
 	return output(bin, "status")
 }
 
-// readProof: the output of `models` (replaceable by tests), without `--format json`.
 func (a *Agent) readProof() ([]byte, error) {
 	if a.proof != nil {
 		return a.proof()
@@ -146,8 +119,6 @@ func (a *Agent) readProof() ([]byte, error) {
 	return outputPlain(bin, "models")
 }
 
-// readState: the state told by `status`, checked with `models` when `status` says
-// authenticated without the account (expired tokens look like that).
 func (a *Agent) readState() string {
 	out, _ := a.readStatus()
 	state := StatusState(out)
@@ -158,7 +129,6 @@ func (a *Agent) readState() string {
 	return state
 }
 
-// reread: one read of the state, in the background.
 func (a *Agent) reread() {
 	currentState := a.readState()
 	a.cxmu.Lock()
@@ -167,8 +137,6 @@ func (a *Agent) reread() {
 	a.cxmu.Unlock()
 }
 
-// Connection: contract.Connection. Returns what is known; starts the read in the
-// background if its pace has elapsed.
 func (a *Agent) Connection() contract.ConnectionState {
 	a.cxmu.Lock()
 	defer a.cxmu.Unlock()
@@ -186,16 +154,14 @@ func (a *Agent) Connection() contract.ConnectionState {
 	return e
 }
 
-// The login timeouts (variables: tests shorten them).
 var (
 	loginLinkTimeout = 45 * time.Second
-	loginTimeout     = 10 * time.Minute // Odea expires the link after 10 min
+	loginTimeout     = 10 * time.Minute
 )
 
 // loginHosts: the accepted hosts of the link (Odea checks them too, HOTES).
 var loginHosts = []string{"cursor.com"}
 
-// Reconnect: contract.Reconnection.
 func (a *Agent) Reconnect() (contract.Login, error) {
 	bin := a.binary("")
 	if bin == "" {

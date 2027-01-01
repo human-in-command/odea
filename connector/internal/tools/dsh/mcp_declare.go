@@ -7,15 +7,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MCPModes: contract.MCPDeclarer. Odea does not pass `.mcp.json` to DSH.
-// checkGlobalMCP reads the patch files of the connector-owned DSH_HOME;
-// servers a plugin package or a profile bundle brings are not there.
+// Odea does not pass `.mcp.json` to DSH. The audit reads only the connector-owned
+// patch files: servers a plugin package or a profile bundle brings are not seen.
 func (*Agent) MCPModes() (apiv3.ProjectMCPMode, apiv3.GlobalMCPScope) {
 	return apiv3.ProjectMCPUnsupported, apiv3.GlobalMCPAuditable
 }
 
-// GlobalMCPFiles: contract.MCPDeclarer, the patch files a headless turn
-// composes on top of its bundles.
 func (a *Agent) GlobalMCPFiles() []contract.GlobalMCPFile {
 	paths := []string{
 		filepath.Join(a.homeDir, "profiles", "headless", "cordis.patch.yml"),
@@ -28,7 +25,6 @@ func (a *Agent) GlobalMCPFiles() []contract.GlobalMCPFile {
 	return files
 }
 
-// checkGlobalMCP audits the global servers before a turn starts.
 func (a *Agent) checkGlobalMCP() error {
 	return a.Audit(a.Conf.GlobalMCPs(), a.GlobalMCPFiles())
 }

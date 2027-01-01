@@ -35,8 +35,6 @@ func (r goldenLaunchRepo) ListLaunchMachines(context.Context, int64) ([]uiports.
 
 func (r goldenLaunchRepo) UserHasAnyThread(context.Context, int64) (bool, error) { return true, nil }
 
-// The launch offers read models and repositories from stored capability
-// documents, and lend models between machines of one subscription.
 func TestLaunchOfferCapabilitiesGolden(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)

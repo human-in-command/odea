@@ -11,8 +11,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// A panel holds a title and two texts, with a single decision: the contents follow the
-// block that opens it, and a content the reader corrects keeps their decision.
+// A panel's contents move with the block that opens it, and a content the reader corrects keeps
+// their decision.
 func TestPanelHoldsSeveralContents(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()
@@ -30,7 +30,7 @@ func TestPanelHoldsSeveralContents(t *testing.T) {
 	opening := add(contentapp.AddBlockInput{Content: "## C", Choices: domain.DefaultDeckChoices()})
 	first := add(contentapp.AddBlockInput{Content: "First", Panel: &opening.ID})
 	next := add(contentapp.AddBlockInput{Content: "Next panel"})
-	second := add(contentapp.AddBlockInput{Content: "Second", Panel: &opening.ID}) // joins the panel, not the end of the deck
+	second := add(contentapp.AddBlockInput{Content: "Second", Panel: &opening.ID})
 
 	if _, err := e.content.AddBlock(ctx, e.operator, e.threadID, deckID, contentapp.AddBlockInput{
 		Type: "text", Content: "x", Panel: &opening.ID, Choices: domain.DefaultDeckChoices(),
@@ -86,7 +86,6 @@ func TestPanelHoldsSeveralContents(t *testing.T) {
 		t.Errorf("decisions awaited: %v, want 1", s.waiting)
 	}
 
-	// the panel moves as a whole, a content only inside it
 	send(http.MethodPost, fmt.Sprintf("/blocks/%d/move", first.ID), map[string]any{"after": next.ID}, http.StatusUnprocessableEntity)
 	send(http.MethodPost, fmt.Sprintf("/blocks/%d/move", first.ID), map[string]any{"after": second.ID}, http.StatusOK)
 	send(http.MethodPost, fmt.Sprintf("/blocks/%d/move", opening.ID), map[string]any{"after": next.ID}, http.StatusOK)
@@ -94,7 +93,6 @@ func TestPanelHoldsSeveralContents(t *testing.T) {
 		t.Errorf("order after the moves: %s", s.order)
 	}
 
-	// decided, then the reader corrects a content: their decision stays
 	version := func(id int64) any { return read().byID[id]["version"] }
 	send(http.MethodPost, fmt.Sprintf("/blocks/%d/status", opening.ID), map[string]any{"status": "kept", "version": version(opening.ID)}, http.StatusOK)
 	if s = read(); s.byID[opening.ID]["status"] != "kept" || s.waiting != 0 {
@@ -106,7 +104,6 @@ func TestPanelHoldsSeveralContents(t *testing.T) {
 		t.Errorf("after the correction: %v, %v awaited, previous %v", s.byID[opening.ID]["status"], s.waiting, s.byID[opening.ID]["previous_verdict"])
 	}
 
-	// the contents leave and come back with the block that opens the panel
 	send(http.MethodPost, fmt.Sprintf("/blocks/%d/archive", opening.ID), map[string]any{"version": version(opening.ID)}, http.StatusOK)
 	if s = read(); s.order != "Next panel" {
 		t.Errorf("order once archived: %s", s.order)

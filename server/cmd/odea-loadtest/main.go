@@ -1,8 +1,3 @@
-// Command odea-loadtest runs an end-to-end HTTP load benchmark against an
-// Odea v3 server: it bootstraps or logs in as an operator, enrolls machines,
-// declares sessions, opens threads, maintains active connector action
-// long-polls, sends concurrent messages, and prints throughput, error rate,
-// and p50/p95/p99 latencies.
 package main
 
 import (

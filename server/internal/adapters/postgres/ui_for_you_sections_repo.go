@@ -14,7 +14,6 @@ import (
 
 var _ uiports.UIForYouSectionsRepository = (*UIRepo)(nil)
 
-// ListForYouSections loads non-thread sections, join requests, and open permissions in one query.
 func (r *UIRepo) ListForYouSections(ctx context.Context, userID int64, joinSince, now time.Time) (uiports.UIForYouSectionsData, error) {
 	out := uiports.UIForYouSectionsData{
 		UIForYouSimpleSections: uiports.UIForYouSimpleSections{

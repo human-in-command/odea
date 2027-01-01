@@ -14,7 +14,7 @@ func TestMachineReturnCheck(t *testing.T) {
 		name    string
 		machine MachineReturn
 		granted time.Time
-		refused string // a piece of the refusal, empty when accepted
+		refused string
 	}{
 		{"active", MachineReturn{Name: "box"}, at, ""},
 		{"granted after", MachineReturn{Name: "box", RetiredAt: &at}, at.Add(time.Second), ""},

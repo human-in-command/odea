@@ -8,9 +8,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// loadThreadOpenHumanCards returns the open decision cards (ask requests)
-// still awaiting a human answer on the thread, most recent first. It keeps
-// RequestsForMe/RequestsFromMe untouched: cards are a human-side summary.
+// Leaves RequestsForMe and RequestsFromMe untouched: cards are a human-side summary.
 func loadThreadOpenHumanCards(ctx context.Context, q Querier, threadID, readsFrom int64, enc contentCrypto) ([]domain.HandoffCardSummary, error) {
 	rows, err := q.Query(ctx, `
 		SELECT DISTINCT ON (m.id)
@@ -72,8 +70,6 @@ func loadThreadOpenHumanCards(ctx context.Context, q Querier, threadID, readsFro
 	return cards, nil
 }
 
-// loadThreadCorrectedCards returns the cards of the thread whose answer the
-// human corrected, most recent first.
 func loadThreadCorrectedCards(ctx context.Context, q Querier, threadID, readsFrom int64, enc contentCrypto) ([]domain.HandoffCardSummary, error) {
 	rows, err := q.Query(ctx, `
 		SELECT m.id, m.content, m.content_key_id, aa.corrected_at

@@ -28,11 +28,11 @@ func TestRefusalLine(t *testing.T) {
 	for _, tc := range []struct {
 		line    string
 		verdict turnwatch.Verdict
-		status  int // of a stop
+		status  int
 	}{
 		{logLine("false", "AI_APICallError: Free usage limit reached. Subscribe to keep going"), turnwatch.Stop, 429},
 		{logLine("false", "AI_APICallError: Key limit exceeded (total limit)."), turnwatch.Stop, 429},
-		{logLine("false", "AI_APICallError: Not Found"), turnwatch.Stop, 404}, // the model endpoint's bare 404
+		{logLine("false", "AI_APICallError: Not Found"), turnwatch.Stop, 404},
 
 		{logLine("false", "AI_APICallError: Not Found: The requested model demo/some-1.1:free does not exist (HTTP 404)"), turnwatch.Stop, 404},
 		{logLine("false", "AI_APICallError: Too Many Requests"), turnwatch.Refused, 0},

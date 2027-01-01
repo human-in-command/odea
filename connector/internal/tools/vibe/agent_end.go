@@ -5,8 +5,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// -- end ---------------------------------------------------------------------------------
-
 func done(t currentTurn) bool {
 	select {
 	case <-t.Finished():
@@ -16,7 +14,6 @@ func done(t currentTurn) bool {
 	}
 }
 
-// Terminate: contract.Terminates.
 func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	job := target.Job
 	key := target.SessionKey
@@ -50,8 +47,6 @@ func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	return "conversation " + name + ": " + ended + "; will not resume" + turnspine.EndScopes(a, c, target.StopLeftovers), nil
 }
 
-// endTurn: stops the turn of a conversation just ended, if it still runs, and
-// says what was done.
 func (a *Agent) endTurn(c *conversation, t currentTurn, ev *persistedTurn) (string, error) {
 	const stopped = "running turn stopped (process tree)"
 	if t != nil && !done(t) && t.Active() {

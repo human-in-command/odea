@@ -1,11 +1,5 @@
 package opencode
 
-// The Agent's side of mid-turn delivery for a turn behind its server (serverturn.go):
-// the launch of the helper, the hands handed to the turn through the server, how a
-// message is known to have entered, and the end of the turn. The shared mechanics
-// (handed, seen, given back, persisted) are turnspine/steerflow.go; this file is the
-// transport.
-
 import (
 	"bytes"
 	"crypto/rand"
@@ -25,8 +19,8 @@ import (
 const (
 	steerConfirmWait = 30 * time.Minute
 	steerPollStep    = 2 * time.Second
-	endedMax         = 512 // turn keys remembered as over
-	pollLimit        = 10  // messages read at a new step: the last ones only
+	endedMax         = 512
+	pollLimit        = 10
 )
 
 var steerSpec = turnspine.SteerSpec{
@@ -36,11 +30,10 @@ var steerSpec = turnspine.SteerSpec{
 	ConfirmWait: steerConfirmWait,
 }
 
-// serverTurns: whether turns go behind a server — wherever the helper runs, on the
-// measured CLI (1.x); elsewhere a turn is `opencode run` alone, as it always was.
+// Turns go behind a server on the measured CLI (1.x); elsewhere a turn is
+// `opencode run` alone.
 func (a *Agent) serverTurns(modern bool) bool { return a.serve && !modern && a.Goos != "windows" }
 
-// withServer: the command of a turn wrapped in the helper (when turns go behind a server).
 func (a *Agent) withServer(argv []string, modern bool) []string {
 	if !a.serverTurns(modern) || len(argv) == 0 {
 		return argv
@@ -52,9 +45,8 @@ func (a *Agent) withServer(argv []string, modern bool) []string {
 	return relayWrap(self, argv)
 }
 
-// launchTurnFile: the LaunchFile hook of the shared base. The command of the helper
-// gets its files and a password of the turn (written 0600 for a restarted connector,
-// given to the helper through its environment); any other command runs on files.
+// The helper's password is written 0600 for a restarted connector and given to it
+// through its environment.
 func (a *Agent) launchTurnFile(argv []string, folder string, env []string, output, errs string) (turnspine.Turn, error) {
 	if !isServerLaunch(argv) {
 		return turnspine.StartOnFiles(argv, folder, env, output, errs)
@@ -77,8 +69,6 @@ func (a *Agent) launchTurnFile(argv []string, folder string, env []string, outpu
 	return t, err
 }
 
-// -- the hands of the turns in flight --------------------------------------------------------
-
 func (a *Agent) bookFor(key string, steered turnspine.Hands, convKey string) *turnspine.HandBook {
 	a.smu.Lock()
 	defer a.smu.Unlock()
@@ -86,7 +76,7 @@ func (a *Agent) bookFor(key string, steered turnspine.Hands, convKey string) *tu
 		a.books = map[string]*turnspine.HandBook{}
 	}
 	if a.ended[key] {
-		return nil // the turn is over: its book is gone for good
+		return nil
 	}
 	b := a.books[key]
 	if b == nil {
@@ -108,7 +98,6 @@ func (a *Agent) dropBook(key string) {
 	a.smu.Unlock()
 }
 
-// serverPort: turnspine.SteerPort over a turn's server.
 type serverPort struct {
 	hc      *http.Client
 	url     string
@@ -117,16 +106,12 @@ type serverPort struct {
 	model   string
 	variant string
 	errs    string
-	// out: the turn's output file, read when the server is gone.
-	out string
-	// reads: the step-driven reading of this turn's server (nil: every call reads).
-	reads *stepRead
+	out     string
+	reads   *stepRead
 }
 
-// messageIDFor (pure): the id of the message of a hand, in the form of the server's own
-// (`msg_` + 12 hex digits of time + 14 characters): it sorts in the order of time, as the
-// loop of OpenCode needs, and the same hand always gives the same id (a retry is the same
-// message). The time is that of the hand (its first number, in nanoseconds).
+// The id has the server's form (msg_ + 12 hex digits of time + 14 characters): it
+// sorts by time, as OpenCode's loop needs; a retry of a hand gives the same id.
 func messageIDFor(hand string) string {
 	nanos, _, _ := strings.Cut(hand, "-")
 	n, err := strconv.ParseInt(nanos, 10, 64)
@@ -156,8 +141,8 @@ type promptPayload struct {
 	Variant   string       `json:"variant,omitempty"`
 }
 
-// promptBody (pure): the body of `prompt_async` — the message id, the text, and the model and
-// reasoning level of the conversation (without them the server would pick its own default).
+// Model and reasoning level go with each message: without them the server picks
+// its own default.
 func promptBody(messageID, text, model, variant string) []byte {
 	body := promptPayload{
 		MessageID: messageID,
@@ -171,12 +156,12 @@ func promptBody(messageID, text, model, variant string) []byte {
 	return b
 }
 
-// Send: `POST /session/{id}/prompt_async` — 204, the turn sees the message after the
-// tool in flight. The message id is derived from the hand: the same hand is never a new message.
+// POST returns 204; the turn sees the message after the tool in flight. The id
+// derives from the hand: a retry is never a new message.
 func (p *serverPort) Send(hand, text string) bool {
 	end, ok := beginSend(p.errs, p.messageID(hand))
 	if !ok {
-		return false // the run is over: the message waits for the next turn
+		return false
 	}
 	defer end()
 	b := promptBody(p.messageID(hand), text, p.model, p.variant)
@@ -188,11 +173,9 @@ func (p *serverPort) Send(hand, text string) bool {
 	req.SetBasicAuth(serverUser, p.pw)
 	resp, err := p.hc.Do(req)
 	if err != nil {
-		// The answer is unknown (a timeout, a cut): the server may have the message. It is
-		// asked for it by its id. Only a definite "no" gives the hand back to the queue; when
-		// the check is unanswered too (a busy server), the hand stays handed and the turn's
-		// record decides at its end: giving it back now would send the same messages again
-		// under another hand.
+		// The answer is unknown (a timeout): the server may have the message, so it is
+		// asked by its id. Only a definite "no" gives the hand back: giving it back on an
+		// unanswered check would send the same messages again under another hand.
 		have, known := p.recorded(p.messageID(hand))
 		return have || !known
 	}
@@ -200,9 +183,8 @@ func (p *serverPort) Send(hand, text string) bool {
 	return resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusOK
 }
 
-// recorded: `GET /session/{id}/message/{messageID}` — whether the server has this message.
-// known is true only for a definite answer (200: it has it; 404: it has not); any other
-// status (a 5xx of a busy server, a 401) or a transport error tells nothing.
+// Known only for a definite answer: 200 (it has it) or 404 (it has not). A 5xx, a
+// 401 or a transport error tells nothing.
 func (p *serverPort) recorded(id string) (have, known bool) {
 	req, err := http.NewRequest(http.MethodGet, p.url+"/session/"+p.sid+"/message/"+id, nil)
 	if err != nil {
@@ -223,7 +205,6 @@ func (p *serverPort) recorded(id string) (have, known bool) {
 	return false, false
 }
 
-// turnIsClosed: the helper wrote that the run is over.
 func turnIsClosed(errs string) bool {
 	if errs == "" {
 		return false
@@ -233,8 +214,6 @@ func turnIsClosed(errs string) bool {
 	return err == nil
 }
 
-// answered: the user messages the model answered, read from the server while it is up,
-// else from what the helper wrote to the turn's output at the end of the run.
 func (p *serverPort) answered() []sessionMessage {
 	if p.url != "" {
 		fetch := func() ([]sessionMessage, error) { return fetchMessages(p.hc, p.url, p.pw, p.sid, pollLimit) }
@@ -251,8 +230,6 @@ func (p *serverPort) answered() []sessionMessage {
 
 func (p *serverPort) Markers() []turnspine.HandSeen { return markersOf(p.answered()) }
 
-// markersOf (pure): the hand markers of the answered user messages, as they stand (the
-// book decides which of them count).
 func markersOf(msgs []sessionMessage) []turnspine.HandSeen {
 	var out []turnspine.HandSeen
 	for _, m := range msgs {
@@ -261,7 +238,6 @@ func markersOf(msgs []sessionMessage) []turnspine.HandSeen {
 	return out
 }
 
-// answeredInOutput: the `odea_entered` lines of a turn's output.
 func answeredInOutput(path string) []sessionMessage {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -270,7 +246,6 @@ func answeredInOutput(path string) []sessionMessage {
 	return answeredFromOutput(string(b))
 }
 
-// answeredFromOutput (pure): the user messages the helper wrote down at the end of the run.
 func answeredFromOutput(output string) []sessionMessage {
 	var out []sessionMessage
 	for _, l := range strings.Split(output, "\n") {
@@ -285,8 +260,6 @@ func answeredFromOutput(output string) []sessionMessage {
 	return out
 }
 
-// livePort: the port of the turn in flight of this conversation; nil when it takes no
-// message now (no turn, no server, no session yet).
 func (a *Agent) livePort(key string) (*serverPort, *persistedTurn, *conversation) {
 	a.Mu.Lock()
 	c := a.Convs[key]
@@ -314,9 +287,8 @@ func (a *Agent) livePort(key string) (*serverPort, *persistedTurn, *conversation
 	return &serverPort{hc: &http.Client{Timeout: 5 * time.Second}, url: url, pw: pw, sid: sid, model: model, variant: variant, errs: ev.Errors, out: ev.Output, reads: a.readsFor(key, ev.Errors)}, ev, c
 }
 
-// SteerWaiting: turnspine.MidTurnSteerer. The waiting messages are handed to the turn's
-// server (it shows them to the turn after the tool in flight); they count as received once
-// a step started after them.
+// Waiting messages are handed to the turn's server; they count as received once a
+// step started after them.
 func (a *Agent) SteerWaiting(key string) bool {
 	p, ev, _ := a.livePort(key)
 	if p == nil {
@@ -338,8 +310,6 @@ func (a *Agent) SteerWaiting(key string) bool {
 	return true
 }
 
-// turnInFlight: a turn of this conversation runs (its process is alive, its end not
-// written) — whether or not its server and session are known yet.
 func (a *Agent) turnInFlight(key string) bool {
 	a.Mu.Lock()
 	c := a.Convs[key]
@@ -352,9 +322,8 @@ func (a *Agent) turnInFlight(key string) bool {
 	return ev != nil && ev.Errors != "" && a.alive(ev.PID, ev.Start) && !turnIsClosed(ev.Errors)
 }
 
-// watchAttach: a message waits while a turn runs but its session is not attached yet (the
-// cold start of the server). Nothing else would hand it over before the end of the turn:
-// the turn is watched until its session attaches, then the waiting messages are handed once.
+// A message waits while a turn's session is not attached yet (the server's cold
+// start): nothing else would hand it over before the turn ends.
 func (a *Agent) watchAttach(key string) {
 	if !a.turnInFlight(key) {
 		return // no turn: the queue starts one that carries the messages itself
@@ -384,16 +353,13 @@ func (a *Agent) watchAttach(key string) {
 	})
 }
 
-// launchPromptLanded: the session shows a user message, so the run's own launch prompt
-// is in. A session id exists as soon as the run creates the session, before that prompt
-// is posted: a message handed in between races the launch prompt on the same session.
-// A read that fails is "not yet": the watch looks again at the next step.
+// A session id exists before the run posts its launch prompt: a message handed in
+// between would race it on the same session. A failed read is "not yet".
 func launchPromptLanded(p *serverPort) bool {
 	msgs, err := fetchMessages(p.hc, p.url, p.pw, p.sid, pollLimit)
 	return err == nil && hasUserMessage(msgs)
 }
 
-// hasUserMessage (pure): at least one message of the user.
 func hasUserMessage(msgs []sessionMessage) bool {
 	for _, m := range msgs {
 		if m.Role == "user" {
@@ -403,7 +369,6 @@ func hasUserMessage(msgs []sessionMessage) bool {
 	return false
 }
 
-// startPolling: while hands wait to be seen, the server is asked now and then.
 func (a *Agent) startPolling(tk, key string, book *turnspine.HandBook) {
 	a.smu.Lock()
 	if a.polling == nil {
@@ -415,8 +380,8 @@ func (a *Agent) startPolling(tk, key string, book *turnspine.HandBook) {
 	}
 	a.polling[tk] = true
 	a.smu.Unlock()
-	// idle: the book is empty and the flag cleared in one step under smu, so a hand added
-	// meanwhile either shows in the book here or finds the flag cleared and starts a poll.
+	// The book is emptied and the flag cleared in one step under smu: a hand added
+	// meanwhile is seen, or it starts a poll.
 	idle := func() bool {
 		a.smu.Lock()
 		defer a.smu.Unlock()
@@ -433,7 +398,7 @@ func (a *Agent) startPolling(tk, key string, book *turnspine.HandBook) {
 				a.smu.Lock()
 				delete(a.polling, tk)
 				a.smu.Unlock()
-				return // the turn is over: its end settles the hands
+				return
 			}
 			if idle() {
 				return
@@ -455,11 +420,9 @@ func (a *Agent) waitSteer() {
 	time.Sleep(steerPollStep)
 }
 
-// finishSteers: the turn is over — each hand still pending is decided by what the
-// turn's output says (entered: acknowledged; not seen: back in the queue).
 func (a *Agent) finishSteers(key, tk string, steered turnspine.Hands, output string) {
 	a.smu.Lock()
-	delete(a.reads, key) // the turn is over: its step reader goes
+	delete(a.reads, key)
 	a.smu.Unlock()
 	if tk == "" {
 		return
@@ -468,7 +431,7 @@ func (a *Agent) finishSteers(key, tk string, steered turnspine.Hands, output str
 	book := a.books[tk]
 	a.smu.Unlock()
 	if book == nil && (len(steered.Steered) > 0 || len(steered.Entered) > 0) {
-		book = a.bookFor(tk, steered, key) // nil only when the turn is already over
+		book = a.bookFor(tk, steered, key)
 	}
 	if book != nil {
 		turnspine.FinishSteers(&a.Core, book, &outputPort{output: output})
@@ -476,18 +439,16 @@ func (a *Agent) finishSteers(key, tk string, steered turnspine.Hands, output str
 	a.dropBook(tk)
 }
 
-// outputPort: a finished turn read from its output alone.
 type outputPort struct{ output string }
 
 func (p *outputPort) Send(string, string) bool { return false }
 
-// Complete: the helper wrote the whole record (turnspine: without it nothing is given back).
+// Without the helper's whole record, nothing is given back.
 func (p *outputPort) Complete() bool { return strings.Contains(p.output, `"odea_entered_done"`) }
 func (p *outputPort) Markers() []turnspine.HandSeen {
 	return markersOf(answeredFromOutput(p.output))
 }
 
-// clearTurnTraces: what a dead turn of the same files left (server file, closing marker, send traces).
 func clearTurnTraces(serverPath string) {
 	_ = os.Remove(serverPath)
 	_ = os.Remove(turnClosedPath(serverPath))

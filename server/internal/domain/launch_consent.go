@@ -17,16 +17,12 @@ func InstallationLaunchConsent(inst Installation) *apiv3.LaunchConsent {
 	return ReadCapabilities(inst.Capabilities).LaunchConsent.Normalized()
 }
 
-// InstallationAwaitsConsent reports whether the tool would refuse to be launched
-// until the owner of the machine consents (apiv3.LaunchConsent). An absent or
-// unreadable declaration does not wait.
+// An absent or unreadable declaration does not wait.
 func InstallationAwaitsConsent(inst Installation) bool {
 	consent := InstallationLaunchConsent(inst)
 	return consent != nil && consent.State == apiv3.LaunchConsentRequired
 }
 
-// WithoutInstallationsAwaitingConsent keeps the installations an automatic pick
-// may choose.
 func WithoutInstallationsAwaitingConsent(installations []Installation) []Installation {
 	out := make([]Installation, 0, len(installations))
 	for _, inst := range installations {
@@ -37,8 +33,7 @@ func WithoutInstallationsAwaitingConsent(installations []Installation) []Install
 	return out
 }
 
-// ConsentRequiredRefusal refuses a launch on a tool that waits for consent. Only
-// the human owner can give it, from the Machines view.
+// Only the human owner can give the consent, from the Machines view.
 func ConsentRequiredRefusal(actorKind ActorKind, machine, tool string) *Refusal {
 	why := fmt.Sprintf("Tool %q on machine %q waits for the consent of the machine's owner before it can be launched.", tool, machine)
 	var ref *Refusal
@@ -56,8 +51,7 @@ func ConsentRequiredRefusal(actorKind ActorKind, machine, tool string) *Refusal 
 	})
 }
 
-// CheckGenericActionType refuses, on every path that writes an action of a type
-// given by its caller, the types that only one dedicated writer may create.
+// Types that only one dedicated writer may create are refused on every generic path.
 func CheckGenericActionType(actionType string) error {
 	if actionType == apiv3.ActionLaunchConsentGive {
 		return fmt.Errorf("action type %q can only be created by the owner's consent: %w", actionType, ErrForbidden)
@@ -68,9 +62,8 @@ func CheckGenericActionType(actionType string) error {
 	return nil
 }
 
-// LaunchConsentRequestOf reads what became of the last consent action of an
-// installation that still waits: nil when the owner may simply give it again.
 // A done action stays pending until a declaration measured after it.
+// Returns nil when the owner may simply give consent again.
 func LaunchConsentRequestOf(actionID int64, state string, finishedAt, measuredAt *time.Time, result []byte) *apiv3.LaunchConsentRequest {
 	request := &apiv3.LaunchConsentRequest{ActionID: actionID, State: apiv3.LaunchConsentRequestPending}
 	switch state {

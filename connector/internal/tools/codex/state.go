@@ -1,11 +1,7 @@
 package codex
 
-// The state of a session read from the daemon: the turn in progress
-// (odea/session.busy.read) and the activity (odea/session.activity.read) —
-// `active` is working, or waiting for the human when the daemon sets
-// waitingOnApproval (the requested command comes from the PermissionRequest hook)
-// or waitingOnUserInput; `idle` is doing nothing. Without a joined daemon:
-// unknown.
+// Activity: `active` is working or waiting for the human (the daemon's waitingOnApproval or waitingOnUserInput); `idle` does nothing.
+// Without a joined daemon it is unknown.
 
 import (
 	"time"
@@ -17,8 +13,6 @@ func (c *Codex) ReadTurnStateCondition(*contract.LocalSession) string { return c
 
 func (c *Codex) ReadActivityCondition(*contract.LocalSession) string { return c.daemonCondition() }
 
-// daemonCondition: "" when the daemon is joined (or not tried yet: the read will
-// say).
 func (c *Codex) daemonCondition() string {
 	d := c.daemonIfStarted()
 	if d == nil {
@@ -30,7 +24,6 @@ func (c *Codex) daemonCondition() string {
 	return ""
 }
 
-// known is false without a daemon.
 func (c *Codex) status(s *contract.LocalSession) (ThreadStatus, time.Time, bool) {
 	if s == nil {
 		return ThreadStatus{}, time.Time{}, false

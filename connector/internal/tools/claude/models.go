@@ -1,14 +1,6 @@
-// Claude Code's model catalog, declared by the connector (`modeles` field of the
-// installation) and served when a spawn is re-checked. Dynamic —
-// `GET /v1/models` answers 200 with the subscription's OAuth token (measured: 13
-// models, the anthropic-version header required) — in-memory cache of about 1 h,
-// the last success survives an outage, otherwise a static fallback. The tool's
-// section in the machine configuration can replace everything ("modeles", the
-// static fallback the user wanted, in case all else fails).
-//
-// Each entry carries its context window — `max_input_tokens` from the same API on
-// the account side, the measured value in the static fallback; absent or
-// unreadable: 0, the field is not sent.
+// The account's model list (`GET /v1/models`, subscription OAuth token) needs the `anthropic-version` header, else 400.
+// Cached about one hour; a failed read keeps the last success, else the static fallback.
+// `max_input_tokens` is 0 when absent or unreadable: the field is then not sent.
 package claude
 
 import (
@@ -23,26 +15,20 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// AnthropicModelsURL: the account's models, with the subscription token.
 const AnthropicModelsURL = "https://api.anthropic.com/v1/models"
 
-// Cache rates: a fresh read is good for one hour; a failure is not repeated
-// before five minutes (the last success — or the static fallback — serves in the
-// meantime).
 const (
 	modelsFreshness = time.Hour
 	modelsRetry     = 5 * time.Minute
 )
 
-// staticModels: the minimal safe pre-fetch fallback used before the connector
-// fetches GET /api/v3/connector/catalog (or against a legacy server).
+// Used before the connector fetches GET /api/v3/connector/catalog, and against a legacy server.
 var staticModels = []contract.CatalogModel{
 	{ID: "claude-sonnet-4-6", Window: 1000000},
 }
 
 var _ contract.CatalogConsumer = (*Claude)(nil)
 
-// WireCatalog implements contract.CatalogConsumer.
 func (c *Claude) WireCatalog(r contract.CatalogReader) {
 	c.mmu.Lock()
 	c.catalog = r
@@ -81,9 +67,6 @@ func (c *Claude) enrichWindows(l []contract.CatalogModel) []contract.CatalogMode
 	return out
 }
 
-// CatalogModels: contract.ModelCatalog. The machine configuration first,
-// then the account, the catalog fallback last; the default is only marked when
-// the tool's settings say so.
 func (c *Claude) CatalogModels() []contract.CatalogModel {
 	if l := contract.ConfModels(c.conf); l != nil {
 		return l
@@ -95,9 +78,6 @@ func (c *Claude) CatalogModels() []contract.CatalogModel {
 		return withSettingsDefault(c.fallbackModels(), c.root)
 	}
 	last, triedAt := c.modelsCache()
-	// fresh: nobody re-reads; not fresh and the last attempt is old: the API is
-	// retried (a successful read is good for one hour, a failure gives five minutes
-	// of peace) — the declaration and the re-check share the same cache.
 	if !(len(last) > 0 && time.Since(triedAt) < modelsFreshness) &&
 		time.Since(triedAt) >= modelsRetry && c.readAPIModels != nil {
 		if l, err := c.readAPIModels(); err == nil && len(l) > 0 {
@@ -119,7 +99,6 @@ func (c *Claude) modelsCache() ([]contract.CatalogModel, time.Time) {
 	return c.modelsRead, c.modelsTriedAt
 }
 
-// setModelsAttempt: keeps the list (the success) and the time of the attempt.
 func (c *Claude) setModelsAttempt(l []contract.CatalogModel) {
 	c.mmu.Lock()
 	defer c.mmu.Unlock()
@@ -129,9 +108,8 @@ func (c *Claude) setModelsAttempt(l []contract.CatalogModel) {
 	c.modelsTriedAt = time.Now()
 }
 
-// AnthropicModels: the list of the account's models — the subscription's OAuth
-// token (~/.claude/.credentials.json), re-read on each read, in memory only,
-// never logged.
+// Reads the subscription's OAuth token from ~/.claude/.credentials.json on each read.
+// The token stays in memory and is never logged.
 func AnthropicModels(path string) ([]contract.CatalogModel, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -161,13 +139,10 @@ func AnthropicModels(path string) ([]contract.CatalogModel, error) {
 	return responseModels(body)
 }
 
-// ModelsAgent: the HTTP agent of the model read (that of the quotas lives in
-// internal/providers, which this package cannot import).
+// Separate from the quota reader's agent in internal/providers, which this package cannot import.
 const ModelsAgent = "odea-connector/1"
 
-// responseModels: `{"data": [{"id": …, "max_input_tokens": …}, …]}` — the
-// readable identifiers, in the service's order, MaxModels at most; the window of
-// each (`max_input_tokens`, absent or unreadable: 0, the field is not sent).
+// Response: a `data` list of `id` and `max_input_tokens`; a window absent or unreadable is 0.
 func responseModels(raw []byte) ([]contract.CatalogModel, error) {
 	var body struct {
 		Data []json.RawMessage `json:"data"`
@@ -203,10 +178,9 @@ func responseModels(raw []byte) ([]contract.CatalogModel, error) {
 	return out, nil
 }
 
-// withSettingsDefault: marks the default the TOOL gave itself
-// (~/.claude/settings.json, "model" key) when it is in the catalog — never a
-// guessed default: absent from the settings, no entry is marked (the empty choice
-// stays "the tool's default"). Returns a copy: the cache is not touched.
+// Marks the default Claude Code set itself (settings.json, "model") when it is in the catalog; never a guessed one.
+// Absent from the settings, no entry is marked: the empty choice stays "the tool's default".
+// Returns a copy: the cache is not touched.
 func withSettingsDefault(l []contract.CatalogModel, root string) []contract.CatalogModel {
 	m := settingsModel(root)
 	out := make([]contract.CatalogModel, len(l))
@@ -220,8 +194,6 @@ func withSettingsDefault(l []contract.CatalogModel, root string) []contract.Cata
 	return out
 }
 
-// settingsModel: the default model set in Claude Code's settings, "" if
-// absent or unreadable.
 func settingsModel(root string) string {
 	raw, err := os.ReadFile(filepath.Join(root, "settings.json"))
 	if err != nil {

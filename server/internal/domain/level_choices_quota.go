@@ -12,7 +12,6 @@ func (c *LevelModelChoice) SetStoredModel(modelID *string) {
 	}
 }
 
-// Per level: quota, then exact provider, then "" (#2740); the replaced choices are dropped.
 func choicesForModel(choices []LevelModelChoice, model AvailableModel) []LevelModelChoice {
 	if !slices.ContainsFunc(choices, func(c LevelModelChoice) bool { return c.QuotaKey != "" || c.Provider == "" }) {
 		return choices

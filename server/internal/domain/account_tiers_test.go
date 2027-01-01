@@ -10,14 +10,12 @@ func boolPtr(v bool) *bool { return &v }
 func intPtr(v int) *int    { return &v }
 
 func TestMultiProviderGridFilenameAndMerge(t *testing.T) {
-	// Matching suffix passes.
 	if _, err := parseModelFile("opencode__opencode", []byte(`{"provider":"opencode","models":[]}`)); err != nil {
 		t.Fatalf("opencode__opencode rejected: %v", err)
 	}
 	if _, err := parseModelFile("opencode__openrouter", []byte(`{"provider":"openrouter","models":[{"model":"free","level":"standard"}]}`)); err != nil {
 		t.Fatalf("opencode__openrouter rejected: %v", err)
 	}
-	// Mismatched suffix is rejected.
 	if _, err := parseModelFile("opencode__opencode", []byte(`{"provider":"openrouter","models":[]}`)); err == nil {
 		t.Fatal("mismatched filename suffix accepted")
 	}
@@ -25,7 +23,6 @@ func TestMultiProviderGridFilenameAndMerge(t *testing.T) {
 		t.Fatal("empty filename suffix accepted")
 	}
 
-	// Instance files merge per (tool, provider) without colliding across providers of the same tool.
 	_, problems := instanceModels(t, map[string]string{
 		"opencode__opencode.json": `{"provider":"opencode","models":[{"model":"zen-model","level":"standard"}]}`,
 	})
@@ -85,7 +82,6 @@ func TestCheckParallelAccountAssignmentAnd409Refusal(t *testing.T) {
 	existing := []ToolAccount{{ID: 1, Provider: "anthropic", Label: "Claude Pro", Key: "anthropic:1"}}
 	second := ToolAccount{ID: 2, Provider: "anthropic", Label: "Claude Team", Key: "anthropic:2"}
 
-	// A tool declared not parallel refuses a second distinct account with 409 naming the existing account.
 	ref := CheckParallelAccountAssignment("claude-code", ParallelAccountsNo, existing, second)
 	if ref == nil {
 		t.Fatal("expected 409 refusal for second account on claude-code")
@@ -97,7 +93,6 @@ func TestCheckParallelAccountAssignmentAnd409Refusal(t *testing.T) {
 		t.Fatalf("409 refusal must name the already-attached account: why=%q what_to_do=%q", ref.Why, ref.WhatToDo)
 	}
 
-	// Unknown is refused too, but the reason says no connector has declared it yet.
 	unknown := CheckParallelAccountAssignment("opencode", ParallelAccountsUnknown, existing, second)
 	if unknown == nil || unknown.HTTPStatus() != 409 {
 		t.Fatalf("unknown fact must refuse with 409, got %+v", unknown)
@@ -109,23 +104,19 @@ func TestCheckParallelAccountAssignmentAnd409Refusal(t *testing.T) {
 		t.Fatalf("a declared no must not read as unknown: %q", ref.Why)
 	}
 
-	// Re-attaching the same account is allowed.
 	if ref := CheckParallelAccountAssignment("claude-code", ParallelAccountsNo, existing, existing[0]); ref != nil {
 		t.Fatalf("same account refused: %+v", ref)
 	}
 
-	// A tool declared parallel allows a second distinct account.
 	if ref := CheckParallelAccountAssignment("opencode", ParallelAccountsYes, existing, second); ref != nil {
 		t.Fatalf("opencode refused second account: %+v", ref)
 	}
 }
 
 func TestLocalAccountCapacityAndUnknownAvailability(t *testing.T) {
-	// Unknown availability (Available == nil) is never eligible.
 	if ok, reason := LocalAccountHasCapacity(InstallationAccount{MaxSlots: intPtr(2)}, 0); ok || reason != "unknown_availability" {
 		t.Fatalf("nil Available = (%v, %q), want (false, unknown_availability)", ok, reason)
 	}
-	// Unavailable / offline.
 	if ok, reason := LocalAccountHasCapacity(InstallationAccount{Available: boolPtr(false), MaxSlots: intPtr(2)}, 0); ok || reason != "local_unavailable" {
 		t.Fatalf("Available=false = (%v, %q), want (false, local_unavailable)", ok, reason)
 	}
@@ -135,15 +126,12 @@ func TestLocalAccountCapacityAndUnknownAvailability(t *testing.T) {
 	if ok, reason := LocalAccountHasCapacity(InstallationAccount{Available: boolPtr(true), Status: "busy", MaxSlots: intPtr(2)}, 0); ok || reason != "local_busy" {
 		t.Fatalf("Status=busy = (%v, %q), want (false, local_busy)", ok, reason)
 	}
-	// Server-side active sessions reach max_slots.
 	if ok, reason := LocalAccountHasCapacity(InstallationAccount{Available: boolPtr(true), Status: "ready", MaxSlots: intPtr(2)}, 2); ok || reason != "local_full" {
 		t.Fatalf("active==max_slots = (%v, %q), want (false, local_full)", ok, reason)
 	}
-	// Connector-reported available_slots == 0 overrides even if server count is 0.
 	if ok, reason := LocalAccountHasCapacity(InstallationAccount{Available: boolPtr(true), Status: "ready", MaxSlots: intPtr(2), AvailableSlots: intPtr(0)}, 0); ok || reason != "local_full" {
 		t.Fatalf("available_slots==0 = (%v, %q), want (false, local_full)", ok, reason)
 	}
-	// Available with free slots passes.
 	if ok, reason := LocalAccountHasCapacity(InstallationAccount{Available: boolPtr(true), Status: "ready", MaxSlots: intPtr(2), AvailableSlots: intPtr(1)}, 1); !ok || reason != "" {
 		t.Fatalf("available with free slot = (%v, %q), want (true, \"\")", ok, reason)
 	}
@@ -171,21 +159,19 @@ func TestAutoChoiceOrderLocalThenFreeThenPaidAndNativeFirst(t *testing.T) {
 		"anthropic":  BillingTierPaid,
 	}
 
-	// 1. Local available with slots wins over free and paid.
 	c := arb.Choose(models, quotas, StandardRank, nil)
 	if c == nil || c.Model.Account != "local" {
 		t.Fatalf("expected local first, got %+v", c)
 	}
 
-	// 2. When local is full, the free subscription without a reading (unmeasured,
-	// opted in via auto_pick) takes its turn before the measured one and paid (#970).
+	// Regression for #970: when local is full, the unmeasured free subscription opted in via auto_pick
+	// takes its turn before the measured one and paid.
 	arb.LocalUnavailable["local"] = "local_full"
 	c = arb.Choose(models, quotas, StandardRank, nil)
 	if c == nil || c.Model.Account != "opencode" {
 		t.Fatalf("expected unmeasured free (opencode) before measured free and paid, got %+v", c)
 	}
 
-	// 3. When both free providers are measured, native provider (opencode) beats non-native (openrouter).
 	quotasBothMeasured := map[string]QuotaAccount{
 		"opencode":   {Provider: "opencode", Quotas: map[string]float64{"day": 50}, Now: now},
 		"openrouter": {Provider: "openrouter", Quotas: map[string]float64{"day": 10}, Now: now},
@@ -196,14 +182,12 @@ func TestAutoChoiceOrderLocalThenFreeThenPaidAndNativeFirst(t *testing.T) {
 		t.Fatalf("expected native free provider (opencode) before openrouter, got %+v", c)
 	}
 
-	// 4. Unmeasured free with auto_pick (not in Unknown) still beats paid when measured free is paused/saturated.
 	arb.QuotaPaused["openrouter"] = true
 	c = arb.Choose(models, quotas, StandardRank, nil)
 	if c == nil || c.Model.Account != "opencode" {
 		t.Fatalf("expected unmeasured free with auto_pick before paid, got %+v", c)
 	}
 
-	// 5. Unmeasured free WITHOUT auto_pick is in Unknown -> falls through to paid (anthropic).
 	arb.Unknown["opencode"] = true
 	c = arb.Choose(models, quotas, StandardRank, nil)
 	if c == nil || c.Model.Account != "anthropic" {
@@ -256,7 +240,6 @@ func TestProviderScopedLevelChoices(t *testing.T) {
 }
 
 func TestEffectiveBillingTierAndOverrideGuardrail(t *testing.T) {
-	// EffectiveBillingTier: local is always protected; otherwise override wins over detected.
 	cases := []struct {
 		name     string
 		detected BillingTier
@@ -280,13 +263,11 @@ func TestEffectiveBillingTierAndOverrideGuardrail(t *testing.T) {
 		}
 	}
 
-	// EffectiveAccountBillingTier protects type=="local" even when BillingTier is empty.
 	localAcc := ToolAccount{ID: 1, Provider: "local-llm", Type: AccountTypeLocal, BillingTierOverride: BillingTierPaid}
 	if got := EffectiveAccountBillingTier(localAcc); got != BillingTierLocal {
 		t.Fatalf("EffectiveAccountBillingTier(local) = %q, want local", got)
 	}
 
-	// IsValidBillingTierOverride accepts only free and paid.
 	if !IsValidBillingTierOverride("free") || !IsValidBillingTierOverride("PAID") {
 		t.Fatal("expected free and paid to be valid overrides")
 	}
@@ -296,7 +277,6 @@ func TestEffectiveBillingTierAndOverrideGuardrail(t *testing.T) {
 		}
 	}
 
-	// CheckBillingTierOverride returns 409 for local accounts and 422 for invalid values.
 	if ref := CheckBillingTierOverride(BillingTierLocal, AccountTypeLocal, BillingTierFree); ref == nil || ref.HTTPStatus() != 409 || ref.Code != CodeLocalBillingTierProtected {
 		t.Fatalf("local override refusal = %+v, want 409 %s", ref, CodeLocalBillingTierProtected)
 	}
@@ -359,7 +339,6 @@ func TestParseBillingTier(t *testing.T) {
 			t.Errorf("ParseBillingTier(%q) = (%q, %v), want (%q, true)", raw, got, ok, raw)
 		}
 	}
-	// Case and surrounding spaces are normalized away.
 	got, ok := ParseBillingTier("  PAID\t")
 	if !ok || got != BillingTierPaid {
 		t.Errorf(`ParseBillingTier("  PAID\t") = (%q, %v), want (%q, true)`, got, ok, BillingTierPaid)
@@ -372,9 +351,6 @@ func TestParseBillingTier(t *testing.T) {
 }
 
 func TestNormalizeToolAccountLocalProvider(t *testing.T) {
-	// A local account declared with the endpoint's id as provider (the
-	// installations declaration) and one declared with "local" (the
-	// connector's accounts push) normalize to the same row.
 	byEndpoint := NormalizeToolAccount(ToolAccount{Provider: "ep0", Type: AccountTypeLocal, Key: "local:ep0:abc"})
 	byConnector := NormalizeToolAccount(ToolAccount{Provider: "local", Type: AccountTypeLocal, Key: "local:ep0:abc"})
 	if byEndpoint.Provider != LocalAccountProvider || byConnector.Provider != LocalAccountProvider {
@@ -383,11 +359,9 @@ func TestNormalizeToolAccountLocalProvider(t *testing.T) {
 	if byEndpoint.Provider != byConnector.Provider || byEndpoint.Type != byConnector.Type || byEndpoint.Key != byConnector.Key {
 		t.Fatalf("both declarations must normalize to the same account: %+v vs %+v", byEndpoint, byConnector)
 	}
-	// Case and blanks in the type do not hide a local account.
 	if got := NormalizeToolAccount(ToolAccount{Provider: "ep0", Type: " Local "}); got.Provider != LocalAccountProvider {
 		t.Fatalf("type %q normalized to provider %q, want %q", " Local ", got.Provider, LocalAccountProvider)
 	}
-	// Other account types keep their provider untouched.
 	sub := NormalizeToolAccount(ToolAccount{Provider: "mistral", Type: AccountTypeSubscription, Key: "sub:1"})
 	if sub.Provider != "mistral" {
 		t.Fatalf("subscription provider changed to %q", sub.Provider)

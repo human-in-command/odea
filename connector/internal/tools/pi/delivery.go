@@ -1,19 +1,15 @@
 package pi
 
-// The delivery: the queue and its skeleton live in the shared base
-// (tools/turnspine); what is tool-only stays here under its names.
-
 import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
 )
 
-// OpenDelivery: contract.Delivers.
 func (a *Agent) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	return turnspine.OpenDelivery(&a.Core, a, s, sig)
 }
 
-// DetailText: how pi delivers, one line without secret.
+// No secret in this line.
 func (a *Agent) DetailText() string {
 	if a.relaysTurns() {
 		return "by the machine connector: each message batch is one pi --mode rpc turn resuming the session " +

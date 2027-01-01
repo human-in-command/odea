@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestMachinesLaunchElsewhereMigration000042 upgrades a database in use: each owner's
-// oldest active machine may launch on the others, a machine added later may not, and what
-// the owner decides next survives a second run.
 func TestMachinesLaunchElsewhereMigration000042(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -74,7 +71,6 @@ func TestMachinesLaunchElsewhereMigration000042(t *testing.T) {
 		t.Fatalf("after a second run, set on %q, want newer", got)
 	}
 
-	// A new machine: the first of its owner may launch elsewhere, the next ones may not.
 	repo := postgres.NewMachineRepo(pool)
 	if m, err := repo.CreateMachine(ctx, domain.Machine{OwnerUserID: first, Name: "added"}); err != nil || m.LaunchesElsewhere {
 		t.Fatalf("a machine added to others = (%+v, %v), want it closed", m, err)

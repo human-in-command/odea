@@ -1,16 +1,6 @@
-// Answering from Odea a permission that Claude Code is waiting for
-// (docs/conception-permissions.md, part 2). The `PermissionRequest` hook calls
-// `odea cale claude permission` when the dialog appears; the hook shim passes
-// the request to the machine service (local socket), which declares it to Odea
-// and waits for the human's answer. The terminal dialog is shown at the same
-// time: the first answer counts (an answer at the terminal kills the hook,
-// SIGTERM — measured).
-//
-// The connector never decides. The hook shim only writes a decision if the
-// service returns the human's, for THIS input (fingerprint re-read); without it
-// (Odea down, silent, deadline, service absent, error), it outputs nothing, and
-// the dialog stays. Never "always allow": the output carries neither
-// `updatedPermissions` nor `updatedInput`.
+// The terminal dialog stays shown: the first answer counts (a terminal answer kills the hook with SIGTERM, measured).
+// The hook writes a decision only if the service returns the human's for this exact input; otherwise it outputs nothing.
+// Never "always allow": the output carries neither `updatedPermissions` nor `updatedInput`.
 package claude
 
 import (
@@ -31,29 +21,20 @@ import (
 )
 
 const (
-	// PermissionDeadline: beyond it, the request expires and the hook shim hands
-	// back control without a decision. Under the hook's `timeout`, so that the hook
-	// shim says so itself rather than being killed.
+	// Under the hook's `timeout`, so the shim hands control back itself instead of being killed.
 	PermissionDeadline = 55 * time.Minute
-	// PermissionHookTimeout: the `timeout` (s) set in Claude Code's settings for
-	// this hook — the deadline, plus the socket margin.
+	// Written as the hook's `timeout` in Claude Code's settings: the deadline plus the margin.
 	PermissionHookTimeout = 3600
-	// permissionMargin: the hook shim's wait beyond the deadline (the service hands
-	// back control at the deadline; the margin covers its withdrawal).
+	// Covers the service's withdrawal after the deadline.
 	permissionMargin = 30 * time.Second
-	// PermissionInputMax: the input passed to Odea, in bytes (64 KiB; 8 KiB
-	// before). The server's limit (`ENTREE_MAX`) is the same: beyond it, the input is
-	// sent cut and cannot be allowed from Odea.
+	// Must match the server's `ENTREE_MAX`: beyond it the input is sent cut and cannot be allowed from Odea.
 	PermissionInputMax = 65536
 )
 
-// formatDate: Odea's timestamp (UTC, to the microsecond).
 const formatDate = "2006-01-02T15:04:05.000000Z"
 
-// PermissionOptions: what the hook can return to Claude Code.
 var PermissionOptions = []string{"allow", "deny"}
 
-// placedPermissionRe: the Go hook shim of PermissionRequest.
 var placedPermissionRe = regexp.MustCompile(`(?:odea|agora)(\.exe)?["']? (cale|shim) claude permission`)
 
 type permissionDecision struct {
@@ -70,9 +51,7 @@ type permissionHookOutput struct {
 	HookSpecificOutput permissionHookSpecificOutput `json:"hookSpecificOutput"`
 }
 
-// AnswerPermission: contract.AnswersPermission — the output of the
-// `PermissionRequest` hook (official Claude Code API): `allow` (this time), or
-// `deny` with the reason, which the model reads.
+// Output of the `PermissionRequest` hook (official Claude Code API): `allow` for this time only, or `deny` with a reason the model reads.
 func (*Claude) AnswerPermission(allow bool, pattern string) []byte {
 	d := permissionDecision{Behavior: "allow"}
 	if !allow {
@@ -96,7 +75,6 @@ func (*Claude) AnswerPermission(allow bool, pattern string) []byte {
 	return []byte(s + "\n")
 }
 
-// AnswerPermissionCondition: Odea's PermissionRequest hook is set.
 func (c *Claude) AnswerPermissionCondition(*contract.LocalSession) string {
 	if !placedHook(c.root, "PermissionRequest", placedPermissionRe) {
 		return "Odea PermissionRequest hook missing from ~/.claude/settings.json (re-run odea install)"
@@ -104,7 +82,6 @@ func (c *Claude) AnswerPermissionCondition(*contract.LocalSession) string {
 	return ""
 }
 
-// requestID: 16 random bytes, in URL base64 (22 characters).
 func requestID() string {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
@@ -113,8 +90,6 @@ func requestID() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// textInput: the tool input as compact JSON (sorted keys, no HTML escaping),
-// as Odea will show it.
 func textInput(v any) (string, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -125,7 +100,6 @@ func textInput(v any) (string, error) {
 	return strings.TrimRight(buf.String(), "\n"), nil
 }
 
-// cutUTF8: at most `n` bytes, without cutting a character.
 func cutUTF8(s string, n int) string {
 	if len(s) <= n {
 		return s
@@ -137,10 +111,8 @@ func cutUTF8(s string, n int) string {
 	return s
 }
 
-// RequestFromHook: the request drawn from the PermissionRequest hook input
-// (`tool_name`, `tool_input`, `session_id`). Claude Code's
-// `permission_suggestions` are ignored. Beyond 64 KiB, the input is cut
-// (`InputTruncated`), the fingerprint remaining that of the whole input.
+// Claude Code's `permission_suggestions` are ignored.
+// Beyond 64 KiB the input is cut (`InputTruncated`); the fingerprint stays that of the whole input.
 func RequestFromHook(data claudeHookInput, now time.Time, id string) (contract.PermissionRequest, error) {
 	key := strings.TrimSpace(string(data.SessionID))
 	tool := strings.TrimSpace(string(data.ToolName))
@@ -176,9 +148,7 @@ type permissionServiceResponse struct {
 	Reason      flexString `json:"reason"`
 }
 
-// PermissionOutput: what the hook shim writes to the tool from the service's
-// answer; nil: nothing (the terminal dialog stays). A decision only holds for the
-// requested input (equal fingerprint); never "allow" for a cut input.
+// A decision only holds for the requested input (equal fingerprint): never "allow" for a cut input.
 func PermissionOutput(r contract.AnswersPermission, d contract.PermissionRequest, resp permissionServiceResponse) []byte {
 	if string(resp.InputSHA256) != d.InputSHA256 {
 		return nil
@@ -203,7 +173,7 @@ func (c *Claude) shimPermission(data claudeHookInput, env map[string]string, svc
 	}
 	key := strings.TrimSpace(string(data.SessionID))
 	if key == "" || svc.Unsubscribed(key) || nonInteractiveLaunch(env, c.machine) {
-		return 0 // a session Odea does not know: nothing to relay
+		return 0
 	}
 	sp, ok := svc.(contract.PermissionService)
 	if !ok {

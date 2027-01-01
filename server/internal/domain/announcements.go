@@ -8,7 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Refusal codes specific to team announcements.
 const (
 	CodeAnnouncementReserved     apiv3.RefusalCode = "annonce_reservee"
 	CodeAnnouncementListenOnly   apiv3.RefusalCode = "annonce_ecoute_seule"
@@ -23,8 +22,6 @@ const (
 // (threads.subject is limited to 200 characters).
 const AnnouncementSubjectMaxRunes = 200
 
-// AnnouncementTakeState carries what is needed to decide whether an
-// announcement can be taken.
 type AnnouncementTakeState struct {
 	MessageID   int64
 	AuthorAgent *int64
@@ -33,9 +30,7 @@ type AnnouncementTakeState struct {
 	ThreadState string
 }
 
-// DecideAnnouncementTake returns the refusal that stops a take, or nil. The
-// order is: deleted, withdrawn, thread no longer open, own announcement. The
-// caller settles "already taken" through the unique index on the current take.
+// Does not settle "already taken": the caller does, through the unique index on the current take.
 func DecideAnnouncementTake(a AnnouncementTakeState, volunteerAgentID int64) *Refusal {
 	switch {
 	case a.Deleted:
@@ -55,9 +50,6 @@ func DecideAnnouncementTake(a AnnouncementTakeState, volunteerAgentID int64) *Re
 	return nil
 }
 
-// AnnouncementLiaisonSubject builds the subject of the 1-1 thread opened on
-// take: "Announcement N" followed by the first non-empty line of the
-// announcement, bounded.
 func AnnouncementLiaisonSubject(messageID int64, content string) string {
 	head := fmt.Sprintf("Announcement %d", messageID)
 	line := ""

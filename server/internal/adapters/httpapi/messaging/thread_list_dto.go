@@ -19,10 +19,6 @@ type threadNextWakeupResponse = apiv3.ThreadNextWakeup
 
 type threadListParticipantResponse = apiv3.ThreadListParticipant
 
-// threadListParticipantToJSON renders one participant for the viewer: a
-// foreign owner's machine and repo are hidden, and a foreign agent shows only
-// its public name. handle is the participant's resolved handle; si is the
-// runtime row of its session, nil when it has none.
 func threadListParticipantToJSON(viewerUserID int64, p domain.ThreadParticipant, handle string, ident httpx.AgentIdentityRow, si *httpx.SessionRuntimeRow, messages int) threadListParticipantResponse {
 	repo := ident.Repo
 	if repo == "" {
@@ -84,8 +80,6 @@ func threadListParticipantToJSON(viewerUserID int64, p domain.ThreadParticipant,
 	return item
 }
 
-// setOwnedSessionQuadruplet adds the account of an own session: a blank value
-// stays absent.
 func setOwnedSessionQuadruplet(p *threadListParticipantResponse, toolAccountID *int64, provider, accountLabel string, model *string) {
 	if toolAccountID != nil && *toolAccountID > 0 {
 		p.ToolAccountID = httpx.PtrOf(*toolAccountID)
@@ -97,7 +91,6 @@ func setOwnedSessionQuadruplet(p *threadListParticipantResponse, toolAccountID *
 	}
 }
 
-// threadMarkToJSON renders the viewer's pin or mark on a thread.
 func threadMarkToJSON(kind string, note *string, pinnedAt time.Time) *threadMarkResponse {
 	return &threadMarkResponse{Kind: domain.ThreadMarkKind(kind), Note: note, Since: pinnedAt.UTC().Format(time.RFC3339Nano)}
 }

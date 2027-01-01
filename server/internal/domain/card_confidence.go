@@ -7,23 +7,14 @@ import (
 	"odea/shared/apiv3"
 )
 
-// CardConfidence is what a card keeps of the confidence and the stakes its author
-// gave. A card posted without a confidence keeps nothing: it is posted as before.
+// A card posted without a confidence keeps nothing: it is posted as before.
 type CardConfidence struct {
-	// Confidences holds one integer 0-100 per option, in option order; nil without a confidence.
 	Confidences []int
 	Stakes      apiv3.CardStakes
-	// ProjectFromSession: the card records the project of the posting session. Only a
-	// card with a confidence does, so a card without one changes nothing.
+	// Only a card with a confidence records it, so a card without one changes nothing.
 	ProjectFromSession bool
 }
 
-// CheckCardConfidence validates the raw --confidence and --stakes of a card and
-// returns what it keeps. rawConfidence is "96|3": one integer per option, in option
-// order. rawStakes is one value of apiv3.AllCardStakes(). optionCount is the number
-// of options, and recommended the zero-based index of the recommended option, or nil.
-// A malformed value is an invalid_field (422); a confidence without stakes is
-// stakes_required (409).
 func CheckCardConfidence(rawConfidence, rawStakes *string, optionCount int, recommended *int) (CardConfidence, error) {
 	if rawStakes != nil && !apiv3.CardStakes(*rawStakes).Valid() {
 		return CardConfidence{}, InvalidInput(
@@ -91,8 +82,6 @@ func CheckCardConfidence(rawConfidence, rawStakes *string, optionCount int, reco
 	}, nil
 }
 
-// parseCardConfidence reads "96|3" into one integer per option. Each part is one to
-// three digits, with no sign and no other character, and at most 100.
 func parseCardConfidence(raw string) ([]int, bool) {
 	parts := strings.Split(raw, "|")
 	out := make([]int, 0, len(parts))

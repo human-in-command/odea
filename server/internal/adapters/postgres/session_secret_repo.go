@@ -12,19 +12,16 @@ import (
 
 var _ ports.SessionSecrets = (*SessionSecretRepo)(nil)
 
-// SessionSecretRepo stores the hash of a session's secret. The hash is written
-// at most once: an existing hash is never replaced or erased. Only the hash
-// reaches this layer, never the secret.
+// The hash is written at most once: an existing hash is never replaced or erased.
+// Only the hash reaches this layer, never the secret.
 type SessionSecretRepo struct {
 	pool *pgxpool.Pool
 }
 
-// NewSessionSecretRepo returns a SessionSecretRepo backed by pool.
 func NewSessionSecretRepo(pool *pgxpool.Pool) *SessionSecretRepo {
 	return &SessionSecretRepo{pool: pool}
 }
 
-// SetSecretHashIfEmpty implements session.SessionSecrets.
 func (r *SessionSecretRepo) SetSecretHashIfEmpty(ctx context.Context, sessionID int64, hash domain.SessionSecretHash) (bool, error) {
 	if hash == "" {
 		return false, fmt.Errorf("set session secret hash: %w", domain.ErrInvalidInput)

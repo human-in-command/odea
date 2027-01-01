@@ -48,7 +48,6 @@ func TestEncodeDecodeEventEnvelope(t *testing.T) {
 		t.Fatalf("round-trip mismatch: got %+v", ev)
 	}
 
-	// Oversized payload must fail with ErrPayloadTooLarge.
 	huge := eventEnvelope{
 		Type:       "too_big",
 		Payload:    bytes.Repeat([]byte("x"), 7000), // base64 expands > 9000 bytes

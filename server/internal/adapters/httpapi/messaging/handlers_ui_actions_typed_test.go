@@ -8,7 +8,6 @@ import (
 
 // The posted message keeps the exact JSON contract of the previous untyped literal.
 func TestUIPostedMessageJSONContract(t *testing.T) {
-	// Posted message: nulls for the author's absent session fields.
 	msg := uiPostMessageResponse{
 		Message: uiPostedMessage{
 			ID: 5, ThreadID: 9, Kind: "message",

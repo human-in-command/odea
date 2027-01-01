@@ -1,7 +1,7 @@
 package zcode
 
-// the exhausted GLM plan — FAKE engine, never the real binary. The plan is not a
-// holding failure: no error pause, wake-ups wait for the resume time.
+// The exhausted GLM plan is not a holding failure: no error pause;
+// wake-ups wait for the resume time.
 
 import (
 	"fmt"
@@ -13,8 +13,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// planError: the real standard error of the 429 (form recorded in the machine's
-// .err files), resume announced at `reprise` (China time).
+// The real 429 of the GLM plan (form recorded in the .err files); the resume
+// is announced in China time.
 func planError(resumed time.Time) string {
 	r := resumed.In(chinaZone).Format("2006-01-02 15:04:05")
 	return fmt.Sprintf(`ZCode Built-in skipped (not-due)
@@ -35,7 +35,7 @@ Error: Turn execution failed (traceId: 4f15f59e)
 
 func TestPlanResume(t *testing.T) {
 	now := time.Date(2026, 10, 5, 18, 1, 9, 0, time.UTC)
-	// the announced time, in UTC+8: 02:34:28 on the 06th = 18:34:28 UTC on the 05th
+	// Announced in UTC+8: 02:34:28 on the 06th = 18:34:28 UTC on the 05th.
 	raw := planError(time.Date(2026, 10, 5, 18, 34, 28, 0, time.UTC))
 	r, ok := PlanResume(raw, now)
 	if !ok || !r.Equal(time.Date(2026, 10, 5, 18, 34, 28, 0, time.UTC)) {
@@ -56,8 +56,8 @@ func TestPlanResume(t *testing.T) {
 	if !ok || r.Sub(now) != defaultPlanPause {
 		t.Fatalf("défaut : %v %v", r, ok)
 	}
-	// negative proofs: a stale error (time passed), and "1308" occurrences that are not
-	// a business code (cookie, processing time)
+	// 1308 is the plan's business code only: the same digits in a cookie or
+	// a processing time are not it.
 	if _, ok := PlanResume(planError(now.Add(-time.Minute)), now); ok {
 		t.Fatal("une reprise déjà passée n'est pas un forfait épuisé")
 	}
@@ -98,8 +98,6 @@ func (j *testJournal) with(pattern string) int {
 	return n
 }
 
-// Positive proof (holding): a plan 429 → a single attempt, none before the time,
-// neither holding failure nor loss; after the resume, the message goes out.
 func TestPlanHoldSingleAttempt(t *testing.T) {
 	fake := newFakeEngine()
 	resumed := time.Now().Add(2 * time.Hour).Truncate(time.Second)
@@ -146,8 +144,6 @@ func TestPlanHoldSingleAttempt(t *testing.T) {
 	}
 }
 
-// Negative proof: an ordinary failure keeps the short 15 s pause and the
-// conversation retries holding; no suspension.
 func TestOrdinaryFailureKeepsShortPause(t *testing.T) {
 	fake := newFakeEngine()
 	fake.turnFailure = "Error: Turn execution failed (traceId: x)"

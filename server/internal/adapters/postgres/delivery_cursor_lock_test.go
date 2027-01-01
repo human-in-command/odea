@@ -12,9 +12,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestDeliveryCursorLockLetsASessionBeNamed checks #2188: an open cursor advance
-// does not block the rows that name its session, so a reaction cannot deadlock
-// with a batch of acknowledgements, and two advances still wait for each other.
+// Guards #2188: an open cursor advance must not block the rows naming its session, or a reaction can deadlock with a batch of acknowledgements.
 // A short lock_timeout turns a wait into an error.
 func TestDeliveryCursorLockLetsASessionBeNamed(t *testing.T) {
 	pool, _ := startTestPostgres(t)
@@ -64,7 +62,6 @@ func TestDeliveryCursorLockLetsASessionBeNamed(t *testing.T) {
 		t.Fatalf("write message: %v", err)
 	}
 
-	// transaction runs fn in its own transaction, apart from any already open.
 	transaction := func(fn func(context.Context) error) error {
 		return tx.WithinTx(ctx, func(txCtx context.Context) error {
 			if _, err := postgres.QuerierFromContext(txCtx, pool).Exec(txCtx, `SET LOCAL lock_timeout = '2s'`); err != nil {
@@ -85,8 +82,6 @@ func TestDeliveryCursorLockLetsASessionBeNamed(t *testing.T) {
 		return err
 	}
 
-	// A batch holds the author while a reaction holds the reactor; each then
-	// asks for the other's session, and both commit.
 	err = transaction(func(batch context.Context) error {
 		if _, err := advance(batch, author.ID, messageID); err != nil {
 			return err
@@ -107,7 +102,6 @@ func TestDeliveryCursorLockLetsASessionBeNamed(t *testing.T) {
 		t.Fatalf("reaction during a batch: %v", err)
 	}
 
-	// Two advances of one session still wait for each other.
 	err = transaction(func(first context.Context) error {
 		if _, err := advance(first, author.ID, messageID+10); err != nil {
 			return err

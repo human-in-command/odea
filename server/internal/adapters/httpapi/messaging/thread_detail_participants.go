@@ -47,7 +47,6 @@ type detailSessionFields struct {
 	presenceAt     *string
 }
 
-// sortedThreadParticipants orders the participants by handle, then by id.
 func sortedThreadParticipants(parts []domain.ThreadParticipant, agentsMap map[int64]httpx.AgentIdentityRow) []domain.ThreadParticipant {
 	sorted := make([]domain.ThreadParticipant, len(parts))
 	copy(sorted, parts)
@@ -62,7 +61,6 @@ func sortedThreadParticipants(parts []domain.ThreadParticipant, agentsMap map[in
 	return sorted
 }
 
-// participantOwnerIDs lists the owners of the participants.
 func participantOwnerIDs(parts []domain.ThreadParticipant, agentsMap map[int64]httpx.AgentIdentityRow) []int64 {
 	ids := make([]int64, 0, len(parts))
 	for _, p := range parts {
@@ -77,8 +75,6 @@ func participantOwnerIDs(parts []domain.ThreadParticipant, agentsMap map[int64]h
 	return ids
 }
 
-// participants renders the participants (the gateways left out) and tells
-// whether the viewer is one of them and, for a session, how it takes part.
 func (b *detailParticipantsBuilder) participants(sorted []domain.ThreadParticipant) (parts []threadDetailParticipantResponse, meParticipant bool, callerMe threadCallerResponse, humanPartIDs []int64) {
 	parts = make([]threadDetailParticipantResponse, 0, len(sorted))
 	callerExactSessionMatch := false
@@ -109,7 +105,6 @@ func (b *detailParticipantsBuilder) participants(sorted []domain.ThreadParticipa
 	return parts, meParticipant, callerMe, humanPartIDs
 }
 
-// participant renders one participant for the viewer; false for a gateway.
 func (b *detailParticipantsBuilder) participant(p domain.ThreadParticipant) (threadDetailParticipantResponse, bool) {
 	ident := b.agentsMap[p.AgentID]
 	handle := ident.Handle
@@ -198,8 +193,6 @@ func (b *detailParticipantsBuilder) participant(p domain.ThreadParticipant) (thr
 	return resp, true
 }
 
-// applyOwnedSession adds the account of an own participant's session: its tool
-// account, provider and account label, each only when set.
 func (b *detailParticipantsBuilder) applyOwnedSession(resp *threadDetailParticipantResponse, p domain.ThreadParticipant) {
 	if p.SessionID == nil {
 		return
@@ -215,9 +208,8 @@ func (b *detailParticipantsBuilder) applyOwnedSession(resp *threadDetailParticip
 	resp.AccountLabel = strings.TrimSpace(si.AccountLabel)
 }
 
-// maskForeign hides from the viewer what a foreign agent's participant must not
-// show: its handle, session code, capabilities, metrics, model, effort,
-// level and warning, and its name, replaced by its public one.
+// Hides from the viewer what a foreign agent must not show, and replaces its name by its public
+// one.
 func (b *detailParticipantsBuilder) maskForeign(resp *threadDetailParticipantResponse, ident httpx.AgentIdentityRow) {
 	resp.Handle = nil
 	resp.SessionCode = nil
@@ -238,8 +230,6 @@ func (b *detailParticipantsBuilder) maskForeign(resp *threadDetailParticipantRes
 	}
 }
 
-// applyHandoff says whether a participant's session is hibernated; a foreign
-// agent only shows the state.
 func (b *detailParticipantsBuilder) applyHandoff(resp *threadDetailParticipantResponse, p domain.ThreadParticipant, foreignAgent bool) {
 	if p.SessionID == nil {
 		return
@@ -256,8 +246,6 @@ func (b *detailParticipantsBuilder) applyHandoff(resp *threadDetailParticipantRe
 	resp.Handoff = &h
 }
 
-// addedBy is who added a participant: the creator of the thread, unless the
-// participant is the creator.
 func (b *detailParticipantsBuilder) addedBy(p domain.ThreadParticipant) *string {
 	if p.Role == "creator" || b.th.CreatedByHandle == "" {
 		return nil
@@ -269,8 +257,6 @@ func (b *detailParticipantsBuilder) addedBy(p domain.ThreadParticipant) *string 
 	return &ab
 }
 
-// sessionFields reads what a participant's session says: its code, role, model,
-// presence, answer, capabilities, metrics and level.
 func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, ident httpx.AgentIdentityRow) detailSessionFields {
 	var f detailSessionFields
 	if p.SessionID == nil {
@@ -353,8 +339,6 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 	return f
 }
 
-// addHumanPresence gives the human participants their presence and the time of
-// their last message in the thread.
 func (h *Handler) addHumanPresence(ctx context.Context, viewerUserID, threadID int64, now time.Time, parts []threadDetailParticipantResponse, humanPartIDs []int64) {
 	if len(humanPartIDs) == 0 {
 		return

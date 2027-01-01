@@ -1,12 +1,6 @@
-// The acknowledgement on actual entry (contract.Entered) and the turn in
-// progress (contract.CurrentTurn) of a served Claude Code session.
-//
-// A message dropped into the live channel enters at once (attested in the
-// transcript). A message put on hold on the machine (claude-attente/, dead
-// conversation or one busy with a resume turn) only enters when it reaches the
-// session: the successful end of the turn that carried it (turnEnd), the
-// successful background wake-up, or vider (the channel came back). Until then, it
-// stays "delivered, not read" in Odea: the acknowledgement has not been sent.
+// A message dropped into the live channel enters at once (attested in the transcript).
+// A held message enters only when it reaches the session: the successful end of its turn, a successful background wake-up, or the channel's return (`vider`).
+// Until then, no acknowledgement.
 package claude
 
 import (
@@ -122,7 +116,7 @@ func (l *claudeDelivery) CurrentTurn() (string, time.Time, bool) {
 	}
 	pid, start := r.PID, r.Start
 	if r.turnAt.IsZero() {
-		r.turnAt = time.Now() // turn from before a restart of the connector
+		r.turnAt = time.Now()
 	}
 	at := r.turnAt
 	c.lmu.Unlock()

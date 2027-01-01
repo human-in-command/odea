@@ -20,8 +20,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// -- real start (detached relay on Linux, otherwise direct pipes) -------------------------
-
 var acpRelaySeq atomic.Uint64
 
 func shortACPHash(s string) string {
@@ -106,8 +104,6 @@ func removeRelayFiles(socket, errs, relayJournal string) {
 	}
 }
 
-// cleanOrphanEngineFiles removes leftover .sock/.err/.relais.log files in
-// gemini-moteurs that no active or starting relay owns (#2549).
 func (a *Agent) cleanOrphanEngineFiles() {
 	d := a.acpEnginesFolder()
 	entries, err := os.ReadDir(d)
@@ -150,9 +146,6 @@ func (a *Agent) cleanOrphanEngineFiles() {
 	}
 }
 
-// startRealACP: starts an `agy acp` server — through a detached relay outside
-// the service's cgroup on Linux when possible (it survives restarts of the
-// connector), otherwise through direct pipes in its own process group.
 func (a *Agent) startRealACP(cfg acpConfig) (acpEngine, *persistedACPRelay, error) {
 	argv, err := ACPCommand(cfg.Binary, cfg.Args)
 	if err != nil {

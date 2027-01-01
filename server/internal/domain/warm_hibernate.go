@@ -8,15 +8,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Warm hibernation defaults and validation bounds.
 const (
 	WarmHibernateDefaultEnabled  = false
 	WarmHibernateMaxAbandons     = 2
 	WarmHibernateAbandonCooldown = time.Hour
 )
 
-// WarmHibernateSettings holds the per-owner configuration for warm hibernation
-// of idle sessions.
 type WarmHibernateSettings struct {
 	Enabled          bool
 	IdleMinutes      int
@@ -47,8 +44,6 @@ func (s WarmHibernateSettings) EffectiveContextMin() int {
 	return s.ContextMin
 }
 
-// EffectiveFallbackRequests returns the configured fallback request floor or
-// the default when nil/non-positive.
 func (s WarmHibernateSettings) EffectiveFallbackRequests() int {
 	if s.FallbackRequests != nil && *s.FallbackRequests > 0 {
 		return *s.FallbackRequests
@@ -56,8 +51,6 @@ func (s WarmHibernateSettings) EffectiveFallbackRequests() int {
 	return apiv3.WarmHibernateDefaultFallbackRequests
 }
 
-// EffectiveFallbackTokens returns the configured fallback cumulative token
-// floor or the default when nil/non-positive.
 func (s WarmHibernateSettings) EffectiveFallbackTokens() int64 {
 	if s.FallbackTokens != nil && *s.FallbackTokens > 0 {
 		return *s.FallbackTokens
@@ -65,9 +58,6 @@ func (s WarmHibernateSettings) EffectiveFallbackTokens() int64 {
 	return apiv3.WarmHibernateDefaultFallbackTokens
 }
 
-// ValidateWarmHibernateSettingsUpdate validates optional operator setting
-// overrides for warm hibernation, returning a structured 422 error on the first
-// out-of-range value.
 func ValidateWarmHibernateSettingsUpdate(idleMinutes, contextMin, fallbackRequests *int, fallbackTokens *int64) error {
 	if idleMinutes != nil && (*idleMinutes < apiv3.WarmHibernateMinIdleMinutes || *idleMinutes > apiv3.WarmHibernateMaxIdleMinutes) {
 		return InvalidInput(
@@ -104,42 +94,34 @@ func ValidateWarmHibernateSettingsUpdate(idleMinutes, contextMin, fallbackReques
 	return nil
 }
 
-// WarmHibernateCandidate describes the observable state of a live session
-// evaluated for warm hibernation.
 type WarmHibernateCandidate struct {
-	SessionID           int64
-	SessionEnded        bool
-	LaunchedByAgora     bool
-	HasActiveHandoff    bool
-	AlreadyRelayed      bool
-	HasPendingTerminate bool
-	HasOpenThread       bool
-	InTurn              bool
-	// DeliverySkipReason: when non-empty, delivery to this session is not
-	// possible right now (WarmHibernateDeliverySkipReason); hibernation waits.
+	SessionID                int64
+	SessionEnded             bool
+	LaunchedByAgora          bool
+	HasActiveHandoff         bool
+	AlreadyRelayed           bool
+	HasPendingTerminate      bool
+	HasOpenThread            bool
+	InTurn                   bool
 	DeliverySkipReason       string
 	AbandonedHibernateCount  int
 	LastAbandonedHibernateAt *time.Time
 	LastActivityAt           time.Time
-	MetricNature             string // "fill", "cumulative", or ""
+	MetricNature             string
 	ContextUsed              *int
 	TokensRequestCount       *int
-	ActivityCumulativeToks   int64 // SUM(input_tokens + output_tokens + cache_write_tokens) since started_at
+	ActivityCumulativeToks   int64
 }
 
-// WarmHibernateDecision is the pure result of evaluating a session for warm
-// hibernation.
 type WarmHibernateDecision struct {
 	Eligible         bool
 	SkipReason       string
-	FloorKind        string // "fill", "fallback_requests", or "fallback_tokens"
+	FloorKind        string
 	Reason           string
 	TriggerContext   *int
 	TriggerThreshold *int
 }
 
-// EvaluateWarmHibernate decides whether a session should trigger a warm
-// hibernation handoff at time now.
 func EvaluateWarmHibernate(settings WarmHibernateSettings, cand WarmHibernateCandidate, now time.Time) WarmHibernateDecision {
 	if !settings.Enabled {
 		return WarmHibernateDecision{SkipReason: "disabled"}
@@ -179,7 +161,6 @@ func EvaluateWarmHibernate(settings WarmHibernateSettings, cand WarmHibernateCan
 		return WarmHibernateDecision{SkipReason: "not_idle_enough"}
 	}
 
-	// Reliable fill gauge: trust context_used directly without falling back.
 	if strings.EqualFold(strings.TrimSpace(cand.MetricNature), "fill") && cand.ContextUsed != nil {
 		ctxMin := settings.EffectiveContextMin()
 		if *cand.ContextUsed >= ctxMin {
@@ -196,7 +177,6 @@ func EvaluateWarmHibernate(settings WarmHibernateSettings, cand WarmHibernateCan
 		return WarmHibernateDecision{SkipReason: "below_floor"}
 	}
 
-	// Fallback floor for tools without a reliable fill gauge (including ZDR tools).
 	reqFloor := settings.EffectiveFallbackRequests()
 	if cand.TokensRequestCount != nil && *cand.TokensRequestCount >= reqFloor {
 		return WarmHibernateDecision{
@@ -218,9 +198,7 @@ func EvaluateWarmHibernate(settings WarmHibernateSettings, cand WarmHibernateCan
 	return WarmHibernateDecision{SkipReason: "below_floor"}
 }
 
-// WarmHibernateDeliverySkipReason reports why delivery to a session is not
-// possible right now, mirroring the delivery contract of the connector
-// runtime; empty when the session is deliverable.
+// It mirrors the delivery contract of the connector runtime: the two must agree.
 func WarmHibernateDeliverySkipReason(st DeliverySessionState) string {
 	switch {
 	case st.EndedAt != nil:

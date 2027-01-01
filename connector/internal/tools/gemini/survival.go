@@ -1,15 +1,8 @@
 package gemini
 
-// Survival of `agy acp` servers across a restart of the connector, then
-// re-adoption at the next start.
-//
-// On Linux, the `agora __relais-gemini` relay starts in a systemd scope
-// (machine.OutsideService), outside the service's group. Its pid, start time and
-// those of its `agy acp` engine are persisted. At restart, the socket is only
-// re-adopted if both processes are still alive with the same start time.
-//
-// A turn that is not detached (outside a Linux scope) counts in TurnsInFlight:
-// `mettre-a-jour` waits for its end before restarting the connector.
+// On Linux the relay runs in its own systemd scope (outside the service group), so it survives a restart: its pid and start time,
+// and those of `agy acp`, are persisted; the socket is re-adopted only if both still run with the same start time.
+// A turn outside a Linux scope counts in TurnsInFlight: `mettre-a-jour` waits for it before restarting.
 
 import (
 	"io"
@@ -31,10 +24,7 @@ func (a *Agent) alive(pid int, start string) bool {
 	return start != "" && seen != "" && start == seen
 }
 
-// turnBusy: a turn of this conversation is still running (ACP prompt in flight
-// or first turn not finished yet). An `agy acp` server at rest, or running a
-// `run_command` background task outside `session/prompt`, is NOT busy: it accepts
-// the next `session/prompt` at once.
+// An `agy acp` server at rest, or running a background task outside `session/prompt`, is not busy: it takes the next `session/prompt` at once.
 func (a *Agent) turnBusy(c *conversation) bool {
 	if c == nil || c.Terminated {
 		return false
@@ -76,14 +66,10 @@ func (a *Agent) TurnsInFlight() []string {
 	return out
 }
 
-// ResumeTurns: contract.ResumesTurns — re-adopts the `agy acp` servers held by
-// relay when the connector starts.
 func (a *Agent) ResumeTurns() {
 	a.resumeACPRelay()
 }
 
-// acknowledgeMessages: these identifiers were carried by a re-adopted prompt. The
-// delivery acknowledges them; they leave the state.
 func (a *Agent) acknowledgeMessages(c *conversation, ids []string) {
 	clean := make([]string, 0, len(ids))
 	seen := map[string]bool{}
@@ -106,8 +92,6 @@ func (a *Agent) acknowledgeMessages(c *conversation, ids []string) {
 	}
 }
 
-// resumeAcks: the persisted identifiers move into the entries (the
-// deliverer's acknowledgement), and leave the queue and the state.
 func (l *agentDelivery) resumeAcks() {
 	a := l.tool
 	a.mu.Lock()
@@ -147,7 +131,6 @@ func (l *agentDelivery) resumeAcks() {
 	}
 }
 
-// removeAck: the identifier was handed to the deliverer, it leaves the state.
 func (a *Agent) removeAck(key, id string) {
 	a.mu.Lock()
 	c := a.convs[key]
@@ -184,7 +167,6 @@ func (a *Agent) alreadyAcked(key, id string) bool {
 	return false
 }
 
-// readQueue: the end of the file, at most max bytes. Missing file: "".
 func readQueue(path string, max int) string {
 	if path == "" {
 		return ""

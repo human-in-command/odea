@@ -10,10 +10,8 @@ import (
 
 const maxAvailableModelsInMessage = 25
 
-// CheckModelRequiresTool refuses a launch that names an explicit model without
-// naming its tool (empty or "auto"). A model identifier only exists within a
-// tool's catalog on the target machine; omitting the tool would require
-// guessing which tool owns the model.
+// A model identifier only exists within a tool's catalog on the target machine:
+// omitting the tool would mean guessing which tool owns the model.
 func CheckModelRequiresTool(tool, model string) *Refusal {
 	if IsToolOwnPick(model) {
 		return nil
@@ -30,9 +28,6 @@ func CheckModelRequiresTool(tool, model string) *Refusal {
 	)
 }
 
-// ExtractDeclaredModelIDs parses declared model identifiers from an
-// installation's JSON capabilities payload, supporting both
-// {"models": [{"id": "..."}]} and {"models": ["..."]}.
 func ExtractDeclaredModelIDs(rawCaps []byte) []string {
 	if len(rawCaps) == 0 {
 		return nil
@@ -46,8 +41,6 @@ func ExtractDeclaredModelIDs(rawCaps []byte) []string {
 	return ExtractDeclaredModelIDsFromArray(capDoc.Models)
 }
 
-// ExtractDeclaredModelIDsFromArray parses model identifiers from a JSON array
-// of strings or {"id": "..."} objects.
 func ExtractDeclaredModelIDsFromArray(rawArray []byte) []string {
 	if len(rawArray) == 0 {
 		return nil
@@ -77,9 +70,6 @@ func ExtractDeclaredModelIDsFromArray(rawArray []byte) []string {
 	return out
 }
 
-// InstallationDeclaresCatalog reports whether inst declares a model catalog
-// (either in installation_accounts.models or in capabilities.models, including
-// an explicit empty array).
 func InstallationDeclaresCatalog(inst Installation) bool {
 	for _, ia := range inst.Accounts {
 		if len(ExtractDeclaredModelIDsFromArray(ia.Models)) > 0 {
@@ -95,8 +85,6 @@ func InstallationDeclaresCatalog(inst Installation) bool {
 	return len(doc.Models) > 0 && json.Unmarshal(doc.Models, &list) == nil
 }
 
-// installationAccountModelsComplete reports whether inst has bound accounts
-// with authoritative per-account model lists.
 func installationAccountModelsComplete(inst Installation) bool {
 	if len(inst.Accounts) == 0 {
 		return false
@@ -116,9 +104,6 @@ func installationAccountModelsComplete(inst Installation) bool {
 	return allWithModels && ParallelAccountsOfInstallation(inst) == ParallelAccountsYes
 }
 
-// InstallationAvailableModels returns the concrete model identifiers declared
-// by inst (deduplicated case-insensitively, preserving declaration order,
-// excluding tool-own-pick sentinels such as "auto" and "default").
 func InstallationAvailableModels(inst Installation) []string {
 	var rawIDs []string
 	if installationAccountModelsComplete(inst) {
@@ -147,9 +132,6 @@ func InstallationAvailableModels(inst Installation) []string {
 	return out
 }
 
-// MatchInstallationModel resolves modelID against the models declared by inst.
-// When modelID carries an explicit provider prefix (e.g. "localbox/qwen4-35b-a3b"),
-// bare-name fallback never crosses to a different provider prefix.
 func MatchInstallationModel(inst Installation, modelID string) (string, bool) {
 	return matchModelIDInList(InstallationAvailableModels(inst), modelID)
 }
@@ -210,8 +192,6 @@ func hasRequiredModelPrefix(idLow, reqPrefix string) bool {
 	return idSlash > 0 && idLow[:idSlash] == reqPrefix
 }
 
-// ModelNotInToolCatalogRefusal builds a deterministic 422 refusal when modelID
-// is not offered by tool on machineName, listing the tool's available models.
 func ModelNotInToolCatalogRefusal(machineName, tool, modelID string, available []string) *Refusal {
 	var why, whatToDo string
 	if len(available) > 0 {
@@ -240,9 +220,6 @@ func ModelNotInToolCatalogRefusal(machineName, tool, modelID string, available [
 	return ref
 }
 
-// ModelNotServedByAccountRefusal builds the 422 refusal for a model that tool offers on
-// machineName but that none of the owner's accounts serves (no subscription declared for the
-// tool on that machine, or one that does not carry this model).
 func ModelNotServedByAccountRefusal(machineName, tool, modelID string) *Refusal {
 	return InvalidInput(
 		apiv3.CodeInvalidField,

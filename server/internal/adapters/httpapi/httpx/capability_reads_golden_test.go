@@ -6,7 +6,6 @@ import (
 	"odea/server/internal/testgolden"
 )
 
-// What the session views read of stored capability documents, well formed or not.
 func TestSessionCapabilityReadsGolden(t *testing.T) {
 	t.Parallel()
 	docs := map[string]string{

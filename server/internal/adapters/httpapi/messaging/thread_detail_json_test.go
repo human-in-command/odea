@@ -11,10 +11,7 @@ import (
 	"time"
 )
 
-// TestThreadDetailJSONWireShape pins the participants of a thread (own and
-// foreign agents, humans, sessions ended or unknown, hibernated), a wakeup, the
-// invitations and the key set of the thread itself. The expected strings were
-// produced by the map-based encoder before these became typed structs.
+// Pins the thread detail wire shape. Expected strings come from the former map-based encoder.
 func TestThreadDetailJSONWireShape(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	ended := now.Add(-time.Hour)

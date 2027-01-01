@@ -21,8 +21,6 @@ func OptNull[T any]() OptionalNull[T] { return apiv3.OptNull[T]() }
 
 func OptPtr[T any](p *T) OptionalNull[T] { return apiv3.OptPtr(p) }
 
-// DecodeJSONStringPtr decodes a JSON string into *string, returning nil for
-// empty, null, or non-string values.
 func DecodeJSONStringPtr(raw json.RawMessage) *string {
 	if len(raw) == 0 {
 		return nil
@@ -34,8 +32,6 @@ func DecodeJSONStringPtr(raw json.RawMessage) *string {
 	return s
 }
 
-// DecodeStringSlice decodes a JSON array of strings per element, returning a
-// non-nil empty slice when raw is empty, null, or invalid.
 func DecodeStringSlice(raw []byte) []string {
 	if len(raw) == 0 {
 		return []string{}
@@ -54,9 +50,6 @@ func DecodeStringSlice(raw []byte) []string {
 	return out
 }
 
-// DerefStrPtr is shared by the UI handlers of several files (quotas, pulse,
-// machines, content…): it lives here, in one small named file, not in whichever
-// handler file happened to be split first.
 func DerefStrPtr(p *string) string {
 	if p == nil {
 		return ""
@@ -64,12 +57,8 @@ func DerefStrPtr(p *string) string {
 	return *p
 }
 
-// PtrOf returns a pointer to v; it fills the nullable pointer fields of the
-// typed UI payloads without a nil-check at each site.
 func PtrOf[T any](v T) *T { return &v }
 
-// NullableStrPtr is the typed twin of nullableString: "" becomes a nil *string,
-// which encodes to null on a key that is always present.
 func NullableStrPtr(s string) *string {
 	if s == "" {
 		return nil
@@ -77,10 +66,6 @@ func NullableStrPtr(s string) *string {
 	return &s
 }
 
-// NullableTimeStr is the typed twin of nullableTime: nil stays nil, otherwise
-// the RFC3339Nano text, so dates on the wire keep their exact text form.
-// nullableTimeStr is the typed twin of nullableTime: nil stays nil, otherwise
-// the RFC3339Nano text, so dates on the wire keep their exact text form.
 func NullableTimeStr(t *time.Time) *string {
 	if t == nil {
 		return nil
@@ -89,10 +74,8 @@ func NullableTimeStr(t *time.Time) *string {
 	return &s
 }
 
-// CanonicalRawJSON decodes raw JSON into any and re-encodes it, preserving
-// alphabetical map key order, compact whitespace, and float64 formatting;
-// invalid, empty, or JSON-null input returns nil so omitempty fields stay
-// absent instead of rendering "null".
+// Invalid, empty or JSON-null input returns nil, so omitempty fields stay absent instead of
+// rendering null.
 func CanonicalRawJSON(raw []byte) json.RawMessage {
 	if len(raw) == 0 {
 		return nil
@@ -177,7 +160,6 @@ func QueryInt(r *http.Request, key string, fallback int) int {
 	return n
 }
 
-// TimeTextOrNil is the typed twin of formatTimePtr: the RFC 3339 text, or nil.
 func TimeTextOrNil(t *time.Time) *string {
 	if t == nil {
 		return nil
@@ -185,7 +167,6 @@ func TimeTextOrNil(t *time.Time) *string {
 	return PtrOf(t.UTC().Format(time.RFC3339Nano))
 }
 
-// TextOrNil is the typed twin of emptyToNil: the text, or nil when it is empty.
 func TextOrNil(s string) *string {
 	if s == "" {
 		return nil
@@ -208,10 +189,8 @@ func OptionalString(s string) *string {
 	return &s
 }
 
-// StoredJSON returns a stored JSON value as it goes on the wire, or nil (null)
-// when it is empty, null or not valid JSON. The value is decoded and encoded
-// again, so object keys come out sorted and compact, as the former decoded-value
-// field wrote them; HTML stays unescaped, like WriteJSON.
+// Keys come out sorted and compact, as the former field wrote them; HTML stays unescaped, like
+// WriteJSON.
 func StoredJSON(raw []byte) json.RawMessage {
 	if len(raw) == 0 {
 		return nil
@@ -238,8 +217,6 @@ func FirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-// RawJSONOrNull marshals a pointer or optional value preserving the
-// present-as-null encoding of the previous untyped payloads.
 func RawJSONOrNull(v any) json.RawMessage {
 	b, _ := json.Marshal(v)
 	return b

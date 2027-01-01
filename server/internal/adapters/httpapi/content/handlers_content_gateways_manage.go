@@ -13,10 +13,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// --- Gateways: creation, approval, rejection, listing, revocation, extension, rearming ---
-
-// --- Gateways ---
-
 func (h *Handler) handleCreateGateway(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
@@ -50,8 +46,6 @@ func (h *Handler) handleCreateGateway(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, h.gatewayWithCodeJSON(r, res))
 }
 
-// gatewayWithCodeJSON renders a freshly created gateway with its one-time code,
-// the entry link, the ready-to-send message, and the Markdown API guide.
 func (h *Handler) gatewayWithCodeJSON(r *http.Request, res contentapp.CreateGatewayResult) gatewayResponse {
 	return gatewayWithEntryLink(h.gatewayToJSON(res.Gateway, h.deps.Clock.Now().UTC()), res.Code, h.entryBaseURL(r))
 }
@@ -337,8 +331,8 @@ func (h *Handler) handleGetGatewayDocument(w http.ResponseWriter, r *http.Reques
 	})
 }
 
-// CheckGatewayHTTPS enforces HTTPS on guest gateway endpoints for public clients
-// while allowing TLS, X-Forwarded-Proto: https, loopback, and private LAN requests.
+// Enforces HTTPS on guest gateway endpoints for public clients; TLS, X-Forwarded-Proto: https,
+// loopback and private LAN requests pass.
 func CheckGatewayHTTPS(r *http.Request) error {
 	if r == nil {
 		return nil

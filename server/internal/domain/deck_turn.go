@@ -1,26 +1,17 @@
 package domain
 
-// DeckTurnInput is what decides whose move a deck waits for. Filed is true when the
-// human filed the deck: it asks nothing more of anyone.
 type DeckTurnInput struct {
-	State    DeckState
-	Round    int
-	Audience string
-	Archived bool
-	Filed    bool
-	// AsksDecision: a live panel offers choices to the human.
+	State        DeckState
+	Round        int
+	Audience     string
+	Archived     bool
+	Filed        bool
 	AsksDecision bool
-	// FollowUp: the last feedback asks the author to come back (an open human remark, or
-	// a choice that sends the panel back).
-	FollowUp   bool
-	Unanswered bool
+	FollowUp     bool
+	Unanswered   bool
 }
 
-// DeckTurnOf says whose move a deck waits for, the one rule screens and API read:
-//   - human: a deck delivered to the human asks at least one decision, and the human
-//     has not answered its current round;
-//   - agent: the last feedback asks for a follow-up and no newer round is ready;
-//   - none: otherwise (read-only deck, agents-only deck, filed, archived, no follow-up).
+// The one rule that screens and the API both read.
 func DeckTurnOf(in DeckTurnInput) DeckTurn {
 	if in.Archived || in.Filed || in.Audience == "agents" {
 		return DeckTurnNone
@@ -46,7 +37,6 @@ func DeckTurnOf(in DeckTurnInput) DeckTurn {
 	return DeckTurnNone
 }
 
-// DeckShownInForYou reports whether a decision deck belongs in For You (#2753).
 func DeckShownInForYou(reader DeckReaderState, state DeckState, unreadVersion bool) bool {
 	return reader == DeckReaderToAnswer || (state == DeckStateReady && unreadVersion)
 }
@@ -79,8 +69,7 @@ func DeckTurnInputOf(d Deck, filed bool) DeckTurnInput {
 	}
 }
 
-// DeckTurnNeedsBlocks reports whether the turn of a deck in this state can be other
-// than none, so that a list loads the blocks of those decks only.
+// So that a list loads blocks only for the decks whose turn can be other than none.
 func DeckTurnNeedsBlocks(state DeckState, round int, audience string, archived bool) bool {
 	if archived || audience == "agents" {
 		return false
@@ -88,8 +77,6 @@ func DeckTurnNeedsBlocks(state DeckState, round int, audience string, archived b
 	return state != DeckStateDraft || round > 1
 }
 
-// DeckAsksFollowUp reports whether the human's last feedback asks the author for
-// something: a remark still open, or a live panel whose verdict sends it back.
 func DeckAsksFollowUp(d Deck) bool {
 	for _, rm := range d.GlobalRemarks {
 		if rm.ResolvedAt == nil && IsHumanAgentType(rm.Author.AgentType) {

@@ -158,7 +158,6 @@ func formatReportText(r report) string {
 	return b.String()
 }
 
-// buildReport assembles the final report from the recorder and the phase counts.
 func buildReport(cfg config, rec *recorder, machines, sessions, threads int, totalDur, msgPhaseDur time.Duration) report {
 	totalReqs := rec.totalRequests.Load()
 	errCount := rec.errCount.Load()

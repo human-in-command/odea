@@ -48,9 +48,6 @@ func TestReadAccountWithoutTeam(t *testing.T) {
 	}
 }
 
-// an identity that was not read makes no account (empty key) — the team name is
-// missing although the account belongs to a team (observed), or a personal account
-// without userId.
 func TestIdentityKeyNotRead(t *testing.T) {
 	unnamed := `{"isAuthenticated":true,"userInfo":{"userId":42,"teamId":7}}`
 	for _, c := range [][2]string{

@@ -7,8 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestEnrollWireBytes freezes the exact JSON bytes emitted by the four
-// enrollment routes after moving their structs and closed lists to shared/apiv3.
 func TestEnrollWireBytes(t *testing.T) {
 	linked := "pc1"
 	merged := "desk"

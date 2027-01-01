@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/dbtrace"
 )
 
-// SlowRequestThreshold is the duration from which a request is logged at warn
-// level, with the stages its handler measured.
 const SlowRequestThreshold = 500 * time.Millisecond
 
 type stageTimerKey struct{}
@@ -34,7 +32,6 @@ type StageTimer struct {
 	lastN   int64
 }
 
-// NewStageTimer returns a context carrying the timer and a DB round-trip counter.
 func NewStageTimer(ctx context.Context) (context.Context, *StageTimer) {
 	ctx, counter := dbtrace.WithCounter(ctx)
 	t := &StageTimer{last: time.Now(), counter: counter}
@@ -49,7 +46,6 @@ func StageTimerFromContext(ctx context.Context) *StageTimer {
 	return t
 }
 
-// Mark closes the current stage under name. Safe on a nil timer.
 func (t *StageTimer) Mark(name string) {
 	if t == nil {
 		return
@@ -61,8 +57,6 @@ func (t *StageTimer) Mark(name string) {
 	t.lastN = n
 }
 
-// Describe adds what sizes the request (an ID, a batch size) to its slow line,
-// as slog key-value pairs. Safe on a nil timer.
 func (t *StageTimer) Describe(attrs ...any) {
 	if t == nil {
 		return
@@ -70,7 +64,6 @@ func (t *StageTimer) Describe(attrs ...any) {
 	t.details = append(t.details, attrs...)
 }
 
-// logAttrs returns the details, the round-trips and every stage. Safe on a nil timer.
 func (t *StageTimer) logAttrs() []any {
 	if t == nil {
 		return nil

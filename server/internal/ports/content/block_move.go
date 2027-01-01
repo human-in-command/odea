@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// LockedBlockDeck holds the deck attachment metadata locked for a block mutation.
 type LockedBlockDeck struct {
 	DeckID     int64
 	OriginID   int64
@@ -14,7 +13,6 @@ type LockedBlockDeck struct {
 	OwnerAgent int64
 }
 
-// BlockMoveTarget holds the locked state of a block being reordered.
 type BlockMoveTarget struct {
 	DeckID       int64
 	BlkType      string
@@ -27,7 +25,6 @@ type BlockMoveTarget struct {
 	BlkStatus    *string
 }
 
-// BlockOrderRow identifies one block in a deck's position order.
 type BlockOrderRow struct {
 	ID       int64
 	PanelID  int64
@@ -35,7 +32,6 @@ type BlockOrderRow struct {
 	Archived bool
 }
 
-// BlockMoveRepository persists block reordering within a transaction.
 type BlockMoveRepository interface {
 	LockBlockDeckAttachment(ctx context.Context, threadID, blockID int64) (LockedBlockDeck, error)
 	LoadBlockForMove(ctx context.Context, blockID int64) (BlockMoveTarget, error)

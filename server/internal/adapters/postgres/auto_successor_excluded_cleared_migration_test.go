@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestAutoSuccessorExcludedClearedMigration000059 upgrades a populated
-// database from pre-000059, re-runs 000059 for idempotency, and verifies that
-// every session's auto_successor_excluded flag is cleared to FALSE.
 func TestAutoSuccessorExcludedClearedMigration000059(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -46,7 +43,6 @@ func TestAutoSuccessorExcludedClearedMigration000059(t *testing.T) {
 	marked := seedSession("s1059", true)
 	plain := seedSession("s2059", false)
 
-	// Apply 000059 and re-run it to verify idempotency.
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
 		t.Fatalf("migrate 000059: %v", err)
 	}

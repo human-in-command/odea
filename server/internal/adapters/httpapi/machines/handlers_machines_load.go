@@ -12,9 +12,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// machinesLoad reads the load of the machines of the overview. A machine that
-// never reported one has no entry. A failed read is reported to the caller, which
-// names it in unread: the overview still answers, without the loads.
+// A failed read is named in unread, and the overview still answers without the loads.
 func (h *Handler) machinesLoad(ctx context.Context, now time.Time, snap machines.MachinesOverviewSnapshot) (map[int64]*apiv3.MachineLoad, bool) {
 	if h.deps.MachineLoad == nil || len(snap.Machines) == 0 {
 		return nil, false
@@ -42,10 +40,8 @@ func (h *Handler) machinesLoad(ctx context.Context, now time.Time, snap machines
 // machineLoadMaxBytes bounds a batch of up to 60 minutes with up to 32 GPUs each.
 const machineLoadMaxBytes = 1 << 20
 
-// handlePutMachineLoad stores the minutes a connector measured on its machine.
-// The machine is the one of the token: a connector cannot write another
-// machine's load. The server checks the minutes against its clock and the
-// shared bounds, all or nothing.
+// The machine is the token's: a connector cannot write another machine's load. Minutes are
+// checked against the clock and the shared bounds, all or nothing.
 func (h *Handler) handlePutMachineLoad(w http.ResponseWriter, r *http.Request) {
 	actor, ok := httpx.RequireConnectorMachine(w, r, h.deps.Logger)
 	if !ok {

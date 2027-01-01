@@ -11,10 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestHandoffContextEnrichmentPG17 verifies on real PostgreSQL that
-// ListAliveSpawnedSessions reports the live code, state and primary thread of
-// each spawned child session, and that BuildSessionThreadInventory collects
-// the open human decision cards of a taken-over thread.
 func TestHandoffContextEnrichmentPG17(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -59,7 +55,6 @@ func TestHandoffContextEnrichmentPG17(t *testing.T) {
 		t.Fatalf("seed parent session: %v", err)
 	}
 
-	// endTime returns a past end timestamp for children that must look ended.
 	endTime := func(ended bool, ref time.Time) *time.Time {
 		if !ended {
 			return nil
@@ -71,8 +66,6 @@ func TestHandoffContextEnrichmentPG17(t *testing.T) {
 		return `{"role":"` + role + `"}`
 	}
 
-	// seedChild inserts one live child session and its spawn action by the
-	// parent; deliverer controls the idle/unreachable split.
 	seedChild := func(code, deliverer string, endsSession bool) (sessID, actID int64) {
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, deliverer, ended_at)
@@ -91,7 +84,6 @@ func TestHandoffContextEnrichmentPG17(t *testing.T) {
 		return sessID, actID
 	}
 
-	// Child scenarios.
 	idleSess, idleAct := seedChild("idle1", "connector", false)
 	sdSess, sdAct := seedChild("sd001", "", false)
 	_, unreachableAct := seedChild("unrch", "", false)
@@ -122,8 +114,6 @@ func TestHandoffContextEnrichmentPG17(t *testing.T) {
 		t.Fatalf("seed hibernated handoff: %v", err)
 	}
 
-	// One open thread participated by every child; the idle child gets a second
-	// older thread to prove the most recently active one is chosen.
 	var threadID, olderThreadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, created_by, created_session, created_at, state, scope, owner_user_id, last_activity_at)
@@ -188,7 +178,6 @@ func TestHandoffContextEnrichmentPG17(t *testing.T) {
 		t.Fatalf("expected working child state from presence store in brief:\n%s", instr)
 	}
 
-	// Decision cards on the live thread: one open, one answered, one withdrawn.
 	seedCard := func(content string, answered, withdrawn bool) {
 		var msgID int64
 		if err := pool.QueryRow(ctx, `

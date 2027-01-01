@@ -19,7 +19,6 @@ func TestActionsSessionLineageIndexesMigration000028(t *testing.T) {
 	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000028_")); err != nil {
 		t.Fatalf("migrate pre-000028: %v", err)
 	}
-	// Rows that exist before the upgrade, including a result that is not a session id.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO users (login, display_name, email, state) VALUES ('lin', 'Lin', 'lin@example.test', 'active')
 	`); err != nil {

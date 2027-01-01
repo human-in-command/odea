@@ -24,16 +24,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestUIOverviewLeftLinksPG17 verifies agora#104 on GET /api/v3/ui/overview:
-//   - a live session that wrote in a thread and then left (`odea leave`) is flagged member=false
-//     while the thread and its message history stay intact;
-//   - an ended session is flagged member=false even if its participation row still exists;
-//   - a handed-off session chain keeps member=true when the live successor stays in the thread
-//     and flips to member=false when the successor is not a participant;
-//   - a foreign-owned session participating in a shared team thread is flagged member=true while
-//     present and member=false after leaving;
-//   - a human who wrote in a thread and then left ("Leave") is flagged member=false on both lists
-//     of their line (`threads[].humans`, `humans[].threads`) while the message history stays.
 func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
@@ -133,7 +123,6 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 		}
 	}
 
-	// Users, org, shared team, and UI session for owner.
 	ownerID := one(`
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
 		VALUES ('net-owner', 'Net Owner', 'net-owner@example.test', TRUE, 'active', $1)
@@ -157,7 +146,6 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 		VALUES ($1, $2, FALSE, $3, $4)
 	`, shared.SHA256Hex(ownerTok), ownerID, now, now.Add(24*time.Hour))
 
-	// Owner's machine, agent, and sessions.
 	ownerMachID := one(`INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'owner-box', 'machine') RETURNING id`, ownerID)
 	ownerAgentID := one(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'worker-a', 'repo-a') RETURNING id`, ownerMachID)
 
@@ -165,20 +153,16 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	leaveSessID := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, last_seen_at) VALUES ($1, 'lv001', 'test', 'push', $2) RETURNING id`, ownerAgentID, now)
 	endedSessID := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, last_seen_at, ended_at, end_reason) VALUES ($1, 'en001', 'test', 'push', $2, $2, 'detached') RETURNING id`, ownerAgentID, now)
 
-	// Handoff chain 1: predecessor spoke and ended, live successor stays in the thread.
 	oldStayID := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, last_seen_at, ended_at, end_reason) VALUES ($1, 'hs001', 'test', 'push', $2, $2, 'restarted') RETURNING id`, ownerAgentID, now)
 	newStayID := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, last_seen_at, relaunch_of) VALUES ($1, 'hs002', 'test', 'push', $2, $3) RETURNING id`, ownerAgentID, now, oldStayID)
 
-	// Handoff chain 2: predecessor spoke and ended, live successor is not in the thread.
 	oldLeftID := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, last_seen_at, ended_at, end_reason) VALUES ($1, 'hl001', 'test', 'push', $2, $2, 'restarted') RETURNING id`, ownerAgentID, now)
 	_ = one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, last_seen_at, relaunch_of) VALUES ($1, 'hl002', 'test', 'push', $2, $3) RETURNING id`, ownerAgentID, now, oldLeftID)
 
-	// Partner's machine, agent, and live session (foreign owner).
 	partnerMachID := one(`INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'partner-box', 'machine') RETURNING id`, partnerID)
 	partnerAgentID := one(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'codex', 'partner-bot', 'partner-repo') RETURNING id`, partnerMachID)
 	partnerSessID := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, last_seen_at) VALUES ($1, 'pt001', 'test', 'push', $2) RETURNING id`, partnerAgentID, now)
 
-	// Thread 1: personal thread with staying session, leaving session, and ended session.
 	personalTID := one(`
 		INSERT INTO threads (subject, state, last_activity_at, created_by, created_session, scope, owner_user_id)
 		VALUES ('Personal leave test', 'open', $1, $2, $3, 'personal', $4)
@@ -186,15 +170,12 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	`, now, ownerAgentID, staySessID, ownerID)
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'creator')`, personalTID, ownerAgentID, staySessID)
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`, personalTID, ownerAgentID, leaveSessID)
-	// Keep endedSessID in thread_participants on purpose to prove ended_at IS NULL is enforced too.
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`, personalTID, ownerAgentID, endedSessID)
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'stay msg', $5)`, personalTID, ownerID, ownerAgentID, staySessID, now.Add(-2*time.Minute))
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'leave msg', $5)`, personalTID, ownerID, ownerAgentID, leaveSessID, now.Add(-2*time.Minute))
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'ended msg', $5)`, personalTID, ownerID, ownerAgentID, endedSessID, now.Add(-2*time.Minute))
-	// leaveSessID leaves the thread (same DB effect as `odea leave`).
 	exec(`DELETE FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, personalTID, leaveSessID)
 
-	// Thread 2: handoff chain where successor stays.
 	handoffStayTID := one(`
 		INSERT INTO threads (subject, state, last_activity_at, created_by, created_session, scope, owner_user_id)
 		VALUES ('Handoff stay test', 'open', $1, $2, $3, 'personal', $4)
@@ -203,7 +184,6 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`, handoffStayTID, ownerAgentID, newStayID)
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'old stay msg', $5)`, handoffStayTID, ownerID, ownerAgentID, oldStayID, now.Add(-2*time.Minute))
 
-	// Thread 3: handoff chain where successor left.
 	handoffLeftTID := one(`
 		INSERT INTO threads (subject, state, last_activity_at, created_by, created_session, scope, owner_user_id)
 		VALUES ('Handoff left test', 'open', $1, $2, $3, 'personal', $4)
@@ -211,7 +191,6 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	`, now, ownerAgentID, oldLeftID, ownerID)
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'old left msg', $5)`, handoffLeftTID, ownerID, ownerAgentID, oldLeftID, now.Add(-2*time.Minute))
 
-	// Thread 4: shared team thread with owner's session + partner's foreign-owned session.
 	teamTID := one(`
 		INSERT INTO threads (subject, state, last_activity_at, created_by, created_session, scope, team_id, team_visibility)
 		VALUES ('Shared team leave test', 'open', $1, $2, $3, 'team', $4, 'team')
@@ -222,11 +201,9 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	exec(`INSERT INTO messages (thread_id, team_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'owner team msg', $5)`, teamTID, teamID, ownerAgentID, staySessID, now.Add(-2*time.Minute))
 	exec(`INSERT INTO messages (thread_id, team_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'partner team msg', $5)`, teamTID, teamID, partnerAgentID, partnerSessID, now.Add(-2*time.Minute))
 
-	// The owner's human agent, as the interface creates it (`ensureHumanAgent`).
 	humanMachID := one(`INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface) VALUES ($1, 'odea', 'application', TRUE, TRUE) RETURNING id`, ownerID)
 	humanID := one(`INSERT INTO agents (machine_id, agent_type, name, repo, user_id) VALUES ($1, 'human', 'net-owner', '', $2) RETURNING id`, humanMachID, ownerID)
 
-	// Thread 5: the human wrote there (the interface then makes them a participant).
 	humanTID := one(`
 		INSERT INTO threads (subject, state, last_activity_at, created_by, created_session, scope, owner_user_id)
 		VALUES ('Human leave test', 'open', $1, $2, $3, 'personal', $4)
@@ -312,7 +289,6 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 		t.Fatalf("thread %d missing session %s in %+v", tid, code, th.Sessions)
 	}
 
-	// A human line is told twice in the payload: `member` must say the same on both lists.
 	assertHumanMember := func(threads map[int64]ovThread, humans []ovHuman, tid, agentID int64, want bool) {
 		t.Helper()
 		th, ok := threads[tid]
@@ -348,7 +324,6 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 		}
 	}
 
-	// Pass 1: partner session is still in the shared team thread; the human still takes part.
 	threads, humans := fetchOverview()
 
 	if got := threads[personalTID].Messages; got != 3 {
@@ -358,17 +333,13 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	assertMember(threads, personalTID, "lv001", false)
 	assertMember(threads, personalTID, "en001", false)
 
-	// Handoff chains fold to the live head code.
 	assertMember(threads, handoffStayTID, "hs002", true)
 	assertMember(threads, handoffLeftTID, "hl002", false)
 
-	// Foreign-owned session participating in shared team thread is member=true.
 	assertMember(threads, teamTID, "st001", true)
 	assertMember(threads, teamTID, "pt001", true)
-	// The human takes part in the thread where they wrote: member=true on both lists.
 	assertHumanMember(threads, humans, humanTID, humanID, true)
 
-	// Pass 2: partner session leaves the shared team thread -> flips to member=false, history intact.
 	exec(`DELETE FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, teamTID, partnerSessID)
 	threadsAfter, _ := fetchOverview()
 	if got := threadsAfter[teamTID].Messages; got != 2 {
@@ -377,8 +348,6 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	assertMember(threadsAfter, teamTID, "st001", true)
 	assertMember(threadsAfter, teamTID, "pt001", false)
 
-	// Pass 3: the human leaves the thread where they wrote (same DB effect as "Leave") ->
-	// member=false on both lists of their line, history intact.
 	exec(`DELETE FROM thread_participants WHERE thread_id = $1 AND agent_id = $2`, humanTID, humanID)
 	threadsAfterHuman, humansAfterHuman := fetchOverview()
 	if got := threadsAfterHuman[humanTID].Messages; got != 1 {

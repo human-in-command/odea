@@ -10,9 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Orchestration domain: accounts, installations, quotas, actions, handoffs, arbiter, spawn naming.
-
-// ActionState enumerates durable connector action lifecycle states.
 const (
 	ActionStateRequested  = "requested"
 	ActionStateRejected   = "rejected"
@@ -22,7 +19,6 @@ const (
 	ActionStateCancelled  = "cancelled"
 )
 
-// Canonical connector action type identifiers matching the connector capability vocabulary.
 const (
 	ActionTypeSessionSpawn      = apiv3.ActionSessionSpawn
 	ActionTypeSessionTerminate  = apiv3.ActionSessionTerminate
@@ -36,7 +32,6 @@ func IsTerminateActionType(t string) bool {
 	return t == ActionTypeSessionTerminate
 }
 
-// HandoffState enumerates durable handoff lifecycle states.
 const (
 	HandoffStateNote       = "handoff_note"
 	HandoffStateLaunch     = "launch"
@@ -45,7 +40,6 @@ const (
 	HandoffStateAbandoned  = "abandoned"
 )
 
-// HandoffTrigger enumerates durable handoff trigger kinds.
 const (
 	HandoffTriggerManual    = "manual"
 	HandoffTriggerAuto      = "auto"
@@ -53,45 +47,35 @@ const (
 )
 
 type ToolAccount struct {
-	ID           int64
-	OwnerUserID  int64
-	Provider     string
-	Label        string
-	Type         string
-	Capabilities []byte
-	Key          string
-	ManualOnly   bool
-	// Suspended is the human's own mark on the account (#121); Resumed is its opposite.
-	Suspended bool
-	Resumed   bool
-	// SwitchesSessionsSince dates a suspension that switches open sessions to
-	// another subscription (#176); nil when the account is not suspended, or was
-	// before that rule.
+	ID                    int64
+	OwnerUserID           int64
+	Provider              string
+	Label                 string
+	Type                  string
+	Capabilities          []byte
+	Key                   string
+	ManualOnly            bool
+	Suspended             bool
+	Resumed               bool
 	SwitchesSessionsSince *time.Time
-	// ZDR and Supervised are the owner's marks on the account (data_marks.go).
-	ZDR        ZDRMark
-	Supervised bool
-	// BillingTier is the connector-detected cost family (local, free, paid); "" defaults to paid.
-	BillingTier BillingTier
-	// BillingTierOverride is the optional operator override (free, paid); "" means Auto.
-	BillingTierOverride BillingTier
-	// BillingTierOverrideAt records when BillingTierOverride was last updated by an operator.
+	ZDR                   ZDRMark
+	Supervised            bool
+	BillingTier           BillingTier
+	BillingTierOverride   BillingTier
 	BillingTierOverrideAt *time.Time
-	// PreferredTool is the optional tool assigned to this account by the operator.
-	PreferredTool     string
-	PromptCacheTTL    CacheWriteTTL
-	UnusedCredit      UnusedCredit
-	AtZero            AtZero
-	AccessMode        AccessMode
-	CredentialCustody CredentialCustody
-	CredentialState   CredentialState
-	// AutoPick enables automatic selection of an unmeasured free-tier account.
-	AutoPick            bool
-	RemainderUnreadable bool
-	Allowances          []SubscriptionAllowance
-	EndedAt             *time.Time
-	EndedBy             string
-	CreatedAt           time.Time
+	PreferredTool         string
+	PromptCacheTTL        CacheWriteTTL
+	UnusedCredit          UnusedCredit
+	AtZero                AtZero
+	AccessMode            AccessMode
+	CredentialCustody     CredentialCustody
+	CredentialState       CredentialState
+	AutoPick              bool
+	RemainderUnreadable   bool
+	Allowances            []SubscriptionAllowance
+	EndedAt               *time.Time
+	EndedBy               string
+	CreatedAt             time.Time
 }
 
 type Installation struct {
@@ -128,15 +112,12 @@ type QuotaWindow struct {
 	Used          *float64
 	Limit         *float64
 	Machine       string
-	// Unattributed: the write concerns a refusal that may be another account's (see
-	// PossibleRefusalAccounts), so it leaves no line in the account's quota history.
+	// The refusal may belong to another account, so it leaves no line in this account's quota history.
 	// It is never read back.
 	Unattributed bool
 }
 
-// ConnectorQuotaWindow is the name a quota window sent by a connector is kept
-// under. Released connectors still say "jour", "semaine" or "mois": this is the
-// one place that reads them. A window the server does not know passes as sent.
+// Released connectors still say "jour", "semaine" or "mois": this is the one place that reads them.
 func ConnectorQuotaWindow(window string) string {
 	trimmed := strings.TrimSpace(window)
 	switch strings.ToLower(trimmed) {
@@ -201,12 +182,9 @@ type Handoff struct {
 	TriggerContext     *int
 	TriggerThreshold   *int
 	WaitEndsAt         *time.Time
-	// Handoff-note reminder tracking (#858): the initial signal breadcrumb
-	// that asked for the note, when the connector cursor acknowledged it, and
-	// when the single dedicated reminder was claimed.
-	NoteSignalBCID    *int64
-	NoteSignalAckedAt *time.Time
-	NoteRemindedAt    *time.Time
+	NoteSignalBCID     *int64
+	NoteSignalAckedAt  *time.Time
+	NoteRemindedAt     *time.Time
 }
 
 type HandoffTransferredThread struct {
@@ -214,8 +192,6 @@ type HandoffTransferredThread struct {
 	MessageID int64
 }
 
-// AutoHandoffGuard captures durable database state checked before triggering an
-// automatic context-threshold handoff.
 type AutoHandoffGuard struct {
 	SessionEnded        bool
 	LaunchedByAgora     bool
@@ -224,11 +200,8 @@ type AutoHandoffGuard struct {
 	HasPendingTerminate bool
 	AbandonedCount      int
 	LastAbandonedAt     *time.Time
-	// OwnerUserID is the owner of the session's machine: the pace of automatic
-	// handoffs is counted per owner.
-	OwnerUserID int64
-	// LastOwnerAutoAt is the request time of the owner's latest automatic handoff.
-	LastOwnerAutoAt *time.Time
+	OwnerUserID         int64
+	LastOwnerAutoAt     *time.Time
 }
 
 type QuotaAccount struct {
@@ -240,8 +213,6 @@ type QuotaAccount struct {
 	Scopes   map[string]QuotaAccount
 }
 
-// ArbitrationSession holds the open-session state used to count the sessions at work on
-// each subscription.
 type ArbitrationSession struct {
 	SessionID        int64
 	Adapter          string
@@ -254,11 +225,8 @@ type ArbitrationSession struct {
 }
 
 type AvailableModel struct {
-	ID string
-	// Rank is the base cognitive tier rank the model serves.
-	Rank int
-	// UpToRank is the optional upper cognitive tier rank the model also serves
-	// (strictly greater than Rank and strictly less than MaxRank); 0 means single-tier.
+	ID            string
+	Rank          int
 	UpToRank      int
 	Account       string
 	ToolAccountID int64
@@ -266,18 +234,10 @@ type AvailableModel struct {
 	Tool          string
 	GridTool      string
 	Scopes        []string
-	// Effort is the reasoning effort the model is started with to serve Rank;
-	// "" leaves the tool's default.
-	Effort string
-	// SettingsID names the entry in the level settings when one model serves
-	// several levels by effort (see LevelID); "" when ID is enough.
-	SettingsID string
-	// LevelsServed is the set of ranks the model serves after the owner's
-	// per-level choices (ApplyLevelChoices, #838): the catalog range plus the
-	// chosen levels, minus the levels taken by another chosen model or emptied
-	// ("no model"). Not computed (0) — ServesRank then falls back to
-	// Rank/UpToRank; computed-but-empty — the model serves nothing, and Rank
-	// still carries the catalog rank (the max guardrail reads it).
+	Effort        string
+	SettingsID    string
+	// Not computed (0): ServesRank falls back to Rank/UpToRank.
+	// Computed but empty: the model serves nothing, yet Rank keeps the catalog rank, which the max guardrail reads.
 	LevelsServed LevelsServed
 	ChosenLevels LevelsServed
 }
@@ -293,10 +253,6 @@ func (m AvailableModel) DecisionKey() string {
 	return SubscriptionKey(m.ToolAccountID, m.Account)
 }
 
-// ServesRank reports whether m serves the requested cognitive tier rank: from
-// LevelsServed when the owner's level choices were applied (#838), else natively
-// at its base level (including sub-level notches) or within its up_to range
-// (which never reaches MaxRank).
 func (m AvailableModel) ServesRank(rank int) bool {
 	if m.LevelsServed.Computed() {
 		return m.LevelsServed.Has(rank)
@@ -335,21 +291,13 @@ type Arbiter struct {
 	RankTolerance    int
 }
 
-// ArbitrationChoice is the selected candidate, with its subscription's filling and pace
-// (nil without a reading).
 type ArbitrationChoice struct {
-	Model   AvailableModel
-	Filling *float64
-	Pace    *float64
-	// Unavailable says why no model of the requested level was taken, when
-	// Model is a fallback (or saturated).
+	Model       AvailableModel
+	Filling     *float64
+	Pace        *float64
 	Unavailable string
-	// Saturated is true when every eligible subscription on the board was
-	// saturated and Model was chosen as the least-bad saturated candidate.
-	Saturated bool
-	// SaturatedReason says why the level has nothing but saturated models. It is
-	// set only with Saturated, and kept apart from Unavailable so that launches
-	// that only continue on a saturated model are not marked as unavailable.
+	Saturated   bool
+	// Kept apart from Unavailable so that launches that only continue on a saturated model are not marked as unavailable.
 	SaturatedReason string
 }
 
@@ -369,8 +317,6 @@ func NewDefaultArbiter() Arbiter {
 
 var reSessionNameSlug = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
 
-// FormatSpawnSessionName builds the slugified tool session name
-// ("agora-<action_id>-<short-role>", without spaces).
 func FormatSpawnSessionName(role string, actionID int64) string {
 	slug := strings.ToLower(strings.Trim(reSessionNameSlug.ReplaceAllString(role, "-"), "-"))
 	if len(slug) > 30 {
@@ -388,8 +334,7 @@ func FormatSpawnSessionName(role string, actionID int64) string {
 	return fmt.Sprintf("odea-%d", actionID)
 }
 
-// FormatSpawnInstruction wraps a spawn brief with requester and origin thread
-// context. Never returns an empty string or a string starting with '-'.
+// Never returns an empty string or one starting with '-'.
 func FormatSpawnInstruction(threadID int64, subject, requester, brief string, briefMsgID int64) string {
 	req := strings.TrimSpace(requester)
 	if req == "" {
@@ -421,8 +366,7 @@ func cleanRepoPathKey(raw string) string {
 	return p
 }
 
-// PathUnderRoot reports whether targetPath equals root or is a descendant of root
-// by path components, compared through RepoPathKey. A bare "/" root matches nothing.
+// A bare "/" root matches nothing.
 func PathUnderRoot(targetPath, root string) bool {
 	t := cleanRepoPathKey(targetPath)
 	r := cleanRepoPathKey(root)

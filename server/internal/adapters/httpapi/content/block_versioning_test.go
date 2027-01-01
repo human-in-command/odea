@@ -7,7 +7,6 @@ import (
 )
 
 func TestDerivePreviousVerdictAndContent(t *testing.T) {
-	// Block was kept at v2 with "Old text", then edited in place to v3 with "New text" (status reset to to_review).
 	hist := []blockVersionSnapshot{
 		{Version: 3, Status: strPtr("to_review"), Content: strPtr("New text")},
 		{Version: 2, Status: strPtr("kept"), Content: strPtr("Old text")},
@@ -24,7 +23,6 @@ func TestDerivePreviousVerdictAndContent(t *testing.T) {
 		t.Fatalf("expected previous_content='Old text', got %v", pc)
 	}
 
-	// Once reviewer decides v3 ("kept"), previous_verdict should clear while previous_content remains for diff.
 	pv2, pc2 := derivePreviousVerdictAndContent(4, "kept", "New text", append([]blockVersionSnapshot{
 		{Version: 4, Status: strPtr("kept"), Content: strPtr("New text")},
 	}, hist...))
@@ -47,7 +45,6 @@ func TestDerefStrHandlesPointers(t *testing.T) {
 		t.Fatalf("expected empty string from nil *string, got %q", got)
 	}
 
-	// The status and content of a block as the enrich step reads them: nil stays "".
 	hist := []blockVersionSnapshot{
 		{Version: 2, Status: strPtr("kept"), Content: strPtr("Old text")},
 		{Version: 1, Status: strPtr("to_review"), Content: strPtr("Old text")},

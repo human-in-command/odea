@@ -13,7 +13,6 @@ import (
 // the name of the event.
 type ServedEventData json.RawMessage
 
-// MarshalJSON writes the raw JSON, null when there is none.
 func (e ServedEventData) MarshalJSON() ([]byte, error) {
 	if len(e) == 0 {
 		return []byte("null"), nil
@@ -21,10 +20,8 @@ func (e ServedEventData) MarshalJSON() ([]byte, error) {
 	return e, nil
 }
 
-// WebContractAs names the Go type the JSON of an event_data holds.
 func (ServedEventData) WebContractAs() domain.ThreadEvent { return nil }
 
-// WebContractAlso names the table that says which event goes with which shape.
 func (ServedEventData) WebContractAlso() eventDataContract { return eventDataContract{} }
 
 // eventDataContract is declared with the contract for the screens to read the
@@ -38,7 +35,6 @@ type eventDataContract struct {
 // was stored, the one case of the contract that has no typed shape.
 type unknownEventData json.RawMessage
 
-// WebContractType states the TypeScript shape of the data of an unknown event.
 func (unknownEventData) WebContractType() string { return "Record<string, Untyped>" }
 
 // EventDataByName is the shape of event_data for each event name the server serves.

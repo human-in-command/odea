@@ -16,10 +16,8 @@ import (
 
 var _ toolaccountsports.LevelsPanelRepository = (*OrchestrationRepo)(nil)
 
-// maxQuotaHistoryRows bounds one read of quota_history, newest measures first.
 const maxQuotaHistoryRows = 20000
 
-// ListQuotaHistorySince returns the quota measures taken since a moment, oldest first.
 func (r *OrchestrationRepo) ListQuotaHistorySince(ctx context.Context, ownerUserID int64, since time.Time) ([]domain.QuotaWindow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -43,9 +41,7 @@ func (r *OrchestrationRepo) ListQuotaHistorySince(ctx context.Context, ownerUser
 	})
 }
 
-// providerLastLaunchesSQL reads, per (provider, account, model), the date of
-// the last real launch of an owner ($1) over done spawn actions ($2). A handoff
-// is told by its row in handoffs (indexed on action_id), not by actions.parameters (#1435, #2740).
+// A handoff is told by its row in handoffs (indexed on action_id), not by actions.parameters (#1435, #2740).
 // Shared with loadOwnerModelSelectionDataSQL.
 const providerLastLaunchesSQL = `
 	SELECT COALESCE(NULLIF(lower(ta.provider), ''), ''),
@@ -68,8 +64,6 @@ const providerLastLaunchesSQL = `
 	ORDER BY 1, 2, 3
 `
 
-// ListProviderLastLaunches returns, per subscription and model, the date of the
-// last real launch on the owner's machines and tool accounts (#2740).
 func (r *OrchestrationRepo) ListProviderLastLaunches(ctx context.Context, ownerUserID int64) ([]domain.ProviderLastLaunch, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, providerLastLaunchesSQL, ownerUserID, domain.ActionTypeSessionSpawn)
@@ -88,12 +82,8 @@ func (r *OrchestrationRepo) ListProviderLastLaunches(ctx context.Context, ownerU
 	return out, rows.Err()
 }
 
-// ListRecentLaunches returns the latest sessions really started on the owner's
-// machines, newest first, handoffs excluded. What the launch did not set (the
-// model or effort of a tool's default) is read on the session.
-//
-// The parameters hold the whole brief of a launch, so they are read on the
-// latest ones only, and once each.
+// The model or effort a launch did not set (a tool's default) is read on the session.
+// Its parameters hold the whole brief, so they are read for the latest launches only, once each.
 func (r *OrchestrationRepo) ListRecentLaunches(ctx context.Context, ownerUserID int64, limit int) ([]domain.LevelsPanelLaunch, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -182,8 +172,6 @@ func firstNonEmpty(vals ...string) string {
 	return ""
 }
 
-// ListRecentHandoffs returns the latest completed handoffs between the owner's
-// sessions, newest first.
 func (r *OrchestrationRepo) ListRecentHandoffs(ctx context.Context, ownerUserID int64, limit int) ([]domain.LevelsPanelHandoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -222,7 +210,6 @@ func (r *OrchestrationRepo) ListRecentHandoffs(ctx context.Context, ownerUserID 
 	})
 }
 
-// ListOpenSessionModels returns the owner's open sessions with what each runs.
 func (r *OrchestrationRepo) ListOpenSessionModels(ctx context.Context, ownerUserID int64) ([]domain.LevelsPanelSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -257,7 +244,6 @@ func (r *OrchestrationRepo) ListOpenSessionModels(ctx context.Context, ownerUser
 	})
 }
 
-// ListHiddenNewerModels returns the newer-model offers the owner turned down (#1742).
 func (r *OrchestrationRepo) ListHiddenNewerModels(ctx context.Context, ownerUserID int64) ([]domain.HiddenNewerModel, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -275,7 +261,6 @@ func (r *OrchestrationRepo) ListHiddenNewerModels(ctx context.Context, ownerUser
 	})
 }
 
-// HideNewerModel records that the owner keeps the current model over this one.
 func (r *OrchestrationRepo) HideNewerModel(ctx context.Context, ownerUserID int64, hidden domain.HiddenNewerModel, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `

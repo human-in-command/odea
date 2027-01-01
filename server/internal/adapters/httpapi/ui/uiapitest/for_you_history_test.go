@@ -14,9 +14,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// TestForYouHistorySpaceFilterAndVisibilityPG17 reads GET /api/v3/ui/for-you/history:
-// only the caller's questions, under the space filter of For You, whatever became of
-// them, and the same rules for a page asked around one question.
 func TestForYouHistorySpaceFilterAndVisibilityPG17(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -82,14 +79,12 @@ func TestForYouHistorySpaceFilterAndVisibilityPG17(t *testing.T) {
 	exec(`UPDATE messages SET withdrawn_at = $2, withdrawn_by = $3, withdrawn_reason = 'not needed' WHERE id = $1`, withdrawn, now, human)
 	exec(`UPDATE messages SET deleted_at = $2, deleted_reason = 'test' WHERE id = $1`, deleted, now)
 
-	// Another person's question, in their own thread.
 	other := insert(`INSERT INTO users (login, display_name, email) VALUES ('other', 'Other', 'other@example.test') RETURNING id`)
 	otherHuman := insert(`INSERT INTO agents (name, machine_id, agent_type, repo, user_id)
 		VALUES ('other-human', $1, 'human', 'aucun', $2) RETURNING id`, h.MachineID, other)
 	otherThread := insert(`INSERT INTO threads (subject, created_by, scope, owner_user_id)
 		VALUES ('Theirs', $1, 'personal', $2) RETURNING id`, otherHuman, other)
 	foreign := ask(otherThread, aWork, sWork, other, otherHuman, "theirs")
-	// Asked to the caller, in a thread they may not see.
 	hidden := ask(otherThread, aWork, sWork, other, human, "hidden thread")
 
 	type page struct {
@@ -172,7 +167,6 @@ func TestForYouHistorySpaceFilterAndVisibilityPG17(t *testing.T) {
 	if _, ids = read(fmt.Sprintf("around=%d&limit=3", perso), http.StatusOK); !slices.Equal(ids, []int64{withdrawn, perso, corrected}) {
 		t.Errorf("around %d = %v", perso, ids)
 	}
-	// Visible, but outside the chosen space: as if it did not exist.
 	read(fmt.Sprintf("context=work&around=%d", perso), http.StatusNotFound)
 	read(fmt.Sprintf("around=%d", deleted), http.StatusNotFound)
 	read(fmt.Sprintf("around=%d", foreign), http.StatusNotFound)

@@ -1,12 +1,7 @@
 package cursor
 
-// The cursor-agent CLI rewrites `~/.cursor/cli-config.json` on each turn, with
-// the process umask (002 on the Linux server: the file goes to 0664). It carries
-// the token (`authInfo`). The connector tightens the permissions, on Linux and
-// macOS only, without ever reading the content: at spawn, and at the end of each
-// turn it started (first turn and resumes). A failed chmod stays a log line: the
-// turn goes on. No global umask: it would affect every file written by the
-// connector.
+// The CLI rewrites `~/.cursor/cli-config.json` on each turn (0664 under the server's umask) and it carries the token: its permissions are tightened on Linux and macOS, its content never read. A failed chmod does not stop the turn.
+// No global umask: it would affect every file the connector writes.
 
 import (
 	"os"
@@ -16,9 +11,6 @@ import (
 // cliConfigName: the token file. Its content is never opened.
 const cliConfigName = "cli-config.json"
 
-// wantedRights: the ceiling of `chemin` seen with `mode`. `cli-config.json`
-// does not exceed 0600, a directory not 0700. Permissions already within the
-// ceiling are returned as they are: nothing to set. Another file is not concerned.
 func wantedRights(path string, mode os.FileMode) os.FileMode {
 	perm := mode.Perm()
 	var ceiling os.FileMode
@@ -36,8 +28,7 @@ func wantedRights(path string, mode os.FileMode) os.FileMode {
 	return perm
 }
 
-// tightenCursor: applies wantedRights to `~/.cursor` and, if it exists, to
-// `cli-config.json`. Windows: nothing (profile ACL, out of scope).
+// Nothing on Windows: the profile's ACL is out of scope.
 func (a *Agent) tightenCursor() {
 	if a.Goos != "linux" && a.Goos != "darwin" {
 		return
@@ -49,9 +40,6 @@ func (a *Agent) tightenCursor() {
 	a.tightenPath(filepath.Join(a.cursorFolder, cliConfigName))
 }
 
-// tightenPath: Stat, then Chmod if the permissions exceed the ceiling. The
-// file is not opened. Missing: nothing. Failure: one line, the turn is not
-// interrupted.
 func (a *Agent) tightenPath(path string) {
 	info, err := os.Stat(path)
 	if err != nil {

@@ -12,10 +12,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The consent of a tool is given by the machine's owner in the interface, and by
-// nobody else; the card follows what the connector declares.
+// A tool's consent is given by the machine's owner in the interface, and by nobody else.
 func TestLaunchConsentIsGivenByTheOwnerAlone(t *testing.T) {
-	h := testserver.SetupLot1APGHarness(t) // "workstation", the first machine of its owner
+	h := testserver.SetupLot1APGHarness(t)
 	ctx := context.Background()
 	_, code := h.DeclareSession(t, "claude-code", "worker", "", "/srv/a", "")
 
@@ -57,7 +56,6 @@ func TestLaunchConsentIsGivenByTheOwnerAlone(t *testing.T) {
 			t.Errorf("consent by %s: status=%d body=%s", name, resp.StatusCode, raw)
 		}
 	}
-	// Signed in, but not the owner of that machine.
 	var otherUser, theirs int64
 	if err := h.Pool.QueryRow(ctx, `INSERT INTO users (login, email, display_name) VALUES ('other-owner', 'other@example.test', 'Other') RETURNING id`).Scan(&otherUser); err != nil {
 		t.Fatal(err)
@@ -105,7 +103,6 @@ func TestLaunchConsentIsGivenByTheOwnerAlone(t *testing.T) {
 		t.Fatalf("given twice: %+v then %+v, %d actions; want one", first, second, consentActions())
 	}
 
-	// The connector of the machine takes it, and says why it could not record it.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/connector/actions", nil, h.MachHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", first.ActionID),

@@ -9,8 +9,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Typed JSON contracts of the quotas endpoints: exact keys and nullability,
-// nullable pointers, list fields non-nil so they serialize as [].
+// Typed JSON contracts of the quotas endpoints: nullable pointers, list fields non-nil so they
+// serialize as [].
 
 // quotaUsageSummary is the "usage_24h" bucket of an account.
 type quotaUsageSummary struct {
@@ -167,10 +167,8 @@ type quotaReadingPoint struct {
 	Utilization float64
 }
 
-// WebContractType declares the TypeScript tuple shape MarshalJSON writes.
 func (quotaReadingPoint) WebContractType() string { return "[number, number]" }
 
-// MarshalJSON encodes the reading as a 2-element JSON array.
 func (p quotaReadingPoint) MarshalJSON() ([]byte, error) {
 	return json.Marshal([2]any{p.At, p.Utilization})
 }
@@ -183,10 +181,8 @@ type quotaForecastPoint struct {
 	High float64
 }
 
-// WebContractType declares the TypeScript tuple shape MarshalJSON writes.
 func (quotaForecastPoint) WebContractType() string { return "[number, number, number, number]" }
 
-// MarshalJSON encodes the projection point as a 4-element JSON array.
 func (p quotaForecastPoint) MarshalJSON() ([]byte, error) {
 	return json.Marshal([4]any{p.At, p.Low, p.Mid, p.High})
 }
@@ -283,8 +279,6 @@ type endToolAccountResponse struct {
 	EndedAt   string `json:"ended_at"`
 }
 
-// enrichQuotaAccountEntry attaches active failure->retry_at backoff fields and
-// trailing 24h / 7d real consumption summaries onto a quotas account entry.
 func enrichQuotaAccountEntry(
 	entry *quotaAccountItem,
 	accountID int64,

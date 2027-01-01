@@ -11,9 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestNoSupervisedMigration000039 upgrades a database in use: the projects that are only
-// personal start closed to supervised subscriptions, and what the owner decides next
-// survives a second run.
 func TestNoSupervisedMigration000039(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -75,9 +72,6 @@ func TestNoSupervisedMigration000039(t *testing.T) {
 	}
 }
 
-// TestProjectsStartUnsupervisedMigration000041 upgrades a database in use: every project
-// not tagged as work only is closed to supervised subscriptions, and so is a new one; what
-// the owner decides next survives a second run.
 func TestProjectsStartUnsupervisedMigration000041(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

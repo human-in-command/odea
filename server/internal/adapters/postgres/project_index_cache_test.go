@@ -12,9 +12,6 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// TestPublicNamesProjectIndexCacheKeepsResultsAndBoundsQueries checks that resolving public
-// names several times in one request under reqcache.WithProjectIndexes returns what separate
-// uncached calls return, and that the project-index queries are not repeated.
 func TestPublicNamesProjectIndexCacheKeepsResultsAndBoundsQueries(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -51,8 +48,6 @@ func TestPublicNamesProjectIndexCacheKeepsResultsAndBoundsQueries(t *testing.T) 
 	if !reflect.DeepEqual(plain, cached) {
 		t.Fatalf("cached names differ\n plain:  %v\n cached: %v", plain, cached)
 	}
-	// Each owner's index (4 queries) is read once under the cache: 3 owners = 12 queries,
-	// plus one agent lookup per call.
 	if want := int64(len(calls)) + 3*4; cachedQueries > want {
 		t.Fatalf("cached run issued %d queries, want at most %d (uncached: %d)", cachedQueries, want, plainQueries)
 	}

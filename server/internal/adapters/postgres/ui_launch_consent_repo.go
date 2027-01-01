@@ -34,8 +34,6 @@ func lastConsentActionsSQL(installationMatch, typeParam string) string {
 		ORDER BY a.target_installation_id, a.id DESC`
 }
 
-// ListConsentAwaitingInstallations returns the installations of the user's
-// active machines that declare they wait for a consent.
 func (r *UIRepo) ListConsentAwaitingInstallations(ctx context.Context, ownerUserID int64) ([]uiports.ConsentInstallationRow, error) {
 	rows, err := r.q(ctx).Query(ctx, consentInstallationsSQL("$1", "$2")+`
 		ORDER BY m.name ASC, i.tool ASC
@@ -69,8 +67,6 @@ func (r *UIRepo) ListConsentAwaitingInstallations(ctx context.Context, ownerUser
 	return out, nil
 }
 
-// ListLastConsentActions returns the latest consent action of each installation
-// that has one.
 func (r *UIRepo) ListLastConsentActions(ctx context.Context, installationIDs []int64) ([]uiports.ConsentActionRow, error) {
 	rows, err := r.q(ctx).Query(ctx, lastConsentActionsSQL("ANY($1::bigint[])", "$2")+`
 	`, installationIDs, apiv3.ActionLaunchConsentGive)
@@ -100,8 +96,7 @@ func (r *UIRepo) ListLastConsentActions(ctx context.Context, installationIDs []i
 	return out, nil
 }
 
-// CreateConsentAction records the owner's consent for the connector to carry
-// out. The type is written here and nowhere else (domain.CheckGenericActionType).
+// The action type is written here and nowhere else (domain.CheckGenericActionType).
 func (r *UIRepo) CreateConsentAction(ctx context.Context, installationID int64, requesterHandle string, parameters []byte, now time.Time) (int64, error) {
 	q := r.q(ctx)
 	sealed, err := r.crypto.sealActionInsert(ctx, q, &installationID, nil, nil, parameters, nil)

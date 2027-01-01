@@ -144,7 +144,6 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 	paidPath := "/api/v3/ui/tool-accounts/" + strconv.FormatInt(paidID, 10) + "/billing-tier"
 	localPath := "/api/v3/ui/tool-accounts/" + strconv.FormatInt(localID, 10) + "/billing-tier"
 
-	// 1. Invalid override values are rejected with 422.
 	for _, payload := range []map[string]any{
 		{},
 		{"billing_tier_override": "local"},
@@ -156,7 +155,6 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 		}
 	}
 
-	// 2. Local accounts are protected and return 409 local_billing_tier_protected.
 	locResp, locBody := testhttp.RtJSON(t, srv, http.MethodPost, localPath, map[string]any{"billing_tier_override": "free"}, opHeaders)
 	if locResp.StatusCode != http.StatusConflict {
 		t.Fatalf("local override status=%d body=%s, want 409", locResp.StatusCode, string(locBody))
@@ -165,7 +163,6 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 		t.Fatalf("expected %s in 409 body, got %s", domain.CodeLocalBillingTierProtected, string(locBody))
 	}
 
-	// 3. Switch paid account to 'free': returns effective_billing_tier='free' and logs to audit_log.
 	resp, body := testhttp.RtJSON(t, srv, http.MethodPost, paidPath, map[string]any{"billing_tier_override": "free"}, opHeaders)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("set free status=%d body=%s", resp.StatusCode, string(body))
@@ -199,7 +196,6 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 		t.Fatalf("audit_log count=%d err=%v, want 1", auditCount, err)
 	}
 
-	// 4. UpsertToolAccount (connector sync) never overwrites billing_tier_override.
 	if _, err := orchRepo.UpsertToolAccount(ctx, domain.ToolAccount{
 		OwnerUserID: ownerID,
 		Provider:    "anthropic",
@@ -211,8 +207,6 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 		t.Fatalf("UpsertToolAccount: %v", err)
 	}
 
-	// 5. GET /api/v3/ui/tool-accounts, GET /api/v3/machines, and GET /api/v3/ui/quotas all expose
-	//    billing_tier_override='free' and effective_billing_tier='free' (and billing_tier='free').
 	for _, endpoint := range []string{"/api/v3/ui/tool-accounts", "/api/v3/machines", "/api/v3/ui/quotas"} {
 		getResp, getBody := testhttp.RtJSON(t, srv, http.MethodGet, endpoint, nil, opHeaders)
 		if getResp.StatusCode != http.StatusOK {
@@ -224,8 +218,6 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 		}
 	}
 
-	// 6. The strict 2-state choice refuses a null override; setting "paid" back restores
-	// the paid tier and writes another audit_log row.
 	resetResp, resetBody := testhttp.RtJSON(t, srv, http.MethodPost, paidPath, map[string]any{"billing_tier_override": nil}, opHeaders)
 	if resetResp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("null override status=%d body=%s, want 422", resetResp.StatusCode, string(resetBody))

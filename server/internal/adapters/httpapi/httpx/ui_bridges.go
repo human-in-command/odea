@@ -13,7 +13,6 @@ type ThreadWorkingState struct {
 	BackgroundJobAgents []string
 }
 
-// NullableMessageKindPtr converts a non-empty message kind string to a pointer.
 func NullableMessageKindPtr(s string) *domain.MessageKind {
 	if s == "" {
 		return nil

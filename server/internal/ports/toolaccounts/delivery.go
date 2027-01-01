@@ -6,8 +6,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// DeliverySessionCreditInput carries the session attributes needed to evaluate
-// switching suspensions and quota-exhaustion pauses without re-reading sessions.
+// Carries what the switching and quota-pause rules need, so they run without re-reading sessions.
 type DeliverySessionCreditInput struct {
 	SessionID      int64
 	MachineID      int64

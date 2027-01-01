@@ -1,8 +1,5 @@
 package postgres
 
-// Registration of a repository (project) color at its first appearance:
-// a write path, never a read.
-
 import (
 	"context"
 	"fmt"
@@ -11,10 +8,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ensureRepositoryColor registers the Network color slot of a repository the
-// first time it appears for its owner: the least-used slot of the palette, so
-// the color never depends on the display that happens to show it first. A slot
-// the operator chose is never overwritten (ON CONFLICT DO NOTHING).
+// The slot is the least-used one of the palette, so the color does not depend on the display that shows it first.
+// A slot the operator chose is never overwritten (ON CONFLICT DO NOTHING).
 func ensureRepositoryColor(ctx context.Context, q Querier, ownerUserID, repositoryID int64, now time.Time) error {
 	if ownerUserID <= 0 || repositoryID <= 0 {
 		return nil
@@ -49,9 +44,7 @@ func ensureRepositoryColor(ctx context.Context, q Querier, ownerUserID, reposito
 	return nil
 }
 
-// listOwnerRepoColorSlots returns the slots already assigned to a user's
-// active projects: colors of merged-away projects do not occupy the palette,
-// so two projects visible at the same time never share a tint through them.
+// Colors of merged-away projects do not occupy the palette, so two projects visible at the same time never share a tint through them.
 func listOwnerRepoColorSlots(ctx context.Context, q Querier, ownerUserID int64) ([]int, error) {
 	repoRows, err := q.Query(ctx, `
 		SELECT COALESCE(display_name, ''), COALESCE(canonical_key, '')

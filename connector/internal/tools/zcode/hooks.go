@@ -1,9 +1,5 @@
 package zcode
 
-// ZCode's pointer 2 (design §2.2): its three hooks in `~/.zcode/cli/config.json`,
-// `hooks.events.<Event>` (`hooks.enabled` set to true if `hooks` must be created) —
-// moved from `installation/hooks.go`.
-
 import (
 	"path/filepath"
 	"regexp"
@@ -15,16 +11,14 @@ import (
 	"odea/connector/internal/state"
 )
 
-// ZCodeHooks: ZCode's three hooks (SessionStart, UserPromptSubmit, Stop; the latter
-// restores the watch).
+// The Stop hook restores the watch.
 func ZCodeHooks(bin string) []hooks.Hook {
 	return zcodeHooksFor(bin, runtime.GOOS)
 }
 
-// zcodeHooksFor: ZCodeHooks for the OS `goos`. On Windows ZCode runs the hook
-// command through cmd.exe, which only knows double quotes — with Quote's
-// apostrophes the hook failed in ~100 ms (`hook.run.failed`) and the session did
-// not declare itself.
+// On Windows ZCode runs the hook command through cmd.exe, which only knows double
+// quotes: with Quote's apostrophes the hook failed in ~100 ms (`hook.run.failed`) and the session
+// never declared itself.
 func zcodeHooksFor(bin, goos string) []hooks.Hook {
 	b := hooks.QuoteFor(bin, goos, true)
 	return []hooks.Hook{
@@ -94,8 +88,6 @@ func (z *ZCode) Install(binary string) (string, error) {
 	return ZCodeFile(configFolder()).InstallHooks(ZCodeHooks(binary), ch.Backups)
 }
 
-// Verify: contrat.Hooks — "en place", "absent", "incomplets (path)" or
-// "aucun (outil non branché)" (`odea installer`, pointer report).
 func (z *ZCode) Verify() (string, error) {
 	ch, err := state.Here()
 	if err != nil {

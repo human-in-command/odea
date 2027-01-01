@@ -1,26 +1,15 @@
 package grok
 
-// Counting the steps of a turn while it runs. A step is one model response: its
-// `usage` event carries the tokens it used. They are added to the conversation's
-// total as the events are written, not when the turn ends, so a turn in progress
-// is visible, an interrupted turn keeps the steps it finished, and a connector
-// restarted mid-turn resumes the count where it stopped.
-//
-// The state of the count lives on the conversation (persisted), see
-// turnspine.Counted: the turn it counts, how far into its output it has read,
-// and how many steps that was. The end of the turn reads only what lies beyond
-// that offset, so no step is ever counted twice. The final total of a turn is
-// the sum of its steps, whether they were counted live or at its end.
+// Steps are counted while the turn runs (persisted on the conversation, see turnspine.Counted), so
+// an interrupted or restarted turn keeps the steps it finished. The end of the turn reads only what
+// lies beyond the offset, so no step is counted twice.
 
 import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// counted: the turn's count state, shared with the other adapters.
 type counted = turnspine.Counted
 
-// addSteps (pure): the usage of steps added to the total; the context follows the
-// last step.
 func addSteps(t *tokens, r Result, at string) *tokens {
 	if r.Steps == 0 {
 		return t
@@ -42,9 +31,7 @@ func addSteps(t *tokens, r Result, at string) *tokens {
 	return t
 }
 
-// advanceTail (pure): the bytes written after the state's offset, counted. Only
-// whole lines are read unless `final`, which also takes a last line without
-// newline.
+// Only whole lines are read unless `final`, which also takes a last line without newline.
 func advanceTail(st *counted, tail string, final bool) (*counted, Result) {
 	if !final {
 		tail = turnspine.WholeLines(tail)
@@ -56,9 +43,7 @@ func advanceTail(st *counted, tail string, final bool) (*counted, Result) {
 	return &n, r
 }
 
-// openCount: the count of a turn starts with the turn (its watcher, also after a
-// restart). The state names this turn, so the end of a turn finds its own state
-// and never one of another turn.
+// The state names its turn, so the end of a turn finds its own state, never another turn's.
 func (a *Agent) openCount(c *conversation, ev *persistedTurn) {
 	key := turnspine.TurnKey(ev)
 	if c == nil || key == "" {
@@ -75,8 +60,6 @@ func (a *Agent) openCount(c *conversation, ev *persistedTurn) {
 	}
 }
 
-// countProgress: adds to the conversation the steps the turn's output has
-// written since the last look.
 func (a *Agent) countProgress(c *conversation, ev *persistedTurn) {
 	key := turnspine.TurnKey(ev)
 	if c == nil || key == "" {
@@ -94,7 +77,7 @@ func (a *Agent) countProgress(c *conversation, ev *persistedTurn) {
 		return
 	}
 	base := st
-	if st.Offset > size { // the output restarted: counted again from its start
+	if st.Offset > size {
 		base = &counted{Key: key, Steps: st.Steps}
 	}
 	next, r := advanceTail(base, tail, false)
@@ -114,12 +97,9 @@ func (a *Agent) countProgress(c *conversation, ev *persistedTurn) {
 	}
 }
 
-// settleCount: the end of a turn. The steps its output file holds beyond what was
-// counted are added, read from the file (the fold's `output` is only its last
-// mebibyte, so it cannot be indexed by the offset). The count is closed: a second
-// settling of the same turn and a late look of the watcher add nothing. A count of
-// ANOTHER turn means this turn is counted whole. A turn with no output file has no
-// key: its `output` is counted whole, once, at its end.
+// The steps beyond the counted offset are read from the output file: the fold's `output` is only
+// its last mebibyte. Settling closes the count: a later settle or look adds nothing; another turn's
+// count means this turn is counted whole, and a turn with no output file is counted whole once, at its end.
 func (a *Agent) settleCount(c *conversation, ev *persistedTurn, output string) {
 	if c == nil {
 		return
@@ -152,10 +132,8 @@ func (a *Agent) settleCount(c *conversation, ev *persistedTurn, output string) {
 	}
 }
 
-// settlePiece: one piece of the rest of the turn's output file, read outside the
-// lock, a bounded piece at a time (more comes back when the rest is longer). It
-// reports whether that piece closed the count, and false when another look moved
-// the count on first: the caller starts again from the state it finds.
+// Read outside the lock, a bounded piece at a time. A false `applied` means another look moved the
+// count on first: the caller starts again from the state it finds.
 func (a *Agent) settlePiece(c *conversation, ev *persistedTurn, key string, raw, st *counted) (final, applied bool) {
 	offset := int64(0)
 	if st != nil {
@@ -166,7 +144,7 @@ func (a *Agent) settlePiece(c *conversation, ev *persistedTurn, key string, raw,
 	if base == nil {
 		base = &counted{Key: key}
 	}
-	if ok && base.Offset > size { // the output restarted: counted again from its start
+	if ok && base.Offset > size {
 		base = &counted{Key: key, Steps: base.Steps}
 	}
 	final = !ok || base.Offset+int64(len(chunk)) >= size
@@ -189,23 +167,19 @@ func (a *Agent) settlePiece(c *conversation, ev *persistedTurn, key string, raw,
 	return final, true
 }
 
-// noteSettling: the Settling hook of the base — the persisted turn a readopted
-// fold is about to count, kept until that fold uses it.
+// Kept until the readopted fold that is about to count it uses it.
 func (a *Agent) noteSettling(c *conversation, ev *persistedTurn) {
 	a.Mu.Lock()
 	c.settling = ev
 	a.Mu.Unlock()
 }
 
-// watchTurnHook: the Watch hook of the base — the turn's steps are counted as its
-// output grows, from the moment the turn starts.
 func (a *Agent) watchTurnHook(c *conversation, ev *persistedTurn) {
 	a.openCount(c, ev)
 	go a.countWhileRunning(c, ev)
 }
 
-// countWhileRunning: looks at the turn's output until the turn is concluded (its
-// persisted record is gone), then stops: the end of the turn counts the rest.
+// Stops once the turn is concluded: the end of the turn counts the rest.
 func (a *Agent) countWhileRunning(c *conversation, ev *persistedTurn) {
 	for {
 		a.Mu.Lock()

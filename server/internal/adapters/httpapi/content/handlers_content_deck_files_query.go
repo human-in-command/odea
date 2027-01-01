@@ -12,8 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// queryInsertAfter reads the `after` query parameter of a file deposit: the block the new
-// one follows, 0 for the top, nil for the end.
 func queryInsertAfter(r *http.Request) (*int64, error) {
 	raw := strings.TrimSpace(r.URL.Query().Get("after"))
 	if raw == "" {
@@ -26,8 +24,6 @@ func queryInsertAfter(r *http.Request) (*int64, error) {
 	return &v, nil
 }
 
-// queryPanel reads the `panel` query parameter of a file deposit: the block that opens the
-// panel the file joins, nil for a panel of its own.
 func queryPanel(r *http.Request) (*int64, error) {
 	raw := strings.TrimSpace(r.URL.Query().Get("panel"))
 	if raw == "" {
@@ -40,8 +36,6 @@ func queryPanel(r *http.Request) (*int64, error) {
 	return &id, nil
 }
 
-// queryBlockChoices reads the `choices` query parameter of a file deposit: the same
-// JSON array as in the body of the other block routes.
 func queryBlockChoices(r *http.Request, audience string) ([]domain.DeckChoice, error) {
 	raw := strings.TrimSpace(r.URL.Query().Get("choices"))
 	if raw == "" {
@@ -59,7 +53,6 @@ func queryBlockChoices(r *http.Request, audience string) ([]domain.DeckChoice, e
 	return checkedBlockChoices(items, "attachment", audience)
 }
 
-// checkedBlockChoices decodes and validates the choices given to a block.
 func checkedBlockChoices(raw []json.RawMessage, blockType, audience string) ([]domain.DeckChoice, error) {
 	choices, err := DecodeDeckChoices(raw)
 	if err != nil {
@@ -87,8 +80,7 @@ type deckFileRequest struct {
 	keep          bool
 }
 
-// parseDeckFileRequest reads and checks the placement and choices of a file
-// deposit. It runs before the upload, so a refused panel leaves no orphan file.
+// Runs before the upload, so a refused panel leaves no orphan file.
 func parseDeckFileRequest(r *http.Request, deck domain.Deck) (deckFileRequest, error) {
 	choices, err := queryBlockChoices(r, deck.Audience)
 	if err != nil {
@@ -125,8 +117,6 @@ func parseDeckFileRequest(r *http.Request, deck domain.Deck) (deckFileRequest, e
 	return deckFileRequest{choices: choices, storedChoices: storedChoices, after: afterPtr, beside: beside, panelID: panelID, keep: r.URL.Query().Get("keep") == "true"}, nil
 }
 
-// queryDeckFileCaption reads the `caption` query parameter of a file deposit:
-// whitespace collapsed, at most 500 characters, nil when empty.
 func queryDeckFileCaption(r *http.Request) (*string, error) {
 	rawCap := strings.TrimSpace(strings.Join(strings.Fields(r.URL.Query().Get("caption")), " "))
 	if rawCap == "" {

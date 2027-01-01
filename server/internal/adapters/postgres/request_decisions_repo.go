@@ -207,8 +207,6 @@ func (r *MessagingRepo) ListThreadDecisionRows(ctx context.Context, threadID, af
 	return out, rows.Err()
 }
 
-// RecentThreadDecisionsCursor implements ThreadDecisionsRepository: the id of
-// the line just before the recent latest ones.
 func (r *MessagingRepo) RecentThreadDecisionsCursor(ctx context.Context, threadID int64, recent int) (int64, error) {
 	var id int64
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `

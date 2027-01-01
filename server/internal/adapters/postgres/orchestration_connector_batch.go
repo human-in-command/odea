@@ -133,7 +133,7 @@ func buildSessionMetricsOnConflict() string {
 	`
 }
 
-// UpsertSessionMetricsBatch: session IDs must be distinct, one upsert cannot touch a row twice.
+// Session IDs must be distinct: one upsert cannot touch a row twice.
 func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs []domain.SessionMetricRecord) error {
 	if len(recs) == 0 {
 		return nil
@@ -225,7 +225,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 	return nil
 }
 
-// UpsertActivityMinutesBatch: records must have distinct (session_id, minute) pairs, one statement cannot touch a row twice.
+// Records must have distinct (session_id, minute) pairs: one upsert cannot touch a row twice.
 func (r *OrchestrationRepo) UpsertActivityMinutesBatch(ctx context.Context, recs []domain.ActivityMinuteRecord) error {
 	if len(recs) == 0 {
 		return nil
